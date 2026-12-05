@@ -25,7 +25,7 @@ export function withRowModes(columns, { aliases = {}, ownHeader = false } = {}) 
                 const cell = document.createElement('span'); cell.className = 'ir-mode-namecell ir-mode-field';
                 cell.style.setProperty('--ir-mode-column', String(modes.columns.findIndex(c => c.key === 'name') + 3));
                 name.before(cell); name.classList.remove('ir-mode-field');
-                for (const node of [name, version, refs].filter(Boolean)) { node.classList.remove('ir-mode-omitted'); if (node !== name) node.classList.remove('ir-mode-field'); cell.append(node); }
+                for (const node of [name, version, refs].filter(Boolean)) { node.classList.remove('ir-mode-omitted'); if (node !== name) node.classList.remove('ir-mode-field'); if (node !== name) cell.append(document.createTextNode(' ')); cell.append(node); }
             }
             const id = result.row.querySelector('.ir-name > .ir-id');
             if (id && ['task', 'goal'].includes(m.kind)) { id.textContent = `${m.kind} #${m.id}`; id.before(document.createTextNode(' ')); }

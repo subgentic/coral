@@ -1,6 +1,6 @@
 /* The shared Inbox row (goal #347, spec v5): layout only; height, hover and focus stay on the view's row class. */
 .ir-list {
-    --ir-sel-w: 30px; --ir-step: 30px; --ir-kind-w: 28px; --ir-team-w: 104px; --ir-agent-w: max(24px, calc(var(--fs-sm) * 1.8 + 2px)); --ir-status-w: 114px; --ir-time-w: 62px; --ir-fold-w: 26px; --ir-star-w: 22px; --ir-gap: 10px;
+    --ir-sel-w: 30px; --ir-step: 28px; --ir-kind-w: 28px; --ir-team-w: 104px; --ir-agent-w: max(24px, calc(var(--fs-sm) * 1.8 + 2px)); --ir-status-w: 114px; --ir-time-w: 62px; --ir-fold-w: 26px; --ir-star-w: 22px; --ir-gap: 10px;
     --ir-body-max: 900px; --ir-line: 21px; --ir-ctl: var(--control-compact-height); --ir-btn: var(--ir-ctl); --ir-lh: max(22px, 1.4em); --ir-lh-ctx: max(18px, 1.35em); --ir-sel-cw: 0px; --ir-star-cw: 0px; --ir-fold-cw: 0px;
     --chip-tag-height: 1.3125rem; --chip-tag-radius: 5px;
     --ir-rail: color-mix(in srgb, var(--text-primary) 14%, transparent);
@@ -22,16 +22,16 @@
 .ir-list .ir-row:has(> .ir-sel input:checked):is(:hover, :focus-within) { background: rgba(var(--accent-rgb), 0.14); }
 .ir-row {
     display: grid; position: relative; min-width: 0; padding: 11px 14px; align-items: start;
-    grid-template-columns: [sel] var(--ir-sel-cw) [rail] calc(var(--ir-depth, 0) * var(--ir-step)) [kind] var(--ir-kind-w) [main] minmax(0, 1fr) [prog] auto [star] var(--ir-star-cw) [team] auto
+    grid-template-columns: [rail] calc(var(--ir-depth, 0) * var(--ir-step)) [sel] var(--ir-sel-cw) [kind] var(--ir-kind-w) [main] minmax(0, 1fr) [prog] auto [star] var(--ir-star-cw) [team] auto
         [agent] calc(var(--ir-gap) + var(--ir-agent-w)) [status] calc(var(--ir-gap) + var(--ir-status-w)) [time] calc(var(--ir-gap) + var(--ir-time-w)) [fold] var(--ir-fold-cw) [end];
 }
 .ir-row > :is(.ir-sel, .ir-rail) { grid-row: 1 / span 30; }
 .ir-row.ir-opens { cursor: pointer; } /* a click anywhere on the row that is not a control opens it, its words and empty parts too (task #24162); a field keeps its own cursor */
 .ir-row.ir-opens :is(input:not([type=checkbox], [type=radio]), textarea, select, [contenteditable=true]) { cursor: auto; }
 .ir-row > .ir-sel { grid-column: sel; display: flex; align-items: center; height: 22px; }
-/* a goal's head has no box (task #24167): the Operator's review puts its flag all the way left, in line with the boxes of the rows under it. A grid row gives up its own box column (a table's view moves its name cell: inbox_artifacts_table.css) */
+/* a goal's head has no box (task #24167): its flag sits flush left with ungrouped boxes, and grouped rows indent [rail] before [sel] so their box lines up with the goal title (task #24426). */
 .ir-list.ir-has-select .ir-row[data-ir-kind=goal]:not(.ir-trow):has(> .ir-sel:empty) { --ir-sel-cw: 0px; }
-.ir-row > .ir-rail { grid-column: rail; align-self: stretch; margin-block: -11px; background: repeating-linear-gradient(to right, transparent 0 8.5px, var(--ir-rail) 8.5px 9.5px, transparent 9.5px var(--ir-step)); }
+.ir-row > .ir-rail { grid-column: rail; }
 .ir-row > .ir-kind { grid-column: kind; grid-row: 1; }
 .ir-kind, .ir-ring { width: 18px; height: 22px; display: inline-grid; place-items: center; color: var(--ir-tone, var(--text-muted)); flex: none; }
 .ir-kind-goal { --ir-tone: var(--ir-purple); }
@@ -69,7 +69,6 @@
 .ir-choices-hover { visibility: hidden; }
 .ir-choices-phone { display: none !important; }
 .ir-brief { position: relative; margin: 0; padding: 7px 14px 7px calc(14px + var(--ir-sel-cw) + var(--ir-depth, 1) * var(--ir-step)); border-top: 1px solid var(--border); line-height: var(--lh-body); }
-.ir-brief::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(14px + var(--ir-sel-cw)); width: calc(var(--ir-depth, 1) * var(--ir-step)); background: repeating-linear-gradient(to right, transparent 0 8.5px, var(--ir-rail) 8.5px 9.5px, transparent 9.5px var(--ir-step)); pointer-events: none; }
 .ir-brief strong { color: var(--text-primary); font-weight: var(--fw-strong); }
 
 :is(.ir-context, .ir-quote-line, .ir-body-label, .ir-brief, .ir-prog, .ir-team, .ir-agent, .ir-time, .ir-col, .ir-head) { color: var(--text-secondary); }
@@ -116,7 +115,7 @@
 .ir-actions .btn-icon { border-color: var(--control-border); }
 .ir-row .ir-star[aria-pressed=false] { visibility: hidden; }
 .ir-cell { display: flex; align-items: center; min-width: 0; }
-.ir-row .btn { transition-property: background-color, border-color, color, box-shadow; } /* not visibility (.btn eases all): a control shown by its row's focus takes the keyboard at once (task #22460) */
+.ir-row :is(.btn, button) { transition-property: background-color, border-color, color, box-shadow; } /* not visibility or geometry (button/.btn eases all): controls and row titles snap immediately across focus and mode changes (task #22460, #24426) */
 .ir-row:is(:hover, :focus-within, .ir-refocus) :is(.ir-choices-hover, .ir-star, .ir-actions) { visibility: visible; }
 /* At a mouse compact rows share their final metadata line with the bar. Body rows
    keep the bar below their content; choices carry the bar in their own flex line. */
@@ -175,9 +174,8 @@
 }
 /* a phone: the right side is one strip */
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
-    .ir-list[class] { --ir-sel-cw: 0px; --ir-step: 14px; --ir-kind-w: 27px; --ir-gap: 0px; --ir-agent-w: 0px; --ir-status-w: 0px; --ir-time-w: 0px; --ir-star-cw: 0px; --ir-fold-cw: 0px; }
+    .ir-list[class] { --ir-sel-cw: 0px; --ir-step: 16px; --ir-kind-w: 27px; --ir-gap: 0px; --ir-agent-w: 0px; --ir-status-w: 0px; --ir-time-w: 0px; --ir-star-cw: 0px; --ir-fold-cw: 0px; }
     .ir-head { display: none; }
-    .ir-row > .ir-rail { background: repeating-linear-gradient(to right, transparent 0 5px, var(--ir-rail) 5px 6px, transparent 6px var(--ir-step)); } /* mock v4's phone rails: 5 px into each 14 px step */
     .ir-list:not(.ir-selecting) .ir-sel { display: none; }
     .ir-list.ir-selecting { --ir-sel-cw: 22px; }
     .ir-row { padding: 10px 12px; }
@@ -209,7 +207,6 @@
     .ir-ver { margin-left: 0; } /* the title is a block here: the space before it is the only one */
     .ir-prog:not(.ir-cols)::before { width: 18px; } /* compact: the strip keeps the team's name */
     .ir-brief { padding-left: calc(12px + var(--ir-sel-cw) + var(--ir-depth, 1) * var(--ir-step)); }
-    .ir-brief::before { left: calc(12px + var(--ir-sel-cw)); background: repeating-linear-gradient(to right, transparent 0 5px, var(--ir-rail) 5px 6px, transparent 6px var(--ir-step)); }
     .ir-side > .ir-actions { display: contents; }
     .ir-actions > .btn:not(.ir-more) { display: none; }
     .ir-row :is(.ir-more, .ir-fold:not(:empty)) { position: absolute; top: 2px; right: 0; width: 44px; height: 44px; visibility: visible; margin: 0; display: inline-grid; place-items: center; background: transparent; border-color: transparent; } /* a bare 44 px target on a phone: no fill, no ring (the hover button's look is for a mouse) */
@@ -295,7 +292,7 @@
 .artifact-thumbnail svg [stroke]:not([stroke="none"]) { stroke: currentColor; }
 .artifact-thumbnail svg [fill]:not([fill="none"]) { fill: currentColor; }
 .ir-kind > .inbox-kind-icon { color: inherit; }
-.ir-status .chip.ir-new { color: var(--link-text); background: transparent; }
+.ir-status .chip.ir-new { color: var(--link-text); background: transparent; padding-inline: 0 2px; }
 .ir-new::before { content: ''; display: inline-block; flex: none; width: 6px; height: 6px; margin-inline-end: 5px; border-radius: 50%; background: currentColor; }
 
 /* #24205: one model and the same controls in two arrangements. Adapters opt in
@@ -317,17 +314,23 @@
     .ir-row.ir-mode-row .ir-main > .ir-title { margin-right: 62px; }
     .ir-row.ir-mode-row .ir-mode-details { margin-right: 44px; }
     .ir-row.ir-mode-row .ir-side > .ir-time { position: absolute; top: 10px; right: 12px; }
-    .ir-row.ir-mode-row .ir-more { top: auto; bottom: 0; right: 0; }
+    .ir-row.ir-mode-row :is(.ir-more, .ir-fold:not(:empty)) { top: auto; bottom: 0; right: 0; }
+    .ir-row.ir-mode-row:has(.ir-fold:not(:empty)) .ir-more { right: 44px; }
+    .ir-row.ir-mode-row:has(.ir-more) > .ir-side { padding-right: 32px; }
+    .ir-row.ir-mode-row:has(.ir-fold:not(:empty)):has(.ir-more) > .ir-side { padding-right: 76px; }
 }
 @media (min-width: 768px) and (min-height: 501px), (min-width: 768px) and (pointer: fine), (min-width: 951px) {
     .ir-row.ir-mode-row { min-height: max(72px, calc(var(--ir-btn) + 40px)); padding: 9px 12px 12px; }
     .ir-row.ir-mode-row > .ir-side > .ir-actions { position: absolute; top: auto; bottom: 8px; right: 12px; margin: 0; }
 }
 @media (min-width: 768px) and (min-height: 501px), (min-width: 768px) and (pointer: fine), (min-width: 951px) {
+    :root[data-row-size=compact] .ir-modes.ir-has-select { --ir-sel-cw: 16px; }
     :root[data-row-size=compact] .ir-modes .ir-row.ir-mode-row,
     :root[data-row-size=compact] .ir-modes .ir-mode-head { display: grid; grid-template-columns: var(--ir-mode-template); column-gap: 12px; align-items: center; padding: 0 12px; }
     :root[data-row-size=compact] .ir-mode-head { min-height: 30px; }
-    :root[data-row-size=compact] .ir-row.ir-mode-row { min-height: max(38px, var(--ir-btn), calc(var(--ir-lh) + 12px)); grid-template-rows: auto; }
+    :root[data-row-size=compact] .ir-modes .ir-mode-head:not(:has([data-col=sel])) [data-col=name] { grid-column: 1 / 4; }
+    :root[data-row-size=compact] .ir-mode-head :is([data-col=fold], [data-col=star]) .ir-head-text { display: none; }
+    :root[data-row-size=compact] .ir-modes .ir-row.ir-mode-row { min-height: max(38px, var(--ir-btn), calc(var(--ir-lh) + 12px)); grid-template-rows: auto; padding-inline-start: calc(12px + var(--ir-depth, 0) * var(--ir-step)); }
     :root[data-row-size=compact] .ir-row.ir-mode-row > :is(.ir-main, .ir-side),
     :root[data-row-size=compact] .ir-row.ir-mode-row .ir-title,
     :root[data-row-size=compact] .ir-row.ir-mode-row .ir-cols,
@@ -342,10 +345,14 @@
     :root[data-row-size=compact] .ir-mode-head .ir-mode-field.ir-mode-omitted { display: none; }
     :root[data-row-size=compact] .ir-row.ir-mode-row .ir-name { font-size: var(--fs-base); font-weight: var(--fw-strong); }
     :root[data-row-size=compact] .ir-row.ir-mode-row .ir-id { order: -1; }
-    :root[data-row-size=compact] .ir-row.ir-mode-row .ir-time { justify-self: end; }
+    :root[data-row-size=compact] .ir-row.ir-mode-row .ir-time,
+    :root[data-row-size=compact] .ir-mode-head [data-col=updated] { justify-self: end; }
     :root[data-row-size=compact] .ir-row.ir-mode-row .ir-mode-progress-words { display: none; }
     :root[data-row-size=compact] .ir-row.ir-mode-row .ir-prog b { font-size: var(--fs-ledger-meta); }
     :root[data-row-size=compact] .ir-row.ir-mode-row .ir-more { visibility: inherit; }
     :root[data-row-size=compact] .ir-row.ir-mode-row .ir-actions { position: absolute; top: 50%; bottom: auto; align-self: start; right: 12px; transform: translateY(-50%); grid-row: 1; margin: 0; padding-left: 6px; background: var(--ir-surface); z-index: 2; }
     :root[data-row-size=compact] .ir-row.ir-mode-row:is(:hover, :focus-within) .ir-actions { background: color-mix(in srgb, var(--text-primary) 6%, var(--ir-surface)); }
+    :root[data-row-size=compact] .ir-modes.ir-has-select .ir-row.ir-mode-row[data-ir-kind=goal]:has(> .ir-sel:empty) > .ir-sel { display: none; }
+    :root[data-row-size=compact] .ir-modes.ir-has-select .ir-row.ir-mode-row[data-ir-kind=goal]:has(> .ir-sel:empty) > .ir-kind { grid-column: 1; justify-self: start; }
+    :root[data-row-size=compact] .ir-modes.ir-has-select .ir-row.ir-mode-row[data-ir-kind=goal]:has(> .ir-sel:empty) .ir-title > .ir-mode-field:not(.ir-ver) { grid-column: 1 / 4; margin-inline-start: var(--ir-step); max-width: calc(100% - var(--ir-step)); }
 }
