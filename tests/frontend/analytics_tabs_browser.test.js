@@ -46,6 +46,7 @@ const TURNS = [{ timestamp: day(7) + 'T14:12:00.000Z', model: 'claude-fable-5-1'
                 if (p === '/api/board/projects') return ok([{ board_id: '${TEAM}', board_label: '${TEAM}' }]);
                 return R(u, o); };
             window._coralSetLiveSessions([{ session_id: 'a-1', name: 'a-1', agent_type: 'claude', board_project: '${TEAM}', display_name: 'Backend Dev', working_directory: '/tmp/x' }]); return true; })()`);
+        await ev(`localStorage.setItem('coral-analytics-period', JSON.stringify({ key: 'fortnight' })); true`); // Last 14 days in the page bar (task #24395), Usage's own default before: a bar a day from the daily buckets the stub answers
         await ev(`window.switchNavTab('tokens'); true`);
         await waitFor(`document.querySelectorAll('#cost-nav-list .row-btn').length >= 4`, 'the list of views', 10000);
 
@@ -214,8 +215,8 @@ const TURNS = [{ timestamp: day(7) + 'T14:12:00.000Z', model: 'claude-fable-5-1'
         await run('the reads are bounded: Usage asks for a daily series of twice the period, activity names its team and range', async () => {
             const reqs = await ev(`window.__reqs`);
             assert.ok(reqs.some(r => /timeseries\?since=.*&interval=1d&group_by=agent/.test(r)), JSON.stringify(reqs.slice(0, 3)));
-            assert.ok(reqs.some(r => r.startsWith(`/api/analytics/activity?team=${TEAM}&from=`) && /&to=/.test(r)), JSON.stringify(reqs.filter(r => /activity/.test(r)).slice(0, 3))); // the page bar's Last 24 hours: a range the route has no word for is from and to (task #24395)
+            assert.ok(reqs.includes(`/api/analytics/activity?team=${TEAM}&range=14d`), JSON.stringify(reqs.filter(r => /activity/.test(r)).slice(0, 3))); // the page bar's Last 14 days, in the route's own word (task #24395)
         });
-    } finally { await client.close(); }
+    } finally { await ev(`localStorage.removeItem('coral-analytics-period'); true`).catch(() => {}); await client.close(); } // the page's Period is kept in this browser: leave none for the next suite
     const bad = results.filter(r => r[1]); console.log(`${results.length - bad.length}/${results.length} scenarios pass`); if (bad.length) { console.error('FAIL: ' + bad.map(r => r[0]).join('; ')); process.exit(1); }
 })().catch(e => { console.error(e); process.exit(1); });

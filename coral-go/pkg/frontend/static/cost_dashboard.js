@@ -560,9 +560,13 @@ function _syncPeriodBar() {
     _showCustom(p.key === 'custom');
     const team = document.getElementById('cost-team'), saved = P.storedTeam();
     if (team && saved && team.value !== saved) { if (![...team.options].some(o => o.value === saved)) team.append(new Option(keyLabel(saved), saved)); team.value = saved; }
-    const view = _currentView(), exp = document.getElementById('cost-export');
-    if (exp) { if (view && view !== 'overview') exp.removeAttribute('aria-haspopup'); else exp.setAttribute('aria-haspopup', 'dialog'); } // another view downloads at once: no dialog
+    _syncExport();
     syncRangeLine();
+}
+/** Export CSV opens the chooser on the Overview; another view downloads its table at once, so it says no dialog (task #24395). Run on every view change, not only when the page opens. */
+function _syncExport(view = _currentView()) {
+    const exp = document.getElementById('cost-export');
+    if (exp) { if (view && view !== 'overview') exp.removeAttribute('aria-haspopup'); else exp.setAttribute('aria-haspopup', 'dialog'); }
 }
 
 function _setText(id, text) {
@@ -710,6 +714,7 @@ async function openTab(key, force = false) {
     try { const m = await importOnce('./analytics_tabs.js'); await m.showTab(key, host, force); } catch { host.textContent = 'This could not be loaded. Refresh the page to try again.'; }
 }
 document.addEventListener('cost-view-change', e => {
+    _syncExport(e.detail);
     if (TAB_VIEWS.has(e.detail)) { openTab(e.detail); return; } // Usage, Operator interaction, Team communication: their own module and reads (#11222)
     if (e.detail !== 'overview') _setCompare(''); // the comparison is the Overview's: no other view says it
     if (SERIES_VIEWS[e.detail]) _refreshSeries(e.detail); else if (e.detail === 'overview') _refreshOverview();

@@ -43,7 +43,7 @@ const TASKS = [task(1, 0.28, 7, '=HYPERLINK("http://x","go")'), task(2, 0.27, 7,
         await waitFor(`document.querySelectorAll('#cost-team option').length === 3`, 'the teams in the Team select', 15000);
 
         await run('the control is in the page bar, after the range and the Team select, and opens the chooser with the range said', async () => {
-            assert.deepEqual(await ev(`[...document.querySelector('.cost-header-actions').children].map(c => c.id || c.textContent.replace(/\\s+/g, ' ').trim().replace(/^refresh /, ''))`), ['cost-time-range', 'cost-team', 'Refresh', 'cost-export']);
+            assert.deepEqual(await ev(`[...document.querySelector('.cost-header-actions').children].map(c => c.id || c.textContent.replace(/\\s+/g, ' ').trim().replace(/^refresh /, ''))`), ['cost-time-range', 'cost-custom-range', 'cost-team', 'Refresh', 'cost-export'], 'the Custom range days (hidden until picked, task #24395) sit after the Period');
             assert.equal(await ev(`document.getElementById('cost-export').textContent.trim()`), 'Export CSV');
             await ev(`document.getElementById('cost-export').click(); true`);
             await waitFor(`!!document.getElementById('cost-export-modal')`, 'the chooser', 5000);

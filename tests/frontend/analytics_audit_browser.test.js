@@ -56,7 +56,7 @@ const CALLS = [{ operation: '/api/board/{project}/messages', call_type: 'api', a
         const asked = () => ev(`window.__calls.map(u => +new URL(u, location.origin).searchParams.get('hours')).pop()`);
         await range('week'); await waitFor(`window.__calls.length > 0 && +new URL(window.__calls[window.__calls.length - 1], location.origin).searchParams.get('hours') === 168`, 'the 7 days ask');
         assert.equal(await asked(), 168, 'Last 7 days asks for 168 hours');
-        await range('hour'); await waitFor(`+new URL(window.__calls[window.__calls.length - 1], location.origin).searchParams.get('hours') === 1`, 'the hour ask');
+        await range('day'); await waitFor(`+new URL(window.__calls[window.__calls.length - 1], location.origin).searchParams.get('hours') === 24`, 'the 24 hours ask'); // the shortest Period is Last 24 hours (task #24395: no Last hour)
         await range('month'); await waitFor(`+new URL(window.__calls[window.__calls.length - 1], location.origin).searchParams.get('hours') === 720 && /kept for 14 days/.test(document.getElementById('call-metrics-summary').textContent)`, 'the 30 days ask and the note');
         assert.match(await ev(`document.getElementById('call-metrics-summary').textContent`), /Calls are kept for 14 days, so this shows the last 14 days, not the last 30 days\./, 'a range longer than the server keeps says what is shown');
         await ev(`window.__rows = []; true`); await range('week');
