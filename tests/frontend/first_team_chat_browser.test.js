@@ -23,10 +23,20 @@ const {BASE}=require('./test_base');
   const reply="Hi, I'm the Orchestrator of your team.\n\nHow to work with us:\n- Tell me what you want. I split it into tasks for the team.\n- Decisions and finished work wait for you in Needs you.\n- See progress under Goals in the Inbox.\n\nI put the Getting started guide in Needs you, under the goal Getting started tutorial.\n\nWhat do you want to work on first?";
   fs.writeFileSync(path.join(temp,'replies.json'),JSON.stringify([{text:reply}]));
   const q=s=>"'"+s.replace(/'/g,"'\\''")+"'", cli=process.platform==='win32'?original:path.join(temp,'claude');
-  if(process.platform!=='win32')fs.writeFileSync(cli,'#!/bin/sh\nMOCK_AGENT_FIRST_TURN=1 MOCK_AGENT_READY=1 MOCK_AGENT_TRANSCRIPT=1 MOCK_AGENT_QUIET=1 MOCK_AGENT_REPLIES='+q(path.join(temp,'replies.json'))+' exec '+q(original)+' "$@"\n',{mode:0o755});
+  if(process.platform!=='win32')fs.writeFileSync(cli,'#!/bin/sh\nMOCK_AGENT_REPLY_DELAY=30 MOCK_AGENT_FIRST_TURN=1 MOCK_AGENT_READY=1 MOCK_AGENT_TRANSCRIPT=1 MOCK_AGENT_QUIET=1 MOCK_AGENT_REPLIES='+q(path.join(temp,'replies.json'))+' exec '+q(original)+' "$@"\n',{mode:0o755});
   await ev(`fetch('/api/settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({cli_path_claude:${JSON.stringify(cli)},inbox_first_team:'on'})}).then(r=>r.ok)`);
   await ev(`document.querySelectorAll('dialog[open]').forEach(d=>d.close()); (async()=>{const root=window.__coralStatic||'/static/';window.toggleAgenticPanel(true);localStorage.removeItem('coral-agentic-collapsed');await(await import(root+'first_team.js')).launch('claude');})()`);
+  if(process.platform!=='win32'){ // the held reply is configured by the isolated shell wrapper above
+  await waitFor(`/Your Orchestrator is getting ready…/.test(document.querySelector('#live-history-messages .chat-empty-title')?.textContent||'')`,'first-team preparation while the mock reply is held',10000);
+  for(const width of [1280,390])for(const theme of ['dark','light']){
+   await Emulation.setDeviceMetricsOverride({width,height:width===1280?800:844,deviceScaleFactor:1,mobile:width===390});
+   await ev(`document.documentElement.setAttribute('data-theme','${theme}');true`);await ev(framesJs(4));
+   check(await ev(`!document.querySelector('#live-history-messages .assistant') && document.querySelector('#live-history-messages .chat-empty-title')?.textContent==='Your Orchestrator is getting ready…' && !/Say hello to your agent|Type below to start/.test(document.querySelector('#live-history-messages .chat-empty')?.textContent||'')`),`${width} ${theme} held first reply shows preparation, not an invitation to start`);
+   await shot(`first-chat-preparing-${width}-${theme}`);
+  }
+  }
   await waitFor(`!!document.querySelector('#live-history-messages .assistant') && /Orchestrator of your team/.test(document.querySelector('#live-history-messages').textContent)`,'mock Orchestrator greeting',40000);
+  check(await ev(`!document.querySelector('#live-history-messages .chat-empty')`),'preparation disappears when the first assistant reply arrives');
   session=await ev(`import((window.__coralStatic||'/static/')+'state.js').then(m=>({...m.state.currentSession}))`);
   const route=await ev('location.href');
   check(await ev(`localStorage.getItem('coral-agentic-collapsed')===null`),'first-chat close preserves the absent (default-open) dock preference');
