@@ -101,6 +101,7 @@
     flex-shrink: 0;
     align-items: flex-start;
     margin-bottom: 14px;
+    padding-top: 4px; /* the Inbox toolbar's 4 px: the title starts where every page's does (task #24554; it was 11 px higher) */
     /* #4344: at large text the title and the controls wrap instead of the select running off the right edge */
 }
 
@@ -112,7 +113,6 @@
     font-weight: var(--fw-title);
 }
 .cost-title-block { min-width: 0; }
-.cost-header { padding-top: 4px; } .cost-title-row { min-height: 37px; display: flex; align-items: center; } /* the Inbox toolbar's 4 px and its title line's 37 px: the title starts where every page's does (task #24554; it was 11 px higher) */
 .cost-header h2:focus { outline: none; } /* a phone's screen change puts the focus on the title: it is a place to start reading, not a control */
 .cost-view-question { margin: 2px 0 0; font-size: var(--fs-md); color: var(--text-muted); } /* the question the page answers, under its title (#10482) */
 .cost-range-line { margin: 2px 0 0; color: var(--text-secondary); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 0; font-size: var(--fs-sm); }
@@ -535,7 +535,7 @@
 /* The frame of every tab (task #24410): the title and its info icon, the question under it, the live mark; the shared bar at the right (task #24395). A Custom range's From and To take a second line of the
    bar, right-aligned, in a place the header keeps for them, so picking Custom moves nothing (Orchestrator 12-05, UI/UX's SHOULD 1). The page keeps its scrollbar's room, so the bar's right edge is the same on every
    tab, long or short (SHOULD 3). */
-.cost-title-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.cost-title-row { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 37px; } /* the Inbox title line's 37 px (task #24554) */
 .cost-view-info:empty { display: none; }
 .cost-range-line:not([data-custom]) #cost-range-text { display: none; } /* a preset is said by the Period itself; a Custom range's words ("Nov 3 to Dec 4") stay under the title */
 .cost-range-line .cost-compare { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } /* what the changes compare with, for a reader; the tiles say the change */
