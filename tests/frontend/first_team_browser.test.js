@@ -55,7 +55,7 @@ const GREETING = ['Hi, I\'m the Orchestrator of your team. Tell me what you want
             await button('Launch');
             await waitFor(`window.__launched && /Stopped here by the test\./.test((${card}).querySelector('[role=alert]')?.textContent || '')`, `${tag}: a refused launch says why and leaves the button`, 8000);
             const sent = await ev(`window.__launched`);
-            check(sent.board_name === 'demo-team' && /Coral[\/\\]demo-team$/.test(sent.working_dir) && sent.create_dir === true && sent.agent_type === 'claude' && sent.agents.length === 1 && sent.agents[0].name === 'Orchestrator' && sent.agents[0].permission_mode === 'default', `${tag}: the team that is launched: ` + JSON.stringify(sent));
+            check(sent.board_name === 'demo-team' && /Coral[\/\\]demo-team$/.test(sent.working_dir) && sent.create_dir === true && sent.agent_type === 'claude' && sent.agents.length === 1 && sent.agents[0].name === 'Orchestrator' && sent.agents[0].permission_mode === 'auto', `${tag}: the team that is launched, in Auto (task #24470): ` + JSON.stringify(sent));
             check(JSON.stringify(Object.keys(sent).sort()) === JSON.stringify(['agent_type', 'agents', 'board_name', 'create_dir', 'working_dir']) && JSON.stringify(Object.keys(sent.agents[0]).sort()) === JSON.stringify(['agent_type', 'name', 'permission_mode', 'prompt']), `${tag}: no capabilities, model or flag is sent`);
             check(await ev(`!window.__posts.some(p => p.includes('launch-disclosure'))`), `${tag}: nothing acknowledges the notice`);
 
@@ -77,7 +77,7 @@ const GREETING = ['Hi, I\'m the Orchestrator of your team. Tell me what you want
             await button('Launch');
             await waitFor(`window.__launched && window.__launched.agent_type === 'codex'`, `${tag}: Launch starts the team on the chosen Codex`, 8000);
             const onCodex = await ev(`window.__launched`);
-            check(onCodex.agents.length === 1 && onCodex.agents[0].agent_type === 'codex' && JSON.stringify(onCodex.agents[0].flags) === JSON.stringify(['--permission-mode', 'acceptEdits']) && onCodex.agents[0].permission_mode === 'default', `${tag}: the member is Codex, with its mode that asks: ` + JSON.stringify(onCodex.agents[0]));
+            check(onCodex.agents.length === 1 && onCodex.agents[0].agent_type === 'codex' && !onCodex.agents[0].flags && onCodex.agents[0].permission_mode === 'auto', `${tag}: the member is Codex, in Auto and with no flag (task #24470): ` + JSON.stringify(onCodex.agents[0]));
             await load({ claude: 'in', codex: 'in' });
             await button('Codex'); await button('Claude Code');
             await button('Launch');
@@ -93,7 +93,7 @@ const GREETING = ['Hi, I\'m the Orchestrator of your team. Tell me what you want
             check(/Codex found on this computer\./.test(await text()), `${tag}: Codex alone: ` + await text());
             await shot(`first-team-codex-${w}`);
             await button('Launch');
-            await waitFor(`window.__launched && window.__launched.agent_type === 'codex' && JSON.stringify(window.__launched.agents[0].flags) === JSON.stringify(['--permission-mode', 'acceptEdits'])`, `${tag}: it launches on Codex, in the mode that asks ("default" is unattended there)`, 8000);
+            await waitFor(`window.__launched && window.__launched.agent_type === 'codex' && window.__launched.agents[0].permission_mode === 'auto' && !window.__launched.agents[0].flags`, `${tag}: it launches on Codex, in Auto`, 8000);
 
             // none: how to install, and Check again finds it
             await load({});

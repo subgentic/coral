@@ -27,6 +27,7 @@ const shownFolder = () => (sep() === '/' ? `~/Coral/${TEAM}` : teamFolder()); //
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const button = (text, cls, run) => { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', run); return b; };
 
+let notice = null; // the first-launch notice (Security's gate, task #24470): its id and words come from the server, and Launch acknowledges it before it launches
 let view = { kind: 'checking' }, host = null, actions = null, checking = false, poll = 0, chosen = ''; // chosen: the provider the person picked in "Starts on" (kept across a recheck while it is still ready)
 
 async function refresh(recheck = false) {
@@ -89,6 +90,23 @@ function startsOn() {
     return row;
 }
 
+async function loadNotice() {
+    if (notice || isCloud()) return;
+    try { const r = await serverFetch(LOCAL_SERVER, '/api/launch-disclosure', { cache: 'no-store' }); const d = r.ok ? await r.json().catch(() => null) : null; if (d?.id && d.text) { notice = d; if (!d.seen && (view.kind === 'ready' || view.kind === 'unknown')) draw(); } } catch { /* the launch itself says what went wrong */ }
+}
+/** Pressing Launch is the person's reading of the notice: the existing acknowledgement is sent, and then the team launches (still one click). Returns an error line, or '' when the notice is answered or was never needed. */
+async function acknowledge() {
+    await loadNotice();
+    if (!notice || notice.seen) return '';
+    try {
+        const r = await serverFetch(LOCAL_SERVER, '/api/launch-disclosure/ack', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: notice.id }) });
+        if (!r.ok) return 'Coral could not record that you read this. Nothing was launched.';
+        notice = { ...notice, seen: true }; document.getElementById('launch-disclosure-banner')?.remove(); return '';
+    } catch { return 'Coral did not answer. Nothing was launched.'; }
+}
+
+const noticeLine = () => { if (!notice || notice.seen) { loadNotice(); return []; } const p = el('p', 'first-team-note first-team-notice', notice.text); p.setAttribute('role', 'note'); return [p]; };
+
 function drawChoice() {
     if (view.error) { const e = el('p', 'first-team-error', view.error); e.setAttribute('role', 'alert'); host.append(e); }
     const live = el('div', 'first-team-state'); live.setAttribute('role', 'status'); live.dataset.state = view.kind;
@@ -99,10 +117,10 @@ function drawChoice() {
     } else if (view.kind === 'ready') {
         const names = view.found.map(label);
         live.append(statusLine('✓', 'ok', names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)} found.` : `${names[0]} found on this computer.`));
-        actions.append(go); host.append(...(view.found.length > 1 ? [startsOn()] : []), live, note());
+        actions.append(go); host.append(...(view.found.length > 1 ? [startsOn()] : []), live, note(), ...noticeLine());
     } else if (view.kind === 'unknown') {
         live.append(statusLine('!', 'warn', 'Coral could not check which agent programs are installed. The team starts on Claude Code.'));
-        actions.append(go); host.append(live, button('Check again', 'btn', () => refresh(true)), note());
+        actions.append(go); host.append(live, button('Check again', 'btn', () => refresh(true)), note(), ...noticeLine());
     } else if (view.kind === 'signin') {
         const name = label(view.type);
         live.append(statusLine('!', 'warn', `${name} is installed but not signed in.${view.type === 'claude' ? ' It has its own sign-in, apart from the Claude desktop app.' : ''}`));
@@ -131,7 +149,7 @@ function drawLaunching() {
     const steps = el('div', 'first-team-state'); steps.setAttribute('role', 'status'); steps.dataset.state = 'launching';
     steps.append(statusLine('✓', 'ok', `${label(view.type)} found`), statusLine(view.folderReady ? '✓' : '◌', view.folderReady ? 'ok' : 'wait', view.folderMade ? `Folder made: ${shownFolder()}, new and empty` : view.folderReady ? `Folder: ${shownFolder()}` : `Making the folder ${shownFolder()}…`), statusLine('◌', 'wait', 'Starting the Orchestrator…'));
     const facts = el('dl', 'facts first-team-facts');
-    for (const [k, v] of [['Team', TEAM], ['Folder', shownFolder()], ['Members', 'Orchestrator. It adds more agents when you ask.'], ['Runs on', `${label(view.type)}, its default model`], ['Asks you', type === 'codex' ? 'The team asks before it goes outside its folder or onto the network.' : 'The team asks before it runs a command.']]) facts.append(el('dt', '', k), el('dd', '', v));
+    for (const [k, v] of [['Team', TEAM], ['Folder', shownFolder()], ['Members', 'Orchestrator. It adds more agents when you ask.'], ['Runs on', `${label(view.type)}, its default model`], ['Mode', type === 'codex' ? 'Auto: the team works inside its folder without asking you.' : 'Auto: the team runs commands itself, and a safety check stops risky ones.']]) facts.append(el('dt', '', k), el('dd', '', v));
     host.append(steps, el('p', 'first-team-note', 'Coral chose these for you. You can change each one later.'), facts, el('p', 'first-team-note', 'The Orchestrator’s chat opens when it is ready.'));
 }
 
@@ -164,12 +182,13 @@ export async function launch(type) {
     clearInterval(poll);
     const W = await welcome();
     view = { kind: 'launching', type }; W.holdFirstTeam(true); draw();
-    let reply = null, why = '';
+    let reply = null, why = await acknowledge();
     try {
+        if (why) throw new Error(why);
         const r = await serverFetch(LOCAL_SERVER, '/api/sessions/launch-team', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(launchBody(type)) });
         reply = await r.json().catch(() => null);
         if (!r.ok || !reply?.ok) why = reply?.error || 'Coral could not start the team.';
-    } catch { why = 'Coral did not answer. Look on the Agents page before you try again.'; }
+    } catch (e) { why = why || 'Coral did not answer. Look on the Agents page before you try again.'; }
     const agent = reply?.agents?.find(a => !a.error && a.session_id);
     if (why || !agent) { W.holdFirstTeam(false); view = { kind: 'checking', error: why || reply?.agents?.find(a => a.error)?.error || 'Coral could not start the Orchestrator.' }; draw(); refresh(); return; }
     view = { kind: 'launching', type, folderReady: true, folderMade: !!reply.trust_folder }; draw();
@@ -183,10 +202,10 @@ export async function launch(type) {
     } catch (e) { console.error('open the Orchestrator chat:', e); } finally { W.holdFirstTeam(false); }
 }
 
-/** The mode that asks (Security on #23922). Codex reads Coral's "default" as unattended (#21335, -a never): its mode that asks is acceptEdits (workspace-write, -a on-request), sent as a flag. */
-export const askingFlags = type => (type === 'codex' ? ['--permission-mode', 'acceptEdits'] : []); // the server takes only default or custom:<id> as a mode; any other goes as the CLI's flags, as the launch dialog sends it
-/** The launch itself: every member names the mode that asks, and nothing else about permissions, skills or models. */
+/** The mode every member starts in (task #24470, the Operator 12-05: "the agents aren't launching into auto mode"; it replaces #23922's mode that asks). Auto for the provider: Claude's auto, and for Codex the mode Coral shows as Auto (workspace-write, nothing asks a person; codex.go "auto"), so Coral's own commands (coral-agent, coral-board) never stop at a permission prompt on the first turn. */
+export const FIRST_TEAM_MODE = 'auto';
+/** The launch itself: every member names Auto, and nothing else about permissions, skills or models. */
 export function launchBody(type) {
-    return { board_name: TEAM, working_dir: teamFolder(), create_dir: true, agent_type: type, agents: [{ name: 'Orchestrator', agent_type: type, permission_mode: 'default', ...(askingFlags(type).length ? { flags: askingFlags(type) } : {}), prompt: ORCHESTRATOR_PROMPT }] };
+    return { board_name: TEAM, working_dir: teamFolder(), create_dir: true, agent_type: type, agents: [{ name: 'Orchestrator', agent_type: type, permission_mode: FIRST_TEAM_MODE, prompt: ORCHESTRATOR_PROMPT }] };
 }
 
