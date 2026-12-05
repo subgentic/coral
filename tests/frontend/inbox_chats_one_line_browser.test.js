@@ -45,7 +45,7 @@ const { coralReady } = require('./helpers/wait');
                 for (const r of rows) {
                     assert.ok(r.title && r.when, at + 'title and when are on the row: ' + JSON.stringify(r));
                     assert.ok(Math.abs(r.title.mid - r.when.mid) < 8, at + 'they share one line: ' + JSON.stringify(r));
-                    if (mode === 'compact') assert.equal(r.h, 38, at + 'Compact keeps one 38px row');
+                    if (mode === 'compact') assert.equal(r.h, 39, at + 'Compact keeps a 38px row plus its 1px divider');
                     else { assert.ok(r.h >= 72, at + 'Normal keeps its 72px minimum'); if (mobile) assert.ok(r.stacked, at + 'Normal stacks the chat title below the sender'); else assert.ok(r.agent && r.agent.mid > r.title.mid, at + 'Normal puts agent metadata below the title'); } assert.equal(r.snippet, false, at + 'no first message on the row'); assert.equal(r.ran, false, at + 'no Ran on the row'); assert.equal(r.folded, false, at + 'the table does not fold'); assert.ok(r.scrolls <= 1, at + 'no sideways scroll');
                     if (folder === 'chats') assert.equal(r.agentShown, width === 1280, at + (width === 1280 ? 'the agent is a column' : 'the phone drops the agent column'));
                 }
