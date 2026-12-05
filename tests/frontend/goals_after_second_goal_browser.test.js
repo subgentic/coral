@@ -25,7 +25,7 @@ const { coralReady } = require('./helpers/wait');
         let r = await rows();
         assert.equal(r.filter(x => !x.group).length, 0, 'Active 0 has no completed goal rows');
         assert.ok(/No active goals/.test(await ev(`document.body.innerText`)));
-        await ev(`document.querySelector('#team-panel-goals [data-filter="all"]').click(); true`);
+        await waitFor(`!!document.querySelector('#team-panel-goals .filter-menu [data-filter="all"]')`, 'the State menu'); await ev(`document.querySelector('#team-panel-goals .filter-menu [data-filter="all"]').click(); true`); // the State menu's choice (task #24554)
         await waitFor(`/Habit tracker/.test(document.getElementById('team-panel-goals').textContent)`, 'All retains the finished goal');
         // a second goal with a new task
         const g2 = (await api('POST', `/api/board/${B}/goals`, { subscriber_id: 'Operator', title: 'Habit tracker with reminders', outcome: 'Second app', done_when: 'It reminds', state: 'active' })).body.id;
@@ -33,9 +33,9 @@ const { coralReady } = require('./helpers/wait');
         await api('POST', `/api/board/${B}/tasks`, { title: 'Polish the habit page', created_by: 'orch', goal_id: g1 }); // made after goal 2's task: the groups still go goal 1, goal 2 (#15364)
         await api('POST', `/api/board/${B}/goals`, { subscriber_id: 'Operator', title: 'Idea for later', state: 'proposed' }); // a goal the default list does not show: the badge is not the count of all goals
         await open(`/team/${B}/goals`, `document.querySelectorAll('#team-panel-goals .goal-decision-head').length >= 1`);
-        await ev(`document.querySelector('#team-panel-goals [data-filter="active"]').click(); true`); // the All the person chose above is remembered in this browser: Active is chosen again here (#17625)
+        await waitFor(`!!document.querySelector('#team-panel-goals .filter-menu [data-filter="active"]')`, 'the State menu'); await ev(`document.querySelector('#team-panel-goals .filter-menu [data-filter="active"]').click(); true`); // the State menu's choice (task #24554) // the All the person chose above is remembered in this browser: Active is chosen again here (#17625)
         await waitFor(`document.querySelectorAll('#team-panel-goals .goal-decision-head').length === 3`, 'Active lists the two active goals, a task added to the closed goal reopens it (c8b19f6bc6), and the backlog goal under them (task #23898)');
-        await ev(`document.querySelector('#team-panel-goals [data-filter="all"]').click(); true`);
+        await waitFor(`!!document.querySelector('#team-panel-goals .filter-menu [data-filter="all"]')`, 'the State menu'); await ev(`document.querySelector('#team-panel-goals .filter-menu [data-filter="all"]').click(); true`); // the State menu's choice (task #24554)
         await waitFor(`document.querySelectorAll('#team-panel-goals .goal-decision-head').length === 3`, 'All includes all three goals');
         r = await rows();
         assert.ok(r.some(x => !x.group && /Habit tracker with reminders/.test(x.text)) && r.some(x => !x.group && /Habit tracker/.test(x.text) && !/reminders/.test(x.text)), 'All retains every goal: ' + JSON.stringify(r));
@@ -49,8 +49,8 @@ const { coralReady } = require('./helpers/wait');
         await waitFor(`[...document.querySelectorAll('#team-panel-goals .goal-decision-head')].some(r => /Habit tracker/.test(r.textContent) && !/reminders/.test(r.textContent))`, 'All search includes the matching finished goal', 4000);
         await search('');
         // tasks: one group per goal
-        await open(`/team/${B}/tasks`, `!!document.querySelector('#team-panel-tasks [data-filter="all"]') && !/Loading tasks/.test(document.getElementById('team-panel-tasks').textContent)`);
-        await ev(`document.querySelector('#team-panel-tasks [data-filter="all"]').click(); true`);
+        await open(`/team/${B}/tasks`, `!!document.querySelector('#team-panel-tasks .filter-menu [data-filter="all"]') && !/Loading tasks/.test(document.getElementById('team-panel-tasks').textContent)`);
+        await ev(`document.querySelector('#team-panel-tasks .filter-menu [data-filter="all"]').click(); true`);
         await ev(`document.querySelector('#team-panel-tasks .team-tb-group').click(); true`); // the rows are ungrouped until Group by: Goal (mock v4)
         await waitFor(`document.querySelectorAll('#team-panel-tasks .ir-row.tasks-goal').length === 2`, 'All tasks grouped by both goals');
         const heads = await ev(`[...document.querySelectorAll('#team-panel-tasks .ir-row.tasks-goal')].map(r => r.textContent.replace(/\\s+/g, ' ').trim())`);

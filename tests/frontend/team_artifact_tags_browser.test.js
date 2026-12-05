@@ -40,7 +40,7 @@ const { coralReady } = require('./helpers/wait');
 
         console.log('1. No tags to begin with: no pill, no chips');
         assert.equal(await ev(`document.querySelectorAll('#team-panel-artifacts .artifact-tag').length`), 0);
-        assert.equal(await ev(`!!document.querySelector('#team-panel-artifacts .team-tb-pills')`), false, 'no For review pill while the team has no such tag');
+        assert.equal(await ev(`!!document.querySelector('#team-panel-artifacts .team-tb-filter')`), false, 'no For review pill while the team has no such tag');
         console.log('   ✓');
 
         console.log('2. The sheet: Add tag offers the starter set; a tag is added and removed');
@@ -67,9 +67,9 @@ const { coralReady } = require('./helpers/wait');
         assert.deepEqual(await tagsOf(files[0]), ['for review']);
         console.log('   ✓');
 
-        console.log('3. The row says its tags, and the For review pill counts them');
+        console.log('3. The row says its tags, and the For review choice of the Show menu counts them (the pills are one menu since task #24554)');
         await waitFor(`[...document.querySelectorAll('#team-panel-artifacts .ir-row .ir-status .chip')].some(r => /^for review$/i.test(r.textContent.trim()))`, 'the row chip (the Status column says it)', 8000);
-        await waitFor(`!!document.querySelector('#team-panel-artifacts .team-tb-pills') && /For review 1/.test(document.querySelector('#team-panel-artifacts .team-tb-pills').textContent)`, 'the pill', 8000);
+        await waitFor(`!!document.querySelector('#team-panel-artifacts .team-tb-filter') && /For review 1/.test(document.querySelector('#team-panel-artifacts .team-tb-filter [data-filter="review"]')?.getAttribute('aria-label') || '')`, 'the pill', 8000);
         await shot('artifact-tags-row-and-pill');
         // the review mark stays when the Tags column drops at a narrower width (walk 9 H1): the name cell carries a For review chip
         await Emulation.setDeviceMetricsOverride({ width: 820, height: 900, deviceScaleFactor: 1, mobile: false });
@@ -81,10 +81,10 @@ const { coralReady } = require('./helpers/wait');
         console.log('   ✓');
 
         console.log('4. The pill and the Tag filter narrow the list');
-        await ev(`document.querySelector('#team-panel-artifacts .team-tb-pills [data-filter="review"]').click(); true`);
+        await ev(`document.querySelector('#team-panel-artifacts .team-tb-filter [data-filter="review"]').click(); true`);
         await waitFor(`document.querySelectorAll('#team-panel-artifacts [data-artifact-id]').length === 1`, 'only the tagged file', 8000);
         assert.deepEqual(await rowNames(), ['plan.txt']);
-        await ev(`document.querySelector('#team-panel-artifacts .team-tb-pills [data-filter="all"]').click(); true`);
+        await ev(`document.querySelector('#team-panel-artifacts .team-tb-filter [data-filter="all"]').click(); true`);
         await waitFor(`document.querySelectorAll('#team-panel-artifacts [data-artifact-id]').length === 3`, 'all again', 8000);
         console.log('   ✓');
 
@@ -182,12 +182,12 @@ const { coralReady } = require('./helpers/wait');
 
         console.log('11. A tag changed in the sheet moves the For review pill without another read');
         await reload();
-        assert.equal(await ev(`!!document.querySelector('#team-panel-artifacts .team-tb-pills')`), false, 'nobody has For review: no pill');
+        assert.equal(await ev(`!!document.querySelector('#team-panel-artifacts .team-tb-filter')`), false, 'nobody has For review: no pill');
         await sheet('plan.txt');
         await ev(`document.querySelector('.detail-head .artifact-tag-add').click(); [...document.querySelectorAll('.detail-head .artifact-tag-offer')].find(b => b.textContent === 'for review').click(); true`);
-        await waitFor(`/For review 1/.test(document.querySelector('#team-panel-artifacts .team-tb-pills')?.textContent || '')`, 'the pill says 1', 8000);
+        await waitFor(`/For review 1/.test(document.querySelector('#team-panel-artifacts .team-tb-filter [data-filter="review"]')?.getAttribute('aria-label') || '')`, 'the pill says 1', 8000);
         await ev(`document.querySelector('.detail-head [aria-label="Remove tag for review"]').click(); true`);
-        await waitFor(`!document.querySelector('#team-panel-artifacts .team-tb-pills')`, 'the pill is gone at 0', 8000);
+        await waitFor(`!document.querySelector('#team-panel-artifacts .team-tb-filter')`, 'the pill is gone at 0', 8000);
         console.log('   ✓');
 
         console.log('12. A viewer who cannot change tags sees the chips and no controls');
