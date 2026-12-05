@@ -34,6 +34,12 @@ const { coralReady } = require('./helpers/wait');
         await ev(`document.querySelector('#cost-waste .dt-more').click(); true`);
         await waitFor(`document.querySelectorAll('#cost-waste tbody tr[data-key]').length === 120`, 'the last page', 8000);
         assert.equal(await ev(`!!document.querySelector('#cost-waste .dt-more')`), false, 'no Show more once every agent is drawn');
+        // the page's own 15 s refresh keeps the rows Show more added; a new range starts at the first page
+        await ev(`import((window.__coralStatic||'/static/')+'cost_dashboard.js').then(m => m._refreshCostDashboard()).then(() => true)`);
+        await new Promise(r => setTimeout(r, 1000));
+        assert.equal(await ev(`document.querySelectorAll('#cost-waste tbody tr[data-key]').length`), 120, 'a refresh does not fold Waste back to 50');
+        await ev(`(() => { const s = document.getElementById('cost-time-range'); s.value = 'week'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+        await waitFor(`document.querySelectorAll('#cost-waste tbody tr[data-key]').length === 50`, 'a new range starts at the first page', 8000);
         // Tool and API calls: nothing is read or drawn until its view opens
         assert.equal(await ev('window.__callAsks'), 0, 'the calls table is not read while another view is on screen');
         assert.equal(await ev(`document.querySelectorAll('#call-metrics-summary tbody tr').length`), 0, 'and not drawn');
