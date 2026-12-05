@@ -10,10 +10,11 @@ const ACTIONS = ['file_review','file_version','file_comment','file_reply','appro
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
-        for (const width of [1280,390]) {
+        for (const [width,theme] of [[1280,'light'],[1280,'dark'],[390,'light'],[390,'dark']]) {
             await Emulation.setDeviceMetricsOverride({ width, height:900, deviceScaleFactor:1, mobile:width === 390 });
             await Page.navigate({ url:BASE+'/' }); await Page.loadEventFired(); await install();
             await coralReady(ev,'startup','liveList','settings');
+            await ev(`(() => {const r=document.documentElement;for(const p of [...r.style])if(p.startsWith('--'))r.style.removeProperty(p);r.setAttribute('data-theme','${theme}');return true;})()`);
             await ev(`(async () => {
                 const actions=${JSON.stringify(ACTIONS)}, json=(b,s=200)=>Promise.resolve(new Response(JSON.stringify(b),{status:s,headers:{'Content-Type':'application/json'}}));
                 window.__files=actions.map((action,i)=>({action,id:(i+1).toString(16).padStart(32,'0'),digest:(i+20).toString(16).padStart(64,'0')}));
@@ -26,7 +27,7 @@ const ACTIONS = ['file_review','file_version','file_comment','file_reply','appro
                 window.fetch=(url,opts={})=>{const p=new URL(String(url),location.href).pathname;
                     if(p==='/api/activity')return json({actions:window.__rows,check:{intact:true,rows:window.__rows.length}});
                     const series=p.match(/^\\/api\\/artifacts\\/series\\/([a-f0-9]{32})\\/versions$/);
-                    if(series){window.__lookups.push(series[1]);const f=window.__files.find(f=>f.id===series[1]);return f?json([{digest:'c'.repeat(64),version:1,file_id:f.id},{digest:f.digest,version:2,file_id:f.id}]):json({error:'artifact not found'},404);}
+                    if(series){if(window.__coldRead){window.__coldRead=false;return new Promise(resolve=>{window.__releaseCold=()=>{window.__releasedCold=true;resolve(window.__coldFail?json({error:'artifact not found'},404):json([{digest:window.__files[0].digest,version:2,file_id:window.__files[0].id}]));};});}window.__lookups.push(series[1]);const f=window.__files.find(f=>f.id===series[1]);return f?json([{digest:'c'.repeat(64),version:1,file_id:f.id},{digest:f.digest,version:2,file_id:f.id}]):json({error:'artifact not found'},404);}
                     const file=p.match(/^\\/api\\/artifacts\\/([a-f0-9]{64})(?:\\/(meta))?$/);
                     if(file){const f=window.__files.find(f=>f.digest===file[1]), name=f?f.action:'exact-version';return file[2]?json({id:file[1],name:name+'.txt',media_type:'text/plain',size:40}):Promise.resolve(new Response('Contents of '+name,{headers:{'Content-Type':'text/plain'}}));}
                     return original(url,opts);};
@@ -42,16 +43,47 @@ const ACTIONS = ['file_review','file_version','file_comment','file_reply','appro
             };
             for (let i=0;i<ACTIONS.length+1;i++) {
                 const action=ACTIONS[i]||'exact-version', id=i<ACTIONS.length?i+1:100;
+                if(i===0){
+                    if(process.env.CORAL_SCREENSHOT_DIR){fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true});fs.writeFileSync(process.env.CORAL_SCREENSHOT_DIR+'/activity-before-'+width+'-'+theme+'.png',Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));}
+                    await ev(`window.__coldRead=true; window.__releasedCold=false; true`);
+                }
+                if(i===1) await ev(`window.__warmFlashed=false;window.__warmObserver=new MutationObserver(()=>{if(document.querySelector('.al-row[data-key="2"][aria-busy="true"]'))window.__warmFlashed=true;});window.__warmObserver.observe(document.querySelector('.activity-folder'),{attributes:true,subtree:true});true`);
                 await clickRow(id);
+                if(i===0){
+                    await waitFor(`!!window.__releaseCold`,'cold first open waits for its file');
+                    await waitFor(`document.querySelector('.al-row[data-key="1"][aria-busy="true"]')?.textContent.includes('Opening…')`,'slow first open shows existing loading chip',1000).catch(()=>{});
+                    const busy=await ev(`!!document.querySelector('.al-row[data-key="1"][aria-busy="true"]')`);
+                    if(process.env.CORAL_SCREENSHOT_DIR){fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true});fs.writeFileSync(process.env.CORAL_SCREENSHOT_DIR+'/activity-opening-'+width+'-'+theme+'.png',Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));}
+                    await ev(`window.__releaseCold();true`);
+                    assert.equal(busy,true,width+' cold first open gives feedback while its read is pending');
+                    await waitFor(`!document.querySelector('.al-row[aria-busy="true"]')`,'loading clears after open');
+                }
                 if (['approve','changes','deny'].includes(action)) {
                     await waitFor(`!!document.querySelector('.activity-file-dialog[open]')`,action+' decision dialog');
                     await ev(`[...document.querySelectorAll('.activity-file-dialog button')].find(b=>b.textContent.trim().endsWith('Open file')).click();true`);
                 }
                 await waitFor(`document.querySelector('#artifact-viewer:not([hidden])')?.textContent.includes('Contents of ${action}')`,width+' '+action+' opens its own file',8000).catch(async e=>{console.error(await ev(`JSON.stringify({lookups:window.__lookups,toasts:[...document.querySelectorAll('.toast')].map(e=>e.textContent),viewer:document.querySelector('#artifact-viewer')?.textContent.slice(-1500)})`));throw e;});
                 if(i===0&&process.env.CORAL_SCREENSHOT_DIR){fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true});fs.writeFileSync(process.env.CORAL_SCREENSHOT_DIR+'/activity-file-'+width+'.png',Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));}
+                if(i===1){assert.equal(await ev(`window.__warmFlashed`),false,'warm open does not flash loading');await ev(`window.__warmObserver.disconnect();true`);}
                 await ev(`document.querySelector('#artifact-viewer .artifact-viewer-close').click();true`);
                 await waitFor(`!document.querySelector('#artifact-viewer:not([hidden])')`,'viewer closes');
             }
+            // A newer click clears the old row and the old read cannot open over it.
+            await ev(`window.__coldRead=true;true`); await clickRow(1);
+            await waitFor(`!!document.querySelector('.al-row[aria-busy="true"]')`,'delayed open is busy');
+            await clickRow(2);
+            await waitFor(`document.querySelector('#artifact-viewer:not([hidden])')?.textContent.includes('Contents of file_version')`,'newer file opens');
+            await ev(`window.__releaseCold();true`);
+            await waitFor(`!document.querySelector('.al-row[aria-busy="true"]')`,'superseded loading clears');
+            assert.equal(await ev(`document.querySelector('#artifact-viewer:not([hidden])')?.textContent.includes('Contents of file_version')`),true,'old read does not replace newer viewer');
+            await ev(`document.querySelector('#artifact-viewer .artifact-viewer-close').click();true`);
+            await ev(`window.__coldRead=true;window.__coldFail=true;true`); await clickRow(1);
+            await waitFor(`!!document.querySelector('.al-row[aria-busy="true"]')`,'slow failed open shows loading');
+            await ev(`window.__releaseCold();true`);
+            await waitFor(`[...document.querySelectorAll('.toast.error')].some(t=>t.textContent.includes('This file is no longer available.'))`,'failed open reports error');
+            assert.equal(await ev(`!!document.querySelector('.al-row[aria-busy="true"]')`),false,'failed open restores row status');
+            assert.equal(await ev(`document.querySelector('.al-row[data-key="1"] .ir-status').textContent.includes('Opening')`),false,'failed open clears loading words');
+            await ev(`window.__coldFail=false;document.querySelectorAll('.toast-close').forEach(b=>b.click());true`);
             assert.equal(await ev(`window.__lookups.includes('f'.repeat(32))`),false,'recorded digest takes precedence over stable file id');
             for(const id of [101,102]){await clickRow(id);await waitFor(`[...document.querySelectorAll('#toast-host .toast.error')].some(t=>t.textContent.includes('This file is no longer available.'))`,width+' unknown file reports an error');assert.equal(await ev(`!!document.querySelector('#artifact-viewer:not([hidden])')`),false);await ev(`document.querySelectorAll('#toast-host .toast-close').forEach(t=>t.click());true`);}
             await clickRow(103);
