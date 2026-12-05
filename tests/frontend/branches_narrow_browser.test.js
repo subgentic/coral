@@ -32,10 +32,10 @@ const { BASE } = require('./test_base');
     const p=document.getElementById('agentic-panel-branches'), row=p.querySelector('.branches-row'), c=row.querySelector('.ir-context'), name=row.querySelector('.ir-name'), cr=c.getBoundingClientRect(), rr=row.getBoundingClientRect();
     const clone=c.cloneNode(true), cs=getComputedStyle(row); clone.style.cssText='position:absolute;visibility:hidden;display:block;margin:0;max-width:none;grid-column:auto;width:'+(rr.width-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight))+'px'; row.append(clone);
     const lh=parseFloat(getComputedStyle(c).lineHeight), expected=Math.round(clone.getBoundingClientRect().height/lh), actual=Math.round(cr.height/lh);clone.remove();
-    const h=p.querySelector('.branches-heading'), stack=p.querySelector('.branches-stack'), nr=name.getBoundingClientRect();
-    return {actual,expected,contextWidth:cr.width,nameWidth:nr.width,nowrap:getComputedStyle(name).whiteSpace,ellipsis:getComputedStyle(name).textOverflow==='ellipsis'&&getComputedStyle(name).display==='block', fits:p.scrollWidth<=p.clientWidth+1,headingFits:h.scrollWidth<=h.clientWidth+1,avatars:stack.children.length,stackFits:stack.getBoundingClientRect().right<=rr.right-8};
+    const h=p.querySelector('.branches-heading'), stack=p.querySelector('.branches-stack'), nr=name.getBoundingClientRect(), status=row.querySelector('.ir-status'), sr=status.getBoundingClientRect();
+    return {actual,expected,contextWidth:cr.width,nameWidth:nr.width,nowrap:getComputedStyle(name).whiteSpace,ellipsis:getComputedStyle(name).textOverflow==='ellipsis'&&getComputedStyle(name).display==='block', fits:p.scrollWidth<=p.clientWidth+1,headingFits:h.scrollWidth<=h.clientWidth+1,avatars:stack.children.length,stackFits:stack.getBoundingClientRect().right<=rr.right-8,statusVisible:sr.width>0&&sr.height>0&&getComputedStyle(status).visibility==='visible'};
    })()`);
-   const ok=m.actual===m.expected && m.contextWidth>=120 && m.nameWidth>=40 && m.nowrap==='nowrap' && m.ellipsis && m.fits && m.headingFits && m.avatars===4 && m.stackFits;
+   const ok=m.actual===m.expected && m.contextWidth>=120 && m.nameWidth>=40 && m.nowrap==='nowrap' && m.ellipsis && m.fits && m.headingFits && m.avatars===4 && m.stackFits && m.statusVisible;
    console.log(`[${ok?'PASS':'FAIL'}] ${mode} ${width} ${theme}: ${JSON.stringify(m)}`); if(!ok) failures.push({mode,width,theme,...m});
    if(process.env.CORAL_SCREENSHOT_DIR){fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true});fs.writeFileSync(path.join(process.env.CORAL_SCREENSHOT_DIR,`branches-narrow-${mode}-${width}-${theme}.png`),Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));}
   }
