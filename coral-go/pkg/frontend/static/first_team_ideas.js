@@ -3,11 +3,29 @@
 import { importOnce } from './import_once.js';
 import { state } from './state.js';
 import { toggleAgenticPanel } from './sidebar.js';
+import { browserLocal } from './safe_storage.js';
+import { dockKey, dockKind, dockOpenByDefault } from './dock_page.js';
+import { isPhoneLayout } from './phone_layout.js';
 import { loadStyles } from './lazy_styles.js';
 const { firstTeamChat, rememberFirstTeamChat, updateFirstTeamChat, isFirstTeamChat } = await importOnce('./first_team_chat_state.js');
 export { rememberFirstTeamChat };
 export const IDEAS = ['Build a small to-do web app', 'Work on a project I already have', 'Show me how a team works'];
-let watch = null, headerWatch = null, generation = 0;
+let watch = null, headerWatch = null, generation = 0, temporaryDock = false;
+
+// The welcome chat's layout is not the person's saved layout for every agent.
+function showDockWithoutSaving(open) {
+    const key = dockKey('coral-agentic-collapsed'), saved = browserLocal.get(key);
+    toggleAgenticPanel(open);
+    if (saved === null) browserLocal.remove(key);
+    else browserLocal.set(key, saved);
+}
+function restoreDock() {
+    if (!temporaryDock) return;
+    temporaryDock = false;
+    if (dockKind() !== 'agent' || isPhoneLayout()) return;
+    const saved = browserLocal.get(dockKey('coral-agentic-collapsed'));
+    showDockWithoutSaving(saved === null ? dockOpenByDefault() : saved !== 'true');
+}
 
 function stopIdeas() {
     watch?.disconnect(); watch = null;
@@ -26,15 +44,16 @@ function decorateHeader() {
 export async function resumeFirstChat() {
     const mine = ++generation;
     headerWatch?.disconnect(); headerWatch = null;
-    if (!isFirstTeamChat()) { stopIdeas(); return; }
+    if (!isFirstTeamChat()) { restoreDock(); stopIdeas(); return; }
     await loadStyles('first_team.css');
     if (mine !== generation || !isFirstTeamChat()) return;
     decorateHeader();
     const header = document.getElementById('terminal-header-context');
     if (header) { headerWatch = new MutationObserver(decorateHeader); headerWatch.observe(header, { childList: true, subtree: true, characterData: true }); }
-    if (!firstTeamChat().opened) {
+    if (!firstTeamChat().opened || firstTeamChat().pending) {
         if (mine !== generation || !isFirstTeamChat()) return;
-        toggleAgenticPanel(false);
+        showDockWithoutSaving(false);
+        temporaryDock = !isPhoneLayout();
         updateFirstTeamChat({ opened: true });
     }
     if (mine !== generation || !isFirstTeamChat()) return;

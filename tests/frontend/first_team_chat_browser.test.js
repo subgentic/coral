@@ -12,7 +12,7 @@ const {BASE}=require('./test_base');
  const {client,Page,Emulation,ev,waitFor}=await connect();
  const guard=await require('./helpers/settings_guard').guardSettings();
  const failures=[], check=(ok,label,data)=>{console.log(`[${ok?'PASS':'FAIL'}] ${label}${data?' '+JSON.stringify(data):''}`);if(!ok)failures.push(label);};
- let temp,session,original;
+ let temp,session,original,other;
  const shot=async name=>{if(!process.env.CORAL_SCREENSHOT_DIR)return;fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true});fs.writeFileSync(path.join(process.env.CORAL_SCREENSHOT_DIR,name+'.png'),Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));};
  try{
   await Page.enable();await Emulation.setDeviceMetricsOverride({width:1280,height:800,deviceScaleFactor:1,mobile:false});
@@ -25,10 +25,11 @@ const {BASE}=require('./test_base');
   const q=s=>"'"+s.replace(/'/g,"'\\''")+"'", cli=process.platform==='win32'?original:path.join(temp,'claude');
   if(process.platform!=='win32')fs.writeFileSync(cli,'#!/bin/sh\nMOCK_AGENT_FIRST_TURN=1 MOCK_AGENT_READY=1 MOCK_AGENT_TRANSCRIPT=1 MOCK_AGENT_QUIET=1 MOCK_AGENT_REPLIES='+q(path.join(temp,'replies.json'))+' exec '+q(original)+' "$@"\n',{mode:0o755});
   await ev(`fetch('/api/settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({cli_path_claude:${JSON.stringify(cli)},inbox_first_team:'on'})}).then(r=>r.ok)`);
-  await ev(`document.querySelectorAll('dialog[open]').forEach(d=>d.close()); (async()=>{const root=window.__coralStatic||'/static/';window.toggleAgenticPanel(true);await(await import(root+'first_team.js')).launch('claude');})()`);
+  await ev(`document.querySelectorAll('dialog[open]').forEach(d=>d.close()); (async()=>{const root=window.__coralStatic||'/static/';window.toggleAgenticPanel(true);localStorage.removeItem('coral-agentic-collapsed');await(await import(root+'first_team.js')).launch('claude');})()`);
   await waitFor(`!!document.querySelector('#live-history-messages .assistant') && /Orchestrator of your team/.test(document.querySelector('#live-history-messages').textContent)`,'mock Orchestrator greeting',40000);
   session=await ev(`import((window.__coralStatic||'/static/')+'state.js').then(m=>({...m.state.currentSession}))`);
   const route=await ev('location.href');
+  check(await ev(`localStorage.getItem('coral-agentic-collapsed')===null`),'first-chat close preserves the absent (default-open) dock preference');
   for(const width of [1280,390])for(const theme of ['dark','light']){
    await Emulation.setDeviceMetricsOverride({width,height:width===1280?800:844,deviceScaleFactor:1,mobile:width===390});
    if(width!==1280||theme!=='dark'){
@@ -44,6 +45,17 @@ const {BASE}=require('./test_base');
    check(m.ideas.length===3,tag+' three suggestions survive navigation/reload');
    if(width===1280)check(m.dock.includes('collapsed')&&new Set(m.tops).size===1&&m.tops.length===3,tag+' closed Files and one suggestion row');
    await shot(`first-chat-${width}-${theme}`);
+   if(width===1280&&theme==='dark'){
+  await Emulation.setDeviceMetricsOverride({width:1280,height:800,deviceScaleFactor:1,mobile:false});
+  other=await ev(`fetch('/api/sessions/launch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({agent_type:'claude',working_dir:${JSON.stringify(temp)},display_name:'Other mock chat'})}).then(r=>r.json())`);
+  if(!other.session_id)throw Error('second isolated mock agent did not launch');
+  await ev(`(async()=>{await(await import((window.__coralStatic||'/static/')+'api.js')).loadLiveSessions();await window.selectLiveSession(${JSON.stringify(other.session_name)},'claude',${JSON.stringify(other.session_id)});})()`);
+  await waitFor(`document.querySelector('#live-session-view .terminal-header')?.textContent.includes('Other mock chat')`,'other mock chat selected',15000);
+  await ev(framesJs(4));
+  check(await ev(`!document.getElementById('agentic-state').classList.contains('collapsed')`),'another chat uses the default-open Files preference at 1280');
+  await Page.navigate({url:route});await Page.loadEventFired();await coralReady(ev);
+  await waitFor(`/Orchestrator of your team/.test(document.querySelector('#live-history-messages')?.textContent||'')`,'first chat restored after another agent',30000);
+   }
   }
   const ordinary=await ev(`(async()=>{const root=window.__coralStatic||'/static/',{state}=await import(root+'state.js'),old=state.currentSession;try{state.currentSession={...old,session_id:'ordinary-chat'};const host=document.createElement('div');(await import(root+'chat_messages.js')).renderMessage({type:'user',content:'You were automatically joined to message board "ordinary".'},host);return !!host.querySelector('.chat-starting');}finally{state.currentSession=old;}})()`);
   check(ordinary,'ordinary chats retain their starting-instructions note');
@@ -58,6 +70,7 @@ const {BASE}=require('./test_base');
 
   }
  }finally{
+  if(other?.session_id)await ev(`fetch('/api/sessions/live/'+encodeURIComponent(${JSON.stringify(other.session_name)})+'/kill',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session_id:${JSON.stringify(other.session_id)},agent_type:'claude'})})`).catch(()=>{});
   if(session)await ev(`fetch('/api/sessions/live/'+encodeURIComponent(${JSON.stringify(session.name)})+'/kill',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session_id:${JSON.stringify(session.session_id)},agent_type:'claude'})})`).catch(()=>{});
   if(session?.board_project){await removeBoards(ev,[session.board_project]).catch(()=>{});await removeTeams(ev,[session.board_project]).catch(()=>{});}
   await restoreLaunchNotice(ev);await guard.restore();if(temp)fs.rmSync(temp,{recursive:true,force:true});await client.close();
