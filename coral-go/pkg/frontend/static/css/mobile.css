@@ -1368,6 +1368,10 @@
        filters and Docs' group controls, without a second field underneath. */
     body[data-nav-tab="automations"] #group-table-view .list-bar-search-wrap,
     .sidebar-pane[data-pane="docs"] .sidebar-search { display: none; }
+    /* Operator correction: keep the folder heading, More and Filters on one
+       phone header row; the mirrored search no longer needs a second row. */
+    body[data-nav-tab="automations"] #group-table-view .page-header::before { display: none; }
+    body[data-nav-tab="automations"] #group-table-view .page-header > .inbox-folder-head { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip-path: none; white-space: normal; }
     body[data-nav-tab="automations"] #group-table-view .list-bar-search-row,
     .sidebar-pane[data-pane="docs"] .sidebar-header { justify-content: flex-end; }
     .list-bar-search-wrap.phone-searched { display: none; } /* the pill is this page's search field (#13591) */
