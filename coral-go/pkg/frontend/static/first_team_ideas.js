@@ -50,7 +50,7 @@ export async function resumeFirstChat() {
     decorateHeader();
     const header = document.getElementById('terminal-header-context');
     if (header) { headerWatch = new MutationObserver(decorateHeader); headerWatch.observe(header, { childList: true, subtree: true, characterData: true }); }
-    if (!firstTeamChat().opened || firstTeamChat().pending) {
+    if (!firstTeamChat().opened) {
         if (mine !== generation || !isFirstTeamChat()) return;
         showDockWithoutSaving(false);
         temporaryDock = !isPhoneLayout();

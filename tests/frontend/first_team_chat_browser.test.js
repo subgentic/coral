@@ -43,7 +43,8 @@ const {BASE}=require('./test_base');
    check(!m.folds&&!m.dashes.length,tag+' greeting is first, without internal notes',m);
    check(/Orchestrator/.test(m.header)&&/demo-team/.test(m.header)&&/Claude Code/.test(m.header),tag+' provider in chat header');
    check(m.ideas.length===3,tag+' three suggestions survive navigation/reload');
-   if(width===1280)check(m.dock.includes('collapsed')&&new Set(m.tops).size===1&&m.tops.length===3,tag+' closed Files and one suggestion row');
+   if(width===1280&&theme==='dark')check(m.dock.includes('collapsed')&&new Set(m.tops).size===1&&m.tops.length===3,tag+' closed Files and one suggestion row');
+   if(width===1280&&theme==='light')check(!m.dock.includes('collapsed'),'reopened first chat follows the saved default-open Files preference');
    await shot(`first-chat-${width}-${theme}`);
    if(width===1280&&theme==='dark'){
   await Emulation.setDeviceMetricsOverride({width:1280,height:800,deviceScaleFactor:1,mobile:false});
