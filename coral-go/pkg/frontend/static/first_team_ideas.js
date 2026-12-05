@@ -2,6 +2,7 @@
  * make this first open a chat alone, with the provider named in its header. */
 import { importOnce } from './import_once.js';
 import { state } from './state.js';
+import { toggleAgenticPanel } from './sidebar.js';
 import { loadStyles } from './lazy_styles.js';
 import { firstTeamChat, rememberFirstTeamChat, updateFirstTeamChat, isFirstTeamChat } from './first_team_chat_state.js';
 export { rememberFirstTeamChat };
@@ -32,9 +33,8 @@ export async function resumeFirstChat() {
     const header = document.getElementById('terminal-header-context');
     if (header) { headerWatch = new MutationObserver(decorateHeader); headerWatch.observe(header, { childList: true, subtree: true, characterData: true }); }
     if (!firstTeamChat().opened) {
-        const dock = await importOnce('./sidebar.js');
         if (mine !== generation || !isFirstTeamChat()) return;
-        dock.toggleAgenticPanel(false);
+        toggleAgenticPanel(false);
         updateFirstTeamChat({ opened: true });
     }
     if (mine !== generation || !isFirstTeamChat()) return;
