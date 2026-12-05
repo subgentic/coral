@@ -12,7 +12,7 @@ const TEAM = `style-one-${Date.now() % 100000}`;
 const PAGES = [['inbox-needs', '/inbox/needs'], ['inbox-artifacts', '/inbox/artifacts'], ['inbox-saved', '/inbox/saved'], ['inbox-goals', '/inbox/goals'], ['inbox-activity', '/inbox/activity'], ['inbox-chats', '/inbox/chats'], ['inbox-teams', '/inbox/teams'],
     ['automations-jobs', '/automations/jobs'], ['automations-workflows', '/automations/workflows'], ['skills', '/skills'], ['queue', '/queue'], ['queue-spread', '/queue?view=spread'], ['analytics', '/analytics'], ['docs', '/docs']];
 const TEAM_TABS = ['goals', 'needs', 'agents', 'tasks', 'artifacts', 'board'];
-module.exports.run = ({ pages: only, team: withTeam }) => (async () => {
+module.exports.run = ({ pages: only, team: withTeam }) => (async () => { // only: the names of PAGES this part opens (each part keeps under the runner's 180 s); inbox-artifacts, the titles' reference, is always one
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const failures = [], check = (ok, label, data) => { console.log(`[${ok ? 'PASS' : 'FAIL'}] ${label}${data ? ' ' + JSON.stringify(data) : ''}`); if (!ok) failures.push(label); };
     const shot = async name => { if (!process.env.CORAL_SCREENSHOT_DIR) return; fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR, { recursive: true }); fs.writeFileSync(path.join(process.env.CORAL_SCREENSHOT_DIR, name + '.png'), Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
@@ -33,13 +33,13 @@ module.exports.run = ({ pages: only, team: withTeam }) => (async () => {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev); if (withTeam) { await installTP(ev); await seed(ev, TEAM); }
-        const pages = withTeam ? TEAM_TABS.map(t => [`team-${t}`, `/inbox/teams/${TEAM}/${t}`]) : PAGES;
+        const pages = withTeam ? TEAM_TABS.map(t => [`team-${t}`, `/inbox/teams/${TEAM}/${t}`]) : PAGES.filter(([n]) => n === 'inbox-artifacts' || (only || []).includes(n));
         for (const [width, height] of [[1280, 800], [390, 844]]) {
             await Emulation.setDeviceMetricsOverride({ width, height, deviceScaleFactor: 1, mobile: width === 390 });
             for (const [name, url] of pages) {
                 await Page.navigate({ url: BASE + url }); await Page.loadEventFired(); await coralReady(ev);
                 if (name.startsWith('team-')) { await install(); await installTP(ev); await seed(ev, TEAM); }
-                await waitFor(`[...document.querySelectorAll('.list-bar-search-row, .page-header, .team-toolbar-row')].some(e => e.getClientRects().length)`, `${name}: its toolbar`, 15000).catch(() => {});
+                await waitFor(`[...document.querySelectorAll('.list-bar-search-row, .page-header, .team-toolbar-row, .cost-header, #queue-tab-body > h2')].some(e => e.getClientRects().length)`, `${name}: its toolbar or title`, 15000).catch(() => console.log(`[INFO] ${name} ${width}: no toolbar after 15 s`)); // Analytics and Queue have a header, not a list bar (each such wait took the whole 15 s)
                 await ev(framesJs(8));
                 const m = await look(), tag = `${name} ${width}`;
                 console.log(`[INFO] ${tag} ${JSON.stringify(m)}`);
@@ -71,7 +71,7 @@ module.exports.run = ({ pages: only, team: withTeam }) => (async () => {
             const same = t => t.size === ref.size && t.weight === ref.weight && (width === '390' || (Math.abs(t.x - ref.x) <= 1 && Math.abs(t.y - ref.y) <= 1)); // a phone's title is in the top bar; its size and weight still agree
             const off = list.filter(([, t]) => !same(t));
             check(off.length === 0, `${width}: every page title has the Inbox title's style and place (${ref.size} ${ref.weight} x${ref.x} y${ref.y})`, off);
-            if (width === '1280' && !withTeam) check(['skills', 'queue', 'queue-spread', 'analytics', 'automations-jobs', 'docs'].every(n => list.some(([m]) => m === n)), '1280: the titles of Skills, Queue, Analytics, Automations and Docs were all measured', list.map(([n]) => n));
+            if (width === '1280' && !withTeam) check(['skills', 'queue', 'queue-spread', 'analytics', 'automations-jobs', 'docs'].filter(n => (only || []).includes(n)).every(n => list.some(([m]) => m === n)), '1280: the titles of the pages of this part were all measured', list.map(([n]) => n));
         }
     } finally {
         if (withTeam) await removeBoards(ev, [TEAM]).catch(() => {});
