@@ -53,7 +53,9 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
             await ev(`(() => { const n = document.getElementById('team-board-name'); n.value = 'harbor-web'; n.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
             await settle(300);
             await shot(`step1-${width}`);
-            assert.equal(await txt('#team-where-path'), '~/Coral/harbor-web', at + 'the path follows the team name');
+            // macOS and Linux say ~ for the home folder; Windows shows the path as the field holds it (tildeFolder, #11865)
+            const root = await ev(`document.getElementById('launch-team-dir').dataset.coralRoot`), where = root.includes('\\') ? root.replace(/[\\/]+$/, '') + '\\Coral\\harbor-web' : '~/Coral/harbor-web';
+            assert.equal(await txt('#team-where-path'), where, at + 'the path follows the team name');
             // the recent folders are the picker's: by name with the path, the home folder not offered
             await ev(`document.getElementById('btn-browse-team').click(); true`); await settle(500);
             const recents = await ev(`[...document.querySelectorAll('#dir-browser-team .dir-browser-recent')].map(b => [b.querySelector('.dir-name').textContent, b.dataset.dir])`);
@@ -63,7 +65,7 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
             assert.equal(await ev(`(() => { const w = document.querySelector('[data-launch-where="team"]'); return !!w && !w.hidden && w.getClientRects().length > 0; })()`), false, at + 'no setup check shown: ' + await ev(`(document.querySelector('[data-launch-where="team"]') || {}).textContent`));
             await ev(`document.querySelector('#dir-browser-team .dir-browser-recent').click(); true`); await settle(600);
             assert.equal(await ev(`document.getElementById('launch-team-dir').value`), '/work/harbor-web');
-            assert.equal(await txt('#team-where-hint'), 'The agents read and change the files in this folder. Use ~/Coral/harbor-web instead', at + 'the line after a folder is picked, with the way back');
+            assert.equal(await txt('#team-where-hint'), 'The agents read and change the files in this folder. Use ' + where + ' instead', at + 'the line after a folder is picked, with the way back');
             assert.match(await txt('#launch-team-trust-line'), /^Agents can run commands and change files in this folder\./, at + 'the plain line says what agents can do there');
             await shot(`step1-project-${width}`);
             await ev(`document.getElementById('launch-team-next').click(); true`); await settle(800); await waitFor(`document.getElementById('launch-step-team').dataset.stage === 'members'`, at + 'Next goes to members', 8000); await settle(500);
