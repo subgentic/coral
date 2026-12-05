@@ -6,7 +6,7 @@ const path = require('node:path');
 const { connect } = require('./agent_view_harness');
 const { removeBoards } = require('./helpers/board_cleanup');
 const BASE = require('./test_base').BASE;
-const { coralReady } = require('./helpers/wait');
+const { coralReady, framesJs } = require('./helpers/wait');
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const board = 'inbox-items-2f0x-' + Date.now().toString(36), title = 'Read this task in the Inbox';
@@ -27,7 +27,7 @@ const { coralReady } = require('./helpers/wait');
         // Native rows are installed before their lazy mode adapter. Tap the
         // finished arrangement, retaining a real pointer click on its name.
         await waitFor(`(() => { const e=${row(text)}, box=e?.closest('.dt-box'); return !!e && (!box || box.classList.contains('dt-row-modes')); })()`, 'the shared row arrangement: '+text,15000);
-        await ev(`new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))`);
+        await ev(framesJs(2));
         const p = await ev(`(() => { const e=${row(text)}; e.scrollIntoView({block:'nearest'}); const r=e.getBoundingClientRect(); return {x:r.left+r.width/2,y:r.top+r.height/2}; })()`);
         await client.Input.dispatchMouseEvent({type:'mousePressed',...p,button:'left',clickCount:1});
         await client.Input.dispatchMouseEvent({type:'mouseReleased',...p,button:'left',clickCount:1});

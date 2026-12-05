@@ -6,7 +6,7 @@ const fs = require('node:fs'), path = require('node:path');
 const { setTheme } = require('./helpers/contrast');
 const { axName } = require('./helpers/ax_tree');
 const BASE = require('./test_base').BASE;
-const { coralReady } = require('./helpers/wait');
+const { coralReady, framesJs } = require('./helpers/wait');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
@@ -36,7 +36,7 @@ const { coralReady } = require('./helpers/wait');
                 await open(width, mobile, folder, mode);
                 await waitFor(`document.querySelectorAll('#group-table-view .dt-table tbody tr:not(.dt-group)').length === ${n}`, at + 'the rows', 8000);
                 await waitFor(`document.querySelector('#group-table-view .dt-box')?.classList.contains('dt-row-modes') && document.querySelector('#group-table-view .dt-box')?.classList.contains('dt-mode-normal') === ${mode === 'normal'}`, at + 'the finished shared arrangement', 8000);
-                await ev(`new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))`);
+                await ev(framesJs(2));
                 // a phone's row is a mail row (#9545): the agent and the chat's title on the line, the time at the right (.dt-mail-time)
                 const rows = await ev(`[...document.querySelectorAll('#group-table-view .dt-table tbody tr:not(.dt-group)')].map(r => { const v = e => !!e && e.getClientRects().length > 0, rect = e => { const b = e.getBoundingClientRect(); return { x: b.x, mid: b.y + b.height / 2 }; };
                     const title = r.querySelector('.dt-mail-title') || r.querySelector('button.dt-primary'), when = r.querySelector('.dt-mail-time') || [...r.querySelectorAll('.dt-time, .dt-team-line')].find(v); const box = r.closest('.dt-box');
