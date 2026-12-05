@@ -20,7 +20,7 @@ const {BASE}=require('./test_base');
   original=await ev(`fetch('/api/settings').then(r=>r.json()).then(d=>(d.settings||d).cli_path_claude)`);
   if(!/^mock-agent(?:\.exe)?$/.test(path.basename(original||'')))throw Error('Only the runner mock-agent may launch');
   temp=fs.mkdtempSync(path.join(os.tmpdir(),'first-chat-'));
-  const reply="Hi, I'm the Orchestrator of your team. Tell me what you want to make and I get it done with you.\n\nWhat do you want to work on first?";
+  const reply="Hi, I'm the Orchestrator of your team.\n\nHow to work with us:\n- Tell me what you want. I split it into tasks for the team.\n- Decisions and finished work wait for you in Needs you.\n- See progress under Goals in the Inbox.\n\nI put the Getting started guide in Needs you, under the goal Getting started tutorial.\n\nWhat do you want to work on first?";
   fs.writeFileSync(path.join(temp,'replies.json'),JSON.stringify([{text:reply}]));
   const q=s=>"'"+s.replace(/'/g,"'\\''")+"'", cli=process.platform==='win32'?original:path.join(temp,'claude');
   if(process.platform!=='win32')fs.writeFileSync(cli,'#!/bin/sh\nMOCK_AGENT_FIRST_TURN=1 MOCK_AGENT_READY=1 MOCK_AGENT_TRANSCRIPT=1 MOCK_AGENT_QUIET=1 MOCK_AGENT_REPLIES='+q(path.join(temp,'replies.json'))+' exec '+q(original)+' "$@"\n',{mode:0o755});

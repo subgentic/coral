@@ -8,7 +8,7 @@ const { quietLaunchNotice, restoreLaunchNotice } = require('./helpers/launch_not
 const { coralReady } = require('./helpers/wait');
 const { removeBoards, removeTeams } = require('./helpers/board_cleanup');
 
-const GREETING = ['Hi, I\'m the Orchestrator of your team. Tell me what you want to make and I get it done with you.', 'What do you want to work on first?']; // first_team.js GREETING
+const GREETING = ["Hi, I'm the Orchestrator of your team.", 'How to work with us:\n- Tell me what you want. I split it into tasks for the team.\n- Decisions and finished work wait for you in Needs you.\n- See progress under Goals in the Inbox.', 'I put the Getting started guide in Needs you, under the goal Getting started tutorial.', 'What do you want to work on first?']; // first_team.js FIRST_GREETING (task #24514)
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const settingsGuard = await require('./helpers/settings_guard').guardSettings();
@@ -63,6 +63,7 @@ const GREETING = ['Hi, I\'m the Orchestrator of your team. Tell me what you want
             check(await ev(`!window.__posts.some(p => p.includes('ack'))`), `${tag}: an already acknowledged notice is not acknowledged again`);
             const prompt = sent.agents[0].prompt || '';
             check(prompt.includes('coral-board goal add "Getting started tutorial"') && prompt.includes('coral-agent artifact upload --coral-guide --goal') && prompt.includes('--tag "for review" --question') && prompt.indexOf('coral-agent artifact upload') < prompt.indexOf(GREETING[0]), `${tag}: the Orchestrator's starting instructions make the Getting started tutorial goal and send the guide for review under it, before its greeting (task #24471)`);
+            check(prompt.includes(GREETING.join('\n\n')) && prompt.indexOf('Send your first reply only after both have finished.') < prompt.indexOf(GREETING[0]), `${tag}: the greeting it is told to send tells how to work with the team and where the guide is, after both steps (task #24514)`);
 
             // a new person: the notice is in the row above Launch, and the one click acknowledges it and then launches in Auto (Security's gate stays)
             await load({ claude: 'in' }, true);
@@ -223,6 +224,9 @@ if (r.error) { console.error(r.error); process.exit(1); } process.exit(r.status 
         await shot('first-team-chat-1280');
         await waitFor(`/Orchestrator of your team/.test(document.body.innerText) && /What do you want to work on first\\?/.test(document.body.innerText)`, 'the Orchestrator\'s introduction rendered in its chat', 20000);
         console.log(`one click to the rendered introduction: ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+        const intro = await ev(`(() => { const b = document.querySelector('#live-history-messages .chat-bubble.assistant'); return { tips: [...(b?.querySelectorAll('li') || [])].map(li => li.textContent.trim()), text: b?.innerText || '' }; })()`);
+        check(intro.tips.length === 3 && /Needs you/.test(intro.tips[1]) && /Getting started guide in Needs you, under the goal Getting started tutorial\./.test(intro.text), 'the introduction shows three tips and says where the guide is (task #24514): ' + JSON.stringify(intro));
+        if (process.env.CORAL_SCREENSHOT_DIR) fs.writeFileSync(require('node:path').join(process.env.CORAL_SCREENSHOT_DIR, 'first-team-intro-transcript.txt'), 'PROMPT SENT TO THE STAND-IN (launch-team agents[0].prompt):\n\n' + (await ev(`window.__realLaunch?.agents?.[0]?.prompt || ''`)) + '\n\n---\nTHE STAND-IN\'S FIRST REPLY, AS THE CHAT SHOWS IT:\n\n' + intro.text + '\n');
         check(await ev(`!!document.getElementById('first-team-ideas') && [...document.querySelectorAll('#first-team-ideas button')].every(b => getComputedStyle(b).borderRadius !== '0px' && getComputedStyle(b).backgroundColor === 'rgba(0, 0, 0, 0)')`), 'the three suggestions are outlined pills as the mock draws them');
         const measure = () => ev(`(() => { const row = document.getElementById('first-team-ideas'), prev = row.previousElementSibling, b = row.querySelector('button').getBoundingClientRect(); return JSON.stringify({ gap: Math.round(row.querySelector('button').getBoundingClientRect().top - prev.getBoundingClientRect().bottom), h: Math.round(b.height * 10) / 10, inChat: !!row.closest('#live-history-messages') }); })()`).then(JSON.parse);
         const geo = await measure();
