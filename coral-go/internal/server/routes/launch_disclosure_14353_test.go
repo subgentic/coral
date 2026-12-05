@@ -275,3 +275,41 @@ func TestAHubSignInThatIsNotTheOwnerCannotReadAcknowledgeOrClearTheNotice(t *tes
 	require.Equal(t, http.StatusOK, code, "%v", v)
 	assert.Equal(t, true, v["seen"], "the Hub owner may acknowledge it")
 }
+
+// Task #24470: the first team names Auto itself (the Operator 12-05: "the agents aren't launching into auto mode"). Naming auto is not naming the mode that asks, so Security's gate still holds the
+// launch until the notice is acknowledged (a 409, nothing started); after the acknowledgement the Orchestrator starts in Auto, in the command that really runs, for Claude and for Codex.
+func TestTheFirstTeamLaunchStartsInAutoOnceTheNoticeIsAcknowledged(t *testing.T) {
+	d := newDiscRig(t)
+	fakeCodex := stubScript(t, filepath.Join(t.TempDir(), "mock-codex"), "#!/bin/sh\nexit 0\n")
+	require.NoError(t, d.rig.ss.SetSetting(context.Background(), agent.CLIPathSettingKey(at.Codex), fakeCodex))
+	dialog := withKind(callerDashCookie)
+	member := func(provider string) map[string]any {
+		return map[string]any{"name": "Orchestrator", "agent_type": provider, "permission_mode": "auto"} // what first_team.js launchBody sends
+	}
+	for _, provider := range []string{at.Claude, at.Codex} {
+		before := d.sent()
+		code, out := d.team(dialog, member(provider))
+		require.Equal(t, http.StatusConflict, code, "%s without the acknowledgement: %v", provider, out)
+		assert.Equal(t, launchDisclosureRequired, out["code"], provider)
+		assert.Equal(t, before, d.sent(), "%s: nothing started before the acknowledgement", provider)
+	}
+	code, _ := d.call(d.rig.h.AckLaunchDisclosure, "POST", "/x", map[string]string{"id": LaunchDisclosureID}, nil)
+	require.Equal(t, http.StatusOK, code)
+	for _, provider := range []string{at.Claude, at.Codex} {
+		before := d.sent()
+		code, out := d.team(dialog, member(provider))
+		require.Equal(t, http.StatusOK, code, "%s: %v", provider, out)
+		cmds := d.rig.term.sentCommands()
+		require.Greater(t, len(cmds), before, provider)
+		joined := ""
+		for _, c := range cmds[before:] {
+			joined += c + "\n"
+		}
+		if provider == at.Claude {
+			assert.Contains(t, joined, "--permission-mode auto", "claude really runs in auto: %s", joined)
+		} else {
+			assert.Contains(t, joined, "full-auto", "codex really runs in the mode Coral shows as Auto: %s", joined)
+		}
+		assert.NotContains(t, joined, "on-request", provider+" must not ask")
+	}
+}
