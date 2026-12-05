@@ -509,8 +509,11 @@ function _setText(id, text) {
 const _tables = {};
 const _numCol = (key, label, get, show, extra) => ({ key, label, numeric: true, sort: 'number', firstDir: 'desc', sortValue: get, cell: r => show(get(r)), ...extra });
 const _tokCol = (key, label, extra) => _numCol(key, label, r => r[key] || 0, compactFigure, extra);
-const _cacheCols = () => [_tokCol('cache_read_tokens', 'Cache read', { narrowHide: true }), _tokCol('cache_write_tokens', 'Cache write', { narrowHide: true })]; // the two that wait when the table's box is narrow
-const _costCol = (rows = []) => { const digits = costDigits(rows.map(r => r.cost_usd || 0)); return _numCol('cost_usd', 'Cost', r => r.cost_usd || 0, c => c < 0 ? '-' + formatCost(-c, { zeroAsTwo: true, digits }) : formatCost(c, { zeroAsTwo: true, digits }), { foldFirst: true }); }; // digits: two rows that round to the same cents show more (#10740); // the figure the page is opened for: on a phone it follows the name (#5056)
+const NO_CACHE_WRITE = new Set(['agy']); // a CLI that gives no cache-write number: its row says so, not 0 (task #24401)
+const _cacheWriteCol = () => ({ ..._tokCol('cache_write_tokens', 'Cache write', { narrowHide: true }), cell: r => (!r.cache_write_tokens && NO_CACHE_WRITE.has(r.agent_type)) ? 'not reported' : compactFigure(r.cache_write_tokens || 0) });
+const _cacheCols = () => [_tokCol('cache_read_tokens', 'Cache read', { narrowHide: true }), _cacheWriteCol()]; // the two that wait when the table's box is narrow
+const PRICE_UNKNOWN = 'price unknown'; // tokens were used and no price is known for the model (an agy model with no price entry): not a spend of $0.00 (task #24401)
+const _costCol = (rows = []) => { const digits = costDigits(rows.map(r => r.cost_usd || 0)); return _numCol('cost_usd', 'Cost', r => r.cost_usd || 0, c => c < 0 ? '-' + formatCost(-c, { zeroAsTwo: true, digits }) : formatCost(c, { zeroAsTwo: true, digits }), { foldFirst: true, cell: r => (!(r.cost_usd > 0) && (r.input_tokens || 0) + (r.output_tokens || 0) + (r.cache_read_tokens || 0) > 0) ? PRICE_UNKNOWN : (c => c < 0 ? '-' + formatCost(-c, { zeroAsTwo: true, digits }) : formatCost(c, { zeroAsTwo: true, digits }))(r.cost_usd || 0) }); }; // digits: two rows that round to the same cents show more (#10740); // the figure the page is opened for: on a phone it follows the name (#5056)
 const _shareCol = () => _numCol('cost_pct', 'Share', r => r.cost_pct || 0, v => `${Math.round(v * 100)}%`, { foldFirst: true });
 // Team's and branch's Share: the share of the whole table (not of the filtered rows), drawn as a bar with its figure.
 const _shareBarCol = total => _numCol('cost_pct', 'Share', r => r.cost_usd || 0, () => '', { foldFirst: true, cell: r => {
