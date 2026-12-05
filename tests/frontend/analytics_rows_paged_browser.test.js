@@ -36,7 +36,7 @@ const { coralReady } = require('./helpers/wait');
         assert.equal(await ev(`!!document.querySelector('#cost-waste .dt-more')`), false, 'no Show more once every agent is drawn');
         // the page's own 15 s refresh keeps the rows Show more added; a new range starts at the first page
         await ev(`import((window.__coralStatic||'/static/')+'cost_dashboard.js').then(m => m._refreshCostDashboard()).then(() => true)`);
-        await new Promise(r => setTimeout(r, 1000));
+        await new Promise(r => setTimeout(r, 1000)); // sleep-ok: proves nothing folds back after the refresh settles; there is no event to wait for
         assert.equal(await ev(`document.querySelectorAll('#cost-waste tbody tr[data-key]').length`), 120, 'a refresh does not fold Waste back to 50');
         await ev(`(() => { const s = document.getElementById('cost-time-range'); s.value = 'week'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
         await waitFor(`document.querySelectorAll('#cost-waste tbody tr[data-key]').length === 50`, 'a new range starts at the first page', 8000);
