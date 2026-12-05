@@ -19,6 +19,8 @@ function syncAll() {
 new MutationObserver(syncAll).observe(document.documentElement, { attributes: true, attributeFilter: ['data-row-size'] });
 window.matchMedia(PHONE_QUERY).addEventListener('change', syncAll);
 window.addEventListener('coral:row-size', syncAll);
+/** A status word's pill tone, the same on a desktop row and a phone's state chip. A word that asks the person to act ('To approve', 'To review') is Needs you's blue pill (task #24555). */
+const toneOf = word => /^to (approve|review)\b/i.test(word) ? 'blue' : /blocked|waiting|connecting|warning/i.test(word) ? 'amber' : /fail|denied|rejected|error/i.test(word) ? 'red' : /review|approval/i.test(word) ? 'purple' : /active|progress|running|holding/i.test(word) ? 'blue' : /approved|success|passed|online/i.test(word) ? 'green' : 'neutral';
 export function mount(box, { columns, kind, layout }) {
     // Agent dock tasks already own a one-line renderer; these modes are for list pages.
     // Its caller marks the rows synchronously before this lazy mount runs.
@@ -34,7 +36,7 @@ export function mount(box, { columns, kind, layout }) {
             row.classList.add('ir-native-row');
             const text = row.querySelector('.dt-mail-text');
             if (text && row.dataset.rowState && !text.querySelector('.ir-native-mail-state')) {
-                const state = parts.statusChip(row.dataset.rowState, 'neutral'); state.classList.add('ir-native-mail-state'); text.append(state);
+                const state = parts.statusChip(row.dataset.rowState, toneOf(row.dataset.rowState)); state.classList.add('ir-native-mail-state'); text.append(state);
             }
             const word = row.querySelector(`[data-key="${status?.key}"]`)?.textContent.trim() || '';
             const state = ({ 'In progress': 'in_progress', 'In review': 'review_pending', Blocked: 'blocked', Done: 'completed', Queued: 'pending' })[word] || 'pending';
@@ -47,7 +49,7 @@ export function mount(box, { columns, kind, layout }) {
                 cell.classList.toggle('ir-native-actions', action);
                 cell.classList.toggle('ir-native-meta', !action && key !== primary?.key && key !== status?.key && key !== time?.key);
                 if (key === status?.key && word) {
-                    const tone = /blocked|waiting|connecting|warning/i.test(word) ? 'amber' : /fail|denied|rejected|error/i.test(word) ? 'red' : /review|approval/i.test(word) ? 'purple' : /active|progress|running|holding/i.test(word) ? 'blue' : /approved|success|passed|online/i.test(word) ? 'green' : 'neutral';
+                    const tone = toneOf(word);
                     let chip = cell.querySelector('.dt-state, .dt-chip, .status-mark') || cell.firstElementChild;
                     if (!chip) { chip = parts.statusChip(word, tone); cell.replaceChildren(chip); }
                     if (!chip.matches('button,a,input,select')) {

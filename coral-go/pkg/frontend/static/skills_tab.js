@@ -24,8 +24,8 @@ const { el } = DT;
 export const INTRO = ['Skills are reusable instructions that help an agent do a particular job, such as reviewing code or writing release notes. A skill an agent publishes waits here until you approve it; one you import is approved at once.',
     'Ask an agent to write a skill for a task you repeat, or download one from a source you trust. Import its .zip or SKILL.md file here, read it, then choose Use in a team.'];
 I.addInfo('Skills', INTRO);
-const STATUS = { pending: ['Pending approval', 'goal-state-task-active'], approved: ['Approved', ''], rejected: ['Rejected', 'team-state-bad'] }; // the tones the other lists pass to chip()
-const FILTERS = [['', 'All'], ['pending', 'Pending approval'], ['approved', 'Approved'], ['rejected', 'Rejected']];
+const STATUS = { pending: ['To approve', ''], approved: ['Approved', ''], rejected: ['Rejected', 'team-state-bad'] }; // the tones the other lists pass to chip(); a skill waiting for the person says 'To approve', as Needs you says it (task #24555)
+const FILTERS = [['', 'All'], ['pending', 'To approve'], ['approved', 'Approved'], ['rejected', 'Rejected']];
 const tableState = DT.tableState();
 let rows = [], everyRow = [], folder = '', query = '', showStatus = '', loadError = '', open = null /* { id, data, error, busy, acked, fileShown, opened: Set of the files shown } */;
 

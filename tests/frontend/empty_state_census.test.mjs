@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'coral-go', 'pkg', 'frontend');
 const walk = (dir, ext, out = []) => { for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const p = path.join(dir, e.name); if (e.isDirectory()) { if (e.name !== 'vendor') walk(p, ext, out); } else if (ext.some(x => p.endsWith(x))) out.push(p); } return out; };
 
-const FAMILY = new Set(['empty-state', 'empty-state-line', 'empty-state-hint', 'empty-state-action', 'empty-state-tight']);
+const FAMILY = new Set(['empty-state', 'empty-state-line', 'empty-state-hint', 'empty-state-action', 'empty-state-tight', 'empty-state-card']); // -card: Needs you's bordered card for a list with nothing in it at all (task #24555)
 const NOT_AN_EMPTY_STATE = new Map([
     ['chat-empty', 'the first-run hero of a chat with no transcript; the chat logic keeps it out of the transcript (chat_content.js)'],
     ['chat-empty-title', 'its title'], ['chat-empty-hint', 'its hint'],

@@ -8,16 +8,12 @@ import { pollEvery } from './overload.js';
 import { importOnce } from './import_once.js';
 import { el } from './dom_el.js';
 import { refreshGroupTable } from './sidebar_groups.js';
-import { isPhoneLayout } from './phone_layout.js';
 let DT, IT, PH, inboxBarSpec, list = null, pageLoading = null, pageError = false;
 function ensurePage() {
     if (list || pageLoading || pageError) return;
     pageLoading = Promise.all([importOnce('./data_table.js'), importOnce('./team_artifacts_page.js'), importOnce('./team_artifact_bar.js'), importOnce('./inbox_toolbar.js'), importOnce('./page_header.js'), importOnce('./inbox_artifacts_table.js')]).then(([dt, page, bar, it, ph, rows]) => {
         DT = dt; IT = it; PH = ph; inboxBarSpec = bar.inboxBarSpec; list = page.createArtifactsList({ inbox: true, inboxTable: rows.artifactsTable });
-        const host = document.getElementById('group-table-view');
-        const focusSearch = !isPhoneLayout() && host?.dataset.group === 'hub-inbox:artifacts' && document.activeElement?.id === 'group-table-title';
         refreshGroupTable('hub-inbox');
-        if (focusSearch) host.querySelector('.list-bar-search')?.focus({ preventScroll: true });
     }).catch(() => { pageLoading = null; pageError = true; refreshGroupTable('hub-inbox'); });
 }
 
