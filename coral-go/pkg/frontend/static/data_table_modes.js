@@ -6,7 +6,10 @@ import { loadStyles } from './lazy_styles.js';
 import { isPhoneLayout, PHONE_QUERY } from './phone_layout.js';
 await loadStyles('data_table_modes.css');
 const views = new Set(), models = new WeakMap();
-const normal = () => isPhoneLayout() || document.documentElement.dataset.rowSize !== 'compact';
+// Temporary until Normal is reviewed for these screens (#24558). Remove this
+// list to return them to the saved Row size; the preference itself never changes.
+const compactScreens = new Set(['skills', 'queue', 'automations']);
+const normal = () => isPhoneLayout() || (!compactScreens.has(document.body.dataset.navTab) && document.documentElement.dataset.rowSize !== 'compact');
 function sync(box) {
     const m = models.get(box); if (!m) return;
     const on = normal(); if (m.normal === on) return; m.normal = on;
@@ -17,6 +20,7 @@ function syncAll() {
     for (const ref of views) { const box = ref.deref(); if (!box) views.delete(ref); else sync(box); }
 }
 new MutationObserver(syncAll).observe(document.documentElement, { attributes: true, attributeFilter: ['data-row-size'] });
+new MutationObserver(syncAll).observe(document.body, { attributes: true, attributeFilter: ['data-nav-tab'] });
 window.matchMedia(PHONE_QUERY).addEventListener('change', syncAll);
 window.addEventListener('coral:row-size', syncAll);
 export function mount(box, { columns, kind, layout }) {
