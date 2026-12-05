@@ -3,7 +3,7 @@ import { state } from './state.js';
 import { deriveSessionState } from './render.js';
 import { TRAILING_CHROME } from './chat_content.js';
 import { isStartFailed, startFailedSentence } from './start_failed.js';
-import { importOnce, loadedModule } from './import_once.js';
+import { importOnce } from './import_once.js';
 import { isPhoneLayout } from './phone_layout.js';
 import { isCloud } from './server_base.js';
 import { instructionsOffered } from './agent_instructions_offer.js';
@@ -95,17 +95,16 @@ function syncInstructionsLine(el, session) {
 
 // A brand-new agent has no transcript yet; say so, and what to do, instead of a blank pane.
 export function syncEmptyState(container) {
-    const preparing = loadedModule('./first_team_chat_state.js')?.isFirstTeamChat() && !container.querySelector('.assistant') && deriveSessionState(liveRow(state.currentSession)) !== 'sleeping';
     const hasContent = Array.from(container.children).some(c => !c.matches(TRAILING_CHROME + ", .load-more-btn, .loading-indicator"));
     const busy = container.querySelector(":scope > .chat-working, :scope > .chat-needs-input, :scope > .pending-messages");
     let el = container.querySelector(":scope > .chat-empty");
-    if (!preparing && (hasContent || busy) || container.querySelector(":scope > .chat-needs-input")) {
+    if (hasContent || busy) {
         if (el) el.remove();
         tickWhile(null, false);
         const count = document.getElementById("composer-starting-count"); if (count && !count.hidden) { count.hidden = true; count.textContent = ""; }
         return;
     }
-    const [title, hint, secs] = preparing ? ["Your Orchestrator is getting ready…", ""] : emptyStateWords(state.currentSession);
+    const [title, hint, secs] = emptyStateWords(state.currentSession);
     // On a phone the keyboard hides the chat's own count: the same words stand above the message box (#10504); on a desktop the chat's title says it
     const count = document.getElementById("composer-starting-count");
     if (count) {

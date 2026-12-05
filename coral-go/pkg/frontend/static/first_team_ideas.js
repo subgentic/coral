@@ -10,7 +10,7 @@ import { loadStyles } from './lazy_styles.js';
 const { firstTeamChat, rememberFirstTeamChat, updateFirstTeamChat, isFirstTeamChat } = await importOnce('./first_team_chat_state.js');
 export { rememberFirstTeamChat };
 export const IDEAS = ['Build a small to-do web app', 'Work on a project I already have', 'Show me how a team works'];
-let watch = null, headerWatch = null, generation = 0, temporaryDock = false;
+let watch = null, headerWatch = null, preparingWatch = null, generation = 0, temporaryDock = false;
 
 // The welcome chat's layout is not the person's saved layout for every agent.
 function showDockWithoutSaving(open) {
@@ -41,12 +41,37 @@ function decorateHeader() {
     document.getElementById('terminal-header-context')?.removeAttribute('hidden');
 }
 
+// This first chat already watches its transcript for suggestions. Keep preparation here too,
+// so ordinary chats and the startup graph need no first-team dependency.
+function syncPreparing(chat) {
+    const row = state.liveSessions.find(s => s.session_id === state.currentSession?.session_id) || state.currentSession;
+    const preparing = isFirstTeamChat() && !row?.sleeping && !row?.not_started && !chat.querySelector('.assistant, .chat-needs-input');
+    let empty = chat.querySelector(':scope > .chat-empty');
+    if (!preparing) {
+        if (empty?.querySelector('.chat-empty-title')?.textContent === 'Your Orchestrator is getting ready…') empty.remove();
+        return;
+    }
+    if (!empty) {
+        empty = document.createElement('div'); empty.className = 'chat-empty'; empty.setAttribute('role', 'status');
+        empty.innerHTML = '<div class="chat-empty-title"></div><div class="chat-empty-hint"></div>';
+        chat.append(empty);
+    }
+    const title = empty.querySelector('.chat-empty-title'), hint = empty.querySelector('.chat-empty-hint');
+    if (title.textContent !== 'Your Orchestrator is getting ready…') title.textContent = 'Your Orchestrator is getting ready…';
+    if (hint.textContent) hint.textContent = '';
+    const standing = empty.querySelector('.chat-standing');
+    if (standing && !standing.hidden) standing.hidden = true;
+}
+
 export async function resumeFirstChat() {
     const mine = ++generation;
+    preparingWatch?.disconnect(); preparingWatch = null;
     headerWatch?.disconnect(); headerWatch = null;
     if (!isFirstTeamChat()) { restoreDock(); stopIdeas(); return; }
     await loadStyles('first_team.css');
     if (mine !== generation || !isFirstTeamChat()) return;
+    const chat = document.getElementById('live-history-messages');
+    if (chat) { syncPreparing(chat); preparingWatch = new MutationObserver(() => syncPreparing(chat)); preparingWatch.observe(chat, { childList: true, subtree: true, characterData: true }); }
     decorateHeader();
     const header = document.getElementById('terminal-header-context');
     if (header) { headerWatch = new MutationObserver(decorateHeader); headerWatch.observe(header, { childList: true, subtree: true, characterData: true }); }
