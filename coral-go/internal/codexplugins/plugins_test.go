@@ -88,3 +88,24 @@ func TestDeclarationMatchesCodexPostHogIdentity(t *testing.T) {
 	require.True(t, ok)
 	require.Equal(t, "sha256:b69f3b7b2a639081ca969a93d9ca04bf226af5439291387ddf60fed85a55829b", hash)
 }
+
+// Directory listing must refuse device names before an OS tries opening them.
+func TestReservedPluginComponentsAreRejectedBeforeListing(t *testing.T) {
+	for _, name := range []string{"COM1", "NUL", "plugin."} {
+		require.False(t, safeComponent(name), name)
+		if runtime.GOOS == "windows" {
+			continue
+		}
+		home, root := fixture(t)
+		cfg := filepath.Join(home, "config.toml")
+		b, err := os.ReadFile(cfg)
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(cfg, []byte(strings.ReplaceAll(string(b), "demo@vendor", name+"@vendor")), 0600))
+		manifest := filepath.Join(root, ".codex-plugin/plugin.json")
+		b, err = os.ReadFile(manifest)
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(manifest, []byte(strings.ReplaceAll(string(b), `"name":"demo"`, `"name":"`+name+`"`)), 0600))
+		require.NoError(t, os.Rename(filepath.Dir(root), filepath.Join(filepath.Dir(filepath.Dir(root)), name)))
+		require.Empty(t, Discover(cfg), "an otherwise eligible reserved-name checkout is refused")
+	}
+}

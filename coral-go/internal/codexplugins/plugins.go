@@ -120,7 +120,9 @@ func Discover(configPath string) []Plugin {
 	return out
 }
 
-func safeComponent(s string) bool { return component.MatchString(s) && !strings.Contains(s, "..") }
+func safeComponent(s string) bool {
+	return component.MatchString(s) && !strings.Contains(s, "..") && safefs.CheckName(s) == nil
+}
 
 func versionLess(a, b string) bool {
 	x, y := strings.Split(a, "."), strings.Split(b, ".")
