@@ -1,4 +1,5 @@
 // The Cost page's Limit waits card (#21020, feature bets stage 1; the approved mock #21017): limit waits per agent and day on the Overview, three counts, a Team select in the page bar beside the range.
+// Task #24410 moved the card's two explaining sentences behind the info icon beside its title; they are pinned in the info modal.
 // The read is stubbed (GET /api/analytics/limit-waits, names and counts only). Pinned: the card's words as the mock has them; the request asks for the page's range as days and for the team chosen; the Team
 // select is in the page bar right after the range, lists "All teams" and the teams of the answer, and keeps its choice; the card and the select belong to the Overview alone; a refused read, a failed read,
 // a computer that counts nothing and an empty range each say so in a sentence; an agent's name is text; a phone does not scroll sideways and shows the rows as "label value" lines. Isolated dev server.
@@ -39,9 +40,17 @@ const BODY = () => ({
 
         await run('the card has the mock\'s words and the three counts', async () => {
             assert.equal(await text('#cost-limit-waits .lw-sec'), 'Limit waits');
-            assert.match(await text('#cost-limit-waits'), /When an agent hits its vendor limit it waits, then resumes at the reset time or earlier\. Counted per agent and day\./);
             assert.deepEqual(await ev(`[...document.querySelectorAll('#cost-limit-waits .lw-kpi')].map(k => [k.querySelector('b').textContent, k.querySelector('span').textContent])`), [['7', 'limit waits'], ['5', 'resumed at reset'], ['2', 'resumed early']]);
-            assert.match(await text('#cost-limit-waits'), /"Early" means Coral or you resumed the agent before the reset time the vendor gave\./);
+            // the two sentences that say what a wait and "Early" are left the card for the info icon beside its title (task #24410, the mock's section 4)
+            assert.ok(!/When an agent hits its vendor limit|means Coral or you resumed/.test(await text('#cost-limit-waits')), 'the explanations are not lines on the card (task #24410)');
+            assert.equal(await ev(`document.querySelector('#cost-limit-waits .lw-sec .ainfo-btn[data-info="Limit waits"]')?.getAttribute('aria-label')`), 'About Limit waits', 'an info icon beside the title');
+            await ev(`document.querySelector('#cost-limit-waits .ainfo-btn[data-info="Limit waits"]').click(); true`);
+            await waitFor(`!!document.querySelector('.ainfo-modal')`, 'the Limit waits info modal', 4000);
+            const about = await text('.ainfo-modal .ainfo-body');
+            assert.match(about, /When an agent hits its vendor limit it waits, then resumes at the reset time or earlier\. Counted per agent and day\./);
+            assert.match(about, /[\u201c"]Early[\u201d"] means Coral or you resumed the agent before the reset time the vendor gave\./);
+            await ev(`document.querySelector('.ainfo-modal .ainfo-x').click(); true`);
+            await waitFor(`!document.querySelector('.ainfo-modal')`, 'the modal closed', 4000);
         });
         await run('the table has a row per agent and day with the mock\'s days', async () => {
             const rows = await ev(`[...document.querySelectorAll('#cost-limit-waits tbody tr')].filter(r => r.getClientRects().length).map(r => r.textContent.replace(/\\s+/g, ' ').trim())`);
@@ -58,7 +67,8 @@ const BODY = () => ({
             await setRange('week');
         });
         await run('the Team select is in the page bar right after the range, with All teams and the answer\'s teams', async () => {
-            assert.equal(await ev(`document.getElementById('cost-time-range').nextElementSibling?.id`), 'cost-team', 'beside the range, before Refresh');
+            // the Custom range's From and To sit between the two in the markup and are hidden until Custom is chosen (task #24395): the next control shown after the range is the Team select
+            assert.equal(await ev(`(() => { let n = document.getElementById('cost-time-range').nextElementSibling; while (n && (n.hidden || !n.getClientRects().length)) n = n.nextElementSibling; return n?.id; })()`), 'cost-team', 'beside the range, before Refresh');
             assert.deepEqual(await ev(`[...document.querySelectorAll('#cost-team option')].map(o => o.textContent)`), ['All teams', 'alpha', 'beta']);
             assert.equal(await ev(`document.getElementById('cost-team').getAttribute('aria-label')`), 'Team');
             assert.ok(await ev(`document.getElementById('cost-team').getClientRects().length > 0`), 'shown on the Overview');

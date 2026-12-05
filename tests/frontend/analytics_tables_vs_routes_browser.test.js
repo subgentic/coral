@@ -38,7 +38,7 @@ const STUB = `(() => { const R = window.fetch; const json = b => Promise.resolve
     const shot = async name => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); await new Promise(r => setTimeout(r, 400)); /* sleep-ok: a screenshot waits out transitions */ fs.writeFileSync(`${d}/${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Page.addScriptToEvaluateOnNewDocument({ source: STUB });
-        await Emulation.setDeviceMetricsOverride({ width: 1560, height: 900, deviceScaleFactor: 1, mobile: false }); // 1560 (was 1440 until the head "New input tokens", #19227): the By agent table's ten columns fit its panel (a narrower one hides its last columns before it scrolls, #11943)
+        await Emulation.setDeviceMetricsOverride({ width: 1560, height: 900, deviceScaleFactor: 1, mobile: false }); // 1560 (was 1440 until the head "New input tokens", #19227): the By agent table's columns fit its panel (all twelve since the table is bare in its card, task #24410) (a narrower one hides its last columns before it scrolls, #11943)
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
         await ev(`try { for (const k of Object.keys(localStorage)) if (k.includes('coral-eff-group')) localStorage.removeItem(k); } catch {} window.switchNavTab('tokens'); true`);
         await waitFor(`!!document.querySelector('#cost-group-bar .eff-seg-btn')`, 'the Analytics page', 10000);
@@ -55,10 +55,17 @@ const STUB = `(() => { const R = window.fetch; const json = b => Promise.resolve
         // A single bucket keeps main's short-data 'so far' rule; a range with at least an hour of data divides by the selected hours.
         const burn = await ev(`import((window.__coralStatic || '/static/') + 'cost_dashboard.js').then(m => { const el = document.getElementById('cost-burn-rate'), keep = [el.textContent, el.title]; m._renderBurnRate([{ bucket: new Date().toISOString(), cumulative_cost: 1.13 }], 24); const out = el.textContent; m._renderBurnRate([{ bucket: new Date().toISOString(), cumulative_cost: 1.13 }], 1); const hour = el.textContent; [el.textContent, el.title] = keep; m._renderBurnRate([{ bucket: '2026-10-20T00:00:00Z', cumulative_cost: 0 }, { bucket: '2026-10-20T02:00:00Z', cumulative_cost: 1.13 }], 24); const range = el.textContent; [el.textContent, el.title] = keep; return { out, hour, range }; })`);
         assert.deepEqual(burn, { out: '$1.13 so far', hour: '$1.13 so far', range: '$0.05/hr' }, 'short data keeps so far; longer data uses hours in the selected range: ' + JSON.stringify(burn));
-        // Input beside Cache read reads wrong at 154 against 4.2M (walk 78, #19192): the card says its input is the fresh kind, and each hover says where the cached kind is counted
+        // Input beside Cache read reads wrong at 154 against 4.2M (walk 78, #19192): the card says its input is the fresh kind, and each card's explanation says where the cached kind is counted. Since task #24410
+        // the explanation is behind the (i) icon after the card's label (it was the label's hover title): the icon opens the one info modal with that text
+        const info = async (id, key) => { await ev(`(() => { document.querySelector('.ainfo-modal .ainfo-x')?.click(); document.getElementById(${JSON.stringify(id)}).closest('.cost-card').querySelector('.ainfo-btn[data-info-static=${JSON.stringify(key)}]').click(); return true; })()`);
+            await waitFor(`!!document.querySelector('.ainfo-modal .ainfo-body') && document.querySelector('.ainfo-modal h3').textContent.trim() === ${JSON.stringify(key)}`, `the ${key} info modal`, 8000);
+            const text = await ev(`document.querySelector('.ainfo-modal .ainfo-body').textContent.trim()`);
+            await ev(`document.querySelector('.ainfo-modal .ainfo-x').click(); true`); return text; };
         const cards = await ev(`(() => { const lab = id => document.getElementById(id).closest('.cost-card').querySelector('.cost-card-label'); const a = lab('cost-input-tokens'), b = lab('cost-cache-read'); return { input: a.textContent.trim(), inputTitle: a.title, cacheTitle: b.title }; })()`);
         assert.equal(cards.input, 'New input tokens', 'the input card says it is the new kind: ' + JSON.stringify(cards));
-        assert.ok(/Cache read/.test(cards.inputTitle) && /not part of New input tokens/.test(cards.cacheTitle), 'the hovers say cached reads are counted apart: ' + JSON.stringify(cards));
+        assert.deepEqual([cards.inputTitle, cards.cacheTitle], ['', ''], 'the labels carry no hover title: the explanation is behind the (i) icon (task #24410): ' + JSON.stringify(cards));
+        const said = { input: await info('cost-input-tokens', 'New input tokens'), cache: await info('cost-cache-read', 'Cache read') };
+        assert.ok(/Cache read/.test(said.input) && /not part of New input tokens/.test(said.cache), 'the info modals say cached reads are counted apart: ' + JSON.stringify(said));
         // By agent: Overview, Group by Agent
         await ev(`[...document.querySelectorAll('#cost-group-bar .eff-seg-btn')].find(b => b.textContent === 'Agent').click(); true`);
         await waitFor(`!!document.querySelector('#cost-by-agent table tbody tr')`, 'the By agent rows', 8000);
@@ -76,12 +83,12 @@ const STUB = `(() => { const R = window.fetch; const json = b => Promise.resolve
         dump.tt = await table('#cost-eff-task-time'); await shot('tables-task-time');
         const noIcon = heads => heads.map(h => h.replace(/filter_list$/, ''));
         // By agent: the route's rows in cost order; every cell as the route's number reads in the one Analytics format
-        assert.deepEqual(noIcon(dump.agent.heads), ['Agent', 'Cost', 'Team', 'Folder', 'Launched', 'Duration', 'Requests', 'New input tokens', 'Output', 'Details'], 'By agent: the columns a desktop draws');
+        assert.deepEqual(noIcon(dump.agent.heads), ['Agent', 'Cost', 'Team', 'Folder', 'Launched', 'Duration', 'Requests', 'New input tokens', 'Output', 'Cache read', 'Cache write', 'Details'], 'By agent: the columns a desktop draws (at 1560 px the bare table in its card, task #24410, has room for Cache read and Cache write too)');
         const strip = rows => rows.map(r => r.map((c, i) => (i === 4 ? (/^[A-Z][a-z]{2} \d+, 2026 \d\d:\d\d:\d\d [AP]M$/.test(c) ? 'time' : c) : c)));
         assert.deepEqual(strip(dump.agent.rows), [
-            ['Backend Dev', '$12.35', 'team-x', 'coral', 'time', '2 h 05 min', '1234', '1.2M', '999', 'Charts'],
-            ['Tiny', '$0.0040', 'team-x', 'docs', 'time', '2 min', '3', '1K', '1K', 'Charts'],
-            ['Idle Agent', '$0.00', '—', '—', 'time', '38 s', '0', '0', '0', 'Charts']], 'By agent: cost (cents; four places under a cent; $0.00), tokens (1,234,567 is 1.2M, 999 is 999, 1,000 and 1,049 are 1K), whole counts, durations, and an empty team or folder is a dash');
+            ['Backend Dev', '$12.35', 'team-x', 'coral', 'time', '2 h 05 min', '1234', '1.2M', '999', '999.4K', '0', 'Charts'],
+            ['Tiny', '$0.0040', 'team-x', 'docs', 'time', '2 min', '3', '1K', '1K', '999.9K', '1M', 'Charts'],
+            ['Idle Agent', '$0.00', '—', '—', 'time', '38 s', '0', '0', '0', '0', '0', 'Charts']], 'By agent: cost (cents; four places under a cent; $0.00), tokens (1,234,567 is 1.2M, 999 is 999, 1,000 and 1,049 are 1K, 999,949 is 999.9K and 999,950 is 1M), whole counts, durations, and an empty team or folder is a dash');
         // Tokens per commit by model
         assert.deepEqual(dump.tpc.heads, ['Model', 'Tokens per commit', 'vs average', 'Commits', 'Tokens', 'Cost per commit'], 'Tokens per commit: the columns');
         assert.deepEqual(dump.tpc.rows, [

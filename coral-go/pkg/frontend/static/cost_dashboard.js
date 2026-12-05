@@ -22,6 +22,7 @@ const { syncEfficiency } = await importOnce('./analytics_efficiency.js'); // the
 const { readCostTasks } = await importOnce('./analytics_cost_tasks.js');
 const { readNow, noComputerInCloud, machineInventoryPending, LINK_A_COMPUTER, OWNER_ONLY_LINE, machineChoices, machineLabel, machineOnline, machineNow, pickMachine, MACHINE_EVENT } = await importOnce('./analytics_machine.js'); // in cloud every read goes to the chosen computer, none with no computer linked (#19569)
 const P = await importOnce('./analytics_period.js'); // the page bar's one Period and Team, kept in this browser (task #24395)
+const V = await importOnce('./analytics_viz.js'); // the tiles and cards of the tabs: Tool and API calls uses them too (task #24410)
 const { showSpend } = await importOnce('./analytics_spend.js'); // a lazy module loads the others it needs through importOnce, so a failed load is retried
 
 // What an empty table says: where the numbers come from and what to try (#6975), not just that there are none.
@@ -101,6 +102,7 @@ function _hasActiveFilter(table, field) {
 }
 
 // What each table is called, as its section's heading says (#6432): a sort or filter button is named for its column and its table, so "Cost" is not six buttons that read the same.
+const CARD_TITLES = { provider: 'Providers', model: 'Models', thinking: 'Thinking levels', agent: 'Agents', team: 'Teams', branch: 'Branches', task: 'Tasks', goal: 'Goals' }; // the card around each group-by table (task #24410)
 const TABLE_TITLES = { provider: 'By Provider', model: 'By Model', thinking: 'By Thinking Level', agent: 'By Agent', team: 'By Team', branch: 'By Branch', task: 'By Task', goal: 'By Goal' };
 
 // Open/close the column filter dropdown
@@ -239,7 +241,7 @@ export async function showCostDashboard() {
     showView('cost-dashboard-view');
     showViews();
     const exp = document.getElementById('cost-export');
-    if (exp && !exp.dataset.bound) { exp.dataset.bound = '1'; exp.addEventListener('click', _openCostExport); document.getElementById('cost-team')?.addEventListener('change', _teamChanged); _bindPeriodBar(); } // the Team select re-reads the whole page (#21037) // the Export CSV control (#21021): bound here, so the start path carries nothing for it
+    if (exp && !exp.dataset.bound) { exp.dataset.bound = '1'; exp.addEventListener('click', _openCostExport); document.getElementById('cost-team')?.addEventListener('change', _teamChanged); _bindPeriodBar(); _bindStaticInfo(); } // the Team select re-reads the whole page (#21037) // the Export CSV control (#21021): bound here, so the start path carries nothing for it
     _syncPeriodBar();
     await _refreshCostDashboard();
     stopCostDashboard(); // clear any existing timer
@@ -274,15 +276,22 @@ async function _refreshCallMetrics(w, hours) {
         if (!st.sort) st.sort = { key: 'calls', dir: 'desc' };
         const dash = v => v || '—';
         _callsPhone = isPhoneLayout();
-        el.append(dataTable({ rowModes: 'numeric', label: 'Tool and API calls', fold: 'labeled', scroll: true, state: st, rows, rowKey: r => `${r.operation}|${r.call_type}|${r.agent_name}|${r.board_name}`, ...phoneOneLine([
+        const figure = v => Number(v || 0).toLocaleString('en-US'), calls = rows.reduce((n, r) => n + (r.calls || 0), 0), errors = rows.reduce((n, r) => n + (r.errors || 0), 0);
+        const slow = rows.reduce((a, r) => ((r.avg_duration_ms || 0) > (a?.avg_duration_ms || 0) ? r : a), null); // the three tiles over the table, as the mock draws them (task #24410)
+        el.append(V.kpiStrip([
+            { label: 'Calls', value: figure(calls) },
+            { label: 'Errors', value: figure(errors), note: calls ? `${(Math.round((errors / calls) * 1000) / 10).toString()}% of calls` : '' },
+            { label: 'Slowest on average', value: slow ? slow.operation : '\u2014', note: slow ? `${figure(Math.round(slow.avg_duration_ms))} ms` : '' },
+        ]));
+        el.append(V.card('Tool and API calls', { info: null }, dataTable({ rowModes: 'numeric', label: 'Tool and API calls', fold: 'labeled', bare: true, scroll: true, state: st, rows, rowKey: r => `${r.operation}|${r.call_type}|${r.agent_name}|${r.board_name}`, ...phoneOneLine([
             { key: 'operation', label: 'Operation', sort: true, tone: 'primary', field: 'operation' },
             { key: 'call_type', label: 'Type', sort: true, field: 'call_type' },
             { key: 'agent', label: 'Agent', sort: true, sortValue: r => r.agent_name || '', cell: r => (r.agent_name ? nameSpan(r.agent_name, { board: r.board_name || '' }) : dash(r.agent_name)) },
             { key: 'team', label: 'Team', sort: true, sortValue: r => r.board_name || '', cell: r => dash(r.board_name) },
-            _numCol('calls', 'Calls', r => r.calls || 0, String, { foldFirst: true }),
-            _numCol('errors', 'Errors', r => r.errors || 0, String, { foldFirst: true }),
-            _numCol('avg_ms', 'Avg ms', r => Math.round(r.avg_duration_ms || 0), String, { foldFirst: true }),
-        ], ['calls']) }).el);
+            _numCol('calls', 'Calls', r => r.calls || 0, figure, { foldFirst: true }),
+            _numCol('errors', 'Errors', r => r.errors || 0, figure, { foldFirst: true }),
+            _numCol('avg_ms', 'Avg ms', r => Math.round(r.avg_duration_ms || 0), figure, { foldFirst: true }),
+        ], ['calls']) }).el));
     } catch (e) { if (readServer !== machineNow()) return; emptyState(el, e.code === 'coral_too_old' ? e.message : 'Call metrics unavailable', 'empty-state'); }
 }
 
@@ -331,7 +340,7 @@ async function _refreshCalendarCost() {
     try {
         const [day, month] = await Promise.all([since.today, since.month].map(s => _readTeam(`/api/token-usage/summary?since=${encodeURIComponent(s)}`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null))));
         const cost = d => formatCost((d && d.totals && d.totals.cost_usd) || 0, { zeroAsTwo: true });
-        el.replaceChildren(...(day && month ? [`Today ${cost(day)}`, `This month ${cost(month)}`] : []).map(t => Object.assign(document.createElement('span'), { textContent: t })));
+        el.replaceChildren(...(day && month ? [['Today', cost(day)], ['This month', cost(month)]] : []).map(([w, f]) => { const sp = document.createElement('span'), b = document.createElement('b'); b.textContent = f; sp.append(`${w} `, b); return sp; })); // the figure bold, as the mock has it (task #24410); the text is still "Today $1.00"
     } catch { el.replaceChildren(); }
 }
 
@@ -433,7 +442,7 @@ async function _readCostDashboard({ force = false } = {}) {
             _setText('cost-output-tokens', compactFigure(t.output_tokens || 0));
             _setText('cost-cache-read', compactFigure(t.cache_read_tokens || 0));
             _setText('cost-cache-write', compactFigure(t.cache_write_tokens || 0));
-            _setText('cost-total-requests', String(t.num_requests || 0)); // the calls recorded: the figure By agent's Requests column adds up to
+            _setText('cost-total-requests', Number(t.num_requests || 0).toLocaleString('en-US')); // the calls recorded, written 1,695 as the mock does (task #24410): the figure By agent's Requests column adds up to
             _setText('cost-total-cost', formatCost(t.cost_usd || 0, { zeroAsTwo: true }));
             const none = document.getElementById('cost-counts-note'); // nothing in this range: say what is counted, never a bare 0 (#10521)
             const nothing = !(t.num_requests > 0 || t.cost_usd > 0 || t.input_tokens > 0 || t.output_tokens > 0); // nothing at all: a total of money or tokens beside the note would contradict it
@@ -547,6 +556,13 @@ function _customChanged() {
     P.setPeriod({ key: 'custom', from: from.value, to: to.value });
     const sel = document.getElementById('cost-time-range'); if (sel) sel.dataset.words = P.periodLabel();
     _periodChanged();
+}
+/** The info icons written in the page's markup (task #24410): one listener for all of them opens the shared modal on the text their data-info-static names. */
+function _bindStaticInfo() {
+    const page = document.getElementById('cost-page');
+    if (!page || page.dataset.infoBound) return;
+    page.dataset.infoBound = '1';
+    page.addEventListener('click', e => { const b = e.target.closest?.('[data-info-static]'); if (!b) return; importOnce('./analytics_info.js').then(m => m.openInfo(b.dataset.infoStatic)).catch(() => {}); });
 }
 function _bindPeriodBar() {
     for (const id of ['cost-from', 'cost-to']) document.getElementById(id)?.addEventListener('change', _customChanged);
@@ -695,7 +711,7 @@ async function _refreshOverview() {
         ]);
         const word = w.custom ? (w.days === 1 ? 'the day before' : `the ${w.days} days before`) : series.priorWord(_period()), cur = series.bucketTotals(now), before = series.bucketTotals(prior);
         let compared = false;
-        for (const [field, id] of Object.entries(_CHANGE_CARDS)) { const e = document.getElementById(`cost-change-${id}`), t = series.changeText(cur[field], before[field]); if (e) e.textContent = t; if (t) compared = true; }
+        for (const [field, id] of Object.entries(_CHANGE_CARDS)) { const e = document.getElementById(`cost-change-${id}`), t = series.changeArrow(cur[field], before[field]); if (e) e.textContent = t; if (t) compared = true; } // a change shows its direction: \u25b2 or \u25bc before the percent (task #24410)
         _setCompare(compared ? `Change against ${word}` : ''); // said once here, not on each tile
         series.setData('overview', { buckets: byTeam, interval, sinceMs, untilMs });
     } catch (e) {
@@ -730,8 +746,8 @@ function _drawTable(container, table, columns, rows, empty, extra) {
     if (!st.sort) st.sort = { key: 'cost_usd', dir: 'desc' };
     _drawn[table] = { container, columns, rows, empty, extra, phone: isPhoneLayout() };
     if (!rows.length) { emptyState(container, empty || _noData(), 'empty-state'); return; }
-    const t = dataTable({ rowModes: 'numeric', label: TABLE_TITLES[table], rowKey: r => rows.indexOf(r), state: st, fold: 'labeled', scroll: true, ...phoneOneLine(columns.map((c, i) => (i > 1 && c.key !== 'details' && c.drop == null ? { ...c, drop: 100 - i } : c)), ['cost_usd'], PHONE_LEAD[table]), rows, ...extra }); // the table fits its panel (#11943): the last columns go first, never the first two or Details; a phone: one line a row, the name and Cost (#8982)
-    container.replaceChildren(t.el);
+    const t = dataTable({ rowModes: 'numeric', label: TABLE_TITLES[table], rowKey: r => rows.indexOf(r), state: st, fold: 'labeled', bare: true, scroll: true, ...phoneOneLine(columns.map((c, i) => (i > 1 && c.key !== 'details' && c.drop == null ? { ...c, drop: 100 - i } : c)), ['cost_usd'], PHONE_LEAD[table]), rows, ...extra }); // the table fits its panel (#11943): the last columns go first, never the first two or Details; a phone: one line a row, the name and Cost (#8982)
+    container.replaceChildren(V.card(CARD_TITLES[table] || TABLE_TITLES[table], { info: null }, t.el)); // the table in its own card under the chart, titled as the mock does (Agents)
     if (SERIES_VIEWS[table]) _drawSeries(table); // the line under the chart compares its total with these rows
 }
 
@@ -816,8 +832,8 @@ function _renderAgentTable(rows) {
         _textCol('agent', 'agent_name', 'Agent', nameOf, { cell: _swatched('agent', nameCell) }),
         _costCol(rows), // right after the name: eleven columns do not all fit a desktop page, and Cost is the figure the page is opened for (#7719)
         _textCol('agent', 'board_name', 'Team', r => r.board_name || '', { cell: r => (r.board_name ? keyLabel(r.board_name) : '—'), tone: 'secondary' }), // the key's label (#3536)
-        _textCol('agent', 'folder', 'Folder', r => r.folder || '', { cell: r => r.folder || '—', title: r => r.working_dir || r.folder || '', tone: 'secondary' }),
-        { key: 'first_seen', label: 'Launched', sort: true, sortValue: r => start(r) || '', cell: r => _formatTime(start(r)), tone: 'secondary' },
+        _textCol('agent', 'folder', 'Folder', r => r.folder || '', { cell: r => r.folder || '—', title: r => r.working_dir || r.folder || '', tone: 'secondary', drop: 1 }), // Folder and Launched give way first: the mock's Agents card shows Agent, Cost, Team, Duration, Requests, Details (task #24410)
+        { key: 'first_seen', label: 'Launched', sort: true, sortValue: r => start(r) || '', cell: r => _formatTime(start(r)), tone: 'secondary', drop: 2 },
         _numCol('duration', 'Duration', span, () => '', { cell: r => _formatDuration(start(r), end(r)) }),
         _numCol('requests', 'Requests', r => r.requests || 0, String),
         _numCol('context_pct', 'Context used', r => (r.context_pct == null ? -1 : r.context_pct), () => '', { cell: r => (r.context_pct == null ? '–' : `${r.context_pct}%`), title: r => (r.context_pct == null ? 'Only a running agent has a context used' : `${r.context_pct}% of its model\'s context window`) }), // a running agent's, next to its cost (#10272)
@@ -933,7 +949,7 @@ function _flashLiveIndicator() {
 
 // ── Cumulative Spend Chart ───────────────────────────────────
 
-let _spendBuckets = [], _spendDrawnW = 0, _spendWatch = null;
+let _spendBuckets = [], _spendDrawnW = 0, _spendWatch = null, _spendEach = false; // _spendEach: the card shows each interval's spend, not the running total (task #24410)
 
 /** The chart is drawn at the card's inside width, and again when that changes (the window, the sidebar): an svg drawn at a width measured once sat centred in a wider card, with an empty band beside it (#7712). */
 function _watchSpendChart(container) {
@@ -964,18 +980,22 @@ function _renderSpendChart(buckets) {
 
     _spendDrawnW = _spendInnerWidth(container);
     const W = _spendDrawnW || 600; // hidden: a fallback, drawn again when the card has a width
-    const H = 180;
-    const PAD = { top: 24, right: 16, bottom: 32, left: 56 };
+    const H = 220;
+    const PAD = { top: 12, right: 12, bottom: 28, left: 48 };
     const plotW = W - PAD.left - PAD.right;
     const plotH = H - PAD.top - PAD.bottom;
 
-    const maxCost = buckets[buckets.length - 1].cumulative_cost || 1;
     const n = buckets.length;
+    const hourly = n > 1 && Date.parse(buckets[1].bucket) - Date.parse(buckets[0].bucket) <= 3600000, each = _spendEach; // the card's switch (task #24410): Running total, or what each hour (day) cost
+    const val = b => (each ? Number(b.cost_usd) || 0 : b.cumulative_cost || 0);
+    const ax = series.moneyAxis(v => formatCost(v, { zeroAsTwo: true }), Math.max(...buckets.map(val)) || 1, 4), maxCost = ax.max; // round steps, short labels ($36, $1.2K): a label never outgrows the margin
+    const slot = document.getElementById('cost-spend-show');
+    if (slot) slot.replaceChildren(series.showSwitch('Spend over time shows', [['cum', 'Running total'], ['int', hourly ? 'Each hour' : 'Each day']], each ? 'int' : 'cum', k => { _spendEach = k === 'int'; _renderSpendChart(_spendBuckets); }));
 
-    // Build polyline for cumulative cost
+    // Build polyline for the running total, or each interval's spend
     const points = buckets.map((b, i) => {
         const x = PAD.left + (i / (n - 1)) * plotW;
-        const y = PAD.top + plotH - (b.cumulative_cost / maxCost) * plotH;
+        const y = PAD.top + plotH - (val(b) / maxCost) * plotH;
         return `${x.toFixed(1)},${y.toFixed(1)}`;
     });
 
@@ -986,8 +1006,8 @@ function _renderSpendChart(buckets) {
         `${(PAD.left + plotW).toFixed(1)},${(PAD.top + plotH).toFixed(1)}`
     ];
 
-    // Y-axis labels
-    const midCost = maxCost / 2;
+    // Y-axis labels: five lines, as Cost by team beside it has (task #24410)
+    const levels = ax.vals.map((v, g) => ({ v, t: ax.labels[g], y: PAD.top + plotH - (plotH * g) / 4 }));
 
     // X-axis labels (first, middle, last): a multi-day chart must distinguish dates, not repeat the same time.
     const span = Date.parse(buckets[n - 1].bucket) - Date.parse(buckets[0].bucket), multiDay = span > 86400000;
@@ -1002,21 +1022,17 @@ function _renderSpendChart(buckets) {
     };
 
     // The chart's text alternative: what it shows and where it ends (the tables below carry the detail) (#6432).
-    const chartLabel = `Cumulative spend: ${formatCost(buckets[buckets.length - 1].cumulative_cost || 0, { zeroAsTwo: true })} over ${n} intervals`;
+    const chartLabel = each ? `Spend ${hourly ? 'each hour' : 'each day'}: at most ${formatCost(Math.max(...buckets.map(val)), { zeroAsTwo: true })} in one of ${n} intervals` : `Cumulative spend: ${formatCost(buckets[buckets.length - 1].cumulative_cost || 0, { zeroAsTwo: true })} over ${n} intervals`;
     const svg = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" class="spend-chart-svg" role="img" aria-label="${escapeAttr(chartLabel)}">
         <!-- Grid lines -->
-        <line class="cost-chart-grid" x1="${PAD.left}" y1="${PAD.top}" x2="${PAD.left + plotW}" y2="${PAD.top}" />
-        <line class="cost-chart-grid" x1="${PAD.left}" y1="${PAD.top + plotH / 2}" x2="${PAD.left + plotW}" y2="${PAD.top + plotH / 2}" stroke-dasharray="4,4" />
-        <line class="cost-chart-grid" x1="${PAD.left}" y1="${PAD.top + plotH}" x2="${PAD.left + plotW}" y2="${PAD.top + plotH}" />
+        ${levels.map(l => `<line class="cost-chart-grid" x1="${PAD.left}" y1="${l.y.toFixed(1)}" x2="${PAD.left + plotW}" y2="${l.y.toFixed(1)}" />`).join('')}
         <!-- Area + Line -->
         <polygon class="spend-area" points="${areaPoints.join(' ')}" />
         <polyline class="spend-line" points="${points.join(' ')}" />
         <!-- Dot on last point -->
         <circle class="spend-dot" cx="${points[points.length - 1].split(',')[0]}" cy="${points[points.length - 1].split(',')[1]}" r="3" />
         <!-- Y labels -->
-        <text class="spend-label" x="${PAD.left - 8}" y="${PAD.top + 4}" text-anchor="end">${formatCost(maxCost, { zeroAsTwo: true })}</text>
-        <text class="spend-label" x="${PAD.left - 8}" y="${PAD.top + plotH / 2 + 4}" text-anchor="end">${formatCost(midCost, { zeroAsTwo: true })}</text>
-        <text class="spend-label" x="${PAD.left - 8}" y="${PAD.top + plotH + 4}" text-anchor="end">$0</text>
+        ${levels.map(l => `<text class="spend-label" x="${PAD.left - 8}" y="${(l.y + 4).toFixed(1)}" text-anchor="end">${l.v ? escapeAttr(l.t) : '$0'}</text>`).join('')}
         <!-- X labels -->
         <text class="spend-label" x="${PAD.left}" y="${H - 4}" text-anchor="start">${formatBucketLabel(buckets[0].bucket)}</text>
         <text class="spend-label" x="${PAD.left + plotW / 2}" y="${H - 4}" text-anchor="middle">${formatBucketLabel(buckets[Math.floor(n / 2)].bucket)}</text>
@@ -1035,7 +1051,7 @@ function _renderMiniSparkline(containerId, values, color) {
         return;
     }
 
-    const W = 80, H = 24;
+    const W = 96, H = 26;
     const max = Math.max(...values) || 1;
     const n = values.length;
 
@@ -1056,14 +1072,8 @@ function _cssVar(name) {
 
 function _renderSparklines(buckets) {
     if (buckets.length < 2) return;
-    // one colour for the tile lines (--viz-1): a tile line is one metric alone, and a colour of its own would read as a status (#15841, the design guidelines); the charts keep each metric's colour
-    const c = () => _cssVar('--viz-1');
-    _renderMiniSparkline('cost-spark-input', buckets.map(b => b.input_tokens), c('input_tokens'));
-    _renderMiniSparkline('cost-spark-output', buckets.map(b => b.output_tokens), c('output_tokens'));
-    _renderMiniSparkline('cost-spark-cache-read', buckets.map(b => b.cache_read_tokens), c('cache_read_tokens'));
-    _renderMiniSparkline('cost-spark-cache-write', buckets.map(b => b.cache_write_tokens), c('cache_write_tokens'));
-    _renderMiniSparkline('cost-spark-requests', buckets.map(b => b.num_requests), c('num_requests'));
-    _renderMiniSparkline('cost-spark-cost', buckets.map(b => b.cumulative_cost), c('cost_usd'));
+    // Total cost's line alone (task #24410, the approved mock): the other tiles are a label, a figure and its change; one colour (--viz-1), a tile line is one metric alone (#15841)
+    _renderMiniSparkline('cost-spark-cost', buckets.map(b => b.cumulative_cost), _cssVar('--viz-1'));
 }
 
 // ── Burn Rate ────────────────────────────────────────────────

@@ -9,7 +9,7 @@ import { boardFetch, identityKey, isCloud, noteBoardLabels, serverFetch, spendTe
 import { teamLabel } from './server_status.js';
 import { browserLocal } from './safe_storage.js';
 import { importOnce } from './import_once.js';
-const { addTermsInfo } = await importOnce('./analytics_terms.js');
+const V = await importOnce('./analytics_viz.js'); // the tiles and cards of every Analytics tab (task #24410)
 
 const { dataTable, el } = await importOnce('./data_table.js'); // the shared table (#7743)
 const { phoneOneLine } = await importOnce('./analytics_views.js'); // a phone: one line a row (#8982)
@@ -79,19 +79,12 @@ function headline(f) {
     return `${parts.join(', ')}.`;
 }
 
-/** Both views are one page shape (#7688): the team and window line, a one-sentence summary, the tiles, the chart beside "How it is counted", then the table under a title with the same gap. */
-const SHAPE_HOW = (text) => { const how = el('details', 'disclosure spend-how'); how.append(el('summary', null, 'How it is counted'), el('p', 'spend-note', text)); return how; };
-function shape(body, { sub, headline, cards, chart, how, table }) {
-    body.append(el('p', 'spend-sub', sub), el('p', 'spend-headline', headline), cards);
-    const grid = el('div', 'spend-grid'); if (chart) grid.append(chart); grid.append(how); body.append(grid);
-    if (table) body.append(table);
-}
-
-function card(value, label, sub) {
-    const c = el('div', 'cost-card spend-card');
-    c.append(el('div', 'cost-card-value' + (value === 'Not measured' ? ' cost-card-value-word' : ''), value), el('div', 'cost-card-label', label));
-    if (sub) c.append(el('div', 'spend-card-sub', sub));
-    return c;
+/** Both views are one page shape (#7688, task #24410): the tiles, then the chart and the table side by side in two cards (one column on a phone). A sentence above the tiles only when there is no number to show. */
+function shape(body, { note = '', cards, chart, table, cols = '' }) {
+    if (note) body.append(el('p', 'spend-headline', note));
+    body.append(cards);
+    const row = el('div', 'an-row' + (cols ? ' ' + cols : '')); for (const c of [chart, table]) if (c) row.append(c);
+    if (row.childNodes.length) body.append(row);
 }
 
 /** Two small toggles that act as one choice each (pressed buttons, 44 px on a phone): [{ key, label, disabled?, title? }]. */
@@ -109,7 +102,8 @@ function toggles(label, options, current, onPick) {
 
 /** The bars of a trend: `rows` [{ label, value (null: no bar) }], the usual line when there is one; the chart's accessible name says what is drawn. */
 function bars(rows, { usual = null, name, top: forceTop, amberAbove = null, unit }) {
-    const top = Math.max(1, forceTop || 0, ...rows.map(r => r.value || 0), usual || 0);
+    const peak = Math.max(1, forceTop || 0, ...rows.map(r => r.value || 0), usual || 0), p10 = 10 ** Math.floor(Math.log10(peak)), f = peak / p10;
+    const top = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 4 ? 4 : f <= 5 ? 5 : 10) * p10; // a round top, so the four steps of the axis read as round figures (the mock's 0, 1M, 2M, 3M, 4M)
     const wrap = el('div', 'spend-bars'); wrap.setAttribute('role', 'img');
     wrap.setAttribute('aria-label', `${name}${usual ? `, usual ${unit(usual)}` : ''}: ${rows.map(r => `${r.label} ${r.value == null ? 'none' : unit(r.value)}`).join(', ')}`);
     rows.forEach((r, i) => {
@@ -124,10 +118,18 @@ function bars(rows, { usual = null, name, top: forceTop, amberAbove = null, unit
         wrap.append(col);
     });
     if (usual) { const line = el('div', 'spend-usual'); line.style.bottom = `${Math.round((usual / top) * 100)}%`; line.setAttribute('aria-hidden', 'true'); wrap.append(line); }
-    return wrap;
+    const frame = el('div', 'spend-plot'), axis = el('div', 'spend-xaxis'), step = Math.max(1, Math.ceil(rows.length / 8)); // a label under every bar, or under every few when there are many (task #24410)
+    axis.setAttribute('aria-hidden', 'true');
+    rows.forEach((r, i) => axis.append(el('span', null, i % step === 0 ? r.label : '')));
+    const yaxis = el('div', 'spend-yaxis'); yaxis.setAttribute('aria-hidden', 'true'); // the figures beside the bars, as the other charts have (task #24410)
+    for (let g = 4; g >= 0; g--) { const t = el('span', null, g ? unit((top * g) / 4) : '0'); t.style.bottom = `${g * 25}%`; yaxis.append(t); }
+    const plot = el('div', 'spend-yplot'); plot.append(yaxis, wrap);
+    frame.append(plot, axis);
+    return frame;
 }
 
-const dayLabel = (d) => String(d.day || '').slice(5);
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const dayLabel = (d) => { const [, m, day] = String(d.day || '').split('-').map(Number); return m ? `${MONTHS[m - 1]} ${day}` : String(d.day || ''); }; // "Nov 29", as the other charts say a day
 const hourLabel = (d) => { const t = new Date(d.hour); return Number.isNaN(t.getTime()) ? String(d.hour || '') : `${String(t.getHours()).padStart(2, '0')}:00`; };
 
 function chart(data, f) {
@@ -139,27 +141,21 @@ function chart(data, f) {
     const usual = tools ? f.usualToolPer : f.usualPer;
     const unit = tools ? (v => (v >= 10 ? String(Math.round(v)) : v.toFixed(1))) : fmtTokens;
     const noun = tools ? 'Tool calls per commit' : 'Tokens per commit';
-    const wrap = el('div', 'spend-chart');
-    const head = el('div', 'spend-chart-head');
-    head.append(el('h4', 'spend-box-title', `${noun}, each ${hourly ? 'hour' : 'day'}`));
     const ctl = el('div', 'spend-controls');
     const toolsOn = !!(f.toolMeasured && f.toolMeasured[0]);
     ctl.append(toggles('Trend shows', [{ key: 'tokens', label: 'Tokens' }, { key: 'tools', label: 'Tool calls', disabled: !toolsOn, title: toolsOn ? '' : 'Not measured' }], model.metric, k => { model.metric = k; draw(); }),
-        toggles('Trend by', [{ key: 'day', label: 'Daily' }, { key: 'hour', label: 'Hourly', disabled: !model.hourly || !(data.per_hour && data.per_hour.length), title: model.hourly ? '' : 'Hourly is for the last 24 hours' }], hourly ? 'hour' : 'day', k => { model.grain = k; draw(); }));
-    head.append(ctl);
-    wrap.append(head);
-    wrap.append(bars(rows, { usual, name: `${noun} each ${hourly ? 'hour' : 'day'}, ${rows.length} ${hourly ? 'hours' : 'days'}`, amberAbove: usual ? usual * DRIFT : null, unit }));
-    const axis = el('div', 'spend-axis'); axis.setAttribute('aria-hidden', 'true'); axis.append(el('span', null, hourly ? '24 hours ago' : `${rows.length} days ago`), el('span', null, hourly ? 'now' : 'to' + 'day')); // the word is spelled in two parts: the icon-name lint reads a quoted word as an icon
-    const why = [!toolsOn ? 'Tool calls are not measured.' : '', !model.hourly ? HOURLY_WHY : ''].filter(Boolean).join(' '); // a disabled button gives no tooltip to a keyboard or a touch: the reason is in the text
-    wrap.append(axis, el('p', 'spend-note', [usual ? `Dashed line: usual, ${unit(usual)}. The last bar is amber when it is 30% above.` : `No usual yet: there is no commit in the 7 days before${tools ? ' or no tool call recorded' : ''}.`, why].filter(Boolean).join(' ')));
-    return wrap;
+        toggles('Trend by', [{ key: 'day', label: 'Daily' }, { key: 'hour', label: 'Hourly', disabled: !model.hourly || !(data.per_hour && data.per_hour.length), title: model.hourly ? '' : HOURLY_WHY }], hourly ? 'hour' : 'day', k => { model.grain = k; draw(); }));
+    const box = V.card(`${noun}, each ${hourly ? 'hour' : 'day'}`, { info: 'Tokens per commit, each day', right: ctl }, bars(rows, { usual, name: `${noun} each ${hourly ? 'hour' : 'day'}, ${rows.length} ${hourly ? 'hours' : 'days'}`, amberAbove: usual ? usual * DRIFT : null, unit }));
+    box.classList.add('spend-box');
+    if (!usual) box.append(el('p', 'spend-note', `No usual yet: there is no commit in the 7 days before${tools ? ' or no tool call recorded' : ''}.`)); // a fact about the data stays on the page; what the dashed line means is behind the icon
+    return box;
 }
 
 function table(data) {
     const agents = (Array.isArray(data.agents) ? data.agents : []).slice().sort((a, b) => (a.name === 'Unattributed') - (b.name === 'Unattributed') || (a.tokens == null) - (b.tokens == null) || (b.tokens || 0) - (a.tokens || 0));
     const none = a => a.name === 'Unattributed' || a.tokens == null; // one note under the name, not five empty or zero cells
     const figure = fn => a => (none(a) ? '' : fn(a));
-    return dataTable({ rowModes: 'numeric', label: 'Who spends', fold: 'labeled', rows: agents, rowKey: a => a.name || '', ...phoneOneLine([
+    return dataTable({ rowModes: 'numeric', label: 'Who spends', fold: 'labeled', foldAt: 22, bare: true, keepColumns: true, scroll: true, rows: agents, rowKey: a => a.name || '', ...phoneOneLine([
         { key: 'name', label: 'Agent', tone: 'primary', cell: a => a.name || '', subtitle: a => (a.name === 'Unattributed' ? 'Commits whose author matches no agent' : a.tokens == null ? 'Not measured' : '') },
         { key: 'tokens', label: 'Tokens', numeric: true, cell: figure(a => fmtTokens(a.tokens)) },
         { key: 'share_pct', label: 'Share', numeric: true, cell: figure(a => (a.share == null ? '' : `${Math.round(a.share * 100)}%`)) },
@@ -181,23 +177,23 @@ function drawSpend() {
     if (model.loading && !model.data) { body.append(el('p', 'empty-state', 'Loading…')); return; }
     const data = model.data; if (!data) return;
     const f = figures(data, model.word);
-    const cards = el('div', 'cost-summary-cards spend-cards');
-    cards.append(card(f.commits ? fmtTokens(f.per) : '—', `tokens per landed commit, ${f.windowWord}`, f.commits ? '' : 'no commit landed'),
-        card(f.toolPer != null ? (f.toolPer >= 10 ? String(Math.round(f.toolPer)) : f.toolPer.toFixed(1)) : 'Not measured', `tool calls per landed commit, ${f.windowWord}`, f.toolMeasured ? `${f.toolMeasured[0]} of ${f.toolMeasured[1]} agents measured` : ''),
-        card(f.usualPer ? fmtTokens(f.usualPer) : '—', 'usual, the 7 days before', f.usualCommits ? `${f.usualCommits} commits` : 'no commit then'),
-        card(String(f.commits), 'commits landed on main', f.unattributed ? `${f.unattributed} unattributed` : ''),
-        card(fmtTokens(f.cacheReads) || '0', 'cache reads, not in the total', ''));
-    const chartBox = el('section', 'spend-box'); chartBox.append(chart(data, f));
-    const how = SHAPE_HOW('Tokens are input plus output. Cache writes and cache reads are shown beside, never hidden in the total. A commit counts once when it reaches main; its author is the agent, and one that matches no agent is Unattributed. A commit is credited to the author name its committer typed, so these are counts, not proof of who did the work. In a repository shared by several teams, Unattributed can include other teams\' commits. Review and orchestration tokens belong to the team, not to one commit. An agent with no token record is Not measured, not zero.');
-    const who = el('section', 'spend-who'); const whoTitle = el('h4', 'spend-box-title', 'Who spends'); who.append(whoTitle); addTermsInfo(whoTitle, ['tokens', 'portion', 'commits', 'cache', 'tools']);
-    who.append(table(data));
+    const tool = v => (v >= 10 ? String(Math.round(v)) : v.toFixed(1));
+    const cards = V.kpiStrip([ // the tiles of the approved mock (task #24410): a change with its direction, amber where the page warns (30% above usual)
+        { label: 'Tokens per commit', value: f.commits ? fmtTokens(f.per) : '\u2014', delta: f.commits && f.above != null ? (f.above > 0 ? `\u25b2 ${f.above}% above usual` : f.above < 0 ? `\u25bc ${-f.above}% below usual` : 'same as usual') : '', good: f.above != null && f.above >= Math.round((DRIFT - 1) * 100) ? 'warn' : f.above < 0 ? true : null, note: f.commits ? '' : 'no commit landed', info: true },
+        { label: 'Usual', value: f.usualPer ? fmtTokens(f.usualPer) : '\u2014', note: '7 days before' },
+        { label: 'Tool calls per commit', value: f.toolPer != null ? tool(f.toolPer) : 'Not measured', note: f.toolMeasured ? `${f.toolMeasured[0]} of ${f.toolMeasured[1]} agents measured` : '' },
+        { label: 'Commits landed', value: String(f.commits), note: f.unattributed ? `${f.unattributed} unattributed` : '' },
+        { label: 'Usual commits', value: String(f.usualCommits), note: '7 days before' },
+        { label: 'Cache reads', value: fmtTokens(f.cacheReads) || '0', info: true },
+    ]);
+    const who = V.card('Who spends', {}, table(data));
+    who.classList.add('spend-who');
     if (data.measured_agents != null && data.of_agents != null && data.measured_agents < data.of_agents) who.append(el('p', 'spend-note', `${data.measured_agents} of ${data.of_agents} agents measured.`));
-    shape(body, { sub: `Team ${teamLabel(model.team)} · last ${f.windowWord} against the 7 days before`, headline: headline(f), cards, chart: chartBox, how, table: who });
+    shape(body, { note: f.commits && !f.noCommits ? '' : headline(f), cards, chart: chart(data, f), table: who, cols: 'an-row-23' });
 }
 
 // ── task time ────────────────────────────────────────────────────────────
 
-const TIME_HOW = 'Time is counted from the moment a task is claimed to the moment it is done, for the tasks that were done in the window. Wait is from the task being made to its being claimed. Review time is from the task being assigned for review to its approval, since the time it was submitted is not stored. A task is counted as sent back when its review sent it back to its author twice or more. Usual is the 7 days before the window. A figure no task could answer is not shown, never zero.';
 
 /** The one-sentence summary of task time, as Tokens per commit has one. */
 function timeHeadline(w, u, word) {
@@ -214,41 +210,37 @@ function drawTime() {
     if (!model.team) { body.append(el('p', 'empty-state', 'Open a team to see how long its tasks take.')); return; } // the view is in the list for every team: with none, it says so
     if (!tt || model.error) { if (!model.loading) body.append(el('p', 'empty-state', model.error || 'No task time for this team yet.')); return; }
     const w = tt.window || {}, u = tt.usual || {};
-    const word = model.words;
-    const cards = el('div', 'cost-summary-cards spend-cards');
     const usualDay = num(u.done) != null ? Math.round(u.done / 7) : null;
-    if (num(w.done) != null) cards.append(card(String(w.done), `tasks done, ${word}`, usualDay != null ? `usual ${usualDay} a day` : ''));
-    if (num(w.median_s) != null) cards.append(card(fmtDur(w.median_s), 'median, claimed to done', num(u.median_s) != null ? `usual ${fmtDur(u.median_s)}` : ''));
-    if (num(w.p90_s) != null) cards.append(card(fmtDur(w.p90_s), 'slowest 1 in 10', num(u.p90_s) != null ? `usual ${fmtDur(u.p90_s)}` : ''));
-    if (num(w.wait_median_s) != null) cards.append(card(fmtDur(w.wait_median_s), 'median wait before claimed', ''));
-    if (num(w.review_median_s) != null) cards.append(card(fmtDur(w.review_median_s), 'median in review, assignment to approval', ''));
-    if (num(w.sent_back) != null) cards.append(card(`${w.sent_back} of ${w.done || 0}`, 'sent back 2 or more times', num(w.rounds_mean) != null ? `${w.rounds_mean.toFixed(1)} rounds on average` : ''));
+    const tiles = []; // a measure the read does not return is left out, as before
+    if (num(w.done) != null) tiles.push({ label: 'Tasks done', value: String(w.done), note: usualDay != null ? `usual ${usualDay} a day` : '' });
+    if (num(w.median_s) != null) tiles.push({ label: 'Median time', value: fmtDur(w.median_s), note: num(u.median_s) != null ? `usual ${fmtDur(u.median_s)}` : '', info: true });
+    if (num(w.p90_s) != null) tiles.push({ label: 'Slowest 1 in 10', value: fmtDur(w.p90_s), note: num(u.p90_s) != null ? `usual ${fmtDur(u.p90_s)}` : '' });
+    if (num(w.wait_median_s) != null) tiles.push({ label: 'Wait to be claimed', value: fmtDur(w.wait_median_s), info: true });
+    if (num(w.review_median_s) != null) tiles.push({ label: 'In review', value: fmtDur(w.review_median_s), info: true });
+    if (num(w.sent_back) != null) tiles.push({ label: 'Sent back 2+ times', value: `${w.sent_back} of ${w.done || 0}`, note: num(w.rounds_mean) != null ? `${w.rounds_mean.toFixed(1)} rounds average` : '' });
+    const cards = V.kpiStrip(tiles);
     const hourly = model.doneGrain === 'hour' && Array.isArray(tt.per_hour) && tt.per_hour.length && model.hourly;
     const list = (hourly ? tt.per_hour : tt.per_day) || [];
     let box = null, sec = null;
     if (list.length) {
-        box = el('section', 'spend-box');
-        const head = el('div', 'spend-chart-head'); head.append(el('h4', 'spend-box-title', 'Tasks done'));
-        head.append(toggles('Tasks done by', [{ key: 'day', label: 'Daily' }, { key: 'hour', label: 'Hourly', disabled: !model.hourly || !(tt.per_hour && tt.per_hour.length), title: model.hourly ? '' : 'Hourly is for the last 24 hours' }], hourly ? 'hour' : 'day', k => { model.doneGrain = k; drawTime(); }));
-        box.append(head);
         const rows = list.map(d => ({ label: hourly ? hourLabel(d) : dayLabel(d), value: d.done ? d.done : null }));
         const usual = usualDay != null && !hourly ? usualDay : null;
-        box.append(bars(rows, { usual, name: `Tasks done each ${hourly ? 'hour' : 'day'}`, unit: v => String(Math.round(v)) })); // more tasks done than usual is good news: this chart is never amber
-        const axis = el('div', 'spend-axis'); axis.setAttribute('aria-hidden', 'true'); axis.append(el('span', null, hourly ? '24 hours ago' : `${rows.length} days ago`), el('span', null, hourly ? 'now' : 'to' + 'day'));
-        box.append(axis, el('p', 'spend-note', [usual ? `Dashed line: usual, ${usual} a day. A day with no task done has no bar.` : 'A time with no task done has no bar.', !model.hourly ? HOURLY_WHY : ''].filter(Boolean).join(' ')));
+        box = V.card('Tasks done', { right: toggles('Tasks done by', [{ key: 'day', label: 'Daily' }, { key: 'hour', label: 'Hourly', disabled: !model.hourly || !(tt.per_hour && tt.per_hour.length), title: model.hourly ? '' : HOURLY_WHY }], hourly ? 'hour' : 'day', k => { model.doneGrain = k; drawTime(); }) },
+            bars(rows, { usual, name: `Tasks done each ${hourly ? 'hour' : 'day'}`, unit: v => String(Math.round(v)) })); // more tasks done than usual is good news: this chart is never amber
+        box.classList.add('spend-box');
     }
     const agents = Array.isArray(tt.agents) ? tt.agents : [];
     if (agents.length) {
-        sec = el('section', 'spend-who'); const byTitle = el('h4', 'spend-box-title', 'By agent'); sec.append(byTitle); addTermsInfo(byTitle, ['done', 'median', 'sentBack']);
         const rows = agents.slice().sort((x, y) => (y.done || 0) - (x.done || 0));
-        sec.append(dataTable({ rowModes: 'numeric', label: 'Task time by agent', fold: 'labeled', rows, rowKey: a => a.name || '', ...phoneOneLine([
+        sec = V.card('By agent', { info: 'Task time by agent' }, dataTable({ rowModes: 'numeric', label: 'Task time by agent', fold: 'labeled', foldAt: 22, bare: true, keepColumns: true, scroll: true, rows, rowKey: a => a.name || '', ...phoneOneLine([
             { key: 'name', label: 'Agent', tone: 'primary', cell: a => a.name || '' },
             { key: 'done', label: 'Tasks done', numeric: true, cell: a => String(a.done || 0) },
-            { key: 'median', label: 'Median time', numeric: true, cell: a => (num(a.median_s) != null ? fmtDur(a.median_s) : '—') },
-            { key: 'sent_back', label: 'Sent back', numeric: true, cell: a => (num(a.sent_back) != null ? String(a.sent_back) : '—') },
+            { key: 'median', label: 'Median time', numeric: true, cell: a => (num(a.median_s) != null ? fmtDur(a.median_s) : '\u2014') },
+            { key: 'sent_back', label: 'Sent back', numeric: true, cell: a => (num(a.sent_back) != null ? String(a.sent_back) : '\u2014') },
         ], ['median']) }).el);
+        sec.classList.add('spend-who');
     }
-    shape(body, { sub: `Team ${teamLabel(model.team)} · ${word} against the 7 days before`, headline: timeHeadline(w, u, word), cards, chart: box, how: SHAPE_HOW(TIME_HOW), table: sec });
+    shape(body, { note: num(w.done) == null || !w.done ? timeHeadline(w, u, model.words) : '', cards, chart: box, table: sec });
 }
 
 function draw() { drawSpend(); drawTime(); }
@@ -302,7 +294,7 @@ export function showSpend(host, period, timeHost, force = false) {
     const sel = host.querySelector('.spend-team-select');
     sel.replaceChildren(...list.map(t => new Option(teamLabel(t), t)));
     sel.value = team;
-    host.querySelector('.spend-head').hidden = list.length < 2;
+    host.querySelector('.spend-head').hidden = list.length < 2 || (!!bar && list.includes(bar)); // a team picked in the page bar decides: no second Team select (task #24410)
     if (changed) model.data = null;
     readBoards().then(more => { if (more && host.isConnected) showSpend(host, period, timeHost); }); // the boards' teams came in: the picker is drawn again with them
     return loadSpend(force);

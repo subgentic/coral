@@ -85,6 +85,7 @@
     display: flex;
     flex-direction: column;
     overflow-y: auto;
+    scrollbar-gutter: stable;
 }
 
 /* The page is one view at a time (#7473): its title, then that view's sections. The sidebar lists the views. */
@@ -94,25 +95,26 @@
 
 .cost-header {
     display: flex;
-    flex-wrap: wrap; /* #4344: at large text the title and the controls wrap instead of the select running off the right edge */
+    flex-wrap: wrap;
     gap: 8px;
-    align-items: center;
     justify-content: space-between;
-    margin-bottom: 20px;
     flex-shrink: 0;
+    align-items: flex-start;
+    margin-bottom: 14px;
+    /* #4344: at large text the title and the controls wrap instead of the select running off the right edge */
 }
 
 .cost-header h2 {
-    font-size: var(--type-page-size);
-    font-weight: var(--fw-title);
     line-height: var(--lh-label);
     margin: 0;
     color: var(--text-primary);
+    font-size: var(--fs-2xl);
+    font-weight: var(--fw-title);
 }
 .cost-title-block { min-width: 0; }
 .cost-header h2:focus { outline: none; } /* a phone's screen change puts the focus on the title: it is a place to start reading, not a control */
-.cost-view-question { margin: 2px 0 0; font-size: var(--fs-md); color: var(--text-secondary); } /* the question the page answers, under its title (#10482) */
-.cost-range-line { margin: 2px 0 0; font-size: var(--fs-md); color: var(--text-secondary); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cost-view-question { margin: 2px 0 0; font-size: var(--fs-md); color: var(--text-muted); } /* the question the page answers, under its title (#10482) */
+.cost-range-line { margin: 2px 0 0; color: var(--text-secondary); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 0; font-size: var(--fs-sm); }
 
 .cost-header-actions {
     display: flex;
@@ -133,42 +135,9 @@
 .cost-date input { width: auto; min-width: 0; }
 .cost-header-actions .btn { padding-block: 0; } /* the range select and Refresh are both one control height (36 px): the button's own padding made it 37 (#15842) */
 
-/* Summary Cards */
-.cost-summary-cards {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
-    column-gap: 12px;
-    margin-bottom: 12px; /* each tile adds its own 12 below: the rows of one line are shared by its tiles (subgrid), so a label of two lines moves no figure */
-    flex-shrink: 0;
-}
 
-.cost-card {
-    grid-row: span 3; /* label, figure, sparkline: the three rows of the line, as high as the tallest tile's own, so the figures of a line sit on one baseline */
-    grid-template-rows: subgrid;
-    row-gap: 4px;
-    margin-bottom: 12px;
-    min-width: min-content; /* a tile is never narrower than its figure (which does not break): they share a row when there is room and wrap to more rows when the text is large */
-    background: var(--card-fill);
-    box-shadow: var(--card-shadow);
-    border: var(--card-border);
-    border-radius: var(--card-radius);
-    padding: var(--card-pad);
-    display: grid;
-}
 
-.cost-card-label {
-    font-size: var(--fs-base);
-    font-weight: var(--fw-medium);
-    color: var(--text-secondary);
-}
 
-.cost-card-value {
-    white-space: nowrap; /* a number never breaks inside itself */
-    font-size: var(--fs-2xl);
-    font-weight: var(--fw-title);
-    color: var(--text-primary);
-    font-variant-numeric: tabular-nums;
-}
 
 /* Sections */
 .cost-section {
@@ -180,11 +149,8 @@
 #cost-dashboard-view:not([data-view="overview"]) > .cost-page > .cost-section > .cost-section-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 [data-cview][hidden] { display: none !important; }
 
-.cost-card-hint { font-size: var(--fs-sm); color: var(--text-secondary); line-height: var(--lh-ui); }
 .cost-note { margin: 0 0 12px; font-size: var(--fs-md); line-height: var(--lh-ui); color: var(--text-secondary); max-width: 70ch; }
 #cost-page:has([data-cview]:not([hidden]) .atab-say) #cost-no-computer { display: none; } /* a tab that says it itself (Usage) is not told twice, under Refresh and under its filters */
-.cost-help { margin: 0 0 12px; }
-.cost-help .cost-note { margin: 8px 0 0; }
 
 /* ── Live Indicator ──────────────────────────────────────── */
 
@@ -198,11 +164,11 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    font-size: var(--fs-base);
-    font-weight: var(--fw-medium);
-    color: var(--success);
-    opacity: 0.7;
     transition: opacity 0.3s;
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-medium);
+    color: var(--success-text);
+    opacity: 1;
 }
 
 .cost-live-indicator.cost-live-flash {
@@ -222,25 +188,10 @@
     50% { opacity: 1; transform: scale(1.3); }
 }
 
-/* ── Summary Card Enhancements ──────────────────────────── */
 
-.cost-card-sparkline {
-    margin-top: 4px;
-    height: 24px;
-    overflow: hidden;
-}
 
-.cost-card-sparkline svg {
-    display: block;
-}
 
-.cost-card-highlight .cost-card-value {
-    font-size: var(--fs-2xl); /* one tile size (#7473): the figure the page is opened for is not drawn larger, or as a selected or clickable card (#6975: no card here is interactive) */
-}
 
-.cost-card-burn .cost-card-value {
-    font-size: var(--fs-2xl); /* a number, in the normal colour: amber means a warning (UI/UX #7588) */
-}
 
 /* ── Cumulative Spend Chart ─────────────────────────────── */
 
@@ -315,28 +266,15 @@
 /* Tokens per commit (analytics_spend.js, #7526) */
 .spend-head { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; }
 .spend-team { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-md); color: var(--text-secondary); }
-.spend-sub { margin: 0 0 4px; font-size: var(--fs-md); color: var(--text-secondary); }
 .spend-headline { margin: 0 0 12px; font-size: var(--fs-xl); font-weight: var(--fw-strong); }
-.spend-cards { margin-bottom: 12px; }
 /* Missing-data words can wrap between words; numeric figures keep their single line. */
-.spend-card .cost-card-value-word { white-space: normal; font-size: var(--fs-xl); }
-.spend-card-sub { font-size: var(--fs-base); color: var(--text-secondary); margin-top: 2px; }
-.spend-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; align-items: start; margin-bottom: 16px; }
-.spend-box { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--card-fill); box-shadow: var(--card-shadow); padding: 14px 16px; min-width: 0; }
-.spend-box-title { margin: 0 0 8px; font-size: var(--fs-lg); font-weight: var(--fw-strong); }
-.spend-how { align-self: start; }
 .spend-note { margin: 8px 0 0; font-size: var(--fs-base); color: var(--text-secondary); }
-.spend-bars { position: relative; height: 140px; display: flex; align-items: flex-end; gap: 10px; border-bottom: 1px solid var(--border); }
+.spend-bars { position: relative; height: 190px; display: flex; align-items: flex-end; gap: 10px; border-bottom: 1px solid var(--border); }
 .spend-bar-col { flex: 1; height: 100%; display: flex; align-items: flex-end; }
 .spend-bar { width: 100%; background: var(--accent); border-radius: var(--radius-sm) var(--radius-sm) 0 0; min-height: 2px; }
 .spend-bar-high { background: var(--warning); }
 .spend-usual { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--text-secondary); pointer-events: none; }
-.spend-axis { display: flex; justify-content: space-between; font-size: var(--fs-base); color: var(--text-secondary); margin-top: 4px; }
-.spend-who { margin-bottom: 16px; }
-@media (max-width: 760px) { .spend-grid { grid-template-columns: minmax(0, 1fr); } .spend-bars { height: 120px; gap: 6px; } }
 
-.spend-chart-head { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; margin-bottom: 8px; }
-.spend-chart-head .spend-box-title { margin: 0; }
 .spend-controls { display: flex; gap: 8px; flex-wrap: wrap; }
 .spend-bar-col { position: relative; }
 .cost-section[hidden] { display: none; }
@@ -365,7 +303,6 @@
 .viz-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: 100%; min-width: 0; }
 .viz-ctl-label { font-size: var(--fs-base); color: var(--text-muted); }
 .viz-seg { overflow-x: auto; scrollbar-width: none; } /* a long row scrolls inside its box (the fade below says so) */
-.viz-card { background: var(--bg-primary); border: var(--card-border); border-radius: var(--card-radius); padding: var(--card-pad); }
 .viz-title { margin: 0 0 4px; font-size: var(--fs-lg); font-weight: var(--fw-strong); color: var(--text-primary); }
 .viz-host { position: relative; }
 .viz-svg { display: block; max-width: 100%; forced-color-adjust: none; }
@@ -394,20 +331,12 @@
     .viz-line-4 { stroke-dasharray: 6 2; } .viz-line-5 { stroke-dasharray: 1 3; } .viz-line-6 { stroke-dasharray: 16 6; } .viz-line-o { stroke-dasharray: 3 3; }
     .cost-swatch { forced-color-adjust: none; border-color: CanvasText; }
 }
-.cost-card-change { margin-top: 2px; font-size: var(--fs-base); line-height: var(--lh-label); color: var(--text-muted); }
-.cost-card-change:empty { display: block; min-height: 1lh; } /* the change line against the period before arrives with the read: its line is kept (task #24339) */
-.cost-card-calendar span { display: block; } /* Today and This month are a line each: the card is narrow, so a joined line wrapped into the sparkline */
-.cost-card-calendar { margin-top: 2px; font-size: var(--fs-base); line-height: var(--lh-label); color: var(--text-secondary); }
-.cost-card-calendar:empty { display: none; }
 .viz-fill { stroke: var(--bg-primary); stroke-width: 2; stroke-linejoin: round; }
 .viz-legend { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0 12px; }
 .viz-legend-btn { display: inline-flex; align-items: center; width: 100%; justify-content: flex-start; gap: 8px; text-align: left; } /* the look is the button family's (.btn .btn-quiet, the highlighted line aria-pressed): one row of the legend (#9505) */
 .viz-legend-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .viz-legend-value { font-variant-numeric: tabular-nums; color: var(--text-muted); }
 @media (forced-colors: active) { .viz-fill { stroke: Canvas; } }
-#cost-summary-cards .cost-card { grid-row: span 5; } /* label, figure, a hint, the change against the period before (#7930), sparkline: a tile with a hint put its change on the line's row (#15841) */
-#cost-summary-cards .cost-card-sparkline { grid-row: 5; }
-@media (max-width: 40rem) { .cost-summary-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cost-summary-cards > .cost-card:last-child:nth-child(odd) { grid-column: 1 / -1; } } /* a phone: two columns, so a label ('Output tokens') is whole; an odd last tile takes the row, it does not stand alone in a corner (#15843) */
 /* the agent drill-down (analytics_agent.js, #7930) */
 .viz-back { display: inline-flex; align-items: center; margin: 0 0 8px; }
 @media (pointer: coarse) { .viz-back { min-height: var(--control-touch-height, 44px); } }
@@ -421,7 +350,7 @@
 .viz-card-stack { margin: 0 0 12px; position: relative; }
 .viz-hint { margin: 0 0 8px; font-size: var(--fs-base); color: var(--text-muted); }
 .viz-select { max-width: 100%; }
-.viz-table-title { margin: 4px 0 6px; }
+.viz-measure { display: none; width: auto; min-height: 44px; font: inherit; font-size: var(--fs-md); flex: none; } /* the phone's measure (task #24410): shown with the phone rule below, in place of the Metrics strip */
 .viz-more { margin: 12px 0 0; }
 .viz-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .viz-pick { stroke: var(--text-secondary); stroke-dasharray: 3 3; }
@@ -439,8 +368,8 @@
 .viz-legend-plain { grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); }
 
 /* Tokens per commit and Task time: the Group by switch and the comparison (Goal #77, analytics_efficiency.js) */
-.eff-switch { display: flex; flex-direction: column; gap: 4px; margin: 0 0 12px; container-type: inline-size; }
-.eff-switch-label { font-size: var(--fs-base); color: var(--text-secondary); }
+.eff-switch { display: flex; container-type: inline-size; flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8px 10px; margin: 0 0 14px; }
+.eff-switch-label { font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--text-secondary); }
 .eff-pick { display: none; width: 100%; min-height: var(--control-touch-height, 44px); font: inherit; font-size: var(--fs-md); } /* a select takes the browser's 13.3 px unless it is told: the Group by choice did not grow with the text */
 /* Eight buttons need about 40em: below 44em of the control's own width (a phone, a tablet at 200% text: the em is the text's, so the switch follows the text size) it is the select (#9317). */
 @container (max-width: 44em) { .eff-seg { display: none; } .eff-pick { display: block; } }
@@ -477,23 +406,24 @@
     #cost-dashboard-view[data-phone-item] .cost-header { display: contents; } /* #21231: the bar (way back, title, question) stays at the top; the range, team and export controls under it scroll away with the page instead of standing over the cards (the whole header was 248 px) */
     #cost-dashboard-view[data-phone-item] .cost-header-actions { margin-block: 8px 20px; } /* the header's own gap and bottom margin, which display: contents drops */
     #cost-dashboard-view[data-phone-item] .cost-header-left { position: sticky; top: 0; z-index: 2; background: var(--bg-primary); padding-top: 4px; margin-top: -4px; }
-    #cost-dashboard-view .cost-header-left { display: grid; grid-template-columns: var(--control-touch-height, 44px) minmax(0, 1fr); grid-template-rows: 48px auto auto; column-gap: 4px; align-items: center; padding: 0 8px; margin-inline: -12px; }
+    #cost-dashboard-view .cost-header-left { display: grid; grid-template-columns: var(--control-touch-height, 44px) minmax(0, 1fr); column-gap: 4px; align-items: center; padding: 0 8px; margin-inline: -12px; grid-template-rows: auto auto auto auto; row-gap: 0; }
     #cost-dashboard-view .cost-title-block { display: contents; }
-    #cost-dashboard-view .cost-phone-back { position: relative; display: inline-grid; place-items: center; width: var(--control-touch-height, 44px); min-width: var(--control-touch-height, 44px); height: var(--control-touch-height, 44px); overflow: hidden; text-indent: 200vw; white-space: nowrap; grid-column: 1; grid-row: 1; } /* the words (in a span) are pushed out of the box, not removed: they stay the button's name */
-    #cost-dashboard-view .cost-phone-back::before { content: "\2190"; position: absolute; inset: 0; display: grid; place-items: center; text-indent: 0; }
+    #cost-dashboard-view .cost-phone-back { position: relative; display: inline-grid; place-items: center; height: 1.5rem; min-height: 0; margin-block: 0; white-space: nowrap; grid-column: 1 / -1; grid-row: 1; justify-self: start; width: auto; min-width: 0; margin-inline-start: 12px; text-indent: 0; overflow: visible; } /* the words (in a span) are pushed out of the box, not removed: they stay the button's name */
+    #cost-dashboard-view .cost-phone-back::before { position: absolute; inset: 0; display: grid; place-items: center; text-indent: 0; content: none; }
+    #cost-dashboard-view .cost-phone-back::after { content: ''; position: absolute; inset: -11px -6px; } /* the link line is 24 px (inside a 1 px border), its touch area 44 (touch_area.js): the stuck bar stays under 110 px (#21231) with the mock's way back over the title */
     #cost-dashboard-view .cost-header-left > button::before { font-size: 1.6em; line-height: 1; } /* the arrow is 1.6 times the text, in em (a transform counts as scrollable overflow: 55 px of content in a 42 px button at 200% text); a neutral selector, because only .back-link sets a Back link's font-size (back_link_census) */
-    #cost-dashboard-view #cost-view-title { grid-column: 2; grid-row: 1; margin: 0; font-size: var(--fs-xl); font-weight: var(--fw-strong); line-height: var(--lh-body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #cost-dashboard-view #cost-view-title { grid-column: 2; grid-row: 1; margin: 0; line-height: var(--lh-label); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-2xl); font-weight: var(--fw-title); }
     #cost-dashboard-view .cost-view-question, #cost-dashboard-view .cost-range-line { grid-column: 1 / -1; margin-inline: 12px; }
     /* the time range stays beside Refresh on the first line (#21148: with the Team select in the bar the three wrapped by their font widths and the range left Refresh's line); the Team select and Export CSV take the lines under it */
-    #cost-dashboard-view .cost-header-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; width: 100%; }
-    #cost-dashboard-view .cost-header-actions #cost-time-range { grid-column: 1; grid-row: 1; min-width: 0; }
-    #cost-dashboard-view .cost-header-actions [data-on-click="cost-refresh"] { grid-column: 2; grid-row: 1; }
-    #cost-dashboard-view .cost-header-actions .cost-custom-range { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } /* a Custom range's From and To: one line under the Period, half each (task #24395) */
+    #cost-dashboard-view .cost-header-actions { display: grid; width: 100%; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+    #cost-dashboard-view .cost-header-actions #cost-time-range { min-width: 0; grid-column: 1; grid-row: 1; }
+    #cost-dashboard-view .cost-header-actions [data-on-click="cost-refresh"] { grid-column: 1; grid-row: 2; justify-content: center; }
+    #cost-dashboard-view .cost-header-actions .cost-custom-range { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-column: 1 / -1; grid-row: 3; } /* a Custom range's From and To: one line under the Period, half each (task #24395) */
     #cost-dashboard-view .cost-header-actions .cost-custom-range[hidden] { display: none; }
     #cost-dashboard-view .cost-header-actions .cost-date { display: grid; grid-template-columns: auto minmax(0, 1fr); }
     #cost-dashboard-view .cost-header-actions .cost-date input { width: 100%; }
-    #cost-dashboard-view .cost-header-actions #cost-team { grid-column: 1 / -1; min-width: 0; } /* the lines under the Period and Refresh, in the bar's order: a hidden Custom range leaves no empty line */
-    #cost-dashboard-view .cost-header-actions #cost-export { grid-column: 1 / -1; }
+    #cost-dashboard-view .cost-header-actions #cost-team { min-width: 0; grid-column: 2; grid-row: 1; } /* the lines under the Period and Refresh, in the bar's order: a hidden Custom range leaves no empty line */
+    #cost-dashboard-view .cost-header-actions #cost-export { grid-column: 2; grid-row: 2; }
 }
 
 /* The sidebar's views read as the other sidebars' rows (#15820): a glyph, the name, and the section names above (Spend, Team, Work). The glyph is drawn from data-icon, so a row's text is still only its name. */
@@ -504,17 +434,15 @@
 #cost-nav-list .session-list-heading:first-child .view-list-title { margin-top: 2px; }
 
 /* The Limit waits card (#21020, the approved stage-1 mock): a heading, a sentence, three counts and the per-agent-and-day table; the Team select and Export CSV sit in the page bar, on every view (task #24395). */
-.lw-card { display: grid; gap: 10px; background: var(--card-fill); box-shadow: var(--card-shadow); border: var(--card-border); border-radius: var(--card-radius); padding: var(--card-pad); min-width: 0; }
+.lw-card { display: grid; gap: 8px; min-width: 0; } /* inside its section's card (task #24410): the section is the card */
 .lw-card > * { min-width: 0; }
-.lw-sec { font-weight: var(--fw-title); font-size: var(--fs-lg); color: var(--text-primary); }
+.lw-sec { display: inline-flex; align-items: center; gap: 4px; margin: 0; font-weight: var(--fw-strong); font-size: var(--fs-md); color: var(--text-primary); }
 .lw-note { margin: 0; font-size: var(--fs-sm); line-height: var(--lh-ui); color: var(--text-secondary); }
-.lw-kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.lw-kpi { border: var(--card-border); background: var(--card-fill); border-radius: var(--radius-md); padding: 10px 12px; min-width: 0; }
-.lw-kpi b { display: block; font-size: var(--fs-2xl); font-weight: var(--fw-title); color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.lw-kpis { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 2px 0 4px; } /* three figures in a row, each with its words under it (task #24410) */
+.lw-kpi { min-width: 0; }
+.lw-kpi b { display: block; font-size: var(--fs-2xl); font-weight: var(--fw-title); line-height: var(--lh-label); color: var(--text-primary); font-variant-numeric: tabular-nums; }
 .lw-say { margin: 0; }
 /* the Waste table on a phone (the approved stage-2 mock, #21127): each line's label at the left edge and its value at the right, the agent's name in a labeled line too */
-@media (max-width: 600px) { .lw-spread [data-label] { justify-content: space-between; align-items: baseline; } .lw-spread [data-label]:first-child::before { content: attr(data-label); color: var(--text-secondary); font-size: var(--fs-sm); } }
-@media (max-width: 500px) { .lw-kpi b { font-size: var(--fs-xl); } }
 
 .cost-export-choices { display: grid; gap: 8px; margin: 12px 0; }
 .modal-content label.cost-export-choice { display: flex; flex-direction: row; align-items: center; gap: 8px; margin: 0; text-align: left; cursor: pointer; }
@@ -522,14 +450,138 @@
 .cost-export-note { margin: 0 0 12px; font-size: var(--fs-sm); color: var(--text-secondary); }
 
 /* The Waste card is read after the page is drawn: its place is kept so the sections below do not jump when it arrives (task #24324). */
-#cost-waste:empty { min-height: 273px; }
+#cost-waste:empty { min-height: 161px; }
 
 /* The Overview's late sections keep their place until their read answers, so the data arriving does not push the page down under the reader (task #24339). Measured on a held read at 1280:
  * Limit waits 0 -> 260, Cumulative spend 196 -> 273, Cost by team 20 -> its chart (323; 379 on a phone). */
-#cost-limit-waits:empty { min-height: 260px; }
-#cost-series-overview:empty { display: block; min-height: 323px; } /* a chart of three teams and its legend, measured */
-@media (max-width: 600px) { #cost-limit-waits:empty { min-height: 328px; } #cost-waste:empty { min-height: 359px; } #cost-series-overview:empty { min-height: 379px; } } /* on a phone the lines stack: these are taller */
+#cost-limit-waits:empty { min-height: 161px; }
+#cost-series-overview:empty { display: block; min-height: 282px; } /* a chart of three teams and its legend, measured */
+@media (max-width: 600px) { #cost-limit-waits:empty { min-height: 182px; } #cost-waste:empty { min-height: 214px; } #cost-series-overview:empty { min-height: 306px; } } /* on a phone the lines stack: these are taller */
 /* The page header grew 44 px when the first read answered: the left block took the width of "Change against ..." and the live indicator, and the controls wrapped to a second row. The left block now takes the room the
  * controls leave and its range line wraps inside it, with a second line kept for what arrives (the shift the live walk #24333 saw at 1280, task #24339). */
 @media (min-width: 601px) { .cost-header-left { flex: 1 1 12rem; min-width: 0; } .cost-range-line { min-height: 2lh; align-content: flex-start; } }
-@media (max-width: 600px) { .cost-card-calendar:empty { display: block; min-height: 2lh; } } /* Today and This month, a line each on a phone's stacked card, arrive with the read */
+
+/* ── The Analytics layout (task #24410, the Operator's approved mock of task #24403): one frame on every tab, number tiles of one size, every section a card with one header, two columns at 1280 ── */
+/* The info icon: a 16 px "i" after the title it explains, a 24 px button (44 px on a phone or a touch screen, without moving the title); it opens the one modal (analytics_info.js). */
+.ainfo-btn { margin: -4px 0; color: var(--text-muted); vertical-align: middle; } /* the look is .btn-icon.btn-xs.btn-quiet's: a muted (i) that does not make its title's line taller */
+.ainfo-btn:hover { color: var(--text-primary); }
+.cost-view-info { display: inline-flex; } /* the (i) beside the title: a box its own height, centred on the title by the row (an inline box sat 2 px low) */
+.ainfo-btn svg { display: block; }
+/* The one modal: its heading is the thing explained, the page's own words under it, a short list of terms where there are several; from the bottom, full width, on a phone */
+.ainfo-modal .ainfo { gap: 0; } /* the width is .dlg-confirm's */
+.ainfo-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.ainfo-head h3 { margin: 0; font-size: var(--fs-lg); font-weight: var(--fw-strong); }
+.ainfo-x { flex: none; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-md, 6px); background: transparent; color: var(--text-muted); font-size: var(--fs-lg); line-height: 1; cursor: pointer; }
+.ainfo-x:hover { color: var(--text-primary); }
+.ainfo-body p { margin: 0 0 8px; font-size: var(--fs-md); line-height: var(--lh-body); color: var(--text-primary); }
+.ainfo-body dl { margin: 0 0 8px; }
+.ainfo-body dt { margin-top: 8px; font-weight: var(--fw-strong); }
+.ainfo-body dd { margin: 0; line-height: var(--lh-body); }
+.ainfo-foot { display: flex; justify-content: flex-end; margin-top: 10px; }
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
+    .ainfo-modal { align-items: flex-end; }
+    .ainfo-modal .ainfo { width: 100%; max-width: none; border-radius: var(--radius-xl) var(--radius-xl) 0 0; padding: 18px 16px 20px; }
+    .ainfo-x { width: 44px; height: 44px; }
+    .ainfo-foot .btn { width: 100%; justify-content: center; min-height: 44px; }
+}
+
+/* Number tiles: label (and its icon), value, one line of data under it; no caption. 86 px high at the base text size (104 px on a phone, where a label may take two lines), in rem so 200% text is not cut, so nothing moves when numbers arrive. Up to six share
+   one row; with seven the lead tile is twice as wide (four columns, two rows). */
+.an-tiles { --n: 4; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 10px; margin: 0 0 12px; }
+.an-tile { position: relative; min-width: 0; min-height: 5.375rem; overflow: hidden; container-type: inline-size; padding: 10px 12px; background: var(--card-fill); border: var(--card-border); border-radius: var(--card-radius); box-shadow: var(--card-shadow); }
+.an-tile-lead { grid-column: span 2; }
+.an-tile-l { display: flex; align-items: center; gap: 4px; height: 1.25rem; font-size: var(--fs-base); font-weight: var(--fw-medium); color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.an-tile-v { display: block; margin-top: 3px; font-size: var(--fs-2xl); font-weight: var(--fw-title); line-height: var(--lh-label); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.an-tile-d { display: block; margin-top: 2px; min-height: 1lh; font-size: var(--fs-sm); font-weight: var(--fw-medium); line-height: var(--lh-label); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+@container (max-width: 15rem) { .an-tile-l { height: auto; min-height: 1.25rem; white-space: normal; } .an-tile-v { white-space: normal; overflow-wrap: anywhere; } } /* a narrow tile (large text): the label and the figure wrap instead of being cut, and the tile grows (its height is a minimum) */
+.an-good { color: var(--success-text); }
+.an-warn { color: var(--warning-text); }
+.an-tile-pending { border-style: dashed; border-color: var(--warning); }
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
+    .an-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .an-tiles > .an-tile:last-child:nth-child(odd):not(.an-tile-lead) { grid-column: 1 / -1; }
+    .an-tile { min-height: 6.5rem; }
+    .an-tile-l { height: 2rem; white-space: normal; align-items: flex-start; line-height: var(--lh-label); }
+    .an-tile-l .ainfo-btn.btn-xs::after { inset: -10px 0 -10px -21px; } /* the (i)'s 44 px touch area reaches over its label's words, not past the tile's edge (a label that overflowed by 10 px read as cut) */
+}
+
+/* Every section is a card with the same header: title, info icon, and the section's own switch at the right. No title outside a card, none said twice. */
+.an-card { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: var(--card-pad); background: var(--card-fill); border: var(--card-border); border-radius: var(--card-radius); box-shadow: var(--card-shadow); }
+.an-ch { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-height: 24px; }
+.an-ch > h3 { display: inline-flex; align-items: center; gap: 4px; margin: 0; font-size: var(--fs-lg); font-weight: var(--fw-strong); line-height: var(--lh-heading); }
+.an-ch-r { margin-inline-start: auto; display: flex; align-items: center; gap: 8px; color: var(--text-muted); font-size: var(--fs-base); font-variant-numeric: tabular-nums; }
+/* Two columns at 1280: charts and short tables share a row; wide tables keep the full width. One column on a phone. */
+.an-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0 0 12px; align-items: stretch; }
+.an-row-21 { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) { .an-row, .an-row-21 { grid-template-columns: minmax(0, 1fr); } }
+/* The row of the tab's own choices: Group by, the measure, "Include review tasks", in one row under the title, in the same place on every tab */
+/* Tokens per commit and Task time (task #24410): the bars in a card, a day's label under each bar (or every few), the chart beside the table in a 2:3 row */
+.an-row-23 { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+.spend-plot { display: flex; flex-direction: column; gap: 4px; }
+.spend-xaxis { display: flex; gap: 10px; font-size: var(--fs-sm); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.spend-xaxis span { flex: 1; min-width: 0; text-align: center; white-space: nowrap; overflow: visible; }
+.spend-controls .btn-seg > .btn { min-height: var(--toolbar-control-h); padding: 0 9px; font-size: var(--fs-sm); }
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) { .an-row-23 { grid-template-columns: minmax(0, 1fr); } .spend-xaxis { gap: 6px; } .spend-controls .btn-seg > .btn { min-height: 44px; } }
+/* The Overview's Total cost tile (task #24410): its change under the figure, Today and This month at its right, its line at the bottom right; a figure that is still loading keeps its place */
+#cost-summary-cards .cost-card-calendar { position: absolute; right: 7.5rem; top: 1.875rem; font-size: var(--fs-sm); line-height: var(--lh-body); color: var(--text-muted); text-align: right; font-variant-numeric: tabular-nums; }
+#cost-summary-cards .cost-card-calendar span { display: block; }
+@container (max-width: 15rem) { #cost-summary-cards .cost-card-calendar { position: static; margin-top: 4px; text-align: left; } } /* large text: Today and This month go under the figure, and the tile grows to hold them (200% text census) */
+#cost-summary-cards .cost-card-calendar b, #cost-summary-cards .cost-card-calendar strong { color: var(--text-primary); font-weight: var(--fw-strong); }
+#cost-summary-cards .cost-card-sparkline { position: absolute; right: 10px; bottom: 10px; width: 96px; height: 26px; overflow: hidden; }
+#cost-summary-cards .cost-card-sparkline svg { display: block; }
+.cost-overview-row > .cost-section { margin: 0; }
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) { #cost-summary-cards .cost-card-calendar { right: .75rem; top: .625rem; } }
+/* The frame of every tab (task #24410): the title and its info icon, the question under it, the live mark; the shared bar at the right (task #24395). A Custom range's From and To take a second line of the
+   bar, right-aligned, in a place the header keeps for them, so picking Custom moves nothing (Orchestrator 12-05, UI/UX's SHOULD 1). The page keeps its scrollbar's room, so the bar's right edge is the same on every
+   tab, long or short (SHOULD 3). */
+.cost-title-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.cost-view-info:empty { display: none; }
+.cost-range-line:not([data-custom]) #cost-range-text { display: none; } /* a preset is said by the Period itself; a Custom range's words ("Nov 3 to Dec 4") stay under the title */
+.cost-range-line .cost-compare { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } /* what the changes compare with, for a reader; the tiles say the change */
+@media (min-width: 768px) {
+    .cost-header-actions { display: grid; grid-template-columns: repeat(4, auto); grid-template-rows: var(--control-height) var(--control-height); gap: 8px; align-content: start; justify-content: end; }
+    .cost-header-actions > #cost-time-range { grid-area: 1 / 1; }
+    .cost-header-actions > #cost-team { grid-area: 1 / 2; }
+    .cost-header-actions > [data-on-click="cost-refresh"] { grid-area: 1 / 3; }
+    .cost-header-actions > #cost-export { grid-area: 1 / 4; }
+    .cost-header-actions > .cost-custom-range { grid-area: 2 / 1 / 3 / -1; justify-self: end; }
+    .cost-header-actions > * { height: var(--control-height); min-height: var(--control-height); } /* 36 px: the page bar's controls (analytics_axes_controls) */
+    .cost-header-actions .cost-date input { height: var(--control-height); }
+}
+/* The tab's own Group by (Overview, Tokens per commit, Task time): the label beside its row of buttons */
+/* A card header's switch (Running total, Each hour): small pressed buttons, 44 px on a phone */
+.an-seg > .btn { min-height: var(--toolbar-control-h); padding: 0 9px; font-size: var(--fs-sm); }
+@media (max-width: 767px), (pointer: coarse) { .an-seg > .btn { min-height: 44px; } }
+/* A phone (the approved mock): the way back is a link line over the title, the bar is two rows of two, Period and Team, then Refresh and Export CSV (UI/UX's SHOULD 2); a Custom range's days a line under them */
+@media (max-width: 600px) {
+    #cost-dashboard-view .cost-title-row { grid-column: 1 / -1; grid-row: 2; padding-inline: 12px; }
+    #cost-dashboard-view .cost-header-actions > * { min-height: 44px; }
+    .eff-switch { flex-wrap: nowrap; }
+}
+/* Inside a card the Overview's two charts have no box of their own, and Cost by team's legend is one line of name and figure, as the mock draws them (task #24410) */
+.an-card .cost-chart-container { border: 0; padding: 0; background: none; box-shadow: none; border-radius: 0; min-height: 220px; }
+#cost-series-overview .viz-legend { display: flex; flex-wrap: wrap; gap: 0 14px; margin-top: 6px; }
+#cost-series-overview .viz-legend-btn { width: auto; gap: 6px; padding-left: 4px; padding-right: 4px; font-size: var(--fs-sm); }
+#cost-series-overview .viz-legend-name { flex: 0 1 auto; }
+#cost-series-overview .viz-legend-value { color: var(--text-primary); font-weight: var(--fw-title); }
+/* seven tiles on a phone: the lead takes a line, the six others two to a line (the last odd tile spans only when there is no lead) */
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
+    .an-tiles:has(> .an-tile-lead) > .an-tile:last-child:nth-child(odd):not(.an-tile-lead) { grid-column: auto; }
+    .atab-filters .atab-field, .eff-switch-label { white-space: nowrap; }
+}
+.an-tile-lt { min-width: 0; overflow: hidden; text-overflow: ellipsis; } .an-tile-l .ainfo-btn { flex: none; }
+.spend-yplot { display: grid; grid-template-columns: 40px minmax(0, 1fr); }
+.spend-yaxis { position: relative; font-size: var(--fs-sm); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.spend-yaxis span { position: absolute; right: 8px; transform: translateY(50%); white-space: nowrap; line-height: 1; }
+.spend-plot > .spend-xaxis { margin-left: 40px; }
+/* The group-by views (Cost by agent, ...): the switches in the card's header, the legend one line of name and total under the chart (task #24410) */
+.viz-card-an { margin: 0 0 12px; }
+.viz-card-an .an-ch-r .viz-tools { margin: 0; flex-wrap: wrap; justify-content: flex-end; gap: 6px 8px; }
+.viz-card-an .an-ch-r .viz-tools .btn-seg > .btn { min-height: var(--toolbar-control-h); padding: 0 9px; font-size: var(--fs-sm); }
+.viz-card-an .viz-ctl-label { display: none; } /* the group is labelled (Metrics, Show) for a screen reader; the mock shows only the buttons */
+.viz-legend-row { display: flex; flex-wrap: wrap; gap: 0 14px; margin: 6px 0 0; }
+.viz-legend-row .viz-legend-item { min-height: 24px; padding: 0; font-size: var(--fs-sm); }
+.viz-legend-row .viz-legend-name { flex: 0 1 auto; }
+.viz-legend-row .viz-legend-value { color: var(--text-primary); font-weight: var(--fw-title); }
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) { .viz-card-an > .an-ch { flex-wrap: wrap; } .viz-card-an .an-ch-r { width: 100%; justify-content: flex-end; } .viz-card-an .an-ch-r .viz-tools .btn-seg > .btn { min-height: 44px; } .viz-card-an .viz-ctl:has(.viz-multi) { display: none; } .viz-card-an .viz-measure { display: block; } }
+ /* the two teams on one line at 390, as the mock */

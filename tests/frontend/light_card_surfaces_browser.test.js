@@ -7,7 +7,7 @@ const { setTheme } = require('./helpers/contrast');
 const BASE = require('./test_base').BASE;
 const { coralReady } = require('./helpers/wait');
 
-const CLASSES = ['cost-card', 'cost-chart-container', 'spend-box', 'eff-card', 'eff-panel', 'dt-box'];
+const CLASSES = ['an-tile', 'an-card', 'cost-chart-container', 'eff-card', 'eff-panel', 'dt-box'];
 
 (async () => {
     const { client, Page, Emulation, ev, PRELOAD, install } = await connect();
@@ -34,7 +34,7 @@ const CLASSES = ['cost-card', 'cost-chart-container', 'spend-box', 'eff-card', '
         await setTheme(ev, 'dark');
         const dark = await read();
         for (const c of CLASSES) if (dark[c].shadow !== 'none') problems.push(`dark: .${c} grew a shadow (${dark[c].shadow}); dark is unchanged`);
-        if (dark['cost-card'].fill === 'rgb(255, 255, 255)') problems.push('dark: the card fill went white');
+        if (dark['an-tile'].fill === 'rgb(255, 255, 255)') problems.push('dark: the card fill went white');
     } finally { await client.close(); }
     assert.deepEqual(problems, [], 'light cards and table boxes:\n  ' + problems.join('\n  '));
     console.log('PASS light cards and table boxes are white with a shadow and an edge; dark is unchanged');

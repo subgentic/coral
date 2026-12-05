@@ -6,13 +6,8 @@ import { importOnce } from './import_once.js';
 import { isCloud } from './server_base.js';
 const { dataTable, tableState, el } = await importOnce('./data_table.js');
 const { rangeFor } = await importOnce('./analytics_limit_waits.js');
+const I = await importOnce('./analytics_info.js'); // the card's info icon (task #24410)
 
-export const WASTE_NOTE = 'Input an agent paid for again without learning anything new. Counted per agent from the transcripts Coral already reads.';
-export const WASTE_TERMS = [
-    ['Re-read', 'share of input tokens that were the earlier conversation read again.'],
-    ['Cache expiry', 'the agent sat idle past the cache time, so the next turn paid full price.'],
-    ['Idle compaction', 'the conversation was summarised while the agent was idle.'],
-];
 export const NOT_REPORTED = 'Not reported';
 
 const count = v => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.round(v) : null);
@@ -43,10 +38,11 @@ function kpi(value, label) {
     return k;
 }
 
-/** The card for a model: the heading, the sentence, the three figures, the per-agent table and the line saying what each means. */
+/** The card for a model: the header (its info icon says what each figure means), the three figures and the per-agent table. */
 export function wasteCard(m) {
-    const card = el('div', 'lw-card');
-    card.append(el('div', 'lw-sec', 'Waste'), el('p', 'lw-note', WASTE_NOTE));
+    const card = el('div', 'lw-card'), head = el('div', 'an-ch');
+    head.append(I.titled('h3', 'lw-sec', 'Waste')); // what waste is and what each figure means are behind the title's info icon (task #24410)
+    card.append(head);
     const kpis = el('div', 'lw-kpis');
     kpis.append(kpi(percent(m.totals.reread), 're-read'), kpi(num(m.totals.expiries), 'cache expiries'), kpi(num(m.totals.compactions), 'idle compactions'));
     card.append(kpis);
@@ -57,15 +53,12 @@ export function wasteCard(m) {
         { key: 'compactions', label: 'Idle compactions', cell: r => num(r.compactions), align: 'end' },
     ];
     const table = dataTable({ rowModes: 'numeric',
-        label: 'Waste per agent', columns: cols, rows: m.rows, rowKey: r => r.agent, keepOrder: true, fold: 'labeled', bare: true, state: state.table,
+        label: 'Waste per agent', columns: cols, rows: m.rows, rowKey: r => r.agent, keepOrder: true, fold: 'labeled', foldAt: 22, sortBar: false, bare: true, keepColumns: true, scroll: true, state: state.table, // foldAt 22: a half card at 1280 keeps its columns (task #24410)
         empty: { line: 'No agent used input in this range.' },
     });
     const spread = el('div', 'lw-spread'); // on a phone each line's value sits at the right edge (cost_dashboard.css)
     spread.append(table.el);
     card.append(spread);
-    const terms = el('p', 'lw-note');
-    WASTE_TERMS.forEach(([term, text], i) => { if (i) terms.append(' '); terms.append(el('b', '', term), `: ${text}`); });
-    card.append(terms);
     return card;
 }
 

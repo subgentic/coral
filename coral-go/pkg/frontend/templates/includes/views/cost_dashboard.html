@@ -9,7 +9,7 @@
         <div class="cost-header-left">
             <button type="button" class="back-link cost-phone-back" data-on-click="analytics-phone-back"><span>&larr; Analytics</span></button>
             <div class="cost-title-block">
-                <h2 id="cost-view-title" tabindex="-1">Overview</h2>
+                <div class="cost-title-row"><h2 id="cost-view-title" tabindex="-1">Overview</h2><span class="cost-view-info" id="cost-view-info"></span></div><!-- the title's info icon (task #24410): analytics_views.js puts the open view's there -->
                 <p class="cost-view-question" id="cost-view-question">What am I spending?</p>
                 <p class="cost-range-line" id="cost-range-line"><span id="cost-range-text">Last 24 hours</span><span class="cost-compare" id="cost-compare-text"></span> <span class="cost-live-indicator" id="cost-live-indicator"><span class="cost-live-dot" aria-hidden="true"></span> <span id="cost-live-text">Updating…</span></span></p>
             </div>
@@ -34,64 +34,69 @@
         </div>
     </div>
 
-    <!-- Summary Cards -->
-    <div class="cost-summary-cards" id="cost-summary-cards" data-cview="overview">
-        <div class="cost-card cost-card-highlight">
-            <div class="cost-card-label">Total cost</div>
-            <div class="cost-card-value" id="cost-total-cost">$0.00</div>
-            <div class="cost-card-sub"><!-- one row of the card's grid: the change against the period before, then today and this month, whatever the range (the two figures a person asks first, #10521); the sparkline is the row after, never under them -->
-                <div class="cost-card-change" id="cost-change-cost"></div>
-                <div class="cost-card-calendar" id="cost-calendar-cost"></div>
-            </div>
+    <!-- The tiles (task #24410, the approved mock): one size, label (and its info icon), value, one line of data; seven tiles, so Total cost is twice as wide -->
+    <div class="an-tiles cost-summary-cards" id="cost-summary-cards" data-cview="overview">
+        <div class="an-tile an-tile-lead cost-card cost-card-highlight">
+            <div class="an-tile-l cost-card-label">Total cost</div>
+            <div class="an-tile-v cost-card-value" id="cost-total-cost">$0.00</div>
+            <div class="an-tile-d cost-card-change" id="cost-change-cost"></div>
+            <div class="cost-card-calendar" id="cost-calendar-cost"></div><!-- Today and This month, whatever the range (#10521), at the tile's right -->
             <div class="cost-card-sparkline" aria-hidden="true" id="cost-spark-cost"></div>
         </div>
-        <div class="cost-card">
-            <div class="cost-card-label" title="Input the model read fresh. Tokens read back from the cache are counted under Cache read, not here.">New input tokens</div>
-            <div class="cost-card-value" id="cost-input-tokens">0</div>
-            <div class="cost-card-change" id="cost-change-input"></div>
-            <div class="cost-card-sparkline" aria-hidden="true" id="cost-spark-input"></div>
+        <div class="an-tile cost-card cost-card-burn">
+            <div class="an-tile-l cost-card-label"><span class="an-tile-lt">Burn rate</span><button type="button" class="btn btn-icon btn-xs btn-quiet ainfo-btn" data-info-static="Burn rate" aria-label="About Burn rate" aria-haspopup="dialog"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="5" r=".95" fill="currentColor"/><rect x="7.25" y="6.9" width="1.5" height="4.6" rx=".6" fill="currentColor"/></svg></button></div>
+            <div class="an-tile-v cost-card-value" id="cost-burn-rate">$0.00/hr</div>
+            <div class="an-tile-d"></div>
         </div>
-        <div class="cost-card">
-            <div class="cost-card-label">Output tokens</div>
-            <div class="cost-card-value" id="cost-output-tokens">0</div>
-            <div class="cost-card-change" id="cost-change-output"></div>
-            <div class="cost-card-sparkline" aria-hidden="true" id="cost-spark-output"></div>
+        <div class="an-tile cost-card">
+            <div class="an-tile-l cost-card-label">Requests</div>
+            <div class="an-tile-v cost-card-value" id="cost-total-requests">0</div>
+            <div class="an-tile-d cost-card-change" id="cost-change-requests"></div>
         </div>
-        <div class="cost-card">
-            <div class="cost-card-label" title="Input read back from the provider's cache, billed at a lower rate. It is not part of New input tokens.">Cache read</div>
-            <div class="cost-card-value" id="cost-cache-read">0</div>
-            <div class="cost-card-hint">read back from the provider's cache; billed lower</div>
-            <div class="cost-card-change" id="cost-change-cache-read"></div>
-            <div class="cost-card-sparkline" aria-hidden="true" id="cost-spark-cache-read"></div>
+        <div class="an-tile cost-card">
+            <div class="an-tile-l cost-card-label"><span class="an-tile-lt">New input tokens</span><button type="button" class="btn btn-icon btn-xs btn-quiet ainfo-btn" data-info-static="New input tokens" aria-label="About New input tokens" aria-haspopup="dialog"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="5" r=".95" fill="currentColor"/><rect x="7.25" y="6.9" width="1.5" height="4.6" rx=".6" fill="currentColor"/></svg></button></div>
+            <div class="an-tile-v cost-card-value" id="cost-input-tokens">0</div>
+            <div class="an-tile-d cost-card-change" id="cost-change-input"></div>
         </div>
-        <div class="cost-card">
-            <div class="cost-card-label">Cache write</div>
-            <div class="cost-card-value" id="cost-cache-write">0</div>
-            <div class="cost-card-hint">saved to the cache for later turns</div>
-            <div class="cost-card-change" id="cost-change-cache-write"></div>
-            <div class="cost-card-sparkline" aria-hidden="true" id="cost-spark-cache-write"></div>
+        <div class="an-tile cost-card">
+            <div class="an-tile-l cost-card-label">Output tokens</div>
+            <div class="an-tile-v cost-card-value" id="cost-output-tokens">0</div>
+            <div class="an-tile-d cost-card-change" id="cost-change-output"></div>
         </div>
-        <div class="cost-card">
-            <div class="cost-card-label">Requests</div>
-            <div class="cost-card-value" id="cost-total-requests">0</div>
-            <div class="cost-card-change" id="cost-change-requests"></div>
-            <div class="cost-card-sparkline" aria-hidden="true" id="cost-spark-requests"></div>
+        <div class="an-tile cost-card">
+            <div class="an-tile-l cost-card-label"><span class="an-tile-lt">Cache read</span><button type="button" class="btn btn-icon btn-xs btn-quiet ainfo-btn" data-info-static="Cache read" aria-label="About Cache read" aria-haspopup="dialog"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="5" r=".95" fill="currentColor"/><rect x="7.25" y="6.9" width="1.5" height="4.6" rx=".6" fill="currentColor"/></svg></button></div>
+            <div class="an-tile-v cost-card-value" id="cost-cache-read">0</div>
+            <div class="an-tile-d cost-card-change" id="cost-change-cache-read"></div>
         </div>
-        <div class="cost-card cost-card-burn">
-            <div class="cost-card-label">Burn rate</div>
-            <div class="cost-card-value" id="cost-burn-rate">$0.00/hr</div>
-            <div class="cost-card-hint">spend per hour over this range</div>
+        <div class="an-tile cost-card">
+            <div class="an-tile-l cost-card-label"><span class="an-tile-lt">Cache write</span><button type="button" class="btn btn-icon btn-xs btn-quiet ainfo-btn" data-info-static="Cache write" aria-label="About Cache write" aria-haspopup="dialog"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="5" r=".95" fill="currentColor"/><rect x="7.25" y="6.9" width="1.5" height="4.6" rx=".6" fill="currentColor"/></svg></button></div>
+            <div class="an-tile-v cost-card-value" id="cost-cache-write">0</div>
+            <div class="an-tile-d cost-card-change" id="cost-change-cache-write"></div>
         </div>
     </div>
 
-    <section class="cost-section" id="cost-limit-waits-section" data-cview="overview" aria-label="Limit waits"><div id="cost-limit-waits"></div></section><!-- how often an agent was stopped by a vendor limit and how it went on (#21020) -->
-    <section class="cost-section" id="cost-waste-section" data-cview="overview" aria-label="Waste"><div id="cost-waste"></div></section><!-- the waste line per agent: re-read share, cache expiries, idle compactions (#21127) -->
+    <!-- The answer first (task #24410): the spend charts, then Limit waits and Waste, two cards a row -->
+    <div class="an-row cost-overview-row" data-cview="overview">
+        <section class="an-card cost-section" aria-labelledby="cost-spend-over-title">
+            <div class="an-ch"><h3 id="cost-spend-over-title"><span>Spend over time</span> <button type="button" class="btn btn-icon btn-xs btn-quiet ainfo-btn" data-info-static="Spend over time" aria-label="About Spend over time" aria-haspopup="dialog"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="5" r=".95" fill="currentColor"/><rect x="7.25" y="6.9" width="1.5" height="4.6" rx=".6" fill="currentColor"/></svg></button></h3><div class="an-ch-r" id="cost-spend-show"></div></div>
+            <div id="cost-spend-chart" class="cost-chart-container"><div class="empty-state">Loading chart data...</div></div>
+        </section>
+        <section class="an-card cost-section" aria-labelledby="cost-team-title">
+            <div class="an-ch"><h3 id="cost-team-title">Cost by team</h3><div class="an-ch-r" id="cost-team-show"></div></div>
+            <div id="cost-series-overview" class="viz-panel"></div>
+        </section>
+    </div>
+    <div class="an-row cost-overview-row" data-cview="overview">
+        <section class="an-card cost-section" id="cost-limit-waits-section" aria-label="Limit waits"><div id="cost-limit-waits"></div></section><!-- how often an agent was stopped by a vendor limit and how it went on (#21020) -->
+        <section class="an-card cost-section" id="cost-waste-section" aria-label="Waste"><div id="cost-waste"></div></section><!-- the waste line per agent: re-read share, cache expiries, idle compactions (#21127) -->
+    </div>
     <p class="empty-state empty-state-tight cost-counts-note" id="cost-counts-note" data-cview="overview" data-empty="1" hidden></p><!-- a range with nothing counted says what is counted, so the zeros are not bare (#10521) -->
 
-    <details class="disclosure cost-help" id="cost-help" data-cview="overview">
-        <summary>What these numbers mean</summary>
-        <p class="cost-note" id="cost-note">Every figure is for the time range chosen above. Spend counts the agents Coral has run; a chat you ran outside Coral is not included. Cache read is tokens read back from the provider's cache, billed at a lower rate; cache write is tokens stored in it. Burn rate is the total cost divided by the hours in the range.</p>
-    </details>
+    <!-- By computer (#16017): this computer and each linked one, side by side; empty (and hidden) when no computer is linked -->
+    <section class="an-card cost-section" id="cost-by-computer-section" data-cview="overview" data-empty="1" hidden aria-labelledby="cost-by-computer-title">
+        <div class="an-ch"><h3 id="cost-by-computer-title"><span>By computer</span> <button type="button" class="btn btn-icon btn-xs btn-quiet ainfo-btn" data-info-static="By computer" aria-label="About By computer" aria-haspopup="dialog"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="5" r=".95" fill="currentColor"/><rect x="7.25" y="6.9" width="1.5" height="4.6" rx=".6" fill="currentColor"/></svg></button></h3></div>
+        <div id="cost-by-computer"></div>
+    </section>
 
     <!-- Tokens per commit, one team (analytics_spend.js, #7526) -->
     <!-- The tabs below Overview (analytics_tabs.js, #11222): Usage, Operator interaction, Team communication -->
@@ -112,27 +117,6 @@
         <h3 class="group-head group-head-lg cost-section-title" id="cost-task-time-title">Task time</h3>
         <div id="cost-task-time"></div>
     </section>
-
-    <!-- By computer (#16017): this computer and each linked one, side by side; empty (and hidden) when no computer is linked -->
-    <section class="cost-section" id="cost-by-computer-section" data-cview="overview" data-empty="1" hidden aria-labelledby="cost-by-computer-title">
-        <h3 class="group-head group-head-lg cost-section-title" id="cost-by-computer-title">By computer</h3>
-        <p class="cost-note">Each computer's own spend for the range above, read from it. A computer that does not answer shows its last figures and when it was last seen.</p>
-        <div id="cost-by-computer"></div>
-    </section>
-
-    <!-- Cumulative Spend Chart -->
-    <div class="cost-section" data-cview="overview">
-        <h3 class="group-head group-head-lg cost-section-title">Cumulative spend</h3>
-        <p class="cost-note">The running total of spend across this range.</p>
-        <div id="cost-spend-chart" class="cost-chart-container">
-            <div class="empty-state">Loading chart data...</div>
-        </div>
-
-    <div class="cost-section" data-cview="overview">
-        <h3 class="group-head group-head-lg cost-section-title">Cost by team</h3>
-        <div id="cost-series-overview" class="viz-panel"></div>
-    </div>
-    </div>
 
     <!-- By Provider (#5120) -->
     <div class="cost-section" data-cview="provider">

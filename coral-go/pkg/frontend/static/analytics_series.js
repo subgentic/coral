@@ -120,9 +120,11 @@ export function agrees(a, b) { return Math.abs(a - b) <= 1e-6 * Math.max(1, Math
 // ── the chart ───────────────────────────────────────────────────────────
 
 /** An axis label: money from $100 up drops the cents (the axis steps are round numbers), so a label never outgrows the margin. */
-const axisLabel = (fmt, v) => { const t = fmt(v); return t.startsWith('$') && v >= 100 ? (v >= 1000 ? `$${compactFigure(v)}` : `$${Math.round(v)}`) : t; };
+const axisLabel = (fmt, v) => { const t = fmt(v); if (!t.startsWith('$') || v < 100) return t; if (v < 1000) return Number.isInteger(v) ? `$${v}` : `$${v.toFixed(2)}`; const [d, u] = v >= 1e9 ? [1e9, 'B'] : v >= 1e6 ? [1e6, 'M'] : [1e3, 'K']; return `$${+(v / d).toFixed(2)}${u}`; }; // a step of 2.5 reads $1.25K and $187.50, not a rounded $1.3K or $188
 /** The labels of a whole axis: money steps that read the same ($0.01, $0.01) are shown with the decimals that tell them apart (#10740). */
 const axisLabels = (fmt, values) => { const labels = values.map(v => axisLabel(fmt, v)); if (!labels[0].startsWith('$') || new Set(labels).size === labels.length) return labels; const digits = costDigits(values); return values.map(v => (v >= 100 ? axisLabel(fmt, v) : formatCost(v, { zeroAsTwo: true, digits }))); };
+/** A money axis from 0 to a round top in `steps` equal steps, and its short labels ($36, $1.2K): the Overview's Spend over time uses the team chart's axis (task #24410). */
+export function moneyAxis(fmt, top, steps) { const max = niceMax(top), vals = Array.from({ length: steps + 1 }, (_, g) => (max / steps) * g); return { max, vals, labels: axisLabels(fmt, vals) }; }
 const niceMax = v => { if (!(v > 0)) return 1; const p = 10 ** Math.floor(Math.log10(v)), f = v / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p; };
 const colorOf = line => (line.other ? 'var(--viz-other)' : `var(--viz-${((line.slot ?? 0) % 7) + 1})`);
 
@@ -134,10 +136,10 @@ export function timeLabel(ms, interval) {
 }
 
 /** The lines as one SVG (aria-hidden: the table is the text alternative), with a crosshair and a tooltip that names every line at the time, the end labels of the top two and a dash pattern per line for forced colours. */
-export function drawChart(host, { times, lines, metric, interval, hi, phone, xLabel, when, fmt, log }) {
+export function drawChart(host, { times, lines, metric, interval, hi, phone, xLabel, when, fmt, log, ends = true }) { // ends: false when a legend under the chart names the lines (the Overview's group-by cards, task #24410)
     const label = xLabel || (i => timeLabel(times[i], interval)), heading = when || label;
     host.replaceChildren();
-    const k = textScale(host), W = Math.max(280, Math.round(host.clientWidth || (phone ? 340 : 880))), B = Math.round(24 * k), H = (phone ? 200 : 250) + B - 24, L = Math.round(52 * k), R = phone ? 12 : Math.round(112 * k), T = Math.round(10 * k), pw = W - L - R, ph = H - T - B, N = times.length;
+    const k = textScale(host), W = Math.max(280, Math.round(host.clientWidth || (phone ? 340 : 880))), B = Math.round(24 * k), H = (phone ? 200 : 250) + B - 24, L = Math.round(52 * k), R = phone || !ends ? 12 : Math.round(112 * k), T = Math.round(10 * k), pw = W - L - R, ph = H - T - B, N = times.length;
     const m = { ...(METRICS.find(x => x.key === metric) || METRICS[0]), ...(fmt ? { fmt } : {}) };
     const top = Math.max(0, ...lines.flatMap(l => l.plot)), max = log ? 10 ** Math.max(1, Math.ceil(Math.log10(top + 1))) : niceMax(top);
     const x = i => L + (N > 1 ? (i / (N - 1)) * pw : pw / 2), y = log ? (v => T + ph - (Math.log10(1 + Math.max(v, 0)) / Math.log10(1 + max)) * ph) : (v => T + ph - (v / max) * ph);
@@ -152,7 +154,7 @@ export function drawChart(host, { times, lines, metric, interval, hi, phone, xLa
         const l = lines[k], dim = hi && hi !== l.key;
         s.append(svg('path', { d: l.plot.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(' '), class: `viz-line viz-line-${l.other ? 'o' : (l.slot ?? 0) % 7}`, stroke: colorOf(l), 'stroke-width': hi === l.key ? 3.5 : 2, fill: 'none', opacity: dim ? 0.2 : 1 }));
     }
-    if (!phone) { // the end labels: the top two by where they end
+    if (!phone && ends) { // the end labels: the top two by where they end
         let lastY = -99;
         for (const l of lines.map(l => l).sort((a, b) => (b.plot[N - 1] || 0) - (a.plot[N - 1] || 0)).slice(0, 2)) {
             const yy = Math.max(y(l.plot[N - 1] || 0) + 4, lastY + 16); lastY = yy;
@@ -224,6 +226,14 @@ function seg(label, items, isOn, onToggle, multi) {
     for (const [k, t] of items) { const b = el('button', 'btn', t); b.type = 'button'; b.setAttribute('aria-pressed', String(isOn(k))); b.addEventListener('click', () => onToggle(k)); g.append(b); }
     wrap.append(g); watchScrollCue(g); return wrap;
 }
+/** A phone's measure: one select, beside the Show switch (the approved mock's Cost dropdown at 390, task #24410); the six-button strip did not fit the card. CSS shows it only where the strip is hidden. */
+function measurePick(st, again) {
+    const s = el('select', 'field viz-measure'); s.setAttribute('aria-label', 'Measure');
+    for (const m of METRICS) { const o = el('option', null, m.label); o.value = m.key; s.append(o); }
+    s.value = METRICS.find(m => st.metrics.includes(m.key))?.key || METRICS[0].key;
+    s.addEventListener('change', () => { st.metrics = [s.value]; again(); });
+    return s;
+}
 const joinWords = list => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`);
 
 /** The bold start of the "Totals" line: its mark is drawn, not read ("check mark Totals agree"); the words say it. */
@@ -232,6 +242,7 @@ function markedLine(mark, words) { const b = el('b'), m = el('span', null, mark)
 /** Draws the panel: the pickers (the metrics, any of them together; running total or each interval), the chart or charts, and the line under them ("Totals agree"). With one metric: a line per shown row.
  *  With several metrics and one row: a line per metric (one chart per unit: tokens together, dollars and requests apart). With several metrics and several rows: one chart per metric, a line per row, one under another.
  *  tableTotal(field, keys) is the sum of the table's rows (those with these keys, or all when keys is null) for a table figure, or null when the table has none; redraw draws the table beside it again. */
+const GROUP_WORD = { provider: 'provider', model: 'model', thinking: 'thinking level', team: 'team', agent: 'agent', branch: 'branch', task: 'task', goal: 'goal' };
 export function drawPanel(host, view, { tableTotal, redraw, phone, recheck }) {
     host.replaceChildren();
     const st = seriesState(view);
@@ -243,28 +254,36 @@ export function drawPanel(host, view, { tableTotal, redraw, phone, recheck }) {
     const again = () => { drawPanel(host, view, { tableTotal, redraw, phone, recheck }); redraw?.(); };
     const picked = METRICS.filter(x => st.metrics.includes(x.key));
     const tools = el('div', 'viz-tools');
-    tools.append(seg('Metrics', METRICS.map(x => [x.key, x.label]), k => st.metrics.includes(k), k => { st.metrics = st.metrics.includes(k) ? (st.metrics.length > 1 ? st.metrics.filter(x => x !== k) : st.metrics) : [...st.metrics, k]; again(); }, true),
+    tools.append(measurePick(st, again), seg('Metrics', METRICS.map(x => [x.key, x.label]), k => st.metrics.includes(k), k => { st.metrics = st.metrics.includes(k) ? (st.metrics.length > 1 ? st.metrics.filter(x => x !== k) : st.metrics) : [...st.metrics, k]; again(); }, true),
         seg('Show', [['cum', 'Running total'], ['int', wordFor(interval).replace(/^each/, 'Each')]], k => (k === 'cum') === st.cumulative, k => { st.cumulative = k === 'cum'; again(); }));
     const asg = assignLines(st.ranked, st.selected), when = st.cumulative ? 'running total' : wordFor(interval);
     const oneRowMany = picked.length > 1 && asg.lines.length === 1 && !asg.folded.length;
     if (oneRowMany) tools.append(seg('Scale', [['lin', 'Linear'], ['log', 'Log']], k => (k === 'log') === !!st.log, k => { st.log = k === 'log'; again(); })); // the metrics of one row differ by orders of magnitude: a log axis reads them together
-    host.append(tools);
     const shownKeys = [...asg.lines.map(l => l.key), ...asg.folded];
     const rowsOf = st.selected.size ? shownKeys : null;
-    const card = (title, hint) => { const c = el('div', 'viz-card'); c.append(el('h4', 'viz-title', title)); if (hint) c.append(el('p', 'viz-hint', hint)); const chart = el('div', 'viz-chart'); c.append(chart); host.append(c); return chart; };
+    // each chart is a card: its title, and on the first the Metrics and Show switches at the right; a legend with each line's total under a chart of rows (task #24410, the mock's Cost by agent)
+    const card = title => {
+        const c = el('section', 'an-card viz-card-an'), head = el('div', 'an-ch'), h = el('h3', 'atab-h viz-title', title);
+        head.append(h); if (tools.parentElement == null) { const r = el('div', 'an-ch-r'); r.append(tools); head.append(r); }
+        c.append(head);
+        const chart = el('div', 'viz-chart'); c.append(chart); host.append(c); return chart;
+    };
+    const legendOf = (lines, m) => { const ul = el('ul', 'viz-legend viz-legend-plain viz-legend-row'); for (const l of lines) { const li = el('li', 'viz-legend-item'), sw = el('i', 'cost-swatch'); sw.style.background = colorOf(l); sw.setAttribute('aria-hidden', 'true'); li.append(sw, el('span', 'viz-legend-name', l.label), el('span', 'viz-legend-value', m.fmt(l.total))); ul.append(li); } return ul; };
+    const groupWord = GROUP_WORD[view] || view;
     const checks = [];
     const addReset = (after, n) => { const p = el('p', 'viz-hint'); p.append(document.createTextNode(`Showing ${n} of ${st.ranked.length} rows. `)); const b = el('button', 'viz-linkbtn', `Show the top ${TOP}`); b.type = 'button'; b.addEventListener('click', () => { resetLines(view); again(); }); p.append(b); after.after(p); };
     const byRows = (m, title) => { // a line per shown row, for one metric
-        const lines = buildSeries(buckets, asg, times, m.key, st.cumulative), chart = card(title, '');
-        if (asg.active) addReset(chart.parentElement.querySelector('.viz-title'), shownKeys.length);
-        drawChart(chart, { times, lines, metric: m.key, interval, hi: st.hi, phone });
+        const lines = buildSeries(buckets, asg, times, m.key, st.cumulative), chart = card(title);
+        if (asg.active) addReset(chart.parentElement.querySelector('.an-ch'), shownKeys.length);
+        drawChart(chart, { times, lines, metric: m.key, interval, hi: st.hi, phone, ends: false });
+        chart.after(legendOf(lines, m));
         checks.push([m, lines.reduce((a, l) => a + l.total, 0)]);
     };
-    if (picked.length === 1) byRows(picked[0], `${picked[0].label}, ${when}`);
+    if (picked.length === 1) byRows(picked[0], `${picked[0].label} by ${groupWord}`); // "Cost by agent": the Show switch says running total or each interval
     else if (asg.lines.length === 1 && !asg.folded.length) { // one row, several metrics: the metrics are the lines, a chart for each unit
         for (const group of metricUnits(picked)) {
             const lines = buildMetricLines(buckets, [asg.lines[0].key], times, group, st.cumulative), chart = card(`${labelsOf(buckets).get(asg.lines[0].key) || asg.lines[0].key}: ${joinWords(group.map(g => g.label))}, ${when}`);
-            if (asg.active) addReset(chart.parentElement.querySelector('.viz-title'), shownKeys.length);
+            if (asg.active) addReset(chart.parentElement.querySelector('.an-ch'), shownKeys.length);
             drawChart(chart, { times, lines, metric: group[0].key, interval, hi: '', phone, log: !!st.log && group.length > 1 });
             if (lines.length > 1) { // the metrics are the lines: a key (the table names rows, not metrics), each metric with what it adds up to
                 const ul = el('ul', 'viz-legend viz-legend-plain');
@@ -273,7 +292,7 @@ export function drawPanel(host, view, { tableTotal, redraw, phone, recheck }) {
             }
             lines.forEach((l, i) => checks.push([group[i], l.total]));
         }
-    } else for (const m of picked) byRows(m, `${m.label}, ${when}`); // several rows, several metrics: one chart each
+    } else for (const m of picked) byRows(m, `${m.label} by ${groupWord}`); // several rows, several metrics: one chart each
     // the rows against the charts: one line saying it once, or the figures that differ
     const rows = checks.map(([m, chartTotal]) => ({ m, chartTotal, rowsTotal: tableTotal ? tableTotal(m.table, rowsOf) : null })).filter(x => x.rowsTotal != null);
     if (rows.length) {
@@ -301,12 +320,20 @@ export const longest = period => (period === 'quarter' || period === 'custom' ? 
 const PRIOR_WORD = { hour: 'the hour before', day: 'the prior 24 hours', week: 'the prior 7 days', fortnight: 'the prior 14 days', month: 'the prior 30 days', quarter: 'the prior 90 days' };
 export const priorWord = period => PRIOR_WORD[period] || PRIOR_WORD.day;
 
-/** What a figure did against the same stretch before it: "+12%" or "\u22123%", never a colour; '' when the stretch before had nothing to compare with (the comparison is said once, in the page's subtitle). */
-export function changeText(current, prior) {
+
+/** The same change with its direction (task #24410): "\u25b2 12%", "\u25bc 3%", "same"; '' when there is nothing to compare. */
+export function changeArrow(current, prior) {
     const c = Number(current) || 0, p = Number(prior) || 0;
     if (!p) return '';
     const pct = Math.round(((c - p) / p) * 100);
-    return pct === 0 ? '0%' : `${pct > 0 ? '+' : '\u2212'}${Math.abs(pct)}%`;
+    return pct === 0 ? 'same' : `${pct > 0 ? '\u25b2' : '\u25bc'} ${Math.abs(pct)}%`;
+}
+
+/** A card header's switch (task #24410): two or three pressed buttons, one on. items [[key, text]]. */
+export function showSwitch(label, items, on, onPick) {
+    const g = el('div', 'btn-seg an-seg'); g.setAttribute('role', 'group'); g.setAttribute('aria-label', label);
+    for (const [k, t] of items) { const b = el('button', 'btn', t); b.type = 'button'; b.setAttribute('aria-pressed', String(k === on)); b.addEventListener('click', () => onPick(k)); g.append(b); }
+    return g;
 }
 
 /** The totals of a time series' buckets (what a period before is compared by). */
@@ -361,9 +388,12 @@ export function drawOverviewPanel(host, { phone }) {
     const { buckets, interval, sinceMs, untilMs } = st.data;
     if (!buckets.length || !st.ranked.length) { const e = el('p', 'empty-state', noDataWords(longest(document.getElementById('cost-time-range')?.value))); e.setAttribute('role', 'status'); host.append(e); return; } // not a bare heading (Beta Tester, #9955): the same sentence as the tables below
     const times = axis(sinceMs, untilMs, interval);
-    const lines = buildSeries(buckets, assignLines(st.ranked, null), times, 'cost_usd', false);
-    const card = el('div', 'viz-card');
-    card.append(el('h4', 'viz-title', `Cost ${wordFor(interval)}, stacked by team`));
+    const run = st.teamRunning === true; // Each hour (or day) first, as the mock has it; Running total is the other choice
+    const lines = buildSeries(buckets, assignLines(st.ranked, null), times, 'cost_usd', run);
+    const slot = document.getElementById('cost-team-show');
+    if (slot) slot.replaceChildren(showSwitch('Cost by team shows', [['int', wordFor(interval).replace(/^each/, 'Each')], ['cum', 'Running total']], run ? 'cum' : 'int', k => { st.teamRunning = k === 'cum'; drawOverviewPanel(host, { phone }); }));
+    const card = el('div', 'viz-ov'); // inside the Cost by team card: no card of its own (task #24410)
+    card.setAttribute('aria-label', `Cost ${run ? 'as a running total' : wordFor(interval)}, stacked by team`);
     const chart = el('div', 'viz-chart'); card.append(chart);
     const ul = el('ul', 'viz-legend');
     lines.forEach((l, k) => {

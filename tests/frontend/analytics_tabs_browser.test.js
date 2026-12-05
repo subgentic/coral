@@ -66,7 +66,7 @@ const TURNS = [{ timestamp: day(7) + 'T14:12:00.000Z', model: 'claude-fable-5-1'
                 const legend = await ev(`[...document.querySelectorAll('#cost-usage .atab-legend li')].map(l => l.textContent)`);
                 assert.equal(legend.length, 8, 'the top 7 and Other: ' + JSON.stringify(legend)); assert.match(legend[7], /^Other \(2\)$/);
                 assert.ok(await ev(`document.querySelectorAll('#cost-usage .atab-legend .atab-sw-stripe').length`) >= 4, 'series after the fourth have a stripe, not colour alone');
-                assert.ok((await text('#cost-usage .atab-ranked')).includes('Backend Dev') || (await text('#cost-usage .atab-ranked')).length > 0);
+                assert.ok(await ev(`[...document.querySelectorAll('#cost-usage [aria-label]')].some(t => /, by agent$/.test(t.getAttribute('aria-label')) && /Share/.test(t.textContent) && /\\d+%/.test(t.textContent))`), 'the picked day is a table of agents with their share (task #24410: a table, not ranked bars)');
                 assert.ok(await ev(`document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1`), 'no sideways scroll of the page');
             });
             await run(`${at}: the date labels never overlap`, async () => {
@@ -75,10 +75,10 @@ const TURNS = [{ timestamp: day(7) + 'T14:12:00.000Z', model: 'claude-fable-5-1'
             });
             await run(`${at}: previous and next day change the day, and are ${phone ? '44 px targets' : 'buttons'}`, async () => {
                 const before = await text('#cost-usage .atab-day-say');
-                await ev(`[...document.querySelectorAll('#cost-usage .atab-days button')].find(b => b.textContent === 'Previous day').click(); true`);
+                await ev(`document.querySelector('#cost-usage .atab-days button[aria-label="Previous day"]').click(); true`);
                 await waitFor(`document.querySelector('#cost-usage .atab-day-say').textContent !== ${JSON.stringify(before)}`, 'the day changed', 4000);
                 if (phone) { const h = await ev(`[...document.querySelectorAll('#cost-usage .atab-days button, #cost-usage .atab-filters select, #cost-usage .atab-seg button')].map(b => Math.round(b.getBoundingClientRect().height))`); assert.ok(h.length >= 5 && h.every(x => x >= 44), 'every control is 44 px: ' + JSON.stringify(h)); }
-                await ev(`[...document.querySelectorAll('#cost-usage .atab-days button')].find(b => b.textContent === 'Next day').click(); true`);
+                await ev(`document.querySelector('#cost-usage .atab-days button[aria-label="Next day"]').click(); true`);
             });
             await run(`${at}: the series hold 3:1 against the card, and a bar's colour is the legend's`, async () => {
                 const bad = await ev(`(() => { const card = getComputedStyle(document.querySelector('#cost-usage .atab-card')).backgroundColor; const out = []; for (let i = 1; i <= 7; i++) { const probe = document.createElement('i'); probe.style.color = 'var(--viz-' + i + ')'; document.body.append(probe); const c = getComputedStyle(probe).color; probe.remove(); const r = window.__ratio(c, card); if (r < 3) out.push([i, r.toFixed(2)]); } return out; })()`);
@@ -93,9 +93,9 @@ const TURNS = [{ timestamp: day(7) + 'T14:12:00.000Z', model: 'claude-fable-5-1'
                 assert.equal(await ev(`document.querySelectorAll('#cost-operator .atab-trend').length`), 0, 'no trend line while the touches are not recorded');
                 assert.match(await text('#cost-operator'), /The trend needs every kind of touch/);
                 const k = await ev(`[...document.querySelectorAll('#cost-operator .atab-kpi')].map(x => x.textContent.replace(/\\s+/g, ' ').trim())`);
-                assert.ok(/Operator board posts\s*21/.test(k[0].replace(/(\\d)(\\D)/, '$1 $2')) || /Operator board posts/.test(k[0]), k[0]); assert.ok(/Asks to the Operator4/.test(k[3]) || /Asks to the Operator/.test(k[3]), k[3]);
+                assert.match(k[2], /^Operator board posts/, k[2]); assert.match(k[3], /^Asks to the Operator/, k[3]); // the mock's order (task #24410): every touch leads
                 assert.ok(/Typed to agents/.test(k[1]) && /not recorded yet/.test(k[1]), 'typing is pending, not zero, until it is recorded: ' + k[1]);
-                assert.ok(/Touches \(all kinds\)/.test(k[6]) && /not recorded yet/.test(k[6]), 'the touches KPI is pending, not zero: ' + k[6]);
+                assert.ok(/^Touches, all kinds/.test(k[0]) && /not recorded yet/.test(k[0]), 'the touches KPI is pending, not zero: ' + k[0]);
                 assert.ok(await ev(`!!document.querySelector('#cost-operator .atab-kpi-pending')`));
                 assert.equal(await ev(`document.querySelectorAll('#cost-operator .atab-legend li').length`), 1, 'only the recorded kind is in the legend until the rest is');
             });
@@ -104,12 +104,12 @@ const TURNS = [{ timestamp: day(7) + 'T14:12:00.000Z', model: 'claude-fable-5-1'
                 await waitFor(`document.querySelectorAll('#cost-operator .atab-legend li').length === 7`, 'seven kinds', 8000);
                 assert.equal(await ev(`document.querySelectorAll('#cost-operator .atab-pending').length`), 0);
                 assert.ok(await ev(`!!document.querySelector('#cost-operator .atab-trend svg path.atab-line')`), 'the autonomy line is drawn');
-                assert.match(await text('#cost-operator .atab-trend'), /tasks done per touch in the 7 days to .*, against .* in the 7 days to .*More is more autonomy/);
+                assert.match(await text('#cost-operator .atab-trend'), /tasks done per touch, 7 days to [A-Z][a-z]{2} \d+.*7 days to [A-Z][a-z]{2} \d+/); // two figures; "More is more autonomy" is behind the card's (i) (task #24410)
                 const nd = ACTIVITY.days.length;
                 const typedTile = await ev(`(() => { const t = [...document.querySelectorAll('#cost-operator .atab-kpi')].find(k => /Typed to agents/.test(k.textContent)); return t ? t.textContent.replace(/\\s+/g, ' ').trim() : ''; })()`);
-                assert.ok(typedTile.startsWith('Typed to agents' + (nd * 3) + 'in') && /chat or terminal/.test(typedTile), 'the typed tile counts the typing, ' + nd + ' days of 3: ' + typedTile);
+                assert.equal(typedTile, 'Typed to agents' + (nd * 3), 'the typed tile counts the typing, ' + nd + ' days of 3 (its note is behind the (i), task #24410)');
                 await shot(`operator-recorded-${w}-${theme}`);
-                assert.match(await text('#cost-operator .atab-kpi-pending, #cost-operator .atab-kpis'), /5 of them through Coral Hub/, 'the Hub share is said as such');
+                assert.match(await text('#cost-operator .atab-kpi-pending, #cost-operator .atab-kpis'), /5 through Coral Hub/, 'the Hub share is said as such');
                 await ev(`window.__activity = ${JSON.stringify(ACTIVITY)}; (async () => { const m = await import((window.__coralStatic || '/static/') + 'cost_dashboard.js'); await m._refreshCostDashboard({ force: true }); return true; })()`);
                 await waitFor(`document.querySelectorAll('#cost-operator .atab-legend li').length === 1`, 'back', 8000);
             });
@@ -122,13 +122,13 @@ const TURNS = [{ timestamp: day(7) + 'T14:12:00.000Z', model: 'claude-fable-5-1'
                 assert.deepEqual(bad, [], 'cells under 4.5:1: ' + JSON.stringify(bad.slice(0, 4)));
                 assert.ok(await ev(`document.querySelectorAll('#cost-comm .atab-mx-c').length`) >= 64);
             });
-            await run(`${at}: Across teams shows who asks whom: the grid (a ranked list on a phone) and a row a pair with its counts`, async () => {
+            await run(`${at}: Across teams shows who asks whom: a row a pair with its counts`, async () => {
                 const t = await ev(`(() => { const p = [...document.querySelectorAll('#cost-comm .atab-card')].find(c => /^Across teams/.test(c.textContent)); if (!p) return null; return { text: p.textContent, cells: p.querySelectorAll('.atab-mx-c').length, ranked: p.querySelectorAll('.atab-rank').length, rows: p.querySelectorAll('tbody tr').length, cellTexts: [...p.querySelectorAll('.atab-mx-c')].map(c => c.textContent.trim()), hub: (() => { const r = [...p.querySelectorAll('tbody tr')].find(r => { const c = [...r.cells].map(x => x.textContent.trim()); return c[0] === 'coral-go-team' && c[1] === 'coral-hub'; }); return r ? [...r.cells].slice(2, 5).map(x => x.textContent.trim()) : null; })() }; })()`);
                 assert.ok(t, 'an Across teams panel');
                 assert.equal(t.rows, 4, 'a row a pair: ' + JSON.stringify(t.rows));
                 for (const word of ['coral-hub', 'windows']) assert.ok(t.text.includes(word), word + ' is in the panel');
                 assert.deepEqual(t.hub, ['14', '3', '2'], 'coral-go-team asks coral-hub: messages, goal requests, accepted');
-                if (phone) { assert.equal(t.cells, 0); assert.ok(t.ranked >= 4, 'a ranked list of pairs on a phone'); } else { assert.equal(t.cells, 9, 'a 3 by 3 grid of the three teams'); assert.ok(t.cellTexts.includes('17'), 'the grid cell coral-go-team to coral-hub is 17 (14 messages and 3 goal requests): ' + JSON.stringify(t.cellTexts)); }
+                assert.equal(t.cells + t.ranked, 0, 'a table of pairs only, as in the mock (task #24410)');
             });
             await run(`${at}: the per-task table is "not recorded yet" until the read has it, and then lists its rows`, async () => {
                 assert.match(await text('#cost-comm'), /Per-task message counts are added with the recording/);
@@ -172,7 +172,7 @@ const TURNS = [{ timestamp: day(7) + 'T14:12:00.000Z', model: 'claude-fable-5-1'
             await open('comm'); await ev(refresh);
             await waitFor(`/not recorded yet/.test(document.getElementById('cost-comm').textContent)`, 'the missing fields on Communication', 8000);
             k = await kpis('cost-comm');
-            assert.equal(k['Tasks handed to another agent'], 'not recorded yet', JSON.stringify(k)); assert.equal(k['Median reply to an ask'], 'not recorded yet'); assert.equal(k['Per task done'], 'not recorded yet');
+            assert.equal(k['Tasks handed over'], 'not recorded yet', JSON.stringify(k)); assert.equal(k['Median reply to an ask'], 'not recorded yet'); assert.equal(k['Per task done'], 'not recorded yet');
             assert.ok(!/(^|\s)—(\s|$)/.test(await text('#cost-comm .atab-kpis')), 'no bare dash stands for a missing figure');
             await ev(`window.__activity = { ...${JSON.stringify(ACTIVITY)}, operator_asks: { asked: 0, answered: 0, median_s: null, slowest_s: null }, tasks_done: 0, assigned: 0 }; true`);
             await open('operator'); await ev(refresh);
