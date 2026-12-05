@@ -35,7 +35,8 @@ const {BASE}=require('./test_base');
    check(await ev(`!document.querySelector('#live-history-messages .assistant') && document.querySelector('#live-history-messages .chat-empty-title')?.textContent==='Your Orchestrator is getting ready…' && !/Say hello to your agent|Type below to start/.test(document.querySelector('#live-history-messages .chat-empty')?.textContent||'')`),`${width} ${theme} held first reply shows preparation, not an invitation to start`);
    await shot(`first-chat-preparing-${width}-${theme}`);
   }
-  await ev(`window.__holdFirstReply=false;import((window.__coralStatic||'/static/')+'live_history.js').then(m=>{m.resetLiveHistory({forSession:${JSON.stringify(session?.session_id)}});return m.refreshLiveHistory();})`);
+  await waitFor(`(async()=>{const root=window.__coralStatic||'/static/',{state}=await import(root+'state.js'),{chatParams}=await import(root+'live_history_fetch.js'),s=state.currentSession;const r=await window.__firstReplyFetch('/api/sessions/live/'+encodeURIComponent(s.name)+'/chat?'+chatParams(s));const d=await r.json();return d.messages?.some(m=>m.type==='assistant');})()`,'mock reply available before releasing its held response',10000);
+  await ev(`window.__holdFirstReply=false;import((window.__coralStatic||'/static/')+'live_history.js').then(m=>{m.resetLiveHistory({resume:true,forSession:${JSON.stringify(session?.session_id)}});return m.refreshLiveHistory();})`);
   await waitFor(`!!document.querySelector('#live-history-messages .assistant') && /Orchestrator of your team/.test(document.querySelector('#live-history-messages').textContent)`,'mock Orchestrator greeting',40000);
   check(await ev(`!document.querySelector('#live-history-messages .chat-empty')`),'preparation disappears when the first assistant reply arrives');
   const route=await ev('location.href');

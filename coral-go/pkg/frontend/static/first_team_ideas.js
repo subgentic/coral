@@ -60,7 +60,7 @@ function syncPreparing(chat) {
     if (title.textContent !== 'Your Orchestrator is getting ready…') title.textContent = 'Your Orchestrator is getting ready…';
     if (hint.textContent) hint.textContent = '';
     const standing = empty.querySelector('.chat-standing');
-    if (standing && !standing.hidden) standing.hidden = true;
+    if (standing) { standing.hidden = true; standing.querySelector('button')?.removeAttribute('data-session-id'); }
 }
 
 export async function resumeFirstChat() {
