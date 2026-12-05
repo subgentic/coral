@@ -2,7 +2,7 @@
  * supplies the kind mark and the two arrangements; this adapter labels the slots once. */
 import { parts } from './inbox_row.js';
 import { loadStyles } from './lazy_styles.js';
-import { isPhoneLayout } from './phone_layout.js';
+import { isPhoneLayout, PHONE_QUERY } from './phone_layout.js';
 await loadStyles('data_table_modes.css');
 const views = new Set(), models = new WeakMap();
 const normal = () => isPhoneLayout() || document.documentElement.dataset.rowSize !== 'compact';
@@ -11,9 +11,11 @@ function sync(box) {
     box.classList.toggle('dt-mode-normal', normal());
     m.layout();
 }
-new MutationObserver(() => {
+function syncAll() {
     for (const ref of views) { const box = ref.deref(); if (!box) views.delete(ref); else sync(box); }
-}).observe(document.documentElement, { attributes: true, attributeFilter: ['data-row-size'] });
+}
+new MutationObserver(syncAll).observe(document.documentElement, { attributes: true, attributeFilter: ['data-row-size'] });
+window.matchMedia(PHONE_QUERY).addEventListener('change', syncAll);
 export function mount(box, { columns, kind, layout }) {
     models.set(box, { layout }); views.add(new WeakRef(box));
     box.classList.add('dt-row-modes');
@@ -32,7 +34,7 @@ export function mount(box, { columns, kind, layout }) {
                 cell.classList.toggle('ir-native-time', key === time?.key);
                 cell.classList.toggle('ir-native-meta', key !== primary?.key && key !== status?.key && key !== time?.key);
                 if (key === status?.key) { const chip = cell.querySelector('.dt-state, .dt-chip'); if (chip) { const tone = /blocked|waiting|warning/i.test(word) ? 'amber' : /fail|denied|error/i.test(word) ? 'red' : /review/i.test(word) ? 'purple' : /active|progress|running/i.test(word) ? 'blue' : /approved|success|passed/i.test(word) ? 'green' : 'neutral'; chip.classList.add('chip', `ir-tone-${tone}`); } }
-                if (key === primary?.key && !cell.querySelector(':scope > .ir-kind')) cell.prepend(parts.kindIcon({ kind, state, title: cell.textContent }));
+                if (key === primary?.key && !cell.querySelector(':scope > .ir-kind')) cell.prepend(parts.kindIcon({ ...(typeof kind === 'object' ? kind : { kind }), state, title: cell.textContent }));
             }
         }
         sync(box);

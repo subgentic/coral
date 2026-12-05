@@ -7,7 +7,7 @@ export function liveServer(server) {
 
 export function buildServersTable(DT, options, { rowId, tableClass } = {}) {
     const decorate = options.decorate;
-    const table = DT.dataTable({ ...options, decorate: (server, row, detail) => {
+    const table = DT.dataTable({ rowModes: { kind: 'item', file: 'code', kindLabel: 'Computer' }, ...options, decorate: (server, row, detail) => {
         row.id = rowId(server); row.tabIndex = -1;
         decorate?.(server, row, detail);
     } });
