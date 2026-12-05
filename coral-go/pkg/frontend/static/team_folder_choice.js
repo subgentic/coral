@@ -178,10 +178,10 @@ function browseWindow(panel, typed) {
         const rr = side.querySelector('.dir-browser-recents'); if (rr) rr.hidden = !rr.querySelector('.dir-browser-recent'); // nothing left to offer: no empty RECENT heading
         markCurrent();
     }).observe(panel, { childList: true, subtree: true });
-    new MutationObserver(() => { // open: the window over the dimmed step, the mock's frame (92% x 90% of a 592 x 520 dialog, 96% x 90% of a 640 high sheet on a phone), centred
+    new MutationObserver(() => { // open: the window over the dimmed step, the mock's frame (92% x 90% of a 680 x 540 dialog, 96% x 90% of a 640 high sheet on a phone), centred
         if (panel.style.display === 'none') return;
         const mc = modalContent(); if (panel.parentElement !== mc) mc.append(panel);
-        const vw = window.innerWidth, vh = window.innerHeight, phone = vw < 600, w = phone ? vw * .96 : Math.min(545, vw - 16), h = Math.min(phone ? 576 : 468, vh - 32);
+        const vw = window.innerWidth, vh = window.innerHeight, phone = vw < 600, w = phone ? vw * .96 : Math.min(626, vw - 16), h = Math.min(phone ? 576 : 486, vh - 32);
         panel.style.setProperty('--bw-x', `${(vw - w) / 2}px`); panel.style.setProperty('--bw-y', `${(vh - h) / 2}px`); panel.style.setProperty('--bw-w', `${w}px`); panel.style.setProperty('--bw-h', `${h}px`);
         drawPlaces(places); paintCrumb(); markCurrent();
     }).observe(panel, { attributes: true, attributeFilter: ['style'] });

@@ -157,8 +157,8 @@
     .dir-browser-selected { flex: 1 1 100%; }
     .dir-browser-foot .btn { flex: 1; min-height: 44px; }
 }
-/* New team, step 1 is the mock's size (task #24402, the Operator-approved mock v4): 592 x 470 at 1280, a 520 high sheet at the foot of a phone. The next steps keep the team dialog's 960 x 720 (full-height sheet on a phone); the dialog grows between them, it does not jump. */
-#launch-modal .modal-content.launch-wizard-content.launch-team-content:has(#launch-step-team[data-stage="team"]) { width: min(592px, 94vw); height: min(470px, calc(100dvh - 32px)); }
+/* New team, step 1 is the mock's size (task #24402, the Operator-approved mock v4): 680 x 540 at 1280 (the Operator asked for it a bit bigger than the mock's 592 x 470), a 520 high sheet at the foot of a phone. The next steps keep the team dialog's 960 x 720 (full-height sheet on a phone); the dialog grows between them, it does not jump. */
+#launch-modal .modal-content.launch-wizard-content.launch-team-content:has(#launch-step-team[data-stage="team"]) { width: min(680px, 94vw); height: min(540px, calc(100dvh - 32px)); }
 @media (prefers-reduced-motion: no-preference) { #launch-modal .modal-content.launch-wizard-content.launch-team-content { transition: width .15s ease, height .15s ease; } }
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
     #launch-modal .modal-content.launch-wizard-content.launch-team-content { align-self: flex-end; } /* every step grows from the foot of the screen, so step 1 to 2 does not jump */

@@ -55,7 +55,7 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
             await settle(300);
             const box = () => ev(`(() => { const c = document.querySelector('#launch-modal .modal-content').getBoundingClientRect(); return [Math.round(c.width), Math.round(c.height)]; })()`);
             await settle(500);
-            assert.deepEqual(await box(), width === 1280 ? [592, 470] : [390, 520], at + "step 1 is the mock's size (592 x 470 at 1280, a 520 high sheet at 390)");
+            assert.deepEqual(await box(), width === 1280 ? [680, 540] : [390, 520], at + "step 1 is the Operator's size (680 x 540 at 1280, a 520 high sheet at 390)");
             await shot(`step1-${width}`);
             // macOS and Linux say ~ for the home folder; Windows shows the path as the field holds it (tildeFolder, #11865)
             const root = await ev(`document.getElementById('launch-team-dir').dataset.coralRoot`), where = root.includes('\\') ? root.replace(/[\\/]+$/, '') + '\\Coral\\harbor-web' : '~/Coral/harbor-web';
@@ -77,7 +77,7 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
             const w = await ev(`(() => { const p = document.getElementById('dir-browser-team'), d = document.getElementById('launch-modal'), r = p.getBoundingClientRect(), o = d.getBoundingClientRect(), vis = e => !!e && e.getClientRects().length > 0, q = s => p.querySelector(s);
                 return { role: p.getAttribute('role'), title: (q('.dir-browser-title b') || {}).textContent, inside: r.left >= -1 && r.right <= innerWidth + 1 && r.top >= -1 && r.bottom <= innerHeight + 1, size: [Math.round(r.width), Math.round(r.height)], dlg: (() => { const c = document.querySelector('#launch-modal .modal-content').getBoundingClientRect(); return [Math.round(c.width), Math.round(c.height)]; })(), crumb: vis(q('.dir-browser-crumb')) && q('.dir-browser-crumb').textContent, filterInBar: !!q('.dir-browser-header .dir-browser-search') && vis(q('.dir-browser-header .dir-browser-search')), typedHidden: !vis(q('#team-where-typed-path')), recentInSide: !!q('.dir-browser-side .dir-browser-recents'), places: [...p.querySelectorAll('.dir-browser-place')].filter(vis).map(e => e.textContent), use: vis(q('.dir-browser-foot .dir-browser-use')) && q('.dir-browser-use').getBoundingClientRect().bottom <= o.bottom, cancel: vis(q('.dir-browser-foot .btn')), selected: (q('.dir-browser-selected code') || {}).textContent, }; })()`);
             await shot(`browse-${width}`);
-            assert.ok(width === 1280 ? (w.size[0] === 545 && w.size[1] === 468) : (w.size[0] >= 370 && w.size[1] === 576 || w.size[1] > 400), at + "the window is the mock's frame: " + JSON.stringify(w.size));
+            assert.ok(width === 1280 ? (w.size[0] === 626 && w.size[1] === 486) : (w.size[0] >= 370 && w.size[1] === 576 || w.size[1] > 400), at + "the window is the mock's frame: " + JSON.stringify(w.size));
             assert.ok(w.role === 'dialog' && w.title === 'Choose a folder' && w.inside && w.recentInSide && w.use && w.cancel && w.crumb && w.filterInBar && w.typedHidden, at + 'the Browse window (path bar with the filter beside it, the typed path behind a press on the path): ' + JSON.stringify(w));
             // a Recent row with no data-dir (nothing a person can pick) is skipped by the home-folder filter, not a thrown error, and the real rows stay
             await ev(`window.__errs = []; window.addEventListener('error', e => window.__errs.push(e.message)); const r = document.createElement('div'); r.className = 'dir-browser-recent'; r.textContent = 'no folder'; document.querySelector('#dir-browser-team .dir-browser-recent').parentElement.append(r); true`); await settle(300);
@@ -117,6 +117,7 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
                 await ev(`window.__rsGo(); document.getElementById('launch-team-next').click(); true`);
                 for (let i = 0; i < 4; i++) { const { data } = await Page.captureScreenshot({ format: 'png', fromSurface: true }); fs.writeFileSync(path.join(shotDir, `resize-${width}-${i}.png`), Buffer.from(data, 'base64')); }
                 await settle(700); const rs = await ev(`window.__rs`); fs.writeFileSync(path.join(shotDir, `resize-${width}.json`), JSON.stringify(rs));
+                if (width === 1280) assert.ok(rs.every(f => Math.abs(f[1] + f[3] / 2 - 640) <= 1 && Math.abs(f[2] + f[4] / 2 - 400) <= 1) && rs.every((f, i) => i === 0 || (f[3] >= rs[i - 1][3] - 0.5 && f[4] >= rs[i - 1][4] - 0.5)), at + 'step 1 to 2 grows from the middle of the screen, never shrinking: ' + JSON.stringify(rs.slice(0, 3)));
                 if (width === 390) assert.ok(rs.every(f => f[2] + f[4] >= 843), at + 'the phone sheet grows from the foot of the screen, its bottom edge never leaves it: ' + JSON.stringify(rs.filter(f => f[2] + f[4] < 843).slice(0, 2)));
                 await ev(`document.getElementById('launch-team-back') && document.getElementById('launch-team-back').click(); true`); await settle(500);
             }

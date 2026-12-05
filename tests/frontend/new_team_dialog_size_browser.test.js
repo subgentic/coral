@@ -32,7 +32,7 @@ const VIEWS = [['1280x800', 1280, 800, false, false], ['390x844', 390, 844, true
             let base = null;
             await S.run(`${label}: New team has the fixed size (desktop 960 wide, min(720, screen - 32) high; phone: a full-height sheet) and the same rectangle on steps 1, 2 (blank and with a template) and 3`, async () => {
                 await openNewTeam(ev, waitFor); await settle(400); const s1 = await t.rect(); assert.ok(s1, 'the New team dialog is open'); base = teamRect(w, h, mobile);
-                const problem = mobile ? (Math.abs(s1.h - Math.min(520, h)) <= 2 && s1.w >= w - 24 ? '' : `phone: step 1 is a 520 high sheet (dialog ${s1.w}x${s1.h} in ${w}x${h})`) : (Math.abs(s1.w - 592) <= 1 && Math.abs(s1.h - Math.min(470, h - 32)) <= 1 ? '' : `desktop: step 1 is 592 x min(470, ${h - 32}) (dialog is ${s1.w}x${s1.h})`);
+                const problem = mobile ? (Math.abs(s1.h - Math.min(520, h)) <= 2 && s1.w >= w - 24 ? '' : `phone: step 1 is a 520 high sheet (dialog ${s1.w}x${s1.h} in ${w}x${h})`) : (Math.abs(s1.w - 680) <= 1 && Math.abs(s1.h - Math.min(540, h - 32)) <= 1 ? '' : `desktop: step 1 is 680 x min(540, ${h - 32}) (dialog is ${s1.w}x${s1.h})`);
                 await t.type('input', N.teamName, 'alpha'); await t.type('input', N.folder, '/work/payments-app'); same(s1, await t.rect(), 'step 1 filled');
                 await t.click('button', N.next); await t.step(2); await settle(300); sameRow(base, await t.rect(), 'step 2 blank'); const wide = await t.rect();
                 await t.pick(N.template, /Coding|\(\d+ members\)/); await settle(500); same(wide, await t.rect(), 'step 2 with a template');
