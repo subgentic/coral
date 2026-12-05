@@ -52,8 +52,8 @@ const AGENTS = { 'harbor-web': [['Orchestrator', 'work'], ['UI Designer', 'work'
             const r = await ev(`(() => { const host = document.getElementById('group-table-view'), rows = [...host.querySelectorAll('.ir-row')];
                 const row = n => rows.find(x => x.querySelector('.ir-name')?.textContent === n);
                 const info = x => x && ({ ctx: x.querySelector('.ir-context')?.textContent || '', status: x.querySelector('.ir-status')?.textContent.trim() || '', time: x.querySelector('.ir-time')?.textContent || '', stack: x.querySelectorAll('.ir-agent .ir-agent-dot, .tl-stack .ir-agent-dot').length, more: x.querySelector('.tl-more')?.textContent || '', star: !!x.querySelector('.ir-star[aria-pressed=true], .ir-star-mark'), lists: x.closest('.ir-list')?.dataset.list || '' });
-                const pills = [...host.querySelectorAll('.team-tb-pills button')].map(b => b.textContent.replace(/\\s+/g, ' ').trim());
-                const sel = host.querySelector('.team-tb-select'); const opts = sel ? [...sel.options].map(o => o.textContent.trim()) : [];
+                const pills = [...host.querySelectorAll('.team-tb-filter [role=menuitemcheckbox]')].map(b => b.getAttribute('aria-label')); // the one State menu since task #24554 (its choices say Label N)
+                const fb = host.querySelector('.team-tb-filter > .filter-menu-btn'); const opts = fb && fb.getClientRects().length ? [fb.getAttribute('aria-label')] : [];
                 const head = host.querySelector('.inbox-folder-head')?.textContent.replace(/\\s+/g, ' ').trim() || '';
                 const add = [...host.querySelectorAll('button')].filter(b => b.getClientRects().length).map(b => b.textContent.trim()).find(t => /^\\+ (New team|Team)$/.test(t)) || '';
                 const sec = host.querySelector('.tl-section')?.textContent.replace(/\\s+/g, ' ').trim() || '';
@@ -66,19 +66,19 @@ const AGENTS = { 'harbor-web': [['Orchestrator', 'work'], ['UI Designer', 'work'
             check(`${at}the times`, r.harbor?.time === '6m ago' && r.lantern?.time === '22m ago' && r.meadow?.time === '2h ago' && r.q2?.time === '5d ago', JSON.stringify([r.harbor?.time, r.q2?.time]));
             check(`${at}the starred team shows its star`, r.harbor?.star && !r.lantern?.star, JSON.stringify([r.harbor, r.lantern]));
             check(`${at}the archived team is in its own list under "Archived teams · 1"`, r.q2?.lists === 'teams-archived' && r.harbor?.lists === 'teams' && /^Archived teams · 1\s*Open without restoring/.test(r.sec), JSON.stringify([r.sec, r.q2?.lists]));
-            if (!mobile) check(`${at}the pills All 5, Active 4, Archived 1`, JSON.stringify(r.pills) === JSON.stringify(['All 5', 'Active 4', 'Archived 1']), JSON.stringify(r.pills));
-            else check(`${at}a phone picks with one select, All 5 first`, r.opts[0] === 'All 5' && r.opts.length === 3, JSON.stringify(r.opts));
+            check(`${at}the State menu's choices All 5, Active 4, Archived 1 (task #24554: the pills and a phone's select are one menu)`, JSON.stringify(r.pills) === JSON.stringify(['All 5', 'Active 4', 'Archived 1']), JSON.stringify(r.pills));
+            check(`${at}its button is shown and says the choice`, r.opts.length === 1 && /: (All|Active)$/.test(r.opts[0]), JSON.stringify(r.opts));
             if (!mobile) check(`${at}the head says Teams and has + New team`, /^Teams/.test(r.head) && /^\+ New team$/.test(r.add), JSON.stringify([r.head, r.add]));
             else { // the mock's phone head (task #22530 MUST 1): "Teams 4" and + Team in the top bar; under it one small row, All 5, Search and the Filters icon; the bar's search shows only after Search
                 const ph = () => ev(`(() => { const bar = document.getElementById('top-phone-bar'), seen = e => !!e && e.getClientRects().length > 0, top = e => Math.round(e.getBoundingClientRect().top), mid = e => { const r = e.getBoundingClientRect(); return Math.round(r.top + r.height / 2); };
                     const title = bar.querySelector('.phone-bar-title'), count = bar.querySelector('.tl-phone-count'), add = bar.querySelector('.tl-phone-new'), row = document.querySelector('#group-table-view .inbox-folder-toolbar .list-bar-search-row');
-                    const ctl = [...row.children].filter(seen).filter(e => e.matches('select, button')).sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left);
+                    const ctl = [...row.children].filter(seen).map(e => e.matches('.filter-menu') ? e.querySelector('.filter-menu-btn') : e).filter(e => e && e.matches('select, button')).sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left);
                     return { title: title?.textContent.trim(), count: seen(count) ? count.textContent : '', add: seen(add) ? add.textContent : '', oneLine: seen(count) && seen(add) && Math.abs(mid(count) - mid(title)) <= 3 && Math.abs(mid(add) - mid(title)) <= 3,
                         countRight: seen(count) && count.getBoundingClientRect().left - title.querySelector('.phone-bar-title-text, *')?.getBoundingClientRect().right <= 12, account: seen(bar.querySelector('.phone-account-btn')), search: seen(bar.querySelector('.phone-bar-search')),
-                        row: ctl.map(e => e.tagName === 'SELECT' ? e.selectedOptions[0]?.textContent.trim() : (e.getAttribute('aria-label') || e.textContent.trim())), rowTop: new Set(ctl.map(top)).size, rowH: Math.max(...ctl.map(e => e.getBoundingClientRect().height)), hs: [...row.children].map(e => { const r = e.getBoundingClientRect(); return e.className + ':' + [r.left, r.top, r.width, r.height].map(Math.round).join(','); }), rowLeft: ctl.length ? Math.round(ctl[0].getBoundingClientRect().left - row.getBoundingClientRect().left - (parseFloat(getComputedStyle(row).paddingLeft) || 0)) : 99 }; })()`);
+                        row: ctl.map(e => e.tagName === 'SELECT' ? e.selectedOptions[0]?.textContent.trim() : (e.getAttribute('aria-label') || e.textContent.trim())), rowTop: new Set(ctl.map(mid)).size, rowH: Math.max(...ctl.map(e => e.getBoundingClientRect().height)), hs: [...row.children].map(e => { const r = e.getBoundingClientRect(); return e.className + ':' + [r.left, r.top, r.width, r.height].map(Math.round).join(','); }), rowLeft: ctl.length ? Math.round(ctl[0].getBoundingClientRect().left - row.getBoundingClientRect().left - (parseFloat(getComputedStyle(row).paddingLeft) || 0)) : 99 }; })()`);
                 const h = await ph();
                 check(`${at}the top bar says Teams 4 with + Team, in one line, no account button and no search field`, h.title === 'Teams' && h.count === '4' && h.add === '+ Team' && h.oneLine && h.countRight && !h.account && !h.search, JSON.stringify(h));
-                check(`${at}under it one small row: All 5 at the left, Search, then Filters`, JSON.stringify(h.row) === JSON.stringify(['All 5', 'Search teams', 'Filters']) && h.rowTop === 1 && h.rowH <= 36 && h.rowLeft <= 2, JSON.stringify(h));
+                check(`${at}under it one small row: the State menu on All at the left, Search, then Filters (task #24554: the menu, a 44 px target, where the All 5 pill was), centred on one line`, /: All$/.test(h.row[0] || '') && JSON.stringify(h.row.slice(1)) === JSON.stringify(['Search teams', 'Filters']) && h.rowTop === 1 && h.rowH <= 44 && h.rowLeft <= 2, JSON.stringify(h));
                 await ev(`document.querySelector('#group-table-view .tl-find').click(); true`); await settle(150);
                 const o = await ph(); check(`${at}Search shows the bar's search field`, o.search && await ev(`document.activeElement?.classList.contains('phone-bar-search')`), JSON.stringify(o));
                 await ev(`document.querySelector('#group-table-view .tl-find').click(); true`); await settle(150);
@@ -93,17 +93,17 @@ const AGENTS = { 'harbor-web': [['Orchestrator', 'work'], ['UI Designer', 'work'
                 const rows = [...list.querySelectorAll('.ir-row')].map(e => Math.round(e.getBoundingClientRect().height));
                 return { gap: Math.round(l.top - b.bottom), seenGap: Math.round(l.top - seen), rows, between }; })()`);
             check(`${at}the list sits right under the toolbar`, gap.gap >= 0 && gap.gap <= 20, JSON.stringify(gap));
-            check(`${at}the toolbar's controls are ${mobile ? 18 : 12} px above the list (the mock, Codex Designer's MUST 2)`, Math.abs(gap.seenGap - (mobile ? 18 : 12)) <= 1, JSON.stringify(gap));
+            check(`${at}the toolbar's controls are 12 px above the list (the mock, Codex Designer's MUST 2; on a phone the State menu is a 44 px target since task #24554, so its bottom is the row's and the gap is 12 there too, not the 18 under 32 px pills)`, Math.abs(gap.seenGap - 12) <= 1, JSON.stringify(gap));
             if (mobile) check(`${at}a phone's team row is 85 px, 86 with its divider (the mock, Codex Designer's MUST 1)`, gap.rows.length >= 4 && gap.rows.every(h => h >= 84 && h <= 86), JSON.stringify(gap.rows));
             await shot(`teams-list-${w}-${theme}`);
             if (!mobile && theme === 'dark') {
                 const hov = await ev(`(() => { const rows = [...document.querySelectorAll('#group-table-view .ir-row')]; const words = x => [...x.querySelectorAll('.ir-actions button')].map(b => b.classList.contains('ir-more') ? b.getAttribute('aria-label') : b.textContent.trim()); return { live: words(rows[0]), archived: words(rows.at(-1)) }; })()`);
                 check(`${at}the hover: Open team, Sleep, More; an archived team: Open team, Restore, More`, hov.live[0] === 'Open team' && hov.live[1] === 'Sleep' && /^More actions/.test(hov.live.at(-1)) && hov.archived[0] === 'Open team' && hov.archived[1] === 'Restore', JSON.stringify(hov));
-                await ev(`(() => { const b = [...document.querySelectorAll('#group-table-view .team-tb-pills button')].find(x => /^Archived/.test(x.textContent)); b.click(); return true; })()`);
+                await ev(`(() => { const b = document.querySelector('#group-table-view .team-tb-filter [data-filter="archived"]') || [...document.querySelectorAll('#group-table-view .team-tb-filter [role=menuitemcheckbox]')].find(x => /^Archived/.test(x.getAttribute('aria-label'))); b.click(); return true; })()`);
                 await waitFor(`document.querySelectorAll('#group-table-view .ir-row').length === 1`, 'Archived lists the archived team alone', 8000).catch(() => {});
                 const only = await ev(`[...document.querySelectorAll('#group-table-view .ir-row .ir-name')].map(n => n.textContent)`);
                 check(`${at}Archived lists the archived team alone`, JSON.stringify(only) === '["q2-promo-sprint"]', JSON.stringify(only));
-                await ev(`(() => { const b = [...document.querySelectorAll('#group-table-view .team-tb-pills button')].find(x => /^All/.test(x.textContent)); b.click(); return true; })()`);
+                await ev(`(() => { const b = document.querySelector('#group-table-view .team-tb-filter [data-filter="all"]'); b.click(); return true; })()`);
                 await waitFor(`document.querySelectorAll('#group-table-view .ir-row').length === 5`, 'All lists every team again', 8000).catch(() => {});
             }
         }

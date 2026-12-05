@@ -96,11 +96,11 @@ const GOALS = [
             const goals = await controls();
             const gw = goals.list.map(c => c.name);
             assert.ok(!goals.robot, `${label}: Goals has no robot: ${JSON.stringify(gw)}`);
-            assert.ok(!gw.some(t => /^State:/.test(t)) && goals.list.some(c => /Filters/.test(c.aria) && /list-bar-toggle/.test(c.cls)), `${label}: no State button; the list bar's Filters button is on the bar (task #22888): ${JSON.stringify(goals.list.map(c => c.aria || c.name))}`);
+            assert.ok(goals.list.filter(c => /^Goal state: Active$/.test(c.aria || '')).length === 1 && goals.list.some(c => /Filters/.test(c.aria) && /list-bar-toggle/.test(c.cls)), `${label}: one State menu (task #24554: the six state chips are the one filter menu, Goal state: Active); the list bar's Filters button is on the bar (task #22888): ${JSON.stringify(goals.list.map(c => c.aria || c.name))}`);
             // #23923 G1 supersedes the older search/View/fold toolbar mock:
             // the compact row exposes states, New goal and Filters; secondary controls stay reachable.
             assert.ok(!gw.some(t => t === 'search' || /^View:|^(Collapse|Expand) all$/.test(t)), `${label}: secondary controls are inside Filters: ${JSON.stringify(gw)}`);
-            assert.deepEqual(await ev(`[...document.querySelectorAll('#group-table-view .gc-states button')].map(b => b.textContent.trim())`), ['All', 'Active', 'Blocked', 'Backlog', 'Done', 'Dropped'], `${label}: compact row exposes the six state choices`);
+            assert.deepEqual(await ev(`[...document.querySelectorAll('#group-table-view .gc-states [role=menuitemcheckbox]')].map(b => (b.querySelector('.more-item-label') || b).textContent.trim())`), ['All', 'Active', 'Blocked', 'Backlog', 'Done', 'Dropped'], `${label}: compact row exposes the six state choices`);
             assert.ok(goals.list.some(c => /New goal/.test(c.name) || /^\+$|^add$/.test(c.name)), `${label}: New goal remains directly available`);
             assert.ok(goals.over <= 0, `${label}: no sideways scroll (${goals.over} px)`);
             await shot(`toolbars-goals-${label}`);

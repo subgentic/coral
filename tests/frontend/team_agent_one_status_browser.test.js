@@ -36,12 +36,12 @@ const TEAM = `qa-onestatus-${Date.now() % 100000}`;
         await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await settle(600);
         await shot('agents-tab-390');
         // the filter chips do not count one agent under a status its row does not say: Worker (Working on #1) and Waiter (Task assigned, idle) are both "Has a task"
-        const chips = await ev(`[...document.querySelectorAll('.goals-chip')].map(c => c.textContent.replace(/\\s+/g, ' ').trim())`);
-        assert.ok(chips.includes('Has a task 1') && chips.includes('Working 1') && !chips.some(c => /Task assigned, idle/.test(c)), 'the strip says Working 1 and Has a task 1: ' + JSON.stringify(chips));
+        const chips = await ev(`[...document.querySelectorAll('.team-agents-body .team-tb-filter [role=menuitemcheckbox]')].map(c => c.getAttribute('aria-label'))`); // the State menu's choices (task #24554: the strip and More states are one menu)
+        assert.ok(chips.includes('Has a task 1') && chips.includes('Working 1') && !chips.some(c => /Task assigned, idle/.test(c)), 'the State menu says Working 1 and Has a task 1: ' + JSON.stringify(chips));
         // one name for one state (#13076): an agent with no signal is "Not reported" in its row, so its filter chip says that too, not "Unknown"
         assert.equal(rows['Quiet'] && rows['Quiet'].status, 'Not reported', 'its row: ' + JSON.stringify(all));
-        const more = await ev(`[...document.querySelectorAll('.team-tb-more option')].map(o => o.textContent.trim())`);
-        assert.ok(more.includes('Not reported 1') && !more.some(c => /^Unknown/.test(c)), 'the More select has Not reported, 1: ' + JSON.stringify(more) + '; the strip has none: ' + JSON.stringify(chips));
+        const more = chips;
+        assert.ok(more.includes('Not reported 1') && !more.some(c => /^Unknown/.test(c)), 'the State menu has Not reported, 1: ' + JSON.stringify(more));
         console.log('PASS one status per agent');
     } finally { await removeBoards(ev, [TEAM]).catch(() => { }); await client.close(); }
 })().catch(e => { console.error('FAIL', e.message); process.exit(1); });

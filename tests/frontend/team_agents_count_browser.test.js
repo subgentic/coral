@@ -23,12 +23,12 @@ const TEAM = `qa-count-${Date.now() % 100000}`;
         await openTeam(ev, waitFor, TEAM); await settle(500);
         await ev(`(() => { const t = window.__tp.tabs().find(x => window.__tp.tabLabel(x) === 'Agents'); t.click(); return true; })()`);
         await waitFor(`[...document.querySelectorAll('.ir-row')].filter(r => r.getClientRects().length).length === 2`, 'the two live agents in the table', { timeout: 8000 });
-        const r = await ev(`(() => { const tab = window.__tp.tabs().find(x => window.__tp.tabLabel(x) === 'Agents'); const g = [...document.querySelectorAll('.session-group-count')].find(e => e.closest('.session-board-card, .session-team-group')); return { tab: (tab.querySelector('.team-tab-count') || {}).textContent || '', group: g ? g.textContent.trim() : null, chips: [...document.querySelectorAll('.goals-chip, .team-tb-more option')].map(c => c.textContent.replace(/\\s+/g, ' ').trim()).filter(Boolean) }; })()`);
+        const r = await ev(`(() => { const tab = window.__tp.tabs().find(x => window.__tp.tabLabel(x) === 'Agents'); const g = [...document.querySelectorAll('.session-group-count')].find(e => e.closest('.session-board-card, .session-team-group')); return { tab: (tab.querySelector('.team-tab-count') || {}).textContent || '', group: g ? g.textContent.trim() : null, chips: [...document.querySelectorAll('.team-agents-body .team-tb-filter [role=menuitemcheckbox]')].map(c => c.getAttribute('aria-label') || '').filter(Boolean) }; })()`);
         assert.equal(r.group, '2', 'the sidebar group lists the two live agents: ' + JSON.stringify(r));
         assert.equal(r.tab, r.group, 'the tab says the same number as the sidebar group: ' + JSON.stringify(r));
         assert.ok(r.chips.some(c => /^Archived\s*1/.test(c)), 'the archived agent is still found under its chip: ' + JSON.stringify(r.chips));
         assert.equal(r.chips.find(c => /^All\b/.test(c)), 'All 2', 'All excludes the archived agent and agrees with tab/sidebar');
-        await ev(`(() => { const s = document.querySelector('.team-tb-more'); const o = [...s.options].find(o => /^Archived/.test(o.textContent.trim())); s.value = o.value; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+        await ev(`(() => { const i = [...document.querySelectorAll('.team-agents-body .team-tb-filter [role=menuitemcheckbox]')].find(b => /^Archived/.test(b.getAttribute('aria-label') || '')); i.click(); return true; })()`); // the State menu's Archived choice (task #24554: the More states select is in the one menu)
         await waitFor(`[...document.querySelectorAll('.ir-row')].filter(r => r.getClientRects().length).length === 1`, 'the archived agent under its chip', { timeout: 8000 });
         console.log('PASS the Agents tab and the sidebar group count the same agents, and the archived one is under its chip'); // the table keeps it there
     } finally { await removeBoards(ev, [TEAM]).catch(() => { }); await client.close(); }

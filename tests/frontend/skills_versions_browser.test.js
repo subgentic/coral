@@ -54,9 +54,9 @@ const ROWS=[row(5,'rejected'),row(4,'pending'),row(3,'approved'),row(2,'approved
   await waitFor(`document.querySelector('#skills-view h2')?.textContent.includes('version 1')`,'older version opened');
   assert.match(await ev(`document.querySelector('.skills-file-text').textContent`),/version 1/);
   await show();
-  await ev(`document.querySelector('#skills-view select[aria-label=Show]').value='pending';document.querySelector('#skills-view select[aria-label=Show]').dispatchEvent(new Event('change'));true`);
+  await ev(`document.querySelector('#skills-show-menu [data-filter="pending"]').click();true`); // the Show menu (task #24554: it was a select)
   await waitFor(`document.querySelectorAll('#skills-view tbody tr').length===1`,'pending filter');assert.match((await list())[0],/v4/);
-  await ev(`document.querySelector('#skills-view select[aria-label=Show]').value='';document.querySelector('#skills-view select[aria-label=Show]').dispatchEvent(new Event('change'));true`);
+  await ev(`document.querySelector('#skills-show-menu [data-filter=""]').click();true`);
   await waitFor(`document.querySelectorAll('#skills-view tbody tr').length===2`,'all filter');
   await ev(`import((window.__coralStatic||'/static/')+'skills_tab.js').then(m=>m.filterSkills('other publisher'))`);
   assert.equal((await list()).length,1,'search still filters grouped rows');assert.match((await list())[0],/Other publisher/);
