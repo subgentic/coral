@@ -15,9 +15,9 @@ const TEAM = `qa-consist-${Date.now() % 100000}`;
     const S = scenarios();
     const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; require('node:fs').mkdirSync(d, { recursive: true }); require('node:fs').writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
     // Where a tab's first row starts, from the page edge of its panel and from the bottom of the tab strip: its search box, or its chips; on the team's Artifacts tab the first row is the Add files bar above the search (#15317).
-    // A phone: Agents' first row is its chips (their strip is display: contents, task #22665), Board's Table view its two menus (the search is in the filters), Knowledge's Add note (no search; both task #22445, mock v4).
+    // A phone: Agents' first row is its chips (their strip is display: contents, task #22665; its State menu since task #24554), Board's Table view its two menus (the search is in the filters), Knowledge's Add note (no search; both task #22445, mock v4).
     const start = () => ev(`(() => { const p = document.querySelector('[role=tabpanel]:not([hidden])'), strip = window.__tp.tablist().getBoundingClientRect(), pr = p.getBoundingClientRect();
-        const e = [...p.querySelectorAll('input.list-bar-search, .team-chips, .goals-chips-row, .team-agents-top, .share-drop-team, .team-agents-body .goals-chip, .mb-pick, .team-knowledge-body .team-add-note')].find(x => window.__na.vis(x) && x.getBoundingClientRect().height > 0); if (!e) return null;
+        const e = [...p.querySelectorAll('input.list-bar-search, .team-chips, .goals-chips-row, .team-agents-top, .share-drop-team, .team-agents-body .goals-chip, #team-panel-agents .team-tb-filter, .mb-pick, .team-knowledge-body .team-add-note')].find(x => window.__na.vis(x) && x.getBoundingClientRect().height > 0); if (!e) return null;
         const q = e.getBoundingClientRect(); return { left: Math.round(q.left - pr.left), under: Math.round(q.top - strip.bottom), what: e.className }; })()`);
     const chip = sel => ev(`(() => { const e = [...document.querySelectorAll('[role=tabpanel]:not([hidden]) ${sel}')].find(x => (window.__na.vis(x) || x.closest('.team-tb-pills')) && x.getAttribute('aria-pressed') === 'true'); /* the pills are the compact select on a phone (#7717): their own style is still read */ if (!e) return null; const c = getComputedStyle(e); return { bg: c.backgroundColor, border: c.borderTopColor, color: c.color, weight: c.fontWeight }; })()`);
     const empty = () => ev(`(() => { const p = document.querySelector('[role=tabpanel]:not([hidden])'); const l = p.querySelector('.empty-state-line'); if (!l) return null; const c = getComputedStyle(l), h = p.querySelector('.empty-state-hint'); const boxed = [l, l.parentElement].some(e => getComputedStyle(e).borderTopStyle !== 'none');
@@ -42,13 +42,10 @@ const TEAM = `qa-consist-${Date.now() % 100000}`;
                 }
                 await shot(`${label}-messages`);
             });
-            await S.run(`${label}: item 4, the chosen chip is one style on Goals, Tasks and Agents`, async () => {
+            await S.run(`${label}: item 4, the chosen chip is one style on Goals, Tasks and Agents`, async () => { // the chips are one outline State menu on every tab now (task #24554): its button is one style on the three
                 const seen = {};
-                for (const [tab, sel] of [['Goals', '.goals-chip'], ['Tasks', '.goals-chip'], ['Agents', '.goals-chip']]) { await goTab(ev, settle, tab); await settle(500); seen[tab] = await chip(sel); assert.ok(seen[tab], `${tab} has a chosen chip`); if (tab === 'Agents') await shot(`${label}-agents-chip`); }
-                if (mobile) { // team mock v4 (task #22665): a phone's Agents [All N ▾] is the face of the state select, outlined in the accent, not a pressed pill; Goals and Tasks show their select, so only their hidden pills are compared
-                    const accent = await ev(`(() => { const d = document.createElement('i'); d.style.color = 'var(--accent)'; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; })()`);
-                    assert.ok(seen.Agents.border === accent && seen.Agents.color === accent, `Agents' [All N ▾] is outlined in the accent (mock v4): ${JSON.stringify(seen)}`);
-                } else assert.deepEqual(seen.Agents, seen.Goals, `Agents' chosen chip is Goals': ${JSON.stringify(seen)}`);
+                for (const tab of ['Goals', 'Tasks', 'Agents']) { await goTab(ev, settle, tab); await settle(500); seen[tab] = await ev(`(() => { const e = document.querySelector('[role=tabpanel]:not([hidden]) .team-tb-filter > .filter-menu-btn'); if (!e || !window.__na.vis(e)) return null; const c = getComputedStyle(e); return { bg: c.backgroundColor, border: c.borderTopColor, color: c.color, weight: c.fontWeight, h: Math.round(e.getBoundingClientRect().height) }; })()`); assert.ok(seen[tab], `${tab} has its filter menu`); if (tab === 'Agents') await shot(`${label}-agents-chip`); }
+                assert.deepEqual(seen.Agents, seen.Goals, `Agents' filter is Goals': ${JSON.stringify(seen)}`);
                 assert.deepEqual(seen.Tasks, seen.Goals, 'and Tasks\'');
             });
             await S.run(`${label}: item 5, Artifacts and Knowledge draw the one empty line (14/400, an optional 12/400 hint, no box)`, async () => {
@@ -61,12 +58,12 @@ const TEAM = `qa-consist-${Date.now() % 100000}`;
             await S.run(`${label}: item 5 (Goals, Tasks), a filter with nothing in it draws the same empty line (14/400, no box)`, async () => {
                 for (const tab of ['Goals', 'Tasks']) {
                     await goTab(ev, settle, tab); await settle(400);
-                    const clicked = await ev(`(() => { const c = [...document.querySelectorAll('[role=tabpanel]:not([hidden]) .goals-chip')].find(x => /\\b0$/.test(x.textContent.trim())); if (!c) return false; c.click(); return true; })()`); // (a phone shows the compact select: the pill is pressed through the DOM)
+                    const clicked = await ev(`(() => { const c = [...document.querySelectorAll('[role=tabpanel]:not([hidden]) .team-tb-filter [role=menuitemcheckbox]')].find(x => x.querySelector('.menu-item-count')?.textContent.trim() === '0'); if (!c) return false; c.click(); return true; })()`); // a choice of the State menu with 0 (task #24554)
                     assert.ok(clicked, `${tab} has a filter with nothing in it`); await settle(400);
                     const e = await ev(`(() => { const p = document.querySelector('[role=tabpanel]:not([hidden]) .empty-state'); if (!p) return null; const c = getComputedStyle(p); return { size: c.fontSize, weight: c.fontWeight, boxed: c.borderTopStyle !== 'none', color: c.color, primary: (() => { const t = document.createElement('i'); t.style.color = 'var(--text-secondary)'; document.body.append(t); const v = getComputedStyle(t).color; t.remove(); return v; })() }; })()`); // the empty line is the secondary colour (UI/UX): never as loud as the rows
                     assert.ok(e, `${tab}: its empty line is there`); assert.deepEqual([e.size, e.weight, e.boxed, e.color], ['14px', '400', false, e.primary], `${tab}: ` + JSON.stringify(e));
                     if (tab === 'Tasks') await shot(`${label}-tasks-empty`);
-                    await ev(`(() => { const c = [...document.querySelectorAll('[role=tabpanel]:not([hidden]) .goals-chip')].find(x => /^All\\b/.test(x.textContent.trim())); if (c) c.click(); return true; })()`);
+                    await ev(`(() => { const c = document.querySelector('[role=tabpanel]:not([hidden]) .team-tb-filter [data-filter=all]'); if (c) c.click(); return true; })()`);
                 }
             });
             await S.run(`${label}: item 2, a back link is the link colour at 13/500 on the team page, in a group's page and in the Jobs page`, async () => {

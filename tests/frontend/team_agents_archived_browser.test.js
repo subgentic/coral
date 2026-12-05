@@ -23,11 +23,11 @@ const TEAM = `qa-archived-${Date.now() % 100000}`;
         await openTeam(ev, waitFor, TEAM); await settle(500);
         await ev(`(() => { const t = window.__tp.tabs().find(x => window.__tp.tabLabel(x) === 'Agents'); t.click(); return true; })()`);
         await waitFor(`[...document.querySelectorAll('.ir-row')].filter(r => r.getClientRects().length).length === 2`, 'the two live agents (an archived one is under its chip, #10369)', 8000);
-        const chips = await ev(`[...document.querySelectorAll('.goals-chip, .team-tb-more option')].map(c => c.textContent.replace(/\\s+/g, ' ').trim()).filter(Boolean)`);
+        const chips = await ev(`[...document.querySelectorAll('#team-panel-agents .team-tb-filter [role=menuitemcheckbox]')].map(c => (c.getAttribute('aria-label') || c.textContent).replace(/\\s+/g, ' ').trim()).filter(Boolean)`);
         assert.ok(chips.some(c => /^Archived\b/.test(c)), 'the Archived chip is there: ' + JSON.stringify(chips));
-        await ev(`(() => { const s = document.querySelector('.team-tb-more'); const o = [...s.options].find(o => /^Archived/.test(o.textContent.trim())); s.value = o.value; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+        await require('./helpers/filter_menu').pickFilter(ev, 'archived', '#team-panel-agents'); // More's Archived is a choice of the State menu (task #24554)
         await waitFor(`[...document.querySelectorAll('.ir-row')].filter(r => r.getClientRects().length).length === 1`, 'the archived agent under its chip', 8000);
-        const r = await ev(`(() => ({ chips: [...document.querySelectorAll('.goals-chip, .team-tb-more option')].map(c => c.textContent.replace(/\\s+/g, ' ').trim()).filter(Boolean), shelved: [...document.querySelectorAll('.ir-row')].filter(x => /Shelved/.test(x.innerText)).map(x => x.innerText.replace(/\\s+/g, ' '))[0] }))()`);
+        const r = await ev(`(() => ({ chips: [...document.querySelectorAll('#team-panel-agents .team-tb-filter [role=menuitemcheckbox]')].map(c => (c.getAttribute('aria-label') || c.textContent).replace(/\\s+/g, ' ').trim()).filter(Boolean), shelved: [...document.querySelectorAll('.ir-row')].filter(x => /Shelved/.test(x.innerText)).map(x => x.innerText.replace(/\\s+/g, ' '))[0] }))()`);
         assert.ok(r.chips.some(c => /^Archived\b/.test(c)) && !r.chips.some(c => /^archived\b/.test(c)), 'the filter chip says Archived: ' + JSON.stringify(r.chips));
         assert.match(r.shelved, /Archived/, 'the archived agent\'s status says Archived: ' + r.shelved);
         assert.doesNotMatch(r.shelved, /Not reported/, 'and not "Not reported": ' + r.shelved);

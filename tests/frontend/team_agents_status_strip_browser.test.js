@@ -1,5 +1,5 @@
 // Team Agents says one word for a working agent and keeps four filter pills (#15830, design guidelines T8 and 4.5): "Working" with the shared status mark (a shape and a word, no blue) for a busy agent and for an
-// idle agent whose task is started (the task number stays in Doing); a strip of All, Working, Has a task and Sleeping; every other state in a More select; the counts add up to All. 1440 and 390, dark and light,
+// idle agent whose task is started (the task number stays in Doing); a strip of All, Working, Has a task and Sleeping; every other state in a More select (one State menu since task #24554: the four, a separator, the rest); the counts add up to All. 1440 and 390, dark and light,
 // 200% text. The board's /status answer is stubbed. Isolated dev server.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -34,8 +34,10 @@ const TEAM = `qa-strip15830-${Date.now() % 100000}`;
                 await waitFor(`[...document.querySelectorAll('#team-panel-agents .ir-row')].filter(r => r.getClientRects().length).length === 8`, at + ': the eight agents', 10000);
                 const ok = (cond, what, extra) => { if (!cond) failures.push(`${at}: ${what} ${JSON.stringify(extra === undefined ? null : extra)}`); };
                 const read = () => ev(`(() => { const p = document.querySelector('#team-panel-agents'); const row = r => { const m = r.querySelector('.chip'); return { name: r.textContent.slice(0, 12), word: m ? m.textContent.trim() : null, state: m ? (m.className.match(/ir-tone-(\\w+)/) || [])[1] : null };};
-                    const vis = [...p.querySelectorAll('.ir-row')].filter(r => r.getClientRects().length), sel = p.querySelector('.team-tb-more'), pills = [...p.querySelectorAll('.team-tb-pills .goals-chip')];
-                    return { rows: vis.map(row), pills: pills.map(c => ({ key: c.dataset.filter, text: c.textContent.replace(/\\s+/g, ' ').trim(), on: c.getAttribute('aria-pressed') })), more: sel ? [...sel.options].map(o => ({ key: o.value, text: o.textContent.trim() })) : [], moreOn: sel ? sel.dataset.on : null, sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()`);
+                    const vis = [...p.querySelectorAll('.ir-row')].filter(r => r.getClientRects().length), menu = p.querySelector('.team-tb-filter [role=menu]'); /* the strip and More are one State menu (task #24554): its first part is the strip, the rest after its separator */
+                    const items = menu ? [...menu.children] : [], cut = items.findIndex(e => e.tagName === 'HR'), item = c => ({ key: c.dataset.filter, text: c.getAttribute('aria-label') || c.textContent.trim(), on: c.getAttribute('aria-checked') });
+                    const pills = (cut < 0 ? items : items.slice(0, cut)).filter(e => e.dataset.filter), more = cut < 0 ? [] : items.slice(cut + 1).filter(e => e.dataset.filter);
+                    return { rows: vis.map(row), pills: pills.map(item), more: more.map(item), moreOn: String(more.some(c => c.getAttribute('aria-checked') === 'true')), sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()`);
                 const d = await read();
                 const words = d.rows.map(r => r.word).sort();
                 ok(JSON.stringify(words) === JSON.stringify(['Has a task', 'Needs input', 'Not reported', 'Not running', 'Sleeping', 'Waiting for work', 'Working', 'Working']), 'one word per state, Working for busy and for a started task', words);
@@ -50,11 +52,11 @@ const TEAM = `qa-strip15830-${Date.now() % 100000}`;
                 const doing = await ev(`[...document.querySelectorAll('#team-panel-agents .ir-row')].find(r => /Worker/.test(r.textContent)).textContent`);
                 ok(/#1/.test(doing), 'the task number is in Doing', doing);
                 if (width === 1440 && !zoom) { // the More select is a real way to a state
-                    await ev(`(() => { const s = document.querySelector('#team-panel-agents .team-tb-more'); s.value = 'available'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+                    await require('./helpers/filter_menu').pickFilter(ev, 'available', '#team-panel-agents');
                     await settle(300);
                     const f = await read();
-                    ok(f.rows.length === 1 && f.rows[0].word === 'Waiting for work' && f.moreOn === 'true' && f.pills.every(p => p.on === 'false'), 'More: Waiting for work shows the one idle agent and no strip pill is pressed', f);
-                    await ev(`document.querySelector('#team-panel-agents .goals-chip[data-filter="all"]').click(); true`); await settle(300);
+                    ok(f.rows.length === 1 && f.rows[0].word === 'Waiting for work' && f.moreOn === 'true' && f.pills.every(p => p.on === 'false') && f.more.find(m => m.key === 'available')?.on === 'true', 'More: Waiting for work shows the one idle agent and no strip pill is pressed', f);
+                    await require('./helpers/filter_menu').pickFilter(ev, 'all', '#team-panel-agents'); await settle(300);
                 }
                 if (['1440 dark', '1440 light', '390 dark'].includes(at)) await shot('team-agents-status-' + at.replace(/ /g, '-'));
             } catch (e) { failures.push(`${at}: ${e.message}`); }
