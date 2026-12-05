@@ -187,7 +187,7 @@ registerGroupSource('history', {
         const rows = matched(g).map(s => ({ ...chatTableRow(s), id: s.session_id }));
         if (!chatTableStates.has(key)) chatTableStates.set(key, DT.tableState());
         return { title: g.label, rows, signature: JSON.stringify(rows), empty: searchMatches ? { line: 'No matching chats.' } : undefined,
-            node: () => DT.dataTable({ label: `${g.label} chats, ${rows.length}`, rows, rowKey: r => r.id, rowName: r => r.title, state: chatTableStates.get(key), sortBar: false,
+            node: () => DT.dataTable({ rowModes: 'item', label: `${g.label} chats, ${rows.length}`, rows, rowKey: r => r.id, rowName: r => r.title, state: chatTableStates.get(key), sortBar: false,
                 open: r => r.action === 'board-open' ? window.selectBoardProject?.(r.data.board) : window.selectHistorySession?.(r.id),
                 columns: [
                     { key: 'chat', label: 'Chat', primary: true, width: 'grow', line: 1, cell: r => { const b = DT.primaryButton(r.title); b.dataset.sessionId = r.id; return b; } },

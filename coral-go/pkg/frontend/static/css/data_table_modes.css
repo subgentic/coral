@@ -1,0 +1,41 @@
+/* Shared row arrangements for the native-table adapter (#24237). Cells are never
+   cloned: interactive values and selection keep their original nodes. */
+.dt-row-modes .ir-native-title > .ir-kind { display: inline-flex; width: 20px; margin-right: 8px; vertical-align: middle; flex: none; }
+.dt-row-modes .ir-native-title .dt-primary { font-weight: var(--fw-strong); }
+.dt-row-modes:not(.dt-mode-normal) .dt-row > td { height: 38px; }
+.dt-row-modes.dt-mode-normal:not(.dt-mail-on) { overflow-x: clip; }
+.dt-row-modes.dt-mode-normal:not(.dt-mail-on) .dt-table,
+.dt-row-modes.dt-mode-normal:not(.dt-mail-on) tbody { display: block; width: 100% !important; min-width: 0 !important; }
+.dt-row-modes.dt-mode-normal:not(.dt-mail-on) :is(thead, colgroup, .cols-hidden-bar) { display: none; }
+.dt-row-modes.dt-mode-normal:not(.dt-mail-on) .dt-row {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px;
+    min-height: 72px; box-sizing: border-box; padding: 12px; border-bottom: 1px solid var(--border);
+}
+.dt-row-modes.dt-mode-normal:not(.dt-mail-on) .dt-row > :is(td.dt-td, td.dt-check) {
+    display: flex; align-items: center; min-width: 0; max-width: 100%; width: auto !important;
+    padding: 0; border: 0; height: auto; white-space: normal; overflow-wrap: anywhere;
+}
+.dt-row-modes.dt-mode-normal:not(.dt-mail-on) .dt-row > .dt-check { order: 0; }
+.dt-row-modes.dt-mode-normal:not(.dt-mail-on) .dt-row::after { content: ''; flex-basis: 100%; order: 3; }
+.dt-row-modes.dt-mode-normal:not(.dt-mail-on) .ir-native-title { flex: 1 1 40%; order: 1; }
+.dt-row-modes.dt-mode-normal:not(.dt-mail-on) .ir-native-title .dt-primary { white-space: normal; text-align: start; }
+.dt-row-modes.dt-mode-normal:not(.dt-mail-on) .ir-native-status { flex: none; order: 2; }
+.dt-row-modes.dt-mode-normal:not(.dt-mail-on) .ir-native-time { flex: none; order: 3; justify-content: end; white-space: nowrap; }
+.dt-row-modes.dt-mode-normal:not(.dt-mail-on) .ir-native-meta { order: 4; flex: 0 1 auto; gap: 6px; font-size: var(--fs-sm); color: var(--text-secondary); }
+.dt-row-modes.dt-mode-normal:not(.dt-mail-on) .ir-native-meta::before { content: attr(data-label) ': '; flex: none; color: var(--text-tertiary); }
+.dt-row-modes.dt-mode-normal:not(.dt-mail-on) .dt-row > .dt-when-off,
+.dt-row-modes.dt-mode-normal:not(.dt-mail-on) .dt-row > .dt-col-unused { display: none; }
+@media (max-width: 767px) {
+    .dt-row-modes.dt-mode-normal:not(.dt-mail-on) .ir-native-title { flex-basis: 60%; }
+    .dt-row-modes.dt-mode-normal:not(.dt-mail-on) .ir-native-status { order: 4; }
+}
+.dt-row-modes:not(.dt-mode-normal) .dt-row > td { box-sizing: border-box; padding-block: 3px; }
+.dt-row-modes:not(.dt-mode-normal) .dt-subtitle { display: none; }
+.dt-row-modes.dt-mode-normal:not(.dt-mail-on) .ir-native-title { flex-wrap: wrap; column-gap: 0; }
+.dt-row-modes.dt-mode-normal:not(.dt-mail-on) .ir-native-title > .dt-subtitle { flex-basis: 100%; margin-left: 28px; white-space: normal; }
+.dt-row-modes .ir-native-status .chip { color: var(--ir-tone, var(--text-secondary)); background: color-mix(in srgb, var(--ir-tone, var(--text-secondary)) 14%, transparent); border-radius: var(--radius-sm); }
+.dt-row-modes .ir-native-status .goal-dot { display: none; }
+.dt-row-modes .ir-native-status .state-word { position: static; width: auto; height: auto; clip-path: none; overflow: visible; }
+.dt-row-modes.dt-mode-normal:not(.dt-mail-on) :is(.dt-group, .dt-story-row, .dt-detail) { display: block; }
+.dt-row-modes.dt-mode-normal:not(.dt-mail-on) :is(.dt-group, .dt-story-row, .dt-detail) > :is(td, th) { display: block; width: 100%; box-sizing: border-box; }
+.dt-row-modes.dt-mode-normal:not(.dt-mail-on) :is(.dt-detail, .dt-story-row)[hidden] { display: none; }

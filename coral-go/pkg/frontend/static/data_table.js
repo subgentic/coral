@@ -204,6 +204,7 @@ export function addDetailRow(tr, node, cls = '') {
 let hiddenSeq = 0;
 export function dataTable(cfg) {
     if (cfg.oneLine) cfg = { ...cfg, fold: 'none', layout: 'fixed', resize: cfg.resize === true };
+    let modeView;
     const st = cfg.state || tableState();
     const columns = cfg.columns, sel = cfg.selectable || null, ctx = cfg.ctx || {};
     const foldKind = cfg.oneLine ? 'none' : cfg.fold || 'column', foldAt = cfg.foldAt || 40;
@@ -288,6 +289,7 @@ export function dataTable(cfg) {
     }
     const cssHides = (c) => (!!c.narrowHide && box.clientWidth <= 64 * remPx()) || (cfg.oneLine && c.dropAt && box.clientWidth <= c.dropAt * remPx()); // data_table.css hides a narrowHide column in a box of 64 rem or less: it has no cell then, so it takes no width (its <col> would shift every width after it onto the wrong column)
     function applyWidths() {
+        if (box.classList.contains('dt-mode-normal')) { colgroup.replaceChildren(); table.style.width = ''; table.style.tableLayout = ''; return; }
         if ((cfg.oneLine || cfg.layout === 'fixed') && cfg.resize !== true) return;
         // A folded (phone) row is laid out by CSS: what the unfolded table left on it goes, or the folded rows keep its pixel width (#11943). A box that is not shown (its dock shut, or a layout that hides it) has no room to size
         // for: the pixel widths of its last layout go too, or a dock opened at a narrower width shows a table as wide as it was before until the next frame (a task row 30 px past the box at 390, #12368).
@@ -614,6 +616,7 @@ export function dataTable(cfg) {
         syncEmptyColumns();
         applyWidths();
         syncSelection(true);
+        modeView?.draw();
     }
 
     function syncSelection(quiet) {
@@ -681,5 +684,6 @@ export function dataTable(cfg) {
     if (typeof ResizeObserver === 'function') new ResizeObserver(syncFold).observe(box);
     mailQuery?.addEventListener?.('change', () => { box.classList.toggle('dt-mail-on', mailOn()); drawBody(); cfg.onModeChange?.(); }); // the window crosses the phone's width: the rows are drawn again in the other form; a list whose selection exists on a phone only (selectable is decided when the spec is drawn) asks its owner to draw the table again
     if (sel) box.addEventListener('keydown', e => { if (e.key === 'Escape' && st.selected.size && !e.defaultPrevented && !e.target.closest('input:not(.check), textarea, [role=menu]')) { e.preventDefault(); clear(); } }); // Escape leaves the selection (#15015); a menu, a field or a dialog keeps its own Escape
+    if (cfg.rowModes) importOnce('./data_table_modes.js').then(m => { modeView = m.mount(box, { columns, kind: cfg.rowModes, layout: syncFold }); });
     return { el: box, bar, selectButton, eligible, selection: () => new Set(st.selected), clear, state: st };
 }
