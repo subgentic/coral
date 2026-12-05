@@ -226,6 +226,14 @@ function seg(label, items, isOn, onToggle, multi) {
     for (const [k, t] of items) { const b = el('button', 'btn', t); b.type = 'button'; b.setAttribute('aria-pressed', String(isOn(k))); b.addEventListener('click', () => onToggle(k)); g.append(b); }
     wrap.append(g); watchScrollCue(g); return wrap;
 }
+/** A phone's measure: one select, beside the Show switch (the approved mock's Cost dropdown at 390, task #24410); the six-button strip did not fit the card. CSS shows it only where the strip is hidden. */
+function measurePick(st, again) {
+    const s = el('select', 'field viz-measure'); s.setAttribute('aria-label', 'Measure');
+    for (const m of METRICS) { const o = el('option', null, m.label); o.value = m.key; s.append(o); }
+    s.value = METRICS.find(m => st.metrics.includes(m.key))?.key || METRICS[0].key;
+    s.addEventListener('change', () => { st.metrics = [s.value]; again(); });
+    return s;
+}
 const joinWords = list => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`);
 
 /** The bold start of the "Totals" line: its mark is drawn, not read ("check mark Totals agree"); the words say it. */
@@ -246,7 +254,7 @@ export function drawPanel(host, view, { tableTotal, redraw, phone, recheck }) {
     const again = () => { drawPanel(host, view, { tableTotal, redraw, phone, recheck }); redraw?.(); };
     const picked = METRICS.filter(x => st.metrics.includes(x.key));
     const tools = el('div', 'viz-tools');
-    tools.append(seg('Metrics', METRICS.map(x => [x.key, x.label]), k => st.metrics.includes(k), k => { st.metrics = st.metrics.includes(k) ? (st.metrics.length > 1 ? st.metrics.filter(x => x !== k) : st.metrics) : [...st.metrics, k]; again(); }, true),
+    tools.append(measurePick(st, again), seg('Metrics', METRICS.map(x => [x.key, x.label]), k => st.metrics.includes(k), k => { st.metrics = st.metrics.includes(k) ? (st.metrics.length > 1 ? st.metrics.filter(x => x !== k) : st.metrics) : [...st.metrics, k]; again(); }, true),
         seg('Show', [['cum', 'Running total'], ['int', wordFor(interval).replace(/^each/, 'Each')]], k => (k === 'cum') === st.cumulative, k => { st.cumulative = k === 'cum'; again(); }));
     const asg = assignLines(st.ranked, st.selected), when = st.cumulative ? 'running total' : wordFor(interval);
     const oneRowMany = picked.length > 1 && asg.lines.length === 1 && !asg.folded.length;

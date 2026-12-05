@@ -350,6 +350,7 @@
 .viz-card-stack { margin: 0 0 12px; position: relative; }
 .viz-hint { margin: 0 0 8px; font-size: var(--fs-base); color: var(--text-muted); }
 .viz-select { max-width: 100%; }
+.viz-measure { display: none; width: auto; min-height: 44px; font: inherit; font-size: var(--fs-md); flex: none; } /* the phone's measure (task #24410): shown with the phone rule below, in place of the Metrics strip */
 .viz-more { margin: 12px 0 0; }
 .viz-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .viz-pick { stroke: var(--text-secondary); stroke-dasharray: 3 3; }
@@ -582,5 +583,5 @@
 .viz-legend-row .viz-legend-item { min-height: 24px; padding: 0; font-size: var(--fs-sm); }
 .viz-legend-row .viz-legend-name { flex: 0 1 auto; }
 .viz-legend-row .viz-legend-value { color: var(--text-primary); font-weight: var(--fw-title); }
-@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) { .viz-card-an > .an-ch { flex-wrap: wrap; } .viz-card-an .an-ch-r { width: 100%; } .viz-card-an .an-ch-r .viz-tools { justify-content: flex-start; } .viz-card-an .an-ch-r .viz-tools .btn-seg > .btn { min-height: 44px; } }
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) { .viz-card-an > .an-ch { flex-wrap: wrap; } .viz-card-an .an-ch-r { width: 100%; justify-content: flex-end; } .viz-card-an .an-ch-r .viz-tools .btn-seg > .btn { min-height: 44px; } .viz-card-an .viz-ctl:has(.viz-multi) { display: none; } .viz-card-an .viz-measure { display: block; } }
  /* the two teams on one line at 390, as the mock */
