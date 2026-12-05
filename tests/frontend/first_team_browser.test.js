@@ -25,12 +25,12 @@ const GREETING = ['Hi, I\'m the Orchestrator of your team. Tell me what you want
             const tag = `${w}px`;
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             // a new install's page state, with the providers this computer "has" answered here; each state loads the page afresh, as the card's first look does
-            const load = async (cli, unseen) => {
+            const load = async (cli, unseen, slow) => {
                 await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await quietLaunchNotice(Page, ev, process.env.CORAL_TEST_URL + '/');
                 await coralReady(ev); await install();
-                await ev(`window.__cli = ${JSON.stringify(cli)}; window.__unseen = ${!!unseen}; window.__posts = []; window.__puts = []; window.__realFetch = window.fetch; window.fetch = (u, o) => { const s = String(u), json = b => Promise.resolve(new Response(JSON.stringify(b), { headers: { 'Content-Type': 'application/json' } }));
+                await ev(`window.__cli = ${JSON.stringify(cli)}; window.__slow = ${JSON.stringify(slow || {})}; window.__unseen = ${!!unseen}; window.__posts = []; window.__puts = []; window.__realFetch = window.fetch; window.fetch = (u, o) => { const s = String(u), json = b => Promise.resolve(new Response(JSON.stringify(b), { headers: { 'Content-Type': 'application/json' } }));
                     const m = s.match(/\\/api\\/system\\/cli-check\\?type=(\\w+)(.*)$/);
-                    if (m) { const c = window.__cli[m[1]]; if (!c) return json({ found: false, supported: false, install_command: m[1] === 'claude' ? 'npm install -g @anthropic-ai/claude-code' : m[1] === 'codex' ? 'npm install -g @openai/codex' : '' }); return json({ found: true, supported: true, ...(m[2].includes('signin=1') ? { signed_in: c !== 'out' } : {}) }); }
+                    if (m) { const c = window.__cli[m[1]]; if (!c) return json({ found: false, supported: false, install_command: m[1] === 'claude' ? 'npm install -g @anthropic-ai/claude-code' : m[1] === 'codex' ? 'npm install -g @openai/codex' : '' }); const ans = json({ found: true, supported: true, ...(m[2].includes('signin=1') ? { signed_in: c !== 'out' } : {}) }); return m[2].includes('signin=1') && window.__slow[m[1]] ? new Promise(r => setTimeout(() => r(ans), window.__slow[m[1]])) : ans; }
                     if (s.includes('/api/system/cli-signin')) { window.__posts.push(s.slice(s.indexOf('/api/'))); return json({ started: true }); }
                     if (s.includes('/api/sessions/launch-team') && window.__fakeLaunch) { window.__posts.push(s.slice(s.indexOf('/api/'))); window.__launched = JSON.parse(o.body); return json({ ok: false, error: 'Stopped here by the test.' }); }
                     if (window.__unseen && s.includes('/api/launch-disclosure/ack')) { window.__posts.push('ack ' + o.body); window.__unseen = false; return json({ ok: true }); }
@@ -72,6 +72,12 @@ const GREETING = ['Hi, I\'m the Orchestrator of your team. Tell me what you want
             const order = await ev(`window.__posts.filter(p => p.startsWith('ack ') || p.includes('launch-team'))`);
             check(order[0] === 'ack {"id":"notice-test"}' && order[1].includes('launch-team') && (await ev(`window.__launched.agents[0].flags.join(' ')`)) === '--permission-mode auto', `${tag}: the ack comes first, then the Auto launch: ` + JSON.stringify(order));
 
+            // task #24509 (beta walk #24473): a slow sign-in check on one provider does not hold the row on "Looking for…": the first ready one shows at once with Launch, the slower one joins the choice when it answers
+            await load({ claude: 'in', codex: 'in' }, false, { codex: 4000 });
+            const early = await ev(`({ text: (${card}).innerText, go: [...(${card}).querySelectorAll('button')].find(b => b.textContent === 'Launch')?.disabled, radios: (${card}).querySelectorAll('[role=radio]').length })`);
+            check(!/Looking for/.test(early.text) && /Claude Code found on this computer/.test(early.text) && early.go === false && early.radios === 0, `${tag}: Claude Code ready shows at once, Codex still answering: ` + JSON.stringify(early));
+            await waitFor(`(${card}).querySelectorAll('[role=radio]').length === 2`, `${tag}: Codex joins the choice when its slow check answers`, 8000);
+            check(await ev(`(${card}).querySelector('[role=radio][aria-checked=true]').textContent`) === 'Claude Code', `${tag}: the choice on screen stays Claude Code when Codex answers later`);
             // two found
             await load({ claude: 'in', codex: 'in' });
             check(/Claude Code and Codex found\./.test(await text()) && !/The team starts on/.test(await text()), `${tag}: two found: ` + await text());

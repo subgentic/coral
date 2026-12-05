@@ -7,6 +7,7 @@ import { importOnce } from './import_once.js';
 import { state } from './state.js';
 import { sessionServer } from './server_base.js';
 import { withTeam } from './team_names.js';
+import { browserLocal } from './safe_storage.js';
 
 export const KIND_NEEDS_INPUT = 'needs_input';
 export const KIND_REPLY = 'finished';
@@ -46,7 +47,18 @@ export function setAttentionTotal(n, oldestMs) {
     }
     total = n;
     paint();
-    if (n > (state.welcomeN || 0) && !document.hidden) importOnce('./alerts_offer.js').then(m => m.offerAlertsAfterLaunch()).catch(() => {}); // the first question is the other moment alerts make sense (#15297): offered once per browser, nothing if already asked, on or blocked
+    if (n > (state.welcomeN || 0) && !document.hidden && !heldForGuide(n)) importOnce('./alerts_offer.js').then(m => m.offerAlertsAfterLaunch()).catch(() => {}); // the first question is the other moment alerts make sense (#15297): offered once per browser, nothing if already asked, on or blocked
+}
+
+/** Right after Launch your first team, the guide is the one item and the alerts strip would push it down (task #24509, beta walk #24473): the offer waits until the guide is handled
+ *  (Needs you empty again after it came) or a second thing waits. first_team.js sets the hold at launch: '1' until the guide arrives, then '2' until Needs you is empty. */
+export const ALERTS_AFTER_GUIDE_KEY = 'coral-alerts-after-guide';
+export function heldForGuide(n) {
+    let hold = null; try { hold = browserLocal.get(ALERTS_AFTER_GUIDE_KEY); } catch { return false; }
+    if (!hold) return false;
+    if (n >= 1 && hold === '1') { try { browserLocal.set(ALERTS_AFTER_GUIDE_KEY, '2'); } catch { /* blocked */ } hold = '2'; }
+    if (n === 0 && hold === '2') { try { browserLocal.remove(ALERTS_AFTER_GUIDE_KEY); } catch { /* blocked */ } return false; }
+    return n <= 1;
 }
 
 /** The person is back: the count goes. */
