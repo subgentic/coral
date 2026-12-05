@@ -17,6 +17,10 @@ function publisherRow(p, card, saved) {
     const row = node('div', '', 'codex-publisher');
     row.append(node('strong', p.name), node('p', `Source: ${p.id}`, 'sv-help'));
     if (p.sources?.length) row.append(node('p', p.sources.join(' · '), 'sv-help'));
+    if (card && p.trusted) {
+        row.append(node('p', 'Trusted for future launches, wakes and restarts. Answer the current review to continue.', 'cni-context-text'));
+        return row;
+    }
     const button = node('button', p.trusted ? `Remove trust for ${p.name}` : `Always trust hooks from ${p.name}`, 'btn');
     button.type = 'button'; button.dataset.publisher = p.id;
     button.addEventListener('click', async () => {
@@ -26,11 +30,9 @@ function publisherRow(p, card, saved) {
             const status = await changePublisher(p.id, !p.trusted);
             if (card) {
                 button.replaceWith(node('p', 'Saved for future launches, wakes and restarts. Answer the current review to continue.', 'cni-context-text'));
-                showToast('Publisher trusted. Answer the current review to continue.');
             } else {
                 saved(status);
                 [...panel.querySelectorAll('button')].find(b => b.dataset.publisher === p.id)?.focus();
-                showToast(p.trusted ? 'Publisher trust removed' : 'Publisher trusted for future Codex starts');
             }
         } catch (e) { button.disabled = false; showToast(e.message, true); }
     });
@@ -41,7 +43,7 @@ function publisherRow(p, card, saved) {
 // Called by the existing lazy card helper. A grant saves only that source;
 // it never presses Codex's Trust all or answers the current prompt.
 export function drawPublisherTrust(card, prompt) {
-    const offers = (prompt?.hook_publishers || []).filter(p => !p.trusted && p.sources?.length);
+    const offers = (prompt?.hook_publishers || []).filter(p => p.sources?.length);
     const sig = JSON.stringify(offers);
     if (card._publisherSig === sig && (!offers.length || card.querySelector('.codex-publishers'))) return;
     card._publisherSig = sig;
