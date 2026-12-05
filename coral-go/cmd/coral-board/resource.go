@@ -61,6 +61,27 @@ func resourceCall(method, path string, body any) ([]byte, int, error) {
 	return apiCallRawAt("/api", method, "/resources"+path, body, 30*time.Second)
 }
 
+// renewLoop renews a run's slot every `every` until ctx ends. A renew that finds the slot taken (409) calls lost with the reply and stops. When ctx has ended no further renew is started: with a renew slower than the
+// tick (a stuck server, cut off at renewCallTimeout) the tick is always ready, and select picks between it and ctx.Done at random, so the run's release waited behind renews started after the run was over (#24375).
+func renewLoop(ctx context.Context, every time.Duration, renew func() (status int, data []byte), lost func(data []byte)) {
+	tick := time.NewTicker(every)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+			if ctx.Err() != nil {
+				return
+			}
+			if status, data := renew(); status == http.StatusConflict {
+				lost(data)
+				return
+			}
+		}
+	}
+}
+
 // renewCallTimeout bounds one renew (task #24259): a run waits for its renewer before it gives the slot back, so a renew that hangs on a stuck server must not hold the release for the usual 30 seconds.
 var renewCallTimeout = 15 * time.Second
 
@@ -533,21 +554,17 @@ func runUnderClaim(name, me, runID string, args []string, leaseUntil, where, mac
 	go func() {
 		defer close(renewed)
 		defer safego.Recover("resource/renew")
-		tick := time.NewTicker(heavyRenewEvery(lease))
-		defer tick.Stop()
-		for {
-			select {
-			case <-runCtx.Done():
-				return
-			case <-tick.C:
-				if data, status, err := renewCall("/"+name+"/renew", map[string]any{"subscriber_id": me}); err == nil && status == http.StatusConflict {
-					lostWhy = lostReason(data)
-					close(lost)
-					cancelRun()
-					return
-				}
+		renewLoop(runCtx, heavyRenewEvery(lease), func() (int, []byte) {
+			data, status, err := renewCall("/"+name+"/renew", map[string]any{"subscriber_id": me})
+			if err != nil { // tried again at the next tick: only a 409 loses the slot
+				return 0, nil
 			}
-		}
+			return status, data
+		}, func(data []byte) {
+			lostWhy = lostReason(data)
+			close(lost)
+			cancelRun()
+		})
 	}()
 	var code int
 	if remote {

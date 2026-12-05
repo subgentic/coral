@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -460,5 +461,46 @@ func TestResourceReleaseOfAQueuedPlaceSaysItWasCancelled(t *testing.T) {
 	out, exited = runResource(t, s, "release", "mac-heavy")
 	if exited || !strings.Contains(out, "Released mac-heavy.") {
 		t.Fatalf("a held slot is released as before: exited=%v out=%q", exited, out)
+	}
+}
+
+// #24375: when the run ends no renew is started any more. A renew slower than the tick (a stuck server, cut off at its timeout) leaves the tick always ready, and select picks it half the time: each of those renews
+// held the release for another timeout (the release waits for the renewer). Run the loop many times, ending the run in the middle of a renew: none may start after the end.
+func TestRenewLoopStartsNoRenewAfterTheRunEnded(t *testing.T) {
+	for i := 0; i < 200; i++ {
+		ctx, cancel := context.WithCancel(context.Background())
+		var mu sync.Mutex
+		var cancelledAt time.Time
+		late := 0
+		inFlight := make(chan struct{}, 1)
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			renewLoop(ctx, time.Millisecond, func() (int, []byte) {
+				mu.Lock()
+				if !cancelledAt.IsZero() {
+					late++
+				}
+				mu.Unlock()
+				select {
+				case inFlight <- struct{}{}:
+				default:
+				}
+				time.Sleep(3 * time.Millisecond) // slower than the tick: the tick is always ready
+				return http.StatusOK, nil
+			}, func([]byte) {})
+		}()
+		<-inFlight // a renew is in flight: the run ends now
+		mu.Lock()
+		cancelledAt = time.Now()
+		mu.Unlock()
+		cancel()
+		<-done
+		mu.Lock()
+		l := late
+		mu.Unlock()
+		if l != 0 {
+			t.Fatalf("round %d: %d renew(s) started after the run ended", i, l)
+		}
 	}
 }
