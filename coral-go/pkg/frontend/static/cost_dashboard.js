@@ -883,7 +883,7 @@ function _renderTaskTable(data) {
 
     const tasks = data.tasks || [];
     _costTaskCache = tasks;
-    const rest = _untaskedRow((data.totals && data.totals.cost_usd) || 0), shown = rest && !Object.values(_colFilters).some(f => f && f.size) ? [...tasks, rest] : tasks; // a filtered table is a part of the tasks: no rest row beside it
+    const rest = _untaskedRow((data.totals && data.totals.cost_usd) || 0), shown = rest && !Object.values(_colFilters).some(f => f && f.size) ? _withRest(tasks, rest) : tasks; // a filtered table is a part of the tasks: no rest row beside it
     const STATUS = { completed: 'Done', in_progress: 'In progress', skipped: 'Skipped' };
     const span = t => { const a = Date.parse(t.claimed_at); if (!Number.isFinite(a)) return -1; const b = t.completed_at ? Date.parse(t.completed_at) : Date.now(); return b - a; };
     const st = _tables.task || (_tables.task = tableState());
@@ -902,6 +902,14 @@ function _renderTaskTable(data) {
         onSort: (key, dir) => { st.sort = { key, dir }; _taskLimit = TASK_PAGE; _refreshTaskTables(); }, // the server sorts all the tasks of the range, not the page (#24405)
         after: () => _taskMore(data),
     });
+}
+
+/** The cost no task carries is one more row: under the cost sort it stands where its cost puts it among the page's rows (the largest cost is first, as it was when the page sorted every task), else at the end. */
+function _withRest(tasks, rest) {
+    const sort = (_tables.task && _tables.task.sort) || { key: 'cost_usd', dir: 'desc' };
+    if (sort.key !== 'cost_usd') return [...tasks, rest];
+    const at = tasks.findIndex(t => (sort.dir === 'asc' ? (t.cost_usd || 0) > rest.cost_usd : (t.cost_usd || 0) < rest.cost_usd));
+    return at < 0 ? [...tasks, rest] : [...tasks.slice(0, at), rest, ...tasks.slice(at)];
 }
 
 /** Under By task: how many of the range's tasks are drawn, and Show more for the next page. */
