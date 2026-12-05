@@ -222,6 +222,7 @@ var routeTable = cat(
 		"/api/teams/detail/{name}/daily-knowledge", // the team's daily knowledge: the switch, the last run, the waiting candidate with its diff (#13928)
 		"/api/token-usage", "/api/token-usage/summary", "/api/token-usage/timeseries",
 		"/api/token-usage/by-team", "/api/token-usage/by-branch", "/api/token-usage/session/{id}/turns", "/api/token-usage/turns",
+		"/api/analytics/task-costs", // the Analytics By task and By goal tables: one page of a range's tasks, the same names and costs /api/board/tasks gives (#24405)
 		"/api/goals/metrics", "/api/call-metrics/summary",
 		"/api/tags", "/api/folder-tags", "/api/folder-tags/{name}", "/api/pinned-folders",
 		// The Operator's saved messages (#4510): his own bookmarks, snippets redacted when saved.

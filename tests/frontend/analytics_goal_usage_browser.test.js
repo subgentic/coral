@@ -2,6 +2,7 @@
 const assert = require('node:assert/strict');
 const {connect} = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
+const { TASK_COSTS_STUB } = require('./helpers/task_costs_stub'); // the server's task-costs page, for the stubbed fetch (#24405)
 (async()=>{
  const {client,Page,Emulation,ev,waitFor,PRELOAD,install}=await connect();
  const shot=require('./helpers/scene_shots')(Page);
@@ -9,17 +10,24 @@ const BASE = require('./test_base').BASE;
   await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
   await Emulation.setDeviceMetricsOverride({width:1024,height:768,deviceScaleFactor:1,mobile:false});
   await Page.navigate({url:BASE});await Page.loadEventFired();await install();await require('./helpers/wait').coralReady(ev);
-  await ev(`(()=>{const real=window.fetch.bind(window),json=d=>Promise.resolve(new Response(JSON.stringify(d),{headers:{'Content-Type':'application/json'}}));const today=new Date().toISOString().slice(0,10);window.__pages=[];window.fetch=(u,o)=>{const url=new URL(String(u),location.href);if(url.pathname==='/api/board/tasks'){window.__pages.push(url.search);const start=url.searchParams.has('cursor')?100:0;return json({tasks:Array.from({length:start?1:100},(_,i)=>({id:start+i+1,board_id:'team',title:'Task '+(start+i+1),status:'completed',assigned_to:'Dev',priority:'medium',claimed_at:today+'T01:00:00Z',completed_at:today+'T02:00:00Z',cost_usd:start?0:1,input_tokens:50,output_tokens:20,cache_read_tokens:10,cache_write_tokens:5,goal_id:1,goal_title:'Goal A'})),...(start?{}:{next_cursor:'next-page'})});}if(url.pathname==='/api/token-usage/summary')return json({totals:{cost_usd:105,num_requests:10},by_model:[],by_agent_type:[],by_thinking:[],by_agent:[]});if(url.pathname==='/api/token-usage/timeseries'){const series=[{key:'a',label:'Goal A',cost_usd:60,num_requests:6,task_ids:[1,2]},{key:'b',label:'Goal B',cost_usd:40,num_requests:3,task_ids:[3]},{key:'untasked',label:'Not on a task',cost_usd:5,num_requests:1}];return json({buckets:[{bucket:today+'T00:00:00Z',cost_usd:105,num_requests:10,series}]});}return real(u,o);};return true;})()`);
+  await ev(TASK_COSTS_STUB);
+  await ev(`(()=>{const real=window.fetch.bind(window),json=d=>Promise.resolve(new Response(JSON.stringify(d),{headers:{'Content-Type':'application/json'}}));const today=new Date().toISOString().slice(0,10);window.__pages=[];window.__tasks=Array.from({length:101},(_,i)=>({id:i+1,board_id:'team',title:'Task '+(i+1),status:'completed',assigned_to:'Dev',priority:'medium',claimed_at:today+'T01:00:00Z',completed_at:today+'T02:00:00Z',cost_usd:i<100?1:0,input_tokens:50,output_tokens:20,cache_read_tokens:10,cache_write_tokens:5,goal_id:1,goal_title:'Goal A'}));window.fetch=(u,o)=>{const url=new URL(String(u),location.href);if(url.pathname==='/api/analytics/task-costs'){window.__pages.push(url.search);return json(window.__taskCostsReply(window.__tasks,url.href));}if(url.pathname==='/api/token-usage/summary')return json({totals:{cost_usd:105,num_requests:10},by_model:[],by_agent_type:[],by_thinking:[],by_agent:[]});if(url.pathname==='/api/token-usage/timeseries'){const series=[{key:'a',label:'Goal A',cost_usd:60,num_requests:6,task_ids:[1,2]},{key:'b',label:'Goal B',cost_usd:40,num_requests:3,task_ids:[3]},{key:'untasked',label:'Not on a task',cost_usd:5,num_requests:1}];return json({buckets:[{bucket:today+'T00:00:00Z',cost_usd:105,num_requests:10,series}]});}return real(u,o);};return true;})()`);
   await ev(`window.switchNavTab('tokens');true`);
   const open=key=>ev(`import((window.__coralStatic||'/static/')+'analytics_views.js').then(m=>m.selectView('${key}')).then(()=>true)`);
   await open('task');
+  await waitFor(`document.querySelectorAll('#cost-by-task tbody tr[data-key]').length===51`,'one page of 50 tasks plus unassigned spend',15000);
+  assert.equal(await ev(`document.querySelector('#cost-by-task .cost-task-more .cost-note').textContent`),'Showing 50 of 101 tasks','the table says it shows a page');
+  assert.ok(await ev(`window.__pages.every(p=>p.includes('limit=50'))`),'a first read asks for 50');
+  await ev(`document.querySelector('#cost-by-task .cost-task-more button').click();true`);
+  await waitFor(`document.querySelectorAll('#cost-by-task tbody tr[data-key]').length===101`,'Show more adds a page',15000);
+  await ev(`document.querySelector('#cost-by-task .cost-task-more button').click();true`);
   await waitFor(`document.querySelectorAll('#cost-by-task tbody tr[data-key]').length===102`,'101 tasks plus unassigned spend',15000);
-  assert.ok(await ev(`window.__pages.some(p=>p.includes('cursor=next-page'))`));
-  assert.ok(await ev(`[...document.querySelectorAll('#cost-by-task tbody tr')].some(r=>r.textContent.includes('Task 101'))`),'zero-cost task on second page is present');
+  assert.ok(await ev(`[...document.querySelectorAll('#cost-by-task tbody tr')].some(r=>r.textContent.includes('Task 101'))`),'the zero-cost last task is present');
+  assert.equal(await ev(`!!document.querySelector('#cost-by-task .cost-task-more button')`),false,'no Show more once every task is drawn');
   const pagesBeforePoll = await ev('window.__pages.length');
   await ev(`import((window.__coralStatic||'/static/')+'cost_dashboard.js').then(m=>m._refreshCostDashboard()).then(()=>true)`);
-  assert.equal(await ev('window.__pages.length') - pagesBeforePoll, 1, 'automatic refresh reads only one task page');
-  assert.equal(await ev(`document.querySelectorAll('#cost-by-task tbody tr[data-key]').length`), 102, 'cached older tasks remain visible');
+  assert.equal(await ev('window.__pages.length') - pagesBeforePoll, 1, 'automatic refresh reads one task page');
+  assert.equal(await ev(`document.querySelectorAll('#cost-by-task tbody tr[data-key]').length`), 102, 'the rows drawn stay drawn');
   for(const width of [1024,1440]){
    await Emulation.setDeviceMetricsOverride({width,height:900,deviceScaleFactor:1,mobile:false});
    await waitFor(`(()=>{const c=document.querySelector('#cost-by-task th[data-key="cost_usd"]');return c&&c.getBoundingClientRect().width>0&&getComputedStyle(c).display!=='none'})()`,'Cost visible at '+width,8000);

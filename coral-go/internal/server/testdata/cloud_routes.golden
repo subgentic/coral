@@ -78,6 +78,7 @@ GET /api/analytics/efficiency launch
 GET /api/analytics/inbox-vs-chat launch
 GET /api/analytics/limit-waits never
 GET /api/analytics/resource-queue launch
+GET /api/analytics/task-costs view
 GET /api/analytics/tasks launch
 GET /api/analytics/waste never
 GET /api/artifacts view

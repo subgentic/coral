@@ -287,6 +287,7 @@ c GET /api/themes/{name}
 b GET /api/upload/{name}
 b GET /api/token-usage
 b GET /api/token-usage/by-branch
+b GET /api/analytics/task-costs
 c GET /api/token-usage/by-team
 c GET /api/token-usage/session/{sessionID}/turns
 c GET /api/token-usage/summary
