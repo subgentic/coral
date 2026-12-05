@@ -462,28 +462,8 @@
 @media (min-width: 601px) { .cost-header-left { flex: 1 1 12rem; min-width: 0; } .cost-range-line { min-height: 2lh; align-content: flex-start; } }
 
 /* ── The Analytics layout (task #24410, the Operator's approved mock of task #24403): one frame on every tab, number tiles of one size, every section a card with one header, two columns at 1280 ── */
-/* The info icon: a 16 px "i" after the title it explains, a 24 px button (44 px on a phone or a touch screen, without moving the title); it opens the one modal (analytics_info.js). */
-.ainfo-btn { margin: -4px 0; color: var(--text-muted); vertical-align: middle; } /* the look is .btn-icon.btn-xs.btn-quiet's: a muted (i) that does not make its title's line taller */
-.ainfo-btn:hover { color: var(--text-primary); }
+/* The info icon and its modal are in info_modal.css (analytics_info.js loads it; task #24527 uses them on Skills too). */
 .cost-view-info { display: inline-flex; } /* the (i) beside the title: a box its own height, centred on the title by the row (an inline box sat 2 px low) */
-.ainfo-btn svg { display: block; }
-/* The one modal: its heading is the thing explained, the page's own words under it, a short list of terms where there are several; from the bottom, full width, on a phone */
-.ainfo-modal .ainfo { gap: 0; } /* the width is .dlg-confirm's */
-.ainfo-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
-.ainfo-head h3 { margin: 0; font-size: var(--fs-lg); font-weight: var(--fw-strong); }
-.ainfo-x { flex: none; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-md, 6px); background: transparent; color: var(--text-muted); font-size: var(--fs-lg); line-height: 1; cursor: pointer; }
-.ainfo-x:hover { color: var(--text-primary); }
-.ainfo-body p { margin: 0 0 8px; font-size: var(--fs-md); line-height: var(--lh-body); color: var(--text-primary); }
-.ainfo-body dl { margin: 0 0 8px; }
-.ainfo-body dt { margin-top: 8px; font-weight: var(--fw-strong); }
-.ainfo-body dd { margin: 0; line-height: var(--lh-body); }
-.ainfo-foot { display: flex; justify-content: flex-end; margin-top: 10px; }
-@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
-    .ainfo-modal { align-items: flex-end; }
-    .ainfo-modal .ainfo { width: 100%; max-width: none; border-radius: var(--radius-xl) var(--radius-xl) 0 0; padding: 18px 16px 20px; }
-    .ainfo-x { width: 44px; height: 44px; }
-    .ainfo-foot .btn { width: 100%; justify-content: center; min-height: 44px; }
-}
 
 /* Number tiles: label (and its icon), value, one line of data under it; no caption. 86 px high at the base text size (104 px on a phone, where a label may take two lines), in rem so 200% text is not cut, so nothing moves when numbers arrive. Up to six share
    one row; with seven the lead tile is twice as wide (four columns, two rows). */

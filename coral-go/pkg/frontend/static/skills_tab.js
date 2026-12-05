@@ -15,10 +15,15 @@ const { latestSkillRows, skillVersions } = await importOnce('./skill_versions.js
 const { machineChoices, machineLabel, machineOnline, machineInventoryPending } = await importOnce('./analytics_machine.js'); // the Computer picker, as the Queue has it (#19627)
 const DT = await importOnce('./data_table.js');
 const PH = await importOnce('./page_header.js'); // the shared page header: title and count, the Primary at the far right (#15838, guidelines 4.2)
+const I = await importOnce('./analytics_info.js'); // the page's intro behind an (i) after its title, as Analytics has it (task #24527)
 const VL = await importOnce('./view_list.js'); // the folders in the sidebar (and a phone's strip), as Automations and the Inbox have them (#12997)
 await loadStyles('skills.css');
 
 const { el } = DT;
+/** What the Skills page is and how a skill gets here: behind the (i) after the title, the Operator 12-05 (task #24527: "put this text behind an info icon"). The words are unchanged. */
+export const INTRO = ['Skills are reusable instructions that help an agent do a particular job, such as reviewing code or writing release notes. A skill an agent publishes waits here until you approve it; one you import is approved at once.',
+    'Ask an agent to write a skill for a task you repeat, or download one from a source you trust. Import its .zip or SKILL.md file here, read it, then choose Use in a team.'];
+I.addInfo('Skills', INTRO);
 const STATUS = { pending: ['Pending approval', 'goal-state-task-active'], approved: ['Approved', ''], rejected: ['Rejected', 'team-state-bad'] }; // the tones the other lists pass to chip()
 const FILTERS = [['', 'All'], ['pending', 'Pending approval'], ['approved', 'Approved'], ['rejected', 'Rejected']];
 const tableState = DT.tableState();
@@ -147,13 +152,11 @@ function drawList() {
     const importBtn = button('btn btn-primary team-tb-action', 'Import', () => input.click());
     importBtn.title = 'Import a skill: a .zip or a SKILL.md file'; importBtn.setAttribute('aria-label', 'Import a skill (a .zip or a SKILL.md file)');
     const folderHead = el('div', 'inbox-folder-head'); folderHead.append(title, count);
+    if (!cloud()) { const info = el('span', 'page-info'); info.append(I.infoButton('Skills')); folderHead.append(info); } // the intro, behind the icon (task #24527); a linked computer's list is read only and says so on the page
     head.append(folderHead, ...(picker ? [picker] : []), sel, ...(cloud() ? [] : [importBtn, input]));
     PH.pageHeader(head, { idp: 'skills' });
     page.append(head);
-    const approval = 'Skills are reusable instructions that help an agent do a particular job, such as reviewing code or writing release notes. A skill an agent publishes waits here until you approve it; one you import is approved at once.';
-    if (cloud()) { if (computer()) page.append(el('p', 'skills-note', `This is ${computer() === 'local' ? 'this computer' : machineLabel(computer())}'s list, read only. Import, approve and remove a skill in that computer's own Coral.`)); }
-    else if (!loadError) page.append(el('p', 'skills-note', approval)); // the description is for an empty list; the approval rule stays under the header with skills listed (#16211)
-    if (!cloud()) page.append(el('p', 'skills-note skills-get-started', 'Ask an agent to write a skill for a task you repeat, or download one from a source you trust. Import its .zip or SKILL.md file here, read it, then choose Use in a team.'));
+    if (cloud() && computer()) page.append(el('p', 'skills-note', `This is ${computer() === 'local' ? 'this computer' : machineLabel(computer())}'s list, read only. Import, approve and remove a skill in that computer's own Coral.`));
     if (loadError) { const p = el('p', 'skills-error', loadError); p.setAttribute('role', 'alert'); page.append(p); return page; }
     const columns = [
         { key: 'name', label: 'Name', primary: true, width: 'grow', min: 32, sort: true, sortValue: r => r.name.toLowerCase(), line: 1, cell: r => r.name },

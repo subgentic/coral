@@ -16,6 +16,7 @@ const { machineChoices, machineLabel, machineOnline } = await importOnce('./anal
 const V = await importOnce('./analytics_viz.js');
 await loadStyles('queue_tab.css'); // the page's rules load with the tab, not at start (#18093: it had none)
 const { el } = V;
+const I = await importOnce('./analytics_info.js'); // a view's caption behind an (i) after its title, as Analytics has it (task #24527)
 const AQV = await importOnce('./analytics_queue.js'); // the Spread panel's words are the Analytics view's (task #24213)
 
 let view = 'resources', drawnView = '';
@@ -81,8 +82,9 @@ export function drawQueueTab() {
     const id = current(); if (id !== AQ.queueMachine()) AQ.setQueueMachine(id);
     const parts = [];
     if (isPhoneLayout()) parts.push(VL.build({ id: 'queue-views-page', label: 'Queue views', ...navSpec(AQ.queueItems()), onPick: pickView, tabs: true })); // a phone has no sidebar: the views are a strip at the top of the page, which names the view
-    const title = el('h2', 'queue-tab-title', QUEUES.find(q => q.key === view).label);
-    if (view === 'spread') title.id = 'queue-spread-h';
+    const label = QUEUES.find(q => q.key === view).label;
+    const title = view === 'spread' ? I.titled('h2', 'queue-tab-title', label, 'Spread across computers') : el('h2', 'queue-tab-title', label); // Spread's caption is behind its (i), the words Analytics has for the same panel (task #24527)
+    if (view === 'spread') title.querySelector('span').id = 'queue-spread-h'; // the section is named by the words, not by the icon's name
     parts.push(title);
     if (choices().length > 1) {
         const bar = el('div', 'queue-tab-bar');
@@ -107,7 +109,7 @@ export function drawQueueTab() {
         sec.setAttribute('aria-labelledby', 'queue-spread-h');
         const lines = el('ul', 'queue-spread-lines');
         for (const l of sm.lines) lines.append(el('li', l.ok ? 'queue-spread-met' : 'queue-spread-not', (l.ok ? 'Met: ' : 'Not met: ') + l.text));
-        sec.append(el('p', 'queue-tab-note', 'The last 4 hours: each computer’s slots held now and its runs.'), V.plainTable(['Computer', 'Slots held now', 'Runs, 4 h', 'Test commands'], sm.rows, { right: [1, 2], label: 'Spread across computers' }), lines);
+        sec.append(V.plainTable(['Computer', 'Slots held now', 'Runs, 4 h', 'Test commands'], sm.rows, { right: [1, 2], label: 'Spread across computers' }), lines);
         parts.push(sec);
     }
     if (view === 'spread' && (!sm || !sm.rows.length)) parts.push(emptyState(id === 'local' ? (sm ? 'No computers in this report' : 'No spread report is available') : `Open ${machineLabel(id)}’s Coral to see its spread across computers.`));

@@ -1,10 +1,12 @@
 /* The Analytics page's info icons and their one modal (task #24410, the Operator's approved mock of task #24403): every explanation, help line and caption the page used to print is a small (i)
  * button after the title it explains, and the button opens ONE shared modal with that text. Text that is data (a count, a date, a comparison) stays on the page; text that says what a number means is
  * here, in one list keyed by the title it explains. The modal is a page dialog (modal_chrome.js registerDialog): role="dialog", aria-modal, named by its heading, focus moves in and stays in it,
- * Escape, the X or Close shut it and focus goes back to the icon. On a phone it comes up from the bottom (cost_dashboard.css). Lazy: the Analytics modules load it.
+ * Escape, the X or Close shut it and focus goes back to the icon. On a phone it comes up from the bottom (info_modal.css, which this module loads; task #24527 moved it out of cost_dashboard.css so Skills and Queue use it too). Lazy: the Analytics modules load it.
  * Everything is built with the DOM and textContent. */
 import { el } from './dom_el.js';
 import { registerDialog } from './modal_chrome.js';
+import { loadStyles } from './lazy_styles.js';
+await loadStyles('info_modal.css'); // the icon and the modal's rules, wherever they are used (task #24527)
 
 const SVG = 'http://www.w3.org/2000/svg';
 const T = (term, text) => ({ term, text }); // a term of a short list in the modal
@@ -106,6 +108,9 @@ export const INFO = {
     'Agent tool calls': ['The calls that failed are drawn on top, in the error colour.'],
     'Agent cache hit': ['The share of the input read from the cache; a drop is a cold start or an edited prompt.'],
 };
+
+/** A page's own explanation behind its title's icon (task #24527: the Skills page's intro), kept with the page that says it. */
+export function addInfo(key, parts) { INFO[key] = parts; }
 
 let seq = 0;
 /** The info icon: a 16 px "i" in a circle after a title, a real button named "About <title>" that opens the modal (24 px target, 44 px on a phone). `key` picks the text when it is not the title's own. */

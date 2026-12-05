@@ -30,8 +30,9 @@ const ROWS = [mk('1', 'release-notes', 'operator'), mk('4', 'working-in-a-coral-
             return true; })()`);
         await ev(`(async () => {const S=window.__coralStatic||'/static/';const {state}=await import(S+'state.js');state.liveSessions=[{session_id:'skill-agent',agent_type:'claude',display_name:'Kaisa',name:'claude-skill-agent',board_project:'b-test'}];(await import(S+'server_base.js')).noteBoardLabel('local','b-test','Release team');window.switchNavTab('skills');return true})()`);
         await waitFor(`document.querySelectorAll('#skills-view tr.dt-row').length === 3`, 'three skills in the table', 8000);
-        assert.ok(await ev(`document.querySelector('#skills-view').textContent.includes('reusable instructions')`), 'skills explain their benefit in plain language');
-        assert.ok(await ev(`document.querySelector('#skills-view').textContent.includes('Ask an agent to write')`), 'adding a skill gives a concrete creation path');
+        const about = await ev(`(()=>{const b=document.querySelector('#skills-view .page-header .ainfo-btn');if(!b||!b.getClientRects().length)return '';b.click();const m=document.querySelector('.ainfo-modal');const t=m?m.querySelector('.ainfo-body').textContent:'';m?.querySelector('.ainfo-x')?.click();return t;})()`); // behind the (i) after the title since task #24527 (the Operator: "put this text behind an info icon")
+        assert.ok(about.includes('reusable instructions'), 'skills explain their benefit in plain language, behind the (i)');
+        assert.ok(about.includes('Ask an agent to write'), 'adding a skill gives a concrete creation path, behind the (i)');
         assert.match(await ev(`document.querySelector('#skills-view tbody').textContent`), /Release team.*Kaisa/, 'Used by names the team and agent');
         const by = await ev(`Array.from(document.querySelectorAll('#skills-view tr.dt-row')).map(r => [r.dataset.key, r.innerText])`);
         assert.match(by.find(([k]) => k === ROWS[1].id)[1], /Coral \(example\)/, 'the example is published by Coral (example): ' + JSON.stringify(by));
