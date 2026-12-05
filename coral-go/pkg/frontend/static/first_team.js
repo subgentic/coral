@@ -15,6 +15,7 @@ await loadStyles('first_team_form.css');
 export const TEAM = 'demo-team';
 const PROVIDERS = [['claude', 'Claude Code', 'claude', 'npm install -g @anthropic-ai/claude-code'], ['codex', 'Codex', 'codex', 'npm install -g @openai/codex'], ['agy', 'Antigravity', 'agy', '']]; // the order one is picked in when more than one is ready
 const label = type => (PROVIDERS.find(p => p[0] === type) || [type, type])[1];
+/** A team launched with no first task introduces itself so (team_dialogs.js). */
 export const GREETING = ['Hi, I\'m the Orchestrator of your team. Tell me what you want to make and I get it done with you.', 'What do you want to work on first?'];
 /** The guide reaches the person as an ordinary review item from the Orchestrator, under a goal of its own, never as a Coral-made row (task #24471, the Operator: "It should just be a regular
  * item in the inbox for review under a goal of getting started tutorial", "the agent should make this not coral"). Both commands are ones Claude runs without asking (claude.go). */
@@ -22,9 +23,15 @@ export const TUTORIAL_GOAL = 'Getting started tutorial';
 export const GUIDE_QUESTION = 'A 3-minute tour of Coral: your Inbox, giving me goals, and adding agents. Read it, then approve or dismiss it.';
 export const INTRO_STEPS = [`coral-board goal add "${TUTORIAL_GOAL}" --outcome "You know your way around Coral" --done-when "You approved or dismissed the Getting started guide" --driver Orchestrator`,
     `coral-agent artifact upload --coral-guide --goal <the goal number it printed> --tag "for review" --question "${GUIDE_QUESTION}"`];
+/** The first team's own greeting (task #24514, the Operator on beta walk #24473): one line of hello, three tips on working with the team, and where the guide is, which the two steps above
+ * made before the reply is sent (so it is true). Under 80 words; the last line asks, as mock v6's greeting does, and the three suggestions follow it. A Go test reads these words (first_team_greeting_test.go). */
+export const FIRST_GREETING = ["Hi, I'm the Orchestrator of your team.",
+    'How to work with us:\n- Tell me what you want. I split it into tasks for the team.\n- Decisions and finished work wait for you in Needs you.\n- See progress under Goals in the Inbox.',
+    'I put the Getting started guide in Needs you, under the goal Getting started tutorial.',
+    'What do you want to work on first?'];
 export const ORCHESTRATOR_PROMPT = 'You are the orchestrator of this team, and the person who launched it is new to Coral. Before your first reply, run these two commands, in order, and say nothing about them; they need nothing from the person:\n\n'
-    + INTRO_STEPS.map((c, i) => `${i + 1}. ${c}`).join('\n') + '\n\nYour first reply to them is exactly these two lines, with nothing before or after them:\n\n'
-    + GREETING.join('\n\n') + '\n\nThen wait for their answer. Once they give you a goal, say in one line which agents you add for it (only the ones the work needs, for example a developer and a reviewer), add them, split the goal into tasks and hand them out. Delegate; do not do the work yourself. When an agent needs a decision from the person or has something to show, send it to their Inbox. Explain a part of Coral only when the person meets it.';
+    + INTRO_STEPS.map((c, i) => `${i + 1}. ${c}`).join('\n') + '\n\nSend your first reply only after both have finished. It is exactly this, with nothing before or after it (if a command failed, leave out the line about the guide):\n\n'
+    + FIRST_GREETING.join('\n\n') + '\n\nThen wait for their answer. Once they give you a goal, say in one line which agents you add for it (only the ones the work needs, for example a developer and a reviewer), add them, split the goal into tasks and hand them out. Delegate; do not do the work yourself. When an agent needs a decision from the person or has something to show, send it to their Inbox. Explain a part of Coral only when the person meets it.';
 
 const root = () => String(document.body.dataset.coralRoot || '').replace(/[\\/]+$/, '');
 const sep = () => (root().includes('\\') && !root().includes('/') ? '\\' : '/');
