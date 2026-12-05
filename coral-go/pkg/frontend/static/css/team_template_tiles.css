@@ -160,3 +160,5 @@
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
     #launch-modal .modal-content.launch-wizard-content.launch-team-content:has(#launch-step-team[data-stage="team"]) { width: 100vw !important; max-width: none !important; height: min(520px, 100dvh); align-self: flex-end; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
 }
+
+.team-where-browse { display: inline-flex; align-items: center; gap: 6px; } /* the folder icon beside Browse… (mock v4) */

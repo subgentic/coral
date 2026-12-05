@@ -65,7 +65,7 @@ export function renderWhere(slot) {
     const fs = el('fieldset', 'team-where'); fs.id = 'team-where';
     fs.append(el('legend', 'team-where-legend', 'Where does this team work?'));
     const row = el('div', 'team-where-field'), path = el('span', 'team-where-path', '…'); path.id = 'team-where-path';
-    const browse = document.getElementById('btn-browse-team') || el('button', 'btn'); browse.textContent = 'Browse…'; browse.classList.remove('sv-live-wide'); browse.classList.add('team-where-browse');
+    const browse = document.getElementById('btn-browse-team') || el('button', 'btn'); browse.textContent = 'Browse…'; browse.insertAdjacentHTML('afterbegin', FOLDER_ICON); browse.classList.remove('sv-live-wide'); browse.classList.add('team-where-browse');
     row.append(path, browse);
     const hint = el('p', 'team-where-hint'); hint.id = 'team-where-hint';
     const line = el('span'); line.id = 'team-where-line';
@@ -128,6 +128,7 @@ function cancelBrowse(panel) {
 }
 
 /** The folder list as its own window (mock v4): a title bar, a toolbar (Up, the path as ~ > Projects > notes, Filter folders), Recent and Places at the side, the folders beside them, then the chosen folder, Cancel and Use this folder. The list itself is browser.js's. */
+const FOLDER_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 014.5 5H9l2 2.5h8.5A1.5 1.5 0 0121 9v8.5a1.5 1.5 0 01-1.5 1.5h-15A1.5 1.5 0 013 17.5z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
 const UP_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 19V6m0 0l-5 5m5-5l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 function browseWindow(panel, typed) {
     const modalContent = () => document.querySelector('#launch-modal .modal-content') || document.getElementById('launch-modal');
