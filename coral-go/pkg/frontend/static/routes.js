@@ -14,7 +14,7 @@
      /workflows[/<id>[/runs/<run>]]       { view: 'workflows', id, run }
      /automations[/<folder>[/<id>[/runs/<run>]]]  { view: 'automations', folder, id, run }: Workflows and Jobs as one screen (Goal #74); <folder> is one of AUTOMATION_FOLDERS, <id> a job or a workflow, <run> a workflow's run
      /analytics[/<page>]                  { view: 'analytics', sub }: <page> is one of ANALYTICS_PAGES (none = Overview, #8606)
-     /queue                               { view: 'queue' }: the resource queue of this computer or a linked one (#16030)
+     /queue[?<query>]                     { view: 'queue', query? }: the resource queue of this computer or a linked one (#16030)
      /jobs, /docs[/<name>], /servers[/<id>]
 
    A remote object's server is the RAW segment "@<server>". A name that starts with "@" is written
@@ -183,7 +183,7 @@ export function parse(pathname, search = '') {
             return ANALYTICS_PAGES.includes(rest[0]) ? { view: 'analytics', sub: rest[0] } : null;
         }
         case 'queue':
-            return rest.length ? null : { view: 'queue' };
+            return rest.length ? null : { view: 'queue', ...(search ? { query: search } : {}) };
         case 'docs': {
             if (!rest.length) return { view: 'docs' };
             return rest.length === 1 && DOC_RE.test(rest[0]) ? { view: 'docs', id: rest[0] } : null;
@@ -271,7 +271,7 @@ export function build(r) {
             return INBOX_FOLDER_RE.test(String(r.folder)) ? `/inbox/${String(r.folder).startsWith('chats') ? 'chats/' + (r.folder === 'chats' ? 'all' : r.folder.slice(6)) : r.folder}${r.id && String(r.folder).startsWith('chats') ? '/' + srvSeg(r.server) + seg(r.id) : ''}` : '/';
         case 'reef': return '/reef';
         case 'queue':
-            return '/queue';
+            return '/queue' + (r.query || '');
         case 'workflows':
             return r.id ? `/workflows/${r.id}${r.run ? '/runs/' + r.run : ''}` : '/workflows';
         case 'jobs':
