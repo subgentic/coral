@@ -219,8 +219,8 @@ export async function loadSettings() {
     return theme;
 }
 
-/** No theme stored: Dark (#23847). */
-export function defaultThemeChoice() { return "dark"; }
+/** No theme stored: this browser's own choice (theme_init.js starts the page on it), else Dark (#23847). The Settings list shows it, never Dark over a light page (task #24582). */
+export function defaultThemeChoice() { const t = browserLocal.get("coral-theme"); return t == "light" || t == "system" ? t : "dark"; }
 
 /** Apply a theme to the document */
 export function applyTheme(theme, { remember = true } = {}) {
@@ -234,7 +234,7 @@ export function applyTheme(theme, { remember = true } = {}) {
     root.setAttribute("data-theme", resolved);
 
     // Store the *preference* (dark/light/system) so other pages can read it: only when the person chose it (the settings dialog), never when a page load applies what a hub says (#6087)
-    if (remember) { try { browserLocal.set("coral-theme", theme); } catch (_) {} }
+    if (remember) browserLocal.set("coral-theme", theme);
 
     // Update xterm.js terminal colors to match
     updateTerminalTheme();
@@ -297,6 +297,5 @@ export async function applyCustomThemeByName(name, { remember = true } = {}) {
 
 // Listen for OS theme changes when in "system" mode
 window.matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => {
-    const own = browserLocal.get("coral-theme");
-    if (((state.settings && state.settings.theme) || own) === "system") applyTheme("system", { remember: false });
+    if (((state.settings && state.settings.theme) || defaultThemeChoice()) === "system") applyTheme("system", { remember: false });
 });
