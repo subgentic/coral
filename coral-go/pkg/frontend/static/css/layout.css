@@ -829,6 +829,8 @@ body.hub-no-machine [data-on-click="launch-show"], body.hub-no-machine .sidebar-
 .empty-state-line, .goals-note.empty-state-line, .welcome p.empty-state-line { margin: 0; font-size: var(--fs-lg); font-weight: var(--fw-regular); line-height: var(--lh-body); color: var(--text-secondary); } /* the line is the secondary colour: an empty message is never as loud as the rows on the other screens */
 .empty-state-hint, .welcome p.empty-state-hint { margin: 0; font-size: var(--fs-base); font-weight: var(--fw-regular); line-height: var(--lh-ui); color: var(--text-muted); }
 .empty-state-action { margin-top: var(--space-sm); }
+/* The card form of the one empty state (task #24555): a list that has nothing in it at all says so in Needs you's card (needs_rows_compact.css, #19833): a bordered raised box, an icon tile over a strong line and its hint, centred.
+ * A list that is loading, or that a search or a filter emptied, keeps the plain line. The icon is --empty-ico, picked by data-empty-icon. */
 .empty-state-line > .empty-state-hint { display: block; margin-top: var(--space-xs); } /* the artifacts page's line is one element: its hint is a block under it at the family's gap */
 .start-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--space-md); align-self: stretch; margin-top: var(--space-sm); max-width: 44rem; }
 .start-card { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-xs); text-align: left; font: inherit; color: var(--text-primary); background: var(--bg-secondary); border: var(--card-border); border-radius: var(--card-radius); padding: var(--card-pad); cursor: pointer; }
