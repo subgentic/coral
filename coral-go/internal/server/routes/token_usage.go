@@ -158,7 +158,10 @@ const maxUsageByAgentLimit = 100000
 // and adds by_agent_total, how many there were. Neither given, the answer is what it always was (the sessions by cost); the totals are always of every session.
 func (h *TokenUsageHandler) UsageSummary(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	since := q.Get("since")
+	since, until, ok := usageWindowParams(w, q) // from and to (the Analytics page's Custom range, task #24395), else since with no end
+	if !ok {
+		return
+	}
 	if inc := q.Get("include"); inc != "" && inc != "totals" {
 		errBadRequest(w, "include is totals, or leave it out")
 		return
@@ -171,7 +174,7 @@ func (h *TokenUsageHandler) UsageSummary(w http.ResponseWriter, r *http.Request)
 	}
 
 	team := teamParam(q) // the page's Team select (#21037): a team no row names gives empty answers, never every team
-	summaries, err := h.ts.GetUsageSummaryBoard(r.Context(), since, team)
+	summaries, err := h.ts.GetUsageSummaryBoardUntil(r.Context(), since, until, team)
 	if err != nil {
 		errInternalServer(w, err.Error())
 		return
@@ -179,7 +182,7 @@ func (h *TokenUsageHandler) UsageSummary(w http.ResponseWriter, r *http.Request)
 
 	var byAgent []store.AgentUsageSummary
 	if !totalsOnly {
-		if byAgent, err = h.ts.GetUsageSummaryByAgentBoard(r.Context(), since, derefTeam(team)); err != nil {
+		if byAgent, err = h.ts.GetUsageSummaryByAgentBoardUntil(r.Context(), since, until, derefTeam(team)); err != nil {
 			errInternalServer(w, err.Error())
 			return
 		}
@@ -192,13 +195,13 @@ func (h *TokenUsageHandler) UsageSummary(w http.ResponseWriter, r *http.Request)
 		}
 	}
 
-	byModel, err := h.ts.GetUsageSummaryByModelBoard(r.Context(), since, team)
+	byModel, err := h.ts.GetUsageSummaryByModelBoardUntil(r.Context(), since, until, team)
 	if err != nil {
 		errInternalServer(w, err.Error())
 		return
 	}
 
-	tracked, err := h.ts.GetUsageByThinking(r.Context(), since)
+	tracked, err := h.ts.GetUsageByThinkingUntil(r.Context(), since, until)
 	if team != nil {
 		tracked = nil // the thinking breakdown is kept by hour, agent type and model only, with no team: a team's usage is all "Not reported" rather than another team's levels (#21037)
 	}
@@ -343,6 +346,10 @@ func (h *TokenUsageHandler) UsageTurns(w http.ResponseWriter, r *http.Request) {
 // timeseriesHourlySpan is the longest range that is read in hourly buckets when the caller names no interval (#9113): a week is 168 of them.
 const timeseriesHourlySpan = 7 * 24 * time.Hour
 
+// timeseriesDailySpan is the longest range read in day buckets when the caller names no interval: a longer Custom range (task #24395) is read in weeks, 92 days being
+// the 90-day preset with room for its local day bounds.
+const timeseriesDailySpan = 92 * 24 * time.Hour
+
 // defaultTimeseriesInterval is the bucket size of a timeseries read that names none: hourly for a range of up to a week, daily for a longer one, so the reply is bounded by the
 // range (365 buckets for a year, not 8,760). No since is all history, which is a long range. The range stays what the caller asked for: the line still ends at the summary's total.
 // A since that is not a time keeps the old default (the read answers it as it always did).
@@ -360,6 +367,9 @@ func defaultTimeseriesInterval(since, until string, now time.Time) string {
 			to = t
 		}
 	}
+	if to.Sub(from) > timeseriesDailySpan {
+		return "1w"
+	}
 	if to.Sub(from) > timeseriesHourlySpan {
 		return "1d"
 	}
@@ -367,8 +377,8 @@ func defaultTimeseriesInterval(since, until string, now time.Time) string {
 }
 
 // UsageTimeSeries returns bucketed time-series cost data.
-// GET /api/token-usage/timeseries?since=...&until=...&interval=5m|1h|1d&board=...&group_by=team|agent|provider|model
-// interval defaults to 1h for a range of up to 7 days and to 1d for a longer one (no since is all history: 1d); an interval that is named is used as named.
+// GET /api/token-usage/timeseries?since=...&until=...&interval=5m|1h|1d|1w&board=...&group_by=team|agent|provider|model (or from=...&to=..., task #24395)
+// interval defaults to 1h for a range of up to 7 days, to 1d up to 92 days and to 1w (weeks from Monday) for a longer one (no since is all history: 1d); an interval that is named is used as named.
 // until is exclusive (an RFC 3339 time: the prior period is since=A&until=B beside since=B); group_by adds, to each bucket, the series that had usage in it (the bucket's own
 // figures stay the sum of all of them). The agent's token is not given group_by=agent (it names the agents of every board, as by_agent does).
 func (h *TokenUsageHandler) UsageTimeSeries(w http.ResponseWriter, r *http.Request) {
@@ -382,6 +392,14 @@ func (h *TokenUsageHandler) UsageTimeSeries(w http.ResponseWriter, r *http.Reque
 			return
 		}
 		until = t.UTC().Format("2006-01-02T15:04:05.000Z")
+	}
+	win, werr := parseAnalyticsWindow(q, time.Now()) // the Analytics page's Custom range (task #24395): from and to are since and until
+	if werr != nil {
+		errBadRequest(w, werr.Error())
+		return
+	}
+	if win.Custom {
+		since, until = analyticsStamp(win.From), win.To.Format("2006-01-02T15:04:05.000Z")
 	}
 	interval := q.Get("interval")
 	if interval == "" {
@@ -482,10 +500,13 @@ func (h *TokenUsageHandler) UsageTimeSeries(w http.ResponseWriter, r *http.Reque
 // GET /api/token-usage/by-branch?since=...&branch=...
 func (h *TokenUsageHandler) UsageSummaryByBranch(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	since := q.Get("since")
+	since, until, ok := usageWindowParams(w, q) // task #24395
+	if !ok {
+		return
+	}
 	branch := q.Get("branch")
 
-	branches, err := h.ts.GetUsageSummaryByBranchBoard(r.Context(), since, branch, teamParam(q))
+	branches, err := h.ts.GetUsageSummaryByBranchBoardUntil(r.Context(), since, until, branch, teamParam(q))
 	if err != nil {
 		errInternalServer(w, err.Error())
 		return
@@ -525,9 +546,12 @@ func (h *TokenUsageHandler) UsageSummaryByBranch(w http.ResponseWriter, r *http.
 // UsageSummaryByBoard returns per-board/team usage breakdown.
 // GET /api/token-usage/by-team?since=...
 func (h *TokenUsageHandler) UsageSummaryByBoard(w http.ResponseWriter, r *http.Request) {
-	since := r.URL.Query().Get("since")
+	since, until, ok := usageWindowParams(w, r.URL.Query()) // task #24395
+	if !ok {
+		return
+	}
 
-	teams, err := h.ts.GetUsageSummaryByBoard(r.Context(), since)
+	teams, err := h.ts.GetUsageSummaryByBoardUntil(r.Context(), since, until)
 	if err != nil {
 		errInternalServer(w, err.Error())
 		return

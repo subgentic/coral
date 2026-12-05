@@ -60,6 +60,14 @@ func (h *InboxVsChatHandler) Read(w http.ResponseWriter, r *http.Request) { // t
 	now := h.clock()
 	until := now.Truncate(24 * time.Hour).Add(24 * time.Hour) // the end of today, UTC: today's day bucket is whole
 	since := until.Add(-time.Duration(days) * 24 * time.Hour)
+	win, err := parseAnalyticsWindow(q, now) // the Analytics page's Custom range (task #24395): from and to replace days
+	if err != nil {
+		errBadRequest(w, err.Error())
+		return
+	}
+	if win.Custom {
+		since, until, days = win.From, win.To, windowDays(win)
+	}
 	res, err := h.bs.InboxVsChatCounts(r.Context(), team, since.Format(time.RFC3339), until.Format(time.RFC3339))
 	if err != nil {
 		slog.Error("inbox vs chat read failed", "error", err) // the detail is the log's: a reply never carries a store's error text
