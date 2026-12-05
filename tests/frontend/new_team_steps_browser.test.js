@@ -94,6 +94,7 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
             await reopen();
             await ev(`import((window.__coralStatic || '/static/') + 'state.js').then(m => { m.state.settings = { ...(m.state.settings || {}), launch_in_worktree: 'true' }; return true; })`); // the experimental switch is on (#12746): the option is offered only then
             await t.type('input', N.folder, '/tmp/qa-not-a-repo'); await settle(600);
+            await waitFor(`!window.__nt.find(window.__nt.dlg(${N.team}), 'input', /worktree/i)`, 'the earlier folder\'s git answer has gone (a late answer for the previous value can still be drawn under load)', 4000);
             assert.ok(!(await t.has('input', /worktree/i)), 'no worktree option for a folder that is not a git repository');
             await t.type('input', N.folder, gitDir);
             await waitFor(`!!window.__nt.find(window.__nt.dlg(${N.team}), 'input', /worktree/i)`, 'the worktree option for a git folder', 6000);
