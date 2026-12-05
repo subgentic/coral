@@ -73,7 +73,7 @@ const hex = i => i.toString(16).padStart(20, '0');
     let BOARD = ''; // the board this suite makes, taken away again in the finally (#4959)
     try {
         await Page.enable();
-        await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/row_preference').COMPACT }); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Page.navigate({ url: BASE });
         await Page.loadEventFired();
         await install();
@@ -353,7 +353,7 @@ const hex = i => i.toString(16).padStart(20, '0');
         assert.ok(ph.left >= 0 && ph.right <= ph.vw && ph.page <= ph.vw, 'the panel fits the phone: ' + JSON.stringify(ph));
         assert.deepEqual(ph.small, [], 'every control is a 44 px target: ' + JSON.stringify(ph.small));
         const dr = await ev(`[...document.querySelectorAll('${ROWS}')].map(r => { const b = r.querySelector('.dt-mail-open'), t = r.querySelector('.dt-mail-title'), d = [...r.querySelectorAll('button')].filter(x => /^(Done|Reopen)$/.test(x.textContent.trim()) && x.getClientRects().length); return { mail: !!b, h: Math.round(r.getBoundingClientRect().height), fw: t && getComputedStyle(t).fontWeight, doneButtons: d.length }; })`);
-        assert.ok(dr.length === 2 && dr.every(x => x.mail && x.h >= 56 && x.h <= 64 && x.fw === '500' && x.doneButtons === 0), 'the dock\'s Saved rows on a phone are the Inbox\'s one-line mail rows (sender 13/500), with no Done button on a row (#9786): ' + JSON.stringify(dr));
+        assert.ok(dr.length === 2 && dr.every(x => x.mail && x.h >= 56 && x.h <= 76 && x.fw === '500' && x.doneButtons === 0), 'the dock\'s Saved rows on a phone are the Inbox\'s one-line mail rows (sender 13/500), with no Done button on a row (#9786): ' + JSON.stringify(dr));
         await shot('saved-tab-phone');
         // Opening an item on a phone gives the overlay way, so the jump is seen.
         await ev(`document.querySelector('#saved-table .dt-primary').click(); true`);

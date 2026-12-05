@@ -21,7 +21,7 @@ const TIP = 'Coral on this computer is restarting into an update. It reconnects 
     const check = (label, cond, detail) => { results.push(!!cond); console.log(`[${cond ? 'PASS' : 'FAIL'}] ${label}${detail !== undefined ? ' — ' + detail : ''}`); };
     const settle = ms => new Promise(r => setTimeout(r, ms)); // sleep-ok: the offline gap and the return are each seen by one poll tick of the list (5 s), and a poll that has not yet run leaves nothing to wait for: the two waits in section 5 stay fixed (a wait on the read itself returned before the tick had seen the state)
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/row_preference').COMPACT }); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
         await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install();
         await coralReady(ev);

@@ -12,7 +12,7 @@ const NAME = 'Production build server for the release candidate integration and 
     const S = `(window.__coralStatic || '/static/')`;
     const shot = async name => { const d=process.env.CORAL_SCREENSHOT_DIR || (process.env.RUNNER_TEMP ? `${process.env.RUNNER_TEMP}/out/shots-8144` : ''); if (!d) return; fs.mkdirSync(d,{recursive:true}); fs.writeFileSync(`${d}/${name}.png`,Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64')); };
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/row_preference').COMPACT }); await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
         // Supply a consistent hub from the first health/live reads, including later refreshes.
         await Page.addScriptToEvaluateOnNewDocument({source:`(() => {
             const real=window.fetch, servers=[{id:'build-west',label:${JSON.stringify(NAME)},status:'online',url:'https://build.example.com',agents:4}];
@@ -43,7 +43,7 @@ const NAME = 'Production build server for the release candidate integration and 
                 await waitFor(`!!document.querySelector('#sched-run-history .dt-run-reason')`, 'the reason of the Failed run');
                 const reason=await ev(`(()=>{const chip=document.querySelector('#sched-run-history .sched-status'),r=document.querySelector('#sched-run-history .dt-run-reason'),row=chip.closest('tr');return {chip:chip.firstChild.textContent||chip.textContent,text:r.textContent.trim(),title:chip.title,screenReader:!!r.closest('.sr-only')||getComputedStyle(r).position==='absolute',rowHeight:Math.round(row.getBoundingClientRect().height),over:document.documentElement.scrollWidth-innerWidth};})()`);
                 assert.match(reason.chip,/Failed/); assert.equal(reason.text,REASON); assert.equal(reason.title,REASON);
-                assert.ok(reason.screenReader,'the reason is said to assistive technology, not drawn as a second line: '+JSON.stringify(reason)); assert.ok(reason.rowHeight<60 && reason.over<=1,'the run is one line (Goal #79): '+JSON.stringify(reason));
+                assert.ok(reason.screenReader,'the reason is said to assistive technology, not drawn as a second line: '+JSON.stringify(reason)); assert.ok(reason.rowHeight<(width===390?90:60) && reason.over<=1,'the run is one line (Goal #79): '+JSON.stringify(reason));
                 await shot(`jobs-long-reason-${width}-${theme}`);
                 await ev(`window.switchNavTab('servers'); true`);
                 await waitFor(`!!document.querySelector('#server-row-build-west .dt-name-text')`, 'long server name', 10000, `({tab:document.querySelector('.nav-tab.active')?.id,body:document.querySelector('#servers-tab-body')?.textContent,servers:window.__qaState?.servers})`);

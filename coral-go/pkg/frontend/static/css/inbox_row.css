@@ -58,6 +58,7 @@
 .ir-title > .ir-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ir-name { text-decoration: none; }
 .ir-row:is(:hover, :focus-within) :is(a, button).ir-name { text-decoration: underline; } /* only a title that opens something (R2-MUST-2) */
+.ir-row button.ir-name:focus-visible { outline-offset: -2px; } /* the ring of a title that opens the row stays inside its box, which the row's overflow would cut (as the table's .dt-primary) */
 .ir-done .ir-title { font-weight: var(--fw-medium); color: var(--text-secondary); }
 .ir-body { grid-column: main; justify-self: start; margin-top: 8px; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--field-fill); font-size: var(--fs-copy); line-height: var(--lh-body); color: var(--text-primary); } /* a note (Activity's "Your note:") stays under the title, as wide as its words: it does not run under the team, status and time (Operator on task #24184) */
 .ir-body p { margin: 0; }
