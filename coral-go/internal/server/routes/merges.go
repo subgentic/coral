@@ -231,6 +231,7 @@ func (h *MergesHandler) Merges(w http.ResponseWriter, r *http.Request) {
 			queued = append(queued, r)
 		}
 	}
+	batches = confirmBatches(rows, batches)
 	if batches == nil {
 		batches = []board.MergeBatch{}
 	}
@@ -450,4 +451,33 @@ func versionParts(v string) [3]int {
 		}
 	}
 	return p
+}
+
+// confirmBatches shows a batch as landed only when git agrees: the landing agent records "landed", and until every task of the batch is on the branch (as git read it) the state is "recorded". The rows' batch
+// state follows the same rule.
+func confirmBatches(rows []mergesRow, batches []board.MergeBatch) []board.MergeBatch {
+	landed := map[int64]bool{}
+	for _, r := range rows {
+		landed[r.TaskID] = r.Landed.State == landedcommits.Yes
+	}
+	recorded := map[int]bool{}
+	for i := range batches {
+		if batches[i].State != "landed" {
+			continue
+		}
+		ok := len(batches[i].TaskIDs) > 0
+		for _, t := range batches[i].TaskIDs {
+			ok = ok && landed[t]
+		}
+		if !ok {
+			batches[i].State = "recorded"
+			recorded[batches[i].Number] = true
+		}
+	}
+	for i := range rows {
+		if b := rows[i].Batch; b != nil && b.State == "landed" && recorded[b.Number] {
+			b.State = "recorded"
+		}
+	}
+	return batches
 }
