@@ -107,3 +107,29 @@ func TestCallMetricsSummaryIsKeptForAShortWhile(t *testing.T) {
 	h.ttl = 0
 	assert.NotEqual(t, first, read(), "with no cache the new call shows")
 }
+
+func TestAnswerCacheAPanickingBuildDoesNotHangTheKey(t *testing.T) {
+	var c answerCache
+	build := func(context.Context) ([]byte, string) { panic("boom") }
+	func() {
+		defer func() {
+			if recover() == nil {
+				t.Fatal("the panic should reach the caller (the server's recover)")
+			}
+		}()
+		c.do(context.Background(), "k", time.Minute, build)
+	}()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		body, fail := c.do(context.Background(), "k", time.Minute, func(context.Context) ([]byte, string) { return []byte("ok"), "" })
+		if string(body) != "ok" || fail != "" {
+			t.Errorf("later read = %q, %q; want ok", body, fail)
+		}
+	}()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("a later read hung behind the panicked build")
+	}
+}
