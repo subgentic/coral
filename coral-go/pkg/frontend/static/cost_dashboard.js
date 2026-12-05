@@ -7,7 +7,7 @@ import { showView, escapeHtml, escapeAttr } from './utils.js';
 import { state } from './state.js';
 import { nameSpan } from './agent_live.js';
 import { emptyState } from './dom_write.js';
-import { pollEvery } from './overload.js';
+import { isPaused } from './overload.js';
 import { keyLabel, noteBoardLabels, isCloud } from './server_base.js';
 import { compactFigure, compactDuration, formatCost, noDataWords, costDigits } from './format.js';
 import { importOnce } from './import_once.js';
@@ -245,8 +245,39 @@ export async function showCostDashboard() {
     _syncPeriodBar();
     await _refreshCostDashboard();
     stopCostDashboard(); // clear any existing timer
-    _costRefreshTimer = pollEvery(_refreshCostDashboard, 15000);
+    _costPolling = true; _tickMs = TICK_MS; _schedule(TICK_MS);
 }
+
+// Idle reads (task #24605, goal #376: "no more than 1 API request every few seconds while idle"). The page used to read all of itself every 15 s, about 16 requests each time
+// (summary, task costs, four timeseries, by team, by branch, limit waits, waste...): ~32 in 30 s. Now each tick asks one thing, the range's summary, and reads the rest only
+// when its totals moved (a new turn, a new request). Nothing moved: the next look waits twice as long, 15 s, 30 s, then every 60 s; a change brings it back to 15 s. The whole page
+// is read again at least every 5 minutes regardless (limit waits, waste, a task's state, Today rolling over). A hidden tab or an overloaded Coral asks nothing; on coming back the
+// page looks at once. A person's own action (the period, the team, Refresh) reads everything at once, as before.
+const TICK_MS = 15000, MAX_TICK_MS = 60000, FULL_EVERY_MS = 300000;
+let _costPolling = false, _tickMs = TICK_MS, _lastFullRead = 0, _lastTotals = null;
+function _schedule(ms) { clearTimeout(_costRefreshTimer); _costRefreshTimer = setTimeout(_tick, ms); }
+async function _tick() {
+    _costRefreshTimer = null;
+    if (!_costPolling) return;
+    try {
+        if (document.hidden || isPaused('')) return; // asked again when the tab shows (below) or at the next tick
+        if (Date.now() - _lastFullRead >= FULL_EVERY_MS || await _totalsMoved()) { _tickMs = TICK_MS; await _refreshCostDashboard(); }
+        else _tickMs = Math.min(_tickMs * 2, MAX_TICK_MS);
+    } catch (e) { console.error('[cost-dashboard] idle check:', e); } finally { if (_costPolling && !_costRefreshTimer) _schedule(_tickMs); }
+}
+/** One read: the range's summary. True when its totals differ from the ones the page last drew (or it could not be read: the full read then says why, as before). */
+async function _totalsMoved() {
+    if (isCloud() && (noComputerInCloud() || machineInventoryPending())) return true; // the full read knows what to say for these
+    const { costRange } = await importOnce('./cost_data.js');
+    const w = _win(), sinceParam = w.custom ? `?${P.fromTo(w)}` : costRange(_period(), Date.now()).sinceParam;
+    const r = await _readTeam(`/api/token-usage/summary${sinceParam}`, { cache: 'no-store' }).catch(() => null);
+    if (!r || !r.ok) return true;
+    const totals = JSON.stringify(((await r.json().catch(() => null)) || {}).totals || null);
+    if (totals !== _lastTotals) return true;
+    _flashLiveIndicator(); // the figures were read and are the same: say when
+    return false;
+}
+document.addEventListener('visibilitychange', () => { if (_costPolling && !document.hidden) { _tickMs = TICK_MS; _schedule(0); } }); // back on the tab: look now
 
 /** Coral's own routes (the dashboard's calls to its server: an api or proxy row no agent made) are noise: the table is the person's work, so they are left out, and with nothing else it says nothing, not a list of /api paths (#6382, first-run report #6370 item 11; also beside real calls, #7719). */
 export function shownCallMetrics(rows) {
@@ -301,8 +332,9 @@ async function _refreshCallMetrics(w, hours) {
 document.addEventListener('cost-view-change', e => { if (e.detail === 'calls' && _callArgs) _refreshCallMetrics(..._callArgs); }); // the table is drawn when its view opens
 
 export function stopCostDashboard() {
+    _costPolling = false;
     if (_costRefreshTimer) {
-        clearInterval(_costRefreshTimer);
+        clearTimeout(_costRefreshTimer);
         _costRefreshTimer = null;
     }
 }
@@ -398,6 +430,7 @@ function _syncComputerBar() {
 document.addEventListener(MACHINE_EVENT, () => { if (isCloud() && document.getElementById('cost-dashboard-view')?.getClientRects().length) _refreshCostDashboard(); }); // another computer picked: the page reads that one
 
 async function _readCostDashboard({ force = false } = {}) {
+    _lastFullRead = Date.now(); // the idle check counts from here (task #24605)
     _watchCostTables();
     if (_syncComputerBar()) return; // cloud with no computer linked: nothing is asked of any origin
     if (force && TAB_VIEWS.has(state.analyticsView)) openTab(state.analyticsView, true); // Refresh on one of the three tabs reads it again (#11222)
@@ -444,6 +477,7 @@ async function _readCostDashboard({ force = false } = {}) {
         if (summaryResp && summaryResp.ok) {
             const data = await summaryResp.json();
             const t = data.totals || {};
+            _lastTotals = JSON.stringify(data.totals || null); // what the idle check compares against (task #24605)
             _setText('cost-input-tokens', compactFigure(t.input_tokens || 0));
             _setText('cost-output-tokens', compactFigure(t.output_tokens || 0));
             _setText('cost-cache-read', compactFigure(t.cache_read_tokens || 0));
