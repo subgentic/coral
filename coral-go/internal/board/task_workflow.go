@@ -129,6 +129,9 @@ func (s *Store) initTaskWorkflows(ctx context.Context) error {
 	if err := s.ensureWorkflowEfficiencyFacts(ctx); err != nil {
 		return err
 	}
+	if err := s.ensureWorkflowApprovedFlag(ctx); err != nil {
+		return err
+	}
 	return s.ensureWorkflowListFacts(ctx)
 }
 
@@ -154,6 +157,29 @@ func (s *Store) ensureWorkflowArtifactFlag(ctx context.Context) error {
 		return err
 	}
 	_, err := s.db.ExecContext(ctx, `CREATE INDEX IF NOT EXISTS idx_task_workflows_artifacts ON task_workflows(task_id) WHERE has_artifacts = 1`)
+	return err
+}
+
+// approvedMark is the text a workflow's JSON holds when any of its review rounds was approved.
+const approvedMark = `"result":"approved"`
+
+// ensureWorkflowApprovedFlag adds task_workflows.has_approved, set when a round of the workflow was approved, and an index of the flagged rows, so the Merges view reads only the tasks that were ever approved
+// (#24531; it was a LIKE over every task's whole blob). The backfill runs at every open over the unflagged rows, as ensureWorkflowArtifactFlag's does; saveWorkflow keeps the flag after that. The flag is
+// never cleared (a task sent back after an approval keeps it): the read decodes the workflow and checks the newest round.
+func (s *Store) ensureWorkflowApprovedFlag(ctx context.Context) error {
+	var n int
+	if err := s.db.GetContext(ctx, &n, `SELECT COUNT(*) FROM pragma_table_info('task_workflows') WHERE name = 'has_approved'`); err != nil {
+		return err
+	}
+	if n == 0 {
+		if _, err := s.db.ExecContext(ctx, `ALTER TABLE task_workflows ADD COLUMN has_approved INTEGER NOT NULL DEFAULT 0`); err != nil {
+			return err
+		}
+	}
+	if _, err := s.db.ExecContext(ctx, `UPDATE task_workflows SET has_approved = 1 WHERE has_approved = 0 AND data LIKE '%`+approvedMark+`%'`); err != nil {
+		return err
+	}
+	_, err := s.db.ExecContext(ctx, `CREATE INDEX IF NOT EXISTS idx_task_workflows_approved ON task_workflows(task_id) WHERE has_approved = 1`)
 	return err
 }
 
@@ -378,10 +404,14 @@ func saveWorkflow(ctx context.Context, db sqlx.ExecerContext, id int64, w TaskWo
 	if strings.Contains(string(data), artifactsMark) {
 		has = 1
 	}
+	approved := 0
+	if strings.Contains(string(data), approvedMark) {
+		approved = 1
+	}
 	reviewOf, author, submitted, rejected := efficiencyFactsOf(w)
-	_, err = db.ExecContext(ctx, `INSERT INTO task_workflows(task_id, data, has_artifacts, eff_state, eff_review_of, eff_author, eff_submitted, eff_rejected) VALUES (?, ?, ?, 1, ?, ?, ?, ?)
-	 ON CONFLICT(task_id) DO UPDATE SET data = excluded.data, has_artifacts = excluded.has_artifacts, eff_state = 1, eff_review_of = excluded.eff_review_of, eff_author = excluded.eff_author,
-	 eff_submitted = excluded.eff_submitted, eff_rejected = excluded.eff_rejected`, id, string(data), has, reviewOf, author, submitted, rejected)
+	_, err = db.ExecContext(ctx, `INSERT INTO task_workflows(task_id, data, has_artifacts, has_approved, eff_state, eff_review_of, eff_author, eff_submitted, eff_rejected) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?)
+	 ON CONFLICT(task_id) DO UPDATE SET data = excluded.data, has_artifacts = excluded.has_artifacts, has_approved = MAX(has_approved, excluded.has_approved), eff_state = 1, eff_review_of = excluded.eff_review_of, eff_author = excluded.eff_author,
+	 eff_submitted = excluded.eff_submitted, eff_rejected = excluded.eff_rejected`, id, string(data), has, approved, reviewOf, author, submitted, rejected)
 	return err
 }
 

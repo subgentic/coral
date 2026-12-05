@@ -19,6 +19,7 @@ import (
 	"github.com/subgentic/coral/internal/gitutil"
 	"github.com/subgentic/coral/internal/store"
 	"github.com/subgentic/coral/internal/store/storetest"
+	"github.com/subgentic/coral/pkg/tunnel"
 )
 
 func mergesGit(t *testing.T, dir string, args ...string) string {
@@ -279,4 +280,55 @@ func TestMergesQueueCarriesItsDefinitionWithDefaultsFilledIn(t *testing.T) {
 	assert.Equal(t, "In line", got.Queue.Definition.Stages["waiting"])
 	assert.Equal(t, "Landed", got.Queue.Definition.Stages["landed"], "a word the queue does not set keeps its default")
 	assert.Equal(t, "Task", got.Queue.Definition.Columns["task"])
+}
+
+func TestMergesARebasedOrCherryPickedApprovalIsLandedAsTheCommitOnMain(t *testing.T) {
+	e := newMergesEnv(t, true)
+	mergesCommit(t, e.repo, "base.txt")
+	mergesGit(t, e.repo, "checkout", "-q", "-b", "side")
+	approved := mergesCommit(t, e.repo, "feature.txt") // the head the reviewers approved
+	mergesGit(t, e.repo, "checkout", "-q", "main")
+	mergesGit(t, e.repo, "cherry-pick", approved) // landed as another commit, before the tag
+	before := mergesGit(t, e.repo, "rev-parse", "HEAD")
+	before = before[:len(before)-1]
+	mergesGit(t, e.repo, "tag", "v2.1.29")
+	mergesGit(t, e.repo, "checkout", "-q", "-b", "side2", "main")
+	approved2 := mergesCommit(t, e.repo, "second.txt")
+	mergesGit(t, e.repo, "checkout", "-q", "main")
+	mergesCommit(t, e.repo, "moved-on.txt")
+	mergesGit(t, e.repo, "cherry-pick", approved2) // landed after the tag
+	after := mergesGit(t, e.repo, "rev-parse", "HEAD")
+	after = after[:len(after)-1]
+	e.approve(t, "cherry picked before the tag", approved)
+	e.approve(t, "cherry picked after the tag", approved2)
+	e.queue(t, "Main", e.repo, "mt")
+
+	code, got := e.read(t, "")
+	require.Equal(t, 200, code)
+	by := map[string]mergesRow{}
+	for _, r := range got.Rows {
+		by[r.Title] = r
+	}
+	r := by["cherry picked before the tag"]
+	assert.Equal(t, "yes", r.Landed.State, "a change that landed under another commit is landed")
+	assert.Equal(t, before, r.Landed.AsSHA, "and the row says which commit of main it is")
+	assert.Equal(t, mergesRelease{State: "released", Version: "v2.1.29"}, r.Release, "its release is that of the commit it landed as")
+	r = by["cherry picked after the tag"]
+	assert.Equal(t, "yes", r.Landed.State)
+	assert.Equal(t, after, r.Landed.AsSHA)
+	assert.Equal(t, mergesRelease{State: "next", Version: "v2.1.30"}, r.Release)
+}
+
+func TestMergesIsRefusedToAHubCallerWhoIsNotTheOwner(t *testing.T) {
+	e := newMergesEnv(t, true)
+	req, err := http.NewRequest("GET", e.srv.URL+"/api/merges", nil)
+	require.NoError(t, err)
+	req.Header.Set(tunnel.ViaHeader, "1") // what the connector stamps on a request that came through the Hub: no owner mark
+	resp, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	defer resp.Body.Close()
+	assert.Equal(t, http.StatusForbidden, resp.StatusCode)
+	var out map[string]any
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&out))
+	assert.Equal(t, "owner_only", out["code"])
 }

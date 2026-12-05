@@ -89,45 +89,62 @@ func (a *Ancestry) put(m *map[string]ancEntry, key string, e ancEntry) {
 	(*m)[key] = e
 }
 
-// Landed says whether sha is an ancestor of ref (a branch ref from BranchRef): Yes, No, or Unknown with the reason.
+// Landed says whether sha is an ancestor of ref (a branch ref from BranchRef), or was applied to it as another commit (a rebase, a cherry-pick): Yes, No, or Unknown with the reason.
 func (a *Ancestry) Landed(ctx context.Context, root, ref, sha string) (string, error) {
+	state, _, err := a.LandedAs(ctx, root, ref, sha)
+	return state, err
+}
+
+// LandedAs is Landed and the commit of ref that holds the change: sha itself when it is an ancestor, else the commit a rebase or cherry-pick made of it ("" when the change is there but its commit was not
+// found among the newest of the branch). A squash-merge is not recognised: its one commit has a different patch than the several it took in, so it reads as No.
+func (a *Ancestry) LandedAs(ctx context.Context, root, ref, sha string) (state, as string, err error) {
 	if !shaRe.MatchString(sha) {
-		return Unknown, errors.New("no commit was named for this task")
+		return Unknown, "", errors.New("no commit was named for this task")
 	}
 	sha = strings.ToLower(sha)
 	key := root + "\x00" + ref + "\x00" + sha
 	if e, ok := a.get(a.anc, key, AncestryTTL, false); ok && (e.state == No || e.err != nil) {
-		return e.state, e.err
+		return e.state, "", e.err
 	}
 	if e, ok := a.get(a.anc, key, 0, true); ok && e.state == Yes {
-		return Yes, nil
+		return Yes, e.version, nil
 	}
 	if err := ctx.Err(); err != nil {
-		return Unknown, errors.New("the repository could not be read in time; try again")
+		return Unknown, "", errors.New("the repository could not be read in time; try again")
 	}
 	if gitutil.Command(ctx, root, "cat-file", "-e", sha+"^{commit}").Run() != nil {
 		if ctx.Err() != nil {
-			return Unknown, errors.New("the repository could not be read in time; try again")
+			return Unknown, "", errors.New("the repository could not be read in time; try again")
 		}
 		a.put(&a.anc, key, ancEntry{state: Unknown, err: ErrNoCommit})
-		return Unknown, ErrNoCommit
+		return Unknown, "", ErrNoCommit
 	}
-	err := gitutil.Command(ctx, root, "merge-base", "--is-ancestor", sha, ref).Run()
+	err = gitutil.Command(ctx, root, "merge-base", "--is-ancestor", sha, ref).Run()
 	var ee interface{ ExitCode() int }
 	switch {
 	case err == nil:
-		a.put(&a.anc, key, ancEntry{state: Yes})
-		return Yes, nil
+		a.put(&a.anc, key, ancEntry{state: Yes, version: sha})
+		return Yes, sha, nil
 	case errors.As(err, &ee) && ee.ExitCode() == 1 && ctx.Err() == nil:
+		landed, as := patchLanded(ctx, root, ref, sha)
+		if ctx.Err() != nil {
+			e := errors.New("the repository could not be read in time; try again")
+			a.put(&a.anc, key, ancEntry{state: Unknown, err: e})
+			return Unknown, "", e
+		}
+		if landed {
+			a.put(&a.anc, key, ancEntry{state: Yes, version: as})
+			return Yes, as, nil
+		}
 		a.put(&a.anc, key, ancEntry{state: No})
-		return No, nil
+		return No, "", nil
 	}
 	e := errors.New("git could not compare the commit with the branch")
 	if ctx.Err() != nil {
 		e = errors.New("the repository could not be read in time; try again")
 	}
 	a.put(&a.anc, key, ancEntry{state: Unknown, err: e})
-	return Unknown, e
+	return Unknown, "", e
 }
 
 // BranchRef is the ref to compare against for branch: the local branch, or origin's when it is further along.
@@ -196,4 +213,68 @@ func NextVersion(tag string) string {
 	}
 	patch, _ := strconv.Atoi(m[3])
 	return fmt.Sprintf("v%s.%s.%d", m[1], m[2], patch+1)
+}
+
+// maxPatchRange is the most commits of an approved head that are compared by patch, and patchWindow how many of the branch's newest commits are searched for the one that holds the change.
+const (
+	maxPatchRange = 100
+	patchWindow   = 400
+	maxPatchBytes = 32 << 20
+)
+
+// patchLanded says whether every commit of sha that ref lacks has an equal-patch commit on ref (git cherry), which is what a rebase or a cherry-pick leaves; as is the commit of ref that matches sha's own
+// patch, "" when it is not among the newest patchWindow commits. A branch with no commit of its own (nothing to compare), a merge commit's changes or a range too long to compare answers false.
+func patchLanded(ctx context.Context, root, ref, sha string) (landed bool, as string) {
+	count, err := gitutil.Command(ctx, root, "rev-list", "--count", "--no-merges", ref+".."+sha).Output()
+	if n, cerr := strconv.Atoi(strings.TrimSpace(string(count))); err != nil || cerr != nil || n < 1 || n > maxPatchRange {
+		return false, ""
+	}
+	out, err := gitutil.Command(ctx, root, "cherry", ref, sha).Output()
+	if err != nil {
+		return false, ""
+	}
+	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
+	for _, l := range lines {
+		if !strings.HasPrefix(l, "- ") {
+			return false, "" // a "+" is a commit with no equal on the branch: a squash, or work not landed
+		}
+	}
+	if len(lines) == 0 || lines[0] == "" {
+		return false, ""
+	}
+	tip := patchIDs(ctx, root, "log", "-1", "-p", "--format=commit %H", sha)
+	if len(tip) != 1 {
+		return true, ""
+	}
+	base, err := gitutil.Command(ctx, root, "merge-base", ref, sha).Output()
+	if err != nil {
+		return true, ""
+	}
+	for id, c := range patchIDs(ctx, root, "log", "--no-merges", "-p", "--format=commit %H", "-n", strconv.Itoa(patchWindow), strings.TrimSpace(string(base))+".."+ref) {
+		if _, ok := tip[id]; ok {
+			return true, c
+		}
+	}
+	return true, ""
+}
+
+// patchIDs runs a git log that prints patches and returns commit by stable patch id.
+func patchIDs(ctx context.Context, root string, args ...string) map[string]string {
+	log, err := gitutil.Command(ctx, root, args...).Output()
+	if err != nil || len(log) > maxPatchBytes {
+		return nil
+	}
+	cmd := gitutil.Command(ctx, root, "patch-id", "--stable")
+	cmd.Stdin = strings.NewReader(string(log))
+	out, err := cmd.Output()
+	if err != nil {
+		return nil
+	}
+	ids := map[string]string{}
+	for _, l := range strings.Split(string(out), "\n") {
+		if f := strings.Fields(l); len(f) == 2 {
+			ids[f[0]] = f[1]
+		}
+	}
+	return ids
 }

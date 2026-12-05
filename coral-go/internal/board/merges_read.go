@@ -29,7 +29,7 @@ type ApprovedMerge struct {
 // listed (its newest round is not approved).
 func (s *Store) ApprovedMerges(ctx context.Context, project string, limit int) (out []ApprovedMerge, more bool, err error) {
 	rows, err := s.reader().QueryxContext(ctx, `SELECT t.id, t.title, t.goal_id, t.completed_at, w.data FROM board_tasks t JOIN task_workflows w ON w.task_id = t.id
-		WHERE t.board_id = ? AND w.data LIKE '%"result":"approved"%' ORDER BY t.id DESC`, project)
+		WHERE t.board_id = ? AND w.has_approved = 1 ORDER BY t.id DESC`, project)
 	if err != nil {
 		return nil, false, err
 	}

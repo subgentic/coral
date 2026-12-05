@@ -13,8 +13,7 @@ import (
 	"github.com/subgentic/coral/internal/gitutil"
 )
 
-// The merge queues' definitions (#24505, goal #378): a queue is Coral-wide, exists only when the Operator asked for one, and is created and edited by the Operator or a registered Orchestrator. Reads are open to
-// every agent so each can see what a queue is called and where it watches.
+// The merge queues' definitions (#24505, goal #378): a queue is Coral-wide, exists only when the Operator asked for one, and is created and edited by the Operator or a registered Orchestrator. Reads are the same people's too: a queue's view carries other teams' task titles.
 
 // manager is who may create and edit a queue: the Operator, or an agent whose own session is a registered Orchestrator by its launch record, looked up by the verified session, never by a name the agent gave.
 func (h *MergesHandler) manager(w http.ResponseWriter, r *http.Request) (who, team string, ok bool) {
@@ -187,6 +186,21 @@ func (h *MergesHandler) EditQueue(w http.ResponseWriter, r *http.Request) {
 	if err != nil || id < 1 {
 		errNotFound(w, "no such merge queue")
 		return
+	}
+	if team != "" { // a queue the Operator made for other teams (or for every team) is the Operator's to edit
+		cur, err := h.bs.GetMergeQueue(r.Context(), id)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "", "could not read the merge queue")
+			return
+		}
+		if cur == nil {
+			errNotFound(w, "no such merge queue")
+			return
+		}
+		if len(cur.Teams) == 0 || !ownTeamOnly(cur.Teams, team) {
+			writeError(w, http.StatusForbidden, "own_team_only", "this queue takes tasks of other teams: only the Operator edits it")
+			return
+		}
 	}
 	var b queueBody
 	if err := decodeJSONMax(w, r, &b, 16384); err != nil {

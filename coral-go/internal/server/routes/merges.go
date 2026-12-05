@@ -54,6 +54,7 @@ type mergesGoal struct {
 type mergesLanded struct {
 	State string `json:"state"` // yes, no or unknown
 	Error string `json:"error,omitempty"`
+	AsSHA string `json:"as_sha,omitempty"` // yes: the commit of the branch that holds the change (the approved head itself, or the commit a rebase or cherry-pick made of it; absent when it was not found)
 }
 
 type mergesRelease struct {
@@ -219,8 +220,8 @@ func (h *MergesHandler) classify(ctx context.Context, row *mergesRow, repo merge
 		row.Release = mergesRelease{State: "unknown"}
 		return
 	}
-	state, err := h.git.Landed(ctx, root, ref, row.ApprovedHead)
-	row.Landed = mergesLanded{State: state}
+	state, as, err := h.git.LandedAs(ctx, root, ref, row.ApprovedHead)
+	row.Landed = mergesLanded{State: state, AsSHA: as}
 	if err != nil {
 		row.Landed.Error = err.Error()
 	}
@@ -228,7 +229,11 @@ func (h *MergesHandler) classify(ctx context.Context, row *mergesRow, repo merge
 	case landedcommits.No:
 		row.Release = mergesRelease{State: "none"}
 	case landedcommits.Yes:
-		tag, rerr := h.git.ReleaseOf(ctx, root, row.ApprovedHead)
+		if as == "" { // the change is on the branch under a commit not found: which release holds it cannot be said
+			row.Release = mergesRelease{State: "unknown"}
+			return
+		}
+		tag, rerr := h.git.ReleaseOf(ctx, root, as)
 		switch {
 		case rerr != nil:
 			row.Release = mergesRelease{State: "unknown"}

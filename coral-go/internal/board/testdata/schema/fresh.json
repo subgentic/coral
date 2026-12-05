@@ -271,6 +271,12 @@
       "type": "index"
     },
     {
+      "name": "idx_task_workflows_approved",
+      "sql": "CREATE INDEX idx_task_workflows_approved ON task_workflows(task_id) WHERE has_approved = 1",
+      "tbl_name": "task_workflows",
+      "type": "index"
+    },
+    {
       "name": "idx_task_workflows_artifacts",
       "sql": "CREATE INDEX idx_task_workflows_artifacts ON task_workflows(task_id) WHERE has_artifacts = 1",
       "tbl_name": "task_workflows",
@@ -1004,7 +1010,7 @@
     },
     {
       "name": "task_workflows",
-      "sql": "CREATE TABLE task_workflows (\n\t task_id INTEGER PRIMARY KEY REFERENCES board_tasks(id), data TEXT NOT NULL, has_artifacts INTEGER NOT NULL DEFAULT 0, eff_state INTEGER NOT NULL DEFAULT 0, eff_review_of INTEGER NOT NULL DEFAULT 0, eff_author TEXT NOT NULL DEFAULT '', eff_submitted TEXT NOT NULL DEFAULT '', eff_rejected INTEGER NOT NULL DEFAULT 0, lst_state INTEGER NOT NULL DEFAULT 0, lst_outcome TEXT NOT NULL DEFAULT '', lst_author TEXT NOT NULL DEFAULT '', lst_review_requested INTEGER NOT NULL DEFAULT 0, lst_reviewers TEXT NOT NULL DEFAULT '[]', lst_review_areas TEXT NOT NULL DEFAULT '[]', lst_in_pool INTEGER NOT NULL DEFAULT 0, lst_wanted INTEGER NOT NULL DEFAULT 0, lst_artifacts INTEGER NOT NULL DEFAULT 0, lst_art_refs TEXT NOT NULL DEFAULT '', lst_parent INTEGER NOT NULL DEFAULT 0)",
+      "sql": "CREATE TABLE task_workflows (\n\t task_id INTEGER PRIMARY KEY REFERENCES board_tasks(id), data TEXT NOT NULL, has_artifacts INTEGER NOT NULL DEFAULT 0, eff_state INTEGER NOT NULL DEFAULT 0, eff_review_of INTEGER NOT NULL DEFAULT 0, eff_author TEXT NOT NULL DEFAULT '', eff_submitted TEXT NOT NULL DEFAULT '', eff_rejected INTEGER NOT NULL DEFAULT 0, has_approved INTEGER NOT NULL DEFAULT 0, lst_state INTEGER NOT NULL DEFAULT 0, lst_outcome TEXT NOT NULL DEFAULT '', lst_author TEXT NOT NULL DEFAULT '', lst_review_requested INTEGER NOT NULL DEFAULT 0, lst_reviewers TEXT NOT NULL DEFAULT '[]', lst_review_areas TEXT NOT NULL DEFAULT '[]', lst_in_pool INTEGER NOT NULL DEFAULT 0, lst_wanted INTEGER NOT NULL DEFAULT 0, lst_artifacts INTEGER NOT NULL DEFAULT 0, lst_art_refs TEXT NOT NULL DEFAULT '', lst_parent INTEGER NOT NULL DEFAULT 0)",
       "tbl_name": "task_workflows",
       "type": "table"
     },
@@ -9516,13 +9522,22 @@
           "cid": 8,
           "dflt_value": "0",
           "hidden": 0,
-          "name": "lst_state",
+          "name": "has_approved",
           "notnull": 1,
           "pk": 0,
           "type": "INTEGER"
         },
         {
           "cid": 9,
+          "dflt_value": "0",
+          "hidden": 0,
+          "name": "lst_state",
+          "notnull": 1,
+          "pk": 0,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 10,
           "dflt_value": "''",
           "hidden": 0,
           "name": "lst_outcome",
@@ -9531,7 +9546,7 @@
           "type": "TEXT"
         },
         {
-          "cid": 10,
+          "cid": 11,
           "dflt_value": "''",
           "hidden": 0,
           "name": "lst_author",
@@ -9540,7 +9555,7 @@
           "type": "TEXT"
         },
         {
-          "cid": 11,
+          "cid": 12,
           "dflt_value": "0",
           "hidden": 0,
           "name": "lst_review_requested",
@@ -9549,7 +9564,7 @@
           "type": "INTEGER"
         },
         {
-          "cid": 12,
+          "cid": 13,
           "dflt_value": "'[]'",
           "hidden": 0,
           "name": "lst_reviewers",
@@ -9558,7 +9573,7 @@
           "type": "TEXT"
         },
         {
-          "cid": 13,
+          "cid": 14,
           "dflt_value": "'[]'",
           "hidden": 0,
           "name": "lst_review_areas",
@@ -9567,7 +9582,7 @@
           "type": "TEXT"
         },
         {
-          "cid": 14,
+          "cid": 15,
           "dflt_value": "0",
           "hidden": 0,
           "name": "lst_in_pool",
@@ -9576,7 +9591,7 @@
           "type": "INTEGER"
         },
         {
-          "cid": 15,
+          "cid": 16,
           "dflt_value": "0",
           "hidden": 0,
           "name": "lst_wanted",
@@ -9585,7 +9600,7 @@
           "type": "INTEGER"
         },
         {
-          "cid": 16,
+          "cid": 17,
           "dflt_value": "0",
           "hidden": 0,
           "name": "lst_artifacts",
@@ -9594,7 +9609,7 @@
           "type": "INTEGER"
         },
         {
-          "cid": 17,
+          "cid": 18,
           "dflt_value": "''",
           "hidden": 0,
           "name": "lst_art_refs",
@@ -9603,7 +9618,7 @@
           "type": "TEXT"
         },
         {
-          "cid": 18,
+          "cid": 19,
           "dflt_value": "0",
           "hidden": 0,
           "name": "lst_parent",
@@ -9632,7 +9647,7 @@
               "seqno": 1
             }
           ],
-          "name": "idx_task_workflows_artifacts",
+          "name": "idx_task_workflows_approved",
           "origin": "c",
           "partial": 1,
           "seq": 1,
@@ -9641,7 +9656,32 @@
         {
           "columns": [
             {
-              "cid": 18,
+              "cid": 0,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "task_id",
+              "seqno": 0
+            },
+            {
+              "cid": -1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 0,
+              "name": null,
+              "seqno": 1
+            }
+          ],
+          "name": "idx_task_workflows_artifacts",
+          "origin": "c",
+          "partial": 1,
+          "seq": 2,
+          "unique": 0
+        },
+        {
+          "columns": [
+            {
+              "cid": 19,
               "coll": "BINARY",
               "desc": 0,
               "key": 1,

@@ -117,3 +117,94 @@ func gitutilOutput(dir string, args ...string) (string, error) {
 	out, err := gitutil.Command(context.Background(), dir, args...).Output()
 	return strings.TrimSpace(string(out)), err
 }
+
+// patchRepo has a main with one commit and a side branch of two commits made from it; side is returned with its tip.
+func patchRepo(t *testing.T) (root, tip, first string) {
+	t.Helper()
+	root = newRepo(t, "main")
+	commit(t, root, "a", "2026-10-20T10:00:00Z", "base.txt")
+	git(t, root, "x", "2026-10-21T00:00:00Z", "checkout", "-q", "-b", "side")
+	commit(t, root, "a", "2026-10-21T10:00:00Z", "s1.txt")
+	first = gitOut(t, root, "rev-parse", "HEAD")
+	commit(t, root, "a", "2026-10-21T11:00:00Z", "s2.txt")
+	tip = gitOut(t, root, "rev-parse", "HEAD")
+	git(t, root, "x", "2026-10-21T12:00:00Z", "checkout", "-q", "main")
+	commit(t, root, "a", "2026-10-21T13:00:00Z", "other.txt") // main moved on meanwhile
+	return root, tip, first
+}
+
+func TestLandedAsAnAncestorIsItsOwnCommit(t *testing.T) {
+	root := newRepo(t, "main")
+	commit(t, root, "a", "2026-10-20T10:00:00Z", "a.txt")
+	head := gitOut(t, root, "rev-parse", "HEAD")
+	var a Ancestry
+	state, as, err := a.LandedAs(context.Background(), root, "refs/heads/main", head)
+	require.NoError(t, err)
+	assert.Equal(t, Yes, state)
+	assert.Equal(t, head, as)
+}
+
+func TestLandedAsACherryPickedHeadIsLandedAsTheNewCommit(t *testing.T) {
+	root, tip, first := patchRepo(t)
+	git(t, root, "x", "2026-10-22T00:00:00Z", "cherry-pick", first, tip)
+	landed := gitOut(t, root, "rev-parse", "HEAD")
+	require.NotEqual(t, tip, landed)
+	var a Ancestry
+	state, as, err := a.LandedAs(context.Background(), root, "refs/heads/main", tip)
+	require.NoError(t, err)
+	assert.Equal(t, Yes, state, "the same change under other commits is landed")
+	assert.Equal(t, landed, as, "and the commit it landed as is named")
+}
+
+func TestLandedAsARebasedHeadIsLanded(t *testing.T) {
+	root, tip, _ := patchRepo(t)
+	git(t, root, "x", "2026-10-22T00:00:00Z", "checkout", "-q", "-b", "rebased", tip)
+	git(t, root, "x", "2026-10-22T01:00:00Z", "rebase", "-q", "main")
+	rebased := gitOut(t, root, "rev-parse", "HEAD")
+	require.NotEqual(t, tip, rebased)
+	git(t, root, "x", "2026-10-22T02:00:00Z", "checkout", "-q", "main")
+	git(t, root, "x", "2026-10-22T03:00:00Z", "merge", "-q", "--ff-only", "rebased")
+	var a Ancestry
+	state, as, err := a.LandedAs(context.Background(), root, "refs/heads/main", tip)
+	require.NoError(t, err)
+	assert.Equal(t, Yes, state)
+	assert.Equal(t, rebased, as)
+}
+
+func TestLandedAsASquashMergeOrHalfTheCommitsIsNotLanded(t *testing.T) {
+	root, tip, first := patchRepo(t)
+	var a Ancestry
+	ctx := context.Background()
+	git(t, root, "x", "2026-10-22T00:00:00Z", "cherry-pick", first) // only the first of two commits
+	state, as, err := a.LandedAs(ctx, root, "refs/heads/main", tip)
+	require.NoError(t, err)
+	assert.Equal(t, No, state, "half of the work on the branch is not landed")
+	assert.Empty(t, as)
+
+	root2, tip2, _ := patchRepo(t)
+	git(t, root2, "x", "2026-10-22T00:00:00Z", "merge", "--squash", "-q", "side")
+	git(t, root2, "x", "2026-10-22T01:00:00Z", "commit", "-q", "-m", "squash")
+	state, _, err = a.LandedAs(ctx, root2, "refs/heads/main", tip2)
+	require.NoError(t, err)
+	assert.Equal(t, No, state, "a squash of several commits is one different patch: not recognised, and says no rather than guess")
+}
+
+func TestLandedAsPatchIdentityKeepsUnknownUnknownAndIsCached(t *testing.T) {
+	root, tip, first := patchRepo(t)
+	git(t, root, "x", "2026-10-22T00:00:00Z", "cherry-pick", first, tip)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	var a Ancestry
+	state, _, err := a.LandedAs(ctx, root, "refs/heads/main", tip)
+	assert.Equal(t, Unknown, state, "no time to read: unknown, not no")
+	assert.Error(t, err)
+
+	now := time.Now()
+	b := Ancestry{now: func() time.Time { return now }}
+	state, as, _ := b.LandedAs(context.Background(), root, "refs/heads/main", tip)
+	require.Equal(t, Yes, state)
+	now = now.Add(48 * time.Hour)
+	state2, as2, _ := b.LandedAs(ctx, root, "refs/heads/main", tip) // a dead context: a cached yes still answers
+	assert.Equal(t, Yes, state2)
+	assert.Equal(t, as, as2)
+}
