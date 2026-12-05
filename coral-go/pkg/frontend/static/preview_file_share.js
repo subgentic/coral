@@ -57,9 +57,53 @@ async function reveal(tab, s) {
     } catch { showToast('Could not show the file', true); }
 }
 
+const mark = (key, label) => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'menu-item' });
+    b.setAttribute('role', 'menuitem'); b.dataset.share = key;
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', width: '18', height: '18', 'aria-hidden': 'true', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) svg.setAttribute(k, v);
+    svg.innerHTML = ICONS[key];
+    b.append(svg, Object.assign(document.createElement('span'), { textContent: label }));
+    return b;
+};
+const rule = () => { const line = Object.assign(document.createElement('hr'), { className: 'menu-sep' }); line.setAttribute('role', 'separator'); return line; };
+
+/** Open the shared menu button's menu for `button`, with the items `entries` (an item is [key, label]; null is the line) and `choose(key)` for a choice: the preview's menu and the Files rows' (task #24429) are this one. */
+async function showMenu(button, menu, entries, choose) {
+    const { toggleMenu, closeMenus } = await importOnce('./menu_button.js');
+    menu.replaceChildren(...entries.map(e => (e ? mark(e[0], e[1]) : rule())));
+    menu.onclick = e => {
+        const key = e.target.closest('[data-share]')?.dataset.share;
+        if (!key) return;
+        e.stopPropagation(); closeMenus({ restoreFocus: true });
+        choose(key);
+    };
+    button.setAttribute('data-menu-layer', ''); // drawn in the top layer below Share, like the artifact preview's menu: the pane does not cut it and it does not open over the tabs
+    toggleMenu(button);
+}
+
+/** The Files rows' Share menu (task #24429, the Operator: Download and the link in the Share icon that opens the list): Share as artifact, and under a line Download. One menu for the page, made on the first press. */
+export async function toggleRowShareMenu(button, filepath) {
+    const { closeMenus } = await importOnce('./menu_button.js');
+    if (button.getAttribute('aria-expanded') === 'true') { closeMenus({ restoreFocus: true }); return; }
+    let menu = document.getElementById(button.getAttribute('aria-controls'));
+    if (!menu) {
+        menu = Object.assign(document.createElement('div'), { className: 'menu artifact-share-menu', id: button.getAttribute('aria-controls'), hidden: true });
+        menu.setAttribute('role', 'menu');
+        document.body.append(menu);
+    }
+    menu.setAttribute('aria-label', button.getAttribute('aria-label') || 'Share');
+    await loadStyles('artifact_sharing.css');
+    if (!button.isConnected) return;
+    await showMenu(button, menu, [['url', 'Share as artifact'], null, ['download', 'Download']], async key => {
+        if (key === 'url') (await importOnce('./share_file.js')).shareFileAsArtifact(filepath);
+        else (await importOnce('./file_download.js')).downloadFile(filepath);
+    });
+}
+
 /** Open or close the menu of the Share button `button` for the preview tab `tab`. */
 export async function toggleShareMenu(button, tab) {
-    const { toggleMenu, closeMenus } = await importOnce('./menu_button.js');
+    const { closeMenus } = await importOnce('./menu_button.js');
     if (button.getAttribute('aria-expanded') === 'true') { closeMenus({ restoreFocus: true }); return; }
     const s = state.currentSession;
     if (!s || s.type !== 'live') return;
@@ -73,28 +117,14 @@ export async function toggleShareMenu(button, tab) {
     const [words] = await Promise.all([local ? fileManager() : '', loadStyles('artifact_sharing.css')]);
     if (!button.isConnected) return; // the toolbar was drawn again while the words were asked
     const name = tab.filepath.split('/').pop();
-    const item = (key, label) => {
-        const b = Object.assign(document.createElement('button'), { type: 'button', className: 'menu-item' });
-        b.setAttribute('role', 'menuitem'); b.dataset.share = key;
-        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-        for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', width: '18', height: '18', 'aria-hidden': 'true', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) svg.setAttribute(k, v);
-        svg.innerHTML = ICONS[key];
-        b.append(svg, Object.assign(document.createElement('span'), { textContent: label }));
-        return b;
-    };
-    const line = Object.assign(document.createElement('hr'), { className: 'menu-sep' }); line.setAttribute('role', 'separator');
-    menu.replaceChildren(...[
-        local && item('dropbox', 'Share via Dropbox…'),
-        local && words && item('reveal', words),
-        item('path', 'Copy path'),
-        item('url', 'Copy artifact URL'),
-        line,
-        item('download', 'Download'),
-    ].filter(Boolean));
-    menu.onclick = async e => {
-        const choice = e.target.closest('[data-share]')?.dataset.share;
-        if (!choice) return;
-        e.stopPropagation(); closeMenus({ restoreFocus: true });
+    await showMenu(button, menu, [
+        local && ['dropbox', 'Share via Dropbox…'],
+        local && words && ['reveal', words],
+        ['path', 'Copy path'],
+        ['url', 'Copy artifact URL'],
+        null,
+        ['download', 'Download'],
+    ].filter(x => x !== false && x !== '' && x !== undefined), async choice => {
         if (choice === 'dropbox') {
             const uri = await (await importOnce('./share_file.js')).shareFileAsArtifact(tab.filepath, { quiet: true });
             if (uri) (await importOnce('./dropbox_share.js')).openShareDialog({ hex: uri.split('/').pop(), filename: name, opener: button }).catch(() => showToast('Sharing could not be opened.', true));
@@ -102,7 +132,5 @@ export async function toggleShareMenu(button, tab) {
         else if (choice === 'path') showToast((await copyText(await fullPath(tab, s))) ? 'Path copied' : 'Could not copy the path', false);
         else if (choice === 'url') (await importOnce('./share_file.js')).shareFileAsArtifact(tab.filepath, { copy: true });
         else if (choice === 'download') (await importOnce('./file_download.js')).downloadFile(tab.filepath);
-    };
-    button.setAttribute('data-menu-layer', ''); // drawn in the top layer below Share, like the artifact preview's menu: the pane does not cut it and it does not open over the tabs
-    toggleMenu(button);
+    });
 }
