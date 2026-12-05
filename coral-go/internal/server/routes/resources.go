@@ -748,5 +748,5 @@ func finishedRunText(resource string, exit *int) string {
 	if exit != nil {
 		how = fmt.Sprintf("ended (exit %d)", *exit)
 	}
-	return "[Run finished] Your run on " + board.TypedLabel(resource) + " " + how + ". Read its output."
+	return "[Coral] Your run on " + board.TypedLabel(resource) + " " + how + ". Read its output."
 }
