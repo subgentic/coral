@@ -29,6 +29,9 @@ const {BASE}=require('./test_base');
   await ev(`document.querySelectorAll('dialog[open]').forEach(d=>d.close()); (async()=>{const root=window.__coralStatic||'/static/';window.toggleAgenticPanel(true);localStorage.removeItem('coral-agentic-collapsed');await(await import(root+'first_team.js')).launch('claude');})()`);
   await waitFor(`/Your Orchestrator is getting ready…/.test(document.querySelector('#live-history-messages .chat-empty-title')?.textContent||'')`,'first-team preparation while the mock reply is held',10000);
   session=await ev(`import((window.__coralStatic||'/static/')+'state.js').then(m=>({...m.state.currentSession}))`);
+  await waitFor(`document.querySelectorAll('#first-team-ideas button').length===3`,'initial first-team suggestions before viewport changes',8000);
+  await ev(framesJs(4));
+  check(await ev(`document.getElementById('agentic-state').classList.contains('collapsed') && new Set([...document.querySelectorAll('#first-team-ideas button')].map(b=>Math.round(b.getBoundingClientRect().top))).size===1`),'initial 1280 launch closes Files and keeps three suggestions in one row');
   for(const width of [1280,390])for(const theme of ['dark','light']){
    await Emulation.setDeviceMetricsOverride({width,height:width===1280?800:844,deviceScaleFactor:1,mobile:width===390});
    await ev(`document.documentElement.setAttribute('data-theme','${theme}');true`);await ev(framesJs(4));
@@ -54,7 +57,7 @@ const {BASE}=require('./test_base');
    check(!m.folds&&!m.dashes.length,tag+' greeting is first, without internal notes',m);
    check(/Orchestrator/.test(m.header)&&/demo-team/.test(m.header)&&/Claude Code/.test(m.header),tag+' provider in chat header');
    check(m.ideas.length===3,tag+' three suggestions survive navigation/reload');
-   if(width===1280&&theme==='dark')check(m.dock.includes('collapsed')&&new Set(m.tops).size===1&&m.tops.length===3,tag+' closed Files and one suggestion row');
+   if(width===1280&&theme==='dark')check(!m.dock.includes('collapsed'),tag+' desktop after phone viewport restores the saved default-open Files preference');
    if(width===1280&&theme==='light')check(!m.dock.includes('collapsed'),'reopened first chat follows the saved default-open Files preference');
    await shot(`first-chat-${width}-${theme}`);
    if(width===1280&&theme==='dark'){
