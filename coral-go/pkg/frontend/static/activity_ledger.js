@@ -1,3 +1,5 @@
+import { withRowModes } from './list_row_modes.js';
+const modeRows = withRowModes(['name','status','team','agent','updated']);
 /* The Activity folder's list on the shared row (goal #347, task #22405; spec v5 sections 8 and 12, mock v4): one row per action. Under day headings (the view's own, with their counts) every
  * row is flat: ⚑ goal · task in its context line, its team at the right, the clock time. Grouped by Goal (and Task), a goal row folds its children: its tasks, and under each task the
  * actions on it; an action whose team is not the goal's shows its own. The library (inbox_row.js) draws the slots, the hover swap, the phone strip and the names; this file turns the
@@ -144,7 +146,7 @@ export function ledger(rows, x, { groupFor = null, now = Date.now(), byTask = tr
     const versions = new Map();
     for (const r of [...rows].sort((p, q) => Date.parse(p.at) - Date.parse(q.at))) if (r.item_kind === 'file' && (r.version || r.item_id)) { const k = fileKey(r), list = versions.get(k) || []; if (!list.some(v => (v.version || v.item_id) === (r.version || r.item_id))) list.push(r); versions.set(k, list); }
     x = { ...x, versions };
-    const opts = { ...(x.phone != null ? { phone: x.phone } : {}), ...(x.moreMenu ? { moreMenu: x.moreMenu } : {}) }, build = m => rowOf(m, opts).row; // the library's own phone test and menu unless the folder says
+    const opts = { ...(x.phone != null ? { phone: x.phone } : {}), ...(x.moreMenu ? { moreMenu: x.moreMenu } : {}) }, build = m => modeRows.rowOf(m, opts).row; // the library's own phone test and menu unless the folder says
     if (!groupFor) { // days: the view's heading with its count above its own list of rows
         const box = el('div', 'al-days'), counts = new Map();
         for (const r of rows) { const h = dayWords(r.at, now); counts.set(h, (counts.get(h) || 0) + 1); }
@@ -152,7 +154,7 @@ export function ledger(rows, x, { groupFor = null, now = Date.now(), byTask = tr
         const flush = () => { if (list) swapRows(list, nodes); };
         for (const r of rows) {
             const head = dayWords(r.at, now);
-            if (head !== last) { flush(); last = head; nodes = []; const h = el('h3', 'al-date-head'); h.append(el('span', '', head), el('span', 'al-day-count', String(counts.get(head)))); if (!box.children.length && zoneWords(now)) h.append(el('span', 'al-zone', zoneWords(now))); list = rowList({ tag: 'div', label: `${x.label || 'Activity'}, ${head}`, cls: 'al-list' }); box.append(h, list); }
+            if (head !== last) { flush(); last = head; nodes = []; const h = el('h3', 'al-date-head'); h.append(el('span', '', head), el('span', 'al-day-count', String(counts.get(head)))); if (!box.children.length && zoneWords(now)) h.append(el('span', 'al-zone', zoneWords(now))); list = modeRows.rowList({ tag: 'div', label: `${x.label || 'Activity'}, ${head}`, cls: 'al-list' }); box.append(h, list); }
             nodes.push(build(toRow(r, x)));
         }
         flush();
@@ -161,7 +163,7 @@ export function ledger(rows, x, { groupFor = null, now = Date.now(), byTask = tr
     const goalKey = r => (r.goal_id ? `${goalTeamOf(r)}|${r.goal_id}` : 'none'); // a goal is its team's
     const goals = new Map();
     for (const r of rows) { const k = goalKey(r); if (!goals.has(k)) goals.set(k, []); goals.get(k).push(r); }
-    const list = rowList({ tag: 'div', label: x.label || 'Activity', fold: true, cls: 'al-list' }), units = [];
+    const list = modeRows.rowList({ tag: 'div', label: x.label || 'Activity', fold: true, cls: 'al-list' }), units = [];
     for (const [k, rs] of goals) {
         if (k === 'none') { for (const r of rs) units.push({ at: r.at, nodes: [build(toRow(r, x, { depth: 0, links: 'all' }))] }); continue; } // an action with no goal is a row of its own among the goals, not a "Not tied to a goal" group (task #23894)
         const id = k.replace(/[^\w-]/g, '_'), open = !folds.has(k), body = groupBody(`al-g-${id}`, open), goalTeam = goalTeamOf(rs[0]);

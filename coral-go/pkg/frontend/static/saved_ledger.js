@@ -1,3 +1,5 @@
+import { withRowModes } from './list_row_modes.js';
+const modeRows = withRowModes(['name','status','team','agent','updated']);
 /* The Saved page on the shared row (goal #347, task #22405; spec v5 section 12, mock v4): one row per saved file or message. The library (inbox_row.js) draws the slots, the hover swap,
  * the phone strip and the names; this file only turns the Inbox's row facts (inbox_sidebar.js savedLedgerRow) into row models. A file is an item with its kind's glyph, a message an item
  * with the chat glyph; L3 is the quote of its words, then the goal; the status is its tag (Saved when it has none); R0 is its star. Remove is the hover action, the rest is the row's menu.
@@ -40,7 +42,7 @@ export function toRow(r) {
 /** Fill host with the rows, in the order given; a redraw swaps the rows of the list already there (focus and scroll kept, spec section 4.1). */
 export function fillSavedLedger(host, rows, x) {
     let list = host.querySelector(':scope > .saved-ledger');
-    if (!list) { list = rowList({ tag: 'div', label: `Saved, ${rows.length}`, star: true, cls: 'saved-ledger' }); host.replaceChildren(list); }
+    if (!list) { list = modeRows.rowList({ tag: 'div', label: `Saved, ${rows.length}`, star: true, cls: 'saved-ledger' }); host.replaceChildren(list); }
     else list.setAttribute('aria-label', `Saved, ${rows.length}`);
-    swapRows(list, rows.map(r => rowOf(toRow(r), x.phone != null ? { phone: x.phone } : {}).row));
+    swapRows(list, rows.map(r => modeRows.rowOf(toRow(r), x.phone != null ? { phone: x.phone } : {}).row));
 }

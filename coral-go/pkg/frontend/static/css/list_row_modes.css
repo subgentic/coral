@@ -1,0 +1,11 @@
+/* Interactive inline answers are expanded content, even in Compact. Hiding a
+   permission choice or an in-progress answer would remove the way to finish it. */
+:root[data-row-size=compact] .ir-modes .ir-row.ir-mode-row .ir-choices:not(:empty),
+:root[data-row-size=compact] .ir-modes .ir-row.ir-mode-row .ir-body:has(:is(button,input,textarea,select)) { display: flex; grid-column: 3 / -1; grid-row: 2; flex-wrap: wrap; }
+.ir-modes .ir-mode-row .ir-cols { flex-wrap: wrap; }
+.ir-modes .ir-mode-row .ir-mode-details { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.ir-modes .ir-mode-row .ir-col { min-width: 0; }
+.ir-modes { overflow-x: auto; }
+.ir-modes .ir-mode-row .ir-col[data-col=agent] { max-width: 100%; overflow: hidden; }
+/* Old per-page table rules only apply to the legacy table layout. */
+.tasks-rows.ir-modes .ir-side > .ir-agent { display: inline-flex; }

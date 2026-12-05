@@ -1,3 +1,5 @@
+import { withRowModes } from './list_row_modes.js';
+const modeRows = withRowModes(['name','status','team','agent','updated']);
 /* "While you were away" (#17537): one quiet line at the top of Needs you when the person comes back after five minutes or more without touching the page: how many tasks and goals were finished
  * meanwhile and how many agents are idle. Completion details expand below the line. Nothing of it is in the start code: this lazy module watches the person's input from the first time Needs you is drawn; after a gap of five
  * minutes the input before the gap is when they went away. It asks the server once for what happened since then (GET /api/away, this computer's, the person's alone), says it, and keeps it until Dismiss or the next gap.
@@ -43,10 +45,10 @@ function draw(slot) {
     box.append(words, close);
     if (result.expanded && result.items.length && rowTools) {
         const details = el('div', 'inbox-away-details'); details.id = 'inbox-away-details';
-        const list = rowTools.rowList({ label: 'Work finished while you were away' });
+        const list = modeRows.rowList({ label: 'Work finished while you were away' });
         for (const item of result.items) {
             const team = boardTeamKey(item.server, item.board_id), route = { view: item.kind === 'task' ? 'inbox-tasks' : 'inbox-goals', sub: item.kind === 'task' ? 'tasks' : 'goals', id: team, item: item.id };
-            list.append(rowTools.rowOf({ kind: item.kind, key: `${item.server}:${item.kind}:${item.board_id}:${item.id}`, id: item.id, title: item.title, done: true, state: 'completed', team: { key: team }, time: { at: item.at }, status: { text: 'Done', tone: 'green' }, open: { href: routeTools.build(route), run: () => navTools.go(route) } }).row);
+            list.append(modeRows.rowOf({ kind: item.kind, key: `${item.server}:${item.kind}:${item.board_id}:${item.id}`, id: item.id, title: item.title, done: true, state: 'completed', team: { key: team }, time: { at: item.at }, status: { text: 'Done', tone: 'green' }, open: { href: routeTools.build(route), run: () => navTools.go(route) } }).row);
         }
         details.append(list);
         if (result.total > result.items.length) details.append(el('p', 'inbox-away-limit', `Showing ${result.items.length} of ${result.total} finished tasks and goals.`));

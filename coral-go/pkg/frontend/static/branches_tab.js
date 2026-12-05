@@ -1,3 +1,5 @@
+import { withRowModes } from './list_row_modes.js';
+const modeRows = withRowModes([{key:'name',label:'Branch',width:'minmax(12rem,1fr)'},'status','agent','updated','fold']);
 import { responseUpdateError } from './server_base.js';
 /* The Branches tab (goal #11): the worktrees of the repository the agent works in, and on a team's page those of every repository its agents work in. Read-only, from the git poller's snapshot
  * (GET .../branches, GET /api/board/<team>/branches: no git runs for this page). Every text from the repository or GitHub (a branch name, the base, the remote) is set with textContent;
@@ -188,7 +190,7 @@ async function drawRepo(data, currentSid, ask, team, server, matches = () => tru
     heading.append(text('span', 'branches-base', data.base ? `Counted against ${data.base}.` : 'No comparison branch found. Saved commits and uncommitted files are shown below.'), text('span', 'branches-count', `${(data.worktrees || []).filter(matches).length} ${(data.worktrees || []).filter(matches).length === 1 ? 'worktree' : 'worktrees'}`));
     if (data.pr_note) box.append(text('p', 'branches-note', data.pr_note));
     const { rowList, rowOf, parts } = await importOnce('./inbox_row.js'); // a worktree is a row of the shared library (task #22432, mock v4): branch name, git numbers and marks under it, the PR's checks as its status, the agents as a stack; commits and files expand under it
-    const list = rowList({ label: 'Worktrees', cls: 'branches-list', fold: true });
+    const list = modeRows.rowList({ label: 'Worktrees', cls: 'branches-list', fold: true });
     (data.worktrees || []).forEach((w, n) => {
         if (!matches(w)) return;
         const name = w.name_hidden ? 'a branch whose name has hidden characters' : (w.detached || !w.branch ? `detached at ${w.head}` : w.branch);
@@ -204,7 +206,7 @@ async function drawRepo(data, currentSid, ask, team, server, matches = () => tru
         const status = w.pr?.draft && w.pr.state === 'open' ? ['Draft PR', 'blue'] : check || (!w.not_local && !w.unreadable && !w.changed && !w.untracked && !w.untracked_unknown ? ['Clean', 'neutral'] : null);
         const tone = w.pr?.checks === 'failing' ? 'red' : w.pr?.draft ? 'blue' : w.pr?.checks === 'passing' ? 'green' : w.changed || w.untracked ? 'blue' : 'neutral';
         const badge = w.pr ? `${w.pr.draft && w.pr.state === 'open' ? 'Draft PR' : 'PR'} #${w.pr.number}` : w.main ? 'original folder' : '';
-        const { row } = rowOf({ kind: 'branch', kindLabel: 'Branch', key: `wt:${n}:${w.head || name}`, cls: `branches-row branches-tone-${tone}`, icon: gitIcon(), title: name, badges: badge ? [{ text: badge, tone: 'neutral' }] : [], context: [numbers(w, data.base), ...marks, ({ approved: 'approved', changes_requested: 'changes requested', review_required: 'review required' })[w.pr?.review], w.current && w.changed && 'The Files tab lists the changes.'].filter(Boolean),
+        const { row } = modeRows.rowOf({ kind: 'branch', kindLabel: 'Branch', key: `wt:${n}:${w.head || name}`, cls: `branches-row branches-tone-${tone}`, icon: gitIcon(), title: name, badges: badge ? [{ text: badge, tone: 'neutral' }] : [], context: [numbers(w, data.base), ...marks, ({ approved: 'approved', changes_requested: 'changes requested', review_required: 'review required' })[w.pr?.review], w.current && w.changed && 'The Files tab lists the changes.'].filter(Boolean),
             status: status ? { text: status[0], tone: status[1] } : undefined, agent: members.length ? { name: members[0].display_name || members[0].name, node: stack } : undefined, actions: [...(view ? [view] : []), { label: 'Copy', run: async () => { if (await copyText(name)) showToast('Branch name copied'); } }],
             fold: detail ? { open: false, controls: detail.body.id, onToggle: detail.toggle } : undefined });
         if (detail) row.append(detail.body);

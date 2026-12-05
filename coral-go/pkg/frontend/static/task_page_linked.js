@@ -1,3 +1,5 @@
+import { withRowModes } from './list_row_modes.js';
+const modeRows = withRowModes(['name','status','team','agent','updated']);
 /* A task's page lists everything linked to it in ONE flat list of shared rows (task #23861; the Operator's approved mock task-page-flat-rows-23861.html, after "lots of weird groupings" on
  * task #23711): the tasks it is blocked by, its follow-ups, the work handed to it (workflow inputs), its stored files, the files sent with its review, and the web addresses and text results on
  * its result. Newest first; a Kind column (a context word on a phone) says what each row is; Group by sits in the list's toolbar and starts at None, its one choice Kind. One column row, rows
@@ -102,7 +104,7 @@ export async function linkedSection(task, ctx) {
         const phone = isPhoneLayout(), narrow = phone || (section.clientWidth > 0 && section.clientWidth < NARROW_PX), table = !narrow, grouped = st.group === 'kind'; st.narrow = narrow;
         for (const r of rows) st.rowCache.set(r.key, r);
         head.textContent = `Linked (${rows.length})`;
-        list = R.rowList({ label: `Linked to task ${task.id}, ${rows.length}`, table, select: true, fold: false, cls: 'linked-rows' });
+        list = modeRows.rowList({ label: `Linked to task ${task.id}, ${rows.length}`, table, select: true, fold: false, cls: 'linked-rows' });
         if (table) {
             list.style.setProperty('--ir-cols', 'var(--ir-sel-cw) minmax(15rem, 2.6fr) minmax(7rem, 9rem) minmax(5rem, 8.5rem) 114px 62px');
             const mine = rows.filter(canSelect);
@@ -111,10 +113,10 @@ export async function linkedSection(task, ctx) {
                 select: { checked: mine.length > 0 && mine.every(r => st.selected.has(r.key)), indeterminate: mine.some(r => st.selected.has(r.key)) && !mine.every(r => st.selected.has(r.key)), label: 'Select all linked', onChange: on => { for (const r of mine) on ? st.selected.add(r.key) : st.selected.delete(r.key); sync(); } } }));
         }
         const order = sorted();
-        if (!grouped) for (const r of order) list.append(R.rowOf(model(r, narrow, 0), { table, phone }).row);
+        if (!grouped) for (const r of order) list.append(modeRows.rowOf(model(r, narrow, 0), { table, phone }).row);
         else for (const kind of KINDS) { const of = order.filter(r => r.kind === kind); if (!of.length) continue;
-            const h = R.rowOf({ kind: 'item', kindLabel: 'Kind', key: `k:${kind}`, title: `${kind} (${of.length})`, icon: 'bookmark', data: { 'linked-group': kind } }, { table, phone, span: 1 }).row;
-            list.append(h, ...of.map(r => R.rowOf(model(r, narrow, 1), { table, phone }).row)); }
+            const h = modeRows.rowOf({ kind: 'item', kindLabel: 'Kind', key: `k:${kind}`, title: `${kind} (${of.length})`, icon: 'bookmark', data: { 'linked-group': kind } }, { table, phone, span: 1 }).row;
+            list.append(h, ...of.map(r => modeRows.rowOf(model(r, narrow, 1), { table, phone }).row)); }
         body.replaceChildren(list);
         if (total > stored.length) body.append(el('p', 'goals-note', `Showing ${stored.length} of ${total} files. The rest are in the team's Artifacts tab.`));
         tools.replaceChildren(...(narrow ? [sortPick()] : []), button('btn btn-small team-task-linked-group', `${phone ? 'Group' : 'Group by'}: ${grouped ? 'Kind' : 'None'}`, () => { st.group = grouped ? '' : 'kind'; draw(); }),
