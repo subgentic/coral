@@ -311,18 +311,19 @@
 .ir-mode-details .ir-prog { display: inline-flex; align-items: center; margin: 0; font-size: var(--fs-ledger-meta); }
 .ir-row.ir-mode-row .ir-col.ir-mode-compact-only { display: none; } /* fields such as Age only belong to Compact */
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
+    .ir-row.ir-mode-row { --ir-phone-target: max(44px, var(--control-touch-height)); } /* text size scales the touch target; reserve its actual width below */
     .ir-row.ir-mode-row .ir-name:has(> .ir-mode-title) { display: inline; }
     .ir-row.ir-mode-row .ir-title .ir-id { margin-left: 6px; }
     .ir-row.ir-mode-row .ir-mode-title { white-space: normal; overflow: visible; }
     .ir-row.ir-mode-row.ir-has-refs .ir-name:has(> .ir-mode-title) { display: flex; align-items: baseline; gap: 6px; }
     .ir-row.ir-mode-row.ir-has-refs .ir-mode-title { flex: 0 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* inline references keep the title on one line */
     .ir-row.ir-mode-row .ir-main > .ir-title { margin-right: 62px; }
-    .ir-row.ir-mode-row .ir-mode-details { margin-right: 44px; }
+    .ir-row.ir-mode-row .ir-mode-details { margin-right: var(--ir-phone-target); }
     .ir-row.ir-mode-row .ir-side > .ir-time { position: absolute; top: 10px; right: 12px; }
-    .ir-row.ir-mode-row :is(.ir-more, .ir-fold:not(:empty)) { top: auto; bottom: 0; right: 0; }
-    .ir-row.ir-mode-row:has(.ir-fold:not(:empty)) .ir-more { right: 44px; }
-    .ir-row.ir-mode-row:has(.ir-more) > .ir-side { padding-right: 32px; }
-    .ir-row.ir-mode-row:has(.ir-fold:not(:empty)):has(.ir-more) > .ir-side { padding-right: 76px; }
+    .ir-row.ir-mode-row :is(.ir-more, .ir-fold:not(:empty)) { top: auto; bottom: 0; right: 0; width: var(--ir-phone-target); height: var(--ir-phone-target); }
+    .ir-row.ir-mode-row:has(.ir-fold:not(:empty)) .ir-more { right: var(--ir-phone-target); }
+    .ir-row.ir-mode-row:has(.ir-more) > .ir-side { padding-right: calc(var(--ir-phone-target) - 12px); }
+    .ir-row.ir-mode-row:has(.ir-fold:not(:empty)):has(.ir-more) > .ir-side { padding-right: calc(2 * var(--ir-phone-target) - 12px); }
 }
 @media (min-width: 768px) and (min-height: 501px), (min-width: 768px) and (pointer: fine), (min-width: 951px) {
     .ir-row.ir-mode-row { min-height: max(72px, calc(var(--ir-btn) + 40px)); padding: 9px 12px 12px; }
