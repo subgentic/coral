@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady } = require('./helpers/wait');
+const { TASK_COSTS_STUB } = require('./helpers/task_costs_stub'); // the server's task-costs page, for the stubbed fetch (#24405)
 
 const task = (id, cost, goal, title, ago) => ({ id, board_id: 'b', title: `Task ${id}`, status: 'completed', priority: 'medium', assigned_to: 'Dev', cost_usd: cost, input_tokens: 10, output_tokens: 5, cache_read_tokens: 0, cache_write_tokens: 0, goal_id: goal || undefined, goal_title: title, completed_at: ago || new Date(Date.now() - 600000).toISOString() });
 const old = new Date(Date.now() - 30 * 86400000).toISOString(); // finished a month ago: outside the day the page opens on, so its $5 is in neither the total nor a row
@@ -18,10 +19,11 @@ const MANY = Array.from({ length: 100 }, (_, i) => task(100 + i, 0.001, 0)); // 
         await Emulation.setDeviceMetricsOverride({ width: 820, height: 1180, deviceScaleFactor: 1, mobile: false });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
         await ev(`window.__tasks = ${JSON.stringify(TASKS)}; true`);
+        await ev(TASK_COSTS_STUB);
         await ev(`(() => { const R = window.fetch; const json = b => Promise.resolve(new Response(JSON.stringify(b), { headers: { 'content-type': 'application/json' } }));
             window.fetch = (u, o) => { const url = String(u && u.url || u);
                 if (url.includes('/api/token-usage/summary')) return json({ totals: { input_tokens: 300, output_tokens: 30, cost_usd: window.__total === undefined ? 2.14 : window.__total, num_requests: 3 }, by_model: [], by_thinking: [], by_agent_type: [], by_agent: [] });
-                if (url.includes('/api/board/tasks')) return json({ tasks: window.__tasks });
+                if (url.includes('/api/analytics/task-costs')) return json(window.__taskCostsReply(window.__tasks, url));
                 if (url.includes('/api/call-metrics/summary')) return json({ rows: [] });
                 if (url.includes('/api/token-usage/by-team')) return json({ teams: [] });
                 if (url.includes('/api/token-usage/by-branch')) return json({ branches: [] });

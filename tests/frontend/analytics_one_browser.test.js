@@ -8,6 +8,7 @@ const path = require('node:path');
 const { connect } = require('./agent_view_harness');
 const { setTheme, auditRegion } = require('./helpers/contrast');
 const BASE = require('./test_base').BASE;
+const { taskCostsReply } = require('./helpers/task_costs_stub'); // the server's task-costs page (#24405)
 
 const MODEL = [{ model: 'claude-opus-5-5', agent_type: 'claude', num_sessions: 3, input_tokens: 2000, output_tokens: 300, cache_read_tokens: 10, cache_write_tokens: 5, cost_usd: 2.5 },
     { model: 'claude-sonnet-5-5', agent_type: 'claude', num_sessions: 1, input_tokens: 900, output_tokens: 100, cache_read_tokens: 0, cache_write_tokens: 0, cost_usd: 0.4 }];
@@ -31,7 +32,7 @@ const LISTED = ['Overview', 'Usage', 'Operator interaction', 'Inbox vs chat', 'R
 const GROUP_OF = { 'By provider': 'Provider', 'By model': 'Model', 'By thinking level': 'Thinking level', 'By team': 'Team', 'By agent': 'Agent', 'By branch': 'Branch', 'By task': 'Task', 'By goal': 'Goal' }; // the groupings are Overview's Group by (#9236), not sidebar entries
 const STUB = `(() => { const R = window.fetch; const json = b => Promise.resolve(new Response(JSON.stringify(b), { headers: { 'content-type': 'application/json' } }));
     window.fetch = (u, o) => { const url = String(u && u.url || u); window.__costReq = (window.__costReq || []).concat(url);
-        if (new URL(url, location.origin).pathname === '/api/board/tasks') return json({ tasks: ${JSON.stringify(TASKS)} });
+        if (new URL(url, location.origin).pathname === '/api/analytics/task-costs') return json(${JSON.stringify(taskCostsReply(TASKS))});
         if (url.includes('/api/token-usage/summary')) return json({ totals: { input_tokens: 10, output_tokens: 20, cost_usd: 4 }, by_model: ${JSON.stringify(MODEL)}, by_thinking: ${JSON.stringify(THINKING)}, by_agent_type: ${JSON.stringify(PROVIDER)}, by_agent: ${JSON.stringify(AGENT)} });
         if (url.includes('/api/token-usage/timeseries')) {
             const since = Date.parse(new URL(url, location.origin).searchParams.get('since'));

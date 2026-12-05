@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady } = require('./helpers/wait');
+const { TASK_COSTS_STUB } = require('./helpers/task_costs_stub'); // the server's task-costs page, for the stubbed fetch (#24405)
 
 const task = (id, cost, goal, title, board = 'b') => ({ id, board_id: board, title, status: 'completed', priority: 'medium', assigned_to: 'Dev', cost_usd: cost, input_tokens: 10, output_tokens: 5, cache_read_tokens: 0, cache_write_tokens: 0, goal_id: goal, goal_title: goal === 7 ? 'Ship it' : goal === 8 ? 'Polish' : '', claimed_at: new Date(Date.now() - 3600000).toISOString(), completed_at: new Date(Date.now() - 60000).toISOString() });
 const TASKS = [task(1, 0.28, 7, '=HYPERLINK("http://x","go")'), task(2, 0.27, 7, 'Second, with a comma'), task(3, 0.04, 8, 'Polish'), task(4, 0.03, 0, 'Other team task', 'c')];
@@ -24,10 +25,11 @@ const TASKS = [task(1, 0.28, 7, '=HYPERLINK("http://x","go")'), task(2, 0.27, 7,
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
+        await ev(TASK_COSTS_STUB);
         await ev(`(() => { window.__tasks = ${JSON.stringify(TASKS)}; const R = window.fetch; const json = b => Promise.resolve(new Response(JSON.stringify(b), { headers: { 'content-type': 'application/json' } }));
             window.fetch = (u, o) => { const url = String(u && u.url || u);
                 if (url.includes('/api/token-usage/summary')) return json({ totals: { input_tokens: 300, output_tokens: 30, cost_usd: /team=b/.test(url) ? 0.59 : /team=c/.test(url) ? 0.05 : 2.14, num_requests: 3 }, by_model: [], by_thinking: [], by_agent_type: [], by_agent: [], by_agent_name: [] });
-                if (url.includes('/api/board/tasks')) return json({ tasks: window.__tasks });
+                if (url.includes('/api/analytics/task-costs')) return json(window.__taskCostsReply(window.__tasks, url));
                 if (url.includes('/api/analytics/limit-waits')) return json({ tracking: true, totals: { waits: 0, at_reset: 0, early: 0 }, rows: [], waiting: 0, teams: ['b', 'c'] });
                 if (url.includes('/api/call-metrics/summary')) return json({ rows: [] });
                 if (url.includes('/api/token-usage/by-team')) return json({ teams: [] });
