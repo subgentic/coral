@@ -41,6 +41,8 @@ const HEX = '5'.repeat(64);
             const row = await ev(`(() => { const b = document.querySelector('#changed-files-list [data-on-click="file-share"]'), r = b.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height) }; })()`);
             if (mobile) await ev(`(document.querySelector('#changed-files-list .file-more-btn') || { click() {} }).click(); true`);
             await ev(`document.querySelector('#changed-files-list [data-on-click="file-share"]').click(); true`);
+            await waitFor(`!!document.querySelector('#file-row-share-menu [data-share="url"]') && !document.getElementById('file-row-share-menu').hidden`, `${w}: Share as artifact in the row's Share menu (task #24429)`, 5000);
+            await ev(`document.querySelector('#file-row-share-menu [data-share="url"]').click(); true`);
             await waitFor(`window.__posts.length === 1`, `${w}: the share is sent`, 5000);
             await ev(`window.switchAgenticTab('artifacts', 'top'); true`);
             await waitFor(`document.querySelectorAll('#agentic-panel-artifacts-view tbody tr').length === 1`, `${w}: the shared file is in the Artifacts tab at once, with no Refresh`, 8000);
