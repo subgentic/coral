@@ -34,10 +34,11 @@ func codexHookReview(s promptScreen) bool {
 // codexPluginHooks says, for the enabled Codex plugins that ship hooks/codex-hooks.json, which ones Codex would ask about: Changed are plugins with a hook whose trusted_hash in config.toml
 // ([hooks.state."<plugin>@<market>:hooks/codex-hooks.json:<event>:<group>:<handler>"]) is missing or differs from the hash of the file's current hook (the same normalized identity as
 // internal/agent codexHookTrustHash: event name snake_case, the matcher, the handler with timeout default 600 and async false); Unsure are plugins with a hook shape this cannot hash exactly
-// (a key it does not know). Names only: no hook content is kept or shown, never the auth file. #21226.
+// (a key it does not know), or separate bundle-content trust this bounded read does not verify. Names only: no hook content is kept or shown, never the auth file. #21226.
 type codexPluginHooks struct{ Changed, Unsure []string }
 
 var codexStateTable = regexp.MustCompile(`^\[hooks\.state\."([^"]+)"\]\s*$`)
+var codexTrustedContentHash = regexp.MustCompile(`^trusted_content_hash\s*=\s*"(sha256:[0-9a-f]{64})"\s*$`)
 var codexTrustedHash = regexp.MustCompile(`^trusted_hash\s*=\s*"(sha256:[0-9a-f]{64})"\s*$`)
 var codexCamelWord = regexp.MustCompile(`([a-z0-9])([A-Z])`)
 
@@ -126,6 +127,7 @@ func codexPluginHookReview(home string) codexPluginHooks {
 	type plug struct{ name, market string }
 	var plugins []plug
 	trusted := map[string]string{} // state key -> trusted_hash
+	contentTrusted := map[string]bool{}
 	var cur string
 	name, market, enabled := "", "", false
 	flush := func() {
@@ -151,6 +153,9 @@ func codexPluginHookReview(home string) codexPluginHooks {
 		if cur != "" {
 			if m := codexTrustedHash.FindStringSubmatch(line); m != nil {
 				trusted[cur] = m[1]
+			}
+			if codexTrustedContentHash.MatchString(line) {
+				contentTrusted[cur] = true
 			}
 		}
 	}
@@ -186,6 +191,11 @@ func codexPluginHookReview(home string) codexPluginHooks {
 					key := fmt.Sprintf("%s@%s:hooks/codex-hooks.json:%s:%d:%d", p.name, p.market, codexSnake(event), gi, hi)
 					if trusted[key] != want {
 						changed = true
+					} else if contentTrusted[key] {
+						// A matching declaration does not prove the plugin bundle is still trusted.
+						// Do not recursively read executable bundles during a live-list poll. Also,
+						// another process may have approved it since this agent loaded its state.
+						unsure = true
 					}
 				}
 			}
@@ -228,4 +238,18 @@ func codexHookReviewNote(r codexPluginHooks) string {
 		return lead + "Most likely the Codex " + word + " " + list + " (a plugin update changes its hook). " + unchecked + risk
 	}
 	return lead + "A Codex plugin, the folder or your own Codex settings added or changed one. " + risk
+}
+
+// A hook-review wake must reach Needs you with its source candidates even when
+// it has old turn events. Only the cached screen read calls this disk inspection.
+func codexHooksReviewSummary() string {
+	home, _ := os.UserHomeDir()
+	r := codexPluginHookReview(home)
+	if len(r.Changed) > 0 {
+		return "Codex plugin " + strings.Join(r.Changed, ", ") + " changed its hook; review it before this agent can continue"
+	}
+	if len(r.Unsure) > 0 {
+		return "Codex hooks need review; check plugin " + strings.Join(r.Unsure, ", ") + " (its bundle may have changed)"
+	}
+	return hooksReviewSummary
 }

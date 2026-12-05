@@ -1,13 +1,18 @@
 package routes
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/subgentic/coral/internal/store"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -164,4 +169,50 @@ func TestCodexReadIsGuarded(t *testing.T) {
 	assert.Error(t, err, "a link is refused")
 	_, err = codexReadSmall(dir, 100)
 	assert.Error(t, err, "a directory is refused")
+}
+
+// A plugin update can change bundle contents without changing its declaration.
+// Another agent may also have approved it after the blocked agent started.
+func TestCodexHookReviewKeepsBundleCandidateAfterDeclarationMatches(t *testing.T) {
+	home := codexFixture(t, map[string]string{"posthog": posthogHookFile}, map[string]string{"posthog@m:hooks/codex-hooks.json:permission_request:0:0": posthogTrusted})
+	t.Setenv("CODEX_HOME", filepath.Join(home, ".codex"))
+	r := codexPluginHookReview(home)
+	require.Empty(t, r.Changed, "do not claim a matching declaration changed")
+	require.Equal(t, []string{"posthog"}, r.Unsure)
+	assert.Contains(t, codexHookReviewNote(r), "Most likely the Codex plugin posthog")
+	assert.Contains(t, codexHooksReviewSummary(), "check plugin posthog")
+}
+
+// A wake has prior stop events, whereas a fresh launch has none. Both must
+// publish the plugin source even before the person opens the agent's chat.
+func TestCodexPluginReviewWakeReachesNeedsYouAndChat(t *testing.T) {
+	for _, resumed := range []bool{false, true} {
+		t.Run(strconv.FormatBool(resumed), func(t *testing.T) {
+			home := codexFixture(t, map[string]string{"posthog": posthogHookFile}, nil)
+			t.Setenv("CODEX_HOME", filepath.Join(home, ".codex"))
+			server, h, terminal, ss := setupSessionsTestServer(t)
+			h.terminal = paneScreenTerminal{terminal}
+			sid := "00000000-0000-4000-8000-000000023919"
+			name := "codex-" + sid
+			ctx := context.Background()
+			require.NoError(t, ss.RegisterLiveSession(ctx, &store.LiveSession{SessionID: sid, AgentType: "codex", AgentName: name, WorkingDir: t.TempDir()}))
+			terminal.addSession(name, "/tmp/project")
+			terminal.outputs[name] = codexOneHookScreen
+			if resumed {
+				_, err := h.ts.InsertAgentEvent(ctx, &store.AgentEvent{AgentName: name, SessionID: &sid, EventType: "stop", Summary: "stop"})
+				require.NoError(t, err)
+			}
+			state := h.deriveSingleSessionState(ctx, sid, 0)
+			require.True(t, state.NeedsInput)
+			assert.Contains(t, state.WaitingSummary, "posthog")
+			items, err := h.NeedsYouAgents(httptest.NewRequest("GET", "/api/needs-you", nil))
+			require.NoError(t, err)
+			require.Len(t, items, 1)
+			assert.Contains(t, items[0].Line, "posthog")
+			reply := chatReply(t, server.URL+"/api/sessions/live/"+name, url.Values{"session_id": {sid}, "agent_type": {"codex"}})
+			prompt, ok := reply["prompt_options"].(map[string]any)
+			require.True(t, ok)
+			assert.Contains(t, prompt["hook_note"], "plugin posthog changed its hook")
+		})
+	}
 }

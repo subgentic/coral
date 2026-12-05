@@ -306,6 +306,7 @@ function needsInputHtml(info, session) {
     }
     return `<div class="cni-head"><span class="cni-dot" aria-hidden="true"></span><span class="cni-kicker">${kicker}</span></div>`
         + questionHtml
+        + (screen.po?.hook_note ? `<div class="cni-context-text cni-note" role="note">${escapeHtml(screen.po.hook_note)}</div>` : "")
         + context
         + reviewHtml(info)
         + controls.body
