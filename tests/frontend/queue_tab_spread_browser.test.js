@@ -66,7 +66,7 @@ const STUB = `(() => { window.__spreadReads = 0; const real = window.fetch.bind(
             await ev(framesJs(2));
             if (await searchVisible()) problems.push(w + ': Back to Spread restores ineffective Search');
             if (!mobile) {
-                assert.deepEqual(await ev(`[...document.querySelectorAll('#sidebar-rail-queue button')].map(b => b.dataset.key)`), ['resources', 'spread']);
+                assert.deepEqual(await ev(`[...document.querySelectorAll('#sidebar-rail-queue button')].map(b => b.dataset.key)`), ['resources', 'spread', 'merges']);
                 await ev(`document.querySelector('#sidebar-rail-queue button[data-key="resources"]').click(); true`);
                 await waitFor(`location.pathname + location.search === '/queue' && !!document.querySelector('#queue-tab-body .queue-tab-table')`, 'rail selects Resources', 10000);
             }
