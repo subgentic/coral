@@ -93,7 +93,7 @@
 .team-where { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 8px; }
 .team-where-field { display: flex; align-items: center; gap: 10px; border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 6px 6px 6px 12px; background: var(--bg-primary, transparent); min-width: 0; }
 .team-where-path { flex: 1; min-width: 0; font-size: var(--fs-md); font-family: var(--font-mono, monospace); overflow-wrap: anywhere; }
-.team-where-browse { flex: none; min-height: 44px; }
+.team-where-browse { flex: none; min-height: 44px; display: inline-flex; align-items: center; gap: 6px; } /* the folder icon beside Browse… (mock v4) */
 .team-where-hint { margin: 0; color: var(--text-secondary); font-size: var(--fs-md); overflow-wrap: anywhere; }
 .team-where-reset { background: none; border: 0; padding: 0; min-height: 44px; color: var(--accent); font: inherit; cursor: pointer; text-decoration: underline; text-align: start; }
 .team-where-typed[hidden] { display: none; }
@@ -161,4 +161,3 @@
     #launch-modal .modal-content.launch-wizard-content.launch-team-content:has(#launch-step-team[data-stage="team"]) { width: 100vw !important; max-width: none !important; height: min(520px, 100dvh); align-self: flex-end; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
 }
 
-.team-where-browse { display: inline-flex; align-items: center; gap: 6px; } /* the folder icon beside Browse… (mock v4) */
