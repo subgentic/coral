@@ -9,6 +9,7 @@ import (
 	"time"
 
 	at "github.com/subgentic/coral/internal/agenttypes"
+	setreg "github.com/subgentic/coral/internal/settings"
 )
 
 // What the dashboard needs to know about an open prompt rides on the chat poll's reply (#3720): the pending
@@ -213,6 +214,11 @@ func (h *SessionsHandler) addNeedsInput(r *http.Request, reply map[string]any, n
 		if codexHookReview(screen) {
 			home, _ := os.UserHomeDir()
 			screen.HookNote = codexHookReviewNote(codexPluginHookReview(home))
+			if localDashboard(r) {
+				if settings, err := h.ss.GetSettings(r.Context()); err == nil {
+					screen.HookPublishers = codexPublisherOffers(publisherGrants(setreg.Raw(settings, setreg.CodexTrustedPublishers)))
+				}
+			}
 		}
 		screen.TrustOffer, screen.TrustWhy = h.trustVerdict(r, sessionID, screen) // per caller: the cached screen is shared, the offer is not (#14110); the reason there is no Yes is said too (#14572)
 		reply["prompt_options"] = screen

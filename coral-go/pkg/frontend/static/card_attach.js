@@ -11,6 +11,7 @@ import { prepareImage } from './image_attach.js';
 import { postImage } from './image_composer.js';
 import { attachmentsLead } from './shared_images.js';
 import { registerUnsavedWork } from './update_banner.js';
+const { drawPublisherTrust } = await importOnce('./codex_publisher_trust.js');
 
 const { drawPictureTray } = await importOnce('./picture_tray.js');
 const bySession = new Map(); // session_id -> { list: [{ path, filename, artifact, previewUrl }], uploading: n }
@@ -47,6 +48,7 @@ function unreadableCard(card, sid) {
 }
 
 export function drawCardImages(card, sid) {
+    drawPublisherTrust(card, promptOptionsBySession.get(sid)?.po);
     unreadableCard(card, sid);
     checkAgain(card, sid);
     const s = slot(sid);

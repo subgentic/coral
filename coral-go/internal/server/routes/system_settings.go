@@ -55,6 +55,7 @@ func (h *SystemHandler) GetSettings(w http.ResponseWriter, r *http.Request) {
 // hubTrustSettingRoutes are the Coral Hub link's trust settings and the routes that write them
 // (all of them are denied to a Coral Hub sign-in, and the dashboard writes them there).
 var hubTrustSettingRoutes = map[string]string{
+	setreg.CodexTrustedPublishers:  "PUT /api/system/codex-trust-hooks",
 	MaxModeSetting:                 "PUT /api/cloud/max-mode",
 	AllowHubAutoAcceptSetting:      "PUT /api/cloud/allow-auto-accept",
 	RedactTokensSetting:            "PUT /api/cloud/redact-tokens",

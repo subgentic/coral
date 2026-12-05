@@ -602,7 +602,7 @@ func codexHookArgsFor(sessionID string, events []string) []string {
 	if !ok {
 		slog.Warn("codex runs without Coral's hooks, so its state isn't tracked: the hook tool has no absolute path (no tools folder, or no tool in it)",
 			"session", sessionID, "tools", CoralToolsDir())
-		return nil
+		return codexHookTrustFor(sessionID, "", nil)
 	}
 	var args []string
 	for _, event := range events {
