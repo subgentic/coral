@@ -1,32 +1,66 @@
-/* The three suggestions under the Orchestrator's first message (#23922): a tap sends it to the Orchestrator, as Send does (task #24408, beta walk #24155: a tap only filled the box and the person waited
- * for an answer that was never asked). They go once one is tapped or the person has written to the agent. Lazy: loaded by first_team.js after the launch. */
+/* First-team chat (#24474): resume its three suggestions until an answer, and
+ * make this first open a chat alone, with the provider named in its header. */
 import { importOnce } from './import_once.js';
 import { state } from './state.js';
 import { loadStyles } from './lazy_styles.js';
-
+import { firstTeamChat, rememberFirstTeamChat, updateFirstTeamChat, isFirstTeamChat } from './first_team_chat_state.js';
+export { rememberFirstTeamChat };
 export const IDEAS = ['Build a small to-do web app', 'Work on a project I already have', 'Show me how a team works'];
-let timer = 0, watch = null;
+let watch = null, headerWatch = null, generation = 0;
+
+function stopIdeas() {
+    watch?.disconnect(); watch = null;
+    document.getElementById('first-team-ideas')?.remove();
+}
+function decorateHeader() {
+    if (!isFirstTeamChat()) return;
+    const s = state.currentSession, team = document.getElementById('terminal-header-team');
+    const provider = { claude: 'Claude Code', codex: 'Codex', agy: 'Antigravity' }[s.agent_type];
+    if (!team || !provider) return;
+    const text = `${s.board_label || 'demo-team'} · ${provider}`;
+    if (team.textContent !== text) team.textContent = text;
+    document.getElementById('terminal-header-context')?.removeAttribute('hidden');
+}
+
+export async function resumeFirstChat() {
+    const mine = ++generation;
+    headerWatch?.disconnect(); headerWatch = null;
+    if (!isFirstTeamChat()) { stopIdeas(); return; }
+    await loadStyles('first_team.css');
+    if (mine !== generation || !isFirstTeamChat()) return;
+    decorateHeader();
+    const header = document.getElementById('terminal-header-context');
+    if (header) { headerWatch = new MutationObserver(decorateHeader); headerWatch.observe(header, { childList: true, subtree: true, characterData: true }); }
+    if (!firstTeamChat().opened) {
+        const dock = await importOnce('./sidebar.js');
+        if (mine !== generation || !isFirstTeamChat()) return;
+        dock.toggleAgenticPanel(false);
+        updateFirstTeamChat({ opened: true });
+    }
+    if (mine !== generation || !isFirstTeamChat()) return;
+    if (firstTeamChat().pending) await offerIdeas(state.currentSession.session_id);
+    else stopIdeas();
+}
 
 export async function offerIdeas(sessionId) {
     await loadStyles('first_team.css');
+    if (!isFirstTeamChat() || state.currentSession.session_id !== sessionId) return;
     const input = document.getElementById('command-input'), chat = document.getElementById('live-history-messages');
     if (!input || !chat) return;
-    clearInterval(timer); watch?.disconnect();
-    document.getElementById('first-team-ideas')?.remove();
+    stopIdeas();
+    const done = () => { updateFirstTeamChat({ pending: false }); stopIdeas(); };
+    if (chat.querySelector('.chat-bubble.human')) { done(); return; }
     const row = document.createElement('div'); row.id = 'first-team-ideas'; row.className = 'first-team-ideas'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Suggestions');
-    const done = () => { clearInterval(timer); watch?.disconnect(); row.remove(); };
-    const back = () => { if (!row.isConnected && state.currentSession?.session_id === sessionId) document.getElementById('live-history-messages')?.append(row); }; // the chat is redrawn when its agent opens: the row goes straight back under the introduction, not up to 500 ms later
     for (const idea of IDEAS) {
         const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-small'; b.textContent = idea;
         b.addEventListener('click', () => { input.value = idea; input.dispatchEvent(new Event('input', { bubbles: true })); done(); input.focus(); importOnce('./controls.js').then(m => m.sendCommand()).catch(() => {}); });
         row.append(b);
     }
-    chat.append(row); // a trailing row of the chat (chat_content.js): it stays under the introduction, 12px below it, as the mock draws
-    watch = new MutationObserver(back); watch.observe(chat, { childList: true });
-    timer = setInterval(() => { // interval-ok: until a suggestion is tapped or the person writes; the chat's own message list has no event for the first one
-        const mine = state.currentSession?.session_id === sessionId;
-        back();
-        if (mine && document.querySelector('#live-history-messages .chat-bubble.human')) { done(); return; } // they have written: the suggestions have done their work
-        if (row.isConnected && row.hidden === mine) row.hidden = !mine; // another agent's chat does not show them
-    }, 500);
+    chat.append(row);
+    watch = new MutationObserver(() => {
+        if (!isFirstTeamChat() || state.currentSession.session_id !== sessionId) return;
+        if (chat.querySelector('.chat-bubble.human')) { done(); return; }
+        if (!row.isConnected) chat.append(row);
+    });
+    watch.observe(chat, { childList: true, subtree: true });
 }

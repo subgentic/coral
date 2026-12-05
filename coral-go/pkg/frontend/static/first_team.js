@@ -174,9 +174,11 @@ export async function launch(type) {
     view = { kind: 'checking' };
     document.dispatchEvent(new CustomEvent('coral:welcome-changed'));
     try {
+        const ideas = await importOnce('./first_team_ideas.js');
+        ideas.rememberFirstTeamChat(agent.session_id);
         await loadLiveSessions();
         await (await importOnce('./sessions.js')).selectLiveSession(agent.session_name, type, agent.session_id, LOCAL_SERVER);
-        (await importOnce('./first_team_ideas.js')).offerIdeas(agent.session_id);
+        await ideas.resumeFirstChat();
     } catch (e) { console.error('open the Orchestrator chat:', e); }
 }
 
