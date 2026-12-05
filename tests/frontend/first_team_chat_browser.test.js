@@ -40,7 +40,7 @@ const {BASE}=require('./test_base');
    await waitFor(`!!document.querySelector('.first-team-terminal[href$="?view=terminal"]')`,'preparing terminal link');
    const link=await ev(`(()=>{const a=document.querySelector('.first-team-terminal');a.focus();return {text:a.textContent,focused:document.activeElement===a,href:a.getAttribute('href'),saved:localStorage.getItem('coral-live-view-mode')};})()`);
    check(link.focused&&link.text==='See terminal…'&&link.href.includes(session.session_id),`${width} ${theme} terminal link is keyboard reachable and names this session`,link);
-   check(await ev(`(async()=>{const a=document.querySelector('.first-team-terminal');(await import((window.__coralStatic||'/static/')+'chat_prompt_empty.js')).syncEmptyState(document.getElementById('live-history-messages'));await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));return a.isConnected&&document.activeElement===a&&document.querySelectorAll('.first-team-terminal').length===1;})()`),`${width} ${theme} empty-state refresh preserves the focused link`);
+   check(await ev(`(async()=>{const a=document.querySelector('.first-team-terminal');(await import((window.__coralStatic||'/static/')+'chat_prompt_empty.js')).syncEmptyState(document.getElementById('live-history-messages'));await ${framesJs(2)};return a.isConnected&&document.activeElement===a&&document.querySelectorAll('.first-team-terminal').length===1;})()`),`${width} ${theme} empty-state refresh preserves the focused link`);
    await shot(`first-chat-preparing-${width}-${theme}`);
    await Input.dispatchKeyEvent({type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
    await Input.dispatchKeyEvent({type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
