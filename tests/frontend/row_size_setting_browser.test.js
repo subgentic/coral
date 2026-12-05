@@ -13,8 +13,11 @@ const assert=require('node:assert/strict');const {connect}=require('./agent_view
   assert.equal(await ev(`localStorage.getItem('coral-row-size')`),'compact');assert.equal(await ev('document.documentElement.dataset.rowSize'),'compact');
   await Page.reload();await Page.loadEventFired();await install();await coralReady(ev);assert.equal(await ev('window.__rowAtReady'),'compact','saved mode at DOM ready');
   await ev(`window.showSettingsModal('general');true`);await waitFor(`!!document.querySelector('#settings-modal [data-row-choice=compact]')`,'picker after reload');
-  await ev(`document.querySelector('#settings-modal [data-row-choice=compact]').focus()`);await client.Input.dispatchKeyEvent({type:'keyDown',key:'ArrowLeft'});await client.Input.dispatchKeyEvent({type:'keyUp',key:'ArrowLeft'});
-  assert.equal(await ev('document.activeElement.dataset.rowChoice'),'normal');assert.equal(await ev(`localStorage.getItem('coral-row-size')`),null,'Normal is the default');
+  await waitFor(`document.querySelector('#settings-modal [data-row-choice=compact]')?.checkVisibility()`,'visible picker after reload');
+ await ev(`new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))`);
+ await ev(`document.querySelector('#settings-modal [data-row-choice=compact]').focus()`);
+ assert.equal(await ev('document.activeElement.dataset.rowChoice'),'compact',`${width}: keyboard starts on Compact`);await client.Input.dispatchKeyEvent({type:'keyDown',key:'ArrowLeft'});await client.Input.dispatchKeyEvent({type:'keyUp',key:'ArrowLeft'});
+  assert.equal(await ev('document.activeElement.dataset.rowChoice'),'normal',`${width}: ArrowLeft focuses Normal`);assert.equal(await ev(`localStorage.getItem('coral-row-size')`),null,'Normal is the default');
  }
  console.log('PASS Row size Appearance-only, saved mode before paint, keyboard/default and no toolbar toggle');
 }finally{await client.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

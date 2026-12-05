@@ -48,3 +48,12 @@
 @media (min-width: 768px) and (pointer: fine) {
     :root:not([data-row-size=compact]) .ir-list-modes .ir-mode-row .ir-choices > .ir-actions { margin-inline-end: 2px; }
 }
+
+/* Large text needs the title's full line; the passive time joins the metadata
+   strip instead of reserving most of that line for a top-right timestamp. */
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
+    @container (max-width: 16rem) {
+        .ir-list-modes .ir-row.ir-mode-row .ir-main > .ir-title { margin-right: 0; }
+        .ir-list-modes .ir-row.ir-mode-row > .ir-side > .ir-time { position: static; margin-left: auto; }
+    }
+}
