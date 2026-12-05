@@ -27,7 +27,7 @@ const ROWS = [
                 return R(u, o); };
             return true; })()`);
         await ev(`window.switchNavTab('tokens'); true`);
-        const cells = (table, type) => ev(`(() => { const t = document.querySelector('#${table} table'); const heads = [...t.querySelectorAll('thead th')].map(h => h.textContent.trim().toLowerCase()); const row = [...t.querySelectorAll('tbody tr')].find(r => r.textContent.includes(${JSON.stringify(type)})); return Object.fromEntries(heads.map((h, i) => [h, (row.children[i] || {}).textContent?.trim()])); })()`);
+        const cells = (table, type) => ev(`(() => { const t = document.querySelector('#${table} table'); const heads = [...t.querySelectorAll('thead th')].map(h => h.textContent.trim().toLowerCase().replace(/[↕↓↑].*$/, '').replace(/filter_list$/, '')); const row = [...t.querySelectorAll('tbody tr')].find(r => r.textContent.includes(${JSON.stringify(type)})); return Object.fromEntries(heads.map((h, i) => [h, (row.children[i] || {}).textContent?.trim()])); })()`);
         for (const [w, h] of [[1280, 900], [390, 844]]) {
             await run(`${w}: the provider table shows cache for every provider and says what is not reported`, async () => {
                 await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 });
@@ -35,7 +35,7 @@ const ROWS = [
                 if (w >= 1000) {
                     const c = await cells('cost-by-provider', 'codex'), a = await cells('cost-by-provider', 'agy'), l = await cells('cost-by-provider', 'claude');
                     assert.equal(c['cache read'], '900'); assert.equal(c['cache write'], '0');
-                    assert.equal(a['cache read'], '5.0K'); assert.equal(a['cache write'], 'not reported'); assert.equal(a['cost'], 'price unknown');
+                    assert.equal(a['cache read'], '5K'); assert.equal(a['cache write'], 'not reported'); assert.equal(a['cost'], 'price unknown');
                     assert.equal(l['cache read'], '700'); assert.equal(l['cache write'], '300');
                     assert.equal(c['new input tokens'], '100');
                 } else {
