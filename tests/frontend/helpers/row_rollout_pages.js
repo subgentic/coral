@@ -52,6 +52,7 @@ module.exports=async function pages(h){
   await ev(`document.fonts.ready`);await ev(framesJs(3));
   for(const theme of ['dark','light'])for(const mode of ['normal','compact']){
    await ev(`document.documentElement.dataset.theme='${theme}';document.documentElement.dataset.rowSize='${mode}';window.dispatchEvent(new CustomEvent('coral:row-size',{detail:{size:'${mode}'}}))`);await ev(framesJs(3));
+   if(!before&&name==='docs'&&mode==='normal'){const bar=await ev(`(()=>{const b=document.querySelector('.dt-row-modes .dt-sortbar'),s=b?.querySelector('select'),c=s&&getComputedStyle(s);return {gap:b&&parseFloat(getComputedStyle(b).gap),border:c?.borderTopStyle,pad:c&&parseFloat(c.paddingLeft),height:s?.getBoundingClientRect().height}})()`);assert.ok(bar.gap>=8&&bar.border==='solid'&&bar.pad>0&&bar.height>=32,'Docs sort controls are spaced and styled: '+JSON.stringify(bar));}
    const overflow=await ev(`document.documentElement.scrollWidth-innerWidth`);assert.ok(overflow<=1,name+' fits '+width+'/'+theme+'/'+mode+': '+overflow);
    const count=await ev(`document.querySelectorAll(${JSON.stringify(selector)}).length`);assert.ok(count>0,name+' keeps its rows');await shot(name+'-'+width+'-'+theme+'-'+mode);
   }
