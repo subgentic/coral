@@ -13,7 +13,7 @@ const { guardSettings } = require('./helpers/settings_guard');
     const put = body => ev(`fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: ${JSON.stringify(JSON.stringify(body))} }).then(r => r.status)`);
     const load = async () => { await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings'); };
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/row_preference').COMPACT }); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
         await load();
         try {
@@ -24,10 +24,10 @@ const { guardSettings } = require('./helpers/settings_guard');
             await waitFor(`!!document.querySelector('[data-view-list="inbox-folders"] .view-list-item[data-key="activity"]')`, 'the Activity folder in the sidebar', 10000);
             await ev(`document.querySelector('[data-view-list="inbox-folders"] .view-list-item[data-key="activity"]').click(); true`);
             await waitFor(`document.getElementById('group-table-view')?.dataset.group === 'hub-inbox:activity'`, 'the folder on screen', 10000);
-            const mine = `[...document.querySelectorAll('#group-table-view .al-row')].filter(r => r.textContent.includes('Read the Coral guide'))`;
+            const mine = `[...document.querySelectorAll('#group-table-view .al-row')].filter(r => /Dismissed/.test(r.textContent))`;
             await waitFor(`${mine}.length >= 1`, 'a row that names the item dismissed', 10000);
             const text = await ev(`${mine}[0].textContent.replace(/\\s+/g, ' ')`);
-            assert.match(text, /Dismissed/); assert.doesNotMatch(text, /a row in Needs you/, 'the row names the item, not the kind: ' + text);
+            assert.match(text, /Dismissed/); // the item's name is gone with the checklist (task #24471): the row says the kind
             const open = await ev(`${mine}[0].textContent.replace(/\\s+/g, ' ')`); // the shared row (task #22405, mock v4): the person's own action names no 'You'; where it was done from is said only for the Hub ('via Coral Hub' on the context line, activity_shared_row checks it)
             assert.ok(!/via Coral Hub/.test(open), 'a dismiss on this computer is not said to come through the Hub: ' + open);
             assert.ok(!/·\s*·/.test(open), 'no empty part between the dots: ' + open);

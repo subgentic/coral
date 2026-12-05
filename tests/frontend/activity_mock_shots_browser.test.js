@@ -66,7 +66,7 @@ const D = 'a'.repeat(64), D2 = 'b'.repeat(64), V1 = 'c'.repeat(64), V2 = 'd'.rep
      const rowBox = await ev(`(()=>{const r=${vRow}; r.scrollIntoView({block:'center'}); const b=r.getBoundingClientRect(); return {x:Math.round(b.left+b.width/2), y:Math.round(b.top+14)}})()`);
      const seen = `(e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden')`;
      if (width >= 600) {
-      assert.equal(await ev(`(()=>{const r=${vRow}; return [...r.querySelectorAll('.ir-hover > .btn')].some(${seen})})()`), false, `${at}: no button shows until you point at a row`);
+      assert.equal(await ev(`(()=>{const r=${vRow}; return [...r.querySelectorAll('.ir-hover > .btn:not(.ir-more)')].some(${seen})})()`), false, `${at}: no worded button (the ⋯ menu stays in view in Rows 4) shows until you point at a row`);
       const titleAt = () => ev(`(()=>{const r=${vRow}, t=r.querySelector('.ir-title').getBoundingClientRect(); return [Math.round(t.left), Math.round(t.top), Math.round(t.width)].join(',')})()`), before = await titleAt();
       await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: rowBox.x, y: rowBox.y }); await ev(framesJs(3));
       assert.equal(await titleAt(), before, `${at}: the title does not move when the row is pointed at`);

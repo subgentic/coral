@@ -28,7 +28,7 @@ export function withRowModes(columns, { aliases = {}, ownHeader = false } = {}) 
                 for (const node of [name, version, refs].filter(Boolean)) { node.classList.remove('ir-mode-omitted'); if (node !== name) node.classList.remove('ir-mode-field'); if (node !== name) cell.append(document.createTextNode(' ')); cell.append(node); }
             }
             const id = result.row.querySelector('.ir-name > .ir-id');
-            if (id && ['task', 'goal'].includes(m.kind)) { id.textContent = `${m.kind} #${m.id}`; id.before(document.createTextNode(' ')); }
+            if (id && ['task', 'goal'].includes(m.kind)) { id.textContent = `${m.kind} #${m.id}`; id.before(document.createTextNode(' ')); const nm = id.parentElement, label = nm.getAttribute('aria-label'); if (label && !label.endsWith(id.textContent)) nm.setAttribute('aria-label', `${label} ${id.textContent}`); } // the id is part of the shown words, so the name holds it (WCAG 2.5.3)
             return result;
         },
     };
