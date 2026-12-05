@@ -13,8 +13,7 @@ import (
 
 // #18620: an Activity row for a welcome Dismiss names the item the write closed, the Getting started block when it is hidden, and nothing for a write that closed none.
 func TestWelcomeDismissTitleNamesWhatTheWriteClosed(t *testing.T) {
-	assert.Equal(t, "Read the Coral guide", welcomeDismissTitle("inbox_welcome_done", map[string]string{"inbox_welcome_done": "welcome,agent"}, map[string]string{"inbox_welcome_done": "welcome,agent,guide"}))
-	assert.Equal(t, "Start your first agent, Make a team so agents can work together", welcomeDismissTitle("inbox_welcome_done", nil, map[string]string{"inbox_welcome_done": "agent, team"}))
+	assert.Equal(t, "", welcomeDismissTitle("inbox_welcome_done", map[string]string{"inbox_welcome_done": "welcome,agent"}, map[string]string{"inbox_welcome_done": "welcome,agent,guide"}), "the removed items have no title (task #24471)")
 	assert.Equal(t, "", welcomeDismissTitle("inbox_welcome_done", map[string]string{"inbox_welcome_done": "agent"}, map[string]string{"inbox_welcome_done": "agent"}), "nothing new: the old words stay")
 	assert.Equal(t, "", welcomeDismissTitle("inbox_welcome_done", nil, map[string]string{"inbox_welcome_done": "not-an-item"}))
 	assert.Equal(t, "Getting started", welcomeDismissTitle("inbox_welcome", nil, map[string]string{"inbox_welcome": "off"}))
@@ -43,13 +42,13 @@ func TestWelcomeDismissalBoundaryClassification(t *testing.T) {
 		name, before, after, title string
 		restored                   bool
 	}{
-		{"known addition", "", "agent", "Start your first agent", false},
+		{"removed item addition", "", "agent", "", false},
 		{"unknown addition", "", "future-item", "", false},
 		{"unknown unchanged", "future-item", "future-item", "", false},
 		{"empty unchanged", "", "", "", false},
 		{"unknown removal", "future-item", "", "", true},
-		{"known removal", "agent", "", "", true},
-		{"replacement adds a named item", "agent", "guide", "Read the Coral guide", false},
+		{"removed item removal", "agent", "", "", true},
+		{"replacement of a removed item", "agent", "guide", "", true},
 		{"closed goal id has no welcome title", "", "goalclosed:team:7", "", false},
 		{"file id has no welcome title", "", "file:abc", "", false},
 	} {
