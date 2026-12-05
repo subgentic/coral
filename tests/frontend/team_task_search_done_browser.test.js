@@ -42,7 +42,7 @@ const TEAM = `qa-done-search-${Date.now() % 100000}`;
             }
             return R(u, o); }; return true; })()`);
     const typeSearch = v => ev(`(() => { const i = document.querySelector('#team-panel-tasks input[aria-label="Search tasks"]'); i.value = ${JSON.stringify(v)}; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); return true; })()`);
-    const pill = () => ev(`(() => { const c = document.querySelector('#team-panel-tasks .goals-chip[aria-pressed="true"]'); return c ? c.dataset.filter : null; })()`);
+    const pill = () => ev(`(() => { const c = document.querySelector('#team-panel-tasks .filter-menu'); return c ? c.dataset.value : null; /* the State menu's value (task #24554) */ })()`);
 
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
@@ -63,7 +63,7 @@ const TEAM = `qa-done-search-${Date.now() % 100000}`;
         });
 
         await S.run('chip counts reflect the search', async () => {
-            const chips = await ev(`window.__tp.chips(/Show tasks/i) || []`);
+            const chips = await ev(`[...document.querySelectorAll('#team-panel-tasks .filter-menu [role=menuitemcheckbox]')].map(i => ({ name: i.querySelector('.more-item-label').textContent + ' ' + (i.querySelector('.menu-item-count')?.textContent || '') }))`); // the State menu's choices and counts (task #24554)
             const all = chips.find(c => /^All\b/i.test(c.name));
             assert.ok(all, `an All chip: ${JSON.stringify(chips)}`);
             assert.ok(!/\b0$/.test(all.name.trim()), `All is not 0: ${all.name}`);

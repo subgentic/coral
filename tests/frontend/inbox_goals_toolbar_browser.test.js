@@ -76,7 +76,7 @@ const GOALS = [
                 check(`${label}: pressed again, every goal is open and the icon says Collapse all (unfold_less)`, f.tg.every(x => x === 'true') && f.label === 'Collapse all' && f.icon === 'unfold_less', JSON.stringify(f));
             }
 
-            check(`${label}: six state chips stay in the row without horizontal page overflow`, await ev(`document.querySelectorAll('.gc-states button').length===6 && document.documentElement.scrollWidth<=innerWidth`));
+            check(`${label}: the six states are one State menu in the row (task #24554, was six chips), without horizontal page overflow`, await ev(`document.querySelectorAll('.gc-states.filter-menu [role=menuitemcheckbox]').length===6 && document.documentElement.scrollWidth<=innerWidth`));
             await pick('blocked'); await settle(300);
             check(`${label}: the Blocked pill shows only the blocked goal`, JSON.stringify(await titles()) === JSON.stringify(['Cut the cold start']), JSON.stringify(await titles()));
             await pick('all'); await settle(300);

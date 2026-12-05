@@ -30,11 +30,11 @@ const TEAM = `qa-tasks-${Date.now() % 100000}`;
         await seed(ev, TEAM); await stub(); await openTeam(ev, waitFor, TEAM); await goTab(ev, settle, 'Tasks'); await settle(600);
         await S.run('Hide completed is the Open chip, on by default, remembered until All is chosen', async () => {
             assert.equal((await rows()).length, 3, 'a finished task is not in the table by default');
-            assert.ok(await ev(`document.querySelector('#team-panel-tasks .goals-chip[aria-pressed="true"]').dataset.filter === 'open'`), 'Open is the chosen chip');
-            await ev(`document.querySelector('#team-panel-tasks .goals-chip[data-filter="all"]').click(); true`); await settle(300);
+            assert.ok(await ev(`document.querySelector('#team-panel-tasks .filter-menu').dataset.value === 'open'`), 'Open is the chosen state (the State menu, task #24554)');
+            await ev(`document.querySelector('#team-panel-tasks .filter-menu [data-filter="all"]').click(); true`); await settle(300);
             assert.equal((await rows()).length, 4, 'All shows the finished one too');
             assert.equal(await ev(`localStorage.getItem('coral-hide-completed')`), 'false', 'the choice is kept under the old key');
-            await ev(`document.querySelector('#team-panel-tasks .goals-chip[data-filter="open"]').click(); true`); await settle(300);
+            await ev(`document.querySelector('#team-panel-tasks .filter-menu [data-filter="open"]').click(); true`); await settle(300);
             assert.equal(await ev(`localStorage.getItem('coral-hide-completed')`), 'true');
         });
         await S.run('the tab counts read the two totals alone (counts=1), never a page of tasks to count them (#9100)', async () => {
