@@ -34,3 +34,5 @@ body.no-provider .welcome-launch-list, body.no-provider .welcome-header p, body.
 .agents-signin-head { display: flex; align-items: center; gap: 8px; min-height: 24px; margin-bottom: 8px; }
 .agents-signin-state { font-size: var(--fs-sm); color: var(--warning); }
 .agents-signin-row .provider-signout { margin: 0; }
+/* With no provider that can run, the empty agent list stays open to say why (task #24420); here, not in sidebar.js, which is on the start path. */
+body.no-provider .sidebar-section[data-section="live-sessions"].collapsed .sidebar-section-body { display: block; }
