@@ -118,12 +118,19 @@
     display: flex;
     flex-wrap: wrap;
     align-items: stretch; /* the range select and Refresh are one height at any text size (#15842) */
+    justify-content: flex-end;
     gap: 8px;
     min-width: 0;
     max-width: 100%;
+    margin-inline-start: auto; /* right-aligned, on the title's line or, when it wraps (a Custom range's two days), on its own (task #24395) */
 }
 
 .cost-time-select { cursor: pointer; }
+/* A Custom range's two days (task #24395): beside the Period, each field named by its word; hidden for a preset */
+.cost-custom-range { display: inline-flex; gap: 8px; align-items: stretch; min-width: 0; }
+.cost-custom-range[hidden] { display: none; }
+.cost-date { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: var(--fs-sm); color: var(--text-secondary); white-space: nowrap; }
+.cost-date input { width: auto; min-width: 0; }
 .cost-header-actions .btn { padding-block: 0; } /* the range select and Refresh are both one control height (36 px): the button's own padding made it 37 (#15842) */
 
 /* Summary Cards */
@@ -481,8 +488,12 @@
     #cost-dashboard-view .cost-header-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; width: 100%; }
     #cost-dashboard-view .cost-header-actions #cost-time-range { grid-column: 1; grid-row: 1; min-width: 0; }
     #cost-dashboard-view .cost-header-actions [data-on-click="cost-refresh"] { grid-column: 2; grid-row: 1; }
-    #cost-dashboard-view .cost-header-actions #cost-team { grid-column: 1 / -1; grid-row: 2; min-width: 0; }
-    #cost-dashboard-view .cost-header-actions #cost-export { grid-column: 1 / -1; grid-row: 3; }
+    #cost-dashboard-view .cost-header-actions .cost-custom-range { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } /* a Custom range's From and To: one line under the Period, half each (task #24395) */
+    #cost-dashboard-view .cost-header-actions .cost-custom-range[hidden] { display: none; }
+    #cost-dashboard-view .cost-header-actions .cost-date { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+    #cost-dashboard-view .cost-header-actions .cost-date input { width: 100%; }
+    #cost-dashboard-view .cost-header-actions #cost-team { grid-column: 1 / -1; min-width: 0; } /* the lines under the Period and Refresh, in the bar's order: a hidden Custom range leaves no empty line */
+    #cost-dashboard-view .cost-header-actions #cost-export { grid-column: 1 / -1; }
 }
 
 /* The sidebar's views read as the other sidebars' rows (#15820): a glyph, the name, and the section names above (Spend, Team, Work). The glyph is drawn from data-icon, so a row's text is still only its name. */
@@ -492,8 +503,7 @@
 #cost-nav-list .session-list-heading .view-list-title { margin: 14px 16px 4px; }
 #cost-nav-list .session-list-heading:first-child .view-list-title { margin-top: 2px; }
 
-/* The Limit waits card (#21020, the approved stage-1 mock): a heading, a sentence, three counts and the per-agent-and-day table; the Team select sits in the page bar and is for the Overview only. */
-#cost-dashboard-view:not([data-view="overview"]) #cost-export { display: none; } /* the Team select stays on every view: every view follows it (#21111); Export CSV is the Overview's */
+/* The Limit waits card (#21020, the approved stage-1 mock): a heading, a sentence, three counts and the per-agent-and-day table; the Team select and Export CSV sit in the page bar, on every view (task #24395). */
 .lw-card { display: grid; gap: 10px; background: var(--card-fill); box-shadow: var(--card-shadow); border: var(--card-border); border-radius: var(--card-radius); padding: var(--card-pad); min-width: 0; }
 .lw-card > * { min-width: 0; }
 .lw-sec { font-weight: var(--fw-title); font-size: var(--fs-lg); color: var(--text-primary); }

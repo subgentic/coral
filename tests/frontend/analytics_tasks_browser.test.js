@@ -54,9 +54,9 @@ const answer = (group, reviews) => {
             await ev(`window.__reqs.length = 0; window.__empty = false; true`);
             await open('tasks'); await waitFor(`document.querySelectorAll('#cost-tasks .atab-tname').length >= 2`, 'Tasks drawn ' + at, 10000);
 
-            await run(`${at}: the read is a 14-day, by-agent read and the total is its total`, async () => {
+            await run(`${at}: the read is the page bar's period (Last 24 hours at first, task #24395), by agent, and the total is its total`, async () => {
                 const reqs = await ev(`window.__reqs`);
-                assert.ok(reqs.includes('/api/analytics/tasks?range=14d&group_by=agent'), JSON.stringify(reqs));
+                assert.ok(reqs.includes('/api/analytics/tasks?range=24h&group_by=agent'), JSON.stringify(reqs));
                 const want = answer('agent', false).total.completed;
                 const kpi = await ev(`(document.querySelector('#cost-tasks .atab-kpi') || {}).textContent || ''`);
                 assert.ok(kpi.includes(String(want)), `the first KPI says ${want}: ${kpi}`);

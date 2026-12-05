@@ -94,7 +94,7 @@ function drawGroupBar(key) {
 export function syncRangeLine() {
     const sel = document.getElementById('cost-time-range');
     const opt = sel && sel.options[sel.selectedIndex];
-    if (opt) setText(document.getElementById('cost-range-text'), opt.textContent);
+    if (opt) setText(document.getElementById('cost-range-text'), sel.value === 'custom' && sel.dataset.words ? sel.dataset.words : opt.textContent); // a Custom range in words, "Nov 3 to Dec 4" (task #24395)
 }
 
 /** Shows a view: the page's data-view, its title and the list's marks; on a phone it is the screen after the list. */

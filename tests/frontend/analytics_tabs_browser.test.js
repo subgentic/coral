@@ -214,7 +214,7 @@ const TURNS = [{ timestamp: day(7) + 'T14:12:00.000Z', model: 'claude-fable-5-1'
         await run('the reads are bounded: Usage asks for a daily series of twice the period, activity names its team and range', async () => {
             const reqs = await ev(`window.__reqs`);
             assert.ok(reqs.some(r => /timeseries\?since=.*&interval=1d&group_by=agent/.test(r)), JSON.stringify(reqs.slice(0, 3)));
-            assert.ok(reqs.some(r => r === `/api/analytics/activity?team=${TEAM}&range=14d`), JSON.stringify(reqs.filter(r => /activity/.test(r)).slice(0, 3)));
+            assert.ok(reqs.some(r => r.startsWith(`/api/analytics/activity?team=${TEAM}&from=`) && /&to=/.test(r)), JSON.stringify(reqs.filter(r => /activity/.test(r)).slice(0, 3))); // the page bar's Last 24 hours: a range the route has no word for is from and to (task #24395)
         });
     } finally { await client.close(); }
     const bad = results.filter(r => r[1]); console.log(`${results.length - bad.length}/${results.length} scenarios pass`); if (bad.length) { console.error('FAIL: ' + bad.map(r => r[0]).join('; ')); process.exit(1); }

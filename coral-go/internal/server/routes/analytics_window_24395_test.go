@@ -2,7 +2,9 @@ package routes
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"path/filepath"
 	"testing"
@@ -15,6 +17,7 @@ import (
 	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/limitwaits"
 	"github.com/subgentic/coral/internal/store"
+	"github.com/subgentic/coral/internal/store/storetest"
 )
 
 // Task #24395: the Analytics page's one Period control has a Custom range, so every read the page makes takes from and to (the user's local day bounds as RFC 3339
@@ -205,6 +208,14 @@ func TestInboxVsChatAndResourceQueueTakeFromAndTo(t *testing.T) {
 	code, out := getIVC(t, ivc.URL, "?from="+day(9)+"&to="+day(0), nil)
 	require.Equal(t, http.StatusOK, code, "%v", out)
 	assert.EqualValues(t, 10, out["days_asked"], "the range's days")
+	assert.Equal(t, day(0), out["last_day"], "the reply names the range's last day")
+	code, out = getIVC(t, ivc.URL, "?from="+day(20)+"T00:00:00-08:00&to="+day(10)+"T00:00:00-08:00", nil)
+	require.Equal(t, http.StatusOK, code, "%v", out)
+	assert.Equal(t, day(10), out["last_day"], "a past range ends on its own last UTC day (08:00Z), not today")
+	assert.EqualValues(t, 11, out["days_asked"], "the UTC days its bounds touch: the 20th to the 10th ago")
+	code, out = getIVC(t, ivc.URL, "?days=7", nil)
+	require.Equal(t, http.StatusOK, code, "%v", out)
+	assert.Nil(t, out["last_day"], "the old days read has no last day")
 	code, _ = getIVC(t, ivc.URL, "?from="+day(0)+"&to="+day(3), nil)
 	assert.Equal(t, http.StatusBadRequest, code)
 
@@ -285,4 +296,43 @@ func TestWasteTakesFromAndTo(t *testing.T) {
 	require.Equal(t, 200, seriesGet(t, r, "/api/analytics/waste?days=7", false, &out))
 	assert.Empty(t, out.Rows, "the old days still work")
 	assert.Equal(t, http.StatusBadRequest, seriesGet(t, r, "/api/analytics/waste?to=2026-11-20", false, nil))
+}
+
+func TestCallMetricsSummaryTakesFromAndTo(t *testing.T) {
+	db, err := storetest.Open(t, filepath.Join(t.TempDir(), "metrics.db"))
+	require.NoError(t, err)
+	defer db.Close()
+	ctx := context.Background()
+	now := time.Now().UTC()
+	for _, m := range []store.CallMetric{
+		{CallType: "tool", Operation: "Read", AgentName: "a1", CreatedAt: now.Add(-30 * time.Minute).Format(time.RFC3339Nano)},
+		{CallType: "tool", Operation: "Edit", AgentName: "a1", CreatedAt: now.Add(-5 * time.Hour).Format(time.RFC3339Nano)},
+	} {
+		require.NoError(t, db.RecordCallMetric(ctx, &m))
+	}
+	h := NewCallMetricsHandler(db)
+	read := func(q string) (int, map[string]any) {
+		rec := httptest.NewRecorder()
+		h.Summary(rec, httptest.NewRequest(http.MethodGet, "/api/call-metrics/summary"+q, nil))
+		var out map[string]any
+		_ = json.Unmarshal(rec.Body.Bytes(), &out)
+		return rec.Code, out
+	}
+	ops := func(out map[string]any) []string {
+		var got []string
+		for _, r := range out["rows"].([]any) {
+			got = append(got, r.(map[string]any)["operation"].(string))
+		}
+		return got
+	}
+	stamp := func(d time.Duration) string { return url.QueryEscape(now.Add(d).Format(time.RFC3339)) }
+	code, out := read("?from=" + stamp(-6*time.Hour) + "&to=" + stamp(-time.Hour))
+	require.Equal(t, http.StatusOK, code, "%v", out)
+	assert.Equal(t, []string{"Edit"}, ops(out), "the call 30 minutes ago is after to")
+	assert.EqualValues(t, 5, out["hours"], "hours is the range's")
+	code, out = read("?hours=24")
+	require.Equal(t, http.StatusOK, code)
+	assert.ElementsMatch(t, []string{"Read", "Edit"}, ops(out), "the old hours read is unchanged")
+	code, _ = read("?from=" + stamp(-time.Hour))
+	assert.Equal(t, http.StatusBadRequest, code, "from without to")
 }

@@ -13,7 +13,9 @@ const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** The range of the page's select as days: the card counts whole days, so an hour or a day is today. */
-export const daysFor = period => ({ hour: 1, day: 1, week: 7, month: 30 })[period] || 7;
+export const daysFor = period => ({ hour: 1, day: 1, week: 7, fortnight: 14, month: 30, quarter: 90 })[period] || 7;
+/** A read's range for a period's name: days=N for a preset, from and to for a Custom range (task #24395). */
+export const rangeFor = async period => { if (!String(period).startsWith('custom')) return `days=${daysFor(period)}`; const P = await importOnce('./analytics_period.js'); return P.rangeQuery(null, P.fromSig(period)); };
 
 /** "2026-11-23" as "Mon 23 Nov" (the day itself, with no time zone in it). */
 export function dayWords(day) {
@@ -97,7 +99,7 @@ export async function showLimitWaits(host, period) {
     const mine = ++state.seq;
     let data = null;
     try {
-        const resp = await fetch(`/api/analytics/limit-waits?days=${daysFor(period)}${team ? `&team=${encodeURIComponent(team)}` : ''}`);
+        const resp = await fetch(`/api/analytics/limit-waits?${await rangeFor(period)}${team ? `&team=${encodeURIComponent(team)}` : ''}`);
         if (mine !== state.seq) return;
         if (resp.status === 403) { say(host, 'The limit waits are for the person at this computer only.', 'status'); return; }
         data = resp.ok ? limitWaitsModel(await resp.json().catch(() => null)) : null;

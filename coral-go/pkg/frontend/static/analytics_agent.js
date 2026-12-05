@@ -11,9 +11,14 @@ const views = await importOnce('./analytics_views.js');
 
 const money = v => formatCost(v, { zeroAsTwo: true });
 const pct = v => `${Math.round(v * 100)}%`;
-const RANGES = { hour: { hours: 1, interval: '5m', word: 'last hour' }, day: { hours: 24, interval: '1h', word: 'last 24 hours' }, week: { hours: 168, interval: '1h', word: 'last 7 days' }, month: { hours: 720, interval: '1d', word: 'last 30 days' } };
+const P = await importOnce('./analytics_period.js'); // the page bar's Period (task #24395)
+/** The page's period as this page reads it: its start and end (a Custom range ends at its last day, or now), the hours, the chart's step (a day at most: a week of bars is too coarse for one agent) and the words. */
+function rangeNow(nowMs = Date.now()) {
+    const w = P.periodWindow(P.period(), nowMs), untilMs = w.custom ? Math.min(w.toMs, nowMs) : nowMs, sinceMs = w.custom ? w.fromMs : nowMs - w.hours * 3600000;
+    return { hours: Math.max(1, Math.ceil((untilMs - sinceMs) / 3600000)), interval: w.interval === '1w' ? '1d' : w.interval, word: w.custom ? w.label : w.label.toLowerCase(), sinceMs, untilMs };
+}
 
-const st = { row: null, period: 'day', buckets: [], turns: [], calls: null, picked: -1, biggest: null, error: {}, seq: 0, loaded: false };
+const st = { row: null, r: null, buckets: [], turns: [], calls: null, picked: -1, biggest: null, error: {}, seq: 0, loaded: false };
 
 const host = () => document.getElementById('cost-agent-detail');
 const agentKey = row => row.agent_name || '(unknown)';
@@ -21,10 +26,17 @@ const agentName = row => row.display_name || row.agent_name || 'Agent';
 
 /** Opens the drill-down for a By agent row. */
 export async function openAgent(row, period) {
-    st.row = row; st.period = RANGES[period] ? period : 'day'; st.buckets = []; st.turns = []; st.calls = null; st.picked = -1; st.biggest = null; st.error = {}; st.loaded = false; st.untilMs = Date.now();
+    st.row = row; st.r = rangeNow(); st.buckets = []; st.turns = []; st.calls = null; st.picked = -1; st.biggest = null; st.error = {}; st.loaded = false; st.untilMs = st.r.untilMs;
     views.selectView('agent-detail');
     const title = document.getElementById('cost-view-title'); if (title) title.textContent = agentName(row);
     draw();
+    await load();
+}
+
+/** The page bar's Period or Team changed: the open agent is read again for it, its page drawn in place. */
+export async function refreshAgent() {
+    if (!st.row) return;
+    st.r = rangeNow(); st.untilMs = st.r.untilMs; st.picked = -1; st.biggest = null; st.error = {};
     await load();
 }
 
@@ -32,18 +44,18 @@ async function read(url) { const { readNow } = await importOnce('./analytics_mac
     { cache: 'no-store' }); if (!resp.ok) throw new Error('unavailable'); return resp.json(); }
 
 async function load() {
-    const my = ++st.seq, r = RANGES[st.period], row = st.row, untilMs = st.untilMs, sinceMs = untilMs - r.hours * 3600000, since = encodeURIComponent(new Date(sinceMs).toISOString());
+    const my = ++st.seq, r = st.r, row = st.row, sinceMs = r.sinceMs, since = encodeURIComponent(new Date(sinceMs).toISOString()), until = encodeURIComponent(new Date(r.untilMs).toISOString());
     st.sinceMs = sinceMs;
     const set = (k, p) => p.catch(() => { st.error[k] = true; return null; });
     const [turns, ts, calls] = await Promise.all([
         row.session_id ? set('turns', read(`/api/token-usage/session/${encodeURIComponent(row.session_id)}/turns`)) : Promise.resolve(null),
-        set('hours', read(`/api/token-usage/timeseries?since=${since}&interval=${r.interval}&group_by=agent`)),
+        set('hours', read(`/api/token-usage/timeseries?since=${since}&until=${until}&interval=${r.interval}&group_by=agent`)),
         set('calls', read(`/api/call-metrics/summary?interval=${r.interval === '1d' ? '1d' : '1h'}&hours=${r.hours}&agent=${encodeURIComponent(agentName(row))}`)),
     ]);
     if (my !== st.seq) return; // another agent was opened meanwhile
     // the turns of the range, their running cost starting at nothing where the range starts: the line ends on the Cost tile, which is the range's too (the route sends the whole session)
     let run = 0;
-    st.turns = ((turns && turns.turns) || []).filter(t => Date.parse(t.timestamp) >= sinceMs).map((t, i) => ({ ...t, turn: i + 1, cumulative_cost: (run += t.cost_usd || 0) }));
+    st.turns = ((turns && turns.turns) || []).filter(t => Date.parse(t.timestamp) >= sinceMs && Date.parse(t.timestamp) < r.untilMs).map((t, i) => ({ ...t, turn: i + 1, cumulative_cost: (run += t.cost_usd || 0) }));
     st.buckets = ts ? (ts.buckets || []).map(b => ({ t: Date.parse(b.bucket), s: (b.series || []).find(x => x.key === agentKey(row)) })).filter(b => b.s) : [];
     st.calls = calls ? calls.buckets || [] : null;
     await loadBiggest();
@@ -52,7 +64,7 @@ async function load() {
 }
 
 async function loadBiggest() {
-    const my = ++st.seq, row = st.row, r = RANGES[st.period];
+    const my = ++st.seq, row = st.row, r = st.r;
     const win = st.picked >= 0 && st.times[st.picked] != null ? series.bucketWindow(st.times[st.picked], r.interval) : { since: new Date(st.sinceMs).toISOString(), until: new Date(st.untilMs).toISOString() };
     try {
         const data = await read(`/api/token-usage/turns?agent=${encodeURIComponent(row.agent_name || '')}&since=${encodeURIComponent(win.since)}&until=${encodeURIComponent(win.until)}&order=cost&limit=20`);
@@ -67,7 +79,7 @@ const tile = (label, value, sub) => { const t = el('div', 'viz-tile'); t.append(
 function draw() {
     const h = host(); if (!h) return;
     h.replaceChildren();
-    const row = st.row, r = RANGES[st.period], phone = isPhoneLayout();
+    const row = st.row, r = st.r, phone = isPhoneLayout();
     if (!row) return;
     const heading = document.getElementById('cost-view-title'); if (heading) heading.textContent = agentName(row); // the page's title is the agent
     const back = el('button', 'back-link viz-back'); back.type = 'button'; { const arrow = el('span', null, '\u2190'); arrow.setAttribute('aria-hidden', 'true'); back.append(arrow, document.createTextNode(' Overview')); } // the back link of the page, as everywhere else

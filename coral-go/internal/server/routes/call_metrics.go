@@ -37,7 +37,25 @@ func (h *CallMetricsHandler) Summary(w http.ResponseWriter, r *http.Request) {
 	if hours > maxHours {
 		hours = maxHours
 	}
-	since := time.Now().Add(-time.Duration(hours) * time.Hour)
+	now := time.Now()
+	since, until := now.Add(-time.Duration(hours)*time.Hour), time.Time{}
+	// from and to (the Analytics page's Custom range, task #24395) are the window instead, its start never before the rows kept; hours then says how much of it is kept.
+	win, werr := parseAnalyticsWindow(r.URL.Query(), now)
+	if werr != nil {
+		errBadRequest(w, werr.Error())
+		return
+	}
+	if win.Custom {
+		kept := now.Add(-time.Duration(maxHours) * time.Hour)
+		since, until = win.From, win.To
+		if since.Before(kept) {
+			since = kept
+		}
+		hours = int((win.Span() + time.Hour - 1) / time.Hour)
+		if hours > maxHours {
+			hours = maxHours
+		}
+	}
 	// interval=1h|1d answers the same window over time: buckets of calls, errors and average duration (agent=NAME for one agent, by the name the rows show).
 	if interval := r.URL.Query().Get("interval"); interval != "" {
 		if interval != "1h" && interval != "1d" {
@@ -55,7 +73,7 @@ func (h *CallMetricsHandler) Summary(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"hours": hours, "interval": interval, "buckets": buckets})
 		return
 	}
-	rows, err := h.db.CallMetricSummary(r.Context(), since)
+	rows, err := h.db.CallMetricSummaryUntil(r.Context(), since, until)
 	if err != nil {
 		errInternalServer(w, err.Error())
 		return

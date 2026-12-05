@@ -346,8 +346,8 @@ func (h *TokenUsageHandler) UsageTurns(w http.ResponseWriter, r *http.Request) {
 // timeseriesHourlySpan is the longest range that is read in hourly buckets when the caller names no interval (#9113): a week is 168 of them.
 const timeseriesHourlySpan = 7 * 24 * time.Hour
 
-// timeseriesDailySpan is the longest range read in day buckets when the caller names no interval: a longer Custom range (task #24395) is read in weeks, 92 days being
-// the 90-day preset with room for its local day bounds.
+// timeseriesDailySpan is the longest Custom range (task #24395, from and to) read in day buckets when the caller names no interval: a longer one is read in weeks, 92 days
+// being the 90-day preset with room for its local day bounds. A since read keeps defaultTimeseriesInterval's daily buckets.
 const timeseriesDailySpan = 92 * 24 * time.Hour
 
 // defaultTimeseriesInterval is the bucket size of a timeseries read that names none: hourly for a range of up to a week, daily for a longer one, so the reply is bounded by the
@@ -366,9 +366,6 @@ func defaultTimeseriesInterval(since, until string, now time.Time) string {
 		if t, err := time.Parse(time.RFC3339Nano, until); err == nil {
 			to = t
 		}
-	}
-	if to.Sub(from) > timeseriesDailySpan {
-		return "1w"
 	}
 	if to.Sub(from) > timeseriesHourlySpan {
 		return "1d"
@@ -404,6 +401,9 @@ func (h *TokenUsageHandler) UsageTimeSeries(w http.ResponseWriter, r *http.Reque
 	interval := q.Get("interval")
 	if interval == "" {
 		interval = defaultTimeseriesInterval(since, until, time.Now())
+		if win.Custom && win.Span() > timeseriesDailySpan {
+			interval = "1w" // a Custom range over 92 days that names no interval is read in weeks; a since read keeps its daily default (#9113)
+		}
 	}
 	groupBy := q.Get("group_by")
 	if groupBy != "goal" && !store.ValidUsageGroup(groupBy) {

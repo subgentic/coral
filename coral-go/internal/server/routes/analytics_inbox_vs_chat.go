@@ -65,8 +65,11 @@ func (h *InboxVsChatHandler) Read(w http.ResponseWriter, r *http.Request) { // t
 		errBadRequest(w, err.Error())
 		return
 	}
+	lastDay := ""
 	if win.Custom {
-		since, until, days = win.From, win.To, windowDays(win)
+		// The counts are UTC days: the range's days are the UTC days its bounds touch, and the reply names the last, so the page's list of days ends there and not today.
+		first, last := win.From.UTC().Truncate(24*time.Hour), win.To.Add(-time.Second).UTC().Truncate(24*time.Hour)
+		since, until, days, lastDay = win.From, win.To, int(last.Sub(first)/(24*time.Hour))+1, last.Format("2006-01-02")
 	}
 	res, err := h.bs.InboxVsChatCounts(r.Context(), team, since.Format(time.RFC3339), until.Format(time.RFC3339))
 	if err != nil {
@@ -90,5 +93,9 @@ func (h *InboxVsChatHandler) Read(w http.ResponseWriter, r *http.Request) { // t
 			})
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"days_asked": days, "generated_at": now.Format(time.RFC3339), "counts": res})
+	reply := map[string]any{"days_asked": days, "generated_at": now.Format(time.RFC3339), "counts": res}
+	if lastDay != "" {
+		reply["last_day"] = lastDay // a Custom range's last UTC day: its days end there (task #24395)
+	}
+	writeJSON(w, http.StatusOK, reply)
 }
