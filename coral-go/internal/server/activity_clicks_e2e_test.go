@@ -330,7 +330,7 @@ func TestDismissingAWelcomeItemNamesItAndRestoringRecordsNothing(t *testing.T) {
 	got := rows()
 	require.Len(t, got, 1)
 	require.Equal(t, board.ActInboxHide, got[0].Action)
-	require.Equal(t, "Start your first agent", got[0].Title, "the row names the item that was dismissed")
+	require.Empty(t, got[0].Title, "no item is named now: Coral has no welcome items with a Dismiss (task #24471)")
 	put(`{"inbox_welcome_done":"","inbox_welcome_dismissed":"","inbox_welcome":"on"}`)
 	count := func() (n int) { // a restore is still a settings change in Activity (#18620's generic row), but not another dismissal: count the Dismiss rows
 		for _, r := range rows() {

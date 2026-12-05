@@ -465,14 +465,9 @@ func validBoolSetting(v any) (on bool, valid bool) {
 	return false, false
 }
 
-// welcomeTitles are the Getting started items' names as the Inbox says them (welcome_items.js WELCOME): an Activity row names what was dismissed (#18620).
-var welcomeTitles = map[string]string{
-	"welcome": "Welcome to Coral",
-	"agent":   "Start your first agent",
-	"team":    "Make a team so agents can work together",
-	"asks":    "How agents ask you for things",
-	"guide":   "Read the Coral guide",
-}
+// welcomeTitles are the Getting started items' names as the Inbox says them: none now (task #24471: Coral makes no Getting started checklist; "Launch your first team" has no Dismiss), kept so
+// an old dismissed list still reads, and so a title is added here only with its item in welcome_items.js (TestWelcomeTitlesAreTheInboxsOwn).
+var welcomeTitles = map[string]string{}
 
 // welcomeDismissTitle is what a welcome Dismiss in the settings dismissed: the items this write added to inbox_welcome_done, or the whole Getting started block when
 // inbox_welcome went off. Empty for anything else (a goal-looks-done row names itself elsewhere), so the row keeps the kind's words, as old rows do.
