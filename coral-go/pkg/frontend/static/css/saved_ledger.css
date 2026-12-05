@@ -15,3 +15,9 @@
     #group-table-view[data-group="hub-inbox:saved"] .list-bar-search-row { justify-content: flex-start; }
     #group-table-view[data-group="hub-inbox:saved"] .list-bar-search-row > :is(.saved-kind-switch, .list-bar-toggle, .agent-copy) { margin-inline: 0; } /* every control starts at the left edge, row after row (MUST-5) */
 }
+/* #24559: Normal's goal description is a second line, as on a phone. Keep
+   the title/version together; rows without a goal retain the shared minimum. */
+@media (min-width: 768px) and (pointer: fine) {
+    :root:not([data-row-size=compact]) .saved-ledger .ir-row.ir-mode-row .ir-mode-namecell { flex-wrap: wrap; }
+    :root:not([data-row-size=compact]) .saved-ledger .ir-row.ir-mode-row .ir-mode-namecell > .ir-title-meta { flex: 1 0 100%; max-width: 100%; margin-left: 0; }
+}
