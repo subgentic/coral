@@ -813,6 +813,7 @@ body.hub-no-machine [data-on-click="launch-show"], body.hub-no-machine .sidebar-
 }
 .group-table-head { display: flex; align-items: center; gap: var(--space-md); margin-bottom: var(--space-xl); min-height: 36px; } /* one fixed row on every tab, with a header button or without: the title does not move between tabs (UI/UX #7588 item 8) */
 @media (pointer: coarse), (max-width: 767px) { .group-table-head { min-height: var(--control-touch-height, 44px); } }
+@media (min-width: 768px) and (not (pointer: coarse)) { .group-table-head:first-child { box-sizing: content-box; min-height: 37px; padding-top: 4px; } } /* the page's first title where every page's is (task #24554): the Inbox toolbar's 4 px and its 37 px title line, so Docs' title is not 5 px higher */
 .group-table-head h2 { margin: 0; font-size: var(--fs-2xl); font-weight: var(--fw-title); line-height: var(--lh-label); color: var(--text-primary); } /* a group's table is titled at the page-title size, with its count (#7443) */
 #group-table-title:focus { outline: none; } /* it takes the focus by script when a group opens: a mouse click on a group header shows no box, a keyboard start does (QA Reviewer 2's #7577 note) */
 #group-table-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-sm, 2px); }

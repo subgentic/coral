@@ -1,5 +1,6 @@
 /* The Skills tab (#12078): the list is the shared data table; the page around it, the approval view and its buttons. */
-.skills-view { height: 100%; overflow-y: auto; padding: 16px 32px 32px; }
+.skills-view { height: 100%; overflow-y: auto; padding: 24px 24px 32px; } /* one page-title style and place (task #24554): the Inbox's, 24 px in from the page's edges, a 20 px bold title whose top is 35 px below the page's top */
+.skills-page > .list-bar-search-row.page-header { padding-top: 4px; } .skills-page > .list-bar-search-row.page-header > .inbox-folder-head { min-height: 37px; align-items: center; } /* the Inbox toolbar's 4 px, and its title line's 37 px */
 .skills-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 12px; }
 .skills-head h2 { margin: 0 auto 0 0; font-size: var(--fs-xl); }
 .skills-head .btn, .skills-head select { margin: 0; }

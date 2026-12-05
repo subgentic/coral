@@ -112,6 +112,7 @@
     font-weight: var(--fw-title);
 }
 .cost-title-block { min-width: 0; }
+.cost-header { padding-top: 4px; } .cost-title-row { min-height: 37px; display: flex; align-items: center; } /* the Inbox toolbar's 4 px and its title line's 37 px: the title starts where every page's does (task #24554; it was 11 px higher) */
 .cost-header h2:focus { outline: none; } /* a phone's screen change puts the focus on the title: it is a place to start reading, not a control */
 .cost-view-question { margin: 2px 0 0; font-size: var(--fs-md); color: var(--text-muted); } /* the question the page answers, under its title (#10482) */
 .cost-range-line { margin: 2px 0 0; color: var(--text-secondary); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 0; font-size: var(--fs-sm); }
