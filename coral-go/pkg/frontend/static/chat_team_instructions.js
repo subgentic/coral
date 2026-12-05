@@ -11,6 +11,8 @@ await loadStyles('chat_team_instructions.css');
 export const NUDGE_THEN_TYPED = /^(You have (?:\d+ )?unread messages? on the message board\.(?: Run 'coral-board read' to see them\.)?)[ \t]*\r?\n+(\S[\s\S]*)$/;
 export function appendInstructions(msg, container) {
     const text = unwrapPastedContent(msg.content || '');
+    // The first chat's steps before the greeting are hidden by chat_team_instructions.css (task #24499).
+    document.getElementById('live-history-messages')?.classList.toggle('first-team-chat', isFirstTeamChat());
     // This first chat begins with the Orchestrator's greeting. Its launch prompt
     // and board bootstrap remain in the transcript, without becoming UI notes.
     if (isFirstTeamChat() && msg.type === 'user' && msg.coral_notice !== false &&
