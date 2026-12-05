@@ -68,12 +68,12 @@ const { coralReady } = require('./helpers/wait');
         console.log('   ✓');
 
         console.log('3. The row says its tags, and the For review choice of the Show menu counts them (the pills are one menu since task #24554)');
-        await waitFor(`[...document.querySelectorAll('#team-panel-artifacts .ir-row .ir-status .chip')].some(r => /^for review$/i.test(r.textContent.trim()))`, 'the row chip (the Status column says it)', 8000);
+        await waitFor(`[...document.querySelectorAll('#team-panel-artifacts .ir-row .ir-status .chip')].some(r => /^to review$/i.test(r.textContent.trim()))`, 'the row chip says To review (task #24555; was For review), the Status column', 8000);
         await waitFor(`!!document.querySelector('#team-panel-artifacts .team-tb-filter') && /For review 1/.test(document.querySelector('#team-panel-artifacts .team-tb-filter [data-filter="review"]')?.getAttribute('aria-label') || '')`, 'the pill', 8000);
         await shot('artifact-tags-row-and-pill');
         // the review mark stays when the Tags column drops at a narrower width (walk 9 H1): the name cell carries a For review chip
         await Emulation.setDeviceMetricsOverride({ width: 820, height: 900, deviceScaleFactor: 1, mobile: false });
-        await waitFor(`[...document.querySelectorAll('#team-panel-artifacts .ir-row .ir-status .chip')].some(t => /^for review$/i.test(t.textContent.trim()) && t.getClientRects().length)`, 'the For review chip stays in the Status column at 820', 8000);
+        await waitFor(`[...document.querySelectorAll('#team-panel-artifacts .ir-row .ir-status .chip')].some(t => /^to review$/i.test(t.textContent.trim()) && t.getClientRects().length)`, 'the To review chip (task #24555; was For review) stays in the Status column at 820', 8000);
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
         // The review's state in words in the sheet (Mobile Beta Tester, live: an approved artifact showed only its tag chip): the sheet of the file tagged for review says so, above its tags
         await ev(`document.querySelector('.detail-head .detail-close, .detail-head [aria-label^="Close"]')?.click(); [...document.querySelectorAll('#team-panel-artifacts [data-artifact-id]')].find(b => b.textContent === 'plan.txt').click(); true`);
@@ -162,7 +162,7 @@ const { coralReady } = require('./helpers/wait');
         await ev(`[...document.querySelectorAll('#team-panel-artifacts .dt-bar-action')].find(b => b.textContent === 'Untag').click(); true`);
         await waitFor(`!!document.querySelector('#team-panel-artifacts .dt-bar-choice')`, 'the choice', 5000);
         await ev(`document.querySelector('#team-panel-artifacts .dt-bar-choice').value = 'for review'; document.querySelector('#team-panel-artifacts .dt-bar-apply').click(); true`);
-        await waitFor(`!${rowOf('plan.txt')}.querySelector('.ir-status')?.textContent.includes('For review')`, 'plan.txt untagged', 10000);
+        await waitFor(`!${rowOf('plan.txt')}.querySelector('.ir-status')?.textContent.includes('To review')`, 'plan.txt untagged (its chip said To review, task #24555; was For review)', 10000);
         assert.deepEqual(await tagsOf(files[0]), ['final'], 'the tag is off');
         assert.deepEqual(await tagsOf(files[2]), ['alpha', 'beta', 'gamma'], 'a file without it is left as it was');
         assert.deepEqual(await ev('window.__puts.map(u => /[a-f0-9]{64}/.exec(u)[0])'), [files[0]], 'only the file that has the tag is changed: the other is not asked about');

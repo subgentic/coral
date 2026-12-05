@@ -32,7 +32,7 @@ const { coralReady } = require('./helpers/wait');
                 const text = !!a && (a.tag === 'INPUT' || a.tag === 'TEXTAREA' || a.tag === 'SELECT');
                 if (mobile && text) problems.push(`${w}: opening ${folder} raises the keyboard (focus is on a ${a.tag} ${a.type}), it starts at the first row or the heading`);
                 if (!mobile && folder === 'goals' && (!a || text)) problems.push(`${w}: opening goals starts at the heading or the first row (its search is in Filters, the compact Goals mock v5, task #23923), not a field: ${JSON.stringify(a)}`);
-                else if (!mobile && folder !== 'goals' && !(a && a.search)) problems.push(`${w}: opening ${folder} no longer puts the keyboard on the search box: ${JSON.stringify(a)}`);
+                else if (!mobile && a && (a.search || text)) problems.push(`${w}: opening ${folder} puts the keyboard in a field; desktop lists start at the first row or the heading (task #24555, Operator: no auto-focus on desktop list screens, as Needs you; was: the search box): ${JSON.stringify(a)}`);
             }
         }
     } finally { await client.close(); }

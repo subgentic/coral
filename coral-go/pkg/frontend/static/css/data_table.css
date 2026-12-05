@@ -169,6 +169,7 @@
 /* folded: the table's own box narrower than 40 rem (data_table.js sets the class dt-folded), a phone or 200% text. The header row is gone: the cells carry their labels, and a Sort by select takes its place. */
 .dt-box.dt-folded .dt-sortbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px var(--table-pad-x); border-bottom: 1px solid var(--table-outer); font-size: var(--table-secondary-size); color: var(--table-secondary-color); }
 .dt-box.dt-folded .dt-sortbar select, .dt-box.dt-folded .dt-sortbar .btn { min-height: var(--table-touch); min-width: 0; max-width: 100%; margin: 0; padding: var(--table-control-pad-y) var(--table-control-pad-x); border: var(--table-track-border-w) solid var(--table-control-border); border-radius: var(--table-control-radius); background: var(--table-control-bg); color: var(--table-primary-color); font: inherit; }
+@media (min-width: 768px) and (not (pointer: coarse)) { .dt-box.dt-folded .dt-sortbar select, .dt-box.dt-folded .dt-sortbar .btn { min-height: var(--toolbar-control-h, 32px); } } /* a desktop's Sort by and Ascending are the size of the list's other controls (the search, the filter pills, New job), not a 44 px touch box (task #24555) */
 .dt-box.dt-folded .dt-table, .dt-box.dt-folded tbody { display: block; }
 .dt-box.dt-folded thead { display: none; }
 .dt-box.dt-folded tr { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; padding: 8px var(--table-pad-x); min-height: var(--table-touch); box-sizing: border-box; border-bottom: 1px solid var(--table-border); }
@@ -665,7 +666,7 @@ button.dt-mail-lead:focus-visible { outline: 2px solid var(--accent); outline-of
 .inbox-kind-icon[data-kind="welcome"]::before { content: 'info'; }
 
 /* Needs you goal dividers and document pins (#13888/#13889). */
-.inbox-needs-results .dt-group th { white-space: pre-line; text-transform: none; letter-spacing: normal; font-size: var(--fs-sm); line-height: var(--lh-body); overflow-wrap: anywhere; color: var(--text-primary); font-weight: var(--fw-strong); background: var(--bg-secondary); border-bottom: 1px solid var(--border); padding-block: 10px; } /* the approved list's group heading: a raised band, the title strong (#19824) */
+:is(.inbox-needs-results, #queue-tab-body, #group-table-view[data-group="automations:queue"]) .dt-group th { white-space: pre-line; text-transform: none; letter-spacing: normal; font-size: var(--fs-sm); line-height: var(--lh-body); overflow-wrap: anywhere; color: var(--text-primary); font-weight: var(--fw-strong); background: var(--bg-secondary); border-bottom: 1px solid var(--border); padding-block: 10px; } /* the approved list's group heading: a raised band, the title strong (#19824); the Queue's resources take the same heading, not the uppercase column-head style (task #24555) */
 .inbox-needs-results .inbox-review-star.dt-star-on { color: var(--accent); }
 
 /* A task's heading inside its goal in Needs you (#14441): one button that opens and shuts the task's items; a chevron, the title and counts, a chip while something waits on the Operator. 44 px high, the whole width. */

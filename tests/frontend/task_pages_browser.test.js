@@ -57,7 +57,7 @@ const S = `(window.__coralStatic || '/static/')`;
             assert.ok(!/slot|candidate/i.test(d.text) && !d.iso, `${tag}: no "slot", no "candidate", no ISO time: ` + d.text.slice(0, 400));
             assert.match(d.text, /Submitted by qa, /, `${tag}: Submitted by qa, <when>`);
             assert.match(d.text, /Waiting for the Orchestrator to pick reviewers/, `${tag}: says what it waits for`);
-            assert.equal(d.link, 'goals.patch', `${tag}: the artifact link is its name: ` + d.link); assert.match(d.tip || '', /^a{64}$/, `${tag}: the row is that stored file (its key is the file's digest): ` + d.tip); assert.equal(d.review, 'For review', `${tag}: the file sent with the review says For review: ` + d.review);
+            assert.equal(d.link, 'goals.patch', `${tag}: the artifact link is its name: ` + d.link); assert.match(d.tip || '', /^a{64}$/, `${tag}: the row is that stored file (its key is the file's digest): ` + d.tip); assert.equal(d.review, 'To review', `${tag}: the file sent with the review says To review, the word Needs you and Artifacts use (task #24555; was 'For review'): ` + d.review);
             assert.deepEqual(d.sideways, [], `${tag}: nothing on the page scrolls sideways: ` + JSON.stringify(d.sideways));
             assert.deepEqual(d.overflowRight, [], `${tag}: nothing runs past the screen: ` + JSON.stringify(d.overflowRight));
         }
