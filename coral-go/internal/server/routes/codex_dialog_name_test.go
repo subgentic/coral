@@ -9,11 +9,21 @@ import (
 )
 
 // Task #24510: Codex's folder-trust dialog at launch is headed "Codex asks: trust this folder?" with its whole text under it, whether the paragraph
-// came off the screen wrapped by Codex (each line indented) or by the terminal (one long line cut at the width, no indent after the first).
+// came off the screen wrapped by Codex (each line indented) or by the terminal (one long line broken at the width, no indent after the first).
 const codexTrustParagraph = "Trust this folder? Codex can read, edit, and run files here, subject to your permission settings. Folder settings can run code automatically, even without a model request. Continue only if you trust this folder."
 
 func codexTrustScreen(lines []string) string {
 	return strings.Join(lines, "\n") + "\n\n› 1. Trust and continue\n  2. Back to Agent Command Center\n\n  Press enter to continue\n"
+}
+
+// wrapAtSpaces breaks text into lines of at most width at spaces, with no indent after the first line (a long line the terminal wrapped).
+func wrapAtSpaces(text string, width int) []string {
+	var lines []string
+	for len(text) > width {
+		cut := strings.LastIndex(text[:width+1], " ")
+		lines, text = append(lines, text[:cut]), text[cut+1:]
+	}
+	return append(lines, text)
 }
 
 func TestCodexTrustDialogIsNamedInPlainWords(t *testing.T) {
@@ -22,8 +32,7 @@ func TestCodexTrustDialogIsNamedInPlainWords(t *testing.T) {
 		"  permission settings. Folder settings can run code automatically, even without",
 		"  a model request. Continue only if you trust this folder.",
 	})
-	full := "  " + codexTrustParagraph
-	terminalWrapped := codexTrustScreen([]string{full[:80], full[80:160], full[160:]})
+	terminalWrapped := codexTrustScreen(wrapAtSpaces("  "+codexTrustParagraph, 80))
 	for name, screen := range map[string]string{"wrapped by Codex": codexWrapped, "wrapped by the terminal": terminalWrapped} {
 		t.Run(name, func(t *testing.T) {
 			raw, ok := parsePromptScreenFor("codex", screen)
