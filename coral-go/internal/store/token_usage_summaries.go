@@ -162,8 +162,13 @@ func (s *TokenUsageStore) GetUsageSummaryByAgentBoard(ctx context.Context, since
 
 // GetUsageSummaryByAgentBoardUntil is GetUsageSummaryByAgentBoard for a window that ends: rows recorded at or after until (in the series' own form, 2006-01-02T15:04:05, which sorts before every
 // stamp of that second) are left out; until "" is no end (#8235).
-// Its input is as recorded (Spend's tokens are gross, and add up to its own total); the Cost table's By agent takes Codex's cached part out (task #24401).
+// The Cost table's By agent reads it, so Codex's cached part is taken out of its input (task #24401).
 func (s *TokenUsageStore) GetUsageSummaryByAgentBoardUntil(ctx context.Context, since, until, board string) ([]AgentUsageSummary, error) {
+	return s.usageSummaryByAgentBoard(ctx, since, until, board, false)
+}
+
+// GetUsageSummaryByAgentBoardGrossUntil is that with the input as recorded: the Waste figures (and Spend's tokens) are gross, and add up to their own totals (task #24401).
+func (s *TokenUsageStore) GetUsageSummaryByAgentBoardGrossUntil(ctx context.Context, since, until, board string) ([]AgentUsageSummary, error) {
 	return s.usageSummaryByAgentBoard(ctx, since, until, board, true)
 }
 
