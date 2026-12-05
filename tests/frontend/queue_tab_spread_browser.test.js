@@ -36,7 +36,7 @@ const STUB = `(() => { window.__spreadReads = 0; const real = window.fetch.bind(
             await shot(`resources-${w}`);
             const nav = mobile ? '#queue-tab-body > .view-list' : '#queue-nav-list';
             const keys = await ev(`[...document.querySelectorAll('${nav} button[data-key]')].map(b => b.dataset.key)`);
-            if (JSON.stringify(keys) !== JSON.stringify(['resources', 'spread'])) { problems.push(w + ': two view entries missing: ' + keys); continue; }
+            if (JSON.stringify(keys) !== JSON.stringify(['resources', 'spread', 'merges'])) { problems.push(w + ': three view entries missing: ' + keys); continue; }
             assert.equal(await ev(`document.querySelector('#queue-tab-body > h2').textContent`), 'Resources');
             assert.equal(await searchVisible(), true, w + ': Resources has Search');
             assert.equal(await ev(`window.__spreadReads`), 0, 'Resources does not fetch Spread');

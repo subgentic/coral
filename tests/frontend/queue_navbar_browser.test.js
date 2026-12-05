@@ -29,7 +29,7 @@ const { coralReady } = require('./helpers/wait');
             const g = await side();
             if (!g.pane || g.hidden) problems.push(w + ': the Queue tab has no left sidebar: ' + JSON.stringify(g));
             if (!g.search) problems.push(w + ': no search box in the sidebar');
-            if (g.items.length !== 2 || !/Resources/.test(g.items[0]) || !/Spread across computers/.test(g.items[1]) || g.current !== 1) problems.push(w + ': the navbar does not show both views with Resources current: ' + JSON.stringify(g));
+            if (g.items.length !== 3 || !/Resources/.test(g.items[0]) || !/Spread across computers/.test(g.items[1]) || g.current !== 1) problems.push(w + ': the navbar does not show both views with Resources current: ' + JSON.stringify(g));
             if (!g.hide) problems.push(w + ': no Hide the sidebar button');
             await shot(`queue-${w}`);
         }
