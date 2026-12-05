@@ -211,6 +211,9 @@ func (h *SessionsHandler) addNeedsInput(r *http.Request, reply map[string]any, n
 		if screen.rateLimitModel != "" && trustFolderCaller(r) { // Codex's rate-limit notice, offered whole to the person's own dashboard only (#14774)
 			screen.RateLimit = &rateLimitOffer{Model: screen.rateLimitModel}
 		}
+		if agentType == at.Codex {
+			screen = namedCodexDialog(screen) // a launch dialog headed in plain words, its whole text under it (task #24510)
+		}
 		if codexHookReview(screen) {
 			home, _ := os.UserHomeDir()
 			screen.HookNote = codexHookReviewNote(codexPluginHookReview(home))
