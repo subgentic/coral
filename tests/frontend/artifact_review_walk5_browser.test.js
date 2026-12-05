@@ -57,16 +57,16 @@ const HEX = crypto.createHash('sha256').update(PAGE).digest('hex');
             const words = await ev(`(() => { const d = document.querySelector('#artifact-viewer'); const seen = e => !!e && !e.hidden && e.getClientRects().length > 0; return { ask: d.querySelector('.artifact-scripts-ask').textContent.trim(), askSeen: seen(d.querySelector('.artifact-scripts-ask')), menu: d.querySelector('.artifact-viewer-scripts-item')?.textContent.trim() || '' }; })()`);
             assert.deepEqual(words, { ask: 'Allow scripts', askSeen: true, menu: 'Allow scripts' }, `${tag}: one control, Allow scripts, said the same on the preview and in the ⋯ menu: ${JSON.stringify(words)}`);
             await shot('scripts-off');
-            await ev(`document.querySelector('#artifact-viewer .artifact-scripts-ask').click(); true`);
-            await waitFor(`!!document.querySelector('#artifact-viewer .artifact-scripts-go')`, `${tag}: the confirmation`, 5000);
-            const before = await ev(`(() => { const d = document.querySelector('#artifact-viewer'); const named = [...d.querySelectorAll('button')].filter(b => b.getClientRects().length && /scripts/i.test(b.textContent)).map(b => b.textContent.trim()); return { named, frame: Math.round(d.querySelector('.artifact-linked-preview iframe').getBoundingClientRect().top), go: (r => ({ x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }))(d.querySelector('.artifact-scripts-go').getBoundingClientRect()) }; })()`);
-            assert.deepEqual(before.named, ['Allow scripts'], `${tag}: while it asks, one Allow scripts button shows: ${JSON.stringify(before)}`);
+            // task #24409 (the Operator): ONE press allows scripts. No second Allow scripts question opens, at any moment after the press.
+            const before = await ev(`(() => { const d = document.querySelector('#artifact-viewer'); return { frame: Math.round(d.querySelector('.artifact-linked-preview iframe').getBoundingClientRect().top) }; })()`);
             await shot('scripts-ask');
-            await ev(`document.querySelector('#artifact-viewer .artifact-scripts-go').click(); true`);
+            await ev(`window.__seenSecond = false; new MutationObserver(() => { if (document.querySelector('#artifact-viewer .artifact-scripts-go, #artifact-viewer .artifact-scripts-sure')) window.__seenSecond = true; }).observe(document.querySelector('#artifact-viewer'), { childList: true, subtree: true }); document.querySelector('#artifact-viewer .artifact-scripts-ask').click(); true`);
             await waitFor(`!!document.querySelector('#artifact-viewer .artifact-scripts-bar') && !!document.querySelector('#artifact-viewer .artifact-scripts-bar ~ iframe, #artifact-viewer .artifact-linked-preview iframe')`, `${tag}: scripts on`, 10000);
             await new Promise(r => setTimeout(r, 300)); // sleep-ok: the bar and the frame settle
             const after = await ev(`Math.round(document.querySelector('#artifact-viewer .artifact-linked-preview iframe, #artifact-viewer .artifact-scripts-bar ~ iframe').getBoundingClientRect().top)`);
             assert.ok(Math.abs(after - before.frame) <= 2, `${tag}: allowing scripts does not move the page under the pointer: the frame was at ${before.frame}, now ${after}`);
+            assert.equal(await ev('window.__seenSecond'), false, `${tag}: one press allowed it: no second Allow scripts question ever appeared (task #24409)`);
+            assert.equal(await ev(`window.__trust.has('${HEX}')`), true, `${tag}: the press trusted this version`);
             await shot('scripts-on');
             await close();
         }

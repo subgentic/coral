@@ -95,7 +95,7 @@ const HEX = crypto.createHash('sha256').update(FORM_HTML).digest('hex');
         assert.match(notice, /forms/i, 'the plain preview says forms do not work here: ' + notice);
 
         console.log('2. a trusted page submits its own form (the button and Enter, which is the same submit)');
-        await click('.artifact-scripts-ask'); await click('.artifact-scripts-go');
+        await click('.artifact-scripts-ask');
         await waitFor(`!!document.querySelector('#artifact-viewer .artifact-scripts-bar')`, 'the Scripts are on bar', 10000);
         assert.ok(await ready(), 'the page loaded and ran its script');
         await childFrame(`(() => { document.getElementById('inp').value = 'Buy milk'; document.getElementById('add').click(); return true; })()`);
@@ -163,7 +163,7 @@ const HEX = crypto.createHash('sha256').update(FORM_HTML).digest('hex');
         await ev(`import(${S} + 'artifact_scripts.js').then(m => m.applyStoreChange('${OLD}', { op: 'set', key: 'k', value: 'v' })); window.__versions = [{ digest: '${OLD}', version: 1 }, { digest: '${HEX}', version: 2 }]; true`);
         await open();
         await waitFor(`!!document.querySelector('#artifact-viewer .artifact-scripts-ask')`, 'the offer', 5000);
-        await click('.artifact-scripts-ask'); await click('.artifact-scripts-go');
+        await click('.artifact-scripts-ask');
         await waitFor(`!!document.querySelector('#artifact-viewer .artifact-scripts-bar')`, 'the Scripts are on bar for the newer version', 10000);
         await waitFor(`localStorage.getItem('coral-artifact-data:${OLD}') === null`, 'the older version\'s data removed', 5000);
         await ev(`localStorage.removeItem('coral-test-forms-items'); Object.keys(localStorage).filter(k => k.startsWith('coral-artifact-data:')).forEach(k => localStorage.removeItem(k)); true`);
