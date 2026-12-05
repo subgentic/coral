@@ -1,4 +1,5 @@
 const HJ = await importOnce('./hub_join.js');
+const FM = await importOnce('./filter_menu.js'); // the one filter control of the list pages (task #24554)
 await importOnce('./inbox_press_guard.js'); // refuse a press on a row that moved before the lift (#16616)
 import { multipleServers, serverColumns, serverMatches, syncServerField, serverLabel as pagingServerLabel, serverOf, inboxSources, serverChoices } from './inbox_servers.js';
 import { onAccountForgotten } from './local_store.js';
@@ -1034,12 +1035,7 @@ function inboxGoalsToolbar() {
     const search = node.querySelector('.list-bar-search-wrap');
     if (search && search.parentElement !== panel) panel.prepend(search);
     panel.append(GoalDecisions.goalViewMenu()); // Collapse all is the Inbox's one icon after Filters (task #24045; was here, #23923)
-    const chips = DT.el('div', 'gc-states'); chips.setAttribute('role', 'group'); chips.setAttribute('aria-label', 'Goal state');
-    for (const choice of stateChoices.items) {
-        const button = DT.el('button', 'group-chip', choice.label); button.type = 'button';
-        button.setAttribute('aria-pressed', String(choice.key === stateChoices.current));
-        button.addEventListener('click', () => stateChoices.onPick(choice.key)); chips.append(button);
-    }
+    const chips = FM.filterMenu('inbox-goals-state', { name: 'State', label: 'Goal state', items: stateChoices.items, current: stateChoices.current, onPick: stateChoices.onPick, wrapClass: 'gc-states' }); // the one filter control (task #24554), not a row of chips
     row.insertBefore(chips, row.querySelector('.list-bar-toggle'));
     importOnce('./goal_state_menu.js').then(m => m.mountGoalStateMenu(node, stateChoices, async () => { if (goalMenuCounts && Date.now() - goalMenuCountsAt < 60000) return goalMenuCounts; const totals = await readGoalStateTotals(goalFilters.archived); if (goalsReadFailed() || !totals) throw Error('Goal state counts could not be read.'); goalMenuCounts = Object.fromEntries([['all', GF.STATES.reduce((n, k) => n + (totals[k] || 0), 0)], ...GF.STATES.map(k => [k, totals[k] || 0])]); goalMenuCountsAt = Date.now(); return goalMenuCounts; }));
     return { node, signature: JSON.stringify([goalFilters, teams, drivers, counts, rows.length]) };

@@ -38,11 +38,11 @@ const { setTheme } = require('./helpers/contrast');
         let t = await body();
         if (!/Frontend Dev/.test(t) || /Remote Builder/.test(t)) problems.push('this computer shows its own queue: ' + t.slice(0, 300));
         if (!(await ev(`!!document.querySelector('#queue-tab-body .queue-act')`))) problems.push('this computer has no Move or Kick');
-        const opts = await ev(`[...document.querySelectorAll('#queue-tab-body select option')].map(o => o.textContent)`);
+        const opts = await ev(`[...document.querySelectorAll('#queue-computer-menu [role=menuitemcheckbox]')].map(o => o.textContent)`);
         if (JSON.stringify(opts) !== JSON.stringify(['This computer', 'Build box'])) problems.push('the picker: ' + JSON.stringify(opts));
         for (const theme of ['light', 'dark']) { await setTheme(ev, theme); await inView(`1280/${theme}/local`); await shot(`this-computer-1280-${theme}`); }
 
-        await ev(`(() => { const s = document.querySelector('#queue-tab-body select'); s.value = 'box-2'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+        await ev(`(() => { [...document.querySelectorAll('#queue-computer-menu [role=menuitemcheckbox]')].find(b => b.textContent === 'Build box').click(); return true; })() /* the Computer menu (filter_menu.js, task #24554) */`);
         await waitFor(`/Remote Builder/.test(document.getElementById('queue-tab-body').textContent)`, 'the linked computer\'s queue', 10000);
         t = await body();
         if (/Frontend Dev/.test(t)) problems.push('a linked computer shows this computer\'s rows');

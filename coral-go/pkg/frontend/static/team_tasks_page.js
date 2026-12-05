@@ -16,6 +16,7 @@ const TV = await importOnce('./tasks_view.js'); // the one Tasks view: the other
 const TR = await importOnce('./team_tasks_rows.js'); // the team's Tasks list: rows of the shared library
 const TB = await importOnce('./task_bulk.js'); // what the selection bar does to the selected tasks
 const { toolbarToggle } = await importOnce('./toolbar_toggle.js');
+const FM = await importOnce('./filter_menu.js'); // the one filter control (task #24554)
 const Toolbar = await importOnce('./team_toolbar.js'); // the one toolbar of the team tabs (#7717)
 import { loadStyles } from './lazy_styles.js';
 await loadStyles('team_tasks.css'); // the Tasks rows' few rules (task #22534); not at start (page_weight)
@@ -275,9 +276,8 @@ function draw() {
             mount();
             row.querySelectorAll('.dt-select-toggle, .team-tb-group, .tasks-sort-select').forEach(b => b.remove());
             if (phone) { // mock v4's phone toolbar is one row: the state select, "Sort: Updated \u2193", + Task (no search, no Group by)
-                const cur = `${(st.sort || {}).key}:${(st.sort || {}).dir}`, pick = el('select', 'field list-bar-select tasks-sort-select'); pick.setAttribute('aria-label', 'Sort tasks');
-                for (const [k, d, label] of SORTS) { const o = el('option', null, `Sort: ${label}`); o.value = `${k}:${d}`; o.selected = `${k}:${d}` === cur; pick.append(o); }
-                pick.addEventListener('change', () => { const [key, dir] = pick.value.split(':'); st.sort = { key, dir }; st.userSort = true; draw(); });
+                const cur = `${(st.sort || {}).key}:${(st.sort || {}).dir}`; // the one filter control's make (task #24554): "Sort: Updated ↓", a menu, not a native select
+                const pick = FM.filterMenu('team-tasks-sort', { name: 'Sort', label: 'Sort tasks', items: SORTS.map(([k, d, label]) => ({ key: `${k}:${d}`, label })), current: cur, onPick: v => { const [key, dir] = v.split(':'); st.sort = { key, dir }; st.userSort = true; draw(); }, wrapClass: 'tasks-sort-select' });
                 newTask.before(pick);
             } else {
             groupBtn = groupBtn || toolbarToggle('Group by goal', model.group === 'goal', () => { model.group = model.group === 'goal' ? 'none' : 'goal'; browserLocal.set(GROUP_KEY, model.group); draw(); }, 'team-tb-group');

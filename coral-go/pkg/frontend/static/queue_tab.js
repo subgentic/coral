@@ -16,6 +16,7 @@ const VL = await importOnce('./view_list.js'); // the left navbar: the same list
 const AQ = await importOnce('./automations_queue.js');
 const { machineChoices, machineLabel, machineOnline } = await importOnce('./analytics_machine.js');
 const V = await importOnce('./analytics_viz.js');
+const FM = await importOnce('./filter_menu.js');
 await loadStyles('queue_tab.css'); // the page's rules load with the tab, not at start (#18093: it had none)
 const { el } = V;
 const I = await importOnce('./analytics_info.js'); // a view's caption behind an (i) after its title, as Analytics has it (task #24527)
@@ -111,7 +112,7 @@ export function drawQueueTab() {
     }
     if (choices().length > 1) {
         const bar = el('div', 'queue-tab-bar');
-        bar.append(V.selectField('Computer', choices().map(c => [c, machineLabel(c) + (machineOnline(c) ? '' : ' (offline)')]), id, v => { chosen = v; drawQueueTab(); }));
+        bar.append(FM.filterMenu('queue-computer', { name: 'Computer', items: choices().map(c => ({ key: c, label: machineLabel(c) + (machineOnline(c) ? '' : ' (offline)') })), current: id, onPick: v => { chosen = v; drawQueueTab(); } })); // the one filter control (task #24554)
         parts.push(bar);
     }
     for (const line of statusLines(id)) { const p = el('p', 'queue-tab-note', line); if (id !== 'local' && AQ.queueUnavailable()) p.setAttribute('role', 'status'); parts.push(p); }

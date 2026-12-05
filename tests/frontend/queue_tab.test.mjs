@@ -40,7 +40,7 @@ state.liveSessions = [{ session_id: 's-local', board_subscriber_id: 'local-agent
 answers = { local: queueOf('local-agent') };
 QT.showQueueTab();
 await until(() => rows().length >= 2);
-assert.equal(document.querySelector('#queue-tab-body select'), null, 'one computer: no picker');
+assert.equal(document.querySelector('#queue-computer'), null, 'one computer: no picker');
 assert.ok(text().includes('local-agent'));
 assert.ok(document.querySelector('#queue-tab-body .queue-act'), "this computer's own queue has Move and Kick");
 assert.ok(document.querySelector('#queue-tab-body .agent-link'), "this computer's agent opens its chat");
@@ -49,10 +49,12 @@ assert.ok(document.querySelector('#queue-tab-body .agent-link'), "this computer'
 state.hub = true; state.servers = [{ id: 'box-2', label: 'Build box', status: 'online', last_seen: new Date().toISOString() }];
 answers['box-2'] = queueOf('remote-agent');
 QT.drawQueueTab();
-const sel = document.querySelector('#queue-tab-body select');
-assert.ok(sel, 'two computers: a picker');
-assert.deepEqual([...sel.options].map(o => o.textContent), ['This computer', 'Build box']);
-sel.value = 'box-2'; sel.dispatchEvent(new window.Event('change', { bubbles: true }));
+// the Computer menu (filter_menu.js, task #24554): its button says the computer, its items are the choices
+const pickComputer = label => [...document.querySelectorAll('#queue-computer-menu [role=menuitemcheckbox]')].find(b => b.textContent === label).click();
+assert.ok(document.querySelector('#queue-computer'), 'two computers: a picker');
+assert.equal(document.querySelector('#queue-computer').getAttribute('aria-label'), 'Computer: This computer');
+assert.deepEqual([...document.querySelectorAll('#queue-computer-menu [role=menuitemcheckbox]')].map(o => o.textContent), ['This computer', 'Build box']);
+pickComputer('Build box');
 await until(() => text().includes('remote-agent'));
 assert.ok(reads.some(u => u === '/api/remote/box-2/api/resources'), 'the remote is read through the hub link: ' + reads);
 assert.equal(document.querySelector('#queue-tab-body .queue-act'), null, 'a linked computer\'s queue has no Move or Kick');
@@ -81,8 +83,7 @@ assert.ok(text().includes('remote-agent'));
 // a computer never read: no rows, said plainly, never "no resource is defined"
 state.servers.push({ id: 'new-1', label: 'Fresh', status: 'offline', last_seen: '' });
 answers['new-1'] = 'down';
-document.querySelector('#queue-tab-body select').value = 'new-1';
-document.querySelector('#queue-tab-body select').dispatchEvent(new window.Event('change', { bubbles: true }));
+QT.drawQueueTab(); pickComputer('Fresh (offline)');
 await until(() => /Fresh/.test(text()) && /not answering|offline/i.test(text()));
 assert.doesNotMatch(text(), /No resource is defined/, 'a computer that was never read is not an empty queue');
 
