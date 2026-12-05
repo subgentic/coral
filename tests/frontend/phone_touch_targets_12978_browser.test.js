@@ -41,9 +41,9 @@ if (process.platform === 'win32') { console.log('phone_touch_targets_12978_brows
     try {
         await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); await Emulation.setTouchEmulationEnabled({ enabled: true });
         await Page.navigate({ url: BASE + '/skills' }); await Page.loadEventFired(); await coralReady();
-        await waitFor(`!!document.querySelector('#skills-view select[aria-label="Show"]')`, 'the Skills filter', { timeout: 15000 });
-        const sel = await ev(`(() => { const s = document.querySelector('#skills-view select[aria-label="Show"]'); return Math.round(s.getBoundingClientRect().height); })()`);
-        check('Skills Show select is a 44 px control on a phone', sel >= 44, String(sel));
+        await waitFor(`!!document.querySelector('#skills-view .skills-show .filter-menu-btn')`, 'the Skills filter (its Show menu, task #24554)', { timeout: 15000 });
+        const sel = await ev(`(() => { const s = document.querySelector('#skills-view .skills-show .filter-menu-btn'); return Math.round(s.getBoundingClientRect().height); })()`);
+        check('Skills Show menu is a 44 px control on a phone', sel >= 44, String(sel));
         const settings = await api('GET', '/api/settings'); originalCli = settings.data && (settings.data.settings || settings.data).cli_path_claude;
         wrapperDir = fs.mkdtempSync(path.join(os.tmpdir(), 'coral-tt-')); const wrapper = path.join(wrapperDir, 'claude'); fs.writeFileSync(wrapper, `#!/bin/sh\nMOCK_AGENT_READY=1 exec "${originalCli}" "$@"\n`, { mode: 0o755 });
         await api('PUT', '/api/settings', { cli_path_claude: wrapper });

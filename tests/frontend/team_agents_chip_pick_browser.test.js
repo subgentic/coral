@@ -1,4 +1,4 @@
-// Task #22710 (QA Reviewer 2's SHOULD on task #22665): on a phone the Agents toolbar is two chips, All and Working, with the compact select laid over All.
+// Task #24554 replaced the chips and the select below with one State menu; the checks follow it. Before, task #22710 (QA Reviewer 2's SHOULD on task #22665): on a phone the Agents toolbar is two chips, All and Working, with the compact select laid over All.
 // Picking a state there (Sleeping, Waiting for work, ...) makes that chip say it, "<State> <count> ▾" as team mock v4 writes "Active 4 ▾"; Working leaves it "All 6 ▾".
 // A screen reader hears that state alone (task #22729). The select stays as wide as the chip it covers, never reaches the Working chip, and has the focus back after a pick. At 1280 the strip's All pill keeps its own words.
 const assert = require('node:assert/strict');
@@ -27,33 +27,29 @@ const BASE = require('./test_base').BASE;
                 ] }), { status: 200, headers: { 'content-type': 'application/json' } })); return real(u, o); }; return true; })()`);
             await openTeam(ev, waitFor, team); await goTab(ev, settle, 'Agents');
             await waitFor(`document.querySelectorAll('.agents-row').length === 6`, 'six agents');
-            const options = await ev(`[...document.querySelector('.team-agents-body select.team-tb-select').options].map(o => [o.value, o.textContent.trim()])`);
-            assert.ok(options.length >= 4 && options.some(([v]) => v === 'sleeping') && options.some(([v]) => v === 'available'), 'the compact select lists the states: ' + JSON.stringify(options));
+            // Task #24554: the states are one "Show: <state>" menu (filter_menu.js) at both widths, in place of the chips and the select laid over All. Picking a state makes the button say it, in its words and its
+            // accessible name, and the focus is back on the button after the pick (the menu closed; not lost).
+            const options = await ev(`[...document.querySelectorAll('.team-agents-body .filter-menu [role=menuitemcheckbox]')].map(o => [o.dataset.filter, o.querySelector('.more-item-label').textContent.trim(), o.querySelector('.menu-item-count')?.textContent || ''])`);
+            assert.ok(options.length >= 4 && options.some(([v]) => v === 'sleeping') && options.some(([v]) => v === 'available'), 'the State menu lists the states: ' + JSON.stringify(options));
             for (const [value, text] of options) {
-                await ev(`(() => { const s = document.querySelector('.team-agents-body select.team-tb-select'); s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
-                await waitFor(`(() => { const s = document.querySelector('.team-agents-body select.team-tb-select'); return !!s && s.value === ${JSON.stringify(value)}; })()`, width + ': ' + value + ' picked');
+                await ev(`document.querySelector('.team-agents-body .filter-menu-btn').focus(); document.querySelector('.team-agents-body .filter-menu-btn').click(); true`);
+                await waitFor(`!document.querySelector('.team-agents-body .filter-menu [role=menu]').hidden`, width + ': the menu opens');
+                await ev(`document.querySelector('.team-agents-body .filter-menu [data-filter=${JSON.stringify(value)}]').click(); true`);
+                await waitFor(`document.querySelector('.team-agents-body .filter-menu')?.dataset.value === ${JSON.stringify(value)}`, width + ': ' + value + ' picked');
                 await settle(150);
-                const m = await ev(`(() => { const face = document.querySelector('.team-agents-body .goals-chip[data-filter="all"]'), work = document.querySelector('.team-agents-body .goals-chip[data-filter="working"]'), sel = document.querySelector('.team-agents-body select.team-tb-select');
-                    const box = e => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, w: r.width }; }, before = getComputedStyle(face, '::before').content, after = getComputedStyle(face, '::after').content;
-                    const words = before && before !== 'none' && before !== 'normal' ? JSON.parse(before) : face.textContent.trim();
-                    return { words, after, text: face.textContent.trim(), face: box(face), work: box(work), sel: box(sel), focusSel: document.activeElement === sel, overflow: document.documentElement.scrollWidth > innerWidth + 1 }; })()`);
-                const name = await axName('.team-agents-body .goals-chip[data-filter="all"]');
-                if (phone) {
-                    const want = value === 'working' ? options.find(([v]) => v === 'all')[1] : text;
-                    assert.equal(m.words, want, `390: picking ${text} makes the All chip say "${want}" (mock v4 "Active 4 ▾"): ${JSON.stringify(m)}`);
-                    assert.ok(/▾/.test(m.after), '390: the chip keeps its ▾: ' + m.after);
-                    assert.equal(name, want, `390: picking ${text}, the All chip's accessible name is "${want}" alone: not the hidden "All N" words, not the ▾ (task #22729)`);
-                    assert.ok(Math.abs(m.sel.l - m.face.l) <= 1 && Math.abs(m.sel.w - m.face.w) <= 1, `390 ${text}: the transparent select covers the chip exactly: ${JSON.stringify([m.face, m.sel])}`);
-                    assert.ok(m.sel.r <= m.work.l + 0.5, `390 ${text}: the select does not reach the Working chip: ${JSON.stringify([m.sel, m.work])}`);
-                    assert.equal(m.overflow, false, `390 ${text}: no sideways scroll`);
-                    if (value !== 'all' && value !== 'working') assert.ok(m.focusSel, `390 ${text}: focus comes back to the select (its own chip is hidden), not lost or on the Working chip`);
-                } else {
-                    assert.ok(/^All \d+$/.test(m.text) && m.words === m.text, `1280 ${text}: the strip's All pill keeps its words: ${JSON.stringify(m)}`);
-                    assert.equal(name, m.text, `1280 ${text}: the All pill is named by its words`);
-                }
+                const m = await ev(`(() => { const w = document.querySelector('.team-agents-body .filter-menu'), b = w.querySelector('.filter-menu-btn');
+                    return { text: b.textContent.replace('expand_more', '').trim(), label: b.getAttribute('aria-label'), focus: document.activeElement === b, open: !w.querySelector('[role=menu]').hidden, overflow: document.documentElement.scrollWidth > innerWidth + 1,
+                        ticked: [...w.querySelectorAll('[aria-checked=true]')].map(i => i.dataset.filter) }; })()`);
+                const name = await axName('.team-agents-body .filter-menu-btn');
+                assert.ok(m.text.endsWith(': ' + text) && m.label.endsWith(': ' + text), `${width}: picking ${text} makes the button say it: ${JSON.stringify(m)}`);
+                assert.equal(name, m.label, `${width} ${text}: a screen reader hears the filter and its value (task #22729)`);
+                assert.deepEqual(m.ticked, [value], `${width} ${text}: only the picked state is ticked`);
+                assert.ok(m.focus && !m.open, `${width} ${text}: the menu closes and focus is back on its button, not lost: ${JSON.stringify(m)}`);
+                assert.equal(m.overflow, false, `${width} ${text}: no sideways scroll`);
                 if (value === 'sleeping') await shot(`agents-chip-pick-${width}-sleeping`);
             }
+            await ev(`document.querySelector('.team-agents-body .filter-menu [data-filter=all]').click(); true`);
         }
-        console.log('PASS agents chip: a phone All chip says the state picked in its select (Sleeping 1 ▾), covered exactly by the select; 1280 All pill unchanged');
+        console.log('PASS agents State menu: the button says the state picked, in words and name, focus back on it, at 390 and 1280 (task #24554)');
     } finally { await removeBoards(ev, [team]).catch(() => {}); await client.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

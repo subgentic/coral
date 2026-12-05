@@ -29,12 +29,12 @@ const TEAM = `qa-arch-${Date.now() % 100000}`;
         await waitFor(`!![...document.querySelectorAll('.ir-row')].find(r => r.innerText.includes('Orchestrator'))`, 'the agents are rows', 8000);
         const rows = () => ev(`[...document.querySelectorAll('.ir-row')].filter(r => r.getClientRects().length).map(r => r.innerText.replace(/\\s+/g, ' ').trim().slice(0, 40))`);
         assert.ok(!(await rows()).some(t => /Backend Dev/.test(t)), 'an archived agent is not in the default list');
-        assert.equal(await ev(`document.querySelector('.team-agents-body .goals-chip[data-filter=all]').textContent.trim()`), 'All 1', 'All excludes the archived agent'); // the Agents tab's own All chip: the Goals tab's chips (All N goals) stay in the page
-        const pickArchived = () => ev(`(() => { const s = document.querySelector('.team-tb-more'); const o = [...s.options].find(o => /^Archived/.test(o.textContent.trim())); s.value = o.value; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+        assert.equal(await ev(`(i => i.querySelector('.more-item-label').textContent + ' ' + i.querySelector('.menu-item-count').textContent)(document.querySelector('.team-agents-body .filter-menu [data-filter=all]'))`), 'All 1', 'All excludes the archived agent'); // the Agents tab's own State menu (task #24554, was its All chip): the Goals tab's menu stays in the page
+        const pickArchived = () => ev(`(() => { const o = [...document.querySelectorAll('.team-agents-body .filter-menu [role=menuitemcheckbox]')].find(o => /^Archived/.test(o.textContent.trim())); o.click(); return true; /* Archived is a choice of the State menu, after its line (task #24554, was the More select) */ })()`);
         for (const [word, call, state] of [['Sleep', 'unarchive', 'sleeping'], ['Start', 'wake', 'available']]) {
             await ev(`window.__state = 'archived'; window.__calls = []; true`);
             await ev(`window.dispatchEvent(new Event('kill')); true`); // the open tab reads its rows again
-            await waitFor(`!![...document.querySelectorAll('.team-tb-more option')].find(o => /^Archived/.test(o.textContent.trim()))`, 'More > Archived has the agent', 8000);
+            await waitFor(`!![...document.querySelectorAll('.team-agents-body .filter-menu [role=menuitemcheckbox]')].find(o => /^Archived/.test(o.textContent.trim()))`, 'the State menu has Archived', 8000);
             await pickArchived();
             await waitFor(`!![...document.querySelectorAll('.ir-row')].find(r => r.innerText.includes('Backend Dev'))`, 'Archived lists it', 8000);
             await ev(`[...document.querySelectorAll('.ir-row')].find(r => r.innerText.includes('Backend Dev')).querySelector('.ir-title').click(); true`);
