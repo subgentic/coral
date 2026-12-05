@@ -58,7 +58,9 @@ button.goal-section { cursor: pointer; }
 .goal-decision-list-rows [role=rowgroup] > [role=row] > [role=cell]:has(> .goal-section) { display: block; grid-column: 1 / -1; }
 .goal-backlog-row .ir-flag path { fill: none; stroke: var(--text-secondary); }
 .goal-backlog-row .ir-flag { color: var(--text-secondary); }
-.goal-backlog-row .goal-decision-title { color: var(--text-secondary); font-weight: var(--fw-medium); }
+.goal-backlog-row .goal-decision-title { color: var(--text-secondary); }
+/* A goal row's title reads as a Needs you goal head's (task #24522, the Operator: "keep things consistent"): plain weight in the secondary colour, in Normal and Compact, on the Inbox list and the team page. */
+:root .ir-row.gl-goal-row > .ir-main .ir-context strong.gl-waits, :root .ir-row.gl-goal-row > .ir-main > .ir-title > .ir-name, :root[data-row-size] .ir-modes .ir-row.gl-goal-row.ir-mode-row > .ir-main > .ir-title > .ir-name { color: var(--text-secondary); font-weight: var(--fw-regular); }
 .ir-prog.goal-held-count::before { display: none; }
 :is(.gl-held, .tasks-held) .ir-status .chip { background: none; border: 1px dashed var(--border-light, var(--border)); color: var(--text-secondary); }
 .gl-held .ir-name { color: var(--text-secondary); }
@@ -90,3 +92,4 @@ button.goal-section { cursor: pointer; }
 
 .goal-decision-tracker .empty-state { padding: 56px 16px; text-align: center; align-items: center; }
 .goal-decision-tracker .empty-state-line { max-width: 420px; margin: 0 auto 14px; }
+.ir-row.ir-mode-phone.gl-goal-row .ir-mode-phone-meta { gap: 8px; } /* its state and team spaced as a Needs you head's (task #24522) */

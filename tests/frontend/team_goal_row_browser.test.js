@@ -42,7 +42,7 @@ const B = 'goal-ready-' + Date.now().toString(36);
             for (const r of rows) assert.equal(r.chips, 0, `${w}: no Close goal button on a row (closing is on the goal's page): ${JSON.stringify(r)}`);
             assert.ok(!/Close goal/.test(rows.map(r => r.text).join(' ')), `${w}: no row says Close goal`);
             if (mobile) { // #15833: a numbered, two-line title above state and done/all, without the outcome line
-                assert.ok(rows.every(r => r.numbered && r.clamp === '2'), `${w}: numbered titles allow two lines: ${JSON.stringify(rows)}`);
+                assert.ok(rows.every(r => !r.numbered && r.clamp === '2'), `${w}: titles (no number drawn, task #24522) allow two lines: ${JSON.stringify(rows)}`);
                 assert.match(done.text, /2\/2/, `${w}: a finished goal says its tasks, done of all: ${JSON.stringify(done)}`);
                 assert.match(open.text, /0\/1/, `${w}: an open goal says done of all: ${JSON.stringify(open)}`);
                 assert.match(long.text, /1\/1/, `${w}: ${JSON.stringify(long)}`);

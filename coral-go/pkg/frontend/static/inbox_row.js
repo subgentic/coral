@@ -229,8 +229,11 @@ function modeRow(row, mode, model, phone) {
         const meta=make('div','ir-mode-phone-meta'),team=row.querySelector('.ir-side > .ir-team');
         if (model.kind === 'goal' && id) meta.append(id);
         if (titleFields) meta.append(titleFields);
-        if (team) { if(meta.childElementCount)meta.append(make('span','ir-mode-meta-dot','·'));meta.append(team); }
-        if(meta.childElementCount)main.querySelector('.ir-title').after(meta);
+        // A goal row with no number drawn (the Goals list, task #24522) reads as a Needs you goal head: its title, its progress, then its state and team on one line.
+        const head = model.kind === 'goal' && !id, status = head ? row.querySelector('.ir-side > .ir-status') : null;
+        if (status) meta.append(status);
+        if (team) { if(meta.childElementCount && !head)meta.append(make('span','ir-mode-meta-dot','·'));meta.append(team); }
+        if(meta.childElementCount)(head && main.querySelector(':scope > .ir-mode-details') || main.querySelector('.ir-title')).after(meta);
     }
 
 }
@@ -242,7 +245,7 @@ export function rowOf(m, x = {}) {
     if (m.select) { sel = make('input', 'check'); sel.type = 'checkbox'; sel.checked = !!m.select.checked; sel.indeterminate = !!m.select.indeterminate; sel.disabled = !!m.select.disabled; sel.dataset.irCtl = 'select'; sel.setAttribute('aria-label', m.select.label || `Select ${act}`); }
     const title = make('div', 'ir-title');
     const shown = shownTitle(m, name), nm = m.open ? linkOr({ href: m.open.href, run: m.open.run }, 'ir-name', shown, 'open') : make('span', 'ir-name', shown); if (m.open?.label) nm.setAttribute('aria-label', m.open.label); if (shown !== name) nm.title = name; title.append(nm);
-    if (m.id != null && !review(m)) nm.prepend(make('span', 'ir-id', `#${m.id}`)); // inside the name, so a wrapped title is one run of text
+    if (m.id != null && !review(m) && m.showId !== false) nm.prepend(make('span', 'ir-id', `#${m.id}`)); // inside the name, so a wrapped title is one run of text; showId: false (the Goals list, task #24522) keeps the number in the row's name for a screen reader but draws none, as Needs you's goal heads
     if (m.version) title.append(' ', make('span', 'ir-ver', txt(m.version))); // a space, so the title's text reads 'name v3' as its name does
     for (const b of m.badges || []) if (b?.text) title.append(make('span', `chip ir-badge ir-tone-${b.tone || 'neutral'}`, txt(b.text))); // generic bordered badges beside the title ('PR #418', a host): text + tone
     const context = !table && m.context?.length ? parts.contextNodes(m.context) : [];
