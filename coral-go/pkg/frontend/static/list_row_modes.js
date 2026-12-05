@@ -10,7 +10,7 @@ export function withRowModes(columns, { aliases = {}, ownHeader = false } = {}) 
     const rowHeader = o => R.rowHeader({ ...o, modes, columns: o.columns.map(c => ({ ...c, key: keyOf(c.key) })), sort: o.sort ? { ...o.sort, key: keyOf(o.sort.key) } : null,
         onSort: o.onSort ? (key, dir) => o.onSort(Object.keys(aliases).find(k => aliases[k] === key) || key, dir) : undefined });
     return {
-        rowList(o) { const list = R.rowList({ ...o, kind: null, modes }); if (!ownHeader) list.append(rowHeader({ columns: modes.columns })); return list; },
+        rowList(o) { const list = R.rowList({ ...o, kind: null, modes }); list.classList.add('ir-list-modes'); if (!ownHeader) list.append(rowHeader({ columns: modes.columns })); return list; },
         rowHeader,
         rowOf(m, x = {}) {
             const result = R.rowOf(m, { ...x, modes });
@@ -21,14 +21,14 @@ export function withRowModes(columns, { aliases = {}, ownHeader = false } = {}) 
             const quote = main.querySelector(':scope > .ir-quote-line'), details = main.querySelector('.ir-mode-details');
             if (quote && details) details.prepend(quote);
             const name = title.querySelector('.ir-name'), refs = title.querySelector('.ir-title-meta'), version = title.querySelector('.ir-ver');
-            if (name) {
+            if (name && (version || refs)) {
                 const cell = document.createElement('span'); cell.className = 'ir-mode-namecell ir-mode-field';
                 cell.style.setProperty('--ir-mode-column', String(modes.columns.findIndex(c => c.key === 'name') + 3));
                 name.before(cell); name.classList.remove('ir-mode-field');
                 for (const node of [name, version, refs].filter(Boolean)) { node.classList.remove('ir-mode-omitted'); if (node !== name) node.classList.remove('ir-mode-field'); cell.append(node); }
             }
             const id = result.row.querySelector('.ir-name > .ir-id');
-            if (id && ['task', 'goal'].includes(m.kind)) id.textContent = `${m.kind} #${m.id}`;
+            if (id && ['task', 'goal'].includes(m.kind)) { id.textContent = `${m.kind} #${m.id}`; id.before(document.createTextNode(' ')); }
             return result;
         },
     };

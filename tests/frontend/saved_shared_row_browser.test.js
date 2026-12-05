@@ -76,7 +76,6 @@ const M = require('./helpers/inbox_row_measure');
                 if (!mobile) M.assertLinedUp(rows, `${at}${view}s: `); else M.assertPhoneStrip(rows, `${at}${view}s: `);
             }
         }
-        await removeBoards(ev, [team]);
         console.log('ok saved_shared_row');
-    } finally { await client.close(); }
+    } finally { try { await removeBoards(ev, [team]); } finally { await client.close(); } }
 })().catch(e => { console.error(e); process.exit(1); });
