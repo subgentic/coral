@@ -22,7 +22,7 @@ const SERVERS = [
     const sceneShot = require('./helpers/scene_shots')(Page, 'automations-servers');
     const shot = async n => { if (process.env.SHOT_DIR) fs.writeFileSync(`${process.env.SHOT_DIR}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
     try {
-        await Page.enable();
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/row_preference').COMPACT });
         await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Page.addScriptToEvaluateOnNewDocument({ source: `(() => { const R = window.fetch; window.__calls = []; window.__list = ${JSON.stringify(SERVERS)};
             window.fetch = (u, o = {}) => { const p = new URL(String(u), location.origin).pathname; const m = (o.method || 'GET').toUpperCase();
@@ -98,9 +98,9 @@ const SERVERS = [
                 const sayingWhy = await ev(`[...document.querySelectorAll('table.dt-table tbody tr[data-key]')].filter(tr => tr.querySelector('.computer-start-note')).map(tr => (tr.querySelector('.dt-primary, .dt-name-text') || tr).textContent.trim().slice(0, 40))`);
                 assert.ok(rows.length >= 2, `${at}the servers: ${rows.length} rows measured`);
                 assert.deepEqual(sayingWhy, [], `${at}the servers: no row carries a Start sentence (#20747: the starts are on the computer's page)`);
-                assert.deepEqual(rows.filter(r => r.lines > 1), [], `${at}the servers: every row is one line (${JSON.stringify(rows)})`);
+                assert.deepEqual(rows.filter(r => !r.normal && r.lines > 1), [], `${at}the servers: every row is one line (${JSON.stringify(rows)})`);
             } // Goal #79: a server is one line at both widths; a narrow list drops Tags, Version
-            if (!mobile) assert.deepEqual(await ev(`[...document.querySelectorAll('table.dt-table tbody tr[data-key]')].filter(r => r.getClientRects().length).map(r => Math.round(r.getBoundingClientRect().height))`), [36, 36, 36], at + 'every server row is 36 px at a mouse (the shared table density, #9734); none is taller for a Start sentence, the list has no Start column (#20747)');
+            if (!mobile) assert.deepEqual(await ev(`[...document.querySelectorAll('table.dt-table tbody tr[data-key]')].filter(r => r.getClientRects().length).map(r => Math.round(r.getBoundingClientRect().height))`), [38, 38, 38], at + 'every Compact server row is 38 px at a mouse (the shared table density, #9734); none is taller for a Start sentence, the list has no Start column (#20747)');
             for (const theme of ['dark', 'light']) { await setTheme(ev, theme); await sceneShot(`servers-list-${theme}-${w}`); } await setTheme(ev, 'dark'); // the scenes UI/UX looks at (written when the gate asks for shots)
             assert.equal(t.rows, 3, at + 'this hub and two servers');
             assert.deepEqual(t.links, ['epoch', 'LAN box'], at + 'each remote server\'s name opens its page; this hub has none');

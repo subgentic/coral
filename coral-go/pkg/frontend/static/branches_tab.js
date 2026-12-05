@@ -189,7 +189,7 @@ async function drawRepo(data, currentSid, ask, team, server, matches = () => tru
     if (data.unreadable) { box.append(text('p', 'branches-note', 'Coral could not read this repository.')); return box; }
     heading.append(text('span', 'branches-base', data.base ? `Counted against ${data.base}.` : 'No comparison branch found. Saved commits and uncommitted files are shown below.'), text('span', 'branches-count', `${(data.worktrees || []).filter(matches).length} ${(data.worktrees || []).filter(matches).length === 1 ? 'worktree' : 'worktrees'}`));
     if (data.pr_note) box.append(text('p', 'branches-note', data.pr_note));
-    const { rowList, rowOf, parts } = await importOnce('./inbox_row.js'); // a worktree is a row of the shared library (task #22432, mock v4): branch name, git numbers and marks under it, the PR's checks as its status, the agents as a stack; commits and files expand under it
+    const { parts } = await importOnce('./inbox_row.js'); // a worktree is a row of the shared library (task #22432, mock v4): branch name, git numbers and marks under it, the PR's checks as its status, the agents as a stack; commits and files expand under it
     const list = modeRows.rowList({ label: 'Worktrees', cls: 'branches-list', fold: true });
     (data.worktrees || []).forEach((w, n) => {
         if (!matches(w)) return;

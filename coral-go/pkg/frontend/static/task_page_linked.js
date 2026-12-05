@@ -1,5 +1,5 @@
 import { withRowModes } from './list_row_modes.js';
-const modeRows = withRowModes(['name','status','team','agent','updated']);
+const modeRows = withRowModes([{key:'name',label:'Name',width:'minmax(12rem,1fr)'},{key:'kind',label:'Kind',width:'100px'},'agent','status','refs','updated'], { ownHeader: true, aliases: { time: 'updated' } });
 /* A task's page lists everything linked to it in ONE flat list of shared rows (task #23861; the Operator's approved mock task-page-flat-rows-23861.html, after "lots of weird groupings" on
  * task #23711): the tasks it is blocked by, its follow-ups, the work handed to it (workflow inputs), its stored files, the files sent with its review, and the web addresses and text results on
  * its result. Newest first; a Kind column (a context word on a phone) says what each row is; Group by sits in the list's toolbar and starts at None, its one choice Kind. One column row, rows
@@ -108,7 +108,7 @@ export async function linkedSection(task, ctx) {
         if (table) {
             list.style.setProperty('--ir-cols', 'var(--ir-sel-cw) minmax(15rem, 2.6fr) minmax(7rem, 9rem) minmax(5rem, 8.5rem) 114px 62px');
             const mine = rows.filter(canSelect);
-            list.append(R.rowHeader({ columns: [{ key: 'name', label: 'Name', sort: true }, { key: 'kind', label: 'Kind', sort: true }, { key: 'agent', label: 'Agent', sort: true }, { key: 'status', label: 'Status', sort: true }, { key: 'time', label: 'Updated', sort: true, align: 'end', firstDir: 'desc' }],
+            list.append(modeRows.rowHeader({ columns: [{ key: 'name', label: 'Name', sort: true }, { key: 'kind', label: 'Kind', sort: true }, { key: 'agent', label: 'Agent', sort: true }, { key: 'status', label: 'Status', sort: true }, { key: 'time', label: 'Updated', sort: true, align: 'end', firstDir: 'desc' }],
                 sort: st.sort, onSort: (key, dir) => { st.sort = { key, dir }; draw(); },
                 select: { checked: mine.length > 0 && mine.every(r => st.selected.has(r.key)), indeterminate: mine.some(r => st.selected.has(r.key)) && !mine.every(r => st.selected.has(r.key)), label: 'Select all linked', onChange: on => { for (const r of mine) on ? st.selected.add(r.key) : st.selected.delete(r.key); sync(); } } }));
         }

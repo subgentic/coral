@@ -12,7 +12,7 @@ import { importOnce } from './import_once.js';
 import { state } from './state.js';
 import { loadStyles } from './lazy_styles.js';
 import { isPhoneLayout, isPhoneBar } from './phone_layout.js';
-const [{ rowList, rowOf, parts }, AT] = await Promise.all([importOnce('./inbox_row.js'), importOnce('./archived_teams.js'), loadStyles('teams_list.css')]);
+const [{ parts }, AT] = await Promise.all([importOnce('./inbox_row.js'), importOnce('./archived_teams.js'), loadStyles('teams_list.css')]);
 
 let show = 'all';
 export const teamsShow = () => show;

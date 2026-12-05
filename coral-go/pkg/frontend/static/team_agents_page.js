@@ -22,7 +22,7 @@ const { searchChip, readSearchLevels, openSearchAccess } = await importOnce('./s
 const { isArchived: archivedTeam } = await importOnce('./archived_teams.js');
 const Toolbar = await importOnce('./team_toolbar.js'); // the one toolbar of the team tabs (#7717)
 const { el } = await importOnce('./team_table.js');
-const { rowList, rowOf, rowHeader } = await importOnce('./inbox_row.js'); // an agent is a row of the shared library (task #22432, mock v4)
+const { rowHeader } = await importOnce('./inbox_row.js'); // an agent is a row of the shared library (task #22432, mock v4)
 // lazy modules load the others they need through importOnce, so a failed load is retried
 
 const DT = await importOnce('./data_table.js');
@@ -278,7 +278,7 @@ function agentRows(rows, searchShown) {
         const { row } = modeRows.rowOf(agentModel(ag, table, searchShown), { table });
         const tm = row.querySelector('.ir-time'), t = onTaskWords(ag); if (tm && t) tm.textContent = t; // R4 says how long the task has run ("1 h 12 m"), not when it started
         else if (tm) { tm.textContent = '—'; tm.setAttribute('aria-label', 'none'); }
-        if (isOrchestrator(ag)) row.querySelector('.ir-title')?.append(el('span', 'agent-lead', 'Lead')); // the team's lead (mock v4)
+        if (isOrchestrator(ag)) row.querySelector('.ir-mode-title')?.append(el('span', 'agent-lead', 'Lead')); // the team's lead (mock v4)
         list.append(row);
     }
     return list;

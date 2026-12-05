@@ -13,7 +13,7 @@ const { selectionBar } = await importOnce('./selection_bar.js');
 const R = await importOnce('./inbox_row.js');
 const TV = await importOnce('./tasks_view.js');
 const { statusWord } = await importOnce('./backlog_word.js');
-const { rowList, rowOf, rowHeader, groupBody, setFold, parts } = R;
+const { groupBody, setFold, parts } = R;
 const { needsReview } = await importOnce('./review_pool.js');
 
 /* The state pills of a task list, one set wherever tasks are listed (the team Tasks tab and a goal's, task #23710): the strip's six, and two more in the compact select only (team mock v4). */

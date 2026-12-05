@@ -1,5 +1,5 @@
 import { withRowModes } from './list_row_modes.js';
-const modeRows = withRowModes(['name','status','team','agent','updated']);
+const modeRows = withRowModes(['name','status','team','agent','updated','fold']);
 /* The Activity folder's list on the shared row (goal #347, task #22405; spec v5 sections 8 and 12, mock v4): one row per action. Under day headings (the view's own, with their counts) every
  * row is flat: ⚑ goal · task in its context line, its team at the right, the clock time. Grouped by Goal (and Task), a goal row folds its children: its tasks, and under each task the
  * actions on it; an action whose team is not the goal's shows its own. The library (inbox_row.js) draws the slots, the hover swap, the phone strip and the names; this file turns the
@@ -8,7 +8,7 @@ import { importOnce } from './import_once.js';
 const { decisionOf } = await importOnce('./operator_activity_filters.js');
 const { fileKindOf } = await importOnce('./file_kind.js');
 const { artifactTypeTone } = await importOnce('./artifact_icon_kind.js');
-const { rowList, rowOf, swapRows, groupBody } = await importOnce('./inbox_row.js');
+const { swapRows, groupBody } = await importOnce('./inbox_row.js');
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 /** The kind a row's icon shows: the item it was about, a permission or a skill by its action. */

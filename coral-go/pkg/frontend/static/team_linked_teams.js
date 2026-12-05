@@ -89,7 +89,7 @@ export async function drawLinkedTeams(host, team, { isCurrent = () => true, onCo
     host.replaceChildren(head);
     if (!rows.length) host.append(mk('p', 'team-links-none', 'No linked teams yet.'), mk('p', 'team-links-state-p', WHAT + (hub.url ? ' Add one in Coral Hub.' : '')));
     else {
-        const { rowList, rowOf } = await importOnce('./inbox_row.js'); // a peer team is a row of the shared library: the peer is the title, the computer its line, the direction its status; no agent, no time (spec 12, mock v4)
+        const { rowOf } = await importOnce('./inbox_row.js'); // a peer team is a row of the shared library: the peer is the title, the computer its line, the direction its status; no agent, no time (spec 12, mock v4)
         if (!isCurrent() || mine !== seq) return;
         const list = modeRows.rowList({ label: 'Linked teams', cls: 'team-links-list' });
         const openHub = () => window.open(hub.url, '_blank', 'noopener,noreferrer');

@@ -1,5 +1,5 @@
 import { withRowModes } from './list_row_modes.js';
-const modeRows = withRowModes(['name','status','team','agent','updated']);
+const modeRows = withRowModes(['name','status','team','agent','updated','star']);
 /* The Saved page on the shared row (goal #347, task #22405; spec v5 section 12, mock v4): one row per saved file or message. The library (inbox_row.js) draws the slots, the hover swap,
  * the phone strip and the names; this file only turns the Inbox's row facts (inbox_sidebar.js savedLedgerRow) into row models. A file is an item with its kind's glyph, a message an item
  * with the chat glyph; L3 is the quote of its words, then the goal; the status is its tag (Saved when it has none); R0 is its star. Remove is the hover action, the rest is the row's menu.
@@ -7,7 +7,7 @@ const modeRows = withRowModes(['name','status','team','agent','updated']);
 import { importOnce } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
 await loadStyles('saved_ledger.css'); // the count line and the kind switch
-const { rowList, rowOf, swapRows } = await importOnce('./inbox_row.js');
+const { swapRows } = await importOnce('./inbox_row.js');
 const { artifactTypeTone } = await importOnce('./artifact_icon_kind.js');
 
 /** A file's kind (the glyph): a picture, a web page, a table, code, else a document. */

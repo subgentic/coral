@@ -23,35 +23,7 @@ import { whenText, shortWhen } from './when_text.js';
 import { browserLocal } from './safe_storage.js';
 import { loadStyles } from './lazy_styles.js';
 
-let lastTap = { id: '', at: -1e9 }; // the last group-heading tap the pointer path handled (every table draws again after a toggle, so this outlives the table that heard it)
-
-// ── A group heading's controls: the button that opens and shuts its rows (a task's, #14441/#14483) and its Story control (#14444) ──
-// Taken from the DOCUMENT, not from a handler on the button or on one table: the page draws its table again while a finger is down (a poll, a read landing), and the new table (a new tbody and a new button) is what the finger is lifted over; the
-// browser then sends the click to the two elements' common parent, so no handler on either ever hears it. The press and the lift are matched by the control's id (the group's key and which control it is: data-group-key, data-group-control),
-// and the action that is current for that id (registered at every draw, by whichever table drew last) runs. The press state lives here, outside every table, so it outlives the table that saw the press. A lift over another group, or
-// after a drag past the tap distance, is not a tap; a click that follows a tap this path already took is not a second one; a keyboard press (a click with no pointer) is taken by the click path.
-const groupActions = new Map(); let pressedGroup = null; // `${groupKey}|${toggle|story}` -> the action of the control as it was last drawn
-const TAP_DISTANCE = 12;
-const controlOf = e => { const b = e.target && e.target.closest && e.target.closest('[data-group-control]'); return b && b.dataset.groupKey ? b : null; };
-const controlId = b => `${b.dataset.groupKey}|${b.dataset.groupControl}`;
-// Only the primary button (a left click, a touch, a pen tip) is a tap: a right or middle click did not press the button before and must not now (the browser sends those as contextmenu / auxclick, never click).
-const primary = e => e.button === 0 && e.isPrimary !== false;
-let rejectedAt = -1e9; // the last press that turned out NOT to be a tap (a drag past the distance, or a lift over another control): the click the browser may still send for it is not a toggle either
-document.addEventListener('pointerdown', e => { if (!primary(e)) { pressedGroup = null; return; } const b = controlOf(e); pressedGroup = b ? { id: controlId(b), x: e.clientX, y: e.clientY } : null; }, true);
-document.addEventListener('pointercancel', () => { if (pressedGroup) rejectedAt = performance.now(); pressedGroup = null; }, true);
-document.addEventListener('pointerup', e => {
-    const d = pressedGroup; pressedGroup = null;
-    if (!d || !primary(e)) return;
-    const b = controlOf(e), tap = !!b && controlId(b) === d.id && Math.hypot(e.clientX - d.x, e.clientY - d.y) <= TAP_DISTANCE;
-    if (!tap) { rejectedAt = e.timeStamp; return; } // a drag or a lift elsewhere: nothing toggles, and a click that follows is swallowed below
-    const run = groupActions.get(d.id); if (run) { lastTap = { id: d.id, at: e.timeStamp }; run(); }
-}, true);
-document.addEventListener('click', e => {
-    const b = controlOf(e); if (!b) return;
-    if (e.detail > 0 && Math.abs(e.timeStamp - rejectedAt) < 600) { e.stopImmediatePropagation(); e.preventDefault(); return; } // the click of a gesture the pointer path refused (a drag released over the same button)
-    const id = controlId(b); if (e.detail > 0 && lastTap.id === id && e.timeStamp - lastTap.at < 600) return; // the pointer path already did this tap
-    const run = groupActions.get(id); if (run) run();
-}, true); // a keyboard press (detail 0), or a click the pointer path did not see
+const groupActions = new Map(); let groupWatch;
 export const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const button = (cls, text, onClick) => { const b = el('button', cls, text); b.type = 'button'; if (onClick) b.addEventListener('click', onClick); return b; };
 
@@ -212,6 +184,8 @@ export function dataTable(cfg) {
     if (sel && sel.contextKey !== undefined && st.ctx !== String(sel.contextKey)) { st.selected.clear(); st.rowCache?.clear(); st.confirming = -1; st.choices = null; st.anchor = null; st.ctx = String(sel.contextKey); }
     const hasContent = cfg.columns.some(c => c.width === 'content');
     const box = el('div', `dt-box${cfg.compact ? ' dt-compact' : ''}${foldAt === 'fit' ? ' dt-fit' : ''}${hasContent ? ' dt-has-content' : ''}${cfg.bare ? ' dt-bare' : ''}${cfg.scroll ? ' dt-scroll' : ''}${cfg.fold === 'always' ? ' dt-fold-always' : ''} ${foldKind === 'labeled' ? 'dt-fold-labeled' : foldKind === 'always' ? 'dt-fold-column' : foldKind === 'none' ? 'dt-fold-none' : 'dt-fold-column'}`);
+    const ready = [];
+    if (cfg.groupBy) ready.push(groupWatch ||= importOnce('./data_table_groups.js').then(m => m.watchGroups(groupActions)));
     if (cfg.oneLine) box.classList.add('dt-one-line');
     if (cfg.wrapMail) box.classList.add('dt-wrap-mail'); // a phone's mail row says its title and its second line whole (they wrap) instead of ending in an ellipsis (Activity, #14423)
     if (cfg.oneLine && cfg.wrapNames) box.classList.add('dt-wrap-names'); // a narrow list wraps a long name at its words (hyphens too) instead of cutting it mid-word with an ellipsis (#10275)
@@ -289,7 +263,7 @@ export function dataTable(cfg) {
     }
     const cssHides = (c) => (!!c.narrowHide && box.clientWidth <= 64 * remPx()) || (cfg.oneLine && c.dropAt && box.clientWidth <= c.dropAt * remPx()); // data_table.css hides a narrowHide column in a box of 64 rem or less: it has no cell then, so it takes no width (its <col> would shift every width after it onto the wrong column)
     function applyWidths() {
-        if (box.classList.contains('dt-mode-normal')) { colgroup.replaceChildren(); table.style.width = ''; table.style.tableLayout = ''; return; }
+        if (box.classList.contains('dt-mode-normal')) { L0 = null; colgroup.replaceChildren(); table.style.width = ''; table.style.tableLayout = ''; box.classList.remove('dt-sized'); box.style.removeProperty('--dt-sized-min'); tightKeys = new Set(); for (const n of box.querySelectorAll('.dt-col-tight')) n.classList.remove('dt-col-tight'); syncHidden(new Set()); return; }
         if ((cfg.oneLine || cfg.layout === 'fixed') && cfg.resize !== true) return;
         // A folded (phone) row is laid out by CSS: what the unfolded table left on it goes, or the folded rows keep its pixel width (#11943). A box that is not shown (its dock shut, or a layout that hides it) has no room to size
         // for: the pixel widths of its last layout go too, or a dock opened at a narrower width shows a table as wide as it was before until the next frame (a task row 30 px past the box at 390, #12368).
@@ -684,6 +658,7 @@ export function dataTable(cfg) {
     if (typeof ResizeObserver === 'function') new ResizeObserver(syncFold).observe(box);
     mailQuery?.addEventListener?.('change', () => { box.classList.toggle('dt-mail-on', mailOn()); drawBody(); cfg.onModeChange?.(); }); // the window crosses the phone's width: the rows are drawn again in the other form; a list whose selection exists on a phone only (selectable is decided when the spec is drawn) asks its owner to draw the table again
     if (sel) box.addEventListener('keydown', e => { if (e.key === 'Escape' && st.selected.size && !e.defaultPrevented && !e.target.closest('input:not(.check), textarea, [role=menu]')) { e.preventDefault(); clear(); } }); // Escape leaves the selection (#15015); a menu, a field or a dialog keeps its own Escape
-    if (cfg.rowModes) importOnce('./data_table_modes.js').then(m => { modeView = m.mount(box, { columns, kind: cfg.rowModes, layout: syncFold }); });
+    if (cfg.rowModes) ready.push(importOnce('./data_table_modes.js').then(m => { modeView = m.mount(box, { columns, kind: cfg.rowModes, layout: syncFold }); }));
+    if (ready.length) { box.hidden = true; Promise.all(ready).then(() => { box.hidden = false; syncFold(); }, () => { box.hidden = false; }); }
     return { el: box, bar, selectButton, eligible, selection: () => new Set(st.selected), clear, state: st };
 }

@@ -23,7 +23,7 @@ const { openDetailPane, closeDetailPane, detailKey } = await importOnce('./detai
 const { moreMenu } = await importOnce('./more_menu.js');
 
 await loadStyles('knowledge_note.css'); // the Distill-for row's rules, the note form's (#19560) and the rows' columns (task #22445)
-const { rowList, rowOf, rowHeader } = await importOnce('./inbox_row.js'); // an entry is a row of the shared library (task #22445, mock v4)
+const { rowHeader } = await importOnce('./inbox_row.js'); // an entry is a row of the shared library (task #22445, mock v4)
 const { isPhoneLayout } = await importOnce('./phone_layout.js');
 let sortBy = { key: 'updated', dir: 'desc' }; // newest first, as mock v4's Updated ↓
 
