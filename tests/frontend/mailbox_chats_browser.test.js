@@ -38,7 +38,7 @@ const { coralReady } = require('./helpers/wait');
         assert.deepEqual(cut, [], 'no date is cut: ' + JSON.stringify(cut));
     };
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/row_preference').COMPACT }); // the one-line row is Compact since Rows 4 (Normal is the Inbox's two-line row)
         console.log('1. Desktop: the folders and the All chats list');
         await open(1280, 800, false);
         const f = await ev(`(() => ({ items: [...document.querySelectorAll('.view-list-item')].map(b => [b.dataset.key, (b.querySelector('.view-list-count') || {}).textContent || '']), titles: [...document.querySelectorAll('.view-list-title')].map(t => t.textContent), dot: !!document.querySelector('.view-list-item[data-key="chats-tag-7"] .view-list-dot') }))()`);

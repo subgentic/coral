@@ -79,7 +79,6 @@
    archive and continue buttons wait for the hover or focus like the Inbox's row actions (a starred chat keeps its star). */
 .dt-row-modes.dt-chat-rows.dt-mode-normal:not(.dt-mail-on) .ir-native-meta::before { content: none; }
 .dt-row-modes.dt-chat-rows.dt-mode-normal:not(.dt-mail-on) .ir-native-meta:not(.ir-native-meta ~ .ir-native-meta) { margin-inline-start: 28px; }
-@media (hover: hover) {
-    .dt-row-modes.dt-chat-rows.dt-mode-normal:not(.dt-mail-on) .dt-row:not(:hover):not(:focus-within) .ir-native-actions { visibility: hidden; }
-    .dt-row-modes.dt-chat-rows .dt-row:not(:hover):not(:focus-within) .ir-native-actions .dt-flag-on { visibility: visible; }
-}
+/* the buttons already fade in on the row's hover or focus (data_table.css): the actions cell stays focusable meanwhile, so the Compact hide of other tables' actions is lifted here */
+.dt-row-modes.dt-chat-rows:not(.dt-mode-normal) .dt-row:not(:hover):not(:focus-within) .ir-native-actions,
+.dt-row-modes.dt-chat-rows.dt-mode-normal:not(.dt-mail-on) .dt-row:not(:hover):not(:focus-within) .ir-native-actions { visibility: visible; }
