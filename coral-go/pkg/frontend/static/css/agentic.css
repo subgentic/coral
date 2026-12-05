@@ -1423,13 +1423,14 @@ body.panel-dragging .agentic-state {
 @media (pointer: coarse), (max-width: 767px) { .file-action-btns, .explorer-actions { gap: 8px; } }
 
 .file-item:hover .file-action-btns,
-.file-item:focus-within .file-action-btns {
+.file-item:focus-within .file-action-btns,
+.file-item:has(.file-action-btn[aria-expanded="true"]) .file-action-btns {
     opacity: 1;
 }
 
 .btn-icon.btn-xs.explorer-action-btn { margin-block: -2px; } /* a Browse row stays about 29 px high (measured, #9332): a 24 px box takes 20 of it */
 .file-more-btn { display: none; flex: none; } /* a phone's one button for the row's Copy, Preview and Edit (mobile.css); a dense .btn-icon.btn-xs (#9332) */
-.file-more-btn[aria-expanded="true"] { background: var(--bg-hover); color: var(--text-primary); }
+.file-more-btn[aria-expanded="true"], .file-action-btn[aria-haspopup="menu"][aria-expanded="true"] { background: var(--bg-hover); color: var(--text-primary); }
 .file-type-icon { display: flex; align-items: center; justify-content: center; width: 16px; height: 16px; flex-shrink: 0; }
 
 /* Git status now shows on the name (the type icon replaced the status badge) */

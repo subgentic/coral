@@ -88,6 +88,7 @@ const SERVERS = [{ id: 'srv1', label: 'Alpha', status: 'online' }, { id: 'srv2',
 
         // ---- Analytics
         await start();
+        await ev(`localStorage.setItem('coral-analytics-period', JSON.stringify({ key: 'fortnight' })); true`); // Last 14 days in the page bar (task #24395), Usage's own default before: a bar a day from the daily buckets the stub answers
         await ev(`window.switchNavTab('tokens'); true`);
         await waitFor(`document.querySelectorAll('#cost-nav-list .row-btn').length >= 4`, 'the Analytics views', 10000);
         const open = key => ev(`import(${S} + 'analytics_views.js').then(m => { m.selectView(${JSON.stringify(key)}); return true; })`);
@@ -121,7 +122,7 @@ const SERVERS = [{ id: 'srv1', label: 'Alpha', status: 'online' }, { id: 'srv2',
         await pick('local');
         await waitFor(`(window.__asked || []).filter(a => a === 'local/api/analytics/inbox-vs-chat').length >= 1`, 'this computer\'s own read', 8000);
         check('this computer is read through the plain route again', true);
-    } finally { await client.close(); }
+    } finally { await ev(`localStorage.removeItem('coral-analytics-period'); true`).catch(() => {}); await client.close(); } // the page's Period is kept in this browser: leave none for the next suite
     if (results.some(r => !r)) { console.error(`${results.filter(r => !r).length} of ${results.length} failed`); process.exit(1); }
     console.log(`\nAll ${results.length} Hub Activity and Analytics computers checks passed`);
 })().catch(e => { console.error(e); process.exit(1); });

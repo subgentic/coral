@@ -116,7 +116,7 @@ const contrast = (a, b) => {
         })()`);
         assert.deepEqual(names.unnamed, [], 'every select in Settings has a name');
         for (const [id, nm] of Object.entries(names)) if (id !== 'unnamed') assert.ok(nm, `${id} has a name`);
-        assert.equal(names['cost-time-range'], 'Time range');
+        assert.equal(names['cost-time-range'], 'Period');
         assert.match(names['settings-theme'], /Theme/);
         console.log('   ✓ the 7 Settings selects and the Analytics time range are named');
 

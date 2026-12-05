@@ -131,6 +131,7 @@ type resEntry struct {
 	IdleMin  *int   `json:"idle_min"`  // nothing has run under the claim for this many minutes (#14079)
 	Stage    string `json:"stage"`     // #23727: a run sent to another machine that has not started yet: how far it got
 	StageMin *int   `json:"stage_min"` // and for how many minutes
+	Skipped  string `json:"skipped"`   // task #24441: why this waiter cannot be granted a slot now (away, or nothing it needs is free to it); "" when it can
 }
 
 type resView struct {
@@ -274,7 +275,11 @@ func printResource(v resView, me string) {
 		if strings.EqualFold(q.Agent, me) {
 			mine = "  <- you"
 		}
-		fmt.Printf("  %2d.     #%d %s%s%s\n", q.Place, q.ID, plainText(q.Agent), taskWords(q), mine)
+		skipped := ""
+		if q.Skipped != "" {
+			skipped = " [skipped: " + plainText(q.Skipped) + "]"
+		}
+		fmt.Printf("  %2d.     #%d %s%s%s%s\n", q.Place, q.ID, plainText(q.Agent), taskWords(q), skipped, mine)
 	}
 }
 

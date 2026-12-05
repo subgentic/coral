@@ -25,15 +25,15 @@ const BASE = require('./test_base').BASE;
    await ev(`(() => {const n=document.getElementById('team-board-name');n.value='folder-check';n.dispatchEvent(new Event('input',{bubbles:true}));return true;})()`);
    await setDir('/home/test/Coral/folder-check',true);
    let v=await inspect();
-   if(v.toggle||!v.line||v.text!=='Agents can run commands and change files in this folder.') failures.push(`${width}: suggested missing folder: ${JSON.stringify(v)}`);
+   if(v.toggle||v.line||v.text!=='') failures.push(`${width}: suggested missing folder: ${JSON.stringify(v)}`);
    await ev(`import((window.__coralStatic||'/static/')+'team_dialogs.js').then(m=>m.teamStepMove(-1))`);
    await setDir('/work/new-team',false);
    v=await inspect();
-   if(v.toggle||!v.line||!(await ev(`document.getElementById('launch-team-dir-new').textContent==='Coral creates this folder.'`))) failures.push(`${width}: typed new folder: ${JSON.stringify(v)}`);
+   if(v.toggle||v.line||!(await ev(`document.getElementById('launch-team-dir-new').textContent==='Coral creates this folder.'`))) failures.push(`${width}: typed new folder: ${JSON.stringify(v)}`);
    await ev(`import((window.__coralStatic||'/static/')+'team_dialogs.js').then(m=>m.teamStepMove(-1))`);
    await ev(`document.getElementById('launch-team-dir').scrollIntoView({block:'center'});true`);await shot(`team-new-folder-${width}`);
    await setDir('/work/existing',false); v=await inspect();
-   if(v.toggle||!v.line) failures.push(`${width}: existing folder: ${JSON.stringify(v)}`);
+   if(v.toggle||v.line) failures.push(`${width}: existing folder: ${JSON.stringify(v)}`);
   }
   assert.deepEqual(failures,[]);console.log('PASS suggested missing folder explains trust; typed new and existing folders say the same line, with no switch');
  } finally {await client.close();}

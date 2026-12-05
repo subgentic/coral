@@ -38,7 +38,7 @@ export function switchNavTab(tab, opts = {}) {
     // Clean up any active cost dashboard timer when leaving tokens tab
     stopCostDashboard();
     if (tab !== 'servers') importOnce('./servers_tab.js').then(m => m.leaveServersTab());
-    if (tab !== 'queue' && document.getElementById('queue-view')?.style.display === 'block') importOnce('./queue_tab.js').then(m => m.leaveQueueTab()); // the queue is read only while its tab is on screen (#16030)
+    state.stopQueue?.(tab); // the lazy Queue owns its leave-tab guard and polling (#24413)
     // The URL follows the tab (#3532): a tab the user chose is a history entry. Servers writes its
     // own (it can carry a server); the board tab names no board, so it keeps the URL.
     const TAB_ROUTE = { agents: 'agents', history: 'chats', automations: 'automations', tokens: 'analytics', docs: 'docs', skills: 'skills', queue: 'queue' };

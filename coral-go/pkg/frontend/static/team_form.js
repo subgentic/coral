@@ -54,7 +54,7 @@ export function trustTicked() {
 }
 
 /** The line under the folder choice: what an agent may do there, and (when the folder has its own settings and tools) what happens to them. */
-const trustLineText = () => 'Agents can run commands and change files in this folder.' + (_trustNote ? ' ' + _trustNote : '');
+const trustLineText = () => _trustNote || '';
 
 
 /** Ask the machine whether the suggested folder exists (a folder that is there already is not "made"). */
@@ -133,7 +133,7 @@ function mount(modal) {
             live: [{ id: 'launch-team-dir-new', describes: true }, { id: 'launch-team-dir-shared', describes: true }] },
         // One plain line (task #24302): choosing the folder is the trust; what an agent may do there. A folder with settings and tools of its own says what happens to them.
         { key: 'trustLine', type: 'custom', wide: true, label: ' ', render: slot => { const p = document.createElement('p'); p.id = 'launch-team-trust-line'; p.className = 'sv-help'; p.textContent = trustLineText(); slot.append(p); },
-            visibleWhen: () => { const p = document.getElementById('launch-team-trust-line'); if (p) p.textContent = trustLineText(); return !!document.getElementById('launch-team-dir')?.value.trim(); } },
+            visibleWhen: () => { const p = document.getElementById('launch-team-trust-line'); if (p) p.textContent = trustLineText(); return !!_trustNote && !!document.getElementById('launch-team-dir')?.value.trim(); } },
         { key: 'server', type: 'text', id: 'team-board-server', label: "Another computer's address", placeholder: 'e.g. http://remote-computer:8420' },
         { key: 'worktree', type: 'toggle', id: 'launch-team-worktree', label: 'Launch in a git worktree', default: false, help: 'The team works on its own branch in an isolated copy of the repository.' },
         { key: 'base', type: 'text', id: 'launch-team-base-branch', label: 'Base branch', placeholder: "the repo's current branch", visibleWhen: v => !!v.worktree },

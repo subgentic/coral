@@ -1,7 +1,7 @@
 /* The Analytics tab's efficiency views (Goal #77, the Operator's approved mock): "Tokens per commit" and "Task time" each have a Group by switch, All, Provider, Model, Thinking level, Team, Agent, Branch, Task.
  * All is the view the section always had (one team, over time: analytics_spend.js); every other grouping is the comparison across the teams on this computer: three cards (the most efficient group, the
  * average or the cheapest, the count), ranked bars with the average as a line, and a table. A group with fewer than `min_sample` commits or tasks is shown, hatched and tagged "few", and is never called the
- * most efficient. One read: GET /api/analytics/efficiency?metric=tokens_per_commit|task_time&group_by=<group>&range=24h|7d|30d (this computer's data). Everything is built with the DOM and textContent: names
+ * most efficient. One read: GET /api/analytics/efficiency?metric=tokens_per_commit|task_time&group_by=<group>&range=24h|7d|30d, or from and to for any other period (task #24395) (this computer's data). Everything is built with the DOM and textContent: names
  * are written by agents. Lazy: cost_dashboard.js imports it. */
 import { importOnce } from './import_once.js';
 import { browserLocal } from './safe_storage.js';
@@ -9,6 +9,7 @@ import { serverFetch, isCloud } from './server_base.js';
 
 const { dataTable, el } = await importOnce('./data_table.js'); // the shared table
 const { fmtTokens, fmtDur } = await importOnce('./analytics_spend.js'); // a figure as a person reads it
+const P = await importOnce('./analytics_period.js'); // the page bar's Period (task #24395)
 const { machineNow, machineLabel, machineOnline, MACHINE_EVENT } = await importOnce('./analytics_machine.js'); // which computer the comparison reads (#15730)
 
 const GROUPS = [['all', 'All'], ['provider', 'Provider'], ['model', 'Model'], ['thinking', 'Thinking level'], ['team', 'Team'], ['agent', 'Agent'], ['branch', 'Branch'], ['task', 'Task']];
@@ -19,14 +20,14 @@ const SECTIONS = {
 };
 const groupsOf = cfg => GROUPS.filter(g => !(cfg.metric === 'task_time' && g[0] === 'task') && !(isCloud() && g[0] === 'all')); // on Coral Hub's page All (the team's spend picker, one more route) is not offered: the comparison is the page // every task is a group of one: a task has no comparison to make with itself
 const state = {}; // view key -> { group, data, loading, error, seq }
-let range = '24h', lastTeam = '';
-const RANGE_WORDS = { '24h': 'in the last 24 hours', '7d': 'in the last 7 days', '30d': 'in the last 30 days' };
+let range = 'day', lastTeam = ''; // the period's name (P.periodSig): a change of it reads again
+const PRESET = { day: 'range=24h', week: 'range=7d', month: 'range=30d' }; // the route's own words; any other period is from and to
+const rangeWords = () => { const w = P.periodWindow(P.fromSig(range)); return w.custom ? `from ${w.label}` : `in the ${w.label.toLowerCase()}`; };
 
 const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const money = v => (num(v) == null ? '' : v > 0 && v < 0.01 ? '<$0.01' : `$${v >= 100 ? Math.round(v) : v.toFixed(2)}`);
 /** A cost per commit or task: under a cent is "<$0.01", a zero is $0.00 like every cost on the Analytics pages (#9540). */
 const costWords = (v, unit) => (num(v) == null ? '' : `${money(v)} per ${unit}`);
-const rangeOf = period => (period === 'week' ? '7d' : period === 'month' ? '30d' : '24h');
 const groupLabel = g => (GROUPS.find(x => x[0] === g) || [g, g])[1];
 
 function provVar(g) { const p = String(g.provider || '').toLowerCase(); return PROVIDER_VAR[p] ? `var(${PROVIDER_VAR[p]})` : 'var(--viz-other)'; }
@@ -77,8 +78,8 @@ async function read(cfg, group, signal) {
     const server = machineNow(); // the computer picked on a Hub-served dashboard (this one otherwise, #15730)
     if (!machineOnline(server)) throw new Error(`${machineLabel(server)} is offline, so its comparison cannot be read.`);
     if (isCloud() && server === 'local') throw new Error('Coral Hub has no computer of its own to read'); // never a same-origin read in cloud (#19591)
-    const team = document.getElementById('cost-team')?.value || '', tq = team ? `&team=${encodeURIComponent(team)}` : ''; // the page bar's Team select (#21111)
-    const r = server === 'local' ? await fetch(`/api/analytics/efficiency?metric=${cfg.metric}&group_by=${encodeURIComponent(group)}&range=${range}${tq}`, { signal }) : await serverFetch(server, `/api/analytics/efficiency?metric=${cfg.metric}&group_by=${encodeURIComponent(group)}&range=${range}${tq}`, { signal });
+    const team = document.getElementById('cost-team')?.value || '', tq = team ? `&team=${encodeURIComponent(team)}` : '', rq = P.rangeQuery((d, k) => PRESET[k] || null, P.fromSig(range)); // the page bar's Team select (#21111) and Period (task #24395)
+    const r = server === 'local' ? await fetch(`/api/analytics/efficiency?metric=${cfg.metric}&group_by=${encodeURIComponent(group)}&${rq}${tq}`, { signal }) : await serverFetch(server, `/api/analytics/efficiency?metric=${cfg.metric}&group_by=${encodeURIComponent(group)}&${rq}${tq}`, { signal });
     if (!r.ok) throw new Error(server === 'local' ? `Could not load the comparison (${r.status}).` : `${machineLabel(server)} would not give its comparison (${r.status}): it may be an older Coral that needs an update.`);
     const d = await r.json();
     if (!d || !Array.isArray(d.groups) || d.groups.some(g => !g || typeof g.label !== 'string')) throw new Error('Could not load the comparison: unexpected answer.');
@@ -95,7 +96,7 @@ function refresh(key) {
 
 /** The page refreshed (or the range changed): the comparison is read again for the open view. */
 export function syncEfficiency(period) {
-    const team = document.getElementById('cost-team')?.value || '', next = rangeOf(period), changed = next !== range || team !== lastTeam; range = next; lastTeam = team; // the Team select re-reads it too (#21111)
+    const team = document.getElementById('cost-team')?.value || '', next = period, changed = next !== range || team !== lastTeam; range = next; lastTeam = team; // the Team select re-reads it too (#21111)
     for (const key of Object.keys(SECTIONS)) { if (!build(key)) continue; const s = state[key]; if (changed) s.data = null; const sec = document.getElementById(SECTIONS[key].section); if (sec && !sec.hidden) refresh(key); }
 }
 document.addEventListener(MACHINE_EVENT, () => { for (const key of Object.keys(SECTIONS)) { const s = state[key]; if (!s) continue; s.data = null; const sec = document.getElementById(SECTIONS[key].section); if (sec && !sec.hidden) refresh(key); } }); // another computer was picked: the old numbers are not shown for it (#15730)
@@ -128,7 +129,7 @@ function drawTaskList(view, cfg, d, groups) {
         { key: 'tokens', label: 'Tokens', numeric: true, cell: g => (num(g.tokens) == null ? '—' : fmtTokens(g.tokens)) },
         { key: 'cost', label: 'Cost per commit', numeric: true, cell: g => (num(g.cost_usd_per_unit) == null ? '—' : money(g.cost_usd_per_unit)) },
     ];
-    view.append(dataTable({ label: 'Tokens per commit by task', fold: 'labeled', rows, rowKey: g => g.key || g.label, columns }).el);
+    view.append(dataTable({ rowModes: 'numeric', label: 'Tokens per commit by task', fold: 'labeled', rows, rowKey: g => g.key || g.label, columns }).el);
 }
 
 function draw(key) {
@@ -140,8 +141,8 @@ function draw(key) {
     const isFewG = g => g.low_sample === true || g.n < min; // the endpoint says it (low_sample); older answers: under the minimum
     if (!groups.length) {
         const used = d.usage && num(d.usage.sessions) > 0; // sessions spent tokens in the range: Coral cannot tell that no commit was made, only that none was recorded (#14095)
-        if (cfg.metric === 'tokens_per_commit' && used) view.append(el('p', 'goals-note', `No ${cfg.units} recorded from these sessions ${RANGE_WORDS[range] || 'in this time range'}. Coral counts commits made in each session’s own folder and in the worktrees it made; commits made anywhere else are not counted.`));
-        else view.append(el('p', 'goals-note', `No ${cfg.units} ${RANGE_WORDS[range] || 'in this time range'}: ${range === '30d' ? 'nothing to compare yet' : 'pick a longer range above'}.`));
+        if (cfg.metric === 'tokens_per_commit' && used) view.append(el('p', 'goals-note', `No ${cfg.units} recorded from these sessions ${rangeWords()}. Coral counts commits made in each session’s own folder and in the worktrees it made; commits made anywhere else are not counted.`));
+        else view.append(el('p', 'goals-note', `No ${cfg.units} ${rangeWords()}: ${range === 'quarter' || range.startsWith('custom') ? 'nothing to compare yet' : 'pick a longer range above'}.`));
         return;
     }
     if (s.group === 'task') { drawTaskList(view, cfg, d, groups); return; }
@@ -193,5 +194,5 @@ function draw(key) {
             : { key: 'tokens', label: 'Tokens', numeric: true, cell: g => (num(g.tokens) == null ? '—' : fmtTokens(g.tokens)) },
         { key: 'cost', label: cfg.metric === 'task_time' ? 'Cost per task' : 'Cost per commit', numeric: true, cell: g => (num(g.cost_usd_per_unit) == null ? '—' : money(g.cost_usd_per_unit)) },
     ];
-    view.append(dataTable({ label: `${cfg.metric === 'task_time' ? 'Task time' : 'Tokens per commit'} by ${groupLabel(s.group).toLowerCase()}`, fold: 'labeled', rows: [...order, ...empty], rowKey: g => g.key || g.label, columns }).el);
+    view.append(dataTable({ rowModes: 'numeric', label: `${cfg.metric === 'task_time' ? 'Task time' : 'Tokens per commit'} by ${groupLabel(s.group).toLowerCase()}`, fold: 'labeled', rows: [...order, ...empty], rowKey: g => g.key || g.label, columns }).el);
 }

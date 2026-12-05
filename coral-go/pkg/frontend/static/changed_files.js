@@ -28,8 +28,8 @@ let _actionsOpenFor = ''; // the path whose row has its Copy, Preview and Edit o
 const moreButton = (path, name) => { const label = `More for ${name}`; return `<button type="button" class="btn btn-quiet btn-icon btn-xs file-more-btn ic-more" data-on-click="file-more" data-path="${escapeAttr(path)}" aria-expanded="${escapeAttr(String(_actionsOpenFor === path))}" aria-label="${escapeAttr(label)}" title="More"></button>`; }; // the three dots are drawn in CSS (.ic-more): no icon font name to subset
 /** A file row's Share as artifact button (#10269): it names its file, as the row's other buttons do. */
 const iconButton = (on, icon, title, label, path, extra = '') => `<button class="btn btn-quiet btn-icon btn-xs file-action-btn" ${on} data-path="${escapeAttr(path)}" ${extra} title="${escapeAttr(title)}" aria-label="${escapeAttr(label)}"><span class="material-icons" aria-hidden="true">${icon}</span></button>`;
-const shareButton = (path, name) => iconButton('data-on-click="file-share"', 'link', 'Share as artifact', `Share ${name} as an artifact`, path);
-const downloadButton = (path, name) => iconButton('data-on-click="file-download"', 'download', 'Download', `Download ${name}`, path); // #17632
+// One Share button with a menu (task #24429, as the preview's, #24297): Share as artifact (#10269) and under a line Download (#17632). The menu is preview_file_share.js's, loaded on the first press.
+const shareButton = (path, name) => { const label = `Share ${name}`; return `<button class="btn btn-quiet btn-icon btn-xs file-action-btn" data-on-click="file-share" data-path="${escapeAttr(path)}" title="Share" aria-label="${escapeAttr(label)}" aria-haspopup="menu" aria-expanded="false" aria-controls="file-row-share-menu"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 10V2.5M5.5 5 8 2.5 10.5 5M4 7.5V13h8V7.5"/></svg></button>`; };
 /* ── Starred files (persisted in localStorage per session) ── */
 
 // The signed-in account's (local_store.js, #3681), stored with when they were last changed, so an
@@ -95,7 +95,7 @@ function renderStarredFiles() {
             const copyBtn = iconButton('data-on-click="file-copy"', 'content_copy', 'Copy path', copyLabel, filepath);
             const previewBtn = iconButton('data-on-click="file-preview"', 'visibility', 'Preview', previewLabel, filepath);
             const editBtn = iconButton('data-on-click="file-edit"', 'edit', 'Edit', editLabel, filepath);
-            const shareBtn = downloadButton(filepath, name) + shareButton(filepath, name);
+            const shareBtn = shareButton(filepath, name);
             return `<div class="file-item file-starred${escapeAttr(_actionsOpenFor === filepath ? ' actions-open' : '')}" data-on-click="file-open" role="button" tabindex="0" data-key-click data-path="${escapeAttr(filepath)}">
                 ${starBtn}
                 <div class="file-path-wrap">
@@ -604,7 +604,7 @@ document.addEventListener('keydown', e => {
         const copyBtn = iconButton('data-on-click="file-copy"', 'content_copy', 'Copy path', copyLabel, f.filepath);
         const previewBtn = iconButton('data-on-click="file-preview"', 'visibility', 'Preview', previewLabel, f.filepath, plain ? '' : 'data-diff="1"');
         const editBtn = iconButton('data-on-click="file-edit"', 'edit', 'Edit', editLabel, f.filepath, plain ? '' : 'data-diff="1"');
-        const shareBtn = downloadButton(f.filepath, rowName) + shareButton(f.filepath, rowName);
+        const shareBtn = shareButton(f.filepath, rowName);
         const open = !plain && _expandedFiles.has(f.filepath);
         const expandTitle = `${open ? 'Hide' : 'Show'} the changes`, expandLabel = `${expandTitle} in ${rowName}`;
         const expandBtn = plain ? '' : `<button type="button" class="btn btn-quiet btn-icon btn-xs file-expand-btn" data-on-click="file-expand" data-path="${escapeAttr(f.filepath)}" aria-expanded="${escapeAttr(String(open))}" aria-controls="file-diff-${Number(i)}" title="${escapeAttr(expandTitle)}" aria-label="${escapeAttr(expandLabel)}"><span class="material-icons" aria-hidden="true">${open ? 'keyboard_arrow_up' : 'keyboard_arrow_down'}</span></button>`;
@@ -660,8 +660,7 @@ registerActions({
     'file-more': (el, event) => { event.stopPropagation(); const p = pathOf(el); if (!p) return; _actionsOpenFor = _actionsOpenFor === p ? '' : p; const row = el.closest('.file-item'); if (row) row.classList.toggle('actions-open', _actionsOpenFor === p); el.setAttribute('aria-expanded', String(_actionsOpenFor === p)); },
     'file-copy': (el, event) => { event.stopPropagation(); const p = pathOf(el); if (p) copyFilePath(p); },
     'file-preview': (el, event) => { event.stopPropagation(); const p = pathOf(el); if (p) openFilePreview(p, ...diffOpts(el)); },
-    'file-download': async (el, event) => { event.stopPropagation(); const p = pathOf(el); if (p) (await importOnce('./file_download.js')).downloadFile(p); },
-    'file-share': async (el, event) => { event.stopPropagation(); const p = pathOf(el); if (p) (await importOnce('./share_file.js')).shareFileAsArtifact(p); },
+    'file-share': async (el, event) => { event.stopPropagation(); const p = pathOf(el); if (p) (await importOnce('./preview_file_share.js')).toggleRowShareMenu(el, p); },
     'file-edit': (el, event) => { event.stopPropagation(); const p = pathOf(el); if (p) openFileEdit(p, ...diffOpts(el)); },
     // On mousedown, as before: the @-mention list closes on the input's blur, which a click comes after.
     // Only a mode this list offers.

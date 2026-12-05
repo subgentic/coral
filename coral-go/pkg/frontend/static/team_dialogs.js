@@ -140,8 +140,10 @@ let _teamStepPressed = false; // Next was pressed with step 1 wrong: only then d
 let _membersPressed = false; // the same for step 2: Next was pressed with no Orchestrator
 
 /** Why Launch team is off on the last step, in words and with the fix: a member's CLI that is missing or cannot run holds it (launch_dialog.js _syncTeamBlock), and that member's own warning is on the Members page, which this step does not show (#9945). tmux's line is above the buttons already. */
+// The blocker the line names: a member's CLI first, and the Setup check (launch_where.js, whose first span is its own "N to fix" chip, not a CLI's words) only when no CLI holds Launch. Document order is not the rule (task #24435): the check draws when its folder reads land, which can be before or after the CLI's warning, and the line must not change with that.
+const _firstLaunchBlocker = () => document.querySelector('#launch-step-team [data-blocks-launch]:not(#team-tmux-slot):not([data-where-blocks])') || document.querySelector('#launch-step-team [data-blocks-launch]:not(#team-tmux-slot)');
 function _launchBlockReason() {
-    const blocker = document.querySelector('#launch-step-team [data-blocks-launch]:not(#team-tmux-slot)');
+    const blocker = _firstLaunchBlocker();
     if (!blocker) return '';
     const what = (blocker.querySelector('span')?.textContent || '').trim().replace(/\.$/, '') || 'An agent CLI is missing';
     return /not found$/.test(what) ? `${what}: install it or set its path in Settings` : `${what}: set the right path in Settings`;
@@ -183,7 +185,7 @@ function _syncTeamGate() {
     const put = hasButton => { const same = document.createElement('div'); same.append(line.cloneNode(true)); if (!hasButton && same.innerHTML === recap.innerHTML) return; recap.replaceChildren(line); };
     if (reason) {
         line.append(reason);
-        const blocked = step === 'start' ? (document.querySelector('#launch-step-team [data-blocks-launch]:not(#team-tmux-slot)')?.textContent || '').trim().match(/^(claude|codex|agy|antigravity|gemini|pi)\b/i) : null; // a member's CLI blocks Launch team: the fix is one tap away, on this line (#10013)
+        const blocked = step === 'start' ? (_firstLaunchBlocker()?.textContent || '').trim().match(/^(claude|codex|agy|antigravity|gemini|pi)\b/i) : null; // a member's CLI blocks Launch team: the fix is one tap away, on this line (#10013)
         const setPath = blocked && cliPathButton(blocked[1].toLowerCase(), () => document.querySelectorAll('#launch-step-team [data-blocks-launch]:not(#team-tmux-slot) button:not(.cli-set-path)').forEach(b => b.click()), () => !!document.querySelector('#launch-step-team [data-blocks-launch]:not(#team-tmux-slot)')); // when Settings closes: every blocked member's own Check again (a team has one warning per member), again while it is still blocked
         if (setPath) line.append(' ', setPath);
         put(!!setPath);
@@ -449,15 +451,17 @@ async function _checkTeamGitDir() {
     const dirInput = document.getElementById("launch-team-dir");
     const dir = dirInput ? dirInput.value.trim() : '';
     if (!dir || !teamForm()) return;
+    const stillHere = () => server === _effectiveServer(launch.server) && (document.getElementById("launch-team-dir")?.value || '').trim() === dir; // the folder and computer this answer was asked for are still the ones in the dialog
     try {
         const resp = await serverFetch(server, `/api/filesystem/is-git?path=${encodeURIComponent(dir)}`);
         const data = await resp.json();
         if (server !== _effectiveServer(launch.server)) return;
+        if (!stillHere()) return; // the folder changed while the server answered: the answer for the one typed since is on its way, and this older one must not overwrite it (task #24455: a slow answer for the first folder turned the worktree option on for a folder that is no repository)
         showTeamWorktree(!!data.is_git);
         // Base Branch starts as the repo's own current branch (the answer's `branch`), not a guess ("main" in a repo that has master, #6707), until the person types one.
         const base = document.getElementById('launch-team-base-branch');
         if (base && data.is_git && typeof data.branch === 'string' && data.branch && base.dataset.edited !== '1') base.value = data.branch;
-    } catch { showTeamWorktree(false); }
+    } catch { if (stillHere()) showTeamWorktree(false); } // an older request that fails late must not hide the option of the folder typed since
 }
 
 /** The target server's board names and labels, to say before launching that one exists (#3536). */

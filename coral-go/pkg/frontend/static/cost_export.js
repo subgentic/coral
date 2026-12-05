@@ -6,7 +6,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 
 export const EXPORT_TASK_HEAD = ['Task', 'Task ID', 'Team', 'Status', 'Agent', 'Started', 'Finished', 'Cost (USD)', 'New input tokens', 'Output tokens', 'Cache read tokens', 'Cache write tokens'];
 export const EXPORT_GOAL_HEAD = ['Goal', 'Goal ID', 'Tasks', 'Cost (USD)', 'New input tokens', 'Output tokens', 'Cache read tokens', 'Cache write tokens'];
-const RANGE_WORDS = { hour: 'last hour', day: 'last 24 hours', week: 'last 7 days', month: 'last 30 days' };
+const RANGE_WORDS = { hour: 'last hour', day: 'last 24 hours', week: 'last 7 days', fortnight: 'last 14 days', month: 'last 30 days', quarter: 'last 90 days' };
 
 /** One text cell: quoted when it has a comma, quote or line break, and a leading = + - @ tab or return made a text with an apostrophe in front. */
 export function csvText(v) {
@@ -47,7 +47,7 @@ export function download(name, text) {
 }
 
 /** The chooser (by task or by goal, with the range and team said) and the download. model(by) is { csv } for the page's rows now. */
-export function openExportDialog({ period, team, model }) {
+export function openExportDialog({ period, words, team, model }) {
     document.getElementById('cost-export-modal')?.remove();
     const opener = document.activeElement;
     const overlay = el('div', 'modal'); overlay.id = 'cost-export-modal';
@@ -59,8 +59,8 @@ export function openExportDialog({ period, team, model }) {
         l.append(r, document.createTextNode(label)); return l;
     };
     radios.append(choice('task', 'By task', true), choice('goal', 'By goal', false));
-    const range = RANGE_WORDS[period] || RANGE_WORDS.day;
-    const note = el('p', 'cost-export-note', team ? `The range above (${range}) and team ${team}: that team's tasks.` : `The range above: the ${range}. Totals match this page.`);
+    const range = words || RANGE_WORDS[period] || RANGE_WORDS.day; // words: a Custom range ("Nov 3 to Dec 4", task #24395)
+    const note = el('p', 'cost-export-note', team ? `The range above (${range}) and team ${team}: that team's tasks.` : `The range above: ${words ? '' : 'the '}${range}. Totals match this page.`);
     const actions = el('div', 'modal-actions');
     const cancel = el('button', 'btn', 'Cancel'); cancel.type = 'button';
     const go = el('button', 'btn btn-primary', 'Download CSV'); go.type = 'button';
@@ -77,4 +77,40 @@ export function openExportDialog({ period, team, model }) {
     closeOnBackdropAndEscape(overlay, close);
     document.body.appendChild(overlay);
     go.focus();
+}
+
+/** One table as CSV lines (task #24395): its header and its rows as the table holds them (every column, the ones a narrow screen hides too), never a Details button's word. */
+export function tableLines(t) {
+    const cols = t.head.map((h, i) => i).filter(i => t.head[i] && t.head[i] !== 'Details' && t.head[i].trim());
+    return [cols.map(i => csvText(t.head[i])).join(','), ...t.rows.map(r => cols.map(i => (typeof r[i] === 'number' ? csvNumber(r[i]) : csvText(r[i]))).join(','))];
+}
+/** A cell's text as it is read out: an avatar's initial and an icon's name (aria-hidden) are not written. */
+function cellText(td) {
+    const copy = td.cloneNode(true);
+    for (const n of copy.querySelectorAll('[aria-hidden="true"], .sr-only')) n.remove();
+    return (copy.textContent || '').replace(/\s+/g, ' ').trim();
+}
+/** A shared table's rows for Export CSV, read from the table as drawn: every column has its cell in each row (a narrow screen only hides some), named by its label; a column no row uses is left out. */
+export function tableOf(box) {
+    const table = box.querySelector('table'), rows = [...(table ? table.querySelectorAll('tbody > tr.dt-row') : [])];
+    const cells = tr => [...tr.querySelectorAll(':scope > td.dt-td')].filter(td => !td.classList.contains('dt-col-unused'));
+    const head = rows.length ? cells(rows[0]).map(td => td.dataset.label || '') : [];
+    return { label: table ? table.getAttribute('aria-label') || '' : '', head, rows: rows.map(tr => cells(tr).map(cellText)) };
+}
+/** The CSV of a view's tables: one table is the file; several are one after another, each under its name, with a blank line between. */
+export function viewCsv(tables) {
+    if (tables.length === 1) return tableLines(tables[0]).join('\r\n') + '\r\n';
+    return tables.map(t => [csvText(t.label || ''), ...tableLines(t)].join('\r\n')).join('\r\n\r\n') + '\r\n';
+}
+/** Export CSV on a view other than the Overview (task #24395): the tables the view shows now, for the page's range and team, downloaded at once. A view with no table says so on the page's status line. */
+export function exportViewCsv({ view, title, period, team }) {
+    const page = document.getElementById('cost-dashboard-view');
+    const tables = [...(page ? page.querySelectorAll('.dt-box, [data-csv]') : [])].filter(b => b.getClientRects().length && (b.classList.contains('dt-box') || typeof b.csvTable === 'function') && !b.parentElement.closest('[data-csv]')).map(b => (b.classList.contains('dt-box') ? tableOf(b) : b.csvTable())).filter(t => t.rows.length); // a chart marked data-csv is its rows; a table inside it is not written twice
+    const status = document.getElementById('cost-status');
+    if (!tables.length) { if (status) status.textContent = `${title} has no table to export in this range.`; return false; }
+    const day = exportName('x', period, '').slice(-14, -4); // the day, as the Overview's file names it
+    const slug = String(view).replace(/[^A-Za-z0-9._-]/g, '_');
+    download(`coral-${slug}-${period || 'day'}${team ? '-' + team.replace(/[^A-Za-z0-9._-]/g, '_') : ''}-${day}.csv`, viewCsv(tables));
+    if (status) status.textContent = `${title} exported as CSV.`;
+    return true;
 }

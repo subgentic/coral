@@ -231,7 +231,7 @@ function recentTable(rows, narrowed) {
     return { title: 'Recent runs', noun: ['run', 'runs'], rows,
         empty: info.loaded ? { line: narrowed ? 'No run matches the search and filters.' : 'Nothing has run yet.', hint: narrowed ? '' : 'Every run of a job or workflow shows here, newest first. A dot marks one you have not opened.', ...(narrowed ? {} : firstRun()) } : (info.failed ? { line: 'Could not read the runs.', hint: narrowed ? 'The runs of an earlier search are not shown as this one\'s results.' : '', retry: { action: 'automations-runs-retry', label: 'Try again' } } : { line: 'Loading runs…', hint: '' }),
         signature: JSON.stringify([!!firstRun().cards, info.total, info.hasMore, info.loading, info.loaded, info.failed, info.failedMore, info.stale, rows.map(i => [i.key, i.run.status, AR.isUnread(i), i.name, AR.resultWords(i.run).full])]),
-        node: () => DT.dataTable({
+        node: () => DT.dataTable({ rowModes: { kind: 'item', file: 'code', kindLabel: 'Automation' },
             label: `Recent runs, ${info.loaded ? info.total : rows.length}`, rows, oneLine: true, resize: true, rowKey: i => i.key, rowName: i => `${i.name}, ${AR.resultWords(i.run).full}${AR.isUnread(i) ? ', not opened' : ''}`, state: stateOf('recent'), open: openRun,
             columns: [ // one line a row (Goal #79): a narrow list drops Kind (under 52 rem: the run's name is at least 24 characters, #9856), then When it started and How long it took (dropAt, #8931): the name and the result stay, the name whole
                 { key: 'name', label: 'Run', primary: true, width: 'grow', cell: i => {
@@ -253,7 +253,7 @@ function attentionTable(key, rows, narrowed) {
     return { title: f.label, noun: f.noun, rows,
         empty: { line: narrowed ? `No ${f.noun[0]} matches the search.` : failed ? 'Nothing has failed.' : 'Nothing is running.', hint: narrowed ? '' : failed ? 'A job or workflow whose last run failed shows here.' : 'A job or workflow with a run going shows here.', ...(narrowed ? {} : firstRun()) },
         signature: JSON.stringify([!!firstRun().cards, rows.map(i => [i.kind, i.id, i.name, i.run && i.run.status, i.run && i.run.id, i.kind === 'job' ? nextOf(i.job) : ''])]),
-        node: () => DT.dataTable({
+        node: () => DT.dataTable({ rowModes: { kind: 'item', file: 'code', kindLabel: 'Automation' },
             label: `${f.label}, ${rows.length}`, rows, oneLine: true, resize: true, rowKey: itemKey, rowName: i => i.name, state: stateOf(key), open: openItem,
             columns: [ // one line a row (Goal #79): what it is goes to the name's tooltip, and a narrow list drops Schedule, then Kind, then Next (dropAt, #8931)
                 { key: 'name', label: 'Name', primary: true, width: 'grow', sort: true, sortValue: i => i.name, cell: i => nameButton(i, whatWords(i)) },
@@ -279,7 +279,7 @@ function folderTable(key) {
         empty: { line: narrowed ? `No ${f.noun[0]} matches the search and filters.` : `No ${f.noun[1]} yet.`, hint: narrowed ? '' : key === 'jobs' ? 'New job schedules one.' : 'Build with agent starts an agent that builds one with you; New workflow opens an empty form. A workflow runs when you press Run, when a job schedules it, or through the API.', ...(narrowed ? {} : firstRun()) } };
     if (key === 'jobs') {
         return { ...base, signature: JSON.stringify([_gone, !!firstRun().cards, rows.map(i => [i.job, lastWords(i.run), nextOf(i.job), runsWords(i)])]),
-            node: () => DT.dataTable({
+            node: () => DT.dataTable({ rowModes: { kind: 'item', file: 'code', kindLabel: 'Automation' },
                 label: `Jobs, ${rows.length}`, rows, oneLine: true, resize: true, wrapNames: true, rowKey: i => i.id, rowName: i => i.name, state: stateOf(key), open: i => openRow(key, i),
                 columns: [ // one line a row (Goal #79): what the job runs is the name's tooltip and its page's; a narrow list drops Schedule, then Next (dropAt, #8931)
                     { key: 'job', label: 'Job', primary: true, width: 'grow', sort: true, sortValue: i => i.name, cell: i => nameButton(i, runsWords(i)) },
@@ -294,7 +294,7 @@ function folderTable(key) {
             }).el };
     }
     return { ...base, signature: JSON.stringify([!!firstRun().cards, rows.map(i => [i.wf, i.usedBy, workflowResult(i)])]),
-        node: () => DT.dataTable({
+        node: () => DT.dataTable({ rowModes: { kind: 'item', file: 'code', kindLabel: 'Automation' },
             label: `Workflows, ${rows.length}`, rows, oneLine: true, resize: true, wrapNames: true, rowKey: i => i.id, rowName: i => i.name, state: stateOf(key), open: i => openRow(key, i),
             columns: [ // one line a row (Goal #79): the description is the name's tooltip and the page's; a narrow list drops Steps, then Used by (dropAt, #8931)
                 { key: 'workflow', label: 'Workflow', primary: true, width: 'grow', sort: true, sortValue: i => i.name, cell: i => nameButton(i, i.does) },

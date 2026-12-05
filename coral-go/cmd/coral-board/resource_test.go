@@ -467,3 +467,13 @@ func TestResourceReleaseOfAQueuedPlaceSaysItWasCancelled(t *testing.T) {
 		t.Fatalf("a held slot is released as before: exited=%v out=%q", exited, out)
 	}
 }
+
+// task #24441: the list says why a waiter is skipped, and says nothing of one that is not.
+func TestTheListShowsWhyAWaiterIsSkipped(t *testing.T) {
+	out := captureStdout(t, func() {
+		printResource(resView{Name: "cdp-pool", Slots: 2, Members: []string{"mac-heavy"}, Queue: []resEntry{{ID: 5, Agent: "Needy", Place: 1, Skipped: "cannot take a slot: mac-heavy lacks os=linux"}, {ID: 6, Agent: "Fine", Place: 1}}}, "Me")
+	})
+	if !strings.Contains(out, "Needy [skipped: cannot take a slot: mac-heavy lacks os=linux]") || strings.Contains(strings.Split(out, "Fine")[1], "skipped") {
+		t.Fatalf("the list: %q", out)
+	}
+}

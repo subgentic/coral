@@ -70,6 +70,7 @@ type entryView struct {
 	Where     string `json:"where,omitempty"`     // here or remote, of the resource that was granted (the member's for a pool): what heavy run decides by (#14354)
 	Stage     string `json:"stage,omitempty"`     // #23727: a run sent to another machine that has not started its command yet: how far it got
 	StageMin  *int   `json:"stage_min,omitempty"` // and for how many minutes
+	Skipped   string `json:"skipped,omitempty"`   // task #24441: why this waiter cannot be granted a slot now (away, or nothing it needs is free to it)
 }
 
 type resourceView struct {
@@ -94,7 +95,7 @@ type resourceView struct {
 }
 
 func viewEntry(e resourcequeue.Entry, place int) entryView {
-	v := entryView{ID: e.ID, Agent: e.Agent, Task: e.Task, Project: e.Project, Priority: e.Priority, Note: e.Note, Enqueued: e.Enqueued.UTC().Format(time.RFC3339), Member: e.Member, Pinned: e.Pin > 0, Place: place}
+	v := entryView{ID: e.ID, Agent: e.Agent, Task: e.Task, Project: e.Project, Priority: e.Priority, Note: e.Note, Enqueued: e.Enqueued.UTC().Format(time.RFC3339), Member: e.Member, Pinned: e.Pin > 0, Place: place, Skipped: e.Skipped}
 	if !e.Granted.IsZero() {
 		v.Granted = e.Granted.UTC().Format(time.RFC3339)
 		v.Lease = e.Lease.UTC().Format(time.RFC3339)
@@ -115,8 +116,8 @@ func viewStatus(st resourcequeue.Status) resourceView {
 	for _, e := range st.Holders {
 		v.Holders = append(v.Holders, viewEntry(e, 0))
 	}
-	for i, e := range st.Queue {
-		v.Queue = append(v.Queue, viewEntry(e, i+1))
+	for _, e := range st.Queue {
+		v.Queue = append(v.Queue, viewEntry(e, e.Place)) // the place in the one line (task #24441), not the row's index
 	}
 	return v
 }

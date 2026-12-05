@@ -40,6 +40,7 @@ const answer = (group, reviews) => {
                 if (p === '/api/board/projects') return ok([{ board_id: 'coral-go-team', board_label: 'coral-go-team' }]);
                 return R(u, o); };
             return true; })()`);
+        await ev(`localStorage.removeItem('coral-analytics-period'); true`); // the page bar starts at Last 24 hours (task #24395)
         await ev(`window.switchNavTab('tokens'); true`);
         await waitFor(`document.querySelectorAll('#cost-nav-list .row-btn').length >= 4`, 'the list of views', 10000);
 
@@ -54,9 +55,9 @@ const answer = (group, reviews) => {
             await ev(`window.__reqs.length = 0; window.__empty = false; true`);
             await open('tasks'); await waitFor(`document.querySelectorAll('#cost-tasks .atab-tname').length >= 2`, 'Tasks drawn ' + at, 10000);
 
-            await run(`${at}: the read is a 14-day, by-agent read and the total is its total`, async () => {
+            await run(`${at}: the read is the page bar's period (Last 24 hours at first, task #24395), by agent, and the total is its total`, async () => {
                 const reqs = await ev(`window.__reqs`);
-                assert.ok(reqs.includes('/api/analytics/tasks?range=14d&group_by=agent'), JSON.stringify(reqs));
+                assert.ok(reqs.includes('/api/analytics/tasks?range=24h&group_by=agent'), JSON.stringify(reqs));
                 const want = answer('agent', false).total.completed;
                 const kpi = await ev(`(document.querySelector('#cost-tasks .atab-kpi') || {}).textContent || ''`);
                 assert.ok(kpi.includes(String(want)), `the first KPI says ${want}: ${kpi}`);
@@ -96,10 +97,10 @@ const answer = (group, reviews) => {
             await size(1440);
             await ev(`window.__empty = true; true`);
             await ev(`window.switchNavTab('tokens'); true`); await open('overview'); await open('tasks');
-            await ev(`(() => { const s = [...document.querySelectorAll('#cost-tasks select')].find(x => [...x.options].some(o => o.value === '90d')); s.value = '90d'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+            await ev(`(() => { const s = document.getElementById('cost-time-range'); s.value = 'quarter'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`); // the page bar's Period (task #24395): the tab has none of its own
             await waitFor(`/No task was completed/.test(document.querySelector('#cost-tasks').textContent)`, 'the empty line', 8000);
             assert.equal(await ev(`document.querySelectorAll('#cost-tasks svg .atab-line').length`), 0);
         });
-    } finally { await client.close(); }
+    } finally { await ev(`localStorage.removeItem('coral-analytics-period'); true`).catch(() => {}); await client.close(); } // the page's Period is kept in this browser: leave none for the next suite
     const bad = results.filter(r => r[1]); console.log(`${results.length - bad.length}/${results.length} scenarios pass`); if (bad.length) { console.error('FAIL: ' + bad.map(r => r[0]).join('; ')); process.exit(1); }
 })().catch(e => { console.error(e); process.exit(1); });

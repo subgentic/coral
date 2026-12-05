@@ -1,15 +1,18 @@
 /* The Agents page with no provider (task #24070, the Operator's approved mock v4): when this computer has none of Claude Code, Codex or Antigravity, the page's New agent / New team / New goal cards
  * give way to one panel, "Install a Supported Provider": a row per provider that opens its own install steps (the command with Copy, the sign-in line and the provider's own install page), Check again,
  * and More providers (Settings > Providers). It asks the server whether each is installed (provider_detect.js, as the first-team card does), again when the window gets the focus back, and the cards come back
- * once one is installed. A provider that is installed but signed out cannot run either (task #24408, beta walk #24155 M3): when every installed one says it is signed out, the panel is "Sign In to a Provider",
+ * once one is installed. A provider that is installed but signed out cannot run either (task #24408, beta walk #24155 M3): when every installed one says it is signed out, the panel is "Sign in to a provider",
  * with the Providers page's own notice for each (Not signed in, Sign in to <name>, Check again), and the cards come back once one says it is signed in.
+ * While either panel shows, the sidebar's New team and More (and its rail's +, and the phone's New) open the panel in place of a wizard that cannot launch, and the empty agent list says why (task #24420).
  * Lazy: home_goal.js loads it with the teams read when the welcome page or the phone's Agents page shows its cards; agent_list_empty.js puts the panel back after the phone's list is redrawn. */
 import { isCloud, LOCAL_SERVER } from './server_base.js';
 import { importOnce } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
 import { copyText } from './utils.js';
+import { redrawLiveList } from './list_hooks.js';
 const { check } = await importOnce('./provider_detect.js'); // through importOnce: a failed load can be tried again
-const NAMES = { claude: 'Claude Code', codex: 'Codex' }; // the Providers page's names for the CLIs that say whether they are signed in
+const NAMES = { claude: 'Claude Code', codex: 'Codex' };
+const LAUNCHERS = '.sidebar [data-on-click="m-show-launch-modal-then-select-launch-type"], .sidebar [data-on-click="launch-chooser-show"], .sidebar [data-on-click="launch-show"], #phone-fab'; // the sidebar's New team, More and rail +, the phone's New // the Providers page's names for the CLIs that say whether they are signed in
 
 // The approved mock's rows, in its order: type, name, program, install command and page (a server's own answer wins for both: it is right for the server's OS).
 const ROWS = [
@@ -26,7 +29,7 @@ const button = (text, cls, run) => { const b = el('button', cls, text); b.type =
 /** Ask (once a page, or again with recheck) and draw: the panel in place of the cards when nothing is installed, the cards when something is. This computer's own Coral only: through a Hub the page is about other computers. */
 export function syncInstallPanel(recheck = false) {
     if (isCloud()) return Promise.resolve();
-    if (!wired) { wired = true; window.addEventListener('focus', () => { if (got?.kind === 'none' || got?.kind === 'signin') syncInstallPanel(true); }); } // installed in a terminal: seen on coming back
+    if (!wired) { wired = true; window.addEventListener('focus', () => { if (got?.kind === 'none' || got?.kind === 'signin') syncInstallPanel(true); }); /* installed in a terminal: seen on coming back */ window.addEventListener('click', toPanel, true); }
     if (got && !recheck) { place(); return Promise.resolve(); }
     asking ||= installed(recheck).then(async d => { got = d; if (d.kind !== 'some') await loadStyles('agents_install.css'); place(); }).finally(() => { asking = null; });
     return asking;
@@ -49,10 +52,19 @@ async function installed(recheck) {
     return { kind: 'none', commands, urls };
 }
 
+/** A launcher clicked while nothing can run (task #24420): the Agents page with the panel, its title focused, in place of the wizard. On the window's capture, so it comes before the page's click handlers. */
+function toPanel(e) {
+    if (!document.body.classList.contains('no-provider') || !e.target.closest?.(LAUNCHERS)) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    window.switchNavTab?.('agents');
+    importOnce('./app_navigation.js').then(m => { m.showHome(); place(); const t = host?.querySelector('h2'); if (!t) return; t.tabIndex = -1; t.scrollIntoView({ block: 'nearest' }); t.focus(); }).catch(() => {});
+}
+
 /** The panel where the cards are: the welcome page (wide windows) and the phone's Agents page, which a redraw of its list builds again. */
 export function place() {
     const kind = got?.kind === 'none' || got?.kind === 'signin' ? got.kind + (got.types ? ':' + got.types.join() : '') : '', none = !!kind;
     document.body.classList.toggle('no-provider', none);
+    const why = none ? got.kind : ''; if ((document.body.dataset.noProvider || '') !== why) { if (why) document.body.dataset.noProvider = why; else delete document.body.dataset.noProvider; redrawLiveList(); } // the empty list's line says why (agent_list_empty.js)
     if (!none) { host?.remove(); host = null; hostKind = ''; return; }
     if (host && hostKind !== kind) { host.remove(); host = null; }
     host ||= got.kind === 'signin' ? signinPanel(got.types) : panel(); hostKind = kind;
@@ -89,7 +101,7 @@ async function signinRows(list, types) {
 function signinPanel(types) {
     const box = el('section', 'agents-install agents-signin'); box.setAttribute('aria-labelledby', 'agents-install-title');
     const icon = el('span', 'agents-install-icon material-icons', 'login'); icon.setAttribute('aria-hidden', 'true');
-    const copy = el('div', 'agents-install-copy'), title = el('h2', '', 'Sign In to a Provider'); title.id = 'agents-install-title';
+    const copy = el('div', 'agents-install-copy'), title = el('h2', '', 'Sign in to a provider'); title.id = 'agents-install-title';
     const list = el('div', 'agents-install-list');
     signinRows(list, types).catch(() => {});
     const more = button('Set up another provider', 'cni-link agents-install-more', () => importOnce('./setup_agent.js').then(() => window.showSettingsModal?.('providers')));

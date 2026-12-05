@@ -30,9 +30,16 @@ const NAME = 'claude-' + SID;
             await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings'); await stub();
             await ev(`(async () => { const st = (await import(${MOD} + 'state.js')).state; st.currentSession = { type: 'live', name: ${JSON.stringify(NAME)}, session_id: ${JSON.stringify(SID)} };
                 const m = await import(${MOD} + 'changed_files.js'); await m.loadChangedFiles(${JSON.stringify(NAME)}, ${JSON.stringify(SID)}); return true; })()`);
-            const label = await ev(`(() => { const b = document.querySelector('#changed-files-list .file-item [data-on-click="file-download"]'); return b ? b.getAttribute('aria-label') : null; })()`);
-            assert.equal(label, 'Download report.html', `${w}: the row has a Download button that names its file`);
-            await ev(`document.querySelector('#changed-files-list [data-on-click="file-download"]').click(); true`);
+            // a row's Download is in its Share menu (task #24429): the row has no Download button of its own
+            const rowDownload = async file => {
+                await ev(`[...document.querySelectorAll('#changed-files-list .file-item')].find(x => (x.dataset.filepath || '').endsWith(${JSON.stringify(file)})).querySelector('[data-on-click="file-share"]').click(); true`);
+                await waitFor(`!!document.querySelector('#file-row-share-menu [data-share="download"]') && !document.getElementById('file-row-share-menu').hidden`, 'Download in the row\'s Share menu', 5000);
+                await ev(`document.querySelector('#file-row-share-menu [data-share="download"]').click(); true`);
+            };
+            const label = await ev(`(() => { const b = document.querySelector('#changed-files-list .file-item [data-on-click="file-share"]'); return b ? b.getAttribute('aria-label') : null; })()`);
+            assert.equal(label, 'Share report.html', `${w}: the row has a Share button that names its file`);
+            assert.equal(await ev(`!!document.querySelector('#changed-files-list [data-on-click="file-download"]')`), false, `${w}: and no Download button of its own`);
+            await rowDownload('report.html');
             await waitFor(`window.__saved.length === 1 && window.__saved[0].text !== null`, 5000);
             let saved = await ev(`window.__saved[0]`);
             assert.equal(saved.name, 'report.html', `${w}: saved under the file's name`);
@@ -42,7 +49,7 @@ const NAME = 'claude-' + SID;
             assert.equal(await ev(`document.querySelectorAll('#changed-files-list .file-item').length`), 2, `${w}: the zip is listed too`);
             assert.ok((await ev(`window.__asked[0]`)).includes('download=1'), `${w}: the row asks the server's download mode`);
             const before = await ev(`window.__saved.length`);
-            await ev(`[...document.querySelectorAll('#changed-files-list .file-item')].find(x => (x.dataset.filepath || '').endsWith('bundle.zip')).querySelector('[data-on-click="file-download"]').click(); true`);
+            await rowDownload('bundle.zip');
             await waitFor(`window.__saved.length === ${before + 1} && window.__saved[${before}].bytes`, 5000);
             const zip = await ev(`window.__saved[${before}]`);
             assert.equal(zip.name, 'bundle.zip', `${w}: the zip is saved under its name`);

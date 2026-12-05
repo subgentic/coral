@@ -62,7 +62,8 @@ export function setNewFolder(input, name, line) {
 /** The folder said with ~ for the home folder on macOS and Linux; on Windows, where ~ is not a convention, as the field holds it (C:\\Users\\name\\Coral\\team): the operator's rule (#11865, v2.0.29's Windows red). */
 export function tildeFolder(root, value) {
     const r = String(root || '').replace(/\/+$/, '');
-    return r && !r.includes('\\') && String(value).startsWith(r + '/') ? '~' + String(value).slice(r.length) : String(value);
+    const v = String(value), bare = v.replace(/\/+$/, '');
+    return r && !r.includes('\\') && (bare === r || v.startsWith(r + '/')) ? '~' + v.slice(r.length).replace(/^\/$/, '') : v;
 }
 
 /** Keep the line true as the person edits: it goes as soon as the field is anything but the suggestion. */

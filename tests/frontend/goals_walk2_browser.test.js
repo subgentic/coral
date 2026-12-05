@@ -107,10 +107,12 @@ const team = 'walk2-' + Date.now().toString(36);
 
             // 7: the goal page names its team; 13: its Open and Done tables share their columns
             assert.ok(await ev(`!!document.querySelector('.goals-detail-line .goals-detail-team')?.textContent.trim()`), `${at}the goal page names its team`);
-            await pickGoalView(ev, waitFor, 'nested').catch(() => {}); // the toolbar is not on the goal's page: harmless
             await ev(`window.history.back(); true`);
-            await waitFor(`document.querySelectorAll('#group-table-view .ir-goal, #group-table-view .goal-decision-flat').length >= 1`, `${at}back on the list`, 15000);
-            await ev(`(() => { const a = [...document.querySelectorAll('#group-table-view .goal-decision-flat .ir-refs .ir-link')][0]; a?.click(); return true; })()`);
+            // back on Flat tasks, its first row's goal link is drawn before it is clicked (task #24464: a View pick here, under the goal's page, switched the hidden list to Nested, which has no such
+            // link, and a click on nothing timed out on the goal's page about 1 run in 10)
+            const goalLink = `#group-table-view .goal-decision-flat .ir-task:not(.gl-goal-only) .ir-refs .ir-link`;
+            await waitFor(`!document.querySelector('.goals-detail-title') && !!document.querySelector('${goalLink}')`, `${at}back on Flat tasks, with a task's goal link`, 15000);
+            await ev(`document.querySelector('${goalLink}').click(); true`);
             await waitFor(`!!document.querySelector('.goals-detail-title')`, `${at}goal A's page`, 15000);
             await ev(`document.querySelector('#goal-tab-tasks')?.click(); true`);
             await waitFor(`!!document.querySelector('.goal-tasks-bar')`, `${at}the Tasks tab's toolbar`, 15000); await ev(`document.querySelector('.goal-tasks-bar [data-filter="all"]')?.click(); true`); // the tab opens on Open, as the team Tasks tab (task #23710): All shows the done task too
