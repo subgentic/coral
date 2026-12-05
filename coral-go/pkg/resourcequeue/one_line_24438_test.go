@@ -127,3 +127,76 @@ func TestAWaitersPlaceIsItsPlaceInTheOneLineWhicheverNameItWaitsOn(t *testing.T)
 	assert.Equal(t, []string{"p1", "dd", "p2"}, order(ms), "the member shows the whole line")
 	assert.Equal(t, []string{"p1", "dd", "p2"}, order(ps), "and so does the pool")
 }
+
+// Task #24441: a place counts only the waiters ahead that could be granted the slot, and a status says why a skipped one is skipped.
+
+func skipFixture(t *testing.T) (*Queue, *clock) {
+	t.Helper()
+	c := &clock{t: time.Date(2026, 12, 5, 8, 0, 0, 0, time.UTC)}
+	q, err := New(Config{Now: c.now, AgeStep: -1})
+	require.NoError(t, err)
+	require.NoError(t, q.Define(Resource{Key: "mac-heavy", Slots: 1, Machine: "mac", Facts: map[string]string{"os": "mac"}}))
+	require.NoError(t, q.Define(Resource{Key: "cdp-pool", Members: []string{"mac-heavy"}}))
+	poolClaim(t, q, "mac-heavy", "holder", 0)
+	return q, c
+}
+
+func TestAWaiterThatCannotTakeTheSlotDoesNotRaiseALaterOnesPlace(t *testing.T) {
+	q, c := skipFixture(t)
+	// a pool entry made when another member had the fact stays in line; the Mac now lacks it. Put it there directly.
+	q.mu.Lock()
+	q.entries = append(q.entries, &Entry{ID: 900, Resource: "cdp-pool", Claimant: Claimant{Agent: "needy", Needs: []string{"os=linux"}}, Enqueued: q.now(), Polled: q.now()})
+	q.nextID = 901
+	q.mu.Unlock()
+	c.add(time.Minute)
+	later := poolClaim(t, q, "cdp-pool", "later", 0)
+	assert.Equal(t, 1, later.Place, "the waiter ahead of it cannot take the Mac's slot: it is not ahead of it")
+	st, _ := q.Status("mac-heavy")
+	require.Len(t, st.Queue, 2, "the skipped waiter is still shown")
+	assert.Equal(t, "needy", st.Queue[0].Agent)
+	assert.Contains(t, st.Queue[0].Skipped, "mac-heavy lacks os=linux", "and says which fact")
+	assert.Empty(t, st.Queue[1].Skipped)
+	assert.Equal(t, 1, st.Queue[1].Place)
+}
+
+func TestAnAwayWaiterIsSkippedAndSaysSo(t *testing.T) {
+	q, c := skipFixture(t)
+	poolClaim(t, q, "cdp-pool", "gone", 0)
+	require.NoError(t, q.Leave("cdp-pool", "gone", 5*time.Minute)) // its wait ended: its place is kept
+	c.add(time.Minute)
+	later := poolClaim(t, q, "mac-heavy", "later", 0)
+	assert.Equal(t, 1, later.Place, "an away waiter does not count ahead of it, as a grant skips it")
+	ps, _ := q.Status("cdp-pool")
+	require.Len(t, ps.Queue, 2)
+	assert.Equal(t, "gone", ps.Queue[0].Agent)
+	assert.Contains(t, ps.Queue[0].Skipped, "away")
+	assert.Equal(t, 1, ps.Queue[0].Place, "and it keeps its own place")
+}
+
+func TestAVetoedMemberSkipsAPoolWaiterAndTheStatusSaysWhy(t *testing.T) {
+	c := &clock{t: time.Date(2026, 12, 5, 8, 0, 0, 0, time.UTC)}
+	q, err := New(Config{Now: c.now, AgeStep: -1, Veto: func(m Resource) bool { return m.Key == "mac-heavy" }})
+	require.NoError(t, err)
+	require.NoError(t, q.Define(Resource{Key: "mac-heavy", Slots: 1, Machine: "mac"}))
+	require.NoError(t, q.Define(Resource{Key: "cdp-pool", Members: []string{"mac-heavy"}}))
+	poolClaim(t, q, "mac-heavy", "holder", 0)
+	poolClaim(t, q, "cdp-pool", "p1", 0)
+	c.add(time.Minute)
+	d := poolClaim(t, q, "mac-heavy", "d1", 0)
+	assert.Equal(t, 1, d.Place, "the pool waiter cannot be given the vetoed Mac: the direct claim is next")
+	st, _ := q.Status("cdp-pool")
+	assert.Contains(t, st.Queue[0].Skipped, "closed to new pool claims")
+	require.NoError(t, q.Release("mac-heavy", "holder"))
+	assert.ElementsMatch(t, []string{"d1"}, holders(t, q, "mac-heavy"), "which is what the grant does too")
+}
+
+func TestAnEligibleWaiterAheadStillCounts(t *testing.T) {
+	q, c := skipFixture(t)
+	poolClaim(t, q, "cdp-pool", "p1", 0)
+	c.add(time.Minute)
+	d := poolClaim(t, q, "mac-heavy", "d1", 0)
+	assert.Equal(t, 2, d.Place)
+	st, _ := q.Status("mac-heavy")
+	assert.Empty(t, st.Queue[0].Skipped)
+	assert.Empty(t, st.Queue[1].Skipped)
+}
