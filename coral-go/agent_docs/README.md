@@ -43,6 +43,7 @@ Start with the two overviews: `coral-board help overview` (talking, questions to
 - [Artifacts](artifacts.md) — Publish files and reports to the Artifacts tabs; show the user files as `coral://` links, never local paths
 - [Task Workflows](task-workflows.md) — Dependencies, Build → Test → Release, artifacts, retries, and default instructions
 - [Merge queue](merge-queue.md) — Attach patches to tasks, approval of exact digests, `coral-board queue`, send-back, mark-landed
+- [Merges view](merges-view.md) — The Operator-requested, Coral-wide merge queue and its Merges view: `coral-board merges queues|show|create|edit` (create/edit: the Operator or an Orchestrator, only when the Operator asked)
 - [Resource queue](resource-queue.md) — Claim a slot of a shared machine (this one or a remote one) and wait your turn: `coral-board resource claim|release|renew|list|info` (read `info` first: what each machine is for and how it is doing); the Orchestrator defines and reorders
 - [Message Board](board.md) — Multi-agent message board, subscriptions, groups, board status/routing, board tasks
 - [Cross-team Messaging](cross-team.md) — Orchestrator-to-Orchestrator messages between teams (`coral-board send`): Coral Hub team links grant permission; messaging and file switches are on by default as kill switches, while local and legacy paths need explicit opt-ins

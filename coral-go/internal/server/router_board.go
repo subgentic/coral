@@ -379,6 +379,11 @@ func (s *Server) registerBoardTaskRoutes(r chi.Router, boardHandler *routes.Boar
 	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/tasks/{taskID}/send-back", boardHandler.SendBack)     // the merge queue (#5689)
 	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/tasks/{taskID}/mark-landed", boardHandler.MarkLanded) // the merge queue (#5689)
 	r.Get("/api/board/{project}/queue", boardHandler.MergeQueue)                                                     // the merge queue (#5689)
+	r.Get("/api/merges", mergesHandler(s).Merges)                                                                    // the Merges view: a Coral-wide merge queue and its approved tasks joined to git (#24502); owner only, never through the Hub
+	r.Get("/api/merges/queues", mergesHandler(s).ListQueues)                                                         // the queue definitions (#24505): reads for every agent
+	r.Get("/api/merges/queues/{id}", mergesHandler(s).ShowQueue)                                                     //
+	r.Post("/api/merges/queues", mergesHandler(s).CreateQueue)                                                       // create and edit: the Operator or a registered Orchestrator
+	r.Patch("/api/merges/queues/{id}", mergesHandler(s).EditQueue)
 	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/tasks/{taskID}/cancel", boardHandler.CancelTaskByID)
 	r.With(routes.RefuseSignInLink).Patch("/api/board/{project}/tasks/{taskID}", boardHandler.UpdateTask)
 	r.With(routes.RefuseSignInLink).Patch("/api/board/{project}/tasks/{taskID}/amend", boardHandler.AmendTask)
@@ -467,4 +472,10 @@ func spendHandler(s *Server) *routes.SpendHandler {
 		h.SetSessionReader(s.sessHandler.SessionReader())
 	}
 	return h
+}
+
+// mergesHandler is the Merges view's read; one per server so its git answers are cached across requests.
+func mergesHandler(s *Server) *routes.MergesHandler {
+	s.mergesOnce.Do(func() { s.merges = routes.NewMergesHandler(s.boardStore, store.NewSessionStore(s.db)) })
+	return s.merges
 }

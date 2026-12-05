@@ -1,0 +1,210 @@
+package landedcommits
+
+import (
+	"context"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/subgentic/coral/internal/gitutil"
+)
+
+func TestAncestryAnswersYesNoAndUnknown(t *testing.T) {
+	root := newRepo(t, "main")
+	commit(t, root, "a", "2026-10-20T10:00:00Z", "a.txt")
+	out := gitOut(t, root, "rev-parse", "HEAD")
+	git(t, root, "x", "2026-10-21T00:00:00Z", "checkout", "-q", "-b", "side")
+	commit(t, root, "a", "2026-10-21T10:00:00Z", "b.txt")
+	side := gitOut(t, root, "rev-parse", "HEAD")
+	git(t, root, "x", "2026-10-21T11:00:00Z", "checkout", "-q", "main")
+
+	var a Ancestry
+	ctx := context.Background()
+	state, err := a.Landed(ctx, root, "refs/heads/main", out)
+	require.NoError(t, err)
+	assert.Equal(t, Yes, state)
+	state, err = a.Landed(ctx, root, "refs/heads/main", side)
+	require.NoError(t, err)
+	assert.Equal(t, No, state)
+	state, err = a.Landed(ctx, root, "refs/heads/main", "0123456789abcdef0123456789abcdef01234567")
+	assert.Equal(t, Unknown, state)
+	assert.ErrorIs(t, err, ErrNoCommit)
+	state, err = a.Landed(ctx, root, "refs/heads/main", "")
+	assert.Equal(t, Unknown, state)
+	assert.Error(t, err)
+	state, err = a.Landed(ctx, root, "refs/heads/main", "--upload-pack=x")
+	assert.Equal(t, Unknown, state, "a name that is not a hex commit never reaches git")
+	assert.Error(t, err)
+}
+
+func TestAncestryNoIsRereadAfterItsTTLAndYesIsKept(t *testing.T) {
+	root := newRepo(t, "main")
+	commit(t, root, "a", "2026-10-20T10:00:00Z", "a.txt")
+	git(t, root, "x", "2026-10-21T00:00:00Z", "checkout", "-q", "-b", "side")
+	commit(t, root, "a", "2026-10-21T10:00:00Z", "b.txt")
+	side := gitOut(t, root, "rev-parse", "HEAD")
+	git(t, root, "x", "2026-10-21T11:00:00Z", "checkout", "-q", "main")
+	now := time.Now()
+	a := Ancestry{now: func() time.Time { return now }}
+	ctx := context.Background()
+	state, _ := a.Landed(ctx, root, "refs/heads/main", side)
+	require.Equal(t, No, state)
+	git(t, root, "x", "2026-10-22T00:00:00Z", "merge", "-q", "--ff-only", "side") // the branch moves: it lands
+	state, _ = a.Landed(ctx, root, "refs/heads/main", side)
+	assert.Equal(t, No, state, "a no is reused inside its TTL")
+	now = now.Add(AncestryTTL + time.Second)
+	state, _ = a.Landed(ctx, root, "refs/heads/main", side)
+	assert.Equal(t, Yes, state, "and read again after it")
+	now = now.Add(24 * time.Hour)
+	state, _ = a.Landed(ctx, root, "refs/heads/main", side)
+	assert.Equal(t, Yes, state, "a yes does not expire")
+}
+
+func TestAncestryTimesOutAsUnknownNeverNo(t *testing.T) {
+	root := newRepo(t, "main")
+	commit(t, root, "a", "2026-10-20T10:00:00Z", "a.txt")
+	head := gitOut(t, root, "rev-parse", "HEAD")
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	var a Ancestry
+	state, err := a.Landed(ctx, root, "refs/heads/main", head)
+	assert.Equal(t, Unknown, state)
+	assert.ErrorContains(t, err, "in time")
+	tag, err := a.ReleaseOf(ctx, root, head)
+	assert.Empty(t, tag)
+	assert.ErrorContains(t, err, "in time")
+}
+
+func TestReleaseOfIsTheFirstProductionTagAndNextVersionRaisesThePatch(t *testing.T) {
+	root := newRepo(t, "main")
+	commit(t, root, "a", "2026-10-20T10:00:00Z", "a.txt")
+	first := gitOut(t, root, "rev-parse", "HEAD")
+	git(t, root, "x", "2026-10-20T11:00:00Z", "tag", "v2.1.9-dev")
+	git(t, root, "x", "2026-10-20T11:00:00Z", "tag", "v2.1.10")
+	commit(t, root, "a", "2026-10-21T10:00:00Z", "b.txt")
+	second := gitOut(t, root, "rev-parse", "HEAD")
+	git(t, root, "x", "2026-10-21T11:00:00Z", "tag", "v2.1.11")
+	commit(t, root, "a", "2026-10-22T10:00:00Z", "c.txt")
+	third := gitOut(t, root, "rev-parse", "HEAD")
+	var a Ancestry
+	ctx := context.Background()
+	tag, err := a.ReleaseOf(ctx, root, first)
+	require.NoError(t, err)
+	assert.Equal(t, "v2.1.10", tag, "a prerelease tag is not a release; the first containing tag in version order")
+	tag, _ = a.ReleaseOf(ctx, root, second)
+	assert.Equal(t, "v2.1.11", tag)
+	tag, _ = a.ReleaseOf(ctx, root, third)
+	assert.Equal(t, "", tag, "in no tag yet")
+	latest, err := LatestRelease(ctx, root)
+	require.NoError(t, err)
+	assert.Equal(t, "v2.1.11", latest, "version order, so v2.1.11 is above v2.1.9 and v2.1.10")
+	assert.Equal(t, "v2.1.12", NextVersion(latest))
+	assert.Equal(t, "", NextVersion("v2.1.9-dev"))
+	assert.Equal(t, "", NextVersion(""))
+}
+
+func gitOut(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	out, err := gitutilOutput(dir, args...)
+	require.NoError(t, err)
+	return out
+}
+
+func gitutilOutput(dir string, args ...string) (string, error) {
+	out, err := gitutil.Command(context.Background(), dir, args...).Output()
+	return strings.TrimSpace(string(out)), err
+}
+
+// patchRepo has a main with one commit and a side branch of two commits made from it; side is returned with its tip.
+func patchRepo(t *testing.T) (root, tip, first string) {
+	t.Helper()
+	root = newRepo(t, "main")
+	commit(t, root, "a", "2026-10-20T10:00:00Z", "base.txt")
+	git(t, root, "x", "2026-10-21T00:00:00Z", "checkout", "-q", "-b", "side")
+	commit(t, root, "a", "2026-10-21T10:00:00Z", "s1.txt")
+	first = gitOut(t, root, "rev-parse", "HEAD")
+	commit(t, root, "a", "2026-10-21T11:00:00Z", "s2.txt")
+	tip = gitOut(t, root, "rev-parse", "HEAD")
+	git(t, root, "x", "2026-10-21T12:00:00Z", "checkout", "-q", "main")
+	commit(t, root, "a", "2026-10-21T13:00:00Z", "other.txt") // main moved on meanwhile
+	return root, tip, first
+}
+
+func TestLandedAsAnAncestorIsItsOwnCommit(t *testing.T) {
+	root := newRepo(t, "main")
+	commit(t, root, "a", "2026-10-20T10:00:00Z", "a.txt")
+	head := gitOut(t, root, "rev-parse", "HEAD")
+	var a Ancestry
+	state, as, err := a.LandedAs(context.Background(), root, "refs/heads/main", head)
+	require.NoError(t, err)
+	assert.Equal(t, Yes, state)
+	assert.Equal(t, head, as)
+}
+
+func TestLandedAsACherryPickedHeadIsLandedAsTheNewCommit(t *testing.T) {
+	root, tip, first := patchRepo(t)
+	git(t, root, "x", "2026-10-22T00:00:00Z", "cherry-pick", first, tip)
+	landed := gitOut(t, root, "rev-parse", "HEAD")
+	require.NotEqual(t, tip, landed)
+	var a Ancestry
+	state, as, err := a.LandedAs(context.Background(), root, "refs/heads/main", tip)
+	require.NoError(t, err)
+	assert.Equal(t, Yes, state, "the same change under other commits is landed")
+	assert.Equal(t, landed, as, "and the commit it landed as is named")
+}
+
+func TestLandedAsARebasedHeadIsLanded(t *testing.T) {
+	root, tip, _ := patchRepo(t)
+	git(t, root, "x", "2026-10-22T00:00:00Z", "checkout", "-q", "-b", "rebased", tip)
+	git(t, root, "x", "2026-10-22T01:00:00Z", "rebase", "-q", "main")
+	rebased := gitOut(t, root, "rev-parse", "HEAD")
+	require.NotEqual(t, tip, rebased)
+	git(t, root, "x", "2026-10-22T02:00:00Z", "checkout", "-q", "main")
+	git(t, root, "x", "2026-10-22T03:00:00Z", "merge", "-q", "--ff-only", "rebased")
+	var a Ancestry
+	state, as, err := a.LandedAs(context.Background(), root, "refs/heads/main", tip)
+	require.NoError(t, err)
+	assert.Equal(t, Yes, state)
+	assert.Equal(t, rebased, as)
+}
+
+func TestLandedAsASquashMergeOrHalfTheCommitsIsNotLanded(t *testing.T) {
+	root, tip, first := patchRepo(t)
+	var a Ancestry
+	ctx := context.Background()
+	git(t, root, "x", "2026-10-22T00:00:00Z", "cherry-pick", first) // only the first of two commits
+	state, as, err := a.LandedAs(ctx, root, "refs/heads/main", tip)
+	require.NoError(t, err)
+	assert.Equal(t, No, state, "half of the work on the branch is not landed")
+	assert.Empty(t, as)
+
+	root2, tip2, _ := patchRepo(t)
+	git(t, root2, "x", "2026-10-22T00:00:00Z", "merge", "--squash", "-q", "side")
+	git(t, root2, "x", "2026-10-22T01:00:00Z", "commit", "-q", "-m", "squash")
+	state, _, err = a.LandedAs(ctx, root2, "refs/heads/main", tip2)
+	require.NoError(t, err)
+	assert.Equal(t, No, state, "a squash of several commits is one different patch: not recognised, and says no rather than guess")
+}
+
+func TestLandedAsPatchIdentityKeepsUnknownUnknownAndIsCached(t *testing.T) {
+	root, tip, first := patchRepo(t)
+	git(t, root, "x", "2026-10-22T00:00:00Z", "cherry-pick", first, tip)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	var a Ancestry
+	state, _, err := a.LandedAs(ctx, root, "refs/heads/main", tip)
+	assert.Equal(t, Unknown, state, "no time to read: unknown, not no")
+	assert.Error(t, err)
+
+	now := time.Now()
+	b := Ancestry{now: func() time.Time { return now }}
+	state, as, _ := b.LandedAs(context.Background(), root, "refs/heads/main", tip)
+	require.Equal(t, Yes, state)
+	now = now.Add(48 * time.Hour)
+	state2, as2, _ := b.LandedAs(ctx, root, "refs/heads/main", tip) // a dead context: a cached yes still answers
+	assert.Equal(t, Yes, state2)
+	assert.Equal(t, as, as2)
+}

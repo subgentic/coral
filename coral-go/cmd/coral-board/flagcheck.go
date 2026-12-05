@@ -62,6 +62,8 @@ func checkKnownFlags(args []string) error {
 		if slices.Contains(rest, "--") {
 			spec.Positional = -1 // claim --run -- <command>: everything after -- is the command (#18488)
 		}
+	case "merges":
+		spec = clihelp.FlagSpec{Bools: []string{"--json"}, Values: []string{"--repo", "--branch", "--teams", "--movers", "--description", "--column", "--stage"}, Positional: 2}
 	case "heavy":
 		spec = clihelp.FlagSpec{Values: []string{"--pool", "--timeout"}, Positional: -1} // everything after -- is the command
 	case "ask":

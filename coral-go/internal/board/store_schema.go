@@ -66,6 +66,9 @@ func (s *Store) ensureSchema(ctx context.Context) error {
 		return err
 	}
 
+	if err := s.initMergeQueues(ctx); err != nil {
+		return err
+	}
 	if err := s.initTaskWorkflows(ctx); err != nil {
 		return err
 	}

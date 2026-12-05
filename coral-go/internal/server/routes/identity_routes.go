@@ -41,6 +41,7 @@ var operatorOnlyRoutes = map[string]string{
 	"POST /api/live/links/{id}/pause":               "pause a Coral Live link",
 	"POST /api/live/links/{id}/resume":              "resume a Coral Live link",
 	"POST /api/live/links/{id}/stop":                "stop a Coral Live link",
+	"GET /api/merges":                               "read the Merges view: approved changes joined to git, for the Operator (#24502)",
 	"GET /api/filesystem/trust-probe":               "check project configuration names before choosing folder trust",
 	"GET /api/artifacts/{id}/thumbnail":             "read an artifact thumbnail",
 	"GET /api/artifacts/{id}/docx-text":             "read the text of a Word document",

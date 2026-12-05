@@ -1,0 +1,82 @@
+package board
+
+import (
+	"context"
+	"strings"
+)
+
+// MergeVerdict is one reviewer's part in the approving round of an approved task (the Merges view, #24502).
+type MergeVerdict struct {
+	Name    string `json:"name"`
+	Verdict string `json:"verdict"`
+	At      string `json:"at,omitempty"`
+}
+
+// ApprovedMerge is an approved task as the Merges view reads it: what the board holds, before any git question is asked.
+type ApprovedMerge struct {
+	Board      string
+	TaskID     int64
+	Title      string
+	GoalID     int64
+	GoalTitle  string
+	Author     string
+	Reviewers  []MergeVerdict
+	ApprovedAt string
+	Head       string // the commit the author submitted (task submit-review --head); "" when none was named
+}
+
+// ApprovedMerges lists the tasks of a board whose newest review round was approved, newest approval first, at most limit; more says there were others. A task sent back or rejected after an approval is not
+// listed (its newest round is not approved).
+func (s *Store) ApprovedMerges(ctx context.Context, project string, limit int) (out []ApprovedMerge, more bool, err error) {
+	rows, err := s.reader().QueryxContext(ctx, `SELECT t.id, t.title, t.goal_id, t.completed_at, w.data FROM board_tasks t JOIN task_workflows w ON w.task_id = t.id
+		WHERE t.board_id = ? AND w.has_approved = 1 ORDER BY t.id DESC`, project)
+	if err != nil {
+		return nil, false, err
+	}
+	defer rows.Close()
+	var tasks []Task
+	for rows.Next() {
+		var id int64
+		var title string
+		var goal *int64
+		var completedAt *string
+		var data string
+		if err := rows.Scan(&id, &title, &goal, &completedAt, &data); err != nil {
+			return nil, false, err
+		}
+		w, err := decodeWorkflow(data, true)
+		if err != nil {
+			return nil, false, err
+		}
+		round := approvedRound(&w)
+		if round == nil {
+			continue
+		}
+		m := ApprovedMerge{Board: project, TaskID: id, Title: title, Author: w.OriginalAuthor, ApprovedAt: round.ConcludedAt, Head: strings.TrimSpace(w.SubmittedHead)}
+		if goal != nil {
+			m.GoalID = *goal
+		}
+		if m.ApprovedAt == "" && completedAt != nil {
+			m.ApprovedAt = *completedAt
+		}
+		for _, r := range round.Reviewers {
+			m.Reviewers = append(m.Reviewers, MergeVerdict{Name: r.Reviewer, Verdict: r.State, At: r.At})
+		}
+		if len(out) == limit {
+			more = true
+			break
+		}
+		out = append(out, m)
+		tasks = append(tasks, Task{ID: id, BoardID: project, GoalID: goal})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, false, err
+	}
+	if err := s.FillGoalTitles(ctx, tasks); err != nil {
+		return out, false, err
+	}
+	for i := range out {
+		out[i].GoalTitle = tasks[i].GoalTitle
+	}
+	return out, false, nil
+}

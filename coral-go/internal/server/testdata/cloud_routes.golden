@@ -213,6 +213,9 @@ GET /api/launch/where launch
 GET /api/live/links never
 GET /api/live/links/{id}/preview never
 GET /api/member-grants never
+GET /api/merges never
+GET /api/merges/queues never
+GET /api/merges/queues/{id} never
 GET /api/needs-you view
 GET /api/operator-asks view
 GET /api/pinned-folders view
@@ -366,6 +369,7 @@ PATCH /api/board/{project} never
 PATCH /api/board/{project}/goals/{goalID} interact
 PATCH /api/board/{project}/tasks/{taskID} interact
 PATCH /api/board/{project}/tasks/{taskID}/amend interact
+PATCH /api/merges/queues/{id} never
 PATCH /api/reminders/{reminderID} never
 PATCH /api/saved/{id} interact
 PATCH /api/sessions/history/{sessionID}/flags never
@@ -554,6 +558,7 @@ POST /api/live/links/{id}/reconfirm never
 POST /api/live/links/{id}/resume never
 POST /api/live/links/{id}/stop never
 POST /api/member-grants never
+POST /api/merges/queues never
 POST /api/notifications never
 POST /api/pinned-folders launch
 POST /api/relayed-grant-notices/{id}/revoke never
