@@ -16,6 +16,7 @@ async function changePublisher(id, trust) {
 function publisherRow(p, card, saved) {
     const row = node('div', '', 'codex-publisher');
     row.append(node('strong', p.name), node('p', `Source: ${p.id}`, 'sv-help'));
+    row.append(node('p', `Trust applies to hooks in any repository from ${p.id}.`, 'sv-help'));
     if (p.sources?.length) row.append(node('p', p.sources.join(' · '), 'sv-help'));
     if (card && p.trusted) {
         row.append(node('p', 'Trusted for future launches, wakes and restarts. Answer the current review to continue.', 'cni-context-text'));
