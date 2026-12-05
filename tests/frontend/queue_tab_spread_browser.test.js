@@ -22,6 +22,7 @@ const STUB = `(() => { window.__spreadReads = 0; const real = window.fetch.bind(
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const problems = [], shot = sceneShots(Page, 'queue-views');
+    const searchVisible = () => ev(`[...document.querySelectorAll('#queue-search, .phone-bar-search')].some(e => e.getClientRects().length && !e.closest('[hidden]'))`);
     const open = async url => { await Page.navigate({ url: BASE + url }); await Page.loadEventFired(); await install(); await coralReady(ev); await waitFor(`!!document.querySelector('#queue-tab-body .view-list, #queue-tab-body > h2')`, 'Queue drawn', 10000); };
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Page.addScriptToEvaluateOnNewDocument({ source: STUB });
@@ -34,6 +35,7 @@ const STUB = `(() => { window.__spreadReads = 0; const real = window.fetch.bind(
             const keys = await ev(`[...document.querySelectorAll('${nav} button[data-key]')].map(b => b.dataset.key)`);
             if (JSON.stringify(keys) !== JSON.stringify(['resources', 'spread'])) { problems.push(w + ': two view entries missing: ' + keys); continue; }
             assert.equal(await ev(`document.querySelector('#queue-tab-body > h2').textContent`), 'Resources');
+            assert.equal(await searchVisible(), true, w + ': Resources has Search');
             assert.equal(await ev(`window.__spreadReads`), 0, 'Resources does not fetch Spread');
             assert.equal(await ev(`!!document.querySelector('#queue-tab-body .queue-spread')`), false, 'Resources contains only its table');
             await ev(`document.querySelector('${nav} button[data-key="spread"]').click(); true`);
@@ -45,12 +47,19 @@ const STUB = `(() => { window.__spreadReads = 0; const real = window.fetch.bind(
             assert.equal(await ev(`!!document.querySelector('#queue-tab-body .queue-tab-table')`), false);
             assert.equal(await ev(`document.documentElement.scrollWidth > innerWidth + 1`), false, 'no sideways page scroll');
             await ev(framesJs(2)); await shot(`spread-${w}`);
+            if (await searchVisible()) problems.push(w + ': Spread has an ineffective Search');
             await Page.reload(); await Page.loadEventFired(); await install(); await coralReady(ev);
             await waitFor(`!!document.querySelector('#queue-tab-body .queue-spread')`, 'reload retains Spread', 10000);
+            await ev(framesJs(2));
+            if (await searchVisible()) problems.push(w + ': reload shows ineffective Search');
             await ev(`document.querySelector('${nav} button[data-key="resources"]').click(); true`);
             await waitFor(`location.pathname + location.search === '/queue' && !!document.querySelector('#queue-tab-body .queue-tab-table')`, 'Resources selected', 10000);
+            await ev(framesJs(2));
+            assert.equal(await searchVisible(), true, w + ': Resources restores Search');
             await ev(`history.back(); true`);
             await waitFor(`location.pathname + location.search === '/queue?view=spread' && !!document.querySelector('#queue-tab-body .queue-spread')`, 'Back retains Spread', 10000);
+            await ev(framesJs(2));
+            if (await searchVisible()) problems.push(w + ': Back to Spread restores ineffective Search');
             if (!mobile) {
                 assert.deepEqual(await ev(`[...document.querySelectorAll('#sidebar-rail-queue button')].map(b => b.dataset.key)`), ['resources', 'spread']);
                 await ev(`document.querySelector('#sidebar-rail-queue button[data-key="resources"]').click(); true`);

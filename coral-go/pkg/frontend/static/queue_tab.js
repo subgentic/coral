@@ -9,6 +9,7 @@ import { formatLastSeen } from './server_status.js';
 import { loadStyles } from './lazy_styles.js';
 import { isCloud } from './server_base.js';
 import { isPhoneLayout } from './phone_layout.js';
+import { repaintPhoneBarSearch } from './phone_bar.js';
 const VL = await importOnce('./view_list.js'); // the left navbar: the same list Automations, Skills and the Inbox draw (#18719)
 const AQ = await importOnce('./automations_queue.js');
 const { machineChoices, machineLabel, machineOnline } = await importOnce('./analytics_machine.js');
@@ -74,6 +75,9 @@ const NOTHING = ['Nothing is waiting for a computer', 'When an agent needs a sha
 
 export function drawQueueTab() {
     const host = body(); if (!host) return;
+    // Spread has no search filter; hide the sidebar row and refresh its phone mirror.
+    const search = document.getElementById('queue-search')?.closest('.sidebar-search');
+    if (search && search.hidden !== (view === 'spread')) { search.hidden = view === 'spread'; repaintPhoneBarSearch(); }
     const id = current(); if (id !== AQ.queueMachine()) AQ.setQueueMachine(id);
     const parts = [];
     if (isPhoneLayout()) parts.push(VL.build({ id: 'queue-views-page', label: 'Queue views', ...navSpec(AQ.queueItems()), onPick: pickView, tabs: true })); // a phone has no sidebar: the views are a strip at the top of the page, which names the view
