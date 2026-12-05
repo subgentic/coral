@@ -99,7 +99,8 @@ export async function loadGoals() {
 const goalById = (id) => model.goals.find(g => g.id === id);
 /** Finished goals remain available through Done and All. */
 const doneBelow = () => []; // Active means active only (#17625); finished goals are in Done or All.
-const visible = () => model.goals.filter(g => (W.keepsGoal(model.filter, g) || (model.filter === 'active' && W.keepsGoal('proposed', g))) && (!model.goalSearch.trim() || String(g.title || '').toLowerCase().includes(model.goalSearch.trim().toLowerCase())));
+// Active shows active goals only; the backlog is under All and Backlog (task #24446, the Operator).
+const visible = () => model.goals.filter(g => W.keepsGoal(model.filter, g) && (!model.goalSearch.trim() || String(g.title || '').toLowerCase().includes(model.goalSearch.trim().toLowerCase())));
 
 // ── drawing ──────────────────────────────────────────────────────────────
 

@@ -1,11 +1,12 @@
 const { COMPACT: ROW_MODE_PRELOAD } = require('./helpers/row_mode_fixture');
-// The backlog of goals in the dashboard (task #23898, the approved mock of #23899), against the REAL routes of an isolated dev server: a proposed goal reads "Backlog" in its own section under Active, its
+// The backlog of goals in the dashboard (task #23898, the approved mock of #23899), against the REAL routes of an isolated dev server: Active shows no backlog (task #24446); under All a proposed goal reads "Backlog" in its own section under the active goals, its
 // tasks "Waits for start"; Start goal is one click and a line says who was told; Move to backlog is refused while a task is in progress, naming it, and otherwise moves at once with Undo; New goal has
 // Add to backlog beside Start goal. 1280 and 390 px; CORAL_SCREENSHOT_DIR keeps a shot of each step.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const { removeBoards } = require('./helpers/board_cleanup');
+const { SHOW_ALL_GOALS } = require('./helpers/goals_stub');
 const BASE = require('./test_base').BASE;
 const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
 const panel = '#team-panel-goals';
@@ -36,7 +37,10 @@ const panel = '#team-panel-goals';
                 assert.ok(t.status < 300, JSON.stringify(t)); ids.push(t.json.id);
             }
             await ev(`window.switchNavTab('agents'); window.openTeamPage(${JSON.stringify(board)}, { tab: 'goals' }); true`);
-            await waitFor(`!!${row('Deploys start from one click')}`, `${w}: the backlog goal is on the tab as it opens`, 15000);
+            await waitFor(`document.querySelectorAll('${panel} .goal-decision-head').length >= 1`, `${w}: the tab opens`, 15000); await settle(300);
+            assert.equal(await ev(`!!${row('Deploys start from one click')} || !!document.querySelector('${panel} .goal-section')`), false, `${w}: the tab opens on Active, which shows no backlog (task #24446)`);
+            await ev(SHOW_ALL_GOALS);
+            await waitFor(`!!${row('Deploys start from one click')}`, `${w}: All shows the backlog goal`, 15000);
 
             // the list: two sections, the backlog quieter
             assert.deepEqual(await texts(`${panel} .goal-section b`), ['Active', 'Backlog'], `${w}: the two sections`);
