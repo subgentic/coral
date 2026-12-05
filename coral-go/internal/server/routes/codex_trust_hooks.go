@@ -29,15 +29,14 @@ func CodexTrustFromSettings(ss *store.SessionStore) func() bool {
 
 // codexTrustStatus is what the settings page shows: the switch, and whether Coral trusts its hooks now and why not.
 func (h *CloudHandler) codexTrustStatus(r *http.Request) map[string]any {
-	on := false // a settings read that fails is off, as the launch reads it (#16128)
-	if s, err := h.ss.GetSettings(r.Context()); err == nil {
-		on = setreg.Bool(s, CodexTrustHooksSetting)
+	s, err := h.ss.GetSettings(r.Context())
+	on := err == nil && setreg.Bool(s, CodexTrustHooksSetting)
+	trusted, why := false, "turned off in Settings"
+	if on {
+		trusted, why = agent.CodexHookTrust()
 	}
-	if !on { // the switch as this request read it: off is never trusted, whatever the process-wide switch the launch reads says (#16123)
-		return map[string]any{"trust": false, "trusted": false, "why": "turned off in Settings"}
-	}
-	trusted, why := agent.CodexHookTrust()
-	return map[string]any{"trust": on, "trusted": trusted, "why": why}
+	grants := publisherGrants(setreg.Raw(s, setreg.CodexTrustedPublishers))
+	return map[string]any{"trust": on, "trusted": trusted, "why": why, "publishers": codexPublisherOffers(grants)}
 }
 
 // CodexTrustHooks: GET /api/system/codex-trust-hooks. The switch and whether it applies now.
@@ -55,9 +54,23 @@ func (h *CloudHandler) SetCodexTrustHooks(w http.ResponseWriter, r *http.Request
 		return
 	}
 	var body struct {
-		Trust *bool `json:"trust"`
+		Trust          *bool  `json:"trust"`
+		Publisher      string `json:"publisher"`
+		TrustPublisher *bool  `json:"trust_publisher"`
 	}
-	if err := decodeJSON(r, &body); err != nil || body.Trust == nil {
+	if err := decodeJSON(r, &body); err != nil {
+		errBadRequest(w, "invalid hook trust request")
+		return
+	}
+	if body.TrustPublisher != nil {
+		if body.Trust != nil {
+			errBadRequest(w, "Change one hook trust choice at a time")
+			return
+		}
+		h.setCodexPublisher(w, r, body.Publisher, *body.TrustPublisher)
+		return
+	}
+	if body.Trust == nil || body.Publisher != "" {
 		errBadRequest(w, "trust is required")
 		return
 	}

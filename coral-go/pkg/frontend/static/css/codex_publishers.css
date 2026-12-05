@@ -1,0 +1,4 @@
+.codex-publishers { display: grid; gap: 12px; margin-block: 12px; min-width: 0; }
+.codex-publishers .codex-publisher { display: grid; gap: 6px; min-width: 0; }
+.codex-publishers p { margin: 0; overflow-wrap: anywhere; }
+.codex-publishers button.btn { min-height: var(--control-touch-height, 44px); height: auto; margin: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: left; justify-self: start; }

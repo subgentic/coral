@@ -7,9 +7,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"os"
 	"runtime"
 	"strings"
 	"sync/atomic"
+
+	"github.com/subgentic/coral/internal/codexplugins"
+	"github.com/subgentic/coral/internal/foldertrust"
 )
 
 // Trusting Coral's own Codex hooks (#153). Codex 0.161 runs a hook only once the person has trusted it: until then a
@@ -96,6 +100,12 @@ func codexHookTrustArgsFor(goos, command string, events []string) []string {
 // settings store, read on each launch. nil is on (the default).
 var codexTrustSwitch atomic.Pointer[func() bool]
 
+// Publisher grants are independent of the switch for Coral's own hooks. The
+// setting is wired by startup; nil or a failed settings read grants nothing.
+var codexPublisherSource atomic.Pointer[func() []string]
+
+func SetCodexTrustedPublishers(source func() []string) { codexPublisherSource.Store(&source) }
+
 // SetCodexHookTrust sets the switch codexHookArgs reads.
 func SetCodexHookTrust(on func() bool) { codexTrustSwitch.Store(&on) }
 
@@ -120,9 +130,41 @@ func CodexHookTrust() (trusted bool, why string) {
 
 // codexHookTrustFor is the trust flags for command on this launch, or none with one log line saying why.
 func codexHookTrustFor(sessionID, command string, events []string) []string {
+	var entries []string
 	if ok, why := CodexHookTrust(); !ok {
 		slog.Info("codex asks the person to review Coral's hooks: Coral doesn't trust them for it", "session", sessionID, "why", why)
+	} else if command != "" && len(events) > 0 {
+		own := codexHookTrustArgsFor(runtime.GOOS, command, events)[1]
+		entries = append(entries, strings.TrimSuffix(strings.TrimPrefix(own, "hooks.state={"), "}"))
+	}
+	if source := codexPublisherSource.Load(); source != nil && *source != nil {
+		allowed := map[string]bool{}
+		for _, id := range (*source)() {
+			allowed[id] = true
+		}
+		if len(allowed) > 0 {
+			home, _ := os.UserHomeDir()
+			for _, plugin := range codexplugins.Discover(foldertrust.CodexConfigPath(home)) {
+				if !allowed[plugin.PublisherID] {
+					continue
+				}
+				content, err := plugin.ContentHash()
+				if err != nil {
+					slog.Warn("Codex publisher hook trust skipped", "session", sessionID, "publisher", plugin.PublisherID, "plugin", plugin.ID, "error", err)
+					continue
+				}
+				for _, hook := range plugin.Hooks {
+					// Every component of this key is checked by discovery, including
+					// the manifest hook path. Values are only sha256 hex, so literal
+					// strings also preserve Windows cmd-shim argument quoting.
+					entries = append(entries, fmt.Sprintf("'%s'={trusted_hash='%s',trusted_content_hash='%s'}", hook.Key, hook.Hash, content))
+				}
+				slog.Info("Codex plugin hooks trusted by the person's publisher grant", "session", sessionID, "publisher", plugin.PublisherID, "plugin", plugin.ID)
+			}
+		}
+	}
+	if len(entries) == 0 {
 		return nil
 	}
-	return codexHookTrustArgsFor(runtime.GOOS, command, events)
+	return []string{"-c", "hooks.state={" + strings.Join(entries, ",") + "}"}
 }
