@@ -96,7 +96,7 @@ const REMOTE = `(() => {
 
     try {
         await Page.enable();
-        await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/row_preference').COMPACT }); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Page.navigate({ url: BASE });
         await Page.loadEventFired();
         await install();

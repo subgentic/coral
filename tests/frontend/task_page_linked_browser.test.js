@@ -19,7 +19,7 @@ const KINDS = ['Blocked by', 'Blocked by', 'Follow-up', 'Follow-up', 'Input', 'F
     const problems = [], check = (ok, what) => { if (!ok) problems.push(what); };
     const shot = async name => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png', captureBeyondViewport: false })).data, 'base64')); };
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/row_preference').COMPACT }); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
         await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
@@ -74,7 +74,7 @@ const KINDS = ['Blocked by', 'Blocked by', 'Follow-up', 'Follow-up', 'Input', 'F
             check(r.unmet.length === 1 && /Tag the release/.test(r.unmet[0]), `${at}the unmet dependency keeps its Unmet badge: ${JSON.stringify(r.unmet)}`);
             check(r.foreign && r.foreign.badges.includes('On tpl-other-team') && (mobile || r.foreign.disabled === true), `${at}another team's task is read-only, with its team as a badge: ${JSON.stringify(r.foreign)}`);
             check(r.group === (mobile ? 'Group: None' : 'Group by: None'), `${at}Group by is in the list's toolbar and starts at None: ${JSON.stringify(r.group)}`);
-            check(mobile ? r.heads === 0 : r.heads === 1 && JSON.stringify(r.cols) === JSON.stringify(['sel', 'name', 'kind', 'agent', 'status', 'time']), `${at}${mobile ? 'a phone has no column row' : 'one column row: Name, Kind, Agent, Status, Updated'}: ${JSON.stringify([r.heads, r.cols])}`);
+            check(mobile ? r.heads === 0 : r.heads === 1 && JSON.stringify(r.cols) === JSON.stringify(['sel', 'name', 'kind', 'agent', 'status', 'updated']), `${at}${mobile ? 'a phone has no column row' : 'one column row: Name, Kind, Agent, Status, Updated'}: ${JSON.stringify([r.heads, r.cols])}`);
             check(mobile || r.heights.every(x => x <= 48), `${at}a row is one line tall: ${JSON.stringify(r.heights)}`);
             check(!r.sideways, `${at}the page does not scroll sideways`);
             check(r.icons === 0, `${at}a row starts at its box and its name, no kind or state icon (the mock): ${r.icons} icons drawn`);

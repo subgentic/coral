@@ -29,7 +29,7 @@ const A = 'a'.repeat(64), B = 'b'.repeat(64), C = 'c'.repeat(64);
     const rows = () => ev(`[...document.querySelectorAll('#team-panel-artifacts .ir-row[data-key]')].map(r => window.__na.text(r))`);
     const click = (sel, rx) => ev(`(() => { const e = [...document.querySelectorAll(${JSON.stringify(sel)})].filter(window.__na.vis).find(x => ${rx}.test(window.__na.name(x))); if (!e) return false; e.click(); return true; })()`);
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/row_preference').COMPACT }); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Emulation.setDeviceMetricsOverride({ width: 1600, height: 900, deviceScaleFactor: 1, mobile: false });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(); await installTP(ev);
         await seed(ev, TEAM); await stub(); await openTeam(ev, waitFor, TEAM); await goTab(ev, settle, 'Artifacts'); await settle(600);

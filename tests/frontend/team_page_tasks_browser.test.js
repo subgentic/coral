@@ -24,7 +24,7 @@ const TEAM = `qa-tasks-${Date.now() % 100000}`;
     const rows = () => ev(`[...document.querySelectorAll('#team-panel-tasks .ir-row[data-task-id]')].map(r => window.__na.text(r))`);
     const typeSearch = v => ev(`(() => { const i = document.querySelector('#team-panel-tasks input[aria-label="Search tasks"]'); i.value = ${JSON.stringify(v)}; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); return true; })()`);
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/row_preference').COMPACT }); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Emulation.setDeviceMetricsOverride({ width: 1600, height: 900, deviceScaleFactor: 1, mobile: false });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(); await installTP(ev);
         await seed(ev, TEAM); await stub(); await openTeam(ev, waitFor, TEAM); await goTab(ev, settle, 'Tasks'); await settle(600);
@@ -72,7 +72,7 @@ const TEAM = `qa-tasks-${Date.now() % 100000}`;
             await ev(`(() => { const b = [...document.querySelectorAll('#team-panel-tasks .ir-row[data-task-id]')].find(x => /Write docs/.test(x.textContent)); b.click(); return true; })()`); await settle(600);
             await waitFor(`!!document.querySelector('#team-panel-item .team-task-extra') && !!document.querySelector('#team-panel-item .team-task-linked .ir-row[data-linked-kind="Blocked by"]')`, 'the details under the facts (cost) and the Linked list (blocked by)', 4000);
             const t = await ev(`window.__na.text(document.getElementById('team-panel-item'))`), dep = await ev(`(() => { const r = document.querySelector('#team-panel-item .team-task-linked .ir-row[data-linked-kind="Blocked by"]'); return { name: r.querySelector('.ir-name').textContent, badges: [...r.querySelectorAll('.ir-badge')].map(b => b.textContent) }; })()`);
-            assert.ok(dep.name === '#1Fix the login bug' && dep.badges.includes('Unmet'), `Blocked by is a row of the Linked list (task #23861) naming the task, with its Unmet badge: ${JSON.stringify(dep)}`); assert.ok(/Cost\s*\$1\.50/.test(t), 'Cost');
+            assert.ok(dep.name === 'Fix the login bug task #1' && dep.badges.includes('Unmet'), `Blocked by is a row of the Linked list (task #23861) naming the task, with its Unmet badge: ${JSON.stringify(dep)}`); assert.ok(/Cost\s*\$1\.50/.test(t), 'Cost');
         });
         await S.run("the description reads as the Inbox's does: Markdown bullets, and text from an agent is never markup (no script, no image, nothing runs)", async () => {
             await waitFor(`!!document.querySelector('#team-panel-item .team-task-md')`, 'the description is rendered', 4000);

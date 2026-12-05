@@ -3,7 +3,8 @@
 .tasks-rows .ir-files { display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; padding: 0; font: inherit; color: var(--text-secondary); cursor: pointer; }
 .tasks-rows .ir-files .material-icons { font-size: var(--icon-inline-size); }
 .tasks-rows .ir-files:hover { color: var(--text-primary); }
-.tasks-rows.tasks-no-goal [data-col=goal] { display: none; } /* the Goal column is dropped when the list is narrow (its track goes with it) */
+.tasks-rows.tasks-no-goal [data-col=goal] { display: none; }
+:root[data-row-size=compact] .tasks-rows.tasks-no-goal :is(.ir-row.ir-mode-row, .ir-mode-head) .ir-mode-field[data-col=goal] { display: none; } /* the Compact rows' own display wins over the rule above */ /* the Goal column is dropped when the list is narrow (its track goes with it) */
 .tasks-rows.ir-table [data-col=agent], .tasks-rows.ir-table [data-ir-ctl=agent] { min-width: 0; max-width: 100%; overflow: hidden; } /* the agent stays inside its 8.5 rem track: a long name is cut with the ellipsis the name already has */
 /* mock v4 (UI/UX's 8 MUSTs, task #22591) */
 /* the toolbar: no Filters icon (mock v4 has none) (the magnifier is task #22605's) */
@@ -19,7 +20,7 @@
     :is(#team-panel-tasks .list-bar-search-row, .goal-tasks-bar, .goal-comments-bar) > :is(.team-tb-select, .tasks-sort-select) { display: block; flex: 0 1 auto; width: auto; min-width: 0; height: var(--control-touch-height, 44px); }
     :is(#team-panel-tasks .list-bar-search-row, .goal-tasks-bar, .goal-comments-bar) > .team-tb-action { margin-left: auto; flex: none; }
     /* a three-line row: the title (two lines), the goal and the files, then status, agent and time */
-    .tasks-rows .ir-main > .ir-title > .ir-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; overflow: clip; overflow-clip-margin: content-box; padding-block: 11px; margin-block: -11px; } /* two lines at most; a 44 px tap target whose padding shows no third line (phone_targets_census, the goal page's Tasks tab) */
+    .tasks-rows .ir-main > .ir-title > .ir-name, .tasks-rows .ir-main > .ir-title > .ir-mode-namecell > .ir-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; overflow: clip; overflow-clip-margin: content-box; padding-block: 11px; margin-block: -11px; } /* two lines at most; a 44 px tap target whose padding shows no third line (phone_targets_census, the goal page's Tasks tab) */
     .tasks-rows .ir-side > .ir-agent:has(> button.ir-agent) { padding: 0; margin: 0 -5px 0 0; } .tasks-rows .ir-side > .ir-agent > button.ir-agent { padding: 12px; margin: -12px; } /* the agent's button is the 44 px target, not the span around it */
     .tasks-rows .ir-context { display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
     .tasks-rows .ir-context > .ir-link { flex: 0 1 auto; min-width: 0; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

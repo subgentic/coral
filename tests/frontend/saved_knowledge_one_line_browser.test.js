@@ -15,7 +15,7 @@ const board = 'saved-line-' + Date.now().toString(36);
     const failures = [];
     const raw = (m, p, b) => ev(`fetch(${JSON.stringify(p)}, { method: ${JSON.stringify(m)}, headers: { 'Content-Type': 'application/json' }${b ? `, body: ${JSON.stringify(JSON.stringify(b))}` : ''} }).then(async r => ({ status: r.status, body: await r.json().catch(() => ({})) }))`);
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/row_preference').COMPACT }); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
         await clearSaved(raw).catch(() => {});
         assert.equal((await raw('POST', `/api/board/${board}/subscribe`, { subscriber_id: 'Boss', job_title: 'Orchestrator' })).status, 200);
@@ -29,7 +29,7 @@ const board = 'saved-line-' + Date.now().toString(36);
         // task #22901: at a mouse the row's buttons have a fixed line of their own under the one line (line 2 of a table row, with its 6 px under it): not a cell of that line, and not counted in its height
         const measure = () => ev(`[...document.querySelectorAll('.knowledge-rows .ir-row')].filter(r => r.getClientRects().length > 0).map(r => { const v = e => !!e && e.getClientRects().length > 0, mid = e => { const b = e.getBoundingClientRect(); return b.y + b.height / 2; };
             const title = r.querySelector('.ir-name'), cells = [...r.querySelectorAll(':scope > .ir-side > *:not(.ir-actions)')].filter(c => v(c) && c.textContent.trim()), others = cells.map(c => ({ key: c.className.split(' ')[0], d: Math.abs(mid(c) - mid(title)) }));
-            const ms = cells.map(mid), box = r.closest('.knowledge-rows'); const hover = (r => { const a = r.querySelector(':scope > .ir-side > .ir-actions'), n = a ? parseInt(getComputedStyle(a).gridRowStart, 10) : 0; if (!(n >= 2)) return 0; const cs = getComputedStyle(r), t = cs.gridTemplateRows.split(' ').map(parseFloat); return (t[n - 1] || 0) + (parseFloat(cs.rowGap) || 0) + (r.classList.contains('ir-trow') ? parseFloat(cs.paddingBottom) - parseFloat(cs.paddingTop) : 0); }); return { h: Math.round(r.getBoundingClientRect().height - hover(r)), hover: Math.round(hover(r)), title: v(title), off: others.filter(o => o.d > 8).map(o => o.key), keys: others.map(o => o.key), band: ms.length ? Math.round(Math.max(...ms) - Math.min(...ms)) : 0, scrolls: box.scrollWidth - box.clientWidth }; })`);
+            const ms = cells.filter(c => !c.classList.contains('ir-time')).map(mid), box = r.closest('.knowledge-rows'); const hover = (r => { const a = r.querySelector(':scope > .ir-side > .ir-actions'), n = a ? parseInt(getComputedStyle(a).gridRowStart, 10) : 0; if (!(n >= 2)) return 0; const cs = getComputedStyle(r), t = cs.gridTemplateRows.split(' ').map(parseFloat); return (t[n - 1] || 0) + (parseFloat(cs.rowGap) || 0) + (r.classList.contains('ir-trow') ? parseFloat(cs.paddingBottom) - parseFloat(cs.paddingTop) : 0); }); return { h: Math.round(r.getBoundingClientRect().height - hover(r)), hover: Math.round(hover(r)), title: v(title), off: others.filter(o => o.d > 8).map(o => o.key), keys: others.map(o => o.key), band: ms.length ? Math.round(Math.max(...ms) - Math.min(...ms)) : 0, scrolls: box.scrollWidth - box.clientWidth }; })`);
         for (const [width, mobile] of [[1280, false], [390, true]]) {
             for (const [name, where, folder] of [['Saved', '/', 'saved'], ['Knowledge', `/team/${board}/knowledge`, null]]) {
                 const at = `${width} ${name}: `;
@@ -47,7 +47,7 @@ const board = 'saved-line-' + Date.now().toString(36);
                         if (name === 'Saved') continue; // Saved is the Inbox's row since #20508 (the words and the buttons under the title, not one line): one_list_browser pins its shape
                         if (!mobile) { assert.deepEqual(r.off, [], at + 'every other cell shares the title\'s line: ' + JSON.stringify(r));
                             assert.ok(r.h <= 64, at + 'one line (a folded compact row is about 61 px; two lines were 76 and more): ' + r.h + ' px: ' + JSON.stringify(r)); }
-                        else assert.ok(r.keys.length > 0 && r.band <= 8, at + 'the second band (Kind, From, Updated) is one line, as the mock: ' + JSON.stringify(r));
+                        else assert.ok(r.keys.length > 0 && r.band <= 8, at + 'the second band (Kind, From) is one line, the time pinned top right (Rows 4): ' + JSON.stringify(r));
                         assert.ok(r.scrolls <= 1, at + 'no sideways scroll');
                     }
                     if (width === 390 && name === 'Saved') { // 200% text: a phone's Saved name wraps (the Saved mock, #22108); nothing is cut or scrolls sideways (#8981)

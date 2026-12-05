@@ -58,6 +58,7 @@
 .ir-title > .ir-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ir-name { text-decoration: none; }
 .ir-row:is(:hover, :focus-within) :is(a, button).ir-name { text-decoration: underline; } /* only a title that opens something (R2-MUST-2) */
+.ir-row button.ir-name:focus-visible { outline-offset: -2px; } /* the ring of a title that opens the row stays inside its box, which the row's overflow would cut (as the table's .dt-primary) */
 .ir-done .ir-title { font-weight: var(--fw-medium); color: var(--text-secondary); }
 .ir-body { grid-column: main; justify-self: start; margin-top: 8px; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--field-fill); font-size: var(--fs-copy); line-height: var(--lh-body); color: var(--text-primary); } /* a note (Activity's "Your note:") stays under the title, as wide as its words: it does not run under the team, status and time (Operator on task #24184) */
 .ir-body p { margin: 0; }
@@ -226,7 +227,7 @@
 
 /* Secondary goal/task references share the title's first line, before its team (#22746). */
 .ir-has-refs > .ir-main > .ir-title { display: flex; align-items: baseline; white-space: nowrap; overflow: visible; }
-:root .ir-has-refs > .ir-main > .ir-title > .ir-name { display: block; -webkit-line-clamp: 1; line-clamp: 1; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root .ir-has-refs > .ir-main > .ir-title > .ir-name, :root .ir-has-refs > .ir-main > .ir-title > .ir-mode-namecell > .ir-name { display: block; -webkit-line-clamp: 1; line-clamp: 1; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ir-has-refs .ir-title > .ir-ver { flex: none; white-space: nowrap; } /* the version is whole: a long name gives way (its own ellipsis) before the version is cut to "ver…" or to nothing (task #23131) */
 .ir-title-meta { display: inline-flex; align-items: baseline; flex: 0 0 auto; max-width: calc(100% - 8px); min-width: 0; margin-left: 8px; gap: 8px; font-size: var(--fs-ledger-meta); font-weight: var(--fw-regular); }
 .ir-refs { flex: none; white-space: nowrap; }
@@ -248,7 +249,7 @@
 }
 
 @container (max-width: 22.5rem) {
-    :root .ir-has-refs > .ir-main > .ir-title > .ir-name { min-width: 1em; }
+    :root .ir-has-refs > .ir-main > .ir-title > .ir-name, :root .ir-has-refs > .ir-main > .ir-title > .ir-mode-namecell > .ir-name { min-width: 1em; }
 }
 :root .ir-row .ir-title-meta .ir-refs .ir-numbered { text-decoration: none; }
 :root .ir-row .ir-title-meta .ir-refs .ir-numbered:is(:hover, :focus-visible) { text-decoration: underline; text-decoration-color: currentColor; }
@@ -312,6 +313,8 @@
     .ir-row.ir-mode-row .ir-name:has(> .ir-mode-title) { display: inline; }
     .ir-row.ir-mode-row .ir-title .ir-id { margin-left: 6px; }
     .ir-row.ir-mode-row .ir-mode-title { white-space: normal; overflow: visible; }
+    .ir-row.ir-mode-row.ir-has-refs .ir-name:has(> .ir-mode-title) { display: flex; align-items: baseline; gap: 6px; }
+    .ir-row.ir-mode-row.ir-has-refs .ir-mode-title { flex: 0 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* inline references keep the title on one line */
     .ir-row.ir-mode-row .ir-main > .ir-title { margin-right: 62px; }
     .ir-row.ir-mode-row .ir-mode-details { margin-right: 44px; }
     .ir-row.ir-mode-row .ir-side > .ir-time { position: absolute; top: 10px; right: 12px; }

@@ -14,7 +14,7 @@ const { coralReady } = require('./helpers/wait');
     const shot = sceneShots(Page, 'inbox-tasks-no-files');
     const B = 'mt-2f0x-' + Date.now().toString(36);
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/row_preference').COMPACT }); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
         await showTasksTab(Page); // the Tasks tab is shown again for this suite (#22109)
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
@@ -40,7 +40,7 @@ const { coralReady } = require('./helpers/wait');
                         const bgOf = e => { for (let n = e; n; n = n.parentElement) { const c = getComputedStyle(n).backgroundColor; if (c && !/rgba\\(.*, 0\\)$/.test(c) && c !== 'transparent') return c; } return getComputedStyle(document.body).backgroundColor; };
                         const bg = bgOf(td), ratios = {}; for (const k of ['queued', 'active', 'blocked', 'done']) { const p = document.createElement('span'); p.className = 'dt-state goal-state-task-' + k; p.textContent = k; td.append(p); ratios[k] = Math.round(((a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05))(lum(getComputedStyle(p).color), lum(bg)) * 100) / 100; p.remove(); }
                         return { cls: cell.className, text: cell.textContent.trim(), dot: !!td.querySelector('.goal-dot'), border: cs.borderTopWidth, bg: cs.backgroundColor, radius: cs.borderTopLeftRadius, ratios }; })()`);
-                    assert.ok(/dt-state/.test(st.cls) && !/chip/.test(st.cls) && !st.dot && st.border === '0px' && /rgba\(0, 0, 0, 0\)|transparent/.test(st.bg) && st.text, `${width} ${theme}: the state is plain text, no pill, dot or fill: ` + JSON.stringify(st));
+                    assert.ok(/dt-state/.test(st.cls) && !st.dot && st.text, `${width} ${theme}: the state is its word in the row's shared chip (Rows 4), no dot: ` + JSON.stringify(st));
                     assert.ok(Object.values(st.ratios).every(r => r >= 4.5), `${width} ${theme}: every state's text holds 4.5:1 on the row: ` + JSON.stringify(st.ratios));
                     { // and on every kind of row: rest, open (aria-current, the row's hover background), selected and quiet, in this theme (QA Reviewer 2 on #11189: Queued was 4.40:1 on the open row, #11210)
                         const rows = await ev(`(() => { const P = c => { const n = c.match(/[\\d.]+/g).map(Number), k = c.startsWith('color(') ? 255 : 1; return [n[0] * k, n[1] * k, n[2] * k, c.includes('/') || n.length > 3 ? n[3] : 1]; };
