@@ -363,12 +363,21 @@ func IsInternalRemotePath(method, path string) bool {
 // CallMetricSummary first writes queued metrics so the summary includes
 // every request recorded so far.
 func (s *DB) CallMetricSummary(ctx context.Context, since time.Time) ([]CallMetricSummary, error) {
+	return s.CallMetricSummaryUntil(ctx, since, time.Time{})
+}
+
+// CallMetricSummaryUntil is CallMetricSummary up to until (exclusive; the zero time is no end): the Analytics page's Custom range (task #24395). An hour's rollup counts when its hour starts before until.
+func (s *DB) CallMetricSummaryUntil(ctx context.Context, since, until time.Time) ([]CallMetricSummary, error) {
 	if err := s.FlushCallMetrics(ctx); err != nil {
 		return nil, err
 	}
 	// Raw rows for the last day, hourly rollups before that (#4098): no hour is in both, since
 	// an hour's raw rows are deleted in the transaction that rolls them up. A window starting
 	// mid-hour counts that whole rolled-up hour.
+	rawUntil, hourUntil := "9999", "9999" // no end: after every stamp and hour
+	if !until.IsZero() {
+		rawUntil, hourUntil = until.UTC().Format(time.RFC3339Nano), hourPrefix(until)
+	}
 	var out []CallMetricSummary
 	err := s.Reader().SelectContext(ctx, &out, `SELECT operation, call_type, agent_name, board_name,
 		SUM(calls) AS calls, SUM(errors) AS errors,
@@ -381,19 +390,19 @@ func (s *DB) CallMetricSummary(ctx context.Context, since time.Time) ([]CallMetr
 				COALESCE(cm.duration_ms, 0) AS duration_sum_ms,
 				CASE WHEN cm.duration_ms IS NULL THEN 0 ELSE 1 END AS duration_n
 			FROM call_metrics cm LEFT JOIN live_sessions ls ON ls.session_id = cm.session_id
-			WHERE cm.created_at >= ? AND cm.operation NOT IN (?, ?, ?)
+			WHERE cm.created_at >= ? AND cm.created_at < ? AND cm.operation NOT IN (?, ?, ?)
 			UNION ALL
 			SELECT h.operation, h.call_type,
 				COALESCE(NULLIF(ls.display_name, ''), h.agent_name) AS agent_name,
 				COALESCE(NULLIF(h.board_name, ''), ls.board_name, '') AS board_name,
 				h.calls, h.errors, h.duration_sum_ms, h.duration_n
 			FROM call_metrics_hourly h LEFT JOIN live_sessions ls ON ls.session_id = NULLIF(h.session_id, '')
-			WHERE h.hour >= ? AND h.operation NOT IN (?, ?, ?)
+			WHERE h.hour >= ? AND h.hour < ? AND h.operation NOT IN (?, ?, ?)
 		)
 		GROUP BY operation, call_type, agent_name, board_name
 		ORDER BY SUM(calls) DESC`,
-		since.UTC().Format(time.RFC3339Nano), internalMetricOperations[0], internalMetricOperations[1], internalMetricOperations[2],
-		hourPrefix(since), internalMetricOperations[0], internalMetricOperations[1], internalMetricOperations[2])
+		since.UTC().Format(time.RFC3339Nano), rawUntil, internalMetricOperations[0], internalMetricOperations[1], internalMetricOperations[2],
+		hourPrefix(since), hourUntil, internalMetricOperations[0], internalMetricOperations[1], internalMetricOperations[2])
 	return out, err
 }
 

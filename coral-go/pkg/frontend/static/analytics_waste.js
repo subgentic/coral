@@ -5,7 +5,7 @@
 import { importOnce } from './import_once.js';
 import { isCloud } from './server_base.js';
 const { dataTable, tableState, el } = await importOnce('./data_table.js');
-const { daysFor } = await importOnce('./analytics_limit_waits.js');
+const { rangeFor } = await importOnce('./analytics_limit_waits.js');
 
 export const WASTE_NOTE = 'Input an agent paid for again without learning anything new. Counted per agent from the transcripts Coral already reads.';
 export const WASTE_TERMS = [
@@ -80,7 +80,7 @@ export async function showWaste(host, period) {
     const mine = ++state.seq;
     let data = null;
     try {
-        const resp = await fetch(`/api/analytics/waste?days=${daysFor(period)}${team ? `&team=${encodeURIComponent(team)}` : ''}`);
+        const resp = await fetch(`/api/analytics/waste?${await rangeFor(period)}${team ? `&team=${encodeURIComponent(team)}` : ''}`);
         if (mine !== state.seq) return;
         if (resp.status === 403) { say(host, 'The waste figures are for the person at this computer only.', 'status'); return; }
         data = resp.ok ? wasteModel(await resp.json().catch(() => null)) : null;

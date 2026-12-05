@@ -2,7 +2,7 @@
  *  - tokens per landed commit over the last 24 hours (or 7 days) against the 7 days before, the usual line, a bar a day or an hour (tokens or tool calls per commit), how it is counted, who spends. Tokens are input plus output with the cache reads
  *    beside them, never inside; a commit counts once when it reaches main, its author is the agent, an author that matches no agent is "Unattributed"; an agent with no source is "Not measured", never zero. A day with no commit has no bar.
  *  - task time: tasks done, median and slowest 1 in 10 from claimed to done, the wait before claimed, review time (assignment to approval), sent back 2 or more times, tasks done a day or an hour, and by agent. A measure the endpoint does not return is left out.
- * One read feeds both: GET /api/board/<team>/spend?range=24h|7d sends counts and seconds, not ratios; the page divides. Everything is built with the DOM and textContent: agent names are written by agents. Lazy: cost_dashboard.js imports it. */
+ * One read feeds both: GET /api/board/<team>/spend?range=24h|7d (or from and to, task #24395) sends counts and seconds, not ratios; the page divides. Everything is built with the DOM and textContent: agent names are written by agents. Lazy: cost_dashboard.js imports it. */
 import { state } from './state.js';
 import { compactFigure, compactDuration } from './format.js';
 import { boardFetch, identityKey, isCloud, noteBoardLabels, serverFetch, spendTeamKeys } from './server_base.js';
@@ -17,7 +17,7 @@ const { phoneOneLine } = await importOnce('./analytics_views.js'); // a phone: o
 const TEAM_KEY = 'coral-spend-team';
 const HOURLY_WHY = 'Hourly is for the last 24 hours.';
 const DRIFT = 1.3; // the bar of a day is amber when it is 30% above usual (colour only: nothing is sent to anyone)
-const model = { team: '', range: '24h', data: null, loading: false, error: '', seq: 0, metric: 'tokens', grain: 'day', doneGrain: 'day' };
+const model = { team: '', range: 'range=24h', sig: 'day', hourly: true, word: '24 h', words: 'last 24 h', data: null, loading: false, error: '', seq: 0, metric: 'tokens', grain: 'day', doneGrain: 'day' };
 let root = null, timeRoot = null;
 
 
@@ -67,7 +67,7 @@ function figures(data, range) {
     const above = per != null && usualPer ? Math.round((per / usualPer - 1) * 100) : null;
     const tc = data.tool_calls, measured = !!(tc && tc.measured_agents);
     return { noCommits, reason: String(c.reason || ''), win, usual, per, usualPer, above, commits: c.window || 0, usualCommits: c.usual || 0, unattributed: c.unattributed || 0, cacheReads: Number(data.tokens && data.tokens.window && data.tokens.window.cache_read) || 0,
-        toolPer: measured ? ratio(num(tc.window), c.window) : null, usualToolPer: measured ? ratio(num(tc.usual), c.usual) : null, toolMeasured: tc ? [tc.measured_agents, tc.of_agents] : null, windowWord: range === '7d' ? '7 days' : '24 h' };
+        toolPer: measured ? ratio(num(tc.window), c.window) : null, usualToolPer: measured ? ratio(num(tc.usual), c.usual) : null, toolMeasured: tc ? [tc.measured_agents, tc.of_agents] : null, windowWord: range };
 }
 
 function headline(f) {
@@ -131,7 +131,7 @@ const dayLabel = (d) => String(d.day || '').slice(5);
 const hourLabel = (d) => { const t = new Date(d.hour); return Number.isNaN(t.getTime()) ? String(d.hour || '') : `${String(t.getHours()).padStart(2, '0')}:00`; };
 
 function chart(data, f) {
-    const hourly = model.grain === 'hour' && Array.isArray(data.per_hour) && data.per_hour.length && model.range === '24h';
+    const hourly = model.grain === 'hour' && Array.isArray(data.per_hour) && data.per_hour.length && model.hourly;
     const list = (hourly ? data.per_hour : data.per_day) || [];
     const tools = model.metric === 'tools';
     const value = (d) => (tools ? ratio(num(d.tool_calls), d.commits) : ratio(tokensOf(d), d.commits));
@@ -145,12 +145,12 @@ function chart(data, f) {
     const ctl = el('div', 'spend-controls');
     const toolsOn = !!(f.toolMeasured && f.toolMeasured[0]);
     ctl.append(toggles('Trend shows', [{ key: 'tokens', label: 'Tokens' }, { key: 'tools', label: 'Tool calls', disabled: !toolsOn, title: toolsOn ? '' : 'Not measured' }], model.metric, k => { model.metric = k; draw(); }),
-        toggles('Trend by', [{ key: 'day', label: 'Daily' }, { key: 'hour', label: 'Hourly', disabled: model.range !== '24h' || !(data.per_hour && data.per_hour.length), title: model.range === '24h' ? '' : 'Hourly is for the last 24 hours' }], hourly ? 'hour' : 'day', k => { model.grain = k; draw(); }));
+        toggles('Trend by', [{ key: 'day', label: 'Daily' }, { key: 'hour', label: 'Hourly', disabled: !model.hourly || !(data.per_hour && data.per_hour.length), title: model.hourly ? '' : 'Hourly is for the last 24 hours' }], hourly ? 'hour' : 'day', k => { model.grain = k; draw(); }));
     head.append(ctl);
     wrap.append(head);
     wrap.append(bars(rows, { usual, name: `${noun} each ${hourly ? 'hour' : 'day'}, ${rows.length} ${hourly ? 'hours' : 'days'}`, amberAbove: usual ? usual * DRIFT : null, unit }));
     const axis = el('div', 'spend-axis'); axis.setAttribute('aria-hidden', 'true'); axis.append(el('span', null, hourly ? '24 hours ago' : `${rows.length} days ago`), el('span', null, hourly ? 'now' : 'to' + 'day')); // the word is spelled in two parts: the icon-name lint reads a quoted word as an icon
-    const why = [!toolsOn ? 'Tool calls are not measured.' : '', model.range !== '24h' ? HOURLY_WHY : ''].filter(Boolean).join(' '); // a disabled button gives no tooltip to a keyboard or a touch: the reason is in the text
+    const why = [!toolsOn ? 'Tool calls are not measured.' : '', !model.hourly ? HOURLY_WHY : ''].filter(Boolean).join(' '); // a disabled button gives no tooltip to a keyboard or a touch: the reason is in the text
     wrap.append(axis, el('p', 'spend-note', [usual ? `Dashed line: usual, ${unit(usual)}. The last bar is amber when it is 30% above.` : `No usual yet: there is no commit in the 7 days before${tools ? ' or no tool call recorded' : ''}.`, why].filter(Boolean).join(' ')));
     return wrap;
 }
@@ -180,7 +180,7 @@ function drawSpend() {
     }
     if (model.loading && !model.data) { body.append(el('p', 'empty-state', 'Loading…')); return; }
     const data = model.data; if (!data) return;
-    const f = figures(data, model.range);
+    const f = figures(data, model.word);
     const cards = el('div', 'cost-summary-cards spend-cards');
     cards.append(card(f.commits ? fmtTokens(f.per) : '—', `tokens per landed commit, ${f.windowWord}`, f.commits ? '' : 'no commit landed'),
         card(f.toolPer != null ? (f.toolPer >= 10 ? String(Math.round(f.toolPer)) : f.toolPer.toFixed(1)) : 'Not measured', `tool calls per landed commit, ${f.windowWord}`, f.toolMeasured ? `${f.toolMeasured[0]} of ${f.toolMeasured[1]} agents measured` : ''),
@@ -214,7 +214,7 @@ function drawTime() {
     if (!model.team) { body.append(el('p', 'empty-state', 'Open a team to see how long its tasks take.')); return; } // the view is in the list for every team: with none, it says so
     if (!tt || model.error) { if (!model.loading) body.append(el('p', 'empty-state', model.error || 'No task time for this team yet.')); return; }
     const w = tt.window || {}, u = tt.usual || {};
-    const word = model.range === '7d' ? 'last 7 days' : 'last 24 h';
+    const word = model.words;
     const cards = el('div', 'cost-summary-cards spend-cards');
     const usualDay = num(u.done) != null ? Math.round(u.done / 7) : null;
     if (num(w.done) != null) cards.append(card(String(w.done), `tasks done, ${word}`, usualDay != null ? `usual ${usualDay} a day` : ''));
@@ -223,19 +223,19 @@ function drawTime() {
     if (num(w.wait_median_s) != null) cards.append(card(fmtDur(w.wait_median_s), 'median wait before claimed', ''));
     if (num(w.review_median_s) != null) cards.append(card(fmtDur(w.review_median_s), 'median in review, assignment to approval', ''));
     if (num(w.sent_back) != null) cards.append(card(`${w.sent_back} of ${w.done || 0}`, 'sent back 2 or more times', num(w.rounds_mean) != null ? `${w.rounds_mean.toFixed(1)} rounds on average` : ''));
-    const hourly = model.doneGrain === 'hour' && Array.isArray(tt.per_hour) && tt.per_hour.length && model.range === '24h';
+    const hourly = model.doneGrain === 'hour' && Array.isArray(tt.per_hour) && tt.per_hour.length && model.hourly;
     const list = (hourly ? tt.per_hour : tt.per_day) || [];
     let box = null, sec = null;
     if (list.length) {
         box = el('section', 'spend-box');
         const head = el('div', 'spend-chart-head'); head.append(el('h4', 'spend-box-title', 'Tasks done'));
-        head.append(toggles('Tasks done by', [{ key: 'day', label: 'Daily' }, { key: 'hour', label: 'Hourly', disabled: model.range !== '24h' || !(tt.per_hour && tt.per_hour.length), title: model.range === '24h' ? '' : 'Hourly is for the last 24 hours' }], hourly ? 'hour' : 'day', k => { model.doneGrain = k; drawTime(); }));
+        head.append(toggles('Tasks done by', [{ key: 'day', label: 'Daily' }, { key: 'hour', label: 'Hourly', disabled: !model.hourly || !(tt.per_hour && tt.per_hour.length), title: model.hourly ? '' : 'Hourly is for the last 24 hours' }], hourly ? 'hour' : 'day', k => { model.doneGrain = k; drawTime(); }));
         box.append(head);
         const rows = list.map(d => ({ label: hourly ? hourLabel(d) : dayLabel(d), value: d.done ? d.done : null }));
         const usual = usualDay != null && !hourly ? usualDay : null;
         box.append(bars(rows, { usual, name: `Tasks done each ${hourly ? 'hour' : 'day'}`, unit: v => String(Math.round(v)) })); // more tasks done than usual is good news: this chart is never amber
         const axis = el('div', 'spend-axis'); axis.setAttribute('aria-hidden', 'true'); axis.append(el('span', null, hourly ? '24 hours ago' : `${rows.length} days ago`), el('span', null, hourly ? 'now' : 'to' + 'day'));
-        box.append(axis, el('p', 'spend-note', [usual ? `Dashed line: usual, ${usual} a day. A day with no task done has no bar.` : 'A time with no task done has no bar.', model.range !== '24h' ? HOURLY_WHY : ''].filter(Boolean).join(' ')));
+        box.append(axis, el('p', 'spend-note', [usual ? `Dashed line: usual, ${usual} a day. A day with no task done has no bar.` : 'A time with no task done has no bar.', !model.hourly ? HOURLY_WHY : ''].filter(Boolean).join(' ')));
     }
     const agents = Array.isArray(tt.agents) ? tt.agents : [];
     if (agents.length) {
@@ -256,13 +256,13 @@ function draw() { drawSpend(); drawTime(); }
 const SPEND_FRESH_MS = 10000; // a read of this team and range is reused for ten seconds: switching Analytics views redrew from the same numbers and asked again each time (#9250); the 15 s poll and the Refresh button read again
 async function loadSpend(force = false) {
     if (!model.team) { draw(); return; }
-    const key = `${model.team}|${model.range}`;
+    const key = `${model.team}|${model.sig}`;
     if (!force && model.data && model.key === key && Date.now() - model.at < SPEND_FRESH_MS) { model.loading = false; draw(); return; }
     const seq = ++model.seq, team = model.team;
     model.loading = !model.data; model.error = '';
     draw();
     try {
-        const r = await boardFetch(team, `/spend?range=${model.range}`);
+        const r = await boardFetch(team, `/spend?${model.range}`);
         if (seq !== model.seq) return;
         if (r.status === 404) { model.data = null; model.error = 'No spend data for this team yet.'; }
         else if (!r.ok) throw new Error(String(r.status));
@@ -272,18 +272,22 @@ async function loadSpend(force = false) {
     draw();
 }
 
-/** The Analytics tab's range (hour, day, week, month) as the sections': 24 hours or 7 days. */
-const rangeOf = (period) => (period === 'week' || period === 'month' ? '7d' : '24h');
+const P = await importOnce('./analytics_period.js'); // the page bar's Period (task #24395)
+/** The page's period as the sections read it: Last 24 hours and Last 7 days are the route's own words, any other period its from and to; a period of one day is hourly. */
+function spendRange(sig) {
+    const p = P.fromSig(sig), w = P.periodWindow(p);
+    return { range: P.rangeQuery((d, k) => (k === 'day' ? 'range=24h' : k === 'week' ? 'range=7d' : null), p), hourly: w.days === 1, word: w.custom ? w.label : w.days === 1 ? '24 h' : `${w.days} days`, words: w.custom ? w.label : w.days === 1 ? 'last 24 h' : `last ${w.days} days` };
+}
 
 /** Mount the two sections in `host` (tokens per commit) and `timeHost` (task time) and read them: `period` is the Analytics time range. Called on every refresh of the tab. */
 export function showSpend(host, period, timeHost, force = false) {
-    const range = rangeOf(period);
+    const sr = spendRange(period);
     const list = teams();
     const saved = isCloud() ? '' : browserLocal.get(TEAM_KEY) || '';
     const bar = document.getElementById('cost-team')?.value || ''; // the page bar's Team select (#21111) picks the team here when it is one of these
     const team = bar && list.includes(bar) ? bar : list.includes(model.team) ? model.team : (list.includes(saved) ? saved : (list[0] || ''));
-    const changed = team !== model.team || range !== model.range;
-    model.team = team; model.range = range;
+    const changed = team !== model.team || period !== model.sig;
+    model.team = team; model.sig = period; Object.assign(model, sr);
     if (!host.dataset.built) {
         host.dataset.built = '1';
         const head = el('div', 'spend-head');

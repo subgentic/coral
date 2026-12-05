@@ -30,10 +30,11 @@ FILE_PARAMS = {'filepath', 'dir', 'path', 'worktree_path', 'working_directory', 
 # loosen the table any other way.
 EXTRA = {
     # The Analytics reads the Hub owner has (coral-hub #261001): router_board.go registers them on a handler made in the same line (routes.NewEfficiencyHandler(...).Efficiency), which the registration scan above does not follow.
-    # What each handler reads: efficiency metric, group_by, range and team; inbox-vs-chat days and team; tasks range, group_by, reviews (a plain flag) and team (#21111: the Cost page's Team select).
-    'GET /api/analytics/efficiency': {'metric', 'group_by', 'range', 'team'},
-    'GET /api/analytics/inbox-vs-chat': {'days', 'team'},
-    'GET /api/analytics/tasks': {'range', 'group_by', 'reviews', 'team'},
+    # What each handler reads: efficiency metric, group_by, range and team; inbox-vs-chat days and team; tasks range, group_by, reviews (a plain flag) and team (#21111: the Cost page's Team select);
+    # and each from and to, the Analytics page's Custom range (task #24395, parseAnalyticsWindow).
+    'GET /api/analytics/efficiency': {'metric', 'group_by', 'range', 'team', 'from', 'to'},
+    'GET /api/analytics/inbox-vs-chat': {'days', 'team', 'from', 'to'},
+    'GET /api/analytics/tasks': {'range', 'group_by', 'reviews', 'team', 'from', 'to'},
     # The all-boards goals read (#7260): ListAllGoals reads state and board from a url.Values it parsed itself (a mistyped query string is refused, not dropped), which the scan above does not follow.
     'GET /api/goals': {'state', 'board'},
     # Which artifact a shortened link means (#9841): resolveArtifactRefs reads the repeatable link from the query map, which the scan above does not follow (not named ref: that name is a file reference here).
@@ -199,6 +200,18 @@ allowed = subprocess.run(['go', 'run', './internal/tools/routeshapes'], cwd='cor
                          text=True, input='\n'.join(sorted(rows)) + '\n').stdout.split('\n')
 allowed = {line for line in allowed if line}
 rows = {shape: ps for shape, ps in rows.items() if shape in allowed}
+
+# A route the tunnel allows, still registered, keeps its entry: a regeneration that loses one (a handler's reads moved into a helper the scan does
+# not follow, e.g. a call whose arguments have parentheses) would make the Hub strip or refuse that route's query. Task #24395 lost
+# GET /api/token-usage/by-team's since this way. Compared with the committed table, whichever --out this run writes.
+COMMITTED = 'coral-go/pkg/tunnel/routes_query.go'
+try:
+    before = set(re.findall(r'^\t"([A-Z]+ [^"]+)":', open(COMMITTED, encoding='utf-8').read(), re.M))
+except FileNotFoundError:
+    before = set()
+lost = sorted(shape for shape in before if shape in allowed and not rows.get(shape))
+if lost:
+    sys.exit('these routes are registered and let through but lost every query parameter (follow the handler\'s reads, or list them in EXTRA): ' + ', '.join(lost))
 
 lines = []
 for shape in sorted(rows):

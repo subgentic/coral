@@ -43,7 +43,7 @@ const TASKS = [task(1, 0.28, 7, '=HYPERLINK("http://x","go")'), task(2, 0.27, 7,
         await waitFor(`document.querySelectorAll('#cost-team option').length === 3`, 'the teams in the Team select', 15000);
 
         await run('the control is in the page bar, after the range and the Team select, and opens the chooser with the range said', async () => {
-            assert.deepEqual(await ev(`[...document.querySelector('.cost-header-actions').children].map(c => c.id || c.textContent.replace(/\\s+/g, ' ').trim().replace(/^refresh /, ''))`), ['cost-time-range', 'cost-team', 'Refresh', 'cost-export']);
+            assert.deepEqual(await ev(`[...document.querySelector('.cost-header-actions').children].map(c => c.id || c.textContent.replace(/\\s+/g, ' ').trim().replace(/^refresh /, ''))`), ['cost-time-range', 'cost-custom-range', 'cost-team', 'Refresh', 'cost-export'], 'the Custom range days (hidden until picked, task #24395) sit after the Period');
             assert.equal(await ev(`document.getElementById('cost-export').textContent.trim()`), 'Export CSV');
             await ev(`document.getElementById('cost-export').click(); true`);
             await waitFor(`!!document.getElementById('cost-export-modal')`, 'the chooser', 5000);
@@ -99,11 +99,19 @@ const TASKS = [task(1, 0.28, 7, '=HYPERLINK("http://x","go")'), task(2, 0.27, 7,
             assert.equal(Number(c.rows[c.rows.length - 1].split(',')[7]), 0.05, 'the Total row is the page total of the team');
             await ev(`(() => { const s = document.getElementById('cost-team'); s.value = ''; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
         });
-        await run('Export CSV belongs to the Overview alone', async () => {
+        await run('Export CSV is on every view: another view downloads the table it shows, at once (task #24395)', async () => {
             await ev(`import((window.__coralStatic || '/static/') + 'analytics_views.js').then(m => m.selectView('task')).then(() => true)`);
-            await waitFor(`getComputedStyle(document.getElementById('cost-export')).display === 'none'`, 'hidden on By task', 5000);
+            await waitFor(`getComputedStyle(document.getElementById('cost-export')).display !== 'none' && document.querySelectorAll('#cost-by-task tbody tr').length > 0`, 'shown on By task, its table drawn', 5000);
+            assert.equal(await ev(`document.getElementById('cost-export').hasAttribute('aria-haspopup')`), false, 'no dialog on another view');
+            await ev(`window.__dl = null; document.getElementById('cost-export').click(); true`);
+            await waitFor(`window.__dl !== null && window.__dl.text !== undefined`, 'the By task download', 5000);
+            const d = await ev(`window.__dl`);
+            assert.match(d.name, /^coral-task-day-\d{4}-\d{2}-\d{2}\.csv$/, d.name);
+            const lines = d.text.replace(/^\uFEFF/, '').trim().split(/\r\n/);
+            assert.ok(/^Task,/.test(lines[0]) && lines.length >= 2, 'the header row of the By task table and its rows: ' + JSON.stringify(lines.slice(0, 2)));
+            assert.equal(await ev(`document.getElementById('cost-export-modal')`), null, 'no chooser opened');
             await ev(`import((window.__coralStatic || '/static/') + 'analytics_views.js').then(m => m.selectView('overview')).then(() => true)`);
-            await waitFor(`getComputedStyle(document.getElementById('cost-export')).display !== 'none'`, 'back on the Overview', 5000);
+            await waitFor(`getComputedStyle(document.getElementById('cost-export')).display !== 'none' && document.getElementById('cost-export').getAttribute('aria-haspopup') === 'dialog'`, 'back on the Overview: the chooser', 5000);
         });
         await run('a phone keeps the chooser on the screen and the page from scrolling sideways', async () => {
             await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
