@@ -22,6 +22,7 @@ import (
 	at "github.com/subgentic/coral/internal/agenttypes"
 	"github.com/subgentic/coral/internal/executil"
 	"github.com/subgentic/coral/internal/safego"
+	"github.com/subgentic/coral/internal/shellscript"
 	"github.com/subgentic/coral/internal/store"
 )
 
@@ -162,7 +163,7 @@ func (wr *WorkflowRunner) executeShellStep(ctx context.Context, runID int64, ste
 		result.ErrorTail = msg
 		return derr
 	}
-	cmd, cleanup, scrub, cerr := shellCommand(stepCtx, shell, expandedCmd) // Windows: the command as a script file, so sh runs exactly what was checked (#639)
+	cmd, cleanup, scrub, cerr := shellscript.Command(stepCtx, shell, expandedCmd) // Windows: the command as a script file, so sh runs exactly what was checked (#639)
 	if cerr != nil {
 		msg := "coral: " + cerr.Error() + "\n"
 		sf.writeNew("stderr.txt", []byte(msg))
