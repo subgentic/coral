@@ -449,16 +449,17 @@ async function _checkTeamGitDir() {
     const dirInput = document.getElementById("launch-team-dir");
     const dir = dirInput ? dirInput.value.trim() : '';
     if (!dir || !teamForm()) return;
+    const stillHere = () => server === _effectiveServer(launch.server) && (document.getElementById("launch-team-dir")?.value || '').trim() === dir; // the folder and computer this answer was asked for are still the ones in the dialog
     try {
         const resp = await serverFetch(server, `/api/filesystem/is-git?path=${encodeURIComponent(dir)}`);
         const data = await resp.json();
         if (server !== _effectiveServer(launch.server)) return;
-        if ((document.getElementById("launch-team-dir")?.value || '').trim() !== dir) return; // the folder changed while the server answered: the answer for the one typed since is on its way, and this older one must not overwrite it (task #24455: a slow answer for the first folder turned the worktree option on for a folder that is no repository)
+        if (!stillHere()) return; // the folder changed while the server answered: the answer for the one typed since is on its way, and this older one must not overwrite it (task #24455: a slow answer for the first folder turned the worktree option on for a folder that is no repository)
         showTeamWorktree(!!data.is_git);
         // Base Branch starts as the repo's own current branch (the answer's `branch`), not a guess ("main" in a repo that has master, #6707), until the person types one.
         const base = document.getElementById('launch-team-base-branch');
         if (base && data.is_git && typeof data.branch === 'string' && data.branch && base.dataset.edited !== '1') base.value = data.branch;
-    } catch { showTeamWorktree(false); }
+    } catch { if (stillHere()) showTeamWorktree(false); } // an older request that fails late must not hide the option of the folder typed since
 }
 
 /** The target server's board names and labels, to say before launching that one exists (#3536). */
