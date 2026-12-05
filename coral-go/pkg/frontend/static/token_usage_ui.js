@@ -119,7 +119,7 @@ export async function showTeamTokenUsage(boardName) {
     content.innerHTML = html;
     const num = (key, label, extra) => ({ key, label, numeric: true, sort: 'number', firstDir: 'desc', sortValue: r => r[key] || 0, cell: r => formatTokens(r[key] || 0), ...extra });
     const state = tableState(); state.sort = { key: 'total_cost_usd', dir: 'desc' };
-    content.append(dataTable({ label: 'Token usage by member', fold: 'labeled', scroll: true, state, rows: agents, rowKey: r => r.name, columns: [
+    content.append(dataTable({ rowModes: 'numeric', label: 'Token usage by member', fold: 'labeled', scroll: true, state, rows: agents, rowKey: r => r.name, columns: [
         { key: 'name', label: 'Agent', tone: 'primary', sort: true, sortValue: r => r.name || '', cell: r => r.name || '' },
         num('total_cost_usd', 'Cost', { cell: r => formatCost(r.total_cost_usd || 0), foldFirst: true }),
         num('total_input_tokens', 'Input'), num('total_output_tokens', 'Output'), num('total_cache_read_tokens', 'Cache read'), num('total_cache_write_tokens', 'Cache write'),

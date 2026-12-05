@@ -67,7 +67,7 @@ export function limitWaitsCard(m) {
         { key: 'atReset', label: 'At reset', field: 'atReset', align: 'end', sort: 'number' },
         { key: 'early', label: 'Early', field: 'early', align: 'end', sort: 'number' },
     ];
-    const table = dataTable({
+    const table = dataTable({ rowModes: 'numeric',
         label: 'Limit waits per agent and day', columns: cols, rows: m.rows, rowKey: r => `${r.agent}|${r.day}`, keepOrder: true, fold: 'labeled', state: state.table,
         empty: { line: m.tracking ? 'No agent was stopped by a limit in this range.' : 'Limit waits are not being counted on this computer.' },
     });

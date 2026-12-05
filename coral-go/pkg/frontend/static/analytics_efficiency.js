@@ -129,7 +129,7 @@ function drawTaskList(view, cfg, d, groups) {
         { key: 'tokens', label: 'Tokens', numeric: true, cell: g => (num(g.tokens) == null ? '—' : fmtTokens(g.tokens)) },
         { key: 'cost', label: 'Cost per commit', numeric: true, cell: g => (num(g.cost_usd_per_unit) == null ? '—' : money(g.cost_usd_per_unit)) },
     ];
-    view.append(dataTable({ label: 'Tokens per commit by task', fold: 'labeled', rows, rowKey: g => g.key || g.label, columns }).el);
+    view.append(dataTable({ rowModes: 'numeric', label: 'Tokens per commit by task', fold: 'labeled', rows, rowKey: g => g.key || g.label, columns }).el);
 }
 
 function draw(key) {
@@ -194,5 +194,5 @@ function draw(key) {
             : { key: 'tokens', label: 'Tokens', numeric: true, cell: g => (num(g.tokens) == null ? '—' : fmtTokens(g.tokens)) },
         { key: 'cost', label: cfg.metric === 'task_time' ? 'Cost per task' : 'Cost per commit', numeric: true, cell: g => (num(g.cost_usd_per_unit) == null ? '—' : money(g.cost_usd_per_unit)) },
     ];
-    view.append(dataTable({ label: `${cfg.metric === 'task_time' ? 'Task time' : 'Tokens per commit'} by ${groupLabel(s.group).toLowerCase()}`, fold: 'labeled', rows: [...order, ...empty], rowKey: g => g.key || g.label, columns }).el);
+    view.append(dataTable({ rowModes: 'numeric', label: `${cfg.metric === 'task_time' ? 'Task time' : 'Tokens per commit'} by ${groupLabel(s.group).toLowerCase()}`, fold: 'labeled', rows: [...order, ...empty], rowKey: g => g.key || g.label, columns }).el);
 }

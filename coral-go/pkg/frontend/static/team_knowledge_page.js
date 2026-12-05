@@ -1,3 +1,5 @@
+const { withRowModes } = await importOnce('./list_row_modes.js');
+const modeRows = withRowModes([{key:'name',label:'Entry',width:'minmax(12rem,1fr)'},{key:'tags',label:'Tags',width:'100px'},'agent','status','updated'], { ownHeader: true, aliases: { entry: 'name', from: 'agent', kind: 'status' } });
 import { responseUpdateError, splitKey } from './server_base.js';
 /* The team page's Knowledge tab (#7453 stage 3): what the team knows as rows of the shared library (task #22445, mock v4: Entry · Tags · From · Kind · Updated at 1280, two-band rows on a phone), "Distill knowledge" in the bar, and a row opens the right sidebar with the entry (#7761).
  * An entry is the team's index or one agent's distilled notes (GET /api/teams/detail/{team}/knowledge), Markdown with a YAML front matter. The pane shows the front matter as a block of facts (type, title, tags as chips, the
@@ -21,7 +23,7 @@ const { openDetailPane, closeDetailPane, detailKey } = await importOnce('./detai
 const { moreMenu } = await importOnce('./more_menu.js');
 
 await loadStyles('knowledge_note.css'); // the Distill-for row's rules, the note form's (#19560) and the rows' columns (task #22445)
-const { rowList, rowOf, rowHeader } = await importOnce('./inbox_row.js'); // an entry is a row of the shared library (task #22445, mock v4)
+const { rowHeader } = await importOnce('./inbox_row.js'); // an entry is a row of the shared library (task #22445, mock v4)
 const { isPhoneLayout } = await importOnce('./phone_layout.js');
 let sortBy = { key: 'updated', dir: 'desc' }; // newest first, as mock v4's Updated ↓
 
@@ -269,12 +271,12 @@ function entryModel(e, table) {
 }
 function entryRows(entries) {
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16, room = document.getElementById('team-panel-knowledge')?.clientWidth || innerWidth; // the five columns need about 40 rem: at 200% text a desktop box holds the list, not a table squeezed to nothing
-    const table = !isPhoneLayout() && room >= 40 * rem, list = rowList({ label: `Knowledge, ${entries.length}`, table, cls: 'knowledge-rows' });
-    if (table) list.append(rowHeader({ columns: [{ key: 'entry', label: 'Entry', sort: true }, { key: 'tags', label: 'Tags' }, { key: 'from', label: 'From', sort: true }, { key: 'kind', label: 'Kind', sort: true }, { key: 'updated', label: 'Updated', sort: true, firstDir: 'desc', align: 'end' }],
+    const table = !isPhoneLayout() && room >= 40 * rem, list = modeRows.rowList({ label: `Knowledge, ${entries.length}`, table, cls: 'knowledge-rows' });
+    if (table) list.append(modeRows.rowHeader({ columns: [{ key: 'entry', label: 'Entry', sort: true }, { key: 'tags', label: 'Tags' }, { key: 'from', label: 'From', sort: true }, { key: 'kind', label: 'Kind', sort: true }, { key: 'updated', label: 'Updated', sort: true, firstDir: 'desc', align: 'end' }],
         sort: sortBy.key ? sortBy : null, onSort: (key, dir) => { sortBy = { key, dir }; draw(); } }));
     const current = detailKey();
     for (const e of sorted(entries)) {
-        const { row } = rowOf(entryModel(e, table), { table });
+        const { row } = modeRows.rowOf(entryModel(e, table), { table });
         if (current === e.key) row.setAttribute('aria-current', 'true');
         if (table && !e.at) { const t = row.querySelector('.ir-side > .ir-time') || row.querySelector('.ir-side').appendChild(el('span', 'ir-time ir-passive')); t.textContent = '—'; t.setAttribute('aria-label', 'not known'); }
         list.append(row);

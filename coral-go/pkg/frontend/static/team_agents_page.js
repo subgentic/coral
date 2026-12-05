@@ -1,3 +1,5 @@
+const { withRowModes } = await importOnce('./list_row_modes.js');
+const modeRows = withRowModes([{key:'name',label:'Agent',width:'minmax(8rem,1fr)'},{key:'doing',label:'Doing',width:'minmax(10rem,2fr)'},{key:'open',label:'Tasks',width:'64px'},{key:'model',label:'Model',width:'100px'},{key:'search',label:'Search',width:'72px'},'status','updated'], { ownHeader: true, aliases: { onTask: 'updated' } });
 /* The team page's Agents tab (#7453 stage 3, UI/UX's Team view design): status chips with counts, one table of everyone on the board (Agent, Status, Doing, Provider and more), and an agent's own page.
  * A live row opens that agent's chat (local or a Hub computer's), by click or Enter, with no button of its own (#15857); an ended agent's or a terminal's row opens its page, where Resume is. "Remind <name>" is on the agent's own page and opens a small dialog (the message, a repeat, Remind): the message goes now as an @mention board message to the agent, and with a repeat the repeating reminder is set too; then "Reminded <name>."
  * in a polite status. An agent that already has a repeating reminder has Edit reminder and Remove reminder on its page. Everything drawn is built with the DOM and textContent: names, reasons and task titles are written by agents.
@@ -20,7 +22,7 @@ const { searchChip, readSearchLevels, openSearchAccess } = await importOnce('./s
 const { isArchived: archivedTeam } = await importOnce('./archived_teams.js');
 const Toolbar = await importOnce('./team_toolbar.js'); // the one toolbar of the team tabs (#7717)
 const { el } = await importOnce('./team_table.js');
-const { rowList, rowOf, rowHeader } = await importOnce('./inbox_row.js'); // an agent is a row of the shared library (task #22432, mock v4)
+const { rowHeader } = await importOnce('./inbox_row.js'); // an agent is a row of the shared library (task #22432, mock v4)
 // lazy modules load the others they need through importOnce, so a failed load is retried
 
 const DT = await importOnce('./data_table.js');
@@ -266,17 +268,17 @@ function agentModel(ag, table, searchShown) {
 }
 function agentRows(rows, searchShown) {
     const phone = isPhoneLayout(), table = !phone;
-    const list = rowList({ label: `Agents, ${rows.length}`, table, cls: 'agents-rows' });
+    const list = modeRows.rowList({ label: `Agents, ${rows.length}`, table, cls: 'agents-rows' });
     const heads = [{ key: 'name', label: 'Agent', sort: true }, { key: 'doing', label: 'Doing', sort: true }, { key: 'open', label: 'Tasks', sort: true, align: 'end' }, { key: 'model', label: 'Model', sort: true }, ...(searchShown ? [{ key: 'search', label: 'Search' }] : []), { key: 'status', label: 'Status', sort: true, align: 'end' }, { key: 'onTask', label: 'On task', sort: true, align: 'end' }];
     if (table) {
         list.style.setProperty('--ir-cols', `minmax(14rem, 1.1fr) minmax(0, 2fr) 3.5rem minmax(8.5rem, 1fr) ${searchShown ? '7rem ' : ''}114px 72px`);
-        list.append(rowHeader({ columns: heads, sort: sortBy.key ? sortBy : null, onSort: (key, dir) => { sortBy.key = key; sortBy.dir = dir; draw(); } }));
+        list.append(modeRows.rowHeader({ columns: heads, sort: sortBy.key ? sortBy : null, onSort: (key, dir) => { sortBy.key = key; sortBy.dir = dir; draw(); } }));
     }
     for (const ag of sorted(rows)) {
-        const { row } = rowOf(agentModel(ag, table, searchShown), { table });
+        const { row } = modeRows.rowOf(agentModel(ag, table, searchShown), { table });
         const tm = row.querySelector('.ir-time'), t = onTaskWords(ag); if (tm && t) tm.textContent = t; // R4 says how long the task has run ("1 h 12 m"), not when it started
         else if (tm) { tm.textContent = '—'; tm.setAttribute('aria-label', 'none'); }
-        if (isOrchestrator(ag)) row.querySelector('.ir-title')?.append(el('span', 'agent-lead', 'Lead')); // the team's lead (mock v4)
+        if (isOrchestrator(ag)) row.querySelector('.ir-mode-title')?.append(el('span', 'agent-lead', 'Lead')); // the team's lead (mock v4)
         list.append(row);
     }
     return list;

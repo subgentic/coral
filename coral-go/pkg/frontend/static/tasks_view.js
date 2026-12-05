@@ -89,7 +89,7 @@ export function tasksTable(scope, rows, { ctx = {}, tweak, ...table } = {}) {
     if (!keys) throw new Error(`tasksTable: no scope "${scope}"`);
     let columns = taskColumns({ hideTaskId: true, ...ctx }, keys).filter(c => c.key !== 'files' || rows.some(t => c.when(t))); // a Files column nothing fills is not drawn: its head would sit over nothing (the cells are hidden per row, not the column): every scope, the Inbox's (#8682) among them
     if (tweak) columns = tweak(columns) || columns;
-    return DT.dataTable({ compact: true, label: `Tasks, ${rows.length}`, rowKey: taskKey, rowName: (t) => `#${t.id} ${t.title}`, ...table, columns, rows });
+    return DT.dataTable({ rowModes: 'task', compact: true, label: `Tasks, ${rows.length}`, rowKey: taskKey, rowName: (t) => `#${t.id} ${t.title}`, ...table, columns, rows });
 }
 
 // ── the one toolbar (#8119): Search, Filters, + Task, on every scope that has a list bar ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────

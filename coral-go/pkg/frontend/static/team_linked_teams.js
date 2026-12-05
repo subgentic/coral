@@ -1,3 +1,5 @@
+const { withRowModes } = await importOnce('./list_row_modes.js');
+const modeRows = withRowModes([{key:'name',label:'Team',width:'minmax(12rem,1fr)'},'status','updated']);
 /* Linked teams tab (#21597): lazy content, scoped to the selected team. Hub-only availability, owner checks and safe text/link rendering remain unchanged. */
 import { splitKey, boardFetch, isCloud } from './server_base.js';
 import { importOnce } from './import_once.js';
@@ -87,9 +89,9 @@ export async function drawLinkedTeams(host, team, { isCurrent = () => true, onCo
     host.replaceChildren(head);
     if (!rows.length) host.append(mk('p', 'team-links-none', 'No linked teams yet.'), mk('p', 'team-links-state-p', WHAT + (hub.url ? ' Add one in Coral Hub.' : '')));
     else {
-        const { rowList, rowOf } = await importOnce('./inbox_row.js'); // a peer team is a row of the shared library: the peer is the title, the computer its line, the direction its status; no agent, no time (spec 12, mock v4)
+        const { rowOf } = await importOnce('./inbox_row.js'); // a peer team is a row of the shared library: the peer is the title, the computer its line, the direction its status; no agent, no time (spec 12, mock v4)
         if (!isCurrent() || mine !== seq) return;
-        const list = rowList({ label: 'Linked teams', cls: 'team-links-list' });
+        const list = modeRows.rowList({ label: 'Linked teams', cls: 'team-links-list' });
         const openHub = () => window.open(hub.url, '_blank', 'noopener,noreferrer');
         list.append(...rows.map(l => {
             const actions = [];
@@ -97,7 +99,7 @@ export async function drawLinkedTeams(host, team, { isCurrent = () => true, onCo
             if (hub.url) actions.push({ label: 'Hub ↗', title: 'Manage link in Coral Hub (opens in a new tab)', run: openHub });
             const more = [{ label: 'Copy team name', run: async () => { const ok = await copyText(l.team); showToast(ok ? 'Team name copied' : 'Could not copy team name', !ok); } }];
             // The shared badge and literal R4 APIs keep the host and scope in the accessible row name.
-            return rowOf({ kind: 'peer', kindLabel: 'Linked team', key: `peer:${l.key}`, icon: linkIcon(), title: l.team, badges: [{ text: l.machine, tone: 'neutral' }], context: isPhoneLayout() ? [l.machine, CAPABILITY[l.dir]] : [CAPABILITY[l.dir]], time: { label: l.local ? 'Local' : 'Hub linked' }, status: { text: SAID[l.dir], tone: TONE[l.dir] }, actions, more }).row;
+            return modeRows.rowOf({ kind: 'peer', kindLabel: 'Linked team', key: `peer:${l.key}`, icon: linkIcon(), title: l.team, badges: [{ text: l.machine, tone: 'neutral' }], context: isPhoneLayout() ? [l.machine, CAPABILITY[l.dir]] : [CAPABILITY[l.dir]], time: { label: l.local ? 'Local' : 'Hub linked' }, status: { text: SAID[l.dir], tone: TONE[l.dir] }, actions, more }).row;
         }));
         host.append(list);
     }
