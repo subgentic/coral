@@ -14,7 +14,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -25,6 +24,7 @@ import (
 	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/clitext"
 	"github.com/subgentic/coral/internal/cloud"
+	"github.com/subgentic/coral/internal/httputil"
 	"github.com/subgentic/coral/internal/playbook"
 )
 
@@ -47,11 +47,13 @@ type IntakeHandler struct {
 	sess    *SessionsHandler
 	bs      *board.Store
 	limiter *intakeLimiter
+	// loopbackCallbacks: a callback_url on this computer is accepted (CORAL_INTAKE_CALLBACK_LOOPBACK=1); otherwise https only.
+	loopbackCallbacks bool
 }
 
 // NewIntakeHandler is the handler of POST /api/intake.
 func NewIntakeHandler(sess *SessionsHandler, bs *board.Store) *IntakeHandler {
-	return &IntakeHandler{sess: sess, bs: bs, limiter: newIntakeLimiter(time.Now)}
+	return &IntakeHandler{sess: sess, bs: bs, limiter: newIntakeLimiter(time.Now), loopbackCallbacks: callbackLoopbackAllowed()}
 }
 
 const (
@@ -155,11 +157,17 @@ func (h *IntakeHandler) Post(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if callback != "" {
+		if m := callbackURLProblem(callback, h.loopbackCallbacks); m != "" {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "code": "invalid_ask", "field": "callback_url", "error": "callback_url " + m})
+			return
+		}
+	}
+
 	// The budget is spent by an ask that is well formed, before any folder is read or team started: a malformed one costs the server a parse of at most intakeMaxBody bytes.
 	if ok, wait := h.limiter.take(); !ok {
 		secs := int(wait.Seconds()) + 1
-		w.Header().Set("Retry-After", strconv.Itoa(secs))
-		intakeRefuse(w, http.StatusTooManyRequests, "rate_limited", fmt.Sprintf("asks are taken %d at once and then one every %d s: retry in %d s", intakeBurst, int(intakeEvery.Seconds()), secs))
+		httputil.WriteActionLimitBody(w, secs, map[string]any{"ok": false, "code": "rate_limited", "error": fmt.Sprintf("asks are taken %d at once and then one every %d s: retry in %d s", intakeBurst, int(intakeEvery.Seconds()), secs)})
 		return
 	}
 	ctx := r.Context()
@@ -218,7 +226,11 @@ func (h *IntakeHandler) Post(w http.ResponseWriter, r *http.Request) {
 	if showPaths(r) {
 		path = pb.File
 	}
-	writeJSON(w, http.StatusCreated, intakeReply(row, label, false, pb.Notes, problemsFor(r, problems), path))
+	reply := intakeReply(row, label, false, pb.Notes, problemsFor(r, problems), path)
+	if callback != "" {
+		reply["callback_secret"] = row.Secret // told once, here: the callback is signed with it and no read returns it again
+	}
+	writeJSON(w, http.StatusCreated, reply)
 }
 
 // showPaths says whether a reply may carry a folder or file path of this computer: only to the Operator and to API-key callers (the route admits no one else today); a connector that is added later gets
