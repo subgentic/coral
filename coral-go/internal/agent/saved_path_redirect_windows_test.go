@@ -4,13 +4,13 @@ package agent
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/subgentic/coral/internal/consoletest"
 	"golang.org/x/sys/windows"
 )
 
@@ -48,7 +48,7 @@ func TestProfileIsRedirectedComparesFoldersNotText(t *testing.T) {
 
 	// a junction to the profile folder
 	junction := filepath.Join(t.TempDir(), "link")
-	out, err := exec.Command("cmd", "/c", "mklink", "/J", junction, real).CombinedOutput()
+	out, err := consoletest.HiddenCommand("cmd", "/c", "mklink", "/J", junction, real).CombinedOutput()
 	require.NoError(t, err, string(out))
 	require.NoError(t, os.Setenv("USERPROFILE", junction))
 	assert.False(t, profileIsRedirected(), "a junction to the profile is the profile")
