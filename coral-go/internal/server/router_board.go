@@ -348,6 +348,7 @@ func (s *Server) registerBoardTaskRoutes(r chi.Router, boardHandler *routes.Boar
 	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/proposals/{id}/approve", boardHandler.ApproveProposal)
 	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/proposals/{id}/reject", boardHandler.RejectProposal)
 	r.Put("/api/board/{project}/tasks/{taskID}/goal", boardHandler.SetTaskGoal)
+	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/tasks/{taskID}/waive", boardHandler.WaiveTaskRule) // the Operator waives one playbook rule on one task, with a reason (#24790); an agent never can
 	// Goal requests between two boards of this computer (#7361): not carried through Coral Hub yet.
 	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/goal-requests", boardHandler.PostGoalRequest)
 	r.Get("/api/goal-links", boardHandler.GoalLinks) // the Hub's service-only read of the tasks made for one accepted goal request (#7364); 403 for everyone else

@@ -141,8 +141,23 @@ func TestTheTaskRulesOfSlice1bAreRead(t *testing.T) {
 
 	req, err := Parse("feature", []byte(strings.Replace(feature, "tasks:", "tasks:\n  level: require", 1)))
 	require.NoError(t, err)
-	assert.Equal(t, "warn", req.Rules.Level)
-	assert.Contains(t, strings.Join(req.Notes, "|"), "require is read and applied as warn")
+	assert.Equal(t, "require", req.Rules.Level, "slice 2 (#24790): require is applied, not read as warn")
+	assert.NotContains(t, strings.Join(req.Notes, "|"), "applied as warn")
+	assert.Equal(t, LevelRequire, req.Rules.ReviewersAt())
+	assert.Equal(t, LevelRequire, req.Rules.EvidenceAt())
+
+	own, err := Parse("feature", []byte(strings.Replace(strings.Replace(feature, "tasks:", "tasks:\n  level: warn", 1), "reviewers: 2,", "reviewers: 2, level: require,", 1)))
+	require.NoError(t, err)
+	assert.Equal(t, LevelRequire, own.Rules.ReviewersAt(), "a rule's own level wins")
+	assert.Equal(t, LevelWarn, own.Rules.EvidenceAt(), "the other keeps the playbook's")
+	ev, err := Parse("feature", []byte(strings.Replace(feature, "tasks:", "tasks:\n  level: off", 1)+""))
+	require.NoError(t, err)
+	assert.Equal(t, LevelOff, ev.Rules.ReviewersAt())
+
+	_, err = Parse("feature", []byte(strings.Replace(feature, "tasks:", "tasks:\n  level: strict", 1)))
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "tasks.level")
+	assert.Contains(t, err.Error(), "warn, require or off")
 
 	none, err := Parse("feature", []byte("name: feature\nintake: {source: a}\nteam: {template: coding-team}\n"))
 	require.NoError(t, err)

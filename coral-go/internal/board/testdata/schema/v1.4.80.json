@@ -103,6 +103,12 @@
       "type": "index"
     },
     {
+      "name": "idx_board_rule_waivers_goal",
+      "sql": "CREATE INDEX idx_board_rule_waivers_goal ON board_rule_waivers (board_id, goal_id)",
+      "tbl_name": "board_rule_waivers",
+      "type": "index"
+    },
+    {
       "name": "idx_board_rule_warnings_goal",
       "sql": "CREATE INDEX idx_board_rule_warnings_goal ON board_rule_warnings (board_id, goal_id, state)",
       "tbl_name": "board_rule_warnings",
@@ -442,6 +448,12 @@
       "name": "sqlite_autoindex_board_reminders_1",
       "sql": null,
       "tbl_name": "board_reminders",
+      "type": "index"
+    },
+    {
+      "name": "sqlite_autoindex_board_rule_waivers_1",
+      "sql": null,
+      "tbl_name": "board_rule_waivers",
       "type": "index"
     },
     {
@@ -856,6 +868,12 @@
       "name": "board_replies",
       "sql": "CREATE TABLE board_replies (\n\t\t\tmessage_id INTEGER PRIMARY KEY,\n\t\t\tproject    TEXT NOT NULL,\n\t\t\treply_to   INTEGER NOT NULL\n\t\t)",
       "tbl_name": "board_replies",
+      "type": "table"
+    },
+    {
+      "name": "board_rule_waivers",
+      "sql": "CREATE TABLE board_rule_waivers (\n\t\t\ttask_id INTEGER NOT NULL, board_id TEXT NOT NULL, goal_id INTEGER NOT NULL DEFAULT 0, intake_id TEXT NOT NULL DEFAULT '', rule TEXT NOT NULL, reason TEXT NOT NULL, waived_by TEXT NOT NULL,\n\t\t\tcreated_at TEXT NOT NULL, PRIMARY KEY (task_id, rule))",
+      "tbl_name": "board_rule_waivers",
       "type": "table"
     },
     {
@@ -5568,6 +5586,150 @@
           "partial": 0,
           "seq": 0,
           "unique": 0
+        }
+      ]
+    },
+    "board_rule_waivers": {
+      "columns": [
+        {
+          "cid": 0,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "task_id",
+          "notnull": 1,
+          "pk": 1,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 1,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "board_id",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 2,
+          "dflt_value": "0",
+          "hidden": 0,
+          "name": "goal_id",
+          "notnull": 1,
+          "pk": 0,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 3,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "intake_id",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 4,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "rule",
+          "notnull": 1,
+          "pk": 2,
+          "type": "TEXT"
+        },
+        {
+          "cid": 5,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "reason",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 6,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "waived_by",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 7,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "created_at",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        }
+      ],
+      "indexes": [
+        {
+          "columns": [
+            {
+              "cid": 1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "board_id",
+              "seqno": 0
+            },
+            {
+              "cid": 2,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "goal_id",
+              "seqno": 1
+            },
+            {
+              "cid": -1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 0,
+              "name": null,
+              "seqno": 2
+            }
+          ],
+          "name": "idx_board_rule_waivers_goal",
+          "origin": "c",
+          "partial": 0,
+          "seq": 0,
+          "unique": 0
+        },
+        {
+          "columns": [
+            {
+              "cid": 0,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "task_id",
+              "seqno": 0
+            },
+            {
+              "cid": 4,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "rule",
+              "seqno": 1
+            },
+            {
+              "cid": -1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 0,
+              "name": null,
+              "seqno": 2
+            }
+          ],
+          "name": "sqlite_autoindex_board_rule_waivers_1",
+          "origin": "pk",
+          "partial": 0,
+          "seq": 1,
+          "unique": 1
         }
       ]
     },

@@ -33,6 +33,16 @@ type Closeout struct {
 	TasksTotal       int               `json:"tasks_total"`
 	RuleWarnings     []CloseoutWarning `json:"rule_warnings"`
 	RuleWarningCount int               `json:"rule_warning_count"`
+	// Waivers are the rules the Operator waived on this ask's tasks, with their reasons (#24790): the ask's record of its overrides.
+	Waivers []CloseoutWaiver `json:"waivers"`
+}
+
+// CloseoutWaiver is one waived rule.
+type CloseoutWaiver struct {
+	TaskID int64  `json:"task_id"`
+	Rule   string `json:"rule"`
+	Reason string `json:"reason"`
+	By     string `json:"by"`
 }
 
 // CloseoutGoal is the goal as it closed.
@@ -77,7 +87,7 @@ func (s *Store) BuildCloseout(ctx context.Context, in Intake) (*Closeout, error)
 	}
 	c := &Closeout{IntakeID: in.ID, Source: closeoutText(in.Source, 40), AskID: closeoutText(in.ExtID, 100), Playbook: closeoutText(in.Playbook, 40), Team: s.boardLabelOf(ctx, in.BoardID),
 		Goal:  CloseoutGoal{ID: g.ID, Title: closeoutText(g.Title, 200), State: g.State, Reason: closeoutText(g.ClosedReason, 500), ClosedBy: closeoutText(g.ClosedBy, 80)},
-		Tasks: []CloseoutTask{}, RuleWarnings: []CloseoutWarning{}}
+		Tasks: []CloseoutTask{}, RuleWarnings: []CloseoutWarning{}, Waivers: []CloseoutWaiver{}}
 	var ids []int64
 	if err := s.reader().SelectContext(ctx, &ids, `SELECT id FROM board_tasks WHERE board_id = ? AND goal_id = ? ORDER BY id`, in.BoardID, in.GoalID); err != nil {
 		return nil, err
@@ -104,6 +114,13 @@ func (s *Store) BuildCloseout(ctx context.Context, in Intake) (*Closeout, error)
 	for _, w := range ws {
 		if len(c.RuleWarnings) < closeoutMaxWarnings {
 			c.RuleWarnings = append(c.RuleWarnings, CloseoutWarning{TaskID: w.TaskID, Rule: w.Rule, Missing: closeoutText(w.Missing, 200)})
+		}
+	}
+	if wv, err := s.GoalRuleWaivers(ctx, in.BoardID, in.GoalID); err == nil {
+		for _, w := range wv {
+			if len(c.Waivers) < closeoutMaxWarnings {
+				c.Waivers = append(c.Waivers, CloseoutWaiver{TaskID: w.TaskID, Rule: w.Rule, Reason: closeoutText(w.Reason, 200), By: closeoutText(w.WaivedBy, 80)})
+			}
 		}
 	}
 	return c, nil
@@ -203,6 +220,9 @@ func (c *Closeout) NeedsYouText(defuse func(string) string) string {
 		b.WriteString("\n")
 	} else {
 		b.WriteString("Rule warnings: none.\n")
+	}
+	for _, w := range c.Waivers {
+		fmt.Fprintf(&b, "Waived by %s: task #%d %s (%s).\n", defuse(w.By), w.TaskID, w.Rule, defuse(w.Reason))
 	}
 	b.WriteString("The team is put to sleep; nothing is deleted. Close this once you have read it.")
 	return b.String()
