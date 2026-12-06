@@ -59,13 +59,20 @@ type loginScreenRead struct {
 // it is younger than loginScreenStampMax; else fn's, kept with stamp. An empty stamp is never
 // matched.
 func (l *loginScreens) read(key, stamp string, now time.Time, fn func() (bool, string)) (bool, string) {
+	on, why, _ := l.readNoting(key, stamp, now, fn)
+	return on, why
+}
+
+// readNoting is read, and says whether it took a new reading that differs from the one kept before it under key: what was
+// built from the old reading (the shared /ws/coral list, task #24768) is out of date.
+func (l *loginScreens) readNoting(key, stamp string, now time.Time, fn func() (bool, string)) (bool, string, bool) {
 	l.mu.Lock()
 	if r, ok := l.m[key]; ok {
 		age := now.Sub(r.at)
 		changed := l.stampDecides && stamp != "" && r.stamp != stamp
 		if !changed && (age < loginScreenTTL || (stamp != "" && r.confirmed && r.stamp == stamp && age < loginScreenStampMax)) {
 			l.mu.Unlock()
-			return r.on, r.why
+			return r.on, r.why, false
 		}
 	}
 	prev, hadPrev := l.m[key]
@@ -84,7 +91,7 @@ func (l *loginScreens) read(key, stamp string, now time.Time, fn func() (bool, s
 		}
 	}
 	l.m[key] = loginScreenRead{at: now, stamp: stamp, on: on, why: why, confirmed: hadPrev && stamp != "" && prev.stamp == stamp && prev.on == on}
-	return on, why
+	return on, why, hadPrev && (prev.on != on || prev.why != why)
 }
 
 // forget drops key's reading: the next read takes the screen again.
