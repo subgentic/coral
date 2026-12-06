@@ -14,10 +14,11 @@ import (
 // savedPathIs makes the saved Path these folders for the test, and forgets what an earlier Check again found.
 func savedPathIs(t *testing.T, reads *int, dirs ...string) {
 	t.Helper()
-	prev := readSavedPath
+	prev, prevRedirected := readSavedPath, profileRedirected
 	readSavedPath = func() []string { *reads++; return dirs }
+	profileRedirected = func() bool { return false } // these tests give the process a home of its own (windowsNativeHome): the redirected rule has its own tests (saved_path_redirect_test.go)
 	savedPathFolders.Store(nil)
-	t.Cleanup(func() { readSavedPath = prev; savedPathFolders.Store(nil) })
+	t.Cleanup(func() { readSavedPath = prev; profileRedirected = prevRedirected; savedPathFolders.Store(nil) })
 }
 
 // An installer that put its folder on the person's saved Path after Coral started: the CLI is found after a Check again, not before, and without a restart.

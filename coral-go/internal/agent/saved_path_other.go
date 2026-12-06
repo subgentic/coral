@@ -7,3 +7,6 @@ func savedPathDirs() []string { return nil }
 
 // isLocalDrive is never asked off Windows (a path there has no drive letter).
 func isLocalDrive(string) bool { return true }
+
+// profileIsRedirected is never asked off Windows (there is no saved Path to guard).
+func profileIsRedirected() bool { return false }
