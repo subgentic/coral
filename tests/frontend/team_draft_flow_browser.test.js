@@ -18,6 +18,7 @@ const BASE = require('./test_base').BASE;
         await waitFor(`getComputedStyle(document.getElementById('launch-step-team')).display !== 'none'`, 'the team step', 8000);
         await ev(`{ const n = document.getElementById('team-board-name'); n.value = 'draft-x'; n.dispatchEvent(new Event('input', { bubbles: true })); const d = document.getElementById('launch-team-dir'); d.value = '/work/repo'; d.dispatchEvent(new Event('input', { bubbles: true })); } document.getElementById('launch-team-next').click(); true`);
         await waitFor(vis('#team-template-tiles'), 'the Members step', 8000);
+        await waitFor(`document.querySelector('#launch-modal .modal-content').getAnimations().length === 0`, 'the dialog done growing from step 1 to the Members step', 4000); // task #24402 (the Operator-approved mock v4): step 1 is 680 x 540 and the dialog grows to the Members step's size in 150 ms; the buttons are measured once it is still
         const before = await ev(`[...document.querySelectorAll('#team-agents-list [role=listitem], #team-agents-list > *')].map(r => r.textContent.replace(/\\s+/g, ' ').trim().slice(0, 40))`);
         assert.ok(before.length > 0, 'the template has members to replace: ' + JSON.stringify(before));
         await ev(`document.getElementById('team-describe').click(); true`);
