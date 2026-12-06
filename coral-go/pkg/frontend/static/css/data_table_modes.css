@@ -45,7 +45,9 @@
 .dt-row-modes.dt-mode-normal:not(.dt-mail-on) .ir-native-title > .dt-title-cell { flex: 1 1 0; width: auto; min-width: 0; }
 .dt-row-modes.dt-mode-normal:not(.dt-mail-on) .ir-native-actions { order: 5; margin-inline-start: auto; }
 @media (hover: hover) {
-    .dt-row-modes:not(.dt-mode-normal) .dt-row:not(:hover):not(:focus-within) .ir-native-actions { visibility: hidden; }
+    /* Keep actions in the keyboard order: focus must be able to enter the row
+       before :focus-within reveals them (including focus returned after a redraw). */
+    .dt-row-modes:not(.dt-mode-normal) .dt-row:not(:hover):not(:focus-within) .ir-native-actions { opacity: 0; pointer-events: none; }
 }
 .dt-row-modes.dt-mode-normal > .dt-sortbar:not([hidden]) { display: flex; }
 /* Select-all remains available while selecting; other column headings belong to Compact. */
