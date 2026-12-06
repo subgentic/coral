@@ -25,7 +25,7 @@ function setStatus(card, text) {
 }
 
 function drawCard(card, type, res) {
-    if (res.found === null) return; // not known, or a person already opened it: the card stays as it is
+    if (res.found === null || (res.found && card.dataset.state === 'setup')) return; // an unknown answer or installed provider never closes a person's open setup card
     const name = NAMES[type] || type;
     if (res.found) { card.dataset.state = 'installed'; setStatus(card, 'Installed'); askSignin(card, type); return; }
     if (card.dataset.state !== 'setup') card.dataset.state = 'missing';

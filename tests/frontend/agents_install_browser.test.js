@@ -55,7 +55,7 @@ const { coralReady } = require('./helpers/wait');
             await waitFor(`window.__copied === 'npm install -g @anthropic-ai/claude-code'`, `${tag}: Copy copies the command`, 3000);
             await ev(`${panel}.querySelectorAll('.agents-install-toggle')[2].click(); true`);
             const agy = await ev(`(() => { const s = document.getElementById('agents-install-agy'); return { text: s.innerText, href: s.querySelector('a').href }; })()`);
-            check(/curl -fsSL https:\/\/antigravity\.google\/cli\/install\.sh \| bash[\s\S]*2\. Run agy once and sign in\.\s+Antigravity's install page/.test(agy.text) && agy.href === 'https://antigravity.google/', `${tag}: Antigravity's steps and page: ${JSON.stringify(agy)}`);
+            check(/curl -fsSL https:\/\/antigravity\.google\/cli\/install\.sh \| bash[\s\S]*Other ways to install[\s\S]*2\. Run agy once and sign in\./.test(agy.text) && agy.href === 'https://antigravity.google/', `${tag}: Antigravity's steps and page: ${JSON.stringify(agy)}`);
             await ev(`${panel}.querySelector('.agents-install-toggle').click(); true`);
             check(await ev(`${panel}.querySelector('.agents-install-toggle').getAttribute('aria-expanded') === 'false' && !document.getElementById('agents-install-claude').getClientRects().length`), `${tag}: Hide steps closes it`);
 
