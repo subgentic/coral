@@ -58,7 +58,7 @@ const { coralReady } = require('./helpers/wait');
                 check((!strip || (m.pills.t < m.search.b && m.pills.l >= m.search.r - 1)) && m.filt.l >= (strip ? m.pills.r : m.search.r) - 1 && m.filt.t < m.search.b, `${at}the filter strip, then the filter icon, follow the search on row 2: ${JSON.stringify([m.search, m.pills, m.filt])}`);
             } else {
                 check(m.visibleSearches.length === 1 && m.search.h === 0, `${at}one mirrored search and no duplicate field: ${JSON.stringify(m.visibleSearches)}`);
-                check(m.h2.h > 2 && m.h2.r <= m.more.l && Math.abs(m.h2.cy - m.more.cy) <= 4 && (zoom ? m.filt.t >= m.more.b - 1 : m.more.r <= m.filt.l + 1 && Math.abs(m.more.cy - m.filt.cy) <= 4), `${at}Jobs and More share a row, with Filters inline or wrapped at 200% text: ${JSON.stringify([m.h2, m.more, m.filt])}`);
+                check(m.h2.h > 2 && m.h2.r <= m.more.l && Math.abs(m.h2.cy - m.more.cy) <= 4 && ((m.more.r <= m.filt.l + 1 && Math.abs(m.more.cy - m.filt.cy) <= 4) || (zoom && m.filt.t >= m.more.b - 1)), `${at}Jobs and More share a row, with Filters inline or wrapped at 200% text: ${JSON.stringify([m.h2, m.more, m.filt])}`);
             }
             check(m.outside.length === 0 && m.viewScroll <= m.viewClient + 1, `${at}nothing is cut or wider than the page (${JSON.stringify(m.outside)}, ${m.viewScroll} of ${m.viewClient})`);
             if (!zoom && w === 1440) check(m.h2.h < 40, `${at}the title does not wrap (${m.h2.h})`);
