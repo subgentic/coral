@@ -235,6 +235,9 @@ function drawUsage(m) {
     return [kpis, ...(phone() ? [hero, drill] : [rowOf(hero, drill, 'an-row-21')]), ...(goalsCard ? [goalsCard] : [])]; // the goal note is behind Usage by goal's icon (task #24410)
 }
 const rowOf = (a, b, cls = '') => { const r = el('div', 'atab-row2 an-row' + (cls ? ' ' + cls : '')); r.append(a, b); return r; };
+/** Two columns that each flow on their own (task #24651): a short card is not stretched to the height of the tall one beside it, and the next card of its column sits right below it. */
+const colsOf = (left, right, cls = '') => rowOf(colOf(left), colOf(right), 'atab-cols' + (cls ? ' ' + cls : ''));
+const colOf = cards => { const c = el('div', 'atab-col'); c.append(...cards); return c; };
 /** The days Usage reads for the page's period: the last day (a preset: today, UTC; a Custom range: its To), how many, and a row a day, or a week past 92 days. */
 function usageSpan() {
     const p = P.period(), w = P.periodWindow(p), step = w.custom && w.days > 92 ? 7 : 1;
@@ -315,24 +318,24 @@ function drawInbox(m) {
     const dayTexts = o.days.map(D.inboxDayWords), short = o.days.map(d => d.share == null ? `${d.label} \u00b7 no actions` : `${d.label} \u00b7 ${D.shareWords(d.share)} (${d.inbox} of ${d.inbox + d.chat})`);
     const left = [...(o.unknown ? [`${D.fmtCount(o.unknown)} ${o.unknown === 1 ? 'answer' : 'answers'} without a side`] : []), ...o.apart.map(x => `${D.fmtCount(x.n)} ${x.key}`)]; // the counts left out of the share stay on the page as one line; why is behind the icon
     const trend = V.card('Inbox share', { right: o.lastDay ? V.dayPicker(o.days, m.day, short, pick, { compact: true }) : null },
-        o.lastDay ? trendBody(V.lineChart(o.points, { fmt: v => D.shareWords(v), phone: phone(), dots: true, texts: dayTexts, onPick: pick, selected: m.day, w: 600 }), ...(left.length ? [say(`Not counted: ${left.join(', ')}`, 'atab-say an-note')] : [])) : say(D.inboxTrendWords(o)));
+        o.lastDay ? trendBody(V.lineChart(o.points, { fmt: v => D.shareWords(v), phone: phone(), dots: true, texts: dayTexts, onPick: pick, selected: m.day, w: 440 }), ...(left.length ? [say(`Not counted: ${left.join(', ')}`, 'atab-say an-note')] : [])) : say(D.inboxTrendWords(o)));
     const series = [{ key: 'in_inbox', name: 'In the Inbox', recorded: true }, { key: 'in_chat', name: 'In a chat or terminal', recorded: true }];
     const rows = o.days.map(d => ({ day: d.day, label: d.label, values: { in_inbox: d.inbox, in_chat: d.chat } }));
     const bars = csvOf(V.card('Actions per day', { info: null }, V.stackedBars(rows, series, { fmt: D.fmtCount, phone: phone(), label: 'Actions in the Inbox and in a chat, per day' }), V.legend(series)), 'Actions per day', ['Day', 'In the Inbox', 'In a chat or terminal'], o.days.map(d => [d.day, d.inbox, d.chat]));
-    const kinds = V.card('By kind of action', { info: null }, o.kinds.length ? V.plainTable(['Action', 'Inbox', 'Chat'], o.kinds.map(k => [k.name, D.fmtCount(k.inbox), D.fmtCount(k.chat)]), { right: [1, 2], label: 'Actions by kind and side' }) : say('No action in this period.'));
-    const teams = V.card('By team', { info: null }, o.teams.length ? V.plainTable(['Team', 'Inbox', 'Chat', 'Inbox share'], o.teams.map(t => [teamLabel(t.team), D.fmtCount(t.inbox), D.fmtCount(t.chat), D.shareWords(t.share)]), { right: [1, 2, 3], label: 'Actions by team and side' }) : say('No action in this period.'));
+    const kinds = V.card('By kind of action', { info: null }, o.kinds.length ? V.plainTable(['Action', 'Inbox', 'Chat'], o.kinds.map(k => [k.name, D.fmtCount(k.inbox), D.fmtCount(k.chat)]), { right: [1, 2], label: 'Actions by kind and side', compact: true }) : say('No action in this period.'));
+    const teams = V.card('By team', { info: null }, o.teams.length ? V.plainTable(['Team', 'Inbox', 'Chat', 'Inbox share'], o.teams.map(t => [teamLabel(t.team), D.fmtCount(t.inbox), D.fmtCount(t.chat), D.shareWords(t.share)]), { right: [1, 2, 3], label: 'Actions by team and side', compact: true }) : say('No action in this period.'));
     if (o.phoneShare) { // where the Inbox's actions were taken: a sub-section of By team, as in the mock
         const sub = el('div', 'an-ch'); sub.append(I.titled('h3', 'atab-h', 'This computer and your ' + PHONE_WORD, 'This computer and your phone'));
-        teams.append(sub, V.plainTable(['Where', 'Inbox actions'], [['This computer', `${Math.round((1 - o.phoneShare.share) * 100)}%`], [PHONE_WORD[0].toUpperCase() + PHONE_WORD.slice(1), `${Math.round(o.phoneShare.share * 100)}%`]], { right: [1], label: 'Inbox actions by where they were taken' }));
+        teams.append(sub, V.plainTable(['Where', 'Inbox actions'], [['This computer', `${Math.round((1 - o.phoneShare.share) * 100)}%`], [PHONE_WORD[0].toUpperCase() + PHONE_WORD.slice(1), `${Math.round(o.phoneShare.share * 100)}%`]], { right: [1], label: 'Inbox actions by where they were taken', compact: true }));
     }
-    if (phone()) out.push(trend, kinds, bars, teams); else out.push(rowOf(trend, kinds, 'an-row-21'), rowOf(bars, teams));
+    if (phone()) out.push(trend, kinds, bars, teams); else out.push(colsOf([trend], [bars]), kinds, teams); // the two charts side by side, each as tall as itself, then each table across the page with its columns (the Operator's review of task #24651)
     I.extraInfo('Inbox share', o.note); // the record's own sentence closes the Inbox share explanation (the mock's section 4: "and the closing sentence")
     return out;
 }
 
 /* ---- Team communication ---- */
 function drawComm(m) {
-    const c = D.commModel(m.data), k = c.kpis;
+    const c = D.commModel(m.data, { limit: phone() ? 10 : 40 }), k = c.kpis; // the grid has the page's width now (task #24666): up to 40 agents, a page of senders at a time, scrolled sideways past what fits; a phone's ranked pairs stay among the busiest 10
     if (c.empty) return [say('No agent wrote to the board in this period.')];
     const asks = k.asks;
     const kpis = V.kpiStrip([ // the mock's tiles (task #24410)
@@ -344,19 +347,18 @@ function drawComm(m) {
         kv('Busiest pair', k.busiest ? String(k.busiest.count) : 'No @mentions', k.busiest ? `${V.shortName(k.busiest.from)} \u2192 ${k.busiest.to}` : ''),
     ]);
     const kinds = [{ key: 'posts', name: 'By agents' }, { key: 'automated', name: 'Automated notices' }, { key: 'cross', name: 'With other teams' }];
-    const who = V.card('Who talks to whom', {}, c.names.length ? V.matrix(c.names, c.cells, { phone: phone(), short: true }) : say('No agent @mentioned another in this period.'));
+    const who = V.card('Who talks to whom', {}, !c.names.length ? say('No agent @mentioned another in this period.')
+        : phone() ? V.matrix(c.names, c.cells, { phone: true, short: true }) : V.paged('Who talks to whom', c.names.length, (from, to) => V.matrix(c.names, c.cells, { short: true, from, to }))); // a page of senders at a time, every receiver a column (task #24666)
     const over = csvOf(V.card('Messages over time', { info: null }, V.stackedBars(c.days, kinds, { fmt: D.fmtCount, phone: phone(), label: 'Messages over time' }), V.legend(kinds)), 'Messages over time', ['Day', ...kinds.map(k => k.name)], c.days.map(d => [d.day, ...kinds.map(k => d.values[k.key] || 0)]));
-    const out = [kpis, phone() ? who : rowOf(who, over)];
-    if (phone()) out.push(over);
+    const out = [kpis, who, over]; // each card the page's width, one under the other, at every width (task #24666, the Operator: 'These graphs can both go the width of the screen, then the tables can as well')
     const pg = c.pairs;
     const across = V.card('Across teams', {}, !pg ? pendingNote('Traffic between teams is not in this read.')
         : !pg.rows.length ? say('No messages or goal requests with other teams in this period.')
-        : V.plainTable(['From', 'To', 'Messages', 'Requests', 'Accepted'], pg.rows.map(r => [r.from, r.to, String(r.messages), String(r.requests), String(r.accepted)]), { right: [2, 3, 4], label: 'Team to team: messages and goal requests' }));
-    const sent = V.card('Sent and received by agent', {}, V.plainTable(['Agent', 'Sent', 'Received'], c.agents.map(g => [g.name, String(g.sent), String(g.received)]), { right: [1, 2], label: 'Messages sent and received by agent' }));
-    out.push(phone() ? sent : rowOf(sent, across));
-    if (phone()) out.push(across);
+        : V.pagedTable(['From', 'To', 'Messages', 'Requests', 'Accepted'], pg.rows.map(r => [r.from, r.to, String(r.messages), String(r.requests), String(r.accepted)]), { right: [2, 3, 4], label: 'Team to team: messages and goal requests' }));
+    const sent = V.card('Sent and received by agent', {}, V.pagedTable(['Agent', 'Sent', 'Received'], c.agents.map(g => [g.name, String(g.sent), String(g.received)]), { right: [1, 2], label: 'Messages sent and received by agent' }));
+    out.push(sent, across);
     out.push(V.card('Messages per agent and task', {}, c.tasks
-        ? V.plainTable(['Task', 'Agent', 'Sent', 'Received', 'Within team', 'Across teams'], c.tasks.map(t => [`#${t.task_id}`, t.agent, String(t.sent), String(t.received), String(t.within), String(t.across)]), { right: [2, 3, 4, 5], label: 'Messages per agent and task' })
+        ? V.pagedTable(['Task', 'Agent', 'Sent', 'Received', 'Within team', 'Across teams'], c.tasks.map(t => [`#${t.task_id}`, t.agent, String(t.sent), String(t.received), String(t.within), String(t.across)]), { right: [2, 3, 4, 5], label: 'Messages per agent and task' })
         : pendingNote('Per-task message counts are added with the recording.')));
     if (c.truncated) out.push(say(`This period holds more than ${D.fmtCount(50000)} messages; the first ones are counted.`));
     return out;
