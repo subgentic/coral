@@ -11,6 +11,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/stretchr/testify/require"
 
+	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/board/boardtest"
 	"github.com/subgentic/coral/internal/config"
 	"github.com/subgentic/coral/internal/ptymanager"
@@ -73,5 +74,20 @@ func TestWSCoral_InboxRevMovesAtOnceForAQuestion(t *testing.T) {
 			require.Equal(t, first.Inbox[k], msg.Inbox[k], "a question leaves %s alone", k)
 		}
 		return
+	}
+}
+
+// A goal change on a board whose counter is below another board's moves the goals signature (task #24695): it was the highest counter, which hid it.
+func TestGoalsSignatureMovesForEveryBoard(t *testing.T) {
+	before := map[string]board.GoalsBrief{"big": {Seq: 90}, "small": {Seq: 3}}
+	after := map[string]board.GoalsBrief{"big": {Seq: 90}, "small": {Seq: 4}}
+	if goalsSignature(before) == goalsSignature(after) {
+		t.Fatal("a change on the board with the lower counter did not move the goals signature")
+	}
+	if goalsSignature(before) != goalsSignature(map[string]board.GoalsBrief{"small": {Seq: 3}, "big": {Seq: 90}}) {
+		t.Fatal("the same counters gave two signatures")
+	}
+	if goalsSignature(before) == goalsSignature(map[string]board.GoalsBrief{"big": {Seq: 90}, "small": {Seq: 3}, "new": {Seq: 1}}) {
+		t.Fatal("a new board with goals did not move the goals signature")
 	}
 }

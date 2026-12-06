@@ -4,7 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"hash/fnv"
+	"sort"
 	"strconv"
+
+	"github.com/subgentic/coral/internal/board"
 )
 
 // inboxRevs is the Inbox's change signatures for one live-feed build (task #24634, goal #376): one short string per Needs you list, from the board file
@@ -23,14 +26,8 @@ func (h *SessionsHandler) inboxRevs(ctx context.Context, p *wsLocalPart) (map[st
 			out[k] = v
 		}
 	}
-	var goalsSeq int64
-	for _, g := range p.goals {
-		if g.Seq > goalsSeq {
-			goalsSeq = g.Seq
-		}
-	}
 	if h.bs != nil {
-		out["goals"] = strconv.FormatInt(goalsSeq, 10) + ":" + strconv.Itoa(len(p.goals))
+		out["goals"] = goalsSignature(p.goals)
 		hs := fnv.New64a()
 		hs.Write([]byte(p.artifactsJSON))
 		out["artifacts"] = strconv.FormatUint(hs.Sum64(), 36)
@@ -40,4 +37,19 @@ func (h *SessionsHandler) inboxRevs(ctx context.Context, p *wsLocalPart) (map[st
 	}
 	b, _ := json.Marshal(out)
 	return out, string(b)
+}
+
+// goalsSignature is the goals list's signature: every board's goals change counter, not the highest one. The counters are per board, so a goal that
+// finishes on a board whose counter is below another board's moved nothing when the signature was the highest counter (task #24695: inbox_live_goal).
+func goalsSignature(goals map[string]board.GoalsBrief) string {
+	ids := make([]string, 0, len(goals))
+	for id := range goals {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	hs := fnv.New64a()
+	for _, id := range ids {
+		hs.Write([]byte(id + "\x00" + strconv.FormatInt(goals[id].Seq, 10) + "\x00"))
+	}
+	return strconv.FormatUint(hs.Sum64(), 36) + ":" + strconv.Itoa(len(goals))
 }
