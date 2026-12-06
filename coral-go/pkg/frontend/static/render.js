@@ -163,9 +163,7 @@ export function renderLiveSessions(sessions) {
     followServerOrder(sessions); // a replaced agent's place was moved to its new id on the server (#4943)
     noteBoardLabels(sessions); // board_label beside board_project (#3536): what keyLabel shows
     syncHubFirstRun(); // Coral Hub with no machine connected: the first-run screens (#4586)
-    const result = _renderLiveSessions(sessions);
-    liveListRendered(Array.isArray(sessions) ? sessions.length : 0); // window.__coralReady (#3118)
-    return result;
+    if (!_renderLiveSessions(sessions)) liveListRendered(Array.isArray(sessions) ? sessions.length : 0); // window.__coralReady (#3118); a render that returns 1 has not drawn its rows (the list by status is still loading) and its redraw reports it, so ready never comes before the rows
 }
 
 // High-frequency callers (the live feed, the team-availability refresh after a
@@ -348,7 +346,7 @@ function _renderLiveSessions(sessions) {
     if (!usage && sessions.some(s => s.blocked?.kind === 'usage_limit')) importOnce('./usage_limit.js').then(() => redrawLiveList());
     usage?.scheduleUsageLimitRefresh(sessions, redrawLiveList);
     let html = usage?.usageLimitSummary(sessions, escapeHtml) || ''; // a limited agent stays in its team (task #22879)
-    if (!SG) return; // the list by status (#21466) draws once its module is in (asked for above)
+    if (!SG) return 1; // the list by status (#21466) draws once its module is in (asked for above)
     const wrap = (agents, draw) => { // the Computer box (#21685): a header per computer, the list's view inside it
         if (!isGroupedByServer()) return draw(agents);
         let h = '';

@@ -48,7 +48,7 @@ export function loadInitialData(popout) {
     // sets while the list loads (e.g. opening Servers) is not restored again,
     // which would re-open that view a second time (#3152).
     loadLiveSessions(dashboardFailed).then(ok => {
-        markReady('liveList'); // already marked by the render; this covers a failed first load
+        ok || markReady('liveList'); // marked by the render once its rows are drawn; this covers a failed first load
         dashboardSessionsLoaded(ok);
         if (!popout && isCloud()) loadPinnedFolders(); // computer inventory is now known; never ask the Hub origin for pins
         if (!isCloud()) loadAllFolderTags().then(() => importOnce('./render.js')).then(m => m.scheduleLiveSessionsRender()); // the Hub reads a folder's tags when its own menu opens, not on Chats/Board startup

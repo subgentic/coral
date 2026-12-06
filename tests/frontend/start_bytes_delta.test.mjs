@@ -1,7 +1,7 @@
 // start_bytes_delta.mjs (#17762): the parsing of the Go test's line and the verdict, on fixtures.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseWeights, compare, baseRefFrom, GROWTH_HINT, ACCEPTED_START_CSS } from './start_bytes_delta.mjs';
+import { parseWeights, compare, baseRefFrom, GROWTH_HINT, ACCEPTED_START_CSS, ACCEPTED_START_APP } from './start_bytes_delta.mjs';
 
 const LINE = '    start_weight_test.go:66: app.js 426186 (baseline 418000, ceiling 426360), css 106042 (baseline 106000, ceiling 108120)\n--- PASS: TestStartPathWeight (0.67s)\n';
 assert.deepEqual(parseWeights(LINE), { app: 426186, css: 106042, go: null }, 'an old line without a version still parses');
@@ -36,3 +36,7 @@ assert.equal(compare({ app: 100, css: 50 }, { app: 100, css: 60 }, 60).grew, fal
 assert.equal(compare({ app: 100, css: 50 }, { app: 100, css: 61 }, 60).grew, true, 'one byte over the accepted size fails');
 assert.equal(compare({ app: 100, css: 50 }, { app: 101, css: 50 }, 60).grew, true, 'app.js has no allowance');
 assert.equal(ACCEPTED_START_CSS, 106343, 'rc4 measured size (Orchestrator decision on #18817)');
+
+assert.equal(compare({ app: 100, css: 50 }, { app: 113, css: 50 }, 0, 113).grew, false, 'app.js up to the accepted size passes (task #24810)');
+assert.equal(compare({ app: 100, css: 50 }, { app: 114, css: 50 }, 0, 113).grew, true, 'one byte over the accepted size fails');
+assert.ok(ACCEPTED_START_APP > 0);

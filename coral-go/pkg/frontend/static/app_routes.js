@@ -21,7 +21,7 @@ import { START_SEARCH, liveListReady } from './initial_load.js';
 import { openBoardLink, applyTeamRoute, exitTeamPage, teamIsMissing } from './app_panels.js';
 
 function notFound(message, listRoute) {
-    showToast(message, true);
+    showToast(message, true).dataset.at = 1e99; // the notice outlasts the redirect: a route change closes a toast older than 1.5 s (notifications.js), and a redirect on a slow page ends later (task #24810)
     return go(listRoute, { replace: true });
 }
 
