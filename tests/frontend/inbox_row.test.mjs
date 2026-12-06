@@ -11,7 +11,7 @@ const dir = path.resolve(here, '../../coral-go/pkg/frontend/static');
 const dom = new JSDOM('<!doctype html><body></body>', { url: 'http://127.0.0.1:8420/' });
 for (const k of ['window', 'document', 'navigator', 'HTMLElement', 'HTMLInputElement', 'Element', 'Node', 'CustomEvent', 'localStorage', 'sessionStorage', 'getComputedStyle', 'CSS', 'location', 'history']) if (dom.window[k] !== undefined) Object.defineProperty(globalThis, k, { value: dom.window[k], configurable: true, writable: true });
 const R = await import(pathToFileURL(path.join(dir, 'inbox_row.js')).href);
-const { rowOf, rowList, inboxRow, swapRows, modelOf, setFold, groupBody, goalBrief, rowHeader, fitActions, rowTime, taskState, parts } = R;
+const { rowOf, rowList, inboxRow, swapRows, modelOf, setFold, groupBody, rowHeader, fitActions, rowTime, taskState, parts } = R;
 const NOW = Date.parse('2026-11-29T12:00:00Z'), at = ms => new Date(Date.now() - ms).toISOString(), atN = ms => new Date(NOW - ms).toISOString(); // row times from the real clock; rowTime's cases from NOW
 const sideKids = side => [...side.children].map(c => [...c.classList].find(x => x.startsWith('ir-')));
 const click = n => n.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
@@ -46,7 +46,7 @@ const key = (n, k) => n.dispatchEvent(new window.KeyboardEvent('keydown', { key:
     const list = rowList({ label: 'Needs you, 3 items', select: true, star: true, fold: true }), group = groupBody('ir-g-104', true, 'Checkout flow refresh');
     assert.equal(list.getAttribute('role'), 'list'); assert.ok(list.classList.contains('ir-has-select') && list.classList.contains('ir-has-star') && list.classList.contains('ir-has-fold'));
     const child = rowOf({ kind: 'question', key: 'q:1', depth: 1, title: 'Keep guest checkout?', open: { run: () => ran.push('q-open') }, actions: [{ label: 'Answer', run: () => ran.push('answer') }, { label: 'Dismiss', run: () => ran.push('dismiss') }], status: { text: 'New', tone: 'blue' }, time: { at: at(60e3) } }, { phone: false }).row;
-    group.append(goalBrief('the checkout is one page'), child); list.append(row, group); document.body.append(list);
+    group.append(child); list.append(row, group); document.body.append(list);
     click(side.querySelector('[data-ir-ctl=star]')); click(side.querySelector('[data-ir-ctl=team]')); click(side.querySelector('[data-ir-ctl=agent]')); click(side.querySelector('[data-ir-ctl="act:0"]')); click(main.querySelector('.ir-context')); click(main.querySelector('.ir-context'));
     R.menuItems(modelOf(child), { phone: false }).find(a => a.label === 'Dismiss').run();
     const box = row.querySelector('[data-ir-ctl=select]'); box.checked = true; box.dispatchEvent(new window.Event('change', { bubbles: true }));

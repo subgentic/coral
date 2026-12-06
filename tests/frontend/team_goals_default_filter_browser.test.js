@@ -46,7 +46,7 @@ const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
                 }
                 await ev(`document.querySelector('${panel} .goal-decision-head .ir-fold').click(); true`);
                 assert.notEqual(await ev(`document.querySelector('${panel} .goal-decision-head .ir-fold').getAttribute('aria-expanded')`), shape.expanded, 'fold opens nested task group');
-                assert.equal(await ev(`!!document.querySelector('${panel} .goal-decision-card .ir-group:not([hidden]) .ir-brief')`), true, 'expanded goal retains Done when');
+                assert.equal(await ev(`!!document.querySelector('${panel} .goal-decision-card .ir-group:not([hidden]) .ir-brief')`), false, 'expanded goal has no separate Done when row (task #24613)');
                 await ev(`document.querySelector('${panel} .goal-decision-head .ir-fold').click(); true`);
 
             });

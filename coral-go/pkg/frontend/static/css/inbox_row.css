@@ -69,11 +69,9 @@
 .ir-choices:not(.ir-own) { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; min-height: 30px; align-items: center; }
 .ir-choices-hover { visibility: hidden; }
 .ir-choices-phone { display: none !important; }
-.ir-brief { position: relative; margin: 0; padding: 7px 14px 7px calc(14px + var(--ir-sel-cw) + var(--ir-depth, 1) * var(--ir-step)); border-top: 1px solid var(--border); line-height: var(--lh-body); }
-.ir-brief strong { color: var(--text-primary); font-weight: var(--fw-strong); }
 
-:is(.ir-context, .ir-quote-line, .ir-body-label, .ir-brief, .ir-prog, .ir-team, .ir-agent, .ir-time, .ir-col, .ir-head) { color: var(--text-secondary); }
-:is(.ir-context, .ir-quote-line, .ir-body-label, .ir-brief, .ir-ver, .ir-col) { font-size: var(--fs-ledger-meta); }
+:is(.ir-context, .ir-quote-line, .ir-body-label, .ir-prog, .ir-team, .ir-agent, .ir-time, .ir-col, .ir-head) { color: var(--text-secondary); }
+:is(.ir-context, .ir-quote-line, .ir-body-label, .ir-ver, .ir-col) { font-size: var(--fs-ledger-meta); }
 /* a right track holds its gap: R3 + gap + R4 = 186 px */
 .ir-side > * { grid-row: 1; align-self: start; min-height: 22px; display: inline-flex; align-items: center; min-width: 0; font-size: var(--fs-ledger-meta); }
 .ir-side > :is(.ir-prog, .ir-team, .ir-status, .ir-time, .ir-actions) { margin-left: var(--ir-gap); }
@@ -207,7 +205,6 @@
     .ir-side > .ir-time { margin-left: auto; flex: none; } /* the team link is at its natural width and gives way first (flex-shrink 100), so it ellipsizes only when the strip has no room (task #22631, inbox mock v4 "harbor-web") */
     .ir-ver { margin-left: 0; } /* the title is a block here: the space before it is the only one */
     .ir-prog:not(.ir-cols)::before { width: 18px; } /* compact: the strip keeps the team's name */
-    .ir-brief { padding-left: calc(12px + var(--ir-sel-cw) + var(--ir-depth, 1) * var(--ir-step)); }
     .ir-side > .ir-actions { display: contents; }
     .ir-actions > .btn:not(.ir-more) { display: none; }
     .ir-row :is(.ir-more, .ir-fold:not(:empty)) { position: absolute; top: 2px; right: 0; width: 44px; height: 44px; visibility: visible; margin: 0; display: inline-grid; place-items: center; background: transparent; border-color: transparent; } /* a bare 44 px target on a phone: no fill, no ring (the hover button's look is for a mouse) */

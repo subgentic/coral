@@ -167,8 +167,6 @@
 .ia-table.ir-narrow .ir-side > .ir-time { margin-left: auto; flex: none; }
 .ia-table.ir-narrow .ir-ver { margin-left: 0; }
 .ia-table.ir-narrow .ir-prog:not(.ir-cols)::before { width: 18px; }
-.ia-table.ir-narrow .ir-brief { padding-left: calc(12px + var(--ir-sel-cw) + var(--ir-depth, 1) * var(--ir-step)); }
-.ia-table.ir-narrow .ir-brief::before { left: calc(12px + var(--ir-sel-cw)); background: repeating-linear-gradient(to right, transparent 0 5px, var(--ir-rail) 5px 6px, transparent 6px var(--ir-step)); }
 .ia-table.ir-narrow .ir-side > .ir-actions { display: contents; }
 .ia-table.ir-narrow .ir-actions > .btn:not(.ir-more) { display: none; }
 .ia-table.ir-narrow .ir-row :is(.ir-more, .ir-fold:not(:empty)) { position: absolute; top: 2px; right: 0; width: 44px; height: 44px; visibility: visible; margin: 0; display: inline-grid; place-items: center; background: transparent; border-color: transparent; }

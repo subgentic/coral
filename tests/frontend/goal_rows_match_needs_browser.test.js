@@ -83,7 +83,7 @@ const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
             const gi = await indent('#group-table-view .goal-decision-head', '.goal-decision-body');
             check(`${label}: the question's icon starts under the goal's title, not its flag`, !!gi && gi.qIcon >= gi.title - 6, JSON.stringify(gi));
             check(`${label}: the question's words start right of the goal's title, as in Needs you`, !!gi && !!needsIndent && gi.qTitle - gi.title >= 16 && Math.abs((gi.qTitle - gi.title) - (needsIndent.qTitle - needsIndent.title)) <= 40, JSON.stringify({ goals: gi, needs: needsIndent }));
-            check(`${label}: Done when starts under the goal's title`, !!gi && gi.brief != null && gi.brief >= gi.title - 6, JSON.stringify(gi));
+            check(`${label}: no separate Done when row under the goal (the head's second line holds it, task #24613)`, !!gi && gi.brief == null, JSON.stringify(gi));
             const shown = await ev(`[...document.querySelectorAll('#group-table-view .goal-decision-head')].filter(r => r.getClientRects().length).length`);
             const count = await ev(`(() => { const e = [...document.querySelectorAll('#group-table-view *')].find(e => e.children.length === 0 && /\\d+ goals? · \\d+ active/.test(e.textContent)); return e ? e.textContent.trim() : ''; })()`);
             check(`${label}: the header counts the rows shown`, count === `${shown} goals · ${shown} active`, `"${count}" over ${shown} rows`);

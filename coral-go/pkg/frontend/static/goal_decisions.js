@@ -14,7 +14,7 @@ const { el } = await importOnce('./dom_el.js');
 const { moreMenu } = await importOnce('./more_menu.js');
 const { taskRows, subjectRows, taskModel } = await importOnce('./goal_ledger_rows.js');
 const Backlog = await importOnce('./goal_backlog.js');
-const { rowList, rowOf, swapRows, goalBrief, groupBody, setFold, rowHeader } = await importOnce('./inbox_row.js');
+const { rowList, rowOf, swapRows, groupBody, setFold, rowHeader } = await importOnce('./inbox_row.js');
 const DT = await importOnce('./data_table.js');
 const { chip } = DT;
 const { isPhoneLayout, PHONE_QUERY } = await importOnce('./phone_layout.js');
@@ -169,7 +169,6 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
             const nodes = [head, group];
             {
                 if (backlog && isPhoneLayout()) { const go = button('btn btn-primary goals-start goal-start-inline', 'Start goal', start); head.querySelector(':scope > .ir-side')?.append(go); } // a phone has no hover bar: the button sits in the open goal's own row, 36 px as the mock draws it (task #23898)
-                group.append(goalBrief(safe(g.done_when || g.doneWhen || 'Not specified'), 1));
                 group.append(...taskRows(st.tasks, subject({ goalTitle: g.title, files: st.items, questions: asks, held: backlog, modes })));
                 const taskIds = new Set(st.tasks.map(t => Number(t.id))), looseFiles = st.items.filter(a => !taskIds.has(Number(a.task_id))), looseAsks = asks.filter(a => !taskIds.has(Number(a.task_id)));
                 group.append(...subjectRows(looseFiles, looseAsks, subject({ modes })));

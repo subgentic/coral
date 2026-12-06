@@ -96,5 +96,4 @@ button.goal-section { cursor: pointer; }
 .ir-modes:not(.ir-list-modes) .goal-decision-body { --ir-step: 28px; }
 @media (min-width: 768px) {
     :root[data-row-size=compact] .ir-modes:not(.ir-narrow, .ir-list-modes) .goal-decision-body .ir-row.ir-mode-row > .ir-kind, :root[data-row-size=compact] .ir-modes:not(.ir-narrow, .ir-list-modes) .goal-decision-body .ir-row.ir-mode-row .ir-title > .ir-name { margin-inline-start: calc(var(--ir-depth, 0) * var(--ir-step)); }
-    :root[data-row-size=compact] .ir-modes:not(.ir-narrow, .ir-list-modes) .goal-decision-body > .ir-brief { padding-inline-start: calc(24px + var(--ir-depth, 1) * var(--ir-step)); }
 }
