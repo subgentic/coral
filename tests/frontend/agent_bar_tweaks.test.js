@@ -594,7 +594,7 @@ async function run() {
                      over: list.scrollWidth - list.clientWidth };
         })()`);
         check('mobile clone list rendered at 390px', mobile.list && mobile.viewport === 390, JSON.stringify(mobile));
-        check('mobile row is one 48 px row (agent sidebar v2, task #22105; it was a 72 to 100 px card), nothing sideways', mobile.height >= 48 && mobile.height <= 52 && mobile.over <= 1, JSON.stringify(mobile));
+        check('mobile row is the phone card, 76 to 140 px (the name, a preview of at most two lines and the task line: the cards the Operator approved in task #24650, built in task #24652; mock v2 of #22105 was a 48 px row), nothing sideways', mobile.height >= 76 && mobile.height <= 140 && mobile.over <= 1, JSON.stringify(mobile));
         check('mobile card: a Check terminal agent draws no status line and no chip (agent sidebar v2, task #22105: the mark says the state), and no goal, banner, meta or context pill', mobile.chips.length === 0 && mobile.status === null && mobile.extra.length === 0, JSON.stringify(mobile));
         // Back to desktop; the desktop rules must still hide the mobile rows.
         await Emulation.setDeviceMetricsOverride({ width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
