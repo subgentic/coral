@@ -4,7 +4,7 @@
 # env: RUNS (5), WIDTHS ("1280 390"), PORT (8491), CRI (chrome-remote-interface path), KEEP_TEST_DATA=1 keeps <workdir>/tpl-*
 # Each build gets a template data dir: its own schema (start, stop), then seed.py (deterministic, so both hold the same data).
 # Every run clones the template into a fresh CORAL_DATA_DIR, starts that build on 127.0.0.1:$PORT with --cloud-url off --no-browser
-# and CORAL_TELEMETRY_DISABLED=1, measures once (measure.mjs), stops it and deletes the clone. Builds alternate run by run.
+# and CORAL_TELEMETRY_DISABLED=1, sets a test password (so no password dialog polls during the idle window), measures once (measure.mjs), stops it and deletes the clone. Builds alternate run by run.
 # Never point it at ~/.coral or :8420. Writes <workdir>/res-<label>-<width>-<n>.json and prints the median table (summary.mjs).
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -40,6 +40,8 @@ for n in $(seq 1 "$RUNS"); do
       L="${pair%%=*}"; B="${pair#*=}"; D="$WORK/run-$L-$w-$n"
       rm -rf "$D"; cp -c -R "$WORK/tpl-$L" "$D" 2>/dev/null || cp -R "$WORK/tpl-$L" "$D"
       start "$B" "$D" "$WORK/srv-$L-$w-$n.log"
+      # a test password, so the page opens as a normal session: a fresh data dir shows "Protect Coral with a password", which rechecks auth-status every 5 s (task #24645)
+      printf 'latency-test-password-24645\n' | CORAL_DATA_DIR="$D" "$B" set-password --stdin --url "http://127.0.0.1:$PORT" >> "$WORK/srv-$L-$w-$n.log" 2>&1 || { echo "set-password failed: $WORK/srv-$L-$w-$n.log"; exit 1; }
       sleep 5 # startup work (indexer, migrations) settles before the page opens
       node "$HERE/measure.mjs" "$L" "http://127.0.0.1:$PORT" "$B" "$D" "$w" "$WORK/res-$L-$w-$n.json" || echo "run $L $w $n failed"
       stop; rm -rf "$D"

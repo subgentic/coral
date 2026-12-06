@@ -32,3 +32,10 @@ console.log('');
 console.log(lines.join('\n'));
 console.log('');
 console.log(verdict.join('\n'));
+// the busiest idle paths of the new build, per 30 s: topIdle in each res-*.json counts the whole 60 s idle window, so it is halved here (median over the runs)
+for (const w of widths) {
+  const rs = runs.filter(r => r.width === w && r.label === newL && Array.isArray(r.topIdle));
+  const paths = [...new Set(rs.flatMap(r => r.topIdle.map(([p]) => p)))];
+  const per30 = paths.map(p => [p, med(rs.map(r => ((r.topIdle.find(([q]) => q === p) || [p, 0])[1]) / 2))]).sort((a, b) => b[1] - a[1]).slice(0, 8);
+  if (per30.length) console.log(`${w} ${newL} busiest idle paths per 30 s (topIdle in res-*.json is per 60 s): ${per30.map(([p, n]) => `${p} ${n}`).join(', ')}`);
+}

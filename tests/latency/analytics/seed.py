@@ -4,7 +4,7 @@
 import sqlite3, sys, random, uuid, json, datetime as dt
 ddir = sys.argv[1]
 random.seed(24394)
-now = dt.datetime(2026, 12, 5, 4, 0, 0)
+now = dt.datetime.utcnow().replace(minute=0, second=0, microsecond=0)  # the seeded month ends at this hour, so the default range is busy whenever it runs (task #24645)
 def iso(t): return t.strftime('%Y-%m-%dT%H:%M:%SZ')
 con = sqlite3.connect(ddir + '/sessions.db', timeout=30)
 bcon = sqlite3.connect(ddir + '/messageboard.db', timeout=30)

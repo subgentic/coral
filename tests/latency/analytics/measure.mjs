@@ -8,6 +8,7 @@
 //   heightMovePx  largest minus smallest height of the view from first paint to 60 s (the page jumping while you read)
 //   cls           layout shift score after the click
 //   idlePer30s    /api/ requests started between 60 s and 120 s after the click, per 30 s
+//   topIdle       the busiest paths in that same window, as counts over the whole 60 s (not per 30 s: halve them to compare with idlePer30s)
 // Needs headless Chrome and chrome-remote-interface (CRI=<path to the module>, default tests/frontend/node_modules).
 import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
