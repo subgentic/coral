@@ -1,3 +1,4 @@
+import { inboxFresh, noteInboxRead } from './inbox_rev.js'; // read when the list's signature moved (task #24634)
 import { artifactRevision, artifactsUnchanged, onArtifactsRev, invalidateArtifactReads } from './artifacts_feed.js';
 import { setReviewCacheReader } from './ask_filter.js';
 /* Review artifacts use the same owner-protected team list and tags routes as Artifacts.
@@ -437,10 +438,10 @@ export function refreshReviews(force = false, { reuse = false } = {}) {
     if (pending) return force && pendingStarted !== revision ? pending.then(() => refreshReviews(true)) : pending;
     const sources = sourcesKey();
     if (force && reuse && finishedAt && Date.now() - finishedAt < 30000 && finishedRev === revision && sources === lastSources) return Promise.resolve();
-    if (!force && Date.now() - lastRead < 30000 && sources === lastSources) return null;
+    if (!force && inboxFresh('artifacts', lastRead, 30000) && sources === lastSources) return null;
     if (force && !reuse) invalidateArtifactReads(); // an explicit Refresh/Retry must observe permissions and data again
     const sourceSetChanged = sources !== lastSources;
-    lastSources = sources; pendingStarted = revision; lastRead = Date.now();
+    lastSources = sources; pendingStarted = revision; lastRead = Date.now(); noteInboxRead('artifacts');
     const started = revision;
     syncPageSources();
     const unchanged = !force && !freshnessDirty && finishedRev === revision ? unchangedComputer : null;

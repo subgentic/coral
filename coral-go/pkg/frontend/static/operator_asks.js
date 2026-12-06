@@ -1,3 +1,4 @@
+import { inboxFresh, noteInboxRead } from './inbox_rev.js'; // read when the list's signature moved (task #24634)
 import { responseUpdateError } from './server_base.js';
 /* Questions to the Operator in their Needs you (#11417). An agent asks the Operator with `coral-board post --ask "@Operator ..."` or `coral-board wait --operator "..."`; neither was in the Inbox, which is
  * built from the live list, so the person did not see what they were asked. GET /api/operator-asks lists both for every board (the whole question as text); a row of Needs you says who asks and the question
@@ -73,7 +74,7 @@ export const askKey = a => `operator-ask:${a.server && !isLocalServer(a.server) 
 /** Read the list (at most once in 15 s unless forced; one read at a time). Safe to call after every live update. */
 export function refreshOperatorAsks(force = false) {
     if (pending) return force ? pending.then(() => refreshOperatorAsks(true)) : pending; // a forced read is not dropped: it runs when the one on its way ends, which may have started before the change that asked (task #24342: it came back with the answered question)
-    if (!force && Date.now() - lastRead < FRESH_MS) return null;
+    if (!force && inboxFresh('asks', lastRead, FRESH_MS)) return null;
     // Every computer the page reads (this one, and each registered computer that is online through the Hub; through the Hub itself only those): a bare /api path through the Hub is the Hub's own, which has no questions (#12612, coral-hub #156454).
     // A row from another computer carries that computer's id, so the dialog and the row know it is not this one's; a computer that cannot be read keeps the rows it had.
     const sources = inboxSources();
@@ -84,7 +85,7 @@ export function refreshOperatorAsks(force = false) {
         return null;
     }
     const asked = sources.length ? sources : [LOCAL_SERVER];
-    lastRead = Date.now();
+    lastRead = Date.now(); noteInboxRead('asks');
     // One computer's read: a list only when the answer was a 200 with an array (an empty one too: nothing is waiting there); anything else (refused, no route, a failure, a body that is not a list) is null, which keeps the rows
     // that were drawn and tells the Inbox it is not everything (#13841). The warning is cleared only after the body was checked.
     const readAsks = async server => {

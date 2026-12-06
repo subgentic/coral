@@ -1,6 +1,7 @@
 /* Local human-only grant notices (#20909). The server enforces both read and revoke;
  * never ask a Hub or another computer for this feed. Dismiss is this browser only. */
 import { isCloud, serverFetch, LOCAL_SERVER } from './server_base.js';
+import { inboxFresh, noteInboxRead } from './inbox_rev.js'; // read when the list's signature moved (task #24634)
 import { state } from './state.js';
 import { serverLabel } from './server_status.js';
 import { browserLocal } from './safe_storage.js';
@@ -25,8 +26,8 @@ export function rows() {
 export function refresh(force = false) {
     if (!local()) { if (notices.length) { notices = []; changed(); } return Promise.resolve(); }
     if (pending) return pending;
-    if (!force && Date.now() - at < 20000) return Promise.resolve();
-    at = Date.now();
+    if (!force && inboxFresh('grants', at, 20000)) return Promise.resolve();
+    at = Date.now(); noteInboxRead('grants');
     pending = (async () => {
         try {
             const r = await serverFetch(LOCAL_SERVER, '/api/relayed-grant-notices');

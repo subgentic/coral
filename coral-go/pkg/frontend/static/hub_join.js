@@ -1,5 +1,6 @@
 /* Local human join controls. No remote route or secret persistence. */
 import { isCloud, LOCAL_SERVER, serverFetch } from './server_base.js';
+import { inboxFresh, noteInboxRead } from './inbox_rev.js'; // read when the list's signature moved (task #24634)
 import { onAccountForgotten } from './local_store.js';
 import { state } from './state.js';
 import { serverLabel } from './server_status.js';
@@ -109,8 +110,8 @@ export const joinSignature = () => JSON.stringify([requests, [...retained].map((
 pollEvery(() => { if (refresh) { for (const v of retained.values()) if (v.code && v.until <= Date.now()) { v.code = ''; v.expired = true; } loadJoinRequests(refresh); notify(); } }, 30000);
 export function joinCount(query = '') { return local() ? requests.filter(r => matches(r, query) && !retained.has(r.id) && Date.parse(r.expires_at) > Date.now()).length : 0; }
 export async function loadJoinRequests(changed) {
-    if (!local() || reading || Date.now() - last < 20000) return;
-    refresh = changed; reading = true; last = Date.now();
+    if (!local() || reading || inboxFresh('links', last, 20000)) return;
+    refresh = changed; reading = true; last = Date.now(); noteInboxRead('links');
     if (!await (await importOnce('./operator_here.js')).operatorHere()) { reading = false; return; } // a remote browser is refused join requests (403 other_user): do not ask (#21543)
     try { const data = await request('link-requests'); const old = requests; requests = (data.requests || []).slice(0, 50).filter(r => typeof r.hub === 'string' && r.hub.length <= 80 && ['view', 'interact', 'launch'].includes(r.cap_asked)); for (const r of old) if (!requests.some(n => n.id === r.id) && !retained.has(r.id) && Date.parse(r.expires_at) <= Date.now()) retained.set(r.id, { request: r, expired: true }); }
     catch (e) { requests = []; if (e.status === 401 || e.status === 403) retained.clear(); }

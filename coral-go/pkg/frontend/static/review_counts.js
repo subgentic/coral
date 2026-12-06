@@ -1,6 +1,7 @@
 /* Per-computer attention totals, independent of which review pages are loaded.
  * Unknown and partial sources never become an authoritative zero. */
 import { state } from './state.js';
+import { inboxFresh, noteInboxRead } from './inbox_rev.js'; // read when the list's signature moved (task #24634)
 import { isCloud, nativeInbox, serverUrl } from './server_base.js';
 import { importOnce } from './import_once.js';
 import { loadPendingSkills, skillRows, skillCount } from './needs_skills.js';
@@ -15,8 +16,8 @@ export const countSummary = () => summary;
 export function refreshCounts(force = false) {
     const list = sources(), key = JSON.stringify(list);
     if (pending) { if (force) refreshAgain = true; return pending; }
-    if (!force && key === lastSources && at && Date.now() - at < EVERY_MS) return Promise.resolve(false);
-    lastSources = key; at = Date.now();
+    if (!force && key === lastSources && at && inboxFresh('artifacts', at, EVERY_MS)) return Promise.resolve(false);
+    lastSources = key; at = Date.now(); noteInboxRead('artifacts');
     pending = (async () => {
         const replies = await Promise.all(list.map(async server => {
             try {
@@ -53,8 +54,8 @@ export function refreshSkills(force = false) {
     if (isCloud() && !nativeInbox()) return Promise.resolve(false);
     const list = sources(), key = JSON.stringify(list);
     if (skillsPending) return skillsPending;
-    if (!force && key === skillsSources && skillsAt && Date.now() - skillsAt < EVERY_MS) return Promise.resolve(false);
-    skillsAt = Date.now(); skillsSources = key;
+    if (!force && key === skillsSources && skillsAt && inboxFresh('skills', skillsAt, EVERY_MS)) return Promise.resolve(false);
+    skillsAt = Date.now(); skillsSources = key; noteInboxRead('skills');
     skillsPending = (async () => {
         const before = JSON.stringify([skillCount(), skillRows()]);
         await loadPendingSkills({ hub: nativeInbox(), sources: list, urlOf: serverUrl });
