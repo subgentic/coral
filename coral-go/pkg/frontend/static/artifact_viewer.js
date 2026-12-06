@@ -202,8 +202,7 @@ function _build() {
     _details.button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg>';
     d.querySelector('.artifact-viewer-titlewrap').append(_details.button);
     d.querySelector('.artifact-viewer-actions').before(_fileNavigation.row);
-    d.querySelector('.artifact-viewer-fullscreen').before(d.querySelector('.artifact-viewer-morewrap'));
-    d.querySelector('.artifact-viewer-fullscreen').after(d.querySelector('.artifact-viewer-sharewrap'));
+    d.querySelector('.artifact-viewer-fullscreen').after(d.querySelector('.artifact-viewer-sharewrap')); // the header reads: review buttons, zoom, fit, Share, ⋯ | × (task #24683, the Operator: the menu goes right of Share); ⋯ stays where the markup has it, before the close
     _meta = document.createElement('div'); _meta.className = 'artifact-viewer-meta'; _from = document.createElement('span'); _from.className = 'artifact-viewer-from'; _from.hidden = true; _lineEl = document.createElement('p'); _lineEl.className = 'artifact-viewer-versionline'; _lineEl.hidden = true; _meta.append(_from, _lineEl, _fileNavigation.helpWrap);
      // Details is a button in the header row, beside ⋯: where a person looks to close it (#12725) header row (#12223)
     // the HTML preview's banner is said once; after that a "Sandboxed" chip in the header says it, and a tap shows or hides the banner (#12224)
@@ -292,7 +291,7 @@ function _build() {
     const phone = matchMedia('(max-width: 768px)'), dock = () => {
         const q = x => d.querySelector(x), foot = q('.artifact-viewer-foot'), actions = q('.artifact-viewer-actions'), chips = q('.artifact-viewer-chips');
         const approve = q('.artifact-review-approve'), changes = q('.artifact-review-changes'), toggle = q('.ac-toggle');
-        if (phone.matches) { foot.prepend(...[changes, approve].filter(Boolean)); if (toggle) q('.artifact-viewer-header').insertBefore(toggle, q('.artifact-viewer-morewrap')); }
+        if (phone.matches) { foot.prepend(...[changes, approve].filter(Boolean)); if (toggle) q('.artifact-viewer-header').insertBefore(toggle, q('.artifact-viewer-sharewrap') || q('.artifact-viewer-morewrap')); } // Comments before Share: Share and ⋯ stay side by side (task #24683)
         else { if (toggle) actions.prepend(toggle); actions.append(...[changes, approve].filter(Boolean)); }
     };
     dock(); phone.addEventListener('change', dock); d.addEventListener('av-review-layout', dock);

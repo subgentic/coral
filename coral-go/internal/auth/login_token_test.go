@@ -45,8 +45,8 @@ func TestLoginToken(t *testing.T) {
 	}
 
 	rec := get("/?view=team&login_token="+token, "203.0.113.5:1234")
-	require.Equal(t, http.StatusFound, rec.Code)
-	assert.Equal(t, "/?view=team", rec.Header().Get("Location"), "same page, token stripped")
+	require.Equal(t, linkSignedInCode, rec.Code)
+	assert.Equal(t, "/?view=team", linkTarget(t, rec), "same page, token stripped")
 	c := rec.Result().Cookies()
 	require.Len(t, c, 1)
 	assert.True(t, isSessionCookieName(c[0].Name), c[0].Name)
@@ -66,8 +66,8 @@ func TestLoginToken(t *testing.T) {
 		r.RemoteAddr, r.Host = "203.0.113.5:1234", "localhost:8420"
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, r)
-		require.Equal(t, http.StatusFound, rec.Code, page)
-		assert.Equal(t, want, rec.Header().Get("Location"), page)
+		require.Equal(t, linkSignedInCode, rec.Code, page)
+		assert.Equal(t, want, linkTarget(t, rec), page)
 	}
 
 	// A dashboard page (#3532): the path comes back exactly as sent, escapes and all.
@@ -79,8 +79,8 @@ func TestLoginToken(t *testing.T) {
 			sep = "&"
 		}
 		rec := get(page+sep+"login_token="+tok, "203.0.113.5:1234")
-		require.Equal(t, http.StatusFound, rec.Code, page)
-		assert.Equal(t, page, rec.Header().Get("Location"), page)
+		require.Equal(t, linkSignedInCode, rec.Code, page)
+		assert.Equal(t, page, linkTarget(t, rec), page)
 	}
 	assert.Equal(t, http.StatusForbidden, get("/?login_token=made-up", "127.0.0.1:1").Code)
 
@@ -136,12 +136,12 @@ func TestLoginTokenRefusesAnotherUser(t *testing.T) {
 	assert.Contains(t, logs.String(), "opened by another user")
 	same = true
 	rec = get(tok)
-	assert.Equal(t, http.StatusFound, rec.Code, "the owner's link still works")
+	assert.Equal(t, linkSignedInCode, rec.Code, "the owner's link still works")
 
 	supported, same = false, false
 	for i := 0; i < 2; i++ {
 		tok, _ := ks.MintLoginToken()
-		assert.Equal(t, http.StatusFound, get(tok).Code, "unsupported: as before")
+		assert.Equal(t, linkSignedInCode, get(tok).Code, "unsupported: as before")
 	}
 	assert.Equal(t, 1, strings.Count(logs.String(), "can't tell which user"), "logged once")
 }
@@ -176,8 +176,8 @@ func TestASignInLinkWhoseOpenerCouldNotBeToldIsRetriedNotUsedUp(t *testing.T) {
 
 	same = true // the table caught up
 	rec = get("/?login_token=" + tok + "&link_retry=1")
-	assert.Equal(t, http.StatusFound, rec.Code, "the link worked on the retry")
-	assert.NotContains(t, rec.Header().Get("Location"), "link_retry", "the retry counter does not stay in the address")
+	assert.Equal(t, linkSignedInCode, rec.Code, "the link worked on the retry")
+	assert.NotContains(t, linkTarget(t, rec), "link_retry", "the retry counter does not stay in the address")
 	assert.Equal(t, http.StatusForbidden, get("/?login_token="+tok).Code, "a link that WAS opened is used up: the answer for a used link is unchanged")
 
 	same = false
@@ -187,7 +187,7 @@ func TestASignInLinkWhoseOpenerCouldNotBeToldIsRetriedNotUsedUp(t *testing.T) {
 	unknown = false
 	assert.Equal(t, http.StatusForbidden, get("/?login_token="+tok).Code, "positively another user's: final at once")
 	same = true
-	assert.Equal(t, http.StatusFound, get("/?login_token="+tok).Code, "and the owner's link still works after all of that")
+	assert.Equal(t, linkSignedInCode, get("/?login_token="+tok).Code, "and the owner's link still works after all of that")
 }
 
 // #6100: the Coral app opens its sign-in link with coral_client=app, and the session that link makes is named "Coral app on ..." on the Sessions
@@ -208,8 +208,8 @@ func TestTheCoralAppsSignInLinkNamesItsSession(t *testing.T) {
 		r.Header.Set("User-Agent", edge)
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, r)
-		require.Equal(t, http.StatusFound, rec.Code)
-		return rec.Header().Get("Location")
+		require.Equal(t, linkSignedInCode, rec.Code)
+		return linkTarget(t, rec)
 	}
 	labels := func() []string {
 		list, err := ks.backend().ListSessions(t.Context())
@@ -262,7 +262,7 @@ func TestLoginTokenAcceptsWSLsLocalhostRelayOnce(t *testing.T) {
 	tok, err := ks.MintLoginToken()
 	require.NoError(t, err)
 	rec := get(tok)
-	assert.Equal(t, http.StatusFound, rec.Code, "the relay may open the link")
+	assert.Equal(t, linkSignedInCode, rec.Code, "the relay may open the link")
 	cookies := rec.Result().Cookies()
 	require.NotEmpty(t, cookies, "an ordinary session cookie")
 	assert.Contains(t, logs.String(), "WSL's localhost relay")
@@ -279,6 +279,6 @@ func TestLoginTokenAcceptsWSLsLocalhostRelayOnce(t *testing.T) {
 	assert.Empty(t, rec.Result().Cookies())
 	assert.Contains(t, logs.String(), "opened by another user")
 	ks.SetPeerUser(func(*http.Request) (bool, bool) { return true, true })
-	assert.Equal(t, http.StatusFound, get(tok2).Code, "and the link still works for its owner")
+	assert.Equal(t, linkSignedInCode, get(tok2).Code, "and the link still works for its owner")
 	assert.Equal(t, 1, strings.Count(logs.String(), "accepted, single use"), "only the relay's open is logged as accepted: not another user's refused one, and not the owner's own")
 }

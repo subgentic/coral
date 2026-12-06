@@ -214,9 +214,23 @@ func TestTeamLaunchRequestErrorsAreFailures(t *testing.T) {
 	require.Equal(t, 400, postLaunch(t, server.URL, "/api/sessions/launch-team", map[string]any{"working_dir": "/tmp", "agents": []map[string]any{{"name": "dev"}}}))
 	r := sink.wait(t, tracking.EventLaunchResult, 1)[0]
 	assert.Equal(t, "failure", r["outcome"])
-	assert.Equal(t, "invalid_request", r["failure_category"])
+	assert.Equal(t, tracking.FailTeamIncomplete, r["failure_category"], "a team with no board name is its own category (#24662)")
 	assert.Equal(t, float64(1), r["failed_agents"])
 	sink.none(t, tracking.EventTeamLaunched)
+}
+
+// The refusals that were all invalid_request name themselves (#24662): a reserved member name and an unknown skill id.
+func TestLaunchRefusalsOnceInvalidRequestNameThemselves(t *testing.T) {
+	sink := captureAnalytics(t)
+	server, _, _, _ := setupSessionsTestServerWithConfig(t, config.Load(t.TempDir()))
+	require.Equal(t, 400, postLaunch(t, server.URL, "/api/sessions/launch", map[string]any{"working_dir": t.TempDir(), "agent_type": "claude", "display_name": "Automation: nightly"}))
+	require.Equal(t, 400, postLaunch(t, server.URL, "/api/sessions/launch", map[string]any{"working_dir": t.TempDir(), "agent_type": "claude", "skills": []string{"no-such-skill-id"}}))
+	var cats []any
+	for _, r := range sink.wait(t, tracking.EventLaunchResult, 2) {
+		cats = append(cats, r["failure_category"])
+	}
+	assert.ElementsMatch(t, []any{tracking.FailNameReserved, tracking.FailSkillsInvalid}, cats)
+	assert.NotContains(t, sink.allRaw(), "invalid_request")
 }
 
 func TestClassifyLaunchErrorReturnsOnlyControlledCategories(t *testing.T) {

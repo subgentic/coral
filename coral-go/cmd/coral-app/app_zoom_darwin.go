@@ -49,7 +49,7 @@ void coralSetAppZoom(double factor) {
 - (void)run:(NSString *)js { WKWebView *wk = appWebView(); if (wk) [wk evaluateJavaScript:js completionHandler:nil]; }
 - (void)zoomIn:(id)sender { [self run:@"window.__coralTextSize && window.__coralTextSize.step(1)"]; }
 - (void)zoomOut:(id)sender { [self run:@"window.__coralTextSize && window.__coralTextSize.step(-1)"]; }
-- (void)zoomReset:(id)sender { [self run:@"window.__coralTextSize && window.__coralTextSize.set(100)"]; }
+- (void)zoomReset:(id)sender { [self run:@"window.__coralTextSize && (window.__coralTextSize.reset ? window.__coralTextSize.reset() : window.__coralTextSize.set(100))"]; } // reset: an open HTML preview takes Actual Size (task #24686)
 @end
 
 static CoralZoomTarget *zoomTarget;

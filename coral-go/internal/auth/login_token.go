@@ -264,9 +264,11 @@ func (ks *KeyStore) handleLoginToken(w http.ResponseWriter, r *http.Request) boo
 	target := (&url.URL{Path: r.URL.Path, RawPath: r.URL.RawPath, RawQuery: q.Encode()}).String()
 	// One leading "/": "//host/..." (or "/\host", which browsers read the same) would be
 	// another host (Security, #3532).
-	target = "/" + strings.TrimLeft(target, "/\\")
-	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Referrer-Policy", "no-referrer")
-	http.Redirect(w, r, target, http.StatusFound)
+	target = SafeReturnTo("/" + strings.TrimLeft(target, "/\\"))
+	// A page, not a 302 (task #24664): the tray on Windows opens this link from a local file page (executil.TryOpenLogin), which makes the whole chain cross-site to the browser,
+	// and a browser does not send a SameSite=Strict cookie on a cross-site chain. After a 302 it reached the target without the session it had just been given, strict local
+	// auth sent it to /auth, and a person who had just signed in saw "Create a password". This page's refresh starts on Coral's own page, so it is same-site and the cookie goes
+	// with it. The cookie stays Strict and host-only; the page carries no token (the target is the same path without it).
+	writeLinkSignedIn(w, target)
 	return true
 }

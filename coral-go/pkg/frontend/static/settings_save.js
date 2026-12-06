@@ -45,7 +45,19 @@ async function saveSettings({ payload, remoteAccessEnabled, debugInputLog }, row
         // A refused value (e.g. a CLI path that isn't an executable file, #3364) says why.
         const data = await response.json().catch(() => null);
         const err = new Error(`settings save failed (${response.status})`);
-        if (data && typeof data.error === 'string') err.userMessage = data.error;
+        if (data && typeof data.error === 'string') {
+            const pathError = /^cli_path_(claude|codex|agy|gemini|pi): (.*)$/.exec(data.error);
+            if (pathError) {
+                const name = { claude: 'Claude Code', codex: 'Codex', agy: 'Antigravity', gemini: 'Antigravity', pi: 'Pi' }[pathError[1]];
+                const reason = pathError[2], hint = `Enter the full path to ${name}.`;
+                err.userMessage = reason.startsWith('no file at ') ? `This file doesn't exist. ${hint}`
+                    : reason.endsWith(' is not executable') ? `This file can't be run. ${hint}`
+                    : reason.endsWith(' is not a file') ? `Choose a file, not a folder. ${hint}`
+                    : reason.includes('must be absolute') ? hint
+                    : reason.includes('must not contain') ? `Paste the full path without quotes or shell characters. Spaces are allowed. ${hint}`
+                    : `This path couldn't be saved. ${hint}`;
+            } else err.userMessage = data.error;
+        }
         throw err;
     }
     const oldDefault = state.settings?.default_permission_mode || 'auto';

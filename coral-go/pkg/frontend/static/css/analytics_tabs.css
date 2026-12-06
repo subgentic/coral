@@ -2,6 +2,8 @@
 .atab { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .atab-filters { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; min-height: 34px; } /* the row of the tab's own choices, under the title (task #24410) */
 .atab > .an-tiles, .atab > .an-row { margin: 0; }
+.atab-cols { align-items: start; } /* each column flows on its own: no card stretched to the column beside it (task #24651) */
+.atab-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .atab-field { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--text-secondary); }
 .atab-field select { min-height: 32px; }
 .atab-say { margin: 0; color: var(--text-secondary); }
@@ -46,6 +48,7 @@
 .atab-matrix { display: grid; gap: 3px; font-size: var(--fs-sm); min-width: max-content; }
 .atab-mx-corner { color: var(--text-muted); align-self: end; padding-bottom: 4px; }
 .atab-mx-h { color: var(--text-secondary); display: flex; align-items: flex-end; justify-content: center; text-align: center; line-height: var(--lh-label); padding-bottom: 2px; overflow-wrap: anywhere; }
+.atab-mx-corner, .atab-mx-r { position: sticky; left: 0; z-index: 1; background: var(--card-fill); } /* the sender's name stays in view while the grid scrolls sideways (task #24666) */
 .atab-mx-r { color: var(--text-secondary); display: flex; align-items: center; justify-content: flex-end; padding-right: 6px; white-space: nowrap; }
 .atab-mx-c { --mix: 0%; height: 30px; display: flex; align-items: center; justify-content: center; border-radius: var(--radius-xs); font-variant-numeric: tabular-nums; color: var(--text-primary); background: color-mix(in srgb, var(--accent) var(--mix), var(--bg-secondary)); }
 
@@ -71,3 +74,5 @@
 .an-card .atab-rank { font-size: var(--fs-base); } /* Who needs the Operator: names at the card's text size, the figures smaller (task #24410) */
 .atab-spread-lines { margin: 0; padding: 0 0 0 1.1em; font-size: var(--fs-sm); line-height: var(--lh-body); } /* the three results under the table, at the note size (task #24410) */
 .atab-filters .atab-check { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; font-size: var(--fs-base); font-weight: var(--fw-medium); color: var(--text-primary); } /* the mock: a small checkbox beside Group by */
+.atab-paged { display: flex; flex-direction: column; gap: 8px; min-width: 0; max-height: 40rem; overflow-y: auto; } /* a page of rows, scrolled inside its card when taller (task #24666) */
+.atab-pager { justify-content: flex-end; }

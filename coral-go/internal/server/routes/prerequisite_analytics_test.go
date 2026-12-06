@@ -323,3 +323,27 @@ func TestStatusCachesTmuxDiscoveryAndRecheckBypassesIt(t *testing.T) {
 	status("/api/system/status", nil)
 	assert.Equal(t, 4, calls)
 }
+
+// The PTY backend does not use tmux, so a status poll there sends no tmux prerequisite event (#24657); the tmux backend still does.
+func TestStatusSendsNoTmuxPrerequisiteEventOnThePTYBackend(t *testing.T) {
+	sink := captureAnalytics(t)
+	useFakeCLIs(t) // tmux is not found
+	h := newSystemHandlerForTest(t)
+	poll := func() {
+		rec := httptest.NewRecorder()
+		h.Status(rec, httptest.NewRequest(http.MethodGet, "/api/system/status?recheck=1", nil))
+		require.Equal(t, http.StatusOK, rec.Code)
+	}
+
+	h.SetTerminal(ptymanager.NewPTYSessionTerminal(ptymanager.NewPTYBackend()))
+	for i := 0; i < 3; i++ {
+		poll()
+	}
+	time.Sleep(100 * time.Millisecond)
+	assert.Empty(t, prereqEvents(sink), "no tmux missing event on the pty backend")
+
+	h.SetTerminal(ptymanager.NewTmuxSessionTerminal(tmux.NewClient(t.TempDir())))
+	poll()
+	require.Eventually(t, func() bool { return len(prereqEvents(sink)) == 1 }, 3*time.Second, 5*time.Millisecond)
+	assert.Equal(t, "missing", prereqEvents(sink)[0]["status"], "the tmux backend reports as before")
+}

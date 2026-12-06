@@ -1,7 +1,7 @@
 // Task #23917 (UI/UX, from the #23884 review): in a 200 px sidebar an agent row with a held message showed no name at all, only its
 // "Message held" chip, and at 290 px the name was cut to "Orchestr…". An agent's name keeps at least 8 characters of room (8ch, or all of
 // it when shorter) beside any chip or row button: the chip goes under the name first. Checked with the sidebar at 200 and 290 px and at
-// its default width in a 1280 window, and on a 390 px phone, at rest and under the mouse (Wake, Restart and Sleep show there), for a held
+// its default width in a 1280 window, and on a 700 px touch screen (a phone draws cards, task #24652), at rest and under the mouse (Wake, Restart and Sleep show there), for a held
 // message, a long held name, an ended agent and a sleeping one. Drives Chrome over CDP through agent_view_harness.js.
 // Task #23949 (UI/UX's SHOULD on #23917): a row whose chip wraps under the name keeps the same gap to the next row as any row (the Ended
 // chip hung over the row below), its time stays on the name's line, and a cut name uses all the room the wrapped chip left.
@@ -41,8 +41,8 @@ const { connect } = require('./agent_view_harness');
     };
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
-        for (const [w, h, mobile, L, sw] of [[1280, 800, false, '#live-sessions-list', '200'], [1280, 800, false, '#live-sessions-list', '290'], [1280, 800, false, '#live-sessions-list', ''], [390, 844, true, '#mobile-session-list', '']]) {
-            const at = mobile ? 'phone 390 px: ' : `sidebar ${sw || 'default'} px at 1280: `, tag = mobile ? '390' : (sw || 'default');
+        for (const [w, h, mobile, L, sw] of [[1280, 800, false, '#live-sessions-list', '200'], [1280, 800, false, '#live-sessions-list', '290'], [1280, 800, false, '#live-sessions-list', ''], [700, 900, true, '#mobile-session-list', '']]) { /* touch rows at 700 px: at 600 px and narrower the phone draws cards (task #24652; phone_agents_cards checks them) */
+            const at = mobile ? 'touch 700 px: ' : `sidebar ${sw || 'default'} px at 1280: `, tag = mobile ? '700' : (sw || 'default');
             await Page.addScriptToEvaluateOnNewDocument({ source: `try { localStorage.setItem('coral-show-model', 'false'); ${sw ? `localStorage.setItem('coral-sidebar-width', '${sw}');` : `localStorage.removeItem('coral-sidebar-width');`} } catch (e) {}` });
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install();
@@ -64,6 +64,6 @@ const { connect } = require('./agent_view_harness');
             if (!mobile) await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: 900, y: 700 });
             console.log(`ok ${at}`);
         }
-        console.log('PASS an agent name keeps 8 characters of room beside its chip or row buttons, and a wrapped chip keeps the row gap, at 200, 290, the default sidebar and 390');
+        console.log('PASS an agent name keeps 8 characters of room beside its chip or row buttons, and a wrapped chip keeps the row gap, at 200, 290, the default sidebar and a 700 px touch screen');
     } finally { await client.close(); }
 })().catch(e => { console.error('FAIL', e); process.exit(1); });

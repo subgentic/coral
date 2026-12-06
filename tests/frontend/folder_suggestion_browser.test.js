@@ -87,6 +87,9 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
             await waitFor(`!!document.getElementById('launch-team-dir') && document.getElementById('launch-team-dir').getClientRects().length > 0 && /Coral[\\\\/]demo-team$/.test(document.getElementById('launch-team-dir').value)`, 'the suggested folder', 8000);
             // task #24302: a path is typed inside Browse ("A project I already have"), into its own field; it becomes the whole value, the suggestion goes
             await ev(`document.getElementById('btn-browse-team').click(); true`);
+            // task #24402 (the Operator-approved mock v4): Browse is its own window, and its path field opens from the path crumb in the toolbar
+            await waitFor(`!!document.querySelector('#dir-browser-team .dir-browser-crumb') && document.querySelector('#dir-browser-team .dir-browser-crumb').getClientRects().length > 0`, 'the path crumb in Browse', 6000);
+            await ev(`document.querySelector('#dir-browser-team .dir-browser-crumb').click(); true`);
             await waitFor(`!!document.getElementById('team-where-typed-path') && document.getElementById('team-where-typed-path').getClientRects().length > 0`, 'the path field inside Browse', 6000);
             await ev(`document.getElementById('team-where-typed-path').focus(); true`);
             await client.Input.insertText({ text: '/tmp/mine' });

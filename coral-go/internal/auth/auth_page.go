@@ -369,6 +369,27 @@ func writeLinkUsed(w http.ResponseWriter) { writeLinkPage(w, linkUsedPage) }
 // writeLinkOtherUser answers a sign-in link opened by another user of this computer (see above).
 func writeLinkOtherUser(w http.ResponseWriter) { writeLinkPage(w, linkOtherUserPage) }
 
+// linkSignedInPage is the answer to a sign-in link that worked: the session cookie is set with it, and the page goes on to target at once by itself (task #24664: a
+// same-origin navigation, so the browser sends the Strict cookie even when the link was opened from another program's page). target is a same-origin path with no token.
+func linkSignedInPage(target string) string {
+	esc := html.EscapeString(target)
+	page := strings.Replace(linkPage("Opening Coral", "One moment. You are signed in and Coral opens by itself."), "</head>", `<meta http-equiv="refresh" content="0;url=`+esc+`"></head>`, 1)
+	return strings.Replace(page, `<code class="code">coral open</code>
+  <a class="btn btn-primary wide" href="/auth">Go to the sign-in page</a>`, `<a class="btn btn-primary wide" href="`+esc+`">Open Coral</a>`, 1)
+}
+
+// writeLinkSignedIn answers a sign-in link that worked (200), with the headers of the sign-in pages: never cached, never framed, no referrer.
+func writeLinkSignedIn(w http.ResponseWriter, target string) {
+	h := w.Header()
+	h.Set("Content-Type", "text/html; charset=utf-8")
+	h.Set("Cache-Control", "no-store")
+	h.Set("Content-Security-Policy", authPageCSP)
+	h.Set("X-Frame-Options", "DENY")
+	h.Set("Referrer-Policy", "no-referrer")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write([]byte(linkSignedInPage(target)))
+}
+
 func writeLinkPage(w http.ResponseWriter, page string) {
 	h := w.Header()
 	h.Set("Content-Type", "text/html; charset=utf-8")

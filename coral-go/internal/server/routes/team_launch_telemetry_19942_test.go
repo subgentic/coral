@@ -20,8 +20,8 @@ func TestCheckTeamRequestNamesTheCategory(t *testing.T) {
 		want string
 	}{
 		"no folder":          {func(r *launchTeamRequest) { r.WorkingDir = "" }, tracking.FailWorkdirMissing},
-		"no board":           {func(r *launchTeamRequest) { r.BoardName = "" }, tracking.FailInvalidRequest},
-		"no members":         {func(r *launchTeamRequest) { r.Agents = nil }, tracking.FailInvalidRequest},
+		"no board":           {func(r *launchTeamRequest) { r.BoardName = "" }, tracking.FailTeamIncomplete},
+		"no members":         {func(r *launchTeamRequest) { r.Agents = nil }, tracking.FailTeamIncomplete},
 		"a bad team type":    {func(r *launchTeamRequest) { r.AgentType = "nope" }, tracking.FailAgentTypeInvalid},
 		"a bad member type":  {func(r *launchTeamRequest) { r.Agents = []launchTeamAgent{{Name: "A", AgentType: "nope"}} }, tracking.FailAgentTypeInvalid},
 		"a bad member model": {func(r *launchTeamRequest) { r.Agents = []launchTeamAgent{{Name: "A", Model: "-rf"}} }, tracking.FailInvalidModel},

@@ -92,3 +92,47 @@
 @media (hover: hover) and (pointer: fine) { :is(#live-sessions-list, #mobile-session-list) .session-group-item .session-name-row > .btn:is([data-mode="wake"], [data-mode="sleep"]) { padding-block: 0; min-height: 0; line-height: 1rem; } } /* with a mouse only (a touch screen shows Wake at rest, at its 44 px target): a tight button, as Restart's (session.css): under the mouse a sleeping row's Wake fits the name's 21 px line, so the row keeps its height and the name and model line do not drop (task #24436) */
 #live-sessions-list .session-group-item .session-name-row > :is(.chip, .terminal-gone-chip) { order: 1; margin-left: auto; } /* a chip after the time, as the held chip is: a chip that wraps leaves the time on the name's line */
 #live-sessions-list .session-group-item .session-name-row > :is(.chip, .terminal-gone-chip) ~ :is(.chip, .terminal-gone-chip) { margin-left: 0; }
+/* The phone's cards (task #24652, the Operator's approved proposal of task #24650; the cards of #11096/#11116 as in 38479549ea): at 600 px and narrower each agent is a soft card, a 48 px avatar in the team's
+   colour with the state as a dot on its corner (green working, amber needs you, grey waiting, a grey ring asleep), the name, the time at the right, a two-line preview of the last message, then the model line with
+   the task's #N (the one link) and "queued". The "N need you / N working" chips are over the list. Wider screens keep the rows above: their markup has no avatar or preview (phone_cards.js is loaded at 600 px and narrower only). */
+.session-avatar, .session-preview, .task-line-queued, .phone-chips { display: none; } /* the card's parts, drawn at 600 px and narrower only (a phone turned wide keeps them until its next draw) */
+@media (max-width: 600px) {
+    #mobile-agent-list .phone-chips { order: 5; display: flex; gap: 6px; flex: 1 0 100%; min-width: 0; padding: 4px 0 0; }
+    #mobile-agent-list .phone-chip { min-height: 44px; height: auto; padding: 0 12px; border: 0; border-radius: var(--radius-lg); background: var(--bg-hover); color: var(--text-primary); font-size: var(--fs-md); white-space: nowrap; cursor: pointer; }
+    #mobile-agent-list .phone-chip[hidden] { display: none; }
+    #mobile-agent-list .phone-chip-need { background: rgba(var(--fx-yellow-rgb), 0.18); color: var(--warning); }
+    #mobile-agent-list .phone-chip[aria-pressed="true"] { box-shadow: inset 0 0 0 2px currentColor; }
+    #mobile-session-list .session-group-item.list-row { display: block; margin: 0 0 3px; padding: 14px 12px 14px 72px !important; min-height: 76px; border: 0; border-radius: var(--radius-xl); background: var(--bg-secondary); box-shadow: none; }
+    #mobile-session-list .session-group-item.list-row:hover { background: var(--bg-secondary); }
+    #mobile-session-list .session-group-item.list-row.active, #mobile-session-list .session-group-item.list-row.active:hover { background: var(--bg-tertiary); }
+    #mobile-session-list .session-group-item.list-row .session-avatar { position: absolute; left: 12px; top: 14px; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: color-mix(in srgb, var(--avatar, var(--accent)) 62%, rgb(var(--black-rgb))); color: var(--text-on-accent); font-size: var(--fs-xl); font-weight: var(--fw-medium); }
+    #mobile-session-list .session-group-item.list-row .session-info { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; align-items: baseline; min-width: 0; }
+    #mobile-session-list .session-group-item.list-row .session-info > * { order: 2; }
+    #mobile-session-list .session-group-item.list-row .session-info > .session-name-row { order: 0; }
+    #mobile-session-list .session-group-item.list-row .session-info > .session-preview { order: 1; } /* phone_cards.js puts the avatar and the preview first in the info: the preview goes under the name */
+    #mobile-session-list .session-group-item.list-row .session-info > :is(.session-name-row, .session-preview, .usage-limit-line, .session-line2, .session-startup-line) { flex: 1 0 100%; min-width: 0; }
+    #mobile-session-list .session-group-item.list-row .session-info::after { content: ''; order: 3; flex: 0 0 44px; } /* the model line ends where the ⋯ starts */
+    #mobile-session-list .session-group-item.list-row .session-dot[class*="mk-"] { left: 46px; top: 48px; width: 16px; height: 16px; border: 3px solid var(--bg-secondary); }
+    #mobile-session-list .session-group-item.list-row.active .session-dot[class*="mk-"] { border-color: var(--bg-tertiary); }
+    #mobile-session-list .session-group-item.list-row .session-dot.mk-idle { background: var(--text-muted); }
+    #mobile-session-list .session-group-item.list-row .session-dot.mk-need { box-shadow: 0 0 0 6px rgba(var(--fx-yellow-rgb), 0.12); }
+    #mobile-session-list .session-group-item.list-row .session-dot.mk-sleep { background: var(--bg-secondary); border: 3px dotted var(--text-muted); } /* asleep keeps its dotted ring; Ended's is solid (the rule above with :has) */
+    #mobile-session-list .session-group-item.list-row .session-name-row { gap: 8px; align-items: baseline; min-height: 0; }
+    #mobile-session-list .session-group-item.list-row .session-label { font-size: var(--fs-xl); font-weight: var(--fw-regular); line-height: var(--lh-body); color: var(--text-primary); }
+    #mobile-session-list .session-group-item.list-row.sleeping .session-label { color: var(--text-secondary); }
+    #mobile-session-list .session-group-item.list-row.active:not(.needs-attention) .session-label { font-weight: var(--fw-regular); }
+    #mobile-session-list .session-group-item.list-row.needs-attention .session-label { font-weight: var(--fw-strong); }
+    #mobile-session-list .session-group-item.list-row .session-name-row > .session-name-spacer { display: block; flex: 1 1 auto; }
+    #mobile-session-list .session-group-item.list-row .session-name-row > .status-queued { display: none; } /* on the model line instead */
+    #mobile-session-list .session-group-item.list-row .session-time { display: block; flex: none; min-width: 0; font-size: var(--fs-md); color: var(--text-secondary); }
+    #mobile-session-list .session-group-item.list-row.needs-attention .session-time { color: var(--link-text); font-weight: var(--fw-medium); } /* the text-safe accent: 4.5:1 or more on the card in both themes */
+    #mobile-session-list .session-group-item.list-row .session-preview { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 2px; padding-right: 44px; font-size: var(--fs-lg); color: var(--text-secondary); overflow-wrap: anywhere; }
+    #mobile-session-list .session-group-item.list-row.needs-attention .session-preview { color: var(--text-primary); }
+    #mobile-session-list .session-group-item.list-row .session-line2 { display: none; } /* the preview is the summary here */
+    #mobile-session-list .session-group-item.list-row .session-model { flex: 0 1 auto; max-width: 100%; margin-top: 2px; }
+    #mobile-session-list .session-group-item.list-row .session-task-line { flex: 1 1 0; min-width: 0; margin-top: 2px; }
+    #mobile-session-list .session-group-item.list-row .session-model + .session-task-line::before { content: '·'; margin: 0 5px; }
+    #mobile-session-list .session-group-item.list-row .task-line-queued { display: inline-block; flex: none; margin-inline-start: 6px; }
+    #mobile-session-list .session-group-item.list-row .sidebar-kebab-wrapper { position: absolute; right: 21px; bottom: 15px; } /* where 38479549ea had it (mobile.css): the 44 px ⋯ at the card's right, its middle 37 px over the bottom, beside the preview's second line (the wrapper sits 9 px further out than right says) */
+    #mobile-session-list .session-group-item.list-row .sidebar-kebab-btn { margin: 0; }
+}

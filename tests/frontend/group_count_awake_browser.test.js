@@ -48,7 +48,7 @@ const { framesJs } = require('./helpers/wait');
             await draw(true, false);
             const marks = await ev(`(() => { const st = id => { const d = document.querySelector('${list} .session-group-item[data-session-id="' + id + '"] .session-dot'); const cs = getComputedStyle(d); return { style: cs.borderTopStyle, width: cs.borderTopWidth, anim: cs.animationName, shown: cs.visibility !== 'hidden' }; };
                 return { ended: st('ended-one-id'), awake: st('awake-one-id') }; })()`);
-            assert.deepEqual(marks.ended, { style: 'solid', width: '2px', anim: 'none', shown: true }, `${w}: the Ended mark is a plain ring that does not move ` + JSON.stringify(marks));
+            assert.deepEqual(marks.ended, { style: 'solid', width: mobile ? '3px' : '2px', anim: 'none', shown: true }, /* a phone card's dot has a 3 px solid edge in the card's colour, on the avatar's corner (task #24652) */ `${w}: the Ended mark is a plain ring that does not move ` + JSON.stringify(marks));
             await ev(`(() => { const b = document.querySelector('${list} .sleeping-summary-row:not(.archived-summary-row) .row-btn, ${list} .sleeping-summary-row:not(.archived-summary-row)'); b.click(); return true; })()`);
             await waitFor(`!!document.querySelector('${list} .session-group-item[data-session-id="nap-1-id"] .session-dot')`, `${w}: the asleep rows open`, 6000);
             const napStyle = await ev(`getComputedStyle(document.querySelector('${list} .session-group-item[data-session-id="nap-1-id"] .session-dot')).borderTopStyle`);

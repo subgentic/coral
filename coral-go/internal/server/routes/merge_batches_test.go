@@ -188,3 +188,23 @@ func TestConfirmBatchesSaysLandedOnlyWhereGitAgrees(t *testing.T) {
 	assert.Equal(t, "landed", rows[0].Batch.State)
 	assert.Equal(t, "recorded", rows[2].Batch.State)
 }
+
+// Task #24671: the batch routes take the planned release.
+func TestMergeBatchRoutesTakeAPlannedRelease(t *testing.T) {
+	g := newQueueDefRig(t)
+	repo := g.repoOf("alpha")
+	code, out := g.do("operator", "POST", "/api/merges/queues", map[string]any{"name": "Main", "repo": repo, "teams": []string{"alpha"}})
+	require.Equal(t, 201, code, "%v", out)
+	qp := "/api/merges/queues/" + queueID(int64(out["id"].(float64)))
+	code, out = g.do("operator", "POST", qp+"/batches", map[string]any{"release": "v2.1.31"})
+	require.Equal(t, 201, code, "%v", out)
+	assert.Equal(t, "v2.1.31", out["release"])
+	code, _ = g.do("operator", "POST", qp+"/batches", map[string]any{"release": "soon"})
+	assert.Equal(t, 400, code)
+	code, out = g.do("operator", "PATCH", qp+"/batches/1", map[string]any{"release": "v2.1.32"})
+	require.Equal(t, 200, code, "%v", out)
+	assert.Equal(t, "v2.1.32", out["release"])
+	code, out = g.do("operator", "PATCH", qp+"/batches/1", map[string]any{"release": ""})
+	require.Equal(t, 200, code, "%v", out)
+	assert.Equal(t, "", out["release"])
+}

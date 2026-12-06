@@ -73,10 +73,10 @@ function loadMerges() {
     createMergesView().then(m => { merges = m; m.start(() => { if (active && view === 'merges') drawQueueTab(); }); }).catch(() => { mergesLoading = false; if (view === 'merges') body()?.replaceChildren(emptyState('Merges could not be loaded.', 'Select another view, then Merges to try again.')); });
 }
 const matches = r => !query || [r.agent, r.resource, r.note, r.project, r.goal_title, r.member, r.task ? `#${r.task}` : '', r.state === 'free' ? 'free' : r.state].join(' ').toLowerCase().includes(query);
-const navSpec = rows => ({ sections: [{ title: 'Queue', items: QUEUES.map(q => ({ ...q, label: q.key === 'merges' ? `${merges?.viewName() || 'Merges'} · Experimental` : q.label, ...(q.key === 'resources' ? { count: rows.length } : q.key === 'merges' ? { count: merges?.pendingCount() } : {}) })) }], current: view }); // the rows the list shows, a resource with nobody on it too (its 'All slots free' row): it said 0 beside three free resources (task #24332)
+const navSpec = rows => ({ sections: [{ title: 'Queue', items: QUEUES.map(q => ({ ...q, label: q.key === 'merges' ? 'Merges · Experimental' : q.label, ...(q.key === 'resources' ? { count: rows.length } : q.key === 'merges' ? { count: merges?.pendingCount() } : {}) })) }], current: view }); // the rows the list shows, a resource with nobody on it too (its 'All slots free' row): it said 0 beside three free resources (task #24332)
 function markMerges(root) {
     for (const name of root.querySelectorAll('[data-key="merges"] .view-list-name')) {
-        name.textContent = merges?.viewName() || 'Merges';
+        name.textContent = 'Merges'; // the view's name, from first paint through every read: the queue's own name is the page's title (task #24656: the row flipped to 'coral-go main')
         name.append(el('span', 'queue-experimental', 'Experimental'));
     }
 }
@@ -88,6 +88,7 @@ function drawNav(rows) {
     markMerges(list);
     importOnce('./sidebar_folder_rail.js').then(m => m.drawFolderRail('queue', 'Queue', spec.sections[0].items, spec.current, pickView)).catch(() => {}); // the collapsed rail's icons
 }
+const scroller = node => { for (let n = node; n; n = n.parentElement) { if (/(auto|scroll)/.test(getComputedStyle(n).overflowY) && n.scrollHeight > n.clientHeight) return n; } return document.scrollingElement || document.documentElement; };
 const emptyState = (line, hint) => { const box = el('div', 'empty-state'); box.setAttribute('role', 'status'); box.append(el('p', 'empty-state-line', line)); if (hint) box.append(el('p', 'empty-state-hint', hint)); return box; };
 const NOTHING = ['Nothing is waiting for a computer', 'When an agent needs a shared computer, it lines up here: who holds it, who waits, and for how long. An Orchestrator defines a resource with coral-board resource.'];
 
@@ -106,9 +107,17 @@ export function drawQueueTab() {
     if (view === 'spread') title.querySelector('span').id = 'queue-spread-h'; // the section is named by the words, not by the icon's name
     parts.push(title);
     if (view === 'merges') {
-        const panel = el('div', 'queue-merges');
-        if (merges) merges.draw(panel, query); else panel.append(emptyState('Loading Merges…'));
-        host.replaceChildren(...parts, panel); drawNav(AQ.queueItems()); return;
+        // drawn again only when Merges itself changed (a read, a filter, a fold) or the search or layout did: the resource queue's 5 s poll and 30 s clock left the list
+        // where the person had scrolled it, and its open details open (task #24656: the list was built anew under them and jumped up)
+        const sig = JSON.stringify(['merges', merges ? merges.version() : -1, query, isPhoneLayout()]);
+        if (sig !== drawn || drawnView !== 'merges' || !host.firstChild) {
+            const panel = el('div', 'queue-merges');
+            if (merges) merges.draw(panel, query); else panel.append(emptyState('Loading Merges…'));
+            const box = scroller(host), top = box.scrollTop;
+            host.replaceChildren(...parts, panel); box.scrollTop = top;
+            drawn = sig; drawnView = 'merges';
+        }
+        drawNav(AQ.queueItems()); return;
     }
     if (choices().length > 1) {
         const bar = el('div', 'queue-tab-bar');
@@ -170,7 +179,9 @@ async function createMergesView() {
     const { toolbarToggle } = await importOnce('./toolbar_toggle.js');
     let team = '', yours = false;
     const table = DT.tableState();
-    const folded = new Set();
+    const folded = new Set(), opened = new Set(); // the release groups folded, and the changes whose details are open: both kept across reads
+    let version = 0;
+    const openKey = r => `${r.board}:${r.task_id}`;
     const words = value => markHidden(String(value || ''), { strict: true });
     const pendingCount = () => result ? result.rows.filter(r => r.landed.state === 'no').length : undefined;
     const defaults = { waiting: 'Waiting', landed: 'Landed', released: 'Released', unknown: 'Unknown' };
@@ -178,8 +189,8 @@ async function createMergesView() {
     const stageKey = r => r.landed.state === 'unknown' || r.release.state === 'unknown' ? 'unknown' : r.release.state === 'released' ? 'released' : r.landed.state === 'yes' ? 'landed' : 'waiting';
     const stage = r => words(result?.queue?.definition?.stages?.[stageKey(r)] || defaults[stageKey(r)]);
     const column = key => words(result?.queue?.definition?.columns?.[key] || { task: 'Task', change: 'Change', stage: 'Stage' }[key]);
-    const group = r => r.release.state === 'released' ? `released:${r.release.version}` : r.release.state === 'next' ? `next:${r.release.version}` : 'none:';
-    const groupWords = r => r.release.state === 'released' ? r.release.version : r.release.state === 'next' ? `${r.release.version || 'Next release'} · next version` : 'Not in a release';
+    const group = r => r.release.state === 'released' ? `released:${r.release.version}` : r.release.state === 'planned' ? `planned:${r.release.version}` : r.release.state === 'next' ? `next:${r.release.version}` : 'none:';
+    const groupWords = r => r.release.state === 'released' ? r.release.version : r.release.state === 'planned' ? `${r.release.version} · planned` : r.release.state === 'next' ? `${r.release.version || 'Next release'} · next version` : 'Not in a release';
     async function read() {
         const n = ++generation; loading = true; error = ''; changed();
         try { const data = await requestJson('GET', `/api/merges${queue ? `?queue=${encodeURIComponent(queue)}` : ''}`); if (n === generation) { result = data; queues = data.queues || []; queue = data.queue?.id || ''; } }
@@ -187,14 +198,14 @@ async function createMergesView() {
         finally { if (n === generation) { loading = false; changed(); } }
     }
     async function start(onChange) {
-        changed = onChange;
+        changed = () => { version++; onChange(); };
         if (isCloud()) { error = 'Open Merges on the computer that holds the repository.'; changed(); return; }
         if (!result && !loading) await read();
     }
     function detail(r) {
         const dlg = el('section', 'queue-merge-detail');
         const title = el('h2', null, words(r.title)); title.id = `queue-merge-title-${encodeURIComponent(r.board)}-${r.task_id}`; dlg.setAttribute('aria-labelledby', title.id);
-        const close = el('button', 'btn btn-quiet', 'Close'); close.type = 'button'; close.addEventListener('click', () => { const row = dlg.closest('.dt-detail'); row.hidden = true; const opener = row.previousElementSibling?.querySelector('.dt-primary'); opener?.setAttribute('aria-expanded', 'false'); opener?.focus(); });
+        const close = el('button', 'btn btn-quiet', 'Close'); close.type = 'button'; close.addEventListener('click', () => { const row = dlg.closest('.dt-detail'); row.hidden = true; opened.delete(openKey(r)); const opener = row.previousElementSibling?.querySelector('.dt-primary'); opener?.setAttribute('aria-expanded', 'false'); opener?.focus(); });
         dlg.append(title, el('p', 'queue-tab-note', `Task #${r.task_id} · ${words(r.board)} · ${stage(r)}`));
         const facts = el('dl', 'facts queue-merge-facts');
         const add = (label, value) => { facts.append(el('dt', null, label), el('dd', null, words(value))); };
@@ -203,7 +214,7 @@ async function createMergesView() {
         add('Review', (r.reviewers || []).map(v => `${v.name}: ${v.verdict}`).join(' · ') || 'No reviewer details');
         if (r.goal) add('Goal', `#${r.goal.id} ${r.goal.title}`);
         add(`Branch (${result.queue.repository.branch || 'main'})`, r.landed.state === 'yes' ? 'Commit is on the branch' : r.landed.state === 'no' ? 'Commit is not on the branch' : r.landed.error || 'Could not determine whether this commit is on the branch');
-        add('Release', r.release.state === 'released' ? r.release.version : r.release.state === 'next' ? `${r.release.version || 'Next release'} (not released)` : r.release.state === 'unknown' ? 'Unknown' : 'Not in a release');
+        add('Release', r.release.state === 'released' ? r.release.version : r.release.state === 'planned' ? `${r.release.version} (planned, not released)` : r.release.state === 'next' ? `${r.release.version || 'Next release'} (not released)` : r.release.state === 'unknown' ? 'Unknown' : 'Not in a release');
         dlg.append(facts, close); return dlg;
     }
     function draw(host, query = '') {
@@ -262,11 +273,11 @@ async function createMergesView() {
                 { key: 'task', label: column('task'), width: 'grow', primary: true, nowrap: false, cell: r => taskCell(r) },
                 { key: 'change', label: column('change'), width: '9rem', fixed: true, cell: r => cell(r.approved_head ? r.approved_head.slice(0, 10) : 'No commit named', '', 'queue-merge-sha') },
                 { key: 'stage', label: column('stage'), width: '16.5rem', fixed: true, nowrap: false, cell: r => stageCell(r) },
-            ], open: (r, tr) => { const row = tr.nextElementSibling; if (!row?.classList.contains('dt-detail')) return; row.hidden = !row.hidden; tr.querySelector('.dt-primary')?.setAttribute('aria-expanded', String(!row.hidden)); },
-            detail: { id: r => `merge-detail-${encodeURIComponent(r.board)}-${r.task_id}`, open: () => false, render: detail },
-            decorate: (r, tr) => { const b = tr.querySelector('.dt-primary'); b?.setAttribute('aria-expanded', 'false'); b?.setAttribute('aria-controls', `merge-detail-${encodeURIComponent(r.board)}-${r.task_id}`); },
+            ], open: (r, tr) => { const row = tr.nextElementSibling; if (!row?.classList.contains('dt-detail')) return; row.hidden = !row.hidden; if (row.hidden) opened.delete(openKey(r)); else opened.add(openKey(r)); tr.querySelector('.dt-primary')?.setAttribute('aria-expanded', String(!row.hidden)); },
+            detail: { id: r => `merge-detail-${encodeURIComponent(r.board)}-${r.task_id}`, open: r => opened.has(openKey(r)), render: detail },
+            decorate: (r, tr) => { const b = tr.querySelector('.dt-primary'); b?.setAttribute('aria-expanded', String(opened.has(openKey(r)))); b?.setAttribute('aria-controls', `merge-detail-${encodeURIComponent(r.board)}-${r.task_id}`); },
             mail: r => { const extra = el('span'); extra.append(stageCell(r), context(r, true)); return { title: `Task #${r.task_id} · ${words(r.title)}`, state: stage(r), extra }; },
         }).el);
     }
-    return { pendingCount, viewName, start, draw };
+    return { pendingCount, viewName, start, draw, version: () => version };
 }

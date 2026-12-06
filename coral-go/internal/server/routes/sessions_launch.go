@@ -130,14 +130,14 @@ func (h *SessionsHandler) Launch(w http.ResponseWriter, r *http.Request) {
 	if (body.BoardName != "" || body.BoardID != "") && (body.BoardServer == "" || body.BoardServer == "local") {
 		key, created, ok := h.launchBoardWith(w, r, body.BoardID, body.BoardName, body.NewBoard, body.RenameOldBoard)
 		if !ok {
-			attempt.Finish(tracking.OutcomeFailure, tracking.FailInvalidRequest, 0, 1)
+			attempt.Finish(tracking.OutcomeFailure, tracking.FailBoardRefused, 0, 1)
 			return
 		}
 		body.BoardName = key
 		boardCreated = created
 	}
 	if board.ReservedMemberName(body.DisplayName) { // the name an automation posts under is nobody's to launch with, on any board or none (#21502)
-		attempt.Finish(tracking.OutcomeFailure, tracking.FailInvalidRequest, 0, 1)
+		attempt.Finish(tracking.OutcomeFailure, tracking.FailNameReserved, 0, 1)
 		writeError(w, http.StatusBadRequest, "reserved_name", board.ErrReservedMemberName.Error())
 		return
 	}
@@ -190,7 +190,7 @@ func (h *SessionsHandler) Launch(w http.ResponseWriter, r *http.Request) {
 	}
 	// Through the Coral Hub, an agent that skips permission prompts needs the owner's local switch (#126 F4).
 	if refuseHubSkip(w, r, h.ss, hubAsksToSkip(body.AgentType, gateFlags, body.Capabilities, body.Tools, body.Hooks) || body.KeepFullAccess) { // Full access is the widest skip: through the Hub it meets the owner's switch like any other (#14193)
-		attempt.Finish(tracking.OutcomeFailure, tracking.FailInvalidRequest, 0, 1)
+		attempt.Finish(tracking.OutcomeFailure, tracking.FailHubSkipRefused, 0, 1)
 		return
 	}
 	// A directory that does not exist is the caller's mistake: 400 naming the
@@ -257,7 +257,7 @@ func (h *SessionsHandler) Launch(w http.ResponseWriter, r *http.Request) {
 	grantedMode := ""
 	if body.KeepFullAccess && agentCaller(r) { // Keep Full access is never set by an agent: first, so the answer says so (#14336)
 		if status, msg := h.keepFullAccessRequestRefusal(r, body.AgentType); status != 0 {
-			attempt.Finish(tracking.OutcomeFailure, tracking.FailInvalidRequest, 0, 1)
+			attempt.Finish(tracking.OutcomeFailure, tracking.FailKeepFullRefused, 0, 1)
 			writeError(w, status, "", msg)
 			return
 		}
@@ -272,7 +272,7 @@ func (h *SessionsHandler) Launch(w http.ResponseWriter, r *http.Request) {
 			OnBoard: body.BoardName != "" || body.BoardID != "", DefaultMode: defaultModeFor(body.AgentType, userSettings),
 		})
 		if refusal != nil {
-			attempt.Finish(tracking.OutcomeFailure, tracking.FailInvalidRequest, 0, 1)
+			attempt.Finish(tracking.OutcomeFailure, tracking.FailCapabilityRefused, 0, 1)
 			writeError(w, http.StatusForbidden, refusal.Code, refusal.Message)
 			return
 		}
@@ -315,20 +315,20 @@ func (h *SessionsHandler) Launch(w http.ResponseWriter, r *http.Request) {
 	if agentCaller(r) && acct != "" {
 		id, ok := h.beginAgentLaunch(w, r, acct, launchTargetName(body.DisplayName, body.AgentType))
 		if !ok {
-			attempt.Finish(tracking.OutcomeFailure, tracking.FailInvalidRequest, 0, 1)
+			attempt.Finish(tracking.OutcomeFailure, tracking.FailLimitReached, 0, 1)
 			return
 		}
 		lifeID = id
 	}
 	skillRows, serr := h.resolveSkillIDs(r.Context(), body.Skills)
 	if serr != nil {
-		attempt.Finish(tracking.OutcomeFailure, tracking.FailInvalidRequest, 0, 1)
+		attempt.Finish(tracking.OutcomeFailure, tracking.FailSkillsInvalid, 0, 1)
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": serr.Error(), "field": "skills"})
 		return
 	}
 	if body.KeepFullAccess {
 		if status, msg := h.keepFullAccessRequestRefusal(r, body.AgentType); status != 0 {
-			attempt.Finish(tracking.OutcomeFailure, tracking.FailInvalidRequest, 0, 1)
+			attempt.Finish(tracking.OutcomeFailure, tracking.FailKeepFullRefused, 0, 1)
 			writeError(w, status, "", msg)
 			return
 		}
@@ -348,7 +348,7 @@ func (h *SessionsHandler) Launch(w http.ResponseWriter, r *http.Request) {
 		h.endAgentLaunch(r.Context(), acct, lifeID, false, "", "")
 		var refused *modelRefusedError
 		if errors.As(err, &refused) { // a model Pi does not list: the request's fault, refused before anything was made (#11105)
-			attempt.Finish(tracking.OutcomeFailure, tracking.FailInvalidRequest, 0, 1)
+			attempt.Finish(tracking.OutcomeFailure, tracking.FailInvalidModel, 0, 1)
 			writeModelRefused(w, refused)
 			return
 		}

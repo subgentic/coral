@@ -122,6 +122,7 @@ func Serve(ctx context.Context, in io.Reader, out, errw io.Writer, cfg Config) i
 	if h.Prelude != "" { // the box's own setup line must work on its own: a box whose prelude fails cannot run anything (its fault, not the command's)
 		chk := exec.CommandContext(ctx, cfg.Shell, "-c", h.Prelude)
 		chk.Dir, chk.Env = dir, env
+		ownGroup(chk) // a stopped run takes the prelude's children with it (#24667)
 		if out, err := chk.CombinedOutput(); err != nil {
 			return setupFail("the box's prelude failed: %s", oneLine(err.Error()+" "+string(out)))
 		}
@@ -215,6 +216,10 @@ func Serve(ctx context.Context, in io.Reader, out, errw io.Writer, cfg Config) i
 		_, _ = io.Copy(&guarded{w: out, drop: func() { kill("connection dropped") }}, outR)
 	}()
 	werr := cmd.Wait() // the command itself has ended (or been killed)
+	// Whatever the command left running in its group (a background build, the far end of a pipe) ends with it: nothing of a run outlives the run (#24667: twelve npm children ran for 35 hours).
+	if cmd.Process != nil {
+		_ = procguard.KillGroupOrPid(cmd.Process.Pid, cmd.Process.Pid, syscall.SIGKILL)
+	}
 	drained := make(chan struct{})
 	go func() { defer safego.Recover("heavy/drain"); copiers.Wait(); close(drained) }()
 	select {
