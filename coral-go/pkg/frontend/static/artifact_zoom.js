@@ -43,6 +43,9 @@ export function attachArtifactZoom(dialog) {
         group.hidden = !current; dialog.classList.toggle('has-preview-zoom', !!current);
     };
     new MutationObserver(sync).observe(body, { childList: true, subtree: true });
+    // The Mac app's View menu (Zoom In, Zoom Out, Actual Size: Cmd +, Cmd -, Cmd 0) zooms the whole window. With an HTML preview open it zooms the preview instead (task #24686): with the focus
+    // in the sandboxed frame the keys never reach the handler below, the menu took them, and the window grew until the viewer fell into its phone layout. theme_init.js asks here first.
+    window.__coralPreviewZoom = by => { if (!current || !dialog.getClientRects().length) return false; set(by ? zoomPercent + 25 * Math.sign(by) : 100); return true; };
     dialog.addEventListener('keydown', e => {
         if (!current || !(e.metaKey || e.ctrlKey) || e.altKey || e.target.closest?.('input,textarea,[contenteditable="true"]')) return;
         const next = e.key === '+' || e.key === '=' ? zoomPercent + 25 : e.key === '-' ? zoomPercent - 25 : e.key === '0' ? 100 : null;
