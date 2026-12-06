@@ -6,6 +6,7 @@ import { renderMarkdownStrict, highlightCodeIn, escapeHtml } from './utils.js';
 import { visibleName } from './artifact_names.js';
 const { kindWord } = await importOnce('./artifact_kinds.js');
 import { loadStyles } from './lazy_styles.js';
+loadStyles('theme_pictures.css'); // a document's light/dark picture pairs (task #24517): in before the first Markdown is drawn
 const { taskPhrase } = await importOnce('./task_label.js');
 const { inlineArtifactPath } = await importOnce('./artifact_paths.js');
 const { linkArtifactRefsIn } = await importOnce('./artifact_refs.js'); // a coral://artifacts/<hex> in rendered Markdown is a link (#12361)

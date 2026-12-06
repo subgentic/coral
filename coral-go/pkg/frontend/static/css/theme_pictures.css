@@ -1,0 +1,5 @@
+/* A picture pair for the two themes (task #24517), by GitHub's convention: a Markdown image whose address ends in #gh-light-mode-only is drawn only in the light theme,
+   one ending in #gh-dark-mode-only only in the dark theme (data-theme on the root is always light or dark: settings_core.js). An image with neither is drawn in both.
+   Loaded by every view that draws a Markdown document with pictures: Docs (the Getting started guide), the artifact viewer and the Inbox's artifact item. */
+:root[data-theme="light"] img[src$="#gh-dark-mode-only"],
+:root:not([data-theme="light"]) img[src$="#gh-light-mode-only"] { display: none; }

@@ -40,7 +40,7 @@ const [{ renderArtifact }, { linkArtifactRefsIn }, { resolveArtifactSource, load
     importOnce('./artifact_review.js'),
     importOnce('./artifact_version_changes.js'),
     importOnce('./artifact_sharing.js'),
-    Promise.all([loadStyles('artifact-comments.css'), loadStyles('detail_more.css'), loadStyles('artifact_viewer_header.css'), loadStyles('artifact_sharing.css')])
+    Promise.all([loadStyles('artifact-comments.css'), loadStyles('detail_more.css'), loadStyles('artifact_viewer_header.css'), loadStyles('artifact_sharing.css'), loadStyles('theme_pictures.css')])
 ]);
 
 const { attachArtifactZoom } = await importOnce('./artifact_zoom.js');
