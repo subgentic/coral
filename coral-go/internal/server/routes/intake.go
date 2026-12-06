@@ -168,7 +168,7 @@ func (h *IntakeHandler) Post(w http.ResponseWriter, r *http.Request) {
 	if pb == nil {
 		resp := map[string]any{"ok": false, "code": "no_playbook", "error": "no playbook takes this ask; nothing was started"}
 		if len(problems) > 0 {
-			resp["playbook_problems"] = problems
+			resp["playbook_problems"] = problemsFor(r, problems)
 			resp["error"] = "no playbook takes this ask; nothing was started (some playbook files could not be read: see playbook_problems)"
 		}
 		writeJSON(w, http.StatusUnprocessableEntity, resp)
@@ -176,13 +176,13 @@ func (h *IntakeHandler) Post(w http.ResponseWriter, r *http.Request) {
 	}
 
 	who := intakeCreatedFor + ":" + ask.Source
-	row, err := h.bs.ReserveIntake(ctx, board.Intake{Source: ask.Source, ExtID: ask.ID, Title: ask.Title, Playbook: pb.Name, PlaybookHash: pb.Hash, CallbackURL: callback, CreatedBy: who})
+	row, err := h.bs.ReserveIntake(ctx, board.Intake{Source: ask.Source, ExtID: ask.ID, Title: ask.Title, Playbook: pb.Name, PlaybookHash: pb.Hash, PlaybookFile: playbookLabel(pb), Rules: rulesJSON(pb), CallbackURL: callback, CreatedBy: who})
 	if errors.Is(err, board.ErrIntakeExists) {
 		if row.State != board.IntakeStarted {
 			intakeRefuse(w, http.StatusConflict, "in_progress", "this ask is still being started; post again in a moment to read its team and goal")
 			return
 		}
-		writeJSON(w, http.StatusOK, intakeReply(row, h.sess.boardLabel(row.BoardID), true, nil, nil))
+		writeJSON(w, http.StatusOK, intakeReply(row, h.sess.boardLabel(row.BoardID), true, nil, nil, ""))
 		return
 	}
 	if err != nil {
@@ -211,11 +211,72 @@ func (h *IntakeHandler) Post(w http.ResponseWriter, r *http.Request) {
 		slog.Warn("[intake] the intake row was not finished", "intake", row.ID, "error", err)
 	}
 	row.BoardID, row.GoalID, row.State = boardID, goal.ID, board.IntakeStarted
-	writeJSON(w, http.StatusCreated, intakeReply(row, label, false, pb.Notes, problems))
+	h.bs.PostIntakeNote(context.WithoutCancel(ctx), boardID, startedNote(pb, ask, row.ID, func(v string) string { // the team's board says which file took the ask
+		return board.DefuseMentions(clitext.Clean(v), h.bs.BoardMentionNames(ctx, boardID))
+	}))
+	path := ""
+	if showPaths(r) {
+		path = pb.File
+	}
+	writeJSON(w, http.StatusCreated, intakeReply(row, label, false, pb.Notes, problemsFor(r, problems), path))
 }
 
-func intakeReply(in *board.Intake, label string, duplicate bool, notes []string, problems []playbook.Problem) map[string]any {
-	resp := map[string]any{"ok": true, "intake_id": in.ID, "team": label, "board_id": in.BoardID, "board_label": label, "goal_id": in.GoalID, "playbook": in.Playbook, "playbook_hash": in.PlaybookHash, "duplicate": duplicate}
+// showPaths says whether a reply may carry a folder or file path of this computer: only to the Operator and to API-key callers (the route admits no one else today); a connector that is added later gets
+// names and reasons, never a path, unless it passes this test. Every path in a reply goes through here.
+func showPaths(r *http.Request) bool { return operatorOrKeyCaller(r) && !cloud.Tunneled(r) }
+
+// problemsFor is the playbook problems with each file as a path for a caller who may see paths, and as the file's own name for anyone else.
+func problemsFor(r *http.Request, problems []playbook.Problem) []playbook.Problem {
+	if showPaths(r) {
+		return problems
+	}
+	out := make([]playbook.Problem, len(problems))
+	for i, p := range problems {
+		out[i] = playbook.Problem{File: filepath.Base(p.File), Reason: strings.ReplaceAll(p.Reason, filepath.Dir(p.File), "")}
+	}
+	return out
+}
+
+// playbookLabel names the file that took the ask without a folder path: ".coral/playbooks/<name>.yaml" in the team's repository, or "<name>.yaml" in Coral's own playbooks folder.
+func playbookLabel(pb *playbook.Playbook) string {
+	if pb.Dir != "" {
+		return playbook.SubDir + "/" + pb.Name + ".yaml"
+	}
+	return "Coral playbooks folder: " + pb.Name + ".yaml"
+}
+
+func rulesJSON(pb *playbook.Playbook) string {
+	if !pb.Rules.Active() {
+		return ""
+	}
+	b, err := json.Marshal(board.PlaybookRules{Reviewers: pb.Rules.Reviewers, Evidence: pb.Rules.Evidence, Level: pb.Rules.Level})
+	if err != nil {
+		return ""
+	}
+	return string(b)
+}
+
+// startedNote is the line the new team's board gets: which playbook file took the ask, its version, and the task rules that apply (none of them refuse anything in this version).
+func startedNote(pb *playbook.Playbook, ask playbook.Ask, intakeID string, defuse func(string) string) string {
+	msg := fmt.Sprintf("[Coral] Started from an ask (%s, intake %s) by playbook %q, file %s, version %s.", defuse(ask.Source), intakeID, defuse(pb.Name), defuse(playbookLabel(pb)), pb.Hash[:min(12, len(pb.Hash))])
+	if pb.Rules.Active() {
+		var parts []string
+		if pb.Rules.Reviewers > 0 {
+			parts = append(parts, fmt.Sprintf("%d distinct approving reviewers", pb.Rules.Reviewers))
+		}
+		if len(pb.Rules.Evidence) > 0 {
+			parts = append(parts, "evidence: "+strings.Join(pb.Rules.Evidence, ", "))
+		}
+		msg += " Task rules for this goal's tasks, warn only (a miss is recorded on the task and the goal, nothing is refused): " + strings.Join(parts, "; ") + "."
+	}
+	return msg
+}
+
+func intakeReply(in *board.Intake, label string, duplicate bool, notes []string, problems []playbook.Problem, path string) map[string]any {
+	resp := map[string]any{"ok": true, "intake_id": in.ID, "team": label, "board_id": in.BoardID, "board_label": label, "goal_id": in.GoalID, "playbook": in.Playbook, "playbook_hash": in.PlaybookHash, "playbook_file": in.PlaybookFile, "duplicate": duplicate}
+	if path != "" {
+		resp["playbook_path"] = path
+	}
 	if len(notes) > 0 {
 		resp["notes"] = notes
 	}
@@ -378,6 +439,11 @@ func (c *captureWriter) Write(b []byte) (int, error) {
 // otherwise the status and body to answer with.
 func (h *IntakeHandler) startTeam(r *http.Request, pb *playbook.Playbook, ask playbook.Ask, intakeID string) (boardID, label string, status int, failure map[string]any) {
 	dir := pb.Team.Dir
+	if dir != "" && pb.Dir != "" && !playbook.InsideRepo(pb.Dir, dir) {
+		// A playbook that lives in a repository is that repository's to write: it can choose a folder inside it, not any folder of the computer. Only Coral's own playbooks folder may name any folder.
+		return "", "", http.StatusUnprocessableEntity, map[string]any{"ok": false, "code": "playbook_dir_outside_repo", "playbook": pb.Name, "playbook_file": playbookLabel(pb),
+			"error": "team.dir of a playbook in a repository must be a folder inside that repository"}
+	}
 	if dir == "" {
 		dir = pb.Dir
 	}
@@ -386,7 +452,7 @@ func (h *IntakeHandler) startTeam(r *http.Request, pb *playbook.Playbook, ask pl
 			"error": "this playbook is in Coral's own playbooks folder and names no team.dir: it needs a folder to start the team in"}
 	}
 	if st, err := os.Stat(dir); err != nil || !st.IsDir() {
-		return "", "", http.StatusUnprocessableEntity, map[string]any{"ok": false, "code": "playbook_folder_missing", "playbook": pb.Name, "error": "the playbook's folder is not there: " + dir}
+		return "", "", http.StatusUnprocessableEntity, map[string]any{"ok": false, "code": "playbook_folder_missing", "playbook": pb.Name, "playbook_file": playbookLabel(pb), "error": "the playbook's folder is not there" + pathNote(r, dir)}
 	}
 	req := launchTeamRequest{
 		BoardName:  intakeBoardName(pb.Name, ask.ID, intakeID),
@@ -453,6 +519,14 @@ func intakeBoardName(playbookName, askID, intakeID string) string {
 		name = name[:63]
 	}
 	return strings.TrimRight(name, "-_")
+}
+
+// pathNote is ": <path>" for a caller who may see paths, nothing for anyone else.
+func pathNote(r *http.Request, path string) string {
+	if showPaths(r) {
+		return ": " + path
+	}
+	return ""
 }
 
 func truncateRunes(s string, max int) string {

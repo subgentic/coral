@@ -41,6 +41,8 @@ type Playbook struct {
 	Name   string
 	Intake Intake
 	Team   Team
+	// Rules are the task rules (tasks.move) the playbook asks for; the zero value asks for nothing.
+	Rules Rules
 	// Hash is the SHA-256 of the file's bytes: each ask records it, so a later edit never changes a running ask.
 	Hash string
 	// File is the path it was read from; Dir is the repository folder it belongs to ("" for a file in Coral's own playbooks folder).
@@ -55,6 +57,17 @@ type Intake struct {
 	Source string
 	Match  map[string][]string // field -> accepted values (any one)
 }
+
+// Rules are the task rules slice 1b applies to the tasks of a goal the playbook started: how many distinct reviewers approved the head, and what evidence the task carries. Level is "warn" (the
+// default: a missing piece is recorded, never refused) or "off". "require" is read and applied as warn, with a note, until a later slice enforces it.
+type Rules struct {
+	Reviewers int      `json:"reviewers,omitempty"`
+	Evidence  []string `json:"evidence,omitempty"` // pull_request, commit
+	Level     string   `json:"level,omitempty"`
+}
+
+// Active says whether the rules check anything.
+func (r Rules) Active() bool { return r.Level != "off" && (r.Reviewers > 0 || len(r.Evidence) > 0) }
 
 // Team is how the team starts.
 type Team struct {
@@ -201,7 +214,12 @@ func Parse(name string, data []byte) (*Playbook, error) {
 		return nil, fmt.Errorf("no field %q (a playbook has name, intake, team, tasks and close_out)", firstKey(raw.Extra))
 	}
 	if !raw.Tasks.IsZero() {
-		p.Notes = append(p.Notes, "tasks is read but not used yet")
+		rules, notes, err := parseTasks(&raw.Tasks)
+		if err != nil {
+			return nil, err
+		}
+		p.Rules = rules
+		p.Notes = append(p.Notes, notes...)
 	}
 	if !raw.CloseOut.IsZero() {
 		p.Notes = append(p.Notes, "close_out is read but not used yet")
@@ -438,4 +456,112 @@ func Quote(a Ask) string {
 
 func oneLine(s string) string {
 	return strings.Join(strings.Fields(s), " ")
+}
+
+type rawTasks struct {
+	Level  string    `yaml:"level"`
+	Create yaml.Node `yaml:"create"`
+	Close  yaml.Node `yaml:"close"`
+	Move   struct {
+		Review struct {
+			Reviewers int                  `yaml:"reviewers"`
+			NotAuthor yaml.Node            `yaml:"not_author"`
+			Areas     yaml.Node            `yaml:"areas"`
+			Extra     map[string]yaml.Node `yaml:",inline"`
+		} `yaml:"review"`
+		Evidence []string             `yaml:"evidence"`
+		Extra    map[string]yaml.Node `yaml:",inline"`
+	} `yaml:"move"`
+	Extra map[string]yaml.Node `yaml:",inline"`
+}
+
+// MaxReviewers is the most reviewers a rule can ask for.
+const MaxReviewers = 5
+
+// parseTasks reads tasks: only move.review.reviewers, move.evidence (pull_request, commit) and level are applied; the rest is noted.
+func parseTasks(n *yaml.Node) (Rules, []string, error) {
+	var t rawTasks
+	if err := n.Decode(&t); err != nil {
+		return Rules{}, nil, fmt.Errorf("tasks: %s", firstLine(err.Error()))
+	}
+	if len(t.Extra) > 0 {
+		return Rules{}, nil, fmt.Errorf("tasks has no field %q (it has create, move, close and level)", firstKey(t.Extra))
+	}
+	if len(t.Move.Extra) > 0 {
+		return Rules{}, nil, fmt.Errorf("tasks.move has no field %q (it has review and evidence)", firstKey(t.Move.Extra))
+	}
+	if len(t.Move.Review.Extra) > 0 {
+		return Rules{}, nil, fmt.Errorf("tasks.move.review has no field %q (it has reviewers, areas and not_author)", firstKey(t.Move.Review.Extra))
+	}
+	var notes []string
+	r := Rules{Level: "warn"}
+	switch strings.ToLower(strings.TrimSpace(t.Level)) {
+	case "", "warn":
+	case "off":
+		r.Level = "off"
+	case "require":
+		notes = append(notes, "tasks.level require is read and applied as warn: a missing piece is recorded, not refused, in this version")
+	default:
+		return Rules{}, nil, fmt.Errorf("tasks.level %q is not warn, require or off", t.Level)
+	}
+	if v := t.Move.Review.Reviewers; v != 0 {
+		if v < 1 || v > MaxReviewers {
+			return Rules{}, nil, fmt.Errorf("tasks.move.review.reviewers must be 1 to %d, not %d", MaxReviewers, v)
+		}
+		r.Reviewers = v
+	}
+	if !t.Move.Review.Areas.IsZero() || !t.Move.Review.NotAuthor.IsZero() {
+		notes = append(notes, "tasks.move.review areas and not_author are read but not used yet")
+	}
+	seen := map[string]bool{}
+	for _, e := range t.Move.Evidence {
+		e = strings.ToLower(strings.TrimSpace(e))
+		switch e {
+		case "pull_request", "commit":
+			if !seen[e] {
+				seen[e] = true
+				r.Evidence = append(r.Evidence, e)
+			}
+		case "":
+			return Rules{}, nil, fmt.Errorf("tasks.move.evidence has an empty entry")
+		default:
+			notes = append(notes, fmt.Sprintf("tasks.move.evidence %q is read but not used yet (pull_request and commit are)", e))
+		}
+	}
+	if !t.Create.IsZero() || !t.Close.IsZero() {
+		notes = append(notes, "tasks.create and tasks.close are read but not used yet")
+	}
+	return r, notes, nil
+}
+
+// InsideRepo says whether dir is the repository folder repo or a folder inside it. Both are cleaned and, where they exist, followed through links, so a link inside the repository that points out of it does not
+// pass; a folder that does not exist yet is judged by its cleaned path.
+func InsideRepo(repo, dir string) bool {
+	repo, dir = filepath.Clean(repo), filepath.Clean(dir)
+	if !filepath.IsAbs(repo) || !filepath.IsAbs(dir) {
+		return false
+	}
+	repo, dir = resolveExisting(repo), resolveExisting(dir)
+	rel, err := filepath.Rel(repo, dir)
+	if err != nil {
+		return false
+	}
+	return rel == "." || (rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)))
+}
+
+// resolveExisting follows links through the part of path that exists and keeps the rest as written, so a folder not made yet is compared on the same footing as the repository's own (a temp folder on a Mac is
+// a link, for one).
+func resolveExisting(path string) string {
+	rest := ""
+	for p := path; ; {
+		if r, err := filepath.EvalSymlinks(p); err == nil {
+			return filepath.Join(r, rest)
+		}
+		parent := filepath.Dir(p)
+		if parent == p {
+			return path
+		}
+		rest = filepath.Join(filepath.Base(p), rest)
+		p = parent
+	}
 }
