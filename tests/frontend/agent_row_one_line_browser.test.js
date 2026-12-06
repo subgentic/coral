@@ -20,7 +20,7 @@ const { connect } = require('./agent_view_harness');
     ];
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Page.addScriptToEvaluateOnNewDocument({ source: "try { localStorage.setItem('coral-show-model', 'false'); } catch (e) {}" }); // these are the one-line rows: Show model is on by default since #14977 and adds a second line, so the person turns it off here
-        for (const [label, w, h, mobile, root, rowH] of [['1280', 1280, 800, false, '#live-sessions-list', [33, 38]] /* the approved sidebar mock v2 row is 6 + 21 + 6 = 33 px (#22105); it was 34 before */, ['390', 390, 844, true, '#mobile-session-list', [44, 56]] /* the approved mock v2 phone row is 48 px (#22105); a card of 72 to 100 before */]) {
+        for (const [label, w, h, mobile, root, rowH] of [['1280', 1280, 800, false, '#live-sessions-list', [33, 38]] /* the approved sidebar mock v2 row is 6 + 21 + 6 = 33 px (#22105); it was 34 before */, ['390', 390, 844, true, '#mobile-session-list', [72, 100]] /* a phone card of 72 to 100 px again (task #24652, the Operator's approved proposal of task #24650; the mock v2 row of #22105 stays the sidebar's) */]) {
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install();
             await ev(`(async () => { T.state.liveSessions = ${JSON.stringify(ROWS)}; T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
@@ -38,9 +38,9 @@ const { connect } = require('./agent_view_harness');
                 assert.ok(r.h >= rowH[0] && r.h <= rowH[1], `${label}: ${r.id} is one row (a card on a phone, #11096), ${rowH[0]} to ${rowH[1]} px (${r.h}) ${JSON.stringify(r)}`);
                 assert.deepEqual(r.extra, [], `${label}: ${r.id} has no goal, model, branch, held or phone-card line ${JSON.stringify(r)}`);
                 assert.ok(r.dot && r.chips.length <= (mobile ? 0 : 1), `${label}: ${r.id} is a dot, a name and at most one chip ${JSON.stringify(r)}`);
-                assert.ok([500, 600].includes(Number(r.weight)), `${label}: the name is the sidebar row style, 500 at rest (600 on the current agent or one that needs you, task #22179), nothing bolder (${r.weight}; #9926)`);
+                assert.ok((mobile ? [400, 600] : [500, 600]).includes(Number(r.weight)), `${label}: the name is ${mobile ? 'the phone card\'s, 400 at rest (600 for one that needs you, task #24652)' : 'the sidebar row style, 500 at rest (600 on the current agent or one that needs you, task #22179)'}, nothing bolder (${r.weight}; #9926)`);
             }
-            assert.ok(by('o5').dot && /\bmk-idle\b/.test(by('o5').dotClass) && /solid 2px/.test(by('o5').dotBorder), `${label}: an idle agent draws its ring mark (the approved sidebar mock v2: a mark, not a grey dot background; a row with no mark has no state, #9784) ${JSON.stringify(by('o5'))}`);
+            assert.ok(by('o5').dot && /\bmk-idle\b/.test(by('o5').dotClass) && (mobile ? by('o5').dotBg && by('o5').dotBg !== 'rgba(0, 0, 0, 0)' : /solid 2px/.test(by('o5').dotBorder)), `${label}: an idle agent draws its mark: the ring in the sidebar, the phone card's grey dot on its avatar (task #24652, as before #22105) (the approved sidebar mock v2: a mark, not a grey dot background; a row with no mark has no state, #9784) ${JSON.stringify(by('o5'))}`);
             if (!mobile) {
                 assert.deepEqual(by('o1').chips.concat(by('o5').chips), [], `${label}: a working agent and an idle one have no chip`);
                 for (const r of rows) assert.ok(r.chipWrap.every(n => n === 1), `${label}: ${r.id}'s chip words are on one line ${JSON.stringify(r.chipWrap)}`);

@@ -1,6 +1,6 @@
 // Task #23884 (Operator, from shots: "we are probably giving too much of an indent on our agents"; on the first shots: "give me sligthly more spacing"): in the agent sidebar the status mark sits one small step
 // (6 px) in from the team's chevron and the agent's name the same step in from the team's name; the "On a task" / "No task" heads and the sleeping-agents line line up with the names. 1280 (sidebar 290,
-// 200 and the default) and 390. Drives Chrome over CDP.
+// 200 and the default) and a 700 px touch screen (the phone draws cards at 600 px and narrower, task #24652). Drives Chrome over CDP.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
@@ -11,7 +11,7 @@ const { framesJs } = require('./helpers/wait');
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
-        for (const [w, h, mobile, list, width] of [[1280, 800, false, '#live-sessions-list', '290'], [1280, 800, false, '#live-sessions-list', '200'], [1280, 800, false, '#live-sessions-list', ''], [390, 844, true, '#mobile-session-list', '']]) {
+        for (const [w, h, mobile, list, width] of [[1280, 800, false, '#live-sessions-list', '290'], [1280, 800, false, '#live-sessions-list', '200'], [1280, 800, false, '#live-sessions-list', ''], [700, 900, true, '#mobile-session-list', '']]) { /* touch rows at 700 px: at 600 px and narrower the phone draws cards (task #24652; phone_agents_cards checks them) */
             const at = `${w}/${width || 'default'}`;
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
