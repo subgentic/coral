@@ -6,9 +6,11 @@ const signature = node => JSON.stringify([
     node.tagName, node.getAttribute('aria-label') || (node.textContent || '').replace(/\s+/g, ' ').trim(),
     Object.entries(node.dataset).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
 ]);
+// Where a control is: its box's centre, which a pressed button's scale (.btn-primary:active, about the centre) leaves in place; its corner moved past 4 px on a 164 px button and its click was lost (task #24753).
+const centre = node => { const box = node.getBoundingClientRect(); return { x: box.x + box.width / 2, y: box.y + box.height / 2 }; };
 const near = (node, held) => {
-    const box = node.getBoundingClientRect();
-    return Math.abs(box.x - held.x) <= 4 && Math.abs(box.y - held.y) <= 4;
+    const c = centre(node);
+    return Math.abs(c.x - held.x) <= 4 && Math.abs(c.y - held.y) <= 4;
 };
 const same = (node, held) => near(node, held) && signature(node) === held.sig;
 document.addEventListener('pointerdown', e => {
@@ -16,8 +18,8 @@ document.addEventListener('pointerdown', e => {
     if (e.button !== 0 || e.isPrimary === false || document.body.dataset.navTab !== 'hub-inbox') return;
     const node = control(e.target);
     if (node && node.closest('#group-table-view, .team-needs-body')) {
-        const box = node.getBoundingClientRect();
-        press = { node, x: box.x, y: box.y, at: e.timeStamp, sig: signature(node), px: e.clientX, py: e.clientY };
+        const c = centre(node);
+        press = { node, x: c.x, y: c.y, at: e.timeStamp, sig: signature(node), px: e.clientX, py: e.clientY };
     }
 }, true);
 let redelivery = 0;
