@@ -1,7 +1,8 @@
-// Analytics Inbox vs chat (the Operator's "activity screen", task #24651): each column of cards flows on its own. On main 84b5a1055b the Inbox share card stretched to the height of the tall
-// By kind of action card beside it (a grid row, align-items: stretch), leaving an empty box under its chart, and Actions per day only began below that. Asserted at 1280 and 1440, light and dark: no
-// card is taller than its content and padding (8 px allowed), the second left card starts within 24 px of the first one's bottom, and each folded table row is
-// its name and figure lines, not a 72 px line each (the Normal row size's height is the whole row's); at 390 the cards are one column, each the width of the page. Isolated dev server; the read (GET /api/analytics/inbox-vs-chat) is answered in the page. CORAL_SCREENSHOT_DIR keeps
+// Analytics Inbox vs chat (the Operator's "activity screen", task #24651): no stretched boxes, and the tables across the page. On main 84b5a1055b the Inbox share card stretched to the height
+// of the tall By kind of action card beside it (a grid row, align-items: stretch), leaving an empty box under its chart, and that card's table was folded into label lines in its narrow column. The
+// Operator's review: "perhaps just put them as tables that span the screen". Asserted at 1280 and 1440, light and dark: no card is taller than its content and padding (8 px allowed), the two charts
+// share the first row, By kind of action and By team each span the page with their columns (not folded), and each card starts within 24 px of the cards above it; at every width a folded table row
+// is its name and figure lines, not a 72 px line each (the Normal row size's height is the whole row's); at 390 the cards are one column, each the width of the page. Isolated dev server; the read (GET /api/analytics/inbox-vs-chat) is answered in the page. CORAL_SCREENSHOT_DIR keeps
 // the whole view at each width and theme.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -25,16 +26,16 @@ const COUNTS = days => ({ days: Array.from({ length: days }, (_, i) => ({ day: d
         await Emulation.setDeviceMetricsOverride({ width: w, height: Math.max(h, tall), deviceScaleFactor: 1, mobile }); await ev(framesJs(2));
         fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64'));
         await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await ev(framesJs(2)); };
-    // each card: its box, the bottom of what it holds (children with their margins) plus its bottom padding and border, and its tallest folded table row
+    // each card: its box, the bottom of what it holds (children with their margins) plus its bottom padding and border, its tallest folded table row, and whether its table is folded
     const look = () => ev(`[...document.querySelectorAll('#cost-inbox-chat .atab-card')].filter(c => c.getClientRects().length).map(c => { const r = c.getBoundingClientRect(), s = getComputedStyle(c);
         const end = Math.max(...[...c.children].filter(k => k.getClientRects().length).map(k => k.getBoundingClientRect().bottom + parseFloat(getComputedStyle(k).marginBottom || 0)));
         return { title: c.querySelector('.atab-h')?.textContent.trim(), left: Math.round(r.left), top: Math.round(r.top), bottom: Math.round(r.bottom), width: Math.round(r.width), h: Math.round(r.height),
-            need: Math.round(end - r.top + parseFloat(s.paddingBottom) + parseFloat(s.borderBottomWidth)), foldedRow: Math.max(0, ...[...c.querySelectorAll('.dt-box.dt-folded .dt-row')].filter(r => r.getClientRects().length).map(r => Math.round(r.getBoundingClientRect().height))) }; })`);
+            need: Math.round(end - r.top + parseFloat(s.paddingBottom) + parseFloat(s.borderBottomWidth)), foldedRow: Math.max(0, ...[...c.querySelectorAll('.dt-box.dt-folded .dt-row')].filter(r => r.getClientRects().length).map(r => Math.round(r.getBoundingClientRect().height))), folded: !!c.querySelector('.atab-tframe .dt-box.dt-folded') }; })`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [w, h, mobile] of [[1280, 900, false], [1440, 900, false], [390, 844, true]]) {
             for (const theme of ['dark', 'light']) {
-                await run(`${w} ${theme}: each column of Inbox vs chat cards flows on its own`, async () => {
+                await run(`${w} ${theme}: Inbox vs chat: no stretched card, the tables across the page`, async () => {
                     await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile });
                     await Emulation.setEmulatedMedia({ features: [{ name: 'prefers-color-scheme', value: theme }] });
                     await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev); await setTheme(ev, theme);
@@ -58,8 +59,12 @@ const COUNTS = days => ({ days: Array.from({ length: days }, (_, i) => ({ day: d
                     assert.deepEqual(tall, [], `${w} ${theme}: folded table rows taller than their lines: ${tall.join('; ')}`);
                     const minLeft = Math.min(...cards.map(c => c.left));
                     if (!mobile) {
-                        const left = cards.filter(c => Math.abs(c.left - minLeft) < 4).sort((a, b) => a.top - b.top);
-                        assert.ok(left.length >= 2 && left[1].top - left[0].bottom <= 24, `${w} ${theme}: the second left card starts within 24 px of the first: ${JSON.stringify(left)}`);
+                        const by = t => cards.find(c => c.title === t), full = Math.max(...cards.map(c => c.width + c.left)) - minLeft;
+                        assert.ok(Math.abs(by('Inbox share').top - by('Actions per day').top) < 4 && by('Actions per day').left > by('Inbox share').left + 100, `${w} ${theme}: the two charts share the first row: ${JSON.stringify(cards)}`);
+                        const narrow = ['By kind of action', 'By team'].filter(t => Math.abs(by(t).width - full) >= 4 || by(t).folded).map(t => `${t} ${by(t).width} of ${full} px${by(t).folded ? ', folded' : ''}`);
+                        assert.deepEqual(narrow, [], `${w} ${theme}: the tables span the page with their columns: ${narrow.join('; ')}`);
+                        const gaps = cards.map(c => { const above = cards.filter(o => o.bottom <= c.top + 1 && o.left < c.left + c.width && c.left < o.left + o.width); return above.length ? [c.title, c.top - Math.max(...above.map(o => o.bottom))] : null; }).filter(g => g && g[1] > 24);
+                        assert.deepEqual(gaps, [], `${w} ${theme}: each card starts within 24 px of the cards above it: ${JSON.stringify(gaps)}`);
                     } else {
                         const off = cards.filter(c => Math.abs(c.left - minLeft) >= 4 || Math.abs(c.width - cards[0].width) >= 4).map(c => c.title);
                         assert.deepEqual(off, [], `390 ${theme}: one column, every card the same width: ${JSON.stringify(cards)}`);
