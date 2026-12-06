@@ -55,7 +55,7 @@ async function saveSettings({ payload, remoteAccessEnabled, debugInputLog }, row
                     : reason.endsWith(' is not a file') ? `Choose a file, not a folder. ${hint}`
                     : reason.includes('must be absolute') ? hint
                     : reason.includes('must not contain') ? `Paste the full path without quotes or shell characters. Spaces are allowed. ${hint}`
-                    : `This path couldn't be saved. ${hint}`;
+                    : reason;
             } else err.userMessage = data.error;
         }
         throw err;
