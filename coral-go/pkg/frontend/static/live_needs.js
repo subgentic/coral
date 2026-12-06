@@ -7,8 +7,15 @@ const { attentionLinks, localLiveLinks, onLiveLinks, liveRenewalCopy } = await i
 let host = null, team = ''; 
 export const liveAttentionCount = () => attentionLinks().length;
 export function watchLiveAttention(fn) { return onLiveLinks(() => { paint(); fn(); }); }
+// Needs you redraws on every live update, several in a second: one list read serves them for 15 s, as the asks' own read does (task #24605: 11 reads a minute on a busy Coral).
+// A link this page changes is read again at once (live_controller.js), and a hidden tab's read waits for its return.
+let lastRead = 0;
+const FRESH_MS = 15000;
+document.addEventListener('visibilitychange', () => { if (!document.hidden) lastRead = 0; });
 export async function refreshLiveAttention() {
     if (!answeredLocally('')) return;
+    if (Date.now() - lastRead < FRESH_MS) return;
+    lastRead = Date.now();
     const links = await localLiveLinks('');
     if (links !== null) { await loadStyles('live_controls.css'); paint(); }
 }
