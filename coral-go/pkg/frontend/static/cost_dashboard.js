@@ -253,16 +253,22 @@ export async function showCostDashboard() {
 // when its totals moved (a new turn, a new request). Nothing moved: the next look waits twice as long, 15 s, 30 s, then every 60 s; a change brings it back to 15 s. The whole page
 // is read again at least every 5 minutes regardless (limit waits, waste, a task's state, Today rolling over). A hidden tab or an overloaded Coral asks nothing; on coming back the
 // page looks at once. A person's own action (the period, the team, Refresh) reads everything at once, as before.
-const TICK_MS = 15000, MAX_TICK_MS = 60000, FULL_EVERY_MS = 300000;
-let _costPolling = false, _tickMs = TICK_MS, _lastFullRead = 0, _lastTotals = null;
+// Totals that keep moving (agents at work, or a rolling range losing its oldest hour) read the whole page at most every 2 minutes: the check that saw the move
+// waits for that read rather than asking again, so a busy Coral makes about 14 requests in 2 minutes here, not 52 a minute (FD6's seeded measure). Coming back to the tab reads at once.
+const TICK_MS = 15000, MAX_TICK_MS = 60000, FULL_EVERY_MS = 300000, MOVED_EVERY_MS = 120000;
+let _costPolling = false, _tickMs = TICK_MS, _lastFullRead = 0, _lastTotals = null, _moved = false, _back = false;
 function _schedule(ms) { clearTimeout(_costRefreshTimer); _costRefreshTimer = setTimeout(_tick, ms); }
 async function _tick() {
     _costRefreshTimer = null;
     if (!_costPolling) return;
     try {
         if (document.hidden || isPaused('')) return; // asked again when the tab shows (below) or at the next tick
-        if (Date.now() - _lastFullRead >= FULL_EVERY_MS || await _totalsMoved()) { _tickMs = TICK_MS; await _refreshCostDashboard(); }
-        else _tickMs = Math.min(_tickMs * 2, MAX_TICK_MS);
+        const back = _back; _back = false;
+        const since = Date.now() - _lastFullRead;
+        if (since >= FULL_EVERY_MS || _moved || await _totalsMoved()) {
+            if (back || since >= MOVED_EVERY_MS) { _moved = false; _tickMs = TICK_MS; await _refreshCostDashboard(); }
+            else { _moved = true; _tickMs = MOVED_EVERY_MS - since; } // moved: the whole page is read when its 2 minutes are up, with no check in between
+        } else _tickMs = Math.min(_tickMs * 2, MAX_TICK_MS);
     } catch (e) { console.error('[cost-dashboard] idle check:', e); } finally { if (_costPolling && !_costRefreshTimer) _schedule(_tickMs); }
 }
 /** One read: the range's summary. True when its totals differ from the ones the page last drew (or it could not be read: the full read then says why, as before). */
@@ -277,7 +283,7 @@ async function _totalsMoved() {
     _flashLiveIndicator(); // the figures were read and are the same: say when
     return false;
 }
-document.addEventListener('visibilitychange', () => { if (_costPolling && !document.hidden) { _tickMs = TICK_MS; _schedule(0); } }); // back on the tab: look now
+document.addEventListener('visibilitychange', () => { if (_costPolling && !document.hidden) { _tickMs = TICK_MS; _back = true; _schedule(0); } }); // back on the tab: look now, and read it all at once if anything moved
 
 /** Coral's own routes (the dashboard's calls to its server: an api or proxy row no agent made) are noise: the table is the person's work, so they are left out, and with nothing else it says nothing, not a list of /api paths (#6382, first-run report #6370 item 11; also beside real calls, #7719). */
 export function shownCallMetrics(rows) {
@@ -430,7 +436,7 @@ function _syncComputerBar() {
 document.addEventListener(MACHINE_EVENT, () => { if (isCloud() && document.getElementById('cost-dashboard-view')?.getClientRects().length) _refreshCostDashboard(); }); // another computer picked: the page reads that one
 
 async function _readCostDashboard({ force = false } = {}) {
-    _lastFullRead = Date.now(); // the idle check counts from here (task #24605)
+    _lastFullRead = Date.now(); _moved = false; // the idle check counts from here (task #24605)
     _watchCostTables();
     if (_syncComputerBar()) return; // cloud with no computer linked: nothing is asked of any origin
     if (force && TAB_VIEWS.has(state.analyticsView)) openTab(state.analyticsView, true); // Refresh on one of the three tabs reads it again (#11222)
