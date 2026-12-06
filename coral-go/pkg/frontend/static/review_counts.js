@@ -105,4 +105,5 @@ state.inboxFailed = kinds => { for (const k of [].concat(kinds)) readAs[k] = FAI
 state.onInboxRev = takeInboxRev;
 takeInboxRev();
 
-export const refreshAttention = (notify, force) => { update = notify; return Promise.all([refreshCounts(force), refreshSkills(force)]).then(results => { if (results.some(Boolean)) notify(); }).catch(() => {}); };
+// The skills are read after the counts, not beside them: a first paint of Needs you asks a computer for at most six things (hub_inbox_first_paint_requests), and the skills' read is one more than that.
+export const refreshAttention = (notify, force) => { update = notify; return refreshCounts(force).catch(() => false).then(counted => refreshSkills(force).then(skills => { if (counted || skills) notify(); })).catch(() => {}); };
