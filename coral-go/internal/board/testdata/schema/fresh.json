@@ -770,7 +770,7 @@
     },
     {
       "name": "board_intakes",
-      "sql": "CREATE TABLE board_intakes (\n\t\t\tid TEXT PRIMARY KEY, source TEXT NOT NULL, ext_id TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '', playbook TEXT NOT NULL, playbook_hash TEXT NOT NULL DEFAULT '',\n\t\t\tboard_id TEXT NOT NULL DEFAULT '', goal_id INTEGER NOT NULL DEFAULT 0, callback_url TEXT NOT NULL DEFAULT '', state TEXT NOT NULL DEFAULT 'starting',\n\t\t\tcreated_by TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL, playbook_file TEXT NOT NULL DEFAULT '', rules TEXT NOT NULL DEFAULT '')",
+      "sql": "CREATE TABLE board_intakes (\n\t\t\tid TEXT PRIMARY KEY, source TEXT NOT NULL, ext_id TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '', playbook TEXT NOT NULL, playbook_hash TEXT NOT NULL DEFAULT '',\n\t\t\tboard_id TEXT NOT NULL DEFAULT '', goal_id INTEGER NOT NULL DEFAULT 0, callback_url TEXT NOT NULL DEFAULT '', state TEXT NOT NULL DEFAULT 'starting',\n\t\t\tcreated_by TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL, playbook_file TEXT NOT NULL DEFAULT '', rules TEXT NOT NULL DEFAULT '', secret TEXT NOT NULL DEFAULT '', closed_at TEXT NOT NULL DEFAULT '', needs_you_at TEXT NOT NULL DEFAULT '', slept_at TEXT NOT NULL DEFAULT '', callback_state TEXT NOT NULL DEFAULT '', callback_attempts INTEGER NOT NULL DEFAULT 0, callback_next_at TEXT NOT NULL DEFAULT '', callback_error TEXT NOT NULL DEFAULT '')",
       "tbl_name": "board_intakes",
       "type": "table"
     },
@@ -4178,6 +4178,78 @@
           "dflt_value": "''",
           "hidden": 0,
           "name": "rules",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 15,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "secret",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 16,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "closed_at",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 17,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "needs_you_at",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 18,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "slept_at",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 19,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "callback_state",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 20,
+          "dflt_value": "0",
+          "hidden": 0,
+          "name": "callback_attempts",
+          "notnull": 1,
+          "pk": 0,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 21,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "callback_next_at",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 22,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "callback_error",
           "notnull": 1,
           "pk": 0,
           "type": "TEXT"

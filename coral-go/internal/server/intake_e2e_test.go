@@ -2,6 +2,9 @@ package server
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -11,11 +14,13 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/subgentic/coral/internal/board"
+	"github.com/subgentic/coral/internal/server/routes"
 	"github.com/subgentic/coral/internal/store"
 )
 
@@ -40,6 +45,12 @@ type intakeEnv struct {
 }
 
 func newIntakeEnv(t *testing.T) *intakeEnv {
+	t.Helper()
+	t.Setenv("CORAL_INTAKE_CALLBACK_LOOPBACK", "1") // the tests' callback servers are on this computer
+	return newIntakeEnvAsIs(t)
+}
+
+func newIntakeEnvAsIs(t *testing.T) *intakeEnv {
 	t.Helper()
 	srv, ts, dir := strictServer(t, false)
 	work := strictWorkDir(t, dir)
@@ -327,4 +338,183 @@ func TestIntakeARepoPlaybookStaysInsideItsRepoAndNamesItsFile(t *testing.T) {
 		}
 	}
 	assert.True(t, found, "the team's board says which playbook file took the ask and the rules that apply: %+v", msgs)
+}
+
+// Slice 1c (#24682): when the goal an ask started closes, the summary goes to Needs you, the signed callback to the callback_url (retried with backoff), and the team sleeps; each step once.
+func TestIntakeCloseOutSendsTheSummaryTheCallbackAndPutsTheTeamToSleep(t *testing.T) {
+	e := newIntakeEnv(t)
+	ctx := context.Background()
+	var calls atomic.Int32
+	var gotBody, gotSig, gotTS atomic.Value
+	cb := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		gotBody.Store(string(b))
+		gotSig.Store(r.Header.Get("X-Coral-Signature"))
+		gotTS.Store(r.Header.Get("X-Coral-Timestamp"))
+		if calls.Add(1) == 1 {
+			w.WriteHeader(http.StatusInternalServerError) // the first try fails
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer cb.Close()
+
+	code, out := e.post(t, `{"source":"linear","id":"ENG-7","title":"Add a CSV export","text":"Acceptance: a button","labels":["agent-ready"],"callback_url":"`+cb.URL+`/done"}`, e.withKey)
+	require.Equal(t, http.StatusCreated, code, out)
+	secret, _ := out["callback_secret"].(string)
+	require.Len(t, secret, 64, "the poster is told the secret once, with the reply that starts the team")
+	boardID := out["board_id"].(string)
+	goalID := int64(out["goal_id"].(float64))
+	intakeID := out["intake_id"].(string)
+
+	// The team's work: one task of the goal, done with a pull request link (commits come from the task's evidence rows, covered in the board tests).
+	task, err := e.srv.boardStore.CreateTask(ctx, boardID, "Build the export", "body", "high", "Operator", "Operator")
+	require.NoError(t, err)
+	require.NoError(t, e.srv.boardStore.SetTaskGoal(ctx, boardID, task.ID, &goalID))
+	msg := "merged https://github.com/acme/app/pull/17 at b17f3a560ff7"
+	_, err = e.srv.boardStore.CompleteTask(ctx, boardID, task.ID, "Operator", &msg)
+	require.NoError(t, err)
+
+	asks := func() []string {
+		msgs, err := e.srv.boardStore.ListMessages(ctx, boardID, 100, 0, 0)
+		require.NoError(t, err)
+		var got []string
+		for _, m := range msgs {
+			if strings.Contains(m.Content, "Ask handled:") {
+				got = append(got, m.Content)
+			}
+		}
+		return got
+	}
+	sleeping := func() (asleep, total int) {
+		live, err := store.NewSessionStore(e.srv.db).GetAllLiveSessions(ctx)
+		require.NoError(t, err)
+		for _, s := range live {
+			if s.BoardName != nil && *s.BoardName == boardID {
+				total++
+				if s.IsSleeping != 0 {
+					asleep++
+				}
+			}
+		}
+		return
+	}
+	now := time.Now()
+	co := routes.NewIntakeCloseout(e.srv.sessHandler, e.srv.boardStore)
+	co.AllowLoopbackCallbacks()
+	co.SetClock(func() time.Time { return now })
+
+	co.Pass(ctx)
+	assert.Empty(t, asks(), "nothing happens while the goal is open")
+	assert.Zero(t, calls.Load())
+
+	_, _, err = e.srv.boardStore.CloseGoal(ctx, boardID, goalID, "built and merged", board.GoalDone)
+	require.NoError(t, err)
+	co.Pass(ctx)
+
+	got := asks()
+	require.Len(t, got, 1, "one summary in Needs you")
+	assert.Contains(t, got[0], "@Operator")
+	assert.Contains(t, got[0], `"Add a CSV export"`)
+	assert.Contains(t, got[0], "closed as done: built and merged")
+	assert.Contains(t, got[0], "Tasks: 1 of 1 completed.")
+	assert.Contains(t, got[0], "https://github.com/acme/app/pull/17")
+	assert.Contains(t, got[0], "Rule warnings: none.")
+	assert.NotContains(t, got[0], secret)
+	asleep, total := sleeping()
+	assert.Equal(t, 7, total)
+	assert.Equal(t, total, asleep, "the team sleeps")
+	_, err = e.srv.boardStore.GetGoal(ctx, boardID, goalID)
+	require.NoError(t, err, "the goal is still there")
+	_, err = e.srv.boardStore.GetTask(ctx, boardID, task.ID)
+	require.NoError(t, err, "and the task")
+
+	in, err := e.srv.boardStore.GetIntake(ctx, intakeID)
+	require.NoError(t, err)
+	assert.EqualValues(t, 1, calls.Load(), "the first try was made and failed")
+	assert.Equal(t, "retry", in.CallbackState)
+	assert.Equal(t, 1, in.CallbackAttempts)
+	assert.Contains(t, in.CallbackError, "500")
+	assert.NotContains(t, in.CallbackError, secret)
+
+	co.Pass(ctx) // the same moment: the retry is not due, and no step is done twice
+	assert.EqualValues(t, 1, calls.Load())
+	assert.Len(t, asks(), 1)
+
+	now = now.Add(2 * time.Minute) // past the first backoff
+	co.Pass(ctx)
+	require.EqualValues(t, 2, calls.Load(), "the retry went out")
+	in, err = e.srv.boardStore.GetIntake(ctx, intakeID)
+	require.NoError(t, err)
+	assert.Equal(t, "sent", in.CallbackState)
+	assert.Len(t, asks(), 1, "the summary was not put in Needs you twice")
+
+	body, _ := gotBody.Load().(string)
+	var payload map[string]any
+	require.NoError(t, json.Unmarshal([]byte(body), &payload))
+	assert.Equal(t, "ask.closed", payload["event"])
+	assert.Equal(t, intakeID, payload["intake_id"])
+	assert.Equal(t, "ENG-7", payload["ask_id"])
+	goal := payload["goal"].(map[string]any)
+	assert.Equal(t, "done", goal["state"])
+	tasks := payload["tasks"].([]any)
+	require.Len(t, tasks, 1)
+	assert.Equal(t, []any{"https://github.com/acme/app/pull/17"}, tasks[0].(map[string]any)["pull_requests"])
+	assert.NotContains(t, body, secret, "the secret signs the body and is not in it")
+	assert.NotContains(t, body, e.work, "no folder of this computer is in it")
+	assert.NotContains(t, body, cb.URL, "nor the callback address")
+	ts, _ := gotTS.Load().(string)
+	sig, _ := gotSig.Load().(string)
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write([]byte(ts + "." + body))
+	assert.Equal(t, "sha256="+hex.EncodeToString(mac.Sum(nil)), sig, "the signature checks out with the secret from the reply")
+
+	now = now.Add(24 * time.Hour)
+	co.Pass(ctx)
+	assert.EqualValues(t, 2, calls.Load(), "once sent, never again")
+	assert.Len(t, asks(), 1)
+}
+
+func TestIntakeRefusesACallbackAddressItWouldNeverCall(t *testing.T) {
+	t.Setenv("CORAL_INTAKE_CALLBACK_LOOPBACK", "")
+	e := newIntakeEnvAsIs(t)
+	for _, cb := range []string{"http://127.0.0.1:9/done", "http://example.com/done", "https://user:pw@example.com/x"} {
+		code, out := e.post(t, `{"source":"linear","id":"CB-1","title":"x","labels":["agent-ready"],"callback_url":"`+cb+`"}`, e.withKey)
+		assert.Equal(t, http.StatusBadRequest, code, cb)
+		assert.Equal(t, "callback_url", out["field"], cb)
+	}
+	code, out := e.post(t, `{"source":"linear","id":"CB-2","title":"x","labels":["agent-ready"],"callback_url":"https://example.com/done"}`, e.withKey)
+	require.Equal(t, http.StatusCreated, code, out)
+	assert.NotEmpty(t, out["callback_secret"])
+	code, out = e.post(t, `{"source":"linear","id":"CB-3","title":"x","labels":["agent-ready"]}`, e.withKey)
+	require.Equal(t, http.StatusCreated, code, out)
+	assert.NotContains(t, out, "callback_secret", "no callback, no secret")
+}
+
+func TestIntakeAGoalClosedWithNoCallbackStillGetsItsSummaryAndSleep(t *testing.T) {
+	e := newIntakeEnv(t)
+	ctx := context.Background()
+	code, out := e.post(t, `{"source":"linear","id":"NC-1","title":"No callback","labels":["agent-ready"]}`, e.withKey)
+	require.Equal(t, http.StatusCreated, code, out)
+	boardID, goalID := out["board_id"].(string), int64(out["goal_id"].(float64))
+	_, _, err := e.srv.boardStore.CloseGoal(ctx, boardID, goalID, "dropped by the Operator", board.GoalDropped)
+	require.NoError(t, err)
+	co := routes.NewIntakeCloseout(e.srv.sessHandler, e.srv.boardStore)
+	co.Pass(ctx)
+	msgs, err := e.srv.boardStore.ListMessages(ctx, boardID, 100, 0, 0)
+	require.NoError(t, err)
+	found := false
+	for _, m := range msgs {
+		if strings.Contains(m.Content, "Ask handled:") && strings.Contains(m.Content, "closed as dropped") {
+			found = true
+		}
+	}
+	assert.True(t, found)
+	live, err := store.NewSessionStore(e.srv.db).GetAllLiveSessions(ctx)
+	require.NoError(t, err)
+	for _, s := range live {
+		if s.BoardName != nil && *s.BoardName == boardID {
+			assert.NotZero(t, s.IsSleeping, "the team sleeps")
+		}
+	}
 }

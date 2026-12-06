@@ -226,6 +226,11 @@ func TestAnIntakeTableWithoutTheRuleColumnsIsUpgraded(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, old)
 	assert.Empty(t, old.Rules, "an old ask has no rules: nothing is checked on its goal")
+	assert.Empty(t, old.Secret, "and no secret")
+	assert.Empty(t, old.ClosedAt, "nor a close-out")
+	due, err := s.PendingCloseouts(ctx, nowUTC())
+	require.NoError(t, err)
+	assert.Empty(t, due, "an ask from before slice 1c is never closed out")
 	_, ok := s.goalRules(ctx, "team", 5)
 	assert.False(t, ok)
 }
