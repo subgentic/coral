@@ -548,6 +548,7 @@ b POST /api/teams/detail/{name}/knowledge
 b POST /api/teams/detail/{name}/resurrect
 b POST /api/teams/generate
 b POST /api/teams/import
+b POST /api/intake
 b POST /api/themes/generate
 b POST /api/themes/import
 b POST /api/tracking/event
