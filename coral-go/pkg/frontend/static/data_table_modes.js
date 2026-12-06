@@ -43,7 +43,7 @@ export function mount(box, { columns, kind, layout }) {
                 cell.classList.toggle('ir-native-title', key === primary?.key);
                 cell.classList.toggle('ir-native-status', key === status?.key);
                 cell.classList.toggle('ir-native-time', key === time?.key);
-                const action = /^(actions|action)$/.test(key);
+                const action = /^(actions|action)$/.test(key) || !!cell.querySelector(':scope > .dt-chat-flags'); // a chat's star, archive and continue are its row actions (task #24534)
                 cell.classList.toggle('ir-native-actions', action);
                 cell.classList.toggle('ir-native-meta', !action && key !== primary?.key && key !== status?.key && key !== time?.key);
                 if (key === status?.key && word) {
