@@ -22,9 +22,8 @@ const readKey = s => `${s.server}:${s.session_id}`, readKind = s => (isGroup(s) 
 /** Whether a chat is unread (#11873): changed since the read marker began AND something Coral launched (an agent's chat, a row with an agent name) or a board's history. A transcript Coral did not launch (another Claude on the same computer) is in the list and the totals, never unread: it is not something waiting for the person. */
 const chatUnread = s => (isGroup(s) || !!s.agent_name) && IR.isUnread(readKind(s), readKey(s), stampOf(s));
 const { historyFetch, setHistorySource } = await importOnce('./history_source.js');
-const { historyLabel: plainLabel, hitWithoutTitle } = await importOnce('./history_label.js');
-// A chat that opened with a picture has its attachment link and Coral's reading instructions for a first message: its title is the person's words after them, else "Image" (task #24534)
-const historyLabel = s => { const raw = String((s && s.title) || ''), said = raw.replace(/\(To read the image\(s\) above[^)]*(\)|$)|coral:\/\/?(artifacts\/)?[0-9a-f]*…?/gi, ' ').replace(/\s+/g, ' ').trim(); return plainLabel(said === raw.trim() ? s : { ...s, title: said || 'Image' }); };
+const { historyLabel } = await importOnce('./history_label.js');
+const { hitWithoutTitle } = await importOnce('./history_hit.js');
 const { snippetText, markSnippet, prepareSnippets } = await importOnce('./chat_snippet.js');
 const CI = await importOnce('./chat_import.js'); // the earlier chats of this computer, listed once the person imports them (#11970)
 const SA = await importOnce('./mailbox_starred_artifacts.js'); // the Starred folder's second part: starred artifacts (#10258)
