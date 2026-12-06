@@ -14,6 +14,7 @@ const BASE=require('./test_base').BASE;
    await ev(`(()=>{const real=fetch;window.__bad='';window.fetch=(u,o={})=>{const url=new URL(String(u),location.href);if(url.pathname==='/api/system/cli-check')return Promise.resolve(new Response(JSON.stringify({found:false,status:'missing',install_command:'npm install -g fixture-cli',install_url:'https://example.com/install/'+url.searchParams.get('type')}),{headers:{'Content-Type':'application/json'}}));if(url.pathname==='/api/settings'&&o.method==='PUT')return Promise.resolve(new Response(JSON.stringify({error:window.__bad}),{status:400,headers:{'Content-Type':'application/json'}}));return real(u,o);};return true;})()`);
    await ev(`window.showSettingsModal('providers');true`);
    await waitFor(`!!document.getElementById('settings-cli-path-claude')?.dataset.filled`,'CLI path filled',8000);
+   await waitFor(`!!document.querySelector('#settings-provider-claude .prov-card-setup button')`,'Claude setup probe settled',8000);
    check(await ev(`document.querySelector('#settings-provider-claude').closest('.prov-card').textContent.includes('Not installed')`),`${width}: Claude missing status`);
    await ev(`document.querySelector('#settings-provider-claude').closest('.prov-card').querySelector('.prov-card-setup button')?.click();document.getElementById('settings-provider-advanced-claude').open=true;document.getElementById('settings-cli-path-claude').focus();true`);
    await waitFor(`document.activeElement?.id==='settings-cli-path-claude'`,'setup opens path',5000);
