@@ -31,7 +31,7 @@ func TestParseTheProposalsExampleAndNoteWhatIsNotUsedYet(t *testing.T) {
 	assert.Equal(t, []string{"sev1", "sev2"}, p.Intake.Match["severity"])
 	assert.Equal(t, TemplateCodingTeam, p.Team.Template)
 	assert.Len(t, p.Hash, 64)
-	assert.ElementsMatch(t, []string{"team.models is read but not used yet", "team.reuse is read but not used yet", "tasks is read but not used yet", "close_out is read but not used yet"}, p.Notes)
+	assert.ElementsMatch(t, []string{"team.models is read but not used yet", "team.reuse is read but not used yet", "tasks.create and tasks.close are read but not used yet", "close_out is read but not used yet"}, p.Notes)
 }
 
 func TestABadFileSaysWhy(t *testing.T) {
@@ -113,4 +113,73 @@ func TestLoadReportsBadFilesAndStillLoadsGoodOnes(t *testing.T) {
 	none, noProblems := Load(filepath.Join(dir, "missing"))
 	assert.Empty(t, none)
 	assert.Empty(t, noProblems, "no folder is no playbooks, not an error")
+}
+
+const feature = `name: feature
+intake: { source: linear }
+team: { template: coding-team }
+tasks:
+  move:
+    review:   { reviewers: 2, areas: [ui], not_author: true }
+    evidence: [pull_request, commit, checks_green, Pull_Request]
+  close: { by: [reviewer] }
+`
+
+func TestTheTaskRulesOfSlice1bAreRead(t *testing.T) {
+	p, err := Parse("feature", []byte(feature))
+	require.NoError(t, err)
+	assert.Equal(t, Rules{Reviewers: 2, Evidence: []string{"pull_request", "commit"}, Level: "warn"}, p.Rules, "reviewers and the two kinds of evidence, once each, at warn")
+	assert.True(t, p.Rules.Active())
+	assert.ElementsMatch(t, []string{
+		"tasks.move.review areas and not_author are read but not used yet",
+		`tasks.move.evidence "checks_green" is read but not used yet (pull_request and commit are)`,
+		"tasks.create and tasks.close are read but not used yet"}, p.Notes)
+
+	off, err := Parse("feature", []byte(strings.Replace(feature, "tasks:", "tasks:\n  level: off", 1)))
+	require.NoError(t, err)
+	assert.False(t, off.Rules.Active(), "level off checks nothing")
+
+	req, err := Parse("feature", []byte(strings.Replace(feature, "tasks:", "tasks:\n  level: require", 1)))
+	require.NoError(t, err)
+	assert.Equal(t, "warn", req.Rules.Level)
+	assert.Contains(t, strings.Join(req.Notes, "|"), "require is read and applied as warn")
+
+	none, err := Parse("feature", []byte("name: feature\nintake: {source: a}\nteam: {template: coding-team}\n"))
+	require.NoError(t, err)
+	assert.False(t, none.Rules.Active(), "a playbook with no tasks asks for no rule")
+}
+
+func TestBadTaskRulesSayWhy(t *testing.T) {
+	head := "name: x\nintake: {source: a}\nteam: {template: coding-team}\ntasks:\n"
+	for body, want := range map[string]string{
+		"  move: { review: { reviewers: 0, bogus: 1 } }": "tasks.move.review has no field",
+		"  move: { review: { reviewers: 9 } }":           "reviewers must be 1 to 5",
+		"  move: { review: { reviewers: -1 } }":          "reviewers must be 1 to 5",
+		"  move: { evidence: [''] }":                     "empty entry",
+		"  level: strict":                                "not warn, require or off",
+		"  move: { nope: 1 }":                            "tasks.move has no field",
+		"  nope: 1":                                      "tasks has no field",
+		"  move: [1, 2]":                                 "tasks:",
+	} {
+		_, err := Parse("x", []byte(head+body))
+		require.Error(t, err, body)
+		assert.Contains(t, err.Error(), want, body)
+	}
+}
+
+func TestInsideRepo(t *testing.T) {
+	repo := t.TempDir()
+	inside := filepath.Join(repo, "svc")
+	require.NoError(t, os.MkdirAll(inside, 0o700))
+	outside := t.TempDir()
+	require.NoError(t, os.Symlink(outside, filepath.Join(repo, "escape")))
+	assert.True(t, InsideRepo(repo, repo))
+	assert.True(t, InsideRepo(repo, inside))
+	assert.True(t, InsideRepo(repo, filepath.Join(repo, "not", "made", "yet")), "a folder to be made is judged by its path")
+	assert.False(t, InsideRepo(repo, outside))
+	assert.False(t, InsideRepo(repo, filepath.Join(repo, "..")))
+	assert.False(t, InsideRepo(repo, filepath.Join(repo, "svc", "..", "..")))
+	assert.False(t, InsideRepo(repo, filepath.Join(repo, "escape")), "a link that points out of the repository does not pass")
+	assert.False(t, InsideRepo(repo, repo+"-sibling"), "a sibling with the same prefix is not inside")
+	assert.False(t, InsideRepo(repo, "relative/dir"))
 }

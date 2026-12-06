@@ -260,3 +260,71 @@ func TestIntakeATeamThatCannotStartCanBePostedAgain(t *testing.T) {
 	code, out = e.post(t, body, e.withKey)
 	assert.Equal(t, http.StatusCreated, code, "the refused ask left no reservation behind: %v", out)
 }
+
+const intakeRepoPlaybook = `name: repo
+intake: { source: repo-ask }
+team:
+  template: coding-team
+  agent_type: terminal
+  dir: %DIR%
+tasks:
+  move:
+    review:   { reviewers: 2 }
+    evidence: [pull_request]
+`
+
+// Slice 1b (#24681): a playbook in a repository names a folder inside that repository only, the reply and the team's board say which file took the ask, and the task rules are kept with the ask.
+func TestIntakeARepoPlaybookStaysInsideItsRepoAndNamesItsFile(t *testing.T) {
+	e := newIntakeEnv(t)
+	ctx := context.Background()
+	// A first team in the work folder makes it a repository the intake reads playbooks from.
+	code, first := e.post(t, `{"source":"linear","id":"A-1","title":"first","labels":["agent-ready"]}`, e.withKey)
+	require.Equal(t, http.StatusCreated, code, first)
+
+	repoPB := filepath.Join(e.work, ".coral", "playbooks")
+	require.NoError(t, os.MkdirAll(repoPB, 0o700))
+	outside := t.TempDir()
+	inside := filepath.Join(e.work, "svc")
+	require.NoError(t, os.MkdirAll(inside, 0o700))
+	write := func(dir string) {
+		require.NoError(t, os.WriteFile(filepath.Join(repoPB, "repo.yaml"), []byte(strings.ReplaceAll(intakeRepoPlaybook, "%DIR%", dir)), 0o600))
+	}
+	teams := func() int {
+		ts, err := e.srv.boardStore.ListProjects(ctx)
+		require.NoError(t, err)
+		return len(ts)
+	}
+
+	write(outside)
+	before := teams()
+	code, out := e.post(t, `{"source":"repo-ask","id":"R-1","title":"escape"}`, e.withKey)
+	assert.Equal(t, http.StatusUnprocessableEntity, code, out)
+	assert.Equal(t, "playbook_dir_outside_repo", out["code"])
+	assert.Equal(t, ".coral/playbooks/repo.yaml", out["playbook_file"], "the refusal names the file")
+	assert.NotContains(t, out["error"], outside, "and says no folder path")
+	assert.Equal(t, before, teams(), "nothing was started")
+
+	write(inside)
+	code, out = e.post(t, `{"source":"repo-ask","id":"R-2","title":"stay inside"}`, e.withKey)
+	require.Equal(t, http.StatusCreated, code, out)
+	assert.Equal(t, ".coral/playbooks/repo.yaml", out["playbook_file"], "the reply says which file took the ask")
+	assert.Equal(t, filepath.Join(repoPB, "repo.yaml"), out["playbook_path"], "the operator and API key may see the path")
+	boardID := out["board_id"].(string)
+
+	in, err := e.srv.boardStore.GetIntake(ctx, out["intake_id"].(string))
+	require.NoError(t, err)
+	require.NotNil(t, in)
+	assert.Equal(t, ".coral/playbooks/repo.yaml", in.PlaybookFile)
+	assert.JSONEq(t, `{"reviewers":2,"evidence":["pull_request"],"level":"warn"}`, in.Rules, "the task rules are kept as the file said when the ask came")
+
+	msgs, err := e.srv.boardStore.ListMessages(ctx, boardID, 50, 0, 0)
+	require.NoError(t, err)
+	found := false
+	for _, m := range msgs {
+		if strings.Contains(m.Content, `playbook "repo"`) && strings.Contains(m.Content, ".coral/playbooks/repo.yaml") && strings.Contains(m.Content, "2 distinct approving reviewers") {
+			found = true
+			assert.NotContains(t, m.Content, e.work, "the note on the board names the file, not a folder")
+		}
+	}
+	assert.True(t, found, "the team's board says which playbook file took the ask and the rules that apply: %+v", msgs)
+}
