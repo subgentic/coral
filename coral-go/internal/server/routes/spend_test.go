@@ -359,3 +359,34 @@ func TestSpendCountsAPiAgentsToolCallsFromItsSessionFile(t *testing.T) {
 	assert.Equal(t, true, pi["tool_calls_measured"])
 	assert.EqualValues(t, 3, pi["tool_calls"])
 }
+
+// Task #24760: a team whose agents all work in a git worktree's subfolder (a .git file, not a folder) gets its commits, read from the branches the worktree shares.
+func TestSpendReadsTheCommitsOfATeamInAGitWorktree(t *testing.T) {
+	rig := newSpendRig(t)
+	wt := filepath.Join(t.TempDir(), "wt-team")
+	spendGit(t, rig.repo, "x", "2026-10-25T10:00:00Z", "worktree", "add", "-q", "-b", "team-branch", wt)
+	sub := filepath.Join(wt, "coral-go")
+	require.NoError(t, os.MkdirAll(sub, 0o755))
+	_, err := rig.h.db.ExecContext(context.Background(), `UPDATE live_sessions SET working_dir = ?`, sub)
+	require.NoError(t, err)
+	code, out := rig.get(t, "/api/board/"+rig.board+"/spend?range=24h")
+	require.Equal(t, http.StatusOK, code, "%v", out)
+	commits := out["commits"].(map[string]any)
+	assert.Equal(t, true, commits["available"], "%v", commits)
+	assert.Equal(t, "main", commits["branch"])
+	assert.EqualValues(t, 4, commits["window"])
+}
+
+// Task #24760: a repository lookup that runs out of the build's time says so; it never says "no repository found", which tells a team that works in a git folder to run git init.
+func TestSpendSaysTheRepositoryTookTooLongWhenTheLookupRunsOutOfTime(t *testing.T) {
+	rig := newSpendRig(t)
+	fr := newSpendFrame("24h", rig.h.clock())
+	ro, fail := rig.h.readRoster(context.Background(), rig.board, fr)
+	require.Empty(t, fail)
+	gone, cancel := context.WithCancel(context.Background())
+	cancel()
+	cm := rig.h.readCommits(gone, rig.board, ro, fr)
+	assert.False(t, cm.info.Available)
+	assert.Equal(t, spendCommitsTimedOut, cm.info.Reason)
+	assert.NotContains(t, cm.info.Reason, "no repository")
+}
