@@ -38,6 +38,11 @@ const BASE = require('./test_base').BASE;
    };
    if(before){await setup();await preview();await shot('before-preview');continue;}
    assert.equal(await ev(`document.querySelector('.artifact-viewer-share').getAttribute('aria-label')==='Share' && !!document.querySelector('.artifact-viewer-share svg') && document.querySelector('.artifact-viewer-share').textContent.trim()===''`),true,'accessible Share icon, without a text label');
+   { // task #24683 (the Operator: the menu goes right of Share): Share, then ⋯, then Close, on one row and in that keyboard order
+    const r=await ev(`(()=>{const q=s=>document.querySelector(s),box=s=>{const b=q(s).getBoundingClientRect();return {l:b.left,r:b.right,y:b.top+b.height/2}};const head=q('.artifact-viewer-header');const tabs=[...head.querySelectorAll('button,a[href]')].filter(e=>e.getClientRects().length&&!e.disabled&&e.tabIndex>=0&&!e.closest('[hidden],.menu'));return {share:box('.artifact-viewer-share'),more:box('.artifact-viewer-more'),close:box('.artifact-viewer-close'),tab:tabs.map(e=>e.classList.contains('artifact-viewer-share')?'share':e.classList.contains('artifact-viewer-more')?'more':e.classList.contains('artifact-viewer-close')?'close':'').filter(Boolean)}})()`);
+    assert.ok(r.more.l>=r.share.r-1&&Math.abs(r.more.y-r.share.y)<=8&&(width===390||(r.close.l>=r.more.r-1&&Math.abs(r.close.y-r.more.y)<=8)),`${width} ${theme}: ⋯ sits right of Share on one row, and on desktop Close follows on that row: `+JSON.stringify(r)); // at 390 a text Comments button pushes Close to the next row, as on main before this task
+    assert.deepEqual(r.tab,['share','more','close'],`${width} ${theme}: Tab reaches Share, ⋯, Close in that order`);
+   }
    assert.equal(await ev(`!!document.querySelector('.artifact-viewer-share')?.getClientRects().length`),true,'Share is visible in header');
    assert.equal(await ev(`(()=>{const r=document.querySelector('.artifact-viewer-share').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight})()`),true,'Share stays inside the viewport');
    assert.equal(await ev(`document.querySelector('.artifact-viewer-morewrap .artifact-viewer-dropbox-share')===null`),true,'Dropbox lives only in Share');

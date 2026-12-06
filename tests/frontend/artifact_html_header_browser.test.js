@@ -1,5 +1,5 @@
 // #20715 (the Operator: "The top bar for html reviews is not using our single bar that md uses."): a sandboxed HTML file under review has the same ONE header row a Markdown file has, with the
-// shared buttons in the same order: the filename with Details, review decisions, More, Full screen, Share and Close. HTML additionally has the approved Preview zoom tools (#24142).
+// shared buttons in the same order: the filename with Details, review decisions, Full screen, Share, More and Close (task #24683: More right of Share). HTML additionally has the approved Preview zoom tools (#24142).
 // The same stubbed three versions as the Markdown header suite, served as HTML for the second file. 1280 and 390 px.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
