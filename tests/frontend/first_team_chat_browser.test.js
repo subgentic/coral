@@ -1,7 +1,6 @@
 // #24474: first-team chat matches mock v6 and keeps suggestions across reloads.
 // The isolated runner's mock-agent is the only CLI launched.
-// On Windows the isolated runner must inherit MOCK_AGENT_FIRST_TURN/READY/TRANSCRIPT/QUIET=1
-// and MOCK_AGENT_REPLIES pointing to the run-local greeting fixture (no shell wrapper).
+// On Windows a copy of the mock-agent (temp/claude.exe) reads claude.exe.env, which sets MOCK_AGENT_FIRST_TURN/READY/TRANSCRIPT/QUIET=1 and MOCK_AGENT_REPLIES, then runs the mock-agent.
 const fs=require('node:fs'), os=require('node:os'), path=require('node:path');
 const {connect}=require('./agent_view_harness');
 const {coralReady,framesJs}=require('./helpers/wait');
@@ -23,8 +22,9 @@ const {BASE}=require('./test_base');
   temp=fs.mkdtempSync(path.join(os.tmpdir(),'first-chat-'));
   const reply="Hi, I'm the Orchestrator of your team.\n\nHow to work with us:\n- Tell me what you want. I split it into tasks for the team.\n- Decisions and finished work wait for you in Needs you.\n- See progress under Goals in the Inbox.\n\nI put the Getting started guide in Needs you, under the goal Getting started tutorial.\n\nWhat do you want to work on first?";
   fs.writeFileSync(path.join(temp,'replies.json'),JSON.stringify([{text:reply}]));
-  const q=s=>"'"+s.replace(/'/g,"'\\''")+"'", cli=process.platform==='win32'?original:path.join(temp,'claude');
-  if(process.platform!=='win32')fs.writeFileSync(cli,'#!/bin/sh\nMOCK_AGENT_FIRST_TURN=1 MOCK_AGENT_READY=1 MOCK_AGENT_TRANSCRIPT=1 MOCK_AGENT_QUIET=1 MOCK_AGENT_REPLIES='+q(path.join(temp,'replies.json'))+' exec '+q(original)+' "$@"\n',{mode:0o755});
+  const q=s=>"'"+s.replace(/'/g,"'\\''")+"'", cli=path.join(temp,process.platform==='win32'?'claude.exe':'claude');
+  if(process.platform==='win32'){fs.copyFileSync(original,cli);fs.writeFileSync(cli+'.env',['FIRST_TURN','READY','TRANSCRIPT','QUIET'].map(k=>'MOCK_AGENT_'+k+'=1').join('\n')+'\nMOCK_AGENT_REPLIES='+path.join(temp,'replies.json')+'\n');} // Coral starts the CLI itself on Windows, so no wrapper can set its environment: a copy of the mock-agent reads it from claude.exe.env beside it
+  else fs.writeFileSync(cli,'#!/bin/sh\nMOCK_AGENT_FIRST_TURN=1 MOCK_AGENT_READY=1 MOCK_AGENT_TRANSCRIPT=1 MOCK_AGENT_QUIET=1 MOCK_AGENT_REPLIES='+q(path.join(temp,'replies.json'))+' exec '+q(original)+' "$@"\n',{mode:0o755});
   await ev(`fetch('/api/settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({cli_path_claude:${JSON.stringify(cli)},inbox_first_team:'on'})}).then(r=>r.ok)`);
   await ev(`window.__holdFirstReply=true;window.__firstReplyFetch=window.fetch;window.fetch=async(...args)=>{const r=await window.__firstReplyFetch(...args);if(window.__holdFirstReply && /\\/api\\/sessions\\/live\\/[^/]+\\/chat\\?/.test(String(args[0])) && r.ok){const d=await r.json();return new Response(JSON.stringify({...d,messages:[],total:0,start:0,has_more:false}),{headers:{'Content-Type':'application/json'}});}return r;};true`);
   await ev(`document.querySelectorAll('dialog[open]').forEach(d=>d.close()); (async()=>{const root=window.__coralStatic||'/static/';window.toggleAgenticPanel(true);localStorage.removeItem('coral-agentic-collapsed');await(await import(root+'first_team.js')).launch('claude');})()`);

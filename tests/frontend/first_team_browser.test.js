@@ -270,8 +270,8 @@ if (r.error) { console.error(r.error); process.exit(1); } process.exit(r.status 
         // the Orchestrator's intro, as its starting instructions say: the stand-in Claude runs the two commands for real (mock-agent MOCK_BASH), as the agent, with this build's coral-board and coral-agent
         const launchSent = await ev(`window.__realLaunch`), steps = (launchSent?.agents?.[0]?.prompt || '').split('\n').filter(l => /^\d\. coral-/.test(l)).map(l => l.slice(3));
         check(steps.length === 2, 'the real launch carried the two intro steps: ' + JSON.stringify(steps));
-        const tools = require('node:path').dirname(mockPath), orch = started[0];
-        const type = c => ev(`fetch('/api/sessions/live/' + encodeURIComponent(${JSON.stringify(orch.name)}) + '/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ command: ${JSON.stringify('MOCK_BASH wait ')} + ${JSON.stringify('PATH=' + tools + require('node:path').delimiter + '"$PATH" ')} + ${JSON.stringify(c)}, agent_type: 'claude', session_id: ${JSON.stringify(orch.id)} }) }).then(r => r.status)`);
+        const tools = require('node:path').dirname(mockPath), orch = started[0]; // Windows: the agent's PATH already starts with the tools folder (the launch sets it), and a PATH= prefix with ; and backslashes breaks sh -c
+        const type = c => ev(`fetch('/api/sessions/live/' + encodeURIComponent(${JSON.stringify(orch.name)}) + '/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ command: ${JSON.stringify('MOCK_BASH wait ')} + ${JSON.stringify(process.platform === 'win32' ? '' : 'PATH=' + tools + ':"$PATH" ')} + ${JSON.stringify(c)}, agent_type: 'claude', session_id: ${JSON.stringify(orch.id)} }) }).then(r => r.status)`);
         check(await type(steps[0]) === 200, 'the goal step is typed');
         const tutorial = `fetch('/api/board/demo-team/goals?state=active').then(r => r.json()).then(d => (d.goals || []).find(g => g.title === 'Getting started tutorial')?.id || 0)`;
         await waitFor(tutorial, 'the Orchestrator made the Getting started tutorial goal', 20000);
