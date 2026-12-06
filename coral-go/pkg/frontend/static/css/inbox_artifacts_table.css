@@ -1,7 +1,8 @@
-/* Inbox Artifacts: the adapter owns responsive columns; the shared library owns rows. */
+/* Inbox Artifacts: the adapter owns responsive columns; the shared library owns rows.
+   Type keeps its minimum but grows to the whole kind label (Word document at 175%, #24788). */
 .inbox-artifacts-table { container: ia-table / inline-size; min-width: 0; }
-.ia-table.ir-list.ir-table { --ir-team-w: var(--ia-tm); --ir-agent-w: 6.75rem; --ir-status-w: 6.5rem; --ia-st: 6.5rem; --ia-tm: 5.25rem; --ir-time-w: 4.5rem; --ir-cols: 16px 22px minmax(14.625rem,1fr) 7.125rem 4.75rem 3.25rem var(--ia-tm) 6.75rem var(--ia-st) 4.5rem; }
-.ia-table.ir-list.ir-table.ir-has-fold { --ir-cols: 16px 22px minmax(14.625rem,1fr) 4.75rem 3.25rem 6.75rem var(--ia-st) 4.5rem 26px; --ir-r: -6; }
+.ia-table.ir-list.ir-table { --ir-team-w: var(--ia-tm); --ir-agent-w: 6.75rem; --ir-status-w: 6.5rem; --ia-st: 6.5rem; --ia-tm: 5.25rem; --ir-time-w: 4.5rem; --ir-cols: 16px 22px minmax(14.625rem,1fr) 7.125rem minmax(4.75rem,max-content) 3.25rem var(--ia-tm) 6.75rem var(--ia-st) 4.5rem; }
+.ia-table.ir-list.ir-table.ir-has-fold { --ir-cols: 16px 22px minmax(14.625rem,1fr) minmax(4.75rem,max-content) 3.25rem 6.75rem var(--ia-st) 4.5rem 26px; --ir-r: -6; }
 .ia-table.ir-list.ir-table:not(:has(.ir-row [data-col=status]:not(:empty))) { --ia-st: 0rem; } .ia-table.ir-list.ir-table:not(:has(.ir-row [data-col=status]:not(:empty))) [data-col=status] { width: 0; min-width: 0; padding: 0; overflow: hidden; visibility: hidden; } /* no row has a status: the track closes (table_rules R3) */
 .ia-table.ir-list.ir-table.ia-noteam { --ia-tm: 0rem; } .ia-noteam [data-col=team] { width: 0; min-width: 0; padding: 0; overflow: hidden; visibility: hidden; } /* a team's own list: the team is the page's, its track closes (team page part E) */
 .artifact-table-controls { display: flex; flex-wrap: wrap; gap: 8px; padding-block: 6px; }
@@ -16,18 +17,18 @@
    Uploaded by leave in that order. Checkbox, star, status and time keep their widths (table_rules R4). */
 @container ia-table (width < 68.75rem) {
  .ia-table:not(.ir-has-fold) :is(.ir-trow, .ir-head) { column-gap: 6px; }
- .ia-table.ir-list.ir-table:not(.ir-has-fold) { --ir-agent-w: 6rem; --ir-cols: 16px 22px minmax(9.375rem,1fr) 7.125rem 4.75rem 3.25rem var(--ia-tm) 6rem var(--ia-st) 4.5rem; }
+ .ia-table.ir-list.ir-table:not(.ir-has-fold) { --ir-agent-w: 6rem; --ir-cols: 16px 22px minmax(9.375rem,1fr) 7.125rem minmax(4.75rem,max-content) 3.25rem var(--ia-tm) 6rem var(--ia-st) 4.5rem; }
 }
 @container ia-table (width < 55rem) {
- .ia-table.ir-list.ir-table:not(.ir-has-fold) { --ir-cols: 16px 22px minmax(9.375rem,1fr) 7.125rem 4.75rem var(--ia-tm) 6.25rem var(--ia-st) 4.5rem; }
+ .ia-table.ir-list.ir-table:not(.ir-has-fold) { --ir-cols: 16px 22px minmax(9.375rem,1fr) 7.125rem minmax(4.75rem,max-content) var(--ia-tm) 6.25rem var(--ia-st) 4.5rem; }
  .ia-table.ir-list.ir-table:not(.ir-has-fold) [data-col=size] { display: none; }
 }
 @container ia-table (width < 53.125rem) {
- .ia-table.ir-list.ir-table:not(.ir-has-fold) { --ir-cols: 16px 22px minmax(9.375rem,1fr) 7.125rem 4.75rem 6.25rem var(--ia-st) 4.5rem; }
+ .ia-table.ir-list.ir-table:not(.ir-has-fold) { --ir-cols: 16px 22px minmax(9.375rem,1fr) 7.125rem minmax(4.75rem,max-content) 6.25rem var(--ia-st) 4.5rem; }
  .ia-table.ir-list.ir-table:not(.ir-has-fold) [data-col=team] { display: none; }
 }
 @container ia-table (width < 46.25rem) {
- .ia-table.ir-list.ir-table:not(.ir-has-fold) { --ir-cols: 16px 22px minmax(9.375rem,1fr) 4.75rem 6.25rem var(--ia-st) 4.5rem; }
+ .ia-table.ir-list.ir-table:not(.ir-has-fold) { --ir-cols: 16px 22px minmax(9.375rem,1fr) minmax(4.75rem,max-content) 6.25rem var(--ia-st) 4.5rem; }
  .ia-table.ir-list.ir-table:not(.ir-has-fold) [data-col=goal] { display: none; }
 }
 @container ia-table (width < 41.25rem) {
@@ -39,11 +40,11 @@
  .ia-table.ir-list.ir-table:not(.ir-has-fold) [data-col=agent] { display: none; }
 }
 @container ia-table (width < 56.25rem) {
- .ia-table.ir-list.ir-table.ir-has-fold { --ir-cols: 16px 22px minmax(14.625rem,1fr) 4.75rem 6.75rem var(--ia-st) 4.5rem 26px; }
+ .ia-table.ir-list.ir-table.ir-has-fold { --ir-cols: 16px 22px minmax(14.625rem,1fr) minmax(4.75rem,max-content) 6.75rem var(--ia-st) 4.5rem 26px; }
  .ia-table.ir-list.ir-table.ir-has-fold [data-col=size] { display: none; }
 }
 @container ia-table (width < 52.5rem) {
- .ia-table.ir-list.ir-table.ir-has-fold { --ir-cols: 16px 22px minmax(14.625rem,1fr) 4.75rem 24px var(--ia-st) 4.5rem 26px; }
+ .ia-table.ir-list.ir-table.ir-has-fold { --ir-cols: 16px 22px minmax(14.625rem,1fr) minmax(4.75rem,max-content) 24px var(--ia-st) 4.5rem 26px; }
  .ia-table.ir-list.ir-table.ir-has-fold .ir-agent-name { display: none; }
 }
 @container ia-table (width < 47.5rem) {
