@@ -17,7 +17,7 @@
  * Folded (the table's own box narrower than foldAt rem, 40 by default; 'fit' measures the unfolded columns; also at 200% text): fold 'column' is the two-line row (line 1 and line 2 cells), fold 'labeled' is the name, then "label value" lines
  * (the Analytics tables); scroll: a table of many columns scrolls sideways inside its box, shaded where more is to come, rather than being cut off; the header row is hidden and a "Sort by" select takes its place. Everything is built with the DOM and textContent: titles and names are written by agents. */
 import { isPhoneLayout } from './phone_layout.js';
-import { importOnce, loadedModule } from './import_once.js';
+import { importOnce } from './import_once.js';
 import { markAgent } from './agent_live.js';
 import { whenText, shortWhen } from './when_text.js';
 import { browserLocal } from './safe_storage.js';
@@ -30,7 +30,6 @@ const button = (cls, text, onClick) => { const b = el('button', cls, text); b.ty
 /** A select box with its 44 px target (#9576): the box is 16 px, so a label around it is what a finger hits (a touch screen's census counts a checkbox as its label); the label's own click is the box's and goes no further (the row's handler would open the row). */
 const checkHit = input => { const l = el('label', 'dt-check-hit'); l.append(input); l.addEventListener('click', e => e.stopPropagation()); return l; };
 
-setTimeout(() => importOnce('./data_table_modes.js').catch(() => {})); // in before the first list table is drawn, so its rows are laid out once (task #24716)
 export const tableState = () => ({ widths: null, sort: null, selected: new Set(), rowCache: new Map(), anchor: null, ctx: undefined, select: false, confirming: -1 });
 
 // ── cell types ────────────────────────────────────────────────────────────
@@ -318,7 +317,7 @@ export function dataTable(cfg) {
         table.style.tableLayout = 'fixed'; table.style.width = `${Math.max(avail, chk + active.reduce((n, c) => n + w[c.key], 0))}px`;
         box.classList.add('dt-sized'); box.style.setProperty('--dt-sized-min', '0px');
         L0 = { avail, w, prim, hard: prim ? Math.max(ITEM_MIN, minOf(prim)) : 0, others: others + active.reduce((n, c) => n + (isFlex(c) && c !== prim ? w[c.key] : 0), 0), floor, chk, active };
-        for (const th of thead.querySelectorAll('th.dt-th')) { const c = columns.find(x => x.key === th.dataset.key), h = th.querySelector('.dt-resize'); if (c && h && w[c.key]) { h.setAttribute('aria-valuenow', w[c.key]); h.setAttribute('aria-valuemin', minOf(c)); } }
+        for (const th of thead.querySelectorAll('th.dt-th')) { const c = columns.find(x => x.key === th.dataset.key), h = th.querySelector('.dt-resize'); if (c && h && w[c.key]) { h.setAttribute('aria-valuenow', String(w[c.key])); h.setAttribute('aria-valuemin', String(minOf(c))); } }
         { const movable = active.filter(x => !fixedW(x)); for (const th of thead.querySelectorAll('th.dt-th')) { const h = th.querySelector('.dt-resize'), at = movable.findIndex(x => x.key === th.dataset.key); if (h) h.hidden = at < 0 || at === movable.length - 1; } } // the last column on show has nothing on its right to give or take room: no handle (#12409)
     }
     /** Move the edge on the right of column c (#12409, Beta Tester on v2.0.35): the edge goes where the pointer goes. c takes the width and the columns on its right give it, the nearest first, each down to its floor (the elastic column down to the name's floor);
@@ -328,7 +327,7 @@ export function dataTable(cfg) {
         const h = th && th.querySelector('.dt-resize');
         if (!L0) return;
         const S = snap || { w: { ...L0.w } }, cols = L0.active.filter(x => !fixedW(x)), i = cols.indexOf(c), pool = i < 0 ? [] : cols.slice(i + 1);
-        if (!pool.length) { if (h) h.setAttribute('aria-valuenow', L0.w[c.key] || 0); return; } // the last column's edge is the table's: nothing on its right to give or take room
+        if (!pool.length) { if (h) h.setAttribute('aria-valuenow', String(L0.w[c.key] || 0)); return; } // the last column's edge is the table's: nothing on its right to give or take room
         const floorOf = y => (y === L0.prim ? L0.hard : Math.max(minOf(y), y.share ? 96 : 0)), cur = S.w[c.key] || 0, dx = Math.round(w) - cur, change = {};
         let newW = cur;
         if (dx >= 0) { let want = Math.min(dx, MAX_W - cur); for (const y of pool) { if (want <= 0) break; const t = Math.min(want, Math.max(0, (S.w[y.key] || 0) - floorOf(y))); if (t > 0) { change[y.key] = -t; want -= t; newW += t; } } }
@@ -336,7 +335,7 @@ export function dataTable(cfg) {
         if (c !== L0.prim) st.widths[c.key] = Math.round(newW);
         for (const y of pool) if (change[y.key] && y !== L0.prim) st.widths[y.key] = Math.round((S.w[y.key] || 0) + change[y.key]);
         applyWidths();
-        if (h) h.setAttribute('aria-valuenow', L0 && L0.w[c.key] || Math.round(newW));
+        if (h) h.setAttribute('aria-valuenow', String(L0 && L0.w[c.key] || Math.round(newW)));
         syncHidden(tightKeys); // refresh the hidden-column menu after resizing
     }
     /** The width the column needs for its widest cell and its head (laid out at its natural width for a moment). */
@@ -349,9 +348,9 @@ export function dataTable(cfg) {
     }
     function resizeHandle(c, th) {
         const h = el('span', 'dt-resize'); h.setAttribute('role', 'separator'); h.setAttribute('aria-orientation', 'vertical'); h.tabIndex = 0; h.dataset.key = c.key;
-        h.setAttribute('aria-label', `Resize ${c.label} column`); h.setAttribute('aria-valuemin', minOf(c)); h.setAttribute('aria-valuemax', MAX_W);
+        h.setAttribute('aria-label', `Resize ${c.label} column`); h.setAttribute('aria-valuemin', String(minOf(c))); h.setAttribute('aria-valuemax', String(MAX_W));
         const now = () => st.widths[c.key] || Math.round(th.getBoundingClientRect().width);
-        h.setAttribute('aria-valuenow', now());
+        h.setAttribute('aria-valuenow', String(now()));
         h.addEventListener('click', (e) => e.stopPropagation()); // a drag, or a press on the handle, never sorts
         h.addEventListener('pointerdown', (e) => {
             if (e.button !== 0) return;
@@ -432,7 +431,7 @@ export function dataTable(cfg) {
         if (sel) { const th = el('th', 'dt-check'); th.setAttribute('role', 'columnheader'); const all = el('input'); all.type = 'checkbox'; all.className = 'check dt-check-all'; all.setAttribute('aria-label', 'Select all rows on this page'); all.addEventListener('change', () => { for (const r of rows.filter(eligible)) (all.checked ? st.selected.add(keyOf(r)) : st.selected.delete(keyOf(r))); st.anchor = null; syncSelection(); }); th.append(checkHit(all)); tr.append(th); }
         for (const c of columns) {
             const th = el('th', `dt-th${c.numeric || c.align === 'end' ? ' dt-end' : ''}`); th.scope = 'col'; th.setAttribute('role', 'columnheader'); th.dataset.key = c.key;
-            if (cfg.oneLine && c.dropAt) th.setAttribute('data-drop-at', c.dropAt);
+            if (cfg.oneLine && c.dropAt) th.setAttribute('data-drop-at', String(c.dropAt));
             if (c.tiny) th.setAttribute('data-tiny', 'hide');
             if (c.width && /rem$/.test(c.width)) th.style.width = c.width;
             sizeColumn(c, th);
@@ -442,7 +441,7 @@ export function dataTable(cfg) {
             if (c.sort) {
                 const on = st.sort && st.sort.key === c.key;
                 th.setAttribute('aria-sort', on ? (st.sort.dir === 'desc' ? 'descending' : 'ascending') : 'none');
-                const b = button('dt-sort', null, () => sortBy(c)); b.dataset.key = c.key; b.setAttribute('aria-label', /, \d+$/.test(cfg.label || '') ? c.label : `${c.label}, ${cfg.label}`); // named for its column and its table: "Cost" is not six buttons that read the same (#6432); a list that is the page's one table (its name ends in its count, "Needs you, 1") says the column alone, not its own name and count on every header (#10374)
+                const b = button('dt-sort', null, () => sortBy(c)); b.dataset.key = c.key; b.setAttribute('aria-label', /, \d+$/.test(String(cfg.label || '')) ? c.label : `${c.label}, ${cfg.label}`); // named for its column and its table: "Cost" is not six buttons that read the same (#6432); a list that is the page's one table (its name ends in its count, "Needs you, 1") says the column alone, not its own name and count on every header (#10374)
                 b.append(el('span', null, c.label), el('span', 'dt-arrow', on ? (st.sort.dir === 'desc' ? '↓' : '↑') : '↕')); b.lastChild.setAttribute('aria-hidden', 'true');
                 th.append(b);
             } else th.append(el('span', c.hideLabel ? 'sr-only' : 'dt-head-text', c.label)); // hideLabel: a column that is only an action has no head text on screen, its name is for a reader
@@ -492,7 +491,7 @@ export function dataTable(cfg) {
         if (c.width === 'content') td.classList.add('dt-content');
         sizeColumn(c, td);
         td.setAttribute('role', 'cell'); td.dataset.label = c.label; td.dataset.key = c.key;
-        if (cfg.oneLine && c.dropAt) td.setAttribute('data-drop-at', c.dropAt);
+        if (cfg.oneLine && c.dropAt) td.setAttribute('data-drop-at', String(c.dropAt));
         if (c.tiny) td.setAttribute('data-tiny', 'hide');
         td.classList.add(c.line === 1 ? 'dt-line-1' : c.line === 2 ? 'dt-line-2' : c.line === 3 ? 'dt-line-3' : 'dt-line-0');
         if (c.foldLabel) td.setAttribute('data-fold-label', c.label); // the folded row has no header: the column's name is drawn before the figure (data_table.css, as text; foldLabel: true, #11463)
@@ -503,7 +502,7 @@ export function dataTable(cfg) {
         if (c.narrowHide) td.classList.add('dt-narrow-hide'); // folded 'labeled': this figure follows the name, ahead of the other "label value" lines
         let v = c.cell ? c.cell(r, ctx, { open: () => (cfg.open ? cfg.open(r, tr) : undefined), hasOpen: !!cfg.open }) : (c.field != null ? r[c.field] : ''); // a cell's third argument: { open(), hasOpen } is the row's own open, for a button in the cell that opens what the row opens
         if (typeof v === 'string' && c.primary) v = primaryButton(v, `Open ${v}`);
-        if (v instanceof Node) td.append(v); else td.textContent = v ?? '';
+        if (v instanceof Node) td.append(v); else td.textContent = v == null ? '' : String(v);
         if (c.title) { const t = c.title(r); if (t) td.title = t; } // the full name or id on hover
         if (c.subtitle) { const s = c.subtitle(r); if (s) { const sub = el('span', 'dt-subtitle', s); if (c.subtitleTitle) { const t = c.subtitleTitle(r); if (t) tipIf(sub, t, () => t !== s || sub.scrollWidth > sub.clientWidth); } td.append(sub); } } // subtitleTitle(row): the whole line on hover when the subtitle is cut with an ellipsis
         return td;
@@ -529,7 +528,7 @@ export function dataTable(cfg) {
         const cols = columns.length + (sel ? 1 : 0);
         let lastGroup = null, lastParent = null;
         const groupHead = g => { const gr = el('tr', g.level === 'task' ? 'dt-group dt-group-task' : g.level === 'goal' ? 'dt-group dt-group-goal' : 'dt-group'); if (g.heading) gr.classList.add('dt-group-custom'); gr.setAttribute('role', 'row'); const gh = el('th', null); gh.colSpan = cols; gh.scope = 'rowgroup'; gh.setAttribute('role', 'rowheader'); // a group with onToggle (a task's items, #14441) is one button that opens and shuts them
-            if (g.onToggle) { const b = el('button', 'dt-group-toggle'); b.type = 'button'; b.setAttribute('aria-expanded', g.open !== false); const words = el('span', 'dt-group-words'); if (g.heading) words.append(g.heading()); else words.textContent = g.label; b.append(words); if (g.chip && !g.heading) b.append(el('span', 'chip chip-tag dt-group-chip', g.chip)); b.dataset.groupKey = g.key; b.dataset.groupControl = 'toggle'; groupActions.set(`${g.key}|toggle`, g.onToggle); if (!g.onStory && !g.link) gh.append(b); else if (g.link) { const pair = el('div', 'dt-group-pair'), link = el('a', 'btn btn-small btn-quiet dt-group-link', g.link.label); link.href = g.link.href; pair.append(b, link); gh.append(pair); } else { const sb = el('button', 'btn btn-small btn-quiet dt-group-story', 'Story'); sb.type = 'button'; sb.setAttribute('aria-pressed', !!g.storyOpen); sb.setAttribute('aria-label', `Story of ${String(g.label).split('\n')[0]}`); sb.dataset.groupKey = g.key; sb.dataset.groupControl = 'story'; groupActions.set(`${g.key}|story`, g.onStory); const bar = el('div', 'dt-group-pair'); bar.append(b, sb); gh.append(bar); } } else gh.textContent = g.label; // a heading with onStory has a second control, its own: the story of the task (#14444)
+            if (g.onToggle) { const b = el('button', 'dt-group-toggle'); b.type = 'button'; b.setAttribute('aria-expanded', String(g.open !== false)); const words = el('span', 'dt-group-words'); if (g.heading) words.append(g.heading()); else words.textContent = g.label; b.append(words); if (g.chip && !g.heading) b.append(el('span', 'chip chip-tag dt-group-chip', g.chip)); b.dataset.groupKey = g.key; b.dataset.groupControl = 'toggle'; groupActions.set(`${g.key}|toggle`, g.onToggle); if (!g.onStory && !g.link) gh.append(b); else if (g.link) { const pair = el('div', 'dt-group-pair'), link = el('a', 'btn btn-small btn-quiet dt-group-link', g.link.label); link.href = g.link.href; pair.append(b, link); gh.append(pair); } else { const sb = el('button', 'btn btn-small btn-quiet dt-group-story', 'Story'); sb.type = 'button'; sb.setAttribute('aria-pressed', String(!!g.storyOpen)); sb.setAttribute('aria-label', `Story of ${String(g.label).split('\n')[0]}`); sb.dataset.groupKey = g.key; sb.dataset.groupControl = 'story'; groupActions.set(`${g.key}|story`, g.onStory); const bar = el('div', 'dt-group-pair'); bar.append(b, sb); gh.append(bar); } } else gh.textContent = g.label; // a heading with onStory has a second control, its own: the story of the task (#14444)
             gr.append(gh); tbody.append(gr);
             if (g.story && g.storyOpen) { const sr = el('tr', 'dt-story-row'); sr.setAttribute('role', 'row'); const sc = el('td', null); sc.colSpan = cols; sc.setAttribute('role', 'cell'); sc.append(g.story()); sr.append(sc); tbody.append(sr); } }; // the story is a second row under the heading, above the items, only while it is on
         const mails = mailOn() ? list.map(r => cfg.mail(r)) : null, gap = !!mails && mails.some(m => m.actions && m.actions.length); // a list with a ⋯ on any row reserves its 44 px on every row, so the times line up (#137104)
@@ -548,7 +547,7 @@ export function dataTable(cfg) {
             if (cfg.quiet && cfg.quiet(r)) tr.classList.add('dt-quiet'); // a row that is not a finding (usage whose level was not recorded): quieter than the rest
             if (sel) {
                 const td = el('td', 'dt-check'); td.setAttribute('role', 'cell');
-                const cb = el('input', 'check'); cb.type = 'checkbox'; cb.setAttribute('aria-label', `Select ${nameOf(r)}`); cb.dataset.idx = i; cb.disabled = !eligible(r); if (cb.disabled) cb.hidden = true;
+                const cb = el('input', 'check'); cb.type = 'checkbox'; cb.setAttribute('aria-label', `Select ${nameOf(r)}`); cb.dataset.idx = String(i); cb.disabled = !eligible(r); if (cb.disabled) cb.hidden = true;
                 cb.addEventListener('click', (e) => {
                     if (!eligible(r)) return;
                     const on = cb.checked;
@@ -598,7 +597,7 @@ export function dataTable(cfg) {
     function syncSelection(quiet) {
         if (!sel) return;
         const present = new Set(rows.map(keyOf));
-        for (const tr of tbody.querySelectorAll(':scope > .dt-row')) { const on = st.selected.has(tr.dataset.key); tr.classList.toggle('dt-selected', on); tr.setAttribute('aria-selected', on); const cb = tr.querySelector('.dt-check input'); if (cb) cb.checked = on; tr.querySelector('.dt-mail-lead')?.setAttribute('aria-checked', on); }
+        for (const tr of tbody.querySelectorAll(':scope > .dt-row')) { const on = st.selected.has(tr.dataset.key); tr.classList.toggle('dt-selected', on); tr.setAttribute('aria-selected', String(on)); const cb = tr.querySelector('.dt-check input'); if (cb) cb.checked = on; tr.querySelector('.dt-mail-lead')?.setAttribute('aria-checked', String(on)); }
         if (st.mailSelect && !st.selected.size) { st.select = false; st.mailSelect = false; syncSelectMode(); } // selecting began with an avatar and the last row was unselected: a tap opens a row again
         const all = thead.querySelector('.dt-check-all');
         if (all) { const available = rows.filter(eligible), n = available.filter(r => st.selected.has(keyOf(r))).length; all.disabled = !available.length; all.checked = n > 0 && n === available.length; all.indeterminate = n > 0 && n < available.length; }
@@ -618,7 +617,7 @@ export function dataTable(cfg) {
     };
 
     function clear() { st.selected.clear(); st.anchor = null; st.confirming = -1; st.choices = null; syncSelection(); }
-    function syncSelectMode() { box.classList.toggle('dt-selecting', st.select); selectButton.textContent = st.select ? 'Done' : 'Select'; selectButton.setAttribute('aria-pressed', st.select); }
+    function syncSelectMode() { box.classList.toggle('dt-selecting', st.select); selectButton.textContent = st.select ? 'Done' : 'Select'; selectButton.setAttribute('aria-pressed', String(st.select)); }
 
     drawHead(); drawBody(); syncSelectMode(); applyWidths();
     if (!rows.length && cfg.empty) {
@@ -660,7 +659,7 @@ export function dataTable(cfg) {
     if (typeof ResizeObserver === 'function') new ResizeObserver(syncFold).observe(box);
     mailQuery?.addEventListener?.('change', () => { box.classList.toggle('dt-mail-on', mailOn()); drawBody(); cfg.onModeChange?.(); }); // the window crosses the phone's width: the rows are drawn again in the other form; a list whose selection exists on a phone only (selectable is decided when the spec is drawn) asks its owner to draw the table again
     if (sel) box.addEventListener('keydown', e => { if (e.key === 'Escape' && st.selected.size && !e.defaultPrevented && !e.target.closest('input:not(.check), textarea, [role=menu]')) { e.preventDefault(); clear(); } }); // Escape leaves the selection (#15015); a menu, a field or a dialog keeps its own Escape
-    if (cfg.rowModes) { const m = loadedModule('./data_table_modes.js'), go = m => modeView = m.mount(box, { columns, kind: cfg.rowModes, layout: syncFold }); m ? go(m) : importOnce('./data_table_modes.js').then(go); } // before the first paint once it is in (loaded at start, below): a frame later the rows moved 13 px under a click (task #24716)
+    if (cfg.rowModes) importOnce('./data_table_modes.js').then(m => { modeView = m.mount(box, { columns, kind: cfg.rowModes, layout: syncFold }); });
     if (ready.length) { box.hidden = true; Promise.all(ready).then(() => { box.hidden = false; syncFold(); }, () => { box.hidden = false; }); }
     return { el: box, bar, selectButton, eligible, selection: () => new Set(st.selected), clear, state: st };
 }
