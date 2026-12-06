@@ -270,6 +270,13 @@ function placeNotices() {
         placeNotices._wired = true; window.addEventListener("resize", placeNotices);
         if (typeof ResizeObserver === 'function') { const observer = placeNotices._ro = new ResizeObserver(placeNotices); if (bar) observer.observe(bar); if (banner) observer.observe(banner); }
     }
+    // The lazy robot/header module can add the phone action row after a toast's
+    // first measurement (#24660). Follow its actual height without delaying the toast.
+    if (placeNotices._ro && placeNotices._watchedHeader !== head) {
+        if (placeNotices._watchedHeader) placeNotices._ro.unobserve(placeNotices._watchedHeader);
+        placeNotices._watchedHeader = head;
+        if (head) placeNotices._ro.observe(head);
+    }
     // the launch notice comes after the first paint and changes size when it is opened: the column follows it (observed once per element)
     if (launchNotice && placeNotices._ro && placeNotices._watchedNotice !== launchNotice) { placeNotices._watchedNotice = launchNotice; placeNotices._ro.observe(launchNotice); }
 }
