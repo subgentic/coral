@@ -1,4 +1,5 @@
 const HJ = await importOnce('./hub_join.js');
+const FM = await importOnce('./filter_menu.js'); // the one filter control of the list pages (task #24554)
 await importOnce('./inbox_press_guard.js'); // refuse a press on a row that moved before the lift (#16616)
 import { multipleServers, serverColumns, serverMatches, syncServerField, serverLabel as pagingServerLabel, serverOf, inboxSources, serverChoices } from './inbox_servers.js';
 import { onAccountForgotten } from './local_store.js';
@@ -68,6 +69,7 @@ await loadStyles('inbox_review_groups.css');
 await loadStyles('inbox_folders.css'); // the Saved and Starred folders' cards (#19833)
 await loadStyles('inbox_bar.css'); // one top bar for every Inbox view: the same slots, so switching views moves nothing they share (task #22925)
 await loadStyles('needs_rows_compact.css'); // a computer's Needs you rows, compact: the grid and the labelled buttons (#15722); every rule is under the folded card list, so a phone is unchanged
+await loadStyles('empty_state_card.css'); // Saved's empty card, as Needs you's (task #24555)
 await loadStyles('inbox_agent_group.css'); // Group by Agent: the heading's icons and layout, the rows without the state they now say once (#20147)
 await loadStyles('needs_phone.css'); // a phone's Needs you rows: not in the start's stylesheet (page_weight), loaded with the Inbox before a row is drawn
 await loadStyles('inbox_footer.css'); // approved v4: decisions left, common controls right, below the content (#20203)
@@ -1034,14 +1036,11 @@ function inboxGoalsToolbar() {
     const search = node.querySelector('.list-bar-search-wrap');
     if (search && search.parentElement !== panel) panel.prepend(search);
     panel.append(GoalDecisions.goalViewMenu()); // Collapse all is the Inbox's one icon after Filters (task #24045; was here, #23923)
-    const chips = DT.el('div', 'gc-states'); chips.setAttribute('role', 'group'); chips.setAttribute('aria-label', 'Goal state');
-    for (const choice of stateChoices.items) {
-        const button = DT.el('button', 'group-chip', choice.label); button.type = 'button';
-        button.setAttribute('aria-pressed', String(choice.key === stateChoices.current));
-        button.addEventListener('click', () => stateChoices.onPick(choice.key)); chips.append(button);
-    }
+    node.querySelectorAll('.gl-state-field, .team-tb-pills, .team-tb-select, .inbox-pill-field').forEach(e => e.remove());
+    const chips = FM.filterMenu('inbox-goals-state', { name: 'State', label: 'Goal state', items: stateChoices.items, current: stateChoices.current, onPick: stateChoices.onPick, wrapClass: 'gc-states' }); // the one filter control (task #24554), not a row of chips
     row.insertBefore(chips, row.querySelector('.list-bar-toggle'));
-    importOnce('./goal_state_menu.js').then(m => m.mountGoalStateMenu(node, stateChoices, async () => { if (goalMenuCounts && Date.now() - goalMenuCountsAt < 60000) return goalMenuCounts; const totals = await readGoalStateTotals(goalFilters.archived); if (goalsReadFailed() || !totals) throw Error('Goal state counts could not be read.'); goalMenuCounts = Object.fromEntries([['all', GF.STATES.reduce((n, k) => n + (totals[k] || 0), 0)], ...GF.STATES.map(k => [k, totals[k] || 0])]); goalMenuCountsAt = Date.now(); return goalMenuCounts; }));
+    // One State control, not two (task #24554): the Filters panel's State menu (goal_state_menu.js, task #22888) is gone; the row's menu reads the server's true counts when it opens, as that one did.
+    chips.querySelector('.filter-menu-btn').addEventListener('click', async () => { try { if (!(goalMenuCounts && Date.now() - goalMenuCountsAt < 60000)) { const totals = await readGoalStateTotals(goalFilters.archived); if (goalsReadFailed() || !totals) return; goalMenuCounts = Object.fromEntries([['all', GF.STATES.reduce((n, k) => n + (totals[k] || 0), 0)], ...GF.STATES.map(k => [k, totals[k] || 0])]); goalMenuCountsAt = Date.now(); } if (chips.isConnected) FM.setCounts(chips, goalMenuCounts); } catch { /* the counts it has stay; the choices still work */ } });
     return { node, signature: JSON.stringify([goalFilters, teams, drivers, counts, rows.length]) };
 }
 /** The Activity folder's toolbar (#12070): the search, Filters (Team, Action, Since) and the order, on the shared list bar. The Computer field is offered only where a Hub-served dashboard reads several computers' records (#15730). */
@@ -1455,7 +1454,7 @@ function savedListSpec(where = '') {
     const files = dock ? [] : savedFiles().filter(a => !v.query || [a.name, a.produced_by].join(' ').toLowerCase().includes(v.query.toLowerCase())); // the saved review files, listed above the messages (#11641)
     const spec = { title: 'Saved', count: dock ? rows.length : savedHeadWords(files.length, rows.length), noun: ['item', 'items'], headless: dock, chipsLabel: 'Show',
         chips: !dock ? [] : [{ action: 'inbox-saved-chip', data: { tab: 'open' }, label: 'Open', count: v.totals.open, pressed: v.tab === 'open' }, { action: 'inbox-saved-chip', data: { tab: 'done' }, label: 'Done', count: v.totals.done, pressed: v.tab === 'done' }],
-        empty: { line: empty, hint: v.loading || v.error || v.down?.some(s => s.update) || v.filtered || v.tab === 'done' ? '' : 'Save a message from a chat or a board with its bookmark, or a file in Needs you with Save for later.' },
+        empty: { card: !(v.loading || v.error || v.filtered || v.notice || v.scoped), icon: 'bookmark', line: empty, hint: v.loading || v.error || v.down?.some(s => s.update) || v.filtered || v.tab === 'done' ? '' : 'Save a message from a chat or a board with its bookmark, or a file in Needs you with Save for later.' },
         note: [v.notice, v.browserOnly ? 'Read-only. Search filters the first 200 saved messages loaded from each owned computer.' : v.query ? 'The search covers every saved message, not only these.' : '', v.capped ? 'More saved messages may be available on the source computer.' : '', ...v.down.map(d => d.ownerOnly ? `Only this computer's owner sees Saved on ${d.label || d.id}.` : `${d.label || d.id} did not answer, so its saved messages are not shown.`)].filter(Boolean).join(' '), rows,
         signature: JSON.stringify([v.notice, v.capped, v.down, multi, rows.map(f => [f.id, f.which, f.saved, f.state, f.gone, f.done, f.serverName])]),
         node: () => DT.dataTable({ rowModes: { kind: 'item', file: 'message' }, label: `Saved, ${rows.length}`, compact: true, bare: !dock, rows, rowKey: f => f.id, state: dock ? dockSavedState : savedState, sortBar: !dock, rowName: f => f.which,
@@ -1694,7 +1693,7 @@ export function showTeamNeeds(host, team, { onCount = () => {} } = {}) {
             if (!toolbarHost.contains(toolbar.node)) toolbarHost.replaceChildren(toolbar.node);
             const restoreFocus = rememberFocus(body);
             const focused = document.activeElement, href = focused?.getAttribute('href'), key = focused?.closest('tr')?.dataset.key;
-            const list = !spec.rows?.length && spec.empty ? (() => { const box = DT.el('div', 'empty-state'); box.append(DT.el('p', 'empty-state-line', spec.empty.line)); if (spec.empty.hint) box.append(DT.el('p', 'empty-state-hint', spec.empty.hint)); return box; })() : spec.node(); // nothing waiting: a sentence, as the Inbox says it (#15239, walk 10 M15), not a bare header
+            const list = !spec.rows?.length && spec.empty ? (() => { const box = DT.el('div', spec.empty.card ? 'empty-state empty-state-card' : 'empty-state'); if (spec.empty.card && spec.empty.icon) box.dataset.emptyIcon = spec.empty.icon; /* a list with nothing in it at all is Needs you's card; loading or a search's miss stays a line (task #24555) */ box.append(DT.el('p', 'empty-state-line', spec.empty.line)); if (spec.empty.hint) box.append(DT.el('p', 'empty-state-hint', spec.empty.hint)); return box; })() : spec.node(); // nothing waiting: a sentence, as the Inbox says it (#15239, walk 10 M15), not a bare header
             body.replaceChildren(list);
             if (spec.status && !(spec.empty && !spec.rows?.length)) { const st = DT.el('p', 'item-meta group-table-status', spec.status); st.setAttribute('role', 'status'); body.prepend(st); } // the line that says how many are unread and how many are listed, as the Inbox's list does (#20018)
             const foot = spec.foot?.(); if (foot) body.append(foot);

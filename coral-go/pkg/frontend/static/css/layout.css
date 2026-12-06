@@ -813,6 +813,7 @@ body.hub-no-machine [data-on-click="launch-show"], body.hub-no-machine .sidebar-
 }
 .group-table-head { display: flex; align-items: center; gap: var(--space-md); margin-bottom: var(--space-xl); min-height: 36px; } /* one fixed row on every tab, with a header button or without: the title does not move between tabs (UI/UX #7588 item 8) */
 @media (pointer: coarse), (max-width: 767px) { .group-table-head { min-height: var(--control-touch-height, 44px); } }
+@media (min-width: 768px) and (not (pointer: coarse)) { .group-table-head:first-child { box-sizing: content-box; min-height: 37px; padding-top: 4px; } } /* the page's first title where every page's is (task #24554): the Inbox toolbar's 4 px and its 37 px title line, so Docs' title is not 5 px higher */
 .group-table-head h2 { margin: 0; font-size: var(--fs-2xl); font-weight: var(--fw-title); line-height: var(--lh-label); color: var(--text-primary); } /* a group's table is titled at the page-title size, with its count (#7443) */
 #group-table-title:focus { outline: none; } /* it takes the focus by script when a group opens: a mouse click on a group header shows no box, a keyboard start does (QA Reviewer 2's #7577 note) */
 #group-table-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-sm, 2px); }
@@ -828,6 +829,8 @@ body.hub-no-machine [data-on-click="launch-show"], body.hub-no-machine .sidebar-
 .empty-state-line, .goals-note.empty-state-line, .welcome p.empty-state-line { margin: 0; font-size: var(--fs-lg); font-weight: var(--fw-regular); line-height: var(--lh-body); color: var(--text-secondary); } /* the line is the secondary colour: an empty message is never as loud as the rows on the other screens */
 .empty-state-hint, .welcome p.empty-state-hint { margin: 0; font-size: var(--fs-base); font-weight: var(--fw-regular); line-height: var(--lh-ui); color: var(--text-muted); }
 .empty-state-action { margin-top: var(--space-sm); }
+/* The card form of the one empty state (task #24555): a list that has nothing in it at all says so in Needs you's card (needs_rows_compact.css, #19833): a bordered raised box, an icon tile over a strong line and its hint, centred.
+ * A list that is loading, or that a search or a filter emptied, keeps the plain line. The icon is --empty-ico, picked by data-empty-icon. */
 .empty-state-line > .empty-state-hint { display: block; margin-top: var(--space-xs); } /* the artifacts page's line is one element: its hint is a block under it at the family's gap */
 .start-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--space-md); align-self: stretch; margin-top: var(--space-sm); max-width: 44rem; }
 .start-card { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-xs); text-align: left; font: inherit; color: var(--text-primary); background: var(--bg-secondary); border: var(--card-border); border-radius: var(--card-radius); padding: var(--card-pad); cursor: pointer; }

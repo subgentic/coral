@@ -54,11 +54,11 @@ export async function linkedSection(task, ctx) {
     const files = [...stored];
     const sentForReview = new Set((review?.artifacts || []).map(a => String(a.uri || ''))); // a stored file sent with the review says so on its one row
     for (const a of stored) { seen.add(String(a.uri || '')); rows.push({ key: `a:${Item.itemKey(a)}`, kind: 'File', type: Item.typeText(a), icon: fileIcon(a.media_type), title: Item.readableName(a), agent: Item.uploaderText(a) || a.produced_by, at: timeOf(a.updated_at || a.created_at), file: a,
-        status: '', word: /for review/i.test((a.tags || []).join(' ')) || sentForReview.has(String(a.uri || '')) ? 'For review' : '', open: tr => openFile(a, project, files, tr) }); }
+        status: '', word: /for review/i.test((a.tags || []).join(' ')) || sentForReview.has(String(a.uri || '')) ? 'To review' : '', open: tr => openFile(a, project, files, tr) }); }
     const evidence = [...(wf.artifacts || []).filter(a => !HEX.test(String(a.uri || ''))).map(a => [a, timeOf(task.completed_at || task.updated_at)]), ...(review?.artifacts || []).map(a => [a, timeOf(review.submitted_at)])]; // a stored file on the result is the team's Artifacts list's to show (it lists a file shared by two tasks under the newest, as the row's file count does); one sent with a review is shown here as before
     for (const [a, at] of evidence) { const uri = String(a.uri || ''), name = String(a.name || uri || 'Result'), who = review?.submitted_by || task.assigned_to || '';
         if (uri && seen.has(uri)) continue; if (uri) seen.add(uri);
-        if (HEX.test(uri)) { const f = { name, uri, media_type: a.media_type, task_id: task.id }; files.push(f); rows.push({ key: `a:${uri}`, kind: 'File', type: Item.typeText(f), icon: fileIcon(a.media_type), title: name, agent: who, at, file: f, word: review?.artifacts?.includes(a) ? 'For review' : '', open: tr => openFile(f, project, files, tr) }); }
+        if (HEX.test(uri)) { const f = { name, uri, media_type: a.media_type, task_id: task.id }; files.push(f); rows.push({ key: `a:${uri}`, kind: 'File', type: Item.typeText(f), icon: fileIcon(a.media_type), title: name, agent: who, at, file: f, word: review?.artifacts?.includes(a) ? 'To review' : '', open: tr => openFile(f, project, files, tr) }); }
         else if (WEB.test(uri)) rows.push({ key: `l:${uri}`, kind: 'Link', icon: 'code', title: name, agent: who, at, open: () => window.open(uri, '_blank', 'noopener,noreferrer') });
         else if (a.content) rows.push({ key: `r:${name}:${rows.length}`, kind: 'Result', icon: 'message', title: name, agent: who, at, open: () => showText(name, String(a.content)) }); }
     if (!rows.length) return null;

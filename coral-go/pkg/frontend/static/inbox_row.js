@@ -196,7 +196,7 @@ const cellOf = (n, col, role = 'cell') => { if (role === 'cell' && n.matches('bu
 function rowSize() { return !isPhoneLayout() && document.documentElement.getAttribute('data-row-size') === 'compact' ? 'compact' : 'normal'; }
 const NEW_COLUMN = { key: 'new', label: '', width: '44px' }; // Compact: an unread row's dot and 'New' get their own narrow column before Status, so every status chip starts at one x (task #24523); its header is empty: the blue dot and word name themselves
 const MODE_COLUMNS = [{ key: 'name', width: 'minmax(0, 1fr)' }, NEW_COLUMN, { key: 'status', width: '114px' }, { key: 'team', width: '104px' }, { key: 'agent', width: '28px' }, { key: 'updated', width: '62px' }];
-const modeColumns = mode => { const columns = mode?.columns || MODE_COLUMNS, i = columns.findIndex(c => c.key === 'status'); if (mode?.adapter && i >= 0 && !columns.some(c => c.key === 'new')) columns.splice(i, 0, NEW_COLUMN); return columns; }; // an adapter list with a Status column (Needs you) gets the New column, in place, so its header, template and rows read the same list; a list that draws its own rows keeps its approved set (Goals' seven, task #24396)
+const modeColumns = mode => { const columns = mode?.columns || MODE_COLUMNS, i = columns.findIndex(c => c.key === 'status'); if (mode?.newColumn && i >= 0 && !columns.some(c => c.key === 'new')) columns.splice(i, 0, NEW_COLUMN); return columns; }; // a list that asks for it (Needs you: withRowModes newColumn, the only list whose rows are New; task #24609) gets the New column, in place, so its header, template and rows read the same list; a list that draws its own rows keeps its approved set (Goals' seven, task #24396)
 function modeField(node, key, columns, own = true) {
     if (!node) return;
     const i = columns.findIndex(c => c.key === key);
@@ -269,6 +269,7 @@ export function rowOf(m, x = {}) {
     const stat = m.status || (m.unread ? { text: 'New', tone: 'blue' } : null); // an unread row says 'New' in the status slot when it has no status of its own (task #22510)
     let status = stat ? parts.statusChip(stat.text, stat.tone) : null;
     if (m.unread && m.status && m.status.text !== 'New') { const pair = document.createDocumentFragment(); pair.append(parts.statusChip('New', 'blue'), status); status = pair; } // every unread row says New on its right, beside its status when it has one (task #22510: the Operator's decision, no rail, tint or bold)
+    if (stat?.text === 'New' || m.unread) { const fresh = make('span', 'chip ir-tone-blue ir-new ir-title-new'); fresh.setAttribute('aria-hidden', 'true'); (title.querySelector(':scope > .ir-ver') || nm).after(fresh); } // Normal on a desktop: New drawn right after the title text (task #24562). CSS draws its word, so the title's text stays the row's title; the status slot's New stays the one a screen reader says (CSS shows one of the two)
     const time = m.time ? (m.time.label != null ? parts.labelNode(m.time.label) : parts.timeNode(m.time.at, m.time.style)) : null;
     const actions = (m.actions?.length || m.more?.length || (lite && (m.star || (m.open && !m.fold)))) ? parts.hoverBar(m.actions || [], m.more || [], act, { zone: table ? 185 : 186, phone: lite }) : null;
     let fold = null;

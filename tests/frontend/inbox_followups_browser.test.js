@@ -65,9 +65,10 @@ const AGENTS = (waiting) => waiting ? [
                     assert.deepEqual(r, { ph: 'Search', name }, group);
                 }
             });
-            if (!mobile) await step('opening a group by its header starts at the page search box', async () => {
+            if (!mobile) await step('opening a group by its header does not start in the search box', async () => {
                 await ev(`document.querySelector('${pane} .view-list-item[data-key="tasks"]').click(); true`); await settle(400);
-                assert.equal((await active()).id, 'inbox-tk-search', "the page's own search box has the focus (#8603: the first control of the toolbar), not the heading");
+                // was: assert.equal(active().id, 'inbox-tk-search', "the page's own search box has the focus (#8603)"); now the first row or the heading (task #24555, Operator: no auto-focus on desktop list screens, as Needs you)
+                assert.notEqual((await active()).id, 'inbox-tk-search', 'the search box does not take the focus on arrival');
             });
             const click = async (what, sel) => { const ok = await ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return false; e.click(); return true; })()`); assert.ok(ok, `${what}: no ${sel}`); };
             const escape = () => ev(`(document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); true`);

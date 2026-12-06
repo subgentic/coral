@@ -55,7 +55,7 @@ const TEAM = `walk-three-${Date.now() % 100000}`;
   check(await ev(`(()=>{const strip=document.getElementById('team-tabs'),last=document.getElementById('team-tab-linked'),r=last.getBoundingClientRect(),s=strip.getBoundingClientRect();return r.right<=s.right+1&&strip.scrollWidth<=strip.clientWidth+1&&!strip.dataset.more;})()`),'1280: last tab fits without a scroll arrow');
   await ev(`(()=>{window.__walkArchived=true; T.state.liveSessions=T.state.liveSessions.map(a=>({...a,team_archived:true,working_directory:'/Users/example/Projects/harbor-lights'})); __LIVE=__LIVE.map(a=>({...a,team_archived:true})); __walk.nav.go({view:'team',id:'${TEAM}',inbox:true,sub:'goals'});return true;})()`);
   await ev(`__walk.nav.go({view:'team',id:'${TEAM}',inbox:true,sub:'agents'});true`);
-  await waitFor(`document.querySelector('#team-panel-agents .goals-chip')`, 'archived team Agents filter', 8000);
+  await waitFor(`document.querySelector('#team-panel-agents .filter-menu') /* the State menu, task #24554 */`, 'archived team Agents filter', 8000);
   await waitFor(`document.querySelector('#team-panel-agents .workers-cap')`, 'saved workers help loads', 8000);
   await settle(350);
   for (const width of [1280,390]) for (const theme of ['dark','light']) {

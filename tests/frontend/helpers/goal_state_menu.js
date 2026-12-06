@@ -1,10 +1,8 @@
-// Exercise the visible State menu rather than the former tabs/select. It is in the Filters panel (task #22888; it was View's, task #22678): the panel is opened first, as a person would.
+// Exercise the visible State menu rather than the former tabs/select: the row's one State menu (task #24554; it was in the Filters panel, task #22888). A suite that opened Filters still can.
 module.exports.pickGoalState = async (ev, waitFor, key) => {
-    const opened = await ev(`(()=>{const v=document.querySelector('.inbox-folder-toolbar .list-bar-toggle');if(v&&v.getAttribute('aria-expanded')!=='true'){v.click();return true}return false})()`);
-    await ev(`document.querySelector('.gl-state-menu>button').click();true`);
-    await waitFor(`document.querySelector('.gl-state-menu [role=menu]:not([hidden])')`, 'State menu opens');
-    await ev(`(()=>{const label=${JSON.stringify(key==='all'?'All':key[0].toUpperCase()+key.slice(1))};[...document.querySelectorAll('.gl-state-menu [role=menuitemcheckbox]')].find(b=>b.textContent.startsWith(label+' ')).click();return true})()`);
-    if (opened) await ev(`(()=>{const v=document.querySelector('.inbox-folder-toolbar .list-bar-toggle');if(v&&v.getAttribute('aria-expanded')==='true')v.click();return true})()`); // shut again: a suite that measures the bar sees it as it was
+    // The shown menu, opened again if the list was drawn anew under it (the goals arrive after the toolbar: the first press can open a menu that is then replaced).
+    await waitFor(`(()=>{const w=[...document.querySelectorAll('.inbox-folder-toolbar .gc-states.filter-menu')].find(e=>e.getClientRects().length);if(!w)return false;const m=w.querySelector('[role=menu]');if(!m.hidden)return true;if(!w.dataset.pressed||Date.now()-Number(w.dataset.pressed)>500){w.dataset.pressed=String(Date.now());w.querySelector('.filter-menu-btn').click();}return false})()`, 'State menu opens');
+    await ev(`(()=>{const w=[...document.querySelectorAll('.inbox-folder-toolbar .gc-states.filter-menu')].find(e=>e.getClientRects().length);[...w.querySelectorAll('[role=menuitemcheckbox]')].find(b=>b.dataset.filter===${JSON.stringify(key)}).click();return true})()`);
 };
 // The toolbar's View menu (task #22888): Nested or Flat tasks, picked through Filters when the compact toolbar places it there.
 module.exports.pickGoalView = async (ev, waitFor, view) => {

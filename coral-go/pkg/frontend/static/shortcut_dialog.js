@@ -20,7 +20,7 @@ const keyChips = (keys, mac = onMac()) => {
 
 /** The dialog's body: a heading and a list for each group, a row being the keys (<dt>, one <kbd> chip a key) beside what they do (<dd>). */
 function buildShortcuts(mac = onMac()) {
-    const frag = document.createDocumentFragment(), rows = [...shortcutList(mac), ['J or K', 'Next or previous Inbox item (while a review is open)', 'Navigation'], ...(tabKeysOn() ? [[`${mac ? 'Cmd' : 'Ctrl'}+1-9`, 'Open the top tabs, in the order they show', 'Navigation']] : [])]; // #21852: named here, in the lazy dialog, so the start bundle does not grow; Cmd+1-9 only where they work (the app, task #23249)
+    const frag = document.createDocumentFragment(), rows = [...shortcutList(mac), ['J or K', 'Next or previous Inbox item (while a review is open)', 'Navigation'], [`${mac ? 'Cmd' : 'Ctrl'}+Shift+Up or Down`, 'Your previous or next message in a chat (task #24560; from an empty message box too)', 'Chat'], ...(tabKeysOn() ? [[`${mac ? 'Cmd' : 'Ctrl'}+1-9`, 'Open the top tabs, in the order they show', 'Navigation']] : [])]; // #21852: named here, in the lazy dialog, so the start bundle does not grow; Cmd+1-9 only where they work (the app, task #23249)
     for (const group of SHORTCUT_GROUPS) {
         const sec = el('section', 'kbd-group'), h = el('h4', 'group-head', group), dl = el('dl', 'kbd-list');
         for (const [keys, what, g] of rows) {

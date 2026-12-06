@@ -37,7 +37,8 @@ const BASE = require('./test_base').BASE;
     const vis = sel => `(() => { const e = document.querySelector(${JSON.stringify(sel)}); return !!e && !e.hidden && e.getClientRects().length > 0; })()`;
     const names = () => ev(`[...document.querySelectorAll('#group-table-view button.dt-primary')].map(b => b.textContent.trim())`);
     const pathname = () => ev(`location.pathname`);
-    const pick = pattern => ev(`[...document.querySelectorAll('#group-table-view .team-tb-pills .goals-chip')].find(b => ${pattern}.test(b.textContent.trim())).click(); true`);
+    const { pickFilterJs, filterStateJs } = require('./helpers/filter_menu'); // the state filter is the one Name: value menu (task #24554)
+    const pick = async pattern => ev(pickFilterJs((await ev(filterStateJs('#group-table-view'))).choices.find(c => pattern.test(c.label)).key, '#group-table-view'));
     const setField = (id, value) => ev(`(() => { const s = document.getElementById(${JSON.stringify(id)}); s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/row_preference').COMPACT }); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Page.addScriptToEvaluateOnNewDocument({ source: STUB });
@@ -74,7 +75,7 @@ const BASE = require('./test_base').BASE;
             assert.equal(act.name, 'New job', `${at}the create action is named whole: ${JSON.stringify(act)}`);
             assert.ok(act.text, `${at}at a wide screen it has its words: ${JSON.stringify(act)}`);
             }
-            if (!mobile) assert.deepEqual(await ev(`[...document.querySelectorAll('#group-table-view .team-tb-pills .goals-chip')].map(b => b.textContent.trim().replace(/\\s+/g, ' '))`), ['All 3', 'Active 2', 'Turned off 1'], `${at}the pills have the table's counts`);
+            assert.deepEqual((await ev(filterStateJs('#group-table-view'))).choices.map(c => `${c.label} ${c.count}`), ['All 3', 'Active 2', 'Turned off 1'], `${at}the state menu has the table's counts`);
 
             // the Filters panel
             await ev(`document.querySelector('#group-table-view .list-bar-toggle').click(); true`); await settle(200);

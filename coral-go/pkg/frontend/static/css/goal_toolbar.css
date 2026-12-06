@@ -3,7 +3,7 @@
 #group-table-view[data-group='hub-inbox:goals'] .gc-toolbar .list-bar-search-row { flex-wrap:nowrap; gap:var(--toolbar-gap); padding-block:6px; }
 #group-table-view[data-group='hub-inbox:goals'] .gc-toolbar .inbox-folder-head { flex:none; max-width:none; }
 #group-table-view[data-group='hub-inbox:goals'] .gc-toolbar .session-group-count { display:inline; }
-.gc-toolbar .gc-states { display:flex; gap:6px; min-width:0; overflow-x:auto; scrollbar-width:none; }
+.gc-toolbar .gc-states { flex:0 1 auto; min-width:0; } /* the State menu button (filter_menu.js, task #24554): it gives way first, its value cut with an ellipsis, so Filters stays on the screen at large text */
 .gc-toolbar .gc-states .group-chip { flex:none; white-space:nowrap; }
 .gc-toolbar .list-bar-menu > .list-bar-search-wrap { grid-column:1 / -1; width:100%; }
 #group-table-view[data-group='hub-inbox:goals'] .gc-toolbar .list-bar-toggle { margin-left:auto; order:0; }
@@ -11,7 +11,6 @@
 @media(max-width:767px) {
  #group-table-view[data-group='hub-inbox:goals'] .gc-toolbar .list-bar-search-row { gap:var(--toolbar-gap); }
  #group-table-view[data-group='hub-inbox:goals'] .gc-toolbar .inbox-folder-head { flex:none; width:auto; }
- .gc-toolbar .gc-states { flex:1; }
 }
 @media(min-width:768px) { #group-table-view#group-table-view#group-table-view[data-group='hub-inbox:goals'] > .gc-toolbar { padding:0; } } /* a phone keeps the shared Inbox bar's padding: its row and list start where every view's do (task #22925) */
 #group-table-view#group-table-view#group-table-view[data-group='hub-inbox:goals'] .gc-toolbar .list-bar-search-row.gt-toolbar { flex-wrap:nowrap; margin:0; }

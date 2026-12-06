@@ -69,6 +69,7 @@
    control styling rather than an unstyled select touching its label. */
 .dt-row-modes.dt-mode-normal > .dt-sortbar { flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px var(--table-pad-x); border-bottom: 1px solid var(--table-outer); font-size: var(--table-secondary-size); color: var(--table-secondary-color); }
 .dt-row-modes.dt-mode-normal > .dt-sortbar :is(select,.btn) { min-height: var(--table-touch); min-width: 0; max-width: 100%; margin: 0; padding: var(--table-control-pad-y) var(--table-control-pad-x); border: var(--table-track-border-w) solid var(--table-control-border); border-radius: var(--table-control-radius); background: var(--table-control-bg); color: var(--table-primary-color); font: inherit; }
+@media (min-width: 768px) and (not (pointer: coarse)) { .dt-row-modes.dt-mode-normal > .dt-sortbar :is(select,.btn) { min-height: var(--toolbar-control-h, 32px); } } /* a desktop's Sort by and Ascending are the size of the list's other controls (the search, the filter pills, New job), not a 44 px touch box (task #24555) */
 .dt-row-modes .ir-native-status .chip.ir-tone-neutral { color: var(--text-primary); background: var(--bg-tertiary); }
 .dt-row-modes:not(.dt-mode-normal) .chip { white-space: nowrap; }
 

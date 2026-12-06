@@ -215,7 +215,7 @@ function drawChips(host) {
         id: 'team-agents-search', label: 'Search agents', placeholder: 'Search agents', value: model.search,
         onSearch: text => { model.search = text; draw(); },
         pills: { label: 'Show agents that are', current: model.filter, items: chips.strip, more: chips.more,
-            onPick: key => { model.filter = isPhoneLayout() && key === 'working' && model.filter === key ? 'all' : key; draw(); const chip = root.querySelector(`.goals-chip[data-filter="${key}"]`); (chip?.offsetParent ? chip : root.querySelector('select.team-tb-select'))?.focus({ preventScroll: true }); say(`Showing ${visibleAgents().length} agent${visibleAgents().length === 1 ? '' : 's'}`); } },
+            onPick: key => { model.filter = isPhoneLayout() && key === 'working' && model.filter === key ? 'all' : key; draw(); root.querySelector('.team-tb-filter > button')?.focus({ preventScroll: true }); say(`Showing ${visibleAgents().length} agent${visibleAgents().length === 1 ? '' : 's'}`); } },
     }));
     const moreSelect = host.querySelector('.team-tb-more');
     if (moreSelect) {

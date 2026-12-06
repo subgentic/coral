@@ -1,5 +1,5 @@
 const { withRowModes } = await importOnce('./list_row_modes.js');
-const modeRows = withRowModes(['name','status','team','agent','updated','fold']);
+const modeRows = withRowModes(['name','status','team','agent','updated','fold'], { newColumn: true }); // Compact: New in its own column (task #24523); only Needs you's rows are New, so only it gives New a column (task #24609: an empty 44 px track widened team Tasks' State)
 /* #22094: the approved Needs you list. Existing owners supply every action;
  * this view only groups, lays out and selects the rows already read by Inbox. Its rows are the shared row (inbox_row.js, goal #347, task #22404). */
 import { el } from './dom_el.js';

@@ -1364,6 +1364,16 @@
     .phone-bar .phone-bar-search, #mobile-agent-list .phone-bar-search-row { grid-column: 1 / -1; grid-row: 2; width: 100%; min-width: 0; box-sizing: border-box; margin: 4px 0 0; }
     .phone-bar .phone-bar-search { min-height: 44px; padding: 8px 12px; border: 1px solid var(--control-border); border-radius: var(--radius-lg); background: var(--bg-primary); color: var(--text-primary); font: inherit; }
     .nav-more-menu.nav-drawer .nav-drawer-folder.is-current { font-weight: var(--fw-strong, 600); box-shadow: inset 3px 0 0 var(--accent); background: var(--bg-hover, var(--bg-secondary)); } /* the open folder (#13596) */
+    /* #24552: the phone bar already mirrors these searches. Keep the page's
+       filters and Docs' group controls, without a second field underneath. */
+    body[data-nav-tab="automations"] #group-table-view .list-bar-search-wrap,
+    .sidebar-pane[data-pane="docs"] .sidebar-search { display: none; }
+    /* Operator correction: keep the folder heading, More and Filters on one
+       phone header row; the mirrored search no longer needs a second row. */
+    body[data-nav-tab="automations"] #group-table-view .page-header::before { display: none; }
+    body[data-nav-tab="automations"] #group-table-view .page-header > .inbox-folder-head { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip-path: none; white-space: normal; }
+    body[data-nav-tab="automations"] #group-table-view .list-bar-search-row,
+    .sidebar-pane[data-pane="docs"] .sidebar-header { justify-content: flex-end; }
     .list-bar-search-wrap.phone-searched { display: none; } /* the pill is this page's search field (#13591) */
     .list-bar-search-row:has(> .phone-searched) { justify-content: flex-end; } /* the Filters icon keeps the right end of the row, where it sat beside the box */
     .phone-inbox-bar .phone-bar-search { padding-inline: 3px; }

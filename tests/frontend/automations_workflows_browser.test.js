@@ -45,7 +45,8 @@ const STUB = `(() => { const real = window.fetch; const J = b => Promise.resolve
     const rect = sel => ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e || !e.getClientRects().length) return null; const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); })()`);
     const names = () => ev(`[...document.querySelectorAll('#group-table-view tbody tr[data-key] .dt-primary')].map(b => b.textContent.trim())`);
     const pathname = () => ev(`location.pathname`);
-    const pill = pattern => ev(`[...document.querySelectorAll('#group-table-view .team-tb-pills .goals-chip')].find(b => ${pattern}.test(b.textContent.trim())).click(); true`);
+    const { pickFilterJs, filterStateJs } = require('./helpers/filter_menu'); // the state filter is the one Name: value menu (task #24554)
+    const pill = async pattern => ev(pickFilterJs((await ev(filterStateJs('#group-table-view'))).choices.find(c => pattern.test(c.label)).key, '#group-table-view'));
     const SCALE = '[11, 12, 13, 14, 16, 17, 20]';
     const ON_SCALE = `(root, sizes) => { const want = getComputedStyle(document.body).fontFamily, out = [];
         for (const e of root.querySelectorAll('*')) { if (!e.getClientRects().length || e.matches('.material-icons, .sr-only, pre, code, svg, svg *') || e.closest('pre, code')) continue;
@@ -73,7 +74,7 @@ const STUB = `(() => { const real = window.fetch; const J = b => Promise.resolve
             assert.equal(await ev(`document.querySelectorAll('#group-table-view tbody .dt-action').length`), 0, at + 'no state-changing button in a row: Run is on the workflow\'s page (UI/UX #8863)');
             assert.equal(await ev(`document.querySelector('#group-table-view .list-bar-search').getAttribute('aria-label')`), 'Search workflows', at + 'the search is named for the folder');
             assert.deepEqual(await ev(`[...document.querySelectorAll('#group-table-view .team-tb-action .btn')].map(b => b.textContent.replace('smart_toy', '').trim())`), ['Build with agent', 'New workflow'], at + 'Build with agent and New workflow are the create actions');
-            if (!mobile) assert.deepEqual(await ev(`[...document.querySelectorAll('#group-table-view .team-tb-pills .goals-chip')].map(b => b.textContent.trim().replace(/\\s+/g, ' '))`), ['All 3', 'Active 2', 'Turned off 1'], at + 'the pills have the table\'s counts');
+            assert.deepEqual((await ev(filterStateJs('#group-table-view'))).choices.map(c => `${c.label} ${c.count}`), ['All 3', 'Active 2', 'Turned off 1'], at + 'the state menu has the table\'s counts');
             assert.equal(await ev(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`), true, at + 'no sideways scroll');
             assert.deepEqual(await ev(`(${ON_SCALE})(document.getElementById('group-table-view'), ${SCALE})`), [], at + 'every text of the table is on the scale');
             await themed('automations-workflows-table', w);

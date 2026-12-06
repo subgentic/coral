@@ -6,7 +6,10 @@ import { loadStyles } from './lazy_styles.js';
 import { isPhoneLayout, PHONE_QUERY } from './phone_layout.js';
 await loadStyles('data_table_modes.css');
 const views = new Set(), models = new WeakMap();
-const normal = () => isPhoneLayout() || document.documentElement.dataset.rowSize !== 'compact';
+// Temporary until Normal is reviewed for these screens (#24558). Remove this
+// list to return them to the saved Row size; the preference itself never changes.
+const compactScreens = new Set(['skills', 'queue', 'automations']);
+const normal = () => isPhoneLayout() || (!compactScreens.has(document.body.dataset.navTab) && document.documentElement.dataset.rowSize !== 'compact');
 function sync(box) {
     const m = models.get(box); if (!m) return;
     const on = normal(); if (m.normal === on) return; m.normal = on;
@@ -17,8 +20,11 @@ function syncAll() {
     for (const ref of views) { const box = ref.deref(); if (!box) views.delete(ref); else sync(box); }
 }
 new MutationObserver(syncAll).observe(document.documentElement, { attributes: true, attributeFilter: ['data-row-size'] });
+new MutationObserver(syncAll).observe(document.body, { attributes: true, attributeFilter: ['data-nav-tab'] });
 window.matchMedia(PHONE_QUERY).addEventListener('change', syncAll);
 window.addEventListener('coral:row-size', syncAll);
+/** A status word's pill tone, the same on a desktop row and a phone's state chip. A word that asks the person to act ('To approve', 'To review') is Needs you's blue pill (task #24555). */
+const toneOf = word => /^to (approve|review)\b/i.test(word) ? 'blue' : /blocked|waiting|connecting|warning/i.test(word) ? 'amber' : /fail|denied|rejected|error/i.test(word) ? 'red' : /review|approval/i.test(word) ? 'purple' : /active|progress|running|holding/i.test(word) ? 'blue' : /approved|success|passed|online/i.test(word) ? 'green' : 'neutral';
 export function mount(box, { columns, kind, layout }) {
     // Agent dock tasks already own a one-line renderer; these modes are for list pages.
     // Its caller marks the rows synchronously before this lazy mount runs.
@@ -34,7 +40,7 @@ export function mount(box, { columns, kind, layout }) {
             row.classList.add('ir-native-row');
             const text = row.querySelector('.dt-mail-text');
             if (text && row.dataset.rowState && !text.querySelector('.ir-native-mail-state')) {
-                const state = parts.statusChip(row.dataset.rowState, 'neutral'); state.classList.add('ir-native-mail-state'); text.append(state);
+                const state = parts.statusChip(row.dataset.rowState, toneOf(row.dataset.rowState)); state.classList.add('ir-native-mail-state'); text.append(state);
             }
             const word = row.querySelector(`[data-key="${status?.key}"]`)?.textContent.trim() || '';
             const state = ({ 'In progress': 'in_progress', 'In review': 'review_pending', Blocked: 'blocked', Done: 'completed', Queued: 'pending' })[word] || 'pending';
@@ -47,7 +53,7 @@ export function mount(box, { columns, kind, layout }) {
                 cell.classList.toggle('ir-native-actions', action);
                 cell.classList.toggle('ir-native-meta', !action && key !== primary?.key && key !== status?.key && key !== time?.key);
                 if (key === status?.key && word) {
-                    const tone = /blocked|waiting|connecting|warning/i.test(word) ? 'amber' : /fail|denied|rejected|error/i.test(word) ? 'red' : /review|approval/i.test(word) ? 'purple' : /active|progress|running|holding/i.test(word) ? 'blue' : /approved|success|passed|online/i.test(word) ? 'green' : 'neutral';
+                    const tone = toneOf(word);
                     let chip = cell.querySelector('.dt-state, .dt-chip, .status-mark') || cell.firstElementChild;
                     if (!chip) { chip = parts.statusChip(word, tone); cell.replaceChildren(chip); }
                     if (!chip.matches('button,a,input,select')) {

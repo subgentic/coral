@@ -14,6 +14,7 @@ import { SKILL_FOLDERS } from './routes.js';
 const { latestSkillRows, skillVersions } = await importOnce('./skill_versions.js');
 const { machineChoices, machineLabel, machineOnline, machineInventoryPending } = await importOnce('./analytics_machine.js'); // the Computer picker, as the Queue has it (#19627)
 const DT = await importOnce('./data_table.js');
+const FM = await importOnce('./filter_menu.js'); // the one filter control (task #24554)
 const PH = await importOnce('./page_header.js'); // the shared page header: title and count, the Primary at the far right (#15838, guidelines 4.2)
 const I = await importOnce('./analytics_info.js'); // the page's intro behind an (i) after its title, as Analytics has it (task #24527)
 const VL = await importOnce('./view_list.js'); // the folders in the sidebar (and a phone's strip), as Automations and the Inbox have them (#12997)
@@ -24,8 +25,8 @@ const { el } = DT;
 export const INTRO = ['Skills are reusable instructions that help an agent do a particular job, such as reviewing code or writing release notes. A skill an agent publishes waits here until you approve it; one you import is approved at once.',
     'Ask an agent to write a skill for a task you repeat, or download one from a source you trust. Import its .zip or SKILL.md file here, read it, then choose Use in a team.'];
 I.addInfo('Skills', INTRO);
-const STATUS = { pending: ['Pending approval', 'goal-state-task-active'], approved: ['Approved', ''], rejected: ['Rejected', 'team-state-bad'] }; // the tones the other lists pass to chip()
-const FILTERS = [['', 'All'], ['pending', 'Pending approval'], ['approved', 'Approved'], ['rejected', 'Rejected']];
+const STATUS = { pending: ['To approve', ''], approved: ['Approved', ''], rejected: ['Rejected', 'team-state-bad'] }; // the tones the other lists pass to chip(); a skill waiting for the person says 'To approve', as Needs you says it (task #24555)
+const FILTERS = [['', 'All'], ['pending', 'To approve'], ['approved', 'Approved'], ['rejected', 'Rejected']];
 const tableState = DT.tableState();
 let rows = [], everyRow = [], folder = '', query = '', showStatus = '', loadError = '', open = null /* { id, data, error, busy, acked, fileShown, opened: Set of the files shown } */;
 
@@ -136,17 +137,10 @@ function drawList() {
     const head = el('div', 'list-bar-search-row gt-toolbar toolbar');
     const title = el('h2', '', 'Skills'); title.id = 'skills-title'; title.tabIndex = -1;
     const count = el('span', 'session-group-count', String(shown.length)); count.setAttribute('aria-label', `${shown.length} ${shown.length === 1 ? 'skill' : 'skills'}`);
-    const sel = el('select', 'field field-dense team-tb-select'); sel.setAttribute('aria-label', 'Show'); // the shared field look: padding, radius, the page font (#12990); 44 px on a phone or touch
-    for (const [v, label] of FILTERS) { const o = el('option', '', label); o.value = v; sel.append(o); }
-    sel.value = showStatus;
-    sel.addEventListener('change', async () => { showStatus = sel.value; await loadList(); draw(); });
-    const picker = cloud() && computers().length > 1 ? el('select', 'field field-dense team-tb-select') : null; // which linked computer's skills
-    if (picker) {
-        picker.setAttribute('aria-label', 'Computer');
-        for (const id of computers()) { const o = el('option', '', machineLabel(id) + (machineOnline(id) ? '' : ' (offline)')); o.value = id; picker.append(o); }
-        picker.value = computer();
-        picker.addEventListener('change', async () => { chosenComputer = picker.value; open = null; await loadList(); draw(); });
-    }
+    // the one filter control of the list pages (task #24554, filter_menu.js): "Show: All", not a native select
+    const sel = FM.filterMenu('skills-show', { name: 'Show', items: FILTERS.map(([key, label]) => ({ key, label })), current: showStatus, onPick: async key => { showStatus = key; await loadList(); draw(); }, wrapClass: 'skills-show' });
+    const picker = cloud() && computers().length > 1 ? FM.filterMenu('skills-computer', { name: 'Computer', items: computers().map(id => ({ key: id, label: machineLabel(id) + (machineOnline(id) ? '' : ' (offline)') })), current: computer(), // which linked computer's skills
+        onPick: async id => { chosenComputer = id; open = null; await loadList(); draw(); }, wrapClass: 'skills-computer' }) : null;
     const input = el('input'); input.type = 'file'; input.accept = '.zip,.md,.markdown,application/zip,text/markdown'; input.hidden = true;
     input.addEventListener('change', () => { const f = input.files && input.files[0]; input.value = ''; if (f) importFile(f, false, false); });
     const importBtn = button('btn btn-primary team-tb-action', 'Import', () => input.click());
