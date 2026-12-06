@@ -270,15 +270,10 @@ function placeNotices() {
         placeNotices._wired = true; window.addEventListener("resize", placeNotices);
         if (typeof ResizeObserver === 'function') { const observer = placeNotices._ro = new ResizeObserver(placeNotices); if (bar) observer.observe(bar); if (banner) observer.observe(banner); }
     }
-    // The lazy robot/header module can add the phone action row after a toast's
-    // first measurement (#24660). Follow its actual height without delaying the toast.
-    if (placeNotices._ro && placeNotices._watchedHeader !== head) {
-        if (placeNotices._watchedHeader) placeNotices._ro.unobserve(placeNotices._watchedHeader);
-        placeNotices._watchedHeader = head;
-        if (head) placeNotices._ro.observe(head);
-    }
-    // the launch notice comes after the first paint and changes size when it is opened: the column follows it (observed once per element)
-    if (launchNotice && placeNotices._ro && placeNotices._watchedNotice !== launchNotice) { placeNotices._watchedNotice = launchNotice; placeNotices._ro.observe(launchNotice); }
+    // Header actions and the launch notice can arrive after the first toast (#24660).
+    // observe() is idempotent for the same node/options; no duplicate observations.
+    for (const e of [head, launchNotice]) if (e) placeNotices._ro?.observe(e);
+
 }
 
 /** A notification toast (an agent needs input, a workflow notice) sits in the one column with the short toasts, not fixed at the top right over the agent's name and menu (#10194): the column is placed under the headers on a phone and above the composer on a desktop, so it never covers Send. */
