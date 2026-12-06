@@ -9,6 +9,12 @@
 .workers-name, .workers-sub { display: block; }
 .workers-name { display: block; font-weight: var(--fw-strong); color: var(--text-primary); }
 .workers-sub { display: block; font-weight: var(--fw-regular); color: var(--text-secondary); font-size: var(--fs-base); }
+/* Compact rows (the Operator's Rows mock, task #24185: one 38 px line with columns): the name and its role and purpose share the line, the purpose cut first; Normal keeps them stacked. */
+.workers-card .dt-row-modes:not(.dt-mode-normal) .dt-primary:has(> .workers-name) { display: inline-flex; vertical-align: middle; align-items: baseline; gap: var(--space-sm); min-width: 0; white-space: nowrap; }
+.workers-card .dt-row-modes:not(.dt-mode-normal) :is(.workers-name, .workers-sub) { display: inline; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.workers-card .dt-row-modes:not(.dt-mode-normal) .workers-name { flex: none; max-width: 60%; }
+.workers-card .dt-row-modes:not(.dt-mode-normal) { --table-row-h: 38px; } /* the card's 49 px (#21467) is its Normal row; Compact is the shared line */
+@media (min-width: 768px) and (not (pointer: coarse)) { .workers-card .dt-row-modes:not(.dt-mode-normal) .workers-more { display: inline-flex; vertical-align: middle; } .workers-card .dt-row-modes:not(.dt-mode-normal) .workers-more > .btn { min-height: 30px; height: 30px; } } /* its row menu fits the 38 px line (3 px above and below, the 1 px rule under it) */
 .workers-cost-none { color: var(--text-secondary); }
 .workers-tick { color: var(--text-secondary); font-weight: var(--fw-strong); }
 .workers-more { position: relative; display: inline-block; }
