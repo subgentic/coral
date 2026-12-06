@@ -5,6 +5,7 @@ import { setHidden } from './dom_write.js';
 import { importOnce } from './import_once.js';
 const cache = new Map();
 const requests = new WeakMap();
+const cliPending = new Map(), cliViews = new Map();
 
 function start(element) {
     requests.get(element)?.abort();
@@ -74,7 +75,7 @@ export async function checkAgentCLI(type, element, {force = false, command = '',
     server = normServer(server);
     const cacheKey = server === 'local' ? type : `${server}|${type}`;
     const controller = start(element);
-    if (type === 'terminal') { element.style.display = 'none'; return; }
+    if (type === 'terminal') { element.style.display = 'none'; blocksLaunch(element, false); return; }
     const recheck = () => checkAgentCLI(type, element, {force:true,command,url,note,server});
     const show = data => {
         document.dispatchEvent(new CustomEvent('cli-checked', { detail: { type, found: data.found === true, refused: typeof data.refused === 'string' && data.refused ? String(data.install_note || '') : '' } })); // the agent tiles follow it (launch_agent_pick.js, #10161)
@@ -92,24 +93,34 @@ export async function checkAgentCLI(type, element, {force = false, command = '',
         blocksLaunch(element, true);
         renderCLI(element, `${type} CLI was not found.`, recheck, {command:data.install_command || command, url:data.install_url || url, note:data.install_note || note, pathType: type});
     };
+    // A check belongs to the server/provider, not to the DOM node a form may replace.
+    // Keep current views subscribed; a forced check supersedes older responses for this key.
+    const views = cliViews.get(cacheKey) || new Map(); cliViews.set(cacheKey, views);
+    const visit = fn => { for (const [el, view] of views) { if (!current(el, view.controller)) views.delete(el); else fn(view); } };
+    const pending = () => { renderCLI(element, `Checking ${type} CLI…`, recheck, {pending:true}); if (force || cliPending.get(cacheKey)?.force || element.dataset.blocksLaunch === '1') blocksLaunch(element, true); };
+    const failed = error => { renderCLI(element, error instanceof SyntaxError ? `Could not check ${type} CLI: invalid response.` : error.message || `Could not check ${type} CLI.`, recheck); blocksLaunch(element, false); }; // an unavailable check is not evidence of a missing CLI; launch access has its own refusal
+    views.set(element, { controller, show, pending, failed }); visit(() => {});
     if (force) cache.delete(cacheKey);
     const cached = cache.get(cacheKey);
-    if (!force && cached && Date.now() - cached.at < 30000) { show(cached.data); return; }
-    renderCLI(element, `Checking ${type} CLI…`, recheck, {pending:true});
-    try {
-        const response = await serverFetch(server, `/api/system/cli-check?type=${encodeURIComponent(type)}${force ? '&source=cli_recheck' : ''}`, {signal:controller.signal,cache:force?'no-store':'default'});
-        // Through the Coral Hub the check is a Launch-tier request (it runs the CLI's --version on that computer).
-        if (response.status === 403) throw new Error('Needs Launch access on this computer.');
-        if (!response.ok) throw new Error(`Could not check ${type} CLI (HTTP ${response.status}).`);
-        const data = await response.json();
-        if (!data || typeof data.found !== 'boolean' || (data.agent_type && data.agent_type !== type)) throw new Error(`Could not check ${type} CLI: unexpected response.`);
-        if (data.status !== undefined && (!['available','missing','probe_failed','timeout'].includes(data.status) || (data.status === 'missing') === data.found)) throw new Error(`Could not check ${type} CLI: inconsistent response.`);
-        if (!current(element,controller)) return;
-        cache.set(cacheKey,{at:Date.now(),data}); show(data);
-    } catch (error) {
-        if (!current(element,controller) || error.name === 'AbortError') return;
-        renderCLI(element, error instanceof SyntaxError ? `Could not check ${type} CLI: invalid response.` : error.message || `Could not check ${type} CLI.`, recheck);
-    }
+    if (!force && !cliPending.has(cacheKey) && cached && Date.now() - cached.at < 30000) { show(cached.data); return; }
+    if (!force && cliPending.has(cacheKey)) { pending(); return cliPending.get(cacheKey).promise; }
+    const run = { force }; cliPending.set(cacheKey, run);
+    visit(view => view.pending());
+    run.promise = (async () => {
+        try {
+            const response = await serverFetch(server, `/api/system/cli-check?type=${encodeURIComponent(type)}${force ? '&source=cli_recheck' : ''}`, {cache:force?'no-store':'default'});
+            if (response.status === 403) throw new Error('Needs Launch access on this computer.');
+            if (!response.ok) throw new Error(`Could not check ${type} CLI (HTTP ${response.status}).`);
+            const data = await response.json();
+            if (!data || typeof data.found !== 'boolean' || (data.agent_type && data.agent_type !== type)) throw new Error(`Could not check ${type} CLI: unexpected response.`);
+            if (data.status !== undefined && (!['available','missing','probe_failed','timeout'].includes(data.status) || (data.status === 'missing') === data.found)) throw new Error(`Could not check ${type} CLI: inconsistent response.`);
+            if (cliPending.get(cacheKey) !== run) return;
+            cache.set(cacheKey,{at:Date.now(),data}); cliPending.delete(cacheKey); visit(view => view.show(data));
+        } catch (error) {
+            if (cliPending.get(cacheKey) === run) visit(view => view.failed(error));
+        } finally { if (cliPending.get(cacheKey) === run) cliPending.delete(cacheKey); }
+    })();
+    return run.promise;
 }
 
 /** First run: tmux missing is said once in the launch form, with the one command for this OS and a Check again; Launch stays off with it as the reason (#6046).
