@@ -38,15 +38,17 @@ const IDLE_MS = 35000;
         await new Promise(r => setTimeout(r, IDLE_MS)); // sleep-ok: the old timers have to run out for the burst to tell the two ways apart
         log = [];
         const sent = await ev(`(async () => {
-            const ws = await import((window.__coralStatic || '/static/') + 'websocket.js');
+            const ws = await import((window.__coralStatic || '/static/') + 'websocket.js'), { state } = await import((window.__coralStatic || '/static/') + 'state.js');
+            const all = state.inboxRev; if (!all || !('asks' in all)) return -1; // the feed's first frame carried every list's signature
             const now = Date.now();
             for (let i = 0; i < 30; i++) {
-                ws.handleCoralMessage({ type: 'coral_diff', changed: [{ name: 'coal-agent', session_id: 'coal-agent', agent_type: 'claude', server: 'local', status: 'working', display_name: 'burst ' + i }], inbox_rev: { asks: 'burst-' + now + '-' + i } }); // a row that changes, as a working agent's does
+                ws.handleCoralMessage({ type: 'coral_diff', changed: [{ name: 'coal-agent', session_id: 'coal-agent', agent_type: 'claude', server: 'local', status: 'working', display_name: 'burst ' + i }], inbox_rev: { ...all, asks: 'burst-' + now + '-' + i } }); // a row that changes, as a working agent's does; every kind, as the server sends them, only the questions' moved
                 await new Promise(r => setTimeout(r, 25));
             }
             const took = Date.now() - now; ws.handleCoralMessage({ type: 'coral_diff', removed: ['coal-agent'] }); return took; })()`);
         await new Promise(r => setTimeout(r, 3500)); // sleep-ok: the one look after the burst (1 s) and its reads land; any read set off by a frame of the burst would be inside this
         const burst = log.slice(); log = null;
+        check(sent >= 0, 'the live feed carries the Inbox signatures', { sent });
         const counts = byKind(burst);
         console.log(`[INFO] 30 live updates in ${sent} ms, the questions' signature moving: ${JSON.stringify(counts)}\n  ` + burst.map(r => `${r.t - burst[0]?.t || 0} ms ${r.path}`).join('\n  '));
         check((counts.asks || 0) === 1, 'the questions are read once for the whole burst', counts);
