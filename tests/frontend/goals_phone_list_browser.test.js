@@ -59,7 +59,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
                 continue;
             }
         }
-        for (const [w, mobile] of [[390, true], [430, true], [1280, false]]) {
+        for (const [w, mobile] of [[320, true], [390, true], [430, true], [1280, false]]) {
             const at = `${w} px: `;
             await Emulation.setDeviceMetricsOverride({ width: w, height: 844, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             await Page.navigate({ url: BASE + '/team/' + B + '/goals' }); await Page.loadEventFired(); await install(); await coralReady(ev);

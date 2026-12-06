@@ -45,7 +45,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
                 for (const r of rows) {
                     assert.ok(r.title && r.when, at + 'title and when are on the row: ' + JSON.stringify(r));
                     assert.ok(Math.abs(r.title.mid - r.when.mid) < 8, at + 'they share one line: ' + JSON.stringify(r));
-                    if (mode === 'compact') assert.equal(r.h, 38 + r.divider, at + 'Compact keeps 38px plus the divider between rows (none after the last)');
+                    if (mode === 'compact') assert.equal(r.h, 38, at + 'Compact keeps the 38px line, its divider inside it (the Rows mock of task #24185 draws .crow 38 px with a 1 px rule, border-box; task #24695 made the cell fit it)');
                     else { assert.ok(r.h >= 72, at + 'Normal keeps its 72px minimum'); if (mobile) assert.ok(r.stacked, at + 'Normal stacks the chat title below the sender'); else assert.ok(r.agent && Math.abs(r.agent.mid - r.title.mid) < 14 && r.agent.x > r.title.x, at + 'Normal puts the agent and team at the top right, on the title line (the Operator, 12-05)'); } assert.equal(r.snippet, false, at + 'no first message on the row'); assert.equal(r.ran, false, at + 'no Ran on the row'); assert.equal(r.folded, false, at + 'the table does not fold'); assert.ok(r.scrolls <= 1, at + 'no sideways scroll');
                     if (folder === 'chats') assert.equal(r.agentShown, width === 1280, at + (width === 1280 ? 'the agent is a column' : 'the phone drops the agent column'));
                 }
