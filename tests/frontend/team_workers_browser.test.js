@@ -36,7 +36,7 @@ const BASE = require('./test_base').BASE;
         await waitFor(`!!document.querySelector('#wk-host .workers-card')`, 'the workers panel', 15000);
         await settle(250);
     };
-    const rows = () => ev(`Array.from(document.querySelectorAll('#wk-host .workers-card tbody tr')).map(tr => ({ name: tr.querySelector('.workers-name')?.textContent, sub: tr.querySelector('.workers-sub')?.textContent, text: tr.textContent }))`);
+    const rows = () => ev(`Array.from(document.querySelectorAll('#wk-host .workers-card tbody tr')).map(tr => ({ name: tr.querySelector('.workers-name')?.textContent, sub: tr.querySelector('.dt-subtitle')?.textContent, text: tr.textContent }))`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/row_preference').COMPACT }); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); // the row height is pinned in Compact, one line as task #24504 did for the other table suites; Normal (the default since the native row modes, 950679cc6e) stacks a row
         for (const theme of ['dark', 'light']) {
@@ -90,7 +90,7 @@ const BASE = require('./test_base').BASE;
             await settle(300);
             check(`${theme}: Edit opens with the name and purpose filled`, (await ev(`document.getElementById('launch-agent-name-input').value`)) === 'Reviewer' && (await ev(`document.getElementById('launch-worker-purpose').value`)) === 'reviews, no edits');
             await ev(`(() => { const p = document.getElementById('launch-worker-purpose'); p.value = 'read only'; p.dispatchEvent(new Event('input', { bubbles: true })); document.getElementById('launch-agent-go').click(); return true; })()`);
-            await waitFor(`Array.from(document.querySelectorAll('#wk-host .workers-card tbody tr')).some(tr => /read only/.test(tr.querySelector('.workers-sub')?.textContent || ''))`, 'the edited purpose', 15000);
+            await waitFor(`Array.from(document.querySelectorAll('#wk-host .workers-card tbody tr')).some(tr => /read only/.test(tr.querySelector('.dt-subtitle')?.textContent || ''))`, 'the edited purpose', 15000);
             const puts = await ev(`window.__wk.calls.filter(c => c.m === 'PUT')`);
             check(`${theme}: an edit is one PUT to the same name that changes the purpose (no second row)`, puts.length === 1 && puts[0].name === 'Reviewer' && puts[0].body.purpose === 'read only' && (await rows()).filter(x => x.name === 'Reviewer').length === 1);
 

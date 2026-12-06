@@ -59,7 +59,7 @@ function table() {
         label: `Workers, ${S.workers.length}`, rows: S.workers, rowKey: w => w.name, state: tableState,
         open: (w) => openEditor(w),
         columns: [
-            { key: 'name', label: 'Worker', primary: true, width: 'grow', line: 1, cell: w => { const b = DT.primaryButton('', ''); b.append(el('b', 'workers-name', w.name), el('small', 'workers-sub', subLine(w))); b.setAttribute('aria-label', `Edit ${w.name}`); return b; } },
+            { key: 'name', label: 'Worker', primary: true, width: 'grow', line: 1, cell: w => { const b = DT.primaryButton('', ''); b.append(el('b', 'workers-name', w.name)); b.setAttribute('aria-label', `Edit ${w.name}`); return b; }, subtitle: w => subLine(w) }, // the role and purpose are the row's subtitle: its second line in Normal, left out of Compact's one line (the Rows mock, task #24185)
             { key: 'runs', label: 'Runs as', width: '8rem', line: 2, dropAt: 36, cell: w => w.runs_as || w.agent_type },
             { key: 'cost', label: 'Start-up cost', width: '10rem', line: 2, dropAt: 36, cell: w => startCost(w) },
             { key: 'actions', label: 'Actions', hideLabel: true, width: '3rem', line: 2, cell: w => rowMenu(w) },

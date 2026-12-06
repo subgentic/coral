@@ -3,7 +3,7 @@
 .dt-row-modes .ir-native-title > .ir-kind { display: inline-flex; width: 20px; margin-right: 8px; vertical-align: middle; flex: none; }
 .dt-row-modes .ir-native-title .dt-primary { transition-property: color, background-color, border-color, box-shadow; }
 .dt-row-modes:not(.dt-mode-normal) .ir-native-title > :is(.dt-primary, .dt-title-cell, .dt-name-example) { display: inline-flex; width: calc(100% - 28px); max-width: calc(100% - 28px); vertical-align: middle; }
-.dt-row-modes:not(.dt-mode-normal) .dt-row > td { height: 38px; box-sizing: border-box; padding-block: 3px; }
+.dt-row-modes:not(.dt-mode-normal) .dt-row > td { height: 38px; box-sizing: border-box; padding-block: 2px; } /* 2 px: a desktop control (32 px) and the 1 px rule fit the Rows mock's 38 px line (task #24695; at 3 px a row with one was 39) */
 .dt-row-modes.dt-mode-normal:not(.dt-mail-on) { overflow-x: clip; }
 .dt-row-modes.dt-mode-normal:not(.dt-mail-on) .dt-table,
 .dt-row-modes.dt-mode-normal:not(.dt-mail-on) tbody { display: block; width: 100% !important; min-width: 0 !important; }
