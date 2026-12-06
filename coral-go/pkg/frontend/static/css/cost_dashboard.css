@@ -450,14 +450,17 @@
 .modal-content label.cost-export-choice input[type="radio"] { flex: none; width: auto; margin: 0; }
 .cost-export-note { margin: 0 0 12px; font-size: var(--fs-sm); color: var(--text-secondary); }
 
-/* The Waste card is read after the page is drawn: its place is kept so the sections below do not jump when it arrives (task #24324). */
-#cost-waste:empty { min-height: 161px; }
-
-/* The Overview's late sections keep their place until their read answers, so the data arriving does not push the page down under the reader (task #24339). Measured on a held read at 1280:
- * Limit waits 0 -> 260, Cumulative spend 196 -> 273, Cost by team 20 -> its chart (323; 379 on a phone). */
-#cost-limit-waits:empty { min-height: 161px; }
-#cost-series-overview:empty { display: block; min-height: 282px; } /* a chart of three teams and its legend, measured */
-@media (max-width: 600px) { #cost-limit-waits:empty { min-height: 182px; } #cost-waste:empty { min-height: 214px; } #cost-series-overview:empty { min-height: 306px; } } /* on a phone the lines stack: these are taller */
+/* The Overview's cards keep one height from the first paint to the last read (task #24616; before it, the late reads of tasks #24324/#24339 grew the page 3.7k px at 1280 and 12k px at 390 on a busy
+ * Coral): Cost by team, Limit waits and Waste are one fixed height, and what can be long inside them (the legend, the per-agent tables) scrolls in the card; a card header keeps the room of the switch
+ * (Running total, Each hour) that arrives with the data. In rem with a floor, so larger text scrolls in the card rather than being cut. */
+.cost-overview-row > .cost-section > .an-ch { min-height: calc(var(--toolbar-control-h) + 2px); }
+#cost-team-section, #cost-limit-waits-section, #cost-waste-section { height: max(460px, 28.75rem); }
+#cost-series-overview, #cost-limit-waits, #cost-waste { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; margin: 0; }
+#cost-series-overview > .viz-ov { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
+#cost-series-overview > .viz-ov > .viz-chart { flex: none; }
+#cost-limit-waits > .lw-card, #cost-waste > .lw-card { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
+#cost-limit-waits > .lw-card > :last-child, #cost-waste > .lw-card > :last-child { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+@media (max-width: 767px), (pointer: coarse) { .cost-overview-row > .cost-section > .an-ch { min-height: 46px; } } /* the switch's buttons are 44 px on a phone */
 /* The page header grew 44 px when the first read answered: the left block took the width of "Change against ..." and the live indicator, and the controls wrapped to a second row. The left block now takes the room the
  * controls leave and its range line wraps inside it, with a second line kept for what arrives (the shift the live walk #24333 saw at 1280, task #24339). */
 @media (min-width: 601px) { .cost-header-left { flex: 1 1 12rem; min-width: 0; } .cost-range-line { min-height: 2lh; align-content: flex-start; } }
@@ -545,7 +548,7 @@
 }
 /* Inside a card the Overview's two charts have no box of their own, and Cost by team's legend is one line of name and figure, as the mock draws them (task #24410) */
 .an-card .cost-chart-container { border: 0; padding: 0; background: none; box-shadow: none; border-radius: 0; min-height: 220px; }
-#cost-series-overview .viz-legend { display: flex; flex-wrap: wrap; gap: 0 14px; margin-top: 6px; }
+#cost-series-overview .viz-legend { display: flex; flex-wrap: wrap; gap: 0 14px; margin-top: 6px; flex: 0 1 auto; min-height: 0; overflow-y: auto; align-content: flex-start; }
 #cost-series-overview .viz-legend-btn { width: auto; gap: 6px; padding-left: 4px; padding-right: 4px; font-size: var(--fs-sm); }
 #cost-series-overview .viz-legend-name { flex: 0 1 auto; }
 #cost-series-overview .viz-legend-value { color: var(--text-primary); font-weight: var(--fw-title); }
