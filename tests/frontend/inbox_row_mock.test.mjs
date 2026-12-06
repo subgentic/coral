@@ -1,5 +1,5 @@
 // The shared Inbox row's mock details (task #22472, Gemini's MUSTs): a row's controls are named by m.name (else the title), the progress strip's N/M is bold with the fill in the goal's tone,
-// the Done when strip has a bold label, and every sortable header has an arrow (muted when idle). jsdom, no browser: node inbox_row_mock.test.mjs.
+// every sortable header has an arrow (muted when idle). jsdom, no browser: node inbox_row_mock.test.mjs.
 import assert from 'node:assert';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -10,7 +10,7 @@ const dir = path.resolve(here, '../../coral-go/pkg/frontend/static');
 const dom = new JSDOM('<!doctype html><body></body>', { url: 'http://127.0.0.1:8420/' });
 for (const k of ['window', 'document', 'navigator', 'HTMLElement', 'HTMLInputElement', 'Element', 'Node', 'CustomEvent', 'localStorage', 'sessionStorage', 'getComputedStyle', 'CSS', 'location', 'history']) if (dom.window[k] !== undefined) Object.defineProperty(globalThis, k, { value: dom.window[k], configurable: true, writable: true });
 const R = await import(pathToFileURL(path.join(dir, 'inbox_row.js')).href);
-const { rowOf, rowList, inboxRow, swapRows, modelOf, setFold, groupBody, goalBrief, rowHeader, fitActions, rowTime, taskState, parts } = R;
+const { rowOf, rowList, inboxRow, swapRows, modelOf, setFold, groupBody, rowHeader, fitActions, rowTime, taskState, parts } = R;
 
 const stamp = new Date().toISOString();
 // two rows that start alike: m.name tells their controls apart, the row's own title stays
@@ -26,11 +26,6 @@ const stamp = new Date().toISOString();
     const p = parts.progress(3, 5, 'blue');
     assert.equal(p.textContent, '3/5 tasks done'); assert.equal(p.querySelector('b').textContent, '3/5'); assert.ok(p.classList.contains('ir-prog-blue')); assert.equal(p.style.getPropertyValue('--ir-p'), '60%');
     assert.ok(!parts.progress(1, 2).className.includes('ir-prog-'), 'no tone: the default fill');
-}
-// the Done when strip: a bold label, the words after it
-{
-    const b = goalBrief('the checks are green', 1);
-    assert.equal(b.textContent, 'Done when: the checks are green'); assert.equal(b.querySelector('strong').textContent, 'Done when:'); assert.equal(b.style.getPropertyValue('--ir-depth'), '1');
 }
 // sortable headers: an idle one shows the muted two-way arrow, the sorted one its direction, a plain one no button
 {
@@ -99,4 +94,4 @@ const stamp = new Date().toISOString();
     const m = { kind: 'item', title: 'Draft', open: { run() {} }, more: [{ label: 'Delete', danger: true, run() {} }, { label: 'Dismiss', run() {} }] };
     for (const phone of [false, true]) assert.deepEqual(R.menuItems(m, { phone }).map(a => a.label), ['Open', 'Dismiss', 'Delete']);
 }
-console.log('PASS inbox row mock details: m.name for the controls, bold N/M and a toned bar, the Done when label, sort arrows');
+console.log('PASS inbox row mock details: m.name for the controls, bold N/M and a toned bar, sort arrows');

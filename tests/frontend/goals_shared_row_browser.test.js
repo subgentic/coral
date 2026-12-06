@@ -63,7 +63,7 @@ const TEXT_BOUNDS = `(scope => [...document.querySelectorAll(scope + ' .ir-row .
             await assertGoalColumns(ev, T, w);
             assert.ok(await ev(`document.querySelectorAll('${T} .ir-task').length>=4 && document.querySelectorAll('${T} .gl-subject').length>=3`), `${at}all tasks, questions and files remain represented`);
             assert.equal(await ev(`document.querySelectorAll('${T} .ir-group .ir-team').length`),0, `${at}children inherit their goal's team`);
-            assert.ok(await ev(`[...document.querySelectorAll('${T} .ir-group:not([hidden]) > .ir-brief')].every(b=>/^Done when: /.test(b.textContent))`),`${at}Done when is the first child strip`);
+            assert.equal(await ev(`document.querySelectorAll('${T} .ir-brief').length`), 0, `${at}no Done when strip under an open goal: the head's second line holds it (task #24613)`);
             assert.ok(await ev(`[...document.querySelectorAll('${T} .ir-item .ir-ver')].some(v=>v.textContent==='version 1')`),`${at}file versions survive`);
             const head = `${T} .goal-decision-head`;
             await ev(`document.querySelector('${head}').click();true`);

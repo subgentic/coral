@@ -299,8 +299,6 @@ function choicesOf(c) {
 /** The model a row was built from. */
 export function modelOf(row) { return models.get(row)?.m; }
 
-/** The "Done when:" strip under an open goal. */
-export function goalBrief(text, depth = 1) { const b = make('div', 'ir-brief'); b.append(make('strong', '', 'Done when:'), ` ${txt(text)}`); b.style.setProperty('--ir-depth', String(depth)); return b; }
 /** The container a goal head folds (role=group, rowgroup with o.table); label: the goal's words. */
 export function groupBody(id, open, label = '', o = {}) { const g = make('div', 'ir-group'); g.id = id; g.setAttribute('role', o.table ? 'rowgroup' : 'group'); if (label) g.setAttribute('aria-label', label); g.hidden = !open; return g; }
 /** Fold or unfold a goal head: aria-expanded, its button's words, the group's hidden. No redraw. */
