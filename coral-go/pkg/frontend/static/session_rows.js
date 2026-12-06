@@ -1,7 +1,6 @@
-import { loadedModule } from './import_once.js';
+import { loadedModule, importOnce } from './import_once.js';
 /* Moved out of render.js as it was (#3795): no behaviour change. */
 import { getDotClass, resolveSessionIdentity, sessionGoalText, sessionStateInfo, sessionUnreadCount } from './session_state.js';
-import { _saveSessionOrder } from './list_order.js';
 import { MORE_DOTS_SVG, escapeHtml, escapeAttr, agentNameColor } from './utils.js';
 import { keepMenuItem } from './codex_mode.js';
 import { autoAcceptChip, autoAcceptMenuItem } from './auto_accept.js';
@@ -299,7 +298,7 @@ export function _renderSessionItem(s, groupName, isCompact, collapsed, teamDefau
         data-group="${escapeAttr(groupName)}"
         ${clickHandler}>
         <span class="drag-grip" title="Drag to reorder">&#x2630;</span>
-        <div class="session-info">
+        <div class="session-info">${phoneCards()?.cardHtml(s, identity, groupName) || ''}
             <div class="session-name-row">
                 <span class="session-dot ${dotClass} ${markClass}${ctxHigh ? ' ctx-high' : ''}" role="img" aria-label="${escapeAttr(markWord)}" title="${escapeAttr(markWord)}"></span>
                 <span class="session-label list-row-title${nameTail ? ' session-label-split' : ''}"><span class="session-label-name${s.agent_type === 'terminal' ? ' is-terminal' : ''}"${agentNameColor(s) ? ` style="--agent-name-color:${agentNameColor(s)}"` : ''}>${nameTail ? `<span class="sln-head">${escapeHtml(nameHead)}</span><span class="sln-tail">${escapeHtml(nameTail)}</span>` : escapeHtml(displayLabel)}</span>${nameTail ? `<span class="session-label-tags">${reminderTag}${typeTag}${dirChip}</span>` : `${reminderTag}${typeTag}${dirChip}`}</span>${autoAcceptChip(s)}${terminalGoneChip(s)}${hooksMissingChip(s)}${piHooksChip(s)}
@@ -391,6 +390,8 @@ export function isRowLineShown(part) {
 export function setRowLineShown(part, on) {
     try { browserLocal.set(ROW_LINE_KEY(part), on ? 'true' : 'false'); } catch { /* per-viewer only */ }
 }
+/** A phone's cards (task #24652): at 600 px and narrower a row's info starts with an avatar and a preview from phone_cards.js, loaded the first time (the list is drawn again then); wider rows carry none. */
+const phoneCards = () => matchMedia('(max-width: 600px)').matches ? loadedModule('./phone_cards.js') || void importOnce('./phone_cards.js').then(redrawLiveList) : null; // null (not false) off a phone: the caller's ?. stops only on null or undefined
 const _shortAgo = sec => (sec === null || sec === undefined ? '' : sec < 60 ? 'now' : sec < 3600 ? `${Math.floor(sec / 60)}m` : sec < 86400 ? `${Math.floor(sec / 3600)}h` : `${Math.floor(sec / 86400)}d`);
 
 /** The Show model line: "Opus 4.1 · High" (#11063, the operator): the model, then the level on record (the newest turn's, else the one it was started with: the chat bar's rule), or the model alone when none is. */
@@ -505,46 +506,8 @@ export function _attachDragListeners(list, roots = [list]) {
             e.preventDefault();
             e.stopPropagation();
             item.classList.remove("drag-over");
-            if (!_draggedSid || _draggedSid === item.dataset.sessionId) return;
-
-            const group = item.dataset.group;
-            const draggedEl = list.querySelector(`[data-session-id="${_draggedSid}"]`);
-            if (!draggedEl || draggedEl.dataset.group !== group) return;
-
-            // Gather current order of session_ids in this group
-            const groupItems = [...list.querySelectorAll(".session-group-item")].filter(el => el.dataset.group === group);
-            const ids = groupItems.map(el => el.dataset.sessionId);
-
-            // Remove dragged from its position and insert before drop target
-            const fromIdx = ids.indexOf(_draggedSid);
-            const toIdx = ids.indexOf(item.dataset.sessionId);
-            if (fromIdx === -1 || toIdx === -1) return;
-
-            ids.splice(fromIdx, 1);
-            ids.splice(toIdx, 0, _draggedSid);
-
-            // Save all session IDs in current DOM order (preserves other groups)
-            const allItems = [...list.querySelectorAll(".session-group-item")];
-            const allIds = allItems.map(el => el.dataset.sessionId);
-            // Replace the current group's IDs with the reordered ones
-            const groupSet = new Set(ids);
-            const merged = [];
-            let groupInserted = false;
-            for (const sid of allIds) {
-                if (groupSet.has(sid)) {
-                    if (!groupInserted) {
-                        merged.push(...ids);
-                        groupInserted = true;
-                    }
-                } else {
-                    merged.push(sid);
-                }
-            }
-            if (!groupInserted) merged.push(...ids);
-
-            // Save and re-render
-            _saveSessionOrder(merged);
-            redrawLiveList();
+            const sid = _draggedSid; // dragend clears it before the reorder module answers
+            if (sid && sid !== item.dataset.sessionId) importOnce('./list_drop.js').then(m => m.dropRow(list, item, sid)); // the reorder is lazy (task #24652: the phone cards' hook paid for with these bytes)
         });
     }
 }

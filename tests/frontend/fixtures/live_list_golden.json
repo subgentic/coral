@@ -46,40 +46,40 @@
    "length": 64857
   },
   "phone: folder first": {
-   "sha256": "43e996cde2e16154bc81cd4a0b728d0f0c87dca36769d1f021c62a37b1bb8949",
-   "length": 86068
+   "sha256": "aef6ab43498fcce6e8291db1b0eab722653ce2e82d57b786532a432682783ebc",
+   "length": 87499
   },
   "phone: team first, sleeping and archived open": {
-   "sha256": "137aaebdef6a6a21363e35680e8ab2d75f8c90c76eda2bdbbcb7e175001aaaf2",
-   "length": 64857
+   "sha256": "d081dd40a165c949b5fa3317a8e68a1cef8426150571ea2f17b07ebaf927b5e2",
+   "length": 66288
   },
   "phone: team first, a team and a folder collapsed": {
-   "sha256": "08613dbdbb0106b57ca56b0b92c292e08d1b6aeb60e96085d588a53b73d0236d",
-   "length": 63048
+   "sha256": "84eff8e9bcb5769d0c931c55775a99bc3895eccfbb59d68527cb21b6aead5bfa",
+   "length": 64336
   },
   "phone: folder first, a folder collapsed": {
-   "sha256": "982e220005a855c09569a7e8c0406157bc677d9da90c6ad1b35ce6e9020e5946",
-   "length": 84186
+   "sha256": "d4874091ae72c6c1dbdfdbdbffdca4d988b99df02b0763a95f3f9d612e215837",
+   "length": 85474
   },
   "phone: hub, servers shown": {
-   "sha256": "496bf96283a4ffc27692afd4ea492b06a55dd437e119033f82ee113a5a8f7a6b",
-   "length": 93424
+   "sha256": "61b8624b54bb59df19feaf16a0a1152fe4f6be2e7e0707ebf43c2d6be22d95c5",
+   "length": 95287
   },
   "phone: hub, grouped by server": {
-   "sha256": "98b1b732eddb8ffe18c4a375696182c17da07af34e33bccd58fdaa15daddc915",
-   "length": 109321
+   "sha256": "76068b54b36d318f53e1ca8c6c72adf6cf1ef55a0e881e41fa0c96d284bc2c52",
+   "length": 111184
   },
   "phone: hub, grouped by server, folder first": {
-   "sha256": "13da86808336bfa8b4c2cdd75505a1f8e67adf9d03dd272785d50e5c559ff569",
-   "length": 127535
+   "sha256": "7b8a02d340c1961a40e6d48ac5b588493855009311330503997a5649f9fbe319",
+   "length": 129398
   },
   "phone: a search": {
-   "sha256": "8651ea17faae17d7196a1131a64d4c649e9485603e167f5e9c4121ca53b541ab",
-   "length": 28066
+   "sha256": "d22c56d8a0ae0e6a43481effc43a8d5fd1779cf75acdf67f8fa241ca43cc7494",
+   "length": 28781
   },
   "phone: a search with no match": {
-   "sha256": "ed4b3393cade13d3bf6fde1a0463da1f6d47ff6b99bcca4c6f7092aeb71bbb79",
-   "length": 28125
+   "sha256": "cc41a049ead16b56756d62a966f298f10a22bc60cc731b611068deff1a6a98a0",
+   "length": 28840
   }
  },
  "samples": {

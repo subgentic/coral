@@ -2,7 +2,7 @@
 // ("Opus 4.6 high"), neither readable. Task #23917 lets the name's line wrap so a chip goes under the name, but session.css fixes .session-name-row at
 // height: 1rem, so the wrapped chip hung out of its line onto the model line below. A census of the agent rows' lines: for each row (a held message with a
 // model and a task line, a long held name, a queued task, a usage limit, an ended agent, a plain one), with Show model and Show task on, no two of its text
-// boxes intersect and every one stays inside the row; at sidebar 200, 240, 260, 275, 290 and its default width in a 1280 window and on a 390 phone, at 100% and 175% text.
+// boxes intersect and every one stays inside the row; at sidebar 200, 240, 260, 275, 290 and its default width in a 1280 window and on a 700 px touch screen (a phone draws cards, task #24652), at 100% and 175% text.
 // Drives Chrome over CDP through agent_view_harness.js; WebKit is not driven here (no Coral.app or webview from an agent shell).
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
@@ -42,13 +42,13 @@ const { framesJs } = require('./helpers/wait');
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Page.addScriptToEvaluateOnNewDocument({ source: `try { localStorage.setItem('coral-show-model', 'true'); localStorage.setItem('coral-show-task', 'true'); localStorage.setItem('coral-group-team', 'true'); localStorage.setItem('coral-group-task', 'false'); localStorage.setItem('coral-teams-show-all', 'true'); } catch (e) {}` });
-        const SETS = [['200', 1280, false], ['240', 1280, false], ['260', 1280, false], ['275', 1280, false], ['290', 1280, false], ['', 1280, false], ['', 390, true]];
+        const SETS = [['200', 1280, false], ['240', 1280, false], ['260', 1280, false], ['275', 1280, false], ['290', 1280, false], ['', 1280, false], ['', 700, true]]; /* touch rows at 700 px: at 600 px and narrower the phone draws cards (task #24652; phone_agents_cards checks them) */
         for (const [sw, w, mobile] of SETS) {
             for (const text of ['100%', '175%']) {
                 const list = mobile ? '#mobile-session-list' : '#live-sessions-list';
-                const at = `${mobile ? '390 phone' : `sidebar ${sw || 'default'} px at 1280`}, text ${text}`;
+                const at = `${mobile ? '700 touch' : `sidebar ${sw || 'default'} px at 1280`}, text ${text}`;
                 await Page.addScriptToEvaluateOnNewDocument({ source: `try { ${sw ? `localStorage.setItem('coral-sidebar-width', '${sw}');` : `localStorage.removeItem('coral-sidebar-width');`} } catch (e) {}` });
-                await Emulation.setDeviceMetricsOverride({ width: w, height: mobile ? 844 : 800, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
+                await Emulation.setDeviceMetricsOverride({ width: w, height: mobile ? 900 : 800, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
                 await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install();
                 await ev(`document.documentElement.style.fontSize = '${text}'; true`);
                 await ev(`(async () => { T.state.atWelcome = false; T.state.selectedTeam = null; T.state.currentSession = { type: 'live', name: 'coral-go', agent_type: 'claude', session_id: 'z1' }; T.state.liveSessions = ${JSON.stringify(ROWS)}; T.render.renderLiveSessions(T.state.liveSessions); return true; })()`); // the sleeping Orchestrator is the selected agent (a sleeping row is drawn when it is the open one)
@@ -75,6 +75,6 @@ const { framesJs } = require('./helpers/wait');
             }
         }
         if (found.length) { console.log(found.map(f => 'FAIL ' + f).join('\n')); throw new Error('agent row lines overlap:\n' + found.join('\n')); }
-        console.log('PASS agent rows: no chip, name, model or task line overlaps another, at sidebar 200, 240, 260, 275, 290, default and a 390 phone, at 100% and 175% text');
+        console.log('PASS agent rows: no chip, name, model or task line overlaps another, at sidebar 200, 240, 260, 275, 290, default and a 700 px touch screen, at 100% and 175% text');
     } finally { await client.close(); }
 })().catch(e => { console.error('FAIL', e.stack || e.message); process.exit(1); });
