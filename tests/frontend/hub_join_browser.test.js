@@ -1,5 +1,7 @@
 // #20937: local human controls, once-only secrets, lower-cap Allow, cancel, safe text,
 // key limits and failures. Browser fetch fixtures never create actual links or keys.
+// The fixtures' requests are not in the server's table, so its links signature does not move: where the suite reads the list again it moves it (task #24634),
+// as a real request, allowed or ended, does.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
@@ -76,12 +78,12 @@ const BASE = require('./test_base').BASE;
             assert.equal(await ev(`window.__joinCalls.filter(c=>c.path.endsWith('/deny')).length`),1);
             if (width===1280 && theme==='dark') {
                 await click('[data-join-request]','Dismiss');
-                await ev(`(async () => {const now=Date.now();window.__requests=['expire','connected'].map(id=>({id,hub:'https://'+id+'.example.net',cap_asked:'view',created_at:new Date(now).toISOString(),expires_at:new Date(now+300000).toISOString(),links:1,max:8}));window.__realClock=Date.now;Date.now=()=>window.__realClock()+21000;const m=await import((window.__coralStatic||'/static/')+'hub_join.js');await m.loadJoinRequests(()=>document.dispatchEvent(new CustomEvent('coral:join-requests-changed')));Date.now=window.__realClock;return true;})()`);
+                await ev(`(async () => {const now=Date.now();window.__requests=['expire','connected'].map(id=>({id,hub:'https://'+id+'.example.net',cap_asked:'view',created_at:new Date(now).toISOString(),expires_at:new Date(now+300000).toISOString(),links:1,max:8}));const { state: st } = await import((window.__coralStatic||'/static/')+'state.js'); if (st.inboxRev && st.onInboxRev) { st.inboxRev = { ...st.inboxRev, links: 'moved-' + Date.now() }; st.onInboxRev(); await new Promise(r => setTimeout(r, 1200)); } window.__realClock=Date.now;Date.now=()=>window.__realClock()+21000;const m=await import((window.__coralStatic||'/static/')+'hub_join.js');await m.loadJoinRequests(()=>document.dispatchEvent(new CustomEvent('coral:join-requests-changed')));Date.now=window.__realClock;return true;})()`); // sleep-ok: the page takes a moved signature after its 1 s wait (task #24634)
                 await click('[data-join-request=expire]','Allow');
                 await waitFor(`document.querySelector('[data-join-request=expire]')?.textContent.includes('Connection code expired')`, 'expired code terminal state',5000);
                 assert.equal(await ev(`document.querySelector('[data-join-request=expire] code')===null`),true,'expired code erased');
                 await click('[data-join-request=connected]','Allow');
-                await ev(`(async () => {window.__joinLinks=[{hub_origin:'https://connected.example.net'}];Date.now=()=>window.__realClock()+42000;const m=await import((window.__coralStatic||'/static/')+'hub_join.js');await m.loadJoinRequests(()=>document.dispatchEvent(new CustomEvent('coral:join-requests-changed')));Date.now=window.__realClock;return true;})()`);
+                await ev(`(async () => {window.__joinLinks=[{hub_origin:'https://connected.example.net'}];const { state: st } = await import((window.__coralStatic||'/static/')+'state.js'); if (st.inboxRev && st.onInboxRev) { st.inboxRev = { ...st.inboxRev, links: 'moved-' + Date.now() }; st.onInboxRev(); await new Promise(r => setTimeout(r, 1200)); } Date.now=()=>window.__realClock()+42000;const m=await import((window.__coralStatic||'/static/')+'hub_join.js');await m.loadJoinRequests(()=>document.dispatchEvent(new CustomEvent('coral:join-requests-changed')));Date.now=window.__realClock;return true;})()`); // sleep-ok: the page takes a moved signature after its 1 s wait (task #24634)
                 await waitFor(`document.querySelector('[data-join-request=connected]')?.textContent.includes('Hub is connected')`, 'connection confirmed by link list',5000);
                 assert.equal(await ev(`document.querySelector('[data-join-request=connected] code')===null`),true,'connected code erased');
             }
