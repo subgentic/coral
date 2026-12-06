@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/subgentic/coral/internal/gitutil"
@@ -48,12 +49,25 @@ type ancEntry struct {
 
 // Ancestry answers landed and release questions with a cache. The zero value is ready; now is the clock (nil: time.Now).
 type Ancestry struct {
-	mu  sync.Mutex
-	now func() time.Time
-	anc map[string]ancEntry
-	rel map[string]ancEntry
-	unr map[string]unreleased
+	mu        sync.Mutex
+	now       func() time.Time
+	anc       map[string]ancEntry
+	rel       map[string]ancEntry
+	unr       map[string]unreleased
+	idx       map[string]*patchIndex
+	idxBuilds atomic.Int32 // how many times an index was read from git (tests)
 }
+
+// patchIndex is the stable patch id of each of the newest patchWindow commits of a ref, read once for the ref's tip and shared by every row of every request until the branch moves: a page of thirty
+// approved changes that were rebased before they landed used to read the same four hundred patches thirty times, ran out of its four seconds and showed every later row as Unknown (#24759).
+type patchIndex struct {
+	done chan struct{} // closed when the read ended
+	ids  map[string]string
+	ok   bool
+}
+
+// patchIndexBudget is the time one read of the index may take, whoever asked: it is not the asking request's, so the read a request had to leave is finished for the next one.
+const patchIndexBudget = 60 * time.Second
 
 type unreleased struct {
 	at  time.Time
@@ -168,7 +182,7 @@ func (a *Ancestry) landedAs(ctx context.Context, root, ref, sha string) (state, 
 		a.put(&a.anc, key, ancEntry{state: Yes, version: sha})
 		return Yes, sha, nil
 	case errors.As(err, &ee) && ee.ExitCode() == 1 && ctx.Err() == nil:
-		landed, as := patchLanded(ctx, root, ref, sha)
+		landed, as := a.patchLanded(ctx, root, ref, sha)
 		if ctx.Err() != nil {
 			e := errors.New("the repository could not be read in time; try again")
 			a.putFail(&a.anc, key, ancEntry{state: Unknown, err: e})
@@ -257,6 +271,22 @@ func LatestRelease(ctx context.Context, root string) (string, error) {
 	return "", nil
 }
 
+// ReleaseTime is when the commit a release tag points at was made (its committer date): the Merges view shows only what was approved after it (#24759). It is the zero time with an error when git cannot say.
+func ReleaseTime(ctx context.Context, root, tag string) (time.Time, error) {
+	if !releaseRe.MatchString(tag) {
+		return time.Time{}, errors.New("not a release tag")
+	}
+	out, err := gitutil.Command(ctx, root, "log", "-1", "--format=%cI", "refs/tags/"+tag+"^{commit}").Output()
+	if err != nil {
+		return time.Time{}, errors.New("git could not read the release tag's date")
+	}
+	t, perr := time.Parse(time.RFC3339, strings.TrimSpace(string(out)))
+	if perr != nil {
+		return time.Time{}, errors.New("git gave no date for the release tag")
+	}
+	return t, nil
+}
+
 // NextVersion is tag with its patch number raised by one ("v2.1.29" -> "v2.1.30"), "" for no tag.
 func NextVersion(tag string) string {
 	m := releaseRe.FindStringSubmatch(tag)
@@ -271,12 +301,13 @@ func NextVersion(tag string) string {
 const (
 	maxPatchRange = 100
 	patchWindow   = 400
+	patchChunk    = 400 // commits whose patches are read by one git call, so one call stays far under maxPatchBytes
 	maxPatchBytes = 32 << 20
 )
 
 // patchLanded says whether every commit of sha that ref lacks has an equal-patch commit on ref (git cherry), which is what a rebase or a cherry-pick leaves; as is the commit of ref that matches sha's own
 // patch, "" when it is not among the newest patchWindow commits. A branch with no commit of its own (nothing to compare), a merge commit's changes or a range too long to compare answers false.
-func patchLanded(ctx context.Context, root, ref, sha string) (landed bool, as string) {
+func (a *Ancestry) patchLanded(ctx context.Context, root, ref, sha string) (landed bool, as string) {
 	count, err := gitutil.Command(ctx, root, "rev-list", "--count", "--no-merges", ref+".."+sha).Output()
 	if n, cerr := strconv.Atoi(strings.TrimSpace(string(count))); err != nil || cerr != nil || n < 1 || n > maxPatchRange {
 		return false, ""
@@ -302,12 +333,82 @@ func patchLanded(ctx context.Context, root, ref, sha string) (landed bool, as st
 	if err != nil {
 		return true, ""
 	}
-	for id, c := range patchIDs(ctx, root, "log", "--no-merges", "-p", "--format=commit %H", "-n", strconv.Itoa(patchWindow), strings.TrimSpace(string(base))+".."+ref) {
-		if _, ok := tip[id]; ok {
+	idx := a.patchIndexOf(ctx, root, ref)
+	if idx == nil {
+		return true, ""
+	}
+	// Only the commits the branch gained after the merge base (the newest patchWindow of them) can be the one that holds the change.
+	after, err := gitutil.Command(ctx, root, "rev-list", "--no-merges", "-n", strconv.Itoa(patchWindow), strings.TrimSpace(string(base))+".."+ref).Output()
+	if err != nil {
+		return true, ""
+	}
+	inRange := map[string]bool{}
+	for _, c := range strings.Fields(string(after)) {
+		inRange[c] = true
+	}
+	for id := range tip {
+		if c, ok := idx.ids[id]; ok && inRange[c] {
 			return true, c
 		}
 	}
 	return true, ""
+}
+
+// patchIndexOf is the patch index of ref's current tip, read once in the background with its own time (patchIndexBudget) and waited for only as long as ctx allows; nil when it could not be had (the caller
+// then answers "landed, commit not found", as it always did for a change outside the window).
+func (a *Ancestry) patchIndexOf(ctx context.Context, root, ref string) *patchIndex {
+	tipOut, err := gitutil.Command(ctx, root, "rev-parse", "--verify", ref+"^{commit}").Output()
+	if err != nil {
+		return nil
+	}
+	key := root + "\x00" + strings.TrimSpace(string(tipOut))
+	a.mu.Lock()
+	idx := a.idx[key]
+	if idx == nil {
+		if a.idx == nil || len(a.idx) > 8 {
+			a.idx = map[string]*patchIndex{} // a branch that moved leaves its old index behind: keep only a few
+		}
+		idx = &patchIndex{done: make(chan struct{})}
+		a.idx[key] = idx
+		a.idxBuilds.Add(1)
+		go func() {
+			defer close(idx.done)
+			bg, cancel := context.WithTimeout(context.WithoutCancel(ctx), patchIndexBudget)
+			defer cancel()
+			tip := strings.TrimSpace(string(tipOut))
+			byID := map[string]string{}
+			for skip := 0; skip < patchWindow && bg.Err() == nil; skip += patchChunk { // newest first, a chunk at a time; a chunk git cannot give is left out
+				ids := patchIDs(bg, root, "log", "--no-merges", "-p", "--format=commit %H", "-n", strconv.Itoa(patchChunk), "--skip", strconv.Itoa(skip), tip)
+				if ids == nil && skip == 0 {
+					return // the newest chunk failed: no index at all, the next request asks again
+				}
+				if len(ids) == 0 {
+					break // the history ended
+				}
+				for id, c := range ids {
+					if _, have := byID[id]; !have { // the newer commit wins a patch that was applied twice
+						byID[id] = c
+					}
+				}
+			}
+			idx.ids, idx.ok = byID, bg.Err() == nil
+		}()
+	}
+	a.mu.Unlock()
+	select {
+	case <-idx.done:
+	case <-ctx.Done():
+		return nil
+	}
+	if !idx.ok {
+		a.mu.Lock()
+		if a.idx[key] == idx {
+			delete(a.idx, key) // a failed read is asked again, not remembered
+		}
+		a.mu.Unlock()
+		return nil
+	}
+	return idx
 }
 
 // patchIDs runs a git log that prints patches and returns commit by stable patch id.

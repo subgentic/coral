@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/stretchr/testify/assert"
@@ -381,4 +382,60 @@ func TestMergesGroupsAPlannedReleaseAndGitWins(t *testing.T) {
 	for _, r := range got.Rows {
 		assert.NotEqual(t, "planned", r.Release.State)
 	}
+}
+
+// A tag commit made at the given committer date (RFC 3339), for a view that hides what was approved before the newest release.
+func mergesCommitAt(t *testing.T, dir, file, when string) string {
+	t.Helper()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, file), []byte(file), 0o644))
+	mergesGit(t, dir, "add", file)
+	cmd := gitutil.Command(context.Background(), dir, "commit", "-q", "-m", "release "+file)
+	cmd.Env = append(cmd.Env, "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1", "GIT_AUTHOR_NAME=a", "GIT_AUTHOR_EMAIL=a@example.invalid", "GIT_COMMITTER_NAME=c", "GIT_COMMITTER_EMAIL=c@example.invalid", "GIT_COMMITTER_DATE="+when, "GIT_AUTHOR_DATE="+when)
+	out, err := cmd.CombinedOutput()
+	require.NoError(t, err, string(out))
+	return mergesGit(t, dir, "rev-parse", "HEAD")
+}
+
+// #24759 (the Operator): the Queue shows only what was approved after the newest release tag the repository knows. Older approvals are history: no ancestry or patch search runs for them, so a page full of
+// them cannot time out into rows that all read Unknown. A row someone acted on (here, put in a batch) stays.
+func TestMergesHidesWhatWasApprovedBeforeTheNewestReleaseAndSearchesNothingForIt(t *testing.T) {
+	e := newMergesEnv(t, true)
+	mergesCommit(t, e.repo, "a.txt")
+	// The newest release was made an hour from now: everything approved in this test is older than it.
+	mergesCommitAt(t, e.repo, "r.txt", time.Now().Add(time.Hour).UTC().Format(time.RFC3339))
+	mergesGit(t, e.repo, "tag", "v2.1.29")
+	bogus := "0123456789abcdef0123456789abcdef01234567" // not in the repository: a search for it would say Unknown
+	e.approve(t, "shipped long ago", bogus)
+	kept := e.approve(t, "acted on", bogus)
+	qid := e.queue(t, "Main", e.repo, "mt")
+	ctx := context.Background()
+	b, err := e.bs.StartMergeBatch(ctx, qid, "Orchestrator", "", "v2.1.30")
+	require.NoError(t, err)
+	_, err = e.bs.AddToMergeBatch(ctx, qid, b.Number, []int64{kept}, "", "Orchestrator")
+	require.NoError(t, err)
+
+	resp, err := http.Get(e.srv.URL + "/api/merges")
+	require.NoError(t, err)
+	defer resp.Body.Close()
+	var got struct {
+		Rows   []mergesRow `json:"rows"`
+		Before string      `json:"hidden_before"`
+		Hidden int         `json:"hidden"`
+	}
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&got))
+	require.Len(t, got.Rows, 1)
+	assert.Equal(t, "acted on", got.Rows[0].Title)
+	assert.Equal(t, "v2.1.29", got.Before)
+	assert.Equal(t, 1, got.Hidden)
+
+	// With the release in the past, the same approvals are after it and shown.
+	e2 := newMergesEnv(t, true)
+	mergesCommit(t, e2.repo, "a.txt")
+	mergesCommitAt(t, e2.repo, "r.txt", time.Now().Add(-time.Hour).UTC().Format(time.RFC3339))
+	mergesGit(t, e2.repo, "tag", "v2.1.29")
+	e2.approve(t, "after the release", bogus)
+	e2.queue(t, "Main", e2.repo, "mt")
+	_, shown := e2.read(t, "")
+	require.Len(t, shown.Rows, 1)
+	assert.Equal(t, "after the release", shown.Rows[0].Title)
 }

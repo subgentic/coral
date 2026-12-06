@@ -2,6 +2,7 @@ package landedcommits
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -267,4 +268,64 @@ func TestUnreleasedIsTheCommitsAfterTheNewestTag(t *testing.T) {
 	var b Ancestry
 	_, ok = b.Unreleased(context.Background(), root, "refs/heads/main")
 	assert.False(t, ok)
+}
+
+// #24759 (the Operator's live Queue): a page of approved changes that were rebased before they landed (the team's own rule for approved heads) is not ancestors of main, so each row took the patch search,
+// which read the same four hundred patches again, and after the first few rows the request's four seconds were gone: every later row said "could not be read in time". Thirty rows now share one read of the
+// branch's patches, and each answers Yes (with the commit that holds the change) or No inside one short request.
+func TestManyRebasedAndUnlandedRowsAreAnsweredFromOneReadOfThePatches(t *testing.T) {
+	root := newRepo(t, "main")
+	commit(t, root, "a", "2026-12-01T00:00:00Z", "base.txt")
+	base := gitOut(t, root, "rev-parse", "HEAD")
+	type row struct {
+		sha string
+		yes bool
+	}
+	var rows []row
+	for i := 0; i < 35; i++ {
+		name := fmt.Sprintf("w%02d", i)
+		date := fmt.Sprintf("2026-12-02T%02d:00:00Z", i%24)
+		git(t, root, "x", date, "checkout", "-q", "-b", name, base)
+		commit(t, root, "a", date, name+"_a.txt")
+		commit(t, root, "a", date, name+"_b.txt")
+		tip := gitOut(t, root, "rev-parse", "HEAD")
+		git(t, root, "x", date, "checkout", "-q", "main")
+		yes := i < 30 // the last five never land
+		if yes {
+			git(t, root, "x", "2026-12-03T00:00:00Z", "cherry-pick", name+"~1", tip) // the rebased copy: a new commit with the same patch
+		}
+		rows = append(rows, row{tip, yes})
+	}
+
+	var a Ancestry
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second) // one request's budget, shared by every row (generous: what is asserted is the number of reads, not the clock)
+	defer cancel()
+	for i, r := range rows {
+		state, as, err := a.LandedAs(ctx, root, "refs/heads/main", r.sha)
+		require.NoError(t, err, "row %d", i)
+		if r.yes {
+			assert.Equal(t, Yes, state, "row %d", i)
+			assert.NotEmpty(t, as, "row %d: the commit that holds the change is named", i)
+			assert.NotEqual(t, r.sha, as, "row %d: it is the rebased copy", i)
+		} else {
+			assert.Equal(t, No, state, "row %d", i)
+		}
+	}
+	assert.EqualValues(t, 1, a.idxBuilds.Load(), "the branch's patches are read once for all thirty-five rows")
+}
+
+func TestReleaseTimeIsTheTagCommitsDateAndOnlyOfAReleaseTag(t *testing.T) {
+	root := newRepo(t, "main")
+	commit(t, root, "a", "2026-12-01T10:00:00Z", "a.txt")
+	git(t, root, "x", "2026-12-01T10:00:00Z", "tag", "v2.1.29")
+	git(t, root, "x", "2026-12-01T10:00:00Z", "tag", "v2.1.30-dev")
+	got, err := ReleaseTime(context.Background(), root, "v2.1.29")
+	require.NoError(t, err)
+	assert.True(t, got.Equal(time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)), got.String())
+	_, err = ReleaseTime(context.Background(), root, "v2.1.30-dev")
+	assert.Error(t, err, "a prerelease tag is not a release")
+	_, err = ReleaseTime(context.Background(), root, "v9.9.9")
+	assert.Error(t, err)
+	_, err = ReleaseTime(context.Background(), root, "--upload-pack=x")
+	assert.Error(t, err)
 }

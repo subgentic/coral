@@ -156,16 +156,38 @@ func (h *MergesHandler) Merges(w http.ResponseWriter, r *http.Request) {
 	if len(approved) > MergesMaxRows {
 		approved, capped = approved[:MergesMaxRows], true
 	}
-	next := ""
+	next, since := "", ""
+	var sinceTime time.Time
 	if repo.Available {
 		if t, err := landedcommits.LatestRelease(ctx, root); err == nil {
 			next = landedcommits.NextVersion(t)
+			if tt, terr := landedcommits.ReleaseTime(ctx, root, t); terr == nil {
+				since, sinceTime = t, tt
+			}
 		}
 	}
 	entries, err := h.bs.MergeEntriesOf(ctx0, q.ID)
 	if err != nil {
 		errInternalServer(w, err.Error())
 		return
+	}
+	// Only what was approved after the newest release tag is shown (the Operator, #24759): older approvals are history, so no git search runs for them and a page of them cannot time out. A row the Operator
+	// or the landing agent has acted on (a batch, a place, a send-back) stays whatever its age.
+	hidden := 0
+	if !sinceTime.IsZero() {
+		touched := map[int64]bool{}
+		for _, e := range entries {
+			touched[e.TaskID] = true
+		}
+		kept := approved[:0:0]
+		for _, m := range approved {
+			if at, perr := time.Parse(time.RFC3339, m.ApprovedAt); perr == nil && at.Before(sinceTime) && !touched[m.TaskID] {
+				hidden++
+				continue
+			}
+			kept = append(kept, m)
+		}
+		approved = kept
 	}
 	batches, err := h.bs.MergeBatchesOf(ctx0, q.ID)
 	if err != nil {
@@ -241,7 +263,7 @@ func (h *MergesHandler) Merges(w http.ResponseWriter, r *http.Request) {
 		batches = batches[len(batches)-MergesMaxBatches:]
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"queue": mergesQueue{MergeQueue: *q, Repository: repo, CoveredTeams: teams, Batches: batches}, "queues": list,
-		"next_version": next, "releases": mergesGroups(queued), "rows": rows, "capped": capped})
+		"next_version": next, "releases": mergesGroups(queued), "rows": rows, "capped": capped, "hidden_before": since, "hidden": hidden})
 }
 
 // MergesMaxSentBack and MergesMaxBatches bound what the record adds to one read.
