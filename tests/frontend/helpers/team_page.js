@@ -26,7 +26,10 @@ const SOURCE = `(() => {
     // On a phone the toolbar's pills are one compact select with the same name (#7717): its options stand in for the chips, the chosen one pressed. When the select is shown it is the whole list (a phone's Agents
     // sub-bar also shows the Working pill beside it, task #22446), so it is read first; on a computer it is hidden and the group is read.
     const chips = rx => { const m0 = main(), s0 = m0 && [...m0.querySelectorAll('select')].filter(A.vis).find(x => rx.test(A.name(x))); if (s0) return [...s0.options].map(o => ({ name: o.textContent.replace(/\\s+/g, ' ').trim(), pressed: String(o.selected) }));
-        const g = group(rx); if (g) return [...g.querySelectorAll('button, [role=button]')].filter(A.vis).map(b => ({ name: A.name(b).replace(/\\s+/g, ' ').trim(), pressed: b.getAttribute('aria-pressed') })); return null; };
+        const g = group(rx); if (g) return [...g.querySelectorAll('button, [role=button]')].filter(A.vis).map(b => ({ name: A.name(b).replace(/\\s+/g, ' ').trim(), pressed: b.getAttribute('aria-pressed') }));
+        // since task #24554 the pills are one filter menu named for what it filters: its choices (in the page while it is closed) stand in for the chips, the ticked one pressed
+        const menu = m0 && [...m0.querySelectorAll('[role=menu]')].find(x => rx.test(x.getAttribute('aria-label') || '')); if (menu) return [...menu.querySelectorAll('[role=menuitemcheckbox]')].map(c => ({ name: (c.getAttribute('aria-label') || c.textContent).replace(/\\s+/g, ' ').trim(), pressed: c.getAttribute('aria-checked') }));
+        return null; };
     // Every write the page makes after record(): method, path and body, so a suite can say "this click sent something".
     const record = () => { if (window.__writes) return true; window.__writes = []; const R = window.fetch.bind(window); window.fetch = (u, o = {}) => { const m = String((o && o.method) || 'GET').toUpperCase(); if (m !== 'GET') window.__writes.push({ m, p: new URL(String(u), location.origin).pathname, b: String((o && o.body) || '') }); return R(u, o); }; return true; };
     window.__tp = { page, h1, tablist, tabs, allTabs, tabLabel, find, sidebar, pane, box, table, headers, rows, group, chips, record };
