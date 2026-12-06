@@ -17,7 +17,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
         await api('POST', '/subscribe', { subscriber_id: 'Boss', job_title: 'Orchestrator' });
         for (const t of ['Build the thing', 'Fix the bug', 'Write docs']) check((await api('POST', '/tasks', { subscriber_id: 'Operator', title: t, created_by: 'Operator', priority: 'medium', assigned_to: 'Boss' })).status < 300, 'made task ' + t);
-        for (const tab of ['tasks', 'artifacts']) for (const [w, mobile] of [[390, true], [430, true], [1280, false]]) {
+        for (const tab of ['tasks', 'artifacts']) for (const [w, mobile] of [[320, true], [390, true], [430, true], [1280, false]]) {
             const at = `${tab} ${w} px: `, P = `#team-panel-${tab}`;
             await Emulation.setDeviceMetricsOverride({ width: w, height: 844, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             const stub = tab === 'artifacts' ? (await Page.addScriptToEvaluateOnNewDocument({ source: stubArtifacts })).identifier : null; // the list route stood in before the page's own scripts
