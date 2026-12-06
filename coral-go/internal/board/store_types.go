@@ -39,29 +39,32 @@ type GroupInfo struct {
 type Task struct {
 	GoalReopened bool `db:"-" json:"goal_reopened,omitempty"` // create response only: adding work reopened its goal (#16046)
 	// RuleWarnings: the playbook rules this task missed, and those it met since (#24681); filled where one task is read, only for a task of a goal a playbook started.
-	RuleWarnings      []RuleWarning `db:"-" json:"rule_warnings,omitempty"`
-	Version           int           `db:"version" json:"version,omitempty"`
-	ID                int64         `db:"id" json:"id"`
-	Revision          int           `db:"revision" json:"revision"`
-	BoardID           string        `db:"board_id" json:"board_id"`
-	BoardLabel        string        `db:"-" json:"board_label,omitempty"` // filled where a list spans boards (#3536)
-	Title             string        `db:"title" json:"title"`
-	Body              *string       `db:"body" json:"body,omitempty"`
-	Status            string        `db:"status" json:"status"`
-	Priority          string        `db:"priority" json:"priority"`
-	CreatedBy         string        `db:"created_by" json:"created_by"`
-	AssignedTo        *string       `db:"assigned_to" json:"assigned_to"`
-	CompletedBy       *string       `db:"completed_by" json:"completed_by"`
-	CompletionMessage *string       `db:"completion_message" json:"completion_message,omitempty"`
-	CreatedAt         string        `db:"created_at" json:"created_at"`
-	ClaimedAt         *string       `db:"claimed_at" json:"claimed_at,omitempty"`
-	CompletedAt       *string       `db:"completed_at" json:"completed_at,omitempty"`
-	SessionID         *string       `db:"session_id" json:"session_id,omitempty"`
-	CostUSD           *float64      `db:"cost_usd" json:"cost_usd,omitempty"`
-	InputTokens       *int          `db:"input_tokens" json:"input_tokens,omitempty"`
-	OutputTokens      *int          `db:"output_tokens" json:"output_tokens,omitempty"`
-	CacheReadTokens   *int          `db:"cache_read_tokens" json:"cache_read_tokens,omitempty"`
-	CacheWriteTokens  *int          `db:"cache_write_tokens" json:"cache_write_tokens,omitempty"`
+	RuleWarnings []RuleWarning `db:"-" json:"rule_warnings,omitempty"`
+	// Rules: the playbook rules this task answers to, each with its level and how the task stands (met, missing, waived) and the one next step; RuleWaivers: what the Operator waived, with reasons (#24790).
+	Rules             []TaskRule   `db:"-" json:"playbook_rules,omitempty"`
+	RuleWaivers       []RuleWaiver `db:"-" json:"rule_waivers,omitempty"`
+	Version           int          `db:"version" json:"version,omitempty"`
+	ID                int64        `db:"id" json:"id"`
+	Revision          int          `db:"revision" json:"revision"`
+	BoardID           string       `db:"board_id" json:"board_id"`
+	BoardLabel        string       `db:"-" json:"board_label,omitempty"` // filled where a list spans boards (#3536)
+	Title             string       `db:"title" json:"title"`
+	Body              *string      `db:"body" json:"body,omitempty"`
+	Status            string       `db:"status" json:"status"`
+	Priority          string       `db:"priority" json:"priority"`
+	CreatedBy         string       `db:"created_by" json:"created_by"`
+	AssignedTo        *string      `db:"assigned_to" json:"assigned_to"`
+	CompletedBy       *string      `db:"completed_by" json:"completed_by"`
+	CompletionMessage *string      `db:"completion_message" json:"completion_message,omitempty"`
+	CreatedAt         string       `db:"created_at" json:"created_at"`
+	ClaimedAt         *string      `db:"claimed_at" json:"claimed_at,omitempty"`
+	CompletedAt       *string      `db:"completed_at" json:"completed_at,omitempty"`
+	SessionID         *string      `db:"session_id" json:"session_id,omitempty"`
+	CostUSD           *float64     `db:"cost_usd" json:"cost_usd,omitempty"`
+	InputTokens       *int         `db:"input_tokens" json:"input_tokens,omitempty"`
+	OutputTokens      *int         `db:"output_tokens" json:"output_tokens,omitempty"`
+	CacheReadTokens   *int         `db:"cache_read_tokens" json:"cache_read_tokens,omitempty"`
+	CacheWriteTokens  *int         `db:"cache_write_tokens" json:"cache_write_tokens,omitempty"`
 	// ParkedReason and ParkedUntil: a parked task (#4175 step 3, park.go). Read where the health
 	// rules and the task views need them; nil elsewhere.
 	ParkedReason *string `db:"parked_reason" json:"parked_reason,omitempty"`

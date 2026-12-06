@@ -53,6 +53,8 @@ Subcommands:
 		cmdTaskListGoal(st, asJSON, goal)
 	case "goal":
 		cmdTaskGoal(st, taskArgs)
+	case "waive":
+		cmdTaskWaive(st, taskArgs)
 	case "claim":
 		cmdTaskClaim(st, taskArgs...)
 	case "current":
@@ -357,7 +359,8 @@ func printTaskRead(task map[string]any, rules bool) {
 		fmt.Printf("\n%s\n", body)
 	}
 	// Preserve all result and identity metadata, including future server fields.
-	shown := map[string]bool{"id": true, "revision": true, "priority": true, "status": true, "title": true, "body": true, "workflow": true}
+	shown := map[string]bool{"id": true, "revision": true, "priority": true, "status": true, "title": true, "body": true, "workflow": true, "playbook_rules": true}
+	printPlaybookRules(task)
 	var keys []string
 	for key := range task {
 		if !shown[key] {
@@ -393,5 +396,29 @@ func printTaskRead(task map[string]any, rules bool) {
 		if instructions != "" {
 			fmt.Printf("\nRules:\n%s\n", instructions)
 		}
+	}
+}
+
+// printPlaybookRules is the rules the task's playbook holds it to (#24790): each with its level and how the task stands, and the one next step for the first rule that is missing. A task outside a playbook's goal has none.
+func printPlaybookRules(task map[string]any) {
+	rules, _ := task["playbook_rules"].([]any)
+	if len(rules) == 0 {
+		return
+	}
+	fmt.Println("\nPlaybook rules for this task:")
+	next := ""
+	for _, r := range rules {
+		m, _ := r.(map[string]any)
+		line := fmt.Sprintf("  %v (%v): %v", m["rule"], m["level"], m["state"])
+		if miss, _ := m["missing"].(string); miss != "" {
+			line += ": " + miss
+		}
+		fmt.Println(line)
+		if n, _ := m["next"].(string); n != "" && next == "" {
+			next = n
+		}
+	}
+	if next != "" {
+		fmt.Println("  Next: " + next)
 	}
 }

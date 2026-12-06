@@ -7,6 +7,8 @@ import (
 	"log/slog"
 	"regexp"
 	"strings"
+
+	"github.com/jmoiron/sqlx"
 )
 
 // Playbook task rules (goal #382, task #24681). A playbook can ask for rules on the tasks of the goals it started: how many distinct reviewers approved the head, and what evidence the task carries. At level
@@ -24,9 +26,47 @@ import (
 
 // PlaybookRules are the task rules of a playbook, as kept on the intake. The JSON is playbook.Rules'.
 type PlaybookRules struct {
-	Reviewers int      `json:"reviewers,omitempty"`
-	Evidence  []string `json:"evidence,omitempty"`
-	Level     string   `json:"level,omitempty"`
+	Reviewers      int      `json:"reviewers,omitempty"`
+	Evidence       []string `json:"evidence,omitempty"`
+	Level          string   `json:"level,omitempty"`
+	ReviewersLevel string   `json:"reviewers_level,omitempty"`
+	EvidenceLevel  string   `json:"evidence_level,omitempty"`
+	// EvidenceLevels: one evidence kind's own level (pull_request, commit), else EvidenceLevel.
+	EvidenceLevels map[string]string `json:"evidence_levels,omitempty"`
+}
+
+// Levels of a rule (#24790): warn records a miss, require refuses the move until it is met (or the Operator waives it for the task), off checks nothing.
+const (
+	RuleLevelWarn    = "warn"
+	RuleLevelRequire = "require"
+	RuleLevelOff     = "off"
+)
+
+// LevelOf is the level of one rule: its own (reviewers_level, evidence_level), else the playbook's, else warn.
+func (r PlaybookRules) LevelOf(rule string) string {
+	own := r.EvidenceLevel
+	switch rule {
+	case RuleReviewers:
+		own = r.ReviewersLevel
+	case RuleEvidencePR:
+		own = firstNonEmptyLevel(r.EvidenceLevels["pull_request"], own)
+	case RuleEvidenceCommit:
+		own = firstNonEmptyLevel(r.EvidenceLevels["commit"], own)
+	}
+	switch {
+	case own != "":
+		return own
+	case r.Level != "":
+		return r.Level
+	}
+	return RuleLevelWarn
+}
+
+func firstNonEmptyLevel(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
 }
 
 // Rule names on a warning.
@@ -54,6 +94,10 @@ func (s *Store) initRuleWarnings(ctx context.Context) error {
 			task_id INTEGER NOT NULL, board_id TEXT NOT NULL, goal_id INTEGER NOT NULL DEFAULT 0, rule TEXT NOT NULL, missing TEXT NOT NULL DEFAULT '', state TEXT NOT NULL DEFAULT 'open', event TEXT NOT NULL DEFAULT '',
 			created_at TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (task_id, rule))`,
 		`CREATE INDEX IF NOT EXISTS idx_board_rule_warnings_goal ON board_rule_warnings (board_id, goal_id, state)`,
+		`CREATE TABLE IF NOT EXISTS board_rule_waivers (
+			task_id INTEGER NOT NULL, board_id TEXT NOT NULL, goal_id INTEGER NOT NULL DEFAULT 0, intake_id TEXT NOT NULL DEFAULT '', rule TEXT NOT NULL, reason TEXT NOT NULL, waived_by TEXT NOT NULL,
+			created_at TEXT NOT NULL, PRIMARY KEY (task_id, rule))`,
+		`CREATE INDEX IF NOT EXISTS idx_board_rule_waivers_goal ON board_rule_waivers (board_id, goal_id)`,
 	} {
 		if _, err := s.db.ExecContext(ctx, q); err != nil {
 			return err
@@ -129,7 +173,7 @@ func hasPRLink(rows []TaskArtifact, w TaskWorkflow, message string) bool {
 }
 
 func hasCommit(rows []TaskArtifact, w TaskWorkflow) bool {
-	if commitRe.MatchString(strings.ToLower(strings.TrimSpace(w.CandidateRevision))) {
+	if commitRe.MatchString(strings.ToLower(strings.TrimSpace(w.CandidateRevision))) || commitRe.MatchString(strings.ToLower(strings.TrimSpace(w.SubmittedHead))) {
 		return true
 	}
 	if w.CompletionReview != nil && commitRe.MatchString(strings.ToLower(strings.TrimSpace(w.CompletionReview.CandidateRevision))) {
@@ -191,21 +235,25 @@ func sameDigestSets(a, b []string) bool {
 
 // goalRules are the rules of the playbook that started the goal; ok is false for a goal no playbook started, or one whose playbook asked for none.
 func (s *Store) goalRules(ctx context.Context, board string, goalID int64) (rules PlaybookRules, ok bool) {
+	return goalRulesOf(ctx, s.reader(), board, goalID)
+}
+
+func goalRulesOf(ctx context.Context, q sqlx.QueryerContext, board string, goalID int64) (rules PlaybookRules, ok bool) {
 	var raw string
-	if err := s.reader().GetContext(ctx, &raw, `SELECT rules FROM board_intakes WHERE board_id = ? AND goal_id = ? AND state = ? AND rules != ''`, board, goalID, IntakeStarted); err != nil {
+	if err := sqlx.GetContext(ctx, q, &raw, `SELECT rules FROM board_intakes WHERE board_id = ? AND goal_id = ? AND state = ? AND rules != ''`, board, goalID, IntakeStarted); err != nil {
 		return PlaybookRules{}, false
 	}
 	if err := json.Unmarshal([]byte(raw), &rules); err != nil {
 		return PlaybookRules{}, false
 	}
-	if rules.Level == "off" || (rules.Reviewers == 0 && len(rules.Evidence) == 0) {
+	if (rules.Reviewers == 0 || rules.LevelOf(RuleReviewers) == RuleLevelOff) && !evidenceOn(rules) {
 		return PlaybookRules{}, false
 	}
 	return rules, true
 }
 
 // applyPlaybookRules checks a task that is moving (event "approve" or "complete") against the rules of the playbook that started its goal and records what is missing. It never refuses a move and never returns
-// an error: a check that cannot be made is logged and the move stands. A task outside a playbook's goal, and a review task, are not touched.
+// an error (a rule at level require is refused before the move, by requireRules): a check that cannot be made is logged and the move stands. A task outside a playbook's goal, and a review task, are not touched.
 func (s *Store) applyPlaybookRules(ctx context.Context, project string, taskID int64, w TaskWorkflow, message, event string) {
 	if w.ReviewOf > 0 || (event == "complete" && w.Outcome == "failed") {
 		return
@@ -219,7 +267,11 @@ func (s *Store) applyPlaybookRules(ctx context.Context, project string, taskID i
 		return
 	}
 	now := nowUTC()
+	waived := s.waivedRules(ctx, s.db, taskID)
 	for rule, missing := range ruleFindings(rules, w, message) {
+		if rules.LevelOf(rule) == RuleLevelOff || waived[rule] {
+			continue
+		}
 		var err error
 		if missing == "" { // met: an earlier warning of this task is closed, one that was never raised stays absent
 			_, err = s.db.ExecContext(ctx, `UPDATE board_rule_warnings SET state = 'met', missing = '', event = ?, updated_at = ? WHERE task_id = ? AND rule = ?`, event, now, taskID, rule)
@@ -245,4 +297,18 @@ func (s *Store) GoalRuleWarnings(ctx context.Context, project string, goalID int
 	var out []RuleWarning
 	err := s.reader().SelectContext(ctx, &out, `SELECT task_id, goal_id, rule, missing, state, event, created_at, updated_at FROM board_rule_warnings WHERE board_id = ? AND goal_id = ? AND state = 'open' ORDER BY task_id, rule`, project, goalID)
 	return out, err
+}
+
+// evidenceOn: some evidence kind of the rules is not off.
+func evidenceOn(r PlaybookRules) bool {
+	for _, e := range r.Evidence {
+		rule := RuleEvidencePR
+		if e == "commit" {
+			rule = RuleEvidenceCommit
+		}
+		if r.LevelOf(rule) != RuleLevelOff {
+			return true
+		}
+	}
+	return false
 }

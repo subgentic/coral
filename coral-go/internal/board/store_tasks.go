@@ -47,6 +47,12 @@ func (s *Store) getTaskByID(ctx context.Context, project string, taskID int64) (
 		if ws, err := s.TaskRuleWarnings(ctx, project, taskID); err == nil {
 			t.RuleWarnings = ws
 		}
+		if wv, err := s.TaskRuleWaivers(ctx, project, taskID); err == nil {
+			t.RuleWaivers = wv
+		}
+		if w, err := loadWorkflow(ctx, s.reader(), taskID); err == nil {
+			t.Rules = s.TaskRules(ctx, project, taskID, w, *t.GoalID)
+		}
 	}
 	// Keep the text and its approval token consistent if an edit committed while
 	// the workflow was being hydrated. Workflow-only lifecycle updates remain live.

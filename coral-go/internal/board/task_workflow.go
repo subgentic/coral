@@ -726,6 +726,15 @@ func (s *Store) completeTaskWithArtifacts(ctx context.Context, project string, t
 					return w, fmt.Errorf("required output %q is missing", required)
 				}
 			}
+			after := w // a playbook rule at require: the task as this completion would leave it (#24790)
+			after.Artifacts, after.CandidateRevision, after.Outcome = artifacts, candidateRevision, outcome
+			done := ""
+			if message != nil {
+				done = *message
+			}
+			if err := s.requireRules(ctx, q, project, taskID, after, done, "complete"); err != nil {
+				return w, err
+			}
 		}
 		return w, nil
 	}
