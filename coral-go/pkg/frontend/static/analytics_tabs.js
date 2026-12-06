@@ -235,6 +235,9 @@ function drawUsage(m) {
     return [kpis, ...(phone() ? [hero, drill] : [rowOf(hero, drill, 'an-row-21')]), ...(goalsCard ? [goalsCard] : [])]; // the goal note is behind Usage by goal's icon (task #24410)
 }
 const rowOf = (a, b, cls = '') => { const r = el('div', 'atab-row2 an-row' + (cls ? ' ' + cls : '')); r.append(a, b); return r; };
+/** Two columns that each flow on their own (task #24651): a short card is not stretched to the height of the tall one beside it, and the next card of its column sits right below it. */
+const colsOf = (left, right, cls = '') => rowOf(colOf(left), colOf(right), 'atab-cols' + (cls ? ' ' + cls : ''));
+const colOf = cards => { const c = el('div', 'atab-col'); c.append(...cards); return c; };
 /** The days Usage reads for the page's period: the last day (a preset: today, UTC; a Custom range: its To), how many, and a row a day, or a week past 92 days. */
 function usageSpan() {
     const p = P.period(), w = P.periodWindow(p), step = w.custom && w.days > 92 ? 7 : 1;
@@ -318,14 +321,14 @@ function drawInbox(m) {
         o.lastDay ? trendBody(V.lineChart(o.points, { fmt: v => D.shareWords(v), phone: phone(), dots: true, texts: dayTexts, onPick: pick, selected: m.day, w: 600 }), ...(left.length ? [say(`Not counted: ${left.join(', ')}`, 'atab-say an-note')] : [])) : say(D.inboxTrendWords(o)));
     const series = [{ key: 'in_inbox', name: 'In the Inbox', recorded: true }, { key: 'in_chat', name: 'In a chat or terminal', recorded: true }];
     const rows = o.days.map(d => ({ day: d.day, label: d.label, values: { in_inbox: d.inbox, in_chat: d.chat } }));
-    const bars = csvOf(V.card('Actions per day', { info: null }, V.stackedBars(rows, series, { fmt: D.fmtCount, phone: phone(), label: 'Actions in the Inbox and in a chat, per day' }), V.legend(series)), 'Actions per day', ['Day', 'In the Inbox', 'In a chat or terminal'], o.days.map(d => [d.day, d.inbox, d.chat]));
+    const bars = csvOf(V.card('Actions per day', { info: null }, V.stackedBars(rows, series, { fmt: D.fmtCount, phone: phone(), label: 'Actions in the Inbox and in a chat, per day', w: 600 }), V.legend(series)), 'Actions per day', ['Day', 'In the Inbox', 'In a chat or terminal'], o.days.map(d => [d.day, d.inbox, d.chat]));
     const kinds = V.card('By kind of action', { info: null }, o.kinds.length ? V.plainTable(['Action', 'Inbox', 'Chat'], o.kinds.map(k => [k.name, D.fmtCount(k.inbox), D.fmtCount(k.chat)]), { right: [1, 2], label: 'Actions by kind and side' }) : say('No action in this period.'));
     const teams = V.card('By team', { info: null }, o.teams.length ? V.plainTable(['Team', 'Inbox', 'Chat', 'Inbox share'], o.teams.map(t => [teamLabel(t.team), D.fmtCount(t.inbox), D.fmtCount(t.chat), D.shareWords(t.share)]), { right: [1, 2, 3], label: 'Actions by team and side' }) : say('No action in this period.'));
     if (o.phoneShare) { // where the Inbox's actions were taken: a sub-section of By team, as in the mock
         const sub = el('div', 'an-ch'); sub.append(I.titled('h3', 'atab-h', 'This computer and your ' + PHONE_WORD, 'This computer and your phone'));
         teams.append(sub, V.plainTable(['Where', 'Inbox actions'], [['This computer', `${Math.round((1 - o.phoneShare.share) * 100)}%`], [PHONE_WORD[0].toUpperCase() + PHONE_WORD.slice(1), `${Math.round(o.phoneShare.share * 100)}%`]], { right: [1], label: 'Inbox actions by where they were taken' }));
     }
-    if (phone()) out.push(trend, kinds, bars, teams); else out.push(rowOf(trend, kinds, 'an-row-21'), rowOf(bars, teams));
+    if (phone()) out.push(trend, kinds, bars, teams); else out.push(colsOf([trend, bars], [kinds, teams], 'an-row-21')); // the charts down the left, the tables down the right (task #24651)
     I.extraInfo('Inbox share', o.note); // the record's own sentence closes the Inbox share explanation (the mock's section 4: "and the closing sentence")
     return out;
 }

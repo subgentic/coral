@@ -2,6 +2,8 @@
 .atab { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .atab-filters { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; min-height: 34px; } /* the row of the tab's own choices, under the title (task #24410) */
 .atab > .an-tiles, .atab > .an-row { margin: 0; }
+.atab-cols { align-items: start; } /* each column flows on its own: no card stretched to the column beside it (task #24651) */
+.atab-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .atab-field { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--text-secondary); }
 .atab-field select { min-height: 32px; }
 .atab-say { margin: 0; color: var(--text-secondary); }
