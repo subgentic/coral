@@ -16,7 +16,8 @@ import (
 
 const mergesRecordUsageText = `
 The batch record (the Operator, an Orchestrator of a team the queue covers, or an agent the queue names as a mover):
-  merges batch start <queue> [--run REF]                  open the queue's next batch (number 1, 2, 3 ...)
+  merges batch start <queue> [--run REF] [--release vX.Y.Z]  open the queue's next batch (number 1, 2, 3 ...); --release names the release it is planned for
+  merges batch edit <queue> <batch> --release vX.Y.Z      plan a batch for a release (--release "" clears it); the Merges view groups its changes there until a tag holds them
   merges batch add <queue> <batch> <task...> [--base SHA] put tasks in the batch, in the order they should land; --base is the commit they were submitted on
   merges batch tested <queue> <batch> --head SHA [--run REF] [--result pass|fail|testing] [--note TEXT]
                                                           record the head that was tested, the CI run and how it ended
@@ -35,6 +36,7 @@ func mergesRecord(sub string, rest []string) {
 	args, flags := rest[:n], rest[n:]
 	fs := flag.NewFlagSet("merges-"+sub, flag.ContinueOnError)
 	run := fs.String("run", "", "the CI run id or link")
+	release := fs.String("release", "", "the release a batch is planned for (v2.1.31)")
 	base := fs.String("base", "", "the commit the tasks were submitted on")
 	head := fs.String("head", "", "the head that was tested")
 	result := fs.String("result", "", "pass, fail or testing")
@@ -74,7 +76,7 @@ func mergesRecord(sub string, rest []string) {
 	switch sub {
 	case "batch":
 		if len(args) < 2 {
-			usage("Usage: coral-board merges batch <start|add|tested|landed> <queue> ...")
+			usage("Usage: coral-board merges batch <start|add|tested|landed|edit> <queue> ...")
 			return
 		}
 		verb, q := args[0], args[1]
@@ -84,8 +86,8 @@ func mergesRecord(sub string, rest []string) {
 		args = args[2:]
 		switch verb {
 		case "start":
-			method, path, body = "POST", "/queues/"+q+"/batches", map[string]any{"run": *run}
-		case "add", "tested", "landed":
+			method, path, body = "POST", "/queues/"+q+"/batches", map[string]any{"run": *run, "release": *release}
+		case "add", "tested", "landed", "edit":
 			if len(args) < 1 {
 				usage("Usage: coral-board merges batch " + verb + " <queue> <batch> ...")
 				return
@@ -116,9 +118,15 @@ func mergesRecord(sub string, rest []string) {
 				method, path, body = "PATCH", bp, b
 			case "landed":
 				method, path, body = "PATCH", bp, map[string]any{"landed": true}
+			case "edit":
+				if !set["release"] {
+					usage("Usage: coral-board merges batch edit <queue> <batch> --release vX.Y.Z")
+					return
+				}
+				method, path, body = "PATCH", bp, map[string]any{"release": *release}
 			}
 		default:
-			usage("Unknown batch command: " + verb + " (start, add, tested, landed)")
+			usage("Unknown batch command: " + verb + " (start, add, tested, landed, edit)")
 			return
 		}
 	case "send-back":

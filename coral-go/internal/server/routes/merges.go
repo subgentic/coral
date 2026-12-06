@@ -42,7 +42,7 @@ type mergesRepo struct {
 }
 
 type mergesGroup struct {
-	State   string `json:"state"` // next, released or none
+	State   string `json:"state"` // planned, next, released, none or unknown
 	Version string `json:"version"`
 	Count   int    `json:"count"`
 }
@@ -59,7 +59,7 @@ type mergesLanded struct {
 }
 
 type mergesRelease struct {
-	State   string `json:"state"` // released, next, none or unknown
+	State   string `json:"state"` // released, planned, next, none or unknown
 	Version string `json:"version,omitempty"`
 }
 
@@ -74,7 +74,8 @@ type mergesBatchRef struct {
 	State      string `json:"state"`
 	TestedHead string `json:"tested_head"`
 	Run        string `json:"run"`
-	Result     string `json:"result"` // pass, fail, testing or "" (not tested yet)
+	Release    string `json:"release"` // the release the batch is planned for, "" when none
+	Result     string `json:"result"`  // pass, fail, testing or "" (not tested yet)
 	Note       string `json:"note"`
 }
 
@@ -195,6 +196,7 @@ func (h *MergesHandler) Merges(w http.ResponseWriter, r *http.Request) {
 			applyEntry(&row, e, byNumber, m.ApprovedAt)
 		}
 		h.classify(ctx, &row, repo, root, ref, next)
+		planRelease(&row)
 		rows = append(rows, row)
 	}
 	// tasks sent back out of the queue are no longer approved; the record is what lists them, and only the teams the queue covers
@@ -268,7 +270,7 @@ func batchResult(state string) string {
 func applyEntry(row *mergesRow, e board.MergeEntry, byNumber map[int]board.MergeBatch, approvedAt string) {
 	row.Base = e.Base
 	if b, ok := byNumber[e.Batch]; ok && e.Batch > 0 {
-		row.Batch = &mergesBatchRef{Number: b.Number, State: b.State, TestedHead: b.TestedHead, Run: b.Run, Result: batchResult(b.State), Note: b.Note}
+		row.Batch = &mergesBatchRef{Number: b.Number, State: b.State, TestedHead: b.TestedHead, Run: b.Run, Release: b.Release, Result: batchResult(b.State), Note: b.Note}
 	}
 	if e.SentBack && (approvedAt == "" || e.SentBackAt >= approvedAt) {
 		row.SentBack = &mergesSentBack{Reason: e.Reason, By: e.SentBackBy, At: e.SentBackAt}
@@ -388,6 +390,10 @@ func (h *MergesHandler) classify(ctx context.Context, row *mergesRow, repo merge
 			row.Release = mergesRelease{State: "unknown"}
 			return
 		}
+		if set, ok := h.git.Unreleased(ctx, root, ref); ok && set[strings.ToLower(as)] { // after the newest tag: no release holds it, said once for every row
+			row.Release = mergesRelease{State: "next", Version: next}
+			return
+		}
 		tag, rerr := h.git.ReleaseOf(ctx, root, as)
 		switch {
 		case rerr != nil:
@@ -402,7 +408,18 @@ func (h *MergesHandler) classify(ctx context.Context, row *mergesRow, repo merge
 	}
 }
 
-// mergesGroups counts the rows by release group, in display order: next, released newest first, none, unknown.
+// planRelease puts a row of a batch with a planned release under that release while git has no tag for it: a change waiting, or on the branch and not yet tagged. A tag that holds the change wins, the
+// planned release's own or another (#24671); a change git cannot place stays unknown.
+func planRelease(row *mergesRow) {
+	if row.Batch == nil || row.Batch.Release == "" || row.SentBack != nil {
+		return
+	}
+	if st := row.Release.State; st == "none" || st == "next" {
+		row.Release = mergesRelease{State: "planned", Version: row.Batch.Release}
+	}
+}
+
+// mergesGroups counts the rows by release group, in display order: planned (newest first), next, released newest first, none, unknown.
 func mergesGroups(rows []mergesRow) []mergesGroup {
 	count := map[string]*mergesGroup{}
 	var keys []string
@@ -416,7 +433,7 @@ func mergesGroups(rows []mergesRow) []mergesGroup {
 		}
 		g.Count++
 	}
-	rank := map[string]int{"next": 0, "released": 1, "none": 2, "unknown": 3}
+	rank := map[string]int{"planned": 0, "next": 1, "released": 2, "none": 3, "unknown": 4}
 	out := make([]mergesGroup, 0, len(keys))
 	for _, k := range keys {
 		out = append(out, *count[k])

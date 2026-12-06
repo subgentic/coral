@@ -51,6 +51,8 @@ coral-board merges show <id> --json
 
 Read back the saved settings. Check the queue in the dashboard's Merges view: repository, branch, team coverage, labels and rows. A saved definition alone does not prove that changes landed. Report the queue ID and any mismatch to the Operator. Do not merge, tag or release code as part of setup.
 
+To show which changes are meant for a coming release, the landing agent opens or edits a batch with `coral-board merges batch start <queue> --release vX.Y.Z` (or `merges batch edit <queue> <batch> --release vX.Y.Z`). The view then groups those changes under `vX.Y.Z · planned` until a tag holds them; git still decides where a change really is.
+
 ## Change it later
 
 Change a queue when the Operator asks. Read its current definition, ask only about missing choices, and send the proposed changes for approval as above. Then use `coral-board merges edit <id>` with only the approved options and check the saved definition and Merges view again. Unnamed settings stay unchanged. An empty stage label restores its default. Team scope still follows the same permission limits.

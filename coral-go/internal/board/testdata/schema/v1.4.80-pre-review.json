@@ -956,7 +956,7 @@
     },
     {
       "name": "merge_batches",
-      "sql": "CREATE TABLE merge_batches (\n\t\t\tid INTEGER PRIMARY KEY AUTOINCREMENT, queue_id INTEGER NOT NULL, number INTEGER NOT NULL, state TEXT NOT NULL DEFAULT 'building',\n\t\t\ttested_head TEXT NOT NULL DEFAULT '', run_ref TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', created_by TEXT NOT NULL DEFAULT '',\n\t\t\tcreated_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE (queue_id, number))",
+      "sql": "CREATE TABLE merge_batches (\n\t\t\tid INTEGER PRIMARY KEY AUTOINCREMENT, queue_id INTEGER NOT NULL, number INTEGER NOT NULL, state TEXT NOT NULL DEFAULT 'building',\n\t\t\ttested_head TEXT NOT NULL DEFAULT '', run_ref TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', created_by TEXT NOT NULL DEFAULT '',\n\t\t\tcreated_at TEXT NOT NULL, updated_at TEXT NOT NULL, release TEXT NOT NULL DEFAULT '', UNIQUE (queue_id, number))",
       "tbl_name": "merge_batches",
       "type": "table"
     },
@@ -8576,6 +8576,15 @@
           "dflt_value": null,
           "hidden": 0,
           "name": "updated_at",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 10,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "release",
           "notnull": 1,
           "pk": 0,
           "type": "TEXT"

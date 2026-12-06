@@ -52,6 +52,12 @@ type Ancestry struct {
 	now func() time.Time
 	anc map[string]ancEntry
 	rel map[string]ancEntry
+	unr map[string]unreleased
+}
+
+type unreleased struct {
+	at  time.Time
+	set map[string]bool
 }
 
 func (a *Ancestry) clock() time.Time {
@@ -79,6 +85,29 @@ func (a *Ancestry) get(m map[string]ancEntry, key string, ttl time.Duration, for
 	}
 }
 
+// lastGood is the newest answer kept for key that was not a failure, however old: what a read that ran out of time says instead of Unknown (#24671: landed changes flipped to Unknown between two refreshes
+// because the 4 s budget ended before every row was asked again).
+func (a *Ancestry) lastGood(m map[string]ancEntry, key string) (ancEntry, bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	e, ok := m[key]
+	return e, ok && e.err == nil
+}
+
+// putFail records a failed read unless the key has a good answer already, which stays reachable for lastGood.
+func (a *Ancestry) putFail(m *map[string]ancEntry, key string, e ancEntry) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if *m == nil || len(*m) > maxEntries {
+		*m = map[string]ancEntry{}
+	}
+	if old, ok := (*m)[key]; ok && old.err == nil {
+		return // the old answer stays: it is stale, not wrong, and the next read past its ttl asks again
+	}
+	e.at = a.clock()
+	(*m)[key] = e
+}
+
 func (a *Ancestry) put(m *map[string]ancEntry, key string, e ancEntry) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -98,6 +127,19 @@ func (a *Ancestry) Landed(ctx context.Context, root, ref, sha string) (string, e
 // LandedAs is Landed and the commit of ref that holds the change: sha itself when it is an ancestor, else the commit a rebase or cherry-pick made of it ("" when the change is there but its commit was not
 // found among the newest of the branch). A squash-merge is not recognised: its one commit has a different patch than the several it took in, so it reads as No.
 func (a *Ancestry) LandedAs(ctx context.Context, root, ref, sha string) (state, as string, err error) {
+	state, as, err = a.landedAs(ctx, root, ref, sha)
+	if state == Unknown && ctx.Err() != nil && shaRe.MatchString(sha) { // out of time: the last answer, not Unknown (#24671)
+		if e, ok := a.lastGood(a.anc, root+"\x00"+ref+"\x00"+strings.ToLower(sha)); ok {
+			if e.state == Yes {
+				return Yes, e.version, nil
+			}
+			return e.state, "", nil
+		}
+	}
+	return state, as, err
+}
+
+func (a *Ancestry) landedAs(ctx context.Context, root, ref, sha string) (state, as string, err error) {
 	if !shaRe.MatchString(sha) {
 		return Unknown, "", errors.New("no commit was named for this task")
 	}
@@ -116,7 +158,7 @@ func (a *Ancestry) LandedAs(ctx context.Context, root, ref, sha string) (state, 
 		if ctx.Err() != nil {
 			return Unknown, "", errors.New("the repository could not be read in time; try again")
 		}
-		a.put(&a.anc, key, ancEntry{state: Unknown, err: ErrNoCommit})
+		a.putFail(&a.anc, key, ancEntry{state: Unknown, err: ErrNoCommit})
 		return Unknown, "", ErrNoCommit
 	}
 	err = gitutil.Command(ctx, root, "merge-base", "--is-ancestor", sha, ref).Run()
@@ -129,7 +171,7 @@ func (a *Ancestry) LandedAs(ctx context.Context, root, ref, sha string) (state, 
 		landed, as := patchLanded(ctx, root, ref, sha)
 		if ctx.Err() != nil {
 			e := errors.New("the repository could not be read in time; try again")
-			a.put(&a.anc, key, ancEntry{state: Unknown, err: e})
+			a.putFail(&a.anc, key, ancEntry{state: Unknown, err: e})
 			return Unknown, "", e
 		}
 		if landed {
@@ -143,7 +185,7 @@ func (a *Ancestry) LandedAs(ctx context.Context, root, ref, sha string) (state, 
 	if ctx.Err() != nil {
 		e = errors.New("the repository could not be read in time; try again")
 	}
-	a.put(&a.anc, key, ancEntry{state: Unknown, err: e})
+	a.putFail(&a.anc, key, ancEntry{state: Unknown, err: e})
 	return Unknown, "", e
 }
 
@@ -152,6 +194,16 @@ func BranchRef(ctx context.Context, root, branch string) string { return branchR
 
 // ReleaseOf is the first production release tag (vX.Y.Z, in version order) that contains sha, "" when none does.
 func (a *Ancestry) ReleaseOf(ctx context.Context, root, sha string) (string, error) {
+	v, err := a.releaseOf(ctx, root, sha)
+	if err != nil && ctx.Err() != nil && shaRe.MatchString(sha) { // out of time: the last answer, not Unknown (#24671)
+		if e, ok := a.lastGood(a.rel, root+"\x00"+strings.ToLower(sha)); ok {
+			return e.version, nil
+		}
+	}
+	return v, err
+}
+
+func (a *Ancestry) releaseOf(ctx context.Context, root, sha string) (string, error) {
 	if !shaRe.MatchString(sha) {
 		return "", errors.New("no commit was named for this task")
 	}
@@ -169,7 +221,7 @@ func (a *Ancestry) ReleaseOf(ctx context.Context, root, sha string) (string, err
 		if ctx.Err() != nil {
 			e = errors.New("the repository could not be read in time; try again")
 		}
-		a.put(&a.rel, key, ancEntry{err: e})
+		a.putFail(&a.rel, key, ancEntry{err: e})
 		return "", e
 	}
 	version := ""
@@ -277,4 +329,52 @@ func patchIDs(ctx context.Context, root string, args ...string) map[string]strin
 		}
 	}
 	return ids
+}
+
+// maxUnreleased bounds the commits listed as not yet in a release.
+const maxUnreleased = 20000
+
+// Unreleased is the set of commits of ref that no release tag holds yet (the commits after the newest production tag), from one git read shared by every row of a request and reused for ReleaseTTL. A row whose
+// commit is in it needs no `git tag --contains` of its own: a view of a hundred changes waiting for the next tag made a hundred git calls every thirty seconds, ran out of its time and showed the rest as Unknown (#24671).
+// ok is false when the set cannot be read (no tag, git failed, too long): the caller asks per commit. A failed read keeps the last set.
+func (a *Ancestry) Unreleased(ctx context.Context, root, ref string) (set map[string]bool, ok bool) {
+	key := root + "\x00" + ref
+	a.mu.Lock()
+	e, have := a.unr[key]
+	a.mu.Unlock()
+	if have && a.clock().Sub(e.at) < ReleaseTTL {
+		return e.set, true
+	}
+	fail := func() (map[string]bool, bool) {
+		if have {
+			return e.set, true // stale, not wrong: the newest tag and the branch moved by a few commits at most
+		}
+		return nil, false
+	}
+	tag, err := LatestRelease(ctx, root)
+	if err != nil || tag == "" || ctx.Err() != nil {
+		return fail()
+	}
+	if gitutil.Command(ctx, root, "merge-base", "--is-ancestor", tag, ref).Run() != nil { // the newest tag is not on this branch (a hotfix line): the list would name released commits as waiting
+		return fail()
+	}
+	out, err := gitutil.Command(ctx, root, "rev-list", "--max-count="+strconv.Itoa(maxUnreleased+1), tag+".."+ref).Output()
+	if err != nil || ctx.Err() != nil {
+		return fail()
+	}
+	fields := strings.Fields(string(out))
+	if len(fields) > maxUnreleased {
+		return fail()
+	}
+	set = make(map[string]bool, len(fields))
+	for _, f := range fields {
+		set[strings.ToLower(f)] = true
+	}
+	a.mu.Lock()
+	if a.unr == nil || len(a.unr) > 64 {
+		a.unr = map[string]unreleased{}
+	}
+	a.unr[key] = unreleased{at: a.clock(), set: set}
+	a.mu.Unlock()
+	return set, true
 }

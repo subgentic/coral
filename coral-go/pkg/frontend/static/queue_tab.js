@@ -189,8 +189,8 @@ async function createMergesView() {
     const stageKey = r => r.landed.state === 'unknown' || r.release.state === 'unknown' ? 'unknown' : r.release.state === 'released' ? 'released' : r.landed.state === 'yes' ? 'landed' : 'waiting';
     const stage = r => words(result?.queue?.definition?.stages?.[stageKey(r)] || defaults[stageKey(r)]);
     const column = key => words(result?.queue?.definition?.columns?.[key] || { task: 'Task', change: 'Change', stage: 'Stage' }[key]);
-    const group = r => r.release.state === 'released' ? `released:${r.release.version}` : r.release.state === 'next' ? `next:${r.release.version}` : 'none:';
-    const groupWords = r => r.release.state === 'released' ? r.release.version : r.release.state === 'next' ? `${r.release.version || 'Next release'} · next version` : 'Not in a release';
+    const group = r => r.release.state === 'released' ? `released:${r.release.version}` : r.release.state === 'planned' ? `planned:${r.release.version}` : r.release.state === 'next' ? `next:${r.release.version}` : 'none:';
+    const groupWords = r => r.release.state === 'released' ? r.release.version : r.release.state === 'planned' ? `${r.release.version} · planned` : r.release.state === 'next' ? `${r.release.version || 'Next release'} · next version` : 'Not in a release';
     async function read() {
         const n = ++generation; loading = true; error = ''; changed();
         try { const data = await requestJson('GET', `/api/merges${queue ? `?queue=${encodeURIComponent(queue)}` : ''}`); if (n === generation) { result = data; queues = data.queues || []; queue = data.queue?.id || ''; } }
@@ -214,7 +214,7 @@ async function createMergesView() {
         add('Review', (r.reviewers || []).map(v => `${v.name}: ${v.verdict}`).join(' · ') || 'No reviewer details');
         if (r.goal) add('Goal', `#${r.goal.id} ${r.goal.title}`);
         add(`Branch (${result.queue.repository.branch || 'main'})`, r.landed.state === 'yes' ? 'Commit is on the branch' : r.landed.state === 'no' ? 'Commit is not on the branch' : r.landed.error || 'Could not determine whether this commit is on the branch');
-        add('Release', r.release.state === 'released' ? r.release.version : r.release.state === 'next' ? `${r.release.version || 'Next release'} (not released)` : r.release.state === 'unknown' ? 'Unknown' : 'Not in a release');
+        add('Release', r.release.state === 'released' ? r.release.version : r.release.state === 'planned' ? `${r.release.version} (planned, not released)` : r.release.state === 'next' ? `${r.release.version || 'Next release'} (not released)` : r.release.state === 'unknown' ? 'Unknown' : 'Not in a release');
         dlg.append(facts, close); return dlg;
     }
     function draw(host, query = '') {

@@ -36,6 +36,9 @@ func TestMergesRecordCommandsCallTheBatchRoutes(t *testing.T) {
 	}
 	captureStdout(t, func() {
 		run("batch", "start", "3", "--run", "run 9")
+		run("batch", "start", "3", "--release", "v2.1.31")
+		run("batch", "edit", "3", "2", "--release", "v2.1.32")
+		run("batch", "edit", "3", "2", "--release", "")
 		run("batch", "add", "3", "2", "101", "#102", "--base", "abc1234")
 		run("batch", "tested", "3", "2", "--head", "0123456789ab", "--result", "pass", "--run", "https://ci/9")
 		run("batch", "landed", "3", "2")
@@ -43,7 +46,10 @@ func TestMergesRecordCommandsCallTheBatchRoutes(t *testing.T) {
 		run("order", "3", "102", "101")
 	})
 	want := []call{
-		{"POST", "/api/merges/queues/3/batches", map[string]any{"run": "run 9"}},
+		{"POST", "/api/merges/queues/3/batches", map[string]any{"run": "run 9", "release": ""}},
+		{"POST", "/api/merges/queues/3/batches", map[string]any{"run": "", "release": "v2.1.31"}},
+		{"PATCH", "/api/merges/queues/3/batches/2", map[string]any{"release": "v2.1.32"}},
+		{"PATCH", "/api/merges/queues/3/batches/2", map[string]any{"release": ""}},
 		{"POST", "/api/merges/queues/3/batches/2/tasks", map[string]any{"tasks": []any{101.0, 102.0}, "base": "abc1234"}},
 		{"PATCH", "/api/merges/queues/3/batches/2", map[string]any{"head": "0123456789ab", "result": "pass", "run": "https://ci/9"}},
 		{"PATCH", "/api/merges/queues/3/batches/2", map[string]any{"landed": true}},
