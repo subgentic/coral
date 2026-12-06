@@ -29,6 +29,8 @@ const RECORDER = `(() => { const real = window.fetch; window.__reads = { goals: 
         // Task #24634: the feed's change signatures say when a list changed. A move stands in for the server seeing a goal or a proposal change; the page takes it after its 1 s wait.
         const driven = await ev(`(async () => { const { state } = await import((window.__coralStatic||'/static/')+'state.js'); const until = Date.now() + 10000; while (Date.now() < until && !(typeof state.onInboxRev === 'function' && state.inboxRev && 'goals' in state.inboxRev && 'proposals' in state.inboxRev)) await new Promise(r => setTimeout(r, 100)); return typeof state.onInboxRev === 'function' && !!state.inboxRev; })()`); // sleep-ok: polling the page's own state for the signatures
         assert.ok(driven, 'the live feed carries the goals and proposals signatures, and the page applies them');
+        // the page's feed is detached (install): the moves below stand in for it, so an open feed stands in too. Signatures count only while the feed is open (task #24695).
+        await ev(`import((window.__coralStatic||'/static/')+'state.js').then(({ state }) => { state.coralWs = { readyState: 1, close() {} }; return true; })`);
         const move = kinds => ev(`(async () => { const { state } = await import((window.__coralStatic||'/static/')+'state.js'); const m = { ...state.inboxRev }; for (const k of ${JSON.stringify(kinds)}) m[k] = 'moved-' + k + '-' + Date.now(); state.inboxRev = m; state.onInboxRev(); await new Promise(r => setTimeout(r, 1200)); return true; })()`); // sleep-ok: the page's 1 s wait before it takes a move
 
         // the first reads were seen by the recorder, and showing the Inbox with a live update at the same moment never overlaps

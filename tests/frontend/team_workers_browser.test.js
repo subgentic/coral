@@ -36,9 +36,9 @@ const BASE = require('./test_base').BASE;
         await waitFor(`!!document.querySelector('#wk-host .workers-card')`, 'the workers panel', 15000);
         await settle(250);
     };
-    const rows = () => ev(`Array.from(document.querySelectorAll('#wk-host .workers-card tbody tr')).map(tr => ({ name: tr.querySelector('.workers-name')?.textContent, sub: tr.querySelector('.workers-sub')?.textContent, text: tr.textContent }))`);
+    const rows = () => ev(`Array.from(document.querySelectorAll('#wk-host .workers-card tbody tr')).map(tr => ({ name: tr.querySelector('.workers-name')?.textContent, sub: tr.querySelector('.dt-subtitle')?.textContent, text: tr.textContent }))`);
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/row_preference').COMPACT }); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); // the row height is pinned in Compact, one line as task #24504 did for the other table suites; Normal (the default since the native row modes, 950679cc6e) stacks a row
         for (const theme of ['dark', 'light']) {
             console.log(theme);
             await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
@@ -59,7 +59,7 @@ const BASE = require('./test_base').BASE;
             check(`${theme}: it says what each runs as and whether its start is cached`, /Claude · Sonnet/.test(r[0].text) && /Cached start/.test(r[0].text) && /Codex/.test(r[1].text) && /Not cached/.test(r[1].text), JSON.stringify(r.map(x => x.text)));
             check(`${theme}: a name with markup stays text and nothing ran`, r[1].name.startsWith('<img') && !(await ev(`!!document.querySelector('#wk-host .workers-card img') || !!window.__pwn`)));
             const geo = await ev(`(() => { const c = document.querySelector('#wk-host .workers-card'); const tr = c.querySelector('tbody tr'); const bg = getComputedStyle(c).backgroundColor; return { row: Math.round(tr.getBoundingClientRect().height), bg, fill: getComputedStyle(document.documentElement).getPropertyValue('--card-fill').trim() }; })()`);
-            check(`${theme}: rows are the mock's 49px tall and the card wears the card fill (white in light), not the grey pane fill`, geo.row === 49 && (theme !== 'light' || geo.bg === 'rgb(255, 255, 255)'), JSON.stringify(geo));
+            check(`${theme}: Compact rows are the shared 38px line of the Operator's Rows mock (task #24185; the Workers mock's 49 px two-line row of #21467 came before it) and the card wears the card fill (white in light), not the grey pane fill`, geo.row === 38 && (theme !== 'light' || geo.bg === 'rgb(255, 255, 255)'), JSON.stringify(geo));
             const au = await auditRegion(ev, ['#wk-host .workers-card'], { focus: ['#wk-host .workers-add'] });
             check(`${theme}: readable (4.5:1) with a focus ring (${au.checked} checked)`, au.fails.length === 0, JSON.stringify(au.fails.slice(0, 2)));
 
@@ -90,7 +90,7 @@ const BASE = require('./test_base').BASE;
             await settle(300);
             check(`${theme}: Edit opens with the name and purpose filled`, (await ev(`document.getElementById('launch-agent-name-input').value`)) === 'Reviewer' && (await ev(`document.getElementById('launch-worker-purpose').value`)) === 'reviews, no edits');
             await ev(`(() => { const p = document.getElementById('launch-worker-purpose'); p.value = 'read only'; p.dispatchEvent(new Event('input', { bubbles: true })); document.getElementById('launch-agent-go').click(); return true; })()`);
-            await waitFor(`Array.from(document.querySelectorAll('#wk-host .workers-card tbody tr')).some(tr => /read only/.test(tr.querySelector('.workers-sub')?.textContent || ''))`, 'the edited purpose', 15000);
+            await waitFor(`Array.from(document.querySelectorAll('#wk-host .workers-card tbody tr')).some(tr => /read only/.test(tr.querySelector('.dt-subtitle')?.textContent || ''))`, 'the edited purpose', 15000);
             const puts = await ev(`window.__wk.calls.filter(c => c.m === 'PUT')`);
             check(`${theme}: an edit is one PUT to the same name that changes the purpose (no second row)`, puts.length === 1 && puts[0].name === 'Reviewer' && puts[0].body.purpose === 'read only' && (await rows()).filter(x => x.name === 'Reviewer').length === 1);
 

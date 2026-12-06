@@ -41,7 +41,7 @@ const { coralReady } = require('./helpers/wait');
             await ev(`window.openTeamPage(${JSON.stringify(B)}, { tab: 'tasks', item: ${parent} }); true`);
             await waitFor(`document.querySelectorAll('.team-task-linked .ir-row[data-linked-kind="Follow-up"]').length === 2`, `${label}: the follow-ups`, 10000);
             const s = await section(); await shot(`follow-ups-${mobile ? 390 : 1280}`);
-            check(`${label}: the task page lists the two follow-ups as rows of its Linked list, each with its state`, s.rows.length === 2 && s.rows[0].title === `#${f1} Fix what the review found` && s.rows[0].chip === 'Queued' && s.rows[1].chip === 'Done', JSON.stringify(s));
+            check(`${label}: the task page lists the two follow-ups as rows of its Linked list, each with its state`, s.rows.length === 2 && [`#${f1} Fix what the review found`, `Fix what the review found task #${f1}`].includes(s.rows[0].title) /* the row library names the task after its title (task #24185 Rows mock) */ && s.rows[0].chip === 'Queued' && s.rows[1].chip === 'Done', JSON.stringify(s));
             check(`${label}: the page does not scroll sideways`, s.sideways === false);
             await ev(`document.querySelector('.team-task-linked .ir-row[data-linked-kind="Follow-up"] .ir-name').click(); true`);
             await waitFor(`/^#${f1} /.test((document.getElementById('team-task-title') || {}).textContent || '')`, `${label}: the follow-up's own page`, 8000);

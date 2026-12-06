@@ -71,10 +71,15 @@ const WORLD = `(() => {
             }
 
             // 3. the sort controls' size
-            await go('/automations/jobs', `${visible('.dt-sortbar .btn')}.length > 0`, 'the jobs list');
+            // a desktop's Jobs list is Compact for now (task #24558, the Operator: Skills, Queue and Automations stay Compact): its sort is the column heads; a phone keeps Sort by and Ascending
+            await go('/automations/jobs', mobile ? `${visible('.dt-sortbar .btn')}.length > 0` : `${visible('#group-table-view th')}.length > 0`, 'the jobs list');
+            if (!mobile) {
+                const compact = await ev(`(() => ({ bar: ${visible('.dt-sortbar .btn')}.length, heads: ${visible('#group-table-view th[aria-sort], #group-table-view th button')}.length }))()`);
+                check(compact.bar === 0 && compact.heads > 0, at + `Jobs: Compact on a desktop (task #24558) sorts by its column heads, no Sort by bar: ${JSON.stringify(compact)}`);
+            }
             const sizes = await ev(`(() => { const h = e => e ? Math.round(e.getBoundingClientRect().height) : null; return { dir: h(${visible('.dt-sortbar .btn')}[0]), select: h(${visible('.dt-sortbar select')}[0]), search: h(${visible('#group-table-view .list-bar-search')}[0]) }; })()`);
             if (mobile) check(sizes.dir >= 44 && sizes.select >= 44, at + `Jobs: on a phone Sort by and Ascending stay 44 px touch targets: ${JSON.stringify(sizes)}`);
-            else check(sizes.dir === sizes.search && sizes.select === sizes.search, at + `Jobs: Sort by and Ascending are the search box's height, like the list's other controls: ${JSON.stringify(sizes)}`);
+
             await themed('jobs', w);
 
             // 4. the Queue's section heads
