@@ -210,7 +210,7 @@ func TestStartWithTLSAnswersHealthOverHTTPS(t *testing.T) {
 	resp2, err := noFollow.Get(strings.Replace(link, "localhost", "127.0.0.1", 1))
 	require.NoError(t, err)
 	resp2.Body.Close()
-	assert.Equal(t, http.StatusFound, resp2.StatusCode)
+	assert.Equal(t, http.StatusOK, resp2.StatusCode, "the link answers with a page that goes on by itself (task #24664)")
 	assert.NotEmpty(t, resp2.Cookies(), "signed in")
 	assert.NotEmpty(t, rs.LoginToken, "the startup token too")
 }

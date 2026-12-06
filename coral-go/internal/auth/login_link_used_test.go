@@ -70,7 +70,7 @@ func TestLinkOpenedByAnotherUserHasItsOwnPageThatSaysNothingAboutTheToken(t *tes
 	// the link was not used up by that refusal: the right user (same account) still signs in with it, and then it IS used
 	ks.peerUser = func(*http.Request) (same, supported bool) { return true, true }
 	ok := get(real)
-	assert.Contains(t, []int{http.StatusFound, http.StatusSeeOther}, ok.Code, "the right user signs in with the link the other user was refused")
+	assert.Contains(t, []int{linkSignedInCode}, ok.Code, "the right user signs in with the link the other user was refused")
 	assert.NotContains(t, ok.Body.String(), "different user")
 	again := get(real)
 	assert.Equal(t, http.StatusForbidden, again.Code)

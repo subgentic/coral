@@ -45,7 +45,7 @@ func TestLinkAndKeySignInsEndTheSessionTheyReplace(t *testing.T) {
 	r := g.req("GET", "/?login_token="+tok, "", "10.0.0.5", oldCookie)
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, r)
-	require.Equal(t, http.StatusFound, w.Code)
+	require.Equal(t, linkSignedInCode, w.Code)
 	fresh := sessionCookie(t, w)
 	assert.True(t, g.ks.ValidateSession(fresh.Value))
 	assert.False(t, g.ks.ValidateSession(old), "the sign-in link ended the session it replaced")

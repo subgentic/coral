@@ -39,7 +39,7 @@ func TestOpenCoralOnThisComputerSignsInThroughASingleUseLink(t *testing.T) {
 		return rec
 	}
 	first := follow()
-	require.Equal(t, http.StatusFound, first.Code, first.Body.String())
+	require.Equal(t, linkSignedInCode, first.Code, first.Body.String())
 	assert.True(t, g.ks.ValidateSession(sessionCookie(t, first).Value))
 	// The one trace such a sign-in leaves: Settings > Sessions shows it as opened on this computer. An ordinary link's session is not labelled so.
 	ordinary, err := g.ks.MintLoginToken()
@@ -59,7 +59,7 @@ func TestOpenCoralOnThisComputerSignsInThroughASingleUseLink(t *testing.T) {
 	assert.Equal(t, 1, local, "the button's session is labelled")
 	assert.Equal(t, 1, plain, "an ordinary link's session is not")
 	second := follow()
-	assert.NotEqual(t, http.StatusFound, second.Code, "single use")
+	assert.NotEqual(t, linkSignedInCode, second.Code, "single use")
 }
 
 // Nothing is made for a request that is not this computer in Coral's account, not from Coral's own page, or an agent's.
