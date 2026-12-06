@@ -2,7 +2,9 @@
 // usage: node measure.mjs <label> <baseUrl> <coralBin> <dataDir> <width> <out.json>
 // Signs in with a one-time link (coral open --print), settles on Home, then opens the Analytics tab and records, in page time from that click:
 //   firstPaintMs  first frame where the Analytics view shows a section with content (more than 40 characters of text)
-//   fullLoadMs    the last /api/ request start or end, or DOM change in the view, before the first 2 s with neither (none in flight), within 60 s; null if never quiet
+//   fullLoadMs    the last Analytics /api/ request start or end, or DOM change in the view, before the first 2 s with neither (none in flight), within 60 s; null if never quiet.
+//                 The page-wide polls (/api/system/*, /api/live/*, /api/cloud/status, /api/board/projects) are left out.
+//   fullLoadPageMs the same with every /api/ request, the whole page
 //   heightMovePx  largest minus smallest height of the view from first paint to 60 s (the page jumping while you read)
 //   cls           layout shift score after the click
 //   idlePer30s    /api/ requests started between 60 s and 120 s after the click, per 30 s
@@ -83,18 +85,22 @@ const RECORDER = `(() => {
     await pause(OBSERVE_MS);
     const R = await ev(`(() => { const R = window.__an; return { start: R.start, fetches: R.fetches.map(f => [f.s - R.start, f.e === null ? null : f.e - R.start, f.url]), muts: R.muts.map(t => t - R.start), heights: R.heights, firstPaint: R.firstPaint, cls: R.cls, updating: /Updating/i.test((document.getElementById('cost-dashboard-view') || {}).textContent || ''), nodes: document.getElementsByTagName('*').length }; })()`);
     if (process.env.AN_DEBUG) console.log(JSON.stringify({ start: R.start, fetches: R.fetches.length, muts: R.muts.length, heights: R.heights.length, dbg: await ev(`(() => { const v = document.getElementById('cost-dashboard-view'); return { v: !!v, rects: v ? v.getClientRects().length : -1, secs: v ? v.querySelectorAll('.cost-section').length : -1, active: document.querySelector('.view.active, [data-view].active')?.id, err: window.__anErr || null, vis: document.visibilityState }; })()`) }));
-    // full load: walk the timeline of request ends and changes; the first gap of QUIET_MS with nothing in flight ends the load
-    const events = [...R.muts, ...R.fetches.map(f => f[0]), ...R.fetches.filter(f => f[1] !== null).map(f => f[1])].filter(t => t <= LOAD_CAP_MS).sort((a, b) => a - b);
-    const inFlight = t => R.fetches.some(f => f[0] <= t && (f[1] === null || f[1] > t));
-    let fullLoad = null;
-    if (R.firstPaint !== null) {
+    // full load: walk the timeline of request starts/ends and changes in the view; the first gap of QUIET_MS with nothing in flight ends the load.
+    // fullLoadMs counts only the Analytics reads (the page-wide polls below are left out); fullLoadPageMs counts every /api/ read, the whole page.
+    const PAGE_POLLS = /^\/api\/(system\/|live\/|cloud\/status|board\/projects)/;
+    const loadEnd = fetches => {
+      const events = [...R.muts, ...fetches.map(f => f[0]), ...fetches.filter(f => f[1] !== null).map(f => f[1])].filter(t => t <= LOAD_CAP_MS).sort((a, b) => a - b);
+      const inFlight = t => fetches.some(f => f[0] <= t && (f[1] === null || f[1] > t));
+      if (R.firstPaint === null) return null;
       let last = R.firstPaint;
       for (const t of [...events.filter(t => t > R.firstPaint), Infinity]) {
-        if (t - last >= QUIET_MS && !inFlight(last + 1)) { fullLoad = last; break; }
+        if (t - last >= QUIET_MS && !inFlight(last + 1)) return last;
         last = Math.max(last, t);
-        if (last > LOAD_CAP_MS) break;
+        if (last > LOAD_CAP_MS) return null;
       }
-    }
+      return null;
+    };
+    const fullLoad = loadEnd(R.fetches.filter(f => !PAGE_POLLS.test(f[2]))), fullLoadPage = loadEnd(R.fetches);
     const hs = R.heights.filter(([t]) => R.firstPaint !== null && t <= LOAD_CAP_MS);
     const atFirst = R.heights.filter(([t]) => t <= (R.firstPaint ?? 0)).pop();
     const after = [...(atFirst ? [atFirst] : []), ...hs.filter(([t]) => t > R.firstPaint)].map(([, h]) => h);
@@ -103,14 +109,14 @@ const RECORDER = `(() => {
     const first60 = reqs.filter(r => r.wall - t0 < 60000);
     const top = list => Object.entries(list.reduce((m, r) => ((m[r.url] = (m[r.url] || 0) + 1), m), {})).sort((a, b) => b[1] - a[1]).slice(0, 12);
     const res = {
-      label, width, firstPaintMs: R.firstPaint === null ? null : Math.round(R.firstPaint), fullLoadMs: fullLoad === null ? null : Math.round(fullLoad),
+      label, width, firstPaintMs: R.firstPaint === null ? null : Math.round(R.firstPaint), fullLoadMs: fullLoad === null ? null : Math.round(fullLoad), fullLoadPageMs: fullLoadPage === null ? null : Math.round(fullLoadPage),
       heightMovePx: heightMove, heightAtFirstPaint: atFirst ? atFirst[1] : null, heightFinal: R.heights.length ? R.heights[R.heights.length - 1][1] : null,
       cls: +R.cls.toFixed(3), idlePer30s: idle.length / 2, idleKBPer30s: Math.round(idle.reduce((s, r) => s + r.bytes, 0) / 2048),
       first60Reqs: first60.length, first60KB: Math.round(first60.reduce((s, r) => s + r.bytes, 0) / 1024), updatingAtEnd: R.updating, domNodes: R.nodes,
       topFirst60: top(first60), topIdle: top(idle), heights: R.heights.map(([t, h]) => [Math.round(t), h]),
     };
     fs.writeFileSync(out, JSON.stringify(res));
-    console.log(`${label} ${width}: firstPaint ${res.firstPaintMs} ms, fullLoad ${res.fullLoadMs} ms, height move ${res.heightMovePx} px, idle ${res.idlePer30s}/30 s, first 60 s ${res.first60Reqs} reqs`);
+    console.log(`${label} ${width}: firstPaint ${res.firstPaintMs} ms, fullLoad ${res.fullLoadMs} ms (whole page ${res.fullLoadPageMs} ms), height move ${res.heightMovePx} px, idle ${res.idlePer30s}/30 s, first 60 s ${res.first60Reqs} reqs`);
   } finally {
     if (client) await client.close().catch(() => {});
     chrome.kill('SIGTERM');
