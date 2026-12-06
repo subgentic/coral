@@ -83,8 +83,14 @@
 .dt-row-modes.dt-chat-rows.dt-mode-normal:not(.dt-mail-on) .dt-row::after { display: none; }
 .dt-row-modes.dt-chat-rows.dt-mode-normal:not(.dt-mail-on) .ir-native-meta { order: 2; margin-inline-start: auto; white-space: nowrap; }
 .dt-row-modes.dt-chat-rows.dt-mode-normal:not(.dt-mail-on) .ir-native-meta ~ .ir-native-meta { margin-inline-start: 0; }
-.dt-row-modes.dt-chat-rows.dt-mode-normal:not(.dt-mail-on) :is(.ir-native-status, .ir-native-time, .ir-native-actions) { align-self: center; }
+/* top-aligned rows, the other text right-aligned (the Operator, 12-05) */
+.dt-row-modes.dt-chat-rows.dt-mode-normal:not(.dt-mail-on) .dt-row { align-items: flex-start; }
+.dt-row-modes.dt-chat-rows.dt-mode-normal:not(.dt-mail-on) .dt-row > :is(td.dt-td, td.dt-check) { align-items: flex-start; }
+.dt-row-modes.dt-chat-rows.dt-mode-normal:not(.dt-mail-on) :is(.ir-native-meta, .ir-native-status, .ir-native-time, .ir-native-actions) { align-self: flex-start; justify-content: flex-end; text-align: end; }
 .dt-row-modes.dt-chat-rows.dt-mode-normal:not(.dt-mail-on) .ir-native-actions { order: 4; margin-inline-start: 0; }
+/* the time is the last thing on the row, flush right; the star slot sits before it, the same on every row (the Operator, 12-05) */
+.dt-row-modes.dt-chat-rows.dt-mode-normal:not(.dt-mail-on) .ir-native-time { order: 5; }
+.dt-row-modes.dt-chat-rows.dt-mode-normal:not(.dt-mail-on) .ir-native-actions .dt-flag { margin-block: -6px; }
 /* the buttons already fade in on the row's hover or focus (data_table.css): the actions cell stays focusable meanwhile, so the Compact hide of other tables' actions is lifted here */
 .dt-row-modes.dt-chat-rows:not(.dt-mode-normal) .dt-row:not(:hover):not(:focus-within) .ir-native-actions,
 .dt-row-modes.dt-chat-rows.dt-mode-normal:not(.dt-mail-on) .dt-row:not(:hover):not(:focus-within) .ir-native-actions { visibility: visible; }
