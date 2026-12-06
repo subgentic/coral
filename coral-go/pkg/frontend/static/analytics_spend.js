@@ -17,7 +17,7 @@ const { phoneOneLine } = await importOnce('./analytics_views.js'); // a phone: o
 const TEAM_KEY = 'coral-spend-team';
 const HOURLY_WHY = 'Hourly is for the last 24 hours.';
 const DRIFT = 1.3; // the bar of a day is amber when it is 30% above usual (colour only: nothing is sent to anyone)
-const model = { team: '', range: 'range=24h', sig: 'day', hourly: true, word: '24 h', words: 'last 24 h', data: null, loading: false, error: '', seq: 0, metric: 'tokens', grain: 'day', doneGrain: 'day' };
+const model = { team: '', choices: [], range: 'range=24h', sig: 'day', hourly: true, word: '24 h', words: 'last 24 h', data: null, loading: false, error: '', seq: 0, metric: 'tokens', grain: 'day', doneGrain: 'day' };
 let root = null, timeRoot = null;
 
 
@@ -169,7 +169,7 @@ function drawSpend() {
     const body = root && root.querySelector('.spend-body'); if (!body) return;
     body.replaceChildren();
     body.setAttribute('aria-busy', String(model.loading));
-    if (!model.team) { body.append(el('p', 'empty-state', 'Open a team to see how many tokens its commits take.')); return; }
+    if (!model.team) { body.append(model.choices.length ? pickTeam('Tokens per commit is counted per team. Pick one:') : el('p', 'empty-state', 'Open a team to see how many tokens its commits take.')); return; }
     if (model.error) {
         const e = el('div', 'empty-state spend-error'); e.setAttribute('role', 'alert'); e.append(el('span', null, model.error + ' '));
         const b = el('button', 'btn btn-small', 'Retry'); b.type = 'button'; b.addEventListener('click', () => loadSpend()); e.append(b); body.append(e); return;
@@ -203,11 +203,28 @@ function timeHeadline(w, u, word) {
     return `${parts.join(', ')}.`;
 }
 
+/** "All teams" in the page bar: these counts are a team's own (its repository, its tasks), so the card offers each team as a button that sets the page bar's Team, the page's one team filter (task #24760). */
+function pickTeam(words) {
+    const box = el('div', 'empty-state spend-pick-wrap'); box.append(el('p', null, words));
+    const row = el('div', 'spend-pick'); row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Teams');
+    for (const t of model.choices) {
+        const b = el('button', 'btn spend-pick-btn', teamLabel(t)); b.type = 'button';
+        b.addEventListener('click', () => {
+            const bar = document.getElementById('cost-team'); if (!bar) return;
+            if (![...bar.options].some(o => o.value === t)) bar.append(new Option(teamLabel(t), t));
+            bar.value = t; bar.dispatchEvent(new Event('change', { bubbles: true })); // the page re-reads for the team (cost_dashboard.js), this card with it
+        });
+        row.append(b);
+    }
+    box.append(row);
+    return box;
+}
+
 function drawTime() {
     const body = timeRoot && timeRoot.querySelector('.time-body'); if (!body) return;
     body.replaceChildren();
     const tt = model.data && model.data.task_time;
-    if (!model.team) { body.append(el('p', 'empty-state', 'Open a team to see how long its tasks take.')); return; } // the view is in the list for every team: with none, it says so
+    if (!model.team) { body.append(model.choices.length ? pickTeam('Task time is counted per team. Pick one:') : el('p', 'empty-state', 'Open a team to see how long its tasks take.')); return; } // the view is in the list for every team: with none, it says so
     if (!tt || model.error) { if (!model.loading) body.append(el('p', 'empty-state', model.error || 'No task time for this team yet.')); return; }
     const w = tt.window || {}, u = tt.usual || {};
     const usualDay = num(u.done) != null ? Math.round(u.done / 7) : null;
@@ -276,8 +293,10 @@ export function showSpend(host, period, timeHost, force = false) {
     const sr = spendRange(period);
     const list = teams();
     const saved = isCloud() ? '' : browserLocal.get(TEAM_KEY) || '';
-    const bar = document.getElementById('cost-team')?.value || ''; // the page bar's Team select (#21111) picks the team here when it is one of these
-    const team = bar && list.includes(bar) ? bar : list.includes(model.team) ? model.team : (list.includes(saved) ? saved : (list[0] || ''));
+    const barSel = document.getElementById('cost-team'), bar = barSel?.value || ''; // the page bar's Team select (#21111) picks the team here when it is one of these
+    const pick = !!barSel && !bar && list.length > 1; // "All teams" and several: the card asks which, with the page bar's own Team (task #24760); never a second Team select that contradicts it
+    const team = pick ? '' : bar || (list.includes(model.team) ? model.team : null) || (list.includes(saved) ? saved : (list[0] || '')); // a team in the page bar is the team, even before its board is in the list (else the card showed another)
+    model.choices = pick ? list : [];
     const changed = team !== model.team || period !== model.sig;
     model.team = team; model.sig = period; Object.assign(model, sr);
     if (!host.dataset.built) {
@@ -294,7 +313,7 @@ export function showSpend(host, period, timeHost, force = false) {
     const sel = host.querySelector('.spend-team-select');
     sel.replaceChildren(...list.map(t => new Option(teamLabel(t), t)));
     sel.value = team;
-    host.querySelector('.spend-head').hidden = list.length < 2 || (!!bar && list.includes(bar)); // a team picked in the page bar decides: no second Team select (task #24410)
+    host.querySelector('.spend-head').hidden = list.length < 2 || !!barSel; // the page bar's Team is the one team filter (tasks #24410, #24760): this select is for a page without it
     if (changed) model.data = null;
     readBoards().then(more => { if (more && host.isConnected) showSpend(host, period, timeHost); }); // the boards' teams came in: the picker is drawn again with them
     return loadSpend(force);
