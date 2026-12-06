@@ -62,7 +62,7 @@ const UNVERSIONED_OK = new Set(['/static/sw.js', '/static/panel_host.html', '/st
         assert.ok(icons.includes(prefix + 'icon-512.png'), 'icon-512.png resolves under the prefix: ' + JSON.stringify(icons));
         assert.deepEqual(icons.filter(p => !p.startsWith(prefix)), [], 'every manifest icon resolves under the prefix');
         const versioned = cold.filter(r => new URL(r.url).pathname.startsWith(prefix));
-        assert.ok(versioned.length >= 3 && versioned.length < 40, 'one script and one stylesheet, not 160 files, load under the prefix: ' + versioned.length);
+        assert.ok(versioned.length >= 3 && versioned.length < 50, 'one script and one stylesheet, not 160 files, load under the prefix: ' + versioned.length); // 50: the 10 lazy files of the row modes chain data_table.js loads after the first paint (task #24748)
         assert.ok(versioned.some(r => r.url.includes('/vendor/fonts/')), 'fonts (relative url() in fonts.css) load under the prefix');
         for (const r of versioned) assert.match(r.cache, /immutable/, 'immutable: ' + r.url);
         console.log(`PASS cold: ${versioned.length} files under ${prefix}, immutable; app.js once`);
