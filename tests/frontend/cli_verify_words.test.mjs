@@ -18,6 +18,10 @@ for (const typed of ['', '  ', 'codex']) {
 const nf = cliVerifyWords({ ok: true, data: { found: false }, typed: '/opt/tools/codex', type: 'codex' });
 assert.equal(nf.text, 'Not found'); assert.equal(nf.cls, 'cli-verify-fail'); assert.match(nf.hint, /nothing at that path/i); assert.match(nf.hint, /empty/i);
 
+// A path that runs and is not that CLI (#24752): the server's sentence is the hint, not "nothing at that path".
+const notCli = cliVerifyWords({ ok: true, data: { found: false, message: 'This is not Claude Code: asked for its version, the program did not answer with one. Set the CLI path in Settings > Providers to the claude program, or clear it to use the one on PATH.' }, typed: '/bin/echo', type: 'claude' });
+assert.equal(notCli.text, 'Not found'); assert.equal(notCli.cls, 'cli-verify-fail'); assert.match(notCli.hint, /^This is not Claude Code/); assert.doesNotMatch(notCli.hint, /nothing at that path/i);
+
 // refused: the reason, and the fix
 const refused = (error, type = 'claude', typed = '/tmp/bt/bin/mock-agent') => cliVerifyWords({ ok: false, status: 400, data: { error }, typed, type });
 let r = refused('binary is in a temporary folder');
