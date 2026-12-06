@@ -29,6 +29,10 @@ function say(row, text, error = false) {
 }
 async function persist(e) {
     if (!eligible(e) || e.dataset.saving === '1') return;
+    // Windows' Copy as path adds a matching pair of double quotes. Remove only
+    // that outer pair; the server still validates the full path and its contents.
+    const cliPath = e.id.startsWith('settings-cli-path-');
+    if (cliPath) { const v = e.value.trim(); if (v.length > 1 && v.startsWith('"') && v.endsWith('"')) e.value = v.slice(1,-1); }
     const before = values.get(e), after = read(e), row = e.closest('.sv-row');
     if (!before || same(before,after)) return;
     // Derive the payload with only this control changed, including aliases (Antigravity/Gemini)
@@ -58,7 +62,7 @@ async function persist(e) {
         remember(e); say(row,'Saved');
         if (e.id === 'settings-gdoc-share') importOnce('./google_settings.js').then(m => m.loadGoogle()).catch(() => {}); // the Google block follows the switch in this same session, not only when Storage is next opened (#20286)
     } catch (error) {
-        write(e,before); remember(e);
+        if (!cliPath) { write(e,before); remember(e); } // a rejected path stays editable so its typo can be corrected
         e.dispatchEvent(new Event('input', {bubbles:true}));
         e.dispatchEvent(new Event('change', {bubbles:true})); // repaint dependent help/rows while saving blocks another request
         say(row,error?.userMessage ? `Not saved. ${error.userMessage} Try again.` : 'Not saved. Try again.',true);
