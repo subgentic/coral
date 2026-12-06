@@ -58,7 +58,8 @@ const R = `const r = e => { if (!e) return null; const b = e.getBoundingClientRe
             T.state.settings = { ...T.state.settings, inbox_first_team: 'on' }; T.state.liveSessions = []; T.state.servers = []; true`);
         await ev(`import((window.__coralStatic || '/static/') + 'welcome_items.js').then(m => { m.holdFirstTeam(true); return true; })`); // Coral's one own row (Launch your first team, task #24471), held due whatever this server has
         await ev(`window.switchNavTab('hub-inbox'); import(${S} + 'inbox_tab.js').then(m => { m.updateInboxTab(); return m.selectInboxTab('needs'); }).then(() => true)`);
-        await waitFor(`document.querySelectorAll('#group-table-view .nl-row[data-needs-key^="local:welcome:"]').length === 1`, 'the Launch your first team row (a row of the Needs you ledger)', 8000); await settle(600);
+        await waitFor(`document.querySelectorAll('#group-table-view .nl-row[data-needs-key^="local:welcome:"]').length === 1`, 'the Launch your first team row (a row of the Needs you ledger)', 8000);
+        await waitFor(`document.querySelectorAll('#group-table-view .nl-row[data-needs-key^="local:welcome:"] .inbox-welcome-actions button').length >= 1`, 'its Launch button (first_team.js is lazy: the row is drawn first and its button joins it once the module loads; a slow runner took over 600 ms, task #24696)', 8000); await settle(600);
         const welcome = await ev(`[...document.querySelectorAll('#group-table-view .inbox-welcome-actions button')].filter(b => b.getClientRects().length).map(b => { const q = b.getBoundingClientRect(); return { t: b.textContent.trim() || b.getAttribute('aria-label'), x: Math.round(q.x), r: Math.round(q.right), w: innerWidth }; })`);
         check(welcome.length >= 1 && welcome.every(b => b.x >= 0 && b.r <= b.w), `each welcome row's button is on the screen (x >= 0, right <= ${720}): ` + JSON.stringify(welcome));
 
