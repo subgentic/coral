@@ -3,7 +3,9 @@
 package agent
 
 import (
+	"os"
 	"path/filepath"
+	"strings"
 
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
@@ -50,4 +52,14 @@ func savedPathDirs() []string {
 		dirs = append(dirs, filepath.SplitList(v)...)
 	}
 	return dirs
+}
+
+// profileIsRedirected: the home folder this process is told (USERPROFILE) is not the profile folder Windows keeps for the account the process runs as. A token that cannot say is not redirected.
+func profileIsRedirected() bool {
+	real, err := windows.GetCurrentProcessToken().GetUserProfileDirectory()
+	if err != nil || real == "" {
+		return false
+	}
+	home, _ := os.UserHomeDir()
+	return home != "" && !strings.EqualFold(filepath.Clean(home), filepath.Clean(real))
 }

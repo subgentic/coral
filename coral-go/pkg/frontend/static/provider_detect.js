@@ -16,7 +16,7 @@ export async function check(type, signin, recheck) {
  *  onReady, when given, hears { kind: 'ready', type, found } as soon as one provider is ready, and again as more are, before the slowest has answered. */
 export async function detect(recheck = false, types = TYPES, preferred = '', onReady = null) {
     types = preferred && types.includes(preferred) ? [preferred, ...types.filter(t => t !== preferred)] : types; // the person's own default first (#23897), else the order given
-    const states = new Array(types.length).fill(null), commands = {};
+    const states = new Array(types.length).fill(null), commands = {}, paths = {}; // paths: where each found provider is, as the check says (task #24693: the card shows it, so what it says is what a launch uses)
     const readyNow = () => types.filter((t, i) => states[i] === 'found');
     const one = async (type, i) => {
         const d = await check(type, false, recheck);
@@ -24,12 +24,12 @@ export async function detect(recheck = false, types = TYPES, preferred = '', onR
         if (typeof d.install_command === 'string') commands[type] = d.install_command;
         if (d.found !== true || d.supported === false) { states[i] = 'absent'; return; }
         if (type !== 'agy') { const s = await check(type, true, false); if (s && s.signed_in === false) { states[i] = 'signedout'; return; } } // agy has no sign-in status command to ask; a sign-in check asked only of a CLI that is there
-        states[i] = 'found';
-        if (onReady) { const found = readyNow(); onReady({ kind: 'ready', type: found[0], found }); }
+        states[i] = 'found'; if (typeof d.path === 'string' && d.path) paths[type] = d.path;
+        if (onReady) { const found = readyNow(); onReady({ kind: 'ready', type: found[0], found, paths: { ...paths } }); }
     };
     await Promise.all(types.map(one));
     const found = readyNow(), signedOut = types.filter((t, i) => states[i] === 'signedout');
-    if (found.length) return { kind: 'ready', type: found[0], found };
+    if (found.length) return { kind: 'ready', type: found[0], found, paths };
     if (signedOut.length) return { kind: 'signin', type: signedOut[0], signedOut };
     return states.every(x => x === 'unknown') ? { kind: 'unknown' } : { kind: 'none', commands };
 }

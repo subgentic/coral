@@ -18,6 +18,11 @@ var savedPathFolders atomic.Pointer[[]string]
 // readSavedPath lists the saved Path's folders, system first, as Windows builds a new process's PATH (saved_path_windows.go); nil where there is none. A variable so a test owns it.
 var readSavedPath = savedPathDirs
 
+// profileRedirected reports whether this process runs on a profile folder of its own: HOME or USERPROFILE point somewhere other than the account's real profile (a test or a walk that
+// isolates a profile). The saved Path is the account's, not that profile's, so nothing in it is searched then (task #24693: a redirected profile found the account's own claude.exe and
+// agy.exe through it). A variable so a test owns it (saved_path_windows.go asks the process token for the real folder; elsewhere there is no saved Path).
+var profileRedirected = profileIsRedirected
+
 // RefreshSavedPath re-reads the saved Path and keeps its absolute folders that this process's PATH does not hold, without duplicates. It returns how many it kept.
 func RefreshSavedPath() int {
 	key := func(d string) string {
@@ -34,6 +39,10 @@ func RefreshSavedPath() int {
 		}
 	}
 	var kept []string
+	if profileRedirected() {
+		savedPathFolders.Store(&kept)
+		return 0
+	}
 	for _, d := range readSavedPath() {
 		d = strings.TrimSpace(d)
 		if d == "" || !filepath.IsAbs(d) { // a relative entry would be read against Coral's working folder
