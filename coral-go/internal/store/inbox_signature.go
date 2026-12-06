@@ -6,12 +6,14 @@ import "context"
 // Needs you list kept here, read once per live-feed build. A kind whose query fails (a table or column an older file lacks) is left out, and the page reads
 // that list on its old timer.
 var inboxSignatureQueries = []struct{ kind, query string }{
-	{"skills", `SELECT COUNT(*) || ':' || IFNULL(MAX(created_at), '') || ':' || (SELECT IFNULL(MAX(decided_at), '') FROM skills) FROM skills WHERE status = 'pending'`},
+	// Counts and rowids, not MAX of an RFC3339Nano time (it does not sort within a second): a new skill, a decided one (decided_at set) and a link request that ended or
+	// was allowed each change a count.
+	{"skills", `SELECT (SELECT COUNT(*) || ':' || IFNULL(MAX(rowid), 0) FROM skills WHERE status = 'pending') || ':' || (SELECT COUNT(decided_at) FROM skills)`},
 	// The Inbox's recent runs: a new run, one that ended, one opened (seen).
 	{"runs", `SELECT (SELECT IFNULL(MAX(id), 0) || ':' || IFNULL(MAX(finished_at), '') || ':' || IFNULL(MAX(seen_at), '') FROM scheduled_runs) || '/' ||
 		(SELECT IFNULL(MAX(id), 0) || ':' || IFNULL(MAX(finished_at), '') || ':' || IFNULL(MAX(seen_at), '') FROM workflow_runs)`},
-	{"devices", `SELECT COUNT(*) || ':' || IFNULL(MAX(changed_at), 0) || ':' || IFNULL(MAX(removed_at), 0) FROM device_keys`},
-	{"links", `SELECT COUNT(*) || ':' || IFNULL(MAX(created_at), '') || ':' || IFNULL(MAX(ended_at), '') || ':' || IFNULL(MAX(allowed_at), '') FROM cloud_link_request`},
+	{"device_keys", `SELECT COUNT(*) || ':' || IFNULL(MAX(changed_at), 0) || ':' || IFNULL(MAX(removed_at), 0) FROM device_keys`},
+	{"links", `SELECT COUNT(*) || ':' || IFNULL(MAX(rowid), 0) || ':' || COUNT(ended_at) || ':' || COUNT(allowed_at) FROM cloud_link_request`},
 	// A comment the Operator left on a file, waiting for its agent (Waiting on agent's other half).
 	{"comments", `SELECT (SELECT IFNULL(MAX(id), 0) FROM artifact_comments) || ':' || (SELECT COUNT(*) FROM artifact_comment_asks)`},
 }
