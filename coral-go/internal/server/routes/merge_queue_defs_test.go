@@ -44,6 +44,11 @@ func newQueueDefRig(t *testing.T) *queueDefRig {
 	r.Get("/api/merges/queues/{id}", h.ShowQueue)
 	r.Post("/api/merges/queues", h.CreateQueue)
 	r.Patch("/api/merges/queues/{id}", h.EditQueue)
+	r.Post("/api/merges/queues/{id}/batches", h.StartBatch)
+	r.Post("/api/merges/queues/{id}/batches/{n}/tasks", h.AddToBatch)
+	r.Patch("/api/merges/queues/{id}/batches/{n}", h.EditBatch)
+	r.Post("/api/merges/queues/{id}/send-back", h.SendBack)
+	r.Post("/api/merges/queues/{id}/order", h.Order)
 	g.r = r
 	return g
 }
