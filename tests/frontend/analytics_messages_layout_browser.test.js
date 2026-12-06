@@ -40,7 +40,9 @@ const ACTIVITY = { project: TEAM, days: Array.from({ length: 14 }, (_, i) => ({ 
         for (const [w, theme] of [[1280, 'light'], [1280, 'dark'], [390, 'light'], [390, 'dark']]) {
             await Emulation.setDeviceMetricsOverride({ width: w, height: 900, deviceScaleFactor: 1, mobile: w < 600 }); await Emulation.setTouchEmulationEnabled({ enabled: w < 600 });
             await ev(`document.documentElement.setAttribute('data-theme', ${JSON.stringify(theme)}); true`);
-            await waitFor(`window.innerWidth === ${w} && !!(${card('Across teams')})`, `the tab at ${w}`, 8000);
+            await waitFor(`window.innerWidth === ${w}`, `the window at ${w}`, 8000);
+            await ev(`(async () => { const row = [...document.querySelectorAll('#cost-nav-list .row-btn, .view-list [data-key="comm"]')].find(b => b.getClientRects().length && /Team communication/.test(b.textContent)); if (row) row.click(); else { const m = await import((window.__coralStatic || '/static/') + 'analytics_views.js'); m.selectView('comm'); } return true; })()`); // a phone shows the list of views until one is picked
+            await waitFor(`!!(${card('Across teams')}) && (${card('Across teams')}).getClientRects().length > 0`, `the tab on screen at ${w}`, 8000);
             await new Promise(r => setTimeout(r, 400)); // sleep-ok: the tab's resize redraw settles
             const at = `${w} ${theme}`;
             const boxes = await ev(`(() => { const host = document.getElementById('cost-comm'); return ['Who talks to whom', 'Messages over time', 'Sent and received by agent', 'Across teams'].map(t => { const c = [...host.querySelectorAll('.atab-card')].find(x => x.querySelector('.atab-h')?.textContent.trim().startsWith(t)); const r = c ? c.getBoundingClientRect() : null, pw = c ? c.parentElement.getBoundingClientRect() : null; return r && { t, top: Math.round(r.top + scrollY), left: Math.round(r.left - pw.left), share: +(r.width / pw.width).toFixed(2), parent: c.parentElement.id || c.parentElement.className }; }); })()`);
