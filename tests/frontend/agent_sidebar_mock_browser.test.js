@@ -43,8 +43,12 @@ const { setTheme } = require('./helpers/contrast');
    // 2. the task line: #N is the one link, the title is not; no state pill in a row
    const tline = await ev(`(() => { const t = ${R('Frontend Dev')}.querySelector('.session-task-line'), a = t.querySelector('.task-id-link'); return { text: t.textContent, link: a && a.textContent, role: a && a.getAttribute('role'), links: t.querySelectorAll('[role=link], a').length, pills: document.querySelectorAll('${root} .session-group-item .session-state-pill').length }; })()`);
    assert.deepEqual(tline, { text: '#412Guest checkout: address form', link: '#412', role: 'link', links: 1, pills: 0 }, `${width}: the task line ` + JSON.stringify(tline));
-   // 3. queued: a tag at the right, after the name's spacer and before the time
-   assert.equal(await ev(`(() => { const r = ${R('Frontend Dev 2')}, q = r.querySelector('.status-queued'), t = r.querySelector('.session-time'); return q.textContent + ':' + (q.getBoundingClientRect().right <= t.getBoundingClientRect().left) + ':' + (q.getBoundingClientRect().left > r.querySelector('.session-label').getBoundingClientRect().right); })()`), 'queued:true:true', `${width}: "queued" sits at the right, before the time`);
+   // 3. queued: a tag at the right, after the name's spacer and before the time; on the phone's card (the cards the Operator approved in task #24650, built in task #24652)
+   // it is a tag at the end of the task line, the name row's one hidden (phone_agents_cards_browser checks the card the same way)
+   if (!mobile) assert.equal(await ev(`(() => { const r = ${R('Frontend Dev 2')}, q = r.querySelector('.status-queued'), t = r.querySelector('.session-time'); return q.textContent + ':' + (q.getBoundingClientRect().right <= t.getBoundingClientRect().left) + ':' + (q.getBoundingClientRect().left > r.querySelector('.session-label').getBoundingClientRect().right); })()`), 'queued:true:true', `${width}: "queued" sits at the right, before the time`);
+   else assert.equal(await ev(`(() => { const r = ${R('Frontend Dev 2')}, shown = [...r.querySelectorAll('.status-queued')].filter(e => e.getClientRects().length), q = shown[0], line = r.querySelector('.session-task-line'), a = line.querySelector('.task-id-link'), qr = q && q.getBoundingClientRect(), rr = r.getBoundingClientRect();
+       lr = line.getBoundingClientRect();
+       return shown.length + ':' + (q && q.textContent) + ':' + !!(q && Math.abs(qr.top - lr.top) < 4) + ':' + !!(q && qr.left >= lr.right - 1 && qr.left >= a.getBoundingClientRect().right) + ':' + !!(q && qr.right <= rr.right); })()`), '1:queued:true:true:true', `${width}: "queued" is one tag at the end of the card's task line (after its #N) and inside the card`);
    // 4. headings like the other pages, the team line quiet, no Archived fold (task #23868), Group by names the grouping
    assert.deepEqual(await ev(`[...document.querySelectorAll('${root} .status-sub')].map(h => h.querySelector('.status-name').textContent + ' ' + h.querySelector('.session-group-count').textContent)`), ['On a task 7', 'No task 2'], `${width}: the headings (asleep agents stay in their group; a heading counts the agents awake, task #22328)`);
    assert.deepEqual(await ev(`(() => { const h = document.querySelector('${root} .session-team-group > .board-card-header'); return [h.querySelector('.session-group-count').textContent, !!h.querySelector('.team-group-icon, .team-health-btn')]; })()`), ['10', false], `${width}: the team line is its name and count (its agents awake: 12 less the 2 asleep, task #22328)`);
@@ -63,7 +67,8 @@ const { setTheme } = require('./helpers/contrast');
    const ink = () => ev(`(() => { const e = document.createElement('span'); e.style.color = 'var(--text-primary)'; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; })()`);
    const nameOf = n => ev(`(() => { const c = getComputedStyle(${R(n)}.querySelector('.session-label')); return [c.fontWeight, c.color]; })()`);
    const [restW, restC] = await nameOf('Writer'), [needW, needC] = await nameOf('QA'), inkNow = await ink();
-   assert.ok(restW === '500' && restC !== inkNow, `${width}: a name at rest is medium and not the primary ink: ${restW} ${restC} (primary ${inkNow})`);
+   if (!mobile) assert.ok(restW === '500' && restC !== inkNow, `${width}: a name at rest is medium and not the primary ink: ${restW} ${restC} (primary ${inkNow})`);
+   else assert.deepEqual([restW, restC], ['400', inkNow], `${width}: the card's name at rest is regular in the primary ink (the cards the Operator approved in task #24650, built in task #24652)`);
    assert.deepEqual([needW, needC], ['600', inkNow], `${width}: an agent that needs you has a bold name in the primary ink`);
    { // Group and filter is an icon beside the search box (the Operator 18:31Z, task #22208): no words, the hide button's look, a 44 px target on a phone; its name says the grouping
     const gb = await ev(`(() => { const b = [...document.querySelectorAll('.sidebar-groupby-btn')].find(b => b.getClientRects().length), r = b.getBoundingClientRect(); return { text: b.innerText.trim(), name: b.getAttribute('aria-label'), title: b.title, icon: !!b.querySelector('svg path[d="M4 7h16M7 12h10M10 17h4"]'), w: Math.round(r.width), h: Math.round(r.height), border: getComputedStyle(b).borderTopColor }; })()`);
@@ -71,7 +76,8 @@ const { setTheme } = require('./helpers/contrast');
     assert.equal(gb.name, 'Group and filter: grouped by Team, Task', `${width}: its name says the grouping`);
     if (mobile) assert.ok(gb.w >= 44 && gb.h >= 44, `${width}: a 44 px target ${JSON.stringify(gb)}`);
    }
-   assert.equal(await ev(`document.querySelectorAll('[data-phone-chip], .sidebar-header[data-header="agents"] [data-group-toggle], .mobile-list-header [data-group-toggle]').length`), 0, `${width}: no status pills and no expand/collapse-all (the Orchestrator's calls 2 and 3)`);
+   // the phone's "N need you" / "N working" chips came back with the cards the Operator approved in task #24650 (built in task #24652); the sidebar has none
+   assert.equal(await ev(`document.querySelectorAll('${mobile ? '' : '[data-phone-chip], '}.sidebar-header[data-header="agents"] [data-group-toggle], .mobile-list-header [data-group-toggle]').length`), 0, `${width}: no ${mobile ? '' : 'status pills and no '}expand/collapse-all (the Orchestrator's calls 2 and 3)`);
    // 5. the time and "⋯": a hover swaps them on a wide screen; a phone shows both, the ⋯ 44 by 44, rows 48 high
    const rt = n => ev(`(() => { const r = ${R(n)}, t = r.querySelector('.session-time'), k = r.querySelector('.sidebar-kebab-btn'), kr = k.getBoundingClientRect(); return { time: t.getClientRects().length > 0, more: k.getClientRects().length > 0, w: Math.round(kr.width), h: Math.round(kr.height), row: Math.round(r.getBoundingClientRect().height) }; })()`);
    if (mobile) {
