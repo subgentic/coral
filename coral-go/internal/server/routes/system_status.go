@@ -105,7 +105,10 @@ func (h *SystemHandler) Status(w http.ResponseWriter, r *http.Request) {
 	if tmuxAvailable {
 		tmuxStatus = tracking.PrereqAvailable
 	}
-	tracking.TrackPrerequisite(tracking.ToolTmux, tmuxStatus, tracking.SourceSystemStatus)
+	// The PTY backend (Windows) never uses tmux and the dashboard hides it there: a "missing" event from it read as a blocked install (#24657). Only a server that could need tmux reports it.
+	if h.effectiveBackend() != "pty" {
+		tracking.TrackPrerequisite(tracking.ToolTmux, tmuxStatus, tracking.SourceSystemStatus)
+	}
 	out := map[string]any{
 		"startup_complete":  true,
 		"version":           config.Version,
