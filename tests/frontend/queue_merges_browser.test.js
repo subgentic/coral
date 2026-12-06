@@ -35,6 +35,7 @@ const BASE = require('./test_base').BASE;
   assert.equal(await ev(`document.querySelectorAll('.queue-merges .dt-mail-open').length`),2,'Your requests uses the Operator requester, not the author');
   await pickFilter(ev,'other-team','.queue-merges');
   assert.equal(await ev(`document.querySelectorAll('.queue-merges .dt-mail-open').length`),0,'Team and Your requests intersect');
+  assert.match(await ev(`document.querySelector('.queue-merges').textContent`),/No change matches these filters/,'empty result describes the active filters');
   await ev(`[...document.querySelectorAll('.queue-merges button')].find(b=>b.textContent==='Your requests').click();true`);
   assert.equal(await ev(`document.querySelectorAll('.queue-merges .dt-mail-open').length`),1,'Team filter works independently');
   await pickFilter(ev,'','.queue-merges');
