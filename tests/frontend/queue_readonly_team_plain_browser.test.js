@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady } = require('./helpers/wait');
+const { pickFilter } = require('./helpers/filter_menu');
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     try {
@@ -22,7 +23,7 @@ const { coralReady } = require('./helpers/wait');
         const team = `document.querySelector('#queue-tab-body tr[data-key] .queue-team')`;
         await waitFor(`/Local Agent/.test((document.getElementById('queue-tab-body') || {}).textContent || '') && !!${team}`, "this computer's queue", 10000);
         assert.equal(await ev(`${team}.tagName`), 'BUTTON', "this computer's own queue: the team opens its page");
-        await ev(`(() => { const s = document.querySelector('#queue-tab-body select'); s.value = 'box-2'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+        await pickFilter(ev, 'box-2', '#queue-tab-body'); // the Computer menu (filter_menu.js), the one filter control of the list pages since task #24554 (the Operator's style walk); it was a select
         await waitFor(`/Remote Agent/.test((document.getElementById('queue-tab-body') || {}).textContent || '') && !!${team}`, "the linked computer's queue", 10000);
         assert.equal(await ev(`${team}.tagName`), 'SPAN', "a linked computer's queue is read only: its team is plain text");
         assert.equal(await ev(`${team}.textContent.trim().length > 0`), true, 'with the team name');
