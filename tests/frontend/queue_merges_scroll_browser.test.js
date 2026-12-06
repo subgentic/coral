@@ -6,6 +6,7 @@ const { connect } = require('./agent_view_harness');
 const { coralReady } = require('./helpers/wait');
 const { setTheme } = require('./helpers/contrast');
 const { BASE } = require('./test_base');
+const shotFactory = require('./helpers/scene_shots'); // CORAL_SCREENSHOT_DIR: before and after frames of each width
 const MOCK = `(() => { window.__queueTickMs = 1500; const old = window.fetch.bind(window); window.__mergeReads = 0;
     const versions = ['v2.1.31', 'v2.1.30', 'v2.1.29', 'v2.1.28', 'v2.1.27'];
     const rows = Array.from({ length: 150 }, (_, i) => { const v = versions[i % 5], next = v === 'v2.1.31'; return { task_id: 1000 + i, title: 'Approved change number ' + i, board: 'team-' + (i % 3), author: 'Builder', requested_by: { name: 'Builder', operator: false },
@@ -20,6 +21,7 @@ const label = `[...document.querySelectorAll('[data-key="merges"] .view-list-nam
 (async () => {
     const { client, Page, Emulation, ev, waitFor } = await connect();
     const failures = [], check = (ok, name, data) => { console.log(`[${ok ? 'PASS' : 'FAIL'}] ${name}${data ? ' ' + JSON.stringify(data) : ''}`); if (!ok) failures.push(name); };
+    const shot = shotFactory(Page, 'queue-merges-scroll');
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: MOCK });
         for (const [width, theme] of [[1280, 'light'], [390, 'dark']]) {
@@ -42,9 +44,11 @@ const label = `[...document.querySelectorAll('[data-key="merges"] .view-list-nam
                 return { top: box.scrollTop, max: box.scrollHeight - box.clientHeight, text: btn.textContent.trim().slice(0, 40) }; })()`);
             await waitFor(`!!document.querySelector('.queue-merges .dt-detail:not([hidden]) .queue-merge-detail')`, 'the change details', 3000);
             const before = await ev(`(() => { const box = window.__mergesScroller(document.getElementById('queue-tab-body')); return { top: box.scrollTop, reads: window.__mergeReads, tag: (window.__mergesPanel = document.querySelector('.queue-merges'), 1) }; })()`);
+            await shot(`${width}-${theme}-1-scrolled-details-open`);
             await new Promise(r => setTimeout(r, 4500)); // sleep-ok: three of the Queue tab's 1.5 s clock refreshes (and a 5 s poll) go by untouched
             const later = await ev(`(() => { const box = window.__mergesScroller(document.getElementById('queue-tab-body')); return { top: box.scrollTop, open: document.querySelectorAll('.queue-merges .dt-detail:not([hidden]) .queue-merge-detail').length, same: window.__mergesPanel === document.querySelector('.queue-merges') }; })()`);
             const labels = await ev(label);
+            await shot(`${width}-${theme}-2-after-refreshes`);
             console.log(`[INFO] ${width} ${theme}: opened ${JSON.stringify(opened)}, before ${JSON.stringify(before)}, after refreshes ${JSON.stringify(later)}`);
             check(opened.max > 600, `${width} ${theme}: the list is long enough to scroll`, opened);
             check(Math.abs(later.top - before.top) <= 2, `${width} ${theme}: the scroll position is unchanged after 2+ refreshes`, { before: before.top, after: later.top });
