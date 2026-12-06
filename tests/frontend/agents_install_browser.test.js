@@ -48,14 +48,15 @@ const { coralReady } = require('./helpers/wait');
             await ev(`${panel}.querySelector('.agents-install-toggle').click(); true`);
             const o = await ev(`(() => { const b = ${panel}, t = b.querySelector('.agents-install-toggle'), s = document.getElementById(t.getAttribute('aria-controls')), a = s.querySelector('a.agents-install-source'); return { exp: t.getAttribute('aria-expanded'), hint: t.querySelector('.agents-install-hint').textContent, shown: s.getClientRects().length > 0, text: s.innerText, href: a && a.href, target: a && a.target, rel: a && a.rel, others: [...b.querySelectorAll('.agents-install-steps')].filter(x => x !== s && x.getClientRects().length).length, fits: s.scrollWidth <= s.clientWidth + 1 }; })()`);
             check(o.exp === 'true' && o.hint === 'Hide steps' && o.shown && o.others === 0, `${tag}: Claude opens alone: ${JSON.stringify(o)}`);
-            check(/1\. In a terminal, run\s+npm install -g @anthropic-ai\/claude-code\s+Copy\s+2\. Run claude once and sign in\.\s+Claude's install page/.test(o.text), `${tag}: Claude's steps: ${JSON.stringify(o.text)}`);
+            check(/1\. In a terminal, run\s+npm install -g @anthropic-ai\/claude-code\s+Copy\s+npm needs Node\.js installed\.\s+No npm\? Other ways to install[^2]*2\. Run claude once and sign in\./.test(o.text), `${tag}: Claude's steps: ${JSON.stringify(o.text)}`);
             check(o.href === 'https://code.claude.com/docs/en/overview' && o.target === '_blank' && /noopener/.test(o.rel), `${tag}: the link goes to Claude's own install page, in a new tab: ${JSON.stringify(o)}`);
+            if(process.env.CORAL_SCREENSHOT_DIR){const fs=require('node:fs');fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true});fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/agents-install-${w}.png`,Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));}
             check(o.fits, `${tag}: the open steps fit the panel (the command scrolls in its own box)`);
             await ev(`Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { window.__copied = t; } } }); ${panel}.querySelector('.agents-install-command .btn').click(); true`);
             await waitFor(`window.__copied === 'npm install -g @anthropic-ai/claude-code'`, `${tag}: Copy copies the command`, 3000);
             await ev(`${panel}.querySelectorAll('.agents-install-toggle')[2].click(); true`);
             const agy = await ev(`(() => { const s = document.getElementById('agents-install-agy'); return { text: s.innerText, href: s.querySelector('a').href }; })()`);
-            check(/curl -fsSL https:\/\/antigravity\.google\/cli\/install\.sh \| bash[\s\S]*2\. Run agy once and sign in\.\s+Antigravity's install page/.test(agy.text) && agy.href === 'https://antigravity.google/', `${tag}: Antigravity's steps and page: ${JSON.stringify(agy)}`);
+            check(/curl -fsSL https:\/\/antigravity\.google\/cli\/install\.sh \| bash[\s\S]*Other ways to install[\s\S]*2\. Run agy once and sign in\./.test(agy.text) && agy.href === 'https://antigravity.google/', `${tag}: Antigravity's steps and page: ${JSON.stringify(agy)}`);
             await ev(`${panel}.querySelector('.agents-install-toggle').click(); true`);
             check(await ev(`${panel}.querySelector('.agents-install-toggle').getAttribute('aria-expanded') === 'false' && !document.getElementById('agents-install-claude').getClientRects().length`), `${tag}: Hide steps closes it`);
 

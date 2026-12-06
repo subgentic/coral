@@ -163,7 +163,11 @@ function drawChoice() {
             const row = el('div', 'first-team-command'); row.append(el('code', '', command), button('Copy', 'btn btn-small', async e => { const b = e.currentTarget; const ok = await copyText(command); b.textContent = ok ? 'Copied' : 'Copy failed'; setTimeout(() => { b.textContent = 'Copy'; }, 2000); }));
             row.lastChild.setAttribute('aria-label', `Copy the ${name} install command`);
             const then = el('p'); then.append('2. Run ', el('code', '', program), ' once and sign in.');
-            box.append(el('h3', '', name), el('p', '', '1. In a terminal, run'), row, then);
+            const alternatives = el('p', 'first-team-note'), link = el('a', '', 'Other ways to install');
+            const page = view.urls?.[type] || (type === 'claude' ? 'https://code.claude.com/docs/en/overview' : 'https://github.com/openai/codex');
+            link.href = page; link.target = '_blank'; link.rel = 'noopener noreferrer';
+            alternatives.append(command.startsWith('npm ') ? 'No npm? ' : '', link);
+            box.append(el('h3', '', name), el('p', '', '1. In a terminal, run'), row, ...(command.startsWith('npm ') ? [el('p', 'first-team-note', 'npm needs Node.js installed.')] : []), alternatives, then);
             host.append(box);
         }
         const settings = button('Settings > Providers', 'cni-link', () => importOnce('./setup_agent.js').then(() => window.showSettingsModal?.('providers')));

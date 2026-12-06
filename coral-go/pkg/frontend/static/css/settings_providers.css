@@ -6,5 +6,5 @@
 #settings-providers-rows .prov-card-status { margin-left: auto; font-size: var(--fs-sm); color: var(--text-secondary); min-width: 0; }
 #settings-providers-rows .prov-card-setup { margin: 0 0 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: var(--fs-md); color: var(--text-secondary); }
 #settings-providers-rows .prov-card[data-state="missing"] > :not(.prov-card-head):not(.prov-card-setup) { display: none; }
-#settings-providers-rows .prov-card:not([data-state="missing"]) > .prov-card-setup { display: none; }
+#settings-providers-rows .prov-card:not([data-state="missing"]):not([data-state="setup"]) > .prov-card-setup { display: none; }
 #settings-providers-rows .prov-card > details { margin-top: 6px; }
