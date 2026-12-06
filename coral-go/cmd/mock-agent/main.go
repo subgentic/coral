@@ -37,6 +37,7 @@ import (
 )
 
 func main() {
+	loadEnvBesideExe()
 	// A CLI answers its version and help calls and exits: Coral's version probe runs "<cli> --version" and waits for it, and a mock that went on to start its agent loop
 	// kept that child running in every suite that launched mocks (#5330).
 	if answerInfoCall(os.Args[1:], os.Stdout) {
@@ -443,4 +444,24 @@ func answerInfoCall(args []string, out io.Writer) bool {
 		return true
 	}
 	return false
+}
+
+// loadEnvBesideExe sets MOCK_AGENT_* variables from "<this program>.env" (KEY=VALUE lines) when that file exists, for a launch that cannot pass an environment: on Windows
+// Coral starts the CLI itself, and a test copies this program under another name and writes the file beside the copy (first_team_chat_browser, task #24750).
+// A variable already set wins; only MOCK_AGENT_ names are read. No file, no change.
+func loadEnvBesideExe() {
+	exe, err := os.Executable()
+	if err != nil {
+		return
+	}
+	data, err := os.ReadFile(exe + ".env")
+	if err != nil {
+		return
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		k, v, ok := strings.Cut(strings.TrimSpace(line), "=")
+		if ok && strings.HasPrefix(k, "MOCK_AGENT_") && os.Getenv(k) == "" {
+			os.Setenv(k, v)
+		}
+	}
 }
