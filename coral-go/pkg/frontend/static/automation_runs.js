@@ -3,6 +3,7 @@
  * added. A job that runs a workflow makes two records (its own run and the workflow's run, which says so in its trigger context): the job's run is the one listed. What a person has opened is the server's (seen_at, #9315),
  * so every screen agrees; a run over when the column was added counts as opened (a long history is not a wall of dots). */
 import { lastWords } from './job_words.js';
+import { state } from './state.js';
 import { compactDuration } from './format.js';
 
 const FRESH_MS = 30000, LIMIT = 100;
@@ -144,10 +145,11 @@ export function refreshRuns(force = false) {
     if (force) activated = true;
     if (!activated) return null;
     if (pending) return pending;
-    if (!force && Date.now() - lastRead < FRESH_MS) return null;
+    if (!force && state.inboxFresh('runs', lastRead, FRESH_MS)) return null;
     lastRead = Date.now();
     const read = url => fetch(url).then(r => (r.ok ? r.json() : null)).then(d => (d && Array.isArray(d.runs) ? d.runs : null)).catch(() => null);
     pending = Promise.all([read(`/api/scheduled/runs/recent?limit=${LIMIT}`), read(`/api/workflows/runs/recent?limit=${LIMIT}`)]).then(([jobRuns, wfRuns]) => {
+        if (jobRuns === null || wfRuns === null) state.inboxFailed?.('runs'); // retried on the list's own time (task #24634)
         if (jobRuns === null && wfRuns === null) return; // neither answered: keep what is drawn
         const old = key => runs.filter(i => i.kind === key).map(i => i.run); // one list that answered and one that did not: the other's runs stay as they were
         runs = mergeRuns(jobRuns ?? old('job'), wfRuns ?? old('workflow'));

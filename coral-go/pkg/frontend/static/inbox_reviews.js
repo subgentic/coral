@@ -1,3 +1,4 @@
+import { state } from './state.js';
 import { artifactRevision, artifactsUnchanged, onArtifactsRev, invalidateArtifactReads } from './artifacts_feed.js';
 import { setReviewCacheReader } from './ask_filter.js';
 /* Review artifacts use the same owner-protected team list and tags routes as Artifacts.
@@ -437,7 +438,7 @@ export function refreshReviews(force = false, { reuse = false } = {}) {
     if (pending) return force && pendingStarted !== revision ? pending.then(() => refreshReviews(true)) : pending;
     const sources = sourcesKey();
     if (force && reuse && finishedAt && Date.now() - finishedAt < 30000 && finishedRev === revision && sources === lastSources) return Promise.resolve();
-    if (!force && Date.now() - lastRead < 30000 && sources === lastSources) return null;
+    if (!force && sources === lastSources && state.inboxFresh('artifacts', lastRead, 30000)) return null; // asked last: a list it finds not current is read (task #24634)
     if (force && !reuse) invalidateArtifactReads(); // an explicit Refresh/Retry must observe permissions and data again
     const sourceSetChanged = sources !== lastSources;
     lastSources = sources; pendingStarted = revision; lastRead = Date.now();
@@ -450,8 +451,8 @@ export function refreshReviews(force = false, { reuse = false } = {}) {
         if (!sourceSetChanged && [...reviews, ...saved].every(result => result === false)) { if (typeof document !== 'undefined') document.dispatchEvent(new CustomEvent('coral:reviews-settled')); return; } // (its own event, not reviews-changed: the Inbox draws its list again and nothing is READ: the counts, the tab's other reads and an open viewer's file all listen to reviews-changed, and an idle board makes no list read, #14906) nothing new, but the read that was out has ended: the list redraws (its signature holds the pages' loading state, so a draw that would be the same is skipped) (#14841)
         publishPages();
         if (typeof document !== 'undefined') importOnce('./operator_asks.js').then(m => m.refreshReviewAskVisibility()).catch(() => {});
-        if (!errors.length) { finishedAt = Date.now(); finishedRev = revision; }
-    }).catch(() => { errors = ['Review artifacts could not be refreshed.']; changed(); }).finally(() => {
+        if (!errors.length) { finishedAt = Date.now(); finishedRev = revision; } else state.inboxFailed?.('artifacts');
+    }).catch(() => { state.inboxFailed?.('artifacts'); errors = ['Review artifacts could not be refreshed.']; changed(); }).finally(() => {
         pending = null;
         const sourcesChanged = sourcesKey() !== sources;
         if (sourcesChanged && rescans < 2) { rescans++; refreshAgain = false; refreshReviews(true).catch(() => {}); }

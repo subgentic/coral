@@ -35,6 +35,10 @@ export const state = {
     currentSession: null,       // { type: "live"|"history", name: string, agent_type?: string, session_id?: string }
     coralWs: null,             // WebSocket for coral updates
     captureInterval: null,      // interval ID for auto-refreshing capture
+    // Task #24634: whether a Needs you list read at `at` is still current. review_counts.js replaces it once the live feed carries the Inbox's change signatures
+    // (inboxRev, the latest from websocket.js, and onInboxRev, told of each), with inboxFailed for a read that failed; until then, and from an older Coral, each
+    // list keeps its own time.
+    inboxFresh: (kinds, at, ms) => Date.now() - at < ms,
     autoScroll: true,
     isSelecting: false,         // true when user has text selected; pauses DOM updates
     liveSessions: [],           // cached live session list

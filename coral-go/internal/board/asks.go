@@ -198,6 +198,7 @@ func (s *Store) CheckReplyTo(ctx context.Context, project string, replyTo int64)
 
 // RecordAsk marks the posted message as a question to these members.
 func (s *Store) RecordAsk(ctx context.Context, project string, msg *Message, asked []string) error {
+	defer s.inboxChanged() // a new question shows in Needs you now (inbox_signature.go)
 	b, _ := json.Marshal(asked)
 	_, err := s.db.ExecContext(ctx, `INSERT OR REPLACE INTO board_asks (message_id, project, asker, asked, created_at) VALUES (?, ?, ?, ?, ?)`, msg.ID, project, msg.SubscriberID, string(b), msg.CreatedAt)
 	return err
@@ -214,6 +215,7 @@ type AskSubject struct {
 // RecordAskSubject keeps the goal and the task a question (a message recorded with RecordAsk) is about. The caller has checked that both are of the board; nothing is kept for a message that is not a question of
 // this board, nor for two zeros. explicit is true when the asker named the task or goal with --task/--goal; false when inferred from the asker's claimed task (#17338).
 func (s *Store) RecordAskSubject(ctx context.Context, project string, messageID, goalID, taskID int64, explicit bool) error {
+	defer s.inboxChanged()
 	if goalID <= 0 && taskID <= 0 {
 		return nil
 	}

@@ -15,7 +15,7 @@ export const countSummary = () => summary;
 export function refreshCounts(force = false) {
     const list = sources(), key = JSON.stringify(list);
     if (pending) { if (force) refreshAgain = true; return pending; }
-    if (!force && key === lastSources && at && Date.now() - at < EVERY_MS) return Promise.resolve(false);
+    if (!force && key === lastSources && at && state.inboxFresh('artifacts', at, EVERY_MS)) return Promise.resolve(false);
     lastSources = key; at = Date.now();
     pending = (async () => {
         const replies = await Promise.all(list.map(async server => {
@@ -38,6 +38,7 @@ export function refreshCounts(force = false) {
             knownTotal: replies.reduce((n, r) => n + (r.total || 0), 0) };
         const changed = JSON.stringify(next) !== JSON.stringify(summary);
         summary = next; unread = next.complete ? next.knownTotal : null;
+        if (!next.complete) state.inboxFailed?.('artifacts');
         return changed;
     })().then(async changed => {
         pending = null;
@@ -53,14 +54,55 @@ export function refreshSkills(force = false) {
     if (isCloud() && !nativeInbox()) return Promise.resolve(false);
     const list = sources(), key = JSON.stringify(list);
     if (skillsPending) return skillsPending;
-    if (!force && key === skillsSources && skillsAt && Date.now() - skillsAt < EVERY_MS) return Promise.resolve(false);
+    if (!force && key === skillsSources && skillsAt && state.inboxFresh('skills', skillsAt, EVERY_MS)) return Promise.resolve(false);
     skillsAt = Date.now(); skillsSources = key;
     skillsPending = (async () => {
         const before = JSON.stringify([skillCount(), skillRows()]);
         await loadPendingSkills({ hub: nativeInbox(), sources: list, urlOf: serverUrl });
         return before !== JSON.stringify([skillCount(), skillRows()]);
-    })().catch(() => false).finally(() => { skillsPending = null; });
+    })().catch(() => { state.inboxFailed?.('skills'); return false; }).finally(() => { skillsPending = null; });
     return skillsPending;
 }
 
-export const refreshAttention = (notify, force) => Promise.all([refreshCounts(force), refreshSkills(force)]).then(results => { if (results.some(Boolean)) notify(); }).catch(() => {});
+/* The Inbox's change signatures (task #24634, goal #376). The live feed carries one short string per Needs you list (inbox_rev: asks, waiting, proposals, grants,
+ * skills, runs, device_keys, links, comments, goals, artifacts), and a list is read again only when its string moved. Before, every live update read each list again
+ * once its own 15 to 30 s had passed, whatever happened: about 30 requests a minute on an idle, busy Coral. Here, not in the start path: this module is loaded on
+ * every page shortly after start (inbox_tab.js), and until then each list keeps its own time.
+ * Frames that move signatures are taken together: the first move waits DEBOUNCE_MS for the rest, then the Inbox looks once and each list whose string moved is read,
+ * one read per list. A question asked of the Operator is on the feed at once (the server kicks it), so it shows within about 2 s on every page. Nothing seen moves
+ * some changes (a question answered by a plain post, a grant expiring): every list is read again at least every SAFETY_MS. Signatures speak for this computer
+ * only: a page that reads other computers' lists too (registered computers, the Hub) keeps the timers. */
+const DEBOUNCE_MS = 1000, SAFETY_MS = 300000;
+let applied = null, timer = null, update = null;
+const readAs = {}; // kind -> the signature the list's last read was current as of
+function takeInboxRev() {
+    if (timer || !state.inboxRev) return; // the first move's wait takes the frames after it too: a steady stream of moves still looks once a second
+    timer = setTimeout(() => {
+        timer = null;
+        const was = applied;
+        applied = { ...state.inboxRev };
+        if (was && Object.keys(applied).some(k => was[k] !== applied[k])) update?.();
+    }, applied ? DEBOUNCE_MS : 0); // the first signatures are taken at once: they only say where the lists stand
+}
+const FAILED = {}; // a list whose last read failed: back on its own time (and back-off) until a read succeeds
+/** Whether a list read at `at` is current: by its own `ms` without signatures; with them, until one of its kinds moved or SAFETY_MS passed. A list whose read failed
+ * waits its own `ms` again (its back-off), not for the next move. Callers ask last, so a "not current" is a read, which is current as of the signatures now. */
+state.inboxFresh = (kinds, at, ms) => {
+    kinds = [].concat(kinds);
+    if (!applied || isCloud() || state.servers?.length || !kinds.every(k => k in applied)) return Date.now() - at < ms;
+    let moved = false, failed = false;
+    for (const k of kinds) {
+        if (readAs[k] === FAILED) failed = true;
+        else if (!(k in readAs)) readAs[k] = applied[k]; // read before the first signatures: that read counts as of them
+        else if (readAs[k] !== applied[k]) moved = true;
+    }
+    const fresh = !!at && Date.now() - at < (failed ? ms : moved ? 0 : SAFETY_MS);
+    if (!fresh) for (const k of kinds) readAs[k] = applied[k];
+    return fresh;
+};
+/** A list's read failed (each reader says so where it keeps what was drawn). */
+state.inboxFailed = kinds => { for (const k of [].concat(kinds)) readAs[k] = FAILED; };
+state.onInboxRev = takeInboxRev;
+takeInboxRev();
+
+export const refreshAttention = (notify, force) => { update = notify; return Promise.all([refreshCounts(force), refreshSkills(force)]).then(results => { if (results.some(Boolean)) notify(); }).catch(() => {}); };

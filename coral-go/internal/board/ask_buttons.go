@@ -231,6 +231,7 @@ func (s *Store) PendingWakeButtons(ctx context.Context, project string, messageI
 
 // RecordAskButtons stores the declared buttons of an ask (already validated), in order, all pending.
 func (s *Store) RecordAskButtons(ctx context.Context, project string, messageID int64, buttons []AskButton, now time.Time) error {
+	defer s.inboxChanged() // the buttons of a question just asked: the row is read again with them
 	tx, err := s.db.BeginTxx(ctx, nil)
 	if err != nil {
 		return err

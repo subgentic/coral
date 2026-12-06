@@ -1,3 +1,4 @@
+import { state } from './state.js';
 import { responseUpdateError } from './server_base.js';
 /* What agents asked to add to a team, and have not been decided (#11389): the list, read from GET /api/proposals, and the decisions. No page here, so the Inbox's badge can count them without loading the table:
  * like the review rows it reads only after the Inbox was first opened, then keeps itself current (at most one read in 20 seconds). The Operator's alone: a guest or a grantee is answered 403, and has no rows. */
@@ -25,7 +26,7 @@ export function refreshProposals(force = false) {
     if (force) activated = true;
     if (!activated) return null;
     if (reading) return reading;
-    if (!force && (document.hidden || isPaused() || Date.now() - lastRead < gap())) return null; // a hidden tab and a Coral shedding load pause it; a failing computer backs it off
+    if (!force && (document.hidden || isPaused() || state.inboxFresh('proposals', lastRead, gap()))) return null; // a hidden tab and a Coral shedding load pause it; a failing computer backs it off
     reading = (async () => {
         try {
             // Every computer the Inbox reads is asked on its own (#13454): a Hub-served page has none of its own, and a linked computer's teams are there. One that refuses (a grantee there, 403) has no
@@ -45,6 +46,7 @@ export function refreshProposals(force = false) {
             }));
             lastRead = Date.now();
             fails = settled.some(res => res.keep || (res.rows && res.refused)) ? Math.min(fails + 1, 8) : 0;
+            if (fails) state.inboxFailed?.('proposals'); // retried after its backed-off gap (task #24634)
             const next = [];
             settled.forEach(res => {
                 const server = res.server;

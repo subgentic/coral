@@ -463,6 +463,7 @@ function _syncViewedSession(data) {
 }
 
 export function handleCoralMessage(data) {
+    if (data.inbox_rev) { state.inboxRev = data.inbox_rev; state.onInboxRev?.(); } // the Needs you lists' signatures, all of them (task #24634, review_counts.js)
     publishArtifactsRev(data.artifacts_rev, data.type === 'coral_update');
     // This machine's health (#3444, #3446): before a diff is merged into a full update below.
     applyMachineHealth(data);

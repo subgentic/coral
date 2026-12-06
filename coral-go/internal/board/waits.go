@@ -172,6 +172,9 @@ var ErrTooManyWaits = fmt.Errorf("a subscriber can have at most %d active waits 
 
 // RegisterWait creates or replaces an active registered wait for a subscriber on a project.
 func (s *Store) RegisterWait(ctx context.Context, project, subscriberID, sessionName, waitType, targetID, reason string, timeout time.Duration) (*RegisteredWait, error) {
+	if waitType == "operator" {
+		defer s.inboxChanged() // a wait --operator is a question in Needs you
+	}
 	s.waitDispatchMu.Lock()
 	defer s.waitDispatchMu.Unlock()
 	if project == "" || subscriberID == "" {

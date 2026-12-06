@@ -1082,9 +1082,9 @@ let goalSettingsAt = Date.now(); // startup already reads settings; recheck only
 function refreshGoals(force = true) {
     if (goalInventoryPending()) return null;
     if (_goalsReading) return _goalsReading; // one in flight: whoever asks during it gets it
-    if (!force && (document.hidden || isPaused() || Date.now() - _goalsAt < goalsGap())) return null;
+    if (!force && (document.hidden || isPaused() || state.inboxFresh(['goals', 'skills'], _goalsAt, goalsGap()))) return null; // the goals read takes the waiting skills too (readGoals)
     _goalsAt = Date.now();
-    _goalsReading = readGoals().then(ok => { _goalsFails = ok ? 0 : Math.min(_goalsFails + 1, 8); }, () => { _goalsFails = Math.min(_goalsFails + 1, 8); }).finally(() => { _goalsReading = null; if (group === 'goals') renderInboxNav(true); });
+    _goalsReading = readGoals().then(ok => { _goalsFails = ok ? 0 : Math.min(_goalsFails + 1, 8); }, () => { _goalsFails = Math.min(_goalsFails + 1, 8); }).then(() => { if (_goalsFails) state.inboxFailed?.(['goals', 'skills']); }).finally(() => { _goalsReading = null; if (group === 'goals') renderInboxNav(true); });
     return _goalsReading;
 }
 document.addEventListener('coral:team-removed', e => { // Remove team: its closed-goal rows and goals leave the Inbox now, not at the next read, which would list a Reopen for a team that is gone (#16895)
