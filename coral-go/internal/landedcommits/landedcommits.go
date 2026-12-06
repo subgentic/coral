@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/subgentic/coral/internal/gitutil"
+	"github.com/subgentic/coral/internal/safego"
 )
 
 // MaxCommits is the most commits one read returns (a window of a very busy repository is cut there and says so).
@@ -61,6 +62,7 @@ func CommonRoot(ctx context.Context, dirs []string) string {
 		wg.Add(1)
 		sem <- struct{}{}
 		go func(i int, d string) {
+			defer safego.Recover("landed commits root")
 			defer wg.Done()
 			defer func() { <-sem }()
 			roots[i] = rootOf(ctx, d)
