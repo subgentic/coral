@@ -56,7 +56,8 @@ export function refreshArtifactCount(done) {
 }
 
 // A slow safety read of the count, while the page is shown: the revision feed does not always carry a file an agent just shared (#15176: 'Artifacts 0' with a README in review); one /status per computer when nothing moved.
-pollEvery(() => { if (count === null) return; countAt = 0; refreshArtifactCount(); }, 20000);
+// Every 60 s, was 20 s (task #24605, goal #376: an idle page asks little); the feed still brings a change as it happens.
+pollEvery(() => { if (count === null) return; countAt = 0; refreshArtifactCount(); }, 60000);
 
 /** How many files match a search, every team's (Needs you's empty result says where its words are, task #23300): one row read, the server's total; null when it could not be read. */
 export async function artifactMatches(q) {

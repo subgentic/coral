@@ -82,6 +82,10 @@ function hide(b) {
 }
 let _timer = null;
 let _stopped = false;
+// A steady status is read every 60 s, not every 15 s (task #24605, goal #376: an idle page asks little): after two reads that say the same, three ticks of four are skipped.
+// Connecting, retrying or enrolling, and any change, read every 15 s again; so does the tab coming back into view.
+let _seen = '', _same = 0, _ticks = 0;
+const steady = st => !!st && ['connected', 'idle', 'off', 'revoked', 'key_unreadable', 'upgrade_required'].includes(st.state);
 
 function button() {
     if (_btn && _btn.isConnected) return _btn;
@@ -124,7 +128,7 @@ export async function refresh() {
         if (!await (await importOnce('./operator_here.js')).operatorHere()) return stopHubIndicator(); // a remote browser is refused this read (403 other_user): do not ask (#21543)
         const resp = await fetch(STATUS_URL);
         if (resp.status === 403 || resp.status === 404) return stopHubIndicator(); // not this computer's dashboard
-        if (resp.ok) renderIndicator(await resp.json()); // else a blip: keep what is shown
+        if (resp.ok) { const st = await resp.json(); const key = steady(st) ? `${st.state}|${indicatorState(st)}|${st.hub_url || ''}` : ''; _same = key && key === _seen ? _same + 1 : 0; _seen = key; renderIndicator(st); } // else a blip: keep what is shown
     } catch { /* offline: keep what is shown */ }
 }
 
@@ -141,8 +145,8 @@ export function initHubIndicator() {
     _stopped = false;
     if (!button()) return;
     refresh();
-    _timer = pollEvery(refresh, POLL_MS);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+    _timer = pollEvery(() => { _ticks++; if (_same >= 1 && _ticks % 4) return; refresh(); }, POLL_MS);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { _same = 0; refresh(); } });
 }
 
 /** Stop polling and hide (the status can't be read here). */
