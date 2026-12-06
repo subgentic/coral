@@ -4,14 +4,16 @@
 // Fresh data still comes: when the summary's totals move, the whole page is read again (here at once, the tab coming back into view).
 // Isolated runner server, no agent launched. The window starts 45 s after the page opens, past its first load and the shell's start-up checks (auto-wake looks 6 times
 // in its first 36 s), as FD6's measure starts at 60 s.
+// cdp-timeout: 360 (45 s settle, 60 s idle, 30 s hidden, 110 s busy: about 4.5 minutes)
 const { connect } = require('./agent_view_harness');
 const { coralReady, framesJs } = require('./helpers/wait');
 const { BASE } = require('./test_base');
 // Counted over 60 s, as FD6's measure is: the shell's minute polls (auth, sign-in line, hooks) start together at load, so one 30 s window has all of them and the next none.
-const WINDOW_MS = Number(process.env.IDLE_WINDOW_MS || 60000), LIMIT = Number(process.env.IDLE_LIMIT || 20), SETTLE_MS = Number(process.env.IDLE_SETTLE_MS || 45000);
-// A switch in the page: once window.__bumpUsage is set, every summary answer counts one more request, as a working agent's next turn would.
+const WINDOW_MS = Number(process.env.IDLE_WINDOW_MS || 60000), LIMIT = Number(process.env.IDLE_LIMIT || 20), SETTLE_MS = Number(process.env.IDLE_SETTLE_MS || 45000), BUSY_MS = 110000;
+// A switch in the page: once window.__bumpUsage is set, every summary answer counts one more request, as a working agent's next turn would. With window.__bumpEach
+// every answer counts one more than the last: totals that never stop moving, as on a busy Coral or a rolling range losing its oldest hour.
 const BUMP = `(() => { const real = window.fetch.bind(window); window.fetch = async (u, o) => { const r = await real(u, o); if (!window.__bumpUsage || !/\\/api\\/token-usage\\/summary/.test(String(u && u.url || u))) return r;
-    const d = await r.clone().json().catch(() => null); if (!d) return r; d.totals = { ...(d.totals || {}), num_requests: (d.totals?.num_requests || 0) + window.__bumpUsage };
+    if (window.__bumpEach) window.__bumpUsage++; const d = await r.clone().json().catch(() => null); if (!d) return r; d.totals = { ...(d.totals || {}), num_requests: (d.totals?.num_requests || 0) + window.__bumpUsage };
     return new Response(JSON.stringify(d), { status: r.status, headers: { 'Content-Type': 'application/json' } }); }; })();`;
 (async () => {
     const { client, Page, Emulation, ev, waitFor } = await connect();
@@ -60,6 +62,14 @@ const BUMP = `(() => { const real = window.fetch.bind(window); window.fetch = as
         const until = Date.now() + 8000; while (Date.now() < until && !log.some(r => r.path === '/api/token-usage/timeseries')) await new Promise(r => setTimeout(r, 100));
         const back = log.slice(); log = null;
         check(back.some(r => r.path === '/api/token-usage/summary') && back.some(r => r.path === '/api/token-usage/timeseries'), 'back on the tab with new usage, the page reads it all again within seconds', summary(back));
+        // Busy: totals move at every look. The whole page is read at most once in any 2 minutes (main read it every 15 s, ~7 times here), so 110 s hold at most one read of its charts.
+        await ev(`window.__bumpEach = true; true`);
+        log = [];
+        await new Promise(r => setTimeout(r, BUSY_MS));
+        const busy = log.slice(); log = null;
+        const reads = busy.filter(r => r.path === '/api/token-usage/timeseries').reduce((a, r) => (a.length && r.t - a[a.length - 1] < 3000 ? a : [...a, r.t]), []).length;
+        console.log(`[INFO] busy: ${busy.length} requests in ${BUSY_MS / 1000} s, ${reads} whole-page reads\n  ` + summary(busy).join('\n  '));
+        check(reads <= 1, `totals moving all the time: the whole page is read at most once in ${BUSY_MS / 1000} s`, { reads, count: busy.length });
     } finally {
         await client.close();
     }
