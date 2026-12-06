@@ -48,7 +48,13 @@ const { coralReady } = require('./helpers/wait');
         await ev(`window.__found = false; window.__launches.length = 0; document.getElementById('launch-dir').value = '/tmp'; true`);
         await ev(`window._selectLaunchType('back'); window._selectLaunchType('agent'); { const d = document.getElementById('launch-dir'); if (!d.value) d.value = '/tmp'; window._launchStage('agent'); } true`);
         await ev(`window.__coral._checkAgentCLI('claude', document.querySelector('#launch-cli-slot .acf-cli-warning'), true); true`); // a fresh look: the last answer (found) is cached for 30 s
-        await waitFor(`(() => { const w = document.querySelector('#launch-cli-slot [data-blocks-launch]'), go = document.getElementById('launch-agent-go'); return !!w && !!go && go.disabled && go.getAttribute('aria-describedby') === w.id; })()`, 'the missing CLI blocks the launch and is the button\'s reason (the cli-blocks-launch event has run)', 8000);
+        try {
+            await waitFor(`(() => { const w = document.querySelector('#launch-cli-slot [data-blocks-launch]'), go = document.getElementById('launch-agent-go'); return !!w && !!go && go.disabled && go.getAttribute('aria-describedby') === w.id; })()`, 'the missing CLI blocks the launch and is the button\'s reason (the cli-blocks-launch event has run)', 8000);
+        } catch (e) { // what was false, so a flaky run names it (task #24755); the wait and its time are unchanged and the run still fails
+            const state = await ev(`JSON.stringify({ found: window.__found, checks: window.__checks, goDisabled: document.getElementById('launch-agent-go')?.disabled, describedBy: document.getElementById('launch-agent-go')?.getAttribute('aria-describedby'), blockers: [...document.querySelectorAll('#launch-step-agent [data-blocks-launch]')].map(b => ({ id: b.id, cls: String(b.className).slice(0, 40), inSlot: !!b.closest('#launch-cli-slot') })), lines: [...document.querySelectorAll('#launch-cli-slot .acf-cli-warning')].map(l => ({ id: l.id, shown: l.style.display !== 'none', text: l.textContent.slice(0, 60) })) })`).catch(x => 'state unreadable: ' + x.message);
+            e.message += ' | state at the timeout: ' + state;
+            throw e;
+        }
         const off = await ev(`(() => { const go = document.getElementById('launch-agent-go'), w = document.querySelector('#launch-cli-slot [data-blocks-launch]'); const links = [...w.querySelectorAll('p')].map(p => p.textContent.slice(0, 12));
             go.click(); window.launchSession(); return { disabled: go.disabled, describedBy: go.getAttribute('aria-describedby') === w.id, order: links, launches: window.__launches.length, dialog: !!document.querySelector('body > .modal:not([id]) [data-action="recheck"]') }; })()`);
         assert.deepEqual(off, { disabled: true, describedBy: true, order: ['Install it f', 'In your term'], launches: 0, dialog: false });
