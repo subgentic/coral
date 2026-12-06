@@ -263,7 +263,7 @@ export function attachComments(dialog, body, host, opts = {}) {
         const keptBar = { nodes: [...reviewBar.childNodes], html: reviewBar.innerHTML, hidden: reviewBar.hidden, key: reviewBar._barKey };
         panel.replaceChildren(); reviewBar.replaceChildren(); reviewBar.hidden = true;
         const show = (st.text || st.whole) && !st.gone && !!st.data;
-        panel.hidden = !show; st.shownNow = show; syncToggle(); syncInert();
+        const wasShown = st.shownNow; panel.hidden = !show; st.shownNow = show; syncToggle(); if (wasShown !== show) syncInert(); // inertness follows a change of shown (a file reopened or replaced); every live redraw re-running it lost the panel's scroll and the reply box's scroll into view (task #24697)
         if (show && draftMode() && !isOpen()) setSheet(true);
         syncOn();
         paintToggle();
@@ -632,8 +632,8 @@ export function attachComments(dialog, body, host, opts = {}) {
     let sheetOverlay = 0; // the sheet's entry in overlay_history.js while it is open on a phone (#5219)
     function setSheet(open, { popped = false, force = false } = {}) {
         if (!open && !force && draftMode()) open = true;
-        // Reopening/replacing a file can change shownNow while the sheet is already shut.
-        // Always synchronize inertness: a repeated close must release the document too.
+        // Reopening/replacing a file can change shownNow while the sheet is already shut: a repeated call still synchronizes inertness (a repeated close must release the document too) and does nothing else
+        if (open === panel.classList.contains('ac-sheet-open')) { syncInert(); return; }
         panel.classList.toggle('ac-sheet-open', open);
         syncInert();
         syncOn();
