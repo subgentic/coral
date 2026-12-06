@@ -167,6 +167,8 @@ async function createMergesView() {
     const { requestJson } = await importOnce('./request_json.js');
     const { el } = DT;
     let queues = [], queue = '', result = null, error = '', loading = false, generation = 0, changed = () => {};
+    const { toolbarToggle } = await importOnce('./toolbar_toggle.js');
+    let team = '', yours = false;
     const table = DT.tableState();
     const folded = new Set();
     const words = value => markHidden(String(value || ''), { strict: true });
@@ -211,6 +213,10 @@ async function createMergesView() {
             for (const q of queues) { const o = el('option', null, words(q.name)); o.value = q.id; select.append(o); }
             select.value = queue; select.addEventListener('change', () => { queue = select.value; read(); }); label.append(select); bar.append(label);
         }
+        const teams = [...new Set((result?.rows || []).map(r => r.board))].sort();
+        if (team && !teams.includes(team)) team = '';
+        bar.append(FM.filterMenu('merges-team', { name: 'Team', items: [{ key: '', label: 'All' }, ...teams.map(key => ({ key, label: words(key) }))], current: team, onPick: key => { team = key; changed(); } }));
+        bar.append(toolbarToggle('Your requests', yours, on => { yours = on; changed(); }));
         const refresh = el('button', 'btn btn-small', loading ? 'Reading…' : 'Refresh'); refresh.type = 'button'; refresh.disabled = loading || isCloud(); refresh.addEventListener('click', read); bar.append(refresh); host.append(bar);
         const note = text => { const p = el('p', 'queue-tab-note', text); p.setAttribute('role', 'status'); host.append(p); return p; };
         if (loading) { note('Reading approved changes…'); return; }
@@ -219,7 +225,7 @@ async function createMergesView() {
         if (!result) return;
         if (!result.queue.repository.available) note(result.queue.repository.reason || 'The repository could not be read. Commit states are unknown.');
         if (result.capped) note('Showing the newest 200 approved changes. Older changes are not included.');
-        const all = result.rows || [], rows = all.filter(r => !query || [r.title, r.task_id, r.author, r.approved_head, r.goal?.title, stage(r)].join(' ').toLowerCase().includes(query));
+        const all = result.rows || [], rows = all.filter(r => (!team || r.board === team) && (!yours || r.requested_by?.operator === true) && (!query || [r.title, r.task_id, r.author, r.approved_head, r.goal?.title, stage(r)].join(' ').toLowerCase().includes(query)));
         const summary = note(words(result.queue.definition?.description || `Approved changes on their way to ${result.queue.repository.branch || 'main'}.`) + ' ' + ['waiting', 'landed', 'released', 'unknown'].map(key => `${all.filter(r => stageKey(r) === key).length} ${words(result.queue.definition?.stages?.[key] || defaults[key])}`).join(' · ')); host.insertBefore(summary, bar);
         const ranks = new Map((result.releases || []).map((g, i) => [`${g.state}:${g.version}`, i]));
         rows.sort((a, b) => (ranks.get(group(a)) ?? 999) - (ranks.get(group(b)) ?? 999));
@@ -227,18 +233,39 @@ async function createMergesView() {
             if (kind === 'queue-merge-task') { const match = /^Task #\d+/.exec(main); if (match) value.replaceChildren(el('span', 'queue-merge-id', match[0]), main.slice(match[0].length)); }
             n.append(value); if (sub) n.append(el('div', 'queue-merge-meta', words(sub))); return n; };
         const proof = r => r.landed.state === 'unknown' ? r.landed.error : r.release.state === 'released' ? r.release.version : r.landed.state === 'yes' ? `On ${result.queue.repository.branch || 'main'}` : `Approved, not on ${result.queue.repository.branch || 'main'}`;
-        const metadata = r => `${r.author || 'Unknown author'}${r.goal ? ` · Goal #${r.goal.id}` : ''} · ${r.approved_head?.slice(0, 10) || 'No commit named'}`;
+        const context = (r, withSHA = false) => {
+            const n = el('div', 'queue-merge-meta queue-merge-context', words(r.author || 'Unknown author'));
+            if (r.goal) {
+                n.append(' · ');
+                const g = el('button', 'queue-merge-goal', `Goal #${r.goal.id}`); g.type = 'button';
+                g.title = words(r.goal.title); g.setAttribute('aria-label', words(`Goal #${r.goal.id}: ${r.goal.title}`));
+                g.addEventListener('click', e => { e.stopPropagation(); importOnce('./task_goals.js').then(m => m.openGoalOnTeamPage(r.board, r.goal.id)); });
+                n.append(g);
+            }
+            if (withSHA) n.append(' · ', el('span', 'queue-merge-sha', r.approved_head?.slice(0, 10) || 'No commit named'));
+            return n;
+        };
+        const counts = list => ['waiting', 'landed', 'released', 'unknown'].map(key => {
+            const count = list.filter(r => stageKey(r) === key).length;
+            return count ? `${count} ${words(result.queue.definition?.stages?.[key] || defaults[key])}` : '';
+        }).filter(Boolean).join(' · ');
+        const taskCell = r => { const n = cell(`Task #${r.task_id}  ${r.title}`, '', 'queue-merge-task'); n.append(context(r)); return n; };
+        const stageCell = r => {
+            const n = cell(stage(r), stageKey(r) === 'waiting' && r.approved_at ? '' : proof(r), `queue-merge-stage queue-merge-stage-${r.landed.state}`);
+            if (r.approved_at) { const age = el('time', 'queue-merge-meta', `Approved ${whenText(r.approved_at)}`); age.dateTime = r.approved_at; age.title = whenText(r.approved_at); n.append(age); }
+            return n;
+        };
         host.append(DT.dataTable({ label: 'Approved changes', rows, rowKey: r => `${r.board}:${r.task_id}:${r.approved_head}`, keepOrder: true, state: table, wrapMail: true,
-            groupBy: r => ({ key: group(r), heading: () => { const h = el('div', 'queue-merge-group'); h.append(el('strong', null, words(groupWords(r))), el('span', 'queue-merge-meta', `${all.filter(item => group(item) === group(r)).length} ${all.filter(item => group(item) === group(r)).length === 1 ? 'change' : 'changes'}`)); return h; }, label: `${groupWords(r)}\n${all.filter(item => group(item) === group(r)).length} ${all.filter(item => group(item) === group(r)).length === 1 ? 'change' : 'changes'}`, open: !folded.has(group(r)), onToggle: () => { const key = group(r); folded.has(key) ? folded.delete(key) : folded.add(key); changed(); } }), groupSorted: true,
-            empty: { line: all.length ? 'No change matches the search.' : 'No approved changes yet.', hint: 'A change appears after its task review is approved.' },
+            groupBy: r => ({ key: group(r), heading: () => { const h = el('div', 'queue-merge-group'); h.append(el('strong', null, words(groupWords(r))), el('span', 'queue-merge-meta', counts(rows.filter(item => group(item) === group(r))))); return h; }, label: `${groupWords(r)}\n${counts(rows.filter(item => group(item) === group(r)))}`, open: !folded.has(group(r)), onToggle: () => { const key = group(r); folded.has(key) ? folded.delete(key) : folded.add(key); changed(); } }), groupSorted: true,
+            empty: { line: all.length ? 'No change matches these filters.' : 'No approved changes yet.', hint: 'A change appears after its task review is approved.' },
             columns: [
-                { key: 'task', label: column('task'), width: 'grow', primary: true, nowrap: false, cell: r => cell(`Task #${r.task_id} · ${r.title}`, `${r.author || 'Unknown author'}${r.goal ? ` · Goal #${r.goal.id}` : ''}`, 'queue-merge-task') },
-                { key: 'change', label: column('change'), width: '9rem', fixed: true, cell: r => cell(r.approved_head ? r.approved_head.slice(0, 10) : 'No commit named', r.approved_at ? `Approved ${whenText(r.approved_at)}` : '', 'queue-merge-sha') },
-                { key: 'stage', label: column('stage'), width: '14rem', fixed: true, nowrap: false, cell: r => cell(stage(r), proof(r), `queue-merge-stage queue-merge-stage-${r.landed.state}`) },
+                { key: 'task', label: column('task'), width: 'grow', primary: true, nowrap: false, cell: r => taskCell(r) },
+                { key: 'change', label: column('change'), width: '9rem', fixed: true, cell: r => cell(r.approved_head ? r.approved_head.slice(0, 10) : 'No commit named', '', 'queue-merge-sha') },
+                { key: 'stage', label: column('stage'), width: '16.5rem', fixed: true, nowrap: false, cell: r => stageCell(r) },
             ], open: (r, tr) => { const row = tr.nextElementSibling; if (!row?.classList.contains('dt-detail')) return; row.hidden = !row.hidden; tr.querySelector('.dt-primary')?.setAttribute('aria-expanded', String(!row.hidden)); },
             detail: { id: r => `merge-detail-${encodeURIComponent(r.board)}-${r.task_id}`, open: () => false, render: detail },
             decorate: (r, tr) => { const b = tr.querySelector('.dt-primary'); b?.setAttribute('aria-expanded', 'false'); b?.setAttribute('aria-controls', `merge-detail-${encodeURIComponent(r.board)}-${r.task_id}`); },
-            mail: r => { const extra = el('span'); extra.append(cell(stage(r), proof(r), `queue-merge-stage queue-merge-stage-${r.landed.state}`), el('span', 'queue-merge-meta', words(metadata(r)))); return { title: `Task #${r.task_id} · ${words(r.title)}`, state: stage(r), extra }; },
+            mail: r => { const extra = el('span'); extra.append(stageCell(r), context(r, true)); return { title: `Task #${r.task_id} · ${words(r.title)}`, state: stage(r), extra }; },
         }).el);
     }
     return { pendingCount, viewName, start, draw };
