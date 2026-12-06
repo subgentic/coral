@@ -1,7 +1,7 @@
 // Analytics Inbox vs chat (the Operator's "activity screen", task #24651): no stretched boxes, and the tables across the page. On main 84b5a1055b the Inbox share card stretched to the height
 // of the tall By kind of action card beside it (a grid row, align-items: stretch), leaving an empty box under its chart, and that card's table was folded into label lines in its narrow column. The
 // Operator's review: "perhaps just put them as tables that span the screen". Asserted at 1280 and 1440, light and dark: no card is taller than its content and padding (8 px allowed), the two charts
-// share the first row, By kind of action and By team each span the page with their columns (not folded), and each card starts within 24 px of the cards above it; at every width a folded table row
+// share the first row, By kind of action and By team each span the page with their columns (not folded), and each card starts within 24 px of the cards above it, and the table rows are compact (under 48 px; the Normal row size made them 72); at every width a folded table row
 // is its name and figure lines, not a 72 px line each (the Normal row size's height is the whole row's); at 390 the cards are one column, each the width of the page. Isolated dev server; the read (GET /api/analytics/inbox-vs-chat) is answered in the page. CORAL_SCREENSHOT_DIR keeps
 // the whole view at each width and theme.
 const assert = require('node:assert/strict');
@@ -30,7 +30,7 @@ const COUNTS = days => ({ days: Array.from({ length: days }, (_, i) => ({ day: d
     const look = () => ev(`[...document.querySelectorAll('#cost-inbox-chat .atab-card')].filter(c => c.getClientRects().length).map(c => { const r = c.getBoundingClientRect(), s = getComputedStyle(c);
         const end = Math.max(...[...c.children].filter(k => k.getClientRects().length).map(k => k.getBoundingClientRect().bottom + parseFloat(getComputedStyle(k).marginBottom || 0)));
         return { title: c.querySelector('.atab-h')?.textContent.trim(), left: Math.round(r.left), top: Math.round(r.top), bottom: Math.round(r.bottom), width: Math.round(r.width), h: Math.round(r.height),
-            need: Math.round(end - r.top + parseFloat(s.paddingBottom) + parseFloat(s.borderBottomWidth)), foldedRow: Math.max(0, ...[...c.querySelectorAll('.dt-box.dt-folded .dt-row')].filter(r => r.getClientRects().length).map(r => Math.round(r.getBoundingClientRect().height))), folded: !!c.querySelector('.atab-tframe .dt-box.dt-folded') }; })`);
+            need: Math.round(end - r.top + parseFloat(s.paddingBottom) + parseFloat(s.borderBottomWidth)), foldedRow: Math.max(0, ...[...c.querySelectorAll('.dt-box.dt-folded .dt-row')].filter(r => r.getClientRects().length).map(r => Math.round(r.getBoundingClientRect().height))), folded: !!c.querySelector('.atab-tframe .dt-box.dt-folded'), rowH: Math.max(0, ...[...c.querySelectorAll('.atab-tframe .dt-row')].filter(r => r.getClientRects().length).map(r => Math.round(r.getBoundingClientRect().height))) }; })`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [w, h, mobile] of [[1280, 900, false], [1440, 900, false], [390, 844, true]]) {
@@ -63,6 +63,8 @@ const COUNTS = days => ({ days: Array.from({ length: days }, (_, i) => ({ day: d
                         assert.ok(Math.abs(by('Inbox share').top - by('Actions per day').top) < 4 && by('Actions per day').left > by('Inbox share').left + 100, `${w} ${theme}: the two charts share the first row: ${JSON.stringify(cards)}`);
                         const narrow = ['By kind of action', 'By team'].filter(t => Math.abs(by(t).width - full) >= 4 || by(t).folded).map(t => `${t} ${by(t).width} of ${full} px${by(t).folded ? ', folded' : ''}`);
                         assert.deepEqual(narrow, [], `${w} ${theme}: the tables span the page with their columns: ${narrow.join('; ')}`);
+                        const tall = ['By kind of action', 'By team'].filter(t => by(t).rowH >= 48).map(t => `${t} ${by(t).rowH} px`); // the Operator: "This can be compact" (Normal rows were 72 px)
+                        assert.deepEqual(tall, [], `${w} ${theme}: the tables' rows are compact: ${tall.join('; ')}`);
                         const gaps = cards.map(c => { const above = cards.filter(o => o.bottom <= c.top + 1 && o.left < c.left + c.width && c.left < o.left + o.width); return above.length ? [c.title, c.top - Math.max(...above.map(o => o.bottom))] : null; }).filter(g => g && g[1] > 24);
                         assert.deepEqual(gaps, [], `${w} ${theme}: each card starts within 24 px of the cards above it: ${JSON.stringify(gaps)}`);
                     } else {

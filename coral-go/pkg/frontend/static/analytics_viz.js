@@ -224,9 +224,9 @@ export function matrix(names, cells, { phone = false, short = false } = {}) {
 }
 
 /** A table, drawn by the shared data table (data_table.js): rows is an array of arrays of text; `right` lists the right-aligned (numeric) column indexes. It scrolls in its own box and says so; a phone row is 44 px. */
-export function plainTable(head, rows, { right = [], label = 'Table' } = {}) {
+export function plainTable(head, rows, { right = [], label = 'Table', compact = false } = {}) { // compact: one-line rows in any row size (the Operator's review of task #24651: "This can be compact")
     const columns = head.map((h, i) => ({ key: 'c' + i, label: h || '\u00a0', numeric: right.includes(i), tone: i === 0 ? 'primary' : undefined, ...(i > 1 && h !== 'Details' ? { drop: 100 - i } : {}), cell: r => r['c' + i] })); // the table fits its panel (#11943): the last columns go first, never the first two or the Details link
-    const t = dataTable({ rowModes: 'numeric', label, rowKey: r => r.__i, state: tableState(), fold: 'labeled', foldAt: 22, sortBar: false, bare: true, keepColumns: true, scroll: true, columns, rows: rows.map((r, n) => Object.fromEntries([['__i', n], ...r.map((c, i) => ['c' + i, c])])) }); // foldAt 22: a half card at 1280 (about 26rem) keeps its columns; a phone's card folds
+    const t = dataTable({ ...(compact ? { compact: true } : { rowModes: 'numeric' }), label, rowKey: r => r.__i, state: tableState(), fold: 'labeled', foldAt: 22, sortBar: false, bare: true, keepColumns: true, scroll: true, columns, rows: rows.map((r, n) => Object.fromEntries([['__i', n], ...r.map((c, i) => ['c' + i, c])])) }); // foldAt 22: a half card at 1280 (about 26rem) keeps its columns; a phone's card folds
     const frame = el('div', 'atab-tframe'), hint = el('p', 'atab-hint', 'Scroll sideways for more columns.');
     hint.hidden = true; // shown only when the table really overflows (a phone stacks it into rows: nothing to scroll)
     frame.append(t.el, hint);
