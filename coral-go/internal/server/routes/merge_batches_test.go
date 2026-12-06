@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/pkg/tunnel"
 )
 
@@ -143,6 +144,10 @@ func TestMergeRecordShowsInTheMergesReadAndEachStepIsPosted(t *testing.T) {
 	code, out = g.do(as, "PATCH", qp+"/batches/1", map[string]any{"landed": true})
 	require.Equal(t, 200, code, "%v", out)
 	assert.Equal(t, "landed", out["state"])
+	// git does not hold the change, so the view says recorded, not landed
+	code, out = g.do("operator", "GET", "/api/merges?queue="+qid, nil)
+	require.Equal(t, 200, code)
+	assert.Equal(t, "recorded", out["queue"].(map[string]any)["batches"].([]any)[0].(map[string]any)["state"])
 	code, _ = g.do(as, "PATCH", qp+"/batches/2", map[string]any{"landed": true})
 	assert.Equal(t, 400, code, "a batch that was not tested does not land")
 	code, _ = g.do(as, "PATCH", qp+"/batches/1", map[string]any{})
@@ -154,8 +159,32 @@ func TestMergeRecordShowsInTheMergesReadAndEachStepIsPosted(t *testing.T) {
 	for _, m := range msgs {
 		joined += m.Content + "\n"
 	}
-	assert.Contains(t, joined, "[Coral] Alpha Lead started merge batch 1")
-	assert.Contains(t, joined, "recorded merge batch 1: passed at 0123456789ab")
+	assert.NotContains(t, joined, "started merge batch", "a start is not posted: one line per outcome")
+	assert.NotContains(t, joined, "passed at 0123456789ab", "nor is a test result")
 	assert.Contains(t, joined, "sent task #"+strconv.FormatInt(a, 10)+" back out of the merge queue: tests red in the batch")
-	assert.Contains(t, joined, "marked merge batch 1 landed")
+	assert.Contains(t, joined, "recorded merge batch 1 as landed")
+}
+
+func TestConfirmBatchesSaysLandedOnlyWhereGitAgrees(t *testing.T) {
+	row := func(id int64, landed string, n int) mergesRow {
+		r := mergesRow{TaskID: id, Landed: mergesLanded{State: landed}}
+		if n > 0 {
+			r.Batch = &mergesBatchRef{Number: n, State: "landed"}
+		}
+		return r
+	}
+	rows := []mergesRow{row(1, "yes", 1), row(2, "yes", 1), row(3, "no", 2), row(4, "unknown", 3)}
+	batches := []board.MergeBatch{
+		{Number: 1, State: "landed", TaskIDs: []int64{1, 2}},
+		{Number: 2, State: "landed", TaskIDs: []int64{3}},
+		{Number: 3, State: "passed", TaskIDs: []int64{4}},
+		{Number: 4, State: "landed", TaskIDs: []int64{}},
+	}
+	got := confirmBatches(rows, batches)
+	assert.Equal(t, "landed", got[0].State, "every task is on the branch")
+	assert.Equal(t, "recorded", got[1].State, "a task git does not hold")
+	assert.Equal(t, "passed", got[2].State, "only a landed record is checked")
+	assert.Equal(t, "recorded", got[3].State, "an empty batch confirms nothing")
+	assert.Equal(t, "landed", rows[0].Batch.State)
+	assert.Equal(t, "recorded", rows[2].Batch.State)
 }

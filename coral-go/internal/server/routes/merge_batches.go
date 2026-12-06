@@ -121,7 +121,6 @@ func (h *MergesHandler) StartBatch(w http.ResponseWriter, r *http.Request) {
 		h.recordFailure(w, err)
 		return
 	}
-	h.announceRecord(r, rc, "started merge batch "+strconv.Itoa(out.Number))
 	writeJSON(w, http.StatusCreated, out)
 }
 
@@ -191,11 +190,8 @@ func (h *MergesHandler) EditBatch(w http.ResponseWriter, r *http.Request) {
 		h.recordFailure(w, err)
 		return
 	}
-	switch {
-	case b.Landed:
-		h.announceRecord(r, rc, "marked merge batch "+strconv.Itoa(n)+" landed")
-	case b.Result != nil:
-		h.announceRecord(r, rc, "recorded merge batch "+strconv.Itoa(n)+": "+out.State+" at "+out.TestedHead)
+	if b.Landed { // one line per outcome (a landing, a send-back), not one per step: a long queue would fill the board
+		h.announceRecord(r, rc, "recorded merge batch "+strconv.Itoa(n)+" as landed")
 	}
 	writeJSON(w, http.StatusOK, out)
 }
