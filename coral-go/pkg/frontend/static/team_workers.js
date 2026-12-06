@@ -105,7 +105,7 @@ const chipOf = (w) => { const c = el('span', 'team-agent-from', `From "${w}"`); 
 function chipUp(pg) {
     for (const tr of pg.querySelectorAll('.ir-row[data-row-key]')) {
         const w = S.launched[tr.dataset.rowKey], cell = tr.querySelector('.ir-title');
-        if (w && cell && !cell.querySelector('.team-agent-from')) cell.append(chipOf(w));
+        if (w && cell && !cell.querySelector('.team-agent-from')) { cell.append(chipOf(w)); const nm = cell.querySelector('.ir-name'); if (nm) nm.title = `${nm.textContent.trim()} · From "${w}"`; }
     }
     const line = pg.querySelector('.goals-detail-line'), heading = pg.querySelector('.goals-detail-line')?.previousElementSibling;
     const w = line && heading && S.launched[(heading.textContent || '').trim()];

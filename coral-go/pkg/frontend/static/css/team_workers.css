@@ -14,3 +14,5 @@
 .workers-cap { margin: 6px 2px 0; font-size: var(--fs-base); color: var(--text-secondary); }
 .team-agent-from { flex: none; margin-left: .5rem; padding: 0 8px; border: 1px solid var(--border-light, var(--border)); border-radius: var(--radius-xl); font-size: var(--fs-base); color: var(--text-secondary); white-space: nowrap; }
 .goals-detail-line .team-agent-from { margin-left: 0; }
+/* In Compact the row's cells are placed in grid columns by the row library; a chip with no column landed over the avatar (task #24722). The row is one line, so the chip is dropped there, as the library drops its other optional fields; the name's tooltip says the same (team_workers.js). */
+:root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row .ir-title > .team-agent-from { display: none; }
