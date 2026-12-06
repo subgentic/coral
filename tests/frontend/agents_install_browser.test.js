@@ -50,6 +50,7 @@ const { coralReady } = require('./helpers/wait');
             check(o.exp === 'true' && o.hint === 'Hide steps' && o.shown && o.others === 0, `${tag}: Claude opens alone: ${JSON.stringify(o)}`);
             check(/1\. In a terminal, run\s+npm install -g @anthropic-ai\/claude-code\s+Copy\s+npm needs Node\.js installed\.\s+No npm\? Other ways to install[^2]*2\. Run claude once and sign in\./.test(o.text), `${tag}: Claude's steps: ${JSON.stringify(o.text)}`);
             check(o.href === 'https://code.claude.com/docs/en/overview' && o.target === '_blank' && /noopener/.test(o.rel), `${tag}: the link goes to Claude's own install page, in a new tab: ${JSON.stringify(o)}`);
+            if(process.env.CORAL_SCREENSHOT_DIR){const fs=require('node:fs');fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true});fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/agents-install-${w}.png`,Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));}
             check(o.fits, `${tag}: the open steps fit the panel (the command scrolls in its own box)`);
             await ev(`Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { window.__copied = t; } } }); ${panel}.querySelector('.agents-install-command .btn').click(); true`);
             await waitFor(`window.__copied === 'npm install -g @anthropic-ai/claude-code'`, `${tag}: Copy copies the command`, 3000);
