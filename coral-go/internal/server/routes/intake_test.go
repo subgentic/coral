@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -10,6 +11,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/subgentic/coral/internal/playbook"
 )
 
 func TestCleanIntakeCleansAndCapsEveryField(t *testing.T) {
@@ -100,4 +103,20 @@ func TestCodingTeamRolesMatchTheDashboardTemplate(t *testing.T) {
 	for _, a := range agents[1:] {
 		assert.NotContains(t, a.Prompt, "BRIEF", "no one else does")
 	}
+}
+
+func TestPathsGoOnlyToACallerWhoMaySeeThem(t *testing.T) {
+	problems := []playbook.Problem{{File: "/Users/me/repo/.coral/playbooks/bad.yaml", Reason: "team.template is not known"}}
+	anon := httptest.NewRequest("POST", "/api/intake", nil) // no operator, no key: what a connector added later would be
+	assert.False(t, showPaths(anon))
+	got := problemsFor(anon, problems)
+	assert.Equal(t, "bad.yaml", got[0].File, "a caller with no right to paths gets the file's name")
+	assert.Equal(t, "", pathNote(anon, "/Users/me/repo"))
+	assert.Equal(t, problems, problems, "the original is not changed")
+	assert.Equal(t, "/Users/me/repo/.coral/playbooks/bad.yaml", problems[0].File)
+}
+
+func TestPlaybookLabelNamesTheFileWithoutAFolder(t *testing.T) {
+	assert.Equal(t, ".coral/playbooks/feature.yaml", playbookLabel(&playbook.Playbook{Name: "feature", Dir: "/Users/me/repo"}))
+	assert.Equal(t, "Coral playbooks folder: feature.yaml", playbookLabel(&playbook.Playbook{Name: "feature"}))
 }

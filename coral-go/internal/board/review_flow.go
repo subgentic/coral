@@ -565,6 +565,9 @@ func (s *Store) reviewVerdictAt(ctx context.Context, project string, id int64, a
 	if reopened { // the verdict is stored: the board says why their review task was open again (#17613)
 		s.PostSystemMessage(ctx, project, "Coral", fmt.Sprintf("[Coral] %s was taken off the review of #%d and gave a verdict anyway: their review task is open again and the verdict counts.", actor, id), nil)
 	}
+	if approve && v.Complete {
+		s.applyPlaybookRules(ctx, project, id, w, "", "approve") // warn only: a playbook's rules never refuse an approval (#24681)
+	}
 	s.NoteArtifactsChanged(project) // a rejection clears the completion review the list shows, an approval completes the task (its time is the files' time) (#13566)
 	if v.Task, err = s.GetTask(ctx, project, id); err != nil {
 		return nil, err

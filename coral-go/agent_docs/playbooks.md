@@ -1,6 +1,6 @@
 # Playbooks and intake (draft)
 
-A **playbook** is one short file that says how a team handles a kind of ask: which asks it takes, which team starts, and, in later versions, how that team's tasks are ruled and what happens at the close-out. An **ask** is posted to Coral with one plain form; if a playbook takes it, Coral starts the team, opens a goal for the ask and briefs the Orchestrator. This is the first slice (goal #382): the intake and the team start. The task rules and the close-out are in the file format but are not applied yet.
+A **playbook** is one short file that says how a team handles a kind of ask: which asks it takes, which team starts, and, in later versions, how that team's tasks are ruled and what happens at the close-out. An **ask** is posted to Coral with one plain form; if a playbook takes it, Coral starts the team, opens a goal for the ask and briefs the Orchestrator. This is the first slice (goal #382): the intake and the team start. The task rules `reviewers` and `evidence` apply in `warn` (second slice); the close-out is in the file format but is not applied yet.
 
 ## Where a playbook lives
 
@@ -18,7 +18,10 @@ team:
   brief: "Build {{title}}. Acceptance: {{text}}"
   # dir: /absolute/folder        # default: the repository that holds the file (required for a file in the data folder)
   # agent_type: claude           # default: Coral's usual
-tasks:      { ... }              # read, not applied yet
+tasks:
+  move:
+    review:   { reviewers: 2 }          # applied, at warn
+    evidence: [pull_request, commit]   # applied, at warn
 close_out:  { ... }              # read, not applied yet
 ```
 
@@ -52,6 +55,17 @@ Any other field is refused. The answer to a start (201) has `intake_id`, `team` 
 ## What starts
 
 A new board named from the playbook and the ask's id (`feature-eng-42`), with the Coding Team (Orchestrator, Lead Developer, QA Engineer, DevOps Engineer, Frontend Dev, Backend Dev, Security Reviewer) in the Task queue working mode, in the playbook's folder. A **goal** is opened with the ask's title; its outcome is the brief. The Orchestrator's prompt carries the brief; the other members wait for it. As for any team launch, Coral does not trust a folder it has not been told to: the dashboard's trust question is unchanged.
+
+## Task rules (warn)
+
+`tasks.move.review.reviewers: N` and `tasks.move.evidence: [pull_request, commit]` apply to the tasks of the goal a playbook started. When a task's last reviewer approves, and again when the task completes, Coral checks:
+
+- **reviewers**: at least N distinct reviewers approved the newest approved round, and that approval covers the head (a patch attached after the approval means the approvals were of other bytes, so none count). The author never counts; one reviewer twice counts once.
+- **pull_request**: a pull request link is recorded on the task (a pull-request row, a link or text in its rows, or a pull-request link in the completion message). **commit**: a commit is recorded (the candidate revision, or a patch or landed-commit row with a revision).
+
+A rule that is not met never refuses the approval or the completion: it is recorded as a **rule warning** (task, rule, what is missing) shown on the task (`rule_warnings` in its detail) and on the goal (`rule_warnings` and `rule_warning_count`, the open ones). A warning closes (`met`) when a later check finds the rule met. `tasks.level` is `warn` (default) or `off`; `require` is read and applied as `warn` with a note. Review tasks and tasks outside such a goal are never checked. The rules are kept with the ask as the file said when it came: a later edit never changes a running ask. `areas`, `not_author`, `create`, `close` and other evidence kinds are read and noted, not applied.
+
+A playbook in a repository may set `team.dir` only to a folder inside that repository (`playbook_dir_outside_repo` otherwise); only a file in Coral's own playbooks folder may name any folder. The reply (`playbook_file`) and a note on the new team's board say which file took the ask. Folder paths (`playbook_path`, the files in `playbook_problems`, the folder in a "folder is not there" reply) go only to the dashboard and API-key callers.
 
 ## Who may post, and what the ask is
 

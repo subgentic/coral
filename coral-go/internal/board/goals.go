@@ -119,6 +119,9 @@ type Goal struct {
 	LooksDoneAt *string `db:"-" json:"looks_done_at,omitempty"`
 	// MovedOpen prevents a completion hint when unfinished work was moved off a goal whose current tasks are all done.
 	MovedOpen int `db:"-" json:"moved_open,omitempty"`
+	// RuleWarnings: the open playbook rule warnings of the goal's tasks, and their count (#24681, the proposal's measure: warnings per ask); filled where one goal is read (GetGoal), never in a list.
+	RuleWarnings     []RuleWarning `db:"-" json:"rule_warnings,omitempty"`
+	RuleWarningCount int           `db:"-" json:"rule_warning_count,omitempty"`
 	// FollowUpsOpen: the open tasks of the goal that were made as follow-ups of another task (task add --follow-up); filled where one goal is read (GetGoal), never in a list.
 	FollowUpsOpen int `db:"-" json:"follow_ups_open,omitempty"`
 	// NewComments: how many replies agents left in the Operator's comment threads on this goal since they last opened them (#12073); set on the way out for the Operator's own read, never stored.
@@ -264,6 +267,9 @@ func (s *Store) GetGoal(ctx context.Context, board string, id int64) (*Goal, err
 	g.Rollup = rollups[id]
 	if g.FollowUpsOpen, err = s.goalFollowUpsOpen(ctx, board, id); err != nil {
 		return nil, err
+	}
+	if ws, err := s.GoalRuleWarnings(ctx, board, id); err == nil {
+		g.RuleWarnings, g.RuleWarningCount = ws, len(ws)
 	}
 	one := []Goal{g}
 	if err = s.fillGoalImages(ctx, one); err != nil {
