@@ -58,6 +58,7 @@ func (h *SystemHandler) CLICheck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var installCmd, installURL, installNote string
+	fromSetting := false // the path checked is the saved CLI path, not the one on PATH or one asked for by its path
 	if binaryPath == "" {
 		info := agent.GetCLIInfo(agentType)
 		if info == nil {
@@ -113,6 +114,7 @@ func (h *SystemHandler) CLICheck(w http.ResponseWriter, r *http.Request) {
 					return
 				}
 				binaryPath = run
+				fromSetting = true
 			}
 		}
 	}
@@ -213,6 +215,21 @@ func (h *SystemHandler) CLICheck(w http.ResponseWriter, r *http.Request) {
 	// Try to get version. A failed or timed-out probe is reported separately
 	// from "found": the binary exists, but running it did not work.
 	version, probe := probeCLIVersion(r.Context(), resolvedPath)
+	if probe == probeOK && !cliOutputRecognised(agentType, version) {
+		if trackable {
+			tracking.TrackPrerequisite(tool, tracking.PrereqMissing, source)
+		}
+		writeJSON(w, http.StatusOK, hubCLIReply(r, map[string]any{
+			"found":      false,
+			"status":     tracking.PrereqMissing,
+			"binary":     resolvedPath,
+			"agent_type": agentType,
+			"configured": fromSetting,
+			"setting":    agent.CLIPathSettingKey(agentType),
+			"message":    notThatCLIMessage(agentType),
+		}))
+		return
+	}
 	status := tracking.PrereqAvailable
 	switch probe {
 	case probeFailed:
@@ -459,4 +476,31 @@ func cliRefusedNote(tildePath, reason, settingKey string) string {
 // cliRefusedNoteTunneled is the same note through the Coral Hub, with no agent and no folder named (Security's SHOULD).
 func cliRefusedNoteTunneled(settingKey string) string {
 	return fmt.Sprintf("Found but not used: it is in a folder a launch refuses (an agent's working folder, a temporary folder or Coral's data folder). Install it somewhere else, or set its path in Settings > Providers (the setting %s).", settingKey)
+}
+
+// cliWhat is the plain name a person knows agentType's CLI by, for the two types whose --version output is checked ("" for the others).
+func cliWhat(agentType string) string {
+	switch agentType {
+	case at.Claude:
+		return "Claude Code"
+	case at.Codex:
+		return "Codex"
+	}
+	return ""
+}
+
+// cliOutputRecognised says whether the first line a Claude or Codex path printed for --version looks like that CLI: it carries a version number ("2.1.300 (Claude Code)", "codex-cli 0.155.1"),
+// or it is the line of Coral's own test double, which has no version on purpose. Any other file that runs and exits 0 (/bin/echo prints "--version", a script that prints nothing) is not the CLI,
+// and calling it "found" turned the card green and then left a launch waiting in the terminal (#24752). Other agent types are not checked: their output formats are not pinned here.
+func cliOutputRecognised(agentType, firstLine string) bool {
+	if cliWhat(agentType) == "" {
+		return true
+	}
+	return agent.VersionNumber(firstLine) != "" || strings.HasPrefix(firstLine, "mock-agent")
+}
+
+// notThatCLIMessage is the plain sentence for a path that runs and is not the CLI it was set for: what it is not, and the fix. It names no path and prints none of what the file said.
+func notThatCLIMessage(agentType string) string {
+	what := cliWhat(agentType)
+	return fmt.Sprintf("This is not %s: asked for its version, the program did not answer with one. Set the CLI path in Settings > Providers to the %s program, or clear it to use the one on PATH.", what, agentType)
 }
