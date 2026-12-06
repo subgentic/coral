@@ -237,6 +237,13 @@ func TestHealthCheckScenario(t *testing.T) {
 		remIDs = append(remIDs, int64(out["id"].(float64)))
 	}
 
+	// The board stamps what the scene created (tasks, the wait, the messages) with the real clock, and the rules measure their ages against clk: the
+	// scene takes real time to build (seconds on a loaded machine), and a clock started before it left those items younger than the first step's
+	// 5 minutes, so nothing was due (the flake of task #24801). Start the stepping from a clock at or after everything the scene created.
+	if real := time.Now().UTC().Truncate(time.Second).Add(time.Second); real.After(clk) {
+		clk = real
+	}
+
 	// Step 1 (5 min): a claim nudge to Dev, a status nudge to Worker, the orchestrator reminded
 	// of Asker's mention, the Operator told about Held's dialog; nothing for Parker; the check
 	// lists Spare idle and Asker's question and counts the parked task.
