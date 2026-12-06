@@ -198,7 +198,7 @@ export function shortName(name) {
 
 /** The who-talks-to-whom grid: names (rows send, columns receive), cells[i][j] counts. Cell text is always the page's text colour on a tint of at most 45% of the accent, so it holds 4.5:1 in both themes. On a phone the grid is
  *  a ranked list of pairs instead (`pairs`: [{name, value, text}]). */
-export function matrix(names, cells, { phone = false, short = false } = {}) {
+export function matrix(names, cells, { phone = false, short = false, from = 0, to = names.length } = {}) { // from/to: the senders shown (a page of rows, task #24666); every receiver stays a column
     if (phone) {
         const pairs = [];
         names.forEach((a, i) => names.forEach((b, j) => { if (i !== j && cells[i][j] > 0) pairs.push({ name: `${a} → ${b}`, value: cells[i][j], text: String(cells[i][j]), i: 0 }); }));
@@ -211,6 +211,7 @@ export function matrix(names, cells, { phone = false, short = false } = {}) {
     g.append(el('span', 'atab-mx-corner', short ? '' : 'Sender ↓ · receiver →')); // the card's icon says rows send and columns receive (task #24410)
     names.forEach(n => { const h = el('span', 'atab-mx-h', short ? shortName(n) : n); if (short && shortName(n) !== n) h.title = n; g.append(h); }); // a short head (Orch.) keeps the whole name as its tooltip; the row names it in full
     names.forEach((a, i) => {
+        if (i < from || i >= to) return;
         g.append(el('span', 'atab-mx-r', a));
         names.forEach((b, j) => {
             const c = el('span', 'atab-mx-c', i === j ? '' : (cells[i][j] ? String(cells[i][j]) : '·'));
@@ -233,6 +234,32 @@ export function plainTable(head, rows, { right = [], label = 'Table', compact = 
     watchOverflow(frame, hint);
     return frame;
 }
+
+/** Rows a page (task #24666, the Operator: 'make them paginated and scrollable'): a long table or grid shows `size` rows at a time under a pager of the day picker's look
+ *  (‹ 1–10 of 34 ›). render(from, to) draws the rows from..to; the page is kept by the table's name across the tab's redraws (a refresh, a resize) and held inside the rows there are. */
+const pages = new Map();
+export const PAGE_ROWS = 10;
+export function paged(label, total, render, size = PAGE_ROWS) {
+    const box = el('div', 'atab-paged');
+    const draw = focus => {
+        const last = Math.max(0, Math.ceil(total / size) - 1), p = Math.min(pages.get(label) || 0, last), from = p * size, to = Math.min(total, from + size);
+        pages.set(label, p);
+        const parts = [render(from, to)];
+        if (total > size) {
+            const bar = el('div', 'atab-days an-days atab-pager'), say = el('span', 'atab-day-say', `${from + 1}\u2013${to} of ${total}`);
+            const btn = (text, name, d, off) => { const b = el('button', 'btn btn-icon btn-small an-days-btn', text); b.type = 'button'; b.setAttribute('aria-label', `${name}, ${label}`); b.disabled = off; b.addEventListener('click', () => { pages.set(label, p + d); draw(name); }); return b; };
+            say.setAttribute('role', 'status');
+            const prev = btn('\u2039', 'Previous page', -1, p <= 0), next = btn('\u203a', 'Next page', 1, p >= last);
+            bar.append(prev, say, next); parts.push(bar);
+            if (focus) queueMicrotask(() => ((focus === 'Next page' ? next : prev).disabled ? (focus === 'Next page' ? prev : next) : (focus === 'Next page' ? next : prev)).focus()); // the press keeps the keyboard on its button (the other one at the first or last page)
+        }
+        box.replaceChildren(...parts);
+    };
+    draw();
+    return box;
+}
+/** plainTable, a page of rows at a time. */
+export const pagedTable = (head, rows, opts = {}) => paged(opts.label || 'Table', rows.length, (from, to) => plainTable(head, rows.slice(from, to), opts));
 
 /** The scroll hint follows the table: shown while any box in `frame` is wider than its window, checked when it is added and whenever the frame is resized. */
 function watchOverflow(frame, hint) {

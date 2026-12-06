@@ -335,7 +335,7 @@ function drawInbox(m) {
 
 /* ---- Team communication ---- */
 function drawComm(m) {
-    const c = D.commModel(m.data), k = c.kpis;
+    const c = D.commModel(m.data, { limit: phone() ? 10 : 40 }), k = c.kpis; // the grid has the page's width now (task #24666): up to 40 agents, a page of senders at a time, scrolled sideways past what fits; a phone's ranked pairs stay among the busiest 10
     if (c.empty) return [say('No agent wrote to the board in this period.')];
     const asks = k.asks;
     const kpis = V.kpiStrip([ // the mock's tiles (task #24410)
@@ -347,19 +347,18 @@ function drawComm(m) {
         kv('Busiest pair', k.busiest ? String(k.busiest.count) : 'No @mentions', k.busiest ? `${V.shortName(k.busiest.from)} \u2192 ${k.busiest.to}` : ''),
     ]);
     const kinds = [{ key: 'posts', name: 'By agents' }, { key: 'automated', name: 'Automated notices' }, { key: 'cross', name: 'With other teams' }];
-    const who = V.card('Who talks to whom', {}, c.names.length ? V.matrix(c.names, c.cells, { phone: phone(), short: true }) : say('No agent @mentioned another in this period.'));
+    const who = V.card('Who talks to whom', {}, !c.names.length ? say('No agent @mentioned another in this period.')
+        : phone() ? V.matrix(c.names, c.cells, { phone: true, short: true }) : V.paged('Who talks to whom', c.names.length, (from, to) => V.matrix(c.names, c.cells, { short: true, from, to }))); // a page of senders at a time, every receiver a column (task #24666)
     const over = csvOf(V.card('Messages over time', { info: null }, V.stackedBars(c.days, kinds, { fmt: D.fmtCount, phone: phone(), label: 'Messages over time' }), V.legend(kinds)), 'Messages over time', ['Day', ...kinds.map(k => k.name)], c.days.map(d => [d.day, ...kinds.map(k => d.values[k.key] || 0)]));
-    const out = [kpis, phone() ? who : rowOf(who, over)];
-    if (phone()) out.push(over);
+    const out = [kpis, who, over]; // each card the page's width, one under the other, at every width (task #24666, the Operator: 'These graphs can both go the width of the screen, then the tables can as well')
     const pg = c.pairs;
     const across = V.card('Across teams', {}, !pg ? pendingNote('Traffic between teams is not in this read.')
         : !pg.rows.length ? say('No messages or goal requests with other teams in this period.')
-        : V.plainTable(['From', 'To', 'Messages', 'Requests', 'Accepted'], pg.rows.map(r => [r.from, r.to, String(r.messages), String(r.requests), String(r.accepted)]), { right: [2, 3, 4], label: 'Team to team: messages and goal requests' }));
-    const sent = V.card('Sent and received by agent', {}, V.plainTable(['Agent', 'Sent', 'Received'], c.agents.map(g => [g.name, String(g.sent), String(g.received)]), { right: [1, 2], label: 'Messages sent and received by agent' }));
-    out.push(phone() ? sent : rowOf(sent, across));
-    if (phone()) out.push(across);
+        : V.pagedTable(['From', 'To', 'Messages', 'Requests', 'Accepted'], pg.rows.map(r => [r.from, r.to, String(r.messages), String(r.requests), String(r.accepted)]), { right: [2, 3, 4], label: 'Team to team: messages and goal requests' }));
+    const sent = V.card('Sent and received by agent', {}, V.pagedTable(['Agent', 'Sent', 'Received'], c.agents.map(g => [g.name, String(g.sent), String(g.received)]), { right: [1, 2], label: 'Messages sent and received by agent' }));
+    out.push(sent, across);
     out.push(V.card('Messages per agent and task', {}, c.tasks
-        ? V.plainTable(['Task', 'Agent', 'Sent', 'Received', 'Within team', 'Across teams'], c.tasks.map(t => [`#${t.task_id}`, t.agent, String(t.sent), String(t.received), String(t.within), String(t.across)]), { right: [2, 3, 4, 5], label: 'Messages per agent and task' })
+        ? V.pagedTable(['Task', 'Agent', 'Sent', 'Received', 'Within team', 'Across teams'], c.tasks.map(t => [`#${t.task_id}`, t.agent, String(t.sent), String(t.received), String(t.within), String(t.across)]), { right: [2, 3, 4, 5], label: 'Messages per agent and task' })
         : pendingNote('Per-task message counts are added with the recording.')));
     if (c.truncated) out.push(say(`This period holds more than ${D.fmtCount(50000)} messages; the first ones are counted.`));
     return out;
