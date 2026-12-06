@@ -16,6 +16,9 @@ const BASE = require('./test_base').BASE;
    await ev(`(()=>{Object.defineProperty(navigator,'platform',{value:${JSON.stringify(platform)},configurable:true});Object.defineProperty(navigator,'userAgentData',{value:undefined,configurable:true});const real=window.fetch;window.__pathCalls=[];window.__pathError='';window.fetch=(u,o)=>{const p=new URL(String(u),location.href).pathname;if(p==='/api/settings'&&o?.method==='PUT'){window.__pathCalls.push(JSON.parse(o.body));return Promise.resolve(new Response(JSON.stringify(window.__pathError?{error:window.__pathError}:{ok:true}),{status:window.__pathError?400:200,headers:{'Content-Type':'application/json'}}));}if(p==='/api/system/cli-check')return Promise.resolve(new Response(JSON.stringify({found:true,status:'available'}),{headers:{'Content-Type':'application/json'}}));return real(u,o);};return true;})()`);
    await ev(`window.showSettingsModal('providers');true`);
    await waitFor(`!!document.getElementById('settings-cli-path-claude')?.dataset.filled`,'path fields filled',10000);
+   const examples=await ev(`Array.from(document.querySelectorAll('input[id^="settings-cli-path-"]'),e=>({id:e.id,placeholder:e.placeholder}))`);
+   check(examples.some(e=>e.id==='settings-cli-path-opencode'),`${platform} OpenCode path field included`);
+   for(const e of examples) check(e.placeholder.includes('Full path, e.g. ')&&!e.placeholder.includes('undefined'),`${platform} ${e.id} valid example: ${e.placeholder}`);
    for (const type of ['claude','codex']) {
     const id='settings-cli-path-'+type, name=type==='claude'?'Claude Code':'Codex';
     const expected=platform==='Win32'?(type==='claude'?'C:\\Users\\you\\.local\\bin\\claude.exe':'C:\\Users\\you\\AppData\\Roaming\\npm\\codex.cmd'):`/usr/local/bin/${type}`;
