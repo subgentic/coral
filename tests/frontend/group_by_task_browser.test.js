@@ -37,6 +37,7 @@ const { connect } = require('./agent_view_harness');
    const tick = k => ev(`document.querySelector('#${barId} fieldset[data-group-by] input[data-box="${k}"]').click(); true`);
    const heads = scope => ev(`[...document.querySelectorAll('${scope} .status-sub')].map(h => h.querySelector('.status-name').textContent + ' ' + h.querySelector('.session-group-count').textContent)`);
    const text = sel => ev(`[...document.querySelectorAll(${JSON.stringify(sel)})].map(e => e.textContent.replace(/\\s+/g, ' ').trim())`);
+   const shown = sel => ev(`[...document.querySelectorAll(${JSON.stringify(sel)})].filter(e => e.getClientRects().length).map(e => e.textContent.replace(/\\s+/g, ' ').trim())`);
    await scene();
    await waitFor(`document.querySelectorAll('${root} .session-group-item').length >= 8`, 'the agents are listed (a phone too: every agent a row, #22105)');
 
@@ -68,7 +69,9 @@ const { connect } = require('./agent_view_harness');
    assert.deepEqual(await heads(alpha), ['On a task 3', 'No task 1'], 'alpha: three on a task, one without (its Orchestrator is the first row, in neither group, #21838)');
    assert.deepEqual(await heads(beta), ['On a task 1', 'No task 1'], 'beta');
    assert.ok((await text(`${alpha} .session-task-line`)).includes('#21685Sidebar: Group by Task'), 'a row says #number and title');
-   assert.deepEqual(await text(`${beta} .status-queued`), ['queued'], 'a task that has not started says queued');
+   // The row carries "queued" twice, the name row's and the task line's (the approved phone card, task #24650/#24652): CSS shows one per width and gives the other display:none, so it is neither seen nor read.
+   assert.deepEqual(await shown(`${beta} .status-queued`), ['queued'], 'a task that has not started says queued, once');
+   assert.equal(await ev(`[...document.querySelectorAll(${JSON.stringify(`${beta} .status-queued`)})].filter(e => !e.getClientRects().length).every(e => getComputedStyle(e).display === 'none' || !!e.closest('[hidden]'))`), true, 'the other queued is display:none, so a screen reader does not read it either');
    assert.equal((await text(`${alpha} .status-queued`)).length, 0, 'an in-progress task does not');
    await shot('group-by-team-task'); await listShot('group-by-team-task');
 
