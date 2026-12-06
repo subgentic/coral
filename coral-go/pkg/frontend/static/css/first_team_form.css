@@ -31,3 +31,4 @@
 .needs-ledger .nl-actions .first-team-go:not(:disabled):hover { background:color-mix(in srgb, var(--accent-dim) 85%, var(--bg-primary)); border-color:color-mix(in srgb, var(--accent-dim) 85%, var(--bg-primary)); color:var(--text-on-accent); }
 .needs-ledger .nl-actions .inbox-welcome-actions:has(> .first-team-go) { justify-content:flex-start; margin:0; }
 .needs-ledger .nl-actions .inbox-welcome-actions > .first-team-go { order:0; width:auto; padding-inline:16px; }
+.first-team-paths { white-space: pre-line; overflow-wrap: anywhere; } /* where each found provider is (task #24693) */
