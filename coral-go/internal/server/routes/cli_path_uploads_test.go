@@ -44,7 +44,7 @@ func TestPutSettingsValidatesCLIPaths(t *testing.T) {
 	server, handler := setupSystemTestServer(t)
 	dir := t.TempDir()
 	exe := filepath.Join(dir, "claude")
-	require.NoError(t, os.WriteFile(exe, []byte("#!/bin/sh\n"), 0o755))
+	require.NoError(t, os.WriteFile(exe, []byte("#!/bin/sh\necho 2.1.300 \\(Claude Code\\)\n"), 0o755))
 	plain := filepath.Join(dir, "notes.txt")
 	require.NoError(t, os.WriteFile(plain, []byte("x"), 0o644))
 	saved := func(k string) string {
