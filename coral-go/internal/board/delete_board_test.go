@@ -307,6 +307,7 @@ func TestDeleteProjectIfUnusedTakesABoardNobodyUsed(t *testing.T) {
 // per-board table that is none of these fails this test, so it cannot be left behind by a deleted board (#7355: board_goal_events was, until Security's probe).
 var notCleanedWithTheBoard = map[string]string{
 	"board_message_counts":  "derived from board_messages by triggers (message_counts.go): DeleteProject deletes the board's messages and each delete takes its count down, so the row goes with them (checked in message_counts_test.go)",
+	"board_intakes":         "the record of an ask posted to POST /api/intake and the team it started (intakes.go): an audit trail like the rows above, and it keeps the (source, id) key so a deleted team's ask is not silently started again by a re-post",
 	"cross_team_switch_log": "an audit trail of what the cross-team switches did, like the audit rows above: a record of what happened, not part of the board",
 }
 

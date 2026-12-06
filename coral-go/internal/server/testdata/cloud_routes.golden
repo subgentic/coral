@@ -550,6 +550,7 @@ POST /api/google/disconnect never
 POST /api/history-import never
 POST /api/hub-auto-accept launch
 POST /api/indexer/refresh never
+POST /api/intake never
 POST /api/launch-disclosure/ack never
 POST /api/launch/permission-args never
 POST /api/live/links never
