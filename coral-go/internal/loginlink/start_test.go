@@ -51,7 +51,7 @@ func TestAppsSignInWithoutTheAPIKey(t *testing.T) {
 	require.True(t, loginlink.HasToken(link))
 	assert.True(t, strings.HasPrefix(link, base+"/?login_token="), loginlink.Redact(link))
 	resp := signIn(link)
-	assert.Equal(t, http.StatusFound, resp.StatusCode)
+	assert.Equal(t, http.StatusOK, resp.StatusCode, "the link answers with a page that goes on by itself (task #24664)")
 	var session *http.Cookie
 	for _, c := range resp.Cookies() {
 		if strings.HasPrefix(c.Name, "coral_session_") { // per server since #3682
@@ -67,13 +67,13 @@ func TestAppsSignInWithoutTheAPIKey(t *testing.T) {
 	link2, err := loginlink.FromCLI(ctx, base, cfg.CoralDir())
 	require.NoError(t, err)
 	assert.NotEqual(t, link, link2)
-	assert.Equal(t, http.StatusFound, signIn(link2).StatusCode)
+	assert.Equal(t, http.StatusOK, signIn(link2).StatusCode)
 
 	// The tray / launch-coral: in process.
 	mint := func() (string, error) { return rs.NewLoginLink(cfg.Port) }
 	in := loginlink.Or(base, mint)
 	require.True(t, loginlink.HasToken(in))
-	assert.Equal(t, http.StatusFound, signIn(in).StatusCode)
+	assert.Equal(t, http.StatusOK, signIn(in).StatusCode)
 
 	// A data folder whose command-line token isn't this Coral's: refused at once, nothing
 	// is asked (the server can't prove it knows that token).
