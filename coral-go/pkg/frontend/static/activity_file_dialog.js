@@ -1,5 +1,5 @@
 /* A file decision in Activity opens in a dialog like the one for an answered question (#15792, the Operator's mockup v3): what was decided and when, one comment box that takes pictures (Attach image, paste, drop), and the
- * buttons at the right: Copy link, Reopen for review (the file goes back to Needs you waiting for a decision: a new round, the file's own Send for review) and Open file (the viewer). Lazy: loaded by the Activity folder when a
+ * buttons (task #24758, option A of the mock of task #24756: Send comment beside Attach image; Copy link and Reopen at the left, Close and Open file at the right): Copy link, Reopen for review (the file goes back to Needs you waiting for a decision: a new round, the file's own Send for review) and Open file (the viewer). Lazy: loaded by the Activity folder when a
  * file's row is opened. A file's name and the words with it are an agent's, written as text. */
 import { splitKey, decisionNeedsPerson } from './server_base.js';
 import { importOnce } from './import_once.js';
@@ -51,11 +51,13 @@ export function openFileDecision(row, { openFile, onDone } = {}) {
     const open = withIcon(el('button', 'btn btn-primary', 'Open file'), 'description'); open.type = 'button';
     const post = el('button', 'btn btn-small activity-file-comment', 'Send comment'); post.type = 'button'; post.disabled = true;
     const close = el('button', 'btn btn-small', 'Close'); close.type = 'button';
-    const actions = el('div', 'activity-thread-actions'); actions.append(copy, reopen, close, post, open);
+    // the Operator's pick, option A of the activity-dialog-buttons mock (task #24756): Send comment sits with the box it sends; the bottom row is the file's, Copy link and Reopen for review at the left, Close and the blue Open file at the right
+    const start = el('div', 'activity-thread-group'), end = el('div', 'activity-thread-group activity-thread-group-end'); start.append(copy, reopen); end.append(close, open);
+    const actions = el('div', 'activity-thread-actions'); actions.append(start, end);
     const sync = () => { post.disabled = !(box.value.trim() || tray.hexes().length) || tray.busy() || tray.failed(); };
     box.addEventListener('input', () => { err.textContent = ''; sync(); }); tray.listen(sync);
     const pick = tray.picker(), add = pick.querySelector('.ac-add-image'); if (add) add.textContent = 'Attach image'; // the mockup's word
-    const attachRow = el('div', 'activity-thread-attach'); attachRow.append(pick, el('span', 'activity-thread-hint', 'Paste or drop an image here too'));
+    const attachRow = el('div', 'activity-thread-attach'); attachRow.append(pick, el('span', 'activity-thread-hint', 'Paste or drop an image here too'), post);
     dlg.append(head, said, series, label, attachRow, tray.node, tray.hint(), err, actions); document.body.append(dlg);
     tray.attach(dlg, box);
     const opener = document.activeElement;
