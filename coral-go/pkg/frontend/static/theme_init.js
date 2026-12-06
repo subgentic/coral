@@ -68,9 +68,10 @@ try { window.__coralStatic = new URL('./', document.currentScript.src).pathname;
         try { if (next === 100) localStorage.removeItem(KEY); else localStorage.setItem(KEY, String(next)); } catch (_) {} // a browser that keeps nothing: the size holds until the page goes
         apply(true);
     }
-    function step(by) { set(STEPS[Math.max(0, Math.min(STEPS.length - 1, STEPS.indexOf(size) + by))]); }
+    function preview(by) { return typeof window.__coralPreviewZoom === 'function' && window.__coralPreviewZoom(by); } // an open HTML preview takes the app menu's zoom (artifact_zoom.js, task #24686)
+    function step(by) { if (!preview(by)) set(STEPS[Math.max(0, Math.min(STEPS.length - 1, STEPS.indexOf(size) + by))]); }
     // scale: how many times larger the page's text is than its layout's pixels expect (1 under a native zoom, which shrinks those pixels itself)
-    window.__coralTextSize = { steps: STEPS, get: function () { return size; }, set: set, step: step, scale: function () { return zooms() ? 1 : size / 100; } };
+    window.__coralTextSize = { steps: STEPS, get: function () { return size; }, set: set, step: step, reset: function () { if (!preview(0)) set(100); }, scale: function () { return zooms() ? 1 : size / 100; } };
     apply(false);
     // text_size.js (the sign-in notice's one line; the Settings picker imports it itself) is loaded at the first touch or key, as a module of the page (the same file importOnce serves).
     var loaded = false;
