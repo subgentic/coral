@@ -239,38 +239,60 @@ const FIX = { board: TEAM, range_hours: 24, generated_at: '2026-10-25T10:00:00Z'
             await waitFor(`document.getElementById('cost-team').value === '@box-3/b-deep000001'`, 'the page bar\'s Team is the team picked', 6000);
             await waitFor(`window.__spendPaths.some(p => p === '/api/remote/box-3/api/board/b-deep000001/spend')`, 'the spend read for the remote team with no agent', 8000);
         });
-        await run('"All teams" is one total: tokens and tool calls added, a commit two teams share counted once, a team whose Coral sends no hashes adds its own counts; the table is the teams (task #24779)', async () => {
+        // "All teams" from a map of team -> /spend answer: a fetch stub answers each team's spend, and the page bar is set to All teams
+        const allTeams = async (byExpr, names) => {
             await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
             await ev(`(async () => { const S = window.__coralStatic || '/static/'; const st = (await import(S + 'state.js')).state; st.hub = false; st.servers = [];
                 const day = (d, c) => ({ day: '2026-10-' + d, tokens: c * 1000, cache_read: 0, commits: c, tool_calls: c });
-                const base = (tokens, landed, extra = {}) => ({ ...${JSON.stringify(FIX)}, tokens: { window: { input: tokens, output: 0, cache_read: 10, cache_write: null }, usual: { input: tokens * 2, output: 0, cache_read: 0, cache_write: null } },
+                const base = (tokens, landed) => ({ ...${JSON.stringify(FIX)}, tokens: { window: { input: tokens, output: 0, cache_read: 10, cache_write: null }, usual: { input: tokens * 2, output: 0, cache_read: 0, cache_write: null } },
                     commits: { available: true, repo: 'coral', branch: 'main', window: landed.filter(l => l.w).length, usual: landed.filter(l => !l.w).length, unattributed: 0, capped: false, queue_landed: {}, landed }, per_hour: [],
-                    per_day: [day(24, 0), day(25, landed.filter(l => l.w).length)], tool_calls: { window: 10, usual: 20, measured_agents: 1, of_agents: 2 }, ...extra });
-                window.__spendBy = {
-                    'team-a': base(1000000, [{ h: 'aaaaaaaaaaa1', w: true, day: '2026-10-25' }, { h: 'shared000001', w: true, day: '2026-10-25' }, { h: 'aaaaaaaaaaa3', day: '2026-10-24' }]),
-                    'team-b': base(3000000, [{ h: 'shared000001', w: true, day: '2026-10-25' }, { h: 'bbbbbbbbbbb4', w: true, day: '2026-10-25' }]),
-                    'team-old': (() => { const d = base(2000000, []); d.commits = { available: true, window: 2, usual: 1, unattributed: 0, capped: false, queue_landed: {} }; d.per_day = [day(24, 0), day(25, 2)]; return d; })() };
+                    per_day: [day(24, 0), day(25, landed.filter(l => l.w).length)], tool_calls: { window: 10, usual: 20, measured_agents: 1, of_agents: 2 } });
+                const older = (tokens, win, usual) => { const d = base(tokens, []); d.commits = { available: true, window: win, usual, unattributed: 0, capped: false, queue_landed: {} }; d.per_day = [day(24, 0), day(25, win)]; return d; };
+                window.__spendBy = ${byExpr};
                 window.__spendPaths = []; const R = window.fetch;
                 window.fetch = (u, o = {}) => { const url = new URL(String(u), location.origin), m = url.pathname.match(/\\/api\\/board\\/([^/]+)\\/spend$/);
                     if (window.__spendBy && url.pathname === '/api/board/projects') return Promise.resolve(new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } }));
                     if (m && window.__spendBy && window.__spendBy[decodeURIComponent(m[1])]) { window.__spendPaths.push(url.pathname); return Promise.resolve(new Response(JSON.stringify(window.__spendBy[decodeURIComponent(m[1])]), { status: 200, headers: { 'Content-Type': 'application/json' } })); }
                     return R(u, o); };
-                window._coralSetLiveSessions(['team-a', 'team-b', 'team-old'].map((t, i) => ({ session_id: 't-' + i, name: 't-' + i, agent_type: 'claude', board_project: t, display_name: 'Dev ' + i, working_directory: '/tmp/x' })));
+                window._coralSetLiveSessions(${JSON.stringify(names)}.map((t, i) => ({ session_id: 't-' + i, name: 't-' + i, agent_type: 'claude', board_project: t, display_name: 'Dev ' + i, working_directory: '/tmp/x' })));
                 const sel = document.getElementById('cost-team'); sel.value = ''; sel.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
-            await waitFor(`/All 3 teams together/.test(((document.querySelector('#cost-spend .spend-all-note') || {}).textContent) || '') && document.querySelectorAll('#cost-spend .atab-kpi').length >= 6`, 'the all-teams total', 10000);
-            const all = await tiles('cost-spend');
-            assert.deepEqual(all.map(t => t.slice(0, 2)), [['Tokens per commit', '1.2M'], ['Usual', '6M'], ['Tool calls per commit', '6.0'], ['Commits landed', '5'], ['Usual commits', '2'], ['Cache reads', '30']],
-                'tokens 6M over 5 commits (a, shared, b4 once each, and team-old\'s 2): ' + JSON.stringify(all));
-            assert.equal(await text('#cost-spend .spend-all-note .spend-note'), 'All 3 teams together. 1 commit is in more than one team\'s repository and counted once.');
-            const rows = await ev(`[...document.querySelectorAll('#cost-spend .spend-who tbody tr')].map(r => r.querySelector('td').textContent.trim())`);
-            assert.deepEqual(rows.map(r => r.split(/\s/)[0]).sort(), ['team-a', 'team-b', 'team-old'], 'the rows are the teams: ' + JSON.stringify(rows));
-            assert.equal(await ev(`document.querySelector('#cost-spend .spend-who th').textContent.trim()`), 'Team');
-            assert.deepEqual(await ev(`[...document.querySelectorAll('#cost-spend .spend-all-note .spend-pick-btn')].map(b => b.textContent).sort()`), ['team-a', 'team-b', 'team-old'], 'each team is still a button');
-            await shot('all-teams-1280');
+            await waitFor(`/All ${names.length} teams together/.test(((document.querySelector('#cost-spend .spend-all-note') || {}).textContent) || '') && document.querySelectorAll('#cost-spend .atab-kpi').length >= 6`, 'the all-teams total', 10000);
+        };
+        const shots = async (tag) => {
+            await shot(tag + '-1280');
             await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
             await waitFor(`document.querySelector('#cost-spend .spend-all-note').getBoundingClientRect().width > 0`, 'the total at 390', 4000);
-            await shot('all-teams-390');
+            await shot(tag + '-390');
             await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+        };
+        await run('"All teams" is one total: tokens and tool calls added, a commit two teams share counted once; the table is the teams (task #24779)', async () => {
+            await allTeams(`{
+                'team-a': base(1000000, [{ h: 'aaaaaaaaaaa1', w: true, day: '2026-10-25' }, { h: 'shared000001', w: true, day: '2026-10-25' }, { h: 'aaaaaaaaaaa3', day: '2026-10-24' }]),
+                'team-b': base(3000000, [{ h: 'shared000001', w: true, day: '2026-10-25' }, { h: 'bbbbbbbbbbb4', w: true, day: '2026-10-25' }]) }`, ['team-a', 'team-b']);
+            const all = await tiles('cost-spend');
+            assert.deepEqual(all.map(t => t.slice(0, 2)), [['Tokens per commit', '1.3M'], ['Usual', '8M'], ['Tool calls per commit', '6.7'], ['Commits landed', '3'], ['Usual commits', '1'], ['Cache reads', '20']],
+                'tokens 4M over 3 commits (a1, shared once, b4): ' + JSON.stringify(all));
+            assert.ok(!all.some(t => /may/.test(t.join(' '))), 'every team sent its hashes: no tile is qualified: ' + JSON.stringify(all));
+            assert.equal(await text('#cost-spend .spend-all-note .spend-note'), 'All 2 teams together. 1 commit is in more than one team\'s repository and counted once.');
+            const rows = await ev(`[...document.querySelectorAll('#cost-spend .spend-who tbody tr')].map(r => r.querySelector('td').textContent.trim())`);
+            assert.deepEqual(rows.map(r => r.split(/\s/)[0]).sort(), ['team-a', 'team-b'], 'the rows are the teams: ' + JSON.stringify(rows));
+            assert.equal(await ev(`document.querySelector('#cost-spend .spend-who th').textContent.trim()`), 'Team');
+            assert.deepEqual(await ev(`[...document.querySelectorAll('#cost-spend .spend-all-note .spend-pick-btn')].map(b => b.textContent).sort()`), ['team-a', 'team-b'], 'each team is still a button');
+            await shots('all-teams');
+            await ev(`window.__spendBy = null; true`);
+        });
+        await run('"All teams" with an older Coral that sends no hashes: a commit it shares counts twice, and the card says so instead of promising one count (task #24779 review)', async () => {
+            await allTeams(`{ 'team-new': base(1000000, [{ h: 'shared000001', w: true, day: '2026-10-25' }]), 'team-old': older(1000000, 1, 0) }`, ['team-new', 'team-old']);
+            const all = await tiles('cost-spend');
+            assert.deepEqual(all.map(t => t.slice(0, 2)), [['Tokens per commit', '1M'], ['Usual', '—'], ['Tool calls per commit', '10'], ['Commits landed', '2'], ['Usual commits', '0'], ['Cache reads', '20']],
+                'the shared commit is counted by both teams: 2M over 2: ' + JSON.stringify(all));
+            const tile = (label) => all.find(t => t[0] === label).join(' ');
+            assert.match(tile('Commits landed'), /may double-count/, 'the commit count is marked: ' + JSON.stringify(all));
+            assert.match(tile('Tokens per commit'), /may be too low/, 'the ratio is marked: ' + JSON.stringify(all));
+            const note = await text('#cost-spend .spend-all-note .spend-note');
+            assert.equal(note, 'All 2 teams together. team-old runs an older Coral that does not list its commits, so a commit it shares with another team may be counted twice: Commits landed may be too high and Tokens per commit too low.');
+            assert.doesNotMatch(note, /counted once/, 'no promise of one count');
+            await shots('all-teams-mixed');
             await ev(`window.__spendBy = null; true`);
         });
     } finally { await client.close(); }
