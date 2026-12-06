@@ -11,6 +11,7 @@ import (
 
 	at "github.com/subgentic/coral/internal/agenttypes"
 	"github.com/subgentic/coral/internal/jsonl"
+	"github.com/subgentic/coral/internal/safego"
 )
 
 // GET /api/analytics/waste?days=&team= (feature bets stage 2, task 9, #21057): the waste line per agent on the cost page, from data Coral already collects. NUMBERS AND NAMES ONLY (an agent's name and counts).
@@ -113,6 +114,7 @@ func (h *TokenUsageHandler) buildWaste(ctx context.Context, days int, team strin
 		wg.Add(1)
 		sem <- struct{}{}
 		go func(i int, sid, dir string) {
+			defer safego.Recover("analytics waste read")
 			defer wg.Done()
 			defer func() { <-sem }()
 			reads[i].w, reads[i].ok = reader.Waste(sid, dir, at.Claude, since, end.Add(time.Minute))
