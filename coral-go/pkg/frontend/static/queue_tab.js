@@ -278,6 +278,7 @@ async function createMergesView() {
             decorate: (r, tr) => { const b = tr.querySelector('.dt-primary'); b?.setAttribute('aria-expanded', String(opened.has(openKey(r)))); b?.setAttribute('aria-controls', `merge-detail-${encodeURIComponent(r.board)}-${r.task_id}`); },
             mail: r => { const extra = el('span'); extra.append(stageCell(r), context(r, true)); return { title: `Task #${r.task_id} · ${words(r.title)}`, state: stage(r), extra }; },
         }).el);
+        if (result.hidden > 0) host.append(el('p', 'queue-merge-meta queue-merges-hidden', `${result.hidden} approved before ${result.hidden_before || 'the newest release'} ${result.hidden === 1 ? 'is' : 'are'} hidden.`)); // the list hides what was approved before the newest release tag (task #24759): say so, or the Operator cannot tell rows are missing (task #24774)
     }
     return { pendingCount, viewName, start, draw, version: () => version };
 }
