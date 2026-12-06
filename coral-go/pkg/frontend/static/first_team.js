@@ -164,7 +164,7 @@ function drawChoice() {
             const alternatives = el('p', 'first-team-note'), link = el('a', '', 'Other ways to install');
             const page = view.urls?.[type] || (type === 'claude' ? 'https://code.claude.com/docs/en/overview' : 'https://github.com/openai/codex');
             link.href = page; link.target = '_blank'; link.rel = 'noopener noreferrer';
-            alternatives.append('No npm? ', link);
+            alternatives.append(command.startsWith('npm ') ? 'No npm? ' : '', link);
             box.append(el('h3', '', name), el('p', '', '1. In a terminal, run'), row, ...(command.startsWith('npm ') ? [el('p', 'first-team-note', 'npm needs Node.js installed.')] : []), alternatives, then);
             host.append(box);
         }
