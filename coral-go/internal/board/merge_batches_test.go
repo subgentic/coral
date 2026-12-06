@@ -11,7 +11,7 @@ import (
 func TestMergeBatchRecord(t *testing.T) {
 	s := testStore(t)
 	ctx := context.Background()
-	q, err := s.CreateMergeQueue(ctx, MergeQueue{Name: "main", Repo: "/tmp/x", CreatedBy: "Operator"})
+	q, err := s.CreateMergeQueue(ctx, MergeQueue{Name: "main", Repo: t.TempDir(), CreatedBy: "Operator"})
 	require.NoError(t, err)
 	mk := func(title string) int64 {
 		task, err := s.CreateTask(ctx, "b", title, "", "medium", "lead")
@@ -111,7 +111,7 @@ func TestMergeBatchNeedsAQueue(t *testing.T) {
 func TestMergeBatchReleaseIsValidatedStoredAndAddedToAnOlderDatabase(t *testing.T) {
 	s := testStore(t)
 	ctx := context.Background()
-	q, err := s.CreateMergeQueue(ctx, MergeQueue{Name: "main", Repo: "/tmp/x", CreatedBy: "Operator"})
+	q, err := s.CreateMergeQueue(ctx, MergeQueue{Name: "main", Repo: t.TempDir(), CreatedBy: "Operator"})
 	require.NoError(t, err)
 
 	_, err = s.StartMergeBatch(ctx, q.ID, "lead", "", "next week")
