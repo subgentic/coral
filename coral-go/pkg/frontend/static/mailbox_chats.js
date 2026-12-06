@@ -330,7 +330,6 @@ function chatFolderSpec(key, ctx) {
                     if (!marks.length && !hit && !cardRow) return b; const w = DT.el('span', cardRow ? 'dt-title-cell inbox-chat-item' : 'dt-title-cell'); if (cardRow) { const t = teamOfChat(s), l = DT.el('span', 'inbox-chat-who', who); if (t && t.name) l.append(DT.el('span', 'inbox-saved-team', t.name)); w.append(l); } w.append(b, ...marks, ...(hit ? [hit] : [])); return w; } },
                 ...(key === 'chats-group' || key === 'chats-starred' ? [] : [{ key: 'agent', label: 'Agent', width: '12rem', dropAt: 36, cell: s => agentLabel(s) }]),
                 ...(key === 'chats-group' || key === 'chats-starred' || !manyTeams() ? [] : [{ key: 'team', label: 'Team', width: '9rem', dropAt: 36, cell: s => { const t = teamOfChat(s); if (!t) return ''; const w = DT.el('span', 'dt-team'), dot = DT.el('i', 'dt-team-dot'); if (t.color) dot.style.setProperty('--team-accent', t.color); dot.setAttribute('aria-hidden', 'true'); w.append(dot, t.name); return w; } }]), // two or more teams: which team each chat's agent is on (#10134)
-                ...(key === 'chats-group' ? [] : [{ key: 'when', label: 'When', tone: 'tertiary', align: 'end', width: '10rem', cell: s => DT.timeCell(stampOf(s)) }]), // a team's day is in its line (the mock)
                 ...serverColumns().map(c => ({ ...c, line: undefined, sort: false, width: '7rem', dropAt: 52 })),
                 { key: 'flags', label: 'Star, archive and continue', hideLabel: true, width: key === 'chats-group' ? '11rem' : '8.5rem', dropAt: 36, /* the three icon buttons (star, archive, continue) are about 100 px and the cell has its padding: at 6.5 rem the third was cut by the cell's edge (#10523; at 5 rem the second was, #9458) */ cell: s => {
                     if (isCloud() || (s.server && s.server !== 'local') || s.openAgent || s.run_state) return ''; // a row with no chat has nothing to star or archive here
@@ -349,6 +348,7 @@ function chatFolderSpec(key, ctx) {
                         w.append(c);
                     }
                     return w; } },
+                ...(key === 'chats-group' ? [] : [{ key: 'when', label: 'When', tone: 'tertiary', align: 'end', width: '10rem', cell: s => DT.timeCell(stampOf(s)) }]), // a team's day is in its line (the mock) // last, after the star and archive buttons: the time is the right-most thing on a chat row (task #24638)
             ] }); ctx.selection?.(chatState.selected.size ? table.bar : null);
             table.el.classList.add('dt-chat-rows'); // the Inbox's row look on a chat row: no field labels, actions on the hover (data_table_modes.css, task #24534)
             if (key === 'chats-group') table.el.classList.add('teams-table'); // the Archived teams heading's own look (data_table_goals.css)
