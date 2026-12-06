@@ -198,6 +198,7 @@ func defaultNpmCI(shell string) NpmCI {
 	return func(ctx context.Context, dir, prelude string, env []string) error {
 		cmd := exec.CommandContext(ctx, shell, "-c", prelude+"\ncommand -v npm >/dev/null 2>&1 || exit 127\nnpm ci --ignore-scripts --no-audit --no-fund")
 		cmd.Dir, cmd.Env = dir, env
+		ownGroup(cmd) // npm's children end with it when the build is stopped (#24667)
 		if out, err := cmd.CombinedOutput(); err != nil {
 			tail := string(out)
 			if len(tail) > 300 {
