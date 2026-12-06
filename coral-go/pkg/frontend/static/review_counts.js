@@ -89,7 +89,8 @@ const FAILED = {}; // a list whose last read failed: back on its own time (and b
  * waits its own `ms` again (its back-off), not for the next move. Callers ask last, so a "not current" is a read, which is current as of the signatures now. */
 state.inboxFresh = (kinds, at, ms) => {
     kinds = [].concat(kinds);
-    if (!applied || isCloud() || state.servers?.length || !kinds.every(k => k in applied)) return Date.now() - at < ms;
+    // Signatures speak only while the feed is open: one that dropped (a network blip, a restart, a page that detached it) moves nothing, so each list keeps its own time until it is back (task #24695).
+    if (!applied || state.coralWs?.readyState !== 1 || isCloud() || state.servers?.length || !kinds.every(k => k in applied)) return Date.now() - at < ms;
     let moved = false, failed = false;
     for (const k of kinds) {
         if (readAs[k] === FAILED) failed = true;
