@@ -174,7 +174,7 @@ export async function _fillThemeSelect(s) {
         themeSelect.innerHTML = options;
 
         // Set current value
-        const currentTheme = s.custom_theme ? `custom:${s.custom_theme}` : (s.theme || defaultThemeChoice()); // nothing stored shows what the page follows, never a theme that was not picked (#6114)
+        const currentTheme = s.custom_theme ? `custom:${s.custom_theme}` : (s.theme || defaultThemeChoice()); // nothing stored shows what the page follows (this browser's own choice, else Dark), never a theme that was not picked (#6114, #24582)
         themeSelect.value = currentTheme;
         if (!themeSelect.dataset.previewWired) { themeSelect.dataset.previewWired = '1'; themeSelect.addEventListener('change', () => previewTheme(themeSelect.value)); } // the page follows the choice at once (#10481)
     }
