@@ -26,7 +26,7 @@ export function refreshProposals(force = false) {
     if (force) activated = true;
     if (!activated) return null;
     if (reading) return reading;
-    if (!force && (document.hidden || isPaused() || Date.now() - lastRead < state.inboxGap('proposals', gap()))) return null; // a hidden tab and a Coral shedding load pause it; a failing computer backs it off
+    if (!force && (document.hidden || isPaused() || state.inboxFresh('proposals', lastRead, gap()))) return null; // a hidden tab and a Coral shedding load pause it; a failing computer backs it off
     reading = (async () => {
         try {
             // Every computer the Inbox reads is asked on its own (#13454): a Hub-served page has none of its own, and a linked computer's teams are there. One that refuses (a grantee there, 403) has no
@@ -46,6 +46,7 @@ export function refreshProposals(force = false) {
             }));
             lastRead = Date.now();
             fails = settled.some(res => res.keep || (res.rows && res.refused)) ? Math.min(fails + 1, 8) : 0;
+            if (fails) state.inboxFailed?.('proposals'); // retried after its backed-off gap (task #24634)
             const next = [];
             settled.forEach(res => {
                 const server = res.server;

@@ -74,7 +74,7 @@ export const askKey = a => `operator-ask:${a.server && !isLocalServer(a.server) 
 /** Read the list (at most once in 15 s unless forced; one read at a time). Safe to call after every live update. */
 export function refreshOperatorAsks(force = false) {
     if (pending) return force ? pending.then(() => refreshOperatorAsks(true)) : pending; // a forced read is not dropped: it runs when the one on its way ends, which may have started before the change that asked (task #24342: it came back with the answered question)
-    if (!force && Date.now() - lastRead < state.inboxGap('asks', FRESH_MS)) return null;
+    if (!force && state.inboxFresh('asks', lastRead, FRESH_MS)) return null;
     // Every computer the page reads (this one, and each registered computer that is online through the Hub; through the Hub itself only those): a bare /api path through the Hub is the Hub's own, which has no questions (#12612, coral-hub #156454).
     // A row from another computer carries that computer's id, so the dialog and the row know it is not this one's; a computer that cannot be read keeps the rows it had.
     const sources = inboxSources();
@@ -99,6 +99,7 @@ export function refreshOperatorAsks(force = false) {
         } catch { readOutcome('questions', server, false); return null; }
     };
     pending = Promise.all(asked.map(readAsks)).then(async results => {
+        if (results.includes(null)) state.inboxFailed?.('asks'); // retried on the list's own time, not left until the next move (task #24634)
         const next = [];
         results.forEach((rows, k) => {
             const server = asked[k];

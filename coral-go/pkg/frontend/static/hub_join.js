@@ -109,11 +109,11 @@ export const joinSignature = () => JSON.stringify([requests, [...retained].map((
 pollEvery(() => { if (refresh) { for (const v of retained.values()) if (v.code && v.until <= Date.now()) { v.code = ''; v.expired = true; } loadJoinRequests(refresh); notify(); } }, 30000);
 export function joinCount(query = '') { return local() ? requests.filter(r => matches(r, query) && !retained.has(r.id) && Date.parse(r.expires_at) > Date.now()).length : 0; }
 export async function loadJoinRequests(changed) {
-    if (!local() || reading || Date.now() - last < state.inboxGap('links', 20000)) return;
+    if (!local() || reading || state.inboxFresh('links', last, 20000)) return;
     refresh = changed; reading = true; last = Date.now();
     if (!await (await importOnce('./operator_here.js')).operatorHere()) { reading = false; return; } // a remote browser is refused join requests (403 other_user): do not ask (#21543)
     try { const data = await request('link-requests'); const old = requests; requests = (data.requests || []).slice(0, 50).filter(r => typeof r.hub === 'string' && r.hub.length <= 80 && ['view', 'interact', 'launch'].includes(r.cap_asked)); for (const r of old) if (!requests.some(n => n.id === r.id) && !retained.has(r.id) && Date.parse(r.expires_at) <= Date.now()) retained.set(r.id, { request: r, expired: true }); }
-    catch (e) { requests = []; if (e.status === 401 || e.status === 403) retained.clear(); }
+    catch (e) { state.inboxFailed?.('links'); requests = []; if (e.status === 401 || e.status === 403) retained.clear(); }
     try { if ([...retained.values()].some(v => v.code)) { const data = await request('links'); for (const v of retained.values()) if (v.code && data.links?.some(l => l.hub_origin === v.request.hub)) { v.code = ''; v.connected = true; } } } catch { /* A failed status read never claims a connection succeeded. */ }
     finally { reading = false; changed(); }
 }

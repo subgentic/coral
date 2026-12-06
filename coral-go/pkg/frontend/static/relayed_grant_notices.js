@@ -25,7 +25,7 @@ export function rows() {
 export function refresh(force = false) {
     if (!local()) { if (notices.length) { notices = []; changed(); } return Promise.resolve(); }
     if (pending) return pending;
-    if (!force && Date.now() - at < state.inboxGap('grants', 20000)) return Promise.resolve();
+    if (!force && state.inboxFresh('grants', at, 20000)) return Promise.resolve();
     at = Date.now();
     pending = (async () => {
         try {
@@ -33,7 +33,7 @@ export function refresh(force = false) {
             if (!r.ok) throw Error('Feed unavailable');
             const body = await r.json(), next = Array.isArray(body.notices) ? body.notices.slice(0, 50).filter(n => n && typeof n.grant_id === 'string' && ['live', 'revoked', 'expired'].includes(n.state)) : [];
             if (JSON.stringify(next) !== JSON.stringify(notices)) { notices = next; for (const id of views.keys()) if (!next.some(n => n.grant_id === id)) views.delete(id); changed(); }
-        } catch { if (notices.length) { notices = []; changed(); } }
+        } catch { state.inboxFailed?.('grants'); if (notices.length) { notices = []; changed(); } }
         finally { pending = null; }
     })();
     return pending;

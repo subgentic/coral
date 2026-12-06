@@ -15,7 +15,7 @@ export const countSummary = () => summary;
 export function refreshCounts(force = false) {
     const list = sources(), key = JSON.stringify(list);
     if (pending) { if (force) refreshAgain = true; return pending; }
-    if (!force && key === lastSources && at && Date.now() - at < state.inboxGap('artifacts', EVERY_MS)) return Promise.resolve(false);
+    if (!force && key === lastSources && at && state.inboxFresh('artifacts', at, EVERY_MS)) return Promise.resolve(false);
     lastSources = key; at = Date.now();
     pending = (async () => {
         const replies = await Promise.all(list.map(async server => {
@@ -38,6 +38,7 @@ export function refreshCounts(force = false) {
             knownTotal: replies.reduce((n, r) => n + (r.total || 0), 0) };
         const changed = JSON.stringify(next) !== JSON.stringify(summary);
         summary = next; unread = next.complete ? next.knownTotal : null;
+        if (!next.complete) state.inboxFailed?.('artifacts');
         return changed;
     })().then(async changed => {
         pending = null;
@@ -53,13 +54,13 @@ export function refreshSkills(force = false) {
     if (isCloud() && !nativeInbox()) return Promise.resolve(false);
     const list = sources(), key = JSON.stringify(list);
     if (skillsPending) return skillsPending;
-    if (!force && key === skillsSources && skillsAt && Date.now() - skillsAt < state.inboxGap('skills', EVERY_MS)) return Promise.resolve(false);
+    if (!force && key === skillsSources && skillsAt && state.inboxFresh('skills', skillsAt, EVERY_MS)) return Promise.resolve(false);
     skillsAt = Date.now(); skillsSources = key;
     skillsPending = (async () => {
         const before = JSON.stringify([skillCount(), skillRows()]);
         await loadPendingSkills({ hub: nativeInbox(), sources: list, urlOf: serverUrl });
         return before !== JSON.stringify([skillCount(), skillRows()]);
-    })().catch(() => false).finally(() => { skillsPending = null; });
+    })().catch(() => { state.inboxFailed?.('skills'); return false; }).finally(() => { skillsPending = null; });
     return skillsPending;
 }
 
@@ -83,20 +84,24 @@ function takeInboxRev() {
         if (was && Object.keys(applied).some(k => was[k] !== applied[k])) update?.();
     }, applied ? DEBOUNCE_MS : 0); // the first signatures are taken at once: they only say where the lists stand
 }
-/** How long a list waits after its last read: its own `ms` without signatures; with them, until one of its kinds moved (0: read now, and that read is current as
- * of them) or SAFETY_MS. Callers ask last, when a "read now" is a read. */
-state.inboxGap = (kinds, ms) => {
+const FAILED = {}; // a list whose last read failed: back on its own time (and back-off) until a read succeeds
+/** Whether a list read at `at` is current: by its own `ms` without signatures; with them, until one of its kinds moved or SAFETY_MS passed. A list whose read failed
+ * waits its own `ms` again (its back-off), not for the next move. Callers ask last, so a "not current" is a read, which is current as of the signatures now. */
+state.inboxFresh = (kinds, at, ms) => {
     kinds = [].concat(kinds);
-    if (!applied || isCloud() || state.servers?.length || !kinds.every(k => k in applied)) return ms;
-    let moved = false;
+    if (!applied || isCloud() || state.servers?.length || !kinds.every(k => k in applied)) return Date.now() - at < ms;
+    let moved = false, failed = false;
     for (const k of kinds) {
-        if (!(k in readAs)) readAs[k] = applied[k]; // read before the first signatures: that read counts as of them
+        if (readAs[k] === FAILED) failed = true;
+        else if (!(k in readAs)) readAs[k] = applied[k]; // read before the first signatures: that read counts as of them
         else if (readAs[k] !== applied[k]) moved = true;
     }
-    if (!moved) return SAFETY_MS;
-    for (const k of kinds) readAs[k] = applied[k];
-    return 0;
+    const fresh = !!at && Date.now() - at < (failed ? ms : moved ? 0 : SAFETY_MS);
+    if (!fresh) for (const k of kinds) readAs[k] = applied[k];
+    return fresh;
 };
+/** A list's read failed (each reader says so where it keeps what was drawn). */
+state.inboxFailed = kinds => { for (const k of [].concat(kinds)) readAs[k] = FAILED; };
 state.onInboxRev = takeInboxRev;
 takeInboxRev();
 

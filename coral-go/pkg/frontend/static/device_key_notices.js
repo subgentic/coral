@@ -15,7 +15,7 @@ export function rows() {
 export function refresh(force = false) {
     if (!local()) { if (notices.length) { notices = []; changed(); } return Promise.resolve(); }
     if (pending) return force ? pending.then(() => refresh(true)) : pending;
-    if (!force && Date.now() - at < state.inboxGap('device_keys', 20000)) return Promise.resolve();
+    if (!force && state.inboxFresh('device_keys', at, 20000)) return Promise.resolve();
     at = Date.now();
     pending = (async () => {
         try {
@@ -35,7 +35,7 @@ export function refresh(force = false) {
             if (!local()) return;
             const next = [...new Map(all.map(n => [n.id, n])).values()];
             if (JSON.stringify(next) !== JSON.stringify(notices)) { notices = next; changed(); }
-        } catch { readOutcome('device access notices', 'local', false); }
+        } catch { state.inboxFailed?.('device_keys'); readOutcome('device access notices', 'local', false); }
         finally { pending = null; }
     })();
     return pending;
