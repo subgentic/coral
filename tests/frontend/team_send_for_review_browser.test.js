@@ -62,7 +62,7 @@ const { coralReady } = require('./helpers/wait');
         await waitFor(`!!document.querySelector('dialog.send-review-dialog[open] input')`, 'the question dialog again', 8000);
         await ev(`(() => { const i = document.querySelector('dialog.send-review-dialog[open] input'); i.value = '  Approve   this  plan?  '; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return true; })()`);
         await until(files[0], true, 'plan.txt is for review');
-        await waitFor(`[...document.querySelectorAll('#team-panel-artifacts .ir-row[data-key]')].some(r => /plan\\.txt/.test(r.textContent) && /^for review$/i.test(r.querySelector('.ir-status .chip')?.textContent.trim() || ''))`, 'the row says for review', 10000);
+        await waitFor(`[...document.querySelectorAll('#team-panel-artifacts .ir-row[data-key]')].some(r => /plan\\.txt/.test(r.textContent) && /^to review$/i.test(r.querySelector('.ir-status .chip')?.textContent.trim() || ''))`, 'the row says To review (the team Artifacts word since task #24555, the Operator\'s style walk; it said For review)', 10000);
         await shot('send_for_review_row');
         console.log('   ✓');
 

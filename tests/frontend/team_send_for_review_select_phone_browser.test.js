@@ -96,7 +96,7 @@ const { coralReady } = require('./helpers/wait');
         const sel = await ev(`document.querySelectorAll('#team-panel-artifacts .ir-row[aria-selected=true]').length`);
         if (sel < 2) for (const [k, n] of ['plan.txt', 'draft.txt'].entries()) assert.equal(await pick(n, k === 0), 'ok', n); // a long press starts the selection again, a tap adds the second
         await ev(`window.dispatchEvent(new Event('focus')); true`); // the page reads the list again (as on a return to the window): the rows show the server's tags while the send's last answer is still on its way
-        await waitFor(`[...document.querySelectorAll('#team-panel-artifacts .ir-row[aria-selected=true]')].filter(r => /For review/.test(r.textContent)).length === 2`, 'the two selected rows show the server\'s For review', 8000);
+        await waitFor(`[...document.querySelectorAll('#team-panel-artifacts .ir-row[aria-selected=true]')].filter(r => /To review/.test(r.textContent)).length === 2`, 'the two selected rows show the server\'s To review (the team Artifacts word since task #24555, the Operator\'s style walk; it said For review)', 8000);
         await openMore();
         await waitFor(`${bar('Remove from review')}.length === 1`, 'Remove from review in the selection bar', 8000);
         assert.equal(await ev(`${bar('Send for review')}.length`), 0, 'files that are for review do not offer Send (it is disabled)');

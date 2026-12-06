@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
 const {connect} = require('./agent_view_harness');
 const {setTheme} = require('./helpers/contrast');
+const {pickFilter} = require('./helpers/filter_menu');
 const BASE = require('./test_base').BASE;
 (async()=>{
  const {client,Page,Emulation,ev,waitFor,PRELOAD,install}=await connect();
@@ -40,7 +41,8 @@ const BASE = require('./test_base').BASE;
    await shot('review-assigned');
    await ev(`(async()=>{const m=await import((window.__coralStatic||'/static/')+'task_detail_html.js');window.__reviewWorkflow.review_in_pool=true;document.getElementById('review-ui').innerHTML=m.taskExtraHtml({status:'review_pending',workflow:window.__reviewWorkflow});return true;})()`);
    await shot('review-pool');
-   await ev(`(async()=>{const m=await import((window.__coralStatic||'/static/')+'team_tasks_page.js');const host=document.getElementById('review-ui');host.replaceChildren();delete host.dataset.built;await m.showTasks(host,'review-ui');const select=host.querySelector('select[aria-label="Show tasks that are"]');select.value='needs_review';select.dispatchEvent(new Event('change',{bubbles:true}));return true;})()`);
+   await ev(`(async()=>{const m=await import((window.__coralStatic||'/static/')+'team_tasks_page.js');const host=document.getElementById('review-ui');host.replaceChildren();delete host.dataset.built;await m.showTasks(host,'review-ui');return true;})()`);
+   await waitFor(`!!document.querySelector('#review-ui .filter-menu')`,'the Tasks state filter');await pickFilter(ev,'needs_review','#review-ui'); // the state filter is the one filter menu of the list pages since task #24554 (the Operator's style walk); it was a select
    await waitFor(`document.querySelectorAll('#review-ui .ir-row[data-task-id]').length===2`,'Needs review contains pool and assigned reviews only');
    const names=await ev(`[...document.querySelectorAll('#review-ui .ir-row[data-task-id] .ir-name')].map(x=>x.textContent.replace(/^#\d+/,'').trim())`);const has=t=>names.some(n=>n.includes(t));assert.ok(has('Pool review')&&has('Assigned review'),JSON.stringify(names));assert.ok(!has('Still held'));
    assert.equal(await ev(`document.getElementById('review-ui').scrollWidth>innerWidth+1`),false,'phone fits');

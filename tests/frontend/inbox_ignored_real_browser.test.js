@@ -6,6 +6,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
 const BASE = require('./test_base').BASE;
 const { coralReady, framesJs } = require('./helpers/wait');
 const { ownRows } = require('./helpers/own_rows');
+const { filterStateJs, pickFilter } = require('./helpers/filter_menu');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
@@ -15,13 +16,15 @@ const { ownRows } = require('./helpers/own_rows');
     const api = (method, path, body, headers) => ev(`fetch(${JSON.stringify(path)}, { method: ${JSON.stringify(method)}, headers: ${JSON.stringify(headers || { 'Content-Type': 'application/json' })}, body: ${body === undefined ? 'undefined' : typeof body === 'string' ? JSON.stringify(body) : JSON.stringify(JSON.stringify(body))} }).then(async r => ({ status: r.status, body: await r.json().catch(() => ({})) }))`);
     const S = `(window.__coralStatic || '/static/')`, T = '#group-table-view';
     const tagsOf = async name => ((await api('GET', `/api/board/${B}/artifacts`)).body.artifacts || []).find(a => a.name === name)?.tags;
-    const pills = () => ev(`[...document.querySelectorAll('${T} button')].map(b => (b.textContent || '').trim()).filter(t => /^(All|For review|Dismissed) \\d+$/.test(t))`);
+    // the Artifacts filter is the one filter menu of the list pages (task #24554, the Operator's style walk): its choices, each "<label> <count>" as the pills said
+    const choicesJs = `((${filterStateJs(T)}) || { choices: [] }).choices.map(c => \`\${String(c.label).trim()} \${c.count ?? ''}\`.trim())`;
+    const pills = () => ev(`${choicesJs}.filter(t => /^(All|For review|Dismissed) \\d+$/.test(t))`);
     // The pills count every board's files on this server, and other suites' rows come and go while this one runs (a shared shard: the first attempt in CI read "All 9" where it expected its own two). So the
     // test never asserts a total: it reads the pills with the run's own two files in, puts one away through the real route and checks what MOVED (For review down one, Dismissed up one, All the same).
     const counts = async () => { const o = { All: 0, 'For review': 0, Dismissed: 0 }; for (const t of await pills()) { const m = /^(All|For review|Dismissed) (\d+)$/.exec(t); if (m) o[m[1]] = Number(m[2]); } return o; };
     // wait (helpers/wait.js, no fixed sleep) until the pills, read in the page as c = {All, 'For review', Dismissed}, satisfy the expression; then return them
     const settled = async (expr, what) => {
-        await waitFor(`(() => { const c = { All: 0, 'For review': 0, Dismissed: 0 }; for (const b of document.querySelectorAll('${T} button')) { const m = /^(All|For review|Dismissed) (\\d+)$/.exec((b.textContent || '').trim()); if (m) c[m[1]] = Number(m[2]); } return !!(${expr}); })()`, what, 20000).catch(e => failures.push(what + ': ' + e.message));
+        await waitFor(`(() => { const c = { All: 0, 'For review': 0, Dismissed: 0 }; for (const t of ${choicesJs}) { const m = /^(All|For review|Dismissed) (\\d+)$/.exec(t); if (m) c[m[1]] = Number(m[2]); } return !!(${expr}); })()`, what, 20000).catch(e => failures.push(what + ': ' + e.message));
         return counts();
     };
     let sid = null, sname = null, sid2 = null, sname2 = null;
@@ -55,7 +58,7 @@ const { ownRows } = require('./helpers/own_rows');
         check(JSON.stringify(own) === JSON.stringify(['keep-me.md', 'put-away.md']), 'both of this run\'s files are still listed: ' + JSON.stringify(own));
         const names = await pills();
         check(names.map(t => t.replace(/ \d+$/, '')).join() === 'All,For review,Dismissed', 'the pills are All, For review, Dismissed in order: ' + JSON.stringify(names));
-        await ev(`[...document.querySelectorAll('${T} button')].find(b => /^Dismissed \\d+$/.test((b.textContent || '').trim())).click(); true`);
+        await pickFilter(ev, 'Dismissed', T); // by its label when the key differs
         await waitFor(`[...document.querySelectorAll('${T} .ia-table .ir-row[data-key]')].some(r => /put-away\\.md/.test(r.textContent)) && ![...document.querySelectorAll('${T} .ia-table .ir-row[data-key]')].some(r => /keep-me\\.md/.test(r.textContent))`, 'the list is the dismissed files (this run\'s put-away.md among them, keep-me.md not)', 15000);
 
         // the file's actions have Unignore
