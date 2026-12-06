@@ -165,6 +165,7 @@ POST /api/board/{project}/tasks/{taskID}/review-size/split | (*BoardHandler).Spl
 POST /api/board/{project}/tasks/{taskID}/send-back | (*BoardHandler).SendBack-fm
 POST /api/board/{project}/tasks/{taskID}/submit-review | (*BoardHandler).SubmitCompletionReview-fm
 POST /api/board/{project}/tasks/{taskID}/wait-on | (*BoardHandler).SetTaskWaitOn-fm
+POST /api/board/{project}/tasks/{taskID}/waive | (*BoardHandler).WaiveTaskRule-fm
 POST /api/board/{project}/waits | (*BoardHandler).RegisterWait-fm
 POST /api/board/{project}/workers | (*BoardHandler).Workers-fm
 POST /api/board/{project}/workers/{name}/launch | (*SessionsHandler).LaunchWorker-fm
