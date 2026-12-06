@@ -390,3 +390,45 @@ func TestSpendSaysTheRepositoryTookTooLongWhenTheLookupRunsOutOfTime(t *testing.
 	assert.Equal(t, spendCommitsTimedOut, cm.info.Reason)
 	assert.NotContains(t, cm.info.Reason, "no repository")
 }
+
+// Task #24779: the answer lists each commit of both periods (a 12-character hash, whether it is in the window, its series point's day and hour), so the page can add teams up and count a commit two
+// teams share once; each point's commits are the landed rows keyed to it.
+func TestSpendListsEachLandedCommitWithItsSeriesPoint(t *testing.T) {
+	rig := newSpendRig(t)
+	code, out := rig.get(t, "/api/board/"+rig.board+"/spend?range=24h")
+	require.Equal(t, http.StatusOK, code, "%v", out)
+	landed, _ := out["commits"].(map[string]any)["landed"].([]any)
+	require.Len(t, landed, 5, "four in the window, one in the usual")
+	inWindow, perDay, perHour, seen := 0, map[string]int{}, map[string]int{}, map[string]bool{}
+	for _, raw := range landed {
+		row := raw.(map[string]any)
+		h, _ := row["h"].(string)
+		assert.Len(t, h, 12)
+		assert.False(t, seen[h], "each commit once")
+		seen[h] = true
+		if row["w"] == true {
+			inWindow++
+			assert.NotEmpty(t, row["hour"], "a window commit is in an hour of the 24 h series")
+		}
+		if d, _ := row["day"].(string); d != "" {
+			perDay[d]++
+		}
+		if hr, _ := row["hour"].(string); hr != "" {
+			perHour[hr]++
+		}
+	}
+	assert.Equal(t, 4, inWindow)
+	for _, raw := range out["per_day"].([]any) {
+		p := raw.(map[string]any)
+		assert.EqualValues(t, num(p["commits"]), perDay[p["day"].(string)], "day %v", p["day"])
+	}
+	for _, raw := range out["per_hour"].([]any) {
+		p := raw.(map[string]any)
+		assert.EqualValues(t, num(p["commits"]), perHour[p["hour"].(string)], "hour %v", p["hour"])
+	}
+
+	empty := newSpendRig(t)
+	require.NoError(t, os.RemoveAll(filepath.Join(empty.repo, ".git")))
+	_, out = empty.get(t, "/api/board/"+empty.board+"/spend?range=24h")
+	assert.Nil(t, out["commits"].(map[string]any)["landed"], "no repository: no list")
+}

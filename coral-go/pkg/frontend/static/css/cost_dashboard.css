@@ -269,6 +269,10 @@
 .spend-team { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-md); color: var(--text-secondary); }
 .spend-pick { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; } /* "All teams": one button per team, which sets the page bar's Team (task #24760) */
 .spend-pick-wrap > p { margin: 0; }
+.spend-all-note { margin: 0 0 12px; } /* "All teams": what the total is, and each team as a button (task #24779) */
+.spend-all-note > .spend-note { margin: 0; }
+.spend-all-note .spend-pick { align-items: center; margin-top: 6px; }
+.spend-pick-label { font-size: var(--fs-md); color: var(--text-secondary); }
 .spend-headline { margin: 0 0 12px; font-size: var(--fs-xl); font-weight: var(--fw-strong); }
 /* Missing-data words can wrap between words; numeric figures keep their single line. */
 .spend-note { margin: 8px 0 0; font-size: var(--fs-base); color: var(--text-secondary); }

@@ -111,8 +111,20 @@ type spendCommits struct {
 	Usual        *int           `json:"usual"`
 	Unattributed int            `json:"unattributed"`
 	Capped       bool           `json:"capped"`
-	QueueLanded  map[string]int `json:"queue_landed"` // merge-queue landed_by: commits each person marked landed in the window (extra detail)
+	QueueLanded  map[string]int `json:"queue_landed"`     // merge-queue landed_by: commits each person marked landed in the window (extra detail)
+	Landed       []spendLanded  `json:"landed,omitempty"` // each commit of both periods, so the page can count a commit two teams share once when it adds the teams up (task #24779)
 }
+
+// spendLanded is one commit for the page's all-teams total: its hash's first 12 characters, whether it is in the window, and the day and hour of the series point it is counted in.
+type spendLanded struct {
+	Hash   string `json:"h"`
+	Window bool   `json:"w,omitempty"`
+	Day    string `json:"day,omitempty"`  // the per_day point's day
+	Hour   string `json:"hour,omitempty"` // the per_hour point's hour (an hourly range)
+}
+
+// spendLandedHashLen is how much of a hash the page needs to tell two commits apart.
+const spendLandedHashLen = 12
 
 type spendToolCalls struct {
 	Window         *int `json:"window"`
@@ -604,7 +616,7 @@ func taskTimeBlock(winTasks, usualTasks []board.TaskTime) spendTaskTime {
 
 // addSeries adds the points of the charts, oldest first: an hour's point is its own hour; a day's is the sum of its 24 hours. The 24 h range has 24 hourly points and, as the week's bars, the six days before
 // today and today (whole UTC days, today's still running); the 7 d range has its seven days. A measure nobody has a source for (cache write, commits, tool calls) is nil in every point.
-func addSeries(resp *spendResponse, fr spendFrame, tok *spendTokenSeries, tools *spendToolRows, commitsByHour, tasksByHour map[string]int, toolMeasured int) {
+func addSeries(resp *spendResponse, fr spendFrame, tok *spendTokenSeries, tools *spendToolRows, commitsByHour, tasksByHour map[string]int, toolMeasured int, dayOf, hourOf map[string]string) {
 	cwReported := tok.winCW > 0 || tok.usualCW > 0
 	commitsAvailable := resp.Commits.Available
 	pointOf := func(hours []time.Time) spendSeriesPoint {
@@ -639,6 +651,9 @@ func addSeries(resp *spendResponse, fr spendFrame, tok *spendTokenSeries, tools 
 			}
 			p := pointOf(hs)
 			p.Day = d.In(fr.zone).Format("2006-01-02")
+			for _, h := range hs {
+				dayOf[h.Format("2006-01-02T15")] = p.Day
+			}
 			resp.PerDay = append(resp.PerDay, p)
 			resp.TaskTime.PerDay = append(resp.TaskTime.PerDay, spendTaskPoint{Day: p.Day, Done: p.TasksDone})
 		}
@@ -647,6 +662,7 @@ func addSeries(resp *spendResponse, fr spendFrame, tok *spendTokenSeries, tools 
 		for t := fr.start; t.Before(fr.end); t = t.Add(time.Hour) {
 			p := pointOf([]time.Time{t})
 			p.Hour = t.Format(time.RFC3339)
+			hourOf[t.Format("2006-01-02T15")] = p.Hour
 			resp.PerHour = append(resp.PerHour, p)
 			resp.TaskTime.PerHour = append(resp.TaskTime.PerHour, spendTaskPoint{Hour: p.Hour, Done: p.TasksDone})
 		}
@@ -751,7 +767,9 @@ func (h *SpendHandler) buildSpend(ctx context.Context, project string, rng strin
 	resp.ToolCalls = tc
 	resp.TaskTime = taskTimeBlock(tasks.win, tasks.usual)
 
-	addSeries(&resp, fr, tok, tools, hourCommits, tasks.byHour, toolMeasured)
+	dayOf, hourOf := map[string]string{}, map[string]string{}
+	addSeries(&resp, fr, tok, tools, hourCommits, tasks.byHour, toolMeasured, dayOf, hourOf)
+	resp.Commits.Landed = landedRows(cm, dayOf, hourOf)
 	body, err := json.Marshal(resp)
 	if err != nil {
 		return nil, "could not write the answer"
@@ -761,6 +779,30 @@ func (h *SpendHandler) buildSpend(ctx context.Context, project string, rng strin
 			"tools_ms", phases["tools"].Milliseconds(), "commits_ms", phases["commits"].Milliseconds(), "tasks_ms", phases["tasks"].Milliseconds(), "agents", len(roster.order))
 	}
 	return body, ""
+}
+
+// landedRows is each commit of the window and the usual as spendLanded, keyed to the series points as attributeCommits counts them (nil when the repository was not read).
+func landedRows(cm *spendCommitRead, dayOf, hourOf map[string]string) []spendLanded {
+	if !cm.info.Available {
+		return nil
+	}
+	rows := make([]spendLanded, 0, len(cm.win)+len(cm.usual))
+	add := func(cs []landedcommits.Commit, window bool) {
+		for _, c := range cs {
+			row := spendLanded{Hash: c.Hash, Window: window}
+			if len(row.Hash) > spendLandedHashLen {
+				row.Hash = row.Hash[:spendLandedHashLen]
+			}
+			if t, err := time.Parse(time.RFC3339, c.At); err == nil {
+				key := t.Format("2006-01-02T15")
+				row.Day, row.Hour = dayOf[key], hourOf[key]
+			}
+			rows = append(rows, row)
+		}
+	}
+	add(cm.win, true)
+	add(cm.usual, false)
+	return rows
 }
 
 // displayOf is a live session's name for people: its display name, else its folder name.
