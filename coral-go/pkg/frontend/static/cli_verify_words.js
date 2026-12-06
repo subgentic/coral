@@ -21,6 +21,7 @@ export function cliVerifyWords({ ok, status, data, typed = '', type = 'the', err
     if (error) return { text: 'Error', cls: 'cli-verify-fail', hint: 'Coral could not be reached. Try again.' };
     if (!ok) return { text: 'Not allowed', cls: 'cli-verify-fail', hint: refusalHint(data && data.error, type) };
     if (data && data.found) return { text: data.version || 'Found', cls: 'cli-verify-ok', hint: '' };
+    if (data && /^This is not /.test(String(data.message || ''))) return { text: 'Not found', cls: 'cli-verify-fail', hint: String(data.message) }; // it runs, and it is not that CLI (#24752): the server's sentence says so and the fix
     const value = String(typed || '').trim();
     if (!/[\\/]/.test(value)) return { text: 'Not installed', cls: 'cli-verify-none', hint: '' }; // no path of their own: PATH was searched, and the CLI is not there
     return { text: 'Not found', cls: 'cli-verify-fail', hint: `There is nothing at that path. Check it, ${USE_PATH.charAt(0).toLowerCase()}${USE_PATH.slice(1)}` };

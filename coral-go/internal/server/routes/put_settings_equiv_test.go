@@ -406,4 +406,7 @@ func TestPutSettingsAgreesWithBefore4599(t *testing.T) {
 	require.Greater(t, codes[http.StatusOK], n/20, "enough requests are saved for the stored state to be compared")
 }
 
-func writeExecutable(path string) error { return os.WriteFile(path, []byte("#!/bin/sh\n"), 0o755) }
+// It answers --version with a version number, as a CLI does: Settings refuses a Claude or Codex path that does not (#24752).
+func writeExecutable(path string) error {
+	return os.WriteFile(path, []byte("#!/bin/sh\necho 1.0.0\n"), 0o755)
+}

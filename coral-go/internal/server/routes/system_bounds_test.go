@@ -250,7 +250,8 @@ func TestCLICheckRunsTheConfiguredPathAndKnownNames(t *testing.T) {
 	require.NoError(t, h.ss.SetSetting(context.Background(), "cli_path_claude", "/bin/echo"))
 	rec := cliCheckAs(h, "binary=/bin/echo&type=claude", asOperator)
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
-	assert.Contains(t, rec.Body.String(), `"found":true`)
+	assert.Contains(t, rec.Body.String(), `"found":false`, "the path is run, and /bin/echo is not Claude Code (#24752): it prints no version")
+	assert.Contains(t, rec.Body.String(), "This is not Claude Code")
 
 	cli := useFakeCLIs(t)
 	cli.install(t, "claude", `echo 2.0.0`)
