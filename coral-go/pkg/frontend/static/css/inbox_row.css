@@ -240,6 +240,7 @@
     .ir-has-refs > .ir-main > .ir-title > :is(a, button).ir-name { display: block; padding-block: 12px; margin-block: -12px; }
     .ir-title-meta .ir-numbered, .ir-title-meta .team-label-link { display: inline-block; line-height: var(--ir-lh-ctx); padding-block: 13px; margin-block: -13px; }
 }
+@media (pointer: coarse) and (max-width: 767px) { .ir-refs .ir-numbered, .inbox-pills .inbox-pill { pointer-events: none; } } /* on a phone the goal and task numbers in a row are words, not links: a tap on the right of the title line opens the item, as a tap anywhere on the row does (task #24619); the goal and task stay one tap away in the opened item, and they are links on a desktop */
 .ir-title-meta .team-label-link { font: inherit; }
 @container (max-width: 22.5rem) {
     .ir-has-refs .ir-title-meta { gap: 4px; margin-left: 4px; max-width: calc(100% - var(--fs-lg) - 4px); font-size: var(--fs-sm); }
