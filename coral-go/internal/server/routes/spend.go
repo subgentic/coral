@@ -15,6 +15,7 @@ import (
 	"github.com/subgentic/coral/internal/jsonl"
 	"github.com/subgentic/coral/internal/landedcommits"
 	"github.com/subgentic/coral/internal/naming"
+	"github.com/subgentic/coral/internal/safego"
 	"github.com/subgentic/coral/internal/store"
 )
 
@@ -393,6 +394,9 @@ type spendCommitRead struct {
 	win, usual []landedcommits.Commit
 }
 
+// spendCommitsTimedOut is the reason when the repository lookup ran out of the build's time.
+const spendCommitsTimedOut = "reading the repository took too long; Refresh to try again"
+
 // readCommits reads the repository the board's agents share (their most common git root), its default branch's history for the usual period and the window, and the merge queue's landed commits in the window.
 // Why there is nothing to say comes back in the words of info.Reason, never as a zero.
 func (h *SpendHandler) readCommits(ctx context.Context, project string, ro *spendRoster, fr spendFrame) *spendCommitRead {
@@ -401,7 +405,9 @@ func (h *SpendHandler) readCommits(ctx context.Context, project string, ro *spen
 		dirs = append(dirs, ro.accs[id].sess.WorkingDir)
 	}
 	cm := &spendCommitRead{info: spendCommits{QueueLanded: map[string]int{}}}
-	if root := landedcommits.CommonRoot(ctx, dirs); root == "" {
+	if root := landedcommits.CommonRoot(ctx, dirs); root == "" && ctx.Err() != nil {
+		cm.info.Reason = spendCommitsTimedOut // the lookup ran out of time: never "no repository", which tells a team in a git folder to run git init (task #24760)
+	} else if root == "" {
 		cm.info.Reason = "no repository found for this board's agents"
 	} else if branch := landedcommits.DefaultBranch(ctx, root); branch == "" {
 		cm.info.Reason = "the repository has no main branch (origin/HEAD, main or master)"
@@ -699,6 +705,14 @@ func (h *SpendHandler) buildSpend(ctx context.Context, project string, rng strin
 		return nil, fail
 	}
 	lap("roster", &t)
+	// The repository is read beside the token and tool reads, not after them: on a board with a long history those can take most of the build's time, and a git lookup left the rest
+	// failed and said "no repository found" for a team that works in one (task #24760).
+	commitRead := make(chan *spendCommitRead, 1)
+	safego.Go("spend commits", func() {
+		var cm *spendCommitRead
+		defer func() { commitRead <- cm }() // sent even when the read panics (nil: answered below), so the build never waits forever
+		cm = h.readCommits(ctx, project, roster, fr)
+	})
 	tok, fail := h.readTokenSeries(ctx, project, fr)
 	if fail != "" {
 		return nil, fail
@@ -711,7 +725,10 @@ func (h *SpendHandler) buildSpend(ctx context.Context, project string, rng strin
 	}
 	lap("tools", &t)
 
-	cm := h.readCommits(ctx, project, roster, fr)
+	cm := <-commitRead
+	if cm == nil {
+		cm = &spendCommitRead{info: spendCommits{Reason: "the repository's history could not be read", QueueLanded: map[string]int{}}}
+	}
 	commitInfo := cm.info
 	commitsBy, hourCommits := attributeCommits(&commitInfo, cm, roster)
 	lap("commits", &t)
