@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { installDom, importUi } from './helpers/jsdom_env.mjs';
 
 installDom();
-const { hitWithoutTitle } = await importUi('history_label');
+const { hitWithoutTitle } = await importUi('history_hit');
 const row = (title, snippet) => ({ session_id: 's1', title, snippet });
 assert.equal(hitWithoutTitle(row('Three day plan.', 'Three day plan. plan a trip to lisbon Three day plan.')), 'plan a trip to lisbon', 'the title is not read twice');
 assert.equal(hitWithoutTitle(row('Three day plan.', 'plan a trip to lisbon')), 'plan a trip to lisbon', 'a hit without the title is as it was');
