@@ -9,8 +9,20 @@ import { whenText } from './when_text.js';
 import { loadStyles } from './lazy_styles.js';
 import { showToast } from './notifications.js';
 import { importOnce } from './import_once.js';
-import { askWhole, listsOf, withoutOperator, askSubjects, fromAnotherComputer, buttonsOffered, noteButtonsOwnerOnly, yesNoButtons, buttonWords, claimButton, settleButton, wakeMember, refreshOperatorAsks, operatorAsks, askKey, replyToAsk as replyOnBoard, closeAnsweredDuplicates, forgetAsk, questionContextNote } from './operator_asks.js';
+import { askWhole, listsOf, withoutOperator, askSubjects, fromAnotherComputer, buttonsOffered, noteButtonsOwnerOnly, yesNoButtons, claimButton, settleButton, wakeMember, refreshOperatorAsks, operatorAsks, askKey, replyToAsk as replyOnBoard, closeAnsweredDuplicates, forgetAsk, questionContextNote } from './operator_asks.js';
 const replyToAsk = (a, text) => a.kind === 'agent' ? importOnce('./agent_ask_answer.js').then(m => m.answerAgentAsk(a, text)) : replyOnBoard(a, text); // a single agent's question (#18106) is answered in its conversation, not on a board
+/** What a click does, in the app's own words (never the agent's). Here, not in operator_asks.js: only the dialog says it, so it stays out of the start path (task #24634). */
+function buttonWords(b) {
+    if (isReply(b.action)) return `Replies "${markHidden(b.label, { strict: true })}" as you`;
+    switch (b.action) {
+        case 'open:new-agent': return 'Opens the New agent dialog';
+        case 'open:task': return `Opens task #${Number(b.arg) || '?'}`;
+        case 'open:artifact': return 'Opens a file';
+        case 'wake': return `Wakes ${markHidden(b.arg, { strict: true })}`;
+        default: return 'Does something this version does not know';
+    }
+}
+
 /** The dialog names the asker and team; the complete question is shown once in its body (#12722). */
 const CHECK_WORDS = { 'approve-check': 'Approves this exact check: the script, its arguments and folder as shown, and whether it may write', 'deny-check': 'Removes this check; nothing of it runs' }; // a custom check's two buttons (#20139)
 export function askParts(a) {

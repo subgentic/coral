@@ -1,6 +1,5 @@
 import { publishArtifactsRev } from './artifacts_feed.js';
 import { needsInputAttention } from './display_activity_hint.js';
-import { publishInboxRev } from './inbox_rev.js';
 import { refreshNeedsInputCard } from './needs_input_card.js';
 /* WebSocket connection for real-time coral updates */
 
@@ -464,7 +463,7 @@ function _syncViewedSession(data) {
 }
 
 export function handleCoralMessage(data) {
-    if (data.inbox_rev) publishInboxRev(data.inbox_rev); // which Needs you lists moved (task #24634)
+    if (data.inbox_rev) { state.inboxRev = data.inbox_rev; state.onInboxRev?.(); } // the Needs you lists' signatures, all of them (task #24634, review_counts.js)
     publishArtifactsRev(data.artifacts_rev, data.type === 'coral_update');
     // This machine's health (#3444, #3446): before a diff is merged into a full update below.
     applyMachineHealth(data);

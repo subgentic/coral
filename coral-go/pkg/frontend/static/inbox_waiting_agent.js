@@ -2,7 +2,7 @@
  * ("You commented: ..."), each still waiting on the agent. Read from GET /api/waiting-on-agent (the Operator's alone; oldest first, at most 100). The rows are never counted in a badge: only the tab says how many.
  * The words are the Operator's own, set with textContent only; the agent's name goes through the hidden-mark guard like every agent text. */
 import { serverFetch, LOCAL_SERVER, boardTeamKey, isCloud } from './server_base.js';
-import { inboxFresh, noteInboxRead } from './inbox_rev.js'; // read when the list's signature moved (task #24634)
+import { state } from './state.js';
 import { markHidden } from './visible_marks.js';
 import { el } from './dom_el.js';
 import { importOnce } from './import_once.js';
@@ -55,8 +55,7 @@ export const titleOf = it => String(it.title || (it.kind === 'comment_sent' ? (i
 /** Read the list (at most every 30 seconds unless forced); `onChange` draws the Inbox again when the answer differs. A computer that cannot answer (a Hub-viewed Coral, an old server) is an error line, not an empty tab. */
 export function load({ force = false, onChange = null } = {}) {
     if (onChange) redraw = onChange;
-    if (inflight || (!force && inboxFresh(['waiting', 'comments'], readAt, FRESH_MS))) return inflight;
-    noteInboxRead(['waiting', 'comments']);
+    if (inflight || (!force && Date.now() - readAt < state.inboxGap(['waiting', 'comments'], FRESH_MS))) return inflight;
     inflight = (isCloud() ? Promise.reject(new Error('hub')) : serverFetch(LOCAL_SERVER, '/api/waiting-on-agent')).then(async r => { if (!r.ok) throw new Error(String(r.status)); const d = await r.json(); return Array.isArray(d?.items) ? d.items : []; })
         .then(got => { const was = JSON.stringify([items, failed]); items = got; failed = false; return was !== JSON.stringify([items, failed]); }, () => { const was = failed; failed = true; items = []; return !was; })
         .then(changed => { readAt = Date.now(); inflight = null; if (changed) redraw(); });

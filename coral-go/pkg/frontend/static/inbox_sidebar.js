@@ -1,7 +1,6 @@
 const HJ = await importOnce('./hub_join.js');
 await importOnce('./inbox_press_guard.js'); // refuse a press on a row that moved before the lift (#16616)
 import { multipleServers, serverColumns, serverMatches, syncServerField, serverLabel as pagingServerLabel, serverOf, inboxSources, serverChoices } from './inbox_servers.js';
-import { inboxFresh, noteInboxRead } from './inbox_rev.js'; // read when the list's signature moved (task #24634)
 import { onAccountForgotten } from './local_store.js';
 import { plural } from './format.js';
 import { keepMenuOnScreen } from './menu_fit.js';
@@ -1084,8 +1083,8 @@ let goalSettingsAt = Date.now(); // startup already reads settings; recheck only
 function refreshGoals(force = true) {
     if (goalInventoryPending()) return null;
     if (_goalsReading) return _goalsReading; // one in flight: whoever asks during it gets it
-    if (!force && (document.hidden || isPaused() || inboxFresh(['goals', 'skills'], _goalsAt, goalsGap()))) return null; // the goals read takes the waiting skills too (readGoals)
-    _goalsAt = Date.now(); noteInboxRead(['goals', 'skills']);
+    if (!force && (document.hidden || isPaused() || Date.now() - _goalsAt < state.inboxGap(['goals', 'skills'], goalsGap()))) return null; // the goals read takes the waiting skills too (readGoals)
+    _goalsAt = Date.now();
     _goalsReading = readGoals().then(ok => { _goalsFails = ok ? 0 : Math.min(_goalsFails + 1, 8); }, () => { _goalsFails = Math.min(_goalsFails + 1, 8); }).finally(() => { _goalsReading = null; if (group === 'goals') renderInboxNav(true); });
     return _goalsReading;
 }

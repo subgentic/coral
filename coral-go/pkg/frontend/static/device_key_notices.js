@@ -1,6 +1,5 @@
 // The server's durable device-key notices, shown only to the person here.
 import { isCloud, serverFetch, LOCAL_SERVER } from './server_base.js';
-import { inboxFresh, noteInboxRead } from './inbox_rev.js'; // read when the list's signature moved (task #24634)
 import { state } from './state.js';
 import { browserLocal } from './safe_storage.js';
 import { el } from './dom_el.js';
@@ -16,8 +15,8 @@ export function rows() {
 export function refresh(force = false) {
     if (!local()) { if (notices.length) { notices = []; changed(); } return Promise.resolve(); }
     if (pending) return force ? pending.then(() => refresh(true)) : pending;
-    if (!force && inboxFresh('devices', at, 20000)) return Promise.resolve();
-    at = Date.now(); noteInboxRead('devices');
+    if (!force && Date.now() - at < state.inboxGap('device_keys', 20000)) return Promise.resolve();
+    at = Date.now();
     pending = (async () => {
         try {
             // A bare time gives oldest first. Follow the server cursor so a

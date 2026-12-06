@@ -10,7 +10,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
 const { BASE } = require('./test_base');
 // The lists Needs you reads, by the path that reads each.
 const LISTS = [['asks', /^\/api\/operator-asks$/], ['proposals', /^\/api\/proposals$/], ['runs', /^\/api\/(scheduled|workflows)\/runs\/recent$/], ['goals', /^\/api\/goals$/],
-    ['waiting', /^\/api\/waiting-on-agent$/], ['grants', /^\/api\/relayed-grant-notices$/], ['devices', /^\/api\/needs-you$/], ['links', /^\/api\/cloud\/link-requests$/],
+    ['waiting', /^\/api\/waiting-on-agent$/], ['grants', /^\/api\/relayed-grant-notices$/], ['device_keys', /^\/api\/needs-you$/], ['links', /^\/api\/cloud\/link-requests$/],
     ['skills', /^\/api\/skills$/], ['artifacts', /^\/api\/team-artifacts$/]]; // (not /api/settings: the burst's made-up agent row reads it on any build, Inbox or not)
 const IDLE_MS = 35000;
 (async () => {
