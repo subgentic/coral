@@ -103,6 +103,12 @@
       "type": "index"
     },
     {
+      "name": "idx_board_rule_warnings_goal",
+      "sql": "CREATE INDEX idx_board_rule_warnings_goal ON board_rule_warnings (board_id, goal_id, state)",
+      "tbl_name": "board_rule_warnings",
+      "type": "index"
+    },
+    {
       "name": "idx_board_settings_log",
       "sql": "CREATE INDEX idx_board_settings_log ON board_settings_log(board_id, id)",
       "tbl_name": "board_settings_log",
@@ -439,6 +445,12 @@
       "type": "index"
     },
     {
+      "name": "sqlite_autoindex_board_rule_warnings_1",
+      "sql": null,
+      "tbl_name": "board_rule_warnings",
+      "type": "index"
+    },
+    {
       "name": "sqlite_autoindex_board_settings_1",
       "sql": null,
       "tbl_name": "board_settings",
@@ -758,7 +770,7 @@
     },
     {
       "name": "board_intakes",
-      "sql": "CREATE TABLE board_intakes (\n\t\t\tid TEXT PRIMARY KEY, source TEXT NOT NULL, ext_id TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '', playbook TEXT NOT NULL, playbook_hash TEXT NOT NULL DEFAULT '',\n\t\t\tboard_id TEXT NOT NULL DEFAULT '', goal_id INTEGER NOT NULL DEFAULT 0, callback_url TEXT NOT NULL DEFAULT '', state TEXT NOT NULL DEFAULT 'starting',\n\t\t\tcreated_by TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL)",
+      "sql": "CREATE TABLE board_intakes (\n\t\t\tid TEXT PRIMARY KEY, source TEXT NOT NULL, ext_id TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '', playbook TEXT NOT NULL, playbook_hash TEXT NOT NULL DEFAULT '',\n\t\t\tboard_id TEXT NOT NULL DEFAULT '', goal_id INTEGER NOT NULL DEFAULT 0, callback_url TEXT NOT NULL DEFAULT '', state TEXT NOT NULL DEFAULT 'starting',\n\t\t\tcreated_by TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL, playbook_file TEXT NOT NULL DEFAULT '', rules TEXT NOT NULL DEFAULT '')",
       "tbl_name": "board_intakes",
       "type": "table"
     },
@@ -844,6 +856,12 @@
       "name": "board_replies",
       "sql": "CREATE TABLE board_replies (\n\t\t\tmessage_id INTEGER PRIMARY KEY,\n\t\t\tproject    TEXT NOT NULL,\n\t\t\treply_to   INTEGER NOT NULL\n\t\t)",
       "tbl_name": "board_replies",
+      "type": "table"
+    },
+    {
+      "name": "board_rule_warnings",
+      "sql": "CREATE TABLE board_rule_warnings (\n\t\t\ttask_id INTEGER NOT NULL, board_id TEXT NOT NULL, goal_id INTEGER NOT NULL DEFAULT 0, rule TEXT NOT NULL, missing TEXT NOT NULL DEFAULT '', state TEXT NOT NULL DEFAULT 'open', event TEXT NOT NULL DEFAULT '',\n\t\t\tcreated_at TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (task_id, rule))",
+      "tbl_name": "board_rule_warnings",
       "type": "table"
     },
     {
@@ -4145,6 +4163,24 @@
           "notnull": 1,
           "pk": 0,
           "type": "TEXT"
+        },
+        {
+          "cid": 13,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "playbook_file",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 14,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "rules",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
         }
       ],
       "indexes": [
@@ -5460,6 +5496,167 @@
           "partial": 0,
           "seq": 0,
           "unique": 0
+        }
+      ]
+    },
+    "board_rule_warnings": {
+      "columns": [
+        {
+          "cid": 0,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "task_id",
+          "notnull": 1,
+          "pk": 1,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 1,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "board_id",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 2,
+          "dflt_value": "0",
+          "hidden": 0,
+          "name": "goal_id",
+          "notnull": 1,
+          "pk": 0,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 3,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "rule",
+          "notnull": 1,
+          "pk": 2,
+          "type": "TEXT"
+        },
+        {
+          "cid": 4,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "missing",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 5,
+          "dflt_value": "'open'",
+          "hidden": 0,
+          "name": "state",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 6,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "event",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 7,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "created_at",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 8,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "updated_at",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        }
+      ],
+      "indexes": [
+        {
+          "columns": [
+            {
+              "cid": 1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "board_id",
+              "seqno": 0
+            },
+            {
+              "cid": 2,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "goal_id",
+              "seqno": 1
+            },
+            {
+              "cid": 5,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "state",
+              "seqno": 2
+            },
+            {
+              "cid": -1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 0,
+              "name": null,
+              "seqno": 3
+            }
+          ],
+          "name": "idx_board_rule_warnings_goal",
+          "origin": "c",
+          "partial": 0,
+          "seq": 0,
+          "unique": 0
+        },
+        {
+          "columns": [
+            {
+              "cid": 0,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "task_id",
+              "seqno": 0
+            },
+            {
+              "cid": 3,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "rule",
+              "seqno": 1
+            },
+            {
+              "cid": -1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 0,
+              "name": null,
+              "seqno": 2
+            }
+          ],
+          "name": "sqlite_autoindex_board_rule_warnings_1",
+          "origin": "pk",
+          "partial": 0,
+          "seq": 1,
+          "unique": 1
         }
       ]
     },
