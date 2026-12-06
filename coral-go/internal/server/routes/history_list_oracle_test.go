@@ -373,6 +373,7 @@ func (h *HistoryHandler) listSessionsBefore4713(w http.ResponseWriter, r *http.R
 			}
 			agentSessions = append(agentSessions, m)
 		}
+		h.addCurrentTasks(r.Context(), agentSessions) // #24621: current_task, the field added since (its own test checks the values)
 	}
 
 	// ── Group chats (board projects) ──

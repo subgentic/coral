@@ -93,3 +93,5 @@
 /* the buttons already fade in on the row's hover or focus (data_table.css): the actions cell stays focusable meanwhile, so the Compact hide of other tables' actions is lifted here */
 .dt-row-modes.dt-chat-rows:not(.dt-mode-normal) .dt-row:not(:hover):not(:focus-within) .ir-native-actions,
 .dt-row-modes.dt-chat-rows.dt-mode-normal:not(.dt-mail-on) .dt-row:not(:hover):not(:focus-within) .ir-native-actions { visibility: visible; }
+/* the task line under a chat's title is Normal's: Compact keeps one line (task #24621) */
+.dt-row-modes:not(.dt-mode-normal) .dt-title-task { display: none; }
