@@ -45,7 +45,7 @@ const BUMP = `(() => { const real = window.fetch.bind(window); window.fetch = as
         // A hidden tab: the Analytics page's own reads stop (the shell's one light poll may go on, slower).
         await Emulation.setFocusEmulationEnabled({ enabled: false }).catch(() => {});
         await ev(`(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); return true; })()`);
-        await new Promise(r => setTimeout(r, 1000));
+        await new Promise(r => setTimeout(r, 1000)); // sleep-ok: requests already in flight when the tab hid finish before the hidden count starts
         log = [];
         await new Promise(r => setTimeout(r, WINDOW_MS / 2));
         const hidden = log.slice(); log = null;
