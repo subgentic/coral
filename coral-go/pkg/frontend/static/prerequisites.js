@@ -108,18 +108,30 @@ export async function checkAgentCLI(type, element, {force = false, command = '',
     const run = { force }; cliPending.set(cacheKey, run);
     visit(view => view.pending());
     run.promise = (async () => {
+        const transport = new AbortController();
+        let deadline;
         try {
-            const response = await serverFetch(server, `/api/system/cli-check?type=${encodeURIComponent(type)}${force ? '&source=cli_recheck' : ''}`, {cache:force?'no-store':'default'});
+            // Bound both the fetch and response body: an unavailable check is unknown,
+            // and must release every subscribed launch form even if fetch ignores abort.
+            const expired = new Promise((_, reject) => {
+                deadline = setTimeout(() => {
+                    reject(new Error(`Could not check ${type} CLI: check timed out. Check again.`));
+                    transport.abort();
+                }, 15000);
+            });
+            const data = await Promise.race([(async () => {
+            const response = await serverFetch(server, `/api/system/cli-check?type=${encodeURIComponent(type)}${force ? '&source=cli_recheck' : ''}`, {cache:force?'no-store':'default', signal:transport.signal});
             if (response.status === 403) throw new Error('Needs Launch access on this computer.');
             if (!response.ok) throw new Error(`Could not check ${type} CLI (HTTP ${response.status}).`);
-            const data = await response.json();
+            return response.json();
+            })(), expired]);
             if (!data || typeof data.found !== 'boolean' || (data.agent_type && data.agent_type !== type)) throw new Error(`Could not check ${type} CLI: unexpected response.`);
             if (data.status !== undefined && (!['available','missing','probe_failed','timeout'].includes(data.status) || (data.status === 'missing') === data.found)) throw new Error(`Could not check ${type} CLI: inconsistent response.`);
             if (cliPending.get(cacheKey) !== run) return;
             cache.set(cacheKey,{at:Date.now(),data}); cliPending.delete(cacheKey); visit(view => view.show(data));
         } catch (error) {
-            if (cliPending.get(cacheKey) === run) visit(view => view.failed(error));
-        } finally { if (cliPending.get(cacheKey) === run) cliPending.delete(cacheKey); }
+            if (cliPending.get(cacheKey) === run) { cliPending.delete(cacheKey); visit(view => view.failed(error)); }
+        } finally { clearTimeout(deadline); if (cliPending.get(cacheKey) === run) cliPending.delete(cacheKey); }
     })();
     return run.promise;
 }
