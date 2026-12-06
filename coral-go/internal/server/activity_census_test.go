@@ -336,6 +336,7 @@ var activityNotAnInboxAction = map[string]string{
 	"POST /api/teams/detail/{name}/resurrect":                              "the Teams pages",
 	"POST /api/teams/generate":                                             "the Teams pages",
 	"POST /api/teams/import":                                               "the Teams pages",
+	"POST /api/intake":                                                     "an ask posted by the Operator or a script with the API key: it starts a team and a goal, which the Teams and Goals pages show (playbooks, goal #382)",
 	"POST /api/themes/generate":                                            "themes",
 	"POST /api/themes/import":                                              "themes",
 	"POST /api/tracking/event":                                             "telemetry",
