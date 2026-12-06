@@ -25,21 +25,27 @@ const GREETING = ["Hi, I'm the Orchestrator of your team.", 'How to work with us
             const tag = `${w}px`;
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             // a new install's page state, with the providers this computer "has" answered here; each state loads the page afresh, as the card's first look does
-            const load = async (cli, unseen, slow) => {
+            const load = async (cli, unseen, slow, delayed = false) => {
                 await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await quietLaunchNotice(Page, ev, process.env.CORAL_TEST_URL + '/');
                 await coralReady(ev); await install();
-                await ev(`window.__cli = ${JSON.stringify(cli)}; window.__slow = ${JSON.stringify(slow || {})}; window.__unseen = ${!!unseen}; window.__posts = []; window.__puts = []; window.__realFetch = window.fetch; window.fetch = (u, o) => { const s = String(u), json = b => Promise.resolve(new Response(JSON.stringify(b), { headers: { 'Content-Type': 'application/json' } }));
+                await ev(`window.__delayed = ${delayed}; window.__signins = []; window.__releaseNotice = null; window.__cli = ${JSON.stringify(cli)}; window.__slow = ${JSON.stringify(slow || {})}; window.__unseen = ${!!unseen}; window.__posts = []; window.__puts = []; window.__realFetch = window.fetch; window.fetch = (u, o) => { const s = String(u), json = b => Promise.resolve(new Response(JSON.stringify(b), { headers: { 'Content-Type': 'application/json' } }));
                     const m = s.match(/\\/api\\/system\\/cli-check\\?type=(\\w+)(.*)$/);
-                    if (m) { const c = window.__cli[m[1]]; if (!c) return json({ found: false, supported: false, install_command: m[1] === 'claude' ? 'npm install -g @anthropic-ai/claude-code' : m[1] === 'codex' ? 'npm install -g @openai/codex' : '' }); const ans = json({ found: true, supported: true, ...(m[2].includes('signin=1') ? { signed_in: c !== 'out' } : {}) }); return m[2].includes('signin=1') && window.__slow[m[1]] ? new Promise(r => setTimeout(() => r(ans), window.__slow[m[1]])) : ans; }
+                    if (m) { const c = window.__cli[m[1]]; if (window.__delayed && c && m[2].includes('signin=1')) return new Promise(resolve => window.__signins.push(() => resolve(json({ found: true, supported: true, signed_in: c !== 'out' })))); if (!c) return json({ found: false, supported: false, install_command: m[1] === 'claude' ? 'npm install -g @anthropic-ai/claude-code' : m[1] === 'codex' ? 'npm install -g @openai/codex' : '' }); const ans = json({ found: true, supported: true, ...(m[2].includes('signin=1') ? { signed_in: c !== 'out' } : {}) }); return m[2].includes('signin=1') && window.__slow[m[1]] ? new Promise(r => setTimeout(() => r(ans), window.__slow[m[1]])) : ans; }
                     if (s.includes('/api/system/cli-signin')) { window.__posts.push(s.slice(s.indexOf('/api/'))); return json({ started: true }); }
                     if (s.includes('/api/sessions/launch-team') && window.__fakeLaunch) { window.__posts.push(s.slice(s.indexOf('/api/'))); window.__launched = JSON.parse(o.body); return json({ ok: false, error: 'Stopped here by the test.' }); }
                     if (window.__unseen && s.includes('/api/launch-disclosure/ack')) { window.__posts.push('ack ' + o.body); window.__unseen = false; return json({ ok: true }); }
+                    if (window.__delayed && s.endsWith('/api/launch-disclosure')) return new Promise(resolve => { window.__releaseNotice = () => resolve(json({ id: 'notice-test', text: 'In auto mode, an agent works without stopping to ask you.', seen: false })); });
                     if (window.__unseen && s.endsWith('/api/launch-disclosure')) return json({ id: 'notice-test', text: 'In auto mode, an agent works without stopping to ask you.', seen: false });
                     if (s.includes('/api/board/projects')) return json([]);
                     if (s.includes('/api/settings') && o && o.method === 'PUT') { window.__puts.push(JSON.parse(o.body)); return json({ ok: true }); }
                     return window.__realFetch(u, o); }; window.__fakeLaunch = true;
                     T.state.settings = { ...T.state.settings, inbox_welcome: 'on', inbox_welcome_setup: 'on', inbox_welcome_done: '', inbox_first_team: 'on' }; T.state.liveSessions = []; T.state.servers = []; true`);
                 await ev(`window.switchNavTab('hub-inbox'); import(${S} + 'inbox_tab.js').then(m => { m.updateInboxTab(); return m.selectInboxTab('needs'); }).then(() => true)`);
+                if (delayed) {
+                    await waitFor(`window.__signins.length === 2`, `${tag}: both sign-in probes start without waiting for each other`, 8000);
+                    check(await ev(`(${card}).querySelector('.first-team-go').disabled && !(${card}).querySelector('[role=radio]')`), `${tag}: while detection is pending, Launch is disabled and no partial provider choice is offered`);
+                    await ev(`window.__signins.forEach(release => release()); true`);
+                }
                 await waitFor(`!!${card} && !(${card}).querySelector('[data-state="checking"]')`, `${tag}: the card with its answer`, 10000);
                 check(await ev(`(${card}).classList.contains('nl-row') && !!(${card}).querySelector('input[type=checkbox]') && !!(${card}).querySelector('[data-ir-ctl=menu]')`), `${tag}: every provider state stays in the ordinary selectable row`);
             };
@@ -113,6 +119,16 @@ const GREETING = ["Hi, I'm the Orchestrator of your team.", 'How to work with us
             await waitFor(`window.__launched && window.__launched.agent_type === 'claude'`, `${tag}: choosing Claude Code again starts it on Claude Code`, 8000);
             check((await ev(`window.__launched`)).agents[0].agent_type === 'claude' && (await ev(`window.__launched`)).agents[0].flags.join(' ') === '--permission-mode auto', `${tag}: the member is Claude Code, in Auto`);
             await load({ claude: 'in', codex: 'in' });
+            // A disclosure arriving between pointer down and up must not replace the provider radio.
+            await load({ claude: 'in', codex: 'in' }, true, {}, true);
+            await waitFor(`typeof window.__releaseNotice === 'function'`, `${tag}: disclosure held until the picker is ready`, 8000);
+            await ev(`window.__codexRadio = [...(${card}).querySelectorAll('[role=radio]')].find(b => b.textContent === 'Codex'); window.__codexRadio.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); window.__releaseNotice(); true`);
+            await waitFor(`!!(${card}).querySelector('.first-team-notice')`, `${tag}: delayed notice appears`, 8000);
+            check(await ev(`window.__codexRadio.isConnected`), `${tag}: notice arrival preserves the provider being pressed`);
+            await ev(`window.__codexRadio.click(); true`);
+            check((await radios())[1][1] === 'true', `${tag}: the pending Codex click is honoured after the notice arrives`);
+            await button('Launch');
+            await waitFor(`window.__launched?.agent_type === 'codex'`, `${tag}: the delayed picker launches Codex, never the default Claude`, 8000);
             // three ready: the choice still fits the card
             await load({ claude: 'in', codex: 'in', agy: 'in' });
             check(await ev(`(() => { const c = ${card}, g = c.querySelector('[role=radiogroup]'), r = g.getBoundingClientRect(), cr = c.getBoundingClientRect(); return g.querySelectorAll('[role=radio]').length === 3 && r.left >= cr.left && r.right <= cr.right && g.scrollWidth <= g.clientWidth + 1; })()`), `${tag}: three providers ready: the three radios fit inside the card`);
