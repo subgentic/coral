@@ -34,7 +34,7 @@ export const searchAllChats = () => navKeys().then(m => m.searchAllChats());
 /** The agent's terminal view, and back to its chat (Ctrl+`). */
 function toggleTerminal() {
     const term = document.getElementById('live-view-btn-terminal'), chat = document.getElementById('live-view-btn-chat'), one = document.getElementById('live-view-switch');
-    if (one && one.getClientRects().length) { const back = !!term && term.classList.contains('active'); one.click(); if (back) document.getElementById('command-input')?.focus(); return; } // a phone's one switch (#11187)
+    if (one && one.getClientRects().length) { const back = !!term && term.classList.contains('active'); one.click(); return back && document.getElementById('command-input')?.focus(); } // a phone's one switch (#11187)
     if (!term || !term.getClientRects().length) return;
     const back = term.classList.contains('active');
     (back ? chat : term).click();
@@ -49,7 +49,7 @@ export function wireShortcuts() {
         // Browsers keep Ctrl+Tab, Cmd+T, W, N, L and 1-9, so the next agent and team are Alt/Option+Down and Up; Firefox keeps Ctrl+Shift+P (a private window) on Windows and Linux, so F1 opens the command list there too.
         const cmd = onMac() ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey, k = e.key.toLowerCase(), live = () => !dialogOpen() && !e.target.closest?.('.xterm'); // looked up only once a shortcut matches: not on every key typed (perf_budgets: no page-wide lookup per keystroke)
         const to = f => { if (live()) { e.preventDefault(); f(); } }, open = as => to(() => importOnce('./jump_to.js').then(m => m.openJumpTo(as)));
-        if (cmd && !e.altKey && !e.shiftKey && (k === 'k' || k === 'p')) return open('jump');
+        if (cmd && !e.altKey && !e.shiftKey && /^[kp]$/.test(k)) return open('jump');
         if ((cmd && !e.altKey && e.shiftKey && k === 'p') || (e.key === 'F1' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey)) return open('commands');
         if (cmd && !e.altKey && !e.shiftKey && k === ',') return to(() => window.showSettingsModal());
         if (cmd && !e.altKey && !e.shiftKey && k === 'b') return to(() => window.toggleSidebarRail());
