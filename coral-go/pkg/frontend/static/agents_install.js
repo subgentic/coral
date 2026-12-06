@@ -124,9 +124,10 @@ function providerRow([type, name, program, command, url]) {
         copyBtn.setAttribute('aria-label', `Copy the ${name} install command`);
         line.append(el('code', '', cmd), copyBtn);
         const then = el('p'); then.append('2. Run ', el('code', '', program), ' once and sign in.');
-        const src = el('a', 'agents-install-source', `${name}'s install page`); src.href = page; src.target = '_blank'; src.rel = 'noopener noreferrer';
+        const src = el('a', 'agents-install-source', 'Other ways to install'); src.href = page; src.target = '_blank'; src.rel = 'noopener noreferrer';
         const ext = el('span', 'material-icons', 'open_in_new'); ext.setAttribute('aria-hidden', 'true'); src.append(ext);
-        steps.replaceChildren(el('p', '', '1. In a terminal, run'), line, then, src);
+        const alternatives = el('p'); alternatives.append('No npm? ', src);
+        steps.replaceChildren(el('p', '', '1. In a terminal, run'), line, ...(cmd.startsWith('npm ') ? [el('p', '', 'npm needs Node.js installed.')] : []), alternatives, then);
     };
     row.append(toggle, steps);
     return row;
