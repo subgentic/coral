@@ -103,7 +103,8 @@ export async function checkAgentCLI(type, element, {force = false, command = '',
     if (force) cache.delete(cacheKey);
     const cached = cache.get(cacheKey);
     if (!force && !cliPending.has(cacheKey) && cached && Date.now() - cached.at < 30000) { show(cached.data); return; }
-    if (!force && cliPending.has(cacheKey)) { pending(); return cliPending.get(cacheKey).promise; }
+    // A forced check (Check again) still out is the one answer for every form (cli_check_order). An ordinary check still out is not joined: it may never answer (a slow or dropped request), and a form opened after it would wait on it for good (restart_slow_cli, task #24797). That form asks again; the newest answer is the one every view shows, an older one that comes back later is dropped.
+    if (!force && cliPending.get(cacheKey)?.force) { pending(); return cliPending.get(cacheKey).promise; }
     const run = { force }; cliPending.set(cacheKey, run);
     visit(view => view.pending());
     run.promise = (async () => {
