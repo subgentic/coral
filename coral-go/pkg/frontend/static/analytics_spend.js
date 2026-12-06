@@ -183,11 +183,12 @@ function drawSpend() {
     }
     const f = figures(data, model.word);
     const tool = v => (v >= 10 ? String(Math.round(v)) : v.toFixed(1));
+    const unmatched = !!(data.allTeams && data.commits && data.commits.unhashed && data.commits.unhashed.length); // an older Coral's commits cannot be matched by hash (task #24779 review)
     const cards = V.kpiStrip([ // the tiles of the approved mock (task #24410): a change with its direction, amber where the page warns (30% above usual)
-        { label: 'Tokens per commit', value: f.commits ? fmtTokens(f.per) : '\u2014', delta: f.commits && f.above != null ? (f.above > 0 ? `\u25b2 ${f.above}% above usual` : f.above < 0 ? `\u25bc ${-f.above}% below usual` : 'same as usual') : '', good: f.above != null && f.above >= Math.round((DRIFT - 1) * 100) ? 'warn' : f.above < 0 ? true : null, note: f.commits ? '' : 'no commit landed', info: true },
+        { label: 'Tokens per commit', value: f.commits ? fmtTokens(f.per) : '\u2014', delta: f.commits && f.above != null ? (f.above > 0 ? `\u25b2 ${f.above}% above usual` : f.above < 0 ? `\u25bc ${-f.above}% below usual` : 'same as usual') : '', good: f.above != null && f.above >= Math.round((DRIFT - 1) * 100) ? 'warn' : f.above < 0 ? true : null, note: f.commits ? (unmatched ? 'may be too low' : '') : 'no commit landed', info: true },
         { label: 'Usual', value: f.usualPer ? fmtTokens(f.usualPer) : '\u2014', note: '7 days before' },
         { label: 'Tool calls per commit', value: f.toolPer != null ? tool(f.toolPer) : 'Not measured', note: f.toolMeasured ? `${f.toolMeasured[0]} of ${f.toolMeasured[1]} agents measured` : '' },
-        { label: 'Commits landed', value: String(f.commits), note: f.unattributed ? `${f.unattributed} unattributed` : '' },
+        { label: 'Commits landed', value: String(f.commits), note: unmatched ? 'may double-count' : f.unattributed ? `${f.unattributed} unattributed` : '' },
         { label: 'Usual commits', value: String(f.usualCommits), note: '7 days before' },
         { label: 'Cache reads', value: fmtTokens(f.cacheReads) || '0', info: true },
     ]);
@@ -286,17 +287,18 @@ async function loadAll(force = false) {
     draw();
 }
 
-/** The teams' answers as one: tokens, cache and tool calls added; commits counted once by hash (a team whose Coral sends no hashes adds its own counts); the table is the teams. */
+/** The teams' answers as one: tokens, cache and tool calls added; commits counted once by hash; a team whose Coral sends no hashes adds its own counts and is named in commits.unhashed, since a commit it shares is then counted twice; the table is the teams. */
 export function combineTeams(got) {
     const ok = got.filter(g => g.data), sum = (xs) => xs.reduce((a, b) => a + (Number(b) || 0), 0);
     const tok = (k) => { const ts = ok.map(g => (g.data.tokens || {})[k] || {}), cw = ts.filter(t => t.cache_write != null);
         return { input: sum(ts.map(t => t.input)), output: sum(ts.map(t => t.output)), cache_read: sum(ts.map(t => t.cache_read)), cache_write: cw.length ? sum(cw.map(t => t.cache_write)) : null }; };
     const withRepo = ok.filter(g => g.data.commits && g.data.commits.available);
     const seen = new Set(), win = new Set(), usual = new Set(), byDay = {}, byHour = {};
+    const unhashed = [];
     let extraWin = 0, extraUsual = 0, capped = false;
     for (const g of withRepo) {
         const c = g.data.commits; capped = capped || !!c.capped;
-        if (!Array.isArray(c.landed)) { extraWin += Number(c.window) || 0; extraUsual += Number(c.usual) || 0;
+        if (!Array.isArray(c.landed)) { extraWin += Number(c.window) || 0; extraUsual += Number(c.usual) || 0; if ((Number(c.window) || 0) + (Number(c.usual) || 0) > 0) unhashed.push(teamLabel(g.team)); // no list and no commits (omitempty) is nothing to count twice
             for (const p of g.data.per_day || []) byDay[p.day] = (byDay[p.day] || 0) + (Number(p.commits) || 0);
             for (const p of g.data.per_hour || []) byHour[p.hour] = (byHour[p.hour] || 0) + (Number(p.commits) || 0);
             continue; }
@@ -304,7 +306,7 @@ export function combineTeams(got) {
             if (l.day) byDay[l.day] = (byDay[l.day] || 0) + 1; if (l.hour) byHour[l.hour] = (byHour[l.hour] || 0) + 1; }
     }
     const firstReason = (ok.find(g => g.data.commits && g.data.commits.reason) || { data: { commits: {} } }).data.commits.reason || '';
-    const commits = withRepo.length ? { available: true, window: win.size + extraWin, usual: usual.size + extraUsual, unattributed: 0, capped, shared: sum(withRepo.map(g => g.data.commits.window)) - (win.size + extraWin), queue_landed: {} }
+    const commits = withRepo.length ? { available: true, window: win.size + extraWin, usual: usual.size + extraUsual, unattributed: 0, capped, shared: sum(withRepo.filter(g => Array.isArray(g.data.commits.landed)).map(g => g.data.commits.window)) - win.size, unhashed: withRepo.length > 1 ? unhashed : [], queue_landed: {} }
         : { available: false, reason: firstReason, window: 0, usual: 0, unattributed: 0 };
     const measured = ok.filter(g => g.data.tool_calls && g.data.tool_calls.measured_agents > 0);
     const tool_calls = { measured_agents: sum(ok.map(g => (g.data.tool_calls || {}).measured_agents)), of_agents: sum(ok.map(g => (g.data.tool_calls || {}).of_agents)),
@@ -325,8 +327,10 @@ export function combineTeams(got) {
 /** What the all-teams total is, in one line under the page title. */
 function allTeamsNote(d) {
     const parts = [`All ${d.teams} teams together.`];
+    const old = (d.commits.available && d.commits.unhashed) || [];
     if (d.commits.available && d.commits.shared > 0) parts.push(`${d.commits.shared} ${d.commits.shared === 1 ? 'commit is' : 'commits are'} in more than one team's repository and counted once.`);
-    else parts.push('A commit two teams share is counted once.');
+    else if (!old.length) parts.push('A commit two teams share is counted once.');
+    if (old.length) parts.push(`${old.join(', ')} ${old.length === 1 ? 'runs an older Coral that does not list its commits, so a commit it shares' : 'run an older Coral that does not list their commits, so a commit they share'} with another team may be counted twice: Commits landed may be too high and Tokens per commit too low.`);
     if (d.unread) parts.push(`${d.unread} ${d.unread === 1 ? 'team' : 'teams'} could not be read.`);
     return parts.join(' ');
 }
