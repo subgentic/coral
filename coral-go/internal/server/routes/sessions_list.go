@@ -893,6 +893,11 @@ func marshalsToNull(v any) bool {
 // currentTaskOf is {id, title, status} of the task the agent is on (in progress, else the oldest queued), or nil: always present, so a task that was finished clears the key on the dashboard (#21685). The task's assignee
 // is the agent's job title (the name a task is assigned by), or its subscriber name.
 func (d *listData) currentTaskOf(sub *board.Subscriber) any {
+	return currentTaskFor(d.currentTasks, sub)
+}
+
+// currentTaskFor is currentTaskOf over any set of current tasks: the live list's, and a history row's (#24621).
+func currentTaskFor(tasks map[string]board.CurrentTask, sub *board.Subscriber) any {
 	if sub == nil {
 		return nil
 	}
@@ -900,7 +905,7 @@ func (d *listData) currentTaskOf(sub *board.Subscriber) any {
 		if who == "" {
 			continue
 		}
-		if t, ok := d.currentTasks[board.CurrentTaskKey(sub.Project, who)]; ok {
+		if t, ok := tasks[board.CurrentTaskKey(sub.Project, who)]; ok {
 			m := map[string]any{"id": t.ID, "title": t.Title, "status": t.Status}
 			if t.GoalID > 0 { // additive (#22093): the goal the task belongs to, for Needs you
 				m["goal_id"], m["goal_title"] = t.GoalID, t.GoalTitle

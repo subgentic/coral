@@ -19,6 +19,7 @@ import (
 	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/config"
 	"github.com/subgentic/coral/internal/jsonl"
+	"github.com/subgentic/coral/internal/naming"
 	"github.com/subgentic/coral/internal/ptr"
 	"github.com/subgentic/coral/internal/store"
 )
@@ -103,6 +104,7 @@ func (h *HistoryHandler) ListSessions(w http.ResponseWriter, r *http.Request) {
 
 		agentTotal = result.Total
 		agentSessions = append(agentSessions, agentHistoryRows(result.Sessions)...)
+		h.addCurrentTasks(r.Context(), agentSessions)
 		runs := h.untrackedRunRows(r.Context(), params) // a job run whose agent never wrote a line is listed too (#17447)
 		agentTotal += len(runs)
 		if len(runs) > 0 {
@@ -316,6 +318,32 @@ func agentHistoryRows(sessions []store.SessionListItem) []map[string]any {
 		rows = append(rows, row)
 	}
 	return rows
+}
+
+// addCurrentTasks gives each chat whose agent is on the board the task it is on, as the live list does (board_task): {id, title, status, goal_id, goal_title}, under current_task, absent when there is none (#24621).
+// Two reads for the whole page; unreadable, no row says it.
+func (h *HistoryHandler) addCurrentTasks(ctx context.Context, rows []map[string]any) {
+	if h.bs == nil || len(rows) == 0 {
+		return
+	}
+	tasks, err := h.bs.CurrentTasks(ctx)
+	if err != nil || len(tasks) == 0 {
+		return
+	}
+	subs, err := h.bs.GetAllSubscriptions(ctx)
+	if err != nil {
+		return
+	}
+	bySession := make(map[string]*board.Subscriber, len(subs))
+	for name, sub := range subs {
+		bySession[naming.SessionIDFromName(name)] = sub
+	}
+	for _, row := range rows {
+		sid, _ := row["session_id"].(string)
+		if t := currentTaskFor(tasks, bySession[sid]); t != nil {
+			row["current_task"] = t
+		}
+	}
 }
 
 // boardHistoryRows are the group chats (board projects): those whose messages or name match the search, with a
