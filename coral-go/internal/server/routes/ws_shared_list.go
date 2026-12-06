@@ -49,6 +49,8 @@ const wsListBuildTimeout = 30 * time.Second
 type wsTick struct {
 	artifactsRev  map[string]uint64
 	artifactsJSON string
+	inboxRev      map[string]string // the Inbox's change signatures, one per Needs you list (task #24634, ws_inbox_rev.go)
+	inboxJSON     string
 	sessions      []map[string]any  // the coral_update list: local, then remote
 	current       map[string]string // diff key -> serialized entry
 	byKey         map[string]map[string]any
@@ -80,6 +82,8 @@ const (
 type wsLocalPart struct {
 	artifactsRev  map[string]uint64
 	artifactsJSON string
+	inboxRev      map[string]string
+	inboxJSON     string
 	builtAt       time.Time
 	kickGen       uint64 // wsTickCache.kickGen when the build started
 	hasRemotes    bool   // whether entries carry server: "local"
@@ -268,6 +272,7 @@ func (h *SessionsHandler) buildWSLocalPart(r *http.Request, hasRemotes bool, pre
 		b, _ := json.Marshal(p.artifactsRev)
 		p.artifactsJSON = string(b)
 	}
+	p.inboxRev, p.inboxJSON = h.inboxRevs(ctx, p)
 	p.builtAt = time.Now()
 	return p
 }
@@ -335,6 +340,8 @@ func assembleWSTick(local *wsLocalPart, remote *wsRemotePart) *wsTick {
 		goalEvents:    local.goalEvents,
 		artifactsRev:  local.artifactsRev,
 		artifactsJSON: local.artifactsJSON,
+		inboxRev:      local.inboxRev,
+		inboxJSON:     local.inboxJSON,
 	}
 	for _, g := range local.goals {
 		t.goalsOpen += g.Open

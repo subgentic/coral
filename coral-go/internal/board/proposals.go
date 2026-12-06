@@ -219,6 +219,7 @@ func normTitle(t string) string { return strings.ToLower(strings.Join(strings.Fi
 // CreateProposal stores a proposal, or returns the pending one that already asks for the same thing (same board, kind and title, ignoring case and spacing): existed is true then. A goal proposal is refused past the
 // cap (pending ones count); a board holds at most maxPendingProposalsPerBoard.
 func (s *Store) CreateProposal(ctx context.Context, in ProposalInput) (*Proposal, bool, error) {
+	defer s.inboxChanged() // a new proposal is a Needs you row
 	if in.Board == "" || (in.Kind != ProposalGoal && in.Kind != ProposalTask) {
 		return nil, false, errors.New("a proposal needs a board and a kind")
 	}
