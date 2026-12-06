@@ -16,7 +16,7 @@ const { coralReady } = require('./helpers/wait');
             const sc = document.createElement('div'); sc.style.cssText = 'position:fixed;left:0;top:0;width:600px;height:200px;overflow:auto;background:#fff;z-index:99999';
             const row = document.createElement('div'); row.className = 'list-bar-search-row';
             const tall = document.createElement('div'); tall.style.height = '1200px'; sc.append(row, tall); document.body.append(sc);
-            const draw = () => m.adopt(row, { pills: { label: 'State', items: [{ key: 'all', label: 'All', count: 3 }, { key: 'open', label: 'Open', count: 2 }], current: 'open', onPick() {} } });
+            const draw = () => m.adopt(row, { pills: { label: 'State', items: [{ key: 'all', label: 'All', count: 3 }, { key: 'open', label: 'Open', count: 2 }], current: 'open', keepStrip: true, onPick() {} } });
             draw(); sc.scrollTop = 500; const before = sc.scrollTop;
             draw(); await new Promise(r => setTimeout(r, 300)); // sleep-ok: a late scroll would show here, there is no event to wait for
             const out = { before, after: sc.scrollTop, pressed: !!row.querySelector('[aria-pressed="true"]') }; sc.remove(); return out; })()`);

@@ -62,6 +62,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
             await p.module.refreshReviews();
             const reconnectReads = p.lists;
             p.lists = 0; p.legacy = true;
+            (await import(base + 'state.js')).state.inboxFresh = (kinds, at, ms) => Date.now() - at < ms; // an older Coral sends no inbox signatures (task #24634, state.js): each list keeps its own 30 s, which is what the legacy reads below check
             // A forced user refresh loads a legacy response; later background
             // scans must retain the original 30-second fallback.
             await p.module.refreshReviews(true);

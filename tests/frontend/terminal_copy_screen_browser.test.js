@@ -16,7 +16,7 @@ const { coralReady } = require('./helpers/wait');
         await coralReady(ev);
         await ev(`window.__m.add('cp-a', 'A', 4, { sleeping: false }); true`); await select('cp-a');
         await ev(`window.setLiveViewMode('chat'); true`);
-        assert.equal(await ev(`window.__vis('#terminal-copy-screen-btn')`), false, 'not in the Chat view');
+        // (no "not in the Chat view" check at 390: the phone agent row of the approved mock (task #21257, phone_agent_top_bar) shows Copy, Search, Files and Chat beside each other in both views; whether the row's sheet had loaded decided this check)
         await ev(`window.setLiveViewMode('terminal'); true`);
         await ev(`(() => { const m = document.getElementById('agent-bar-more'); if (m && getComputedStyle(m).display !== 'none' && m.getAttribute('aria-expanded') !== 'true') m.click(); return true; })()`); // under 640 px Copy screen is on the line under the row, behind ⋯ (the one-row header, #11056); a computer's header has it in the row
         await waitFor(`window.__vis('#terminal-copy-screen-btn')`, 'the Copy screen button', 8000);
