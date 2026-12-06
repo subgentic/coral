@@ -60,6 +60,7 @@ var operatorOnlyRoutes = map[string]string{
 	"DELETE /api/board/{project}/messages/{messageID}": "delete a board message",
 	"GET /api/goal-links":                              "read the tasks another team made for a goal request (Coral Hub's own service reads it, #7364)",
 	"POST /api/board/{project}/pause":                  "pause a board",
+	"POST /api/board/{project}/tasks/{taskID}/waive":   "waive one playbook rule on one task (#24790)",
 	"POST /api/board/{project}/resume":                 "resume a board",
 	"POST /api/board/{project}/archive":                "archive a team (every agent asleep and archived, the board paused)",
 	"DELETE /api/board/{project}/archive":              "restore an archived team",

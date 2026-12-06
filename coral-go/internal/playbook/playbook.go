@@ -58,16 +58,65 @@ type Intake struct {
 	Match  map[string][]string // field -> accepted values (any one)
 }
 
-// Rules are the task rules slice 1b applies to the tasks of a goal the playbook started: how many distinct reviewers approved the head, and what evidence the task carries. Level is "warn" (the
-// default: a missing piece is recorded, never refused) or "off". "require" is read and applied as warn, with a note, until a later slice enforces it.
+// Rules are the task rules applied to the tasks of a goal the playbook started: how many distinct reviewers approved the head, and what evidence the task carries. Level is the default level of every
+// rule: "warn" (the default: a missing piece is recorded, never refused), "require" (the server refuses the move until it is met, slice 2, #24790) or "off". ReviewersLevel and EvidenceLevel set one rule's
+// level on its own; empty means Level.
 type Rules struct {
-	Reviewers int      `json:"reviewers,omitempty"`
-	Evidence  []string `json:"evidence,omitempty"` // pull_request, commit
-	Level     string   `json:"level,omitempty"`
+	Reviewers      int      `json:"reviewers,omitempty"`
+	Evidence       []string `json:"evidence,omitempty"` // pull_request, commit
+	Level          string   `json:"level,omitempty"`
+	ReviewersLevel string   `json:"reviewers_level,omitempty"`
+	EvidenceLevel  string   `json:"evidence_level,omitempty"`
+	// EvidenceLevels is the level of one evidence kind ({ kind: pull_request, level: require }); a kind not named here takes EvidenceLevel.
+	EvidenceLevels map[string]string `json:"evidence_levels,omitempty"`
+}
+
+// Levels of a rule.
+const (
+	LevelWarn    = "warn"
+	LevelRequire = "require"
+	LevelOff     = "off"
+)
+
+// ReviewersAt and EvidenceAt are the level of each rule: its own, else the playbook's.
+func (r Rules) ReviewersAt() string { return r.levelOf(r.ReviewersLevel) }
+func (r Rules) EvidenceAt() string  { return r.levelOf(r.EvidenceLevel) }
+
+// EvidenceKindAt is the level of one evidence kind: its own entry, else the move's evidence_level, else the playbook's.
+func (r Rules) EvidenceKindAt(kind string) string {
+	return r.levelOf(firstNonEmpty(r.EvidenceLevels[kind], r.EvidenceLevel))
+}
+
+func firstNonEmpty(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
+}
+
+func (r Rules) evidenceOn() bool {
+	for _, e := range r.Evidence {
+		if r.EvidenceKindAt(e) != LevelOff {
+			return true
+		}
+	}
+	return false
+}
+
+func (r Rules) levelOf(own string) string {
+	switch {
+	case own != "":
+		return own
+	case r.Level != "":
+		return r.Level
+	}
+	return LevelWarn
 }
 
 // Active says whether the rules check anything.
-func (r Rules) Active() bool { return r.Level != "off" && (r.Reviewers > 0 || len(r.Evidence) > 0) }
+func (r Rules) Active() bool {
+	return (r.Reviewers > 0 && r.ReviewersAt() != LevelOff) || r.evidenceOn()
+}
 
 // Team is how the team starts.
 type Team struct {
@@ -465,12 +514,14 @@ type rawTasks struct {
 	Move   struct {
 		Review struct {
 			Reviewers int                  `yaml:"reviewers"`
+			Level     string               `yaml:"level"`
 			NotAuthor yaml.Node            `yaml:"not_author"`
 			Areas     yaml.Node            `yaml:"areas"`
 			Extra     map[string]yaml.Node `yaml:",inline"`
 		} `yaml:"review"`
-		Evidence []string             `yaml:"evidence"`
-		Extra    map[string]yaml.Node `yaml:",inline"`
+		Evidence      []yaml.Node          `yaml:"evidence"`
+		EvidenceLevel string               `yaml:"evidence_level"`
+		Extra         map[string]yaml.Node `yaml:",inline"`
 	} `yaml:"move"`
 	Extra map[string]yaml.Node `yaml:",inline"`
 }
@@ -488,21 +539,32 @@ func parseTasks(n *yaml.Node) (Rules, []string, error) {
 		return Rules{}, nil, fmt.Errorf("tasks has no field %q (it has create, move, close and level)", firstKey(t.Extra))
 	}
 	if len(t.Move.Extra) > 0 {
-		return Rules{}, nil, fmt.Errorf("tasks.move has no field %q (it has review and evidence)", firstKey(t.Move.Extra))
+		return Rules{}, nil, fmt.Errorf("tasks.move has no field %q (it has review, evidence and evidence_level)", firstKey(t.Move.Extra))
 	}
 	if len(t.Move.Review.Extra) > 0 {
-		return Rules{}, nil, fmt.Errorf("tasks.move.review has no field %q (it has reviewers, areas and not_author)", firstKey(t.Move.Review.Extra))
+		return Rules{}, nil, fmt.Errorf("tasks.move.review has no field %q (it has reviewers, level, areas and not_author)", firstKey(t.Move.Review.Extra))
 	}
 	var notes []string
-	r := Rules{Level: "warn"}
-	switch strings.ToLower(strings.TrimSpace(t.Level)) {
-	case "", "warn":
-	case "off":
-		r.Level = "off"
-	case "require":
-		notes = append(notes, "tasks.level require is read and applied as warn: a missing piece is recorded, not refused, in this version")
-	default:
-		return Rules{}, nil, fmt.Errorf("tasks.level %q is not warn, require or off", t.Level)
+	r := Rules{Level: LevelWarn}
+	level := func(field, v string) (string, error) {
+		switch l := strings.ToLower(strings.TrimSpace(v)); l {
+		case "", LevelWarn, LevelRequire, LevelOff:
+			return l, nil
+		}
+		return "", fmt.Errorf("%s %q is not warn, require or off", field, v)
+	}
+	var err error
+	if r.Level, err = level("tasks.level", t.Level); err != nil {
+		return Rules{}, nil, err
+	}
+	if r.Level == "" {
+		r.Level = LevelWarn
+	}
+	if r.ReviewersLevel, err = level("tasks.move.review.level", t.Move.Review.Level); err != nil {
+		return Rules{}, nil, err
+	}
+	if r.EvidenceLevel, err = level("tasks.move.evidence_level", t.Move.EvidenceLevel); err != nil {
+		return Rules{}, nil, err
 	}
 	if v := t.Move.Review.Reviewers; v != 0 {
 		if v < 1 || v > MaxReviewers {
@@ -514,13 +576,49 @@ func parseTasks(n *yaml.Node) (Rules, []string, error) {
 		notes = append(notes, "tasks.move.review areas and not_author are read but not used yet")
 	}
 	seen := map[string]bool{}
-	for _, e := range t.Move.Evidence {
-		e = strings.ToLower(strings.TrimSpace(e))
+	for _, en := range t.Move.Evidence {
+		// An entry is a kind ("pull_request") or { kind: pull_request, level: require }.
+		var e, own string
+		if en.Kind == yaml.MappingNode {
+			var m struct {
+				Kind  string `yaml:"kind"`
+				Level string `yaml:"level"`
+			}
+			var raw map[string]yaml.Node
+			if err := en.Decode(&raw); err != nil {
+				return Rules{}, nil, fmt.Errorf("tasks.move.evidence: %s", firstLine(err.Error()))
+			}
+			for k := range raw {
+				if k != "kind" && k != "level" {
+					return Rules{}, nil, fmt.Errorf("tasks.move.evidence entry has no field %q (it has kind and level)", k)
+				}
+			}
+			if err := en.Decode(&m); err != nil {
+				return Rules{}, nil, fmt.Errorf("tasks.move.evidence: %s", firstLine(err.Error()))
+			}
+			e = strings.ToLower(strings.TrimSpace(m.Kind))
+			var lerr error
+			if own, lerr = level("tasks.move.evidence "+e+" level", m.Level); lerr != nil {
+				return Rules{}, nil, lerr
+			}
+		} else {
+			var s string
+			if err := en.Decode(&s); err != nil {
+				return Rules{}, nil, fmt.Errorf("tasks.move.evidence: an entry is a kind or { kind, level }")
+			}
+			e = strings.ToLower(strings.TrimSpace(s))
+		}
 		switch e {
 		case "pull_request", "commit":
 			if !seen[e] {
 				seen[e] = true
 				r.Evidence = append(r.Evidence, e)
+				if own != "" {
+					if r.EvidenceLevels == nil {
+						r.EvidenceLevels = map[string]string{}
+					}
+					r.EvidenceLevels[e] = own
+				}
 			}
 		case "":
 			return Rules{}, nil, fmt.Errorf("tasks.move.evidence has an empty entry")

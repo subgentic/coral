@@ -122,6 +122,7 @@ type Goal struct {
 	// RuleWarnings: the open playbook rule warnings of the goal's tasks, and their count (#24681, the proposal's measure: warnings per ask); filled where one goal is read (GetGoal), never in a list.
 	RuleWarnings     []RuleWarning `db:"-" json:"rule_warnings,omitempty"`
 	RuleWarningCount int           `db:"-" json:"rule_warning_count,omitempty"`
+	RuleWaivers      []RuleWaiver  `db:"-" json:"rule_waivers,omitempty"` // the rules the Operator waived on the goal's tasks, with reasons (#24790)
 	// FollowUpsOpen: the open tasks of the goal that were made as follow-ups of another task (task add --follow-up); filled where one goal is read (GetGoal), never in a list.
 	FollowUpsOpen int `db:"-" json:"follow_ups_open,omitempty"`
 	// NewComments: how many replies agents left in the Operator's comment threads on this goal since they last opened them (#12073); set on the way out for the Operator's own read, never stored.
@@ -270,6 +271,9 @@ func (s *Store) GetGoal(ctx context.Context, board string, id int64) (*Goal, err
 	}
 	if ws, err := s.GoalRuleWarnings(ctx, board, id); err == nil {
 		g.RuleWarnings, g.RuleWarningCount = ws, len(ws)
+	}
+	if wv, err := s.GoalRuleWaivers(ctx, board, id); err == nil {
+		g.RuleWaivers = wv
 	}
 	one := []Goal{g}
 	if err = s.fillGoalImages(ctx, one); err != nil {
@@ -475,6 +479,11 @@ func (s *Store) CloseGoalBy(ctx context.Context, board string, id int64, reason,
 		return nil, 0, err
 	}
 	defer tx.Rollback()
+	if state == GoalDone { // a playbook rule at require that a task of the goal missed and nobody waived (#24790); dropping a goal is never held back
+		if open := s.requireOpenOnGoal(ctx, tx, board, id); len(open) > 0 {
+			return nil, 0, &GoalError{"rule_required", "the playbook requires what is missing, so the goal cannot close as done: " + strings.Join(open, "; ") + ". Meet the rule, or the Operator waives it for that task (coral-board task waive ID --rule NAME --reason \"...\"), or drop the goal."}
+		}
+	}
 	now := nowUTC()
 	if err := parkHeldTasks(ctx, tx, board, id); err != nil { // before the state changes: they are held only while it is proposed
 		return nil, 0, err

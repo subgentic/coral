@@ -551,6 +551,11 @@ func (s *Store) reviewVerdictAt(ctx context.Context, project string, id int64, a
 	if err := concludeRound(ctx, tx, project, id, &w, round, approve, v); err != nil {
 		return nil, err
 	}
+	if approve && v.Complete { // a playbook rule at require: an approval that would complete the task with too few reviewers is refused (#24790)
+		if err := s.requireRules(ctx, tx, project, id, w, "", "approve"); err != nil {
+			return nil, err
+		}
+	}
 	if !approve {
 		if err := skipOtherReviewTasks(ctx, tx, project, id, round, me.ReviewTaskID, actor); err != nil {
 			return nil, err

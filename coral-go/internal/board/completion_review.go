@@ -113,6 +113,16 @@ func (s *Store) SubmitCompletionReviewAtHead(ctx context.Context, project string
 				return w, err
 			}
 		}
+		if outcome == "success" { // a playbook rule at require: the evidence the submission carries (#24790)
+			after := w
+			after.CompletionReview = &CompletionReview{Artifacts: artifacts, CandidateRevision: candidateRevision, Message: message}
+			if head != "" {
+				after.SubmittedHead = head
+			}
+			if err := s.requireRules(ctx, q, project, id, after, message, "submit-review"); err != nil {
+				return w, err
+			}
+		}
 		return w, nil
 	}
 	w, snapshot, err := readForGates(ctx, s.db, project, id, validate)
