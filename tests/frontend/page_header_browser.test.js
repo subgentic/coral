@@ -1,5 +1,5 @@
 // One page header for every list page (design guidelines 4.2, #15814), proved on Jobs: row 1 is the title (20 px) with its grey count, then More and the one blue button (New job) at the far right; row 2 is the search, the filter
-// strip and the filter icon. "Copy for an agent" is an item of More (the robot has no row of its own). At 1440 px the header does not wrap, at 390 px row 2 goes under row 1, and nothing is cut at 200% text; dark and light.
+// strip and the filter icon. "Copy for an agent" is an item of More (the robot has no row of its own). At 1440 px the header does not wrap; at 390 px the single mirrored search precedes the Jobs/More/Filters row (#24552), and nothing is cut at 200% text; dark and light.
 // A stubbed server. Measured only after the header is laid out, all boxes read in one call.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -35,13 +35,13 @@ const { coralReady } = require('./helpers/wait');
             const probe = document.createElement('i'); probe.style.fontSize = 'var(--fs-2xl)'; document.body.append(probe); const title20 = getComputedStyle(probe).fontSize; probe.remove();
             const h2 = q('#group-table-title'), cnt = q('.session-group-count'), more = q('.page-header-more > button'), prim = q('.page-header-actions .team-tb-action'), search = q('.list-bar-search-wrap'), pills = q('.team-tb-pills'), filt = q('.list-bar-toggle, .list-bar-more');
             return { h2: h2 && r(h2), h2font: h2 && getComputedStyle(h2).fontSize, title20, cnt: cnt && r(cnt), cntColor: cnt && getComputedStyle(cnt).color, textColor: getComputedStyle(h2).color, more: more && r(more), moreText: more && more.textContent.trim(), prim: prim && r(prim), primText: prim && prim.textContent.trim(), primary: row.querySelectorAll('.btn-primary').length,
-                search: search && r(search), pills: pills && r(pills), filt: filt && r(filt), robot: document.querySelectorAll('#group-table-view .agent-copy').length, row: r(row), viewScroll: view.scrollWidth, viewClient: view.clientWidth, fs: parseFloat(getComputedStyle(document.documentElement).fontSize),
+                search: search && r(search), visibleSearches: [...document.querySelectorAll('input[type=search]')].filter(e => e.getClientRects().length).map(r), pills: pills && r(pills), filt: filt && r(filt), robot: document.querySelectorAll('#group-table-view .agent-copy').length, row: r(row), viewScroll: view.scrollWidth, viewClient: view.clientWidth, fs: parseFloat(getComputedStyle(document.documentElement).fontSize),
                 outside: [...row.querySelectorAll('.inbox-folder-head, .page-header-actions, .list-bar-search-wrap, .team-tb-pills, .list-bar-toggle, .list-bar-more')].filter(e => e.getClientRects().length && (e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().left < -1)).map(e => e.className) }; })()`);
         const modes = [['1440 px dark', 1440, 900, false, 'dark', ''], ['1440 px light', 1440, 900, false, 'light', ''], ['390 px dark', 390, 844, true, 'dark', ''], ['390 px light', 390, 844, true, 'light', ''], ['1440 px 200% text', 1440, 900, false, 'dark', '200%'], ['390 px 200% text', 390, 844, true, 'dark', '200%']];
         for (const [label, w, h, mobile, theme, zoom] of modes) {
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile });
             await ev(`document.documentElement.setAttribute('data-theme', ${JSON.stringify(theme)}); document.documentElement.style.fontSize = ${JSON.stringify(zoom)}; true`);
-            await waitFor(`(() => { const r = document.querySelector('#group-table-view .page-header'); return !!r && r.getClientRects().length > 0 && !!r.querySelector('.list-bar-search-wrap')?.getClientRects().length; })()`, `${label}: the header is laid out`, 6000);
+            await waitFor(`(() => { const r = document.querySelector('#group-table-view .page-header'); return !!r && r.getClientRects().length > 0 && !!r.querySelector('.page-header-more > button')?.getClientRects().length && (innerWidth < 768 ? !!document.querySelector('.phone-bar input[type=search]')?.getClientRects().length : !!r.querySelector('.list-bar-search-wrap')?.getClientRects().length); })()`, `${label}: the header is laid out`, 6000);
             const m = await measure();
             const at = label + ': ';
             check(m.moreText === 'More' && m.primText === 'New job', `${at}the header has More and the Primary (${m.moreText}, ${m.primText})`);
@@ -49,7 +49,7 @@ const { coralReady } = require('./helpers/wait');
             check(m.robot === 0, `${at}no robot of its own`);
             check(m.h2font === m.title20, `${at}the title is the page-title size (${m.h2font} vs ${m.title20})`);
             check(m.cnt && m.cntColor !== m.textColor, `${at}the count is grey, not the title's colour`);
-            const phone = w < 768; // the phone's title is in its top bar and its create button is the floating New (phone_bar.js, phone_fab.js): row 1 is More alone, row 2 under it
+            const phone = w < 768; // #24552: one mirrored search, then the visible folder heading, More and Filters; create stays in the floating New.
             if (!phone) {
                 check(Math.abs(m.h2.cy - m.more.cy) <= 4 && Math.abs(m.more.cy - m.prim.cy) <= 4 && m.h2.r <= m.more.l && m.more.r <= m.prim.l, `${at}row 1 reads Title count, then More, then the Primary, on one line: ${JSON.stringify([m.h2, m.more, m.prim])}`);
                 check(m.prim.r >= m.row.r - 2, `${at}the Primary is at the far right (${m.prim.r} of ${m.row.r})`);
@@ -57,7 +57,8 @@ const { coralReady } = require('./helpers/wait');
                 const strip = m.pills.r > m.pills.l; // where the width does not hold the strip (200% text) it is a select in the filter panel, as before (#8700)
                 check((!strip || (m.pills.t < m.search.b && m.pills.l >= m.search.r - 1)) && m.filt.l >= (strip ? m.pills.r : m.search.r) - 1 && m.filt.t < m.search.b, `${at}the filter strip, then the filter icon, follow the search on row 2: ${JSON.stringify([m.search, m.pills, m.filt])}`);
             } else {
-                check(m.more.r >= m.row.r - 2 && m.search.t >= m.more.b - 1, `${at}row 1 is More at the right and row 2 (search) goes under it: ${JSON.stringify([m.more, m.search, m.row])}`);
+                check(m.visibleSearches.length === 1 && m.search.h === 0, `${at}one mirrored search and no duplicate field: ${JSON.stringify(m.visibleSearches)}`);
+                check(m.h2.h > 2 && m.h2.r <= m.more.l && Math.abs(m.h2.cy - m.more.cy) <= 4 && (zoom ? m.filt.t >= m.more.b - 1 : m.more.r <= m.filt.l + 1 && Math.abs(m.more.cy - m.filt.cy) <= 4), `${at}Jobs and More share a row, with Filters inline or wrapped at 200% text: ${JSON.stringify([m.h2, m.more, m.filt])}`);
             }
             check(m.outside.length === 0 && m.viewScroll <= m.viewClient + 1, `${at}nothing is cut or wider than the page (${JSON.stringify(m.outside)}, ${m.viewScroll} of ${m.viewClient})`);
             if (!zoom && w === 1440) check(m.h2.h < 40, `${at}the title does not wrap (${m.h2.h})`);
