@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"context"
 	"errors"
 	"github.com/go-chi/chi/v5"
 	"github.com/subgentic/coral/internal/board"
@@ -39,9 +40,18 @@ func (h *SessionsHandler) SleepStatus(w http.ResponseWriter, r *http.Request) {
 // POST /api/sessions/live/team/{boardName}/sleep
 func (h *SessionsHandler) Sleep(w http.ResponseWriter, r *http.Request) {
 	defer h.kickWS() // the feed shows the change now, not on the next tick
-	boardName := urlParam(r, "boardName")
-	ctx := r.Context()
+	status, out := h.sleepTeam(r.Context(), urlParam(r, "boardName"))
+	if status != http.StatusOK {
+		if _, isErr := out["error"].(string); isErr && status == http.StatusInternalServerError {
+			errInternalServer(w, out["error"].(string))
+			return
+		}
+	}
+	writeJSON(w, status, out)
+}
 
+// sleepTeam is what Sleep does, for a caller that is not a request (an ask's close-out puts its team to sleep). The status is 200, 404 (no session on the board) or 500.
+func (h *SessionsHandler) sleepTeam(ctx context.Context, boardName string) (int, map[string]any) {
 	// Check if any sessions exist on this board
 	allLive, _ := h.ss.GetAllLiveSessions(ctx)
 	var boardSessions []store.LiveSession
@@ -51,8 +61,7 @@ func (h *SessionsHandler) Sleep(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if len(boardSessions) == 0 {
-		writeJSON(w, http.StatusNotFound, map[string]any{"ok": false, "error": "No sessions found on that board"})
-		return
+		return http.StatusNotFound, map[string]any{"ok": false, "error": "No sessions found on that board"}
 	}
 
 	// Update team status to sleeping (if a team exists for this board)
@@ -66,8 +75,7 @@ func (h *SessionsHandler) Sleep(w http.ResponseWriter, r *http.Request) {
 	// Set all board sessions to sleeping
 	affected, err := h.ss.SetBoardSleeping(ctx, boardName, true)
 	if err != nil {
-		errInternalServer(w, err.Error())
-		return
+		return http.StatusInternalServerError, map[string]any{"ok": false, "error": err.Error()}
 	}
 
 	// Pause the message board
@@ -86,13 +94,13 @@ func (h *SessionsHandler) Sleep(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	writeJSON(w, http.StatusOK, map[string]any{
+	return http.StatusOK, map[string]any{
 		"ok":                true,
 		"sleeping":          true,
 		"sessions_affected": affected,
 		"sessions_killed":   killed,
 		"board_paused":      boardPaused,
-	})
+	}
 }
 
 // Wake wakes a sleeping team: relaunches sessions, clears sleeping, unpauses board.
