@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const { quietLaunchNotice, restoreLaunchNotice } = require('./helpers/launch_notice');
-const { coralReady } = require('./helpers/wait');
+const { coralReady, framesJs } = require('./helpers/wait');
 const { removeBoards, removeTeams } = require('./helpers/board_cleanup');
 
 const GREETING = ["Hi, I'm the Orchestrator of your team.", 'How to work with us:\n- Tell me what you want. I split it into tasks for the team.\n- Decisions and finished work wait for you in Needs you.\n- See progress under Goals in the Inbox.', 'I put the Getting started guide in Needs you, under the goal Getting started tutorial.', 'What do you want to work on first?']; // first_team.js FIRST_GREETING (task #24514)
@@ -169,6 +169,12 @@ const GREETING = ["Hi, I'm the Orchestrator of your team.", 'How to work with us
             await shot(`first-team-signin-${w}`);
             await button('Sign in to Claude Code');
             await waitFor(`window.__posts.includes('/api/system/cli-signin?type=claude&terminal=1')`, `${tag}: the sign-in is asked for in a terminal`, 5000);
+            await waitFor(`/Finish signing in in the terminal/.test((${card}).innerText)`, `${tag}: after the click the card says to finish in the terminal (task #24753)`, 5000);
+            // coming back from the terminal (a window focus) checks again: the card still says the sign-in is under way, not "A terminal opens here" (task #24753)
+            await ev(`window.__checks = 0; window.__countFetch = window.fetch; window.fetch = (u, o) => { if (String(u).includes('/api/system/cli-check')) window.__checks++; return window.__countFetch(u, o); }; window.dispatchEvent(new Event('focus')); true`);
+            await waitFor(`window.__checks > 0`, `${tag}: the focus checks again`, 5000); await ev(framesJs(3));
+            check(/Finish signing in in the terminal/.test(await text()) && !/A terminal opens here/.test(await text()), `${tag}: the check on focus keeps the sign-in note: ` + await text());
+            await ev(`window.fetch = window.__countFetch; true`);
             check(await ev(`!window.__launched`), `${tag}: nothing launches before the sign-in is done`);
             await ev(`window.__cli = { claude: 'in' }; true`);
             await waitFor(`!!window.__launched`, `${tag}: signed in, the team launches by itself`, 12000);

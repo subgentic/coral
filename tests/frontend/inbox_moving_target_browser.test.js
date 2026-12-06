@@ -44,7 +44,18 @@ const later=ev=>ev(framesJs(3));
  await mouse.dispatchMouseEvent({type:'mouseReleased',x:120,y:210,button:'left',clickCount:1});
  await later(ev);
  assert.equal(await ev(`window.__opened`),before,`${width}: the same label swapped in but moved more than 4 px is not activated`);
+ // task #24753: a wide primary button shrinks about its centre while pressed (.btn-primary:active scale 0.95): its corner moves 6 px on 240 px, its centre stays; a steady click must still land ("Sign in to Claude Code" lost every click)
  await replace('Open agent');
+ await ev(`(()=>{const b=document.getElementById('moving-card-action');b.className='btn btn-primary';b.style.setProperty('top','180px','important');return true})()`);
+ before=await ev(`window.__opened`);
+ await mouse.dispatchMouseEvent({type:'mousePressed',x:120,y:210,button:'left',clickCount:1});
+ const pressed=await ev(`(()=>{const b=document.getElementById('moving-card-action');return {active:b.matches(':active'),t:getComputedStyle(b).transform,x:b.getBoundingClientRect().x}})()`);
+ await mouse.dispatchMouseEvent({type:'mouseReleased',x:120,y:210,button:'left',clickCount:1});
+ await later(ev);
+ assert.ok(pressed.active&&pressed.t!=='none'&&pressed.x-40>4,`${width}: the press scales the button and moves its corner more than 4 px: ${JSON.stringify(pressed)}`);
+ assert.equal(await ev(`window.__opened`),before+1,`${width}: a steady click on a wide pressed primary button lands: ${JSON.stringify(await ev('window.__pressTrace.slice(-3)'))}`);
+ await replace('Open agent');
+ before=await ev(`window.__opened`);
  await ev(`document.getElementById('moving-card-action').focus();true`);
  await mouse.dispatchKeyEvent({type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13,text:'\r'});
  await mouse.dispatchKeyEvent({type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});

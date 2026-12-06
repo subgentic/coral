@@ -52,7 +52,8 @@ async function refresh(recheck = false) {
     const show = got => { // the first ready provider is shown at once (task #24509): Launch works and "Looking for…" goes while a slower provider still answers
         if (view.kind === 'launching') return;
         const keep = view.kind === 'ready' && view.found.includes(view.type) && got.kind === 'ready' && got.found.includes(view.type) ? view.type : ''; // the choice on screen does not move when another provider answers later
-        view = { ...got, error: view.error };
+        const note = view.kind === 'signin' && got.kind === 'signin' && got.type === view.type ? view.note : undefined; // a sign-in already started keeps saying so when the card checks again (on coming back from its terminal, task #24753)
+        view = { ...got, error: view.error, ...(note ? { note } : {}) };
         if (view.kind === 'ready' && (chosen || keep) && view.found.includes(chosen || keep)) view.type = chosen || keep;
         draw();
     };
