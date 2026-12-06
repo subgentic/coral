@@ -494,6 +494,10 @@ func (s *Store) CloseGoalBy(ctx context.Context, board string, id int64, reason,
 		}
 		return nil, 0, ErrGoalAlreadyClosed
 	}
+	// A goal an ask started (POST /api/intake) is closed out once: the close is marked on its intake row in this transaction, and the close-out worker sends the summary, calls back and puts the team to sleep (#24682).
+	if _, err := tx.ExecContext(ctx, `UPDATE board_intakes SET closed_at = ?, updated_at = ? WHERE board_id = ? AND goal_id = ? AND state = ? AND closed_at = ''`, now, now, board, id, IntakeStarted); err != nil {
+		return nil, 0, err
+	}
 	marks := strings.TrimSuffix(strings.Repeat("?,", len(openTaskStatuses)), ",")
 	args := []any{board, id}
 	for _, st := range openTaskStatuses {

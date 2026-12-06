@@ -538,6 +538,15 @@ func (s *Server) RunCommentHolds(ctx context.Context) {
 	s.sessHandler.RunCommentHolds(ctx)
 }
 
+// RunIntakeCloseout closes out the asks POST /api/intake started once their goal closes: the summary to Needs you, the signed callback, the team's sleep (#24682). It blocks until ctx is done.
+func (s *Server) RunIntakeCloseout(ctx context.Context) {
+	if s.sessHandler == nil || s.boardStore == nil {
+		<-ctx.Done()
+		return
+	}
+	routes.NewIntakeCloseout(s.sessHandler, s.boardStore).Run(ctx)
+}
+
 // AutoWakeAfterRestart wakes the agents that were running when this pty Coral last stopped
 // (#3636); startup calls it once, on pty.
 func (s *Server) AutoWakeAfterRestart(ctx context.Context) {
