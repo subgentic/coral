@@ -22,7 +22,7 @@ const ACTIVITY = { project: TEAM, days: Array.from({ length: 14 }, (_, i) => ({ 
     const failures = [], check = (ok, name, data) => { console.log(`[${ok ? 'PASS' : 'FAIL'}] ${name}${data !== undefined ? ' ' + JSON.stringify(data) : ''}`); if (!ok) failures.push(name); };
     const shot = shotFactory(Page, 'analytics-messages');
     const card = title => `[...document.querySelectorAll('#cost-comm .atab-card')].find(c => c.querySelector('.atab-h')?.textContent.trim().startsWith(${JSON.stringify(title)}))`;
-    const rowsOf = title => ev(`(() => { const c = ${card(title)}; if (!c) return -1; return title === 'Who talks to whom' ? c.querySelectorAll('.atab-mx-r').length : c.querySelectorAll('tbody tr.dt-row').length; })()`);
+    const rowsOf = title => ev(`(() => { const c = ${card(title)}; if (!c) return -1; return c.querySelectorAll(${JSON.stringify(title === 'Who talks to whom' ? '.atab-mx-r' : 'tbody tr.dt-row')}).length; })()`);
     const pagerOf = title => ev(`(() => { const c = ${card(title)}; const p = c && c.querySelector('.atab-pager'); return p ? { say: p.querySelector('[role="status"]').textContent, prev: !!p.querySelector('button[aria-label^="Previous page"]:disabled'), next: !!p.querySelector('button[aria-label^="Next page"]') } : null; })()`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
