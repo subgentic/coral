@@ -684,7 +684,7 @@ func checkTeamRequestFor(body launchTeamRequest) (msg, category string) {
 		if body.WorkingDir == "" {
 			return "board_name, working_dir, and agents required", tracking.FailWorkdirMissing
 		}
-		return "board_name, working_dir, and agents required", tracking.FailInvalidRequest
+		return "board_name, working_dir, and agents required", tracking.FailTeamIncomplete
 	}
 	if err := agent.ValidateAgentType(body.AgentType); err != nil {
 		return err.Error(), tracking.FailAgentTypeInvalid
