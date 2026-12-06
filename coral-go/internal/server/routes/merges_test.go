@@ -332,3 +332,53 @@ func TestMergesIsRefusedToAHubCallerWhoIsNotTheOwner(t *testing.T) {
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&out))
 	assert.Equal(t, "owner_only", out["code"])
 }
+
+// Task #24671: a batch planned for a release groups its waiting and landed-not-tagged changes under it; a tag that holds a change wins, the planned one or another.
+func TestMergesGroupsAPlannedReleaseAndGitWins(t *testing.T) {
+	e := newMergesEnv(t, true)
+	old := mergesCommit(t, e.repo, "a.txt")
+	mergesGit(t, e.repo, "tag", "v2.1.29")
+	tagged := mergesCommit(t, e.repo, "t.txt")
+	mergesGit(t, e.repo, "tag", "v2.1.31")
+	landed := mergesCommit(t, e.repo, "b.txt")
+	mergesGit(t, e.repo, "checkout", "-q", "-b", "side")
+	waiting := mergesCommit(t, e.repo, "c.txt")
+	mergesGit(t, e.repo, "checkout", "-q", "main")
+	ids := map[string]int64{
+		"old": e.approve(t, "old", old), "tagged": e.approve(t, "tagged", tagged), "landed": e.approve(t, "landed", landed),
+		"waiting": e.approve(t, "waiting", waiting), "free": e.approve(t, "free", ""),
+	}
+	qid := e.queue(t, "Main", e.repo, "mt")
+	ctx := context.Background()
+	b, err := e.bs.StartMergeBatch(ctx, qid, "Orchestrator", "", "v2.1.32")
+	require.NoError(t, err)
+	assert.Equal(t, "v2.1.32", b.Release)
+	_, err = e.bs.AddToMergeBatch(ctx, qid, b.Number, []int64{ids["old"], ids["tagged"], ids["landed"], ids["waiting"]}, "", "Orchestrator")
+	require.NoError(t, err)
+
+	code, got := e.read(t, "")
+	require.Equal(t, 200, code)
+	by := map[string]mergesRow{}
+	for _, r := range got.Rows {
+		by[r.Title] = r
+	}
+	assert.Equal(t, mergesRelease{State: "released", Version: "v2.1.29"}, by["old"].Release, "another tag holds it: the real one")
+	assert.Equal(t, mergesRelease{State: "released", Version: "v2.1.31"}, by["tagged"].Release, "a tag holds it: git wins over the plan")
+	assert.Equal(t, mergesRelease{State: "planned", Version: "v2.1.32"}, by["landed"].Release, "on the branch, in no tag: planned")
+	assert.Equal(t, mergesRelease{State: "planned", Version: "v2.1.32"}, by["waiting"].Release, "waiting: planned")
+	assert.Equal(t, "unknown", by["free"].Release.State, "no batch, no plan (no commit named: git cannot say)")
+	assert.Equal(t, "v2.1.32", by["landed"].Batch.Release)
+	var order []string
+	for _, g := range got.Groups {
+		order = append(order, g.State+" "+g.Version)
+	}
+	assert.Equal(t, []string{"planned v2.1.32", "released v2.1.31", "released v2.1.29", "unknown "}, order, "the planned release above the tags and above not in a release")
+
+	// clearing the plan puts them back
+	_, err = e.bs.SetMergeBatchRelease(ctx, qid, b.Number, "")
+	require.NoError(t, err)
+	_, got = e.read(t, "")
+	for _, r := range got.Rows {
+		assert.NotEqual(t, "planned", r.Release.State)
+	}
+}

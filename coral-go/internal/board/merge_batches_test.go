@@ -20,11 +20,11 @@ func TestMergeBatchRecord(t *testing.T) {
 	}
 	a, b, c := mk("a"), mk("b"), mk("c")
 
-	b1, err := s.StartMergeBatch(ctx, q.ID, "DevOps", "")
+	b1, err := s.StartMergeBatch(ctx, q.ID, "DevOps", "", "")
 	require.NoError(t, err)
 	assert.Equal(t, 1, b1.Number)
 	assert.Equal(t, "building", b1.State)
-	b2, err := s.StartMergeBatch(ctx, q.ID, "DevOps", "run 7")
+	b2, err := s.StartMergeBatch(ctx, q.ID, "DevOps", "run 7", "")
 	require.NoError(t, err)
 	assert.Equal(t, 2, b2.Number, "numbers count within the queue")
 
@@ -77,7 +77,7 @@ func TestMergeBatchRecord(t *testing.T) {
 	assert.Equal(t, 0, e.Batch)
 	_, err = s.SendBackFromMerge(ctx, q.ID, c, "  ", "DevOps")
 	assert.ErrorIs(t, err, ErrMergeRecordInvalid)
-	nb, err := s.StartMergeBatch(ctx, q.ID, "DevOps", "")
+	nb, err := s.StartMergeBatch(ctx, q.ID, "DevOps", "", "")
 	require.NoError(t, err)
 	_, err = s.AddToMergeBatch(ctx, q.ID, nb.Number, []int64{c}, "", "DevOps")
 	require.NoError(t, err)
@@ -103,6 +103,40 @@ func TestMergeBatchRecord(t *testing.T) {
 
 func TestMergeBatchNeedsAQueue(t *testing.T) {
 	s := testStore(t)
-	_, err := s.StartMergeBatch(context.Background(), 42, "x", "")
+	_, err := s.StartMergeBatch(context.Background(), 42, "x", "", "")
 	assert.ErrorIs(t, err, ErrMergeRecordMissing)
+}
+
+// Task #24671: a batch can carry the release it is planned for; a database from before has none, and the column is added once.
+func TestMergeBatchReleaseIsValidatedStoredAndAddedToAnOlderDatabase(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+	q, err := s.CreateMergeQueue(ctx, MergeQueue{Name: "main", Repo: "/tmp/x", CreatedBy: "Operator"})
+	require.NoError(t, err)
+
+	_, err = s.StartMergeBatch(ctx, q.ID, "lead", "", "next week")
+	assert.ErrorIs(t, err, ErrMergeRecordInvalid)
+	b, err := s.StartMergeBatch(ctx, q.ID, "lead", "", " v2.1.31 ")
+	require.NoError(t, err)
+	assert.Equal(t, "v2.1.31", b.Release)
+	b, err = s.SetMergeBatchRelease(ctx, q.ID, b.Number, "v2.1.32-rc1")
+	require.NoError(t, err)
+	assert.Equal(t, "v2.1.32-rc1", b.Release)
+	_, err = s.SetMergeBatchRelease(ctx, q.ID, b.Number, "2.1.32")
+	assert.ErrorIs(t, err, ErrMergeRecordInvalid, "a version starts with v")
+	b, err = s.SetMergeBatchRelease(ctx, q.ID, b.Number, "")
+	require.NoError(t, err)
+	assert.Equal(t, "", b.Release, "an empty release clears it")
+	_, err = s.SetMergeBatchRelease(ctx, q.ID, 99, "v1.0.0")
+	assert.ErrorIs(t, err, ErrMergeRecordMissing)
+
+	// an older database: the table without the column, one batch in it
+	_, err = s.db.ExecContext(ctx, `ALTER TABLE merge_batches DROP COLUMN release`)
+	require.NoError(t, err)
+	require.NoError(t, s.initMergeBatches(ctx))
+	require.NoError(t, s.initMergeBatches(ctx), "and a second start finds it there")
+	bs, err := s.MergeBatchesOf(ctx, q.ID)
+	require.NoError(t, err)
+	require.Len(t, bs, 1)
+	assert.Equal(t, "", bs[0].Release, "an old batch has no planned release")
 }

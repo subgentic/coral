@@ -208,3 +208,63 @@ func TestLandedAsPatchIdentityKeepsUnknownUnknownAndIsCached(t *testing.T) {
 	assert.Equal(t, Yes, state2)
 	assert.Equal(t, as, as2)
 }
+
+// Task #24671: landed changes flipped to Unknown between two refreshes because a read that ran out of time overwrote the answer it had. A re-ask that times out says what was last known.
+func TestAncestryKeepsTheLastAnswerWhenARereadRunsOutOfTime(t *testing.T) {
+	root := newRepo(t, "main")
+	commit(t, root, "a", "2026-10-20T10:00:00Z", "a.txt")
+	git(t, root, "x", "2026-10-20T11:00:00Z", "tag", "v2.1.10")
+	commit(t, root, "a", "2026-10-21T10:00:00Z", "b.txt")
+	head := gitOut(t, root, "rev-parse", "HEAD")
+	git(t, root, "x", "2026-10-21T00:00:00Z", "checkout", "-q", "-b", "side")
+	commit(t, root, "a", "2026-10-21T12:00:00Z", "c.txt")
+	side := gitOut(t, root, "rev-parse", "HEAD")
+	git(t, root, "x", "2026-10-21T13:00:00Z", "checkout", "-q", "main")
+	now := time.Now()
+	a := Ancestry{now: func() time.Time { return now }}
+	ctx := context.Background()
+	st, _ := a.Landed(ctx, root, "refs/heads/main", side)
+	require.Equal(t, No, st)
+	tag, err := a.ReleaseOf(ctx, root, head)
+	require.NoError(t, err)
+	require.Equal(t, "", tag)
+
+	now = now.Add(time.Hour) // every ttl has passed
+	dead, cancel := context.WithCancel(ctx)
+	cancel()
+	st, _, err = a.LandedAs(dead, root, "refs/heads/main", side)
+	assert.Equal(t, No, st, "out of time: the last answer, not Unknown")
+	assert.NoError(t, err)
+	tag, err = a.ReleaseOf(dead, root, head)
+	assert.NoError(t, err)
+	assert.Equal(t, "", tag)
+
+	// a sha never asked before still comes back Unknown when there is no time
+	st, _, err = a.LandedAs(dead, root, "refs/heads/main", gitOut(t, root, "rev-parse", "v2.1.10"))
+	assert.Equal(t, Unknown, st)
+	assert.Error(t, err)
+}
+
+// Task #24671: the commits after the newest tag are listed once, for every row of a request.
+func TestUnreleasedIsTheCommitsAfterTheNewestTag(t *testing.T) {
+	root := newRepo(t, "main")
+	commit(t, root, "a", "2026-10-20T10:00:00Z", "a.txt")
+	tagged := gitOut(t, root, "rev-parse", "HEAD")
+	git(t, root, "x", "2026-10-20T11:00:00Z", "tag", "v2.1.10")
+	commit(t, root, "a", "2026-10-21T10:00:00Z", "b.txt")
+	waiting := gitOut(t, root, "rev-parse", "HEAD")
+	var a Ancestry
+	set, ok := a.Unreleased(context.Background(), root, "refs/heads/main")
+	require.True(t, ok)
+	assert.True(t, set[waiting])
+	assert.False(t, set[tagged], "a commit a tag holds is not waiting")
+
+	// a newest tag on another line is not the branch's: no list is better than a wrong one
+	git(t, root, "x", "2026-10-22T00:00:00Z", "checkout", "-q", "-b", "hotfix", tagged)
+	commit(t, root, "a", "2026-10-22T10:00:00Z", "h.txt")
+	git(t, root, "x", "2026-10-22T11:00:00Z", "tag", "v2.1.11")
+	git(t, root, "x", "2026-10-22T12:00:00Z", "checkout", "-q", "main")
+	var b Ancestry
+	_, ok = b.Unreleased(context.Background(), root, "refs/heads/main")
+	assert.False(t, ok)
+}

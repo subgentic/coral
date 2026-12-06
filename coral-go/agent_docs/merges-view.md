@@ -29,7 +29,8 @@ Only the Operator, or an Orchestrator, can list, show, create or edit (a queue's
 Git and the review rounds cannot say what order changes go in, which batch a change was tested in, or why one was sent back. The landing agent (DevOps) records that, so the Merges view can show it. A queue holds **batches**: number 1, 2, 3, each with a state (`building`, `testing`, `passed`, `failed`, `landed`), the **tested head** and the CI **run**.
 
 ```
-coral-board merges batch start <queue> [--run REF]            # opens the next batch
+coral-board merges batch start <queue> [--run REF] [--release vX.Y.Z]   # opens the next batch; --release names the release it is planned for
+coral-board merges batch edit <queue> <batch> --release vX.Y.Z   # plan (or change) the release of a batch; --release "" clears it
 coral-board merges batch add <queue> <batch> <task...> [--base SHA]   # tasks in the order they should land; --base is the commit they were submitted on
 coral-board merges batch tested <queue> <batch> --head SHA [--run REF] [--result pass|fail|testing] [--note TEXT]
 coral-board merges batch landed <queue> <batch>               # only a passed batch lands
@@ -37,10 +38,12 @@ coral-board merges send-back <queue> <task> --reason TEXT     # a task leaves th
 coral-board merges order <queue> <task...>                    # these tasks first, in this order
 ```
 
+**Planned release.** `--release v2.1.31` on a batch says which release its changes are for. The Merges view then groups the batch's waiting changes, and its changes that are on the branch but in no tag yet, under `v2.1.31 · planned`, above "Not in a release". Git still decides where a change really is: once a `vX.Y.Z` tag holds it, the change moves to that tag's group (the planned one or another), and a change git cannot place stays Unknown. A plan is not a result, so it can be set or changed on a landed batch too.
+
 A flow: `batch start`, `batch add` the approved tasks, `batch tested --result testing --head <sha> --run <link>` when the run starts, `--result pass` or `fail` when it ends, `batch landed` after the merge. A task that goes red is sent back with `send-back`; adding it to a later batch clears that. Landing itself is never typed: the row's `landed` still comes from git.
 
 Who may write: the Operator, an Orchestrator of a team the queue covers, or an agent the queue lists as a mover (`--movers`) that is on a covered team. Tasks must be on a covered team's board (the Operator may name any). Only an outcome is posted to the teams the queue covers: one line when a batch is recorded as landed and one per send-back (a start or a test result is not).
 
-In `GET /api/merges` each row also has: `place` (1-based place in the queue: ordered tasks first, then oldest approval first; null when sent back), `batch` (`number`, `state`, `tested_head`, `run`, `result`, `note`; null when in none), `base`, `sent_back` (`reason`, `by`, `at`; null otherwise) and `requested_by` (`name` of the task's creator and whether that is the Operator). A batch recorded as landed shows `state: "recorded"` until git confirms every task of it is on the branch; then it reads `landed`. A task that was sent back is listed even though its review round is no longer approved (at most 50 such rows). The queue carries `batches` (the last 50) with their `task_ids`.
+In `GET /api/merges` each row also has: `place` (1-based place in the queue: ordered tasks first, then oldest approval first; null when sent back), `batch` (`number`, `state`, `tested_head`, `run`, `release`, `result`, `note`; null when in none), `release` (`state` is `released`, `planned`, `next`, `none` or `unknown`, and `version`; `planned` is a row of a batch with a `release` that no tag holds yet), `base`, `sent_back` (`reason`, `by`, `at`; null otherwise) and `requested_by` (`name` of the task's creator and whether that is the Operator). A batch recorded as landed shows `state: "recorded"` until git confirms every task of it is on the branch; then it reads `landed`. A task that was sent back is listed even though its review round is no longer approved (at most 50 such rows). The queue carries `batches` (the last 50) with their `task_ids`.
 
 API: `GET /api/merges?queue=<id>` (the view), `GET /api/merges/queues`, `GET|PATCH /api/merges/queues/{id}`, `POST /api/merges/queues`; the record: `POST /api/merges/queues/{id}/batches`, `POST /api/merges/queues/{id}/batches/{n}/tasks`, `PATCH /api/merges/queues/{id}/batches/{n}`, `POST /api/merges/queues/{id}/send-back`, `POST /api/merges/queues/{id}/order`. None of them goes through Coral Hub.

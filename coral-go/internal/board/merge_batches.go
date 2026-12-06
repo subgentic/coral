@@ -22,7 +22,8 @@ type MergeBatch struct {
 	Number     int     `json:"number"` // 1, 2, 3 within the queue
 	State      string  `json:"state"`
 	TestedHead string  `json:"tested_head"`
-	Run        string  `json:"run"` // the CI run id or link
+	Run        string  `json:"run"`     // the CI run id or link
+	Release    string  `json:"release"` // the release the batch is planned for ("v2.1.31"), "" when none is named: git tags still decide where a change really is
 	Note       string  `json:"note"`
 	CreatedBy  string  `json:"created_by"`
 	CreatedAt  string  `json:"created_at"`
@@ -71,11 +72,36 @@ func (s *Store) initMergeBatches(ctx context.Context) error {
 			return err
 		}
 	}
+	// the planned release (#24671): a database from before has none, so the column is added once
+	var have int
+	if err := s.db.GetContext(ctx, &have, `SELECT COUNT(*) FROM pragma_table_info('merge_batches') WHERE name = 'release'`); err != nil {
+		return err
+	}
+	if have == 0 {
+		if _, err := s.db.ExecContext(ctx, `ALTER TABLE merge_batches ADD COLUMN release TEXT NOT NULL DEFAULT ''`); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
+var releaseRE = regexp.MustCompile(`^v[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}(-[A-Za-z0-9.]{1,32})?$`)
+
+// cleanRelease is a planned release as stored: "" or vX.Y.Z with an optional pre-release suffix.
+func cleanRelease(v string) (string, error) {
+	v = strings.TrimSpace(v)
+	if v != "" && !releaseRE.MatchString(v) {
+		return "", invalidRecord("the release is a version like v2.1.31")
+	}
+	return v, nil
+}
+
 // StartMergeBatch opens the next batch of queue queueID.
-func (s *Store) StartMergeBatch(ctx context.Context, queueID int64, who, run string) (*MergeBatch, error) {
+func (s *Store) StartMergeBatch(ctx context.Context, queueID int64, who, run, release string) (*MergeBatch, error) {
+	release, rerr := cleanRelease(release)
+	if rerr != nil {
+		return nil, rerr
+	}
 	run = strings.TrimSpace(run)
 	if !ValidLabel(run, 300) {
 		return nil, invalidRecord("the run must be plain text of at most 300 characters")
@@ -87,8 +113,8 @@ func (s *Store) StartMergeBatch(ctx context.Context, queueID int64, who, run str
 	}
 	now := nowUTC()
 	// one statement picks the number, so two batches started at once cannot share it
-	res, err := s.db.ExecContext(ctx, `INSERT INTO merge_batches (queue_id, number, state, run_ref, created_by, created_at, updated_at)
-		SELECT ?, COALESCE(MAX(number), 0) + 1, 'building', ?, ?, ?, ? FROM merge_batches WHERE queue_id = ?`, queueID, run, who, now, now, queueID)
+	res, err := s.db.ExecContext(ctx, `INSERT INTO merge_batches (queue_id, number, state, run_ref, release, created_by, created_at, updated_at)
+		SELECT ?, COALESCE(MAX(number), 0) + 1, 'building', ?, ?, ?, ?, ? FROM merge_batches WHERE queue_id = ?`, queueID, run, release, who, now, now, queueID)
 	if err != nil {
 		return nil, err
 	}
@@ -110,14 +136,14 @@ func (s *Store) MergeBatchesOf(ctx context.Context, queueID int64) ([]MergeBatch
 }
 
 func (s *Store) mergeBatches(ctx context.Context, where string, args ...any) ([]MergeBatch, error) {
-	rows, err := s.reader().QueryxContext(ctx, `SELECT id, queue_id, number, state, tested_head, run_ref, note, created_by, created_at, updated_at FROM merge_batches `+where+` ORDER BY queue_id, number`, args...)
+	rows, err := s.reader().QueryxContext(ctx, `SELECT id, queue_id, number, state, tested_head, run_ref, release, note, created_by, created_at, updated_at FROM merge_batches `+where+` ORDER BY queue_id, number`, args...)
 	if err != nil {
 		return nil, err
 	}
 	out := []MergeBatch{}
 	for rows.Next() {
 		var b MergeBatch
-		if err := rows.Scan(&b.ID, &b.QueueID, &b.Number, &b.State, &b.TestedHead, &b.Run, &b.Note, &b.CreatedBy, &b.CreatedAt, &b.UpdatedAt); err != nil {
+		if err := rows.Scan(&b.ID, &b.QueueID, &b.Number, &b.State, &b.TestedHead, &b.Run, &b.Release, &b.Note, &b.CreatedBy, &b.CreatedAt, &b.UpdatedAt); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -272,6 +298,22 @@ func (s *Store) SetMergeBatchResult(ctx context.Context, queueID int64, number i
 		return nil, invalidRecord("a tested batch needs the head that was tested")
 	}
 	if _, err := s.db.ExecContext(ctx, `UPDATE merge_batches SET state=?, tested_head=?, run_ref=?, note=?, updated_at=? WHERE id=?`, b.State, b.TestedHead, b.Run, b.Note, nowUTC(), b.ID); err != nil {
+		return nil, err
+	}
+	return s.batchByID(ctx, b.ID)
+}
+
+// SetMergeBatchRelease names the release batch number is planned for ("" clears it). It is a plan, not a result, so a landed batch may still be given one: the change is on the branch and waits for its tag.
+func (s *Store) SetMergeBatchRelease(ctx context.Context, queueID int64, number int, release string) (*MergeBatch, error) {
+	release, err := cleanRelease(release)
+	if err != nil {
+		return nil, err
+	}
+	b, err := s.batchOf(ctx, queueID, number)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := s.db.ExecContext(ctx, `UPDATE merge_batches SET release=?, updated_at=? WHERE id=?`, release, nowUTC(), b.ID); err != nil {
 		return nil, err
 	}
 	return s.batchByID(ctx, b.ID)

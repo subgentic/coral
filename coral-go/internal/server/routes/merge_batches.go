@@ -105,20 +105,21 @@ func batchNumber(w http.ResponseWriter, r *http.Request) (int, bool) {
 	return n, true
 }
 
-// StartBatch answers POST /api/merges/queues/{id}/batches {run}.
+// StartBatch answers POST /api/merges/queues/{id}/batches {run, release}.
 func (h *MergesHandler) StartBatch(w http.ResponseWriter, r *http.Request) {
 	rc, ok := h.writer(w, r)
 	if !ok {
 		return
 	}
 	var b struct {
-		Run string `json:"run"`
+		Run     string `json:"run"`
+		Release string `json:"release"`
 	}
 	if err := decodeJSONMax(w, r, &b, 4096); err != nil {
 		errBadRequest(w, "invalid JSON")
 		return
 	}
-	out, err := h.bs.StartMergeBatch(r.Context(), rc.q.ID, rc.who, b.Run)
+	out, err := h.bs.StartMergeBatch(r.Context(), rc.q.ID, rc.who, b.Run, b.Release)
 	if err != nil {
 		h.recordFailure(w, err)
 		return
@@ -156,7 +157,7 @@ func (h *MergesHandler) AddToBatch(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-// EditBatch answers PATCH /api/merges/queues/{id}/batches/{n} {head, run, result, note, landed}.
+// EditBatch answers PATCH /api/merges/queues/{id}/batches/{n} {head, run, result, note, landed, release}.
 func (h *MergesHandler) EditBatch(w http.ResponseWriter, r *http.Request) {
 	rc, ok := h.writer(w, r)
 	if !ok {
@@ -167,11 +168,12 @@ func (h *MergesHandler) EditBatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var b struct {
-		Head   *string `json:"head"`
-		Run    *string `json:"run"`
-		Result *string `json:"result"`
-		Note   *string `json:"note"`
-		Landed bool    `json:"landed"`
+		Head    *string `json:"head"`
+		Run     *string `json:"run"`
+		Result  *string `json:"result"`
+		Note    *string `json:"note"`
+		Landed  bool    `json:"landed"`
+		Release *string `json:"release"` // the release the batch is planned for; "" clears it
 	}
 	if err := decodeJSONMax(w, r, &b, 8192); err != nil {
 		errBadRequest(w, "invalid JSON")
@@ -185,8 +187,11 @@ func (h *MergesHandler) EditBatch(w http.ResponseWriter, r *http.Request) {
 	if err == nil && b.Landed {
 		out, err = h.bs.MarkMergeBatchLanded(r.Context(), rc.q.ID, n)
 	}
+	if err == nil && b.Release != nil {
+		out, err = h.bs.SetMergeBatchRelease(r.Context(), rc.q.ID, n, *b.Release)
+	}
 	if err == nil && out == nil {
-		err = errors.Join(board.ErrMergeRecordInvalid, errors.New("send head, run, result, note or landed"))
+		err = errors.Join(board.ErrMergeRecordInvalid, errors.New("send head, run, result, note, landed or release"))
 	}
 	if err != nil {
 		h.recordFailure(w, err)
