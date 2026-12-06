@@ -34,7 +34,7 @@ function watch(p) { // a list drawn or redrawn after its bar (a poll, Group by, 
 }
 
 // A bar is put on the page after its draw returns, at once or after its view's first read (Files): watch its pane, and draw the button, once it is there.
-const attach = (b, tries = 0) => { watch(pane()); if (b.isConnected) sync(b); else if (tries < 40) setTimeout(() => attach(b, tries + 1), tries ? 50 : 0); };
+const attach = (b, tries = 0, placed = false) => { watch(pane()); if (b.isConnected) { if (!placed) sync(b); } else if (tries < 40) setTimeout(() => attach(b, tries + 1), tries ? 50 : 0); }; // placed: the caller has just placed it (each placing reads the layout: twice per draw was a slow Dismiss, task #24771)
 
 /** Put the one button on an Inbox folder's bar (`node`, its .inbox-folder-toolbar); kept across draws. */
 export function mountFoldAll(node) {
@@ -48,6 +48,6 @@ export function mountFoldAll(node) {
         b._isOpen = isOpen; b._bar = node; node._foldAll = b; b.classList.add('inbox-fold-all'); buttons.add(b);
         (node.querySelector('.list-bar-search-row') || node).append(b);
     }
-    sync(b); attach(b);
+    sync(b); attach(b, 0, b.isConnected);
     return b;
 }
