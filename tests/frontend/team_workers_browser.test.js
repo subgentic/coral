@@ -36,6 +36,10 @@ const BASE = require('./test_base').BASE;
         await waitFor(`!!document.querySelector('#wk-host .workers-card')`, 'the workers panel', 15000);
         await settle(250);
     };
+    // what the From chip of the Dev row prints over: any element of the row with text of its own that shares pixels with the chip (task #24722)
+    const overOf = () => ev(`(() => { const tr = document.querySelector('#wk-host [data-row-key="Dev"]'); const chip = tr?.querySelector('.team-agent-from'); if (!chip) return ['no chip']; const c = chip.getBoundingClientRect(); const out = [];
+                for (const e of tr.querySelectorAll('*')) { if (e === chip || chip.contains(e) || e.contains(chip) || e.closest('.team-agent-from') || ![...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) continue; const r = e.getBoundingClientRect(); if (!r.width || !r.height) continue; if (r.left < c.right - 0.5 && r.right > c.left + 0.5 && r.top < c.bottom - 0.5 && r.bottom > c.top + 0.5) out.push((e.className || e.tagName) + ':' + (e.textContent || '').trim().slice(0, 20)); }
+                return out; })()`);
     const rows = () => ev(`Array.from(document.querySelectorAll('#wk-host .workers-card tbody tr')).map(tr => ({ name: tr.querySelector('.workers-name')?.textContent, sub: tr.querySelector('.dt-subtitle')?.textContent, text: tr.textContent }))`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/row_preference').COMPACT }); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); // the row height is pinned in Compact, one line as task #24504 did for the other table suites; Normal (the default since the native row modes, 950679cc6e) stacks a row
@@ -102,6 +106,9 @@ const BASE = require('./test_base').BASE;
             await ev(`document.getElementById('confirm-modal-yes').click(); true`);
             await waitFor(`!Array.from(document.querySelectorAll('#wk-host .workers-card tbody tr')).some(tr => tr.querySelector('.workers-name')?.textContent === 'Reviewer')`, 'Reviewer gone', 15000);
             check(`${theme}: an agent a worker started carries a From chip on its row`, (await ev(`document.querySelector('#wk-host [data-row-key="Dev"] .team-agent-from')?.textContent`)) === 'From "Worker"', await ev(`Array.from(document.querySelectorAll('#wk-host .ir-row[data-row-key]')).map(t => t.dataset.rowKey).join(',')`));
+            // the From chip never prints over the agent's name, role or anything else in its row, in Compact or Normal (task #24722)
+            const over = await overOf();
+            check(`${theme}: the From chip prints over nothing in its row (1280 px)`, over.length === 0, JSON.stringify(over));
             check(`${theme}: Remove from this team asked and took it off`, !(await mine()).some(w => w.name === 'Reviewer'));
 
             // a phone
@@ -109,6 +116,9 @@ const BASE = require('./test_base').BASE;
             await open();
             const phone = await ev(`(() => { const p = document.querySelector('#wk-host .workers-card'); return { fits: p.getBoundingClientRect().right <= innerWidth + 1, scroll: document.scrollingElement.scrollWidth <= innerWidth + 1, add: !!p.querySelector('.workers-add') }; })()`);
             check(`${theme}: on a phone the panel fits the screen with Add a worker`, phone.fits && phone.scroll && phone.add, JSON.stringify(phone));
+            await waitFor(`!!document.querySelector('#wk-host [data-row-key="Dev"] .team-agent-from')`, 'the From chip on a phone', 8000);
+            const overPhone = await overOf();
+            check(`${theme}: the From chip prints over nothing in its row (390 px)`, overPhone.length === 0, JSON.stringify(overPhone));
             await ev(`document.getElementById('wk-host')?.remove(); true`);
         }
         const failed = results.filter(r => !r).length;
