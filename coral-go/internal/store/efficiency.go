@@ -274,7 +274,10 @@ func (s *SessionStore) readSessionFacts(ctx context.Context, ids []string) (map[
 		}
 		for _, q := range []string{
 			`SELECT session_id AS id, created_at AS start, agent_type AS provider FROM live_sessions WHERE session_id IN (` + marks + `)`,
-			`SELECT session_id AS id, COALESCE(MIN(NULLIF(session_start_at, '')), '') AS start, MIN(agent_type) AS provider FROM token_usage_all WHERE session_id IN (` + marks + `) GROUP BY session_id`,
+			// the raw and the hourly rows are read apart, each straight from its table (the token_usage_all view copies every wide row of a session into a temporary table first): a session's start and
+			// provider are the least of both, as over the view.
+			`SELECT session_id AS id, COALESCE(MIN(NULLIF(session_start_at, '')), '') AS start, MIN(agent_type) AS provider FROM token_usage WHERE session_id IN (` + marks + `) GROUP BY session_id`,
+			`SELECT session_id AS id, COALESCE(MIN(NULLIF(session_start_at, '')), '') AS start, MIN(agent_type) AS provider FROM token_usage_hourly WHERE session_id IN (` + marks + `) GROUP BY session_id`,
 			`SELECT session_id AS id, COALESCE(first_timestamp, '') AS start, COALESCE(source_type, '') AS provider FROM session_index WHERE session_id IN (` + marks + `)`,
 		} {
 			rows = rows[:0]
