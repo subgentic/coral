@@ -45,6 +45,7 @@ var (
 // allowlistReasons: a script that starts the coral server but legitimately must NOT use the sandbox.
 // The key is the path relative to the repo root; the value is the reason (shown if the entry is stale).
 var allowlistReasons = map[string]string{
+	"tests/latency/analytics/run.sh":                 "an opt-in latency measurement (task #24599): it starts only a dev-tag Coral build on 127.0.0.1 with a fresh CORAL_DATA_DIR, --cloud-url off and telemetry off, launches no agent at all (seeded data, no sessions), so no agent CLI can start",
 	"tests/frontend/installed_tray_guard.test.mjs":   "feeds the installed-Coral guard's functions made-up process lists (#5293, #234); it starts no server and no agent, so there is nothing to sandbox",
 	"tests/release/install_sh_test.sh":               "starts no server: it runs install.sh against a stub tarball whose coral is a one-line script that prints coral-amd64, and only checks that the closing text names `coral --no-browser`, `coral cloud connect` and `--cloud-url` (task #23352); the lint reads those quoted words as a server launch",
 	"tests/release/operator_cli_smoke.sh":            "an env -i smoke of the CLI with no agents; the stub PATH and isolated HOME would defeat its clean-environment purpose",

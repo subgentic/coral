@@ -173,7 +173,7 @@ function browseWindow(panel, typed) {
             if (!e.dataset.dir) continue; // a row with nothing to pick is left alone
             if (home && e.dataset.dir.replace(/[\\/]+$/, '') === home) { e.remove(); continue; }
             const p = e.querySelector('.dir-browser-recent-path'), t = tilde(e.dataset.dir);
-            if (p && p.textContent.replace(/‎/g, '') !== t) p.textContent = t;
+            if (p && p.textContent.replace(/\u200e/g, '') !== t) p.textContent = t;
         }
         const rr = side.querySelector('.dir-browser-recents'); if (rr) rr.hidden = !rr.querySelector('.dir-browser-recent'); // nothing left to offer: no empty RECENT heading
         markCurrent();
