@@ -112,6 +112,14 @@ const (
 	FailOutsideTeam      = "outside_team"       // the folder is outside the team's folders
 	FailAgentTypeInvalid = "agent_type_invalid" // an agent type Coral does not know
 	FailMemberUnnamed    = "member_unnamed"     // a team member with no name: skipped, never launched (#19942)
+	// What was still invalid_request after that, one value each (#24662): the answer to the top launch failure of the 30-day report, which could not say which refusal it was.
+	FailBoardRefused      = "board_refused"      // the board is not found, its name is ambiguous, or an agent may not start agents on it
+	FailNameReserved      = "name_reserved"      // the member name is one Coral keeps for itself (an automation's)
+	FailHubSkipRefused    = "hub_skip_refused"   // through the Hub, an agent that skips permission prompts needs the owner's local switch
+	FailKeepFullRefused   = "keep_full_refused"  // Keep Full access asked by an agent, or for a type that has none
+	FailCapabilityRefused = "capability_refused" // an agent-made launch that asks for more than the caller may grant
+	FailSkillsInvalid     = "skills_invalid"     // a skill id that does not exist
+	FailTeamIncomplete    = "team_incomplete"    // a team request with no board name or no agents
 )
 
 // The error classes (#21453): what an "internal" launch failure was, as one value from a closed list. Chosen from the error's type or fixed words, never sent as the error's text, a path or a name.
@@ -155,7 +163,8 @@ var (
 	kindEnu     = enum(KindAgent, KindTeam)
 	failureEnu  = enum(FailInvalidRequest, FailUnsupportedOption, FailLimitReached, FailWorkdirUnavailable,
 		FailBackendUnavailable, FailProviderMissing, FailProviderUnrunnable, FailSpawnFailed, FailWorktreeFailed, FailInternal, FailHomeFolderAsked,
-		FailDisclosureAsked, FailWorkdirMissing, FailTeamAccessOff, FailNameTaken, FailInvalidModel, FailOutsideTeam, FailAgentTypeInvalid, FailMemberUnnamed)
+		FailDisclosureAsked, FailWorkdirMissing, FailTeamAccessOff, FailNameTaken, FailInvalidModel, FailOutsideTeam, FailAgentTypeInvalid, FailMemberUnnamed,
+		FailBoardRefused, FailNameReserved, FailHubSkipRefused, FailKeepFullRefused, FailCapabilityRefused, FailSkillsInvalid, FailTeamIncomplete)
 	errorClassEnu = enum(ClassSettingsUnreadable, ClassCLIUntrustedMount, ClassCLIWrongBinary, ClassCLIPathInvalid, ClassModelMismatch, ClassLaunchFiles, ClassTerminalStart, ClassEnvEmpty, ClassOther)
 	agentCount    = intRange(0, 64)
 )
