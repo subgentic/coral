@@ -43,7 +43,7 @@ const ACTIVITY = { project: TEAM, days: Array.from({ length: 14 }, (_, i) => ({ 
             await waitFor(`window.innerWidth === ${w} && !!(${card('Across teams')})`, `the tab at ${w}`, 8000);
             await new Promise(r => setTimeout(r, 400)); // sleep-ok: the tab's resize redraw settles
             const at = `${w} ${theme}`;
-            const boxes = await ev(`(() => { const host = document.getElementById('cost-comm'), hw = host.getBoundingClientRect(); return ['Who talks to whom', 'Messages over time', 'Sent and received by agent', 'Across teams'].map(t => { const c = [...host.querySelectorAll('.atab-card')].find(x => x.querySelector('.atab-h')?.textContent.trim().startsWith(t)); const r = c ? c.getBoundingClientRect() : null; return r && { t, top: Math.round(r.top + scrollY), left: Math.round(r.left - hw.left), share: +(r.width / hw.width).toFixed(2) }; }); })()`);
+            const boxes = await ev(`(() => { const host = document.getElementById('cost-comm'); return ['Who talks to whom', 'Messages over time', 'Sent and received by agent', 'Across teams'].map(t => { const c = [...host.querySelectorAll('.atab-card')].find(x => x.querySelector('.atab-h')?.textContent.trim().startsWith(t)); const r = c ? c.getBoundingClientRect() : null, pw = c ? c.parentElement.getBoundingClientRect() : null; return r && { t, top: Math.round(r.top + scrollY), left: Math.round(r.left - pw.left), share: +(r.width / pw.width).toFixed(2), parent: c.parentElement.id || c.parentElement.className }; }); })()`);
             check(boxes.every(b => b && b.share >= 0.97 && b.left <= 2), `${at}: each of the four cards is the tab's full width`, boxes);
             check(boxes.every((b, i) => !i || (b && boxes[i - 1] && b.top > boxes[i - 1].top)), `${at}: stacked in order: Who talks to whom, Messages over time, Sent and received, Across teams`, boxes.map(b => b && b.top));
             for (const t of ['Sent and received by agent', 'Across teams', 'Messages per agent and task', ...(w >= 600 ? ['Who talks to whom'] : [])]) {
@@ -66,7 +66,8 @@ const ACTIVITY = { project: TEAM, days: Array.from({ length: 14 }, (_, i) => ({ 
         await ev(`${card(t)}.querySelector('.atab-pager button[aria-label^="Next page"]').click(); true`);
         const second = await pagerOf(t), text2 = await ev(`${card(t)}.querySelector('tbody').textContent`);
         check(second && /^11–20 of 23$/.test(second.say) && text2 !== first, 'Next page shows rows 11-20 of 23', second);
-        check(await ev(`document.activeElement?.getAttribute('aria-label') || ''`).then(a => a.startsWith('Next page')), 'the keyboard stays on Next page');
+        const act = await ev(`document.activeElement?.getAttribute('aria-label') || document.activeElement?.tagName || ''`);
+        check(act.startsWith('Next page'), 'the keyboard stays on Next page', act);
         await ev(`${card(t)}.querySelector('.atab-pager button[aria-label^="Next page"]').click(); true`);
         check(/^21–23 of 23$/.test((await pagerOf(t)).say) && await rowsOf(t) === 3, 'the last page shows rows 21-23');
         await ev(`${card(t)}.querySelector('.atab-pager button[aria-label^="Previous page"]').click(); ${card(t)}.querySelector('.atab-pager button[aria-label^="Previous page"]').click(); true`);

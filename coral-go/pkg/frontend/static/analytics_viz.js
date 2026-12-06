@@ -251,9 +251,10 @@ export function paged(label, total, render, size = PAGE_ROWS) {
             say.setAttribute('role', 'status');
             const prev = btn('\u2039', 'Previous page', -1, p <= 0), next = btn('\u203a', 'Next page', 1, p >= last);
             bar.append(prev, say, next); parts.push(bar);
-            if (focus) queueMicrotask(() => ((focus === 'Next page' ? next : prev).disabled ? (focus === 'Next page' ? prev : next) : (focus === 'Next page' ? next : prev)).focus()); // the press keeps the keyboard on its button (the other one at the first or last page)
         }
         box.replaceChildren(...parts);
+        const keep = focus && box.querySelector(`.atab-pager button[aria-label^="${focus}"]:not(:disabled)`) || (focus && box.querySelector('.atab-pager button:not(:disabled)'));
+        keep?.focus(); // the press keeps the keyboard on its button (the other one at the first or last page)
     };
     draw();
     return box;
