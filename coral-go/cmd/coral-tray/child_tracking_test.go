@@ -147,14 +147,14 @@ func startChild(t *testing.T, bin, dataDir, sinkURL string, port int, extra ...s
 	}
 }
 
-// askStatus makes the server send a prerequisite_check (GET /api/system/status), signed in with the data folder's API key.
+// askStatus makes the server send a prerequisite_check (GET /api/system/cli-check?type=claude), signed in with the data folder's API key. The child runs the pty backend, whose status poll sends no tmux event since #24657, so it asks for a CLI check, which sends one whether the CLI is found or not.
 func askStatus(t *testing.T, dataDir string, port int) {
 	t.Helper()
 	key, err := os.ReadFile(filepath.Join(dataDir, "api_key"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	req, _ := http.NewRequest(http.MethodGet, "http://127.0.0.1:"+strconv.Itoa(port)+"/api/system/status", nil)
+	req, _ := http.NewRequest(http.MethodGet, "http://127.0.0.1:"+strconv.Itoa(port)+"/api/system/cli-check?type=claude", nil)
 	req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(string(key)))
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -162,7 +162,7 @@ func askStatus(t *testing.T, dataDir string, port int) {
 	}
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("status answered %d", resp.StatusCode)
+		t.Fatalf("cli-check answered %d", resp.StatusCode)
 	}
 }
 
