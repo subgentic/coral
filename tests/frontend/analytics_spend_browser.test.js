@@ -155,6 +155,13 @@ const FIX = { board: TEAM, range_hours: 24, generated_at: '2026-10-25T10:00:00Z'
             assert.equal(await text('#cost-spend .spend-headline'), 'Tokens per commit needs a git folder, and none of this team\'s agents is in one. 3.1M tokens were spent. Start the team in a folder that is a git repository (run git init in it) to see this.');
             await ev(`window.__spend = ${JSON.stringify(FIX)}; true`);
         });
+        await run('a repository lookup that ran out of time says so and to Refresh, never "run git init" (task #24760)', async () => {
+            await ev(`window.__spend = { ...window.__spend, commits: { available: false, reason: "reading the repository took too long; Refresh to try again", window: 0, usual: 0, unattributed: 0 } }; true`);
+            await ev(`(async () => { const m = await import((window.__coralStatic || '/static/') + 'cost_dashboard.js'); await m._refreshCostDashboard({ force: true }); return true; })()`);
+            await waitFor(`/took too long/.test((document.querySelector('#cost-spend .spend-headline') || {}).textContent || '')`, 'the took too long line', 6000);
+            assert.equal(await text('#cost-spend .spend-headline'), 'Commits could not be read: reading the repository took too long; Refresh to try again. 3.1M tokens were spent.');
+            await ev(`window.__spend = ${JSON.stringify(FIX)}; true`);
+        });
         await run('the 7 day range asks range=7d; a 404 says there is no data', async () => {
             await ev(`document.getElementById('cost-time-range').value = 'week'; document.getElementById('cost-time-range').dispatchEvent(new Event('change', { bubbles: true })); true`);
             await waitFor(`window.__spendReq.some(s => /range=7d/.test(s))`, 'a request with range=7d', 6000);
@@ -192,35 +199,44 @@ const FIX = { board: TEAM, range_hours: 24, generated_at: '2026-10-25T10:00:00Z'
             const paths = await ev(`window.__spendPaths`);
             assert.deepEqual([...new Set(paths)], ['/api/remote/box-2/api/board/remote-team/spend'], 'the read goes through the hub to box-2: ' + JSON.stringify(paths));
         });
-        await run('two teams called alpha on two computers are two options in the Team picker, told apart by their computer (#8774)', async () => {
+        await run('two teams called alpha on two computers are two team buttons under "All teams", told apart by their computer (#8774); there is no second Team select, and a button sets the page bar\'s Team (task #24760)', async () => {
             await ev(`(async () => { const st = (await import((window.__coralStatic || '/static/') + 'state.js')).state; st.hub = true; st.servers = [{ id: 'box-2', label: 'Box Two', status: 'online' }];
                 window._coralSetLiveSessions([{ session_id: 'a-l', name: 'a-l', agent_type: 'claude', board_project: 'alpha', display_name: 'Local Dev', working_directory: '/tmp/x' }, { session_id: 'a-r', name: 'a-r', agent_type: 'claude', server: 'box-2', board_project: 'alpha', display_name: 'Remote Dev', working_directory: '/tmp/x' }]);
                 const m = await import((window.__coralStatic || '/static/') + 'cost_dashboard.js'); await m._refreshCostDashboard({ force: true }); return true; })()`);
-            await waitFor(`document.querySelectorAll('#cost-spend select option').length >= 2`, 'the picker with two teams', 8000);
-            const opts = await ev(`[...document.querySelectorAll('#cost-spend select option')].map(o => [o.value, o.textContent])`);
+            assert.equal(await ev(`document.getElementById('cost-team').value`), '', 'the page bar says All teams');
+            await waitFor(`document.querySelectorAll('#cost-spend .spend-pick-btn').length >= 2`, 'the team buttons', 8000);
+            const opts = await ev(`[...document.querySelectorAll('#cost-spend .spend-pick-btn')].map(b => b.textContent)`);
             assert.equal(opts.length, 2, JSON.stringify(opts));
-            assert.notEqual(opts[0][1], opts[1][1], 'the two labels differ: ' + JSON.stringify(opts));
-            assert.ok(opts.some(([v, t]) => v === 'alpha' && /This computer/.test(t)) && opts.some(([v, t]) => v === '@box-2/alpha' && /Box Two/.test(t)), JSON.stringify(opts));
-            // the shots: the picker as a list (a native select's popup is not in a screenshot), at 1280 and at 390
-            await ev(`(() => { const s = document.querySelector('#cost-spend select'); s.size = s.options.length + 1; s.scrollIntoView({ block: 'center' }); return true; })()`);
+            assert.notEqual(opts[0], opts[1], 'the two labels differ: ' + JSON.stringify(opts));
+            assert.ok(opts.some(t => /This computer/.test(t)) && opts.some(t => /Box Two/.test(t)), JSON.stringify(opts));
+            assert.match(await text('#cost-spend .spend-pick-wrap'), /counted per team/);
+            assert.equal(await ev(`[...document.querySelectorAll('#cost-spend select')].filter(s => s.getClientRects().length).length`), 0, 'no Team select in the card: the page bar\'s is the one');
+            await ev(`document.querySelector('#cost-spend .spend-pick').scrollIntoView({ block: 'center' }); true`);
             await shot('team-picker-1280');
             await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
-            await ev(`(() => { const s = document.querySelector('#cost-spend select'); s.scrollIntoView({ block: 'center' }); return true; })()`);
+            await ev(`document.querySelector('#cost-spend .spend-pick').scrollIntoView({ block: 'center' }); true`);
+            const tall = await ev(`[...document.querySelectorAll('#cost-spend .spend-pick-btn')].map(b => Math.round(b.getBoundingClientRect().height))`);
+            assert.ok(tall.every(h => h >= 44), 'a phone\'s team buttons are 44 px tall: ' + JSON.stringify(tall));
             await shot('team-picker-390');
-            await ev(`document.querySelector('#cost-spend select').size = 0; true`);
             await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+            await ev(`window.__spendPaths = []; [...document.querySelectorAll('#cost-spend .spend-pick-btn')].find(b => /Box Two/.test(b.textContent)).click(); true`);
+            await waitFor(`document.getElementById('cost-team').value === '@box-2/alpha'`, 'the page bar\'s Team is the team picked', 6000);
+            await waitFor(`window.__spendPaths.includes('/api/remote/box-2/api/board/alpha/spend')`, 'the picked team\'s spend is read', 8000);
+            await waitFor(`!document.querySelector('#cost-spend .spend-pick-btn')`, 'the card shows the team, not the buttons', 6000);
+            await ev(`(() => { const s = document.getElementById('cost-team'); s.value = ''; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`); // back to All teams
         });
-        await run('every team with a board is in the Team picker, with no agent running (#8811): this computer\'s and each online computer\'s, by their computer, and the spend is read for the one chosen', async () => {
+        await run('every team with a board is a team button under "All teams", with no agent running (#8811): this computer\'s and each online computer\'s, by their computer, and the spend is read for the one chosen', async () => {
             await ev(`(async () => { const S = window.__coralStatic || '/static/'; const st = (await import(S + 'state.js')).state; st.hub = true; st.servers = [{ id: 'box-3', label: 'Box Three', status: 'online' }];
                 window._coralSetLiveSessions([]); window.__spendPaths = [];
                 const R = window.fetch; window.fetch = (u, o = {}) => { const url = new URL(String(u), location.origin), p = url.pathname.replace(/^\\/api\\/remote\\/box-3/, '');
                     if (p === '/api/board/projects') return Promise.resolve(new Response(JSON.stringify(url.pathname.startsWith('/api/remote/box-3/') ? [{ board_id: 'b-deep000001', board_label: 'Deep team' }] : [{ board_id: 'quiet-team', board_label: 'quiet-team' }]), { status: 200, headers: { 'Content-Type': 'application/json' } }));
                     return R(u, o); };
                 const m = await import(S + 'cost_dashboard.js'); await m._refreshCostDashboard({ force: true }); return true; })()`);
-            await waitFor(`document.querySelectorAll('#cost-spend select option').length >= 2`, 'the picker with the boards\' teams', 8000);
-            const opts = await ev(`[...document.querySelectorAll('#cost-spend select option')].map(o => [o.value, o.textContent])`);
-            assert.ok(opts.some(([v, t]) => v === 'quiet-team' && /quiet-team · This computer/.test(t)) && opts.some(([v, t]) => v === '@box-3/b-deep000001' && /Deep team · Box Three/.test(t)), JSON.stringify(opts));
-            await ev(`(() => { const s = document.querySelector('#cost-spend select'); s.value = '@box-3/b-deep000001'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+            await waitFor(`[...document.querySelectorAll('#cost-spend .spend-pick-btn')].some(b => /Deep team/.test(b.textContent))`, 'the buttons with the boards\' teams', 8000);
+            const opts = await ev(`[...document.querySelectorAll('#cost-spend .spend-pick-btn')].map(b => b.textContent)`);
+            assert.ok(opts.some(t => /quiet-team · This computer/.test(t)) && opts.some(t => /Deep team · Box Three/.test(t)), JSON.stringify(opts));
+            await ev(`[...document.querySelectorAll('#cost-spend .spend-pick-btn')].find(b => /Deep team/.test(b.textContent)).click(); true`);
+            await waitFor(`document.getElementById('cost-team').value === '@box-3/b-deep000001'`, 'the page bar\'s Team is the team picked', 6000);
             await waitFor(`window.__spendPaths.some(p => p === '/api/remote/box-3/api/board/b-deep000001/spend')`, 'the spend read for the remote team with no agent', 8000);
         });
     } finally { await client.close(); }
