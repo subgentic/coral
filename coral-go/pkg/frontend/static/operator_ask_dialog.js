@@ -9,6 +9,7 @@ import { whenText } from './when_text.js';
 import { loadStyles } from './lazy_styles.js';
 import { showToast } from './notifications.js';
 import { importOnce } from './import_once.js';
+import { readAccount } from './account_info.js';
 import { askWhole, listsOf, withoutOperator, askSubjects, fromAnotherComputer, buttonsOffered, noteButtonsOwnerOnly, yesNoButtons, buttonWords, claimButton, settleButton, wakeMember, refreshOperatorAsks, operatorAsks, askKey, replyToAsk as replyOnBoard, closeAnsweredDuplicates, forgetAsk, questionContextNote } from './operator_asks.js';
 const replyToAsk = (a, text) => a.kind === 'agent' ? importOnce('./agent_ask_answer.js').then(m => m.answerAgentAsk(a, text)) : replyOnBoard(a, text); // a single agent's question (#18106) is answered in its conversation, not on a board
 /** The dialog names the asker and team; the complete question is shown once in its body (#12722). */
@@ -34,9 +35,11 @@ export async function openAskDialog(a, onDone, runners = {}) {
     // moved the agent link away from a person's click (#20864). Failed optional loads
     // still allow a text reply, and a later open retries through importOnce.
     // The helpers that link "#8" and a file name in the question load here too: the words are plain text until they run, and a slow load showed the question with #8 not yet a button (#20872).
+    // Agent-image uploads already route through the Hub. Board images require its explicit capability.
+    const imagesAllowed = !missingCloudSource && (a.kind === 'agent' || !fromAnotherComputer(a) || (isCloud() && (await readAccount())?.ask_images === true));
     const [agentLinks, imageModules] = await Promise.all([
         importOnce('./agent_link.js').catch(() => null),
-        !missingCloudSource && !fromAnotherComputer(a)
+        imagesAllowed
             ? Promise.all([importOnce('./artifact_comment_images.js'), importOnce('./artifact_comments_api.js'), a.kind === 'agent' ? importOnce('./agent_ask_answer.js') : null]).catch(() => null)
             : null,
         !fromAnotherComputer(a) ? importOnce('./message_refs.js').catch(() => null) : null,
