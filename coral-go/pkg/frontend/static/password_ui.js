@@ -151,7 +151,7 @@ export function showSetPasswordModal({ required = false } = {}) {
     const onVisible = () => { if (document.visibilityState === 'visible') recheck(); };
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('focus', recheck);
-    recheckTimer = pollEvery(recheck, 15000); // every 15 s, not 5: the prompt left open is idle time too (task #24605); a look at the page asks at once (above)
+    recheckTimer = pollEvery(recheck, 5000);
     const close = () => {
         document.removeEventListener('keydown', onKey, true);
         document.removeEventListener('visibilitychange', onVisible);

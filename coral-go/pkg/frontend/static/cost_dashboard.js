@@ -253,10 +253,11 @@ export async function showCostDashboard() {
 // when its totals moved (a new turn, a new request). Nothing moved: the next look waits twice as long, 15 s, 30 s, then every 60 s; a change brings it back to 15 s. The whole page
 // is read again at least every 5 minutes regardless (limit waits, waste, a task's state, Today rolling over). A hidden tab or an overloaded Coral asks nothing; on coming back the
 // page looks at once. A person's own action (the period, the team, Refresh) reads everything at once, as before.
-// Totals that keep moving (agents at work, or a rolling range losing its oldest hour) read the whole page at most every 2 minutes: the check that saw the move
-// waits for that read rather than asking again, so a busy Coral makes about 14 requests in 2 minutes here, not 52 a minute (FD6's seeded measure). Coming back to the tab reads at once.
+// Totals that keep moving (agents at work, or a rolling range losing its oldest hour) read the whole page at most every 2 minutes. Meanwhile the 15 s check's own answer
+// draws the headline figures (Total cost, Requests, the token cards: "Live", #10740), so a busy Coral makes about 21 requests in 2 minutes here, not 52 a minute
+// (FD6's seeded measure). Coming back to the tab reads it all at once.
 const TICK_MS = 15000, MAX_TICK_MS = 60000, FULL_EVERY_MS = 300000, MOVED_EVERY_MS = 120000;
-let _costPolling = false, _tickMs = TICK_MS, _lastFullRead = 0, _lastTotals = null, _moved = false, _back = false;
+let _costPolling = false, _tickMs = TICK_MS, _lastFullRead = 0, _lastTotals = null, _moved = false, _back = false, _seenTotals = null;
 function _schedule(ms) { clearTimeout(_costRefreshTimer); _costRefreshTimer = setTimeout(_tick, ms); }
 async function _tick() {
     _costRefreshTimer = null;
@@ -264,22 +265,34 @@ async function _tick() {
     try {
         if (document.hidden || isPaused('')) return; // asked again when the tab shows (below) or at the next tick
         const back = _back; _back = false;
-        const since = Date.now() - _lastFullRead;
-        if (since >= FULL_EVERY_MS || _moved || await _totalsMoved()) {
-            if (back || since >= MOVED_EVERY_MS) { _moved = false; _tickMs = TICK_MS; await _refreshCostDashboard(); }
-            else { _moved = true; _tickMs = MOVED_EVERY_MS - since; } // moved: the whole page is read when its 2 minutes are up, with no check in between
-        } else _tickMs = Math.min(_tickMs * 2, MAX_TICK_MS);
+        const since = Date.now() - _lastFullRead, due = since >= FULL_EVERY_MS || (_moved && since >= MOVED_EVERY_MS);
+        if (!due && !(await _totalsMoved())) _tickMs = Math.min(_tickMs * 2, MAX_TICK_MS);
+        else if (due || back || since >= MOVED_EVERY_MS || !_seenTotals) { _tickMs = TICK_MS; await _refreshCostDashboard(); } // no answer to draw from: the full read says why
+        else { // moved: draw the figures the check read now; the rest of the page is read when its 2 minutes are up
+            _moved = true; _lastTotals = JSON.stringify(_seenTotals); _paintTotals(_seenTotals); _flashLiveIndicator();
+            _tickMs = Math.min(TICK_MS, MOVED_EVERY_MS - since);
+        }
     } catch (e) { console.error('[cost-dashboard] idle check:', e); } finally { if (_costPolling && !_costRefreshTimer) _schedule(_tickMs); }
+}
+/** The headline figures from a summary's totals: the full read's and the idle check's (task #24605). */
+function _paintTotals(t) {
+    _setText('cost-input-tokens', compactFigure(t.input_tokens || 0));
+    _setText('cost-output-tokens', compactFigure(t.output_tokens || 0));
+    _setText('cost-cache-read', compactFigure(t.cache_read_tokens || 0));
+    _setText('cost-cache-write', compactFigure(t.cache_write_tokens || 0));
+    _setText('cost-total-requests', Number(t.num_requests || 0).toLocaleString('en-US')); // the calls recorded, written 1,695 as the mock does (task #24410): the figure By agent's Requests column adds up to
+    _setText('cost-total-cost', formatCost(t.cost_usd || 0, { zeroAsTwo: true }));
 }
 /** One read: the range's summary. True when its totals differ from the ones the page last drew (or it could not be read: the full read then says why, as before). */
 async function _totalsMoved() {
     if (isCloud() && (noComputerInCloud() || machineInventoryPending())) return true; // the full read knows what to say for these
     const { costRange } = await importOnce('./cost_data.js');
     const w = _win(), sinceParam = w.custom ? `?${P.fromTo(w)}` : costRange(_period(), Date.now()).sinceParam;
+    _seenTotals = null;
     const r = await _readTeam(`/api/token-usage/summary${sinceParam}`, { cache: 'no-store' }).catch(() => null);
     if (!r || !r.ok) return true;
-    const totals = JSON.stringify(((await r.json().catch(() => null)) || {}).totals || null);
-    if (totals !== _lastTotals) return true;
+    const t = ((await r.json().catch(() => null)) || {}).totals || null, totals = JSON.stringify(t);
+    if (totals !== _lastTotals) { _seenTotals = t; return true; }
     _flashLiveIndicator(); // the figures were read and are the same: say when
     return false;
 }
@@ -484,12 +497,7 @@ async function _readCostDashboard({ force = false } = {}) {
             const data = await summaryResp.json();
             const t = data.totals || {};
             _lastTotals = JSON.stringify(data.totals || null); // what the idle check compares against (task #24605)
-            _setText('cost-input-tokens', compactFigure(t.input_tokens || 0));
-            _setText('cost-output-tokens', compactFigure(t.output_tokens || 0));
-            _setText('cost-cache-read', compactFigure(t.cache_read_tokens || 0));
-            _setText('cost-cache-write', compactFigure(t.cache_write_tokens || 0));
-            _setText('cost-total-requests', Number(t.num_requests || 0).toLocaleString('en-US')); // the calls recorded, written 1,695 as the mock does (task #24410): the figure By agent's Requests column adds up to
-            _setText('cost-total-cost', formatCost(t.cost_usd || 0, { zeroAsTwo: true }));
+            _paintTotals(t);
             const none = document.getElementById('cost-counts-note'); // nothing in this range: say what is counted, never a bare 0 (#10521)
             const nothing = !(t.num_requests > 0 || t.cost_usd > 0 || t.input_tokens > 0 || t.output_tokens > 0); // nothing at all: a total of money or tokens beside the note would contradict it
             if (none) { none.textContent = nothing ? COUNTS_NOTE : ''; if (nothing) delete none.dataset.empty; else none.dataset.empty = '1'; none.hidden = !nothing || state.analyticsView !== 'overview'; } // a read that arrives while another view is open leaves the Overview's note hidden (#10988) // data-empty: the view switcher (analytics_views.js) leaves a note with nothing to say hidden, as it un-hid it with the Overview (#10979)
