@@ -142,8 +142,8 @@ function navSpec() {
 function phoneStrips(spec) {
     const { groups, dep } = spec, spend = spec.spend || [], all = spec.sections[0].items[0], here = view === 'resource' ? spec.here : ''; // a Deploys or Spend view marks its own chip, not the last resource's group
     if (!groups) return [VL.build({ id: 'queue-views-page', label: 'Queues', sections: [{ items: spec.sections.flatMap(s => s.items) }], current: spec.current, onPick: pickView, tabs: true })];
-    const heads = groups.map(g => (g.pool ? resItem(g.pool, undefined, { fold: 'shut' }) : otherItem(g, 'shut')));
-    const top = VL.build({ id: 'queue-views-page', label: 'Queues', sections: [{ items: [all, ...heads, ...dep, ...spend] }], current: here ? (here === OTHER ? `group:${OTHER}` : `resource:${here}`) : spec.current, onPick: pickView, tabs: true });
+    const heads = groups.map(g => ({ ...(g.pool ? resItem(g.pool, undefined, { fold: 'shut' }) : otherItem(g, 'shut')), count: undefined })); // a group's chip is its name and chevron, as the mock has it: All resources and the open one fit side by side (who waits is still in its spoken name)
+    const top = VL.build({ id: 'queue-views-page', label: 'Queues', sections: [{ items: [all, ...heads, ...dep, ...spend] }], current: here ? (here === OTHER ? `group:${OTHER}` : `resource:${here}`) : spec.current, onPick: pickView, tabs: true, pinFirst: true }); // All resources stays in view, as the mock has it
     const g = groups.find(x => x.key === here);
     if (!g) return [top];
     const kids = [...(g.pool ? [{ key: `resource:${g.key}`, label: 'Whole pool', words: resourceKind(g.pool) }] : []), ...g.kids.map(r => resItem(r, childKey(r.name, g.key)))];
