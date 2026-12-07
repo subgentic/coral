@@ -60,6 +60,8 @@ const STUB = `(() => { const real = window.fetch.bind(window);
             await tab('queue-spend-tab-records', 'table');
             const recs = await ev(`[...document.querySelectorAll('#queue-spend-panel tbody tr')].map(r => [...r.cells].filter(c => c.getClientRects().length && c.textContent).map(c => c.textContent))`);
             assert.deepEqual(recs.slice(0, 2).map(r => r.find(c => c.startsWith('Paid call'))), ['Paid call: $0.04 for curl api.images.example, by QA Engineer (Web app)', 'Paid call: $0.40 for image API, by Frontend Dev (Web app)'], w + ': each paid call is shown: what for, who, and its team');
+            assert.ok(recs[2].includes('Told Web app at $80.20'), 'a notice on a dollar budget is said in dollars: ' + recs[2]);
+            assert.equal(await ev(`[...document.querySelectorAll('#queue-spend-panel tbody tr td:first-child')].every(c => c.scrollWidth <= c.clientWidth + 1)`), true, w + ': what happened is never cut');
             assert.equal(await ev(`document.documentElement.scrollWidth > innerWidth + 1`), false, w + ': the records fit');
             await ev(framesJs(2));
             await shot(`records-${w}`);

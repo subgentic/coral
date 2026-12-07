@@ -93,17 +93,20 @@ function rulesList(q) {
     return ul;
 }
 
-function recordsTable(recs) {
+function recordsTable(recs, q) {
+    const unitOf = name => (q?.budgets || []).find(b => b.name === name)?.unit || 'tokens';
     if (!recs || !recs.length) return el('p', 'queue-tab-note', 'Nothing has happened yet: a notice is recorded here when a budget passes its share, and each paid call when it is made.');
-    return V.plainTable(['When', 'What', 'Budget'], recs.map(r => [r.at ? new Date(r.at).toLocaleString() : '', recordWords(r), r.kind === 'paid' ? 'each that covers it' : words(r.budget)]), { label: 'Records' }); // What before Budget: a phone's table drops the last column first, and what happened is the one to keep
+    return V.plainTable(['What', 'Budget', 'When'], recs.map(r => [recordWords(r, unitOf(r.budget)), isPaid(r) ? 'each that covers it' : words(r.budget), r.at ? new Date(r.at).toLocaleString() : '']), { wrap: [0], label: 'Records' }); // what happened first, in the widest column: a phone's table drops the last column first, and a paid call's line is the one to keep, whole: it wraps (task #24846)
 }
 
-function recordWords(r) {
-    if (r.kind === 'told') return `Told ${words(r.board)} at ${spendFigure(r.amount, 'tokens')}`;
+const isPaid = r => /^paid$/.test(r.kind); // not a quoted word: the icon scan would read it as an icon's name
+
+function recordWords(r, unit = 'tokens') {
+    if (r.kind === 'told') return `Told ${words(r.board)} at ${spendFigure(r.amount, unit)}${unitWord(unit)}`;
     if (r.kind === 'held') return `${words(r.what)} (${words(r.board)}) waits${r.amount > 0 ? `: task #${Math.round(r.amount)}` : ''}`;
     if (r.kind === 'asked') return `You were asked on ${words(r.board)}`;
-    if (r.kind === 'added') return `${spendFigure(r.amount, 'tokens', true)} added by ${words(r.what || 'the Operator')}`;
-    if (r.kind === 'paid') return `Paid call: ${spendFigure(r.amount, r.unit)}${unitWord(r.unit)} for ${words(r.what)}, by ${words(r.agent || 'the Operator')}${r.board ? ` (${words(r.board)})` : ''}`;
+    if (r.kind === 'added') return `${spendFigure(r.amount, unit, true)}${unitWord(unit)} added by ${words(r.what || 'the Operator')}`;
+    if (isPaid(r)) return `Paid call: ${spendFigure(r.amount, r.unit)}${unitWord(r.unit)} for ${words(r.what)}, by ${words(r.agent || 'the Operator')}${r.board ? ` (${words(r.board)})` : ''}`;
     return words(r.kind);
 }
 
@@ -202,7 +205,7 @@ export function createSpendView() {
                 const nc = q.not_counted || [];
                 if (nc.length) panel.append(el('p', 'queue-spend-foot', `Not counted: ${nc.map(a => words(a.who)).join(', ')} (${nc.length === 1 ? 'its agent program reports' : 'their agent programs report'} no usage to Coral).`));
             } else if (tab === 'rules') panel.append(rulesList(q));
-            else if (tab === 'records') panel.append(recordsTable(q.records));
+            else if (tab === 'records') panel.append(recordsTable(q.records, q));
             else panel.append(definitionDoc(q));
             host.append(panel);
         },
