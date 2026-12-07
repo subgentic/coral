@@ -5,6 +5,7 @@
  *
  *   build({ id, label, sections, current, onPick, drawer, tabs })  -> the element (the column and the select; with `tabs` the nav is a tab list (role=tablist, tab, aria-selected, aria-controls the page's panel `<id>-panel`) for the phone's strip, #11281; with `drawer`, the column and, on a phone, a drawer opened by a button that names the current view, in place of the select: the Inbox's, #9545)
  *   sections: [{ title?, items: [{ key, label, sub?, count?, unread?, total?, words?, alert?, dot?, icon?, soon? }] }]      sub: a quieter second line under the name, left out of the phone's strip      unread: the number is the unread count (its name says "3 unread", its tooltip "N in all" from total)      onPick(key) is not called for a disabled item; a section's title is also the select's group label
+ *   fold: 'open' | 'shut' makes the item a group's head: in the column a chevron before it folds and unfolds the group (onFold(foldKey, open)), Right and Left do the same from the keys, and the item says aria-expanded; in the phone's strip a small chevron after its name. level: 1 is a row inside a group, drawn indented (the Queues' resource groups, task #24956)
  *   update(root, { sections, current })               -> draws the same element again with new counts or another current view; the keyboard stays on the item it was on */
 import { loadStyles } from './lazy_styles.js';
 import { importOnce } from './import_once.js';
@@ -32,6 +33,7 @@ function draw(root, { sections, current }) {
     if (root._tabs) { nav.setAttribute('role', 'tablist'); nav.setAttribute('aria-orientation', 'horizontal'); }
     const held = nav.contains(document.activeElement) ? document.activeElement.dataset.key : null;
     nav.replaceChildren(); select?.replaceChildren();
+    nav.classList.toggle('view-list-has-folds', sections.some(sec => sec.items.some(it => it.fold)));
     for (const sec of sections) {
         if (sec.title) nav.append(el('h2', 'group-head view-list-title', sec.title));
         const group = select ? (sec.title ? document.createElement('optgroup') : select) : null;
@@ -54,8 +56,11 @@ function draw(root, { sections, current }) {
             else if (total != null) b.append(el('span', 'view-list-count', total));
             else if (it.count != null) b.append(el('span', it.alert && (Number(it.count) > 0 || Number.isNaN(Number(it.count))) ? 'view-list-count view-list-alert' : it.unread ? 'view-list-count view-list-new' : 'view-list-count', it.count)); // alert: the one count that is a red pill (Needs you), and only while it is above 0; every other count stays quiet
             if (it.key === current) { b.setAttribute('aria-current', 'true'); b.classList.add('view-list-current', 'list-row-current'); }
+            if (it.level) b.classList.add('view-list-child');
+            let row = b;
+            if (it.fold) { b.dataset.fold = it.fold; b.dataset.foldKey = it.foldKey ?? it.key; if (!root._tabs) { b.setAttribute('aria-expanded', String(it.fold === 'open')); row = el('div', 'view-list-fold-row'); const chev = el('button', 'view-list-fold'); chev.type = 'button'; chev.tabIndex = -1; chev.setAttribute('aria-hidden', 'true'); chev.dataset.foldKey = b.dataset.foldKey; chev.dataset.open = it.fold; row.append(chev, b); } } // the chevron is the pointer's; the keyboard folds with Right and Left on the item itself
             if (root._tabs) { b.setAttribute('role', 'tab'); b.id = `${root.dataset.viewList}-tab-${it.key}`; b.setAttribute('aria-selected', it.key === current ? 'true' : 'false'); b.setAttribute('aria-controls', `${root.dataset.viewList}-panel`); } // the phone's strip is a tab list: the page's content under it is its panel (sidebar_groups.js)
-            nav.append(b);
+            nav.append(row);
             if (it.key === current && trigger) { // the drawer's button: what is open, and how many
                 const chevron = el('span', 'material-icons view-list-trigger-icon', 'expand_more'); chevron.setAttribute('aria-hidden', 'true'); // a chevron after the name (it opens a list), not a hamburger
                 const lead = folderIcon(it.icon); if (lead) lead.classList.add('view-list-trigger-lead'); // the open folder's own icon in front: the button is the list's switcher, not a page title (#9999)
@@ -85,6 +90,7 @@ function wireKeys(nav) {
     nav.addEventListener('keydown', e => {
         const b = e.target instanceof Element && e.target.closest('.view-list-item');
         if (!b || e.altKey || e.ctrlKey || e.metaKey) return;
+        if (b.dataset.fold && nav._onFold && !nav.closest('.view-list')?._tabs && ((e.key === 'ArrowRight' && b.dataset.fold === 'shut') || (e.key === 'ArrowLeft' && b.dataset.fold === 'open'))) { e.preventDefault(); nav._onFold(b.dataset.foldKey, e.key === 'ArrowRight'); return; } // a group's head: Right unfolds it, Left folds it, as in a tree
         const items = [...nav.querySelectorAll('.view-list-item')].filter(x => !x.disabled), i = items.indexOf(b);
         const to = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? Math.min(items.length - 1, i + 1) : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? Math.max(0, i - 1) : e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : -1;
         if (to < 0) return;
@@ -136,7 +142,7 @@ function wireEdge(nav) {
     nav._edge = edge; nav.addEventListener('scroll', edge, { passive: true }); const ro = new ResizeObserver(edge); ro.observe(nav); ro.observe(root);
 }
 
-export function build({ id, label, sections, current, onPick, drawer = false, tabs = false }) {
+export function build({ id, label, sections, current, onPick, onFold, drawer = false, tabs = false }) {
     const root = el('div', drawer ? 'view-list view-list-drawer' : 'view-list'); root.dataset.viewList = id; root._tabs = tabs;
     const nav = el('nav', 'view-list-nav'); nav.setAttribute('aria-label', label);
     const select = drawer ? null : el('select', 'field view-list-select'); if (select) select.setAttribute('aria-label', label);
@@ -144,9 +150,9 @@ export function build({ id, label, sections, current, onPick, drawer = false, ta
     const hint = el('p', 'sr-only', 'Use the arrow keys to move between the views, Home and End for the first and last.'); hint.id = `view-list-hint-${id}`; // the list is one Tab stop: a screen reader says how it moves (#10420)
     nav.setAttribute('aria-describedby', hint.id); root.append(hint);
     const closeDrawer = drawer ? wireDrawer(root, nav) : () => {};
-    wireKeys(nav); if (tabs) wireEdge(nav);
+    nav._onFold = onFold; wireKeys(nav); if (tabs) wireEdge(nav);
     // a picked view hides with the panel: the focus goes back to the button, not to the page's top
-    nav.addEventListener('click', e => { const b = e.target instanceof Element && e.target.closest('.view-list-item'); if (b && !b.disabled) { closeDrawer(); onPick(b.dataset.key); } });
+    nav.addEventListener('click', e => { const f = e.target instanceof Element && e.target.closest('.view-list-fold'); if (f) { onFold?.(f.dataset.foldKey, f.dataset.open !== 'open'); return; } const b = e.target instanceof Element && e.target.closest('.view-list-item'); if (b && !b.disabled) { closeDrawer(); onPick(b.dataset.key); } });
     select?.addEventListener('change', () => onPick(select.value));
     draw(root, { sections, current }); nav._edge?.();
     return root;

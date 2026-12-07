@@ -90,21 +90,71 @@ function shownDeploy() {
 const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 /** What a resource is, in the few words under its name: a pool and how many computers, or its slots. */
 const resourceKind = r => ((r.members || []).length ? `Pool · ${r.members.length === 1 ? '1 computer' : `${r.members.length} computers`}` : plural(r.slots || 0, 'slot'));
-const currentKey = () => (view === 'deploy' ? `deploy:${shownDeploy()}` : `resource:${shownResource()}`);
-/** The sidebar: Resources (each resource of the computer shown) and Deploys (each merge queue). The spec's Spend section comes with its slices. */
+const OTHER = '/other'; // the group of the resources in no pool: a key no resource name can be (names are letters, digits, dot, dash and underscore)
+let resGroup = ''; const folds = new Map(); // the group the open resource was picked from (a computer in two pools is listed under each); a group folded or unfolded by hand: its key and whether it is open
+/** The sidebar's groups (task #24956): each pool with the resources that are its computers, then Other for every resource in no pool; null when no resource is a pool (the list stays flat). */
+function resourceGroups(list) {
+    const pools = list.filter(r => (r.members || []).length);
+    if (!pools.length) return null;
+    const byName = new Map(list.map(r => [r.name, r])), inPool = new Set(pools.flatMap(p => p.members));
+    const kidsOf = p => p.members.map(m => byName.get(m)).filter(r => r && !(r.members || []).length);
+    return [...pools.map(p => ({ key: p.name, pool: p, kids: kidsOf(p) })), { key: OTHER, kids: list.filter(r => !(r.members || []).length && !inPool.has(r.name)) }].filter(g => g.pool || g.kids.length);
+}
+/** The group the shown resource is in: the pool itself, the pool it was picked from, else the first pool that has it, else Other; '' for All resources. */
+function shownGroup(groups, name) {
+    if (!groups || !name) return '';
+    const holds = g => g.key === name || g.kids.some(r => r.name === name);
+    return (groups.find(g => g.key === resGroup && holds(g)) || groups.find(holds))?.key || '';
+}
+const groupOpen = (key, here) => (folds.has(key) ? folds.get(key) : key === here); // the open resource's group is unfolded until folded by hand
+/** A resource's row under a pool says which pool (resource:mini/cdp-pool): the same computer under go-pool is another row. */
+const childKey = (name, group) => `resource:${name}${group && group !== OTHER && group !== name ? `/${group}` : ''}`;
+const currentKey = () => { if (view === 'deploy') return `deploy:${shownDeploy()}`; const name = shownResource(); return childKey(name, shownGroup(resourceGroups(AQ.queueResources()), name)); };
+const waitingIn = rs => rs.reduce((n, r) => n + (r.queue || []).length, 0);
+const resItem = (r, key = `resource:${r.name}`, more = {}) => { const waiting = (r.queue || []).length; return { key, label: r.name, sub: resourceKind(r), icon: (r.members || []).length ? 'device_hub' : 'queue', ...(waiting ? { count: `${waiting} waiting`, words: `${resourceKind(r)}, ${waiting} waiting` } : { words: resourceKind(r) }), ...more }; };
+const otherItem = (g, fold) => { const waiting = waitingIn(g.kids), sub = `${plural(g.kids.length, 'resource')}, in no pool`; return { key: `group:${OTHER}`, label: 'Other', sub, icon: 'folder', fold, foldKey: OTHER, ...(waiting ? { count: `${waiting} waiting`, words: `${sub}, ${waiting} waiting` } : { words: sub }) }; };
+/** The sidebar: Resources (All resources, then each pool folded with its computers under it, then Other; task #24956) and Deploys (each merge queue). The spec's Spend section comes with its slices. */
 function navSpec() {
     const list = AQ.queueResources();
-    const waitingAll = list.reduce((n, r) => n + (r.queue || []).length, 0);
+    const waitingAll = waitingIn(list);
     const all = { key: 'resource:', label: 'All resources', icon: 'view_list', ...(list.length ? { sub: plural(list.length, 'resource') } : {}), ...(waitingAll ? { count: `${waitingAll} waiting`, words: `${plural(list.length, 'resource')}, ${waitingAll} waiting` } : list.length ? { words: plural(list.length, 'resource') } : {}) }; // the Operator's global view first (task #24936)
-    const res = [all, ...list.map(r => { const waiting = (r.queue || []).length; return { key: `resource:${r.name}`, label: r.name, sub: resourceKind(r), icon: (r.members || []).length ? 'device_hub' : 'queue', ...(waiting ? { count: `${waiting} waiting`, words: `${resourceKind(r)}, ${waiting} waiting` } : { words: resourceKind(r) }) }; })];
+    const groups = resourceGroups(list), here = shownGroup(groups, shownResource());
+    const res = [all];
+    if (!groups) res.push(...list.map(r => resItem(r)));
+    else for (const g of groups) {
+        const open = groupOpen(g.key, here), fold = open ? 'open' : 'shut';
+        res.push(g.pool ? resItem(g.pool, undefined, { fold, foldKey: g.key }) : otherItem(g, fold));
+        if (open) res.push(...g.kids.map(r => resItem(r, childKey(r.name, g.key), { level: 1 })));
+    }
     const dep = deploys === null ? [] : deploys.length ? deploys.map(q => { const n = q.id === merges?.queueId() ? merges.pendingCount() : undefined; return { key: `deploy:${q.id}`, label: markHidden(q.name, { strict: true }), sub: '3 stages', icon: 'commit', ...(n ? { count: `${n} waiting`, words: `3 stages, ${n} waiting` } : { words: '3 stages' }) }; })
         : [{ key: 'deploy:', label: 'Merges', icon: 'commit' }]; // no merge queue yet, or the Hub: its view says why
-    return { sections: [{ title: 'Resources', items: res }, ...(dep.length ? [{ title: 'Deploys', items: dep }] : [])], current: currentKey() };
+    return { sections: [{ title: 'Resources', items: res }, ...(dep.length ? [{ title: 'Deploys', items: dep }] : [])], current: currentKey(), rail: [all, ...list.map(r => resItem(r)), ...dep], groups, here, dep };
 }
+/** The phone's strips (task #24956): the groups in the first, and the open group's computers in a second under it ("Whole pool" first). */
+function phoneStrips(spec) {
+    const { groups, here, dep } = spec, all = spec.sections[0].items[0];
+    if (!groups) return [VL.build({ id: 'queue-views-page', label: 'Queues', sections: [{ items: spec.sections.flatMap(s => s.items) }], current: spec.current, onPick: pickView, tabs: true })];
+    const heads = groups.map(g => (g.pool ? resItem(g.pool, undefined, { fold: 'shut' }) : otherItem(g, 'shut')));
+    const top = VL.build({ id: 'queue-views-page', label: 'Queues', sections: [{ items: [all, ...heads, ...dep] }], current: here ? (here === OTHER ? `group:${OTHER}` : `resource:${here}`) : spec.current, onPick: pickView, tabs: true });
+    const g = groups.find(x => x.key === here);
+    if (!g) return [top];
+    const kids = [...(g.pool ? [{ key: `resource:${g.key}`, label: 'Whole pool', words: resourceKind(g.pool) }] : []), ...g.kids.map(r => resItem(r, childKey(r.name, g.key)))];
+    const sub = VL.build({ id: 'queue-views-sub', label: g.pool ? `${g.key}: the pool and its computers` : 'Resources in no pool', sections: [{ items: kids }], current: spec.current, onPick: pickView, tabs: true });
+    sub.classList.add('queue-views-sub');
+    return [top, sub];
+}
+function foldGroup(key, open) { folds.set(key, open); drawNav(); }
 function pickView(key) {
     const [kind, ...rest] = String(key).split(':'), name = rest.join(':');
-    if (kind === 'deploy') { view = 'deploy'; deployId = name; loadMerges(); }
-    else { view = 'resource'; resName = name; resTab = 'slots'; stopMergesClock(); } // another resource opens on its slots and line
+    if (kind === 'group') { // Other: the column folds it; the phone's chip opens its first resource
+        const groups = resourceGroups(AQ.queueResources()), g = groups?.find(x => x.key === name);
+        if (!isPhoneLayout()) { foldGroup(name, !groupOpen(name, shownGroup(groups, shownResource()))); return; }
+        if (!g?.kids.length) return;
+        view = 'resource'; resName = g.kids[0].name; resGroup = name; resTab = 'slots'; stopMergesClock();
+    }
+    else if (kind === 'deploy') { view = 'deploy'; deployId = name; loadMerges(); }
+    else { const [res, group = ''] = name.split('/'); view = 'resource'; resName = res; resGroup = group || res; resTab = 'slots'; stopMergesClock(); } // another resource opens on its slots and line
+    if (view === 'resource') folds.delete(shownGroup(resourceGroups(AQ.queueResources()), shownResource())); // the group of what was picked is unfolded, even if it was folded by hand
     note({ view: 'queue', query: queryNow() });
     drawQueueTab();
 }
@@ -141,8 +191,8 @@ function drawNav() {
     const list = document.getElementById('queue-nav-list'); if (!list) return;
     const spec = navSpec();
     if (sideNav && list.contains(sideNav)) VL.update(sideNav, spec);
-    else { sideNav = VL.build({ id: 'queue-views', label: 'Queues', ...spec, onPick: pickView }); list.replaceChildren(sideNav); }
-    importOnce('./sidebar_folder_rail.js').then(m => m.drawFolderRail('queue', 'Queues', spec.sections.flatMap(s => s.items), spec.current, pickView)).catch(() => {}); // the collapsed rail's icons
+    else { sideNav = VL.build({ id: 'queue-views', label: 'Queues', ...spec, onPick: pickView, onFold: foldGroup }); list.replaceChildren(sideNav); }
+    importOnce('./sidebar_folder_rail.js').then(m => m.drawFolderRail('queue', 'Queues', spec.rail, spec.current.replace(/\/.*$/, ''), pickView)).catch(() => {}); // the collapsed rail's icons
 }
 const scroller = node => { for (let n = node; n; n = n.parentElement) { if (/(auto|scroll)/.test(getComputedStyle(n).overflowY) && n.scrollHeight > n.clientHeight) return n; } return document.scrollingElement || document.documentElement; };
 const emptyState = (line, hint) => { const box = el('div', 'empty-state'); box.setAttribute('role', 'status'); box.append(el('p', 'empty-state-line', line)); if (hint) box.append(el('p', 'empty-state-hint', hint)); return box; };
@@ -170,7 +220,7 @@ export function drawQueueTab() {
     if (search && search.hidden !== noSearch) { search.hidden = noSearch; repaintPhoneBarSearch(); }
     const id = current(); if (id !== AQ.queueMachine()) AQ.setQueueMachine(id);
     const parts = [];
-    if (isPhoneLayout()) { const spec = navSpec(); parts.push(VL.build({ id: 'queue-views-page', label: 'Queues', sections: [{ items: spec.sections.flatMap(s => s.items) }], current: spec.current, onPick: pickView, tabs: true })); } // a phone has no sidebar: the queues are a strip of chips at the top of the page, which names the one open
+    if (isPhoneLayout()) parts.push(...phoneStrips(navSpec())); // a phone has no sidebar: the queues are a strip of chips at the top of the page, which names the one open
     if (view === 'deploy') {
         const title = el('h2', 'queue-tab-title', merges?.viewName() || 'Merges');
         title.append(el('span', 'queue-experimental', 'Experimental'));
@@ -240,7 +290,7 @@ export function drawQueueTab() {
 export function showQueueTab() {
     const p = new URLSearchParams(window.location.search), picked = p.getAll('view'), one = picked.length === 1 ? picked[0] : '';
     if (p.has('deploy') || one === 'merges' || one === 'deploys') { view = 'deploy'; deployId = p.get('deploy') || ''; } // ?view=merges: the old address of the Merges view
-    else { view = 'resource'; resName = p.get('resource') || ''; resTab = one === 'spread' || p.get('tab') === 'spread' ? 'spread' : 'slots'; } // ?view=spread: the old address of Spread across computers, now the first pool's Spread tab
+    else { view = 'resource'; resName = p.get('resource') || ''; resGroup = ''; resTab = one === 'spread' || p.get('tab') === 'spread' ? 'spread' : 'slots'; } // ?view=spread: the old address of Spread across computers, now the first pool's Spread tab
     active = true;
     if (view === 'deploy') loadMerges(); else stopMergesClock();
     readDeploys();
