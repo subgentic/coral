@@ -43,7 +43,7 @@ the first failed check.
    minutes). The epoch run is the fallback, for when GitHub is unavailable or a result needs a second machine:
    `EPOCH_HOST=epoch EPOCH_ROOT=/home/cknorow EPOCH_GO_ONLY=1 tools/epoch-gate.sh vNNN` from a clean worktree (go-only: epoch
    has no node or Chrome). `go-race` runs the race detector on the five high-risk packages per `ci/` push and on every
-   package nightly. A FLAKY suite fails the gate: run it 10 times with no retries on the candidate and on `main`
+   package nightly. A FLAKY suite fails the gate, and so does a pass on a second try of any kind (task #24960): the runner's own retry, and a re-run of a failed part that turns a red suite green (the summary reads every attempt, not only the newest). After each gate run `tools/devops/file-flake-tasks.sh <run-id>` files a `Flake: <suite>` task per such suite, with the commit, the run and the first failure's output (it does not file one twice; `--dry-run` prints what it would). The retry places, all of them: `run_cdp_suites.mjs --retries` (default 1, so cdp-gate and windows-tests each retry a suite once; `--retries 0` in cdp-gate's stripped-build suites), GitHub's "re-run failed jobs" on a cdp-gate part, and `--allow-flaky` (no workflow passes it any more; it remains in the runner for a local run). Go tests have no retry: every workflow runs them with `-count=1` (or `-count=3` for go-shuffle, which fails on any failure). Run it 10 times with no retries on the candidate and on `main`
    (`gh workflow run cdp-gate.yml --ref <ref> -f suites=<name> -f runs=10`); the same failure rate on both is a pre-existing
    flake, overridden and reported.
 
