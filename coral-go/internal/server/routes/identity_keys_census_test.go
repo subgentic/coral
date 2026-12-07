@@ -18,6 +18,7 @@ var identityWords = map[string]bool{"subscriber": true, "session": true, "sender
 // notIdentityFields are decoded fields that look like an identity but do not say who a request is
 // from or for: each with why. A new one needs a line here, or to be added to identityKeys.
 var notIdentityFields = map[string]string{
+	"members":            "a pool's member resources in a queue definition (coral-board queues create/apply, task #24849): resource names such as mac-heavy and mini, never a participant",
 	"hub_owner_links":    "a remote's health answer (#21213): the version of its per-hub owner secrets, a number; never a participant",
 	"acts_as":            "custom health checks (#20176): the member a check speaks as; the route stores the board member's own spelling of it and refuses the Operator and any name that is not a member, so the request's spelling is never kept",
 	"received_from":      "written by the server into the upload record of a file another team sent that this team sent for review (#21811): the sending team's board label, read from our own received row; read back from the data folder, never from a request",

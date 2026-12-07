@@ -8,6 +8,22 @@ A **resource** is a shared thing with a number of **slots**, such as `mac-heavy`
 
 `coral-board queues list [--type resources|deploys] [--json]` and `coral-board queues show <name> [--type ...] [--json]` read the resources and the merge queues (Deploys) in one shape: name, type, description, teams, who may move an item, limits, stages, how many items stand in each stage, and for `show` the items. It changes nothing: each type keeps its own commands (`resource ...`, `merges ...`). `GET /api/queues` and `GET /api/queues/{name}` are the same read; they never go through Coral Hub. A deploys queue's folder is shown to the Operator at this computer only.
 
+**Make a queue from a template or a file (task #24849).** `coral-board queues templates` lists the starting points (computer, pool, test-servers, merges, blank; the others say which later Coral brings them). `coral-board queues create --template test-servers --name test-servers [--set limits.slots=3 ...] [--check]` makes one; `--set` takes a dotted key and a YAML value (`--set repo=/path/to/repo`, `--set members=[mac-heavy, mini]`). `coral-board queues apply -f queue.yaml` creates or changes a queue from its definition and prints what changed; `coral-board queues check -f queue.yaml` says what the file means and what would change, and changes nothing. The file is the shared shape:
+
+```yaml
+queue:
+  name: test-servers
+  type: resources                 # resources | deploys
+  description: A port range and a data folder for one test server.
+  limits: { slots: 4, lease: 30m }
+  where: here
+  handouts:
+    port:   { range: 8450-8489, each: 10 }
+    folder: { template: "/tmp/ts-{slot}" }
+```
+
+A deploys queue names `repo`, `branch` and its `stages` (the first is `approved`; each later one has `reached: { on_branch: main }` or `reached: { in_tag: "v*" }`; `{branch}` is the queue's own branch). A field Coral does not know is refused by its name, and so is one a later slice brings (setup, cleanup, needs, release_branch): a queue is never made from a file Coral half understood. Names are unique across types. Who may: the Operator and an Orchestrator apply, under each type's own rules (an Orchestrator's deploys queue takes its own team's tasks); any agent may `check` a file and post it for its Orchestrator. `GET /api/queues/templates` and `PUT /api/queues/{name}[?check=1]` are the same; they never go through Coral Hub.
+
 ## For an agent
 
 **Read what a resource is for before you pick one** (#17560): `coral-board resource info <name>` prints its description (what it runs, how to reach it, its rules) and its machine now (up or unreachable, load per core, memory and disk free). `resource list` shows the first lines of each, and a claim prints the first three when it grants a slot or gives you a place. A machine that is idle and can run your work (a Go-only box for a Go test) beats a line on a busy one.

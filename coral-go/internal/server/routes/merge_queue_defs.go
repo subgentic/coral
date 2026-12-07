@@ -18,7 +18,7 @@ import (
 // manager is who may create and edit a queue: the Operator, or an agent whose own session is a registered Orchestrator by its launch record, looked up by the verified session, never by a name the agent gave.
 func (h *MergesHandler) manager(w http.ResponseWriter, r *http.Request) (who, team string, ok bool) {
 	actor := callerActor(r)
-	if actor.IsOperator() {
+	if actor.IsOperator() || localOperatorDashboard(r) { // the person at this computer, in their own dashboard (task #24849)
 		return "Operator", "", true
 	}
 	if actor.Kind == ActorToken && actor.Session != "" && h.bs != nil {

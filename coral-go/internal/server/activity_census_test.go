@@ -410,6 +410,7 @@ var activityNotAnInboxAction = map[string]string{
 	"PUT /api/cloud/redact-tokens":                                         "Coral Hub connection and Hub-to-computer calls",
 	"PUT /api/custom-models":                                               "settings",
 	"PUT /api/custom-modes":                                                "settings (its own audit row, custom_modes_log, is the record)",
+	"PUT /api/queues/{name}":                                               "a queue definition (task #24849): New queue and coral-board queues create/apply make or change a resource or a deploys queue through those routes' own rules: not an Inbox action",
 	"PUT /api/resources/{name}":                                            "the shared-resource queue (an agent's claim, or the Resources screen's rename, move and release of a slot): not an Inbox action",
 	"PUT /api/scheduled/jobs/{jobID}":                                      "the Automations tab",
 	"PUT /api/sessions/history/{sessionID}/notes":                          "a chat's own page",

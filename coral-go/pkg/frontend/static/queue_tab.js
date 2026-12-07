@@ -46,7 +46,7 @@ async function readDeploys() {
     deploysAsked = true;
     try {
         const r = await fetch('/api/merges/queues', { cache: 'no-store' });
-        const next = r.ok ? ((await r.json()).queues || []).map(q => ({ id: String(q.id), name: String(q.name || '') })) : [];
+        const next = r.ok ? ((await r.json()).queues || []).map(q => ({ id: String(q.id), name: String(q.name || ''), stages: (q.definition?.stage_list || []).length || 3 })) : []; // a queue with no list of its own has the three of Merges
         if (JSON.stringify(next) !== JSON.stringify(deploys)) { deploys = next; if (active) drawQueueTab(); }
     } catch { if (!deploys) { deploys = []; if (active) drawQueueTab(); } } finally { deploysAsked = false; }
 }
@@ -96,7 +96,7 @@ function navSpec() {
     const list = AQ.queueResources();
     const res = list.length ? list.map(r => { const waiting = (r.queue || []).length; return { key: `resource:${r.name}`, label: r.name, sub: resourceKind(r), icon: (r.members || []).length ? 'device_hub' : 'queue', ...(waiting ? { count: `${waiting} waiting`, words: `${resourceKind(r)}, ${waiting} waiting` } : { words: resourceKind(r) }) }; })
         : [{ key: 'resource:', label: 'Resources', icon: 'queue' }];
-    const dep = deploys === null ? [] : deploys.length ? deploys.map(q => { const n = q.id === merges?.queueId() ? merges.pendingCount() : undefined; return { key: `deploy:${q.id}`, label: markHidden(q.name, { strict: true }), sub: '3 stages', icon: 'commit', ...(n ? { count: `${n} waiting`, words: `3 stages, ${n} waiting` } : { words: '3 stages' }) }; })
+    const dep = deploys === null ? [] : deploys.length ? deploys.map(q => { const n = q.id === merges?.queueId() ? merges.pendingCount() : undefined; const st = `${q.stages || 3} stages`; return { key: `deploy:${q.id}`, label: markHidden(q.name, { strict: true }), sub: st, icon: 'commit', ...(n ? { count: `${n} waiting`, words: `${st}, ${n} waiting` } : { words: st }) }; })
         : [{ key: 'deploy:', label: 'Merges', icon: 'commit' }]; // no merge queue yet, or the Hub: its view says why
     return { sections: [{ title: 'Resources', items: res }, ...(dep.length ? [{ title: 'Deploys', items: dep }] : [])], current: currentKey() };
 }
@@ -136,8 +136,24 @@ function loadMerges() {
     createMergesView().then(m => { merges = m; m.start(() => { if (active && view === 'deploy') drawQueueTab(); else if (active) drawNav(); }, deployId); }).catch(() => { mergesLoading = false; if (view === 'deploy') body()?.replaceChildren(emptyState('Merges could not be loaded.', 'Select another view, then Merges to try again.')); });
 }
 const matches = r => !query || [r.agent, r.resource, r.note, r.project, r.goal_title, r.member, r.task ? `#${r.task}` : '', r.state === 'free' ? 'free' : r.state].join(' ').toLowerCase().includes(query);
+/** New queue (task #24849, the spec's mock 5): the picker, loaded when it is first opened. Not on the Hub: no queue route goes through it. */
+async function newQueue() {
+    const m = await importOnce('./queue_new.js');
+    m.openNewQueue({ onMade: async (type, name) => {
+        if (type === 'resources') { await AQ.refreshQueue(); pickView(`resource:${name}`); return; }
+        await readDeploys(); const q = (deploys || []).find(x => x.name === name); pickView(`deploy:${q ? q.id : ''}`);
+    } });
+}
+function newQueueButton(cls, label) {
+    const b = el('button', cls, label); b.type = 'button'; b.setAttribute('aria-haspopup', 'dialog'); b.title = 'New queue: a computer, a port range or a Deploys stage list, from a template';
+    if (label !== 'New queue') b.setAttribute('aria-label', 'New queue');
+    b.addEventListener('click', newQueue); return b;
+}
 function drawNav() {
     const list = document.getElementById('queue-nav-list'); if (!list) return;
+    if (!isCloud() && !list.previousElementSibling?.classList.contains('queue-nav-head')) { // mock 5: the sidebar's title, Queues, with New queue at its right
+        const head = el('div', 'queue-nav-head'); head.append(el('h2', 'queue-nav-title', 'Queues'), newQueueButton('btn btn-primary btn-small queue-new-btn', 'New queue')); list.before(head);
+    }
     const spec = navSpec();
     if (sideNav && list.contains(sideNav)) VL.update(sideNav, spec);
     else { sideNav = VL.build({ id: 'queue-views', label: 'Queues', ...spec, onPick: pickView }); list.replaceChildren(sideNav); }
@@ -169,7 +185,7 @@ export function drawQueueTab() {
     if (search && search.hidden !== noSearch) { search.hidden = noSearch; repaintPhoneBarSearch(); }
     const id = current(); if (id !== AQ.queueMachine()) AQ.setQueueMachine(id);
     const parts = [];
-    if (isPhoneLayout()) { const spec = navSpec(); parts.push(VL.build({ id: 'queue-views-page', label: 'Queues', sections: [{ items: spec.sections.flatMap(s => s.items) }], current: spec.current, onPick: pickView, tabs: true })); } // a phone has no sidebar: the queues are a strip of chips at the top of the page, which names the one open
+    if (isPhoneLayout()) { const spec = navSpec(); parts.push(VL.build({ id: 'queue-views-page', label: 'Queues', sections: [{ items: spec.sections.flatMap(s => s.items) }], current: spec.current, onPick: pickView, tabs: true })); if (!isCloud()) parts.push(newQueueButton('btn btn-small queue-new-chip', '+ New')); } // ... and + New at the strip's end (mock 5) // a phone has no sidebar: the queues are a strip of chips at the top of the page, which names the one open
     if (view === 'deploy') {
         const title = el('h2', 'queue-tab-title', merges?.viewName() || 'Merges');
         title.append(el('span', 'queue-experimental', 'Experimental'));
