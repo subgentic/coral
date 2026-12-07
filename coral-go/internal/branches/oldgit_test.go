@@ -33,14 +33,8 @@ func TestAnOlderGitThatRefusesZStillListsTheWorktrees(t *testing.T) {
 				return nil, refuse // the old git's "unknown switch z"
 			}
 			sawPlain = true
-			// the old git writes the newline form: a real git's -z output with each NUL turned into a newline
-			out, err := readGit(ctx, dir, append(slices.Clone(args), "-z")...)
-			for i := range out {
-				if out[i] == 0 {
-					out[i] = '\n'
-				}
-			}
-			return out, err
+			// the old git writes the newline form: the plain porcelain a real git gives without -z (a real git older than 2.36, as epoch's 2.34, cannot be asked for -z at all, #25006)
+			return readGit(ctx, dir, args...)
 		}
 		return readGit(ctx, dir, args...)
 	}
