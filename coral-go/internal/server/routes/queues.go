@@ -2,6 +2,7 @@ package routes
 
 import (
 	"net/http"
+	"net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -13,7 +14,7 @@ import (
 // Queues, slice 2 (#24836, spec section 9): one read over the two stores that exist, resources and merges, in the shared shape of the queues spec (section 1): a queue is a list of items that move through
 // stages under limits. It changes nothing and has no store of its own; each type keeps its own code, commands and routes.
 //
-//	GET /api/queues[?type=resources|deploys]   every queue, without its items, each with how many items stand where
+//	GET /api/queues[?type=resources|deploys|spend]   every queue, without its items, each with how many items stand where
 //	GET /api/queues/{name}[?type=...]          one queue with its items. A name is unique across types except that a merge queue and a resource can share one: then ?type= says which
 //
 // Through Coral Hub only the summary list is reachable, and only by the computer owner (#24848). Detail and mutation routes stay closed. A deploys queue's folder (repo) is the Operator's at this computer to read.
@@ -21,6 +22,8 @@ type QueuesHandler struct {
 	R *ResourcesHandler
 	B *board.Store
 	M *MergesHandler // the deploys queues' own create and edit, for apply (task #24849)
+	// Spend reads the spend queues (task #24844); nil leaves them out.
+	Spend *SpendQueuesHandler
 }
 
 // QueueStage is one place an item can be.
@@ -48,14 +51,16 @@ type QueueItem struct {
 // QueueDoc is a queue as one document. The top level is the same for every type (spec section 1).
 type QueueDoc struct {
 	Name        string            `json:"name"`
-	Type        string            `json:"type"` // resources | deploys
+	Type        string            `json:"type"` // resources | deploys | spend
 	Description string            `json:"description,omitempty"`
 	Teams       []string          `json:"teams"`
 	Movers      []string          `json:"movers"`
 	Words       map[string]string `json:"words"`
 	Limits      map[string]any    `json:"limits"`
 	Stages      []QueueStage      `json:"stages"`
-	Done        map[string]string `json:"done"`
+	// Rules are a spend queue's stages as its definition has them: the share of the budget at which each happens (spec section 4).
+	Rules []board.SpendStage `json:"rules,omitempty"`
+	Done  map[string]string  `json:"done"`
 	// Counts say where the items stand: stage key -> how many.
 	Counts map[string]int `json:"counts"`
 	// Source names the route of the type's own store that holds the whole record and changes it.
@@ -210,7 +215,63 @@ func (h *QueuesHandler) deployDoc(r *http.Request, q board.MergeQueue, withItems
 
 func queueTypeParam(r *http.Request) (string, bool) {
 	t := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("type")))
-	return t, t == "" || t == "resources" || t == "deploys"
+	return t, t == "" || t == "resources" || t == "deploys" || t == "spend"
+}
+
+// spendStageWords are the words of the spend stages (spec section 1).
+var spendStageWords = map[string]string{"running": "Running", "told": "Told", "slowed": "Slowed", "waiting": "Waiting", "asked": "Asked"}
+
+// spendDocs are the spend queues in the shared shape: limits.budgets is the definition's, details.meters where each budget stands, and the items are the agents whose work is held.
+func (h *QueuesHandler) spendDocs(r *http.Request, withItems bool) ([]QueueDoc, error) {
+	if h.Spend == nil {
+		return nil, nil
+	}
+	views, err := h.Spend.views(r.Context(), false)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]QueueDoc, 0, len(views))
+	for _, v := range views {
+		out = append(out, spendDoc(v, withItems))
+	}
+	return out, nil
+}
+
+func spendDoc(v SpendQueueView, withItems bool) QueueDoc {
+	stages := make([]QueueStage, 0, len(v.Stages))
+	words := map[string]string{}
+	for k, w := range v.Words {
+		words[k] = w
+	}
+	for _, st := range v.Stages {
+		w := spendStageWords[st.Key]
+		if mine := v.Words["stage."+st.Key]; mine != "" {
+			w = mine
+		}
+		stages = append(stages, QueueStage{Key: st.Key, Word: w})
+	}
+	movers := v.Movers
+	if len(movers) == 0 {
+		movers = []string{"operator", "orchestrator"}
+	}
+	d := QueueDoc{
+		Name: v.Name, Type: "spend", Description: v.Description, Teams: v.Teams, Movers: movers, Words: words,
+		Limits: map[string]any{"budgets": v.Budgets}, Stages: stages, Rules: v.Stages, Done: map[string]string{"reset": v.Reset},
+		Counts: map[string]int{}, Source: "/api/spend-queues/" + url.PathEscape(v.Name),
+		Details: map[string]any{"meters": v.Meters},
+	}
+	for _, m := range v.Meters {
+		d.Counts[m.Stage]++ // where the budgets stand: running or told
+	}
+	if len(v.Held) > 0 {
+		d.Counts["provider_limit"] = len(v.Held)
+	}
+	if withItems {
+		for i, hd := range v.Held {
+			d.Items = append(d.Items, QueueItem{ID: "held-" + strconv.Itoa(i+1), Stage: hd.State, Who: hd.Who, Board: hd.Team, Since: hd.Since, Until: hd.ResetAt, Note: hd.What})
+		}
+	}
+	return d
 }
 
 // List answers GET /api/queues.
@@ -220,7 +281,7 @@ func (h *QueuesHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 	typ, ok := queueTypeParam(r)
 	if !ok {
-		writeError(w, http.StatusBadRequest, "bad_type", "type is resources or deploys")
+		writeError(w, http.StatusBadRequest, "bad_type", "type is resources, deploys or spend")
 		return
 	}
 	docs := []QueueDoc{}
@@ -231,6 +292,14 @@ func (h *QueuesHandler) List(w http.ResponseWriter, r *http.Request) {
 		d, err := h.deployDocs(r, false)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "", "could not read the deploys queues")
+			return
+		}
+		docs = append(docs, d...)
+	}
+	if typ == "" || typ == "spend" {
+		d, err := h.spendDocs(r, false)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "", "could not read the spend queues")
 			return
 		}
 		docs = append(docs, d...)
@@ -246,7 +315,7 @@ func (h *QueuesHandler) Show(w http.ResponseWriter, r *http.Request) {
 	}
 	typ, ok := queueTypeParam(r)
 	if !ok {
-		writeError(w, http.StatusBadRequest, "bad_type", "type is resources or deploys")
+		writeError(w, http.StatusBadRequest, "bad_type", "type is resources, deploys or spend")
 		return
 	}
 	name := chi.URLParam(r, "name")
@@ -276,12 +345,27 @@ func (h *QueuesHandler) Show(w http.ResponseWriter, r *http.Request) {
 			found = append(found, d)
 		}
 	}
+	if (typ == "" || typ == "spend") && h.Spend != nil {
+		q, err := h.B.GetSpendQueue(r.Context(), name)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "", "could not read the spend queue")
+			return
+		}
+		if q != nil {
+			v, err := h.Spend.view(r.Context(), *q, false)
+			if err != nil {
+				writeError(w, http.StatusInternalServerError, "", "could not read the token use")
+				return
+			}
+			found = append(found, spendDoc(v, true))
+		}
+	}
 	switch len(found) {
 	case 0:
 		errNotFound(w, "no queue named "+name)
 	case 1:
 		writeJSON(w, http.StatusOK, found[0])
 	default:
-		writeError(w, http.StatusConflict, "ambiguous_name", "a resource and a deploys queue share the name "+name+": add ?type=resources or ?type=deploys")
+		writeError(w, http.StatusConflict, "ambiguous_name", "two queues of different types share the name "+name+": add ?type=resources, ?type=deploys or ?type=spend")
 	}
 }

@@ -719,6 +719,10 @@ a GET /api/queues
 a GET /api/queues/{name}
 a GET /api/queues/templates
 a PUT /api/queues/{name}
+a GET /api/spend-queues
+a GET /api/spend-queues/{name}
+a PUT /api/spend-queues/{name}
+a DELETE /api/spend-queues/{name}
 a GET /api/resources
 a GET /api/resources/{name}
 a POST /api/resources/entries/{id}/move
