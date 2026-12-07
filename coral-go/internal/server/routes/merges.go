@@ -103,6 +103,7 @@ type mergesRow struct {
 	SentBack     *mergesSentBack      `json:"sent_back"`             // set when it was sent back out of the queue
 	Stage        string               `json:"stage"`                 // the key of the furthest stage of the queue's list whose check says yes; "unknown" when git cannot say, "sent_back" when sent back
 	StageValue   string               `json:"stage_value,omitempty"` // what the stage reached holds: the tag of an in_tag stage
+	StageMarker  *board.MergeMarker   `json:"stage_marker,omitempty"`
 	StageError   string               `json:"stage_error,omitempty"` // why the stage is unknown
 }
 
@@ -456,6 +457,15 @@ func (h *MergesHandler) placeStage(ctx context.Context, row *mergesRow, stages [
 		reached, value, why := "no", "", ""
 		switch {
 		case st.Reached == nil:
+		case st.Reached.Marker != "":
+			m, exists := q.Definition.Markers[st.Reached.Marker]
+			if exists {
+				reached, why = markerReached(ctx, root, row.ApprovedHead, m.Commit)
+				if reached == "yes" {
+					row.StageMarker = &m
+					value = m.Ref
+				}
+			}
 		case st.Reached.InTag == "": // on_branch; a default stage on the repository's own branch has the name ""
 			if b := st.Reached.OnBranch; b == "" || b == q.Branch || b == repo.Branch {
 				reached, why = row.Landed.State, row.Landed.Error
@@ -485,6 +495,9 @@ func (h *MergesHandler) placeStage(ctx context.Context, row *mergesRow, stages [
 		switch reached {
 		case landedcommits.Yes:
 			row.Stage, row.StageValue = st.Key, value
+			if st.Reached.Marker == "" {
+				row.StageMarker = nil
+			}
 		case landedcommits.Unknown:
 			row.Stage, row.StageValue, row.StageError = "unknown", "", why
 			return

@@ -244,7 +244,7 @@ async function createMergesView() {
         const all = result.rows || [], rows = all.filter(r => (!team || r.board === team) && (!yours || r.requested_by?.operator === true) && (!query || [r.title, r.task_id, r.author, r.approved_head, r.goal?.title, stage(r)].join(' ').toLowerCase().includes(query)));
         const summary = note(words(result.queue.definition?.description || `Approved changes on their way to ${result.queue.repository.branch || 'main'}.`)); host.insertBefore(summary, bar);
         const pipe = el('div', 'queue-merge-pipe'); pipe.setAttribute('role', 'list'); pipe.setAttribute('aria-label', 'Stages');
-        const checkLine = (st, i) => !st.reached ? 'a review approved it' : st.reached.in_tag ? `a tag matching ${st.reached.in_tag} holds it` : `commit is on ${st.reached.on_branch || result.queue.repository.branch || 'main'}`;
+        const checkLine = (st, i) => !st.reached ? 'a review approved it' : st.reached.marker ? `marker from the deploy script: ${st.reached.marker}` : st.reached.in_tag ? `a tag matching ${st.reached.in_tag} holds it` : `commit is on ${st.reached.on_branch || result.queue.repository.branch || 'main'}`;
         const tiles = (stageList() || [{ key: 'waiting' }, { key: 'landed', reached: { on_branch: '' } }, { key: 'released', reached: { in_tag: 'v*' } }]).map((st, i) => ({ key: st.key, line: checkLine(st, i) }));
         if (all.some(r => stageKey(r) === 'unknown')) tiles.push({ key: 'unknown', line: 'git could not place it' });
         tiles.forEach((t, i) => {
@@ -264,6 +264,7 @@ async function createMergesView() {
             const list = stageList(), at = list?.findIndex(s => s.key === stageKey(r));
             if (!list || !r.stage || at < 0) return r.landed.state === 'unknown' ? r.landed.error : r.release.state === 'released' ? r.release.version : r.landed.state === 'yes' ? `On ${result.queue.repository.branch || 'main'}` : `Approved, not on ${result.queue.repository.branch || 'main'}`;
             const st = list[at];
+            if (st.reached?.marker) return r.stage_marker ? `Recorded by ${r.stage_marker.who}${r.stage_marker.ref ? ` · ${r.stage_marker.ref}` : ''}` : 'No marker recorded';
             if (st.reached?.in_tag) return r.stage_value || `In tag ${st.reached.in_tag}`;
             if (st.reached) return `On ${branchOf(st)}`;
             return `Approved, not on ${branchOf(list.find(s => s.reached && !s.reached.in_tag))}`;

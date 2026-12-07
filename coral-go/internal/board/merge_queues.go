@@ -17,9 +17,10 @@ import (
 
 // MergeQueueDefinition is the words of a queue: plain labels only, never markup.
 type MergeQueueDefinition struct {
-	Description string            `json:"description"`
-	Columns     map[string]string `json:"columns"` // task, change, stage
-	Stages      map[string]string `json:"stages"`  // waiting, landed, released, unknown
+	Markers     map[string]MergeMarker `json:"markers,omitempty"` // latest recorded commit for each marker check
+	Description string                 `json:"description"`
+	Columns     map[string]string      `json:"columns"` // task, change, stage
+	Stages      map[string]string      `json:"stages"`  // waiting, landed, released, unknown
 	// StageList is the queue's own stages in order (slice 5). None stored means the default template; an older build ignores the field and reads a plain Merges queue.
 	StageList []MergeStage `json:"stage_list,omitempty"`
 }
@@ -289,6 +290,7 @@ func (s *Store) mergeQueuesRaw(ctx context.Context, where string, defaults bool,
 				q.Definition.Stages[k] = v
 			}
 			q.Definition.StageList = d.StageList
+			q.Definition.Markers = d.Markers
 		}
 		out = append(out, q)
 	}

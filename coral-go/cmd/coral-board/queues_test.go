@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -50,4 +51,30 @@ func runQueuesExit(t *testing.T, args ...string) (code int) {
 	os.Args = append([]string{"coral-board", "queues"}, args...)
 	cmdQueues()
 	return code
+}
+
+func TestQueuesMarkResolvesNameAndSendsObservation(t *testing.T) {
+	var paths []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		paths = append(paths, r.Method+" "+r.URL.RequestURI())
+		if r.Method == "GET" {
+			_, _ = w.Write([]byte(`{"name":"Shop web","type":"deploys","source":"/api/merges/queues/7","details":{"id":7}}`))
+			return
+		}
+		var body map[string]string
+		require.NoError(t, json.NewDecoder(r.Body).Decode(&body))
+		assert.Equal(t, map[string]string{"stage": "staging", "commit": "abc1234", "ref": "https://ci.example/1"}, body)
+		_, _ = w.Write([]byte(`{"who":"Deploy"}`))
+	}))
+	defer srv.Close()
+	old := serverURL
+	serverURL = srv.URL
+	defer func() { serverURL = old }()
+	out := captureStdout(t, func() {
+		assert.Zero(t, runQueuesExit(t, "mark", "Shop web", "staging", "--commit", "abc1234", "--ref", "https://ci.example/1"))
+	})
+	assert.Contains(t, out, "Recorded staging for Shop web")
+	assert.Equal(t, []string{"GET /api/queues/Shop%20web?type=deploys", "POST /api/merges/queues/7/markers"}, paths)
+	assert.Equal(t, 1, runQueuesExit(t, "mark", "Shop web", "staging", "--ref", "x"))
+	assert.Len(t, paths, 2, "missing SHA never makes a request")
 }

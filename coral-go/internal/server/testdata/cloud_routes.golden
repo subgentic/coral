@@ -566,6 +566,7 @@ POST /api/member-grants never
 POST /api/merges/queues never
 POST /api/merges/queues/{id}/batches never
 POST /api/merges/queues/{id}/batches/{n}/tasks never
+POST /api/merges/queues/{id}/markers never
 POST /api/merges/queues/{id}/order never
 POST /api/merges/queues/{id}/send-back never
 POST /api/notifications never

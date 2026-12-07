@@ -8,6 +8,9 @@ A **resource** is a shared thing with a number of **slots**, such as `mac-heavy`
 
 `coral-board queues list [--type resources|deploys] [--json]` and `coral-board queues show <name> [--type ...] [--json]` read the resources and the merge queues (Deploys) in one shape: name, type, description, teams, who may move an item, limits, stages, how many items stand in each stage, and for `show` the items. It changes nothing: each type keeps its own commands (`resource ...`, `merges ...`). `GET /api/queues` and `GET /api/queues/{name}` are the same read; they never go through Coral Hub. A deploys queue's folder is shown to the Operator at this computer only.
 
+A Deploys stage can use `reached: {marker: staging}`. Record an observation with `coral-board queues mark "Shop web" staging --commit SHA --ref https://ci.example/run/12`. The second argument is the stage key; its check names the marker. The Operator, a covered team's registered Orchestrator, or a covered named mover may record it. Scripts run by an agent use that agent's existing session token; separate stage-scoped credentials for outside CI jobs are not built. The SHA must exist in the queue's repository. That commit and its ancestors reach the stage, with the recorder and reference shown in the view. A missing marker means unreached; unreadable ancestry means Unknown. Recording a marker never deploys, passes a gate or changes a batch. Marker writes never go through Coral Hub.
+
+
 ## For an agent
 
 **Read what a resource is for before you pick one** (#17560): `coral-board resource info <name>` prints its description (what it runs, how to reach it, its rules) and its machine now (up or unreachable, load per core, memory and disk free). `resource list` shows the first lines of each, and a claim prints the first three when it grants a slot or gives you a place. A machine that is idle and can run your work (a Go-only box for a Go test) beats a line on a busy one.
