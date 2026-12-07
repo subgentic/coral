@@ -25,7 +25,7 @@ const LIST = [
     { id: 'in-aaaaaaaaaaaa', source: 'slack', ext_id: 'C0-5512', title: 'Rename the billing page', link: 'javascript:alert(2)', labels: [], status: 'no_playbook', tasks_done: 0, tasks_total: 0, warnings: 0, refused: 0, overrides: 0, has_callback: false, created_by: 'intake:slack', created_at: iso(-86400000 * 3), updated_at: iso(-86400000 * 3) },
     { id: 'in-bbbbbbbbbbbb', source: 'pagerduty', ext_id: 'INC-198', title: 'Login fails for SSO users', labels: [], playbook: 'incident', playbook_hash: 'a'.repeat(64), board_id: 'b-sso', goal_id: 404, goal_state: 'done', status: 'callback_failed', tasks_done: 4, tasks_total: 4, warnings: 0, refused: 0, overrides: 0, has_callback: true, callback_state: 'failed', created_by: 'intake:pagerduty', created_at: iso(-86400000 * 2), updated_at: iso(-86400000), team: 'incident-response' },
 ];
-const DETAIL = { ok: true, ask: { ...RUNNING, playbook_file: 'Coral playbooks folder: feature.yaml', rules: { reviewers: 2, evidence: ['pull_request'], level: 'warn' }, tasks: TASKS, rule_warnings: [warn(504, 'evidence:pull_request', 'no pull request link is recorded on the task')], rule_waivers: [WAIVER], callback_to: 'linear.example/hooks/coral', callback_attempts: 0, posted_with: 'api_key' }, playbook_now: 'changed', team: 'export-invoices', team_members: 5, team_template: 'coding-team' };
+const DETAIL = { ok: true, ask: { ...RUNNING, playbook_file: 'Coral playbooks folder: feature.yaml', rules: { reviewers: 2, evidence: ['pull_request'], level: 'warn' }, tasks: TASKS, rule_warnings: [warn(504, 'evidence:pull_request', 'no pull request link is recorded on the task')], rule_waivers: [WAIVER], callback_to: 'linear.example', callback_attempts: 0, posted_with: 'api_key' }, playbook_now: 'changed', team: 'export-invoices', team_members: 5, team_template: 'coding-team' };
 const STUB = `(() => { const real = window.fetch; window.__calls = [];
     const J = (b, status = 200) => Promise.resolve(new Response(JSON.stringify(b), { status, headers: { 'Content-Type': 'application/json' } }));
     window.fetch = (u, o) => { const s = String(u), method = (o && o.method) || 'GET';
@@ -77,7 +77,7 @@ const STUB = `(() => { const real = window.fetch; window.__calls = [];
             assert.match(page, /3f9c2a1/, at + "the playbook's version as its short hash");
             assert.match(page, /changed since/i, at + 'the playbook file changed since: said, with no link (decided)');
             assert.match(page, /from Coding Team/, at + "the team's template");
-            assert.match(page, /linear\.example\/hooks\/coral/, at + 'where the report goes');
+            assert.match(page, /sent to linear\.example\./, at + 'where the report goes: its host only (a webhook secret can sit in the path)');
             assert.match(page, /PR #88/, at + 'the pull request chip');
             assert.match(page, /Reviews 2 of 2/, at + 'the reviews chip');
             assert.match(page, /You waived "pull request" for this task\./, at + "the Operator's override in the list (slice 2)");
