@@ -4,6 +4,7 @@ DELETE /api/board/{project}/archive | (*SessionsHandler).RestoreTeam-fm
 DELETE /api/board/{project}/artifacts/{id}/review | (*BoardHandler).UnmarkArtifactForReview-fm
 DELETE /api/board/{project}/automations/{name} | (*BoardHandler).DeleteAutomationRoute-fm
 DELETE /api/board/{project}/cross-team-links | (*BoardHandler).RemoveLocalLinks-fm
+DELETE /api/board/{project}/glossary/{id} | (*GlossaryHandler).Remove-fm
 DELETE /api/board/{project}/groups/{groupID}/members/{sessionID} | (*BoardHandler).RemoveGroupMember-fm
 DELETE /api/board/{project}/health/checks/{name} | (*BoardHandler).RemoveHealthCheckRoute-fm
 DELETE /api/board/{project}/member-grants/{id} | (*BoardHandler).RevokeMemberGrant-fm
@@ -34,6 +35,8 @@ GET /api/board/{project}/cross-team-candidates | (*BoardHandler).GetCrossTeamCan
 GET /api/board/{project}/cross-team-links | (*BoardHandler).ListLocalLinks-fm
 GET /api/board/{project}/cross-team-state | (*BoardHandler).GetCrossTeamState-fm
 GET /api/board/{project}/cross-team/settings | (*BoardHandler).GetCrossTeamSettingsForHub-fm
+GET /api/board/{project}/glossary | (*GlossaryHandler).List-fm
+GET /api/board/{project}/glossary/{id} | (*GlossaryHandler).Show-fm
 GET /api/board/{project}/goal-requests | (*BoardHandler).ListGoalRequests-fm
 GET /api/board/{project}/goals | (*BoardHandler).ListGoals-fm
 GET /api/board/{project}/goals/{goalID} | (*BoardHandler).GetGoal-fm
@@ -116,6 +119,9 @@ POST /api/board/{project}/cross-team/files/enable | (*BoardHandler).HubCrossTeam
 POST /api/board/{project}/external-artifacts | (*BoardHandler).PostExternalArtifact-fm
 POST /api/board/{project}/external-messages | (*BoardHandler).PostExternalMessage-fm
 POST /api/board/{project}/field-images | (*BoardHandler).UploadFieldImage-fm
+POST /api/board/{project}/glossary | (*GlossaryHandler).Add-fm
+POST /api/board/{project}/glossary/ask | (*GlossaryHandler).Ask-fm
+POST /api/board/{project}/glossary/{id}/seen | (*GlossaryHandler).Seen-fm
 POST /api/board/{project}/goal-images | (*BoardHandler).UploadGoalImage-fm
 POST /api/board/{project}/goal-requests | (*BoardHandler).PostGoalRequest-fm
 POST /api/board/{project}/goal-requests/{requestID}/accept | (*BoardHandler).AcceptGoalRequest-fm
@@ -178,6 +184,7 @@ POST /api/tasks/runs/{runID}/kill | (*TasksHandler).KillTask-fm
 PUT /api/board/{project}/artifacts/{id}/review | (*BoardHandler).MarkArtifactForReview-fm
 PUT /api/board/{project}/artifacts/{id}/tags | (*BoardHandler).SetArtifactTags-fm
 PUT /api/board/{project}/automations/{name} | (*BoardHandler).ChangeAutomationRoute-fm
+PUT /api/board/{project}/glossary/{id} | (*GlossaryHandler).Edit-fm
 PUT /api/board/{project}/guide-roster | (*BoardHandler).GuideRoster-fm
 PUT /api/board/{project}/health/checks/{name} | (*BoardHandler).ChangeHealthCheckRoute-fm
 PUT /api/board/{project}/health/settings | (*BoardHandler).PutHealthSettings-fm

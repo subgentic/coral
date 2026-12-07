@@ -95,6 +95,10 @@ func TestTheOwnerTableAgreesWithTheHandWrittenListItReplaced(t *testing.T) {
 			if m == http.MethodPost && strings.HasPrefix(p, "/api/sessions/live/") && strings.HasSuffix(p, "/dismiss-wait") {
 				continue
 			}
+			// The team glossary through the Hub (#24907) is new: the old list never had it.
+			if strings.HasPrefix(p, "/api/board/") && strings.Contains(p, "/glossary") {
+				continue
+			}
 			// The $ skills menu through the Hub (#19430) is new: the old list never had it.
 			if (m == http.MethodGet && p == "/api/skills/search") || (m == http.MethodPost && strings.HasPrefix(p, "/api/sessions/live/") && strings.HasSuffix(p, "/skills")) {
 				continue

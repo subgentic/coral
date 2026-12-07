@@ -380,10 +380,18 @@ func (s *Server) registerBoardTaskRoutes(r chi.Router, boardHandler *routes.Boar
 	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/tasks/{taskID}/send-back", boardHandler.SendBack)     // the merge queue (#5689)
 	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/tasks/{taskID}/mark-landed", boardHandler.MarkLanded) // the merge queue (#5689)
 	r.Get("/api/board/{project}/queue", boardHandler.MergeQueue)                                                     // the merge queue (#5689)
-	r.Get("/api/merges", mergesHandler(s).Merges)                                                                    // the Merges view: a Coral-wide merge queue and its approved tasks joined to git (#24502); owner only, never through the Hub
-	r.Get("/api/merges/queues", mergesHandler(s).ListQueues)                                                         // the queue definitions (#24505): reads for every agent
-	r.Get("/api/merges/queues/{id}", mergesHandler(s).ShowQueue)                                                     //
-	r.Post("/api/merges/queues", mergesHandler(s).CreateQueue)                                                       // create and edit: the Operator or a registered Orchestrator
+	glossary := routes.NewGlossaryHandler(s.boardStore)                                                              // the glossary (#24907): a team's words and their meanings; reads and adds for the board's agents, the Operator removes; owner only through the Hub
+	r.Get("/api/board/{project}/glossary", glossary.List)
+	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/glossary", glossary.Add)
+	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/glossary/ask", glossary.Ask) // "What does this mean?": the Operator asks the author of a post to add a word
+	r.Get("/api/board/{project}/glossary/{id}", glossary.Show)
+	r.With(routes.RefuseSignInLink).Put("/api/board/{project}/glossary/{id}", glossary.Edit)
+	r.Delete("/api/board/{project}/glossary/{id}", glossary.Remove)
+	r.Post("/api/board/{project}/glossary/{id}/seen", glossary.Seen)
+	r.Get("/api/merges", mergesHandler(s).Merges)                // the Merges view: a Coral-wide merge queue and its approved tasks joined to git (#24502); owner only, never through the Hub
+	r.Get("/api/merges/queues", mergesHandler(s).ListQueues)     // the queue definitions (#24505): reads for every agent
+	r.Get("/api/merges/queues/{id}", mergesHandler(s).ShowQueue) //
+	r.Post("/api/merges/queues", mergesHandler(s).CreateQueue)   // create and edit: the Operator or a registered Orchestrator
 	r.Patch("/api/merges/queues/{id}", mergesHandler(s).EditQueue)
 	r.Post("/api/merges/queues/{id}/batches", mergesHandler(s).StartBatch)           // the durable batch record (#24581): the Operator, an Orchestrator of a covered team, or a named mover
 	r.Post("/api/merges/queues/{id}/batches/{n}/tasks", mergesHandler(s).AddToBatch) //
