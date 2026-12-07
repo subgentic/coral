@@ -2,11 +2,13 @@ package routes
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -14,10 +16,12 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/gitutil"
+	"github.com/subgentic/coral/internal/httputil"
 	"github.com/subgentic/coral/internal/landedcommits"
 )
 
@@ -51,16 +55,69 @@ type urlProbe struct {
 	cache  map[string]*urlEntry
 }
 
-// newURLProbe reads with client (nil: Coral's own). A redirect is never followed: Coral calls only the address the Operator approved.
-func newURLProbe(client *http.Client) *urlProbe {
-	c := &http.Client{Transport: http.DefaultTransport}
-	if client != nil {
-		cc := *client
-		c = &cc
+// urlDial is how the probe reaches an address. The zero value is Coral's own: names resolved by the system, every inside address
+// refused. Tests give their server's TLS roots, a lookup that sends a name where they want and, for a server on loopback, blocked.
+type urlDial struct {
+	tls     *tls.Config
+	blocked func(net.IP) bool
+	lookup  func(ctx context.Context, host string) ([]net.IPAddr, error)
+}
+
+// errURLInside is a connect refused because the address leads inside this computer or its network.
+var errURLInside = errors.New("the address leads inside this computer or its network")
+
+// newURLProbe reads through its own transport: no proxy from the environment, no cookies, and a redirect is never followed, so Coral calls only the
+// address the Operator approved. Each connect is checked on the address it really dials, after DNS (Security's MUST, #24843): loopback,
+// link-local (169.254.169.254, fe80::/10), private, unspecified and multicast addresses are refused, so a name that later resolves inside is refused too.
+func newURLProbe(d urlDial) *urlProbe {
+	blocked := d.blocked
+	if blocked == nil {
+		blocked = httputil.IsIPBlocked
 	}
-	c.Timeout = urlReadLimit
-	c.Jar = nil
-	c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	lookup := d.lookup
+	if lookup == nil {
+		lookup = net.DefaultResolver.LookupIPAddr
+	}
+	dialer := &net.Dialer{Timeout: urlReadLimit, Control: func(_, address string, _ syscall.RawConn) error {
+		host, _, err := net.SplitHostPort(address)
+		if ip := net.ParseIP(host); err != nil || ip == nil || blocked(ip) {
+			return errURLInside
+		}
+		return nil
+	}}
+	tr := &http.Transport{
+		Proxy: nil,
+		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+			host, port, err := net.SplitHostPort(addr)
+			if err != nil {
+				return nil, err
+			}
+			var ips []net.IPAddr
+			if ip := net.ParseIP(host); ip != nil {
+				ips = []net.IPAddr{{IP: ip}}
+			} else if ips, err = lookup(ctx, host); err != nil {
+				return nil, err
+			}
+			err = errors.New("the address's name has no IP address")
+			for _, ip := range ips {
+				var c net.Conn
+				if c, err = dialer.DialContext(ctx, network, net.JoinHostPort(ip.IP.String(), port)); err == nil {
+					return c, nil
+				}
+			}
+			return nil, err
+		},
+		TLSHandshakeTimeout:   urlReadLimit,
+		ResponseHeaderTimeout: urlReadLimit,
+		MaxIdleConns:          4,
+		IdleConnTimeout:       time.Minute,
+		ForceAttemptHTTP2:     true,
+	}
+	if d.tls != nil {
+		tr.TLSClientConfig = d.tls.Clone()
+	}
+	c := &http.Client{Transport: tr, Timeout: urlReadLimit, Jar: nil,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	return &urlProbe{client: c, now: time.Now, cache: map[string]*urlEntry{}}
 }
 
@@ -120,7 +177,9 @@ func (p *urlProbe) fetch(u string) urlRead {
 	req.Header.Set("Accept", "application/json, text/plain")
 	resp, err := p.client.Do(req)
 	if err != nil {
-		if ctx.Err() != nil {
+		if errors.Is(err, errURLInside) {
+			r.err = errors.New("the address leads inside this computer or its network; Coral calls only public addresses")
+		} else if ctx.Err() != nil {
 			r.err = errors.New("the address did not answer within 10 s")
 		} else {
 			r.err = errors.New("the address could not be reached")

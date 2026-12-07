@@ -63,7 +63,7 @@ When a service answers on an address with the commit or the version it runs, a s
 ```
 
 - **Approval first.** Coral calls the address only after the Operator approved exactly that text. When the Operator writes it, it is approved; when an Orchestrator does, Coral asks the Operator in Needs you (Approve or Deny) on the Orchestrator's team. Changing the text asks again; a denied address is never called. Until then the stage says why, and a change that might be there reads Unknown.
-- **The read.** https only, no user name or password, no fragment; at most every 5 minutes (one read serves every row), 10 seconds at most, a redirect is not followed, and only the first 64 KiB is read.
+- **The read.** https only, no user name or password, no query and no fragment (nothing secret belongs in the address); at most every 5 minutes (one read serves every row), 10 seconds at most, a redirect is not followed, and only the first 64 KiB is read. Coral connects only to public addresses: a name that resolves to loopback, link-local (such as 169.254.169.254), private, unspecified or multicast addresses is refused at connect time, and no proxy from the environment is used.
 - **The answer.** Plain text whose first word is the commit (7 to 40 hex characters) or the version (`v1.4.2`, `1.4.2-rc.1`); or JSON with a `commit`, `sha` or `revision` field (`version`, `tag` or `release` for a version), at any depth. Nothing else of the answer is kept or shown.
 - **Reached.** A change at or before the commit the service runs is in the stage (`holds: version` finds the tag of that version, with or without the `v`). A commit or a version this repository does not have makes the stage Unknown, with why. Only a change that reached the stage before it asks.
 

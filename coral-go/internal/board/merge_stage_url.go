@@ -55,6 +55,8 @@ func checkStageURL(raw string) string {
 		return "the address has no user name or password: Coral shows it to every mover"
 	case u.Fragment != "" || strings.Contains(raw, "#"):
 		return "the address has no fragment (#...)"
+	case u.RawQuery != "" || strings.Contains(raw, "?"):
+		return "the address has no query (?...): nothing secret belongs in the address, since Coral shows it to every mover and in Needs you"
 	}
 	return ""
 }
