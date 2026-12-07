@@ -140,10 +140,20 @@ func (p *urlProbe) read(ctx context.Context, u string) urlRead {
 		e.inflight = ch
 		go func() {
 			defer safego.Recover("merges url probe")
+			done := false
+			defer func() { // a read that panicked (safego recovers it) must not leave the address "still being read" for ever (#24983): free it, so the next ask reads again
+				if !done {
+					p.mu.Lock()
+					e.inflight = nil
+					p.mu.Unlock()
+					close(ch)
+				}
+			}()
 			r := p.fetch(u)
 			p.mu.Lock()
 			e.last, e.has, e.inflight = r, true, nil
 			p.mu.Unlock()
+			done = true
 			close(ch)
 		}()
 	}

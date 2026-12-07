@@ -108,3 +108,22 @@ func TestCleanStartsOnlyAFailedSlotAndNeverASecondCopyOfARunningOne(t *testing.T
 	assert.Equal(t, 2, runs, "one failed run and exactly one retry")
 	mu.Unlock()
 }
+
+// Task #24983: a cleanup that panics (recovered by safego) ends as a failed cleanup: the slot is not left running, and its holder's team is told.
+func TestACleanupThatPanicsIsAFailedCleanupNotARunningOne(t *testing.T) {
+	told := make(chan string, 1)
+	m, err := Open(Options{Path: filepath.Join(t.TempDir(), "state.json"), AgeStep: -1,
+		Tell:    func(agent, text string) { told <- text },
+		Cleanup: func(ctx context.Context, j resourcequeue.CleanupJob) error { panic("cleanup blew up") }})
+	require.NoError(t, err)
+	require.NoError(t, m.Queue().Define(resourcequeue.Resource{Key: "ts", Slots: 1, Cleanup: "rm -rf {folder}", Handouts: []resourcequeue.Handout{{Name: "folder", Kind: resourcequeue.HandoutTemplate, Template: "/tmp/ts-{slot}"}}}))
+	_, err = m.Claim(t.Context(), "ts", "a1", "")
+	require.NoError(t, err)
+	require.NoError(t, m.Queue().Release("ts", "a1"))
+	select {
+	case text := <-told:
+		assert.Contains(t, text, "failed")
+	case <-time.After(3 * time.Second):
+		t.Fatal("the holder's team was never told the cleanup failed")
+	}
+}
