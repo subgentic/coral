@@ -26,13 +26,14 @@ const BASE = require('./test_base').BASE;
   const save = () => ev(`Promise.resolve(window.applySettings()).then(()=>true)`);
   const CLAUDE = 'settings-cli-path-claude', CODEX = 'settings-cli-path-codex', WDIR = 'settings-working-dir';
   let original = {};
+  const { cliFixture, cliFixtureDir } = require('./helpers/cli_fixture'), fixtures = cliFixtureDir();
   const guard = await require('./helpers/settings_guard').guardSettings(); // the settings this suite changes are put back in its finally (#4849)
   try {
     await Page.enable(); await Page.navigate({ url: BASE }); await Page.loadEventFired();
     await ev(`new Promise(r=>{const t=setInterval(()=>{if(window.__coralStatic||document.readyState==='complete'){clearInterval(t);r(true)}},50)})`);
     original = await server();
     const keep = k => original[k] || '';
-    const exe1 = (process.platform === 'win32' ? require('node:path').join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'whoami.exe') : '/bin/echo'), exe2 = (process.platform === 'win32' ? require('node:path').join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'hostname.exe') : '/usr/bin/true');
+    const exe1 = cliFixture(fixtures, 'claude'), exe2 = cliFixture(fixtures, 'codex'); // programs that answer --version: a CLI path is checked on save (task #24752)
 
     // 1. A path another client saved after this page loaded shows when the dialog opens.
     assert.equal(await otherClientPut({ cli_path_claude: exe1 }), 200);
@@ -74,6 +75,7 @@ const BASE = require('./test_base').BASE;
     assert.match(await lastToast(), /Nothing to save: no setting changed\./, 'an unchanged Save says there was nothing to save');
     console.log('PASS settings dialog opens fresh and saves only what changed');
   } finally {
+    require('node:fs').rmSync(fixtures, { recursive: true, force: true });
     // Back to the shard's own values.
     try {
       await ev(`fetch('/api/settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(${JSON.stringify({
