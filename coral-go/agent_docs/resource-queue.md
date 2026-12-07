@@ -10,6 +10,21 @@ A **resource** is a shared thing with a number of **slots**, such as `mac-heavy`
 
 A Deploys stage can use `reached: {marker: staging}`. Record an observation with `coral-board queues mark "Shop web" staging --commit SHA --ref https://ci.example/run/12`. The second argument is the stage key; its check names the marker. The Operator, a covered team's registered Orchestrator, or a covered named mover may record it. Scripts run by an agent use that agent's existing session token; separate stage-scoped credentials for outside CI jobs are not built. The SHA must exist in the queue's repository. That commit and its ancestors reach the stage, with the recorder and reference shown in the view. A missing marker means unreached; unreadable ancestry means Unknown. Recording a marker never deploys, passes a gate or changes a batch. Marker writes never go through Coral Hub.
 
+**Make a queue from a template or a file (task #24849).** `coral-board queues templates` lists the starting points (computer, pool, test-servers, merges, blank; the others say which later Coral brings them). `coral-board queues create --template test-servers --name test-servers [--set limits.slots=3 ...] [--check]` makes one; `--set` takes a dotted key and a YAML value (`--set repo=/path/to/repo`, `--set members=[mac-heavy, mini]`). `coral-board queues apply -f queue.yaml` creates or changes a queue from its definition and prints what changed; `coral-board queues check -f queue.yaml` says what the file means and what would change, and changes nothing. The file is the shared shape:
+
+```yaml
+queue:
+  name: test-servers
+  type: resources                 # resources | deploys
+  description: A port range and a data folder for one test server.
+  limits: { slots: 4, lease: 30m }
+  where: here
+  handouts:
+    port:   { range: 8450-8489, each: 10 }
+    folder: { template: "/tmp/ts-{slot}" }
+```
+
+A deploys queue names `repo`, `branch` and its `stages` (the first is `approved`; each later one has `reached: { on_branch: main }` or `reached: { in_tag: "v*" }`; `{branch}` is the queue's own branch). A field Coral does not know is refused by its name, and so is one a later slice brings (setup, cleanup, needs, release_branch): a queue is never made from a file Coral half understood. Names are unique across types. Who may: the Operator and an Orchestrator apply, under each type's own rules (an Orchestrator's deploys queue takes its own team's tasks); any agent may `check` a file and post it for its Orchestrator. `GET /api/queues/templates` and `PUT /api/queues/{name}[?check=1]` are the same; they never go through Coral Hub.
 
 ## For an agent
 

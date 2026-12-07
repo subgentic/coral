@@ -142,6 +142,12 @@ func (q MergeQueue) clean() (MergeQueue, error) {
 	return q, nil
 }
 
+// CheckMergeQueue says whether a queue would be stored as it is, and stores nothing: the same checks CreateMergeQueue and UpdateMergeQueue make (coral-board queues check, task #24849).
+func CheckMergeQueue(q MergeQueue) error {
+	_, err := q.clean()
+	return err
+}
+
 // MaxMergeQueues bounds how many queues exist: a queue is something the Operator asked for.
 const MaxMergeQueues = 20
 

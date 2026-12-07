@@ -11,10 +11,10 @@ import (
 	"time"
 )
 
-const queuesUsageText = `Usage: coral-board queues <list|show|mark|hold|release|ask> [args]
+const queuesUsageText = `Usage: coral-board queues <list|show|mark|hold|release|ask|templates|create|apply|check> [args]
 
 Every queue of this computer in one shape: Resources (the computers and slots you claim, coral-board resource) and Deploys (the merge queues, coral-board merges). A queue is a list of items that move through stages
-under limits. List and show are reads. Mark records a Deploys stage observation; it does not deploy.
+under limits. List and show are reads. Mark records a Deploys stage observation; it does not deploy. A queue is made and changed by the Operator or an Orchestrator; any agent may check a file and post it for its Orchestrator.
 
   queues mark <name> <stage> --commit SHA [--ref LINK]  record a marker check as a mover
   queues hold <name> <item> --reason TEXT           a mover stops one item (a task number); the view shows "On hold" and the reason
@@ -24,6 +24,12 @@ under limits. List and show are reads. Mark records a Deploys stage observation;
   queues show <name> [--type resources|deploys] [--json]
                                                     one queue: its definition and where each item stands. A name is unique across types except that a resource and a
                                                     deploys queue can share one: then --type says which
+  queues templates [--json]                         the starting points: computer, pool, test-servers, merges, blank ...
+  queues create --template <id> --name <name> [--set key=value ...] [--check] [--json]
+                                                    make a queue from a template; --set changes one part first (--set limits.slots=3, --set repo=/path/to/repo,
+                                                    --set members=[mac-heavy, mini]); --check says what it would make and makes nothing
+  queues apply -f queue.yaml [--json]               create or change a queue from its definition file; prints what changed
+  queues check -f queue.yaml [--json]               says what the file means and what would change; changes nothing. A field Coral does not know is refused by name
 `
 
 type queueDoc struct {
@@ -80,6 +86,12 @@ func cmdQueues() {
 		queuesAsk(rest)
 	case "list", "show":
 		queuesRead(sub, rest)
+	case "templates":
+		queuesTemplates(rest)
+	case "create":
+		queuesCreate(rest)
+	case "apply", "check":
+		queuesFile(sub, rest)
 	default:
 		fmt.Fprintln(os.Stderr, "Unknown queues command: "+sub)
 		fmt.Fprint(os.Stderr, queuesUsageText)
