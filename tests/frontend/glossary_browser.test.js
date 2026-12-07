@@ -65,8 +65,13 @@ const BASE=require('./test_base').BASE;
   assert.equal(await ev(`document.querySelectorAll('#glossary-button-row button button,#glossary-button-row button [tabindex]').length`),0,'no nested interactive controls');
   assert.equal(await ev(`document.querySelectorAll('#glossary-button-row > .glossary-focus').length`),2,'each meaning has a keyboard control outside the Open button');
   // The selected-word action sends one request to the post author, never an AI call.
-  await ev(`(async()=>{const g=await import(${S}+'glossary.js'),r=document.createElement('article');r.id='glossary-inline';const a=document.createTextNode('release '),b=document.createElement('strong');b.textContent='branch';r.append(a,b,document.createTextNode(' release branch'));document.body.append(r);await g.decorateGlossary(r,{server:'local',board:${JSON.stringify(board)}},{opened:true});return true})()`);
+  await Emulation.setDeviceMetricsOverride({width:1280,height:900,deviceScaleFactor:1,mobile:false});
+  await ev(`(async()=>{const g=await import(${S}+'glossary.js'),r=document.createElement('article');r.id='glossary-inline';const a=document.createTextNode('release '),b=document.createElement('strong');b.textContent='branch';const next=document.createElement('button');next.id='after-meaning';next.textContent='After meaning';r.append(a,b,document.createTextNode(' release branch'),next);document.body.append(r);await g.decorateGlossary(r,{server:'local',board:${JSON.stringify(board)}},{opened:true});return true})()`);
   assert.equal(await ev(`document.querySelectorAll('#glossary-inline .glossary-word[tabindex]').length`),1,'one phrase and one Tab stop across inline formatting');
+  await ev(`document.querySelector('#glossary-inline .glossary-word').focus();true`);
+  for(let i=0;i<3;i++){await client.Input.dispatchKeyEvent({type:'rawKeyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});await client.Input.dispatchKeyEvent({type:'keyUp',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});}
+  assert.equal(await ev(`document.activeElement.id`),'after-meaning','forward Tab exits the card and proceeds past its word');
+  assert.equal(await ev(`!!document.querySelector('.glossary-card')`),false,'forward Tab closes the card without cycling');
   const msg=await api('POST',`/api/board/${board}/messages`,{subscriber_id:'glossary-writer',content:'The soak run is green.'});
   await openBoardPage(ev,waitFor,board);
   await waitFor(`document.querySelector('#mb-messages [data-message-id="${msg.body.id}"] .mb-message-body')`,'selected word post');

@@ -3,7 +3,7 @@
 .glossary-item:hover .glossary-word,.glossary-word:focus-visible,.glossary-word.glossary-keyfocus { text-decoration:underline dotted; text-underline-offset:3px; }
 .glossary-word:focus-visible,.glossary-word.glossary-keyfocus { outline:2px solid var(--link-text); outline-offset:2px; }
 .glossary-card,.glossary-selection { position:fixed; z-index:12000; padding:var(--card-pad); border:var(--card-border); border-radius:var(--card-radius); background:var(--card-fill); color:var(--text-primary); box-shadow:var(--shadow-lg); width:min(360px,calc(100vw - 16px)); max-height:calc(100dvh - 16px); overflow:auto; box-sizing:border-box; }
-.glossary-card,.glossary-intro,.glossary-definition { font-size:var(--fs-base); }
+.glossary-card,.glossary-intro,.glossary-definition,.glossary-empty { font-size:var(--fs-base); }
 .glossary-card h3 { margin:0 0 4px; font-size:var(--fs-lg); }
 .glossary-card p { margin:10px 0; overflow-wrap:anywhere; }
 .glossary-kind,.glossary-added,.glossary-aliases,.glossary-date,.glossary-author,.glossary-team { color:var(--text-secondary); font-size:var(--fs-sm); }
@@ -44,6 +44,8 @@
 @media(max-width:767px){
  .glossary-item .glossary-word { pointer-events:none; }
  .glossary-opened .glossary-word,.mb-open .glossary-word { pointer-events:auto; text-decoration:underline dotted; text-underline-offset:3px; }
+ .glossary-word { position:relative; }
+ .glossary-word::after { content:''; position:absolute; left:-4px; top:50%; transform:translateY(-50%); width:calc(100% + 8px); min-width:44px; height:44px; }
  .glossary-sheet { left:0; right:0; bottom:0; width:100%; max-height:75dvh; border-radius:var(--card-radius) var(--card-radius) 0 0; padding-bottom:max(20px,env(safe-area-inset-bottom)); }
  .glossary-intro,.glossary-listhead,.glossary-entry-actions,.glossary-wordline .glossary-aliases { display:none; }
  .glossary-options summary { min-height:44px; display:flex; align-items:center; gap:8px; }
