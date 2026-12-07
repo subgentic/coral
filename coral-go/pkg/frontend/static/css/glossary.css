@@ -45,6 +45,9 @@
  .glossary-item .glossary-word { pointer-events:none; }
  .glossary-opened .glossary-word,.mb-open .glossary-word { pointer-events:auto; text-decoration:underline dotted; text-underline-offset:3px; }
  .glossary-word { position:relative; }
+ /* Inline controls own their pixels when a meaning's padded target reaches them.
+    Zero specificity preserves controls with an existing positioned layout. */
+ :where(.glossary-opened,.mb-open) :where(a,button) { position:relative; z-index:1; }
  .glossary-word::after { content:''; position:absolute; left:-4px; top:50%; transform:translateY(-50%); width:calc(100% + 8px); min-width:44px; height:44px; }
  .glossary-sheet { left:0; right:0; bottom:0; width:100%; max-height:75dvh; border-radius:var(--card-radius) var(--card-radius) 0 0; padding-bottom:max(20px,env(safe-area-inset-bottom)); }
  .glossary-intro,.glossary-listhead,.glossary-entry-actions,.glossary-wordline .glossary-aliases { display:none; }
