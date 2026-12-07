@@ -24,7 +24,7 @@
 .glossary-listhead { color:var(--text-secondary); font-size:var(--fs-sm); padding:10px 0; }
 .glossary-entry { padding:12px 0; min-height:62px; box-sizing:border-box; }
 .glossary-entry > * { min-width:0; overflow-wrap:anywhere; }
-.glossary-entry .glossary-term { padding:0; font-weight:var(--fw-strong); text-align:left; }
+.glossary-entry .glossary-term { padding:0; min-width:44px; font-weight:var(--fw-strong); text-align:left; }
 .glossary-wordline { grid-column:1; display:flex; min-width:0; align-items:center; gap:8px; }
 .glossary-wordline .glossary-term { flex:none; max-width:65%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .glossary-wordline .glossary-aliases { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
