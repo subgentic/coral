@@ -1,4 +1,4 @@
-// #24906: goal children use one compact line; task stage is conveyed only by its chip.
+// #24906: goal task children use shared Compact; files keep Normal layout; task stage is conveyed only by its chip.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { coralReady } = require('./helpers/wait');
@@ -36,7 +36,7 @@ const BASE = require('./test_base').BASE;
     const root=document.querySelector('#group-table-view');
     return [...root.querySelectorAll('.gl-task[data-task-id],.gl-subject[data-file-key]')].map(r=>{
      const control=r.cloneNode(true); control.classList.remove('ir-force-compact'); r.after(control);
-     const size=document.documentElement.dataset.rowSize; document.documentElement.dataset.rowSize='compact';
+     const size=document.documentElement.dataset.rowSize; document.documentElement.dataset.rowSize=r.dataset.irKind==='task'?'compact':'normal';
      const compactHeight=control.getBoundingClientRect().height; control.remove(); document.documentElement.dataset.rowSize=size;
      const box=r.getBoundingClientRect(), status=r.querySelector('.ir-status'), title=r.querySelector('.ir-title'), icon=r.querySelector('.ir-kind-task'), quote=r.querySelector('.ir-quote'), agent=r.querySelector('.ir-agent'), more=r.querySelector('.ir-more');
      return {kind:r.dataset.irKind,h:box.height,compactHeight,stage:!!icon&&getComputedStyle(icon).display!=='none'&&getComputedStyle(icon).visibility!=='hidden',status:!!status&&status.getClientRects().length>0,title:title?.getBoundingClientRect().toJSON(),quote:quote?{title:quote.title,nameWhite:getComputedStyle(r.querySelector('.ir-mode-title')).whiteSpace,right:quote.getBoundingClientRect().right,white:getComputedStyle(quote).whiteSpace,overflow:getComputedStyle(quote).textOverflow}:null,more:more?.getBoundingClientRect().toJSON(),right:box.right,agent:agent?.getBoundingClientRect().toJSON(),file:!!r.querySelector('.ir-kind-item svg')};
@@ -44,16 +44,15 @@ const BASE = require('./test_base').BASE;
    })()`);
    console.log(width,theme,JSON.stringify(rows));
    for(const r of rows){
-    if(r.h<32||Math.abs(r.h-r.compactHeight)>1)problems.push(`${width}/${theme} ${r.kind}: child height ${r.h} must match shared Compact ${r.compactHeight}`);
+    if(r.h<32||Math.abs(r.h-r.compactHeight)>1)problems.push(`${width}/${theme} ${r.kind}: child height ${r.h} must match its shared row mode ${r.compactHeight}`);
     if(width===390&&r.more&&(r.more.right>r.right+1||r.more.width<32||r.more.height<32))problems.push(`${width}/${theme}: More stays inside the row with a 32px target`);
-    if(width===1280&&r.quote&&r.agent&&r.quote.right>r.agent.x-4)problems.push(`${width}/${theme}: question must end before owner`);
     if(!r.status)problems.push(`${width}/${theme}: status chip stays visible`);
     if(r.kind==='task'&&r.stage)problems.push(`${width}/${theme}: redundant task stage icon`);
-    if(r.kind==='item'&&(!r.file||!r.quote?.title||r.quote.white!=='nowrap'||r.quote.nameWhite!=='nowrap'||r.quote.overflow!=='ellipsis'))problems.push(`${width}/${theme}: file icon and truncated question with full hover text`);
+    if(r.kind==='item'&&(!r.file||r.quote?.title))problems.push(`${width}/${theme}: file keeps its original icon and question markup`);
    }
    if(await ev('document.documentElement.scrollWidth>innerWidth+1'))problems.push(`${width}/${theme}: horizontal overflow`);
   }
  } finally { await client.close(); }
  assert.deepEqual(problems,[],'compact goal children');
- console.log('PASS compact goal task/file rows, stage chips only, 1280/390 light/dark');
+ console.log('PASS compact goal task rows and unchanged file rows, stage chips only, 1280/390 light/dark');
 })().catch(e=>{console.error(e);process.exitCode=1;});

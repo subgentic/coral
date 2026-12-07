@@ -416,10 +416,3 @@
 
 /* Inbox task stages are already named by the status chip (#24906). Keep the grid track so titles and checkboxes stay aligned. */
 #group-table-view[data-group^="hub-inbox:"] .ir-row[data-ir-kind="task"] .ir-kind-task, #inbox-page .ir-row[data-ir-kind="task"] .ir-kind-task { display: none; }
-
-/* The file name and question share the Compact name field. No row geometry override. */
-.ir-fileline { display: flex; align-items: baseline; gap: 8px; min-width: 0; overflow: hidden; }
-.ir-fileline > .ir-name { flex: 0 0 auto; max-width: 45%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ir-fileline > .ir-quote { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-ledger-meta); font-weight: var(--fw-regular); color: var(--text-secondary); }
-
-:root .ir-row .ir-fileline .ir-mode-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
