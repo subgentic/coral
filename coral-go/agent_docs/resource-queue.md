@@ -22,7 +22,7 @@ queue:
     folder: { template: "/tmp/ts-{slot}" }
 ```
 
-A deploys queue names `repo`, `branch` and its `stages` (the first is `approved`; each later one has `reached: { on_branch: main }` or `reached: { in_tag: "v*" }`; `{branch}` is the queue's own branch). A field Coral does not know is refused by its name, and so is one a later slice brings (setup, cleanup, needs, release_branch): a queue is never made from a file Coral half understood. Names are unique across types. Who may: the Operator and an Orchestrator apply, under each type's own rules (an Orchestrator's deploys queue takes its own team's tasks); any agent may `check` a file and post it for its Orchestrator. `GET /api/queues/templates` and `PUT /api/queues/{name}[?check=1]` are the same; they never go through Coral Hub.
+A deploys queue names `repo`, `branch` and its `stages` (the first is `approved`; each later one has `reached: { on_branch: main }` or `reached: { in_tag: "v*" }`; `{branch}` is the queue's own branch). A field Coral does not know is refused by its name, and so is one a later slice brings (setup, cleanup, needs, release_branch): a queue is never made from a file Coral half understood. Names are unique across types. Who may: the Operator and an Orchestrator apply, under each type's own rules (an Orchestrator's deploys queue takes its own team's tasks); any agent may `check` a file and post it for its Orchestrator (a deploys queue's folder is the Operator's to read: an agent's check says "the repository named in the document" and never lists `repo` as a change). `GET /api/queues/templates` and `PUT /api/queues/{name}[?check=1]` are the same; they never go through Coral Hub.
 
 ## For an agent
 
