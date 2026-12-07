@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -33,14 +34,18 @@ func TestFirstCommitSecretNamesAndLiteralPathspecs(t *testing.T) {
 	}
 	srv, _ := scheduleTestServer(t)
 	dir := t.TempDir()
-	secrets := []string{"AuthKey.p8", ".git-credentials", ".htpasswd", "vault.kdbx", "terraform.tfstate", "terraform.tfstate.backup", "prod.tfvars", "a.auto.tfvars", "id_*"}
+	glob := "id_*" // a secret-looking name that, as a pattern, also matches id_rsa.pub
+	if runtime.GOOS == "windows" {
+		glob = "id_[r]sa.pu[b]" // Windows refuses * in a file name; [ ] is allowed and is a pattern too (task #24972)
+	}
+	secrets := []string{"AuthKey.p8", ".git-credentials", ".htpasswd", "vault.kdbx", "terraform.tfstate", "terraform.tfstate.backup", "prod.tfvars", "a.auto.tfvars", glob}
 	keep := []string{"main.go", "id_rsa.pub", "terraform.tf"}
 	writeFiles(t, dir, append(append([]string{}, secrets...), keep...)...)
 	code, body := sendJSON(t, http.MethodPost, srv.URL+"/api/scheduled/jobs/init-repo", map[string]any{"repo_path": dir, "include_files": true})
 	require.Equal(t, http.StatusOK, code, "%v", body)
 	out, err := consoletest.HiddenCommand("git", "-C", dir, "ls-tree", "-r", "--name-only", "HEAD").Output()
 	require.NoError(t, err)
-	assert.ElementsMatch(t, keep, strings.Fields(string(out)), "every secret-looking file is out and nothing else is (id_* is a file name, not a pattern that takes id_rsa.pub out too)")
+	assert.ElementsMatch(t, keep, strings.Fields(string(out)), "every secret-looking file is out and nothing else is (%s is a file name, not a pattern that takes id_rsa.pub out too)", glob)
 	left, _ := body["left_out"].([]any)
 	assert.Len(t, left, len(secrets), "%v", body["left_out"])
 }

@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -140,7 +141,11 @@ func TestTeamCommitDoesNotCommitAStagedSecretItLeftOut(t *testing.T) {
 func TestTeamCommitTakesFileNamesLiterally(t *testing.T) {
 	base, ts := uncommittedServer(t)
 	name, dir := teamWithWork(t, ts)
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "*"), []byte("star\n"), 0o644))
+	glob := "*" // as a pattern, every file
+	if runtime.GOOS == "windows" {
+		glob = "[.]env" // Windows refuses * in a file name; [ ] is allowed, and as a pattern this is the left-out .env (task #24972)
+	}
+	require.NoError(t, os.WriteFile(filepath.Join(dir, glob), []byte("star\n"), 0o644))
 	code, body := sendJSON(t, http.MethodPost, base+"/api/teams/detail/"+name+"/commit", map[string]any{"folder": dir, "message": "work"})
 	require.Equal(t, http.StatusOK, code, "%v", body)
 	committed := uncGit(t, dir, "show", "--name-only", "--format=", "HEAD")
