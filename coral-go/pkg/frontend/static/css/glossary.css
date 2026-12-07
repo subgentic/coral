@@ -1,6 +1,6 @@
 /* Render-only meaning controls and their Settings list. */
 .glossary-word { cursor:help; text-decoration:none; border-radius:var(--radius-sm); }
-.glossary-item:hover .glossary-word,.glossary-word:focus-visible,.glossary-word.glossary-keyfocus { text-decoration:underline dotted; text-underline-offset:3px; }
+.glossary-item:hover .glossary-word,.ir-row:hover .glossary-word,.glossary-word:focus-visible,.glossary-word.glossary-keyfocus { text-decoration:underline dotted; text-underline-offset:3px; }
 .glossary-word:focus-visible,.glossary-word.glossary-keyfocus { outline:2px solid var(--link-text); outline-offset:2px; }
 .glossary-card,.glossary-selection { position:fixed; z-index:12000; padding:var(--card-pad); border:var(--card-border); border-radius:var(--card-radius); background:var(--card-fill); color:var(--text-primary); box-shadow:var(--shadow-lg); width:min(360px,calc(100vw - 16px)); max-height:calc(100dvh - 16px); overflow:auto; box-sizing:border-box; }
 .glossary-card,.glossary-intro,.glossary-definition,.glossary-empty { font-size:var(--fs-base); }
