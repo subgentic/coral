@@ -70,3 +70,6 @@
 #queue-tab-body > .queue-tab-desc { margin: -4px 0 12px; }
 .queue-res-tabs { margin: 0 0 16px; }
 .queue-spread-title { margin: 0 0 12px; font-size: var(--fs-lg); font-weight: var(--fw-title); line-height: var(--lh-label); }
+/* All resources (task #24936): a resource's heading in the one table opens its own view. */
+#queue-tab-body .queue-res-open { color: inherit; text-decoration: none; }
+#queue-tab-body .queue-res-open:hover { color: var(--accent); text-decoration: underline; }
