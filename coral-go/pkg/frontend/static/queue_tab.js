@@ -67,8 +67,15 @@ function pickView(key) {
     note({ view: 'queue', ...(view !== 'resources' ? { query: `?view=${view}` } : {}) });
     drawQueueTab();
 }
+let mergesTimer = 0;
+function mergesClock() { // every 30 s while Merges is shown; it stops itself when it is not (a timer left running would also keep the node tests alive)
+    if (mergesTimer) return;
+    mergesTimer = setInterval(() => { if (!active || view !== 'merges') { clearInterval(mergesTimer); mergesTimer = 0; } else if (!document.hidden) merges?.refresh(); }, 30000);
+}
 function loadMerges() {
-    if (merges || mergesLoading) return;
+    mergesClock();
+    if (merges) { merges.refresh(); return; } // opened again: read again, quietly (task #24826: the list kept its first read until Refresh)
+    if (mergesLoading) return;
     mergesLoading = true;
     createMergesView().then(m => { merges = m; m.start(() => { if (active && view === 'merges') drawQueueTab(); }); }).catch(() => { mergesLoading = false; if (view === 'merges') body()?.replaceChildren(emptyState('Merges could not be loaded.', 'Select another view, then Merges to try again.')); });
 }
@@ -160,7 +167,8 @@ export function showQueueTab() {
     if (view === 'merges') loadMerges();
     const host = document.getElementById('queue-view'); if (!host) return;
     if (!body()) { const b = el('div', 'queue-tab-body'); b.id = 'queue-tab-body'; host.append(b); }
-    if (!wired) { wired = true; state.stopQueue = leaveQueueTab; AQ.onQueueChanged(() => { if (active) drawQueueTab(); }); document.addEventListener('coral:servers-updated', () => { if (active) drawQueueTab(); }); }
+    if (!wired) { wired = true; state.stopQueue = leaveQueueTab; AQ.onQueueChanged(() => { if (active) drawQueueTab(); }); document.addEventListener('coral:servers-updated', () => { if (active) drawQueueTab(); });
+        document.addEventListener('visibilitychange', () => { if (active && view === 'merges' && !document.hidden) merges?.refresh(); }); } // Merges: read again when the tab is seen again (task #24826)
     const box = document.getElementById('queue-search');
     if (box && !box.dataset.wired) { box.dataset.wired = '1'; box.addEventListener('input', () => { query = box.value.trim().toLowerCase(); drawQueueTab(); }); } // the sidebar's search box: the page loads with the tab
     AQ.watchQueue(true);
@@ -175,7 +183,7 @@ async function createMergesView() {
     const DT = await importOnce('./data_table.js');
     const { requestJson } = await importOnce('./request_json.js');
     const { el } = DT;
-    let queues = [], queue = '', result = null, error = '', loading = false, generation = 0, changed = () => {};
+    let queues = [], queue = '', result = null, error = '', loading = false, quiet = false, generation = 0, changed = () => {};
     const { toolbarToggle } = await importOnce('./toolbar_toggle.js');
     let team = '', yours = false;
     const table = DT.tableState();
@@ -185,6 +193,16 @@ async function createMergesView() {
     const words = value => markHidden(String(value || ''), { strict: true });
     const pendingCount = () => result ? result.rows.filter(r => r.landed.state === 'no').length : undefined;
     const defaults = { waiting: 'Waiting', landed: 'Landed', released: 'Released', unknown: 'Unknown' };
+    // A read nobody asked for (the view opened again, the tab visible again, the 30 s clock): no 'Reading…', no redraw unless Merges itself changed, and a failure leaves the list as it was.
+    async function refresh() {
+        if (isCloud() || quiet) return;
+        if (!result) { if (!loading) read(); return; }
+        if (loading) return;
+        const n = generation; quiet = true;
+        try { const data = await requestJson('GET', `/api/merges${queue ? `?queue=${encodeURIComponent(queue)}` : ''}`); if (n === generation && !loading && (error || JSON.stringify(data) !== JSON.stringify(result))) { error = ''; result = data; queues = data.queues || []; queue = data.queue?.id || queue; changed(); } }
+        catch { /* the list on screen stays */ }
+        finally { quiet = false; }
+    }
     const viewName = () => words(result?.queue?.name || 'Merges');
     const stageKey = r => r.landed.state === 'unknown' || r.release.state === 'unknown' ? 'unknown' : r.release.state === 'released' ? 'released' : r.landed.state === 'yes' ? 'landed' : 'waiting';
     const stage = r => words(result?.queue?.definition?.stages?.[stageKey(r)] || defaults[stageKey(r)]);
@@ -280,5 +298,5 @@ async function createMergesView() {
         }).el);
         if (result.hidden > 0) host.append(el('p', 'queue-merge-meta queue-merges-hidden', `${result.hidden} approved before ${result.hidden_before || 'the newest release'} ${result.hidden === 1 ? 'is' : 'are'} hidden.`)); // the list hides what was approved before the newest release tag (task #24759): say so, or the Operator cannot tell rows are missing (task #24774)
     }
-    return { pendingCount, viewName, start, draw, version: () => version };
+    return { pendingCount, viewName, start, draw, refresh, version: () => version };
 }
