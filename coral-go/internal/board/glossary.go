@@ -172,6 +172,9 @@ func cleanGlossaryText(field, v string, max int, multi bool) (string, error) {
 		if unicode.IsControl(r) && !(multi && r == '\n') {
 			return "", glossaryInvalid(field + " may not hold a control character or a line break")
 		}
+		if unicode.Is(unicode.Cf, r) { // zero-width and bidi format characters: the Operator would read something other than what is stored
+			return "", glossaryInvalid(field + " may not hold an invisible or text-direction character")
+		}
 	}
 	if len([]rune(v)) > max {
 		return "", glossaryInvalid(fmt.Sprintf("%s is longer than %d characters", field, max))
