@@ -78,7 +78,8 @@ type Server struct {
 	cfg             *config.Config
 	db              *store.DB
 	boardStore      *board.Store
-	resourceQueue   *resourcequeue.Queue // the resource lines (registerResources); nil when the queue is off
+	resourceQueue   *resourcequeue.Queue       // the resource lines (registerResources); nil when the queue is off
+	spendQueues     *routes.SpendQueuesHandler // the spend queues (task #24844)
 	backend         ptymanager.TerminalBackend
 	terminal        ptymanager.SessionTerminal
 	keyStore        *auth.KeyStore

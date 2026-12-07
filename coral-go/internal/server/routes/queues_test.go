@@ -91,8 +91,8 @@ func TestQueuesNameClashNeedsATypeAndBadInputIsRefused(t *testing.T) {
 	assert.Equal(t, "resources", out["type"])
 	code, _ = g.do("operator", "GET", "/api/queues/nothing", nil)
 	assert.Equal(t, 404, code)
-	code, out = g.do("operator", "GET", "/api/queues?type=spend", nil)
-	assert.Equal(t, 400, code, "spend is not read yet")
+	code, out = g.do("operator", "GET", "/api/queues?type=deploy", nil)
+	assert.Equal(t, 400, code, "a type that is none of the three is refused (spend is read since task #24844)")
 	assert.Equal(t, "bad_type", out["code"])
 }
 

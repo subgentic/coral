@@ -1,0 +1,57 @@
+package server
+
+import (
+	"context"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/subgentic/coral/internal/limitwaits"
+	"github.com/subgentic/coral/internal/server/routes"
+	"github.com/subgentic/coral/internal/store"
+)
+
+// registerSpendQueues serves the spend queues (task #24844, queues spec section 4) and starts their one-minute look, which tells the Orchestrators once per budget and period. It does not depend on the
+// resource queue: a resource state file that cannot be read leaves the budgets working. With no budget, the look reads nothing and posts nothing.
+func (s *Server) registerSpendQueues(r chi.Router) *routes.SpendQueuesHandler {
+	ts, ss := store.NewTokenUsageStore(s.db), store.NewSessionStore(s.db)
+	h := &routes.SpendQueuesHandler{
+		B: s.boardStore,
+		Usage: func(ctx context.Context, since string) ([]store.AgentUsageSummary, error) {
+			return ts.GetUsageSummaryByAgentBoardGrossUntil(ctx, since, "", "")
+		},
+		Live: ss.GetAllLiveSessions,
+		Waits: func() ([]limitwaits.Wait, error) {
+			if s.limitWaits == nil { // read at each call: the limit waits are opened after this
+				return nil, nil
+			}
+			return s.limitWaits.Open()
+		},
+		Taken: s.queueNameTaken,
+	}
+	r.Get("/api/spend-queues", h.List)
+	r.Get("/api/spend-queues/{name}", h.Show)
+	r.Put("/api/spend-queues/{name}", h.Put)
+	r.Delete("/api/spend-queues/{name}", h.Delete)
+	s.goBackground(func(ctx context.Context) { h.Run(ctx, time.Minute) })
+	return h
+}
+
+// queueNameTaken is the type of a resource or merge queue named name, "" when none is.
+func (s *Server) queueNameTaken(ctx context.Context, name string) string {
+	if q := s.resourceQueue; q != nil {
+		for _, st := range q.All() {
+			if st.Resource.Key == name {
+				return "resources"
+			}
+		}
+	}
+	if qs, err := s.boardStore.ListMergeQueues(ctx); err == nil {
+		for _, q := range qs {
+			if q.Name == name {
+				return "deploys"
+			}
+		}
+	}
+	return ""
+}

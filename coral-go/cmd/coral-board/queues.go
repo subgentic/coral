@@ -13,13 +13,13 @@ import (
 
 const queuesUsageText = `Usage: coral-board queues <list|show> [args]
 
-Every queue of this computer in one shape: Resources (the computers and slots you claim, coral-board resource) and Deploys (the merge queues, coral-board merges). A queue is a list of items that move through stages
-under limits. This is a read: nothing here changes a queue; the commands of each type do.
+Every queue of this computer in one shape: Resources (the computers and slots you claim, coral-board resource), Deploys (the merge queues, coral-board merges) and Spend (budgets of model tokens or
+dollars per day, week or month, and where each stands). A queue is a list of items that move through stages under limits. This is a read: nothing here changes a queue; the commands of each type do.
 
-  queues list [--type resources|deploys] [--json]   every queue: its type, its limits and how many items stand in each stage
-  queues show <name> [--type resources|deploys] [--json]
-                                                    one queue: its definition and where each item stands. A name is unique across types except that a resource and a
-                                                    deploys queue can share one: then --type says which
+  queues list [--type resources|deploys|spend] [--json]   every queue: its type, its limits and how many items stand in each stage
+  queues show <name> [--type resources|deploys|spend] [--json]
+                                                    one queue: its definition and where each item stands (for a budget, how much of it is used). A name is unique
+                                                    across types except that a resource and a deploys queue can share one: then --type says which
 `
 
 type queueDoc struct {
@@ -95,13 +95,13 @@ func queuesRead(sub string, rest []string) {
 			return
 		}
 	}
-	if typ != "" && typ != "resources" && typ != "deploys" {
-		fmt.Fprintln(os.Stderr, "--type is resources or deploys")
+	if typ != "" && typ != "resources" && typ != "deploys" && typ != "spend" {
+		fmt.Fprintln(os.Stderr, "--type is resources, deploys or spend")
 		exitFn(1)
 		return
 	}
 	if sub == "show" && name == "" {
-		fmt.Fprintln(os.Stderr, "Usage: coral-board queues show <name> [--type resources|deploys] [--json]")
+		fmt.Fprintln(os.Stderr, "Usage: coral-board queues show <name> [--type resources|deploys|spend] [--json]")
 		exitFn(1)
 		return
 	}
@@ -147,7 +147,13 @@ func queuesRead(sub string, rest []string) {
 	fmt.Printf("  teams: %s; may move an item by hand: %s\n", listOrAll(q.Teams, "every team"), listOrAll(q.Movers, "the Operator and Orchestrators"))
 	keys := make([]string, 0, len(q.Details))
 	for k := range q.Details {
+		if q.Type == "spend" && k == "meters" {
+			continue // said one budget a line below
+		}
 		keys = append(keys, k)
+	}
+	for _, m := range spendMeters(q) {
+		fmt.Println("  " + m)
 	}
 	sort.Strings(keys)
 	for _, k := range keys {
@@ -164,6 +170,15 @@ func queuesRead(sub string, rest []string) {
 }
 
 func printQueueLine(q queueDoc) {
+	if q.Type == "spend" {
+		n := len(spendMeters(q))
+		held := ""
+		if c := q.Counts["provider_limit"]; c > 0 {
+			held = fmt.Sprintf(", %d waiting for a provider's limit", c)
+		}
+		fmt.Printf("%s (spend): %d %s, %d told%s\n", q.Name, n, plural(n, "budget", "budgets"), q.Counts["told"], held)
+		return
+	}
 	var counts []string
 	for _, s := range q.Stages {
 		counts = append(counts, fmt.Sprintf("%d %s", q.Counts[s.Key], strings.ToLower(s.Word)))
@@ -187,6 +202,9 @@ func queueItemLine(it queueItem, q queueDoc) string {
 			word = s.Word
 		}
 	}
+	if it.Stage == "provider_limit" {
+		word = "Provider limit"
+	}
 	var b strings.Builder
 	b.WriteString(word)
 	if it.Who != "" {
@@ -201,11 +219,64 @@ func queueItemLine(it queueItem, q queueDoc) string {
 	if it.Place != 0 {
 		fmt.Fprintf(&b, ", place %d", it.Place)
 	}
-	if it.Until != "" {
+	switch {
+	case it.Until != "" && it.Stage == "provider_limit":
+		b.WriteString(", its provider's limit resets at " + it.Until + " (not a Coral budget)")
+	case it.Until != "":
 		b.WriteString(", lease until " + it.Until)
 	}
 	if it.Why != "" {
 		b.WriteString(", cannot be granted now: " + it.Why)
 	}
 	return b.String()
+}
+
+// spendMeters is one line per budget of a spend queue: "Web app team (team web, per day): 2.9M of 3M tokens today, 96%; told", from details.meters.
+func spendMeters(q queueDoc) []string {
+	ms, _ := q.Details["meters"].([]any)
+	out := make([]string, 0, len(ms))
+	for _, raw := range ms {
+		m, _ := raw.(map[string]any)
+		if m == nil {
+			continue
+		}
+		str := func(k string) string { v, _ := m[k].(string); return v }
+		num := func(k string) float64 { v, _ := m[k].(float64); return v }
+		unit, scope := str("unit"), "everything"
+		switch sc := m["scope"].(type) {
+		case map[string]any:
+			team, _ := sc["team"].(string)
+			if agent, _ := sc["agent"].(string); agent != "" {
+				scope = agent + " of " + team
+			} else {
+				scope = "team " + team
+			}
+		}
+		word := ""
+		if p, ok := m["period"].(map[string]any); ok {
+			word, _ = p["word"].(string)
+		}
+		line := fmt.Sprintf("%s (%s, per %s): %s of %s %s %s, %d%%", str("name"), scope, str("per"), spendFigure(num("used"), unit), spendFigure(num("amount"), unit), unit, word, int(num("share")))
+		if str("stage") == "told" {
+			line += "; the Orchestrators were told"
+		} else if nx, ok := m["next"].(map[string]any); ok {
+			at, _ := nx["at"].(float64)
+			line += fmt.Sprintf("; next: tell the Orchestrators at %d%%", int(at))
+		}
+		out = append(out, line)
+	}
+	return out
+}
+
+func spendFigure(v float64, unit string) string {
+	if unit == "usd" {
+		return fmt.Sprintf("$%.2f", v)
+	}
+	switch {
+	case v >= 1e6:
+		return strings.TrimSuffix(strings.TrimSuffix(fmt.Sprintf("%.1f", v/1e6), "0"), ".") + "M"
+	case v >= 1e3:
+		return strings.TrimSuffix(strings.TrimSuffix(fmt.Sprintf("%.1f", v/1e3), "0"), ".") + "K"
+	}
+	return fmt.Sprintf("%.0f", v)
 }

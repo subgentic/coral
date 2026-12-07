@@ -133,7 +133,7 @@ func (s *Server) registerResources(r chi.Router, sess *routes.SessionsHandler) {
 		h.AgentPID = s.sessionPID
 	}
 	r.Get("/api/resources", h.List)
-	qh := &routes.QueuesHandler{R: h, B: s.boardStore} // the one read over resources and merges (#24836)
+	qh := &routes.QueuesHandler{R: h, B: s.boardStore, Spend: s.spendQueues} // the one read over resources and merges (#24836)
 	r.Get("/api/queues", qh.List)
 	r.Get("/api/queues/{name}", qh.Show)
 	r.Get("/api/resource-spread", h.Spread)

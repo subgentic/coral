@@ -6,7 +6,25 @@ A **resource** is a shared thing with a number of **slots**, such as `mac-heavy`
 
 ## Every queue in one shape (read only)
 
-`coral-board queues list [--type resources|deploys] [--json]` and `coral-board queues show <name> [--type ...] [--json]` read the resources and the merge queues (Deploys) in one shape: name, type, description, teams, who may move an item, limits, stages, how many items stand in each stage, and for `show` the items. It changes nothing: each type keeps its own commands (`resource ...`, `merges ...`). `GET /api/queues` and `GET /api/queues/{name}` are the same read; they never go through Coral Hub. A deploys queue's folder is shown to the Operator at this computer only.
+`coral-board queues list [--type resources|deploys|spend] [--json]` and `coral-board queues show <name> [--type ...] [--json]` read the resources, the merge queues (Deploys) and the spend budgets (Spend) in one shape: name, type, description, teams, who may move an item, limits, stages, how many items stand in each stage, and for `show` the items. It changes nothing: each type keeps its own commands (`resource ...`, `merges ...`). `GET /api/queues` and `GET /api/queues/{name}` are the same read; they never go through Coral Hub. A deploys queue's folder is shown to the Operator at this computer only.
+
+## Spend budgets (read and notice only)
+
+A spend queue holds budgets of model tokens (or US dollars) per day, week or month, for everything, one team, or one agent of one team, and shows how much of each is used now. Token use is read from what Coral already records: input plus output tokens, the same count as the Tokens per commit page. An agent program that reports no usage (Gemini today) is listed as not counted, never as zero. A dollar budget counts only the cost an agent program reports.
+
+When a budget passes its `told` share (80% unless the definition says otherwise), each team the budget covers gets one notice on its board, addressed to its Orchestrators, once per budget and period. Nothing else happens yet: no work is held, no model is switched, nobody is asked. A budget is counted at most a minute late, so one long turn can pass it.
+
+`coral-board queues show "<name>"` prints each budget with its use and what is next. `GET /api/spend-queues` and `GET /api/spend-queues/{name}` are the same read with the agents waiting for a provider's limit (not a Coral budget) and the records. `PUT /api/spend-queues/{name}` makes or replaces a queue from its definition (the Operator; an Orchestrator only with budgets for its own team), and `DELETE` removes it. An unknown field is refused by name:
+
+```json
+{"description": "Model tokens per day.",
+ "limits": {"budgets": [
+   {"name": "Everything", "scope": "all", "per": "day", "amount": 8000000, "unit": "tokens"},
+   {"name": "Web app team", "scope": {"team": "Web app"}, "per": "day", "amount": 3000000},
+   {"name": "QA Engineer", "scope": {"agent": "QA Engineer", "team": "Web app"}, "per": "week", "amount": 1000000}]},
+ "stages": [{"key": "running"}, {"key": "told", "at": 80, "do": "tell_orchestrator"}],
+ "done": {"reset": "period"}}
+```
 
 ## For an agent
 

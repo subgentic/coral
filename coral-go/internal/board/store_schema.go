@@ -72,6 +72,9 @@ func (s *Store) ensureSchema(ctx context.Context) error {
 	if err := s.initMergeBatches(ctx); err != nil {
 		return err
 	}
+	if err := s.initSpendQueues(ctx); err != nil {
+		return err
+	}
 	if err := s.initIntakes(ctx); err != nil {
 		return err
 	}
