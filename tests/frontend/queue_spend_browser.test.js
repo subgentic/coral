@@ -38,7 +38,7 @@ const STUB = `(() => { const real = window.fetch.bind(window), ago = m => new Da
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const shot = sceneShots(Page, 'queue-spend');
-    const open = async url => { await Page.navigate({ url: BASE + url }); await Page.loadEventFired(); await install(); await coralReady(ev); await waitFor(`!!document.querySelector('#queue-tab-body > h2')`, 'Queues drawn', 10000); };
+    const open = async url => { await Page.navigate({ url: BASE + url }); await Page.loadEventFired(); await install(); await coralReady(ev); await waitFor(`!!document.querySelector('#queue-tab-body h2')`, 'Queues drawn', 10000); };
     const text = sel => ev(`(document.querySelector(${JSON.stringify(sel)})?.textContent || '').replace(/\\s+/g, ' ').trim()`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Page.addScriptToEvaluateOnNewDocument({ source: STUB });
@@ -47,7 +47,7 @@ const STUB = `(() => { const real = window.fetch.bind(window), ago = m => new Da
             const nav = mobile ? '#queue-tab-body > .view-list' : '#queue-nav-list';
             await open('/queue');
             await waitFor(`document.querySelectorAll('${nav} button[data-key^="spend:"]').length === 2`, w + ': the two spend queues listed', 10000);
-            assert.deepEqual(await ev(`[...document.querySelectorAll('${nav} button[data-key]')].map(b => b.dataset.key)`), ['resource:heavy', 'deploy:1', 'spend:Daily budgets', 'spend:Paid APIs'], 'Spend comes after Resources and Deploys');
+            assert.deepEqual(await ev(`[...document.querySelectorAll('${nav} button[data-key]')].map(b => b.dataset.key)`), ['resource:', 'resource:heavy', 'deploy:1', 'spend:Daily budgets', 'spend:Paid APIs'], 'Spend comes after Resources and Deploys');
             if (!mobile) {
                 assert.deepEqual(await ev(`[...document.querySelectorAll('#queue-nav-list .view-list-title')].map(h => h.textContent)`), ['Resources', 'Deploys', 'Spend'], 'a Spend section');
                 assert.deepEqual(await ev(`[...document.querySelectorAll('#queue-nav-list button[data-key^="spend:"] .view-list-sub')].map(h => h.textContent)`), ['3 budgets', '2 budgets'], 'how many budgets, under the name');
@@ -56,7 +56,7 @@ const STUB = `(() => { const real = window.fetch.bind(window), ago = m => new Da
             }
             await ev(`document.querySelector('${nav} button[data-key="spend:Daily budgets"]').click(); true`);
             await waitFor(`location.search === '?spend=Daily%20budgets' && document.querySelectorAll('#queue-tab-body .queue-spend-meter').length === 3 && !!document.querySelector('#queue-tab-body .queue-spend-held tbody tr')`, w + ': the budgets and their address', 10000);
-            assert.equal(await text('#queue-tab-body > h2'), 'Daily budgets');
+            assert.equal(await text('#queue-tab-body h2'), 'Daily budgets');
             assert.equal(await text('#queue-tab-body > .queue-tab-desc'), 'Spend · Model tokens per day. The Orchestrators are told as a budget fills.');
             const m = await ev(`[...document.querySelectorAll('#queue-tab-body .queue-spend-meter')].map(x => [x.querySelector('.queue-spend-meter-h').textContent, x.querySelector('.queue-spend-meter-f').textContent, x.querySelector('.queue-spend-fill').className.replace('queue-spend-fill ', ''), x.querySelector('.queue-spend-fill').style.width, x.querySelector('[role=meter]').getAttribute('aria-valuenow')])`);
             assert.deepEqual(m, [
@@ -98,9 +98,9 @@ const STUB = `(() => { const real = window.fetch.bind(window), ago = m => new Da
             if (!mobile) await shot(`spend-definition-${w}`);
 
             await Page.reload(); await Page.loadEventFired(); await install(); await coralReady(ev);
-            await waitFor(`document.querySelector('#queue-tab-body > h2')?.textContent === 'Daily budgets' && document.querySelectorAll('#queue-tab-body .queue-spend-meter').length === 3`, w + ': reload keeps the Spend queue', 10000);
+            await waitFor(`document.querySelector('#queue-tab-body h2')?.textContent === 'Daily budgets' && document.querySelectorAll('#queue-tab-body .queue-spend-meter').length === 3`, w + ': reload keeps the Spend queue', 10000);
             await ev(`document.querySelector('${nav} button[data-key="spend:Paid APIs"]').click(); true`);
-            await waitFor(`location.search === '?spend=Paid%20APIs' && document.querySelector('#queue-tab-body > h2')?.textContent === 'Paid APIs'`, 'another spend queue', 10000);
+            await waitFor(`location.search === '?spend=Paid%20APIs' && document.querySelector('#queue-tab-body h2')?.textContent === 'Paid APIs'`, 'another spend queue', 10000);
         }
 
         // no budget: no Spend section, and the resources read as before
