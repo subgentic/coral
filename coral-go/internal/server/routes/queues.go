@@ -16,7 +16,7 @@ import (
 //	GET /api/queues[?type=resources|deploys]   every queue, without its items, each with how many items stand where
 //	GET /api/queues/{name}[?type=...]          one queue with its items. A name is unique across types except that a merge queue and a resource can share one: then ?type= says which
 //
-// Never through Coral Hub (the queues span every team of this computer); through the owner's own session only. A deploys queue's folder (repo) is the Operator's at this computer to read.
+// Through Coral Hub only the summary list is reachable, and only by the computer owner (#24848). Detail and mutation routes stay closed. A deploys queue's folder (repo) is the Operator's at this computer to read.
 type QueuesHandler struct {
 	R *ResourcesHandler
 	B *board.Store

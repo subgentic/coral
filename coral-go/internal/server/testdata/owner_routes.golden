@@ -62,6 +62,7 @@ GET /api/launch-disclosure view owner-only
 GET /api/needs-you view owner-only
 GET /api/operator-asks view owner-only
 GET /api/proposals view owner-only
+GET /api/queues view owner-only
 GET /api/resources view owner-only
 GET /api/resources/{name} view owner-only
 GET /api/review-drafts/counts view owner-only
