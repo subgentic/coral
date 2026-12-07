@@ -50,8 +50,8 @@
       "reason": "the local read (/api/skills?status=pending) is this computer's alone: the Skills Store stays on the computer. Through a Hub each computer's own list of what waits (/api/needs-you?kind=skill) is read with serverUrl over inboxSources, shown as text to approve at the computer (#13841, #14046)"
     },
     "queue_tab.js": {
-      "count": 1,
-      "reason": "the Spread panel reads this computer's own spread report (GET /api/resource-spread); it is drawn for 'This computer' only, a linked computer's spread is that computer's own Coral's"
+      "count": 2,
+      "reason": "the Spread panel reads this computer's own spread report (GET /api/resource-spread); it is drawn for 'This computer' only, a linked computer's spread is that computer's own Coral's. The Deploys section lists this computer's merge queues (GET /api/merges/queues, owner only, never through the Hub: on the Hub the section has its one Merges row and no read is made; task #24835)"
     },
     "received_cap_notice.js": {
       "count": 1,

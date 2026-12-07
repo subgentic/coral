@@ -48,3 +48,8 @@
 
 .queue-merge-task .queue-merge-id { margin-inline-end: 6px; }
 .queue-merge-context .queue-merge-sha { font-size: inherit; }
+
+/* Queues (task #24835, spec #24830 mock 1): a resource's own view, its how-to under the name, then its tabs. */
+#queue-tab-body > .queue-tab-desc { margin: -4px 0 12px; }
+.queue-res-tabs { margin: 0 0 16px; }
+.queue-spread-title { margin: 0 0 12px; font-size: var(--fs-lg); font-weight: var(--fw-title); line-height: var(--lh-label); }
