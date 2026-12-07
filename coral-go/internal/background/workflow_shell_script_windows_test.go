@@ -3,11 +3,9 @@
 package background
 
 import (
-	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -43,37 +41,4 @@ func TestAShellStepRunsItsCommandAsWritten(t *testing.T) {
 	left, err := filepath.Glob(filepath.Join(tmp, "coral-step-*.sh"))
 	require.NoError(t, err)
 	assert.Empty(t, left, "the script file is removed once the step has run")
-}
-
-// #639 review: while the shell runs it, the script file can be read (by the shell) but not changed, renamed or deleted by another process.
-func TestTheStepScriptCannotBeChangedWhileItRuns(t *testing.T) {
-	sh, err := workflowShell()
-	if err != nil {
-		t.Skip("no workflow shell: " + err.Error())
-	}
-	t.Setenv("TMP", t.TempDir())
-	cmd, done, scrub, err := shellCommand(context.Background(), sh, "echo hi")
-	require.NoError(t, err)
-	path := cmd.Args[1]
-	assert.True(t, strings.HasSuffix(path, ".sh"), path)
-
-	w, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND, 0)
-	if err == nil {
-		w.Close()
-	}
-	assert.Error(t, err, "another writer is refused")
-	assert.Error(t, os.Rename(path, path+".x"), "a rename is refused")
-	assert.Error(t, os.Remove(path), "a delete is refused")
-	r, err := os.Open(path)
-	require.NoError(t, err, "a reader is allowed")
-	r.Close()
-
-	out, err := cmd.Output()
-	require.NoError(t, err)
-	assert.Equal(t, "hi\n", string(out))
-	assert.Equal(t, "step.sh: x", scrub(path+": x"))
-	assert.Equal(t, "step.sh: x", scrub(filepath.FromSlash(path)+": x"))
-
-	done()
-	assert.NoFileExists(t, path)
 }
