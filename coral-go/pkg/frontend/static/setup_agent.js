@@ -24,6 +24,7 @@ export async function readyProviders(force = false, server = currentServer()) {
     if (!force && _last && Date.now() - _at < FRESH_MS) return _last;
     const got = await Promise.all(PROVIDERS.map(([type]) => cliFound(server, type, force)));
     _last = Object.fromEntries(PROVIDERS.map(([type], i) => [type, got[i]])); _at = Date.now();
+    state.cliReady = { until: _at + FRESH_MS, ready: _last }; // New agent / New team decide from it at once while it is fresh (launch_dialog.js), task #24912
     return _last;
 }
 /** True only when the server said every one of the three is missing: a probe that failed or timed out never blocks anyone. */
