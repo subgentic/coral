@@ -296,8 +296,8 @@ func (h *SessionsHandler) releaseOne(m *personHeld) error {
 			// that the box is gone: it waits, until personHoldMax.
 			clearSince = time.Time{}
 		case clearSince.IsZero():
-			clearSince = time.Now()
-		case time.Since(clearSince) >= personHoldSettle.Load():
+			clearSince = holdNow()
+		case holdNow().Sub(clearSince) >= personHoldSettle.Load():
 			if m.viaHub && MaxModeFromSettings(h.ss)() < tunnel.TierInteract {
 				return errSendModeLowered // the message waited with the authority a Coral Hub viewer at Interact had; it is not typed under a lower mode (Security's SHOULD on #6610)
 			}
@@ -363,6 +363,17 @@ func (h *SessionsHandler) CancelHeld(w http.ResponseWriter, r *http.Request) {
 // holdDuration is a timing a test shortens while a hold's goroutine may still be running (a message held when its test ends is released by the session's end, a moment later): read and set atomically, so the
 // -race detector sees no race between the two (#7448).
 type holdDuration struct{ ns atomic.Int64 }
+
+// personHoldNow is the clock the settle time is measured on: nil is the wall clock. A test sets its own so that "the next box opens inside the settle time" is a statement about the order of events,
+// not about how fast a loaded machine runs between two calls (task #24871).
+var personHoldNow atomic.Pointer[func() time.Time]
+
+func holdNow() time.Time {
+	if f := personHoldNow.Load(); f != nil {
+		return (*f)()
+	}
+	return time.Now()
+}
 
 func newHoldDuration(d time.Duration) *holdDuration {
 	v := &holdDuration{}
