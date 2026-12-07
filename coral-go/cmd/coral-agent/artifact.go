@@ -44,6 +44,11 @@ Fetch the newest version first, edit it, and pass the file id (or <file id>@<n> 
 edited). A bare file id is accepted when the newest version is your own; if someone else (a person's save in the
 editor, or another agent) saved a newer one, nothing is stored and Coral answers 409 with the newest link and the
 download line to run: fetch it, redo your change on it, upload again.
+A new version keeps its file's task and goal: with no --task, --no-task or --goal, --new-version-of links the
+upload to the task the earlier version was on while that task is still yours, whatever its state (pending,
+in progress, sent back, in review), even when you have another task in progress now. This prints
+"Attached to task #N <title> (kept from version M)". If that task is no longer yours, the usual rule
+applies (your task in progress, or none) and a Note says so. --task N, --no-task and --goal N always win.
 A new version keeps its file's name: an upload under a different name is refused (400 name_differs, naming
 both) unless you pass --rename (the file then has the new name), or upload it without --new-version-of
 as a file of its own. A first upload that is a version of nothing needs neither.
@@ -317,6 +322,8 @@ func uploadArtifactFull(serverURL, file, name, mediaType, sid, newVersionOf, tas
 		Line     string `json:"version_line"`
 		TaskID   int64  `json:"task_id"`
 		Title    string `json:"task_title"`
+		Kept     int    `json:"task_kept_from"`
+		Note     string `json:"task_note"`
 		Error    string `json:"error"`
 		Code     string `json:"code"`
 		Stripped bool   `json:"stripped"`
@@ -359,11 +366,18 @@ func uploadArtifactFull(serverURL, file, name, mediaType, sid, newVersionOf, tas
 		fmt.Fprintln(stderr, line)
 	}
 	if reply.TaskID > 0 { // the reply (stdout) is the JSON a script reads; the line for a person is on stderr (#7739)
-		if title := clitext.Clean(reply.Title); title != "" { // which task it went to, by name: a wrong target is seen at once (#16139)
-			fmt.Fprintf(stderr, "Attached to task #%d %s\n", reply.TaskID, title)
-		} else {
-			fmt.Fprintf(stderr, "Attached to task #%d\n", reply.TaskID)
+		why := ""
+		if reply.Kept > 0 { // a new version stays with its file's task (#24932)
+			why = fmt.Sprintf(" (kept from version %d)", reply.Kept)
 		}
+		if title := clitext.Clean(reply.Title); title != "" { // which task it went to, by name: a wrong target is seen at once (#16139)
+			fmt.Fprintf(stderr, "Attached to task #%d %s%s\n", reply.TaskID, title, why)
+		} else {
+			fmt.Fprintf(stderr, "Attached to task #%d%s\n", reply.TaskID, why)
+		}
+	}
+	if note := clitext.Clean(reply.Note); note != "" && newVersionOf != "" {
+		fmt.Fprintln(stderr, "Note: "+note)
 	}
 	return nil
 }

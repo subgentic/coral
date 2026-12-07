@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jmoiron/sqlx"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -31,4 +33,48 @@ func TestANewVersionThatNamesNoTaskKeepsTheTaskLinkOfItsFile(t *testing.T) {
 	rec, ok := readUploadRecord(k.coralDir, "s1", v2)
 	require.True(t, ok)
 	assert.Equal(t, task.ID, rec.TaskID, "and so is its upload record, which the Goal link reads (%s)", strconv.FormatInt(task.ID, 10))
+}
+
+// Task #24932: a new version stays with its file's task even when the uploader has ANOTHER task in progress now (the Inbox review file of a task that was sent back landed under the Glossary goal).
+func newVersionRigWithTwoTasks(t *testing.T) (l *linkRig, pending, inProgress int64, fileID string) {
+	t.Helper()
+	l = newLinkRig(t)
+	pending = l.task("alpha", "Backend", false) // sent back: pending again
+	inProgress = l.task("alpha", "Backend", true)
+	code, out := l.post("s1", "review, version one", map[string]string{"X-Artifact-Task": strconv.FormatInt(pending, 10)})
+	require.Equal(t, 201, code, out)
+	require.EqualValues(t, pending, out["task_id"])
+	return l, pending, inProgress, fmt.Sprint(out["uri"])
+}
+
+func TestANewVersionKeepsTheTaskOfItsFileWhileAnotherTaskIsInProgress(t *testing.T) {
+	l, pending, inProgress, fid := newVersionRigWithTwoTasks(t)
+	code, out := l.post("s1", "review, version two", map[string]string{"X-Artifact-New-Version-Of": fid})
+	require.Equal(t, 201, code, out)
+	assert.EqualValues(t, pending, out["task_id"], "kept from the earlier version, not the task %d in progress", inProgress)
+	assert.EqualValues(t, 1, out["task_kept_from"], "and the reply says which version it was kept from")
+}
+
+func TestANewVersionThatNamesATaskOrNoTaskGoesWhereItWasTold(t *testing.T) {
+	l, _, inProgress, fid := newVersionRigWithTwoTasks(t)
+	code, out := l.post("s1", "review, version two", map[string]string{"X-Artifact-New-Version-Of": fid, "X-Artifact-Task": strconv.FormatInt(inProgress, 10)})
+	require.Equal(t, 201, code, out)
+	assert.EqualValues(t, inProgress, out["task_id"], "--task N wins")
+	assert.NotContains(t, out, "task_kept_from")
+	code, out = l.post("s1", "review, version three", map[string]string{"X-Artifact-New-Version-Of": fmt.Sprint(out["uri"]), "X-Artifact-Task": "none"})
+	require.Equal(t, 201, code, out)
+	assert.NotContains(t, out, "task_id", "--no-task wins")
+}
+
+func TestANewVersionWhoseTaskIsNoLongerTheUploadersUsesTheUsualRuleAndSaysSo(t *testing.T) {
+	l, pending, inProgress, fid := newVersionRigWithTwoTasks(t)
+	db, err := sqlx.Open("sqlite", l.boardDB)
+	require.NoError(t, err)
+	defer db.Close()
+	_, err = db.Exec(`UPDATE board_tasks SET status = 'completed' WHERE id = ?`, pending)
+	require.NoError(t, err)
+	code, out := l.post("s1", "review, version two", map[string]string{"X-Artifact-New-Version-Of": fid})
+	require.Equal(t, 201, code, out)
+	assert.EqualValues(t, inProgress, out["task_id"], "a finished task takes no more files: today's rule")
+	assert.Contains(t, fmt.Sprint(out["task_note"]), fmt.Sprintf("#%d is no longer yours", pending))
 }
