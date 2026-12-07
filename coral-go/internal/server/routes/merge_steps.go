@@ -40,6 +40,8 @@ type mergesOKAsk struct {
 	Since    string `json:"since,omitempty"` // when the batch reached the stage before this one, when a marker says so
 	AskBoard string `json:"ask_board"`
 	AskID    int64  `json:"ask_id"`
+	Approve  int64  `json:"approve_button,omitempty"` // the ids of the question's two buttons, which the page claims as the Operator's click
+	Deny     int64  `json:"deny_button,omitempty"`
 }
 
 // batchBasis names exactly what an OK is about: the batch's changes by task and approved commit. Change the batch and an OK given before no longer counts.
@@ -396,4 +398,23 @@ func (h *BoardHandler) runStageOKButton(w http.ResponseWriter, r *http.Request, 
 		h.notifyFn(project)
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// withButtons adds the ids of each question's Approve and Deny.
+func (h *MergesHandler) withButtons(ctx context.Context, asks []mergesOKAsk) []mergesOKAsk {
+	for i := range asks {
+		got, err := h.bs.AskButtonsOf(ctx, asks[i].AskBoard, []int64{asks[i].AskID})
+		if err != nil {
+			continue
+		}
+		for _, b := range got[asks[i].AskID] {
+			switch b.Action {
+			case board.ActionApproveStageOK:
+				asks[i].Approve = b.ID
+			case board.ActionDenyStageOK:
+				asks[i].Deny = b.ID
+			}
+		}
+	}
+	return asks
 }
