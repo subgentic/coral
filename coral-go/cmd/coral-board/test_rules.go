@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -134,7 +135,7 @@ func closeFlakeProblems(title, body, message string, artifactNames []string) []s
 
 // submitTestProblems is what a submit still owes: the listed affected suites recorded, a --stress 10 run for a new or changed browser suite, and a flake task for a raised timeout or added retry.
 // dir is the folder the git and node commands run in; taskText reads the task's title and body, and is only called when a raised timeout needs it.
-func submitTestProblems(dir, head, note string, taskText func() string) []string {
+func submitTestProblems(dir, head, note string, taskText func() string, artifactNames []string) []string {
 	if head == "" {
 		return nil
 	}
@@ -161,7 +162,7 @@ func submitTestProblems(dir, head, note string, taskText func() string) []string
 	}
 	var problems []string
 	if _, err := os.Stat(top + "/tests/frontend/affected_suites.mjs"); err == nil {
-		if node, err := exec.LookPath("node"); err == nil {
+		if node := node(); node != "" {
 			cmd := exec.CommandContext(ctx, node, top+"/tests/frontend/affected_suites.mjs", base, head)
 			cmd.Dir = top
 			if out, err := cmd.Output(); err == nil {
@@ -182,8 +183,23 @@ func submitTestProblems(dir, head, note string, taskText func() string) []string
 			problems = append(problems, "a new or changed browser suite ("+strings.Join(bs, ", ")+") needs a stress run: run it with --stress 10 and put that line in the note")
 		}
 	}
-	if diff, ok := git("diff", "-U0", "--no-color", base, head, "--", "tests", ":(glob)**/*_test.go"); ok && raisesTimeoutOrRetry(diff) && !saysFlake(taskText()) {
-		problems = append(problems, "the commit raises a timeout or adds a retry in a test, but the task does not say flake: file a flake task that names the cause, or drop the change")
+	if diff, ok := git("diff", "-U0", "--no-color", base, head, "--", "tests", ":(glob)**/*_test.go"); ok && raisesTimeoutOrRetry(diff) {
+		text := taskText()
+		if !saysFlake(text) {
+			problems = append(problems, "the commit raises a timeout or adds a retry in a test, but the task does not say flake: file a flake task that names the cause, or drop the change")
+		} else {
+			for _, p := range closeFlakeProblems(text, "", note, artifactNames) {
+				problems = append(problems, "the commit raises a timeout or adds a retry: "+p)
+			}
+		}
+	}
+	if names, ok := git("diff", "--name-only", base, head); ok {
+		changed := strings.Fields(names)
+		for _, t := range sourceReaderTests(top, node(), changed) {
+			if !suiteRecorded(note, t) {
+				problems = append(problems, "a test that reads the page source you changed (source_readers.json) is not named in the note: "+t)
+			}
+		}
 	}
 	return problems
 }
@@ -247,4 +263,79 @@ func manifestNames(path string) []string {
 		names = append(names, a.Name)
 	}
 	return names
+}
+
+// node is the node binary, "" when there is none.
+func node() string {
+	p, err := exec.LookPath("node")
+	if err != nil {
+		return ""
+	}
+	return p
+}
+
+// readerMap is tests/frontend/source_readers.json: the tests that read the page source, by the paths they name ("dir/**" for a folder they walk). go is the Go side, node the JS side.
+type readerMap struct {
+	Go   map[string][]string `json:"go"`
+	Node map[string][]string `json:"node"`
+}
+
+// pathHit is whether a changed file is one a test names: the same path, or a "dir/**" holding it.
+func pathHit(pattern, file string) bool {
+	if strings.HasSuffix(pattern, "/**") {
+		return strings.HasPrefix(file, strings.TrimSuffix(pattern, "**"))
+	}
+	return pattern == file
+}
+
+// goReaders is the Go tests in the map that name any changed file, as repo-relative paths.
+func goReaders(m readerMap, changed []string) []string {
+	var out []string
+	for test, paths := range m.Go {
+		hit := false
+		for _, p := range paths {
+			for _, f := range changed {
+				hit = hit || pathHit(p, f)
+			}
+		}
+		if hit {
+			out = append(out, test)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// sourceReaderTests are the tests that read page source a commit changed: the Go ones from the map here, the JS ones from source_reads_lint.test.mjs --affected (its own matching). Nothing when the map is missing.
+func sourceReaderTests(top, nodeBin string, changed []string) []string {
+	data, err := os.ReadFile(top + "/tests/frontend/source_readers.json")
+	if err != nil {
+		return nil
+	}
+	var m readerMap
+	if json.Unmarshal(data, &m) != nil {
+		return nil
+	}
+	var src []string
+	for _, f := range changed {
+		if !strings.HasSuffix(f, "_test.go") && !strings.HasPrefix(f, "tests/") {
+			src = append(src, f)
+		}
+	}
+	if len(src) == 0 {
+		return nil
+	}
+	out := goReaders(m, src)
+	if nodeBin != "" {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, nodeBin, append([]string{top + "/tests/frontend/source_reads_lint.test.mjs", "--affected"}, src...)...)
+		cmd.Dir = top
+		if o, err := cmd.Output(); err == nil {
+			for _, l := range strings.Fields(string(o)) {
+				out = append(out, "tests/frontend/"+l)
+			}
+		}
+	}
+	return out
 }

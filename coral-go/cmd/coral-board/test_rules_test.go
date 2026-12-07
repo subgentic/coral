@@ -82,23 +82,53 @@ func TestSubmitProblemsReadTheCommit(t *testing.T) {
 	gitRule(t, dir, "add", "-A")
 	gitRule(t, dir, "commit", "-qm", "work")
 	head := gitRule(t, dir, "rev-parse", "HEAD")
-	p := submitTestProblems(dir, head, "go test ok", func() string { return "Fix a thing" })
+	p := submitTestProblems(dir, head, "go test ok", func() string { return "Fix a thing" }, nil)
 	if len(p) != 1 || !strings.Contains(p[0], "--stress 10") {
 		t.Fatalf("a changed browser suite with no stress run: %v", p)
 	}
-	if p = submitTestProblems(dir, head, "--stress 10 passed", func() string { return "Fix a thing" }); len(p) != 0 {
+	if p = submitTestProblems(dir, head, "--stress 10 passed", func() string { return "Fix a thing" }, nil); len(p) != 0 {
 		t.Fatalf("stress recorded, no timeout raise in the diff: %v", p)
 	}
 	os.WriteFile(filepath.Join(dir, "tests/frontend/old_browser.test.js"), []byte("a\nconst waitTimeout = 20000;\n"), 0o644)
 	gitRule(t, dir, "add", "-A")
 	gitRule(t, dir, "commit", "-qm", "raise")
 	head = gitRule(t, dir, "rev-parse", "HEAD")
-	p = submitTestProblems(dir, head, "--stress 10 passed", func() string { return "Fix a thing" })
+	p = submitTestProblems(dir, head, "--stress 10 passed", func() string { return "Fix a thing" }, nil)
 	if len(p) != 1 || !strings.Contains(p[0], "flake") {
 		t.Fatalf("a raised timeout on a task that does not say flake: %v", p)
 	}
-	if p = submitTestProblems(dir, head, "--stress 10 passed", func() string { return "Flaky inbox suite" }); len(p) != 0 {
-		t.Fatalf("a flake task may raise it: %v", p)
+	flake := func() string { return "Flaky inbox suite" }
+	p = submitTestProblems(dir, head, "--stress 10 passed", flake, nil)
+	if len(p) != 2 || !strings.Contains(p[0], "raises a timeout or adds a retry: state the cause") {
+		t.Fatalf("a flake task raising a timeout still owes the cause and the first failure: %v", p)
+	}
+	if p = submitTestProblems(dir, head, "--stress 10 passed. Cause: the poll raced the render in the suite", flake, []string{"First failure output"}); len(p) != 0 {
+		t.Fatalf("cause and first failure given: %v", p)
+	}
+}
+
+func TestSubmitNeedsTheSourceReaderTestsNamed(t *testing.T) {
+	dir := t.TempDir()
+	gitRule(t, dir, "init", "-q", "-b", "main")
+	os.MkdirAll(filepath.Join(dir, "tests/frontend"), 0o755)
+	os.MkdirAll(filepath.Join(dir, "coral-go/pkg/frontend/static"), 0o755)
+	os.WriteFile(filepath.Join(dir, "tests/frontend/source_readers.json"), []byte(`{"go":{"coral-go/internal/server/nav_test.go":["coral-go/pkg/frontend/static/nav.js"],"coral-go/internal/server/all_test.go":["coral-go/pkg/frontend/static/**"],"coral-go/internal/server/other_test.go":["coral-go/pkg/frontend/static/other.js"]},"node":{}}`), 0o644)
+	os.WriteFile(filepath.Join(dir, "coral-go/pkg/frontend/static/nav.js"), []byte("a\n"), 0o644)
+	gitRule(t, dir, "add", "-A")
+	gitRule(t, dir, "commit", "-qm", "base")
+	gitRule(t, dir, "checkout", "-qb", "work")
+	os.WriteFile(filepath.Join(dir, "coral-go/pkg/frontend/static/nav.js"), []byte("b\n"), 0o644)
+	gitRule(t, dir, "add", "-A")
+	gitRule(t, dir, "commit", "-qm", "work")
+	head := gitRule(t, dir, "rev-parse", "HEAD")
+	none := func() string { return "" }
+	p := submitTestProblems(dir, head, "go test ok", none, nil)
+	if len(p) != 2 || !strings.Contains(p[0], "source_readers.json") {
+		t.Fatalf("the two Go tests that name nav.js (one by folder) must be named: %v", p)
+	}
+	t.Log("refused-submit line: " + p[0])
+	if p = submitTestProblems(dir, head, "ok nav_test.go all_test.go", none, nil); len(p) != 0 {
+		t.Fatalf("named: %v", p)
 	}
 }
 

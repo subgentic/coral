@@ -104,7 +104,7 @@ func cmdTaskReview(st *boardState, args []string, action string) {
 		if h != "" {
 			body["head"] = h
 			text := func() string { title, tbody, _ := taskTextOf(st.Project, id); return title + "\n" + tbody }
-			if line := refuseTestProblems("submit-review", submitTestProblems("", h, *message+"\n"+*reason, text), *skipRules); line != "" {
+			if line := refuseTestProblems("submit-review", submitTestProblems("", h, *message+"\n"+*reason, text, manifestNames(*manifest)), *skipRules); line != "" {
 				body["message"] = *message + "\n" + line
 			}
 		}
