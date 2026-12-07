@@ -24,6 +24,10 @@ func TestStageListIsValidatedByName(t *testing.T) {
 		"no check":                    {[]MergeStage{approved, {Key: "merged"}}, "name its check"},
 		"both checks":                 {[]MergeStage{approved, {Key: "m", Reached: &MergeStageReached{OnBranch: "a", InTag: "v*"}}}, "exactly one check"},
 		"url is a later slice":        {[]MergeStage{approved, {Key: "m", Reached: &MergeStageReached{URL: "https://x"}}}, "later slice"},
+		"needs on approved":           {[]MergeStage{{Key: "approved", Needs: []MergeNeed{{Gate: "batch"}}}, {Key: "m", Reached: branch("a")}}, "approved needs nothing"},
+		"unknown need":                {[]MergeStage{approved, {Key: "m", Reached: branch("a"), Needs: []MergeNeed{{Gate: "tests"}}}}, "needs is"},
+		"a need said twice":           {[]MergeStage{approved, {Key: "m", Reached: branch("a"), Needs: []MergeNeed{{OK: "operator"}, {OK: "operator"}}}}, "needs is"},
+		"both in one need":            {[]MergeStage{approved, {Key: "m", Reached: branch("a"), Needs: []MergeNeed{{Gate: "batch", OK: "operator"}}}}, "needs is"},
 		"duplicate key":               {[]MergeStage{approved, {Key: "m", Reached: branch("a")}, {Key: "m", Reached: branch("b")}}, "used twice"},
 		"reserved key":                {[]MergeStage{approved, {Key: "unknown", Reached: branch("a")}}, "not a stage"},
 		"bad key":                     {[]MergeStage{approved, {Key: "Bad Key", Reached: branch("a")}}, "lowercase"},
@@ -153,4 +157,40 @@ func TestAReleaseHasOneBranchEveryBatchOfItReads(t *testing.T) {
 	require.NoError(t, s.SetMergeReleaseBranch(ctx, q.ID, "v0.9.4", "", "Operator"))
 	got, _ := s.GetMergeBatch(ctx, q.ID, a.Number)
 	assert.Empty(t, got.Branch)
+}
+
+func TestHoldsAndStageOKsAreStoredPerQueueAndTheOKIsOnlyForTheQuestionStillCurrent(t *testing.T) {
+	s := testStore(t)
+	ctx := t.Context()
+	q, err := s.CreateMergeQueue(ctx, MergeQueue{Name: "Shop", Repo: "/tmp/shop", CreatedBy: "Operator"})
+	require.NoError(t, err)
+	require.Error(t, s.HoldMergeItem(ctx, q.ID, 5, "  ", "DevOps"), "a hold needs a reason")
+	require.NoError(t, s.HoldMergeItem(ctx, q.ID, 5, "wait for the legal note", "DevOps"))
+	require.NoError(t, s.HoldMergeItem(ctx, q.ID, 5, "legal said go-slow", "Lead"), "holding again changes the reason")
+	holds, err := s.MergeHolds(ctx, q.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "legal said go-slow", holds[5].Reason)
+	assert.Equal(t, "Lead", holds[5].By)
+	had, err := s.ReleaseMergeItem(ctx, q.ID, 5)
+	require.NoError(t, err)
+	assert.True(t, had)
+	had, _ = s.ReleaseMergeItem(ctx, q.ID, 5)
+	assert.False(t, had)
+
+	require.NoError(t, s.AskStageOK(ctx, q.ID, MergeStageOK{Batch: 2, Stage: "production", Basis: "aaaa", AskBoard: "mt", AskID: 11, AskedBy: "DevOps"}))
+	require.ErrorIs(t, s.AnswerStageOK(ctx, q.ID, 2, "production", "bbbb", 11, true), ErrStageOKGone, "a batch that changed since")
+	require.ErrorIs(t, s.AnswerStageOK(ctx, q.ID, 2, "production", "aaaa", 10, true), ErrStageOKGone, "another question")
+	require.NoError(t, s.AnswerStageOK(ctx, q.ID, 2, "production", "aaaa", 11, true))
+	require.ErrorIs(t, s.AnswerStageOK(ctx, q.ID, 2, "production", "aaaa", 11, false), ErrStageOKGone, "answered once")
+	recs, err := s.MergeStageOKs(ctx, q.ID)
+	require.NoError(t, err)
+	require.Len(t, recs, 1)
+	assert.Equal(t, StageOKGiven, recs[0].State)
+	require.NoError(t, s.AskStageOK(ctx, q.ID, MergeStageOK{Batch: 2, Stage: "production", Basis: "cccc", AskID: 12, AskedBy: "DevOps"}))
+	recs, _ = s.MergeStageOKs(ctx, q.ID)
+	assert.Equal(t, StageOKAsked, recs[0].State, "asking again makes it pending again")
+	other, err := s.CreateMergeQueue(ctx, MergeQueue{Name: "Other", Repo: "/tmp/other", CreatedBy: "Operator"})
+	require.NoError(t, err)
+	recs, _ = s.MergeStageOKs(ctx, other.ID)
+	assert.Empty(t, recs, "another queue has none")
 }

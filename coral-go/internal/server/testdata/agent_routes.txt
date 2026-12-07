@@ -21,7 +21,10 @@ a POST /api/merges/queues
 a PATCH /api/merges/queues/{id}/batches/{n}
 a POST /api/merges/queues/{id}/batches
 a POST /api/merges/queues/{id}/batches/{n}/tasks
+a POST /api/merges/queues/{id}/holds
+a DELETE /api/merges/queues/{id}/holds/{task}
 a POST /api/merges/queues/{id}/markers
+a POST /api/merges/queues/{id}/oks
 a POST /api/merges/queues/{id}/order
 a POST /api/merges/queues/{id}/send-back
 b GET /api/board/{project}/artifacts/{digest}/edit

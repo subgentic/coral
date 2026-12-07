@@ -86,7 +86,10 @@ func (s *Store) initMergeBatches(ctx context.Context) error {
 	}
 	// the release's branch is stored once per release (#24840), never worked out from a version or from the branches git has
 	_, err := s.db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS merge_release_branches (queue_id INTEGER NOT NULL, release TEXT NOT NULL, branch TEXT NOT NULL, set_by TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL, PRIMARY KEY (queue_id, release))`)
-	return err
+	if err != nil {
+		return err
+	}
+	return s.initMergeSteps(ctx)
 }
 
 var releaseRE = regexp.MustCompile(`^v[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}(-[A-Za-z0-9.]{1,32})?$`)

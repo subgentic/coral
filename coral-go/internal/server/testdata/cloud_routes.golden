@@ -36,6 +36,7 @@ DELETE /api/cloud/pair-browser never
 DELETE /api/folder-tags/{folderName}/{tagID} never
 DELETE /api/launch-disclosure/ack never
 DELETE /api/member-grants/{id} never
+DELETE /api/merges/queues/{id}/holds/{task} never
 DELETE /api/pinned-folders launch
 DELETE /api/reminders/{reminderID} never
 DELETE /api/resources/entries/{id} never
@@ -569,7 +570,9 @@ POST /api/member-grants never
 POST /api/merges/queues never
 POST /api/merges/queues/{id}/batches never
 POST /api/merges/queues/{id}/batches/{n}/tasks never
+POST /api/merges/queues/{id}/holds never
 POST /api/merges/queues/{id}/markers never
+POST /api/merges/queues/{id}/oks never
 POST /api/merges/queues/{id}/order never
 POST /api/merges/queues/{id}/send-back never
 POST /api/notifications never
