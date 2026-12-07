@@ -1,6 +1,7 @@
 // Automations, the Queue folder (#13651, goal #225): this computer's resource queue as one table, a group per resource ("mac-heavy: 1 of 1 in use, 3 waiting, on Mac"), the holder first (agent, state "Holding", the lease
 // left), then the waiting line in order ("Waiting, place 1", how long it has waited), the note shown as the pattern text it is; a resource with nobody on it says all its slots are free. The Operator's Move first / up / down
 // (off at the ends) and Kick (asks once more) call the routes and the table follows; the table reads again every few seconds; a 403 takes the buttons away. A phone has the same actions behind each row's ⋯.
+// Since task #24835 each resource is its own view of the Queues tab (its row in the sidebar, a chip on a phone): mac-heavy opens first, then mini (the stuck holder) and spare (all slots free) are opened.
 // Who sees Move and Kick (the Orchestrator's ruling on #13651): the folder is local-only (its routes are never reached through the Hub), so its one viewer is the Operator, a manager; no up-front permission check, the 403 case below is the fallback.
 // Drives Chrome over CDP through agent_view_harness.js with a stubbed /api/resources.
 const assert = require('node:assert/strict');
@@ -48,22 +49,30 @@ const STUB = `(() => { const real = window.fetch; window.__queueTickMs = 1000; w
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
             await coralReady(ev, 'startup', 'liveList', 'settings');
             await ev(`window.__errs = []; addEventListener('error', e => window.__errs.push(String(e.message))); addEventListener('unhandledrejection', e => window.__errs.push(String(e.reason && e.reason.stack || e.reason))); localStorage.clear(); history.pushState(null, '', '/queue'); window.dispatchEvent(new PopStateEvent('popstate')); true`);
-            try { await waitFor(`document.querySelectorAll('#queue-tab-body tbody tr[data-key]').length === 6`, at + 'the six rows of the queue (4 entries, 1 holder of the mini, the idle resource)', 10000); } catch (e) { throw new Error(e.message + ' | ' + JSON.stringify(await ev(`({ path: location.pathname, rows: document.querySelectorAll('#queue-tab-body tbody tr[data-key]').length, text: document.getElementById('queue-tab-body').innerText.slice(0, 300), queue: window.__queue && window.__queue.length, errs: window.__errs })`))); }
+            try { await waitFor(`document.querySelectorAll('#queue-tab-body tbody tr[data-key]').length === 4`, at + 'the four rows of mac-heavy (its holder and 3 waiting)', 10000); } catch (e) { throw new Error(e.message + ' | ' + JSON.stringify(await ev(`({ path: location.pathname, rows: document.querySelectorAll('#queue-tab-body tbody tr[data-key]').length, text: document.getElementById('queue-tab-body').innerText.slice(0, 300), queue: window.__queue && window.__queue.length, errs: window.__errs })`))); }
             assert.equal(await ev(`location.pathname`), '/queue', at + "the address is the Queue tab's");
             assert.equal(await ev(`document.querySelector('#nav-tab-queue').classList.contains('active') || !!document.querySelector('#queue-view')`), true, at + 'the Queue tab is the page');
-            assert.deepEqual(await groups(), ['mac-heavy: 1 of 1 in use, 3 waiting, on Mac', 'mini: 1 of 2 in use, on Mini', 'spare: 0 of 3 in use'], at + 'a group per resource with its slots, line and machine');
-            assert.deepEqual(await agents(), ['Data Science & Dashboarding', 'Frontend Dev', 'QA Engineer', 'Backend Dev', 'UI Reviewer', ...(mobile ? ['spare: all slots free'] : [])], at + 'the holder first, then the line in order');
-            const text = (await rows()).join(' | ');
-            assert.match(text, /Data Science & Dashboarding.*Holding/, at + 'the holder says Holding: ' + text.slice(0, 500));
-            assert.match(text, /Frontend Dev.*(Waiting, place|Place) 1/, at + 'the first in line is place 1');
+            assert.deepEqual(await groups(), ['mac-heavy: 1 of 1 in use, 3 waiting, on Mac'], at + 'the resource\'s group with its slots, line and machine');
+            assert.deepEqual(await agents(), ['Data Science & Dashboarding', 'Frontend Dev', 'QA Engineer', 'Backend Dev'], at + 'the holder first, then the line in order');
+            const openResource = async name => { await ev(`[...document.querySelectorAll('#queue-nav-list button[data-key="resource:${name}"], #queue-tab-body > .view-list button[data-key="resource:${name}"]')].find(b => b.getClientRects().length).click(); true`); await waitFor(`(document.querySelector('#queue-tab-body > h2')?.textContent === ${JSON.stringify(name)}) && !!document.querySelector('#queue-tab-body tbody tr[data-key]')`, at + 'the view of ' + name, 8000); };
+            await openResource('spare');
+            assert.deepEqual(await groups(), ['spare: 0 of 3 in use'], at + 'a resource with nobody on it');
+            assert.equal(await ev(`[...document.querySelectorAll('#queue-tab-body tbody tr[data-key]')].find(r => /All slots free|all slots free/.test(r.textContent)).querySelectorAll('.queue-act').length`), 0, at + 'a free resource has no buttons');
+            await openResource('mini');
+            assert.deepEqual(await groups(), ['mini: 1 of 2 in use, on Mini'], at + 'the mini');
+            const text = [...(await rows())].join(' | ');
             assert.match(text, /UI Reviewer.*Stuck 12 min/, at + 'a holder the Orchestrator was told is stuck says so (#13705): ' + text.slice(0, 700));
             assert.doesNotMatch(text.split(' | ').find(r => r.includes('UI Reviewer')), /Holding/, at + 'a stuck holder is not just Holding');
             if (!mobile) assert.match(await ev(`[...document.querySelectorAll('#queue-tab-body tbody tr[data-key]')].find(r => r.textContent.includes('UI Reviewer')).querySelector('.dt-chip, [class*=chip]').title`), /At a prompt waiting for a person for 12 min.*Orchestrator has been told/, at + 'the chip says why');
-            assert.match(text, /QA Engineer.*(Waiting, place|Place) 2/, at + 'the next is place 2');
-            assert.match(text, /Backend Dev.*(Waiting, place|Place) 3/, at + 'then place 3');
-            assert.match(text, /2[0-9] min left|25 min left|24 min left/, at + "the holder's lease left is said");
-            assert.match(text, /Waiting \d+ min|Waiting \d+ s/, at + 'a waiting entry says how long it has waited');
-            assert.match(text, /cdp-suite inbox_\*/, at + 'the note is the pattern as text');
+            await openResource('mac-heavy');
+            const heavyText = (await rows()).join(' | ');
+            assert.match(heavyText, /Data Science & Dashboarding.*Holding/, at + 'the holder says Holding: ' + heavyText.slice(0, 500));
+            assert.match(heavyText, /Frontend Dev.*(Waiting, place|Place) 1/, at + 'the first in line is place 1');
+            assert.match(heavyText, /QA Engineer.*(Waiting, place|Place) 2/, at + 'the next is place 2');
+            assert.match(heavyText, /Backend Dev.*(Waiting, place|Place) 3/, at + 'then place 3');
+            assert.match(heavyText, /2[0-9] min left|25 min left|24 min left/, at + "the holder's lease left is said");
+            assert.match(heavyText, /Waiting \d+ min|Waiting \d+ s/, at + 'a waiting entry says how long it has waited');
+            assert.match(heavyText, /cdp-suite inbox_\*/, at + 'the note is the pattern as text');
             assert.equal(await ev(`/rm -rf|\\$\\(/.test(document.getElementById('queue-tab-body').textContent)`), false, at + 'no command is shown');
             assert.equal(await ev(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`), true, at + 'no sideways scroll');
             assert.equal(await ev(`[...document.querySelectorAll('.phone-fab')].some(e => e.getClientRects().length > 0)`), false, at + 'no + button on the Queue tab: nothing to create');
@@ -81,12 +90,11 @@ const STUB = `(() => { const real = window.fetch; window.__queueTickMs = 1000; w
                 assert.deepEqual(await state('Frontend Dev'), ['First (off)', 'Up (off)', 'Down', 'Kick'], at + 'the first in line cannot move up');
                 assert.deepEqual(await state('Backend Dev'), ['First', 'Up', 'Down (off)', 'Kick'], at + 'the last cannot move down');
                 assert.deepEqual(await state('Data Science'), ['Kick'], at + 'a holder can only be kicked');
-                assert.equal(await ev(`[...document.querySelectorAll('#queue-tab-body tbody tr[data-key]')].find(r => r.textContent.includes('All slots free')).querySelectorAll('.queue-act').length`), 0, at + 'a free resource has no buttons');
                 // every action is on screen and inside the table's own box (not clipped by a column or the scroll area)
                 const geo = await ev(`(() => { const box = document.querySelector('#queue-tab-body .dt-box').getBoundingClientRect(), bad = []; let n = 0;
                     for (const b of document.querySelectorAll('#queue-tab-body tbody .queue-act')) { n++; const r = b.getBoundingClientRect(); if (!b.getClientRects().length || r.left < box.left - 1 || r.right > box.right + 1 || r.right > innerWidth + 1) bad.push(b.getAttribute('aria-label') + ' ' + Math.round(r.left) + '-' + Math.round(r.right) + ' in ' + Math.round(box.left) + '-' + Math.round(box.right)); const cell = b.closest('td'); if (cell && cell.scrollWidth > cell.clientWidth + 1) bad.push('cell clips ' + b.getAttribute('aria-label')); }
                     return { n, bad: bad.slice(0, 3), over: document.documentElement.scrollWidth - innerWidth, heads: [...document.querySelectorAll('#queue-tab-body thead th')].map(h => h.textContent.trim().slice(0, 12) + ':' + Math.round(h.getBoundingClientRect().width)), table: Math.round(document.querySelector('#queue-tab-body table').getBoundingClientRect().width), box: Math.round(box.width) }; })()`);
-                assert.ok(geo.n >= 14 && geo.bad.length === 0 && geo.over <= 0, at + 'all the actions are visibly reachable: ' + JSON.stringify(geo));
+                assert.ok(geo.n >= 13 && geo.bad.length === 0 && geo.over <= 0, at + 'all the actions are visibly reachable: ' + JSON.stringify(geo));
             }
             if (!mobile) await ev(`[...document.querySelectorAll('#queue-tab-body tbody tr[data-key]')].find(r => r.textContent.includes('QA Engineer')).querySelector('.queue-act[data-act="Move up"]').focus(); true`);
             await press('QA Engineer', 'Move up');

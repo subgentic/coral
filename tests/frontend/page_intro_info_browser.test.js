@@ -7,7 +7,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
 const { BASE } = require('./test_base');
 const SKILLS_TEXT = ['Skills are reusable instructions that help an agent do a particular job, such as reviewing code or writing release notes. A skill an agent publishes waits here until you approve it; one you import is approved at once.',
     'Ask an agent to write a skill for a task you repeat, or download one from a source you trust. Import its .zip or SKILL.md file here, read it, then choose Use in a team.'];
-const PAGES = [['skills', 'Skills'], ['automations', 'Automations'], ['queue', 'Queue'], ['docs', 'Docs'], ['agents', 'Agents']];
+const PAGES = [['skills', 'Skills'], ['automations', 'Automations'], ['queue', 'Queues'], ['docs', 'Docs'], ['agents', 'Agents']];
 (async () => {
     const { client, Page, Emulation, ev, waitFor } = await connect();
     const failures = [], check = (ok, label, data) => { console.log(`[${ok ? 'PASS' : 'FAIL'}] ${label}${data ? ' ' + JSON.stringify(data) : ''}`); if (!ok) failures.push(label); };
@@ -49,20 +49,20 @@ const PAGES = [['skills', 'Skills'], ['automations', 'Automations'], ['queue', '
         await ev(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); true`); await ev(framesJs(3));
         const after = await ev(`({ open: !!document.querySelector('.ainfo-modal'), focus: document.activeElement?.getAttribute('aria-label') || '' })`);
         check(!after.open && after.focus === 'About Skills', 'Escape closes it and focus goes back to the icon', after);
-        // Queue, Spread across computers: its caption is behind the (i) on its title, with the words Analytics has for the same panel.
+        // Queues, Spread across computers (a tab of a resource's view since task #24835: the old address opens the first pool's): its caption is behind the (i) on its title, with the words Analytics has for the same panel.
         const SPREAD = { boxes: [{ box: 'epoch-go', slots: 2, held: 1, runs: 14, test_runs: 12, by_kind: { 'go test': 9 } }], boxes_used: 1, long_waits: [], fallbacks: [], setup_faults: 0, accepted_boxes: false, accepted_waits: true, accepted_falls: true, dropped: 0 };
-        await Page.addScriptToEvaluateOnNewDocument({ source: `(() => { const real = window.fetch.bind(window); window.fetch = (u, o) => new URL(String(u && u.url || u), location.origin).pathname === '/api/resource-spread' ? Promise.resolve(new Response(${JSON.stringify(JSON.stringify(SPREAD))}, { status: 200, headers: { 'Content-Type': 'application/json' } })) : real(u, o); })();` });
+        await Page.addScriptToEvaluateOnNewDocument({ source: `(() => { const real = window.fetch.bind(window); const answers = { '/api/resource-spread': ${JSON.stringify(JSON.stringify(SPREAD))}, '/api/resources': ${JSON.stringify(JSON.stringify({ resources: [{ name: 'heavy', slots: 2, members: ['epoch-go'], holders: [], queue: [] }] }))} }; window.fetch = (u, o) => { const p = new URL(String(u && u.url || u), location.origin).pathname; return answers[p] && (!o || !o.method || o.method === 'GET') ? Promise.resolve(new Response(answers[p], { status: 200, headers: { 'Content-Type': 'application/json' } })) : real(u, o); }; })();` });
         for (const [width, height] of [[1280, 800], [390, 844]]) {
             await Emulation.setDeviceMetricsOverride({ width, height, deviceScaleFactor: 1, mobile: width === 390 });
             await Page.navigate({ url: BASE + '/queue?view=spread' }); await Page.loadEventFired(); await coralReady(ev);
             await waitFor(`!!document.querySelector('#queue-tab-body .queue-spread')`, 'the Spread view with its report', 15000).catch(() => {});
             await ev(framesJs(4));
-            const q = await ev(`(() => { const shown = e => !!e && e.getClientRects().length > 0, h = document.querySelector('#queue-tab-body > h2');
+            const q = await ev(`(() => { const shown = e => !!e && e.getClientRects().length > 0, h = document.querySelector('#queue-tab-body .queue-spread-title');
                 return { title: h?.textContent.trim(), info: [...(h?.querySelectorAll('.ainfo-btn') || [])].filter(shown).map(b => b.getAttribute('aria-label')), caption: [...document.querySelectorAll('#queue-tab-body p')].filter(shown).map(p => p.textContent).filter(t => /The last 4 hours/.test(t)), named: document.querySelector('.queue-spread')?.getAttribute('aria-labelledby') && document.getElementById(document.querySelector('.queue-spread').getAttribute('aria-labelledby'))?.textContent }; })()`);
             check(q.title === 'Spread across computers' && q.caption.length === 0 && q.info.includes('About Spread across computers') && q.named === 'Spread across computers', `Queue Spread ${width}: the caption is behind the (i) on its title, and the section is still named by the title`, q);
             for (const theme of ['light', 'dark']) { await require('./helpers/theme').swapTheme(ev, theme); await shot(`page-intro-queue-spread-${width}-${theme}`); }
         }
-        const qm = await ev(`(() => { document.querySelector('#queue-tab-body > h2 .ainfo-btn')?.click(); const m = document.querySelector('.ainfo-modal'); return m && { title: m.querySelector('h3')?.textContent, body: [...m.querySelectorAll('.ainfo-body p')].map(p => p.textContent) }; })()`);
+        const qm = await ev(`(() => { document.querySelector('#queue-tab-body .queue-spread-title .ainfo-btn')?.click(); const m = document.querySelector('.ainfo-modal'); return m && { title: m.querySelector('h3')?.textContent, body: [...m.querySelectorAll('.ainfo-body p')].map(p => p.textContent) }; })()`);
         check(!!qm && qm.title === 'Spread across computers' && JSON.stringify(qm.body) === JSON.stringify(['The last 4 hours: each computer\u2019s slots held now and its runs.']), 'Queue Spread: the modal holds the caption, unchanged', qm);
         await shot('page-intro-queue-spread-info-390-dark');
     } finally {
