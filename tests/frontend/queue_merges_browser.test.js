@@ -66,6 +66,9 @@ const BASE = require('./test_base').BASE;
   await ev(`window.__same=document.querySelector('.queue-merges');window.__clock30.forEach(f=>f());true`);
   await new Promise(r=>setTimeout(r,400)); // sleep-ok: nothing may happen, so there is nothing to wait for; the read and its (absent) redraw take a few ms
   assert.equal(await ev(`window.__same===document.querySelector('.queue-merges')`),true,'an unchanged read does not redraw');
+  const beforePause=await ev(`window.__mergeReads.length`);
+  await ev(`(async()=>{const m=await import((window.__coralStatic||'/static/')+'overload.js');m.noteResponse(503,'60');window.__clock30.forEach(f=>f());m._resetOverloadForTests();return true;})()`);
+  assert.equal(await ev(`window.__mergeReads.length`),beforePause,'server overload pauses the Merges poller');
   const beforeHidden=await ev(`window.__mergeReads.length`);
   await ev(`Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});window.__clock30.forEach(f=>f());true`);
   assert.equal(await ev(`window.__mergeReads.length`),beforeHidden,'hidden tabs do not poll');
