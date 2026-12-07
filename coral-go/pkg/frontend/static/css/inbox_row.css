@@ -419,5 +419,5 @@
 
 /* The file name and question share the Compact name field. No row geometry override. */
 .ir-fileline { display: flex; align-items: baseline; gap: 8px; min-width: 0; overflow: hidden; }
-.ir-fileline > .ir-name { flex: 0 0 auto; max-width: 45%; }
+.ir-fileline > .ir-name { flex: 0 0 auto; max-width: 45%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ir-fileline > .ir-quote { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-ledger-meta); font-weight: var(--fw-regular); color: var(--text-secondary); }

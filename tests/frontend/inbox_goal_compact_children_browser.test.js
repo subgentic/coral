@@ -39,7 +39,7 @@ const BASE = require('./test_base').BASE;
      const size=document.documentElement.dataset.rowSize; document.documentElement.dataset.rowSize='compact';
      const compactHeight=control.getBoundingClientRect().height; control.remove(); document.documentElement.dataset.rowSize=size;
      const box=r.getBoundingClientRect(), status=r.querySelector('.ir-status'), title=r.querySelector('.ir-title'), icon=r.querySelector('.ir-kind-task'), quote=r.querySelector('.ir-quote'), agent=r.querySelector('.ir-agent'), more=r.querySelector('.ir-more');
-     return {kind:r.dataset.irKind,h:box.height,compactHeight,stage:!!icon&&getComputedStyle(icon).display!=='none'&&getComputedStyle(icon).visibility!=='hidden',status:!!status&&status.getClientRects().length>0,title:title?.getBoundingClientRect().toJSON(),quote:quote?{title:quote.title,right:quote.getBoundingClientRect().right,white:getComputedStyle(quote).whiteSpace,overflow:getComputedStyle(quote).textOverflow}:null,more:more?.getBoundingClientRect().toJSON(),right:box.right,agent:agent?.getBoundingClientRect().toJSON(),file:!!r.querySelector('.ir-kind-item svg')};
+     return {kind:r.dataset.irKind,h:box.height,compactHeight,stage:!!icon&&getComputedStyle(icon).display!=='none'&&getComputedStyle(icon).visibility!=='hidden',status:!!status&&status.getClientRects().length>0,title:title?.getBoundingClientRect().toJSON(),quote:quote?{title:quote.title,nameWhite:getComputedStyle(r.querySelector('.ir-name')).whiteSpace,right:quote.getBoundingClientRect().right,white:getComputedStyle(quote).whiteSpace,overflow:getComputedStyle(quote).textOverflow}:null,more:more?.getBoundingClientRect().toJSON(),right:box.right,agent:agent?.getBoundingClientRect().toJSON(),file:!!r.querySelector('.ir-kind-item svg')};
     });
    })()`);
    console.log(width,theme,JSON.stringify(rows));
@@ -49,7 +49,7 @@ const BASE = require('./test_base').BASE;
     if(width===1280&&r.quote&&r.agent&&r.quote.right>r.agent.x-4)problems.push(`${width}/${theme}: question must end before owner`);
     if(!r.status)problems.push(`${width}/${theme}: status chip stays visible`);
     if(r.kind==='task'&&r.stage)problems.push(`${width}/${theme}: redundant task stage icon`);
-    if(r.kind==='item'&&(!r.file||!r.quote?.title||r.quote.white!=='nowrap'||r.quote.overflow!=='ellipsis'))problems.push(`${width}/${theme}: file icon and truncated question with full hover text`);
+    if(r.kind==='item'&&(!r.file||!r.quote?.title||r.quote.white!=='nowrap'||r.quote.nameWhite!=='nowrap'||r.quote.overflow!=='ellipsis'))problems.push(`${width}/${theme}: file icon and truncated question with full hover text`);
    }
    if(await ev('document.documentElement.scrollWidth>innerWidth+1'))problems.push(`${width}/${theme}: horizontal overflow`);
   }
