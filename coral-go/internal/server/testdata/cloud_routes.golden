@@ -574,6 +574,9 @@ POST /api/reminders/agents/{sessionID}/switch never
 POST /api/reminders/{reminderID}/done never
 POST /api/resources/entries/{id}/move never
 POST /api/resources/{name}/claim never
+POST /api/resources/{name}/clean never
+POST /api/resources/{name}/cleanup/approve never
+POST /api/resources/{name}/cleanup/deny never
 POST /api/resources/{name}/prelude never
 POST /api/resources/{name}/release never
 POST /api/resources/{name}/renew never

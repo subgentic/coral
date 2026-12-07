@@ -32,6 +32,8 @@ func isAgentTool(r *http.Request) bool {
 var operatorOnlyRoutes = map[string]string{
 	"GET /api/artifacts/{id}/reveal":                "check this computer’s file reveal capability",
 	"POST /api/artifacts/{id}/reveal":               "reveal a stored file on this computer",
+	"POST /api/resources/{name}/cleanup/approve":    "approve the shell line a resource runs when a slot goes back",
+	"POST /api/resources/{name}/cleanup/deny":       "drop a proposed cleanup line of a resource",
 	"POST /api/intake":                              "post an ask that starts a team from a playbook",
 	"GET /api/live/links":                           "read the Coral Live links",
 	"POST /api/live/links":                          "create a Coral Live link",

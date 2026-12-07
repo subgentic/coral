@@ -712,6 +712,9 @@ a GET /api/resources
 a GET /api/resources/{name}
 a POST /api/resources/entries/{id}/move
 a POST /api/resources/{name}/claim
+b POST /api/resources/{name}/cleanup/approve
+b POST /api/resources/{name}/cleanup/deny
+a POST /api/resources/{name}/clean
 a POST /api/resources/{name}/prelude
 a POST /api/resources/{name}/release
 a POST /api/resources/{name}/renew
