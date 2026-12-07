@@ -35,9 +35,11 @@ func withClose(in Intake, needsYou, callback, state string) Intake {
 	return in
 }
 
-func TestTheCallbackIsShownWithoutItsQueryOrCredentials(t *testing.T) {
-	assert.Equal(t, "hooks.example/coral", CallbackShown("https://hooks.example/coral?token=abc#x"))
-	assert.Equal(t, "hooks.example:8443/a/b", CallbackShown("https://u:p@hooks.example:8443/a/b/"))
+func TestTheCallbackIsShownAsItsHostOnly(t *testing.T) {
+	// a webhook's secret often sits in its path (Slack, Discord): only the host is shown; the full address stays on this computer's disk for the sender (task #24794, Security Reviewer)
+	assert.Equal(t, "hooks.example.com", CallbackShown("https://hooks.example.com/services/T0/B0/SECRET"))
+	assert.Equal(t, "hooks.example", CallbackShown("https://hooks.example/coral?token=abc#x"))
+	assert.Equal(t, "hooks.example:8443", CallbackShown("https://u:p@hooks.example:8443/a/b/"))
 	assert.Equal(t, "", CallbackShown("not a url"))
 	assert.Equal(t, "", CallbackShown(""))
 }
