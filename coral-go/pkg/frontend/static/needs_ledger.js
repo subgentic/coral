@@ -222,11 +222,11 @@ export function needsLedger(cfg) {
         if (file) cfg.dragFile?.(node, row); // a file row dragged onto Saved is saved (#11641)
         return node;
     }
-    function taskNode(server, a, kids, facts, team) { // Show tasks On: a task's row over its items (spec 8); status and assignee from taskFacts, the room kept until they come
+    function taskNode(server, a, kids, facts, team) { // Show tasks On: a task grouping header over its items; status from taskFacts (#24906)
         const t = facts.get(a.taskId), s = taskState(t?.status), newest = ordered(kids)[0], m = { kind: 'task', key: `task:${server}:${a.taskId}`, depth: 1, id: a.taskId, title: safe(t?.title || a.taskTitle || 'Task'), shortTitle: true, state: t?.status, cls: 'nl-task ir-force-compact', inheritTeam: true,
             open: { run: () => cfg.openTask?.(a) }, status: s ? { text: s.text, tone: s.tone } : undefined, time: at(newest) ? { at: at(newest) } : undefined, actions: [{ label: 'Open task', run: () => cfg.openTask?.(a) }] };
-        { const ref = cfg.teamRef?.(kids[0]); if (ref) { m.team = { ...ref, sub: 'tasks' }; m.compactTeam = true; } } // Compact's Team cell (task #24523)
-        if (t?.assigned_to) m.agent = { name: safe(t.assigned_to), board: team };
+        // Task grouping headers show only icon, name, status and time (#24906).
+        // Their team is inherited from the goal; assignee remains in the task detail.
         const sk = `${a.team}#${a.taskId}`, story = el('div', 'nl-story'); story.hidden = !openStories.has(sk); story.style.setProperty('--ir-depth', String(m.depth)); // its text starts where the task's title does (nl-story in needs_ledger.css)
         const fill = () => importOnce('./thread_story.js').then(({ storyNode }) => { if (!story.childNodes.length && !story.hidden) story.append(storyNode(a.team, a.taskId, { last: 3 })); });
         if (a.team && a.taskId) m.actions.push({ label: 'Story', title: 'Show or hide the task\u2019s story', run: ctl => { const on = story.hidden; if (on) openStories.add(sk); else openStories.delete(sk); story.hidden = !on; ctl?.setAttribute?.('aria-pressed', String(on)); if (on) fill(); } });
