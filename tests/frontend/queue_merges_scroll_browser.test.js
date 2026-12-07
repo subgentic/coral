@@ -1,6 +1,7 @@
 // Task #24656 (Operator 2026-12-06: 'The Queue merge screen is jumping up when scrolling', and its sidebar row read the queue's name 'coral-go main'): a long Merges list,
 // scrolled halfway with one change's details open, stays where it is through 2+ refreshes of the Queue tab (the resource queue's poll and clock), and its details stay open.
-// The sidebar row reads 'Merges' before the list is read, after, and after the refreshes; the queue's own name is the page's title. 1280 and 390, light and dark.
+// The sidebar row reads 'Merges' before the list is read, after, and after the refreshes (no merge queue is listed by GET /api/merges/queues here: the Deploys section's one row, task #24835);
+// the queue's own name is the page's title. 1280 and 390, light and dark.
 // /api/merges answers from the page (150 changes in five releases); isolated runner server, no agent launched.
 const { connect } = require('./agent_view_harness');
 const { coralReady } = require('./helpers/wait');
@@ -17,7 +18,7 @@ const MOCK = `(() => { window.__queueTickMs = 1500; const old = window.fetch.bin
             releases: versions.map((v, i) => ({ state: i ? 'released' : 'next', version: v, count: 30 })), rows, capped: false };
         return new Promise(r => setTimeout(() => r(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })), window.__mergeDelay || 0)); };
     window.__mergesScroller = n => { for (; n; n = n.parentElement) { if (/(auto|scroll)/.test(getComputedStyle(n).overflowY) && n.scrollHeight > n.clientHeight) return n; } return document.scrollingElement; }; })();`;
-const label = `[...document.querySelectorAll('[data-key="merges"] .view-list-name')].filter(n => n.getClientRects().length).map(n => n.firstChild?.textContent || '')`;
+const label = `[...document.querySelectorAll('[data-key^="deploy:"] .view-list-name')].filter(n => n.getClientRects().length).map(n => n.firstChild?.textContent || '')`;
 (async () => {
     const { client, Page, Emulation, ev, waitFor } = await connect();
     const failures = [], check = (ok, name, data) => { console.log(`[${ok ? 'PASS' : 'FAIL'}] ${name}${data ? ' ' + JSON.stringify(data) : ''}`); if (!ok) failures.push(name); };
