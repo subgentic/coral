@@ -97,10 +97,20 @@ type mergesRow struct {
 	Landed       mergesLanded         `json:"landed"`
 	Release      mergesRelease        `json:"release"`
 	RequestedBy  mergesRequester      `json:"requested_by"`
-	Place        *int                 `json:"place"`     // 1-based place in the queue; null for a task sent back
-	Batch        *mergesBatchRef      `json:"batch"`     // the batch it is in, with its tested head and run; null when in none
-	Base         string               `json:"base"`      // the commit it was submitted on, when the landing agent recorded it
-	SentBack     *mergesSentBack      `json:"sent_back"` // set when it was sent back out of the queue
+	Place        *int                 `json:"place"`                 // 1-based place in the queue; null for a task sent back
+	Batch        *mergesBatchRef      `json:"batch"`                 // the batch it is in, with its tested head and run; null when in none
+	Base         string               `json:"base"`                  // the commit it was submitted on, when the landing agent recorded it
+	SentBack     *mergesSentBack      `json:"sent_back"`             // set when it was sent back out of the queue
+	Stage        string               `json:"stage"`                 // the key of the furthest stage of the queue's list whose check says yes; "unknown" when git cannot say, "sent_back" when sent back
+	StageValue   string               `json:"stage_value,omitempty"` // what the stage reached holds: the tag of an in_tag stage
+	StageError   string               `json:"stage_error,omitempty"` // why the stage is unknown
+}
+
+// mergesStageCount is how many rows stand in one stage of the list; unknown and sent_back follow the list when a row is in them.
+type mergesStageCount struct {
+	Key   string `json:"key"`
+	Word  string `json:"word"`
+	Count int    `json:"count"`
 }
 
 // Merges answers GET /api/merges?queue=<id>: the queue's definition and its rows, from every team it covers. No queue exists until the Operator asks for one: then queue is null and queues empty. Without ?queue the
@@ -140,6 +150,7 @@ func (h *MergesHandler) Merges(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(ctx0, h.wait)
 	defer cancel()
 	repo, root, ref := h.repo(ctx, q)
+	stages := q.EffectiveStages()
 	teams := h.teams(ctx, q, root)
 	var approved []board.ApprovedMerge
 	capped := false
@@ -219,6 +230,7 @@ func (h *MergesHandler) Merges(w http.ResponseWriter, r *http.Request) {
 		}
 		h.classify(ctx, &row, repo, root, ref, next)
 		planRelease(&row)
+		h.placeStage(ctx, &row, stages, q, repo, root, ref)
 		rows = append(rows, row)
 	}
 	// tasks sent back out of the queue are no longer approved; the record is what lists them, and only the teams the queue covers
@@ -245,6 +257,7 @@ func (h *MergesHandler) Merges(w http.ResponseWriter, r *http.Request) {
 				row.Goal = &mergesGoal{ID: t.GoalID, Title: t.GoalTitle}
 			}
 			applyEntry(&row, byTask[id], byNumber, "")
+			row.Stage = "sent_back"
 			rows = append(rows, row)
 		}
 	}
@@ -262,7 +275,7 @@ func (h *MergesHandler) Merges(w http.ResponseWriter, r *http.Request) {
 	if len(batches) > MergesMaxBatches {
 		batches = batches[len(batches)-MergesMaxBatches:]
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"queue": mergesQueue{MergeQueue: *q, Repository: repo, CoveredTeams: teams, Batches: batches}, "queues": list,
+	writeJSON(w, http.StatusOK, map[string]any{"queue": mergesQueue{MergeQueue: *q, Repository: repo, CoveredTeams: teams, Batches: batches, Stages: stages}, "queues": list, "stage_counts": stageCounts(stages, rows),
 		"next_version": next, "releases": mergesGroups(queued), "rows": rows, "capped": capped, "hidden_before": since, "hidden": hidden})
 }
 
@@ -339,6 +352,7 @@ type mergesQueue struct {
 	Repository   mergesRepo         `json:"repository"`
 	CoveredTeams []string           `json:"covered_teams"`
 	Batches      []board.MergeBatch `json:"batches"`
+	Stages       []board.MergeStage `json:"stages"` // the stage list the queue reads with: its own, or the default template
 }
 
 // teams are the teams whose approved tasks feed the queue: the ones it names, else every team with a live agent working in the queue's repository.
@@ -428,6 +442,72 @@ func (h *MergesHandler) classify(ctx context.Context, row *mergesRow, repo merge
 	default:
 		row.Release = mergesRelease{State: "unknown"}
 	}
+}
+
+// placeStage sets the row's stage: the last stage of the list whose check says yes. The default template's checks are the ones classify already read, so a queue with no list asks git nothing new. A check git cannot
+// answer makes the row unknown, never a stage (the Merges rule); the first stage, approved, is always reached.
+func (h *MergesHandler) placeStage(ctx context.Context, row *mergesRow, stages []board.MergeStage, q *board.MergeQueue, repo mergesRepo, root, ref string) {
+	row.Stage = stages[0].Key
+	if !repo.Available {
+		row.Stage, row.StageError = "unknown", repo.Reason
+		return
+	}
+	for _, st := range stages[1:] {
+		reached, value, why := "no", "", ""
+		switch {
+		case st.Reached == nil:
+		case st.Reached.InTag == "": // on_branch; a default stage on the repository's own branch has the name ""
+			if b := st.Reached.OnBranch; b == "" || b == q.Branch || b == repo.Branch {
+				reached, why = row.Landed.State, row.Landed.Error
+			} else {
+				state, _, err := h.git.LandedAs(ctx, root, landedcommits.BranchRef(ctx, root, b), row.ApprovedHead)
+				reached = state
+				if err != nil {
+					why = err.Error()
+				}
+			}
+		case st.Reached.InTag == "v*":
+			switch row.Release.State {
+			case "released":
+				reached, value = landedcommits.Yes, row.Release.Version
+			case "unknown":
+				reached, why = landedcommits.Unknown, row.Landed.Error
+			}
+		default:
+			tag, err := h.git.TagOf(ctx, root, row.ApprovedHead, st.Reached.InTag)
+			switch {
+			case err != nil:
+				reached, why = landedcommits.Unknown, err.Error()
+			case tag != "":
+				reached, value = landedcommits.Yes, tag
+			}
+		}
+		switch reached {
+		case landedcommits.Yes:
+			row.Stage, row.StageValue = st.Key, value
+		case landedcommits.Unknown:
+			row.Stage, row.StageValue, row.StageError = "unknown", "", why
+			return
+		}
+	}
+}
+
+// stageCounts counts the rows per stage of the list, in its order, then unknown and sent_back when any row is there.
+func stageCounts(stages []board.MergeStage, rows []mergesRow) []mergesStageCount {
+	n := map[string]int{}
+	for _, r := range rows {
+		n[r.Stage]++
+	}
+	out := make([]mergesStageCount, 0, len(stages)+2)
+	for _, st := range stages {
+		out = append(out, mergesStageCount{Key: st.Key, Word: st.Word, Count: n[st.Key]})
+	}
+	for _, extra := range []struct{ key, word string }{{"unknown", "Unknown"}, {"sent_back", "Sent back"}} {
+		if n[extra.key] > 0 {
+			out = append(out, mergesStageCount{Key: extra.key, Word: extra.word, Count: n[extra.key]})
+		}
+	}
+	return out
 }
 
 // planRelease puts a row of a batch with a planned release under that release while git has no tag for it: a change waiting, or on the branch and not yet tagged. A tag that holds the change wins, the

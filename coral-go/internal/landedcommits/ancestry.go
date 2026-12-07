@@ -249,6 +249,43 @@ func (a *Ancestry) releaseOf(ctx context.Context, root, sha string) (string, err
 	return version, nil
 }
 
+// TagOf is the first tag matching the glob pattern (such as v*, in version order) that contains sha, "" when none does. It is the in_tag check of a Deploys stage; ReleaseOf is the same question for production
+// release tags only. The pattern is a tag glob the stage list already validated; one starting with a dash is refused here as well.
+func (a *Ancestry) TagOf(ctx context.Context, root, sha, pattern string) (string, error) {
+	if !shaRe.MatchString(sha) {
+		return "", errors.New("no commit was named for this task")
+	}
+	if pattern == "" || strings.HasPrefix(pattern, "-") {
+		return "", errors.New("the tag pattern is not usable")
+	}
+	sha = strings.ToLower(sha)
+	key := root + "\x00" + sha + "\x00" + pattern
+	if e, ok := a.get(a.rel, key, ReleaseTTL, e0(a, key)); ok {
+		return e.version, e.err
+	}
+	if ctx.Err() != nil {
+		if e, ok := a.lastGood(a.rel, key); ok {
+			return e.version, nil
+		}
+		return "", errors.New("the repository could not be read in time; try again")
+	}
+	out, err := gitutil.Command(ctx, root, "tag", "--list", pattern, "--contains", sha, "--sort=version:refname").Output()
+	if err != nil {
+		e := errors.New("git could not list the tags that contain the commit")
+		if ctx.Err() != nil {
+			e = errors.New("the repository could not be read in time; try again")
+		}
+		a.putFail(&a.rel, key, ancEntry{err: e})
+		return "", e
+	}
+	tag := ""
+	if f := strings.Fields(string(out)); len(f) > 0 {
+		tag = f[0]
+	}
+	a.put(&a.rel, key, ancEntry{version: tag})
+	return tag, nil
+}
+
 // e0 is whether the cached release answer for key is a found tag (which never changes).
 func e0(a *Ancestry, key string) bool {
 	a.mu.Lock()

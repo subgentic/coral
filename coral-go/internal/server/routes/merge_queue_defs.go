@@ -61,14 +61,15 @@ func (h *MergesHandler) announce(r *http.Request, q *board.MergeQueue, who, what
 }
 
 type queueBody struct {
-	Name        *string           `json:"name"`
-	Repo        *string           `json:"repo"`
-	Branch      *string           `json:"branch"`
-	Teams       *[]string         `json:"teams"`
-	Movers      *[]string         `json:"movers"`
-	Description *string           `json:"description"`
-	Columns     map[string]string `json:"columns"`
-	Stages      map[string]string `json:"stages"`
+	Name        *string             `json:"name"`
+	Repo        *string             `json:"repo"`
+	Branch      *string             `json:"branch"`
+	Teams       *[]string           `json:"teams"`
+	Movers      *[]string           `json:"movers"`
+	Description *string             `json:"description"`
+	Columns     map[string]string   `json:"columns"`
+	Stages      map[string]string   `json:"stages"`
+	StageList   *[]board.MergeStage `json:"stage_list"` // the stages in order, each with its check (slice 5); an empty list goes back to the default template
 }
 
 func queueFailure(w http.ResponseWriter, err error) {
@@ -166,6 +167,9 @@ func (h *MergesHandler) CreateQueue(w http.ResponseWriter, r *http.Request) {
 		q.Teams = []string{team}
 	}
 	q.Definition.Columns, q.Definition.Stages = b.Columns, b.Stages
+	if b.StageList != nil {
+		q.Definition.StageList = *b.StageList
+	}
 	out, err := h.bs.CreateMergeQueue(r.Context(), q)
 	if err != nil {
 		queueFailure(w, err)
@@ -221,7 +225,7 @@ func (h *MergesHandler) EditQueue(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusForbidden, "own_team_only", "an Orchestrator may list only its own team ("+team+"); only the Operator adds other teams' tasks to a queue")
 		return
 	}
-	out, err := h.bs.UpdateMergeQueue(r.Context(), id, board.MergeQueuePatch{Name: b.Name, Repo: b.Repo, Branch: b.Branch, Description: b.Description, Teams: b.Teams, Movers: b.Movers, Columns: b.Columns, Stages: b.Stages})
+	out, err := h.bs.UpdateMergeQueue(r.Context(), id, board.MergeQueuePatch{Name: b.Name, Repo: b.Repo, Branch: b.Branch, Description: b.Description, Teams: b.Teams, Movers: b.Movers, Columns: b.Columns, Stages: b.Stages, StageList: b.StageList})
 	if err != nil {
 		queueFailure(w, err)
 		return
