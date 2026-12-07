@@ -22,7 +22,6 @@ let menuSeq = 0;
 // ── icons: static SVG (24 px box, drawn at 16 px), built with createElementNS ──
 const NS = 'http://www.w3.org/2000/svg', P = d => ['path', { d }], BOX = ['rect', { x: 3, y: 4, width: 18, height: 16, rx: 2 }], C = { cx: 12, cy: 12, r: 8.5 }, DOT = r => ['circle', { cx: 12, cy: 12, r, fill: 'currentColor', stroke: 'none' }];
 const ICON = {
-    task: [P('M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1')],
     goal: [P('M5 21V4h11l-2 4 2 4H5')], question: [P('M7 11V6.5a1.5 1.5 0 0 1 3 0V11m0-1V5a1.5 1.5 0 0 1 3 0v5m0 0V6a1.5 1.5 0 0 1 3 0v6m0-2.5a1.5 1.5 0 0 1 3 0V14a7 7 0 0 1-7 7h-1a6 6 0 0 1-5-2.7L3.5 14a1.5 1.5 0 0 1 2.5-1.6L7 14')],
     permission: [['rect', { x: 5, y: 11, width: 14, height: 10, rx: 2 }], P('M8 11V7a4 4 0 0 1 8 0v4')], doc: [P('M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zm0 0v5h5')],
     html: [P('M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zm0 0v5h5'), P('M10.5 13l-2 2 2 2m3-4l2 2-2 2')], image: [BOX, ['circle', { cx: 9, cy: 10, r: 1.5 }], P('M21 16l-5-5-9 9')], table: [BOX, P('M3 10h18M3 15h18M9 4v16')], code: [P('M9 8l-4 4 4 4m6-8l4 4-4 4')], message: [P('M4 5h16v11H9l-5 4z')], book: [P('M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20')],
@@ -63,11 +62,7 @@ const own = (node, cls) => { const w = make('div', cls); w.dataset.irOwn = ''; w
 export const parts = {
     taskRing(state) { const s = taskState(state), i = make('span', `ir-ring ir-ring-${s ? `${s.ring} ir-tone-${state === 'completed' ? 'green' : s.tone}` : 'none'}`); i.setAttribute('role', 'img'); i.setAttribute('aria-label', s ? `Task ${s.text.toLowerCase()}` : 'Task'); if (s) i.append(svg(s.ring)); return i; },
     kindIcon(m) {
-        if (m.kind === 'task' && !m.icon) {
-            const r = make('span', 'ir-kind ir-kind-task'), symbol = make('span', 'ir-task-symbol');
-            symbol.setAttribute('role', 'img'); symbol.setAttribute('aria-label', 'Task'); symbol.append(svg('task'));
-            r.append(parts.taskRing(m.state), symbol); return r;
-        }
+        if (m.kind === 'task' && !m.icon) { const r = parts.taskRing(m.state); r.classList.add('ir-kind', 'ir-kind-task'); return r; }
         const tone = m.kindTone || ({ question: 'amber', permission: 'amber', goal: 'purple' }[m.kind]) || (m.kind === 'item' && m.file && !/^(message|book)$/.test(m.file) ? 'blue' : 'neutral');
         const i = make('span', `ir-kind ir-kind-${m.kind} ir-tone-${tone}`); i.setAttribute('role', 'img'); i.setAttribute('aria-label', kindWord(m)); // m.icon: an ICON name or the view's own Node
         i.append(m.icon instanceof Node ? m.icon : svg(m.icon || (m.kind === 'item' ? m.file || 'doc' : m.kind))); return i;
