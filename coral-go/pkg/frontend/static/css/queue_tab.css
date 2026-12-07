@@ -59,7 +59,7 @@
 .queue-merge-waiting-hold .queue-merge-value { color: var(--warning-text); }
 .queue-merge-tile i { display: block; font-style: normal; color: var(--text-secondary); font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .queue-merge-arrow { flex: none; align-self: center; padding: 0 8px; color: var(--text-secondary); display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.queue-merge-arrow small { font-size: var(--fs-xs, 11px); white-space: nowrap; }
+.queue-merge-arrow small { font-size: var(--fs-sm); white-space: nowrap; }
 .queue-merge-arrow small.queue-merge-steps-needs { color: var(--warning-text); font-weight: var(--fw-strong); }
 @media (max-width: 600px) {
     .queue-merge-pipe { flex-direction: column; }
