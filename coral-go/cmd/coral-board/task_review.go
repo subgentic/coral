@@ -57,6 +57,7 @@ func cmdTaskReview(st *boardState, args []string, action string) {
 	head := fs.String("head", "", "The commit you submit (submit-review; default: HEAD of the folder you run it in: a linked worktree is accepted, a detached HEAD included, but the shared checkout and main are refused, so pass --head <sha> or --branch <name> there). A resubmit of the commit a reviewer rejected is refused")
 	branch := fs.String("branch", "", "The branch you submit, when --head is not given (submit-review): its tip is the commit; use it from the shared checkout, where this folder's HEAD is refused")
 	noTests := fs.String("no-tests", "", "Why the note carries no test result, e.g. a docs-only change (submit-review)")
+	skipRules := fs.String("skip-test-rules", "", skipFlagHelp)
 	clihelp.ParseFlags(fs, args[1:], func() string { return commandUsage(os.Args[1], os.Args[2:]) })
 	*message = flagText(*message, "completion message")
 	if strings.TrimSpace(*reason) == "" {
@@ -102,6 +103,10 @@ func cmdTaskReview(st *boardState, args []string, action string) {
 		}
 		if h != "" {
 			body["head"] = h
+			text := func() string { title, tbody, _ := taskTextOf(st.Project, id); return title + "\n" + tbody }
+			if line := refuseTestProblems("submit-review", submitTestProblems("", h, *message+"\n"+*reason, text), *skipRules); line != "" {
+				body["message"] = *message + "\n" + line
+			}
 		}
 	} else if *head != "" {
 		fmt.Fprintln(os.Stderr, "--head belongs to submit-review")

@@ -112,8 +112,16 @@ func cmdTaskComplete(st *boardState, args []string) {
 	artifactsFile := fs.String("artifacts", "", "JSON file containing named artifacts (name, uri or content, revision, digest)")
 	expectedRevision := fs.Int("revision", 0, "Expected task revision after amendments")
 	candidateRevision := fs.String("candidate-revision", "", "Exact source/build revision represented by completion evidence")
+	skipRules := fs.String("skip-test-rules", "", skipFlagHelp)
 	clihelp.ParseFlags(fs, args[1:], func() string { return commandUsage(os.Args[1], os.Args[2:]) })
 	*message = flagText(*message, "completion message")
+	if *outcome == "success" {
+		if title, tbody, code := taskTextOf(st.Project, taskID); code {
+			if line := refuseTestProblems("complete", closeFlakeProblems(title, tbody, *message, manifestNames(*artifactsFile)), *skipRules); line != "" {
+				*message += "\n" + line
+			}
+		}
+	}
 
 	subscriberID := resolveSubscriberID()
 	body := map[string]any{

@@ -88,7 +88,8 @@ func TestTaskTextFlagsReadStdin(t *testing.T) {
 		// task add also asks the board for its open goals, to name them in a hint (#7296): that read is not what this test is about
 		var posted []string
 		for _, r := range reqs {
-			if !strings.HasPrefix(r, "GET /api/board/team/goals") {
+			// task complete reads the task first, for the test rules (#24957): also not what this test is about
+			if !strings.HasPrefix(r, "GET /api/board/team/goals") && !strings.HasPrefix(r, "GET /api/board/team/tasks/5") {
 				posted = append(posted, r)
 			}
 		}
