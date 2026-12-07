@@ -24,6 +24,8 @@ type ApprovedMerge struct {
 	ApprovedAt string
 	CreatedBy  string // who created the task (board_tasks.created_by)
 	Head       string // the commit the author submitted (task submit-review --head); "" when none was named
+	// TaskCommits are the commits the landing agent recorded for the task (coral-board task mark-landed --commit): the change as it stands on the branch when its patch differs (a squash, a hand-resolved conflict).
+	TaskCommits []string
 }
 
 // ApprovedMerges lists the tasks of a board whose newest review round was approved, newest approval first, at most limit; more says there were others. A task sent back or rejected after an approval is not
@@ -54,6 +56,11 @@ func (s *Store) ApprovedMerges(ctx context.Context, project string, limit int) (
 			continue
 		}
 		m := ApprovedMerge{Board: project, TaskID: id, Title: title, Author: w.OriginalAuthor, CreatedBy: createdBy, ApprovedAt: round.ConcludedAt, Head: strings.TrimSpace(w.SubmittedHead)}
+		for _, a := range w.Artifacts {
+			if a.Kind == landedCommitKind && shaRe.MatchString(a.Revision) && len(m.TaskCommits) < maxLandedCommits {
+				m.TaskCommits = append(m.TaskCommits, a.Revision)
+			}
+		}
 		if goal != nil {
 			m.GoalID = *goal
 		}

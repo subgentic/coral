@@ -1,6 +1,9 @@
 package routes
 
 import (
+	"os"
+	"path/filepath"
+	"strconv"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -106,4 +109,187 @@ func TestMergesCustomStageListIsUnknownWhenABranchIsMissing(t *testing.T) {
 	assert.Equal(t, "unknown", got.Rows[0].Stage)
 	assert.NotEmpty(t, got.Rows[0].StageError)
 	assert.Equal(t, []string{"approved", "prod", "unknown"}, stageKeys(got.StageCounts))
+}
+
+// The Operator's release-branch queue: Approved, On release branch, On main, Tagged. A change that landed on the release branch first reads as landed there; a fix straight to main reads On main, the release branch passed over.
+func releaseBranchStages() []board.MergeStage {
+	return []board.MergeStage{{Key: "approved", Word: "Approved"},
+		{Key: "on_release", Word: "On release branch", Reached: &board.MergeStageReached{OnRelease: true}},
+		{Key: "on_main", Word: "On main", Reached: &board.MergeStageReached{OnBranch: "main"}},
+		{Key: "tagged", Word: "Tagged", Reached: &board.MergeStageReached{InTag: "v*"}, Group: true}}
+}
+
+func TestMergesReleaseBranchStageReadsWhereAChangeReallyLanded(t *testing.T) {
+	e := newMergesEnv(t, true)
+	ctx := t.Context()
+	mergesCommit(t, e.repo, "base.txt")
+	mergesGit(t, e.repo, "branch", "release/v0.9.4")
+	fix := mergesCommit(t, e.repo, "fix.txt") // straight to main
+	mergesGit(t, e.repo, "checkout", "-q", "release/v0.9.4")
+	onRelease := mergesCommit(t, e.repo, "feature.txt")
+	mergesGit(t, e.repo, "checkout", "-q", "-b", "side", "main")
+	picked := mergesCommit(t, e.repo, "picked.txt")
+	mergesGit(t, e.repo, "checkout", "-q", "main")
+	mergesCommit(t, e.repo, "between.txt") // main moves on, so the pick is a new commit, not a fast-forward to the same one
+	mergesGit(t, e.repo, "cherry-pick", picked) // the same patch under another commit
+	t1 := e.approve(t, "release work", onRelease)
+	t2 := e.approve(t, "fix to main", fix)
+	t3 := e.approve(t, "cherry-picked", picked)
+	t4 := e.approve(t, "no release named", mergesCommit(t, e.repo, "later.txt")) // on main, in no batch
+	id := e.queue(t, "Mobile", e.repo, "mt")
+	list := releaseBranchStages()
+	_, err := e.bs.UpdateMergeQueue(ctx, id, board.MergeQueuePatch{StageList: &list})
+	require.NoError(t, err)
+	b, err := e.bs.StartMergeBatch(ctx, id, "Operator", "", "v0.9.4")
+	require.NoError(t, err)
+	_, err = e.bs.AddToMergeBatch(ctx, id, b.Number, []int64{t1, t2, t3}, "", "Operator")
+	require.NoError(t, err)
+	require.NoError(t, e.bs.SetMergeReleaseBranch(ctx, id, "v0.9.4", "release/v0.9.4", "Operator"))
+
+	_, got := e.read(t, "")
+	by := map[int64]mergesRow{}
+	for _, r := range got.Rows {
+		by[r.TaskID] = r
+	}
+	assert.Equal(t, "on_release", by[t1].Stage, "landed on the release branch first")
+	require.NotNil(t, by[t1].StageMatch)
+	assert.Equal(t, "ancestor", by[t1].StageMatch.How)
+	assert.Equal(t, "release/v0.9.4", by[t1].StageMatch.Branch)
+	assert.Equal(t, "on_main", by[t2].Stage, "a fix straight to main reads On main, the release branch passed over")
+	assert.Equal(t, "on_main", by[t3].Stage)
+	require.NotNil(t, by[t3].StageMatch)
+	assert.Equal(t, "same_patch", by[t3].StageMatch.How, "a cherry-pick leaves the same patch under another commit")
+	assert.NotEqual(t, picked, by[t3].StageMatch.SHA)
+	assert.Equal(t, "on_main", by[t4].Stage)
+	assert.Contains(t, by[t4].StageNote, "no release is named", "not Unknown: nothing failed")
+	assert.Equal(t, "release/v0.9.4", by[t1].Batch.Branch)
+
+	var planned *mergesGroup
+	for i := range got.Groups {
+		if got.Groups[i].State == "planned" {
+			planned = &got.Groups[i]
+		}
+	}
+	require.NotNil(t, planned)
+	counts := map[string]int{}
+	for _, c := range planned.StageCounts {
+		counts[c.Key] = c.Count
+	}
+	assert.Equal(t, map[string]int{"approved": 0, "on_release": 1, "on_main": 2, "tagged": 0}, counts, "each release group counts its own rows per stage")
+}
+
+func TestMergesReleaseBranchSaysWhatItWaitsOnAndUnknownOnlyWhenGitFails(t *testing.T) {
+	e := newMergesEnv(t, true)
+	ctx := t.Context()
+	c := mergesCommit(t, e.repo, "a.txt")
+	side := func() string {
+		mergesGit(t, e.repo, "checkout", "-q", "-b", "side", "main")
+		h := mergesCommit(t, e.repo, "side.txt")
+		mergesGit(t, e.repo, "checkout", "-q", "main")
+		return h
+	}()
+	t1 := e.approve(t, "release named, no branch", side)
+	t2 := e.approve(t, "branch not created yet", c)
+	id := e.queue(t, "Mobile", e.repo, "mt")
+	list := releaseBranchStages()
+	_, err := e.bs.UpdateMergeQueue(ctx, id, board.MergeQueuePatch{StageList: &list})
+	require.NoError(t, err)
+	b1, _ := e.bs.StartMergeBatch(ctx, id, "Operator", "", "v1.0.0") // a release with no branch
+	_, err = e.bs.AddToMergeBatch(ctx, id, b1.Number, []int64{t1}, "", "Operator")
+	require.NoError(t, err)
+	b2, _ := e.bs.StartMergeBatch(ctx, id, "Operator", "", "v1.1.0") // a branch named, not created yet
+	_, err = e.bs.AddToMergeBatch(ctx, id, b2.Number, []int64{t2}, "", "Operator")
+	require.NoError(t, err)
+	require.NoError(t, e.bs.SetMergeReleaseBranch(ctx, id, "v1.1.0", "release/v1.1.0", "Operator"))
+	_, got := e.read(t, "")
+	by := map[int64]mergesRow{}
+	for _, r := range got.Rows {
+		by[r.TaskID] = r
+	}
+	assert.Equal(t, "approved", by[t1].Stage)
+	assert.Contains(t, by[t1].StageNote, "has no branch")
+	assert.Equal(t, "on_main", by[t2].Stage, "the release branch does not exist yet: it is waited on, not Unknown; main holds the change")
+	assert.Contains(t, by[t2].StageNote, "does not exist yet")
+	assert.Empty(t, by[t1].StageError)
+}
+
+func TestMergesFindsATaskByItsTrailerOnlyWhenTheQueueAllowsIt(t *testing.T) {
+	e := newMergesEnv(t, true)
+	ctx := t.Context()
+	mergesCommit(t, e.repo, "base.txt")
+	mergesGit(t, e.repo, "checkout", "-q", "-b", "side", "main")
+	head := mergesCommit(t, e.repo, "work.txt") // the approved commit, on a branch that never lands as it is
+	mergesGit(t, e.repo, "checkout", "-q", "main")
+	tid := e.approve(t, "squashed work", head)
+	require.NoError(t, os.WriteFile(filepath.Join(e.repo, "squashed.txt"), []byte("different patch"), 0o644))
+	mergesGit(t, e.repo, "add", "squashed.txt")
+	mergesGit(t, e.repo, "commit", "-q", "-m", "squashed work\n\nCoral-Task: mt#"+strconv.FormatInt(tid, 10))
+	id := e.queue(t, "Shop", e.repo, "mt")
+	list := []board.MergeStage{{Key: "approved"}, {Key: "merged", Word: "Merged", Reached: &board.MergeStageReached{OnBranch: "main"}}}
+	_, err := e.bs.UpdateMergeQueue(ctx, id, board.MergeQueuePatch{StageList: &list})
+	require.NoError(t, err)
+
+	_, got := e.read(t, "")
+	assert.Equal(t, "approved", got.Rows[0].Stage, "off by default: anyone who can commit can write a trailer")
+	on := true
+	_, err = e.bs.UpdateMergeQueue(ctx, id, board.MergeQueuePatch{MatchTrailer: &on})
+	require.NoError(t, err)
+	_, got = e.read(t, "")
+	assert.Equal(t, "merged", got.Rows[0].Stage)
+	require.NotNil(t, got.Rows[0].StageMatch)
+	assert.Equal(t, "trailer", got.Rows[0].StageMatch.How)
+	assert.Len(t, got.Rows[0].StageMatch.SHA, 40)
+}
+
+func TestMergesFindsTheCommitTheTaskNames(t *testing.T) {
+	e := newMergesEnv(t, true)
+	mergesCommit(t, e.repo, "base.txt")
+	mergesGit(t, e.repo, "checkout", "-q", "-b", "side", "main")
+	head := mergesCommit(t, e.repo, "work.txt")
+	mergesGit(t, e.repo, "checkout", "-q", "main")
+	named := mergesCommit(t, e.repo, "resolved.txt") // a hand-resolved landing: the patch differs
+	h := NewMergesHandler(e.bs, e.ss)
+	row := &mergesRow{TaskID: 1, Board: "mt", ApprovedHead: head, taskCommits: []string{named}}
+	repo, root, _ := h.repo(t.Context(), &board.MergeQueue{Repo: e.repo})
+	state, m, _ := h.matchOnBranch(t.Context(), row, &board.MergeQueue{}, root, repo.Branch, nil)
+	assert.Equal(t, "yes", state)
+	require.NotNil(t, m)
+	assert.Equal(t, "task_commit", m.How)
+	assert.Equal(t, named, m.SHA)
+	row.taskCommits = nil
+	state, m, _ = h.matchOnBranch(t.Context(), row, &board.MergeQueue{}, root, repo.Branch, nil)
+	assert.Equal(t, "no", state)
+	assert.Nil(t, m)
+}
+
+func TestARunningBatchTakesItsReleaseBranchFromTheQueuesRuleOnlyWhenNoneIsNamed(t *testing.T) {
+	e := newMergesEnv(t, false)
+	ctx := t.Context()
+	id := e.queue(t, "Mobile", t.TempDir(), "mt")
+	rule := "release/{version}"
+	q, err := e.bs.UpdateMergeQueue(ctx, id, board.MergeQueuePatch{ReleaseBranch: &rule})
+	require.NoError(t, err)
+	h := NewMergesHandler(e.bs, e.ss)
+	rc := recordCtx{q: q, who: "Operator"}
+	note, err := h.nameReleaseBranch(ctx, rc, "v0.9.4", nil)
+	require.NoError(t, err)
+	assert.Contains(t, note, "from this queue's pattern")
+	got, _ := e.bs.ReleaseBranchOf(ctx, id, "v0.9.4")
+	assert.Equal(t, "release/v0.9.4", got)
+	own := "hotfix/0.9.4"
+	_, err = h.nameReleaseBranch(ctx, rc, "v0.9.4", &own)
+	require.NoError(t, err)
+	note, err = h.nameReleaseBranch(ctx, rc, "v0.9.4", nil)
+	require.NoError(t, err)
+	assert.Empty(t, note, "a named branch is not overwritten by the rule")
+	got, _ = e.bs.ReleaseBranchOf(ctx, id, "v0.9.4")
+	assert.Equal(t, "hotfix/0.9.4", got)
+	_, err = h.nameReleaseBranch(ctx, rc, "", &own)
+	assert.Error(t, err, "a branch belongs to a release")
+	none := recordCtx{q: &board.MergeQueue{ID: id}, who: "Operator"}
+	note, err = h.nameReleaseBranch(ctx, none, "v0.9.5", nil)
+	require.NoError(t, err)
+	assert.Empty(t, note)
+	got, _ = e.bs.ReleaseBranchOf(ctx, id, "v0.9.5")
+	assert.Empty(t, got, "no rule and no name: the release has no branch, Coral does not guess")
 }
