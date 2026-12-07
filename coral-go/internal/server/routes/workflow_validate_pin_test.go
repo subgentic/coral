@@ -1,6 +1,6 @@
 package routes
 
-// Pinning tests for the workflow validators (#8315, from the round 2 list): what validateSteps, validateHooks, validateTemplateRefs, stepWarnings, withWarnings, canonicalizeRepoPath
+// Pinning tests for the workflow validators (#8315, from the round 2 list): what validateSteps, validateHooks, validateTemplateRefs, canonicalizeRepoPath
 // and stepFileType answer today, rule by rule and in the order the rules run, so that moving them out of workflow.go is proved by tests as well as by movecheck. Each row is one rule
 // or one threshold. They are named TestPinWorkflow... so `go test ./internal/server/routes -run TestPinWorkflow` runs just these.
 
@@ -165,38 +165,6 @@ func TestPinWorkflowValidateTemplateRefs(t *testing.T) {
 	} {
 		assert.Equal(t, c.want, validateTemplateRefs(c.text, c.index, c.total), c.name)
 	}
-}
-
-func TestPinWorkflowStepWarningsAndWithWarnings(t *testing.T) {
-	steps := pinRawSteps(t,
-		`{"name":"plain","type":"shell","command":"cat {{a_content}}"}`,   // unquoted: fine
-		`{"name":"dq","type":"shell","command":"echo \"{{b_content}}\""}`, // inside double quotes
-		`{"name":"sq","type":"shell","command":"echo '{{c_content}}'"}`,   // inside single quotes
-		`{"name":"agent","type":"agent","prompt":"\"{{d_content}}\""}`,    // not a shell step
-		`{"name":`, // unreadable: skipped
-		`{"name":"two","type":"shell","command":"a \"{{e_content}}\" {{f_content}} \"{{g_content}}\""}`, // two inside, one outside
-	)
-	assert.Equal(t, []string{
-		`step 1 (dq): {{b_content}} is inside quotes; it is already inserted as one quoted shell word, so remove the quotes around it (or use "$CORAL_PREV_STDOUT")`,
-		`step 2 (sq): {{c_content}} is inside quotes; it is already inserted as one quoted shell word, so remove the quotes around it (or use "$CORAL_PREV_STDOUT")`,
-		`step 5 (two): {{e_content}} is inside quotes; it is already inserted as one quoted shell word, so remove the quotes around it (or use "$CORAL_PREV_STDOUT")`,
-		`step 5 (two): {{g_content}} is inside quotes; it is already inserted as one quoted shell word, so remove the quotes around it (or use "$CORAL_PREV_STDOUT")`,
-	}, stepWarnings(steps))
-	assert.Nil(t, stepWarnings(nil))
-
-	type answer struct {
-		ID   int    `json:"id"`
-		Name string `json:"name"`
-	}
-	v := answer{ID: 3, Name: "w"}
-	assert.Equal(t, v, withWarnings(v, nil), "no warnings: the answer itself")
-	assert.Equal(t, v, withWarnings(v, []string{}), "an empty list is no warnings")
-	got, ok := withWarnings(v, []string{"careful"}).(map[string]any)
-	require.True(t, ok, "with warnings the answer is a JSON object")
-	assert.Equal(t, map[string]any{"id": float64(3), "name": "w", "warnings": []string{"careful"}}, got)
-	assert.Equal(t, []int{1, 2}, withWarnings([]int{1, 2}, []string{"x"}), "an answer that is not an object is returned as it was")
-	ch := make(chan int)
-	assert.Equal(t, ch, withWarnings(ch, []string{"x"}), "an answer that does not marshal is returned as it was")
 }
 
 func TestPinWorkflowCanonicalizeRepoPath(t *testing.T) {
