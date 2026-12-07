@@ -60,6 +60,17 @@ func (h *MergesHandler) announce(r *http.Request, q *board.MergeQueue, who, what
 	}
 }
 
+// urlAnswers settles the addresses of the queue's url stages after a create or an edit (slice 13): the Operator's own are approved, an Orchestrator's are asked in Needs you on its team.
+func (h *MergesHandler) urlAnswers(ctx context.Context, q *board.MergeQueue, who, team string, written *[]board.MergeStage) *board.MergeQueue {
+	if team == "" && who == board.OperatorName {
+		return h.approveOwnURLs(ctx, q, written)
+	}
+	if team != "" {
+		h.askURLApprovals(ctx, team, q)
+	}
+	return q
+}
+
 type queueBody struct {
 	Name          *string             `json:"name"`
 	Repo          *string             `json:"repo"`
@@ -183,6 +194,7 @@ func (h *MergesHandler) CreateQueue(w http.ResponseWriter, r *http.Request) {
 		queueFailure(w, err)
 		return
 	}
+	out = h.urlAnswers(r.Context(), out, who, team, b.StageList)
 	h.announce(r, out, who, "created")
 	writeJSON(w, http.StatusCreated, out)
 }
@@ -242,6 +254,7 @@ func (h *MergesHandler) EditQueue(w http.ResponseWriter, r *http.Request) {
 		errNotFound(w, "no such merge queue")
 		return
 	}
+	out = h.urlAnswers(r.Context(), out, who, team, b.StageList)
 	h.announce(r, out, who, "changed")
 	writeJSON(w, http.StatusOK, out)
 }

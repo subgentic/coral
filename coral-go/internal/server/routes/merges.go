@@ -24,11 +24,12 @@ type MergesHandler struct {
 	git  landedcommits.Ancestry
 	now  func() time.Time
 	wait time.Duration // the most one request spends on git; rows not answered by then are "unknown" and the next request, finding the cache filled, finishes them
+	urls *urlProbe     // reads the addresses of url stages (slice 13)
 }
 
 // NewMergesHandler is the handler over the board and session stores.
 func NewMergesHandler(bs *board.Store, ss *store.SessionStore) *MergesHandler {
-	return &MergesHandler{bs: bs, ss: ss, wait: 4 * time.Second}
+	return &MergesHandler{bs: bs, ss: ss, wait: 4 * time.Second, urls: newURLProbe(nil)}
 }
 
 // MergesMaxRows is the most approved tasks one read returns, newest approval first.
@@ -168,6 +169,7 @@ func (h *MergesHandler) Merges(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	repo, root, ref := h.repo(ctx, q)
 	stages := q.EffectiveStages()
+	checks := h.urlChecks(ctx, q, stages, repo, root)
 	teams := h.teams(ctx, q, root)
 	var approved []board.ApprovedMerge
 	capped := false
@@ -247,7 +249,7 @@ func (h *MergesHandler) Merges(w http.ResponseWriter, r *http.Request) {
 		}
 		h.classify(ctx, &row, repo, root, ref, next)
 		planRelease(&row)
-		h.placeStage(ctx, &row, stages, q, repo, root, ref)
+		h.placeStage(ctx, &row, stages, q, repo, root, ref, checks)
 		rows = append(rows, row)
 	}
 	// tasks sent back out of the queue are no longer approved; the record is what lists them, and only the teams the queue covers
@@ -302,7 +304,7 @@ func (h *MergesHandler) Merges(w http.ResponseWriter, r *http.Request) {
 	if len(batches) > MergesMaxBatches {
 		batches = batches[len(batches)-MergesMaxBatches:]
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"queue": mergesQueue{MergeQueue: *q, Repository: repo, CoveredTeams: teams, Batches: batches, Stages: stages}, "queues": list, "stage_counts": stageCounts(stages, rows),
+	writeJSON(w, http.StatusOK, map[string]any{"queue": mergesQueue{MergeQueue: *q, Repository: repo, CoveredTeams: teams, Batches: batches, Stages: stages, URLChecks: checks}, "queues": list, "stage_counts": stageCounts(stages, rows),
 		"next_version": next, "releases": mergesGroups(queued, stages), "stage_oks": h.withButtons(ctx0, okAsks(stages, recs, rows, bases)), "rows": rows, "capped": capped, "hidden_before": since, "hidden": hidden})
 }
 
@@ -379,7 +381,8 @@ type mergesQueue struct {
 	Repository   mergesRepo         `json:"repository"`
 	CoveredTeams []string           `json:"covered_teams"`
 	Batches      []board.MergeBatch `json:"batches"`
-	Stages       []board.MergeStage `json:"stages"` // the stage list the queue reads with: its own, or the default template
+	Stages       []board.MergeStage `json:"stages"`     // the stage list the queue reads with: its own, or the default template
+	URLChecks    []*mergesURLCheck  `json:"url_checks"` // where each url stage's address stands (slice 13)
 }
 
 // teams are the teams whose approved tasks feed the queue: the ones it names, else every team with a live agent working in the queue's repository.
@@ -473,16 +476,27 @@ func (h *MergesHandler) classify(ctx context.Context, row *mergesRow, repo merge
 
 // placeStage sets the row's stage: the last stage of the list whose check says yes. The default template's checks are the ones classify already read, so a queue with no list asks git nothing new. A check git cannot
 // answer makes the row unknown, never a stage (the Merges rule); the first stage, approved, is always reached.
-func (h *MergesHandler) placeStage(ctx context.Context, row *mergesRow, stages []board.MergeStage, q *board.MergeQueue, repo mergesRepo, root, ref string) {
+func (h *MergesHandler) placeStage(ctx context.Context, row *mergesRow, stages []board.MergeStage, q *board.MergeQueue, repo mergesRepo, root, ref string, checks []*mergesURLCheck) {
 	row.Stage = stages[0].Key
 	if !repo.Available {
 		row.Stage, row.StageError = "unknown", repo.Reason
 		return
 	}
+	prev := stages[0].Key
 	for _, st := range stages[1:] {
 		reached, value, why := "no", "", ""
 		switch {
 		case st.Reached == nil:
+		case st.Reached.URL != "": // the service says what it runs (slice 13); a change that has not reached the stage before cannot be there, so only such a row asks
+			if row.Stage == prev {
+				var c *mergesURLCheck
+				for _, x := range checks {
+					if x.Stage == st.Key {
+						c = x
+					}
+				}
+				reached, value, why = h.urlReached(ctx, c, root, row)
+			}
 		case st.Reached.Marker != "":
 			if mk, exists := q.Definition.Markers[st.Reached.Marker]; exists {
 				reached, why = markerReached(ctx, root, row.ApprovedHead, mk.Commit)
@@ -547,6 +561,7 @@ func (h *MergesHandler) placeStage(ctx context.Context, row *mergesRow, stages [
 			row.Stage, row.StageValue, row.StageError = "unknown", "", why
 			return
 		}
+		prev = st.Key
 	}
 }
 

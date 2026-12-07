@@ -373,12 +373,15 @@ async function createMergesView() {
         const all = result.rows || [], rows = all.filter(r => (!team || r.board === team) && (!yours || r.requested_by?.operator === true) && (!query || [r.title, r.task_id, r.author, r.approved_head, r.goal?.title, stage(r)].join(' ').toLowerCase().includes(query)));
         const summary = note(words(result.queue.definition?.description || `Approved changes on their way to ${result.queue.repository.branch || 'main'}.`)); host.insertBefore(summary, bar);
         const pipe = el('div', 'queue-merge-pipe'); pipe.setAttribute('role', 'list'); pipe.setAttribute('aria-label', 'Stages');
-        const checkLine = (st, i) => !st.reached ? 'a review approved it' : st.reached.marker ? `marker from the deploy script: ${st.reached.marker}` : st.reached.in_tag ? `a ${st.reached.in_tag} tag holds it` : (st.reached.on_branch && typeof st.reached.on_branch === 'object') ? "on its release's branch" : `commit or its patch is on ${typeof st.reached.on_branch === 'string' && st.reached.on_branch ? st.reached.on_branch : result.queue.repository.branch || 'main'}`;
+        const urlOf = key => (result.queue.url_checks || []).find(c => c.stage === key); // a url stage's address: approved or not, and what the service said it runs (task #24843)
+        const urlLine = st => ({ pending: 'health URL waits for your OK', denied: 'health URL not approved' })[urlOf(st.key)?.state] || `health URL names the ${st.reached.holds === 'version' ? 'version' : 'commit'}`;
+        const checkLine = (st, i) => !st.reached ? 'a review approved it' : st.reached.marker ? `marker from the deploy script: ${st.reached.marker}` : st.reached.in_tag ? `a ${st.reached.in_tag} tag holds it` : st.reached.url ? urlLine(st) : (st.reached.on_branch && typeof st.reached.on_branch === 'object') ? "on its release's branch" : `commit or its patch is on ${typeof st.reached.on_branch === 'string' && st.reached.on_branch ? st.reached.on_branch : result.queue.repository.branch || 'main'}`;
         const list0 = stageList() || [{ key: 'waiting' }, { key: 'landed', reached: { on_branch: '' } }, { key: 'released', reached: { in_tag: 'v*' } }];
         const stepsOf = st => (st?.needs || []).map(n => n.gate ? 'Gate run' : n.ok ? 'Your OK' : '').filter(Boolean).join(', ') || 'none';
         const anyNeeds = list0.some(st => st.needs?.length); // a queue with no step shows none of this: its tiles are as they were
         const tiles = list0.map((st, i) => ({ key: st.key, line: checkLine(st, i), steps: anyNeeds && i < list0.length ? stepsOf(st) : '' })); // the step a move into a stage needs sits on the arrow before it
-        if (all.some(r => stageKey(r) === 'unknown')) tiles.push({ key: 'unknown', line: 'git could not place it' });
+        const byAddress = r => (result.queue.url_checks || []).some(c => c.error && r.stage_error === c.error); // an address that cannot answer, not git (task #24843)
+        if (all.some(r => stageKey(r) === 'unknown')) tiles.push({ key: 'unknown', line: all.some(r => stageKey(r) === 'unknown' && byAddress(r)) ? 'a check could not place it' : 'git could not place it' });
         tiles.forEach((t, i) => {
             if (i) { const arrow = el('span', 'queue-merge-arrow'); if (t.steps) arrow.append(el('small', `queue-merge-steps queue-merge-steps-${t.steps === 'none' ? 'none' : 'needs'}`, t.steps)); const glyph = el('span', 'queue-merge-glyph', '→'); glyph.setAttribute('aria-hidden', 'true'); arrow.append(glyph); pipe.append(arrow); }
             const tile = el('div', 'queue-merge-tile'); tile.setAttribute('role', 'listitem');
@@ -395,6 +398,7 @@ async function createMergesView() {
             box.append(text, answer(ok.approve_button, 'Approve', true), answer(ok.deny_button, 'Hold', false));
             host.insertBefore(box, bar);
         });
+        for (const c of result.queue.url_checks || []) if (c.error) host.insertBefore(note(`${words(wordOf(c.stage))}: ${c.state === 'pending' ? 'the address waits for your approval in Needs you; Coral calls it only after that' : c.error}.`), bar); // why a url stage cannot answer, in the page's words
         const ranks = new Map((result.releases || []).map((g, i) => [`${g.state}:${g.version}`, i]));
         const stageRank = r => stageKeys().length - stageKeys().indexOf(stageKey(r)); // the furthest stage first, unknown last
         rows.sort((a, b) => byStage() ? (stageKey(a) === 'unknown') - (stageKey(b) === 'unknown') || stageRank(a) - stageRank(b) : (ranks.get(group(a)) ?? 999) - (ranks.get(group(b)) ?? 999));
@@ -404,9 +408,11 @@ async function createMergesView() {
         const branchOf = st => typeof st?.reached?.on_branch === 'string' && st.reached.on_branch ? st.reached.on_branch : result.queue.repository.branch || 'main';
         const proof = r => {
             const list = stageList(), at = list?.findIndex(s => s.key === stageKey(r));
+            if (list && r.stage === 'unknown' && r.stage_error) return r.stage_error; // why the row's check could not answer
             if (!list || !r.stage || at < 0) return r.landed.state === 'unknown' ? r.landed.error : r.release.state === 'released' ? r.release.version : r.landed.state === 'yes' ? `On ${result.queue.repository.branch || 'main'}` : `Approved, not on ${result.queue.repository.branch || 'main'}`;
             const st = list[at];
             if (st.reached?.marker) return r.stage_marker ? `Recorded by ${r.stage_marker.who}${r.stage_marker.ref ? ` · ${r.stage_marker.ref}` : ''}` : 'No marker recorded';
+            if (st.reached?.url) return r.stage_value ? `Service runs ${r.stage_value}` : 'Read from the service';
             if (st.reached?.in_tag) return r.stage_value || `In tag ${st.reached.in_tag}`;
             if (st.reached) return `On ${typeof st.reached.on_branch === 'object' ? r.stage_match?.branch || "its release's branch" : branchOf(st)}`;
             return r.stage_note || `Approved, not on ${branchOf(list.find(s => s.reached && !s.reached.in_tag))}`;

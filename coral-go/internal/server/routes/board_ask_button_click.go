@@ -75,7 +75,7 @@ func (h *BoardHandler) ClaimAskButton(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "board_paused", "the board is paused")
 		return
 	}
-	if (board.IsCheckAction(b.Action) || board.IsAutomationAction(b.Action) || board.IsStageOKAction(b.Action)) && checkButtonsRefused(w, r) {
+	if (board.IsCheckAction(b.Action) || board.IsAutomationAction(b.Action) || board.IsStageOKAction(b.Action) || board.IsQueueURLAction(b.Action)) && checkButtonsRefused(w, r) {
 		return
 	}
 	switch b.Action {
@@ -119,6 +119,10 @@ func (h *BoardHandler) ClaimAskButton(w http.ResponseWriter, r *http.Request) {
 	}
 	if board.IsStageOKAction(claimed.Action) { // a Deploys stage's OK: stored here against the batch's basis the question carries (#24842)
 		h.runStageOKButton(w, r, project, askID, claimed, out)
+		return
+	}
+	if board.IsQueueURLAction(claimed.Action) { // an address a Deploys stage reads: run here, against the address the question was filed for (task #24843)
+		h.runQueueURLButton(w, r, project, askID, claimed, out)
 		return
 	}
 	h.recordAskActivity(r, board.ActAnswer, project, askID, claimed.Label) // the option the Operator chose (text an agent wrote: cleaned, redacted and cut)

@@ -41,7 +41,7 @@ stages:
     group: true                      # rows group under that tag (in_tag: v* only for now)
 ```
 
-Up to 8 stages. A row stands in the last stage whose check says yes; when git cannot answer, the row is Unknown (and says why), never a stage. `GET /api/merges` gives each row `stage` (and `stage_value`, the tag), the queue its `stages`, and `stage_counts` counts the rows per stage; `landed` and `release` stay as they were. A queue stored with a list reads on an older Coral as a plain Waiting, Landed, Released queue. Markers, addresses and steps a move needs come in later slices: naming one is refused by name.
+Up to 8 stages. A row stands in the last stage whose check says yes; when git cannot answer, the row is Unknown (and says why), never a stage. `GET /api/merges` gives each row `stage` (and `stage_value`, the tag), the queue its `stages`, and `stage_counts` counts the rows per stage; `landed` and `release` stay as they were. A queue stored with a list reads on an older Coral as a plain Waiting, Landed, Released queue.
 
 ## Changes that land on a release branch first
 
@@ -51,6 +51,23 @@ A stage can read `reached: { on_branch: { of: release } }`: the branch named for
 - **A change with no release named** (not in a batch with one) shows "no release is named for it" as what it waits on; it is not Unknown. So does a release with no branch yet, or whose branch does not exist yet.
 - **How a change is found on a branch**, in this order, and the row says which answered (`stage_match`: `ancestor`, `same_patch`, `task_commit`, `trailer`): its approved commit is an ancestor; a commit of the branch has the same patch (a rebase or cherry-pick: "on main as e96703aa93 · same patch"); the task names the commit (`coral-board task mark-landed <id> --commit SHA`, for a squash or a hand-resolved conflict); a commit carries the trailer `Coral-Task: <team>#<id>`. The last is off unless the queue sets `--match-trailer`, because anyone who can commit can write one. The first two are git's answer; the last two are someone's word, and the row says so.
 - Each release group in `GET /api/merges` (`releases`) carries `stage_counts`, and the view's group heading reads "v0.9.4 · planned · branch release/v0.9.4 (named by DevOps)" with the counts per stage.
+
+## A stage the service reports itself (url)
+
+When a service answers on an address with the commit or the version it runs, a stage can read it:
+
+```yaml
+  - key: production
+    word: Production
+    reached: { url: "https://shop.example/version", holds: commit }   # or holds: version
+```
+
+- **Approval first.** Coral calls the address only after the Operator approved exactly that text. When the Operator writes it, it is approved; when an Orchestrator does, Coral asks the Operator in Needs you (Approve or Deny) on the Orchestrator's team. Changing the text asks again; a denied address is never called. Until then the stage says why, and a change that might be there reads Unknown.
+- **The read.** https only, no user name or password, no fragment; at most every 5 minutes (one read serves every row), 10 seconds at most, a redirect is not followed, and only the first 64 KiB is read.
+- **The answer.** Plain text whose first word is the commit (7 to 40 hex characters) or the version (`v1.4.2`, `1.4.2-rc.1`); or JSON with a `commit`, `sha` or `revision` field (`version`, `tag` or `release` for a version), at any depth. Nothing else of the answer is kept or shown.
+- **Reached.** A change at or before the commit the service runs is in the stage (`holds: version` finds the tag of that version, with or without the `v`). A commit or a version this repository does not have makes the stage Unknown, with why. Only a change that reached the stage before it asks.
+
+`GET /api/merges` gives the queue `url_checks`: per url stage the address, `state` (approved, pending or denied), `value` (what the service runs), `error` and `read_at`.
 
 ## The batch record (for the agent that lands changes)
 

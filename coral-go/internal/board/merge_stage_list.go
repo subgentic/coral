@@ -9,17 +9,20 @@ import (
 )
 
 // The stage list of a Deploys queue (Queues slice 5, task #24839): the places a change can be, in order, each with the check that says it was reached. A queue stored without a list reads as the default
-// template, which is exactly the three fixed stages Merges always had (Waiting, Landed, Released). The checks are approved (always first), on_branch, in_tag and marker. An address,
-// a step a move needs and a release branch are later slices; naming one is refused by name, never dropped.
+// template, which is exactly the three fixed stages Merges always had (Waiting, Landed, Released). The checks are approved (always first), on_branch, in_tag, marker and url (slice 13).
+// A field Coral does not know is refused by name, never dropped.
 
 // MergeStageReached is the check of a stage: exactly one check.
 type MergeStageReached struct {
 	OnBranch  string `json:"on_branch,omitempty"` // the change is on this branch (an ancestor, or the same patch after a rebase or cherry-pick)
 	OnRelease bool   `json:"-"`                   // on_branch: { of: release }: the branch named for the item's release on its batch
 	InTag     string `json:"in_tag,omitempty"`    // a tag matching this pattern (git's glob: v*) holds the change; the stage's value is the first such tag
-	// A marker is recorded by a mover; URL checks arrive in a separate slice.
+	// URL is the url check (slice 13): Coral reads this https address, at most every 5 minutes, and the answer names the commit or the version (Holds) the service runs. A change at or before it is reached.
+	// The address is read only after the Operator approved exactly this text (see URLDecisions).
+	URL   string `json:"url,omitempty"`
+	Holds string `json:"holds,omitempty"` // commit or version: what the address's answer names
+	// A marker is recorded by a mover.
 	Marker string `json:"marker,omitempty"`
-	URL    string `json:"url,omitempty"`
 }
 
 // MarshalJSON writes on_branch as { of: release } for a release-branch check.
@@ -29,8 +32,9 @@ func (r MergeStageReached) MarshalJSON() ([]byte, error) {
 		InTag    string `json:"in_tag,omitempty"`
 		Marker   string `json:"marker,omitempty"`
 		URL      string `json:"url,omitempty"`
+		Holds    string `json:"holds,omitempty"`
 	}
-	p := plain{InTag: r.InTag, Marker: r.Marker, URL: r.URL}
+	p := plain{InTag: r.InTag, Marker: r.Marker, URL: r.URL, Holds: r.Holds}
 	if r.OnRelease {
 		p.OnBranch = map[string]string{"of": "release"}
 	} else if r.OnBranch != "" {
@@ -46,11 +50,12 @@ func (r *MergeStageReached) UnmarshalJSON(b []byte) error {
 		InTag    string          `json:"in_tag"`
 		Marker   string          `json:"marker"`
 		URL      string          `json:"url"`
+		Holds    string          `json:"holds"`
 	}
 	if err := json.Unmarshal(b, &raw); err != nil {
 		return err
 	}
-	*r = MergeStageReached{InTag: raw.InTag, Marker: raw.Marker, URL: raw.URL}
+	*r = MergeStageReached{InTag: raw.InTag, Marker: raw.Marker, URL: raw.URL, Holds: raw.Holds}
 	if len(raw.OnBranch) == 0 || string(raw.OnBranch) == "null" {
 		return nil
 	}
@@ -168,23 +173,31 @@ func cleanStageList(in []MergeStage) ([]MergeStage, error) {
 		} else {
 			r := s.Reached
 			if r == nil {
-				return nil, invalidQueue(where + ": name its check, reached: { on_branch: NAME } or { in_tag: PATTERN }")
+				return nil, invalidQueue(where + ": name its check, reached: { on_branch: NAME }, { in_tag: PATTERN } or { url: ADDRESS, holds: commit }")
+			}
+			r.OnBranch, r.InTag, r.Marker, r.URL, r.Holds = strings.TrimSpace(r.OnBranch), strings.TrimSpace(r.InTag), strings.TrimSpace(r.Marker), strings.TrimSpace(r.URL), strings.TrimSpace(r.Holds)
+			if r.URL == "" && r.Holds != "" {
+				return nil, invalidQueue(where + ": holds goes with url, the address check")
 			}
 			if r.URL != "" {
-				return nil, invalidQueue(where + ": an address check comes in a later slice; use on_branch, in_tag or marker")
+				if why := checkStageURL(r.URL); why != "" {
+					return nil, invalidQueue(where + ": " + why)
+				}
+				if r.Holds != URLHoldsCommit && r.Holds != URLHoldsVersion {
+					return nil, invalidQueue(where + ": say what the address's answer names, holds: commit or holds: version")
+				}
 			}
-			r.OnBranch, r.InTag, r.Marker = strings.TrimSpace(r.OnBranch), strings.TrimSpace(r.InTag), strings.TrimSpace(r.Marker)
 			if r.OnRelease && r.OnBranch != "" {
 				return nil, invalidQueue(where + ": on_branch is a branch name or { of: release }, not both")
 			}
 			checks := 0
-			for _, on := range []bool{r.OnBranch != "" || r.OnRelease, r.InTag != "", r.Marker != ""} {
+			for _, on := range []bool{r.OnBranch != "" || r.OnRelease, r.InTag != "", r.Marker != "", r.URL != ""} {
 				if on {
 					checks++
 				}
 			}
 			if checks != 1 {
-				return nil, invalidQueue(where + ": name exactly one check, on_branch, in_tag or marker")
+				return nil, invalidQueue(where + ": name exactly one check, on_branch, in_tag, marker or url")
 			}
 			if r.Marker != "" && !stageKeyRe.MatchString(r.Marker) {
 				return nil, invalidQueue(where + ": marker is a lowercase name of 1 to 24 letters, digits or _")
