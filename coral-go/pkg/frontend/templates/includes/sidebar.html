@@ -84,7 +84,7 @@
                 {{ template "includes/sidebar_header" "queue" }}
                 <section class="sidebar-section" data-section="queue">
                     <div class="sidebar-section-body">
-                        <div id="queue-nav-list"></div><!-- the queue's views (queue_tab.js): Resources now, more kinds of queue later -->
+                        <div id="queue-nav-list"></div><!-- the Queues sidebar (queue_tab.js, task #24835): Resources and Deploys, Spend later -->
                     </div>
                 </section>
             </div>
@@ -112,7 +112,7 @@
                         {{ else if eq . "automations" }}<input type="search" id="automations-search" class="field field-search sidebar-search-input" placeholder="Search" autocomplete="off" aria-label="Search jobs" data-on-input="automations-search-filter">
                         {{ else if eq . "tokens" }}<input type="search" id="analytics-search" class="field field-search sidebar-search-input" placeholder="Search" autocomplete="off" aria-label="Search views" data-on-input="analytics-search-filter">
                         {{ else if eq . "skills" }}<input type="search" id="skills-search" class="field field-search sidebar-search-input" placeholder="Search" autocomplete="off" aria-label="Search skills" data-on-input="skills-search-filter">
-                        {{ else if eq . "queue" }}<input type="search" id="queue-search" class="field field-search sidebar-search-input" placeholder="Search" autocomplete="off" aria-label="Search the queue">
+                        {{ else if eq . "queue" }}<input type="search" id="queue-search" class="field field-search sidebar-search-input" placeholder="Search" autocomplete="off" aria-label="Search the queues">
                         {{ else if eq . "hub-inbox" }}<input type="search" id="inbox-search" class="field field-search sidebar-search-input" placeholder="Search" autocomplete="off" aria-label="Search the Inbox" data-on-input="inbox-search-filter">
                         {{ else }}<input type="search" id="docs-search" class="field field-search sidebar-search-input" placeholder="Search" autocomplete="off" aria-label="Search docs" data-on-input="docs-search-filter">{{ end }}
                     </div>
