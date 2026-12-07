@@ -110,6 +110,8 @@ var activityNotAnInboxAction = map[string]string{
 	"POST /api/merges/queues/{id}/order":                                   "the merge-batch record (#24581): the landing agent records order, batches, tested heads and send-backs; the server posts each change to the teams the queue covers: not an Inbox action",
 	"DELETE /api/resources/entries/{id}":                                   "the shared-resource queue (an agent's claim, or the Resources screen's rename, move and release of a slot): not an Inbox action",
 	"DELETE /api/resources/{name}":                                         "the shared-resource queue (an agent's claim, or the Resources screen's rename, move and release of a slot): not an Inbox action",
+	"DELETE /api/spend-queues/{name}":                                      "the spend budget definitions (#24844): the Operator or an Orchestrator sets budgets that only read and notify; not an Inbox action",
+	"PUT /api/spend-queues/{name}":                                         "the spend budget definitions (#24844): the Operator or an Orchestrator sets budgets that only read and notify; not an Inbox action",
 	"DELETE /api/scheduled/jobs/{jobID}":                                   "the Automations tab",
 	"DELETE /api/sessions/history/{sessionID}/tags/{tagID}":                "a chat's own page",
 	"DELETE /api/sessions/live/{name}/events":                              "an agent's own page: its controls, notes and tasks, not the Inbox",
