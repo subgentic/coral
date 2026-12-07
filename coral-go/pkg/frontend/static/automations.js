@@ -119,6 +119,8 @@ const FIELDS = {
     workflows: () => [resultSelect('workflows'),
         { type: 'select', key: 'step', id: 'automations-workflows-step', label: 'Step type', values: AF.STEP_TYPES, labels: AF.STEP_LABEL, any: 'Any step' }],
 };
+/** The Docs button of each folder (task #24946): the agent_docs page that tells how its things work. Reminders and checks are not folders here, so they have none. */
+const FOLDER_DOCS = { running: 'scheduled-jobs', failed: 'scheduled-jobs', recent: 'scheduled-jobs', jobs: 'scheduled-jobs', workflows: 'workflows', asks: 'playbooks' };
 const button = (label, action, cls = 'btn btn-primary', icon = '') => {
     const b = document.createElement('button'); b.type = 'button'; b.className = `${cls} automations-act${icon ? ' automations-act-icon' : ''}`.trim(); b.setAttribute('data-on-click', action);
     b.setAttribute('aria-label', label); // a phone draws a "+" or an icon: the name stays whole
@@ -137,7 +139,7 @@ function newMenu() {
 }
 /** The create actions at the toolbar's right: New job, or New workflow with Build with agent beside it (the agent that builds a workflow with you). */
 function createAction(key) {
-    if (key === 'asks') { const b = button('Playbooks', '', 'btn'); b.setAttribute('data-on-click', 'automations-asks-playbooks'); return b; } // how a playbook takes an ask: its page in the docs (the action's name spelled out where the markup is made, action_census)
+    if (key === 'asks') return null; // Asks has no create button: its header is More and Docs (task #24946)
     if (key === 'jobs') return button('New job', 'job-new');
     if (folderOf(key).attention) return newMenu();
     const box = document.createElement('span'); box.className = 'automations-create';
@@ -159,7 +161,7 @@ function toolbarOf(key) {
         const node = bars.get(key).draw({ filters: filt, pills: { label: 'Show asks that are', current: askPill, items: ASK.PILLS.map(p => ({ key: p.key, label: p.label, count: counts[p.key] })),
             onPick: pick => { askPill = pick; renderNav(true); } }, action: createAction(key) });
         const copySubject = () => 'The asks Coral took from POST /api/intake and their playbooks (Automations > Asks).';
-        if (node.querySelector('.list-bar-search-row')) PH.pageHeader(node.querySelector('.list-bar-search-row'), { idp: `automations-${key}`, agentCopy: { key: 'playbooks', subject: copySubject } });
+        if (node.querySelector('.list-bar-search-row')) PH.pageHeader(node.querySelector('.list-bar-search-row'), { idp: `automations-${key}`, docs: FOLDER_DOCS[key], agentCopy: { key: 'playbooks', subject: copySubject } });
         return { node, signature: JSON.stringify([filt, askPill, counts, info.running]) };
     }
     const filt = filtersOf(key), rows = ITEMS[key]().filter(i => AF.matches(i, { ...filt, state: '' }));
@@ -172,7 +174,7 @@ function toolbarOf(key) {
         action: createAction(key),
     });
     const copySubject = () => `Coral\u2019s scheduled ${f.noun[1]} (the Automations tab).`; // where in the docs to read (#15063)
-    if (node.querySelector('.list-bar-search-row')) PH.pageHeader(node.querySelector('.list-bar-search-row'), { idp: `automations-${key}`, agentCopy: { key: 'jobs', subject: copySubject } }); // every folder is on the page header (guidelines 4.2): Copy for an agent is in More, not a robot of its own (#15814); Workflows, Failed and Recent runs had search and filters on the title row, Jobs on a second one (#16422)
+    if (node.querySelector('.list-bar-search-row')) PH.pageHeader(node.querySelector('.list-bar-search-row'), { idp: `automations-${key}`, docs: FOLDER_DOCS[key], agentCopy: { key: 'jobs', subject: copySubject } }); // every folder is on the page header (guidelines 4.2): Copy for an agent is in More, not a robot of its own (#15814); Workflows, Failed and Recent runs had search and filters on the title row, Jobs on a second one (#16422)
     else if (!node.querySelector('.agent-copy')) node.append(agentCopyButton('jobs', copySubject));
     return { node, signature: JSON.stringify([filt, counts, rows.length]) };
 }
@@ -430,6 +432,5 @@ export function filterAutomations(value) { if (CLOUD) return CLOUD.filterAutomat
 registerActions({
     'automations-back': el => backToFolder(textOf(el.dataset.folder)),
     'automations-runs-retry': () => { AR.retryRunsPage(); }, // Recent runs, a first page that did not come: ask again (#13183)
-    'automations-asks-playbooks': () => go({ view: 'docs', id: 'playbooks' }), // Asks: how a playbook takes an ask
     'automations-new-toggle': el => { importOnce('./menu_button.js').then(m => m.toggleMenu(el)).catch(() => {}); }, // Running now and Failed make either kind: the New button's menu
 });

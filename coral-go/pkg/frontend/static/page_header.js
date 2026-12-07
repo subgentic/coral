@@ -10,10 +10,12 @@
  * so a page with no filters has no row 2 (nothing is in it). Other pages adopt it in their own tasks.
  *
  *   more:      [{ label, title, run }] page actions besides the Primary
- *   agentCopy: { key, subject } the page's "Copy for an agent" item (agent_doc_map.js), put last in More */
+ *   agentCopy: { key, subject } the page's "Copy for an agent" item (agent_doc_map.js), put last in More
+ *   docs:      an agent_docs topic: a Docs button between More and the Primary (docs_link.js, task #24946) */
 import { importOnce } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
 import { copyText, showToast } from './utils.js';
+const { docsButton } = await importOnce('./docs_link.js'); // loaded once (it registers its action), like the other lazy parts
 const { moreMenu } = await importOnce('./more_menu.js');
 const { agentCopyText } = await importOnce('./agent_doc_map.js');
 
@@ -22,7 +24,7 @@ await loadStyles('page_header.css');
 export const COPY_FOR_AGENT = 'Copy for an agent';
 
 /** Put `row` (a list toolbar's one row) into the page header layout. `idp`: an id prefix for the More menu. Returns the actions group. */
-export function pageHeader(row, { idp, more = [], agentCopy = null } = {}) {
+export function pageHeader(row, { idp, more = [], agentCopy = null, docs = '' } = {}) {
     if (!row) return null;
     row.classList.add('page-header');
     row.querySelector(':scope > .page-header-actions')?.remove();
@@ -31,6 +33,7 @@ export function pageHeader(row, { idp, more = [], agentCopy = null } = {}) {
     if (agentCopy) items.push({ label: COPY_FOR_AGENT, title: 'Copy this page’s command and where an agent reads about it', separatorBefore: items.length > 0, run: () => copyText(agentCopyText(agentCopy.key, typeof agentCopy.subject === 'function' ? agentCopy.subject() : agentCopy.subject || '')).then(ok => showToast(ok ? 'Copied: paste it to an agent' : 'Could not copy', !ok)) });
     const group = document.createElement('div'); group.className = 'page-header-actions';
     if (items.length) group.append(moreMenu(`${idp || 'page'}-more`, items, { label: 'More actions', wrapClass: 'page-header-more', menuClass: 'page-header-more-menu' }));
+    if (docs) group.append(docsButton(docs));
     if (primary) group.append(primary);
     row.append(group);
     return group;

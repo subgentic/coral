@@ -12,6 +12,7 @@ import { loadStyles } from './lazy_styles.js';
 import { isCloud } from './server_base.js';
 import { pollEvery } from './overload.js';
 import { isPhoneLayout } from './phone_layout.js';
+const { docsButton } = await importOnce('./docs_link.js'); // loaded once (it registers its action), like the other lazy parts
 import { repaintPhoneBarSearch } from './phone_bar.js';
 const VL = await importOnce('./view_list.js'); // the left navbar: the same list Automations, Skills and the Inbox draw (#18719)
 const AQ = await importOnce('./automations_queue.js');
@@ -146,6 +147,8 @@ function drawNav() {
 const scroller = node => { for (let n = node; n; n = n.parentElement) { if (/(auto|scroll)/.test(getComputedStyle(n).overflowY) && n.scrollHeight > n.clientHeight) return n; } return document.scrollingElement || document.documentElement; };
 const emptyState = (line, hint) => { const box = el('div', 'empty-state'); box.setAttribute('role', 'status'); box.append(el('p', 'empty-state-line', line)); if (hint) box.append(el('p', 'empty-state-hint', hint)); return box; };
 const NOTHING = ['Nothing is waiting for a computer', 'When an agent needs a shared computer, it lines up here: who holds it, who waits, and for how long. An Orchestrator defines a resource with coral-board resource.'];
+/** A view's title row: the title at the left, the Docs button at the right (task #24946; Resources and each resource open the resource queue's page, a Deploys queue the Merges view's). */
+const titleRow = (title, topic) => { const row = el('div', 'queue-tab-head'); row.append(title, docsButton(topic)); return row; };
 const RES_TABS = [['slots', 'Slots and line'], ['spread', 'Spread across computers']];
 /** A resource's tabs (the spec's mock 1): Slots and line, and Spread across computers, which was its own sidebar entry. Left and Right move between them. */
 function resourceTabs(name) {
@@ -173,7 +176,7 @@ export function drawQueueTab() {
     if (view === 'deploy') {
         const title = el('h2', 'queue-tab-title', merges?.viewName() || 'Merges');
         title.append(el('span', 'queue-experimental', 'Experimental'));
-        parts.push(title);
+        parts.push(titleRow(title, 'merges-view'));
         // drawn again only when Merges itself changed (a read, a filter, a fold) or the search or layout did: the resource queue's 5 s poll and 30 s clock left the list
         // where the person had scrolled it, and its open details open (task #24656: the list was built anew under them and jumped up)
         const sig = JSON.stringify(['merges', merges ? merges.version() : -1, query, isPhoneLayout(), deploys, currentKey()]);
@@ -187,7 +190,7 @@ export function drawQueueTab() {
         drawNav(); return;
     }
     const name = shownResource(), res = AQ.queueResources().find(r => r.name === name);
-    parts.push(el('h2', 'queue-tab-title', name || 'Resources'));
+    parts.push(titleRow(el('h2', 'queue-tab-title', name || 'Resources'), 'resource-queue'));
     if (res) parts.push(el('p', 'queue-tab-desc', `Resources · ${res.description || `${resourceKind(res)}${res.machine ? ` on ${res.machine}` : ''}.`}`)); // the resource's own how-to, as the mock has it under the name
     if (name) parts.push(resourceTabs(name));
     if (choices().length > 1) {
