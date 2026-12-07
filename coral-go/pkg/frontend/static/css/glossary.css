@@ -52,7 +52,7 @@
  .glossary-filters { gap:6px; }
  .glossary-filters .btn { white-space:nowrap; font-size:var(--fs-sm); padding-inline:8px; }
  .glossary-entry { grid-template-columns:minmax(0,1fr) auto; }
- .glossary-entry .glossary-definition { white-space:normal; }
+ .glossary-entry .glossary-definition { white-space:normal; grid-column:1/-1; }
  .glossary-entry .glossary-date { grid-column:2; grid-row:1; }
  .glossary-entry :is(.glossary-kind,.glossary-team,.glossary-author) { grid-column:1; grid-row:auto; }
 }
@@ -60,6 +60,5 @@
 .glossary-entry-meta {display:contents;}
 @media(max-width:767px){.glossary-entry-meta {display:flex;flex-wrap:wrap;align-items:center;gap:6px;grid-column:1/-1;}}
 @media(max-width:767px){
- .glossary-entry .glossary-definition {grid-column:1/-1;}
  .glossary-wordline .glossary-term {max-width:100%;white-space:normal;overflow-wrap:anywhere;}
 }

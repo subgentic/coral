@@ -3,6 +3,7 @@ import { markHidden } from './visible_marks.js';
 const { readGlossary, writeGlossary, glossaryWritable, glossaryAllowed, glossaryContext } = await importOnce('./glossary_data.js');
 const { meaningsOn, setMeanings } = await importOnce('./glossary.js');
 import { loadStyles } from './lazy_styles.js';
+import { onAccountForgotten } from './local_store.js';
 import { isPhoneLayout } from './phone_layout.js';
 import { importOnce } from './import_once.js';
 const el = (tag, cls, text) => node(tag, cls, text == null ? undefined : markHidden(String(text), { strict: true }));
@@ -84,3 +85,5 @@ async function removeWord(word, onCancel = () => {}) {
         catch(err) { await openGlossary(ctx); pane.append(el('p','glossary-error',err.message)); }
     }, onCancel, { label:'Remove',danger:true });
 }
+
+onAccountForgotten(() => { sequence++; context = null; selected = null; search = ''; wordFilter = 'all'; pane?.replaceChildren(); for (const d of document.querySelectorAll('.glossary-editor')) { d.close(); d.remove(); } });
