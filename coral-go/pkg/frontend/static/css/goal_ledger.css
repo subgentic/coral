@@ -98,25 +98,3 @@ button.goal-section { cursor: pointer; }
     :root[data-row-size=compact] .ir-modes:not(.ir-narrow, .ir-list-modes) .goal-decision-body .ir-row.ir-mode-row > .ir-kind, :root[data-row-size=compact] .ir-modes:not(.ir-narrow, .ir-list-modes) .goal-decision-body .ir-row.ir-mode-row .ir-title > .ir-name { margin-inline-start: calc(var(--ir-depth, 0) * var(--ir-step)); }
 }
 
-/* #24906: nested Inbox children have one line, without Normal mode's reserved action band. */
-:root .ir-modes .ir-row.ir-mode-row.gl-compact-child { min-height: max(38px, calc(var(--ir-lh) + 12px)); padding-block: 6px; align-items: center; }
-:root .ir-modes .ir-row.ir-mode-row.gl-compact-child .ir-main > .ir-title { display: flex; align-items: baseline; gap: 8px; margin: 0; padding-inline-end: 8rem; white-space: nowrap; overflow: hidden; }
-:root .ir-modes .ir-row.ir-mode-row.gl-compact-child .ir-main > .ir-mode-details { display: none; }
-:root .ir-modes .ir-row.ir-mode-row.gl-compact-child .ir-title > .ir-quote { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-ledger-meta); font-weight: var(--fw-regular); color: var(--text-secondary); }
-:root .ir-modes .ir-row.ir-mode-row.gl-compact-child > .ir-side > .ir-actions { top: 50%; bottom: auto; transform: translateY(-50%); }
-@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
- :root .ir-modes .ir-row.ir-mode-row.gl-compact-child { min-height: 44px; padding: 0 8px; grid-template-columns: [rail] calc(var(--ir-depth, 0) * 8px) [sel] var(--ir-sel-cw) [kind] 20px [main] minmax(0,1fr) [agent] 24px [status] 68px [time] 38px [menu] 32px [end]; column-gap: 4px; }
- :root .ir-modes .ir-row.ir-mode-row.gl-compact-child > .ir-main, :root .ir-modes .ir-row.ir-mode-row.gl-compact-child > .ir-side { display: contents; }
- :root .ir-modes .ir-row.ir-mode-row.gl-compact-child .ir-main > .ir-title { grid-column: main; grid-row: 1; min-width: 0; padding-inline-end: 0; }
- :root .ir-modes .ir-row.ir-mode-row.gl-compact-child .ir-title > .ir-name { padding: 0; margin: 0; min-height: 32px; display: inline-flex; align-items: center; white-space: nowrap; overflow: hidden; }
- :root .ir-modes .ir-row.ir-mode-row.gl-compact-child .ir-mode-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
- :root .ir-modes .ir-row.ir-mode-row.gl-compact-child .ir-side > .ir-agent { grid-column: agent; grid-row: 1; padding: 0; margin: 0; align-self: center; }
- :root .ir-modes .ir-row.ir-mode-row.gl-compact-child .ir-agent-name, :root .ir-modes .ir-row.ir-mode-row.gl-compact-child .ir-mode-phone-meta { display: none; }
- :root .ir-modes .ir-row.ir-mode-row.gl-compact-child .ir-side > .ir-status { grid-column: status; grid-row: 1; align-self: center; min-width: 0; }
- :root .ir-modes .ir-row.ir-mode-row.gl-compact-child .ir-status .chip { padding: 2px 4px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
- :root .ir-modes .ir-row.ir-mode-row.gl-compact-child .ir-side > .ir-time { position: static; grid-column: time; grid-row: 1; align-self: center; font-size: var(--fs-xs); }
- :root .ir-modes .ir-row.ir-mode-row.gl-compact-child > .ir-side > .ir-actions { display: flex; position: static; grid-column: menu; grid-row: 1; max-width: none; width: 32px; transform: none; padding: 0; margin: 0; visibility: visible; }
- :root .ir-modes .ir-row.ir-mode-row.gl-compact-child .ir-more { position: static; width: 32px; min-width: 32px; height: 44px; min-height: 44px; }
- :root .ir-modes .ir-row.ir-mode-row.gl-compact-child .ir-title > .ir-quote { flex: 1 1 50%; }
- :root .ir-modes .ir-row.ir-mode-row.gl-compact-child .ir-title:has(> .ir-quote) > .ir-name { flex-basis: 50%; }
-}

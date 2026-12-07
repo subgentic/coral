@@ -35,13 +35,16 @@ const BASE = require('./test_base').BASE;
    const rows=await ev(`(()=>{
     const root=document.querySelector('#group-table-view');
     return [...root.querySelectorAll('.gl-task[data-task-id],.gl-subject[data-file-key]')].map(r=>{
+     const control=r.cloneNode(true); control.classList.remove('ir-force-compact'); r.after(control);
+     const size=document.documentElement.dataset.rowSize; document.documentElement.dataset.rowSize='compact';
+     const compactHeight=control.getBoundingClientRect().height; control.remove(); document.documentElement.dataset.rowSize=size;
      const box=r.getBoundingClientRect(), status=r.querySelector('.ir-status'), title=r.querySelector('.ir-title'), icon=r.querySelector('.ir-kind-task'), quote=r.querySelector('.ir-quote'), agent=r.querySelector('.ir-agent'), more=r.querySelector('.ir-more');
-     return {kind:r.dataset.irKind,h:box.height,stage:!!icon&&getComputedStyle(icon).display!=='none'&&getComputedStyle(icon).visibility!=='hidden',status:!!status&&status.getClientRects().length>0,title:title?.getBoundingClientRect().toJSON(),quote:quote?{title:quote.title,right:quote.getBoundingClientRect().right,white:getComputedStyle(quote).whiteSpace,overflow:getComputedStyle(quote).textOverflow}:null,more:more?.getBoundingClientRect().toJSON(),right:box.right,agent:agent?.getBoundingClientRect().toJSON(),file:!!r.querySelector('.ir-kind-item svg')};
+     return {kind:r.dataset.irKind,h:box.height,compactHeight,stage:!!icon&&getComputedStyle(icon).display!=='none'&&getComputedStyle(icon).visibility!=='hidden',status:!!status&&status.getClientRects().length>0,title:title?.getBoundingClientRect().toJSON(),quote:quote?{title:quote.title,right:quote.getBoundingClientRect().right,white:getComputedStyle(quote).whiteSpace,overflow:getComputedStyle(quote).textOverflow}:null,more:more?.getBoundingClientRect().toJSON(),right:box.right,agent:agent?.getBoundingClientRect().toJSON(),file:!!r.querySelector('.ir-kind-item svg')};
     });
    })()`);
    console.log(width,theme,JSON.stringify(rows));
    for(const r of rows){
-    if(r.h<32||r.h>48)problems.push(`${width}/${theme} ${r.kind}: one-line row height 32–48, got ${r.h}`);
+    if(r.h<32||Math.abs(r.h-r.compactHeight)>1)problems.push(`${width}/${theme} ${r.kind}: child height ${r.h} must match shared Compact ${r.compactHeight}`);
     if(width===390&&r.more&&(r.more.right>r.right+1||r.more.width<32||r.more.height<32))problems.push(`${width}/${theme}: More stays inside the row with a 32px target`);
     if(width===1280&&r.quote&&r.agent&&r.quote.right>r.agent.x-4)problems.push(`${width}/${theme}: question must end before owner`);
     if(!r.status)problems.push(`${width}/${theme}: status chip stays visible`);
