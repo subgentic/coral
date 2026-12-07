@@ -26,7 +26,8 @@ export const ACCEPTED_START_CSS = 106343;
 // (coral_ref.js, coral_subject_refs.js, +18 gz) on the start path, since a page load or any message can carry them: app.js may be up to this many gz bytes (measured with go1.26.11) without failing. Remove once main carries v2.1.31.
 // On release/v2.1.31 rebased onto the v2.1.30 head: the v2.1.30 allowance above (394904) plus this +41.
 // Task #24814 adds +3 gz on top: the list by status's failed import still marks the live list ready (the same two-line cause as #24810's readiness fix).
-export const ACCEPTED_START_APP = 394948;
+// Task #24827 adds +11 gz on top: the trap's visibility test falls back to the box test where Element.checkVisibility is missing (Safari before 17.4).
+export const ACCEPTED_START_APP = 394959;
 
 export function compare(base, head, acceptedCss = 0, acceptedApp = 0) {
     const grew = head.app > Math.max(base.app, acceptedApp) || head.css > Math.max(base.css, acceptedCss);
