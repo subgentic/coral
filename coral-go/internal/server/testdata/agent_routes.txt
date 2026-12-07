@@ -708,6 +708,8 @@ b POST /api/reminders/agents/{sessionID}/switch
 a DELETE /api/resources/entries/{id}
 a DELETE /api/resources/{name}
 a GET /api/resource-spread
+a GET /api/queues
+a GET /api/queues/{name}
 a GET /api/resources
 a GET /api/resources/{name}
 a POST /api/resources/entries/{id}/move

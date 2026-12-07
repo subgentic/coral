@@ -225,6 +225,8 @@ GET /api/reminders never
 GET /api/reminders/agents never
 GET /api/reminders/{reminderID} never
 GET /api/resource-spread never
+GET /api/queues never
+GET /api/queues/{name} never
 GET /api/resources view
 GET /api/resources/{name} view
 GET /api/review-drafts/counts view
