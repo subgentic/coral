@@ -25,7 +25,7 @@ import (
 // the type's own route, so who may and what is valid stay exactly what they are for coral-board resource and coral-board merges. Nothing here stores anything itself.
 //
 //	GET /api/queues/templates            the starter templates (coral-board queues templates lists them)
-//	PUT /api/queues/{name}[?check=1]     create or change a queue from its definition document; check=1 says what the document means and changes nothing (any agent may check)
+//	PUT /api/queues/{name}[?check=1]     create or change a queue from its definition document; check=1 says what the document means and changes nothing (any agent may check; a deploys queue's folder is named to the Operator only)
 //
 // A field this Coral does not know is refused by its name, and so is one a later slice brings: a queue is never made from a document Coral half understood.
 
@@ -593,7 +593,14 @@ func (h *QueuesHandler) applyDeploys(w http.ResponseWriter, r *http.Request, d Q
 		errBadRequest(w, strings.TrimPrefix(err.Error(), "board: "))
 		return
 	}
-	ans := QueueApplied{Name: d.Name, Type: "deploys", Exists: cur != nil, Applied: !check, Meaning: deploysMeaning(next), Changes: []string{}}
+	// A deploys queue's folder is the Operator's at this computer to read (GET /api/queues shows it to them only): anyone else's answer names no path, not even the root its own
+	// folder resolves to, and its Changes never say whether that folder matches the stored one (task #24916, QA's SHOULD on #24849).
+	operator := operatorAtThisComputer(r)
+	shown := next
+	if !operator {
+		shown.Repo = "the repository named in the document"
+	}
+	ans := QueueApplied{Name: d.Name, Type: "deploys", Exists: cur != nil, Applied: !check, Meaning: deploysMeaning(shown), Changes: []string{}}
 	if cur == nil {
 		ans.Changes = []string{"created"}
 	} else {
@@ -603,7 +610,7 @@ func (h *QueuesHandler) applyDeploys(w http.ResponseWriter, r *http.Request, d Q
 			}
 		}
 		ch("description", cur.Definition.Description == next.Definition.Description)
-		ch("repo", cur.Repo == next.Repo)
+		ch("repo", !operator || cur.Repo == next.Repo)
 		ch("branch", cur.Branch == next.Branch)
 		ch("teams", slices.Equal(cur.Teams, next.Teams))
 		ch("movers", slices.Equal(cur.Movers, next.Movers))
