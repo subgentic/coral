@@ -18,6 +18,9 @@ const randomName = () => `work-${Math.random().toString(16).slice(2, 6)}`;
 
 let seq = 0;
 const panels = {};
+// The CLI was checked again (Check again, Set path, the dialog opening): a Setup check that drew its 'not installed' line from an older read draws again, or Launch stays off for a CLI that is there
+// (task #24850: cli_first_run, when the panel's own read came before the one that found it). When a read is still out its answer may be older than this one; otherwise only when the answer differs from what the panel shows.
+if (typeof document !== 'undefined') document.addEventListener('cli-checked', e => { for (const p of Object.values(panels)) if (p.host.isConnected && kindType(p.kind) === e.detail?.type && (p.done !== p.seq || (p.cli && p.cli.found !== e.detail.found))) refresh(p); });
 const AGENT_TYPE = '#launch-agent-acf .acf-agent-type'; // New agent's type: its agent form's select (#596)
 // the computer or the agent type changed: every open panel asks again (the folder is another computer's folder now). New agent's type is its form's own select, on step 3 (#596)
 if (typeof document !== 'undefined') document.addEventListener('change', e => { if (['launch-server', 'team-agent-type'].includes(e.target?.id) || e.target?.matches?.(AGENT_TYPE)) setTimeout(() => { for (const p of Object.values(panels)) if (p.host.isConnected) p.refresh(); }, 150); });
@@ -77,6 +80,9 @@ function drawComputer(p) {
 
 async function refresh(p) {
     const mine = ++seq; p.seq = mine;
+    try { await read(p, mine); } finally { if (p.seq === mine) p.done = mine; }
+}
+async function read(p, mine) {
     drawComputer(p);
     const server = _effectiveServer(launch.server), dir = p.input.value.trim();
     if (!dir) { p.host.hidden = true; p.host.replaceChildren(); p.blockers = []; announce(p); return; }
@@ -104,6 +110,7 @@ async function refresh(p) {
         if (p.choice !== 'new' || p.name) { try { checks = await ask(server, '/api/launch/check', q); } catch { checks = null; } }
     }
     if (p.seq !== mine) return;
+    p.cli = cli ? { type, found: cli.found } : null; // what this drawing says about the CLI: a later check that disagrees draws it again
     draw(p, where, recents.map((path, i) => ({ path, where: states[i] })), cli, type, checks, others);
 }
 
