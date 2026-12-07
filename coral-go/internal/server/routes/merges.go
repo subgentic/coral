@@ -303,7 +303,7 @@ func (h *MergesHandler) Merges(w http.ResponseWriter, r *http.Request) {
 		batches = batches[len(batches)-MergesMaxBatches:]
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"queue": mergesQueue{MergeQueue: *q, Repository: repo, CoveredTeams: teams, Batches: batches, Stages: stages}, "queues": list, "stage_counts": stageCounts(stages, rows),
-		"next_version": next, "releases": mergesGroups(queued, stages), "stage_oks": okAsks(stages, recs, rows, bases), "rows": rows, "capped": capped, "hidden_before": since, "hidden": hidden})
+		"next_version": next, "releases": mergesGroups(queued, stages), "stage_oks": h.withButtons(ctx0, okAsks(stages, recs, rows, bases)), "rows": rows, "capped": capped, "hidden_before": since, "hidden": hidden})
 }
 
 // MergesMaxSentBack and MergesMaxBatches bound what the record adds to one read.
