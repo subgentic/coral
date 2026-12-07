@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"log/slog"
+	"net/http"
 	"os"
 	"path/filepath"
 	"time"
@@ -23,6 +24,12 @@ func (s *Server) registerResources(r chi.Router, sess *routes.SessionsHandler) {
 	rq := routes.NewResourceQueueAnalyticsHandler(nil, s.boardStore)
 	r.Get("/api/analytics/resource-queue", rq.Read) // how much the queue is used and whether it helps (#13671): numbers only, the Operator's alone, this computer only; there with no queue too (it says so)
 	if s.boardStore == nil {
+		// The Operator-only routes the identity guard enforces stay mounted without a board (it refuses to start on a guarded route the router does not serve): they answer 503, like the board's own routes.
+		off := func(w http.ResponseWriter, _ *http.Request) {
+			http.Error(w, "resource queue unavailable: the board could not be opened", http.StatusServiceUnavailable)
+		}
+		r.Post("/api/resources/{name}/cleanup/approve", off)
+		r.Post("/api/resources/{name}/cleanup/deny", off)
 		return
 	}
 	stats := &resources.StatsBoard{}
