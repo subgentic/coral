@@ -144,6 +144,9 @@ func TestTheDocumentedLaunchCommandJoinsTheBoardWithTheTeamsModel(t *testing.T) 
 	m := regexp.MustCompile(`run coral-agent launch (\S+) --name "<Role>" --type (\S+) --model (\S+) --prompt "<its job>" --board (\S+)\.`).FindStringSubmatch(line)
 	require.NotNil(t, m, line)
 	dir, agentType, model, boardID := m[1], m[2], m[3], m[4]
+	if strings.HasPrefix(dir, "'") { // a shell reads a quoted word back without its quotes (a Windows folder, with backslashes, is always quoted: task #24972)
+		dir = strings.ReplaceAll(strings.TrimSuffix(strings.TrimPrefix(dir, "'"), "'"), `'\''`, "'")
+	}
 	body, _ := json.Marshal(map[string]any{"working_dir": dir, "agent_type": agentType, "display_name": "Reviewer", "model": model, "prompt": "Review the changes.", "board_id": boardID})
 	before := len(r.term.sentCommands())
 	status, out := r.do("POST", "/api/sessions/launch", string(body), nil, r.tok["Orchestrator"])
