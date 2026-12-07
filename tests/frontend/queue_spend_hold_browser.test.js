@@ -66,6 +66,7 @@ const STUB = `(() => { const real = window.fetch.bind(window), ago = m => new Da
             const cells = await ev(`[...document.querySelectorAll('#queue-tab-body .queue-spend-held tbody tr')].filter(r => r.getClientRects().length).map(r => [...r.cells].filter(c => c.getClientRects().length && c.textContent).map(c => c.textContent))`);
             assert.deepEqual(cells[0], ['QA EngineerWeb app', 'Task "Run the full browser suite"', 'Waiting', 'QA Engineer · today', '14 min'], 'the held agent: its task, Waiting, the budget that holds it');
             assert.equal(cells[1][2], 'Provider limit', 'the provider limit stays beside it, not a Coral budget');
+            assert.deepEqual(await ev(`[...document.querySelectorAll('#queue-tab-body .queue-spend-held .chip-tag')].filter(t => t.getClientRects().length).map(t => [t.textContent, getComputedStyle(t).backgroundColor !== 'rgba(0, 0, 0, 0)'])`), [['Waiting', true], ['Provider limit', false]], 'Waiting is amber as in the mock; the provider limit is the plain tag');
             assert.equal(await ev(`document.documentElement.scrollWidth > innerWidth + 1`), false, w + ': no sideways page scroll');
             if (mobile) {
                 const box = await ev(`(() => { const r = document.querySelector('#queue-tab-body .queue-spend-ask').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; })()`);

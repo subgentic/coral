@@ -67,7 +67,7 @@ function heldTable(rows) {
     const columns = [
         { key: 'who', label: 'Who', tone: 'primary', width: 'content', cell: r => { const f = document.createDocumentFragment(); f.append(el('span', null, words(r.who))); if (r.team) f.append(el('span', 'queue-spend-team', words(r.team))); return f; } }, // the team under the name at 1280 and beside it in the phone's folded row, as the mock; the name opens nothing, so it is text, not a button
         { key: 'what', label: 'What is held', width: 'grow', cell: r => (r.reset_at ? `Waiting for its model provider's limit to reset at ${clock(r.reset_at)}` : words(r.what)) },
-        { key: 'state', label: 'State', width: 'content', cell: r => DT.tag(r.state === 'waiting' ? 'Waiting' : 'Provider limit') },
+        { key: 'state', label: 'State', width: 'content', cell: r => r.state === 'waiting' ? el('span', 'chip chip-tag queue-spend-waiting', 'Waiting') : DT.tag('Provider limit') },
         { key: 'budget', label: 'Budget', width: 'content', cell: r => (r.state === 'waiting' ? [words(r.budget), r.word].filter(Boolean).join(' · ') : 'not a Coral budget') },
         { key: 'since', label: 'Since', width: 'content', nowrap: true, cell: r => since(r.since) },
     ];
