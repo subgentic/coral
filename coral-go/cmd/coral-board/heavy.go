@@ -81,8 +81,9 @@ func cmdHeavy() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()
 
+	runID := newRunID() // this heavy run's own (#25008): another run of the same agent can share the entry, and this run's end gives back only its own share
 	release := func() {
-		_, _, _ = resourceCall("POST", "/"+*pool+"/release", map[string]any{"subscriber_id": me})
+		_, _, _ = resourceCall("POST", "/"+*pool+"/release", map[string]any{"subscriber_id": me, "run_id": runID})
 	}
 	var res struct {
 		Granted bool `json:"granted"`
@@ -99,7 +100,7 @@ func cmdHeavy() {
 	attempt := 0
 retry:
 	for {
-		data, status, err := resourceCall("POST", "/"+*pool+"/claim", map[string]any{"subscriber_id": me, "note": "heavy run", "parent_pid": os.Getppid()})
+		data, status, err := resourceCall("POST", "/"+*pool+"/claim", map[string]any{"subscriber_id": me, "note": "heavy run", "parent_pid": os.Getppid(), "run_id": runID, "run_pid": os.Getpid()})
 		if err != nil || (status != http.StatusOK && status != http.StatusAccepted) {
 			resourceFail("Could not claim "+*pool, err, status, data)
 			return
