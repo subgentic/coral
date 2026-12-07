@@ -69,12 +69,19 @@ func (r *MergeStageReached) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
+// MergeNeed is a step a move into a stage needs: gate: batch (the item is in a batch whose test record says passed) or ok: operator (the Operator said yes for the batch at this stage). A step moves nothing.
+type MergeNeed struct {
+	Gate string `json:"gate,omitempty"`
+	OK   string `json:"ok,omitempty"`
+}
+
 // MergeStage is one place an item can be.
 type MergeStage struct {
 	Key     string             `json:"key"`
 	Word    string             `json:"word,omitempty"`
 	Reached *MergeStageReached `json:"reached,omitempty"` // nil only on the first stage (approved)
 	Group   bool               `json:"group,omitempty"`   // rows are grouped under this stage's value (the tag)
+	Needs   []MergeNeed        `json:"needs,omitempty"`   // what a move into this stage waits on, shown under "Waiting on"
 }
 
 // MaxMergeStages bounds a stage list.
@@ -187,6 +194,23 @@ func cleanStageList(in []MergeStage) ([]MergeStage, error) {
 			}
 			if r.InTag != "" && (!tagGlobRe.MatchString(r.InTag) || strings.HasPrefix(r.InTag, "-")) {
 				return nil, invalidQueue(where + ": in_tag is a tag name or a glob pattern such as v* (letters, digits, . _ - / * ?)")
+			}
+		}
+		if len(s.Needs) > 0 && i == 0 {
+			return nil, invalidQueue(where + ": approved needs nothing; a review round approving the bytes is the check")
+		}
+		if len(s.Needs) > 2 {
+			return nil, invalidQueue(where + ": at most a gate and an OK")
+		}
+		var gate, ok bool
+		for _, n := range s.Needs {
+			switch {
+			case n.Gate == "batch" && n.OK == "" && !gate:
+				gate = true
+			case n.OK == "operator" && n.Gate == "" && !ok:
+				ok = true
+			default:
+				return nil, invalidQueue(where + ": needs is { gate: batch } or { ok: operator }, each at most once")
 			}
 		}
 		if s.Group {

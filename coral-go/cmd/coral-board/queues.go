@@ -11,12 +11,15 @@ import (
 	"time"
 )
 
-const queuesUsageText = `Usage: coral-board queues <list|show|mark> [args]
+const queuesUsageText = `Usage: coral-board queues <list|show|mark|hold|release|ask> [args]
 
 Every queue of this computer in one shape: Resources (the computers and slots you claim, coral-board resource) and Deploys (the merge queues, coral-board merges). A queue is a list of items that move through stages
 under limits. List and show are reads. Mark records a Deploys stage observation; it does not deploy.
 
   queues mark <name> <stage> --commit SHA [--ref LINK]  record a marker check as a mover
+  queues hold <name> <item> --reason TEXT           a mover stops one item (a task number); the view shows "On hold" and the reason
+  queues release <name> <item>                      lift the hold
+  queues ask <name> <stage> --batch N               ask the Operator's OK for a batch at a stage that needs it: one yes or no in Needs you. Asking moves nothing
   queues list [--type resources|deploys] [--json]   every queue: its type, its limits and how many items stand in each stage
   queues show <name> [--type resources|deploys] [--json]
                                                     one queue: its definition and where each item stands. A name is unique across types except that a resource and a
@@ -69,6 +72,12 @@ func cmdQueues() {
 	switch sub {
 	case "mark":
 		queuesMark(rest)
+	case "hold":
+		queuesHold(rest)
+	case "release":
+		queuesRelease(rest)
+	case "ask":
+		queuesAsk(rest)
 	case "list", "show":
 		queuesRead(sub, rest)
 	default:

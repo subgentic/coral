@@ -30,7 +30,7 @@ func TestReadStageListTakesTheListOrAMapAndRefusesWhatComesLater(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, got, 2)
 
-	for _, later := range []string{"reached: { marker: staging }", "reached: { on_branch: main }\n    needs: [ { ok: operator } ]"} {
+	for _, later := range []string{"reached: { url: \"https://x.example\" }"} {
 		_, err = readStageList(write("c.yaml", "stages:\n  - key: approved\n  - key: x\n    "+later+"\n"))
 		require.Error(t, err, later)
 		assert.Contains(t, err.Error(), "later slice")
@@ -50,4 +50,14 @@ func TestReadStageListTakesTheListOrAMapAndRefusesWhatComesLater(t *testing.T) {
 	assert.Empty(t, def)
 	_, err = readStageList(filepath.Join(dir, "missing.yaml"))
 	assert.Error(t, err)
+}
+
+func TestStageListFileTakesMarkersAndNeeds(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "stages.yaml")
+	require.NoError(t, os.WriteFile(path, []byte("stages:\n  - key: approved\n  - key: merged\n    reached: { on_branch: main }\n    needs: [ { gate: batch } ]\n  - key: production\n    reached: { marker: prod }\n    needs: [ { ok: operator } ]\n"), 0o600))
+	list, err := readStageList(path)
+	require.NoError(t, err)
+	b, err := json.Marshal(list)
+	require.NoError(t, err)
+	assert.JSONEq(t, `[{"key":"approved"},{"key":"merged","reached":{"on_branch":"main"},"needs":[{"gate":"batch"}]},{"key":"production","reached":{"marker":"prod"},"needs":[{"ok":"operator"}]}]`, string(b))
 }
