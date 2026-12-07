@@ -45,7 +45,7 @@ func TestTheOperatorsListCarriesTheEscapedScriptTextAndAnAgentsDoesNot(t *testin
 	rg := newChecksRig(t)
 	p := filepath.Join(rg.dir, "odd.sh")
 	require.NoError(t, os.WriteFile(p, []byte("#!/bin/sh\n# \u202e evil \x1b[31m\necho '{\"key\":\"a\",\"text\":\"hi\"}'\n"), 0o700))
-	body := `{"name":"odd","script":"` + p + `","dir":"` + rg.dir + `","every":"30m"}`
+	body := `{"name":"odd","script":"` + jsonPath(p) + `","dir":"` + jsonPath(rg.dir) + `","every":"30m"}`
 	code, out := rg.call("POST", "/x", body, "", checkAsSession("claude-orch"), rg.h.AddHealthCheckRoute)
 	require.Equal(t, http.StatusOK, code, out)
 
@@ -79,7 +79,7 @@ func TestASupersededSnapshotIsDroppedAndASharedOneStays(t *testing.T) {
 	// one is changed to another script: two still holds the old snapshot
 	p2 := filepath.Join(rg.dir, "other.sh")
 	require.NoError(t, os.WriteFile(p2, []byte("#!/bin/sh\necho '{\"key\":\"b\",\"text\":\"x\"}'\n"), 0o700))
-	code, out := rg.call("PUT", "/x", `{"script":"`+p2+`"}`, "one", checkAsSession("claude-orch"), rg.h.ChangeHealthCheckRoute)
+	code, out := rg.call("PUT", "/x", `{"script":"`+jsonPath(p2)+`"}`, "one", checkAsSession("claude-orch"), rg.h.ChangeHealthCheckRoute)
 	require.Equal(t, http.StatusOK, code, out)
 	changed, _ := rg.h.bs.GetHealthCheck(context.Background(), "team", "one")
 	assert.True(t, snap(changed.ScriptHash))

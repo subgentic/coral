@@ -19,7 +19,7 @@ import (
 )
 
 func (rg *checksRig) addCheck(t *testing.T, name string) board.HealthCheck {
-	body := `{"name":"` + name + `","script":"` + rg.script(t) + `","dir":"` + rg.dir + `","every":"30m"}`
+	body := `{"name":"` + name + `","script":"` + jsonPath(rg.script(t)) + `","dir":"` + jsonPath(rg.dir) + `","every":"30m"}`
 	code, out := rg.call("POST", "/x", body, "", checkAsSession("claude-orch"), rg.h.AddHealthCheckRoute)
 	require.Equal(t, http.StatusOK, code, out)
 	c, err := rg.h.bs.GetHealthCheck(context.Background(), "team", name)
