@@ -100,8 +100,13 @@ type stageListEntry struct {
 	Reached *struct {
 		OnBranch *onBranchCheck `json:"on_branch,omitempty" yaml:"on_branch"`
 		InTag    string         `json:"in_tag,omitempty" yaml:"in_tag"`
+		Marker   string         `json:"marker,omitempty" yaml:"marker"`
 	} `json:"reached,omitempty" yaml:"reached"`
 	Group bool `json:"group,omitempty" yaml:"group"`
+	Needs []struct {
+		Gate string `json:"gate,omitempty" yaml:"gate"`
+		OK   string `json:"ok,omitempty" yaml:"ok"`
+	} `json:"needs,omitempty" yaml:"needs"`
 }
 
 // onBranchCheck is on_branch: a branch name, or { of: release } for the branch named on the item's release.
@@ -172,7 +177,7 @@ func readStageList(path string) ([]stageListEntry, error) {
 	}
 	var list []stageListEntry
 	if err := dec(&list); err != nil {
-		return nil, fmt.Errorf("%s is not a stage list: %s (a stage has key, word, reached: { on_branch: NAME } or { in_tag: PATTERN }, group; markers, addresses and needs come in a later slice)", path, err)
+		return nil, fmt.Errorf("%s is not a stage list: %s (a stage has key, word, reached: { on_branch: NAME } or { in_tag: PATTERN }, group, needs: [ { gate: batch }, { ok: operator } ]; addresses come in a later slice)", path, err)
 	}
 	if len(list) == 0 {
 		return nil, fmt.Errorf("%s has no stages", path)

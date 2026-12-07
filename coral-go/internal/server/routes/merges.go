@@ -110,6 +110,8 @@ type mergesRow struct {
 	StageError   string               `json:"stage_error,omitempty"` // why the stage is unknown
 	StageNote    string               `json:"stage_note,omitempty"`  // what the next stage waits on when that is not git: no release named, a release with no branch
 	StageMatch   *mergesMatch         `json:"stage_match,omitempty"` // how the change was found on the branch of the stage reached
+	Hold         *board.MergeHold     `json:"hold,omitempty"`        // a mover's hold on this item, with the reason
+	Waiting      *mergesWaiting       `json:"waiting_on,omitempty"`  // what the row waits on, in words
 	taskCommits  []string             // the commits the landing agent recorded for the task
 }
 
@@ -276,6 +278,16 @@ func (h *MergesHandler) Merges(w http.ResponseWriter, r *http.Request) {
 			rows = append(rows, row)
 		}
 	}
+	holds, herr := h.bs.MergeHolds(ctx0, q.ID)
+	recs, oerr := h.bs.MergeStageOKs(ctx0, q.ID)
+	if herr != nil || oerr != nil {
+		errInternalServer(w, "could not read the holds and OKs")
+		return
+	}
+	bases, okByKey := batchBases(rows), okIndex(recs)
+	for i := range rows {
+		placeWaiting(&rows[i], stages, holds, okByKey, bases, repo.Branch)
+	}
 	setPlaces(rows, byTask)
 	queued := make([]mergesRow, 0, len(rows))
 	for _, r := range rows {
@@ -291,7 +303,7 @@ func (h *MergesHandler) Merges(w http.ResponseWriter, r *http.Request) {
 		batches = batches[len(batches)-MergesMaxBatches:]
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"queue": mergesQueue{MergeQueue: *q, Repository: repo, CoveredTeams: teams, Batches: batches, Stages: stages}, "queues": list, "stage_counts": stageCounts(stages, rows),
-		"next_version": next, "releases": mergesGroups(queued, stages), "rows": rows, "capped": capped, "hidden_before": since, "hidden": hidden})
+		"next_version": next, "releases": mergesGroups(queued, stages), "stage_oks": okAsks(stages, recs, rows, bases), "rows": rows, "capped": capped, "hidden_before": since, "hidden": hidden})
 }
 
 // MergesMaxSentBack and MergesMaxBatches bound what the record adds to one read.

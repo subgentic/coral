@@ -390,7 +390,10 @@ func (s *Server) registerBoardTaskRoutes(r chi.Router, boardHandler *routes.Boar
 	r.Patch("/api/merges/queues/{id}/batches/{n}", mergesHandler(s).EditBatch)       //
 	r.Post("/api/merges/queues/{id}/send-back", mergesHandler(s).SendBack)           //
 	r.Post("/api/merges/queues/{id}/markers", mergesHandler(s).MarkStage)
-	r.Post("/api/merges/queues/{id}/order", mergesHandler(s).Order) //
+	r.Post("/api/merges/queues/{id}/holds", mergesHandler(s).HoldItem) // a mover holds one item with a reason (#24842)
+	r.Delete("/api/merges/queues/{id}/holds/{task}", mergesHandler(s).ReleaseItem)
+	r.Post("/api/merges/queues/{id}/oks", mergesHandler(s).AskStageOK) // a mover asks for the Operator's OK of a batch at a stage: one question in Needs you
+	r.Post("/api/merges/queues/{id}/order", mergesHandler(s).Order)    //
 	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/tasks/{taskID}/cancel", boardHandler.CancelTaskByID)
 	r.With(routes.RefuseSignInLink).Patch("/api/board/{project}/tasks/{taskID}", boardHandler.UpdateTask)
 	r.With(routes.RefuseSignInLink).Patch("/api/board/{project}/tasks/{taskID}/amend", boardHandler.AmendTask)

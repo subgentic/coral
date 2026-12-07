@@ -78,3 +78,38 @@ func TestQueuesMarkResolvesNameAndSendsObservation(t *testing.T) {
 	assert.Equal(t, 1, runQueuesExit(t, "mark", "Shop web", "staging", "--ref", "x"))
 	assert.Len(t, paths, 2, "missing SHA never makes a request")
 }
+
+// Queues slice 7 (#24842): hold, release and ask resolve the queue by name and send exactly what the route reads.
+func TestQueuesHoldReleaseAndAskSendTheRoutesBodies(t *testing.T) {
+	var calls []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == "GET" {
+			_, _ = w.Write([]byte(`{"name":"Shop web","type":"deploys","source":"/api/merges/queues/7","details":{"id":7}}`))
+			return
+		}
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		b, _ := json.Marshal(body)
+		calls = append(calls, r.Method+" "+r.URL.Path+" "+string(b))
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	defer srv.Close()
+	old := serverURL
+	serverURL = srv.URL
+	defer func() { serverURL = old }()
+
+	out := captureStdout(t, func() {
+		runQueues(t, "hold", "Shop web", "#41", "--reason", "wait for the legal note")
+		runQueues(t, "release", "Shop web", "41")
+		runQueues(t, "ask", "Shop web", "production", "--batch", "12")
+	})
+	assert.Equal(t, []string{
+		`POST /api/merges/queues/7/holds {"reason":"wait for the legal note","task_id":41}`,
+		`DELETE /api/merges/queues/7/holds/41 null`,
+		`POST /api/merges/queues/7/oks {"batch":12,"stage":"production"}`,
+	}, calls)
+	assert.Contains(t, out, "Held task 41")
+	assert.Contains(t, out, "Asking moves nothing")
+	require.Equal(t, 1, runQueuesExit(t, "hold", "Shop web", "41"))
+	require.Equal(t, 1, runQueuesExit(t, "ask", "Shop web", "production"))
+}
