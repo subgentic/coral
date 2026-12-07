@@ -1,6 +1,8 @@
 package board
 
 import (
+	"encoding/json"
+	"errors"
 	"regexp"
 	"strconv"
 	"strings"
@@ -12,11 +14,59 @@ import (
 
 // MergeStageReached is the check of a stage: exactly one of the two git checks.
 type MergeStageReached struct {
-	OnBranch string `json:"on_branch,omitempty"` // the change is on this branch (an ancestor, or the same patch after a rebase or cherry-pick)
-	InTag    string `json:"in_tag,omitempty"`    // a tag matching this pattern (git's glob: v*) holds the change; the stage's value is the first such tag
+	OnBranch  string `json:"on_branch,omitempty"` // the change is on this branch (an ancestor, or the same patch after a rebase or cherry-pick)
+	OnRelease bool   `json:"-"`                   // on_branch: { of: release }: the branch named for the item's release on its batch
+	InTag     string `json:"in_tag,omitempty"`    // a tag matching this pattern (git's glob: v*) holds the change; the stage's value is the first such tag
 	// Fields of later slices: they are read so that naming one is refused by name.
 	Marker string `json:"marker,omitempty"`
 	URL    string `json:"url,omitempty"`
+}
+
+// MarshalJSON writes on_branch as { of: release } for a release-branch check.
+func (r MergeStageReached) MarshalJSON() ([]byte, error) {
+	type plain struct {
+		OnBranch any    `json:"on_branch,omitempty"`
+		InTag    string `json:"in_tag,omitempty"`
+		Marker   string `json:"marker,omitempty"`
+		URL      string `json:"url,omitempty"`
+	}
+	p := plain{InTag: r.InTag, Marker: r.Marker, URL: r.URL}
+	if r.OnRelease {
+		p.OnBranch = map[string]string{"of": "release"}
+	} else if r.OnBranch != "" {
+		p.OnBranch = r.OnBranch
+	}
+	return json.Marshal(p)
+}
+
+// UnmarshalJSON reads on_branch as a branch name or as { of: release }.
+func (r *MergeStageReached) UnmarshalJSON(b []byte) error {
+	var raw struct {
+		OnBranch json.RawMessage `json:"on_branch"`
+		InTag    string          `json:"in_tag"`
+		Marker   string          `json:"marker"`
+		URL      string          `json:"url"`
+	}
+	if err := json.Unmarshal(b, &raw); err != nil {
+		return err
+	}
+	*r = MergeStageReached{InTag: raw.InTag, Marker: raw.Marker, URL: raw.URL}
+	if len(raw.OnBranch) == 0 || string(raw.OnBranch) == "null" {
+		return nil
+	}
+	var name string
+	if json.Unmarshal(raw.OnBranch, &name) == nil {
+		r.OnBranch = name
+		return nil
+	}
+	var of struct {
+		Of string `json:"of"`
+	}
+	if err := json.Unmarshal(raw.OnBranch, &of); err != nil || of.Of != "release" {
+		return errors.New("on_branch is a branch name or { of: release }")
+	}
+	r.OnRelease = true
+	return nil
 }
 
 // MergeStage is one place an item can be.
@@ -117,10 +167,13 @@ func cleanStageList(in []MergeStage) ([]MergeStage, error) {
 				return nil, invalidQueue(where + ": a marker or an address check comes in a later slice; use on_branch or in_tag")
 			}
 			r.OnBranch, r.InTag = strings.TrimSpace(r.OnBranch), strings.TrimSpace(r.InTag)
-			if (r.OnBranch == "") == (r.InTag == "") {
+			if r.OnRelease && r.OnBranch != "" {
+				return nil, invalidQueue(where + ": on_branch is a branch name or { of: release }, not both")
+			}
+			if (r.OnBranch == "" && !r.OnRelease) == (r.InTag == "") {
 				return nil, invalidQueue(where + ": name exactly one check, on_branch or in_tag")
 			}
-			if r.OnBranch != "" && (!ValidLabel(r.OnBranch, 120) || strings.HasPrefix(r.OnBranch, "-") || strings.ContainsAny(r.OnBranch, " ~^:?*[\\")) {
+			if r.OnBranch != "" && !ValidBranchName(r.OnBranch) {
 				return nil, invalidQueue(where + ": on_branch is not a branch name")
 			}
 			if r.InTag != "" && (!tagGlobRe.MatchString(r.InTag) || strings.HasPrefix(r.InTag, "-")) {

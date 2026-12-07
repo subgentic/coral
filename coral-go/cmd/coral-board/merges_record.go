@@ -16,8 +16,10 @@ import (
 
 const mergesRecordUsageText = `
 The batch record (the Operator, an Orchestrator of a team the queue covers, or an agent the queue names as a mover):
-  merges batch start <queue> [--run REF] [--release vX.Y.Z]  open the queue's next batch (number 1, 2, 3 ...); --release names the release it is planned for
-  merges batch edit <queue> <batch> --release vX.Y.Z      plan a batch for a release (--release "" clears it); the Merges view groups its changes there until a tag holds them
+  merges batch start <queue> [--run REF] [--release vX.Y.Z [--branch NAME]]  open the queue's next batch (number 1, 2, 3 ...); --release names the release it is planned for, --branch the release's branch
+  merges batch edit <queue> <batch> [--release vX.Y.Z] [--branch NAME]  plan a batch for a release (--release "" clears it); the Merges view groups its changes there until a tag holds them.
+                                                          --branch names the release's branch (once for the release, every batch of it reads it; "" clears it); a queue with a release_branch rule
+                                                          (merges edit <queue> --release-branch "release/{version}") fills it in from --release. Coral never works a branch out itself
   merges batch add <queue> <batch> <task...> [--base SHA] put tasks in the batch, in the order they should land; --base is the commit they were submitted on
   merges batch tested <queue> <batch> --head SHA [--run REF] [--result pass|fail|testing] [--note TEXT]
                                                           record the head that was tested, the CI run and how it ended
@@ -37,6 +39,7 @@ func mergesRecord(sub string, rest []string) {
 	fs := flag.NewFlagSet("merges-"+sub, flag.ContinueOnError)
 	run := fs.String("run", "", "the CI run id or link")
 	release := fs.String("release", "", "the release a batch is planned for (v2.1.31)")
+	branch := fs.String("branch", "", "the branch of the release (release/v2.1.31)")
 	base := fs.String("base", "", "the commit the tasks were submitted on")
 	head := fs.String("head", "", "the head that was tested")
 	result := fs.String("result", "", "pass, fail or testing")
@@ -86,7 +89,11 @@ func mergesRecord(sub string, rest []string) {
 		args = args[2:]
 		switch verb {
 		case "start":
-			method, path, body = "POST", "/queues/"+q+"/batches", map[string]any{"run": *run, "release": *release}
+			b := map[string]any{"run": *run, "release": *release}
+			if set["branch"] {
+				b["branch"] = *branch
+			}
+			method, path, body = "POST", "/queues/"+q+"/batches", b
 		case "add", "tested", "landed", "edit":
 			if len(args) < 1 {
 				usage("Usage: coral-board merges batch " + verb + " <queue> <batch> ...")
@@ -119,11 +126,18 @@ func mergesRecord(sub string, rest []string) {
 			case "landed":
 				method, path, body = "PATCH", bp, map[string]any{"landed": true}
 			case "edit":
-				if !set["release"] {
-					usage("Usage: coral-board merges batch edit <queue> <batch> --release vX.Y.Z")
+				if !set["release"] && !set["branch"] {
+					usage("Usage: coral-board merges batch edit <queue> <batch> [--release vX.Y.Z] [--branch NAME]")
 					return
 				}
-				method, path, body = "PATCH", bp, map[string]any{"release": *release}
+				b := map[string]any{}
+				if set["release"] {
+					b["release"] = *release
+				}
+				if set["branch"] {
+					b["branch"] = *branch
+				}
+				method, path, body = "PATCH", bp, b
 			}
 		default:
 			usage("Unknown batch command: " + verb + " (start, add, tested, landed, edit)")

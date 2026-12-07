@@ -1,6 +1,7 @@
 package board
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -96,4 +97,61 @@ func TestAQueueStoredBeforeStageListsReadsAsMerges(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "Job", got.Definition.Columns["task"])
 	assert.Empty(t, got.Definition.StageList)
+}
+
+func TestReleaseBranchStageAndRuleAreValidated(t *testing.T) {
+	list := []MergeStage{{Key: "approved"}, {Key: "on_release", Word: "On release branch", Reached: &MergeStageReached{OnRelease: true}},
+		{Key: "on_main", Reached: &MergeStageReached{OnBranch: "main"}}, {Key: "tagged", Reached: &MergeStageReached{InTag: "v*"}, Group: true}}
+	q := stageQueue(list...)
+	q.Definition.ReleaseBranch = "release/{version}"
+	got, err := q.clean()
+	require.NoError(t, err)
+	assert.True(t, got.Definition.StageList[1].Reached.OnRelease)
+
+	raw, err := json.Marshal(got.Definition.StageList[1])
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"key":"on_release","word":"On release branch","reached":{"on_branch":{"of":"release"}}}`, string(raw))
+	var back MergeStage
+	require.NoError(t, json.Unmarshal(raw, &back))
+	assert.True(t, back.Reached.OnRelease)
+	assert.Error(t, json.Unmarshal([]byte(`{"key":"x","reached":{"on_branch":{"of":"tag"}}}`), &back))
+
+	both := stageQueue(MergeStage{Key: "approved"}, MergeStage{Key: "m", Reached: &MergeStageReached{OnRelease: true, OnBranch: "main"}})
+	_, err = both.clean()
+	assert.ErrorContains(t, err, "not both")
+	for _, bad := range []string{"release", "release/{version}/../x", "-x/{version}", "a b/{version}"} {
+		q := stageQueue(list...)
+		q.Definition.ReleaseBranch = bad
+		_, err := q.clean()
+		assert.ErrorContains(t, err, "release_branch", bad)
+	}
+}
+
+func TestAReleaseHasOneBranchEveryBatchOfItReads(t *testing.T) {
+	s := testStore(t)
+	ctx := t.Context()
+	q, err := s.CreateMergeQueue(ctx, MergeQueue{Name: "Mobile", Repo: t.TempDir(), CreatedBy: "Operator"})
+	require.NoError(t, err)
+	a, err := s.StartMergeBatch(ctx, q.ID, "Operator", "", "v0.9.4")
+	require.NoError(t, err)
+	b, err := s.StartMergeBatch(ctx, q.ID, "Operator", "", "v0.9.4")
+	require.NoError(t, err)
+	other, err := s.StartMergeBatch(ctx, q.ID, "Operator", "", "v0.9.5")
+	require.NoError(t, err)
+	assert.Empty(t, a.Branch, "no rule and no name: the release has no branch")
+	require.NoError(t, s.SetMergeReleaseBranch(ctx, q.ID, "v0.9.4", "release/v0.9.4", "Operator"))
+	for _, n := range []int{a.Number, b.Number, other.Number} {
+		got, err := s.GetMergeBatch(ctx, q.ID, n)
+		require.NoError(t, err)
+		if got.Release == "v0.9.4" {
+			assert.Equal(t, "release/v0.9.4", got.Branch, "both batches of the release read the one name")
+		} else {
+			assert.Empty(t, got.Branch)
+		}
+	}
+	assert.Error(t, s.SetMergeReleaseBranch(ctx, q.ID, "v0.9.4", "--upload-pack=x", "Operator"))
+	assert.Error(t, s.SetMergeReleaseBranch(ctx, q.ID, "", "release/x", "Operator"))
+	require.NoError(t, s.SetMergeReleaseBranch(ctx, q.ID, "v0.9.4", "", "Operator"))
+	got, _ := s.GetMergeBatch(ctx, q.ID, a.Number)
+	assert.Empty(t, got.Branch)
 }

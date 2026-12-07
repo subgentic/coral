@@ -26,7 +26,7 @@ the Operator asked, lists, creates or edits one. The Merges view in the dashboar
 
   merges queues [--json]            list the queues (none: it says how to ask for one)
   merges show <id> [--json]         one queue: where it watches, the teams that feed it, its words
-  merges create <name> [--repo DIR] [--branch B] [--teams a,b] [--movers who,who] [--description TEXT] [--column key=word] [--stage key=word] [--stage-list FILE]
+  merges create <name> [--repo DIR] [--branch B] [--teams a,b] [--movers who,who] [--description TEXT] [--column key=word] [--stage key=word] [--stage-list FILE] [--release-branch RULE] [--match-trailer]
                                     DIR is a folder in a repository a team's agents work in (default: this folder; Coral keeps the repository's root); --branch default: the repository's main branch;
                                     no --teams: every team whose agents work in that repository (an Orchestrator's queue takes its own team only); --movers: who may move an item between stages
                                     (operator, orchestrator or an agent's name; default: the Operator and Orchestrators)
@@ -44,7 +44,9 @@ branch) or in_tag (a tag matching the pattern holds it); group: true groups the 
         word: Tagged
         reached: { in_tag: "v*" }
         group: true
-A marker, an address or a step a move needs is not accepted yet.
+A stage can also say reached: { on_branch: { of: release } }: the branch named for the item's release (merges batch edit --release v0.9.4 --branch release/v0.9.4, or the queue's own rule
+--release-branch "release/{version}"). A change is found on a branch in this order, and the row says which answered: its commit is an ancestor, a commit has the same patch, the task names the commit
+(task mark-landed --commit), or a commit carries the trailer Coral-Task: <team>#<id> (only with --match-trailer). A marker, an address or a step a move needs is not accepted yet.
 
 Words: --column takes task, change or stage; --stage takes waiting, landed, released or unknown (--stage waiting=Ready). Plain text, up to 40 characters.
 ` + mergesRecordUsageText
@@ -82,10 +84,12 @@ type mergeQueueView struct {
 	Movers     []string `json:"movers"`
 	CreatedBy  string   `json:"created_by"`
 	Definition struct {
-		Description string            `json:"description"`
-		Columns     map[string]string `json:"columns"`
-		Stages      map[string]string `json:"stages"`
-		StageList   []stageListEntry  `json:"stage_list"`
+		Description   string            `json:"description"`
+		Columns       map[string]string `json:"columns"`
+		Stages        map[string]string `json:"stages"`
+		StageList     []stageListEntry  `json:"stage_list"`
+		ReleaseBranch string            `json:"release_branch"`
+		MatchTrailer  bool              `json:"match_trailer"`
 	} `json:"definition"`
 }
 
@@ -94,10 +98,56 @@ type stageListEntry struct {
 	Key     string `json:"key" yaml:"key"`
 	Word    string `json:"word,omitempty" yaml:"word"`
 	Reached *struct {
-		OnBranch string `json:"on_branch,omitempty" yaml:"on_branch"`
-		InTag    string `json:"in_tag,omitempty" yaml:"in_tag"`
+		OnBranch *onBranchCheck `json:"on_branch,omitempty" yaml:"on_branch"`
+		InTag    string         `json:"in_tag,omitempty" yaml:"in_tag"`
 	} `json:"reached,omitempty" yaml:"reached"`
 	Group bool `json:"group,omitempty" yaml:"group"`
+}
+
+// onBranchCheck is on_branch: a branch name, or { of: release } for the branch named on the item's release.
+type onBranchCheck struct {
+	Name string
+	Of   string
+}
+
+func (c *onBranchCheck) UnmarshalYAML(n *yaml.Node) error {
+	if n.Kind == yaml.ScalarNode {
+		return n.Decode(&c.Name)
+	}
+	var m struct {
+		Of string `yaml:"of"`
+	}
+	if err := n.Decode(&m); err != nil {
+		return err
+	}
+	if m.Of != "release" {
+		return fmt.Errorf("on_branch is a branch name or { of: release }")
+	}
+	c.Of = m.Of
+	return nil
+}
+
+func (c onBranchCheck) MarshalJSON() ([]byte, error) {
+	if c.Of != "" {
+		return json.Marshal(map[string]string{"of": c.Of})
+	}
+	return json.Marshal(c.Name)
+}
+
+func (c *onBranchCheck) UnmarshalJSON(b []byte) error {
+	var name string
+	if json.Unmarshal(b, &name) == nil {
+		c.Name = name
+		return nil
+	}
+	var m struct {
+		Of string `json:"of"`
+	}
+	if err := json.Unmarshal(b, &m); err != nil {
+		return err
+	}
+	c.Of = m.Of
+	return nil
 }
 
 // readStageList reads a stage-list file: the list itself or a map with stages:. Anything else a stage names (a marker, an address, needs) is refused by name, not dropped.
@@ -157,6 +207,12 @@ func printMergeQueue(q mergeQueueView) {
 	d := q.Definition
 	fmt.Printf("  columns: task=%s change=%s stage=%s\n", d.Columns["task"], d.Columns["change"], d.Columns["stage"])
 	fmt.Printf("  stages: waiting=%s landed=%s released=%s unknown=%s\n", d.Stages["waiting"], d.Stages["landed"], d.Stages["released"], d.Stages["unknown"])
+	if d.ReleaseBranch != "" {
+		fmt.Printf("  a release's branch: %s\n", d.ReleaseBranch)
+	}
+	if d.MatchTrailer {
+		fmt.Printf("  a Coral-Task trailer on a commit of the branch matches its task\n")
+	}
 	if len(d.StageList) > 0 {
 		var parts []string
 		for _, st := range d.StageList {
@@ -165,8 +221,10 @@ func printMergeQueue(q mergeQueueView) {
 				p = st.Word
 			}
 			switch {
-			case st.Reached != nil && st.Reached.OnBranch != "":
-				p += " (on " + st.Reached.OnBranch + ")"
+			case st.Reached != nil && st.Reached.OnBranch != nil && st.Reached.OnBranch.Of != "":
+				p += " (on the release's branch)"
+			case st.Reached != nil && st.Reached.OnBranch != nil:
+				p += " (on " + st.Reached.OnBranch.Name + ")"
 			case st.Reached != nil && st.Reached.InTag != "":
 				p += " (in tag " + st.Reached.InTag + ")"
 			}
@@ -291,6 +349,8 @@ func mergesWrite(sub string, rest []string) {
 	teams := fs.String("teams", "", "comma-separated teams that feed it (default: every team whose agents work in the repository)")
 	movers := fs.String("movers", "", "comma-separated: who may move an item between stages (operator, orchestrator or an agent's name)")
 	desc := fs.String("description", "", "a line saying what the queue is for")
+	releaseBranch := fs.String("release-branch", "", "the rule for a release's branch, release/{version} (\"\" clears it)")
+	matchTrailer := fs.Bool("match-trailer", false, "let a Coral-Task: <team>#<id> trailer on a commit of the branch say it is the task's (--match-trailer=false turns it off)")
 	stageList := fs.String("stage-list", "", "a file with the queue's own stages, each with its check (default: back to Waiting, Landed, Released)")
 	var cols, stages listFlag
 	fs.Var(&cols, "column", "a column's word, key=word (task, change, stage)")
@@ -338,6 +398,12 @@ func mergesWrite(sub string, rest []string) {
 	}
 	if len(stages) > 0 {
 		body["stages"] = wordsOf("stage", stages)
+	}
+	if set["release-branch"] {
+		body["release_branch"] = *releaseBranch
+	}
+	if set["match-trailer"] {
+		body["match_trailer"] = *matchTrailer
 	}
 	if set["stage-list"] {
 		list, err := readStageList(*stageList)

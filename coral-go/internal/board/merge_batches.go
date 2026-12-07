@@ -24,6 +24,8 @@ type MergeBatch struct {
 	TestedHead string  `json:"tested_head"`
 	Run        string  `json:"run"`     // the CI run id or link
 	Release    string  `json:"release"` // the release the batch is planned for ("v2.1.31"), "" when none is named: git tags still decide where a change really is
+	Branch     string  `json:"branch"`  // the release's branch, named by a person or agent (or by the queue's own release_branch pattern), once for the release: every batch of the release reads it; "" when none
+	BranchBy   string  `json:"branch_by,omitempty"` // who named the release's branch ("" when none, or filled in from the queue's own rule: then the queue's creator's rule, shown as the rule)
 	Note       string  `json:"note"`
 	CreatedBy  string  `json:"created_by"`
 	CreatedAt  string  `json:"created_at"`
@@ -82,7 +84,9 @@ func (s *Store) initMergeBatches(ctx context.Context) error {
 			return err
 		}
 	}
-	return nil
+	// the release's branch is stored once per release (#24840), never worked out from a version or from the branches git has
+	_, err := s.db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS merge_release_branches (queue_id INTEGER NOT NULL, release TEXT NOT NULL, branch TEXT NOT NULL, set_by TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL, PRIMARY KEY (queue_id, release))`)
+	return err
 }
 
 var releaseRE = regexp.MustCompile(`^v[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}(-[A-Za-z0-9.]{1,32})?$`)
@@ -136,14 +140,14 @@ func (s *Store) MergeBatchesOf(ctx context.Context, queueID int64) ([]MergeBatch
 }
 
 func (s *Store) mergeBatches(ctx context.Context, where string, args ...any) ([]MergeBatch, error) {
-	rows, err := s.reader().QueryxContext(ctx, `SELECT id, queue_id, number, state, tested_head, run_ref, release, note, created_by, created_at, updated_at FROM merge_batches `+where+` ORDER BY queue_id, number`, args...)
+	rows, err := s.reader().QueryxContext(ctx, `SELECT id, queue_id, number, state, tested_head, run_ref, release, COALESCE((SELECT r.branch FROM merge_release_branches r WHERE r.queue_id = merge_batches.queue_id AND r.release = merge_batches.release), ''), COALESCE((SELECT r.set_by FROM merge_release_branches r WHERE r.queue_id = merge_batches.queue_id AND r.release = merge_batches.release), ''), note, created_by, created_at, updated_at FROM merge_batches `+where+` ORDER BY queue_id, number`, args...)
 	if err != nil {
 		return nil, err
 	}
 	out := []MergeBatch{}
 	for rows.Next() {
 		var b MergeBatch
-		if err := rows.Scan(&b.ID, &b.QueueID, &b.Number, &b.State, &b.TestedHead, &b.Run, &b.Release, &b.Note, &b.CreatedBy, &b.CreatedAt, &b.UpdatedAt); err != nil {
+		if err := rows.Scan(&b.ID, &b.QueueID, &b.Number, &b.State, &b.TestedHead, &b.Run, &b.Release, &b.Branch, &b.BranchBy, &b.Note, &b.CreatedBy, &b.CreatedAt, &b.UpdatedAt); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -459,4 +463,50 @@ func (s *Store) MergeTaskBriefs(ctx context.Context, ids []int64) (map[int64]Mer
 		out[t.ID] = m
 	}
 	return out, nil
+}
+
+// ValidBranchName is a branch as a stage or a release may name it: a plain name git accepts, never an option or a pattern.
+func ValidBranchName(b string) bool {
+	return b != "" && ValidLabel(b, 120) && !strings.HasPrefix(b, "-") && !strings.HasSuffix(b, "/") && !strings.Contains(b, "..") && !strings.ContainsAny(b, " ~^:?*[\\@{")
+}
+
+// SetMergeReleaseBranch names the branch of release in queue queueID, once: every batch planned for the release reads it. An empty branch clears it. The caller says who.
+func (s *Store) SetMergeReleaseBranch(ctx context.Context, queueID int64, release, branch, who string) error {
+	release, err := cleanRelease(release)
+	if err != nil {
+		return err
+	}
+	branch = strings.TrimSpace(branch)
+	if release == "" {
+		return invalidRecord("a branch belongs to a release: name the release with --release")
+	}
+	if branch == "" {
+		_, err := s.db.ExecContext(ctx, `DELETE FROM merge_release_branches WHERE queue_id=? AND release=?`, queueID, release)
+		return err
+	}
+	if !ValidBranchName(branch) {
+		return invalidRecord("the branch is not a branch name")
+	}
+	_, err = s.db.ExecContext(ctx, `INSERT INTO merge_release_branches (queue_id, release, branch, set_by, updated_at) VALUES (?,?,?,?,?)
+		ON CONFLICT(queue_id, release) DO UPDATE SET branch=excluded.branch, set_by=excluded.set_by, updated_at=excluded.updated_at`, queueID, release, branch, who, nowUTC())
+	return err
+}
+
+// ReleaseBranchOf is the branch stored for release in queue queueID, "" when none was named.
+func (s *Store) ReleaseBranchOf(ctx context.Context, queueID int64, release string) (string, error) {
+	var b string
+	err := s.reader().GetContext(ctx, &b, `SELECT branch FROM merge_release_branches WHERE queue_id=? AND release=?`, queueID, release)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return b, err
+}
+
+// GetMergeBatch is batch number of queue queueID with the branch of its release, or (nil, nil).
+func (s *Store) GetMergeBatch(ctx context.Context, queueID int64, number int) (*MergeBatch, error) {
+	bs, err := s.mergeBatches(ctx, `WHERE queue_id = ? AND number = ?`, queueID, number)
+	if err != nil || len(bs) == 0 {
+		return nil, err
+	}
+	return &bs[0], nil
 }
