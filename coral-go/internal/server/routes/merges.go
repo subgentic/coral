@@ -106,6 +106,7 @@ type mergesRow struct {
 	SentBack     *mergesSentBack      `json:"sent_back"`             // set when it was sent back out of the queue
 	Stage        string               `json:"stage"`                 // the key of the furthest stage of the queue's list whose check says yes; "unknown" when git cannot say, "sent_back" when sent back
 	StageValue   string               `json:"stage_value,omitempty"` // what the stage reached holds: the tag of an in_tag stage
+	StageMarker  *board.MergeMarker   `json:"stage_marker,omitempty"`
 	StageError   string               `json:"stage_error,omitempty"` // why the stage is unknown
 	StageNote    string               `json:"stage_note,omitempty"`  // what the next stage waits on when that is not git: no release named, a release with no branch
 	StageMatch   *mergesMatch         `json:"stage_match,omitempty"` // how the change was found on the branch of the stage reached
@@ -470,6 +471,14 @@ func (h *MergesHandler) placeStage(ctx context.Context, row *mergesRow, stages [
 		reached, value, why := "no", "", ""
 		switch {
 		case st.Reached == nil:
+		case st.Reached.Marker != "":
+			if mk, exists := q.Definition.Markers[st.Reached.Marker]; exists {
+				reached, why = markerReached(ctx, root, row.ApprovedHead, mk.Commit)
+				if reached == "yes" {
+					row.StageMarker = &mk
+					value = mk.Ref
+				}
+			}
 		case st.Reached.InTag == "": // on_branch
 			branch, own := st.Reached.OnBranch, true
 			if st.Reached.OnRelease { // the branch named for the item's release on its batch, never worked out
@@ -519,6 +528,9 @@ func (h *MergesHandler) placeStage(ctx context.Context, row *mergesRow, stages [
 		switch reached {
 		case landedcommits.Yes:
 			row.Stage, row.StageValue = st.Key, value
+			if st.Reached.Marker == "" {
+				row.StageMarker = nil
+			}
 		case landedcommits.Unknown:
 			row.Stage, row.StageValue, row.StageError = "unknown", "", why
 			return
