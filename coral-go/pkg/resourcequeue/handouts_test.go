@@ -95,3 +95,12 @@ func TestARedefineThatLeavesHandoutsOutKeepsThemAndStateFromBeforeStillLoads(t *
 	}
 	assert.Equal(t, map[string]int{"h1": 1, "h2": 2}, got)
 }
+
+// Security's SHOULD on slice 3: Each is capped, so slots*Each cannot wrap into negative ports.
+func TestARangesEachIsCappedAtTheTopPort(t *testing.T) {
+	big := []Handout{{Name: "port", Kind: HandoutRange, From: 1, To: 65535, Each: 65536}}
+	assert.ErrorIs(t, ValidHandouts(big, 1), ErrBadHandout)
+	wrap := []Handout{{Name: "port", Kind: HandoutRange, From: 1, To: 65535, Each: 1 << 62}}
+	assert.ErrorIs(t, ValidHandouts(wrap, 4), ErrBadHandout, "four slots of 2^62 would wrap")
+	assert.NoError(t, ValidHandouts([]Handout{{Name: "port", Kind: HandoutRange, From: 1, To: 65535, Each: 65535}}, 1))
+}

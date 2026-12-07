@@ -67,7 +67,7 @@ func ValidHandouts(hs []Handout, slots int) error {
 		seen[h.Name] = true
 		switch h.Kind {
 		case HandoutRange:
-			if h.From < 1 || h.To > 65535 || h.Each < 1 || h.To < h.From || (h.To-h.From+1) < slots*h.Each {
+			if h.From < 1 || h.To > 65535 || h.Each < 1 || h.Each > 65535 || h.To < h.From || (h.To-h.From+1) < slots*h.Each {
 				return fmt.Errorf("%w: handout %s: the range must be inside 1-65535 and hold %d slots of %d each", ErrBadHandout, h.Name, slots, h.Each)
 			}
 		case HandoutTemplate:
@@ -153,6 +153,11 @@ func HandoutWords(vs []HandoutValue) string {
 func (q *Queue) freeSlot(m string) int {
 	used := map[int]bool{}
 	var legacy []*Entry
+	if r := q.res[m]; r != nil {
+		for _, d := range r.Dirty {
+			used[d.Slot] = true // a slot being cleaned is not free
+		}
+	}
 	for _, e := range q.entries {
 		if e.Waiting() || (e.Resource != m && e.Member != m) {
 			continue
