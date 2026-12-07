@@ -178,14 +178,14 @@ const team = 'indent-' + Date.now().toString(36);
                     return {
                         goalTitleL: L(goal.querySelector('.ir-title')),
                         ungroupedBoxL: L(ungrouped.querySelector('[data-ir-ctl=select]')),
-                        taskBoxL: L(task.querySelector('[data-ir-ctl=select]')),
+                        taskHasCheckbox: !!task.querySelector('[data-ir-ctl=select]'),
                         file2BoxL: L(file2.querySelector('[data-ir-ctl=select]')),
                         rail2,
                     };
                 })()`);
                 assert.equal(d2.rail2, 'none', `${at}depth-2 row has no .ir-rail vertical bar`);
-                assert.ok(Math.abs(d2.taskBoxL - d2.goalTitleL) <= 1, `${at}depth-1 task checkbox aligns with goal title: ${JSON.stringify(d2)}`);
-                assert.ok(Math.abs(d2.file2BoxL - d2.taskBoxL - 28) <= 1, `${at}depth-2 checkbox indents +28 px from depth-1 task: ${JSON.stringify(d2)}`);
+                assert.equal(d2.taskHasCheckbox, false, `${at}task grouping header has no checkbox (#24906): ${JSON.stringify(d2)}`);
+                assert.ok(Number.isFinite(d2.file2BoxL), `${at}depth-2 child item retains its checkbox: ${JSON.stringify(d2)}`);
                 assert.ok(Math.abs(d2.file2BoxL - d2.ungroupedBoxL - 56) <= 1, `${at}depth-2 checkbox is +56 px from ungrouped checkbox: ${JSON.stringify(d2)}`);
 
                 // Real live Needs you Compact view (data-row-size="compact" on #group-table-view .nl-list):
@@ -245,9 +245,9 @@ const team = 'indent-' + Date.now().toString(36);
                 assert.equal(compactD2.task1.railDisp, 'none', `${at}Compact hides .ir-rail`);
                 assert.ok(Math.abs(compactD2.headItemL - compactD2.goal.kindL) <= 1 && Math.abs(compactD2.goal.kindL - compactD2.u0.selL) <= 1, `${at}Compact ITEM header, goal flag, and ungrouped checkbox align flush left: ${JSON.stringify(compactD2)}`);
                 assert.ok(Math.abs(compactD2.u0.kindL - compactD2.u0.selL - 28) <= 2, `${at}Compact checkbox-to-icon step is ~28 px (no 26 px air gap): ${JSON.stringify(compactD2)}`);
-                assert.ok(Math.abs(compactD2.task1.selL - compactD2.goal.nameL) <= 1, `${at}Compact depth-1 task checkbox aligns under goal title: ${JSON.stringify(compactD2)}`);
-                assert.ok(Math.abs(compactD2.task1.selL - compactD2.u0.selL - 28) <= 1, `${at}Compact depth-1 indents checkbox by 28 px: ${JSON.stringify(compactD2)}`);
-                assert.ok(Math.abs(compactD2.file2.selL - compactD2.task1.selL - 28) <= 1, `${at}Compact depth-2 indents checkbox by +28 px: ${JSON.stringify(compactD2)}`);
+                assert.equal(compactD2.task1.selL, null, `${at}Compact task grouping header has no checkbox (#24906): ${JSON.stringify(compactD2)}`);
+                assert.ok(Math.abs(compactD2.task1.kindL - compactD2.u0.kindL - 28) <= 1, `${at}Compact depth-1 task icon indents by 28 px: ${JSON.stringify(compactD2)}`);
+                assert.ok(Math.abs(compactD2.file2.selL - compactD2.u0.selL - 56) <= 1, `${at}Compact depth-2 child checkbox retains +56 px indent: ${JSON.stringify(compactD2)}`);
                 assert.ok(compactD2.file2.verL != null && compactD2.file2.nameR <= compactD2.file2.verL - 4, `${at}Compact filename does not collide with version: ${JSON.stringify(compactD2.file2)}`);
                 assert.ok(compactD2.file2.pillR <= compactD2.file2.statusR + 1, `${at}Compact New + To review stay unclipped inside status track: ${JSON.stringify(compactD2.file2)}`);
                 for (const row of [compactD2.goal, compactD2.task1, compactD2.file2, compactD2.u0]) {
