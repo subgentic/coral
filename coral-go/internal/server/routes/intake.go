@@ -218,6 +218,11 @@ func (h *IntakeHandler) Post(w http.ResponseWriter, r *http.Request) {
 	if err := h.bs.FinishIntake(ctx, row.ID, boardID, goal.ID); err != nil {
 		slog.Warn("[intake] the intake row was not finished", "intake", row.ID, "error", err)
 	}
+	// A team an ask started requires every task to be on a goal (the board's own require-a-goal setting), and a task made with none goes on the ask's goal (#24815).
+	on := true
+	if _, err := h.bs.UpdateBoardSettings(ctx, boardID, board.BoardSettingsUpdate{RequireGoal: &on}); err != nil {
+		slog.Warn("[intake] the team's require-a-goal setting was not turned on", "board", boardID, "error", err)
+	}
 	row.BoardID, row.GoalID, row.State = boardID, goal.ID, board.IntakeStarted
 	h.bs.PostIntakeNote(context.WithoutCancel(ctx), boardID, startedNote(pb, ask, row.ID, func(v string) string { // the team's board says which file took the ask
 		return board.DefuseMentions(clitext.Clean(v), h.bs.BoardMentionNames(ctx, boardID))
