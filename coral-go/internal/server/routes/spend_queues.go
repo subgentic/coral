@@ -381,11 +381,19 @@ func (h *SpendQueuesHandler) Put(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if team != "" {
-		for _, b := range d.Limits.Budgets {
-			if b.Scope.All || b.Scope.Team != team {
-				writeError(w, http.StatusForbidden, "own_team_only", "an Orchestrator makes budgets for its own team ("+team+") only; a budget for everything or another team is the Operator's")
-				return
-			}
+		if !ownTeamBudgets(d.Limits.Budgets, team) {
+			writeError(w, http.StatusForbidden, "own_team_only", "an Orchestrator makes budgets for its own team ("+team+") only; a budget for everything or another team is the Operator's")
+			return
+		}
+		// Replacing a queue that exists is held to Delete's rule: every budget it holds now must be the caller's own team's, or an own-team body would take over the Operator's or another team's queue.
+		cur, err := h.B.GetSpendQueue(r.Context(), name)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "", "could not read the spend queue")
+			return
+		}
+		if cur != nil && !ownTeamBudgets(cur.Budgets, team) {
+			writeError(w, http.StatusForbidden, "own_team_only", "this queue has a budget beyond your team ("+team+"): only the Operator changes it")
+			return
 		}
 	}
 	if clash := h.nameTaken(r.Context(), name); clash != "" {
@@ -451,6 +459,16 @@ func spendAmount(v float64, unit string) string {
 	return fmt.Sprintf("%.0f", v)
 }
 
+// ownTeamBudgets: every budget is scoped to the team (an Orchestrator's own); a budget for everything or another team is the Operator's.
+func ownTeamBudgets(budgets []board.SpendBudget, team string) bool {
+	for _, b := range budgets {
+		if b.Scope.All || b.Scope.Team != team {
+			return false
+		}
+	}
+	return true
+}
+
 // Delete answers DELETE /api/spend-queues/{name}.
 func (h *SpendQueuesHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	if refuseNonOwner(w, r) {
@@ -470,13 +488,9 @@ func (h *SpendQueuesHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		errNotFound(w, "no spend queue named "+name)
 		return
 	}
-	if team != "" {
-		for _, b := range q.Budgets {
-			if b.Scope.All || b.Scope.Team != team {
-				writeError(w, http.StatusForbidden, "own_team_only", "this queue has a budget beyond your team ("+team+"): only the Operator removes it")
-				return
-			}
-		}
+	if team != "" && !ownTeamBudgets(q.Budgets, team) {
+		writeError(w, http.StatusForbidden, "own_team_only", "this queue has a budget beyond your team ("+team+"): only the Operator removes it")
+		return
 	}
 	if _, err := h.B.DeleteSpendQueue(r.Context(), name); err != nil {
 		writeError(w, http.StatusInternalServerError, "", "could not remove the spend queue")

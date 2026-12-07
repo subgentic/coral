@@ -286,3 +286,40 @@ func TestTheSpendNoticeTagsOnlyTheOrchestrators(t *testing.T) {
 	assert.NotContains(t, note, "@QA Engineer", "the budget's name is quoted defused")
 	assert.NotContains(t, note, "(QA Engineer:", "the queue's name is quoted defused")
 }
+
+// A PUT over a queue that exists is held to the same rule as Delete: an Orchestrator may replace only a queue whose every stored budget is its own team's, so it cannot take over the Operator's or
+// another team's budgets by naming them (Security MUST on task #24844).
+func TestAnOrchestratorCannotOverwriteAQueueBeyondItsTeam(t *testing.T) {
+	g := newBudgetRig(t)
+	g.subscribe("web", "Orchestrator", "Orchestrator", true)
+	ctx := context.Background()
+	all := map[string]any{"limits": map[string]any{"budgets": []any{map[string]any{"name": "Everything", "scope": "all", "amount": 8e6}}}}
+	docs := map[string]any{"limits": map[string]any{"budgets": []any{map[string]any{"name": "Docs", "scope": map[string]any{"team": "docs"}, "amount": 1e6}}}}
+	web := map[string]any{"limits": map[string]any{"budgets": []any{map[string]any{"name": "Mine", "scope": map[string]any{"team": "web"}, "amount": 1}}}}
+	for name, body := range map[string]map[string]any{"Operator": all, "Docs": docs} {
+		code, out := g.do("operator", "PUT", "/api/spend-queues/"+name, body)
+		require.Equal(t, 201, code, "%v", out)
+		before, err := g.bs.GetSpendQueue(ctx, name)
+		require.NoError(t, err)
+		_, err = g.bs.RecordSpendTold(ctx, name, before.Budgets[0].Name, "2026-12-09", "web", 7e6)
+		require.NoError(t, err)
+
+		code, out = g.do("token:Orchestrator", "PUT", "/api/spend-queues/"+name, web)
+		assert.Equal(t, 403, code, "%s: an Orchestrator's own-team body may not replace a queue it does not own: %v", name, out)
+		assert.Equal(t, "own_team_only", out["code"], name)
+
+		after, err := g.bs.GetSpendQueue(ctx, name)
+		require.NoError(t, err)
+		require.NotNil(t, after, name)
+		assert.Equal(t, before.Budgets, after.Budgets, "%s: the budgets are unchanged", name)
+		assert.Equal(t, before.CreatedBy, after.CreatedBy, name)
+		assert.Equal(t, before.UpdatedAt, after.UpdatedAt, name)
+		again, err := g.bs.RecordSpendTold(ctx, name, before.Budgets[0].Name, "2026-12-09", "web", 7e6)
+		require.NoError(t, err)
+		assert.False(t, again, "%s: the told record is still there", name)
+	}
+	code, out := g.do("token:Orchestrator", "PUT", "/api/spend-queues/Mine", web)
+	require.Equal(t, 201, code, "%v", out)
+	code, out = g.do("token:Orchestrator", "PUT", "/api/spend-queues/Mine", web)
+	assert.Equal(t, 200, code, "its own team's queue it may replace: %v", out)
+}
