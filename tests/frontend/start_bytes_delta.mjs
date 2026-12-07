@@ -20,7 +20,8 @@ export function parseWeights(out) {
 // The start CSS may be up to this many gz bytes (rc4's measured size) without failing; app.js has no allowance. #17097's +202 block moves to a lazy sheet after the release; remove this line once main carries 2.0.69.
 export const ACCEPTED_START_CSS = 106343;
 // Task #24810 (Orchestrator, Operator's standing OK of 12-06 for small start-byte raises): +13 gz in app.js, "not-found toast outlives its redirect; live list ready only after rows draw" (the two fixes of the v2.1.30 routes_browser red). The accepted size is gzip -9 under go1.26.11; remove this line once main carries it.
-export const ACCEPTED_START_APP = 394872;
+// Task #24822 adds +15 gz on top: the Tab trap counts a control as a stop only when it is visible (a hidden one left the focus on <body>, a11y_pass_149's flake).
+export const ACCEPTED_START_APP = 394887;
 
 export function compare(base, head, acceptedCss = 0, acceptedApp = 0) {
     const grew = head.app > Math.max(base.app, acceptedApp) || head.css > Math.max(base.css, acceptedCss);
