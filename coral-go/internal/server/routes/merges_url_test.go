@@ -397,3 +397,34 @@ func TestURLProbeRefusesInsideAddressesAtConnectTime(t *testing.T) {
 	assert.Nil(t, p.client.Transport.(*http.Transport).Proxy, "no proxy from the environment: the guard checks the address Coral itself dials")
 	assert.NotSame(t, http.DefaultTransport, p.client.Transport, "the probe has its own transport")
 }
+
+// panicTransport panics on its first call and answers like a service afterwards.
+type panicTransport struct {
+	calls atomic.Int32
+	next  http.RoundTripper
+}
+
+func (p *panicTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	if p.calls.Add(1) == 1 {
+		panic("probe blew up")
+	}
+	return p.next.RoundTrip(r)
+}
+
+// Task #24983: a read that panics (recovered by safego) must not leave the address "still being read" until restart: the next ask reads it again.
+func TestURLProbeReadsAgainAfterARecoveredPanic(t *testing.T) {
+	var body atomic.Value
+	body.Store("v1.0.0")
+	var hits atomic.Int32
+	srv := probeServer(t, &body, &hits)
+	p := newURLProbe(loopbackDial(srv))
+	pt := &panicTransport{next: p.client.Transport}
+	p.client.Transport = pt
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	first := p.read(ctx, srv.URL+"/version")
+	require.Error(t, first.err, "the read that panicked has no answer")
+	a := p.read(ctx, srv.URL+"/version")
+	require.NoError(t, a.err, "the address is read again, not stuck at 'still being read'")
+	assert.Equal(t, "v1.0.0", a.version)
+}

@@ -57,7 +57,18 @@ func (m *Manager) startCleanup(j resourcequeue.CleanupJob) {
 	}
 	go func() {
 		defer safego.Recover("resource cleanup")
+		finished := false
+		defer func() { // a cleanup that panicked (safego recovers it) is a failed cleanup, not a running one for ever (#24983): close the slot as failed and tell its holder's team
+			if !finished {
+				why := "the cleanup stopped unexpectedly (a bug in Coral; see its log)"
+				if m.tell != nil {
+					m.tell(j.Agent, fmt.Sprintf("Cleanup of %s slot %d failed: %s. The slot stays closed so the next holder never gets a dirty folder. Fix it, then run: coral-board resource clean %s", j.Box, j.Slot, why, j.Box))
+				}
+				_ = m.q.CleanupDone(j.Box, j.Slot, why)
+			}
+		}()
 		err := run(context.Background(), j)
+		finished = true
 		why := ""
 		if err != nil {
 			why = err.Error()
