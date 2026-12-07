@@ -65,6 +65,7 @@ run_case() {
   ( cd "$dir"
     for f in "$@"; do mkdir -p "$(dirname "$f")"; : > "$f"; done
     [ -n "${NO_INSTALL_SH:-}" ] || echo '#!/usr/bin/env bash' > install.sh   # the checkout's install.sh (#14097)
+    mkdir -p installers; [ -n "${NO_SETUP_HEAVEN:-}" ] || echo '#!/bin/sh' > installers/setup_heaven.sh   # the checkout's Heaven setup script (#24919)
     # the release body is the tag's RELEASE_NOTES.md section (#16503): the checkout's tool and notes, unless NO_NOTES_SECTION says the notes commit is missing
     mkdir -p tools && cp "$ROOT/tools/release-body.py" tools/release-body.py
     if [ -n "${NO_NOTES_SECTION:-}" ]; then printf '## v9.9.9 — other\n\nx\n' > RELEASE_NOTES.md; else printf '## v0.0.0-test — the test release\n\nnotes for the test @Someone\n' > RELEASE_NOTES.md; fi )
@@ -138,6 +139,10 @@ done
 grep -q '  install.sh$' "$WORK/case-all-present/SHA256SUMS.txt" || { echo "FAIL all-present: SHA256SUMS.txt does not list install.sh" >&2; failures=$((failures + 1)); }
 grep -q '^gh release upload .*stable/install.sh' "$WORK/case-all-present/gh.log" || { echo "FAIL all-present: install.sh was not uploaded" >&2; failures=$((failures + 1)); }
 NO_INSTALL_SH=1 run_case install-sh-missing nonzero 0 0 "${ALL[@]}"
+# setup_heaven.sh is a release asset too (#24919): listed in SHA256SUMS.txt, uploaded with the stable-name copies; a checkout without it stops the step before anything is uploaded.
+grep -q '  setup_heaven.sh$' "$WORK/case-all-present/SHA256SUMS.txt" || { echo "FAIL all-present: SHA256SUMS.txt does not list setup_heaven.sh" >&2; failures=$((failures + 1)); }
+grep -q '^gh release upload .*stable/setup_heaven.sh' "$WORK/case-all-present/gh.log" || { echo "FAIL all-present: setup_heaven.sh was not uploaded" >&2; failures=$((failures + 1)); }
+NO_SETUP_HEAVEN=1 run_case setup-heaven-missing nonzero 0 0 "${ALL[@]}"
 # the release body comes from RELEASE_NOTES.md, never --generate-notes (#16503): a tag with no section stops the step before the release is created or anything is uploaded
 NO_NOTES_SECTION=1 run_case notes-section-missing nonzero 0 0 "${ALL[@]}"
 grep -q '^gh release create .*--notes-file' "$WORK/case-new-release/gh.log" || { echo "FAIL new-release: the release was not created with --notes-file" >&2; failures=$((failures + 1)); }

@@ -989,6 +989,8 @@ jobs:
           fi
           # install.sh (#14097) is published too, so it must exist before anything is: a checkout without it stops the step with nothing uploaded.
           [ -f install.sh ] || { echo "::error::install.sh is missing from the checkout"; exit 1; }
+          # installers/setup_heaven.sh (#24919) is published too: the Heaven tutorial's pool script downloads it from releases/latest/download and checks it against SHA256SUMS.txt.
+          [ -f installers/setup_heaven.sh ] || { echo "::error::installers/setup_heaven.sh is missing from the checkout"; exit 1; }
           # Publish install packages only; native macOS slices are build inputs.
           # Linux and the macOS DMG are always built, so a missing package is an
           # error. The Windows packages are built and signed on every tag, so
@@ -1027,12 +1029,13 @@ jobs:
           if [ "${#MSI[@]}" -gt 0 ]; then stable_copy "${MSI[0]}" Coral-x64.msi; fi
           stable_copy artifacts/coral-windows-portable/*.zip Coral-x64-portable.zip
           stable_copy install.sh install.sh
+          stable_copy installers/setup_heaven.sh setup_heaven.sh
           gh release upload "$TAG" "${STABLE[@]}" --clobber
           # Checksums for every published package, under both names. Linux has no OS-level code
           # signing, so users verify the tarball against this file.
           (cd artifacts && sha256sum coral-linux-amd64/*.tar.gz coral-linux-arm64/*.tar.gz coral-macos-server-arm64/*.tar.gz coral-macos-server-amd64/*.tar.gz coral-macos-dmg/*.dmg \
             "${MSI_SUM[@]}" coral-windows-portable/*.zip | sed 's#  [^ ]*/#  #') > SHA256SUMS.txt
-          (cd stable && sha256sum coral-linux-amd64.tar.gz coral-linux-arm64.tar.gz coral-darwin-arm64.tar.gz coral-darwin-amd64.tar.gz Coral.dmg "${MSI_STABLE[@]}" Coral-x64-portable.zip install.sh) >> SHA256SUMS.txt
+          (cd stable && sha256sum coral-linux-amd64.tar.gz coral-linux-arm64.tar.gz coral-darwin-arm64.tar.gz coral-darwin-amd64.tar.gz Coral.dmg "${MSI_STABLE[@]}" Coral-x64-portable.zip install.sh setup_heaven.sh) >> SHA256SUMS.txt
           cat SHA256SUMS.txt
           gh release upload "$TAG" SHA256SUMS.txt --clobber
           # Keyless signatures (Sigstore bundles: certificate, signature and
@@ -1108,6 +1111,7 @@ jobs:
             artifacts/coral-windows-portable/*.zip
             SHA256SUMS.txt
             install.sh
+            installers/setup_heaven.sh
 
       # Publish last (#5522): every asset, the checksums and the Sigstore bundles are attached to the draft above; publishing makes the
       # release visible (and, where the repository setting is on, immutable). update-tap and the checks run after this.
