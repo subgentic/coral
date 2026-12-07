@@ -11,3 +11,10 @@ assert.equal((await readGlossary('test-server','team')).length,1);assert.equal(c
 state.servers[0].owner=false;assert.deepEqual(await readGlossary('test-server','team'),[],'lost ownership never leaks cached words');
 await assert.rejects(()=>writeGlossary('test-server','team','POST','',{term:'x'}),/on its computer/);assert.equal(calls.length,1,'Hub writes never sent');
 console.log('PASS glossary owner-only Hub reads, exact server routing, cache gate and local-only writes');
+
+const {forgetAccountMemory}=await importUi('local_store');
+state.servers[0].owner=true;let release;
+globalThis.fetch=()=>new Promise(resolve=>{release=resolve});
+const pending=readGlossary('test-server','team',true);forgetAccountMemory();release(new Response(JSON.stringify({words:[{id:2,term:'private'}]})));
+assert.deepEqual(await pending,[],'a late response after sign-out is discarded');
+console.log('PASS glossary account cache clears and late reads cannot repopulate it');
