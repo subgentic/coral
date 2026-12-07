@@ -22,9 +22,9 @@ type MergeBatch struct {
 	Number     int     `json:"number"` // 1, 2, 3 within the queue
 	State      string  `json:"state"`
 	TestedHead string  `json:"tested_head"`
-	Run        string  `json:"run"`     // the CI run id or link
-	Release    string  `json:"release"` // the release the batch is planned for ("v2.1.31"), "" when none is named: git tags still decide where a change really is
-	Branch     string  `json:"branch"`  // the release's branch, named by a person or agent (or by the queue's own release_branch pattern), once for the release: every batch of the release reads it; "" when none
+	Run        string  `json:"run"`                 // the CI run id or link
+	Release    string  `json:"release"`             // the release the batch is planned for ("v2.1.31"), "" when none is named: git tags still decide where a change really is
+	Branch     string  `json:"branch"`              // the release's branch, named by a person or agent (or by the queue's own release_branch pattern), once for the release: every batch of the release reads it; "" when none
 	BranchBy   string  `json:"branch_by,omitempty"` // who named the release's branch ("" when none, or filled in from the queue's own rule: then the queue's creator's rule, shown as the rule)
 	Note       string  `json:"note"`
 	CreatedBy  string  `json:"created_by"`
