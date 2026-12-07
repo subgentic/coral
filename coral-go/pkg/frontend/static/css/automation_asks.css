@@ -94,7 +94,9 @@
 .ask-phone-line .ask-progress .ask-bar { margin-right: 4px; }
 .ask-phone-line .ask-progress b { font-weight: var(--fw-regular); color: var(--text-primary); }
 .ask-section-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.ask-size .row-size-control > .btn { min-width: 34px; padding-inline: 8px; }
+/* The picker's own rules live in settings.css, which this page does not load (#24821, task #24930): the link-tinted choice and the centred icons, here for this switch. */
+.ask-size .row-size-control { --accent-dim: color-mix(in srgb, var(--link-text) 14%, transparent); --text-on-accent: var(--link-text); flex: none; }
+.ask-size .row-size-control > .btn { display: inline-flex; align-items: center; justify-content: center; min-width: 34px; padding-inline: 8px; }
 @media (max-width: 760px) { .ask-size { display: none; } }
 /* A task's number and owner (Compact shows them, Normal shows the avatar and the number after the title: data_table_modes.css). */
 .ask-task-num { margin-right: 8px; color: var(--text-secondary); font-weight: var(--fw-regular); }
