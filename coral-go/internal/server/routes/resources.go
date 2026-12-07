@@ -746,7 +746,7 @@ func localRunPID(r *http.Request, pid int) int {
 func finishedRunText(resource string, exit *int) string {
 	how := "ended"
 	if exit != nil {
-		how = fmt.Sprintf("ended (exit %d)", *exit)
+		how = fmt.Sprintf("ended with exit %d", *exit) // no parentheses: PowerShell reads (...) in a typed line as a command to run (TestTypedNoticeCensus on Windows, task #24972)
 	}
 	return "[Coral] Your run on " + board.TypedLabel(resource) + " " + how + ". Read its output."
 }
