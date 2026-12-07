@@ -106,12 +106,12 @@ func newMergesEnv(t *testing.T, withRepo bool) *mergesEnv {
 }
 
 type mergesReply struct {
-	Queue  *mergesQueue     `json:"queue"`
-	Queues []mergesQueueRef `json:"queues"`
-	Next   string           `json:"next_version"`
-	Groups []mergesGroup    `json:"releases"`
-	Rows   []mergesRow      `json:"rows"`
-	Capped bool             `json:"capped"`
+	Queue       *mergesQueue       `json:"queue"`
+	Queues      []mergesQueueRef   `json:"queues"`
+	Next        string             `json:"next_version"`
+	Groups      []mergesGroup      `json:"releases"`
+	Rows        []mergesRow        `json:"rows"`
+	Capped      bool               `json:"capped"`
 	StageCounts []mergesStageCount `json:"stage_counts"`
 }
 
