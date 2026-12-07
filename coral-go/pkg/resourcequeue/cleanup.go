@@ -80,18 +80,34 @@ func (q *Queue) startCleanup(e *Entry) {
 	q.jobs = append(q.jobs, CleanupJob{Box: box, Slot: e.Slot, Agent: e.Claimant.Agent, Text: r.Cleanup, Values: r.HandoutValues(e.Slot)})
 }
 
-// Cleanups are the jobs of every slot still dirty: the Manager runs them when it starts (a restart in the middle of one), and again when someone asks for a retry.
-func (q *Queue) Cleanups(key string) []CleanupJob {
+// Cleanups are the jobs of every slot still dirty. Only the Manager at its start asks for them: nothing is running then, so a slot left running by a restart runs again.
+func (q *Queue) Cleanups(key string) []CleanupJob { return q.cleanups(key, false) }
+
+// RetryCleanups are the jobs of the slots whose cleanup FAILED. Each is marked running at once (not Failed), so a second retry while it runs is a no-op: two copies of one line would delete the next holder's folder.
+func (q *Queue) RetryCleanups(key string) []CleanupJob { return q.cleanups(key, true) }
+
+func (q *Queue) cleanups(key string, onlyFailed bool) []CleanupJob {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	var out []CleanupJob
+	changed := false
 	for k, r := range q.res {
 		if key != "" && k != key {
 			continue
 		}
-		for _, d := range r.Dirty {
+		for i := range r.Dirty {
+			d := &r.Dirty[i]
+			if onlyFailed {
+				if !d.Failed {
+					continue
+				}
+				d.Failed, d.Why, changed = false, "", true
+			}
 			out = append(out, CleanupJob{Box: k, Slot: d.Slot, Agent: d.Agent, Text: r.Cleanup, Values: r.HandoutValues(d.Slot)})
 		}
+	}
+	if changed {
+		_ = q.save()
 	}
 	return out
 }

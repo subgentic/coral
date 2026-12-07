@@ -84,7 +84,7 @@ func Open(o Options) (*Manager, error) {
 		return nil, err
 	}
 	m.q, m.hist = q, hist
-	m.Clean("") // a restart in the middle of a cleanup: the slot was closed, so the line runs again
+	m.cleanAll() // a restart in the middle of a cleanup: the slot was closed, so the line runs again
 	return m, nil
 }
 

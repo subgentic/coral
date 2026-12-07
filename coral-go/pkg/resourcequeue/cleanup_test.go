@@ -78,7 +78,8 @@ func TestAFailedCleanupKeepsTheSlotClosedAndSaysSo(t *testing.T) {
 	claim(t, q, "test-servers", "b1", 0)
 	r := claim(t, q, "test-servers", "b2", 0)
 	assert.False(t, r.Granted, "only one slot is open: the other is closed")
-	assert.Len(t, q.Cleanups("test-servers"), 1, "a retry has the slot to clean")
+	assert.Len(t, q.RetryCleanups("test-servers"), 1, "a retry has the failed slot to clean")
+	assert.Len(t, q.RetryCleanups("test-servers"), 0, "and a second retry while that one runs has nothing to start")
 }
 
 func TestAKickAndALeaseThatRanOutCleanToo(t *testing.T) {

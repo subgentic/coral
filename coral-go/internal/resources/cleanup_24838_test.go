@@ -19,7 +19,13 @@ func TestACleanupInTheMiddleOfARestartRunsAgainAndOpensTheSlot(t *testing.T) {
 	hang := make(chan struct{})
 	m, err := Open(Options{Path: path, AgeStep: -1, Cleanup: func(ctx context.Context, j resourcequeue.CleanupJob) error { <-hang; return nil }})
 	require.NoError(t, err)
-	defer close(hang)
+	defer func() { // let the first manager's cleanup end and write its state before the folder goes
+		close(hang)
+		require.Eventually(t, func() bool {
+			st, _ := m.Queue().Status("ts")
+			return len(st.Resource.Dirty) == 0
+		}, 5*time.Second, 5*time.Millisecond)
+	}()
 	require.NoError(t, m.Queue().Define(resourcequeue.Resource{Key: "ts", Slots: 1, Cleanup: "rm -rf {folder}", Handouts: []resourcequeue.Handout{{Name: "folder", Kind: resourcequeue.HandoutTemplate, Template: "/tmp/ts-{slot}"}}}))
 	_, err = m.Claim(t.Context(), "ts", "a1", "")
 	require.NoError(t, err)
@@ -62,4 +68,43 @@ func TestARealCleanupLineRunsWithItsHandoutsAndATimeoutCountsAsFailed(t *testing
 	err = RunCleanup(t.Context(), j)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "ran past")
+}
+
+// Task #24838 (Security): a retry starts only the slots whose cleanup failed. One that is running is left alone, or a second copy of the line would delete the next holder's folder.
+func TestCleanStartsOnlyAFailedSlotAndNeverASecondCopyOfARunningOne(t *testing.T) {
+	var mu sync.Mutex
+	runs := 0
+	release := make(chan struct{})
+	m, err := Open(Options{Path: filepath.Join(t.TempDir(), "state.json"), AgeStep: -1, Cleanup: func(ctx context.Context, j resourcequeue.CleanupJob) error {
+		mu.Lock()
+		runs++
+		n := runs
+		mu.Unlock()
+		if n == 1 {
+			return assert.AnError
+		}
+		<-release
+		return nil
+	}})
+	require.NoError(t, err)
+	require.NoError(t, m.Queue().Define(resourcequeue.Resource{Key: "ts", Slots: 1, Cleanup: "rm -rf /tmp/x"}))
+	_, err = m.Claim(t.Context(), "ts", "a1", "")
+	require.NoError(t, err)
+	require.NoError(t, m.Queue().Release("ts", "a1"))
+	require.Eventually(t, func() bool {
+		st, _ := m.Queue().Status("ts")
+		return len(st.Resource.Dirty) == 1 && st.Resource.Dirty[0].Failed
+	}, 3*time.Second, 5*time.Millisecond)
+
+	assert.Equal(t, 1, m.Clean("ts"), "the failed slot starts again")
+	assert.Equal(t, 0, m.Clean("ts"), "a second Clean while it runs starts nothing")
+	assert.Equal(t, 0, m.Clean(""), "so does one for every resource")
+	close(release)
+	require.Eventually(t, func() bool {
+		st, _ := m.Queue().Status("ts")
+		return len(st.Resource.Dirty) == 0
+	}, 3*time.Second, 5*time.Millisecond)
+	mu.Lock()
+	assert.Equal(t, 2, runs, "one failed run and exactly one retry")
+	mu.Unlock()
 }

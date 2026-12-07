@@ -67,9 +67,17 @@ func (m *Manager) startCleanup(j resourcequeue.CleanupJob) {
 	}()
 }
 
-// Clean runs the cleanup of every dirty slot of a resource again (after a failure, or after a restart in the middle of one) and answers how many it started.
+// Clean runs the cleanup again of the slots of a resource whose cleanup FAILED, and answers how many it started. A cleanup that is running is left alone.
 func (m *Manager) Clean(key string) int {
-	jobs := m.q.Cleanups(key)
+	return m.start(m.q.RetryCleanups(key))
+}
+
+// cleanAll runs every dirty slot's cleanup: at the start, when none can be running (a restart in the middle of one).
+func (m *Manager) cleanAll() int {
+	return m.start(m.q.Cleanups(""))
+}
+
+func (m *Manager) start(jobs []resourcequeue.CleanupJob) int {
 	for _, j := range jobs {
 		m.startCleanup(j)
 	}
