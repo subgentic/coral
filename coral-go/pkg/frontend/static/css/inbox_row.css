@@ -414,5 +414,7 @@
     :root[data-row-size=compact] .ir-modes:not(.ir-narrow, .ir-list-modes) .ir-row.ir-mode-row { padding-inline-start: 12px; } /* Goals and Artifacts keep one column grid at every depth (their approved Compact mock); #24426's indent is for the adapter lists such as Needs you (task #24443) */
 }
 
-/* Inbox task stages are already named by the status chip (#24906). Keep the grid track so titles and checkboxes stay aligned. */
-#group-table-view[data-group^="hub-inbox:"] .ir-row[data-ir-kind="task"] .ir-kind-task, #inbox-page .ir-row[data-ir-kind="task"] .ir-kind-task { display: none; }
+/* Inbox task identity stays the same at every stage; the status chip names the stage (#24906). */
+.ir-task-symbol { display: none; }
+:is(#group-table-view[data-group^="hub-inbox:"], #inbox-page) .ir-kind-task .ir-ring { display: none; }
+:is(#group-table-view[data-group^="hub-inbox:"], #inbox-page) .ir-kind-task .ir-task-symbol { display: inline-flex; }
