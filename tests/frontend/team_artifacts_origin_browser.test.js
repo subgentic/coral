@@ -95,7 +95,7 @@ const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
         const shRow = await ev(`${rowOf('Test report.txt')}.querySelector('.team-artifact-badge').textContent`);
         assert.equal(shRow, 'Sent to homelab/qa');
         const sh = await sheetOf('Test report.txt');
-        assert.ok(sh.actions.includes('Open') && sh.actions.includes('Download'), 'it opens: ' + sh.actions);
+        assert.ok(sh.actions.includes('Open') && sh.actions.includes('Share'), 'it opens: ' + sh.actions);
         const shText = sh.facts.join('|');
         assert.doesNotMatch(shText, /Producer/); assert.match(shText, /SPAN:Sent to: homelab\/qa/); assert.match(shText, /SPAN:Sent by: Orchestrator/);
         assert.equal(await ev(`${rowOf('Their logs.txt')}.querySelector('.team-artifact-badge').textContent`), 'From homelab (ab12cd34)');
