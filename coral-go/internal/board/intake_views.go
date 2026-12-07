@@ -2,7 +2,9 @@ package board
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"net/url"
 	"strings"
 )
@@ -79,6 +81,7 @@ type AskDetail struct {
 	CallbackTries int           `json:"callback_attempts"`
 	CallbackNext  string        `json:"callback_next_at,omitempty"`
 	CallbackError string        `json:"callback_error,omitempty"`
+	PostedWith    string        `json:"posted_with,omitempty"`
 }
 
 // askLabels reads the labels kept as JSON; a row from before has none.
@@ -158,6 +161,20 @@ func (s *Store) AskSummaries(ctx context.Context, limit int) ([]AskSummary, erro
 	return out, nil
 }
 
+// AskForGoal is the ask that started a team's goal, nil when no ask did (the goal page's "From the ask" line, task #24794).
+func (s *Store) AskForGoal(ctx context.Context, boardID string, goalID int64) (*AskSummary, error) {
+	var in Intake
+	err := s.reader().GetContext(ctx, &in, `SELECT `+intakeCols+` FROM board_intakes WHERE board_id = ? AND goal_id = ? AND state = ? ORDER BY created_at DESC LIMIT 1`, boardID, goalID, IntakeStarted)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	a, _ := s.askSummary(ctx, in)
+	return &a, nil
+}
+
 // AskDetailOf is the record of one ask, nil when there is none.
 func (s *Store) AskDetailOf(ctx context.Context, id string) (*AskDetail, error) {
 	in, err := s.GetIntake(ctx, id)
@@ -165,7 +182,7 @@ func (s *Store) AskDetailOf(ctx context.Context, id string) (*AskDetail, error) 
 		return nil, err
 	}
 	sum, g := s.askSummary(ctx, *in)
-	d := &AskDetail{AskSummary: sum, PlaybookFile: in.PlaybookFile, Tasks: []AskTask{}, RuleWarnings: []RuleWarning{}, CallbackTries: in.CallbackAttempts, CallbackNext: in.CallbackNextAt,
+	d := &AskDetail{AskSummary: sum, PlaybookFile: in.PlaybookFile, PostedWith: in.PostedWith, Tasks: []AskTask{}, RuleWarnings: []RuleWarning{}, CallbackTries: in.CallbackAttempts, CallbackNext: in.CallbackNextAt,
 		CallbackError: in.CallbackError, CallbackTo: CallbackShown(in.CallbackURL)}
 	if in.Rules != "" {
 		_ = json.Unmarshal([]byte(in.Rules), &d.Rules)

@@ -7,6 +7,11 @@ import { openWithQuestionReturn } from './suspend_native_dialog.js';
 import { state } from './state.js';
 export function openCoralSubject(ref, server, opener) {
     return openWithQuestionReturn(opener, async returnToQuestion => {
+        if (ref.kind === 'ask') { // an ask is this computer's own (task #24794): its page is never opened on another computer
+            if (normServer(server) !== normServer('local')) throw new Error('An ask opens on the computer it came to.');
+            const nav = await importOnce('./nav.js');
+            return nav.go({ view: 'automations', folder: 'asks', id: ref.id });
+        }
         if (ref.kind === 'goal') {
             const nav = await importOnce('./nav.js');
             return nav.go({ view: 'inbox-goals', sub: 'goals', id: boardTeamKey(server, ref.team), item: Number(ref.id) });

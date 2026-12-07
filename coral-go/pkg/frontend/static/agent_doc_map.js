@@ -16,6 +16,7 @@ export const DOC_POINTERS = {
     artifact: { topic: 'artifacts', section: 'Read an artifact someone else shared' },
     agent: { topic: 'sessions', section: 'Session Lifecycle' },
     jobs: { topic: 'scheduled-jobs', section: 'Create a scheduled job' },
+    playbooks: { topic: 'playbooks', section: 'Posting an ask' }, // Automations > Asks (task #24794)
     hub: { topic: 'hub', section: 'Registry (hub only)' },
     resources: { topic: 'resource-queue', section: 'For an agent' },
     merge_queue: { topic: 'merge-queue', section: 'For an agent that makes a change' },

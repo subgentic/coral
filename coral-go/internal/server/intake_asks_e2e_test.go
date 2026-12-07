@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -119,6 +120,8 @@ func TestAnAsksPageShowsItsRecordAndNeverItsSecretOrCallbackQuery(t *testing.T) 
 	assert.Equal(t, "running", ask["status"])
 	assert.Equal(t, "hooks.example/coral", ask["callback_to"], "the host and path, never the query")
 	assert.Equal(t, "same", page["playbook_now"])
+	assert.Equal(t, "api_key", ask["posted_with"], "the page says it came with the API key")
+	assert.Equal(t, "coding-team", page["team_template"])
 	assert.NotEmpty(t, page["team"])
 	raw, _ := json.Marshal(page)
 	assert.NotContains(t, string(raw), secret, "the secret is told once, in the reply that started the team")
@@ -132,6 +135,19 @@ func TestAnAsksPageShowsItsRecordAndNeverItsSecretOrCallbackQuery(t *testing.T) 
 	require.NoError(t, os.WriteFile(pb, append(b, []byte("# edited\n")...), 0o600))
 	_, page = e.call(t, "GET", "/api/intakes/"+id, "", e.withKey)
 	assert.Equal(t, "changed", page["playbook_now"])
+
+	// The goal page asks which ask started its goal.
+	board, _ := ask["board_id"].(string)
+	goal, _ := ask["goal_id"].(float64)
+	code, out = e.call(t, "GET", fmt.Sprintf("/api/intakes?board=%s&goal=%d", board, int(goal)), "", e.withKey)
+	require.Equal(t, http.StatusOK, code, out)
+	require.Len(t, asksOf(t, out), 1)
+	assert.Equal(t, id, asksOf(t, out)[0]["id"])
+	code, out = e.call(t, "GET", fmt.Sprintf("/api/intakes?board=%s&goal=%d", board, int(goal)+1), "", e.withKey)
+	require.Equal(t, http.StatusOK, code, out)
+	assert.Empty(t, asksOf(t, out), "a goal no ask started has no line")
+	code, _ = e.call(t, "GET", "/api/intakes?board="+board, "", e.withKey)
+	assert.Equal(t, http.StatusBadRequest, code)
 
 	code, _ = e.call(t, "GET", "/api/intakes/in-nope", "", e.withKey)
 	assert.Equal(t, http.StatusNotFound, code)
