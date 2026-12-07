@@ -20,7 +20,7 @@ import { updateSectionVisibility } from './sidebar.js';
 import { isStaleSession, serversShown, serverGroupHeaderHtml } from './server_status.js';
 import { syncMobileAgentList } from './mobile.js';
 import { refreshTeamAvailabilityIfChanged } from './team_availability.js';
-import { liveListRendered } from './ready.js';
+import { liveListRendered, markReady } from './ready.js';
 import { morphHtml } from './dom_morph.js';
 import { pinnedFolders } from './pinned_folders.js';
 import { LOCAL_SERVER } from './server_base.js';
@@ -315,7 +315,7 @@ function _renderLiveSessions(sessions) {
     sessions = sessions.filter(s => !s.archived);
 
     _renderSidebarRail(sessions);
-    const SG = loadedModule('./status_groups.js') || (importOnce('./status_groups.js').then(redrawLiveList), 0); // the list by status (#21466), the default, and its Team | Status switch: asked for with the first draw, empty or not (small, and not at start)
+    const SG = loadedModule('./status_groups.js') || (importOnce('./status_groups.js').then(redrawLiveList, () => markReady('liveList')), 0); // the list by status (#21466), the default, and its Team | Status switch: asked for with the first draw, empty or not (small, and not at start)
 
     const list = liveListEl();
     // Re-render replaces every row: remember which row had keyboard focus.
