@@ -298,8 +298,8 @@
 @media (min-width: 768px) and (min-height: 501px), (min-width: 768px) and (pointer: fine), (min-width: 951px) {
     .ir-row:not(.ir-mode-phone) .ir-title > .chip.ir-title-new { display: inline-flex; }
     .ir-row:not(.ir-mode-phone) .ir-status > .chip.ir-new { position: absolute; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* Normal: New sits right after the title text, not at the far right by the status (the Operator, task #24562) */
-    :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row .ir-title > .chip.ir-title-new { display: none; }
-    :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row .ir-status > .chip.ir-new { position: static; overflow: visible; clip-path: none; } /* Compact keeps New in its own column (task #24523) */
+    :is(:root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row, .ir-modes .ir-row.ir-mode-row.ir-force-compact) .ir-title > .chip.ir-title-new { display: none; }
+    :is(:root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row, .ir-modes .ir-row.ir-mode-row.ir-force-compact) .ir-status > .chip.ir-new { position: static; overflow: visible; clip-path: none; } /* Compact keeps New in its own column (task #24523) */
 }
 .ir-new::before { content: ''; display: inline-block; flex: none; width: 6px; height: 6px; margin-inline-end: 5px; border-radius: 50%; background: currentColor; }
 
@@ -338,38 +338,38 @@
 }
 @media (min-width: 768px) and (min-height: 501px), (min-width: 768px) and (pointer: fine), (min-width: 951px) {
     :root[data-row-size=compact] .ir-modes.ir-has-select:not(.ir-narrow) { --ir-sel-cw: 16px; }
-    :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row,
+    :is(:root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row, .ir-modes .ir-row.ir-mode-row.ir-force-compact),
     :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-mode-head { display: grid; grid-template-columns: var(--ir-mode-template); column-gap: 12px; align-items: center; padding: 0 12px; }
     :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-mode-head { min-height: 30px; }
     :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-mode-head:not(:has([data-col=sel])) [data-col=name] { grid-column: 1 / 4; }
     :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-mode-head :is([data-col=fold], [data-col=star]) .ir-head-text { display: none; }
-    :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row { min-height: max(38px, 2rem, var(--ir-btn), calc(var(--ir-lh) + 12px)); grid-template-rows: auto; padding-inline-start: calc(12px + var(--ir-depth, 0) * var(--ir-step)); }
-    :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row > :is(.ir-main, .ir-side),
-    :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row .ir-title,
-    :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row .ir-cols,
-    :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row .ir-mode-details { display: contents; }
-    :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row > .ir-sel { grid-column: 1; grid-row: 1; align-self: center; }
-    :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row > .ir-kind { grid-column: 2; grid-row: 1; align-self: center; }
-    :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row :is(.ir-context, .ir-quote-line, .ir-body, .ir-own, .ir-choices, .ir-title-meta),
-    :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row > .ir-rail { display: none; }
-    :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row .ir-mode-field,
+    :is(:root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row, .ir-modes .ir-row.ir-mode-row.ir-force-compact) { min-height: max(38px, 2rem, var(--ir-btn), calc(var(--ir-lh) + 12px)); grid-template-rows: auto; padding-inline-start: calc(12px + var(--ir-depth, 0) * var(--ir-step)); }
+    :is(:root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row, .ir-modes .ir-row.ir-mode-row.ir-force-compact) > :is(.ir-main, .ir-side),
+    :is(:root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row, .ir-modes .ir-row.ir-mode-row.ir-force-compact) .ir-title,
+    :is(:root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row, .ir-modes .ir-row.ir-mode-row.ir-force-compact) .ir-cols,
+    :is(:root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row, .ir-modes .ir-row.ir-mode-row.ir-force-compact) .ir-mode-details { display: contents; }
+    :is(:root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row, .ir-modes .ir-row.ir-mode-row.ir-force-compact) > .ir-sel { grid-column: 1; grid-row: 1; align-self: center; }
+    :is(:root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row, .ir-modes .ir-row.ir-mode-row.ir-force-compact) > .ir-kind { grid-column: 2; grid-row: 1; align-self: center; }
+    :is(:root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row, .ir-modes .ir-row.ir-mode-row.ir-force-compact) :is(.ir-context, .ir-quote-line, .ir-body, .ir-own, .ir-choices, .ir-title-meta),
+    :is(:root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row, .ir-modes .ir-row.ir-mode-row.ir-force-compact) > .ir-rail { display: none; }
+    :is(:root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row, .ir-modes .ir-row.ir-mode-row.ir-force-compact) .ir-mode-field,
     :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-mode-head .ir-mode-field { display: inline-flex; grid-column: var(--ir-mode-column); grid-row: 1; align-self: center; justify-self: start; margin: 0; min-height: 0; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row .ir-mode-field.ir-mode-omitted,
+    :is(:root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row, .ir-modes .ir-row.ir-mode-row.ir-force-compact) .ir-mode-field.ir-mode-omitted,
     :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-mode-head .ir-mode-field.ir-mode-omitted { display: none; }
-    :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row .ir-name { font-size: var(--fs-base); font-weight: var(--fw-strong); }
-    :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row .ir-status.ir-mode-newpair { display: grid; grid-template-columns: 44px minmax(0, 1fr); column-gap: 12px; justify-self: stretch; justify-content: start; } /* New in its own column, the status chip in the next (task #24523) */
-    :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row .ir-status.ir-mode-newpair > .chip { grid-column: 2; grid-row: 1; justify-self: start; }
-    :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row .ir-status.ir-mode-newpair > .chip.ir-new { grid-column: 1; }
-    :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row .ir-side > .ir-team.ir-team-inherited:not(.ir-mode-omitted) { display: inline-flex; }
-    :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row:is(:hover, :focus-within):has(.ir-actions > :not([hidden]), .ir-choices .btn:not([hidden])) .ir-time { visibility: hidden; } /* the row's button sits in the time's place while it shows, as on a touch screen: the time gives way instead of peeking out beside it (task #24523) */
-    :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row .ir-id { order: -1; }
-    :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row .ir-time,
+    :is(:root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row, .ir-modes .ir-row.ir-mode-row.ir-force-compact) .ir-name { font-size: var(--fs-base); font-weight: var(--fw-strong); }
+    :is(:root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row, .ir-modes .ir-row.ir-mode-row.ir-force-compact) .ir-status.ir-mode-newpair { display: grid; grid-template-columns: 44px minmax(0, 1fr); column-gap: 12px; justify-self: stretch; justify-content: start; } /* New in its own column, the status chip in the next (task #24523) */
+    :is(:root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row, .ir-modes .ir-row.ir-mode-row.ir-force-compact) .ir-status.ir-mode-newpair > .chip { grid-column: 2; grid-row: 1; justify-self: start; }
+    :is(:root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row, .ir-modes .ir-row.ir-mode-row.ir-force-compact) .ir-status.ir-mode-newpair > .chip.ir-new { grid-column: 1; }
+    :is(:root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row, .ir-modes .ir-row.ir-mode-row.ir-force-compact) .ir-side > .ir-team.ir-team-inherited:not(.ir-mode-omitted) { display: inline-flex; }
+    :is(:root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row, .ir-modes .ir-row.ir-mode-row.ir-force-compact):is(:hover, :focus-within):has(.ir-actions > :not([hidden]), .ir-choices .btn:not([hidden])) .ir-time { visibility: hidden; } /* the row's button sits in the time's place while it shows, as on a touch screen: the time gives way instead of peeking out beside it (task #24523) */
+    :is(:root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row, .ir-modes .ir-row.ir-mode-row.ir-force-compact) .ir-id { order: -1; }
+    :is(:root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row, .ir-modes .ir-row.ir-mode-row.ir-force-compact) .ir-time,
     :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-mode-head [data-col=updated] { justify-self: end; }
-    :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row .ir-mode-progress-words { display: none; }
-    :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row .ir-prog b { font-size: var(--fs-ledger-meta); }
-    :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row .ir-more { visibility: inherit; }
-    :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row .ir-actions { position: absolute; top: 50%; bottom: auto; align-self: start; right: 12px; transform: translateY(-50%); grid-row: 1; margin: 0; padding-left: 6px; background: var(--ir-surface); z-index: 2; }
-    :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row:is(:hover, :focus-within) .ir-actions { background: color-mix(in srgb, var(--text-primary) 6%, var(--ir-surface)); }
+    :is(:root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row, .ir-modes .ir-row.ir-mode-row.ir-force-compact) .ir-mode-progress-words { display: none; }
+    :is(:root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row, .ir-modes .ir-row.ir-mode-row.ir-force-compact) .ir-prog b { font-size: var(--fs-ledger-meta); }
+    :is(:root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row, .ir-modes .ir-row.ir-mode-row.ir-force-compact) .ir-more { visibility: inherit; }
+    :is(:root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row, .ir-modes .ir-row.ir-mode-row.ir-force-compact) .ir-actions { position: absolute; top: 50%; bottom: auto; align-self: start; right: 12px; transform: translateY(-50%); grid-row: 1; margin: 0; padding-left: 6px; background: var(--ir-surface); z-index: 2; }
+    :is(:root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row.ir-mode-row, .ir-modes .ir-row.ir-mode-row.ir-force-compact):is(:hover, :focus-within) .ir-actions { background: color-mix(in srgb, var(--text-primary) 6%, var(--ir-surface)); }
     :root[data-row-size=compact] .ir-modes.ir-has-select:not(.ir-narrow) .ir-row.ir-mode-row[data-ir-kind=goal]:has(> .ir-sel:empty) > .ir-sel { display: none; }
     :root[data-row-size=compact] .ir-modes.ir-has-select:not(.ir-narrow) .ir-row.ir-mode-row[data-ir-kind=goal]:has(> .ir-sel:empty) > .ir-kind { grid-column: 1; justify-self: start; }
     :root[data-row-size=compact] .ir-modes.ir-has-select:not(.ir-narrow) .ir-row.ir-mode-row[data-ir-kind=goal]:has(> .ir-sel:empty) .ir-title > .ir-mode-field:not(.ir-ver) { grid-column: 1 / 4; margin-inline-start: var(--ir-step); max-width: calc(100% - var(--ir-step)); }
@@ -416,3 +416,8 @@
 
 /* Inbox task stages are already named by the status chip (#24906). Keep the grid track so titles and checkboxes stay aligned. */
 #group-table-view[data-group^="hub-inbox:"] .ir-row[data-ir-kind="task"] .ir-kind-task, #inbox-page .ir-row[data-ir-kind="task"] .ir-kind-task { display: none; }
+
+/* The file name and question share the Compact name field. No row geometry override. */
+.ir-fileline { display: flex; align-items: baseline; gap: 8px; min-width: 0; overflow: hidden; }
+.ir-fileline > .ir-name { flex: 0 0 auto; max-width: 45%; }
+.ir-fileline > .ir-quote { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-ledger-meta); font-weight: var(--fw-regular); color: var(--text-secondary); }
