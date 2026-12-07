@@ -45,8 +45,10 @@ type Options struct {
 	OnGrant     func(resourcequeue.Entry) // told when a waiting agent gets its slot
 	AgeStep     time.Duration             // see resourcequeue.Config
 	MaxPerAgent int
-	Veto        func(member resourcequeue.Resource) bool // see resourcequeue.Config.Veto (#17586)
-	HistoryPath string                                   // the file that keeps the record of the queue's use (#13671; "": none). A file that cannot be opened loses the record only.
+	Tell        func(agent, text string)                                    // a failed cleanup: the holder's team is told (task #24838); nil: nobody
+	Cleanup     func(ctx context.Context, j resourcequeue.CleanupJob) error // nil: RunCleanup, the line on this computer; tests give their own
+	Veto        func(member resourcequeue.Resource) bool                    // see resourcequeue.Config.Veto (#17586)
+	HistoryPath string                                                      // the file that keeps the record of the queue's use (#13671; "": none). A file that cannot be opened loses the record only.
 }
 
 // Manager is the queue plus the board's ranking.
@@ -54,11 +56,16 @@ type Manager struct {
 	q    *resourcequeue.Queue
 	pri  Priorities
 	hist *History
+	// tell and runner are the cleanup's (task #24838): who hears of a failure and how a line is run.
+	tell   func(agent, text string)
+	runner func(ctx context.Context, j resourcequeue.CleanupJob) error
 }
 
 // Open makes the Manager, loading the state file when there is one. A file that cannot be read is an error, never an empty queue: an agent holding the Mac would be forgotten.
 func Open(o Options) (*Manager, error) {
 	cfg := resourcequeue.Config{Now: o.Now, Alive: o.Alive, PidAlive: pidAliveOr(o.PidAlive), OnGrant: o.OnGrant, AgeStep: o.AgeStep, MaxPerAgent: o.MaxPerAgent, WaitStale: resourcequeue.WaitStale, Veto: o.Veto}
+	m := &Manager{pri: o.Priorities, tell: o.Tell, runner: o.Cleanup}
+	cfg.OnCleanup = m.startCleanup
 	var hist *History
 	if o.HistoryPath != "" {
 		if h, err := OpenHistory(o.HistoryPath); err != nil {
@@ -76,7 +83,9 @@ func Open(o Options) (*Manager, error) {
 		hist.Close()
 		return nil, err
 	}
-	return &Manager{q: q, pri: o.Priorities, hist: hist}, nil
+	m.q, m.hist = q, hist
+	m.Clean("") // a restart in the middle of a cleanup: the slot was closed, so the line runs again
+	return m, nil
 }
 
 // Queue is the underlying queue, for the calls this package does not wrap.

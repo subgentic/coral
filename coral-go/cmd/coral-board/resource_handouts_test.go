@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os/exec"
 	"strings"
 	"testing"
 
@@ -57,4 +58,73 @@ func TestAGrantSaysWhatWasHandedAndARunGetsItInItsEnvironment(t *testing.T) {
 	if strings.Contains(out, "Handed to you") {
 		t.Fatalf("a resource without handouts says nothing about them: %q", out)
 	}
+}
+
+// Security's point on slice 3: frontier is a Windows box. A run is never sent there (refuseRunOnByHand), and where a run is sent the export text is read by the serving side's `sh -c` (heavy.Config.Shell,
+// /bin/sh, Git for Windows' sh on Windows), never by cmd. So the POSIX form is the right one; this runs it through a real sh to show the values arrive.
+func TestTheExportPrefixIsReadByAPosixShell(t *testing.T) {
+	sh, err := exec.LookPath("sh")
+	if err != nil {
+		t.Skip("no sh on this machine")
+	}
+	out, err := exec.Command(sh, "-c", handoutExports(map[string]string{"CORAL_HANDOUT_PORT_FROM": "8450", "CORAL_HANDOUT_FOLDER": "/tmp/ts-1"})+`echo "$CORAL_HANDOUT_PORT_FROM $CORAL_HANDOUT_FOLDER"`).Output()
+	if err != nil || string(out) != "8450 /tmp/ts-1\n" {
+		t.Fatalf("got %q, %v", out, err)
+	}
+	if handoutExports(nil) != "" {
+		t.Fatal("no handouts: the command is unchanged")
+	}
+}
+
+// Task #24838 (slice 4): the cleanup line on the command line.
+func TestDefineSendsTheCleanupLine(t *testing.T) {
+	s := &resStub{}
+	runResource(t, s, "define", "ts", "--slots", "2", "--description", "d", "--cleanup", "rm -rf {folder}")
+	for i, r := range s.reqs {
+		if r == "PUT /api/resources/ts" {
+			if s.bodies[i]["cleanup"] != "rm -rf {folder}" {
+				t.Fatalf("body: %v", s.bodies[i])
+			}
+			return
+		}
+	}
+	t.Fatalf("no define request: %v", s.reqs)
+}
+
+func TestStatusSaysWhichSlotsAreClosedAndWhatRunsOnTheWayBack(t *testing.T) {
+	s := &resStub{how: `{"name":"ts","slots":2,"has_cleanup":true,"has_prelude":true,"has_cleanup_proposal":true,"dirty":[{"slot":1,"failed":true,"why":"Permission denied"},{"slot":2}],"holders":[],"queue":[]}`}
+	out, _ := runResource(t, s, "status", "ts")
+	for _, want := range []string{"cleanup: Coral runs the Operator's line", "setup: the Operator set one", "waits for the Operator's approval", "slot 1 is CLOSED: its cleanup failed (Permission denied)", "resource clean ts", "slot 2 is being cleaned"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("missing %q in:\n%s", want, out)
+		}
+	}
+}
+
+func TestApproveCleanupSendsExactlyTheTextItShowed(t *testing.T) {
+	s := &resStub{how: `{"name":"ts","slots":1,"cleanup_proposed":"rm -rf {folder}","holders":[],"queue":[]}`}
+	out, _ := runResource(t, s, "approve-cleanup", "ts")
+	if !strings.Contains(out, "Approving this exact line for ts: rm -rf {folder}") {
+		t.Fatalf("it did not show the text first: %q", out)
+	}
+	for i, r := range s.reqs {
+		if r == "POST /api/resources/ts/cleanup/approve" {
+			if s.bodies[i]["text"] != "rm -rf {folder}" {
+				t.Fatalf("body: %v", s.bodies[i])
+			}
+			return
+		}
+	}
+	t.Fatalf("no approve request: %v", s.reqs)
+}
+
+func TestCleanAsksTheServerToRunTheClosedSlotsAgain(t *testing.T) {
+	s := &resStub{}
+	runResource(t, s, "clean", "ts")
+	for _, r := range s.reqs {
+		if r == "POST /api/resources/ts/clean" {
+			return
+		}
+	}
+	t.Fatalf("no clean request: %v", s.reqs)
 }

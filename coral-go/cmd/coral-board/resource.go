@@ -45,6 +45,8 @@ The queue is cooperation, not isolation: it tells the team who is using a machin
   resource setup <box>... [--pool NAME] [--dry-run]
                                                   The Operator or an Orchestrator: read each computer over ssh (or "here"), run a tiny check test on it, and define its resource with slots, facts and a description (run it again to update)
   resource remove <name>                          The Operator or an Orchestrator
+  resource clean <name>                           Run the cleanup again for slots still closed after a failed one
+  resource approve-cleanup <name>                 The Operator, at this computer: approve the cleanup text an Orchestrator proposed (shown first); deny-cleanup drops it
   resource move <entry-id> first|up|down          The Operator or an Orchestrator: reorder the line
   resource kick <entry-id>                        The Operator or an Orchestrator: drop a holder or a waiting entry
   resource spread [--since 4h] [--json]            Where the test commands ran, waits over 5 minutes while a capable box was free, and fallbacks after a setup fault
@@ -94,6 +96,8 @@ func cmdResource() {
 		resourceSetup(rest)
 	case "remove":
 		resourceRemove(rest)
+	case "clean", "approve-cleanup", "deny-cleanup":
+		resourceCleanup(sub, rest)
 	case "move":
 		resourceMove(rest)
 	case "kick":
@@ -150,9 +154,17 @@ type resView struct {
 	Needs       []string                `json:"needs"`
 	Match       []string                `json:"match"`
 	Handouts    []resourcequeue.Handout `json:"handouts"` // task #24837: what each slot hands its holder
-	Stats       *resStats               `json:"stats"`
-	Holders     []resEntry              `json:"holders"`
-	Queue       []resEntry              `json:"queue"`
+	// Task #24838: the setup line (the prelude) and the cleanup line are shell text, so only the Operator at this computer reads them back; the others see that they exist. Dirty are the closed slots.
+	Prelude         string     `json:"prelude"`
+	HasPrelude      bool       `json:"has_prelude"`
+	Cleanup         string     `json:"cleanup"`
+	CleanupProposed string     `json:"cleanup_proposed"`
+	HasCleanup      bool       `json:"has_cleanup"`
+	HasProposal     bool       `json:"has_cleanup_proposal"`
+	Dirty           []resDirty `json:"dirty"`
+	Stats           *resStats  `json:"stats"`
+	Holders         []resEntry `json:"holders"`
+	Queue           []resEntry `json:"queue"`
 }
 
 type resStats struct {
@@ -194,6 +206,7 @@ func howTo(v resView, maxLines int) {
 	for _, h := range v.Handouts {
 		fmt.Println("  hands out " + plainText(handoutDefWords(h)))
 	}
+	printSetupCleanup(v)
 	if v.Stats != nil {
 		fmt.Println("  machine now: " + v.Stats.words())
 	}
@@ -279,6 +292,7 @@ func printResource(v resView, me string) {
 			fmt.Println("          handed " + plainText(resourcequeue.HandoutWords(h.Handouts)))
 		}
 	}
+	printSetupCleanup(v)
 	for _, q := range v.Queue {
 		mine := ""
 		if strings.EqualFold(q.Agent, me) {
@@ -712,6 +726,7 @@ func resourceDefine(rest []string) {
 	allow := fs.String("allow", "", "comma-separated agents that may claim it (default: everyone)")
 	desc := fs.String("description", "", "what it runs, how to reach it (such as ssh epoch) and its rules: a few lines of plain text; required for a new resource")
 	weight := fs.Int("weight", 0, "its share when a pool spreads work: the cores lent to tests (default 1)")
+	cleanup := fs.String("cleanup", "", `a line that runs when a slot goes back, {name} filled from the handouts ("rm -rf {folder}"), at most 1024 bytes, 60 s; the Operator's runs at once, an Orchestrator's waits for the Operator's approval; "none" clears it`)
 	prelude := fs.String("prelude", "", `the Operator only, at this computer: shell text this box's runs start with (a PATH, an env file), at most 1024 bytes; "none" clears it`)
 	var facts, needs listFlag
 	fs.Var(&facts, "facts", `what the box can run, name=value (repeat for more): os=linux, go=1.26, cores=16`)
@@ -788,6 +803,9 @@ func resourceDefine(rest []string) {
 	}
 	if *prelude != "" {
 		body["prelude"] = *prelude
+	}
+	if *cleanup != "" {
+		body["cleanup"] = *cleanup
 	}
 	data, status, err := resourceCall("PUT", "/"+name, body)
 	if err != nil || status != http.StatusOK {

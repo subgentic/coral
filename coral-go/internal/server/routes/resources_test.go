@@ -31,12 +31,19 @@ type resRig struct {
 	h   *ResourcesHandler
 }
 
-func newResRig(t *testing.T) *resRig {
+func newResRig(t *testing.T) *resRig { return newResRigWith(t, nil) }
+
+// newResRigWith is newResRig with a change to the Manager's options (a test's own cleanup runner, task #24838).
+func newResRigWith(t *testing.T, change func(*resources.Options)) *resRig {
 	t.Helper()
 	bs, err := board.NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
 	require.NoError(t, err)
 	t.Cleanup(func() { bs.Close() })
-	mgr, err := resources.Open(resources.Options{Priorities: resources.BoardPriorities{Store: bs}, AgeStep: -1, HistoryPath: filepath.Join(t.TempDir(), "history.db")})
+	opts := resources.Options{Priorities: resources.BoardPriorities{Store: bs}, AgeStep: -1, HistoryPath: filepath.Join(t.TempDir(), "history.db")}
+	if change != nil {
+		change(&opts)
+	}
+	mgr, err := resources.Open(opts)
 	require.NoError(t, err)
 	t.Cleanup(mgr.Close)                                                                                                                   // the history's writer goroutine
 	h := &ResourcesHandler{M: mgr, Board: bs, Stats: &resources.StatsBoard{Run: func(_ context.Context, alias, _ string) (string, error) { // no ssh in a test: a box that answers (#17560)
@@ -52,6 +59,9 @@ func newResRig(t *testing.T) *resRig {
 	r.Post("/api/resources/{name}/claim", h.Claim)
 	r.Post("/api/resources/{name}/release", h.Release)
 	r.Post("/api/resources/{name}/renew", h.Renew)
+	r.Post("/api/resources/{name}/cleanup/approve", h.ApproveCleanup)
+	r.Post("/api/resources/{name}/cleanup/deny", h.DenyCleanup)
+	r.Post("/api/resources/{name}/clean", h.Clean)
 	r.Post("/api/resources/{name}/unhealthy", h.Unhealthy)
 	r.Post("/api/resources/{name}/prelude", h.Prelude)
 	r.Put("/api/resources/{name}", h.Define)
