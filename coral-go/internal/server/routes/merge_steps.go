@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"github.com/subgentic/coral/internal/landedcommits"
 	"log/slog"
 	"net/http"
 	"sort"
@@ -96,6 +97,9 @@ func placeWaiting(row *mergesRow, stages []board.MergeStage, holds map[int64]boa
 	switch {
 	case row.SentBack != nil:
 		row.Waiting = &mergesWaiting{Kind: "author", Text: "Its author", Detail: row.SentBack.Reason}
+		return
+	case row.Stage == "unknown" && row.Checking:
+		row.Waiting = &mergesWaiting{Kind: "unknown", Text: landedcommits.CheckingText, Detail: "Git is still reading the repository for it; it will be placed on the next refresh"}
 		return
 	case row.Stage == "unknown":
 		row.Waiting = &mergesWaiting{Kind: "unknown", Text: "Git could not place it"}
