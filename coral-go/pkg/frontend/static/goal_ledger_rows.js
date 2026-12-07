@@ -53,7 +53,14 @@ export function subjectModels(files, questions, { team, stateOf, openFile, openQ
 }
 
 /** The old hooks the Goals suites and the page's other code select on, kept on the shared row's nodes: the name, the quote, the status pill, the task id on the name. */
-function hooks(row, taskId) {
+function hooks(row, taskId, compact = false) {
+    if (compact && ['task', 'item'].includes(row.dataset.irKind)) {
+        row.classList.add('gl-compact-child');
+        const quote = row.querySelector('.ir-quote');
+        if (quote) { quote.title = quote.textContent; row.querySelector('.ir-title')?.append(quote); }
+        const details = row.querySelector('.ir-mode-details');
+        if (details?.textContent.trim()) row.title = details.textContent.trim();
+    }
     const name = row.querySelector('.ir-name'); name?.classList.add('gl-name'); if (taskId != null && name) name.dataset.taskId = String(taskId);
     row.querySelector('.ir-quote')?.classList.add('gl-preview'); row.querySelector('.ir-status .chip')?.classList.add('gl-tag');
     if (taskId != null) row.querySelector('.ir-status .chip')?.classList.add('goal-ledger-task-state');
@@ -61,15 +68,15 @@ function hooks(row, taskId) {
 }
 
 /** Nodes for a goal's tasks (depth 1) each followed by its files and questions (depth 2). opts: { team, goalTitle, files, questions, ...subject options }. */
-export function taskRows(tasks, { team, goalTitle, files, questions, held = false, modes, ...opts }) {
+export function taskRows(tasks, { team, goalTitle, files, questions, held = false, modes, compact = false, ...opts }) {
     const nodes = [];
     for (const t of [...tasks].sort((a, b) => Number(taskDone(a)) - Number(taskDone(b)))) {
-        nodes.push(hooks(rowOf(taskModel(t, { team, goalTitle, held }), { modes }).row, t.id));
+        nodes.push(hooks(rowOf(taskModel(t, { team, goalTitle, held }), { modes }).row, t.id, compact));
         const mine = a => Number(a.task_id) === Number(t.id);
-        for (const m of subjectModels(files.filter(mine), questions.filter(mine), { team, ...opts })) nodes.push(hooks(rowOf(m, { modes }).row));
+        for (const m of subjectModels(files.filter(mine), questions.filter(mine), { team, ...opts })) nodes.push(hooks(rowOf(m, { modes }).row, undefined, compact));
     }
     return nodes;
 }
 
 /** Nodes for the files and questions that belong to the goal itself, not to a task (depth 1). */
-export const subjectRows = (files, questions, opts) => subjectModels(files, questions, { ...opts, depth: 1 }).map(m => hooks(rowOf(m, { modes: opts.modes }).row));
+export const subjectRows = (files, questions, opts) => subjectModels(files, questions, { ...opts, depth: 1 }).map(m => hooks(rowOf(m, { modes: opts.modes }).row, undefined, opts.compact));
