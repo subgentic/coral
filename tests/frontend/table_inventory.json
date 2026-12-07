@@ -50,6 +50,12 @@
    "covered_by": "artifacts (live Inbox)"
   },
   {
+   "file": "automation_asks.js",
+   "calls": 2,
+   "surface": "Automations: Asks list, an ask's tasks",
+   "covered_by": "automations"
+  },
+  {
    "file": "automations.js",
    "calls": 4,
    "surface": "Automations: jobs, workflows, runs, steps",

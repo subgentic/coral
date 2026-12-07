@@ -173,8 +173,19 @@ func (h *IntakeHandler) Post(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	pbs, problems := h.loadPlaybooks(ctx)
 	pb := playbook.First(pbs, ask)
+	who := intakeCreatedFor + ":" + ask.Source
+	postedWith := "api_key" // the ask's page says how it came (task #24794)
+	if humanInputCaller(r) {
+		postedWith = "dashboard"
+	}
 	if pb == nil {
 		resp := map[string]any{"ok": false, "code": "no_playbook", "error": "no playbook takes this ask; nothing was started"}
+		// Kept, so Automations > Asks lists it under No playbook (task #24794): no team, no goal, no secret; the reply says nothing more than before, plus the row's id.
+		if row, err := h.bs.RecordNoPlaybookIntake(ctx, board.Intake{Source: ask.Source, ExtID: ask.ID, Title: ask.Title, Link: ask.Link, Labels: labelsJSON(ask.Labels), PostedWith: postedWith, CreatedBy: who}); err != nil {
+			slog.Warn("[intake] the ask no playbook took was not recorded", "error", err)
+		} else if row != nil && row.State == board.IntakeNoPlaybook {
+			resp["intake_id"] = row.ID
+		}
 		if len(problems) > 0 {
 			resp["playbook_problems"] = problemsFor(r, problems)
 			resp["error"] = "no playbook takes this ask; nothing was started (some playbook files could not be read: see playbook_problems)"
@@ -183,8 +194,7 @@ func (h *IntakeHandler) Post(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	who := intakeCreatedFor + ":" + ask.Source
-	row, err := h.bs.ReserveIntake(ctx, board.Intake{Source: ask.Source, ExtID: ask.ID, Title: ask.Title, Playbook: pb.Name, PlaybookHash: pb.Hash, PlaybookFile: playbookLabel(pb), Rules: rulesJSON(pb), CallbackURL: callback, CreatedBy: who})
+	row, err := h.bs.ReserveIntake(ctx, board.Intake{Source: ask.Source, ExtID: ask.ID, Title: ask.Title, Link: ask.Link, Labels: labelsJSON(ask.Labels), Playbook: pb.Name, PlaybookHash: pb.Hash, PlaybookFile: playbookLabel(pb), Rules: rulesJSON(pb), CallbackURL: callback, PostedWith: postedWith, CreatedBy: who})
 	if errors.Is(err, board.ErrIntakeExists) {
 		if row.State != board.IntakeStarted {
 			intakeRefuse(w, http.StatusConflict, "in_progress", "this ask is still being started; post again in a moment to read its team and goal")
@@ -260,6 +270,18 @@ func playbookLabel(pb *playbook.Playbook) string {
 		return playbook.SubDir + "/" + pb.Name + ".yaml"
 	}
 	return "Coral playbooks folder: " + pb.Name + ".yaml"
+}
+
+// labelsJSON keeps the ask's labels (already cleaned and counted by cleanIntake) as a JSON array; none is "".
+func labelsJSON(labels []string) string {
+	if len(labels) == 0 {
+		return ""
+	}
+	b, err := json.Marshal(labels)
+	if err != nil {
+		return ""
+	}
+	return string(b)
 }
 
 func rulesJSON(pb *playbook.Playbook) string {

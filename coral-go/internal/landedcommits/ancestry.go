@@ -206,6 +206,11 @@ func (a *Ancestry) landedAs(ctx context.Context, root, ref, sha string) (state, 
 // BranchRef is the ref to compare against for branch: the local branch, or origin's when it is further along.
 func BranchRef(ctx context.Context, root, branch string) string { return branchRef(ctx, root, branch) }
 
+// BranchExists is whether the repository has branch, locally or as origin's.
+func BranchExists(ctx context.Context, root, branch string) bool {
+	return refExists(ctx, root, "refs/heads/"+branch) || refExists(ctx, root, "refs/remotes/origin/"+branch)
+}
+
 // ReleaseOf is the first production release tag (vX.Y.Z, in version order) that contains sha, "" when none does.
 func (a *Ancestry) ReleaseOf(ctx context.Context, root, sha string) (string, error) {
 	v, err := a.releaseOf(ctx, root, sha)
@@ -247,6 +252,83 @@ func (a *Ancestry) releaseOf(ctx context.Context, root, sha string) (string, err
 	}
 	a.put(&a.rel, key, ancEntry{version: version})
 	return version, nil
+}
+
+// TagOf is the first tag matching the glob pattern (such as v*, in version order) that contains sha, "" when none does. It is the in_tag check of a Deploys stage; ReleaseOf is the same question for production
+// release tags only. The pattern is a tag glob the stage list already validated; one starting with a dash is refused here as well.
+func (a *Ancestry) TagOf(ctx context.Context, root, sha, pattern string) (string, error) {
+	if !shaRe.MatchString(sha) {
+		return "", errors.New("no commit was named for this task")
+	}
+	if pattern == "" || strings.HasPrefix(pattern, "-") {
+		return "", errors.New("the tag pattern is not usable")
+	}
+	sha = strings.ToLower(sha)
+	key := root + "\x00" + sha + "\x00" + pattern
+	if e, ok := a.get(a.rel, key, ReleaseTTL, e0(a, key)); ok {
+		return e.version, e.err
+	}
+	if ctx.Err() != nil {
+		if e, ok := a.lastGood(a.rel, key); ok {
+			return e.version, nil
+		}
+		return "", errors.New("the repository could not be read in time; try again")
+	}
+	out, err := gitutil.Command(ctx, root, "tag", "--list", pattern, "--contains", sha, "--sort=version:refname").Output()
+	if err != nil {
+		e := errors.New("git could not list the tags that contain the commit")
+		if ctx.Err() != nil {
+			e = errors.New("the repository could not be read in time; try again")
+		}
+		a.putFail(&a.rel, key, ancEntry{err: e})
+		return "", e
+	}
+	tag := ""
+	if f := strings.Fields(string(out)); len(f) > 0 {
+		tag = f[0]
+	}
+	a.put(&a.rel, key, ancEntry{version: tag})
+	return tag, nil
+}
+
+// TrailerCommit is the newest commit of ref that carries the trailer line "Coral-Task: <value>" (value is team#id), "" when none does. Only a line that is exactly the trailer counts, so a commit that merely
+// mentions it does not. It is someone's word, not git's: the caller shows it as "named by a trailer" and asks only when the queue turned the match on.
+func (a *Ancestry) TrailerCommit(ctx context.Context, root, ref, value string) (string, error) {
+	if value == "" || strings.ContainsAny(value, "\r\n\x00") || ref == "" || strings.HasPrefix(ref, "-") {
+		return "", errors.New("the trailer is not usable")
+	}
+	key := root + "\x00" + ref + "\x00trailer\x00" + value
+	if e, ok := a.get(a.anc, key, ReleaseTTL, false); ok {
+		return e.version, e.err
+	}
+	if ctx.Err() != nil {
+		return "", errors.New("the repository could not be read in time; try again")
+	}
+	line := "Coral-Task: " + value
+	out, err := gitutil.Command(ctx, root, "log", "--fixed-strings", "--grep="+line, "-n", "50", "--format=%H%x00%B%x01", ref).Output()
+	if err != nil {
+		e := errors.New("git could not search the branch for the trailer")
+		a.putFail(&a.anc, key, ancEntry{err: e})
+		return "", e
+	}
+	found := ""
+	for _, rec := range strings.Split(string(out), "\x01") {
+		sha, body, ok := strings.Cut(strings.TrimLeft(rec, "\n"), "\x00")
+		if !ok {
+			continue
+		}
+		for _, l := range strings.Split(body, "\n") {
+			if strings.TrimRight(l, "\r ") == line {
+				found = strings.TrimSpace(sha)
+				break
+			}
+		}
+		if found != "" {
+			break
+		}
+	}
+	a.put(&a.anc, key, ancEntry{version: found})
+	return found, nil
 }
 
 // e0 is whether the cached release answer for key is a found tag (which never changes).

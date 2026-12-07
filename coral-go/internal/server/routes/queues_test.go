@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -75,7 +76,11 @@ func TestQueuesListsResourcesAndDeploysInOneShapeAndShowsWhereItemsStand(t *test
 	code, dep := g.do("operator", "GET", "/api/queues/Shop%20web?type=deploys", nil)
 	require.Equal(t, 200, code)
 	assert.Equal(t, "deploys", dep["type"])
-	assert.Len(t, dep["stages"], 3)
+	var keys []string
+	for _, st := range dep["stages"].([]any) {
+		keys = append(keys, st.(map[string]any)["key"].(string))
+	}
+	assert.Equal(t, []string{"waiting", "landed", "released", "sent_back"}, keys, "the list names every place an item can be, sent back too, as the counts do")
 }
 
 func TestQueuesNameClashNeedsATypeAndBadInputIsRefused(t *testing.T) {
@@ -111,4 +116,54 @@ func TestQueuesThroughTheHubAreTheOwnersAlone(t *testing.T) {
 	}
 	code, _ := g.queuesGet(ownerHeaders(ownerLabel), "/api/queues")
 	assert.Equal(t, http.StatusOK, code, "the owner")
+}
+
+// #24848: the remote owner's list carries counts, not items, setup commands or repository paths.
+func TestQueuesHubSummaryKeepsLocalOnlyFieldsOut(t *testing.T) {
+	g := queuesRig(t)
+	g.subscribe("alpha", "Dev A", "Developer", false)
+	g.subscribe("alpha", "Dev B", "Developer", false)
+	code, _ := g.do("operator", "PUT", "/api/resources/heavy", map[string]any{"slots": 1, "prelude": "echo local-setup-only"})
+	require.Equal(t, http.StatusOK, code)
+	g.do("token:Dev A", "POST", "/api/resources/heavy/claim", map[string]any{"note": "local-note-only"})
+	g.do("token:Dev B", "POST", "/api/resources/heavy/claim", map[string]any{"note": "waiting-note-only"})
+	repo := t.TempDir()
+	q, err := g.bs.CreateMergeQueue(t.Context(), board.MergeQueue{Name: "Web", Repo: repo, Branch: "main", CreatedBy: "Operator"})
+	require.NoError(t, err)
+	batch, err := g.bs.StartMergeBatch(t.Context(), q.ID, "Operator", "mock gate run", "v1.2.3")
+	require.NoError(t, err)
+	state, head := "testing", "aabbccdd"
+	batch, err = g.bs.SetMergeBatchResult(t.Context(), q.ID, batch.Number, board.MergeBatchResult{Result: &state, Head: &head})
+	require.NoError(t, err)
+	require.Equal(t, "testing", batch.State)
+	snapshot := func() string {
+		status, err := g.mgr.Queue().Status("heavy")
+		require.NoError(t, err)
+		require.Len(t, status.Holders, 1)
+		require.Len(t, status.Queue, 1)
+		batches, err := g.bs.MergeBatchesOf(t.Context(), q.ID)
+		require.NoError(t, err)
+		b, err := json.Marshal([]any{status.Resource, status.Holders, status.Queue, batches})
+		require.NoError(t, err)
+		return string(b)
+	}
+	before := snapshot()
+	withLabel(t, ownerLabel, nil)
+	for _, path := range []string{"/api/queues", "/api/queues?type=resources", "/api/queues?type=deploys"} {
+		code, body := g.queuesGet(ownerHeaders(ownerLabel), path)
+		require.Equal(t, http.StatusOK, code, path)
+		assert.NotContains(t, body, repo)
+		assert.NotContains(t, body, "local-setup-only")
+		assert.NotContains(t, body, "local-note-only")
+		assert.NotContains(t, body, `"items"`)
+		assert.Contains(t, body, `"counts"`)
+		code, body = g.queuesGet(granteeHeaders(), path)
+		assert.Equal(t, http.StatusForbidden, code)
+		assert.Contains(t, body, "owner_only")
+		assert.NotContains(t, body, `"counts"`)
+	}
+	assert.Equal(t, before, snapshot(), "summary reads preserve held slots, waiting claims and the testing batch")
+	code, local := g.do("operator", "GET", "/api/queues?type=deploys", nil)
+	require.Equal(t, http.StatusOK, code)
+	assert.Equal(t, repo, local["queues"].([]any)[0].(map[string]any)["details"].(map[string]any)["repo"])
 }

@@ -550,6 +550,9 @@ b POST /api/teams/detail/{name}/resurrect
 b POST /api/teams/generate
 b POST /api/teams/import
 b POST /api/intake
+c GET /api/intakes
+c GET /api/intakes/{id}
+b POST /api/intakes/{id}/callback/retry
 b POST /api/themes/generate
 b POST /api/themes/import
 b POST /api/tracking/event

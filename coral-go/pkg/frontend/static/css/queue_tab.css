@@ -49,6 +49,17 @@
 .queue-merge-task .queue-merge-id { margin-inline-end: 6px; }
 .queue-merge-context .queue-merge-sha { font-size: inherit; }
 
+/* Queues slice 5 (#24839): the stage list as a strip of tiles, count, word and its check, any number of them (the approved Deploys mock). */
+.queue-merge-pipe { display: flex; align-items: stretch; gap: 0; margin: 14px 0; overflow-x: auto; }
+.queue-merge-tile { flex: 1; min-width: 120px; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 8px 12px; }
+.queue-merge-tile b { display: block; font-size: var(--fs-xl); }
+.queue-merge-tile span { font-weight: var(--fw-strong); }
+.queue-merge-tile i { display: block; font-style: normal; color: var(--text-secondary); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.queue-merge-arrow { flex: none; align-self: center; padding: 0 8px; color: var(--text-secondary); }
+@media (max-width: 600px) {
+    .queue-merge-pipe { flex-direction: column; }
+    .queue-merge-arrow { align-self: flex-start; padding: 4px 12px; transform: rotate(90deg); }
+}
 /* Queues (task #24835, spec #24830 mock 1): a resource's own view, its how-to under the name, then its tabs. */
 #queue-tab-body > .queue-tab-desc { margin: -4px 0 12px; }
 .queue-res-tabs { margin: 0 0 16px; }

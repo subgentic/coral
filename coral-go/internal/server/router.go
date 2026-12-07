@@ -496,7 +496,11 @@ func (s *Server) registerSessions(r *chi.Mux, h *routeHandlers) {
 	r.Post("/api/sessions/live/{name}/context-window", sessHandler.UpdateContextWindow)
 	r.With(routes.RefuseSignInLink).Post("/api/sessions/launch", sessHandler.Launch)
 	r.With(routes.RefuseSignInLink).Post("/api/sessions/launch-team", sessHandler.LaunchTeam)
-	r.With(routes.RefuseSignInLink).Post("/api/intake", routes.NewIntakeHandler(sessHandler, s.boardStore).Post) // an ask posted by the Operator or a script with the API key starts the team a playbook names (goal #382)
+	intakeH := routes.NewIntakeHandler(sessHandler, s.boardStore)
+	r.Get("/api/intakes", intakeH.List)                                                             // Automations > Asks: every ask, newest first (task #24794)
+	r.Get("/api/intakes/{id}", intakeH.Get)                                                         // one ask's page: its team, tasks with evidence, rule warnings and close-out
+	r.With(routes.RefuseSignInLink).Post("/api/intakes/{id}/callback/retry", intakeH.RetryCallback) // the Operator's "Send again" for a failed callback
+	r.With(routes.RefuseSignInLink).Post("/api/intake", intakeH.Post)                               // an ask posted by the Operator or a script with the API key starts the team a playbook names (goal #382)
 	r.Post("/api/sessions/live/team/{boardName}/kill", sessHandler.KillTeam)
 	r.Post("/api/sessions/live/team/{boardName}/reset", sessHandler.ResetTeam)
 

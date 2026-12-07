@@ -33,6 +33,7 @@ var operatorOnlyRoutes = map[string]string{
 	"GET /api/artifacts/{id}/reveal":                "check this computer’s file reveal capability",
 	"POST /api/artifacts/{id}/reveal":               "reveal a stored file on this computer",
 	"POST /api/intake":                              "post an ask that starts a team from a playbook",
+	"POST /api/intakes/{id}/callback/retry":         "send an ask's failed callback again",
 	"GET /api/live/links":                           "read the Coral Live links",
 	"POST /api/live/links":                          "create a Coral Live link",
 	"PUT /api/live/links/{id}/views":                "change a Coral Live link's views",

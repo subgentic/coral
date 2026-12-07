@@ -20,6 +20,12 @@ type MergeQueueDefinition struct {
 	Description string            `json:"description"`
 	Columns     map[string]string `json:"columns"` // task, change, stage
 	Stages      map[string]string `json:"stages"`  // waiting, landed, released, unknown
+	// StageList is the queue's own stages in order (slice 5). None stored means the default template; an older build ignores the field and reads a plain Merges queue.
+	StageList []MergeStage `json:"stage_list,omitempty"`
+	// ReleaseBranch is the user's own naming rule for a release's branch ("release/{version}"); with it, naming a release fills in its branch. Never a guess: no rule and no branch means the release has none.
+	ReleaseBranch string `json:"release_branch,omitempty"`
+	// MatchTrailer lets a Coral-Task: <team>#<id> trailer on a commit of the branch say that commit is the task's. Off by default: anyone who can commit can write one.
+	MatchTrailer bool `json:"match_trailer,omitempty"`
 }
 
 // DefaultMergeQueueDefinition is the wording a queue has until its definition says otherwise.
@@ -125,6 +131,12 @@ func (q MergeQueue) clean() (MergeQueue, error) {
 	if d.Stages, err = plainWords("stages", d.Stages, MergeQueueStageKeys); err != nil {
 		return q, err
 	}
+	if d.StageList, err = cleanStageList(d.StageList); err != nil {
+		return q, err
+	}
+	if d.ReleaseBranch = strings.TrimSpace(d.ReleaseBranch); d.ReleaseBranch != "" && (!strings.Contains(d.ReleaseBranch, "{version}") || !ValidBranchName(strings.ReplaceAll(d.ReleaseBranch, "{version}", "v1.2.3"))) {
+		return q, invalidQueue("release_branch is a rule like release/{version}: a branch name with {version} in it")
+	}
 	q.Definition = d
 	return q, nil
 }
@@ -162,6 +174,9 @@ type MergeQueuePatch struct {
 	Name, Repo, Branch, Description *string
 	Teams, Movers                   *[]string
 	Columns, Stages                 map[string]string
+	StageList                       *[]MergeStage // nil leaves it; an empty list goes back to the default template
+	ReleaseBranch                   *string       // nil leaves it; "" clears the rule
+	MatchTrailer                    *bool
 }
 
 // UpdateMergeQueue edits queue id and returns it; (nil, nil) when there is no such queue. The caller has checked who may.
@@ -201,6 +216,15 @@ func (s *Store) UpdateMergeQueue(ctx context.Context, id int64, p MergeQueuePatc
 			dst[k] = v
 		}
 		return dst
+	}
+	if p.StageList != nil {
+		q.Definition.StageList = *p.StageList
+	}
+	if p.ReleaseBranch != nil {
+		q.Definition.ReleaseBranch = *p.ReleaseBranch
+	}
+	if p.MatchTrailer != nil {
+		q.Definition.MatchTrailer = *p.MatchTrailer
 	}
 	q.Definition.Columns = merge(q.Definition.Columns, p.Columns)
 	q.Definition.Stages = merge(q.Definition.Stages, p.Stages)
@@ -279,6 +303,8 @@ func (s *Store) mergeQueuesRaw(ctx context.Context, where string, defaults bool,
 			for k, v := range d.Stages {
 				q.Definition.Stages[k] = v
 			}
+			q.Definition.StageList = d.StageList
+			q.Definition.ReleaseBranch, q.Definition.MatchTrailer = d.ReleaseBranch, d.MatchTrailer
 		}
 		out = append(out, q)
 	}

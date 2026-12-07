@@ -13,6 +13,10 @@
       "count": 1,
       "reason": "the waste figures are this computer's own transcripts and usage (a local-only route, the card is not drawn through Coral Hub), and the Analytics page has no computer switch"
     },
+    "automation_asks.js": {
+      "count": 3,
+      "reason": "Automations > Asks (task #24794) reads this computer's own asks (GET /api/intakes, one ask, its callback retry): POST /api/intake is a local route, the asks are never on the Hub, and Automations has no server switch"
+    },
     "automation_runs.js": {
       "count": 1,
       "reason": "Recent runs (#13183) are this computer's jobs and workflows runs: Automations has no server switch and the route is not on the Hub's allowlist"
@@ -40,6 +44,10 @@
     "dropbox_connected.js": {
       "count": 1,
       "reason": "Share via Dropbox (#14944): the Dropbox status, read only for this computer's own file or board outside Coral Hub, to show the share entries; Dropbox is this computer's alone"
+    },
+    "goal_from_ask.js": {
+      "count": 1,
+      "reason": "the goal page's From the ask line (task #24794) is drawn only for a goal on this computer (goal_view.js checks the server is local), and an ask is this computer's own record"
     },
     "job_form.js": {
       "count": 6,

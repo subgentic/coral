@@ -3,7 +3,7 @@
 import { parseCoralRef, coralRefUri } from './coral_ref.js';
 import { importOnce } from './import_once.js';
 import { contextServer, LOCAL_SERVER } from './server_base.js';
-const pattern = /(^|[^A-Za-z0-9/])coral:\/\/(?:goals\/[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\/[1-9][0-9]{0,9}|diffs\/[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\/[A-Za-z0-9][A-Za-z0-9_-]{5,63}\/[a-f0-9]{16})(?![A-Za-z0-9_/-])/g;
+const pattern = /(^|[^A-Za-z0-9/])coral:\/\/(?:asks\/in-[0-9a-f]{12}|goals\/[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\/[1-9][0-9]{0,9}|diffs\/[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\/[A-Za-z0-9][A-Za-z0-9_-]{5,63}\/[a-f0-9]{16})(?![A-Za-z0-9_/-])/g;
 const anchor = (raw, text, server) => {
     const ref = parseCoralRef(raw); if (!ref || ref.kind === 'artifact') return null;
     const a = document.createElement('a'); a.className = 'coral-subject-ref'; a.href = coralRefUri(ref); a.dataset.coralRef = coralRefUri(ref); a.dataset.server = server || LOCAL_SERVER; a.textContent = text || raw; return a;
