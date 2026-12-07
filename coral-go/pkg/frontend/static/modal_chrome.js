@@ -138,7 +138,7 @@ document.addEventListener("keydown", (e) => {
             if (modal.style.display !== 'none' && modal.getClientRects().length > 0) {
                 const all = Array.from(modal.querySelectorAll(
                     'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), a[href], summary, [tabindex]:not([tabindex="-1"])' // summary: a disclosure that is the last control (
-                )).filter(el => el.getClientRects().length > 0);
+                )).filter(el => el.checkVisibility({ visibilityProperty: true })); // a control laid out but hidden (the artifact viewer's header while its file loads) takes no focus: Tab to it left the focus on <body> (task #24822)
                 const stops = all.filter(el => el.tabIndex >= 0); // the ones the Tab key reaches: a roving-tabindex tab (-1) is not a stop (#7407)
                 if (stops.length === 0) return;
                 const target = trapTarget({ modal, box: modal.querySelector('.modal-content'), all, stops, active: document.activeElement, shift: e.shiftKey });
