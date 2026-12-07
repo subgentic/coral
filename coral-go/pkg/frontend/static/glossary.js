@@ -1,0 +1,136 @@
+/* Owner-only, render-time text decoration; all glossary text is untrusted. */
+const { glossaryMatches } = await importOnce('./glossary_match.js');
+const { readGlossary, glossaryAllowed, glossaryWritable, writeGlossary, glossaryContext } = await importOnce('./glossary_data.js');
+import { markHidden } from './visible_marks.js';
+import { loadStyles } from './lazy_styles.js';
+import { isPhoneLayout } from './phone_layout.js';
+import { importOnce } from './import_once.js';
+import { browserLocal } from './safe_storage.js';
+const bindings = new Map(), wordsOf = new WeakMap();
+let card = null, anchor = null, openTimer = null, closeTimer = null, restoringFocus = false;
+const text = value => markHidden(String(value || ''), { strict: true });
+const el = (tag, cls, value) => { const n = document.createElement(tag); n.className = cls; if (value != null) n.textContent = text(value); return n; };
+export const meaningsOn = () => browserLocal.get('coral-glossary-show') !== 'false';
+export function setMeanings(on) { browserLocal.set('coral-glossary-show', String(on)); closeCard(); redrawAll(); }
+function closeCard(focus = false) { clearTimeout(openTimer); clearTimeout(closeTimer); card?.remove(); card = null; const back = anchor && (wordsOf.get(anchor)?.focusNode || anchor); anchor = null; if (focus && back?.isConnected) { restoringFocus = true; back.focus(); restoringFocus = false; } }
+function laterClose() { clearTimeout(openTimer); clearTimeout(closeTimer); closeTimer = setTimeout(() => closeCard(), 180); }
+async function showCard(node) {
+    const info = wordsOf.get(node); if (!info || !node.isConnected || !meaningsOn()) return;
+    if (!glossaryAllowed(info.ctx.server)) { closeCard(); return; }
+    closeCard(); anchor = node; const { word, ctx } = info;
+    card = el('section', 'glossary-card'); card.setAttribute('role', 'dialog'); card.setAttribute('aria-label', `${text(word.term)} meaning`); card.setAttribute('aria-live', 'polite');
+    card.append(el('h3', '', info.formText || node.textContent), el('p', 'glossary-kind', word.scope === 'team' ? 'This team’s word' : 'Built into Coral'));
+    if ((info.formText || node.textContent).toLocaleLowerCase() !== String(word.term).toLocaleLowerCase()) card.append(el('p', 'glossary-form', `A form of ${word.term}`));
+    card.append(el('p', 'glossary-meaning', word.meaning)); if (word.note) card.append(el('p', '', word.note)); if (word.example) card.append(el('p', 'glossary-example', `Example: ${word.example}`));
+    card.append(el('p', 'glossary-added', word.scope === 'team' ? `Added by ${word.added_by} · ${String(word.created_at || '').slice(0, 10)}` : 'Part of Coral'));
+    const list = el('button', 'btn btn-quiet', 'Glossary'); list.type = 'button'; list.onclick = async e => { e.stopPropagation(); closeCard(); await window.showSettingsModal?.('glossary'); (await importOnce('./glossary_settings.js')).openGlossary(ctx, word.id); }; card.append(list);
+    const close = el('button', 'btn btn-quiet glossary-close', 'Close'); close.type = 'button'; close.onclick = () => closeCard(true); card.append(close);
+    card.onpointerenter = () => clearTimeout(closeTimer); card.onpointerleave = laterClose; card.onfocusin = () => clearTimeout(closeTimer); card.onfocusout = e => { if (!card?.contains(e.relatedTarget)) laterClose(); };
+    card.onkeydown = e => { if (e.key !== 'Tab') return; const buttons = [...card.querySelectorAll('button')]; if ((e.shiftKey && e.target === buttons[0]) || (!e.shiftKey && e.target === buttons.at(-1))) { e.preventDefault(); closeCard(true); } };
+    document.body.append(card);
+    if (isPhoneLayout()) { card.classList.add('glossary-sheet'); close.focus(); }
+    else { const b = node.getBoundingClientRect(), c = card.getBoundingClientRect(); card.style.left = `${Math.max(8, Math.min(b.left, innerWidth - c.width - 8))}px`; card.style.top = `${Math.max(8, Math.min(b.bottom + 8, innerHeight - c.height - 8))}px`; }
+    if (word.new && glossaryWritable(ctx.server)) writeGlossary(ctx.server, ctx.board, 'POST', `/${word.id}/seen`).catch(() => {});
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !card) { document.querySelector('.glossary-selection')?.remove(); } if (e.key === 'Escape' && card) { e.preventDefault(); e.stopPropagation(); closeCard(true); } }, true);
+function unwrap(root) { root.querySelectorAll('.glossary-focus').forEach(n => n.remove()); for (const n of root.querySelectorAll('.glossary-word')) n.replaceWith(document.createTextNode(n.textContent)); root.normalize(); }
+// The folded board preview is plain text with Markdown removed. Match it only
+// against the corresponding source text, retaining code/link exclusion ranges.
+function previewExclusions(root, preview) {
+    const body = root.querySelector('.mb-message-body'); if (!body) return null;
+    const walk = document.createTreeWalker(body, NodeFilter.SHOW_TEXT), ranges = []; let source = '';
+    while (walk.nextNode()) { const n = walk.currentNode, part = n.data.replace(/\s+/g, ' '), start = source.length; source += part; if (n.parentElement.closest('code,pre,a')) ranges.push([start, source.length]); }
+    const at = source.indexOf(preview); if (at < 0) return null;
+    return ranges.filter(([a,b]) => a < at + preview.length && b > at).map(([a,b]) => [Math.max(0,a-at), Math.min(preview.length,b-at)]);
+}
+function draw(root, ctx, words, options) {
+    unwrap(root); root.classList.add('glossary-item'); root.classList.toggle('glossary-opened', !!options.opened);
+    if (!meaningsOn() || !glossaryAllowed(ctx.server) || (isPhoneLayout() && !options.opened && !root.classList.contains('mb-open'))) return;
+    const seen = new Set(), walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), nodes = [];
+    while (walk.nextNode()) {
+        const n = walk.currentNode, p = n.parentElement;
+        if (!p.getClientRects().length) { nodes.push(null); continue; }
+        if (p.closest('code,pre,a,input,textarea,select,script,style,[contenteditable],.material-icons,.glossary-card')) { nodes.push(null); continue; }
+        if (options.selector && !p.closest(options.selector)) { nodes.push(null); continue; }
+        if (p.closest('button') && !p.closest('.ir-name,.goals-detail-title,.board-task-title,.mb-row-snippet')) { nodes.push(null); continue; }
+        nodes.push(n);
+    }
+    const proxies = [], pieces = [], blocked = []; let allText = '', lastBlock = null;
+    for (const n of nodes) {
+        if (!n) { allText += '\n'; lastBlock = null; continue; }
+        const block = n.parentElement.closest('p,li,dd,h1,h2,h3,h4,h5,h6,div');
+        if (lastBlock && block !== lastBlock) allText += '\n'; lastBlock = block;
+        const excluded = n.parentElement.closest('.mb-row-snippet') ? previewExclusions(root, n.data) : [];
+        if (!excluded) { allText += '\n'; continue; }
+        const start = allText.length; allText += n.data; pieces.push({ n, start, end: allText.length });
+        blocked.push(...excluded.map(([a,b]) => [a+start,b+start]));
+    }
+    const allMatches = glossaryMatches(allText, words, seen, blocked);
+    for (const { n, start, end } of pieces) {
+        const matches = allMatches.filter(m => m.start < end && m.end > start).map(m => ({ ...m, source:m, formText:allText.slice(m.start,m.end), first:m.start >= start, start:Math.max(0,m.start-start), end:Math.min(end,m.end)-start }));
+        if (!matches.length) continue;
+        const f = document.createDocumentFragment(); let at = 0;
+        for (const m of matches) {
+            f.append(document.createTextNode(n.data.slice(at, m.start))); const span = el('span', 'glossary-word', n.data.slice(m.start, m.end)); span.tabIndex = 0; span.setAttribute('role', 'button'); span.setAttribute('aria-label', `${m.formText}, meaning`); span.setAttribute('aria-haspopup', 'dialog');
+            const parentButton = n.parentElement.closest('button');
+            let focusNode = span;
+            if (!m.first) { span.removeAttribute('tabindex'); span.removeAttribute('role'); span.removeAttribute('aria-label'); span.removeAttribute('aria-haspopup'); focusNode = m.source.focusNode; }
+            if (parentButton && m.first) {
+                // A title remains a single Open control. Its meaning gets an adjacent
+                // screen-reader control, rather than nesting a button/tab stop in it.
+                span.removeAttribute('tabindex'); span.removeAttribute('role'); span.removeAttribute('aria-label'); span.removeAttribute('aria-haspopup');
+                focusNode = el('button', 'sr-only glossary-focus', `${m.formText}, meaning`); focusNode.type = 'button'; focusNode.setAttribute('aria-haspopup', 'dialog');
+                focusNode.onfocus = () => { span.classList.add('glossary-keyfocus'); if (!restoringFocus) showCard(span); };
+                focusNode.onblur = e => { span.classList.remove('glossary-keyfocus'); if (!card?.contains(e.relatedTarget)) laterClose(); };
+                focusNode.onkeydown = e => { if (e.key === 'Tab' && !e.shiftKey && card && anchor === span) { e.preventDefault(); card.querySelector('button')?.focus(); } };
+                focusNode.onclick = e => { e.preventDefault(); e.stopPropagation(); showCard(span); }; proxies.push([parentButton, focusNode]);
+            }
+            if (m.first) m.source.focusNode = focusNode;
+            wordsOf.set(span, { word: m.word, ctx, focusNode, formText:m.formText });
+            span.onpointerenter = () => { clearTimeout(closeTimer); clearTimeout(openTimer); openTimer = setTimeout(() => showCard(span), 300); }; span.onpointerleave = laterClose;
+            span.onfocus = () => { if (!restoringFocus) showCard(span); }; span.onblur = e => { if (!card?.contains(e.relatedTarget)) laterClose(); };
+            span.onclick = e => { if (isPhoneLayout()) { e.preventDefault(); e.stopPropagation(); showCard(span); } };
+            span.onkeydown = e => { if (e.key === 'Tab' && !e.shiftKey && card && anchor === span) { e.preventDefault(); card.querySelector('button')?.focus(); return; } if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); showCard(span); } };
+            f.append(span); at = m.end;
+        }
+        f.append(document.createTextNode(n.data.slice(at))); n.replaceWith(f);
+    }
+    const tails = new Map(); for (const [parent, proxy] of proxies) { (tails.get(parent) || parent).after(proxy); tails.set(parent, proxy); }
+}
+export async function decorateGlossary(root, ctx, options = {}) {
+    if (!root || !ctx.board) return;
+    const sp = glossaryContext(ctx.board); ctx = { server: sp.server !== 'local' ? sp.server : ctx.server || sp.server, board: sp.name };
+    if (!glossaryAllowed(ctx.server)) return;
+    await loadStyles('glossary.css');
+    const old = bindings.get(root); old?.observer.disconnect(); clearTimeout(old?.timer);
+    const binding = { ctx, options, observer: null, timer: null };
+    const refresh = async (onlyIfChanged = false) => {
+        if (bindings.get(root) !== binding) return;
+        if (!root.isConnected) { binding.observer?.disconnect(); bindings.delete(root); return; }
+        const words = await readGlossary(ctx.server, ctx.board).catch(() => []);
+        if (bindings.get(root) !== binding) return;
+        const signature = JSON.stringify(words); if (onlyIfChanged && binding.signature === signature) return; binding.signature = signature;
+        binding.observer.disconnect(); draw(root, ctx, words, options); binding.observer.observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
+    };
+    binding.observer = new MutationObserver(records => { if (records.every(r => r.type === 'attributes' && r.target.matches('.glossary-word'))) return; clearTimeout(binding.timer); binding.timer = setTimeout(refresh, 40); }); for (const [r,b] of bindings) if (!r.isConnected) { b.observer.disconnect(); clearTimeout(b.timer); bindings.delete(r); } bindings.set(root, binding); binding.refresh = refresh; if (!old) root.addEventListener('pointerenter', () => bindings.get(root)?.refresh(true)); await refresh();
+}
+function redrawAll() { for (const [root, b] of bindings) { if (!root.isConnected) { b.observer.disconnect(); bindings.delete(root); } else b.refresh(); } }
+document.addEventListener('coral-glossary-changed', () => { closeCard(); redrawAll(); });
+document.addEventListener('coral:servers-updated', () => { if (anchor && !glossaryAllowed(wordsOf.get(anchor)?.ctx.server)) closeCard(); redrawAll(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) redrawAll(); });
+export function decorateBoardGlossary(root, ctx) {
+    for (const row of [...(root.matches('.mb-message') ? [root] : []), ...root.querySelectorAll('.mb-message')]) {
+        decorateGlossary(row, ctx, { opened: !row.closest('.mb-table'), selector: '.mb-message-body,.mb-row-snippet' });
+        if (!row.dataset.glossarySelection) { row.dataset.glossarySelection = '1'; row.addEventListener('mouseup', () => selectedWord(row, ctx)); }
+    }
+}
+function selectedWord(row, ctx) {
+    document.querySelector('.glossary-selection')?.remove(); const selection = getSelection(), term = selection?.toString().trim();
+    if (!term || term.length > 40 || !row.contains(selection.anchorNode) || !row.contains(selection.focusNode) || !glossaryWritable(ctx.server)) return;
+    const menu = el('div', 'glossary-selection'), ask = el('button', 'btn', 'What does this mean?'), add = el('button', 'btn', 'Add to glossary'); ask.type = add.type = 'button';
+    ask.onclick = async e => { e.stopPropagation(); ask.disabled = true; try { await writeGlossary(ctx.server, ctx.board, 'POST', '/ask', { term, message_id: Number(row.dataset.messageId) }); menu.remove(); } catch (err) { ask.disabled = false; menu.append(el('p', '', err.message)); } };
+    add.onclick = async e => { e.stopPropagation(); menu.remove(); await window.showSettingsModal?.('glossary'); (await importOnce('./glossary_settings.js')).openGlossary(ctx, null, term); };
+    menu.append(ask, add); const b = selection.getRangeAt(0).getBoundingClientRect(); menu.style.left = `${Math.max(8, Math.min(b.left, innerWidth - 300))}px`; menu.style.top = `${Math.max(8, Math.min(b.bottom + 4, innerHeight - 100))}px`; document.body.append(menu);
+}
+
+document.addEventListener('pointerdown', e => { if (!e.target.closest('.glossary-selection')) document.querySelector('.glossary-selection')?.remove(); });
