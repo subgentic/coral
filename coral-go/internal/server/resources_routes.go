@@ -31,7 +31,15 @@ func (s *Server) registerResources(r chi.Router, sess *routes.SessionsHandler) {
 		Path:        filepath.Join(s.cfg.CoralDir(), "resources.json"),
 		HistoryPath: filepath.Join(s.cfg.CoralDir(), "resource_history.db"), // the record of the queue's use (#13671): its own small file, so a file that fails loses analytics only
 		Priorities:  resources.BoardPriorities{Store: s.boardStore},
-		Alive:       func(agent string) bool { return agentStillOnABoard(s, agent) },
+		Tell: func(agent, text string) { // a cleanup failed: the Orchestrator of the holder's team is told (task #24838)
+			sub, err := s.boardStore.GetSubscription(context.Background(), agent)
+			if err != nil || sub == nil {
+				slog.Warn("[resource] cleanup failed", "agent", agent, "text", text)
+				return
+			}
+			_, _ = s.boardStore.PostSystemMessage(context.Background(), sub.Project, "Coral Queue", "@Orchestrator "+text, nil)
+		},
+		Alive: func(agent string) bool { return agentStillOnABoard(s, agent) },
 	})
 	if err != nil {
 		slog.Warn("resource queue is off", "error", err)
@@ -140,6 +148,9 @@ func (s *Server) registerResources(r chi.Router, sess *routes.SessionsHandler) {
 	r.Get("/api/resources/{name}", h.Get)
 	r.Post("/api/resources/{name}/claim", h.Claim)
 	r.Post("/api/resources/{name}/release", h.Release)
+	r.Post("/api/resources/{name}/cleanup/approve", h.ApproveCleanup)
+	r.Post("/api/resources/{name}/cleanup/deny", h.DenyCleanup)
+	r.Post("/api/resources/{name}/clean", h.Clean)
 	r.Post("/api/resources/{name}/renew", h.Renew)
 	r.Post("/api/resources/{name}/unhealthy", h.Unhealthy)
 	r.Post("/api/resources/{name}/prelude", h.Prelude)

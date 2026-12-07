@@ -53,9 +53,13 @@ type Resource struct {
 	Prelude string
 	// Handouts are the values a slot gives its holder (task #24837): a port range, a folder, a name. A redefine that leaves them out keeps them.
 	Handouts []Handout
-	Weight   int
-	Needs    []string
-	Match    []string // shell commands that claim it by themselves (the hook, #13645): each a list of words that must appear in order in one simple command, such as "go test ./..."; empty: no hook
+	// Cleanup runs when a slot goes back (task #24838), CleanupProposed is an Orchestrator's text that waits for the Operator; Dirty are the slots whose cleanup has not finished (closed to grants).
+	Cleanup         string
+	CleanupProposed string
+	Dirty           []Dirty
+	Weight          int
+	Needs           []string
+	Match           []string // shell commands that claim it by themselves (the hook, #13645): each a list of words that must appear in order in one simple command, such as "go test ./..."; empty: no hook
 }
 
 // Claimant is who asks, and how much it matters.
@@ -124,6 +128,7 @@ type Config struct {
 	MaxPerAgent int                        // entries one agent may have waiting per resource (0: DefaultMaxPerAgent)
 	AgeStep     time.Duration              // every AgeStep spent waiting is worth one point of priority (0: DefaultAgeStep; negative: no aging)
 	AgeCap      int                        // aging adds at most this many points (0: DefaultAgeCap)
+	OnCleanup   func(CleanupJob)           // called, outside the lock, for each cleanup a slot's going back started (task #24838): it runs the line and answers with CleanupDone
 	OnGrant     func(Entry)                // called, outside the lock, for each entry that is granted by a release, a reap or a reorder (not for a claim answered at once: its Result says so)
 	OnEvent     func(Event)                // called, outside the lock, for each change (#13671, the analytics' record): a panic in it is dropped, and it must not block (the Manager's history queues and returns)
 	Persist     Persister                  // optional: the state is saved after each change
@@ -156,6 +161,7 @@ func (q *Queue) noteWhy(kind, why string, e *Entry) {
 	now := q.now()
 	if why != "" && !e.Waiting() {
 		q.noteEnd(e, HoldEnd{Why: why, Kind: kind, At: now})
+		q.startCleanup(e)
 	}
 	if q.cfg.OnEvent == nil {
 		return
@@ -177,9 +183,17 @@ func (q *Queue) noteWhy(kind, why string, e *Entry) {
 
 // unlockEmit lets the lock go and then tells the sink of what changed: outside the lock, and a sink that panics changes nothing.
 func (q *Queue) unlockEmit() {
-	evs := q.pend
-	q.pend = nil
+	evs, jobs := q.pend, q.jobs
+	q.pend, q.jobs = nil, nil
 	q.mu.Unlock()
+	for _, j := range jobs {
+		if q.cfg.OnCleanup != nil {
+			func() {
+				defer func() { _ = recover() }()
+				q.cfg.OnCleanup(j)
+			}()
+		}
+	}
 	if q.cfg.OnEvent == nil {
 		return
 	}
@@ -224,6 +238,7 @@ type Queue struct {
 	nextID  int64
 	spans   map[string][]span    // finished holds per member over the last UseWindow, for the spread (#17586)
 	sick    map[string]time.Time // member -> until when a pool gives it no new claim: its last run failed before the command could start (#24198)
+	jobs    []CleanupJob         // cleanups started under the lock, told to the sink after it (OnCleanup)
 	pend    []Event              // events noted under the lock, told to the sink after it (OnEvent)
 	ended   map[string]HoldEnd   // the last end of each agent's hold per resource (#22131): a renew that is refused says why and when
 }
@@ -400,6 +415,14 @@ func (q *Queue) Define(r Resource) error {
 			return err
 		}
 	}
+	if r.Cleanup != CleanupNone {
+		if err := ValidCleanup(r.Cleanup); err != nil {
+			return err
+		}
+	}
+	if pool && (r.Cleanup != "" || r.CleanupProposed != "") {
+		return ErrBadCleanup
+	}
 	if err := ValidFacts(r.Facts); err != nil {
 		return err
 	}
@@ -435,10 +458,21 @@ func (q *Queue) Define(r Resource) error {
 	if r.Prelude == PreludeNone {
 		cp.Prelude = ""
 	}
+	if r.Cleanup == CleanupNone {
+		cp.Cleanup = ""
+	}
+	cp.Dirty = nil
 	if old, ok := q.res[r.Key]; ok { // a redefine that leaves these out keeps them (#17560, #17586)
 		if r.Prelude == "" {
 			cp.Prelude = old.Prelude
 		}
+		if r.Cleanup == "" {
+			cp.Cleanup = old.Cleanup
+		}
+		if r.CleanupProposed == "" && r.Cleanup == "" {
+			cp.CleanupProposed = old.CleanupProposed // an Operator's own text decides the question; a redefine without either leaves it waiting
+		}
+		cp.Dirty = append([]Dirty(nil), old.Dirty...) // a redefine never opens a slot whose cleanup did not finish
 		if cp.Description == "" {
 			cp.Description = old.Description
 		}
@@ -1192,6 +1226,9 @@ func (q *Queue) held(key string) int {
 		if !e.Waiting() && (e.Resource == key || e.Member == key) {
 			n++
 		}
+	}
+	if r := q.res[key]; r != nil {
+		n += len(r.Dirty) // a slot being cleaned (or whose cleanup failed) is not free
 	}
 	return n
 }
