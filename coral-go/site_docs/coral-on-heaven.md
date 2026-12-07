@@ -7,7 +7,7 @@ description: "Start a Heaven cloud computer with Coral running, sign in at its o
 
 [Heaven](https://heaven.dev) rents cloud computers that start in seconds. Give a Heaven pool the short script below and every Computer you create in it starts with Coral installed and running. You need a Heaven account and a Coral Hub account (app.coralhub.dev, or your own Hub). It takes about ten minutes.
 
-The script downloads [`setup_heaven.sh`](https://github.com/subgentic/coral/blob/main/installers/setup_heaven.sh) from GitHub and runs it. Read that file if you want to know what it does.
+The script downloads `setup_heaven.sh` from GitHub and runs it as the Computer's login user, with `sudo`. **Read the full script before you run it:** it is `installers/setup_heaven.sh` in the Coral repository, at [github.com/subgentic/coral/blob/main/installers/setup_heaven.sh](https://github.com/subgentic/coral/blob/main/installers/setup_heaven.sh).
 
 !!! note "Using the script accepts Coral's Terms of Service"
     To decline, put `ACCEPT_TERMS=no` in front of `sh` in the script's last line. Coral is then installed but does not start until you accept the Terms over SSH.
@@ -21,8 +21,9 @@ In Heaven's dashboard, open your pool (or choose **New pool**), open its **Setti
 
 ```sh
 #!/bin/sh
-curl -fsSL https://raw.githubusercontent.com/subgentic/coral/main/installers/setup_heaven.sh -o /tmp/setup_heaven.sh
-sh /tmp/setup_heaven.sh
+f=$(mktemp)
+curl -fsSL https://raw.githubusercontent.com/subgentic/coral/main/installers/setup_heaven.sh -o "$f"
+sh "$f"
 ```
 
 ## 2. Create a Computer
@@ -50,4 +51,4 @@ Open the link on that line in a browser where you are signed in to your Hub, and
 
 ## If something goes wrong
 
-`cat /heaven/setup.log`. The script stops at the first problem, and its last line starts with `[coral-setup] FAILED:` and says why. To change a setting, put it in front of `sh` in the pool's script, for example `HUB_MODE=view sh /tmp/setup_heaven.sh`; the settings and what they mean are at the top of the script. Run the script again on the Computer to apply a change: it keeps your data, your password and the Hub link.
+`cat /heaven/setup.log`. The script stops at the first problem, and its last line starts with `[coral-setup] FAILED:` and says why. To change a setting, put it in front of `sh` in the pool's script, for example `HUB_MODE=view sh "$f"`; the settings and what they mean are at the top of the script. Run the script again on the Computer to apply a change: it keeps your data, your password and the Hub link.
