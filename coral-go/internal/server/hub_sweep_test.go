@@ -141,6 +141,7 @@ func TestHubSweepNoHomeInAnyViewRoute(t *testing.T) {
 		"/api/board/{project}/artifacts": true, "/api/board/{project}/cross-team/settings": true, "/api/session-artifacts": true, "/api/team-artifacts": true, "/api/board/{project}/tasks/{taskID}/artifact-content": true,
 		"/api/saved": true, "/api/saved/{id}/message": true, // saved for later is the owner's alone since #5753
 		"/api/artifacts/{id}/versions": true, "/api/artifacts/series/{series_id}": true, "/api/artifacts/series/{series_id}/versions": true, // the owner's version list and series reads (#11354)
+		"/api/board/{project}/glossary": true, "/api/board/{project}/glossary/{id}": true, // a team's words are the owner's alone through the hub (#24907)
 		"/api/board/{project}/proposals": true, "/api/proposals": true, // what agents asked to add is the owner's alone through the hub (#11389)
 		"/api/operator-asks": true, // the questions agents asked the Operator are the owner's alone (#11417)
 		"/api/away":          true, // the away counts are the owner's alone (#19628)

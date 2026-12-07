@@ -255,6 +255,8 @@ var routeTable = cat(
 		"/api/sessions/live/{name}/notices/pause",
 		"/api/sessions/live/{name}/notices/resume",
 	)),
+	// The glossary (#24907): a team's words are read by the owner alone through the Hub, on the same pages. Adding, changing and removing a word stay on the computer for now: a Hub-reachable write waits for its pair record (pair_census.golden).
+	owner(OwnerRefuse, rules(http.MethodGet, TierView, "/api/board/{project}/glossary", "/api/board/{project}/glossary/{id}")),
 	owner(OwnerRefuse, rules(http.MethodGet, TierView,
 		// The first-launch notice (#14353, #14414): the text and whether this computer's owner has read it, for the Computers page. Read only, no query. Acknowledging and clearing it are not listed (never): that is the person at the computer's own dashboard.
 		"/api/launch-disclosure",

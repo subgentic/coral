@@ -170,6 +170,8 @@ func TestTheBoardRoutesRefuseASignInLinkFromAnyClient(t *testing.T) {
 // writeRoutesWithoutTheGuard are the write routes left without routes.RefuseSignInLink, each with why: their body carries no text a person
 // typed. A new write route under these prefixes fails TestEveryWriteRouteIsGuardedOrSaysWhyNot until it is guarded or listed here.
 var writeRoutesWithoutTheGuard = map[string]string{
+	"DELETE /api/board/{project}/glossary/{id}":                            "takes nothing from the person: it removes a word (#24907)",
+	"POST /api/board/{project}/glossary/{id}/seen":                         "takes no body: it clears a word's New mark (#24907)",
 	"POST /api/artifacts/{id}/gdoc/share":                                  "takes no text from the person: it shares a file that already exists (#19996)",
 	"DELETE /api/artifacts/{id}/gdoc/share":                                "takes nothing from the person: it stops sharing a file (#20010)",
 	"POST /api/artifacts/{id}/gdoc/sync":                                   "takes one switch (paused or not), no text (#20010)",
