@@ -10,6 +10,7 @@ import { importOnce } from './import_once.js';
 import { formatLastSeen } from './server_status.js';
 import { loadStyles } from './lazy_styles.js';
 import { isCloud } from './server_base.js';
+import { pollEvery } from './overload.js';
 import { isPhoneLayout } from './phone_layout.js';
 import { repaintPhoneBarSearch } from './phone_bar.js';
 const VL = await importOnce('./view_list.js'); // the left navbar: the same list Automations, Skills and the Inbox draw (#18719)
@@ -71,7 +72,7 @@ let mergesTimer = 0;
 function stopMergesClock() { clearInterval(mergesTimer); mergesTimer = 0; }
 function mergesClock() { // Poll only while Merges is shown; hidden browser tabs wait until they are visible again.
     if (mergesTimer) return;
-    mergesTimer = setInterval(() => { if (!active || view !== 'merges') { stopMergesClock(); } else if (!document.hidden) merges?.refresh(); }, 30000);
+    mergesTimer = pollEvery(() => { if (active && view === 'merges') merges?.refresh(); }, 30000);
 }
 function loadMerges() {
     mergesClock();
