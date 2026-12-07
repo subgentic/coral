@@ -837,6 +837,11 @@ func (q *Queue) Release(key, agent string) error { return q.ReleaseWhy(key, agen
 // ReleaseWhy is Release that says why in the end event (#14222): the hook gives a hold back because its call ended, it sat idle, it hit the cap.
 func (q *Queue) ReleaseWhy(key, agent, why string) error {
 	q.mu.Lock()
+	return q.releaseLocked(key, agent, why)
+}
+
+// releaseLocked is ReleaseWhy with q.mu already held: it unlocks.
+func (q *Queue) releaseLocked(key, agent, why string) error {
 	if _, ok := q.res[key]; !ok {
 		q.unlockEmit()
 		return ErrNoResource
@@ -866,36 +871,34 @@ func (q *Queue) standingRuns(key, agent string) bool {
 	return e != nil && !e.Waiting() && len(e.Runs) > 0
 }
 
-// dropBase clears the plain hold of the agent's entry when runs still stand on it, and says whether it did: the entry stays, and the last run's end gives it back.
-func (q *Queue) dropBase(key, agent string) bool {
-	q.mu.Lock()
+// dropBaseLocked clears the plain hold of the agent's entry when runs still stand on it, and says whether it did (q.mu held): the entry stays, and the last run's end gives it back.
+func (q *Queue) dropBaseLocked(key, agent string) (bool, error) {
 	if !q.standingRuns(key, agent) {
-		q.mu.Unlock()
-		return false
+		return false, nil
 	}
-	e := q.entryFor(key, agent)
-	e.Base = false
-	err := q.save()
-	q.mu.Unlock()
-	_ = err
-	return true
+	q.entryFor(key, agent).Base = false
+	return true, q.save()
 }
 
 // ReleaseBase is ReleaseWhy for the shell hook's plain hold (#25008): when `claim --run` runs of the same agent share the entry, only the plain hold goes and the runs keep the slot (their own end gives it back);
-// with no run on it it is ReleaseWhy.
+// with no run on it it is ReleaseWhy. One lock covers the check and the release.
 func (q *Queue) ReleaseBase(key, agent, why string) error {
-	if q.dropBase(key, agent) {
-		return nil
+	q.mu.Lock()
+	if dropped, err := q.dropBaseLocked(key, agent); dropped {
+		q.mu.Unlock()
+		return err
 	}
-	return q.ReleaseWhy(key, agent, why)
+	return q.releaseLocked(key, agent, why)
 }
 
 // LeaveBase is LeaveWhy for the shell hook's plain hold, with the same care for runs that share the entry.
 func (q *Queue) LeaveBase(key, agent string, grace time.Duration, why string) error {
-	if q.dropBase(key, agent) {
-		return nil
+	q.mu.Lock()
+	if dropped, err := q.dropBaseLocked(key, agent); dropped {
+		q.mu.Unlock()
+		return err
 	}
-	return q.LeaveWhy(key, agent, grace, why)
+	return q.leaveLocked(key, agent, grace, why)
 }
 
 // Leave is for an agent whose wait ended without a turn (its --timeout, the tool call it waited in): a place in line is kept for grace, the agent's own claim again takes it back at the same place, and
@@ -907,6 +910,11 @@ func (q *Queue) Leave(key, agent string, grace time.Duration) error {
 // LeaveWhy is Leave that says why in the end event of a hold it gives back (#14222): before, a hold given back through Leave left no event at all, and 200 of 918 holds in one record had no end.
 func (q *Queue) LeaveWhy(key, agent string, grace time.Duration, why string) error {
 	q.mu.Lock()
+	return q.leaveLocked(key, agent, grace, why)
+}
+
+// leaveLocked is LeaveWhy with q.mu already held: it unlocks.
+func (q *Queue) leaveLocked(key, agent string, grace time.Duration, why string) error {
 	if _, ok := q.res[key]; !ok {
 		q.mu.Unlock()
 		return ErrNoResource
