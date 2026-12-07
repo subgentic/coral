@@ -158,12 +158,14 @@ export function agentSearchKey(e) {
 
 /** Render the agent list now (user actions, which may read the DOM right after).
  *  A pending scheduled render is dropped: this one shows the latest list. */
-export function renderLiveSessions(sessions) {
+let _listLoaded; // the first list from the server is in (api.js): a render before it (a pin, a feed message, a folder's tags asks for one) draws the empty cache and is not 'ready' (task #24851)
+export function renderLiveSessions(sessions, loaded) {
+    _listLoaded ||= loaded;
     if (_scheduledRender) { cancelAnimationFrame(_scheduledRender); _scheduledRender = 0; }
     followServerOrder(sessions); // a replaced agent's place was moved to its new id on the server (#4943)
     noteBoardLabels(sessions); // board_label beside board_project (#3536): what keyLabel shows
     syncHubFirstRun(); // Coral Hub with no machine connected: the first-run screens (#4586)
-    if (!_renderLiveSessions(sessions)) liveListRendered(Array.isArray(sessions) ? sessions.length : 0); // window.__coralReady (#3118); a render that returns 1 has not drawn its rows (the list by status is still loading) and its redraw reports it, so ready never comes before the rows
+    if (!_renderLiveSessions(sessions) && _listLoaded) liveListRendered(Array.isArray(sessions) ? sessions.length : 0); // window.__coralReady (#3118); a render that returns 1 has not drawn its rows (the list by status is still loading) and its redraw reports it, so ready never comes before the rows
 }
 
 // High-frequency callers (the live feed, the team-availability refresh after a

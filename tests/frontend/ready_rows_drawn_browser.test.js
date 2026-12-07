@@ -23,9 +23,9 @@ const { safePaused } = require('./helpers/paused');
     const failures = [], check = (ok, what) => { if (!ok) failures.push(what); };
     let sid = null, name = null;
     try {
-        await Page.enable(); await Network.enable(); await Fetch.enable({ patterns: [{ urlPattern: '*status_groups*', requestStage: 'Request' }] });
+        await Page.enable(); await Network.enable(); await Fetch.enable({ patterns: [{ urlPattern: '*status_groups*', requestStage: 'Request' }, { urlPattern: '*/api/sessions/live?*', requestStage: 'Request' }] });
         let held = 0;
-        safePaused(client, e => { held++; setTimeout(() => Fetch.continueRequest({ requestId: e.requestId }).catch(() => {}), 1500); }); // the module arrives 1.5 s late
+        safePaused(client, e => { held++; setTimeout(() => Fetch.continueRequest({ requestId: e.requestId }).catch(() => {}), e.request.url.includes('status_groups') ? 1500 : 1000); }); // the module arrives 1.5 s late, the first list 1 s late (a render before it, empty, must not make the page ready)
         await Network.setCacheDisabled({ cacheDisabled: true });
         const loaded0 = Page.loadEventFired();
         await Page.navigate({ url: BASE + '/agents' }); await loaded0;
@@ -37,7 +37,7 @@ const { safePaused } = require('./helpers/paused');
         await Page.navigate({ url: BASE + '/agents' }); await loaded;
         await coralReady(ev);
         const row = await ev(`!!document.querySelector('#live-sessions-list [data-session-id="${sid}"]')`);
-        check(held > 0, 'the list module was asked for (and held): ' + held);
+        check(held > 1, 'the list module was asked for (and held): ' + held);
         check(row === true, "the agent's row is drawn when the page is ready");
     } finally {
         try { if (sid) await api('POST', `/api/sessions/live/${encodeURIComponent(name)}/kill`, { agent_type: 'terminal', session_id: sid }); } catch { /* the page is gone */ }

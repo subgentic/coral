@@ -120,7 +120,7 @@ async function _loadLiveSessions(onFailure) {
         const kept = ageOutStored({ liveIds: new Set(sessions.map(s => s && s.session_id).filter(Boolean)) });
         if (kept) loadSessionDrafts(kept);
         rendering = true;
-        renderLiveSessions(state.liveSessions);
+        renderLiveSessions(state.liveSessions, true);
         return true;
     } catch (e) {
         console.error("Failed to load live sessions:", e);
