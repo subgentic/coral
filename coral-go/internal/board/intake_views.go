@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/url"
-	"strings"
 )
 
 // The read side of Automations > Asks (task #24794, goal #382): one row per ask for the list, and the whole record of one ask for its page. Every text here came from an ask, a task or an agent: the page draws
@@ -95,13 +94,13 @@ func askLabels(raw string) []string {
 	return out
 }
 
-// CallbackShown is where the callback goes, as the page says it: the host and the path, never the query, a fragment or a user name and password (a token in the address stays on this computer's disk only).
+// CallbackShown is where the callback goes, as the page says it: the host only, never the path, the query, a fragment or a user name and password. A webhook's secret often sits in its path (Slack, Discord), and GET /api/intakes/{id} answers any agent token; the full address stays on this computer's disk for the sender.
 func CallbackShown(raw string) string {
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" {
 		return ""
 	}
-	return strings.TrimSuffix(u.Host+u.EscapedPath(), "/")
+	return u.Host
 }
 
 func askStatus(in Intake, goalState string, done, total int) string {
