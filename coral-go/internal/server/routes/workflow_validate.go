@@ -90,6 +90,10 @@ func validateSteps(steps []json.RawMessage, defaultAgent json.RawMessage) string
 			if step.Command == "" {
 				return "shell step missing command"
 			}
+			// Step output never goes into a shell command (#637): the command reads it from the environment.
+			if msg := background.ShellContentTemplateError(step.Command); msg != "" {
+				return fmt.Sprintf("step %d: %s", i, msg)
+			}
 		case "agent":
 			if step.Prompt == "" {
 				return "agent step missing prompt"
@@ -146,50 +150,6 @@ func validateSteps(steps []json.RawMessage, defaultAgent json.RawMessage) string
 		}
 	}
 	return ""
-}
-
-// contentTemplate matches a template that inserts a previous step's output.
-var contentTemplate = regexp.MustCompile(`\{\{\w+_content\}\}`)
-
-// stepWarnings lists shell commands where a content template sits inside quotes (#3423):
-// the runner inserts step output as one quoted shell word, so quoting it again puts the
-// quotes into the value. Saving still works; the warnings come back with the workflow.
-func stepWarnings(steps []json.RawMessage) []string {
-	var out []string
-	for i, raw := range steps {
-		var step struct {
-			Name    string `json:"name"`
-			Type    string `json:"type"`
-			Command string `json:"command"`
-		}
-		if json.Unmarshal(raw, &step) != nil || step.Type != "shell" {
-			continue
-		}
-		for _, loc := range contentTemplate.FindAllStringIndex(step.Command, -1) {
-			if background.ShellQuoteAt(step.Command, loc[0]) != 0 {
-				out = append(out, fmt.Sprintf("step %d (%s): %s is inside quotes; it is already inserted as one quoted shell word, so remove the quotes around it (or use \"$CORAL_PREV_STDOUT\")",
-					i, step.Name, step.Command[loc[0]:loc[1]]))
-			}
-		}
-	}
-	return out
-}
-
-// withWarnings adds "warnings" to a JSON object answer when there are any.
-func withWarnings(v any, warnings []string) any {
-	if len(warnings) == 0 {
-		return v
-	}
-	b, err := json.Marshal(v)
-	if err != nil {
-		return v
-	}
-	var m map[string]any
-	if json.Unmarshal(b, &m) != nil {
-		return v
-	}
-	m["warnings"] = warnings
-	return m
 }
 
 // validHookEvents are the recognized hook event names.

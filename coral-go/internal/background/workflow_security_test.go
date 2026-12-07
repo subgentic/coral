@@ -45,9 +45,9 @@ func runWorkflowStepsIn(t *testing.T, repo string, steps []StepDef) (*store.Work
 	return final, repo, filepath.Join(dataDir, "workflows", "runs", strconv.FormatInt(run.ID, 10))
 }
 
-// CRIT-01: a step's output inserted with a _content template is one quoted shell word; it
-// can never run a command, whatever it contains.
-func TestStepOutputTemplatesCannotInjectShell(t *testing.T) {
+// CRIT-01, #637: a step reads earlier output from the environment, never from text pasted into its command, so whatever that output holds it
+// cannot run a command and arrives exactly.
+func TestStepOutputCannotInjectShell(t *testing.T) {
 	for i, payload := range []string{
 		"x'; touch PWNED; '",
 		"$(touch PWNED)",
@@ -55,22 +55,54 @@ func TestStepOutputTemplatesCannotInjectShell(t *testing.T) {
 		"a\"; touch PWNED; \"b",
 		"line1\ntouch PWNED\n",
 		"it's \\ a $HOME test",
+		"$((x[$(touch PWNED)]))",
 	} {
 		t.Run(strconv.Itoa(i), func(t *testing.T) { // (the name is in the temp path: keep it plain)
 			src := filepath.Join(t.TempDir(), "payload")
 			require.NoError(t, os.WriteFile(src, []byte(payload), 0o644))
 			final, repo, _ := runWorkflowSteps(t, []StepDef{
 				{Name: "produce", Type: "shell", Command: "cat '" + filepath.ToSlash(src) + "'"},
-				{Name: "use", Type: "shell", Command: "printf %s {{prev_stdout_content}} > got.txt && printf %s {{step_0_stdout_content}} > got0.txt"},
+				{Name: "use", Type: "shell", Command: `cat "$CORAL_PREV_STDOUT" > got.txt && cat "$CORAL_STEP_0_STDOUT" > got0.txt && printf %s "$(cat "$CORAL_PREV_STDOUT")" > arg.txt`},
 			})
 			assert.Equal(t, "completed", final.Status, "%v %s", final.ErrorMsg, final.StepResults)
 			assert.NoFileExists(t, filepath.Join(repo, "PWNED"), "the payload ran a command")
-			for _, f := range []string{"got.txt", "got0.txt"} {
+			for f, want := range map[string]string{"got.txt": payload, "got0.txt": payload, "arg.txt": strings.TrimRight(payload, "\n")} {
 				got, err := os.ReadFile(filepath.Join(repo, f))
 				require.NoError(t, err)
-				// Exactly, as one word (trailing newlines dropped, as command substitution does).
-				assert.Equal(t, strings.TrimRight(payload, "\n"), string(got), "the content arrives exactly, as one word")
+				assert.Equal(t, want, string(got), "%s: the content arrives exactly", f)
 			}
+		})
+	}
+}
+
+// #637: a workflow saved before content templates were refused in shell commands fails that step, saying what to use instead, and runs nothing of
+// it; the steps before it ran as usual.
+func TestASavedContentTemplateFailsItsStepBeforeRunning(t *testing.T) {
+	for i, c := range []struct{ cmd, want string }{
+		{"touch ran; echo {{prev_stdout_content}}", `cat "$CORAL_PREV_STDOUT"`},
+		{`touch ran; echo "{{prev_artifact_content}}"`, `"$CORAL_PREV_ARTIFACT_CONTENT"`},
+		{"touch ran; cat <<EOF\n{{step_0_stdout_content}}\nEOF", `cat "$CORAL_STEP_0_STDOUT"`},
+		{"touch ran # {{prev_stderr_content}}", `cat "$CORAL_PREV_STDERR"`},
+		{"touch ran; echo {{anything_content}}", `cat "$CORAL_PREV_STDOUT"`},
+	} {
+		t.Run(strconv.Itoa(i), func(t *testing.T) {
+			final, repo, runDir := runWorkflowSteps(t, []StepDef{
+				{Name: "first", Type: "shell", Command: "echo first > first.txt"},
+				{Name: "use", Type: "shell", Command: c.cmd},
+			})
+			assert.Equal(t, "failed", final.Status)
+			assert.FileExists(t, filepath.Join(repo, "first.txt"), "the step before it ran")
+			assert.NoFileExists(t, filepath.Join(repo, "ran"), "nothing of the step ran")
+			var results []StepResult
+			require.NoError(t, json.Unmarshal([]byte(final.StepResults), &results))
+			require.Len(t, results, 2)
+			require.NotNil(t, results[1].ExitCode)
+			assert.Equal(t, 1, *results[1].ExitCode)
+			assert.Contains(t, results[1].ErrorTail, "is not allowed in a shell command")
+			assert.Contains(t, results[1].ErrorTail, c.want)
+			stderr, err := os.ReadFile(filepath.Join(runDir, "step_1", "stderr.txt"))
+			require.NoError(t, err)
+			assert.Contains(t, string(stderr), c.want, "the step's stderr says it too")
 		})
 	}
 }
@@ -139,34 +171,24 @@ func TestBigArtifactIsNotPutInTheEnvironment(t *testing.T) {
 	assert.Equal(t, "ab", read("s.txt"), "NUL stripped")
 }
 
-// Prompts keep plain text (not shell-quoted); shell commands get one quoted word.
+// An agent prompt keeps content templates, as plain text; a shell command refuses them (#637) and keeps its path templates.
 func TestContentTemplateModes(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "stdout.txt")
-	require.NoError(t, os.WriteFile(out, []byte("it's"), 0o644))
+	require.NoError(t, os.WriteFile(out, []byte("it's\n"), 0o644))
 	env := []string{"CORAL_PREV_STDOUT=" + out, "CORAL_WORKFLOW_RUN_DIR=" + dir} // a step always has its run folder
-	assert.Equal(t, "say it's", expandTemplates("say {{prev_stdout_content}}", env))
-	got, err := expandShellTemplates("echo {{prev_stdout_content}}", env)
-	require.NoError(t, err)
-	assert.Equal(t, `echo 'it'\''s'`, got)
-	got, err = expandShellTemplates("cat {{prev_stdout}}", env)
+	assert.Equal(t, "say it's\n", expandTemplates("say {{prev_stdout_content}}", env))
+	_, err := expandShellTemplates("echo {{prev_stdout_content}}", env)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `{{prev_stdout_content}} is not allowed in a shell command`)
+	got, err := expandShellTemplates("cat {{prev_stdout}}", env)
 	require.NoError(t, err)
 	assert.Equal(t, "cat '"+filepath.ToSlash(out)+"'", got, "a path, with forward slashes in a shell command (#3638; unchanged on Unix), as one quoted word (#3930)")
 }
 
-// F1: as command substitution, trailing newlines are dropped and embedded ones kept, so the
-// usual "use the previous step's output as an argument" works (git rev-parse --verify).
-func TestContentTemplateDropsTrailingNewlines(t *testing.T) {
-	dir := t.TempDir()
-	out := filepath.Join(dir, "stdout.txt")
-	env := []string{"CORAL_PREV_STDOUT=" + out, "CORAL_WORKFLOW_RUN_DIR=" + dir} // a step always has its run folder
-	for in, want := range map[string]string{"main\n": "'main'", "a\nb\n": "'a\nb'", "x\n\n\n": "'x'", "": "''"} {
-		require.NoError(t, os.WriteFile(out, []byte(in), 0o644))
-		got, err := expandShellTemplates("{{prev_stdout_content}}", env)
-		require.NoError(t, err)
-		assert.Equal(t, want, got, "%q", in)
-	}
-
+// The documented replacement for a content template as an argument: "$(cat "$CORAL_PREV_STDOUT")" drops trailing newlines, so the previous
+// step's output works as an argument (git rev-parse --verify).
+func TestPreviousOutputAsAnArgument(t *testing.T) {
 	repo := t.TempDir()
 	run := func(args ...string) string {
 		cmd := consoletest.HiddenCommand("git", args...)
@@ -179,43 +201,25 @@ func TestContentTemplateDropsTrailingNewlines(t *testing.T) {
 	run("-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "x")
 	final, _, _ := runWorkflowStepsIn(t, repo, []StepDef{
 		{Name: "branch", Type: "shell", Command: "git rev-parse --abbrev-ref HEAD"},
-		{Name: "verify", Type: "shell", Command: "git rev-parse --verify {{prev_stdout_content}} > sha.txt"},
+		{Name: "verify", Type: "shell", Command: `git rev-parse --verify "$(cat "$CORAL_PREV_STDOUT")" > sha.txt`},
 	})
 	assert.Equal(t, "completed", final.Status, "%v %s", final.ErrorMsg, final.StepResults)
 	sha, _ := os.ReadFile(filepath.Join(repo, "sha.txt"))
 	assert.Len(t, strings.TrimSpace(string(sha)), 40)
 }
 
-// F2: a refused artifact is visible in the step (a note and a stderr line), and the next
-// step's {{prev_artifact_content}} is an empty word, never the template text.
+// F2: a refused artifact is visible in the step (a note and a stderr line), and the next step has no CORAL_PREV_ARTIFACT_CONTENT.
 func TestRefusedArtifactIsVisibleAndEmpty(t *testing.T) {
 	linktest.RequireSymlinks(t) // the step makes its link with ln -s; without the privilege it makes a plain file and the test checks nothing
 	outside := t.TempDir()
 	final, repo, _ := runWorkflowSteps(t, []StepDef{
 		{Name: "link", Type: "shell", Command: lnS + ` "` + outside + `" "$CORAL_WORKFLOW_STEP_DIR/sub"; echo data`, OutputArtifact: "sub/a.txt"},
-		{Name: "use", Type: "shell", Command: `printf '[%s]' {{prev_artifact_content}} > got.txt`},
+		{Name: "use", Type: "shell", Command: `printf '[%s]' "$CORAL_PREV_ARTIFACT_CONTENT" > got.txt`},
 	})
 	assert.Equal(t, "completed", final.Status, "%v", final.ErrorMsg)
 	var results []StepResult
 	require.NoError(t, json.Unmarshal([]byte(final.StepResults), &results))
 	assert.Contains(t, results[0].Note, `output_artifact "sub/a.txt" was not written`)
 	got, _ := os.ReadFile(filepath.Join(repo, "got.txt"))
-	assert.Equal(t, "[]", string(got), "an empty word, not {{prev_artifact_content}}")
-}
-
-// F3: content over 64 KiB fails the step with a message that names the file form, never an
-// exec failure with no message.
-func TestTooBigContentTemplateFailsClearly(t *testing.T) {
-	final, _, _ := runWorkflowSteps(t, []StepDef{
-		{Name: "big", Type: "shell", Command: "head -c 200000 /dev/zero | tr '\\000' a"},
-		{Name: "use", Type: "shell", Command: "printf %s {{prev_stdout_content}} | wc -c"},
-	})
-	assert.Equal(t, "failed", final.Status)
-	var results []StepResult
-	require.NoError(t, json.Unmarshal([]byte(final.StepResults), &results))
-	require.Len(t, results, 2)
-	require.NotNil(t, results[1].ExitCode)
-	assert.Equal(t, 1, *results[1].ExitCode)
-	assert.Contains(t, results[1].ErrorTail, "{{prev_stdout_content}} is 200000 bytes")
-	assert.Contains(t, results[1].ErrorTail, "$CORAL_PREV_STDOUT")
+	assert.Equal(t, "[]", string(got), "no content from outside the step's folder")
 }

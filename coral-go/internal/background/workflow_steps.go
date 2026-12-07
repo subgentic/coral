@@ -126,11 +126,11 @@ func (wr *WorkflowRunner) executeShellStep(ctx context.Context, runID int64, ste
 	stepCtx, cancel := context.WithTimeout(ctx, time.Duration(timeout)*time.Second)
 	defer cancel()
 
-	// Expand {{var}} templates: paths as they are, step output as one quoted shell word
-	// (#3423). Commands can also reference $CORAL_PREV_STDOUT etc. directly.
+	// Expand {{var}} path templates, each quoted for where it sits. Step output reaches the command only through the environment
+	// ($CORAL_PREV_STDOUT, $CORAL_PREV_ARTIFACT_CONTENT ...): a command holding a content template is refused (#637).
 	expandedCmd, terr := expandShellTemplates(step.Command, env)
 	if terr != nil {
-		// Never an exec that fails with no message (E2BIG): say why, in the step (#3423 F3).
+		// The step fails before anything runs, saying why and what to use instead.
 		msg := "coral: " + terr.Error() + "\n"
 		sf.writeNew("stderr.txt", []byte(msg))
 		sf.writeNew("stdout.txt", nil)

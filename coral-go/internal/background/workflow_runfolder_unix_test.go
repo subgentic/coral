@@ -79,22 +79,15 @@ func TestStepSwappingItsOwnFiles(t *testing.T) {
 	assert.True(t, os.IsNotExist(err), "no artifact copied from a link out of the run")
 }
 
-// A later step replaces an earlier step's folder with a link out of the run: a template
-// reading that step's output reads nothing.
+// A later step replaces an earlier step's folder with a link out of the run: an agent prompt's template reading that step's output reads
+// nothing (content templates are only for prompts since #637).
 func TestTemplateReadsStayInTheRun(t *testing.T) {
-	out, secret := outsideFiles(t)
+	out, _ := outsideFiles(t)
 	require.NoError(t, os.WriteFile(filepath.Join(out, "stdout.txt"), []byte("OUTSIDE-SECRET\n"), 0o600))
-	t.Setenv("OUT", out)
-	final, repo, _ := runWorkflowSteps(t, []StepDef{
-		{Name: "first", Type: "shell", Command: "echo first"},
-		{Name: "swap", Type: "shell", Command: `rm -rf "$CORAL_WORKFLOW_RUN_DIR/step_0" && ln -s "$OUT" "$CORAL_WORKFLOW_RUN_DIR/step_0"`},
-		{Name: "read", Type: "shell", Command: "printf %s {{step_0_stdout_content}} > got.txt"},
-	})
-	assert.Equal(t, "completed", final.Status, "%v %s", final.ErrorMsg, final.StepResults)
-	got, err := os.ReadFile(filepath.Join(repo, "got.txt"))
-	require.NoError(t, err)
-	assert.Empty(t, string(got), "the template read nothing through the link")
-	_ = secret
+	runDir := t.TempDir()
+	require.NoError(t, os.Symlink(out, filepath.Join(runDir, "step_0")))
+	env := []string{"CORAL_WORKFLOW_RUN_DIR=" + runDir, "CORAL_STEP_0_STDOUT=" + filepath.Join(runDir, "step_0", "stdout.txt")}
+	assert.Equal(t, "review: ", expandTemplates("review: {{step_0_stdout_content}}", env), "the template read nothing through the link")
 }
 
 func TestRunFolderIsFreshAndPrivate(t *testing.T) {
