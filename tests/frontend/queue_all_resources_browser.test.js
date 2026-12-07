@@ -24,8 +24,8 @@ const STUB = `(() => { const real = window.fetch.bind(window);
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const shot = sceneShots(Page, 'queue-all');
-    const open = async url => { await Page.navigate({ url: BASE + url }); await Page.loadEventFired(); await install(); await coralReady(ev); await waitFor(`!!document.querySelector('#queue-tab-body > h2')`, 'Queues drawn', 10000); };
-    const title = () => ev(`document.querySelector('#queue-tab-body > h2').textContent`);
+    const open = async url => { await Page.navigate({ url: BASE + url }); await Page.loadEventFired(); await install(); await coralReady(ev); await waitFor(`!!document.querySelector('#queue-tab-body h2')`, 'Queues drawn', 10000); };
+    const title = () => ev(`document.querySelector('#queue-tab-body h2').textContent`);
     const groups = () => ev(`[...document.querySelectorAll('#queue-tab-body .queue-res-open')].map(a => a.textContent)`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Page.addScriptToEvaluateOnNewDocument({ source: STUB });
@@ -34,7 +34,7 @@ const STUB = `(() => { const real = window.fetch.bind(window);
             const nav = mobile ? '#queue-tab-body > .view-list' : '#queue-nav-list';
             const current = () => ev(`document.querySelector('${nav} button[aria-current="true"], ${nav} button[aria-selected="true"], ${nav} button.active')?.dataset.key ?? null`);
             await open('/queue');
-            await waitFor(`document.querySelectorAll('${nav} button[data-key^="resource:"]').length === 3 && document.querySelectorAll('#queue-tab-body .queue-res-open').length === 2`, w + ': All resources and its table', 10000).catch(async e => { throw new Error(e.message + ' ' + await ev(`JSON.stringify({ keys: [...document.querySelectorAll('${nav} button[data-key]')].map(b => b.dataset.key), h2: document.querySelector('#queue-tab-body > h2')?.textContent, groups: [...document.querySelectorAll('#queue-tab-body tr.dt-group, #queue-tab-body .queue-res-open')].map(g => g.className + ':' + g.textContent), href: location.href })`)); });
+            await waitFor(`document.querySelectorAll('${nav} button[data-key^="resource:"]').length === 3 && document.querySelectorAll('#queue-tab-body .queue-res-open').length === 2`, w + ': All resources and its table', 10000).catch(async e => { throw new Error(e.message + ' ' + await ev(`JSON.stringify({ keys: [...document.querySelectorAll('${nav} button[data-key]')].map(b => b.dataset.key), h2: document.querySelector('#queue-tab-body h2')?.textContent, groups: [...document.querySelectorAll('#queue-tab-body tr.dt-group, #queue-tab-body .queue-res-open')].map(g => g.className + ':' + g.textContent), href: location.href })`)); });
             assert.deepEqual(await ev(`[...document.querySelectorAll('${nav} button[data-key^="resource:"]')].map(b => b.dataset.key)`), ['resource:', 'resource:mac-heavy', 'resource:mini'], w + ': All resources is the first entry');
             assert.equal(await ev(`document.querySelector('${nav} button[data-key="resource:"] .view-list-name').textContent`), 'All resources');
             if (!mobile) assert.deepEqual(await ev(`[...document.querySelectorAll('#queue-nav-list button[data-key="resource:"] .view-list-sub, #queue-nav-list button[data-key="resource:"] .view-list-count')].map(e => e.textContent)`), ['2 resources', '1 waiting'], 'what All holds, under its name, and who waits across them');
@@ -48,17 +48,17 @@ const STUB = `(() => { const real = window.fetch.bind(window);
             await setTheme(ev, 'dark');
             // a resource's heading opens its own view; All resources brings the table back
             await ev(`[...document.querySelectorAll('#queue-tab-body .queue-res-open')].find(a => a.textContent.startsWith('mini:')).click(); true`);
-            await waitFor(`location.search === '?resource=mini' && document.querySelector('#queue-tab-body > h2').textContent === 'mini'`, w + ': the heading opens mini', 10000);
+            await waitFor(`location.search === '?resource=mini' && document.querySelector('#queue-tab-body h2').textContent === 'mini'`, w + ': the heading opens mini', 10000);
             assert.equal(await current(), 'resource:mini');
             assert.equal(await ev(`document.querySelectorAll('#queue-tab-body .queue-res-open').length`), 0, 'a resource\'s own view does not link to itself');
             await ev(`document.querySelector('${nav} button[data-key="resource:"]').click(); true`);
-            await waitFor(`location.pathname === '/queue' && location.search === '' && document.querySelector('#queue-tab-body > h2').textContent === 'All resources'`, w + ': back to All resources', 10000);
+            await waitFor(`location.pathname === '/queue' && location.search === '' && document.querySelector('#queue-tab-body h2').textContent === 'All resources'`, w + ': back to All resources', 10000);
             await ev(`history.back(); true`);
-            await waitFor(`location.search === '?resource=mini' && document.querySelector('#queue-tab-body > h2').textContent === 'mini'`, w + ': Back opens mini again', 10000);
+            await waitFor(`location.search === '?resource=mini' && document.querySelector('#queue-tab-body h2').textContent === 'mini'`, w + ': Back opens mini again', 10000);
             // the resource's how-to is behind an (i) after its name (the Operator, task #24936); the line under the name says what it is
             assert.equal(await ev(`document.querySelector('#queue-tab-body > .queue-tab-desc').textContent`), 'Resources · 2 slots on mini');
             assert.equal(await ev(`/The Mac mini/.test(document.getElementById('queue-tab-body').textContent)`), false, w + ': the description is not on the page');
-            const INFO = `#queue-tab-body > h2 button.ainfo-btn[aria-label="About mini"]`;
+            const INFO = `#queue-tab-body h2 button.ainfo-btn[aria-label="About mini"]`;
             assert.equal(await ev(`!!document.querySelector('${INFO}')`), true, w + ': an (i) named About mini after the title');
             await ev(framesJs(2)); await shot(`resource-${w}`);
             for (const how of mobile ? ['tap', 'keyboard'] : ['click', 'keyboard']) {
@@ -76,10 +76,10 @@ const STUB = `(() => { const real = window.fetch.bind(window);
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
         for (const url of ['/queue?view=resources', '/queue?view=queue', '/queue?resource=gone']) { // the old addresses, and a resource that is no longer defined
             await open(url);
-            await waitFor(`document.querySelector('#queue-tab-body > h2').textContent === 'All resources' && document.querySelectorAll('#queue-tab-body .queue-res-open').length === 2`, url + ' opens All resources', 10000);
+            await waitFor(`document.querySelector('#queue-tab-body h2').textContent === 'All resources' && document.querySelectorAll('#queue-tab-body .queue-res-open').length === 2`, url + ' opens All resources', 10000);
         }
         await open('/queue?resource=mac-heavy');
-        await waitFor(`document.querySelector('#queue-tab-body > h2').textContent === 'mac-heavy'`, '?resource=mac-heavy still opens it', 10000);
+        await waitFor(`document.querySelector('#queue-tab-body h2').textContent === 'mac-heavy'`, '?resource=mac-heavy still opens it', 10000);
         console.log('PASS Queues All resources: first entry and default at 1280 and 390, every resource in one table, a heading opens its resource, old addresses open it');
     } finally { await client.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

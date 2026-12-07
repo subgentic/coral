@@ -28,8 +28,8 @@ const STUB = `(() => { window.__spreadReads = 0; const real = window.fetch.bind(
     const here = () => ev(`location.pathname + location.search`);
     const searchVisible = () => ev(`[...document.querySelectorAll('#queue-search, .phone-bar-search')].some(e => e.getClientRects().length && !e.closest('[hidden]'))`);
     const bottomNav = async label => assert.deepEqual(await ev(`(() => { const n = document.getElementById('phone-nav'), r = n?.getBoundingClientRect(); return n && getComputedStyle(n).visibility !== 'hidden' && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight + 1 ? [...n.querySelectorAll('.phone-nav-slot')].filter(e => e.getClientRects().length).map(e => e.querySelector('.phone-nav-label').textContent.trim()) : []; })()`), ['Agents', 'Inbox', 'Automations', 'Analytics'], label + ': four bottom tabs visible within the phone viewport');
-    const open = async url => { await Page.navigate({ url: BASE + url }); await Page.loadEventFired(); await install(); await coralReady(ev); await waitFor(`!!document.querySelector('#queue-tab-body > h2')`, 'Queues drawn', 10000); };
-    const title = () => ev(`document.querySelector('#queue-tab-body > h2').firstChild.textContent`);
+    const open = async url => { await Page.navigate({ url: BASE + url }); await Page.loadEventFired(); await install(); await coralReady(ev); await waitFor(`!!document.querySelector('#queue-tab-body h2')`, 'Queues drawn', 10000); };
+    const title = () => ev(`document.querySelector('#queue-tab-body h2').firstChild.textContent`);
     const tab = () => ev(`document.querySelector('#queue-tab-body .queue-res-tabs [aria-selected="true"]')?.textContent || ''`);
     const KEYS = ['resource:', 'resource:mac-heavy', 'resource:heavy', 'deploy:1']; // All resources first (task #24936)
     try {
@@ -53,15 +53,15 @@ const STUB = `(() => { window.__spreadReads = 0; const real = window.fetch.bind(
             assert.equal(await tab(), '', 'All resources has no tabs');
             assert.equal(await searchVisible(), true, w + ': All resources has Search');
             await ev(`document.querySelector('${nav} button[data-key="resource:mac-heavy"]').click(); true`);
-            await waitFor(`location.search === '?resource=mac-heavy' && document.querySelector('#queue-tab-body > h2').firstChild.textContent === 'mac-heavy'`, 'mac-heavy and its address', 10000);
+            await waitFor(`location.search === '?resource=mac-heavy' && document.querySelector('#queue-tab-body h2').firstChild.textContent === 'mac-heavy'`, 'mac-heavy and its address', 10000);
             assert.equal(await ev(`document.querySelector('#queue-tab-body > .queue-tab-desc').textContent`), 'Resources · 2 slots', 'what it is, in one line; its how-to is behind the (i) (task #24936)');
-            assert.equal(await ev(`!!document.querySelector('#queue-tab-body > h2 .ainfo-btn[aria-label="About mac-heavy"]')`), true);
+            assert.equal(await ev(`!!document.querySelector('#queue-tab-body h2 .ainfo-btn[aria-label="About mac-heavy"]')`), true);
             assert.equal(await tab(), 'Slots and line');
             assert.equal(await searchVisible(), true, w + ': Slots and line has Search');
             assert.equal(await ev(`window.__spreadReads`), 0, 'Slots and line does not fetch Spread');
             // the pool, then its Spread tab
             await ev(`document.querySelector('${nav} button[data-key="resource:heavy"]').click(); true`);
-            await waitFor(`location.search === '?resource=heavy' && document.querySelector('#queue-tab-body > h2').textContent === 'heavy'`, 'the pool and its address', 10000);
+            await waitFor(`location.search === '?resource=heavy' && document.querySelector('#queue-tab-body h2').textContent === 'heavy'`, 'the pool and its address', 10000);
             assert.equal(await ev(`document.querySelector('#queue-tab-body > .queue-tab-desc').textContent`), 'Resources · Pool · 2 computers');
             await waitFor(`document.querySelectorAll('#queue-tab-body tbody tr[data-key], #queue-tab-body .dt-mail-row').length === 2`, 'the pool\'s holder and its line', 10000);
             await ev(framesJs(2));
@@ -93,8 +93,8 @@ const STUB = `(() => { window.__spreadReads = 0; const real = window.fetch.bind(
             await waitFor(`location.search === '?resource=heavy&tab=spread' && !!document.querySelector('#queue-tab-body .queue-spread')`, 'Back keeps Spread', 10000);
             // the Deploys queue
             await ev(`document.querySelector('${nav} button[data-key="deploy:1"]').click(); true`);
-            await waitFor(`location.search === '?deploy=1' && /^coral-go main/.test(document.querySelector('#queue-tab-body > h2')?.textContent || '')`, 'the Deploys queue and its address', 10000);
-            assert.equal(await ev(`document.querySelector('#queue-tab-body > h2 .queue-experimental')?.textContent`), 'Experimental');
+            await waitFor(`location.search === '?deploy=1' && /^coral-go main/.test(document.querySelector('#queue-tab-body h2')?.textContent || '')`, 'the Deploys queue and its address', 10000);
+            assert.equal(await ev(`document.querySelector('#queue-tab-body h2 .queue-experimental')?.textContent`), 'Experimental');
             assert.equal(await ev(`!!document.querySelector('#queue-tab-body .queue-merges select')`), false, 'the sidebar picks the queue: no select on the page');
             await shot(`deploys-${w}`);
             if (!mobile) {
@@ -105,13 +105,13 @@ const STUB = `(() => { window.__spreadReads = 0; const real = window.fetch.bind(
         }
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
         await open('/queue?view=spread'); // the old address of Spread across computers: the first pool's Spread tab
-        await waitFor(`!!document.querySelector('#queue-tab-body .queue-spread') && document.querySelector('#queue-tab-body > h2').textContent === 'heavy'`, 'old Spread address', 10000);
+        await waitFor(`!!document.querySelector('#queue-tab-body .queue-spread') && document.querySelector('#queue-tab-body h2').textContent === 'heavy'`, 'old Spread address', 10000);
         await open('/queue?view=merges'); // the old address of Merges
-        await waitFor(`/^coral-go main/.test(document.querySelector('#queue-tab-body > h2').textContent)`, 'old Merges address', 10000);
+        await waitFor(`/^coral-go main/.test(document.querySelector('#queue-tab-body h2').textContent)`, 'old Merges address', 10000);
         await open('/queue?view=resources');
-        await waitFor(`!!document.querySelector('#queue-tab-body .queue-tab-table') && document.querySelector('#queue-tab-body > h2').textContent === 'All resources'`, 'old Resources address: All resources (task #24936)', 10000);
+        await waitFor(`!!document.querySelector('#queue-tab-body .queue-tab-table') && document.querySelector('#queue-tab-body h2').textContent === 'All resources'`, 'old Resources address: All resources (task #24936)', 10000);
         await open('/queue?view=spread&view=spread');
-        await waitFor(`!!document.querySelector('#queue-tab-body .queue-tab-table') && document.querySelector('#queue-tab-body > h2').textContent === 'All resources'`, 'repeated view parameters open All resources', 10000);
+        await waitFor(`!!document.querySelector('#queue-tab-body .queue-tab-table') && document.querySelector('#queue-tab-body h2').textContent === 'All resources'`, 'repeated view parameters open All resources', 10000);
         if (process.env.QUEUES_MOCK_DIR) { // the spec's mock 1 at the same widths, for the side-by-side review (task #24835)
             const tree = await Page.getFrameTree();
             for (const w of [1280, 390]) {
