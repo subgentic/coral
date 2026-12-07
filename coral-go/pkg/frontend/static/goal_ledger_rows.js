@@ -55,9 +55,14 @@ export function subjectModels(files, questions, { team, stateOf, openFile, openQ
 /** The old hooks the Goals suites and the page's other code select on, kept on the shared row's nodes: the name, the quote, the status pill, the task id on the name. */
 function hooks(row, taskId, compact = false) {
     if (compact && ['task', 'item'].includes(row.dataset.irKind)) {
-        row.classList.add('gl-compact-child');
+        row.classList.add('ir-force-compact');
         const quote = row.querySelector('.ir-quote');
-        if (quote) { quote.title = quote.textContent; row.querySelector('.ir-title')?.append(quote); }
+        if (quote) {
+            quote.title = quote.textContent;
+            const name = row.querySelector('.ir-name'), line = document.createElement('span');
+            line.className = 'ir-fileline ir-mode-field'; line.style.setProperty('--ir-mode-column', name.style.getPropertyValue('--ir-mode-column'));
+            name.before(line); name.classList.remove('ir-mode-field'); line.append(name, quote);
+        }
         const details = row.querySelector('.ir-mode-details');
         if (details?.textContent.trim()) row.title = details.textContent.trim();
     }
