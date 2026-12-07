@@ -215,3 +215,38 @@ func templateDocNamed(t *testing.T, id, name string) map[string]any {
 	m["name"] = name
 	return m
 }
+
+// Task #24916 (QA's SHOULD on #24849): any agent may check a deploys document, but a deploys queue's folder is the Operator's at this computer to read (GET /api/queues shows it to
+// them only). An agent's check names no repository path, not even the root its own folder resolves to, and its Changes never say whether its guess matches the stored folder.
+func TestQueuesAnAgentsDeploysCheckNamesNoRepoPath(t *testing.T) {
+	g := newApplyRig(t)
+	g.subscribe("alpha", "Dev A", "Developer", false)
+	repo, other := g.defs.repoOf("alpha"), g.defs.repoOf("beta")
+	doc := templateDoc(t, "merges")
+	doc["name"], doc["repo"] = "Shop web", repo
+	code, out := g.put("operator", "/api/queues/Shop%20web", doc)
+	require.Equal(t, 200, code, out)
+
+	answers := map[string][]any{}
+	for _, guess := range []string{filepath.Join(repo, "sub"), other} {
+		doc["repo"] = guess
+		var buf bytes.Buffer
+		require.NoError(t, json.NewEncoder(&buf).Encode(doc))
+		req := withActor(httptest.NewRequest("PUT", "/api/queues/Shop%20web?check=1", &buf), Actor{Kind: ActorToken, Name: "Dev A", Session: "Dev A"})
+		rec := httptest.NewRecorder()
+		g.r.ServeHTTP(rec, req)
+		require.Equal(t, 200, rec.Code, rec.Body.String())
+		assert.NotContains(t, rec.Body.String(), repo, "an agent's check carries no repository path")
+		assert.NotContains(t, rec.Body.String(), other, "nor the root its guess resolves to")
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &out))
+		assert.Contains(t, out["meaning"], "watches the repository named in the document")
+		answers[guess], _ = out["changes"].([]any)
+	}
+	assert.Equal(t, answers[filepath.Join(repo, "sub")], answers[other], "Changes say the same for a right and a wrong guess of the folder")
+	assert.NotContains(t, answers[other], "repo")
+
+	code, out = g.put("operator", "/api/queues/Shop%20web?check=1", doc)
+	require.Equal(t, 200, code, out)
+	assert.Contains(t, out["meaning"], "watches "+other, "the Operator's own check names the folder")
+	assert.Equal(t, []any{"repo"}, out["changes"], "and says the folder would change")
+}
