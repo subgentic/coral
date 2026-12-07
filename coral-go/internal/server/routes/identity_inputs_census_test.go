@@ -456,6 +456,7 @@ func TestIdentityQueryReadsAreClassified(t *testing.T) {
 // names a thing the request is about (a member named in a path is a target, as the group member
 // to remove). A new one, such as {subscriberID}, fails here until it is classified.
 var knownPathParams = map[string]string{
+	"task":         "a task number in a Deploys queue hold (the queue id comes first in the path): a target, on a route only the Operator, an Orchestrator or the named mover can call",
 	"n":            "a batch number inside a merge queue (the queue id comes first in the path): a target, on routes only the Operator or an Orchestrator can call",
 	"doc":          "an edit made in Dropbox, by its document id (32 hex, checked): a target; only the Operator on this computer decides it (refuseCloud), and only for the account connected now (#14714)",
 	"project":      "the board (an id or a label); the identity layer resolves it and compares it with the token's board",
