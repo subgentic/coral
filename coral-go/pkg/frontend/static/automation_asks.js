@@ -205,11 +205,15 @@ function steps(d) {
     return ol;
 }
 
-const ruleWords = r => { const parts = []; if (r.reviewers) parts.push(`${r.reviewers} reviewer${r.reviewers === 1 ? '' : 's'}, not the author`); for (const e of r.evidence || []) parts.push(e === 'pull_request' ? 'a pull request' : e === 'commit' ? 'a commit' : e); return parts.map(p => `${p} (${r.level || 'warn'})`).join(' · '); };
+// A rule's level (slice 2, #24790): its own, else its kind's, else the playbook's, else warn (board.PlaybookRules.LevelOf).
+const levelOf = (r, rule) => (rule === 'reviewers' ? r.reviewers_level : (r.evidence_levels || {})[rule.replace('evidence:', '')] || r.evidence_level) || r.level || 'warn';
+const ruleWords = r => { const parts = []; if (r.reviewers) parts.push(`${r.reviewers} reviewer${r.reviewers === 1 ? '' : 's'}, not the author (${levelOf(r, 'reviewers')})`); for (const e of r.evidence || []) parts.push(`${e === 'pull_request' ? 'a pull request' : e === 'commit' ? 'a commit' : e} (${levelOf(r, 'evidence:' + e)})`); return parts.join(' · '); };
 const prNumber = u => { const m = /\/(?:pull|pulls|merge_requests|pull-requests)\/(\d+)/.exec(u || ''); return m ? m[1] : ''; };
 const STATUS_TASK = { completed: 'Completed', in_progress: 'In progress', review_pending: 'In review', pending: 'Queued', blocked: 'Blocked', skipped: 'Skipped', cancelled: 'Cancelled', backlog: 'Backlog' };
 const TASK_TONE = { completed: 'ask-tone-ok', review_pending: 'ask-tone-blue' }; // the mock: Completed green, In review blue, the rest grey
 const RULE_NAME = { reviewers: 'reviewers', 'evidence:pull_request': 'evidence is a pull request', 'evidence:commit': 'evidence is a commit' };
+const RULE_SHORT = { reviewers: 'reviewers', 'evidence:pull_request': 'pull request', 'evidence:commit': 'commit' }; // the mock's You waived "pull request"
+const waivedBy = w => (w.waived_by === 'Operator' ? 'You' : w.waived_by || 'The Operator');
 function evidence(task) {
     const box = t('span', 'ask-evidence');
     for (const u of task.pull_requests) { const n = prNumber(u); const c = extLink(n ? `PR #${n}` : 'Pull request', u); c.classList.add('chip', 'ask-chip', 'ask-chip-pr'); box.append(c); }
@@ -232,35 +236,43 @@ function tasksSection(d) {
         columns: [
             { key: 'task', label: 'Task', primary: true, width: 'grow', cell: x => { const b = DT.primaryButton(x.title, `Open ${x.title}`); b.prepend(t('span', 'ask-task-num', `#${x.id}`)); return b; }, subtitle: x => `task #${x.id}` }, // Compact puts the number before the title, Normal after it (the mock)
             { key: 'evidence', label: 'Evidence', width: '14rem', dropAt: 52, cell: evidence },
-            { key: 'rules', label: 'Rules', width: '6rem', dropAt: 36, cell: x => x.warnings.length ? t('span', 'chip ask-chip ask-chip-warn', 'Warning') : t('span', 'ask-none-word', '\u2014') }, // Compact's Rules column; a Normal row shows its notes instead
+            { key: 'rules', label: 'Rules', width: '6rem', dropAt: 36, cell: x => x.warnings.length ? t('span', 'chip ask-chip ask-chip-warn', 'Warning') : (x.waivers || []).length ? t('span', 'chip ask-chip ask-chip-override', 'Override') : t('span', 'ask-none-word', '\u2014') }, // Compact's Rules column; a Normal row shows its notes instead
             { key: 'who', label: 'Owner', width: '7.5rem', dropAt: 36, cell: x => { const w = t('span', 'ask-owner'); w.append(DT.avatars(x.assigned_to ? [{ name: x.assigned_to }] : [], x.assigned_to || 'Nobody yet'), t('span', 'ask-owner-name', x.assigned_to || 'Nobody yet')); return w; } },
             { key: 'status', label: 'Status', width: '7.5rem', cell: x => DT.chip(STATUS_TASK[x.status] || x.status, TASK_TONE[x.status] || '') },
             { key: 'time', label: 'Updated', width: '5rem', tone: 'tertiary', cell: x => DT.el('span', 'dt-time', atWords(x.at)) },
         ],
-        detail: { id: x => String(x.id), open: x => x.warnings.length > 0, render: x => { const box = t('div', 'ask-task-notes'); for (const w of x.warnings) box.append(note(w)); return box; } },
+        detail: { id: x => String(x.id), open: x => x.warnings.length + (x.waivers || []).length > 0, render: x => { const box = t('div', 'ask-task-notes'); for (const w of x.warnings) box.append(note(w, levelOf(a.rules, w.rule))); for (const w of (x.waivers || [])) box.append(overrideNote(w)); return box; } },
         mail: x => ({ lead: { text: x.title, name: x.assigned_to || '' }, kindIcon: parts.kindIcon({ kind: 'task', icon: 'done', kindTone: 'blue', title: x.title }), title: x.title, snippet: `task #${x.id}${x.assigned_to ? ' · ' + x.assigned_to : ''}`, state: STATUS_TASK[x.status] || x.status, time: atWords(x.at), extra: taskPhoneChips(x) }), // a phone row is the mock's: the task's ring, then its status and evidence on one line
     }).el);
     sec.lastChild.classList.add('ask-tasks-list'); // a Normal row is the mock's: title and number, the evidence below (automation_asks.css)
     return sec;
 }
-const note = w => { const p = t('p', 'ask-note ask-note-warn'); p.append(t('b', null, 'Warning: '), `${w.missing}. The rule is on "warn", so the move was allowed.`); return p; };
+const note = (w, level) => { const p = t('p', 'ask-note ask-note-warn'); p.append(t('b', null, 'Warning: '), `${w.missing}. The rule is on "${level}", so the move was allowed.`); return p; };
+const overrideNote = w => { const p = t('p', 'ask-note ask-note-override'); p.append(t('b', null, 'Override: '), `${waivedBy(w)} waived "${RULE_SHORT[w.rule] || w.rule}": "${w.reason}"`); return p; }; // the Operator's waiver (slice 2, #24790): the reason is their words, drawn as text
 
 function rulesSection(d) {
     const a = d.ask, sec = t('section', 'ask-section'); sec.setAttribute('aria-labelledby', 'ask-rules-h');
-    const h = t('h3', null, 'Warnings, refusals and overrides'); h.id = 'ask-rules-h'; h.append(t('span', 'chip chip-count ask-count', String(a.rule_warnings.length)));
+    const waivers = a.rule_waivers || [];
+    const h = t('h3', null, 'Warnings, refusals and overrides'); h.id = 'ask-rules-h'; h.append(t('span', 'chip chip-count ask-count', String(a.rule_warnings.length + waivers.length)));
     sec.append(h);
     const list = t('ul', 'ask-events');
     const byId = new Map(a.tasks.map(x => [x.id, x]));
-    for (const w of a.rule_warnings) {
-        const li = t('li', 'ask-event'), task = byId.get(w.task_id);
-        const what = t('div', 'ask-event-what');
-        what.append(askLink(`task #${w.task_id}`, () => go({ view: 'team', id: a.board_id, sub: 'tasks', item: w.task_id })), ` ${task ? task.title + ': ' : ''}${w.missing}.`);
-        li.append(t('span', 'ask-event-at', atWords(w.updated_at || w.created_at)), t('span', 'chip ask-chip ask-chip-warn', 'Warning'), what);
-        what.append(t('div', 'ask-event-rule', `Rule: ${RULE_NAME[w.rule] || w.rule} (${a.rules.level || 'warn'}).`));
+    const taskLink = id => askLink(`task #${id}`, () => go({ view: 'team', id: a.board_id, sub: 'tasks', item: id }));
+    const events = [...a.rule_warnings.map(w => ({ at: w.updated_at || w.created_at, w })), ...waivers.map(o => ({ at: o.created_at, o }))].sort((x, y) => (Date.parse(y.at) || 0) - (Date.parse(x.at) || 0)); // newest first, as the mock (by time: the two tables write their stamps in different forms)
+    for (const { at, w, o } of events) {
+        const li = t('li', 'ask-event'), what = t('div', 'ask-event-what');
+        if (w) {
+            const task = byId.get(w.task_id);
+            what.append(taskLink(w.task_id), ` ${task ? task.title + ': ' : ''}${w.missing}.`, t('div', 'ask-event-rule', `Rule: ${RULE_NAME[w.rule] || w.rule} (${levelOf(a.rules, w.rule)}).`));
+            li.append(t('span', 'ask-event-at', atWords(at)), t('span', 'chip ask-chip ask-chip-warn', 'Warning'), what);
+        } else {
+            what.append(taskLink(o.task_id), ` ${waivedBy(o)} waived "${RULE_SHORT[o.rule] || o.rule}" for this task.`, t('div', 'ask-event-rule', `${o.waived_by === 'Operator' ? 'Your' : 'The'} reason: "${o.reason}"`));
+            li.append(t('span', 'ask-event-at', atWords(at)), t('span', 'chip ask-chip ask-chip-override', 'Override'), what);
+        }
         list.append(li);
     }
-    if (a.rule_warnings.length) sec.append(list);
-    sec.append(line('empty-state empty-state-tight', a.rule_warnings.length ? 'No refusal and no override: a playbook’s rules only warn so far.' : 'No warning. No refusal and no override: a playbook’s rules only warn so far.'));
+    if (events.length) sec.append(list);
+    sec.append(line('empty-state empty-state-tight', !events.length ? 'No warning, refusal or override.' : waivers.length ? 'No refusal: a refused move is told to the agent at once.' : 'No refusal and no override.')); // a refusal is not kept (slice 2 answers the move with it), so this list has none
     return sec;
 }
 

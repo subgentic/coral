@@ -8,7 +8,7 @@
 .ask-chip { --ask-tone: var(--text-secondary); color: var(--ask-tone); background: color-mix(in srgb, var(--ask-tone) 14%, transparent); text-decoration: none; }
 .ask-chip-warn { --ask-tone: var(--warning-text); }
 .ask-chip-refused { --ask-tone: var(--error-text); }
-.ask-chip-override, .ask-chip-plain { --ask-tone: var(--text-secondary); color: var(--text-primary); background: var(--bg-tertiary); }
+.ask-chip-override, .ask-chip-plain { --ask-tone: var(--text-secondary); color: var(--text-secondary); background: var(--bg-tertiary); }
 .ask-chip-ok { --ask-tone: var(--success-text); }
 .ask-chip-pr { --ask-tone: var(--link-text); }
 .ask-state-waiting { --goal-hue: var(--warning-text); --goal-text: var(--warning-text); }
@@ -51,9 +51,11 @@
 .ask-rules-line { margin: 0; font-size: var(--fs-sm); color: var(--text-secondary); }
 .ask-rules-line b { color: var(--text-primary); }
 .ask-task-notes { display: flex; flex-direction: column; gap: 6px; padding: 0 0 10px 28px; }
-.ask-note { margin: 0; max-width: 768px; padding: 6px 12px; border-left: 3px solid var(--ask-tone, var(--text-secondary)); border-radius: var(--radius-sm); background: var(--bg-tertiary); font-size: var(--fs-sm); }
+.ask-note { margin: 0; max-width: 768px; padding: 6px 12px; border-left: 3px solid var(--ask-tone, var(--text-secondary)); border-radius: var(--radius-sm); background: var(--bg-tertiary); font-size: var(--fs-md); }
 .ask-note-warn { --ask-tone: var(--warning-text); }
+.ask-note-override { --ask-tone: var(--text-muted); }
 .ask-note b { color: var(--ask-tone); }
+.ask-note-override b { color: var(--text-primary); } /* the mock: an override's word is plain, its bar grey */
 .ask-events { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-secondary); }
 .ask-event { display: grid; grid-template-columns: 88px 96px minmax(0, 1fr); gap: 12px; align-items: start; padding: 12px 14px; }
 .ask-event + .ask-event { border-top: 1px solid var(--border); }

@@ -107,6 +107,9 @@ func TestAsksListAnAskNoPlaybookTookUntilOneTakesIt(t *testing.T) {
 
 func TestAnAsksPageShowsItsRecordAndNeverItsSecretOrCallbackQuery(t *testing.T) {
 	e := newIntakeEnv(t)
+	// The feature playbook asks for two reviewers on each task, so the Operator has a rule to waive below.
+	withRules := strings.ReplaceAll(intakeFeature, "%DIR%", e.work) + "tasks:\n  move:\n    review: { reviewers: 2 }\n"
+	require.NoError(t, os.WriteFile(filepath.Join(e.srv.cfg.CoralDir(), "playbooks", "feature.yaml"), []byte(withRules), 0o600))
 	code, out := e.post(t, `{"source":"linear","id":"ENG-812","title":"Export invoices as CSV","labels":["agent-ready"],"link":"https://linear.example/ENG-812","callback_url":"https://hooks.example/coral?token=abc"}`, e.withKey)
 	require.Equal(t, http.StatusCreated, code, out)
 	id, _ := out["intake_id"].(string)
@@ -143,11 +146,41 @@ func TestAnAsksPageShowsItsRecordAndNeverItsSecretOrCallbackQuery(t *testing.T) 
 	require.Equal(t, http.StatusOK, code, out)
 	require.Len(t, asksOf(t, out), 1)
 	assert.Equal(t, id, asksOf(t, out)[0]["id"])
+	team, _ := page["team"].(string)
+	require.NotEmpty(t, team)
+	code, out = e.call(t, "GET", fmt.Sprintf("/api/intakes?board=%s&goal=%d", team, int(goal)), "", e.withKey)
+	require.Equal(t, http.StatusOK, code, out)
+	require.Len(t, asksOf(t, out), 1, "the goal page names its team, not the board id: the same ask")
+	assert.Equal(t, id, asksOf(t, out)[0]["id"])
 	code, out = e.call(t, "GET", fmt.Sprintf("/api/intakes?board=%s&goal=%d", board, int(goal)+1), "", e.withKey)
 	require.Equal(t, http.StatusOK, code, out)
 	assert.Empty(t, asksOf(t, out), "a goal no ask started has no line")
 	code, _ = e.call(t, "GET", "/api/intakes?board="+board, "", e.withKey)
 	assert.Equal(t, http.StatusBadRequest, code)
+
+	// The Operator waives a rule on one of the goal's tasks (slice 2, #24790): the page lists it as an override, on the task and in the ask's record, and the list counts it.
+	ctx := context.Background()
+	task, err := e.srv.boardStore.CreateTask(ctx, board, "Help page for the export", "", "medium", "Orchestrator")
+	require.NoError(t, err)
+	gid := int64(goal)
+	require.NoError(t, e.srv.boardStore.SetTaskGoal(ctx, board, task.ID, &gid))
+	_, err = e.srv.boardStore.WaiveRule(ctx, board, task.ID, "reviewers", "The help pages live in the wiki", "Operator")
+	require.NoError(t, err)
+	_, page = e.call(t, "GET", "/api/intakes/"+id, "", e.withKey)
+	ask = page["ask"].(map[string]any)
+	assert.EqualValues(t, 1, ask["overrides"])
+	waivers := ask["rule_waivers"].([]any)
+	require.Len(t, waivers, 1)
+	assert.Equal(t, "The help pages live in the wiki", waivers[0].(map[string]any)["reason"])
+	var onTask []any
+	for _, x := range ask["tasks"].([]any) {
+		if tk := x.(map[string]any); tk["id"] == float64(task.ID) {
+			onTask = tk["waivers"].([]any)
+		}
+	}
+	require.Len(t, onTask, 1, "the waiver sits on its task")
+	_, out = e.call(t, "GET", "/api/intakes", "", e.withKey)
+	assert.EqualValues(t, 1, asksOf(t, out)[0]["overrides"], "the list counts the override")
 
 	code, _ = e.call(t, "GET", "/api/intakes/in-nope", "", e.withKey)
 	assert.Equal(t, http.StatusNotFound, code)
