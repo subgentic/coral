@@ -243,6 +243,7 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
         if (total) { const tone = W.stateTone(g); main.append(parts.progress(doneOf(g.rollup), total, tone === 'neutral' ? '' : tone)); } // the goal rows' progress line ("443/451 tasks done" over its bar, in the goal state's tone as the rows draw it, task #23710); a closed goal's open tasks are the note above
         main.append(el('p', 'goals-note goals-updating', rowsAgree(g) ? '' : 'Updating…')); // the column says it too, and is aria-busy
         main.append(drawTabs(g)); // the Tasks | Artifacts strip and the list under the goal's details (#8914)
+        { const sp = splitKey(model.project); importOnce('./glossary.js').then(m => m.decorateGlossary(main, { server: sp.server, board: sp.name }, { opened: true, selector: '.goals-detail-title,.goals-facts dd' })).catch(() => {}); }
         return h;
     }
 

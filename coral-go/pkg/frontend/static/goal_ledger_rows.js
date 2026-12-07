@@ -64,7 +64,7 @@ function hooks(row, taskId) {
 export function taskRows(tasks, { team, goalTitle, files, questions, held = false, modes, ...opts }) {
     const nodes = [];
     for (const t of [...tasks].sort((a, b) => Number(taskDone(a)) - Number(taskDone(b)))) {
-        nodes.push(hooks(rowOf(taskModel(t, { team, goalTitle, held }), { modes }).row, t.id));
+        const node = hooks(rowOf(taskModel(t, { team, goalTitle, held }), { modes }).row, t.id); nodes.push(node); importOnce('./glossary.js').then(async g => { const { glossaryContext } = await importOnce('./glossary_data.js'); const sp = glossaryContext(team); return g.decorateGlossary(node, { server: sp.server, board: sp.name }, { selector: '.ir-name' }); }).catch(() => {});
         const mine = a => Number(a.task_id) === Number(t.id);
         for (const m of subjectModels(files.filter(mine), questions.filter(mine), { team, ...opts })) nodes.push(hooks(rowOf(m, { modes }).row));
     }
