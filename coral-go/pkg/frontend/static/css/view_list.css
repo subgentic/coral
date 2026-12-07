@@ -39,6 +39,14 @@
 .view-list-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .view-list-text { display: flex; flex-direction: column; min-width: 0; }
 .view-list-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); font-weight: var(--fw-regular); color: var(--text-secondary); }
+/* A group's head and its rows (the Queues' resource groups, task #24956): a chevron in the gutter before the head folds the group; its rows are indented under it */
+.view-list-has-folds .view-list-item { padding-left: 26px; }
+.view-list-has-folds .view-list-item.view-list-child { padding-left: 50px; }
+.view-list-fold-row { position: relative; display: flex; }
+.view-list-fold { position: absolute; z-index: 1; left: 2px; top: 50%; transform: translateY(-50%); width: 22px; height: 32px; padding: 0; border: 0; background: none; color: var(--text-secondary); cursor: pointer; }
+.view-list-fold::before { content: ''; position: absolute; left: 8px; top: 12px; border-style: solid; border-width: 4px 0 4px 6px; border-color: transparent transparent transparent currentColor; }
+.view-list-fold[data-open="open"]::before { left: 6px; top: 13px; border-width: 6px 4px 0 4px; border-color: currentColor transparent transparent transparent; }
+.view-list-fold:hover { color: var(--text-primary); }
 .view-list .vl-tab[role="tab"] .view-list-sub { display: none; } /* the phone's strip of chips: the name alone */
 .view-list-dot { width: 9px; height: 9px; border-radius: var(--radius-xs); flex: none; background: var(--view-list-dot); }
 .view-list-count { flex: none; font-size: var(--fs-base); font-weight: var(--fw-regular); color: var(--text-secondary); }
@@ -81,6 +89,8 @@
     .view-list-edge-tap { position: absolute; z-index: 1; right: 0; top: 0; width: var(--control-touch-height, 44px); min-width: var(--control-touch-height, 44px); height: var(--control-touch-height, 44px); padding: 0; } /* more tabs to the right: a chevron button in the 44 px the strip leaves it (#11583); a tap scrolls the strip (#11620) */
     .view-list[data-edge-room] > .view-list-nav { margin-right: var(--control-touch-height, 44px); } /* the strip ends where the chevron button begins: no tab is ever under it, at any text size (#11656) */
     .view-list-edge-tap::before { content: ''; position: absolute; right: 16px; top: calc((100% - 9px) / 2); width: 9px; height: 9px; border-top: 2px solid var(--text-primary); border-right: 2px solid var(--text-primary); transform: rotate(45deg); }
+    .view-list .vl-tab[data-fold]::after { content: ''; flex: none; margin-left: 2px; border-style: solid; border-width: 5px 4px 0 4px; border-color: currentColor transparent transparent transparent; } /* a group's chip: a small chevron after its name (task #24956) */
+    .view-list .view-list-has-folds .view-list-item, .view-list .view-list-has-folds .view-list-item.view-list-child { padding-left: 14px; } /* the strip has no gutter */
     .view-list .vl-tab.view-list-current { color: var(--text-primary); border-bottom-color: var(--accent); font-weight: var(--fw-strong); box-shadow: none; }
 }
 
