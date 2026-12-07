@@ -51,9 +51,11 @@ type Resource struct {
 	// Prelude is the box's setup line (task #24199): shell text the wrapper runs on the box before a run's command (a PATH, an env file). The Operator alone sets it, at this computer; empty on a redefine keeps it,
 	// PreludeNone clears it. A box's run is never given anything the Operator did not write.
 	Prelude string
-	Weight  int
-	Needs   []string
-	Match   []string // shell commands that claim it by themselves (the hook, #13645): each a list of words that must appear in order in one simple command, such as "go test ./..."; empty: no hook
+	// Handouts are the values a slot gives its holder (task #24837): a port range, a folder, a name. A redefine that leaves them out keeps them.
+	Handouts []Handout
+	Weight   int
+	Needs    []string
+	Match    []string // shell commands that claim it by themselves (the hook, #13645): each a list of words that must appear in order in one simple command, such as "go test ./..."; empty: no hook
 }
 
 // Claimant is who asks, and how much it matters.
@@ -90,6 +92,8 @@ type Entry struct {
 	Away     time.Time      // #13706: the agent's wait ended without a turn (its --timeout, its tool call) and its place is kept until this time; a claim from it again clears it. Zero: present
 	Stage    string         // #23727: a claim --run sent to another machine says how far it got before its command started ("sending the files to epoch"); "" once it runs, or for any other hold
 	StageAt  time.Time      // when Stage was set
+	Slot     int            // task #24837: which slot of the box this hold is (1 is the first), the one its handouts are cut for; 0 on a hold from before slots were numbered (numbered at the next grant)
+	Handouts []HandoutValue // task #24837: set on a copy in a Status or a Result only, never kept: what this hold was handed
 	Place    int            // task #24441: set on a copy in a Status only, never kept: this waiter's place in the one line, counting just the ones ahead that could be granted the slot it waits for
 	Skipped  string         // set on a copy in a Status only: why this waiter cannot be granted a slot now (away, or no member it could take will have it); "" when it can
 }
@@ -405,6 +409,14 @@ func (q *Queue) Define(r Resource) error {
 	if r.Weight < 0 || r.Weight > 1000 {
 		return ErrBadWeight
 	}
+	if len(r.Handouts) > 0 {
+		if pool {
+			return fmt.Errorf("%w: a pool has none of its own: its members hand theirs out", ErrBadHandout)
+		}
+		if err := ValidHandouts(r.Handouts, r.Slots); err != nil {
+			return err
+		}
+	}
 	q.mu.Lock()
 	if err := q.checkPoolLocked(r); err != nil {
 		q.mu.Unlock()
@@ -415,6 +427,7 @@ func (q *Queue) Define(r Resource) error {
 	cp.Allowed = append([]string(nil), r.Allowed...)
 	cp.Match = append([]string(nil), r.Match...)
 	cp.Needs = append([]string(nil), r.Needs...)
+	cp.Handouts = append([]Handout(nil), r.Handouts...)
 	cp.Facts = map[string]string{}
 	for k, v := range r.Facts {
 		cp.Facts[k] = v
@@ -437,6 +450,9 @@ func (q *Queue) Define(r Resource) error {
 		}
 		if len(r.Needs) == 0 {
 			cp.Needs = old.Needs
+		}
+		if len(r.Handouts) == 0 && !pool && ValidHandouts(old.Handouts, r.Slots) == nil { // kept while they still fit the slot count
+			cp.Handouts = old.Handouts
 		}
 	}
 	q.res[r.Key] = &cp
@@ -1243,6 +1259,7 @@ func (q *Queue) fill(key string) []Entry {
 				continue
 			}
 			if e := q.bestWaiter(m); e != nil {
+				e.Slot = q.freeSlot(m) // before it is granted: only the holds already granted count
 				e.Granted = q.now()
 				if e.Resource != m { // a pool's entry: it holds this member
 					e.Member = m
@@ -1263,7 +1280,9 @@ func (q *Queue) fill(key string) []Entry {
 
 func (q *Queue) resultOf(e *Entry) Result {
 	if !e.Waiting() {
-		return Result{Granted: true, Entry: *e}
+		c := *e
+		c.Handouts = q.handoutsOf(e)
+		return Result{Granted: true, Entry: c}
 	}
 	return Result{Place: q.placeIn(e, q.oneLine(e.Resource)), Entry: *e}
 }
@@ -1279,7 +1298,9 @@ func (q *Queue) status(r *Resource) Status {
 	}
 	for _, e := range q.entries {
 		if !e.Waiting() && (e.Resource == r.Key || e.Member == r.Key) { // a member's holders include the pool's holds on it
-			st.Holders = append(st.Holders, *e)
+			c := *e
+			c.Handouts = q.handoutsOf(e)
+			st.Holders = append(st.Holders, c)
 		}
 	}
 	sort.Slice(st.Holders, func(i, j int) bool { return st.Holders[i].Granted.Before(st.Holders[j].Granted) })
