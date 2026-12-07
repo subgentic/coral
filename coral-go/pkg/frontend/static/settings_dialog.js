@@ -107,3 +107,6 @@ function buildSettingsGroupLabels(modal) {
     };
     modal._refreshGroupLabels();
 }
+
+// Glossary loads only when its Settings pane is opened.
+document.addEventListener('coral-settings-group', e => { if (e.detail?.id === 'glossary') { const host = document.getElementById('settings-glossary'); if (host) { host.dataset.loading = 'true'; host.replaceChildren(); } importOnce('./glossary_settings.js').then(m => m.openGlossary()).catch(() => {}); } });

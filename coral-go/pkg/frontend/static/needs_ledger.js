@@ -218,7 +218,7 @@ export function needsLedger(cfg) {
         else if (!isPermission && !isQuestion) { m.icon = cfg.kindIcon(row); m.kindLabel = (m.icon instanceof Element && m.icon.getAttribute('aria-label')) || 'Item'; m.icon?.removeAttribute?.('aria-label'); m.icon?.removeAttribute?.('role'); } // a proposal is "To approve", a sign-in "Sign in": the kind cell says it once, never "File"
         const team = cfg.teamRef?.(row); if (team) { m.team = { ...team, sub: 'tasks' }; if (!ctx.flat && a.team === ctx.team) { m.inheritTeam = true; m.compactTeam = true; } } /* Needs you: the team link opens the team's Tasks (task #24129); under its own team's goal only Compact shows it (task #24523) */ // R1: shown on a flat row, or under a goal of another team (spec 3)
         const agent = agentOf(row); if (agent) m.agent = agent;
-        const node = modeRows.rowOf(m).row; checks.push({ input: alias(node, m, fresh), items: [row] });
+        const node = modeRows.rowOf(m).row; importOnce('./glossary.js').then(g => g.decorateGlossary(node, { server: cfg.server(row), board: about(row).team }, { selector: '.ir-name,.ir-quote-line,.ir-body' })).catch(() => {}); checks.push({ input: alias(node, m, fresh), items: [row] });
         if (file) cfg.dragFile?.(node, row); // a file row dragged onto Saved is saved (#11641)
         return node;
     }
@@ -230,7 +230,7 @@ export function needsLedger(cfg) {
         const sk = `${a.team}#${a.taskId}`, story = el('div', 'nl-story'); story.hidden = !openStories.has(sk); story.style.setProperty('--ir-depth', String(m.depth)); // its text starts where the task's title does (nl-story in needs_ledger.css)
         const fill = () => importOnce('./thread_story.js').then(({ storyNode }) => { if (!story.childNodes.length && !story.hidden) story.append(storyNode(a.team, a.taskId, { last: 3 })); });
         if (a.team && a.taskId) m.actions.push({ label: 'Story', title: 'Show or hide the task\u2019s story', run: ctl => { const on = story.hidden; if (on) openStories.add(sk); else openStories.delete(sk); story.hidden = !on; ctl?.setAttribute?.('aria-pressed', String(on)); if (on) fill(); } });
-        const node = modeRows.rowOf(m).row; alias(node, m, false); // task rows group items; only the items participate in selection (#24906)
+        const node = modeRows.rowOf(m).row; importOnce('./glossary.js').then(g => g.decorateGlossary(node, { server, board: a.team }, { selector: '.ir-name' })).catch(() => {}); alias(node, m, false); // task rows group items; only the items participate in selection (#24906)
         if (!story.hidden) { fill(); for (const b of node.querySelectorAll('.ir-hover button')) if (b.textContent.trim() === 'Story') b.setAttribute('aria-pressed', 'true'); }
         return { node, story };
     }
@@ -300,7 +300,7 @@ export function needsLedger(cfg) {
                 m.actions = phone ? [] : h.actions; m.more = [...(phone ? h.actions : []), ...h.more]; if (h.wake) m.choices = { actions: [h.wake] }; /* Wake or Start shows at rest at both widths (Fable, task #23162 round 1) */ if (h.team) m.team = h.team;
             }
             else if (goal) { const run = () => cfg.openGoal(g.a); m.open = { run: () => head.querySelector('[data-ir-ctl=fold]').click(), menu: false }; m.actions = isPhoneLayout() ? [] : [{ label: 'Open goal', run }]; m.more = isPhoneLayout() ? [{ label: 'Open goal', run }] : []; /* Open goal is the hover bar's button at a mouse and the row menu's on a phone, not a link in the line (#23846) */ const team = cfg.teamRef?.(g.rows[0]); if (team) m.team = team; if (gf?.driver) m.agent = { name: safe(gf.driver), board: g.a.team }; }
-            const head = modeRows.rowOf(m).row; const check = alias(head, m, false); if (check) checks.push({ input: check, items: g.rows });
+            const head = modeRows.rowOf(m).row; if (goal) importOnce('./glossary.js').then(gm => gm.decorateGlossary(head, { server: cfg.server(g.rows[0]), board: g.a.team }, { selector: '.ir-name,.ir-context' })).catch(() => {}); const check = alias(head, m, false); if (check) checks.push({ input: check, items: g.rows });
             const titleToggle = head.querySelector('[data-ir-ctl=open]'); if (titleToggle) titleToggle.dataset.ledgerGroup = g.key;
             const toggle = head.querySelector('[data-ir-ctl=fold]'); toggle.classList.add('nl-group-toggle', 'nl-group-chevron'); toggle.dataset.ledgerGroup = g.key; // the old head's hooks (#22094): its fold is the goal's toggle
             const body = groupBody(bodyId, openNow, label); body.classList.add('nl-group-body');

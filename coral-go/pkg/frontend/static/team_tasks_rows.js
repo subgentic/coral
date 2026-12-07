@@ -110,7 +110,7 @@ export function taskRows(rows, o) {
         if (child) m.depth = 1;
         return m;
     };
-    const place = (t, into, child) => { const { row } = modeRows.rowOf(taskModel(t, child), { table, phone }); into.append(row); };
+    const place = (t, into, child) => { const { row } = modeRows.rowOf(taskModel(t, child), { table, phone }); into.append(row); importOnce('./glossary.js').then(async g => { const { glossaryContext } = await importOnce('./glossary_data.js'); const sp = glossaryContext(o.ctx.project); return g.decorateGlossary(row, { server: sp.server, board: sp.name }, { selector: '.ir-name' }); }).catch(() => {}); };
     if (!grouped) rows.forEach(t => place(t, list, false));
     else {
         const groups = new Map();

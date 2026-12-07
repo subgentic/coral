@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {installDom,importUi} from './helpers/jsdom_env.mjs';
+installDom({mode:'cloud'});
+const {state}=await importUi('state');
+const {readGlossary,writeGlossary}=await importUi('glossary_data');
+let calls=[];globalThis.fetch=async(url,o={})=>{calls.push([url,o]);return new Response(JSON.stringify({words:[{id:1,term:'gate'}]}),{headers:{ETag:'"one"'}})};
+state.servers=[{id:'test-server',owner:false,status:'online',effective_mode:'launch'}];
+assert.deepEqual(await readGlossary('test-server','team'),[]);assert.equal(calls.length,0,'shared team does not read words');
+state.servers[0].owner=true;assert.equal((await readGlossary('test-server','team')).length,1);assert.equal(calls[0][0],'/api/remote/test-server/api/board/team/glossary');
+assert.equal((await readGlossary('test-server','team')).length,1);assert.equal(calls.length,1,'one shared cached read');
+state.servers[0].owner=false;assert.deepEqual(await readGlossary('test-server','team'),[],'lost ownership never leaks cached words');
+await assert.rejects(()=>writeGlossary('test-server','team','POST','',{term:'x'}),/on its computer/);assert.equal(calls.length,1,'Hub writes never sent');
+console.log('PASS glossary owner-only Hub reads, exact server routing, cache gate and local-only writes');

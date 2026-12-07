@@ -495,6 +495,7 @@ export function renderTaskPage(host, task, ctx, mode = 'view') {
     }
     foldWayBack(page, '.goals-back', '.goals-detail-title');
     host.append(page);
+    { const sp = splitKey(ctx.project); importOnce('./glossary.js').then(m => m.decorateGlossary(page, { server: sp.server, board: sp.name }, { opened: true, selector: '.goals-detail-title,.team-task-md,.team-task-text' })).catch(() => {}); }
     if (focus) focus.focus({ preventScroll: true });
 }
 

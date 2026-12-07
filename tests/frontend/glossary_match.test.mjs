@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import { importUi } from './helpers/jsdom_env.mjs';
+const { glossaryMatches } = await importUi('glossary_match');
+const words=[{id:1,term:'gate',aliases:['gates'],scope:'team'},{id:2,term:'release',scope:'built-in'},{id:3,term:'release branch',scope:'team'},{id:4,term:'MUST',match_case:true,scope:'team'},{id:5,term:'slice',aliases:['sliced'],scope:'team'}];
+const text='gateway navigate gate gates release branch release must MUST sliced slices @gate /gate/file fd-slice-9 abcdef123456 task #5';
+assert.deepEqual(glossaryMatches(text,words).map(x=>text.slice(x.start,x.end)),['gate','release branch','release','MUST','sliced']);
+assert.equal(glossaryMatches('gate GATE',words,new Set(['1'])).length,0);
+assert.equal(glossaryMatches('gate',[{id:-1,term:'gate',scope:'built-in'},{id:6,term:'gate',scope:'team'}])[0].word.id,6);
+assert.deepEqual(glossaryMatches('gatekeeper release/vNEXT gate.test gate.js https://gate.test task #123',words),[]);
+console.log('PASS glossary whole words, aliases, longest match, capitals, first use, protected tokens and team precedence');
