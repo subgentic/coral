@@ -70,6 +70,7 @@ func TestShareFileArtifactStoresTheFileAsTheOwners(t *testing.T) {
 // #10269: the limits of a share. A picture goes without its metadata (as an agent's upload does), a file over the agent upload cap says it is too large to share, and the hourly bucket of
 // shared files runs out with a 429.
 func TestShareFileArtifactLimits(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	_, handler, terminal, ss := setupSessionsTestServer(t)
 	router := chi.NewRouter()
 	router.Post("/api/sessions/live/{name}/share-file", handler.ShareFileArtifact)

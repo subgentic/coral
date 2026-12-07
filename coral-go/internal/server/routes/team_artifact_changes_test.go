@@ -487,6 +487,7 @@ func TestTheClaimOfADeliveryToNobodyIsDroppedSoALaterRetryTellsTheAgent(t *testi
 // coral-hub's question on #13976: a SLEEPING uploader has the notice stored and reads it when it wakes, so the one-call answer says delivered true, to, asleep true, as the plain notice does; only an archived, ended or gone
 // session (or a terminal) is not stored for: asleep_or_gone, delivered false.
 func TestASleepingUploaderIsToldAndTheAnswerSaysItWillReadItOnWaking(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	words := `{"decision":"changes","text":"Use 5,000 rows."}`
 	for _, c := range []struct {
 		name          string

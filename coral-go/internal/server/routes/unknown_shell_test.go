@@ -56,6 +56,7 @@ func TestWakeTypesNoLaunchLineIntoAShellOfUnknownContents(t *testing.T) {
 // The check is made when the launch line is typed, which may be a spaced start's later slot: sendLaunchCommand refuses then, whoever
 // called it (Wake, a launch, a resume).
 func TestALaunchLineIsNotTypedIntoAShellOfUnknownContents(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	_, _, mock, _ := setupSessionsTestServer(t)
 	term := &unknownShellTerminal{fgSessionTerminal: newFGTerminal(mock), other: map[string]string{"claude-x": "bash"}}
 	err := sendLaunchCommand(context.Background(), term, "claude-x", "claude --resume")

@@ -19,6 +19,7 @@ import (
 // QA's #245 review: the tracked changes come first and are never cut for new files. A modified tracked file that sorts after
 // 12 MiB of new files is in the diff whole; the note counts exactly the new files that are not.
 func TestPersistedDiffKeepsTrackedChangesBeforeNewFiles(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	_, h, _, _ := setupSessionsTestServer(t)
 	repo := diffRepo(t)
 	run := func(args ...string) {

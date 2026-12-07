@@ -44,6 +44,7 @@ func TestWriteDeadlineFreesAHandlerWhoseClientNeverReads(t *testing.T) {
 // A client that reads, slowly but steadily, is not cut: the limit is per write, not for the whole reply. And a handler that is slow to
 // start is not cut either.
 func TestWriteDeadlineDoesNotCutAReaderOrASlowHandler(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	srv := httptest.NewServer(WriteDeadlineAfter(400 * time.Millisecond)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		time.Sleep(700 * time.Millisecond) // computing, longer than the deadline
 		for i := 0; i < 4; i++ {

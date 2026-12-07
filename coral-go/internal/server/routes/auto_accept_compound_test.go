@@ -214,6 +214,7 @@ func assertOnePass(t *testing.T, cmd, wd, format string, args ...any) {
 }
 
 func TestShellRiskDeepNestingIsAnsweredInOnePass(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	wd := t.TempDir()
 	for _, n := range []int{50, 500, 4000, 20000} {
 		cmd := strings.Repeat("echo $(", n) + "echo hi" + strings.Repeat(")", n)

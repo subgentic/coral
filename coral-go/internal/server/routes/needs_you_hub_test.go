@@ -114,6 +114,7 @@ func TestHubNeedsYouMergesComputersQualifiesIdsAndSumsCounts(t *testing.T) {
 }
 
 func TestHubNeedsYouOneFailingComputerNeverFailsTheRead(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	big := strings.Repeat(`{"kind":"agent","line":"x","id":"a:1"},`, 20000)
 	fleet := &fakeFleet{answers: map[string]func(http.ResponseWriter, *http.Request){
 		"ok":   okJSON(`{"counts":{"wait":1},"items":[{"kind":"wait","line":"w","team":"t","id":"w:1","at":"2026-11-10T12:00:00Z"}]}`),

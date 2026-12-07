@@ -174,6 +174,7 @@ func TestTheTokenIsLoopbackOnlyAndNeverWithAnAgentToken(t *testing.T) {
 }
 
 func TestAnEndedOrUnknownTokenIsRefused(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	rg := newCheckRig(t)
 	short := rg.token(t, true, time.Millisecond)
 	time.Sleep(1100 * time.Millisecond)

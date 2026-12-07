@@ -106,6 +106,7 @@ func TestApprovalFeed8040ConfirmedAnswerPushesFreshEvidence(t *testing.T) {
 // A confirmed answer schedules only read attempts. A different, younger request
 // appearing before the deferred attempt still gets its own full settle period.
 func TestApprovalFeed8040NewRequestStillSettles(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	_, h, mock, _ := setupSessionsTestServer(t)
 	term := &approvalFeedTerminal{agentTerm: &agentTerm{mockSessionTerminal: mock}}
 	h.terminal = term

@@ -17,6 +17,7 @@ import (
 // #10487 (SAFETY, #10454's report: team reset had no test of its own for the mode): a team reset relaunches each member in the mode it had, never in the saved default (Auto): a team launched in Plan or
 // Accept edits comes back in it, a member who picked Default comes back in Default, a member with nothing chosen in the saved default as before. What is recorded is what the reset restores.
 func TestATeamResetKeepsEachMembersMode(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	_, h, _, ss := setupSessionsTestServer(t)
 	stubCLIPaths(t, ss)
 	ctx := context.Background()

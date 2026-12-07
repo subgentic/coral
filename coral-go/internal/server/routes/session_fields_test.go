@@ -117,6 +117,7 @@ func TestSessionFields_WSMatchesList(t *testing.T) {
 // An idle agent's six fields do not change between ticks, so they cause no
 // coral_diff.
 func TestSessionFields_IdleAgentNoDiff(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	h, sid := sessionFieldsFixture(t)
 	req := httptest.NewRequest("GET", "/ws/coral", nil)
 	snapshot := func() map[string]string {

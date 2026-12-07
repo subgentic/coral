@@ -101,6 +101,7 @@ func TestNeedsYouHasOneItemForAGoalWhoseTasksAreAllDone(t *testing.T) {
 // goal_done_read, "<team>|<goal>|<tasks>|<updated_at>" (the all-done total and the goal's last change it was opened at); a goal that gets another task done has a new total, and one that is reopened or edited has a new
 // last change (#12006), so either way it is unread again.
 func TestAGoalDoneItemTheOperatorOpenedIsNotCounted(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	h, bs := operatorAsksRig(t)
 	ctx := context.Background()
 	_, err0 := bs.PostMessage(ctx, "team", "Lead", "hello", nil)

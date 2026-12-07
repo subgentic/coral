@@ -48,6 +48,7 @@ func TestAnOperatorCommentWakesAManuallySleepingUploaderAndTheMessageIsThere(t *
 }
 
 func TestSendToAgentWakesAManuallySleepingAgentAndSendsToIt(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	rig := newCmtRig(t)
 	rig.agent(1, "Video Producer", true)
 	rig.wakeable(1)
@@ -75,6 +76,7 @@ func TestAnArchivedAgentIsNotWokenByTheOperatorsWordsAndSaysSo(t *testing.T) {
 }
 
 func TestAnAgentsMessageNeverWakesAManualSleeper(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	rig := newCmtRig(t)
 	rig.agent(1, "Video Producer", true)
 	rig.wakeable(1)

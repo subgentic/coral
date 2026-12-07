@@ -275,6 +275,7 @@ func TestNeedsYouRedactsSecretsInEveryLineBeforeTheCut(t *testing.T) {
 
 // QA's SHOULD on #11596: a poll that finds more new items than the limit returns the OLDEST first and the cursor moves only as far as the last one given, so reading until a poll is short loses nothing.
 func TestNeedsYouABurstBiggerThanTheLimitIsReadInSeveralPollsAndNothingIsSkipped(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	h, bs := operatorAsksRig(t)
 	ctx := context.Background()
 	ask := func(text string) {

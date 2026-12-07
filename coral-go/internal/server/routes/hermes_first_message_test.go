@@ -112,6 +112,7 @@ func TestAHermesFirstMessageThatIsALinkIsNotTyped(t *testing.T) {
 // Hermes takes 10 to 25 s to draw its screen (and about a minute more the first time in a team's home): text typed before "Welcome to Hermes Agent!" is on screen is lost. The first message waits for that line
 // (the tester's capture: the input box's placeholder rotates, so it is no marker), then a few seconds more. A terminal that cannot show a screen is typed to, as the gate does.
 func TestAHermesFirstMessageWaitsForTheWelcomeLine(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	_, h, mock, _ := setupSessionsTestServer(t)
 	term := &loginScreenTerminal{mockSessionTerminal: mock}
 	h.terminal = term
@@ -254,6 +255,7 @@ func TestAHermesFirstMessageRecordsTheAgentAgainOnceItIsUp(t *testing.T) {
 // goroutine for fifteen minutes, and the notice that followed said to send the message by hand to an agent that never started. The wait ends at the refusal, nothing is typed, and no such notice is made (the
 // reconciler marks the agent failed to start, with the reason).
 func TestAHermesWhoseGatewayWasRefusedEndsTheFirstMessageWaitWithoutANotice(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	_, h, mock, ss := setupSessionsTestServer(t)
 	term := &loginScreenTerminal{mockSessionTerminal: mock}
 	h.terminal = term

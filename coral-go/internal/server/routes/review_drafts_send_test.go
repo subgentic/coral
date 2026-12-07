@@ -149,6 +149,7 @@ func TestAReviewTooLargeForOneMessageIsRefusedWholeNotSplit(t *testing.T) {
 }
 
 func TestASendThatReachesNoAgentKeepsTheDrafts(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	rig := newCmtRig(t)
 	rig.agent(1, "Dev", false)
 	rig.uploadedBy(1, "team-a")

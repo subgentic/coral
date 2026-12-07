@@ -419,6 +419,7 @@ func TestWSTerminal_BinaryFrameType(t *testing.T) {
 // TestWSTerminal_GoroutineCleanup verifies that WebSocket connect/disconnect
 // cycles do not leak goroutines.
 func TestWSTerminal_GoroutineCleanup(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	backend, client := newTerminalTestTmuxBackend(t)
 	server := setupTerminalTestServer(t, backend)
 

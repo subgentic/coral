@@ -31,6 +31,7 @@ func (b *countBackend) Resize(string, uint16, uint16) error { b.resized.Add(1); 
 // #21883: with "Require a trusted device" on, a terminal socket through the Hub refuses the frames that act (typing, a composer message, a resize) with device_required, keeps the socket for reading,
 // and types nothing; a frame that only reads or focuses goes on, a person at this computer (not through the Hub) is untouched, and with the switch off nothing changes.
 func TestWithTheSwitchOnATerminalSocketThroughTheHubRefusesEveryActingFrame(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	for _, tc := range []struct {
 		name         string
 		viaHub, on   bool
@@ -71,6 +72,9 @@ func TestWithTheSwitchOnATerminalSocketThroughTheHubRefusesEveryActingFrame(t *t
 			require.NoError(t, err)
 			defer c.CloseNow()
 			_, data, err := c.Read(ctx)
+			if err == nil {
+				_, _, _ = c.Read(ctx) // the server's Close waits for our close frame, which a Read sends: without this read it waits its 5 s out in every case that sent a frame (task #24884)
+			}
 			<-done
 			if tc.refused {
 				require.NoError(t, err)

@@ -23,6 +23,7 @@ import (
 // return must be read by file-content under that same path, whatever the agent's folder is: a plain folder, a folder inside a repository, a git worktree or a folder of it, and a name
 // with a space, a #, a % or non-ASCII letters (the panel sends the path as a query value). Before this the report could not be told from a mock whose list names a file that is not on disk.
 func TestEveryFileTheFilesPanelListsOpensUnderItsOwnPath(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	_, handler, terminal, ss := setupSessionsTestServer(t)
 	router := chi.NewRouter()
 	router.Get("/api/sessions/live/{name}/files", handler.Files)

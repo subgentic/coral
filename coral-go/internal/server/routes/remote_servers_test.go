@@ -402,6 +402,7 @@ func slowNoSuchHost(t *testing.T, delay time.Duration) {
 // TestCheckRemoteHealth_NamesTheCause: Test says why a server is unreachable, one sentence per
 // cause, and never the URL, the host or the key.
 func TestCheckRemoteHealth_NamesTheCause(t *testing.T) {
+	t.Parallel()                                  // its own fixtures: its waits overlap the other tests' (task #24884)
 	hang, err := net.Listen("tcp", "127.0.0.1:0") // accepts, never answers
 	require.NoError(t, err)
 	t.Cleanup(func() { hang.Close() })

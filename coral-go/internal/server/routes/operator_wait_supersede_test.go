@@ -127,6 +127,7 @@ func TestAQuestionAskedAndWaitedOnIsNotKeptAsASecondCopy(t *testing.T) {
 // #11919, Security's MUST: the commonest way to lose a question is its wait running out (the Operator away two hours, a sleeping Mac): the agent gets a timeout notice and the person got nothing. An operator wait
 // that expires unanswered is kept once as an open ask, read when the Operator's Needs you is read; a question the Operator answered is not.
 func TestAnOperatorQuestionWhoseWaitRanOutIsKeptOnceAsAnAsk(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	h, bs := operatorAsksRig(t)
 	ctx := context.Background()
 	_, err := bs.Subscribe(ctx, "team", "Lead", "Orchestrator", "claude-lead", nil, "all")
@@ -197,6 +198,7 @@ func TestAShortQuestionIsNotTakenForPartOfALongerAsk(t *testing.T) {
 
 // The Needs you read (GET /api/needs-you, the phone push) keeps an expired question too, once.
 func TestNeedsYouKeepsAQuestionWhoseWaitRanOut(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	h, bs := operatorAsksRig(t)
 	ctx := context.Background()
 	_, err := bs.Subscribe(ctx, "team", "Lead", "Orchestrator", "claude-lead", nil, "all")
@@ -215,6 +217,7 @@ func TestNeedsYouKeepsAQuestionWhoseWaitRanOut(t *testing.T) {
 
 // #11919, Security's SHOULD: keeping an expired question that fails (the board could not take the ask) gives its claim back, so the next read tries again: the question is not lost to one failed write.
 func TestAKeepThatFailsGivesTheExpiredQuestionBackToBeKeptLater(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	h, bs := operatorAsksRig(t)
 	ctx := context.Background()
 	_, err := bs.Subscribe(ctx, "team", "Lead", "Orchestrator", "claude-lead", nil, "all")
@@ -242,6 +245,7 @@ func TestAKeepThatFailsGivesTheExpiredQuestionBackToBeKeptLater(t *testing.T) {
 // #11919, Security's INFO: a wait that has run out but that nobody has noticed yet is cancelled by the agent's next wait (RegisterWait cancels expired-and-unnoticed ones too) or by it getting back to work, and the
 // question went with it. It is kept before anything cancels it.
 func TestAnExpiredQuestionNobodyNoticedYetSurvivesTheNextWaitAndTheAgentWorking(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	for _, how := range []string{"another wait", "working again"} {
 		t.Run(how, func(t *testing.T) {
 			h, bs := operatorAsksRig(t)

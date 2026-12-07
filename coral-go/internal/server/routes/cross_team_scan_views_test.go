@@ -134,6 +134,7 @@ func TestScanAttachmentBudgetFailsClosed(t *testing.T) {
 // The views must not turn ordinary documents into refusals: Coral's own agent docs (prose, tables, code
 // fences, keyword words such as "password:" and "token") all pass the scan.
 func TestScanAttachmentLeavesTheAgentDocsAlone(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	files, err := filepath.Glob("../../../agent_docs/*.md")
 	require.NoError(t, err)
 	require.NotEmpty(t, files)

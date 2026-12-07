@@ -14,6 +14,7 @@ import (
 // The deadline is rolling: a reply written in ONE Write call (a changes.diff, a media preview, a JSON body to a client that does
 // not take gzip) to a client that reads steadily but slower than the deadline would allow for the whole buffer is not cut.
 func TestWriteDeadlineRollsAcrossOneBigWrite(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	const limit = 300 * time.Millisecond
 	const size = 48 << 20
 	var writeErr error

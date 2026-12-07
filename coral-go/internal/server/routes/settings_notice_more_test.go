@@ -71,6 +71,7 @@ func TestReviewSettingsAPresetAndTheGuideRosterAreToldToTheOrchestrator(t *testi
 
 // The window is real (a timer, not only the explicit flush): two saves inside it are one message, a save after it is another.
 func TestTwoSavesInsideTheWindowAreOneMessageAndOneAfterItIsAnother(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	old := board.SettingsNoticeDelay
 	board.SettingsNoticeDelay = 250 * time.Millisecond
 	t.Cleanup(func() { board.SettingsNoticeDelay = old })

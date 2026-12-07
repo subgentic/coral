@@ -17,6 +17,7 @@ import (
 // #9337: the sidebar polls a board's status every few seconds and it is usually unchanged. The status carries a validator of itself without its
 // clock, and a request that names it gets 304 with no body.
 func TestBoardStatusAnswers304ToTheValidatorAndFreshWhenChanged(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	_, h, terminal, ss := setupSessionsTestServer(t)
 	ctx := context.Background()
 	team := "poll"

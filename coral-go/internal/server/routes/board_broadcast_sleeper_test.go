@@ -16,6 +16,7 @@ import (
 // picked at random; a sleeper was picked as often as anyone and woken (the idle waker) to be told. Only a named recipient (a mention, a task assigned to the agent,
 // the Operator's or the Orchestrator's own wake) wakes.
 func TestAnUnassignedTasksNudgeNeverWakesASleepingAgent(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	const sleeper, live = "claude-00000007-3864-4864-8864-000000000007", "claude-00000008-3864-4864-8864-000000000008"
 	server, handler := setupBoardTestServer(t)
 	registerTaskPlanner(t, handler, "myproject", "Orchestrator")

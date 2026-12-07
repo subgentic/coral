@@ -90,6 +90,7 @@ case "$last" in
       unknown) if grep -q 'box.example.com' '` + known + `' 2>/dev/null; then echo '` + uname + `'; exit 0; fi; echo 'Host key verification failed.' >&2; exit 255;;
     esac;;
   *urandom*) echo 0123456789abcdef0123456789abcdef; exit 0;; # the instance id the far computer makes (task #24448: it is made before the start)
+  *"api-key --home"*) echo ` + provKey + `; exit 0;; # the far Coral's key, as soon as it is asked for: with none the real start waits its 90 s for it, and a route test that only reads the commands sent has nothing to wait for (task #24884)
   *"command -v tmux"*) exit ` + tm + `;;
   *"sw_vers -productVersion"*) cat '` + filepath.Join(dir, "macver") + `' 2>/dev/null || echo 14.6.1; exit 0;;
   *"%04X"*) [ -e '` + filepath.Join(dir, "portheld") + `' ] && exit 2; exit 0;;

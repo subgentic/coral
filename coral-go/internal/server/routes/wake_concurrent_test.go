@@ -103,6 +103,7 @@ func TestAnAutoWakeAndAPersonsWakeStartAnAgentOnce(t *testing.T) {
 // Task #23485: the board's hourly wake cap is process-wide and every sleep rig uses one board name, so ten wakes by earlier tests used to leave a later test's wake refused, and a test that waits for the
 // wake to reach the terminal waited for good. A rig starts with the board's count empty.
 func TestARigWakesEvenWhenEarlierTestsUsedTheBoardsHourlyCap(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	autoWakeSlots.Lock()
 	if autoWakeSlots.m == nil {
 		autoWakeSlots.m = map[string][]time.Time{}

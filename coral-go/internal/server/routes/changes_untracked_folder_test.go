@@ -73,6 +73,7 @@ func TestLiveChangesFoldABigUntrackedFolderAndKeepASmallOne(t *testing.T) {
 
 // An untracked file in a folder that has tracked files is its own entry, as git status lists it.
 func TestLiveChangesKeepUntrackedFilesInATrackedFolderWhole(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	_, h, _, _ := setupSessionsTestServer(t)
 	repo := diffRepo(t)
 	require.NoError(t, os.MkdirAll(filepath.Join(repo, "pkg"), 0o755))

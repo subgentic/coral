@@ -65,6 +65,7 @@ func waitTerminalStreamLive(t *testing.T, ctx context.Context, conn *websocket.C
 // pane was killed was dropped silently. The client is now told (terminal_gone,
 // like the HTTP 409), and the stream ends (terminal_closed).
 func TestWSTerminal_InputToAGonePaneIsReportedNotDropped(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	backend, client := newTerminalTestTmuxBackend(t)
 	server := setupTerminalTestServer(t, backend)
 	tmuxName := spawnTestSession(t, backend, "gone-agent", "a1b2c3d4-1111-4222-8333-444455556666", "")
@@ -83,6 +84,7 @@ func TestWSTerminal_InputToAGonePaneIsReportedNotDropped(t *testing.T) {
 // The stream ends on its own once the tmux session is gone, so the dashboard learns
 // the terminal closed even before it sends anything.
 func TestWSTerminal_StreamEndsWhenTheSessionIsGone(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	backend, client := newTerminalTestTmuxBackend(t)
 	server := setupTerminalTestServer(t, backend)
 	tmuxName := spawnTestSession(t, backend, "ended-agent", "b2c3d4e5-1111-4222-8333-444455556666", "")
@@ -98,6 +100,7 @@ func TestWSTerminal_StreamEndsWhenTheSessionIsGone(t *testing.T) {
 // The session check never ends a live stream: input still reaches the pane and its
 // output still streams after several checks.
 func TestWSTerminal_LiveStreamOutlastsTheSessionCheck(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	backend, _ := newTerminalTestTmuxBackend(t)
 	server := setupTerminalTestServer(t, backend)
 	tmuxName := spawnTestSession(t, backend, "live-agent", "c3d4e5f6-1111-4222-8333-444455556666", "")

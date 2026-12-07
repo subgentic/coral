@@ -105,6 +105,7 @@ func (r *tmuxCoralRig) post(path string, body string) *httptest.ResponseRecorder
 }
 
 func TestATmuxAgentCarriesItsTagOnLaunchWakeAndRestart(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	r := newTmuxCoralRig(t, "")
 	ctx := context.Background()
 

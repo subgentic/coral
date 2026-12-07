@@ -135,6 +135,7 @@ func TestRecentFilesInAPlainFolderAreBounded(t *testing.T) {
 
 // A big dependency folder, and a big folder that sorts first, do not hide the agent's own files (#10256 review): node_modules is never walked and no one folder spends more than its share of the budget.
 func TestRecentFilesInAPlainFolderAreNotHiddenByABigFolder(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	plain := t.TempDir()
 	fill := func(dir string, n int) {
 		require.NoError(t, os.MkdirAll(filepath.Join(plain, dir), 0o755))

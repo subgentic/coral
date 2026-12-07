@@ -261,6 +261,7 @@ func TestResourceNamesNotesAndListsAreClean(t *testing.T) {
 
 // Renew and Release look at the lease first, as claim and the reads do: a lease that ran out is over, and cannot be renewed just because the timer has not run yet.
 func TestALeaseThatRanOutCannotBeRenewed(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	g := newResRig(t)
 	g.subscribe("alpha", "Dev A", "Developer", false)
 	g.do("operator", "PUT", "/api/resources/mac-heavy", map[string]any{"slots": 1, "max_lease_seconds": 1})

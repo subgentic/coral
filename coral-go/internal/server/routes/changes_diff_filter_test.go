@@ -331,6 +331,7 @@ func dashboardRequest(r *http.Request) *http.Request {
 // #243: a tree with 3,000 new files. The diff is written in seconds, not one git process a file (about 0.1 s each, past the
 // 2-minute bound of a task's changes.diff), says it was truncated where the files don't fit, and the real index is untouched.
 func TestGeneratePersistedDiffManyNewFiles(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	_, h, _, _ := setupSessionsTestServer(t)
 	repo := diffRepo(t)
 	body := strings.Repeat("a line of a new file\n", 200) // 4,200 bytes: 3,000 of them are 12 MiB, over the 8 MiB limit

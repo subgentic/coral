@@ -15,6 +15,7 @@ import (
 // #5251: a team of Codex agents launched with a raw --full-auto (or the bypass flag) keeps it through a team reset, as a menu restart does. Found with real Codex: the reset
 // relaunched the members with no permission flags at all.
 func TestTeamResetKeepsAMembersRawCodexPermissionFlag(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	for i, tc := range []struct {
 		name  string
 		flags []string

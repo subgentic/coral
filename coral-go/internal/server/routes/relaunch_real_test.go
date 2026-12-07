@@ -463,6 +463,7 @@ func TestTheApplyRunsDoneMeansTheProgramHasExited(t *testing.T) {
 }
 
 func TestTheUpdaterProgramsAnswerIsBoundedAndItsFailureIsAnError(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	dir := t.TempDir()
 	big := filepath.Join(dir, "big")
 	require.NoError(t, os.WriteFile(big, []byte("#!/bin/sh\nyes '0123456789012345678901234567890123456789' | head -c 200000\n"), 0o755))
@@ -489,6 +490,7 @@ func TestTheUpdaterProgramsAnswerIsBoundedAndItsFailureIsAnError(t *testing.T) {
 
 // A program killed at the timeout that left a child holding its output must not hold the call: the child here keeps the pipe open for 30 s, so only WaitDelay ends the wait.
 func TestAKilledUpdaterWhoseChildKeepsItsOutputOpenDoesNotHoldTheCall(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	dir := t.TempDir()
 	holder := filepath.Join(dir, "holder")
 	require.NoError(t, os.WriteFile(holder, []byte("#!/bin/sh\nsleep 30 &\nsleep 30\n"), 0o755))

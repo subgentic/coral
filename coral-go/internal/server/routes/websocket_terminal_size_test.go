@@ -34,6 +34,7 @@ func sizeFrame(cols, rows int) func(map[string]any) bool {
 // size the pane now has, and reports a resize made elsewhere (another client, tmux itself), so a
 // viewer that does not set the size can render at the pane's.
 func TestWSTerminal_ReportsThePaneSize(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	backend, client := newTerminalTestTmuxBackend(t)
 	server := setupTerminalTestServer(t, backend)
 	tmuxName := spawnTestSession(t, backend, "size-agent", "b8c9d0e1-1111-4222-8333-444455556666", "")
@@ -88,6 +89,7 @@ func TestWSTerminal_ReportsThePaneSize(t *testing.T) {
 
 // No size frame repeats while nothing changes.
 func TestWSTerminal_SizeIsNotRepeated(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	backend, _ := newTerminalTestTmuxBackend(t)
 	server := setupTerminalTestServer(t, backend)
 	tmuxName := spawnTestSession(t, backend, "size-quiet", "c9d0e1f2-1111-4222-8333-444455556666", "")

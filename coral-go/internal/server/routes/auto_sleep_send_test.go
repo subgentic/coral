@@ -13,6 +13,7 @@ import (
 
 // The person's Send to an auto-asleep agent wakes it and goes on; to a manual sleeper it still answers that the session is sleeping.
 func TestSendWakesAnAutoAsleepAgentButNotAManualSleeper(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	send := func(r *sleepRig) int {
 		rt := chi.NewRouter()
 		rt.Post("/api/sessions/live/{name}/send", r.h.Send)

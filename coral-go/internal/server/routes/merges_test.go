@@ -214,6 +214,7 @@ func TestMergesHasNoQueueUntilOneIsMadeAndNoDefault(t *testing.T) {
 }
 
 func TestMergesOneQueueTakesApprovedTasksFromTwoTeams(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	e := newMergesEnv(t, true)
 	a := mergesCommit(t, e.repo, "a.txt")
 	b := mergesCommit(t, e.repo, "b.txt")
@@ -283,6 +284,7 @@ func TestMergesQueueCarriesItsDefinitionWithDefaultsFilledIn(t *testing.T) {
 }
 
 func TestMergesARebasedOrCherryPickedApprovalIsLandedAsTheCommitOnMain(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	e := newMergesEnv(t, true)
 	mergesCommit(t, e.repo, "base.txt")
 	mergesGit(t, e.repo, "checkout", "-q", "-b", "side")
@@ -335,6 +337,7 @@ func TestMergesIsRefusedToAHubCallerWhoIsNotTheOwner(t *testing.T) {
 
 // Task #24671: a batch planned for a release groups its waiting and landed-not-tagged changes under it; a tag that holds a change wins, the planned one or another.
 func TestMergesGroupsAPlannedReleaseAndGitWins(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	e := newMergesEnv(t, true)
 	old := mergesCommit(t, e.repo, "a.txt")
 	mergesGit(t, e.repo, "tag", "v2.1.29")

@@ -275,6 +275,7 @@ func TestSpendRangeSevenDaysGivesSevenDaysAgainstTheSevenBefore(t *testing.T) {
 }
 
 func TestSpendRefusesWhatItDoesNotKnowAndAnswersNoRepositoryInWords(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	rig := newSpendRig(t)
 	for name, path := range map[string]string{
 		"a range":      "/api/board/" + rig.board + "/spend?range=30d",

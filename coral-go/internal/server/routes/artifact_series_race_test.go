@@ -56,6 +56,7 @@ func seriesIDsOf(m map[string]bool) []string {
 // A read with a good index walks no upload records, however many the store holds (Security's SHOULD on #6406): the index is read, each row checked against its own record. The walk comes
 // back when the index is missing or a row fails its record, and a version whose index row was never written is found by the next write, which heals the index.
 func TestAReadWithAGoodIndexWalksNoUploadRecords(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	rig, _ := ownerRig(t)
 	sid, d := seriesOf(t, rig)
 	for i := 0; i < 300; i++ { // unrelated records, written straight into the store (uploads are rate limited)

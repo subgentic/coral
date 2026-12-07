@@ -98,6 +98,7 @@ func TestARowWithNothingHeldHasANullHeldMessages(t *testing.T) {
 }
 
 func TestCancelDropsAHeldMessageAndItIsNeverTyped(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	r := newHeldRig(t)
 	r.box("permission")
 	id, settled := r.hold("never mind")

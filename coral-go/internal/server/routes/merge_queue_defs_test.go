@@ -195,6 +195,7 @@ func TestMergeQueueDefsCreateEditAndRefusals(t *testing.T) {
 }
 
 func TestMergeQueueDefsTheCapOnHowManyQueuesExist(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	g := newQueueDefRig(t)
 	repo := g.repoOf("alpha")
 	for i := 0; i < board.MaxMergeQueues; i++ {

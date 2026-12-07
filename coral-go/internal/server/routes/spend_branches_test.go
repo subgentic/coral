@@ -228,6 +228,7 @@ func TestSpendEachCLIHasItsOwnTokenAndToolSource(t *testing.T) {
 }
 
 func TestSpendTokensAreCountedByTheHourTheyFallIn(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	cases := []struct {
 		name          string
 		at            string

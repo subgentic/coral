@@ -308,6 +308,7 @@ func TestASignedInPageOnAnotherAddressIsFollowedWithStrictBoundsAndTheWorktreeAs
 }
 
 func TestAPageThatIsNotASignedInSameOriginPersonsIsNotFollowedOnAnotherAddress(t *testing.T) {
+	t.Parallel() // its own fixtures: its waits overlap the other tests' (task #24884)
 	r := newFollowRig(t, true)
 	r.event("Edit", map[string]any{"file_path": filepath.Join(r.worktree, "work.txt")})
 	for name, shape := range map[string]func(*http.Request){
