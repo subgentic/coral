@@ -30,7 +30,7 @@ const { coralReady } = require('./helpers/wait');
             const g = await side();
             if (!g.pane || g.hidden) problems.push(w + ': the Queue tab has no left sidebar: ' + JSON.stringify(g));
             if (!g.search) problems.push(w + ': no search box in the sidebar');
-            if (JSON.stringify(g.sections) !== '["Resources","Deploys"]' || g.items.length !== 2 || g.items[0] !== 'mac-heavy|1 slot|1 waiting' || g.items[1] !== 'Merges' || g.current !== 1 || g.items.some(t => /Spread across computers/.test(t))) problems.push(w + ': the navbar does not show Resources (mac-heavy, 1 slot, 1 waiting) and Deploys (Merges) with mac-heavy current: ' + JSON.stringify(g));
+            if (JSON.stringify(g.sections) !== '["Resources","Deploys"]' || g.items.length !== 3 || g.items[0] !== 'All resources|1 resource|1 waiting' || g.items[1] !== 'mac-heavy|1 slot|1 waiting' || g.items[2] !== 'Merges' || g.current !== 1 || g.items.some(t => /Spread across computers/.test(t))) problems.push(w + ': the navbar does not show Resources (All resources first and current, then mac-heavy, 1 slot, 1 waiting) and Deploys (Merges): ' + JSON.stringify(g));
             if (!g.hide) problems.push(w + ': no Hide the sidebar button');
             await shot(`queue-${w}`);
         }

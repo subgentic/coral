@@ -31,14 +31,14 @@ const STUB = `(() => { window.__spreadReads = 0; const real = window.fetch.bind(
     const open = async url => { await Page.navigate({ url: BASE + url }); await Page.loadEventFired(); await install(); await coralReady(ev); await waitFor(`!!document.querySelector('#queue-tab-body > h2')`, 'Queues drawn', 10000); };
     const title = () => ev(`document.querySelector('#queue-tab-body > h2').firstChild.textContent`);
     const tab = () => ev(`document.querySelector('#queue-tab-body .queue-res-tabs [aria-selected="true"]')?.textContent || ''`);
-    const KEYS = ['resource:mac-heavy', 'resource:heavy', 'deploy:1'];
+    const KEYS = ['resource:', 'resource:mac-heavy', 'resource:heavy', 'deploy:1']; // All resources first (task #24936)
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Page.addScriptToEvaluateOnNewDocument({ source: STUB });
         for (const [w, mobile] of [[1280, false], [390, true]]) {
             await Emulation.setDeviceMetricsOverride({ width: w, height: 900, deviceScaleFactor: 1, mobile });
             const nav = mobile ? '#queue-tab-body > .view-list' : '#queue-nav-list';
             await open('/queue');
-            await waitFor(`!!document.querySelector('#queue-tab-body .queue-tab-table') && document.querySelectorAll('${nav} button[data-key="deploy:1"]').length === 1`, 'the first resource and the Deploys queue', 10000);
+            await waitFor(`!!document.querySelector('#queue-tab-body .queue-tab-table') && document.querySelectorAll('${nav} button[data-key="deploy:1"]').length === 1`, 'All resources and the Deploys queue', 10000);
             await ev(framesJs(2));
             if (mobile) await bottomNav('Resources');
             await shot(`resources-${w}`);
@@ -46,18 +46,23 @@ const STUB = `(() => { window.__spreadReads = 0; const real = window.fetch.bind(
             if (JSON.stringify(keys) !== JSON.stringify(KEYS)) { problems.push(w + ': the queues listed are ' + keys); continue; }
             if (!mobile) {
                 assert.deepEqual(await ev(`[...document.querySelectorAll('#queue-nav-list .view-list-title')].map(h => h.textContent)`), ['Resources', 'Deploys'], 'two sections');
-                assert.deepEqual(await ev(`[...document.querySelectorAll('#queue-nav-list .view-list-sub')].map(h => h.textContent)`), ['2 slots', 'Pool · 2 computers', '3 stages'], 'what each queue is, under its name');
+                assert.deepEqual(await ev(`[...document.querySelectorAll('#queue-nav-list .view-list-sub')].map(h => h.textContent)`), ['2 resources', '2 slots', 'Pool · 2 computers', '3 stages'], 'what each queue is, under its name');
                 assert.equal(await ev(`[...document.querySelectorAll('#queue-nav-list button')].some(b => /Spread across computers/.test(b.textContent))`), false, 'Spread is not a sidebar entry');
             } else assert.equal(await ev(`[...document.querySelectorAll('${nav} .view-list-sub')].some(e => e.getClientRects().length)`), false, '390: the chips carry the name alone');
-            assert.equal(await title(), 'mac-heavy', w + ': the first resource opens');
-            assert.equal(await ev(`document.querySelector('#queue-tab-body > .queue-tab-desc').textContent`), 'Resources · The Mac: browser suites and stress.');
+            assert.equal(await title(), 'All resources', w + ': /queue opens All resources (task #24936)');
+            assert.equal(await tab(), '', 'All resources has no tabs');
+            assert.equal(await searchVisible(), true, w + ': All resources has Search');
+            await ev(`document.querySelector('${nav} button[data-key="resource:mac-heavy"]').click(); true`);
+            await waitFor(`location.search === '?resource=mac-heavy' && document.querySelector('#queue-tab-body > h2').firstChild.textContent === 'mac-heavy'`, 'mac-heavy and its address', 10000);
+            assert.equal(await ev(`document.querySelector('#queue-tab-body > .queue-tab-desc').textContent`), 'Resources · 2 slots', 'what it is, in one line; its how-to is behind the (i) (task #24936)');
+            assert.equal(await ev(`!!document.querySelector('#queue-tab-body > h2 .ainfo-btn[aria-label="About mac-heavy"]')`), true);
             assert.equal(await tab(), 'Slots and line');
             assert.equal(await searchVisible(), true, w + ': Slots and line has Search');
             assert.equal(await ev(`window.__spreadReads`), 0, 'Slots and line does not fetch Spread');
             // the pool, then its Spread tab
             await ev(`document.querySelector('${nav} button[data-key="resource:heavy"]').click(); true`);
             await waitFor(`location.search === '?resource=heavy' && document.querySelector('#queue-tab-body > h2').textContent === 'heavy'`, 'the pool and its address', 10000);
-            assert.equal(await ev(`document.querySelector('#queue-tab-body > .queue-tab-desc').textContent`), 'Resources · Heavy runs: browser suites and go test. A run goes to the first computer with a free slot.');
+            assert.equal(await ev(`document.querySelector('#queue-tab-body > .queue-tab-desc').textContent`), 'Resources · Pool · 2 computers');
             await waitFor(`document.querySelectorAll('#queue-tab-body tbody tr[data-key], #queue-tab-body .dt-mail-row').length === 2`, 'the pool\'s holder and its line', 10000);
             await ev(framesJs(2));
             await shot(`pool-${w}`);
@@ -104,9 +109,9 @@ const STUB = `(() => { window.__spreadReads = 0; const real = window.fetch.bind(
         await open('/queue?view=merges'); // the old address of Merges
         await waitFor(`/^coral-go main/.test(document.querySelector('#queue-tab-body > h2').textContent)`, 'old Merges address', 10000);
         await open('/queue?view=resources');
-        await waitFor(`!!document.querySelector('#queue-tab-body .queue-tab-table') && document.querySelector('#queue-tab-body > h2').textContent === 'mac-heavy'`, 'old Resources address', 10000);
+        await waitFor(`!!document.querySelector('#queue-tab-body .queue-tab-table') && document.querySelector('#queue-tab-body > h2').textContent === 'All resources'`, 'old Resources address: All resources (task #24936)', 10000);
         await open('/queue?view=spread&view=spread');
-        await waitFor(`!!document.querySelector('#queue-tab-body .queue-tab-table') && document.querySelector('#queue-tab-body > h2').textContent === 'mac-heavy'`, 'repeated view parameters open the first resource', 10000);
+        await waitFor(`!!document.querySelector('#queue-tab-body .queue-tab-table') && document.querySelector('#queue-tab-body > h2').textContent === 'All resources'`, 'repeated view parameters open All resources', 10000);
         if (process.env.QUEUES_MOCK_DIR) { // the spec's mock 1 at the same widths, for the side-by-side review (task #24835)
             const tree = await Page.getFrameTree();
             for (const w of [1280, 390]) {

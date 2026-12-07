@@ -74,12 +74,12 @@ function statusLines(id) {
     return out;
 }
 
-/** The resource shown: the one picked while it exists, else (for an old Spread address) the first pool, else the first resource; '' when none is defined. */
+/** The resource shown: the one picked while it exists, else (for an old Spread address) the first pool or the first resource; '' is All resources, the one table of every resource (task #24936). */
 function shownResource() {
     const list = AQ.queueResources();
     if (resName && list.some(r => r.name === resName)) return resName;
-    if (resTab === 'spread') { const pool = list.find(r => (r.members || []).length); if (pool) return pool.name; }
-    return list[0]?.name || '';
+    if (resTab === 'spread') { const pool = list.find(r => (r.members || []).length); return pool?.name || list[0]?.name || ''; }
+    return '';
 }
 /** The Deploys queue shown: the one picked while it is listed, else the one Merges read, else the first. */
 function shownDeploy() {
@@ -100,8 +100,9 @@ const currentKey = () => (view === 'deploy' ? `deploy:${shownDeploy()}` : view =
 /** The sidebar: Resources (each resource of the computer shown), Deploys (each merge queue) and Spend (each spend queue, task #24844; the section is there once a budget exists). */
 function navSpec() {
     const list = AQ.queueResources();
-    const res = list.length ? list.map(r => { const waiting = (r.queue || []).length; return { key: `resource:${r.name}`, label: r.name, sub: resourceKind(r), icon: (r.members || []).length ? 'device_hub' : 'queue', ...(waiting ? { count: `${waiting} waiting`, words: `${resourceKind(r)}, ${waiting} waiting` } : { words: resourceKind(r) }) }; })
-        : [{ key: 'resource:', label: 'Resources', icon: 'queue' }];
+    const waitingAll = list.reduce((n, r) => n + (r.queue || []).length, 0);
+    const all = { key: 'resource:', label: 'All resources', icon: 'view_list', ...(list.length ? { sub: plural(list.length, 'resource') } : {}), ...(waitingAll ? { count: `${waitingAll} waiting`, words: `${plural(list.length, 'resource')}, ${waitingAll} waiting` } : list.length ? { words: plural(list.length, 'resource') } : {}) }; // the Operator's global view first (task #24936)
+    const res = [all, ...list.map(r => { const waiting = (r.queue || []).length; return { key: `resource:${r.name}`, label: r.name, sub: resourceKind(r), icon: (r.members || []).length ? 'device_hub' : 'queue', ...(waiting ? { count: `${waiting} waiting`, words: `${resourceKind(r)}, ${waiting} waiting` } : { words: resourceKind(r) }) }; })];
     const dep = deploys === null ? [] : deploys.length ? deploys.map(q => { const n = q.id === merges?.queueId() ? merges.pendingCount() : undefined; const st = `${q.stages || 3} stages`; return { key: `deploy:${q.id}`, label: markHidden(q.name, { strict: true }), sub: st, icon: 'commit', ...(n ? { count: `${n} waiting`, words: `${st}, ${n} waiting` } : { words: st }) }; })
         : [{ key: 'deploy:', label: 'Merges', icon: 'commit' }]; // no merge queue yet, or the Hub: its view says why
     const spend = spendView ? spendView.navItems(spendView.list()) : [];
@@ -224,8 +225,11 @@ export function drawQueueTab() {
         drawNav(); return;
     }
     const name = shownResource(), res = AQ.queueResources().find(r => r.name === name);
-    parts.push(el('h2', 'queue-tab-title', name || 'Resources'));
-    if (res) parts.push(el('p', 'queue-tab-desc', `Resources · ${res.description || `${resourceKind(res)}${res.machine ? ` on ${res.machine}` : ''}.`}`)); // the resource's own how-to, as the mock has it under the name
+    // A resource's own how-to is behind an (i) after its name, the Analytics caption (the Operator, task #24936: "Put this info behind an info icon"); the line under the name says what it is, in one line.
+    const infoKey = res?.description ? `queue-resource:${name}` : null;
+    if (infoKey) I.addInfo(infoKey, [res.description]);
+    parts.push(infoKey ? I.titled('h2', 'queue-tab-title', name, infoKey) : el('h2', 'queue-tab-title', name || 'All resources'));
+    if (res) parts.push(el('p', 'queue-tab-desc', `Resources · ${resourceKind(res)}${res.machine ? ` on ${res.machine}` : ''}`));
     if (name) parts.push(resourceTabs(name));
     if (choices().length > 1) {
         const bar = el('div', 'queue-tab-bar');
@@ -234,7 +238,7 @@ export function drawQueueTab() {
     }
     for (const line of statusLines(id)) { const p = el('p', 'queue-tab-note', line); if (id !== 'local' && AQ.queueUnavailable()) p.setAttribute('role', 'status'); parts.push(p); }
     const all = AQ.queueItems(), mine = all.filter(r => !name || r.resource === name), rows = mine.filter(matches);
-    const spec = AQ.queueTable(rows, !!query);
+    const spec = AQ.queueTable(rows, !!query, name ? {} : { openHref: n => `?resource=${encodeURIComponent(n)}` }); // All resources: a resource's heading opens its own view
     // drawn again only when what is shown changed (the table's own signature, the lines, the picker): a row menu or a focused button is not taken away by a poll that found nothing new
     if (resTab === 'spread' && id === 'local') readSpread();
     const sig = JSON.stringify([view, resTab, name, res?.description, spread, id, choices().map(c => [c, machineLabel(c), machineOnline(c)]), statusLines(id), spec.signature, query, isPhoneLayout(), all.length, deploys, spendSig()]);
@@ -280,7 +284,8 @@ export function showQueueTab() {
     readDeploys();
     loadSpend();
     const host = document.getElementById('queue-view'); if (!host) return;
-    if (!body()) { const b = el('div', 'queue-tab-body'); b.id = 'queue-tab-body'; host.append(b); }
+    if (!body()) { const b = el('div', 'queue-tab-body'); b.id = 'queue-tab-body'; host.append(b);
+        b.addEventListener('click', e => { const a = e.target.closest?.('a.queue-res-open'); if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return; const n = new URLSearchParams(a.search).get('resource'); if (!n) return; e.preventDefault(); pickView(`resource:${n}`); }); } // All resources: a resource's heading opens its view in place (a new tab opens its address)
     if (!wired) { wired = true; state.stopQueue = leaveQueueTab; AQ.onQueueChanged(() => { if (active) drawQueueTab(); }); document.addEventListener('coral:servers-updated', () => { if (active) drawQueueTab(); });
         document.addEventListener('visibilitychange', () => { if (active && view === 'deploy' && !document.hidden) merges?.refresh(); }); } // a Deploys queue: read again when the tab is seen again (task #24826)
     const box = document.getElementById('queue-search');

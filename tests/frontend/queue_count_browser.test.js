@@ -28,12 +28,14 @@ const SCENES = [
                 return true; })()`);
             await ev(`window.switchNavTab('queue'); true`);
             const NAV = mobile ? `#queue-tab-body > .view-list button` : `#queue-nav-list button`;
+            await waitFor(`!!document.querySelector('${NAV}[data-key="resource:scratch-box-a"]')`, `${w} px: scratch-box-a listed`, 8000);
+            await ev(`document.querySelector('${NAV}[data-key="resource:scratch-box-a"]').click(); true`); // its own view: /queue opens All resources (task #24936)
             for (const [what, q, want, waiting] of SCENES) {
                 await ev(`(async () => { window.__q = ${JSON.stringify(q)}; const m = await import((window.__coralStatic || '/static/') + 'automations_queue.js'); await m.refreshQueue(); return true; })()`);
                 const ROWS = `#queue-tab-body :is(tr[data-key], .dt-mail-row)`;
                 await waitFor(`document.querySelectorAll('${ROWS}').length === ${want}`, `${w} px, ${what}: ${want} rows`, 8000).catch(e => problems.push(e.message.slice(0, 200)));
                 await ev(framesJs(2));
-                const g = await ev(`(() => { const items = [...document.querySelectorAll('${NAV}')].filter(x => /^resource:/.test(x.dataset.key)), b = items.find(x => x.dataset.key === 'resource:scratch-box-a'); const rows = [...document.querySelectorAll('${ROWS}')];
+                const g = await ev(`(() => { const items = [...document.querySelectorAll('${NAV}')].filter(x => /^resource:./.test(x.dataset.key)), b = items.find(x => x.dataset.key === 'resource:scratch-box-a'); const rows = [...document.querySelectorAll('${ROWS}')];
                     return { items: items.length, label: b ? b.getAttribute('aria-label') : null, pill: b?.querySelector('.view-list-count')?.textContent || '', current: b?.getAttribute('aria-current') === 'true', rows: rows.length, waitingRows: rows.filter(r => /QA Engineer/.test(r.textContent)).length, freeBesideHold: rows.some(r => /All slots free|all slots free/.test(r.textContent) && /scratch-box-a/.test(r.textContent)) }; })()`);
                 const want_label = `scratch-box-a, ${q.resources[0].slots === 1 ? '1 slot' : '2 slots'}${waiting ? `, ${waiting} waiting` : ''}`;
                 if (g.items !== 3 || g.label !== want_label || g.pill !== (waiting ? `${waiting} waiting` : '') || !g.current || g.rows !== want || g.waitingRows !== waiting) problems.push(`${w} px, ${what}: want 3 resources, scratch-box-a open and named ${JSON.stringify(want_label)}, ${want} rows (${waiting} waiting): ${JSON.stringify(g)}`);

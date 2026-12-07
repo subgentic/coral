@@ -58,7 +58,7 @@ pickComputer('Build box');
 await until(() => text().includes('remote-agent'));
 assert.ok(reads.some(u => u === '/api/remote/box-2/api/resources'), 'the remote is read through the hub link: ' + reads);
 assert.equal(document.querySelector('#queue-tab-body .queue-act'), null, 'a linked computer\'s queue has no Move or Kick');
-assert.equal(document.querySelector('#queue-tab-body a, #queue-tab-body .agent-link'), null, 'its agents are not links into this computer, even when one of the same name runs here');
+assert.equal(document.querySelector('#queue-tab-body a:not(.queue-res-open), #queue-tab-body .agent-link'), null, 'its agents are not links into this computer, even when one of the same name runs here');
 assert.match(text(), /read only/);
 assert.ok(!text().includes('local-agent'), "this computer's rows are not shown under another computer's name");
 
