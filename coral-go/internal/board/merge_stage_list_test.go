@@ -23,7 +23,6 @@ func TestStageListIsValidatedByName(t *testing.T) {
 		"first must be approved":      {[]MergeStage{{Key: "merged", Reached: branch("main")}, {Key: "x", Reached: branch("y")}}, "first stage is always approved"},
 		"no check":                    {[]MergeStage{approved, {Key: "merged"}}, "name its check"},
 		"both checks":                 {[]MergeStage{approved, {Key: "m", Reached: &MergeStageReached{OnBranch: "a", InTag: "v*"}}}, "exactly one check"},
-		"url is a later slice":        {[]MergeStage{approved, {Key: "m", Reached: &MergeStageReached{URL: "https://x"}}}, "later slice"},
 		"needs on approved":           {[]MergeStage{{Key: "approved", Needs: []MergeNeed{{Gate: "batch"}}}, {Key: "m", Reached: branch("a")}}, "approved needs nothing"},
 		"unknown need":                {[]MergeStage{approved, {Key: "m", Reached: branch("a"), Needs: []MergeNeed{{Gate: "tests"}}}}, "needs is"},
 		"a need said twice":           {[]MergeStage{approved, {Key: "m", Reached: branch("a"), Needs: []MergeNeed{{OK: "operator"}, {OK: "operator"}}}}, "needs is"},

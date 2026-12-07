@@ -12,10 +12,21 @@ export function checkButtons(a) {
     return buttons.length === 2 && one('approve-check', 'Approve') && one('deny-check', 'Deny') ? { approve: one('approve-check', 'Approve'), deny: one('deny-check', 'Deny') } : null;
 }
 
+/** The Approve and Deny buttons of a Deploys stage's address question (task #24843), or null. */
+export function addressButtons(a) {
+    const buttons = buttonsOf(a);
+    const one = (action, word) => buttons.find(b => b.action === action && b.label === word);
+    return buttons.length === 2 && one('approve-queue-address', 'Approve') && one('deny-queue-address', 'Deny') ? { approve: one('approve-queue-address', 'Approve'), deny: one('deny-queue-address', 'Deny') } : null;
+}
+
+const ADDRESS = { what: 'the address a Deploys stage reads', yes: 'Coral reads it', no: 'Coral never calls it', approved: 'Address approved: Coral reads it from now on.', denied: 'Address denied: Coral never calls it.', changed: 'address_changed' };
+const CHECK = { what: 'the custom check', yes: 'it will run as written', no: 'it is removed', approved: 'Check approved: it runs from now on.', denied: 'Check denied and removed.', changed: 'check_changed' };
+
 /** Puts Approve and Deny in the row's action box, before its other buttons. */
 export function addCheckButtons(a, box) {
     if (buttonsOf(a).some(b => b.action === 'approve-automation')) return importOnce('./automation_approval.js').then(m => m.addAutomationButtons(a, box)); // an automation an Orchestrator proposed (#21505)
-    const check = buttonsOffered(a).length ? checkButtons(a) : null;
+    const address = buttonsOf(a).some(b => b.action === 'approve-queue-address'), w = address ? ADDRESS : CHECK; // the address of a Deploys stage's url check: the question's own text names it whole (task #24843)
+    const check = buttonsOffered(a).length ? (address ? addressButtons(a) : checkButtons(a)) : null;
     if (!check) return;
     const who = markHidden(a.asker, { strict: true });
     const all = () => box.querySelectorAll('[data-check-action]');
@@ -23,23 +34,23 @@ export function addCheckButtons(a, box) {
         const btn = document.createElement('button'); btn.type = 'button';
         btn.className = `btn btn-small ${yes ? 'inbox-main-action inbox-approve-action' : 'inbox-deny-action'}`; btn.textContent = yes ? 'Approve' : 'Deny';
         btn.setAttribute('data-check-action', yes ? 'approve' : 'deny');
-        btn.setAttribute('aria-label', `${yes ? 'Approve' : 'Deny'} the custom check of ${who}: ${yes ? 'it will run as written' : 'it is removed'}`);
+        btn.setAttribute('aria-label', `${yes ? 'Approve' : 'Deny'} ${w.what} of ${who}: ${yes ? w.yes : w.no}`);
         btn.addEventListener('click', async e => {
             e.stopPropagation(); for (const x of all()) x.disabled = true;
             try {
                 const got = await claimButton(a, b);
                 if (!got.ran) { for (const x of all()) x.disabled = false; return; }
-                forgetAsk(a); refreshOperatorAsks(true); showToast(got.result === 'approved' ? 'Check approved: it runs from now on.' : 'Check denied and removed.');
+                forgetAsk(a); refreshOperatorAsks(true); showToast(got.result === 'approved' ? w.approved : w.denied);
             } catch (err) {
                 for (const x of all()) x.disabled = false;
-                if (err && err.code === 'check_changed') { forgetAsk(a); refreshOperatorAsks(true); }
+                if (err && err.code === w.changed) { forgetAsk(a); refreshOperatorAsks(true); }
                 showToast((err && err.message) || 'Not done.', true);
             }
         });
         return btn;
     });
     box.prepend(...made);
-    box.append(...scriptToggle(a, check.approve.arg));
+    if (!address) box.append(...scriptToggle(a, check.approve.arg));
 }
 
 /** A "Script" button and the script text beside the hash (#20220): fetched when opened, shown escaped by the server, in a box that scrolls. It shows nothing if the check is no longer the one asked about. */
