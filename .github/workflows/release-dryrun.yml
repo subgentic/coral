@@ -45,7 +45,7 @@ jobs:
             out=$(timeout 300 go mod download 2>&1) && { echo "$out"; exit 0; }
             echo "$out"
             # A module that does not match go.sum is never retried into green: it means something served other bytes, and the release must fail (Security on #11300).
-            if echo "$out" | grep -qiE 'checksum mismatch|SECURITY ERROR|verifying module'; then
+            if grep -qiE 'checksum mismatch|SECURITY ERROR|verifying module' <<<"$out"; then
               echo "::error::a module did not match go.sum: not retried"
               exit 1
             fi

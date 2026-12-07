@@ -114,24 +114,25 @@ jobs:
             # none: #3914 and #3920 made every package pass on Windows
           )
           all=(); while IFS= read -r p; do all+=("${p#"$root"/}"); done < <(go list -tags fts5 ./...)
+          has() { local n=$1 x; shift; for x in "$@"; do [ "$x" = "$n" ] && return 0; done; return 1; } # membership without a pipe: printf | grep -q under pipefail dies of SIGPIPE when grep exits at the first match (task #24998)
           for e in "${excluded[@]}"; do
-            printf '%s\n' "${all[@]}" | grep -qxF "$e" || { echo "::error::excluded package $e no longer exists: drop it from windows-tests.yml"; exit 1; }
+            has "$e" "${all[@]}" || { echo "::error::excluded package $e no longer exists: drop it from windows-tests.yml"; exit 1; }
           done
           read -ra timing <<< "$TIMING_PKGS $TUNNEL_PKG"
           # A split-out package that no longer exists would silently leave its shard: fail instead.
           for t in "${timing[@]}"; do
-            printf '%s\n' "${all[@]}" | grep -qxF "$t" || { echo "::error::package $t no longer exists: drop it from TIMING_PKGS or TUNNEL_PKG in windows-tests.yml"; exit 1; }
+            has "$t" "${all[@]}" || { echo "::error::package $t no longer exists: drop it from TIMING_PKGS or TUNNEL_PKG in windows-tests.yml"; exit 1; }
           done
           pkgs=(); for p in "${all[@]}"; do
             [ "$p" = internal/server/routes ] && continue
-            printf '%s\n' "${timing[@]}" | grep -qxF "$p" && continue
-            printf '%s\n' "${excluded[@]}" | grep -qxF "$p" && continue
+            has "$p" "${timing[@]}" && continue
+            has "$p" "${excluded[@]}" && continue
             pkgs+=("./$p")
           done
           echo "go test on Windows: ${#pkgs[@]} packages (all but routes and ${#excluded[@]} known failures; the slow tests run in their shards)"
           go test -count=1 -timeout 40m -tags fts5 -skip "$SLOW_1|$SLOW_2" "${pkgs[@]}"
           while IFS=$'\t' read -r pkg names; do
-            printf '%s\n' "${excluded[@]}" | grep -qxF "${pkg#./}" || continue
+            has "${pkg#./}" "${excluded[@]}" || continue
             if [ -n "$names" ]; then run="^($names)\$"; else run='^$'; fi
             echo "known Windows failure $pkg: only its Windows-only tests, -run '$run'"
             go test -count=1 -timeout 30m -tags fts5 -run "$run" "$pkg"
@@ -213,7 +214,7 @@ jobs:
           esac
           changed=true
           if [ -n "$base" ] && git cat-file -e "$base^{commit}" 2>/dev/null; then
-            if git diff --name-only "$base" HEAD | grep -Eq '^(tools/coral\.wxs|tools/license\.rtf|tools/make_installer_art\.py|tools/requirements-installer-art\.txt|assets/installer/|installers/|tests/release/smoke_windows\.ps1)'; then changed=true; else changed=false; fi
+            if grep -Eq '^(tools/coral\.wxs|tools/license\.rtf|tools/make_installer_art\.py|tools/requirements-installer-art\.txt|assets/installer/|installers/|tests/release/smoke_windows\.ps1)' <<<"$(git diff --name-only "$base" HEAD)"; then changed=true; else changed=false; fi
           fi
           echo "base=${base:-none} installer changed: $changed"
           echo "changed=$changed" >> "$GITHUB_OUTPUT"

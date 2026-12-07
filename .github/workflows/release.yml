@@ -47,7 +47,7 @@ jobs:
             out=$(timeout 300 go mod download 2>&1) && { echo "$out"; exit 0; }
             echo "$out"
             # A module that does not match go.sum is never retried into green: it means something served other bytes, and the release must fail (Security on #11300).
-            if echo "$out" | grep -qiE 'checksum mismatch|SECURITY ERROR|verifying module'; then
+            if grep -qiE 'checksum mismatch|SECURITY ERROR|verifying module' <<<"$out"; then
               echo "::error::a module did not match go.sum: not retried"
               exit 1
             fi
@@ -750,7 +750,8 @@ jobs:
           # No signed binary carries a hardened-runtime exception (the tray and the app included).
           for bin in dist/Coral.app/Contents/MacOS/*; do
             [ -x "$bin" ] && [ ! -d "$bin" ] || continue
-            if codesign -d --entitlements - "$bin" 2>/dev/null | grep -qE 'allow-jit|allow-unsigned|disable-library'; then
+            ents=$(codesign -d --entitlements - "$bin" 2>/dev/null || true) # into a variable, not a pipe into grep -q (SIGPIPE under pipefail, task #24998)
+            if grep -qE 'allow-jit|allow-unsigned|disable-library' <<<"$ents"; then
               echo "::error::$(basename "$bin") still has an exception entitlement"; exit 1
             fi
           done
@@ -851,7 +852,7 @@ jobs:
           fi
           # Hardened runtime on every Mach-O in the bundle.
           for f in "$MNT"/Coral.app/Contents/MacOS/*; do
-            file "$f" | grep -q "Mach-O" || continue
+            grep -q "Mach-O" <<<"$(file "$f")" || continue
             info=$(codesign -dv "$f" 2>&1)
             grep -q "flags=.*runtime" <<<"$info" || { echo "::error::hardened runtime missing: $f"; exit 1; }
           done
