@@ -148,3 +148,35 @@ func TestThePullRequestLinksOfASummaryAreWebLinksAndFewAndOnceEach(t *testing.T)
 	}
 	assert.Equal(t, []string{"abcdef1"}, commits)
 }
+
+// #24816: the report names the playbook's hash, and "Tasks: N of M" counts all the goal's tasks, not only the 100 that are listed.
+func TestTheCloseoutNamesThePlaybookHashAndCountsEveryTask(t *testing.T) {
+	rt := newRuleTeam(t, &PlaybookRules{Reviewers: 1})
+	ctx := t.Context()
+	hash := strings.Repeat("ab12", 16)
+	_, err := rt.s.db.ExecContext(ctx, `UPDATE board_intakes SET playbook_hash = ? WHERE goal_id = ?`, hash, rt.goal)
+	require.NoError(t, err)
+	g := rt.goal
+	for i := 0; i < closeoutMaxTasks+5; i++ {
+		task, err := rt.s.CreateTask(ctx, "team", "piece", "b", "low", "lead", "Dev")
+		require.NoError(t, err)
+		require.NoError(t, rt.s.SetTaskGoal(ctx, "team", task.ID, &g))
+		if i%2 == 0 {
+			_, err = rt.s.db.ExecContext(ctx, `UPDATE board_tasks SET status = 'completed' WHERE id = ?`, task.ID)
+			require.NoError(t, err)
+		}
+	}
+	_, _, err = rt.s.CloseGoal(ctx, "team", rt.goal, "done", GoalDone)
+	require.NoError(t, err)
+	in, err := rt.s.IntakeByExt(ctx, "test", "1")
+	require.NoError(t, err)
+	c, err := rt.s.BuildCloseout(ctx, *in)
+	require.NoError(t, err)
+	assert.Len(t, c.Tasks, closeoutMaxTasks, "the listing is capped")
+	assert.Equal(t, closeoutMaxTasks+5, c.TasksTotal)
+	assert.Equal(t, 53, c.TasksDone, "every completed task of the goal, listed or not")
+	assert.Equal(t, hash, c.PlaybookHash)
+	text := c.NeedsYouText(func(v string) string { return v })
+	assert.Contains(t, text, "Tasks: 53 of 105 completed.")
+	assert.Contains(t, text, "version "+hash[:12])
+}

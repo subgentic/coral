@@ -22,15 +22,19 @@ const (
 // Closeout is the summary of one handled ask. It is also the JSON the callback carries, so it holds nothing that must stay on this computer (no folder, no secret, no callback address) and every text in it is
 // cleaned of terminal control and cut to a length.
 type Closeout struct {
-	IntakeID string         `json:"intake_id"`
-	Source   string         `json:"source"`
-	AskID    string         `json:"ask_id,omitempty"`
-	Playbook string         `json:"playbook"`
-	Team     string         `json:"team"`
-	Goal     CloseoutGoal   `json:"goal"`
-	Tasks    []CloseoutTask `json:"tasks"`
+	IntakeID string `json:"intake_id"`
+	Source   string `json:"source"`
+	AskID    string `json:"ask_id,omitempty"`
+	Playbook string `json:"playbook"`
+	// PlaybookHash is the SHA-256 of the file that took the ask, as it was when the ask came (#24816): the report names the exact version, not only the name.
+	PlaybookHash string         `json:"playbook_hash,omitempty"`
+	Team         string         `json:"team"`
+	Goal         CloseoutGoal   `json:"goal"`
+	Tasks        []CloseoutTask `json:"tasks"`
 	// TasksTotal is how many tasks the goal has when more than closeoutMaxTasks are listed.
-	TasksTotal       int               `json:"tasks_total"`
+	TasksTotal int `json:"tasks_total"`
+	// TasksDone is how many of all the goal's tasks (not only the listed ones) are completed (#24816).
+	TasksDone        int               `json:"tasks_done"`
 	RuleWarnings     []CloseoutWarning `json:"rule_warnings"`
 	RuleWarningCount int               `json:"rule_warning_count"`
 	// Waivers are the rules the Operator waived on this ask's tasks, with their reasons (#24790): the ask's record of its overrides.
@@ -85,7 +89,7 @@ func (s *Store) BuildCloseout(ctx context.Context, in Intake) (*Closeout, error)
 	if err != nil {
 		return nil, err
 	}
-	c := &Closeout{IntakeID: in.ID, Source: closeoutText(in.Source, 40), AskID: closeoutText(in.ExtID, 100), Playbook: closeoutText(in.Playbook, 40), Team: s.boardLabelOf(ctx, in.BoardID),
+	c := &Closeout{IntakeID: in.ID, Source: closeoutText(in.Source, 40), AskID: closeoutText(in.ExtID, 100), Playbook: closeoutText(in.Playbook, 40), PlaybookHash: closeoutText(in.PlaybookHash, 64), Team: s.boardLabelOf(ctx, in.BoardID),
 		Goal:  CloseoutGoal{ID: g.ID, Title: closeoutText(g.Title, 200), State: g.State, Reason: closeoutText(g.ClosedReason, 500), ClosedBy: closeoutText(g.ClosedBy, 80)},
 		Tasks: []CloseoutTask{}, RuleWarnings: []CloseoutWarning{}, Waivers: []CloseoutWaiver{}}
 	var ids []int64
@@ -98,6 +102,9 @@ func (s *Store) BuildCloseout(ctx context.Context, in Intake) (*Closeout, error)
 		if err != nil || t.Workflow.ReviewOf > 0 { // a review task is the reviewer's part of its parent, not a piece of the ask's work
 			c.TasksTotal--
 			continue
+		}
+		if t.Status == "completed" {
+			c.TasksDone++
 		}
 		if len(c.Tasks) >= closeoutMaxTasks {
 			continue
@@ -187,14 +194,8 @@ func taskEvidenceLinks(w TaskWorkflow, message string) (prs, commits []string) {
 // NeedsYouText is the summary as the one Needs you item: a question to the Operator that tells what was done and is closed once read. defuse makes each quoted part unable to tag a member of the team.
 func (c *Closeout) NeedsYouText(defuse func(string) string) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "@Operator [Coral] Ask handled: %q (from %s, playbook %s). Goal #%d closed as %s: %s\n", defuse(c.Goal.Title), defuse(c.Source), defuse(c.Playbook), c.Goal.ID, c.Goal.State, defuse(c.Goal.Reason))
-	done := 0
-	for _, t := range c.Tasks {
-		if t.Status == "completed" {
-			done++
-		}
-	}
-	fmt.Fprintf(&b, "Tasks: %d of %d completed.\n", done, len(c.Tasks))
+	fmt.Fprintf(&b, "@Operator [Coral] Ask handled: %q (from %s, playbook %s%s). Goal #%d closed as %s: %s\n", defuse(c.Goal.Title), defuse(c.Source), defuse(c.Playbook), hashNote(c.PlaybookHash), c.Goal.ID, c.Goal.State, defuse(c.Goal.Reason))
+	fmt.Fprintf(&b, "Tasks: %d of %d completed.\n", c.TasksDone, c.TasksTotal)
 	var prs, commits []string
 	for _, t := range c.Tasks {
 		prs = append(prs, t.PullRequests...)
@@ -251,4 +252,15 @@ func (s *Store) PostCloseoutAsk(ctx context.Context, in Intake, c *Closeout) (in
 	}
 	_ = s.RecordAskSubject(ctx, in.BoardID, msg.ID, in.GoalID, 0, true)
 	return msg.ID, nil
+}
+
+// hashNote is " version <first 12 of the hash>" for a report that names the playbook's hash, nothing for an ask recorded before the hash was kept.
+func hashNote(h string) string {
+	if h == "" {
+		return ""
+	}
+	if len(h) > 12 {
+		h = h[:12]
+	}
+	return " version " + h
 }
