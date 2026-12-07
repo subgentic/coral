@@ -3,6 +3,7 @@ package routes
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -47,6 +48,7 @@ type mergesEnv struct {
 	bs   *board.Store
 	ss   *store.SessionStore
 	repo string
+	h    *MergesHandler
 }
 
 // queue makes a queue over the env's repository (or over dir), naming the teams it covers ("" none: every team that works there).
@@ -441,4 +443,59 @@ func TestMergesHidesWhatWasApprovedBeforeTheNewestReleaseAndSearchesNothingForIt
 	_, shown := e2.read(t, "")
 	require.Len(t, shown.Rows, 1)
 	assert.Equal(t, "after the release", shown.Rows[0].Title)
+}
+
+// Task #24937 (the Operator's Queue showed 165 rows "Unknown: the repository could not be read in time; try again"): a request that runs out of time says "Checking…" for the rows it did not reach, a background
+// pass reads them, and the next refresh places every one. Here the request has no time at all.
+func TestMergesRowsOutOfTimeSayCheckingAndArePlacedOnTheNextRefresh(t *testing.T) {
+	e := newMergesEnv(t, true)
+	mergesCommit(t, e.repo, "a.txt")
+	var landed, notLanded int
+	for i := 0; i < 24; i++ {
+		name := fmt.Sprintf("w%02d", i)
+		if i%3 == 2 { // never lands
+			mergesGit(t, e.repo, "checkout", "-q", "-b", name)
+			head := mergesCommit(t, e.repo, name+".txt")
+			mergesGit(t, e.repo, "checkout", "-q", "main")
+			e.approve(t, name, head)
+			notLanded++
+			continue
+		}
+		head := mergesCommit(t, e.repo, name+".txt")
+		e.approve(t, name, head)
+		landed++
+	}
+	e.queue(t, "Main", e.repo, "mt")
+	e.h.wait = time.Nanosecond
+	_, first := e.read(t, "")
+	require.Len(t, first.Rows, 24)
+	for _, r := range first.Rows {
+		assert.Equal(t, "unknown", r.Landed.State, r.Title)
+		assert.NotContains(t, r.Landed.Error, "try again", r.Title)
+		assert.True(t, r.Checking, r.Title)
+		require.NotNil(t, r.Waiting, r.Title)
+		assert.Equal(t, "Checking…", r.Waiting.Text, r.Title)
+	}
+	e.h.wait = 4 * time.Second
+	require.Eventually(t, func() bool {
+		_, got := e.read(t, "")
+		n := 0
+		for _, r := range got.Rows {
+			if !r.Checking && (r.Landed.State == "yes" || r.Landed.State == "no") {
+				n++
+			}
+		}
+		return n == 24
+	}, 60*time.Second, 200*time.Millisecond, "every row is placed within a few refreshes")
+	_, got := e.read(t, "")
+	yes, no := 0, 0
+	for _, r := range got.Rows {
+		if r.Landed.State == "yes" {
+			yes++
+		} else {
+			no++
+		}
+	}
+	assert.Equal(t, landed, yes)
+	assert.Equal(t, notLanded, no)
 }

@@ -40,6 +40,32 @@ var (
 // ErrNoCommit: the commit is not in this repository (not fetched, or not a commit).
 var ErrNoCommit = errors.New("the commit is not in this repository (it may not be fetched here yet)")
 
+// errTimedOut: the request's time ended before git answered. It says nothing about the commit, so it is never remembered.
+var errTimedOut = errors.New("the repository could not be read in time; try again")
+
+// ErrChecking: the request ran out of time before this row was read, and a background pass is reading it with its own time (#24937). It is not a failure and is never cached; the next ask finds the answer.
+var ErrChecking = errors.New("Checking: the repository is still being read for this change")
+
+// CheckingText is what a row shows while it is being read.
+const CheckingText = "Checking…"
+
+const (
+	fillBudget    = 60 * time.Second // the time one background read may take, whoever asked
+	fillAtOnce    = 2                // background reads that run at the same time: a long page must not start a git process per row
+	maxCommitList = 200000           // the most commits of a branch listed at once; a longer history falls back to one git call per row
+)
+
+// commitSet is every commit of a ref's tip, read once and shared by every row until the branch moves: a commit in it is an ancestor, with no git call of its own. A commit that is not in it still gets the per-row
+// answer, so a branch that moved in the last seconds only costs speed.
+type commitSet struct {
+	tip string
+	at  time.Time
+	all map[string]bool
+}
+
+// Pending is how many background reads are still running (tests).
+func (a *Ancestry) Pending() int { return int(a.pending.Load()) }
+
 type ancEntry struct {
 	at      time.Time
 	state   string
@@ -56,6 +82,12 @@ type Ancestry struct {
 	unr       map[string]unreleased
 	idx       map[string]*patchIndex
 	idxBuilds atomic.Int32 // how many times an index was read from git (tests)
+	ancBuilds atomic.Int32 // how many times the branch's commit list was read (tests)
+	sets      map[string]*commitSet
+	refs      map[string]ancEntry
+	fills     map[string]bool // background reads in flight, by key
+	pending   atomic.Int32
+	slots     chan struct{} // bounds the background reads that run at once
 }
 
 // patchIndex is the stable patch id of each of the newest patchWindow commits of a ref, read once for the ref's tip and shared by every row of every request until the branch moves: a page of thirty
@@ -110,6 +142,9 @@ func (a *Ancestry) lastGood(m map[string]ancEntry, key string) (ancEntry, bool) 
 
 // putFail records a failed read unless the key has a good answer already, which stays reachable for lastGood.
 func (a *Ancestry) putFail(m *map[string]ancEntry, key string, e ancEntry) {
+	if errors.Is(e.err, ErrChecking) || errors.Is(e.err, errTimedOut) {
+		return // running out of time is not an answer about the commit (#24937): the next ask reads it again
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if *m == nil || len(*m) > maxEntries {
@@ -150,6 +185,11 @@ func (a *Ancestry) LandedAs(ctx context.Context, root, ref, sha string) (state, 
 			return e.state, "", nil
 		}
 	}
+	if state == Unknown && errors.Is(err, errTimedOut) && shaRe.MatchString(sha) { // no answer yet: read it in the background
+		low := strings.ToLower(sha)
+		a.fill("landed\x00"+root+"\x00"+ref+"\x00"+low, func(bg context.Context) { _, _, _ = a.landedAs(bg, root, ref, low) })
+		return Unknown, "", ErrChecking
+	}
 	return state, as, err
 }
 
@@ -166,11 +206,15 @@ func (a *Ancestry) landedAs(ctx context.Context, root, ref, sha string) (state, 
 		return Yes, e.version, nil
 	}
 	if err := ctx.Err(); err != nil {
-		return Unknown, "", errors.New("the repository could not be read in time; try again")
+		return Unknown, "", errTimedOut
+	}
+	if len(sha) == 40 && a.commitsOf(ctx, root, ref)[sha] { // one list of the branch's commits answers every landed row
+		a.put(&a.anc, key, ancEntry{state: Yes, version: sha})
+		return Yes, sha, nil
 	}
 	if gitutil.Command(ctx, root, "cat-file", "-e", sha+"^{commit}").Run() != nil {
 		if ctx.Err() != nil {
-			return Unknown, "", errors.New("the repository could not be read in time; try again")
+			return Unknown, "", errTimedOut
 		}
 		a.putFail(&a.anc, key, ancEntry{state: Unknown, err: ErrNoCommit})
 		return Unknown, "", ErrNoCommit
@@ -184,7 +228,7 @@ func (a *Ancestry) landedAs(ctx context.Context, root, ref, sha string) (state, 
 	case errors.As(err, &ee) && ee.ExitCode() == 1 && ctx.Err() == nil:
 		landed, as := a.patchLanded(ctx, root, ref, sha)
 		if ctx.Err() != nil {
-			e := errors.New("the repository could not be read in time; try again")
+			e := errTimedOut
 			a.putFail(&a.anc, key, ancEntry{state: Unknown, err: e})
 			return Unknown, "", e
 		}
@@ -197,14 +241,106 @@ func (a *Ancestry) landedAs(ctx context.Context, root, ref, sha string) (state, 
 	}
 	e := errors.New("git could not compare the commit with the branch")
 	if ctx.Err() != nil {
-		e = errors.New("the repository could not be read in time; try again")
+		e = errTimedOut
 	}
 	a.putFail(&a.anc, key, ancEntry{state: Unknown, err: e})
 	return Unknown, "", e
 }
 
+// commitsOf is the commits of ref's tip, nil when they cannot be listed (out of time, git failed, a history longer than maxCommitList).
+func (a *Ancestry) commitsOf(ctx context.Context, root, ref string) map[string]bool {
+	key := root + "\x00" + ref
+	a.mu.Lock()
+	e := a.sets[key]
+	a.mu.Unlock()
+	if e != nil && a.clock().Sub(e.at) < AncestryTTL {
+		return e.all
+	}
+	tipOut, err := gitutil.Command(ctx, root, "rev-parse", "--verify", ref+"^{commit}").Output()
+	if err != nil {
+		return nil
+	}
+	tip := strings.TrimSpace(string(tipOut))
+	if e != nil && e.tip == tip {
+		a.mu.Lock()
+		e.at = a.clock()
+		a.mu.Unlock()
+		return e.all
+	}
+	out, err := gitutil.Command(ctx, root, "rev-list", "--max-count="+strconv.Itoa(maxCommitList+1), tip).Output()
+	if err != nil || ctx.Err() != nil {
+		return nil
+	}
+	fields := strings.Fields(string(out))
+	if len(fields) > maxCommitList {
+		return nil
+	}
+	all := make(map[string]bool, len(fields))
+	for _, f := range fields {
+		all[strings.ToLower(f)] = true
+	}
+	a.ancBuilds.Add(1)
+	a.mu.Lock()
+	if a.sets == nil || len(a.sets) > 8 {
+		a.sets = map[string]*commitSet{}
+	}
+	a.sets[key] = &commitSet{tip: tip, at: a.clock(), all: all}
+	a.mu.Unlock()
+	return all
+}
+
+// fill reads one answer in the background with its own time (fillBudget), at most fillAtOnce at a time and once per key, and leaves it in the cache for the next ask. It is what a row that ran out of its
+// request's time is waiting for (#24937): "Checking…" now, placed on the next refresh, never "try again".
+func (a *Ancestry) fill(key string, read func(ctx context.Context)) {
+	a.mu.Lock()
+	if a.fills[key] {
+		a.mu.Unlock()
+		return
+	}
+	if a.fills == nil {
+		a.fills = map[string]bool{}
+	}
+	if a.slots == nil {
+		a.slots = make(chan struct{}, fillAtOnce)
+	}
+	a.fills[key] = true
+	slots := a.slots
+	a.mu.Unlock()
+	a.pending.Add(1)
+	go func() {
+		defer a.pending.Add(-1)
+		defer func() {
+			a.mu.Lock()
+			delete(a.fills, key)
+			a.mu.Unlock()
+		}()
+		slots <- struct{}{}
+		defer func() { <-slots }()
+		bg, cancel := context.WithTimeout(context.Background(), fillBudget)
+		defer cancel()
+		read(bg)
+	}()
+}
+
 // BranchRef is the ref to compare against for branch: the local branch, or origin's when it is further along.
 func BranchRef(ctx context.Context, root, branch string) string { return branchRef(ctx, root, branch) }
+
+// BranchRef is BranchRef with the answer kept for AncestryTTL: the Merges view asked it again for every row and every stage (three git calls each), which was most of a refresh's time once the rows' own
+// answers were cached (#24937). An empty answer (git could not say) is not kept.
+func (a *Ancestry) BranchRef(ctx context.Context, root, branch string) string {
+	key := root + "\x00" + branch
+	a.mu.Lock()
+	e, ok := a.refs[key]
+	a.mu.Unlock()
+	if ok && a.clock().Sub(e.at) < AncestryTTL {
+		return e.state
+	}
+	ref := branchRef(ctx, root, branch)
+	if ref != "" && ctx.Err() == nil {
+		a.put(&a.refs, key, ancEntry{state: ref})
+	}
+	return ref
+}
 
 // BranchExists is whether the repository has branch, locally or as origin's.
 func BranchExists(ctx context.Context, root, branch string) bool {
@@ -219,6 +355,11 @@ func (a *Ancestry) ReleaseOf(ctx context.Context, root, sha string) (string, err
 			return e.version, nil
 		}
 	}
+	if err != nil && errors.Is(err, errTimedOut) && shaRe.MatchString(sha) {
+		low := strings.ToLower(sha)
+		a.fill("release\x00"+root+"\x00"+low, func(bg context.Context) { _, _ = a.releaseOf(bg, root, low) })
+		return "", ErrChecking
+	}
 	return v, err
 }
 
@@ -232,13 +373,13 @@ func (a *Ancestry) releaseOf(ctx context.Context, root, sha string) (string, err
 		return e.version, e.err
 	}
 	if ctx.Err() != nil {
-		return "", errors.New("the repository could not be read in time; try again")
+		return "", errTimedOut
 	}
 	out, err := gitutil.Command(ctx, root, "tag", "--list", "v*", "--contains", sha, "--sort=version:refname").Output()
 	if err != nil {
 		e := errors.New("git could not list the release tags that contain the commit")
 		if ctx.Err() != nil {
-			e = errors.New("the repository could not be read in time; try again")
+			e = errTimedOut
 		}
 		a.putFail(&a.rel, key, ancEntry{err: e})
 		return "", e
@@ -272,13 +413,15 @@ func (a *Ancestry) TagOf(ctx context.Context, root, sha, pattern string) (string
 		if e, ok := a.lastGood(a.rel, key); ok {
 			return e.version, nil
 		}
-		return "", errors.New("the repository could not be read in time; try again")
+		low := sha
+		a.fill("tag\x00"+root+"\x00"+low+"\x00"+pattern, func(bg context.Context) { _, _ = a.TagOf(bg, root, low, pattern) })
+		return "", ErrChecking
 	}
 	out, err := gitutil.Command(ctx, root, "tag", "--list", pattern, "--contains", sha, "--sort=version:refname").Output()
 	if err != nil {
 		e := errors.New("git could not list the tags that contain the commit")
 		if ctx.Err() != nil {
-			e = errors.New("the repository could not be read in time; try again")
+			e = errTimedOut
 		}
 		a.putFail(&a.rel, key, ancEntry{err: e})
 		return "", e
@@ -302,7 +445,7 @@ func (a *Ancestry) TrailerCommit(ctx context.Context, root, ref, value string) (
 		return e.version, e.err
 	}
 	if ctx.Err() != nil {
-		return "", errors.New("the repository could not be read in time; try again")
+		return "", errTimedOut
 	}
 	line := "Coral-Task: " + value
 	out, err := gitutil.Command(ctx, root, "log", "--fixed-strings", "--grep="+line, "-n", "50", "--format=%H%x00%B%x01", ref).Output()
