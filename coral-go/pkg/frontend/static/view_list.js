@@ -4,7 +4,7 @@
  * A colour dot (a tag's colour) is a hex colour only. Text is set with textContent only.
  *
  *   build({ id, label, sections, current, onPick, drawer, tabs })  -> the element (the column and the select; with `tabs` the nav is a tab list (role=tablist, tab, aria-selected, aria-controls the page's panel `<id>-panel`) for the phone's strip, #11281; with `drawer`, the column and, on a phone, a drawer opened by a button that names the current view, in place of the select: the Inbox's, #9545)
- *   sections: [{ title?, items: [{ key, label, count?, unread?, total?, words?, alert?, dot?, icon?, soon? }] }]      unread: the number is the unread count (its name says "3 unread", its tooltip "N in all" from total)      onPick(key) is not called for a disabled item; a section's title is also the select's group label
+ *   sections: [{ title?, items: [{ key, label, sub?, count?, unread?, total?, words?, alert?, dot?, icon?, soon? }] }]      sub: a quieter second line under the name, left out of the phone's strip      unread: the number is the unread count (its name says "3 unread", its tooltip "N in all" from total)      onPick(key) is not called for a disabled item; a section's title is also the select's group label
  *   update(root, { sections, current })               -> draws the same element again with new counts or another current view; the keyboard stays on the item it was on */
 import { loadStyles } from './lazy_styles.js';
 import { importOnce } from './import_once.js';
@@ -42,7 +42,8 @@ function draw(root, { sections, current }) {
             const icon = folderIcon(it.icon);
             if (icon) { b.classList.add('view-list-with-icon'); lab.append(icon); }
             if (it.dot && HEX.test(it.dot)) { const d = el('i', 'view-list-dot'); d.style.setProperty('--view-list-dot', it.dot); d.setAttribute('aria-hidden', 'true'); lab.append(d); }
-            lab.append(el('span', 'view-list-name', it.label));
+            if (it.sub) { const text = el('span', 'view-list-text'); text.append(el('span', 'view-list-name', it.label), el('span', 'view-list-sub', it.sub)); lab.append(text); } // a second line under the name: what the view is (a Queues row's 'Pool · 3 computers', task #24835)
+            else lab.append(el('span', 'view-list-name', it.label));
             b.append(lab);
             const total = it.unread && it.count == null && it.total != null ? it.total : null; // a chat folder with nothing unread says how many it holds, as the other folders do (#10319): the unread number, when there is one, is the pill
             b.setAttribute('aria-label', it.soon ? `${it.label}, soon` : it.words ? `${it.label}, ${it.words}` : total != null ? `${it.label}, ${total}` : (it.count != null ? `${it.label}, ${it.count}${it.unread ? ' unread' : ''}` : it.label)); // a number that is the unread count says so

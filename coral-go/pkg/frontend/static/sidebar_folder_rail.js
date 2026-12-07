@@ -12,7 +12,7 @@ export function drawFolderRail(pane, noun, items, here, pick) {
     if (!rail) { rail = document.createElement('nav'); rail.id = RAIL_IDS[pane]; rail.className = 'sidebar-rail-views'; after.after(rail); }
     rail.setAttribute('aria-label', `${noun} views`);
     rail.replaceChildren(...items.filter(it => it.icon).map(it => {
-        const b = document.createElement('button'), n = Number(it.count) || 0, name = n ? `${it.label}, ${n}` : it.label;
+        const b = document.createElement('button'), n = parseInt(it.count, 10) || 0, name = n ? `${it.label}, ${n}` : it.label;
         b.type = 'button'; b.className = 'btn btn-quiet btn-icon btn-small sidebar-rail-btn sidebar-rail-folder'; b.dataset.key = it.key; b.title = it.label; b.setAttribute('aria-label', name);
         if (it.key === here) b.setAttribute('aria-current', 'page');
         const glyph = document.createElement('span'); glyph.className = 'view-list-icon top-bar-icon material-icons'; glyph.setAttribute('aria-hidden', 'true'); glyph.textContent = it.icon; b.append(glyph);

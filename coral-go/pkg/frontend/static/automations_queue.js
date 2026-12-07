@@ -24,6 +24,7 @@ export const queueMachine = () => machine;
 export const queueReadOnly = () => machine !== 'local';
 export const queueUnavailable = () => unavailable;
 export const queueLoaded = () => loaded;
+export const queueResources = () => resources; // the resources as read, each with its slots, members (a pool), description, holders and line: the Queues sidebar lists them (task #24835)
 /** When the shown queue was last read from the computer chosen (ms), or 0 when it has not been. */
 export const queueReadAt = () => (machine === 'local' ? (loaded ? Date.now() : 0) : (lastRead.get(machine) || { at: 0 }).at);
 /** Puts every armed Kick back to 'Kick' (its timer cleared): used when the computer shown changes. */

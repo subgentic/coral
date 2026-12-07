@@ -23,12 +23,14 @@ const { el } = V;
 const I = await importOnce('./analytics_info.js'); // a view's caption behind an (i) after its title, as Analytics has it (task #24527)
 const AQV = await importOnce('./analytics_queue.js'); // the Spread panel's words are the Analytics view's (task #24213)
 
-let view = 'resources', drawnView = '';
+let view = 'resource', drawnView = ''; // Queues (task #24835, spec #24830 slice 1): a resource's own view, or a Deploys queue's
+let resName = '', resTab = 'slots', deployId = ''; // the resource picked ('' is the first), its tab (Slots and line, or Spread across computers), the Deploys queue picked ('' is the first)
 let merges = null, mergesLoading = false;
+let deploys = null, deploysAsked = false; // the Deploys queues the sidebar lists (GET /api/merges/queues): null until read
 let chosen = 'local', active = false, wired = false, drawn = '', query = '', sideNav = null;
 let spread = null, spreadAt = 0, spreadAsked = false; // this computer's spread report (GET /api/resources/spread): the last 4 hours, read at most every 30 s while the tab is open
 async function readSpread() {
-    if (!active || view !== 'spread' || current() !== 'local' || document.hidden || spreadAsked || Date.now() - spreadAt < 30000) return;
+    if (!active || view !== 'resource' || resTab !== 'spread' || current() !== 'local' || document.hidden || spreadAsked || Date.now() - spreadAt < 30000) return;
     spreadAsked = true;
     try {
         const r = await fetch('/api/resource-spread?since=4h', { cache: 'no-store' });
@@ -36,6 +38,17 @@ async function readSpread() {
         spreadAt = Date.now();
         if (JSON.stringify(next) !== JSON.stringify(spread)) { spread = next; if (active) drawQueueTab(); }
     } catch { spreadAt = Date.now(); } finally { spreadAsked = false; }
+}
+/** The Deploys queues for the sidebar: their names, read once each time the tab opens. On the Hub, or when the read fails, the section has its one Merges row (which says why). */
+async function readDeploys() {
+    if (isCloud()) { if (!deploys) { deploys = []; if (active) drawQueueTab(); } return; }
+    if (deploysAsked) return;
+    deploysAsked = true;
+    try {
+        const r = await fetch('/api/merges/queues', { cache: 'no-store' });
+        const next = r.ok ? ((await r.json()).queues || []).map(q => ({ id: String(q.id), name: String(q.name || '') })) : [];
+        if (JSON.stringify(next) !== JSON.stringify(deploys)) { deploys = next; if (active) drawQueueTab(); }
+    } catch { if (!deploys) { deploys = []; if (active) drawQueueTab(); } } finally { deploysAsked = false; }
 }
 const body = () => document.getElementById('queue-tab-body');
 const choices = () => (isCloud() ? machineChoices().filter(id => id !== 'local') : ['local', ...machineChoices().filter(id => id !== 'local')]); // in the Hub there is no "This computer": only the linked ones (#19568)
@@ -51,132 +64,192 @@ function statusLines(id) {
     if (bad) {
         out.push(`${machineLabel(id)}: ${bad}`);
         if (server.last_seen) out.push(`Last seen ${formatLastSeen(server.last_seen)}.`);
-        if (view === 'resources' && AQ.queueLoaded() && AQ.queueReadAt()) out.push(`The queue shown is the last one read, ${ageWords(AQ.queueReadAt())}.`);
+        if (resTab === 'slots' && AQ.queueLoaded() && AQ.queueReadAt()) out.push(`The queue shown is the last one read, ${ageWords(AQ.queueReadAt())}.`);
     } else if (!machineOnline(id)) {
         out.push(`${machineLabel(id)} is offline${server.last_seen ? `, last seen ${formatLastSeen(server.last_seen)}` : ''}.`);
-        if (view === 'resources' && AQ.queueLoaded() && AQ.queueReadAt()) out.push(`The queue shown is the last one read, ${ageWords(AQ.queueReadAt())}.`);
+        if (resTab === 'slots' && AQ.queueLoaded() && AQ.queueReadAt()) out.push(`The queue shown is the last one read, ${ageWords(AQ.queueReadAt())}.`);
     }
     out.push(`This is ${!id || id === 'local' ? 'this computer' : machineLabel(id)}'s queue, read only: move or remove an entry in that computer's own Coral.`);
     return out;
 }
 
-/** The resource queue and the distribution of test runs have their own views (#24413). */
-const QUEUES = [{ key: 'resources', label: 'Resources', icon: 'queue' }, { key: 'spread', label: 'Spread across computers', icon: 'device_hub' }, { key: 'merges', label: 'Merges · Experimental', icon: 'queue' }];
+/** The resource shown: the one picked while it exists, else (for an old Spread address) the first pool, else the first resource; '' when none is defined. */
+function shownResource() {
+    const list = AQ.queueResources();
+    if (resName && list.some(r => r.name === resName)) return resName;
+    if (resTab === 'spread') { const pool = list.find(r => (r.members || []).length); if (pool) return pool.name; }
+    return list[0]?.name || '';
+}
+/** The Deploys queue shown: the one picked while it is listed, else the one Merges read, else the first. */
+function shownDeploy() {
+    const ids = (deploys || []).map(q => q.id);
+    if (deployId && ids.includes(deployId)) return deployId;
+    const read = merges?.queueId();
+    return read && ids.includes(read) ? read : ids[0] || ''; // '' is the section's one Merges row (no queue listed)
+}
+const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
+/** What a resource is, in the few words under its name: a pool and how many computers, or its slots. */
+const resourceKind = r => ((r.members || []).length ? `Pool · ${r.members.length === 1 ? '1 computer' : `${r.members.length} computers`}` : plural(r.slots || 0, 'slot'));
+const currentKey = () => (view === 'deploy' ? `deploy:${shownDeploy()}` : `resource:${shownResource()}`);
+/** The sidebar: Resources (each resource of the computer shown) and Deploys (each merge queue). The spec's Spend section comes with its slices. */
+function navSpec() {
+    const list = AQ.queueResources();
+    const res = list.length ? list.map(r => { const waiting = (r.queue || []).length; return { key: `resource:${r.name}`, label: r.name, sub: resourceKind(r), icon: (r.members || []).length ? 'device_hub' : 'queue', ...(waiting ? { count: `${waiting} waiting`, words: `${resourceKind(r)}, ${waiting} waiting` } : { words: resourceKind(r) }) }; })
+        : [{ key: 'resource:', label: 'Resources', icon: 'queue' }];
+    const dep = deploys === null ? [] : deploys.length ? deploys.map(q => { const n = q.id === merges?.queueId() ? merges.pendingCount() : undefined; return { key: `deploy:${q.id}`, label: markHidden(q.name, { strict: true }), sub: '3 stages', icon: 'commit', ...(n ? { count: `${n} waiting`, words: `3 stages, ${n} waiting` } : { words: '3 stages' }) }; })
+        : [{ key: 'deploy:', label: 'Merges', icon: 'commit' }]; // no merge queue yet, or the Hub: its view says why
+    return { sections: [{ title: 'Resources', items: res }, ...(dep.length ? [{ title: 'Deploys', items: dep }] : [])], current: currentKey() };
+}
 function pickView(key) {
-    view = ['spread', 'merges'].includes(key) ? key : 'resources';
-    if (view === 'merges') loadMerges(); else stopMergesClock();
-    note({ view: 'queue', ...(view !== 'resources' ? { query: `?view=${view}` } : {}) });
+    const [kind, ...rest] = String(key).split(':'), name = rest.join(':');
+    if (kind === 'deploy') { view = 'deploy'; deployId = name; loadMerges(); }
+    else { view = 'resource'; resName = name; resTab = 'slots'; stopMergesClock(); } // another resource opens on its slots and line
+    note({ view: 'queue', query: queryNow() });
     drawQueueTab();
+}
+/** The address of what is shown: ?resource=NAME[&tab=spread] or ?deploy=ID (task #24835); the old ?view=spread and ?view=merges still open (showQueueTab). */
+function queryNow() {
+    if (view === 'deploy') { const id = shownDeploy(); return id ? `?deploy=${encodeURIComponent(id)}` : '?view=deploys'; }
+    const name = shownResource(), p = new URLSearchParams();
+    if (name) p.set('resource', name);
+    if (resTab === 'spread') p.set('tab', 'spread');
+    const q = p.toString(); return q ? `?${q}` : '';
+}
+function pickTab(tab) {
+    if (tab === resTab) return;
+    resTab = tab; resName = shownResource();
+    note({ view: 'queue', query: queryNow() });
+    drawQueueTab();
+    document.getElementById(`queue-res-tab-${tab}`)?.focus({ preventScroll: true });
 }
 let mergesTimer = 0;
 function stopMergesClock() { clearInterval(mergesTimer); mergesTimer = 0; }
-function mergesClock() { // Poll only while Merges is shown; hidden browser tabs wait until they are visible again.
+function mergesClock() { // Poll only while a Deploys queue is shown; hidden browser tabs wait until they are visible again.
     if (mergesTimer) return;
-    mergesTimer = pollEvery(() => { if (active && view === 'merges') merges?.refresh(); }, 30000);
+    mergesTimer = pollEvery(() => { if (active && view === 'deploy') merges?.refresh(); }, 30000);
 }
 function loadMerges() {
     mergesClock();
-    if (merges) { merges.refresh(); return; } // opened again: read again, quietly (task #24826: the list kept its first read until Refresh)
+    if (merges) { if (!merges.show(deployId)) merges.refresh(); return; } // another queue: read it; the same one opened again: read again, quietly (task #24826)
     if (mergesLoading) return;
     mergesLoading = true;
-    createMergesView().then(m => { merges = m; m.start(() => { if (active && view === 'merges') drawQueueTab(); }); }).catch(() => { mergesLoading = false; if (view === 'merges') body()?.replaceChildren(emptyState('Merges could not be loaded.', 'Select another view, then Merges to try again.')); });
+    createMergesView().then(m => { merges = m; m.start(() => { if (active && view === 'deploy') drawQueueTab(); else if (active) drawNav(); }, deployId); }).catch(() => { mergesLoading = false; if (view === 'deploy') body()?.replaceChildren(emptyState('Merges could not be loaded.', 'Select another view, then Merges to try again.')); });
 }
 const matches = r => !query || [r.agent, r.resource, r.note, r.project, r.goal_title, r.member, r.task ? `#${r.task}` : '', r.state === 'free' ? 'free' : r.state].join(' ').toLowerCase().includes(query);
-const navSpec = rows => ({ sections: [{ title: 'Queue', items: QUEUES.map(q => ({ ...q, label: q.key === 'merges' ? 'Merges · Experimental' : q.label, ...(q.key === 'resources' ? { count: rows.length } : q.key === 'merges' ? { count: merges?.pendingCount() } : {}) })) }], current: view }); // the rows the list shows, a resource with nobody on it too (its 'All slots free' row): it said 0 beside three free resources (task #24332)
-function markMerges(root) {
-    for (const name of root.querySelectorAll('[data-key="merges"] .view-list-name')) {
-        name.textContent = 'Merges'; // the view's name, from first paint through every read: the queue's own name is the page's title (task #24656: the row flipped to 'coral-go main')
-        name.append(el('span', 'queue-experimental', 'Experimental'));
-    }
-}
-function drawNav(rows) {
+function drawNav() {
     const list = document.getElementById('queue-nav-list'); if (!list) return;
-    const spec = navSpec(rows);
+    const spec = navSpec();
     if (sideNav && list.contains(sideNav)) VL.update(sideNav, spec);
-    else { sideNav = VL.build({ id: 'queue-views', label: 'Queue views', ...spec, onPick: pickView }); list.replaceChildren(sideNav); }
-    markMerges(list);
-    importOnce('./sidebar_folder_rail.js').then(m => m.drawFolderRail('queue', 'Queue', spec.sections[0].items, spec.current, pickView)).catch(() => {}); // the collapsed rail's icons
+    else { sideNav = VL.build({ id: 'queue-views', label: 'Queues', ...spec, onPick: pickView }); list.replaceChildren(sideNav); }
+    importOnce('./sidebar_folder_rail.js').then(m => m.drawFolderRail('queue', 'Queues', spec.sections.flatMap(s => s.items), spec.current, pickView)).catch(() => {}); // the collapsed rail's icons
 }
 const scroller = node => { for (let n = node; n; n = n.parentElement) { if (/(auto|scroll)/.test(getComputedStyle(n).overflowY) && n.scrollHeight > n.clientHeight) return n; } return document.scrollingElement || document.documentElement; };
 const emptyState = (line, hint) => { const box = el('div', 'empty-state'); box.setAttribute('role', 'status'); box.append(el('p', 'empty-state-line', line)); if (hint) box.append(el('p', 'empty-state-hint', hint)); return box; };
 const NOTHING = ['Nothing is waiting for a computer', 'When an agent needs a shared computer, it lines up here: who holds it, who waits, and for how long. An Orchestrator defines a resource with coral-board resource.'];
+const RES_TABS = [['slots', 'Slots and line'], ['spread', 'Spread across computers']];
+/** A resource's tabs (the spec's mock 1): Slots and line, and Spread across computers, which was its own sidebar entry. Left and Right move between them. */
+function resourceTabs(name) {
+    const strip = el('div', 'tabs queue-res-tabs'); strip.setAttribute('role', 'tablist'); strip.setAttribute('aria-label', name ? `${name}: views` : 'Resource views');
+    for (const [key, label] of RES_TABS) {
+        const b = el('button', 'tab queue-res-tab', label); b.type = 'button'; b.id = `queue-res-tab-${key}`; b.dataset.tab = key;
+        b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(resTab === key)); b.setAttribute('aria-controls', 'queue-res-panel'); b.tabIndex = resTab === key ? 0 : -1;
+        if (resTab === key) b.classList.add('active');
+        b.addEventListener('click', () => pickTab(key));
+        b.addEventListener('keydown', e => { if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return; e.preventDefault(); const i = RES_TABS.findIndex(t => t[0] === key), n = RES_TABS.length; pickTab(RES_TABS[e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : (i + (e.key === 'ArrowRight' ? 1 : n - 1)) % n][0]); });
+        strip.append(b);
+    }
+    return strip;
+}
 
 export function drawQueueTab() {
     const host = body(); if (!host) return;
     // Spread has no search filter; hide the sidebar row and refresh its phone mirror.
+    const noSearch = view === 'resource' && resTab === 'spread';
     const search = document.getElementById('queue-search')?.closest('.sidebar-search');
-    if (search && search.hidden !== (view === 'spread')) { search.hidden = view === 'spread'; repaintPhoneBarSearch(); }
+    if (search && search.hidden !== noSearch) { search.hidden = noSearch; repaintPhoneBarSearch(); }
     const id = current(); if (id !== AQ.queueMachine()) AQ.setQueueMachine(id);
     const parts = [];
-    if (isPhoneLayout()) parts.push(VL.build({ id: 'queue-views-page', label: 'Queue views', ...navSpec(AQ.queueItems()), onPick: pickView, tabs: true })); // a phone has no sidebar: the views are a strip at the top of the page, which names the view
-    const label = QUEUES.find(q => q.key === view).label;
-    const title = view === 'spread' ? I.titled('h2', 'queue-tab-title', label, 'Spread across computers') : el('h2', 'queue-tab-title', view === 'merges' ? `${merges?.viewName() || 'Merges'} · Experimental` : label); // Spread's caption is behind its (i), the words Analytics has for the same panel (task #24527)
-    if (view === 'merges') { title.textContent = merges?.viewName() || 'Merges'; title.append(el('span', 'queue-experimental', 'Experimental')); }
-    for (const part of parts) markMerges(part);
-    if (view === 'spread') title.querySelector('span').id = 'queue-spread-h'; // the section is named by the words, not by the icon's name
-    parts.push(title);
-    if (view === 'merges') {
+    if (isPhoneLayout()) { const spec = navSpec(); parts.push(VL.build({ id: 'queue-views-page', label: 'Queues', sections: [{ items: spec.sections.flatMap(s => s.items) }], current: spec.current, onPick: pickView, tabs: true })); } // a phone has no sidebar: the queues are a strip of chips at the top of the page, which names the one open
+    if (view === 'deploy') {
+        const title = el('h2', 'queue-tab-title', merges?.viewName() || 'Merges');
+        title.append(el('span', 'queue-experimental', 'Experimental'));
+        parts.push(title);
         // drawn again only when Merges itself changed (a read, a filter, a fold) or the search or layout did: the resource queue's 5 s poll and 30 s clock left the list
         // where the person had scrolled it, and its open details open (task #24656: the list was built anew under them and jumped up)
-        const sig = JSON.stringify(['merges', merges ? merges.version() : -1, query, isPhoneLayout()]);
-        if (sig !== drawn || drawnView !== 'merges' || !host.firstChild) {
+        const sig = JSON.stringify(['merges', merges ? merges.version() : -1, query, isPhoneLayout(), deploys, currentKey()]);
+        if (sig !== drawn || drawnView !== 'deploy' || !host.firstChild) {
             const panel = el('div', 'queue-merges');
             if (merges) merges.draw(panel, query); else panel.append(emptyState('Loading Merges…'));
             const box = scroller(host), top = box.scrollTop;
             host.replaceChildren(...parts, panel); box.scrollTop = top;
-            drawn = sig; drawnView = 'merges';
+            drawn = sig; drawnView = 'deploy';
         }
-        drawNav(AQ.queueItems()); return;
+        drawNav(); return;
     }
+    const name = shownResource(), res = AQ.queueResources().find(r => r.name === name);
+    parts.push(el('h2', 'queue-tab-title', name || 'Resources'));
+    if (res) parts.push(el('p', 'queue-tab-desc', `Resources · ${res.description || `${resourceKind(res)}${res.machine ? ` on ${res.machine}` : ''}.`}`)); // the resource's own how-to, as the mock has it under the name
+    if (name) parts.push(resourceTabs(name));
     if (choices().length > 1) {
         const bar = el('div', 'queue-tab-bar');
         bar.append(FM.filterMenu('queue-computer', { name: 'Computer', items: choices().map(c => ({ key: c, label: machineLabel(c) + (machineOnline(c) ? '' : ' (offline)') })), current: id, onPick: v => { chosen = v; drawQueueTab(); } })); // the one filter control (task #24554)
         parts.push(bar);
     }
     for (const line of statusLines(id)) { const p = el('p', 'queue-tab-note', line); if (id !== 'local' && AQ.queueUnavailable()) p.setAttribute('role', 'status'); parts.push(p); }
-    const all = AQ.queueItems(), rows = all.filter(matches);
+    const all = AQ.queueItems(), mine = all.filter(r => !name || r.resource === name), rows = mine.filter(matches);
     const spec = AQ.queueTable(rows, !!query);
     // drawn again only when what is shown changed (the table's own signature, the lines, the picker): a row menu or a focused button is not taken away by a poll that found nothing new
-    if (view === 'spread' && id === 'local') readSpread();
-    const sig = JSON.stringify([view, spread, id, choices().map(c => [c, machineLabel(c), machineOnline(c)]), statusLines(id), spec.signature, query, isPhoneLayout(), all.length]);
+    if (resTab === 'spread' && id === 'local') readSpread();
+    const sig = JSON.stringify([view, resTab, name, res?.description, spread, id, choices().map(c => [c, machineLabel(c), machineOnline(c)]), statusLines(id), spec.signature, query, isPhoneLayout(), all.length, deploys]);
     if (sig === drawn && host.firstChild) return;
-    if (view === drawnView && document.querySelector('#queue-tab-body .dt-mail-menu:not([hidden])')) return; // a phone's row menu is open: the next change draws it
-    if (view === 'resources') {
-        if (!rows.length && !AQ.queueUnavailable()) parts.push(emptyState(...(!all.length && AQ.queueLoaded() ? NOTHING : [spec.empty.line, spec.empty.hint]))); // no entry: the page says why (a search that matches none, a queue not read yet, nothing defined)
-        else { const wrap = el('div', 'queue-tab-table'); wrap.dataset.machine = id; wrap.append(spec.node()); parts.push(wrap); }
+    const drawnAs = `${view}:${resTab}:${name}`;
+    if (drawnAs === drawnView && document.querySelector('#queue-tab-body .dt-mail-menu:not([hidden])')) return; // a phone's row menu is open: the next change draws it
+    const panel = el('div', 'queue-res-panel'); panel.id = 'queue-res-panel';
+    if (name) { panel.setAttribute('role', 'tabpanel'); panel.setAttribute('aria-labelledby', `queue-res-tab-${resTab}`); }
+    if (resTab === 'slots' || !name) {
+        if (!rows.length && !AQ.queueUnavailable()) panel.append(emptyState(...(!all.length && AQ.queueLoaded() ? NOTHING : [spec.empty.line, spec.empty.hint]))); // no entry: the page says why (a search that matches none, a queue not read yet, nothing defined)
+        else { const wrap = el('div', 'queue-tab-table'); wrap.dataset.machine = id; wrap.append(spec.node()); panel.append(wrap); }
+    } else {
+        const sm = id === 'local' ? AQV.spreadModel(spread) : null; // a linked computer's queue is read through the Hub, read only: its spread is that computer's own Coral
+        const head = I.titled('h3', 'queue-spread-title', 'Spread across computers'); // its caption is behind the (i), the words Analytics has for the same panel (task #24527)
+        head.querySelector('span').id = 'queue-spread-h';
+        panel.append(head);
+        if (sm && sm.rows.length) { // the same numbers as Analytics' panel, laid out with this tab's own rules (the Analytics card styles do not load here)
+            const sec = el('section', 'queue-spread');
+            sec.setAttribute('aria-labelledby', 'queue-spread-h');
+            const lines = el('ul', 'queue-spread-lines');
+            for (const l of sm.lines) lines.append(el('li', l.ok ? 'queue-spread-met' : 'queue-spread-not', (l.ok ? 'Met: ' : 'Not met: ') + l.text));
+            sec.append(V.plainTable(['Computer', 'Slots held now', 'Runs, 4 h', 'Test commands'], sm.rows, { right: [1, 2], label: 'Spread across computers' }), lines);
+            panel.append(sec);
+        } else panel.append(emptyState(id === 'local' ? (sm ? 'No computers in this report' : 'No spread report is available') : `Open ${machineLabel(id)}’s Coral to see its spread across computers.`));
     }
-    const sm = view === 'spread' && id === 'local' ? AQV.spreadModel(spread) : null; // a linked computer's queue is read through the Hub, read only: its spread is that computer's own Coral
-    if (sm && sm.rows.length) { // the same numbers as Analytics' panel, laid out with this tab's own rules (the Analytics card styles do not load here)
-        const sec = el('section', 'queue-spread');
-        sec.setAttribute('aria-labelledby', 'queue-spread-h');
-        const lines = el('ul', 'queue-spread-lines');
-        for (const l of sm.lines) lines.append(el('li', l.ok ? 'queue-spread-met' : 'queue-spread-not', (l.ok ? 'Met: ' : 'Not met: ') + l.text));
-        sec.append(V.plainTable(['Computer', 'Slots held now', 'Runs, 4 h', 'Test commands'], sm.rows, { right: [1, 2], label: 'Spread across computers' }), lines);
-        parts.push(sec);
-    }
-    if (view === 'spread' && (!sm || !sm.rows.length)) parts.push(emptyState(id === 'local' ? (sm ? 'No computers in this report' : 'No spread report is available') : `Open ${machineLabel(id)}’s Coral to see its spread across computers.`));
+    parts.push(panel);
     // a table drawn again under a Kick waiting for its second press would take the press away: keep the one on screen
-    if (view === drawnView && document.querySelector('#queue-tab-body .queue-sure')) return;
-    drawn = sig; drawnView = view;
+    if (drawnAs === drawnView && document.querySelector('#queue-tab-body .queue-sure')) return;
+    const keep = document.activeElement?.closest?.('.queue-res-tabs') ? document.activeElement.id : '';
+    drawn = sig; drawnView = drawnAs;
     host.replaceChildren(...parts);
-    drawNav(all);
+    if (keep) document.getElementById(keep)?.focus({ preventScroll: true });
+    drawNav();
 }
 
 export function showQueueTab() {
-    const picked = new URLSearchParams(window.location.search).getAll('view');
-    view = picked.length === 1 && ['spread', 'merges'].includes(picked[0]) ? picked[0] : 'resources';
+    const p = new URLSearchParams(window.location.search), picked = p.getAll('view'), one = picked.length === 1 ? picked[0] : '';
+    if (p.has('deploy') || one === 'merges' || one === 'deploys') { view = 'deploy'; deployId = p.get('deploy') || ''; } // ?view=merges: the old address of the Merges view
+    else { view = 'resource'; resName = p.get('resource') || ''; resTab = one === 'spread' || p.get('tab') === 'spread' ? 'spread' : 'slots'; } // ?view=spread: the old address of Spread across computers, now the first pool's Spread tab
     active = true;
-    if (view === 'merges') loadMerges(); else stopMergesClock();
+    if (view === 'deploy') loadMerges(); else stopMergesClock();
+    readDeploys();
     const host = document.getElementById('queue-view'); if (!host) return;
     if (!body()) { const b = el('div', 'queue-tab-body'); b.id = 'queue-tab-body'; host.append(b); }
     if (!wired) { wired = true; state.stopQueue = leaveQueueTab; AQ.onQueueChanged(() => { if (active) drawQueueTab(); }); document.addEventListener('coral:servers-updated', () => { if (active) drawQueueTab(); });
-        document.addEventListener('visibilitychange', () => { if (active && view === 'merges' && !document.hidden) merges?.refresh(); }); } // Merges: read again when the tab is seen again (task #24826)
+        document.addEventListener('visibilitychange', () => { if (active && view === 'deploy' && !document.hidden) merges?.refresh(); }); } // a Deploys queue: read again when the tab is seen again (task #24826)
     const box = document.getElementById('queue-search');
     if (box && !box.dataset.wired) { box.dataset.wired = '1'; box.addEventListener('input', () => { query = box.value.trim().toLowerCase(); drawQueueTab(); }); } // the sidebar's search box: the page loads with the tab
     AQ.watchQueue(true);
     drawQueueTab();
 }
-/** Navigation supplies its destination; switching Queue views keeps the watcher alive. */
+/** Navigation supplies its destination; switching Queues views keeps the watcher alive. */
 export function leaveQueueTab(destination) { if (destination === 'queue') return; active = false; stopMergesClock(); AQ.watchQueue(false); }
 
 // Read-only approved commits. The Queue chunk and these dependencies load only on demand (#24501).
@@ -185,7 +258,7 @@ async function createMergesView() {
     const DT = await importOnce('./data_table.js');
     const { requestJson } = await importOnce('./request_json.js');
     const { el } = DT;
-    let queues = [], queue = '', result = null, error = '', loading = false, quiet = false, generation = 0, changed = () => {};
+    let queue = '', result = null, error = '', loading = false, quiet = false, generation = 0, changed = () => {};
     const { toolbarToggle } = await importOnce('./toolbar_toggle.js');
     let team = '', yours = false;
     const table = DT.tableState();
@@ -201,7 +274,7 @@ async function createMergesView() {
         if (!result) { if (!loading) read(); return; }
         if (loading) return;
         const n = generation; quiet = true;
-        try { const data = await requestJson('GET', `/api/merges${queue ? `?queue=${encodeURIComponent(queue)}` : ''}`); if (n === generation && !loading && (error || JSON.stringify(data) !== JSON.stringify(result))) { error = ''; result = data; queues = data.queues || []; queue = data.queue?.id || queue; changed(); } }
+        try { const data = await requestJson('GET', `/api/merges${queue ? `?queue=${encodeURIComponent(queue)}` : ''}`); if (n === generation && !loading && (error || JSON.stringify(data) !== JSON.stringify(result))) { error = ''; result = data; queue = data.queue?.id || queue; changed(); } }
         catch { /* the list on screen stays */ }
         finally { quiet = false; }
     }
@@ -218,12 +291,13 @@ async function createMergesView() {
     const groupWords = r => byStage() ? `${wordOf(stageKey(r))} · ${(result.rows || []).filter(x => stageKey(x) === stageKey(r)).length}` : r.release.state === 'released' ? r.release.version : r.release.state === 'planned' ? `${r.release.version} · planned` : r.release.state === 'next' ? `${r.release.version || 'Next release'} · next version` : 'Not in a release';
     async function read() {
         const n = ++generation; loading = true; error = ''; changed();
-        try { const data = await requestJson('GET', `/api/merges${queue ? `?queue=${encodeURIComponent(queue)}` : ''}`); if (n === generation) { result = data; queues = data.queues || []; queue = data.queue?.id || ''; } }
+        try { const data = await requestJson('GET', `/api/merges${queue ? `?queue=${encodeURIComponent(queue)}` : ''}`); if (n === generation) { result = data; queue = data.queue?.id || ''; } }
         catch (e) { if (n === generation) error = e.message || 'Merges could not be read.'; }
         finally { if (n === generation) { loading = false; changed(); } }
     }
-    async function start(onChange) {
+    async function start(onChange, id = '') {
         changed = () => { version++; onChange(); };
+        queue = id || '';
         if (isCloud()) { error = 'Open Merges on the computer that holds the repository.'; changed(); return; }
         if (!result && !loading) await read();
     }
@@ -244,11 +318,6 @@ async function createMergesView() {
     }
     function draw(host, query = '') {
         const bar = el('div', 'queue-tab-bar');
-        if (queues.length > 1) {
-            const label = el('label', null, 'Queue'), select = el('select'); select.setAttribute('aria-label', 'Merge queue');
-            for (const q of queues) { const o = el('option', null, words(q.name)); o.value = q.id; select.append(o); }
-            select.value = queue; select.addEventListener('change', () => { queue = select.value; read(); }); label.append(select); bar.append(label);
-        }
         const teams = [...new Set((result?.rows || []).map(r => r.board))].sort();
         if (team && !teams.includes(team)) team = '';
         bar.append(FM.filterMenu('merges-team', { name: 'Team', items: [{ key: '', label: 'All' }, ...teams.map(key => ({ key, label: words(key) }))], current: team, onPick: key => { team = key; changed(); } }));
@@ -326,5 +395,7 @@ async function createMergesView() {
         }).el);
         if (result.hidden > 0) host.append(el('p', 'queue-merge-meta queue-merges-hidden', `${result.hidden} approved before ${result.hidden_before || 'the newest release'} ${result.hidden === 1 ? 'is' : 'are'} hidden.`)); // the list hides what was approved before the newest release tag (task #24759): say so, or the Operator cannot tell rows are missing (task #24774)
     }
-    return { pendingCount, viewName, start, draw, refresh, version: () => version };
+    /** Another Deploys queue picked in the sidebar: read it ('' is the first). False when it is the queue already shown. */
+    function show(id = '') { if (String(id || '') === String(queue || '') || (!id && result)) return false; queue = id; read(); return true; }
+    return { pendingCount, viewName, start, draw, refresh, show, queueId: () => (result?.queue?.id != null ? String(result.queue.id) : ''), version: () => version };
 }
