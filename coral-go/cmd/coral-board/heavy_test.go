@@ -22,6 +22,7 @@ type heavyStub struct {
 	renewStatus int    // 0: 200; else the renew answer (409: the slot is no longer ours)
 	statusBody  string // the answer to a GET of the resource itself (its own machine), when set
 	renews      int
+	runIDs      []string // "claim=<run_id>" and "release=<run_id>", in order (#25008)
 }
 
 func (s *heavyStub) handler(w http.ResponseWriter, r *http.Request) {
@@ -31,6 +32,10 @@ func (s *heavyStub) handler(w http.ResponseWriter, r *http.Request) {
 	var body map[string]any
 	_ = json.NewDecoder(r.Body).Decode(&body)
 	w.Header().Set("Content-Type", "application/json")
+	if strings.HasSuffix(r.URL.Path, "/claim") || strings.HasSuffix(r.URL.Path, "/release") {
+		id, _ := body["run_id"].(string)
+		s.runIDs = append(s.runIDs, r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:]+"="+id)
+	}
 	if strings.HasSuffix(r.URL.Path, "/claim") {
 		i := s.n
 		if i >= len(s.grants) {
@@ -298,5 +303,17 @@ func TestAHeavyRunOnAMachineItDoesNotDriveRunsNothing(t *testing.T) {
 		if !s.saw("/heavy/release") {
 			t.Fatalf("%s: the slot is given back: %v", grant, s.reqs)
 		}
+	}
+}
+
+// Task #25008: a heavy run is one run of its agent: it claims and gives back with a run id of its own, so its end never gives back another run's slot that shares the entry.
+func TestHeavyRunClaimsAndReleasesWithItsOwnRunID(t *testing.T) {
+	s := &heavyStub{grants: []string{macGrant}}
+	out, code := runHeavy(t, s, "run", "--", "true")
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	ids := s.runIDs
+	if code != 0 || len(ids) != 2 || !strings.HasPrefix(ids[0], "claim=") || !strings.HasPrefix(ids[1], "release=") || ids[0] == "claim=" || ids[0][len("claim="):] != ids[1][len("release="):] {
+		t.Fatalf("claim and release must carry the same non-empty run_id: %v code=%d\n%s", ids, code, out)
 	}
 }
