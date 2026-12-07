@@ -70,3 +70,26 @@
 #queue-tab-body > .queue-tab-desc { margin: -4px 0 12px; }
 .queue-res-tabs { margin: 0 0 16px; }
 .queue-spread-title { margin: 0 0 12px; font-size: var(--fs-lg); font-weight: var(--fw-title); line-height: var(--lh-label); }
+
+/* Spend (task #24844, spec #24830's Spend mock): each budget a meter, three across (one on a phone), then the tabs and the held agents' table, whose rows are labelled cards on a phone. */
+.queue-spend-meters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 14px 0; }
+.queue-spend-meter { background: var(--bg-secondary); font-size: var(--fs-md); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 10px 12px; min-width: 0; }
+.queue-spend-meter-h { display: flex; justify-content: space-between; gap: 8px; }
+.queue-spend-meter-h b { overflow-wrap: anywhere; }
+.queue-spend-meter-h span, .queue-spend-meter-f { color: var(--text-secondary); font-size: var(--fs-base); }
+.queue-spend-meter-h span { white-space: nowrap; }
+.queue-spend-bar { height: 8px; border-radius: var(--radius-sm); background: var(--bg-tertiary); margin: 8px 0; overflow: hidden; }
+.queue-spend-fill { display: block; height: 100%; border-radius: var(--radius-sm); background: var(--accent); }
+.queue-spend-fill.queue-spend-hot { background: var(--warning); }
+.queue-spend-fill.queue-spend-full { background: var(--error); }
+.queue-spend-meter-f { display: flex; flex-direction: column; gap: 2px; }
+.queue-spend-meter-f b { color: var(--text-primary); }
+.queue-spend-tabs { margin: 14px 0 6px; }
+.queue-spend-sub { color: var(--text-secondary); font-size: var(--fs-base); }
+.queue-spend-team { display: block; color: var(--text-secondary); font-size: var(--fs-base); font-weight: var(--fw-regular); }
+.queue-spend-foot { color: var(--text-secondary); font-size: var(--fs-base); margin: 12px 0 0; }
+.queue-spend-rules { margin: 8px 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 6px; }
+.queue-spend-def { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 10px 12px; overflow-x: auto; font-size: var(--fs-sm); white-space: pre; }
+@media (max-width: 767px) {
+    .queue-spend-meters { grid-template-columns: minmax(0, 1fr); }
+}
