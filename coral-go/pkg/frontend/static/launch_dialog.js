@@ -414,7 +414,9 @@ function _syncLaunchAccess() {
 document.addEventListener('coral:server-access-loaded', () => { if (document.getElementById('launch-modal')?.style.display === 'flex') _syncLaunchAccess(); });
 
 // A missing CLI is said once, under the folder, and Launch stays off until it is there (#5990); the message is the button's reason.
-const _cliBlock = () => document.querySelector('#launch-step-agent [data-blocks-launch]');
+// The CLI's own line under the provider comes first: the setup check (launch_where.js) can block too, and which of the two is first in the page depends on which was drawn first, so the button named the wrong reason now and then (cli_first_run, task #24819).
+const _cliBlock = () => document.querySelector('#launch-step-agent #launch-cli-slot [data-blocks-launch]') || document.querySelector('#launch-step-agent [data-blocks-launch]');
+const _whyId = why => why.id ||= (document.getElementById('launch-cli-warning') ? 'launch-cli-slot-why' : 'launch-cli-warning'); // one id each: a second blocker named the same would describe the button by the other
 function _syncLaunchBlock() {
     const go = document.getElementById('launch-agent-go'), next = document.getElementById('launch-agent-next');
     if (!go) return;
@@ -424,7 +426,7 @@ function _syncLaunchBlock() {
     for (const b of [go, next]) {
         if (!b) continue;
         b.removeAttribute('aria-disabled');
-        if (b === go && why) { b.setAttribute('aria-describedby', why.id ||= 'launch-cli-warning'); } else b.removeAttribute('aria-describedby');
+        if (b === go && why) { b.setAttribute('aria-describedby', _whyId(why)); } else b.removeAttribute('aria-describedby');
     }
 }
 document.addEventListener('cli-blocks-launch', e => { if (e.target.closest && e.target.closest('#launch-step-agent')) _syncLaunchBlock(); });
