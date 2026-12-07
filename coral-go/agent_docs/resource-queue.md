@@ -4,6 +4,10 @@
 
 A **resource** is a shared thing with a number of **slots**, such as `mac-heavy` (a build machine: one heavy run at a time) or `box` (a second machine). Instead of asking the Orchestrator whether the machine is free, an agent **claims** a slot, waits in line if it is taken, and **releases** it when done. The queue is the machines' own answer to "who has it, and when is my turn".
 
+## Every queue in one shape (read only)
+
+`coral-board queues list [--type resources|deploys] [--json]` and `coral-board queues show <name> [--type ...] [--json]` read the resources and the merge queues (Deploys) in one shape: name, type, description, teams, who may move an item, limits, stages, how many items stand in each stage, and for `show` the items. It changes nothing: each type keeps its own commands (`resource ...`, `merges ...`). `GET /api/queues` and `GET /api/queues/{name}` are the same read; they never go through Coral Hub. A deploys queue's folder is shown to the Operator at this computer only.
+
 ## For an agent
 
 **Read what a resource is for before you pick one** (#17560): `coral-board resource info <name>` prints its description (what it runs, how to reach it, its rules) and its machine now (up or unreachable, load per core, memory and disk free). `resource list` shows the first lines of each, and a claim prints the first three when it grants a slot or gives you a place. A machine that is idle and can run your work (a Go-only box for a Go test) beats a line on a busy one.

@@ -61,7 +61,7 @@ var boardAreas = []clihelp.Area{
 	{
 		Name: "reviews", Summary: "Reviews, reviewers and the merge queue (approved work not yet landed).",
 		What:     "Authors submit work for review; reviewers approve or reject a named commit. Approved tasks wait in the merge queue until their patches land.",
-		Commands: []string{"queue", "merges", "reviewer"},
+		Commands: []string{"queue", "merges", "queues", "reviewer"},
 		Examples: []string{
 			`coral-board task approve 31                         # as a reviewer, on the task you were given`,
 			`coral-board task reject 31 --note "why"             # sends it back to the author`,
