@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -21,7 +22,7 @@ func TestReadStageListTakesTheListOrAMapAndRefusesWhatComesLater(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, got, 3)
 	assert.Equal(t, "Ready", got[0].Word)
-	assert.Equal(t, "main", got[1].Reached.OnBranch)
+	assert.Equal(t, "main", got[1].Reached.OnBranch.Name)
 	assert.True(t, got[2].Group)
 
 	bare := write("b.json", `[{"key":"approved"},{"key":"m","reached":{"on_branch":"main"}}]`)
@@ -34,6 +35,15 @@ func TestReadStageListTakesTheListOrAMapAndRefusesWhatComesLater(t *testing.T) {
 		require.Error(t, err, later)
 		assert.Contains(t, err.Error(), "later slice")
 	}
+	rel := write("d.yaml", "stages:\n  - key: approved\n  - key: on_release\n    reached: { on_branch: { of: release } }\n  - key: on_main\n    reached: { on_branch: main }\n")
+	got, err = readStageList(rel)
+	require.NoError(t, err)
+	assert.Equal(t, "release", got[1].Reached.OnBranch.Of)
+	raw, _ := json.Marshal(got)
+	assert.Contains(t, string(raw), `"on_branch":{"of":"release"}`, "the server gets what the spec's file says")
+	assert.Contains(t, string(raw), `"on_branch":"main"`)
+	_, err = readStageList(write("e.yaml", "stages:\n  - key: approved\n  - key: x\n    reached: { on_branch: { of: tag } }\n"))
+	assert.Error(t, err)
 	def, err := readStageList("default")
 	require.NoError(t, err)
 	assert.NotNil(t, def)

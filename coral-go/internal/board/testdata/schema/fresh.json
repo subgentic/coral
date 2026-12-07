@@ -565,6 +565,12 @@
       "type": "index"
     },
     {
+      "name": "sqlite_autoindex_merge_release_branches_1",
+      "sql": null,
+      "tbl_name": "merge_release_branches",
+      "type": "index"
+    },
+    {
       "name": "sqlite_autoindex_task_amendments_1",
       "sql": null,
       "tbl_name": "task_amendments",
@@ -1024,6 +1030,12 @@
       "name": "merge_queues",
       "sql": "CREATE TABLE merge_queues (\n\t\tid INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, repo TEXT NOT NULL, branch TEXT NOT NULL DEFAULT '',\n\t\tteams TEXT NOT NULL DEFAULT '[]', movers TEXT NOT NULL DEFAULT '[]', definition TEXT NOT NULL DEFAULT '{}', created_by TEXT NOT NULL DEFAULT '',\n\t\tcreated_at TEXT NOT NULL, updated_at TEXT NOT NULL)",
       "tbl_name": "merge_queues",
+      "type": "table"
+    },
+    {
+      "name": "merge_release_branches",
+      "sql": "CREATE TABLE merge_release_branches (queue_id INTEGER NOT NULL, release TEXT NOT NULL, branch TEXT NOT NULL, set_by TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL, PRIMARY KEY (queue_id, release))",
+      "tbl_name": "merge_release_branches",
       "type": "table"
     },
     {
@@ -9497,6 +9509,90 @@
         }
       ],
       "indexes": []
+    },
+    "merge_release_branches": {
+      "columns": [
+        {
+          "cid": 0,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "queue_id",
+          "notnull": 1,
+          "pk": 1,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 1,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "release",
+          "notnull": 1,
+          "pk": 2,
+          "type": "TEXT"
+        },
+        {
+          "cid": 2,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "branch",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 3,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "set_by",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 4,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "updated_at",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        }
+      ],
+      "indexes": [
+        {
+          "columns": [
+            {
+              "cid": 0,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "queue_id",
+              "seqno": 0
+            },
+            {
+              "cid": 1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "release",
+              "seqno": 1
+            },
+            {
+              "cid": -1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 0,
+              "name": null,
+              "seqno": 2
+            }
+          ],
+          "name": "sqlite_autoindex_merge_release_branches_1",
+          "origin": "pk",
+          "partial": 0,
+          "seq": 0,
+          "unique": 1
+        }
+      ]
     },
     "operator_actions": {
       "columns": [

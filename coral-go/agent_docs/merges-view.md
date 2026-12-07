@@ -41,7 +41,16 @@ stages:
     group: true                      # rows group under that tag (in_tag: v* only for now)
 ```
 
-Up to 8 stages. A row stands in the last stage whose check says yes; when git cannot answer, the row is Unknown (and says why), never a stage. `GET /api/merges` gives each row `stage` (and `stage_value`, the tag), the queue its `stages`, and `stage_counts` counts the rows per stage; `landed` and `release` stay as they were. A queue stored with a list reads on an older Coral as a plain Waiting, Landed, Released queue. Markers, addresses, steps a move needs and a release branch per release come in later slices: naming one is refused by name.
+Up to 8 stages. A row stands in the last stage whose check says yes; when git cannot answer, the row is Unknown (and says why), never a stage. `GET /api/merges` gives each row `stage` (and `stage_value`, the tag), the queue its `stages`, and `stage_counts` counts the rows per stage; `landed` and `release` stay as they were. A queue stored with a list reads on an older Coral as a plain Waiting, Landed, Released queue. Markers, addresses and steps a move needs come in later slices: naming one is refused by name.
+
+## Changes that land on a release branch first
+
+A stage can read `reached: { on_branch: { of: release } }`: the branch named for the change's release. Stages Approved, On release branch, On main, Tagged then show a change where it really is; a fix that went straight to main reads On main with the release branch passed over (not a failure).
+
+- **Name the branch, once for the release:** `coral-board merges batch start <queue> --release v0.9.4 --branch release/v0.9.4` or `merges batch edit <queue> <batch> --release v0.9.4 --branch release/v0.9.4`. Every batch of that release reads it; `--branch ""` clears it. Coral never works a branch out from a version or from the branches it finds. A queue may state its own rule, `merges edit <queue> --release-branch "release/{version}"`: naming a release then fills in the branch (the answer says "from this queue's pattern"); a branch you name yourself is never overwritten by the rule.
+- **A change with no release named** (not in a batch with one) shows "no release is named for it" as what it waits on; it is not Unknown. So does a release with no branch yet, or whose branch does not exist yet.
+- **How a change is found on a branch**, in this order, and the row says which answered (`stage_match`: `ancestor`, `same_patch`, `task_commit`, `trailer`): its approved commit is an ancestor; a commit of the branch has the same patch (a rebase or cherry-pick: "on main as e96703aa93 · same patch"); the task names the commit (`coral-board task mark-landed <id> --commit SHA`, for a squash or a hand-resolved conflict); a commit carries the trailer `Coral-Task: <team>#<id>`. The last is off unless the queue sets `--match-trailer`, because anyone who can commit can write one. The first two are git's answer; the last two are someone's word, and the row says so.
+- Each release group in `GET /api/merges` (`releases`) carries `stage_counts`, and the view's group heading reads "v0.9.4 · planned · branch release/v0.9.4 (named by DevOps)" with the counts per stage.
 
 ## The batch record (for the agent that lands changes)
 

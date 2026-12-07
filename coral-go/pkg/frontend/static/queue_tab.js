@@ -195,7 +195,8 @@ async function createMergesView() {
     const column = key => words(result?.queue?.definition?.columns?.[key] || { task: 'Task', change: 'Change', stage: 'Stage' }[key]);
     const byStage = () => { const l = stageList(); return !!l && !l.some(s => s.group); }; // a list with no stage that groups under its value (a tag) groups the rows by the stage they stand in, the furthest first
     const group = r => byStage() ? `stage:${stageKey(r)}` : r.release.state === 'released' ? `released:${r.release.version}` : r.release.state === 'planned' ? `planned:${r.release.version}` : r.release.state === 'next' ? `next:${r.release.version}` : 'none:';
-    const groupWords = r => byStage() ? `${wordOf(stageKey(r))} · ${(result.rows || []).filter(x => stageKey(x) === stageKey(r)).length}` : r.release.state === 'released' ? r.release.version : r.release.state === 'planned' ? `${r.release.version} · planned` : r.release.state === 'next' ? `${r.release.version || 'Next release'} · next version` : 'Not in a release';
+    const branchTail = r => { const b = (result?.rows || []).find(x => x.release?.version === r.release.version && x.batch?.branch)?.batch; return b ? ` · branch ${b.branch}${b.branch_by ? ` (named by ${b.branch_by})` : ''}` : ''; };
+    const groupWords = r => byStage() ? `${wordOf(stageKey(r))} · ${(result.rows || []).filter(x => stageKey(x) === stageKey(r)).length}` : r.release.state === 'released' ? r.release.version : r.release.state === 'planned' ? `${r.release.version} · planned${branchTail(r)}` : r.release.state === 'next' ? `${r.release.version || 'Next release'} · next version` : 'Not in a release';
     async function read() {
         const n = ++generation; loading = true; error = ''; changed();
         try { const data = await requestJson('GET', `/api/merges${queue ? `?queue=${encodeURIComponent(queue)}` : ''}`); if (n === generation) { result = data; queues = data.queues || []; queue = data.queue?.id || ''; } }
@@ -244,7 +245,7 @@ async function createMergesView() {
         const all = result.rows || [], rows = all.filter(r => (!team || r.board === team) && (!yours || r.requested_by?.operator === true) && (!query || [r.title, r.task_id, r.author, r.approved_head, r.goal?.title, stage(r)].join(' ').toLowerCase().includes(query)));
         const summary = note(words(result.queue.definition?.description || `Approved changes on their way to ${result.queue.repository.branch || 'main'}.`)); host.insertBefore(summary, bar);
         const pipe = el('div', 'queue-merge-pipe'); pipe.setAttribute('role', 'list'); pipe.setAttribute('aria-label', 'Stages');
-        const checkLine = (st, i) => !st.reached ? 'a review approved it' : st.reached.in_tag ? `a tag matching ${st.reached.in_tag} holds it` : `commit is on ${st.reached.on_branch || result.queue.repository.branch || 'main'}`;
+        const checkLine = (st, i) => !st.reached ? 'a review approved it' : st.reached.in_tag ? `a ${st.reached.in_tag} tag holds it` : (st.reached.on_branch && typeof st.reached.on_branch === 'object') ? "on its release's branch" : `commit or its patch is on ${typeof st.reached.on_branch === 'string' && st.reached.on_branch ? st.reached.on_branch : result.queue.repository.branch || 'main'}`;
         const tiles = (stageList() || [{ key: 'waiting' }, { key: 'landed', reached: { on_branch: '' } }, { key: 'released', reached: { in_tag: 'v*' } }]).map((st, i) => ({ key: st.key, line: checkLine(st, i) }));
         if (all.some(r => stageKey(r) === 'unknown')) tiles.push({ key: 'unknown', line: 'git could not place it' });
         tiles.forEach((t, i) => {
@@ -259,14 +260,14 @@ async function createMergesView() {
         const cell = (main, sub, kind = '') => { const n = el('div', 'queue-merge-cell'), value = kind === 'queue-merge-task' ? DT.primaryButton(words(main)) : el('div', null, words(main)); value.classList.add('queue-merge-value'); if (kind) value.classList.add(...kind.split(' '));
             if (kind === 'queue-merge-task') { const match = /^Task #\d+/.exec(main); if (match) value.replaceChildren(el('span', 'queue-merge-id', match[0]), main.slice(match[0].length)); }
             n.append(value); if (sub) n.append(el('div', 'queue-merge-meta', words(sub))); return n; };
-        const branchOf = st => st?.reached?.on_branch || result.queue.repository.branch || 'main';
+        const branchOf = st => typeof st?.reached?.on_branch === 'string' && st.reached.on_branch ? st.reached.on_branch : result.queue.repository.branch || 'main';
         const proof = r => {
             const list = stageList(), at = list?.findIndex(s => s.key === stageKey(r));
             if (!list || !r.stage || at < 0) return r.landed.state === 'unknown' ? r.landed.error : r.release.state === 'released' ? r.release.version : r.landed.state === 'yes' ? `On ${result.queue.repository.branch || 'main'}` : `Approved, not on ${result.queue.repository.branch || 'main'}`;
             const st = list[at];
             if (st.reached?.in_tag) return r.stage_value || `In tag ${st.reached.in_tag}`;
-            if (st.reached) return `On ${branchOf(st)}`;
-            return `Approved, not on ${branchOf(list.find(s => s.reached && !s.reached.in_tag))}`;
+            if (st.reached) return `On ${typeof st.reached.on_branch === 'object' ? r.stage_match?.branch || "its release's branch" : branchOf(st)}`;
+            return r.stage_note || `Approved, not on ${branchOf(list.find(s => s.reached && !s.reached.in_tag))}`;
         };
         const context = (r, withSHA = false) => {
             const n = el('div', 'queue-merge-meta queue-merge-context', words(r.author || 'Unknown author'));
@@ -284,10 +285,12 @@ async function createMergesView() {
             const count = list.filter(r => stageKey(r) === key).length;
             return count ? `${count} ${words(wordOf(key))}` : '';
         }).filter(Boolean).join(' · ');
+        const matchLine = r => { const m = r.stage_match; if (!m || (m.how === 'ancestor' && m.sha === r.approved_head)) return ''; return `on ${m.branch} as ${(m.sha || '').slice(0, 10)} · ${{ same_patch: 'same patch', task_commit: 'named by its task', trailer: 'named by a trailer', ancestor: 'on the branch' }[m.how] || m.how}`; };
         const taskCell = r => { const n = cell(`Task #${r.task_id}  ${r.title}`, '', 'queue-merge-task'); n.append(context(r)); return n; };
         const stageCell = r => {
             const first = stageList() ? stageKey(r) === stageList()[0].key : stageKey(r) === 'waiting';
-            const n = cell(stage(r), first && r.approved_at ? '' : proof(r), `queue-merge-stage queue-merge-stage-${stageKey(r) === 'unknown' ? 'unknown' : first ? 'no' : 'yes'}`);
+            const n = cell(stage(r), first && r.approved_at ? r.stage_note || '' : proof(r), `queue-merge-stage queue-merge-stage-${stageKey(r) === 'unknown' ? 'unknown' : first ? 'no' : 'yes'}`);
+            if (r.stage_note && !first) n.append(el('div', 'queue-merge-meta', words(r.stage_note)));
             if (r.approved_at) { const age = el('time', 'queue-merge-meta', `Approved ${whenText(r.approved_at)}`); age.dateTime = r.approved_at; age.title = whenText(r.approved_at); n.append(age); }
             return n;
         };
@@ -296,13 +299,13 @@ async function createMergesView() {
             empty: { line: all.length ? 'No change matches these filters.' : 'No approved changes yet.', hint: 'A change appears after its task review is approved.' },
             columns: [
                 { key: 'task', label: column('task'), width: 'grow', primary: true, nowrap: false, cell: r => taskCell(r) },
-                { key: 'change', label: column('change'), width: '9rem', fixed: true, cell: r => cell(r.approved_head ? r.approved_head.slice(0, 10) : 'No commit named', '', 'queue-merge-sha') },
+                { key: 'change', label: column('change'), width: '9rem', fixed: true, cell: r => cell(r.approved_head ? r.approved_head.slice(0, 10) : 'No commit named', matchLine(r), 'queue-merge-sha') },
                 { key: 'stage', label: column('stage'), width: '16.5rem', fixed: true, nowrap: false, cell: r => stageCell(r) },
-                { key: 'batch', label: 'Batch', width: '8rem', fixed: true, nowrap: false, cell: r => cell(r.batch ? `${r.batch.number} · ${r.batch.result || r.batch.state}` : 'none') },
+                { key: 'batch', label: 'Batch', width: '8rem', fixed: true, nowrap: false, cell: r => cell(r.batch ? `${r.batch.number} · ${r.batch.state}` : 'none') },
             ], open: (r, tr) => { const row = tr.nextElementSibling; if (!row?.classList.contains('dt-detail')) return; row.hidden = !row.hidden; if (row.hidden) opened.delete(openKey(r)); else opened.add(openKey(r)); tr.querySelector('.dt-primary')?.setAttribute('aria-expanded', String(!row.hidden)); },
             detail: { id: r => `merge-detail-${encodeURIComponent(r.board)}-${r.task_id}`, open: r => opened.has(openKey(r)), render: detail },
             decorate: (r, tr) => { const b = tr.querySelector('.dt-primary'); b?.setAttribute('aria-expanded', String(opened.has(openKey(r)))); b?.setAttribute('aria-controls', `merge-detail-${encodeURIComponent(r.board)}-${r.task_id}`); },
-            mail: r => { const extra = el('span'); extra.append(stageCell(r), context(r, true)); return { title: `Task #${r.task_id} · ${words(r.title)}`, state: stage(r), extra }; },
+            mail: r => { const extra = el('span'); extra.append(stageCell(r), context(r, true)); if (matchLine(r)) extra.append(el('div', 'queue-merge-meta', matchLine(r))); return { title: `Task #${r.task_id} · ${words(r.title)}`, state: stage(r), extra }; },
         }).el);
         if (result.hidden > 0) host.append(el('p', 'queue-merge-meta queue-merges-hidden', `${result.hidden} approved before ${result.hidden_before || 'the newest release'} ${result.hidden === 1 ? 'is' : 'are'} hidden.`)); // the list hides what was approved before the newest release tag (task #24759): say so, or the Operator cannot tell rows are missing (task #24774)
     }
