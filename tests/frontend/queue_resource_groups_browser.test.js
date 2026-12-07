@@ -109,6 +109,10 @@ const ROWS = `button[data-key^="resource:"], button[data-key^="group:"]`;
         await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
         const TOP = '#queue-tab-body > .view-list:not(.queue-views-sub)', SUB = '#queue-tab-body > .queue-views-sub';
         const sel = s => ev(`document.querySelector('${s} button[aria-selected="true"]')?.dataset.key ?? null`);
+        // All resources stays in view at the strip's left edge, and the open chip is in view beside it, not under it (the Orchestrator on the side-by-side: the mock has it so)
+        const allInView = async label => { await ev(framesJs(3)); const r = await ev(`(() => { const nav = document.querySelector('${TOP} .view-list-nav'), n = nav.getBoundingClientRect(), a = nav.querySelector('button[data-key="resource:"]').getBoundingClientRect(), o = nav.querySelector('button[aria-selected="true"]').getBoundingClientRect(), hit = document.elementFromPoint(a.left + a.width / 2, a.top + a.height / 2)?.closest('button')?.dataset.key; return { a: [a.left, a.right], o: [o.left, o.right], n: [n.left, n.right], hit }; })()`);
+            assert.ok(r.a[0] >= r.n[0] - 1 && r.a[1] <= r.n[1] + 1 && r.hit === 'resource:', `${label}: All resources is in view and on top: ${JSON.stringify(r)}`);
+            assert.ok(r.o[0] >= r.a[1] - 1 && r.o[1] <= r.n[1] + 1, `${label}: the open chip is in view beside it: ${JSON.stringify(r)}`); };
         await open('/queue');
         await waitFor(`document.querySelectorAll('${TOP} :is(${ROWS})').length === 5`, '390: the strip of groups', 10000).catch(async e => { throw new Error(e.message + ' ' + JSON.stringify(await keys(`#queue-tab-body button[data-key]`))); });
         assert.deepEqual(await keys(`${TOP} :is(${ROWS})`), HEADS, 'the strip: All resources, the pools and Other');
@@ -125,6 +129,7 @@ const ROWS = `button[data-key^="resource:"], button[data-key^="group:"]`;
         await waitFor(`location.search === '?resource=mini' && document.querySelector('#queue-tab-body > h2').textContent === 'mini'`, 'a computer chip opens it', 10000);
         assert.equal(await sel(TOP), 'resource:cdp-pool', 'its pool stays the open group');
         assert.equal(await sel(SUB), 'resource:mini/cdp-pool');
+        await allInView('390 mini under cdp-pool');
         const h = await ev(`document.querySelector('${SUB} button[aria-selected="true"]').getBoundingClientRect().height`);
         assert.ok(h >= 44, 'a computer chip is a 44 px target: ' + h);
         for (const theme of ['light', 'dark']) { await setTheme(ev, theme); await ev(framesJs(2)); await shot(`mini-390-${theme}`); }
@@ -132,6 +137,10 @@ const ROWS = `button[data-key^="resource:"], button[data-key^="group:"]`;
         await waitFor(`location.search === '?resource=epoch-rig'`, 'the Other chip opens its first resource', 10000);
         assert.equal(await sel(TOP), 'group:/other');
         assert.deepEqual(await keys(`${SUB} button[data-key]`), ['resource:epoch-rig', 'resource:frontier'], 'Other has no Whole pool');
+        await allInView('390 Other, the last group');
+        await ev(`${key('resource:go-pool', TOP)}.click(); true`);
+        await waitFor(`location.search === '?resource=go-pool'`, 'the go-pool chip', 10000);
+        await allInView('390 go-pool');
         console.log('PASS Queues resource groups: pools fold their computers under them at 1280, Other holds the rest, chevron and keys fold, one current row, saved addresses unfold, two strips at 390');
     } finally { await client.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });
