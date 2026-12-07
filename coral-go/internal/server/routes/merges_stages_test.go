@@ -130,7 +130,7 @@ func TestMergesReleaseBranchStageReadsWhereAChangeReallyLanded(t *testing.T) {
 	mergesGit(t, e.repo, "checkout", "-q", "-b", "side", "main")
 	picked := mergesCommit(t, e.repo, "picked.txt")
 	mergesGit(t, e.repo, "checkout", "-q", "main")
-	mergesCommit(t, e.repo, "between.txt") // main moves on, so the pick is a new commit, not a fast-forward to the same one
+	mergesCommit(t, e.repo, "between.txt")      // main moves on, so the pick is a new commit, not a fast-forward to the same one
 	mergesGit(t, e.repo, "cherry-pick", picked) // the same patch under another commit
 	t1 := e.approve(t, "release work", onRelease)
 	t2 := e.approve(t, "fix to main", fix)
