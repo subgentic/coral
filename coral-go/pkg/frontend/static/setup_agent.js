@@ -1,12 +1,12 @@
 /* Get an agent ready (#18752): the Inbox's "Get set up" row and the New agent / New team buttons open this when none of Claude, Codex or Antigravity is installed. Its own file: the start does not carry it.
  * "Ready" is what the launch form already asks the server (GET /api/system/cli-check): that agent's CLI is found. The install lines are the ones Coral shows on a missing CLI. */
 import { importOnce } from './import_once.js';
-import { serverFetch, currentServer } from './server_base.js';
+import { serverFetch, currentServer, normServer, isLocalServer } from './server_base.js';
 import { state } from './state.js';
 
 const PROVIDERS = [['claude', 'Claude Code'], ['codex', 'Codex'], ['agy', 'Antigravity / Gemini'], ['opencode', 'OpenCode'], ['hermes', 'Hermes'], ['pi', 'Pi']];
 const FRESH_MS = 20000;
-let _last = null, _at = 0;
+const _cache = new Map(); // computer -> { at, ready }: each computer's own answer (task #24929: on a Hub one computer's answer was used for another within 20 s)
 
 // recheck: the person pressed Check again. The server then re-reads the Path Windows keeps for them (#457), so a CLI installed after Coral started is found without a restart;
 // without it this dialog's Check again never could find one (#582: Codex from its standalone installer, on a fresh install).
@@ -19,21 +19,24 @@ async function cliFound(server, type, recheck = false) {
     } catch { return null; }
 }
 
-/** { claude, codex, agy }: true found, false not found, null when the server could not say. Kept for 20 s; `force` (the dialog's Check again) asks again, as a re-check. */
+/** { claude, codex, agy }: true found, false not found, null when the server could not say. Kept for 20 s per computer; `force` (the dialog's Check again) asks again, as a re-check. */
 export async function readyProviders(force = false, server = currentServer()) {
-    if (!force && _last && Date.now() - _at < FRESH_MS) return _last;
-    const got = await Promise.all(PROVIDERS.map(([type]) => cliFound(server, type, force)));
-    _last = Object.fromEntries(PROVIDERS.map(([type], i) => [type, got[i]])); _at = Date.now();
-    state.cliReady = { until: _at + FRESH_MS, ready: _last }; // New agent / New team decide from it at once while it is fresh (launch_dialog.js), task #24912
-    return _last;
+    const key = normServer(server), hit = _cache.get(key);
+    if (!force && hit && Date.now() - hit.at < FRESH_MS) return hit.ready;
+    const got = await Promise.all(PROVIDERS.map(([type]) => cliFound(key, type, force)));
+    const ready = Object.fromEntries(PROVIDERS.map(([type], i) => [type, got[i]])), at = Date.now();
+    _cache.set(key, { at, ready });
+    state.cliReady = { ...(state.cliReady || {}), [key]: { until: at + FRESH_MS, ready } }; // New agent / New team decide from the chosen computer's answer at once while it is fresh (launch_dialog.js, tasks #24912, #24929)
+    return ready;
 }
 /** True only when the server said every one of the three is missing: a probe that failed or timed out never blocks anyone. */
-export const noneReady = async force => Object.values(await readyProviders(force)).every(v => v === false);
+export const noneReady = async (force, server = currentServer()) => Object.values(await readyProviders(force, server)).every(v => v === false);
 
 /** The agent type a new agent or team starts on: when the person has none chosen, or the one they chose is not installed, it becomes the one that is ready (Try a team and New agent then open on it). */
-export function adoptDefault(pick) {
-    const cur = (state.settings || {}).default_agent_type, curKey = cur === 'antigravity' || cur === 'gemini' ? 'agy' : cur;
-    if (!pick || curKey === pick || (curKey && _last && _last[curKey] === true)) return;
+export function adoptDefault(pick, server = currentServer()) {
+    if (!isLocalServer(server)) return; // these are this Coral's own settings: another computer's tools never change them (task #24929)
+    const cur = (state.settings || {}).default_agent_type, curKey = cur === 'antigravity' || cur === 'gemini' ? 'agy' : cur, last = _cache.get(normServer(server))?.ready;
+    if (!pick || curKey === pick || (curKey && last && last[curKey] === true)) return;
     state.settings = { ...(state.settings || {}), default_agent_type: pick };
     fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ default_agent_type: pick }) }).catch(() => {});
 }
@@ -42,7 +45,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 
 /** "Installed somewhere else?" (#583): the path of the CLI, saved as cli_path_<type> through the server's own check (the one Settings > Providers uses, which follows Codex's
  * installer junctions, #582), then checked again. A refusal is the server's sentence and what to do. `recheck` is the dialog's Check again; `settings` opens Settings > Providers. */
-function pathField(type, label, recheck, settings) {
+function pathField(type, label, recheck, settings, server) {
     const box = el('div', 'setup-agent-path'), lead = el('p', null, `3. Installed somewhere else? Enter the full path to ${label}:`);
     const row = el('div'), input = el('input', 'settings-mono-input'), save = el('button', 'btn', 'Save path'), note = el('p', 'setup-agent-path-note');
     row.style.cssText = 'display:flex;gap:8px;align-items:center'; input.type = 'text'; input.style.flex = '1'; input.spellcheck = false; input.setAttribute('aria-label', `${label} CLI path`);
@@ -56,13 +59,13 @@ function pathField(type, label, recheck, settings) {
         save.disabled = true; note.textContent = 'Saving…';
         try {
             const key = `cli_path_${type}`;
-            const r = await serverFetch(currentServer(), '/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ [key]: path }) });
+            const r = await serverFetch(server, '/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ [key]: path }) });
             if (!r.ok) {
                 let why = ''; try { const d = await r.json(); why = String(d.error || d.message || ''); } catch { /* said below */ }
                 note.textContent = `Not saved. ${why || `Coral answered ${r.status}.`} Enter the full path to the ${label} program file, or set it in Settings > Providers.`;
                 return;
             }
-            state.settings = { ...(state.settings || {}), [key]: path };
+            if (isLocalServer(server)) state.settings = { ...(state.settings || {}), [key]: path };
             note.textContent = 'Saved. Checking…';
             await recheck();
             note.textContent = 'Saved.';
@@ -96,7 +99,7 @@ export async function installList() {
 }
 
 /** The dialog. `onReady` runs when the person continues with a provider that is ready (the launch they clicked, or nothing from the Inbox). */
-export async function openSetupDialog({ onReady, onSkip } = {}) {
+export async function openSetupDialog({ onReady, onSkip, server = currentServer() } = {}) { // server: the computer the agent is for (New agent's chosen one), task #24929
     const { CLI_INSTALL_INSTRUCTIONS } = await importOnce('./cli_check.js');
     document.getElementById('setup-agent-modal')?.remove();
     const modal = el('div', 'modal'); modal.id = 'setup-agent-modal'; modal.setAttribute('role', 'dialog'); modal.setAttribute('aria-modal', 'true'); modal.setAttribute('aria-labelledby', 'setup-agent-title'); modal.style.display = 'flex'; // display-ok: a dialog built here, shown at once
@@ -118,7 +121,7 @@ export async function openSetupDialog({ onReady, onSkip } = {}) {
         if (info.url) { const a = el('a', null, info.url.replace(/^https?:\/\//, '')); a.href = info.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; help.append('More: ', a); }
         steps.append(line);
         if (type === 'codex') steps.append(el('p', null, 'Or use the standalone installer from github.com/openai/codex.')); // a common way to install it (#583): Coral finds that install too (#582)
-        steps.append(signin, help, pathField(type, label, () => run(true), () => { shut(); window.showSettingsModal?.('providers'); }));
+        steps.append(signin, help, pathField(type, label, () => run(true), () => { shut(); window.showSettingsModal?.('providers'); }, server));
         more.onclick = () => { steps.hidden = !steps.hidden; more.textContent = steps.hidden ? 'Show steps' : 'Hide steps'; };
         row.append(top, steps); body.append(row); rows[type] = { status, label };
     }
@@ -130,7 +133,7 @@ export async function openSetupDialog({ onReady, onSkip } = {}) {
     let pick = '';
     const run = async force => {
         check.disabled = true; result.textContent = '';
-        const now = await readyProviders(force);
+        const now = await readyProviders(force, server);
         for (const [type] of PROVIDERS) rows[type].status.textContent = now[type] === true ? 'Ready' : now[type] === false ? 'Not installed' : 'Could not check';
         pick = PROVIDERS.map(([t]) => t).find(t => now[t] === true) || '';
         go.hidden = !pick; result.textContent = pick ? `${rows[pick].label} is ready.` : '';
@@ -140,6 +143,6 @@ export async function openSetupDialog({ onReady, onSkip } = {}) {
     const skip = () => { shut(); if (onSkip) onSkip(); }; // "Not now" and Escape: what was clicked goes on without an agent set up (someone with only Pi, Hermes or their own CLI path is never stopped)
     const onKey = e => { if (e.key === 'Escape') skip(); };
     document.addEventListener('keydown', onKey);
-    close.onclick = skip; check.onclick = () => run(true); go.onclick = () => { shut(); adoptDefault(pick); if (onReady) onReady(pick); };
+    close.onclick = skip; check.onclick = () => run(true); go.onclick = () => { shut(); adoptDefault(pick, server); if (onReady) onReady(pick); };
     await run(false);
 }
