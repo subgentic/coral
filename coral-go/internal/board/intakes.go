@@ -238,7 +238,7 @@ const (
 func (s *Store) PendingCloseouts(ctx context.Context, now string) ([]Intake, error) {
 	var out []Intake
 	err := s.reader().SelectContext(ctx, &out, `SELECT `+intakeCols+` FROM board_intakes WHERE state = ? AND closed_at != '' AND (
-		needs_you_at = '' OR slept_at = '' OR (callback_url != '' AND callback_state IN ('', 'retry') AND callback_next_at <= ?)) ORDER BY closed_at LIMIT 50`, IntakeStarted, now)
+		needs_you_at = '' OR slept_at = '' OR (callback_url != '' AND callback_state IN ('', 'retry') AND callback_next_at <= ?)) ORDER BY closed_at, id LIMIT 50`, IntakeStarted, now)
 	return out, err
 }
 

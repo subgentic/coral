@@ -166,7 +166,7 @@ func (s *Store) AskSummaries(ctx context.Context, limit int) ([]AskSummary, erro
 // AskForGoal is the ask that started a team's goal, nil when no ask did (the goal page's "From the ask" line, task #24794).
 func (s *Store) AskForGoal(ctx context.Context, boardID string, goalID int64) (*AskSummary, error) {
 	var in Intake
-	err := s.reader().GetContext(ctx, &in, `SELECT `+intakeCols+` FROM board_intakes WHERE board_id = ? AND goal_id = ? AND state = ? ORDER BY created_at DESC LIMIT 1`, boardID, goalID, IntakeStarted)
+	err := s.reader().GetContext(ctx, &in, `SELECT `+intakeCols+` FROM board_intakes WHERE board_id = ? AND goal_id = ? AND state = ? ORDER BY created_at DESC, id DESC LIMIT 1`, boardID, goalID, IntakeStarted)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -227,11 +227,11 @@ func (s *Store) AskDetailOf(ctx context.Context, id string) (*AskDetail, error) 
 		d.Tasks = append(d.Tasks, at2)
 	}
 	if err := s.reader().SelectContext(ctx, &d.RuleWarnings, `SELECT task_id, goal_id, rule, missing, state, event, created_at, updated_at FROM board_rule_warnings WHERE board_id = ? AND goal_id = ? AND state = 'open'
-		ORDER BY updated_at DESC, task_id DESC`, in.BoardID, in.GoalID); err != nil {
+		ORDER BY updated_at DESC, task_id DESC, rowid DESC`, in.BoardID, in.GoalID); err != nil {
 		return nil, err
 	}
 	if err := s.reader().SelectContext(ctx, &d.RuleWaivers, `SELECT task_id, goal_id, intake_id, rule, reason, waived_by, created_at FROM board_rule_waivers WHERE board_id = ? AND goal_id = ?
-		ORDER BY created_at DESC, task_id DESC, rule`, in.BoardID, in.GoalID); err != nil {
+		ORDER BY created_at DESC, task_id DESC, rule, rowid`, in.BoardID, in.GoalID); err != nil {
 		return nil, err
 	}
 	byTask := map[int64]int{}
