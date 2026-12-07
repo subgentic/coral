@@ -213,6 +213,7 @@ func TestOnlyTheKnownRoutesAnswerOrCloseAnAsk(t *testing.T) {
 		"routes/health_check_approval.go":  "closes a custom-check approval ask, called from the button route above and from the check's own code",
 		"routes/team_automations.go":       "closes an automation approval ask and runs the Approve and Deny buttons: reached only from the claim route above",
 		"routes/cross_team.go":             "the cross-team relay: not a Hub link route (never in the tunnel table)",
+		"routes/spend_holds.go":            "closes a spend queue's questions (ask_operator, the approval of an Orchestrator's hold) and runs their buttons: reached only from the claim route above, refused through Coral Hub, and from the queue's own PUT and DELETE (never tunneled)",
 	}
 	calls := []string{".RecordReply(", ".CloseAsk(", ".ClaimAskButton(", ".ReopenAsk("}
 	var found []string

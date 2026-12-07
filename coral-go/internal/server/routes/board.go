@@ -31,6 +31,8 @@ func taskClaimNudge(taskID int64) string {
 
 // BoardHandler handles message board HTTP endpoints.
 type BoardHandler struct {
+	spendClaim     SpendClaimFunc                                                                                      // hold_new_work at a claim (task #24845); nil: no budget holds
+	spendButtons   SpendButtonFunc                                                                                     // the spend queues' question buttons (task #24845)
 	setFieldImages func(ctx context.Context, project, kind, owner string, pictures map[string][]board.GoalImage) error // nil: the store; a test's seam (#20758)
 	nameRule       func(w http.ResponseWriter, ctx context.Context, project, name, exceptSessionName string) bool      // names are unique in a team, archived agents included (#19673)
 	countCache     allCountCache                                                                                       // the cross-team list's answers to a count-only read (#18623)
@@ -364,6 +366,13 @@ func (h *BoardHandler) SetTerminal(t ptymanager.SessionTerminal) {
 // SetNotifyFn sets a callback that triggers an immediate notification pass for a board.
 func (h *BoardHandler) SetNotifyFn(fn func(project string)) {
 	h.notifyFn = fn
+}
+
+// NotifyProject runs the board's notification pass now (no callback set: nothing).
+func (h *BoardHandler) NotifyProject(project string) {
+	if h.notifyFn != nil {
+		h.notifyFn(project)
+	}
 }
 
 // ── Group endpoints ──────────────────────────────────────────────────

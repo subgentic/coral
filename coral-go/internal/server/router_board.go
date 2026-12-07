@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"github.com/go-chi/chi/v5"
+	"github.com/subgentic/coral/internal/board"
 	"log"
 	"net/http"
 	"time"
@@ -154,6 +155,26 @@ func (s *Server) configureBoardHandlers(h *routeHandlers) (*routes.BoardHandler,
 	})
 	s.boardHandler = boardHandler
 	sessHandler.SetBoardHandler(boardHandler)
+	// hold_new_work and the spend questions' buttons (task #24845): read through s.spendQueues at each call, which is made after this
+	boardHandler.SetSpendClaim(func(ctx context.Context, project, agent string, requested int64) (int64, *routes.SpendRefusal) {
+		if s.spendQueues == nil {
+			return requested, nil
+		}
+		return s.spendQueues.ClaimCheck(ctx, project, agent, requested)
+	})
+	boardHandler.SetSpendButtons(func(w http.ResponseWriter, r *http.Request, project string, askID int64, b board.AskButton, out map[string]any) {
+		if s.spendQueues == nil {
+			http.Error(w, "the spend queues are not running", http.StatusServiceUnavailable)
+			return
+		}
+		s.spendQueues.RunButton(w, r, project, askID, b, out)
+	})
+	sessHandler.SetSpendHeld(func(ctx context.Context, team, agent string) string {
+		if s.spendQueues == nil {
+			return ""
+		}
+		return s.spendQueues.HeldWords(ctx, team, agent)
+	})
 	h.sched.SetPictures(boardHandler) // the pictures of a scheduled job's prompt (#20750), and the lines a run is given after the words
 	jobLines := h.sched.JobPictureLines
 	background.JobPictureLines.Store(&jobLines)

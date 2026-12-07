@@ -75,7 +75,7 @@ func (h *BoardHandler) ClaimAskButton(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "board_paused", "the board is paused")
 		return
 	}
-	if (board.IsCheckAction(b.Action) || board.IsAutomationAction(b.Action)) && checkButtonsRefused(w, r) {
+	if (board.IsCheckAction(b.Action) || board.IsAutomationAction(b.Action) || board.IsSpendAction(b.Action)) && checkButtonsRefused(w, r) {
 		return
 	}
 	switch b.Action {
@@ -115,6 +115,15 @@ func (h *BoardHandler) ClaimAskButton(w http.ResponseWriter, r *http.Request) {
 	}
 	if board.IsAutomationAction(claimed.Action) { // an automation's approval: run here, against the hash the question carries (#21505)
 		h.runAutomationButton(w, r, project, askID, claimed, out)
+		return
+	}
+	if board.IsSpendAction(claimed.Action) { // a spend queue's question (task #24845): add to a budget, let it wait, or approve an Orchestrator's hold; run here
+		if h.spendButtons == nil {
+			_, _ = h.bs.ReleaseAskButton(ctx, project, askID, claimed.ID)
+			errInternalServer(w, "the spend queues are not running")
+			return
+		}
+		h.spendButtons(w, r, project, askID, claimed, out)
 		return
 	}
 	h.recordAskActivity(r, board.ActAnswer, project, askID, claimed.Label) // the option the Operator chose (text an agent wrote: cleaned, redacted and cut)

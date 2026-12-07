@@ -19,8 +19,8 @@ import (
 	"github.com/subgentic/coral/internal/store"
 )
 
-// Spend queues, slice 9 (task #24844, queues spec section 4): budgets of model tokens (or US dollars) per day, week or month, and a meter for each, read from the token store Coral already keeps.
-// This slice reads and tells; it never holds, switches or asks (slices 10 to 12):
+// Spend queues, slices 9 and 10 (tasks #24844 and #24845, queues spec section 4): budgets of model tokens (or US dollars) per day, week or month, and a meter for each, read from the token store Coral
+// already keeps. Slice 9 reads and tells; slice 10 holds new work (hold_new_work) and asks the Operator (ask_operator), in spend_holds.go. It never switches models (slice 12) and never cuts a running turn:
 //
 //	GET    /api/spend-queues           every spend queue with its meters
 //	GET    /api/spend-queues/{name}    one, with its meters, the agents waiting for a provider's limit, the agents not counted, and its records
@@ -39,8 +39,12 @@ type SpendQueuesHandler struct {
 	Waits func() ([]limitwaits.Wait, error)
 	// Taken is the type of another queue that already has the name ("" when none does): names are unique across types (spec section 5).
 	Taken func(ctx context.Context, name string) string
-	Now   func() time.Time
-	Loc   *time.Location // the periods' clock: this computer's
+	// GoalUsage is each goal's tokens and cost since a time, keyed "board/goal id" as the Cost page's By goal (nil: a goal's budget counts nothing).
+	GoalUsage func(ctx context.Context, since string) (map[string]GoalSpend, error)
+	// Notify tells the board's pages that a question was filed (nil: they see it at their next read).
+	Notify func(project string)
+	Now    func() time.Time
+	Loc    *time.Location // the periods' clock: this computer's
 }
 
 func (h *SpendQueuesHandler) now() time.Time {
@@ -94,8 +98,14 @@ type SpendMeter struct {
 	ScopeKind string      `json:"scope_kind"` // all | team | agent
 	Period    spendPeriod `json:"period"`
 	Used      float64     `json:"used"`
-	Share     int         `json:"share"` // percent of the amount, rounded down; can pass 100
-	Stage     string      `json:"stage"` // running | told
+	Share     int         `json:"share"` // percent of the amount (with what was added this period), rounded down; can pass 100
+	Stage     string      `json:"stage"` // running | told | waiting | asked: the furthest stage reached
+	// Added is what the Operator added to the budget for this period (ask_operator's offer).
+	Added float64 `json:"added,omitempty"`
+	// Pending: the queue's waiting and asked stages wait for the Operator's approval, so they do not apply yet.
+	Pending bool `json:"pending,omitempty"`
+	// Ask is the Operator's open question about this budget, with its buttons, so the view can answer it in place.
+	Ask *spendAsk `json:"ask,omitempty"`
 	// Next is the threshold still ahead, nil when none is: "tell the Orchestrators at 80%".
 	Next *board.SpendStage `json:"next,omitempty"`
 	// Boards are the teams the budget counts: its team, or for everything each team that used tokens in the period.
@@ -104,11 +114,14 @@ type SpendMeter struct {
 	Told []string `json:"told,omitempty"`
 }
 
-// spendHeld is an agent whose work is held, in the shared shape of the view's table. In this slice only a provider's limit holds work: no Coral rule applies to it.
+// spendHeld is an agent whose work is held, in the shared shape of the view's table: a budget that is used up (waiting), or its provider's limit, to which no Coral rule applies.
 type spendHeld struct {
 	Who     string `json:"who"`
 	Team    string `json:"team,omitempty"`
-	State   string `json:"state"` // provider_limit
+	State   string `json:"state"`            // waiting | provider_limit
+	Budget  string `json:"budget,omitempty"` // the budget that holds it, and its period's word (waiting)
+	Word    string `json:"word,omitempty"`
+	TaskID  int64  `json:"task_id,omitempty"`
 	What    string `json:"what"`
 	ResetAt string `json:"reset_at,omitempty"`
 	Since   string `json:"since"`
@@ -140,22 +153,32 @@ func boardOf(u store.AgentUsageSummary) string {
 	return *u.BoardName
 }
 
-// inScope says whether a session's usage counts for the scope.
+// inScope says whether a session's usage counts for the scope. A goal's scope counts the goal's work, not an agent's: it is read from GoalUsage.
 func inScope(s board.SpendScope, team, agent string) bool {
 	switch {
 	case s.All:
 		return true
+	case s.Goal > 0:
+		return false
 	case s.Agent != "":
 		return team == s.Team && strings.EqualFold(agent, s.Agent)
 	}
 	return team == s.Team
 }
 
+// GoalSpend is one goal's use in a period.
+type GoalSpend struct {
+	Tokens  float64
+	CostUSD float64
+}
+
+func goalKey(team string, goal int64) string { return fmt.Sprintf("%s/%d", team, goal) }
+
 // meters measures each budget over its own period: the usage is read once per period start (a day, a week and a month at most).
 func (h *SpendQueuesHandler) meters(ctx context.Context, q board.SpendQueue) ([]SpendMeter, error) {
 	now, loc := h.now(), h.loc()
 	read := map[string][]store.AgentUsageSummary{}
-	tellAt := q.TellAt()
+	goals := map[string]map[string]GoalSpend{}
 	out := make([]SpendMeter, 0, len(q.Budgets))
 	for _, b := range q.Budgets {
 		p := periodOf(b.Per, now, loc)
@@ -172,6 +195,23 @@ func (h *SpendQueuesHandler) meters(ctx context.Context, q board.SpendQueue) ([]
 		boards := map[string]bool{}
 		if !b.Scope.All {
 			boards[b.Scope.Team] = true
+		}
+		if b.Scope.Goal > 0 {
+			g, done := goals[since]
+			if !done && h.GoalUsage != nil {
+				var err error
+				if g, err = h.GoalUsage(ctx, since); err != nil {
+					return nil, err
+				}
+				goals[since] = g
+			}
+			if use, ok := g[goalKey(b.Scope.Team, b.Scope.Goal)]; ok {
+				if b.Unit == "usd" {
+					m.Used = use.CostUSD
+				} else {
+					m.Used = use.Tokens
+				}
+			}
 		}
 		for _, u := range rows {
 			team := boardOf(u)
@@ -191,14 +231,27 @@ func (h *SpendQueuesHandler) meters(ctx context.Context, q board.SpendQueue) ([]
 			m.Boards = append(m.Boards, t)
 		}
 		sort.Strings(m.Boards)
-		if b.Amount > 0 {
-			m.Share = int(math.Floor(m.Used / b.Amount * 100))
+		m.Added, _ = h.B.SpendAdded(ctx, q.Name, b.Name, p.Key)
+		if amount := b.Amount + m.Added; amount > 0 {
+			m.Share = int(math.Floor(m.Used / amount * 100))
 		}
-		if tellAt > 0 {
-			if m.Share >= tellAt {
-				m.Stage = "told"
-			} else {
-				m.Next = &board.SpendStage{Key: "told", At: tellAt, Do: "tell_orchestrator"}
+		m.Pending = q.Pending
+		for _, st := range q.Stages {
+			if st.Key == "running" {
+				continue
+			}
+			if q.Pending && (st.Key == "waiting" || st.Key == "asked") { // not approved yet: drawn as ahead, never reached
+				if m.Next == nil {
+					c := st
+					m.Next = &c
+				}
+				continue
+			}
+			if m.Share >= st.At {
+				m.Stage = st.Key
+			} else if m.Next == nil {
+				c := st
+				m.Next = &c
 			}
 		}
 		out = append(out, m)
@@ -222,6 +275,7 @@ func (h *SpendQueuesHandler) view(ctx context.Context, q board.SpendQueue, full 
 		}
 	}
 	v.Meters = ms
+	h.addHolds(ctx, &v, recs)
 	scoped := func(team, agent string) bool {
 		for _, b := range q.Budgets {
 			if inScope(b.Scope, team, agent) {
@@ -400,7 +454,12 @@ func (h *SpendQueuesHandler) Put(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "name_taken", "a "+clash+" queue is already named "+name+": queue names are unique across types")
 		return
 	}
+	if !h.goalsAreTheirTeams(w, r, d.Limits.Budgets) {
+		return
+	}
 	q := board.SpendQueue{Name: name, Description: d.Description, Teams: d.Teams, Movers: d.Movers, Words: d.Words, Budgets: d.Limits.Budgets, Stages: d.Stages, Reset: d.Done.Reset, CreatedBy: who}
+	q.Pending = team != "" && q.Holds() // an Orchestrator's hold waits for the Operator (open question 5); the Operator's own is approved by being made
+	prev, _ := h.B.GetSpendQueue(r.Context(), name)
 	out, created, err := h.B.PutSpendQueue(r.Context(), q)
 	if err != nil {
 		if errors.Is(err, board.ErrSpendInvalid) {
@@ -409,6 +468,10 @@ func (h *SpendQueuesHandler) Put(w http.ResponseWriter, r *http.Request) {
 		}
 		writeError(w, http.StatusInternalServerError, "", "could not store the spend queue")
 		return
+	}
+	h.closeApprovalAsks(r.Context(), prev, "the queue changed: this question no longer names it")
+	if out.Pending {
+		h.askApproval(r.Context(), team, *out)
 	}
 	v, _ := h.view(r.Context(), *out, false)
 	status := http.StatusOK
@@ -436,12 +499,26 @@ func spendUnderstood(q board.SpendQueue) string {
 			who = "team " + b.Scope.Team
 		case "agent":
 			who = b.Scope.Agent + " of " + b.Scope.Team
+		case "goal":
+			who = fmt.Sprintf("goal #%d of team %s", b.Scope.Goal, b.Scope.Team)
 		}
 		parts = append(parts, fmt.Sprintf("%s %s per %s for %s", spendAmount(b.Amount, b.Unit), b.Unit, b.Per, who))
 	}
 	s := strings.Join(parts, "; ")
 	if at := q.TellAt(); at > 0 {
 		s += fmt.Sprintf(". At %d%% the Orchestrators are told once per period", at)
+	}
+	if at := q.StageAt("waiting"); at > 0 {
+		s += fmt.Sprintf(". At %d%% new work in its scope waits (a running turn is never cut off)", at)
+	}
+	if st := q.Stage("asked"); st != nil {
+		s += fmt.Sprintf(". At %d%% the Operator is asked once per period: %s", st.At, offerWords(st.Offer))
+	}
+	if q.Pending {
+		s += ". The waiting and asked stages start when the Operator approves this queue in Needs you"
+	}
+	if q.Holds() || q.Stage("asked") != nil {
+		return s + ". No model is switched."
 	}
 	return s + ". Nothing is held, switched or asked."
 }
@@ -492,6 +569,7 @@ func (h *SpendQueuesHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusForbidden, "own_team_only", "this queue has a budget beyond your team ("+team+"): only the Operator removes it")
 		return
 	}
+	h.closeApprovalAsks(r.Context(), q, "the queue was removed")
 	if _, err := h.B.DeleteSpendQueue(r.Context(), name); err != nil {
 		writeError(w, http.StatusInternalServerError, "", "could not remove the spend queue")
 		return
@@ -508,7 +586,8 @@ func (h *SpendQueuesHandler) Tell(ctx context.Context) int {
 	}
 	sent := 0
 	for _, q := range qs {
-		if q.TellAt() == 0 {
+		tellAt, asks := q.TellAt(), q.Stage("asked")
+		if tellAt == 0 && asks == nil {
 			continue
 		}
 		ms, err := h.meters(ctx, q)
@@ -516,7 +595,10 @@ func (h *SpendQueuesHandler) Tell(ctx context.Context) int {
 			continue
 		}
 		for _, m := range ms {
-			if m.Stage != "told" {
+			if asks != nil && !q.Pending && m.Share >= asks.At && h.askOperator(ctx, q, m, *asks) {
+				sent++
+			}
+			if tellAt == 0 || m.Share < tellAt {
 				continue
 			}
 			for _, b := range m.Boards {
@@ -546,8 +628,12 @@ func (h *SpendQueuesHandler) tellText(ctx context.Context, project string, q boa
 	}
 	names := h.B.BoardMentionNames(ctx, project)
 	quote := func(s string) string { return board.DefuseMentions(clitext.Clean(s), names) }
-	return fmt.Sprintf("%s[Coral spend] The budget \"%s\" (%s) is at %d%% %s: %s of %s %s. Nothing is held: this is a notice, once %s.",
-		to, quote(m.Name), quote(q.Name), m.Share, m.Period.Word, spendAmount(m.Used, m.Unit), spendAmount(m.Amount, m.Unit), m.Unit, m.Period.Word)
+	held := "Nothing is held: this is a notice, once " + m.Period.Word + "."
+	if at := q.StageAt("waiting"); at > 0 && !q.Pending {
+		held = fmt.Sprintf("At %d%% new work in its scope waits; a running turn is never cut off. This notice comes once %s.", at, m.Period.Word)
+	}
+	return fmt.Sprintf("%s[Coral spend] The budget \"%s\" (%s) is at %d%% %s: %s of %s %s. %s",
+		to, quote(m.Name), quote(q.Name), m.Share, m.Period.Word, spendAmount(m.Used, m.Unit), spendAmount(m.Amount+m.Added, m.Unit), m.Unit, held)
 }
 
 // postSpendNotice posts a spend notice whose quoted names already went through board.DefuseMentions in tellText: it is stored as given, because cleaning it again would remove the

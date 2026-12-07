@@ -283,6 +283,18 @@
       "type": "index"
     },
     {
+      "name": "idx_spend_records_asked",
+      "sql": "CREATE UNIQUE INDEX idx_spend_records_asked ON spend_records(queue, budget, period) WHERE kind = 'asked'",
+      "tbl_name": "spend_records",
+      "type": "index"
+    },
+    {
+      "name": "idx_spend_records_held",
+      "sql": "CREATE UNIQUE INDEX idx_spend_records_held ON spend_records(queue, budget, period, what) WHERE kind = 'held'",
+      "tbl_name": "spend_records",
+      "type": "index"
+    },
+    {
       "name": "idx_spend_records_told",
       "sql": "CREATE UNIQUE INDEX idx_spend_records_told ON spend_records(queue, budget, period, board) WHERE kind = 'told'",
       "tbl_name": "spend_records",
@@ -10311,6 +10323,96 @@
               "seqno": 2
             },
             {
+              "cid": -1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 0,
+              "name": null,
+              "seqno": 3
+            }
+          ],
+          "name": "idx_spend_records_asked",
+          "origin": "c",
+          "partial": 1,
+          "seq": 1,
+          "unique": 1
+        },
+        {
+          "columns": [
+            {
+              "cid": 1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "queue",
+              "seqno": 0
+            },
+            {
+              "cid": 2,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "budget",
+              "seqno": 1
+            },
+            {
+              "cid": 4,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "period",
+              "seqno": 2
+            },
+            {
+              "cid": 7,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "what",
+              "seqno": 3
+            },
+            {
+              "cid": -1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 0,
+              "name": null,
+              "seqno": 4
+            }
+          ],
+          "name": "idx_spend_records_held",
+          "origin": "c",
+          "partial": 1,
+          "seq": 0,
+          "unique": 1
+        },
+        {
+          "columns": [
+            {
+              "cid": 1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "queue",
+              "seqno": 0
+            },
+            {
+              "cid": 2,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "budget",
+              "seqno": 1
+            },
+            {
+              "cid": 4,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "period",
+              "seqno": 2
+            },
+            {
               "cid": 5,
               "coll": "BINARY",
               "desc": 0,
@@ -10330,7 +10432,7 @@
           "name": "idx_spend_records_told",
           "origin": "c",
           "partial": 1,
-          "seq": 0,
+          "seq": 2,
           "unique": 1
         }
       ]
