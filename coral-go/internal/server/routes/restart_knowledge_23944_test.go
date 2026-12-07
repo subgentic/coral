@@ -25,7 +25,7 @@ import (
 func promptFilesText(t *testing.T, cmd string) string {
 	t.Helper()
 	var b strings.Builder
-	for _, m := range regexp.MustCompile(`(/[^\s'"]+coral_(?:prompt|claude_sys)_[^\s'"]+)`).FindAllString(cmd, -1) {
+	for _, m := range regexp.MustCompile(`((?:/|[A-Za-z]:\\)[^\s'"]+coral_(?:prompt|claude_sys)_[^\s'"]+)`).FindAllString(cmd, -1) {
 		data, err := os.ReadFile(m)
 		require.NoError(t, err, m)
 		b.Write(data)

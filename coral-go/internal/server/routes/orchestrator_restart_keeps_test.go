@@ -33,7 +33,7 @@ func startedWith(t *testing.T, term *mockSessionTerminal, session string) (cmd, 
 			continue
 		}
 		for _, c := range sent {
-			if m := regexp.MustCompile(`'(/[^']*coral_prompt_[^']*)'`).FindStringSubmatch(c); m != nil {
+			if m := regexp.MustCompile(`'((?:/|[A-Za-z]:\\)[^']*coral_prompt_[^']*)'`).FindStringSubmatch(c); m != nil {
 				b, err := os.ReadFile(m[1])
 				require.NoError(t, err)
 				return c, string(b)
