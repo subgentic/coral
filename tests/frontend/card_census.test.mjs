@@ -13,7 +13,6 @@ const css = path.resolve(here, '../../coral-go/pkg/frontend/static/css');
 // the card looks, and the padding kind each takes ('none': the card holds rows that carry their own padding)
 export const CARDS = {
     'team-card': 'regular',           // a starting team in New team's step 2 (#23237)
-    'queue-new-card': 'dense',        // a template in New queue's picker (task #24849, mock 5)
     'goal-decision-card': 'none', // approved review-set ledger; its header, context and file rows carry the padding (#21846)
     'workers-card': 'regular',        // the team page's approved workers (#21467)
     'coral-live-card': 'regular', // local Live controls and persistent attention (#21030)
