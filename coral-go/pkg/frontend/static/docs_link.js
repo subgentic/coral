@@ -17,7 +17,9 @@ const nameOf = id => DOCS_PAGE_NAMES[id] || (id.charAt(0).toUpperCase() + id.sli
 /** The Docs button for the page `id` (an agent_docs name without .md). */
 export function docsButton(id) {
     const b = document.createElement('button');
-    b.type = 'button'; b.className = 'btn docs-link-btn'; b.textContent = 'Docs';
+    b.type = 'button'; b.className = 'btn btn-icon docs-link-btn';
+    const i = document.createElement('span'); i.className = 'material-icons'; i.setAttribute('aria-hidden', 'true'); i.textContent = 'menu_book'; // the Docs tab's own icon (nav_tabs.js); the Operator: "make it a docs icon"
+    b.append(i);
     b.setAttribute('data-on-click', 'docs-link-open'); // the action's name spelled out where the markup is made (action_census)
     b.setAttribute('data-docs-topic', id);
     b.setAttribute('aria-label', `Docs: ${nameOf(id)}`);
