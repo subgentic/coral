@@ -225,6 +225,9 @@ func (c *Closeout) NeedsYouText(defuse func(string) string) string {
 	for _, w := range c.Waivers {
 		fmt.Fprintf(&b, "Waived by %s: task #%d %s (%s).\n", defuse(w.By), w.TaskID, w.Rule, defuse(w.Reason))
 	}
+	if c.IntakeID != "" {
+		b.WriteString("The ask's page: coral://asks/" + c.IntakeID + "\n") // Automations > Asks draws it as a link to the page (task #24794)
+	}
 	b.WriteString("The team is put to sleep; nothing is deleted. Close this once you have read it.")
 	return b.String()
 }

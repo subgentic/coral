@@ -20,8 +20,12 @@ export function parseWeights(out) {
 // The start CSS may be up to this many gz bytes (rc4's measured size) without failing; app.js has no allowance. #17097's +202 block moves to a lazy sheet after the release; remove this line once main carries 2.0.69.
 export const ACCEPTED_START_CSS = 106343;
 
-export function compare(base, head, acceptedCss = 0) {
-    const grew = head.app > base.app || head.css > Math.max(base.css, acceptedCss);
+// v2.1.31 only (task #24794, the Orchestrator's OK of 12-06 under the Operator's standing OK for small app.js raises): Automations > Asks puts the /automations/asks/<id> route (routes.js, +23 gz) and the coral://asks/<id> link kind
+// (coral_ref.js, coral_subject_refs.js, +18 gz) on the start path, since a page load or any message can carry them: app.js may be up to this many gz bytes (measured with go1.26.11) without failing. Remove once main carries v2.1.31.
+export const ACCEPTED_START_APP = 394890;
+
+export function compare(base, head, acceptedCss = 0, acceptedApp = 0) {
+    const grew = head.app > Math.max(base.app, acceptedApp) || head.css > Math.max(base.css, acceptedCss);
     const d = n => (n > 0 ? '+' : '') + n;
     const verdict = grew
         ? `GREW: app.js ${d(head.app - base.app)} gz / CSS ${d(head.css - base.css)} gz (MUST) (${head.go || 'go version unknown'})`
@@ -68,7 +72,7 @@ function main() {
         git('worktree', 'add', '--detach', '-q', wt, base);
         // One `go` on the PATH measures both trees, and the line carries the toolchain that ran (runtime.Version): a go.mod `toolchain` that differs between base and head would flip the sign (#17930), so that is refused below, not compared.
         const [b, h] = [weighTree(wt), weighTree(top)];
-        const result = compare(b, h, ACCEPTED_START_CSS);
+        const result = compare(b, h, ACCEPTED_START_CSS, ACCEPTED_START_APP);
         console.log(result.line);
         if (b.go && h.go && b.go !== h.go) { console.log(`start bytes: UNKNOWN (base measured with ${b.go}, head with ${h.go}: run again with one toolchain)`); process.exitCode = 1; return; }
         if (result.grew) console.error(GROWTH_HINT);

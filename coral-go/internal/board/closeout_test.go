@@ -130,6 +130,8 @@ func TestTheSummaryHoldsTheWorkTheEvidenceAndTheWarningsAndNothingElse(t *testin
 	assert.True(t, strings.HasPrefix(text, "@Operator [Coral] Ask handled:"))
 	assert.Contains(t, text, "Tasks: 1 of 2 completed.")
 	assert.Contains(t, text, "Rule warnings: 1 open.")
+	assert.Contains(t, text, "The ask's page: coral://asks/"+c.IntakeID, "the report links the ask's page (task #24794)")
+	assert.Regexp(t, `^in-[0-9a-f]{12}$`, c.IntakeID)
 	assert.NotContains(t, text, "@Dev", "the closing reason quotes text that could tag a member: it is defused")
 	assert.NotContains(t, text, due[0].Secret)
 	assert.NotContains(t, text, due[0].CallbackURL)

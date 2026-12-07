@@ -207,6 +207,8 @@ GET /api/goals/metrics view
 GET /api/google/status never
 GET /api/health view
 GET /api/history-import never
+GET /api/intakes never
+GET /api/intakes/{id} never
 GET /api/launch-disclosure view
 GET /api/launch/check launch
 GET /api/launch/where launch
@@ -552,6 +554,7 @@ POST /api/history-import never
 POST /api/hub-auto-accept launch
 POST /api/indexer/refresh never
 POST /api/intake never
+POST /api/intakes/{id}/callback/retry never
 POST /api/launch-disclosure/ack never
 POST /api/launch/permission-args never
 POST /api/live/links never
