@@ -1,6 +1,7 @@
 package background
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -104,23 +105,14 @@ var stepNPattern = regexp.MustCompile(`^step_(\d+)_(dir|stdout)$`)
 // content of a previous step's output as plain text.
 func expandTemplates(text string, env []string) string { return expandTemplatesFor(text, env, false) }
 
-// expandShellTemplates is expandTemplates for a shell step's command (#3423, CRIT-01): a
-// content template ({{prev_stdout_content}}, {{step_N_stdout_content}},
-// {{prev_artifact_content}}) becomes ONE single-quoted shell word, so whatever a previous
-// step printed can't change the command. Trailing newlines are dropped first, as command
-// substitution does (F1); a missing or refused artifact is an empty word, never the
-// template text (F2); content over 64 KiB is an error that names the file form instead
-// (F3). Prefer the environment ("$CORAL_PREV_STDOUT", "$CORAL_PREV_ARTIFACT") or reading
-// the file in the command.
+// expandShellTemplates is expandTemplates for a shell step's command: path templates only, each quoted for where it sits. A command holding a
+// content template ({{prev_stdout_content}} and the like) is refused with what to use instead (#637): step output never goes into a command, so a
+// workflow saved before that rule fails its step, saying why, before anything runs.
 func expandShellTemplates(text string, env []string) (string, error) {
-	var tooBig error
-	out := expandTemplatesWith(text, env, true, func(name string, n int) {
-		if tooBig == nil {
-			tooBig = fmt.Errorf("{{%s}} is %d bytes, more than %d KiB can go on a command line: use the file instead ({{%s}} or $%s)",
-				name, n, maxTemplateContent>>10, strings.TrimSuffix(name, "_content"), templateFileEnv(strings.TrimSuffix(name, "_content")))
-		}
-	})
-	return out, tooBig
+	if msg := ShellContentTemplateError(text); msg != "" {
+		return "", errors.New(msg)
+	}
+	return expandTemplatesFor(text, env, true), nil
 }
 
 // templatePath is a path template's value: in a shell command, with forward slashes. Steps
@@ -167,26 +159,7 @@ func ShellQuoteAt(cmd string, i int) byte {
 	return q
 }
 
-// maxTemplateContent caps a content template in a shell command (F3): above it, the
-// command line could not be executed (Linux allows 128 KiB per argument).
-const maxTemplateContent = 64 << 10
-
-// templateFileEnv names the variable holding the file a content template reads.
-func templateFileEnv(base string) string {
-	if ek, ok := envKeyForTemplate[base]; ok {
-		return ek
-	}
-	if m := stepNPattern.FindStringSubmatch(base); m != nil {
-		return fmt.Sprintf("CORAL_STEP_%s_STDOUT", m[1])
-	}
-	return "CORAL_PREV_STDOUT"
-}
-
 func expandTemplatesFor(text string, env []string, shell bool) string {
-	return expandTemplatesWith(text, env, shell, nil)
-}
-
-func expandTemplatesWith(text string, env []string, shell bool, tooBig func(name string, n int)) string {
 	// Build lookup from env slice
 	envMap := make(map[string]string, len(env))
 	for _, e := range env {
@@ -220,10 +193,11 @@ func expandTemplatesWith(text string, env []string, shell bool, tooBig func(name
 			return match
 		}
 
-		// Check _content suffix — reads file content instead of returning path
+		// Check _content suffix — reads file content instead of returning path, in an agent prompt only: a shell command holding one was refused
+		// before expansion (#637), so in a command it is left as written.
 		// e.g., {{prev_stdout_content}} reads the file at CORAL_PREV_STDOUT
 		// e.g., {{step_0_stdout_content}} reads the file at CORAL_STEP_0_STDOUT
-		if strings.HasSuffix(varName, "_content") {
+		if strings.HasSuffix(varName, "_content") && !shell {
 			baseVar := varName[:len(varName)-len("_content")]
 			var envKey string
 			if ek, ok := envKeyForTemplate[baseVar]; ok {
@@ -237,36 +211,15 @@ func expandTemplatesWith(text string, env []string, shell bool, tooBig func(name
 			}
 			if envKey != "" {
 				filePath, found := envMap[envKey]
-				var data []byte
-				readOK := false
 				if found {
 					if d, err := readInRun(envMap["CORAL_WORKFLOW_RUN_DIR"], filePath, maxArtifactRead); err == nil {
-						data, readOK = d, true
+						return stripNUL(string(d))
 					}
 				}
-				if !readOK {
-					// A refused or missing artifact (or an unreadable output) is an empty
-					// word in a command, never the template text (F2); in a prompt, nothing.
-					if found || baseVar == "prev_artifact" {
-						if shell {
-							return "''"
-						}
-						return ""
-					}
-					return match
+				// A refused or missing artifact (or an unreadable output) is nothing in a prompt, never the template text (F2).
+				if found || baseVar == "prev_artifact" {
+					return ""
 				}
-				if !shell {
-					return stripNUL(string(data))
-				}
-				// As command substitution: trailing newlines dropped, embedded ones kept (F1).
-				content := strings.TrimRight(stripNUL(string(data)), "\n")
-				if len(content) > maxTemplateContent {
-					if tooBig != nil {
-						tooBig(varName, len(content))
-					}
-					return "''"
-				}
-				return shellWord(content)
 			}
 			return match
 		}

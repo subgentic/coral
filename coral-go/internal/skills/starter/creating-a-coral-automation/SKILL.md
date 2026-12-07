@@ -44,7 +44,7 @@ An automation in Coral is one of two things:
 - `type` is `shell` (needs `command`) or `agent` (needs `prompt`, and an `agent_type` on the step or in `default_agent`).
 - 1 to 20 steps. `timeout_s` on a step is 1 to 86400 seconds. `max_duration_s` on the workflow defaults to 3600.
 - `repo_path` and `base_branch` (default `main`) say where it runs; `cleanup_worktree` removes the worktree after the run.
-- A step reads what the one before it printed through a template: `{{prev_stdout}}` is the path of the previous step's output file, and `{{prev_stdout_content}}` its content. The first step has no previous step.
+- A shell step reads what the one before it printed from a file: `cat "$CORAL_PREV_STDOUT"` (or the path template `{{prev_stdout}}`). An agent step's prompt can take the content itself with `{{prev_stdout_content}}`; a shell command can't, and saving one is refused. The first step has no previous step.
 - Ask an agent step to output only what the next step needs: it is passed on exactly as printed.
 
 ## A scheduled job

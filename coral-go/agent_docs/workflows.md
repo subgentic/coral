@@ -194,8 +194,8 @@ The run folder is private (0700, files 0600). Coral makes each step's folder and
 |----------|--------------------|
 | `{{prev_stdout}}` | `$CORAL_PREV_STDOUT` |
 | `{{prev_stderr}}` | `$CORAL_PREV_STDERR` |
-| `{{prev_artifact_content}}` | the content of `$CORAL_PREV_ARTIFACT` |
-| `{{prev_stdout_content}}`, `{{step_N_stdout_content}}` | the content of that step's stdout |
+| `{{prev_artifact_content}}` | the content of `$CORAL_PREV_ARTIFACT` (agent `prompt` only) |
+| `{{prev_stdout_content}}`, `{{step_N_stdout_content}}` | the content of that step's stdout (agent `prompt` only) |
 | `{{step_N_stdout}}` | `$CORAL_STEP_N_STDOUT` |
 | `{{step_dir}}` | `$CORAL_WORKFLOW_STEP_DIR` |
 | `{{run_dir}}` | `$CORAL_WORKFLOW_RUN_DIR` |
@@ -205,7 +205,15 @@ The first step has no previous step, so a save that uses `{{prev_dir}}`, `{{prev
 
 **Path templates in a shell `command`** (`{{prev_stdout}}`, `{{run_dir}}`, `{{step_N_dir}}` and the rest) are inserted quoted for where they sit, so a data folder with a space, an apostrophe or a shell character still names exactly that file (#3930): bare, a path is one quoted word (`cat {{prev_stdout}}`, `{{run_dir}}/out.txt`); inside double or single quotes, it is escaped for them. Write them bare.
 
-**Content templates in a shell `command`** (`{{…_content}}`): the content is inserted as **one single-quoted shell word**, so whatever a previous step printed can never change your command (no `;`, `$(…)` or quotes in it are run). Trailing newlines are dropped, as `$(…)` does (`git rev-parse --verify {{prev_stdout_content}}` works). A missing or refused artifact is an empty word. Content over 64 KiB fails the step with a message: use the file (`{{prev_stdout}}`, `"$CORAL_PREV_STDOUT"`) for big output. Don't put quotes around them: `printf %s {{prev_stdout_content}}`, not `"{{prev_stdout_content}}"`; saving a workflow with a quoted one returns a `warnings` list. The preferred forms are the variables and files: `"$CORAL_PREV_ARTIFACT_CONTENT"`, `cat "$CORAL_PREV_STDOUT"`. In an agent `prompt` the content is inserted as plain text.
+**Content templates (`{{…_content}}`) are for agent prompts only.** In an agent `prompt` the content is inserted as plain text. A shell `command` never holds one: step output is never pasted into a command, because inside quotes, a heredoc, a comment or an arithmetic expansion the shell would run it as code. Saving a workflow whose shell command holds one is refused, with what to use instead; a workflow saved before this rule fails that step, with the same message, before any of the step runs. A shell step reads earlier output from the environment, as data:
+
+| Instead of | Use |
+|------------|-----|
+| `{{prev_stdout_content}}` | `cat "$CORAL_PREV_STDOUT"`, or `"$(cat "$CORAL_PREV_STDOUT")"` as one argument (trailing newlines dropped: `git rev-parse --verify "$(cat "$CORAL_PREV_STDOUT")"`) |
+| `{{prev_artifact_content}}` | `"$CORAL_PREV_ARTIFACT_CONTENT"`, or `cat "$CORAL_PREV_ARTIFACT"` for an artifact over 64 KiB |
+| `{{step_N_stdout_content}}` | `cat "$CORAL_STEP_N_STDOUT"` |
+
+Always double-quote the variable (`"$CORAL_PREV_ARTIFACT_CONTENT"`), so its value stays one word. Never use step output in shell arithmetic (`$(( ))`, `let`, `[[ … -eq … ]]`): there the shell evaluates it as code even from a variable; check it first with `case`, or compare it as a string.
 
 **PATH** — the Coral tools directory (containing `coral-board`, hooks, and agent CLIs) is prepended to `PATH` automatically.
 
