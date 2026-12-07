@@ -88,12 +88,12 @@ const team = 'row-' + Date.now().toString(36);
             assert.ok(prompt && prompt.depth === 2 && prompt.top > goalB.top && prompt.top > taskOf.top, `${at}the prompt sits under its goal, under its task ` + JSON.stringify([goalB, taskOf, prompt]));
             if (mobile) M.assertGoalHeadHeight(rest, at, 90); // a goal head on a phone: its title, its counts and its strip (task #23867)
             if (!mobile) {
-                M.assertLinedUp(rest, at); M.assertBodyCap(rest, at);
-                for (const t of tasks) assert.equal(t.kind - heads[0].kind - heads[0].boxShift, 28, `${at}a task is one level (28 px) in from where its goal's box would be (the goal's head sits in the box column, task #24167; 28 px step, task #24426) ` + JSON.stringify(t));
+                M.assertLinedUp(rest.filter(r => !/nl-task/.test(r.cls)), at); M.assertBodyCap(rest, at);
+                assert.ok(await ev(`[...document.querySelectorAll('${T} .nl-task')].every(r => { const name = r.querySelector('.ir-mode-namecell') || r.querySelector('.ir-name'), kind = r.querySelector('.ir-kind'); const gap = name.getBoundingClientRect().left - kind.getBoundingClientRect().right; return gap >= 0 && gap <= 12; })`), `${at}task icon sits beside its actual name cell without empty columns (#24906 comment1521)`);
                 for (const t of tasks) assert.ok(t.h <= 88, `${at}a title-only row stays compact, at most 88 px (Inbox mock v4, #23568 removes the reserved third line) ` + JSON.stringify(t));
-                M.assertSameHeight(rest, at, { goalHead: 82 }); // #23568: equal content stays equal height. A goal head is 82 px: its Open goal and ⋯ are on the action line under the top line, as on every row (the Operator, task #24184; was 62 px with Open goal on the time line, #23857)
+                M.assertSameHeight(rest.filter(r => !/nl-task/.test(r.cls)), at, { goalHead: 82 }); // #23568: equal content stays equal height. A goal head is 82 px: its Open goal and ⋯ are on the action line under the top line, as on every row (the Operator, task #24184; was 62 px with Open goal on the time line, #23857)
                 assert.ok(await ev(`[...document.querySelectorAll('${T} .nl-group-head.nl-goal')].every(h => ![...h.querySelectorAll('.ir-context .ir-link')].some(b => b.textContent === 'Open goal') && !h.querySelector('.ir-id') && [...h.querySelectorAll('.ir-actions button')].some(b => b.textContent === 'Open goal'))`), `${at}Open goal is a hover-bar button, not a link in the line; no #N on a goal head (#23846)`);
-                for (const sel of ['.nl-task', '.nl-row.nl-question', '.nl-row.nl-permission', '.nl-row.nl-file']) await M.assertHover({ ev, Input, framesJs, scope: T, sel, rest, at });
+                for (const sel of ['.nl-row.nl-question', '.nl-row.nl-permission', '.nl-row.nl-file']) await M.assertHover({ ev, Input, framesJs, scope: T, sel, rest, at });
                 const q = items.find(r => /nl-question/.test(r.cls)); await M.assertFocusSwap({ ev, Input, framesJs, scope: T, sel: `[data-row-key="${q.key}"]`, rest, at });
                 await Input.dispatchMouseEvent({ type: 'mouseMoved', x: 1, y: h - 1 }); await ev('document.activeElement?.blur(); true'); await ev(framesJs(4));
                 // a row with a new task arrives: one more request, naming that task (and, past the 60 s the answers are kept, the others again)
@@ -102,7 +102,7 @@ const team = 'row-' + Date.now().toString(36);
                 await waitFor(`window.__taskReads.slice(${readsBefore}).some(q => new URLSearchParams(q).getAll('id').includes('430'))`, `${at}the new task is asked for`, 8000);
                 if (kept) assert.deepEqual(await ev(`window.__taskReads.slice(1).map(q => new URLSearchParams(q).getAll('id')).find(ids => ids.includes('430'))`), ['430'], `${at}only the new task's id, in one more request`);
             } else {
-                M.assertPhoneStrip(rest, at);
+                M.assertPhoneStrip(rest.filter(r => !/nl-task/.test(r.cls)), at);
                 assert.ok(await ev(`(() => { const heads = [...document.querySelectorAll('${T} .nl-group-head.nl-goal')]; return heads.length > 0 && heads.every(h => !h.querySelector('[data-ir-ctl=select], input[type=checkbox]')); })()`), `${at}no checkbox on a goal's head on a phone either (task #24167)`);
                 assert.ok(await ev(`[...document.querySelectorAll('${T} .nl-group-head.nl-goal')].every(g => g.querySelector('.ir-more') && g.querySelector('[data-ir-ctl=fold]'))`), `${at}a goal head has ${'⋯ (Open goal on a phone, #23846) and ▾'}`);
                 assert.equal(await ev(`[...document.querySelectorAll('${T} .nl-phone-chip')].map(b => b.textContent).join('|')`), 'Group: Goal|Tasks: On', `${at}the phone says Group by and Show tasks under its header (mock v4)`);

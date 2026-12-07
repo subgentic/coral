@@ -166,7 +166,7 @@ const team = 'indent-' + Date.now().toString(36);
 
                 // Depth 2 with Show tasks On.
                 await ev(`document.querySelector('.nl-show-tasks > button').click(); true`);
-                await waitFor(`document.querySelectorAll('${T} .nl-task[data-depth="1"] .ir-agent').length === 3 && document.querySelectorAll('${T} .nl-row[data-depth="2"]').length === 3`, `${at}Show tasks On renders depth-1 tasks (with assignee) and depth-2 files`, 10000);
+                await waitFor(`document.querySelectorAll('${T} .nl-task[data-depth="1"]').length === 3 && document.querySelectorAll('${T} .nl-row[data-depth="2"]').length === 3`, `${at}Show tasks On renders depth-1 task grouping headers and depth-2 files`, 10000);
                 await ev(framesJs(4));
                 const d2 = await ev(`(() => {
                     const L = e => Math.round(e.getBoundingClientRect().left);
@@ -252,12 +252,13 @@ const team = 'indent-' + Date.now().toString(36);
                 assert.ok(Math.abs(compactD2.file2.selL - compactD2.u0.selL - 56) <= 1, `${at}Compact depth-2 child checkbox retains +56 px indent: ${JSON.stringify(compactD2)}`);
                 assert.ok(compactD2.file2.verL != null && compactD2.file2.nameR <= compactD2.file2.verL - 4, `${at}Compact filename does not collide with version: ${JSON.stringify(compactD2.file2)}`);
                 assert.ok(compactD2.file2.pillR <= compactD2.file2.statusR + 1, `${at}Compact New + To review stay unclipped inside status track: ${JSON.stringify(compactD2.file2)}`);
-                for (const row of [compactD2.goal, compactD2.task1, compactD2.file2, compactD2.u0]) {
+                for (const row of [compactD2.goal, compactD2.file2, compactD2.u0]) {
                     assert.ok(Math.abs(row.statusL - compactD2.headStatusL) <= 1, `${at}Compact Status column stays locked: ${JSON.stringify(compactD2)}`);
                     assert.ok(Math.abs(row.timeR - compactD2.headUpdatedR) <= 1, `${at}Compact Updated header and row times align at right edge: ${JSON.stringify(compactD2)}`);
                     assert.ok(Math.abs(row.foldL - compactD2.goal.foldL) <= 1, `${at}Compact Fold column stays locked: ${JSON.stringify(compactD2)}`);
                 }
                 assert.ok(Math.abs(compactD2.goal.teamL - compactD2.headTeamL) <= 1 && Math.abs(compactD2.u0.teamL - compactD2.headTeamL) <= 1, `${at}Compact Team column stays locked: ${JSON.stringify(compactD2)}`);
+                assert.equal(compactD2.task1.teamL, null, `${at}task grouping headers omit Team (#24906)`);
                 // task #24523: New has its own column before Status (same x on every row, clear of the chip), and item rows under their team's goal show the team too.
                 const fresh = [compactD2.goal, compactD2.file2, compactD2.u0].filter(r => r.newL != null);
                 assert.ok(fresh.length >= 3, `${at}Compact rows carry New: ${JSON.stringify(compactD2)}`);
@@ -265,7 +266,7 @@ const team = 'indent-' + Date.now().toString(36);
                     assert.ok(Math.abs(row.newL - fresh[0].newL) <= 1, `${at}Compact New sits at one x on every row: ${JSON.stringify(fresh)}`);
                     assert.ok(row.newR <= compactD2.headStatusL - 8, `${at}Compact New ends before the Status column: ${JSON.stringify(row)}`);
                 }
-                assert.ok(compactD2.file2.teamL != null && Math.abs(compactD2.file2.teamL - compactD2.headTeamL) <= 1 && Math.abs(compactD2.task1.teamL - compactD2.headTeamL) <= 1, `${at}Compact item and task rows show their team: ${JSON.stringify(compactD2)}`);
+                assert.ok(compactD2.file2.teamL != null && Math.abs(compactD2.file2.teamL - compactD2.headTeamL) <= 1, `${at}Compact item rows show their team; task grouping headers omit it: ${JSON.stringify(compactD2)}`);
                 // task #24523: a hovered goal row's Open goal sits in the time's place; the time gives way, no digit peeks out beside the button.
                 const gp = await ev(`(() => { const r = document.querySelector('${T} .nl-group-head.nl-goal .ir-name').getBoundingClientRect(); return { x: Math.round(r.left + 10), y: Math.round(r.top + r.height / 2) }; })()`);
                 await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: gp.x, y: gp.y });
@@ -278,7 +279,7 @@ const team = 'indent-' + Date.now().toString(36);
                 await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: 2, y: 2 });
                 await ev(framesJs(2));
                 assert.equal(await ev(`getComputedStyle(document.querySelector('${T} .nl-group-head.nl-goal .ir-time')).visibility`), 'visible', `${at}Compact goal time is back at rest`);
-                assert.ok(Math.abs(compactD2.task1.agentL - compactD2.headAgentL) <= 1 && Math.abs(compactD2.file2.agentL - compactD2.headAgentL) <= 1 && Math.abs(compactD2.u0.agentL - compactD2.headAgentL) <= 1, `${at}Compact Agent column stays locked: ${JSON.stringify(compactD2)}`);
+                assert.ok(compactD2.task1.agentL === null && Math.abs(compactD2.file2.agentL - compactD2.headAgentL) <= 1 && Math.abs(compactD2.u0.agentL - compactD2.headAgentL) <= 1, `${at}Compact item Agent column stays locked; task grouping headers omit it: ${JSON.stringify(compactD2)}`);
 
                 // Show tasks Off in live Compact: depth-1 files align directly under goal title, right columns locked.
                 await ev(`document.querySelector('.nl-show-tasks > button').click(); true`);
