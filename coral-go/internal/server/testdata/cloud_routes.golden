@@ -222,7 +222,7 @@ GET /api/needs-you view
 GET /api/operator-asks view
 GET /api/pinned-folders view
 GET /api/proposals view
-GET /api/queues never
+GET /api/queues view
 GET /api/queues/{name} never
 GET /api/relayed-grant-notices never
 GET /api/reminders never

@@ -344,6 +344,8 @@ var routeTable = cat(
 	// guest or a guide is refused by the machine (403 owner_only) before it reads anything; each note is redacted before it leaves (ResourcesHandler.List). The list only: {name}, claim, release, renew, define,
 	// remove, move and kick stay "never".
 	owner(OwnerRefuse, rules(http.MethodGet, TierView, "/api/resources")),
+	// The unified queue summary (#24848): the owner may read counts through the Hub. Detail and mutation routes remain unclassified (never).
+	owner(OwnerRefuse, rules(http.MethodGet, TierView, "/api/queues")),
 	owner(OwnerRefuse, rules(http.MethodPut, TierInteract, "/api/artifacts/{hex64}/comments/lock")),
 	owner(OwnerRefuse, rules(http.MethodDelete, TierInteract, "/api/artifacts/{hex64}/comments/lock")),
 	// Trust one version of an HTML file to run its scripts in the viewer's sealed frame (#14730, design v3, Security): the owner's alone through the Hub (a grantee, guide or viewer is refused by the machine), the read
