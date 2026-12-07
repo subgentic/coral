@@ -27,7 +27,9 @@ async function showCard(node) {
     const list = el('button', 'btn btn-quiet', 'Glossary'); list.type = 'button'; list.onclick = async e => { e.stopPropagation(); closeCard(); await window.showSettingsModal?.('glossary'); (await importOnce('./glossary_settings.js')).openGlossary(ctx, word.id); }; card.append(list);
     const close = el('button', 'btn btn-quiet glossary-close', 'Close'); close.type = 'button'; close.onclick = () => closeCard(true); card.append(close);
     card.onpointerenter = () => clearTimeout(closeTimer); card.onpointerleave = laterClose; card.onfocusin = () => clearTimeout(closeTimer); card.onfocusout = e => { if (!card?.contains(e.relatedTarget)) laterClose(); };
-    card.onkeydown = e => { if (e.key !== 'Tab') return; const buttons = [...card.querySelectorAll('button')]; if ((e.shiftKey && e.target === buttons[0]) || (!e.shiftKey && e.target === buttons.at(-1))) { e.preventDefault(); closeCard(true); } };
+    // Forward Tab resumes the document order after the word. Preventing its
+    // default after restoring the word would cycle through this card forever.
+    card.onkeydown = e => { if (e.key !== 'Tab') return; const buttons = [...card.querySelectorAll('button')]; if (e.shiftKey && e.target === buttons[0]) { e.preventDefault(); closeCard(true); } else if (!e.shiftKey && e.target === buttons.at(-1)) { closeCard(true); } };
     document.body.append(card);
     if (isPhoneLayout()) { card.classList.add('glossary-sheet'); close.focus(); }
     else { const b = node.getBoundingClientRect(), c = card.getBoundingClientRect(); card.style.left = `${Math.max(8, Math.min(b.left, innerWidth - c.width - 8))}px`; card.style.top = `${Math.max(8, Math.min(b.bottom + 8, innerHeight - c.height - 8))}px`; }

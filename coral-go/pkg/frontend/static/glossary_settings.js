@@ -20,7 +20,7 @@ export async function openGlossary(ctx = null, id = null, term = '') {
         if (seq !== sequence) return;
         const choices = projects.map(p => ({ ...glossaryContext(p.project), label: p.project })).filter(p => glossaryAllowed(p.server));
         if (!context || !choices.some(p => p.name === context.board && p.server === context.server)) { const p = choices[0]; context = p ? { board: p.name, server: p.server } : null; }
-        if (!context) { pane.replaceChildren(el('p', '', 'No team glossary is available.')); return; }
+        if (!context) { pane.replaceChildren(el('p', 'glossary-empty', 'No team glossary is available.')); return; }
         selected = id;
         const words = await readGlossary(context.server, context.board, true);
         if (seq !== sequence) return;
