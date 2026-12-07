@@ -112,6 +112,7 @@ type mergesReply struct {
 	Groups []mergesGroup    `json:"releases"`
 	Rows   []mergesRow      `json:"rows"`
 	Capped bool             `json:"capped"`
+	StageCounts []mergesStageCount `json:"stage_counts"`
 }
 
 // sessionOn puts a live agent of a team in dir.

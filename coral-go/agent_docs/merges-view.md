@@ -24,6 +24,25 @@ coral-board merges edit <id> [same options]
 
 Only the Operator, or an Orchestrator, can list, show, create or edit (a queue's view carries other teams' task titles), and an Orchestrator does so only when the Operator asked for a queue: do not create one on your own. The folder must be in a repository a team's agents work in; Coral stores that repository's root. An Orchestrator's queue takes its own team's tasks only (none named means its own); only the Operator adds other teams. Each create or edit is posted to the teams the queue covers, with who did it. `edit` changes what you name and leaves the rest; `--stage waiting=` (an empty word) puts that word back to its default, and `--teams ""` means every team again.
 
+## A stage list of your own
+
+A queue with no list shows three stages: Waiting, Landed (on the queue's branch) and Released (in a `v*` tag). To show your own, give `merges create` or `merges edit` a file with `--stage-list FILE` (YAML or JSON; `--stage-list default` goes back to the three):
+
+```yaml
+stages:
+  - key: approved          # always first: a review round approved these exact bytes
+    word: Ready
+  - key: merged
+    word: Merged
+    reached: { on_branch: main }     # the change is on that branch (or its patch is, after a rebase)
+  - key: tagged
+    word: Tagged
+    reached: { in_tag: "v*" }        # a tag matching the pattern holds it; its name is the stage's value
+    group: true                      # rows group under that tag (in_tag: v* only for now)
+```
+
+Up to 8 stages. A row stands in the last stage whose check says yes; when git cannot answer, the row is Unknown (and says why), never a stage. `GET /api/merges` gives each row `stage` (and `stage_value`, the tag), the queue its `stages`, and `stage_counts` counts the rows per stage; `landed` and `release` stay as they were. A queue stored with a list reads on an older Coral as a plain Waiting, Landed, Released queue. Markers, addresses, steps a move needs and a release branch per release come in later slices: naming one is refused by name.
+
 ## The batch record (for the agent that lands changes)
 
 Git and the review rounds cannot say what order changes go in, which batch a change was tested in, or why one was sent back. The landing agent (DevOps) records that, so the Merges view can show it. A queue holds **batches**: number 1, 2, 3, each with a state (`building`, `testing`, `passed`, `failed`, `landed`), the **tested head** and the CI **run**.
