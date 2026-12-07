@@ -61,8 +61,9 @@ func TestResolveLaunchCLI(t *testing.T) {
 	assert.Equal(t, bin, got, "a configured path that exists is kept")
 
 	t.Setenv("PATH", dir)
-	t.Setenv("HOME", t.TempDir()) // no common install places
-	noSystemCLIs(t)               // nor the system ones (/usr/local/bin)
+	t.Setenv("HOME", t.TempDir())        // no common install places
+	t.Setenv("USERPROFILE", t.TempDir()) // nor Windows' (its home folder is USERPROFILE: task #24972)
+	noSystemCLIs(t)                      // nor the system ones (/usr/local/bin)
 	_, err = resolveLaunchCLI("claude", filepath.Join(dir, "missing-claude"))
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), agent.CLIPathSettingKey("claude"), "a configured path that is missing is refused, naming the setting (#115)")
