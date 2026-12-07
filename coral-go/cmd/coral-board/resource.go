@@ -118,20 +118,22 @@ func resourceName(rest []string, what string) string {
 }
 
 type resEntry struct {
-	ID       int64  `json:"id"`
-	Agent    string `json:"agent"`
-	Task     int    `json:"task"`
-	Note     string `json:"note"`
-	Granted  string `json:"granted_at"`
-	Lease    string `json:"lease_until"`
-	Place    int    `json:"place"`
-	Priority int    `json:"priority"`
-	Member   string `json:"member"`    // a pool's hold: the member it was granted
-	Machine  string `json:"machine"`   // and where that is
-	IdleMin  *int   `json:"idle_min"`  // nothing has run under the claim for this many minutes (#14079)
-	Stage    string `json:"stage"`     // #23727: a run sent to another machine that has not started yet: how far it got
-	StageMin *int   `json:"stage_min"` // and for how many minutes
-	Skipped  string `json:"skipped"`   // task #24441: why this waiter cannot be granted a slot now (away, or nothing it needs is free to it); "" when it can
+	ID       int64                        `json:"id"`
+	Agent    string                       `json:"agent"`
+	Task     int                          `json:"task"`
+	Note     string                       `json:"note"`
+	Granted  string                       `json:"granted_at"`
+	Lease    string                       `json:"lease_until"`
+	Place    int                          `json:"place"`
+	Priority int                          `json:"priority"`
+	Member   string                       `json:"member"`    // a pool's hold: the member it was granted
+	Machine  string                       `json:"machine"`   // and where that is
+	IdleMin  *int                         `json:"idle_min"`  // nothing has run under the claim for this many minutes (#14079)
+	Stage    string                       `json:"stage"`     // #23727: a run sent to another machine that has not started yet: how far it got
+	StageMin *int                         `json:"stage_min"` // and for how many minutes
+	Slot     int                          `json:"slot"`      // task #24837
+	Handouts []resourcequeue.HandoutValue `json:"handouts"`  // what the hold was handed
+	Skipped  string                       `json:"skipped"`   // task #24441: why this waiter cannot be granted a slot now (away, or nothing it needs is free to it); "" when it can
 }
 
 type resView struct {
@@ -142,14 +144,15 @@ type resView struct {
 	MaxLease int      `json:"max_lease_seconds"`
 	Members  []string `json:"members"`
 	// Description and Stats are the resource's how-to and its machine now (#17560).
-	Description string            `json:"description"`
-	Facts       map[string]string `json:"facts"`
-	Weight      int               `json:"weight"`
-	Needs       []string          `json:"needs"`
-	Match       []string          `json:"match"`
-	Stats       *resStats         `json:"stats"`
-	Holders     []resEntry        `json:"holders"`
-	Queue       []resEntry        `json:"queue"`
+	Description string                  `json:"description"`
+	Facts       map[string]string       `json:"facts"`
+	Weight      int                     `json:"weight"`
+	Needs       []string                `json:"needs"`
+	Match       []string                `json:"match"`
+	Handouts    []resourcequeue.Handout `json:"handouts"` // task #24837: what each slot hands its holder
+	Stats       *resStats               `json:"stats"`
+	Holders     []resEntry              `json:"holders"`
+	Queue       []resEntry              `json:"queue"`
 }
 
 type resStats struct {
@@ -187,6 +190,9 @@ func howTo(v resView, maxLines int) {
 			}
 			fmt.Println("  " + plainText(l))
 		}
+	}
+	for _, h := range v.Handouts {
+		fmt.Println("  hands out " + plainText(handoutDefWords(h)))
 	}
 	if v.Stats != nil {
 		fmt.Println("  machine now: " + v.Stats.words())
@@ -269,6 +275,9 @@ func printResource(v resView, me string) {
 			on = " on " + h.Member
 		}
 		fmt.Printf("  holds   #%d %s%s%s%s%s%s\n", h.ID, plainText(h.Agent), plainText(on), taskWords(h), stageWords(h), idleWords(h.IdleMin), leaseWords(h.Lease))
+		if len(h.Handouts) > 0 {
+			fmt.Println("          handed " + plainText(resourcequeue.HandoutWords(h.Handouts)))
+		}
 	}
 	for _, q := range v.Queue {
 		mine := ""
@@ -453,19 +462,21 @@ func resourceClaim(rest []string) {
 		Place   int    `json:"place"`
 		Steer   string `json:"steer"` // a wait on a plain resource while a pool box is free (#24197)
 		Entry   struct {
-			ID         int64  `json:"id"`
-			Member     string `json:"member"`
-			Machine    string `json:"machine"`
-			Where      string `json:"where"`
-			LeaseUntil string `json:"lease_until"`
+			ID         int64                        `json:"id"`
+			Member     string                       `json:"member"`
+			Machine    string                       `json:"machine"`
+			Where      string                       `json:"where"`
+			LeaseUntil string                       `json:"lease_until"`
+			Handouts   []resourcequeue.HandoutValue `json:"handouts"`
 		} `json:"entry"`
 	}
 	_ = json.Unmarshal(data, &res)
 	if res.Granted {
 		fmt.Printf("You hold a slot of %s%s. As an agent, it goes back when THIS command (tool call) ends: claim and run the work in the same command. Release early with: coral-board resource release %s\n", rest[0], onWords(res.Entry.Machine, res.Entry.Member), rest[0])
 		claimHowTo(name)
+		printHandouts(res.Entry.Handouts)
 		if *run {
-			runUnderClaim(name, me, runID, cmdArgs, res.Entry.LeaseUntil, res.Entry.Where, res.Entry.Machine, res.Entry.Member)
+			runUnderClaim(name, me, runID, cmdArgs, res.Entry.LeaseUntil, res.Entry.Where, res.Entry.Machine, res.Entry.Member, res.Entry.Handouts)
 		}
 		return
 	}
@@ -506,8 +517,9 @@ func resourceClaim(rest []string) {
 		if res.Granted {
 			fmt.Printf("Your turn: you hold a slot of %s%s. As an agent, it goes back when THIS command (tool call) ends: claim and run the work in the same command. Release early with: coral-board resource release %s\n", rest[0], onWords(res.Entry.Machine, res.Entry.Member), rest[0])
 			claimHowTo(name)
+			printHandouts(res.Entry.Handouts)
 			if *run {
-				runUnderClaim(name, me, runID, cmdArgs, res.Entry.LeaseUntil, res.Entry.Where, res.Entry.Machine, res.Entry.Member)
+				runUnderClaim(name, me, runID, cmdArgs, res.Entry.LeaseUntil, res.Entry.Where, res.Entry.Machine, res.Entry.Member, res.Entry.Handouts)
 			}
 			return
 		}
@@ -527,8 +539,9 @@ func resourceClaim(rest []string) {
 // runUnderClaim runs the command of `resource claim --run -- <command>` here, after the slot is granted, and ties the slot to the run itself (#18488): it renews the lease while the command runs (a run longer than the
 // lease keeps its slot), stops the command if the slot is lost (kicked, or the lease ran out), and gives the slot back when the command ends, whatever started this process: the shell that launched it ending, a
 // background script or a tool call finishing does not matter, because this process is the one the claim follows. The exit code is the command's own (1 when the slot was lost).
-func runUnderClaim(name, me, runID string, args []string, leaseUntil, where, machine, member string) {
+func runUnderClaim(name, me, runID string, args []string, leaseUntil, where, machine, member string, handed []resourcequeue.HandoutValue) {
 	command := heavyCommand(args)
+	handEnv := resourcequeue.HandoutEnv(handed) // task #24837: the values the slot handed this run, set for its command
 	// A named resource's definition is authoritative even when an old server
 	// reuses a sibling pool member's grant. Never turn that mismatch into a local run.
 	var definition struct {
@@ -625,14 +638,14 @@ func runUnderClaim(name, me, runID string, args []string, leaseUntil, where, mac
 			default: // never blocks the run
 			}
 		}
-		code = heavyRunRemoteOutcome(runCtx, command, 0, machine, remoteStartWithin, stage, nil, boxOf(member, name))
+		code = heavyRunRemoteOutcome(runCtx, handoutExports(handEnv)+command, 0, machine, remoteStartWithin, stage, nil, boxOf(member, name))
 		close(stages)
 		<-sent
 		if code == heavy.ExitStalled {
 			fmt.Printf("%s: the run never started on %s (nothing moved for %s, see above): it was stopped and the slot is given back, so the next run can go there\n", plainText(name), plainText(machine), remoteStartWithin.Round(time.Second))
 		}
 	} else {
-		code = heavyRunLocal(runCtx, command)
+		code = heavyRunLocal(runCtx, command, handEnv)
 	}
 	wasLost := false
 	select {
@@ -703,6 +716,8 @@ func resourceDefine(rest []string) {
 	var facts, needs listFlag
 	fs.Var(&facts, "facts", `what the box can run, name=value (repeat for more): os=linux, go=1.26, cores=16`)
 	fs.Var(&needs, "needs", `on a pool: what a command it claims needs of the box that runs it (repeat): os=linux, go>=1.26, os!=windows`)
+	var handouts listFlag
+	fs.Var(&handouts, "handout", `what a slot hands its holder (repeat): port=range:8450-8489/10 (parts of 10, one per slot), folder=template:/tmp/ts-{slot}, seat=list:a,b,c`)
 	var match listFlag
 	fs.Var(&match, "match", `a shell command that claims it by itself, such as "go test ./..." (repeat for more; the hook, off without one)`)
 	clihelp.ParseFlags(fs, rest[1:], func() string { return resourceUsageText })
@@ -757,6 +772,19 @@ func resourceDefine(rest []string) {
 	}
 	if len(needs) > 0 {
 		body["needs"] = []string(needs)
+	}
+	if len(handouts) > 0 {
+		var hs []resourcequeue.Handout
+		for _, a := range handouts {
+			h, err := parseHandout(a)
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				exitFn(1)
+				return
+			}
+			hs = append(hs, h)
+		}
+		body["handouts"] = hs
 	}
 	if *prelude != "" {
 		body["prelude"] = *prelude
