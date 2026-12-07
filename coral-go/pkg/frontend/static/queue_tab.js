@@ -63,14 +63,15 @@ function statusLines(id) {
 const QUEUES = [{ key: 'resources', label: 'Resources', icon: 'queue' }, { key: 'spread', label: 'Spread across computers', icon: 'device_hub' }, { key: 'merges', label: 'Merges · Experimental', icon: 'queue' }];
 function pickView(key) {
     view = ['spread', 'merges'].includes(key) ? key : 'resources';
-    if (view === 'merges') loadMerges();
+    if (view === 'merges') loadMerges(); else stopMergesClock();
     note({ view: 'queue', ...(view !== 'resources' ? { query: `?view=${view}` } : {}) });
     drawQueueTab();
 }
 let mergesTimer = 0;
-function mergesClock() { // every 30 s while Merges is shown; it stops itself when it is not (a timer left running would also keep the node tests alive)
+function stopMergesClock() { clearInterval(mergesTimer); mergesTimer = 0; }
+function mergesClock() { // Poll only while Merges is shown; hidden browser tabs wait until they are visible again.
     if (mergesTimer) return;
-    mergesTimer = setInterval(() => { if (!active || view !== 'merges') { clearInterval(mergesTimer); mergesTimer = 0; } else if (!document.hidden) merges?.refresh(); }, 30000);
+    mergesTimer = setInterval(() => { if (!active || view !== 'merges') { stopMergesClock(); } else if (!document.hidden) merges?.refresh(); }, 30000);
 }
 function loadMerges() {
     mergesClock();
@@ -164,7 +165,7 @@ export function showQueueTab() {
     const picked = new URLSearchParams(window.location.search).getAll('view');
     view = picked.length === 1 && ['spread', 'merges'].includes(picked[0]) ? picked[0] : 'resources';
     active = true;
-    if (view === 'merges') loadMerges();
+    if (view === 'merges') loadMerges(); else stopMergesClock();
     const host = document.getElementById('queue-view'); if (!host) return;
     if (!body()) { const b = el('div', 'queue-tab-body'); b.id = 'queue-tab-body'; host.append(b); }
     if (!wired) { wired = true; state.stopQueue = leaveQueueTab; AQ.onQueueChanged(() => { if (active) drawQueueTab(); }); document.addEventListener('coral:servers-updated', () => { if (active) drawQueueTab(); });
@@ -175,7 +176,7 @@ export function showQueueTab() {
     drawQueueTab();
 }
 /** Navigation supplies its destination; switching Queue views keeps the watcher alive. */
-export function leaveQueueTab(destination) { if (destination === 'queue') return; active = false; AQ.watchQueue(false); }
+export function leaveQueueTab(destination) { if (destination === 'queue') return; active = false; stopMergesClock(); AQ.watchQueue(false); }
 
 // Read-only approved commits. The Queue chunk and these dependencies load only on demand (#24501).
 async function createMergesView() {
