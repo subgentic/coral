@@ -162,7 +162,18 @@ func (wr *WorkflowRunner) executeShellStep(ctx context.Context, runID int64, ste
 		result.ErrorTail = msg
 		return derr
 	}
-	cmd := exec.CommandContext(stepCtx, shell, "-c", expandedCmd)
+	cmd, cleanup, scrub, cerr := shellCommand(stepCtx, shell, expandedCmd) // Windows: the command as a script file, so sh runs exactly what was checked (#639)
+	if cerr != nil {
+		msg := "coral: " + cerr.Error() + "\n"
+		sf.writeNew("stderr.txt", []byte(msg))
+		sf.writeNew("stdout.txt", nil)
+		code := 1
+		result.ExitCode = &code
+		sf.writeNew("exit_code", []byte("1"))
+		result.ErrorTail = msg
+		return cerr
+	}
+	defer cleanup()
 	cmd.Dir = startDir
 	base := agentenv.Filter(os.Environ())
 	if env2, strict := takeStrictEnv(env); strict { // a team's automation: no inherited secrets, only what a shell needs (#21505)
@@ -216,10 +227,10 @@ func (wr *WorkflowRunner) executeShellStep(ctx context.Context, runID int64, ste
 	result.ExitCode = &exitCode
 	sf.writeNew("exit_code", []byte(strconv.Itoa(exitCode)))
 
-	// Capture output tail for the result
-	result.OutputTail = sf.readTail("stdout.txt", 100)
+	// Capture output tail for the result. Windows: the script file's path (and the account name in it) is "step.sh" (#639).
+	result.OutputTail = scrub(sf.readTail("stdout.txt", 100))
 	if exitCode != 0 {
-		result.ErrorTail = sf.readTail("stderr.txt", 40)
+		result.ErrorTail = scrub(sf.readTail("stderr.txt", 40))
 	}
 
 	// If output_artifact is set, copy stdout to it: inside the step's folder only, never
