@@ -2,6 +2,7 @@ package routes
 
 import (
 	"context"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -65,7 +66,7 @@ func TestURLProbeReadsAtMostEveryFiveMinutesAndNeverFollowsARedirect(t *testing.
 	var hits atomic.Int32
 	srv := probeServer(t, &body, &hits)
 	now := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
-	p := newURLProbe(srv.Client())
+	p := newURLProbe(loopbackDial(srv))
 	p.now = func() time.Time { return now }
 	ctx := context.Background()
 
@@ -119,7 +120,7 @@ func newURLEnv(t *testing.T, holds string) *urlEnv {
 	e.approve(t, "c work", e.c)
 	e.approve(t, "side work", side)
 	e.srv = probeServer(t, &e.body, &e.hits)
-	e.h.urls = newURLProbe(e.srv.Client())
+	e.h.urls = newURLProbe(loopbackDial(e.srv))
 	e.id = e.queue(t, "Shop", e.repo, "mt")
 	list := []board.MergeStage{{Key: "approved"},
 		{Key: "merged", Word: "Merged", Reached: &board.MergeStageReached{OnBranch: "main"}},
@@ -343,4 +344,56 @@ func TestAnAgentCannotOfferAQueueAddressButton(t *testing.T) {
 		_, err := board.ParseAskButton(1, "Approve="+spec, nil)
 		assert.Error(t, err, spec)
 	}
+}
+
+// loopbackDial reaches a test server on loopback: its TLS roots, and nothing blocked (the guard's own tests below keep it on).
+func loopbackDial(srv *httptest.Server) urlDial {
+	return urlDial{tls: srv.Client().Transport.(*http.Transport).TLSClientConfig, blocked: func(net.IP) bool { return false }}
+}
+
+// Security's MUST (#24843): the probe refuses the address it really connects to, after DNS, when it is inside; a name that resolves inside after the
+// Operator approved it (DNS rebinding) is refused at connect time and the service is never called.
+func TestURLProbeRefusesInsideAddressesAtConnectTime(t *testing.T) {
+	var body atomic.Value
+	body.Store("v1.0.0")
+	var hits atomic.Int32
+	srv := probeServer(t, &body, &hits)
+	_, port, err := net.SplitHostPort(strings.TrimPrefix(srv.URL, "https://"))
+	require.NoError(t, err)
+	roots := srv.Client().Transport.(*http.Transport).TLSClientConfig
+	ctx := context.Background()
+	to := func(ip string) func(context.Context, string) ([]net.IPAddr, error) {
+		return func(context.Context, string) ([]net.IPAddr, error) { return []net.IPAddr{{IP: net.ParseIP(ip)}}, nil }
+	}
+
+	// The guard really lets a public answer through: the same fake resolver, nothing blocked, reads the service (example.com is on httptest's certificate).
+	open := newURLProbe(urlDial{tls: roots, lookup: to("127.0.0.1"), blocked: func(net.IP) bool { return false }})
+	a := open.read(ctx, "https://example.com:"+port+"/version")
+	require.NoError(t, a.err)
+	assert.Equal(t, "v1.0.0", a.version)
+	require.EqualValues(t, 1, hits.Load())
+
+	for _, c := range []struct{ name, url, ip string }{
+		{"a name that resolves to loopback", "https://example.com:" + port + "/version", "127.0.0.1"},
+		{"a literal loopback address", "https://127.0.0.1:" + port + "/version", ""},
+		{"the cloud metadata address", "https://example.com:" + port + "/version", "169.254.169.254"},
+		{"IPv6 link-local", "https://example.com:" + port + "/version", "fe80::1"},
+		{"a private address", "https://example.com:" + port + "/version", "10.0.0.5"},
+		{"the unspecified address", "https://example.com:" + port + "/version", "0.0.0.0"},
+		{"IPv6 loopback", "https://example.com:" + port + "/version", "::1"},
+	} {
+		d := urlDial{tls: roots}
+		if c.ip != "" {
+			d.lookup = to(c.ip)
+		}
+		a := newURLProbe(d).read(ctx, c.url)
+		require.Error(t, a.err, c.name)
+		assert.Contains(t, a.err.Error(), "inside this computer or its network", c.name)
+		assert.EqualValues(t, 1, hits.Load(), c.name+": the service was not called")
+	}
+
+	t.Setenv("HTTPS_PROXY", "http://127.0.0.1:1")
+	p := newURLProbe(urlDial{})
+	assert.Nil(t, p.client.Transport.(*http.Transport).Proxy, "no proxy from the environment: the guard checks the address Coral itself dials")
+	assert.NotSame(t, http.DefaultTransport, p.client.Transport, "the probe has its own transport")
 }

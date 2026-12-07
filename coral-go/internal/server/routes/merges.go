@@ -29,7 +29,7 @@ type MergesHandler struct {
 
 // NewMergesHandler is the handler over the board and session stores.
 func NewMergesHandler(bs *board.Store, ss *store.SessionStore) *MergesHandler {
-	return &MergesHandler{bs: bs, ss: ss, wait: 4 * time.Second, urls: newURLProbe(nil)}
+	return &MergesHandler{bs: bs, ss: ss, wait: 4 * time.Second, urls: newURLProbe(urlDial{})}
 }
 
 // MergesMaxRows is the most approved tasks one read returns, newest approval first.
