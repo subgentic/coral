@@ -317,3 +317,29 @@ func TestSplitOptionsKeepsEveryValueOfARepeatedOption(t *testing.T) {
 		t.Errorf("the others are as before: %+v", opts)
 	}
 }
+
+// Task #24932: the line says why a new version went to its task ("kept from version 2"), and a Note from the server (the earlier task is no longer yours) is shown.
+func TestUploadArtifactSaysWhenANewVersionKeptItsFilesTask(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "note.txt")
+	if err := os.WriteFile(file, []byte("hello"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	reply := `{"uri":"coral://artifacts/abc123","task_id":24906,"task_title":"Inbox compact rows","task_kept_from":2}`
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte(reply)) }))
+	defer srv.Close()
+	var out, errOut bytes.Buffer
+	if err := uploadArtifact(srv.URL, file, "note.txt", "text/plain", "s1", strings.Repeat("ab", 16), "", &out, &errOut); err != nil {
+		t.Fatal(err)
+	}
+	if want := "Attached to task #24906 Inbox compact rows (kept from version 2)"; !strings.Contains(errOut.String(), want) {
+		t.Fatalf("want %q in %q", want, errOut.String())
+	}
+	reply = `{"uri":"coral://artifacts/abc123","task_id":24908,"task_title":"Glossary","task_note":"the earlier version's task #24906 is no longer yours"}`
+	errOut.Reset()
+	if err := uploadArtifact(srv.URL, file, "note.txt", "text/plain", "s1", strings.Repeat("ab", 16), "", &out, &errOut); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(errOut.String(), "no longer yours") || strings.Contains(errOut.String(), "kept from") {
+		t.Fatalf("the fallback is said and not called kept: %q", errOut.String())
+	}
+}

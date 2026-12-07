@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -405,15 +406,34 @@ func (h *SessionsHandler) uploadAgentArtifact(w http.ResponseWriter, r *http.Req
 			}
 		}
 	}
-	if taskID == 0 && plan != nil && len(plan.rows) > 0 { // a new version keeps its file's task link, and so its Goal link (#15156, walk 5 L16): an upload that names no task (an agent with none open, or a revision after Request changes) is still the same deliverable
+	keptFrom := 0                          // the version whose task this upload kept (#24932): said in the reply
+	if plan != nil && len(plan.rows) > 0 { // a new version keeps its file's task link, and so its Goal link (#15156, walk 5 L16; #24932): an upload that names no task is still the same deliverable, even when its agent has another task in progress now
 		newest := plan.rows[0]
 		for _, m := range plan.rows {
 			if m.N > newest.N {
 				newest = m
 			}
 		}
-		if rec, ok := readUploadRecord(coralDir, newest.Session, newest.Digest); ok && rec.TaskID > 0 {
-			taskID = rec.TaskID
+		if rec, ok := readUploadRecord(coralDir, newest.Session, newest.Digest); ok {
+			namedTask := strings.TrimSpace(r.Header.Get(taskHeader)) != "" // --task N or --no-task always wins
+			switch {
+			case taskID == 0 && rec.TaskID > 0:
+				taskID, keptFrom = rec.TaskID, newest.N
+			case !namedTask && rec.TaskID > 0 && rec.TaskID != taskID && taskID != taskLinkNone:
+				if h.taskStillMine(r.Context(), rec.TaskID) { // the earlier version's task, whatever its state (pending, in progress, sent back, in review), while it is still the uploader's
+					taskID, keptFrom = rec.TaskID, newest.N
+					if g, gref := h.uploadGoalFor(r.Context(), r, taskID); gref == "" {
+						uploadGoalID = g
+					}
+				} else {
+					linkNote = "the earlier version's task #" + strconv.FormatInt(rec.TaskID, 10) + " is no longer yours, so this version is linked by the usual rule (your task in progress, or none)"
+				}
+			case !namedTask && rec.TaskID > 0 && rec.TaskID == taskID:
+				keptFrom = newest.N
+			}
+			if uploadGoalID == 0 && rec.GoalID > 0 && taskID != taskLinkNone && strings.TrimSpace(r.URL.Query().Get("goal")) == "" {
+				uploadGoalID = rec.GoalID // the goal of the earlier version, when nothing names another
+			}
 		}
 	}
 	meta, fresh, err := storeArtifactFileAs(coralDir, sid, name, mediaType, tmpPath, hexID, size, stamp, taskID, func(ur *agentUploadRecord) {
@@ -589,6 +609,9 @@ func (h *SessionsHandler) uploadAgentArtifact(w http.ResponseWriter, r *http.Req
 	}
 	if taskID > 0 {
 		reply["task_id"] = taskID // the task the upload is linked to (#7739)
+		if keptFrom > 0 {
+			reply["task_kept_from"] = keptFrom // "kept from version N": the new version stayed with its file's task (#24932)
+		}
 		if title := h.linkedTaskTitle(r.Context(), taskID); title != "" {
 			reply["task_title"] = title // so the line the agent reads names where it went (#16139)
 		}
