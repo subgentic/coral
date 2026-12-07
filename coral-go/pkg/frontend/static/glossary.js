@@ -5,13 +5,14 @@ import { markHidden } from './visible_marks.js';
 import { loadStyles } from './lazy_styles.js';
 import { isPhoneLayout } from './phone_layout.js';
 import { importOnce } from './import_once.js';
+import { storeKey, onAccountForgotten } from './local_store.js';
 import { browserLocal } from './safe_storage.js';
 const bindings = new Map(), wordsOf = new WeakMap();
 let card = null, anchor = null, openTimer = null, closeTimer = null, restoringFocus = false;
 const text = value => markHidden(String(value || ''), { strict: true });
 const el = (tag, cls, value) => { const n = document.createElement(tag); n.className = cls; if (value != null) n.textContent = text(value); return n; };
-export const meaningsOn = () => browserLocal.get('coral-glossary-show') !== 'false';
-export function setMeanings(on) { browserLocal.set('coral-glossary-show', String(on)); closeCard(); redrawAll(); }
+export const meaningsOn = () => browserLocal.get(storeKey('coral-glossary-show')) !== 'false';
+export function setMeanings(on) { browserLocal.set(storeKey('coral-glossary-show'), String(on)); closeCard(); redrawAll(); }
 function closeCard(focus = false) { clearTimeout(openTimer); clearTimeout(closeTimer); card?.remove(); card = null; const back = anchor && (wordsOf.get(anchor)?.focusNode || anchor); anchor = null; if (focus && back?.isConnected) { restoringFocus = true; back.focus(); restoringFocus = false; } }
 function laterClose() { clearTimeout(openTimer); clearTimeout(closeTimer); closeTimer = setTimeout(() => closeCard(), 180); }
 async function showCard(node) {
@@ -134,3 +135,5 @@ function selectedWord(row, ctx) {
 }
 
 document.addEventListener('pointerdown', e => { if (!e.target.closest('.glossary-selection')) document.querySelector('.glossary-selection')?.remove(); });
+
+onAccountForgotten(() => { closeCard(); document.querySelector('.glossary-selection')?.remove(); for (const [root,b] of bindings) { b.observer.disconnect(); clearTimeout(b.timer); unwrap(root); root.classList.remove('glossary-item','glossary-opened'); } bindings.clear(); });
