@@ -1,5 +1,83 @@
 # Release Notes
 
+## v2.1.30 — Compact and Normal rows, a rebuilt Analytics, the Merges view, Share menu with Dropbox, one Filters menu
+
+Task numbers in brackets. Built on v2.1.29. A prerelease until the Operator approves it.
+
+### Changes
+
+#### What you will notice first
+
+- **Compact or Normal rows** (#24237, #24396, #24443): a Row size setting in Settings > Appearance; Goals, Artifacts, Inbox, Saved, Knowledge, Tasks, Agents, Docs, Automations, computers, skills and chat lists share the two modes. Goals and Artifacts follow mock v4 in both.
+- **Analytics rebuilt on the approved mock** (#24410, #24395, #24616): one Period, Team, Refresh and Export CSV bar on every tab, a Custom range kept in this browser, info icons that open one shared modal, cards that keep their height from first paint, and a phone layout with one measure select beside the Show switch.
+- **Filters are one outline menu** (#24554): "Name: value" on every list page, with a tick on the choice that is on, counts on the right, and the Inbox Goals State control folded into it.
+- **Share menu** (#24297, #24310, #24429): the preview and the Files row have one Share menu (Share as artifact, Download, Share via Dropbox with Connect Dropbox in the dialog; #24296, #24315).
+- **Merges** (#24502, #24505, #24531, #24581, #24596): a read-only Merges view in Queue (Operator only) shows a merge queue's approved tasks joined to git ancestry and release, with Team and Your requests filters, stage counts and linked goals; `coral-board merges` creates, edits and lists queue definitions for the Operator or an Orchestrator; one board line per batch outcome.
+- **All chats** rows follow the Inbox row style (no field labels, actions on hover); in Normal the agent and team sit at the top right and the time is the last item on the right at every width (#24638); Normal also shows the task and goal an agent is on (#24621).
+
+#### First open and New team
+
+- New team step 1 opens its own Browse window with Recent and Places, the folder icon, a crumb and a Selected block, 680 x 540 at 1280 and a 520 px phone sheet that grows from the foot (#24369, #24402, #24387); the home folder is left out of Recent.
+- A fresh install starts in Auto for Claude and Codex; the Launch row carries the first-launch notice and one click acknowledges it and launches (#24470, #24480, #24500). Codex's row says Auto can use the network.
+- The first team's provider is a radio choice and Launch is the primary button (#24512). The setup steps the Orchestrator runs before its greeting are not shown (#24499); a Codex folder-trust dialog at launch is named in plain words (#24510); a suggestion chip sends its text to the Orchestrator (#24408).
+- The Orchestrator sends the Getting started guide for review under its own goal, and Coral makes no Getting started checklist (#24471); the greeting ends with three tips (#24514).
+- An installed but signed-out provider shows the sign-in panel and no New cards (#24408); a sign-in terminal's "Paste code here" screen no longer raises a "needs your answer" toast; with no working provider the sidebar's New team and More open the provider panel and say why (#24420).
+- Step 1's git answer for an older folder no longer changes the worktree option (#24455); step 3's Launch reason names a missing CLI (#24435).
+
+#### Goals, Inbox and rows
+
+- Goals rows indent a goal's questions, tasks and files under it as Needs you does; the Active filter shows only active goals (#24446, #24522); a goal row drops the repeated Done when line (#24613).
+- Needs you Compact: a goal's count shows on its one line, New has its own column, and item rows show their team (#24519, #24523, #24609). Groups indent rows in place of the vertical bar (#24426).
+- Each Needs you list is read when its change signature on the live feed moves, one look a second after a burst (#24634); a row's own answer button leaves the row at once at 1280 (#24484); a dismissed question leaves before the background reconciliation.
+- On a phone a tap on the Orchestrator row always opens the agent (#24570), and a tap anywhere on a Needs you row opens it, goal and task numbers included (#24619).
+- Page titles are one size and place on Skills, Queue, Analytics and Docs (#24554); the same pill, empty state and control sizes for the same thing (#24555); New sits right after the title text (#24562).
+- Skills and Queue Spread explain themselves behind an (i) after the title (#24527); Queue Spread across computers is its own Queue view (#24413).
+- Allow scripts is one press (#24409); the theme list says what the page follows (#24582).
+
+#### Analytics
+
+- By task and By goal read one page of the range's tasks (#24405); Waste and By agent draw the top 50 with Show more (#24406); Waste reads only the range of each transcript, Spend resolves git roots once, and the spend, call-metrics and Waste answers are cached for a short time (#24407).
+- Codex new input excludes the cached tokens on every Cost view, Codex cache writes are recorded, and agy keeps each row's own model (#24397, #24401); a failed summary read shows dashes and a line, not $0.00 (#24325); Overview sections keep their heights while they load (#24324, #24339).
+- Idle polling is lighter: one summary read per idle tick, a moved total read from the 15 s check, the Hub indicator at 60 s, and Needs you's Live links reused for 15 s (#24605).
+- A session's start and provider are read from the raw and hourly usage tables, not the wide view (cold 7-day read 1.8 s to 0.74 s on the busy seed).
+
+#### Sidebar and chat
+
+- A sleeping row keeps its layout when Wake shows under the mouse (#24436).
+- Chat: Cmd/Ctrl+Shift+Up and Down jump to the messages you typed, skipping replies, tool output and Coral's notices (#24560); the Shortcut list has the new row.
+- The review window has no "Inbox > Needs you > name" line over the title (#24314); the Preview's changed-on-disk note loads when first shown; a phone comment sheet releases its scroll (#24620).
+- A Hub question's image picker shows for supported sources (#24643).
+
+#### Hub, Codex and test runs
+
+- The owner can trust Codex plugin publishers by GitHub source identity; Settings lists Trusted plugin publishers; chat cards and wake summaries name plugin hook reviews without blaming Coral.
+- Test runs (goal #246): a place in line counts only the waiters that could take the slot, a status says why one is skipped, a pool's line and its member's line are one line, a finished `--run` wakes the agent parked on its wait with the exit code, and an agent whose place is gone is told (#24438, #24441, #24452).
+- `verify-release` expects the Mac server tarballs from v2.1.27 (#23940).
+
+#### Folded in from the next batch
+
+- **Analytics Activity** (#24651, #24666, #24703): charts and tables on Inbox vs chat and Messages run the width of the screen, stacked, with paged tables (10 rows at a time) that scroll.
+- **Phone Agents** are cards again, as the approved proposal (#24652); the Compact row's From chip no longer prints over the agent name (#24722); the phone toast follows the agent header's size (#24660).
+- **Artifact viewer**: the menu sits right of Share (#24683); the Mac app's Zoom In, Zoom Out and Actual Size zoom an open HTML preview, not the window (#24686).
+- **Merges**: the view keeps its scroll and says Merges in the sidebar (#24656); a batch can be planned for a release and the view groups its changes under "vX.Y.Z planned" until a tag holds them; landed changes stop flipping to Unknown when a refresh runs out of time (#24671).
+- **Windows**: the tray's first launch stays signed in after a sign-in link (#24664); the profile folder is compared as a folder, and a CLI path example shows for every provider (#24693, #24709, #24704); a Settings CLI path is easier to correct (#24694).
+- **Telemetry**: no tmux prerequisite event on the pty backend (#24657); `invalid_request` is split into specific failure codes (#24662).
+- **Test runs**: a pool run's whole process group ends with it (#24667); installing the new wrapper on epoch and mini follows (#24729).
+
+### Test and gate fixes in this release
+
+- Rows 4 and the Analytics mock outdated many browser suites; they now run in Compact or read the new structure (#24504, #24544).
+- The full browser gate had been red on main since the Rows and Analytics landings; it is fixed in tasks #24695, #24696, #24697, #24698, #24726, #24728 and #24732.
+- Gate flakes found and fixed in the release's own gate rounds: the tray test, text size, table sizing, routes, the first-run CLI check, modals, a11y, restart, inbox ask/ignore, select label shift, the Setup check's re-check after a saved CLI path, and two Go timing tests (tasks #24735, #24736, #24738, #24739, #24745, #24749, #24755, #24762, #24771, #24788, #24797, #24799, #24819, #24821, #24822, #24850, #24851, #24870, #24871, #24888, #24912).
+- Developer note: start bytes against v2.1.29 are app.js -404 gz and start CSS +364 gz; the fixes in this release added app.js +13 gz (#24810, the ready-rows latch) and +17 gz (#24851) on the way, with the Operator's standing OK.
+- Census fixes: the notice census (the merge announce goes through the typed notice), the shell census (publisher trust and Dropbox calls), the identity inputs census, the Hub trust key list, and the static file budgets.
+- The testguard harness lint allows the opt-in Analytics latency script (#24599, #24645); a literal U+200E in `team_folder_choice.js` is an escape.
+- The v2.1.29 release's two Linux digests are pinned for `coral machine launch`.
+
+### Known issues
+
+- Share to Google is still experimental and off by default.
+
 ## v2.1.29 — File colours by type, Collapse all, one-click first team, and Hub SSH install for Macs and Windows
 
 Task numbers in brackets. Built on v2.1.26, and includes everything planned for v2.1.27 and v2.1.28. The v2.1.28 tag has no release: its Mac server package step failed, so this release replaces it. A prerelease until the Operator promotes it.
