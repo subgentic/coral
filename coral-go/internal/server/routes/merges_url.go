@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/subgentic/coral/internal/safego"
 	"io"
 	"log/slog"
 	"net"
@@ -138,6 +139,7 @@ func (p *urlProbe) read(ctx context.Context, u string) urlRead {
 		ch := make(chan struct{})
 		e.inflight = ch
 		go func() {
+			defer safego.Recover("merges url probe")
 			r := p.fetch(u)
 			p.mu.Lock()
 			e.last, e.has, e.inflight = r, true, nil
