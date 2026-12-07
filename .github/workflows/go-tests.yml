@@ -68,8 +68,9 @@ jobs:
           mkdir -p "$TMPDIR"
           root=$(go list -m)
           all=(); while IFS= read -r p; do all+=("${p#"$root"/}"); done < <(go list ${TAGS:+-tags "$TAGS"} ./...)
+          has() { local n=$1 x; shift; for x in "$@"; do [ "$x" = "$n" ] && return 0; done; return 1; } # membership without a pipe: printf | grep -q under pipefail dies of SIGPIPE when grep exits at the first match (task #24998)
           for need in "$ROUTES_PKG" "$TUNNEL_PKG" internal/background internal/machinelaunch internal/board cmd/coral internal/server internal/store internal/secrets internal/ptymanager internal/startup; do
-            printf '%s\n' "${all[@]}" | grep -qxF "$need" || { echo "::error::package $need no longer exists: update go-tests.yml"; exit 1; }
+            has "$need" "${all[@]}" || { echo "::error::package $need no longer exists: update go-tests.yml"; exit 1; }
           done
           pkgs=()
           rest_index=0

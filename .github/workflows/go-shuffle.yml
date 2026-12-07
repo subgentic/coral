@@ -82,8 +82,9 @@ jobs:
           { echo "### go shuffle ($SHARD): seed \`$seed\`"; echo; echo "Reproduce: \`go test -shuffle=$seed -count=3 <package>\`"; } >> "$GITHUB_STEP_SUMMARY"
           root=$(go list -m)
           all=(); while IFS= read -r p; do all+=("${p#"$root"/}"); done < <(go list ${TAGS:+-tags "$TAGS"} ./...)
+          has() { local n=$1 x; shift; for x in "$@"; do [ "$x" = "$n" ] && return 0; done; return 1; } # membership without a pipe: printf | grep -q under pipefail dies of SIGPIPE when grep exits at the first match (task #24998)
           for need in "$ROUTES_PKG" "$TUNNEL_PKG"; do
-            printf '%s\n' "${all[@]}" | grep -qxF "$need" || { echo "::error::package $need no longer exists: update go-shuffle.yml"; exit 1; }
+            has "$need" "${all[@]}" || { echo "::error::package $need no longer exists: update go-shuffle.yml"; exit 1; }
           done
           pkgs=()
           for p in "${all[@]}"; do

@@ -104,8 +104,9 @@ jobs:
           mkdir -p "$TMPDIR"
           root=$(go list -m)
           all=(); while IFS= read -r p; do all+=("${p#"$root"/}"); done < <(go list ./...)
+          has() { local n=$1 x; shift; for x in "$@"; do [ "$x" = "$n" ] && return 0; done; return 1; } # membership without a pipe: printf | grep -q under pipefail dies of SIGPIPE when grep exits at the first match (task #24998)
           for a in $ALONE_PKGS; do
-            printf '%s\n' "${all[@]}" | grep -qxF "$a" || { echo "::error::package $a no longer exists: update go-race.yml"; exit 1; }
+            has "$a" "${all[@]}" || { echo "::error::package $a no longer exists: update go-race.yml"; exit 1; }
           done
           case "$SHARD" in routes) mine=internal/server/routes ;; board) mine=internal/board ;; store) mine=internal/store ;; *) mine= ;; esac
           pkgs=()
