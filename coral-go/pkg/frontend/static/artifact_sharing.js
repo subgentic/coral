@@ -18,10 +18,10 @@ export function artifactSharing(d, { preview = false, footer = false } = {}) {
     if (preview || footer) button.setAttribute('data-menu-layer', '');
     if (footer) {
         menu.classList.add('artifact-detail-share-menu');
-        button.classList.remove('btn-icon'); button.textContent = 'Share';
         menu.insertAdjacentHTML('beforeend', '<button type="button" class="menu-item" data-share="copy" role="menuitem">Copy link</button><hr class="menu-sep" role="separator"><button type="button" class="menu-item" data-share="download" role="menuitem">Download</button>');
     }
     const dropbox = wrap.querySelector('[data-share="dropbox"]'), finder = wrap.querySelector('[data-share="finder"]'), google = wrap.querySelector('[data-share="google"]');
+    if (footer) dropbox.textContent = 'Share to Dropbox…';
     let generation = 0, current = null;
     button.addEventListener('click', async e => { e.stopPropagation(); (await importOnce('./menu_button.js')).toggleMenu(button); });
     menu.addEventListener('click', async () => { (await importOnce('./menu_button.js')).closeMenus({ restoreFocus: footer }); });
@@ -52,8 +52,10 @@ export function artifactSharing(d, { preview = false, footer = false } = {}) {
                 const capability = r.ok ? await r.json() : null;
                 if (!valid() || !capability?.local_operator) return;
                 current = { ...opts, hex, filename: opts.filename || '' };
-                finder.hidden = !capability.finder; draw();
-                const offers = [importOnce('./dropbox_connected.js').then(m => m.dropboxConnected()).then(on => { if (valid()) { dropbox.hidden = !on; draw(); } }).catch(() => {})];
+                finder.hidden = !capability.finder;
+                if (footer) dropbox.hidden = false; // Like the file preview: the existing dialog offers Connect Dropbox when needed.
+                draw();
+                const offers = footer ? [] : [importOnce('./dropbox_connected.js').then(m => m.dropboxConnected()).then(on => { if (valid()) { dropbox.hidden = !on; draw(); } }).catch(() => {})];
                 if (/^text\/markdown/.test(String(opts.mediaType || '')) || /\.md$/i.test(String(opts.filename || ''))) offers.push(importOnce('./gdoc_share.js').then(m => m.gdocOffered()).then(on => { if (valid()) { google.hidden = !on; draw(); } }).catch(() => {}));
                 await Promise.all(offers);
             } catch { /* refusal or offline: no action is offered */ }

@@ -26,6 +26,9 @@ const WORLD = `(() => {
             return json({ artifacts: rows.slice(0, limit), limit, offset: 0, has_more: rows.length > limit, truncated: false, total: rows.length, all: A.length,
                 teams: [{ board_id: 'alpha', team: 'alpha', all: 20 }, { board_id: 'beta', team: 'beta', all: 20 }] });
         }
+        if (p === '/api/dropbox/status') return json({ connected: window.__db });
+        if (p.startsWith('/api/dropbox/share/')) return json({ connected: window.__db, name: 'alpha-report.md', size: 2000, version: 1, shares: [], secret: false });
+        if (p.endsWith('/reveal')) return json({ local_operator: true, finder: true });
         if (p === '/api/system/artifact-store/kept') return json({ kept: [] });
         let r = /^\\/api\\/artifacts\\/([0-9a-f]{64})$/.exec(p);
         if (r && m === 'GET') return Promise.resolve(new Response('the text of ' + r[1].replace(/^0+/, ''), { status: 200, headers: { 'content-type': 'text/plain' } }));
@@ -40,21 +43,31 @@ const WORLD = `(() => {
  const {coralReady}=require('./helpers/wait').bind(ev);
  const shot=async n=>{const d=process.env.CORAL_SCREENSHOT_DIR;if(!d)return;require('node:fs').mkdirSync(d,{recursive:true});require('node:fs').writeFileSync(`${d}/${n}.png`,Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));};
  const foot=`document.querySelector('.inbox-detail-pane .detail-foot')`;
- const share=`[...${foot}.querySelectorAll('button')].find(b=>b.textContent.trim()==='Share')`;
+ const share=`${foot}.querySelector('button[aria-label="Share"]')`;
  const states=[];
  try {
   await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
-  for(const width of [1280,390]){
+  for(const width of [1280,390]) for(const connected of [false,true]){
    await Emulation.setDeviceMetricsOverride({width,height:844,deviceScaleFactor:1,mobile:width===390});
    await Page.navigate({url:BASE+'/'});await Page.loadEventFired();await install();await coralReady();
-   await ev(`localStorage.removeItem('coral.inbox.tab');localStorage.removeItem('coral-team-artifacts-filters:@inbox');${WORLD}`);
+   await ev(`localStorage.removeItem('coral.inbox.tab');localStorage.removeItem('coral-team-artifacts-filters:@inbox');${WORLD};window.__db=${connected};true`);
    await ev(`window.switchNavTab('hub-inbox');true`);
    await ev(`import((window.__coralStatic||'/static/')+'inbox_sidebar.js').then(m=>m.openInboxGroup('artifacts')).then(()=>true)`);
    await waitFor(`document.querySelectorAll('#group-table-view .ia-table .ir-name').length>=2`,'artifact rows',10000);
    await ev(`document.querySelectorAll('#group-table-view .ia-table .ir-name')[1].click();true`);
    await waitFor(`!!${foot} && !document.querySelector('.inbox-detail-pane').hidden`,'artifact footer',8000);
-   await shot('artifact-footer-'+width);
-   states.push(await ev(`[...${foot}.querySelectorAll('.btn')].map(b=>b.textContent.trim())`));
+   await waitFor(`!!${share}`,'Share button');
+   assert.ok(await ev(`!!${share}.querySelector('svg')`),'footer uses the existing share icon');
+   await waitFor(`!document.querySelector('#artifact-detail-share-menu [data-share=dropbox]').hidden`,'Dropbox offered connected or not');
+   assert.equal(await ev(`document.querySelector('#artifact-detail-share-menu [data-share=dropbox]').textContent`),'Share to Dropbox…');
+   await shot('artifact-footer-'+width+'-'+(connected?'connected':'not-connected'));
+   await ev(`${share}.click();true`);await waitFor(`${share}.getAttribute('aria-expanded')==='true'`,'Dropbox Share menu');
+   await shot('artifact-footer-menu-'+width+'-'+(connected?'connected':'not-connected'));
+   await ev(`document.querySelector('#artifact-detail-share-menu [data-share=dropbox]').click();true`);
+   await waitFor(connected?`!!document.querySelector('#dropbox-share-dialog[open] .dropbox-share-choices')`:`/Connect Dropbox/.test(document.querySelector('#dropbox-share-dialog[open]')?.textContent||'')`,'existing Dropbox dialog for account state');
+   await shot('artifact-footer-dropbox-'+width+'-'+(connected?'connected':'not-connected'));
+   await ev(`new Promise(resolve=>{const d=document.querySelector('#dropbox-share-dialog');d.addEventListener('close',()=>resolve(true),{once:true});d.close();})`);
+   states.push(await ev(`[...${foot}.querySelectorAll('.btn')].map(b=>b.getAttribute('aria-label')||b.textContent.trim())`));
   }
   for(const labels of states){assert.ok(labels.includes('Share'),'Share replaces Download: '+JSON.stringify(labels));assert.ok(!labels.includes('Download'),'no direct Download');assert.equal(labels.at(-1),'Open','Open stays primary at the same end');}
   assert.equal(await ev(`${share}.getAttribute('aria-haspopup')`),'menu');
