@@ -8,11 +8,17 @@ A **resource** is a shared thing with a number of **slots**, such as `mac-heavy`
 
 `coral-board queues list [--type resources|deploys|spend] [--json]` and `coral-board queues show <name> [--type ...] [--json]` read the resources, the merge queues (Deploys) and the spend budgets (Spend) in one shape: name, type, description, teams, who may move an item, limits, stages, how many items stand in each stage, and for `show` the items. It changes nothing: each type keeps its own commands (`resource ...`, `merges ...`). `GET /api/queues` and `GET /api/queues/{name}` are the same read; they never go through Coral Hub. A deploys queue's folder is shown to the Operator at this computer only.
 
-## Spend budgets (read and notice only)
+## Spend budgets
 
-A spend queue holds budgets of model tokens (or US dollars) per day, week or month, for everything, one team, or one agent of one team, and shows how much of each is used now. Token use is read from what Coral already records: input plus output tokens, the same count as the Tokens per commit page. An agent program that reports no usage (Gemini today) is listed as not counted, never as zero. A dollar budget counts only the cost an agent program reports.
+A spend queue holds budgets of model tokens (or US dollars) per day, week or month, for everything, one team, one agent of one team, or one goal of one team (`{"goal": 12, "team": "Web app"}`: the goal's work, as the Cost page's By goal counts it), and shows how much of each is used now. Token use is read from what Coral already records: input plus output tokens, the same count as the Tokens per commit page. An agent program that reports no usage (Gemini today) is listed as not counted, never as zero. A dollar budget counts only the cost an agent program reports.
 
-When a budget passes its `told` share (80% unless the definition says otherwise), each team the budget covers gets one notice on its board, addressed to its Orchestrators, once per budget and period. Nothing else happens yet: no work is held, no model is switched, nobody is asked. A budget is counted at most a minute late, so one long turn can pass it.
+What happens as a budget fills is its stages, each at a share of the budget:
+
+- `told` (`tell_orchestrator`, 80% unless the definition says otherwise): each team the budget covers gets one notice on its board, addressed to its Orchestrators, once per budget and period.
+- `waiting` (`hold_new_work`): new work waits. `coral-board task claim` answers "this budget is used up, your place is kept" for an agent in the budget's scope, naming the task that waits; an Orchestrator's wake or launch of such an agent is refused with the same words. A goal's budget passes over the goal's tasks: the agent is offered its next other task. Nothing is taken away and a turn that is running is never cut off. The Operator's own wake or launch is never refused. A queue that names `teams` holds only agents of those teams.
+- `asked` (`ask_operator`): one question in the Operator's Needs you, once per budget and period, with the answers the stage's `offer` names: `{"add": 500000}` (add that much for this period) and `"wait"` (let it wait). The Spend view shows the same question with the same buttons.
+
+An Orchestrator's queue with a `waiting` stage waits for the Operator's approval in Needs you: until it is approved it tells, and holds and asks nothing; Deny keeps its notices and takes its `waiting` and `asked` stages out. The Operator's own queue is approved by being made. No model is switched yet (`slowed`, `cheaper_model`, comes later). A budget is counted at most a minute late, so one long turn can pass it.
 
 `coral-board queues show "<name>"` prints each budget with its use and what is next. `GET /api/spend-queues` and `GET /api/spend-queues/{name}` are the same read with the agents waiting for a provider's limit (not a Coral budget) and the records. `PUT /api/spend-queues/{name}` makes or replaces a queue from its definition (the Operator; an Orchestrator only with budgets for its own team), and `DELETE` removes it. An unknown field is refused by name:
 
@@ -22,7 +28,9 @@ When a budget passes its `told` share (80% unless the definition says otherwise)
    {"name": "Everything", "scope": "all", "per": "day", "amount": 8000000, "unit": "tokens"},
    {"name": "Web app team", "scope": {"team": "Web app"}, "per": "day", "amount": 3000000},
    {"name": "QA Engineer", "scope": {"agent": "QA Engineer", "team": "Web app"}, "per": "week", "amount": 1000000}]},
- "stages": [{"key": "running"}, {"key": "told", "at": 80, "do": "tell_orchestrator"}],
+ "stages": [{"key": "running"}, {"key": "told", "at": 80, "do": "tell_orchestrator"},
+            {"key": "waiting", "at": 100, "do": "hold_new_work"},
+            {"key": "asked", "at": 100, "do": "ask_operator", "offer": [{"add": 500000}, "wait"]}],
  "done": {"reset": "period"}}
 ```
 

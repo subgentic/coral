@@ -1,9 +1,9 @@
-/* Spend queues in the Queues tab (task #24844, spec #24830 section 4 and its Spend mock, slice 9): each budget as a meter (how much of it is used, in this period), then the agents whose work is held, the
- * rules, the records and the definition. This slice reads and tells the Orchestrators; it never holds, switches or asks, so the view shows no Needs you banner and no Waiting rows of its own: the only held
- * work it lists is an agent waiting for its model provider's limit, which is not a Coral budget. Everything is built with the DOM and textContent: names and descriptions are written by people and agents. */
+/* Spend queues in the Queues tab (tasks #24844 and #24845, spec #24830 section 4 and its Spend mock, slices 9 and 10): each budget as a meter (how much of it is used, in this period), the Operator's open
+ * question about a used-up budget with its answers (Needs you), then the agents whose work is held (Waiting: a budget is used up; Provider limit: not a Coral budget), the rules, the records and the
+ * definition. It never switches models (slice 12). Everything is built with the DOM and textContent: names and descriptions are written by people and agents. */
 import { markHidden } from './visible_marks.js';
 import { importOnce } from './import_once.js';
-import { isCloud } from './server_base.js';
+import { isCloud, serverFetch } from './server_base.js';
 import { pollEvery } from './overload.js';
 const V = await importOnce('./analytics_viz.js');
 const DT = await importOnce('./data_table.js');
@@ -24,7 +24,7 @@ export function spendFigure(v, unit, whole = false) {
     return String(Math.round(n));
 }
 const unitWord = u => (u === 'usd' ? '' : ' tokens');
-const scopeWord = m => (m.scope_kind === 'agent' ? 'agent' : m.scope_kind === 'team' ? 'team' : 'all teams');
+const scopeWord = m => (m.scope_kind === 'agent' ? 'agent' : m.scope_kind === 'team' ? 'team' : m.scope_kind === 'goal' ? `goal #${m.scope?.goal}` : 'all teams');
 const tone = (share, at) => (share >= 100 ? 'full' : at > 0 && share >= at ? 'hot' : 'ok');
 
 /** The sidebar's rows for the Spend section: each queue, how many budgets, and how many agents wait for a provider's limit. */
@@ -44,10 +44,16 @@ function meter(m, tellAt) {
     bar.setAttribute('aria-label', `${words(m.name)}: ${share}% used`);
     const fill = el('i', `queue-spend-fill queue-spend-${tone(share, tellAt)}`); fill.style.width = `${Math.min(share, 100)}%`; bar.append(fill);
     const foot = el('div', 'queue-spend-meter-f');
-    const used = el('span'); used.append(el('b', null, spendFigure(m.used, m.unit) + unitWord(m.unit)), ` of ${spendFigure(m.amount, m.unit, true)} · ${share}%`);
+    const used = el('span'); used.append(el('b', null, spendFigure(m.used, m.unit) + unitWord(m.unit)), ` of ${spendFigure((Number(m.amount) || 0) + (Number(m.added) || 0), m.unit, true)} · ${share}%`);
+    if (m.added > 0) used.append(` · ${spendFigure(m.added, m.unit, true)} added ${m.period?.word || ''}`.trimEnd());
+    const NEXT = { told: 'tell the Orchestrators', waiting: 'new work waits', asked: 'you are asked' };
     let what = 'no rule: the meter only';
-    if (m.stage === 'told') what = `now: the Orchestrators were told${(m.told || []).length ? ` (${(m.told || []).map(words).join(', ')})` : ''}`;
-    else if (m.next) what = `next: tell the Orchestrators at ${m.next.at}%`;
+    if (m.stage === 'waiting' || m.stage === 'asked') what = `now: new work waits${m.stage === 'asked' ? ' · you were asked' : ''}`;
+    else if (m.stage === 'told') what = `now: the Orchestrators were told${(m.told || []).length ? ` (${(m.told || []).map(words).join(', ')})` : ''}`;
+    if (m.next && m.stage !== 'waiting' && m.stage !== 'asked') {
+        const next = `${NEXT[m.next.key] || words(m.next.key)} at ${m.next.at}%${m.pending && (m.next.key === 'waiting' || m.next.key === 'asked') ? ', once you approve it' : ''}`;
+        what = m.stage === 'told' ? `${what} · next: ${next}` : `next: ${next}`;
+    }
     foot.append(used, el('span', 'queue-spend-next', what));
     box.append(head, bar, foot);
     return box;
@@ -61,12 +67,12 @@ function heldTable(rows) {
     const columns = [
         { key: 'who', label: 'Who', tone: 'primary', width: 'content', cell: r => { const f = document.createDocumentFragment(); f.append(el('span', null, words(r.who))); if (r.team) f.append(el('span', 'queue-spend-team', words(r.team))); return f; } }, // the team under the name at 1280 and beside it in the phone's folded row, as the mock; the name opens nothing, so it is text, not a button
         { key: 'what', label: 'What is held', width: 'grow', cell: r => (r.reset_at ? `Waiting for its model provider's limit to reset at ${clock(r.reset_at)}` : words(r.what)) },
-        { key: 'state', label: 'State', width: 'content', cell: () => DT.tag('Provider limit') },
-        { key: 'budget', label: 'Budget', width: 'content', cell: () => 'not a Coral budget' },
+        { key: 'state', label: 'State', width: 'content', cell: r => DT.tag(r.state === 'waiting' ? 'Waiting' : 'Provider limit') },
+        { key: 'budget', label: 'Budget', width: 'content', cell: r => (r.state === 'waiting' ? [words(r.budget), r.word].filter(Boolean).join(' · ') : 'not a Coral budget') },
         { key: 'since', label: 'Since', width: 'content', nowrap: true, cell: r => since(r.since) },
     ];
     const box = el('div', 'queue-spend-held');
-    box.append(DT.dataTable({ label: 'Held and slowed', columns, rows, rowKey: r => `${r.team || ''}|${r.who}`, keepOrder: true, fold: 'labeled', foldAt: 36, sortBar: false, bare: true, keepColumns: true, state: heldState }).el);
+    box.append(DT.dataTable({ label: 'Held and slowed', columns, rows, rowKey: r => `${r.state}|${r.budget || ''}|${r.team || ''}|${r.who}`, keepOrder: true, fold: 'labeled', foldAt: 36, sortBar: false, bare: true, keepColumns: true, state: heldState }).el);
     return box;
 }
 
@@ -75,14 +81,43 @@ function rulesList(q) {
     for (const s of q.stages || []) {
         if (s.key === 'running') ul.append(el('li', null, 'Running: under every threshold, nothing changes.'));
         else if (s.key === 'told') ul.append(el('li', null, `At ${s.at}%: the Orchestrators of each team the budget covers are told on their board, once per budget and period.`));
+        else if (s.key === 'waiting') ul.append(el('li', null, `At ${s.at}%: new work waits. An agent in the budget's scope is refused its next task (a goal's budget passes over the goal's tasks), and an Orchestrator's wake or launch of it is refused; it keeps its place.`));
+        else if (s.key === 'asked') ul.append(el('li', null, `At ${s.at}%: you are asked in Needs you, once per budget and period: ${(s.offer || ['wait']).map(o => (o === 'wait' ? 'let it wait' : `add ${spendFigure(o.add, '', true)}`)).join(', or ')}.`));
     }
+    if (q.pending) ul.append(el('li', null, 'This queue waits for your approval in Needs you: until then it tells, and holds and asks nothing.'));
     ul.append(el('li', 'queue-spend-sub', 'A budget never stops a turn that is running, kills an agent or takes a task away. It is counted at most a minute late, so one long turn can pass it. Each budget is empty again at the start of its next period.'));
     return ul;
 }
 
 function recordsTable(recs) {
     if (!recs || !recs.length) return el('p', 'queue-tab-note', 'Nothing has happened yet: a notice is recorded here when a budget passes its share.');
-    return V.plainTable(['When', 'Budget', 'What'], recs.map(r => [r.at ? new Date(r.at).toLocaleString() : '', words(r.budget), r.kind === 'told' ? `Told ${words(r.board)} at ${spendFigure(r.amount, 'tokens')}` : words(r.kind)]), { label: 'Records' });
+    return V.plainTable(['When', 'Budget', 'What'], recs.map(r => [r.at ? new Date(r.at).toLocaleString() : '', words(r.budget), recordWords(r)]), { label: 'Records' });
+}
+
+function recordWords(r) {
+    if (r.kind === 'told') return `Told ${words(r.board)} at ${spendFigure(r.amount, 'tokens')}`;
+    if (r.kind === 'held') return `${words(r.what)} (${words(r.board)}) waits${r.amount > 0 ? `: task #${Math.round(r.amount)}` : ''}`;
+    if (r.kind === 'asked') return `You were asked on ${words(r.board)}`;
+    if (r.kind === 'added') return `${spendFigure(r.amount, 'tokens', true)} added by ${words(r.what || 'the Operator')}`;
+    return words(r.kind);
+}
+
+/** The Operator's open question about a used-up budget, as the mock's Needs you bar: what waits, when it starts again, and the answers the definition offers. A click answers the same question as in Needs you. */
+function askBar(q, m, answer) {
+    const bar = el('section', 'queue-spend-ask'); bar.setAttribute('aria-label', `Needs you: ${words(m.name)}`);
+    const held = (q.held || []).find(h => h.state === 'waiting' && h.budget === m.name && h.task_id);
+    const next = held ? `Its next task, ${held.what.replace(/^Task /, '')}, is waiting. ` : 'New work in its scope waits. ';
+    const again = m.per === 'week' ? 'on Monday' : m.per === 'month' ? 'on the 1st' : 'at midnight';
+    const text = el('div', 'queue-spend-ask-text');
+    text.append(el('b', null, `Needs you: ${words(m.name)} reached its budget ${/^today$/.test(m.period?.word || '') ? 'for today' : words(m.period?.word || '')}`), el('span', null, `${next}The budget starts again ${again}.`));
+    const acts = el('div', 'queue-spend-ask-actions');
+    (m.ask.buttons || []).forEach((b, i) => {
+        const btn = el('button', i === 0 ? 'btn btn-primary btn-small' : 'btn btn-small', words(b.label)); btn.type = 'button';
+        btn.addEventListener('click', () => answer(m.ask, b, btn));
+        acts.append(btn);
+    });
+    bar.append(text, acts);
+    return bar;
 }
 
 function definitionDoc(q) {
@@ -114,6 +149,16 @@ export function createSpendView() {
         } catch { error = 'The budgets could not be read.'; bump(); }
     }
     function tick() { if (!isShown()) return; readList(); if (oneName) readOne(oneName); } // pollEvery skips a hidden tab and waits out an overloaded server
+    let answerError = '';
+    /** Answer the budget's question from the view: the same claim of the same button as in Needs you (only the person at this computer may), then read again. */
+    async function answer(ask, b, btn) {
+        btn.disabled = true; answerError = '';
+        try {
+            const r = await serverFetch('local', `/api/board/${encodeURIComponent(ask.board)}/asks/${encodeURIComponent(ask.message_id)}/buttons/${encodeURIComponent(b.id)}/claim`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+            if (!r.ok) { let d = null; try { d = await r.json(); } catch { /* no body */ } answerError = (d && (d.message || d.error)) || 'The answer was not taken.'; }
+        } catch { answerError = 'The answer was not taken.'; }
+        readList(); if (oneName) await readOne(oneName); bump();
+    }
     return {
         start(onChange, shown) { changed = onChange; isShown = shown; readList(); if (!timer) timer = pollEvery(tick, 30000); },
         /** Leaving Queues stops the 30 s reads; coming back reads at once and starts them again. */
@@ -130,6 +175,9 @@ export function createSpendView() {
             if (!q) { const p = el('p', 'queue-tab-note', isCloud() ? 'Open Queues on the computer whose agents spend the tokens.' : 'Reading the budgets…'); p.setAttribute('role', 'status'); host.append(p); return; }
             const tellAt = (q.stages || []).find(s => s.key === 'told')?.at || 0;
             const meters = el('div', 'queue-spend-meters'); for (const m of q.meters || []) meters.append(meter(m, tellAt)); host.append(meters);
+            if (q.pending) { const p = el('p', 'queue-spend-pending', 'This queue waits for your approval in Needs you: until then it tells the Orchestrators, and holds and asks nothing.'); p.setAttribute('role', 'note'); host.append(p); }
+            for (const m of q.meters || []) if (m.ask && (m.ask.buttons || []).length) host.append(askBar(q, m, answer));
+            if (answerError) { const p = el('p', 'queue-tab-note', answerError); p.setAttribute('role', 'alert'); host.append(p); }
             const strip = el('div', 'tabs queue-res-tabs queue-spend-tabs'); strip.setAttribute('role', 'tablist'); strip.setAttribute('aria-label', `${words(name)}: views`);
             const pick = key => { if (key === tab) return; tab = key; bump(); queueMicrotask(() => document.getElementById(`queue-spend-tab-${key}`)?.focus({ preventScroll: true })); };
             for (const [key, label] of TABS) {
@@ -145,7 +193,7 @@ export function createSpendView() {
             if (tab === 'held') {
                 const held = q.held || [];
                 if (held.length) panel.append(heldTable(held));
-                else panel.append(el('p', 'queue-tab-note', 'Nothing is held or slowed. In this Coral a budget tells the Orchestrators; it does not hold work yet.'));
+                else panel.append(el('p', 'queue-tab-note', (q.stages || []).some(s => s.key === 'waiting') ? 'Nothing is held or slowed.' : 'Nothing is held or slowed. This queue tells the Orchestrators; it holds no work.'));
                 const nc = q.not_counted || [];
                 if (nc.length) panel.append(el('p', 'queue-spend-foot', `Not counted: ${nc.map(a => words(a.who)).join(', ')} (${nc.length === 1 ? 'its agent program reports' : 'their agent programs report'} no usage to Coral).`));
             } else if (tab === 'rules') panel.append(rulesList(q));

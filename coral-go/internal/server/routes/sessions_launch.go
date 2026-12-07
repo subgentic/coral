@@ -147,6 +147,13 @@ func (h *SessionsHandler) Launch(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if agentCaller(r) && h.spendHeld != nil && body.BoardName != "" && (body.BoardServer == "" || body.BoardServer == "local") && body.AgentType != at.Terminal {
+		if words := h.spendHeld(r.Context(), body.BoardName, body.DisplayName); words != "" { // an Orchestrator's launch into a budget that is used up (task #24845); the Operator's is never refused
+			attempt.Finish(tracking.OutcomeFailure, tracking.FailBoardRefused, 0, 1)
+			writeError(w, http.StatusConflict, "budget_used_up", words)
+			return
+		}
+	}
 	if h.refuseAgentLaunchWhileAccessOff(w, r, body.BoardName, body.BoardServer, boardCreated) {
 		attempt.Finish(tracking.OutcomeFailure, tracking.FailTeamAccessOff, 0, 1)
 		return

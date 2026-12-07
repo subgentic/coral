@@ -38,6 +38,14 @@ func (h *BoardHandler) ClaimTask(w http.ResponseWriter, r *http.Request) {
 		errBadRequest(w, "subscriber_id required")
 		return
 	}
+	if h.spendClaim != nil { // a spend budget that is used up holds new work (task #24845): the claim is refused, or passes over a held goal's tasks
+		next, refusal := h.spendClaim(r.Context(), project, body.SubscriberID, body.TaskID)
+		if refusal != nil {
+			writeJSON(w, http.StatusConflict, map[string]any{"error": refusal.Words, "code": "budget_used_up", "queue": refusal.Queue, "budget": refusal.Budget})
+			return
+		}
+		body.TaskID = next
+	}
 	task, err := h.bs.ClaimTask(r.Context(), project, body.SubscriberID, body.TaskID)
 	if err != nil {
 		var held *board.SlotHeldError
@@ -347,3 +355,15 @@ func taskOutcomeForTracking(task *board.Task, requested string) string {
 	}
 	return tracking.OutcomeSuccess
 }
+
+// SpendClaimFunc is hold_new_work at a claim (task #24845): the task the claim takes, or the refusal.
+type SpendClaimFunc func(ctx context.Context, project, agent string, requested int64) (int64, *SpendRefusal)
+
+// SetSpendClaim sets the spend queues' check of a claim (nil: no budget holds anything).
+func (h *BoardHandler) SetSpendClaim(f SpendClaimFunc) { h.spendClaim = f }
+
+// SpendButtonFunc runs a claimed spend button (task #24845).
+type SpendButtonFunc func(w http.ResponseWriter, r *http.Request, project string, askID int64, b board.AskButton, out map[string]any)
+
+// SetSpendButtons sets the spend queues' runner of their questions' buttons.
+func (h *BoardHandler) SetSpendButtons(f SpendButtonFunc) { h.spendButtons = f }

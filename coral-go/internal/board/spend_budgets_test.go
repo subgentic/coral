@@ -110,8 +110,7 @@ func TestASpendQueueRefusesWhatItCannotDoAndSaysWhy(t *testing.T) {
 		{`{"name":"Q","budgets":[{"name":"A","scope":{},"amount":1}]}`, `scope is "all"`},
 		{`{"name":"Q","budgets":[{"name":"A","scope":"all","amount":1},{"name":"A","scope":"all","amount":2}]}`, "two budgets are named A"},
 		{`{"name":"Q","budgets":[{"name":"A","scope":"all","amount":1}],"stages":[{"key":"slowed","at":90,"do":"cheaper_model"}]}`, "comes in a later Coral"},
-		{`{"name":"Q","budgets":[{"name":"A","scope":"all","amount":1}],"stages":[{"key":"waiting","at":100}]}`, "hold_new_work"},
-		{`{"name":"Q","budgets":[{"name":"A","scope":"all","amount":1}],"stages":[{"key":"asked","at":100}]}`, "ask_operator"},
+		{`{"name":"Q","budgets":[{"name":"A","scope":"all","amount":1}],"stages":[{"key":"waiting","at":100,"do":"ask_operator"}]}`, "waiting does hold_new_work"}, // slice 10 (task #24845) does waiting and asked
 		{`{"name":"Q","budgets":[{"name":"A","scope":"all","amount":1}],"stages":[{"key":"told"}]}`, "1 to 100"},
 		{`{"name":"Q","budgets":[{"name":"A","scope":"all","amount":1}],"stages":[{"key":"told","at":80,"do":"cheaper_model"}]}`, "told does tell_orchestrator"},
 		{`{"name":"Q","budgets":[{"name":"A","scope":"all","amount":1}],"stages":[{"key":"told","at":80},{"key":"running"}]}`, "in the order"},
@@ -123,6 +122,10 @@ func TestASpendQueueRefusesWhatItCannotDoAndSaysWhy(t *testing.T) {
 		if err == nil || !errors.Is(err, ErrSpendInvalid) || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: want a refusal saying %q, got %v", c.doc, c.want, err)
 		}
+	}
+	var bad SpendQueue
+	if err := json.Unmarshal([]byte(`{"name":"Q","budgets":[{"name":"A","scope":"all","amount":1}],"stages":[{"key":"asked","at":100,"offer":["maybe"]}]}`), &bad); err == nil || !strings.Contains(err.Error(), `an offer is {add: AMOUNT} or "wait"`) {
+		t.Errorf("an offer other than add or wait is refused as it is read: %v", err)
 	}
 	var sc SpendScope
 	if err := json.Unmarshal([]byte(`{"team":"web","colour":"red"}`), &sc); err == nil || !strings.Contains(err.Error(), "colour") {

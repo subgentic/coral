@@ -28,6 +28,41 @@ func (s *Server) registerSpendQueues(r chi.Router) *routes.SpendQueuesHandler {
 			return s.limitWaits.Open()
 		},
 		Taken: s.queueNameTaken,
+		// A goal's budget (task #24845) counts what the Cost page's By goal counts: each request once, in the work window of the task it belongs to.
+		GoalUsage: func(ctx context.Context, since string) (map[string]routes.GoalSpend, error) {
+			from, err := time.Parse(time.RFC3339, since)
+			if err != nil {
+				return nil, err
+			}
+			until := time.Now().UTC()
+			windows, err := s.boardStore.UsageWindows(ctx, from, until)
+			if err != nil {
+				return nil, err
+			}
+			gw := make([]store.GoalUsageWindow, 0, len(windows))
+			for _, v := range windows {
+				gw = append(gw, store.GoalUsageWindow{TaskID: v.TaskID, Session: v.Session, Board: v.Board, Key: v.GoalKey, Label: v.GoalLabel, Claimed: v.Claimed, Ended: v.Ended})
+			}
+			buckets, err := ts.GoalUsageSeries(ctx, store.TimeSeriesQuery{Since: since, Until: until.Format("2006-01-02T15:04:05.000Z"), Interval: "1d", GroupBy: "goal", GrossInput: true}, gw)
+			if err != nil {
+				return nil, err
+			}
+			out := map[string]routes.GoalSpend{}
+			for _, b := range buckets {
+				for _, sr := range b.Series {
+					g := out[sr.Key]
+					g.Tokens += float64(sr.InputTokens + sr.OutputTokens)
+					g.CostUSD += sr.CostUSD
+					out[sr.Key] = g
+				}
+			}
+			return out, nil
+		},
+		Notify: func(project string) {
+			if s.boardHandler != nil {
+				s.boardHandler.NotifyProject(project)
+			}
+		},
 	}
 	r.Get("/api/spend-queues", h.List)
 	r.Get("/api/spend-queues/{name}", h.Show)

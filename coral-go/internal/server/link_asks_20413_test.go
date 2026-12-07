@@ -215,6 +215,7 @@ func TestOnlyTheKnownRoutesAnswerOrCloseAnAsk(t *testing.T) {
 		"routes/team_automations.go":       "closes an automation approval ask and runs the Approve and Deny buttons: reached only from the claim route above",
 		"routes/cross_team.go":             "the cross-team relay: not a Hub link route (never in the tunnel table)",
 		"routes/merges_url.go":             "closes a Deploys address approval ask and runs its Approve and Deny buttons (task #24843): from the claim route above, which refuses them through Coral Hub, and from a merge queue's create and edit (never tunneled)",
+		"routes/spend_holds.go":            "closes a spend queue's questions (ask_operator, the approval of an Orchestrator's hold) and runs their buttons: reached only from the claim route above, refused through Coral Hub, and from the queue's own PUT and DELETE (never tunneled)",
 	}
 	calls := []string{".RecordReply(", ".CloseAsk(", ".ClaimAskButton(", ".ReopenAsk("}
 	var found []string

@@ -3,6 +3,9 @@ package board
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,15 +17,17 @@ import (
 // Spend queues (queues spec section 4, slice 9, task #24844): a budget of model tokens (or US dollars) per day, week or month, for everything, one team or one agent, and what Coral does as it fills.
 // None exists until someone makes one; with none, nothing is told, held, switched or asked (spec section 7). Two tables, nothing else:
 //   - spend_budgets holds each queue's definition, one document per queue.
-//   - spend_records holds what happened: in this slice only "told", the one notice to the Orchestrators per budget and period (tell_orchestrator), so it is never sent twice.
+//   - spend_records holds what happened: "told", the one notice to the Orchestrators per budget and period (tell_orchestrator), so it is never sent twice; "held", an agent whose new work waits
+//     (hold_new_work, slice 10); "asked", the one question to the Operator per budget and period (ask_operator); "added", an amount the Operator added for one period.
 //
 // Token use is read from the token store, never copied here. Who may make or change a queue is the handler's rule.
 
-// SpendScope is who a budget counts: everything, one team, or one agent of one team.
+// SpendScope is who a budget counts: everything, one team, one agent of one team, or one goal of one team (slice 10, open question 4: the per-ask cap).
 type SpendScope struct {
 	All   bool   `json:"-"`
 	Team  string `json:"team,omitempty"`
 	Agent string `json:"agent,omitempty"`
+	Goal  int64  `json:"goal,omitempty"`
 }
 
 // MarshalJSON writes "all" for everything, else {team} or {agent, team}.
@@ -43,7 +48,7 @@ func (s *SpendScope) UnmarshalJSON(b []byte) error {
 			return err
 		}
 		if strings.TrimSpace(w) != "all" {
-			return invalidSpend(`a scope is "all", {team: NAME} or {agent: NAME, team: NAME}`)
+			return invalidSpend(`a scope is "all", {team: NAME}, {agent: NAME, team: NAME} or {goal: ID, team: NAME}`)
 		}
 		*s = SpendScope{All: true}
 		return nil
@@ -59,13 +64,15 @@ func (s *SpendScope) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-// Kind is all, team or agent.
+// Kind is all, team, agent or goal.
 func (s SpendScope) Kind() string {
 	switch {
 	case s.All:
 		return "all"
 	case s.Agent != "":
 		return "agent"
+	case s.Goal > 0:
+		return "goal"
 	}
 	return "team"
 }
@@ -79,11 +86,49 @@ type SpendBudget struct {
 	Unit   string     `json:"unit"`   // tokens | usd
 }
 
-// SpendStage is one threshold: at this share of the budget used, do this.
+// SpendStage is one threshold: at this share of the budget used, do this. Offer is ask_operator's answers (the asked stage only).
 type SpendStage struct {
-	Key string `json:"key"`
-	At  int    `json:"at,omitempty"`
-	Do  string `json:"do,omitempty"`
+	Key   string       `json:"key"`
+	At    int          `json:"at,omitempty"`
+	Do    string       `json:"do,omitempty"`
+	Offer []SpendOffer `json:"offer,omitempty"`
+}
+
+// SpendOffer is one answer of the Operator's question: add an amount for this period ({add: N}), or let the work wait ("wait").
+type SpendOffer struct {
+	Add  float64
+	Wait bool
+}
+
+// MarshalJSON writes "wait" or {"add": N}.
+func (o SpendOffer) MarshalJSON() ([]byte, error) {
+	if o.Wait {
+		return []byte(`"wait"`), nil
+	}
+	return json.Marshal(map[string]float64{"add": o.Add})
+}
+
+// UnmarshalJSON reads "wait" or {add: N}; anything else is refused.
+func (o *SpendOffer) UnmarshalJSON(b []byte) error {
+	b = bytes.TrimSpace(b)
+	if len(b) > 0 && b[0] == '"' {
+		var w string
+		if err := json.Unmarshal(b, &w); err != nil || strings.TrimSpace(w) != "wait" {
+			return invalidSpend(`an offer is {add: AMOUNT} or "wait"`)
+		}
+		*o = SpendOffer{Wait: true}
+		return nil
+	}
+	var p struct {
+		Add float64 `json:"add"`
+	}
+	dec := json.NewDecoder(bytes.NewReader(b))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&p); err != nil {
+		return invalidSpend(`an offer is {add: AMOUNT} or "wait"`)
+	}
+	*o = SpendOffer{Add: p.Add}
+	return nil
 }
 
 // SpendQueue is one spend queue: its definition and when it was made.
@@ -97,15 +142,19 @@ type SpendQueue struct {
 	Budgets     []SpendBudget     `json:"budgets"`
 	Stages      []SpendStage      `json:"stages"`
 	Reset       string            `json:"reset"` // period: a budget is empty again at the start of its next period
-	CreatedBy   string            `json:"created_by"`
-	CreatedAt   string            `json:"created_at"`
-	UpdatedAt   string            `json:"updated_at"`
+	// Pending: an Orchestrator's queue that holds new work waits for the Operator's approval in Needs you (open question 5); until then it tells and asks, and holds nothing.
+	Pending   bool   `json:"pending"`
+	CreatedBy string `json:"created_by"`
+	rawDef    string // the stored definition, for a compare-and-swap
+	CreatedAt string `json:"created_at"`
+	UpdatedAt string `json:"updated_at"`
 }
 
-// The stage keys, in order (spec section 4). This slice does running and told; the others come with later slices and are refused until then, so no definition promises what Coral does not do.
+// The stage keys, in order (spec section 4). Slice 10 adds waiting and asked; slowed comes with a later slice and is refused until then, so no definition promises what Coral does not do.
 var (
 	SpendStageKeys = []string{"running", "told", "slowed", "waiting", "asked"}
-	spendLater     = map[string]string{"slowed": "cheaper_model", "waiting": "hold_new_work", "asked": "ask_operator"}
+	spendLater     = map[string]string{"slowed": "cheaper_model"}
+	spendDo        = map[string]string{"told": "tell_orchestrator", "waiting": "hold_new_work", "asked": "ask_operator"}
 	spendPeriods   = []string{"day", "week", "month"}
 	spendUnits     = []string{"tokens", "usd"}
 )
@@ -197,8 +246,17 @@ func (q SpendQueue) clean() (SpendQueue, error) {
 			s.Team, s.Agent = "", ""
 		case s.Agent != "" && s.Team == "":
 			return q, invalidSpend(b.Name + ": an agent's budget names its team too: {agent: NAME, team: NAME}")
+		case s.Goal < 0:
+			return q, invalidSpend(b.Name + ": a goal is named by its number")
+		case s.Goal > 0 && s.Team == "":
+			return q, invalidSpend(b.Name + ": a goal's budget names its team too: {goal: ID, team: NAME}")
+		case s.Goal > 0 && s.Agent != "":
+			return q, invalidSpend(b.Name + ": a scope is one agent or one goal, not both")
 		case s.Team == "":
-			return q, invalidSpend(b.Name + `: scope is "all", {team: NAME} or {agent: NAME, team: NAME}`)
+			return q, invalidSpend(b.Name + `: scope is "all", {team: NAME}, {agent: NAME, team: NAME} or {goal: ID, team: NAME}`)
+		}
+		if s.All {
+			s.Goal = 0
 		}
 		if !ValidLabel(s.Team, 120) || !ValidLabel(s.Agent, 120) {
 			return q, invalidSpend(b.Name + ": the scope's names must be plain")
@@ -222,7 +280,7 @@ func (q SpendQueue) clean() (SpendQueue, error) {
 			return q, invalidSpend("stage " + st.Key + " is not one of " + strings.Join(SpendStageKeys, ", "))
 		}
 		if do, later := spendLater[st.Key]; later {
-			return q, invalidSpend("the stage " + st.Key + " (" + do + ") comes in a later Coral; this one tells the Orchestrators (told, tell_orchestrator)")
+			return q, invalidSpend("the stage " + st.Key + " (" + do + ") comes in a later Coral; this one tells the Orchestrators (told), holds new work (waiting) and asks you (asked)")
 		}
 		if keys[st.Key] || at < last {
 			return q, invalidSpend("the stages go in the order " + strings.Join(SpendStageKeys, ", ") + ", each once")
@@ -233,15 +291,39 @@ func (q SpendQueue) clean() (SpendQueue, error) {
 			if st.At != 0 || st.Do != "" {
 				return q, invalidSpend("running is the stage under every threshold: it has no at and no do")
 			}
-		case "told":
+		default:
+			want := spendDo[st.Key]
 			if st.Do == "" {
-				st.Do = "tell_orchestrator"
+				st.Do = want
 			}
-			if st.Do != "tell_orchestrator" {
-				return q, invalidSpend("told does tell_orchestrator")
+			if st.Do != want {
+				return q, invalidSpend(st.Key + " does " + want)
 			}
 			if st.At < 1 || st.At > 100 {
-				return q, invalidSpend("told needs at: the share of the budget used, 1 to 100")
+				return q, invalidSpend(st.Key + " needs at: the share of the budget used, 1 to 100")
+			}
+			if st.Key != "asked" && len(st.Offer) > 0 {
+				return q, invalidSpend("only asked has an offer")
+			}
+		}
+		if st.Key == "asked" {
+			if len(st.Offer) == 0 {
+				st.Offer = []SpendOffer{{Wait: true}}
+			}
+			if len(st.Offer) > 3 {
+				return q, invalidSpend("asked offers at most 3 answers")
+			}
+			waits := 0
+			for _, o := range st.Offer {
+				switch {
+				case o.Wait:
+					waits++
+				case !(o.Add > 0) || o.Add > 1e15:
+					return q, invalidSpend("an offer's add is an amount above 0")
+				}
+			}
+			if waits > 1 {
+				return q, invalidSpend(`"wait" is offered once`)
 			}
 		}
 	}
@@ -266,13 +348,34 @@ func plainListSpend(what string, in []string, max int) ([]string, error) {
 }
 
 // TellAt is the told stage's share, 0 when the queue tells no one.
-func (q SpendQueue) TellAt() int {
-	for _, s := range q.Stages {
-		if s.Key == "told" {
-			return s.At
-		}
+func (q SpendQueue) TellAt() int { return q.StageAt("told") }
+
+// StageAt is the share at which the stage starts, 0 when the queue has no such stage.
+func (q SpendQueue) StageAt(key string) int {
+	if st := q.Stage(key); st != nil {
+		return st.At
 	}
 	return 0
+}
+
+// Stage is the queue's stage with that key, or nil.
+func (q SpendQueue) Stage(key string) *SpendStage {
+	for i := range q.Stages {
+		if q.Stages[i].Key == key {
+			return &q.Stages[i]
+		}
+	}
+	return nil
+}
+
+// Holds says whether the queue holds new work at some share (hold_new_work): the stage that waits for the Operator's approval when an Orchestrator makes it.
+func (q SpendQueue) Holds() bool { return q.Stage("waiting") != nil }
+
+// DefinitionHash names one exact definition, so an approval is never applied to a queue that changed since the question was filed.
+func (q SpendQueue) DefinitionHash() string {
+	def, _ := json.Marshal(spendDoc{q.Description, q.Teams, q.Movers, q.Words, q.Budgets, q.Stages, q.Reset, q.Pending})
+	sum := sha256.Sum256(def)
+	return hex.EncodeToString(sum[:8])
 }
 
 func (s *Store) initSpendQueues(ctx context.Context) error {
@@ -286,7 +389,14 @@ func (s *Store) initSpendQueues(ctx context.Context) error {
 		board TEXT NOT NULL DEFAULT '', amount REAL NOT NULL DEFAULT 0, what TEXT NOT NULL DEFAULT '', at TEXT NOT NULL)`); err != nil {
 		return err
 	}
-	_, err := s.db.ExecContext(ctx, `CREATE UNIQUE INDEX IF NOT EXISTS idx_spend_records_told ON spend_records(queue, budget, period, board) WHERE kind = 'told'`)
+	if _, err := s.db.ExecContext(ctx, `CREATE UNIQUE INDEX IF NOT EXISTS idx_spend_records_told ON spend_records(queue, budget, period, board) WHERE kind = 'told'`); err != nil {
+		return err
+	}
+	// Once per budget and period: the Operator's question (asked; what is its message id, set after it is posted), and each agent held (what names it).
+	if _, err := s.db.ExecContext(ctx, `CREATE UNIQUE INDEX IF NOT EXISTS idx_spend_records_asked ON spend_records(queue, budget, period) WHERE kind = 'asked'`); err != nil {
+		return err
+	}
+	_, err := s.db.ExecContext(ctx, `CREATE UNIQUE INDEX IF NOT EXISTS idx_spend_records_held ON spend_records(queue, budget, period, what) WHERE kind = 'held'`)
 	return err
 }
 
@@ -299,6 +409,7 @@ type spendDoc struct {
 	Budgets     []SpendBudget     `json:"budgets"`
 	Stages      []SpendStage      `json:"stages"`
 	Reset       string            `json:"reset"`
+	Pending     bool              `json:"pending,omitempty"`
 }
 
 // PutSpendQueue makes the queue named q.Name, or replaces its definition when one exists; created says which. The caller has checked who may.
@@ -306,7 +417,7 @@ func (s *Store) PutSpendQueue(ctx context.Context, q SpendQueue) (out *SpendQueu
 	if q, err = q.clean(); err != nil {
 		return nil, false, err
 	}
-	def, err := json.Marshal(spendDoc{q.Description, q.Teams, q.Movers, q.Words, q.Budgets, q.Stages, q.Reset})
+	def, err := json.Marshal(spendDoc{q.Description, q.Teams, q.Movers, q.Words, q.Budgets, q.Stages, q.Reset, q.Pending})
 	if err != nil {
 		return nil, false, err
 	}
@@ -373,10 +484,11 @@ func (s *Store) spendQueues(ctx context.Context, where string, args ...any) ([]S
 			return nil, err
 		}
 		var d spendDoc
+		q.rawDef = def
 		if err := json.Unmarshal([]byte(def), &d); err != nil {
 			continue // a definition this build cannot read is left out, never a failed list
 		}
-		q.Description, q.Teams, q.Movers, q.Words, q.Budgets, q.Stages, q.Reset = d.Description, d.Teams, d.Movers, d.Words, d.Budgets, d.Stages, d.Reset
+		q.Description, q.Teams, q.Movers, q.Words, q.Budgets, q.Stages, q.Reset, q.Pending = d.Description, d.Teams, d.Movers, d.Words, d.Budgets, d.Stages, d.Reset, d.Pending
 		if q.Teams == nil {
 			q.Teams = []string{}
 		}
@@ -396,7 +508,7 @@ type SpendRecord struct {
 	ID     int64   `json:"id"`
 	Queue  string  `json:"queue"`
 	Budget string  `json:"budget"`
-	Kind   string  `json:"kind"` // told
+	Kind   string  `json:"kind"` // told | held | asked | added
 	Period string  `json:"period"`
 	Board  string  `json:"board,omitempty"`
 	Amount float64 `json:"amount,omitempty"`
@@ -440,4 +552,102 @@ func (s *Store) SpendRecords(ctx context.Context, queue string, limit int) ([]Sp
 		out = append(out, r)
 	}
 	return out, rows.Err()
+}
+
+// RecordSpendHeld marks that the agent's new work waits on the budget in this period (what is the agent's name, board its team, amount the task it would have claimed, 0 when none); false when it
+// already was. The first refusal of the period is kept: the view says since when the agent waits.
+func (s *Store) RecordSpendHeld(ctx context.Context, queue, budget, period, team, agent string, taskID int64) (bool, error) {
+	res, err := s.db.ExecContext(ctx, `INSERT OR IGNORE INTO spend_records (queue, budget, kind, period, board, amount, what, at) VALUES (?,?,'held',?,?,?,?,?)`,
+		queue, budget, period, team, float64(taskID), agent, time.Now().UTC().Format(time.RFC3339))
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n > 0, nil
+}
+
+// RecordSpendAsked marks that the Operator is asked about the budget in this period, on board; the record's id is what the question's buttons carry. id is 0 when it already was asked.
+func (s *Store) RecordSpendAsked(ctx context.Context, queue, budget, period, board string, used float64) (int64, error) {
+	res, err := s.db.ExecContext(ctx, `INSERT OR IGNORE INTO spend_records (queue, budget, kind, period, board, amount, what, at) VALUES (?,?,'asked',?,?,?,'',?)`,
+		queue, budget, period, board, used, time.Now().UTC().Format(time.RFC3339))
+	if err != nil {
+		return 0, err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return 0, nil
+	}
+	return res.LastInsertId()
+}
+
+// SetSpendAskMessage keeps the question's message id on its asked record (what), so the view can offer the same buttons.
+func (s *Store) SetSpendAskMessage(ctx context.Context, recordID, messageID int64) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE spend_records SET what = ? WHERE id = ? AND kind = 'asked'`, strconv.FormatInt(messageID, 10), recordID)
+	return err
+}
+
+// ForgetSpendAsked takes an asked mark back (its question could not be posted), so the next look asks again.
+func (s *Store) ForgetSpendAsked(ctx context.Context, recordID int64) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM spend_records WHERE id = ? AND kind = 'asked'`, recordID)
+	return err
+}
+
+// SpendRecord is the record with that id, or (nil, nil).
+func (s *Store) SpendRecord(ctx context.Context, id int64) (*SpendRecord, error) {
+	var r SpendRecord
+	err := s.db.QueryRowContext(ctx, `SELECT id, queue, budget, kind, period, board, amount, what, at FROM spend_records WHERE id = ?`, id).
+		Scan(&r.ID, &r.Queue, &r.Budget, &r.Kind, &r.Period, &r.Board, &r.Amount, &r.What, &r.At)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &r, nil
+}
+
+// RecordSpendAdded records an amount the Operator added to the budget for one period (who: the Operator).
+func (s *Store) RecordSpendAdded(ctx context.Context, queue, budget, period string, amount float64, who string) error {
+	_, err := s.db.ExecContext(ctx, `INSERT INTO spend_records (queue, budget, kind, period, board, amount, what, at) VALUES (?,?,'added',?,'',?,?,?)`,
+		queue, budget, period, amount, who, time.Now().UTC().Format(time.RFC3339))
+	return err
+}
+
+// SpendAdded is every amount added to the budget for the period.
+func (s *Store) SpendAdded(ctx context.Context, queue, budget, period string) (float64, error) {
+	var v sql.NullFloat64
+	err := s.db.QueryRowContext(ctx, `SELECT SUM(amount) FROM spend_records WHERE kind = 'added' AND queue = ? AND budget = ? AND period = ?`, queue, budget, period).Scan(&v)
+	return v.Float64, err
+}
+
+// DecideSpendQueue applies the Operator's answer to a queue waiting for approval, when its definition is still the one the question named (hash): approve keeps every stage and holds from now on; deny
+// takes the waiting and asked stages out, so the queue tells and nothing more. ok is false when the queue is gone, not waiting, or changed.
+func (s *Store) DecideSpendQueue(ctx context.Context, name, hash string, approve bool) (out *SpendQueue, ok bool, err error) {
+	cur, err := s.GetSpendQueue(ctx, name)
+	if err != nil || cur == nil || !cur.Pending || cur.DefinitionHash() != hash {
+		return cur, false, err
+	}
+	q := *cur
+	q.Pending = false
+	if !approve {
+		kept := q.Stages[:0:0]
+		for _, st := range q.Stages {
+			if st.Key != "waiting" && st.Key != "asked" {
+				kept = append(kept, st)
+			}
+		}
+		q.Stages = kept
+	}
+	def, err := json.Marshal(spendDoc{q.Description, q.Teams, q.Movers, q.Words, q.Budgets, q.Stages, q.Reset, q.Pending})
+	if err != nil {
+		return nil, false, err
+	}
+	res, err := s.db.ExecContext(ctx, `UPDATE spend_budgets SET definition = ?, updated_at = ? WHERE id = ? AND definition = ?`, string(def), time.Now().UTC().Format(time.RFC3339), cur.ID, cur.rawDef)
+	if err != nil {
+		return nil, false, err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return cur, false, nil // changed between the read and the write
+	}
+	out, err = s.GetSpendQueue(ctx, name)
+	return out, err == nil && out != nil, err
 }

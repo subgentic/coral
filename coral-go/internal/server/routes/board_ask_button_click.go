@@ -75,7 +75,7 @@ func (h *BoardHandler) ClaimAskButton(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "board_paused", "the board is paused")
 		return
 	}
-	if (board.IsCheckAction(b.Action) || board.IsAutomationAction(b.Action) || board.IsStageOKAction(b.Action) || board.IsQueueURLAction(b.Action)) && checkButtonsRefused(w, r) {
+	if (board.IsCheckAction(b.Action) || board.IsAutomationAction(b.Action) || board.IsStageOKAction(b.Action) || board.IsQueueURLAction(b.Action) || board.IsSpendAction(b.Action)) && checkButtonsRefused(w, r) {
 		return
 	}
 	switch b.Action {
@@ -123,6 +123,15 @@ func (h *BoardHandler) ClaimAskButton(w http.ResponseWriter, r *http.Request) {
 	}
 	if board.IsQueueURLAction(claimed.Action) { // an address a Deploys stage reads: run here, against the address the question was filed for (task #24843)
 		h.runQueueURLButton(w, r, project, askID, claimed, out)
+		return
+	}
+	if board.IsSpendAction(claimed.Action) { // a spend queue's question (task #24845): add to a budget, let it wait, or approve an Orchestrator's hold; run here
+		if h.spendButtons == nil {
+			_, _ = h.bs.ReleaseAskButton(ctx, project, askID, claimed.ID)
+			errInternalServer(w, "the spend queues are not running")
+			return
+		}
+		h.spendButtons(w, r, project, askID, claimed, out)
 		return
 	}
 	h.recordAskActivity(r, board.ActAnswer, project, askID, claimed.Label) // the option the Operator chose (text an agent wrote: cleaned, redacted and cut)

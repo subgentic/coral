@@ -89,6 +89,12 @@
 .queue-spend-team { display: block; color: var(--text-secondary); font-size: var(--fs-base); font-weight: var(--fw-regular); }
 .queue-spend-foot { color: var(--text-secondary); font-size: var(--fs-base); margin: 12px 0 0; }
 .queue-spend-rules { margin: 8px 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 6px; }
+/* The Operator's open question about a used-up budget (task #24845), the mock's Needs you bar: what waits and when it starts again, then the answers. */
+.queue-spend-ask { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; background: rgba(var(--warning-rgb), 0.18); color: var(--text-primary); border-radius: var(--radius-lg); padding: 10px 14px; margin: 10px 0; font-size: var(--fs-md); }
+.queue-spend-ask-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.queue-spend-ask-text span { font-size: var(--fs-base); opacity: 0.8; }
+.queue-spend-ask-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.queue-spend-pending { color: var(--text-secondary); font-size: var(--fs-base); margin: 4px 0 10px; }
 .queue-spend-def { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 10px 12px; overflow-x: auto; font-size: var(--fs-sm); white-space: pre; }
 @media (max-width: 767px) {
     .queue-spend-meters { grid-template-columns: minmax(0, 1fr); }

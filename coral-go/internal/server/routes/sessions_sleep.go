@@ -129,6 +129,10 @@ func (h *SessionsHandler) Wake(w http.ResponseWriter, r *http.Request) {
 			continue // archived agents stay asleep on team wake; they wake only one at a time
 		}
 
+		if words := h.spendHeldWords(r, &ls); words != "" { // its budget is used up (task #24845): an agent's team wake leaves it asleep and says why
+			failed = append(failed, map[string]string{"name": wakeFailureName(ls), "session_id": ls.SessionID, "error": words})
+			continue
+		}
 		// Relaunch the session
 		if err := h.wakeExistingSession(ctx, &ls); err != nil {
 			log.Printf("Failed to wake session %s — keeping asleep: %v", ls.SessionID[:8], err)
@@ -353,6 +357,10 @@ func (h *SessionsHandler) WakeSession(w http.ResponseWriter, r *http.Request) {
 	sess = h.startable(ctx, sess) // an ended agent is Archived: Start brings it back (#19696)
 	if sess.IsSleeping != 1 {
 		writeJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": "Session is not sleeping"})
+		return
+	}
+	if words := h.spendHeldWords(r, sess); words != "" { // an Orchestrator's wake of an agent whose budget is used up (task #24845); the Operator's own wake is never refused
+		writeJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": words, "code": "budget_used_up"})
 		return
 	}
 
