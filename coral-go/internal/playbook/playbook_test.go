@@ -1,6 +1,7 @@
 package playbook
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,11 +15,8 @@ const incident = `name: incident
 intake:   { source: pagerduty, match: { severity: [sev1, sev2] } }
 team:
   template: coding-team
-  models:   { orchestrator: large }
   reuse:    wake-if-asleep
   brief: "Incident {{id}}: {{title}}. Restore service first. {{link}}"
-tasks:
-  create: { by: [orchestrator] }
 close_out:
   team: sleep
 `
@@ -31,7 +29,7 @@ func TestParseTheProposalsExampleAndNoteWhatIsNotUsedYet(t *testing.T) {
 	assert.Equal(t, []string{"sev1", "sev2"}, p.Intake.Match["severity"])
 	assert.Equal(t, TemplateCodingTeam, p.Team.Template)
 	assert.Len(t, p.Hash, 64)
-	assert.ElementsMatch(t, []string{"team.models is read but not used yet", "team.reuse is read but not used yet", "tasks.create and tasks.close are read but not used yet", "close_out is read but not used yet"}, p.Notes)
+	assert.ElementsMatch(t, []string{"team.reuse is read but not used yet", "close_out is read but not used yet"}, p.Notes)
 }
 
 func TestABadFileSaysWhy(t *testing.T) {
@@ -120,9 +118,8 @@ intake: { source: linear }
 team: { template: coding-team }
 tasks:
   move:
-    review:   { reviewers: 2, areas: [ui], not_author: true }
-    evidence: [pull_request, commit, checks_green, Pull_Request]
-  close: { by: [reviewer] }
+    review:   { reviewers: 2 }
+    evidence: [pull_request, commit, link, Pull_Request]
 `
 
 func TestTheTaskRulesOfSlice1bAreRead(t *testing.T) {
@@ -130,10 +127,7 @@ func TestTheTaskRulesOfSlice1bAreRead(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, Rules{Reviewers: 2, Evidence: []string{"pull_request", "commit"}, Level: "warn"}, p.Rules, "reviewers and the two kinds of evidence, once each, at warn")
 	assert.True(t, p.Rules.Active())
-	assert.ElementsMatch(t, []string{
-		"tasks.move.review areas and not_author are read but not used yet",
-		`tasks.move.evidence "checks_green" is read but not used yet (pull_request and commit are)`,
-		"tasks.create and tasks.close are read but not used yet"}, p.Notes)
+	assert.ElementsMatch(t, []string{`tasks.move.evidence "link" is read but not used yet (pull_request and commit are)`}, p.Notes)
 
 	off, err := Parse("feature", []byte(strings.Replace(feature, "tasks:", "tasks:\n  level: off", 1)))
 	require.NoError(t, err)
@@ -146,7 +140,7 @@ func TestTheTaskRulesOfSlice1bAreRead(t *testing.T) {
 	assert.Equal(t, LevelRequire, req.Rules.ReviewersAt())
 	assert.Equal(t, LevelRequire, req.Rules.EvidenceAt())
 
-	own, err := Parse("feature", []byte(strings.Replace(strings.Replace(feature, "tasks:", "tasks:\n  level: warn", 1), "reviewers: 2,", "reviewers: 2, level: require,", 1)))
+	own, err := Parse("feature", []byte(strings.Replace(strings.Replace(feature, "tasks:", "tasks:\n  level: warn", 1), "reviewers: 2 }", "reviewers: 2, level: require }", 1)))
 	require.NoError(t, err)
 	assert.Equal(t, LevelRequire, own.Rules.ReviewersAt(), "a rule's own level wins")
 	assert.Equal(t, LevelWarn, own.Rules.EvidenceAt(), "the other keeps the playbook's")
@@ -197,4 +191,59 @@ func TestInsideRepo(t *testing.T) {
 	assert.False(t, InsideRepo(repo, filepath.Join(repo, "escape")), "a link that points out of the repository does not pass")
 	assert.False(t, InsideRepo(repo, repo+"-sibling"), "a sibling with the same prefix is not inside")
 	assert.False(t, InsideRepo(repo, "relative/dir"))
+}
+
+// The fixes to slice 1 (#24815): a typing mistake never switches a rule off, a cut field is refused by name, and a playbook can say it takes every ask.
+func TestAnUnknownEvidenceKindOrLevelIsRefusedByName(t *testing.T) {
+	head := "name: x\nintake: {source: a}\nteam: {template: coding-team}\ntasks:\n"
+	for body, want := range map[string]string{
+		"  move: { evidence: [pull_requst] }":                       `"pull_requst"`,
+		"  move: { evidence: [checks_green] }":                      `"checks_green"`,
+		"  move: { evidence: [{ kind: commmit, level: require }] }": `"commmit"`,
+		"  level: requre": `"requre"`,
+		"  move: { review: { reviewers: 1, level: requre } }":    `"requre"`,
+		"  move: { evidence_level: requre, evidence: [commit] }": `"requre"`,
+	} {
+		_, err := Parse("x", []byte(head+body))
+		require.Error(t, err, body)
+		assert.Contains(t, err.Error(), want, body)
+	}
+}
+
+func TestFieldsTheSpecCutAreRefusedWithTheirName(t *testing.T) {
+	base := "name: x\nintake: {source: a}\nteam: {template: coding-team%s}\n%s"
+	for name, c := range map[string][2]string{
+		"team.models":         {", models: { orchestrator: large }", ""},
+		"team.roles":          {", roles: [a]", ""},
+		"team.limits":         {", limits: { hours: 1 }", ""},
+		"tasks.create":        {"", "tasks:\n  create: { by: [orchestrator] }\n"},
+		"tasks.close":         {"", "tasks:\n  close: { by: [reviewer] }\n"},
+		"review.areas":        {"", "tasks:\n  move: { review: { reviewers: 1, areas: [ui] } }\n"},
+		"review.not_author":   {"", "tasks:\n  move: { review: { reviewers: 1, not_author: true } }\n"},
+		"close_out.report":    {"", "close_out:\n  report: { to: x }\n"},
+		"close_out.follow_up": {"", "close_out:\n  follow_up: x\n"},
+		"communication":       {"", "communication: { questions: {} }\n"},
+		"format":              {"", "format: 1\n"},
+	} {
+		_, err := Parse("x", []byte(fmt.Sprintf(base, c[0], c[1])))
+		require.Error(t, err, name)
+		assert.Contains(t, err.Error(), strings.TrimPrefix(name[strings.LastIndex(name, ".")+1:], ""), name)
+	}
+	ok, err := Parse("x", []byte(fmt.Sprintf(base, ", reuse: wake-if-asleep", "close_out:\n  goal: { close_by: operator }\n  team: sleep\n")))
+	require.NoError(t, err, "the fields the spec adds are still read, not refused")
+	assert.NotEmpty(t, ok.Notes)
+}
+
+func TestIntakeAnyTakesEveryAskAndCannotBeMixedWithAMatch(t *testing.T) {
+	src := "name: all\nintake: { any: true }\nteam: {template: coding-team}\n"
+	p, err := Parse("all", []byte(src))
+	require.NoError(t, err)
+	assert.True(t, p.Intake.Any)
+	assert.True(t, p.Matches(Ask{Source: "whatever", Labels: []string{"z"}}))
+	assert.Same(t, p, First([]*Playbook{p}, Ask{Source: "x"}))
+
+	for _, bad := range []string{"intake: { any: true, source: a }", "intake: { any: true, match: { label: a } }", "intake: { any: false }", "intake: {}"} {
+		_, err := Parse("all", []byte("name: all\n"+bad+"\nteam: {template: coding-team}\n"))
+		require.Error(t, err, bad)
+	}
 }

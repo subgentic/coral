@@ -54,6 +54,7 @@ type Playbook struct {
 
 // Intake is the match: a posted ask is taken when its source is the one named (if any) and every match field is met.
 type Intake struct {
+	Any    bool // intake: { any: true }: the playbook takes every ask
 	Source string
 	Match  map[string][]string // field -> accepted values (any one)
 }
@@ -151,6 +152,7 @@ type rawPlaybook struct {
 	Name   string `yaml:"name"`
 	Intake struct {
 		Source string               `yaml:"source"`
+		Any    bool                 `yaml:"any"`
 		Match  map[string]yaml.Node `yaml:"match"`
 		Extra  map[string]yaml.Node `yaml:",inline"`
 	} `yaml:"intake"`
@@ -202,7 +204,7 @@ func Parse(name string, data []byte) (*Playbook, error) {
 		return nil, errors.New("intake.source must be a short word (letters, digits, - _ .)")
 	}
 	if len(raw.Intake.Extra) > 0 {
-		return nil, fmt.Errorf("intake has no field %q (it has source and match)", firstKey(raw.Intake.Extra))
+		return nil, fmt.Errorf("intake has no field %q (it has source, match and any)", firstKey(raw.Intake.Extra))
 	}
 	p.Intake.Match = map[string][]string{}
 	for field, node := range raw.Intake.Match {
@@ -222,8 +224,12 @@ func Parse(name string, data []byte) (*Playbook, error) {
 		}
 		p.Intake.Match[f] = append(p.Intake.Match[f], vals...)
 	}
-	if p.Intake.Source == "" && len(p.Intake.Match) == 0 {
-		return nil, errors.New("intake must name a source or a match: a playbook that takes every ask must say so with a match")
+	p.Intake.Any = raw.Intake.Any
+	switch {
+	case p.Intake.Any && (p.Intake.Source != "" || len(p.Intake.Match) > 0):
+		return nil, errors.New("intake.any: true takes every ask, so it cannot also name a source or a match: remove one")
+	case !p.Intake.Any && p.Intake.Source == "" && len(p.Intake.Match) == 0:
+		return nil, errors.New("intake must name a source or a match, or say intake: { any: true } to take every ask")
 	}
 
 	// team
@@ -237,10 +243,10 @@ func Parse(name string, data []byte) (*Playbook, error) {
 	if len(raw.Team.Extra) > 0 {
 		for _, k := range sortedKeys(raw.Team.Extra) {
 			switch k {
-			case "models", "reuse":
+			case "reuse":
 				p.Notes = append(p.Notes, "team."+k+" is read but not used yet")
 			default:
-				return nil, fmt.Errorf("team has no field %q (it has template, brief, dir, agent_type, models and reuse)", k)
+				return nil, fmt.Errorf("team has no field %q (it has template, brief, dir, agent_type and reuse)", k)
 			}
 		}
 	}
@@ -271,6 +277,15 @@ func Parse(name string, data []byte) (*Playbook, error) {
 		p.Notes = append(p.Notes, notes...)
 	}
 	if !raw.CloseOut.IsZero() {
+		var co map[string]yaml.Node
+		if err := raw.CloseOut.Decode(&co); err != nil {
+			return nil, errors.New("close_out must hold goal and team")
+		}
+		for _, k := range sortedKeys(co) {
+			if k != "goal" && k != "team" {
+				return nil, fmt.Errorf("close_out has no field %q (it has goal and team)", k)
+			}
+		}
 		p.Notes = append(p.Notes, "close_out is read but not used yet")
 	}
 	return p, nil
@@ -381,6 +396,9 @@ func Load(dir string) ([]*Playbook, []Problem) {
 
 // Matches says whether the playbook takes the ask. The source and each match field must be met; a field with several values is met by any one; comparison ignores case.
 func (p *Playbook) Matches(a Ask) bool {
+	if p.Intake.Any {
+		return true
+	}
 	if p.Intake.Source != "" && !strings.EqualFold(p.Intake.Source, a.Source) {
 		return false
 	}
@@ -536,13 +554,25 @@ func parseTasks(n *yaml.Node) (Rules, []string, error) {
 		return Rules{}, nil, fmt.Errorf("tasks: %s", firstLine(err.Error()))
 	}
 	if len(t.Extra) > 0 {
-		return Rules{}, nil, fmt.Errorf("tasks has no field %q (it has create, move, close and level)", firstKey(t.Extra))
+		return Rules{}, nil, fmt.Errorf("tasks has no field %q (it has move and level)", firstKey(t.Extra))
+	}
+	if !t.Create.IsZero() {
+		return Rules{}, nil, errors.New(`tasks has no field "create": Coral's own rules say who creates and completes tasks`)
+	}
+	if !t.Close.IsZero() {
+		return Rules{}, nil, errors.New(`tasks has no field "close": Coral's own rules say who creates and completes tasks`)
 	}
 	if len(t.Move.Extra) > 0 {
 		return Rules{}, nil, fmt.Errorf("tasks.move has no field %q (it has review, evidence and evidence_level)", firstKey(t.Move.Extra))
 	}
 	if len(t.Move.Review.Extra) > 0 {
-		return Rules{}, nil, fmt.Errorf("tasks.move.review has no field %q (it has reviewers, level, areas and not_author)", firstKey(t.Move.Review.Extra))
+		return Rules{}, nil, fmt.Errorf("tasks.move.review has no field %q (it has reviewers and level)", firstKey(t.Move.Review.Extra))
+	}
+	if !t.Move.Review.Areas.IsZero() {
+		return Rules{}, nil, errors.New(`tasks.move.review has no field "areas": the team's reviewer settings choose who reviews`)
+	}
+	if !t.Move.Review.NotAuthor.IsZero() {
+		return Rules{}, nil, errors.New(`tasks.move.review has no field "not_author": an author never reviews their own change`)
 	}
 	var notes []string
 	r := Rules{Level: LevelWarn}
@@ -571,9 +601,6 @@ func parseTasks(n *yaml.Node) (Rules, []string, error) {
 			return Rules{}, nil, fmt.Errorf("tasks.move.review.reviewers must be 1 to %d, not %d", MaxReviewers, v)
 		}
 		r.Reviewers = v
-	}
-	if !t.Move.Review.Areas.IsZero() || !t.Move.Review.NotAuthor.IsZero() {
-		notes = append(notes, "tasks.move.review areas and not_author are read but not used yet")
 	}
 	seen := map[string]bool{}
 	for _, en := range t.Move.Evidence {
@@ -622,12 +649,11 @@ func parseTasks(n *yaml.Node) (Rules, []string, error) {
 			}
 		case "":
 			return Rules{}, nil, fmt.Errorf("tasks.move.evidence has an empty entry")
-		default:
+		case "artifact", "link":
 			notes = append(notes, fmt.Sprintf("tasks.move.evidence %q is read but not used yet (pull_request and commit are)", e))
+		default:
+			return Rules{}, nil, fmt.Errorf("tasks.move.evidence %q is not an evidence kind Coral knows (pull_request and commit)", e)
 		}
-	}
-	if !t.Create.IsZero() || !t.Close.IsZero() {
-		notes = append(notes, "tasks.create and tasks.close are read but not used yet")
 	}
 	return r, notes, nil
 }
