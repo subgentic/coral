@@ -50,7 +50,7 @@ const VIEWS = [
                 }
                 await waitFor(`${visible}.length === 1`, at + 'one Docs button', 15000);
                 const b = await ev(`(() => { const e = ${visible}[0], r = e.getBoundingClientRect(); return { text: e.textContent.trim(), label: e.getAttribute('aria-label'), topic: e.dataset.docsTopic, right: r.right, top: r.top, w: r.width, h: r.height, vw: innerWidth }; })()`);
-                assert.equal(b.text, 'Docs', at + 'the button says Docs');
+                assert.equal(b.text, 'menu_book', at + 'the button is the Docs icon (the Docs tab\'s book), named by its label');
                 assert.equal(b.label, `Docs: ${page}`, at + 'its name carries the page');
                 assert.equal(b.topic, topic, at + 'it names the page that fits');
                 assert.ok(b.right <= b.vw + 0.5 && b.right >= b.vw * (mobile ? 0.6 : 0.5), at + `at the right of the header (right ${b.right}, window ${b.vw})`);
