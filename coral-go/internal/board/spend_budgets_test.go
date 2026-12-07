@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -185,18 +186,61 @@ func TestPaidCallsAreRecordedWithTheirAgentAndAnOlderTableGainsTheColumns(t *tes
 		t.Fatalf("and the upgrade runs again without harm: %v", err)
 	}
 	at := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
-	if _, err := s.RecordSpendPaid(ctx, "Q", "web", "QA Engineer", 0.4, "usd", "image API", at); err != nil {
+	if _, err := s.RecordSpendPaid(ctx, "Q", "web", "QA Engineer", 0.4, "usd", "image API", "", at); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.RecordSpendPaid(ctx, "Q", "docs", "Docs Writer", 1, "usd", "search API", at.Add(-24*time.Hour)); err != nil {
+	if _, err := s.RecordSpendPaid(ctx, "Q", "docs", "Docs Writer", 1, "usd", "search API", "", at.Add(-24*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	paid, err := s.SpendPaidSince(ctx, "Q", "2026-12-07T00:00:00Z")
-	if err != nil || len(paid) != 1 || paid[0].Agent != "QA Engineer" || paid[0].Board != "web" || paid[0].Unit != "usd" || paid[0].Amount != 0.4 || paid[0].What != "image API" {
+	paid, err := s.SpendPaidSums(ctx, "Q", "2026-12-07T00:00:00Z")
+	if err != nil || len(paid) != 1 || paid[0] != (SpendPaidSum{Board: "web", Agent: "QA Engineer", Unit: "usd", Amount: 0.4}) {
 		t.Fatalf("today's paid call only: %v %+v", err, paid)
 	}
 	recs, err := s.SpendRecords(ctx, "Q", 10)
 	if err != nil || len(recs) != 3 || recs[2].Kind != "told" || recs[2].Agent != "" {
 		t.Fatalf("the old record reads with the new columns empty: %v %+v", err, recs)
+	}
+}
+
+// Task #24961 (Security's SHOULD on slice 11): the meter reads one sum per agent, never every call, and an agent's own reports are counted apart from the calls the hook priced.
+func TestPaidCallsAreSummedPerAgentAndReportsCountedApartFromMatchedCalls(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+	at := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
+	for i := 0; i < 250; i++ {
+		if _, err := s.RecordSpendPaid(ctx, "Q", "web", "QA Engineer", 0.5, "usd", "image API", "", at.Add(time.Duration(i)*time.Second)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, r := range []struct {
+		queue, team, agent, unit, period string
+		amount                           float64
+	}{{"Q", "web", "QA Engineer", "usd", PaidMatched, 0.04}, {"Q", "web", "QA Engineer", "tokens", "", 1000}, {"Q", "docs", "Docs Writer", "usd", "", 2}, {"R", "web", "QA Engineer", "usd", "", 1}} {
+		if _, err := s.RecordSpendPaid(ctx, r.queue, r.team, r.agent, r.amount, r.unit, "x", r.period, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sums, err := s.SpendPaidSums(ctx, "Q", "2026-12-07T00:00:00Z")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]float64{}
+	for _, r := range sums {
+		got[r.Board+"/"+r.Agent+"/"+r.Unit] = r.Amount
+	}
+	want := map[string]float64{"web/QA Engineer/usd": 125.04, "web/QA Engineer/tokens": 1000, "docs/Docs Writer/usd": 2}
+	if len(sums) != 3 || math.Abs(got["web/QA Engineer/usd"]-125.04) > 1e-9 || got["web/QA Engineer/tokens"] != want["web/QA Engineer/tokens"] || got["docs/Docs Writer/usd"] != 2 {
+		t.Fatalf("one row per team, agent and unit, the other queue apart: %+v", sums)
+	}
+	n, err := s.SpendPaidReports(ctx, "web", "QA Engineer", "2026-12-07T00:00:00Z")
+	if err != nil || n != 252 {
+		t.Fatalf("the agent's own reports in every queue, not the matched call: %v %d", err, n)
+	}
+	if n, _ := s.SpendPaidReports(ctx, "web", "QA Engineer", at.Add(time.Hour).Format(time.RFC3339)); n != 0 {
+		t.Fatalf("only reports since: %d", n)
+	}
+	var plan string
+	if err := s.db.QueryRowContext(ctx, `EXPLAIN QUERY PLAN SELECT COUNT(*) FROM spend_records WHERE board = 'web' AND agent = 'a' AND kind = 'paid' AND period = '' AND at >= ''`).Scan(new(int), new(int), new(int), &plan); err != nil || !strings.Contains(plan, "idx_spend_records_paid_by") {
+		t.Fatalf("the count reads its index: %v %q", err, plan)
 	}
 }

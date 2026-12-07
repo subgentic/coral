@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"math"
 	"net/http"
 	"strings"
 	"time"
@@ -25,32 +26,27 @@ import (
 // By itself: a usd budget's match ({words, amount}) prices a command. The shell hook (pending_tool.go) asks PaidMatch before a Bash call runs: a matched command is recorded with the matched words, never the
 // command line (it holds secrets), and is held when its budget has reached the queue's waiting stage, with the hold_new_work words. Any error lets the command run, as the resource hook does.
 
-// paidSince is the queue's paid calls since the earliest period start of its budgets.
-func (h *SpendQueuesHandler) paidSince(ctx context.Context, q board.SpendQueue, now time.Time, loc *time.Location) ([]board.SpendRecord, error) {
-	if h.B == nil {
-		return nil, nil
+// paidIn is what the queue's paid calls since the budget's period start add to it: its unit, its scope (a goal's budget counts model tokens only). The calls are read summed
+// by team, agent and unit (one row per agent, task #24961), once per period start.
+func (h *SpendQueuesHandler) paidIn(ctx context.Context, read map[string][]board.SpendPaidSum, q board.SpendQueue, b board.SpendBudget, since string) (float64, error) {
+	if h.B == nil || b.Scope.Goal > 0 {
+		return 0, nil
 	}
-	earliest := ""
-	for _, b := range q.Budgets {
-		if s := periodOf(b.Per, now, loc).start.UTC().Format(time.RFC3339); earliest == "" || s < earliest {
-			earliest = s
+	sums, done := read[since]
+	if !done {
+		var err error
+		if sums, err = h.B.SpendPaidSums(ctx, q.Name, since); err != nil {
+			return 0, err
 		}
+		read[since] = sums
 	}
-	if earliest == "" {
-		return nil, nil
-	}
-	return h.B.SpendPaidSince(ctx, q.Name, earliest)
-}
-
-// paidIn is what the paid calls since the budget's period start add to it: its unit, its scope (a goal's budget counts model tokens only).
-func paidIn(paid []board.SpendRecord, b board.SpendBudget, since string) float64 {
 	sum := 0.0
-	for _, r := range paid {
-		if r.At >= since && r.Unit == b.Unit && b.Scope.Goal == 0 && inScope(b.Scope, r.Board, r.Agent) {
+	for _, r := range sums {
+		if r.Unit == b.Unit && inScope(b.Scope, r.Board, r.Agent) {
 			sum += r.Amount
 		}
 	}
-	return sum
+	return sum, nil
 }
 
 // paidCaller is who a paid call is of: an agent by its token (its team and its name there), or the Operator (no team: only a budget of everything counts it).
@@ -136,12 +132,14 @@ func (h *SpendQueuesHandler) RecordPaid(w http.ResponseWriter, r *http.Request) 
 	}
 	var counts []spendPaidCount
 	var full *SpendMeter
+	most := 0.0 // the largest budget the call counts in: one report is never more than that (task #24961)
 	for i := range ms {
 		m := &ms[i]
 		if m.Unit != body.Unit || m.Scope.Goal > 0 || !inScope(m.Scope, team, agent) || (team != "" && len(q.Teams) > 0 && !containsString(q.Teams, team)) {
 			continue
 		}
 		after, amount := m.Used+body.Amount, m.Amount+m.Added
+		most = math.Max(most, amount)
 		c := spendPaidCount{Budget: m.Name, Used: after, Amount: amount, Unit: m.Unit, Word: m.Period.Word, UsedUp: after >= amount}
 		if amount > 0 {
 			c.Share = int(after / amount * 100)
@@ -159,13 +157,30 @@ func (h *SpendQueuesHandler) RecordPaid(w http.ResponseWriter, r *http.Request) 
 		writeError(w, http.StatusUnprocessableEntity, "no_budget", fmt.Sprintf("no budget of %q counts %s for %s: nothing was recorded", q.Name, body.Unit, who))
 		return
 	}
-	if body.Ask && full != nil {
-		writeJSON(w, http.StatusConflict, map[string]any{"ok": false, "code": "no_room", "queue": q.Name, "budget": full.Name,
-			"error": fmt.Sprintf("no room: %q (%s) has used %s of %s %s %s, and this call is %s. Nothing was recorded. It starts again %s, or the Operator adds to it.",
-				clitext.Clean(full.Name), clitext.Clean(q.Name), spendAmount(full.Used, full.Unit), spendAmount(full.Amount+full.Added, full.Unit), full.Unit, full.Period.Word, spendAmount(body.Amount, body.Unit), startsAgain(full.Per))})
+	if team != "" && body.Amount > most {
+		writeError(w, http.StatusUnprocessableEntity, "too_large", fmt.Sprintf("too large: a paid call of %s is more than any budget of %q it counts in (the largest is %s). Nothing was recorded. A call that big is the Operator's to record.",
+			spendFigure(body.Amount, body.Unit), q.Name, spendFigure(most, body.Unit)))
 		return
 	}
-	id, err := h.B.RecordSpendPaid(r.Context(), q.Name, team, agent, body.Amount, body.Unit, what, h.now())
+	if team != "" {
+		n, err := h.B.SpendPaidReports(r.Context(), team, agent, h.now().Add(-24*time.Hour).UTC().Format(time.RFC3339))
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "", "could not count the paid calls")
+			return
+		}
+		if n >= board.MaxPaidReportsPerDay {
+			w.Header().Set("Retry-After", "3600")
+			writeError(w, http.StatusTooManyRequests, "too_many", fmt.Sprintf("too many: %s has reported %d paid calls in the last 24 hours, the most Coral takes from one agent. Nothing was recorded. Report fewer, larger calls, or ask the Orchestrator to price the command with a budget's match.", who, n))
+			return
+		}
+	}
+	if body.Ask && full != nil {
+		writeJSON(w, http.StatusConflict, map[string]any{"ok": false, "code": "no_room", "queue": q.Name, "budget": full.Name,
+			"error": fmt.Sprintf("no room: %q (%s) has used %s of %s %s, and this call is %s. Nothing was recorded. It starts again %s, or the Operator adds to it.",
+				clitext.Clean(full.Name), clitext.Clean(q.Name), spendAmount(full.Used, full.Unit), spendFigure(full.Amount+full.Added, full.Unit), full.Period.Word, spendFigure(body.Amount, body.Unit), startsAgain(full.Per))})
+		return
+	}
+	id, err := h.B.RecordSpendPaid(r.Context(), q.Name, team, agent, body.Amount, body.Unit, what, "", h.now())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "", "could not record the paid call")
 		return
@@ -255,7 +270,7 @@ func (h *SpendQueuesHandler) PaidMatch(ctx context.Context, team, agent, command
 				}
 				for _, m := range ms {
 					if m.Name == b.Name && m.Share >= at {
-						return fmt.Sprintf("Coral did not run this command: %s This command is a paid call: %q counts %s in it.", holdWords(q, m), pattern, spendAmount(amount, "usd")), nil
+						return fmt.Sprintf("Coral did not run this command: %s This command is a paid call: %q counts an estimated %s in it.", holdWords(q, m), pattern, spendAmount(amount, "usd")), nil
 					}
 				}
 			}
@@ -268,7 +283,7 @@ func (h *SpendQueuesHandler) PaidMatch(ctx context.Context, team, agent, command
 	}
 	return "", func() {
 		for _, p := range todo {
-			if _, err := h.B.RecordSpendPaid(context.WithoutCancel(ctx), p.queue, team, agent, p.amount, "usd", p.words, h.now()); err != nil {
+			if _, err := h.B.RecordSpendPaid(context.WithoutCancel(ctx), p.queue, team, agent, p.amount, "usd", p.words, board.PaidMatched, h.now()); err != nil {
 				slog.Warn("spend match: the paid call was not recorded", "queue", p.queue, "error", err)
 			}
 		}

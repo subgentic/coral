@@ -122,7 +122,7 @@ func TestQueuesSpendRecordsAPaidCallOrWaitsForRoom(t *testing.T) {
 	}
 	noRoom := func(w http.ResponseWriter) {
 		w.WriteHeader(409)
-		_, _ = w.Write([]byte(`{"ok":false,"code":"no_room","budget":"QA Engineer","error":"no room: \"QA Engineer\" (Paid APIs) has used $5.20 of $5.00 usd today, and this call is $0.10. Nothing was recorded. It starts again at midnight, or the Operator adds to it."}`))
+		_, _ = w.Write([]byte(`{"ok":false,"code":"no_room","budget":"QA Engineer","error":"no room: \"QA Engineer\" (Paid APIs) has used $5.20 of $5.00 today, and this call is $0.10. Nothing was recorded. It starts again at midnight, or the Operator adds to it."}`))
 	}
 
 	answers = []func(http.ResponseWriter){recorded(false)}

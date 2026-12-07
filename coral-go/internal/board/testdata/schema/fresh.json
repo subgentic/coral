@@ -301,6 +301,12 @@
       "type": "index"
     },
     {
+      "name": "idx_spend_records_paid_by",
+      "sql": "CREATE INDEX idx_spend_records_paid_by ON spend_records(board, agent, at) WHERE kind = 'paid'",
+      "tbl_name": "spend_records",
+      "type": "index"
+    },
+    {
       "name": "idx_spend_records_told",
       "sql": "CREATE UNIQUE INDEX idx_spend_records_told ON spend_records(queue, budget, period, board) WHERE kind = 'told'",
       "tbl_name": "spend_records",
@@ -10438,6 +10444,47 @@
             }
           ],
           "name": "idx_spend_records_paid",
+          "origin": "c",
+          "partial": 1,
+          "seq": 4,
+          "unique": 0
+        },
+        {
+          "columns": [
+            {
+              "cid": 5,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "board",
+              "seqno": 0
+            },
+            {
+              "cid": 9,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "agent",
+              "seqno": 1
+            },
+            {
+              "cid": 8,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "at",
+              "seqno": 2
+            },
+            {
+              "cid": -1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 0,
+              "name": null,
+              "seqno": 3
+            }
+          ],
+          "name": "idx_spend_records_paid_by",
           "origin": "c",
           "partial": 1,
           "seq": 3,
