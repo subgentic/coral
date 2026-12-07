@@ -2,6 +2,7 @@ package routes
 
 import (
 	"context"
+	"errors"
 	"github.com/subgentic/coral/internal/gitutil"
 	"net/http"
 	"path/filepath"
@@ -30,6 +31,9 @@ type MergesHandler struct {
 func NewMergesHandler(bs *board.Store, ss *store.SessionStore) *MergesHandler {
 	return &MergesHandler{bs: bs, ss: ss, wait: 4 * time.Second}
 }
+
+// mergesSetupWait is the time one request gives to finding the repository, its branch and its newest release, before the rows are read.
+const mergesSetupWait = 10 * time.Second
 
 // MergesMaxRows is the most approved tasks one read returns, newest approval first.
 const MergesMaxRows = 200
@@ -97,6 +101,7 @@ type mergesRow struct {
 	Reviewers    []board.MergeVerdict `json:"reviewers"`
 	ApprovedAt   string               `json:"approved_at"`
 	ApprovedHead string               `json:"approved_head"`
+	Checking     bool                 `json:"checking,omitempty"` // git is still reading this row in the background (#24937): shown as "Checking…", placed on the next refresh
 	Landed       mergesLanded         `json:"landed"`
 	Release      mergesRelease        `json:"release"`
 	RequestedBy  mergesRequester      `json:"requested_by"`
@@ -164,8 +169,9 @@ func (h *MergesHandler) Merges(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	ctx, cancel := context.WithTimeout(ctx0, h.wait)
-	defer cancel()
+	setup, cancelSetup := context.WithTimeout(ctx0, mergesSetupWait) // finding the repository and its newest release is a handful of git calls with a time of their own: the rows' budget is for the rows
+	defer cancelSetup()
+	ctx := setup
 	repo, root, ref := h.repo(ctx, q)
 	stages := q.EffectiveStages()
 	teams := h.teams(ctx, q, root)
@@ -199,6 +205,8 @@ func (h *MergesHandler) Merges(w http.ResponseWriter, r *http.Request) {
 		errInternalServer(w, err.Error())
 		return
 	}
+	ctx, cancel := context.WithTimeout(ctx0, h.wait) // from here the rows are read, in the time one request gives them
+	defer cancel()
 	// Only what was approved after the newest release tag is shown (the Operator, #24759): older approvals are history, so no git search runs for them and a page of them cannot time out. A row the Operator
 	// or the landing agent has acted on (a batch, a place, a send-back) stays whatever its age.
 	hidden := 0
@@ -429,7 +437,7 @@ func (h *MergesHandler) repo(ctx context.Context, q *board.MergeQueue) (repo mer
 		return
 	}
 	repo.Branch, repo.Available = branch, true
-	ref = landedcommits.BranchRef(ctx, root, branch)
+	ref = h.git.BranchRef(ctx, root, branch)
 	return
 }
 
@@ -442,7 +450,9 @@ func (h *MergesHandler) classify(ctx context.Context, row *mergesRow, repo merge
 	}
 	state, as, err := h.git.LandedAs(ctx, root, ref, row.ApprovedHead)
 	row.Landed = mergesLanded{State: state, AsSHA: as}
-	if err != nil {
+	if errors.Is(err, landedcommits.ErrChecking) { // out of time for this row: a background pass reads it, the next refresh shows it (#24937)
+		row.Checking, row.Landed.Error = true, landedcommits.CheckingText
+	} else if err != nil {
 		row.Landed.Error = err.Error()
 	}
 	switch state {
@@ -461,6 +471,7 @@ func (h *MergesHandler) classify(ctx context.Context, row *mergesRow, repo merge
 		switch {
 		case rerr != nil:
 			row.Release = mergesRelease{State: "unknown"}
+			row.Checking = row.Checking || errors.Is(rerr, landedcommits.ErrChecking)
 		case tag != "":
 			row.Release = mergesRelease{State: "released", Version: tag}
 		default:
@@ -527,10 +538,16 @@ func (h *MergesHandler) placeStage(ctx context.Context, row *mergesRow, stages [
 				reached, value = landedcommits.Yes, row.Release.Version
 			case "unknown":
 				reached, why = landedcommits.Unknown, row.Landed.Error
+				if row.Checking {
+					why = landedcommits.CheckingText
+				}
 			}
 		default:
 			tag, err := h.git.TagOf(ctx, root, row.ApprovedHead, st.Reached.InTag)
 			switch {
+			case errors.Is(err, landedcommits.ErrChecking):
+				row.Checking = true
+				reached, why = landedcommits.Unknown, landedcommits.CheckingText
 			case err != nil:
 				reached, why = landedcommits.Unknown, err.Error()
 			case tag != "":
@@ -553,14 +570,16 @@ func (h *MergesHandler) placeStage(ctx context.Context, row *mergesRow, stages [
 // matchOnBranch finds the change on branch: its approved commit an ancestor, then a commit with the same patch, then the commit the task names, then (when the queue allows it) a Coral-Task trailer. known is
 // the answer classify already read for the queue's own branch, which is the first two steps.
 func (h *MergesHandler) matchOnBranch(ctx context.Context, row *mergesRow, q *board.MergeQueue, root, branch string, known *mergesLanded) (state string, m *mergesMatch, why string) {
-	ref := landedcommits.BranchRef(ctx, root, branch)
+	ref := h.git.BranchRef(ctx, root, branch)
 	var first mergesLanded
 	if known != nil {
 		first = *known
 	} else {
 		st, as, err := h.git.LandedAs(ctx, root, ref, row.ApprovedHead)
 		first = mergesLanded{State: st, AsSHA: as}
-		if err != nil {
+		if errors.Is(err, landedcommits.ErrChecking) {
+			row.Checking, first.Error = true, landedcommits.CheckingText
+		} else if err != nil {
 			first.Error = err.Error()
 		}
 	}
