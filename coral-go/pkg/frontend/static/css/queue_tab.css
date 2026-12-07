@@ -1,6 +1,6 @@
 /* The Queue tab (#16030, #18093): the page around the resource queue table (its own tab since #16030 shipped it with no rules: the title, the picker and the table ran to the window's edge). Loads with the tab (queue_tab.js). */
 .queue-view { height: 100%; overflow-y: auto; padding: 24px 24px 32px; } /* one page-title style and place (task #24554): the Inbox's, 24 px in from the page's edges, a 20 px bold title whose top is 35 px below the page's top */
-#queue-tab-body > h2 { margin: 0 0 12px; font-size: var(--fs-2xl); font-weight: var(--fw-title); line-height: var(--lh-label); } /* the Inbox title's size, weight and top (task #24554; was 16 px at y 111) */
+#queue-tab-body > h2, .queue-tab-head > h2 { margin: 0 0 12px; font-size: var(--fs-2xl); font-weight: var(--fw-title); line-height: var(--lh-label); } /* the Inbox title's size, weight and top (task #24554; was 16 px at y 111) */
 .queue-tab-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; }
 .queue-tab-bar label { display: flex; align-items: center; gap: 8px; margin: 0; }
 .queue-tab-bar select { margin: 0; }
@@ -8,7 +8,7 @@
 .queue-tab-table { min-width: 0; overflow-x: auto; }
 @media (max-width: 600px) { .queue-view { padding: 12px 16px 96px; } } /* room under the last row for the phone tab bar, which covered the Merges list's last line (task #24774) */
 .queue-merges-hidden { margin: 12px 0 0; }
-@media (min-width: 601px) { #queue-tab-body > h2:first-child { margin-top: 11px; } } /* the title's top where the Inbox's is (y 130): its toolbar's 4 px and its 37 px title line */
+@media (min-width: 601px) { #queue-tab-body > h2:first-child, #queue-tab-body > .queue-tab-head:first-child { margin-top: 11px; } } /* the title's top where the Inbox's is (y 130): its toolbar's 4 px and its 37 px title line */
 .queue-tab-table .dt-box.dt-mail-on .dt-group th { top: 0; } /* the table's header is gone on a phone, so a group line sticks at the top, not 33px down on the first row (#18732) */
 .queue-spread { margin: 0; min-width: 0; } /* its own Queue view (#24413) */
 .queue-spread > .queue-tab-note { margin: 0 0 12px; max-width: 70ch; font-size: var(--fs-base); color: var(--text-secondary); }
@@ -96,3 +96,7 @@
 /* All resources (task #24936): a resource's heading in the one table opens its own view. */
 #queue-tab-body .queue-res-open { color: inherit; text-decoration: none; }
 #queue-tab-body .queue-res-open:hover { color: var(--accent); text-decoration: underline; }
+/* The title row of a Queues view: the title, and the Docs button at the far right where Automations' header has it (task #24946). */
+.queue-tab-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin: 0 0 12px; }
+.queue-tab-head > h2 { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.queue-tab-head > .docs-link-btn { flex: none; margin: -4px 0 -4px; }
