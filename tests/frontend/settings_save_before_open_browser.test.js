@@ -4,7 +4,8 @@
 // empty field the person never touched is not a change. A field the person types into is still sent.
 // The shard's own CLI paths are put back at the end.
 // Two programs that exist: Coral refuses a CLI path that is not an executable file.
-const EXE1 = (process.platform === 'win32' ? require('node:path').join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'whoami.exe') : '/bin/echo'), EXE2 = (process.platform === 'win32' ? require('node:path').join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'hostname.exe') : '/usr/bin/true');
+const { cliFixture, cliFixtureDir } = require('./helpers/cli_fixture');
+const FIXTURES = cliFixtureDir(), EXE1 = cliFixture(FIXTURES, 'claude'), EXE2 = cliFixture(FIXTURES, 'codex'); // programs that answer --version: a CLI path is checked on save (task #24752)
 const assert = require('node:assert/strict');
 const CDP = require('chrome-remote-interface');
 const BASE = require('./test_base').BASE;
@@ -54,6 +55,7 @@ const BASE = require('./test_base').BASE;
     assert.equal(s2.cli_path_claude, EXE1, 'and the other is untouched');
     console.log('PASS a Save before the dialog is filled does not clear the CLI paths');
   } finally {
+    require('node:fs').rmSync(FIXTURES, { recursive: true, force: true });
     try {
       const back = {};
       for (const k of ['cli_path_claude', 'cli_path_codex']) back[k] = original[k] || '';
