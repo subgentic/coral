@@ -65,7 +65,7 @@ func checkKnownFlags(args []string) error {
 	case "merges":
 		spec = clihelp.FlagSpec{Bools: []string{"--json"}, Values: []string{"--repo", "--branch", "--teams", "--movers", "--description", "--column", "--stage", "--stage-list", "--release-branch", "--match-trailer", "--run", "--base", "--head", "--result", "--note", "--reason", "--release"}, Positional: 210}
 	case "queues":
-		spec = clihelp.FlagSpec{Bools: []string{"--json"}, Values: []string{"--type"}, Positional: 2}
+		spec = clihelp.FlagSpec{Bools: []string{"--json"}, Values: []string{"--type", "--commit", "--ref"}, Positional: 3}
 	case "heavy":
 		spec = clihelp.FlagSpec{Values: []string{"--pool", "--timeout"}, Positional: -1} // everything after -- is the command
 	case "ask":
