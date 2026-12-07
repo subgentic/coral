@@ -782,7 +782,7 @@
     },
     {
       "name": "board_intakes",
-      "sql": "CREATE TABLE board_intakes (\n\t\t\tid TEXT PRIMARY KEY, source TEXT NOT NULL, ext_id TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '', playbook TEXT NOT NULL, playbook_hash TEXT NOT NULL DEFAULT '',\n\t\t\tboard_id TEXT NOT NULL DEFAULT '', goal_id INTEGER NOT NULL DEFAULT 0, callback_url TEXT NOT NULL DEFAULT '', state TEXT NOT NULL DEFAULT 'starting',\n\t\t\tcreated_by TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL, playbook_file TEXT NOT NULL DEFAULT '', rules TEXT NOT NULL DEFAULT '', secret TEXT NOT NULL DEFAULT '', closed_at TEXT NOT NULL DEFAULT '', needs_you_at TEXT NOT NULL DEFAULT '', slept_at TEXT NOT NULL DEFAULT '', callback_state TEXT NOT NULL DEFAULT '', callback_attempts INTEGER NOT NULL DEFAULT 0, callback_next_at TEXT NOT NULL DEFAULT '', callback_error TEXT NOT NULL DEFAULT '')",
+      "sql": "CREATE TABLE board_intakes (\n\t\t\tid TEXT PRIMARY KEY, source TEXT NOT NULL, ext_id TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '', playbook TEXT NOT NULL, playbook_hash TEXT NOT NULL DEFAULT '',\n\t\t\tboard_id TEXT NOT NULL DEFAULT '', goal_id INTEGER NOT NULL DEFAULT 0, callback_url TEXT NOT NULL DEFAULT '', state TEXT NOT NULL DEFAULT 'starting',\n\t\t\tcreated_by TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL, playbook_file TEXT NOT NULL DEFAULT '', rules TEXT NOT NULL DEFAULT '', secret TEXT NOT NULL DEFAULT '', closed_at TEXT NOT NULL DEFAULT '', needs_you_at TEXT NOT NULL DEFAULT '', slept_at TEXT NOT NULL DEFAULT '', callback_state TEXT NOT NULL DEFAULT '', callback_attempts INTEGER NOT NULL DEFAULT 0, callback_next_at TEXT NOT NULL DEFAULT '', callback_error TEXT NOT NULL DEFAULT '', link TEXT NOT NULL DEFAULT '', labels TEXT NOT NULL DEFAULT '', posted_with TEXT NOT NULL DEFAULT '')",
       "tbl_name": "board_intakes",
       "type": "table"
     },
@@ -4268,6 +4268,33 @@
           "dflt_value": "''",
           "hidden": 0,
           "name": "callback_error",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 23,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "link",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 24,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "labels",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 25,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "posted_with",
           "notnull": 1,
           "pk": 0,
           "type": "TEXT"

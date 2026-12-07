@@ -45,7 +45,11 @@ func (h *IntakeHandler) List(w http.ResponseWriter, r *http.Request) {
 			intakeRefuse(w, http.StatusBadRequest, "invalid_query", "board and goal go together: ?board=<team>&goal=<number>")
 			return
 		}
-		a, err := h.bs.AskForGoal(r.Context(), q.Get("board"), goal)
+		board := q.Get("board")
+		if id, _, rerr := h.bs.ResolveBoard(r.Context(), board); rerr == nil {
+			board = id // the goal page names its team (feature-eng-812), the asks keep the board id: either is read; an unknown or ambiguous name finds no ask
+		}
+		a, err := h.bs.AskForGoal(r.Context(), board, goal)
 		if err != nil {
 			intakeRefuse(w, http.StatusInternalServerError, "store_failed", "the asks could not be read")
 			return
