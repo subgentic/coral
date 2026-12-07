@@ -100,6 +100,7 @@ var ownerRefusals = map[string]string{
 	tunnel.OwnerRouteKey("POST", "/api/sessions/live/{name}/skills"):                                textSkillsOwnerOnly,
 	tunnel.OwnerRouteKey("GET", "/api/skills"):                                                      textSkillsOwnerOnly,
 	tunnel.OwnerRouteKey("GET", "/api/skills/{hex32}"):                                              textSkillsOwnerOnly,
+	tunnel.OwnerRouteKey("GET", "/api/queues"):                                                      textHubQueuesOwnerOnly,
 	tunnel.OwnerRouteKey("GET", "/api/resources"):                                                   textHubResourcesOwnerOnly,
 	tunnel.OwnerRouteKey("GET", "/api/artifacts/{hex64}/thumbnail"):                                 textArtifactsOwnerOnly,
 	tunnel.OwnerRouteKey("GET", "/api/artifacts/{hex64}"):                                           textArtifactsOwnerOnly,
@@ -225,6 +226,8 @@ const textBoardReadsOwnerOnly = "through Coral Hub a team's board reads (its que
 const textSessionReadsOwnerOnly = "through Coral Hub this read of an agent or a team's working folders is for the account this computer is linked to only (#20257)"
 const textTaskRunsOwnerOnly = "through Coral Hub the task runs are for the account this computer is linked to only (#20257)"
 const textCronCheckOwnerOnly = "through Coral Hub only the account this computer is linked to can check a cron expression (#20257)"
+
+const textHubQueuesOwnerOnly = "through Coral Hub only the account this computer is linked to can read its queues"
 
 const textHubResourcesOwnerOnly = "through Coral Hub only the account this computer is linked to can read its resource queue (#16140)"
 const textSkillsOwnerOnly = "through Coral Hub only the account this computer is linked to can search the skills or attach one to an agent (#19430)"
