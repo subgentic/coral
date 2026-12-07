@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/subgentic/coral/internal/safego"
 	"regexp"
 	"strconv"
 	"strings"
@@ -308,6 +309,7 @@ func (a *Ancestry) fill(key string, read func(ctx context.Context)) {
 	a.mu.Unlock()
 	a.pending.Add(1)
 	go func() {
+		defer safego.Recover("landed commits ancestry")
 		defer a.pending.Add(-1)
 		defer func() {
 			a.mu.Lock()
@@ -597,6 +599,7 @@ func (a *Ancestry) patchIndexOf(ctx context.Context, root, ref string) *patchInd
 		a.idx[key] = idx
 		a.idxBuilds.Add(1)
 		go func() {
+			defer safego.Recover("landed commits ancestry")
 			defer close(idx.done)
 			bg, cancel := context.WithTimeout(context.WithoutCancel(ctx), patchIndexBudget)
 			defer cancel()

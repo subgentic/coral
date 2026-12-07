@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"github.com/subgentic/coral/internal/safego"
 	"os"
 	"os/exec"
 	"runtime"
@@ -55,6 +56,7 @@ func (m *Manager) startCleanup(j resourcequeue.CleanupJob) {
 		run = RunCleanup
 	}
 	go func() {
+		defer safego.Recover("resource cleanup")
 		err := run(context.Background(), j)
 		why := ""
 		if err != nil {

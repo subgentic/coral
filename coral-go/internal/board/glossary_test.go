@@ -40,18 +40,18 @@ func TestGlossaryRefusesInvisibleAndBidiCharacters(t *testing.T) {
 	s := testStore(t)
 	ctx := context.Background()
 	for name, in := range map[string]GlossaryWord{
-		"zero-width space in the word": {Term: "pa​ss", Meaning: "m"},
-		"right-to-left override":       {Term: "ok‮", Meaning: "m"},
-		"in a form":                    {Term: "fine", Meaning: "m", Aliases: []string{"al⁦ias"}},
-		"in the meaning":               {Term: "fine2", Meaning: "m‮x"},
-		"in the note":                  {Term: "fine3", Meaning: "m", Note: "n‍ote"},
+		"zero-width space in the word": {Term: "pa\u200bss", Meaning: "m"},
+		"right-to-left override":       {Term: "ok\u202e", Meaning: "m"},
+		"in a form":                    {Term: "fine", Meaning: "m", Aliases: []string{"al\u2066ias"}},
+		"in the meaning":               {Term: "fine2", Meaning: "m\u202ex"},
+		"in the note":                  {Term: "fine3", Meaning: "m", Note: "n\u200dote"},
 	} {
 		_, err := s.AddGlossaryWord(ctx, "p", in, "Dev", false)
 		assert.ErrorIs(t, err, ErrGlossaryInvalid, name)
 	}
 	w, err := s.AddGlossaryWord(ctx, "p", GlossaryWord{Term: "naïve café", Meaning: "plain accents are fine"}, "Dev", false)
 	require.NoError(t, err)
-	bad := "x​"
+	bad := "x\u200b"
 	_, err = s.EditGlossaryWord(ctx, "p", w.ID, GlossaryPatch{Term: &bad}, "Dev", false)
 	assert.ErrorIs(t, err, ErrGlossaryInvalid, "an edit is checked the same way")
 }
