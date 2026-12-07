@@ -19,19 +19,18 @@ It takes about ten minutes. You need:
 !!! warning "A Coral sign-in is a shell on the Computer"
     Whoever signs in to Coral can run commands on the Computer and use the agent logins on it. Two locks stand in front: Heaven shows the Computer's website only to people signed in to Heaven who have access to the Computer, and then Coral asks for its own password. Keep the website private in Heaven (its default) and choose a long password: Coral's password sign-in has no second factor.
 
-## 1. Get the script and set two lines
+## 1. Get the script
 
-Copy the script at the [end of this page](#the-setup-script) into a file named `coral-heaven-setup.sh`. The settings are at the top. Two of them need a decision from you:
+Copy the script at the [end of this page](#the-setup-script) into a file named `coral-heaven-setup.sh`. You do not have to change anything in it.
 
-| Setting | Set it to | Why |
-|---|---|---|
-| `ACCEPT_TERMS` | `yes`, after you read Coral's Terms of Service (`coral terms` prints them on any computer that has Coral) | Only a person may accept the Terms. With `no`, Coral is installed but does not start until you accept over SSH. |
-| `HUB_URL` | `default`, or your own Hub's `https://` address | `default` is app.coralhub.dev. |
+!!! note "Using the script accepts Coral's Terms of Service"
+    By running this script you accept Coral's Terms of Service (`coral terms` prints them on any computer that has Coral). If you do not accept them, change `ACCEPT_TERMS=yes` at the top of the script to `no`: Coral is then installed but does not start until you accept the Terms over SSH.
 
-The others have defaults that suit most people:
+The settings are at the top of the script. The defaults suit most people:
 
 | Setting | Default | Meaning |
 |---|---|---|
+| `ACCEPT_TERMS` | `yes` | You accept Coral's Terms of Service by using the script. `no`: Coral is installed but does not start until you accept the Terms over SSH. |
 | `CORAL_VERSION` | `latest` | A number such as `2.1.29` gives every Computer in the pool the same release. |
 | `HUB_CONNECT` | `auto` | Coral asks your Hub for a code at each start, until the Computer is linked. `off`: link by hand later. |
 | `HUB_MODE` | `launch` | What your Hub may do on the Computer: `view`, `interact`, or `launch` (also start agents and teams). |
@@ -137,8 +136,8 @@ coral cli-check
 | What you see | What to do |
 |---|---|
 | The Computer's state message in Heaven says setup failed | `cat /heaven/setup.log`. The script stops at the first problem and its last line starts with `[coral-setup] FAILED:` and says why. |
-| The log says Coral is installed but not started | `ACCEPT_TERMS` was `no`. The log prints the commands to read the Terms, accept them and start Coral. |
-| No `To connect` line | `sudo journalctl -u coral -o cat | grep CLOUD` shows what Coral said about the Hub. `Could not start enrollment` means the Hub did not answer: check `HUB_URL`, then `sudo systemctl restart coral`. |
+| The log says Coral is installed but not started | `ACCEPT_TERMS` was changed to `no`. The log prints the commands to read the Terms, accept them and start Coral. |
+| No `To connect` line | `sudo journalctl -u coral -o cat | grep CLOUD` shows what Coral said about the Hub. `Could not start enrollment` means the Hub did not answer: check that the Computer can reach the internet, then `sudo systemctl restart coral`. |
 | The Hub code expired before you approved | Use the newest one (step 5). |
 | The Computer's address shows "403 Forbidden" from nginx | Heaven's gateway connects from another address than `HEAVEN_GATEWAY`. `sudo tail -3 /var/log/nginx/access.log` shows the address at the start of each line. Set `HEAVEN_GATEWAY` to it and run the script again. |
 | The Computer's address shows "502 Bad Gateway" | Coral is not running: `sudo systemctl status coral`. If the Terms are not accepted yet, the setup log says how. |
@@ -183,10 +182,10 @@ A stopped Computer that starts again reconnects to your Hub by itself. A deleted
 set -eu
 
 # ---- Settings: edit before you paste -----------------------------------
-# Only a person may accept Coral's Terms of Service. Read them (after the
-# first boot: `coral terms`), then set this to yes. With "no", Coral is
-# installed but does not start until you accept over SSH (see the end).
-ACCEPT_TERMS=no
+# Using this script accepts Coral's Terms of Service (`coral terms` prints
+# them). To decline, set this to no: Coral is then installed but does not
+# start until you accept over SSH (see the end).
+ACCEPT_TERMS=yes
 # "latest", or a release such as 2.1.29 to pin every Computer to it.
 CORAL_VERSION=latest
 # Coral listens on 127.0.0.1 only, on this port.
@@ -213,7 +212,7 @@ HUB_MODE=launch
 # prints them). You approve once in your browser; no key is stored here.
 # off: link later by hand with `coral cloud connect`.
 HUB_CONNECT=auto
-# default: Coral Hub (app.coralhub.dev). Or your own Hub's https address.
+# Coral Hub (app.coralhub.dev). Leave as it is.
 HUB_URL=default
 # no: agents cannot use sudo (the service cannot gain privileges).
 # yes: agents can use heaven's passwordless sudo, so they are root.
