@@ -48,7 +48,6 @@ type mergesEnv struct {
 	bs   *board.Store
 	ss   *store.SessionStore
 	repo string
-	h    *MergesHandler
 }
 
 // queue makes a queue over the env's repository (or over dir), naming the teams it covers ("" none: every team that works there).
