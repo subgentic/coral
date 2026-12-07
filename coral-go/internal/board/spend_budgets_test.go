@@ -111,7 +111,12 @@ func TestASpendQueueRefusesWhatItCannotDoAndSaysWhy(t *testing.T) {
 		{`{"name":"Q","budgets":[{"name":"A","scope":{"agent":"QA"},"amount":1}]}`, "names its team too"},
 		{`{"name":"Q","budgets":[{"name":"A","scope":{},"amount":1}]}`, `scope is "all"`},
 		{`{"name":"Q","budgets":[{"name":"A","scope":"all","amount":1},{"name":"A","scope":"all","amount":2}]}`, "two budgets are named A"},
-		{`{"name":"Q","budgets":[{"name":"A","scope":"all","amount":1}],"stages":[{"key":"slowed","at":90,"do":"cheaper_model"}]}`, "comes in a later Coral"},
+		{`{"name":"Q","budgets":[{"name":"A","scope":"all","amount":1}],"stages":[{"key":"slowed","at":90,"do":"cheaper_model"}]}`, "slowed needs model"}, // slice 12 (task #24847) slows
+		{`{"name":"Q","budgets":[{"name":"A","scope":"all","amount":1}],"stages":[{"key":"slowed","at":90,"model":{"terminal":"x"}}]}`, `not "terminal"`},
+		{`{"name":"Q","budgets":[{"name":"A","scope":"all","amount":1}],"stages":[{"key":"slowed","at":90,"model":{"claude":"haiku; rm -rf"}}]}`, "is a model name"},
+		{`{"name":"Q","budgets":[{"name":"A","scope":"all","amount":1}],"stages":[{"key":"waiting","at":100,"model":{"claude":"claude-haiku-5-5"}}]}`, "only slowed has a model"},
+		{`{"name":"Q","budgets":[{"name":"A","scope":"all","amount":1}],"stages":[{"key":"slowed","at":100,"model":{"claude":"claude-haiku-5-5"}},{"key":"waiting","at":100}]}`, "slowed (at 100) comes before waiting (at 100)"},
+		{`{"name":"Q","budgets":[{"name":"A","scope":"all","amount":1}],"stages":[{"key":"slowed","at":90,"do":"hold_new_work","model":{"claude":"claude-haiku-5-5"}}]}`, "slowed does cheaper_model"},
 		{`{"name":"Q","budgets":[{"name":"A","scope":"all","amount":1}],"stages":[{"key":"waiting","at":100,"do":"ask_operator"}]}`, "waiting does hold_new_work"}, // slice 10 (task #24845) does waiting and asked
 		{`{"name":"Q","budgets":[{"name":"A","scope":"all","amount":1}],"stages":[{"key":"told"}]}`, "1 to 100"},
 		{`{"name":"Q","budgets":[{"name":"A","scope":"all","amount":1}],"stages":[{"key":"told","at":80,"do":"cheaper_model"}]}`, "told does tell_orchestrator"},
@@ -242,5 +247,52 @@ func TestPaidCallsAreSummedPerAgentAndReportsCountedApartFromMatchedCalls(t *tes
 	var plan string
 	if err := s.db.QueryRowContext(ctx, `EXPLAIN QUERY PLAN SELECT COUNT(*) FROM spend_records WHERE board = 'web' AND agent = 'a' AND kind = 'paid' AND period = '' AND at >= ''`).Scan(new(int), new(int), new(int), &plan); err != nil || !strings.Contains(plan, "idx_spend_records_paid_by") {
 		t.Fatalf("the count reads its index: %v %q", err, plan)
+	}
+}
+
+// Task #24847 (spec section 4.1, slice 12): a slowed stage names the cheaper model for each kind of agent; each switch, and each switch back, is kept once per agent, budget and period.
+func TestASlowedStageNamesTheCheaperModelAndEachSwitchIsKeptOnce(t *testing.T) {
+	s, ctx := testStore(t), context.Background()
+	q, _, err := s.PutSpendQueue(ctx, spendFrom(t, `{"name":"Daily","budgets":[{"name":"Web","scope":{"team":"web"},"amount":3000000}],
+		"stages":[{"key":"told","at":80},{"key":"slowed","at":90,"model":{"claude":"claude-haiku-5-5","codex":"gpt-5-mini"}},{"key":"waiting","at":100}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := q.Stage("slowed")
+	if !q.Slows() || st == nil || st.Do != "cheaper_model" || st.At != 90 || st.Model["claude"] != "claude-haiku-5-5" || st.Model["codex"] != "gpt-5-mini" {
+		t.Fatalf("the stage is kept with its models: %+v", q.Stages)
+	}
+	if again, _ := s.GetSpendQueue(ctx, "Daily"); again == nil || again.Stage("slowed").Model["claude"] != "claude-haiku-5-5" {
+		t.Fatalf("and read back: %+v", again)
+	}
+	at := time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)
+	if ok, err := s.RecordSpendSlowed(ctx, "Daily", "Web", "2026-12-09", "web", "Frontend Dev", "claude-opus-5-5", "claude-haiku-5-5", at); err != nil || !ok {
+		t.Fatalf("the first switch is kept: %v %v", ok, err)
+	}
+	if ok, _ := s.RecordSpendSlowed(ctx, "Daily", "Web", "2026-12-09", "web", "Frontend Dev", "claude-haiku-5-5", "claude-haiku-5-5", at); ok {
+		t.Fatal("once per agent, budget and period")
+	}
+	if _, err := s.RecordSpendSlowed(ctx, "Daily", "Web", "2026-12-08", "web", "Frontend Dev", "claude-opus-5-5", "claude-haiku-5-5", at.Add(-24*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.RecordSpendSlowed(ctx, "Daily", "Web", "2026-12-09", "web", "Backend Dev", "claude-sonnet-5-5", "claude-haiku-5-5", at); err != nil {
+		t.Fatal(err)
+	}
+	open, err := s.SpendSlowedOf(ctx, "web", "Frontend Dev")
+	if err != nil || len(open) != 2 || open[0].Period != "2026-12-09" || open[0].What != "claude-opus-5-5" || open[0].Model != "claude-haiku-5-5" || open[0].Agent != "Frontend Dev" {
+		t.Fatalf("the agent's switches not gone back yet, its own only: %v %+v", err, open)
+	}
+	if ok, err := s.RecordSpendRestored(ctx, open[1], "claude-opus-5-5", "claude-haiku-5-5", at); err != nil || !ok {
+		t.Fatalf("the switch back is kept: %v %v", ok, err)
+	}
+	if ok, _ := s.RecordSpendRestored(ctx, open[1], "claude-opus-5-5", "claude-haiku-5-5", at); ok {
+		t.Fatal("once")
+	}
+	if open, _ := s.SpendSlowedOf(ctx, "web", "Frontend Dev"); len(open) != 1 || open[0].Period != "2026-12-09" {
+		t.Fatalf("a switch that went back is done: %+v", open)
+	}
+	recs, _ := s.SpendRecords(ctx, "Daily", 10)
+	if len(recs) != 4 || recs[0].Kind != "restored" || recs[0].What != "claude-opus-5-5" || recs[0].Model != "claude-haiku-5-5" {
+		t.Fatalf("the records say each switch: %+v", recs)
 	}
 }

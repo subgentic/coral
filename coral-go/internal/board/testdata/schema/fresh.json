@@ -307,6 +307,18 @@
       "type": "index"
     },
     {
+      "name": "idx_spend_records_restored",
+      "sql": "CREATE UNIQUE INDEX idx_spend_records_restored ON spend_records(board, agent, queue, budget, period) WHERE kind = 'restored'",
+      "tbl_name": "spend_records",
+      "type": "index"
+    },
+    {
+      "name": "idx_spend_records_slowed",
+      "sql": "CREATE UNIQUE INDEX idx_spend_records_slowed ON spend_records(board, agent, queue, budget, period) WHERE kind = 'slowed'",
+      "tbl_name": "spend_records",
+      "type": "index"
+    },
+    {
       "name": "idx_spend_records_told",
       "sql": "CREATE UNIQUE INDEX idx_spend_records_told ON spend_records(queue, budget, period, board) WHERE kind = 'told'",
       "tbl_name": "spend_records",
@@ -1106,7 +1118,7 @@
     },
     {
       "name": "spend_records",
-      "sql": "CREATE TABLE spend_records (\n\t\tid INTEGER PRIMARY KEY AUTOINCREMENT, queue TEXT NOT NULL, budget TEXT NOT NULL, kind TEXT NOT NULL, period TEXT NOT NULL DEFAULT '',\n\t\tboard TEXT NOT NULL DEFAULT '', amount REAL NOT NULL DEFAULT 0, what TEXT NOT NULL DEFAULT '', at TEXT NOT NULL, agent TEXT NOT NULL DEFAULT '', unit TEXT NOT NULL DEFAULT '')",
+      "sql": "CREATE TABLE spend_records (\n\t\tid INTEGER PRIMARY KEY AUTOINCREMENT, queue TEXT NOT NULL, budget TEXT NOT NULL, kind TEXT NOT NULL, period TEXT NOT NULL DEFAULT '',\n\t\tboard TEXT NOT NULL DEFAULT '', amount REAL NOT NULL DEFAULT 0, what TEXT NOT NULL DEFAULT '', at TEXT NOT NULL, agent TEXT NOT NULL DEFAULT '', unit TEXT NOT NULL DEFAULT '', model TEXT NOT NULL DEFAULT '')",
       "tbl_name": "spend_records",
       "type": "table"
     },
@@ -10323,6 +10335,15 @@
           "notnull": 1,
           "pk": 0,
           "type": "TEXT"
+        },
+        {
+          "cid": 11,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "model",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
         }
       ],
       "indexes": [
@@ -10364,7 +10385,7 @@
           "name": "idx_spend_records_asked",
           "origin": "c",
           "partial": 1,
-          "seq": 1,
+          "seq": 3,
           "unique": 1
         },
         {
@@ -10413,7 +10434,7 @@
           "name": "idx_spend_records_held",
           "origin": "c",
           "partial": 1,
-          "seq": 0,
+          "seq": 2,
           "unique": 1
         },
         {
@@ -10446,7 +10467,7 @@
           "name": "idx_spend_records_paid",
           "origin": "c",
           "partial": 1,
-          "seq": 4,
+          "seq": 6,
           "unique": 0
         },
         {
@@ -10487,8 +10508,122 @@
           "name": "idx_spend_records_paid_by",
           "origin": "c",
           "partial": 1,
-          "seq": 3,
+          "seq": 5,
           "unique": 0
+        },
+        {
+          "columns": [
+            {
+              "cid": 5,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "board",
+              "seqno": 0
+            },
+            {
+              "cid": 9,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "agent",
+              "seqno": 1
+            },
+            {
+              "cid": 1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "queue",
+              "seqno": 2
+            },
+            {
+              "cid": 2,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "budget",
+              "seqno": 3
+            },
+            {
+              "cid": 4,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "period",
+              "seqno": 4
+            },
+            {
+              "cid": -1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 0,
+              "name": null,
+              "seqno": 5
+            }
+          ],
+          "name": "idx_spend_records_restored",
+          "origin": "c",
+          "partial": 1,
+          "seq": 0,
+          "unique": 1
+        },
+        {
+          "columns": [
+            {
+              "cid": 5,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "board",
+              "seqno": 0
+            },
+            {
+              "cid": 9,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "agent",
+              "seqno": 1
+            },
+            {
+              "cid": 1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "queue",
+              "seqno": 2
+            },
+            {
+              "cid": 2,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "budget",
+              "seqno": 3
+            },
+            {
+              "cid": 4,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "period",
+              "seqno": 4
+            },
+            {
+              "cid": -1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 0,
+              "name": null,
+              "seqno": 5
+            }
+          ],
+          "name": "idx_spend_records_slowed",
+          "origin": "c",
+          "partial": 1,
+          "seq": 1,
+          "unique": 1
         },
         {
           "columns": [
@@ -10536,7 +10671,7 @@
           "name": "idx_spend_records_told",
           "origin": "c",
           "partial": 1,
-          "seq": 2,
+          "seq": 4,
           "unique": 1
         }
       ]

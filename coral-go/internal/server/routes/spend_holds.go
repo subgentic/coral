@@ -265,12 +265,18 @@ func spendTeams(q *board.SpendQueue) []string {
 func (h *SpendQueuesHandler) askApproval(ctx context.Context, project string, q board.SpendQueue) {
 	names := h.B.BoardMentionNames(ctx, project)
 	quote := func(s string) string { return board.DefuseMentions(clitext.Clean(s), names) }
-	does := "hold new work"
-	if !q.Holds() {
-		does = "ask you in Needs you" // a queue that only asks (Security's SHOULD on task #24845)
+	var does []string
+	if q.Slows() {
+		does = append(does, "switch agents to a cheaper model") // slice 12 (task #24847)
 	}
-	text := fmt.Sprintf("@Operator [Coral spend] The spend queue \"%s\" waits for your approval: %s\nApprove lets it %s as its budgets fill. Deny keeps its notices and takes out its waiting and asked stages.",
-		quote(q.Name), quote(spendUnderstood(q)), does)
+	if q.Holds() {
+		does = append(does, "hold new work")
+	}
+	if len(does) == 0 {
+		does = append(does, "ask you in Needs you") // a queue that only asks (Security's SHOULD on task #24845)
+	}
+	text := fmt.Sprintf("@Operator [Coral spend] The spend queue \"%s\" waits for your approval: %s\nApprove lets it %s as its budgets fill. Deny keeps its notices and takes out its slowed, waiting and asked stages.",
+		quote(q.Name), quote(spendUnderstood(q)), strings.Join(does, " and "))
 	msg, err := h.postSpendNotice(ctx, project, text)
 	if err != nil {
 		slog.Warn("spend approval question not posted", "board", project, "queue", q.Name, "error", err)

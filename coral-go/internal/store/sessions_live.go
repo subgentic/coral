@@ -504,6 +504,12 @@ func (s *SessionStore) SetPrompt(ctx context.Context, sessionID string, prompt *
 	return n > 0, err
 }
 
+// ClearSessionModel forgets the session's stored model, so its next start uses its program's own default (a spend budget's cheaper model going back, task #24847).
+func (s *SessionStore) ClearSessionModel(ctx context.Context, sessionID string) error {
+	_, err := s.db.ExecContext(ctx, "UPDATE live_sessions SET model = NULL WHERE session_id = ?", sessionID)
+	return err
+}
+
 // UpdateContextWindow updates the context window and optionally the model for a live session.
 func (s *SessionStore) UpdateContextWindow(ctx context.Context, sessionID string, contextWindow int, model string) error {
 	if model != "" {

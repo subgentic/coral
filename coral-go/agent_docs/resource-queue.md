@@ -15,10 +15,11 @@ A spend queue holds budgets of model tokens (or US dollars) per day, week or mon
 What happens as a budget fills is its stages, each at a share of the budget:
 
 - `told` (`tell_orchestrator`, 80% unless the definition says otherwise): each team the budget covers gets one notice on its board, addressed to its Orchestrators, once per budget and period.
+- `slowed` (`cheaper_model`): work slows before it stops. `"model": {"claude": "claude-haiku-5-5", "codex": "gpt-5-mini"}` names the cheaper model for each kind of agent. An agent in the budget's scope is switched when it claims its next task: a Claude agent that is awake between its turns, with the Operator's checked switch; another kind gets the model at its next start; a kind the stage does not name is not switched. A model of another kind (a GPT model for Claude) is refused. It goes back to the model it ran at its first claim once the budget no longer slows it (the next period, or an amount added); an agent whose model someone changed since is left as it is. Each switch, and each going back, is in Records.
 - `waiting` (`hold_new_work`): new work waits. `coral-board task claim` answers "this budget is used up, your place is kept" for an agent in the budget's scope, naming the task that waits; an Orchestrator's wake or launch of such an agent is refused with the same words. A goal's budget passes over the goal's tasks: the agent is offered its next other task. Nothing is taken away and a turn that is running is never cut off. The Operator's own wake or launch is never refused. A queue that names `teams` holds only agents of those teams.
 - `asked` (`ask_operator`): one question in the Operator's Needs you, once per budget and period, with the answers the stage's `offer` names: `{"add": 500000}` (add that much for this period) and `"wait"` (let it wait). The Spend view shows the same question with the same buttons.
 
-An Orchestrator's queue with a `waiting` or an `asked` stage waits for the Operator's approval in Needs you: until it is approved it tells, and holds and asks nothing; Deny keeps its notices and takes its `waiting` and `asked` stages out. The Operator's own queue is approved by being made. No model is switched yet (`slowed`, `cheaper_model`, comes later). A budget is counted at most a minute late, so one long turn can pass it.
+An Orchestrator's queue with a `slowed`, `waiting` or `asked` stage waits for the Operator's approval in Needs you: until it is approved it tells, and switches, holds and asks nothing; Deny keeps its notices and takes its `slowed`, `waiting` and `asked` stages out. The Operator's own queue is approved by being made. A budget is counted at most a minute late, so one long turn can pass it.
 
 ### Paid calls
 
@@ -37,6 +38,7 @@ Coral cannot see a call to a paid service (an image API, a search API), so it is
    {"name": "Web app team", "scope": {"team": "Web app"}, "per": "day", "amount": 3000000},
    {"name": "QA Engineer", "scope": {"agent": "QA Engineer", "team": "Web app"}, "per": "week", "amount": 1000000}]},
  "stages": [{"key": "running"}, {"key": "told", "at": 80, "do": "tell_orchestrator"},
+            {"key": "slowed", "at": 90, "do": "cheaper_model", "model": {"claude": "claude-haiku-5-5"}},
             {"key": "waiting", "at": 100, "do": "hold_new_work"},
             {"key": "asked", "at": 100, "do": "ask_operator", "offer": [{"add": 500000}, "wait"]}],
  "done": {"reset": "period"}}

@@ -46,8 +46,10 @@ type SpendQueuesHandler struct {
 	GoalUsage func(ctx context.Context, since string) (map[string]GoalSpend, error)
 	// Notify tells the board's pages that a question was filed (nil: they see it at their next read).
 	Notify func(project string)
-	Now    func() time.Time
-	Loc    *time.Location // the periods' clock: this computer's
+	// SwitchModel switches a live session to model for a budget's cheaper_model ("" is its program's own default); live says it was switched in its running session (nil: nobody is switched).
+	SwitchModel func(ctx context.Context, sessionID, model string) (live bool, err error)
+	Now         func() time.Time
+	Loc         *time.Location // the periods' clock: this computer's
 
 	// the queues that price commands, as the shell hook last read them (spend_paid.go)
 	matchMu sync.Mutex
@@ -128,11 +130,12 @@ type SpendMeter struct {
 type spendHeld struct {
 	Who     string `json:"who"`
 	Team    string `json:"team,omitempty"`
-	State   string `json:"state"`            // waiting | provider_limit
+	State   string `json:"state"`            // waiting | slowed | slowed_next | provider_limit
 	Budget  string `json:"budget,omitempty"` // the budget that holds it, and its period's word (waiting)
 	Word    string `json:"word,omitempty"`
 	TaskID  int64  `json:"task_id,omitempty"`
 	What    string `json:"what"`
+	Model   string `json:"model,omitempty"` // slowed: the cheaper model it runs; slowed_next: the one it will
 	ResetAt string `json:"reset_at,omitempty"`
 	Since   string `json:"since"`
 }
@@ -256,7 +259,7 @@ func (h *SpendQueuesHandler) meters(ctx context.Context, q board.SpendQueue) ([]
 			if st.Key == "running" {
 				continue
 			}
-			if q.Pending && (st.Key == "waiting" || st.Key == "asked") { // not approved yet: drawn as ahead, never reached
+			if q.Pending && (st.Key == "slowed" || st.Key == "waiting" || st.Key == "asked") { // not approved yet: drawn as ahead, never reached
 				if m.Next == nil {
 					c := st
 					m.Next = &c
@@ -292,6 +295,7 @@ func (h *SpendQueuesHandler) view(ctx context.Context, q board.SpendQueue, full 
 	}
 	v.Meters = ms
 	h.addHolds(ctx, &v, recs)
+	h.addSlowed(ctx, &v, recs)
 	scoped := func(team, agent string) bool {
 		for _, b := range q.Budgets {
 			if inScope(b.Scope, team, agent) {
@@ -473,8 +477,16 @@ func (h *SpendQueuesHandler) Put(w http.ResponseWriter, r *http.Request) {
 	if !h.goalsAreTheirTeams(w, r, d.Limits.Budgets) {
 		return
 	}
+	for _, st := range d.Stages { // a cheaper model must be one its kind of agent runs (task #24847): a Claude agent is never told to run a GPT model
+		for kind, model := range st.Model {
+			if err := validateAgentModel(kind, model); err != nil {
+				errBadRequest(w, "slowed's model for "+kind+": "+err.Error())
+				return
+			}
+		}
+	}
 	q := board.SpendQueue{Name: name, Description: d.Description, Teams: d.Teams, Movers: d.Movers, Words: d.Words, Budgets: d.Limits.Budgets, Stages: d.Stages, Reset: d.Done.Reset, CreatedBy: who}
-	q.Pending = team != "" && (q.Holds() || q.Asks()) // an Orchestrator's hold, or its question to the Operator, waits for the Operator (open question 5; Security's SHOULD on task #24845: a queue that only asks would put questions in Needs you unapproved); the Operator's own is approved by being made
+	q.Pending = team != "" && (q.Slows() || q.Holds() || q.Asks()) // slice 12: a switch of model too; an Orchestrator's hold, or its question to the Operator, waits for the Operator (open question 5; Security's SHOULD on task #24845: a queue that only asks would put questions in Needs you unapproved); the Operator's own is approved by being made
 	prev, _ := h.B.GetSpendQueue(r.Context(), name)
 	out, created, err := h.B.PutSpendQueue(r.Context(), q)
 	if err != nil {
@@ -525,6 +537,9 @@ func spendUnderstood(q board.SpendQueue) string {
 	if at := q.TellAt(); at > 0 {
 		s += fmt.Sprintf(". At %d%% the Orchestrators are told once per period", at)
 	}
+	if st := q.Stage("slowed"); st != nil {
+		s += ". " + slowWords(st)
+	}
 	if at := q.StageAt("waiting"); at > 0 {
 		s += fmt.Sprintf(". At %d%% new work in its scope waits (a running turn is never cut off)", at)
 	}
@@ -540,7 +555,23 @@ func spendUnderstood(q board.SpendQueue) string {
 		}
 	}
 	if q.Pending {
-		s += ". The waiting and asked stages start when the Operator approves this queue in Needs you"
+		var gated []string
+		for _, g := range []struct {
+			on   bool
+			word string
+		}{{q.Slows(), "slowed"}, {q.Holds(), "waiting"}, {q.Asks(), "asked"}} {
+			if g.on {
+				gated = append(gated, g.word)
+			}
+		}
+		if len(gated) == 1 {
+			s += ". The " + gated[0] + " stage starts when the Operator approves this queue in Needs you"
+		} else if len(gated) > 1 {
+			s += ". The " + strings.Join(gated[:len(gated)-1], ", ") + " and " + gated[len(gated)-1] + " stages start when the Operator approves this queue in Needs you"
+		}
+	}
+	if q.Slows() {
+		return s + "."
 	}
 	if q.Holds() || q.Stage("asked") != nil {
 		return s + ". No model is switched."

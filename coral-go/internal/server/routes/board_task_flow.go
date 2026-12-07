@@ -74,6 +74,10 @@ func (h *BoardHandler) ClaimTask(w http.ResponseWriter, r *http.Request) {
 	}
 	h.endOwnWaits(r.Context(), project, body.SubscriberID) // it has work in hand: a wait it parked on is over (#7765)
 	h.recordClaimThinking(r.Context(), project, body.SubscriberID, task.ID)
+	if h.spendSlow != nil { // a budget at its slowed stage switches the agent to a cheaper model between its tasks (task #24847): after the answer, never in its way
+		who := body.SubscriberID
+		h.goBG(func() { h.spendSlow(context.Background(), project, who) })
+	}
 	// Post board notification asynchronously to avoid DB contention
 	h.goBG(func() {
 		ctx := context.Background()
@@ -361,6 +365,11 @@ type SpendClaimFunc func(ctx context.Context, project, agent string, requested i
 
 // SetSpendClaim sets the spend queues' check of a claim (nil: no budget holds anything).
 func (h *BoardHandler) SetSpendClaim(f SpendClaimFunc) { h.spendClaim = f }
+
+// SetSpendSlow sets the spend queues' cheaper_model look at an agent that claimed a task (nil: no budget switches models).
+func (h *BoardHandler) SetSpendSlow(f func(ctx context.Context, project, agent string)) {
+	h.spendSlow = f
+}
 
 // SpendButtonFunc runs a claimed spend button (task #24845).
 type SpendButtonFunc func(w http.ResponseWriter, r *http.Request, project string, askID int64, b board.AskButton, out map[string]any)

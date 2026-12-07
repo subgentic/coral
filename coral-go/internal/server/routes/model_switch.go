@@ -2,6 +2,8 @@ package routes
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"net/http"
 	"regexp"
 	"strings"
@@ -14,6 +16,7 @@ import (
 	"github.com/subgentic/coral/internal/agentmodels"
 	at "github.com/subgentic/coral/internal/agenttypes"
 	"github.com/subgentic/coral/internal/jsonl"
+	"github.com/subgentic/coral/internal/naming"
 	"github.com/subgentic/coral/internal/proxy"
 	"github.com/subgentic/coral/internal/ptr"
 	"github.com/subgentic/coral/internal/safego"
@@ -237,11 +240,27 @@ func (h *SessionsHandler) SwitchModel(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	sw := &modelSwitch{State: switchPending}
+	var mp, lp *string
 	if body.Model != nil {
-		sw.Model = &model
+		mp = &model
 	}
 	if body.Thinking != nil {
+		lp = &level
+	}
+	started := h.startLiveSwitch(r.Context(), name, agentType, ls, mp, lp)
+	writeJSON(w, http.StatusAccepted, map[string]any{"ok": true, "switch": started})
+}
+
+// startLiveSwitch starts a checked switch of a live agent's model and/or level in the background: typed once the agent is between turns, stored when its transcript confirms it.
+func (h *SessionsHandler) startLiveSwitch(ctx context.Context, name, agentType string, ls *store.LiveSession, mp, lp *string) modelSwitch {
+	var model, level string
+	sw := &modelSwitch{State: switchPending}
+	if mp != nil {
+		model = *mp
+		sw.Model = &model
+	}
+	if lp != nil {
+		level = *lp
 		sw.Thinking = &level
 	}
 	tm := switchTiming.Load()
@@ -249,7 +268,7 @@ func (h *SessionsHandler) SwitchModel(w http.ResponseWriter, r *http.Request) {
 	sw.cancel = cancel
 	h.modelSwitches.begin(ls.SessionID, sw) // a choice made while another is pending replaces it
 	seq := sw.seq
-	_, busy := h.latestEvent(r.Context(), ls.SessionID)
+	_, busy := h.latestEvent(ctx, ls.SessionID)
 	if busy {
 		h.modelSwitches.update(ls.SessionID, seq, func(s *modelSwitch) { s.AfterReply = true })
 	}
@@ -260,9 +279,39 @@ func (h *SessionsHandler) SwitchModel(w http.ResponseWriter, r *http.Request) {
 	safego.Go("server/routes/model_switch", func() {
 		defer h.modelSwitches.running.Done()
 		defer cancel()
-		h.runModelSwitch(ctx, seq, name, agentType, ls.SessionID, workDir, body.Model != nil, model, body.Thinking != nil, level)
+		h.runModelSwitch(ctx, seq, name, agentType, ls.SessionID, workDir, mp != nil, model, lp != nil, level)
 	})
-	writeJSON(w, http.StatusAccepted, map[string]any{"ok": true, "switch": started})
+	return started
+}
+
+// SpendSwitchModel is a spend budget's cheaper_model (task #24847, spec section 4.1): the budget's approval is the Operator's standing yes, so no person's click is asked. A Claude agent that is
+// awake is switched live, between turns, with the Operator's own checked switch; any other agent (or one asleep) gets the model stored for its next start. live says which. model "" is the program's own default.
+func (h *SessionsHandler) SpendSwitchModel(ctx context.Context, sessionID, model string) (live bool, err error) {
+	ls, err := h.ss.GetLiveSession(ctx, sessionID)
+	if err != nil {
+		return false, err
+	}
+	if ls == nil {
+		return false, fmt.Errorf("no live session %s", sessionID)
+	}
+	awake := liveSwitchTypes[ls.AgentType] && ls.IsSleeping == 0 && ls.IsArchived == 0
+	if model == "" { // back to the program's own default: the model it ran before had none stored
+		if !awake {
+			return false, h.ss.ClearSessionModel(ctx, sessionID)
+		}
+		model = "default"
+	}
+	if !agentmodels.ValidModelValue(model) {
+		return false, errors.New(errInvalidModel)
+	}
+	if err := validateAgentModel(ls.AgentType, model); err != nil {
+		return false, err
+	}
+	if awake {
+		h.startLiveSwitch(ctx, naming.SessionName(ls.AgentType, ls.SessionID), ls.AgentType, ls, &model, nil)
+		return true, nil
+	}
+	return false, h.ss.UpdateContextWindow(ctx, sessionID, proxy.LookupContextWindow(model), model)
 }
 
 // switchFail ends a switch as failed, with a message the operator can read.

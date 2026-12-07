@@ -162,6 +162,11 @@ func (s *Server) configureBoardHandlers(h *routeHandlers) (*routes.BoardHandler,
 		}
 		return s.spendQueues.ClaimCheck(ctx, project, agent, requested)
 	})
+	boardHandler.SetSpendSlow(func(ctx context.Context, project, agent string) { // cheaper_model (task #24847)
+		if s.spendQueues != nil {
+			s.spendQueues.SlowCheck(ctx, project, agent)
+		}
+	})
 	boardHandler.SetSpendButtons(func(w http.ResponseWriter, r *http.Request, project string, askID int64, b board.AskButton, out map[string]any) {
 		if s.spendQueues == nil {
 			http.Error(w, "the spend queues are not running", http.StatusServiceUnavailable)

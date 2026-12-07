@@ -30,7 +30,7 @@ const tone = (share, at) => (share >= 100 ? 'full' : at > 0 && share >= at ? 'ho
 /** The sidebar's rows for the Spend section: each queue, how many budgets, and how many agents wait for a provider's limit. */
 export function spendNavItems(list) {
     return (list || []).map(q => {
-        const n = (q.budgets || q.meters || []).length, waiting = (q.held || []).length, sub = plural(n, 'budget');
+        const n = (q.budgets || q.meters || []).length, waiting = (q.held || []).filter(h => !/^slowed/.test(h.state)).length, sub = plural(n, 'budget');
         return { key: `spend:${q.name}`, label: words(q.name), sub, icon: 'insights', ...(waiting ? { count: `${waiting} waiting`, words: `${sub}, ${waiting} waiting` } : { words: sub }) };
     });
 }
@@ -47,12 +47,13 @@ function meter(m, tellAt) {
     const used = el('span'); used.append(el('b', null, spendFigure(m.used, m.unit) + unitWord(m.unit)), ` of ${spendFigure((Number(m.amount) || 0) + (Number(m.added) || 0), m.unit, true)} · ${share}%`);
     if (m.added > 0) used.append(` · ${spendFigure(m.added, m.unit, true)} added ${m.period?.word || ''}`.trimEnd());
     if (m.paid > 0) used.append(` · ${spendFigure(m.paid, m.unit)}${unitWord(m.unit)} in paid calls`);
-    const NEXT = { told: 'tell the Orchestrators', waiting: 'new work waits', asked: 'you are asked' };
+    const NEXT = { told: 'tell the Orchestrators', slowed: 'new tasks start on the cheaper model', waiting: 'new work waits', asked: 'you are asked' };
     let what = 'no rule: the meter only';
     if (m.stage === 'waiting' || m.stage === 'asked') what = `now: new work waits${m.stage === 'asked' ? ' · you were asked' : ''}`;
+    else if (m.stage === 'slowed') what = 'now: new tasks start on the cheaper model'; // slice 12 (task #24847), the mock's words
     else if (m.stage === 'told') what = `now: the Orchestrators were told${(m.told || []).length ? ` (${(m.told || []).map(words).join(', ')})` : ''}`;
-    if (m.next && m.stage !== 'waiting' && m.stage !== 'asked') {
-        const next = `${NEXT[m.next.key] || words(m.next.key)} at ${m.next.at}%${m.pending && (m.next.key === 'waiting' || m.next.key === 'asked') ? ', once you approve it' : ''}`;
+    if (m.next && !['slowed', 'waiting', 'asked'].includes(m.stage)) { // a slowed meter says only what happens now, as the mock
+        const next = `${NEXT[m.next.key] || words(m.next.key)} at ${m.next.at}%${m.pending && ['slowed', 'waiting', 'asked'].includes(m.next.key) ? ', once you approve it' : ''}`;
         what = m.stage === 'told' ? `${what} · next: ${next}` : `next: ${next}`;
     }
     foot.append(used, el('span', 'queue-spend-next', what));
@@ -63,13 +64,16 @@ function meter(m, tellAt) {
 const since = iso => { const t = Date.parse(iso); if (!t) return ''; const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`; };
 const clock = iso => { const t = new Date(iso); return isNaN(t) ? '' : t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }); };
 
+// A Coral budget's states, as the mock's pills: Waiting is amber (slice 10); the cheaper model, switched or at the next task, is blue (slice 12, task #24847).
+const STATE = { waiting: ['queue-spend-waiting', 'Waiting'], slowed: ['queue-spend-slowed', 'Cheaper model'], slowed_next: ['queue-spend-slowed', 'Cheaper model next'] };
+
 /** The held agents, as the mock's table, drawn by the one table component (data_table): at 1280 its columns, folded narrow to the name and then each cell under its label, as the mock's phone cards. */
 function heldTable(rows) {
     const columns = [
         { key: 'who', label: 'Who', tone: 'primary', width: 'content', cell: r => { const f = document.createDocumentFragment(); f.append(el('span', null, words(r.who))); if (r.team) f.append(el('span', 'queue-spend-team', words(r.team))); return f; } }, // the team under the name at 1280 and beside it in the phone's folded row, as the mock; the name opens nothing, so it is text, not a button
         { key: 'what', label: 'What is held', width: 'grow', cell: r => (r.reset_at ? `Waiting for its model provider's limit to reset at ${clock(r.reset_at)}` : words(r.what)) },
-        { key: 'state', label: 'State', width: 'content', cell: r => r.state === 'waiting' ? el('span', 'chip chip-tag queue-spend-waiting', 'Waiting') : DT.tag('Provider limit') },
-        { key: 'budget', label: 'Budget', width: 'content', cell: r => (r.state === 'waiting' ? [words(r.budget), r.word].filter(Boolean).join(' · ') : 'not a Coral budget') },
+        { key: 'state', label: 'State', width: 'content', cell: r => STATE[r.state] ? el('span', `chip chip-tag ${STATE[r.state][0]}`, STATE[r.state][1]) : DT.tag('Provider limit') },
+        { key: 'budget', label: 'Budget', width: 'content', cell: r => (STATE[r.state] ? [words(r.budget), r.word].filter(Boolean).join(' · ') : 'not a Coral budget') },
         { key: 'since', label: 'Since', width: 'content', nowrap: true, cell: r => since(r.since) },
     ];
     const box = el('div', 'queue-spend-held');
@@ -77,18 +81,21 @@ function heldTable(rows) {
     return box;
 }
 
+const KIND = { claude: 'Claude', codex: 'Codex', pi: 'Pi', agy: 'Antigravity', antigravity: 'Antigravity', gemini: 'Gemini', hermes: 'Hermes', opencode: 'OpenCode' };
+
 function rulesList(q) {
     const ul = el('ul', 'queue-spend-rules');
     for (const s of q.stages || []) {
         if (s.key === 'running') ul.append(el('li', null, 'Running: under every threshold, nothing changes.'));
         else if (s.key === 'told') ul.append(el('li', null, `At ${s.at}%: the Orchestrators of each team the budget covers are told on their board, once per budget and period.`));
+        else if (s.key === 'slowed') ul.append(el('li', null, `At ${s.at}%: new tasks start on the cheaper model: ${Object.entries(s.model || {}).sort().map(([k, v]) => `${words(KIND[k] || k)} agents on ${words(v)}`).join(', ')}. A Claude agent is switched between its tasks; another kind at its next start; any other kind is not switched. It goes back at the next period.`));
         else if (s.key === 'waiting') ul.append(el('li', null, `At ${s.at}%: new work waits. An agent in the budget's scope is refused its next task (a goal's budget passes over the goal's tasks), and an Orchestrator's wake or launch of it is refused; it keeps its place.`));
         else if (s.key === 'asked') ul.append(el('li', null, `At ${s.at}%: you are asked in Needs you, once per budget and period: ${(s.offer || ['wait']).map(o => (o === 'wait' ? 'let it wait' : `add ${spendFigure(o.add, '', true)}`)).join(', or ')}.`));
     }
     for (const b of q.budgets || []) for (const x of b.match || []) ul.append(el('li', null, `A command with "${words(x.words)}" counts an estimated ${spendFigure(x.amount, 'usd')} in ${words(b.name)} before it runs${(q.stages || []).some(s => s.key === 'waiting') ? ', and is held when that budget is used up' : ''}.`));
     const how = el('li'); how.append('An agent records a paid call with ', el('code', null, `coral-board queues spend "${words(q.name)}" --amount 0.40 --unit usd --what "image API"`), '; with --wait it asks first and waits for room.');
     ul.append(how);
-    if (q.pending) ul.append(el('li', null, 'This queue waits for your approval in Needs you: until then it tells, and holds and asks nothing.'));
+    if (q.pending) ul.append(el('li', null, 'This queue waits for your approval in Needs you: until then it tells, and switches, holds and asks nothing.'));
     ul.append(el('li', 'queue-spend-sub', 'A budget never stops a turn that is running, kills an agent or takes a task away. It is counted at most a minute late, so one long turn can pass it. Each budget is empty again at the start of its next period.'));
     return ul;
 }
@@ -105,6 +112,8 @@ function recordWords(r, unit = 'tokens') {
     if (r.kind === 'told') return `Told ${words(r.board)} at ${spendFigure(r.amount, unit)}${unitWord(unit)}`;
     if (r.kind === 'held') return `${words(r.what)} (${words(r.board)}) waits${r.amount > 0 ? `: task #${Math.round(r.amount)}` : ''}`;
     if (r.kind === 'asked') return `You were asked on ${words(r.board)}`;
+    if (r.kind === 'slowed') return `${words(r.agent)} (${words(r.board)}) moved to ${words(r.model)}${r.what ? ` from ${words(r.what)}` : ''}`;
+    if (r.kind === 'restored') return r.what ? `${words(r.agent)} (${words(r.board)}) went back to ${words(r.what)}` : `${words(r.agent)} (${words(r.board)}) stays on ${words(r.model)} for the new period`;
     if (r.kind === 'added') return `${spendFigure(r.amount, unit, true)}${unitWord(unit)} added by ${words(r.what || 'the Operator')}`;
     if (isPaid(r)) return `Paid call${/^match$/.test(r.period) ? ' (an estimate)' : ''}: ${spendFigure(r.amount, r.unit)}${unitWord(r.unit)} for ${words(r.what)}, by ${words(r.agent || 'the Operator')}${r.board ? ` (${words(r.board)})` : ''}`;
     return words(r.kind);

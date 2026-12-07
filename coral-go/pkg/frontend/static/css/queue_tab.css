@@ -84,6 +84,7 @@
 .queue-spend-foot { color: var(--text-secondary); font-size: var(--fs-base); margin: 12px 0 0; }
 .queue-spend-rules { margin: 8px 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 6px; }
 /* The Operator's open question about a used-up budget (task #24845), the mock's Needs you bar: what waits and when it starts again, then the answers. */
+.queue-spend-held .queue-spend-slowed { white-space: nowrap; background: rgba(var(--accent-rgb), 0.18); color: var(--link-text, var(--accent)); } /* Cheaper model is blue, as the mock's info pill (task #24847) */
 .queue-spend-held .queue-spend-waiting { white-space: nowrap; background: rgba(var(--warning-rgb), 0.18); color: var(--warning-text); } /* Waiting is amber, as in the mock (task #24845); Provider limit stays the plain tag */
 .queue-spend-ask { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; background: rgba(var(--warning-rgb), 0.18); color: var(--text-primary); border-radius: var(--radius-lg); padding: 10px 14px; margin: 10px 0; font-size: var(--fs-md); }
 .queue-spend-ask-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }

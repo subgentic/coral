@@ -417,7 +417,7 @@ func TestTheNewStagesAreCheckedAndCheaperModelStillWaits(t *testing.T) {
 		stages []any
 		want   string
 	}{
-		{[]any{map[string]any{"key": "slowed", "at": 90, "do": "cheaper_model"}}, "comes in a later Coral"},
+		{[]any{map[string]any{"key": "slowed", "at": 90, "do": "cheaper_model"}}, "slowed needs model"}, // slice 12 (task #24847)
 		{[]any{map[string]any{"key": "waiting", "at": 100, "do": "ask_operator"}}, "waiting does hold_new_work"},
 		{[]any{map[string]any{"key": "waiting"}}, "waiting needs at"},
 		{[]any{map[string]any{"key": "waiting", "at": 100, "offer": []any{"wait"}}}, "only asked has an offer"},
