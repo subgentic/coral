@@ -246,8 +246,8 @@ func TestThePendingToolPostAsksTheSpendQueuesAboutAPricedCommand(t *testing.T) {
 	assert.InDelta(t, 0.8, budgetMeter(t, g.show("Paid APIs"), "Images")["used"], 1e-9, "two calls ran and were counted; the held one was not")
 }
 
-// Task #24961 (Security's SHOULD on slice 11): a report is the agent's own word, so one is never more than the largest budget it counts in, and one agent reports at most
-// board.MaxPaidReportsPerDay in 24 hours. The Operator is not bounded: an agent's mistake is theirs to correct.
+// Task #24961 (Security's SHOULD on slice 11): a report is the agent's own word, so one is never more than a quarter of the largest budget it counts in (task #24967: one report
+// can no longer fill a budget and hold every team's new work), and one agent reports at most board.MaxPaidReportsPerDay in 24 hours. The Operator is not bounded: an agent's mistake is theirs to correct.
 func TestAPaidReportIsBoundedInSizeAndInNumberPerAgentPerDay(t *testing.T) {
 	g := newPaidRig(t)
 	code, out := g.do("operator", "PUT", "/api/spend-queues/Paid%20APIs", paidQueue(nil))
@@ -259,12 +259,15 @@ func TestAPaidReportIsBoundedInSizeAndInNumberPerAgentPerDay(t *testing.T) {
 	code, out = spend("token:Docs Writer", map[string]any{"amount": 1e9, "what": "a huge call"})
 	assert.Equal(t, 422, code, "%v", out)
 	assert.Equal(t, "too_large", out["code"])
-	assert.Equal(t, `too large: a paid call of $1000000000.00 is more than any budget of "Paid APIs" it counts in (the largest is $100.00). Nothing was recorded. A call that big is the Operator's to record.`, out["error"])
-	code, out = spend("token:QA Engineer", map[string]any{"amount": 100.01, "what": "image API"})
-	assert.Equal(t, 422, code, "more than the budget of everything, the largest it counts in: %v", out)
-	assert.Equal(t, before, budgetMeter(t, g.show("Paid APIs"), "Everything")["used"], "nothing was counted")
+	assert.Equal(t, `too large: a paid call of $1000000000.00 is more than one report may be: a quarter of the largest budget of "Paid APIs" it counts in ($100.00), so $25.00. Nothing was recorded. A call that big is the Operator's to record.`, out["error"])
 	code, out = spend("token:QA Engineer", map[string]any{"amount": 100, "what": "image API"})
-	assert.Equal(t, 201, code, "a call as large as a budget is recorded: %v", out)
+	assert.Equal(t, 422, code, "a report as large as a whole budget would fill it and hold the team's new work: %v", out)
+	code, out = spend("token:QA Engineer", map[string]any{"amount": 25.01, "what": "image API"})
+	assert.Equal(t, 422, code, "more than a quarter of the budget of everything, the largest it counts in: %v", out)
+	assert.Equal(t, "too_large", out["code"])
+	assert.Equal(t, before, budgetMeter(t, g.show("Paid APIs"), "Everything")["used"], "nothing was counted")
+	code, out = spend("token:QA Engineer", map[string]any{"amount": 25, "what": "image API"})
+	assert.Equal(t, 201, code, "a call of a quarter of the largest budget is recorded: %v", out)
 	code, out = spend("operator", map[string]any{"amount": 500, "what": "the month's invoice"})
 	assert.Equal(t, 201, code, "the Operator records any size: %v", out)
 

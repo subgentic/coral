@@ -26,6 +26,9 @@ import (
 // By itself: a usd budget's match ({words, amount}) prices a command. The shell hook (pending_tool.go) asks PaidMatch before a Bash call runs: a matched command is recorded with the matched words, never the
 // command line (it holds secrets), and is held when its budget has reached the queue's waiting stage, with the hold_new_work words. Any error lets the command run, as the resource hook does.
 
+// maxPaidReportShare: one agent's paid report is at most 1/maxPaidReportShare of the largest budget it counts in.
+const maxPaidReportShare = 4
+
 // paidIn is what the queue's paid calls since the budget's period start add to it: its unit, its scope (a goal's budget counts model tokens only). The calls are read summed
 // by team, agent and unit (one row per agent, task #24961), once per period start.
 func (h *SpendQueuesHandler) paidIn(ctx context.Context, read map[string][]board.SpendPaidSum, q board.SpendQueue, b board.SpendBudget, since string) (float64, error) {
@@ -132,7 +135,7 @@ func (h *SpendQueuesHandler) RecordPaid(w http.ResponseWriter, r *http.Request) 
 	}
 	var counts []spendPaidCount
 	var full *SpendMeter
-	most := 0.0 // the largest budget the call counts in: one report is never more than that (task #24961)
+	most := 0.0 // the largest budget the call counts in: one report is never more than a quarter of it (tasks #24961, #24967)
 	for i := range ms {
 		m := &ms[i]
 		if m.Unit != body.Unit || m.Scope.Goal > 0 || !inScope(m.Scope, team, agent) || (team != "" && len(q.Teams) > 0 && !containsString(q.Teams, team)) {
@@ -157,9 +160,10 @@ func (h *SpendQueuesHandler) RecordPaid(w http.ResponseWriter, r *http.Request) 
 		writeError(w, http.StatusUnprocessableEntity, "no_budget", fmt.Sprintf("no budget of %q counts %s for %s: nothing was recorded", q.Name, body.Unit, who))
 		return
 	}
-	if team != "" && body.Amount > most {
-		writeError(w, http.StatusUnprocessableEntity, "too_large", fmt.Sprintf("too large: a paid call of %s is more than any budget of %q it counts in (the largest is %s). Nothing was recorded. A call that big is the Operator's to record.",
-			spendFigure(body.Amount, body.Unit), q.Name, spendFigure(most, body.Unit)))
+	// One report is at most a quarter of the largest budget it counts in (task #24967): a report as large as a budget could fill it alone and hold every team's new work.
+	if limit := most / maxPaidReportShare; team != "" && body.Amount > limit {
+		writeError(w, http.StatusUnprocessableEntity, "too_large", fmt.Sprintf("too large: a paid call of %s is more than one report may be: a quarter of the largest budget of %q it counts in (%s), so %s. Nothing was recorded. A call that big is the Operator's to record.",
+			spendFigure(body.Amount, body.Unit), q.Name, spendFigure(most, body.Unit), spendFigure(limit, body.Unit)))
 		return
 	}
 	if team != "" {
