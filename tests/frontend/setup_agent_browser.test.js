@@ -14,7 +14,7 @@ const BASE = require('./test_base').BASE;
         // cli-check answers from window.__ready (flipped by the test); settings writes are kept in window.__puts.
         await ev(`(() => { const real = window.fetch; window.__ready = { claude: false, codex: false, agy: false }; window.__puts = [];
             window.fetch = (u, o = {}) => { const url = new URL(String(u), location.href), p = url.pathname;
-                if (p === '/api/system/cli-check') { const t = url.searchParams.get('type') || 'claude'; (window.__sources ||= []).push(url.searchParams.get('source') || ''); return Promise.resolve(Response.json({ agent_type: t, found: !!window.__ready[t], status: window.__ready[t] ? 'ok' : 'missing' })); }
+                if (p === '/api/system/cli-check') { const t = url.searchParams.get('type') || 'claude'; (window.__sources ||= []).push(url.searchParams.get('source') || ''); (window.__allSources ||= []).push(t + ':' + (url.searchParams.get('source') || 'plain')); return Promise.resolve(Response.json({ agent_type: t, found: !!window.__ready[t], status: window.__ready[t] ? 'ok' : 'missing' })); }
                 if (p === '/api/board/projects') return Promise.resolve(Response.json([]));
                 if (p === '/api/settings' && o.method === 'PUT') { const b = JSON.parse(o.body); if (b.cli_path_claude === 'C:\\\\nowhere\\\\claude.exe') return Promise.resolve(Response.json({ error: 'cli_path_claude: no file at C:\\\\nowhere\\\\claude.exe' }, { status: 400 })); window.__puts.push(b); return Promise.resolve(Response.json({ ok: true })); }
                 return real(u, o); };
@@ -37,6 +37,9 @@ const BASE = require('./test_base').BASE;
         await waitFor(`document.querySelector('#setup-agent-modal .setup-agent-path-note').textContent === 'Saved.'`, 'an accepted path is saved and checked again');
         assert.ok((await ev(`window.__puts`)).some(p => p.cli_path_claude === 'D:\\tools\\claude.exe'), 'saved as cli_path_claude');
         assert.deepEqual(await ev(`window.__sources`), Array(6).fill('cli_recheck'), 'the check after a saved path is a re-check');
+        // Task #24912: Coral already knew none was ready (asked just before), so New agent opened the dialog without drawing the New agent form behind it. Drawn there, the form's
+        // folder, provider and CLI reads (13 plain checks) ran for nothing, then landed after the dialog's own checks on a slow run. No plain check at all so far, only the test's and the dialog's re-checks.
+        assert.deepEqual((await ev(`window.__allSources`)).filter(s => !s.endsWith(':cli_recheck')), [], 'the form was never drawn behind the dialog, so nothing but the dialog checked');
         assert.ok(await ev(`[...document.querySelectorAll('#setup-agent-modal .setup-agent-steps p')].some(p => /standalone installer from github\\.com\\/openai\\/codex/.test(p.textContent))`), 'Codex\'s steps name its standalone installer');
         // Codex gets installed: Check again says so, Continue ends it, the row goes and the default follows the agent that is ready.
         await ev(`window.__sources = []; window.__ready.codex = true; [...document.querySelectorAll('#setup-agent-modal .modal-actions button')].find(b => b.textContent === 'Check again').click(); true`);
