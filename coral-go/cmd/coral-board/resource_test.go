@@ -19,6 +19,7 @@ import (
 type resStub struct {
 	mu         sync.Mutex
 	reqs       []string
+	reqAt      []time.Time // when each request ARRIVED (a hung renew is recorded after its sleep, so its arrival is taken first)
 	bodies     []map[string]any
 	claims     int
 	grantAt    int // the claim that is granted (1: at once)
@@ -34,12 +35,14 @@ type resStub struct {
 }
 
 func (s *resStub) handler(w http.ResponseWriter, r *http.Request) {
+	arrived := time.Now()
 	if s.hangRenew > 0 && strings.HasSuffix(r.URL.Path, "/renew") {
 		time.Sleep(s.hangRenew) // before the lock: the other calls go on
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.reqs = append(s.reqs, r.Method+" "+r.URL.Path)
+	s.reqAt = append(s.reqAt, arrived)
 	if strings.HasSuffix(r.URL.Path, "/release") {
 		s.releasedAt = time.Now()
 	}
@@ -358,15 +361,29 @@ func TestAStuckRenewDoesNotHoldTheReleaseBeyondItsTimeout(t *testing.T) {
 	heavyRenewFloor, renewCallTimeout = 20*time.Millisecond, 300*time.Millisecond
 	defer func() { heavyRenewFloor, renewCallTimeout = prevF, prevT }()
 	s := &resStub{grantAt: 1, lease: time.Now().Add(150 * time.Millisecond).UTC().Format(time.RFC3339Nano), hangRenew: 3 * time.Second}
-	start := time.Now()
 	out, exited := runResource(t, s, "claim", "mac-heavy", "--wait", "--run", "--", "sleep 0.3; echo ran-under-claim")
 	if exited || !strings.Contains(out, "ran-under-claim") {
 		t.Fatalf("exited=%v out=%q", exited, out)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if d := s.releasedAt.Sub(start); s.releasedAt.IsZero() || d > 2*time.Second {
-		t.Fatalf("the release came %v after the start, held by a hung renew (the renew bound is 300ms, the hang 3s)", d)
+	// What the bound is about: the release does not wait for a hung renew. A release held by one would come about hangRenew (3 s) after that renew started; with the bound it comes about 300 ms after. That is
+	// measured from the last renew's own arrival, not from the start of the test: under load the command itself ran for seconds (sleep 0.3 took ~2 s with 8 busy loops, #24870), and its run time is not the
+	// release's wait.
+	if s.releasedAt.IsZero() {
+		t.Fatalf("no release was sent: %v", s.reqs)
+	}
+	var lastRenew time.Time
+	for i, r := range s.reqs {
+		if strings.HasSuffix(r, "/renew") && s.reqAt[i].Before(s.releasedAt) {
+			lastRenew = s.reqAt[i]
+		}
+	}
+	if lastRenew.IsZero() {
+		t.Fatalf("no renew was sent before the release: %v", s.reqs)
+	}
+	if d := s.releasedAt.Sub(lastRenew); d >= 2*time.Second {
+		t.Fatalf("the release came %v after the last renew started, held by a hung renew (the renew bound is 300ms, the hang 3s)", d)
 	}
 }
 
