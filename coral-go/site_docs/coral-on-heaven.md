@@ -7,10 +7,10 @@ description: "Start a Heaven cloud computer with Coral running, sign in at its o
 
 [Heaven](https://heaven.dev) rents cloud computers that start in seconds. Give a Heaven pool the short script below and every Computer you create in it starts with Coral installed and running. You need a Heaven account and a Coral Hub account (app.coralhub.dev, or your own Hub). It takes about ten minutes.
 
-The script downloads `setup_heaven.sh` from GitHub and runs it as the Computer's login user, with `sudo`. **Read the full script before you run it:** it is `installers/setup_heaven.sh` in the Coral repository, at [github.com/subgentic/coral/blob/main/installers/setup_heaven.sh](https://github.com/subgentic/coral/blob/main/installers/setup_heaven.sh).
+The script downloads `setup_heaven.sh` from the latest Coral release on GitHub, checks it against the release's `SHA256SUMS.txt` (it stops if they differ), and runs it as the Computer's login user, with `sudo`. **Read the full script before you run it:** it is `installers/setup_heaven.sh` in the Coral repository, at [github.com/subgentic/coral/blob/main/installers/setup_heaven.sh](https://github.com/subgentic/coral/blob/main/installers/setup_heaven.sh), and a release attaches the same file.
 
 !!! note "Using the script accepts Coral's Terms of Service"
-    To decline, put `ACCEPT_TERMS=no` in front of `sh` in the script's last line. Coral is then installed but does not start until you accept the Terms over SSH.
+    To decline, put `ACCEPT_TERMS=no` in front of `sh` on the script's last line. Coral is then installed but does not start until you accept the Terms over SSH.
 
 !!! warning "A Coral sign-in is a shell on the Computer"
     Whoever signs in to Coral can run commands on the Computer. Keep the Computer's website private in Heaven (its default) and choose a long password.
@@ -21,9 +21,13 @@ In Heaven's dashboard, open your pool (or choose **New pool**), open its **Setti
 
 ```sh
 #!/bin/sh
-f=$(mktemp)
-curl -fsSL https://raw.githubusercontent.com/subgentic/coral/main/installers/setup_heaven.sh -o "$f"
-sh "$f"
+set -eu
+d=$(mktemp -d)
+u=https://github.com/subgentic/coral/releases/latest/download
+curl -fsSL "$u/setup_heaven.sh" -o "$d/setup_heaven.sh"
+curl -fsSL "$u/SHA256SUMS.txt" -o "$d/SHA256SUMS.txt"
+(cd "$d" && grep '  setup_heaven.sh$' SHA256SUMS.txt | sha256sum -c -)
+sh "$d/setup_heaven.sh"
 ```
 
 ## 2. Create a Computer
@@ -51,4 +55,4 @@ Open the link on that line in a browser where you are signed in to your Hub, and
 
 ## If something goes wrong
 
-`cat /heaven/setup.log`. The script stops at the first problem, and its last line starts with `[coral-setup] FAILED:` and says why. To change a setting, put it in front of `sh` in the pool's script, for example `HUB_MODE=view sh "$f"`; the settings and what they mean are at the top of the script. Run the script again on the Computer to apply a change: it keeps your data, your password and the Hub link.
+`cat /heaven/setup.log`. The script stops at the first problem, and its last line starts with `[coral-setup] FAILED:` and says why. To change a setting, put it in front of `sh` on the last line of the pool's script, for example `HUB_MODE=view sh "$d/setup_heaven.sh"`; the settings and what they mean are at the top of the script. Run the script again on the Computer to apply a change: it keeps your data, your password and the Hub link.
