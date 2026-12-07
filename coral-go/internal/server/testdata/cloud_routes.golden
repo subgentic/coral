@@ -661,6 +661,7 @@ POST /api/sessions/record-agents interact
 POST /api/skills never
 POST /api/skills/{id}/approve never
 POST /api/skills/{id}/reject never
+POST /api/spend-queues/{name}/spend never
 POST /api/system/api-key/regenerate never
 POST /api/system/auto-wake/dismiss never
 POST /api/system/cli-signin never

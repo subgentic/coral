@@ -112,6 +112,7 @@ var activityNotAnInboxAction = map[string]string{
 	"DELETE /api/resources/{name}":                                         "the shared-resource queue (an agent's claim, or the Resources screen's rename, move and release of a slot): not an Inbox action",
 	"DELETE /api/spend-queues/{name}":                                      "the spend budget definitions (#24844): the Operator or an Orchestrator sets budgets that only read and notify; not an Inbox action",
 	"PUT /api/spend-queues/{name}":                                         "the spend budget definitions (#24844): the Operator or an Orchestrator sets budgets that only read and notify; not an Inbox action",
+	"POST /api/spend-queues/{name}/spend":                                  "a paid call an agent records against its own budgets (#24846): bookkeeping, as a resource claim; not an Inbox action",
 	"DELETE /api/scheduled/jobs/{jobID}":                                   "the Automations tab",
 	"DELETE /api/sessions/history/{sessionID}/tags/{tagID}":                "a chat's own page",
 	"DELETE /api/sessions/live/{name}/events":                              "an agent's own page: its controls, notes and tasks, not the Inbox",

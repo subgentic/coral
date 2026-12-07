@@ -2,11 +2,13 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -150,4 +152,73 @@ func TestQueuesShowSaysEachBudgetAndItsHeldAgents(t *testing.T) {
 	}
 	assert.NotContains(t, out, "meters:", "the meters are said one a line, not printed raw")
 	assert.Equal(t, []string{"/api/queues?type=spend", "/api/queues/Daily%20budgets"}, got)
+}
+
+// Spend slice 11 (task #24846): coral-board queues spend records a paid call, exits 3 when it used a budget up, and with --wait asks first and waits for room.
+func TestQueuesSpendRecordsAPaidCallOrWaitsForRoom(t *testing.T) {
+	var bodies []map[string]any
+	answers := []func(w http.ResponseWriter){}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		require.Equal(t, "POST", r.Method)
+		require.Equal(t, "/api/spend-queues/Paid%20APIs/spend", r.URL.EscapedPath())
+		var b map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&b)
+		bodies = append(bodies, b)
+		w.Header().Set("Content-Type", "application/json")
+		next := answers[0]
+		if len(answers) > 1 {
+			answers = answers[1:]
+		}
+		next(w)
+	}))
+	defer srv.Close()
+	old, oldPoll := serverURL, spendPoll
+	serverURL, spendPoll = srv.URL, time.Millisecond
+	defer func() { serverURL, spendPoll = old, oldPoll }()
+	recorded := func(usedUp bool) func(w http.ResponseWriter) {
+		return func(w http.ResponseWriter) {
+			w.WriteHeader(201)
+			_, _ = fmt.Fprintf(w, `{"ok":true,"id":4,"used_up":%v,"budgets":[{"budget":"Web app team","used":12.4,"amount":20,"unit":"usd","share":62,"word":"today","used_up":false},{"budget":"QA Engineer","used":5.2,"amount":5,"unit":"usd","share":104,"word":"today","used_up":%v}]}`, usedUp, usedUp)
+		}
+	}
+	noRoom := func(w http.ResponseWriter) {
+		w.WriteHeader(409)
+		_, _ = w.Write([]byte(`{"ok":false,"code":"no_room","budget":"QA Engineer","error":"no room: \"QA Engineer\" (Paid APIs) has used $5.20 of $5.00 usd today, and this call is $0.10. Nothing was recorded. It starts again at midnight, or the Operator adds to it."}`))
+	}
+
+	answers = []func(http.ResponseWriter){recorded(false)}
+	var code int
+	out := captureStdout(t, func() { code = runQueuesExit(t, "spend", "Paid APIs", "--amount", "0.40", "--what", "image API") })
+	assert.Equal(t, 0, code)
+	assert.Contains(t, out, `Recorded $0.40 for "image API" in Paid APIs: Web app team $12.40 of $20.00 today (62%); QA Engineer $5.20 of $5.00 today (104%).`)
+	assert.Equal(t, map[string]any{"amount": 0.4, "unit": "usd", "what": "image API", "ask": false}, bodies[0], "usd when no unit is named; recorded after, not asked")
+
+	answers = []func(http.ResponseWriter){recorded(true)}
+	out = captureStdout(t, func() {
+		code = runQueuesExit(t, "spend", "Paid APIs", "--amount=4.80", "--unit", "usd", "--what", "image API")
+	})
+	assert.Equal(t, 3, code, "a call that used a budget up is recorded, and says stop")
+	assert.Contains(t, out, "A budget is used up: make no more paid calls it counts until it starts again")
+
+	bodies = nil
+	answers = []func(http.ResponseWriter){noRoom, noRoom, recorded(false)}
+	out = captureStdout(t, func() {
+		code = runQueuesExit(t, "spend", "Paid APIs", "--amount", "0.10", "--what", "image API", "--wait")
+	})
+	assert.Equal(t, 0, code)
+	assert.Equal(t, 1, strings.Count(out, "no room:"), "the wait is said once: %s", out)
+	assert.Contains(t, out, "Waiting for room; nothing is recorded until there is.")
+	assert.Contains(t, out, "There is room: recorded $0.10")
+	require.Len(t, bodies, 3)
+	assert.Equal(t, true, bodies[0]["ask"], "--wait asks first")
+
+	answers = []func(http.ResponseWriter){noRoom}
+	assert.Equal(t, 4, runQueuesExit(t, "spend", "Paid APIs", "--amount", "0.10", "--what", "image API", "--wait", "--timeout", "1ns"), "gave up: nothing recorded")
+	answers = []func(http.ResponseWriter){noRoom}
+	assert.Equal(t, 1, runQueuesExit(t, "spend", "Paid APIs", "--amount", "0.10", "--what", "image API"), "without --wait a 409 is a failure, not a wait")
+
+	for _, bad := range [][]string{{"spend", "Paid APIs", "--amount", "1"}, {"spend", "Paid APIs", "--what", "x"}, {"spend", "--amount", "1", "--what", "x"},
+		{"spend", "Paid APIs", "--amount", "abc", "--what", "x"}, {"spend", "Paid APIs", "--amount", "1", "--what", "x", "--unit", "eur"}, {"spend", "Paid APIs", "--amount", "1", "--what", "x", "--colour", "red"}} {
+		assert.Equal(t, 1, runQueuesExit(t, bad...), "%v", bad)
+	}
 }

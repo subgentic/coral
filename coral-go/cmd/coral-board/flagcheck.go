@@ -67,7 +67,7 @@ func checkKnownFlags(args []string) error {
 	case "glossary":
 		spec = clihelp.FlagSpec{Bools: []string{"--json", "--all", "--built-in", "--match-case"}, Values: []string{"--meaning", "--note", "--example", "--also", "--word"}, Positional: 3}
 	case "queues":
-		spec = clihelp.FlagSpec{Bools: []string{"--json", "--check"}, Values: []string{"--type", "--commit", "--ref", "--reason", "--batch", "--template", "--name", "--set", "-f", "--file"}, Positional: 3}
+		spec = clihelp.FlagSpec{Bools: []string{"--json", "--check", "--wait"}, Values: []string{"--type", "--commit", "--ref", "--reason", "--batch", "--template", "--name", "--set", "-f", "--file", "--amount", "--unit", "--what", "--timeout"}, Positional: 3}
 	case "heavy":
 		spec = clihelp.FlagSpec{Values: []string{"--pool", "--timeout"}, Positional: -1} // everything after -- is the command
 	case "ask":

@@ -89,7 +89,7 @@ const STUB = `(() => { const real = window.fetch.bind(window), ago = m => new Da
             assert.match(await text('#queue-spend-panel'), /At 80%: the Orchestrators of each team the budget covers are told on their board, once per budget and period\./);
             await ev(`document.getElementById('queue-spend-tab-records').click(); true`);
             await waitFor(`!!document.querySelector('#queue-spend-panel table')`, 'Records', 6000);
-            assert.match(await text('#queue-spend-panel'), /QA Engineer.*Told Web app at 820K.*Web app team.*Told Web app at 2\.5M/);
+            assert.match(await text('#queue-spend-panel'), /Told Web app at 820K.*QA Engineer.*Told Web app at 2\.5M.*Web app team/); // what happened, then the budget (task #24846: a phone keeps the What column)
             await ev(`document.getElementById('queue-spend-tab-definition').click(); true`);
             await waitFor(`!!document.querySelector('#queue-spend-panel .queue-spend-def')`, 'Definition', 6000);
             const def = JSON.parse(await ev(`document.querySelector('#queue-spend-panel .queue-spend-def').textContent`));

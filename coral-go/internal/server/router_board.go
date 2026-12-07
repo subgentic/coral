@@ -169,6 +169,14 @@ func (s *Server) configureBoardHandlers(h *routeHandlers) (*routes.BoardHandler,
 		}
 		s.spendQueues.RunButton(w, r, project, askID, b, out)
 	})
+	sessHandler.SetSpendMatch(func(ctx context.Context) bool { // a budget's match (task #24846), read through s.spendQueues at each call, which is made after this
+		return s.spendQueues != nil && s.spendQueues.PaidActive(ctx)
+	}, func(ctx context.Context, team, agent, command string) (string, func()) {
+		if s.spendQueues == nil {
+			return "", nil
+		}
+		return s.spendQueues.PaidMatch(ctx, team, agent, command)
+	})
 	sessHandler.SetSpendHeld(func(ctx context.Context, team, agent string) string {
 		if s.spendQueues == nil {
 			return ""
