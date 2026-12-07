@@ -23,7 +23,7 @@ import (
 // repeats from someone else's post, or one the Operator posted, reminds nobody.
 
 // claudeArtifactNudgeText is the reminder: one line, fixed. It has no ';', which in PowerShell starts a second command (here coral, goal #7).
-const claudeArtifactNudgeText = "You published a claude.ai artifact. Make it a Coral artifact instead: run 'coral-agent artifact upload FILE' and give the person the coral:// link (a team posts it on the board). Add --tag \"for review\" and --question when they asked to review it. This is a reminder only: Coral did nothing for you."
+const claudeArtifactNudgeText = "You published a claude.ai artifact. Make it a Coral artifact instead: run 'coral-agent artifact upload FILE' and give the person the coral:// link, and a team posts it on the board. Add --tag \"for review\" and --question when they asked to review it. This is a reminder only: Coral did nothing for you."
 
 const claudeArtifactToolName = "Artifact"
 
