@@ -147,26 +147,48 @@ func TestPersonMessageIsHeldWhileAnAgentBoxIsOpenAndSentOnceNoneIsLeft(t *testin
 	}
 }
 
+// holdClock is the settle clock of a test: it moves only when the test says, so "the next box opens inside the settle time" does not depend on how fast the machine runs between two calls (#24871: on a
+// loaded runner a 50 ms gap grew past the 150 ms settle and the message was typed between two boxes).
+type holdClock struct {
+	mu sync.Mutex
+	t  time.Time
+}
+
+func (c *holdClock) now() time.Time      { c.mu.Lock(); defer c.mu.Unlock(); return c.t }
+func (c *holdClock) add(d time.Duration) { c.mu.Lock(); c.t = c.t.Add(d); c.mu.Unlock() }
+
 func TestPersonMessageWaitsThroughEveryBoxInARow(t *testing.T) {
 	r := newHoldRig(t, true)
+	clock := &holdClock{t: time.Date(2026, 12, 7, 5, 0, 0, 0, time.UTC)}
+	now := clock.now
+	personHoldNow.Store(&now)
+	t.Cleanup(func() { personHoldNow.Store(nil) })
+	settle := personHoldSettle.Load()
+	quiet := func() { time.Sleep(10 * personHoldPoll.Load()) } // real time for the waiting message to look again; the clock has not moved, so nothing may be typed
+
 	r.box("permission")
 	require.Equal(t, http.StatusAccepted, r.send("go on").Code)
 
 	r.answered()
-	time.Sleep(personHoldSettle.Load() / 3) // the next box opens right after the first one's answer, inside the settle time
+	clock.add(settle / 3) // the next box opens right after the first one's answer, inside the settle time
 	r.box("permission")
-	time.Sleep(3 * personHoldSettle.Load())
+	quiet() // the waiting message looks again with the box open before the clock moves, so no look that began before the box can see the clock jump
+	clock.add(3 * settle)
+	quiet()
 	assert.Empty(t, r.typed(), "the second box in the row holds it too")
 
 	r.answered()
-	time.Sleep(personHoldSettle.Load() / 3)
+	clock.add(settle / 3)
 	r.box("question") // and a third
-	time.Sleep(3 * personHoldSettle.Load())
+	quiet()
+	clock.add(3 * settle)
+	quiet()
 	assert.Empty(t, r.typed(), "and the third")
 
 	r.answered()
-	r.waitTyped(1, 3*time.Second)
-	time.Sleep(2 * personHoldSettle.Load())
+	require.Eventually(t, func() bool { clock.add(settle); return len(r.typed()) >= 1 }, 3*time.Second, 5*time.Millisecond, "typed: %v", r.typed())
+	clock.add(2 * settle)
+	quiet()
 	assert.Equal(t, []string{"go on"}, r.typed(), "sent once, when none was left")
 }
 
