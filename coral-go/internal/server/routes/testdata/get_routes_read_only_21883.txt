@@ -85,6 +85,7 @@ GET /api/needs-you view
 GET /api/operator-asks view
 GET /api/pinned-folders view
 GET /api/proposals view
+GET /api/queues view
 GET /api/resources view
 GET /api/resources/{name} view
 GET /api/review-drafts/counts view
