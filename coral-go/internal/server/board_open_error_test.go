@@ -80,3 +80,19 @@ func TestNilBoardStoreIsGuardedAcrossTheServer(t *testing.T) {
 	code, _ := get("GET", "/api/session-artifacts")
 	assert.NotEqual(t, http.StatusServiceUnavailable, code, "session artifacts do not need the board")
 }
+
+// Task #24911: the cleanup approve and deny routes are Operator-only entries of the identity guard; without a board the server still starts (the guard needs them mounted) and they answer 503.
+func TestTheCleanupRoutesAnswer503WithoutABoard(t *testing.T) {
+	srv := newNilBoardServer(t)
+	ts := httptest.NewServer(srv.Router())
+	t.Cleanup(ts.Close)
+	for _, path := range []string{"/api/resources/ts/cleanup/approve", "/api/resources/ts/cleanup/deny"} {
+		req, err := http.NewRequest("POST", ts.URL+path, nil)
+		require.NoError(t, err)
+		req.Header.Set("Authorization", "Bearer "+srv.keyStore.Key())
+		resp, err := http.DefaultClient.Do(req)
+		require.NoError(t, err)
+		resp.Body.Close()
+		assert.Equal(t, http.StatusServiceUnavailable, resp.StatusCode, "POST %s", path)
+	}
+}
