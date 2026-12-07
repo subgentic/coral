@@ -1,0 +1,113 @@
+package main
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// Task #24957: the test rules at submit and close.
+
+func TestParseListedSuitesAndRecorded(t *testing.T) {
+	out := "tests/frontend/inbox_browser.test.js\n    \"Goal done\" (removed from x.js)\ntests/frontend/a.test.js\n    imports h\n\n2 suite(s).\n  node tests/frontend/run_cdp_suites.mjs --only inbox_browser\n"
+	got := parseListedSuites(out)
+	if len(got) != 2 || got[0] != "tests/frontend/inbox_browser.test.js" {
+		t.Fatalf("suites: %v", got)
+	}
+	if !suiteRecorded("ran inbox_browser: 1/1 suites passed", got[0]) || suiteRecorded("ran other", got[0]) {
+		t.Fatal("a suite is recorded when the note names it")
+	}
+}
+
+func TestStressRunNeedsTenOrMore(t *testing.T) {
+	for note, want := range map[string]bool{"--stress 10 ok": true, "run_cdp --stress=25": true, "--stress 3": false, "stress run": false} {
+		if hasStressRun(note) != want {
+			t.Errorf("%q: want %v", note, want)
+		}
+	}
+}
+
+func TestRaisesTimeoutOrRetry(t *testing.T) {
+	raised := "--- a/x.js\n+++ b/x.js\n@@ -1 +1 @@\n-const waitTimeout = 5000;\n+const waitTimeout = 15000;\n"
+	same := "--- a/x.js\n+++ b/x.js\n@@ -1 +1 @@\n-const waitTimeout = 5000;\n+const waitTimeout = 5000; // kept\n"
+	lowered := "--- a/x.js\n+++ b/x.js\n@@ -1 +1 @@\n-const waitTimeout = 15000;\n+const waitTimeout = 5000;\n"
+	retry := "--- a/x.js\n+++ b/x.js\n@@ -1 +2 @@\n+for (let retries = 0; retries < 3; retries++) {\n"
+	for name, c := range map[string]struct {
+		d    string
+		want bool
+	}{"raised": {raised, true}, "same": {same, false}, "lowered": {lowered, false}, "retry": {retry, true}} {
+		if raisesTimeoutOrRetry(c.d) != c.want {
+			t.Errorf("%s: want %v", name, c.want)
+		}
+	}
+}
+
+func TestCloseFlakeNeedsCauseAndFirstFailure(t *testing.T) {
+	if p := closeFlakeProblems("Fix the sort", "", "done", nil); len(p) != 0 {
+		t.Fatalf("not a flake task: %v", p)
+	}
+	if p := closeFlakeProblems("Flaky inbox test", "", "done", nil); len(p) != 2 {
+		t.Fatalf("both missing: %v", p)
+	}
+	if p := closeFlakeProblems("Flaky inbox test", "", "Cause: the poll raced the render in the suite", []string{"First failure output"}); len(p) != 0 {
+		t.Fatalf("complete: %v", p)
+	}
+	if p := closeFlakeProblems("x", "the test is flaky", "Cause: short", []string{"log"}); len(p) != 2 {
+		t.Fatalf("a body that says flake counts; a too-short cause does not: %v", p)
+	}
+}
+
+func gitRule(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	cmd := exec.Command("git", append([]string{"-C", dir, "-c", "user.email=a@b", "-c", "user.name=a"}, args...)...)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("git %v: %v %s", args, err, out)
+	}
+	return strings.TrimSpace(string(out))
+}
+
+func TestSubmitProblemsReadTheCommit(t *testing.T) {
+	dir := t.TempDir()
+	gitRule(t, dir, "init", "-q", "-b", "main")
+	os.MkdirAll(filepath.Join(dir, "tests/frontend"), 0o755)
+	os.WriteFile(filepath.Join(dir, "tests/frontend/old_browser.test.js"), []byte("a\nconst waitTimeout = 5000;\n"), 0o644)
+	gitRule(t, dir, "add", "-A")
+	gitRule(t, dir, "commit", "-qm", "base")
+	gitRule(t, dir, "checkout", "-qb", "work")
+	os.WriteFile(filepath.Join(dir, "tests/frontend/old_browser.test.js"), []byte("a\nconst waitTimeout = 5000;\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "tests/frontend/new_browser.test.js"), []byte("b\nconst waitTimeout = 9000;\n"), 0o644)
+	gitRule(t, dir, "add", "-A")
+	gitRule(t, dir, "commit", "-qm", "work")
+	head := gitRule(t, dir, "rev-parse", "HEAD")
+	p := submitTestProblems(dir, head, "go test ok", func() string { return "Fix a thing" })
+	if len(p) != 1 || !strings.Contains(p[0], "--stress 10") {
+		t.Fatalf("a changed browser suite with no stress run: %v", p)
+	}
+	if p = submitTestProblems(dir, head, "--stress 10 passed", func() string { return "Fix a thing" }); len(p) != 0 {
+		t.Fatalf("stress recorded, no timeout raise in the diff: %v", p)
+	}
+	os.WriteFile(filepath.Join(dir, "tests/frontend/old_browser.test.js"), []byte("a\nconst waitTimeout = 20000;\n"), 0o644)
+	gitRule(t, dir, "add", "-A")
+	gitRule(t, dir, "commit", "-qm", "raise")
+	head = gitRule(t, dir, "rev-parse", "HEAD")
+	p = submitTestProblems(dir, head, "--stress 10 passed", func() string { return "Fix a thing" })
+	if len(p) != 1 || !strings.Contains(p[0], "flake") {
+		t.Fatalf("a raised timeout on a task that does not say flake: %v", p)
+	}
+	if p = submitTestProblems(dir, head, "--stress 10 passed", func() string { return "Flaky inbox suite" }); len(p) != 0 {
+		t.Fatalf("a flake task may raise it: %v", p)
+	}
+}
+
+func TestOverrideAddsTheReasonToTheNote(t *testing.T) {
+	line := refuseTestProblems("submit-review", []string{"x"}, "Operator said so")
+	if !strings.Contains(line, "Operator said so") || !strings.Contains(line, "x") {
+		t.Fatalf("line: %q", line)
+	}
+	if refuseTestProblems("submit-review", nil, "") != "" {
+		t.Fatal("no problems, no line")
+	}
+}
