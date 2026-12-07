@@ -1,0 +1,56 @@
+// #24906: goal children use one compact line; task stage is conveyed only by its chip.
+const assert = require('node:assert/strict');
+const { connect } = require('./agent_view_harness');
+const { coralReady } = require('./helpers/wait');
+const sceneShots = require('./helpers/scene_shots');
+const BASE = require('./test_base').BASE;
+(async () => {
+ const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
+ const problems = [], shot = sceneShots(Page);
+ try {
+  await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+  for (const width of [1280,390]) for (const theme of ['light','dark']) {
+   await Emulation.setDeviceMetricsOverride({ width, height: 900, deviceScaleFactor: 1, mobile: width===390 });
+   await Emulation.setTouchEmulationEnabled({ enabled: width===390 });
+   await Page.navigate({ url: BASE+'/' }); await Page.loadEventFired(); await install(); await coralReady(ev,'startup','liveList','settings');
+   await ev(`(async()=>{
+    document.documentElement.dataset.theme=${JSON.stringify(theme)};
+    document.documentElement.dataset.rowSize='normal';
+    localStorage.removeItem('coral-goals-flat'); localStorage.removeItem('coral-inbox-goals-filters');
+    const at=new Date().toISOString(), original=window.fetch;
+    window.fetch=(u,o)=>{ const p=new URL(String(u),location.href).pathname;
+     const json=x=>Promise.resolve(new Response(JSON.stringify(x),{status:200,headers:{'Content-Type':'application/json'}}));
+     if(p==='/api/goals')return json({goals:[{id:906,board_id:'compact-review',title:'Ship the compact Inbox',state:'active',driver:'Orchestrator',updated_at:at,rollup:{active:1,blocked:1,queued:1},done_when:'Tasks and their files are easy to scan.'}]});
+     if(p==='/api/board/compact-review/tasks')return json({tasks:['in_progress','review_pending','blocked'].map((status,i)=>({id:9061+i,goal_id:906,board_id:'compact-review',title:['Build the landing page','Review the blog draft','Connect the last check'][i],status,assigned_to:'Frontend Dev',updated_at:at}))});
+     if(p==='/api/board/compact-review/artifacts')return json({artifacts:[{id:1,file_id:'compact-draft',digest:'a'.repeat(64),name:'blog-draft.html',filename:'blog-draft.html',media_type:'text/html',task_id:9061,goal_id:906,tags:['for review'],review_question:'Does this compact task and artifact layout make the Inbox easier to scan at desktop and phone widths?',uploaded_by:'Frontend Dev',created_at:at}]});
+     if(p==='/api/operator-asks')return json({asks:[]});
+     return original(u,o);
+    };
+    window.switchNavTab('hub-inbox');
+    await import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m=>m.selectInboxTab('goals'));
+    return true;
+   })()`);
+   await waitFor(`document.querySelectorAll('#group-table-view .gl-task[data-task-id]').length===3 && !!document.querySelector('#group-table-view .gl-subject[data-file-key]')`, 'three goal tasks and their file',15000);
+   await shot(`goal-compact-${width}-${theme}`);
+   const rows=await ev(`(()=>{
+    const root=document.querySelector('#group-table-view');
+    return [...root.querySelectorAll('.gl-task[data-task-id],.gl-subject[data-file-key]')].map(r=>{
+     const box=r.getBoundingClientRect(), status=r.querySelector('.ir-status'), title=r.querySelector('.ir-title'), icon=r.querySelector('.ir-kind-task'), quote=r.querySelector('.ir-quote'), agent=r.querySelector('.ir-agent'), more=r.querySelector('.ir-more');
+     return {kind:r.dataset.irKind,h:box.height,stage:!!icon&&getComputedStyle(icon).display!=='none'&&getComputedStyle(icon).visibility!=='hidden',status:!!status&&status.getClientRects().length>0,title:title?.getBoundingClientRect().toJSON(),quote:quote?{title:quote.title,right:quote.getBoundingClientRect().right,white:getComputedStyle(quote).whiteSpace,overflow:getComputedStyle(quote).textOverflow}:null,more:more?.getBoundingClientRect().toJSON(),right:box.right,agent:agent?.getBoundingClientRect().toJSON(),file:!!r.querySelector('.ir-kind-item svg')};
+    });
+   })()`);
+   console.log(width,theme,JSON.stringify(rows));
+   for(const r of rows){
+    if(r.h<32||r.h>48)problems.push(`${width}/${theme} ${r.kind}: one-line row height 32–48, got ${r.h}`);
+    if(width===390&&r.more&&(r.more.right>r.right+1||r.more.width<32||r.more.height<32))problems.push(`${width}/${theme}: More stays inside the row with a 32px target`);
+    if(width===1280&&r.quote&&r.agent&&r.quote.right>r.agent.x-4)problems.push(`${width}/${theme}: question must end before owner`);
+    if(!r.status)problems.push(`${width}/${theme}: status chip stays visible`);
+    if(r.kind==='task'&&r.stage)problems.push(`${width}/${theme}: redundant task stage icon`);
+    if(r.kind==='item'&&(!r.file||!r.quote?.title||r.quote.white!=='nowrap'||r.quote.overflow!=='ellipsis'))problems.push(`${width}/${theme}: file icon and truncated question with full hover text`);
+   }
+   if(await ev('document.documentElement.scrollWidth>innerWidth+1'))problems.push(`${width}/${theme}: horizontal overflow`);
+  }
+ } finally { await client.close(); }
+ assert.deepEqual(problems,[],'compact goal children');
+ console.log('PASS compact goal task/file rows, stage chips only, 1280/390 light/dark');
+})().catch(e=>{console.error(e);process.exitCode=1;});
