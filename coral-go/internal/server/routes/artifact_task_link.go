@@ -129,3 +129,28 @@ func (h *SessionsHandler) linkedTaskTitle(ctx context.Context, id int64) string 
 	}
 	return titles[id]
 }
+
+// taskStillMine is whether task id is still the uploader's on its board, in any state a file is taken in: assigned to it (pending, in progress, sent back) or handed in for review by it. A finished
+// task takes no more files, so it is not (task #24932: a new version keeps its file's task only while it is the uploader's).
+func (h *SessionsHandler) taskStillMine(ctx context.Context, id int64) bool {
+	owner, ok := VerifiedSession(ctx)
+	if !ok || owner == nil || h.bs == nil {
+		return false
+	}
+	sub, err := h.bs.GetSubscriptionBySessionName(ctx, owner.SessionName)
+	if err != nil || sub == nil {
+		return false
+	}
+	task, terr := h.bs.GetTask(ctx, sub.Project, id)
+	if terr != nil || task == nil {
+		return false
+	}
+	switch task.Status {
+	case "completed", "skipped", "cancelled":
+		return false
+	}
+	if task.AssignedTo != nil && *task.AssignedTo == sub.SubscriberID {
+		return true
+	}
+	return task.Status == "review_pending" && task.Workflow.OriginalAuthor != "" && board.SameIdentity(task.Workflow.OriginalAuthor, sub.SubscriberID)
+}
