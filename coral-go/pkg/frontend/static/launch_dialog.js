@@ -106,12 +106,13 @@ function _selectLaunchType(type) {
     if (_needsComputerStep(type)) { launch.pendingType = type; _showComputerStep(type); return; } // on a Hub the computer is the first step (#15014)
     if ((type === 'agent' || type === 'team') && !launch.member && !launch.addTo && !launch.setupChecked) { // #18752: with none of Claude, Codex or Antigravity installed, the set-up step comes first (once per dialog)
         launch.setupChecked = true; const wp = launch.welcomePrompt;
-        const setup = m => { window.hideLaunchModal?.(); const resume = () => { showLaunchModal(undefined, false, wp); launch.setupChecked = true; _selectLaunchType(type); }; m.openSetupDialog({ onReady: resume, onSkip: resume }); };
+        const server = normServer(_effectiveServer(launch.server)), fresh = state.cliReady?.[server]; // the computer this agent is for, and its own answer (task #24929)
+        const setup = m => { window.hideLaunchModal?.(); const resume = () => { showLaunchModal(undefined, false, wp); launch.setupChecked = true; _selectLaunchType(type); }; m.openSetupDialog({ onReady: resume, onSkip: resume, server }); };
         // The answer is already known (asked in the last 20 s, the same answer noneReady would give): with none ready the dialog opens and the form is never drawn. Drawn behind the dialog,
         // the form's folder, provider and CLI reads (13 cli-checks) ran for nothing and could land after the dialog's own checks (task #24912: setup_agent_browser flake).
-        const known = state.cliReady && Date.now() < state.cliReady.until ? Object.values(state.cliReady.ready).every(v => v === false) : null;
+        const known = fresh && Date.now() < fresh.until ? Object.values(fresh.ready).every(v => v === false) : null;
         if (known === true) { importOnce('./setup_agent.js').then(setup).catch(() => {}); return; }
-        if (known === null) importOnce('./setup_agent.js').then(m => m.noneReady().then(none => { if (none) setup(m); })).catch(() => {});
+        if (known === null) importOnce('./setup_agent.js').then(m => m.noneReady(false, server).then(none => { if (none) setup(m); })).catch(() => {});
     }
     launch.mode = type;
     if (type === "agent") importOnce('./agent_trust.js').then(m => m.mountAgentTrust()); // the Trust this folder tick (#19216)
