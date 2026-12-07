@@ -23,7 +23,6 @@ func TestStageListIsValidatedByName(t *testing.T) {
 		"no check":                    {[]MergeStage{approved, {Key: "merged"}}, "name its check"},
 		"both checks":                 {[]MergeStage{approved, {Key: "m", Reached: &MergeStageReached{OnBranch: "a", InTag: "v*"}}}, "exactly one check"},
 		"marker is a later slice":     {[]MergeStage{approved, {Key: "m", Reached: &MergeStageReached{Marker: "staging"}}}, "later slice"},
-		"url is a later slice":        {[]MergeStage{approved, {Key: "m", Reached: &MergeStageReached{URL: "https://x"}}}, "later slice"},
 		"duplicate key":               {[]MergeStage{approved, {Key: "m", Reached: branch("a")}, {Key: "m", Reached: branch("b")}}, "used twice"},
 		"reserved key":                {[]MergeStage{approved, {Key: "unknown", Reached: branch("a")}}, "not a stage"},
 		"bad key":                     {[]MergeStage{approved, {Key: "Bad Key", Reached: branch("a")}}, "lowercase"},

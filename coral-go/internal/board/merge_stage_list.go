@@ -7,16 +7,19 @@ import (
 )
 
 // The stage list of a Deploys queue (Queues slice 5, task #24839): the places a change can be, in order, each with the check that says it was reached. A queue stored without a list reads as the default
-// template, which is exactly the three fixed stages Merges always had (Waiting, Landed, Released). Only the three git checks exist yet: approved (always first), on_branch and in_tag. A marker, an address,
-// a step a move needs and a release branch are later slices; naming one is refused by name, never dropped.
+// template, which is exactly the three fixed stages Merges always had (Waiting, Landed, Released). The checks are approved (always first), on_branch, in_tag and url (slice 13). A marker, a step a move needs
+// and a release branch are later slices; naming one is refused by name, never dropped.
 
-// MergeStageReached is the check of a stage: exactly one of the two git checks.
+// MergeStageReached is the check of a stage: exactly one of the two git checks or the address check.
 type MergeStageReached struct {
 	OnBranch string `json:"on_branch,omitempty"` // the change is on this branch (an ancestor, or the same patch after a rebase or cherry-pick)
 	InTag    string `json:"in_tag,omitempty"`    // a tag matching this pattern (git's glob: v*) holds the change; the stage's value is the first such tag
-	// Fields of later slices: they are read so that naming one is refused by name.
+	// URL is the url check (slice 13): Coral reads this https address, at most every 5 minutes, and the answer names the commit or the version (Holds) the service runs. A change at or before it is reached.
+	// The address is read only after the Operator approved exactly this text (see URLDecisions).
+	URL   string `json:"url,omitempty"`
+	Holds string `json:"holds,omitempty"` // commit or version: what the address's answer names
+	// A field of a later slice: read so that naming it is refused by name.
 	Marker string `json:"marker,omitempty"`
-	URL    string `json:"url,omitempty"`
 }
 
 // MergeStage is one place an item can be.
@@ -111,14 +114,31 @@ func cleanStageList(in []MergeStage) ([]MergeStage, error) {
 		} else {
 			r := s.Reached
 			if r == nil {
-				return nil, invalidQueue(where + ": name its check, reached: { on_branch: NAME } or { in_tag: PATTERN }")
+				return nil, invalidQueue(where + ": name its check, reached: { on_branch: NAME }, { in_tag: PATTERN } or { url: ADDRESS, holds: commit }")
 			}
-			if r.Marker != "" || r.URL != "" {
-				return nil, invalidQueue(where + ": a marker or an address check comes in a later slice; use on_branch or in_tag")
+			if r.Marker != "" {
+				return nil, invalidQueue(where + ": a marker check comes in a later slice; use on_branch, in_tag or url")
 			}
-			r.OnBranch, r.InTag = strings.TrimSpace(r.OnBranch), strings.TrimSpace(r.InTag)
-			if (r.OnBranch == "") == (r.InTag == "") {
-				return nil, invalidQueue(where + ": name exactly one check, on_branch or in_tag")
+			r.OnBranch, r.InTag, r.URL, r.Holds = strings.TrimSpace(r.OnBranch), strings.TrimSpace(r.InTag), strings.TrimSpace(r.URL), strings.TrimSpace(r.Holds)
+			named := 0
+			for _, c := range []string{r.OnBranch, r.InTag, r.URL} {
+				if c != "" {
+					named++
+				}
+			}
+			if named != 1 {
+				return nil, invalidQueue(where + ": name exactly one check, on_branch, in_tag or url")
+			}
+			if r.URL == "" && r.Holds != "" {
+				return nil, invalidQueue(where + ": holds goes with url, the address check")
+			}
+			if r.URL != "" {
+				if why := checkStageURL(r.URL); why != "" {
+					return nil, invalidQueue(where + ": " + why)
+				}
+				if r.Holds != URLHoldsCommit && r.Holds != URLHoldsVersion {
+					return nil, invalidQueue(where + ": say what the address's answer names, holds: commit or holds: version")
+				}
 			}
 			if r.OnBranch != "" && (!ValidLabel(r.OnBranch, 120) || strings.HasPrefix(r.OnBranch, "-") || strings.ContainsAny(r.OnBranch, " ~^:?*[\\")) {
 				return nil, invalidQueue(where + ": on_branch is not a branch name")

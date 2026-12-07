@@ -154,7 +154,7 @@ func (h *QueuesHandler) deployDoc(r *http.Request, q board.MergeQueue, withItems
 		if i == 0 {
 			firstKey = st.Key
 		}
-		if landedKey == "" && st.Reached != nil && st.Reached.InTag == "" { // the first on_branch stage
+		if landedKey == "" && st.Reached != nil && st.Reached.InTag == "" && st.Reached.URL == "" { // the first on_branch stage
 			landedKey = st.Key
 		}
 	}

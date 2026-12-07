@@ -29,6 +29,12 @@ func TestReadStageListTakesTheListOrAMapAndRefusesWhatComesLater(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, got, 2)
 
+	withURL := write("u.yaml", "stages:\n  - key: approved\n  - key: production\n    reached: { url: \"https://shop.example/version\", holds: commit }\n")
+	got, err = readStageList(withURL)
+	require.NoError(t, err, "the url check is taken (slice 13)")
+	assert.Equal(t, "https://shop.example/version", got[1].Reached.URL)
+	assert.Equal(t, "commit", got[1].Reached.Holds)
+
 	for _, later := range []string{"reached: { marker: staging }", "reached: { on_branch: main }\n    needs: [ { ok: operator } ]"} {
 		_, err = readStageList(write("c.yaml", "stages:\n  - key: approved\n  - key: x\n    "+later+"\n"))
 		require.Error(t, err, later)

@@ -33,7 +33,8 @@ the Operator asked, lists, creates or edits one. The Merges view in the dashboar
   merges edit <id> [same options]   change what is named, leave the rest; a word given as key= goes back to its default; --teams "" means every team
 
 --stage-list FILE: the queue's own stages in order, a YAML (or JSON) file, each stage with the check that says an item reached it. The first is always approved; then on_branch (the change is on that
-branch) or in_tag (a tag matching the pattern holds it); group: true groups the rows under the tag. FILE may hold the list or a map with stages:. "--stage-list default" goes back to Waiting, Landed, Released:
+branch), in_tag (a tag matching the pattern holds it) or url (an https address the service answers on names the commit or the version it runs: Coral reads it at most every 5 minutes, and
+only after the Operator approved that exact address; an Orchestrator's address is asked in Needs you); group: true groups the rows under the tag. FILE may hold the list or a map with stages:. "--stage-list default" goes back to Waiting, Landed, Released:
     stages:
       - key: approved
         word: Ready
@@ -44,7 +45,10 @@ branch) or in_tag (a tag matching the pattern holds it); group: true groups the 
         word: Tagged
         reached: { in_tag: "v*" }
         group: true
-A marker, an address or a step a move needs is not accepted yet.
+      - key: production
+        word: Production
+        reached: { url: "https://shop.example/version", holds: commit }
+A marker or a step a move needs is not accepted yet.
 
 Words: --column takes task, change or stage; --stage takes waiting, landed, released or unknown (--stage waiting=Ready). Plain text, up to 40 characters.
 ` + mergesRecordUsageText
@@ -82,10 +86,14 @@ type mergeQueueView struct {
 	Movers     []string `json:"movers"`
 	CreatedBy  string   `json:"created_by"`
 	Definition struct {
-		Description string            `json:"description"`
-		Columns     map[string]string `json:"columns"`
-		Stages      map[string]string `json:"stages"`
-		StageList   []stageListEntry  `json:"stage_list"`
+		Description  string            `json:"description"`
+		Columns      map[string]string `json:"columns"`
+		Stages       map[string]string `json:"stages"`
+		StageList    []stageListEntry  `json:"stage_list"`
+		URLDecisions []struct {
+			URL   string `json:"url"`
+			State string `json:"state"`
+		} `json:"url_decisions"`
 	} `json:"definition"`
 }
 
@@ -96,11 +104,13 @@ type stageListEntry struct {
 	Reached *struct {
 		OnBranch string `json:"on_branch,omitempty" yaml:"on_branch"`
 		InTag    string `json:"in_tag,omitempty" yaml:"in_tag"`
+		URL      string `json:"url,omitempty" yaml:"url"`
+		Holds    string `json:"holds,omitempty" yaml:"holds"`
 	} `json:"reached,omitempty" yaml:"reached"`
 	Group bool `json:"group,omitempty" yaml:"group"`
 }
 
-// readStageList reads a stage-list file: the list itself or a map with stages:. Anything else a stage names (a marker, an address, needs) is refused by name, not dropped.
+// readStageList reads a stage-list file: the list itself or a map with stages:. Anything else a stage names (a marker, needs) is refused by name, not dropped.
 func readStageList(path string) ([]stageListEntry, error) {
 	if path == "default" {
 		return []stageListEntry{}, nil
@@ -122,7 +132,7 @@ func readStageList(path string) ([]stageListEntry, error) {
 	}
 	var list []stageListEntry
 	if err := dec(&list); err != nil {
-		return nil, fmt.Errorf("%s is not a stage list: %s (a stage has key, word, reached: { on_branch: NAME } or { in_tag: PATTERN }, group; markers, addresses and needs come in a later slice)", path, err)
+		return nil, fmt.Errorf("%s is not a stage list: %s (a stage has key, word, reached: { on_branch: NAME }, { in_tag: PATTERN } or { url: ADDRESS, holds: commit|version }, group; markers and needs come in a later slice)", path, err)
 	}
 	if len(list) == 0 {
 		return nil, fmt.Errorf("%s has no stages", path)
@@ -158,7 +168,7 @@ func printMergeQueue(q mergeQueueView) {
 	fmt.Printf("  columns: task=%s change=%s stage=%s\n", d.Columns["task"], d.Columns["change"], d.Columns["stage"])
 	fmt.Printf("  stages: waiting=%s landed=%s released=%s unknown=%s\n", d.Stages["waiting"], d.Stages["landed"], d.Stages["released"], d.Stages["unknown"])
 	if len(d.StageList) > 0 {
-		var parts []string
+		var parts, waiting []string
 		for _, st := range d.StageList {
 			p := st.Key
 			if st.Word != "" {
@@ -169,10 +179,27 @@ func printMergeQueue(q mergeQueueView) {
 				p += " (on " + st.Reached.OnBranch + ")"
 			case st.Reached != nil && st.Reached.InTag != "":
 				p += " (in tag " + st.Reached.InTag + ")"
+			case st.Reached != nil && st.Reached.URL != "":
+				p += " (the " + st.Reached.Holds + " " + st.Reached.URL + " names)"
+				state := "pending"
+				for _, x := range d.URLDecisions {
+					if x.URL == st.Reached.URL {
+						state = x.State
+					}
+				}
+				switch state {
+				case "pending":
+					waiting = append(waiting, "  the address "+st.Reached.URL+" waits for the Operator's approval in Needs you: Coral calls it only after that")
+				case "denied":
+					waiting = append(waiting, "  the Operator denied the address "+st.Reached.URL+": Coral never calls it; change it to ask again")
+				}
 			}
 			parts = append(parts, p)
 		}
 		fmt.Printf("  stage list: %s\n", strings.Join(parts, " → "))
+		for _, w := range waiting {
+			fmt.Println(w)
+		}
 	}
 	if d.Description != "" {
 		fmt.Printf("  %s\n", d.Description)

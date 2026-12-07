@@ -22,6 +22,8 @@ type MergeQueueDefinition struct {
 	Stages      map[string]string `json:"stages"`  // waiting, landed, released, unknown
 	// StageList is the queue's own stages in order (slice 5). None stored means the default template; an older build ignores the field and reads a plain Merges queue.
 	StageList []MergeStage `json:"stage_list,omitempty"`
+	// URLDecisions are the Operator's answers about the addresses the url checks read (slice 13), each for exactly one text. Set only by Coral: on the Operator's own edit, or by the Operator's click in Needs you.
+	URLDecisions []MergeURLDecision `json:"url_decisions,omitempty"`
 }
 
 // DefaultMergeQueueDefinition is the wording a queue has until its definition says otherwise.
@@ -130,6 +132,7 @@ func (q MergeQueue) clean() (MergeQueue, error) {
 	if d.StageList, err = cleanStageList(d.StageList); err != nil {
 		return q, err
 	}
+	d.URLDecisions = keptURLDecisions(d.StageList, d.URLDecisions)
 	q.Definition = d
 	return q, nil
 }
@@ -289,6 +292,7 @@ func (s *Store) mergeQueuesRaw(ctx context.Context, where string, defaults bool,
 				q.Definition.Stages[k] = v
 			}
 			q.Definition.StageList = d.StageList
+			q.Definition.URLDecisions = d.URLDecisions
 		}
 		out = append(out, q)
 	}

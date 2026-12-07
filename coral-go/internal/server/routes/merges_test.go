@@ -43,6 +43,7 @@ func mergesCommit(t *testing.T, dir, file string) string {
 
 type mergesEnv struct {
 	srv  *httptest.Server
+	h    *MergesHandler
 	bs   *board.Store
 	ss   *store.SessionStore
 	repo string
@@ -98,6 +99,7 @@ func newMergesEnv(t *testing.T, withRepo bool) *mergesEnv {
 		mergesGit(t, dir, "init", "-q", "-b", "main")
 	}
 	h := NewMergesHandler(bs, e.ss)
+	e.h = h
 	r := chi.NewRouter()
 	r.Get("/api/merges", h.Merges)
 	e.srv = httptest.NewServer(r)

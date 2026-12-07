@@ -25,7 +25,8 @@ function buttonWords(b) {
 }
 
 /** The dialog names the asker and team; the complete question is shown once in its body (#12722). */
-const CHECK_WORDS = { 'approve-check': 'Approves this exact check: the script, its arguments and folder as shown, and whether it may write', 'deny-check': 'Removes this check; nothing of it runs' }; // a custom check's two buttons (#20139)
+const CHECK_WORDS = { 'approve-check': 'Approves this exact check: the script, its arguments and folder as shown, and whether it may write', 'deny-check': 'Removes this check; nothing of it runs',
+    'approve-queue-address': 'Approves this exact address: Coral reads it at most every 5 minutes for the commit or version it names', 'deny-queue-address': 'Coral never calls this address' }; // a custom check's two buttons (#20139), a Deploys stage's address (task #24843)
 export function askParts(a) {
     return { title: a && a.kind === 'agent' ? markHidden(a.asker || 'Agent', { strict: true }) : `${markHidden(a.asker || 'Agent', { strict: true })} · ${markHidden(a.board_label || a.board || 'Team', { strict: true })}`, // a single agent has no team
         body: listsOf(withoutOperator(askWhole(a))) };
