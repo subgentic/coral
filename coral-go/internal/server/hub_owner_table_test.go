@@ -142,6 +142,7 @@ func TestTheOwnerRoutesOfTheTableAreTheReviewedSet(t *testing.T) {
 		"PUT /api/board/{project}/orchestrator-grant": "owner-only",
 		"GET /api/board/{project}/lifecycle-log":      "owner-only",
 		"GET /api/chief":                              "owner-only", // the recorded Chief, for the Hub's own Chief page (#11470)
+		"GET /api/queues":                             "owner-only", // #24848
 		"GET /api/resources":                          "owner-only", // #16140
 		"GET /api/scheduled/jobs":                     "owner-only",
 		"GET /api/scheduled/jobs/{id}":                "owner-only",

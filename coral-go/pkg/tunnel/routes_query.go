@@ -59,6 +59,7 @@ var routeQueries = map[string]string{
 	"GET /api/needs-you":                          "after,kind=agent|question|wait|proposal|review|goal_done|skill,limit",
 	"GET /api/operator-asks":                      "board,cursor,goal,limit,paged,state",
 	"GET /api/proposals":                          "cursor,limit,project,state",
+	"GET /api/queues":                             "compact,type",
 	"GET /api/saved":                              "agent,author,conv,kind,limit,q,sort,state,team",
 	"GET /api/scheduled/jobs/{}/runs":             "limit,offset",
 	"GET /api/scheduled/runs/recent":              "limit",
