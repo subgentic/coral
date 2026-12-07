@@ -47,7 +47,7 @@ function previewExclusions(root, preview) {
     return ranges.filter(([a,b]) => a < at + preview.length && b > at).map(([a,b]) => [Math.max(0,a-at), Math.min(preview.length,b-at)]);
 }
 function draw(root, ctx, words, options) {
-    unwrap(root); root.classList.add('glossary-item'); root.classList.toggle('glossary-opened', !!options.opened);
+    unwrap(root); root.classList.toggle('glossary-item', !root.matches('.ir-row')); root.classList.toggle('glossary-opened', !!options.opened);
     if (!meaningsOn() || !glossaryAllowed(ctx.server) || (isPhoneLayout() && !options.opened && !root.classList.contains('mb-open'))) return;
     const seen = new Set(), walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), nodes = [];
     while (walk.nextNode()) {
