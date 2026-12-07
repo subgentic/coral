@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 )
 
 func spendFrom(t *testing.T, doc string) SpendQueue {
@@ -136,5 +137,66 @@ func TestASpendQueueRefusesWhatItCannotDoAndSaysWhy(t *testing.T) {
 	}
 	if all, _ := s.ListSpendQueues(ctx); len(all) != 0 {
 		t.Fatalf("nothing refused was stored: %+v", all)
+	}
+}
+
+// Slice 11 (task #24846): a usd budget's match prices a command, and what a match may be is said by name.
+func TestASpendMatchPricesACommandAndIsCheckedByName(t *testing.T) {
+	s, ctx := testStore(t), context.Background()
+	ok := `{"name":"Paid","budgets":[{"name":"Images","scope":{"team":"web"},"amount":20,"unit":"usd","match":[{"words":"curl  api.images.example","amount":0.04}]}]}`
+	q, _, err := s.PutSpendQueue(ctx, spendFrom(t, ok))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := q.Budgets[0].Match; len(got) != 1 || got[0].Words != "curl api.images.example" || got[0].Amount != 0.04 || !q.Matches() {
+		t.Fatalf("the match is kept, its words in one spacing: %+v", got)
+	}
+	cases := []struct{ doc, want string }{
+		{`{"name":"Q","budgets":[{"name":"A","scope":"all","amount":1,"match":[{"words":"curl x","amount":1}]}]}`, "its budget's unit is usd"},
+		{`{"name":"Q","budgets":[{"name":"A","scope":"all","amount":1,"unit":"usd","match":[{"words":"curl 'x y'","amount":1}]}]}`, "1 to 8 plain words"},
+		{`{"name":"Q","budgets":[{"name":"A","scope":"all","amount":1,"unit":"usd","match":[{"words":"","amount":1}]}]}`, "1 to 8 plain words"},
+		{`{"name":"Q","budgets":[{"name":"A","scope":"all","amount":1,"unit":"usd","match":[{"words":"curl x","amount":0}]}]}`, "what one call costs"},
+		{`{"name":"Q","budgets":[{"name":"A","scope":{"goal":3,"team":"web"},"amount":1,"unit":"usd","match":[{"words":"curl x","amount":1}]}]}`, "a goal's budget counts model tokens"},
+	}
+	for _, c := range cases {
+		if _, _, err := s.PutSpendQueue(ctx, spendFrom(t, c.doc)); err == nil || !errors.Is(err, ErrSpendInvalid) || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: want a refusal saying %q, got %v", c.doc, c.want, err)
+		}
+	}
+}
+
+// A paid call is recorded with its team, agent and unit, read back by time; a spend_records table made by slices 9 and 10 gains the two columns at start (spec section 7: nothing breaks on upgrade).
+func TestPaidCallsAreRecordedWithTheirAgentAndAnOlderTableGainsTheColumns(t *testing.T) {
+	s, ctx := testStore(t), context.Background()
+	if _, err := s.db.ExecContext(ctx, `DROP TABLE spend_records`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.ExecContext(ctx, `CREATE TABLE spend_records (id INTEGER PRIMARY KEY AUTOINCREMENT, queue TEXT NOT NULL, budget TEXT NOT NULL, kind TEXT NOT NULL, period TEXT NOT NULL DEFAULT '',
+		board TEXT NOT NULL DEFAULT '', amount REAL NOT NULL DEFAULT 0, what TEXT NOT NULL DEFAULT '', at TEXT NOT NULL)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO spend_records (queue, budget, kind, period, board, amount, at) VALUES ('Q','B','told','2026-12-07','web',3,'2026-12-07T10:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.initSpendQueues(ctx); err != nil {
+		t.Fatalf("an older table is upgraded: %v", err)
+	}
+	if err := s.initSpendQueues(ctx); err != nil {
+		t.Fatalf("and the upgrade runs again without harm: %v", err)
+	}
+	at := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
+	if _, err := s.RecordSpendPaid(ctx, "Q", "web", "QA Engineer", 0.4, "usd", "image API", at); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.RecordSpendPaid(ctx, "Q", "docs", "Docs Writer", 1, "usd", "search API", at.Add(-24*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	paid, err := s.SpendPaidSince(ctx, "Q", "2026-12-07T00:00:00Z")
+	if err != nil || len(paid) != 1 || paid[0].Agent != "QA Engineer" || paid[0].Board != "web" || paid[0].Unit != "usd" || paid[0].Amount != 0.4 || paid[0].What != "image API" {
+		t.Fatalf("today's paid call only: %v %+v", err, paid)
+	}
+	recs, err := s.SpendRecords(ctx, "Q", 10)
+	if err != nil || len(recs) != 3 || recs[2].Kind != "told" || recs[2].Agent != "" {
+		t.Fatalf("the old record reads with the new columns empty: %v %+v", err, recs)
 	}
 }

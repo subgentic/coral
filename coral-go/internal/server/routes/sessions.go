@@ -41,10 +41,13 @@ import (
 // SessionsHandler handles all live session API endpoints.
 type SessionsHandler struct {
 	spendHeld func(ctx context.Context, team, agent string) string // the words that refuse an agent's wake or launch of an agent whose budget is used up (task #24845); nil: none
-	dialogs   dialogWatch                                          // the prompts seen on awake agents' screens (#11437)
-	locks     agentLocks                                           // one lock per agent for whatever answers or closes a prompt on its screen (agent_lock.go)
-	episodes  dialogEpisodes                                       // the prompts the dialog timeout closed, each once (dialog_timeout.go)
-	focus     terminalFocus                                        // when a dashboard terminal view of each agent last said it was focused (dialog_timeout.go)
+	// the spend queues' priced commands (task #24846, pending_tool.go): whether any budget prices one, and its look at a command; nil: none
+	spendActive func(ctx context.Context) bool
+	spendMatch  func(ctx context.Context, team, agent, command string) (string, func())
+	dialogs     dialogWatch    // the prompts seen on awake agents' screens (#11437)
+	locks       agentLocks     // one lock per agent for whatever answers or closes a prompt on its screen (agent_lock.go)
+	episodes    dialogEpisodes // the prompts the dialog timeout closed, each once (dialog_timeout.go)
+	focus       terminalFocus  // when a dashboard terminal view of each agent last said it was focused (dialog_timeout.go)
 	// noticeInStep runs a close's notice in step with the close (tests); in Coral it runs on a goroutine outside the agent's lock (dialog_timeout.go afterClose).
 	noticeInStep bool
 	branches     BranchesSource  // the worktrees of the repositories the live agents work in (branches.go); nil until the server wires it

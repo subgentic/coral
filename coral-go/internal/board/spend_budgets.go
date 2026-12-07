@@ -12,13 +12,17 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/subgentic/coral/pkg/resourcequeue"
 )
 
 // Spend queues (queues spec section 4, slice 9, task #24844): a budget of model tokens (or US dollars) per day, week or month, for everything, one team or one agent, and what Coral does as it fills.
 // None exists until someone makes one; with none, nothing is told, held, switched or asked (spec section 7). Two tables, nothing else:
 //   - spend_budgets holds each queue's definition, one document per queue.
 //   - spend_records holds what happened: "told", the one notice to the Orchestrators per budget and period (tell_orchestrator), so it is never sent twice; "held", an agent whose new work waits
-//     (hold_new_work, slice 10); "asked", the one question to the Operator per budget and period (ask_operator); "added", an amount the Operator added for one period.
+//     (hold_new_work, slice 10); "asked", the one question to the Operator per budget and period (ask_operator); "added", an amount the Operator added for one period; "paid", one paid call an
+//     agent recorded (coral-board queues spend) or the shell hook counted by a budget's match (slice 11, spec section 4.2). A paid call names its team (board), its agent and its unit, and counts in
+//     every budget of its queue whose scope and unit are its own.
 //
 // Token use is read from the token store, never copied here. Who may make or change a queue is the handler's rule.
 
@@ -84,7 +88,19 @@ type SpendBudget struct {
 	Per    string     `json:"per"`    // day | week | month
 	Amount float64    `json:"amount"` // tokens, or US dollars
 	Unit   string     `json:"unit"`   // tokens | usd
+	// Match prices a command (slice 11, spec section 4.2): a Bash call whose command matches Words (the resource hook's matcher) counts Amount dollars in this budget before it runs, and is held when the
+	// budget is used up and the queue holds new work. A usd budget only.
+	Match []SpendMatch `json:"match,omitempty"`
 }
+
+// SpendMatch is one priced command: words as a resource's match has them, and what one call costs.
+type SpendMatch struct {
+	Words  string  `json:"words"`
+	Amount float64 `json:"amount"`
+}
+
+// MaxSpendMatches bounds one budget's patterns, as a resource's (20).
+const MaxSpendMatches = 20
 
 // SpendStage is one threshold: at this share of the budget used, do this. Offer is ask_operator's answers (the asked stage only).
 type SpendStage struct {
@@ -261,6 +277,25 @@ func (q SpendQueue) clean() (SpendQueue, error) {
 		if !ValidLabel(s.Team, 120) || !ValidLabel(s.Agent, 120) {
 			return q, invalidSpend(b.Name + ": the scope's names must be plain")
 		}
+		if len(b.Match) > 0 && b.Unit != "usd" {
+			return q, invalidSpend(b.Name + ": a match prices a paid call in dollars: its budget's unit is usd")
+		}
+		if len(b.Match) > MaxSpendMatches {
+			return q, invalidSpend(b.Name + ": at most " + strconv.Itoa(MaxSpendMatches) + " matches in one budget")
+		}
+		if len(b.Match) > 0 && s.Goal > 0 {
+			return q, invalidSpend(b.Name + ": a goal's budget counts model tokens; a match goes on a budget of everything, a team or an agent")
+		}
+		for j := range b.Match {
+			m := &b.Match[j]
+			m.Words = strings.Join(strings.Fields(m.Words), " ")
+			if resourcequeue.ValidMatch([]string{m.Words}) != nil {
+				return q, invalidSpend(b.Name + ": a match's words are 1 to 8 plain words, as a resource's match: " + strconv.Quote(m.Words))
+			}
+			if !(m.Amount > 0) || m.Amount > 1e6 {
+				return q, invalidSpend(b.Name + ": a match's amount is what one call costs, in dollars, above 0")
+			}
+		}
 	}
 	if len(q.Stages) == 0 {
 		q.Stages = []SpendStage{{Key: "running"}, {Key: "told", At: SpendTellAt, Do: "tell_orchestrator"}}
@@ -368,6 +403,19 @@ func (q SpendQueue) Stage(key string) *SpendStage {
 	return nil
 }
 
+// Asks says whether the queue asks the Operator (it has an asked stage).
+func (q SpendQueue) Asks() bool { return q.Stage("asked") != nil }
+
+// Matches says whether a budget of the queue prices commands.
+func (q SpendQueue) Matches() bool {
+	for _, b := range q.Budgets {
+		if len(b.Match) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // Holds says whether the queue holds new work at some share (hold_new_work): the stage that waits for the Operator's approval when an Orchestrator makes it.
 func (q SpendQueue) Holds() bool { return q.Stage("waiting") != nil }
 
@@ -386,7 +434,21 @@ func (s *Store) initSpendQueues(ctx context.Context) error {
 	}
 	if _, err := s.db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS spend_records (
 		id INTEGER PRIMARY KEY AUTOINCREMENT, queue TEXT NOT NULL, budget TEXT NOT NULL, kind TEXT NOT NULL, period TEXT NOT NULL DEFAULT '',
-		board TEXT NOT NULL DEFAULT '', amount REAL NOT NULL DEFAULT 0, what TEXT NOT NULL DEFAULT '', at TEXT NOT NULL)`); err != nil {
+		board TEXT NOT NULL DEFAULT '', amount REAL NOT NULL DEFAULT 0, what TEXT NOT NULL DEFAULT '', at TEXT NOT NULL, agent TEXT NOT NULL DEFAULT '', unit TEXT NOT NULL DEFAULT '')`); err != nil {
+		return err
+	}
+	for _, col := range []string{"agent", "unit"} { // slice 11: a table made by slice 9 or 10 gains the paid call's agent and unit
+		var n int
+		if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM pragma_table_info('spend_records') WHERE name = ?`, col).Scan(&n); err != nil {
+			return err
+		}
+		if n == 0 {
+			if _, err := s.db.ExecContext(ctx, `ALTER TABLE spend_records ADD COLUMN `+col+` TEXT NOT NULL DEFAULT ''`); err != nil {
+				return err
+			}
+		}
+	}
+	if _, err := s.db.ExecContext(ctx, `CREATE INDEX IF NOT EXISTS idx_spend_records_paid ON spend_records(queue, at) WHERE kind = 'paid'`); err != nil {
 		return err
 	}
 	if _, err := s.db.ExecContext(ctx, `CREATE UNIQUE INDEX IF NOT EXISTS idx_spend_records_told ON spend_records(queue, budget, period, board) WHERE kind = 'told'`); err != nil {
@@ -508,12 +570,48 @@ type SpendRecord struct {
 	ID     int64   `json:"id"`
 	Queue  string  `json:"queue"`
 	Budget string  `json:"budget"`
-	Kind   string  `json:"kind"` // told | held | asked | added
+	Kind   string  `json:"kind"` // told | held | asked | added | paid
 	Period string  `json:"period"`
 	Board  string  `json:"board,omitempty"`
 	Amount float64 `json:"amount,omitempty"`
 	What   string  `json:"what,omitempty"`
 	At     string  `json:"at"`
+	Agent  string  `json:"agent,omitempty"` // paid: who made the call
+	Unit   string  `json:"unit,omitempty"`  // paid: usd or tokens
+}
+
+const spendRecordCols = `id, queue, budget, kind, period, board, amount, what, at, agent, unit`
+
+func (r *SpendRecord) scan(row interface{ Scan(...any) error }) error {
+	return row.Scan(&r.ID, &r.Queue, &r.Budget, &r.Kind, &r.Period, &r.Board, &r.Amount, &r.What, &r.At, &r.Agent, &r.Unit)
+}
+
+// RecordSpendPaid records one paid call of team's agent in the queue at at: amount in unit, what in plain words (never a command line). It counts in every budget of the queue whose scope and unit are its own.
+func (s *Store) RecordSpendPaid(ctx context.Context, queue, team, agent string, amount float64, unit, what string, at time.Time) (int64, error) {
+	res, err := s.db.ExecContext(ctx, `INSERT INTO spend_records (queue, budget, kind, period, board, amount, what, at, agent, unit) VALUES (?,'','paid','',?,?,?,?,?,?)`,
+		queue, team, amount, what, at.UTC().Format(time.RFC3339), agent, unit)
+	if err != nil {
+		return 0, err
+	}
+	return res.LastInsertId()
+}
+
+// SpendPaidSince is the queue's paid calls at or after since (RFC 3339, UTC), oldest first.
+func (s *Store) SpendPaidSince(ctx context.Context, queue, since string) ([]SpendRecord, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT `+spendRecordCols+` FROM spend_records WHERE queue = ? AND kind = 'paid' AND at >= ? ORDER BY id`, queue, since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []SpendRecord{}
+	for rows.Next() {
+		var r SpendRecord
+		if err := r.scan(rows); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
 }
 
 // RecordSpendTold marks that board was told about the budget in this period; false when it already was (the notice is sent at most once).
@@ -538,7 +636,7 @@ func (s *Store) SpendRecords(ctx context.Context, queue string, limit int) ([]Sp
 	if limit <= 0 || limit > 500 {
 		limit = 100
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT id, queue, budget, kind, period, board, amount, what, at FROM spend_records WHERE queue = ? ORDER BY id DESC LIMIT ?`, queue, limit)
+	rows, err := s.db.QueryContext(ctx, `SELECT `+spendRecordCols+` FROM spend_records WHERE queue = ? ORDER BY id DESC LIMIT ?`, queue, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -546,7 +644,7 @@ func (s *Store) SpendRecords(ctx context.Context, queue string, limit int) ([]Sp
 	out := []SpendRecord{}
 	for rows.Next() {
 		var r SpendRecord
-		if err := rows.Scan(&r.ID, &r.Queue, &r.Budget, &r.Kind, &r.Period, &r.Board, &r.Amount, &r.What, &r.At); err != nil {
+		if err := r.scan(rows); err != nil {
 			return nil, err
 		}
 		out = append(out, r)
@@ -594,8 +692,7 @@ func (s *Store) ForgetSpendAsked(ctx context.Context, recordID int64) error {
 // SpendRecord is the record with that id, or (nil, nil).
 func (s *Store) SpendRecord(ctx context.Context, id int64) (*SpendRecord, error) {
 	var r SpendRecord
-	err := s.db.QueryRowContext(ctx, `SELECT id, queue, budget, kind, period, board, amount, what, at FROM spend_records WHERE id = ?`, id).
-		Scan(&r.ID, &r.Queue, &r.Budget, &r.Kind, &r.Period, &r.Board, &r.Amount, &r.What, &r.At)
+	err := r.scan(s.db.QueryRowContext(ctx, `SELECT `+spendRecordCols+` FROM spend_records WHERE id = ?`, id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}

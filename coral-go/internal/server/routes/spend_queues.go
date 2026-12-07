@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -19,13 +20,15 @@ import (
 	"github.com/subgentic/coral/internal/store"
 )
 
-// Spend queues, slices 9 and 10 (tasks #24844 and #24845, queues spec section 4): budgets of model tokens (or US dollars) per day, week or month, and a meter for each, read from the token store Coral
-// already keeps. Slice 9 reads and tells; slice 10 holds new work (hold_new_work) and asks the Operator (ask_operator), in spend_holds.go. It never switches models (slice 12) and never cuts a running turn:
+// Spend queues, slices 9 to 11 (tasks #24844 to #24846, queues spec section 4): budgets of model tokens (or US dollars) per day, week or month, and a meter for each, read from the token store Coral
+// already keeps. Slice 9 reads and tells; slice 10 holds new work (hold_new_work) and asks the Operator (ask_operator), in spend_holds.go; slice 11 counts paid calls, in spend_paid.go. It never
+// switches models (slice 12) and never cuts a running turn:
 //
 //	GET    /api/spend-queues           every spend queue with its meters
 //	GET    /api/spend-queues/{name}    one, with its meters, the agents waiting for a provider's limit, the agents not counted, and its records
 //	PUT    /api/spend-queues/{name}    make or replace one from its definition document (the Operator; an Orchestrator for its own team)
 //	DELETE /api/spend-queues/{name}    remove it (the same rule)
+//	POST   /api/spend-queues/{name}/spend  record one paid call of the caller (spend_paid.go)
 //
 // The one action of this slice, tell_orchestrator, is Tell: once per budget and period, a notice on each board the budget covers when its share passes the told stage.
 // Never through Coral Hub, as /api/queues (the budgets span every team of this computer).
@@ -45,6 +48,11 @@ type SpendQueuesHandler struct {
 	Notify func(project string)
 	Now    func() time.Time
 	Loc    *time.Location // the periods' clock: this computer's
+
+	// the queues that price commands, as the shell hook last read them (spend_paid.go)
+	matchMu sync.Mutex
+	matchAt time.Time
+	matchQs []board.SpendQueue
 }
 
 func (h *SpendQueuesHandler) now() time.Time {
@@ -102,6 +110,8 @@ type SpendMeter struct {
 	Stage     string      `json:"stage"` // running | told | waiting | asked: the furthest stage reached
 	// Added is what the Operator added to the budget for this period (ask_operator's offer).
 	Added float64 `json:"added,omitempty"`
+	// Paid is the part of Used that paid calls make (slice 11): recorded by agents or counted by a match.
+	Paid float64 `json:"paid,omitempty"`
 	// Pending: the queue's waiting and asked stages wait for the Operator's approval, so they do not apply yet.
 	Pending bool `json:"pending,omitempty"`
 	// Ask is the Operator's open question about this budget, with its buttons, so the view can answer it in place.
@@ -179,6 +189,10 @@ func (h *SpendQueuesHandler) meters(ctx context.Context, q board.SpendQueue) ([]
 	now, loc := h.now(), h.loc()
 	read := map[string][]store.AgentUsageSummary{}
 	goals := map[string]map[string]GoalSpend{}
+	paid, err := h.paidSince(ctx, q, now, loc)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]SpendMeter, 0, len(q.Budgets))
 	for _, b := range q.Budgets {
 		p := periodOf(b.Per, now, loc)
@@ -227,6 +241,8 @@ func (h *SpendQueuesHandler) meters(ctx context.Context, q board.SpendQueue) ([]
 				boards[team] = true
 			}
 		}
+		m.Paid = paidIn(paid, b, since)
+		m.Used += m.Paid
 		for t := range boards {
 			m.Boards = append(m.Boards, t)
 		}
@@ -458,7 +474,7 @@ func (h *SpendQueuesHandler) Put(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := board.SpendQueue{Name: name, Description: d.Description, Teams: d.Teams, Movers: d.Movers, Words: d.Words, Budgets: d.Limits.Budgets, Stages: d.Stages, Reset: d.Done.Reset, CreatedBy: who}
-	q.Pending = team != "" && q.Holds() // an Orchestrator's hold waits for the Operator (open question 5); the Operator's own is approved by being made
+	q.Pending = team != "" && (q.Holds() || q.Asks()) // an Orchestrator's hold, or its question to the Operator, waits for the Operator (open question 5; Security's SHOULD on task #24845: a queue that only asks would put questions in Needs you unapproved); the Operator's own is approved by being made
 	prev, _ := h.B.GetSpendQueue(r.Context(), name)
 	out, created, err := h.B.PutSpendQueue(r.Context(), q)
 	if err != nil {
@@ -469,6 +485,7 @@ func (h *SpendQueuesHandler) Put(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "", "could not store the spend queue")
 		return
 	}
+	h.forgetMatches()
 	h.closeApprovalAsks(r.Context(), prev, "the queue changed: this question no longer names it")
 	if out.Pending {
 		h.askApproval(r.Context(), team, *out)
@@ -513,6 +530,14 @@ func spendUnderstood(q board.SpendQueue) string {
 	}
 	if st := q.Stage("asked"); st != nil {
 		s += fmt.Sprintf(". At %d%% the Operator is asked once per period: %s", st.At, offerWords(st.Offer))
+	}
+	for _, b := range q.Budgets {
+		for _, m := range b.Match {
+			s += fmt.Sprintf(". A command with %q counts %s in %s before it runs", m.Words, spendAmount(m.Amount, "usd"), b.Name)
+			if q.Holds() {
+				s += ", and waits when that budget is used up"
+			}
+		}
 	}
 	if q.Pending {
 		s += ". The waiting and asked stages start when the Operator approves this queue in Needs you"
@@ -569,6 +594,7 @@ func (h *SpendQueuesHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusForbidden, "own_team_only", "this queue has a budget beyond your team ("+team+"): only the Operator removes it")
 		return
 	}
+	h.forgetMatches()
 	h.closeApprovalAsks(r.Context(), q, "the queue was removed")
 	if _, err := h.B.DeleteSpendQueue(r.Context(), name); err != nil {
 		writeError(w, http.StatusInternalServerError, "", "could not remove the spend queue")

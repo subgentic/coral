@@ -295,6 +295,12 @@
       "type": "index"
     },
     {
+      "name": "idx_spend_records_paid",
+      "sql": "CREATE INDEX idx_spend_records_paid ON spend_records(queue, at) WHERE kind = 'paid'",
+      "tbl_name": "spend_records",
+      "type": "index"
+    },
+    {
       "name": "idx_spend_records_told",
       "sql": "CREATE UNIQUE INDEX idx_spend_records_told ON spend_records(queue, budget, period, board) WHERE kind = 'told'",
       "tbl_name": "spend_records",
@@ -1094,7 +1100,7 @@
     },
     {
       "name": "spend_records",
-      "sql": "CREATE TABLE spend_records (\n\t\tid INTEGER PRIMARY KEY AUTOINCREMENT, queue TEXT NOT NULL, budget TEXT NOT NULL, kind TEXT NOT NULL, period TEXT NOT NULL DEFAULT '',\n\t\tboard TEXT NOT NULL DEFAULT '', amount REAL NOT NULL DEFAULT 0, what TEXT NOT NULL DEFAULT '', at TEXT NOT NULL)",
+      "sql": "CREATE TABLE spend_records (\n\t\tid INTEGER PRIMARY KEY AUTOINCREMENT, queue TEXT NOT NULL, budget TEXT NOT NULL, kind TEXT NOT NULL, period TEXT NOT NULL DEFAULT '',\n\t\tboard TEXT NOT NULL DEFAULT '', amount REAL NOT NULL DEFAULT 0, what TEXT NOT NULL DEFAULT '', at TEXT NOT NULL, agent TEXT NOT NULL DEFAULT '', unit TEXT NOT NULL DEFAULT '')",
       "tbl_name": "spend_records",
       "type": "table"
     },
@@ -10293,6 +10299,24 @@
           "notnull": 1,
           "pk": 0,
           "type": "TEXT"
+        },
+        {
+          "cid": 9,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "agent",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 10,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "unit",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
         }
       ],
       "indexes": [
@@ -10385,6 +10409,39 @@
           "partial": 1,
           "seq": 0,
           "unique": 1
+        },
+        {
+          "columns": [
+            {
+              "cid": 1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "queue",
+              "seqno": 0
+            },
+            {
+              "cid": 8,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "at",
+              "seqno": 1
+            },
+            {
+              "cid": -1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 0,
+              "name": null,
+              "seqno": 2
+            }
+          ],
+          "name": "idx_spend_records_paid",
+          "origin": "c",
+          "partial": 1,
+          "seq": 3,
+          "unique": 0
         },
         {
           "columns": [

@@ -548,11 +548,22 @@ func (h *SessionsHandler) ToolCallsInFlight(sessionID string) []string {
 // SetResourceHook wires the resource queue's shell hook (#13645).
 func (h *SessionsHandler) SetResourceHook(hook *resources.Hook) { h.resourceHook = hook }
 
+// SetSpendMatch wires the spend queues' priced commands (task #24846): active says whether any budget prices a command (nothing is read when none does); match is PaidMatch.
+func (h *SessionsHandler) SetSpendMatch(active func(ctx context.Context) bool, match func(ctx context.Context, team, agent, command string) (string, func())) {
+	h.spendActive, h.spendMatch = active, match
+}
+
 // resourceRefusal is the text a heavy shell command is held with when the shared machine it needs is busy (#13645, #13647), or "" to let it run. Everything cheap that decides whether to read the command comes
 // first, as for the pattern-kill guard: no hook, a tool that is no shell command and an agent that is neither Claude nor Codex (the refusal is the CLI's own hook answer: Claude's permissionDecision deny, which
-// Codex's PreToolUse takes in the same words) never make the server read an agent's command.
+// Codex's PreToolUse takes in the same words) never make the server read an agent's command. A spend budget's match (task #24846) is looked at first: a priced command its budget holds is refused before any
+// slot is taken, and one that runs is counted once the resource hook lets it run.
 func (h *SessionsHandler) resourceRefusal(ctx context.Context, owner *store.SessionTokenOwner, tool, toolUseID string, input map[string]any) (refuse, run string) {
-	if h.resourceHook == nil || !shellToolNames[tool] || input == nil || owner == nil || !h.resourceHook.Active() { // Active: no resource has a match, so nothing below is read
+	if !shellToolNames[tool] || input == nil || owner == nil {
+		return "", ""
+	}
+	resourceOn := h.resourceHook != nil && h.resourceHook.Active() // Active: no resource has a match, so nothing below is read for it
+	spendOn := h.spendMatch != nil && h.spendActive != nil && h.spendActive(ctx)
+	if !resourceOn && !spendOn {
 		return "", ""
 	}
 	ls, err := h.ss.GetLiveSession(ctx, owner.SessionID)
@@ -577,10 +588,30 @@ func (h *SessionsHandler) resourceRefusal(ctx context.Context, owner *store.Sess
 	if command == "" || len(command) > 64<<10 {
 		return "", ""
 	}
-	if ls.AgentType == at.Claude && tool == "Bash" { // Claude's PreToolUse can change the command it runs (updatedInput); the others are told to run `coral-board heavy run` themselves
-		return h.resourceHook.BeforeRun(ctx, owner.SessionID, owner.SessionName, toolUseID, command)
+	var record func()
+	if spendOn && ls.BoardName != nil && *ls.BoardName != "" {
+		name := ls.AgentName
+		if ls.DisplayName != nil && *ls.DisplayName != "" {
+			name = *ls.DisplayName
+		}
+		if refuse, record = h.spendMatch(ctx, *ls.BoardName, name, command); refuse != "" {
+			return refuse, ""
+		}
 	}
-	return h.resourceHook.Before(ctx, owner.SessionID, owner.SessionName, toolUseID, command), ""
+	if resourceOn {
+		if ls.AgentType == at.Claude && tool == "Bash" { // Claude's PreToolUse can change the command it runs (updatedInput); the others are told to run `coral-board heavy run` themselves
+			refuse, run = h.resourceHook.BeforeRun(ctx, owner.SessionID, owner.SessionName, toolUseID, command)
+		} else {
+			refuse = h.resourceHook.Before(ctx, owner.SessionID, owner.SessionName, toolUseID, command)
+		}
+		if refuse != "" {
+			return refuse, ""
+		}
+	}
+	if record != nil {
+		record()
+	}
+	return "", run
 }
 
 // shellToolNames are the tools a shell command comes in: Claude's Bash, and the names Codex's hooks give one (0.155.1 says Bash; codexShellTools in the hook program is the same list).

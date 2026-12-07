@@ -7,11 +7,12 @@ import (
 	"net/url"
 	"os"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
 
-const queuesUsageText = `Usage: coral-board queues <list|show> [args]
+const queuesUsageText = `Usage: coral-board queues <list|show|spend> [args]
 
 Every queue of this computer in one shape: Resources (the computers and slots you claim, coral-board resource), Deploys (the merge queues, coral-board merges) and Spend (budgets of model tokens or
 dollars per day, week or month, and where each stands). A queue is a list of items that move through stages under limits. This is a read: nothing here changes a queue; the commands of each type do.
@@ -20,6 +21,12 @@ dollars per day, week or month, and where each stands). A queue is a list of ite
   queues show <name> [--type resources|deploys|spend] [--json]
                                                     one queue: its definition and where each item stands (for a budget, how much of it is used). A name is unique
                                                     across types except that a resource and a deploys queue can share one: then --type says which
+  queues spend <name> --amount N --unit usd|tokens --what TEXT [--wait [--timeout D]] [--json]
+                                                    record one paid call you made (an image API, a search API): Coral cannot see it, so you say so. It counts in
+                                                    every budget of the spend queue that covers you. Exit 3: it used a budget up; stop paid calls until it starts
+                                                    again. With --wait, ask first: nothing is recorded until a budget has room for it, and the command waits for
+                                                    that (the next period, or an amount the Operator adds); exit 4 when --timeout passes first. --what is plain
+                                                    words, never a command line or a key
 `
 
 type queueDoc struct {
@@ -68,6 +75,8 @@ func cmdQueues() {
 	switch sub {
 	case "list", "show":
 		queuesRead(sub, rest)
+	case "spend":
+		queuesSpend(rest)
 	default:
 		fmt.Fprintln(os.Stderr, "Unknown queues command: "+sub)
 		fmt.Fprint(os.Stderr, queuesUsageText)
@@ -279,4 +288,153 @@ func spendFigure(v float64, unit string) string {
 		return strings.TrimSuffix(strings.TrimSuffix(fmt.Sprintf("%.1f", v/1e3), "0"), ".") + "K"
 	}
 	return fmt.Sprintf("%.0f", v)
+}
+
+// spendPoll is how often a waiting paid call asks again for room.
+var spendPoll = 30 * time.Second
+
+type spendPaidAnswer struct {
+	OK      bool   `json:"ok"`
+	Code    string `json:"code"`
+	Error   string `json:"error"`
+	Budget  string `json:"budget"`
+	UsedUp  bool   `json:"used_up"`
+	Budgets []struct {
+		Budget string  `json:"budget"`
+		Used   float64 `json:"used"`
+		Amount float64 `json:"amount"`
+		Unit   string  `json:"unit"`
+		Share  int     `json:"share"`
+		Word   string  `json:"word"`
+		UsedUp bool    `json:"used_up"`
+	} `json:"budgets"`
+}
+
+// queuesSpend is `coral-board queues spend` (task #24846, queues spec section 4.2): a paid call recorded after it was made, or asked first with --wait.
+func queuesSpend(rest []string) {
+	usage := func() {
+		fmt.Fprintln(os.Stderr, "Usage: coral-board queues spend <name> --amount N --unit usd|tokens --what TEXT [--wait [--timeout D]] [--json]")
+		exitFn(1)
+	}
+	var name, unit, what string
+	amount, wait, asJSON := 0.0, false, false
+	var timeout time.Duration
+	value := func(i *int, a, flag string) (string, bool) {
+		if strings.HasPrefix(a, flag+"=") {
+			return strings.TrimPrefix(a, flag+"="), true
+		}
+		if a == flag && *i+1 < len(rest) {
+			*i++
+			return rest[*i], true
+		}
+		return "", false
+	}
+	for i := 0; i < len(rest); i++ {
+		a := rest[i]
+		if v, ok := value(&i, a, "--amount"); ok {
+			f, err := strconv.ParseFloat(strings.TrimPrefix(v, "$"), 64)
+			if err != nil || !(f > 0) {
+				fmt.Fprintln(os.Stderr, "--amount is what the call cost, a number above 0")
+				exitFn(1)
+				return
+			}
+			amount = f
+			continue
+		}
+		if v, ok := value(&i, a, "--unit"); ok {
+			unit = strings.ToLower(strings.TrimSpace(v))
+			continue
+		}
+		if v, ok := value(&i, a, "--what"); ok {
+			what = v
+			continue
+		}
+		if v, ok := value(&i, a, "--timeout"); ok {
+			d, err := time.ParseDuration(v)
+			if err != nil || d < 0 {
+				fmt.Fprintln(os.Stderr, "--timeout is a duration such as 30m")
+				exitFn(1)
+				return
+			}
+			timeout = d
+			continue
+		}
+		switch {
+		case a == "--wait":
+			wait = true
+		case a == "--json":
+			asJSON = true
+		case name == "" && !strings.HasPrefix(a, "-"):
+			name = a
+		default:
+			usage()
+			return
+		}
+	}
+	if name == "" || amount == 0 || strings.TrimSpace(what) == "" {
+		usage()
+		return
+	}
+	if unit != "" && unit != "usd" && unit != "tokens" {
+		fmt.Fprintln(os.Stderr, "--unit is usd or tokens")
+		exitFn(1)
+		return
+	}
+	if unit == "" {
+		unit = "usd"
+	}
+	body := map[string]any{"amount": amount, "unit": unit, "what": what, "ask": wait}
+	path := "/spend-queues/" + url.PathEscape(name) + "/spend"
+	var until time.Time
+	if timeout > 0 {
+		until = time.Now().Add(timeout)
+	}
+	told := false
+	for {
+		data, status, err := apiCallRawAt("/api", "POST", path, body, 30*time.Second)
+		if err == nil && status == http.StatusConflict && wait {
+			var a spendPaidAnswer
+			_ = json.Unmarshal(data, &a)
+			if a.Code == "no_room" {
+				if !told {
+					fmt.Println(plainText(a.Error) + " Waiting for room; nothing is recorded until there is.")
+					told = true
+				}
+				if !until.IsZero() && time.Now().After(until) {
+					fmt.Fprintln(os.Stderr, "Gave up waiting for room in "+plainText(name)+": nothing was recorded. Do not make the call; ask again later with the same command.")
+					exitFn(4)
+					return
+				}
+				time.Sleep(spendPoll) // sleep-ok: the poll between asks for room while waiting, as resource claim --wait does
+				continue
+			}
+		}
+		if err != nil || status != http.StatusCreated {
+			mergesFail("Could not record the paid call", err, status, data)
+			return
+		}
+		if asJSON {
+			fmt.Println(string(data))
+		} else {
+			var a spendPaidAnswer
+			_ = json.Unmarshal(data, &a)
+			lead := "Recorded"
+			if wait {
+				lead = "There is room: recorded"
+			}
+			parts := make([]string, 0, len(a.Budgets))
+			for _, b := range a.Budgets {
+				parts = append(parts, fmt.Sprintf("%s %s of %s %s (%d%%)", plainText(b.Budget), spendFigure(b.Used, b.Unit), spendFigure(b.Amount, b.Unit), plainText(b.Word), b.Share))
+			}
+			fmt.Printf("%s %s for %q in %s: %s.\n", lead, spendFigure(amount, unit), plainText(what), plainText(name), strings.Join(parts, "; "))
+			if a.UsedUp {
+				fmt.Println("A budget is used up: make no more paid calls it counts until it starts again, or ask first next time with --wait.")
+			}
+		}
+		var a spendPaidAnswer
+		if json.Unmarshal(data, &a) == nil && a.UsedUp {
+			exitFn(3)
+		}
+		return
+	}
 }

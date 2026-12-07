@@ -1,6 +1,6 @@
-/* Spend queues in the Queues tab (tasks #24844 and #24845, spec #24830 section 4 and its Spend mock, slices 9 and 10): each budget as a meter (how much of it is used, in this period), the Operator's open
- * question about a used-up budget with its answers (Needs you), then the agents whose work is held (Waiting: a budget is used up; Provider limit: not a Coral budget), the rules, the records and the
- * definition. It never switches models (slice 12). Everything is built with the DOM and textContent: names and descriptions are written by people and agents. */
+/* Spend queues in the Queues tab (tasks #24844 to #24846, spec #24830 section 4 and its Spend mock, slices 9 to 11): each budget as a meter (how much of it is used, in this period, and how much of that
+ * paid calls made), the Operator's open question about a used-up budget with its answers (Needs you), then the agents whose work is held (Waiting: a budget is used up; Provider limit: not a Coral
+ * budget), the rules (with each priced command), the records (with each paid call) and the definition. It never switches models (slice 12). Everything is built with the DOM and textContent: names and descriptions are written by people and agents. */
 import { markHidden } from './visible_marks.js';
 import { importOnce } from './import_once.js';
 import { isCloud, serverFetch } from './server_base.js';
@@ -46,6 +46,7 @@ function meter(m, tellAt) {
     const foot = el('div', 'queue-spend-meter-f');
     const used = el('span'); used.append(el('b', null, spendFigure(m.used, m.unit) + unitWord(m.unit)), ` of ${spendFigure((Number(m.amount) || 0) + (Number(m.added) || 0), m.unit, true)} · ${share}%`);
     if (m.added > 0) used.append(` · ${spendFigure(m.added, m.unit, true)} added ${m.period?.word || ''}`.trimEnd());
+    if (m.paid > 0) used.append(` · ${spendFigure(m.paid, m.unit)}${unitWord(m.unit)} in paid calls`);
     const NEXT = { told: 'tell the Orchestrators', waiting: 'new work waits', asked: 'you are asked' };
     let what = 'no rule: the meter only';
     if (m.stage === 'waiting' || m.stage === 'asked') what = `now: new work waits${m.stage === 'asked' ? ' · you were asked' : ''}`;
@@ -84,14 +85,17 @@ function rulesList(q) {
         else if (s.key === 'waiting') ul.append(el('li', null, `At ${s.at}%: new work waits. An agent in the budget's scope is refused its next task (a goal's budget passes over the goal's tasks), and an Orchestrator's wake or launch of it is refused; it keeps its place.`));
         else if (s.key === 'asked') ul.append(el('li', null, `At ${s.at}%: you are asked in Needs you, once per budget and period: ${(s.offer || ['wait']).map(o => (o === 'wait' ? 'let it wait' : `add ${spendFigure(o.add, '', true)}`)).join(', or ')}.`));
     }
+    for (const b of q.budgets || []) for (const x of b.match || []) ul.append(el('li', null, `A command with "${words(x.words)}" counts ${spendFigure(x.amount, 'usd')} in ${words(b.name)} before it runs${(q.stages || []).some(s => s.key === 'waiting') ? ', and is held when that budget is used up' : ''}.`));
+    const how = el('li'); how.append('An agent records a paid call with ', el('code', null, `coral-board queues spend "${words(q.name)}" --amount 0.40 --unit usd --what "image API"`), '; with --wait it asks first and waits for room.');
+    ul.append(how);
     if (q.pending) ul.append(el('li', null, 'This queue waits for your approval in Needs you: until then it tells, and holds and asks nothing.'));
     ul.append(el('li', 'queue-spend-sub', 'A budget never stops a turn that is running, kills an agent or takes a task away. It is counted at most a minute late, so one long turn can pass it. Each budget is empty again at the start of its next period.'));
     return ul;
 }
 
 function recordsTable(recs) {
-    if (!recs || !recs.length) return el('p', 'queue-tab-note', 'Nothing has happened yet: a notice is recorded here when a budget passes its share.');
-    return V.plainTable(['When', 'Budget', 'What'], recs.map(r => [r.at ? new Date(r.at).toLocaleString() : '', words(r.budget), recordWords(r)]), { label: 'Records' });
+    if (!recs || !recs.length) return el('p', 'queue-tab-note', 'Nothing has happened yet: a notice is recorded here when a budget passes its share, and each paid call when it is made.');
+    return V.plainTable(['When', 'What', 'Budget'], recs.map(r => [r.at ? new Date(r.at).toLocaleString() : '', recordWords(r), r.kind === 'paid' ? 'each that covers it' : words(r.budget)]), { label: 'Records' }); // What before Budget: a phone's table drops the last column first, and what happened is the one to keep
 }
 
 function recordWords(r) {
@@ -99,6 +103,7 @@ function recordWords(r) {
     if (r.kind === 'held') return `${words(r.what)} (${words(r.board)}) waits${r.amount > 0 ? `: task #${Math.round(r.amount)}` : ''}`;
     if (r.kind === 'asked') return `You were asked on ${words(r.board)}`;
     if (r.kind === 'added') return `${spendFigure(r.amount, 'tokens', true)} added by ${words(r.what || 'the Operator')}`;
+    if (r.kind === 'paid') return `Paid call: ${spendFigure(r.amount, r.unit)}${unitWord(r.unit)} for ${words(r.what)}, by ${words(r.agent || 'the Operator')}${r.board ? ` (${words(r.board)})` : ''}`;
     return words(r.kind);
 }
 
@@ -121,7 +126,7 @@ function askBar(q, m, answer) {
 }
 
 function definitionDoc(q) {
-    const doc = { description: q.description || undefined, teams: (q.teams || []).length ? q.teams : undefined, limits: { budgets: (q.budgets || []).map(b => ({ name: b.name, scope: b.scope, per: b.per, amount: b.amount, unit: b.unit })) }, stages: q.stages, done: { reset: q.reset || 'period' } };
+    const doc = { description: q.description || undefined, teams: (q.teams || []).length ? q.teams : undefined, limits: { budgets: (q.budgets || []).map(b => ({ name: b.name, scope: b.scope, per: b.per, amount: b.amount, unit: b.unit, match: (b.match || []).length ? b.match : undefined })) }, stages: q.stages, done: { reset: q.reset || 'period' } };
     const pre = el('pre', 'queue-spend-def', words(JSON.stringify(doc, null, 2)));
     const how = el('p', 'queue-tab-note'); how.append('Change it with PUT /api/spend-queues/', el('code', null, words(q.name)), ' and this document; coral-board queues show prints where each budget stands.');
     const box = el('div'); box.append(pre, how); return box;
