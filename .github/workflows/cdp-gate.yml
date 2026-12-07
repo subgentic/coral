@@ -184,6 +184,10 @@ jobs:
       # The suites the flake-repeat job below runs again: FLAKY ones, and the one a part's end check names (comma-separated, at most 3).
       suites: ${{ steps.summary.outputs.suites }}
     steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          sparse-checkout: tests/ci # gate_flakes.py: a pass on a second try fails the gate (task #24960)
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: parts
@@ -194,7 +198,7 @@ jobs:
           STRIPPED_RESULT: ${{ needs.stripped.result }} # the Settings, chat and launch suites on the build a release ships (#6208)
         run: |
           python3 - <<'PY'
-          import glob, json, os, re
+          import glob, json, os, re, sys
           # Each part's newest attempt only: a re-run of the failed parts adds cdp-<part>-a<attempt>
           # beside the first attempt's, and parts that passed keep their first.
           latest = {}
@@ -209,6 +213,12 @@ jobs:
               if os.path.exists(f): rows += json.load(open(f))
           by = lambda s: sorted(r['test'] for r in rows if r['status'] == s)
           failed, flaky = by('fail') + by('timeout'), by('flaky')
+          # A pass on a second try fails the gate (task #24960, the Operator's test audit): a suite the runner passed on its retry (FLAKY above), and one that failed in a part's earlier attempt and passed when the part was
+          # re-run (GitHub's "re-run failed jobs"; only the newest attempt's results are read above, so without this a re-run turned the flake green). Each is listed with its first failure in flakes.json.
+          sys.path.insert(0, 'tests/ci')
+          import gate_flakes
+          flakes = gate_flakes.flakes(sorted(glob.glob('parts/cdp-*/results.json')), os.environ['GITHUB_SHA'], os.environ['GITHUB_RUN_ID'])
+          flaky = sorted(set(flaky) | {f['test'] for f in flakes})
           passed = len(rows) - len(failed) - len(flaky)
           # The runner's end checks are not suites: the #4354 sandbox (a real agent CLI was
           # invoked), a leaked tmux server and (with --fail-on-leak) a suite that left settings changed fail a part with every suite passed, so read
@@ -225,7 +235,7 @@ jobs:
                       elif len(block) < 6: block.append(line)
           green = os.environ['PARTS_RESULT'] == 'success' and os.environ['STRIPPED_RESULT'] in ('success', 'skipped') and bool(rows) and not (failed or flaky or ends)  # no results read is not green
           lines = [("green: " if green else "NOT green: ") + f"{passed}/{len(rows)} suites passed" + (f", {len(flaky)} FLAKY" if flaky else "") + (f", {len(failed)} FAILED" if failed else "") + (f", {len(ends)} end-check failure(s)" if ends else "") + f"; parts: {os.environ['PARTS_RESULT']}"]
-          if flaky: lines.append("FLAKY: " + ", ".join(flaky))
+          if flaky: lines.append("FLAKY (passed only on a second try, which fails the gate; a flake task is filed from flakes.json): " + ", ".join(flaky))
           if failed: lines.append("FAILED: " + ", ".join(failed))
           # Each flaky or failed suite's first failing line, from its first failing attempt (results.json keeps a
           # non-passing attempt's output), so a flake can be fixed from one occurrence without opening the part's log.
@@ -236,6 +246,10 @@ jobs:
               outs = [a.get('output', '') for a in r.get('attempts', []) if a.get('status') != 'pass'] or [r.get('output', '')]
               first = next((l.strip() for l in (outs[0] or '').splitlines() if _pat.search(l)), '')
               if first: lines.append(f"  {r['test']}: {first[:300]}")
+          for f in flakes:
+              if f['kind'] == 'job-rerun':
+                  first = next((l.strip() for l in f['first_failure'].splitlines() if _pat.search(l)), '')
+                  if first: lines.append(f"  {f['test']}: {first[:300]}")
           for part, block in ends: lines.append(f"{part}: " + " / ".join(block))
           # Which suites are worth running again (#5096): each FLAKY one, and a suite a part's end check names when it
           # names exactly one. Only plain file names get through (they reach a workflow input), at most 3.
@@ -256,6 +270,9 @@ jobs:
               json.dump({'head_sha': os.environ['GITHUB_SHA'], 'event': os.environ['GITHUB_EVENT_NAME'], 'run_id': int(os.environ['GITHUB_RUN_ID']),
                          'run_attempt': int(os.environ['GITHUB_RUN_ATTEMPT']), 'parts_reported': sum(os.path.exists(os.path.join(d, 'results.json')) for d in dirs), 'suites_run': len(rows), 'failed': failed,
                          'flaky': flaky, 'ends': len(ends), 'stripped': os.environ['STRIPPED_RESULT'], 'parts': os.environ['PARTS_RESULT']}, o)
+          os.makedirs('cdp-flakes', exist_ok=True)  # its own artifact: release_provenance.py reads cdp-summary as a zip of exactly one file
+          with open('cdp-flakes/flakes.json', 'w') as o:
+              json.dump(flakes, o, indent=1)
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as s:
               s.write("## cdp-gate\n\n" + "\n\n".join(lines) + "\n")
           raise SystemExit(0 if green else 1)
@@ -268,6 +285,14 @@ jobs:
         with:
           name: cdp-summary-a${{ github.run_attempt }}
           path: cdp-summary/cdp-summary.json
+          if-no-files-found: ignore
+          retention-days: 30
+      - name: upload the flakes
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cdp-flakes-a${{ github.run_attempt }}
+          path: cdp-flakes/flakes.json # the suites that passed only on a second try, each with its first failure: tools/devops/file-flake-tasks.sh files a task for them
           if-no-files-found: ignore
           retention-days: 30
 

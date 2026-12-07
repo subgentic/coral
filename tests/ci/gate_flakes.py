@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""gate_flakes.py: a gate test that fails and then passes on a second try is a FAILED gate and a flake task (task #24960, the Operator's test audit: "Fail, we want to keep the system running without flakes").
+
+Two second tries exist in the CDP gate and both count here:
+  runner-retry  run_cdp_suites.mjs ran a failed suite again and it passed (results.json status "flaky");
+  job-rerun     a part was re-run (GitHub "re-run failed jobs": results land in cdp-<part>-a<attempt>) and a suite that failed or timed out in an earlier attempt passed in the newest one.
+A suite that is not green in its part's newest attempt is a plain failure, not a flake: it is not listed here.
+
+Library: flakes(paths, commit, run_id) -> [{test, kind, part, commit, run_id, first_failure}], paths being results.json files (a file under a folder named cdp-<part>-a<attempt> is that part's attempt; any other is attempt 1 of its own part).
+CLI:  gate_flakes.py [--commit SHA] [--run ID] [--out flakes.json] [--file-tasks [--dry-run]] results.json...
+      --file-tasks files one task per flake with `coral-board task add` (assignee $FLAKE_ASSIGNEE, default Orchestrator), unless an open task of the same title exists. Exit 0 with none, 3 when flakes were found (so a caller can fail on it)."""
+import json, os, re, subprocess, sys
+
+_ATTEMPT = re.compile(r'cdp-(\d+)-a(\d+)$')
+_FIRST_FAIL_MAX = 3000
+
+
+def _part_attempt(path):
+    folder = os.path.basename(os.path.dirname(os.path.abspath(path)))
+    m = _ATTEMPT.search(folder)
+    return (m.group(1), int(m.group(2))) if m else (os.path.abspath(path), 1)
+
+
+def _first_failure(row):
+    outs = [a.get('output', '') for a in row.get('attempts', []) if a.get('status') != 'pass' and a.get('output')]
+    text = outs[0] if outs else (row.get('output') or '')
+    return text[:_FIRST_FAIL_MAX]
+
+
+def flakes(paths, commit='', run_id=''):
+    parts = {}  # part -> {attempt: rows}
+    for p in paths:
+        try:
+            with open(p) as fh:
+                rows = json.load(fh)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(rows, list):
+            continue
+        part, attempt = _part_attempt(p)
+        parts.setdefault(part, {})[attempt] = rows
+    found = {}
+    for part, by_attempt in parts.items():
+        latest = max(by_attempt)
+        newest = {r['test']: r for r in by_attempt[latest] if isinstance(r, dict) and 'test' in r}
+        for attempt in sorted(by_attempt):
+            for r in by_attempt[attempt]:
+                if not isinstance(r, dict) or 'test' not in r:
+                    continue
+                t = r['test']
+                if attempt == latest and r.get('status') == 'flaky':
+                    kind = 'runner-retry'
+                elif attempt < latest and r.get('status') in ('fail', 'timeout', 'flaky') and newest.get(t, {}).get('status') in ('pass', 'flaky'):
+                    kind = 'job-rerun'
+                else:
+                    continue
+                if t in found and found[t]['kind'] == 'job-rerun':
+                    continue  # the first attempt's failure is the one to show
+                found[t] = {'test': t, 'kind': kind, 'part': part, 'commit': commit, 'run_id': str(run_id), 'first_failure': _first_failure(r)}
+    return [found[t] for t in sorted(found)]
+
+
+def title_of(f):
+    return 'Flake: ' + f['test']
+
+
+def body_of(f):
+    how = {'runner-retry': 'failed, then passed on the runner\'s retry in the same run', 'job-rerun': 'failed in a gate part, then passed when the part was re-run'}[f['kind']]
+    return '\n'.join([
+        f"The gate test {f['test']} {how}. A pass on a second try is a FAILED gate (Operator, test audit): fix the cause, not the retry.",
+        f"Commit: {f['commit'] or 'unknown'}" + (f"   Run: {f['run_id']}" if f['run_id'] else ''),
+        "A flake is fixed in the product when the product is wrong, otherwise in the test's measure (never a retry, skip or raised timeout). Stating a cause and attaching the first failure below is the rule of task #24957 (3).",
+        '', 'First failure output:', f['first_failure'] or '(none was recorded)'])
+
+
+def file_tasks(fl, dry_run=False, run=subprocess.run):
+    """Files a task per flake unless an open one with the title exists; returns the titles filed (or that would be)."""
+    existing = run(['coral-board', 'task', 'list'], capture_output=True, text=True).stdout if not dry_run else ''
+    filed = []
+    for f in fl:
+        t = title_of(f)
+        if t in existing and not re.search(re.escape(t) + r'.*(completed|cancelled)', existing):
+            continue
+        cmd = ['coral-board', 'task', 'add', t, '--assignee', os.environ.get('FLAKE_ASSIGNEE', 'Orchestrator'), '--priority', 'high', '--body', body_of(f)]
+        if dry_run:
+            print('would run:', ' '.join(cmd[:4]), '...')
+        else:
+            run(cmd, check=True)
+        filed.append(t)
+    return filed
+
+
+def main(argv):
+    commit, run_id, out, do_file, dry, paths = os.environ.get('GITHUB_SHA', ''), os.environ.get('GITHUB_RUN_ID', ''), '', False, False, []
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a in ('--commit', '--run', '--out') and i + 1 < len(argv):
+            v = argv[i + 1]
+            if a == '--commit': commit = v
+            elif a == '--run': run_id = v
+            else: out = v
+            i += 2
+            continue
+        if a == '--file-tasks': do_file = True
+        elif a == '--dry-run': dry = True
+        else: paths.append(a)
+        i += 1
+    fl = flakes(paths, commit, run_id)
+    if out:
+        with open(out, 'w') as o:
+            json.dump(fl, o, indent=1)
+    for f in fl:
+        print(f"FLAKE ({f['kind']}): {f['test']}")
+    if do_file and fl:
+        for t in file_tasks(fl, dry):
+            print('filed:' if not dry else 'would file:', t)
+    return 3 if fl else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

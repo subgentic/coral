@@ -437,14 +437,14 @@ jobs:
           CDP_EVIDENCE_DIR: ${{ runner.temp }}/timeout-evidence
         run: |
           set -o pipefail
-          # --allow-flaky, for 159 only (#6195 finds the hang that makes one suite in a few hundred time out once and pass on its retry, then removes it): a suite that passes on its one retry
-          # no longer fails the part, but it is listed in the job summary below, so a green run cannot hide it; a suite that fails twice still fails.
-          node run_cdp_suites.mjs --timeout 180 --keep --fail-on-leak --allow-flaky ${{ matrix.args }} --results-out "$RUNNER_TEMP/results.json" 2>&1 | tee "$RUNNER_TEMP/run.log"
+          # No --allow-flaky (task #24960, the Operator: "Fail, we want to keep the system running without flakes"): a suite that passes only on its one retry exits 3 and fails the part, and is listed in the
+          # job summary below; tools/devops/file-flake-tasks.sh files a task for it. It was tolerated for 159 only (#6195).
+          node run_cdp_suites.mjs --timeout 180 --keep --fail-on-leak ${{ matrix.args }} --results-out "$RUNNER_TEMP/results.json" 2>&1 | tee "$RUNNER_TEMP/run.log"
       - name: flaky suites in the job summary
         if: always()
         run: |
           {
-            echo "### cdp ${{ matrix.name }}: suites that passed only on a retry (tolerated for 159, #6195)"
+            echo "### cdp ${{ matrix.name }}: suites that passed only on a retry (each fails the part: task #24960)"
             flaky=$(grep -aE '^(RETRY|FLAKY)' "$RUNNER_TEMP/run.log" | sed 's/^/    /' || true)
             echo "${flaky:-none}"
           } >> "$GITHUB_STEP_SUMMARY"
