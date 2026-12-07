@@ -26,7 +26,7 @@ close_out:  { ... }              # read, not applied yet
 ```
 
 - **intake.source** (optional) is the word the ask's `source` must equal, case ignored.
-- **intake.match** has `severity`, `label` (or `labels`) and `source`. Each takes one value or a list; a list is met by any one value; every field named must be met. A playbook needs a source or a match: one that takes everything must say so.
+- **intake.match** has `severity`, `label` (or `labels`) and `source`. Each takes one value or a list; a list is met by any one value; every field named must be met. **intake.any: true** takes every ask (it cannot also name a source or a match). A playbook needs a source, a match or `any: true`.
 - The first playbook that takes the ask wins (Coral's own folder first, then each repository in path order, then file name order). No match starts nothing.
 - **team.brief** may use `{{id}}`, `{{title}}`, `{{text}}`, `{{source}}`, `{{severity}}` and `{{link}}`. Each is replaced by the ask's value as a quoted string on one line (at most 300 characters), never as bare text. Any other `{{word}}` makes the file invalid.
 - `team.models`, `team.reuse`, `tasks` and `close_out` are accepted and ignored, and the answer to an ask lists them under `notes`.
@@ -85,7 +85,9 @@ tasks:
 
 **Waiving.** The Operator, and only the Operator, can waive one rule on one task with a reason: `coral-board task waive <task> --rule reviewers|evidence:pull_request|evidence:commit --reason "why"` (API: `POST /api/board/{team}/tasks/{id}/waive {"rule","reason"}`). An agent's token, an API key or a script is refused (`owner_only`). The waiver (who, when, why) is kept on the task (`rule_waivers`) and with the ask (the goal's `rule_waivers`, and the close-out summary and callback `waivers`), and the board is told. It is for that task and that rule alone; waiving again changes nothing.
 
-**Levels and a running ask.** The rules, levels included, are kept with the ask as the file said when it came: switching a rule to `require` is a file edit (recorded by the file's hash, as every ask records it) and applies to the asks that come after it; a running ask never changes, so an upgrade or an edit never starts refusing work already under way. A new playbook starts at `warn`. `review tasks`, tasks outside such a goal and a rule at `off` are never checked. `areas`, `not_author`, `create`, `close` and other evidence kinds are read and noted, not applied.
+**Levels and a running ask.** The rules, levels included, are kept with the ask as the file said when it came: switching a rule to `require` is a file edit (recorded by the file's hash, as every ask records it) and applies to the asks that come after it; a running ask never changes, so an upgrade or an edit never starts refusing work already under way. A new playbook starts at `warn`. `review tasks`, tasks outside such a goal and a rule at `off` are never checked. A field Coral does not have is refused with its name, so nothing is read and then ignored: an evidence kind it does not know (`pull_requst`), a level that is not `warn`, `require` or `off`, `review.areas`, `review.not_author`, `tasks.create`, `tasks.close`, `team.models`, `close_out.report`. `artifact` and `link` evidence are read and noted, not applied yet.
+
+**A team an ask starts** requires every task to be on a goal (the board's own *require a goal* setting) and a task made with no goal goes on the ask's goal while that goal is open.
 
 A playbook in a repository may set `team.dir` only to a folder inside that repository (`playbook_dir_outside_repo` otherwise); only a file in Coral's own playbooks folder may name any folder. The reply (`playbook_file`) and a note on the new team's board say which file took the ask. Folder paths (`playbook_path`, the files in `playbook_problems`, the folder in a "folder is not there" reply) go only to the dashboard and API-key callers.
 
