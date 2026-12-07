@@ -36,7 +36,7 @@ func noCodexFixture(t *testing.T) (*httptest.Server, *SessionsHandler, *mockSess
 	return server, handler, term, ss
 }
 
-var untrustedMountDirReal = agent.UntrustedMountDir
+var untrustedMountDirReal = noUntrustedMount // the package's hermetic default (untrusted_mount_hermetic_test.go), not the real check: a package variable is set before init runs
 
 func postBody(t *testing.T, url string, body any) (int, map[string]any) {
 	t.Helper()
