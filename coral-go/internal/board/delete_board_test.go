@@ -33,6 +33,7 @@ var boardOwnedRows = []struct{ table, col string }{
 	{"team_workers", "board_id"},               // #21467: the workers a team approved
 	{"worker_launches", "board_id"},            // #21467: which worker started which agent
 	{"merge_entries", "board_id"},              // #24581: what a merge queue recorded of a team's tasks
+	{"glossary_words", "project"}, {"glossary_seeded", "project"}, // the glossary of a team and the mark that it was seeded
 }
 
 // Audit trails: what the Hub's operators did and what the health rules did are a record of what happened, not part of the board, so they stay.
@@ -156,6 +157,8 @@ func fillBoard(t *testing.T, s *Store, project string) (taskIDs []int64) {
 	_, err = s.db.ExecContext(ctx, `INSERT INTO board_opening_ask (project, message_id) VALUES (?, ?)`, project, first.ID) // and the first-goal marker (#19170)
 	require.NoError(t, err)
 	_, err = s.db.ExecContext(ctx, `INSERT INTO merge_entries (queue_id, task_id, board_id, added_at) VALUES (1, ?, ?, '2026-10-19T00:00:00Z')`, first.ID, project) // and what a merge queue recorded of its tasks (#24581)
+	_, err = s.AddGlossaryWord(ctx, project, GlossaryWord{Term: "zebra", Meaning: "a striped animal, a word no starter list has"}, "Boss", false) // a team's glossary; the first write also seeds it
+	require.NoError(t, err)
 	require.NoError(t, err)
 	_, err = s.CreateMemberGrant(ctx, signed(NewMemberGrant{LinkID: "lnk-aaaa1111", HubUser: "hub-user-bbbb2222", Level: MemberLevelView, ScopeKind: MemberScopeBoard, ScopeID: project, BoardID: project, Label: "Ada"})) // and a Hub person's access (#20387)
 	require.NoError(t, err)
