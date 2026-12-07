@@ -174,10 +174,14 @@ func (h *IntakeHandler) Post(w http.ResponseWriter, r *http.Request) {
 	pbs, problems := h.loadPlaybooks(ctx)
 	pb := playbook.First(pbs, ask)
 	who := intakeCreatedFor + ":" + ask.Source
+	postedWith := "api_key" // the ask's page says how it came (task #24794)
+	if humanInputCaller(r) {
+		postedWith = "dashboard"
+	}
 	if pb == nil {
 		resp := map[string]any{"ok": false, "code": "no_playbook", "error": "no playbook takes this ask; nothing was started"}
 		// Kept, so Automations > Asks lists it under No playbook (task #24794): no team, no goal, no secret; the reply says nothing more than before, plus the row's id.
-		if row, err := h.bs.RecordNoPlaybookIntake(ctx, board.Intake{Source: ask.Source, ExtID: ask.ID, Title: ask.Title, Link: ask.Link, Labels: labelsJSON(ask.Labels), CreatedBy: who}); err != nil {
+		if row, err := h.bs.RecordNoPlaybookIntake(ctx, board.Intake{Source: ask.Source, ExtID: ask.ID, Title: ask.Title, Link: ask.Link, Labels: labelsJSON(ask.Labels), PostedWith: postedWith, CreatedBy: who}); err != nil {
 			slog.Warn("[intake] the ask no playbook took was not recorded", "error", err)
 		} else if row != nil && row.State == board.IntakeNoPlaybook {
 			resp["intake_id"] = row.ID
@@ -190,7 +194,7 @@ func (h *IntakeHandler) Post(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	row, err := h.bs.ReserveIntake(ctx, board.Intake{Source: ask.Source, ExtID: ask.ID, Title: ask.Title, Link: ask.Link, Labels: labelsJSON(ask.Labels), Playbook: pb.Name, PlaybookHash: pb.Hash, PlaybookFile: playbookLabel(pb), Rules: rulesJSON(pb), CallbackURL: callback, CreatedBy: who})
+	row, err := h.bs.ReserveIntake(ctx, board.Intake{Source: ask.Source, ExtID: ask.ID, Title: ask.Title, Link: ask.Link, Labels: labelsJSON(ask.Labels), Playbook: pb.Name, PlaybookHash: pb.Hash, PlaybookFile: playbookLabel(pb), Rules: rulesJSON(pb), CallbackURL: callback, PostedWith: postedWith, CreatedBy: who})
 	if errors.Is(err, board.ErrIntakeExists) {
 		if row.State != board.IntakeStarted {
 			intakeRefuse(w, http.StatusConflict, "in_progress", "this ask is still being started; post again in a moment to read its team and goal")
