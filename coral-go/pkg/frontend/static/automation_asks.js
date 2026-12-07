@@ -10,6 +10,10 @@ import { showView } from './utils.js';
 await loadStyles('automation_asks.css');
 const DT = await importOnce('./data_table.js');
 const { parts } = await importOnce('./inbox_row.js');
+// The Normal / Compact switch on an ask's page is row_size.js, which travels in the Settings dialog's lazy bundle (#24821): start loading it now, without holding up the list,
+// and openAsk waits for it with its own read, so the switch is drawn with the page, never after it (task #24930).
+let RowSize = null;
+const rowSizeReady = importOnce('./row_size.js').then(m => { RowSize = m; }, () => {});
 
 // ── The list, read from the computer ────────────────────────────────────
 let asks = [], running = 0, loaded = false, failed = false, pending = null;
@@ -115,7 +119,7 @@ export function leaveAsk() {
 /** Open the ask's page in the Automations view; false when there is no such ask. */
 export async function openAsk(id) {
     const seq = ++pageSeq;
-    const r = await fetch(`/api/intakes/${encodeURIComponent(id)}`).catch(() => null);
+    const [r] = await Promise.all([fetch(`/api/intakes/${encodeURIComponent(id)}`).catch(() => null), rowSizeReady]);
     if (seq !== pageSeq) return true;
     if (!r || r.status === 404) return false;
     const d = r.ok ? await r.json().catch(() => null) : null;
@@ -226,7 +230,7 @@ function tasksSection(d) {
     const a = d.ask, sec = t('section', 'ask-section'); sec.setAttribute('aria-labelledby', 'ask-tasks-h');
     const h = t('h3', null, 'Tasks'); h.id = 'ask-tasks-h'; h.append(t('span', 'chip chip-count ask-count', String(a.tasks.length)));
     const size = t('div', 'ask-size'); // the mock's Normal / Compact switch beside the heading: the one Row size every list shares (row_size.js)
-    importOnce('./row_size.js').then(m => { m.drawPicker(size); for (const w of size.querySelectorAll('[data-row-choice] > span')) w.classList.add('sr-only'); }).catch(() => {}); // icons only, as the mock: the words stay for a screen reader
+    if (RowSize) { RowSize.drawPicker(size); for (const w of size.querySelectorAll('[data-row-choice] > span')) w.classList.add('sr-only'); } // icons only, as the mock: the words stay for a screen reader
     const top = t('div', 'ask-section-top'); top.append(h, size); sec.append(top);
     if (ruleWords(a.rules)) { const r = t('p', 'ask-rules-line'); r.append(t('b', null, 'Rules of this playbook: '), ruleWords(a.rules)); sec.append(r); }
     if (!a.tasks.length) { sec.append(line('empty-state empty-state-tight', 'No task yet. The team makes its tasks for the goal.')); return sec; }

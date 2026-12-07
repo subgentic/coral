@@ -94,7 +94,8 @@ const STUB = `(() => { const real = window.fetch; window.__calls = [];
                 assert.equal(await ev(`getComputedStyle(document.querySelector('.ask-tiles')).gridTemplateColumns.split(' ').length`), 2, at + 'the facts are two by two (the mock)');
                 assert.equal(await ev(`${shown('.ask-size')}.length`), 0, at + 'no row-size switch on a phone (the mock)');
             } else {
-                assert.equal(await ev(`${shown('.ask-size [data-row-choice]')}.length`), 2, at + 'Normal and Compact beside the Tasks heading (the mock)');
+                assert.equal(await ev(`${shown('.ask-size [data-row-choice]')}.length`), 2, at + 'Normal and Compact beside the Tasks heading (the mock), drawn with the page');
+                assert.equal(await ev(`(() => { const on = document.querySelector('.ask-size [data-row-choice][aria-checked="true"]'), p = document.createElement('span'); p.style.color = 'var(--link-text)'; on.parentElement.append(p); const want = getComputedStyle(p).color; p.remove(); return getComputedStyle(on).color === want; })()`), true, at + 'the chosen size is link-tinted as in Settings, not a solid fill (its rules are in settings.css, which this page does not load: task #24930)');
             }
             await themed('ask-page', w);
             if (!mobile) {
