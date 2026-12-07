@@ -166,8 +166,9 @@ func TestTheTickerPushesAOneAgentLinkUnderTheShippedGate(t *testing.T) {
 	_, err = m.GoLive(ctx, l.ID, p.Hash, true)
 	require.NoError(t, err)
 	rctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	go lh.Run(rctx, send, time.Millisecond)
+	runDone := make(chan struct{})
+	go func() { lh.Run(rctx, send, time.Millisecond); close(runDone) }()
+	defer func() { cancel(); <-runDone }() // the ticker has returned before t.TempDir is removed: a pass still saving the link file would leave the folder not empty (task #24888)
 	select {
 	case c := <-calls:
 		assert.Equal(t, "lnk-11111111 /live/v1/confirm", c)
