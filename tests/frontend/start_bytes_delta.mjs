@@ -21,7 +21,8 @@ export function parseWeights(out) {
 export const ACCEPTED_START_CSS = 106343;
 // Task #24810 (Orchestrator, Operator's standing OK of 12-06 for small start-byte raises): +13 gz in app.js, "not-found toast outlives its redirect; live list ready only after rows draw" (the two fixes of the v2.1.30 routes_browser red). The accepted size is gzip -9 under go1.26.11; remove this line once main carries it.
 // Task #24822 adds +15 gz on top: the Tab trap counts a control as a stop only when it is visible (a hidden one left the focus on <body>, a11y_pass_149's flake).
-export const ACCEPTED_START_APP = 394887;
+// Task #24827 adds +11 gz on top: the trap's visibility test falls back to the box test where Element.checkVisibility is missing (Safari before 17.4).
+export const ACCEPTED_START_APP = 394898;
 
 export function compare(base, head, acceptedCss = 0, acceptedApp = 0) {
     const grew = head.app > Math.max(base.app, acceptedApp) || head.css > Math.max(base.css, acceptedCss);
