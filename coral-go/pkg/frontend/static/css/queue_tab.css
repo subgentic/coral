@@ -70,3 +70,39 @@
 #queue-tab-body > .queue-tab-desc { margin: -4px 0 12px; }
 .queue-res-tabs { margin: 0 0 16px; }
 .queue-spread-title { margin: 0 0 12px; font-size: var(--fs-lg); font-weight: var(--fw-title); line-height: var(--lh-label); }
+/* New queue (task #24849, the spec's mock 5): the button beside the sidebar's search, the chip after the phone's strip, and the picker. */
+#queue-tab-body:has(> .queue-new-chip) { position: relative; } /* a phone: + New sits at the right end of the strip of chips (mock 5) */
+#queue-tab-body > .view-list:has(+ .queue-new-chip) { margin-right: 76px; }
+#queue-tab-body > .queue-new-chip { position: absolute; top: 0; right: 0; width: 68px; }
+.queue-nav-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 8px 8px; }
+.queue-nav-head .queue-nav-title { margin: 0; padding: 0; font-size: var(--fs-lg); font-weight: var(--fw-strong); text-transform: none; letter-spacing: normal; color: var(--text-primary); }
+.queue-nav-head .queue-new-btn { flex: none; white-space: nowrap; }
+.queue-new-lead { margin: 0 0 12px; color: var(--text-secondary); }
+.queue-new-groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: stretch; }
+.queue-new-group { margin: 0; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.queue-new-group h3 { margin: 0; font-size: var(--fs-md); font-weight: var(--fw-strong); }
+.queue-new-line { margin: 4px 0 10px; color: var(--text-secondary); font-size: var(--fs-sm); }
+.queue-new-cards { display: flex; flex-direction: column; gap: 6px; }
+.queue-new-card { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 8px; width: 100%; padding: var(--card-pad-dense); text-align: left; color: var(--text-primary); background: transparent; border: var(--card-border); border-radius: var(--card-radius); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+.queue-new-card:hover { background: var(--bg-secondary); }
+.queue-new-card[aria-checked="true"] { color: var(--accent); font-weight: var(--fw-strong); border-color: var(--accent); background: rgba(var(--accent-rgb), .10); }
+.queue-new-ask { margin: 12px 0 0; padding: 10px 12px; background: var(--bg-tertiary, var(--bg-secondary)); border-radius: var(--radius-lg); font-size: var(--fs-sm); }
+.queue-new-ask p { margin: 0 0 4px; }
+.queue-new-ask code { overflow-wrap: anywhere; }
+.queue-new-dialog { --dlg-w-flow: min(820px, 94vw); margin: auto; color: var(--text-primary); }
+.queue-new-dialog[open] { gap: 0; }
+.queue-new-dialog > header h2 { margin: 0; font-size: var(--fs-lg); }
+.queue-new-form label { font-size: var(--fs-sm); font-weight: var(--fw-strong); }
+.queue-new-form .form-hint { margin: 0; font-size: var(--fs-sm); color: var(--text-secondary); }
+.queue-new-dialog > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.queue-new-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+.queue-new-form .form-row { display: flex; flex-direction: column; gap: 4px; margin: 0; }
+.queue-new-form .form-row:has(> textarea), .queue-new-form .form-row:first-child, .queue-new-meaning { grid-column: 1 / -1; }
+.queue-new-form .form-row label { margin: 0; }
+.queue-new-dialog .modal-actions { position: sticky; bottom: calc(-1 * var(--space-2xl)); margin: 12px calc(-1 * var(--space-2xl)) calc(-1 * var(--space-2xl)); padding: 12px var(--space-2xl) var(--space-2xl); background: var(--bg-secondary); }
+.queue-new-meaning { margin: 4px 0 0; }
+.queue-new-error, .queue-new-meaning.queue-new-error { color: var(--danger); }
+.queue-new-status:empty { display: none; }
+@media (max-width: 600px) {
+    .queue-new-groups, .queue-new-form { grid-template-columns: minmax(0, 1fr); }
+}

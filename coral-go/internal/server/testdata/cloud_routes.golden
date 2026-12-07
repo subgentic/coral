@@ -224,6 +224,7 @@ GET /api/operator-asks view
 GET /api/pinned-folders view
 GET /api/proposals view
 GET /api/queues view
+GET /api/queues/templates never
 GET /api/queues/{name} never
 GET /api/relayed-grant-notices never
 GET /api/reminders never
@@ -731,6 +732,7 @@ PUT /api/dropbox/filters never
 PUT /api/dropbox/offload never
 PUT /api/dropbox/retention never
 PUT /api/live/links/{id}/views never
+PUT /api/queues/{name} never
 PUT /api/resources/{name} never
 PUT /api/scheduled/jobs/{jobID} never
 PUT /api/sessions/history/{sessionID}/notes never

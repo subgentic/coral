@@ -20,6 +20,7 @@ import (
 type QueuesHandler struct {
 	R *ResourcesHandler
 	B *board.Store
+	M *MergesHandler // the deploys queues' own create and edit, for apply (task #24849)
 }
 
 // QueueStage is one place an item can be.
