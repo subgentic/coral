@@ -144,12 +144,7 @@ func TestQueuesApplyRefusesWhatItDoesNotUnderstandByName(t *testing.T) {
 		assert.Equal(t, 400, code, c.name)
 		assert.Contains(t, out["error"], c.want, c.name)
 	}
-	stage := templateDoc(t, "merges")
-	stage["repo"] = "/x"
-	stage["stages"] = []any{map[string]any{"key": "approved"}, map[string]any{"key": "landed", "reached": map[string]any{"on_branch": "main"}, "needs": []any{map[string]any{"gate": "batch"}}}}
-	code, out := g.put("operator", "/api/queues/merges?check=1", stage)
-	assert.Equal(t, 400, code)
-	assert.Contains(t, out["error"], "needs: the steps a move needs come with a later Coral", "a later slice's field deep in a stage is named too")
+	// a stage's needs (holds and the Operator's OK) landed with Queues slice 7 (#24842): it is no longer a later slice's field
 }
 
 func TestQueuesAnyAgentMayCheckOnlyAManagerApplies(t *testing.T) {

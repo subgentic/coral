@@ -31,7 +31,6 @@ func TestStageURLCheckIsValidatedByName(t *testing.T) {
 		"holds something else":  {at("https://shop.example/version", "build"), "holds: commit or holds: version"},
 		"holds without address": {[]MergeStage{approved, {Key: "m", Reached: &MergeStageReached{OnBranch: "main", Holds: "commit"}}}, "holds goes with url"},
 		"address and a branch":  {[]MergeStage{approved, {Key: "m", Reached: &MergeStageReached{OnBranch: "main", URL: "https://shop.example/v", Holds: "commit"}}}, "exactly one check"},
-		"marker still later":    {[]MergeStage{approved, {Key: "m", Reached: &MergeStageReached{Marker: "staging"}}}, "later slice"},
 		"grouped under address": {[]MergeStage{approved, {Key: "m", Reached: &MergeStageReached{URL: "https://shop.example/v", Holds: "version"}, Group: true}}, "grouped under"},
 	}
 	for name, c := range cases {

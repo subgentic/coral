@@ -186,14 +186,14 @@ func ruleAsked(rules PlaybookRules, rule string) bool {
 // TaskRuleWaivers are the waivers on a task, oldest first.
 func (s *Store) TaskRuleWaivers(ctx context.Context, project string, taskID int64) ([]RuleWaiver, error) {
 	var out []RuleWaiver
-	err := s.reader().SelectContext(ctx, &out, `SELECT task_id, goal_id, intake_id, rule, reason, waived_by, created_at FROM board_rule_waivers WHERE task_id = ? AND board_id = ? ORDER BY created_at, rule`, taskID, project)
+	err := s.reader().SelectContext(ctx, &out, `SELECT task_id, goal_id, intake_id, rule, reason, waived_by, created_at FROM board_rule_waivers WHERE task_id = ? AND board_id = ? ORDER BY created_at, rule, rowid`, taskID, project)
 	return out, err
 }
 
 // GoalRuleWaivers are the waivers on a goal's tasks, the ask's record of its overrides.
 func (s *Store) GoalRuleWaivers(ctx context.Context, project string, goalID int64) ([]RuleWaiver, error) {
 	var out []RuleWaiver
-	err := s.reader().SelectContext(ctx, &out, `SELECT task_id, goal_id, intake_id, rule, reason, waived_by, created_at FROM board_rule_waivers WHERE board_id = ? AND goal_id = ? ORDER BY created_at, task_id, rule`, project, goalID)
+	err := s.reader().SelectContext(ctx, &out, `SELECT task_id, goal_id, intake_id, rule, reason, waived_by, created_at FROM board_rule_waivers WHERE board_id = ? AND goal_id = ? ORDER BY created_at, task_id, rule, rowid`, project, goalID)
 	return out, err
 }
 
