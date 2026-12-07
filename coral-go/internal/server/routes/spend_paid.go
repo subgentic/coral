@@ -3,6 +3,7 @@ package routes
 import (
 	"context"
 	"fmt"
+	"github.com/subgentic/coral/internal/httputil"
 	"log/slog"
 	"math"
 	"net/http"
@@ -173,8 +174,8 @@ func (h *SpendQueuesHandler) RecordPaid(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 		if n >= board.MaxPaidReportsPerDay {
-			w.Header().Set("Retry-After", "3600")
-			writeError(w, http.StatusTooManyRequests, "too_many", fmt.Sprintf("too many: %s has reported %d paid calls in the last 24 hours, the most Coral takes from one agent. Nothing was recorded. Report fewer, larger calls, or ask the Orchestrator to price the command with a budget's match.", who, n))
+			httputil.WriteActionLimit(w, 3600, "too_many", fmt.Sprintf( // a per-agent cap, not an overloaded server: marked so the dashboard's pollers keep going (#3434)
+				"too many: %s has reported %d paid calls in the last 24 hours, the most Coral takes from one agent. Nothing was recorded. Report fewer, larger calls, or ask the Orchestrator to price the command with a budget's match.", who, n))
 			return
 		}
 	}

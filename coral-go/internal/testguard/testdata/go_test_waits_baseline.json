@@ -840,6 +840,9 @@
   "coral-go/internal/server/routes/remove_wait_test.go": {
     "sleep": 3
   },
+  "coral-go/internal/server/routes/resources_cleanup_24838_test.go": {
+    "sleep": 1
+  },
   "coral-go/internal/server/routes/resources_test.go": {
     "sleep": 1
   },
