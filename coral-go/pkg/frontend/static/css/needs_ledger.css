@@ -390,6 +390,8 @@
 :root .needs-ledger .ir-row.nl-head > .ir-main .ir-context strong, :root .needs-ledger .ir-row.nl-task > .ir-main .ir-context strong { color: var(--text-secondary); font-weight: var(--fw-regular); }
 /* The story under a task row (tasks #23124, #23204, #23216): its text and 'Show earlier' start on the task's number, the row's own indent (the brief's 14px, then select, rail and kind columns); the list's rule hangs left of the text */
 .nl-story .thread-story { padding-inline-start: calc(12px + var(--ir-sel-cw) + var(--ir-depth, 1) * var(--ir-step) + var(--ir-kind-w)); }
+/* Task headers always use the shared Compact grid: 20px kind track and two 12px gaps before the name (#24906). */
+@media (min-width: 768px) and (min-height: 501px), (min-width: 768px) and (pointer: fine), (min-width: 951px) { .nl-task.ir-force-compact + .nl-story .thread-story { padding-inline-start: calc(12px + var(--ir-sel-cw) + var(--ir-depth, 1) * var(--ir-step) + 20px + 24px); } }
 .nl-story .thread-list { margin-inline-start: calc(-2px - var(--space-md)); }
 @media (max-width: 767px) { .nl-story .thread-story { padding-inline-start: calc(12px + var(--ir-sel-cw) + var(--ir-depth, 1) * var(--ir-step) + var(--ir-kind-w)); } }
 
