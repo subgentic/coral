@@ -33,6 +33,12 @@ type checksRig struct {
 	asOp func(*http.Request)
 }
 
+// jsonPath is a path written inside a JSON string: a Windows path's backslashes are escapes in JSON, so pasting one in raw made the body invalid (task #24972).
+func jsonPath(p string) string {
+	b, _ := json.Marshal(p)
+	return string(b[1 : len(b)-1])
+}
+
 func newChecksRig(t *testing.T) *checksRig {
 	_, h := setupBoardTestServer(t)
 	ctx := context.Background()
@@ -79,7 +85,7 @@ func (rg *checksRig) call(method, path, body string, name string, mod func(*http
 
 func TestOnlyTheOrchestratorOrTheOperatorManagesChecksAndEachIsPendingAtFirst(t *testing.T) {
 	rg := newChecksRig(t)
-	body := `{"name":"stale-prs","script":"` + rg.script(t) + `","args":["--max","3"],"dir":"` + rg.dir + `","every":"30m","to":"Dev","acts_as":"Orchestrator"}`
+	body := `{"name":"stale-prs","script":"` + jsonPath(rg.script(t)) + `","args":["--max","3"],"dir":"` + jsonPath(rg.dir) + `","every":"30m","to":"Dev","acts_as":"Orchestrator"}`
 	code, _ := rg.call("POST", "/x", body, "", checkAsSession("claude-dev"), rg.h.AddHealthCheckRoute)
 	assert.Equal(t, http.StatusForbidden, code, "a teammate")
 	code, out := rg.call("POST", "/x", body, "", checkAsSession("claude-orch"), rg.h.AddHealthCheckRoute)
@@ -97,15 +103,15 @@ func TestACheckRefusesWhatCouldReachTheOperatorOrAStranger(t *testing.T) {
 	rg := newChecksRig(t)
 	s := rg.script(t)
 	for name, body := range map[string]string{
-		"to the Operator":         `{"name":"a","script":"` + s + `","dir":"` + rg.dir + `","every":"30m","to":"Operator"}`,
-		"to a stranger":           `{"name":"b","script":"` + s + `","dir":"` + rg.dir + `","every":"30m","to":"Nobody"}`,
-		"acts as the Operator":    `{"name":"c","script":"` + s + `","dir":"` + rg.dir + `","every":"30m","acts_as":"Operator"}`,
-		"acts as a stranger":      `{"name":"d","script":"` + s + `","dir":"` + rg.dir + `","every":"30m","acts_as":"Nobody"}`,
-		"a script that is a link": `{"name":"e","script":"` + filepath.Join(rg.dir, "nope") + `","dir":"` + rg.dir + `","every":"30m"}`,
-		"too often":               `{"name":"f","script":"` + s + `","dir":"` + rg.dir + `","every":"1m"}`,
-		"a bad name":              `{"name":"Bad Name","script":"` + s + `","dir":"` + rg.dir + `","every":"30m"}`,
-		"a folder that is no dir": `{"name":"g","script":"` + s + `","dir":"` + s + `","every":"30m"}`,
-		"a relative folder":       `{"name":"h","script":"` + s + `","dir":"x","every":"30m"}`,
+		"to the Operator":         `{"name":"a","script":"` + jsonPath(s) + `","dir":"` + jsonPath(rg.dir) + `","every":"30m","to":"Operator"}`,
+		"to a stranger":           `{"name":"b","script":"` + jsonPath(s) + `","dir":"` + jsonPath(rg.dir) + `","every":"30m","to":"Nobody"}`,
+		"acts as the Operator":    `{"name":"c","script":"` + jsonPath(s) + `","dir":"` + jsonPath(rg.dir) + `","every":"30m","acts_as":"Operator"}`,
+		"acts as a stranger":      `{"name":"d","script":"` + jsonPath(s) + `","dir":"` + jsonPath(rg.dir) + `","every":"30m","acts_as":"Nobody"}`,
+		"a script that is a link": `{"name":"e","script":"` + jsonPath(filepath.Join(rg.dir, "nope")) + `","dir":"` + jsonPath(rg.dir) + `","every":"30m"}`,
+		"too often":               `{"name":"f","script":"` + jsonPath(s) + `","dir":"` + jsonPath(rg.dir) + `","every":"1m"}`,
+		"a bad name":              `{"name":"Bad Name","script":"` + jsonPath(s) + `","dir":"` + jsonPath(rg.dir) + `","every":"30m"}`,
+		"a folder that is no dir": `{"name":"g","script":"` + jsonPath(s) + `","dir":"` + jsonPath(s) + `","every":"30m"}`,
+		"a relative folder":       `{"name":"h","script":"` + jsonPath(s) + `","dir":"x","every":"30m"}`,
 	} {
 		code, _ := rg.call("POST", "/x", body, "", checkAsSession("claude-orch"), rg.h.AddHealthCheckRoute)
 		assert.Equal(t, http.StatusBadRequest, code, name)
@@ -114,7 +120,7 @@ func TestACheckRefusesWhatCouldReachTheOperatorOrAStranger(t *testing.T) {
 
 func TestPauseChangeAndRemoveEndTheChecksLiveTokensAtOnce(t *testing.T) {
 	rg := newChecksRig(t)
-	body := `{"name":"stale-prs","script":"` + rg.script(t) + `","dir":"` + rg.dir + `","every":"30m"}`
+	body := `{"name":"stale-prs","script":"` + jsonPath(rg.script(t)) + `","dir":"` + jsonPath(rg.dir) + `","every":"30m"}`
 	code, _ := rg.call("POST", "/x", body, "", checkAsSession("claude-orch"), rg.h.AddHealthCheckRoute)
 	require.Equal(t, http.StatusOK, code)
 	orch := checkAsSession("claude-orch")
@@ -139,7 +145,7 @@ func TestPauseChangeAndRemoveEndTheChecksLiveTokensAtOnce(t *testing.T) {
 
 func TestAChangeNeverSkipsTheOperatorsApproval(t *testing.T) {
 	rg := newChecksRig(t)
-	body := `{"name":"stale-prs","script":"` + rg.script(t) + `","dir":"` + rg.dir + `","every":"30m"}`
+	body := `{"name":"stale-prs","script":"` + jsonPath(rg.script(t)) + `","dir":"` + jsonPath(rg.dir) + `","every":"30m"}`
 	rg.call("POST", "/x", body, "", checkAsSession("claude-orch"), rg.h.AddHealthCheckRoute)
 	c, err := rg.h.bs.GetHealthCheck(context.Background(), "team", "stale-prs")
 	require.NoError(t, err)
@@ -161,7 +167,7 @@ func TestTheChecksRoutesAreNeverThroughCoralHub(t *testing.T) {
 
 func TestARefusedChangeWritesNothing(t *testing.T) {
 	rg := newChecksRig(t)
-	body := `{"name":"stale-prs","script":"` + rg.script(t) + `","dir":"` + rg.dir + `","every":"30m"}`
+	body := `{"name":"stale-prs","script":"` + jsonPath(rg.script(t)) + `","dir":"` + jsonPath(rg.dir) + `","every":"30m"}`
 	rg.call("POST", "/x", body, "", checkAsSession("claude-orch"), rg.h.AddHealthCheckRoute)
 	ctx := context.Background()
 	c, err := rg.h.bs.GetHealthCheck(ctx, "team", "stale-prs")

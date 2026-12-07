@@ -158,7 +158,7 @@ func TestALaunchWithATeamMembersNameIsRefusedWithTheChoices(t *testing.T) {
 	assert.False(t, r.h.refuseMemberName(w, ctx, "another-team", "Dev", ""), "another team's name is another name")
 
 	// the launch route itself
-	code, out := r.do("POST", "/api/sessions/launch", `{"working_dir":"`+r.work+`","agent_type":"claude","display_name":"Dev","board_id":"`+orchBoard+`"}`, nil, r.tok["Orchestrator"])
+	code, out := r.do("POST", "/api/sessions/launch", `{"working_dir":"`+jsonPath(r.work)+`","agent_type":"claude","display_name":"Dev","board_id":"`+orchBoard+`"}`, nil, r.tok["Orchestrator"])
 	assert.Equal(t, http.StatusConflict, code, "%v", out)
 	assert.Equal(t, "name_archived", out["code"])
 }
