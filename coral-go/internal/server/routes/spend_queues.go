@@ -189,10 +189,7 @@ func (h *SpendQueuesHandler) meters(ctx context.Context, q board.SpendQueue) ([]
 	now, loc := h.now(), h.loc()
 	read := map[string][]store.AgentUsageSummary{}
 	goals := map[string]map[string]GoalSpend{}
-	paid, err := h.paidSince(ctx, q, now, loc)
-	if err != nil {
-		return nil, err
-	}
+	paid := map[string][]board.SpendPaidSum{}
 	out := make([]SpendMeter, 0, len(q.Budgets))
 	for _, b := range q.Budgets {
 		p := periodOf(b.Per, now, loc)
@@ -241,7 +238,10 @@ func (h *SpendQueuesHandler) meters(ctx context.Context, q board.SpendQueue) ([]
 				boards[team] = true
 			}
 		}
-		m.Paid = paidIn(paid, b, since)
+		var err error
+		if m.Paid, err = h.paidIn(ctx, paid, q, b, since); err != nil {
+			return nil, err
+		}
 		m.Used += m.Paid
 		for t := range boards {
 			m.Boards = append(m.Boards, t)
@@ -533,7 +533,7 @@ func spendUnderstood(q board.SpendQueue) string {
 	}
 	for _, b := range q.Budgets {
 		for _, m := range b.Match {
-			s += fmt.Sprintf(". A command with %q counts %s in %s before it runs", m.Words, spendAmount(m.Amount, "usd"), b.Name)
+			s += fmt.Sprintf(". A command with %q counts an estimated %s in %s before it runs", m.Words, spendAmount(m.Amount, "usd"), b.Name)
 			if q.Holds() {
 				s += ", and waits when that budget is used up"
 			}
@@ -546,6 +546,14 @@ func spendUnderstood(q board.SpendQueue) string {
 		return s + ". No model is switched."
 	}
 	return s + ". Nothing is held, switched or asked."
+}
+
+// spendFigure is an amount with its unit, for a sentence: $20.00, or 820K tokens.
+func spendFigure(v float64, unit string) string {
+	if unit == "usd" {
+		return spendAmount(v, unit)
+	}
+	return spendAmount(v, unit) + " " + unit
 }
 
 func spendAmount(v float64, unit string) string {

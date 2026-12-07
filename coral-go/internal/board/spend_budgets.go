@@ -451,6 +451,9 @@ func (s *Store) initSpendQueues(ctx context.Context) error {
 	if _, err := s.db.ExecContext(ctx, `CREATE INDEX IF NOT EXISTS idx_spend_records_paid ON spend_records(queue, at) WHERE kind = 'paid'`); err != nil {
 		return err
 	}
+	if _, err := s.db.ExecContext(ctx, `CREATE INDEX IF NOT EXISTS idx_spend_records_paid_by ON spend_records(board, agent, at) WHERE kind = 'paid'`); err != nil {
+		return err
+	}
 	if _, err := s.db.ExecContext(ctx, `CREATE UNIQUE INDEX IF NOT EXISTS idx_spend_records_told ON spend_records(queue, budget, period, board) WHERE kind = 'told'`); err != nil {
 		return err
 	}
@@ -587,31 +590,50 @@ func (r *SpendRecord) scan(row interface{ Scan(...any) error }) error {
 }
 
 // RecordSpendPaid records one paid call of team's agent in the queue at at: amount in unit, what in plain words (never a command line). It counts in every budget of the queue whose scope and unit are its own.
-func (s *Store) RecordSpendPaid(ctx context.Context, queue, team, agent string, amount float64, unit, what string, at time.Time) (int64, error) {
-	res, err := s.db.ExecContext(ctx, `INSERT INTO spend_records (queue, budget, kind, period, board, amount, what, at, agent, unit) VALUES (?,'','paid','',?,?,?,?,?,?)`,
-		queue, team, amount, what, at.UTC().Format(time.RFC3339), agent, unit)
+func (s *Store) RecordSpendPaid(ctx context.Context, queue, team, agent string, amount float64, unit, what, period string, at time.Time) (int64, error) {
+	res, err := s.db.ExecContext(ctx, `INSERT INTO spend_records (queue, budget, kind, period, board, amount, what, at, agent, unit) VALUES (?,'','paid',?,?,?,?,?,?,?)`,
+		queue, period, team, amount, what, at.UTC().Format(time.RFC3339), agent, unit)
 	if err != nil {
 		return 0, err
 	}
 	return res.LastInsertId()
 }
 
-// SpendPaidSince is the queue's paid calls at or after since (RFC 3339, UTC), oldest first.
-func (s *Store) SpendPaidSince(ctx context.Context, queue, since string) ([]SpendRecord, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT `+spendRecordCols+` FROM spend_records WHERE queue = ? AND kind = 'paid' AND at >= ? ORDER BY id`, queue, since)
+// PaidMatched is the period of a paid call the shell hook counted by a budget's match: its amount is the Orchestrator's estimate, not a bill. An agent's own report has no period.
+const PaidMatched = "match"
+
+// MaxPaidReportsPerDay is how many paid calls one agent may report in 24 hours, in all queues: a report is the agent's own word, so it is bounded (task #24961).
+const MaxPaidReportsPerDay = 100
+
+// SpendPaidSum is what the paid calls of one agent of one team came to, in one unit.
+type SpendPaidSum struct {
+	Board, Agent, Unit string
+	Amount             float64
+}
+
+// SpendPaidSums is the queue's paid calls at or after since (RFC 3339, UTC), summed by team, agent and unit: one row per agent however many calls it made.
+func (s *Store) SpendPaidSums(ctx context.Context, queue, since string) ([]SpendPaidSum, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT board, agent, unit, SUM(amount) FROM spend_records WHERE queue = ? AND kind = 'paid' AND at >= ? GROUP BY board, agent, unit`, queue, since)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	out := []SpendRecord{}
+	out := []SpendPaidSum{}
 	for rows.Next() {
-		var r SpendRecord
-		if err := r.scan(rows); err != nil {
+		var r SpendPaidSum
+		if err := rows.Scan(&r.Board, &r.Agent, &r.Unit, &r.Amount); err != nil {
 			return nil, err
 		}
 		out = append(out, r)
 	}
 	return out, rows.Err()
+}
+
+// SpendPaidReports is how many paid calls the agent of team reported itself at or after since, in every queue (the hook's matched calls are not reports).
+func (s *Store) SpendPaidReports(ctx context.Context, team, agent, since string) (int, error) {
+	var n int
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM spend_records WHERE board = ? AND agent = ? AND kind = 'paid' AND period = '' AND at >= ?`, team, agent, since).Scan(&n)
+	return n, err
 }
 
 // RecordSpendTold marks that board was told about the budget in this period; false when it already was (the notice is sent at most once).

@@ -51,8 +51,8 @@ type SpendRefusal struct {
 
 // holdWords are the words a held agent reads: the spec's sentence, then which budget and when it starts again.
 func holdWords(q board.SpendQueue, m SpendMeter) string {
-	return fmt.Sprintf("this budget is used up, your place is kept: %q (%s) has used %s of %s %s %s; it starts again %s. A turn that is running is never cut off.",
-		clitext.Clean(m.Name), clitext.Clean(q.Name), spendAmount(m.Used, m.Unit), spendAmount(m.Amount+m.Added, m.Unit), m.Unit, m.Period.Word, startsAgain(m.Per))
+	return fmt.Sprintf("this budget is used up, your place is kept: %q (%s) has used %s of %s %s; it starts again %s. A turn that is running is never cut off.",
+		clitext.Clean(m.Name), clitext.Clean(q.Name), spendAmount(m.Used, m.Unit), spendFigure(m.Amount+m.Added, m.Unit), m.Period.Word, startsAgain(m.Per))
 }
 
 func startsAgain(per string) string {

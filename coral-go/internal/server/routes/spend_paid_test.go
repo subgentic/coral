@@ -7,11 +7,13 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/store"
 )
 
@@ -103,7 +105,7 @@ func TestAnAgentRecordsAPaidCallAndItCountsInTheBudgetsThatCoverIt(t *testing.T)
 	assert.Equal(t, 409, code, "%v", out)
 	assert.Equal(t, "no_room", out["code"])
 	assert.Equal(t, "QA Engineer", out["budget"])
-	assert.Contains(t, out["error"], `"QA Engineer" (Paid APIs) has used $5.20 of $5.00 usd today, and this call is $0.10. Nothing was recorded. It starts again at midnight`)
+	assert.Contains(t, out["error"], `"QA Engineer" (Paid APIs) has used $5.20 of $5.00 today, and this call is $0.10. Nothing was recorded. It starts again at midnight`)
 	assert.Equal(t, before, budgetMeter(t, g.show("Paid APIs"), "Web app team")["used"], "nothing was counted")
 	code, out = spend("token:Docs Writer", map[string]any{"amount": 0.10, "unit": "usd", "what": "search API", "ask": true})
 	assert.Equal(t, 201, code, "another agent's budgets have room: it is recorded at once: %v", out)
@@ -130,7 +132,7 @@ func TestAPricedCommandIsCountedBeforeItRunsAndHeldWhenItsBudgetIsUsedUp(t *test
 			"match": []any{map[string]any{"words": "curl api.images.example", "amount": 0.4}}}}},
 		"stages": []any{map[string]any{"key": "running"}, map[string]any{"key": "waiting", "at": 100, "do": "hold_new_work"}}})
 	require.Equal(t, 201, code, "%v", out)
-	assert.Contains(t, out["understood"], `A command with "curl api.images.example" counts $0.40 in Images before it runs, and waits when that budget is used up`)
+	assert.Contains(t, out["understood"], `A command with "curl api.images.example" counts an estimated $0.40 in Images before it runs, and waits when that budget is used up`)
 	assert.True(t, g.sh.PaidActive(ctx))
 	const call = "cd work && API_KEY=hunter2 curl -s api.images.example -d @req.json | jq ."
 
@@ -155,12 +157,13 @@ func TestAPricedCommandIsCountedBeforeItRunsAndHeldWhenItsBudgetIsUsedUp(t *test
 		rr := r.(map[string]any)
 		assert.Equal(t, "curl api.images.example", rr["what"], "a record names the matched words, never the command")
 		assert.NotContains(t, rr["what"], "hunter2")
+		assert.Equal(t, "match", rr["period"], "a priced call is marked: its amount is the Orchestrator's estimate, not a bill (task #24961)")
 	}
 
 	refuse, record = g.sh.PaidMatch(ctx, "web", "QA Engineer", call)
 	assert.Nil(t, record)
-	assert.Contains(t, refuse, `Coral did not run this command: this budget is used up, your place is kept: "Images" (Paid APIs) has used $1.20 of $1.00 usd today; it starts again at midnight.`)
-	assert.Contains(t, refuse, `This command is a paid call: "curl api.images.example" counts $0.40 in it.`)
+	assert.Contains(t, refuse, `Coral did not run this command: this budget is used up, your place is kept: "Images" (Paid APIs) has used $1.20 of $1.00 today; it starts again at midnight.`)
+	assert.Contains(t, refuse, `This command is a paid call: "curl api.images.example" counts an estimated $0.40 in it.`)
 	assert.NotContains(t, refuse, "hunter2", "the command is never repeated")
 
 	// any trouble lets the command run (the hook fails open)
@@ -241,4 +244,45 @@ func TestThePendingToolPostAsksTheSpendQueuesAboutAPricedCommand(t *testing.T) {
 	assert.Contains(t, post("p3", "curl api.images.example"), "Coral did not run this command: this budget is used up", "the third is held")
 	assert.Empty(t, post("p4", "ls"), "a command nothing prices")
 	assert.InDelta(t, 0.8, budgetMeter(t, g.show("Paid APIs"), "Images")["used"], 1e-9, "two calls ran and were counted; the held one was not")
+}
+
+// Task #24961 (Security's SHOULD on slice 11): a report is the agent's own word, so one is never more than the largest budget it counts in, and one agent reports at most
+// board.MaxPaidReportsPerDay in 24 hours. The Operator is not bounded: an agent's mistake is theirs to correct.
+func TestAPaidReportIsBoundedInSizeAndInNumberPerAgentPerDay(t *testing.T) {
+	g := newPaidRig(t)
+	code, out := g.do("operator", "PUT", "/api/spend-queues/Paid%20APIs", paidQueue(nil))
+	require.Equal(t, 201, code, "%v", out)
+	spend := func(as string, body map[string]any) (int, map[string]any) {
+		return g.do(as, "POST", "/api/spend-queues/Paid%20APIs/spend", body)
+	}
+	before := budgetMeter(t, g.show("Paid APIs"), "Everything")["used"]
+	code, out = spend("token:Docs Writer", map[string]any{"amount": 1e9, "what": "a huge call"})
+	assert.Equal(t, 422, code, "%v", out)
+	assert.Equal(t, "too_large", out["code"])
+	assert.Equal(t, `too large: a paid call of $1000000000.00 is more than any budget of "Paid APIs" it counts in (the largest is $100.00). Nothing was recorded. A call that big is the Operator's to record.`, out["error"])
+	code, out = spend("token:QA Engineer", map[string]any{"amount": 100.01, "what": "image API"})
+	assert.Equal(t, 422, code, "more than the budget of everything, the largest it counts in: %v", out)
+	assert.Equal(t, before, budgetMeter(t, g.show("Paid APIs"), "Everything")["used"], "nothing was counted")
+	code, out = spend("token:QA Engineer", map[string]any{"amount": 100, "what": "image API"})
+	assert.Equal(t, 201, code, "a call as large as a budget is recorded: %v", out)
+	code, out = spend("operator", map[string]any{"amount": 500, "what": "the month's invoice"})
+	assert.Equal(t, 201, code, "the Operator records any size: %v", out)
+
+	for i := 1; i < board.MaxPaidReportsPerDay; i++ {
+		code, out = spend("token:QA Engineer", map[string]any{"amount": 0.01, "what": "image API"})
+		require.Equal(t, 201, code, "report %d: %v", i+1, out)
+	}
+	_, err := g.sh.B.RecordSpendPaid(context.Background(), "Paid APIs", "web", "QA Engineer", 0.04, "usd", "curl api.images.example", board.PaidMatched, g.now)
+	require.NoError(t, err)
+	code, out = spend("token:QA Engineer", map[string]any{"amount": 0.01, "what": "image API"})
+	assert.Equal(t, 429, code, "one report over the day's most: %v", out)
+	assert.Equal(t, "too_many", out["code"])
+	assert.Equal(t, `too many: QA Engineer of web has reported 100 paid calls in the last 24 hours, the most Coral takes from one agent. Nothing was recorded. Report fewer, larger calls, or ask the Orchestrator to price the command with a budget's match.`, out["error"])
+	code, out = spend("token:Docs Writer", map[string]any{"amount": 0.01, "what": "search API"})
+	assert.Equal(t, 201, code, "another agent is not bounded by it: %v", out)
+	code, out = spend("operator", map[string]any{"amount": 0.01, "what": "a test call"})
+	assert.Equal(t, 201, code, "nor the Operator: %v", out)
+	g.now = g.now.Add(24*time.Hour + time.Second)
+	code, out = spend("token:QA Engineer", map[string]any{"amount": 0.01, "what": "image API"})
+	assert.Equal(t, 201, code, "24 hours on, it reports again: %v", out)
 }

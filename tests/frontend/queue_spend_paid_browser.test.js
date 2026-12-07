@@ -17,7 +17,7 @@ const budgets = meters.map(m => ({ name: m.name, scope: m.scope, per: m.per, amo
 const at = m => new Date(Date.UTC(2026, 11, 9, 14, m)).toISOString();
 const PAID = { name: 'Paid APIs', description: 'Paid API calls, in dollars. A dollar budget counts model cost and paid calls.', teams: [], movers: [], words: {}, budgets, stages, reset: 'period', pending: false, meters,
     records: [
-        { id: 9, queue: 'Paid APIs', budget: '', kind: 'paid', period: '', board: 'Web app', agent: 'QA Engineer', amount: 0.04, unit: 'usd', what: 'curl api.images.example', at: at(46) },
+        { id: 9, queue: 'Paid APIs', budget: '', kind: 'paid', period: 'match', board: 'Web app', agent: 'QA Engineer', amount: 0.04, unit: 'usd', what: 'curl api.images.example', at: at(46) },
         { id: 8, queue: 'Paid APIs', budget: '', kind: 'paid', period: '', board: 'Web app', agent: 'Frontend Dev', amount: 0.4, unit: 'usd', what: 'image API', at: at(31) },
         { id: 7, queue: 'Paid APIs', budget: 'Everything', kind: 'told', period: '2026-12', board: 'Web app', amount: 80.2, at: at(2) }],
     held: [{ who: 'Docs Writer', team: 'Docs', state: 'waiting', budget: 'Everything', word: 'this month', task_id: 12, what: 'Task "Translate the pricing page"', since: '' }], not_counted: [] };
@@ -55,11 +55,11 @@ const STUB = `(() => { const real = window.fetch.bind(window);
 
             await tab('queue-spend-tab-rules', '.queue-spend-rules');
             const rules = await text('#queue-spend-panel');
-            assert.match(rules, /A command with "curl api\.images\.example" counts \$0\.04 in Web app team before it runs, and is held when that budget is used up\./);
+            assert.match(rules, /A command with "curl api\.images\.example" counts an estimated \$0\.04 in Web app team before it runs, and is held when that budget is used up\./);
             assert.match(rules, /An agent records a paid call with coral-board queues spend "Paid APIs" --amount 0\.40 --unit usd --what "image API"; with --wait it asks first and waits for room\./);
             await tab('queue-spend-tab-records', 'table');
             const recs = await ev(`[...document.querySelectorAll('#queue-spend-panel tbody tr')].map(r => [...r.cells].filter(c => c.getClientRects().length && c.textContent).map(c => c.textContent))`);
-            assert.deepEqual(recs.slice(0, 2).map(r => r.find(c => c.startsWith('Paid call'))), ['Paid call: $0.04 for curl api.images.example, by QA Engineer (Web app)', 'Paid call: $0.40 for image API, by Frontend Dev (Web app)'], w + ': each paid call is shown: what for, who, and its team');
+            assert.deepEqual(recs.slice(0, 2).map(r => r.find(c => c.startsWith('Paid call'))), ['Paid call (an estimate): $0.04 for curl api.images.example, by QA Engineer (Web app)', 'Paid call: $0.40 for image API, by Frontend Dev (Web app)'], w + ': each paid call is shown: what for, who, and its team');
             assert.ok(recs[2].includes('Told Web app at $80.20'), 'a notice on a dollar budget is said in dollars: ' + recs[2]);
             assert.equal(await ev(`[...document.querySelectorAll('#queue-spend-panel tbody tr td:first-child')].every(c => c.scrollWidth <= c.clientWidth + 1)`), true, w + ': what happened is never cut');
             assert.equal(await ev(`document.documentElement.scrollWidth > innerWidth + 1`), false, w + ': the records fit');
