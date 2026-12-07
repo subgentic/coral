@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+let events=[],release,failRefs=false;
+globalThis.__postImports=async name=>name.includes('short_artifact_refs')?{upgradeShortArtifactRefs:()=>{events.push('refs');if(failRefs)throw new Error('resolver unavailable');return new Promise(r=>{release=r})}}:{decorateBoardGlossary:()=>events.push('glossary')};
+let src=fs.readFileSync(new URL('../../coral-go/pkg/frontend/static/board_decorate.js',import.meta.url),'utf8');
+src=src.replace(/import \{ importOnce \} from '.\/import_once.js';/, 'const importOnce=globalThis.__postImports;').replace(/import \{ splitKey \} from '.\/server_base.js';/, 'const splitKey=name=>({name});');
+const {decorate}=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));
+const running=decorate({},'local',null,'team');await Promise.resolve();await Promise.resolve();
+assert.deepEqual(events,['refs'],'glossary must not replace the text node while short-link resolution still holds it');
+release(false);await running;assert.deepEqual(events,['refs','glossary']);
+events=[];failRefs=true;await decorate({},'local',null,'team');assert.deepEqual(events,['refs','glossary'],'a failed link resolver does not prevent meanings');
+console.log('PASS board text passes preserve artifact-link node ownership and independent failure handling');
