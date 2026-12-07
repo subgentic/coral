@@ -162,6 +162,12 @@
    "calls": 1,
    "surface": "Queue: approved changes grouped by release",
    "covered_by": "merges"
+  },
+  {
+   "file": "queue_spend.js",
+   "calls": 1,
+   "surface": "Queues: a Spend queue's Held and slowed (queue_spend_browser checks its columns at 1280 and its labeled fold at 390)",
+   "covered_by": "spend"
   }
  ]
 }

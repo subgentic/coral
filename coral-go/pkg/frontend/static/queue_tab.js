@@ -26,6 +26,7 @@ let view = 'resource', drawnView = ''; // Queues (task #24835, spec #24830 slice
 let resName = '', resTab = 'slots', deployId = ''; // the resource picked ('' is the first), its tab (Slots and line, or Spread across computers), the Deploys queue picked ('' is the first)
 let merges = null, mergesLoading = false;
 let deploys = null, deploysAsked = false; // the Deploys queues the sidebar lists (GET /api/merges/queues): null until read
+let spendView = null, spendLoading = false, spendName = ''; // the Spend queues (task #24844): their view loads with the tab, for the sidebar's Spend section; the queue picked ('' is the first)
 let chosen = 'local', active = false, wired = false, drawn = '', query = '', sideNav = null;
 let spread = null, spreadAt = 0, spreadAsked = false; // this computer's spread report (GET /api/resources/spread): the last 4 hours, read at most every 30 s while the tab is open
 async function readSpread() {
@@ -89,19 +90,26 @@ function shownDeploy() {
 const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 /** What a resource is, in the few words under its name: a pool and how many computers, or its slots. */
 const resourceKind = r => ((r.members || []).length ? `Pool · ${r.members.length === 1 ? '1 computer' : `${r.members.length} computers`}` : plural(r.slots || 0, 'slot'));
-const currentKey = () => (view === 'deploy' ? `deploy:${shownDeploy()}` : `resource:${shownResource()}`);
-/** The sidebar: Resources (each resource of the computer shown) and Deploys (each merge queue). The spec's Spend section comes with its slices. */
+/** The Spend queue shown: the one picked while it is listed, else the first. */
+function shownSpend() {
+    const names = (spendView?.list() || []).map(q => q.name);
+    return spendName && names.includes(spendName) ? spendName : names[0] || spendName;
+}
+const currentKey = () => (view === 'deploy' ? `deploy:${shownDeploy()}` : view === 'spend' ? `spend:${shownSpend()}` : `resource:${shownResource()}`);
+/** The sidebar: Resources (each resource of the computer shown), Deploys (each merge queue) and Spend (each spend queue, task #24844; the section is there once a budget exists). */
 function navSpec() {
     const list = AQ.queueResources();
     const res = list.length ? list.map(r => { const waiting = (r.queue || []).length; return { key: `resource:${r.name}`, label: r.name, sub: resourceKind(r), icon: (r.members || []).length ? 'device_hub' : 'queue', ...(waiting ? { count: `${waiting} waiting`, words: `${resourceKind(r)}, ${waiting} waiting` } : { words: resourceKind(r) }) }; })
         : [{ key: 'resource:', label: 'Resources', icon: 'queue' }];
     const dep = deploys === null ? [] : deploys.length ? deploys.map(q => { const n = q.id === merges?.queueId() ? merges.pendingCount() : undefined; return { key: `deploy:${q.id}`, label: markHidden(q.name, { strict: true }), sub: '3 stages', icon: 'commit', ...(n ? { count: `${n} waiting`, words: `3 stages, ${n} waiting` } : { words: '3 stages' }) }; })
         : [{ key: 'deploy:', label: 'Merges', icon: 'commit' }]; // no merge queue yet, or the Hub: its view says why
-    return { sections: [{ title: 'Resources', items: res }, ...(dep.length ? [{ title: 'Deploys', items: dep }] : [])], current: currentKey() };
+    const spend = spendView ? spendView.navItems(spendView.list()) : [];
+    return { sections: [{ title: 'Resources', items: res }, ...(dep.length ? [{ title: 'Deploys', items: dep }] : []), ...(spend.length ? [{ title: 'Spend', items: spend }] : [])], current: currentKey() };
 }
 function pickView(key) {
     const [kind, ...rest] = String(key).split(':'), name = rest.join(':');
     if (kind === 'deploy') { view = 'deploy'; deployId = name; loadMerges(); }
+    else if (kind === 'spend') { view = 'spend'; spendName = name; loadSpend(); }
     else { view = 'resource'; resName = name; resTab = 'slots'; } // another resource opens on its slots and line
     note({ view: 'queue', query: queryNow() });
     drawQueueTab();
@@ -109,6 +117,7 @@ function pickView(key) {
 /** The address of what is shown: ?resource=NAME[&tab=spread] or ?deploy=ID (task #24835); the old ?view=spread and ?view=merges still open (showQueueTab). */
 function queryNow() {
     if (view === 'deploy') { const id = shownDeploy(); return id ? `?deploy=${encodeURIComponent(id)}` : '?view=deploys'; }
+    if (view === 'spend') { const n = shownSpend(); return n ? `?spend=${encodeURIComponent(n)}` : ''; }
     const name = shownResource(), p = new URLSearchParams();
     if (name) p.set('resource', name);
     if (resTab === 'spread') p.set('tab', 'spread');
@@ -120,6 +129,18 @@ function pickTab(tab) {
     note({ view: 'queue', query: queryNow() });
     drawQueueTab();
     document.getElementById(`queue-res-tab-${tab}`)?.focus({ preventScroll: true });
+}
+/** The Spend view (queue_spend.js): loaded with the tab, since the sidebar lists the spend queues on every view. */
+function loadSpend() {
+    if (spendView) { spendView.resume(); if (view === 'spend') spendView.show(shownSpend()); return; }
+    if (spendLoading) return;
+    spendLoading = true;
+    importOnce('./queue_spend.js').then(m => {
+        const v = m.createSpendView(); v.navItems = m.spendNavItems; spendView = v;
+        v.start(() => { if (!active) return; if (view === 'spend') { if (spendName === '' && v.first()) v.show(shownSpend()); drawQueueTab(); } else { drawQueueTab(); drawNav(); } }, () => active && view === 'spend');
+        if (!active) v.pause(); // left Queues before the view loaded: no reads behind another tab
+        else if (view === 'spend') v.show(shownSpend());
+    }).catch(() => { spendLoading = false; if (view === 'spend') body()?.replaceChildren(emptyState('Spend could not be loaded.', 'Select another view, then the budget to try again.')); });
 }
 function loadMerges() {
     if (merges) { merges.show(deployId); return; }
@@ -153,6 +174,8 @@ function resourceTabs(name) {
     return strip;
 }
 
+// what the Spend rows show (name, budgets, waiting): a phone's chip strip is part of every view's page, so a spend list read after the page was drawn draws it again
+const spendSig = () => (spendView?.list() || []).map(q => [q.name, (q.budgets || []).length, (q.held || []).length]);
 export function drawQueueTab() {
     const host = body(); if (!host) return;
     // Spread has no search filter; hide the sidebar row and refresh its phone mirror.
@@ -162,13 +185,27 @@ export function drawQueueTab() {
     const id = current(); if (id !== AQ.queueMachine()) AQ.setQueueMachine(id);
     const parts = [];
     if (isPhoneLayout()) { const spec = navSpec(); parts.push(VL.build({ id: 'queue-views-page', label: 'Queues', sections: [{ items: spec.sections.flatMap(s => s.items) }], current: spec.current, onPick: pickView, tabs: true })); } // a phone has no sidebar: the queues are a strip of chips at the top of the page, which names the one open
+    if (view === 'spend') {
+        const n = shownSpend();
+        const sig = JSON.stringify(['spend', spendView ? spendView.version() : -1, n, isPhoneLayout(), currentKey()]);
+        if (sig !== drawn || drawnView !== 'spend' || !host.firstChild) {
+            const page = document.createDocumentFragment(); // the title and its words are the body's own children, as a resource's are
+            if (spendView) spendView.draw(page, n); else page.append(el('h2', 'queue-tab-title', 'Spend'), emptyState('Loading Spend…'));
+            const keep = document.activeElement?.closest?.('.queue-spend-tabs') ? document.activeElement.id : '';
+            const box = scroller(host), top = box.scrollTop;
+            host.replaceChildren(...parts, page); box.scrollTop = top;
+            if (keep) document.getElementById(keep)?.focus({ preventScroll: true });
+            drawn = sig; drawnView = 'spend';
+        }
+        drawNav(); return;
+    }
     if (view === 'deploy') {
         const title = el('h2', 'queue-tab-title', merges?.viewName() || 'Merges');
         title.append(el('span', 'queue-experimental', 'Experimental'));
         parts.push(title);
         // drawn again only when Merges itself changed (a read, a filter, a fold) or the search or layout did: the resource queue's 5 s poll and 30 s clock left the list
         // where the person had scrolled it, and its open details open (task #24656: the list was built anew under them and jumped up)
-        const sig = JSON.stringify(['merges', merges ? merges.version() : -1, query, isPhoneLayout(), deploys, currentKey()]);
+        const sig = JSON.stringify(['merges', merges ? merges.version() : -1, query, isPhoneLayout(), deploys, spendSig(), currentKey()]);
         if (sig !== drawn || drawnView !== 'deploy' || !host.firstChild) {
             const panel = el('div', 'queue-merges');
             if (merges) merges.draw(panel, query); else panel.append(emptyState('Loading Merges…'));
@@ -192,7 +229,7 @@ export function drawQueueTab() {
     const spec = AQ.queueTable(rows, !!query);
     // drawn again only when what is shown changed (the table's own signature, the lines, the picker): a row menu or a focused button is not taken away by a poll that found nothing new
     if (resTab === 'spread' && id === 'local') readSpread();
-    const sig = JSON.stringify([view, resTab, name, res?.description, spread, id, choices().map(c => [c, machineLabel(c), machineOnline(c)]), statusLines(id), spec.signature, query, isPhoneLayout(), all.length, deploys]);
+    const sig = JSON.stringify([view, resTab, name, res?.description, spread, id, choices().map(c => [c, machineLabel(c), machineOnline(c)]), statusLines(id), spec.signature, query, isPhoneLayout(), all.length, deploys, spendSig()]);
     if (sig === drawn && host.firstChild) return;
     const drawnAs = `${view}:${resTab}:${name}`;
     if (drawnAs === drawnView && document.querySelector('#queue-tab-body .dt-mail-menu:not([hidden])')) return; // a phone's row menu is open: the next change draws it
@@ -227,11 +264,13 @@ export function drawQueueTab() {
 
 export function showQueueTab() {
     const p = new URLSearchParams(window.location.search), picked = p.getAll('view'), one = picked.length === 1 ? picked[0] : '';
-    if (p.has('deploy') || one === 'merges' || one === 'deploys') { view = 'deploy'; deployId = p.get('deploy') || ''; } // ?view=merges: the old address of the Merges view
+    if (p.has('spend')) { view = 'spend'; spendName = p.get('spend') || ''; } // ?spend=NAME: a Spend queue (task #24844)
+    else if (p.has('deploy') || one === 'merges' || one === 'deploys') { view = 'deploy'; deployId = p.get('deploy') || ''; } // ?view=merges: the old address of the Merges view
     else { view = 'resource'; resName = p.get('resource') || ''; resTab = one === 'spread' || p.get('tab') === 'spread' ? 'spread' : 'slots'; } // ?view=spread: the old address of Spread across computers, now the first pool's Spread tab
     active = true;
     if (view === 'deploy') loadMerges();
     readDeploys();
+    loadSpend();
     const host = document.getElementById('queue-view'); if (!host) return;
     if (!body()) { const b = el('div', 'queue-tab-body'); b.id = 'queue-tab-body'; host.append(b); }
     if (!wired) { wired = true; state.stopQueue = leaveQueueTab; AQ.onQueueChanged(() => { if (active) drawQueueTab(); }); document.addEventListener('coral:servers-updated', () => { if (active) drawQueueTab(); }); }
@@ -241,7 +280,7 @@ export function showQueueTab() {
     drawQueueTab();
 }
 /** Navigation supplies its destination; switching Queues views keeps the watcher alive. */
-export function leaveQueueTab(destination) { if (destination === 'queue') return; active = false; AQ.watchQueue(false); }
+export function leaveQueueTab(destination) { if (destination === 'queue') return; active = false; AQ.watchQueue(false); spendView?.pause(); }
 
 // Read-only approved commits. The Queue chunk and these dependencies load only on demand (#24501).
 async function createMergesView() {
