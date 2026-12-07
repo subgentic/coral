@@ -66,6 +66,7 @@ type AskTask struct {
 	Approvals    int           `json:"approvals"`
 	Reviewers    int           `json:"reviewers"`
 	Warnings     []RuleWarning `json:"warnings"`
+	Waivers      []RuleWaiver  `json:"waivers"` // the rules the Operator waived on this task, with the reason (slice 2, #24790)
 }
 
 // AskDetail is the record of one ask.
@@ -77,6 +78,7 @@ type AskDetail struct {
 	GoalReason    string        `json:"goal_reason,omitempty"`
 	Tasks         []AskTask     `json:"tasks"`
 	RuleWarnings  []RuleWarning `json:"rule_warnings"`
+	RuleWaivers   []RuleWaiver  `json:"rule_waivers"` // the ask's overrides, newest first
 	CallbackTo    string        `json:"callback_to,omitempty"`
 	CallbackTries int           `json:"callback_attempts"`
 	CallbackNext  string        `json:"callback_next_at,omitempty"`
@@ -142,6 +144,7 @@ func (s *Store) askSummary(ctx context.Context, in Intake) (AskSummary, *Goal) {
 			a.TasksTotal, a.TasksDone = counts.Total, counts.Done
 		}
 		_ = s.reader().GetContext(ctx, &a.Warnings, `SELECT COUNT(*) FROM board_rule_warnings WHERE board_id = ? AND goal_id = ? AND state = 'open'`, in.BoardID, in.GoalID)
+		_ = s.reader().GetContext(ctx, &a.Overrides, `SELECT COUNT(*) FROM board_rule_waivers WHERE board_id = ? AND goal_id = ?`, in.BoardID, in.GoalID) // the Operator's waivers (slice 2, #24790)
 	}
 	a.Status = askStatus(in, a.GoalState, a.TasksDone, a.TasksTotal)
 	return a, g
@@ -182,7 +185,7 @@ func (s *Store) AskDetailOf(ctx context.Context, id string) (*AskDetail, error) 
 		return nil, err
 	}
 	sum, g := s.askSummary(ctx, *in)
-	d := &AskDetail{AskSummary: sum, PlaybookFile: in.PlaybookFile, PostedWith: in.PostedWith, Tasks: []AskTask{}, RuleWarnings: []RuleWarning{}, CallbackTries: in.CallbackAttempts, CallbackNext: in.CallbackNextAt,
+	d := &AskDetail{AskSummary: sum, PlaybookFile: in.PlaybookFile, PostedWith: in.PostedWith, Tasks: []AskTask{}, RuleWarnings: []RuleWarning{}, RuleWaivers: []RuleWaiver{}, CallbackTries: in.CallbackAttempts, CallbackNext: in.CallbackNextAt,
 		CallbackError: in.CallbackError, CallbackTo: CallbackShown(in.CallbackURL)}
 	if in.Rules != "" {
 		_ = json.Unmarshal([]byte(in.Rules), &d.Rules)
@@ -209,7 +212,7 @@ func (s *Store) AskDetailOf(ctx context.Context, id string) (*AskDetail, error) 
 			at = *t.ClaimedAt
 		}
 		at2 := AskTask{ID: t.ID, Title: t.Title, Status: t.Status, Outcome: t.Workflow.Outcome, AssignedTo: ptrString(t.AssignedTo), At: at, Approvals: approvingReviewersOnHead(t.Workflow),
-			Reviewers: d.Rules.Reviewers, Warnings: []RuleWarning{}}
+			Reviewers: d.Rules.Reviewers, Warnings: []RuleWarning{}, Waivers: []RuleWaiver{}}
 		at2.PullRequests, at2.Commits = taskEvidenceLinks(t.Workflow, ptrString(t.CompletionMessage))
 		if at2.PullRequests == nil {
 			at2.PullRequests = []string{}
@@ -227,6 +230,19 @@ func (s *Store) AskDetailOf(ctx context.Context, id string) (*AskDetail, error) 
 	if err := s.reader().SelectContext(ctx, &d.RuleWarnings, `SELECT task_id, goal_id, rule, missing, state, event, created_at, updated_at FROM board_rule_warnings WHERE board_id = ? AND goal_id = ? AND state = 'open'
 		ORDER BY updated_at DESC, task_id DESC`, in.BoardID, in.GoalID); err != nil {
 		return nil, err
+	}
+	if err := s.reader().SelectContext(ctx, &d.RuleWaivers, `SELECT task_id, goal_id, intake_id, rule, reason, waived_by, created_at FROM board_rule_waivers WHERE board_id = ? AND goal_id = ?
+		ORDER BY created_at DESC, task_id DESC, rule`, in.BoardID, in.GoalID); err != nil {
+		return nil, err
+	}
+	byTask := map[int64]int{}
+	for i, t := range d.Tasks {
+		byTask[t.ID] = i
+	}
+	for _, w := range d.RuleWaivers {
+		if i, ok := byTask[w.TaskID]; ok {
+			d.Tasks[i].Waivers = append(d.Tasks[i].Waivers, w)
+		}
 	}
 	return d, nil
 }

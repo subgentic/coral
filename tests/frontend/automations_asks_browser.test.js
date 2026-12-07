@@ -13,10 +13,11 @@ const iso = ms => new Date(now + ms).toISOString();
 const HOSTILE = 'Export <img src=x onerror="window.__pwn=1"> invoices';
 const ID = 'in-0123456789ab';
 const warn = (task, rule, missing) => ({ task_id: task, goal_id: 412, rule, missing, state: 'open', event: 'complete', created_at: iso(-600000), updated_at: iso(-600000) });
+const WAIVER = { task_id: 506, goal_id: 402, intake_id: 'in-0123456789ab', rule: 'evidence:pull_request', reason: 'The help pages live in the wiki <img src=x onerror="window.__pwn=1">', waived_by: 'Operator', created_at: iso(-300000) }; // the Operator's override (slice 2, #24790); its reason is their words, drawn as text
 const TASKS = [
     { id: 501, title: 'Choose the CSV columns', status: 'completed', assigned_to: 'Backend Dev', at: iso(-3600000), pull_requests: ['https://github.example/acme/app/pull/88'], commits: [], approvals: 2, reviewers: 2, warnings: [] },
     { id: 504, title: 'Large exports run in the background', status: 'review_pending', assigned_to: 'Backend Dev', at: iso(-1800000), pull_requests: [], commits: [], approvals: 0, reviewers: 2, warnings: [warn(504, 'evidence:pull_request', 'no pull request link is recorded on the task')] },
-    { id: 506, title: 'An empty month gives a file with only the header', status: 'in_progress', assigned_to: 'Frontend Dev', at: iso(-600000), pull_requests: ['javascript:alert(1)'], commits: [], approvals: 0, reviewers: 2, warnings: [] },
+    { id: 506, title: 'An empty month gives a file with only the header', status: 'in_progress', assigned_to: 'Frontend Dev', at: iso(-600000), pull_requests: ['javascript:alert(1)'], commits: [], approvals: 0, reviewers: 2, warnings: [], waivers: [WAIVER] },
 ];
 const RUNNING = { id: ID, source: 'linear', ext_id: 'ENG-812', title: HOSTILE, link: 'https://linear.example/ENG-812', labels: ['agent-ready'], playbook: 'feature', playbook_hash: '3f9c2a1' + 'b'.repeat(57), board_id: 'b-asks', goal_id: 412, goal_title: 'Export invoices as CSV', goal_state: 'active', status: 'running', tasks_done: 1, tasks_total: 3, warnings: 1, refused: 0, overrides: 0, has_callback: true, created_by: 'intake:linear', created_at: iso(-7200000), updated_at: iso(-600000), team: 'export-invoices' };
 const LIST = [
@@ -24,7 +25,7 @@ const LIST = [
     { id: 'in-aaaaaaaaaaaa', source: 'slack', ext_id: 'C0-5512', title: 'Rename the billing page', link: 'javascript:alert(2)', labels: [], status: 'no_playbook', tasks_done: 0, tasks_total: 0, warnings: 0, refused: 0, overrides: 0, has_callback: false, created_by: 'intake:slack', created_at: iso(-86400000 * 3), updated_at: iso(-86400000 * 3) },
     { id: 'in-bbbbbbbbbbbb', source: 'pagerduty', ext_id: 'INC-198', title: 'Login fails for SSO users', labels: [], playbook: 'incident', playbook_hash: 'a'.repeat(64), board_id: 'b-sso', goal_id: 404, goal_state: 'done', status: 'callback_failed', tasks_done: 4, tasks_total: 4, warnings: 0, refused: 0, overrides: 0, has_callback: true, callback_state: 'failed', created_by: 'intake:pagerduty', created_at: iso(-86400000 * 2), updated_at: iso(-86400000), team: 'incident-response' },
 ];
-const DETAIL = { ok: true, ask: { ...RUNNING, playbook_file: 'Coral playbooks folder: feature.yaml', rules: { reviewers: 2, evidence: ['pull_request'], level: 'warn' }, tasks: TASKS, rule_warnings: [warn(504, 'evidence:pull_request', 'no pull request link is recorded on the task')], callback_to: 'linear.example/hooks/coral', callback_attempts: 0, posted_with: 'api_key' }, playbook_now: 'changed', team: 'export-invoices', team_members: 5, team_template: 'coding-team' };
+const DETAIL = { ok: true, ask: { ...RUNNING, playbook_file: 'Coral playbooks folder: feature.yaml', rules: { reviewers: 2, evidence: ['pull_request'], level: 'warn' }, tasks: TASKS, rule_warnings: [warn(504, 'evidence:pull_request', 'no pull request link is recorded on the task')], rule_waivers: [WAIVER], callback_to: 'linear.example/hooks/coral', callback_attempts: 0, posted_with: 'api_key' }, playbook_now: 'changed', team: 'export-invoices', team_members: 5, team_template: 'coding-team' };
 const STUB = `(() => { const real = window.fetch; window.__calls = [];
     const J = (b, status = 200) => Promise.resolve(new Response(JSON.stringify(b), { status, headers: { 'Content-Type': 'application/json' } }));
     window.fetch = (u, o) => { const s = String(u), method = (o && o.method) || 'GET';
@@ -79,11 +80,15 @@ const STUB = `(() => { const real = window.fetch; window.__calls = [];
             assert.match(page, /linear\.example\/hooks\/coral/, at + 'where the report goes');
             assert.match(page, /PR #88/, at + 'the pull request chip');
             assert.match(page, /Reviews 2 of 2/, at + 'the reviews chip');
-            assert.match(page, /No refusal and no override/, at + 'refusals and overrides: empty until the rules can refuse (slice 2)');
+            assert.match(page, /You waived "pull request" for this task\./, at + "the Operator's override in the list (slice 2)");
+            assert.match(page, /Your reason: "The help pages live in the wiki <img/, at + 'the reason as text');
+            assert.equal(await ev(`document.querySelectorAll('.ask-page img[src="x"]').length`), 0, at + 'the reason draws no markup');
+            assert.equal(await ev(`${shown('.ask-events .ask-chip')}.map(e => e.textContent.trim()).join(',')`), 'Override,Warning', at + 'newest first: the override, then the warning');
+            assert.match(page, /No refusal: a refused move is told to the agent at once/, at + 'refusals are not kept: an empty line');
             assert.equal(await ev(`[...document.querySelectorAll('.ask-page a[href]')].every(a => /^(https:|http:|\\/)/.test(a.getAttribute('href')))`), true, at + 'every link on the page is http(s) or in-app');
             assert.equal(await ev(`[...document.querySelectorAll('.ask-page a')].some(a => a.textContent.includes('Open in linear') && a.getAttribute('href') === 'https://linear.example/ENG-812')`), true, at + 'Open in linear goes to the ask');
             assert.equal(await ev(`${shown('.ask-page button')}.some(b => b.textContent.trim() === 'Send again')`), false, at + 'no Send again: the callback has not failed');
-            assert.equal(await ev(`${shown('.ask-tasks-list .ask-note')}.length`), 1, at + "Normal: the task's warning sits under it");
+            assert.equal(await ev(`${shown('.ask-tasks-list .ask-note')}.map(e => e.textContent.split(':')[0]).join(',')`), 'Warning,Override', at + "Normal: each task's warning or override sits under it");
             assert.equal(await ev(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`), true, at + 'no sideways scroll on the page');
             if (mobile) {
                 assert.equal(await ev(`getComputedStyle(document.querySelector('.ask-tiles')).gridTemplateColumns.split(' ').length`), 2, at + 'the facts are two by two (the mock)');
@@ -95,8 +100,8 @@ const STUB = `(() => { const real = window.fetch; window.__calls = [];
             if (!mobile) {
                 await rowSize('compact');
                 await waitFor(`${shown('.ask-tasks-list thead th')}.map(e => e.textContent.trim().toLowerCase()).join(',') === 'task,evidence,rules,owner,status,updated'`, at + "Compact: the mock's columns", 4000);
-                assert.equal(await ev(`${shown('.ask-tasks-list .ask-note')}.length`), 0, at + 'Compact: no note rows; the Rules column says Warning');
-                assert.equal(await ev(`${shown('.ask-tasks-list td[data-key="rules"] .chip')}.map(e => e.textContent.trim()).join(',')`), 'Warning', at + 'the one task with a warning');
+                assert.equal(await ev(`${shown('.ask-tasks-list .ask-note')}.length`), 0, at + 'Compact: no note rows; the Rules column says Warning or Override');
+                assert.equal(await ev(`${shown('.ask-tasks-list td[data-key="rules"] .chip')}.map(e => e.textContent.trim()).join(',')`), 'Warning,Override', at + 'the task with a warning, the task with an override');
                 assert.match(await ev(`${shown('.ask-tasks-list .ask-task-num')}.map(e => e.textContent).join(',')`), /^#501,#504,#506$/, at + 'Compact: the number before the title');
                 await themed('ask-page-compact', w);
                 await rowSize('normal');

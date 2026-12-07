@@ -8,9 +8,16 @@ await loadStyles('goal_from_ask.css');
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 /** Fill box (hidden until there is an ask) for the team's goal. */
+const reads = new Map(); // the goal page is drawn again for each change (a tab, the tasks arriving): one read per goal per 30 s, not one per draw
+const readAsk = (board, goalId) => {
+    const key = `${board}|${goalId}`, had = reads.get(key);
+    if (had && Date.now() - had.at < 30000) return had.p;
+    const p = fetch(`/api/intakes?board=${encodeURIComponent(board)}&goal=${encodeURIComponent(goalId)}`).then(r => (r.ok ? r.json() : null)).catch(() => null);
+    reads.set(key, { at: Date.now(), p });
+    return p;
+};
 export async function paintFromAsk(board, goalId, box) {
-    const r = await fetch(`/api/intakes?board=${encodeURIComponent(board)}&goal=${encodeURIComponent(goalId)}`).catch(() => null);
-    const d = r && r.ok ? await r.json().catch(() => null) : null;
+    const d = await readAsk(board, goalId);
     const a = d && Array.isArray(d.asks) ? d.asks[0] : null;
     if (!a || !box.isConnected) return;
     const icon = el('span', 'material-icons goal-ask-icon', 'download'); icon.setAttribute('aria-hidden', 'true');
