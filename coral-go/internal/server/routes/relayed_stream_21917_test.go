@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -97,7 +98,9 @@ func TestTheSpoolFolderIsPrivateAndSweptWhenSet(t *testing.T) {
 	assert.NoError(t, err, "only spool files are touched")
 	st, err := os.Stat(d)
 	require.NoError(t, err)
-	assert.Equal(t, os.FileMode(0o700), st.Mode().Perm())
+	if runtime.GOOS != "windows" { // Windows reports 0777 for every folder: it has no owner-only mode to check, the data folder under the user's profile is private by its access list (#18070, task #24972)
+		assert.Equal(t, os.FileMode(0o700), st.Mode().Perm())
+	}
 }
 
 func TestASlotIsGivenAtOnceOrRefusedAtOnce(t *testing.T) {
