@@ -10,6 +10,7 @@ import { importOnce } from './import_once.js';
 import { formatLastSeen } from './server_status.js';
 import { loadStyles } from './lazy_styles.js';
 import { isCloud } from './server_base.js';
+import { pollEvery } from './overload.js';
 import { isPhoneLayout } from './phone_layout.js';
 import { repaintPhoneBarSearch } from './phone_bar.js';
 const VL = await importOnce('./view_list.js'); // the left navbar: the same list Automations, Skills and the Inbox draw (#18719)
@@ -63,12 +64,20 @@ function statusLines(id) {
 const QUEUES = [{ key: 'resources', label: 'Resources', icon: 'queue' }, { key: 'spread', label: 'Spread across computers', icon: 'device_hub' }, { key: 'merges', label: 'Merges · Experimental', icon: 'queue' }];
 function pickView(key) {
     view = ['spread', 'merges'].includes(key) ? key : 'resources';
-    if (view === 'merges') loadMerges();
+    if (view === 'merges') loadMerges(); else stopMergesClock();
     note({ view: 'queue', ...(view !== 'resources' ? { query: `?view=${view}` } : {}) });
     drawQueueTab();
 }
+let mergesTimer = 0;
+function stopMergesClock() { clearInterval(mergesTimer); mergesTimer = 0; }
+function mergesClock() { // Poll only while Merges is shown; hidden browser tabs wait until they are visible again.
+    if (mergesTimer) return;
+    mergesTimer = pollEvery(() => { if (active && view === 'merges') merges?.refresh(); }, 30000);
+}
 function loadMerges() {
-    if (merges || mergesLoading) return;
+    mergesClock();
+    if (merges) { merges.refresh(); return; } // opened again: read again, quietly (task #24826: the list kept its first read until Refresh)
+    if (mergesLoading) return;
     mergesLoading = true;
     createMergesView().then(m => { merges = m; m.start(() => { if (active && view === 'merges') drawQueueTab(); }); }).catch(() => { mergesLoading = false; if (view === 'merges') body()?.replaceChildren(emptyState('Merges could not be loaded.', 'Select another view, then Merges to try again.')); });
 }
@@ -157,17 +166,18 @@ export function showQueueTab() {
     const picked = new URLSearchParams(window.location.search).getAll('view');
     view = picked.length === 1 && ['spread', 'merges'].includes(picked[0]) ? picked[0] : 'resources';
     active = true;
-    if (view === 'merges') loadMerges();
+    if (view === 'merges') loadMerges(); else stopMergesClock();
     const host = document.getElementById('queue-view'); if (!host) return;
     if (!body()) { const b = el('div', 'queue-tab-body'); b.id = 'queue-tab-body'; host.append(b); }
-    if (!wired) { wired = true; state.stopQueue = leaveQueueTab; AQ.onQueueChanged(() => { if (active) drawQueueTab(); }); document.addEventListener('coral:servers-updated', () => { if (active) drawQueueTab(); }); }
+    if (!wired) { wired = true; state.stopQueue = leaveQueueTab; AQ.onQueueChanged(() => { if (active) drawQueueTab(); }); document.addEventListener('coral:servers-updated', () => { if (active) drawQueueTab(); });
+        document.addEventListener('visibilitychange', () => { if (active && view === 'merges' && !document.hidden) merges?.refresh(); }); } // Merges: read again when the tab is seen again (task #24826)
     const box = document.getElementById('queue-search');
     if (box && !box.dataset.wired) { box.dataset.wired = '1'; box.addEventListener('input', () => { query = box.value.trim().toLowerCase(); drawQueueTab(); }); } // the sidebar's search box: the page loads with the tab
     AQ.watchQueue(true);
     drawQueueTab();
 }
 /** Navigation supplies its destination; switching Queue views keeps the watcher alive. */
-export function leaveQueueTab(destination) { if (destination === 'queue') return; active = false; AQ.watchQueue(false); }
+export function leaveQueueTab(destination) { if (destination === 'queue') return; active = false; stopMergesClock(); AQ.watchQueue(false); }
 
 // Read-only approved commits. The Queue chunk and these dependencies load only on demand (#24501).
 async function createMergesView() {
@@ -175,7 +185,7 @@ async function createMergesView() {
     const DT = await importOnce('./data_table.js');
     const { requestJson } = await importOnce('./request_json.js');
     const { el } = DT;
-    let queues = [], queue = '', result = null, error = '', loading = false, generation = 0, changed = () => {};
+    let queues = [], queue = '', result = null, error = '', loading = false, quiet = false, generation = 0, changed = () => {};
     const { toolbarToggle } = await importOnce('./toolbar_toggle.js');
     let team = '', yours = false;
     const table = DT.tableState();
@@ -185,6 +195,16 @@ async function createMergesView() {
     const words = value => markHidden(String(value || ''), { strict: true });
     const pendingCount = () => result ? result.rows.filter(r => r.landed.state === 'no').length : undefined;
     const defaults = { waiting: 'Waiting', landed: 'Landed', released: 'Released', unknown: 'Unknown' };
+    // A read nobody asked for (the view opened again, the tab visible again, the 30 s clock): no 'Reading…', no redraw unless Merges itself changed, and a failure leaves the list as it was.
+    async function refresh() {
+        if (isCloud() || quiet) return;
+        if (!result) { if (!loading) read(); return; }
+        if (loading) return;
+        const n = generation; quiet = true;
+        try { const data = await requestJson('GET', `/api/merges${queue ? `?queue=${encodeURIComponent(queue)}` : ''}`); if (n === generation && !loading && (error || JSON.stringify(data) !== JSON.stringify(result))) { error = ''; result = data; queues = data.queues || []; queue = data.queue?.id || queue; changed(); } }
+        catch { /* the list on screen stays */ }
+        finally { quiet = false; }
+    }
     const viewName = () => words(result?.queue?.name || 'Merges');
     const stageKey = r => r.landed.state === 'unknown' || r.release.state === 'unknown' ? 'unknown' : r.release.state === 'released' ? 'released' : r.landed.state === 'yes' ? 'landed' : 'waiting';
     const stage = r => words(result?.queue?.definition?.stages?.[stageKey(r)] || defaults[stageKey(r)]);
@@ -280,5 +300,5 @@ async function createMergesView() {
         }).el);
         if (result.hidden > 0) host.append(el('p', 'queue-merge-meta queue-merges-hidden', `${result.hidden} approved before ${result.hidden_before || 'the newest release'} ${result.hidden === 1 ? 'is' : 'are'} hidden.`)); // the list hides what was approved before the newest release tag (task #24759): say so, or the Operator cannot tell rows are missing (task #24774)
     }
-    return { pendingCount, viewName, start, draw, version: () => version };
+    return { pendingCount, viewName, start, draw, refresh, version: () => version };
 }
