@@ -35,7 +35,7 @@ const WORDS = '@Operator [Coral] The merge queue "Shop web" (#1) waits for your 
             await waitFor(`/Checkout retries/.test(document.querySelector('#queue-tab-body')?.textContent || '')`, 'the Merges list', 15000);
             await shot(`${width}-${theme}-1-production`);
             const tiles = await ev(`${visible('.queue-merges .queue-merge-tile')}.map(n => [...n.children].map(c => c.textContent.trim()).join('|'))`);
-            check(JSON.stringify(tiles) === JSON.stringify(['1|Approved|a review approved it', '1|Merged|commit is on main', '2|Production|health URL names the version']), at + 'the url stage is drawn as mock 9: its count, its word, "health URL names the version"', tiles);
+            check(JSON.stringify(tiles) === JSON.stringify(['1|Approved|a review approved it', '1|Merged|commit or its patch is on main', '2|Production|health URL names the version']), at + 'the url stage is drawn as mock 9: its count, its word, "health URL names the version"', tiles);
             const proof = await ev(`${visible('.queue-merges .queue-merge-stage')}.map(n => n.textContent.trim() + '|' + (n.parentElement.querySelector('.queue-merge-meta')?.textContent.trim() || ''))`);
             check(proof.filter(p => p === 'Production|Service runs v1.4.2').length === 2 && proof.includes('Merged|On main'), at + 'a row in production says what the service runs', proof);
             check(!(await ev(`document.querySelector('.queue-merges')?.textContent.includes('waits for your approval')`)), at + 'an approved address shows no waiting note');
