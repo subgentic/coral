@@ -286,8 +286,9 @@ func TestTheFiltersAreTheOperatorsAndOnlyClosedTypes(t *testing.T) {
 func TestTheBackgroundLoopBacksUpAfterAnUpload(t *testing.T) {
 	be := newBackupEnv(t)
 	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	go be.b.Run(ctx, time.Hour) // the five-minute tick is far off: the upload's nudge starts the pass
+	runDone := make(chan struct{})
+	go func() { be.b.Run(ctx, time.Hour); close(runDone) }() // the upload's nudge starts the pass
+	defer func() { cancel(); <-runDone }()                   // finish any in-flight writes before fixture cleanup
 	be.put("nudged.md", "text/markdown", "now")
 	require.Eventually(t, func() bool {
 		be.dbx.mu.Lock()
