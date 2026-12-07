@@ -312,3 +312,15 @@ func evidenceOn(r PlaybookRules) bool {
 	}
 	return false
 }
+
+// askGoal is the goal of the ask that started this board, while it is open: where a new task with no goal goes (#24815). Nil for a board no ask started, and once the goal is closed: the board's
+// require-a-goal rule then asks for a goal as it does anywhere.
+func (s *Store) askGoal(ctx context.Context, project string) *int64 {
+	var id int64
+	err := s.db.GetContext(ctx, &id, `SELECT i.goal_id FROM board_intakes i JOIN board_goals g ON g.id = i.goal_id AND g.board_id = i.board_id
+		WHERE i.board_id = ? AND i.state = ? AND i.goal_id > 0 AND g.state NOT IN ('done', 'dropped') ORDER BY i.created_at LIMIT 1`, project, IntakeStarted)
+	if err != nil {
+		return nil
+	}
+	return &id
+}

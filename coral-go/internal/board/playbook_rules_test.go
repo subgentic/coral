@@ -247,3 +247,37 @@ func TestDeletingTheTeamTakesItsWarningsAndTheRulesOfItsIntake(t *testing.T) {
 	assert.False(t, ok, "a board made again under the name does not inherit the rules")
 	assert.Equal(t, 1, countRows(t, rt.s, "board_intakes", "source = ?", "test"), "the record of the ask stays")
 }
+
+// #24815: a team an ask started requires every task to be on a goal, and a task made with none goes on the ask's goal while it is open. Any other board refuses it as before.
+func TestATaskMadeWithNoGoalGoesOnTheAsksGoalWhileItIsOpen(t *testing.T) {
+	rt := newRuleTeam(t, &PlaybookRules{Reviewers: 1})
+	s, ctx := rt.s, t.Context()
+
+	// The board does not require a goal yet: a task with none stays outside every rule (the old behaviour, and every other board's).
+	loose, err := s.CreateTask(ctx, "team", "loose", "body", "high", "lead", "Dev")
+	require.NoError(t, err)
+	assert.Nil(t, loose.GoalID, "require_goal is off: no goal is chosen")
+
+	on := true
+	_, err = s.UpdateBoardSettings(ctx, "team", BoardSettingsUpdate{RequireGoal: &on})
+	require.NoError(t, err)
+	task, err := s.CreateTask(ctx, "team", "made with no goal", "body", "high", "lead", "Dev")
+	require.NoError(t, err)
+	require.NotNil(t, task.GoalID, "the ask's goal is the default")
+	assert.Equal(t, rt.goal, *task.GoalID)
+
+	// A goal named by the caller still wins, and the goal closed means the board's rule asks for one.
+	_, _, err = s.CloseGoalBy(ctx, "team", rt.goal, "not needed", GoalDropped, "Operator")
+	require.NoError(t, err)
+	_, err = s.CreateTask(ctx, "team", "after the close", "body", "high", "lead", "Dev")
+	require.ErrorIs(t, err, ErrGoalRequired)
+}
+
+func TestABoardNoAskStartedStillRefusesATaskWithNoGoal(t *testing.T) {
+	s, ctx := perfStore(t)
+	on := true
+	_, err := s.UpdateBoardSettings(ctx, "plain", BoardSettingsUpdate{RequireGoal: &on})
+	require.NoError(t, err)
+	_, err = s.CreateTask(ctx, "plain", "no goal", "body", "high", "lead", "Dev")
+	require.ErrorIs(t, err, ErrGoalRequired)
+}

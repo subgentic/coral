@@ -239,6 +239,10 @@ func (s *Store) goalForNewTask(ctx context.Context, project string, opts *Create
 		if on, err := s.requiresGoal(ctx, s.db, project); err != nil {
 			return nil, err
 		} else if on {
+			// A team an ask started puts a task made with no goal on the ask's goal while that goal is open (#24815); any other board refuses it.
+			if g := s.askGoal(ctx, project); g != nil {
+				return g, nil
+			}
 			return nil, ErrGoalRequired
 		}
 	}
