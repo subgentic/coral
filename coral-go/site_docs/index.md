@@ -28,6 +28,7 @@ These guides cover the current **Go application**, including the macOS, Linux an
 | Ask an agent for a diagram or interactive panel | [Agent UI](agent-ui.md) |
 | Connect from a phone or another computer | [Remote access](remote-access.md) |
 | Connect several Coral machines to one hub, or link a second self-hosted Hub to a Coral | [Multi-server hub](multi-server-hub.md), [Connect a second self-hosted Hub](connect-a-second-hub.md) |
+| Run Coral on a rented cloud computer and link it to your Hub | [Run Coral on a Heaven Computer](coral-on-heaven.md) |
 | Understand analytics, local storage, encryption, and what an agent can read | [Privacy](privacy.md) |
 | Resolve launch, connection, and preview problems | [Troubleshooting](troubleshooting.md) |
 | Use CLI commands, APIs, jobs, or integrations | [Reference](reference.md) |
