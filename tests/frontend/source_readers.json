@@ -1,0 +1,138 @@
+{
+  "go": {
+    "coral-go/internal/agent/agent_test.go": [
+      "coral-go/pkg/frontend/static/docs.js"
+    ],
+    "coral-go/internal/agent/cli_install_test.go": [
+      "coral-go/pkg/frontend/static/cli_check.js",
+      "coral-go/pkg/frontend/static/cli_dialogs.js"
+    ],
+    "coral-go/internal/agent/preset_enforcement_test.go": [
+      "coral-go/pkg/frontend/static/agent_presets.js"
+    ],
+    "coral-go/internal/server/agent_docs_digest_test.go": [
+      "coral-go/pkg/frontend/static/**"
+    ],
+    "coral-go/internal/server/agent_popout_test.go": [
+      "coral-go/pkg/frontend/templates/**"
+    ],
+    "coral-go/internal/server/artifact_host_test.go": [
+      "coral-go/pkg/frontend/static/**"
+    ],
+    "coral-go/internal/server/bundle_family_test.go": [
+      "coral-go/pkg/frontend/static/**",
+      "coral-go/pkg/frontend/templates/**"
+    ],
+    "coral-go/internal/server/bundle_serving_test.go": [
+      "coral-go/pkg/frontend/static/**",
+      "coral-go/pkg/frontend/templates/**"
+    ],
+    "coral-go/internal/server/cache_purge_test.go": [
+      "coral-go/pkg/frontend/templates/**"
+    ],
+    "coral-go/internal/server/dashboard_mode_text_test.go": [
+      "coral-go/pkg/frontend/**"
+    ],
+    "coral-go/internal/server/hub_shell_census_test.go": [
+      "coral-go/pkg/frontend/static/**"
+    ],
+    "coral-go/internal/server/module_preload_test.go": [
+      "coral-go/pkg/frontend/static/**"
+    ],
+    "coral-go/internal/server/page_paths_test.go": [
+      "coral-go/pkg/frontend/static/routes.js"
+    ],
+    "coral-go/internal/server/page_secrets_test.go": [
+      "coral-go/pkg/frontend/templates/**"
+    ],
+    "coral-go/internal/server/routes/agent_docs_test.go": [
+      "coral-go/pkg/frontend/**"
+    ],
+    "coral-go/internal/server/routes/agent_ui_request_test.go": [
+      "coral-go/pkg/frontend/static/pending_messages.js"
+    ],
+    "coral-go/internal/server/routes/artifact_comment_send_comments_test.go": [
+      "coral-go/pkg/frontend/static/artifact_comment_send.js"
+    ],
+    "coral-go/internal/server/routes/first_team_greeting_test.go": [
+      "coral-go/pkg/frontend/static/first_team.js"
+    ],
+    "coral-go/internal/server/routes/hub_permission_gate_test.go": [
+      "coral-go/pkg/frontend/static/editions.js",
+      "coral-go/pkg/frontend/templates/includes/modals.html"
+    ],
+    "coral-go/internal/server/routes/settings_registry_test.go": [
+      "coral-go/pkg/frontend/static/**"
+    ],
+    "coral-go/internal/server/routes/welcome_dismiss_title_test.go": [
+      "coral-go/pkg/frontend/static/welcome_items.js"
+    ],
+    "coral-go/internal/server/static_assets_test.go": [
+      "coral-go/pkg/frontend/static/**",
+      "coral-go/pkg/frontend/templates/**"
+    ],
+    "coral-go/internal/server/static_version_test.go": [
+      "coral-go/pkg/frontend/static/**",
+      "coral-go/pkg/frontend/templates/**"
+    ],
+    "coral-go/internal/settings/settings_path_names_test.go": [
+      "coral-go/pkg/frontend/templates/includes/modals.html"
+    ],
+    "coral-go/internal/stripstatic/stripstatic_test.go": [
+      "coral-go/pkg/frontend/static/**",
+      "coral-go/pkg/frontend/templates/**"
+    ],
+    "coral-go/pkg/frontend/bundle_test.go": [
+      "coral-go/pkg/frontend/static/**",
+      "coral-go/pkg/frontend/templates/**"
+    ],
+    "coral-go/pkg/frontend/docs_images_test.go": [
+      "coral-go/pkg/frontend/static/**"
+    ],
+    "coral-go/pkg/frontend/files_follow_wiring_test.go": [
+      "coral-go/pkg/frontend/static/**"
+    ],
+    "coral-go/pkg/frontend/frontend_test.go": [
+      "coral-go/pkg/frontend/static/**",
+      "coral-go/pkg/frontend/templates/**"
+    ],
+    "coral-go/pkg/frontend/launch_where_ids_test.go": [
+      "coral-go/pkg/frontend/static/**",
+      "coral-go/pkg/frontend/templates/**"
+    ],
+    "coral-go/pkg/frontend/minify_test.go": [
+      "coral-go/pkg/frontend/static/**"
+    ],
+    "coral-go/pkg/frontend/prebuilt_test.go": [
+      "coral-go/pkg/frontend/templates/**"
+    ],
+    "coral-go/pkg/frontend/pwa_manifest_test.go": [
+      "coral-go/pkg/frontend/static/**",
+      "coral-go/pkg/frontend/templates/**"
+    ],
+    "coral-go/pkg/frontend/shell_duplicate_ids_test.go": [
+      "coral-go/pkg/frontend/templates/**"
+    ],
+    "coral-go/pkg/frontend/start_weight_test.go": [
+      "coral-go/pkg/frontend/static/**",
+      "coral-go/pkg/frontend/templates/**"
+    ],
+    "coral-go/pkg/frontend/startup_modules_test.go": [
+      "coral-go/pkg/frontend/static/**",
+      "coral-go/pkg/frontend/templates/**"
+    ],
+    "coral-go/pkg/frontend/static_budget_docs_test.go": [
+      "coral-go/pkg/frontend/static/**"
+    ],
+    "coral-go/pkg/frontend/static_budget_test.go": [
+      "coral-go/pkg/frontend/static/**",
+      "coral-go/pkg/frontend/templates/**"
+    ],
+    "coral-go/pkg/frontend/toggle_rows_test.go": [
+      "coral-go/pkg/frontend/templates/**"
+    ],
+    "coral-go/pkg/tunnel/shell_queries_census_test.go": [
+      "coral-go/pkg/frontend/static/**"
+    ]
+  }
+}

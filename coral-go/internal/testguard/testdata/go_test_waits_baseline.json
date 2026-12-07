@@ -1,0 +1,1308 @@
+{
+  "coral-go/cmd/coral-board/cli_polish_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/cmd/coral-board/heavy_remote_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/cmd/coral-board/heavy_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/cmd/coral-board/heavy_windows_test.go": {
+    "sleep": 1
+  },
+  "coral-go/cmd/coral-board/resource_test.go": {
+    "sleep": 2,
+    "elapsed": 1
+  },
+  "coral-go/cmd/coral-hook-agentic-state/post_event_test.go": {
+    "sleep": 1,
+    "elapsed": 1
+  },
+  "coral-go/cmd/coral-tray/child_tracking_test.go": {
+    "sleep": 2
+  },
+  "coral-go/cmd/coral-tray/foreground_steps_test.go": {
+    "sleep": 2,
+    "elapsed": 2
+  },
+  "coral-go/cmd/coral-tray/login_path_test.go": {
+    "sleep": 1
+  },
+  "coral-go/cmd/coral-tray/restart_test.go": {
+    "elapsed": 4
+  },
+  "coral-go/cmd/coral-tray/setup_code_test.go": {
+    "sleep": 2
+  },
+  "coral-go/cmd/coral-tray/supervise_test.go": {
+    "sleep": 6
+  },
+  "coral-go/cmd/coral-tray/telemetry_test.go": {
+    "sleep": 3
+  },
+  "coral-go/cmd/coral-tray/window_first_test.go": {
+    "sleep": 2
+  },
+  "coral-go/cmd/coral-update/status_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/cmd/coral/ask_terminal_unix_test.go": {
+    "sleep": 2
+  },
+  "coral-go/cmd/coral/cloud_connect_access_pty_unix_test.go": {
+    "sleep": 2
+  },
+  "coral-go/cmd/coral/cloud_startup_pty_unix_test.go": {
+    "sleep": 4
+  },
+  "coral-go/cmd/coral/cloud_startup_test.go": {
+    "sleep": 1,
+    "elapsed": 1
+  },
+  "coral-go/cmd/coral/logoutput_test.go": {
+    "sleep": 1,
+    "elapsed": 2
+  },
+  "coral-go/cmd/coral/machine_lookup_test.go": {
+    "sleep": 1
+  },
+  "coral-go/cmd/coral/stdin_nontty_test.go": {
+    "sleep": 2
+  },
+  "coral-go/cmd/mock-agent/busy_test.go": {
+    "sleep": 2
+  },
+  "coral-go/cmd/mock-agent/dialogs_test.go": {
+    "sleep": 3
+  },
+  "coral-go/cmd/mock-agent/info_call_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/cmd/mock-agent/transcript_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/agent/claude_history_test.go": {
+    "retry": 1
+  },
+  "coral-go/internal/agent/codex_trust_realcli_windows_test.go": {
+    "sleep": 3
+  },
+  "coral-go/internal/agent/share_probe_test.go": {
+    "elapsed": 3
+  },
+  "coral-go/internal/agent/start_stagger_test.go": {
+    "sleep": 1,
+    "elapsed": 3
+  },
+  "coral-go/internal/agentmodels/fetch_orphan_windows_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/agentmodels/fetch_unix_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/agentmodels/service_test.go": {
+    "sleep": 1,
+    "elapsed": 1
+  },
+  "coral-go/internal/agentmodels/service_windows_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/agentprio/agentprio_unix_test.go": {
+    "sleep": 2
+  },
+  "coral-go/internal/agentprio/ps_hang_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/agentsignin/agentsignin_test.go": {
+    "sleep": 3,
+    "elapsed": 1
+  },
+  "coral-go/internal/agentsignin/qa_signin_test.go": {
+    "elapsed": 2
+  },
+  "coral-go/internal/agentsignin/review5476_test.go": {
+    "sleep": 1,
+    "elapsed": 1
+  },
+  "coral-go/internal/auth/password_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/auth/peer_test.go": {
+    "sleep": 4
+  },
+  "coral-go/internal/background/board_health_actions_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/background/board_health_roster_test.go": {
+    "sleep": 2
+  },
+  "coral-go/internal/background/call_metrics_retention_test.go": {
+    "sleep": 2,
+    "elapsed": 2
+  },
+  "coral-go/internal/background/claude_signed_out_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/background/db_integrity_test.go": {
+    "retry": 2
+  },
+  "coral-go/internal/background/git_poller_status_once_unix_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/background/git_poller_writes_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/background/goals_pins_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/background/health_custom_checks_test.go": {
+    "sleep": 2
+  },
+  "coral-go/internal/background/health_limit_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/background/health_review_items_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/background/health_review_reopen_test.go": {
+    "sleep": 2
+  },
+  "coral-go/internal/background/indexer_first_pass_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/background/indexer_kick_test.go": {
+    "sleep": 3
+  },
+  "coral-go/internal/background/job_trust_prompt_test.go": {
+    "sleep": 2
+  },
+  "coral-go/internal/background/knowledge_followups_23801_test.go": {
+    "sleep": 2
+  },
+  "coral-go/internal/background/knowledge_nightly_23785_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/background/launcher_prompt_ctx_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/background/process_unix_test.go": {
+    "sleep": 1,
+    "elapsed": 2
+  },
+  "coral-go/internal/background/prune_batches_22013_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/background/prune_wal_22119_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/background/remote_agents_test.go": {
+    "sleep": 4,
+    "elapsed": 1
+  },
+  "coral-go/internal/background/remote_offline_grace_test.go": {
+    "sleep": 2,
+    "elapsed": 1
+  },
+  "coral-go/internal/background/remote_sessions_bytes_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/background/remote_status_sync_test.go": {
+    "sleep": 1,
+    "elapsed": 2
+  },
+  "coral-go/internal/background/remote_status_writes_test.go": {
+    "sleep": 2
+  },
+  "coral-go/internal/background/remote_wake_test.go": {
+    "sleep": 2
+  },
+  "coral-go/internal/background/runtime_test.go": {
+    "sleep": 8
+  },
+  "coral-go/internal/background/scheduler_exit_paths_test.go": {
+    "sleep": 2,
+    "elapsed": 2
+  },
+  "coral-go/internal/background/scheduler_rollback_windows_test.go": {
+    "sleep": 1,
+    "elapsed": 1
+  },
+  "coral-go/internal/background/scheduler_shutdown_worktree_unix_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/background/scheduler_turn_test.go": {
+    "sleep": 3,
+    "elapsed": 1
+  },
+  "coral-go/internal/background/summarizer_cut_test.go": {
+    "sleep": 1,
+    "elapsed": 1
+  },
+  "coral-go/internal/background/workflow_output_cap_unix_test.go": {
+    "elapsed": 2
+  },
+  "coral-go/internal/background/workflow_procgroup_unix_test.go": {
+    "elapsed": 2
+  },
+  "coral-go/internal/background/workflow_procgroup_windows_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/background/workflow_runfolder_unix_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/background/workflow_runner_test.go": {
+    "sleep": 7
+  },
+  "coral-go/internal/board/artifact_saved_at_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/board/asks_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/board/board_row_delete_race_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/board/efficiency_scale_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/board/like_fuzz_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/board/message_fts_test.go": {
+    "sleep": 3
+  },
+  "coral-go/internal/board/message_query_sql_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/board/operator_touch_test.go": {
+    "sleep": 3
+  },
+  "coral-go/internal/board/store_wal_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/board/thread_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/board/waits_kept_test.go": {
+    "sleep": 2
+  },
+  "coral-go/internal/board/waits_read_only_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/board/waits_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/board/waits_timeout_qa_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/cloud/link_enroll_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/cloud/local_mode_test.go": {
+    "sleep": 8
+  },
+  "coral-go/internal/cloud/manager_links_test.go": {
+    "sleep": 3
+  },
+  "coral-go/internal/cloud/manager_test.go": {
+    "sleep": 10
+  },
+  "coral-go/internal/cloud/pairing_manager_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/executil/kill_root_race_windows_test.go": {
+    "elapsed": 2
+  },
+  "coral-go/internal/executil/timeout_unix_test.go": {
+    "elapsed": 2
+  },
+  "coral-go/internal/executil/tree_windows_test.go": {
+    "sleep": 8,
+    "elapsed": 1
+  },
+  "coral-go/internal/fsreplace/fsreplace_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/healthcheck/healthcheck_test.go": {
+    "sleep": 1,
+    "elapsed": 3
+  },
+  "coral-go/internal/heavy/client_start_unix_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/heavy/group_unix_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/heavy/serve_test.go": {
+    "sleep": 1,
+    "elapsed": 3
+  },
+  "coral-go/internal/hooks/timeouts_test.go": {
+    "elapsed": 3
+  },
+  "coral-go/internal/inputlog/inputlog_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/jsonl/codex_scale_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/jsonl/cold_limit_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/jsonl/concurrent_reader_test.go": {
+    "sleep": 1,
+    "elapsed": 1
+  },
+  "coral-go/internal/jsonl/fuzz_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/jsonl/transcript_checkpoint_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/jsonl/verification_1594_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/landedcommits/landedcommits_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/loginlink/start_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/loginpath/loginpath_unix_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/machinehealth/machinehealth_test.go": {
+    "sleep": 2
+  },
+  "coral-go/internal/machinehealth/proc_fake_linux_test.go": {
+    "retry": 1
+  },
+  "coral-go/internal/machinelaunch/launch_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/machinelaunch/sweep_test.go": {
+    "elapsed": 2
+  },
+  "coral-go/internal/opencode/lastmsg_store_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/opencode/manager_reader_test.go": {
+    "sleep": 2
+  },
+  "coral-go/internal/opencode/manager_test.go": {
+    "sleep": 2,
+    "elapsed": 1
+  },
+  "coral-go/internal/opencode/procident_windows_test.go": {
+    "sleep": 2,
+    "elapsed": 1
+  },
+  "coral-go/internal/opencode/server_test.go": {
+    "sleep": 3
+  },
+  "coral-go/internal/opencode/stop_done_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/peercred/peercred_libproc_darwin_test.go": {
+    "sleep": 2,
+    "elapsed": 1
+  },
+  "coral-go/internal/proctree/proctree_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/ptymanager/agent_env_windows_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/ptymanager/agent_notice_core_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/ptymanager/auto_record_pty_unix_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/ptymanager/automated_input_test.go": {
+    "sleep": 3
+  },
+  "coral-go/internal/ptymanager/console_probe_windows_test.go": {
+    "elapsed": 4
+  },
+  "coral-go/internal/ptymanager/descendant_sampler_unix_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/ptymanager/enter_raw_unix_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/ptymanager/env_windows_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/ptymanager/guardian_survivors_unix_test.go": {
+    "sleep": 5
+  },
+  "coral-go/internal/ptymanager/guardian_unix_test.go": {
+    "sleep": 17,
+    "elapsed": 1
+  },
+  "coral-go/internal/ptymanager/kill_tree_detached_unix_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/ptymanager/kill_tree_unix_test.go": {
+    "sleep": 5
+  },
+  "coral-go/internal/ptymanager/kill_within_test.go": {
+    "sleep": 4,
+    "elapsed": 4
+  },
+  "coral-go/internal/ptymanager/lag_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/ptymanager/manager_test.go": {
+    "sleep": 4
+  },
+  "coral-go/internal/ptymanager/notice_pause_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/ptymanager/notice_pty_unix_test.go": {
+    "sleep": 3
+  },
+  "coral-go/internal/ptymanager/notice_target_test.go": {
+    "elapsed": 2
+  },
+  "coral-go/internal/ptymanager/panic_survival_test.go": {
+    "sleep": 2
+  },
+  "coral-go/internal/ptymanager/person_send_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/ptymanager/poll_test.go": {
+    "sleep": 2
+  },
+  "coral-go/internal/ptymanager/proc_tree_zombie_unix_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/ptymanager/prompt_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/ptymanager/screen_fuzz_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/ptymanager/session_handle_windows_test.go": {
+    "sleep": 4
+  },
+  "coral-go/internal/ptymanager/session_terminal_test.go": {
+    "sleep": 7
+  },
+  "coral-go/internal/ptymanager/session_terminal_tmux_test.go": {
+    "sleep": 3
+  },
+  "coral-go/internal/ptymanager/session_test.go": {
+    "sleep": 4,
+    "elapsed": 1
+  },
+  "coral-go/internal/ptymanager/shell_idle_windows_test.go": {
+    "sleep": 5
+  },
+  "coral-go/internal/ptymanager/silent_running_unix_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/ptymanager/start_pending_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/ptymanager/stop_sequence_test.go": {
+    "sleep": 1,
+    "elapsed": 2
+  },
+  "coral-go/internal/ptymanager/stop_windows_test.go": {
+    "sleep": 3,
+    "elapsed": 1
+  },
+  "coral-go/internal/ptymanager/team_spacer_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/ptymanager/terminate_recycled_pid_unix_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/ptymanager/text_read_retry_test.go": {
+    "elapsed": 2
+  },
+  "coral-go/internal/ptymanager/text_refused_windows_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/ptymanager/tmux_backend_test.go": {
+    "sleep": 3
+  },
+  "coral-go/internal/ptymanager/tmux_lag_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/ptymanager/tmux_signals_unix_test.go": {
+    "sleep": 2
+  },
+  "coral-go/internal/ptymanager/tmux_tree_kill_unix_test.go": {
+    "elapsed": 2
+  },
+  "coral-go/internal/ptymanager/unknown_shell_settle_test.go": {
+    "elapsed": 4
+  },
+  "coral-go/internal/resources/history_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/resources/stats_test.go": {
+    "sleep": 1,
+    "elapsed": 1
+  },
+  "coral-go/internal/safefs/safefs_windows_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/safego/safego_test.go": {
+    "sleep": 3
+  },
+  "coral-go/internal/secfile/writers_windows_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/secrets/cpu_time_unix_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/secrets/keyword_more_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/secrets/keyword_rules_fuzz_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/secrets/linear_timing_test.go": {
+    "sleep": 2,
+    "retry": 2
+  },
+  "coral-go/internal/server/bundle_family_test.go": {
+    "sleep": 3,
+    "elapsed": 2
+  },
+  "coral-go/internal/server/goal_events_qa_test.go": {
+    "sleep": 3,
+    "retry": 1
+  },
+  "coral-go/internal/server/hub_e2e_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/hub_key_status_e2e_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/hub_scale_test.go": {
+    "sleep": 6
+  },
+  "coral-go/internal/server/member_grant_guard_test.go": {
+    "sleep": 4
+  },
+  "coral-go/internal/server/pair_census_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/restart_board_seat_e2e_test.go": {
+    "sleep": 2
+  },
+  "coral-go/internal/server/routes/agent_exit_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/server/routes/agent_exit_watch_test.go": {
+    "sleep": 2
+  },
+  "coral-go/internal/server/routes/agent_history_excerpt_redact_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/server/routes/agent_lock_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/agy_prompt_watch_test.go": {
+    "sleep": 3,
+    "elapsed": 1
+  },
+  "coral-go/internal/server/routes/approval_feed_refresh_test.go": {
+    "elapsed": 3
+  },
+  "coral-go/internal/server/routes/artifact_comment_send_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/artifact_docid_stop_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/auto_accept_inline_fuzz_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/server/routes/auto_accept_launch_round3_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/server/routes/auto_accept_qa_complexity_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/server/routes/auto_accept_qa_wrapper_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/server/routes/auto_attach_windows_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/server/routes/auto_recommend_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/server/routes/auto_review_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/auto_sleep_wake_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/auto_wake_pty_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/auto_wake_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/auto_wake_unpause_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/automated_input_gate_test.go": {
+    "sleep": 4
+  },
+  "coral-go/internal/server/routes/automation_post_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/board_answer_wakes_asker_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/board_broadcast_sleeper_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/board_status_load_test.go": {
+    "sleep": 1,
+    "elapsed": 1
+  },
+  "coral-go/internal/server/routes/board_test.go": {
+    "sleep": 2
+  },
+  "coral-go/internal/server/routes/board_wait_ends_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/changes_diff_filter_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/server/routes/chat_needs_input_test.go": {
+    "sleep": 2
+  },
+  "coral-go/internal/server/routes/check_token_gate_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/claude_signed_out_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/server/routes/codex_denial_state_test.go": {
+    "sleep": 2
+  },
+  "coral-go/internal/server/routes/codex_first_start_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/server/routes/cross_team_scan_queue_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/dialog_timeout_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/file_paths_windows_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/server/routes/files_refresh_big_test.go": {
+    "sleep": 2,
+    "elapsed": 1
+  },
+  "coral-go/internal/server/routes/files_refresh_flight_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/files_refresh_probe_13079_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/gate_menu_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/hermes_first_message_test.go": {
+    "sleep": 9
+  },
+  "coral-go/internal/server/routes/hub_limits_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/hub_provision_datahome_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/hub_provision_manage_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/hub_provision_start_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/hub_provision_test.go": {
+    "sleep": 4
+  },
+  "coral-go/internal/server/routes/human_send_cancel_test.go": {
+    "sleep": 2
+  },
+  "coral-go/internal/server/routes/human_send_hold_screen_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/human_send_hold_test.go": {
+    "sleep": 4
+  },
+  "coral-go/internal/server/routes/human_send_test.go": {
+    "sleep": 6,
+    "elapsed": 6
+  },
+  "coral-go/internal/server/routes/human_send_transcript_cost_test.go": {
+    "elapsed": 2
+  },
+  "coral-go/internal/server/routes/last_message_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/launch_analytics_test.go": {
+    "sleep": 2
+  },
+  "coral-go/internal/server/routes/launch_cli_missing_test.go": {
+    "sleep": 2
+  },
+  "coral-go/internal/server/routes/launch_signin_probe_once_test.go": {
+    "sleep": 2
+  },
+  "coral-go/internal/server/routes/live_list_load_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/live_list_reads_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/markdown_open_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/server/routes/model_switch_ask_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/model_switch_replaced_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/model_switch_slow_land_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/model_switch_test.go": {
+    "sleep": 9,
+    "elapsed": 1
+  },
+  "coral-go/internal/server/routes/needs_you_goal_done_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/needs_you_hub_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/server/routes/needs_you_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/notice_retry_test.go": {
+    "elapsed": 2
+  },
+  "coral-go/internal/server/routes/operator_wait_supersede_test.go": {
+    "sleep": 4
+  },
+  "coral-go/internal/server/routes/pattern_kill_guard_test.go": {
+    "elapsed": 3
+  },
+  "coral-go/internal/server/routes/perf_budget_test.go": {
+    "sleep": 1,
+    "elapsed": 1
+  },
+  "coral-go/internal/server/routes/perf_walk_test.go": {
+    "sleep": 1,
+    "elapsed": 1
+  },
+  "coral-go/internal/server/routes/prerequisite_analytics_test.go": {
+    "sleep": 8,
+    "elapsed": 1
+  },
+  "coral-go/internal/server/routes/prompt_answer_lock_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/server/routes/qa_worktrees_repo_stall_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/server/routes/relaunch_keeps_place_test.go": {
+    "sleep": 2
+  },
+  "coral-go/internal/server/routes/relaunch_real_test.go": {
+    "sleep": 6,
+    "elapsed": 2
+  },
+  "coral-go/internal/server/routes/reminder_cancellation_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/remote_servers_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/remote_status_sync_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/server/routes/remove_wait_test.go": {
+    "sleep": 3
+  },
+  "coral-go/internal/server/routes/resources_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/restart_board_test.go": {
+    "retry": 1
+  },
+  "coral-go/internal/server/routes/restart_live_pty_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/resume_oracle_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/review_reopen_wait_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/saved_message_test.go": {
+    "elapsed": 2
+  },
+  "coral-go/internal/server/routes/schedule_init_repo_followups_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/server/routes/screen_snaps_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/session_fields_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/session_list_perf_test.go": {
+    "sleep": 2
+  },
+  "coral-go/internal/server/routes/sessions_attach_isolated_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/settings_notice_more_test.go": {
+    "sleep": 2
+  },
+  "coral-go/internal/server/routes/sleep_tree_unix_test.go": {
+    "sleep": 2
+  },
+  "coral-go/internal/server/routes/slow_request_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/spend_cache_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/switch_caches_test.go": {
+    "sleep": 2
+  },
+  "coral-go/internal/server/routes/system_bounds_test.go": {
+    "sleep": 2
+  },
+  "coral-go/internal/server/routes/system_update_channel_test.go": {
+    "sleep": 2,
+    "elapsed": 1
+  },
+  "coral-go/internal/server/routes/task_claim_notification_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/task_complete_latency_test.go": {
+    "sleep": 1,
+    "elapsed": 1
+  },
+  "coral-go/internal/server/routes/task_readiness_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/team_artifact_send_review_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/team_artifacts_all_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/team_artifacts_cache_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/team_artifacts_query_perf_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/team_availability_conditional_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/templates_bounds_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/tmux_run_tag_helpers_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/tmux_run_tag_test.go": {
+    "sleep": 3
+  },
+  "coral-go/internal/server/routes/turn_end_handoff_test.go": {
+    "sleep": 5
+  },
+  "coral-go/internal/server/routes/update_check_offline_test.go": {
+    "elapsed": 2
+  },
+  "coral-go/internal/server/routes/verification_1670_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/waits_signal_test.go": {
+    "sleep": 1,
+    "elapsed": 1
+  },
+  "coral-go/internal/server/routes/waits_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/wake_concurrent_test.go": {
+    "sleep": 2
+  },
+  "coral-go/internal/server/routes/wake_resume_gone_test.go": {
+    "sleep": 3
+  },
+  "coral-go/internal/server/routes/wake_token_check_test.go": {
+    "sleep": 2
+  },
+  "coral-go/internal/server/routes/websocket_shutdown_test.go": {
+    "sleep": 1,
+    "elapsed": 3
+  },
+  "coral-go/internal/server/routes/websocket_terminal_gone_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/websocket_terminal_test.go": {
+    "sleep": 6
+  },
+  "coral-go/internal/server/routes/websocket_test.go": {
+    "sleep": 1,
+    "elapsed": 2
+  },
+  "coral-go/internal/server/routes/worktrees_test.go": {
+    "sleep": 3,
+    "elapsed": 2
+  },
+  "coral-go/internal/server/routes/write_deadline_rolling_test.go": {
+    "sleep": 1,
+    "elapsed": 1
+  },
+  "coral-go/internal/server/routes/write_deadline_test.go": {
+    "sleep": 2
+  },
+  "coral-go/internal/server/routes/ws_agent_age_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/ws_artifacts_kick_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/server/routes/ws_inbox_rev_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/server/routes/ws_kick_test.go": {
+    "sleep": 2,
+    "elapsed": 2
+  },
+  "coral-go/internal/server/routes/ws_remote_latency_test.go": {
+    "sleep": 3
+  },
+  "coral-go/internal/server/routes/ws_shared_list_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/ws_slow_client_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/ws_terminal_oracle_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/ws_tick_align_test.go": {
+    "sleep": 4
+  },
+  "coral-go/internal/server/token_cache_measure_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/serverproof/proof_test.go": {
+    "sleep": 2,
+    "elapsed": 1
+  },
+  "coral-go/internal/shellkill/shellkill_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/sshprov/daemon_shell_unix_test.go": {
+    "sleep": 4
+  },
+  "coral-go/internal/sshprov/datadir_unix_test.go": {
+    "sleep": 2
+  },
+  "coral-go/internal/sshprov/docker_epoch_test.go": {
+    "sleep": 4
+  },
+  "coral-go/internal/sshprov/port_unix_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/sshprov/running_home_unix_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/sshprov/standin_test.go": {
+    "sleep": 2
+  },
+  "coral-go/internal/sshprov/start_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/sshprov/start_unix_test.go": {
+    "sleep": 2
+  },
+  "coral-go/internal/sshprov/stop_match_unix_test.go": {
+    "sleep": 2
+  },
+  "coral-go/internal/sshprov/stop_stale_pid_unix_test.go": {
+    "sleep": 5
+  },
+  "coral-go/internal/sshprov/stream_test.go": {
+    "sleep": 10,
+    "elapsed": 1
+  },
+  "coral-go/internal/stallwatch/stallwatch_test.go": {
+    "sleep": 2
+  },
+  "coral-go/internal/startup/boot_no_cli_unix_test.go": {
+    "sleep": 2
+  },
+  "coral-go/internal/startup/cloud_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/startup/eula_funnel_test.go": {
+    "sleep": 2
+  },
+  "coral-go/internal/startup/hub_terms_enroll_dev_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/startup/hub_terms_gate_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/startup/listen_tcp_agent_windows_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/startup/listen_test.go": {
+    "retry": 3
+  },
+  "coral-go/internal/startup/pprof_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/startup/shutdown_waits_for_runs_test.go": {
+    "sleep": 2
+  },
+  "coral-go/internal/startup/slow_open_test.go": {
+    "sleep": 2
+  },
+  "coral-go/internal/startup/telemetry_sink_e2e_test.go": {
+    "sleep": 3,
+    "elapsed": 4,
+    "retry": 1
+  },
+  "coral-go/internal/store/call_metrics_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/store/connection_wal_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/store/git_changed_files_perf_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/store/open_steps_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/store/session_facts_cache_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/store/session_order_test.go": {
+    "sleep": 2
+  },
+  "coral-go/internal/store/sessions_search_agent_name_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/store/stopped_at_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/store/token_usage_day_agg_test.go": {
+    "elapsed": 2
+  },
+  "coral-go/internal/store/token_usage_reader_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/testguard/harness_shell_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/testmem/testmem_test.go": {
+    "sleep": 4
+  },
+  "coral-go/internal/testtemp/testtemp_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/tmux/agent_priority_test.go": {
+    "sleep": 2
+  },
+  "coral-go/internal/tmux/agentproc_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/tmux/bundled_payload_test.go": {
+    "sleep": 2
+  },
+  "coral-go/internal/tmux/bundled_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/tmux/client_integration_test.go": {
+    "sleep": 16
+  },
+  "coral-go/internal/tmux/foreground_hang_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/tmux/foreground_test.go": {
+    "sleep": 3
+  },
+  "coral-go/internal/tmux/pane_state_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/tmux/prompt_test.go": {
+    "sleep": 6
+  },
+  "coral-go/internal/tmux/terminal_gone_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/tracking/delivery_test.go": {
+    "sleep": 2
+  },
+  "coral-go/internal/tracking/stall_test.go": {
+    "sleep": 3
+  },
+  "coral-go/internal/updatecheck/cache_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/updatecheck/channel_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/updater/apply/linux_restart_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/updater/apply/linux_test.go": {
+    "sleep": 2
+  },
+  "coral-go/internal/updater/apply/mac_test.go": {
+    "sleep": 8
+  },
+  "coral-go/internal/updater/stage/hardening_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/updater/stage/lock_retry_test.go": {
+    "sleep": 1,
+    "elapsed": 1
+  },
+  "coral-go/internal/updater/stage/stage_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/vtscreen/vtscreen_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/internal/winjob/winjob_windows_test.go": {
+    "sleep": 7
+  },
+  "coral-go/pkg/hubproxy/handler_timeout_test.go": {
+    "elapsed": 3
+  },
+  "coral-go/pkg/hubproxy/idle_stream_test.go": {
+    "sleep": 1
+  },
+  "coral-go/pkg/hubproxy/owner_generation_test.go": {
+    "sleep": 1
+  },
+  "coral-go/pkg/hubproxy/proxy_test.go": {
+    "sleep": 1
+  },
+  "coral-go/pkg/hubproxy/ws_busy_chrome_test.go": {
+    "sleep": 3
+  },
+  "coral-go/pkg/redact/betterleaks/betterleaks_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/pkg/redact/betterleaks/cpu_unix_test.go": {
+    "sleep": 1,
+    "elapsed": 1
+  },
+  "coral-go/pkg/redact/betterleaks/fuzz_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/pkg/redact/bounds_fuzz_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/pkg/redact/long_quoted_backslash_run_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/pkg/redact/redact_fuzz_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/pkg/redact/scanner_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/pkg/tunnel/bulk_pacer_test.go": {
+    "sleep": 6,
+    "elapsed": 4
+  },
+  "coral-go/pkg/tunnel/close_now_test.go": {
+    "sleep": 1,
+    "elapsed": 4
+  },
+  "coral-go/pkg/tunnel/connect_drop_soak_test.go": {
+    "sleep": 1
+  },
+  "coral-go/pkg/tunnel/control_test.go": {
+    "sleep": 2
+  },
+  "coral-go/pkg/tunnel/helpers_test.go": {
+    "sleep": 1
+  },
+  "coral-go/pkg/tunnel/limit_idle_test.go": {
+    "sleep": 3
+  },
+  "coral-go/pkg/tunnel/limit_test.go": {
+    "sleep": 2,
+    "elapsed": 4
+  },
+  "coral-go/pkg/tunnel/limit_user_test.go": {
+    "elapsed": 1
+  },
+  "coral-go/pkg/tunnel/loopback_dial_test.go": {
+    "sleep": 1,
+    "elapsed": 1
+  },
+  "coral-go/pkg/tunnel/openstreams_test.go": {
+    "sleep": 1
+  },
+  "coral-go/pkg/tunnel/push_latency_test.go": {
+    "sleep": 5,
+    "elapsed": 2
+  },
+  "coral-go/pkg/tunnel/redact_json_test.go": {
+    "sleep": 1
+  },
+  "coral-go/pkg/tunnel/relay_artifact_oracle_test.go": {
+    "sleep": 4
+  },
+  "coral-go/pkg/tunnel/relay_artifact_test.go": {
+    "sleep": 2,
+    "elapsed": 4
+  },
+  "coral-go/pkg/tunnel/relay_test.go": {
+    "sleep": 1,
+    "elapsed": 1
+  },
+  "coral-go/pkg/tunnel/routes_test.go": {
+    "sleep": 1
+  },
+  "coral-go/pkg/tunnel/tunnel_test.go": {
+    "sleep": 1,
+    "elapsed": 1,
+    "retry": 1
+  },
+  "coral-go/pkg/tunnel/uplink_test.go": {
+    "sleep": 11,
+    "elapsed": 5
+  },
+  "coral-go/pkg/tunnel/viewer_ceiling_test.go": {
+    "sleep": 2
+  },
+  "coral-go/pkg/tunnel/wsredact_echo_test.go": {
+    "sleep": 1
+  },
+  "coral-go/pkg/tunnel/wsredact_test.go": {
+    "elapsed": 1
+  }
+}
