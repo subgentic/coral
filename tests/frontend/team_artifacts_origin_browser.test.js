@@ -33,7 +33,7 @@ const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
     const sheetOf = async name => {
         await ev(`(${rowOf(name)}).querySelector('.artifact-details').click(); true`);
         await until(`!document.getElementById('agentic-detail-pane').hidden && document.querySelector('#agentic-detail-pane .detail-title').textContent === ${JSON.stringify(name)}`);
-        return ev(`(() => { const a = document.getElementById('agentic-detail-pane'); return { facts: [...a.querySelectorAll('.detail-facts > *')].map(c => c.tagName + ':' + c.textContent), actions: [...a.querySelectorAll('.detail-foot .btn')].map(b => b.textContent) }; })()`);
+        return ev(`(() => { const a = document.getElementById('agentic-detail-pane'); return { facts: [...a.querySelectorAll('.detail-facts > *')].map(c => c.tagName + ':' + c.textContent), actions: [...a.querySelectorAll('.detail-foot .btn')].map(b => b.getAttribute('aria-label') || b.textContent.trim()) }; })()`); // actions by accessible name: Share is an icon named by its aria-label (#24857)
     };
     try {
         await Page.enable();
