@@ -143,7 +143,7 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
         const fold = open => { folds.set(key, open); card.classList.toggle('is-collapsed', !open); card.querySelector('.goal-decision-head')?.setAttribute('aria-expanded', String(open)); if (open) load(false); }; // the library flips the group and the button in place (setFold): no redraw
         const teamModel = { text: safe(teamOf(g)), run: () => openTeam(g) };
         const asksOf = () => [...(st.answered || []), ...questions(g).filter(a => !(st.answered || []).some(b => b.id === a.id && b.board === a.board))];
-        const subject = a => ({ team, stateOf: decisionState, openFile: (x, opener, files) => openFile(g, x, opener, files), openQuestion, dismissQuestion, fileContext: x => decisionFiles(st.items, x, team), ...a });
+        const subject = a => ({ team, compact: !teamPage, stateOf: decisionState, openFile: (x, opener, files) => openFile(g, x, opener, files), openQuestion, dismissQuestion, fileContext: x => decisionFiles(st.items, x, team), ...a });
         function paint() {
             const expanded = folds.get(key), stateLabel = safe(stateWord({ ...g, blockedOn: g.blockedOn || g.blocked_on })), asks = asksOf(), c = counts(st.items);
             const pending = asks.filter(a => !a.answered).length, waits = [pending ? `${pending} ${pending === 1 ? 'question' : 'questions'}` : '', ''].filter(Boolean).join(' · ');
