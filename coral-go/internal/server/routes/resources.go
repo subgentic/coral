@@ -17,7 +17,6 @@ import (
 	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/cloud"
 	"github.com/subgentic/coral/internal/resources"
-	"github.com/subgentic/coral/internal/store"
 	"github.com/subgentic/coral/pkg/resourcequeue"
 )
 
@@ -445,21 +444,11 @@ func (h *ResourcesHandler) Renew(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"entry": viewEntry(e, 0)})
 }
 
-// localOperatorDashboard reports whether r is the person at this computer in their own dashboard, not signed in (task #24849, the Orchestrator's MUST 3): the person here is the
-// Operator, as Coral's other Operator-only writes at this computer take them (the Cloud settings' allowDashboard, the relaxed file bounds). It is localDashboard's evidence (a loopback
-// peer, a localhost Host, a same-origin browser fetch, no tunnel stamp, no Bearer) with no agent: never an agent's session token, verified or only sent, and never the Hub's tunnel.
-func localOperatorDashboard(r *http.Request) bool {
-	if callerActor(r).Kind == ActorToken || agentCaller(r) || r.Header.Get(store.SessionTokenHeader) != "" || cloud.Tunneled(r) {
-		return false
-	}
-	return localDashboard(r)
-}
-
 // manager is who may define, remove and reorder: the Operator, or an agent whose own session is a registered Orchestrator by its launch record (can_peek), looked up by the verified session. Never by the name
 // or job title an agent gave when it joined: that is caller-supplied (Security, #13613).
 func (h *ResourcesHandler) manager(w http.ResponseWriter, r *http.Request) bool {
 	actor := callerActor(r)
-	if actor.IsOperator() || localOperatorDashboard(r) {
+	if actor.IsOperator() {
 		return true
 	}
 	if actor.Kind == ActorToken && actor.Session != "" && h.Board != nil {

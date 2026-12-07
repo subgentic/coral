@@ -14,7 +14,6 @@ import (
 
 	"github.com/subgentic/coral/internal/store"
 	"github.com/subgentic/coral/internal/store/storetest"
-	"github.com/subgentic/coral/pkg/tunnel"
 )
 
 // Queues slice 8 (task #24849): a queue made from a template or a file, in the shared shape, through each type's own route.
@@ -42,21 +41,7 @@ func (g *applyRig) put(as, path string, body any) (int, map[string]any) {
 	var buf bytes.Buffer
 	require.NoError(g.t, json.NewEncoder(&buf).Encode(body))
 	req := httptest.NewRequest("PUT", path, &buf)
-	if strings.HasPrefix(as, "dashboard") || as == "local-curl" { // the person's own browser at this computer: a loopback peer, a localhost Host; the dashboard's fetch says it is same-origin
-		req.Host, req.RemoteAddr = "127.0.0.1:8420", "127.0.0.1:50000"
-		if as != "local-curl" {
-			req.Header.Set("Sec-Fetch-Site", "same-origin")
-		}
-	}
 	switch {
-	case as == "dashboard+token:Dev A":
-		req = withActor(req, Actor{Kind: ActorToken, Name: "Dev A", Session: "Dev A"})
-	case as == "dashboard+tunnel":
-		req.Header.Set(tunnel.ViaHeader, "1")
-	case as == "dashboard+bearer":
-		req.Header.Set("Authorization", "Bearer k")
-	case as == "dashboard+cross-site":
-		req.Header.Set("Sec-Fetch-Site", "cross-site")
 	case as == "operator":
 		req = withActor(req, Actor{Kind: ActorOperator, Name: "Operator"})
 	case strings.HasPrefix(as, "token:"):
@@ -229,37 +214,4 @@ func templateDocNamed(t *testing.T, id, name string) map[string]any {
 	m := templateDoc(t, id)
 	m["name"] = name
 	return m
-}
-
-// Task #24849 (the Orchestrator's MUST 3): the person at this computer is the Operator. Their dashboard, not signed in, makes a queue of either kind from New queue, as Coral's other
-// Operator-only writes at this computer accept it (localDashboard: a loopback peer, a localhost Host, a same-origin browser fetch, no tunnel stamp, no Bearer). An agent's token, the Hub's
-// tunnel, a Bearer holder, a cross-site page and a local script with no browser evidence are still refused by the route's own rule.
-func TestQueuesTheLocalDashboardIsTheOperatorForBothKinds(t *testing.T) {
-	g := newApplyRig(t)
-	g.subscribe("alpha", "Dev A", "Developer", false)
-	doc := templateDoc(t, "test-servers")
-	for _, as := range []string{"local-curl", "dashboard+token:Dev A", "dashboard+tunnel", "dashboard+bearer", "dashboard+cross-site"} {
-		code, out := g.put(as, "/api/queues/test-servers", doc)
-		assert.Equal(t, 403, code, "%s: %v", as, out)
-		assert.Contains(t, []any{"manager_only", "owner_only"}, out["code"], as) // the Hub's tunnel is refused before the queue's own rule
-	}
-	code, _ := g.do("operator", "GET", "/api/resources/test-servers", nil)
-	require.Equal(t, 404, code, "nothing was made")
-
-	code, out := g.put("dashboard", "/api/queues/test-servers", doc)
-	require.Equal(t, 200, code, out)
-	assert.Equal(t, []any{"created"}, out["changes"])
-	code, _ = g.do("operator", "GET", "/api/resources/test-servers", nil)
-	assert.Equal(t, 200, code, "the resource exists")
-
-	dep := templateDoc(t, "merges")
-	dep["name"], dep["repo"] = "Shop web", g.defs.repoOf("alpha")
-	code, out = g.put("dashboard+token:Dev A", "/api/queues/Shop%20web", dep)
-	assert.Equal(t, 403, code, out)
-	code, out = g.put("dashboard", "/api/queues/Shop%20web", dep)
-	require.Equal(t, 200, code, out)
-	qs, err := g.bs.ListMergeQueues(t.Context())
-	require.NoError(t, err)
-	require.Len(t, qs, 1)
-	assert.Equal(t, "Operator", qs[0].CreatedBy, "the dashboard makes it as the Operator")
 }

@@ -24,7 +24,7 @@ import (
 // Queues, slice 8 (task #24849, spec sections 5 and 8): make a queue from a template or a file, in the shared shape. The definition document is turned into the calls of the type's own store, through
 // the type's own route, so who may and what is valid stay exactly what they are for coral-board resource and coral-board merges. Nothing here stores anything itself.
 //
-//	GET /api/queues/templates            the starter templates (the New queue picker lists the same ones)
+//	GET /api/queues/templates            the starter templates (coral-board queues templates lists them)
 //	PUT /api/queues/{name}[?check=1]     create or change a queue from its definition document; check=1 says what the document means and changes nothing (any agent may check)
 //
 // A field this Coral does not know is refused by its name, and so is one a later slice brings: a queue is never made from a document Coral half understood.
