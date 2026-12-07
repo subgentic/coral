@@ -2,6 +2,7 @@ package routes
 
 import (
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
@@ -33,9 +34,27 @@ func (h *IntakeHandler) refuseRead(w http.ResponseWriter, r *http.Request) bool 
 	return false
 }
 
-// List answers GET /api/intakes: {asks: [...], running: n}, newest first.
+// List answers GET /api/intakes: {asks: [...], running: n}, newest first. With ?board=<team>&goal=<n> it is the one ask that started that goal (none, or one row): the goal page's "From the ask" line.
 func (h *IntakeHandler) List(w http.ResponseWriter, r *http.Request) {
 	if h.refuseRead(w, r) {
+		return
+	}
+	if q := r.URL.Query(); q.Get("board") != "" || q.Get("goal") != "" {
+		goal, err := strconv.ParseInt(q.Get("goal"), 10, 64)
+		if err != nil || goal <= 0 || q.Get("board") == "" {
+			intakeRefuse(w, http.StatusBadRequest, "invalid_query", "board and goal go together: ?board=<team>&goal=<number>")
+			return
+		}
+		a, err := h.bs.AskForGoal(r.Context(), q.Get("board"), goal)
+		if err != nil {
+			intakeRefuse(w, http.StatusInternalServerError, "store_failed", "the asks could not be read")
+			return
+		}
+		out := []AskRow{}
+		if a != nil {
+			out = append(out, AskRow{AskSummary: *a, Team: h.teamName(a.BoardID)})
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "asks": out})
 		return
 	}
 	rows, err := h.bs.AskSummaries(r.Context(), askListMax)
@@ -89,6 +108,7 @@ func (h *IntakeHandler) Get(w http.ResponseWriter, r *http.Request) {
 		for _, pb := range pbs {
 			if pb.Name == d.Playbook {
 				now = "same"
+				resp["team_template"] = pb.Team.Template // what the team was made from ("coding-team" is the one slice 1 starts)
 				if pb.Hash != d.PlaybookHash {
 					now = "changed"
 				}

@@ -9,10 +9,10 @@ const views = new Set(), models = new WeakMap();
 // Temporary until Normal is reviewed for these screens (#24558). Remove this
 // list to return them to the saved Row size; the preference itself never changes.
 const compactScreens = new Set(['skills', 'queue', 'automations']);
-const normal = () => isPhoneLayout() || (!compactScreens.has(document.body.dataset.navTab) && document.documentElement.dataset.rowSize !== 'compact');
+const normal = m => isPhoneLayout() || ((m.reviewed || !compactScreens.has(document.body.dataset.navTab)) && document.documentElement.dataset.rowSize !== 'compact'); // m.reviewed: a list whose Normal row is approved (Automations > Asks, task #24794) keeps the saved Row size on a screen of the list above
 function sync(box) {
     const m = models.get(box); if (!m) return;
-    const on = normal(); if (m.normal === on) return; m.normal = on;
+    const on = normal(m); if (m.normal === on) return; m.normal = on;
     box.classList.toggle(m.numeric ? 'dt-number-normal' : 'dt-mode-normal', on);
     m.layout();
 }
@@ -29,7 +29,7 @@ export function mount(box, { columns, kind, layout }) {
     // Agent dock tasks already own a one-line renderer; these modes are for list pages.
     // Its caller marks the rows synchronously before this lazy mount runs.
     if (box.querySelector('[data-on-click="task-open"],[data-on-click="task-subagent-open"]')) return { draw() {} };
-    models.set(box, { layout, numeric: kind === 'numeric' }); views.add(new WeakRef(box));
+    models.set(box, { layout, numeric: kind === 'numeric', reviewed: !!(kind && kind.normalReviewed) }); views.add(new WeakRef(box));
     if (kind === 'numeric') { box.classList.add('dt-number-modes'); sync(box); return { draw: () => sync(box) }; }
     box.classList.add('dt-row-modes');
     const primary = columns.find(c => c.primary) || columns.find(c => c.width === 'grow') || columns[0];

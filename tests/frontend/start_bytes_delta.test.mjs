@@ -31,10 +31,12 @@ assert.equal(compare({ app: 100, css: 50, go: 'go1.27.0' }, { app: 141, css: 50,
 assert.equal(compare({ app: 100, css: 50, go: 'x' }, { app: 100, css: 60, go: 'x' }).verdict, 'GREW: app.js 0 gz / CSS +10 gz (MUST) (x)');
 console.log('start_bytes_delta: ok');
 
-// 2.0.69's accepted start CSS (#18817): up to ACCEPTED_START_CSS passes, one byte over fails, and app.js never gets an allowance
+// 2.0.69's accepted start CSS (#18817): up to ACCEPTED_START_CSS passes, one byte over fails; the CSS allowance does not cover app.js, which has its own (v2.1.31, task #24794)
 assert.equal(compare({ app: 100, css: 50 }, { app: 100, css: 60 }, 60).grew, false, 'CSS up to the accepted size passes');
+assert.equal(compare({ app: 100, css: 50 }, { app: 141, css: 50 }, 0, 141).grew, false, 'app.js up to the accepted size passes (task #24794)');
+assert.equal(compare({ app: 100, css: 50 }, { app: 142, css: 50 }, 0, 141).grew, true, 'one byte over the accepted app.js size fails');
 assert.equal(compare({ app: 100, css: 50 }, { app: 100, css: 61 }, 60).grew, true, 'one byte over the accepted size fails');
-assert.equal(compare({ app: 100, css: 50 }, { app: 101, css: 50 }, 60).grew, true, 'app.js has no allowance');
+assert.equal(compare({ app: 100, css: 50 }, { app: 101, css: 50 }, 60).grew, true, 'the CSS allowance is not an app.js allowance');
 assert.equal(ACCEPTED_START_CSS, 106343, 'rc4 measured size (Orchestrator decision on #18817)');
 
 assert.equal(compare({ app: 100, css: 50 }, { app: 113, css: 50 }, 0, 113).grew, false, 'app.js up to the accepted size passes (task #24810)');

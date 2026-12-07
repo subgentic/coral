@@ -100,3 +100,43 @@
 .dt-row-modes.dt-chat-rows.dt-mode-normal:not(.dt-mail-on) .dt-row:not(:hover):not(:focus-within) .ir-native-actions { visibility: visible; }
 /* the task line under a chat's title is Normal's: Compact keeps one line (task #24621) */
 .dt-row-modes:not(.dt-mode-normal) .dt-title-task { display: none; }
+/* Automations > Asks (task #24794, the approved mock's option A): the asks list and an ask's tasks. Normal: two lines (the title and its words, then the progress or the evidence; the person, the status and the time on the right; a task's notes in the same box). Compact: the mock's table (#N before a task's title, the owner's name, a Rules column, no note rows). A phone row: the progress, then the status and the rule chips. The rules carry .dt-row-modes and .dt-row so they outrank the shared cell rules above. */
+.asks-list.dt-row-modes.dt-mode-normal:not(.dt-mail-on) .dt-row > .ir-native-title > .dt-subtitle { flex-basis: auto; margin-left: 8px; color: var(--text-secondary); }
+.asks-list.dt-row-modes.dt-mode-normal:not(.dt-mail-on) .dt-row > :is(td[data-key="source"], td[data-key="playbook"]) { display: none; }
+.asks-list.dt-row-modes.dt-mode-normal:not(.dt-mail-on) .dt-row > .ir-native-meta::before { content: none; }
+.asks-list.dt-row-modes.dt-mode-normal:not(.dt-mail-on) .dt-row > td[data-key="team"] { order: 2; flex: none; }
+.asks-list.dt-row-modes.dt-mode-normal:not(.dt-mail-on) .dt-row > .ir-native-status { order: 3; min-width: 7.5rem; justify-content: end; }
+.asks-list.dt-row-modes.dt-mode-normal:not(.dt-mail-on) .dt-row > .ir-native-time { order: 3; min-width: 3rem; justify-content: end; }
+.asks-list.dt-row-modes.dt-mode-normal:not(.dt-mail-on) .dt-row > td[data-key="tasks"] { margin-left: calc(1.25rem + 8px); color: var(--text-primary); }
+.asks-list.dt-row-modes.dt-mode-normal:not(.dt-mail-on) .dt-row > :is(td[data-key="tasks"], td[data-key="rules"]) { order: 4; }
+.asks-list.dt-row-modes.dt-mode-normal:not(.dt-mail-on) .dt-row > td[data-key="tasks"]:not(:has(.ask-progress)) { display: none; }
+.asks-list.dt-row-modes.dt-mode-normal:not(.dt-mail-on) .dt-row:not(:has(td[data-key="tasks"] .ask-progress)) > td[data-key="rules"] { margin-left: calc(1.25rem + 8px); }
+.asks-list.dt-mode-normal .ask-none-word { display: none; }
+.asks-list:not(.dt-mode-normal) :is(.ask-goal-line, .ask-word), .asks-list:not(.dt-mode-normal) .ask-team-cell .dt-avatars { display: none; }
+.ask-tasks-list.dt-row-modes.dt-mode-normal:not(.dt-mail-on) .dt-row > .ir-native-title > .dt-subtitle { flex-basis: auto; margin-left: 8px; color: var(--text-secondary); }
+.ask-tasks-list.dt-row-modes.dt-mode-normal:not(.dt-mail-on) .dt-row > .ir-native-meta::before { content: none; }
+.ask-tasks-list.dt-row-modes.dt-mode-normal:not(.dt-mail-on) .dt-row > td[data-key="who"] { order: 2; flex: none; }
+.ask-tasks-list.dt-row-modes.dt-mode-normal:not(.dt-mail-on) .dt-row > .ir-native-status { order: 3; min-width: 6.5rem; justify-content: end; }
+.ask-tasks-list.dt-row-modes.dt-mode-normal:not(.dt-mail-on) .dt-row > .ir-native-time { order: 3; min-width: 4.5rem; justify-content: end; }
+.ask-tasks-list.dt-row-modes.dt-mode-normal:not(.dt-mail-on) .dt-row > td[data-key="evidence"] { order: 4; margin-left: calc(1.25rem + 8px); }
+.dt-row-modes .ir-native-status .chip.ask-tone-ok.ask-tone-ok { --ir-tone: var(--success-text); color: var(--success-text); background: color-mix(in srgb, var(--success-text) 14%, transparent); }
+.dt-row-modes .ir-native-status .chip.ask-tone-blue.ask-tone-blue { --ir-tone: var(--link-text); color: var(--link-text); background: color-mix(in srgb, var(--link-text) 14%, transparent); }
+:is(.asks-list, .ask-tasks-list).dt-row-modes.dt-mode-normal:not(.dt-mail-on) .dt-row > .ir-native-title > .dt-subtitle { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ask-tasks-list.dt-mode-normal .dt-row:has(+ .dt-detail) > td { border-bottom: 0; }
+.ask-tasks-list .dt-detail > td { border-top: 0; padding-top: 0; }
+:is(.asks-list, .ask-tasks-list).dt-row-modes.dt-mode-normal.dt-mail-on tr.dt-mailed { min-height: 0; }
+:is(.asks-list, .ask-tasks-list).dt-row-modes.dt-mode-normal.dt-mail-on tr.dt-mailed .dt-mail-open.dt-primary { min-height: 0; padding-bottom: 2px; }
+:is(.asks-list, .ask-tasks-list).dt-row-modes.dt-mode-normal.dt-mail-on tr.dt-mailed .dt-mail-lead { align-content: start; min-height: 0; padding-top: 8px; }
+:is(.asks-list, .ask-tasks-list).dt-row-modes.dt-mode-normal.dt-mail-on tr.dt-mailed .dt-mail-title { font-size: var(--fs-md); font-weight: var(--fw-strong); color: var(--text-primary); }
+:is(.asks-list, .ask-tasks-list).dt-row-modes.dt-mode-normal.dt-mail-on tr.dt-mailed .dt-mail-snippet { font-size: var(--fs-sm); color: var(--text-secondary); }
+:is(.asks-list, .ask-tasks-list) .dt-mail-text > .ir-native-mail-state, :is(.asks-list, .ask-tasks-list) .dt-mail-text > .dt-mail-state { display: none; }
+.ask-tasks-list .dt-mail-extra .ask-phone-chips { margin: 2px 0 4px; }
+:is(.asks-list, .ask-tasks-list).dt-row-modes.dt-mode-normal:not(.dt-mail-on) .dt-row > .ir-native-title > .dt-primary { flex: 0 1 auto; font-weight: var(--fw-strong); }
+.ask-tasks-list.dt-row-modes.dt-mode-normal:not(.dt-mail-on) .dt-row { row-gap: 4px; min-height: 0; }
+.ask-tasks-list.dt-row-modes.dt-mode-normal:not(.dt-mail-on) .dt-row:has(+ .dt-detail) { border-bottom: 0; }
+.ask-tasks-list.dt-mode-normal .ask-task-num, .ask-tasks-list.dt-mail-on .ask-task-num { display: none; }
+.ask-tasks-list.dt-mode-normal .ask-owner-name, .ask-tasks-list:not(.dt-mode-normal) .ask-owner .dt-avatars { display: none; }
+.ask-tasks-list.dt-row-modes.dt-mode-normal:not(.dt-mail-on) .dt-row > td[data-key="rules"] { display: none; }
+.ask-tasks-list:not(.dt-mode-normal) .dt-detail { display: none; }
+.ask-tasks-list:not(.dt-mode-normal) .ask-evidence { flex-wrap: nowrap; overflow: hidden; }
+.ask-tasks-list:not(.dt-mode-normal) td[data-key="task"] .dt-primary { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -27,6 +27,7 @@ const AF = await importOnce('./automation_filters.js');
 const W = CLOUD ? null : await importOnce('./workflows.js');
 const AR = CLOUD ? null : await importOnce('./automation_runs.js');
 const SM = await importOnce('./status_mark.js'); // the one status mark: shape and word (#15813)
+const ASK = CLOUD ? null : await importOnce('./automation_asks.js'); // Asks: what POST /api/intake took, and each ask's page (task #24794)
 
 const $ = id => document.getElementById(id);
 const FOLDERS = [
@@ -35,11 +36,12 @@ const FOLDERS = [
     { key: 'recent', label: 'Recent runs', noun: ['run', 'runs'], search: 'Search recent runs', attention: true, icon: 'history' },
     { key: 'jobs', label: 'Jobs', noun: ['job', 'jobs'], search: 'Search jobs', icon: 'schedule' },
     { key: 'workflows', label: 'Workflows', noun: ['workflow', 'workflows'], search: 'Search workflows', icon: 'account_tree' },
+    { key: 'asks', label: 'Asks', noun: ['ask', 'asks'], search: 'Search asks', icon: 'download' }, // an ask starts work the way an automation does: its record sits beside the runs (task #24794)
 ];
 const folderOf = key => FOLDERS.find(f => f.key === key) || null;
 const routeOf = (folder, id, run) => ({ view: 'automations', folder, ...(id ? { id } : {}), ...(run ? { run } : {}) });
 
-let mounted = false, folder = 'jobs', navKey = null, folders = null, opener = null;
+let mounted = false, folder = 'jobs', navKey = null, folders = null, opener = null, askPill = 'all';
 const filters = new Map(), tableStates = new Map(), bars = new Map();
 const filtersOf = key => { if (!filters.has(key)) filters.set(key, AF.loadFilters(key)); return filters.get(key); };
 const stateOf = key => { if (!tableStates.has(key)) tableStates.set(key, DT.tableState()); return tableStates.get(key); };
@@ -64,13 +66,13 @@ const runningItems = () => { const live = liveJobIds(); return [...allJobs().fil
 const failedItems = () => [...allJobs(), ...allWorkflows()].filter(i => i.result === 'failed');
 /** Every run of every job and workflow, newest first, one page at a time (automation_runs.js, GET /api/automations/runs): the computer applies the search and the Result filter before it cuts the page, so the rows are not filtered again here (#13183). */
 const recentItems = () => AR.pagedRuns().map(r => ({ ...r, id: r.key, enabled: true, runs: '', agent: '', does: '', stepTypes: [], last: r.atMs })); // at stays the run's start time (a string: the Started column)
-const ITEMS = { jobs: allJobs, workflows: allWorkflows, running: runningItems, failed: failedItems, recent: recentItems };
+const ITEMS = { jobs: allJobs, workflows: allWorkflows, running: runningItems, failed: failedItems, recent: recentItems, asks: () => (ASK ? ASK.askList() : []) };
 const folderFilters = key => { const f = filtersOf(key); return folderOf(key).attention && f.sort === 'next' ? { ...f, sort: 'last' } : f; }; // what needs attention is read newest first unless the person chose an order
-const rowsOf = key => AF.ordered(ITEMS[key]().filter(i => key === 'recent' || AF.matches(i, filtersOf(key))), folderFilters(key)); // Recent runs: the computer already filtered (the page of the search and Result asked for)
+const rowsOf = key => key === 'asks' ? ASK.askRows(askPill, filtersOf('asks').q) : AF.ordered(ITEMS[key]().filter(i => key === 'recent' || AF.matches(i, filtersOf(key))), folderFilters(key)); // Recent runs: the computer already filtered (the page of the search and Result asked for)
 const runsWords = i => i.runs === 'workflow' ? `Workflow ${nameOfWorkflow(i.job.workflow_id) || i.job.workflow_id}` : `Agent prompt (${AF.AGENT_LABEL[i.agent] || i.agent})`;
 const stepsWords = i => `${i.stepCount} step${i.stepCount === 1 ? '' : 's'}`;
 const usedByWords = i => (i.usedBy ? `${i.usedBy} job${i.usedBy === 1 ? '' : 's'}` : 'No jobs');
-const countOf = key => (key === 'recent' ? AR.unreadCount() : ITEMS[key]().length); // Recent runs counts the runs not opened yet, the others their rows
+const countOf = key => (key === 'recent' ? AR.unreadCount() : key === 'asks' ? ASK.askInfo().running : ITEMS[key]().length); // Asks counts the running ones // Recent runs counts the runs not opened yet, the others their rows
 
 // ── The folders ──────────────────────────────────────────────────────────
 /** What the Recent runs number is, in words (#17572, walk 74 L20): the finished runs not opened yet, so a run still going does not count until it ends (the row said 0 beside Running now 1). */
@@ -80,7 +82,7 @@ const sections = () => [{ title: 'Needs attention', items: FOLDERS.filter(f => f
 function renderNav(force = false) {
     const list = $('automations-nav-list');
     if (!list) return;
-    const key = JSON.stringify([folder, sections(), filtersOf('jobs'), filtersOf('workflows'), filtersOf('running'), filtersOf('failed'), openJobId(), W.openWorkflowId(), liveRuns().map(r => r.id), filtersOf('recent'), AR.recentRuns().map(r => [r.key, r.run.status, AR.isUnread(r)]), AR.pagedSignature(),
+    const key = JSON.stringify([folder, sections(), filtersOf('jobs'), filtersOf('workflows'), filtersOf('running'), filtersOf('failed'), openJobId(), W.openWorkflowId(), liveRuns().map(r => r.id), filtersOf('recent'), filtersOf('asks'), askPill, ASK ? ASK.askList().map(a => [a.id, a.status, a.updated_at]) : [], AR.recentRuns().map(r => [r.key, r.run.status, AR.isUnread(r)]), AR.pagedSignature(),
         rowsOf('jobs').map(i => [i.id, i.name, i.enabled, i.at, i.run && i.run.status, i.run && i.run.id, runsWords(i)]), rowsOf('workflows').map(i => [i.id, i.name, i.enabled, i.stepCount, i.usedBy, i.run && i.run.status, i.run && i.run.id])]);
     if (!force && key === navKey) return;
     navKey = key;
@@ -113,6 +115,7 @@ const FIELDS = {
     jobs: () => [resultSelect('jobs'),
         { type: 'select', key: 'runs', id: 'automations-jobs-runs', label: 'Runs', values: AF.RUNS, labels: AF.RUNS_LABEL, any: 'Anything' },
         { type: 'select', key: 'agent', id: 'automations-jobs-agent', label: 'Agent', values: AF.AGENTS, labels: AF.AGENT_LABEL, any: 'Any agent' }],
+    asks: () => [],
     workflows: () => [resultSelect('workflows'),
         { type: 'select', key: 'step', id: 'automations-workflows-step', label: 'Step type', values: AF.STEP_TYPES, labels: AF.STEP_LABEL, any: 'Any step' }],
 };
@@ -134,6 +137,7 @@ function newMenu() {
 }
 /** The create actions at the toolbar's right: New job, or New workflow with Build with agent beside it (the agent that builds a workflow with you). */
 function createAction(key) {
+    if (key === 'asks') { const b = button('Playbooks', '', 'btn'); b.setAttribute('data-on-click', 'automations-asks-playbooks'); return b; } // how a playbook takes an ask: its page in the docs (the action's name spelled out where the markup is made, action_census)
     if (key === 'jobs') return button('New job', 'job-new');
     if (folderOf(key).attention) return newMenu();
     const box = document.createElement('span'); box.className = 'automations-create';
@@ -149,6 +153,14 @@ function toolbarOf(key) {
             fields: FIELDS[key](),
             model: { EMPTY: AF.EMPTY, clean: AF.clean, chips: AF.chips, isFiltered: AF.isFiltered, without: AF.without },
         }, next => { setFilters(key, next); renderNav(true); }));
+    }
+    if (key === 'asks') { // the pills are the asks' statuses (task #24794): All, Running, Waiting for you, Done, No playbook
+        const filt = filtersOf(key), counts = ASK.pillCounts(filt.q), info = ASK.askInfo();
+        const node = bars.get(key).draw({ filters: filt, pills: { label: 'Show asks that are', current: askPill, items: ASK.PILLS.map(p => ({ key: p.key, label: p.label, count: counts[p.key] })),
+            onPick: pick => { askPill = pick; renderNav(true); } }, action: createAction(key) });
+        const copySubject = () => 'The asks Coral took from POST /api/intake and their playbooks (Automations > Asks).';
+        if (node.querySelector('.list-bar-search-row')) PH.pageHeader(node.querySelector('.list-bar-search-row'), { idp: `automations-${key}`, agentCopy: { key: 'playbooks', subject: copySubject } });
+        return { node, signature: JSON.stringify([filt, askPill, counts, info.running]) };
     }
     const filt = filtersOf(key), rows = ITEMS[key]().filter(i => AF.matches(i, { ...filt, state: '' }));
     const counts = AF.STATES.map(s => rows.filter(i => i.enabled === (s === 'active')).length);
@@ -275,6 +287,7 @@ export function noteJobDeleted(name) {
 }
 function folderTable(key) {
     const f = folderOf(key), rows = rowsOf(key), filt = filtersOf(key), narrowed = AF.isFiltered(filt) || filt.q;
+    if (key === 'asks') return ASK.asksTable({ rows, narrowed: askPill !== 'all' || !!filt.q, state: stateOf(key), open: a => openRow(key, a) });
     if (key === 'recent') { AR.ensureRunsPage({ q: filt.q, result: filt.result }); return recentTable(rows, narrowed); } // the page of this search and Result filter (a no-op when it is the one loaded or on its way)
     if (f.attention) return attentionTable(key, rows, narrowed);
     const base = { title: f.label, noun: f.noun, rows, status: key === 'jobs' ? _gone : '',
@@ -333,6 +346,7 @@ function mount() {
     let going = new Set(liveRuns().map(r => r.id)); // a run that was going and is not now has ended: the finished list is read at once, so Recent runs and Failed follow it as the job page does (#10734), not at the next 30 s read
     onLiveRuns(() => { const now = new Set(liveRuns().map(r => r.id)); const ended = [...going].some(id => !now.has(id)); going = now; renderNav(); AR.refreshRuns(ended); if (ended) AR.refreshRunsPage(); });
     AR.onRunsChanged(() => renderNav());
+    ASK.onAsksChanged(() => renderNav());
     AR.startRuns();
     W.refreshWorkflows();
 }
@@ -345,8 +359,10 @@ export function showAutomationsTab() {
     refreshJobs();
     AR.refreshRuns(true);
     AR.refreshRunsPage();
+    ASK.refreshAsks();
     if (document.body.getAttribute('data-nav-tab') !== 'automations') return; // the module arrived after the person had moved on
-    if (/^\/automations\/[a-z]+\/\d/.test(window.location.pathname)) return; // an item's page is the address: its route opens it
+    if (/^\/automations\/(?:[a-z]+\/\d|asks\/in-)/.test(window.location.pathname)) return; // an item's page is the address: its route opens it
+    ASK.leaveAsk();
     const named = /^\/automations\/([a-z]+)\/?$/.exec(window.location.pathname); // a folder's address: that folder, not the one that was last on screen
     if (named && folderOf(named[1])) folder = named[1];
     $('scheduler-view')?.removeAttribute('data-phone-item');
@@ -363,6 +379,15 @@ export async function openAutomationsRoute(r) {
     mount();
     renderNav(true);
     const key = folderOf(r.folder) ? r.folder : folder;
+    if (r.id && key === 'asks') { // an ask's page (task #24794)
+        W.leaveWorkflowPage();
+        setFolder(key);
+        const found = await ASK.openAsk(r.id);
+        renderNav(true);
+        return found;
+    }
+    ASK.leaveAsk();
+    if (key === 'asks') ASK.refreshAsks();
     if (r.id && key === 'jobs') {
         await refreshJobs();
         if (!jobList().some(j => Number(j.id) === r.id)) return false;
@@ -405,5 +430,6 @@ export function filterAutomations(value) { if (CLOUD) return CLOUD.filterAutomat
 registerActions({
     'automations-back': el => backToFolder(textOf(el.dataset.folder)),
     'automations-runs-retry': () => { AR.retryRunsPage(); }, // Recent runs, a first page that did not come: ask again (#13183)
+    'automations-asks-playbooks': () => go({ view: 'docs', id: 'playbooks' }), // Asks: how a playbook takes an ask
     'automations-new-toggle': el => { importOnce('./menu_button.js').then(m => m.toggleMenu(el)).catch(() => {}); }, // Running now and Failed make either kind: the New button's menu
 });

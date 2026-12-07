@@ -1,0 +1,7 @@
+/* Loaded with goal_from_ask.js, not at start. A goal an ask started (task #24794): "From the ask linear ENG-812, playbook feature. Rules: …" and Open the ask, in one box under the goal's line. */
+.goal-ask-line { display: flex; align-items: center; gap: 10px; margin: 10px 0 4px; padding: 8px 10px 8px 14px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-secondary); }
+.goal-ask-line[hidden] { display: none; }
+.goal-ask-icon { color: var(--link-text); font-size: var(--fs-xl); flex: none; }
+.goal-ask-words { flex: 1; min-width: 0; margin: 0; font-size: var(--fs-md); overflow-wrap: anywhere; }
+.goal-ask-src { color: var(--link-text); text-decoration: none; }
+.goal-ask-open { flex: none; }

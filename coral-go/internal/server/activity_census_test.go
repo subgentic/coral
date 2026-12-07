@@ -338,6 +338,7 @@ var activityNotAnInboxAction = map[string]string{
 	"POST /api/teams/generate":                                             "the Teams pages",
 	"POST /api/teams/import":                                               "the Teams pages",
 	"POST /api/intake":                                                     "an ask posted by the Operator or a script with the API key: it starts a team and a goal, which the Teams and Goals pages show (playbooks, goal #382)",
+	"POST /api/intakes/{id}/callback/retry":                                "the Operator's Send again on an ask whose callback failed: the close-out sends the same report again, and the ask's page (Automations > Asks) shows the try (task #24794)",
 	"POST /api/themes/generate":                                            "themes",
 	"POST /api/themes/import":                                              "themes",
 	"POST /api/tracking/event":                                             "telemetry",
