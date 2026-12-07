@@ -134,5 +134,759 @@
     "coral-go/pkg/tunnel/shell_queries_census_test.go": [
       "coral-go/pkg/frontend/static/**"
     ]
+  },
+  "node": {
+    "action_modules_loaded.test.mjs": [
+      "coral-go/pkg/frontend/static/app.js"
+    ],
+    "action_set_census.test.mjs": [
+      "coral-go/pkg/frontend/static/artifact_comments.js",
+      "coral-go/pkg/frontend/static/board_window.js",
+      "coral-go/pkg/frontend/static/changed_files.js",
+      "coral-go/pkg/frontend/static/chat_find.js",
+      "coral-go/pkg/frontend/static/controls.js",
+      "coral-go/pkg/frontend/static/css/components.css",
+      "coral-go/pkg/frontend/static/inbox_item_page.js",
+      "coral-go/pkg/frontend/static/notifications.js",
+      "coral-go/pkg/frontend/static/preview_pane.js",
+      "coral-go/pkg/frontend/static/reef/index.html",
+      "coral-go/pkg/frontend/static/update_check.js",
+      "coral-go/pkg/frontend/static/worktree_dock.js"
+    ],
+    "activity_click_header.test.mjs": [
+      "coral-go/pkg/frontend/static/artifact_review.js",
+      "coral-go/pkg/frontend/static/artifact_tags.js",
+      "coral-go/pkg/frontend/static/inbox_reviews.js",
+      "coral-go/pkg/frontend/static/inbox_sidebar.js"
+    ],
+    "agent_doc_map.test.mjs": [
+      "coral-go/pkg/frontend/static/agent_doc_map.js"
+    ],
+    "agent_name_census.test.mjs": [
+      "coral-go/pkg/frontend/static/agent_link.js"
+    ],
+    "agent_task_cli.test.js": [
+      "coral-go/**"
+    ],
+    "agent_text_links.test.js": [
+      "coral-go/pkg/frontend/static/docs_markdown.js",
+      "coral-go/pkg/frontend/static/markdown.js",
+      "coral-go/pkg/frontend/static/md_front.js",
+      "coral-go/pkg/frontend/static/notes.js",
+      "coral-go/pkg/frontend/static/preview_content.js",
+      "coral-go/pkg/frontend/static/subagents.js"
+    ],
+    "alerts_offer.test.js": [
+      "coral-go/pkg/frontend/static/alerts_offer.js",
+      "coral-go/pkg/frontend/static/launch_dialog.js",
+      "coral-go/pkg/frontend/static/team_dialogs.js"
+    ],
+    "analytics_tabs_realistic.test.mjs": [
+      "coral-go/pkg/frontend/static/analytics_tabs_data.js"
+    ],
+    "analytics_task_costs.test.mjs": [
+      "coral-go/pkg/frontend/static/analytics_cost_tasks.js",
+      "coral-go/pkg/frontend/static/cost_dashboard.js",
+      "coral-go/pkg/frontend/static/team_page.js"
+    ],
+    "artifact_comments_hub_writes.test.mjs": [
+      "coral-go/pkg/frontend/static/artifact_comments.js"
+    ],
+    "artifact_markdown_model.test.mjs": [
+      "coral-go/pkg/frontend/static/artifact_markdown_model.js",
+      "coral-go/pkg/frontend/static/markdown.js",
+      "coral-go/pkg/frontend/static/vendor/marked.min.js",
+      "coral-go/pkg/frontend/static/vendor/purify.min.js"
+    ],
+    "artifact_question_links_browser.test.js": [
+      "coral-go/cmd/coral-app/links.go",
+      "coral-go/pkg/frontend/static/operator_ask_dialog.js",
+      "coral-go/pkg/frontend/static/state.js"
+    ],
+    "artifact_tag_rules_unit.test.mjs": [
+      "coral-go/pkg/frontend/static/artifact_tag_rules.js"
+    ],
+    "artifact_viewer_callers.test.mjs": [
+      "coral-go/pkg/frontend/static/**"
+    ],
+    "ask_open_pages.test.mjs": [
+      "coral-go/internal/askpage/askpage.go",
+      "coral-go/pkg/frontend/static/ask_open_page.js"
+    ],
+    "auth_create_simple_browser.test.js": [
+      "coral-go/internal/auth/testdata/**"
+    ],
+    "auth_page_a11y_browser.test.js": [
+      "coral-go/internal/auth/testdata/**"
+    ],
+    "auth_page_browser.test.js": [
+      "coral-go/pkg/frontend/static/auth_page.js",
+      "coral-go/pkg/frontend/static/password-reset.html"
+    ],
+    "auto_wake_browser.test.js": [
+      "coral-go/agent_docs/settings-system.md",
+      "coral-go/pkg/frontend/static/terminal_backend.js"
+    ],
+    "back_link_census.test.mjs": [
+      "coral-go/**"
+    ],
+    "bare_api_fetch_census.test.mjs": [
+      "coral-go/**"
+    ],
+    "board_tab_name_browser.test.js": [
+      "coral-go/pkg/frontend/static/board_chat.js",
+      "coral-go/pkg/frontend/static/board_window.js"
+    ],
+    "button_a11y_census.test.mjs": [
+      "coral-go/pkg/frontend/static/css/base.css",
+      "coral-go/pkg/frontend/static/css/components.css",
+      "coral-go/pkg/frontend/static/css/forced-colors.css",
+      "coral-go/pkg/frontend/static/css/variables.css"
+    ],
+    "button_family_census.test.mjs": [
+      "coral-go/**"
+    ],
+    "card_census.test.mjs": [
+      "coral-go/pkg/frontend/static/css/variables.css"
+    ],
+    "chat_filters.test.mjs": [
+      "coral-go/pkg/frontend/static/agent_marks.js",
+      "coral-go/pkg/frontend/static/chat_filters.js",
+      "coral-go/pkg/frontend/static/css/components.css"
+    ],
+    "chip_census.test.mjs": [
+      "coral-go/**"
+    ],
+    "class_list_tokens.test.mjs": [
+      "coral-go/**"
+    ],
+    "cli_refusal_words.test.mjs": [
+      "coral-go/pkg/frontend/static/cli_refused_words.js"
+    ],
+    "cloud_automations_hidden.test.mjs": [
+      "coral-go/pkg/frontend/static/app_routes.js",
+      "coral-go/pkg/frontend/static/css/cloud.css",
+      "coral-go/pkg/frontend/static/nav_tabs.js",
+      "coral-go/pkg/frontend/static/reef/index.html",
+      "coral-go/pkg/frontend/static/routes.js",
+      "coral-go/pkg/frontend/static/tab_customize.js"
+    ],
+    "cloud_servers.test.js": [
+      "coral-go/pkg/frontend/static/cloud.js",
+      "coral-go/pkg/frontend/static/cloud_connect.js",
+      "coral-go/pkg/frontend/static/server_access.js"
+    ],
+    "cloud_signin_leaving.test.js": [
+      "coral-go/pkg/frontend/static/cloud.js",
+      "coral-go/pkg/frontend/static/websocket.js"
+    ],
+    "comment_swallow_lint.test.mjs": [
+      "coral-go/pkg/frontend/static/**"
+    ],
+    "completion_review.test.js": [
+      "coral-go/pkg/frontend/static/review_pool.js",
+      "coral-go/pkg/frontend/static/task_detail_html.js"
+    ],
+    "computer_update_error.test.js": [
+      "/../../coral-go/pkg/frontend/static/computer_update_error.js",
+      "coral-go/pkg/frontend/static/computer_update_error.js"
+    ],
+    "computer_words_census.test.mjs": [
+      "coral-go/pkg/frontend/static/capture.js",
+      "coral-go/pkg/frontend/static/cloud_connect.js",
+      "coral-go/pkg/frontend/static/editions.js",
+      "coral-go/pkg/frontend/static/live_history.js",
+      "coral-go/pkg/frontend/static/mobile_connect.js",
+      "coral-go/pkg/frontend/static/saved_marks.js",
+      "coral-go/pkg/frontend/static/server_base.js",
+      "coral-go/pkg/frontend/static/server_ssh_setup.js",
+      "coral-go/pkg/frontend/static/settings_fields.js",
+      "coral-go/pkg/frontend/static/settings_machine.js",
+      "coral-go/pkg/frontend/static/task_detail_html.js",
+      "coral-go/pkg/frontend/static/terminal_backend.js",
+      "coral-go/pkg/frontend/static/tmux_banner.js",
+      "coral-go/pkg/frontend/static/waiting.js",
+      "coral-go/pkg/frontend/static/waiting_options.js",
+      "coral-go/pkg/frontend/static/waiting_send.js"
+    ],
+    "confirm_census.test.mjs": [
+      "coral-go/pkg/frontend/static/confirm_dialog.js"
+    ],
+    "confirm_no_late_refocus.test.js": [
+      "coral-go/**"
+    ],
+    "context_numbers_census.test.mjs": [
+      "coral-go/pkg/frontend/static/inbox_row.js"
+    ],
+    "coral_notice_fixture.test.mjs": [
+      "coral-go/internal/agent/testdata/coral_deliveries.json"
+    ],
+    "coral_ref.test.mjs": [
+      "coral-go/pkg/frontend/static/coral_ref.js"
+    ],
+    "create_button_census.test.mjs": [
+      "coral-go/**"
+    ],
+    "css_color_census.test.mjs": [
+      "coral-go/pkg/frontend/static/**",
+      "coral-go/pkg/frontend/templates/**"
+    ],
+    "css_duplicate_census.test.mjs": [
+      "coral-go/**"
+    ],
+    "css_syntax.test.js": [
+      "coral-go/pkg/frontend/static/css/**"
+    ],
+    "css_unused.test.mjs": [
+      "coral-go/**",
+      "coral-go/pkg/frontend/**"
+    ],
+    "css_vars_defined.test.mjs": [
+      "coral-go/internal/**",
+      "coral-go/pkg/frontend/**"
+    ],
+    "data_on_lint.test.js": [
+      "coral-go/pkg/frontend/static/**"
+    ],
+    "data_table_census.test.mjs": [
+      "coral-go/pkg/frontend/static/css/data_table.css",
+      "coral-go/pkg/frontend/static/css/data_table_goals.css",
+      "coral-go/pkg/frontend/static/css/data_table_modes.css",
+      "coral-go/pkg/frontend/static/data_table.js"
+    ],
+    "data_table_scan.test.mjs": [
+      "coral-go/pkg/frontend/static/cloud_server_view.js",
+      "coral-go/pkg/frontend/static/css/content_table.css",
+      "coral-go/pkg/frontend/static/sidebar_groups.js"
+    ],
+    "design_guideline_census.test.mjs": [
+      "coral-go/pkg/frontend/**"
+    ],
+    "desktop_notify.test.js": [
+      "coral-go/pkg/frontend/static/desktop_notify.js",
+      "coral-go/pkg/frontend/static/needs_input_alert.js",
+      "coral-go/pkg/frontend/static/websocket.js"
+    ],
+    "dialog_census.test.mjs": [
+      "coral-go/**"
+    ],
+    "dialog_chrome_census.test.mjs": [
+      "coral-go/**"
+    ],
+    "dialog_size_census.test.mjs": [
+      "coral-go/**"
+    ],
+    "display_activity_hint.test.mjs": [
+      "coral-go/pkg/frontend/static/at_dialog.js",
+      "coral-go/pkg/frontend/static/display_activity_hint.js"
+    ],
+    "display_hygiene.test.mjs": [
+      "coral-go/pkg/frontend/static/**"
+    ],
+    "docs_seo.test.mjs": [
+      "coral-go/docs_theme/main.html",
+      "coral-go/site_docs/index.md",
+      "coral-go/site_docs/privacy.md",
+      "coral-go/site_docs/robots.txt"
+    ],
+    "dom_null_args.test.js": [
+      "coral-go/pkg/frontend/static/**"
+    ],
+    "drop_at_steps.test.mjs": [
+      "coral-go/pkg/frontend/static/css/data_table.css"
+    ],
+    "empty_state_census.test.mjs": [
+      "coral-go/**"
+    ],
+    "enroll_access_note_browser.test.js": [
+      "coral-go/pkg/frontend/static/cloud/enroll.js",
+      "coral-go/pkg/frontend/static/theme_init.js",
+      "coral-go/pkg/frontend/templates/cloud/enroll.html"
+    ],
+    "enroll_page.test.js": [
+      "coral-go/pkg/frontend/static/cloud/enroll.js"
+    ],
+    "facts_census.test.mjs": [
+      "coral-go/**"
+    ],
+    "field_census.test.mjs": [
+      "coral-go/**"
+    ],
+    "file_kind.test.mjs": [
+      "coral-go/pkg/frontend/static/file_kind.js"
+    ],
+    "font_literal_census.test.mjs": [
+      "coral-go/pkg/frontend/static/board_export_render.js",
+      "coral-go/pkg/frontend/static/css/fonts.css",
+      "coral-go/pkg/frontend/static/platform/native.js"
+    ],
+    "font_size_units.test.mjs": [
+      "), f).replace(/^coral-go\\/pkg\\/frontend\\//, /**",
+      "coral-go/internal/auth/**",
+      "coral-go/pkg/frontend/**"
+    ],
+    "forced_colors_census.test.mjs": [
+      "coral-go/pkg/frontend/static/css/forced-colors.css"
+    ],
+    "form_row_census.test.mjs": [
+      "coral-go/pkg/frontend/static/css/components.css"
+    ],
+    "group_head_census.test.mjs": [
+      "coral-go/**"
+    ],
+    "guide_theme_caption.test.mjs": [
+      "coral-go/pkg/frontend/static/guide/getting-started.md"
+    ],
+    "guide_theme_pairs_browser.test.js": [
+      "coral-go/pkg/frontend/static/artifact_viewer.js",
+      "coral-go/pkg/frontend/static/guide/getting-started.md"
+    ],
+    "hover_none_lint.test.js": [
+      "coral-go/pkg/frontend/static/css/**"
+    ],
+    "html_interpolation_census.test.js": [
+      "coral-go/pkg/frontend/static/**"
+    ],
+    "hub_cross_team_owner_browser.test.js": [
+      "coral-go/agent_docs/hub.md",
+      "coral-go/pkg/frontend/static/team_cross_team_fields.js"
+    ],
+    "hub_hooks.test.mjs": [
+      "coral-go/pkg/frontend/static/ready.js"
+    ],
+    "hub_launch_opens_agent_browser.test.js": [
+      "coral-go/pkg/frontend/static/launch_dialog.js"
+    ],
+    "hub_pages_theme_browser.test.js": [
+      "coral-go/pkg/frontend/static/theme_init.js",
+      "coral-go/pkg/frontend/templates/cloud/${page}.html"
+    ],
+    "hub_user_ui_browser.test.js": [
+      "coral-go/agent_docs/hub.md",
+      "coral-go/pkg/frontend/static/cloud_connect.js",
+      "coral-go/pkg/frontend/static/message_board.js",
+      "coral-go/pkg/frontend/static/render.js",
+      "coral-go/pkg/frontend/static/state.js",
+      "coral-go/pkg/frontend/static/utils.js",
+      "coral-go/pkg/frontend/static/websocket.js"
+    ],
+    "icon_aria_hidden.test.mjs": [
+      "coral-go/pkg/frontend/**"
+    ],
+    "iframe_no_title_census.test.mjs": [
+      "coral-go/pkg/frontend/static/**"
+    ],
+    "iframe_src_census.test.mjs": [
+      "coral-go/pkg/frontend/static/artifact_list_compare.js",
+      "coral-go/pkg/frontend/static/artifact_preview.js",
+      "coral-go/pkg/frontend/static/artifact_scripts.js",
+      "coral-go/pkg/frontend/static/artifact_versions.js",
+      "coral-go/pkg/frontend/static/artifacts_tab.js",
+      "coral-go/pkg/frontend/static/custom_views.js",
+      "coral-go/pkg/frontend/static/inbox_frame.js",
+      "coral-go/pkg/frontend/static/inbox_sidebar.js",
+      "coral-go/pkg/frontend/static/panel_sandbox.js",
+      "coral-go/pkg/frontend/static/preview_content.js",
+      "coral-go/pkg/frontend/static/reef_view.js",
+      "coral-go/pkg/frontend/static/view_sandbox.js"
+    ],
+    "import_hygiene.test.js": [
+      "coral-go/pkg/frontend/static/app.js",
+      "coral-go/pkg/frontend/static/docs.js",
+      "coral-go/pkg/frontend/static/import_once.js"
+    ],
+    "inbox_command_row_browser.test.js": [
+      "coral-go/internal/server/routes/testdata/claude_bash_long_real.txt",
+      "coral-go/pkg/frontend/static/inbox_answer.js",
+      "coral-go/pkg/frontend/static/inbox_sidebar.js",
+      "coral-go/pkg/frontend/static/inbox_tab.js",
+      "coral-go/pkg/frontend/static/sidebar_groups.js"
+    ],
+    "inbox_goals_done_read.test.mjs": [
+      "coral-go/pkg/frontend/static/${name}.js"
+    ],
+    "inbox_last_seen.test.mjs": [
+      "coral-go/pkg/frontend/static/inbox_last_seen.js",
+      "coral-go/pkg/frontend/static/inbox_sidebar.js"
+    ],
+    "inbox_needs_count.test.mjs": [
+      "coral-go/pkg/frontend/static/inbox_sidebar.js",
+      "coral-go/pkg/frontend/static/inbox_tab.js",
+      "coral-go/pkg/frontend/static/state.js"
+    ],
+    "inbox_no_html_census.test.js": [
+      "coral-go/pkg/frontend/static/inbox_panel.js",
+      "coral-go/pkg/frontend/static/safe_markdown.js"
+    ],
+    "inbox_phone_mail_rows.test.mjs": [
+      "coral-go/pkg/frontend/static/inbox_sidebar.js",
+      "coral-go/pkg/frontend/static/team_artifacts_page.js"
+    ],
+    "inbox_row_mock.test.mjs": [
+      "coral-go/pkg/frontend/static/css/inbox_row.css",
+      "coral-go/pkg/frontend/static/inbox_row.js"
+    ],
+    "inbox_tab_browser.test.js": [
+      "coral-go/pkg/frontend/static/inbox_frame.js",
+      "coral-go/pkg/frontend/static/inbox_tab.js",
+      "coral-go/pkg/frontend/static/review_counts.js",
+      "coral-go/pkg/frontend/static/websocket.js"
+    ],
+    "js_unused.test.mjs": [
+      "coral-go/pkg/frontend/**",
+      "coral-go/pkg/frontend/static/**"
+    ],
+    "kill_action_name.test.mjs": [
+      "coral-go/**"
+    ],
+    "launch_cards_census.test.mjs": [
+      "coral-go/pkg/frontend/static/agent_list_empty.js",
+      "coral-go/pkg/frontend/static/launch_cards.js",
+      "coral-go/pkg/frontend/static/reef/index.html",
+      "coral-go/pkg/frontend/static/render.js"
+    ],
+    "list_renderer_census.test.mjs": [
+      "coral-go/**"
+    ],
+    "list_row_census.test.mjs": [
+      "coral-go/**"
+    ],
+    "live_region_lint.test.js": [
+      "coral-go/pkg/frontend/**"
+    ],
+    "live_sessions_metadata_failure.test.js": [
+      "coral-go/pkg/frontend/static/api.js",
+      "coral-go/pkg/frontend/static/import_once.js",
+      "coral-go/pkg/frontend/static/state.js",
+      "coral-go/pkg/frontend/static/status_groups.js"
+    ],
+    "markdown_headings.test.mjs": [
+      "coral-go/pkg/frontend/static/vendor/marked.min.js",
+      "coral-go/pkg/frontend/static/vendor/safe-markdown.js"
+    ],
+    "markdown_render_golden_browser.test.js": [
+      "coral-go/pkg/frontend/static/utils.js",
+      "coral-go/pkg/frontend/static/vendor_loader.js"
+    ],
+    "markdown_tilde.test.mjs": [
+      "coral-go/pkg/frontend/static/vendor/marked.min.js"
+    ],
+    "menu_census.test.mjs": [
+      "coral-go/pkg/frontend/static/menu_keys.js"
+    ],
+    "menu_dialog_motion_lint.test.mjs": [
+      "coral-go/pkg/frontend/static/css/**"
+    ],
+    "message_listener_census.test.mjs": [
+      "coral-go/pkg/frontend/static/agent_ui.js",
+      "coral-go/pkg/frontend/static/artifact_scripts.js",
+      "coral-go/pkg/frontend/static/ownership.js",
+      "coral-go/pkg/frontend/static/panel_sandbox.js",
+      "coral-go/pkg/frontend/static/team_artifacts_page.js",
+      "coral-go/pkg/frontend/static/view_sandbox.js",
+      "coral-go/pkg/frontend/static/websocket.js",
+      "coral-go/pkg/frontend/static/xterm_renderer.js"
+    ],
+    "mobile_selection_promise.test.mjs": [
+      "coral-go/pkg/frontend/static/mobile.js"
+    ],
+    "modal_roles_lint.test.js": [
+      "coral-go/pkg/frontend/templates/**"
+    ],
+    "model_labels.test.mjs": [
+      "coral-go/pkg/frontend/static/model_chip.js",
+      "coral-go/pkg/frontend/static/model_labels.js",
+      "coral-go/pkg/frontend/static/session_rows.js"
+    ],
+    "names_and_labels_browser.test.js": [
+      "coral-go/pkg/frontend/static/artifact_item.js",
+      "coral-go/pkg/frontend/static/artifact_names.js",
+      "coral-go/pkg/frontend/static/artifact_preview.js",
+      "coral-go/pkg/frontend/static/artifact_viewer.js",
+      "coral-go/pkg/frontend/static/board_attachments.js",
+      "coral-go/pkg/frontend/static/board_message_text.js",
+      "coral-go/pkg/frontend/static/chat_messages.js",
+      "coral-go/pkg/frontend/static/inbox_coral.js",
+      "coral-go/pkg/frontend/static/mailbox_starred_artifacts.js",
+      "coral-go/pkg/frontend/static/preview_pane.js",
+      "coral-go/pkg/frontend/static/server_base.js",
+      "coral-go/pkg/frontend/static/session_state.js",
+      "coral-go/pkg/frontend/static/utils.js"
+    ],
+    "native_coral_links.test.mjs": [
+      "coral-go/pkg/frontend/static/coral_ref.js",
+      "coral-go/pkg/frontend/static/platform/coral_links.js"
+    ],
+    "native_download_browser.test.js": [
+      "coral-go/cmd/coral-app/downloads.go",
+      "coral-go/cmd/coral-app/links.go",
+      "coral-go/pkg/frontend/static/artifact_preview.js"
+    ],
+    "needs_viewer_observer.test.mjs": [
+      "coral-go/pkg/frontend/static/needs_ledger.js"
+    ],
+    "new_user_next_steps_browser.test.js": [
+      "coral-go/pkg/frontend/static/board_message_text.js",
+      "coral-go/pkg/frontend/static/folder_suggestion.js",
+      "coral-go/pkg/frontend/static/goal_editor.js",
+      "coral-go/pkg/frontend/static/launch_signin_notice.js",
+      "coral-go/pkg/frontend/static/local_auth_banner.js",
+      "coral-go/pkg/frontend/static/password_ui.js",
+      "coral-go/pkg/frontend/static/signin_line.js",
+      "coral-go/pkg/frontend/static/task_create.js",
+      "coral-go/pkg/frontend/static/team_dialogs.js",
+      "coral-go/pkg/frontend/static/team_launch_settings.js"
+    ],
+    "no_ignore_word.test.mjs": [
+      "coral-go/**"
+    ],
+    "no_nan_ids.test.js": [
+      "coral-go/pkg/frontend/static/**"
+    ],
+    "no_native_dialogs.test.mjs": [
+      "coral-go/pkg/frontend/static/**"
+    ],
+    "notice_census.test.mjs": [
+      "coral-go/pkg/frontend/templates/index.html"
+    ],
+    "one_line_resize_census.test.mjs": [
+      "coral-go/pkg/frontend/static/analytics_views.js"
+    ],
+    "operator_activity_words.test.mjs": [
+      "coral-go/internal/server/routes/operator_activity.go",
+      "coral-go/pkg/frontend/static/operator_activity_filters.js",
+      "coral-go/pkg/frontend/static/operator_activity_words.js"
+    ],
+    "outcome_unknown_census.test.mjs": [
+      "coral-go/pkg/frontend/static/board_chat.js",
+      "coral-go/pkg/frontend/static/board_composer.js",
+      "coral-go/pkg/frontend/static/cloud.js",
+      "coral-go/pkg/frontend/static/goal_write.js",
+      "coral-go/pkg/frontend/static/image_attach.js",
+      "coral-go/pkg/frontend/static/outcome_unknown.js",
+      "coral-go/pkg/frontend/static/server_status.js"
+    ],
+    "overload.test.mjs": [
+      "coral-go/pkg/frontend/static/artifact_comment_ask.js",
+      "coral-go/pkg/frontend/static/changed_files.js",
+      "coral-go/pkg/frontend/static/cloud_connect.js",
+      "coral-go/pkg/frontend/static/launch_dialog.js",
+      "coral-go/pkg/frontend/static/mailbox_chats.js",
+      "coral-go/pkg/frontend/static/notes.js",
+      "coral-go/pkg/frontend/static/overload.js",
+      "coral-go/pkg/frontend/static/popout.js",
+      "coral-go/pkg/frontend/static/relaunch_badge.js",
+      "coral-go/pkg/frontend/static/resume_dialog.js",
+      "coral-go/pkg/frontend/static/scheduler.js",
+      "coral-go/pkg/frontend/static/server_ssh_setup.js",
+      "coral-go/pkg/frontend/static/startup_status.js",
+      "coral-go/pkg/frontend/static/team_dialogs.js",
+      "coral-go/pkg/frontend/static/terminal_backend.js",
+      "coral-go/pkg/frontend/static/update_settings.js"
+    ],
+    "pane_census.test.mjs": [
+      "coral-go/**"
+    ],
+    "panel_sandbox.test.js": [
+      "coral-go/pkg/frontend/static/panel_host.html",
+      "coral-go/pkg/frontend/static/panel_sandbox.js"
+    ],
+    "password_recovery_docs_browser.test.js": [
+      "coral-go/internal/auth/testdata/auth_page_signin.html",
+      "coral-go/pkg/frontend/static/password-reset.html",
+      "coral-go/pkg/frontend/static/password_ui.js"
+    ],
+    "phone_query_census.test.mjs": [
+      "coral-go/pkg/frontend/static/phone_layout.js"
+    ],
+    "phone_screens_census.test.mjs": [
+      "coral-go/pkg/frontend/static/phone_screens.js",
+      "coral-go/pkg/frontend/static/reef/index.html",
+      "coral-go/pkg/frontend/static/view_switch.js"
+    ],
+    "pi_extension.test.mjs": [
+      "coral-go/internal/agent/pi_extension/coral_pi.js"
+    ],
+    "polls_ask_fresh.test.mjs": [
+      "coral-go/pkg/frontend/static/editions.js",
+      "coral-go/pkg/frontend/static/fetch_share.js",
+      "coral-go/pkg/frontend/static/knowledge_distill.js"
+    ],
+    "preset_enforcement.test.mjs": [
+      "coral-go/internal/agent/testdata/codex_sandbox_rule.json",
+      "coral-go/internal/agent/testdata/preset_enforcement.golden"
+    ],
+    "prose_census.test.mjs": [
+      "coral-go/**"
+    ],
+    "queue_cloud.test.mjs": [
+      "coral-go/pkg/frontend/templates/index.html"
+    ],
+    "reduced_motion_browser.test.js": [
+      "coral-go/pkg/frontend/static/chat_jump_latest.js",
+      "coral-go/pkg/frontend/static/css/cost_dashboard.css",
+      "coral-go/pkg/frontend/static/lazy_styles.js",
+      "coral-go/pkg/frontend/static/motion.js",
+      "coral-go/pkg/frontend/static/notifications.js",
+      "coral-go/pkg/frontend/static/render.js"
+    ],
+    "restart_conversation_note.test.mjs": [
+      "coral-go/pkg/frontend/static/agent_actions.js",
+      "coral-go/pkg/frontend/static/restart_flow.js"
+    ],
+    "review_earlier_versions_source.test.mjs": [
+      "coral-go/pkg/frontend/static/artifact_review.js"
+    ],
+    "review_tile_color.test.mjs": [
+      "coral-go/pkg/frontend/static/css/activity_ledger.css",
+      "coral-go/pkg/frontend/static/css/needs_rows_compact.css"
+    ],
+    "selected_style.test.mjs": [
+      "coral-go/pkg/frontend/static/css/components.css"
+    ],
+    "server_base.test.js": [
+      "coral-go/pkg/frontend/static/artifact_paths.js",
+      "coral-go/pkg/frontend/static/routes.js",
+      "coral-go/pkg/frontend/static/server_base.js",
+      "coral-go/pkg/frontend/static/state.js"
+    ],
+    "servers_tab_browser.test.js": [
+      "coral-go/pkg/frontend/static/server_access.js",
+      "coral-go/pkg/frontend/static/servers_tab.js",
+      "coral-go/pkg/frontend/templates/cloud/enroll.html"
+    ],
+    "settings_inbox_off_line.test.mjs": [
+      "coral-go/pkg/frontend/static/settings_fields.js"
+    ],
+    "settings_label_case.test.mjs": [
+      "coral-go/pkg/frontend/static/settings_fields.js",
+      "coral-go/pkg/frontend/templates/includes/modals.html"
+    ],
+    "settings_orchestrator_defaults.test.mjs": [
+      "coral-go/pkg/frontend/static/settings_fields.js"
+    ],
+    "settings_view_census.test.mjs": [
+      "coral-go/pkg/frontend/static/css/settings_view.css",
+      "coral-go/pkg/frontend/static/css/variables.css"
+    ],
+    "sidebar_menu_sleep_first.test.mjs": [
+      "coral-go/pkg/frontend/static/session_rows.js"
+    ],
+    "skills_beginner_counts_docs.test.js": [
+      "coral-go/pkg/frontend/static/docs.js",
+      "coral-go/pkg/frontend/static/inbox_artifacts.js"
+    ],
+    "skills_hub_read_source.test.mjs": [
+      "coral-go/pkg/frontend/static/reef/index.html",
+      "coral-go/pkg/frontend/static/skills_tab.js"
+    ],
+    "startup_no_tla.test.js": [
+      "coral-go/pkg/frontend/static/app.js"
+    ],
+    "state_chip_no_tooltip.test.mjs": [
+      "coral-go/pkg/frontend/static/data_table.js"
+    ],
+    "state_label_one_builder.test.mjs": [
+      "coral-go/pkg/frontend/static/data_table.js"
+    ],
+    "storage_lint.test.js": [
+      "coral-go/pkg/frontend/static/safe_storage.js",
+      "coral-go/pkg/frontend/static/theme_init.js"
+    ],
+    "sw_register_push_exempt.test.mjs": [
+      "coral-go/pkg/frontend/static/sw.js",
+      "coral-go/pkg/frontend/static/sw_register.js"
+    ],
+    "tab_family_census.test.mjs": [
+      "coral-go/**"
+    ],
+    "table_inventory.test.mjs": [
+      "coral-go/pkg/frontend/static/data_table.js"
+    ],
+    "task_detail_numbers.test.js": [
+      "coral-go/pkg/frontend/static/task_detail_html.js"
+    ],
+    "task_detail_words.test.mjs": [
+      "coral-go/pkg/frontend/static/task_detail_html.js"
+    ],
+    "tasks_view_census.test.mjs": [
+      "coral-go/pkg/frontend/static/tasks_view.js"
+    ],
+    "team_agents_model_import.test.mjs": [
+      "coral-go/pkg/frontend/static/render.js",
+      "coral-go/pkg/frontend/static/team_agents_page.js"
+    ],
+    "team_health_all_clear_line.test.mjs": [
+      "coral-go/pkg/frontend/static/team_health_fields.js"
+    ],
+    "team_link_dialog_calls.test.mjs": [
+      "coral-go/pkg/frontend/static/account_info.js",
+      "coral-go/pkg/frontend/static/team_link_dialog.js",
+      "coral-go/pkg/frontend/static/team_link_flag.js"
+    ],
+    "team_provider.test.mjs": [
+      "coral-go/pkg/frontend/static/team_provider.js"
+    ],
+    "team_startup_kind.test.js": [
+      "coral-go/pkg/frontend/static/team_startup_waits.js"
+    ],
+    "title_repeats_census.test.mjs": [
+      "coral-go/pkg/frontend/static/data_table.js",
+      "coral-go/pkg/frontend/static/pending_messages.js"
+    ],
+    "toast_fold_browser.test.js": [
+      "coral-go/pkg/frontend/static/notifications.js",
+      "coral-go/pkg/frontend/static/restart_flow.js"
+    ],
+    "toolbar_census.test.mjs": [
+      "coral-go/pkg/frontend/static/css/variables.css"
+    ],
+    "top_nav_actions.test.mjs": [
+      "coral-go/pkg/frontend/static/app_actions.js",
+      "coral-go/pkg/frontend/static/reef/index.html"
+    ],
+    "topbar_contract.test.mjs": [
+      "coral-go/pkg/frontend/**"
+    ],
+    "touch_targets_browser.test.js": [
+      "coral-go/pkg/frontend/static/agent_ui.js",
+      "coral-go/pkg/frontend/static/servers.js",
+      "coral-go/pkg/frontend/static/state.js",
+      "coral-go/pkg/frontend/static/utils.js"
+    ],
+    "ui_consistency_browser.test.js": [
+      "coral-go/pkg/frontend/static/analytics_views.js",
+      "coral-go/pkg/frontend/static/reef/index.html",
+      "coral-go/pkg/frontend/static/state.js",
+      "coral-go/pkg/frontend/static/vendor/marked.min.js",
+      "coral-go/pkg/frontend/static/vendor/purify.min.js"
+    ],
+    "usage_limit.test.mjs": [
+      "coral-go/pkg/frontend/static/settings_core.js",
+      "coral-go/pkg/frontend/static/settings_fields.js",
+      "coral-go/pkg/frontend/static/settings_fill.js",
+      "coral-go/pkg/frontend/static/settings_form.js",
+      "coral-go/pkg/frontend/static/settings_saved_words.js",
+      "coral-go/pkg/frontend/static/usage_limit.js"
+    ],
+    "view_sandbox.test.js": [
+      "coral-go/pkg/frontend/static/view_host.html",
+      "coral-go/pkg/frontend/static/view_sandbox.js"
+    ],
+    "walk65_batch_pins.test.mjs": [
+      "coral-go/pkg/frontend/static/artifact_team_files.js",
+      "coral-go/pkg/frontend/static/jump_to.js",
+      "coral-go/pkg/frontend/static/settings_fields.js",
+      "coral-go/pkg/frontend/static/theme_accent.js",
+      "coral-go/pkg/frontend/static/theme_config.js"
+    ],
+    "window_entry_census.test.mjs": [
+      "coral-go/pkg/frontend/static/app_actions.js",
+      "coral-go/pkg/frontend/static/sessions.js"
+    ],
+    "xterm_internals_census.test.mjs": [
+      "coral-go/pkg/frontend/static/vendor/xterm/xterm.min.js",
+      "coral-go/pkg/frontend/static/xterm_internals.js"
+    ]
   }
 }
