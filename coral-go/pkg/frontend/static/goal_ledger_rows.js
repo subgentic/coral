@@ -53,8 +53,7 @@ export function subjectModels(files, questions, { team, stateOf, openFile, openQ
 }
 
 /** The old hooks the Goals suites and the page's other code select on, kept on the shared row's nodes: the name, the quote, the status pill, the task id on the name. */
-function hooks(row, taskId, compact = false) {
-    if (compact && row.dataset.irKind === 'task') row.classList.add('ir-force-compact');
+function hooks(row, taskId) {
     const name = row.querySelector('.ir-name'); name?.classList.add('gl-name'); if (taskId != null && name) name.dataset.taskId = String(taskId);
     row.querySelector('.ir-quote')?.classList.add('gl-preview'); row.querySelector('.ir-status .chip')?.classList.add('gl-tag');
     if (taskId != null) row.querySelector('.ir-status .chip')?.classList.add('goal-ledger-task-state');
@@ -62,10 +61,10 @@ function hooks(row, taskId, compact = false) {
 }
 
 /** Nodes for a goal's tasks (depth 1) each followed by its files and questions (depth 2). opts: { team, goalTitle, files, questions, ...subject options }. */
-export function taskRows(tasks, { team, goalTitle, files, questions, held = false, modes, compact = false, ...opts }) {
+export function taskRows(tasks, { team, goalTitle, files, questions, held = false, modes, ...opts }) {
     const nodes = [];
     for (const t of [...tasks].sort((a, b) => Number(taskDone(a)) - Number(taskDone(b)))) {
-        nodes.push(hooks(rowOf(taskModel(t, { team, goalTitle, held }), { modes }).row, t.id, compact));
+        nodes.push(hooks(rowOf(taskModel(t, { team, goalTitle, held }), { modes }).row, t.id));
         const mine = a => Number(a.task_id) === Number(t.id);
         for (const m of subjectModels(files.filter(mine), questions.filter(mine), { team, ...opts })) nodes.push(hooks(rowOf(m, { modes }).row));
     }
