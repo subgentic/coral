@@ -75,7 +75,11 @@ func TestQueuesListsResourcesAndDeploysInOneShapeAndShowsWhereItemsStand(t *test
 	code, dep := g.do("operator", "GET", "/api/queues/Shop%20web?type=deploys", nil)
 	require.Equal(t, 200, code)
 	assert.Equal(t, "deploys", dep["type"])
-	assert.Len(t, dep["stages"], 3)
+	var keys []string
+	for _, st := range dep["stages"].([]any) {
+		keys = append(keys, st.(map[string]any)["key"].(string))
+	}
+	assert.Equal(t, []string{"waiting", "landed", "released", "sent_back"}, keys, "the list names every place an item can be, sent back too, as the counts do")
 }
 
 func TestQueuesNameClashNeedsATypeAndBadInputIsRefused(t *testing.T) {
