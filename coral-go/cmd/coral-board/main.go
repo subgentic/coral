@@ -147,6 +147,8 @@ func main() {
 		cmdMerges()
 	case "queues":
 		cmdQueues()
+	case "glossary":
+		cmdGlossary()
 	case "heavy":
 		cmdHeavy()
 	case "send":
