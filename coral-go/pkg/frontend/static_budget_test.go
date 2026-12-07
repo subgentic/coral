@@ -53,7 +53,8 @@ const (
 	// v2.1.24 batch: the approved stage brings the measured tree to 8,667,717 bytes (29,253 over); plus 64 KiB rounded to KiB under the standing policy. Startup JS/CSS caps (start CSS 106343) are unchanged.
 	// v2.1.27 trial: the approved batch (getting-started guide, Needs you compact rows, the Dropbox settings, Share, pins, Agent Info, text size) brings the measured tree to 8,768,370 bytes (34,674 over); plus 64 KiB rounded to KiB under the standing policy. Startup JS/CSS caps (start CSS 106343) are unchanged.
 	// task #24652: the approved phone Agents cards (phone_cards.js, list_drop.js, the card styles) bring the measured tree to 8,902,507 bytes (875 over); plus 64 KiB under the standing policy. Startup JS/CSS caps (start CSS 106343) are unchanged.
-	staticBudget = 8_968_192
+	// v2.1.31 batch: Automations asks, the Queues slices (queue_tab.js, Deploys holds and OK, markers), Spend, goal from an ask bring the measured tree to 8,974,386 bytes (6,194 over); plus 64 KiB under the standing policy. Startup JS/CSS caps (start CSS 106343) are unchanged.
+	staticBudget = 9_040_896
 	// fileBudget is the most one embedded file may hold (the CodeMirror bundle, the largest, is ~1 MB).
 	fileBudget = 1536 << 10
 	// budgetWarnRoom is the room under which the test warns, and budgetPolicyRoom the room a raise leaves.
