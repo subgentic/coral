@@ -158,6 +158,8 @@ if [ -n "$meta" ]; then
   fi
   # install.sh (#14097), from 2.0.65 on: an asset of the release, so the public install line is the file this release built from
   if release_has_install_sh "$want_ver"; then need+=("install.sh"); fi
+  # setup_heaven.sh (#24919), from 2.1.31 on: the Heaven tutorial's script, checked against SHA256SUMS.txt by the pool script
+  if release_has_setup_heaven "$want_ver"; then need+=("setup_heaven.sh"); fi
   # the Mac server tarballs (#23910), from 2.1.27 on: versioned and stable names, each with its bundle; an older tag has none and still passes
   if release_has_mac_server "$want_ver"; then
     for arch in amd64 arm64; do
@@ -313,6 +315,9 @@ if [ -f SHA256SUMS.txt ]; then
   done
   if release_has_install_sh "$want_ver"; then
     case " $listed " in *" install.sh "*) ;; *) fail sha256 "install.sh" "not listed in SHA256SUMS.txt: the signed checksums do not cover the install script" ;; esac
+  fi
+  if release_has_setup_heaven "$want_ver"; then
+    case " $listed " in *" setup_heaven.sh "*) ;; *) fail sha256 "setup_heaven.sh" "not listed in SHA256SUMS.txt: the signed checksums do not cover the Heaven setup script" ;; esac
   fi
 else
   fail sha256 "SHA256SUMS.txt" "missing"
