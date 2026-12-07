@@ -145,15 +145,24 @@ func (h *QueuesHandler) deployDoc(r *http.Request, q board.MergeQueue, withItems
 	for k, v := range q.Definition.Columns {
 		words["column."+k] = v
 	}
+	// The queue's stage list (its own, or the default Waiting, Landed, Released), then sent_back: an item can be sent back out of the queue, so the list and the counts name the same places.
 	stages := []QueueStage{}
-	for _, k := range []string{"waiting", "landed", "released"} {
-		w := q.Definition.Stages[k]
-		if w == "" {
-			w = strings.ToUpper(k[:1]) + k[1:]
+	firstKey, landedKey := "", ""
+	for i, st := range q.EffectiveStages() {
+		stages = append(stages, QueueStage{Key: st.Key, Word: st.Word})
+		words["stage."+st.Key] = st.Word
+		if i == 0 {
+			firstKey = st.Key
 		}
-		stages = append(stages, QueueStage{Key: k, Word: w})
-		words["stage."+k] = w
+		if landedKey == "" && st.Reached != nil && st.Reached.InTag == "" { // the first on_branch stage
+			landedKey = st.Key
+		}
 	}
+	if landedKey == "" {
+		landedKey = firstKey
+	}
+	stages = append(stages, QueueStage{Key: "sent_back", Word: "Sent back"})
+	words["stage.sent_back"] = "Sent back"
 	teams, movers := q.Teams, q.Movers
 	if teams == nil {
 		teams = []string{}
@@ -183,12 +192,12 @@ func (h *QueuesHandler) deployDoc(r *http.Request, q board.MergeQueue, withItems
 		state[b.Number] = b.State
 	}
 	for _, e := range entries {
-		stage := "waiting"
+		stage := firstKey // the store alone is read here: a batch that landed is on the branch, how far past it is git's answer, which /api/merges reads
 		switch {
 		case e.SentBack:
 			stage = "sent_back"
 		case e.Batch > 0 && state[e.Batch] == "landed":
-			stage = "landed"
+			stage = landedKey
 		}
 		d.Counts[stage]++
 		if withItems {
