@@ -92,11 +92,11 @@ func TestEachBudgetIsMeteredOverItsOwnPeriodAndScope(t *testing.T) {
 	g := newBudgetRig(t)
 	g.subscribe("web", "Orchestrator", "Orchestrator", true)
 	g.usage = []store.AgentUsageSummary{
-		budgetUse("web", "QA Engineer", "claude", 600000, 400000, 3, "2026-12-09T14:00:00Z"),  // today: 1.0M
+		budgetUse("web", "QA Engineer", "claude", 600000, 400000, 3, "2026-12-09T14:00:00Z"),   // today: 1.0M
 		budgetUse("web", "Frontend Dev", "claude", 1500000, 400000, 9, "2026-12-09T10:00:00Z"), // today: 1.9M
 		budgetUse("docs", "Docs Writer", "codex", 2000000, 1300000, 0, "2026-12-09T09:00:00Z"), // today, another team: 3.3M
-		budgetUse("web", "QA Engineer", "claude", 300000, 0, 1, "2026-12-07T12:00:00Z"),       // Monday: this week, not today
-		budgetUse("web", "Research Scout", "gemini", 9000000, 0, 0, "2026-12-09T11:00:00Z"),   // reports no usage: never counted
+		budgetUse("web", "QA Engineer", "claude", 300000, 0, 1, "2026-12-07T12:00:00Z"),        // Monday: this week, not today
+		budgetUse("web", "Research Scout", "gemini", 9000000, 0, 0, "2026-12-09T11:00:00Z"),    // reports no usage: never counted
 	}
 	code, out := g.do("operator", "PUT", "/api/spend-queues/Daily%20budgets", budgetDaily)
 	require.Equal(t, 201, code, "%v", out)
@@ -261,4 +261,28 @@ func TestTheSharedQueuesReadIncludesSpendQueues(t *testing.T) {
 	code, out = g.do("operator", "GET", "/api/queues?type=nothing", nil)
 	assert.Equal(t, 400, code)
 	assert.True(t, strings.Contains(out["error"].(string), "spend"))
+}
+
+// A budget's and a queue's names are written by a person or an agent: the notice quotes them defused, so a name like "@QA Engineer" tags no one; only the Orchestrators the notice is for are tagged (#9265).
+func TestTheSpendNoticeTagsOnlyTheOrchestrators(t *testing.T) {
+	g := newBudgetRig(t)
+	g.subscribe("web", "Orchestrator", "Orchestrator", true)
+	g.subscribe("web", "QA Engineer", "QA", false)
+	g.usage = []store.AgentUsageSummary{budgetUse("web", "QA Engineer", "claude", 2000000, 500000, 0, "2026-12-09T14:00:00Z")}
+	body := map[string]any{"limits": map[string]any{"budgets": []any{map[string]any{"name": "@QA Engineer look", "scope": map[string]any{"team": "web"}, "amount": 3000000}}}}
+	code, out := g.do("operator", "PUT", "/api/spend-queues/QA%20Engineer:%20stop", body)
+	require.Equal(t, 201, code, "%v", out)
+	require.Equal(t, 1, g.sh.Tell(t.Context()))
+	msgs, err := g.bs.ListMessages(t.Context(), "web", 50, 0, 0)
+	require.NoError(t, err)
+	var note string
+	for _, m := range msgs {
+		if m.SubscriberID == "Coral Spend" {
+			note = m.Content
+		}
+	}
+	require.NotEmpty(t, note)
+	assert.True(t, strings.HasPrefix(note, "@Orchestrator [Coral spend]"), "the Orchestrator is tagged: %q", note)
+	assert.NotContains(t, note, "@QA Engineer", "the budget's name is quoted defused")
+	assert.NotContains(t, note, "(QA Engineer:", "the queue's name is quoted defused")
 }

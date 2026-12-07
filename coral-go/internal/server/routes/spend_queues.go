@@ -14,6 +14,7 @@ import (
 
 	at "github.com/subgentic/coral/internal/agenttypes"
 	"github.com/subgentic/coral/internal/board"
+	"github.com/subgentic/coral/internal/clitext"
 	"github.com/subgentic/coral/internal/limitwaits"
 	"github.com/subgentic/coral/internal/store"
 )
@@ -509,7 +510,7 @@ func (h *SpendQueuesHandler) Tell(ctx context.Context) int {
 				if err != nil || !fresh {
 					continue
 				}
-				if _, err := h.B.PostSystemMessage(ctx, b, "Coral Spend", h.tellText(ctx, b, q, m), nil); err != nil {
+				if _, err := h.postSpendNotice(ctx, b, h.tellText(ctx, b, q, m)); err != nil {
 					_ = h.B.ForgetSpendTold(ctx, q.Name, m.Name, m.Period.Key, b)
 					continue
 				}
@@ -529,8 +530,16 @@ func (h *SpendQueuesHandler) tellText(ctx context.Context, project string, q boa
 			}
 		}
 	}
-	return fmt.Sprintf("%s[Coral spend] The budget %q (%s) is at %d%% %s: %s of %s %s. Nothing is held: this is a notice, once %s.",
-		to, m.Name, q.Name, m.Share, m.Period.Word, spendAmount(m.Used, m.Unit), spendAmount(m.Amount, m.Unit), m.Unit, m.Period.Word)
+	names := h.B.BoardMentionNames(ctx, project)
+	quote := func(s string) string { return board.DefuseMentions(clitext.Clean(s), names) }
+	return fmt.Sprintf("%s[Coral spend] The budget \"%s\" (%s) is at %d%% %s: %s of %s %s. Nothing is held: this is a notice, once %s.",
+		to, quote(m.Name), quote(q.Name), m.Share, m.Period.Word, spendAmount(m.Used, m.Unit), spendAmount(m.Amount, m.Unit), m.Unit, m.Period.Word)
+}
+
+// postSpendNotice posts a spend notice whose quoted names already went through board.DefuseMentions in tellText: it is stored as given, because cleaning it again would remove the
+// zero-width spaces that defuse them (the notice census, #9265). The live @tags are the board's Orchestrators, written from its subscriber list.
+func (h *SpendQueuesHandler) postSpendNotice(ctx context.Context, project, text string) (*board.Message, error) {
+	return h.B.PostSystemDefusedMessage(ctx, project, "Coral Spend", text, nil)
 }
 
 // Run looks every interval (a minute when 0) until ctx ends: a budget is counted at most a minute late (spec section 4.1).
