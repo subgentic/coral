@@ -14,51 +14,73 @@ func TestEndingOneRunLeavesTheSameAgentsOtherClaimsHeld(t *testing.T) {
 		require.NoError(t, q.Define(Resource{Key: "mac-heavy", Slots: 3}))
 		require.NoError(t, q.Define(Resource{Key: "mini", Slots: 1}))
 		require.NoError(t, q.Define(Resource{Key: "epoch-go", Slots: 2}))
+		require.NoError(t, q.Define(Resource{Key: "solo", Slots: 1})) // in no pool: nothing shares its slot
 		require.NoError(t, q.Define(Resource{Key: "cdp-pool", Members: []string{"mac-heavy", "mini"}}))
 		require.NoError(t, q.Define(Resource{Key: "go-pool", Members: []string{"epoch-go", "mini", "mac-heavy"}}))
 		return q
 	}
-	heldBy := func(q *Queue, key string) int {
-		st, err := q.Status(key)
-		require.NoError(t, err)
+	heldBy := func(q *Queue) int { // real slots held by Dev: a pool and its member list the same holder, so count the members only
 		n := 0
-		for _, h := range st.Holders {
-			if h.Claimant.Agent == "Dev" {
-				n++
+		for _, k := range []string{"mac-heavy", "mini", "epoch-go", "solo"} {
+			st, err := q.Status(k)
+			require.NoError(t, err)
+			for _, h := range st.Holders {
+				if h.Claimant.Agent == "Dev" {
+					n++
+				}
 			}
 		}
 		return n
 	}
-	for _, c := range []struct{ name, first, second string }{
-		{"direct member then pool", "mini", "cdp-pool"},
-		{"pool then direct member", "cdp-pool", "mini"},
-		{"two pools sharing a member", "go-pool", "cdp-pool"},
-		{"two pools sharing a member, reversed", "cdp-pool", "go-pool"},
-		{"two unrelated resources", "epoch-go", "mac-heavy"},
+	// second names what the second claim asks for. The queue keeps one entry per agent across a pool and its members, and refuses a claim on another member than the one the entry holds (ErrWrongTarget):
+	// so "pool then member" asks for the member the pool granted, and "unrelated" is a resource in no pool. Every case below must be accepted: a refused claim is a failure here, not a skip.
+	for _, c := range []struct {
+		name, first string
+		second      func(q *Queue) string
+		entries     int // entries after both claims: runs on one entry share it, a pool is related to its own members only, so two pools (or a pool and a resource outside it) have one each
+	}{
+		{"direct member then its pool", "mini", func(*Queue) string { return "cdp-pool" }, 1},
+		{"pool then the member it granted", "cdp-pool", func(q *Queue) string { return q.entryFor("cdp-pool", "Dev").Member }, 1},
+		{"two pools sharing a member", "go-pool", func(*Queue) string { return "cdp-pool" }, 2},
+		{"two pools sharing a member, reversed", "cdp-pool", func(*Queue) string { return "go-pool" }, 2},
+		{"unrelated resources", "epoch-go", func(*Queue) string { return "solo" }, 2},
 	} {
-		for _, endFirst := range []bool{true, false} {
-			t.Run(c.name, func(t *testing.T) {
+		for _, how := range []string{"first run ends", "second run ends", "hook gives back its plain hold"} {
+			t.Run(c.name+"/"+how, func(t *testing.T) {
 				q := setup(t)
+				if how == "hook gives back its plain hold" {
+					_, err := q.Claim(c.first, Claimant{Agent: "Dev"}) // the shell hook's own hold, no run id
+					require.NoError(t, err)
+				}
 				a, err := q.Claim(c.first, Claimant{Agent: "Dev", RunID: "run-1"})
 				require.NoError(t, err)
 				require.True(t, a.Granted)
-				b, err := q.Claim(c.second, Claimant{Agent: "Dev", RunID: "run-2"})
-				if err != nil { // the queue refuses a second claim on a slot it cannot share: then there is nothing of the first to lose
-					t.Skipf("the second claim is refused: %v", err)
-				}
+				second := c.second(q)
+				b, err := q.Claim(second, Claimant{Agent: "Dev", RunID: "run-2"})
+				require.NoError(t, err, "the second claim is one the queue accepts")
 				require.True(t, b.Granted)
-				endKey, endRun, stayKey := c.first, "run-1", c.second
-				if !endFirst {
-					endKey, endRun, stayKey = c.second, "run-2", c.first
+				require.Equal(t, c.entries, len(q.entries), "the entries the two claims made")
+				before := heldBy(q)
+
+				var stayKey string
+				switch how {
+				case "first run ends":
+					require.NoError(t, q.ReleaseRun(c.first, "Dev", "run-1"))
+					stayKey = second
+				case "second run ends":
+					require.NoError(t, q.ReleaseRun(second, "Dev", "run-2"))
+					stayKey = c.first
+				default:
+					require.NoError(t, q.ReleaseBase(c.first, "Dev", "idle"))
+					stayKey = c.first
 				}
-				require.NoError(t, q.ReleaseRun(endKey, "Dev", endRun))
-				total := 0
-				for _, k := range []string{"mac-heavy", "mini", "epoch-go"} {
-					total += heldBy(q, k)
+				want := before
+				if c.entries == 2 && how != "hook gives back its plain hold" {
+					want = before - 1 // two entries: the ended run's own slot goes, the other entry's stands
 				}
-				assert.Equal(t, 1, total, "the other run's claim still stands")
+				assert.Equal(t, want, heldBy(q), "only what ended is given back")
 				_, err = q.Renew(stayKey, "Dev")
-				assert.NoError(t, err, "and it can still be renewed: no not_holder for the run that did not end")
+				assert.NoError(t, err, "and what did not end can still be renewed: no not_holder")
 			})
 		}
 	}
