@@ -126,7 +126,10 @@ const BASE = require('./test_base').BASE;
         await waitFor(`(() => { const m = document.getElementById('settings-modal'); return m && m.style.display !== 'none'; })()`, 'the settings dialog on a cold page', 5000);
         for (const m of ['modals.js', 'team_dialogs.js', 'launch_dialog.js', 'team_wizard.js', 'launch_core.js', 'board_launches.js', 'persona_io.js', 'inbox_reviews.js', 'review_pages.js', 'inbox_review_state.js']) assert.equal(count(m), 0, 'opening Settings does not request ' + m);
         assert.equal(count('settings_modal.js'), 1); assert.equal(count('settings_dialog.js'), 0, 'the Settings dialog is bundled in its modal family'); assert.equal(count('settings_fields.js'), 0, 'the field schemas share that family too');
+        // Measure the completed Appearance controls, not the frame before their lazy imports (task #24821).
+        await waitFor(`document.querySelector('#settings-modal .text-size-seg') && document.querySelector('#settings-modal .row-size-control')`, 'Appearance controls rendered', 5000);
         const nStatic = reqs.slice(before).filter(u => /\/static\//.test(u)).length;
+        console.log('Settings request list: ' + JSON.stringify(reqs.slice(before).filter(u => /\/static\//.test(u)).map(u => new URL(u).pathname)));
         assert.ok(!reqs.slice(before).some(u => /\/review_counts\.js/.test(u)), 'startup\'s deferred review counts are not counted as Settings\' files (#14928): ' + JSON.stringify(reqs.slice(before).filter(u => /\/static\//.test(u)).map(u => new URL(u).pathname)));
         assert.ok(nStatic <= 27, 'opening Settings loads at most 27 static files (Appearance includes Row size again): ' + nStatic + ' ' + JSON.stringify(reqs.slice(before).filter(u => /\/static\//.test(u)).map(u => new URL(u).pathname)));
         assert.deepEqual(await ev(`[...document.querySelectorAll('#settings-tabs .settings-nav-label')].map(e => e.textContent)`), ['You', 'Agents', 'This computer', 'Access'], 'Settings grouping remains available without a separate lazy request');

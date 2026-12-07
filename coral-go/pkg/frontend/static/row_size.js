@@ -1,7 +1,6 @@
 /* One device-local preference for every list (#24206). theme_init applies it before
  * first paint; only the root stores the current value. Numeric tables keep their renderer. */
-import { loadStyles } from './lazy_styles.js';
-await loadStyles('row_size.css');
+// Settings owns this picker and its styles; both travel with its lazy dialog family.
 import { el } from './dom_el.js';
 import { browserLocal } from './safe_storage.js';
 const KEY = 'coral-row-size';

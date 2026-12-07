@@ -88,3 +88,10 @@
 .settings-reset[data-below] { flex: 0 0 100%; width: auto; height: 1.9em; margin: 0; } /* a phone's switch row is a wrapping flex row (settings_view.css): its own line, as tall as the Reset */
 .settings-reset[data-below] > * { bottom: 0; }
 #settings-cloud .cloud-advanced { align-self: stretch; } /* the commands' Advanced fold (#16717) is as wide as the card, so the command row in it is a full-width box with Copy at its end (#7626) */
+
+/* One Row size control, in Settings > Appearance (#24206). */
+.row-size-control { --accent-dim: color-mix(in srgb, var(--link-text) 14%, transparent); --text-on-accent: var(--link-text); flex: none; vertical-align: middle; }
+.row-size-control > .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-xs); }
+.row-size-setting { flex-wrap: wrap; } /* at 200% text on a phone the two do not fit side by side: Compact goes under Normal rather than being cut (phone_targets_census_b, task #24243) */
+.row-size-setting > .btn { flex: 1 1 0; min-width: max-content; padding-inline: var(--space-sm); white-space: normal; }
+.row-size-setting > .btn > svg { flex: none; }
