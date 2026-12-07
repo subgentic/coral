@@ -10,10 +10,10 @@ import { showView } from './utils.js';
 await loadStyles('automation_asks.css');
 const DT = await importOnce('./data_table.js');
 const { parts } = await importOnce('./inbox_row.js');
-// The Normal / Compact switch on an ask's page is row_size.js, which travels in the Settings dialog's lazy bundle (#24821): start loading it now, without holding up the list,
-// and openAsk waits for it with its own read, so the switch is drawn with the page, never after it (task #24930).
+// The Ask page's picker travels in the Settings bundle. Load it with that page's read,
+// not the Asks list: the picker still exists on first draw (#24930), without fetching Settings for Automations.
 let RowSize = null;
-const rowSizeReady = importOnce('./row_size.js').then(m => { RowSize = m; }, () => {});
+const rowSizeReady = () => importOnce('./row_size.js').then(m => { RowSize = m; }, () => {});
 
 // ── The list, read from the computer ────────────────────────────────────
 let asks = [], running = 0, loaded = false, failed = false, pending = null;
@@ -119,7 +119,7 @@ export function leaveAsk() {
 /** Open the ask's page in the Automations view; false when there is no such ask. */
 export async function openAsk(id) {
     const seq = ++pageSeq;
-    const [r] = await Promise.all([fetch(`/api/intakes/${encodeURIComponent(id)}`).catch(() => null), rowSizeReady]);
+    const [r] = await Promise.all([fetch(`/api/intakes/${encodeURIComponent(id)}`).catch(() => null), rowSizeReady()]);
     if (seq !== pageSeq) return true;
     if (!r || r.status === 404) return false;
     const d = r.ok ? await r.json().catch(() => null) : null;
