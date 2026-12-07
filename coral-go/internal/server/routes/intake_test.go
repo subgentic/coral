@@ -95,7 +95,12 @@ func TestCodingTeamRolesMatchTheDashboardTemplate(t *testing.T) {
 	require.Len(t, agents, 7)
 	for i, a := range agents {
 		assert.Equal(t, js[i][0], a.Name)
-		assert.True(t, strings.HasPrefix(a.Prompt, js[i][1]), "%s's prompt starts with the dashboard template's", a.Name)
+		want := js[i][1]
+		if i == 0 { // #24816: an ask's Orchestrator is not told to discuss its plan first; when to ask comes from the playbook
+			want = strings.TrimSuffix(strings.SplitN(want, " Discuss your plan", 2)[0], " ")
+			assert.NotContains(t, a.Prompt, "Discuss your plan with the operator")
+		}
+		assert.True(t, strings.HasPrefix(a.Prompt, want), "%s's prompt starts with the dashboard template's", a.Name)
 		require.NotNil(t, a.Capabilities)
 		assert.Contains(t, a.Capabilities.Allow, "shell")
 	}
