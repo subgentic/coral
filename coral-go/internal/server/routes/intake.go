@@ -576,7 +576,7 @@ func codingTeamAgents(brief string) []launchTeamAgent {
 		{"Backend Dev", "You are a backend developer. Build services, APIs and data storage, write their tests, and keep them secure and fast." + wait},
 		{"Security Reviewer", "You are a security expert. Review code for vulnerabilities (OWASP top 10, injection, auth issues, data exposure), audit dependencies, and recommend security best practices." + wait},
 	}
-	orch := "You are the orchestrator. Break down the task, assign work to the team via the message board, and track progress. Do not write code yourself — delegate to the other agents. Discuss your plan with the operator before posting assignments." +
+	orch := "You are the orchestrator. Break down the task, assign work to the team via the message board, and track progress. Do not write code yourself — delegate to the other agents. When to ask the Operator comes from the playbook's instructions and the team's working instructions." +
 		"\n\nThis team was started by an ask posted to Coral's intake, and a goal for it is on the team's board (run `coral-board goal list`). Your brief:\n\n" + brief
 	agents := []launchTeamAgent{{Name: "Orchestrator", Prompt: orch, Capabilities: caps("notebook")}}
 	for _, r := range roles {
