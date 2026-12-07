@@ -222,13 +222,13 @@ GET /api/needs-you view
 GET /api/operator-asks view
 GET /api/pinned-folders view
 GET /api/proposals view
+GET /api/queues never
+GET /api/queues/{name} never
 GET /api/relayed-grant-notices never
 GET /api/reminders never
 GET /api/reminders/agents never
 GET /api/reminders/{reminderID} never
 GET /api/resource-spread never
-GET /api/queues never
-GET /api/queues/{name} never
 GET /api/resources view
 GET /api/resources/{name} view
 GET /api/review-drafts/counts view
