@@ -50,6 +50,7 @@ DELETE /api/sessions/live/{name}/notes/{noteID} interact
 DELETE /api/sessions/live/{name}/tasks/{taskID} interact
 DELETE /api/shared-images/{id} never
 DELETE /api/skills/{id} never
+DELETE /api/spend-queues/{name} never
 DELETE /api/system/debug-input-log never
 DELETE /api/tags/{tagID} never
 DELETE /api/teams/detail/{name} never
@@ -298,6 +299,8 @@ GET /api/skills view
 GET /api/skills/search view
 GET /api/skills/{id} view
 GET /api/spec.json never
+GET /api/spend-queues never
+GET /api/spend-queues/{name} never
 GET /api/system/api-key never
 GET /api/system/artifact-store never
 GET /api/system/artifact-store/kept never
@@ -743,6 +746,7 @@ PUT /api/sessions/live/{name}/instructions never
 PUT /api/sessions/live/{name}/name-color interact
 PUT /api/settings never
 PUT /api/settings/git-diff-mode interact
+PUT /api/spend-queues/{name} never
 PUT /api/system/codex-trust-hooks never
 PUT /api/system/database-security never
 PUT /api/system/hub-mode never
