@@ -212,7 +212,7 @@ func TestWhoMayMakeAndRemoveASpendQueueAndWhatIsRefused(t *testing.T) {
 		body map[string]any
 		want string
 	}{
-		{map[string]any{"limits": map[string]any{"budgets": []any{map[string]any{"name": "B", "scope": "all", "amount": 10}}}, "stages": []any{map[string]any{"key": "slowed", "at": 90, "do": "cheaper_model"}}}, "comes in a later Coral"}, // hold_new_work came with slice 10 (task #24845); cheaper_model is slice 12
+		{map[string]any{"limits": map[string]any{"budgets": []any{map[string]any{"name": "B", "scope": "all", "amount": 10}}}, "stages": []any{map[string]any{"key": "slowed", "at": 90, "do": "cheaper_model"}}}, "slowed needs model"}, // cheaper_model came with slice 12 (task #24847)
 		{map[string]any{"limits": map[string]any{"budgets": []any{map[string]any{"name": "B", "scope": "all", "amount": 10, "colour": "red"}}}}, `unknown field "colour"`},
 		{map[string]any{"type": "resources", "limits": map[string]any{}}, "has its own"},
 		{map[string]any{"name": "Other", "limits": map[string]any{}}, "the address names"},

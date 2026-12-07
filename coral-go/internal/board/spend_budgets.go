@@ -9,10 +9,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/subgentic/coral/internal/agenttypes"
 	"github.com/subgentic/coral/pkg/resourcequeue"
 )
 
@@ -108,6 +111,8 @@ type SpendStage struct {
 	At    int          `json:"at,omitempty"`
 	Do    string       `json:"do,omitempty"`
 	Offer []SpendOffer `json:"offer,omitempty"`
+	// Model is the slowed stage's cheaper model for each kind of agent ({claude: claude-haiku-5-5}); an agent of a kind it does not name is not switched (task #24847).
+	Model map[string]string `json:"model,omitempty"`
 }
 
 // SpendOffer is one answer of the Operator's question: add an amount for this period ({add: N}), or let the work wait ("wait").
@@ -166,13 +171,15 @@ type SpendQueue struct {
 	UpdatedAt string `json:"updated_at"`
 }
 
-// The stage keys, in order (spec section 4). Slice 10 adds waiting and asked; slowed comes with a later slice and is refused until then, so no definition promises what Coral does not do.
+// The stage keys, in order (spec section 4): slice 9 tells, slice 10 holds and asks, slice 12 slows (task #24847).
 var (
 	SpendStageKeys = []string{"running", "told", "slowed", "waiting", "asked"}
-	spendLater     = map[string]string{"slowed": "cheaper_model"}
-	spendDo        = map[string]string{"told": "tell_orchestrator", "waiting": "hold_new_work", "asked": "ask_operator"}
-	spendPeriods   = []string{"day", "week", "month"}
-	spendUnits     = []string{"tokens", "usd"}
+	spendDo        = map[string]string{"told": "tell_orchestrator", "slowed": "cheaper_model", "waiting": "hold_new_work", "asked": "ask_operator"}
+	// SpendModelKinds are the kinds of agent a slowed stage can name: those that run a model Coral can set (a terminal runs none).
+	SpendModelKinds = []string{agenttypes.Claude, agenttypes.Codex, agenttypes.Pi, agenttypes.Agy, agenttypes.Antigravity, agenttypes.Gemini, agenttypes.Hermes, agenttypes.Opencode}
+	spendModelValue = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/@\[\]-]{0,127}$`)
+	spendPeriods    = []string{"day", "week", "month"}
+	spendUnits      = []string{"tokens", "usd"}
 )
 
 // SpendTellAt is the share of the told stage when a definition names no stages (the spec's 80%).
@@ -314,9 +321,6 @@ func (q SpendQueue) clean() (SpendQueue, error) {
 		if at < 0 {
 			return q, invalidSpend("stage " + st.Key + " is not one of " + strings.Join(SpendStageKeys, ", "))
 		}
-		if do, later := spendLater[st.Key]; later {
-			return q, invalidSpend("the stage " + st.Key + " (" + do + ") comes in a later Coral; this one tells the Orchestrators (told), holds new work (waiting) and asks you (asked)")
-		}
 		if keys[st.Key] || at < last {
 			return q, invalidSpend("the stages go in the order " + strings.Join(SpendStageKeys, ", ") + ", each once")
 		}
@@ -340,6 +344,22 @@ func (q SpendQueue) clean() (SpendQueue, error) {
 			if st.Key != "asked" && len(st.Offer) > 0 {
 				return q, invalidSpend("only asked has an offer")
 			}
+			if st.Key != "slowed" && len(st.Model) > 0 {
+				return q, invalidSpend("only slowed has a model")
+			}
+		}
+		if st.Key == "slowed" {
+			if len(st.Model) == 0 {
+				return q, invalidSpend("slowed needs model: the cheaper model for each kind of agent, such as {claude: claude-haiku-5-5}")
+			}
+			for kind, model := range st.Model {
+				if !slices.Contains(SpendModelKinds, kind) {
+					return q, invalidSpend("slowed's model names a kind of agent: " + strings.Join(SpendModelKinds, ", ") + "; not " + strconv.Quote(kind))
+				}
+				if !spendModelValue.MatchString(model) {
+					return q, invalidSpend("slowed's model for " + kind + " is a model name, such as claude-haiku-5-5")
+				}
+			}
 		}
 		if st.Key == "asked" {
 			if len(st.Offer) == 0 {
@@ -361,6 +381,9 @@ func (q SpendQueue) clean() (SpendQueue, error) {
 				return q, invalidSpend(`"wait" is offered once`)
 			}
 		}
+	}
+	if slow, wait := q.StageAt("slowed"), q.StageAt("waiting"); slow > 0 && wait > 0 && slow >= wait {
+		return q, invalidSpend(fmt.Sprintf("slowed (at %d) comes before waiting (at %d): work slows before it stops", slow, wait))
 	}
 	if !keys["running"] {
 		q.Stages = append([]SpendStage{{Key: "running"}}, q.Stages...)
@@ -416,6 +439,9 @@ func (q SpendQueue) Matches() bool {
 	return false
 }
 
+// Slows says whether the queue switches agents to a cheaper model at some share (cheaper_model): it waits for the Operator's approval when an Orchestrator makes it (open question 5).
+func (q SpendQueue) Slows() bool { return q.Stage("slowed") != nil }
+
 // Holds says whether the queue holds new work at some share (hold_new_work): the stage that waits for the Operator's approval when an Orchestrator makes it.
 func (q SpendQueue) Holds() bool { return q.Stage("waiting") != nil }
 
@@ -437,7 +463,7 @@ func (s *Store) initSpendQueues(ctx context.Context) error {
 		board TEXT NOT NULL DEFAULT '', amount REAL NOT NULL DEFAULT 0, what TEXT NOT NULL DEFAULT '', at TEXT NOT NULL, agent TEXT NOT NULL DEFAULT '', unit TEXT NOT NULL DEFAULT '')`); err != nil {
 		return err
 	}
-	for _, col := range []string{"agent", "unit"} { // slice 11: a table made by slice 9 or 10 gains the paid call's agent and unit
+	for _, col := range []string{"agent", "unit", "model"} { // slice 11: a table made by slice 9 or 10 gains the paid call's agent and unit; slice 12: a switch's model
 		var n int
 		if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM pragma_table_info('spend_records') WHERE name = ?`, col).Scan(&n); err != nil {
 			return err
@@ -461,8 +487,16 @@ func (s *Store) initSpendQueues(ctx context.Context) error {
 	if _, err := s.db.ExecContext(ctx, `CREATE UNIQUE INDEX IF NOT EXISTS idx_spend_records_asked ON spend_records(queue, budget, period) WHERE kind = 'asked'`); err != nil {
 		return err
 	}
-	_, err := s.db.ExecContext(ctx, `CREATE UNIQUE INDEX IF NOT EXISTS idx_spend_records_held ON spend_records(queue, budget, period, what) WHERE kind = 'held'`)
-	return err
+	if _, err := s.db.ExecContext(ctx, `CREATE UNIQUE INDEX IF NOT EXISTS idx_spend_records_held ON spend_records(queue, budget, period, what) WHERE kind = 'held'`); err != nil {
+		return err
+	}
+	// Once per agent, budget and period: an agent switched to the cheaper model (slowed), and switched back (restored), task #24847. Read by agent.
+	for _, kind := range []string{"slowed", "restored"} {
+		if _, err := s.db.ExecContext(ctx, `CREATE UNIQUE INDEX IF NOT EXISTS idx_spend_records_`+kind+` ON spend_records(board, agent, queue, budget, period) WHERE kind = '`+kind+`'`); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // spendDoc is what the definition column holds.
@@ -573,20 +607,21 @@ type SpendRecord struct {
 	ID     int64   `json:"id"`
 	Queue  string  `json:"queue"`
 	Budget string  `json:"budget"`
-	Kind   string  `json:"kind"` // told | held | asked | added | paid
+	Kind   string  `json:"kind"` // told | held | asked | added | paid | slowed | restored
 	Period string  `json:"period"`
 	Board  string  `json:"board,omitempty"`
 	Amount float64 `json:"amount,omitempty"`
 	What   string  `json:"what,omitempty"`
 	At     string  `json:"at"`
-	Agent  string  `json:"agent,omitempty"` // paid: who made the call
+	Agent  string  `json:"agent,omitempty"` // paid: who made the call; slowed, restored: who was switched
 	Unit   string  `json:"unit,omitempty"`  // paid: usd or tokens
+	Model  string  `json:"model,omitempty"` // slowed: the cheaper model (what is the one it ran before); restored: the cheaper model it left (what is the one it went back to)
 }
 
-const spendRecordCols = `id, queue, budget, kind, period, board, amount, what, at, agent, unit`
+const spendRecordCols = `id, queue, budget, kind, period, board, amount, what, at, agent, unit, model`
 
 func (r *SpendRecord) scan(row interface{ Scan(...any) error }) error {
-	return row.Scan(&r.ID, &r.Queue, &r.Budget, &r.Kind, &r.Period, &r.Board, &r.Amount, &r.What, &r.At, &r.Agent, &r.Unit)
+	return row.Scan(&r.ID, &r.Queue, &r.Budget, &r.Kind, &r.Period, &r.Board, &r.Amount, &r.What, &r.At, &r.Agent, &r.Unit, &r.Model)
 }
 
 // RecordSpendPaid records one paid call of team's agent in the queue at at: amount in unit, what in plain words (never a command line). It counts in every budget of the queue whose scope and unit are its own.
@@ -686,6 +721,45 @@ func (s *Store) RecordSpendHeld(ctx context.Context, queue, budget, period, team
 	return n > 0, nil
 }
 
+// RecordSpendSlowed records that the agent of team was switched from model from to model to by the budget in this period; false when it already was this period.
+func (s *Store) RecordSpendSlowed(ctx context.Context, queue, budget, period, team, agent, from, to string, at time.Time) (bool, error) {
+	return s.recordSwitch(ctx, "slowed", queue, budget, period, team, agent, from, to, at)
+}
+
+// RecordSpendRestored records that the agent went back to model back, leaving the cheaper model left, after the period slowed names; false when it already did.
+func (s *Store) RecordSpendRestored(ctx context.Context, slowed SpendRecord, back, left string, at time.Time) (bool, error) {
+	return s.recordSwitch(ctx, "restored", slowed.Queue, slowed.Budget, slowed.Period, slowed.Board, slowed.Agent, back, left, at)
+}
+
+func (s *Store) recordSwitch(ctx context.Context, kind, queue, budget, period, team, agent, what, model string, at time.Time) (bool, error) {
+	res, err := s.db.ExecContext(ctx, `INSERT OR IGNORE INTO spend_records (queue, budget, kind, period, board, what, at, agent, model) VALUES (?,?,?,?,?,?,?,?,?)`,
+		queue, budget, kind, period, team, what, at.UTC().Format(time.RFC3339), agent, model)
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n > 0, nil
+}
+
+// SpendSlowedOf is every switch of the agent of team to a cheaper model that has not gone back yet, oldest first.
+func (s *Store) SpendSlowedOf(ctx context.Context, team, agent string) ([]SpendRecord, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT `+spendRecordCols+` FROM spend_records r WHERE board = ? AND agent = ? AND kind = 'slowed' AND NOT EXISTS (
+		SELECT 1 FROM spend_records b WHERE b.board = r.board AND b.agent = r.agent AND b.queue = r.queue AND b.budget = r.budget AND b.period = r.period AND b.kind = 'restored') ORDER BY id`, team, agent)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []SpendRecord{}
+	for rows.Next() {
+		var r SpendRecord
+		if err := r.scan(rows); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
 // RecordSpendAsked marks that the Operator is asked about the budget in this period, on board; the record's id is what the question's buttons carry. id is 0 when it already was asked.
 func (s *Store) RecordSpendAsked(ctx context.Context, queue, budget, period, board string, used float64) (int64, error) {
 	res, err := s.db.ExecContext(ctx, `INSERT OR IGNORE INTO spend_records (queue, budget, kind, period, board, amount, what, at) VALUES (?,?,'asked',?,?,?,'',?)`,
@@ -739,7 +813,7 @@ func (s *Store) SpendAdded(ctx context.Context, queue, budget, period string) (f
 }
 
 // DecideSpendQueue applies the Operator's answer to a queue waiting for approval, when its definition is still the one the question named (hash): approve keeps every stage and holds from now on; deny
-// takes the waiting and asked stages out, so the queue tells and nothing more. ok is false when the queue is gone, not waiting, or changed.
+// takes the slowed, waiting and asked stages out, so the queue tells and nothing more. ok is false when the queue is gone, not waiting, or changed.
 func (s *Store) DecideSpendQueue(ctx context.Context, name, hash string, approve bool) (out *SpendQueue, ok bool, err error) {
 	cur, err := s.GetSpendQueue(ctx, name)
 	if err != nil || cur == nil || !cur.Pending || cur.DefinitionHash() != hash {
@@ -750,7 +824,7 @@ func (s *Store) DecideSpendQueue(ctx context.Context, name, hash string, approve
 	if !approve {
 		kept := q.Stages[:0:0]
 		for _, st := range q.Stages {
-			if st.Key != "waiting" && st.Key != "asked" {
+			if st.Key != "slowed" && st.Key != "waiting" && st.Key != "asked" {
 				kept = append(kept, st)
 			}
 		}

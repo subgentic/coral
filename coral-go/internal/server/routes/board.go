@@ -32,6 +32,7 @@ func taskClaimNudge(taskID int64) string {
 // BoardHandler handles message board HTTP endpoints.
 type BoardHandler struct {
 	spendClaim     SpendClaimFunc                                                                                      // hold_new_work at a claim (task #24845); nil: no budget holds
+	spendSlow      func(ctx context.Context, project, agent string)                                                    // cheaper_model after a claim (task #24847); nil: no budget switches models
 	spendButtons   SpendButtonFunc                                                                                     // the spend queues' question buttons (task #24845)
 	setFieldImages func(ctx context.Context, project, kind, owner string, pictures map[string][]board.GoalImage) error // nil: the store; a test's seam (#20758)
 	nameRule       func(w http.ResponseWriter, ctx context.Context, project, name, exceptSessionName string) bool      // names are unique in a team, archived agents included (#19673)

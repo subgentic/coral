@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -28,6 +29,13 @@ func (s *Server) registerSpendQueues(r chi.Router) *routes.SpendQueuesHandler {
 			return s.limitWaits.Open()
 		},
 		Taken: s.queueNameTaken,
+		// cheaper_model (task #24847): the Operator's checked live switch for a Claude agent, the stored model for another kind; read through s.sessHandler at each call
+		SwitchModel: func(ctx context.Context, sessionID, model string) (bool, error) {
+			if s.sessHandler == nil {
+				return false, errors.New("the sessions are not running")
+			}
+			return s.sessHandler.SpendSwitchModel(ctx, sessionID, model)
+		},
 		// A goal's budget (task #24845) counts what the Cost page's By goal counts: each request once, in the work window of the task it belongs to.
 		GoalUsage: func(ctx context.Context, since string) (map[string]routes.GoalSpend, error) {
 			from, err := time.Parse(time.RFC3339, since)
