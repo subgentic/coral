@@ -73,7 +73,9 @@ const { coralReady } = require('./helpers/wait');
             await open(390, true, zoom);
             await ev(`window.showSettingsModal('network'); true`);
             await waitFor(`(() => { const e = document.getElementById('settings-remote-access-enabled'); return !!e && e.getClientRects().length > 0; })()`, 'the switch', 10000);
-            await ev(`document.getElementById('settings-pane-network').scrollIntoView(); true`);
+            await ev(`(() => { const f = document.getElementById('net-advanced'); if (f && !f.open) f.querySelector('summary').click(); })(); true`); // since #25097 the switch sits in the Advanced fold under Open Coral on your phone: open it as a person would
+            await waitFor(`document.getElementById('net-advanced').open`, 'the Advanced fold opened', 3000);
+            await ev(`(document.getElementById('settings-remote-access-enabled').closest('label') || document.getElementById('settings-remote-access-enabled')).scrollIntoView({ block: 'center' }); true`);
             const sw = await ev(`(() => { const i = document.getElementById('settings-remote-access-enabled'); const l = i.closest('label') || i; const b = l.getBoundingClientRect(), c = i.getBoundingClientRect(); return { w: b.width, h: b.height, iw: c.width, ih: c.height, label: l.tagName, hit: document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2) === i || l.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)) }; })()`);
             assert.ok(sw.w >= 43.5 && sw.h >= 43.5 && sw.hit, `${zoom || '100%'}: the Remote access switch's target is 44 px and is what a tap in its middle reaches: ${JSON.stringify(sw)}`);
         }
