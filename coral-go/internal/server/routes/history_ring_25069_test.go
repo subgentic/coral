@@ -57,5 +57,31 @@ func TestHistorySearchDoesNotHoldTheTextOfLargeTurns(t *testing.T) {
 	<-done
 	require.Equal(t, 300, out.TotalMatches)
 	assert.Contains(t, out.Results[0].Excerpt, "needle 299")
+	oldest, _ := searchHistoryOf(t, env, sid, "needle&offset=299")
+	require.Len(t, oldest.Results, 1)
+	assert.Contains(t, oldest.Results[0].Excerpt, "needle 0 ", "a turn whose text was let go is read again for its excerpt")
 	assert.Less(t, int64(peak)-int64(base.HeapAlloc), int64(35<<20), "live heap grew %d MB", (int64(peak)-int64(base.HeapAlloc))>>20)
+}
+
+// QA's rejection of the first fix: large turns past the cap built an excerpt each before being thrown away, and the search ran out of time before the newest.
+func TestHistorySearchBuildsNoExcerptForALargeTurnItThrowsAway(t *testing.T) {
+	env := setupAgentHistoryTestEnv(t)
+	env.handler.historyCap = 100
+	sid := "00000000-0000-4000-8000-0000000069a2"
+	workDir := filepath.Join(env.claudeHome, "past")
+	require.NoError(t, os.MkdirAll(workDir, 0o755))
+	require.NoError(t, env.ss.RegisterLiveSession(context.Background(), &store.LiveSession{SessionID: sid, AgentType: at.Claude, AgentName: "past", WorkingDir: workDir}))
+	proj := filepath.Join(env.claudeHome, transcriptlink.ClaudeProjectDirName(workDir))
+	require.NoError(t, os.MkdirAll(proj, 0o755))
+	var data strings.Builder
+	for i := 0; i < 2000; i++ { // 2000 turns of 5 KB
+		fmt.Fprintf(&data, `{"type":"user","timestamp":"2026-09-30T10:00:00Z","message":{"content":"needle %d %s"}}`+"\n", i, strings.Repeat("filler words here ", 280))
+	}
+	require.NoError(t, os.WriteFile(filepath.Join(proj, sid+".jsonl"), []byte(data.String()), 0o644))
+
+	before := excerptsBuilt.Load()
+	out, _ := searchHistoryOf(t, env, sid, "needle")
+	assert.Equal(t, int64(100), excerptsBuilt.Load()-before)
+	require.Equal(t, 100, out.TotalMatches)
+	assert.Contains(t, out.Results[0].Excerpt, "needle 1999 ")
 }

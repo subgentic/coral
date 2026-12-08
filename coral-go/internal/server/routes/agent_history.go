@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -39,8 +40,11 @@ type AgentHistoryMatch struct {
 // truncated when the search stopped there (a var for the tests).
 var maxHistoryMatches = 5000
 
-// maxKeptText is the largest turn text a search holds until the excerpts are built: with maxHistoryMatches, about 20 MB at most (#25069).
-const maxKeptText = 4 << 10
+// maxHeldText is the turn text one session's search holds until the excerpts are built (#25069). Past it the oldest kept turns let their text go and the transcript is read once more for their excerpts.
+const maxHeldText = 16 << 20
+
+// excerptsBuilt counts the excerpts built from kept matches: only a kept match gets one (read by the tests).
+var excerptsBuilt atomic.Int64
 
 // SessionSearchStatus describes the search readiness for each session in a lineage.
 type SessionSearchStatus struct {
@@ -321,41 +325,49 @@ func (h *SessionsHandler) searchHistorySession(ctx context.Context, item store.S
 	if item.IsCurrent {
 		status.Role = "current"
 	}
-	// The newest room matches of the session, as a ring: oldest is the one the next match replaces. Excerpts are built at the end, for what is kept (#25045),
-	// except a large turn's, built as it is kept so its text is not held (#25069). The text is not cut instead: the excerpt redacts a region before cutting it.
+	// The newest room matches of the session, as a ring: oldest is the one the next match replaces. Excerpts are built at the end, for what is kept (#25045). The text held for them is bounded: past
+	// maxHeldText the oldest kept turns drop theirs, to be read again (#25069). A text is never cut instead: the excerpt redacts a region before cutting it.
 	type found struct {
-		idx                            int
-		role, timestamp, text, excerpt string
-		offsets                        [][]int
-		terms                          []string
+		idx                   int
+		role, timestamp, text string
+		offsets               [][]int
+		terms                 []string
 	}
-	excerptOf := func(f found) string {
+	var kept []found
+	oldest := 0
+	held, dropped := 0, 0 // bytes of text held; how many of the oldest kept have let theirs go
+	over := false
+	excerptOf := func(f found, text string) string {
+		excerptsBuilt.Add(1)
 		first := 0
 		if len(f.offsets) > 0 {
 			first = f.offsets[0][0]
 		}
-		return strings.Clone(makeBoundedExcerpt(f.text, first, p.maxExcerptChars))
+		return strings.Clone(makeBoundedExcerpt(text, first, p.maxExcerptChars))
 	}
-	var kept []found
-	oldest := 0
-	over := false
-	collected := func() []AgentHistoryMatch {
+	// collected builds the matches, oldest first; reread gives want the turns whose text was dropped
+	collected := func(reread func(want map[int]func(string))) []AgentHistoryMatch {
 		var matches []AgentHistoryMatch
+		want := map[int]func(string){}
 		for i := range kept {
 			f := kept[(oldest+i)%len(kept)]
-			if f.excerpt == "" {
-				f.excerpt = excerptOf(f)
-			}
 			matches = append(matches, AgentHistoryMatch{
 				SessionID:    item.SessionID,
 				IsCurrent:    item.IsCurrent,
 				MessageIndex: f.idx,
 				Role:         f.role,
 				Timestamp:    f.timestamp,
-				Excerpt:      f.excerpt,
 				MatchOffsets: f.offsets,
 				MatchTerms:   f.terms,
 			})
+			if i < dropped {
+				want[f.idx] = func(text string) { matches[i].Excerpt = excerptOf(f, text) }
+				continue
+			}
+			matches[i].Excerpt = excerptOf(f, f.text)
+		}
+		if len(want) > 0 {
+			reread(want)
 		}
 		return matches
 	}
@@ -381,17 +393,22 @@ func (h *SessionsHandler) searchHistorySession(ctx context.Context, item store.S
 				return true // a turn with no readable time cannot be placed in a period
 			}
 		}
-		f := found{idx: idx, role: msgRole, timestamp: timestamp, text: text, offsets: offsets, terms: matchedTerms}
-		if len(text) > maxKeptText {
-			f.excerpt, f.text = excerptOf(f), ""
-		}
+		f := found{idx, msgRole, timestamp, text, offsets, matchedTerms}
+		held += len(text)
 		if len(kept) < room {
 			kept = append(kept, f)
-			return true
+		} else {
+			over = true
+			held -= len(kept[oldest].text)
+			kept[oldest] = f
+			oldest = (oldest + 1) % len(kept)
+			dropped = max(dropped-1, 0)
 		}
-		over = true
-		kept[oldest] = f
-		oldest = (oldest + 1) % len(kept)
+		for ; held > maxHeldText && dropped < len(kept)-1; dropped++ {
+			old := &kept[(oldest+dropped)%len(kept)]
+			held -= len(old.text)
+			old.text = ""
+		}
 		return true
 	}
 	if path, agentType := historyFile(item); path != "" {
@@ -410,7 +427,19 @@ func (h *SessionsHandler) searchHistorySession(ctx context.Context, item store.S
 		case whole && status.MessagesSearched == 0:
 			status.Status = "empty"
 		}
-		return status, collected(), over || ctx.Err() != nil
+		matches := collected(func(want map[int]func(string)) {
+			// not under ctx, which may have ended: these turns were already found, and this reads no further than the first read did
+			again, cancel := context.WithTimeout(context.WithoutCancel(ctx), historyFileGrace)
+			defer cancel()
+			jsonl.ScanFile(again, path, agentType, func(idx int, msg map[string]any) bool {
+				if build, ok := want[idx]; ok {
+					build(extractSearchableMessageText(msg))
+					delete(want, idx)
+				}
+				return len(want) > 0
+			})
+		})
+		return status, matches, over || ctx.Err() != nil
 	}
 	messages, errMsg, err := h.loadSessionMessages(ctx, item)
 	switch {
@@ -430,7 +459,11 @@ func (h *SessionsHandler) searchHistorySession(ctx context.Context, item store.S
 			break
 		}
 	}
-	return status, collected(), over
+	return status, collected(func(want map[int]func(string)) {
+		for idx, build := range want {
+			build(extractSearchableMessageText(messages[idx]))
+		}
+	}), over
 }
 
 // sortHistoryMatches orders matches newest first; at the same time (or one unparsable), the current session's
