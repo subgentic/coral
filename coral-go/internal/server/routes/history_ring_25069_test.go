@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"runtime/metrics"
 	"strings"
 	"testing"
 
@@ -33,25 +34,27 @@ func TestHistorySearchDoesNotHoldTheTextOfLargeTurns(t *testing.T) {
 	data.Reset()
 
 	// the largest live heap seen during the search (sampled after a collection, so garbage is not counted)
+	// what the last collection marked live (not HeapAlloc, which counts what a busy search allocated between the collection and the reading)
+	live := func() uint64 {
+		runtime.GC()
+		s := []metrics.Sample{{Name: "/gc/heap/live:bytes"}}
+		metrics.Read(s)
+		return s[0].Value.Uint64()
+	}
 	var peak uint64
 	stop, done := make(chan struct{}), make(chan struct{})
 	go func() {
 		defer close(done)
-		var m runtime.MemStats
 		for {
 			select {
 			case <-stop:
 				return
 			default:
 			}
-			runtime.GC()
-			runtime.ReadMemStats(&m)
-			peak = max(peak, m.HeapAlloc)
+			peak = max(peak, live())
 		}
 	}()
-	var base runtime.MemStats
-	runtime.GC()
-	runtime.ReadMemStats(&base)
+	base := live()
 	out, _ := searchHistoryOf(t, env, sid, "needle")
 	close(stop)
 	<-done
@@ -65,7 +68,7 @@ func TestHistorySearchDoesNotHoldTheTextOfLargeTurns(t *testing.T) {
 	for i, m := range middle.Results {
 		assert.Contains(t, m.Excerpt, fmt.Sprintf("needle %d ", 149-i))
 	}
-	assert.Less(t, int64(peak)-int64(base.HeapAlloc), int64(35<<20), "live heap grew %d MB", (int64(peak)-int64(base.HeapAlloc))>>20)
+	assert.Less(t, int64(peak)-int64(base), int64(35<<20), "live heap grew %d MB", (int64(peak)-int64(base))>>20)
 }
 
 // QA's rejection of the first fix: large turns past the cap built an excerpt each before being thrown away, and the search ran out of time before the newest.
