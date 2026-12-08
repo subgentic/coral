@@ -358,6 +358,10 @@
         overflow: hidden;
     }
 
+    /* Large text can make the terminal keys taller than the space above the composer and tab bar. Keep them reachable by scrolling, with some terminal rows above them. */
+    .capture-wrapper:not(.chat-mode) { overflow-y: auto; }
+    .capture-wrapper:not(.chat-mode) .xterm-container { min-height: 4em; }
+
     .capture-wrapper.chat-mode .live-history-center {
         padding: 10px 12px 16px;
     }
