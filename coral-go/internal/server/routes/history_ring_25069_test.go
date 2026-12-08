@@ -60,6 +60,11 @@ func TestHistorySearchDoesNotHoldTheTextOfLargeTurns(t *testing.T) {
 	oldest, _ := searchHistoryOf(t, env, sid, "needle&offset=299")
 	require.Len(t, oldest.Results, 1)
 	assert.Contains(t, oldest.Results[0].Excerpt, "needle 0 ", "a turn whose text was let go is read again for its excerpt")
+	middle, _ := searchHistoryOf(t, env, sid, "needle&offset=150")
+	require.Len(t, middle.Results, 20)
+	for i, m := range middle.Results {
+		assert.Contains(t, m.Excerpt, fmt.Sprintf("needle %d ", 149-i))
+	}
 	assert.Less(t, int64(peak)-int64(base.HeapAlloc), int64(35<<20), "live heap grew %d MB", (int64(peak)-int64(base.HeapAlloc))>>20)
 }
 
@@ -81,7 +86,7 @@ func TestHistorySearchBuildsNoExcerptForALargeTurnItThrowsAway(t *testing.T) {
 
 	before := excerptsBuilt.Load()
 	out, _ := searchHistoryOf(t, env, sid, "needle")
-	assert.Equal(t, int64(100), excerptsBuilt.Load()-before)
+	assert.Equal(t, int64(20), excerptsBuilt.Load()-before, "only the page shown gets excerpts")
 	require.Equal(t, 100, out.TotalMatches)
 	assert.Contains(t, out.Results[0].Excerpt, "needle 1999 ")
 }
