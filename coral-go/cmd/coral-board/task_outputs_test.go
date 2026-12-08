@@ -54,7 +54,7 @@ func TestAnOutputIsANameAKindAndAValue(t *testing.T) {
 		assert.Equal(t, []string{c.name, c.kind, c.value}, []string{n, k, v}, c.in)
 	}
 	for _, c := range []struct{ in, want string }{
-		{"just a name", `give --output "<name>=commit:<sha>"`},
+		{"just a name", `give --output "<name>=commit:<sha or branch>"`},
 		{"=commit:abc", "the output's name is missing"},
 		{"x=commit:  ", "nothing after commit:"},
 		{"x=url:https://x", `give --output`},
@@ -78,7 +78,7 @@ func TestACommitOutputMustBeACommitInThisRepository(t *testing.T) {
 
 	_, err = outputRows(3, []string{requiredName + "=commit:deadbee"})
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), `"deadbee" is not a commit in this folder's git repository`)
+	assert.Contains(t, err.Error(), `"deadbee" is not a commit or a branch in this folder's git repository`)
 	_, err = outputRows(3, []string{"a=text:x", "a=text:y"})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), `--output "a" is given twice`)
@@ -220,7 +220,7 @@ func TestARefusedCompletionPrintsTheReadyCommand(t *testing.T) {
 	res := runBoard(t, srv.URL, dir, "task", "complete", "3", "--message", "it's done", "--output", "fix branch=text:see the PR")
 	assert.NotEqual(t, 0, res.code, res.stderr)
 	assert.Contains(t, res.stderr, `required output "`+requiredName+`" is missing`)
-	assert.Contains(t, res.stderr, "Task #3 asks for 1 required output(s), matched by name exactly:\n  - "+requiredName)
+	assert.Contains(t, res.stderr, "Task #3 asks for 1 required output(s) (case, -, _, spaces and a file extension do not matter in a name):\n  - "+requiredName)
 	assert.Contains(t, res.stderr, `Output "fix branch" is not a name this task asks for.`)
 	assert.Contains(t, res.stderr, `coral-board task complete 3 --output '`+requiredName+`=text:see the PR' --message `+shellQuote("it's done"))
 
@@ -232,7 +232,7 @@ func TestTaskDetailOfAnOpenTaskShowsTheCommandThatCompletesIt(t *testing.T) {
 	stubGit(t, map[string]string{"HEAD": strings.Repeat("c0ffee", 7)[:40]}, "")
 	task := map[string]any{"id": float64(3), "revision": 1, "priority": "high", "status": "in_progress", "title": "Multi-currency", "workflow": map[string]any{"required_outputs": []any{requiredName}}}
 	out := captureStdout(t, func() { printTaskRead(task, false) })
-	assert.Contains(t, out, "Task #3 asks for 1 required output(s), matched by name exactly:")
+	assert.Contains(t, out, "Task #3 asks for 1 required output(s) (case, -, _, spaces and a file extension do not matter in a name):")
 	assert.Contains(t, out, `coral-board task complete 3 --output '`+requiredName+`=commit:c0ffeec0ffee' --message 'what was done'`)
 
 	task["status"] = "completed"
@@ -285,4 +285,81 @@ func TestACommitOutputOnADetachedCheckoutNamesARealBranchOrNone(t *testing.T) {
 	assert.NotContains(t, row, "branch", "a commit no branch points at names none")
 	assert.NotContains(t, row["content"], "no branch")
 	assert.NotContains(t, row["content"], "detached")
+}
+
+// Task #25243: a near name is the name, a branch is a commit output, and the first commit of the repository is warned about.
+
+func TestNearOutputNamesAreTheSameName(t *testing.T) {
+	cmd, wrong := completeHelp(7, []string{"fix commit"}, map[string]string{"fix-commit.txt": "text:done"}, "")
+	assert.Empty(t, wrong, "fix-commit.txt is the output fix commit")
+	assert.Contains(t, cmd, `--output 'fix commit=text:done'`)
+	for _, c := range []struct{ a, b string }{{"Fix_Commit", "fix commit"}, {"fix  commit.md", "FIX-COMMIT"}, {`"fix commit"`, "fix commit"}} {
+		assert.Equal(t, nameKey(c.a), nameKey(c.b), c.a+" / "+c.b)
+	}
+	assert.NotEqual(t, nameKey("fix commit"), nameKey("fix commits"))
+}
+
+func TestACommitOutputTakesABranchAndRecordsItsTip(t *testing.T) {
+	const tip = "4f2a9c1e07b3d5a8c6e1f0a9b8d7c6e5f4a3b2c1"
+	stubGit(t, map[string]string{"fd2-7": tip, "refs/heads/fd2-7": tip}, "main\nfd2-7")
+	row, err := commitOutput("the branch", "fd2-7")
+	require.NoError(t, err)
+	assert.Equal(t, tip, row["revision"], "the branch is resolved to its tip commit")
+	assert.Equal(t, "fd2-7", row["branch"], "the branch the caller named, not another branch at the same commit")
+	assert.Equal(t, "commit "+tip+" on branch fd2-7", row["content"])
+
+	// a branch only on the remote
+	stubGit(t, map[string]string{"refs/remotes/origin/fd2-9": tip}, "")
+	row, err = commitOutput("the branch", "fd2-9")
+	require.NoError(t, err)
+	assert.Equal(t, tip, row["revision"])
+	assert.Equal(t, "fd2-9", row["branch"])
+
+	// neither a commit nor a branch
+	_, err = commitOutput("the branch", "no-such")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "not a commit or a branch")
+}
+
+func TestARootCommitOutputWarnsAndStillCompletes(t *testing.T) {
+	const root, later = "1111111111111111111111111111111111111111", "2222222222222222222222222222222222222222"
+	before := gitOut
+	t.Cleanup(func() { gitOut = before })
+	gitOut = func(args ...string) (string, error) {
+		switch args[0] {
+		case "rev-parse":
+			ref := strings.TrimSuffix(args[len(args)-1], "^{commit}")
+			if ref == "root" || ref == root {
+				return root, nil
+			}
+			if ref == "later" || ref == later {
+				return later, nil
+			}
+			return "", errors.New("exit status 1")
+		case "rev-list": // --parents -n 1 <id>: the id, then its parents
+			if args[len(args)-1] == root {
+				return root, nil
+			}
+			return later + " " + root, nil
+		case "branch":
+			return "main", nil
+		}
+		return "", errors.New("unexpected git call")
+	}
+	var warned []string
+	beforeWarn := outputWarn
+	t.Cleanup(func() { outputWarn = beforeWarn })
+	outputWarn = func(m string) { warned = append(warned, m) }
+
+	row, err := commitOutput("the work", "root")
+	require.NoError(t, err, "a warning, not a refusal")
+	assert.Equal(t, root, row["revision"])
+	require.Len(t, warned, 1)
+	assert.Contains(t, warned[0], "first (root) commit")
+	assert.Contains(t, warned[0], root[:12])
+
+	warned = nil
+	_, err = commitOutput("the work", "later")
+	require.NoError(t, err)
+	assert.Empty(t, warned, "a commit with a parent is not warned about")
 }
