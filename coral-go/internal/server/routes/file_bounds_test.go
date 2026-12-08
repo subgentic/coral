@@ -723,3 +723,37 @@ func TestTrustedGitRootNeedsARealRepository(t *testing.T) {
 	got, _ = filepath.EvalSymlinks(trustedGitRoot(context.Background(), filepath.Join(wt, "app")))
 	assert.Equal(t, realWT, got)
 }
+
+// Task #25090 (beta walk of v2.1.31, task #24942): the New team wizard asks whether the team's folder is there yet, and a folder that is not there was a 403, which the browser logs as
+// "Failed to load resource: 403" on every launch into a new folder. With check=1 a missing folder is a plain answer, missing: true, and a folder out of bounds through the tunnel reads
+// exactly the same, so the Hub still cannot tell a refused folder from a missing one. Without check=1 the answers are as before.
+func TestAFolderCheckSaysMissingWithoutAnErrorStatus(t *testing.T) {
+	e := newBoundsEnv(t)
+	list := "/api/filesystem/list"
+	check := func(p string, viaTunnel bool) (int, map[string]any) {
+		code, body := e.do("GET", list, url.Values{"path": {p}, "check": {"1"}}, "", viaTunnel)
+		var out map[string]any
+		require.NoError(t, json.Unmarshal([]byte(body), &out), body)
+		return code, out
+	}
+	notYet := filepath.Join(e.home, "Coral", "demo-team")
+	code, out := check(notYet, dashboard)
+	assert.Equal(t, http.StatusOK, code, "a folder that is not there yet is an answer, not a refusal")
+	assert.Equal(t, true, out["missing"])
+	assert.Empty(t, out["entries"])
+	assert.NotContains(t, out, "path", "nothing about the folder is echoed back")
+
+	code, out = check(filepath.Join(e.home, "projects"), dashboard)
+	assert.Equal(t, http.StatusOK, code)
+	assert.NotContains(t, out, "missing", "a folder that is there is listed as always")
+
+	_, missingViaHub := check("~/projects/not-yet", tunneled)
+	for _, p := range []string{"/etc", filepath.Join(e.home, ".ssh"), e.base} {
+		code, out := check(p, tunneled)
+		assert.Equal(t, http.StatusOK, code, p)
+		assert.Equal(t, missingViaHub, out, "through the tunnel a refused folder reads exactly like a missing one: %s", p)
+	}
+
+	code, _ = e.do("GET", list, url.Values{"path": {notYet}}, "", dashboard)
+	assert.Equal(t, http.StatusForbidden, code, "without check=1 a missing folder is still refused, as the folder browser and older pages read it")
+}

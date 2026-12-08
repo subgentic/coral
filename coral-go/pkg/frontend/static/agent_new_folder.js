@@ -20,20 +20,22 @@ export async function checkNewAgentFolder({ input, line, server, validate = fals
     const canCreate = !!m && NEW_FOLDER_NAME.test(m[2]) && !/(^|[\\/])\.\.([\\/]|$)/.test(dir);
     const parent = m && (m[1].length > 1 ? m[1].replace(/[\\/]+$/, '') : m[1]);
     try {
-        const response = await serverFetch(server, `/api/filesystem/list?path=${encodeURIComponent(dir)}`);
+        // check=1: a folder that is not there is the answer missing, not a 403 the browser logs (task #25090); an older Coral still answers 403 or 404
+        const response = await serverFetch(server, `/api/filesystem/list?path=${encodeURIComponent(dir)}&check=1`);
         if (!still()) return false;
-        if (response.ok) { const data = await response.json(); if (!still()) return false; if (data.error) return refuse('The folder cannot be read. Choose an accessible folder.'); clear(); return true; }
-        if (![403, 404].includes(response.status)) { clear(); return true; } // could not be checked here: the launch checks it, as it always did
+        let missing = [403, 404].includes(response.status);
+        if (response.ok) { const data = await response.json(); if (!still()) return false; if (data.missing) missing = true; else { if (data.error) return refuse('The folder cannot be read. Choose an accessible folder.'); clear(); return true; } }
+        if (!missing) { clear(); return true; } // could not be checked here: the launch checks it, as it always did
         if (!canCreate) return refuse('Folder not found. Pick one with Browse, or type a new folder inside one that exists.');
-        const parentResponse = await serverFetch(server, `/api/filesystem/list?path=${encodeURIComponent(parent)}`);
+        const parentResponse = await serverFetch(server, `/api/filesystem/list?path=${encodeURIComponent(parent)}&check=1`);
         if (!still()) return false;
-        if (!parentResponse.ok) { // <home>/Coral/<name> with no Coral folder yet: the one shape the server makes whole (create_dir), so the same Create this folder offer as after a failed launch
+        const parentData = parentResponse.ok ? await parentResponse.json() : null;
+        if (!still()) return false;
+        if (!parentData || parentData.missing) { // <home>/Coral/<name> with no Coral folder yet: the one shape the server makes whole (create_dir), so the same Create this folder offer as after a failed launch
             const offered = refuse('Folder not found, and neither is the folder it would be made in. Pick one with Browse.');
             if (validate && fitsCoralFolder(input.dataset.coralRoot, dir)) { const err = document.getElementById(`${input.id}-error`); if (err) err.textContent = 'Folder not found.'; offerCreateFolder(input); }
             return offered;
         }
-        const parentData = await parentResponse.json();
-        if (!still()) return false;
         if (parentData.error || !Array.isArray(parentData.entries)) return refuse('The folder it would be made in cannot be read. Pick another with Browse.');
         if (parentData.entries.includes(m[2])) return refuse('This folder exists but cannot be read. Choose an accessible folder.');
     } catch { clear(); return true; } // a check that could not run does not stop a launch the server can still judge
