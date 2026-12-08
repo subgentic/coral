@@ -45,7 +45,8 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
             assert.match(await ev(`window.__na.text(window.__nt.dlg(${N.team}))`), /Required/, 'the word Required is on the page');
             assert.equal(await ev(`document.querySelector('#team-where legend').textContent`), 'Where does this team work?', 'the one question');
             assert.equal(await ev(`document.querySelectorAll('#team-where input[type=radio]').length`), 0, 'no radio choices (task #24358)');
-            assert.match(await ev(`document.getElementById('team-where-path').textContent`), /^(~\/|[A-Za-z]:\\).*Coral[\\\/]\S+/, 'the row shows the folder Coral makes, ~/Coral/<team name>');
+            assert.equal(await ev(`document.getElementById('launch-team-dir').value`), '', 'no folder before the team is named');
+            assert.equal(await ev(`document.getElementById('team-where-path').textContent`), 'Type a team name to see its folder');
             assert.ok(await t.has('button', /^Browse/i), 'Browse is on the same row, always');
             for (const rx of [N.cancel, N.next]) assert.ok(await t.has('button', rx), `${rx}`);
             for (const rx of [N.back, N.launch]) assert.ok(!(await t.has('button', rx)), `no ${rx} on step 1`);
@@ -53,6 +54,7 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
             assert.ok(!(await ev(`!![...window.__nt.dlg(${N.team}).querySelectorAll('[role=tablist]')].filter(window.__na.vis).length`)), 'no tabs on step 1');
         });
         await S.run('step 1: Browse lists the recent folders by name with the path under it, pressing one fills the row and the line says so, and "Use ~/Coral/<name> instead" goes back (task #24358)', async () => {
+            await ev(`(()=>{const n=document.getElementById('team-board-name');n.value='polish-team';n.dispatchEvent(new Event('input',{bubbles:true}));return true;})()`);
             await t.click('button', /^Browse/i);
             await waitFor(`!!document.querySelector('#dir-browser-team .dir-browser-recent')`, 'the recent folders in Browse', 6000);
             const g = await ev(`[...document.querySelectorAll('#dir-browser-team .dir-browser-recent')].map(x => [x.querySelector('.dir-name').textContent, x.dataset.dir])`);

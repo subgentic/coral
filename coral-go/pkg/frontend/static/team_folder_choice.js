@@ -13,30 +13,31 @@ const dirInput = () => document.getElementById('launch-team-dir');
 /** 'new' or 'existing': what the person chose for where the team works. */
 export const teamWhereMode = () => dirInput()?.dataset.whereMode || 'new';
 
-/** The folder a new team would get: its name's own folder (the name as typed, else demo-team, the first team's too: task #24070). */
-const currentName = () => document.getElementById('team-board-name')?.value.trim() || 'demo-team';
+/** A folder is suggested only once the person has named this team (#25089). */
+const currentName = () => document.getElementById('team-board-name')?.value.trim() || '';
 
 const tilde = v => { const r = dirInput()?.dataset.coralRoot || ''; return tildeFolder(r, v); };
 
 function paint() {
     const mode = teamWhereMode(), d = dirInput(), v = d?.value.trim() || '';
     document.getElementById('team-form-host')?.setAttribute('data-where', mode);
-    const path = document.getElementById('team-where-path'); if (path) { path.textContent = v ? tilde(v) : '…'; path.title = v; }
+    const path = document.getElementById('team-where-path'); if (path) { path.textContent = v ? tilde(v) : mode === 'new' ? 'Type a team name to see its folder' : '…'; path.title = v; }
     const hint = document.getElementById('team-where-hint'); if (!hint) return;
     const reset = document.getElementById('team-where-reset'), line = document.getElementById('team-where-line');
     const again = mode === 'existing' && !!d?.dataset.coralRoot && teamWhereMode() === 'existing';
-    line.textContent = mode === 'new' ? 'Coral makes this folder and starts git in it.' : 'The agents read and change the files in this folder.';
-    reset.hidden = !again; if (again) reset.textContent = `Use ${tilde(suggestedPath())} instead`;
+    line.textContent = mode === 'new' ? (v ? 'Coral makes this folder and starts git in it.' : 'Coral will make a folder for this team.') : 'The agents read and change the files in this folder.';
+    reset.hidden = !again; if (again) reset.textContent = suggestedPath() ? `Use ${tilde(suggestedPath())} instead` : 'Use a new folder instead';
 }
 
 /** <root>/Coral/<name> for the name now in the team name box. */
-function suggestedPath() { const d = dirInput(); return d?.dataset.coralRoot ? suggestedFolder(d.dataset.coralRoot, currentName()) : ''; }
+function suggestedPath() { const d = dirInput(); return d?.dataset.coralRoot && currentName() ? suggestedFolder(d.dataset.coralRoot, currentName()) : ''; }
 
 /** The default: the field holds <root>/Coral/<name>, which Coral makes at the launch (create_dir). */
 export function useNewFolder() {
     const d = dirInput(); if (!d) return;
     d.dataset.whereMode = 'new'; delete d.dataset.dirServer;
-    if (d.dataset.coralRoot) setNewFolder(d, currentName(), null);
+    if (d.dataset.coralRoot && currentName()) setNewFolder(d, currentName(), null);
+    else { d.value = ''; delete d.dataset.suggested; }
     paint();
 }
 

@@ -23,7 +23,7 @@ const N = {
     teamName: /^Team name/i, folder: /^Folder/i, recents: /^Recent folders$/i, machine: /^Computer$/i, address: /^Another computer's address$/i,
     template: /template/i, bulk: /^Workers' model/i, orchBulk: /^Orchestrators' model/i, section: /section$/i,
     cancel: /^Cancel$/i, back: /^Back$/i, next: /^Next$/i, launch: /^Launch team$/i, save: /^Save member$/i, addMember: /^\+?\s*Add member$/i, addOrch: /^Add Orchestrator$/i,
-    tabs: ['Start', 'Workflow', 'Health check', 'Messaging', 'Skills'], memberTabs: ['Agent', 'Permissions', 'Skills', 'Advanced'], // the sections of a member's settings page; its role and prompt are the persona page before it (#7861)
+    tabs: ['First task', 'How agents work', 'Check on agents', 'Share with other teams', 'Reusable instructions'], memberTabs: ['Agent', 'Permissions', 'Skills', 'Advanced'], // the sections of a member's settings page; its role and prompt are the persona page before it (#7861)
 };
 // The step the dialog is on, said as the suites always read it ("Step 2 of 3: Members"): the step line shows names without numbers now (task #24302), so the number is the open step's place in it and the words are the old ones.
 const STEP_WORDS = ['Your team', 'Members', 'Start and team settings'];

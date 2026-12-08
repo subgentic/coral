@@ -51,9 +51,9 @@ const BASE = require('./test_base').BASE;
             const [next, prev] = vertical ? ['ArrowDown', 'ArrowUp'] : ['ArrowRight', 'ArrowLeft'];
             const cur = () => ev(`(() => { const x = [...window.__nt.dlg(${N.team}).querySelectorAll('[role=tab]')].find(e => e.getAttribute('aria-selected') === 'true'); return { n: window.__na.name(x), f: document.activeElement === x }; })()`);
             await ev(`[...window.__nt.dlg(${N.team}).querySelectorAll('[role=tab]')].find(e => e.getAttribute('aria-selected') === 'true').focus(); true`);
-            assert.equal((await cur()).n, 'Start'); await key(next); assert.deepEqual(await cur(), { n: 'Workflow', f: true });
-            await key(next); await key(next); await key(next); assert.equal((await cur()).n, 'Skills'); await key(next); assert.equal((await cur()).n, 'Start', 'wraps to the first');
-            await key(prev); assert.equal((await cur()).n, 'Skills', 'wraps to the last'); await key('Home'); assert.equal((await cur()).n, 'Start'); await key('End'); assert.equal((await cur()).n, 'Skills'); await key('Home');
+            assert.equal((await cur()).n, 'First task'); await key(next); assert.deepEqual(await cur(), { n: 'How agents work', f: true });
+            await key(next); await key(next); await key(next); assert.equal((await cur()).n, 'Reusable instructions'); await key(next); assert.equal((await cur()).n, 'First task', 'wraps to the first');
+            await key(prev); assert.equal((await cur()).n, 'Reusable instructions', 'wraps to the last'); await key('Home'); assert.equal((await cur()).n, 'First task'); await key('End'); assert.equal((await cur()).n, 'Reusable instructions'); await key('Home');
         });
         await S.run('no control of any tab of step 3, and none of step 2, is without an accessible name', async () => {
             for (const n of N.tabs) { await ev(`[...window.__nt.dlg(${N.team}).querySelectorAll('[role=tab]')].find(x => window.__na.name(x) === ${JSON.stringify(n)}).click(); true`); await settle(250); assert.deepEqual(await unnamed(N.team), [], `step 3, ${n}: unnamed controls`); }

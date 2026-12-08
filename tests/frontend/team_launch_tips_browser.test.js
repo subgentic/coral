@@ -29,7 +29,7 @@ const { coralReady } = require('./helpers/wait');
                 if (t.title && t.text.includes(t.title)) problems.push(`${w}: "${t.text}": the tip is not visible words`);
             }
             const words = tabs.map(t => t.text).join(' | ');
-            if (words !== 'Start | Workflow | Health check | Messaging | Skills') problems.push(`${w}: the tabs are plain names, with no status words under them (${words})`); // task #24302: the status words went, one help line at most
+            if (words !== 'First task | How agents work | Check on agents | Share with other teams | Reusable instructions') problems.push(`${w}: the tabs are plain names, with no status words under them (${words})`); // task #24302: the status words went, one help line at most
             await ev(`window.hideLaunchModal(); true`);
         }
     } finally { await client.close(); }
