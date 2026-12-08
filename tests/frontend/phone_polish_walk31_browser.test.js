@@ -38,23 +38,31 @@ const { H3, STUB } = require('./helpers/artifact_versions_stub');
         const g = await ev(`fetch('/api/board/${B}/goals', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscriber_id: 'Operator', title: 'A todo app', outcome: 'o', done_when: 'd' }) }).then(r => r.json())`);
         await api('PATCH', `/api/board/${B}/goals/${g.id}`, { subscriber_id: 'Operator', state: 'active' });
         await api('POST', `/api/board/${B}/tasks`, { title: 'Build it', body: 'x', created_by: 'orch', priority: 'medium', goal_id: g.id, assigned_to: 'orch' });
+        // The drawer as a busy Coral draws it: chats of two CLIs, so the Inbox lists "By CLI" with a row each (a lettered badge, not a Material icon).
+        // An empty test server has none, and a shard's server has them only after other suites made some: that was the flake (task #25281).
+        const cliCounts = await Page.addScriptToEvaluateOnNewDocument({ source: `(() => { const real = window.fetch; window.fetch = function (input, init) { const p = real.apply(this, arguments); if (!String(input && input.url || input).includes('/api/sessions/history/counts')) return p; return p.then(r => r.clone().json().then(d => new Response(JSON.stringify({ ...d, by_agent_type: { ...(d.by_agent_type || {}), claude: 3, codex: 2 } }), { status: r.status, headers: r.headers })).catch(() => r)); }; })();` });
         await load();
 
         // L2: the phone's menu, opened from the Inbox, with an agent running (the drawer's own Activity row is drawn only then)
         await ev(`import(${S} + 'state.js').then(m => { m.state.liveSessions = [{ session_id: 'ppw-1', name: 'ppw-1', agent_type: 'claude', board_project: '${B}', display_name: 'Orchestrator', working_directory: '/tmp' }]; window.switchNavTab('hub-inbox'); return true; })`);
         await waitFor(`!!([...document.querySelectorAll('#top-phone-menu, .phone-menu-btn')].find(e => e.getClientRects().length))`, 'the phone menu button', 15000);
         await waitFor(`import(${S} + 'state.js').then(m => typeof m.state.inboxFolderRows === 'function')`, 'the Inbox folders (the drawer lists them)', 15000);
+        await waitFor(`import(${S} + 'state.js').then(m => (m.state.inboxFolderRows?.()?.sections || []).some(x => x.title === 'By CLI' && x.items.length === 2))`, 'the Inbox lists By CLI with its two CLIs', 15000);
         const openDrawer = async () => { await ev(`([...document.querySelectorAll('#top-phone-menu, .phone-menu-btn')].find(e => e.getClientRects().length)).click(); true`); await waitFor(`!document.getElementById('nav-more-menu').hidden && !!document.querySelector('#nav-more-menu .nav-drawer-head')`, 'the drawer opens', 10000); };
         await openDrawer();
         await waitFor(`[...document.querySelectorAll('#nav-more-menu .nav-drawer-group')].some(h => h.textContent.trim() === 'Teams')`, 'the drawer lists the teams', 10000).catch(() => {});
-        const drawer = await ev(`(() => { const m = document.getElementById('nav-more-menu'); const label = e => (e.querySelector(':scope > span:not(.material-icons):not(.nav-more-drawn):not([class*=count])') || e).textContent.replace(/\\s*\\d+\\s*$/, '').trim(); return { heads: [...m.querySelectorAll('.nav-drawer-group')].map(h => h.textContent.trim()), items: [...m.querySelectorAll('.nav-more-item, [role=menuitem]')].filter(e => e.getClientRects().length).map(label) }; })()`);
+        const drawer = await ev(`(() => { const m = document.getElementById('nav-more-menu'); const label = e => (e.querySelector(':scope > .nav-drawer-label') || e.querySelector(':scope > span:not(.material-icons):not(.nav-more-drawn):not(.view-list-icon):not([class*=count])') || e).textContent.replace(/\\s*\\d+\\s*$/, '').trim(); return { heads: [...m.querySelectorAll('.nav-drawer-group')].map(h => h.textContent.trim()), items: [...m.querySelectorAll('.nav-more-item, [role=menuitem]')].filter(e => e.getClientRects().length).map(label) }; })()`);
         console.log('drawer', JSON.stringify(drawer));
         const said = [...drawer.heads, ...drawer.items].map(s => s.toLowerCase()), twice = said.filter((s, i) => said.indexOf(s) !== i);
+        // a row's words are its .nav-drawer-label: Saved's drawn bookmark and a By CLI row's letter badge are spans too (view-list-icon), and read as "" they looked said twice once the CLI rows had loaded (task #25281)
+        check(drawer.heads.includes('By CLI'), `L2: the drawer read had the By CLI rows it is meant to cover: ${JSON.stringify(drawer.heads)}`);
+        check(drawer.items.every(Boolean), `L2: every menu item has words: ${JSON.stringify(drawer.items)}`);
         check(!twice.length, `L2: the menu says each label once; twice: ${JSON.stringify([...new Set(twice)])}`);
         check(!(said.includes('computers') && said.includes('computer status')), `L2: Computers and "Computer status" read as the same place: ${JSON.stringify(drawer.items)}`);
         check(!drawer.heads.includes('Boards'), `L2: no Boards group: ${JSON.stringify(drawer.heads)}`);
         await shoot('menu-390-dark.png');
         await ev(`document.getElementById('nav-drawer-scrim')?.click(); true`);
+        await Page.removeScriptToEvaluateOnNewDocument({ identifier: cliCounts.identifier }); // the rest of the walk reads the server's own counts
 
         // L5: Group and Tasks, said the same way in the Inbox and on a team page (a phone)
         await ev(`localStorage.setItem('coral-inbox-group-mode', 'goal'); true`);
