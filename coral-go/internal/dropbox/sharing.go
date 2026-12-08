@@ -223,7 +223,8 @@ func (c *Client) AddFileMembers(ctx context.Context, access, fileID string, emai
 	}
 	var out []struct {
 		Result struct {
-			Tag string `json:".tag"`
+			Tag         string          `json:".tag"`
+			MemberError json.RawMessage `json:"member_error"` // Dropbox's own answer for a member it refused: "member_error" with the reason inside (a tag, as text or as {".tag": ...})
 		} `json:"result"`
 	}
 	arg := map[string]any{"file": fileID, "members": ms, "quiet": false, "access_level": map[string]string{".tag": "viewer"}, "add_message_as_comment": false}
@@ -235,10 +236,31 @@ func (c *Client) AddFileMembers(ctx context.Context, access, fileID string, emai
 			if !validTag(t) {
 				t = "unknown"
 			}
+			if why := memberErrorTag(r.Result.MemberError); why != "" { // the reason, not only "member_error" (#25108)
+				t += "/" + why
+			}
 			return errors.New("Dropbox: a member was not added: " + t)
 		}
 	}
 	return nil
+}
+
+// memberErrorTag is the reason inside a member_error, when it is a tag: Dropbox sends it as text or as an object with a ".tag"; anything else is "".
+func memberErrorTag(raw json.RawMessage) string {
+	var t string
+	if json.Unmarshal(raw, &t) != nil {
+		var o struct {
+			Tag string `json:".tag"`
+		}
+		if json.Unmarshal(raw, &o) != nil {
+			return ""
+		}
+		t = o.Tag
+	}
+	if !validTag(t) {
+		return ""
+	}
+	return t
 }
 
 // MaxMembers is how many people one share adds.

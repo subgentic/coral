@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -63,6 +64,13 @@ func (f *fakeDropbox) sharing(w http.ResponseWriter, r *http.Request) {
 		}
 		json.NewEncoder(w).Encode(map[string]any{"metadata": map[string]any{".tag": "file", "id": "id:" + to, "rev": "r1", "content_hash": hash}})
 	case "/2/sharing/add_file_member":
+		if f.onAddMember != nil {
+			f.onAddMember()
+		}
+		if f.memberErr != "" {
+			json.NewEncoder(w).Encode([]any{map[string]any{"result": map[string]any{".tag": "member_error", "member_error": map[string]string{".tag": f.memberErr}}}})
+			return
+		}
 		if f.membersFail {
 			json.NewEncoder(w).Encode([]any{map[string]any{"result": map[string]string{".tag": "invalid_member"}}})
 			return
@@ -171,6 +179,9 @@ func (be *backupEnv) shareCall(method, url, body, kind string) (int, map[string]
 	req.Header.Set("Content-Type", "application/json")
 	dashboardRequest(req)
 	req.Host = be.host
+	if be.reqCtx != nil {
+		req = req.WithContext(be.reqCtx)
+	}
 	if kind != "" {
 		req = req.WithContext(context.WithValue(req.Context(), callerKindKey{}, kind))
 	}
@@ -587,4 +598,34 @@ func TestShareInfoWithNoDropboxCarriesTheHubView(t *testing.T) {
 	require.NotNil(t, hub, "%v", out)
 	assert.Equal(t, true, hub["offered"])
 	assert.Equal(t, "https://hub.example.test/dropbox/share/srv_1/"+d, hub["url"])
+}
+
+// Task #25108: a person is told why Dropbox did not share it (its tag, never a body or an address), and it is logged; and a share whose request ends in the middle is still undone: the copy goes and the row
+// does not stay stopping.
+func TestAFailedShareNamesDropboxsReasonAndIsUndoneEvenIfThePageWentAway(t *testing.T) {
+	var logged strings.Builder
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
+	t.Cleanup(func() { slog.SetDefault(old) })
+
+	be, d := newDropboxShareEnv(t)
+	be.dbx.memberErr = "no_permission"
+	code, out := be.share(d, `{"name":"x.md","audience":"people","emails":["ana@example.com"],"confirm":true}`)
+	assert.Equal(t, http.StatusBadGateway, code, "%v", out)
+	assert.Contains(t, fmt.Sprint(out["error"]), "member_error/no_permission", "the person sees the reason")
+	assert.NotContains(t, fmt.Sprint(out["error"]), "ana@example.com")
+	assert.Contains(t, logged.String(), "member_error/no_permission", "and it is logged")
+	assert.NotContains(t, logged.String(), "ana@example.com")
+	assert.Empty(t, be.sharedPaths())
+	be.dbx.memberErr = ""
+
+	// the page goes away while Dropbox is adding the people
+	ctx, cancel := context.WithCancel(context.Background())
+	be.reqCtx = ctx
+	be.dbx.onAddMember = cancel
+	be.share(d, `{"name":"y.md","audience":"people","emails":["ana@example.com"],"confirm":true}`)
+	be.reqCtx, be.dbx.onAddMember = nil, nil
+	assert.Empty(t, be.sharedPaths(), "the copy is deleted though the request ended")
+	_, shares := be.shareCall(http.MethodGet, "/api/dropbox/shares", "", callerDashCookie)
+	assert.Empty(t, shares["shares"], "no share is left stopping")
 }

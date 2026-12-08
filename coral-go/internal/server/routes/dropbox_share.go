@@ -464,7 +464,7 @@ func (b *DropboxBackup) share(ctx context.Context, cl *dropbox.Client, access, a
 
 	meta, err := b.copyToShare(ctx, cl, access, account, digest, src.data, sh.Path)
 	if err != nil {
-		_ = b.outbox.ShareGone(ctx, id)
+		_ = b.outbox.ShareGone(undoCtx(ctx), id)
 		if errors.Is(err, dropbox.ErrMissingScope) {
 			return nil, http.StatusForbidden, shareRefusal("sign_in_again", signInAgainText)
 		}
@@ -473,12 +473,12 @@ func (b *DropboxBackup) share(ctx context.Context, cl *dropbox.Client, access, a
 	if meta.ContentHash != dropbox.ContentHash(src.data) { // condition 5: the copy is these bytes, or it is deleted
 		sh.FileID, sh.Rev = meta.FileID, meta.Rev
 		_ = b.outbox.ShareCopied(ctx, id, meta.FileID, meta.Rev)
-		_ = b.stopShare(ctx, cl, access, sh)
+		_ = b.stopShare(undoCtx(ctx), cl, access, sh)
 		return nil, http.StatusBadGateway, shareRefusal("copy_mismatch", "The copy in Dropbox is not this file; it was deleted and nothing was shared")
 	}
 	sh.FileID, sh.Rev = meta.FileID, meta.Rev
 	if err := b.outbox.ShareCopied(ctx, id, meta.FileID, meta.Rev); err != nil {
-		_ = b.stopShare(ctx, cl, access, sh)
+		_ = b.stopShare(undoCtx(ctx), cl, access, sh)
 		return nil, http.StatusInternalServerError, shareRefusal("", "could not record the share")
 	}
 
@@ -506,20 +506,26 @@ func (b *DropboxBackup) share(ctx context.Context, cl *dropbox.Client, access, a
 		}
 	}
 	if err != nil {
-		stopErr := b.stopShare(ctx, cl, access, sh)
+		// Dropbox's tag only (the client's errors carry nothing else: never a body, token or address), logged and said, so a failure names its cause (#25108).
+		step, why := "add_members", shareErrorTag(err)
+		if audience != store.DropboxSharePeople {
+			step = "create_link"
+		}
+		slog.Warn("[dropbox] sharing failed", "step", step, "error", why)
+		stopErr := b.stopShare(undoCtx(ctx), cl, access, sh)
 		switch {
 		case stopErr != nil:
-			return nil, http.StatusBadGateway, shareRefusal("still_shared", "Sharing failed part way and Coral could not undo it yet: Settings lists it with Stop sharing")
+			return nil, http.StatusBadGateway, shareRefusal("still_shared", "Sharing failed part way ("+why+") and Coral could not undo it yet ("+shareErrorTag(stopErr)+"): Settings lists it with Stop sharing")
 		case errors.Is(err, dropbox.ErrMissingScope):
 			return nil, http.StatusForbidden, shareRefusal("sign_in_again", signInAgainText)
 		case errors.Is(err, dropbox.ErrLinkSettings):
 			return nil, http.StatusConflict, shareRefusal("settings", "Your Dropbox plan does not allow this kind of link")
 		}
-		return nil, http.StatusBadGateway, shareRefusal("share", "Dropbox did not share it; nothing was shared")
+		return nil, http.StatusBadGateway, shareRefusal("share", "Dropbox did not share it ("+why+"); nothing was shared")
 	}
 	exp, _ := out["expires_at"].(string)
 	if err := b.outbox.ShareLive(ctx, id, exp); err != nil {
-		_ = b.stopShare(ctx, cl, access, sh)
+		_ = b.stopShare(undoCtx(ctx), cl, access, sh)
 		return nil, http.StatusInternalServerError, shareRefusal("", "could not record the share; it was undone")
 	}
 	if audience == store.DropboxSharePeople {
@@ -566,6 +572,14 @@ func (b *DropboxBackup) copyToShare(ctx context.Context, cl *dropbox.Client, acc
 // from Dropbox, so a link made before a crash is found too); only when all of that succeeded is the copy deleted at its rev and the row
 // dropped. A copy changed in Dropbox since (another rev) is left there, the person's, with its people and links already gone.
 func (b *DropboxBackup) stopShare(ctx context.Context, cl *dropbox.Client, access string, sh store.DropboxShare) error {
+	err := b.stopShareSteps(ctx, cl, access, sh)
+	if err != nil { // which step stopped, by Dropbox's tag only: a share left stopping says why (#25108)
+		slog.Warn("[dropbox] a share could not be undone yet", "share", sh.ID, "error", shareErrorTag(err))
+	}
+	return err
+}
+
+func (b *DropboxBackup) stopShareSteps(ctx context.Context, cl *dropbox.Client, access string, sh store.DropboxShare) error {
 	if err := b.outbox.ShareStopping(ctx, sh.ID); err != nil {
 		return err
 	}
@@ -864,4 +878,30 @@ func (b *DropboxBackup) forgetContacts() {
 	b.contactsFor, b.contactsAt, b.contactsList, b.contactsFailed = "", time.Time{}, nil, false
 	b.contactsGen++
 	b.contactsMu.Unlock()
+}
+
+// shareErrorTag is an error of the Dropbox client as it may be shown and logged: its tag text only. The client's errors carry Dropbox's tag and nothing else (never a body, a token or an address); any other
+// error is "an unexpected error".
+func shareErrorTag(err error) string {
+	if err == nil {
+		return ""
+	}
+	switch s := err.Error(); {
+	case strings.HasPrefix(s, "Dropbox: "), strings.HasPrefix(s, "could not reach Dropbox"):
+		if len(s) > 120 {
+			s = s[:120]
+		}
+		return s
+	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
+		return "the request ended before Dropbox answered"
+	}
+	return "an unexpected error"
+}
+
+// undoCtx is the context an undo runs under: the person's request may end (the page is closed, a proxy gives up) in the middle of a share, and an undo that ended with it left the copy and the row stopping
+// (#25108). It keeps the request's values and is bounded.
+func undoCtx(ctx context.Context) context.Context {
+	c, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
+	context.AfterFunc(c, cancel) // released when the time is up; the undo is short
+	return c
 }
