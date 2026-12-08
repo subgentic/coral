@@ -239,6 +239,12 @@ func cmdPost() {
 		os.Exit(2)
 	}
 	if hasBody { // the body goes under the words, after a blank line: Needs you shows a question's whole text, its first lines in the row and the rest with Show all
+		if bodyArg != "-" { // text given as an argument: an unexpanded $(...) or backtick there is what double quotes let the shell run
+			if err := checkShellSyntax(os.Stderr, "post", bodyArg); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				clierr.Exit1()
+			}
+		}
 		body := strings.TrimSpace(flagText(bodyArg, "body"))
 		if body == "" {
 			fmt.Fprintln(os.Stderr, "Error: the --body is empty: nothing was posted")
