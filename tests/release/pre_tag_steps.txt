@@ -30,7 +30,8 @@ tests/release/resolve_release.sh | release-only | the tier, version and program 
 tests/release/resolve_release_test.sh | dryrun | resolve_release.sh's table of tags
 tests/release/signature_required_check.sh | release-only | a required Windows signature never meets an unsigned build
 tests/release/signature_required_check_test.sh | dryrun | the signature check's own cases
-tests/release/smoke_linux.sh | release-only | the Linux tarball starts, answers its checks and stops cleanly (the /api/dropbox/status line is required)
+tests/release/smoke_linux.sh | dryrun | the Linux tarball starts, answers its checks and stops cleanly (the /api/dropbox/status line is required)
+tests/release/smoke_macos_server.sh | release-only | the Mac server tarball unpacks, its signed programs verify and the server answers on loopback (a macOS-only smoke; v2.1.28 failed here only on the real tag)
 tests/release/smoke_standard_linux.py | release-only | the shipped Linux binaries run on their native architecture in scratch, with no shared libs
 tests/release/smoke_windows.ps1 | release-only | the Windows portable package and the MSI install and start (the /api/dropbox/status line is required)
 tests/release/staple_retry.sh | release-only | the macOS notarization staple retries and its guards
@@ -43,9 +44,9 @@ tests/release/verify_no_fake_identity.sh | release-only | no shipped program hol
 tests/release/verify_notices.sh | release-only | each package's third-party notices match the binaries it ships (every module has its license file and a row)
 tests/release/verify_release_fake_identity_test.sh | dryrun | verify-release refuses a program holding the fake identity
 tests/release/verify_release_strip_test.sh | dryrun | verify-release's strip check
-tests/release/verify_standard_bundle.sh | release-only | the default package has no SQLCipher/OpenSSL payload or host crypto ABI
+tests/release/verify_standard_bundle.sh | dryrun | the default package has no SQLCipher/OpenSSL payload or host crypto ABI
 tests/release/windows_build_census_test.py | dryrun | windows-tests' package build is release.yml's Windows build
-tools/sync-agent-docs.sh | release-only | the agent docs are synced (gzipped) into the embedded static directory before the build
+tools/sync-agent-docs.sh | dryrun | the agent docs are synced (gzipped) into the embedded static directory before the build
 tools/test-macos-app.sh | release-only | the Coral.app bundle starts and answers (the macOS smoke)
 tests/release/verify_standard_bundle.ps1 | release-only | the Windows package has no SQLCipher/OpenSSL payload or host crypto ABI (windows-tests runs it in the push gate, the dry run does not)
 tools/gen_windows_resources.sh | release-only | the Windows version resource and manifest are generated for the exes (windows-tests builds the package the same way in the push gate; the dry run does not)
