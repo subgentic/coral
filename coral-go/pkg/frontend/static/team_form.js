@@ -64,7 +64,7 @@ export async function syncSuggestionExists() {
     const dir = d.value.trim();
     if (!usesSuggestion(d)) { delete d.dataset.exists; _view?.refresh(); return; }
     let exists = false;
-    try { exists = (await fetch('/api/filesystem/list?path=' + encodeURIComponent(dir))).ok; } catch { /* unknown: the server decides */ }
+    try { exists = (await (await fetch('/api/filesystem/list?check=1&path=' + encodeURIComponent(dir))).json()).path; } catch { /* unknown: the server decides */ }
     if (d.value.trim() !== dir) return; // the field changed while it was asked
     if (exists) d.dataset.exists = dir; else delete d.dataset.exists;
     _view?.refresh();

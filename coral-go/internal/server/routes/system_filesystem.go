@@ -50,21 +50,33 @@ func browsable(r *http.Request, reqPath string) (string, bool) {
 
 // ListFilesystem lists directories for the directory browser.
 // GET /api/filesystem/list?path=~
+//
+// check=1 is a page asking whether a folder is there (the New team and New agent folder
+// checks): a folder that is missing, or refused, is then the answer {"missing": true,
+// "entries": []} with 200, not a 403 the browser logs as a failed load on every launch
+// into a new folder (task #25090). Refused and missing read the same, as without it.
 func (h *SystemHandler) ListFilesystem(w http.ResponseWriter, r *http.Request) {
 	reqPath := r.URL.Query().Get("path")
 	if reqPath == "" {
 		reqPath = "~"
 	}
+	refuse := func() {
+		if r.URL.Query().Get("check") == "1" {
+			writeJSON(w, http.StatusOK, map[string]any{"missing": true, "entries": []string{}})
+			return
+		}
+		errForbidden(w, "access denied")
+	}
 	expanded, ok := browsable(r, reqPath)
 	if !ok {
-		errForbidden(w, "access denied")
+		refuse()
 		return
 	}
 
 	// Verify the path exists and is a directory (no traversal beyond real paths)
 	info, err := os.Stat(expanded)
 	if err != nil || !info.IsDir() {
-		errForbidden(w, "access denied")
+		refuse()
 		return
 	}
 
