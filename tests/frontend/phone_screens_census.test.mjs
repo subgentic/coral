@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PHONE_SCREENS, SCREEN_TYPES, BUILT } from '../../coral-go/pkg/frontend/static/phone_screens.js';
+import { PHONE_SCREENS, BUILT } from '../../coral-go/pkg/frontend/static/phone_screens.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../coral-go/pkg/frontend');
 const sw = fs.readFileSync(path.join(root, 'static/view_switch.js'), 'utf8');
@@ -12,13 +12,14 @@ const tpl = fs.readFileSync(path.join(root, 'templates/index.html'), 'utf8');
 const slots = new Set([...tpl.matchAll(/data-phone-nav="([a-z-]+)"/g)].map(m => m[1])); // the bar's four tabs (#11535: Agents, Inbox, Automations, Analytics, in that order); a place of the ☰ menu (Docs, Computers, Chats) is a top-level screen with the bar on and no tab lit: its slot is 'menu'
 slots.add('menu');
 const bad = [];
+const SCREEN_TYPES = new Set(['top-level', 'drill-down', 'form']);
 const order = [...tpl.matchAll(/data-phone-nav="([a-z-]+)"/g)].map(m => m[1]).join();
 if (order !== 'nav-agents,nav-inbox,nav-automations,nav-analytics') bad.push(`the bar's tabs are Agents, Inbox, Automations, Analytics in that order, not ${order}`);
 if (ids.length < 10) bad.push(`could not read VIEW_IDS (${ids.length} found)`);
 for (const id of ids) {
     const s = PHONE_SCREENS[id];
     if (!s) { bad.push(`${id}: not declared in phone_screens.js (say top-level, drill-down or form)`); continue; }
-    if (!SCREEN_TYPES[s.type]) bad.push(`${id}: unknown type "${s.type}"`);
+    if (!SCREEN_TYPES.has(s.type)) bad.push(`${id}: unknown type "${s.type}"`);
     if (!/^[A-D]$/.test(s.slice || '')) bad.push(`${id}: no build slice (A to D)`);
     const navs = typeof s.nav === 'function' ? ['hub-inbox', 'automations', 'tokens', 'docs', 'agents'].map(t => s.nav(t)) : [s.nav]; // a page that serves two tabs says its slot from the open tab
     for (const n of navs) if (n && !slots.has(n)) bad.push(`${id}: nav slot "${n}" is not one of the nav's (${[...slots].join(', ')})`);

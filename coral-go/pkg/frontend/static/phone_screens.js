@@ -8,12 +8,6 @@
  * `slice` is the build slice (#11239 A to D) that brings the screen to the model: a screen whose slice is not built yet keeps today's chrome (its nav and bar as before); BUILT lists the slices that are. `nav` is the bottom-nav
  * slot that is lit (Agents, Inbox, Automations, Analytics); declaring one also keeps the bar on a detail screen. */
 // A declared nav slot opts a screen into the bottom bar; chat/team keep Back too (#25095).
-export const SCREEN_TYPES = {
-    'top-level': { back: false, menu: true },
-    'drill-down': { back: true, menu: false },
-    form: { back: true, menu: false },
-};
-
 export const BUILT = new Set(['A', 'B', 'C', 'D']);
 
 export const PHONE_SCREENS = {
