@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"reflect"
 	"strconv"
 	"strings"
 	"time"
@@ -42,7 +43,8 @@ func cmdTaskAdd(st *boardState, args []string) {
 	priority := fs.String("priority", "medium", "Task priority (critical, high, medium, low)")
 	taskBody := fs.String("body", "", "Detailed description/instructions")
 	assignee := fs.String("assignee", "", "Assign task to a specific agent")
-	blockedBy := fs.String("blocked-by", "", "Tasks it waits on: 2,3 or \"2 3\" or \"#2 #3\", or JSON: [1] or [{\"task_id\":1,\"condition\":\"success\",\"required_artifacts\":[\"build\"]}]")
+	var blockedBy listFlag
+	fs.Var(&blockedBy, "blocked-by", "Tasks it waits on (can be repeated): 2,3 or \"2 3\" or \"#2 #3\", or JSON: [1] or [{\"task_id\":1,\"condition\":\"success\",\"required_artifacts\":[\"build\"]}]")
 	outputs := fs.String("outputs", "", "Comma-separated required output artifact names")
 	workflow := fs.String("workflow", "", "Workflow name (e.g. Build -> Test -> Release)")
 	stage := fs.String("stage", "", "Stage name")
@@ -88,14 +90,19 @@ func cmdTaskAdd(st *boardState, args []string) {
 		}
 		remindAtUTC = at.UTC().Format(time.RFC3339)
 	}
-	var deps any
-	if *blockedBy != "" {
-		var err error
-		if deps, err = clihelp.ParseBlockedBy(*blockedBy); err != nil {
+	var parsed []any
+	for _, v := range blockedBy {
+		if v == "" {
+			continue
+		}
+		d, err := clihelp.ParseBlockedBy(v)
+		if err != nil {
 			fmt.Fprintf(os.Stderr, "Error: %v. Nothing was created.\n", err)
 			os.Exit(2)
 		}
+		parsed = append(parsed, d)
 	}
+	deps := mergeBlockedBy(parsed)
 	var gates any
 	if *completionGates != "" {
 		if err := json.Unmarshal([]byte(*completionGates), &gates); err != nil {
@@ -155,7 +162,7 @@ func cmdTaskAdd(st *boardState, args []string) {
 		reqBody["force"] = true
 	}
 	if *goalFrom > 0 {
-		cmdTaskAddFromRequest(st, *goalFrom, title, *taskBody, *priority, *assignee, subscriberID, goalGiven || *blockedBy != "" || *workflow != "" || *outputs != "" || *reviewers != "" || *remindAt != "" || *parent != 0 || *retryOf != 0 || *completionGates != "" || *stage != "" || *instructions != "")
+		cmdTaskAddFromRequest(st, *goalFrom, title, *taskBody, *priority, *assignee, subscriberID, goalGiven || deps != nil || *workflow != "" || *outputs != "" || *reviewers != "" || *remindAt != "" || *parent != 0 || *retryOf != 0 || *completionGates != "" || *stage != "" || *instructions != "")
 		return
 	}
 	if *goal > 0 {
@@ -321,4 +328,56 @@ func resolveFollowUp(st *boardState, id, parent, retryOf, goalFrom int64) follow
 		out.assignee = *parentTask.AssignedTo
 	}
 	return out
+}
+
+// mergeBlockedBy joins the values of a repeated --blocked-by, in the order given, each task once. One value is sent as it was parsed. A JSON object
+// (it can name a condition) takes the place of a bare number for the same task; two different objects are both sent, for the server to judge.
+func mergeBlockedBy(values []any) any {
+	switch len(values) {
+	case 0:
+		return nil
+	case 1:
+		return values[0]
+	}
+	var out []any
+	add := func(item any) {
+		id, isObject := blockedByTask(item)
+		for i, have := range out {
+			haveID, haveObject := blockedByTask(have)
+			switch {
+			case reflect.DeepEqual(have, item), id != 0 && id == haveID && !isObject:
+				return
+			case id != 0 && id == haveID && !haveObject:
+				out[i] = item
+				return
+			}
+		}
+		out = append(out, item)
+	}
+	for _, v := range values {
+		switch list := v.(type) {
+		case []int64:
+			for _, n := range list {
+				add(float64(n)) // as JSON reads a number, so 2 and [2] are the same task
+			}
+		case []any:
+			for _, item := range list {
+				add(item)
+			}
+		}
+	}
+	if out == nil {
+		return []any{}
+	}
+	return out
+}
+
+// blockedByTask is the task a dependency names (0 when it names none) and whether it is written as an object.
+func blockedByTask(item any) (float64, bool) {
+	if object, ok := item.(map[string]any); ok {
+		id, _ := object["task_id"].(float64)
+		return id, true
+	}
+	id, _ := item.(float64)
+	return id, false
 }

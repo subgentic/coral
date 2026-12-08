@@ -194,7 +194,7 @@ Subcommands:
 
 Workflow options for add:
   --workflow "name" --stage "Build" --outputs "build,test_report"
-  --blocked-by 2,3   (or "2 3", "#2 #3", or the JSON: '[{"task_id":1,"condition":"success","required_artifacts":["build"]}]')
+  --blocked-by 2,3   (can be repeated; or "2 3", "#2 #3", or the JSON: '[{"task_id":1,"condition":"success","required_artifacts":["build"]}]')
   --workflow-instructions "project-specific guidance" --parent <id> --retry-of <id>
   --notify "DevOps,QA Engineer"   (they are told when it completes or is approved, with the head SHA)
   --completion-gates '[{"type":"report","artifact":"report"}]'  (EXPERIMENTAL, disabled by default: the server rejects new gate declarations unless it enables the feature; existing gates are inactive)
