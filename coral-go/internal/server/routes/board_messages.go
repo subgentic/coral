@@ -297,6 +297,11 @@ func (h *BoardHandler) PostMessage(w http.ResponseWriter, r *http.Request) {
 			if notInNeedsYou(msg, humanInputCaller(r)) {
 				out["not_in_needs_you"] = notInNeedsYouNote // said at once: a post that waits on the Operator without --ask is not in their Needs you (#15304)
 			}
+			if body.Ask && !body.DryRun {
+				if note := h.askLinksOpenReview(r, project, msg.Content); note != "" {
+					out["already_in_review"] = note // a second item for the same file (#25244): the post stands, the CLI says so
+				}
+			}
 			writeJSON(w, http.StatusOK, out)
 			return
 		}

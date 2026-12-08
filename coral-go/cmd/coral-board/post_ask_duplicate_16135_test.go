@@ -103,3 +103,20 @@ func TestPostAskSameAsIsSentAndChecked(t *testing.T) {
 	}
 	assert.Len(t, reqs(), before, "nothing is posted for a refused --same-as")
 }
+
+// #25244: an ask that links a file already waiting for review: the post stands, and the CLI prints the warning with this ask's number.
+func TestPostAskWarnsWhenItsFileIsAlreadyInReview(t *testing.T) {
+	srv, _ := answerServer(t, `{"id": 88, "notified": ["Operator"], "ask": {"to": ["Operator"]}, "already_in_review": "this file is already in the Operator's Needs you for review; a second ask makes two items. Withdraw this one with coral-board ask withdraw <id> unless it asks something else."}`)
+	dir := subscribedDataDir(t, srv.URL)
+	res := runBoard(t, srv.URL, dir, "post", "--ask", "@Operator Approve the plan? coral://artifacts/"+strings.Repeat("a", 64))
+	require.Equal(t, 0, res.code, res.stderr)
+	assert.Contains(t, res.stdout, "Warning: this file is already in the Operator's Needs you for review; a second ask makes two items. Withdraw this one with coral-board ask withdraw 88 unless it asks something else.")
+	lines := strings.Split(strings.TrimSpace(res.stdout), "\n")
+	assert.Equal(t, "Message #88 posted to 'team'", lines[len(lines)-1])
+
+	srv2, _ := answerServer(t, `{"id": 89, "notified": ["Operator"], "ask": {"to": ["Operator"]}}`)
+	dir2 := subscribedDataDir(t, srv2.URL)
+	res = runBoard(t, srv2.URL, dir2, "post", "--ask", "@Operator Ship it?")
+	require.Equal(t, 0, res.code, res.stderr)
+	assert.NotContains(t, res.stdout, "Warning")
+}
