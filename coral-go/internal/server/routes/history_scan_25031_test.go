@@ -72,9 +72,7 @@ func TestHistorySearchSaysItIsPartialWhenTheBudgetRunsOut(t *testing.T) {
 	env := setupAgentHistoryTestEnv(t)
 	sid := "00000000-0000-4000-8000-0000000025a2"
 	bigHistory(t, env, sid, 2000)
-	old := historyBudgetNamed
-	historyBudgetNamed = 1
-	t.Cleanup(func() { historyBudgetNamed = old })
+	env.handler.historyBudget = 1
 	out, _ := searchHistoryOf(t, env, sid, "lorem")
 	assert.True(t, out.Truncated)
 }
