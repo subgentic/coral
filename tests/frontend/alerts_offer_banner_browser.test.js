@@ -1,12 +1,13 @@
-// The alerts offer never covers a page's controls and says its whole sentence (#10248, Mobile pass 16: at 390 the offer, a toast under the top bar, hid the Inbox's Needs you folder picker and cut its sentence at "Get an alert when an agent..."): it is a strip in
-// the page's flow, so the page starts below it; nothing on the page is under it; the sentence wraps (its words are all there, none cut by an ellipsis). 390 px (touch) and 1280, isolated dev server, the harness's stand-in agents.
+// #25228: a late alerts strip must leave the page geometry unchanged at 390 and 1280, with readable words and navigation clearance.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
-    const { settle, coralReady } = require('./helpers/wait').bind(ev);
+    const { settle, coralReady, waitStable } = require('./helpers/wait').bind(ev);
+    const failures = [];
+    const shot = require('./helpers/scene_shots')(Page,'alerts-offer-stability');
     const MOD = `(window.__coralStatic || '/static/')`;
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
@@ -17,6 +18,10 @@ const BASE = require('./test_base').BASE;
             await ev(`window.switchNavTab('hub-inbox'); true`);
             await ev(`import(${MOD} + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
             await waitFor(`!!document.getElementById('group-table-view') && document.getElementById('group-table-view').getClientRects().length > 0`, 'the Inbox', { timeout: 8000 });
+            await ev(`document.fonts.ready.then(()=>true)`);
+            await waitStable(`JSON.stringify(document.querySelector('.layout').getBoundingClientRect().toJSON())`, 'the loaded Inbox geometry', 400);
+            await ev(`window.__offerLayoutBefore = document.querySelector('.layout').getBoundingClientRect().toJSON(); true`);
+            await shot(w+'-before');
             // the strip's height when it is added, before the page paints it (a MutationObserver runs before the frame): drawn only once its rules apply, it lands at its final height and does not shrink after (task #23993: it was drawn before alerts_offer.css and showed about 61 px, then 45)
             await ev(`window.__firstH = null; new MutationObserver((ms, mo) => { const b = document.getElementById('alerts-offer-banner'); if (b) { window.__firstH = Math.round(b.getBoundingClientRect().height); mo.disconnect(); } }).observe(document.body, { childList: true, subtree: true }); true`);
             await ev(`import(${MOD} + 'alerts_offer.js').then(m => m.offerAlertsAfterLaunch())`);
@@ -33,15 +38,24 @@ const BASE = require('./test_base').BASE;
             })()`);
             { const first = await ev('window.__firstH'), now = await ev(`Math.round(document.getElementById('alerts-offer-banner').getBoundingClientRect().height)`); assert.ok(first !== null && Math.abs(first - now) <= 1, `${w}: the strip is first drawn at its final height (${now} px), not ${first} px and then shrunk`); }
             assert.deepEqual(r.covered, [], `${w}: the offer covers nothing on the page: ${JSON.stringify(r)}`);
-            assert.equal(r.inFlow, true, `${w}: the offer is in the page's flow, so the page starts below it: ${JSON.stringify(r)}`);
+            if(r.inFlow) failures.push(`${w}: offer takes layout space`);
             assert.equal(r.cut, false, `${w}: its sentence is not cut: ${JSON.stringify(r)}`);
             await waitFor(`/Get an alert when an agent/.test((document.getElementById('notice-live') || {}).textContent || '')`, 'the offer said once through the notices live region', { timeout: 4000 }); // a strip drawn with its words is not reliably read out: the notices' own region says it (Security Reviewer, #10248)
             assert.equal(r.off, false, `${w}: it fits the width`);
             if (!mobile) assert.ok(r.h <= 45 && r.xh >= 44, `${w}: one desktop row has 44 px controls plus the shared 1 px notice border (#16367): ${JSON.stringify(r)}`);
             if (mobile) assert.ok(r.h <= 72 && r.xw >= 44 && r.xh >= 44, `${w}: at 390 px the offer is one short row (not a quarter of the screen) with a 44 px x (#15164): ${JSON.stringify(r)}`);
             if (process.env.CORAL_SCREENSHOT_DIR) { require('node:fs').mkdirSync(process.env.CORAL_SCREENSHOT_DIR, { recursive: true }); require('node:fs').writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/alerts-offer-${w}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); }
+            await shot(w+'-shown');
+            const layout = () => ev(`document.querySelector('.layout').getBoundingClientRect().toJSON()`);
+            if(JSON.stringify(await layout())!==JSON.stringify(await ev('window.__offerLayoutBefore')))failures.push(`${w}: showing offer moves/resizes layout`);
+            const navClear = await ev(`(()=>{const b=document.getElementById('alerts-offer-banner').getBoundingClientRect(),n=document.getElementById('phone-nav'),r=n?.getBoundingClientRect();return !r||!r.height||getComputedStyle(n).display==='none'||b.bottom<=r.top+1;})()`);
+            assert.ok(navClear, `${w}: the offer clears the phone navigation`);
+            await ev(`document.querySelector('#alerts-offer-banner [aria-label="Not now"]').click();true`);
+            if(JSON.stringify(await layout())!==JSON.stringify(await ev('window.__offerLayoutBefore')))failures.push(`${w}: dismissing offer moves/resizes layout`);
+            await shot(w+'-dismissed');
             console.log(`ok ${w}`);
         }
-        console.log('PASS the alerts offer is a strip in the flow: it covers nothing and says its whole sentence');
+        assert.deepEqual(failures,[]);
+        console.log('PASS the late alerts offer leaves page geometry unchanged and clears navigation');
     } finally { await client.close(); }
 })().catch(e => { console.error(e && e.message || e); process.exit(1); });
