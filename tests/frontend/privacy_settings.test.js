@@ -35,7 +35,7 @@ const BASE = require('./test_base').BASE;
     assert.equal((await note({remote_access_enabled:true,remote_access_effective:true})).unencrypted, 'true');
     await ev(`(async()=>{document.getElementById('settings-telemetry-enabled').checked=true;document.getElementById('settings-remote-access-enabled').checked=true;await Promise.resolve(window.applySettings())})()`);
     const payload = await ev(`window.__settingsPut[0]`);
-    assert.equal(payload.telemetry_enabled, true); assert.equal(payload.remote_access_enabled, true);
+    assert.equal(payload.telemetry_consent, 'yes'); // the switch saves the install's answer (task #25263) assert.equal(payload.remote_access_enabled, true);
     await ev(`window.__settingsStatus=403`);
     await ev(`document.getElementById('settings-modal').style.display='flex'`);
     await ev(`Promise.resolve(window.applySettings())`);

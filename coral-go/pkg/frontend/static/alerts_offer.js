@@ -17,6 +17,7 @@ export function offerAlertsAfterLaunch() {
     if (firstRunDialogOpen()) { document.addEventListener('coral:password-prompt-closed', () => offerAlertsAfterLaunch(), { once: true }); return false; } // not behind a first-run dialog, and the once-per-browser offer is not spent on it (#15851)
     if (!desktopNotifySupported() || desktopNotifyEnabled() || desktopNotifyBlocked()) return false;
     if (typeof Notification !== 'undefined' && Notification.permission !== 'default') return false;
+    if (document.getElementById('usage-offer-banner')) return false; // one strip at a time (task #25263): the offer is not spent, a later agent start offers it
     try { if (browserLocal.get(ALERTS_OFFERED_KEY) === '1') return false; } catch { return false; }
     try { browserLocal.set(ALERTS_OFFERED_KEY, '1'); } catch { /* storage blocked: offered again next time, harmless */ }
     showWhenStill();
@@ -26,7 +27,7 @@ export function offerAlertsAfterLaunch() {
 /** The offer once more, after the person dismissed it and the first thing that needs them has waited 5 minutes (#11893, Beta #11837: two questions waited 14 and 29 minutes with alerts off). `oldestMs` is when the oldest waiting item
  * began to wait. Only for a browser that was offered, dismissed, and could still turn alerts on; only while the tab is on screen (a banner in a hidden tab is not seen and would spend the one offer); never more than once. */
 export function offerAlertsAgain(oldestMs, now = Date.now()) {
-    if (firstRunDialogOpen() || !Number.isFinite(oldestMs) || now - oldestMs < REOFFER_AFTER_MS || document.hidden) return false;
+    if (firstRunDialogOpen() || !Number.isFinite(oldestMs) || now - oldestMs < REOFFER_AFTER_MS || document.hidden || document.getElementById('usage-offer-banner')) return false;
     if (!desktopNotifySupported() || desktopNotifyEnabled() || desktopNotifyBlocked()) return false;
     if (typeof Notification !== 'undefined' && Notification.permission !== 'default') return false;
     try {
@@ -61,6 +62,7 @@ const OFFER_SHORT = 'Get an alert when an agent needs you?'; // a phone's one li
 
 /** The offer as a strip in the page's flow, after the sign-in banner and before the views: it takes its own height, so nothing under it is covered. Gone for good on either button. */
 async function showOfferBanner() {
+    if (document.getElementById('usage-offer-banner')) return; // the usage question arrived first (task #25263): one strip at a time
     await loadStyles('alerts_offer.css'); // drawn only once its rules apply: a strip drawn before them showed about 61 px tall and then shrank to 45, moving the page twice (task #23993); a sheet that never answers gives up after 3 s
     document.getElementById('alerts-offer-banner')?.remove();
     const banner = document.createElement('div');

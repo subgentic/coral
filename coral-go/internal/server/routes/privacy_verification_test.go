@@ -23,7 +23,7 @@ func TestVerification_PrivacyRoutes_StatusAndSettings(t *testing.T) {
 	server, handler := setupSystemTestServer(t)
 	handler.cfg.Host = "0.0.0.0"
 
-	// 1. Initial defaults: telemetry on, remote access OFF (no saved opt-in).
+	// 1. Initial defaults: telemetry off until a yes (task #25263), remote access OFF (no saved opt-in).
 	// This simulated server is still bound to 0.0.0.0, so a restart is pending.
 	resp, err := http.Get(server.URL + "/api/system/privacy")
 	require.NoError(t, err)
@@ -31,7 +31,8 @@ func TestVerification_PrivacyRoutes_StatusAndSettings(t *testing.T) {
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&initial))
 	resp.Body.Close()
 
-	assert.Equal(t, true, initial["telemetry_enabled"])
+	assert.Equal(t, false, initial["telemetry_enabled"], "off until the person says yes (task #25263)")
+	assert.Equal(t, "", initial["telemetry_consent"], "not asked yet")
 	assert.Equal(t, false, initial["remote_access_enabled"], "remote access must default to off")
 	assert.Equal(t, false, initial["remote_access_configured"])
 	assert.Equal(t, true, initial["remote_access_effective"])
@@ -54,7 +55,7 @@ func TestVerification_PrivacyRoutes_StatusAndSettings(t *testing.T) {
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&afterRemoteDisable))
 	resp.Body.Close()
 
-	assert.Equal(t, true, afterRemoteDisable["telemetry_enabled"], "telemetry should remain independently enabled")
+	assert.Equal(t, false, afterRemoteDisable["telemetry_enabled"], "remote access does not touch telemetry")
 	assert.Equal(t, false, afterRemoteDisable["remote_access_enabled"], "saved remote access should be false")
 	assert.Equal(t, true, afterRemoteDisable["remote_access_effective"], "effective running server is still 0.0.0.0")
 	assert.Equal(t, true, afterRemoteDisable["remote_access_restart_required"], "restart must be required")
@@ -78,7 +79,21 @@ func TestVerification_PrivacyRoutes_StatusAndSettings(t *testing.T) {
 	assert.Equal(t, false, afterRemoteReenable["remote_access_restart_required"], "restart requirement cleared once saved matches running")
 	assert.Equal(t, "enabled", afterRemoteReenable["remote_access_status"])
 
-	// 4. Disable telemetry independently
+	// 4. Say yes to telemetry, then turn it off with the old key, independently of remote access
+	payload = bytes.NewBufferString(`{"telemetry_consent":"yes"}`)
+	req, _ = http.NewRequest("PUT", server.URL+"/api/settings", payload)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err = http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	resp.Body.Close()
+	resp, err = http.Get(server.URL + "/api/system/privacy")
+	require.NoError(t, err)
+	var afterYes map[string]any
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&afterYes))
+	resp.Body.Close()
+	assert.Equal(t, true, afterYes["telemetry_enabled"], "a yes turns telemetry on")
+	assert.Equal(t, true, afterYes["remote_access_enabled"])
+
 	payload = bytes.NewBufferString(`{"telemetry_enabled":false}`)
 	req, _ = http.NewRequest("PUT", server.URL+"/api/settings", payload)
 	req.Header.Set("Content-Type", "application/json")

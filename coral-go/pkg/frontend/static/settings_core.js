@@ -147,7 +147,7 @@ export async function loadSettings() {
         window.syncDisplayMenu?.();
 
         const telemetry = document.getElementById('settings-telemetry-enabled');
-        if (telemetry) telemetry.checked = settingBool(s.telemetry_enabled, true);
+        if (telemetry) telemetry.checked = String(s.telemetry_consent || '').toLowerCase() === 'yes'; // on only for a yes: usage statistics are off until the person says yes (task #25263)
         const autoAttach = document.getElementById('settings-board-auto-attach');
         // Off unless the Operator turned it on (#3563); an empty value is unset.
         if (autoAttach) autoAttach.checked = settingBool(s.board_auto_attach || undefined, false);

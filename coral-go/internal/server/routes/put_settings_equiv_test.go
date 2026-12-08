@@ -317,7 +317,7 @@ func (h *SystemHandler) putSettingsBefore4599(w http.ResponseWriter, r *http.Req
 // putSettingsLiveKeys are applied to process-wide state on a successful PUT with no way to read it back; they stay out
 // of the random requests so this test leaves nothing behind for the package's other tests (neither has a value rule of
 // its own in PutSettings). The other live settings are in the requests and put back afterwards.
-var putSettingsLiveKeys = map[string]bool{"telemetry_enabled": true, inputlog.SettingKey: true}
+var putSettingsLiveKeys = map[string]bool{"telemetry_enabled": true, "telemetry_consent": true, inputlog.SettingKey: true}
 
 var rfc3339Like = regexp.MustCompile(`^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$`)
 

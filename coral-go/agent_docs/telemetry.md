@@ -1,6 +1,6 @@
 # Telemetry
 
-Coral sends a fixed set of product usage events to help identify startup and agent-launch problems. **Settings → Security and privacy → Usage analytics** disables outgoing analytics immediately. Release builds enable analytics by default; builds without an injected analytics key send nothing. Remote access is a separate setting.
+Coral sends a fixed set of product usage events to help identify startup and agent-launch problems, and only after the person says yes. Until then nothing is sent: the dashboard asks once per install with a strip at the foot of the screen (**Share usage stats** or **No thanks**), and the answer is saved as `telemetry_consent` (`yes` or `no`; unset is not asked yet and sends nothing). **Settings → Security and privacy → Usage analytics** gives or withdraws the same answer, and a withdrawal stops outgoing analytics immediately. An install that had turned the older switch off (`telemetry_enabled` saved off) keeps that as no and is never asked; writing `telemetry_enabled` off still saves no, but writing it on is not a yes. Builds without an injected analytics key send nothing. Remote access is a separate setting.
 
 Set `CORAL_TELEMETRY_DISABLED=1` before starting Coral to suppress analytics regardless of the saved setting. Release verification and frontend test runners use this override. No PostHog browser SDK, session replay, or automatic page-content capture is installed.
 

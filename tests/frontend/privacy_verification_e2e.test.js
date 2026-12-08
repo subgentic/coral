@@ -13,7 +13,7 @@ const BASE = require('./test_base').BASE;
     return result.result.value;
   };
 
-  const resetPrivacy = () => ev(`fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ telemetry_enabled: true, remote_access_enabled: false }) }).then(r => r.ok)`);
+  const resetPrivacy = () => ev(`fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ telemetry_consent: 'yes', remote_access_enabled: false }) }).then(r => r.ok)`);
   const guard = await require('./helpers/settings_guard').guardSettings(); // the settings this suite changes are put back in its finally (#4849)
   try {
     await Page.enable();
@@ -21,7 +21,7 @@ const BASE = require('./test_base').BASE;
     await Page.navigate({ url: BASE });
     await Page.loadEventFired();
     // This suite saves telemetry off; a server reused across runs (a --stress shard) would start the next run from
-    // that. Put the defaults back (telemetry on, remote access off), then reload so the page reads them (#3118).
+    // that. Start from a yes to usage statistics (task #25263: off until a yes) and remote access off, then reload so the page reads them (#3118).
     assert.ok(await resetPrivacy(), 'privacy settings reset to the defaults');
     await Page.reload(); await Page.loadEventFired();
 
@@ -72,7 +72,7 @@ const BASE = require('./test_base').BASE;
       };
     })()`);
 
-    assert.equal(initialModalState.telemetryChecked, true, 'telemetry defaults to checked');
+    assert.equal(initialModalState.telemetryChecked, true, 'after a yes the switch is on');
     // Remote access is opt-in: it defaults to off, so a loopback server is already running as saved.
     assert.equal(initialModalState.remoteChecked, false, 'remote access defaults to unchecked (explicit opt-in)');
     assert.doesNotMatch(initialModalState.statusText, /restart required/i, 'nothing to restart when saved and running are both local-only');
@@ -108,7 +108,8 @@ const BASE = require('./test_base').BASE;
       return await resp.json();
     })()`);
 
-    assert.equal(backendPrivacy.telemetry_enabled, false, 'backend telemetry_enabled saved as false');
+    assert.equal(backendPrivacy.telemetry_enabled, false, 'backend telemetry is off after the switch was turned off');
+    assert.equal(backendPrivacy.telemetry_consent, 'no', 'the switch turned off saves the answer no (task #25263)');
     assert.equal(backendPrivacy.remote_access_enabled, false, 'backend remote_access_enabled saved as false');
     assert.equal(backendPrivacy.remote_access_restart_required, false, 'restart not required because both saved and running are local-only');
 

@@ -11,6 +11,7 @@ const (
 	ArtifactCommentsHubWrite = "artifact_comments_hub_write"
 	ArtifactCommentsOwnerID  = "artifact_comments_owner_id"
 	TelemetryEnabled         = "telemetry_enabled"
+	TelemetryConsent         = "telemetry_consent"
 	RemoteAccessEnabled      = "remote_access_enabled"
 	BoardHealthMonitor       = "board_health_monitor"
 	AutoSummarize            = "auto_summarize"
@@ -156,7 +157,8 @@ func init() {
 	s = whole(AgentLaunchLimit, "64", 0, 100_000, ReadDefault, ApplyLive, "Live agents an agent token may add; 0 is no limit.")
 	s.ReadBounded, s.ReadMin, s.ReadMax = true, 0, math.MaxInt64
 	register(s)
-	boolOn(TelemetryEnabled, ApplyLive, "Anonymous usage statistics.")
+	boolOn(TelemetryEnabled, ApplyLive, "Before telemetry_consent: anonymous usage statistics. Read once at startup, when only a saved off counts (it becomes telemetry_consent no); a write of off is a no.")
+	register(Spec{Key: TelemetryConsent, Kind: KindEnum, Values: []string{"yes", "no"}, Apply: ApplyLive, Doc: "The person's answer to sharing anonymous usage statistics: yes sends, no and unset (not asked yet) send nothing (task #25263)."})
 	boolOff(BoardAutoAttach, ApplyLive, "Attach files named on the board to the artifact store.")
 	boolOff(CrossTeamAllowlist, ApplyLive, "Put the cross-team allowlist in force: a board takes messages and files from another team only from a sender on its list (default deny). Off keeps today's rules and only counts what the list would have refused.")
 	boolOff(DebugInputLog, ApplyLive, "Log the keystrokes sent to agents.")

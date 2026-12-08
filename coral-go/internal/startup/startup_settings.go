@@ -108,7 +108,15 @@ func applyPrivacySettings(ctx context.Context, db *store.DB, cfg *config.Config,
 	} else {
 		widenForRemote(cfg)
 	}
-	tracking.SetTelemetryEnabled(setreg.Bool(settings, setreg.TelemetryEnabled))
+	// Usage statistics are off until the person says yes (task #25263): only telemetry_consent yes sends. An install that turned the old switch off
+	// keeps that answer as no, saved once so the dashboard never asks it.
+	if setreg.LegacyTelemetryNo(settings) {
+		if err := ss.SetSetting(ctx, setreg.TelemetryConsent, "no"); err != nil {
+			log.Printf("[startup] failed to save telemetry_consent: %v", err)
+		}
+		settings[setreg.TelemetryConsent] = "no"
+	}
+	tracking.SetTelemetryEnabled(setreg.TelemetryConsented(settings))
 }
 
 // applyHubModeSetting turns hub mode on when Settings > Coral Hub and remote access > Run as a hub saved it
