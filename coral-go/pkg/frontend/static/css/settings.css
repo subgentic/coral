@@ -97,5 +97,6 @@
 .row-size-setting > .btn > svg { flex: none; }
 /* Open Coral on your phone (task #25097): the same-Wi-Fi way is a small link under the Hub way; the pairing QR mounts in #net-phone-pair once connected */
 .net-phone-wifi-link { background: none; border: 0; padding: 0; min-height: 24px; font: inherit; color: var(--link-text); text-decoration: underline; cursor: pointer; }
+@media (max-width: 767px), (pointer: coarse) { .net-phone-wifi-link { min-height: var(--control-touch-height, 44px); } } /* a 44 px phone target (task #25245) */
 #net-phone-pair:empty { display: none; }
 #net-phone-pair .cloud-pair-browser { margin: 0; }

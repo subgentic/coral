@@ -20,6 +20,7 @@ const fs = require('node:fs'), path = require('node:path');
             await waitFor(`!!document.getElementById('settings-tab-network')`, 'the Network tab', 15000);
             await ev(`document.getElementById('settings-tab-network').click(); true`);
             await waitFor(`!!document.getElementById('settings-pane-network') && !document.getElementById('settings-pane-network').hidden`, 'the Network pane', 8000);
+            await waitFor(`[...document.querySelectorAll('#settings-pane-network .sv-heading, #settings-pane-network h4, #settings-pane-network h5')].some(e => e.getClientRects().length > 0 && /^Open Coral on your phone$/i.test(e.textContent.trim()))`, 'the pane drawn its groups', 8000); // the pane can be shown a frame before its fields are
             await new Promise(r => setTimeout(r, 1500)); // sleep-ok: the status groups fill from their requests
             await shot(`phone-${w}-not-connected`);
             const pane = await ev(`(() => { const p = document.getElementById('settings-pane-network'); const shown = e => e.getClientRects().length > 0; const heads = [...p.querySelectorAll('h4, h5, .sv-heading, [id^="net-"][id$="-title"], .settings-group-title')].filter(shown).map(e => ({ text: e.textContent.trim(), y: Math.round(e.getBoundingClientRect().top) })).sort((a, b) => a.y - b.y);
