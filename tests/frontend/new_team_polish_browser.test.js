@@ -1,4 +1,4 @@
-// #25089: an unnamed team has no invented folder; detected program paths are opt-in details.
+// #25089: the Coral parent follows a team name; detected program paths are opt-in details.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { coralReady, framesJs } = require('./helpers/wait');
@@ -52,7 +52,7 @@ const BASE = require('./test_base').BASE;
    await waitFor(`!!document.getElementById('team-where-path') && document.getElementById('team-where-path').getClientRects().length>0`, 'name and folder step');
    await ev(framesJs(2)); await shot('name-' + width);
    const empty = await ev(`({name:document.getElementById('team-board-name').value,dir:document.getElementById('launch-team-dir').value,path:document.getElementById('team-where-path').textContent})`);
-   check(empty.name === '' && empty.dir === '' && !empty.path.includes('demo-team'), width + ': unnamed team has no invented folder');
+   check(empty.name === '' && /[\\/]Coral$/.test(empty.dir) && !empty.path.includes('demo-team'), width + ': unnamed team defaults to the Coral parent folder');
    await ev(`(()=>{const n=document.getElementById('team-board-name');n.value='todo-crew';n.dispatchEvent(new Event('input',{bubbles:true}));return true;})()`);
    await waitFor(`/todo-crew$/.test(document.getElementById('launch-team-dir').value)`, 'folder follows typed name');
    await ev(framesJs(2));
@@ -73,9 +73,13 @@ const BASE = require('./test_base').BASE;
 
    await ev(`(()=>{const n=document.getElementById('team-board-name');n.value='';n.dispatchEvent(new Event('input',{bubbles:true}));return true;})()`);
    await ev(framesJs(2));
-   check(await ev(`document.getElementById('launch-team-dir').value==='' && !document.getElementById('team-where-path').textContent.includes('todo-crew')`), width + ': clearing name clears the suggested folder');
+   check(await ev(`/[\\\\/]Coral$/.test(document.getElementById('launch-team-dir').value) && !document.getElementById('team-where-path').textContent.includes('todo-crew')`), width + ': clearing name returns to the Coral parent folder');
+   await ev(`import((window.__coralStatic||'/static/')+'team_folder_choice.js').then(m=>{m.useExistingFolder(document.getElementById('launch-team-dir').value);const n=document.getElementById('team-board-name');n.value='base-picked';n.dispatchEvent(new Event('input',{bubbles:true}));return true;})`);
+   check(await ev(`document.getElementById('launch-team-dir').value.endsWith('base-picked')`), width + ': typing at a selected Coral base adds the team folder');
    await ev(`import((window.__coralStatic||'/static/')+'team_folder_choice.js').then(m=>{m.useExistingFolder('/work/project');const n=document.getElementById('team-board-name');n.value='renamed';n.dispatchEvent(new Event('input',{bubbles:true}));return true;})`);
    check(await ev(`document.getElementById('launch-team-dir').value==='/work/project'`), width + ': chosen folder survives a name edit');
+   await ev(`import((window.__coralStatic||'/static/')+'team_folder_choice.js').then(m=>{const n=document.getElementById('team-board-name');n.value='';m.useNewFolder();return import((window.__coralStatic||'/static/')+'team_wizard.js');}).then(()=>{window.testTeamWizard();window.testTeamWizard();return true;})`);
+   check(await ev(`document.getElementById('launch-team-dir').value.endsWith('sample-team')`), width + ': sample name also adds a folder below the Coral base');
    await ev(`window.hideLaunchModal();true`);
   }
   assert.deepEqual(failures, []);
