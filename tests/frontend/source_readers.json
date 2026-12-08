@@ -64,9 +64,6 @@
       "coral-go/pkg/frontend/static/editions.js",
       "coral-go/pkg/frontend/templates/includes/modals.html"
     ],
-    "coral-go/internal/server/routes/intake_test.go": [
-      "coral-go/pkg/frontend/static/team_templates_ui.js"
-    ],
     "coral-go/internal/server/routes/settings_registry_test.go": [
       "coral-go/pkg/frontend/static/**"
     ],
