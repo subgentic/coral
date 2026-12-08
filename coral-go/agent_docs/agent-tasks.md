@@ -64,7 +64,7 @@ prints its usage without running it or contacting the server. A text option
 itself an option, such as `--message --bogus`, is refused instead of sent
 (`--help` anywhere prints usage and sends nothing).
 
-`add` supports `--body`, `--priority`, `--blocked-by` (JSON), `--outputs`
+`add` supports `--body`, `--priority`, `--blocked-by` (task numbers such as `2,3`, `"2 3"` or `"#2 #3"`, or JSON), `--outputs`
 (comma-separated names), `--workflow`, `--stage`, `--workflow-instructions`,
 `--parent`, and `--retry-of`. `edit` supports `--title`, `--body`, `--priority`,
 and `--blocked-by`; use `'[]'` to clear dependencies. It does not change the

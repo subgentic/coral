@@ -307,7 +307,7 @@ Subcommands:
   current [--json]               Show your current in-progress task
                                  (--json: the task as JSON, null when there is none)
   detail <id> [--json]           Read instructions, prerequisites and artifacts
-  edit <id> [--title TEXT] [--body TEXT] [--priority P] [--blocked-by JSON]
+  edit <id> [--title TEXT] [--body TEXT] [--priority P] [--blocked-by IDS]
                                  Edit an unstarted task (any of the options)
   publish <id>                   Publish a draft
   complete <id> [--message "note"] [--outcome success|failed]
@@ -316,7 +316,7 @@ Subcommands:
   cancel <id> --message "reason"
 
 Add options:
-  --blocked-by '[{"task_id":1,"condition":"success","required_artifacts":["build"]}]'
+  --blocked-by 2,3   (or "2 3", "#2 #3", or the JSON: '[{"task_id":1,"condition":"success","required_artifacts":["build"]}]')
   --outputs "build,report" --workflow NAME --stage NAME
   --workflow-instructions TEXT --parent ID --retry-of ID
   --completion-gates '[{"type":"report","artifact":"report"}]'  (EXPERIMENTAL, disabled by default: the server rejects new gate declarations unless it enables the feature; existing gates are inactive)
@@ -371,7 +371,7 @@ Subcommands:
   current [--json]               Show your current in-progress task
                                  (--json: the task as JSON, null when there is none)
   detail <id> [--json]           Read instructions, prerequisites and artifacts
-  edit <id> [--title TEXT] [--body TEXT] [--priority P] [--blocked-by JSON]
+  edit <id> [--title TEXT] [--body TEXT] [--priority P] [--blocked-by IDS]
                                  Edit an unstarted task (any of the options)
   publish <id>                   Publish a draft
   complete <id> [--message "note"] [--outcome success|failed]
@@ -380,7 +380,7 @@ Subcommands:
   cancel <id> --message "reason"
 
 Add options:
-  --blocked-by '[{"task_id":1,"condition":"success","required_artifacts":["build"]}]'
+  --blocked-by 2,3   (or "2 3", "#2 #3", or the JSON: '[{"task_id":1,"condition":"success","required_artifacts":["build"]}]')
   --outputs "build,report" --workflow NAME --stage NAME
   --workflow-instructions TEXT --parent ID --retry-of ID
   --completion-gates '[{"type":"report","artifact":"report"}]'  (EXPERIMENTAL, disabled by default: the server rejects new gate declarations unless it enables the feature; existing gates are inactive)
@@ -402,7 +402,7 @@ Subcommands:
   current [--json]               Show your current in-progress task
                                  (--json: the task as JSON, null when there is none)
   detail <id> [--json]           Read instructions, prerequisites and artifacts
-  edit <id> [--title TEXT] [--body TEXT] [--priority P] [--blocked-by JSON]
+  edit <id> [--title TEXT] [--body TEXT] [--priority P] [--blocked-by IDS]
                                  Edit an unstarted task (any of the options)
   publish <id>                   Publish a draft
   complete <id> [--message "note"] [--outcome success|failed]
@@ -411,7 +411,7 @@ Subcommands:
   cancel <id> --message "reason"
 
 Add options:
-  --blocked-by '[{"task_id":1,"condition":"success","required_artifacts":["build"]}]'
+  --blocked-by 2,3   (or "2 3", "#2 #3", or the JSON: '[{"task_id":1,"condition":"success","required_artifacts":["build"]}]')
   --outputs "build,report" --workflow NAME --stage NAME
   --workflow-instructions TEXT --parent ID --retry-of ID
   --completion-gates '[{"type":"report","artifact":"report"}]'  (EXPERIMENTAL, disabled by default: the server rejects new gate declarations unless it enables the feature; existing gates are inactive)
@@ -432,7 +432,7 @@ Subcommands:
   current [--json]               Show your current in-progress task
                                  (--json: the task as JSON, null when there is none)
   detail <id> [--json]           Read instructions, prerequisites and artifacts
-  edit <id> [--title TEXT] [--body TEXT] [--priority P] [--blocked-by JSON]
+  edit <id> [--title TEXT] [--body TEXT] [--priority P] [--blocked-by IDS]
                                  Edit an unstarted task (any of the options)
   publish <id>                   Publish a draft
   complete <id> [--message "note"] [--outcome success|failed]
@@ -441,7 +441,7 @@ Subcommands:
   cancel <id> --message "reason"
 
 Add options:
-  --blocked-by '[{"task_id":1,"condition":"success","required_artifacts":["build"]}]'
+  --blocked-by 2,3   (or "2 3", "#2 #3", or the JSON: '[{"task_id":1,"condition":"success","required_artifacts":["build"]}]')
   --outputs "build,report" --workflow NAME --stage NAME
   --workflow-instructions TEXT --parent ID --retry-of ID
   --completion-gates '[{"type":"report","artifact":"report"}]'  (EXPERIMENTAL, disabled by default: the server rejects new gate declarations unless it enables the feature; existing gates are inactive)
@@ -462,7 +462,7 @@ Subcommands:
   current [--json]               Show your current in-progress task
                                  (--json: the task as JSON, null when there is none)
   detail <id> [--json]           Read instructions, prerequisites and artifacts
-  edit <id> [--title TEXT] [--body TEXT] [--priority P] [--blocked-by JSON]
+  edit <id> [--title TEXT] [--body TEXT] [--priority P] [--blocked-by IDS]
                                  Edit an unstarted task (any of the options)
   publish <id>                   Publish a draft
   complete <id> [--message "note"] [--outcome success|failed]
@@ -471,7 +471,7 @@ Subcommands:
   cancel <id> --message "reason"
 
 Add options:
-  --blocked-by '[{"task_id":1,"condition":"success","required_artifacts":["build"]}]'
+  --blocked-by 2,3   (or "2 3", "#2 #3", or the JSON: '[{"task_id":1,"condition":"success","required_artifacts":["build"]}]')
   --outputs "build,report" --workflow NAME --stage NAME
   --workflow-instructions TEXT --parent ID --retry-of ID
   --completion-gates '[{"type":"report","artifact":"report"}]'  (EXPERIMENTAL, disabled by default: the server rejects new gate declarations unless it enables the feature; existing gates are inactive)
@@ -492,7 +492,7 @@ Subcommands:
   current [--json]               Show your current in-progress task
                                  (--json: the task as JSON, null when there is none)
   detail <id> [--json]           Read instructions, prerequisites and artifacts
-  edit <id> [--title TEXT] [--body TEXT] [--priority P] [--blocked-by JSON]
+  edit <id> [--title TEXT] [--body TEXT] [--priority P] [--blocked-by IDS]
                                  Edit an unstarted task (any of the options)
   publish <id>                   Publish a draft
   complete <id> [--message "note"] [--outcome success|failed]
@@ -501,7 +501,7 @@ Subcommands:
   cancel <id> --message "reason"
 
 Add options:
-  --blocked-by '[{"task_id":1,"condition":"success","required_artifacts":["build"]}]'
+  --blocked-by 2,3   (or "2 3", "#2 #3", or the JSON: '[{"task_id":1,"condition":"success","required_artifacts":["build"]}]')
   --outputs "build,report" --workflow NAME --stage NAME
   --workflow-instructions TEXT --parent ID --retry-of ID
   --completion-gates '[{"type":"report","artifact":"report"}]'  (EXPERIMENTAL, disabled by default: the server rejects new gate declarations unless it enables the feature; existing gates are inactive)
