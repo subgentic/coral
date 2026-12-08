@@ -155,7 +155,8 @@ function _renderSandboxed(body, { url, content, name, isStale }) {
     note.className = 'artifact-linked-notice notice notice-info notice-bar';
     note.textContent = url
         ? 'Linked preview: scripts and interactive features are disabled. Some sites block embedding; if the preview stays blank, use Open link.'
-        : 'HTML preview: scripts, forms and external resources are disabled. Download the file for the original.';
+        : 'HTML preview: scripts, forms and external resources are disabled.'; // no 'Download the file for the original': a phone cannot act on it (the v2.1.31 phone walk M6, task #25096)
+    if (!url) note.dataset.preview = 'file'; // a stored file: where scripts are offered, drawOffer says so in these words' place
     const frame = document.createElement('iframe');
     frame.setAttribute('aria-label', `Preview of ${name || 'artifact'}`); // the frame's name for a screen reader; a title would show as a tooltip over the content (a ghost tooltip)
     lockFrame(frame); // empty sandbox + csp: no scripts, same-origin privilege, forms, popups, downloads or navigation
@@ -299,7 +300,7 @@ async function _renderArtifactInto(body, uri, options, ctx, source, kind) {
             if (isHTML) {
                 _renderSandboxed(body, { content, name: filename, isStale: ctx.isStale });
                 rendered = true;
-                // Scripts: only in the single-artifact viewer (it passes options.scripts), for a stored file, on a computer that is not the Hub (#14730: its host header is not live there yet).
+                // Scripts: where the host passes options.scripts (the single-artifact viewer, the goal page's file pane: task #25096), for a stored file, on a computer that is not the Hub (#14730: its host header is not live there yet).
                 if (options.scripts && opened && !isCloud() && !ctx.isStale()) await _scriptsFor(body, { hex: opened[1], content, name: filename, server: source.server, board: options.board || '', ctx });
                 if (!ctx.isStale() && ctx.renderContent) importOnce('./artifact_html_source.js').then(m => m.addToggle(body, { content, filename, path: artifactPath, source, ctx, options, opened, render: _renderSandboxed, scripts: _scriptsFor, isCloud })).catch(() => {});
                 return;
