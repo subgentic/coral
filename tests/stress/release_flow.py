@@ -307,6 +307,13 @@ def cycle(k):
             wait_for(f"{r}: task #{t} shows shipped_in {r}", lambda t=t: task(t).get("shipped_in") == r)
         how = {t: (row(t) or {}).get("stage_match", {}).get("how") for t in joined}
         check(f"{r}: the rule that matched stays on the row: same_patch for the picks, ancestor for the merge {how}", all(how[t] == "same_patch" for t in joined if t != m) and how[m] == "ancestor")
+        # #25225: once the tag exists the view has one group for the release: every pick, a cherry-pick or a merge, is Released in it, and no 'planned' group for a tagged release is left
+        wait_for(f"{r}: the Merges view shows every pick of {r} as Released in {r}, not Waiting",
+                 lambda: all(((row(t) or {}).get("release") or {}).get("state") == "released" and (row(t) or {}).get("release", {}).get("version") == r for t in joined)
+                 or json.dumps([(t, (row(t) or {}).get("release")) for t in joined]))
+        groups = merges()["releases"]
+        check(f"{r}: no 'planned' group is left for the tagged release {r} " + json.dumps([(g["state"], g["version"], g["count"]) for g in groups]),
+              not any(g["state"] == "planned" and g["version"] == r for g in groups) and any(g["state"] == "released" and g["version"] == r for g in groups))
     if carry:
         for t, _ in carried["x"]:
             check(f"{r}: the carried task #{t} (approved before two tags) is planned {carried['plan']}, shipped {r}, and no longer 'not found'", task(t)["target_release"] == carried["plan"] and task(t)["shipped_in"] == r and not task(t).get("release_state"))

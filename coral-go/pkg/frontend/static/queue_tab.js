@@ -498,6 +498,7 @@ async function createMergesView() {
             const first = stageList() ? stageKey(r) === stageList()[0].key : stageKey(r) === 'waiting';
             const n = cell(stage(r), first && r.approved_at ? r.stage_note || '' : proof(r), `queue-merge-stage queue-merge-stage-${stageKey(r) === 'unknown' ? 'unknown' : first ? 'no' : 'yes'}`);
             if (r.stage_note && !first) n.append(el('div', 'queue-merge-meta', words(r.stage_note)));
+            if (r.release_note) n.append(el('div', 'queue-merge-meta queue-merge-not-found', words(r.not_found_in ? `${r.release_note} (${r.not_found_in})` : r.release_note))); // no tag holds it (#25193/#25225)
             if (r.approved_at) { const age = el('time', 'queue-merge-meta', `Approved ${whenText(r.approved_at)}`); age.dateTime = r.approved_at; age.title = whenText(r.approved_at); n.append(age); }
             return n;
         };
