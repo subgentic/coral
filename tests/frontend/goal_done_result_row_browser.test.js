@@ -48,7 +48,7 @@ const { coralReady } = require('./helpers/wait');
                 await waitFor(`[...document.querySelectorAll('.inbox-needs-tabs')].some(e => e.getClientRects().length)`, 'the team page shows the Needs you tabs', 15000);
                 await ev(`import(${S} + 'notifications.js').then(m => { m.showToast("Your first task is saved as the team's goal: it is on the Goals tab.", false, 20000); return true; })`);
                 await waitFor(`!!document.querySelector('#toast-host .toast')`, 'the toast is shown', 5000);
-                await new Promise(r => setTimeout(r, 400)); // sleep-ok: the column is placed on the next frame, and slides in over 0.3 s
+                await waitFor(`(() => { const t = document.querySelector('#toast-host .toast'); return !!t && t.getClientRects().length > 0 && [t, t.parentElement].flatMap(e => e.getAnimations()).every(a => a.playState !== 'running'); })()`, 'the toast has slid in and stopped', 5000); // the column is placed on the next frame, and slides in over 0.3 s (task #25189: a wait, not a sleep)
                 const at = await ev(`(() => { const t = document.querySelector('#toast-host .toast').getBoundingClientRect(), tabs = [...document.querySelectorAll('.inbox-needs-tabs')].find(e => e.getClientRects().length).getBoundingClientRect(); return { toastTop: Math.round(t.top), toastBottom: Math.round(t.bottom), tabsTop: Math.round(tabs.top), tabsBottom: Math.round(tabs.bottom) }; })()`);
                 for (const theme of ['dark', 'light']) { await setTheme(theme); await shoot(`toast-390-${theme}.png`); }
                 await setTheme('dark');
@@ -58,10 +58,9 @@ const { coralReady } = require('./helpers/wait');
             await ev(`localStorage.setItem('coral-inbox-group-mode','none'); window.switchNavTab('hub-inbox'); import(${S} + 'inbox_tab.js').then(m => { m.updateInboxTab(); return m.selectInboxTab('needs'); }).then(() => true)`);
             const rowOf = `[...document.querySelectorAll('#group-table-view .nl-row, #group-table-view tr')].find(r => r.textContent.includes(${JSON.stringify(title)}))`;
             await waitFor(`!!(${rowOf})`, `${width}: the finished goal has its row`, 20000);
-            await new Promise(r => setTimeout(r, 1500)); // sleep-ok: the result is read after the row is drawn; the shot shows the row as it settles (the wait below is the check)
+            await waitFor(`/Result: index\\.html/.test((${rowOf}).textContent)`, `${width}: the finished goal's row says what was made`, 15000); // the result is read after the row is drawn: the shots wait for it (task #25189: a wait, not a sleep)
             for (const theme of ['dark', 'light']) { await setTheme(theme); await shoot(`done-row-${width}-${theme}.png`); }
             await setTheme('dark');
-            await waitFor(`/Result: index\\.html/.test((${rowOf}).textContent)`, `${width}: the finished goal's row says what was made`, 15000);
             const row = await ev(`(() => { const r = ${rowOf}, b = [...r.querySelectorAll('button')].find(x => x.textContent.trim() === 'Open result'); return { text: r.textContent, button: !!b, visible: !!b && getComputedStyle(b.closest('.nl-actions') || b).visibility === 'visible' && b.getClientRects().length > 0, empty: !!document.querySelector('#group-table-view')?.textContent.includes("You're all caught up") }; })()`);
             assert.ok(row.button && row.visible, `${width}: Open result is the row's button and shows at rest: ${JSON.stringify(row)}`);
             assert.ok(row.text.includes('Goal closed as done by orch'), `${width}: the row says the team finished it: ${row.text}`);

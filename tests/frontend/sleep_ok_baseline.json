@@ -325,6 +325,7 @@
   "inbox_answer_browser.test.js": 1,
   "inbox_answer_choices_phone_browser.test.js": 1,
   "inbox_answer_keyboard_browser.test.js": 3,
+  "inbox_answer_late_choices_browser.test.js": 1,
   "inbox_answer_leaves_browser.test.js": 2,
   "inbox_answer_long_labels_browser.test.js": 1,
   "inbox_answer_rate_limit_browser.test.js": 1,
