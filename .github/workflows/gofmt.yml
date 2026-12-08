@@ -13,6 +13,8 @@ on:
       - "tests/release/gate_check_test.py"
       - "tests/release/release_provenance.py"
       - "tests/release/release_provenance_test.py"
+      - "tests/release/**"
+      - "tests/ci/**"
       - ".github/gate.json"
   pull_request:
     paths:
@@ -23,6 +25,8 @@ on:
       - "tests/release/gate_check_test.py"
       - "tests/release/release_provenance.py"
       - "tests/release/release_provenance_test.py"
+      - "tests/release/**"
+      - "tests/ci/**"
       - ".github/gate.json"
   workflow_dispatch:
 
@@ -55,3 +59,11 @@ jobs:
         run: python3 -I tests/release/gate_check_test.py
       - name: the release provenance record (tests/release/release_provenance.py, #5550) against a fake GitHub
         run: python3 -I tests/release/release_provenance_test.py
+      - name: the release and CI python self-tests (tests/release/*_test.py and tests/ci/test_gate_flakes.py; test_ci.py is macOS-only), task #25156
+        run: |
+          set -u
+          fails=0
+          for f in tests/release/*_test.py tests/ci/test_gate_flakes.py; do
+            if out=$(python3 -I "$f" 2>&1); then echo "PASS  $f"; else echo "FAIL  $f"; printf '%s\n' "$out" | tail -15 | sed 's/^/        /'; fails=$((fails+1)); fi
+          done
+          [ "$fails" -eq 0 ]
