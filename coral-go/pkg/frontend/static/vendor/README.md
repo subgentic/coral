@@ -8,7 +8,7 @@ The fonts are listed in `fonts/README.md`.
 
 | File | Package | Version | SHA-256 of the file here | Upstream | npm tarball SHA-256 |
 |---|---|---|---|---|---|
-| `purify.min.js` | [`dompurify`](https://www.npmjs.com/package/dompurify) | 3.4.17 | `cd37898f9782adf54820c413191b5691803f0f137c799d6edcfd38523b4c2c31` | `dist/purify.min.js`, byte for byte | `056cbdae276897208b88c21d1d779adfa09ad7be488a2f510a28e900d3bbffe7` |
+| `purify.min.js` | [`dompurify`](https://www.npmjs.com/package/dompurify) | 3.5.1 | `a13be6d8a4a810f42894a3112b219d642e403146100afee22d923a0ae9476d64` | `dist/purify.min.js`, byte for byte | `a13c474a366d6541480de303d81602ee7c5c2f1f4f343e8ccb0cc004a4e9e7ca` |
 | `marked.min.js` | [`marked`](https://www.npmjs.com/package/marked) | 15.0.12 | `3e7e7d7feb3e5d58cb6c804f68ab5c24cc7e5eb6270fd6e5cbb9124739217d0c` | `marked.min.js`, byte for byte | `39a847a896af15b2846f927da55d444619ea55a55c236e10333056474b793aaa` |
 | `hljs/highlight.min.js` | [`@highlightjs/cdn-assets`](https://www.npmjs.com/package/@highlightjs/cdn-assets) | 11.9.0 | `837a6fa5b0c736b52bbde2b2b6190f305da3fc9ed41681db5321507057b5c846` | `highlight.min.js`, byte for byte | `62b15dbb4430b9692eb864e99393f4578646da1b25d437fc9e10a79786330dd0` |
 | `hljs/github-dark.min.css` | [`@highlightjs/cdn-assets`](https://www.npmjs.com/package/@highlightjs/cdn-assets) | 11.9.0 | `9f208d022102b1d0c7aebfecd8e42ca7997d5de636649d2b31ea63093d809019` | `styles/github-dark.min.css`, byte for byte | `62b15dbb4430b9692eb864e99393f4578646da1b25d437fc9e10a79786330dd0` |
@@ -63,5 +63,5 @@ Before the new version lands the whole front-end suite runs on it, with `html_in
 
 ## Notes
 
-- `purify.min.js`: Sanitizes all agent-written HTML. Also byte-identical to dist/purify.min.js at the GitHub tag 3.4.17.
+- `purify.min.js`: Sanitizes all agent-written HTML. Also byte-identical to dist/purify.min.js at the GitHub tag 3.5.1.
 - `xterm/addon-canvas.min.js`: Upstream deprecates it in later xterm lines; pinned, revisit at the next xterm bump.

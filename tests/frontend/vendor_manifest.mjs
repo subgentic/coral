@@ -29,9 +29,9 @@ export const VENDOR = path.resolve(here, '../../coral-go/pkg/frontend/static/ven
 const README = path.join(VENDOR, 'README.md');
 
 export const ENTRIES = [
-    { file: 'purify.min.js', pkg: 'dompurify', version: '3.4.17', path: 'dist/purify.min.js', mode: 'verbatim',
-        tarball: '056cbdae276897208b88c21d1d779adfa09ad7be488a2f510a28e900d3bbffe7',
-        note: 'Sanitizes all agent-written HTML. Also byte-identical to dist/purify.min.js at the GitHub tag 3.4.17.' },
+    { file: 'purify.min.js', pkg: 'dompurify', version: '3.5.1', path: 'dist/purify.min.js', mode: 'verbatim',
+        tarball: 'a13c474a366d6541480de303d81602ee7c5c2f1f4f343e8ccb0cc004a4e9e7ca',
+        note: 'Sanitizes all agent-written HTML. Also byte-identical to dist/purify.min.js at the GitHub tag 3.5.1.' },
     { file: 'marked.min.js', pkg: 'marked', version: '15.0.12', path: 'marked.min.js', mode: 'verbatim', tarball: '39a847a896af15b2846f927da55d444619ea55a55c236e10333056474b793aaa' },
     { file: 'hljs/highlight.min.js', pkg: '@highlightjs/cdn-assets', version: '11.9.0', path: 'highlight.min.js', mode: 'verbatim', tarball: '62b15dbb4430b9692eb864e99393f4578646da1b25d437fc9e10a79786330dd0' },
     { file: 'hljs/github-dark.min.css', pkg: '@highlightjs/cdn-assets', version: '11.9.0', path: 'styles/github-dark.min.css', mode: 'verbatim', tarball: '62b15dbb4430b9692eb864e99393f4578646da1b25d437fc9e10a79786330dd0' },
