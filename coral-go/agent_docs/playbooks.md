@@ -187,6 +187,18 @@ Every rule has a **level**: `warn` (default), `require`, or `off`.
 | `ask: operator.approve` | `task.complete` | A person (the dashboard, the Operator's signed command line or the Hub owner, never an agent) answered **Yes** to the one Yes/No question Coral posts to Needs you when the task's last reviewer approves; a typed Yes or a click on Yes both count | `complete` refused: `needs_failed: ask: the task is waiting for the Operator's approval`; a **No** holds it (`the Operator did not approve this task`) and a later Yes releases it. The reviewer's approval is never held. At `warn` nobody is asked. The Operator can waive `ask.operator` for one task |
 | `on: goal.all_tasks_done` with `do: goal.close` | when a task completes | Every task of the goal is complete (and at least one is) | The goal closes as done, closed by Coral, through the ordinary close, so a still-unmet required rule blocks it |
 
+### Changing a team'"'"'s steps (`workflow_open`, `coral-board playbook step`)
+
+A team'"'"'s Orchestrator can add and remove steps for its own team while the playbook is **open**. `workflow_open: true|false` (a top-level field, only with `workflow:`) says whether it is open; the default is open for a playbook in Coral'"'"'s own playbooks folder and **locked** for a file in a repository (a repository can lock its steps). The Operator may always change a team'"'"'s steps.
+
+```bash
+coral-board playbook step list                                   # the steps, numbered, and whether the playbook is open
+coral-board playbook step add '{ on: task.complete, ask: operator.approve }' [--at N]
+coral-board playbook step remove 3
+```
+
+The change is for this team only: the playbook file and every other team are untouched. It applies from the next move of a task and is posted to the team'"'"'s board. The steps are read again whole, so a step that does not parse (an unknown field, event or value), a workflow left with no steps, or more than 20 steps is refused and nothing changes. The workflow'"'"'s own `level` is never edited. A worker, another team'"'"'s Orchestrator and an agent claiming to be the Operator are refused (`403`); a locked playbook answers `workflow_locked` to its Orchestrator. API: `GET` and `POST /api/board/{team}/playbook/steps` with `{"op": "add"|"remove", "step": "...", "at": N}`.
+
 ### Older `tasks:` spelling
 
 `tasks:` maps onto the same `reviewers` and `evidence` rules:
