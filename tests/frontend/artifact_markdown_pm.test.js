@@ -86,7 +86,7 @@ const render = (raw, refs) => {
 
     // A CRLF file with a BOM, a table, a fenced code block with its language, nested lists and a quote
     {
-        const src = '﻿# Title\r\n\r\nIntro with a [link](https://example.com/a) and `code`.\r\n\r\n- one\r\n- two\r\n  - nested\r\n- three\r\n\r\n> quoted words\r\n\r\n| A | B |\r\n|---|---|\r\n| 1 | 2 |\r\n\r\n~~~python\r\nprint(1)\r\n~~~\r\n\r\n1) first\r\n2) second\r\n\r\nEnd.\r\n';
+        const src = '\ufeff# Title\r\n\r\nIntro with a [link](https://example.com/a) and `code`.\r\n\r\n- one\r\n- two\r\n  - nested\r\n- three\r\n\r\n> quoted words\r\n\r\n| A | B |\r\n|---|---|\r\n| 1 | 2 |\r\n\r\n~~~python\r\nprint(1)\r\n~~~\r\n\r\n1) first\r\n2) second\r\n\r\nEnd.\r\n';
         const o = open(src); assert.equal(save(o), src);
         const k = kids(o.built.doc), types = k.map(x => x.n.type.name); assert.deepEqual(types, ['heading', 'paragraph', 'bullet_list', 'blockquote', 'raw_block', 'code_block', 'ordered_list', 'paragraph']);
         // code block: keeps its ~~~ fence and language
@@ -107,7 +107,7 @@ const render = (raw, refs) => {
 
     // Safety of what is read and written
     {
-        const hidden = '# T\n\nSneaky ‮evil text here.\n\nPlain words.\n', o = open(hidden);
+        const hidden = '# T\n\nSneaky \u202eevil text here.\n\nPlain words.\n', o = open(hidden);
         assert.equal(o.built.orig[1].rawBlock, true, 'a block with a bidirectional character is read-only');
         assert.equal(o.built.raws.get(1).reason, 'Hidden or bidirectional characters');
         const withLink = document.createElement('div'); withLink.innerHTML = '<p>see <a href="javascript:alert(1)">this</a> and <a href="https://example.com">that</a></p>';
