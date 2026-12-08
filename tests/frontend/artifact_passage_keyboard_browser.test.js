@@ -48,7 +48,7 @@ const MD = ['# Plan', '', 'First paragraph of the plan that says what we build.'
             await waitFor(`document.activeElement !== window.__tabFrom`, 'Tab moves the keyboard', 4000).catch(() => {});
             a = await active(); stops.push(a && (a.tag + ':' + a.text.slice(0, 20)));
         }
-        check(a && a.body, 'Tab reaches the document: ' + JSON.stringify(a) + ' via ' + JSON.stringify(stops));
+        check(a && a.body, 'Tab reaches the document: ' + JSON.stringify(a) + ' via ' + JSON.stringify(stops) + ' viewer: ' + JSON.stringify(await ev(`(() => { const v = document.querySelector('#artifact-viewer'), b = v && v.querySelector('.artifact-viewer-body'); return { open: !!v, connected: !!(b && b.isConnected), tabindex: b && b.getAttribute('tabindex'), shown: !!(b && b.getClientRects().length), modal: v && v.getAttribute('aria-modal'), path: location.pathname }; })()`))); // where the viewer was when the keyboard never reached it (a Windows CI flake, #25203: the Tab went round the page behind it)
         await key('Enter');
         a = await active(); check(a && /Plan|First paragraph/.test(a.text) && !a.body, 'Enter starts choosing: the keyboard is on the first passage: ' + JSON.stringify(a));
         await key('ArrowDown'); a = await active(); await key('ArrowDown'); a = await active();

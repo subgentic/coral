@@ -5,6 +5,9 @@ const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady } = require('./helpers/wait');
+const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+// A folder that exists on the machine the server runs on: '/tmp' is no folder on Windows, where the Setup check then says the computer did not answer and draws no check at all (Windows CI, #25203).
+const DIR = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'where-found-'))), D = JSON.stringify(DIR);
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
@@ -24,11 +27,11 @@ const { coralReady } = require('./helpers/wait');
                 if (p.pathname === '/api/board/projects') return json([]);
                 return real(u, o); };
             return true; })()`);
-        await ev(`(async () => { await window.showLaunchModal(); window._selectLaunchType('agent'); { const d = document.getElementById('launch-dir'); if (!d.value) d.value = '/tmp'; window._launchStage('agent'); } return true; })()`);
+        await ev(`(async () => { await window.showLaunchModal(); window._selectLaunchType('agent'); { const d = document.getElementById('launch-dir'); if (!d.value) d.value = ${D}; window._launchStage('agent'); } return true; })()`);
         await waitFor(`/claude CLI was not found/.test(document.getElementById('launch-cli-slot')?.textContent || '')`, 'the missing CLI on step 3', 8000);
 
         // the Setup check asks about the CLI while it is missing, and its answer is held
-        await ev(`window.__hold = true; { const d = document.getElementById('launch-dir'); d.value = '/tmp'; d.dispatchEvent(new Event('input', { bubbles: true })); } true`);
+        await ev(`window.__hold = true; { const d = document.getElementById('launch-dir'); d.value = ${D}; d.dispatchEvent(new Event('input', { bubbles: true })); } true`);
         await waitFor(`window.__held.length > 0`, 'the Setup check asks about the CLI', 8000);
 
         // the CLI is found through Check again
@@ -41,5 +44,5 @@ const { coralReady } = require('./helpers/wait');
         assert.equal(await ev(`document.getElementById('launch-agent-go').disabled`), false, 'Launch stays on: the Setup check does not hold a missing CLI the person has fixed');
         assert.equal(await ev(`!!document.querySelector('#launch-step-agent [data-blocks-launch]')`), false, 'nothing in the step blocks the launch');
         console.log('PASS the Setup check follows Check again');
-    } finally { await client.close(); }
+    } finally { await client.close(); fs.rmSync(DIR, { recursive: true, force: true }); }
 })().catch(e => { console.error(e); process.exit(1); });

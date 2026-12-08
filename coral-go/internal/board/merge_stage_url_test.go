@@ -46,7 +46,7 @@ func TestStageURLCheckIsValidatedByName(t *testing.T) {
 }
 
 func urlQueue(u string) MergeQueue {
-	return MergeQueue{Name: "Shop", Repo: "/tmp/shop", Definition: MergeQueueDefinition{StageList: []MergeStage{{Key: "approved"},
+	return MergeQueue{Name: "Shop", Repo: testRepoPath("shop"), Definition: MergeQueueDefinition{StageList: []MergeStage{{Key: "approved"},
 		{Key: "production", Word: "Production", Reached: &MergeStageReached{URL: u, Holds: "commit"}}}}}
 }
 
