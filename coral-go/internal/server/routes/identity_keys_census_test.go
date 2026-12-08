@@ -61,6 +61,7 @@ var notIdentityFields = map[string]string{
 	"reply_to":           "a message id",
 	"job_type":           "what a scheduled job runs",
 	"by":                 "a counter label",
+	"target_release":     "a release name (#25154)",
 }
 
 func TestEveryDecodedIdentityFieldIsCanonicalised(t *testing.T) {

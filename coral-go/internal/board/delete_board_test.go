@@ -158,6 +158,8 @@ func fillBoard(t *testing.T, s *Store, project string) (taskIDs []int64) {
 	_, err = s.db.ExecContext(ctx, `INSERT INTO board_opening_ask (project, message_id) VALUES (?, ?)`, project, first.ID) // and the first-goal marker (#19170)
 	require.NoError(t, err)
 	_, err = s.db.ExecContext(ctx, `INSERT INTO merge_entries (queue_id, task_id, board_id, added_at) VALUES (1, ?, ?, '2026-10-19T00:00:00Z')`, first.ID, project) // and what a merge queue recorded of its tasks (#24581)
+	require.NoError(t, s.SetTargetRelease(ctx, project, first.ID, "v2.1.33", "Boss"))                                                                               // and the release a task is planned for (#25154)
+	require.NoError(t, s.RecordShipped(ctx, project, first.ID, "v2.1.32"))                                                                                          // and the release git found it in
 	_, err = s.AddGlossaryWord(ctx, project, GlossaryWord{Term: "zebra", Meaning: "a striped animal, a word no starter list has"}, "Boss", false)                   // a team's glossary; the first write also seeds it
 	require.NoError(t, err)
 	require.NoError(t, err)
