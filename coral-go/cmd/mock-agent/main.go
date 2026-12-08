@@ -12,6 +12,7 @@
 // MOCK_AGENT_QUIET=1 (quiet.go, #13180) prints none of the "[mock-agent] ..." lines to the terminal (ids, port, transcript path), only a plain banner; unset, nothing changes.
 // MOCK_AGENT_MODELS=1 (models_reply.go, #13180) answers Coral's model query (stream-json initialize) with a model list, so the New agent dialog shows models; unset, nothing changes.
 // MOCK_AGENT_REPLIES=<file> (replies.go, #13180) scripts the answers: a JSON array of {when, text, tool}, matched by a keyword in the prompt or in order; unset, the answers are the canned ones.
+// MOCK_AGENT_SCRIPT_DIR=<folder> (script.go, #25117) runs <agent name>.sh as the agent: real coral-board commands in order, for the playbook workflow tests; unset, nothing changes.
 // MOCK_AGENT_FIRST_TURN=1 (#23976) answers the positional prompt as a first message, as a real CLI does.
 // MOCK_AGENT_READY=1 (ready.go, #10010) is a CLI that is up and waiting: the input box, the first hook event and a canned reply in the transcript for each message.
 // In raw-input mode (so in ready mode) a line typed to it makes it act on demand (#10168): MOCK_ASK_QUESTION, MOCK_ASK_PERMISSION (a Needs you row; Enter answers), MOCK_STUCK_ENTER (the next sends are refused), MOCK_GO_DEAF (no reply ever), MOCK_EXIT, MOCK_DIALOG <name> (a scripted Claude-style dialog, dialogs.go).
@@ -174,6 +175,8 @@ func main() {
 		post(baseURL, boardName, sessionName,
 			fmt.Sprintf("Mock agent: online (session=%s)", short(sessionID)))
 	}
+
+	startScript(os.Getenv("MOCK_AGENT_SCRIPT_DIR"), firstNonEmptyStr(os.Getenv("CORAL_SUBSCRIBER_ID"), sessionName), strings.Join(positionalArgs, " ")) // scripted workflow agents (script.go)
 
 	var tr *transcript
 	var cx *codexRollout
