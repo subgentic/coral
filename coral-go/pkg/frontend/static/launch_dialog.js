@@ -524,15 +524,22 @@ export function showAddAgentFlow({ board = '', workDir = '', server } = {}) {
 function _applyMember() {
     const m = launch.member;
     if (!m) return;
-    document.getElementById('launch-modal')?.setAttribute('data-member', m.row ? 'edit' : 'add');
+    const wk = m.worker; // New team's Workers tab (task #25214): the same steps, worded for a worker, saved into the tab's list
+    document.getElementById('launch-modal')?.setAttribute('data-member', m.row || wk?.existing ? 'edit' : 'add');
     const title = document.getElementById('launch-agent-title-text');
-    if (title) title.textContent = m.row ? 'Edit member' : 'Add member';
+    if (title) title.textContent = wk ? (wk.existing ? 'Edit worker' : 'Add a worker') : m.row ? 'Edit member' : 'Add member';
     const name = document.getElementById('launch-agent-name-input');
-    if (name) name.value = m.value.name || '';
+    if (name) name.value = wk ? wk.existing?.name || '' : m.value.name || '';
     setAgentNameMode(true); // the role: Required, Save member needs it
     _syncLaunchBlock();
-    _launchStage(m.row ? 'agent' : 'persona'); // an existing member opens on its settings, a new one on its role
-    if (!m.row) name?.focus(); // the role is the first thing a new member needs
+    _launchStage(m.row || wk?.existing ? 'agent' : 'persona'); // an existing member opens on its settings, a new one on its role
+    if (!m.row && !wk?.existing) name?.focus(); // the role is the first thing a new member needs
+    if (wk) { // a worker's persona is its role (Blank: none), and its dialog has the "What it is for" line
+        const pick = document.getElementById('launch-persona-select');
+        if (pick) pick.value = wk.existing && [...pick.options].some(o => o.value === wk.existing.role) ? wk.existing.role : '__blank__';
+        wk.dress();
+        return;
+    }
     // A member that has its own role and prompt is not "Blank: no persona": the persona choice says Custom (#10314); a new member keeps Blank
     const pick = document.getElementById('launch-persona-select');
     if (pick && m.row && (m.value.name || m.value.prompt)) {

@@ -5,13 +5,14 @@
 import { importOnce } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
 import { boardFetch, keyLabel } from './server_base.js';
+import { agentNameForm } from './agent_form.js'; // a startup module: imported, not importOnce'd (that would register it in the start bundle)
 await loadStyles('team_workers.css');
 const { el } = await importOnce('./team_table.js'); // lazy modules load the others they need through importOnce
 const DT = await importOnce('./data_table.js');
 const { CAPABILITY_LABELS } = await importOnce('./agent_config_form.js');
 const { SHIPPED_CAPABILITIES } = await importOnce('./agent_presets.js');
 /** The launch's own defaults (the shipped set, nothing denied): a role that has them names none, and is launched as a role always was (task #25150). */
-const isDefault = (c) => !c || (!(c.deny || []).length && (c.allow || []).length === SHIPPED_CAPABILITIES.length && SHIPPED_CAPABILITIES.every(k => c.allow.includes(k)));
+export const isDefaultCaps = (c) => !c || (!(c.deny || []).length && (c.allow || []).length === SHIPPED_CAPABILITIES.length && SHIPPED_CAPABILITIES.every(k => c.allow.includes(k)));
 const { launch } = await importOnce('./launch_state.js');
 const tableState = DT.tableState();
 
@@ -56,7 +57,7 @@ const startCost = (w) => { const c = el('span', w.cached ? 'workers-cost workers
 
 /** What a role may use, in the Tool permissions' words: "Can use Read Files, Shell" or "No tools"; nothing for a role with the defaults (task #25150, design #25133 slice 6). */
 export function canLine(w) {
-    const c = w.capabilities; if (isDefault(c)) return '';
+    const c = w.capabilities; if (isDefaultCaps(c)) return '';
     const allow = (c.allow || []).map(k => CAPABILITY_LABELS[k] || (k.startsWith('shell:') ? `Shell: ${k.slice(6)}` : k)), deny = (c.deny || []).map(k => CAPABILITY_LABELS[k] || k);
     return [allow.length ? `Can use ${allow.join(', ')}` : 'No tools', deny.length ? `never ${deny.join(', ')}` : ''].filter(Boolean).join('; ');
 }
@@ -173,6 +174,31 @@ async function removeWorker(w) {
 /** The values New agent's form starts from when a worker is edited. */
 export function formValue(w) { return { name: '', prompt: w.instructions || '', agentType: w.agent_type, model: w.model || '', thinking: w.thinking || undefined, ...(w.capabilities ? { capabilities: w.capabilities } : {}) }; } // a role's capabilities fill Tool permissions (task #25150); none: the form's defaults
 
+/** The worker dialog's "What it is for" line, under the name, with `value` in it (the Agents tab's dialog and New team's, task #25214). */
+export async function mountWorkerPurpose(value) {
+    if (!document.getElementById('launch-worker-purpose')) {
+        const host = el('div', 'launch-worker-purpose-host'); document.getElementById('agent-name-host')?.after(host);
+        const { mountSettingsView } = await importOnce('./settings_view.js');
+        mountSettingsView(host, { mode: 'form', fields: [{ key: 'purpose', type: 'text', id: 'launch-worker-purpose', label: 'What it is for', placeholder: 'e.g. code tasks, reviews, small fixes', help: 'One line the orchestrator reads beside the name.', optional: true, messageAsIs: true }] });
+    }
+    const purpose = document.getElementById('launch-worker-purpose'); if (purpose) purpose.value = value || '';
+}
+
+/** The worker the dialog describes now, without its folder: what Save worker sends, and what New team keeps (task #25214). */
+export async function readWorkerDialog() {
+    const { getAgentConfig } = await importOnce('./agent_config_form.js');
+    const cfg = getAgentConfig('launch-agent-acf');
+    const name = (document.getElementById('launch-agent-name-input')?.value || '').trim();
+    const persona = document.getElementById('launch-persona-select')?.value || '';
+    const perm = cfg.permissionMode === 'default' ? 'default' : String(cfg.permissionMode || '').startsWith('custom:') ? cfg.permissionMode : '';
+    const skills = (await importOnce('./launch_skills.js').catch(() => null))?.launchSkillIds('launch-skills') || [];
+    return {
+        name, role: persona && persona !== '__custom__' && persona !== '__blank__' ? persona : '', purpose: (document.getElementById('launch-worker-purpose')?.value || '').trim(),
+        agent_type: cfg.agentType || 'claude', model: cfg.model || '', thinking: cfg.thinking || '', instructions: cfg.prompt || '', skills, permission_mode: perm,
+        ...(isDefaultCaps(cfg.capabilities) ? {} : { capabilities: cfg.capabilities }), // Tool permissions are the role's capabilities: a launch of it gets no more, and never more than the Orchestrator that starts it (task #25150, design #25133)
+    };
+}
+
 /** Word the dialog for a worker: its title, the name field, the purpose line and the button that saves. `ctx`: { team, existing, onSaved }. */
 export async function dressWorkerDialog(ctx) {
     const modal = document.getElementById('launch-modal'); if (!modal) return;
@@ -181,12 +207,7 @@ export async function dressWorkerDialog(ctx) {
     const title = document.getElementById('launch-agent-title-text'); if (title) title.textContent = ctx.existing ? 'Edit worker' : `Add a worker to ${keyLabel(ctx.team)}`;
     const lab = document.querySelector('label[for="launch-agent-name-input"]'); if (lab) lab.textContent = 'Worker name'; // the name the orchestrator launches it by; Save worker asks for it
     const name = document.getElementById('launch-agent-name-input'); if (name && ctx.existing) name.value = ctx.existing.name;
-    if (!document.getElementById('launch-worker-purpose')) {
-        const host = el('div', 'launch-worker-purpose-host'); document.getElementById('agent-name-host')?.after(host);
-        const { mountSettingsView } = await importOnce('./settings_view.js');
-        mountSettingsView(host, { mode: 'form', fields: [{ key: 'purpose', type: 'text', id: 'launch-worker-purpose', label: 'What it is for', placeholder: 'e.g. code tasks, reviews, small fixes', help: 'One line the orchestrator reads beside the name.', optional: true, messageAsIs: true }] });
-    }
-    const purpose = document.getElementById('launch-worker-purpose'); if (purpose) purpose.value = ctx.existing ? ctx.existing.purpose || '' : '';
+    await mountWorkerPurpose(ctx.existing ? ctx.existing.purpose : '');
     if (ctx.existing) { const { setAgentConfig } = await importOnce('./agent_config_form.js'); setAgentConfig('launch-agent-acf', formValue(ctx.existing)); }
     const pick = document.getElementById('launch-persona-select'); if (pick && ctx.existing) pick.value = [...pick.options].some(o => o.value === ctx.existing.role) ? ctx.existing.role : '__blank__'; // an edit keeps the worker's role: Save worker reads it back from this select
     const go = document.getElementById('launch-agent-go');
@@ -209,19 +230,10 @@ export function undressWorkerDialog() {
 /** The dialog's last step: save the worker to the team (POST, or PUT for an edit) and close the dialog. */
 export async function saveWorkerFromDialog() {
     const ctx = launch.addTo && launch.addTo.worker; if (!ctx) return;
-    const { getAgentConfig } = await importOnce('./agent_config_form.js');
-    const cfg = getAgentConfig('launch-agent-acf');
-    const nameEl = document.getElementById('launch-agent-name-input'), name = (nameEl?.value || '').trim();
+    const nameEl = document.getElementById('launch-agent-name-input');
+    const w = await readWorkerDialog(), name = w.name;
     if (!name) { nameEl?.focus(); await toast('A worker needs a name', true); return; }
-    const persona = document.getElementById('launch-persona-select')?.value || '';
-    const perm = cfg.permissionMode === 'default' ? 'default' : String(cfg.permissionMode || '').startsWith('custom:') ? cfg.permissionMode : '';
-    const skills = (await importOnce('./launch_skills.js').catch(() => null))?.launchSkillIds('launch-skills') || [];
-    const body = {
-        name, role: persona && persona !== '__custom__' && persona !== '__blank__' ? persona : '', purpose: (document.getElementById('launch-worker-purpose')?.value || '').trim(),
-        agent_type: cfg.agentType || 'claude', model: cfg.model || '', thinking: cfg.thinking || '', instructions: cfg.prompt || '',
-        working_dir: launch.addTo.workDir || '', skills, permission_mode: perm,
-        ...(isDefault(cfg.capabilities) ? {} : { capabilities: cfg.capabilities }), // Tool permissions are the role's capabilities: a launch of it gets no more, and never more than the Orchestrator that starts it (task #25150, design #25133)
-    };
+    const body = { ...w, working_dir: launch.addTo.workDir || '' };
     const go = document.getElementById('launch-agent-go'); if (go) { go.disabled = true; go.textContent = 'Saving…'; }
     try {
         S.team = ctx.team;
@@ -233,4 +245,91 @@ export async function saveWorkerFromDialog() {
         if (ctx.onSaved) await ctx.onSaved();
     } catch { await toast('Could not save the worker', true); }
     finally { if (go) { go.disabled = false; go.textContent = launch.addTo && launch.addTo.worker ? 'Save worker' : 'Launch'; } } // a dialog that closed is a plain one again
+}
+
+// ── New team > Launch options > Workers (task #25214, mock v2 the Operator approved, design #25133 slice 6) ──
+// The agents the new team's Orchestrator may launch for a task, each with what it may use. The list is held here until Launch team sends it (launch-team's workers); nothing starts at launch. It starts empty every
+// time the dialog opens (the Operator: "for now empty"), and Add a worker and Edit open the worker dialog of the Agents tab as the agent step of this dialog (the Add member flow, with launch.member.worker),
+// which comes back here. Beside the Agents tab's workers, whose dialog, lines and styles it shares.
+const TYPE_NAMES = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity', pi: 'Pi', opencode: 'OpenCode', hermes: 'Hermes' }; // as the launch dialog names them (launch_where.js)
+let _workers = [];
+let _slot = null;
+
+/** The workers the launch sends. */
+export const teamWorkers = () => _workers.map(w => ({ ...w }));
+
+/** A new team has none (the dialog opened again). */
+export function resetTeamWorkers() { _workers = []; drawLaunchWorkers(); }
+
+/** Draw the list in the Workers tab's slot. */
+export function renderWorkersPane(slot) { _slot = slot; drawLaunchWorkers(); }
+
+const launchMetaLine = w => [TYPE_NAMES[w.agent_type || 'claude'] || w.agent_type, w.model || 'Default'].join(' · ');
+const launchWorkersChanged = () => document.dispatchEvent(new CustomEvent('team-workers-changed', { detail: { count: _workers.length } }));
+
+function drawLaunchWorkers() {
+    if (!_slot) return;
+    const list = el('div', 'tlw-list'); list.setAttribute('role', 'list'); list.setAttribute('aria-label', 'Workers');
+    _workers.forEach((w, i) => {
+        const row = el('div', 'tlw-row'); row.setAttribute('role', 'listitem'); row.dataset.name = w.name;
+        const who = el('div', 'tlw-who'); who.append(el('span', 'tlw-name', w.name), el('span', 'tlw-sub', subLine(w)));
+        const edit = el('button', 'btn btn-small tlw-edit', 'Edit'); edit.type = 'button'; edit.setAttribute('aria-label', `Edit ${w.name}`); edit.addEventListener('click', () => openLaunchWorker(i));
+        const rm = el('button', 'btn btn-small tlw-remove', 'Remove'); rm.type = 'button'; rm.setAttribute('aria-label', `Remove ${w.name}`); rm.addEventListener('click', () => removeLaunchWorker(i));
+        const more = el('button', 'btn btn-small tlw-more', '⋯'); more.type = 'button'; more.setAttribute('aria-label', `Actions for ${w.name}`); more.setAttribute('aria-haspopup', 'menu'); more.setAttribute('aria-expanded', 'false'); // a phone: one button, as the Agents tab's workers
+        const menu = el('div', 'menu tlw-menu'); menu.id = `tlw-menu-${i}`; menu.hidden = true; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', `Actions for ${w.name}`); more.setAttribute('aria-controls', menu.id);
+        for (const [label, run] of [['Edit', () => openLaunchWorker(i)], ['Remove', () => removeLaunchWorker(i)]]) { const b = el('button', 'menu-item', label); b.type = 'button'; b.setAttribute('role', 'menuitem'); b.addEventListener('click', e => { e.stopPropagation(); importOnce('./menu_button.js').then(m => m.closeMenus({ restoreFocus: false })); run(); }); menu.append(b); }
+        more.addEventListener('click', async e => { e.stopPropagation(); (await importOnce('./menu_button.js')).toggleMenu(more); });
+        row.append(who, el('span', 'tlw-meta', launchMetaLine(w)), edit, rm, more, menu);
+        list.append(row);
+    });
+    const add = el('button', 'btn tlw-add', 'Add a worker'); add.type = 'button'; add.addEventListener('click', () => openLaunchWorker(null));
+    const foot = el('div', 'tlw-foot'); foot.append(add);
+    _slot.replaceChildren(...(_workers.length ? [list] : []), foot);
+    launchWorkersChanged();
+}
+
+function removeLaunchWorker(i) {
+    const gone = _workers[i]; if (!gone) return;
+    _workers.splice(i, 1); drawLaunchWorkers();
+    (_slot?.querySelector('.tlw-row .tlw-edit') || _slot?.querySelector('.tlw-add'))?.focus();
+    importOnce('./utils.js').then(u => u.showToast(`Removed worker ${gone.name}`)).catch(() => {});
+}
+
+/** Add a worker (i null) or edit one: the agent step of this dialog, worded for a worker; Save worker, Cancel and Escape come back to this tab. */
+function openLaunchWorker(i) {
+    const existing = i === null ? null : _workers[i];
+    const agentType = document.getElementById('team-agent-type')?.value || 'claude';
+    launch.member = {
+        row: null, returnTo: 'start', skills: existing?.skills || [],
+        value: existing ? { ...formValue(existing), permissionMode: existing.permission_mode || undefined } : { name: '', prompt: '', agentType, model: '', capabilities: null },
+        worker: { existing, dress: () => dressLaunchWorker(existing), undress: undressLaunchWorker, save: () => saveLaunchWorker(i) },
+    };
+    window._selectLaunchType('agent');
+}
+
+async function dressLaunchWorker(existing) {
+    agentNameForm()?.retext('name', { label: 'Worker name', help: 'The name the Orchestrator launches it by.', required: true, optional: false, requiredMessage: 'A worker needs a name' }); // not a member's Role: the name its Orchestrator launches it by
+    document.getElementById('launch-modal')?.setAttribute('data-worker', existing ? 'edit' : 'add');
+    const save = document.getElementById('launch-agent-save'); if (save) save.textContent = 'Save worker';
+    await mountWorkerPurpose(existing ? existing.purpose : '');
+}
+
+function undressLaunchWorker() {
+    document.getElementById('launch-modal')?.removeAttribute('data-worker');
+    document.querySelector('.launch-worker-purpose-host')?.remove();
+    const save = document.getElementById('launch-agent-save'); if (save) save.textContent = 'Save member';
+}
+
+/** Save worker: the dialog's worker into the list (a name is needed, and one name once), back to the tab. */
+async function saveLaunchWorker(i) {
+    const w = await readWorkerDialog();
+    const say = async text => { window._launchStage?.('persona'); const f = document.getElementById('launch-agent-name-input'); f?.focus(); (await importOnce('./utils.js')).showToast(text, true); };
+    if (!w.name) return say('A worker needs a name');
+    if (/orchestrator/i.test(w.name)) return say('A worker\'s name does not say Orchestrator: that seat is the team\'s own');
+    if (_workers.some((o, j) => j !== i && o.name.toLowerCase() === w.name.toLowerCase())) return say(`There is already a worker called ${w.name}`);
+    if (i === null) _workers.push(w); else _workers[i] = w;
+    window.cancelTeamMember?.(); // back to the team form's step (the member flow's way out), which undresses the dialog
+    drawLaunchWorkers();
+    const at = i === null ? _workers.length - 1 : i;
+    _slot?.querySelectorAll('.tlw-row .tlw-edit')[at]?.focus();
 }
