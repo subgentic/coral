@@ -359,7 +359,7 @@ Commands:
   export [--output FILE] [--format json|markdown|html] [--merge FILE]
                                Export chat (auto-detects format from extension)
   task add "title" [--body "details"] [--priority P]  Create a task
-  task list [--goal ID]          List this board's tasks, or one goal's
+  task list [--goal ID] [--all]  List this board's tasks: the open ones and the 20 newest done; --all every task, --goal one goal's
   task goal <task> <goal|none>   Put a task on a goal of this board, or take it off
   goal add/list/show/update/close  The goals of this board (coral-board goal --help): what the team works toward, with how its tasks stand
   task detail <id>               Read requirements, dependencies and results
