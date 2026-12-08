@@ -209,34 +209,56 @@ func (h *IntakeHandler) Post(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	boardID, label, status, failure := h.startTeam(r, pb, ask, row.ID)
+	// The goal, the require-a-goal setting, the intake's rules and the started note are made after the team's board exists and before any agent starts (#25124): a fast Orchestrator that runs
+	// goal list or adds a task at once finds all of them. A launch that fails after that takes the board, its goal and the intake back, so the same ask can be posted again.
+	var goal *board.Goal
+	prepared := ""
+	prepare := func(pctx context.Context, boardID string, members []string) error {
+		prepared = boardID
+		g, gerr := h.bs.CreateGoal(pctx, boardID, board.GoalInput{
+			Title: ask.Title, Outcome: truncateRunes(pb.Brief(ask), board.MaxGoalOutcome), DoneWhen: intakeDoneWhen, CreatedBy: who,
+		})
+		if gerr != nil {
+			slog.Warn("[intake] the team's goal was not made", "board", boardID, "error", gerr)
+			return errors.New("the goal could not be made: " + firstWords(gerr.Error()))
+		}
+		goal = g
+		if ferr := h.bs.FinishIntake(pctx, row.ID, boardID, g.ID); ferr != nil {
+			slog.Warn("[intake] the intake row was not finished", "intake", row.ID, "error", ferr)
+			return errors.New("the ask could not be recorded against its team")
+		}
+		// A team an ask started requires every task to be on a goal (the board's own require-a-goal setting), and a task made with none goes on the ask's goal (#24815).
+		on := true
+		if _, uerr := h.bs.UpdateBoardSettings(pctx, boardID, board.BoardSettingsUpdate{RequireGoal: &on}); uerr != nil {
+			slog.Warn("[intake] the team's require-a-goal setting was not turned on", "board", boardID, "error", uerr)
+		}
+		// The members have not joined yet, so their names are added to the board's own: the "Name:" form of a mention in the ask's text is defused for them too.
+		names := append(h.bs.BoardMentionNames(pctx, boardID), members...)
+		h.bs.PostIntakeNote(context.WithoutCancel(pctx), boardID, startedNote(pb, ask, row.ID, func(v string) string { // the team's board says which file took the ask
+			return board.DefuseMentions(clitext.Clean(v), names)
+		}))
+		return nil
+	}
+	boardID, label, status, failure := h.startTeam(r, pb, ask, row.ID, prepare)
 	if failure != nil {
-		_ = h.bs.DropIntake(context.WithoutCancel(ctx), row.ID) // nothing started: the same ask can be posted again
+		bg := context.WithoutCancel(ctx)
+		if prepared == "" {
+			_ = h.bs.DropIntake(bg, row.ID) // nothing started: the same ask can be posted again
+		} else {
+			// The board was made, and its goal and note with it, then the launch failed: all of it is taken back, so the ask can be posted again and no goal is left behind.
+			if derr := h.bs.DeleteProject(bg, prepared); derr != nil {
+				slog.Warn("[intake] the board of a team that did not start was not removed", "board", prepared, "error", derr)
+			}
+			_ = h.bs.DeleteIntake(bg, row.ID)
+			failure["goal_dropped"] = true
+			if code, _ := failure["code"].(string); code == launchPrepareFailed {
+				failure["code"] = "goal_failed"
+			}
+		}
 		writeJSON(w, status, failure)
 		return
 	}
-	goal, gerr := h.bs.CreateGoal(ctx, boardID, board.GoalInput{
-		Title: ask.Title, Outcome: truncateRunes(pb.Brief(ask), board.MaxGoalOutcome), DoneWhen: intakeDoneWhen, CreatedBy: who,
-	})
-	if gerr != nil {
-		slog.Warn("[intake] the team started but its goal was not made", "board", boardID, "error", gerr)
-		_ = h.bs.FinishIntake(context.WithoutCancel(ctx), row.ID, boardID, 0)
-		writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "code": "goal_failed", "intake_id": row.ID, "board_id": boardID, "board_label": label,
-			"error": "the team started but its goal could not be made: " + firstWords(gerr.Error())})
-		return
-	}
-	if err := h.bs.FinishIntake(ctx, row.ID, boardID, goal.ID); err != nil {
-		slog.Warn("[intake] the intake row was not finished", "intake", row.ID, "error", err)
-	}
-	// A team an ask started requires every task to be on a goal (the board's own require-a-goal setting), and a task made with none goes on the ask's goal (#24815).
-	on := true
-	if _, err := h.bs.UpdateBoardSettings(ctx, boardID, board.BoardSettingsUpdate{RequireGoal: &on}); err != nil {
-		slog.Warn("[intake] the team's require-a-goal setting was not turned on", "board", boardID, "error", err)
-	}
 	row.BoardID, row.GoalID, row.State = boardID, goal.ID, board.IntakeStarted
-	h.bs.PostIntakeNote(context.WithoutCancel(ctx), boardID, startedNote(pb, ask, row.ID, func(v string) string { // the team's board says which file took the ask
-		return board.DefuseMentions(clitext.Clean(v), h.bs.BoardMentionNames(ctx, boardID))
-	}))
 	path := ""
 	if showPaths(r) {
 		path = pb.File
@@ -496,7 +518,7 @@ func (c *captureWriter) Write(b []byte) (int, error) {
 
 // startTeam starts the Coding Team for the ask through the launch-team route itself, so every check and record of a launch applies and nothing is built twice. On success it returns the board's id and label;
 // otherwise the status and body to answer with.
-func (h *IntakeHandler) startTeam(r *http.Request, pb *playbook.Playbook, ask playbook.Ask, intakeID string) (boardID, label string, status int, failure map[string]any) {
+func (h *IntakeHandler) startTeam(r *http.Request, pb *playbook.Playbook, ask playbook.Ask, intakeID string, prepare func(ctx context.Context, boardID string, members []string) error) (boardID, label string, status int, failure map[string]any) {
 	dir := pb.Team.Dir
 	if dir != "" && pb.Dir != "" && !playbook.InsideRepo(pb.Dir, dir) {
 		// A playbook that lives in a repository is that repository's to write: it can choose a folder inside it, not any folder of the computer. Only Coral's own playbooks folder may name any folder.
@@ -536,7 +558,11 @@ func (h *IntakeHandler) startTeam(r *http.Request, pb *playbook.Playbook, ask pl
 	if err != nil {
 		return "", "", http.StatusInternalServerError, map[string]any{"ok": false, "code": "launch_failed", "error": "the team's request could not be made"}
 	}
-	lr := r.Clone(r.Context())
+	var memberNames []string
+	for _, m := range agents {
+		memberNames = append(memberNames, m.Name)
+	}
+	lr := r.Clone(context.WithValue(r.Context(), launchBeforeAgentsKey{}, func(pctx context.Context, boardID string) error { return prepare(pctx, boardID, memberNames) }))
 	lr.Body = io.NopCloser(bytes.NewReader(js))
 	lr.ContentLength = int64(len(js))
 	lr.Header = r.Header.Clone()
