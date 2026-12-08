@@ -64,7 +64,7 @@ const hexOf = data => String(data.digest || data.hex || data.id || '').replace(/
         for (const [w, h] of [[1280, 900], [390, 844]]) {
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile: w === 390 });
             const name = `live-${w}.md`;
-            const source = `﻿---\r\ntitle: Live ${w} ${B}\r\n---\r\n\r\n# Live ${w} ${B}\r\n\r\nFirst paragraph words.\r\n\r\nSecond paragraph with link-target and plain and slanted words.\r\n\r\n- one\r\n- two\r\n\r\n| A | B |\r\n|---|---|\r\n| 1 | 2 |\r\n\r\n\x60\x60\x60bash\r\nls -la\r\n\x60\x60\x60\r\n\r\nLast words.\r\n`;
+            const source = `\ufeff---\r\ntitle: Live ${w} ${B}\r\n---\r\n\r\n# Live ${w} ${B}\r\n\r\nFirst paragraph words.\r\n\r\nSecond paragraph with link-target and plain and slanted words.\r\n\r\n- one\r\n- two\r\n\r\n| A | B |\r\n|---|---|\r\n| 1 | 2 |\r\n\r\n\x60\x60\x60bash\r\nls -la\r\n\x60\x60\x60\r\n\r\nLast words.\r\n`;
             const original = await upload(name, source); await open(original, name); await waitFor(`!document.querySelector('.artifact-viewer-edit').hidden`, 'owner edit ready', 10000); await edit(); await goLive();
             assert.equal(await ev(`document.querySelectorAll('.amd-text').length`), 0, 'Live mode has no word-run editors');
             assert.ok(await ev(`[...document.querySelectorAll('.amd-readonly')].some(e => e.textContent.includes('Table')) && [...document.querySelectorAll('.amd-readonly')].some(e => e.textContent.includes('Front matter'))`), 'a table and front matter are read-only in Live');
@@ -82,7 +82,7 @@ const hexOf = data => String(data.digest || data.hex || data.id || '').replace(/
             await select('New paragraph', 'New'); await nativeClick('.amd-live-tools .amd-live-heading'); await settle();
             // hidden characters are refused and change nothing
             const before = await ev(`document.querySelector('.amd-save').disabled`);
-            await caretEnd('First paragraph'); await client.Input.insertText({ text: '‮' }); await settle();
+            await caretEnd('First paragraph'); await client.Input.insertText({ text: '\u202e' }); await settle();
             assert.ok(await ev(`/hidden/i.test(document.querySelector('.amd-status').textContent)`), 'a bidirectional character is refused with a message');
             assert.equal(before, false);
             await shotTo(`live-edit-${w}`);
