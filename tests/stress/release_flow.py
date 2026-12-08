@@ -3,9 +3,9 @@
 A merge queue with release_branch release/{version} watches a temp git repo (with a bare remote). Cycle k walks release v9.9.k: tasks are approved, release/v9.9.k is pushed (a batch opens), approved changes are
 cherry-picked onto it (they join the batch and get target_release), the tag is cut (the batch lands and every task shows shipped_in). Cycle k also walks scenario k (modulo 5, from 1):
   1 a plain release, plus a task planned for it after its tag (planned v9.9.1)
-  2 that task is picked on the next release: planned v9.9.1, shipped v9.9.2; a pick rewritten by hand is not found until mark-landed
+  2 that task is picked on the next release: planned v9.9.1, shipped v9.9.2; a pick rewritten by hand is "not found in a release" (JSON release_state, task show, still in the Merges view) until mark-landed
   3 a task sent back is not pulled in by its plan
-  4 a batch a person failed is left alone (nothing joins it, nothing closes it)
+  4 a batch a person failed is left alone (nothing joins it, nothing closes it); the late task is "not found in a release" after its tag and joins the batch of the release after (cycle 5), approved before two tags
   5 -rc and -dev tags never set shipped_in
 The server is restarted in the middle of the middle cycle, between the picks and the tag; its state must be the same after it."""
 import hashlib
@@ -295,9 +295,9 @@ def cycle(k):
     if scenario == 4:
         settle()
         check(f"{r}: the tag does not close or fill a batch a person failed", batch_of(r)["state"] == "failed")
-        check(f"{r}: shipped_in still follows git: the merged change (ancestry) and the two that joined before the fail (same patch) are shipped in {r}, the picks that never joined are not "
+        check(f"{r}: shipped_in still follows git: every pick and the merge is found in the tag (same patch, ancestry), in a batch or not "
               f"{[(t, task(t).get('shipped_in')) for t in (m, a, b, c, d)]}",
-              all(task(t).get("shipped_in") == r for t in (m, c, d)) and all(task(t).get("shipped_in", "") == "" for t in (a, b)))
+              all(task(t).get("shipped_in") == r for t in (m, a, b, c, d)))
     else:
         wait_for(f"{r}: tagging {r} closes the batch as landed", lambda: batch_of(r)["state"] == "landed" or (batch_of(r)["state"], batch_of(r)["note"], batch_of(r)["task_ids"]))
         for t in joined:
@@ -306,22 +306,30 @@ def cycle(k):
         check(f"{r}: the rule that matched stays on the row: same_patch for the picks, ancestor for the merge {how}", all(how[t] == "same_patch" for t in joined if t != m) and how[m] == "ancestor")
     if carry:
         for t, _ in carried["x"]:
-            check(f"{r}: the carried task #{t} is planned {carried['plan']} and shipped {r}", task(t)["target_release"] == carried["plan"] and task(t)["shipped_in"] == r)
+            check(f"{r}: the carried task #{t} (approved before two tags) is planned {carried['plan']}, shipped {r}, and no longer 'not found'", task(t)["target_release"] == carried["plan"] and task(t)["shipped_in"] == r and not task(t).get("release_state"))
         del carried["x"]
     if "y" in extra:
         y, yh = extra["y"]
         settle()
         check(f"{r}: a pick rewritten by hand is not found in a release: shipped_in stays empty", task(y).get("shipped_in", "") == "" and y not in batch_of(r)["task_ids"])
+        wait_for(f"{r}: the rewritten pick is marked 'not found in a release' (release_state not_found)", lambda: task(y).get("release_state") == "not_found" or task(y).get("release_state", ""))
         shown = cli("Orchestrator", "task", "show", y)
-        check(f"{r}: 'task show' for the rewritten pick names no release (shipped_in is empty)", "shipped" not in shown.lower())
+        check(f"{r}: 'task show' says 'not found in a release' for it, and names no shipped release", "not found in a release" in shown and "shipped" not in shown.lower())
+        listed = cli("Orchestrator", "task", "list", "--all")
+        check(f"{r}: 'task list' says it too " + " | ".join(ln for ln in listed.splitlines() if f"#{y}" in ln or "ID" in ln), "not found in a release" in listed)
+        wait_for(f"{r}: the Merges view keeps the approval after the tag, with the words 'not found in a release'",
+                 lambda: (row(y) or {}).get("release_note") == "not found in a release" and (row(y) or {}).get("not_found_in") == r or json.dumps(row(y)))
         out = cli("Orchestrator", "task", "mark-landed", y, "--digest", patches[y], "--commit", extra["y_new"] + ":rewritten by hand", ok=False)
         check(f"{r}: mark-landed with the commit is accepted ({out.stderr.strip() or 'ok'})", out.returncode == 0)
-        wait_for(f"{r}: after mark-landed the rewritten pick shows shipped_in {r}", lambda: task(y).get("shipped_in") == r)
+        wait_for(f"{r}: after mark-landed the rewritten pick shows shipped_in {r} and is no longer 'not found'", lambda: task(y).get("shipped_in") == r and not task(y).get("release_state"))
     if "s" in extra:
         check(f"{r}: the sent-back task is still sent back and not shipped by Coral's pass", task(extra["s"][0]).get("shipped_in", "") == "")
     # a task planned for this release, approved after its tag: planned r, picked on the next release
-    if scenario == 4:  # no late task this cycle; the one waiting is now history (approved before this release's tag, never picked), so the next release starts clean
-        carried.clear()
+    if scenario == 4:  # the late task of the last cycle was not picked: no release held it, so it is 'not found' and waits for the next release
+        for t, _ in carried["x"]:
+            wait_for(f"{r}: the late task #{t} (approved before {r}'s tag, not picked) is 'not found in a release'", lambda t=t: task(t).get("release_state") == "not_found" or task(t).get("release_state", ""))
+            wait_for(f"{r}: and it is still in the Merges view", lambda t=t: (row(t) or {}).get("not_found_in") == r or json.dumps(row(t)))
+        carried["base"] = base
         print(f"[release-flow] cycle {k} ({r}) took {time.monotonic() - t0:.1f}s", flush=True)
         return time.monotonic() - t0
     carried["base"] = git("rev-parse", "main")

@@ -74,6 +74,8 @@ type Task struct {
 	// TargetRelease: the release the task is planned for ("v2.1.33", or "next" until it is approved); ShippedIn: the first release tag that holds its change, from git (task_release.go, #25154). Filled where a task is read.
 	TargetRelease string `db:"-" json:"target_release,omitempty"`
 	ShippedIn     string `db:"-" json:"shipped_in,omitempty"`
+	// ReleaseState: "not_found" for an approved task no release tag holds, once a newer tag exists (#25193). Empty otherwise.
+	ReleaseState string `db:"-" json:"release_state,omitempty"`
 	// GoalID is the goal of this board the task works toward (#7087), or nil.
 	GoalID *int64 `db:"goal_id" json:"goal_id,omitempty"`
 	// GoalHeld: the task is not started and its goal is in the backlog (goal_backlog.go, #23898): nobody is told of it and it cannot be claimed.

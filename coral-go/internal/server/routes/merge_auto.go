@@ -158,6 +158,12 @@ func (h *MergesHandler) reconcileQueue(ctx context.Context, q *board.MergeQueue)
 			sinceTime = t
 		}
 	}
+	lost := map[string]map[int64]string{} // approved tasks no release held (#25193): they stay candidates for the next open batch until they ship or are sent back
+	for _, t := range rc.teams {
+		if l, err := h.bs.NotFoundTasks(ctx, t); err == nil {
+			lost[t] = l
+		}
+	}
 	var approved []board.ApprovedMerge
 	for _, t := range rc.teams {
 		got, _, err := h.bs.ApprovedMerges(ctx, t, MergesMaxRows)
@@ -184,8 +190,8 @@ func (h *MergesHandler) reconcileQueue(ctx context.Context, q *board.MergeQueue)
 			if inBatch[m.TaskID] || sentBack[m.TaskID] || m.Head == "" {
 				continue
 			}
-			if at, perr := time.Parse(time.RFC3339, m.ApprovedAt); perr == nil && !sinceTime.IsZero() && at.Before(sinceTime) {
-				continue // approved before the newest release: history, as the Merges view shows it
+			if at, perr := time.Parse(time.RFC3339, m.ApprovedAt); perr == nil && !sinceTime.IsZero() && at.Before(sinceTime) && lost[m.Board][m.TaskID] == "" {
+				continue // approved before the newest release: history, as the Merges view shows it (unless a release was searched for it and did not hold it: it waits for the next one, #25193)
 			}
 			row := &mergesRow{TaskID: m.TaskID, Board: m.Board, ApprovedHead: m.Head, taskCommits: m.TaskCommits}
 			state, match, _ := h.matchOnRef(ctx, row, q, root, branches[v], h.git.BranchRef(ctx, root, branches[v]), nil)
@@ -267,7 +273,7 @@ func (h *MergesHandler) reconcileQueue(ctx context.Context, q *board.MergeQueue)
 		}
 		h.announceRecordCtx(ctx, rc, "recorded merge batch "+strconv.Itoa(b.Number)+" as landed: tag "+b.Release+" holds all "+strconv.Itoa(len(b.TaskIDs))+" tasks (closed by Coral)")
 	}
-	h.labelReleases(ctx, q, rc, root, approved, branches)
+	h.labelReleases(ctx, q, rc, root, approved, branches, h.newestTags(ctx, root))
 }
 
 func shortSHA(s string) string {

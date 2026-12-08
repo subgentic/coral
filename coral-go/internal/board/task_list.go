@@ -74,6 +74,10 @@ type TaskListItem struct {
 	WorkedBy string `db:"worked_by" json:"worked_by,omitempty"`
 	// UpdatedAt: when the task last changed (updatedAtSQL); the Tasks tab's Updated column.
 	UpdatedAt string `db:"updated_at" json:"updated_at"`
+	// TargetRelease, ShippedIn and ReleaseState: the task's release label, as Task says it (task_release.go, #25154, #25193).
+	TargetRelease string `db:"-" json:"target_release,omitempty"`
+	ShippedIn     string `db:"-" json:"shipped_in,omitempty"`
+	ReleaseState  string `db:"-" json:"release_state,omitempty"`
 	// Verification: a finished task's verification state, as Task.Verification says it (loadListVerification); absent for any other task.
 	Verification *Verification `db:"-" json:"verification,omitempty"`
 	BlockedBy    []TaskDep     `db:"-" json:"blocked_by,omitempty"`
@@ -165,6 +169,7 @@ func (s *Store) ListTaskPage(ctx context.Context, project string, q TaskListQuer
 		return nil, err
 	}
 	s.loadListVerification(ctx, page.Tasks)
+	s.fillListReleases(ctx, page.Tasks)
 	s.fillListWaitingOn(ctx, page.Tasks)
 	fillListReviewers(page.Tasks)
 	s.fillListArtifactCounts(ctx, page.Tasks)
@@ -515,4 +520,21 @@ func decodeTaskCursor(cursor, project, kind string) (string, int64, error) {
 func cursorBoardTag(project string) string {
 	sum := sha256.Sum256([]byte(project))
 	return hex.EncodeToString(sum[:8])
+}
+
+// fillListReleases puts the release label (planned, shipped, not found) on a page of list items; a failed read leaves the label off (#25193).
+func (s *Store) fillListReleases(ctx context.Context, items []TaskListItem) {
+	if len(items) == 0 {
+		return
+	}
+	tasks := make([]Task, len(items))
+	for i := range items {
+		tasks[i] = Task{ID: items[i].ID, BoardID: items[i].BoardID}
+	}
+	if err := s.FillTargetReleases(ctx, tasks); err != nil {
+		return
+	}
+	for i := range items {
+		items[i].TargetRelease, items[i].ShippedIn, items[i].ReleaseState = tasks[i].TargetRelease, tasks[i].ShippedIn, tasks[i].ReleaseState
+	}
 }

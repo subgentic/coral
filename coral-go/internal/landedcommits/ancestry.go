@@ -509,6 +509,21 @@ func LatestRelease(ctx context.Context, root string) (string, error) {
 	return "", nil
 }
 
+// ReleaseTags is the production release tags of the repository, the highest first (v2.1.33, v2.1.32, ...).
+func ReleaseTags(ctx context.Context, root string) ([]string, error) {
+	out, err := gitutil.Command(ctx, root, "tag", "--list", "v*", "--sort=-version:refname").Output()
+	if err != nil {
+		return nil, errors.New("git could not list the release tags")
+	}
+	var tags []string
+	for _, t := range strings.Fields(string(out)) {
+		if releaseRe.MatchString(t) {
+			tags = append(tags, t)
+		}
+	}
+	return tags, nil
+}
+
 // ReleaseTime is when the commit a release tag points at was made (its committer date): the Merges view shows only what was approved after it (#24759). It is the zero time with an error when git cannot say.
 func ReleaseTime(ctx context.Context, root, tag string) (time.Time, error) {
 	if !releaseRe.MatchString(tag) {

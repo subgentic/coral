@@ -17,8 +17,14 @@ import (
 // The release label of a task (task #25154): target_release is the release it is planned for, shipped_in the first release tag that holds its change (from git, never typed).
 
 // releaseWords is how a list or a task says the label: "planned v2.1.33", "shipped in v2.1.33", or both when the change landed in another release than planned ("planned v2.1.33, shipped v2.1.34"). "" when it has none.
-func releaseWords(planned, shipped string) string {
+func releaseWords(planned, shipped, state string) string {
 	planned, shipped = clitext.CleanName(planned), clitext.CleanName(shipped)
+	if shipped == "" && state == "not_found" { // approved, a newer tag exists and no matcher found the change in a release (#25193)
+		if planned != "" {
+			return "planned " + planned + ", not found in a release"
+		}
+		return "not found in a release"
+	}
 	switch {
 	case planned != "" && shipped != "" && planned != shipped:
 		return "planned " + planned + ", shipped " + shipped
@@ -33,7 +39,8 @@ func releaseWords(planned, shipped string) string {
 func taskReleaseWords(task map[string]any) string {
 	p, _ := task["target_release"].(string)
 	s, _ := task["shipped_in"].(string)
-	return releaseWords(p, s)
+	st, _ := task["release_state"].(string)
+	return releaseWords(p, s, st)
 }
 
 // cmdTaskTargetRelease is "task target-release <task-id> <vX.Y.Z|next|none>": plan a task for a release (an orchestrator's or the Operator's), say it rides the open batch's release (next), or clear the plan.
