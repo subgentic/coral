@@ -9,6 +9,7 @@ const { _initTeamForm, _addTeamAgent } = await importOnce('./team_dialogs.js');
 const { markGeneratedTeam } = await importOnce('./team_templates_ui.js');
 const { showTeamStep } = await importOnce('./team_steps.js');
 const { showTeamDescribe } = await importOnce('./team_form.js');
+const { isTeamBase } = await importOnce('./team_folder_choice.js');
 
 function _setTeamWizardError(message = '') {
     const errorEl = document.getElementById('team-wizard-error');
@@ -99,7 +100,7 @@ function showDraftedNote(n) {
 }
 
 function _populateGeneratedTeamDraft(team) {
-    const typedName = team.keepTyped ? (document.getElementById('team-board-name')?.value || '').trim() : '', typedDir = team.keepTyped ? (document.getElementById('launch-team-dir')?.value || '') : ''; // the sample keeps what the person typed (#10658)
+    const typedName = team.keepTyped ? (document.getElementById('team-board-name')?.value || '').trim() : '', typedDir = team.keepTyped && !isTeamBase() ? (document.getElementById('launch-team-dir')?.value || '') : ''; // the sample keeps what the person typed (#10658)
     launch.skipDefaultTeamAgents = true;
     // Open the launch modal directly to the team step, skipping the chooser.
     // Don't call showLaunchModal() — it resets to the chooser and clears the agent list.
@@ -130,6 +131,7 @@ function _populateGeneratedTeamDraft(team) {
 
     if (teamNameEl) {
         teamNameEl.value = typedName || team.name || 'Generated Team';
+        teamNameEl.dispatchEvent(new Event('input', { bubbles: true }));
         window._validateTeamName?.();
     }
     if (teamFlagsEl) {

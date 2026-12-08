@@ -54,12 +54,12 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
             const s = await dirState('launch-dir');
             assert.ok(!/first-agent/.test(s.value) && !s.note, 'no folder is chosen for them: ' + JSON.stringify(s));
         });
-        await S.run('New team: no folder until named, then its own folder with the same line', async () => {
+        await S.run('New team: the Coral parent until named, then its own folder with the same line', async () => {
             await ev(`window.hideLaunchModal && window.hideLaunchModal(); true`);
             await clearRecents();
             await ev(`(async () => { await window.showLaunchModal(); window._selectLaunchType('team'); return true; })()`);
             await waitFor(`!!document.getElementById('launch-team-dir') && document.getElementById('launch-team-dir').getClientRects().length > 0`, 'New team step 1', 8000);
-            assert.equal(await ev(`document.getElementById('launch-team-dir').value`), '', 'no invented folder for an unnamed team');
+            assert.match(await ev(`document.getElementById('launch-team-dir').value`), /[\\/]Coral$/, 'the parent, not an invented team folder');
             await ev(`(()=>{const n=document.getElementById('team-board-name');n.value='demo-team';n.dispatchEvent(new Event('input',{bubbles:true}));return true;})()`);
             const s = await ev(`({ value: document.getElementById('launch-team-dir').value, text: document.getElementById('team-where-path').textContent, tip: document.getElementById('team-where-path').title, hint: document.getElementById('team-where-hint').textContent, label: document.querySelector('#team-where legend').textContent })`);
             assert.ok(/[\\/]Coral[\\/]demo-team$/.test(s.value) && /^Coral makes this folder and starts git in it\./.test(s.hint), JSON.stringify(s)); // task #24358: the path is on the row, the line under it says Coral makes it
