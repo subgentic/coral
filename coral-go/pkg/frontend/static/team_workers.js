@@ -8,6 +8,10 @@ import { boardFetch, keyLabel } from './server_base.js';
 await loadStyles('team_workers.css');
 const { el } = await importOnce('./team_table.js'); // lazy modules load the others they need through importOnce
 const DT = await importOnce('./data_table.js');
+const { CAPABILITY_LABELS } = await importOnce('./agent_config_form.js');
+const { SHIPPED_CAPABILITIES } = await importOnce('./agent_presets.js');
+/** The launch's own defaults (the shipped set, nothing denied): a role that has them names none, and is launched as a role always was (task #25150). */
+const isDefault = (c) => !c || (!(c.deny || []).length && (c.allow || []).length === SHIPPED_CAPABILITIES.length && SHIPPED_CAPABILITIES.every(k => c.allow.includes(k)));
 const { launch } = await importOnce('./launch_state.js');
 const tableState = DT.tableState();
 
@@ -50,7 +54,13 @@ function rowMenu(w) {
 
 const startCost = (w) => { const c = el('span', w.cached ? 'workers-cost workers-cost-cached' : 'workers-cost workers-cost-none'); if (w.cached) { c.append(el('span', 'workers-tick', '✓'), ' Cached start'); } else c.textContent = 'Not cached'; return c; };
 
-const subLine = (w) => `${w.role || 'No persona'} \u00b7 ${w.purpose || 'no purpose said'}`;
+/** What a role may use, in the Tool permissions' words: "Can use Read Files, Shell" or "No tools"; nothing for a role with the defaults (task #25150, design #25133 slice 6). */
+export function canLine(w) {
+    const c = w.capabilities; if (isDefault(c)) return '';
+    const allow = (c.allow || []).map(k => CAPABILITY_LABELS[k] || (k.startsWith('shell:') ? `Shell: ${k.slice(6)}` : k)), deny = (c.deny || []).map(k => CAPABILITY_LABELS[k] || k);
+    return [allow.length ? `Can use ${allow.join(', ')}` : 'No tools', deny.length ? `never ${deny.join(', ')}` : ''].filter(Boolean).join('; ');
+}
+const subLine = (w) => [w.role || 'No persona', w.purpose || 'no purpose said', canLine(w)].filter(Boolean).join(' \u00b7 ');
 const costWord = (w) => (w.cached ? 'Cached start' : 'Not cached');
 
 function table() {
@@ -161,7 +171,7 @@ async function removeWorker(w) {
 // ── the dialog: New agent's steps, saved to the team ─────────────────────
 
 /** The values New agent's form starts from when a worker is edited. */
-export function formValue(w) { return { name: '', prompt: w.instructions || '', agentType: w.agent_type, model: w.model || '', thinking: w.thinking || undefined }; }
+export function formValue(w) { return { name: '', prompt: w.instructions || '', agentType: w.agent_type, model: w.model || '', thinking: w.thinking || undefined, ...(w.capabilities ? { capabilities: w.capabilities } : {}) }; } // a role's capabilities fill Tool permissions (task #25150); none: the form's defaults
 
 /** Word the dialog for a worker: its title, the name field, the purpose line and the button that saves. `ctx`: { team, existing, onSaved }. */
 export async function dressWorkerDialog(ctx) {
@@ -178,6 +188,7 @@ export async function dressWorkerDialog(ctx) {
     }
     const purpose = document.getElementById('launch-worker-purpose'); if (purpose) purpose.value = ctx.existing ? ctx.existing.purpose || '' : '';
     if (ctx.existing) { const { setAgentConfig } = await importOnce('./agent_config_form.js'); setAgentConfig('launch-agent-acf', formValue(ctx.existing)); }
+    const pick = document.getElementById('launch-persona-select'); if (pick && ctx.existing) pick.value = [...pick.options].some(o => o.value === ctx.existing.role) ? ctx.existing.role : '__blank__'; // an edit keeps the worker's role: Save worker reads it back from this select
     const go = document.getElementById('launch-agent-go');
     if (go) {
         go.textContent = 'Save worker';
@@ -206,9 +217,10 @@ export async function saveWorkerFromDialog() {
     const perm = cfg.permissionMode === 'default' ? 'default' : String(cfg.permissionMode || '').startsWith('custom:') ? cfg.permissionMode : '';
     const skills = (await importOnce('./launch_skills.js').catch(() => null))?.launchSkillIds('launch-skills') || [];
     const body = {
-        name, role: persona && persona !== '__custom__' ? persona : '', purpose: (document.getElementById('launch-worker-purpose')?.value || '').trim(),
+        name, role: persona && persona !== '__custom__' && persona !== '__blank__' ? persona : '', purpose: (document.getElementById('launch-worker-purpose')?.value || '').trim(),
         agent_type: cfg.agentType || 'claude', model: cfg.model || '', thinking: cfg.thinking || '', instructions: cfg.prompt || '',
         working_dir: launch.addTo.workDir || '', skills, permission_mode: perm,
+        ...(isDefault(cfg.capabilities) ? {} : { capabilities: cfg.capabilities }), // Tool permissions are the role's capabilities: a launch of it gets no more, and never more than the Orchestrator that starts it (task #25150, design #25133)
     };
     const go = document.getElementById('launch-agent-go'); if (go) { go.disabled = true; go.textContent = 'Saving…'; }
     try {
