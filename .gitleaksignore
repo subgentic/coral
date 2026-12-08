@@ -403,3 +403,17 @@ d0a59cd35f208ee4fffa095443d585d79658e3a5:coral-go/internal/server/routes/review_
 da5383b71d0abaacdb7b0377c768843154dd22cb:coral-go/internal/server/routes/hub_key_join_21220_test.go:generic-api-key:14
 eaf22c332d77872eded6c70f2b04a7d2fe0cf013:coral-go/internal/store/remote_link_key_21220_test.go:generic-api-key:20
 eaf22c332d77872eded6c70f2b04a7d2fe0cf013:coral-go/pkg/hubproxy/credential_21220_test.go:generic-api-key:18
+
+# Task #25021: historical saved-message ID fixtures (#23300, #22754); 20-hex IDs, not credentials.
+# coral-go/internal/server/routes/saved_activity_23300_test.go (fixture from task #23300).
+26c90ca125757af5fb44779fe4dfe757eab6ebc3:coral-go/internal/server/routes/saved_activity_23300_test.go:generic-api-key:64
+# coral-go/internal/server/routes/saved_activity_23300_test.go (fixture from task #23300).
+4ce669f2b6113e5bd7cf707559809399cb2bf753:coral-go/internal/server/routes/saved_activity_23300_test.go:generic-api-key:64
+# tests/frontend/inbox_saved_toolbar_mock_browser.test.js (fixture from task #22754).
+f04f461ae2d84b0aa6d9ffb083ef908a28a69387:tests/frontend/inbox_saved_toolbar_mock_browser.test.js:generic-api-key:13
+# tests/frontend/inbox_saved_toolbar_mock_browser.test.js (fixture from task #22754).
+73efa1de68cb1baeb19a70cb07f4d4535184346f:tests/frontend/inbox_saved_toolbar_mock_browser.test.js:generic-api-key:13
+# tests/frontend/inbox_saved_toolbar_mock_browser.test.js (fixture from task #22754).
+c87a8726a4b47878f7dd807deec8f652344f14e8:tests/frontend/inbox_saved_toolbar_mock_browser.test.js:generic-api-key:13
+# Task #25021: artifact_html_anchor_test.go, #622 carried-anchor redaction; same fabricated PAT fixture as existing query tests.
+bd33c0110743a3e20b56fec36685de464b1e48da:coral-go/internal/server/routes/artifact_html_anchor_test.go:github-pat:306
