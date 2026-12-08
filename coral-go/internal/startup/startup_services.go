@@ -217,6 +217,7 @@ func startIndexingServices(ctx context.Context, cfg *config.Config, srv *server.
 
 	// An artifact comment relayed to an agent that it only answered on the board gets one reminder to answer in the thread (#11722).
 	safeGo(ctx, "comment_reply_nudges", func() { srv.RunCommentReplyNudges(ctx) })
+	safeGo(ctx, "merge_batches", func() { srv.RunMergeBatches(ctx) })     // release batches opened, filled and closed from git (#25153)
 	safeGo(ctx, "intake_closeout", func() { srv.RunIntakeCloseout(ctx) }) // the close-out of an ask a playbook started: summary, callback, sleep (#24682)
 	safeGo(ctx, "comment_holds", func() { srv.RunCommentHolds(ctx) })     // a comment for a busy agent waits until it is free (#14860)
 

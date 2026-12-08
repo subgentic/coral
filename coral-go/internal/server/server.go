@@ -553,6 +553,15 @@ func (s *Server) RunIntakeCloseout(ctx context.Context) {
 	routes.NewIntakeCloseout(s.sessHandler, s.boardStore).Run(ctx)
 }
 
+// RunMergeBatches keeps the merge queues' release batches current from git until ctx ends (#25153).
+func (s *Server) RunMergeBatches(ctx context.Context) {
+	if s.boardStore == nil {
+		<-ctx.Done()
+		return
+	}
+	mergesHandler(s).RunBatchReconciler(ctx)
+}
+
 // AutoWakeAfterRestart wakes the agents that were running when this pty Coral last stopped
 // (#3636); startup calls it once, on pty.
 func (s *Server) AutoWakeAfterRestart(ctx context.Context) {

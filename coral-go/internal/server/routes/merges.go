@@ -26,6 +26,7 @@ type MergesHandler struct {
 	now  func() time.Time
 	wait time.Duration // the most one request spends on git; rows not answered by then are "unknown" and the next request, finding the cache filled, finishes them
 	urls *urlProbe     // reads the addresses of url stages (slice 13)
+	auto mergeAuto     // the release batches kept current from git (#25153)
 }
 
 // NewMergesHandler is the handler over the board and session stores.
@@ -306,6 +307,11 @@ func (h *MergesHandler) Merges(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	batches = confirmBatches(rows, batches)
+	for i := range batches { // what Coral found missing from a release tag shows on the batch's row when nobody wrote a note (#25153)
+		if batches[i].Note == "" {
+			batches[i].Note = h.lacksNote(batches[i].ID)
+		}
+	}
 	if batches == nil {
 		batches = []board.MergeBatch{}
 	}
@@ -585,7 +591,11 @@ func (h *MergesHandler) placeStage(ctx context.Context, row *mergesRow, stages [
 // matchOnBranch finds the change on branch: its approved commit an ancestor, then a commit with the same patch, then the commit the task names, then (when the queue allows it) a Coral-Task trailer. known is
 // the answer classify already read for the queue's own branch, which is the first two steps.
 func (h *MergesHandler) matchOnBranch(ctx context.Context, row *mergesRow, q *board.MergeQueue, root, branch string, known *mergesLanded) (state string, m *mergesMatch, why string) {
-	ref := h.git.BranchRef(ctx, root, branch)
+	return h.matchOnRef(ctx, row, q, root, branch, h.git.BranchRef(ctx, root, branch), known)
+}
+
+// matchOnRef is matchOnBranch for a ref already worked out: a branch's, or a release tag's (#25153), where label names it in the answer.
+func (h *MergesHandler) matchOnRef(ctx context.Context, row *mergesRow, q *board.MergeQueue, root, branch, ref string, known *mergesLanded) (state string, m *mergesMatch, why string) {
 	var first mergesLanded
 	if known != nil {
 		first = *known
