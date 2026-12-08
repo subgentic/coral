@@ -3,7 +3,7 @@
 # It drives tasks #25153 (a batch opens when release/vX appears, fills from the branch, closes at the tag) and #25154 (target_release planned, shipped_in found by git) through the API and the CLI, with PASS/FAIL lines and a totals line.
 #
 #   tests/stress/run_release_flow.sh [--cycles N]      N releases (default 5; cycle k also walks scenario k, see release_flow.py); the server is restarted in the middle of the middle cycle
-#   CORAL_TEST_PORT=8497 CORAL_TEST_BACKEND=tmux|pty   a free port (never 8420; default 8497), the agent backend (default tmux)
+#   CORAL_TEST_PORT=8497 CORAL_TEST_BACKEND=tmux|pty   a free port (never 8420; default: the first free one from 8497), the agent backend (default tmux)
 #   KEEP_TEST_DATA=1                                   keep the temp folder (the repo, the data dir, the server log)
 # The test Coral runs its batch pass every second and forgets git answers after 0.5 s (CORAL_MERGE_BATCH_SECONDS, CORAL_GIT_CACHE_SECONDS), so a release step shows in a second or two instead of a minute.
 # Exit 0 only when every check passed. Requires Go, Python 3.9+, Node, git, curl, and tmux (or CORAL_TEST_BACKEND=pty). Never touches ~/.coral or :8420.
@@ -22,7 +22,20 @@ while (( $# )); do
     esac
 done
 [[ "$CYCLES" =~ ^[0-9]+$ ]] && (( 10#$CYCLES >= 1 && 10#$CYCLES <= 50 )) || { echo "ERROR: --cycles is a number from 1 to 50." >&2; exit 2; }
-PORT="${CORAL_TEST_PORT:-8497}"
+PORT="${CORAL_TEST_PORT:-}"
+if [[ -z "$PORT" ]]; then  # no port named: the first free one from 8497 (two runs at once, on one computer, do not collide)
+    # Free is not enough: two runs started together both see the same port free, so a port is also claimed by making a lock folder (mkdir is atomic), freed when the run ends; a lock whose run is gone is taken over.
+    for PORT in $(seq 8497 8540); do
+        PORT_LOCK="${TMPDIR:-/tmp}/coral-port-lock-$PORT"
+        if ! mkdir "$PORT_LOCK" 2>/dev/null; then
+            kill -0 "$(cat "$PORT_LOCK/pid" 2>/dev/null)" 2>/dev/null && continue
+            rm -rf "$PORT_LOCK"; mkdir "$PORT_LOCK" 2>/dev/null || continue
+        fi
+        echo $$ > "$PORT_LOCK/pid"
+        coral_test_port_in_use "$PORT" || break
+        rm -rf "$PORT_LOCK"; PORT_LOCK=""
+    done
+fi
 if [[ ! "$PORT" =~ ^[0-9]+$ ]] || (( 10#$PORT < 1 || 10#$PORT > 65535 || 10#$PORT == 8420 )); then
     echo "ERROR: use a valid non-production port, never 8420." >&2
     exit 2
@@ -42,6 +55,7 @@ stop_server() {
 cleanup() {
     local result=$?
     trap - EXIT
+    [[ -n "${PORT_LOCK:-}" ]] && rm -rf "$PORT_LOCK"
     coral_test_watchdog_stop
     stop_server
     # Only this runner's socket; never the inherited/production tmux server.
@@ -67,7 +81,8 @@ if coral_test_port_in_use "$PORT"; then
     echo "ERROR: port $PORT is in use; set CORAL_TEST_PORT to a free port." >&2
     exit 2
 fi
-TMPDIR_RF="$(mktemp -d "${TMPDIR:-/tmp}/coral-test-rf.XXXXXX")"
+# A name that a blanket "rm -rf coral-test-rf.*" (another agent tidying its own runs) does not match: a swept folder made a run die mid-cycle (#25199).
+TMPDIR_RF="$(mktemp -d "${TMPDIR:-/tmp}/coral-test-releaseflow-own.XXXXXX")"
 export TMPDIR="$TMPDIR_RF"
 export CORAL_DATA_DIR="$TMPDIR_RF/coral-data"
 export GOMAXPROCS="${GOMAXPROCS:-2}" GOMEMLIMIT="${GOMEMLIMIT:-512MiB}"
@@ -104,8 +119,13 @@ chmod +x "$START"
 command curl -sS --retry 8 --retry-connrefused --retry-max-time 40 --max-time 3 \
     -o /dev/null "$BASE_URL/api/health" 2>"$TMPDIR_RF/readiness.log"
 JAR="$TMPDIR_RF/cookies.txt"
-LINK=$("$TMPDIR_RF/coral${CORAL_TEST_EXE}" open --print --url "$BASE_URL" --home "$(coral_test_native_path "$CORAL_DATA_DIR")" \
-    | sed -n 's/^ *\(http[^ ]*login_token=[^ ]*\).*/\1/p' | head -1)
+LINK=""
+for _ in $(seq 1 40); do  # the server answers its health check a moment before it has written the command-line token the sign-in link needs
+    LINK=$("$TMPDIR_RF/coral${CORAL_TEST_EXE}" open --print --url "$BASE_URL" --home "$(coral_test_native_path "$CORAL_DATA_DIR")" 2>/dev/null \
+        | sed -n 's/^ *\(http[^ ]*login_token=[^ ]*\).*/\1/p' | head -1) || true
+    [[ -n "$LINK" ]] && break
+    command sleep 0.5
+done
 [[ -n "$LINK" ]] || { log "Private server supplied no login link"; exit 1; }
 command curl -sS --max-time 10 -o /dev/null -c "$JAR" "$LINK"
 unset LINK
