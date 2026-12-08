@@ -752,3 +752,63 @@ team:
 	assert.Contains(t, string(problems), `team.capabilities.Fixer.allow: \"git_write\" is not something the template gives Fixer`)
 	assert.Contains(t, string(problems), "can only remove capabilities")
 }
+
+// #25143: a template's roles are on the team's board before its first agent starts; team.workers replaces them; a repository's playbook cannot define a role that does more than the template's members.
+func TestIntakeSeedsTheTeamsRolesFromTheTemplateOrThePlaybook(t *testing.T) {
+	e := newIntakeEnv(t)
+	ctx := context.Background()
+	pbDir := filepath.Join(e.srv.cfg.CoralDir(), "playbooks")
+	saved := `[{"name":"Docs Crew","agents":[
+		{"name":"Orchestrator","prompt":"You lead.","capabilities":{"allow":["file_read","file_write"]}},
+		{"name":"Writer","prompt":"You write.","capabilities":{"allow":["file_read","file_write"]}}],
+	  "workers":[{"name":"Proofreader","role":"Reviewer","purpose":"reads","agent_type":"claude","instructions":"Read it.","capabilities":{"allow":["file_read"]}},
+	             {"name":"Screenshotter","role":"Developer","purpose":"shots","agent_type":"claude","instructions":"Shoot."}]}]`
+	require.NoError(t, store.NewSessionStore(e.srv.db).SetSetting(ctx, "saved_team_templates", saved))
+	write := func(dir, name, extra string) {
+		body := strings.NewReplacer("%NAME%", name, "%DIR%", e.work, "%EXTRA%", extra).Replace(`name: %NAME%
+intake: { source: tpl, match: { label: %NAME% } }
+team:
+  template: docs-crew
+  agent_type: terminal
+  dir: %DIR%
+%EXTRA%`)
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name+".yaml"), []byte(body), 0o600))
+	}
+	roles := func(boardID string) []string {
+		ws, err := e.srv.boardStore.ListWorkers(ctx, boardID)
+		require.NoError(t, err)
+		var names []string
+		for _, w := range ws {
+			names = append(names, w.Name)
+		}
+		return names
+	}
+
+	write(pbDir, "plain", "")
+	code, out := e.post(t, `{"source":"tpl","id":"W-1","title":"Plain","labels":["plain"]}`, e.withKey)
+	require.Equal(t, http.StatusCreated, code, out)
+	assert.ElementsMatch(t, []string{"Proofreader", "Screenshotter"}, roles(out["board_id"].(string)), "the template's roles are on the board")
+	ws, _ := e.srv.boardStore.ListWorkers(ctx, out["board_id"].(string))
+	for _, w := range ws {
+		if w.Name == "Proofreader" {
+			require.NotNil(t, w.Capabilities)
+			assert.Equal(t, []string{"file_read"}, w.Capabilities.Allow, "a role keeps its capabilities")
+		}
+	}
+
+	write(pbDir, "picked", "  workers:\n    - proofreader\n    - Ghost\n    - { name: Typist, instructions: Type it., allow: [file_read, file_write] }\n")
+	code, out = e.post(t, `{"source":"tpl","id":"W-2","title":"Picked","labels":["picked"]}`, e.withKey)
+	require.Equal(t, http.StatusCreated, code, out)
+	assert.ElementsMatch(t, []string{"Proofreader", "Typist"}, roles(out["board_id"].(string)), "team.workers replaces the template's roles; a name the template lacks is left out")
+	notes, _ := json.Marshal(out["notes"])
+	assert.Contains(t, string(notes), "team.workers names Ghost")
+
+	// A repository's playbook: a role within the template's members is fine, one that allows shell (no member has it) is refused.
+	repoPB := filepath.Join(e.work, ".coral", "playbooks")
+	require.NoError(t, os.MkdirAll(repoPB, 0o700))
+	write(repoPB, "repo", "  workers:\n    - { name: Root, allow: [file_read, shell] }\n")
+	code, out = e.post(t, `{"source":"tpl","id":"W-3","title":"Repo","labels":["repo"]}`, e.withKey)
+	assert.Equal(t, http.StatusUnprocessableEntity, code, out)
+	problems, _ := json.Marshal(out["playbook_problems"])
+	assert.Contains(t, string(problems), `team.workers.Root: allows \"shell\"`)
+}

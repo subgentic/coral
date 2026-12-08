@@ -147,6 +147,30 @@ type Team struct {
 	Models map[string]string
 	// Capabilities narrow (or, in Coral's own playbooks folder, set) what a member may do: team.capabilities.<member>.allow and .deny (#25142). CheckMembers refuses a widening in a repository's playbook.
 	Capabilities map[string]Caps
+	// Workers are the team's roles (team.workers, #25143): when present they replace the template's. An entry names a role of the template or defines one. nil: the template's roles.
+	Workers []WorkerSpec
+}
+
+// MaxWorkers is the most roles a team has (board.MaxWorkersPerTeam).
+const MaxWorkers = 12
+
+// WorkerSpec is one entry of team.workers: a name only (Def nil: take that role from the template) or a definition. A definition has no folder, permission mode, skills or tools: a playbook cannot choose
+// where a role runs or what it skips asking about, only who it is, which agent and model, what it is told and what it may do.
+type WorkerSpec struct {
+	Name string
+	Def  *WorkerDef
+}
+
+// WorkerDef is a role a playbook defines.
+type WorkerDef struct {
+	Name         string   `yaml:"name"`
+	Role         string   `yaml:"role"`
+	Purpose      string   `yaml:"purpose"`
+	AgentType    string   `yaml:"agent_type"`
+	Model        string   `yaml:"model"`
+	Instructions string   `yaml:"instructions"`
+	Allow        []string `yaml:"allow"`
+	Deny         []string `yaml:"deny"`
 }
 
 // Caps is one member's capability lists in a playbook. Allow replaces the template's allow list when it is given; Deny is added to the template's deny list.
@@ -190,6 +214,7 @@ type rawPlaybook struct {
 		Dir       string            `yaml:"dir"`
 		AgentType string            `yaml:"agent_type"`
 		Models    map[string]string `yaml:"models"`
+		Workers   yaml.Node         `yaml:"workers"`
 		Caps      map[string]struct {
 			Allow []string `yaml:"allow"`
 			Deny  []string `yaml:"deny"`
@@ -279,7 +304,7 @@ func Parse(name string, data []byte) (*Playbook, error) {
 			case "reuse":
 				p.Notes = append(p.Notes, "team."+k+" is read but not used yet")
 			default:
-				return nil, fmt.Errorf("team has no field %q (it has template, brief, dir, agent_type, models, capabilities and reuse)", k)
+				return nil, fmt.Errorf("team has no field %q (it has template, brief, dir, agent_type, models, capabilities, workers and reuse)", k)
 			}
 		}
 	}
@@ -298,6 +323,9 @@ func Parse(name string, data []byte) (*Playbook, error) {
 	}
 	p.Team.AgentType = strings.TrimSpace(raw.Team.AgentType)
 	if err := p.parseMembers(raw.Team.Models, raw.Team.Caps); err != nil {
+		return nil, err
+	}
+	if err := p.parseWorkers(&raw.Team.Workers); err != nil {
 		return nil, err
 	}
 
@@ -856,6 +884,15 @@ func (p *Playbook) CheckMembers(members []Member) error {
 	return nil
 }
 
+// CheckNarrow is CheckMembers' safety rule alone, with no notes: at the start of a team it is run again on the members as they are then, so a saved template edited since the load cannot come out wider
+// than the file was checked for (#25143).
+func (p *Playbook) CheckNarrow(members []Member) error {
+	keep := p.Notes
+	err := p.CheckMembers(members)
+	p.Notes = keep
+	return err
+}
+
 // Narrowed is the allow and deny lists a member of the template starts with after the playbook: Allow is the playbook's list when it names one, else the template's; Deny is the template's and the playbook's.
 func (p *Playbook) Narrowed(m Member) (allow, deny []string) {
 	allow, deny = append([]string(nil), m.Allow...), append([]string(nil), m.Deny...)
@@ -887,4 +924,97 @@ func (p *Playbook) ModelOf(name string) string {
 		}
 	}
 	return ""
+}
+
+func (p *Playbook) parseWorkers(n *yaml.Node) error {
+	if n.IsZero() {
+		return nil
+	}
+	if n.Kind != yaml.SequenceNode {
+		return errors.New("team.workers is a list: each entry a role's name, or a role defined with name, role, purpose, agent_type, model, instructions, allow and deny")
+	}
+	if len(n.Content) > MaxWorkers {
+		return fmt.Errorf("team.workers names at most %d roles", MaxWorkers)
+	}
+	seen := map[string]bool{}
+	for i, c := range n.Content {
+		var spec WorkerSpec
+		switch c.Kind {
+		case yaml.ScalarNode:
+			spec.Name = strings.TrimSpace(c.Value)
+		case yaml.MappingNode:
+			var d WorkerDef
+			buf, err := yaml.Marshal(c)
+			if err != nil {
+				return fmt.Errorf("team.workers[%d] is not readable", i)
+			}
+			dec := yaml.NewDecoder(bytes.NewReader(buf))
+			dec.KnownFields(true)
+			if err := dec.Decode(&d); err != nil {
+				return fmt.Errorf("team.workers[%d]: %s (a role has name, role, purpose, agent_type, model, instructions, allow and deny)", i, firstLine(err.Error()))
+			}
+			d.Name = strings.TrimSpace(d.Name)
+			if len(d.Instructions) > 8000 || len(d.Role) > 80 || len(d.Purpose) > 80 {
+				return fmt.Errorf("team.workers[%d]: a role's instructions are at most 8000 characters, its role and purpose 80", i)
+			}
+			if d.Model = strings.TrimSpace(d.Model); d.Model != "" && !agentmodels.ValidModelValue(d.Model) {
+				return fmt.Errorf("team.workers[%d]: %q is not a model name", i, clip(d.Model))
+			}
+			for _, list := range [][]string{d.Allow, d.Deny} {
+				if len(list) > 40 {
+					return fmt.Errorf("team.workers[%d]: more than 40 capabilities", i)
+				}
+				for _, r := range list {
+					if r = strings.TrimSpace(r); !capabilityNames[capabilityBase(r)] || len(r) > 200 {
+						return fmt.Errorf("team.workers[%d]: %q is not a capability (they are file_read, file_write, shell, web_access, git_write, agent_spawn and notebook)", i, clip(r))
+					}
+				}
+			}
+			spec.Name, spec.Def = d.Name, &d
+		default:
+			return fmt.Errorf("team.workers[%d] is a role's name or a role defined as a map", i)
+		}
+		if spec.Name == "" || len(spec.Name) > 40 {
+			return fmt.Errorf("team.workers[%d]: a role needs a name of 1 to 40 characters", i)
+		}
+		if seen[strings.ToLower(spec.Name)] {
+			return fmt.Errorf("team.workers names %q twice", clip(spec.Name))
+		}
+		seen[strings.ToLower(spec.Name)] = true
+		p.Team.Workers = append(p.Team.Workers, spec)
+	}
+	return nil
+}
+
+// CheckRoles checks team.workers against the template's roles (templateRoles: their names) and members (members: the template's seats). A name the template has no role called is a note and the entry is
+// ignored: the template may have lost it since the playbook was written. A role a playbook in a repository defines may not allow what no member of the template is allowed (the same rule as for
+// team.capabilities: a repository's playbook only narrows); Coral's own folder may. The notes are added to p.Notes.
+func (p *Playbook) CheckRoles(templateRoles []string, members []Member) error {
+	have := map[string]bool{}
+	for _, r := range templateRoles {
+		have[strings.ToLower(r)] = true
+	}
+	for _, w := range p.Team.Workers {
+		if w.Def == nil {
+			if !have[strings.ToLower(w.Name)] {
+				p.Notes = append(p.Notes, fmt.Sprintf("team.workers names %s, which %s has no role of; ignored", clip(w.Name), clip(p.Team.Template)))
+			}
+			continue
+		}
+		if p.Dir == "" {
+			continue
+		}
+		for _, want := range w.Def.Allow {
+			given := false
+			for _, m := range members {
+				for _, h := range m.Allow {
+					given = given || covers(h, strings.TrimSpace(want))
+				}
+			}
+			if !given {
+				return fmt.Errorf("team.workers.%s: allows %q, which no member of the template is given; a playbook in a repository can only define roles that do no more than the template's members (Coral's own playbooks folder can)", clip(w.Name), clip(want))
+			}
+		}
+	}
+	return nil
 }

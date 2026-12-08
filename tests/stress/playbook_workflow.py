@@ -120,7 +120,7 @@ try:
 
     acked = []
 
-    def workflow(name, playbook_yaml, ask, kinds, tasks_expected, refusals, open_warnings, agents=7):
+    def workflow(name, playbook_yaml, ask, kinds, tasks_expected, refusals, open_warnings, agents=7, roles=()):
         """One ask from POST /api/intake to its close-out. Each step names itself on failure."""
         global received
         received.clear()
@@ -129,7 +129,7 @@ try:
             old.unlink()
         for p in scripts_src.glob("*.sh"):
             shutil.copy(p, sd / p.name)
-        (sd / "env.sh").write_text(f"ASK_TITLE='{ask['title']}'\nHEAD_SHA='{head_sha}'\nKINDS='{' '.join(kinds)}'\n")
+        (sd / "env.sh").write_text(f"ASK_TITLE='{ask['title']}'\nHEAD_SHA='{head_sha}'\nKINDS='{' '.join(kinds)}'\nROLES='{'|'.join(roles)}'\n")
         (pbdir / f"{name}.yaml").write_text(playbook_yaml)
         if not acked:
             # A fresh install asks the Operator to read the first-launch notice before any team starts, an ask included (409 launch_disclosure_required): the test is the Operator here.
@@ -155,6 +155,11 @@ try:
         for n in ("Orchestrator", "Lead_Developer", "QA_Engineer"):
             code = (sd / f"{n}.exit").read_text().strip()
             step(f"[{name}] {n}'s script ended clean", code == "0", f"(exit {code}; see its log)")
+
+        if roles:
+            listed = api("GET", f"/api/board/{board}/workers")
+            names = sorted(w.get("name", "") for w in (listed.get("workers", listed) if isinstance(listed, dict) else listed))
+            step(f"[{name}] the team's roles are on its board: {', '.join(roles)}", names == sorted(roles), str(names))
 
         ask_page = api("GET", f"/api/intakes/{intake}").get("ask", {})
         ts = ask_page.get("tasks", [])
@@ -216,7 +221,9 @@ tasks:
     saved = [{"name": "Docs Crew", "agents": [
         {"name": "Orchestrator", "prompt": "You run the docs crew. Give each task to the Lead Developer."},
         {"name": "Lead Developer", "prompt": "You write the docs."},
-        {"name": "QA Engineer", "prompt": "You check the docs."}]}]
+        {"name": "QA Engineer", "prompt": "You check the docs."}],
+        "workers": [{"name": "Proofreader", "role": "Reviewer", "purpose": "reads the docs", "agent_type": "claude", "instructions": "Read the page and list the typos.", "capabilities": {"allow": ["file_read"]}},
+                    {"name": "Screenshotter", "role": "Developer", "purpose": "shots of the page", "agent_type": "claude", "instructions": "Take a screenshot."}]}]
     step("the saved template is stored", api("PUT", "/api/settings", {"saved_team_templates": json.dumps(saved)}).get("ok"))
     workflow("docs-crew", f"""name: docs-crew
 intake: {{ source: docs, match: {{ label: crew }} }}
@@ -230,7 +237,7 @@ tasks:
   move:
     review: {{ reviewers: 1 }}
 """, {"source": "docs", "id": "DOC-8", "title": "Document the import", "text": "A short how-to for the CSV import", "labels": ["crew"]},
-             ["docs"], 1, "", [], agents=3)
+             ["docs"], 1, "", [], agents=3, roles=("Proofreader", "Screenshotter"))
 
     print(f"[playbook-workflow] {passed} steps passed", flush=True)
     (root / "pbw-counts").write_text(f"{passed} 0\n")
