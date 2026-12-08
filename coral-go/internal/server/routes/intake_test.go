@@ -1,10 +1,8 @@
 package routes
 
 import (
+	"github.com/subgentic/coral/internal/teamtemplates"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -77,26 +75,17 @@ func TestIntakeBoardNameNeverComesFromFreeText(t *testing.T) {
 	assert.Regexp(t, `^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`, n)
 }
 
-// The Coding Team in codingTeamAgents is a copy of the dashboard's built-in template: the roles and each role's text must stay the same, so a team a playbook starts is the team the New team dialog offers.
-func TestCodingTeamRolesMatchTheDashboardTemplate(t *testing.T) {
-	b, err := os.ReadFile(filepath.Join("..", "..", "..", "pkg", "frontend", "static", "team_templates_ui.js"))
-	require.NoError(t, err)
-	src := string(b)
-	start := strings.Index(src, `name: "Coding Team"`)
-	end := strings.Index(src, `name: "Consumer Research"`)
-	require.True(t, start >= 0 && end > start)
-	re := regexp.MustCompile(`\{ name: "([^"]+)", prompt: "((?:[^"\\]|\\.)*)"`)
-	var js [][2]string
-	for _, m := range re.FindAllStringSubmatch(src[start:end], -1) {
-		js = append(js, [2]string{m[1], strings.ReplaceAll(m[2], `\"`, `"`)})
-	}
-	require.Len(t, js, 7)
-	agents := codingTeamAgents("BRIEF")
+// A team a playbook starts from the built-in Coding Team is the team the New team dialog offers (TestBuiltinsMatchTheDashboard keeps the lists equal): the same members, the same text and the dashboard's
+// shipped capabilities, except that the Orchestrator carries the ask's brief and is not told to discuss its plan first (#24816, #25110, #25118).
+func TestAnAskStartedCodingTeamIsTheDashboardsWithTheBrief(t *testing.T) {
+	tpl, ok := teamtemplates.Builtin("coding-team")
+	require.True(t, ok)
+	agents := askTeam(builtinMembers(tpl), "BRIEF")
 	require.Len(t, agents, 7)
 	for i, a := range agents {
-		assert.Equal(t, js[i][0], a.Name)
-		want := js[i][1]
-		if i == 0 { // #24816: an ask's Orchestrator is not told to discuss its plan first; when to ask comes from the playbook
+		assert.Equal(t, tpl.Agents[i].Name, a.Name)
+		want := tpl.Agents[i].Prompt
+		if i == 0 {
 			want = strings.TrimSuffix(strings.SplitN(want, " Discuss your plan", 2)[0], " ")
 			assert.NotContains(t, a.Prompt, "Discuss your plan with the operator")
 			assert.Contains(t, a.Prompt, "does not apply to this team", "#25110: the default 'discuss your plan with the Operator first' is switched off in words")
@@ -104,11 +93,30 @@ func TestCodingTeamRolesMatchTheDashboardTemplate(t *testing.T) {
 		}
 		assert.True(t, strings.HasPrefix(a.Prompt, want), "%s's prompt starts with the dashboard template's", a.Name)
 		require.NotNil(t, a.Capabilities)
-		assert.Contains(t, a.Capabilities.Allow, "shell")
+		assert.Equal(t, teamtemplates.ShippedCapabilities, a.Capabilities.Allow, "%s has the dashboard's shipped capabilities", a.Name)
 	}
 	assert.Contains(t, agents[0].Prompt, "BRIEF", "the Orchestrator carries the brief")
 	for _, a := range agents[1:] {
 		assert.NotContains(t, a.Prompt, "BRIEF", "no one else does")
+	}
+}
+
+// The member that gets the brief is the one named Orchestrator, else the first; every built-in template has a member to give it to.
+func TestAnAskTeamGivesTheBriefToTheOrchestratorOrTheFirstMember(t *testing.T) {
+	got := askTeam([]launchTeamAgent{{Name: "Lead", Prompt: "a"}, {Name: "orchestrator", Prompt: "b"}}, "BRIEF")
+	assert.NotContains(t, got[0].Prompt, "BRIEF")
+	assert.Contains(t, got[1].Prompt, "BRIEF")
+	got = askTeam([]launchTeamAgent{{Name: "Dungeon Master", Prompt: "dm"}, {Name: "Warrior", Prompt: "w"}}, "BRIEF")
+	assert.Contains(t, got[0].Prompt, "BRIEF")
+	for _, tpl := range teamtemplates.Builtins() {
+		team := askTeam(builtinMembers(tpl), "BRIEF")
+		n := 0
+		for _, m := range team {
+			if strings.Contains(m.Prompt, "BRIEF") {
+				n++
+			}
+		}
+		assert.Equal(t, 1, n, "%s: exactly one member gets the brief", tpl.Name)
 	}
 }
 

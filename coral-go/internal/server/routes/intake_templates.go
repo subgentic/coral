@@ -1,0 +1,129 @@
+package routes
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+
+	"github.com/subgentic/coral/internal/agent"
+	setreg "github.com/subgentic/coral/internal/settings"
+	"github.com/subgentic/coral/internal/teamtemplates"
+)
+
+// The team a playbook starts (#25118): team.template names a template the Operator saved on this computer or a built-in one (internal/teamtemplates, the dashboard's own list). A saved template wins
+// over a built-in one of the same name, as it does in the dashboard's picker.
+//
+// What an ask-started member gets: the template's name, instructions, vendor, model, reminders and capabilities. A built-in member has the dashboard's shipped capabilities
+// (teamtemplates.ShippedCapabilities); a saved member has the ones it was saved with. A saved member's flags and hooks are NOT carried: a playbook cannot choose a command line or a hook, and a
+// permission-skipping flag saved for the dashboard's use is the Operator's to give from the dashboard.
+
+type savedTemplate struct {
+	Name   string `json:"name"`
+	Agents []struct {
+		Name         string              `json:"name"`
+		Role         string              `json:"role"`
+		Prompt       string              `json:"prompt"`
+		Description  string              `json:"description"`
+		Capabilities *agent.Capabilities `json:"capabilities"`
+		AgentType    string              `json:"agent_type"`
+		Model        string              `json:"model"`
+		Tools        []string            `json:"tools"`
+		Knowledge    string              `json:"knowledge"`
+		Reminders    []templateReminder  `json:"reminders"`
+	} `json:"agents"`
+}
+
+func (h *IntakeHandler) saved(ctx context.Context) []savedTemplate {
+	settings, err := h.sess.ss.GetSettings(ctx)
+	if err != nil {
+		return nil
+	}
+	var out []savedTemplate
+	if json.Unmarshal([]byte(setreg.Raw(settings, "saved_team_templates")), &out) != nil {
+		return nil
+	}
+	return out
+}
+
+// templateNames are the names of every template a playbook can start: the saved ones, then the built-in ones.
+func (h *IntakeHandler) templateNames(ctx context.Context) []string {
+	var names []string
+	for _, t := range h.saved(ctx) {
+		if t.Name != "" && len(t.Agents) > 0 {
+			names = append(names, t.Name)
+		}
+	}
+	for _, t := range teamtemplates.Builtins() {
+		names = append(names, t.Name)
+	}
+	return names
+}
+
+func (h *IntakeHandler) templateSlugs(ctx context.Context) []string {
+	var out []string
+	for _, n := range h.templateNames(ctx) {
+		out = append(out, teamtemplates.Slug(n))
+	}
+	return out
+}
+
+// templateAgents are the members of the template slug names, with the ask's brief added to its Orchestrator; false when this computer has no such template.
+func (h *IntakeHandler) templateAgents(ctx context.Context, name, brief string) ([]launchTeamAgent, bool) {
+	slug := teamtemplates.Slug(name)
+	var members []launchTeamAgent
+	for _, t := range h.saved(ctx) {
+		if teamtemplates.Slug(t.Name) != slug || len(t.Agents) == 0 {
+			continue
+		}
+		for _, a := range t.Agents {
+			m := launchTeamAgent{Name: a.Name, Prompt: a.Prompt, Capabilities: a.Capabilities, AgentType: a.AgentType, Model: a.Model, Tools: a.Tools, Knowledge: a.Knowledge, Reminders: a.Reminders}
+			if m.Name == "" {
+				m.Name = a.Role
+			}
+			if m.Prompt == "" {
+				m.Prompt = a.Description
+			}
+			members = append(members, m)
+		}
+		return askTeam(members, brief), true
+	}
+	if t, ok := teamtemplates.Builtin(slug); ok {
+		return askTeam(builtinMembers(t), brief), true
+	}
+	return nil, false
+}
+
+// builtinMembers are a built-in template's members as a launch asks for them: each has the dashboard's shipped capabilities.
+func builtinMembers(t teamtemplates.Template) []launchTeamAgent {
+	var members []launchTeamAgent
+	for _, a := range t.Agents {
+		m := launchTeamAgent{Name: a.Name, Prompt: a.Prompt, AgentType: a.AgentType, Capabilities: &agent.Capabilities{Allow: append([]string(nil), teamtemplates.ShippedCapabilities...)}}
+		for _, r := range a.Reminders {
+			m.Reminders = append(m.Reminders, templateReminder{Text: r.Text, Kind: r.Kind, At: r.At})
+		}
+		members = append(members, m)
+	}
+	return members
+}
+
+// discussFirst is the sentence the templates' Orchestrators carry for a person who starts a team by hand; an ask is the brief, so it is not there for a team an ask started.
+const discussFirst = "Discuss your plan with the operator before posting assignments."
+
+// askTeam is the template's members for a team an ask started: the first member named Orchestrator (else the first member) gets the brief, is not told to discuss its plan first and is told not to wait
+// for the Operator (#24816, #25110). The ask is data in the brief (playbook.Brief); the rest of the prompt is Coral's or the template's.
+func askTeam(members []launchTeamAgent, brief string) []launchTeamAgent {
+	i := 0
+	for j, m := range members {
+		if strings.EqualFold(m.Name, "Orchestrator") {
+			i = j
+			break
+		}
+	}
+	if len(members) == 0 {
+		return members
+	}
+	p := strings.TrimSpace(strings.ReplaceAll(members[i].Prompt, discussFirst, ""))
+	members[i].Prompt = p + " When to ask the Operator comes from the playbook's instructions and the team's working instructions. The default advice to discuss your plan with the Operator before posting assignments does not apply to this team: the ask is the brief, so post your assignments as soon as you have read the board, and do not wait for the Operator to approve a plan." +
+		"\n\nThis team was started by an ask posted to Coral's intake, and a goal for it is on the team's board (run `coral-board goal list`). Your brief:\n\n" + brief
+	return members
+}

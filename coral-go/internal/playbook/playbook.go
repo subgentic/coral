@@ -11,6 +11,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/subgentic/coral/internal/teamtemplates"
 	"io"
 	"os"
 	"path/filepath"
@@ -31,8 +32,24 @@ const (
 	SubDir = ".coral/playbooks"
 )
 
-// TemplateCodingTeam is the one team template slice 1 can start.
+// TemplateCodingTeam is the built-in template the examples use.
 const TemplateCodingTeam = "coding-team"
+
+// CheckTemplate says whether team.template names one of the templates this computer has (valid: their names; a template is named by its name or its slug, so "Coding Team" and coding-team are the same).
+// The file is invalid otherwise, and the reason lists the valid names (#25118).
+func (p *Playbook) CheckTemplate(valid []string) error {
+	want := teamtemplates.Slug(p.Team.Template)
+	for _, v := range valid {
+		if teamtemplates.Slug(v) == want {
+			return nil
+		}
+	}
+	slugs := make([]string, 0, len(valid))
+	for _, v := range valid {
+		slugs = append(slugs, teamtemplates.Slug(v))
+	}
+	return fmt.Errorf("team.template %q is not a team template this computer has; it has: %s", p.Team.Template, strings.Join(slugs, ", "))
+}
 
 var nameRE = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,39}$`)
 
@@ -237,8 +254,8 @@ func Parse(name string, data []byte) (*Playbook, error) {
 	if p.Team.Template == "" {
 		return nil, errors.New("team.template is missing")
 	}
-	if p.Team.Template != TemplateCodingTeam {
-		return nil, fmt.Errorf("team.template %q is not one Coral can start from a playbook yet (it can start %q)", p.Team.Template, TemplateCodingTeam)
+	if teamtemplates.Slug(p.Team.Template) == "" || len(p.Team.Template) > 80 {
+		return nil, errors.New("team.template must name a team template: a built-in one or one you saved")
 	}
 	if len(raw.Team.Extra) > 0 {
 		for _, k := range sortedKeys(raw.Team.Extra) {
