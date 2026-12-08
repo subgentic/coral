@@ -29,7 +29,9 @@ const { coralReady, framesJs } = require('./helpers/wait');
             assert.equal(r.badges, 0, `${label}: no initials badge`);
             assert.ok(await ev(`(() => { const ta = document.getElementById('mb-post-input'), f = ta.closest('.field-pictures'), b = document.querySelector('#mb-board .mb-post-send-btn').getBoundingClientRect(), h = f.querySelector('.ac-images-hint').getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight && f.querySelector('.ac-images-hint').hidden && h.height === 0 && ta.placeholder === 'Message the team (the Orchestrator reads every post)'; })()`), `${label}: Send fits, the empty privacy hint is hidden, and the full placeholder remains visible`);
             assert.equal(r.sideways, false, `${label}: nothing scrolls sideways`);
-            if (mobile) assert.ok(r.below >= 0 && r.below <= 40, `${label}: the composer, including its picture controls, sits at the bottom of the screen, not above an empty band (${r.below} px below it)`);
+            // A team page keeps the bottom bar after launch (#25095): the composer sits right above it, so the band under the composer is the bar's height and no more.
+            const bar = mobile ? await ev(`(() => { const n = document.querySelector('.phone-nav'); return n && getComputedStyle(n).display !== 'none' ? n.getBoundingClientRect().height : 0; })()`) : 0;
+            if (mobile) assert.ok(r.below - bar >= 0 && r.below - bar <= 40, `${label}: the composer, including its picture controls, sits at the bottom of the screen (above the bottom bar when one is shown), not above an empty band (${r.below} px below it, the bar is ${bar} px)`);
             assert.ok(r.rows.some(x => x.grouped), `${label}: a run from one sender is still grouped`);
             for (const x of r.rows) {
                 assert.ok(x.abs - r.search >= 0 && x.abs - r.search <= 8, `${label}: the text starts at the search field's left edge (${r.search}), at most the row's 8 px padding inside it (the team page's Board tab, #8129): ${JSON.stringify(x)}`);
