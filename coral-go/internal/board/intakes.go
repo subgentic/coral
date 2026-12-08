@@ -212,6 +212,12 @@ func (s *Store) DropIntake(ctx context.Context, id string) error {
 	return err
 }
 
+// DeleteIntake removes the row of an ask whose team was started and then taken back (its launch failed after the goal was made, #25124), so the same ask can be posted again.
+func (s *Store) DeleteIntake(ctx context.Context, id string) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM board_intakes WHERE id = ?`, id)
+	return err
+}
+
 // PostIntakeNote puts a line on the board of the team an ask started, as Coral's own sender: which playbook file took the ask and the rules that apply. The caller has cleaned it and defused every part that came
 // from a file or from the ask (DefuseMentions), so it names no member; it is stored as given.
 func (s *Store) PostIntakeNote(ctx context.Context, project, text string) {
