@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 
@@ -107,13 +108,29 @@ func (h *BoardHandler) EditPlaybookSteps(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	step := strings.TrimSpace(clitext.Clean(body.Step))
+	before, _ := playbook.StepTexts(tw.Rules.Workflow)
 	text, rules, notes, err := playbook.EditWorkflow(tw.Rules.Workflow, body.Op, step, body.At)
 	if err != nil {
 		errBadRequest(w, err.Error())
 		return
 	}
+	after, _ := playbook.StepTexts(text)
+	added := append([]string(nil), tw.Rules.AddedSteps...)
+	if body.Op == "remove" {
+		gone := before[body.At-1] // EditWorkflow accepted At, so it is in range
+		i := slices.Index(added, gone)
+		if i < 0 && !callerActor(r).IsOperator() { // an agent removes only what an agent added: the playbook's own steps (the Operator's approval gates) stay
+			writeError(w, http.StatusForbidden, "step_locked", "this step is part of the playbook, not added by an Orchestrator: only the Operator can remove it")
+			return
+		}
+		if i >= 0 {
+			added = slices.Delete(added, i, i+1)
+		}
+	} else if i := firstDifference(before, after); i < len(after) {
+		added = append(added, after[i])
+	}
 	now := boardRules(rules)
-	now.Workflow, now.WorkflowOpen = text, tw.Rules.WorkflowOpen
+	now.Workflow, now.WorkflowOpen, now.AddedSteps = text, tw.Rules.WorkflowOpen, added
 	if err := h.bs.SetTeamWorkflow(ctx, tw, now); err != nil {
 		if errors.Is(err, board.ErrWorkflowChanged) {
 			writeError(w, http.StatusConflict, "changed", err.Error())
@@ -135,4 +152,14 @@ func (h *BoardHandler) EditPlaybookSteps(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// firstDifference is the index of the first step that differs, or len(a) when b only adds steps at the end.
+func firstDifference(a, b []string) int {
+	for i := range a {
+		if i >= len(b) || a[i] != b[i] {
+			return i
+		}
+	}
+	return len(a)
 }
