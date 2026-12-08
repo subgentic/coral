@@ -97,6 +97,7 @@ func TestHumanSendIsSubmittedOrSaysSo(t *testing.T) {
 		event  func(typ string) // any event of the agent's (a /clear's SessionStart records session_reset)
 		hints  *promptHints
 		gate   *humanSendGate
+		h      *SessionsHandler
 		sid    string
 	}
 	setup := func(t *testing.T, agentType string, withEvent bool) harness {
@@ -119,7 +120,7 @@ func TestHumanSendIsSubmittedOrSaysSo(t *testing.T) {
 		})
 		r := chi.NewRouter()
 		r.Post("/api/sessions/live/{name}/send", handler.Send)
-		return harness{term: term, hints: &handler.hints, gate: &handler.sendGate, sid: sid, submit: func() { event("prompt_submit") }, event: event, send: func(text string) *httptest.ResponseRecorder {
+		return harness{term: term, h: handler, hints: &handler.hints, gate: &handler.sendGate, sid: sid, submit: func() { event("prompt_submit") }, event: event, send: func(text string) *httptest.ResponseRecorder {
 			b, _ := json.Marshal(map[string]any{"command": text, "agent_type": agentType, "session_id": sid})
 			req := httptest.NewRequest(http.MethodPost, "/api/sessions/live/"+name+"/send", bytes.NewReader(b))
 			req = req.WithContext(context.WithValue(req.Context(), callerKindKey{}, callerDashCookie))
@@ -203,17 +204,23 @@ func TestHumanSendIsSubmittedOrSaysSo(t *testing.T) {
 		term.onType = func(text string) { h.submit() } // submitted at once: the box never shows it
 		time.AfterFunc(60*time.Millisecond, func() { term.show(codexReady(t, "")) })
 		rec := h.send("first prompt")
-		assert.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+		assert.Equal(t, http.StatusAccepted, rec.Code, rec.Body.String()) // held for the starting agent (#25116), typed once its box is up
+		require.Eventually(t, func() bool { typed, _ := term.counts(); return len(typed) == 1 }, 10*time.Second, 5*time.Millisecond)
 		typed, enters := term.counts()
 		assert.Equal(t, []string{"first prompt"}, typed)
 		assert.Zero(t, enters)
 	})
-	t.Run("codex: never ready: refused, nothing typed", func(t *testing.T) {
+	t.Run("codex: never ready: held at once, nothing typed (the sender is told when it gives up: TestAMessageHeldForAStartingAgentThatNeverStartsTellsTheSender)", func(t *testing.T) {
 		h := setup(t, "codex", false)
 		h.term.show("")
+		old := personStartMax.Load()
+		personStartMax.Store(50 * time.Millisecond)
+		t.Cleanup(func() { personStartMax.Store(old) }) // runs last: the hold reads the limit when it starts, so it is put back only after the hold has ended
+		t.Cleanup(func() {
+			require.Eventually(t, func() bool { return !h.h.holds.waiting(personKey("", h.sid)) }, 5*time.Second, 5*time.Millisecond)
+		})
 		rec := h.send("too early")
-		assert.Equal(t, http.StatusConflict, rec.Code)
-		assert.Equal(t, "agent_not_ready", code(rec))
+		assert.Equal(t, http.StatusAccepted, rec.Code, rec.Body.String())
 		typed, _ := h.term.counts()
 		assert.Empty(t, typed)
 	})

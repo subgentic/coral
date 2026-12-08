@@ -76,7 +76,7 @@ func (h *SessionsHandler) Send(w http.ResponseWriter, r *http.Request) {
 		}
 	}); heldID != "" {
 		// The agent waits on a box that asks the person (#6610): the message is held and typed once none is left. Said plainly, so it is not sent again; its id cancels it (#6627).
-		writeJSON(w, http.StatusAccepted, map[string]any{"ok": true, "held": true, "held_id": heldID, "command": body.Command, "note": heldNote})
+		writeJSON(w, http.StatusAccepted, map[string]any{"ok": true, "held": true, "held_id": heldID, "command": body.Command, "note": h.heldNoteFor(heldID)})
 		return
 	} else if err != nil {
 		// A person's message is submitted, or refused or reported as not submitted: never "sent" for text left

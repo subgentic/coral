@@ -34,6 +34,8 @@ var (
 	personHoldPoll = newHoldDuration(250 * time.Millisecond)
 	// personHoldMax is how long a message waits for the boxes to clear.
 	personHoldMax = 30 * time.Minute
+	// personStartMax is how long a message held for an agent that is still starting waits for its input box (#25116). Past it the sender is told "not ready", as before, only later.
+	personStartMax = newHoldDuration(2 * time.Minute)
 	// personHoldMaxPerAgent and personHoldMaxTotal bound what can wait.
 	personHoldMaxPerAgent = 8
 	personHoldMaxTotal    = 64
@@ -56,11 +58,13 @@ type personHeld struct {
 	id                               string
 	name, agentType, sessionID, text string
 	heldAt                           time.Time
+	starting                         bool // held because the agent was still starting (no events, no input box on its screen yet), not because of a box (#25116); guarded by personHolds.mu once queued
 	viaHub                           bool // the message came through Coral Hub: it is typed only while this computer's mode still allows Interact, and only a sender from the same side may cancel it
 	// done is called once, with how it ended (nil: typed and submitted); may be nil. Use finish.
 	done func(error)
 	// guarded by personHolds.mu: typing is set once the message is being typed (it can no longer be cancelled), cancelled when it was cancelled while it waited.
 	typing, cancelled bool
+	wasStarting       bool // the release loop's own: it waited for the agent to start; a state that cannot be read yet is then not a box
 	finished          sync.Once
 }
 
@@ -105,8 +109,9 @@ func (h *SessionsHandler) promptOnScreen(ctx context.Context, name, agentType, s
 // may be nil) is called then with how that ended; the id names it for a cancel and in the live row's held_messages. When it is not held the message was delivered here, and done is not used.
 func (h *SessionsHandler) deliverPersonSend(ctx context.Context, name, agentType, sessionID, text string, viaHub bool, done func(error)) (heldID string, err error) {
 	key := personKey(name, sessionID)
-	if h.holds.waiting(key) || h.blockedOnBox(ctx, name, agentType, sessionID) { // behind an earlier held message, or a box is open now. A FRESH send is typed as before even with a menu on the screen: a person typing may be answering it (the Orchestrator's ruling on #14357)
-		m := &personHeld{id: newHeldID(), name: name, agentType: agentType, sessionID: sessionID, text: text, heldAt: time.Now().UTC(), viaHub: viaHub, done: done}
+	starting := h.agentStarting(ctx, name, agentType, sessionID)
+	if starting || h.holds.waiting(key) || h.blockedOnBox(ctx, name, agentType, sessionID) { // behind an earlier held message, or a box is open now. A FRESH send is typed as before even with a menu on the screen: a person typing may be answering it (the Orchestrator's ruling on #14357)
+		m := &personHeld{id: newHeldID(), name: name, agentType: agentType, sessionID: sessionID, text: text, heldAt: time.Now().UTC(), viaHub: viaHub, done: done, starting: starting}
 		if err := h.holdPerson(m); err != nil {
 			return "", err
 		}
@@ -279,18 +284,47 @@ func (h *SessionsHandler) releaseOne(m *personHeld) error {
 	defer cancel()
 	p := &h.holds
 	var clearSince time.Time
+	startBy := holdNow().Add(personStartMax.Load())
 	for {
 		p.mu.Lock()
 		cancelled := m.cancelled
+		starting := m.starting
 		p.mu.Unlock()
 		if cancelled {
 			return errSendCancelled
+		}
+		if starting { // the agent was still starting when the message came: wait for its input box, up to personStartMax, then tell the sender it was not ready (#25116)
+			if !h.sessionStillLive(ctx, m.sessionID) {
+				return ptymanager.ErrTerminalGone
+			}
+			screen, ok := h.humanScreen(ctx, m.name, m.agentType, m.sessionID)
+			if (ok && h.startReady(screen)) || !h.agentHasNoEvents(ctx, m.sessionID) {
+				p.mu.Lock()
+				m.starting = false
+				p.mu.Unlock()
+				h.kickWS()
+				m.wasStarting = true
+			} else {
+				if !holdNow().Before(startBy) {
+					return errSendNotReady
+				}
+				if err := sleepCtx(ctx, personHoldPoll.Load()); err != nil {
+					return err
+				}
+				continue
+			}
 		}
 		st, ok := h.gateState(ctx, m.name, m.agentType, m.sessionID)
 		prompt := h.promptOnScreen(ctx, m.name, m.agentType, m.sessionID, m.text) // the last look at the screen (#14357)
 		switch {
 		case ok && st.State == ptymanager.StateGone, !h.sessionStillLive(ctx, m.sessionID):
 			return ptymanager.ErrTerminalGone // the session ended while the message waited
+		case !ok && m.wasStarting && !prompt: // a freshly started agent has no signals yet: nothing says a box is open
+			if clearSince.IsZero() {
+				clearSince = holdNow()
+			} else if holdNow().Sub(clearSince) >= personHoldSettle.Load() {
+				return h.typeHeld(m)
+			}
 		case !ok, st.State == ptymanager.StateBlocked, prompt:
 			// A box (the first, or the next one in a row): the wait starts again. A state that cannot be read now (the signals were there when the message was held) is no evidence
 			// that the box is gone: it waits, until personHoldMax.
@@ -298,20 +332,7 @@ func (h *SessionsHandler) releaseOne(m *personHeld) error {
 		case clearSince.IsZero():
 			clearSince = holdNow()
 		case holdNow().Sub(clearSince) >= personHoldSettle.Load():
-			if m.viaHub && MaxModeFromSettings(h.ss)() < tunnel.TierInteract {
-				return errSendModeLowered // the message waited with the authority a Coral Hub viewer at Interact had; it is not typed under a lower mode (Security's SHOULD on #6610)
-			}
-			p.mu.Lock()
-			if m.cancelled {
-				p.mu.Unlock()
-				return errSendCancelled
-			}
-			m.typing = true // from here a cancel is refused
-			p.mu.Unlock()
-			h.kickWS()
-			sctx, scancel := context.WithTimeout(context.Background(), 30*time.Second)
-			defer scancel()
-			return h.deliverPersonNow(sctx, m.name, m.agentType, m.sessionID, m.text)
+			return h.typeHeld(m)
 		}
 		if err := sleepCtx(ctx, personHoldPoll.Load()); err != nil {
 			if errors.Is(err, context.DeadlineExceeded) {
@@ -333,6 +354,43 @@ func (h *SessionsHandler) sessionStillLive(ctx context.Context, sessionID string
 
 // heldNote is the answer to a message that was held: said plainly, so a person does not send it again.
 const heldNote = "The agent is waiting on a question for you. Your message is held and is sent once the question is answered."
+
+// heldStartingNote is the answer to a message held for an agent that is still starting (#25116).
+const heldStartingNote = "The agent is still starting. Your message is held and is sent when it is ready."
+
+// heldNoteFor is the answer for the held message with this id: its reason said plainly.
+func (h *SessionsHandler) heldNoteFor(id string) string {
+	p := &h.holds
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for _, q := range p.queues {
+		for _, m := range q {
+			if m.id == id && m.starting {
+				return heldStartingNote
+			}
+		}
+	}
+	return heldNote
+}
+
+// agentStarting reports whether the agent is still starting: it has sent no event, and neither a prompt nor its input box is on its screen yet. A terminal whose screen can't be read, or an agent whose input box is
+// not known, is never "starting" (it is sent to as before).
+func (h *SessionsHandler) agentStarting(ctx context.Context, name, agentType, sessionID string) bool {
+	if !ptymanager.InputBoxKnown(agentType) || !h.agentHasNoEvents(ctx, sessionID) {
+		return false
+	}
+	screen, ok := h.humanScreen(ctx, name, agentType, sessionID)
+	if !ok {
+		return false
+	}
+	return !h.startReady(screen)
+}
+
+// startReady reports whether a starting agent's screen shows a prompt or its input box.
+func (h *SessionsHandler) startReady(screen string) bool {
+	open, _ := ptymanager.PromptOnScreen(screen)
+	return open || ptymanager.InputBoxOnScreen(screen)
+}
 
 // CancelHeld drops one of a person's held chat messages before it is typed (#6627).
 // DELETE /api/sessions/live/{name}/held/{id}
@@ -384,3 +442,22 @@ func newHoldDuration(d time.Duration) *holdDuration {
 // Load is the timing; Store sets it.
 func (v *holdDuration) Load() time.Duration   { return time.Duration(v.ns.Load()) }
 func (v *holdDuration) Store(d time.Duration) { v.ns.Store(int64(d)) }
+
+// typeHeld types a held message that has waited its turn, unless the mode was lowered or it was cancelled meanwhile.
+func (h *SessionsHandler) typeHeld(m *personHeld) error {
+	p := &h.holds
+	if m.viaHub && MaxModeFromSettings(h.ss)() < tunnel.TierInteract {
+		return errSendModeLowered // the message waited with the authority a Coral Hub viewer at Interact had; it is not typed under a lower mode (Security's SHOULD on #6610)
+	}
+	p.mu.Lock()
+	if m.cancelled {
+		p.mu.Unlock()
+		return errSendCancelled
+	}
+	m.typing = true // from here a cancel is refused
+	p.mu.Unlock()
+	h.kickWS()
+	sctx, scancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer scancel()
+	return h.deliverPersonNow(sctx, m.name, m.agentType, m.sessionID, m.text)
+}
