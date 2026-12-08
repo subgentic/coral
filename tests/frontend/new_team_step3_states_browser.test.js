@@ -23,7 +23,7 @@ const { coralReady } = require('./helpers/wait');
         let r = await read();
         assert.equal(r.lead, false, 'no paragraph over the step: ' + JSON.stringify(r));
         assert.deepEqual(r.states, [], 'no status words under the tabs: ' + JSON.stringify(r));
-        assert.deepEqual(r.names, ['First task', 'How agents work', 'Check on agents', 'Share with other teams', 'Reusable instructions'], 'each tab keeps its name');
+        assert.deepEqual(r.names, ['First task', 'How agents work', 'Check on agents', 'Share with other teams', 'Reusable instructions', 'Workers'], 'each tab keeps its name');
         assert.equal(r.divider, 'Advanced', 'the Advanced divider sits before Workflow');
         await ev(`(() => { const g = document.getElementById('team-goal'); g.value = 'Ship it'; g.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
         r = await read();

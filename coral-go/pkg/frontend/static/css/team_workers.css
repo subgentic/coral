@@ -16,3 +16,19 @@
 .goals-detail-line .team-agent-from { margin-left: 0; }
 /* In Compact the row's cells are placed in grid columns by the row library; a chip with no column landed over the avatar (task #24722). The row is one line, so the chip is dropped there, as the library drops its other optional fields; the name's tooltip says the same (team_workers.js). */
 :root[data-row-size=compact] .ir-modes:not(.ir-narrow) .ir-row .ir-title > .team-agent-from { display: none; }
+/* New team > Launch options > Workers (task #25214): the rows look like the team form's members (name and a line under it, what it runs as, Edit), with Remove beside Edit; a phone has one ⋯ menu. */
+.tlw-list { border-top: 1px solid var(--border-light); }
+.tlw-row { display: flex; align-items: center; gap: 10px; padding: 10px 4px; border-bottom: 1px solid var(--border-light); position: relative; }
+.tlw-who { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.tlw-name { color: var(--text-primary); font-size: var(--fs-base); overflow-wrap: anywhere; } /* as a member row's role */
+.tlw-sub { color: var(--text-secondary); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.tlw-meta { flex: none; color: var(--text-secondary); font-size: var(--fs-sm); }
+.tlw-row > .btn { flex: none; margin: 0; }
+.settings-tab .tlw-count { margin-left: 6px; background: var(--bg-tertiary); color: var(--text-secondary); border-radius: var(--radius-lg); font-size: var(--fs-sm); font-weight: var(--fw-strong); padding: 0 6px; } /* the tab's count, as the Agents tab's Workers count */
+.tlw-more { display: none; }
+.tlw-menu { position: absolute; right: 4px; top: calc(100% - 6px); z-index: 5; }
+.tlw-foot { margin-top: 12px; }
+@media (max-width: 600px) {
+    .tlw-meta, .tlw-edit, .tlw-remove { display: none; }
+    .tlw-more { display: inline-flex; }
+}
