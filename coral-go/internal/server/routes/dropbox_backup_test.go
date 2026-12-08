@@ -29,7 +29,8 @@ type backupEnv struct {
 	b       *DropboxBackup
 	private map[string]bool
 	privErr error
-	privMu  sync.Mutex // be.private is read by the worker and written by hooks that run in the fake Dropbox's handlers, at once (#14980)
+	reqCtx  context.Context // when set, the share routes run under it (a page that goes away: #25108)
+	privMu  sync.Mutex      // be.private is read by the worker and written by hooks that run in the fake Dropbox's handlers, at once (#14980)
 }
 
 // setPrivate marks (or unmarks) an artifact private, under the lock: a hook in the fake Dropbox runs on its HTTP handler goroutines, several at once.

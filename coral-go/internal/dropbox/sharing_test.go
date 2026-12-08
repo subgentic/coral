@@ -190,6 +190,13 @@ func TestAddFileMembersIsViewOnlyAndFailsOnARefusedMember(t *testing.T) {
 	if err := c.AddFileMembers(context.Background(), "tok", "id:abc", many); err == nil {
 		t.Fatal("more than MaxMembers accepted")
 	}
+	// Dropbox's own shape: member_error, with the reason inside it, as text or as a tag object (#25108)
+	for _, body := range []string{`[{"result":{".tag":"member_error","member_error":"no_permission"}}]`, `[{"result":{".tag":"member_error","member_error":{".tag":"no_permission"}}}]`} {
+		f.answer["sharing/add_file_member"] = jsonAnswer(200, body)
+		if err := c.AddFileMembers(context.Background(), "tok", "id:abc", []string{"x"}); err == nil || !strings.Contains(err.Error(), "member_error/no_permission") {
+			t.Fatalf("the reason inside member_error was lost: %v", err)
+		}
+	}
 	f.answer["sharing/add_file_member"] = jsonAnswer(200, `[{"result":{".tag":"invalid_member"}}]`)
 	if err := c.AddFileMembers(context.Background(), "tok", "id:abc", []string{"x"}); err == nil || !strings.Contains(err.Error(), "invalid_member") {
 		t.Fatalf("a refused member: %v", err)
