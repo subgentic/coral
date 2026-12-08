@@ -42,8 +42,8 @@ const BASE = require('./test_base').BASE;
         });
         await S.run('step 3 tabs are real tabs: a tablist, one selected, one tab stop, each tab controls a tabpanel named by it', async () => {
             const tabs = await ev(`(() => { const tl = window.__nt.tablist(window.__nt.dlg(${N.team})); if (!tl) return null; return { o: tl.getAttribute('aria-orientation'), t: [...tl.querySelectorAll('[role=tab]')].map(x => ({ n: window.__na.name(x), s: x.getAttribute('aria-selected'), tab: x.tabIndex, c: (() => { const p = document.getElementById(x.getAttribute('aria-controls') || ''); return p ? { role: p.getAttribute('role'), by: p.getAttribute('aria-labelledby') === x.id } : null; })() })) }; })()`);
-            assert.ok(tabs, 'a role=tablist'); assert.equal(tabs.t.length, 5, 'Start, Workflow, Health check, Messaging, Skills (task #24302)'); assert.equal(tabs.t.filter(x => x.s === 'true').length, 1);
-            assert.deepEqual(tabs.t.map(x => x.tab).sort(), [-1, -1, -1, -1, 0], 'one tab stop');
+            assert.ok(tabs, 'a role=tablist'); assert.equal(tabs.t.length, 6, 'Start, Workflow, Health check, Messaging, Skills (task #24302), Workers (task #25214)'); assert.equal(tabs.t.filter(x => x.s === 'true').length, 1);
+            assert.deepEqual(tabs.t.map(x => x.tab).sort(), [-1, -1, -1, -1, -1, 0], 'one tab stop');
             for (const x of tabs.t) { assert.ok(x.c, `${x.n}: aria-controls points to a panel`); assert.equal(x.c.role, 'tabpanel'); assert.ok(x.c.by, `${x.n}: the panel is labelled by its tab`); }
         });
         await S.run('tablist keys on step 3: arrows along the axis move and select (wrapping), Home and End go to the ends', async () => {
@@ -52,8 +52,8 @@ const BASE = require('./test_base').BASE;
             const cur = () => ev(`(() => { const x = [...window.__nt.dlg(${N.team}).querySelectorAll('[role=tab]')].find(e => e.getAttribute('aria-selected') === 'true'); return { n: window.__na.name(x), f: document.activeElement === x }; })()`);
             await ev(`[...window.__nt.dlg(${N.team}).querySelectorAll('[role=tab]')].find(e => e.getAttribute('aria-selected') === 'true').focus(); true`);
             assert.equal((await cur()).n, 'Start'); await key(next); assert.deepEqual(await cur(), { n: 'Workflow', f: true });
-            await key(next); await key(next); await key(next); assert.equal((await cur()).n, 'Skills'); await key(next); assert.equal((await cur()).n, 'Start', 'wraps to the first');
-            await key(prev); assert.equal((await cur()).n, 'Skills', 'wraps to the last'); await key('Home'); assert.equal((await cur()).n, 'Start'); await key('End'); assert.equal((await cur()).n, 'Skills'); await key('Home');
+            await key(next); await key(next); await key(next); assert.equal((await cur()).n, 'Skills'); await key(next); assert.equal((await cur()).n, 'Workers'); await key(next); assert.equal((await cur()).n, 'Start', 'wraps to the first');
+            await key(prev); assert.equal((await cur()).n, 'Workers', 'wraps to the last'); await key('Home'); assert.equal((await cur()).n, 'Start'); await key('End'); assert.equal((await cur()).n, 'Workers'); await key('Home');
         });
         await S.run('no control of any tab of step 3, and none of step 2, is without an accessible name', async () => {
             for (const n of N.tabs) { await ev(`[...window.__nt.dlg(${N.team}).querySelectorAll('[role=tab]')].find(x => window.__na.name(x) === ${JSON.stringify(n)}).click(); true`); await settle(250); assert.deepEqual(await unnamed(N.team), [], `step 3, ${n}: unnamed controls`); }

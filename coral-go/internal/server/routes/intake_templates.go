@@ -187,32 +187,40 @@ func teamRoles(pb *playbook.Playbook, template []board.Worker, defaultType strin
 	return out
 }
 
-// seedRoles writes the team's roles to the new board, before its first agent starts, so the Orchestrator's first prompt already lists them (#25143). A role that is not a valid one (a saved template
-// edited by hand) is left out and logged, never a reason to refuse the ask; a store failure is returned and takes the launch back.
+// seedRoles writes the team's roles to the new board, before its first agent starts, so the Orchestrator's first prompt already lists them (#25143), and turns roles_only on when any was saved.
 func (h *IntakeHandler) seedRoles(ctx context.Context, boardID string, roles []board.Worker) error {
+	return seedTeamRoles(ctx, h.bs, boardID, roles, true, "[intake]")
+}
+
+// seedTeamRoles saves roles as the board's workers. A role that is not a valid one (a saved template edited by hand) is left out and logged, never a reason to refuse the launch; a store failure is
+// returned and takes the launch back. rolesOnly turns the board's roles_only on when the team has any worker afterwards: its Orchestrator's own launches are held to them (#25144). A team whose roles
+// were all left out has none to hold it to. The intake always asks for it; the dashboard's New team asks when the Operator turned the switch on (task #25214).
+func seedTeamRoles(ctx context.Context, bs *board.Store, boardID string, roles []board.Worker, rolesOnly bool, logTag string) error {
 	if len(roles) > board.MaxWorkersPerTeam {
 		roles = roles[:board.MaxWorkersPerTeam]
 	}
 	for _, w := range roles {
 		w.CreatedAt, w.UpdatedAt = "", ""
 		if msg := board.CleanWorker(&w); msg != "" {
-			slog.Warn("[intake] a role of the team was not saved", "board", boardID, "role", clitext.Clean(w.Name), "error", msg)
+			slog.Warn(logTag+" a role of the team was not saved", "board", boardID, "role", clitext.Clean(w.Name), "error", msg)
 			continue
 		}
-		if _, err := h.bs.SaveWorker(ctx, boardID, "", w, false); err != nil {
+		if _, err := bs.SaveWorker(ctx, boardID, "", w, false); err != nil {
 			if errors.Is(err, board.ErrWorkerExists) || errors.Is(err, board.ErrWorkerLimit) {
-				slog.Warn("[intake] a role of the team was not saved", "board", boardID, "role", clitext.Clean(w.Name), "error", err)
+				slog.Warn(logTag+" a role of the team was not saved", "board", boardID, "role", clitext.Clean(w.Name), "error", err)
 				continue
 			}
 			return err
 		}
 	}
-	// A team that has roles starts them and nothing else: its Orchestrator's own launches are held to them (#25144). A team whose roles were all left out has none to hold it to.
-	if have, err := h.bs.ListWorkers(ctx, boardID); err != nil {
+	if !rolesOnly {
+		return nil
+	}
+	if have, err := bs.ListWorkers(ctx, boardID); err != nil {
 		return err
 	} else if len(have) > 0 {
 		on := true
-		if _, err := h.bs.UpdateBoardSettings(ctx, boardID, board.BoardSettingsUpdate{RolesOnly: &on}); err != nil {
+		if _, err := bs.UpdateBoardSettings(ctx, boardID, board.BoardSettingsUpdate{RolesOnly: &on}); err != nil {
 			return err
 		}
 	}

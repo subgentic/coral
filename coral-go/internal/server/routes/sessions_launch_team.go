@@ -22,6 +22,7 @@ import (
 	at "github.com/subgentic/coral/internal/agenttypes"
 	"github.com/subgentic/coral/internal/background"
 	"github.com/subgentic/coral/internal/board"
+	"github.com/subgentic/coral/internal/clitext"
 	"github.com/subgentic/coral/internal/cloud"
 	"github.com/subgentic/coral/internal/gitutil"
 	"github.com/subgentic/coral/internal/naming"
@@ -95,6 +96,10 @@ type launchTeamRequest struct {
 		Instructions string `json:"instructions"`
 		Builtin      bool   `json:"builtin"`
 	} `json:"workflow_presets"`
+	// Workers are the team's roles: the agents its Orchestrator may launch for a task, saved on the board before the first member starts so its prompt lists them; RolesOnly turns the board's
+	// roles_only on when the team has any (the New team dialog's Workers tab, task #25214, design #25133). Only the Operator sends them: an agent's token cannot write a team's workers.
+	Workers   []board.Worker `json:"workers"`
+	RolesOnly bool           `json:"roles_only"`
 }
 
 // launchBeforeAgentsKey carries, in a request's context, a func(ctx, boardID) error that LaunchTeam calls once the board and team record exist and before the first member starts (the intake's goal, #25124).
@@ -121,6 +126,14 @@ func (h *SessionsHandler) LaunchTeam(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if h.refuseAgentLaunchOverLimit(w, r, len(body.Agents)) {
+		return
+	}
+	if (len(body.Workers) > 0 || body.RolesOnly) && !callerActor(r).IsOperator() {
+		writeError(w, http.StatusForbidden, "operator_only", "only the Operator can give a team its workers")
+		return
+	}
+	if msg := checkLaunchWorkers(body.Workers); msg != "" { // the workers are checked before anything is written: a bad one is the person's to fix, not one to leave out
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": msg, "field": "workers", "code": "bad_worker"})
 		return
 	}
 	// Every skill the launch names is checked before anything is written: approved ones only, the same refusal for a pending, removed or unknown one.
@@ -314,6 +327,14 @@ func (h *SessionsHandler) LaunchTeam(w http.ResponseWriter, r *http.Request) {
 			attempt.Finish(tracking.OutcomeFailure, tracking.FailSpawnFailed, 0, len(body.Agents))
 			h.rollBackTeamLaunch(ctx, body, teamID, worktreePath, branchCreated, boardCreated)
 			writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "code": launchPrepareFailed, "error": perr.Error(), "board": body.BoardName, "rolled_back": true})
+			return
+		}
+	}
+	if h.bs != nil && body.BoardName != "" && (len(body.Workers) > 0 || body.RolesOnly) { // the team's workers are on the board before its first member starts: the Orchestrator's prompt lists them
+		if serr := seedTeamRoles(ctx, h.bs, body.BoardName, body.Workers, body.RolesOnly, "[launch-team]"); serr != nil {
+			attempt.Finish(tracking.OutcomeFailure, tracking.FailSpawnFailed, 0, len(body.Agents))
+			h.rollBackTeamLaunch(ctx, body, teamID, worktreePath, branchCreated, boardCreated)
+			writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "code": launchPrepareFailed, "error": "the team's workers could not be saved", "board": body.BoardName, "rolled_back": true})
 			return
 		}
 	}
@@ -992,4 +1013,23 @@ func withRosterNote(prompt string, seat bool, members []launchTeamAgent, self st
 		return note
 	}
 	return prompt + "\n\n" + note
+}
+
+// checkLaunchWorkers says what is wrong with the workers a launch names, or "" (task #25214): at most board.MaxWorkersPerTeam, each a valid worker, no two with one name.
+func checkLaunchWorkers(ws []board.Worker) string {
+	if len(ws) > board.MaxWorkersPerTeam {
+		return fmt.Sprintf("a team can have at most %d workers", board.MaxWorkersPerTeam)
+	}
+	seen := map[string]bool{}
+	for _, w := range ws {
+		if msg := board.CleanWorker(&w); msg != "" {
+			return fmt.Sprintf("worker %q: %s", clitext.Clean(w.Name), msg)
+		}
+		key := strings.ToLower(w.Name)
+		if seen[key] {
+			return fmt.Sprintf("two workers are called %q", clitext.Clean(w.Name))
+		}
+		seen[key] = true
+	}
+	return ""
 }
