@@ -47,6 +47,9 @@ const BASE = require('./test_base').BASE;
             await waitFor(`(${row})?.auto_accept === true`, 'the row says Auto-accept is on', 15000);
             await ev(`document.querySelectorAll('.notification-toast').forEach(t => t.remove()); window.__popups = []; new MutationObserver(m => m.forEach(x => x.addedNodes.forEach(n => { if (n.classList?.contains('notification-toast')) window.__popups.push(n.textContent.replace(/\\s+/g, ' ').trim()); }))).observe(document.body, { subtree: true, childList: true }); true`);
             const started = Date.now();
+            // the agent is past starting before a send (task #25194): its input box is on its screen, so the send is typed at once (200), not held as 'still starting' (#25116's 202)
+            const boxUp = (r, sid, what) => waitFor(`fetch(${JSON.stringify(r + '/capture?agent_type=claude&session_id=' + sid)}).then(x => x.json()).then(d => String(d.capture || '').split('\\n').filter(l => l.trim()).slice(-8).some(l => /^\\s*[│|┃]?\\s*[>❯›▌](\\s|$)/.test(l)))`, what, 30000).catch(async e => { const d = await api('GET', r + '/capture?agent_type=claude&session_id=' + sid); throw new Error(e.message + ': screen ends ' + JSON.stringify(String(d.data?.capture || '').split('\n').filter(l => l.trim()).slice(-8))); });
+            await boxUp(route, a.session_id, 'the mock agent shows its input box');
             const sent = await api('POST', route + '/send', { command: 'MOCK_DIALOG perm', agent_type: 'claude', session_id: a.session_id });
             assert.equal(sent.status, 200, JSON.stringify(sent.data));
             await waitFor(`fetch(${JSON.stringify(route + '/capture?agent_type=claude&session_id=' + a.session_id)}).then(r => r.json()).then(d => String(d.capture).includes('DIALOG perm ANSWERED option 1'))`, 'Coral accepts the prompt itself (the mock got its approve-once digit)', 20000);
@@ -63,6 +66,7 @@ const BASE = require('./test_base').BASE;
             for (const width of [1280, 390]) {
                 await Emulation.setDeviceMetricsOverride({ width, height: width === 1280 ? 900 : 844, deviceScaleFactor: 1, mobile: width === 390 });
                 await ev(`document.querySelectorAll('.notification-toast').forEach(t => t.remove()); true`);
+                await boxUp(routeB, b.session_id, `${width}: the plan mock shows its input box`);
                 const plan = await api('POST', routeB + '/send', { command: 'MOCK_DIALOG plan', agent_type: 'claude', session_id: b.session_id });
                 assert.equal(plan.status, 200, JSON.stringify(plan.data));
                 const mine = `[...document.querySelectorAll('.notification-toast')].filter(t => t.textContent.includes('Plan mock'))`;
