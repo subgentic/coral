@@ -4,3 +4,9 @@
 .amd-kept{border-top:1px solid var(--border);margin-top:16px;padding-top:12px}.amd-kept h3{font-size:var(--fs-md)}.amd-kept>p{font-size:var(--fs-sm);color:var(--text-muted)}.amd-kept .amd-prose{max-height:35vh;overflow:auto;margin-top:12px}
 
 .amd-modes{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.amd-editor .amd-raw,.amd-editor .amd-kept-source{display:block;box-sizing:border-box;width:100%;min-width:0;max-width:100%;min-height:45vh;resize:vertical;padding:12px;font-family:var(--font-mono);font-size:var(--fs-base);line-height:var(--lh-body);white-space:pre-wrap;overflow-wrap:anywhere}.amd-kept-source{min-height:20vh}.amd-raw-warning{color:var(--error-text);font-size:var(--fs-sm)}.amd-preview{border-top:1px solid var(--border);margin-top:16px;padding-top:12px}@media(max-width:600px){.amd-modes .btn{min-height:44px;white-space:normal;max-width:100%}}
+/* Live mode (spike, task #25083): the preview itself is the editing surface, one editable region per Markdown block. */
+.amd-live-host{margin-bottom:12px}.amd-live-host:empty{display:none}
+.amd-live-tools{display:flex;flex-wrap:wrap;gap:8px;position:sticky;top:0;z-index:2;background:var(--bg-primary);padding:4px 0}
+.amd-live-linkrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}.amd-live-linkrow label{display:flex;align-items:center;gap:8px;font-size:var(--fs-sm)}.amd-live-linkrow input{min-width:0;width:min(28ch,60vw)}
+.amd-live-block{outline:1px solid transparent;border-radius:var(--radius-sm,6px);cursor:text}.amd-live-block:hover{outline-color:var(--border)}.amd-live-block:focus{outline:2px solid var(--accent)}
+.amd-live-block.amd-live-lossy{outline:2px dashed var(--warning-text)}
