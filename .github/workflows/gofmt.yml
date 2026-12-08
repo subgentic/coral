@@ -4,18 +4,7 @@ name: gofmt
 # #4605) and on pull requests. Fix locally with: cd coral-go && gofmt -w <files listed>.
 on:
   push:
-    branches: [main, "ci/**"]
-    paths:
-      - "coral-go/**.go"
-      - ".github/workflows/**"
-      - "tests/release/workflows_lint.py"
-      - "tests/release/gate_check.py"
-      - "tests/release/gate_check_test.py"
-      - "tests/release/release_provenance.py"
-      - "tests/release/release_provenance_test.py"
-      - "tests/release/**"
-      - "tests/ci/**"
-      - ".github/gate.json"
+    branches: [main, "ci/**"]   # no paths filter: release_provenance.py requires a green gofmt run on the gated commit (gate.json release_also, task #25179), so every ci/ push has one
   pull_request:
     paths:
       - "coral-go/**.go"

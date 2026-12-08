@@ -213,6 +213,22 @@ def provenance(cfg, get, repo, sha, actor, out=print, get_zip=None):
         else:
             lines.append(f"| {n} | {r.get('conclusion') or r['status']} | run {r['id']} |")
             ok = False
+    # Workflows beyond the three heavy gates that must also be green on the gated commit (gate.json "release_also": gofmt, which runs the workflows lint and
+    # the release self-tests, task #25179). A run is looked up the same way a heavy gate's is (push to a ci/ branch, a PR's own run or a dispatch); one that is
+    # missing, not finished or not a success refuses the release: v2.1.32's gofmt ran red on ci/v2132 and went unread until the dry run found the same break.
+    also = [n for n in cfg.get("release_also", []) if n not in need]
+    if also and not malformed and (not named or (len(set(named)) == 1 and files == [NOTES] and len(parents) == 1 and named[0] == parents[0])):
+        extra = runs_for(gated)
+        for n in also:
+            r = extra.get(n)
+            if r is None:
+                lines.append(f"| {n} | none | no run for {gated[:9]} (it must be green on the gated commit) |")
+                ok = False
+            elif r["status"] == "completed" and r["conclusion"] == "success":
+                lines.append(f"| {n} | success | run {r['id']} |")
+            else:
+                lines.append(f"| {n} | {r.get('conclusion') or r['status']} | run {r['id']} |")
+                ok = False
     where = {"identical": "the tip of main", "behind": "on main (main has moved on)"}.get(cmp, f"NOT on main (compare says {cmp})")
     out("### Release provenance")
     out(f"- tag pushed by: {actor}")
