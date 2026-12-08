@@ -1,6 +1,6 @@
 // Mobile views must be mutually exclusive, including home and breakpoint changes.
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 (async () => {
     const client = await CDP({ port: Number(process.env.CDP_PORT || 9222) });

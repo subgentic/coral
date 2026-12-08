@@ -6,7 +6,7 @@
 // SILENT_SOCKET_MS and a new one is opened (with the reconnect's own backoff after it); a socket that sends its hello is left open; and
 // a socket for an agent that is no longer selected is never closed by a stale timer. Run against an isolated dev server.
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 (async () => {
     const client = await CDP({ port: Number(process.env.CDP_PORT || 9222) });

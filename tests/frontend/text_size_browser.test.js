@@ -3,7 +3,7 @@
 // (_coralAppZoom) the window zooms instead, and Cmd/Ctrl + - 0 are Coral's. Real server, a mock agent for the chat, a stand-in agent for the file and the question.
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 const { launchStandIn } = require('./helpers/stand_in_agent');
 const { SCAN } = require('./helpers/phone_scan');

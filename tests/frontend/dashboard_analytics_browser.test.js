@@ -1,5 +1,5 @@
 // Shipped dashboard initialization, isolated network fixtures; no telemetry egress.
-const assert=require('node:assert/strict');const CDP=require('chrome-remote-interface');
+const assert=require('node:assert/strict');const CDP=require('./helpers/cdp');
 const base=require('./test_base').BASE;
 (async()=>{
  const c=await CDP({port:Number(process.env.CDP_PORT||9222)});let script;

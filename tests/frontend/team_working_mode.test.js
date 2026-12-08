@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 const { removeBoards } = require('./helpers/board_cleanup');
 const BOARD = 'working-mode-browser-' + Date.now().toString(36); // a fresh board per run: reruns on one server do not collide

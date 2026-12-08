@@ -3,7 +3,7 @@
 // refresh and sends the revision it saw, a revision-one task completes as revision one, and a finished task has no Edit.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 
 const BASE = require('./test_base').BASE;
 

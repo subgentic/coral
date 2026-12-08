@@ -5,7 +5,7 @@
 // prevent that; this suite proves the page is visible and drawing after the keys suites really send.
 'use strict';
 
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 
 const results = [];

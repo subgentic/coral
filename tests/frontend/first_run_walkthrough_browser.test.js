@@ -18,7 +18,7 @@ const fs = require('node:fs');
 const net = require('node:net');
 const path = require('node:path');
 const { spawn } = require('./helpers/child_process.js');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 
 if (process.platform === 'win32') { console.log('first_run_walkthrough: skipped on Windows (sh stand-ins, /usr/bin PATH)'); process.exit(0); }
 const BIN = process.env.CORAL_TEST_BIN;

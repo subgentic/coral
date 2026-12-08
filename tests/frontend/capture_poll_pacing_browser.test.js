@@ -3,7 +3,7 @@
 // terminal socket open it now runs every 3 s; the moment the socket is down it is back to 500 ms.
 // The terminal socket and the poll endpoint are stubbed; real timers, real capture.js.
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 (async () => {
     const client = await CDP({ port: Number(process.env.CDP_PORT || 9222) });

@@ -7,7 +7,7 @@
 const { cliFixture, cliFixtureDir } = require('./helpers/cli_fixture');
 const FIXTURES = cliFixtureDir(), EXE1 = cliFixture(FIXTURES, 'claude'), EXE2 = cliFixture(FIXTURES, 'codex'); // programs that answer --version: a CLI path is checked on save (task #24752)
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 
 (async () => {

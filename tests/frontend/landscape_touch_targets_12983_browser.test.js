@@ -5,7 +5,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 if (process.platform === 'win32') { console.log('landscape_touch_targets_12983_browser: SKIPPED (a script CLI)'); process.exit(0); }
 

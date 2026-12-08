@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 // Team names unique to this run: a server reused across runs (a --stress shard) keeps each team's saved working
 // mode and presets, so fixed names would start from the last run's state instead of a new team's (#3118).

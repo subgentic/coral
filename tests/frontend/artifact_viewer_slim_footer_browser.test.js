@@ -2,7 +2,7 @@
 // openArtifactViewer), and with an HTML preview it was a small frame above a footer band about 100 px tall that held only Close. The frame is most of the dialog (at least 75% of its height) and the footer is a slim bar (no taller
 // than 56 px). At 1440x900 and a 390x844 phone. The bytes come from a stubbed fetch (as artifact_html_preview_fills does).
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 const HEX = 'c'.repeat(64);
 const DOC = '<!doctype html><html><body><h1>Goals post draft</h1>' + Array.from({ length: 60 }, (_, i) => `<p>Paragraph ${i + 1} of the draft.</p>`).join('') + '</body></html>';

@@ -6,7 +6,7 @@
 //
 // Expects CORAL_TEST_URL + CDP_PORT from the runner. Exit 0 / 1.
 'use strict';
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 const CDP_PORT = parseInt(process.env.CDP_PORT || '9222', 10);
 

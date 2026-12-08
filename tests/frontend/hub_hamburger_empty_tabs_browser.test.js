@@ -2,7 +2,7 @@
 // and the bottom bar's Inbox and Agents, then returned before drawing because no tab was left: the tap did nothing, aria-expanded stayed false, and Settings, Account, GitHub and Sign out were unreachable.
 // Served as the Hub serves it (mode cloud, /auth/session, /api/servers and the live list stubbed, as in hub_account_nav_browser). Chats, Automations, Skills, Analytics, Artifacts and Board are display:none, as in the live case.
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const { safePaused } = require('./helpers/paused');
 const BASE = require('./test_base').BASE;
 const HB = "[...document.querySelectorAll('button.phone-menu-btn[data-hamburger]')].find(b => b.getClientRects().length)"; // the hamburger a person sees: the phone bar draws after the page's first paint (a slow runner taps before it exists), and the bars that are not on screen hold their own hidden ones (#15709)

@@ -11,7 +11,7 @@
 //  - no inline handler is left in the sidebar.
 'use strict';
 
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 
 const results = [];

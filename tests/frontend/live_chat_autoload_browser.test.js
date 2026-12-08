@@ -6,7 +6,7 @@
 // offset counts back from the end, before=<absolute index> ends the page there,
 // and the response carries start (the page's first absolute index).
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 
 const BASE = require('./test_base').BASE;
 const { framesJs, waitStable, isNavigationError } = require('./helpers/wait');

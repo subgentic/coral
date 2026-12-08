@@ -6,7 +6,7 @@
 const assert = require('node:assert/strict');
 const { safePaused } = require('./helpers/paused');
 const fs = require('node:fs');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 
 const B = 'followups-4502';

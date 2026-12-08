@@ -6,7 +6,7 @@
 // The server is a tmux one; a fetch wrapper serves a pty backend status so the wake and backend parts of the dialog show.
 // The shard's own wake setting is put back at the end.
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 
 (async () => {

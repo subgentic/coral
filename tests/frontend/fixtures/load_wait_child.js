@@ -4,7 +4,7 @@
 //   exit    calls process.exit(0) with the wait still open: the exit check must make that non-zero
 //   raced   races the wait against 300 ms, closes its client and exits 0: a wait the suite was done with is not a failure
 'use strict';
-const CDP = require('chrome-remote-interface');
+const CDP = require('../helpers/cdp');
 
 (async () => {
     const mode = process.argv[2];

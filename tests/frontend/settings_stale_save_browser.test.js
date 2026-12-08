@@ -5,7 +5,7 @@
 //   - a path changed in the dialog still saves, and one cleared on purpose is cleared.
 // The shard's own settings are put back at the end: its CLI paths are the stand-ins the CDP runner set.
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 
 (async () => {

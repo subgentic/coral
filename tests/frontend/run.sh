@@ -168,6 +168,8 @@ export CORAL_TEST_TMUX_SOCKET="$CORAL_HOME/tmux.sock"
 export CORAL_TEST_LOG="$CORAL_HOME/server.log"
 unset CORAL_URL CORAL_PORT CORAL_HOST CORAL_DATA_DIR CORAL_DIR
 export CDP_PORT
+# The marker helpers/cdp.js checks: this script started its own Chrome and server, so the suites may drive them (task #25265).
+export CORAL_CDP_RUNNER=1
 cd "$HERE"
 
 # Install deps if needed.

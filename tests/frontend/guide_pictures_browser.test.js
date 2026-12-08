@@ -9,7 +9,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('./helpers/child_process'); // windowsHide on (child_process_hygiene)
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 const { removeBoards, removeTeams } = require('./helpers/board_cleanup');
 

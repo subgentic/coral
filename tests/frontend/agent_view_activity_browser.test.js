@@ -8,7 +8,7 @@
 // Network counts come from wrappers installed in the page before the app loads (fetch and WebSocket).
 'use strict';
 
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 const { launchStandIn } = require('./helpers/stand_in_agent');
 

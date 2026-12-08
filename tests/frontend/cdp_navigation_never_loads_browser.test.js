@@ -4,7 +4,7 @@
 const http = require('node:http');
 const path = require('node:path');
 const { spawn } = require('./helpers/child_process');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const heard = (p, ms) => Promise.race([p.then(() => true), sleep(ms).then(() => false)]);

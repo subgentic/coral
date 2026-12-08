@@ -3,7 +3,7 @@
 // Artifacts tab and the team-link flag share the read). The menu keyboard: the focus lands on the first item, Down/Up wrap, Home/End, Escape gives the focus back to the button. Served as the hub serves it (boot flag "cloud").
 const assert = require('node:assert/strict');
 const { safePaused } = require('./helpers/paused');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 
 (async () => {

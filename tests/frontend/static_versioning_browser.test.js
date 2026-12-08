@@ -5,7 +5,7 @@
 // none of them from the network. The service worker is bypassed so the HTTP cache
 // is what is measured.
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const UNVERSIONED_OK = new Set(['/static/sw.js', '/static/panel_host.html', '/static/view_host.html']);

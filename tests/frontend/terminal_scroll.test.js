@@ -13,7 +13,7 @@
 //
 // Exits 0 on success, 1 on any failing scenario, 2 on harness error.
 
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 
 const BASE = require('./test_base').BASE;
 const wait = require('./helpers/wait');

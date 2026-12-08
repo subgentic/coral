@@ -1,7 +1,7 @@
 // #6610: a chat message held behind the agent's question. The server answers the composer's frame "terminal_input_held": the send then waits as long as the server holds it (not the usual
 // 20 seconds), is delivered by its later ack, and is refused by a later failure; a held frame for another message changes nothing.
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 
 (async () => {

@@ -13,7 +13,7 @@
 //   CSS_DRIFT_UPDATE=1 CORAL_TEST_PORT=8488 CDP_PORT=9248 ONLY=css_drift_browser.test.js ./run.sh
 'use strict';
 
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const fs = require('node:fs');
 const path = require('node:path');
 const BASE = require('./test_base').BASE;

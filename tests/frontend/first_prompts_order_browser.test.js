@@ -2,7 +2,7 @@
 // One prompt at a time now, and on a fresh install Connect to Coral Hub comes first: the password dialog waits until the Connect screen is answered (Skip, Escape or connected), and the strip is not drawn while either is open.
 // At 1280 and 390 px. The cloud, auth-status and settings routes are stubbed in the page (the first launch is marked in the page's read of the settings and the answer is swallowed), so the server's rows are never touched.
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 const CDP_PORT = parseInt(process.env.CDP_PORT || '9222', 10);
 

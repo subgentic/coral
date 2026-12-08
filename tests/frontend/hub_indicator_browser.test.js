@@ -6,7 +6,7 @@
 // HUB_SHOTS=<dir> also saves a screenshot of each state, light and dark, for the operator.
 'use strict';
 
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const fs = require('node:fs');
 const path = require('node:path');
 const BASE = require('./test_base').BASE;
