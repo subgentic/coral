@@ -340,6 +340,85 @@ func TestIntakeARepoPlaybookStaysInsideItsRepoAndNamesItsFile(t *testing.T) {
 	assert.True(t, found, "the team's board says which playbook file took the ask and the rules that apply: %+v", msgs)
 }
 
+const intakeLevelsPlaybook = `name: levels
+intake: { source: levels-ask }
+team:
+  template: coding-team
+  agent_type: terminal
+  dir: %DIR%
+tasks:
+  level: warn
+  move:
+    review:   { reviewers: 1, level: require }
+    evidence:
+      - { kind: pull_request, level: require }
+      - commit
+`
+
+// #25110: a level a playbook sets for one rule (review.level, a per-evidence level) is kept with the ask, the team's board names each rule with its real level, and a move that misses a required rule is refused.
+func TestIntakeKeepsEveryRuleLevelAndRefusesWhatARequiredRuleMisses(t *testing.T) {
+	e := newIntakeEnv(t)
+	ctx := context.Background()
+	pbDir := filepath.Join(e.work, ".coral", "playbooks")
+	// A first team makes the work folder a repository the intake reads playbooks from.
+	code, first := e.post(t, `{"source":"linear","id":"A-1","title":"first","labels":["agent-ready"]}`, e.withKey)
+	require.Equal(t, http.StatusCreated, code, first)
+	require.NoError(t, os.MkdirAll(pbDir, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(pbDir, "levels.yaml"), []byte(strings.ReplaceAll(intakeLevelsPlaybook, "%DIR%", e.work)), 0o600))
+	code, out := e.post(t, `{"source":"levels-ask","id":"L-1","title":"levels"}`, e.withKey)
+	require.Equal(t, http.StatusCreated, code, out)
+	boardID := out["board_id"].(string)
+	goalID := int64(out["goal_id"].(float64))
+
+	in, err := e.srv.boardStore.GetIntake(ctx, out["intake_id"].(string))
+	require.NoError(t, err)
+	require.NotNil(t, in)
+	assert.JSONEq(t, `{"reviewers":1,"evidence":["pull_request","commit"],"level":"warn","reviewers_level":"require","evidence_levels":{"pull_request":"require"}}`, in.Rules)
+
+	msgs, err := e.srv.boardStore.ListMessages(ctx, boardID, 50, 0, 0)
+	require.NoError(t, err)
+	var note string
+	for _, m := range msgs {
+		if strings.Contains(m.Content, `playbook "levels"`) {
+			note = m.Content
+		}
+	}
+	require.NotEmpty(t, note, "the board says which playbook took the ask")
+	assert.Contains(t, note, "1 distinct approving reviewers (required")
+	assert.Contains(t, note, "evidence pull_request (required")
+	assert.Contains(t, note, "evidence commit (warn")
+	assert.NotContains(t, note, "warn only", "it no longer says nothing is refused")
+
+	// A task of the goal: a complete without a pull request link is refused for it; a missing commit alone only warns.
+	task, err := e.srv.boardStore.CreateTask(ctx, boardID, "Build it", "body", "high", "Operator", "Operator")
+	require.NoError(t, err)
+	require.NoError(t, e.srv.boardStore.SetTaskGoal(ctx, boardID, task.ID, &goalID))
+	noPR := "done, no link"
+	_, err = e.srv.boardStore.CompleteTask(ctx, boardID, task.ID, "Operator", &noPR)
+	var req *board.RuleRequiredError
+	require.ErrorAs(t, err, &req, "a complete that misses a required rule is refused")
+	joined := strings.Join(req.Missing, "; ")
+	assert.Contains(t, joined, board.RuleEvidencePR)
+	assert.NotContains(t, joined, board.RuleEvidenceCommit, "the commit rule is at warn: it does not refuse")
+	assert.Contains(t, joined, board.RuleReviewers, "review.level require is kept too")
+
+	// The Operator waives the reviewers rule; with a pull request link and no commit the task completes, and the missing commit is only a warning.
+	_, err = e.srv.boardStore.WaiveRule(ctx, boardID, task.ID, board.RuleReviewers, "one reader is enough here", "Operator")
+	require.NoError(t, err)
+	withPR := "merged https://github.com/acme/app/pull/17"
+	_, err = e.srv.boardStore.CompleteTask(ctx, boardID, task.ID, "Operator", &withPR)
+	require.NoError(t, err, "a missing commit at warn does not refuse")
+	warns, err := e.srv.boardStore.TaskRuleWarnings(ctx, boardID, task.ID)
+	require.NoError(t, err)
+	var open []string
+	for _, w := range warns {
+		if w.State == "open" {
+			open = append(open, w.Rule)
+		}
+	}
+	assert.Equal(t, []string{board.RuleEvidenceCommit}, open)
+}
+
 // Slice 1c (#24682): when the goal an ask started closes, the summary goes to Needs you, the signed callback to the callback_url (retried with backoff), and the team sleeps; each step once.
 func TestIntakeCloseOutSendsTheSummaryTheCallbackAndPutsTheTeamToSleep(t *testing.T) {
 	e := newIntakeEnv(t)
