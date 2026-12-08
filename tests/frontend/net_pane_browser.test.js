@@ -1,5 +1,5 @@
 // Settings > Coral Hub and remote access, the groups (#6579 part 2; Security's #6559, UI Accessibility's #6558, the Orchestrator's fold of #6629 LOW 4):
-//   the groups are sections with an h5 under the pane's h4 (#7282) (the headings list reads Use from other devices, Remote access, [Setup code], Coral Hub, Manage other computers), Coral Hub first on a phone;
+//   the groups are sections with an h5 under the pane's h4 (#7282) (the headings list reads Open Coral on your phone, Coral Hub, then in the Advanced fold Remote access, [Setup code], Manage other computers, #25097);
 //   Remote access turning on is an explicit act (it waits for Save and says what it then lets in); the setup code is there only while Remote access is on or a Coral Hub link is being made, is not on the screen
 //   until "Show setup code" (a button that says whether it is open), is spelled for a screen reader, is copied with "Copy setup code", and hides itself after a minute; "Manage other computers" says
 //   a hub controls those computers, and the switch says who can use that; an Operator opt-out is still said on the card when the computer is not linked. 1280 and 390 px; both themes for contrast. Routes are stood in at the page's fetch.
@@ -46,9 +46,11 @@ const { coralReady } = require('./helpers/wait');
             const remote = async () => {await ev(`(() => {document.getElementById('settings-remote-access-enabled').click();return true;})()`);const asked=await waitFor(`!!document.getElementById('settings-remote-access-enabled').checked || document.getElementById('confirm-modal-title')?.textContent === 'Turn on Remote access?'`,'the switch flips or asks first',8000).then(()=>true,()=>false);if(asked&&await ev(`document.getElementById('confirm-modal-title')?.textContent === 'Turn on Remote access?'`))await ev(`document.getElementById('confirm-modal-yes').click(); true`);const on=await ev(`document.getElementById('settings-remote-access-enabled').checked`);await waitFor(`document.getElementById('settings-remote-access-enabled').dataset.saving !== '1'`,'access row saved');return on;};
 
             // 1. the groups: headings, and the order (one order at every width)
-            assert.deepEqual(await headings(), ['Use from other devices', 'Remote access', 'Status', 'Coral Hub', 'Manage other computers'], at + 'the headings list, with nothing that could use a setup code yet');
-            const order = await ev(`(() => { const t = id => (document.getElementById(id).closest('.sv-row') || document.getElementById(id)).getBoundingClientRect().top; const A = 'settings-remote-access-enabled', M = 'settings-hub-mode-enabled'; return { hubFirst: t('net-group-hub') < t(A), accessFirst: t(A) < t('net-group-hub'), manageLast: t(M) > t('net-group-hub') && t(M) > t(A) }; })()`);
-            assert.equal(order.accessFirst, true, at + 'Remote access comes first at every width (#7040)');
+            assert.deepEqual(await headings(), ['Open Coral on your phone', 'Coral Hub'], at + 'the headings list: the phone group and Coral Hub, the rest in the closed Advanced fold (#25097)');
+            await ev(`document.getElementById('net-advanced').open = true; true`);
+            assert.deepEqual(await headings(), ['Open Coral on your phone', 'Coral Hub', 'Remote access', 'Manage other computers'], at + 'the headings list with Advanced open, with nothing that could use a setup code yet');
+            const order = await ev(`(() => { const t = id => (document.getElementById(id).closest('.sv-row') || document.getElementById(id)).getBoundingClientRect().top; const A = 'settings-remote-access-enabled', M = 'settings-hub-mode-enabled'; return { hubFirst: t('net-group-hub') < t(A), manageLast: t(M) > t('net-group-hub') && t(M) > t(A) }; })()`);
+            assert.equal(order.hubFirst, true, at + 'Coral Hub comes before the Advanced fold that holds Remote access (#25097)');
             assert.equal(order.manageLast, true, at + 'Manage other computers last');
             assert.equal(await ev(`document.getElementById('settings-remote-access-enabled').getAttribute('aria-labelledby')`), 'net-access-title', at + 'the switch is named by its heading');
             assert.equal(await ev(vis('#net-group-setup')), false, at + 'no Setup code group while Remote access is off and no link is being made');
@@ -56,12 +58,11 @@ const { coralReady } = require('./helpers/wait');
             // 1b. the rows (#7626): both switches are at the far end of their rows, Remote access says in one line what it does, the level question has its select at the right, the Hub command is a full-width box
             const rows = await ev(`(() => { const r = id => document.getElementById(id).getBoundingClientRect(); const box = b => ({ left: b.left, right: b.right, top: b.top, bottom: b.bottom }); const hint = document.getElementById('settings-remote-access-enabled').closest('.sv-row').querySelector('.sv-help-text') || document.createElement('i');
                 return { remoteRight: r('settings-remote-access-enabled').right, manageRight: r('settings-hub-mode-enabled').right, groupRight: document.getElementById('settings-remote-access-enabled').closest('.sv-row').getBoundingClientRect().right, manageGroupRight: document.getElementById('settings-hub-mode-enabled').closest('.sv-row').getBoundingClientRect().right,
-                    hint: hint.textContent.trim(), hintShown: hint.checkVisibility(), statusTitle: document.getElementById('net-status-title').textContent, aboutWords: document.getElementById('about-section').innerText, level: { select: box(r('settings-cloud-max-mode')), label: box(document.querySelector('.net-level-text label').getBoundingClientRect()) } }; })()`);
+                    hint: hint.textContent.trim(), hintShown: hint.checkVisibility(), aboutWords: document.getElementById('about-section').innerText, level: { select: box(r('settings-cloud-max-mode')), label: box(document.querySelector('.net-level-text label').getBoundingClientRect()) } }; })()`);
             assert.ok(rows.groupRight - rows.remoteRight < 24, at + `the Remote access switch is at the far end of its row (${rows.groupRight - rows.remoteRight} px from the edge)`);
             assert.ok(rows.manageGroupRight - rows.manageRight < 24, at + `the Manage switch is at the far end of its row too (${rows.manageGroupRight - rows.manageRight} px from the edge)`);
             assert.equal(rows.hintShown, true, at + 'Remote access has its hint line on the screen');
             assert.ok(rows.hint.split(/\s+/).length <= 20 && /\.$/.test(rows.hint), at + 'one short sentence: ' + rows.hint);
-            assert.equal(rows.statusTitle, 'Status');
             assert.ok(!/About/.test(rows.aboutWords), at + 'no About header');
             // ST10 moved computer health out of Settings; check the separate read-only dialog.
             await ev(`import(${S} + 'computer_status.js').then(m => m.showComputerStatus()).then(() => true)`);
@@ -89,7 +90,7 @@ const { coralReady } = require('./helpers/wait');
             assert.equal(await ev(`document.getElementById('net-remote-note').getAttribute('role')`), 'status');
             assert.equal(await ev(`document.getElementById('net-remote-note').hasAttribute('hidden')`), false, at + 'the live region is always in the page');
             await waitFor(`!document.getElementById('net-group-setup').hidden`, 'the Setup code group once Remote access is on', 8000);
-            assert.deepEqual(await headings(), ['Use from other devices', 'Remote access', 'Setup code', 'Status', 'Coral Hub', 'Manage other computers'], at + 'Setup code is a heading under Remote access');
+            assert.deepEqual(await headings(), ['Open Coral on your phone', 'Coral Hub', 'Remote access', 'Setup code', 'Manage other computers'], at + 'Setup code is a heading under Remote access');
             await ev(`document.getElementById('settings-remote-access-enabled').click(); true`);
             await waitFor(`document.getElementById('settings-remote-access-enabled').dataset.saving !== '1'`, 'Remote access off saved');
             assert.equal(await text('#net-remote-note'), '', at + 'the off choice is saved too');

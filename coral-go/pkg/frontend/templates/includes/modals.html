@@ -802,8 +802,19 @@
                         <div id="settings-network-live" hidden>
                             <div id="settings-remote-access-status" class="settings-hint sv-help" role="status">Loading effective access status&hellip;</div>
                             <div id="net-remote-note" class="settings-hint sv-help" role="status"></div>
+                <section class="net-group" id="net-group-phone" aria-labelledby="net-phone-title">
+                <!-- The first group (#25097): one plain way to use Coral from a phone. Not connected: what is needed and Connect; connected: the pairing QR (cloud_pair_browser.js mounts it in #net-phone-pair) -->
+                <div class="net-body">
+                    <p id="net-phone-line" class="settings-hint sv-help">Use Coral from your phone, anywhere. Connect this computer to Coral Hub first: the link is encrypted, and your phone signs in with the same account.</p>
+                    <button type="button" class="btn btn-small settings-editions-btn" data-editions="open">Connect to Coral Hub…</button>
+                    <div id="net-phone-pair"></div>
+                    <p id="net-phone-wifi" class="settings-hint sv-help">Same Wi-Fi as this computer? <button type="button" class="net-phone-wifi-link" data-on-click="m-show-mobile-connect-modal">Use on your phone without Coral Hub</button></p>
+                </div>
+                </section>
+                <section class="net-group" id="net-group-keys" aria-label="Keys for a self-hosted Hub"></section>
                 <section class="net-group" id="net-group-setup" aria-labelledby="net-setup-title" hidden>
                 <div class="net-body">
+                    <h5 class="sv-heading" id="net-setup-title">Setup code</h5>
                     <button type="button" class="btn btn-small" id="settings-setup-code-reveal" aria-expanded="false" aria-controls="settings-setup-code-box">Show setup code</button>
                     <div id="settings-setup-code-box" class="settings-cloud-usercode-row" hidden>
                         <div id="settings-setup-code" class="settings-mono-input settings-cloud-usercode" aria-hidden="true"></div><span class="sr-only" id="settings-setup-code-spoken"></span>
@@ -816,7 +827,6 @@
                 <!-- Status: the version (Coral has no paid licence, #3221) and this machine's health from the feed (#3446); a hub-served page has no machine of its own, so it hides the group (UI audit #5589, finding 19) -->
                 <div class="net-body">
                     <div id="peer-check-line" class="settings-hint sv-help" role="status" hidden></div>
-                    <button type="button" class="btn btn-small settings-editions-btn" data-editions="open">Connect to Coral Hub…</button>
                 </div>
                 </section>
                 <section class="net-group" id="net-group-hub" data-learn-after="#settings-cloud-status" aria-labelledby="net-hub-title">
