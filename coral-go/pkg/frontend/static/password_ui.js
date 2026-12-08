@@ -117,8 +117,8 @@ export function showSetPasswordModal({ required = false } = {}) {
     const head = el('div', 'modal-header'); const title = el('h3', '', 'Protect Coral with a password'); title.id = 'set-password-title'; head.append(title);
     const body = el('div', 'modal-body');
     // One wording for everyone (a new install and an upgrade alike): what the password is for and where to change it (#17695; the web sign-in page, auth_page.go, keeps its own words: a browser there cannot reach Settings). The server has no first-run marker, and nobody needs "nothing changed here" (#6010).
-    body.append(el('p', 'pw-lead', 'A password keeps others out of Coral in a web browser. You can change it in Settings, Security.'));
-    if (required) body.append(el('p', 'pw-lead pw-required', 'Coral needs a password before it opens.')); // no Cancel here, so the dialog says why (#16594)
+    body.append(el('p', 'pw-lead', 'Agents run commands on this computer, so a browser needs a password to open Coral. Change it in Settings, Security.')); // why it asks, not only what it does (the v2.1.31 walk: 'no reason given', #25086)
+    if (required) body.append(el('p', 'pw-lead pw-required', 'Set one to start.')); // no Cancel here, so the dialog says what to do (#16594, #25086)
     const form = el('form', 'pw-form'); form.autocomplete = 'on'; form.id = 'set-password-form';
     const pw = passwordField({ id: 'set-password-new', label: 'Password', autocomplete: 'new-password', name: 'new-password' });
     pw.input.setAttribute('aria-describedby', 'set-password-strength');
@@ -129,6 +129,7 @@ export function showSetPasswordModal({ required = false } = {}) {
     const failed = el('p', 'pw-note', 'If this keeps failing, see the password recovery documentation below.'); failed.id = 'set-password-failed'; failed.hidden = true;
     const help = el('a', 'pw-note tb-learn', 'Forgot password');
     help.href = '/static/password-reset.html'; help.target = '_blank'; help.rel = 'noopener';
+    help.hidden = required; // the first run has no password to forget: the link comes with the note below when a save fails, as the sign-in page hides it before one exists (#17169, #25086)
     body.append(form, failed, help);
     const foot = el('div', 'modal-actions modal-footer');
     const save = el('button', 'btn btn-primary', 'Set password'); save.type = 'submit'; save.setAttribute('form', 'set-password-form'); save.id = 'set-password-save';
@@ -190,7 +191,7 @@ export function showSetPasswordModal({ required = false } = {}) {
             return;
         }
         err.hidden = false; err.textContent = errorText(res, 'Could not set the password.');
-        save.disabled = false; save.textContent = 'Retry'; failed.hidden = false; // the server's words, a way to try again, and where to go if it keeps failing: no way out (#11892)
+        save.disabled = false; save.textContent = 'Retry'; failed.hidden = false; help.hidden = false; // the server's words, a way to try again, and where to go if it keeps failing: no way out (#11892)
     });
     pw.input.focus();
     return modal;
