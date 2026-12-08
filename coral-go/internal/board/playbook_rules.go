@@ -33,6 +33,85 @@ type PlaybookRules struct {
 	EvidenceLevel  string   `json:"evidence_level,omitempty"`
 	// EvidenceLevels: one evidence kind's own level (pull_request, commit), else EvidenceLevel.
 	EvidenceLevels map[string]string `json:"evidence_levels,omitempty"`
+	// Needs are the field checks of a workflow: step (#25146). The rule's name is the field (task.body, task.acceptance, task.worktree).
+	Needs []NeedRule `json:"needs,omitempty"`
+}
+
+// NeedRule is one field check: Field task.body (non_empty, "min_chars: N"), task.acceptance (present) or task.worktree (recorded); On is the event it guards, Level its own level ("" for the playbook's).
+type NeedRule struct {
+	Field string `json:"field"`
+	Check string `json:"check"`
+	On    string `json:"on"`
+	Level string `json:"level,omitempty"`
+}
+
+// The fields a need can name; each is also the name of its rule on a warning, a waiver and in task detail.
+const (
+	RuleTaskBody       = "task.body"
+	RuleTaskAcceptance = "task.acceptance"
+	RuleTaskWorktree   = "task.worktree"
+)
+
+// need is the NeedRule of a rule name, if there is one.
+func (r PlaybookRules) need(rule string) (NeedRule, bool) {
+	for _, n := range r.Needs {
+		if n.Field == rule {
+			return n, true
+		}
+	}
+	return NeedRule{}, false
+}
+
+// atCreate: the rule is a field check on task.create, which is checked when the task is made and not at a later move.
+func (r PlaybookRules) atCreate(rule string) bool {
+	n, ok := r.need(rule)
+	return ok && n.On == "task.create"
+}
+
+// needsOn: some field check of the rules is not off.
+func needsOn(r PlaybookRules) bool {
+	for _, n := range r.Needs {
+		if r.LevelOf(n.Field) != RuleLevelOff {
+			return true
+		}
+	}
+	return false
+}
+
+// TaskFacts are what the field checks read about a task besides its workflow: its body and whether a worktree was recorded for it.
+type TaskFacts struct {
+	Body     string
+	Worktree bool
+}
+
+var acceptanceRe = regexp.MustCompile(`(?mi)^\s{0,3}(?:#{1,6}\s*)?\**acceptance\b|^\s*[-*]\s*\[[ xX]\]`)
+
+// needFinding is "" when the task meets the check and the error words when it does not (design #25133 section 7).
+func needFinding(n NeedRule, f TaskFacts) string {
+	switch n.Field {
+	case RuleTaskBody:
+		body := strings.TrimSpace(f.Body)
+		if strings.HasPrefix(n.Check, "min_chars:") {
+			var want int
+			_, _ = fmt.Sscanf(n.Check, "min_chars: %d", &want)
+			if len([]rune(body)) < want {
+				return fmt.Sprintf("needs_failed: task.body must be min_chars: %d (it has %d)", want, len([]rune(body)))
+			}
+			return ""
+		}
+		if body == "" {
+			return "needs_failed: task.body must be non_empty"
+		}
+	case RuleTaskAcceptance:
+		if !acceptanceRe.MatchString(f.Body) {
+			return "needs_failed: task.acceptance must be present (an Acceptance heading or a checklist line in the body)"
+		}
+	case RuleTaskWorktree:
+		if !f.Worktree {
+			return "needs_failed: task.worktree must be recorded (coral-board worker launch NAME --task N --worktree)"
+		}
+	}
+	return ""
 }
 
 // Levels of a rule (#24790): warn records a miss, require refuses the move until it is met (or the Operator waives it for the task), off checks nothing.
@@ -45,6 +124,9 @@ const (
 // LevelOf is the level of one rule: its own (reviewers_level, evidence_level), else the playbook's, else warn.
 func (r PlaybookRules) LevelOf(rule string) string {
 	own := r.EvidenceLevel
+	if n, ok := r.need(rule); ok {
+		return firstNonEmptyLevel(n.Level, firstNonEmptyLevel(r.Level, RuleLevelWarn))
+	}
 	switch rule {
 	case RuleReviewers:
 		own = r.ReviewersLevel
@@ -113,8 +195,11 @@ var (
 )
 
 // ruleFindings is what is missing for each rule of rules on a task: the map has an entry per rule checked, "" when it is met.
-func ruleFindings(rules PlaybookRules, w TaskWorkflow, message string) map[string]string {
+func ruleFindings(rules PlaybookRules, w TaskWorkflow, message string, facts TaskFacts) map[string]string {
 	out := map[string]string{}
+	for _, n := range rules.Needs {
+		out[n.Field] = needFinding(n, facts)
+	}
 	if rules.Reviewers > 0 {
 		n := approvingReviewersOnHead(w)
 		if n >= rules.Reviewers {
@@ -246,7 +331,7 @@ func goalRulesOf(ctx context.Context, q sqlx.QueryerContext, board string, goalI
 	if err := json.Unmarshal([]byte(raw), &rules); err != nil {
 		return PlaybookRules{}, false
 	}
-	if (rules.Reviewers == 0 || rules.LevelOf(RuleReviewers) == RuleLevelOff) && !evidenceOn(rules) {
+	if (rules.Reviewers == 0 || rules.LevelOf(RuleReviewers) == RuleLevelOff) && !evidenceOn(rules) && !needsOn(rules) {
 		return PlaybookRules{}, false
 	}
 	return rules, true
@@ -268,8 +353,8 @@ func (s *Store) applyPlaybookRules(ctx context.Context, project string, taskID i
 	}
 	now := nowUTC()
 	waived := s.waivedRules(ctx, s.db, taskID)
-	for rule, missing := range ruleFindings(rules, w, message) {
-		if rules.LevelOf(rule) == RuleLevelOff || waived[rule] {
+	for rule, missing := range ruleFindings(rules, w, message, s.taskFacts(ctx, s.db, project, taskID)) {
+		if rules.LevelOf(rule) == RuleLevelOff || waived[rule] || (rules.atCreate(rule) && missing != "") { // a check on task.create is raised when the task is made; here it only closes once the body meets it
 			continue
 		}
 		var err error

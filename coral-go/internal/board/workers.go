@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/jmoiron/sqlx"
 )
 
 // The workers a team approves (mock v3 idea 2, #21467): setups the Operator saved once with the New agent steps and linked to a team, from which the Orchestrator launches a worker for a task
@@ -78,7 +80,45 @@ func (s *Store) ensureWorkersSchema(ctx context.Context) error {
 		launched_at TEXT NOT NULL,
 		PRIMARY KEY (board_id, session)
 	)`)
+	if err != nil {
+		return err
+	}
+	// The worktrees recorded for a task (worker launch --task N --worktree), for the workflow's task.worktree check (#25146).
+	_, err = s.db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS task_worktree_records (
+		board_id    TEXT NOT NULL,
+		task_id     INTEGER NOT NULL,
+		name        TEXT NOT NULL,
+		recorded_at TEXT NOT NULL,
+		PRIMARY KEY (board_id, task_id)
+	)`)
 	return err
+}
+
+// RecordTaskWorktree notes that a worktree was made for the task (the worker's own, task-N), for the task.worktree check.
+func (s *Store) RecordTaskWorktree(ctx context.Context, boardID string, taskID int64, name string) error {
+	_, err := s.db.ExecContext(ctx, `INSERT OR REPLACE INTO task_worktree_records (board_id, task_id, name, recorded_at) VALUES (?, ?, ?, ?)`,
+		boardID, taskID, name, time.Now().UTC().Format(time.RFC3339))
+	return err
+}
+
+// TaskWorktreeRecorded says whether a worktree was made for the task by worker launch --worktree.
+func (s *Store) TaskWorktreeRecorded(ctx context.Context, boardID string, taskID int64) bool {
+	return s.taskFacts(ctx, s.reader(), boardID, taskID).Worktree
+}
+
+// taskFacts reads what the field checks need about a task: its body and whether a worktree is recorded. A read that fails reads as empty: the check then says what is missing, and the move is refused only at
+// level require, with the message that names the field.
+func (s *Store) taskFacts(ctx context.Context, q sqlx.QueryerContext, project string, taskID int64) TaskFacts {
+	var f TaskFacts
+	var body sql.NullString
+	if err := sqlx.GetContext(ctx, q, &body, `SELECT body FROM board_tasks WHERE id = ? AND board_id = ?`, taskID, project); err == nil {
+		f.Body = body.String
+	}
+	var n int
+	if err := sqlx.GetContext(ctx, q, &n, `SELECT COUNT(*) FROM task_worktree_records WHERE board_id = ? AND task_id = ?`, project, taskID); err == nil {
+		f.Worktree = n > 0
+	}
+	return f
 }
 
 // WorkerKey is the form a worker's name is compared in.

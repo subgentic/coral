@@ -120,7 +120,7 @@ try:
 
     acked = []
 
-    def workflow(name, playbook_yaml, ask, kinds, tasks_expected, refusals, open_warnings, agents=7, roles=()):
+    def workflow(name, playbook_yaml, ask, kinds, tasks_expected, refusals, open_warnings, agents=7, roles=(), bodycheck=False):
         """One ask from POST /api/intake to its close-out. Each step names itself on failure."""
         global received
         received.clear()
@@ -129,7 +129,7 @@ try:
             old.unlink()
         for p in scripts_src.glob("*.sh"):
             shutil.copy(p, sd / p.name)
-        (sd / "env.sh").write_text(f"ASK_TITLE='{ask['title']}'\nHEAD_SHA='{head_sha}'\nKINDS='{' '.join(kinds)}'\nROLES='{'|'.join(roles)}'\n")
+        (sd / "env.sh").write_text(f"ASK_TITLE='{ask['title']}'\nHEAD_SHA='{head_sha}'\nKINDS='{' '.join(kinds)}'\nROLES='{'|'.join(roles)}'\nBODYCHECK='{'1' if bodycheck else ''}'\n")
         (pbdir / f"{name}.yaml").write_text(playbook_yaml)
         if not acked:
             # A fresh install asks the Operator to read the first-launch notice before any team starts, an ask included (409 launch_disclosure_required): the test is the Operator here.
@@ -160,6 +160,9 @@ try:
 
         steps_log = (sd / "steps.log").read_text() if (sd / "steps.log").exists() else ""
         step(f"[{name}] the Orchestrator got the team-leading prompt, not the interactive one (#25132)", "Orchestrator\tgot the team-leading prompt" in steps_log, steps_log[-400:])
+        if bodycheck:
+            steps_log = (sd / "steps.log").read_text() if (sd / "steps.log").exists() else ""
+            step(f"[{name}] a task with no body was refused: needs_failed task.body", "Orchestrator\tempty-body task refused: needs_failed" in steps_log, steps_log[-400:])
         if roles:
             listed = api("GET", f"/api/board/{board}/workers")
             names = sorted(w.get("name", "") for w in (listed.get("workers", listed) if isinstance(listed, dict) else listed))
@@ -200,12 +203,12 @@ team:
 workflow:
   level: warn
   steps:
-    - {{ on: task.create, needs: {{ task.goal: set }} }}
+    - {{ on: task.create, level: require, needs: {{ task.goal: set, task.body: non_empty }} }}
     - {{ name: change, on: task.submit_review, level: require, needs: {{ task.evidence.pull_request: link }} }}
     - {{ name: commit, on: task.submit_review, needs: {{ task.evidence.commit: sha }} }}
     - {{ name: review, on: task.complete, level: require, task.approvals: {{ count: 1 }} }}
 """, {"source": "jira", "id": "ENG-42", "title": "Add a CSV export", "text": "A button that downloads the list as CSV", "labels": ["agent-ready"]},
-             ["happy", "negative"], 2, "pull_request", ["evidence:commit"])
+             ["happy", "negative"], 2, "pull_request", ["evidence:commit"], bodycheck=True)
 
     # Workflow 2: a docs request. Every rule is at warn and no evidence is asked: a task with no pull request and no commit goes through clean.
     workflow("docs-request", f"""name: docs-request
