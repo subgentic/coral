@@ -46,12 +46,21 @@ const BASE = require('./test_base').BASE;
             if (mobile) assert.ok(r.h <= 72 && r.xw >= 44 && r.xh >= 44, `${w}: at 390 px the offer is one short row (not a quarter of the screen) with a 44 px x (#15164): ${JSON.stringify(r)}`);
             if (process.env.CORAL_SCREENSHOT_DIR) { require('node:fs').mkdirSync(process.env.CORAL_SCREENSHOT_DIR, { recursive: true }); require('node:fs').writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/alerts-offer-${w}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); }
             await shot(w+'-shown');
-            const layout = () => ev(`document.querySelector('.layout').getBoundingClientRect().toJSON()`);
-            if(JSON.stringify(await layout())!==JSON.stringify(await ev('window.__offerLayoutBefore')))failures.push(`${w}: showing offer moves/resizes layout`);
+            const layout = () => ev(`(()=>{const r=document.querySelector('.layout').getBoundingClientRect();return {x:r.x,y:r.y,width:r.width};})()`);
+            if(JSON.stringify(await layout())!==JSON.stringify(await ev('(()=>{const {x,y,width}=window.__offerLayoutBefore;return {x,y,width};})()')))failures.push(`${w}: showing offer moves/resizes layout`);
             const navClear = await ev(`(()=>{const b=document.getElementById('alerts-offer-banner').getBoundingClientRect(),n=document.getElementById('phone-nav'),r=n?.getBoundingClientRect();return !r||!r.height||getComputedStyle(n).display==='none'||b.bottom<=r.top+1;})()`);
             assert.ok(navClear, `${w}: the offer clears the phone navigation`);
+            for (const tab of ['agents','automations','docs','skills']) {
+                await ev(`window.switchNavTab('${tab}');true`);
+                await settle(500);
+                const covered = await ev(`(()=>{const offer=document.getElementById('alerts-offer-banner'),box=offer.getBoundingClientRect();return [...document.querySelectorAll('button,input,select,textarea,a[href],[role=button]')].filter(e=>e.getClientRects().length&&!offer.contains(e)).filter(e=>{const r=e.getBoundingClientRect();let top=r.top,bottom=r.bottom,left=r.left,right=r.right;for(let p=e.parentElement;p&&p!==document.body;p=p.parentElement){const c=getComputedStyle(p),b=p.getBoundingClientRect();if(/auto|scroll|hidden|clip/.test(c.overflowY)){top=Math.max(top,b.top);bottom=Math.min(bottom,b.bottom);}if(/auto|scroll|hidden|clip/.test(c.overflowX)){left=Math.max(left,b.left);right=Math.min(right,b.right);}}return right>left&&bottom>top&&left<box.right&&box.left<right&&top<box.bottom&&box.top<bottom;}).map(e=>e.id||e.className||e.tagName);})()`);
+                if(covered.length)failures.push(`${w} ${tab}: covered controls ${JSON.stringify(covered)}`);
+                await shot(w+'-'+tab+'-shown');
+            }
+            await ev(`window.switchNavTab('hub-inbox');true`);
+            await settle(500);
             await ev(`document.querySelector('#alerts-offer-banner [aria-label="Not now"]').click();true`);
-            if(JSON.stringify(await layout())!==JSON.stringify(await ev('window.__offerLayoutBefore')))failures.push(`${w}: dismissing offer moves/resizes layout`);
+            if(JSON.stringify(await layout())!==JSON.stringify(await ev('(()=>{const {x,y,width}=window.__offerLayoutBefore;return {x,y,width};})()')))failures.push(`${w}: dismissing offer moves/resizes layout`);
             await shot(w+'-dismissed');
             console.log(`ok ${w}`);
         }

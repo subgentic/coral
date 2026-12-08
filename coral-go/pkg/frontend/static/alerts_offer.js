@@ -53,10 +53,11 @@ function showWhenStill(spentKey) {
     }, 100); // pollEvery: it waits while the tab is hidden, so the strip is never drawn unseen
 }
 
+let closeOffer = () => {};
 const OFFER = 'Get an alert when an agent needs you or finishes a reply while you are in another tab?';
 const OFFER_SHORT = 'Get an alert when an agent needs you?'; // a phone's one line (#15164, walk 6 M9)
 
-/** The offer as a strip in the page's flow, after the sign-in banner and before the views: it takes its own height, so nothing under it is covered. Gone for good on either button. */
+/** A fixed strip above the bottom navigation; either button dismisses it; the layout reserves its measured height. */
 async function showOfferBanner(spentKey) {
     // The usage question came up while this offer waited for a still pointer (task #25263): one strip at a time, the one showing keeps the place, and this offer is
     // given back (its key un-spent) so a later agent start offers it again. Checked again after the sheet loads: the question can arrive during that wait too.
@@ -64,6 +65,7 @@ async function showOfferBanner(spentKey) {
     if (usageUp()) return;
     await loadStyles('alerts_offer.css'); // drawn only once its rules apply: a strip drawn before them showed about 61 px tall and then shrank to 45, moving the page twice (task #23993); a sheet that never answers gives up after 3 s
     if (usageUp()) return;
+    closeOffer();
     document.getElementById('alerts-offer-banner')?.remove();
     const banner = document.createElement('div');
     banner.id = 'alerts-offer-banner'; banner.className = 'notice notice-info notice-bar alerts-offer-banner'; banner.setAttribute('role', 'status');
@@ -71,13 +73,20 @@ async function showOfferBanner(spentKey) {
     const on = document.createElement('button'); on.type = 'button'; on.className = 'btn btn-quiet btn-small'; on.textContent = 'Turn on alerts';
     const off = document.createElement('button'); off.type = 'button'; off.className = 'btn btn-quiet btn-icon btn-small'; off.setAttribute('aria-label', 'Not now'); off.title = 'Not now'; off.textContent = '\u00d7';
     // not 'Close': Settings and other dialogs have a Close of their own, and a page with two controls of one name is read as one (#15547)
-    off.addEventListener('click', () => banner.remove());
+    off.addEventListener('click', () => closeOffer());
     on.addEventListener('click', async () => {
-        banner.remove();
+        closeOffer();
         const granted = await enableDesktopNotify();
         showToast(granted ? 'Alerts are on. Change them in Settings > Notifications.' : 'Alerts stay off: your browser did not allow them. You can try again in Settings > Notifications.');
     });
     banner.append(text, on, off);
+    // Reserve the strip's actual height, including wrapped text. The page's top
+    // stays put, while bottom controls and floating actions remain reachable.
+    const root = document.documentElement;
+    const fit = () => root.style.setProperty('--alerts-offer-height', `${banner.getBoundingClientRect().height}px`);
+    const observer = new ResizeObserver(fit);
+    closeOffer = () => { observer.disconnect(); banner.remove(); root.style.removeProperty('--alerts-offer-height'); };
     document.body.append(banner);
+    fit(); observer.observe(banner);
     announceNotice(OFFER); // a strip drawn with its words is not reliably read out: the notices' own live region says the sentence once
 }
