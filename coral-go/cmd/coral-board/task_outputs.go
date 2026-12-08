@@ -1,10 +1,10 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"net/url"
 	"os"
-	"os/exec"
 	"regexp"
 	"runtime"
 	"sort"
@@ -12,6 +12,7 @@ import (
 
 	"github.com/subgentic/coral/internal/artifactjson"
 	"github.com/subgentic/coral/internal/clitext"
+	"github.com/subgentic/coral/internal/gitutil"
 	"github.com/subgentic/coral/internal/hooks"
 )
 
@@ -49,9 +50,9 @@ func parseOutputSpec(spec string) (name, kind, value string, err error) {
 	return name, kind, value, nil
 }
 
-// gitOut runs git in the current folder; a test replaces it.
+// gitOut runs git in the current folder, through gitutil.Command so a repository's config runs nothing; a test replaces it.
 var gitOut = func(args ...string) (string, error) {
-	out, err := exec.Command("git", args...).Output()
+	out, err := gitutil.Command(context.Background(), "", args...).Output()
 	return strings.TrimSpace(string(out)), err
 }
 
