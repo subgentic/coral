@@ -679,6 +679,12 @@
       "type": "index"
     },
     {
+      "name": "sqlite_autoindex_task_release_lost_1",
+      "sql": null,
+      "tbl_name": "task_release_lost",
+      "type": "index"
+    },
+    {
       "name": "sqlite_autoindex_task_shipped_1",
       "sql": null,
       "tbl_name": "task_shipped",
@@ -1240,6 +1246,12 @@
       "name": "task_ready_notifications",
       "sql": "CREATE TABLE task_ready_notifications (\n\t task_id INTEGER PRIMARY KEY REFERENCES board_tasks(id))",
       "tbl_name": "task_ready_notifications",
+      "type": "table"
+    },
+    {
+      "name": "task_release_lost",
+      "sql": "CREATE TABLE task_release_lost (board_id TEXT NOT NULL, task_id INTEGER NOT NULL, release TEXT NOT NULL, found_at TEXT NOT NULL, PRIMARY KEY (board_id, task_id))",
+      "tbl_name": "task_release_lost",
       "type": "table"
     },
     {
@@ -11643,6 +11655,81 @@
         }
       ],
       "indexes": []
+    },
+    "task_release_lost": {
+      "columns": [
+        {
+          "cid": 0,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "board_id",
+          "notnull": 1,
+          "pk": 1,
+          "type": "TEXT"
+        },
+        {
+          "cid": 1,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "task_id",
+          "notnull": 1,
+          "pk": 2,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 2,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "release",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 3,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "found_at",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        }
+      ],
+      "indexes": [
+        {
+          "columns": [
+            {
+              "cid": 0,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "board_id",
+              "seqno": 0
+            },
+            {
+              "cid": 1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "task_id",
+              "seqno": 1
+            },
+            {
+              "cid": -1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 0,
+              "name": null,
+              "seqno": 2
+            }
+          ],
+          "name": "sqlite_autoindex_task_release_lost_1",
+          "origin": "pk",
+          "partial": 0,
+          "seq": 0,
+          "unique": 1
+        }
+      ]
     },
     "task_shipped": {
       "columns": [

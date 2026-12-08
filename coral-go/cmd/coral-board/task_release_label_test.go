@@ -10,12 +10,15 @@ import (
 // #25154: how a task says its release.
 
 func TestAReleaseLabelSaysPlannedShippedOrBoth(t *testing.T) {
-	assert.Equal(t, "", releaseWords("", ""))
-	assert.Equal(t, "planned v2.1.33", releaseWords("v2.1.33", ""))
-	assert.Equal(t, "shipped in v2.1.33", releaseWords("", "v2.1.33"))
-	assert.Equal(t, "shipped in v2.1.33", releaseWords("v2.1.33", "v2.1.33"), "planned and shipped alike is just shipped")
-	assert.Equal(t, "planned v2.1.33, shipped v2.1.34", releaseWords("v2.1.33", "v2.1.34"), "a later release than planned shows both")
-	assert.Equal(t, "planned v2.1.33", releaseWords("v2.1.33\x1b[31m", ""), "terminal controls in server text are cleaned")
+	assert.Equal(t, "", releaseWords("", "", ""))
+	assert.Equal(t, "planned v2.1.33", releaseWords("v2.1.33", "", ""))
+	assert.Equal(t, "shipped in v2.1.33", releaseWords("", "v2.1.33", ""))
+	assert.Equal(t, "shipped in v2.1.33", releaseWords("v2.1.33", "v2.1.33", ""), "planned and shipped alike is just shipped")
+	assert.Equal(t, "planned v2.1.33, shipped v2.1.34", releaseWords("v2.1.33", "v2.1.34", ""), "a later release than planned shows both")
+	assert.Equal(t, "planned v2.1.33", releaseWords("v2.1.33\x1b[31m", "", ""), "terminal controls in server text are cleaned")
+	assert.Equal(t, "not found in a release", releaseWords("", "", "not_found"))
+	assert.Equal(t, "planned v2.1.33, not found in a release", releaseWords("v2.1.33", "", "not_found"))
+	assert.Equal(t, "shipped in v2.1.34", releaseWords("", "v2.1.34", "not_found"), "shipped wins over a stale mark")
 }
 
 func TestTaskShowPrintsTheReleaseLine(t *testing.T) {

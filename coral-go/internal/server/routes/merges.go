@@ -65,6 +65,12 @@ type mergesLanded struct {
 	AsSHA string `json:"as_sha,omitempty"` // yes: the commit of the branch that holds the change (the approved head itself, or the commit a rebase or cherry-pick made of it; absent when it was not found)
 }
 
+// lostKey is one task of one board in the not-found set; id 0 marks a board whose set was read.
+type lostKey struct {
+	board string
+	id    int64
+}
+
 type mergesRelease struct {
 	State   string `json:"state"` // released, planned, next, none or unknown
 	Version string `json:"version,omitempty"`
@@ -106,6 +112,8 @@ type mergesRow struct {
 	Checking     bool                 `json:"checking,omitempty"` // git is still reading this row in the background (#24937): shown as "Checking…", placed on the next refresh
 	Landed       mergesLanded         `json:"landed"`
 	Release      mergesRelease        `json:"release"`
+	NotFoundIn   string               `json:"not_found_in,omitempty"` // the newest release tag searched for the change that does not hold it (#25193); with ReleaseNote "not found in a release"
+	ReleaseNote  string               `json:"release_note,omitempty"`
 	RequestedBy  mergesRequester      `json:"requested_by"`
 	Place        *int                 `json:"place"`                 // 1-based place in the queue; null for a task sent back
 	Batch        *mergesBatchRef      `json:"batch"`                 // the batch it is in, with its tested head and run; null when in none
@@ -213,10 +221,27 @@ func (h *MergesHandler) Merges(w http.ResponseWriter, r *http.Request) {
 	// Only what was approved after the newest release tag is shown (the Operator, #24759): older approvals are history, so no git search runs for them and a page of them cannot time out. A row the Operator
 	// or the landing agent has acted on (a batch, a place, a send-back) stays whatever its age.
 	hidden := 0
+	notFound := map[lostKey]string{}
+	for _, m := range approved {
+		if _, ok := notFound[lostKey{m.Board, 0}]; ok {
+			continue
+		}
+		notFound[lostKey{m.Board, 0}] = ""
+		if l, err := h.bs.NotFoundTasks(ctx0, m.Board); err == nil {
+			for id, rel := range l {
+				notFound[lostKey{m.Board, id}] = rel
+			}
+		}
+	}
 	if !sinceTime.IsZero() {
 		touched := map[int64]bool{}
 		for _, e := range entries {
 			touched[e.TaskID] = true
+		}
+		for id, rel := range notFound { // an approval no release held stays in view until it ships or is sent back (#25193)
+			if rel != "" {
+				touched[id.id] = true
+			}
 		}
 		kept := approved[:0:0]
 		for _, m := range approved {
@@ -258,6 +283,9 @@ func (h *MergesHandler) Merges(w http.ResponseWriter, r *http.Request) {
 		}
 		h.classify(ctx, &row, repo, root, ref, next)
 		planRelease(&row)
+		if rel := notFound[lostKey{m.Board, m.TaskID}]; rel != "" && row.Release.State != "released" {
+			row.NotFoundIn, row.ReleaseNote = rel, "not found in a release"
+		}
 		h.placeStage(ctx, &row, stages, q, repo, root, ref, checks)
 		rows = append(rows, row)
 	}

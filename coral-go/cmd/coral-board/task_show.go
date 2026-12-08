@@ -41,6 +41,7 @@ type taskShow struct {
 	// TargetRelease and ShippedIn: the release it is planned for and the first release tag that holds it (#25154).
 	TargetRelease string `json:"target_release,omitempty"`
 	ShippedIn     string `json:"shipped_in,omitempty"`
+	ReleaseState  string `json:"release_state,omitempty"`
 	// FollowUpOf is the task this one was made from (task add --follow-up), and FollowUps the tasks made from it (#7791).
 	FollowUpOf int64              `json:"follow_up_of,omitempty"`
 	FollowUps  []taskShowFollowUp `json:"follow_ups,omitempty"`
@@ -102,6 +103,7 @@ func parseTaskShow(data []byte) (taskShow, error) {
 		CompletionMessage *string `json:"completion_message"`
 		TargetRelease     string  `json:"target_release"`
 		ShippedIn         string  `json:"shipped_in"`
+		ReleaseState      string  `json:"release_state"`
 		FollowUps         []struct {
 			ID         int64   `json:"id"`
 			Title      string  `json:"title"`
@@ -140,7 +142,7 @@ func parseTaskShow(data []byte) (taskShow, error) {
 		AssignedTo: clitext.CleanName(val(raw.AssignedTo)), CreatedBy: clitext.CleanName(raw.CreatedBy), CompletedBy: clitext.CleanName(val(raw.CompletedBy)),
 		Body: val(raw.Body), Outcome: clitext.CleanName(raw.Workflow.Outcome), Message: val(raw.CompletionMessage), Artifacts: []taskShowArtifact{}}
 	t.FollowUpOf = raw.Workflow.ParentTaskID
-	t.TargetRelease, t.ShippedIn = clitext.CleanName(raw.TargetRelease), clitext.CleanName(raw.ShippedIn)
+	t.TargetRelease, t.ShippedIn, t.ReleaseState = clitext.CleanName(raw.TargetRelease), clitext.CleanName(raw.ShippedIn), clitext.CleanName(raw.ReleaseState)
 	if w := raw.Workflow.WaitingOn; w != nil {
 		target := w.Member
 		if target == "" {
@@ -178,7 +180,7 @@ func printTaskShow(w io.Writer, t taskShow) {
 	if len(who) > 0 {
 		fmt.Fprintln(w, strings.Join(who, "  "))
 	}
-	if words := releaseWords(t.TargetRelease, t.ShippedIn); words != "" {
+	if words := releaseWords(t.TargetRelease, t.ShippedIn, t.ReleaseState); words != "" {
 		fmt.Fprintln(w, "Release: "+words)
 	}
 	if t.WaitingOn != "" {

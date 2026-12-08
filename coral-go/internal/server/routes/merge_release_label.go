@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"sort"
 	"strconv"
+	"time"
 
 	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/landedcommits"
@@ -19,7 +20,7 @@ import (
 // A task planned for one release and shipped in another keeps both, so the views show "planned v2.1.33, shipped v2.1.34".
 
 // labelReleases is the third stage of a reconciler pass for one queue. approved is what the teams have approved; branches maps a release to its branch.
-func (h *MergesHandler) labelReleases(ctx context.Context, q *board.MergeQueue, rc recordCtx, root string, approved []board.ApprovedMerge, branches map[string]string) {
+func (h *MergesHandler) labelReleases(ctx context.Context, q *board.MergeQueue, rc recordCtx, root string, approved []board.ApprovedMerge, branches map[string]string, nt newestTags) {
 	batches, err := h.bs.MergeBatchesOf(ctx, q.ID)
 	if err != nil {
 		return
@@ -77,6 +78,14 @@ func (h *MergesHandler) labelReleases(ctx context.Context, q *board.MergeQueue, 
 			h.findShipped(ctx, q, root, m, batches, entries)
 			shipped = h.bs.ShippedOf(ctx, m.Board, m.TaskID)
 		}
+		if shipped == "" {
+			if sentBack[m.TaskID] {
+				_ = h.bs.ClearNotFound(ctx, m.Board, m.TaskID)
+			} else {
+				h.searchNewestTag(ctx, q, rc, root, m, nt)
+				shipped = h.bs.ShippedOf(ctx, m.Board, m.TaskID)
+			}
+		}
 		// a hand plan is the pick: an approved task planned for a release with an open batch joins it
 		if shipped == "" && plan.Release != "" && plan.Release != board.NextRelease && m.Head != "" && !inBatch[m.TaskID] && !sentBack[m.TaskID] {
 			if open := openOf(plan.Release); open != nil {
@@ -129,5 +138,71 @@ func (h *MergesHandler) findShipped(ctx context.Context, q *board.MergeQueue, ro
 	sort.Slice(tags, func(i, j int) bool { return versionLess(tags[i], tags[j]) })
 	if err := h.bs.RecordShipped(ctx, m.Board, m.TaskID, tags[0]); err != nil {
 		slog.Warn("[merges] a task's release was not recorded", "task", m.TaskID, "error", err)
+	}
+}
+
+// newestTags is the newest release tag, when it was made, and when the one before it was: what a task approved before it is searched for in (#25193).
+type newestTags struct {
+	latest string
+	at     time.Time
+	prevAt time.Time
+}
+
+func (h *MergesHandler) newestTags(ctx context.Context, root string) newestTags {
+	tags, err := landedcommits.ReleaseTags(ctx, root)
+	if err != nil || len(tags) == 0 {
+		return newestTags{}
+	}
+	nt := newestTags{latest: tags[0]}
+	if t, err := landedcommits.ReleaseTime(ctx, root, tags[0]); err == nil {
+		nt.at = t
+	} else {
+		return newestTags{}
+	}
+	if len(tags) > 1 {
+		if t, err := landedcommits.ReleaseTime(ctx, root, tags[1]); err == nil {
+			nt.prevAt = t
+		}
+	}
+	return nt
+}
+
+// searchNewestTag looks for an approved task's change in the newest release tag when the task was approved before it and no release has been recorded for it: the same matcher the Merges view uses (ancestor, same patch, the
+// commits the landing agent recorded, the trailer). Found: shipped_in is recorded. Not found by any: the task is marked "not found in a release", and stays a candidate for the next open batch. A task is searched once per tag;
+// only a task approved since the tag before the newest one is searched for the first time (older approvals are history, so a long backlog costs no git search).
+func (h *MergesHandler) searchNewestTag(ctx context.Context, q *board.MergeQueue, rc recordCtx, root string, m board.ApprovedMerge, nt newestTags) {
+	if nt.latest == "" || m.Head == "" {
+		return
+	}
+	at, err := time.Parse(time.RFC3339, m.ApprovedAt)
+	if err != nil || !at.Before(nt.at) {
+		return // approved after the newest tag: the next tag is its first chance
+	}
+	lost, err := h.bs.NotFoundTasks(ctx, m.Board)
+	if err != nil {
+		return
+	}
+	had := lost[m.TaskID]
+	if had == nt.latest || (had == "" && !nt.prevAt.IsZero() && at.Before(nt.prevAt)) {
+		return
+	}
+	ref, _, ok := landedcommits.TagRef(ctx, root, nt.latest)
+	if !ok {
+		return
+	}
+	row := &mergesRow{TaskID: m.TaskID, Board: m.Board, ApprovedHead: m.Head, taskCommits: m.TaskCommits}
+	switch state, _, _ := h.matchOnRef(ctx, row, q, root, nt.latest, ref, nil); state {
+	case landedcommits.Yes:
+		if err := h.bs.RecordShipped(ctx, m.Board, m.TaskID, nt.latest); err != nil {
+			slog.Warn("[merges] a task's release was not recorded", "task", m.TaskID, "error", err)
+		}
+	case landedcommits.No:
+		if err := h.bs.SetNotFound(ctx, m.Board, m.TaskID, nt.latest); err != nil {
+			slog.Warn("[merges] a task was not marked as not found in a release", "task", m.TaskID, "error", err)
+			return
+		}
+		if had == "" {
+			h.announceRecordCtx(ctx, rc, "task #"+strconv.FormatInt(m.TaskID, 10)+" is not found in a release: "+nt.latest+" does not hold it (it waits for the next release batch)")
+		}
 	}
 }

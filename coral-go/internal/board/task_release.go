@@ -19,6 +19,8 @@ func (s *Store) initTaskReleases(ctx context.Context) error {
 		// what git said: the first release tag that holds the task's change. A tag never moves, so the answer is kept for good.
 		`CREATE TABLE IF NOT EXISTS task_shipped (board_id TEXT NOT NULL, task_id INTEGER NOT NULL, release TEXT NOT NULL, found_at TEXT NOT NULL, PRIMARY KEY (board_id, task_id))`,
 		`CREATE INDEX IF NOT EXISTS idx_task_shipped_release ON task_shipped (release)`,
+		// a task approved before a release tag that none of the matchers found in that tag (#25193): release is the newest tag that was searched. Recording a release for the task clears it.
+		`CREATE TABLE IF NOT EXISTS task_release_lost (board_id TEXT NOT NULL, task_id INTEGER NOT NULL, release TEXT NOT NULL, found_at TEXT NOT NULL, PRIMARY KEY (board_id, task_id))`,
 	} {
 		if _, err := s.db.ExecContext(ctx, q); err != nil {
 			return err
@@ -71,8 +73,50 @@ func (s *Store) RecordShipped(ctx context.Context, project string, taskID int64,
 	if !releaseRE.MatchString(release) {
 		return fmt.Errorf("not a release tag")
 	}
-	_, err := s.db.ExecContext(ctx, `INSERT OR IGNORE INTO task_shipped (board_id, task_id, release, found_at) VALUES (?, ?, ?, ?)`, project, taskID, release, nowUTC())
+	if _, err := s.db.ExecContext(ctx, `INSERT OR IGNORE INTO task_shipped (board_id, task_id, release, found_at) VALUES (?, ?, ?, ?)`, project, taskID, release, nowUTC()); err != nil {
+		return err
+	}
+	_, err := s.db.ExecContext(ctx, `DELETE FROM task_release_lost WHERE board_id = ? AND task_id = ?`, project, taskID)
 	return err
+}
+
+// ReleaseNotFound is the ReleaseState of an approved task that no release tag holds, as far as every matcher (ancestor, same patch, the commits recorded for it, the trailer) could tell.
+const ReleaseNotFound = "not_found"
+
+// SetNotFound records that the newest release tag, release, was searched for the task's change and does not hold it. A task that has a shipped release is never marked.
+func (s *Store) SetNotFound(ctx context.Context, project string, taskID int64, release string) error {
+	if !releaseRE.MatchString(release) {
+		return fmt.Errorf("not a release tag")
+	}
+	_, err := s.db.ExecContext(ctx, `INSERT INTO task_release_lost (board_id, task_id, release, found_at)
+		SELECT ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM task_shipped WHERE board_id = ? AND task_id = ?)
+		ON CONFLICT(board_id, task_id) DO UPDATE SET release = excluded.release, found_at = excluded.found_at`, project, taskID, release, nowUTC(), project, taskID)
+	return err
+}
+
+// ClearNotFound drops the mark (a task sent back is no longer waiting for a release).
+func (s *Store) ClearNotFound(ctx context.Context, project string, taskID int64) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM task_release_lost WHERE board_id = ? AND task_id = ?`, project, taskID)
+	return err
+}
+
+// NotFoundTasks is the board's tasks marked not found in a release, by task id, with the newest tag searched.
+func (s *Store) NotFoundTasks(ctx context.Context, project string) (map[int64]string, error) {
+	rows, err := s.reader().QueryxContext(ctx, `SELECT task_id, release FROM task_release_lost WHERE board_id = ?`, project)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int64]string{}
+	for rows.Next() {
+		var id int64
+		var rel string
+		if err := rows.Scan(&id, &rel); err != nil {
+			return nil, err
+		}
+		out[id] = rel
+	}
+	return out, rows.Err()
 }
 
 // ShippedTasks is the set of task ids of the board that have a recorded release.
@@ -107,7 +151,7 @@ func (s *Store) FillTargetReleases(ctx context.Context, tasks []Task) error {
 		board string
 		id    int64
 	}
-	plan, ship := map[key]string{}, map[key]string{}
+	plan, ship, lost := map[key]string{}, map[key]string{}, map[key]bool{}
 	for b := range boards {
 		rows, err := s.reader().QueryxContext(ctx, `SELECT task_id, release FROM task_target_release WHERE board_id = ?`, b)
 		if err != nil {
@@ -130,10 +174,21 @@ func (s *Store) FillTargetReleases(ctx context.Context, tasks []Task) error {
 		for id, rel := range shipped {
 			ship[key{b, id}] = rel
 		}
+		notFound, err := s.NotFoundTasks(ctx, b)
+		if err != nil {
+			return err
+		}
+		for id := range notFound {
+			lost[key{b, id}] = true
+		}
 	}
 	for i := range tasks {
 		k := key{tasks[i].BoardID, tasks[i].ID}
 		tasks[i].TargetRelease, tasks[i].ShippedIn = plan[k], ship[k]
+		tasks[i].ReleaseState = ""
+		if lost[k] && ship[k] == "" {
+			tasks[i].ReleaseState = ReleaseNotFound
+		}
 	}
 	return nil
 }

@@ -274,6 +274,7 @@ func (s *Store) deleteProject(ctx context.Context, project string, onlyIfUnused 
 		{"DELETE FROM team_workers WHERE board_id = ?", 1},         // the workers it approved (#21467)
 		{"DELETE FROM task_target_release WHERE board_id = ?", 1},  // a task's planned release (#25154)
 		{"DELETE FROM task_shipped WHERE board_id = ?", 1},         // and the release git found it in
+		{"DELETE FROM task_release_lost WHERE board_id = ?", 1},    // and a task no release held (#25193)
 		{"DELETE FROM merge_entries WHERE board_id = ?", 1},        // what a merge queue recorded of its tasks (#24581)
 		{"DELETE FROM glossary_words WHERE project = ?", 1},        // its glossary, and
 		{"DELETE FROM glossary_seeded WHERE project = ?", 1},       // the mark that it was seeded: a board made again gets the starter words again

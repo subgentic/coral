@@ -45,6 +45,11 @@ func (s *Store) getTaskByID(ctx context.Context, project string, taskID int64) (
 	}
 	t.TargetRelease, _ = s.TargetReleaseOf(ctx, project, taskID)
 	t.ShippedIn = s.ShippedOf(ctx, project, taskID)
+	if t.ShippedIn == "" {
+		if lost, err := s.NotFoundTasks(ctx, project); err == nil && lost[taskID] != "" {
+			t.ReleaseState = ReleaseNotFound
+		}
+	}
 	if t.GoalID != nil {
 		if ws, err := s.TaskRuleWarnings(ctx, project, taskID); err == nil {
 			t.RuleWarnings = ws
