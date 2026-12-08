@@ -48,6 +48,7 @@ Task numbers in brackets. Built on v2.1.31. A prerelease until the Operator appr
 - Census follow-ups (#24983); the task counts test cancels its skipped task through the API (#25051); the search budget test passes the budget in (#25052); the branches oldgit test reads git's plain form, for git older than 2.36 (#25006).
 - CI workflows: no early-closing pipe into `grep -q` under pipefail (#24998).
 - Gate flakes fixed: the panicking-cleanup test (#25085), docs_link at 390 (#25076), dropbox_share_gone (#25077), the Merges timer under lazy Spend startup (#25080); release test sleeps replaced by completion waits, so test:cloud's lint passes (#25063).
+- Sign-in name: a new terminal now gets its name before it starts, which fixed the launch-order race behind the `signin_terminal_name_browser` flake (#25103). `release_provenance_test` runs the cdp-gate summary step with `tests/ci` present, as the workflow does.
 - Glossary words keep 44 px phone tap targets without covering their neighbours (#24995, #25003); Ask picker loading stays off Automations lists (#25002).
 
 ### For developers
