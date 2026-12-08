@@ -222,11 +222,17 @@ func (h *MergesHandler) Merges(w http.ResponseWriter, r *http.Request) {
 	// or the landing agent has acted on (a batch, a place, a send-back) stays whatever its age.
 	hidden := 0
 	notFound := map[lostKey]string{}
+	shipped := map[lostKey]string{} // what the release labelling recorded: a tag that holds the task by patch, mark-landed or trailer as well as by ancestry
 	for _, m := range approved {
 		if _, ok := notFound[lostKey{m.Board, 0}]; ok {
 			continue
 		}
 		notFound[lostKey{m.Board, 0}] = ""
+		if sh, err := h.bs.ShippedTasks(ctx0, m.Board); err == nil {
+			for id, rel := range sh {
+				shipped[lostKey{m.Board, id}] = rel
+			}
+		}
 		if l, err := h.bs.NotFoundTasks(ctx0, m.Board); err == nil {
 			for id, rel := range l {
 				notFound[lostKey{m.Board, id}] = rel
@@ -266,6 +272,14 @@ func (h *MergesHandler) Merges(w http.ResponseWriter, r *http.Request) {
 	for _, b := range batches {
 		byNumber[b.Number] = b
 	}
+	tags := map[string]bool{} // the release tags that exist: a planned release that is tagged is no longer planned
+	if repo.Available {
+		if list, terr := landedcommits.ReleaseTags(ctx, root); terr == nil {
+			for _, t := range list {
+				tags[t] = true
+			}
+		}
+	}
 	rows := make([]mergesRow, 0, len(approved))
 	have := map[int64]bool{}
 	for _, m := range approved {
@@ -282,7 +296,7 @@ func (h *MergesHandler) Merges(w http.ResponseWriter, r *http.Request) {
 			applyEntry(&row, e, byNumber, m.ApprovedAt)
 		}
 		h.classify(ctx, &row, repo, root, ref, next)
-		planRelease(&row)
+		h.settleRelease(ctx, &row, shipped[lostKey{m.Board, m.TaskID}], tags, root)
 		if rel := notFound[lostKey{m.Board, m.TaskID}]; rel != "" && row.Release.State != "released" {
 			row.NotFoundIn, row.ReleaseNote = rel, "not found in a release"
 		}
@@ -672,6 +686,31 @@ func stageCounts(stages []board.MergeStage, rows []mergesRow) []mergesStageCount
 		}
 	}
 	return out
+}
+
+// settleRelease decides the release group of a row (#25225). A task a tag holds, by ancestry, patch, mark-landed or trailer (shipped, the release the labelling recorded), or that sits in a landed batch of a release
+// that is tagged, shows Released in that tag. A release whose tag exists is never "planned": a row of its batch that no tag holds says "not found in a release". Only a release with no tag yet is planned.
+func (h *MergesHandler) settleRelease(ctx context.Context, row *mergesRow, shipped string, tags map[string]bool, root string) {
+	if row.SentBack != nil || row.Release.State == "released" {
+		return
+	}
+	if shipped != "" {
+		row.Release = mergesRelease{State: "released", Version: shipped}
+		return
+	}
+	if row.Batch == nil || row.Batch.Release == "" {
+		return
+	}
+	rel := row.Batch.Release
+	if !tags[rel] {
+		planRelease(row)
+		return
+	}
+	if row.Batch.State == "landed" || row.Batch.State == "recorded" {
+		row.Release = mergesRelease{State: "released", Version: rel}
+		return
+	}
+	row.NotFoundIn, row.ReleaseNote = rel, "not found in a release"
 }
 
 // planRelease puts a row of a batch with a planned release under that release while git has no tag for it: a change waiting, or on the branch and not yet tagged. A tag that holds the change wins, the
