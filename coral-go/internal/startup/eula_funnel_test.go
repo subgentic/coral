@@ -27,13 +27,15 @@ import (
 // yet; the event is sent from Start once it has been, and never for someone who opted out.
 func TestEULAAcceptedFollowsTheSavedAnalyticsChoice(t *testing.T) {
 	for _, tc := range []struct {
-		name     string
-		saved    string // the saved telemetry_enabled value ("" = nothing saved: on by default)
-		wantSent int
+		name       string
+		key, saved string // the saved setting ("" = nothing saved: not asked yet, so off until a yes, task #25263)
+		wantSent   int
 	}{
-		{"analytics off (opted out earlier)", "false", 0},
-		{"analytics on", "true", 1},
-		{"nothing saved: the default is on", "", 1},
+		{"analytics off (opted out earlier with the old switch)", "telemetry_enabled", "false", 0},
+		{"the answer no", "telemetry_consent", "no", 0},
+		{"the answer yes", "telemetry_consent", "yes", 1},
+		{"an old saved on is not a yes", "telemetry_enabled", "true", 0},
+		{"nothing saved: not asked yet, off", "", "", 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// The guard learns the real ~/.coral before this test points HOME at a temp folder, so the acceptance marker (under HOME/.coral) lands in the temp one.
@@ -55,7 +57,7 @@ func TestEULAAcceptedFollowsTheSavedAnalyticsChoice(t *testing.T) {
 			if tc.saved != "" {
 				db, err := storetest.OpenPath(context.Background(), filepath.Join(home, "sessions.db"), "")
 				require.NoError(t, err)
-				require.NoError(t, store.NewSessionStore(db).SetSetting(context.Background(), "telemetry_enabled", tc.saved))
+				require.NoError(t, store.NewSessionStore(db).SetSetting(context.Background(), tc.key, tc.saved))
 				require.NoError(t, db.Close())
 			}
 
@@ -169,6 +171,7 @@ func newFunnelEnv(t *testing.T) *funnelEnv {
 	restore := tracking.ConfigureForTest(sink.URL, home, "install-under-test")
 	t.Cleanup(func() { tracking.WaitForAsyncForTest(); restore(); config.PostHogKey = oldKey })
 	tracking.SetCoralDir(home)
+	e.save("telemetry_consent", "yes") // analytics on: the install said yes (task #25263)
 	return e
 }
 
@@ -227,10 +230,10 @@ func TestEULAAcceptedForAServerTheAppStartedFollowsTheMarker(t *testing.T) {
 	})
 	t.Run("analytics off: nothing, and nothing later when they are turned on", func(t *testing.T) {
 		e := newFunnelEnv(t)
-		e.save("telemetry_enabled", "false")
+		e.save("telemetry_consent", "no")
 		accepted(t, "dialog")
 		assert.Empty(t, e.start())
-		e.save("telemetry_enabled", "true")
+		e.save("telemetry_consent", "yes")
 		assert.Empty(t, e.start(), "an acceptance that happened while analytics were off is not announced at a later start")
 	})
 	t.Run("an install from before (it has had a tracked open): nothing at an upgrade", func(t *testing.T) {

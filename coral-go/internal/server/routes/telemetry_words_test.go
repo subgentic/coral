@@ -10,18 +10,21 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// telemetry_enabled is on unless it is turned off, and PUT /api/settings accepts a JSON false (stored "False") and the words off, 0 and no: every
-// one of them turns it off in what the privacy view reports, and a value that is not one of them does not (#5129; "False" and "off" were read as on).
+// Usage statistics are off until the person says yes (task #25263): only telemetry_consent yes turns them on in what the privacy view reports. A write of
+// the old telemetry_enabled still says no with every word for off, a JSON false (stored "False"), off, 0 and no (#5129: "False" and "off" were read as
+// on), so a script or site_docs' "coral-board settings set telemetry_enabled false" keeps working; its words for on are not a yes (an older dashboard
+// sent on with every Save).
 func TestTelemetrySettingIsOffForEveryWordForOff(t *testing.T) {
 	server, _ := setupSystemTestServer(t)
-	enabled := func() bool {
+	privacy := func() map[string]any {
 		resp, err := http.Get(server.URL + "/api/system/privacy")
 		require.NoError(t, err)
 		defer resp.Body.Close()
 		var out map[string]any
 		require.NoError(t, json.NewDecoder(resp.Body).Decode(&out))
-		return out["telemetry_enabled"] == true
+		return out
 	}
+	enabled := func() bool { return privacy()["telemetry_enabled"] == true }
 	put := func(body string) {
 		req, _ := http.NewRequest("PUT", server.URL+"/api/settings", bytes.NewBufferString(body))
 		req.Header.Set("Content-Type", "application/json")
@@ -30,16 +33,25 @@ func TestTelemetrySettingIsOffForEveryWordForOff(t *testing.T) {
 		resp.Body.Close()
 		require.Equal(t, http.StatusOK, resp.StatusCode, body)
 	}
-	assert.True(t, enabled(), "on by default")
+	assert.False(t, enabled(), "off until a yes")
+	assert.Equal(t, "", privacy()["telemetry_consent"], "not asked yet")
+	put(`{"telemetry_consent":"yes"}`)
+	assert.True(t, enabled(), "a yes turns it on")
+	assert.Equal(t, "yes", privacy()["telemetry_consent"])
+	put(`{"telemetry_consent":"no"}`)
+	assert.False(t, enabled(), "a no turns it off")
 	for _, off := range []string{`{"telemetry_enabled":false}`, `{"telemetry_enabled":"false"}`, `{"telemetry_enabled":"False"}`, `{"telemetry_enabled":"off"}`, `{"telemetry_enabled":"0"}`, `{"telemetry_enabled":"no"}`} {
-		put(`{"telemetry_enabled":true}`)
+		put(`{"telemetry_consent":"yes"}`)
 		require.True(t, enabled(), "back on before "+off)
 		put(off)
 		assert.False(t, enabled(), off)
+		assert.Equal(t, "no", privacy()["telemetry_consent"], off+" is a no")
 	}
 	for _, on := range []string{`{"telemetry_enabled":true}`, `{"telemetry_enabled":"true"}`, `{"telemetry_enabled":"yes"}`, `{"telemetry_enabled":"1"}`} {
-		put(`{"telemetry_enabled":false}`)
+		put(`{"telemetry_consent":"no"}`)
 		put(on)
-		assert.True(t, enabled(), on)
+		assert.False(t, enabled(), on+" is not a yes")
 	}
+	put(`{"telemetry_consent":"yes","telemetry_enabled":false}`)
+	assert.True(t, enabled(), "a write that names telemetry_consent wins over the old key")
 }

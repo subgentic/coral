@@ -414,20 +414,20 @@ Keep Coral bound to `--host 127.0.0.1` and allow only the ports you use in your 
   sudo ufw enable
   ```
 
-### Require credentials on loopback (`require_auth_on_loopback`) and turn off usage analytics (`telemetry_enabled`)
+### Require credentials on loopback (`require_auth_on_loopback`) and say no to usage analytics (`telemetry_consent`)
 
 You can set Coral's settings from the command line as the `coral` service user with **`coral-board settings set <key> <value>`** (which signs `PUT /api/settings` with `/home/coral/.coral/cli-token`), or with `curl` and the API key (`PUT /api/settings`):
 
 | Setting | Key in `PUT /api/settings` | Default | Values | Effect |
 |---|---|---|---|---|
 | **Require credentials on loopback** | `require_auth_on_loopback` | `"false"` | `"true"` / `"false"` (or JSON `true` / `false`) | Applies immediately. Even direct loopback requests without forwarding headers must present a valid credential. |
-| **Usage analytics** | `telemetry_enabled` | `"true"` | `"false"` / `"true"` (or JSON `false` / `true`) | Applies immediately. Turns off anonymous usage telemetry (same as **Settings > Security and privacy > Usage analytics**). You can also set `Environment=CORAL_TELEMETRY_DISABLED=1` in `coral.service` to disable telemetry at startup regardless of the database setting ([telemetry.md](https://github.com/subgentic/coral/blob/main/coral-go/agent_docs/telemetry.md)). |
+| **Usage analytics** | `telemetry_consent` | unset (not asked yet: nothing is sent) | `"yes"` / `"no"` | Applies immediately. Only `yes` sends anonymous usage telemetry (same as **Settings > Security and privacy > Usage analytics**, or the dashboard's one-time question). The older `telemetry_enabled` set to `false` still saves `no`. You can also set `Environment=CORAL_TELEMETRY_DISABLED=1` in `coral.service` to disable telemetry at startup regardless of the database setting ([telemetry.md](https://github.com/subgentic/coral/blob/main/coral-go/agent_docs/telemetry.md)). |
 
 Set both from a shell on the server with `coral-board settings set`:
 
 ```bash
 sudo -u coral -i coral-board settings set require_auth_on_loopback true
-sudo -u coral -i coral-board settings set telemetry_enabled false
+sudo -u coral -i coral-board settings set telemetry_consent no
 ```
 
 Or in one `PUT /api/settings` call with the API key:
@@ -437,7 +437,7 @@ sudo -u coral -i bash -c '
   curl -s -X PUT http://127.0.0.1:8420/api/settings \
     -H "Authorization: Bearer $(coral api-key)" \
     -H "Content-Type: application/json" \
-    -d "{\"require_auth_on_loopback\":true,\"telemetry_enabled\":false}"
+    -d "{\"require_auth_on_loopback\":true,\"telemetry_consent\":\"no\"}"
 '
 # {"ok":true}
 ```

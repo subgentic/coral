@@ -36,6 +36,7 @@ var settingRows = map[string]struct{ good, bad string }{
 	"git_diff_mode":               {`"main_head"`, `"HEAD~2"`},
 	"git_poll_interval_s":         {`"60"`, `"abc"`},
 	"telemetry_enabled":           {`"false"`, `"nope"`},
+	"telemetry_consent":           {`"no"`, `"maybe"`},
 	"board_auto_attach":           {`true`, `"nope"`},
 	"cross_team_allowlist":        {`true`, `"nope"`},
 	"debug_input_log":             {`false`, `"nope"`},

@@ -1,0 +1,15 @@
+/* The usage statistics question (task #25263): the alert offer's strip (.notice .notice-info .notice-bar, one 44 px row), fixed at the foot of the screen so it moves nothing on the page; on a phone it sits on the bottom bar. Lazy: loaded by usage_offer.js. */
+.usage-offer-banner { position: fixed; left: 0; right: 0; bottom: 0; z-index: 39; flex-wrap: wrap; gap: 8px 12px; align-items: center; border-width: 1px 0 0; } /* the shadow is the shared .notice-float (over the page) */
+@media (min-height: 521px), (pointer: coarse) { .usage-offer-banner.notice-bar { padding-block: 0; min-height: 44px; } }
+.usage-offer-text { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; line-height: var(--lh-ui); }
+.usage-offer-text a { color: var(--link-text); white-space: nowrap; }
+.usage-offer-btns { display: flex; flex: none; gap: 8px; }
+.usage-offer-banner.notice-bar .btn { flex: none; margin: 0; }
+@media (min-height: 521px), (pointer: coarse) { .usage-offer-banner.notice-bar .btn { min-height: var(--control-touch-height, 44px); } }
+@media (max-width: 600px) {
+    body.phone-nav-on:not(.keyboard-open):not(.popout-mode) .usage-offer-banner { bottom: calc(var(--phone-bar-h, 73px) + env(safe-area-inset-bottom, 0px)); } /* the bar shows only up to 600 px (mobile.css) */
+    .usage-offer-banner.notice-bar { padding-block: 8px; }
+    .usage-offer-text { flex-basis: 100%; }
+    .usage-offer-btns { width: 100%; }
+    .usage-offer-btns .btn { flex: 1 1 0; }
+}

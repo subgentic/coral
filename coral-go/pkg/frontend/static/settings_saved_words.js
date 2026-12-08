@@ -15,7 +15,7 @@ const ROWS = {
     fit_pane_width: ['Fit pane width', 'switch'], notify_needs_input: ['Notifications', 'switch'], show_scrollbars: ['Show scrollbars', 'switch'],
     terminal_font_size: ['Terminal font size'], terminal_scrollback: ['Terminal scrollback'],
     artifact_preview_max_mb: ['Largest artifact to preview'], file_search_mode: ['File search mode'], file_search_limit: ['File search limit'], git_diff_mode: ['Git diff mode'], git_poll_interval_s: ['Git scan interval'],
-    agent_priority: ['Run agents at lower priority', 'low'], telemetry_enabled: ['Usage analytics', 'switch'], board_auto_attach: ['Attach files linked in posts', 'switch'],
+    agent_priority: ['Run agents at lower priority', 'low'], telemetry_consent: ['Usage analytics', 'switch'], board_auto_attach: ['Attach files linked in posts', 'switch'],
     inbox_kind_file: ['Files for review', 'switch'], inbox_kind_done: ['Finished requests', 'switch'], inbox_kind_release: ['Release summaries', 'switch'], inbox_kind_decided: ['Decisions made for you', 'switch'], inbox_kind_digest: ['Daily digest', 'switch'], inbox_included_teams: ['Included teams'], inbox_digest_time: ['Time of the daily items'],
     gdoc_share: ['Google sharing (experimental)', 'switch'], launch_in_worktree: ['Enable launch into git worktree (experimental)', 'switch'], nudge_claude_artifacts: ['Coral artifact reminders', 'switch'], board_health_monitor: ['Team health checks', 'switch'], auto_resume_after_api_error: ['Resume after API errors', 'switch'],
     auto_resume_at_limit_reset: ['Resume at limit reset', 'switch'],
@@ -24,7 +24,7 @@ const ROWS = {
     artifact_store_max_bytes: ['Artifact store limit'], received_artifacts_max_bytes: ['Received files limit'],
     artifact_retention_days: ['Automatic cleanup'], artifact_retention_kinds: ['Automatic cleanup'],
 };
-const on = v => v === true || String(v).toLowerCase() === 'true';
+const on = v => v === true || ['true', 'yes'].includes(String(v).toLowerCase()); // yes: the usage statistics answer (task #25263)
 /** The dialog's names of these keys, each once and in order (a CLI path's six keys are one row): what Activity's "Changed settings" row names (task #23300). A key this table does not know is left out. */
 export const settingNames = keys => [...new Set((keys || []).map(k => ROWS[String(k).trim()]?.[0]).filter(Boolean))];
 

@@ -50,7 +50,10 @@ export function readSettingsForm(all = false) {
     // The server takes only "low" or "normal" (#3470): a value stored before that check is sent as low.
     const lowBox = document.getElementById("settings-agent-low-priority");
     const agentPriority = lowBox ? (lowBox.checked ? "low" : "normal") : (state.settings?.agent_priority === "normal" ? "normal" : "low");
-    const telemetryEnabled = document.getElementById("settings-telemetry-enabled")?.checked ?? settingBool(state.settings?.telemetry_enabled, true);
+    // Usage analytics writes the install's answer (task #25263): on is yes, off is no. A switch left off on an install that was never asked sends nothing, so a Save of another row is not a no.
+    const telemetryBox = document.getElementById("settings-telemetry-enabled");
+    const telemetryWas = String(state.settings?.telemetry_consent || '').toLowerCase();
+    const telemetryConsent = !telemetryBox ? {} : telemetryBox.checked ? { telemetry_consent: 'yes' } : telemetryWas ? { telemetry_consent: 'no' } : {};
     const boardAutoAttach = document.getElementById("settings-board-auto-attach")?.checked ?? settingBool(state.settings?.board_auto_attach || undefined, false);
     const launchInWorktree = document.getElementById("settings-launch-in-worktree")?.checked ?? settingBool(state.settings?.launch_in_worktree || undefined, false);
     const gdocShare = document.getElementById("settings-gdoc-share")?.checked ?? settingBool(state.settings?.gdoc_share || undefined, false); // off unless turned on (#19996, #20286)
@@ -109,7 +112,7 @@ export function readSettingsForm(all = false) {
         git_diff_mode: gitDiffMode,
         git_poll_interval_s: gitPollIntervalS,
         agent_priority: agentPriority,
-        telemetry_enabled: telemetryEnabled,
+        ...telemetryConsent,
         board_auto_attach: boardAutoAttach,
         launch_in_worktree: launchInWorktree,
         gdoc_share: gdocShare,

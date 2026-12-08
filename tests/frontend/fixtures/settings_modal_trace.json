@@ -1,7 +1,7 @@
 {
  "about": "what showSettingsModal filled in, scenario by scenario, for settings_modal_trace_browser.test.js: sha256 of every control, list, status line and request, and a readable line",
  "hashes": {
-  "empty settings": "5948a6c960df3a256925b79501a8790264ee0db8db9388083c9af9ef019e7a9a",
+  "empty settings": "cd8eb1827dc84593fcbea8a2c465c1c45bd0aa79d83e3d95d720a2eedb9eb84d",
   "every setting set": "94fe3a8595efc07abd203d123820272f0841f77a7e38b2eb794f7ba7420c1cf5",
   "custom themes and an odd poll interval": "3b0b76a8adbfe4e7244922e60e5810581047d99510b9f6a83595ba030edbd993",
   "requests fail": "eb04f7d159130d539a3b101b97e128ed26a5d5ea12c79ad01fa7bc8ab50696f8",
