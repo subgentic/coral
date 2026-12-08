@@ -14,6 +14,7 @@ import (
 	"github.com/subgentic/coral/internal/clitext"
 	"github.com/subgentic/coral/internal/gitutil"
 	"github.com/subgentic/coral/internal/hooks"
+	"github.com/subgentic/coral/internal/outputname"
 )
 
 // Task outputs in one flag (task #25025, the Windows team's local-model findings, approved by the Operator 2026-12-08): a worker on a local model needed 4 to 5 tries to complete a task with a
@@ -29,7 +30,7 @@ func (o *outputFlag) Set(v string) error { *o = append(*o, v); return nil }
 // outputSpecRe splits "<name>=<kind>:<value>" at the first "=commit:", "=file:" or "=text:": a name is free text and may hold "=" or ":", a value may too.
 var outputSpecRe = regexp.MustCompile(`(?s)^(.*?)=(commit|file|text):(.*)$`)
 
-const outputKindsWords = `--output "<name>=commit:<sha>" (a commit in this folder's git repository), "<name>=file:<path>" (the file is uploaded; a coral://artifacts link is used as it is) or "<name>=text:<words>"`
+const outputKindsWords = `--output "<name>=commit:<sha or branch>" (a commit, or a branch's tip, in this folder's git repository), "<name>=file:<path>" (the file is uploaded; a coral://artifacts link is used as it is) or "<name>=text:<words>"`
 
 // parseOutputSpec reads one --output value.
 func parseOutputSpec(spec string) (name, kind, value string, err error) {
@@ -59,14 +60,30 @@ var gitOut = func(args ...string) (string, error) {
 // wholeCommitRe is a whole commit id (SHA-1 or SHA-256).
 var wholeCommitRe = regexp.MustCompile(`^(?:[0-9a-f]{40}|[0-9a-f]{64})$`)
 
-// commitOutput checks that sha names a commit in this folder's repository and returns its full id and the branch it is the tip of ("" when none).
+// outputWarn prints a warning that does not refuse the completion; a test replaces it.
+var outputWarn = func(msg string) { fmt.Fprintln(os.Stderr, msg) }
+
+// commitOutput checks that sha names a commit in this folder's repository and returns its full id and the branch it is the tip of ("" when none). sha may also be a branch name: it is resolved
+// to the branch's tip now (a branch that is only on origin is read there) and the full id is recorded, so the output names a commit and not a branch that moves (task #25243).
 func commitOutput(name, sha string) (map[string]any, error) {
 	full, err := gitOut("rev-parse", "--verify", "--quiet", sha+"^{commit}")
+	given := ""
 	if err != nil || !wholeCommitRe.MatchString(full) {
-		return nil, fmt.Errorf("--output %q: %q is not a commit in this folder's git repository (git rev-parse found none). Run the command from the repository that has it, or push it first", clitext.Clean(name), clitext.Clean(sha))
+		if remote, rerr := gitOut("rev-parse", "--verify", "--quiet", "refs/remotes/origin/"+sha+"^{commit}"); rerr == nil && wholeCommitRe.MatchString(remote) {
+			full, err, given = remote, nil, sha // a branch only on the remote
+		}
+	}
+	if err != nil || !wholeCommitRe.MatchString(full) {
+		return nil, fmt.Errorf("--output %q: %q is not a commit or a branch in this folder's git repository (git rev-parse found none). Run the command from the repository that has it, or push it first", clitext.Clean(name), clitext.Clean(sha))
+	}
+	if tip, terr := gitOut("rev-parse", "--verify", "--quiet", "refs/heads/"+sha+"^{commit}"); terr == nil && tip == full {
+		given = sha // the value is a local branch: that is the branch the commit is recorded on
 	}
 	row := map[string]any{"name": name, "kind": "commit", "revision": full, "content": "commit " + full}
-	if branches, berr := gitOut("branch", "--points-at", full, "--format=%(refname:short)"); berr == nil {
+	if given != "" {
+		row["branch"] = given
+		row["content"] = fmt.Sprintf("commit %s on branch %s", full, given)
+	} else if branches, berr := gitOut("branch", "--points-at", full, "--format=%(refname:short)"); berr == nil {
 		for _, b := range strings.Split(branches, "\n") {
 			// a detached checkout lists itself first, "(HEAD detached at X)" or "(no branch)": not a branch (task #25039)
 			if b = strings.TrimSpace(b); b == "" || strings.HasPrefix(b, "(") {
@@ -76,6 +93,10 @@ func commitOutput(name, sha string) (map[string]any, error) {
 			row["content"] = fmt.Sprintf("commit %s on branch %s", full, b)
 			break
 		}
+	}
+	// The repository's first commit is almost never the work: 2 of 10 runs of the Windows team's experiment named it after running git rev-parse HEAD on main. A warning, not a refusal.
+	if parents, perr := gitOut("rev-list", "--parents", "-n", "1", full); perr == nil && strings.TrimSpace(parents) == full {
+		outputWarn(fmt.Sprintf("warning: --output %q: commit %s is this repository's first (root) commit, which is rarely the work. If you meant your branch's tip, give the branch name (--output %s) or run git rev-parse on that branch, not on main.", clitext.Clean(name), full[:12], shellQuote(name+"=commit:<your-branch>")))
 	}
 	return row, nil
 }
@@ -171,11 +192,8 @@ func mergeOutputs(manifest, outputs []map[string]any) ([]map[string]any, error) 
 	return append(manifest, outputs...), nil
 }
 
-// nameKey compares output names as a person reads them: case, spaces and quotes aside.
-func nameKey(s string) string {
-	s = strings.ToLower(strings.Trim(strings.TrimSpace(s), "\"'`"))
-	return strings.Join(strings.Fields(s), " ")
-}
+// nameKey compares output names as a person reads them: case, '-', '_', spaces, quotes and a trailing file extension aside (the server matches the same way, task #25243).
+func nameKey(s string) string { return outputname.Key(s) }
 
 // completeHelp is the ready-to-run completion of a task that asks for required outputs: the command with each name exactly as the task has it, the value the caller gave for it (also under
 // a near name), or a commit placeholder (this folder's HEAD when there is one). wrong lists the given names the task does not ask for. extra is the rest of the command (--message ...).
@@ -270,7 +288,7 @@ func requiredOutputs(task map[string]any) []string {
 func outputsAdvice(taskID int64, required []string, given map[string]string, extra string) string {
 	cmd, wrong := completeHelp(taskID, required, given, extra)
 	var b strings.Builder
-	fmt.Fprintf(&b, "Task #%d asks for %d required output(s), matched by name exactly:\n", taskID, len(required))
+	fmt.Fprintf(&b, "Task #%d asks for %d required output(s) (case, -, _, spaces and a file extension do not matter in a name):\n", taskID, len(required))
 	for _, r := range required {
 		fmt.Fprintf(&b, "  - %s\n", clitext.Clean(r))
 	}
@@ -278,7 +296,7 @@ func outputsAdvice(taskID int64, required []string, given map[string]string, ext
 		fmt.Fprintf(&b, "Output %q is not a name this task asks for.\n", clitext.Clean(w))
 	}
 	fmt.Fprintf(&b, "Complete it with:\n  %s\n", clitext.Clean(cmd))
-	b.WriteString("Each value is commit:<sha> (a commit in this folder's repository), file:<path> (the file is uploaded) or text:<words>.\n")
+	b.WriteString("Each value is commit:<sha or branch> (a commit, or a branch's tip, in this folder's repository), file:<path> (the file is uploaded) or text:<words>.\n")
 	return b.String()
 }
 

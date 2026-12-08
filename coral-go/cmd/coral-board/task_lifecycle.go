@@ -111,7 +111,7 @@ func cmdTaskComplete(st *boardState, args []string) {
 	outcome := fs.String("outcome", "success", "success or failed")
 	artifactsFile := fs.String("artifacts", "", "JSON file containing named artifacts (name, uri or content, revision, digest); a single object is a list of one")
 	var outputs outputFlag
-	fs.Var(&outputs, "output", `A required output, repeatable: "<name>=commit:<sha>", "<name>=file:<path>" (uploaded) or "<name>=text:<words>"`)
+	fs.Var(&outputs, "output", `A required output, repeatable: "<name>=commit:<sha or branch>", "<name>=file:<path>" (uploaded) or "<name>=text:<words>"`)
 	expectedRevision := fs.Int("revision", 0, "Expected task revision after amendments")
 	candidateRevision := fs.String("candidate-revision", "", "Exact source/build revision represented by completion evidence")
 	skipRules := fs.String("skip-test-rules", "", skipFlagHelp)
