@@ -210,7 +210,7 @@ func (s *Store) AskDetailOf(ctx context.Context, id string) (*AskDetail, error) 
 		} else if t.ClaimedAt != nil && *t.ClaimedAt != "" {
 			at = *t.ClaimedAt
 		}
-		at2 := AskTask{ID: t.ID, Title: t.Title, Status: t.Status, Outcome: t.Workflow.Outcome, AssignedTo: ptrString(t.AssignedTo), At: at, Approvals: approvingReviewersOnHead(t.Workflow),
+		at2 := AskTask{ID: t.ID, Title: t.Title, Status: t.Status, Outcome: t.Workflow.Outcome, AssignedTo: ptrString(t.AssignedTo), At: at, Approvals: approvingReviewersOnHead(t.Workflow, nil, nil),
 			Reviewers: d.Rules.Reviewers, Warnings: []RuleWarning{}, Waivers: []RuleWaiver{}}
 		at2.PullRequests, at2.Commits = taskEvidenceLinks(t.Workflow, ptrString(t.CompletionMessage))
 		if at2.PullRequests == nil {

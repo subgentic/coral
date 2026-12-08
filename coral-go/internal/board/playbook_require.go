@@ -75,7 +75,7 @@ func (s *Store) waivedRules(ctx context.Context, q sqlx.QueryerContext, taskID i
 
 // requireMissing is the unmet rules at level require, not waived, of the task as it would be after the move: w is that state. move is submit-review (the reviewers rule cannot be met before a review, so it is
 // not asked), complete or approve.
-func (s *Store) requireMissing(ctx context.Context, q sqlx.QueryerContext, project string, taskID int64, w TaskWorkflow, message, move string) (miss []string, next string, ok bool) {
+func (s *Store) requireMissing(ctx context.Context, q sqlx.QueryerContext, project string, taskID int64, w TaskWorkflow, message, move, actor string) (miss []string, next string, ok bool) {
 	if w.ReviewOf > 0 || w.Outcome == "failed" {
 		return nil, "", false
 	}
@@ -88,7 +88,11 @@ func (s *Store) requireMissing(ctx context.Context, q sqlx.QueryerContext, proje
 		return nil, "", false
 	}
 	waived := s.waivedRules(ctx, q, taskID)
-	findings := ruleFindings(rules, w, message, s.taskFacts(ctx, q, project, taskID))
+	facts := s.taskFacts(ctx, q, project, taskID)
+	findings := ruleFindings(rules, w, message, facts)
+	if by := rules.byMiss(move, actor, facts.Roles); by != "" && !waived[RuleBy] {
+		miss, next = append(miss, by), "ask "+actorWho(rules, move)+" to do this move, or the Operator"
+	}
 	names := make([]string, 0, len(findings))
 	for rule := range findings {
 		names = append(names, rule)
@@ -111,9 +115,23 @@ func (s *Store) requireMissing(ctx context.Context, q sqlx.QueryerContext, proje
 	return miss, next, len(miss) > 0
 }
 
+// actorWho names who the by rule of the move allows.
+func actorWho(rules PlaybookRules, move string) string {
+	event := "task.complete"
+	if move == "submit-review" {
+		event = "task.submit_review"
+	}
+	for _, b := range rules.By {
+		if b.On == event {
+			return strings.Join(b.Who, " or ")
+		}
+	}
+	return "the named member"
+}
+
 // requireRules refuses a move that leaves a require rule unmet.
-func (s *Store) requireRules(ctx context.Context, q sqlx.QueryerContext, project string, taskID int64, w TaskWorkflow, message, move string) error {
-	if miss, next, bad := s.requireMissing(ctx, q, project, taskID, w, message, move); bad {
+func (s *Store) requireRules(ctx context.Context, q sqlx.QueryerContext, project string, taskID int64, w TaskWorkflow, message, move, actor string) error {
+	if miss, next, bad := s.requireMissing(ctx, q, project, taskID, w, message, move, actor); bad {
 		return &RuleRequiredError{TaskID: taskID, Move: move, Missing: miss, Next: next}
 	}
 	return nil

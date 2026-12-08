@@ -118,6 +118,16 @@ func (s *Store) taskFacts(ctx context.Context, q sqlx.QueryerContext, project st
 	if err := sqlx.GetContext(ctx, q, &n, `SELECT COUNT(*) FROM task_worktree_records WHERE board_id = ? AND task_id = ?`, project, taskID); err == nil {
 		f.Worktree = n > 0
 	}
+	var launches []struct {
+		Session string `db:"session"`
+		Name    string `db:"worker_name"`
+	}
+	if err := sqlx.SelectContext(ctx, q, &launches, `SELECT session, worker_name FROM worker_launches WHERE board_id = ?`, project); err == nil && len(launches) > 0 {
+		f.Roles = make(map[string]string, len(launches))
+		for _, l := range launches {
+			f.Roles[WorkerKey(l.Session)] = WorkerKey(l.Name)
+		}
+	}
 	return f
 }
 

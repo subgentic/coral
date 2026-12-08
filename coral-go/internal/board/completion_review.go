@@ -119,7 +119,7 @@ func (s *Store) SubmitCompletionReviewAtHead(ctx context.Context, project string
 			if head != "" {
 				after.SubmittedHead = head
 			}
-			if err := s.requireRules(ctx, q, project, id, after, message, "submit-review"); err != nil {
+			if err := s.requireRules(ctx, q, project, id, after, message, "submit-review", actor); err != nil {
 				return w, err
 			}
 		}
