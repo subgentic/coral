@@ -40,6 +40,8 @@ type KnowledgeBundle struct {
 	// cross-referencing pass failed, so the documents were built without it.
 	FailedAgents       []DistillFailure `json:"failed_agents,omitempty"`
 	CollaborationError string           `json:"collaboration_error,omitempty"`
+	// members: each role's agents by name ("Frontend Dev" -> Frontend Dev, Frontend Dev 2): what a write needs to retire the old per-agent files (#25229). Not part of the answer.
+	members map[string][]string
 }
 
 // DistillFailure is an agent a distillation run could not distill, and why.
@@ -159,6 +161,47 @@ Here are the team collaboration patterns:
 
 %s`
 
+// numberedAgent: a name that ends in a number, "Frontend Dev 2" or the "Frontend Dev (2)" a repeated name gets.
+var numberedAgent = regexp.MustCompile(`^(.*\S)\s+(?:\(\d+\)|\d+)$`)
+
+// knowledgeRoleName is the name of the role an agent's knowledge belongs to (#25229): the name without its trailing number ("Frontend Dev 2" is "Frontend Dev", "QA Engineer 4" is "QA Engineer"). A name with no number
+// stays as it is ("Frontend Dev Teams UI"), and so does a name that is only a number ("42"). Any trailing number goes, so "Agent 007" is "Agent".
+func knowledgeRoleName(name string) string {
+	n := strings.TrimSpace(name)
+	for {
+		m := numberedAgent.FindStringSubmatch(n)
+		if m == nil {
+			return n
+		}
+		n = m[1]
+	}
+}
+
+type knowledgeGroup struct {
+	name, role string
+	members    []agentMeta
+}
+
+// groupKnowledgeAgents groups agents by role, in the order each role first appears. A role is an orchestrator if any of its agents is.
+func groupKnowledgeAgents(agents []agentMeta) []*knowledgeGroup {
+	var out []*knowledgeGroup
+	at := map[string]*knowledgeGroup{}
+	for _, a := range agents {
+		name := knowledgeRoleName(a.name)
+		g := at[name]
+		if g == nil {
+			g = &knowledgeGroup{name: name, role: a.role}
+			at[name] = g
+			out = append(out, g)
+		}
+		if a.role == "orchestrator" {
+			g.role = a.role
+		}
+		g.members = append(g.members, a)
+	}
+	return out
+}
+
 func inferRole(prompt string) string {
 	if selfIsOrchestrator.MatchString(prompt) {
 		return "orchestrator"
@@ -263,6 +306,23 @@ func onlyKnowledgeAgent(agents []agentMeta, sessionID string) ([]agentMeta, erro
 	return nil, ErrKnowledgeAgentNotOnTeam
 }
 
+// otherAgentsOfRole are the agents of all that share the role of the one whose session is sessionID, without it (#25229).
+func otherAgentsOfRole(all []agentMeta, sessionID string) []agentMeta {
+	role := ""
+	for _, a := range all {
+		if a.sessionID == sessionID {
+			role = knowledgeRoleName(a.name)
+		}
+	}
+	var out []agentMeta
+	for _, a := range all {
+		if role != "" && a.sessionID != sessionID && knowledgeRoleName(a.name) == role {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
 // KnowledgeAgentOnTeam says whether sessionID is one of the agents a distillation of the team covers; the route asks before it starts a run (no job for a foreign agent).
 func KnowledgeAgentOnTeam(ctx context.Context, ss *store.SessionStore, ts *store.TeamStore, teamName, sessionID string) bool {
 	agents, err := teamKnowledgeAgentsMeta(ctx, ss, ts, teamName, false)
@@ -302,12 +362,18 @@ func distillTeam(ctx context.Context, ss *store.SessionStore, ts *store.TeamStor
 		return nil, err
 	}
 	if onlySession != "" {
+		all := agents
 		if agents, err = onlyKnowledgeAgent(agents, onlySession); err != nil {
 			return nil, err
 		}
 		agents[0].transcript = redactedTranscript(agentTranscript(ctx, ss, onlySession))
 		if agents[0].transcript == "" { // nothing to learn from: its earlier document stays, not replaced by one that says there was nothing
 			return nil, errors.New("this agent has no session transcript to distill yet")
+		}
+		// The document is its role's (#25229): the role's other agents are read too, so one agent's run does not replace what the others taught it.
+		for _, other := range otherAgentsOfRole(all, onlySession) {
+			other.transcript = redactedTranscript(agentTranscript(ctx, ss, other.sessionID))
+			agents = append(agents, other)
 		}
 	}
 	call := func(prompt, content string) (string, error) {
@@ -471,39 +537,73 @@ func distillAgentsOpts(bundle *KnowledgeBundle, agents []agentMeta, call func(pr
 		}
 		return out, err
 	}
+	memberRaw := map[string]string{} // what pass 1 said of each agent, by agent name
 	for i, a := range agents {
 		if progressFn != nil {
 			progressFn(DistillProgress{Phase: "extracting", Agent: a.name, Total: total, Completed: i})
 		}
-
-		concept := &AgentConcept{
-			AgentName: a.name,
-			Role:      a.role,
-		}
-
 		if a.transcript == "" {
-			concept.Pass1Raw = "No session transcript available for this agent."
-		} else {
-			attempted++
-			prompt := fmt.Sprintf(pass1Prompt, a.name, a.role)
-			result, err := call(prompt, a.transcript)
-			if err != nil {
-				// Not the error text: this goes into the other agents' documents.
-				concept.Pass1Raw = "Knowledge extraction failed for this agent in this run."
-				failed[a.name] = true
-				bundle.FailedAgents = append(bundle.FailedAgents, DistillFailure{Agent: a.name, Error: err.Error()})
-			} else {
-				concept.Pass1Raw = result
-			}
+			continue
 		}
-
-		bundle.Agents[a.name] = concept
+		attempted++
+		prompt := fmt.Sprintf(pass1Prompt, a.name, a.role)
+		result, err := call(prompt, a.transcript)
+		if err != nil {
+			failed[a.name] = true
+			bundle.FailedAgents = append(bundle.FailedAgents, DistillFailure{Agent: a.name, Error: err.Error()})
+			continue
+		}
+		memberRaw[a.name] = result
 	}
 	if attempted > 0 && len(bundle.FailedAgents) == attempted {
 		// Nothing new to write: keep the team's earlier knowledge as a whole.
 		return nil, fmt.Errorf("no agent's knowledge could be extracted (%d of %d failed): %s",
 			attempted, attempted, bundle.FailedAgents[0].Error)
 	}
+
+	// One entry per role, not per numbered agent (#25229): Frontend Dev, Frontend Dev 2 and Frontend Dev 3 are one document, built from what pass 1 said of each of them.
+	groups := groupKnowledgeAgents(agents)
+	bundle.members = map[string][]string{}
+	roleFailed := map[string]bool{}
+	for _, g := range groups {
+		concept := &AgentConcept{AgentName: g.name, Role: g.role}
+		var parts []string
+		tried, lost := 0, 0
+		for _, m := range g.members {
+			bundle.members[g.name] = append(bundle.members[g.name], m.name)
+			if m.transcript == "" {
+				continue
+			}
+			tried++
+			if failed[m.name] {
+				lost++
+				continue
+			}
+			parts = append(parts, memberRaw[m.name])
+			if len(g.members) > 1 {
+				parts[len(parts)-1] = fmt.Sprintf("### From %s\n\n%s", m.name, memberRaw[m.name])
+			}
+		}
+		switch {
+		case tried == 0:
+			concept.Pass1Raw = "No session transcript available for this agent."
+		case lost == tried: // not the error text: this goes into the other agents' documents
+			concept.Pass1Raw = "Knowledge extraction failed for this agent in this run."
+			roleFailed[g.name] = true
+		default:
+			concept.Pass1Raw = strings.Join(parts, "\n\n")
+			if lost > 0 {
+				concept.Pass1Raw += fmt.Sprintf("\n\n(Extraction failed for %d of this role's agents in this run.)", lost)
+			}
+		}
+		bundle.Agents[g.name] = concept
+	}
+	failed = roleFailed
+	agents = make([]agentMeta, 0, len(groups))
+	for _, g := range groups {
+		agents = append(agents, agentMeta{name: g.name, role: g.role})
+	}
+	total = len(agents)
 
 	// ── Pass 2: Cross-reference collaboration patterns ──
 	if progressFn != nil {
@@ -689,8 +789,14 @@ func LoadAgentKnowledge(coralDir, teamName, agentName string) string {
 	}
 	path := filepath.Join(dir, slug+".md")
 	data, err := os.ReadFile(path)
-	if err != nil {
-		return ""
+	if err != nil { // "Frontend Dev 2" reads the document of its role, "Frontend Dev" (#25229)
+		role := slugify(knowledgeRoleName(agentName))
+		if role == "" || role == slug {
+			return ""
+		}
+		if data, err = os.ReadFile(filepath.Join(dir, role+".md")); err != nil {
+			return ""
+		}
 	}
 	// Redacted on the way out too (files written before #4414); unchecked knowledge is none.
 	md, err := redactKnowledge(string(data))
@@ -851,8 +957,42 @@ func writeKnowledgeBundle(coralDir string, bundle *KnowledgeBundle) error {
 			return err
 		}
 	}
-
+	retireNumberedKnowledge(dir, bundle)
 	return nil
+}
+
+// retireNumberedKnowledge moves the old per-agent documents of a role ("frontend-dev-2.md") into a retired/ folder beside them once the role's own document ("frontend-dev.md") has been written (#25229). Nothing is
+// deleted: a person's edit of one stays there. Only a plain file named for an agent of a role in this run is moved, never the role's own document, and a retired folder that is not a plain folder is left alone.
+func retireNumberedKnowledge(dir string, bundle *KnowledgeBundle) {
+	retired := filepath.Join(dir, "retired")
+	for role, members := range bundle.members {
+		if _, written := bundle.Agents[role]; !written || slugify(role) == "" {
+			continue
+		}
+		for _, m := range members {
+			slug := slugify(m)
+			if slug == "" || slug == slugify(role) {
+				continue
+			}
+			from := filepath.Join(dir, slug+".md")
+			if info, err := os.Lstat(from); err != nil || !info.Mode().IsRegular() {
+				continue
+			}
+			if info, err := os.Lstat(retired); err == nil && !info.IsDir() {
+				return
+			} else if err != nil && os.MkdirAll(retired, 0o700) != nil {
+				return
+			}
+			to := filepath.Join(retired, slug+".md")
+			for n := 2; ; n++ { // never over an earlier retired file
+				if _, err := os.Lstat(to); err != nil {
+					break
+				}
+				to = filepath.Join(retired, fmt.Sprintf("%s-%d.md", slug, n))
+			}
+			_ = os.Rename(from, to)
+		}
+	}
 }
 
 // writeAgentKnowledge writes the documents of the agents in the bundle and nothing else: a run of one agent leaves the team's index and the other documents as they are (#19560). Every document is
@@ -883,6 +1023,7 @@ func writeAgentKnowledge(coralDir string, bundle *KnowledgeBundle) error {
 			return err
 		}
 	}
+	retireNumberedKnowledge(dir, bundle)
 	return nil
 }
 
