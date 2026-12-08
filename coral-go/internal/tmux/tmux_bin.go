@@ -56,6 +56,9 @@ func isDiscoveryMiss(msg string) bool {
 // status poll asked every second. A tmux in the PATH or a common place is still found at once (those are cheap checks); only the login-shell lookup waits, and a launch is told "tmux is missing" at most that much late.
 const loginShellMissFor = 30 * time.Second
 
+// loginShellTotal is the time all the login shells together may take.
+const loginShellTotal = 4 * time.Second
+
 var (
 	loginMissMu  sync.Mutex
 	loginMissAt  time.Time
@@ -63,19 +66,50 @@ var (
 	loginMissSet bool
 )
 
-// cachedLoginShellTmux is loginShellTmux with a failed answer remembered for loginShellMissFor.
+// loginWait is the longest a caller waits for the login-shell lookup (#25088): a person's profile may take seconds (or start a program that keeps running), and the dashboard's first draw asks whether tmux is
+// there. A lookup that is not back in time answers "not found" now and is kept when it ends. The lookup runs once at a time.
+var loginWait = 300 * time.Millisecond
+
+var login struct {
+	inflight chan struct{} // closed when the running lookup ends; nil when none runs
+	path     string        // the last answer; "" is a miss
+}
+
+// cachedLoginShellTmux is loginShellTmux with its answer remembered: a miss for loginShellMissFor, a find while the file is still there. One lookup runs at a time, and a caller waits only loginWait for it.
 func cachedLoginShellTmux() string {
 	loginMissMu.Lock()
-	if loginMissSet && loginNow().Sub(loginMissAt) < loginShellMissFor {
-		loginMissMu.Unlock()
-		return ""
+	if loginMissSet {
+		if login.path != "" && executableFileExists(login.path) {
+			p := login.path
+			loginMissMu.Unlock()
+			return p
+		}
+		if login.path == "" && loginNow().Sub(loginMissAt) < loginShellMissFor {
+			loginMissMu.Unlock()
+			return ""
+		}
+	}
+	done := login.inflight
+	if done == nil {
+		done = make(chan struct{})
+		login.inflight = done
+		go func() {
+			p := loginShellTmux()
+			loginMissMu.Lock()
+			login.path, loginMissSet, loginMissAt, login.inflight = p, true, loginNow(), nil
+			loginMissMu.Unlock()
+			close(done)
+		}()
 	}
 	loginMissMu.Unlock()
-	p := loginShellTmux()
+	select {
+	case <-done:
+	case <-time.After(loginWait):
+		return ""
+	}
 	loginMissMu.Lock()
-	loginMissSet, loginMissAt = p == "", loginNow()
-	loginMissMu.Unlock()
-	return p
+	defer loginMissMu.Unlock()
+	return login.path
 }
 
 // shellName is the shell's file name, not its folder.
@@ -185,6 +219,7 @@ func tmuxFromLoginShell() string {
 	}
 	shells = append(shells, "/bin/zsh", "/bin/bash", "/bin/sh")
 
+	deadline := time.Now().Add(loginShellTotal)
 	seen := make(map[string]bool, len(shells))
 	for _, shell := range shells {
 		if shell == "" || seen[shell] || !executableFileExists(shell) {
@@ -192,8 +227,14 @@ func tmuxFromLoginShell() string {
 		}
 		seen[shell] = true
 
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-		out, err := exec.CommandContext(ctx, shell, "-lc", "command -v tmux").Output()
+		left := time.Until(deadline)
+		if left <= 0 {
+			break
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), min(2*time.Second, left))
+		cmd := exec.CommandContext(ctx, shell, "-lc", "command -v tmux")
+		cmd.WaitDelay = 200 * time.Millisecond // a profile that starts a program that keeps running holds the shell's output open: without this the timeout did not end the wait (#25088)
+		out, err := cmd.Output()
 		cancel()
 		if err != nil {
 			logDiscovery("login shell tmux lookup failed: shell=%q err=%v", shell, err)
