@@ -11,6 +11,14 @@ const { JSDOM } = require('jsdom');
     const dom = new JSDOM('<!doctype html><body></body>', { url: 'https://hub.example/', pretendToBeVisual: true });
     for (const k of ['window', 'document', 'localStorage', 'navigator']) Object.defineProperty(globalThis, k, { value: dom.window[k], configurable: true, writable: true });
     for (const k of ['MutationObserver', 'HTMLElement', 'Node', 'getComputedStyle']) if (dom.window[k]) Object.defineProperty(globalThis, k, { value: dom.window[k], configurable: true, writable: true });
+    // jsdom has no layout observer; geometry and wrapped-height coverage live in
+    // alerts_offer_banner_browser. Keep the observer lifecycle exercised here.
+    const observers = [];
+    globalThis.ResizeObserver = class {
+        constructor(callback) { this.callback = callback; this.disconnected = false; observers.push(this); }
+        observe(target) { this.target = target; this.callback(); }
+        disconnect() { this.disconnected = true; }
+    };
     let perm = 'default', asked = 0, answer = 'granted';
     class FakeNotification {
         static get permission() { return perm; }
@@ -49,6 +57,8 @@ const { JSDOM } = require('jsdom');
     turnOn();
     await new Promise(r => setTimeout(r, 20));
     assert.strictEqual(offers().length, 0, 'the button takes the offer away');
+    assert.ok(observers.at(-1).disconnected, 'dismissal disconnects the height observer');
+    assert.strictEqual(document.documentElement.style.getPropertyValue('--alerts-offer-height'), '', 'dismissal releases reserved space');
     assert.strictEqual(asked, 1);
     assert.strictEqual(dom.window.localStorage.getItem('coral-desktop-notify'), '1');
     assert.ok(toasts().some(t => /Alerts are on\. Change them in Settings > Notifications\./.test(t)), JSON.stringify(toasts()));
