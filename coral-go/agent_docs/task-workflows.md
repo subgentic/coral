@@ -389,7 +389,8 @@ coral-board task detail 101
 ```
 
 Each artifact needs a unique name and either a durable `uri` or inline `content`.
-The manifest is read leniently: a single object is a list of one, Windows line ends
+The manifest is read leniently: a single object is a list of one, the API body shape
+`{"artifacts": [...]}` is read as its list, Windows line ends
 and a line break inside a string are read as the text they mean, and an error names
 the artifact and the field that is wrong (with the field a common slip meant, such as
 `url` for `uri`). A `uri` that is a local file is refused with the `--output` that uploads it.

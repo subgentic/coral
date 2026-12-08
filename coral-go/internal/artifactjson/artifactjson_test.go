@@ -54,3 +54,34 @@ func TestAnErrorNamesTheArtifactAndTheField(t *testing.T) {
 		assert.Contains(t, err.Error(), c.want, c.in)
 	}
 }
+
+// Task #25057 (windows-link msg #318870): an agent wrote the HTTP API body shape, {"artifacts":[...]}, and was told 'artifact 1: field "name" is missing'; it took two retries to try a bare list.
+func TestTheAPIBodyShapeIsReadAsItsList(t *testing.T) {
+	rows, err := Parse([]byte(`{"artifacts":[{"name":"result","uri":"coral://artifacts/abc"},{"name":"notes","content":"ok"}]}`))
+	require.NoError(t, err)
+	require.Len(t, rows, 2)
+	assert.Equal(t, "result", rows[0]["name"])
+	assert.Equal(t, "notes", rows[1]["name"])
+
+	_, err = Parse([]byte(`{"artifacts":[{"name":"result","url":"coral://artifacts/abc"}]}`))
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `artifact 1 ("result"): field "url" is not read; did you mean "uri"?`, "an artifact inside the wrapper is checked as in a list")
+}
+
+func TestAnObjectThatIsNeitherAnArtifactNorTheWrapperNamesTheShapes(t *testing.T) {
+	for _, in := range []string{
+		`{"artifacts":[{"name":"result","uri":"coral://artifacts/abc"}],"task_id":7}`, // the wrapper with another key
+		`{"artifacts":{"name":"result","uri":"coral://artifacts/abc"}}`,               // the wrapper around one object, not a list
+		`{"outputs":[{"name":"result","uri":"coral://artifacts/abc"}]}`,               // another wrapper word
+		`{"uri":"coral://artifacts/abc"}`,                                             // one artifact without its name
+	} {
+		_, err := Parse([]byte(in))
+		require.Error(t, err, in)
+		for _, shape := range []string{`a JSON list of artifacts`, `one artifact object`, `{"artifacts": [...]}`} {
+			assert.Contains(t, err.Error(), shape, in)
+		}
+	}
+	_, err := Parse([]byte(`{"artifacts":[],"task_id":7}`))
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `keys artifacts, task_id`, "the error names the keys it found")
+}
