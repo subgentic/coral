@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jmoiron/sqlx"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -17,7 +16,7 @@ import (
 // #15340 (walk 23 M8: the Tasks tab said 5 on the Goals and Board tabs, the Tasks page said Open 7): the page's Open is the open tasks plus the ones finished today, but the tab's count read only the server's open total
 // until the list had been read. counts=1 takes the client's start of today (since) and says how many tasks were completed since: the tab adds them, so it says the list's number from its first read.
 func TestTaskCountsSaySinceWhenHowManyWereCompleted(t *testing.T) {
-	server, h := setupBoardTestServer(t)
+	server, _ := setupBoardTestServer(t)
 	base := server.URL + "/api/board/since-counts/tasks"
 	var ids []float64
 	for _, title := range []string{"one", "two", "three"} {
@@ -43,7 +42,9 @@ func TestTaskCountsSaySinceWhenHowManyWereCompleted(t *testing.T) {
 			require.Less(t, resp.StatusCode, 300, step.path)
 		}
 	}
-	// a fourth task is skipped now: it has a completed_at but is not "finished today" (the page's Open leaves it out too), so it must not be counted
+	// a fourth task is skipped now: it has a completed_at but is not "finished today" (the page's Open leaves it out too), so it must not be counted.
+	// It is cancelled through the API, on the server's own connection: an UPDATE on a second connection with no busy timeout
+	// failed with SQLITE_BUSY whenever it met the notices that create, claim and complete post after answering (#25051).
 	resp := postJSON(t, base, map[string]string{"title": "four", "body": "a task", "subscriber_id": "Operator", "created_by": "Operator"})
 	var four map[string]any
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&four))
@@ -53,11 +54,9 @@ func TestTaskCountsSaySinceWhenHowManyWereCompleted(t *testing.T) {
 		fourID, _ = four["task_id"].(float64)
 	}
 	require.NotZero(t, fourID, "%v", four)
-	outside, err := sqlx.Open("sqlite", boardTestDBPath(h))
-	require.NoError(t, err)
-	_, err = outside.Exec(`UPDATE board_tasks SET status='skipped', completed_at=? WHERE id=?`, time.Now().UTC().Format(time.RFC3339), int(fourID))
-	outside.Close()
-	require.NoError(t, err)
+	resp = postJSON(t, base+"/"+strconv.Itoa(int(fourID))+"/cancel", map[string]any{"subscriber_id": "Operator", "message": "not needed"})
+	resp.Body.Close()
+	require.Less(t, resp.StatusCode, 300, "cancel")
 	read := func(since string) (int, map[string]any) {
 		q := "?counts=1"
 		if since != "" {
