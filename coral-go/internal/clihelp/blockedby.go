@@ -34,6 +34,9 @@ func ParseBlockedBy(v string) (any, error) {
 		}
 		ids = append(ids, n)
 	}
+	if len(ids) == 0 { // only separators (",", ", ,"): no task named, which must not become "no blocker"
+		return nil, blockedByError(v)
+	}
 	return ids, nil
 }
 

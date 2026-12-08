@@ -24,7 +24,7 @@ func TestParseBlockedByTakesTheWaysPeopleWriteTaskNumbers(t *testing.T) {
 		require.NoError(t, err, in)
 		assert.Equal(t, want, got, in)
 	}
-	for _, in := range []string{"", "  ", "two", "2,x", "#", "0", "-3", "2;3", "[2,", `{"task_id":2}`, "2.5", "#2#3"} {
+	for _, in := range []string{"", "  ", "two", "2,x", "#", "0", "-3", "2;3", "[2,", `{"task_id":2}`, "2.5", "#2#3", ",", ", ,", " , "} {
 		_, err := ParseBlockedBy(in)
 		require.Error(t, err, in)
 		assert.Contains(t, err.Error(), `"2 3"`, "%q: the error shows the forms it takes", in)
