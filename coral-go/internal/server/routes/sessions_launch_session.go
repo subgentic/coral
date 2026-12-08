@@ -210,6 +210,11 @@ func (h *SessionsHandler) launchSession(ctx context.Context, spec launchSpec) (_
 			return nil, err
 		}
 	}
+	// The name is stored before the session exists: the agent list shows a session as soon as its terminal is up and reads display_name from session_meta, so a list read before this write showed a sign-in terminal
+	// as "Terminal" (task #25103). A launch that fails after this leaves only that unused name row, under an id nothing else has.
+	if displayName != "" {
+		h.ss.SetDisplayName(ctx, sessionID, displayName)
+	}
 	if backend == "pty" && h.backend != nil {
 		if logFile, err = h.startOnBackend(ctx, spec.BoardName, sessionName, agentType, absDir, sessionID, cmd); err != nil {
 			return nil, err
@@ -268,9 +273,6 @@ func (h *SessionsHandler) launchSession(ctx context.Context, spec launchSpec) (_
 			defer safego.Recover("server/routes/sessions_launch:h.recordCLIVersion")
 			h.recordCLIVersion(sessionID, agentType, userSettings)
 		}() // #3481
-	}
-	if displayName != "" {
-		h.ss.SetDisplayName(ctx, sessionID, displayName)
 	}
 	reply := map[string]any{
 		"ok": true, "session_id": sessionID, "session_name": sessionName,
