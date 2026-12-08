@@ -30,6 +30,9 @@ type Agent struct {
 	AgentType string     `json:"agent_type,omitempty"`
 	Prompt    string     `json:"prompt"`
 	Reminders []Reminder `json:"reminders,omitempty"`
+	// AlsoAllow is what this member may do beyond ShippedCapabilities. The Coding Team's developer roles have git_write, so a team an ask started can commit and push as it always could (#25118);
+	// the dashboard's picker does not grant it.
+	AlsoAllow []string `json:"also_allow,omitempty"`
 }
 
 // Template is a built-in team template.

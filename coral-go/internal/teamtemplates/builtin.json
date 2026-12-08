@@ -10,7 +10,10 @@
    },
    {
     "name": "Lead Developer",
-    "prompt": "You are the lead developer. Implement features, write code, and coordinate with the team via the message board. Wait for instructions from the Orchestrator before starting."
+    "prompt": "You are the lead developer. Implement features, write code, and coordinate with the team via the message board. Wait for instructions from the Orchestrator before starting.",
+    "also_allow": [
+     "git_write"
+    ]
    },
    {
     "name": "QA Engineer",
@@ -18,15 +21,24 @@
    },
    {
     "name": "DevOps Engineer",
-    "prompt": "You are a DevOps engineer. Own the build, the tests that run on every change, releases and the deployment tooling. Wait for instructions from the Orchestrator before starting."
+    "prompt": "You are a DevOps engineer. Own the build, the tests that run on every change, releases and the deployment tooling. Wait for instructions from the Orchestrator before starting.",
+    "also_allow": [
+     "git_write"
+    ]
    },
    {
     "name": "Frontend Dev",
-    "prompt": "You are a frontend developer. Build UI components, style pages, and ensure a great user experience. Wait for instructions from the Orchestrator before starting."
+    "prompt": "You are a frontend developer. Build UI components, style pages, and ensure a great user experience. Wait for instructions from the Orchestrator before starting.",
+    "also_allow": [
+     "git_write"
+    ]
    },
    {
     "name": "Backend Dev",
-    "prompt": "You are a backend developer. Build services, APIs and data storage, write their tests, and keep them secure and fast. Wait for instructions from the Orchestrator before starting."
+    "prompt": "You are a backend developer. Build services, APIs and data storage, write their tests, and keep them secure and fast. Wait for instructions from the Orchestrator before starting.",
+    "also_allow": [
+     "git_write"
+    ]
    },
    {
     "name": "Security Reviewer",

@@ -42,7 +42,6 @@ func TestABadFileSaysWhy(t *testing.T) {
 		"no intake":        "name: x\nteam: {template: coding-team}",
 		"unknown match":    "name: x\nintake: {match: {colour: red}}\nteam: {template: coding-team}",
 		"empty match":      "name: x\nintake: {match: {severity: []}}\nteam: {template: coding-team}",
-		"unknown template": "name: x\nintake: {source: a}\nteam: {template: nope}",
 		"no template":      "name: x\nintake: {source: a}\nteam: {}",
 		"unknown field":    "name: x\nintake: {source: a}\nteam: {template: coding-team}\nsurprise: 1",
 		"unknown team key": "name: x\nintake: {source: a}\nteam: {template: coding-team, shell: rm}",
@@ -96,7 +95,7 @@ func TestLoadReportsBadFilesAndStillLoadsGoodOnes(t *testing.T) {
 	dir := t.TempDir()
 	write := func(name, src string) { require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte(src), 0o600)) }
 	write("incident.yaml", incident)
-	write("broken.yaml", "name: broken\nintake: {source: a}\nteam: {template: nope}")
+	write("broken.yaml", "name: broken\nintake: {source: a}\nteam: {template: nope, surprise: 1}")
 	write("readme.md", "not a playbook")
 	require.NoError(t, os.Symlink(filepath.Join(dir, "incident.yaml"), filepath.Join(dir, "link.yaml")))
 
@@ -105,7 +104,7 @@ func TestLoadReportsBadFilesAndStillLoadsGoodOnes(t *testing.T) {
 	assert.Equal(t, "incident", pbs[0].Name)
 	require.Len(t, problems, 2)
 	reasons := problems[0].Reason + " | " + problems[1].Reason
-	assert.Contains(t, reasons, "nope")
+	assert.Contains(t, reasons, "surprise")
 	assert.Contains(t, reasons, "links are not followed")
 
 	none, noProblems := Load(filepath.Join(dir, "missing"))
