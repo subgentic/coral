@@ -6,6 +6,7 @@ import { el } from './dom_el.js';
 import { loadStyles } from './lazy_styles.js';
 const M = await importOnce('./artifact_markdown_model.js');
 const API = await importOnce('./artifact_markdown_api.js');
+const LIVE = () => importOnce('./artifact_markdown_pm.js'); // only when the person picks Live: the editor library and its code load with that choice, never before
 await loadStyles('artifact_markdown_editor.css');
 const makeButton = (text, cls, fn) => { const b = el('button', 'btn ' + cls, text); b.type = 'button'; b.addEventListener('click', fn); return b; };
 const HEX = /^[a-f0-9]{64}$/;
@@ -34,14 +35,15 @@ export function createMarkdownEditor({ body, footer, dialog, context, source: in
     const modes=el('div','amd-modes');modes.setAttribute('role','group');modes.setAttribute('aria-label','Editing mode');
     const renderedButton=makeButton('Rendered text','amd-mode-rendered',()=>switchMode('rendered'));
     const rawButton=makeButton('Raw text','amd-mode-raw',()=>switchMode('raw'));
-    const previewButton=makeButton('Preview','amd-preview-toggle',()=>{previewShown=!previewShown;draw();});modes.append(renderedButton,rawButton,previewButton);
-    const wrapper = el('div', 'amd-editor'); wrapper.append(modes, hint, status, conflict, documentHost, kept);
+    const liveButton=makeButton('Live','amd-mode-live',()=>switchMode('live'));let live=null,liveToken=0;const liveTools=el('div','amd-live-host');
+    const previewButton=makeButton('Preview','amd-preview-toggle',()=>{previewShown=!previewShown;draw();});modes.append(renderedButton,liveButton,rawButton,previewButton);
+    const wrapper = el('div', 'amd-editor'); wrapper.append(modes, liveTools, hint, status, conflict, documentHost, kept);
     const cancelButton = makeButton('Cancel', 'amd-cancel', () => cancel());
     const saveButton = makeButton('Save as new version', 'btn-primary amd-save', () => save(baseDigest));
     footer.prepend(cancelButton, saveButton); dialog.classList.add('av-markdown-edit'); body.replaceChildren(wrapper);
     const say = (text, error = false) => { status.textContent = text; status.classList.toggle('is-error', error); };
     const sync = () => { saveButton.disabled = busy || !!latest || (!pendingText && source === original); cancelButton.disabled = busy; documentHost.inert = busy; modes.inert = busy; };
-    const flush = () => { if (documentHost.contains(document.activeElement)) document.activeElement.blur(); };
+    const flush = () => { if (documentHost.contains(document.activeElement)) document.activeElement.blur(); live?.flushPending(); };
     const beforeLeave = next => {
         flush(); if (dead) return false;
         if (busy) { say('The version is being saved. Wait for its result before leaving.'); return true; }
@@ -64,7 +66,15 @@ export function createMarkdownEditor({ body, footer, dialog, context, source: in
         if (dead) return;
         renderedButton.setAttribute('aria-pressed',String(mode==='rendered'));rawButton.setAttribute('aria-pressed',String(mode==='raw'));
         previewButton.hidden=mode!=='raw';previewButton.setAttribute('aria-pressed',String(previewShown));
+        live?.destroy();live=null;liveToken++;liveTools.replaceChildren();liveButton.setAttribute('aria-pressed',String(mode==='live'));
         documentHost.replaceChildren();
+        if(mode==='live') {
+            hint.textContent='Edit the document as it looks. Select words for Bold, Italic, Heading, List, Quote or Link. Blocks you leave alone are saved exactly as they were; a block you change is written back as Markdown. Tables, code in lists, images and raw HTML are read-only here: use Raw text for them.';
+            let model;try{model=M.analyze(source,marked);}catch(error){documentHost.append(el('p','amd-readonly',error.message+' Use Raw text to continue editing.'));sync();return;}
+            const token=liveToken;
+            LIVE().then(L=>L.mountLive({model,documentHost,render,getSource:()=>source,setSource:next=>{source=next;pendingText=false;sync();say(source===original?'No text changes.':'Changed. Save as a new version when ready.');},say,toolbarHost:liveTools})).then(made=>{if(dead||mode!=='live'||token!==liveToken){made.destroy();return;}live=made;sync();made.focus();}).catch(error=>say(error.message||'Live editing could not load; use Raw text.',true));
+            sync();return;
+        }
         if(mode==='raw') {
             hint.textContent='Edit the whole Markdown file. Preview shows how it will render. Save creates a new version.';
             const input=el('textarea','amd-raw');input.setAttribute('aria-label','Markdown source');input.spellcheck=false;input.value=M.normalizeSource(source).text;
@@ -195,5 +205,5 @@ export function createMarkdownEditor({ body, footer, dialog, context, source: in
     // Do not follow document links while selecting/editing their words.
     const link = event => { if (event.target.closest('a')) event.preventDefault(); }; wrapper.addEventListener('click', link);
     draw(); say('Editing this version. Changes are saved only when you choose Save as a new version.'); documentHost.querySelector('.amd-text')?.focus();
-    return { cancel, beforeLeave, get dirty() { flush(); return source !== original || keptDrafts.length > 0; }, get busy() { return busy; }, destroy() { dead = true; window.removeEventListener('beforeunload', unload); cancelButton.remove(); saveButton.remove(); dialog.classList.remove('av-markdown-edit'); wrapper.remove(); document.querySelector('.amd-discard')?.close(); } };
+    return { cancel, beforeLeave, get dirty() { flush(); return source !== original || keptDrafts.length > 0; }, get busy() { return busy; }, destroy() { dead = true; live?.destroy(); window.removeEventListener('beforeunload', unload); cancelButton.remove(); saveButton.remove(); dialog.classList.remove('av-markdown-edit'); wrapper.remove(); document.querySelector('.amd-discard')?.close(); } };
 }
