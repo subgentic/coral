@@ -16,6 +16,7 @@ import (
 	"github.com/subgentic/coral/internal/agentsignin"
 	at "github.com/subgentic/coral/internal/agenttypes"
 	"github.com/subgentic/coral/internal/executil"
+	"github.com/subgentic/coral/internal/fsreplace"
 	"github.com/subgentic/coral/internal/safefs"
 	"github.com/subgentic/coral/internal/secfile"
 	"github.com/subgentic/coral/internal/secrets"
@@ -990,7 +991,7 @@ func retireNumberedKnowledge(dir string, bundle *KnowledgeBundle) {
 				}
 				to = filepath.Join(retired, fmt.Sprintf("%s-%d.md", slug, n))
 			}
-			_ = os.Rename(from, to)
+			_ = fsreplace.Rename(from, to)
 		}
 	}
 }
