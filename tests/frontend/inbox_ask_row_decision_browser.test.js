@@ -37,6 +37,7 @@ async function httpJson(method, path, body, headers = {}) {
         for (const width of [1280, 390]) {
             const q = `Which day should the release go out ${width}?`;
             const id = await ask(`@Operator ${q}`, ['Monday=reply', 'Friday=reply']);
+            const yn = `Ship the notes ${width}?`; await ask(`@Operator ${yn}`, ['Yes=reply', 'No=reply']); // a yes/no question: its Approve and Deny show at rest too (task #25087)
             await Emulation.setDeviceMetricsOverride({ width, height: 900, deviceScaleFactor: 1, mobile: width < 768 });
             await Emulation.setTouchEmulationEnabled({ enabled: width < 768 });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await quietLaunchNotice(Page, ev, BASE + '/'); await install(); await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
@@ -45,6 +46,14 @@ async function httpJson(method, path, body, headers = {}) {
             await waitFor(`!!(${row})`, width + ': the question has a row', 15000);
             const labels = await ev(`[...(${row}).querySelectorAll('button.inbox-offer')].map(b => b.textContent)`);
             assert.deepEqual(labels, ['Monday', 'Friday'], width + ': the decision buttons are on the row: ' + JSON.stringify(labels));
+            // the answer buttons show at rest, with no pointer over the row and nothing focused, as on a phone (task #25087, Beta walk of v2.1.31: at 1280 they showed only on hover)
+            if (width >= 768) await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: 5, y: 895 });
+            await ev(`document.activeElement && document.activeElement.blur(); true`);
+            const ynRow = `[...document.querySelectorAll('#group-table-view .nl-row')].find(r => r.textContent.includes(${JSON.stringify(yn)}))`;
+            await waitFor(`!!(${ynRow}) && (${ynRow}).querySelectorAll('button.inbox-approve-action, button.inbox-deny-action').length === 2`, width + ': the yes/no question has Approve and Deny', 15000);
+            if (process.env.CORAL_SCREENSHOT_DIR) { const fs = require('node:fs'), { setTheme } = require('./helpers/contrast'); fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR, { recursive: true }); for (const theme of ['dark', 'light']) { await setTheme(ev, theme); fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/ask-rows-${width}-${theme}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); } await setTheme(ev, 'dark'); }
+            const atRest = await ev(`[...(${row}).querySelectorAll('button.inbox-offer'), ...(${ynRow}).querySelectorAll('button.inbox-approve-action, button.inbox-deny-action')].map(b => [b.textContent, getComputedStyle(b).visibility])`);
+            assert.deepEqual(atRest, [['Monday', 'visible'], ['Friday', 'visible'], ['Approve', 'visible'], ['Deny', 'visible']], width + ': the answer buttons show at rest: ' + JSON.stringify(atRest));
             const size = await ev(`(() => { const b = (${row}).querySelector('button.inbox-offer'); const r = b.getBoundingClientRect(); return { h: r.height, w: r.width }; })()`);
             assert.ok(size.h >= 28 && size.w > 30, width + ': the button is a real target ' + JSON.stringify(size));
             const replies = async () => (await httpJson('GET', `/api/board/${B}/messages?subscriber_id=Day%20Picker`, undefined, tok)).data.filter(m => m.subscriber_id === 'Operator' && m.content.includes('Monday')).length;
