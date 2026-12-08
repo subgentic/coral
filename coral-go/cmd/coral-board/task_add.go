@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"reflect"
 	"strconv"
 	"strings"
 	"time"
@@ -45,12 +44,13 @@ func cmdTaskAdd(st *boardState, args []string) {
 	assignee := fs.String("assignee", "", "Assign task to a specific agent")
 	var blockedBy listFlag
 	fs.Var(&blockedBy, "blocked-by", "Tasks it waits on (can be repeated): 2,3 or \"2 3\" or \"#2 #3\", or JSON: [1] or [{\"task_id\":1,\"condition\":\"success\",\"required_artifacts\":[\"build\"]}]")
-	outputs := fs.String("outputs", "", "Comma-separated required output artifact names")
+	var outputs, reviewers, notify listFlag
+	fs.Var(&outputs, "outputs", "Comma-separated required output artifact names (can be repeated)")
 	workflow := fs.String("workflow", "", "Workflow name (e.g. Build -> Test -> Release)")
 	stage := fs.String("stage", "", "Stage name")
 	instructions := fs.String("workflow-instructions", "", "Additional instructions appended to Coral's default task workflow")
-	reviewers := fs.String("reviewers", "", "Who reviews it, comma separated (\"Security Reviewer,QA Engineer\"): Coral delegates the review to them when the task is submitted (used when the orchestrator or the Operator adds the task)")
-	notify := fs.String("notify", "", "Members told when the task completes or is approved, comma separated (\"DevOps,QA Engineer\"): they get the same notice with the head SHA, not only its creator")
+	fs.Var(&reviewers, "reviewers", "Who reviews it, comma separated, can be repeated (\"Security Reviewer,QA Engineer\"): Coral delegates the review to them when the task is submitted (used when the orchestrator or the Operator adds the task)")
+	fs.Var(&notify, "notify", "Members told when the task completes or is approved, comma separated, can be repeated (\"DevOps,QA Engineer\"): they get the same notice with the head SHA, not only its creator")
 	completionGates := fs.String("completion-gates", "", "JSON completion gates (experimental and disabled by default)")
 	remindAt := fs.String("remind-at", "", "A one-time reminder to the assignee (or the orchestrator) at that time: \"2026-10-19 21:58\", 21:58, 2026-10-19, 30m, 2h or 3d")
 	parent := fs.Int64("parent", 0, "Parent task ID")
@@ -90,19 +90,20 @@ func cmdTaskAdd(st *boardState, args []string) {
 		}
 		remindAtUTC = at.UTC().Format(time.RFC3339)
 	}
-	var parsed []any
-	for _, v := range blockedBy {
-		if v == "" {
-			continue
-		}
-		d, err := clihelp.ParseBlockedBy(v)
+	deps, err := clihelp.MergedBlockedBy(blockedBy) // a repeated --blocked-by adds up (#341)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error: %v. Nothing was created.\n", err)
+		os.Exit(2)
+	}
+	required, errOutputs := clihelp.MergedNames("outputs", outputs, false) // artifact names are matched exactly
+	reviewerNames, errReviewers := clihelp.MergedNames("reviewers", reviewers, true)
+	notifyNames, errNotify := clihelp.MergedNames("notify", notify, true)
+	for _, err := range []error{errOutputs, errReviewers, errNotify} {
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "Error: %v. Nothing was created.\n", err)
 			os.Exit(2)
 		}
-		parsed = append(parsed, d)
 	}
-	deps := mergeBlockedBy(parsed)
 	var gates any
 	if *completionGates != "" {
 		if err := json.Unmarshal([]byte(*completionGates), &gates); err != nil {
@@ -117,8 +118,8 @@ func cmdTaskAdd(st *boardState, args []string) {
 		if !goalGiven && fu.goal > 0 {
 			*goal = fu.goal
 		}
-		if *reviewers == "" {
-			*reviewers = fu.reviewers
+		if len(reviewerNames) == 0 && fu.reviewers != "" {
+			reviewerNames = strings.Split(fu.reviewers, ",")
 		}
 		if *assignee == "" {
 			*assignee = fu.assignee
@@ -162,7 +163,7 @@ func cmdTaskAdd(st *boardState, args []string) {
 		reqBody["force"] = true
 	}
 	if *goalFrom > 0 {
-		cmdTaskAddFromRequest(st, *goalFrom, title, *taskBody, *priority, *assignee, subscriberID, goalGiven || deps != nil || *workflow != "" || *outputs != "" || *reviewers != "" || *remindAt != "" || *parent != 0 || *retryOf != 0 || *completionGates != "" || *stage != "" || *instructions != "")
+		cmdTaskAddFromRequest(st, *goalFrom, title, *taskBody, *priority, *assignee, subscriberID, goalGiven || deps != nil || *workflow != "" || len(required) > 0 || len(reviewerNames) > 0 || *remindAt != "" || *parent != 0 || *retryOf != 0 || *completionGates != "" || *stage != "" || *instructions != "")
 		return
 	}
 	if *goal > 0 {
@@ -174,33 +175,15 @@ func cmdTaskAdd(st *boardState, args []string) {
 	if deps != nil {
 		reqBody["blocked_by"] = deps
 	}
-	var required []string
-	for _, name := range strings.Split(*outputs, ",") {
-		if name = strings.TrimSpace(name); name != "" {
-			required = append(required, name)
-		}
-	}
 	workflowBody := map[string]any{"name": *workflow, "stage": *stage, "instructions": *instructions, "required_outputs": required, "parent_task_id": *parent, "retry_of": *retryOf}
 	if gates != nil {
 		workflowBody["completion_gates"] = gates
 	}
-	if *reviewers != "" {
-		var names []string
-		for _, r := range strings.Split(*reviewers, ",") {
-			if r = strings.TrimSpace(r); r != "" {
-				names = append(names, r)
-			}
-		}
-		workflowBody["reviewers"] = names
+	if len(reviewerNames) > 0 {
+		workflowBody["reviewers"] = reviewerNames
 	}
-	if *notify != "" {
-		var names []string
-		for _, n := range strings.Split(*notify, ",") {
-			if n = strings.TrimSpace(n); n != "" {
-				names = append(names, n)
-			}
-		}
-		workflowBody["notify"] = names
+	if len(notifyNames) > 0 {
+		workflowBody["notify"] = notifyNames
 	}
 	if *goalProposal > 0 {
 		reqBody["goal_proposal_id"] = *goalProposal
@@ -328,60 +311,4 @@ func resolveFollowUp(st *boardState, id, parent, retryOf, goalFrom int64) follow
 		out.assignee = *parentTask.AssignedTo
 	}
 	return out
-}
-
-// mergeBlockedBy joins the values of a repeated --blocked-by, in the order given, each task once. One value is sent as it was parsed. A JSON object
-// (it can name a condition) takes the place of a bare number for the same task; two different objects are both sent, for the server to judge.
-func mergeBlockedBy(values []any) any {
-	switch len(values) {
-	case 0:
-		return nil
-	case 1:
-		return values[0]
-	}
-	var out []any
-	add := func(item any) {
-		id, isObject := blockedByTask(item)
-		for i, have := range out {
-			haveID, haveObject := blockedByTask(have)
-			switch {
-			case reflect.DeepEqual(have, item), id != 0 && id == haveID && !isObject:
-				return
-			case id != 0 && id == haveID && !haveObject:
-				out[i] = item
-				return
-			}
-		}
-		out = append(out, item)
-	}
-	for _, v := range values {
-		switch list := v.(type) {
-		case []int64:
-			for _, n := range list {
-				add(float64(n)) // as JSON reads a number, so 2 and [2] are the same task
-			}
-		case []any:
-			for _, item := range list {
-				add(item)
-			}
-		}
-	}
-	if out == nil {
-		return []any{}
-	}
-	return out
-}
-
-// blockedByTask is the task of this board a dependency names (0 when it names none, or names a board: that is only ever an exact duplicate of itself)
-// and whether it is written as an object.
-func blockedByTask(item any) (float64, bool) {
-	if object, ok := item.(map[string]any); ok {
-		if _, otherBoard := object["board_id"]; otherBoard {
-			return 0, true
-		}
-		id, _ := object["task_id"].(float64)
-		return id, true
-	}
-	id, _ := item.(float64)
-	return id, false
 }
