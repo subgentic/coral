@@ -86,6 +86,21 @@ tasks:
 - **reviewers**: at least N distinct reviewers approved the newest approved round, and that approval covers the head (a patch attached after the approval means the approvals were of other bytes, so none count). The author never counts; one reviewer twice counts once.
 - **pull_request**: a pull request link is recorded on the task (a pull-request row, a link or text in its rows, or a pull-request link in the completion message). **commit**: a commit is recorded (the candidate revision, the submitted head, or a patch or landed-commit row with a revision).
 
+### The same rules as `workflow:` steps
+
+`workflow:` is the same rules written as a list of steps, each one a few primitives (a playbook has `tasks:` or `workflow:`, not both). A step guards an event, written `<object>.<event>` (`task.create`, `task.submit_review`, `task.complete`, `goal.all_tasks_done`); its `name` is yours and Coral does not read it. `applies_to: { task.scope: shared }` may be written out: a step governs Coral's shared tasks, never an agent's own to-do, and no other scope exists.
+
+```yaml
+workflow:
+  level: warn                                       # the default level of every step
+  steps:
+    - { on: task.create, needs: { task.goal: set } }
+    - { name: change, on: task.submit_review, level: require, needs: { task.evidence.pull_request: link, task.evidence.commit: sha } }
+    - { name: review, on: task.complete, task.approvals: { count: 2 } }
+```
+
+Today Coral enforces `needs: task.evidence.pull_request: link` and `task.evidence.commit: sha` (the evidence rules above), `task.approvals: { count: N }` (the reviewers rule) and `task.goal: set` (the board's require-a-goal rule, already on for a team an ask started), each at the step's `level` (else the workflow's). The other primitives of the design (`task.body`, `task.acceptance`, `task.worktree`, `task.approvals.from`, `by`, `ask: operator.approve`, `on: goal.all_tasks_done` with `do: goal.close`) are read and checked, and Coral notes that each is not enforced yet. An unknown field, check or event is a note too, never a refusal.
+
 **warn.** A rule that is not met never refuses a move: it is recorded as a **rule warning** (task, rule, what is missing) shown on the task (`rule_warnings` in its detail) and on the goal (`rule_warnings` and `rule_warning_count`, the open ones), checked when the task's last reviewer approves and when it completes. A warning closes (`met`) when a later check finds the rule met.
 
 **require.** The server refuses the move and says exactly what is missing and the one next step:

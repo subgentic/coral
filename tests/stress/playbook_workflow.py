@@ -197,13 +197,13 @@ team:
   agent_type: claude
   dir: {repo}
   brief: "Build {{{{title}}}} (ask {{{{id}}}}). Acceptance: {{{{text}}}}"
-tasks:
+workflow:
   level: warn
-  move:
-    review: {{ reviewers: 1, level: require }}
-    evidence:
-      - {{ kind: pull_request, level: require }}
-      - commit
+  steps:
+    - {{ on: task.create, needs: {{ task.goal: set }} }}
+    - {{ name: change, on: task.submit_review, level: require, needs: {{ task.evidence.pull_request: link }} }}
+    - {{ name: commit, on: task.submit_review, needs: {{ task.evidence.commit: sha }} }}
+    - {{ name: review, on: task.complete, level: require, task.approvals: {{ count: 1 }} }}
 """, {"source": "jira", "id": "ENG-42", "title": "Add a CSV export", "text": "A button that downloads the list as CSV", "labels": ["agent-ready"]},
              ["happy", "negative"], 2, "pull_request", ["evidence:commit"])
 
