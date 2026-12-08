@@ -163,9 +163,6 @@ function folderHead(node, t) {
 function drawTable({ onlyIfSame = false } = {}) { // onlyIfSame: draw only what is written in place (counts, status) and answer 'changed' when the rows would be drawn again
     const host = document.getElementById('group-table-view');
     const src = open && sources.get(open.kind);
-    // This view restores its own scroll offsets; native anchoring must not apply
-    // a second correction after toolbar mutations or row replacement (#25228).
-    if (host) host.style.overflowAnchor = 'none';
     // Capture before source builders mutate the live toolbar and force layout (#22355).
     const scrolls = [];
     if (src && host?.dataset.group === open.kind + ':' + open.key) {
@@ -226,11 +223,7 @@ function drawTable({ onlyIfSame = false } = {}) { // onlyIfSame: draw only what 
     host.querySelectorAll('.group-table-status').forEach((p, i) => { const t = tables[i]?.status; if (t && p.textContent !== t) p.textContent = t; });
     // Replacing rows temporarily empties the scroller and clamps its position.
     // Keep the current folder's place through every refresh, including count-only updates.
-    const restoreScroll = () => { for (const [element, top] of scrolls) element.scrollTop = top; };
-    restoreScroll();
-    // Row modes mount in a microtask. Restore after that final geometry too,
-    // before paint and before another user input can change the position.
-    if (scrolls.length) { const group = host.dataset.group; queueMicrotask(() => { if (host.isConnected && host.dataset.group === group) restoreScroll(); }); }
+    for (const [element, top] of scrolls) element.scrollTop = top;
     if (toolbarFocus?.isConnected && document.activeElement !== toolbarFocus) {
         toolbarFocus.focus({ preventScroll: true });
         if (toolbarCaret) toolbarFocus.setSelectionRange(...toolbarCaret);
