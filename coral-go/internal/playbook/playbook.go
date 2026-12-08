@@ -106,7 +106,9 @@ type AskOperator struct {
 	Level string `json:"level,omitempty"`
 }
 
-func (r Rules) askOn() bool { return r.AskOperator != nil && r.levelOf(r.AskOperator.Level) != LevelOff }
+func (r Rules) askOn() bool {
+	return r.AskOperator != nil && r.levelOf(r.AskOperator.Level) != LevelOff
+}
 
 // AskAt is the level of the Operator's sign-off.
 func (r Rules) AskAt() string {
