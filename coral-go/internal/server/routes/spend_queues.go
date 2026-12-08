@@ -331,7 +331,7 @@ func (h *SpendQueuesHandler) manager(w http.ResponseWriter, r *http.Request) (wh
 	if actor.Kind == ActorToken && actor.Session != "" && h.B != nil {
 		if is, err := h.B.SessionIsRegisteredOrchestrator(r.Context(), actor.Session); err == nil && is {
 			if sub, err := h.B.GetSubscriptionBySessionName(r.Context(), actor.Session); err == nil && sub != nil {
-				return actor.Name, sub.Project, true
+				return sub.SubscriberID, sub.Project, true // the actor has no member name on this route (#25020)
 			}
 		}
 	}
