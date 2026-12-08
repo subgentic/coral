@@ -887,7 +887,7 @@ func (t *terminalStream) composerSend(msg terminalFrame) {
 		}
 		heldID, err := t.h.deliverPersonSend(t.ctx, t.name, t.agentType, t.sessionID, msg.Data, t.viaHub, reply)
 		if heldID != "" {
-			wsWriteJSON(t.ctx, t.conn, map[string]any{"type": "terminal_input_held", "id": id, "held_id": heldID, "note": heldNote})
+			wsWriteJSON(t.ctx, t.conn, map[string]any{"type": "terminal_input_held", "id": id, "held_id": heldID, "note": t.h.heldNoteFor(heldID)})
 			return
 		}
 		if err == nil {
