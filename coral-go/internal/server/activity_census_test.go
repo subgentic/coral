@@ -70,6 +70,7 @@ var activityCommentsOut = map[string]string{
 
 // activityNotAnInboxAction: a route a person (or an agent) can reach that is not an action in the Inbox, with why.
 var activityNotAnInboxAction = map[string]string{
+	"POST /api/board/{project}/playbook/steps":                             "the Operator or the team's Orchestrator adds or removes one workflow step of the team's playbook (task #25149): kept on the team's intake row and posted to the board; not an answer to a question or a review verdict, so not an Inbox action",
 	"POST /api/board/{project}/tasks/{taskID}/waive":                       "the Operator's waiver of one playbook rule on one task (#24790): kept on the task and the ask (board_rule_waivers) and posted to the board, not an Inbox action",
 	"POST /api/artifacts/{id}/reveal":                                      "the local Operator reveals the stored file in Finder (#23712); no artifact, review, team or message state changes, so this is not an Inbox action",
 	"POST /api/artifacts/{id}/gdoc/share":                                  "the owner shares a file to their own Google Doc (#19996, behind an experimental switch): not an Inbox action; the audit row for it comes with the share itself (slice 2)",

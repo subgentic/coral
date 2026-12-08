@@ -434,6 +434,8 @@ a POST /api/board/{project}/tasks/{taskID}/complete
 a POST /api/board/{project}/tasks/{taskID}/mark-landed
 a POST /api/board/{project}/tasks/{taskID}/nudge
 b POST /api/board/{project}/tasks/{taskID}/waive
+c GET /api/board/{project}/playbook/steps
+a POST /api/board/{project}/playbook/steps
 a POST /api/board/{project}/tasks/{taskID}/reply
 a POST /api/board/{project}/tasks/{taskID}/park
 a POST /api/board/{project}/tasks/{taskID}/publish
