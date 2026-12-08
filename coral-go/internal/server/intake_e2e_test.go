@@ -696,3 +696,83 @@ func TestALaunchTeamBodyCannotMarkATeamAsLedOnItsOwn(t *testing.T) {
 	boardID, _ := out["board_id"].(string)
 	assert.True(t, e.srv.boardStore.TeamLed(ctx, boardID))
 }
+
+// #25142: team.models and team.capabilities. The members a playbook starts carry the model and the narrowed capabilities it names; a name that is no member is a note and the ask still starts; a playbook in a
+// repository may only remove capabilities (a widening makes the file invalid and names the member and the capability), while Coral's own playbooks folder may add.
+func TestIntakeAppliesTeamModelsAndCapabilitiesAndKeepsARepoPlaybookNarrow(t *testing.T) {
+	e := newIntakeEnv(t)
+	ctx := context.Background()
+	pbDir := filepath.Join(e.srv.cfg.CoralDir(), "playbooks")
+	members := func(boardID string) map[string]*store.LiveSession {
+		all, err := store.NewSessionStore(e.srv.db).GetAllLiveSessions(ctx)
+		require.NoError(t, err)
+		out := map[string]*store.LiveSession{}
+		for i := range all {
+			s := all[i]
+			if s.BoardName != nil && *s.BoardName == boardID {
+				name := s.AgentName
+				if s.DisplayName != nil && *s.DisplayName != "" {
+					name = *s.DisplayName
+				}
+				out[name] = &s
+			}
+		}
+		return out
+	}
+	caps := func(s *store.LiveSession) map[string][]string {
+		require.NotNil(t, s.Capabilities)
+		var c map[string][]string
+		require.NoError(t, json.Unmarshal([]byte(*s.Capabilities), &c))
+		return c
+	}
+	body := strings.NewReplacer("%DIR%", e.work).Replace(`name: sweep
+intake: { source: tpl, match: { label: sweep } }
+team:
+  template: bug-sweep
+  agent_type: terminal
+  dir: %DIR%
+  models:
+    Fixer: claude-sonnet-4-5
+    Ghost: claude-opus-4-1
+  capabilities:
+    Fixer: { deny: [shell] }
+    Reproducer: { allow: [file_read] }
+    Nobody: { deny: [file_write] }
+`)
+	require.NoError(t, os.WriteFile(filepath.Join(pbDir, "sweep.yaml"), []byte(body), 0o600))
+	code, out := e.post(t, `{"source":"tpl","id":"M-1","title":"Sweep","labels":["sweep"]}`, e.withKey)
+	require.Equal(t, http.StatusCreated, code, out)
+	notes, _ := json.Marshal(out["notes"])
+	assert.Contains(t, string(notes), "team.models.Ghost names no member of bug-sweep; ignored")
+	assert.Contains(t, string(notes), "team.capabilities.Nobody names no member of bug-sweep; ignored")
+	got := members(out["board_id"].(string))
+	require.Len(t, got, 3)
+	// (a terminal agent keeps no model on its row; routes' TestAPlaybooksModelsAndCapabilitiesGoToTheMembersItNames checks the model each member is asked to start with)
+	assert.Contains(t, caps(got["Fixer"])["deny"], "shell", "a denied capability")
+	assert.Equal(t, []string{"file_read"}, caps(got["Reproducer"])["allow"], "a smaller allow list")
+	assert.ElementsMatch(t, []string{"file_read", "file_write", "shell", "web_access", "agent_spawn"}, caps(got["Orchestrator"])["allow"], "a member the playbook does not name keeps the template's")
+
+	// Coral's own folder may add (git_write is not in a built-in member's set); a repository's playbook may not.
+	widen := strings.NewReplacer("%DIR%", e.work).Replace(`name: %NAME%
+intake: { source: tpl, match: { label: %NAME% } }
+team:
+  template: bug-sweep
+  agent_type: terminal
+  dir: %DIR%
+  capabilities:
+    Fixer: { allow: [file_read, git_write] }
+`)
+	require.NoError(t, os.WriteFile(filepath.Join(pbDir, "own.yaml"), []byte(strings.ReplaceAll(widen, "%NAME%", "own")), 0o600))
+	code, out = e.post(t, `{"source":"tpl","id":"M-2","title":"Own","labels":["own"]}`, e.withKey)
+	require.Equal(t, http.StatusCreated, code, out)
+	assert.Equal(t, []string{"file_read", "git_write"}, caps(members(out["board_id"].(string))["Fixer"])["allow"], "Coral's own folder may add")
+
+	repoPB := filepath.Join(e.work, ".coral", "playbooks") // the first team above made the work folder a repository the intake reads
+	require.NoError(t, os.MkdirAll(repoPB, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(repoPB, "repo.yaml"), []byte(strings.ReplaceAll(widen, "%NAME%", "repo")), 0o600))
+	code, out = e.post(t, `{"source":"tpl","id":"M-3","title":"Repo","labels":["repo"]}`, e.withKey)
+	assert.Equal(t, http.StatusUnprocessableEntity, code, out)
+	problems, _ := json.Marshal(out["playbook_problems"])
+	assert.Contains(t, string(problems), `team.capabilities.Fixer.allow: \"git_write\" is not something the template gives Fixer`)
+	assert.Contains(t, string(problems), "can only remove capabilities")
+}

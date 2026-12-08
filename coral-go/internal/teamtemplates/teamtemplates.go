@@ -24,15 +24,37 @@ type Reminder struct {
 	At   string `json:"at"`
 }
 
+// Capabilities is a member's allow and deny lists.
+type Capabilities struct {
+	Allow []string `json:"allow,omitempty"`
+	Deny  []string `json:"deny,omitempty"`
+}
+
+// Allowed is what the member may do: its own allow list, else the shipped set (a copy).
+func (a Agent) Allowed() []string {
+	if a.Capabilities != nil && len(a.Capabilities.Allow) > 0 {
+		return append([]string(nil), a.Capabilities.Allow...)
+	}
+	return append([]string(nil), ShippedCapabilities...)
+}
+
+// Denied is what the member may not do.
+func (a Agent) Denied() []string {
+	if a.Capabilities == nil {
+		return nil
+	}
+	return append([]string(nil), a.Capabilities.Deny...)
+}
+
 // Agent is one member of a template.
 type Agent struct {
 	Name      string     `json:"name"`
 	AgentType string     `json:"agent_type,omitempty"`
 	Prompt    string     `json:"prompt"`
 	Reminders []Reminder `json:"reminders,omitempty"`
-	// AlsoAllow is what this member may do beyond ShippedCapabilities. The Coding Team's developer roles have git_write, so a team an ask started can commit and push as it always could (#25118);
-	// the dashboard's picker does not grant it.
-	AlsoAllow []string `json:"also_allow,omitempty"`
+	// Capabilities is what this member may do, in Coral's capability names. Nil: ShippedCapabilities, the dashboard's set. The Coding Team's developer roles name git_write on top of it, so a team an ask
+	// started can commit and push as it always could (#25118, #25142).
+	Capabilities *Capabilities `json:"capabilities,omitempty"`
 }
 
 // Template is a built-in team template.

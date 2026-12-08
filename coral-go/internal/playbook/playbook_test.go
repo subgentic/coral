@@ -212,7 +212,6 @@ func TestAnUnknownEvidenceKindOrLevelIsRefusedByName(t *testing.T) {
 func TestFieldsTheSpecCutAreRefusedWithTheirName(t *testing.T) {
 	base := "name: x\nintake: {source: a}\nteam: {template: coding-team%s}\n%s"
 	for name, c := range map[string][2]string{
-		"team.models":         {", models: { orchestrator: large }", ""},
 		"team.roles":          {", roles: [a]", ""},
 		"team.limits":         {", limits: { hours: 1 }", ""},
 		"tasks.create":        {"", "tasks:\n  create: { by: [orchestrator] }\n"},
@@ -257,4 +256,28 @@ func TestCheckTemplateAcceptsANameOrItsSlugAndListsTheValidOnes(t *testing.T) {
 	err = p.CheckTemplate([]string{"Coding Team", "Bug sweep"})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "coding-team, bug-sweep")
+}
+
+// #25142: team.models and team.capabilities parse; a name that is no member is a note; a repository's playbook may only narrow.
+func TestTeamModelsAndCapabilitiesParseAndAreCheckedAgainstTheTemplate(t *testing.T) {
+	p, err := Parse("x", []byte("name: x\nintake: {any: true}\nteam:\n  template: coding-team\n  models: { Fixer: sonnet, Ghost: opus }\n  capabilities:\n    Fixer: { allow: [file_read, 'shell:go test *'], deny: [web_access] }\n    Nobody: { deny: [file_write] }\n"))
+	require.NoError(t, err)
+	assert.Equal(t, map[string]string{"Fixer": "sonnet", "Ghost": "opus"}, p.Team.Models)
+	assert.Equal(t, Caps{Allow: []string{"file_read", "shell:go test *"}, Deny: []string{"web_access"}}, p.Team.Capabilities["Fixer"])
+
+	template := []Member{{Name: "Fixer", Allow: []string{"file_read", "file_write", "shell"}}}
+	require.NoError(t, p.CheckMembers(template), "a bare shell covers a shell pattern, and a smaller list narrows")
+	assert.Contains(t, p.Notes, "team.models.Ghost names no member of coding-team; ignored")
+	assert.Contains(t, p.Notes, "team.capabilities.Nobody names no member of coding-team; ignored")
+
+	p.Dir = "/repo"
+	require.NoError(t, p.CheckMembers(template), "in a repository, narrowing is allowed")
+	wide, err := Parse("x", []byte("name: x\nintake: {any: true}\nteam: {template: coding-team, capabilities: {Fixer: {allow: [file_read, git_write]}}}"))
+	require.NoError(t, err)
+	require.NoError(t, wide.CheckMembers(template), "Coral's own folder (no Dir) may add")
+	wide.Dir = "/repo"
+	err = wide.CheckMembers(template)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `"git_write"`)
+	assert.Contains(t, err.Error(), "can only remove capabilities")
 }
