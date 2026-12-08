@@ -126,4 +126,9 @@ func TestACleanupThatPanicsIsAFailedCleanupNotARunningOne(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("the holder's team was never told the cleanup failed")
 	}
+	// the team is told before the slot is closed as failed and the state saved: end the test only after that, or the state file's write races the removal of its folder (task #25085)
+	require.Eventually(t, func() bool {
+		st, _ := m.Queue().Status("ts")
+		return len(st.Resource.Dirty) == 1 && st.Resource.Dirty[0].Failed
+	}, 3*time.Second, 5*time.Millisecond, "the slot was left running, not closed as failed")
 }
