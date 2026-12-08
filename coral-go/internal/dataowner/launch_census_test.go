@@ -49,6 +49,7 @@ var pinnedSites = map[string]string{
 	"scheduler.go JobScheduler.killRunSession":                 background + ": only reached from JobScheduler.Run's ticks and the run handlers",
 	"scheduler_turn.go JobScheduler.endRunSession":             background + ": only reached from JobScheduler.Run's ticks",
 	"launcher.go AgentLauncher.BuildSchedulerLaunchFn":         background + ": a scheduled job's launch, from the scheduler's ticks and the run handlers; it ends the agent only when the job's prompt could not be typed, so the run is failed with the reason and not left Running (#17520)",
+	"sessions_sleep.go SessionsHandler.sleepTeam":              person + ": the Sleep team handler, and the intake close-out of a team its ask started, run once when that ask's goal is closed",
 	"workflow_runner.go WorkflowRunner.KillRun":                person + ": the workflow run's kill handler",
 	"workflow_steps.go WorkflowRunner.executeAgentInteractive": background + ": the workflow agent step, reached from the workflow runner",
 	"chief_checks.go ChiefChecksHandler.wake":                  background + ": only from Chief check delivery (the person-only Run now handler, scheduled delivery or Poll); delivery requires the Operator-saved trigger snapshot AND current wake consent, pinned live board membership, non-paused board and receive mode; wake also reserves ordinary live/hourly grant caps, paces, and uses the existing wake permissions",

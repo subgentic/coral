@@ -43,7 +43,7 @@ const HEX = 'a'.repeat(64);
                 const p = await ev(`(() => { const a = window.__tp.pane(); if (!a) return null; const names = [...a.querySelectorAll('button, a, .menu-item')].filter(x => x.matches('.menu-item') || window.__na.vis(x)).map(x => x.matches('.menu-item') ? (x.querySelector('.more-item-label') || x).textContent.trim() : window.__na.name(x)); const hd = a.querySelector('h2'); return { heading: hd ? window.__na.text(hd) : '', names }; })()`);
                 assert.ok(p, 'an aside named Details is open');
                 assert.ok(p.heading.includes(ART), `its h2 names the artifact (got ${JSON.stringify(p.heading)})`);
-                for (const n of ['Close details', 'Open', 'Download', 'Copy link']) assert.ok(p.names.some(x => x === n || x.startsWith(n)), `a control named ${n} (got ${JSON.stringify(p.names)})`);
+                for (const n of ['Close details', 'Open', 'Share', 'Copy link']) assert.ok(p.names.some(x => x === n || x.startsWith(n)), `a control named ${n} (got ${JSON.stringify(p.names)})`);
                 assert.ok(await ev(`/The settings audit text\\./.test(window.__na.text(window.__tp.pane()))`), 'the pane shows the artifact text');
             });
             await S.run(`${label}: the pane is ${mobile ? 'a sheet over the page' : (w >= 1500 ? '460 px wide' : 'a sheet over the page, and the sidebar keeps its width')}`, async () => {

@@ -22,7 +22,12 @@ export const ACCEPTED_START_CSS = 106343;
 // Task #24810 (Orchestrator, Operator's standing OK of 12-06 for small start-byte raises): +13 gz in app.js, "not-found toast outlives its redirect; live list ready only after rows draw" (the two fixes of the v2.1.30 routes_browser red). The accepted size is gzip -9 under go1.26.11; remove this line once main carries it.
 // Task #24822 adds +15 gz on top: the Tab trap counts a control as a stop only when it is visible (a hidden one left the focus on <body>, a11y_pass_149's flake).
 // Task #24851 adds +17 gz on top: the page is ready only once the first list from the server is rendered, not on an earlier empty draw (a pin or feed message schedules one).
-export const ACCEPTED_START_APP = 394904;
+// v2.1.31 only (task #24794, the Orchestrator's OK of 12-06 under the Operator's standing OK for small app.js raises): Automations > Asks puts the /automations/asks/<id> route (routes.js, +23 gz) and the coral://asks/<id> link kind
+// (coral_ref.js, coral_subject_refs.js, +18 gz) on the start path, since a page load or any message can carry them: app.js may be up to this many gz bytes (measured with go1.26.11) without failing. Remove once main carries v2.1.31.
+// On release/v2.1.31 rebased onto the v2.1.30 head: the v2.1.30 allowance above (394904) plus this +41.
+// Task #24814 adds +3 gz on top: the list by status's failed import still marks the live list ready (the same two-line cause as #24810's readiness fix).
+// Task #24827 adds +11 gz on top: the trap's visibility test falls back to the box test where Element.checkVisibility is missing (Safari before 17.4).
+export const ACCEPTED_START_APP = 394959;
 
 export function compare(base, head, acceptedCss = 0, acceptedApp = 0) {
     const grew = head.app > Math.max(base.app, acceptedApp) || head.css > Math.max(base.css, acceptedCss);

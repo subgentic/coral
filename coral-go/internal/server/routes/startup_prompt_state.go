@@ -24,7 +24,7 @@ func (h *SessionsHandler) startupPromptState(name, agentType, sessionID string) 
 			stamp = st
 		}
 	}
-	on, why := h.startupScreens.read(promptReadKey(sessionID, name, agentType), stamp, time.Now(), func() (bool, string) {
+	on, why, changed := h.startupScreens.readNoting(promptReadKey(sessionID, name, agentType), stamp, time.Now(), func() (bool, string) {
 		ctx, cancel := context.WithTimeout(context.Background(), loginScreenTimeout)
 		defer cancel()
 		screen, err := h.agentScreen(ctx, name, agentType, sessionID, stamp)
@@ -49,6 +49,12 @@ func (h *SessionsHandler) startupPromptState(name, agentType, sessionID string) 
 		}
 		return true, reason + "\x00" + question
 	})
+	if changed {
+		// The dashboards' list was built from the reading before this one, and the next tick is up to a poll away: a launch read before the CLI drew its
+		// dialog said "not waiting", and a page that opened then kept that row (no startup line, a chat card with no text) for seconds after the dialog was
+		// up (task #24768). Rebuild it now, as a sleep or a launch does.
+		h.kickWS()
+	}
 	if !on {
 		return "", ""
 	}

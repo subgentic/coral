@@ -43,6 +43,17 @@ func (s *Store) getTaskByID(ctx context.Context, project string, taskID int64) (
 	if err := s.hydrateWorkflow(ctx, &t); err != nil {
 		return nil, err
 	}
+	if t.GoalID != nil {
+		if ws, err := s.TaskRuleWarnings(ctx, project, taskID); err == nil {
+			t.RuleWarnings = ws
+		}
+		if wv, err := s.TaskRuleWaivers(ctx, project, taskID); err == nil {
+			t.RuleWaivers = wv
+		}
+		if w, err := loadWorkflow(ctx, s.reader(), taskID); err == nil {
+			t.Rules = s.TaskRules(ctx, project, taskID, w, *t.GoalID)
+		}
+	}
 	// Keep the text and its approval token consistent if an edit committed while
 	// the workflow was being hydrated. Workflow-only lifecycle updates remain live.
 	var latestVersion int
@@ -228,6 +239,10 @@ func (s *Store) goalForNewTask(ctx context.Context, project string, opts *Create
 		if on, err := s.requiresGoal(ctx, s.db, project); err != nil {
 			return nil, err
 		} else if on {
+			// A team an ask started puts a task made with no goal on the ask's goal while that goal is open (#24815); any other board refuses it.
+			if g := s.askGoal(ctx, project); g != nil {
+				return g, nil
+			}
 			return nil, ErrGoalRequired
 		}
 	}

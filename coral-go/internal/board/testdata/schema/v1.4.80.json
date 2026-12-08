@@ -55,6 +55,12 @@
       "type": "index"
     },
     {
+      "name": "idx_board_intakes_ext",
+      "sql": "CREATE UNIQUE INDEX idx_board_intakes_ext ON board_intakes (source, ext_id) WHERE ext_id != ''",
+      "tbl_name": "board_intakes",
+      "type": "index"
+    },
+    {
       "name": "idx_board_lifecycle_project",
       "sql": "CREATE INDEX idx_board_lifecycle_project ON board_lifecycle_log(project, at)",
       "tbl_name": "board_lifecycle_log",
@@ -94,6 +100,18 @@
       "name": "idx_board_replies_to",
       "sql": "CREATE INDEX idx_board_replies_to ON board_replies(project, reply_to)",
       "tbl_name": "board_replies",
+      "type": "index"
+    },
+    {
+      "name": "idx_board_rule_waivers_goal",
+      "sql": "CREATE INDEX idx_board_rule_waivers_goal ON board_rule_waivers (board_id, goal_id)",
+      "tbl_name": "board_rule_waivers",
+      "type": "index"
+    },
+    {
+      "name": "idx_board_rule_warnings_goal",
+      "sql": "CREATE INDEX idx_board_rule_warnings_goal ON board_rule_warnings (board_id, goal_id, state)",
+      "tbl_name": "board_rule_warnings",
       "type": "index"
     },
     {
@@ -265,6 +283,12 @@
       "type": "index"
     },
     {
+      "name": "idx_spend_records_told",
+      "sql": "CREATE UNIQUE INDEX idx_spend_records_told ON spend_records(queue, budget, period, board) WHERE kind = 'told'",
+      "tbl_name": "spend_records",
+      "type": "index"
+    },
+    {
       "name": "idx_task_deps_blocked_by",
       "sql": "CREATE INDEX idx_task_deps_blocked_by ON task_dependencies(blocked_by_task_id)",
       "tbl_name": "task_dependencies",
@@ -391,6 +415,12 @@
       "type": "index"
     },
     {
+      "name": "sqlite_autoindex_board_intakes_1",
+      "sql": null,
+      "tbl_name": "board_intakes",
+      "type": "index"
+    },
+    {
       "name": "sqlite_autoindex_board_join_notices_1",
       "sql": null,
       "tbl_name": "board_join_notices",
@@ -424,6 +454,18 @@
       "name": "sqlite_autoindex_board_reminders_1",
       "sql": null,
       "tbl_name": "board_reminders",
+      "type": "index"
+    },
+    {
+      "name": "sqlite_autoindex_board_rule_waivers_1",
+      "sql": null,
+      "tbl_name": "board_rule_waivers",
+      "type": "index"
+    },
+    {
+      "name": "sqlite_autoindex_board_rule_warnings_1",
+      "sql": null,
+      "tbl_name": "board_rule_warnings",
       "type": "index"
     },
     {
@@ -466,6 +508,18 @@
       "name": "sqlite_autoindex_cross_team_links_1",
       "sql": null,
       "tbl_name": "cross_team_links",
+      "type": "index"
+    },
+    {
+      "name": "sqlite_autoindex_glossary_seeded_1",
+      "sql": null,
+      "tbl_name": "glossary_seeded",
+      "type": "index"
+    },
+    {
+      "name": "sqlite_autoindex_glossary_words_1",
+      "sql": null,
+      "tbl_name": "glossary_words",
       "type": "index"
     },
     {
@@ -526,6 +580,30 @@
       "name": "sqlite_autoindex_merge_entries_1",
       "sql": null,
       "tbl_name": "merge_entries",
+      "type": "index"
+    },
+    {
+      "name": "sqlite_autoindex_merge_holds_1",
+      "sql": null,
+      "tbl_name": "merge_holds",
+      "type": "index"
+    },
+    {
+      "name": "sqlite_autoindex_merge_release_branches_1",
+      "sql": null,
+      "tbl_name": "merge_release_branches",
+      "type": "index"
+    },
+    {
+      "name": "sqlite_autoindex_merge_stage_oks_1",
+      "sql": null,
+      "tbl_name": "merge_stage_oks",
+      "type": "index"
+    },
+    {
+      "name": "sqlite_autoindex_spend_budgets_1",
+      "sql": null,
+      "tbl_name": "spend_budgets",
       "type": "index"
     },
     {
@@ -745,6 +823,12 @@
       "type": "table"
     },
     {
+      "name": "board_intakes",
+      "sql": "CREATE TABLE board_intakes (\n\t\t\tid TEXT PRIMARY KEY, source TEXT NOT NULL, ext_id TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '', playbook TEXT NOT NULL, playbook_hash TEXT NOT NULL DEFAULT '',\n\t\t\tboard_id TEXT NOT NULL DEFAULT '', goal_id INTEGER NOT NULL DEFAULT 0, callback_url TEXT NOT NULL DEFAULT '', state TEXT NOT NULL DEFAULT 'starting',\n\t\t\tcreated_by TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL, playbook_file TEXT NOT NULL DEFAULT '', rules TEXT NOT NULL DEFAULT '', secret TEXT NOT NULL DEFAULT '', closed_at TEXT NOT NULL DEFAULT '', needs_you_at TEXT NOT NULL DEFAULT '', slept_at TEXT NOT NULL DEFAULT '', callback_state TEXT NOT NULL DEFAULT '', callback_attempts INTEGER NOT NULL DEFAULT 0, callback_next_at TEXT NOT NULL DEFAULT '', callback_error TEXT NOT NULL DEFAULT '', link TEXT NOT NULL DEFAULT '', labels TEXT NOT NULL DEFAULT '', posted_with TEXT NOT NULL DEFAULT '')",
+      "tbl_name": "board_intakes",
+      "type": "table"
+    },
+    {
       "name": "board_join_notices",
       "sql": "CREATE TABLE board_join_notices (\n\t\t\tproject TEXT NOT NULL,\n\t\t\tsubscriber_id TEXT NOT NULL,\n\t\t\tmessage_id INTEGER NOT NULL DEFAULT 0,\n\t\t\tcreated_at TEXT NOT NULL,\n\t\t\tPRIMARY KEY(project, subscriber_id)\n\t\t)",
       "tbl_name": "board_join_notices",
@@ -829,6 +913,18 @@
       "type": "table"
     },
     {
+      "name": "board_rule_waivers",
+      "sql": "CREATE TABLE board_rule_waivers (\n\t\t\ttask_id INTEGER NOT NULL, board_id TEXT NOT NULL, goal_id INTEGER NOT NULL DEFAULT 0, intake_id TEXT NOT NULL DEFAULT '', rule TEXT NOT NULL, reason TEXT NOT NULL, waived_by TEXT NOT NULL,\n\t\t\tcreated_at TEXT NOT NULL, PRIMARY KEY (task_id, rule))",
+      "tbl_name": "board_rule_waivers",
+      "type": "table"
+    },
+    {
+      "name": "board_rule_warnings",
+      "sql": "CREATE TABLE board_rule_warnings (\n\t\t\ttask_id INTEGER NOT NULL, board_id TEXT NOT NULL, goal_id INTEGER NOT NULL DEFAULT 0, rule TEXT NOT NULL, missing TEXT NOT NULL DEFAULT '', state TEXT NOT NULL DEFAULT 'open', event TEXT NOT NULL DEFAULT '',\n\t\t\tcreated_at TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (task_id, rule))",
+      "tbl_name": "board_rule_warnings",
+      "type": "table"
+    },
+    {
       "name": "board_settings",
       "sql": "CREATE TABLE board_settings (\n\t\tproject TEXT NOT NULL,\n\t\tkey     TEXT NOT NULL,\n\t\tvalue   TEXT NOT NULL,\n\t\tPRIMARY KEY (project, key)\n\t)",
       "tbl_name": "board_settings",
@@ -892,6 +988,18 @@
       "name": "cross_team_switch_log",
       "sql": "CREATE TABLE cross_team_switch_log (\n\t\tid      INTEGER PRIMARY KEY AUTOINCREMENT,\n\t\tproject TEXT NOT NULL,\n\t\tkey     TEXT NOT NULL,\n\t\told     TEXT NOT NULL,\n\t\tnew     TEXT NOT NULL,\n\t\tvia     TEXT NOT NULL,\n\t\twho     TEXT NOT NULL,\n\t\tat      TEXT NOT NULL\n\t, who_id TEXT NOT NULL DEFAULT '')",
       "tbl_name": "cross_team_switch_log",
+      "type": "table"
+    },
+    {
+      "name": "glossary_seeded",
+      "sql": "CREATE TABLE glossary_seeded (project TEXT PRIMARY KEY, seeded_at TEXT NOT NULL)",
+      "tbl_name": "glossary_seeded",
+      "type": "table"
+    },
+    {
+      "name": "glossary_words",
+      "sql": "CREATE TABLE glossary_words (\n\t\t\tid INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT NOT NULL, term TEXT NOT NULL, term_key TEXT NOT NULL,\n\t\t\tmeaning TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', example TEXT NOT NULL DEFAULT '', aliases TEXT NOT NULL DEFAULT '[]',\n\t\t\tmatch_case INTEGER NOT NULL DEFAULT 0, added_by TEXT NOT NULL DEFAULT '', edited_by TEXT NOT NULL DEFAULT '',\n\t\t\toperator_edited INTEGER NOT NULL DEFAULT 0, is_new INTEGER NOT NULL DEFAULT 0,\n\t\t\tcreated_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE (project, term_key))",
+      "tbl_name": "glossary_words",
       "type": "table"
     },
     {
@@ -967,9 +1075,27 @@
       "type": "table"
     },
     {
+      "name": "merge_holds",
+      "sql": "CREATE TABLE merge_holds (queue_id INTEGER NOT NULL, task_id INTEGER NOT NULL, reason TEXT NOT NULL, held_by TEXT NOT NULL DEFAULT '', held_at TEXT NOT NULL, PRIMARY KEY (queue_id, task_id))",
+      "tbl_name": "merge_holds",
+      "type": "table"
+    },
+    {
       "name": "merge_queues",
       "sql": "CREATE TABLE merge_queues (\n\t\tid INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, repo TEXT NOT NULL, branch TEXT NOT NULL DEFAULT '',\n\t\tteams TEXT NOT NULL DEFAULT '[]', movers TEXT NOT NULL DEFAULT '[]', definition TEXT NOT NULL DEFAULT '{}', created_by TEXT NOT NULL DEFAULT '',\n\t\tcreated_at TEXT NOT NULL, updated_at TEXT NOT NULL)",
       "tbl_name": "merge_queues",
+      "type": "table"
+    },
+    {
+      "name": "merge_release_branches",
+      "sql": "CREATE TABLE merge_release_branches (queue_id INTEGER NOT NULL, release TEXT NOT NULL, branch TEXT NOT NULL, set_by TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL, PRIMARY KEY (queue_id, release))",
+      "tbl_name": "merge_release_branches",
+      "type": "table"
+    },
+    {
+      "name": "merge_stage_oks",
+      "sql": "CREATE TABLE merge_stage_oks (queue_id INTEGER NOT NULL, batch INTEGER NOT NULL, stage TEXT NOT NULL, state TEXT NOT NULL, basis TEXT NOT NULL DEFAULT '', ask_board TEXT NOT NULL DEFAULT '', ask_id INTEGER NOT NULL DEFAULT 0,\n\t\t\tasked_by TEXT NOT NULL DEFAULT '', asked_at TEXT NOT NULL, answered_at TEXT NOT NULL DEFAULT '', PRIMARY KEY (queue_id, batch, stage))",
+      "tbl_name": "merge_stage_oks",
       "type": "table"
     },
     {
@@ -994,6 +1120,18 @@
       "name": "operator_touch",
       "sql": "CREATE TABLE operator_touch (\n\t\t\tid    INTEGER PRIMARY KEY AUTOINCREMENT,\n\t\t\tat    TEXT NOT NULL,\n\t\t\tkind  TEXT NOT NULL,\n\t\t\tteam  TEXT NOT NULL,\n\t\t\tagent TEXT NOT NULL,\n\t\t\tsource TEXT NOT NULL DEFAULT 'local',\n\t\t\tsurface TEXT NOT NULL DEFAULT ''\n\t\t)",
       "tbl_name": "operator_touch",
+      "type": "table"
+    },
+    {
+      "name": "spend_budgets",
+      "sql": "CREATE TABLE spend_budgets (\n\t\tid INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE, definition TEXT NOT NULL DEFAULT '{}', created_by TEXT NOT NULL DEFAULT '',\n\t\tcreated_at TEXT NOT NULL, updated_at TEXT NOT NULL)",
+      "tbl_name": "spend_budgets",
+      "type": "table"
+    },
+    {
+      "name": "spend_records",
+      "sql": "CREATE TABLE spend_records (\n\t\tid INTEGER PRIMARY KEY AUTOINCREMENT, queue TEXT NOT NULL, budget TEXT NOT NULL, kind TEXT NOT NULL, period TEXT NOT NULL DEFAULT '',\n\t\tboard TEXT NOT NULL DEFAULT '', amount REAL NOT NULL DEFAULT 0, what TEXT NOT NULL DEFAULT '', at TEXT NOT NULL)",
+      "tbl_name": "spend_records",
       "type": "table"
     },
     {
@@ -4009,6 +4147,304 @@
         }
       ]
     },
+    "board_intakes": {
+      "columns": [
+        {
+          "cid": 0,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "id",
+          "notnull": 0,
+          "pk": 1,
+          "type": "TEXT"
+        },
+        {
+          "cid": 1,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "source",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 2,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "ext_id",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 3,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "title",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 4,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "playbook",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 5,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "playbook_hash",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 6,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "board_id",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 7,
+          "dflt_value": "0",
+          "hidden": 0,
+          "name": "goal_id",
+          "notnull": 1,
+          "pk": 0,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 8,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "callback_url",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 9,
+          "dflt_value": "'starting'",
+          "hidden": 0,
+          "name": "state",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 10,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "created_by",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 11,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "created_at",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 12,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "updated_at",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 13,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "playbook_file",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 14,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "rules",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 15,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "secret",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 16,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "closed_at",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 17,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "needs_you_at",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 18,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "slept_at",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 19,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "callback_state",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 20,
+          "dflt_value": "0",
+          "hidden": 0,
+          "name": "callback_attempts",
+          "notnull": 1,
+          "pk": 0,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 21,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "callback_next_at",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 22,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "callback_error",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 23,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "link",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 24,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "labels",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 25,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "posted_with",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        }
+      ],
+      "indexes": [
+        {
+          "columns": [
+            {
+              "cid": 1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "source",
+              "seqno": 0
+            },
+            {
+              "cid": 2,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "ext_id",
+              "seqno": 1
+            },
+            {
+              "cid": -1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 0,
+              "name": null,
+              "seqno": 2
+            }
+          ],
+          "name": "idx_board_intakes_ext",
+          "origin": "c",
+          "partial": 1,
+          "seq": 0,
+          "unique": 1
+        },
+        {
+          "columns": [
+            {
+              "cid": 0,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "id",
+              "seqno": 0
+            },
+            {
+              "cid": -1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 0,
+              "name": null,
+              "seqno": 1
+            }
+          ],
+          "name": "sqlite_autoindex_board_intakes_1",
+          "origin": "pk",
+          "partial": 0,
+          "seq": 1,
+          "unique": 1
+        }
+      ]
+    },
     "board_join_notices": {
       "columns": [
         {
@@ -5261,6 +5697,311 @@
           "partial": 0,
           "seq": 0,
           "unique": 0
+        }
+      ]
+    },
+    "board_rule_waivers": {
+      "columns": [
+        {
+          "cid": 0,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "task_id",
+          "notnull": 1,
+          "pk": 1,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 1,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "board_id",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 2,
+          "dflt_value": "0",
+          "hidden": 0,
+          "name": "goal_id",
+          "notnull": 1,
+          "pk": 0,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 3,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "intake_id",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 4,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "rule",
+          "notnull": 1,
+          "pk": 2,
+          "type": "TEXT"
+        },
+        {
+          "cid": 5,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "reason",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 6,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "waived_by",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 7,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "created_at",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        }
+      ],
+      "indexes": [
+        {
+          "columns": [
+            {
+              "cid": 1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "board_id",
+              "seqno": 0
+            },
+            {
+              "cid": 2,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "goal_id",
+              "seqno": 1
+            },
+            {
+              "cid": -1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 0,
+              "name": null,
+              "seqno": 2
+            }
+          ],
+          "name": "idx_board_rule_waivers_goal",
+          "origin": "c",
+          "partial": 0,
+          "seq": 0,
+          "unique": 0
+        },
+        {
+          "columns": [
+            {
+              "cid": 0,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "task_id",
+              "seqno": 0
+            },
+            {
+              "cid": 4,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "rule",
+              "seqno": 1
+            },
+            {
+              "cid": -1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 0,
+              "name": null,
+              "seqno": 2
+            }
+          ],
+          "name": "sqlite_autoindex_board_rule_waivers_1",
+          "origin": "pk",
+          "partial": 0,
+          "seq": 1,
+          "unique": 1
+        }
+      ]
+    },
+    "board_rule_warnings": {
+      "columns": [
+        {
+          "cid": 0,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "task_id",
+          "notnull": 1,
+          "pk": 1,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 1,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "board_id",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 2,
+          "dflt_value": "0",
+          "hidden": 0,
+          "name": "goal_id",
+          "notnull": 1,
+          "pk": 0,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 3,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "rule",
+          "notnull": 1,
+          "pk": 2,
+          "type": "TEXT"
+        },
+        {
+          "cid": 4,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "missing",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 5,
+          "dflt_value": "'open'",
+          "hidden": 0,
+          "name": "state",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 6,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "event",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 7,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "created_at",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 8,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "updated_at",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        }
+      ],
+      "indexes": [
+        {
+          "columns": [
+            {
+              "cid": 1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "board_id",
+              "seqno": 0
+            },
+            {
+              "cid": 2,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "goal_id",
+              "seqno": 1
+            },
+            {
+              "cid": 5,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "state",
+              "seqno": 2
+            },
+            {
+              "cid": -1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 0,
+              "name": null,
+              "seqno": 3
+            }
+          ],
+          "name": "idx_board_rule_warnings_goal",
+          "origin": "c",
+          "partial": 0,
+          "seq": 0,
+          "unique": 0
+        },
+        {
+          "columns": [
+            {
+              "cid": 0,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "task_id",
+              "seqno": 0
+            },
+            {
+              "cid": 3,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "rule",
+              "seqno": 1
+            },
+            {
+              "cid": -1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 0,
+              "name": null,
+              "seqno": 2
+            }
+          ],
+          "name": "sqlite_autoindex_board_rule_warnings_1",
+          "origin": "pk",
+          "partial": 0,
+          "seq": 1,
+          "unique": 1
         }
       ]
     },
@@ -7167,6 +7908,229 @@
         }
       ]
     },
+    "glossary_seeded": {
+      "columns": [
+        {
+          "cid": 0,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "project",
+          "notnull": 0,
+          "pk": 1,
+          "type": "TEXT"
+        },
+        {
+          "cid": 1,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "seeded_at",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        }
+      ],
+      "indexes": [
+        {
+          "columns": [
+            {
+              "cid": 0,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "project",
+              "seqno": 0
+            },
+            {
+              "cid": -1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 0,
+              "name": null,
+              "seqno": 1
+            }
+          ],
+          "name": "sqlite_autoindex_glossary_seeded_1",
+          "origin": "pk",
+          "partial": 0,
+          "seq": 0,
+          "unique": 1
+        }
+      ]
+    },
+    "glossary_words": {
+      "columns": [
+        {
+          "cid": 0,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "id",
+          "notnull": 0,
+          "pk": 1,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 1,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "project",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 2,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "term",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 3,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "term_key",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 4,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "meaning",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 5,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "note",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 6,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "example",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 7,
+          "dflt_value": "'[]'",
+          "hidden": 0,
+          "name": "aliases",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 8,
+          "dflt_value": "0",
+          "hidden": 0,
+          "name": "match_case",
+          "notnull": 1,
+          "pk": 0,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 9,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "added_by",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 10,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "edited_by",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 11,
+          "dflt_value": "0",
+          "hidden": 0,
+          "name": "operator_edited",
+          "notnull": 1,
+          "pk": 0,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 12,
+          "dflt_value": "0",
+          "hidden": 0,
+          "name": "is_new",
+          "notnull": 1,
+          "pk": 0,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 13,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "created_at",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 14,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "updated_at",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        }
+      ],
+      "indexes": [
+        {
+          "columns": [
+            {
+              "cid": 1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "project",
+              "seqno": 0
+            },
+            {
+              "cid": 3,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "term_key",
+              "seqno": 1
+            },
+            {
+              "cid": -1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 0,
+              "name": null,
+              "seqno": 2
+            }
+          ],
+          "name": "sqlite_autoindex_glossary_words_1",
+          "origin": "u",
+          "partial": 0,
+          "seq": 0,
+          "unique": 1
+        }
+      ]
+    },
     "health_actions": {
       "columns": [
         {
@@ -8773,6 +9737,90 @@
         }
       ]
     },
+    "merge_holds": {
+      "columns": [
+        {
+          "cid": 0,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "queue_id",
+          "notnull": 1,
+          "pk": 1,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 1,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "task_id",
+          "notnull": 1,
+          "pk": 2,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 2,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "reason",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 3,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "held_by",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 4,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "held_at",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        }
+      ],
+      "indexes": [
+        {
+          "columns": [
+            {
+              "cid": 0,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "queue_id",
+              "seqno": 0
+            },
+            {
+              "cid": 1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "task_id",
+              "seqno": 1
+            },
+            {
+              "cid": -1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 0,
+              "name": null,
+              "seqno": 2
+            }
+          ],
+          "name": "sqlite_autoindex_merge_holds_1",
+          "origin": "pk",
+          "partial": 0,
+          "seq": 0,
+          "unique": 1
+        }
+      ]
+    },
     "merge_queues": {
       "columns": [
         {
@@ -8867,6 +9915,227 @@
         }
       ],
       "indexes": []
+    },
+    "merge_release_branches": {
+      "columns": [
+        {
+          "cid": 0,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "queue_id",
+          "notnull": 1,
+          "pk": 1,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 1,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "release",
+          "notnull": 1,
+          "pk": 2,
+          "type": "TEXT"
+        },
+        {
+          "cid": 2,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "branch",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 3,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "set_by",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 4,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "updated_at",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        }
+      ],
+      "indexes": [
+        {
+          "columns": [
+            {
+              "cid": 0,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "queue_id",
+              "seqno": 0
+            },
+            {
+              "cid": 1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "release",
+              "seqno": 1
+            },
+            {
+              "cid": -1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 0,
+              "name": null,
+              "seqno": 2
+            }
+          ],
+          "name": "sqlite_autoindex_merge_release_branches_1",
+          "origin": "pk",
+          "partial": 0,
+          "seq": 0,
+          "unique": 1
+        }
+      ]
+    },
+    "merge_stage_oks": {
+      "columns": [
+        {
+          "cid": 0,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "queue_id",
+          "notnull": 1,
+          "pk": 1,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 1,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "batch",
+          "notnull": 1,
+          "pk": 2,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 2,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "stage",
+          "notnull": 1,
+          "pk": 3,
+          "type": "TEXT"
+        },
+        {
+          "cid": 3,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "state",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 4,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "basis",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 5,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "ask_board",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 6,
+          "dflt_value": "0",
+          "hidden": 0,
+          "name": "ask_id",
+          "notnull": 1,
+          "pk": 0,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 7,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "asked_by",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 8,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "asked_at",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 9,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "answered_at",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        }
+      ],
+      "indexes": [
+        {
+          "columns": [
+            {
+              "cid": 0,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "queue_id",
+              "seqno": 0
+            },
+            {
+              "cid": 1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "batch",
+              "seqno": 1
+            },
+            {
+              "cid": 2,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "stage",
+              "seqno": 2
+            },
+            {
+              "cid": -1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 0,
+              "name": null,
+              "seqno": 3
+            }
+          ],
+          "name": "sqlite_autoindex_merge_stage_oks_1",
+          "origin": "pk",
+          "partial": 0,
+          "seq": 0,
+          "unique": 1
+        }
+      ]
     },
     "operator_actions": {
       "columns": [
@@ -9334,6 +10603,227 @@
           "partial": 0,
           "seq": 0,
           "unique": 0
+        }
+      ]
+    },
+    "spend_budgets": {
+      "columns": [
+        {
+          "cid": 0,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "id",
+          "notnull": 0,
+          "pk": 1,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 1,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "name",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 2,
+          "dflt_value": "'{}'",
+          "hidden": 0,
+          "name": "definition",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 3,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "created_by",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 4,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "created_at",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 5,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "updated_at",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        }
+      ],
+      "indexes": [
+        {
+          "columns": [
+            {
+              "cid": 1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "name",
+              "seqno": 0
+            },
+            {
+              "cid": -1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 0,
+              "name": null,
+              "seqno": 1
+            }
+          ],
+          "name": "sqlite_autoindex_spend_budgets_1",
+          "origin": "u",
+          "partial": 0,
+          "seq": 0,
+          "unique": 1
+        }
+      ]
+    },
+    "spend_records": {
+      "columns": [
+        {
+          "cid": 0,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "id",
+          "notnull": 0,
+          "pk": 1,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 1,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "queue",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 2,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "budget",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 3,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "kind",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 4,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "period",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 5,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "board",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 6,
+          "dflt_value": "0",
+          "hidden": 0,
+          "name": "amount",
+          "notnull": 1,
+          "pk": 0,
+          "type": "REAL"
+        },
+        {
+          "cid": 7,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "what",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 8,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "at",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        }
+      ],
+      "indexes": [
+        {
+          "columns": [
+            {
+              "cid": 1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "queue",
+              "seqno": 0
+            },
+            {
+              "cid": 2,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "budget",
+              "seqno": 1
+            },
+            {
+              "cid": 4,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "period",
+              "seqno": 2
+            },
+            {
+              "cid": 5,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "board",
+              "seqno": 3
+            },
+            {
+              "cid": -1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 0,
+              "name": null,
+              "seqno": 4
+            }
+          ],
+          "name": "idx_spend_records_told",
+          "origin": "c",
+          "partial": 1,
+          "seq": 0,
+          "unique": 1
         }
       ]
     },

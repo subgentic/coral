@@ -60,8 +60,8 @@ async function readJson(path) {
 // Creation time is view metadata for the Age column; keep it out of the startup model bundle.
 async function readGoalPage(path) {
     const data=await readJson(path), page=toGoalList(data), raw=Array.isArray(data)?data:Array.isArray(data?.goals)?data.goals:[];
-    const dates=new Map(raw.map(g=>[Number(g.id),typeof (g.created_at??g.createdAt)==='string'?(g.created_at??g.createdAt):'']));
-    for(const g of page.goals)g.createdAt=dates.get(g.id)||'';
+    const dates=new Map(raw.map(g=>[Number(g.id),typeof (g.created_at??g.createdAt)==='string'?(g.created_at??g.createdAt):''])), asked=new Set(raw.filter(g=>/^intake:/.test(g.created_by)).map(g=>Number(g.id)));
+    for(const g of page.goals){g.createdAt=dates.get(g.id)||'';g.fromAsk=asked.has(g.id);} // an ask posted to POST /api/intake started it: its page says which (task #24794), as goal_view's own read does
     return page;
 }
 /** Read the board's goals. A failed read keeps the last list on screen, marked "as of <time>". */

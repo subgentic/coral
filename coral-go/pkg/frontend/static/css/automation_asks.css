@@ -1,0 +1,105 @@
+/* Automations > Asks (task #24794, the approved mock's option A): the list's progress and rule chips, and one ask's page. Loaded with automation_asks.js, not at start. A warning is amber, a refusal red, an
+ * override grey (it is the person's own decision, not a problem); evidence that holds is green. */
+.ask-progress { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.ask-progress b { font-weight: var(--fw-strong); }
+.ask-bar { display: inline-block; width: 52px; height: 4px; border-radius: var(--radius-sm); background: var(--bg-tertiary); overflow: hidden; flex: none; }
+.ask-bar i { display: block; height: 100%; background: var(--success-text); }
+.ask-rule-chips, .ask-evidence, .ask-phone-chips { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ask-chip { --ask-tone: var(--text-secondary); color: var(--ask-tone); background: color-mix(in srgb, var(--ask-tone) 14%, transparent); text-decoration: none; }
+.ask-chip-warn { --ask-tone: var(--warning-text); }
+.ask-chip-refused { --ask-tone: var(--error-text); }
+.ask-chip-override, .ask-chip-plain { --ask-tone: var(--text-secondary); color: var(--text-secondary); background: var(--bg-tertiary); }
+.ask-chip-ok { --ask-tone: var(--success-text); }
+.ask-chip-pr { --ask-tone: var(--link-text); }
+.ask-state-waiting { --goal-hue: var(--warning-text); --goal-text: var(--warning-text); }
+.ask-goal-line { color: var(--text-secondary); }
+.ask-team-link.ask-team-link { color: var(--text-primary); text-decoration: underline; text-decoration-color: var(--text-muted); text-underline-offset: 3px; }
+
+.ask-page-host { padding: 20px 24px 40px; max-width: 1240px; }
+.ask-page { display: flex; flex-direction: column; gap: 20px; }
+.ask-crumb { font-size: var(--fs-sm); color: var(--text-secondary); }
+.ask-crumb .ask-link { color: var(--link-text); }
+.ask-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.ask-head-title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ask-head-title h2 { margin: 0; font-size: var(--fs-2xl); font-weight: var(--fw-strong); }
+.ask-head-title h2:focus { outline: none; }
+.ask-head-title h2:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ask-kind { color: var(--link-text); font-size: var(--fs-2xl); }
+.ask-sub { margin: 4px 0 0; color: var(--text-secondary); font-size: var(--fs-sm); }
+.ask-head-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.ask-open-src { text-decoration: none; }
+.ask-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-secondary); }
+.ask-close { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ask-tile { padding: 14px 14px 16px; min-width: 0; overflow-wrap: anywhere; }
+.ask-tile + .ask-tile { border-left: 1px solid var(--border); }
+.ask-tile-label { font-size: var(--fs-sm); font-weight: var(--fw-strong); letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--text-secondary); margin-bottom: 4px; }
+.ask-tile-main { font-weight: var(--fw-strong); }
+.ask-tile-main .ask-link, .ask-tile-main a { color: var(--link-text); font-weight: var(--fw-strong); }
+.ask-tile-sub { color: var(--text-secondary); font-size: var(--fs-sm); margin-top: 2px; }
+.ask-bad { color: var(--error-text); }
+.ask-hash { font-family: var(--font-mono, monospace); font-size: var(--fs-sm); padding: 1px 6px; border-radius: var(--radius-sm); background: var(--bg-tertiary); }
+.ask-send-again { margin-top: 10px; }
+.ask-steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); list-style: none; margin: 0; padding: 0; }
+.ask-step { display: flex; flex-direction: column; gap: 2px; padding-top: 10px; border-top: 3px solid var(--bg-tertiary); font-size: var(--fs-sm); color: var(--text-secondary); min-width: 0; padding-right: 8px; }
+.ask-step b { color: var(--text-primary); font-weight: var(--fw-strong); }
+.ask-step-done { border-top-color: var(--success-text); }
+.ask-step-now { border-top-color: var(--link-text); }
+.ask-step-failed { border-top-color: var(--error-text); }
+.ask-step-failed span:not(.sr-only) { color: var(--error-text); }
+.ask-section { display: flex; flex-direction: column; gap: 10px; }
+.ask-section h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--fs-title); font-weight: var(--fw-strong); }
+.ask-rules-line { margin: 0; font-size: var(--fs-sm); color: var(--text-secondary); }
+.ask-rules-line b { color: var(--text-primary); }
+.ask-task-notes { display: flex; flex-direction: column; gap: 6px; padding: 0 0 10px 28px; }
+.ask-note { margin: 0; max-width: 768px; padding: 6px 12px; border-left: 3px solid var(--ask-tone, var(--text-secondary)); border-radius: var(--radius-sm); background: var(--bg-tertiary); font-size: var(--fs-md); }
+.ask-note-warn { --ask-tone: var(--warning-text); }
+.ask-note-override { --ask-tone: var(--text-muted); }
+.ask-note b { color: var(--ask-tone); }
+.ask-note-override b { color: var(--text-primary); } /* the mock: an override's word is plain, its bar grey */
+.ask-events { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-secondary); }
+.ask-event { display: grid; grid-template-columns: 88px 96px minmax(0, 1fr); gap: 12px; align-items: start; padding: 12px 14px; }
+.ask-event + .ask-event { border-top: 1px solid var(--border); }
+.ask-event-at { color: var(--text-secondary); font-size: var(--fs-sm); }
+.ask-event .ask-chip { justify-self: start; }
+.ask-event-what { font-size: var(--fs-md); }
+.ask-event-what .ask-link { color: var(--link-text); font-weight: var(--fw-strong); }
+.ask-event-rule { color: var(--text-secondary); font-size: var(--fs-sm); margin-top: 2px; }
+.ask-none { margin: 0; color: var(--text-secondary); font-size: var(--fs-sm); }
+@media (max-width: 760px) {
+    .ask-page-host { padding: 12px 14px 32px; }
+    .ask-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ask-tiles > .ask-tile:nth-child(odd) { border-left: 0; }
+    .ask-tiles > .ask-tile:nth-child(n+3) { border-top: 1px solid var(--border); }
+    .ask-close { grid-template-columns: minmax(0, 1fr); }
+    .ask-close > .ask-tile + .ask-tile { border-left: 0; border-top: 1px solid var(--border); }
+    .ask-sub { padding-left: 36px; }
+    .ask-steps { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+    .ask-step { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 8px; border-top: 0; border-left: 3px solid var(--bg-tertiary); padding: 4px 0 4px 10px; }
+    .ask-step-done { border-left-color: var(--success-text); }
+    .ask-step-now { border-left-color: var(--link-text); }
+    .ask-step-failed { border-left-color: var(--error-text); }
+    .ask-event { grid-template-columns: auto minmax(0, 1fr); }
+    .ask-event-what { grid-column: 1 / -1; }
+    .ask-task-notes { padding-left: 12px; }
+}
+
+.ask-team-cell { display: inline-flex; align-items: center; gap: 12px; }
+.ask-rules-cell { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.ask-tile-main .ask-team-link.ask-team-link, .ask-tile-main .ask-link { color: var(--link-text); text-decoration: none; }
+.ask-more { position: relative; }
+.ask-more-btn { min-width: 36px; padding-inline: 8px; }
+/* A phone row (the mock's 390 frame): the progress, then the status and the rule counts, under the title and its words; the status chip the shared row draws is this line's. */
+.ask-phone-line { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 2px; font-size: var(--fs-sm); color: var(--text-secondary); }
+.ask-phone-line .ask-progress { gap: 4px; }
+.ask-phone-line .ask-progress .ask-bar { margin-right: 4px; }
+.ask-phone-line .ask-progress b { font-weight: var(--fw-regular); color: var(--text-primary); }
+.ask-section-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+/* The picker's own rules live in settings.css, which this page does not load (#24821, task #24930): the link-tinted choice and the centred icons, here for this switch. */
+.ask-size .row-size-control { --accent-dim: color-mix(in srgb, var(--link-text) 14%, transparent); --text-on-accent: var(--link-text); flex: none; }
+.ask-size .row-size-control > .btn { display: inline-flex; align-items: center; justify-content: center; min-width: 34px; padding-inline: 8px; }
+@media (max-width: 760px) { .ask-size { display: none; } }
+/* A task's number and owner (Compact shows them, Normal shows the avatar and the number after the title: data_table_modes.css). */
+.ask-task-num { margin-right: 8px; color: var(--text-secondary); font-weight: var(--fw-regular); }
+.ask-owner { display: inline-flex; align-items: center; min-width: 0; }
+.ask-owner-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ask-count { color: var(--text-secondary); background: var(--bg-tertiary); } /* a section's count: the chip family's .chip-count, in the mock's grey */

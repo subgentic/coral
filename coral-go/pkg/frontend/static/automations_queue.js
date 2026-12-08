@@ -24,6 +24,7 @@ export const queueMachine = () => machine;
 export const queueReadOnly = () => machine !== 'local';
 export const queueUnavailable = () => unavailable;
 export const queueLoaded = () => loaded;
+export const queueResources = () => resources; // the resources as read, each with its slots, members (a pool), description, holders and line: the Queues sidebar lists them (task #24835)
 /** When the shown queue was last read from the computer chosen (ms), or 0 when it has not been. */
 export const queueReadAt = () => (machine === 'local' ? (loaded ? Date.now() : 0) : (lastRead.get(machine) || { at: 0 }).at);
 /** Puts every armed Kick back to 'Kick' (its timer cleared): used when the computer shown changes. */
@@ -218,15 +219,20 @@ const linkActions = r => (r.state === 'free' || queueReadOnly() ? [] : [
     ...(r.task && r.project ? [{ label: `Task #${r.task}`, title: `Open task #${r.task}`, link: true, run: () => openTaskPage(r, null) }] : []),
     ...(r.goal_id && r.project ? [{ label: `Goal #${r.goal_id}`, title: `Open goal ${goalWords(r)}`, link: true, run: () => openGoalPage(r) }] : [])]);
 
-/** The Queue folder's table. */
-export function queueTable(rows, narrowed) {
+/** A resource's heading becomes a link to its own view (the Queues' All resources, task #24936): set on the group's first row, as it is drawn, so the start path's data_table.js stays as it is. */
+const openHeading = href => (r, tr) => { const th = tr.previousElementSibling?.matches('.dt-group') ? tr.previousElementSibling.firstElementChild : null;
+    if (!th || th.querySelector('a')) return;
+    const a = DT.el('a', 'queue-res-open', th.textContent); a.href = href(r.resource); th.replaceChildren(a); };
+
+/** The Queue folder's table; opts.openHref(name) links each resource's heading to that resource's own view. */
+export function queueTable(rows, narrowed, opts = {}) {
     return { title: 'Queue (experimental)', noun: ['entry', 'entries'], rows,
         note: unavailable && (rows.length || narrowed) ? unavailable : '',
         empty: { line: narrowed ? 'No entry matches the search.' : unavailable ? unavailable : loaded ? 'No resource is defined.' : 'Reading the queue.', hint: narrowed || !loaded || unavailable ? '' : 'An Orchestrator defines a resource with coral-board resource; agents claim a slot before a heavy run and wait in line when it is taken.' },
         signature: JSON.stringify([machine, denied, unavailable, loaded, rows.map(r => [r.key, r.state, r.place, r.agent, r.project, r.goal_id, r.goal_title, r.stuck, r.stuck_min, r.member, r.heldOn, r.note, r.used, r.slots, r.waiting, r.lease_until, r.first, r.last, r.state === 'holding' ? leaseWords(r) : r.state === 'waiting' ? waitWords(r) : ''])]), // the words of the clock are in it: the table is drawn again when they change
         node: () => DT.dataTable({ rowModes: { kind: 'agent', kindLabel: 'Queued work' },
             label: `Queue, ${rows.length}`, rows, oneLine: true, resize: true, keepOrder: true, rowKey: r => r.key, rowName: r => (r.state === 'free' ? `${r.resource}, all free` : `${r.agent}, ${stateWord(r)}, ${r.resource}`),
-            groupBy: groupOf,
+            groupBy: groupOf, decorate: opts.openHref ? openHeading(opts.openHref) : undefined,
             columns: [ // a narrow list drops the note (62 rem), then the task and the time (52): the data_table.css steps are 62, 52, 36, 28 and 16, no other number hides a column
                 { key: 'agent', label: 'Agent', primary: true, width: 'grow', cell: r => (r.state === 'free' ? DT.el('span', 'dt-time', 'All slots free') : queueReadOnly() ? DT.el('span', 'queue-agent', r.agent) : agentLink(r.agent, { board: r.project, cls: 'queue-agent' })) },
                 { key: 'state', label: 'State', cell: r => (r.state === 'free' ? '' : (() => { const c = DT.chip(stateWord(r), r.state === 'holding' && !r.stuck ? 'goal-state-task-active' : ''); if (r.stuck) c.title = stuckWords(r) + '. The Orchestrator has been told.'; return c; })()) },

@@ -59,7 +59,7 @@ const QUESTION = 'Tag the release once the gate is green?';
                     const label = await ev(`document.querySelector('${V} .nl-visible-group:not(.nl-show-tasks) button')?.getAttribute('aria-label') || ''`);
                     check(/Group by: Agent/.test(label), `${tag} ${name}: the header says Group by: Agent: ${label}`);
                 }
-                const leafWith = t => `[...document.querySelectorAll('${V} *')].some(e => !e.closest('.inbox-folder-toolbar') && e.children.length === 0 && e.textContent.includes(${JSON.stringify(t)}) && e.getClientRects().length)`;
+                const leafWith = t => `[...document.querySelectorAll('${V} *')].some(e => !e.closest('.inbox-folder-toolbar') && e.textContent.includes(${JSON.stringify(t)}) && ![...e.children].some(c => c.textContent.includes(${JSON.stringify(t)})) && e.getClientRects().length)`; // the lowest element holding the whole text: a glossary word ("gate") splits a title across child elements, so no leaf holds it (task #25001)
                 for (let i = 0; i < 4; i++) { // open folded goal (and agent) groups: they fold when there is more than one
                     await ev(`document.querySelectorAll('${V} :is(.nl-group-toggle, .dt-group-toggle, .ir-fold)[aria-expanded=false]').forEach(b => b.click()); true`); await ev(framesJs(3));
                 }
@@ -77,7 +77,7 @@ const QUESTION = 'Tag the release once the gate is green?';
                     // the list: the view's visible text outside its toolbar
                     const words = [], walk = document.createTreeWalker(v, NodeFilter.SHOW_TEXT); let t; while ((t = walk.nextNode())) { const p = t.parentElement; if (!p || p.closest('.inbox-folder-toolbar') || !vis(p)) continue; const s = t.nodeValue.trim(); if (s) words.push(s); }
                     // the row (a card or a ledger row) that holds a text: the smallest row-like box around it
-                    const rowOf = text => { let r = [...v.querySelectorAll('*')].find(e => !e.closest('.inbox-folder-toolbar') && e.children.length === 0 && e.textContent.includes(text) && vis(e)); while (r && r !== v && !r.matches('.nl-row, tr, .dt-box, li, .ir-row, [role=row], article')) r = r.parentElement; if (!r || r === v) return ''; const body = r.closest('.nl-group-body'), head = body && body.previousElementSibling; return (r.textContent + (head ? ' | head: ' + head.textContent : '')).replace(/\\s+/g, ' ').trim().slice(0, 400); };
+                    const rowOf = text => { let r = [...v.querySelectorAll('*')].find(e => !e.closest('.inbox-folder-toolbar') && e.textContent.includes(text) && ![...e.children].some(c => c.textContent.includes(text)) && vis(e)); while (r && r !== v && !r.matches('.nl-row, tr, .dt-box, li, .ir-row, [role=row], article')) r = r.parentElement; if (!r || r === v) return ''; const body = r.closest('.nl-group-body'), head = body && body.previousElementSibling; return (r.textContent + (head ? ' | head: ' + head.textContent : '')).replace(/\\s+/g, ' ').trim().slice(0, 400); };
                     return { bars: bars.length, tablists: [...v.querySelectorAll('.inbox-needs-tabs')].filter(vis).length, agentOn: v.querySelector('[data-needs-tab="agent"]')?.getAttribute('aria-selected') === 'true',
                         group: ctl.filter(e => /^Group( by)?\\b/.test(lab(e))).length, controls: ctl.map(lab).join(' | ').slice(0, 300),
                         rest: ${JSON.stringify(rest)},

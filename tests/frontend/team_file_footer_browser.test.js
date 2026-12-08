@@ -1,4 +1,4 @@
-// The file's open view has ONE row at the bottom (#14963, the Operator: eight buttons in two rows and a help line were too much): More, Download and Open (the primary, last). More holds Send for review, Copy link, Copy file ID, Star and Keep,
+// The file's open view has ONE row at the bottom (#14963, the Operator: eight buttons in two rows and a help line were too much): More, Share and Open (the primary, last; Share holds Copy link and Download since task #24831). More holds Send for review, Copy file ID, Star and Keep,
 // each with a line saying what it does where it needs one, and Delete last, set apart, red. Measured at 1280 and 390 px: one row, the menu whole inside the window, 44 px targets on a phone, Star toggles in the menu and Escape gives the focus back to More.
 'use strict';
 
@@ -39,17 +39,25 @@ const check = (label, ok, detail) => { results.push(!!ok); console.log(`[${ok ? 
             await waitFor(`!!document.querySelector('#team-panel-artifacts [data-artifact-id]')`, `${at}the file's row`, 15000);
             await ev(`document.querySelector('#team-panel-artifacts [data-artifact-id]').click(); true`);
             await waitFor(`!!document.querySelector('${PANE} .detail-foot .task-more-btn') && document.querySelector('${PANE} .detail-foot').getBoundingClientRect().height > 0`, `${at}the open view`, 10000);
-            const foot = await ev(`(() => { const f = document.querySelector('${PANE} .detail-foot'); const kids = [...f.querySelectorAll('.detail-more .task-more-btn, :scope > .btn')]; const r = kids.map(b => b.getBoundingClientRect());
-                return { labels: kids.map(b => b.textContent.trim()), tops: r.map(x => Math.round(x.top)), heights: r.map(x => Math.round(x.height)), note: !!document.querySelector('${PANE} .detail-note'), over: document.documentElement.scrollWidth > innerWidth + 1, lastIsPrimary: !!f.lastElementChild.classList.contains('btn-primary') }; })()`);
-            check(`${at}one row: More, Download, Open (${JSON.stringify(foot.labels)}), no help line`, JSON.stringify(foot.labels) === JSON.stringify(['More', 'Download', 'Open']) && Math.max(...foot.tops) - Math.min(...foot.tops) <= 2 && !foot.note && foot.lastIsPrimary && !foot.over, JSON.stringify(foot));
+            const foot = await ev(`(() => { const f = document.querySelector('${PANE} .detail-foot'); const kids = [...f.querySelectorAll('.detail-more .task-more-btn, .artifact-share-button, :scope > .btn')]; const r = kids.map(b => b.getBoundingClientRect());
+                return { labels: kids.map(b => b.textContent.trim() || b.getAttribute('aria-label')), tops: r.map(x => Math.round(x.top)), heights: r.map(x => Math.round(x.height)), note: !!document.querySelector('${PANE} .detail-note'), over: document.documentElement.scrollWidth > innerWidth + 1, lastIsPrimary: !!f.lastElementChild.classList.contains('btn-primary') }; })()`);
+            check(`${at}one row: More, Share, Open (${JSON.stringify(foot.labels)}), no help line`, JSON.stringify(foot.labels) === JSON.stringify(['More', 'Share', 'Open']) && Math.max(...foot.tops) - Math.min(...foot.tops) <= 2 && !foot.note && foot.lastIsPrimary && !foot.over, JSON.stringify(foot));
             if (mobile) check(`${at}the three are 44 px targets`, foot.heights.every(x => x >= 43.5), JSON.stringify(foot.heights));
+            // Share holds Copy link and Download (task #24831, the Operator: 'Download should be an option within the share menu')
+            const SHARE = `${PANE} .detail-foot .artifact-share-button`;
+            await ev(`document.querySelector('${SHARE}').focus(); true`); await press('Enter', 'Enter', 13);
+            await waitFor(`document.querySelector('${SHARE}').getAttribute('aria-expanded') === 'true'`, `${at}the Share menu opens`, 4000);
+            const shareItems = await ev(`[...document.querySelectorAll('${PANE} .detail-foot .artifact-share-menu [role=menuitem]')].filter(b => !b.hidden).map(b => b.textContent.trim())`);
+            check(`${at}Share lists Copy link and Download (${JSON.stringify(shareItems)})`, shareItems.includes('Copy link') && shareItems.includes('Download'), JSON.stringify(shareItems));
+            await press('Escape', 'Escape', 27);
+            await waitFor(`document.querySelector('${SHARE}').getAttribute('aria-expanded') === 'false' && document.activeElement === document.querySelector('${SHARE}')`, `${at}Escape shuts Share and the focus is back on it`, 4000);
             // the menu: open by key, whole inside the window, in order, Delete last and set apart
             await ev(`document.querySelector('${PANE} .detail-foot .task-more-btn').focus(); true`);
             await press('Enter', 'Enter', 13);
             await waitFor(`document.querySelector('${PANE} .detail-foot .task-more-btn').getAttribute('aria-expanded') === 'true'`, `${at}the More menu opens`, 4000);
             const menu = await ev(`(() => { const m = document.querySelector('${PANE} .detail-foot .team-more-menu'); const r = m.getBoundingClientRect(); const items = [...m.querySelectorAll('[role^=menuitem]')];
                 return { items: items.map(b => (b.querySelector('.more-item-label') || b).textContent), descs: items.map(b => (b.querySelector('.more-item-desc') || {}).textContent || ''), sepBeforeDelete: m.lastElementChild.previousElementSibling?.getAttribute('role') === 'separator', delDanger: items[items.length - 1].classList.contains('menu-item-danger'), inside: r.left >= -0.5 && r.right <= innerWidth + 0.5 && r.top >= -0.5 && r.bottom <= innerHeight + 0.5, rect: [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)] }; })()`);
-            check(`${at}the menu lists Send for review, Copy link, Copy file ID, Star, Keep, then Delete; Copy file ID is there for a file that has an id (${JSON.stringify(menu.items)})`, JSON.stringify(menu.items.filter(x => x !== 'Copy file ID')) === JSON.stringify(['Send for review', 'Copy link', 'Star', 'Keep', 'Delete']) && menu.sepBeforeDelete && menu.delDanger, JSON.stringify(menu));
+            check(`${at}the menu lists Send for review, Copy file ID, Star, Keep, then Delete; Copy file ID is there for a file that has an id (${JSON.stringify(menu.items)})`, JSON.stringify(menu.items.filter(x => x !== 'Copy file ID')) === JSON.stringify(['Send for review', 'Star', 'Keep', 'Delete']) && menu.sepBeforeDelete && menu.delDanger, JSON.stringify(menu));
             check(`${at}Star and Keep say what they do, and the menu is whole inside the window`, /Starred list/.test(menu.descs[menu.items.indexOf('Star')]) && /cleanup never deletes/.test(menu.descs[menu.items.indexOf('Keep')]) && menu.inside, JSON.stringify(menu));
             // Star toggles in the menu
             await ev(`[...document.querySelectorAll('${PANE} .detail-foot [role=menuitemcheckbox]')].find(b => b.querySelector('.more-item-label').textContent === 'Star').click(); true`);

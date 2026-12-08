@@ -1,8 +1,48 @@
 # Resource queue
 
-> **Experimental.** The resource queue is new: its commands, limits and the Queue folder may change, and a claim that fails should never stop your work (the hook fails open).
+> A claim that fails should never stop your work: the hook fails open.
 
 A **resource** is a shared thing with a number of **slots**, such as `mac-heavy` (a build machine: one heavy run at a time) or `box` (a second machine). Instead of asking the Orchestrator whether the machine is free, an agent **claims** a slot, waits in line if it is taken, and **releases** it when done. The queue is the machines' own answer to "who has it, and when is my turn".
+
+## Every queue in one shape (read only)
+
+`coral-board queues list [--type resources|deploys|spend] [--json]` and `coral-board queues show <name> [--type ...] [--json]` read the resources, the merge queues (Deploys) and the spend budgets (Spend) in one shape: name, type, description, teams, who may move an item, limits, stages, how many items stand in each stage, and for `show` the items. It changes nothing: each type keeps its own commands (`resource ...`, `merges ...`). `GET /api/queues` and `GET /api/queues/{name}` are the same read; they never go through Coral Hub. A deploys queue's folder is shown to the Operator at this computer only.
+
+## Spend budgets (read and notice only)
+
+A spend queue holds budgets of model tokens (or US dollars) per day, week or month, for everything, one team, or one agent of one team, and shows how much of each is used now. Token use is read from what Coral already records: input plus output tokens, the same count as the Tokens per commit page. An agent program that reports no usage (Gemini today) is listed as not counted, never as zero. A dollar budget counts only the cost an agent program reports.
+
+When a budget passes its `told` share (80% unless the definition says otherwise), each team the budget covers gets one notice on its board, addressed to its Orchestrators, once per budget and period. Nothing else happens yet: no work is held, no model is switched, nobody is asked. A budget is counted at most a minute late, so one long turn can pass it.
+
+`coral-board queues show "<name>"` prints each budget with its use and what is next. `GET /api/spend-queues` and `GET /api/spend-queues/{name}` are the same read with the agents waiting for a provider's limit (not a Coral budget) and the records. `PUT /api/spend-queues/{name}` makes or replaces a queue from its definition (the Operator; an Orchestrator only with budgets for its own team), and `DELETE` removes it. An unknown field is refused by name:
+
+```json
+{"description": "Model tokens per day.",
+ "limits": {"budgets": [
+   {"name": "Everything", "scope": "all", "per": "day", "amount": 8000000, "unit": "tokens"},
+   {"name": "Web app team", "scope": {"team": "Web app"}, "per": "day", "amount": 3000000},
+   {"name": "QA Engineer", "scope": {"agent": "QA Engineer", "team": "Web app"}, "per": "week", "amount": 1000000}]},
+ "stages": [{"key": "running"}, {"key": "told", "at": 80, "do": "tell_orchestrator"}],
+ "done": {"reset": "period"}}
+```
+
+A Deploys stage can use `reached: {marker: staging}`. Record an observation with `coral-board queues mark "Shop web" staging --commit SHA --ref https://ci.example/run/12`. The second argument is the stage key; its check names the marker. The Operator, a covered team's registered Orchestrator, or a covered named mover may record it. Scripts run by an agent use that agent's existing session token; separate stage-scoped credentials for outside CI jobs are not built. The SHA must exist in the queue's repository. That commit and its ancestors reach the stage, with the recorder and reference shown in the view. A missing marker means unreached; unreadable ancestry means Unknown. Recording a marker never deploys, passes a gate or changes a batch. Marker writes never go through Coral Hub.
+
+**Make a queue from a template or a file (task #24849).** `coral-board queues templates` lists the starting points (computer, pool, test-servers, merges, blank; the others say which later Coral brings them). `coral-board queues create --template test-servers --name test-servers [--set limits.slots=3 ...] [--check]` makes one; `--set` takes a dotted key and a YAML value (`--set repo=/path/to/repo`, `--set members=[mac-heavy, mini]`). `coral-board queues apply -f queue.yaml` creates or changes a queue from its definition and prints what changed; `coral-board queues check -f queue.yaml` says what the file means and what would change, and changes nothing. The file is the shared shape:
+
+```yaml
+queue:
+  name: test-servers
+  type: resources                 # resources | deploys
+  description: A port range and a data folder for one test server.
+  limits: { slots: 4, lease: 30m }
+  where: here
+  handouts:
+    port:   { range: 8450-8489, each: 10 }
+    folder: { template: "/tmp/ts-{slot}" }
+```
+
+A deploys queue names `repo`, `branch` and its `stages` (the first is `approved`; each later one has `reached: { on_branch: main }` or `reached: { in_tag: "v*" }`; `{branch}` is the queue's own branch). A field Coral does not know is refused by its name, and so is one a later slice brings (setup, cleanup, needs, release_branch): a queue is never made from a file Coral half understood. Names are unique across types. Who may: the Operator and an Orchestrator apply, under each type's own rules (an Orchestrator's deploys queue takes its own team's tasks); any agent may `check` a file and post it for its Orchestrator (a deploys queue's folder is the Operator's to read: an agent's check says "the repository named in the document" and never lists `repo` as a change). `GET /api/queues/templates` and `PUT /api/queues/{name}[?check=1]` are the same; they never go through Coral Hub.
 
 ## For an agent
 
@@ -36,6 +76,10 @@ Do not post "starting a heavy run" and "run finished" notes for a resource you c
 
 **A pool** (#13719). The Operator or an Orchestrator can define a pool, one resource made of others: `coral-board resource define heavy --pool mac-heavy,box`. `coral-board resource claim heavy --wait` is granted the first free slot of any member, in the order listed, and waits in ONE line for the pool; the answer says which machine you got ("You hold a slot of heavy on Studio"). A pool and its members share the slots (a hand claim on `mac-heavy` and a claim on `heavy` count against the same two slots), the lease is the member's, and the Queue folder shows each hold with its machine. A pool with a `--match` claims by itself like any resource (see the shell hook below). A resource in a pool is not removed until the pool is.
 
+**Handouts** (#24837). A resource can hand each slot's holder its own values: `coral-board resource define test-servers --slots 4 --description "one test server" --handout port=range:8450-8489/10 --handout folder=template:/tmp/ts-{slot}` gives slot 1 the ports 8450-8459 and `/tmp/ts-1`, slot 2 the next ten ports and `/tmp/ts-2`, and so on (`--handout seat=list:a,b,c` hands one value per slot). The grant prints them ("Handed to you: ..."), `resource status` shows them on each holder, and `claim --run` and `heavy run` set `CORAL_HANDOUT_PORT_FROM` and `CORAL_HANDOUT_PORT_TO` (a range) and `CORAL_HANDOUT_FOLDER` (any other) for the command: start your test server on the ports you were given. A handout is a statement, not a fence: nothing stops a command from using another port. A pool hands out its members' values. Values are letters, digits and `. _ / : -` only; a redefine that leaves `--handout` out keeps the old ones.
+
+**Setup and cleanup** (#24838). A box's setup is its prelude: the Operator's line that runs before a `claim --run` or `heavy run` command (after a hand claim, do it yourself; the claim says that one exists). Cleanup is a line that runs when a slot goes back, however it goes back: a release, a run's end, a kick, a lease that ran out. `coral-board resource define test-servers --cleanup "rm -rf {folder}"` (`{name}` is filled from the handouts; the handouts are also in the environment as `CORAL_HANDOUT_*`). The slot is closed while the line runs, and each run has 60 s. Only the Operator, at this computer, sets the line; an Orchestrator's `--cleanup` is a proposal that runs nothing until the Operator approves exactly that text (`coral-board resource approve-cleanup <name>` shows it first; `deny-cleanup` drops it). If the line fails or times out the slot stays closed so the next holder never gets a dirty folder, the Orchestrator of the holder's team is told, and `coral-board resource clean <name>` runs it again once it is fixed. The line runs on the computer Coral runs on; a cleanup for a box on another computer is not run yet. A cleanup that was running when Coral stopped runs again at the start.
+
 **`coral-board heavy run -- <command>`** (#13750) is how an agent runs a heavy command without knowing the machine: it claims the pool, runs the command on whichever machine it was granted, streams the output, returns the exit code and gives the slot back, all in one command (so the slot cannot outlive it). A grant on a resource defined `--here` runs the command here. A grant on one defined `--remote` sends your worktree to that machine (through the ssh alias `coral-heavy-<machine>` the Operator has set up for it), runs the command there in a fresh private folder with a small allowlisted environment (nothing of yours: no tokens, no agent socket, no Coral address), streams its output and exit code back, and deletes the folder. What is sent is exactly git's own list (tracked files and untracked files that are not ignored), minus links that leave the worktree and names that look like secrets (`.env*`, `*.pem`, `*.key`, `id_*`, and `credentials*` or `*token*` unless the file is source or text); each one left out is said in the output. A worktree over 20,000 files or 256 MiB is refused with its size. The command runs from the same sub-folder it was started in. One argument is a shell line (`heavy run -- "cd x && go test ./..."`); several are quoted for you. `--timeout 90m` (at most 2h) ends the command, and a dropped connection ends it too. A resource that says neither `--here` nor `--remote` is refused: nothing is run, here or there, the slot goes back, and the message names the command the Operator or an Orchestrator runs to fix it. Commands for this machine only (they name `~/.coral` or port 8420) are refused on a remote machine: claim a resource of this machine and run them yourself. Exit codes: the command's own; 124 when the remote machine stopped it (its time cap, the connection); 125 when it would not run it; 255 when ssh itself failed (the output says which).
 
 ## For the Orchestrator and the Operator
@@ -59,3 +103,5 @@ A resource defined with `--match` claims itself when a Claude agent's Bash comma
 ## The HTTP API
 
 `GET /api/resources`, `GET /api/resources/{name}`, `POST /api/resources/{name}/claim|release|renew` (body `{"subscriber_id": "...", "note": "..."}`; `claim` answers 200 when granted and 202 with the place in line when not), `PUT` and `DELETE /api/resources/{name}`, `POST /api/resources/entries/{id}/move` (`{"how": "first|up|down"}`), `DELETE /api/resources/entries/{id}`. One server's resources; not reachable through Coral Hub yet.
+
+**Steps a move needs, holds and the Operator's OK.** A Deploys stage may say what a move into it waits on: `needs: [ { gate: batch }, { ok: operator } ]`. `gate: batch` means the change is in a batch whose test record says passed; `ok: operator` means the Operator said yes for that batch at that stage. A step moves nothing: the view shows it under "Waiting on" and you read it before you act; a stage is still reached only when its own check says so, so an OK followed by no deploy stays "OK given, not there yet". A mover asks with `coral-board queues ask "Shop web" production --batch 12`: one yes or no appears in the Operator's Needs you (Approve and Deny, answered by the Operator's own click, never by an agent). Asking is refused when the stage needs no OK, or needs a gate run the batch has not passed. The OK is for the batch as it was asked about: add or remove a change and it is pending again. A mover stops one item with `coral-board queues hold "Shop web" 5004 --reason "wait for the legal note"` (the item is a task number) and lifts it with `coral-board queues release "Shop web" 5004`; the row then reads "On hold" with the reason and who held it. The same people may mark, ask, hold and release as may record a batch. None of this goes through Coral Hub. A queue stored without `needs` reads as before; a stage list file takes `needs` and `marker` like any other check.

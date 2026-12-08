@@ -34,6 +34,8 @@ GET /api/board/{project}/artifacts view owner-only
 GET /api/board/{project}/artifacts/{digest}/edit view owner-only
 GET /api/board/{project}/artifacts/{digest}/edit/send view owner-only
 GET /api/board/{project}/cross-team/settings view owner-only-hub
+GET /api/board/{project}/glossary view owner-only
+GET /api/board/{project}/glossary/{id} view owner-only
 GET /api/board/{project}/goal-requests view owner-only
 GET /api/board/{project}/goals view owner-sees
 GET /api/board/{project}/goals/{goalID} view owner-sees
@@ -62,6 +64,7 @@ GET /api/launch-disclosure view owner-only
 GET /api/needs-you view owner-only
 GET /api/operator-asks view owner-only
 GET /api/proposals view owner-only
+GET /api/queues view owner-only
 GET /api/resources view owner-only
 GET /api/resources/{name} view owner-only
 GET /api/review-drafts/counts view owner-only

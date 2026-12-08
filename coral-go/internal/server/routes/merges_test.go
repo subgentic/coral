@@ -3,12 +3,14 @@ package routes
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/stretchr/testify/assert"
@@ -42,6 +44,7 @@ func mergesCommit(t *testing.T, dir, file string) string {
 
 type mergesEnv struct {
 	srv  *httptest.Server
+	h    *MergesHandler
 	bs   *board.Store
 	ss   *store.SessionStore
 	repo string
@@ -97,6 +100,7 @@ func newMergesEnv(t *testing.T, withRepo bool) *mergesEnv {
 		mergesGit(t, dir, "init", "-q", "-b", "main")
 	}
 	h := NewMergesHandler(bs, e.ss)
+	e.h = h
 	r := chi.NewRouter()
 	r.Get("/api/merges", h.Merges)
 	e.srv = httptest.NewServer(r)
@@ -105,12 +109,13 @@ func newMergesEnv(t *testing.T, withRepo bool) *mergesEnv {
 }
 
 type mergesReply struct {
-	Queue  *mergesQueue     `json:"queue"`
-	Queues []mergesQueueRef `json:"queues"`
-	Next   string           `json:"next_version"`
-	Groups []mergesGroup    `json:"releases"`
-	Rows   []mergesRow      `json:"rows"`
-	Capped bool             `json:"capped"`
+	Queue       *mergesQueue       `json:"queue"`
+	Queues      []mergesQueueRef   `json:"queues"`
+	Next        string             `json:"next_version"`
+	Groups      []mergesGroup      `json:"releases"`
+	Rows        []mergesRow        `json:"rows"`
+	Capped      bool               `json:"capped"`
+	StageCounts []mergesStageCount `json:"stage_counts"`
 }
 
 // sessionOn puts a live agent of a team in dir.
@@ -381,4 +386,115 @@ func TestMergesGroupsAPlannedReleaseAndGitWins(t *testing.T) {
 	for _, r := range got.Rows {
 		assert.NotEqual(t, "planned", r.Release.State)
 	}
+}
+
+// A tag commit made at the given committer date (RFC 3339), for a view that hides what was approved before the newest release.
+func mergesCommitAt(t *testing.T, dir, file, when string) string {
+	t.Helper()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, file), []byte(file), 0o644))
+	mergesGit(t, dir, "add", file)
+	cmd := gitutil.Command(context.Background(), dir, "commit", "-q", "-m", "release "+file)
+	cmd.Env = append(cmd.Env, "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1", "GIT_AUTHOR_NAME=a", "GIT_AUTHOR_EMAIL=a@example.invalid", "GIT_COMMITTER_NAME=c", "GIT_COMMITTER_EMAIL=c@example.invalid", "GIT_COMMITTER_DATE="+when, "GIT_AUTHOR_DATE="+when)
+	out, err := cmd.CombinedOutput()
+	require.NoError(t, err, string(out))
+	return mergesGit(t, dir, "rev-parse", "HEAD")
+}
+
+// #24759 (the Operator): the Queue shows only what was approved after the newest release tag the repository knows. Older approvals are history: no ancestry or patch search runs for them, so a page full of
+// them cannot time out into rows that all read Unknown. A row someone acted on (here, put in a batch) stays.
+func TestMergesHidesWhatWasApprovedBeforeTheNewestReleaseAndSearchesNothingForIt(t *testing.T) {
+	e := newMergesEnv(t, true)
+	mergesCommit(t, e.repo, "a.txt")
+	// The newest release was made an hour from now: everything approved in this test is older than it.
+	mergesCommitAt(t, e.repo, "r.txt", time.Now().Add(time.Hour).UTC().Format(time.RFC3339))
+	mergesGit(t, e.repo, "tag", "v2.1.29")
+	bogus := "0123456789abcdef0123456789abcdef01234567" // not in the repository: a search for it would say Unknown
+	e.approve(t, "shipped long ago", bogus)
+	kept := e.approve(t, "acted on", bogus)
+	qid := e.queue(t, "Main", e.repo, "mt")
+	ctx := context.Background()
+	b, err := e.bs.StartMergeBatch(ctx, qid, "Orchestrator", "", "v2.1.30")
+	require.NoError(t, err)
+	_, err = e.bs.AddToMergeBatch(ctx, qid, b.Number, []int64{kept}, "", "Orchestrator")
+	require.NoError(t, err)
+
+	resp, err := http.Get(e.srv.URL + "/api/merges")
+	require.NoError(t, err)
+	defer resp.Body.Close()
+	var got struct {
+		Rows   []mergesRow `json:"rows"`
+		Before string      `json:"hidden_before"`
+		Hidden int         `json:"hidden"`
+	}
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&got))
+	require.Len(t, got.Rows, 1)
+	assert.Equal(t, "acted on", got.Rows[0].Title)
+	assert.Equal(t, "v2.1.29", got.Before)
+	assert.Equal(t, 1, got.Hidden)
+
+	// With the release in the past, the same approvals are after it and shown.
+	e2 := newMergesEnv(t, true)
+	mergesCommit(t, e2.repo, "a.txt")
+	mergesCommitAt(t, e2.repo, "r.txt", time.Now().Add(-time.Hour).UTC().Format(time.RFC3339))
+	mergesGit(t, e2.repo, "tag", "v2.1.29")
+	e2.approve(t, "after the release", bogus)
+	e2.queue(t, "Main", e2.repo, "mt")
+	_, shown := e2.read(t, "")
+	require.Len(t, shown.Rows, 1)
+	assert.Equal(t, "after the release", shown.Rows[0].Title)
+}
+
+// Task #24937 (the Operator's Queue showed 165 rows "Unknown: the repository could not be read in time; try again"): a request that runs out of time says "Checking…" for the rows it did not reach, a background
+// pass reads them, and the next refresh places every one. Here the request has no time at all.
+func TestMergesRowsOutOfTimeSayCheckingAndArePlacedOnTheNextRefresh(t *testing.T) {
+	e := newMergesEnv(t, true)
+	mergesCommit(t, e.repo, "a.txt")
+	var landed, notLanded int
+	for i := 0; i < 24; i++ {
+		name := fmt.Sprintf("w%02d", i)
+		if i%3 == 2 { // never lands
+			mergesGit(t, e.repo, "checkout", "-q", "-b", name)
+			head := mergesCommit(t, e.repo, name+".txt")
+			mergesGit(t, e.repo, "checkout", "-q", "main")
+			e.approve(t, name, head)
+			notLanded++
+			continue
+		}
+		head := mergesCommit(t, e.repo, name+".txt")
+		e.approve(t, name, head)
+		landed++
+	}
+	e.queue(t, "Main", e.repo, "mt")
+	e.h.wait = time.Nanosecond
+	_, first := e.read(t, "")
+	require.Len(t, first.Rows, 24)
+	for _, r := range first.Rows {
+		assert.Equal(t, "unknown", r.Landed.State, r.Title)
+		assert.NotContains(t, r.Landed.Error, "try again", r.Title)
+		assert.True(t, r.Checking, r.Title)
+		require.NotNil(t, r.Waiting, r.Title)
+		assert.Equal(t, "Checking…", r.Waiting.Text, r.Title)
+	}
+	e.h.wait = 4 * time.Second
+	require.Eventually(t, func() bool {
+		_, got := e.read(t, "")
+		n := 0
+		for _, r := range got.Rows {
+			if !r.Checking && (r.Landed.State == "yes" || r.Landed.State == "no") {
+				n++
+			}
+		}
+		return n == 24
+	}, 60*time.Second, 200*time.Millisecond, "every row is placed within a few refreshes")
+	_, got := e.read(t, "")
+	yes, no := 0, 0
+	for _, r := range got.Rows {
+		if r.Landed.State == "yes" {
+			yes++
+		} else {
+			no++
+		}
+	}
+	assert.Equal(t, landed, yes)
+	assert.Equal(t, notLanded, no)
 }

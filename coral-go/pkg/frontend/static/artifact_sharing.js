@@ -3,22 +3,32 @@ import { importOnce } from './import_once.js';
 import { isCloud, serverUrl } from './server_base.js';
 import { showToast } from './notifications.js';
 import { loadStyles } from './lazy_styles.js';
-import { escapeAttr } from './utils.js';
+import { escapeAttr, copyText } from './utils.js';
 
-export function artifactSharing(d, { preview = false } = {}) {
+export function artifactSharing(d, { preview = false, footer = false } = {}) {
     loadStyles('artifact_sharing.css');
-    const prefix = preview ? 'preview-artifact' : 'artifact-viewer';
+    const prefix = footer ? 'artifact-detail' : preview ? 'preview-artifact' : 'artifact-viewer';
     const wrap = document.createElement('span');
-    wrap.className = preview ? 'artifact-share-wrap preview-artifact-sharewrap' : 'artifact-share-wrap artifact-viewer-sharewrap'; wrap.hidden = true;
+    wrap.className = `artifact-share-wrap ${prefix}-sharewrap`; wrap.hidden = true;
     wrap.innerHTML = `<button type="button" class="btn btn-icon artifact-share-button ${escapeAttr(prefix)}-share" aria-label="Share" title="Share" aria-haspopup="menu" aria-controls="${escapeAttr(prefix)}-share-menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-4 4 4-4 4 4M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8"/></svg></button><div class="menu artifact-share-menu" id="${escapeAttr(prefix)}-share-menu" role="menu" aria-label="Share" hidden><button type="button" class="menu-item ${escapeAttr(prefix)}-dropbox-share" data-share="dropbox" role="menuitem" hidden>Share via Dropbox…</button><button type="button" class="menu-item ${escapeAttr(prefix)}-gdoc-share" data-share="google" role="menuitem" hidden>Share to Google Docs…</button><button type="button" class="menu-item ${escapeAttr(prefix)}-reveal" data-share="finder" role="menuitem" hidden>Open in Finder</button></div>`;
-    if (preview) d.querySelector('.inline-preview-actions').prepend(wrap);
+    if (footer) d.append(wrap);
+    else if (preview) d.querySelector('.inline-preview-actions').prepend(wrap);
     else d.querySelector('.artifact-viewer-morewrap').before(wrap);
     const button = wrap.querySelector('.artifact-share-button'), menu = wrap.querySelector('.menu');
-    if (preview) button.setAttribute('data-menu-layer', '');
+    if (preview || footer) button.setAttribute('data-menu-layer', '');
+    if (footer) {
+        menu.classList.add('artifact-detail-share-menu');
+        menu.insertAdjacentHTML('beforeend', '<button type="button" class="menu-item" data-share="copy" role="menuitem">Copy link</button><hr class="menu-sep" role="separator"><button type="button" class="menu-item" data-share="download" role="menuitem">Download</button>');
+    }
     const dropbox = wrap.querySelector('[data-share="dropbox"]'), finder = wrap.querySelector('[data-share="finder"]'), google = wrap.querySelector('[data-share="google"]');
+    if (footer) dropbox.textContent = 'Share to Dropbox…';
     let generation = 0, current = null;
     button.addEventListener('click', async e => { e.stopPropagation(); (await importOnce('./menu_button.js')).toggleMenu(button); });
-    menu.addEventListener('click', async () => { (await importOnce('./menu_button.js')).closeMenus(); });
+    menu.addEventListener('click', async () => { (await importOnce('./menu_button.js')).closeMenus({ restoreFocus: footer }); });
+    if (footer) {
+        menu.querySelector('[data-share=copy]').addEventListener('click', async () => { const file = current; if (file) { const ok = await copyText(file.hex ? `coral://artifacts/${file.hex}` : new URL(file.url, location.href).href); showToast(ok ? 'Link copied' : 'The link could not be copied', !ok); } });
+        menu.querySelector('[data-share=download]').addEventListener('click', async () => { const file = current; if (!file) return; try { const m = await importOnce('./artifact_download.js'); await m.downloadArtifact(file.url, m.sanitizeDownloadName(file.filename || 'artifact')); } catch (e) { showToast(e.message || 'The artifact could not be downloaded', true); } });
+    }
     dropbox.addEventListener('click', () => { const file = current; if (file) importOnce('./dropbox_share.js').then(m => m.openShareDialog({ ...file, opener: button })).catch(() => showToast('Sharing could not be opened.', true)); });
     google.addEventListener('click', () => { const file = current; if (file) importOnce('./gdoc_share.js').then(m => m.openGdocDialog({ ...file, opener: button })).catch(() => showToast('Sharing could not be opened.', true)); });
     finder.addEventListener('click', async () => {
@@ -33,19 +43,30 @@ export function artifactSharing(d, { preview = false } = {}) {
         reset,
         async open(hex, opts) {
             reset(); const gen = generation;
-            if (opts.server !== 'local' || isCloud()) return;
+            if (footer) { current = { ...opts, hex }; wrap.hidden = false; }
+            if (!hex || opts.server !== 'local' || isCloud()) return;
             const valid = () => gen === generation && wrap.isConnected;
-            const draw = () => { if (valid()) wrap.hidden = [dropbox, finder, google].every(el => el.hidden); };
+            const draw = () => { if (valid()) wrap.hidden = !footer && [dropbox, finder, google].every(el => el.hidden); };
             try {
                 const r = await fetch(serverUrl(`/api/artifacts/${hex}/reveal`, 'local'), { cache: 'no-store' });
                 const capability = r.ok ? await r.json() : null;
                 if (!valid() || !capability?.local_operator) return;
-                current = { hex, filename: opts.filename || '' };
-                finder.hidden = !capability.finder; draw();
-                const offers = [importOnce('./dropbox_connected.js').then(m => m.dropboxConnected()).then(on => { if (valid()) { dropbox.hidden = !on; draw(); } }).catch(() => {})];
+                current = { ...opts, hex, filename: opts.filename || '' };
+                finder.hidden = !capability.finder;
+                if (footer) dropbox.hidden = false; // Like the file preview: the existing dialog offers Connect Dropbox when needed.
+                draw();
+                const offers = footer ? [] : [importOnce('./dropbox_connected.js').then(m => m.dropboxConnected()).then(on => { if (valid()) { dropbox.hidden = !on; draw(); } }).catch(() => {})];
                 if (/^text\/markdown/.test(String(opts.mediaType || '')) || /\.md$/i.test(String(opts.filename || ''))) offers.push(importOnce('./gdoc_share.js').then(m => m.gdocOffered()).then(on => { if (valid()) { google.hidden = !on; draw(); } }).catch(() => {}));
                 await Promise.all(offers);
             } catch { /* refusal or offline: no action is offered */ }
         }
     };
+}
+
+/** The artifact detail footer reuses the viewer's Share menu; Open remains the primary action. */
+export function artifactFooterShare(opts) {
+    const host = document.createElement('span');
+    const sharing = artifactSharing(host, { footer: true });
+    sharing.open(opts.hex, opts);
+    return host;
 }

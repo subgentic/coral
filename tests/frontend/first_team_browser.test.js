@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const { quietLaunchNotice, restoreLaunchNotice } = require('./helpers/launch_notice');
-const { coralReady } = require('./helpers/wait');
+const { coralReady, framesJs } = require('./helpers/wait');
 const { removeBoards, removeTeams } = require('./helpers/board_cleanup');
 
 const GREETING = ["Hi, I'm the Orchestrator of your team.", 'How to work with us:\n- Tell me what you want. I split it into tasks for the team.\n- Decisions and finished work wait for you in Needs you.\n- See progress under Goals in the Inbox.', 'I put the Getting started guide in Needs you, under the goal Getting started tutorial.', 'What do you want to work on first?']; // first_team.js FIRST_GREETING (task #24514)
@@ -30,7 +30,7 @@ const GREETING = ["Hi, I'm the Orchestrator of your team.", 'How to work with us
                 await coralReady(ev); await install();
                 await ev(`window.__delayed = ${delayed}; window.__signins = []; window.__releaseNotice = null; window.__cli = ${JSON.stringify(cli)}; window.__slow = ${JSON.stringify(slow || {})}; window.__unseen = ${!!unseen}; window.__posts = []; window.__puts = []; window.__realFetch = window.fetch; window.fetch = (u, o) => { const s = String(u), json = b => Promise.resolve(new Response(JSON.stringify(b), { headers: { 'Content-Type': 'application/json' } }));
                     const m = s.match(/\\/api\\/system\\/cli-check\\?type=(\\w+)(.*)$/);
-                    if (m) { const c = window.__cli[m[1]]; if (window.__delayed && c && m[2].includes('signin=1')) return new Promise(resolve => window.__signins.push(() => resolve(json({ found: true, supported: true, signed_in: c !== 'out' })))); if (!c) return json({ found: false, supported: false, install_command: m[1] === 'claude' ? 'npm install -g @anthropic-ai/claude-code' : m[1] === 'codex' ? 'npm install -g @openai/codex' : '' }); const ans = json({ found: true, supported: true, path: '/fixture/bin/' + m[1], ...(m[2].includes('signin=1') ? { signed_in: c !== 'out' } : {}) }); return m[2].includes('signin=1') && window.__slow[m[1]] ? new Promise(r => setTimeout(() => r(ans), window.__slow[m[1]])) : ans; }
+                    if (m) { const c = window.__cli[m[1]]; if (window.__delayed && c && m[2].includes('signin=1')) return new Promise(resolve => window.__signins.push(() => resolve(json({ found: true, supported: true, signed_in: c !== 'out' })))); if (c === 'notcli') return json({ found: false, supported: true, status: 'missing', configured: true, setting: 'cli_path_' + m[1], message: 'This is not ' + (m[1] === 'claude' ? 'Claude Code' : 'Codex') + ': asked for its version, the program did not answer with one. Set the CLI path in Settings > Providers to the ' + m[1] + ' program, or clear it to use the one on PATH.' }); if (!c) return json({ found: false, supported: false, install_command: m[1] === 'claude' ? 'npm install -g @anthropic-ai/claude-code' : m[1] === 'codex' ? 'npm install -g @openai/codex' : '' }); const ans = json({ found: true, supported: true, path: '/fixture/bin/' + m[1], ...(m[2].includes('signin=1') ? { signed_in: c !== 'out' } : {}) }); return m[2].includes('signin=1') && window.__slow[m[1]] ? new Promise(r => setTimeout(() => r(ans), window.__slow[m[1]])) : ans; }
                     if (s.includes('/api/system/cli-signin')) { window.__posts.push(s.slice(s.indexOf('/api/'))); return json({ started: true }); }
                     if (s.includes('/api/sessions/launch-team') && window.__fakeLaunch) { window.__posts.push(s.slice(s.indexOf('/api/'))); window.__launched = JSON.parse(o.body); return json({ ok: false, error: 'Stopped here by the test.' }); }
                     if (window.__unseen && s.includes('/api/launch-disclosure/ack')) { window.__posts.push('ack ' + o.body); window.__unseen = false; return json({ ok: true }); }
@@ -158,6 +158,15 @@ const GREETING = ["Hi, I'm the Orchestrator of your team.", 'How to work with us
             check(await ev(`document.documentElement.scrollWidth <= window.innerWidth`), `${tag}: the install steps do not scroll sideways`);
             check(await ev(`(() => { const row = (${card}).querySelector('.first-team-command'), code = row.querySelector('code'), copy = row.querySelector('button'), cr = code.getBoundingClientRect(), br = copy.getBoundingClientRect(); const fits = code.scrollWidth <= code.clientWidth + 1; return fits && (${mobile} ? br.top >= cr.bottom && br.height >= 44 : br.left >= cr.right - 1) ; })()`), `${tag}: the install command fits, with Copy below it on a phone`);
             await shot(`first-team-none-${w}`);
+            // a saved path that runs and is not the CLI (task #24752: /bin/echo as the Claude path): not found, with the plain sentence and the fix; never the green tick
+            await load({ claude: 'notcli' });
+            const notCli = await text();
+            check(/This is not Claude Code/.test(notCli) && /Settings > Providers/.test(notCli) && /npm install -g @anthropic-ai\/claude-code/.test(notCli), `${tag}: a path that is not Claude Code says so, with the fix and the install steps`);
+            check(!/found on this computer/.test(notCli) && await ev(`(${card}).querySelector('.first-team-go').disabled`), `${tag}: no green tick, Launch waits`);
+            check(await ev(`document.documentElement.scrollWidth <= window.innerWidth`), `${tag}: the sentence does not scroll sideways`);
+            await shot(`first-team-notcli-${w}`);
+            await require('./helpers/theme').swapTheme(ev, 'light'); await shot(`first-team-notcli-${w}-light`); await require('./helpers/theme').swapTheme(ev, 'dark');
+            await load({});
             await ev(`window.__cli = { claude: 'in' }; true`);
             await button('Check again');
             await waitFor(`/Claude Code found on this computer/.test((${card}).textContent) && !(${card}).querySelector('.first-team-go').disabled`, `${tag}: Check again finds it`, 8000);
@@ -169,6 +178,12 @@ const GREETING = ["Hi, I'm the Orchestrator of your team.", 'How to work with us
             await shot(`first-team-signin-${w}`);
             await button('Sign in to Claude Code');
             await waitFor(`window.__posts.includes('/api/system/cli-signin?type=claude&terminal=1')`, `${tag}: the sign-in is asked for in a terminal`, 5000);
+            await waitFor(`/Finish signing in in the terminal/.test((${card}).innerText)`, `${tag}: after the click the card says to finish in the terminal (task #24753)`, 5000);
+            // coming back from the terminal (a window focus) checks again: the card still says the sign-in is under way, not "A terminal opens here" (task #24753)
+            await ev(`window.__checks = 0; window.__countFetch = window.fetch; window.fetch = (u, o) => { if (String(u).includes('/api/system/cli-check')) window.__checks++; return window.__countFetch(u, o); }; window.dispatchEvent(new Event('focus')); true`);
+            await waitFor(`window.__checks > 0`, `${tag}: the focus checks again`, 5000); await ev(framesJs(3));
+            check(/Finish signing in in the terminal/.test(await text()) && !/A terminal opens here/.test(await text()), `${tag}: the check on focus keeps the sign-in note: ` + await text());
+            await ev(`window.fetch = window.__countFetch; true`);
             check(await ev(`!window.__launched`), `${tag}: nothing launches before the sign-in is done`);
             await ev(`window.__cli = { claude: 'in' }; true`);
             await waitFor(`!!window.__launched`, `${tag}: signed in, the team launches by itself`, 12000);
@@ -270,8 +285,8 @@ if (r.error) { console.error(r.error); process.exit(1); } process.exit(r.status 
         // the Orchestrator's intro, as its starting instructions say: the stand-in Claude runs the two commands for real (mock-agent MOCK_BASH), as the agent, with this build's coral-board and coral-agent
         const launchSent = await ev(`window.__realLaunch`), steps = (launchSent?.agents?.[0]?.prompt || '').split('\n').filter(l => /^\d\. coral-/.test(l)).map(l => l.slice(3));
         check(steps.length === 2, 'the real launch carried the two intro steps: ' + JSON.stringify(steps));
-        const tools = require('node:path').dirname(mockPath), orch = started[0];
-        const type = c => ev(`fetch('/api/sessions/live/' + encodeURIComponent(${JSON.stringify(orch.name)}) + '/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ command: ${JSON.stringify('MOCK_BASH wait ')} + ${JSON.stringify('PATH=' + tools + require('node:path').delimiter + '"$PATH" ')} + ${JSON.stringify(c)}, agent_type: 'claude', session_id: ${JSON.stringify(orch.id)} }) }).then(r => r.status)`);
+        const tools = require('node:path').dirname(mockPath), orch = started[0]; // Windows: the agent's PATH already starts with the tools folder (the launch sets it), and a PATH= prefix with ; and backslashes breaks sh -c
+        const type = c => ev(`fetch('/api/sessions/live/' + encodeURIComponent(${JSON.stringify(orch.name)}) + '/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ command: ${JSON.stringify('MOCK_BASH wait ')} + ${JSON.stringify(process.platform === 'win32' ? '' : 'PATH=' + tools + ':"$PATH" ')} + ${JSON.stringify(c)}, agent_type: 'claude', session_id: ${JSON.stringify(orch.id)} }) }).then(r => r.status)`);
         check(await type(steps[0]) === 200, 'the goal step is typed');
         const tutorial = `fetch('/api/board/demo-team/goals?state=active').then(r => r.json()).then(d => (d.goals || []).find(g => g.title === 'Getting started tutorial')?.id || 0)`;
         await waitFor(tutorial, 'the Orchestrator made the Getting started tutorial goal', 20000);

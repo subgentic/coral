@@ -1,0 +1,608 @@
+package routes
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/subgentic/coral/internal/agent"
+	"github.com/subgentic/coral/internal/board"
+	"github.com/subgentic/coral/internal/clitext"
+	"github.com/subgentic/coral/internal/cloud"
+	"github.com/subgentic/coral/internal/httputil"
+	"github.com/subgentic/coral/internal/playbook"
+)
+
+// POST /api/intake (goal #382, task #24680, slice 1a): one plain form an outside source (the Operator, a script with an API key, later a connector) posts an ask to. The ask is matched against the playbooks of
+// the computer's teams' repositories (.coral/playbooks/<name>.yaml, or Coral's own playbooks folder); the first that takes it starts a Coding Team on a new board, opens a goal from the ask and fills the
+// Orchestrator's brief from it.
+//
+// Threat model (also in the commit):
+//  1. Who may call: the dashboard's session or this install's API key, nothing else. An agent token is refused at the identity layer (operatorOnlyRoutes) and again here, a request with no credential is
+//     refused even with strict local auth off, and the route is not offered through Coral Hub (a Hub request is refused here and has no tunnel row).
+//  2. Abuse by volume: the body is capped (intakeMaxBody), every field has a length and a character rule, and a bucket limits asks to intakeBurst at once and one every intakeEvery after that, whoever calls.
+//     A starting team is a handful of CLI processes, so the same id posted twice starts one team (the unique (source, id) row is taken before anything starts).
+//  3. The ask is untrusted text, and what it says reaches an agent that can run commands. It is cleaned of control characters, never placed bare in the brief (playbook.Brief quotes it, every line, and says it is
+//     data), never read for a folder, a command, a team name or a model (those come from the playbook file and the server), and the playbook is chosen by the ask's fields only, as plain string matches.
+//  4. The playbook file is the repository's: Coral reads it as data (YAML into a fixed struct, unknown fields refused, size and count capped, links not followed). It chooses a template from a fixed list; it
+//     cannot name a command. Its folder is the repository it sits in, or a team.dir that must exist and is launched as any folder the Operator launches in (the folder-trust question is the dashboard's, as
+//     for any launch: this route does not trust a folder).
+//  5. callback_url is stored and never called in this slice (the report-back, 1c, calls it): http or https only, no credentials in it, at most intakeMaxURL characters.
+type IntakeHandler struct {
+	sess    *SessionsHandler
+	bs      *board.Store
+	limiter *intakeLimiter
+	// loopbackCallbacks: a callback_url on this computer is accepted (CORAL_INTAKE_CALLBACK_LOOPBACK=1); otherwise https only.
+	loopbackCallbacks bool
+}
+
+// NewIntakeHandler is the handler of POST /api/intake.
+func NewIntakeHandler(sess *SessionsHandler, bs *board.Store) *IntakeHandler {
+	return &IntakeHandler{sess: sess, bs: bs, limiter: newIntakeLimiter(time.Now), loopbackCallbacks: callbackLoopbackAllowed()}
+}
+
+const (
+	intakeMaxBody    = 64 << 10
+	intakeMaxTitle   = 200
+	intakeMaxText    = 16000
+	intakeMaxID      = 100
+	intakeMaxURL     = 500
+	intakeMaxLabels  = 20
+	intakeMaxLabel   = 60
+	intakeMaxSev     = 40
+	intakeMaxRoots   = 200
+	intakeBurst      = 5
+	intakeEvery      = 10 * time.Second
+	intakeDoneWhen   = "The Operator confirms the ask is handled"
+	intakeCreatedFor = "intake"
+)
+
+var intakeSourceRE = regexp.MustCompile(`^[a-z0-9][a-z0-9_.-]{0,39}$`)
+
+// intakeRequest is the plain form. text is the ask's body; body is accepted as the same field.
+type intakeRequest struct {
+	Source      string   `json:"source"`
+	ID          string   `json:"id"`
+	Title       string   `json:"title"`
+	Text        string   `json:"text"`
+	Body        string   `json:"body"`
+	Labels      []string `json:"labels"`
+	Label       string   `json:"label"`
+	Severity    string   `json:"severity"`
+	Link        string   `json:"link"`
+	CallbackURL string   `json:"callback_url"`
+}
+
+// intakeLimiter is one token bucket for the whole route: a team is expensive, so the budget is the computer's, not each caller's.
+type intakeLimiter struct {
+	mu     sync.Mutex
+	tokens float64
+	at     time.Time
+	now    func() time.Time
+}
+
+func newIntakeLimiter(now func() time.Time) *intakeLimiter {
+	return &intakeLimiter{tokens: intakeBurst, at: now(), now: now}
+}
+
+// take spends a token, or says how long until there is one.
+func (l *intakeLimiter) take() (bool, time.Duration) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	now := l.now()
+	l.tokens += now.Sub(l.at).Seconds() / intakeEvery.Seconds()
+	if l.tokens > intakeBurst {
+		l.tokens = intakeBurst
+	}
+	l.at = now
+	if l.tokens >= 1 {
+		l.tokens--
+		return true, 0
+	}
+	return false, time.Duration((1 - l.tokens) * float64(intakeEvery))
+}
+
+func intakeRefuse(w http.ResponseWriter, status int, code, msg string) {
+	writeJSON(w, status, map[string]any{"ok": false, "code": code, "error": msg})
+}
+
+// Post answers POST /api/intake.
+func (h *IntakeHandler) Post(w http.ResponseWriter, r *http.Request) {
+	if cloud.Tunneled(r) {
+		intakeRefuse(w, http.StatusForbidden, "not_offered_through_hub", "intake is not offered through Coral Hub")
+		return
+	}
+	if !operatorOrKeyCaller(r) {
+		intakeRefuse(w, http.StatusForbidden, "operator_only", "an ask is posted from the dashboard or with this Coral's API key (Authorization: Bearer <key>); an agent cannot post one")
+		return
+	}
+	if h.bs == nil || h.sess == nil {
+		intakeRefuse(w, http.StatusServiceUnavailable, "unavailable", "the message board is not running")
+		return
+	}
+	var req intakeRequest
+	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, intakeMaxBody))
+	if err == nil {
+		dec := json.NewDecoder(bytes.NewReader(raw))
+		dec.DisallowUnknownFields() // a field the form does not have is refused, never ignored: nothing a caller sends reaches a folder, a command or a model
+		err = dec.Decode(&req)
+	}
+	if err != nil {
+		var tooBig *http.MaxBytesError
+		if errors.As(err, &tooBig) {
+			intakeRefuse(w, http.StatusRequestEntityTooLarge, "too_large", fmt.Sprintf("the ask is larger than %d KB", intakeMaxBody>>10))
+			return
+		}
+		intakeRefuse(w, http.StatusBadRequest, "invalid_json", "the body must be one JSON object with source, title and the other fields of the form: "+firstWords(err.Error()))
+		return
+	}
+	ask, callback, field, msg := cleanIntake(req)
+	if msg != "" {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "code": "invalid_ask", "field": field, "error": msg})
+		return
+	}
+
+	if callback != "" {
+		if m := callbackURLProblem(callback, h.loopbackCallbacks); m != "" {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "code": "invalid_ask", "field": "callback_url", "error": "callback_url " + m})
+			return
+		}
+	}
+
+	// The budget is spent by an ask that is well formed, before any folder is read or team started: a malformed one costs the server a parse of at most intakeMaxBody bytes.
+	if ok, wait := h.limiter.take(); !ok {
+		secs := int(wait.Seconds()) + 1
+		httputil.WriteActionLimitBody(w, secs, map[string]any{"ok": false, "code": "rate_limited", "error": fmt.Sprintf("asks are taken %d at once and then one every %d s: retry in %d s", intakeBurst, int(intakeEvery.Seconds()), secs)})
+		return
+	}
+	ctx := r.Context()
+	pbs, problems := h.loadPlaybooks(ctx)
+	pb := playbook.First(pbs, ask)
+	who := intakeCreatedFor + ":" + ask.Source
+	postedWith := "api_key" // the ask's page says how it came (task #24794)
+	if humanInputCaller(r) {
+		postedWith = "dashboard"
+	}
+	if pb == nil {
+		resp := map[string]any{"ok": false, "code": "no_playbook", "error": "no playbook takes this ask; nothing was started"}
+		// Kept, so Automations > Asks lists it under No playbook (task #24794): no team, no goal, no secret; the reply says nothing more than before, plus the row's id.
+		if row, err := h.bs.RecordNoPlaybookIntake(ctx, board.Intake{Source: ask.Source, ExtID: ask.ID, Title: ask.Title, Link: ask.Link, Labels: labelsJSON(ask.Labels), PostedWith: postedWith, CreatedBy: who}); err != nil {
+			slog.Warn("[intake] the ask no playbook took was not recorded", "error", err)
+		} else if row != nil && row.State == board.IntakeNoPlaybook {
+			resp["intake_id"] = row.ID
+		}
+		if len(problems) > 0 {
+			resp["playbook_problems"] = problemsFor(r, problems)
+			resp["error"] = "no playbook takes this ask; nothing was started (some playbook files could not be read: see playbook_problems)"
+		}
+		writeJSON(w, http.StatusUnprocessableEntity, resp)
+		return
+	}
+
+	row, err := h.bs.ReserveIntake(ctx, board.Intake{Source: ask.Source, ExtID: ask.ID, Title: ask.Title, Link: ask.Link, Labels: labelsJSON(ask.Labels), Playbook: pb.Name, PlaybookHash: pb.Hash, PlaybookFile: playbookLabel(pb), Rules: rulesJSON(pb), CallbackURL: callback, PostedWith: postedWith, CreatedBy: who})
+	if errors.Is(err, board.ErrIntakeExists) {
+		if row.State != board.IntakeStarted {
+			intakeRefuse(w, http.StatusConflict, "in_progress", "this ask is still being started; post again in a moment to read its team and goal")
+			return
+		}
+		writeJSON(w, http.StatusOK, intakeReply(row, h.sess.boardLabel(row.BoardID), true, nil, nil, ""))
+		return
+	}
+	if err != nil {
+		slog.Warn("[intake] could not record the ask", "error", err)
+		intakeRefuse(w, http.StatusInternalServerError, "store_failed", "the ask could not be recorded")
+		return
+	}
+
+	boardID, label, status, failure := h.startTeam(r, pb, ask, row.ID)
+	if failure != nil {
+		_ = h.bs.DropIntake(context.WithoutCancel(ctx), row.ID) // nothing started: the same ask can be posted again
+		writeJSON(w, status, failure)
+		return
+	}
+	goal, gerr := h.bs.CreateGoal(ctx, boardID, board.GoalInput{
+		Title: ask.Title, Outcome: truncateRunes(pb.Brief(ask), board.MaxGoalOutcome), DoneWhen: intakeDoneWhen, CreatedBy: who,
+	})
+	if gerr != nil {
+		slog.Warn("[intake] the team started but its goal was not made", "board", boardID, "error", gerr)
+		_ = h.bs.FinishIntake(context.WithoutCancel(ctx), row.ID, boardID, 0)
+		writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "code": "goal_failed", "intake_id": row.ID, "board_id": boardID, "board_label": label,
+			"error": "the team started but its goal could not be made: " + firstWords(gerr.Error())})
+		return
+	}
+	if err := h.bs.FinishIntake(ctx, row.ID, boardID, goal.ID); err != nil {
+		slog.Warn("[intake] the intake row was not finished", "intake", row.ID, "error", err)
+	}
+	// A team an ask started requires every task to be on a goal (the board's own require-a-goal setting), and a task made with none goes on the ask's goal (#24815).
+	on := true
+	if _, err := h.bs.UpdateBoardSettings(ctx, boardID, board.BoardSettingsUpdate{RequireGoal: &on}); err != nil {
+		slog.Warn("[intake] the team's require-a-goal setting was not turned on", "board", boardID, "error", err)
+	}
+	row.BoardID, row.GoalID, row.State = boardID, goal.ID, board.IntakeStarted
+	h.bs.PostIntakeNote(context.WithoutCancel(ctx), boardID, startedNote(pb, ask, row.ID, func(v string) string { // the team's board says which file took the ask
+		return board.DefuseMentions(clitext.Clean(v), h.bs.BoardMentionNames(ctx, boardID))
+	}))
+	path := ""
+	if showPaths(r) {
+		path = pb.File
+	}
+	reply := intakeReply(row, label, false, pb.Notes, problemsFor(r, problems), path)
+	if callback != "" {
+		reply["callback_secret"] = row.Secret // told once, here: the callback is signed with it and no read returns it again
+	}
+	writeJSON(w, http.StatusCreated, reply)
+}
+
+// showPaths says whether a reply may carry a folder or file path of this computer: only to the Operator and to API-key callers (the route admits no one else today); a connector that is added later gets
+// names and reasons, never a path, unless it passes this test. Every path in a reply goes through here.
+func showPaths(r *http.Request) bool { return operatorOrKeyCaller(r) && !cloud.Tunneled(r) }
+
+// problemsFor is the playbook problems with each file as a path for a caller who may see paths, and as the file's own name for anyone else.
+func problemsFor(r *http.Request, problems []playbook.Problem) []playbook.Problem {
+	if showPaths(r) {
+		return problems
+	}
+	out := make([]playbook.Problem, len(problems))
+	for i, p := range problems {
+		out[i] = playbook.Problem{File: filepath.Base(p.File), Reason: strings.ReplaceAll(p.Reason, filepath.Dir(p.File), "")}
+	}
+	return out
+}
+
+// playbookLabel names the file that took the ask without a folder path: ".coral/playbooks/<name>.yaml" in the team's repository, or "<name>.yaml" in Coral's own playbooks folder.
+func playbookLabel(pb *playbook.Playbook) string {
+	if pb.Dir != "" {
+		return playbook.SubDir + "/" + pb.Name + ".yaml"
+	}
+	return "Coral playbooks folder: " + pb.Name + ".yaml"
+}
+
+// labelsJSON keeps the ask's labels (already cleaned and counted by cleanIntake) as a JSON array; none is "".
+func labelsJSON(labels []string) string {
+	if len(labels) == 0 {
+		return ""
+	}
+	b, err := json.Marshal(labels)
+	if err != nil {
+		return ""
+	}
+	return string(b)
+}
+
+func rulesJSON(pb *playbook.Playbook) string {
+	if !pb.Rules.Active() {
+		return ""
+	}
+	b, err := json.Marshal(board.PlaybookRules{Reviewers: pb.Rules.Reviewers, Evidence: pb.Rules.Evidence, Level: pb.Rules.Level})
+	if err != nil {
+		return ""
+	}
+	return string(b)
+}
+
+// startedNote is the line the new team's board gets: which playbook file took the ask, its version, and the task rules that apply (none of them refuse anything in this version).
+func startedNote(pb *playbook.Playbook, ask playbook.Ask, intakeID string, defuse func(string) string) string {
+	msg := fmt.Sprintf("[Coral] Started from an ask (%s, intake %s) by playbook %q, file %s, version %s.", defuse(ask.Source), intakeID, defuse(pb.Name), defuse(playbookLabel(pb)), pb.Hash[:min(12, len(pb.Hash))])
+	if pb.Rules.Active() {
+		var parts []string
+		if pb.Rules.Reviewers > 0 {
+			parts = append(parts, fmt.Sprintf("%d distinct approving reviewers", pb.Rules.Reviewers))
+		}
+		if len(pb.Rules.Evidence) > 0 {
+			parts = append(parts, "evidence: "+strings.Join(pb.Rules.Evidence, ", "))
+		}
+		msg += " Task rules for this goal's tasks, warn only (a miss is recorded on the task and the goal, nothing is refused): " + strings.Join(parts, "; ") + "."
+	}
+	return msg
+}
+
+func intakeReply(in *board.Intake, label string, duplicate bool, notes []string, problems []playbook.Problem, path string) map[string]any {
+	resp := map[string]any{"ok": true, "intake_id": in.ID, "team": label, "board_id": in.BoardID, "board_label": label, "goal_id": in.GoalID, "playbook": in.Playbook, "playbook_hash": in.PlaybookHash, "playbook_file": in.PlaybookFile, "duplicate": duplicate}
+	if path != "" {
+		resp["playbook_path"] = path
+	}
+	if len(notes) > 0 {
+		resp["notes"] = notes
+	}
+	if len(problems) > 0 {
+		resp["playbook_problems"] = problems
+	}
+	return resp
+}
+
+// cleanIntake checks the form and returns the ask the matcher and the brief use, the callback_url, and (when refused) the field and why. Control characters are removed from every text.
+func cleanIntake(req intakeRequest) (ask playbook.Ask, callback, field, msg string) {
+	one := func(name, s string, max int) (string, string) {
+		s = strings.TrimSpace(clitext.Clean(s))
+		if strings.ContainsAny(s, "\r\n") {
+			return "", name + " must be one line"
+		}
+		if len([]rune(s)) > max {
+			return "", fmt.Sprintf("%s is longer than %d characters", name, max)
+		}
+		return s, ""
+	}
+	var m string
+	if ask.Source, m = one("source", strings.ToLower(req.Source), 40); m != "" {
+		return ask, "", "source", m
+	}
+	if !intakeSourceRE.MatchString(ask.Source) {
+		return ask, "", "source", "source is required: a short word (letters, digits, - _ .) such as pagerduty"
+	}
+	if ask.ID, m = one("id", req.ID, intakeMaxID); m != "" {
+		return ask, "", "id", m
+	}
+	if ask.Title, m = one("title", req.Title, intakeMaxTitle); m != "" {
+		return ask, "", "title", m
+	}
+	if ask.Title == "" {
+		return ask, "", "title", "title is required"
+	}
+	text := req.Text
+	if text == "" {
+		text = req.Body
+	} else if req.Body != "" && req.Body != req.Text {
+		return ask, "", "body", "text and body are the same field: send one"
+	}
+	ask.Text = strings.TrimSpace(clitext.Clean(text))
+	if len([]rune(ask.Text)) > intakeMaxText {
+		return ask, "", "text", fmt.Sprintf("text is longer than %d characters", intakeMaxText)
+	}
+	if ask.Severity, m = one("severity", req.Severity, intakeMaxSev); m != "" {
+		return ask, "", "severity", m
+	}
+	labels := append([]string(nil), req.Labels...)
+	if req.Label != "" {
+		labels = append(labels, req.Label)
+	}
+	if len(labels) > intakeMaxLabels {
+		return ask, "", "labels", fmt.Sprintf("at most %d labels", intakeMaxLabels)
+	}
+	for _, l := range labels {
+		v, m := one("a label", l, intakeMaxLabel)
+		if m != "" {
+			return ask, "", "labels", m
+		}
+		if v != "" {
+			ask.Labels = append(ask.Labels, v)
+		}
+	}
+	if ask.Link, m = one("link", req.Link, intakeMaxURL); m != "" {
+		return ask, "", "link", m
+	}
+	if ask.Link != "" {
+		if m = webURLProblem(ask.Link); m != "" {
+			return ask, "", "link", "link " + m
+		}
+	}
+	if callback, m = one("callback_url", req.CallbackURL, intakeMaxURL); m != "" {
+		return ask, "", "callback_url", m
+	}
+	if callback != "" {
+		if m = webURLProblem(callback); m != "" {
+			return ask, "", "callback_url", "callback_url " + m
+		}
+	}
+	return ask, callback, "", ""
+}
+
+// webURLProblem says why s is not an http or https address without credentials ("" when it is).
+func webURLProblem(s string) string {
+	u, err := url.Parse(s)
+	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
+		return "must be an http or https address"
+	}
+	if u.User != nil {
+		return "must not carry a user name or password"
+	}
+	return ""
+}
+
+// loadPlaybooks reads every playbook the computer has: Coral's own folder (<data folder>/playbooks) first, then <repo>/.coral/playbooks of each team's folder, in name order. A team in a worktree is
+// the same repository as its source, so it is left out.
+func (h *IntakeHandler) loadPlaybooks(ctx context.Context) ([]*playbook.Playbook, []playbook.Problem) {
+	var all []*playbook.Playbook
+	var problems []playbook.Problem
+	add := func(dir, repo string) {
+		pbs, probs := playbook.Load(dir)
+		for _, p := range pbs {
+			p.Dir = repo
+			all = append(all, p)
+		}
+		problems = append(problems, probs...)
+	}
+	add(filepath.Join(h.sess.cfg.CoralDir(), "playbooks"), "")
+	roots := map[string]bool{}
+	if h.sess.teamStore != nil {
+		teams, err := h.sess.teamStore.ListTeams(ctx, "")
+		if err != nil {
+			slog.Warn("[intake] the teams could not be listed", "error", err)
+		}
+		for _, t := range teams {
+			if t.IsWorktree != 0 || t.WorkingDir == "" || !filepath.IsAbs(t.WorkingDir) {
+				continue
+			}
+			roots[filepath.Clean(t.WorkingDir)] = true
+		}
+	}
+	dirs := make([]string, 0, len(roots))
+	for d := range roots {
+		dirs = append(dirs, d)
+	}
+	sort.Strings(dirs)
+	if len(dirs) > intakeMaxRoots {
+		dirs = dirs[:intakeMaxRoots]
+	}
+	for _, d := range dirs {
+		add(filepath.Join(d, filepath.FromSlash(playbook.SubDir)), d)
+	}
+	return all, problems
+}
+
+// captureWriter takes a handler's answer so a route can read what another route said.
+type captureWriter struct {
+	h      http.Header
+	status int
+	body   bytes.Buffer
+}
+
+func (c *captureWriter) Header() http.Header { return c.h }
+func (c *captureWriter) WriteHeader(code int) {
+	if c.status == 0 {
+		c.status = code
+	}
+}
+func (c *captureWriter) Write(b []byte) (int, error) {
+	if c.status == 0 {
+		c.status = http.StatusOK
+	}
+	return c.body.Write(b)
+}
+
+// startTeam starts the Coding Team for the ask through the launch-team route itself, so every check and record of a launch applies and nothing is built twice. On success it returns the board's id and label;
+// otherwise the status and body to answer with.
+func (h *IntakeHandler) startTeam(r *http.Request, pb *playbook.Playbook, ask playbook.Ask, intakeID string) (boardID, label string, status int, failure map[string]any) {
+	dir := pb.Team.Dir
+	if dir != "" && pb.Dir != "" && !playbook.InsideRepo(pb.Dir, dir) {
+		// A playbook that lives in a repository is that repository's to write: it can choose a folder inside it, not any folder of the computer. Only Coral's own playbooks folder may name any folder.
+		return "", "", http.StatusUnprocessableEntity, map[string]any{"ok": false, "code": "playbook_dir_outside_repo", "playbook": pb.Name, "playbook_file": playbookLabel(pb),
+			"error": "team.dir of a playbook in a repository must be a folder inside that repository"}
+	}
+	if dir == "" {
+		dir = pb.Dir
+	}
+	if dir == "" {
+		return "", "", http.StatusUnprocessableEntity, map[string]any{"ok": false, "code": "playbook_no_folder", "playbook": pb.Name,
+			"error": "this playbook is in Coral's own playbooks folder and names no team.dir: it needs a folder to start the team in"}
+	}
+	if st, err := os.Stat(dir); err != nil || !st.IsDir() {
+		return "", "", http.StatusUnprocessableEntity, map[string]any{"ok": false, "code": "playbook_folder_missing", "playbook": pb.Name, "playbook_file": playbookLabel(pb), "error": "the playbook's folder is not there" + pathNote(r, dir)}
+	}
+	req := launchTeamRequest{
+		BoardName:  intakeBoardName(pb.Name, ask.ID, intakeID),
+		NewBoard:   true,
+		WorkingDir: dir,
+		AgentType:  pb.Team.AgentType,
+		Agents:     codingTeamAgents(pb.Brief(ask)),
+	}
+	req.WorkingMode = &struct {
+		Mode               string `json:"mode"`
+		DependencyGuidance bool   `json:"dependency_guidance"`
+		CustomInstructions string `json:"custom_instructions"`
+		AsksAreTasks       bool   `json:"asks_are_tasks"`
+	}{Mode: "task_queue"}
+	js, err := json.Marshal(req)
+	if err != nil {
+		return "", "", http.StatusInternalServerError, map[string]any{"ok": false, "code": "launch_failed", "error": "the team's request could not be made"}
+	}
+	lr := r.Clone(r.Context())
+	lr.Body = io.NopCloser(bytes.NewReader(js))
+	lr.ContentLength = int64(len(js))
+	lr.Header = r.Header.Clone()
+	lr.Header.Set("Content-Type", "application/json")
+	cw := &captureWriter{h: http.Header{}}
+	h.sess.LaunchTeam(cw, lr)
+	var out map[string]any
+	_ = json.Unmarshal(cw.body.Bytes(), &out)
+	if cw.status != http.StatusOK || out["ok"] != true {
+		msg, _ := out["error"].(string)
+		if msg == "" {
+			msg = "the team did not start"
+		}
+		code, _ := out["code"].(string)
+		if code == "" {
+			code = "launch_failed"
+		}
+		st := cw.status
+		if st < 400 {
+			st = http.StatusBadGateway
+		}
+		return "", "", st, map[string]any{"ok": false, "code": code, "playbook": pb.Name, "error": msg}
+	}
+	boardID, _ = out["board_id"].(string)
+	label, _ = out["board_label"].(string)
+	if boardID == "" {
+		return "", "", http.StatusInternalServerError, map[string]any{"ok": false, "code": "launch_failed", "error": "the team started but its board is not known"}
+	}
+	return boardID, label, http.StatusOK, nil
+}
+
+var boardNameJunk = regexp.MustCompile(`[^a-z0-9]+`)
+
+// intakeBoardName is the new team's name: the playbook's name and the ask's id when it is a plain word, else the intake's own id, so a team's name never comes from free text the caller chose.
+func intakeBoardName(playbookName, askID, intakeID string) string {
+	tail := strings.Trim(boardNameJunk.ReplaceAllString(strings.ToLower(askID), "-"), "-")
+	if tail == "" || len(tail) > 24 {
+		tail = strings.TrimPrefix(intakeID, "in-")
+		if tail == "" {
+			tail = uuid.NewString()[:8]
+		}
+	}
+	name := playbookName + "-" + tail
+	if len(name) > 63 {
+		name = name[:63]
+	}
+	return strings.TrimRight(name, "-_")
+}
+
+// pathNote is ": <path>" for a caller who may see paths, nothing for anyone else.
+func pathNote(r *http.Request, path string) string {
+	if showPaths(r) {
+		return ": " + path
+	}
+	return ""
+}
+
+func truncateRunes(s string, max int) string {
+	r := []rune(s)
+	if len(r) <= max {
+		return s
+	}
+	return string(r[:max-1]) + "…"
+}
+
+func firstWords(s string) string {
+	if i := strings.IndexByte(s, '\n'); i >= 0 {
+		s = s[:i]
+	}
+	return truncateRunes(s, 200)
+}
+
+// codingTeamAgents is the built-in Coding Team (the dashboard's team_templates_ui.js is the other copy of it; TestCodingTeamRolesMatchTheDashboardTemplate keeps their roles together), with the
+// brief added to the Orchestrator's prompt. The brief holds the quoted ask: the ask is data there (playbook.Brief), the rest of the prompt is Coral's.
+func codingTeamAgents(brief string) []launchTeamAgent {
+	caps := func(extra ...string) *agent.Capabilities {
+		return &agent.Capabilities{Allow: append([]string{"file_read", "file_write", "shell", "git_write", "agent_spawn", "web_access"}, extra...)}
+	}
+	wait := " Wait for instructions from the Orchestrator before starting."
+	roles := []struct{ name, prompt string }{
+		{"Lead Developer", "You are the lead developer. Implement features, write code, and coordinate with the team via the message board." + wait},
+		{"QA Engineer", "You are a QA engineer. Review code, write tests, and verify the work of other agents. For a web page, open it in a browser and upload a screenshot of the running page next to its HTML." + wait},
+		{"DevOps Engineer", "You are a DevOps engineer. Own the build, the tests that run on every change, releases and the deployment tooling." + wait},
+		{"Frontend Dev", "You are a frontend developer. Build UI components, style pages, and ensure a great user experience." + wait},
+		{"Backend Dev", "You are a backend developer. Build services, APIs and data storage, write their tests, and keep them secure and fast." + wait},
+		{"Security Reviewer", "You are a security expert. Review code for vulnerabilities (OWASP top 10, injection, auth issues, data exposure), audit dependencies, and recommend security best practices." + wait},
+	}
+	orch := "You are the orchestrator. Break down the task, assign work to the team via the message board, and track progress. Do not write code yourself — delegate to the other agents. When to ask the Operator comes from the playbook's instructions and the team's working instructions." +
+		"\n\nThis team was started by an ask posted to Coral's intake, and a goal for it is on the team's board (run `coral-board goal list`). Your brief:\n\n" + brief
+	agents := []launchTeamAgent{{Name: "Orchestrator", Prompt: orch, Capabilities: caps("notebook")}}
+	for _, r := range roles {
+		agents = append(agents, launchTeamAgent{Name: r.name, Prompt: r.prompt, Capabilities: caps()})
+	}
+	return agents
+}

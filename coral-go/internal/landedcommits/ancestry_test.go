@@ -2,6 +2,7 @@ package landedcommits
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -72,10 +73,10 @@ func TestAncestryTimesOutAsUnknownNeverNo(t *testing.T) {
 	var a Ancestry
 	state, err := a.Landed(ctx, root, "refs/heads/main", head)
 	assert.Equal(t, Unknown, state)
-	assert.ErrorContains(t, err, "in time")
+	assert.ErrorIs(t, err, ErrChecking, "no time: it is being read in the background, not failed")
 	tag, err := a.ReleaseOf(ctx, root, head)
 	assert.Empty(t, tag)
-	assert.ErrorContains(t, err, "in time")
+	assert.ErrorIs(t, err, ErrChecking)
 }
 
 func TestReleaseOfIsTheFirstProductionTagAndNextVersionRaisesThePatch(t *testing.T) {
@@ -267,4 +268,154 @@ func TestUnreleasedIsTheCommitsAfterTheNewestTag(t *testing.T) {
 	var b Ancestry
 	_, ok = b.Unreleased(context.Background(), root, "refs/heads/main")
 	assert.False(t, ok)
+}
+
+// #24759 (the Operator's live Queue): a page of approved changes that were rebased before they landed (the team's own rule for approved heads) is not ancestors of main, so each row took the patch search,
+// which read the same four hundred patches again, and after the first few rows the request's four seconds were gone: every later row said "could not be read in time". Thirty rows now share one read of the
+// branch's patches, and each answers Yes (with the commit that holds the change) or No inside one short request.
+func TestManyRebasedAndUnlandedRowsAreAnsweredFromOneReadOfThePatches(t *testing.T) {
+	root := newRepo(t, "main")
+	commit(t, root, "a", "2026-12-01T00:00:00Z", "base.txt")
+	base := gitOut(t, root, "rev-parse", "HEAD")
+	type row struct {
+		sha string
+		yes bool
+	}
+	var rows []row
+	for i := 0; i < 35; i++ {
+		name := fmt.Sprintf("w%02d", i)
+		date := fmt.Sprintf("2026-12-02T%02d:00:00Z", i%24)
+		git(t, root, "x", date, "checkout", "-q", "-b", name, base)
+		commit(t, root, "a", date, name+"_a.txt")
+		commit(t, root, "a", date, name+"_b.txt")
+		tip := gitOut(t, root, "rev-parse", "HEAD")
+		git(t, root, "x", date, "checkout", "-q", "main")
+		yes := i < 30 // the last five never land
+		if yes {
+			git(t, root, "x", "2026-12-03T00:00:00Z", "cherry-pick", name+"~1", tip) // the rebased copy: a new commit with the same patch
+		}
+		rows = append(rows, row{tip, yes})
+	}
+
+	var a Ancestry
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second) // one request's budget, shared by every row (generous: what is asserted is the number of reads, not the clock)
+	defer cancel()
+	for i, r := range rows {
+		state, as, err := a.LandedAs(ctx, root, "refs/heads/main", r.sha)
+		require.NoError(t, err, "row %d", i)
+		if r.yes {
+			assert.Equal(t, Yes, state, "row %d", i)
+			assert.NotEmpty(t, as, "row %d: the commit that holds the change is named", i)
+			assert.NotEqual(t, r.sha, as, "row %d: it is the rebased copy", i)
+		} else {
+			assert.Equal(t, No, state, "row %d", i)
+		}
+	}
+	assert.EqualValues(t, 1, a.idxBuilds.Load(), "the branch's patches are read once for all thirty-five rows")
+}
+
+func TestReleaseTimeIsTheTagCommitsDateAndOnlyOfAReleaseTag(t *testing.T) {
+	root := newRepo(t, "main")
+	commit(t, root, "a", "2026-12-01T10:00:00Z", "a.txt")
+	git(t, root, "x", "2026-12-01T10:00:00Z", "tag", "v2.1.29")
+	git(t, root, "x", "2026-12-01T10:00:00Z", "tag", "v2.1.30-dev")
+	got, err := ReleaseTime(context.Background(), root, "v2.1.29")
+	require.NoError(t, err)
+	assert.True(t, got.Equal(time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)), got.String())
+	_, err = ReleaseTime(context.Background(), root, "v2.1.30-dev")
+	assert.Error(t, err, "a prerelease tag is not a release")
+	_, err = ReleaseTime(context.Background(), root, "v9.9.9")
+	assert.Error(t, err)
+	_, err = ReleaseTime(context.Background(), root, "--upload-pack=x")
+	assert.Error(t, err)
+}
+
+// Task #24937: a read that ran out of time is not an answer. The Operator's Merges view showed 165 rows "Unknown: the repository could not be read in time; try again" and trying again changed nothing, because the
+// timeout was remembered for five seconds like a real answer.
+func TestATimeoutIsNotRememberedAsAnAnswer(t *testing.T) {
+	root, tip, _ := patchRepo(t)
+	dead, cancel := context.WithCancel(context.Background())
+	cancel()
+	var a Ancestry
+	st, _, _ := a.LandedAs(dead, root, "refs/heads/main", tip)
+	require.Equal(t, Unknown, st)
+	tag, _ := a.ReleaseOf(dead, root, tip)
+	require.Empty(t, tag)
+	st, _, err := a.LandedAs(context.Background(), root, "refs/heads/main", tip) // try again, with time
+	assert.NoError(t, err, "the second ask reads the repository, it does not repeat the first one's timeout")
+	assert.Equal(t, No, st)
+	_, err = a.ReleaseOf(context.Background(), root, tip)
+	assert.NoError(t, err)
+}
+
+// 200 approved changes, half of them landed and half not, asked with no time at all: every row says it is being checked (never "try again"), the background pass places them all, and the next ask answers every one.
+func TestRowsWithNoTimeAreFilledInInTheBackgroundAndPlacedByTheNextAsk(t *testing.T) {
+	root := newRepo(t, "main")
+	commit(t, root, "a", "2026-12-01T00:00:00Z", "base.txt")
+	base := gitOut(t, root, "rev-parse", "HEAD")
+	var shas []string
+	landed := map[string]bool{}
+	for i := 0; i < 200; i++ {
+		name := fmt.Sprintf("w%03d", i)
+		git(t, root, "x", "2026-12-02T00:00:00Z", "checkout", "-q", "-b", name, base)
+		commit(t, root, "a", "2026-12-02T00:00:00Z", name+".txt")
+		sha := gitOut(t, root, "rev-parse", "HEAD")
+		git(t, root, "x", "2026-12-02T00:00:00Z", "checkout", "-q", "main")
+		if i%2 == 0 {
+			git(t, root, "x", "2026-12-03T00:00:00Z", "merge", "-q", "--no-ff", "-m", "merge "+name, name)
+			landed[sha] = true
+		}
+		shas = append(shas, sha)
+	}
+	var a Ancestry
+	dead, cancel := context.WithCancel(context.Background())
+	cancel()
+	for _, s := range shas {
+		st, _, err := a.LandedAs(dead, root, "refs/heads/main", s)
+		assert.Equal(t, Unknown, st)
+		assert.ErrorIs(t, err, ErrChecking)
+	}
+	require.Eventually(t, func() bool { return a.Pending() == 0 }, 90*time.Second, 50*time.Millisecond, "the background pass finishes")
+	for _, s := range shas {
+		st, _, err := a.LandedAs(context.Background(), root, "refs/heads/main", s)
+		require.NoError(t, err)
+		if landed[s] {
+			assert.Equal(t, Yes, st)
+		} else {
+			assert.Equal(t, No, st)
+		}
+	}
+}
+
+// The landed ones are told apart from one read of the branch's commits, not one git call each.
+func TestLandedRowsShareOneReadOfTheBranchsCommits(t *testing.T) {
+	root := newRepo(t, "main")
+	var shas []string
+	for i := 0; i < 60; i++ {
+		commit(t, root, "a", "2026-12-02T00:00:00Z", fmt.Sprintf("f%02d.txt", i))
+		shas = append(shas, gitOut(t, root, "rev-parse", "HEAD"))
+	}
+	var a Ancestry
+	for _, s := range shas {
+		st, as, err := a.LandedAs(context.Background(), root, "refs/heads/main", s)
+		require.NoError(t, err)
+		assert.Equal(t, Yes, st)
+		assert.Equal(t, s, as)
+	}
+	assert.EqualValues(t, 1, a.ancBuilds.Load(), "the branch's commits are listed once for sixty rows")
+}
+
+// Task #24937: the branch's ref is asked once per TTL, not once per row and stage; a dead request still gets the kept ref.
+func TestBranchRefIsKeptForTheTTL(t *testing.T) {
+	root := newRepo(t, "main")
+	commit(t, root, "a", "2026-12-01T00:00:00Z", "a.txt")
+	var a Ancestry
+	ref := a.BranchRef(context.Background(), root, "main")
+	require.NotEmpty(t, ref)
+	dead, cancel := context.WithCancel(context.Background())
+	cancel()
+	assert.Equal(t, ref, a.BranchRef(dead, root, "main"), "answered from the kept ref, no git call")
+	var b Ancestry
+	b.BranchRef(dead, root, "main")
+	assert.Empty(t, b.refs, "an answer given with no time left is not remembered")
 }

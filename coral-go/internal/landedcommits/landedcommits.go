@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"os/exec"
 	"sort"
 	"strconv"
 	"strings"
@@ -110,12 +111,18 @@ func rootOf(ctx context.Context, dir string) string {
 		return a.root
 	}
 	rootMemo.Unlock()
-	root := ""
-	if gitutil.IsWorkTree(ctx, dir) {
-		root = gitutil.ResolveGitRoot(ctx, dir)
+	root, answered := "", false
+	switch out, err := gitutil.Command(ctx, dir, "rev-parse", "--is-inside-work-tree").Output(); {
+	case err == nil && strings.TrimSpace(string(out)) == "true":
+		root, answered = gitutil.ResolveGitRoot(ctx, dir), true
+	case err == nil:
+		answered = true
+	default:
+		var exit *exec.ExitError
+		answered = errors.As(err, &exit) && exit.ExitCode() > 0 // git ran and said no (128: not a repository); a git that could not start (no process left) or was killed answered nothing (task #24760)
 	}
-	if ctx.Err() != nil {
-		return root // not kept: the answer may be from a cut-short run
+	if ctx.Err() != nil || !answered {
+		return root // not kept: the answer may be from a cut-short or failed run, and "no repository" would stick for ten minutes
 	}
 	rootMemo.Lock()
 	if len(rootMemo.m) > 1024 {

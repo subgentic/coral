@@ -58,12 +58,16 @@ func checkKnownFlags(args []string) error {
 	case "queue":
 		spec = jsonOnly
 	case "resource":
-		spec = clihelp.FlagSpec{Bools: []string{"--json", "--wait", "--here", "--remote", "--dry-run", "--run", "--usual", "--mine"}, Values: []string{"--timeout", "--note", "--slots", "--machine", "--lease", "--allow", "--match", "--pool", "--description", "--facts", "--weight", "--needs", "--prelude", "--since"}, Positional: 12}
+		spec = clihelp.FlagSpec{Bools: []string{"--json", "--wait", "--here", "--remote", "--dry-run", "--run", "--usual", "--mine"}, Values: []string{"--timeout", "--note", "--slots", "--machine", "--lease", "--allow", "--match", "--pool", "--description", "--facts", "--weight", "--needs", "--prelude", "--since", "--handout", "--cleanup"}, Positional: 12}
 		if slices.Contains(rest, "--") {
 			spec.Positional = -1 // claim --run -- <command>: everything after -- is the command (#18488)
 		}
 	case "merges":
-		spec = clihelp.FlagSpec{Bools: []string{"--json"}, Values: []string{"--repo", "--branch", "--teams", "--movers", "--description", "--column", "--stage", "--run", "--base", "--head", "--result", "--note", "--reason", "--release"}, Positional: 210}
+		spec = clihelp.FlagSpec{Bools: []string{"--json"}, Values: []string{"--repo", "--branch", "--teams", "--movers", "--description", "--column", "--stage", "--stage-list", "--release-branch", "--match-trailer", "--run", "--base", "--head", "--result", "--note", "--reason", "--release"}, Positional: 210}
+	case "glossary":
+		spec = clihelp.FlagSpec{Bools: []string{"--json", "--all", "--built-in", "--match-case"}, Values: []string{"--meaning", "--note", "--example", "--also", "--word"}, Positional: 3}
+	case "queues":
+		spec = clihelp.FlagSpec{Bools: []string{"--json", "--check"}, Values: []string{"--type", "--commit", "--ref", "--reason", "--batch", "--template", "--name", "--set", "-f", "--file"}, Positional: 3}
 	case "heavy":
 		spec = clihelp.FlagSpec{Values: []string{"--pool", "--timeout"}, Positional: -1} // everything after -- is the command
 	case "ask":

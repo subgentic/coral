@@ -210,9 +210,11 @@ func TestOnlyTheKnownRoutesAnswerOrCloseAnAsk(t *testing.T) {
 		"routes/board_messages.go":         "POST /api/board/{project}/messages: reply_to gated by refuseUnallowedReply (message_reply)",
 		"routes/board_task_reply.go":       "POST .../tasks/{id}/reply: reply_to gated by refuseUnallowedReply (message_reply)",
 		"routes/team_artifact_review.go":   "artifact review decisions: mapped (local_only for an added link)",
+		"routes/merge_steps.go":            "closes a Deploys stage OK question when it is asked again or answered: reached from the OK routes and the claim route above, never via a Hub link",
 		"routes/health_check_approval.go":  "closes a custom-check approval ask, called from the button route above and from the check's own code",
 		"routes/team_automations.go":       "closes an automation approval ask and runs the Approve and Deny buttons: reached only from the claim route above",
 		"routes/cross_team.go":             "the cross-team relay: not a Hub link route (never in the tunnel table)",
+		"routes/merges_url.go":             "closes a Deploys address approval ask and runs its Approve and Deny buttons (task #24843): from the claim route above, which refuses them through Coral Hub, and from a merge queue's create and edit (never tunneled)",
 	}
 	calls := []string{".RecordReply(", ".CloseAsk(", ".ClaimAskButton(", ".ReopenAsk("}
 	var found []string

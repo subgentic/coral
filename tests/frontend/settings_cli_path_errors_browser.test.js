@@ -25,7 +25,7 @@ const BASE = require('./test_base').BASE;
     const placeholder=await ev(`document.getElementById(${JSON.stringify(id)}).placeholder`);
     check(placeholder.includes(expected),`${platform} ${type} example: ${placeholder}`);
     await ev(`document.getElementById('settings-provider-advanced-${type}').open=true;true`);
-    for (const [suffix,words] of [['no file at X',`This file doesn't exist. Enter the full path to ${name}.`],['X is not executable',`This file can't be run. Enter the full path to ${name}.`],['X goes through a folder Windows will not open (an untrusted mount point), and Coral could not follow it to the program (access denied)','X goes through a folder Windows will not open (an untrusted mount point), and Coral could not follow it to the program (access denied)'],['A future helpful validation reason','A future helpful validation reason']]) {
+    for (const [suffix,words] of [['no file at X',`No file at X. Check the path, or install ${name}.`],['X is not executable',`This file can't be run. Enter the full path to ${name}.`],['X goes through a folder Windows will not open (an untrusted mount point), and Coral could not follow it to the program (access denied)','X goes through a folder Windows will not open (an untrusted mount point), and Coral could not follow it to the program (access denied)'],['A future helpful validation reason','A future helpful validation reason']]) {
      const attempted=platform==='Win32'?`C:\\Manual Tools\\missing-${type}.exe`:`/missing tools/${type}`;
      const count=await ev(`window.__pathCalls.length`);
      const edit=attempted+String(count);

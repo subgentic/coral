@@ -113,6 +113,34 @@ func TestDefaultBranchAndCommonRoot(t *testing.T) {
 	assert.Equal(t, want, CommonRoot(ctx, []string{root, old}), "a tie goes to the lexically first")
 }
 
+// Task #24760: a board whose agents work in a git worktree (a .git file, not a folder) has a repository; a git that could not start (no process left, not installed) is no answer, and is not
+// remembered as "no repository" for ten minutes, while a folder git says is in none is.
+func TestAWorktreeIsARepositoryAndAGitThatCouldNotStartIsNotRememberedAsNone(t *testing.T) {
+	ctx := context.Background()
+	root := newRepo(t, "main")
+	commit(t, root, "Backend Dev", "2026-10-20T10:00:00Z", "a.txt")
+	wt := filepath.Join(t.TempDir(), "wt-1")
+	git(t, root, "x", "2026-10-20T10:00:00Z", "worktree", "add", "-q", "-b", "wt-1", wt)
+	wt, err := filepath.EvalSymlinks(wt)
+	require.NoError(t, err)
+	sub := filepath.Join(wt, "coral-go")
+	require.NoError(t, os.MkdirAll(sub, 0o755))
+	assert.Equal(t, wt, CommonRoot(ctx, []string{sub}), "an agent in a worktree's subfolder: the worktree is its repository")
+	assert.Equal(t, "main", DefaultBranch(ctx, wt), "the worktree shares the repository's branches")
+
+	fresh := filepath.Join(root, "later")
+	require.NoError(t, os.MkdirAll(fresh, 0o755))
+	path := os.Getenv("PATH")
+	t.Setenv("PATH", "") // git cannot start
+	assert.Equal(t, "", rootOf(ctx, fresh))
+	rootMemo.Lock()
+	_, kept := rootMemo.m[fresh]
+	rootMemo.Unlock()
+	assert.False(t, kept, "a git that could not start answered nothing: not kept")
+	t.Setenv("PATH", path)
+	assert.Equal(t, root, rootOf(ctx, fresh), "git can run again: the folder's repository is found at once, not ten minutes later")
+}
+
 func TestARefThatIsNotABranchNameIsRefusedAndTheCacheKeepsAnswersForAMinute(t *testing.T) {
 	root := newRepo(t, "main")
 	commit(t, root, "Backend Dev", "2026-10-20T10:00:00Z", "a.txt")

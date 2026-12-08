@@ -1,13 +1,14 @@
 /* The Queue tab (#16030, #18093): the page around the resource queue table (its own tab since #16030 shipped it with no rules: the title, the picker and the table ran to the window's edge). Loads with the tab (queue_tab.js). */
 .queue-view { height: 100%; overflow-y: auto; padding: 24px 24px 32px; } /* one page-title style and place (task #24554): the Inbox's, 24 px in from the page's edges, a 20 px bold title whose top is 35 px below the page's top */
-#queue-tab-body > h2 { margin: 0 0 12px; font-size: var(--fs-2xl); font-weight: var(--fw-title); line-height: var(--lh-label); } /* the Inbox title's size, weight and top (task #24554; was 16 px at y 111) */
+#queue-tab-body > h2, .queue-tab-head > h2 { margin: 0 0 12px; font-size: var(--fs-2xl); font-weight: var(--fw-title); line-height: var(--lh-label); } /* the Inbox title's size, weight and top (task #24554; was 16 px at y 111) */
 .queue-tab-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; }
 .queue-tab-bar label { display: flex; align-items: center; gap: 8px; margin: 0; }
 .queue-tab-bar select { margin: 0; }
 #queue-tab-body > p { margin: 0 0 12px; max-width: 70ch; font-size: var(--fs-base); color: var(--text-secondary); }
 .queue-tab-table { min-width: 0; overflow-x: auto; }
-@media (max-width: 600px) { .queue-view { padding: 12px 16px 24px; } }
-@media (min-width: 601px) { #queue-tab-body > h2:first-child { margin-top: 11px; } } /* the title's top where the Inbox's is (y 130): its toolbar's 4 px and its 37 px title line */
+@media (max-width: 600px) { .queue-view { padding: 12px 16px 96px; } } /* room under the last row for the phone tab bar, which covered the Merges list's last line (task #24774) */
+.queue-merges-hidden { margin: 12px 0 0; }
+@media (min-width: 601px) { #queue-tab-body > h2:first-child, #queue-tab-body > .queue-tab-head:first-child { margin-top: 11px; } } /* the title's top where the Inbox's is (y 130): its toolbar's 4 px and its 37 px title line */
 .queue-tab-table .dt-box.dt-mail-on .dt-group th { top: 0; } /* the table's header is gone on a phone, so a group line sticks at the top, not 33px down on the first row (#18732) */
 .queue-spread { margin: 0; min-width: 0; } /* its own Queue view (#24413) */
 .queue-spread > .queue-tab-note { margin: 0 0 12px; max-width: 70ch; font-size: var(--fs-base); color: var(--text-secondary); }
@@ -47,3 +48,55 @@
 
 .queue-merge-task .queue-merge-id { margin-inline-end: 6px; }
 .queue-merge-context .queue-merge-sha { font-size: inherit; }
+
+/* Queues slice 5 (#24839): the stage list as a strip of tiles, count, word and its check, any number of them (the approved Deploys mock). */
+.queue-merge-pipe { display: flex; align-items: stretch; gap: 0; margin: 14px 0; overflow-x: auto; }
+.queue-merge-tile { flex: 1; min-width: 120px; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 8px 12px; }
+.queue-merge-tile b { display: block; font-size: var(--fs-xl); }
+.queue-merge-tile span { font-weight: var(--fw-strong); }
+.queue-merge-ok { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 14px; padding: 10px 14px; border-radius: var(--radius-lg); background: rgba(var(--warning-rgb), 0.16); border: 1px solid rgba(var(--warning-rgb), 0.4); }
+.queue-merge-ok-text { flex: 1; min-width: 14rem; }
+.queue-merge-waiting-hold .queue-merge-value { color: var(--warning-text); }
+.queue-merge-tile i { display: block; font-style: normal; color: var(--text-secondary); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.queue-merge-arrow { flex: none; align-self: center; padding: 0 8px; color: var(--text-secondary); display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.queue-merge-arrow small { font-size: var(--fs-sm); white-space: nowrap; }
+.queue-merge-arrow small.queue-merge-steps-needs { color: var(--warning-text); font-weight: var(--fw-strong); }
+@media (max-width: 600px) {
+    .queue-merge-pipe { flex-direction: column; }
+    .queue-merge-arrow { align-self: flex-start; padding: 4px 12px; flex-direction: row; gap: 8px; }
+    .queue-merge-glyph { display: inline-block; transform: rotate(90deg); }
+}
+/* Queues (task #24835, spec #24830 mock 1): a resource's own view, its how-to under the name, then its tabs. */
+#queue-tab-body > .queue-tab-desc { margin: -4px 0 12px; }
+.queue-res-tabs { margin: 0 0 16px; }
+.queue-spread-title { margin: 0 0 12px; font-size: var(--fs-lg); font-weight: var(--fw-title); line-height: var(--lh-label); }
+
+/* Spend (task #24844, spec #24830's Spend mock): each budget a meter, three across (one on a phone), then the tabs and the held agents' table, whose rows are labelled cards on a phone. */
+.queue-spend-meters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 14px 0; }
+.queue-spend-meter { background: var(--bg-secondary); font-size: var(--fs-md); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 10px 12px; min-width: 0; }
+.queue-spend-meter-h { display: flex; justify-content: space-between; gap: 8px; }
+.queue-spend-meter-h b { overflow-wrap: anywhere; }
+.queue-spend-meter-h span, .queue-spend-meter-f { color: var(--text-secondary); font-size: var(--fs-base); }
+.queue-spend-meter-h span { white-space: nowrap; }
+.queue-spend-bar { height: 8px; border-radius: var(--radius-sm); background: var(--bg-tertiary); margin: 8px 0; overflow: hidden; }
+.queue-spend-fill { display: block; height: 100%; border-radius: var(--radius-sm); background: var(--accent); }
+.queue-spend-fill.queue-spend-hot { background: var(--warning); }
+.queue-spend-fill.queue-spend-full { background: var(--error); }
+.queue-spend-meter-f { display: flex; flex-direction: column; gap: 2px; }
+.queue-spend-meter-f b { color: var(--text-primary); }
+.queue-spend-tabs { margin: 14px 0 6px; }
+.queue-spend-sub { color: var(--text-secondary); font-size: var(--fs-base); }
+.queue-spend-team { display: block; color: var(--text-secondary); font-size: var(--fs-base); font-weight: var(--fw-regular); }
+.queue-spend-foot { color: var(--text-secondary); font-size: var(--fs-base); margin: 12px 0 0; }
+.queue-spend-rules { margin: 8px 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 6px; }
+.queue-spend-def { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 10px 12px; overflow-x: auto; font-size: var(--fs-sm); white-space: pre; }
+@media (max-width: 767px) {
+    .queue-spend-meters { grid-template-columns: minmax(0, 1fr); }
+}
+/* All resources (task #24936): a resource's heading in the one table opens its own view. */
+#queue-tab-body .queue-res-open { color: inherit; text-decoration: none; }
+#queue-tab-body .queue-res-open:hover { color: var(--accent); text-decoration: underline; }
+/* The title row of a Queues view: the title, and the Docs button at the far right where Automations' header has it (task #24946). */
+.queue-tab-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin: 0 0 12px; }
+.queue-tab-head > h2 { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.queue-tab-head > .docs-link-btn { flex: none; margin: -4px 0 -4px; }

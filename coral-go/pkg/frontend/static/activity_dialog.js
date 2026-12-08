@@ -55,15 +55,16 @@ export async function openThread(row, { onDone, openBoard, openTask } = {}) {
     const picker = el('input'); picker.type = 'file'; picker.accept = 'image/' + '*'; picker.multiple = true; picker.hidden = true;
     const attach = el('button', 'btn btn-small', 'Add image'); attach.type = 'button';
     const hint = el('span', 'activity-thread-hint', 'Paste or drop an image here too');
-    const attachRow = el('div', 'activity-thread-attach'); attachRow.append(attach, hint, picker);
     const err = el('p', 'activity-thread-error'); err.setAttribute('role', 'alert');
     const send = el('button', 'btn btn-primary activity-thread-send', 'Send reply'); send.type = 'button'; send.disabled = true;
+    const attachRow = el('div', 'activity-thread-attach'); attachRow.append(attach, hint, send, picker); // Send reply sits with the box it sends, as the file dialog's Send comment does (task #24758, option A of task #24756's mock)
     const board = el('button', 'btn btn-small activity-thread-board', 'Open on the Board'); board.type = 'button'; board.hidden = typeof openBoard !== 'function';
     const task = el('button', 'btn btn-small activity-thread-task', `Open task #${row.task_id || ''}`); task.type = 'button'; task.hidden = !(row.task_id && typeof openTask === 'function');
     const close = el('button', 'btn btn-small', 'Close'); close.type = 'button';
     // Reopen question (#15792): the question goes back to Needs you, unanswered; the thread stays on the board
     const reopen = el('button', 'btn btn-small activity-thread-reopen', 'Reopen question'); reopen.type = 'button';
-    const actions = el('div', 'activity-thread-actions'); actions.append(task, board, close, reopen, send);
+    const start = el('div', 'activity-thread-group'), end = el('div', 'activity-thread-group activity-thread-group-end'); start.append(task, board, reopen); end.append(close);
+    const actions = el('div', 'activity-thread-actions'); actions.append(start, end);
     const canSend = () => (box.value.trim() || pics.length) && !uploading && !pics.some(it => it.state === 'failed');
     const drawPics = () => { strip.hidden = !pics.length; drawPictureTray(strip, pics, {
         remove: i => { const it = pics.splice(i, 1)[0]; URL.revokeObjectURL(it.previewUrl); drawPics(); },

@@ -13,10 +13,12 @@ const BASE = require('./test_base').BASE;
   await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
   await Page.navigate({url:BASE+'/'});await Page.loadEventFired();await install();await coralReady(ev);
   if(process.env.MERGES_REAL_ENDPOINT==='1'){ const real=await ev(`fetch('/api/merges').then(async r=>({status:r.status,data:await r.json()}))`);assert.equal(real.status,200,'Operator can read integrated endpoint');assert.equal(real.data.queue,null,'isolated install creates no queue');assert.deepEqual(real.data.queues,[]);assert.deepEqual(real.data.rows,[]); }
-  await ev(`(()=>{const old=window.fetch.bind(window);window.__mergeWrites=[];window.__mergeReads=[];window.__mergeMode='ok';window.fetch=(u,o={})=>{const p=new URL(String(u),location.href).pathname;const json=(x,status=200)=>Promise.resolve(new Response(JSON.stringify(x),{status,headers:{'Content-Type':'application/json'}}));if(p==='/api/board/projects')return json([{project:'sample-team'}]);if(p==='/api/merges'){window.__mergeReads.push(String(u));if(o.method&&o.method!=='GET')window.__mergeWrites.push(o.method);if(window.__mergeMode==='error')return json({error:'Not allowed'},403);const row=(id,title,state,release,version)=>({task_id:id,title,board:id===4?'other-team':'sample-team',author:'Builder',requested_by:{name:id%2?'Operator':'Builder',operator:id%2===1},goal:{id:7,title:'Ship safely'},reviewers:[{name:'Reviewer',verdict:'approved',at:'2026-12-05T12:00:00Z'}],approved_at:'2026-12-05T12:00:00Z',approved_head:String(id).repeat(40).slice(0,40),landed:{state,error:state==='unknown'?'Repository read timed out':''},release:{state:release,version}});if(window.__mergeMode==='noqueue')return json({queue:null,queues:[],rows:[],releases:[],next_version:'',capped:false});return json({queue:{id:new URL(String(u),location.href).searchParams.get('queue')?Number(new URL(String(u),location.href).searchParams.get('queue')):1,name:window.__customWords?'Delivery':'Merges',repository:{name:'example',branch:'main',available:true,reason:''},definition:window.__customWords?{description:'Approved work',columns:{task:'Work',change:'Commit',stage:'State'},stages:{waiting:'Queued',landed:'Integrated',released:'Shipped',unknown:'Unread'}}:undefined},queues:window.__mergeMode==='multiple'?[{id:1,name:'Merges'},{id:2,name:'Another queue'}]:[{id:1,name:'Merges'}],next_version:'v1.1.1',releases:[{state:'next',version:'v1.1.1',count:1},{state:'released',version:'v1.1.0',count:1},{state:'none',version:'',count:2}],rows:window.__mergeMode==='empty'?[]:[row(1,'Not landed yet','no','none',''),row(2,'Landed awaiting release','yes','next','v1.1.1'),row(3,'Released change','yes','released','v1.1.0'),row(4,'Read is unknown','unknown','unknown','')],definition:window.__customWords?{name:'Delivery',description:'Approved work',columns:{task:'Work',change:'Commit',stage:'State'},stages:{waiting:'Queued',landed:'Integrated',released:'Shipped',unknown:'Unread'}}:undefined,capped:false});}return old(u,o);};return true;})()`);
+  await ev(`(()=>{const old=window.fetch.bind(window);window.__mergeWrites=[];window.__mergeReads=[];window.__mergeMode='ok';window.fetch=(u,o={})=>{const p=new URL(String(u),location.href).pathname;const json=(x,status=200)=>Promise.resolve(new Response(JSON.stringify(x),{status,headers:{'Content-Type':'application/json'}}));if(p==='/api/board/projects')return json([{project:'sample-team'}]);if(p==='/api/merges'){window.__mergeReads.push(String(u));if(o.method&&o.method!=='GET')window.__mergeWrites.push(o.method);if(window.__mergeMode==='error')return json({error:'Not allowed'},403);const row=(id,title,state,release,version)=>({task_id:id,title,board:id===4?'other-team':'sample-team',author:'Builder',requested_by:{name:id%2?'Operator':'Builder',operator:id%2===1},goal:{id:7,title:'Ship safely'},reviewers:[{name:'Reviewer',verdict:'approved',at:'2026-12-05T12:00:00Z'}],approved_at:'2026-12-05T12:00:00Z',approved_head:String(id).repeat(40).slice(0,40),landed:{state,error:state==='unknown'?'Repository read timed out':''},release:{state:release,version}});if(window.__mergeMode==='noqueue')return json({queue:null,queues:[],rows:[],releases:[],next_version:'',capped:false});return json({queue:{id:new URL(String(u),location.href).searchParams.get('queue')?Number(new URL(String(u),location.href).searchParams.get('queue')):1,name:window.__customWords?'Delivery':'Merges',repository:{name:'example',branch:'main',available:true,reason:''},definition:window.__customWords?{description:'Approved work',columns:{task:'Work',change:'Commit',stage:'State'},stages:{waiting:'Queued',landed:'Integrated',released:'Shipped',unknown:'Unread'}}:undefined},queues:window.__mergeMode==='multiple'?[{id:1,name:'Merges'},{id:2,name:'Another queue'}]:[{id:1,name:'Merges'}],next_version:'v1.1.1',releases:[{state:'next',version:'v1.1.1',count:1},{state:'released',version:'v1.1.0',count:1},{state:'none',version:'',count:2}],rows:window.__mergeMode==='empty'?[]:[row(1,'Not landed yet','no','none',''),row(2,'Landed awaiting release','yes','next','v1.1.1'),row(3,'Released change','yes','released','v1.1.0'),row(4,'Read is unknown','unknown','unknown',''),...(window.__mergeExtra||[]).map(i=>row(i,'Added later '+i,'no','none',''))],definition:window.__customWords?{name:'Delivery',description:'Approved work',columns:{task:'Work',change:'Commit',stage:'State'},stages:{waiting:'Queued',landed:'Integrated',released:'Shipped',unknown:'Unread'}}:undefined,capped:false,hidden:window.__mergeHidden||0,hidden_before:window.__mergeHidden?'v2.1.29':''});}return old(u,o);};return true;})()`);
+  await ev(`(()=>{const si=window.setInterval.bind(window),ci=window.clearInterval.bind(window);window.__clock30=new Map();window.setInterval=(f,ms,...a)=>{const id=si(f,ms,...a);if(ms===30000)window.__clock30.set(id,f);return id;};window.clearInterval=id=>{window.__clock30.delete(id);return ci(id);};return true;})()`);
   await ev(`window.switchNavTab('queue');true`);
-  await waitFor(`!!document.querySelector('#queue-nav-list button[data-key="merges"]')`,'Merges navigation');
-  await ev(`document.querySelector('#queue-nav-list button[data-key="merges"]').click();true`);
+  await waitFor(`!!document.querySelector('#queue-nav-list button[data-key^="deploy:"]')`,'the Deploys section (task #24835)');
+  await ev(`window.__resourceClockCount=window.__clock30.size;true`);
+  await ev(`document.querySelector('#queue-nav-list button[data-key^="deploy:"]').click();true`);
   await waitFor(`/Not landed yet/.test(document.querySelector('#queue-tab-body').textContent)`,'approved changes');
   for(const width of [1280,390]){
    await Emulation.setDeviceMetricsOverride({width,height:900,deviceScaleFactor:1,mobile:width===390});await Emulation.setTouchEmulationEnabled({enabled:width===390});
@@ -48,15 +50,65 @@ const BASE = require('./test_base').BASE;
   await shot('390-details-dark');
   await ev(`document.querySelector('.queue-merges .dt-detail:not([hidden]) .queue-merge-detail button').click();true`);
   await waitFor(`!document.querySelector('.queue-merges .dt-detail:not([hidden])')`,'details dismissed');
+  // Task #24826: a row added after the first paint shows without a page reload or the Refresh button.
+  const readsBefore=await ev(`window.__mergeReads.length`);
+  await ev(`window.__mergeExtra=[11];window.switchNavTab('tokens');true`);
+  await ev(`window.switchNavTab('queue');true`);
+  await waitFor(`!!document.querySelector('#queue-nav-list button[data-key^="deploy:"]')`,'the Deploys section again');
+  await ev(`document.querySelector('#queue-nav-list button[data-key^="deploy:"]').click();true`);
+  await waitFor(`/Added later 11/.test(document.querySelector('#queue-tab-body').textContent)`,'row added after first paint shows on reopening Merges');
+  assert.ok(await ev(`window.__mergeReads.length`)>readsBefore,'reopening read again');
+  assert.equal(await ev(`[...document.querySelectorAll('.queue-merges button')].some(b=>b.textContent==='Reading…')`),false,'the reopening read is quiet');
+  await ev(`window.__mergeExtra=[11,12];window.__clock30.forEach(f=>f());true`);
+  await waitFor(`/Added later 12/.test(document.querySelector('#queue-tab-body').textContent)`,'row added after first paint shows on the 30 s clock');
+  await ev(`window.__mergeExtra=[11,12,13];Object.defineProperty(document,'hidden',{configurable:true,get:()=>false});document.dispatchEvent(new Event('visibilitychange'));true`);
+  await waitFor(`/Added later 13/.test(document.querySelector('#queue-tab-body').textContent)`,'row added after first paint shows when the tab is visible again');
+  await ev(`window.__same=document.querySelector('.queue-merges');window.__clock30.forEach(f=>f());true`);
+  await new Promise(r=>setTimeout(r,400)); // sleep-ok: nothing may happen, so there is nothing to wait for; the read and its (absent) redraw take a few ms
+  assert.equal(await ev(`window.__same===document.querySelector('.queue-merges')`),true,'an unchanged read does not redraw');
+  const beforePause=await ev(`window.__mergeReads.length`);
+  await ev(`(async()=>{const m=await import((window.__coralStatic||'/static/')+'overload.js');m.noteResponse(503,'60');window.__clock30.forEach(f=>f());m._resetOverloadForTests();return true;})()`);
+  assert.equal(await ev(`window.__mergeReads.length`),beforePause,'server overload pauses the Merges poller');
+  const beforeHidden=await ev(`window.__mergeReads.length`);
+  await ev(`Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});window.__clock30.forEach(f=>f());true`);
+  assert.equal(await ev(`window.__mergeReads.length`),beforeHidden,'hidden tabs do not poll');
+  await ev(`Object.defineProperty(document,'hidden',{configurable:true,get:()=>false});document.querySelector('#queue-nav-list button[data-key^="resource:"]').click();true`);
+  assert.equal(await ev(`window.__clock30.size-window.__resourceClockCount`),0,'leaving Merges stops its timer immediately');
+  await ev(`document.querySelector('#queue-nav-list button[data-key^="deploy:"]').click();true`);
+  assert.equal(await ev(`window.__clock30.size-window.__resourceClockCount`),1,'reopening starts just one timer');
+  await ev(`window.switchNavTab('tokens');true`);
+  assert.equal(await ev(`window.__clock30.size`),0,'leaving Queue stops the Merges timer');
+  await ev(`window.switchNavTab('queue');true`);
+  await waitFor(`!!document.querySelector('#queue-nav-list button[data-key^="deploy:"]')`,'the Deploys section after leaving Queues');
+  await ev(`document.querySelector('#queue-nav-list button[data-key^="deploy:"]').click();true`);
+  await ev(`window.__mergeExtra=[];true`);
   await ev(`window.__customWords=true;[...document.querySelectorAll('.queue-merges button')].find(b=>b.textContent==='Refresh').click();true`);
   await waitFor(`/Queued/.test(document.querySelector('#queue-tab-body').textContent)`,'definition stage words');
   assert.match(await ev(`document.querySelector('#queue-tab-body').textContent`),/Delivery/);
   assert.match(await ev(`document.querySelector('#queue-tab-body').textContent`),/Unread/);
   assert.equal(await ev(`window.__mergeWrites.length`),0,'read only');
   assert.ok(await ev(`window.__mergeReads.some(u=>u==='/api/merges?queue=1')`),'configured queue used on refresh');
+  assert.equal(await ev(`document.querySelectorAll('.queue-merges-hidden').length`),0,'no hidden line when nothing is hidden');
+  for(const hidden of [12,1]){
+   await ev(`window.__mergeHidden=${hidden};[...document.querySelectorAll('.queue-merges button')].find(b=>b.textContent==='Refresh').click();true`);
+   if(!process.env.MERGES_BASELINE) await waitFor(`!!document.querySelector('.queue-merges .queue-merges-hidden')`,'hidden line');
+   else await waitFor(`/Not landed yet/.test(document.querySelector('#queue-tab-body').textContent) && ![...document.querySelectorAll('.queue-merges button')].some(b=>b.textContent==='Reading…')`,'rows after refresh');
+   for(const width of [1280,390]){
+    await Emulation.setDeviceMetricsOverride({width,height:900,deviceScaleFactor:1,mobile:width===390});await Emulation.setTouchEmulationEnabled({enabled:width===390});
+    await ev(`import((window.__coralStatic||'/static/')+'queue_tab.js').then(m=>m.drawQueueTab());true`);
+    if(!process.env.MERGES_BASELINE) assert.equal(await ev(`document.querySelector('.queue-merges .queue-merges-hidden').textContent`),hidden===12?'12 approved before v2.1.29 are hidden.':'1 approved before v2.1.29 is hidden.','says how many are hidden and since which release');
+    assert.equal(await ev(`document.documentElement.scrollWidth<=innerWidth+1`),true,'hidden line does not overflow');
+    if(hidden===12){await ev(`(document.querySelector('.queue-merges .queue-merges-hidden')||document.querySelector('.queue-merges').lastElementChild).scrollIntoView({block:'center'});true`);const seen=await ev(`(()=>{const l=document.querySelector('.queue-merges .queue-merges-hidden')||document.querySelector('.queue-merges').lastElementChild,r=l.getBoundingClientRect(),e=document.elementFromPoint(r.left+10,r.top+r.height/2);return {top:r.top,bottom:r.bottom,h:innerHeight,hit:!!e&&(e===l||l.contains(e)),hitCls:e&&e.className}})()`);if(!process.env.MERGES_BASELINE) assert.ok(seen.hit,'the hidden line can be scrolled clear of what covers it: '+JSON.stringify(seen));await ev(`document.querySelector('.queue-merges').lastElementChild.scrollIntoView({block:'center'});true`);await shot('hidden-line-'+width);}
+   }
+  }
+  await ev(`window.__mergeHidden=0;[...document.querySelectorAll('.queue-merges button')].find(b=>b.textContent==='Refresh').click();true`);
+  await waitFor(`!document.querySelector('.queue-merges .queue-merges-hidden') && /Not landed yet/.test(document.querySelector('#queue-tab-body').textContent)`,'hidden line gone when nothing is hidden');
   await ev(`window.__mergeMode='multiple';[...document.querySelectorAll('.queue-merges button')].find(b=>b.textContent==='Refresh').click();true`);
-  await waitFor(`!!document.querySelector('select[aria-label="Merge queue"]')`,'multiple queues');
-  await ev(`(()=>{const q=document.querySelector('select[aria-label="Merge queue"]');q.value='2';q.dispatchEvent(new Event('change'));return true;})()`);
+  // two merge queues: each is a row of the sidebar's Deploys section (task #24835), which picks the one read
+  await ev(`(()=>{const f=window.fetch;window.fetch=(u,o={})=>new URL(String(u),location.href).pathname==='/api/merges/queues'?Promise.resolve(new Response(JSON.stringify({queues:[{id:1,name:'Merges'},{id:2,name:'Another queue'}]}),{status:200,headers:{'Content-Type':'application/json'}})):f(u,o);return import((window.__coralStatic||'/static/')+'queue_tab.js').then(m=>{m.showQueueTab();return true;});})()`);
+  await waitFor(`[...document.querySelectorAll('[data-key="deploy:2"]')].some(b=>b.getClientRects().length)`,'multiple queues');
+  assert.equal(await ev(`!!document.querySelector('.queue-merges select')`),false,'no queue select on the page: the sidebar picks');
+  await ev(`[...document.querySelectorAll('[data-key="deploy:2"]')].find(b=>b.getClientRects().length).click();true`);
   await waitFor(`window.__mergeReads.some(u=>u==='/api/merges?queue=2') && ![...document.querySelectorAll('.queue-merges button')].some(b=>b.textContent==='Reading…')`,'queue selection read');
   await ev(`window.__mergeMode='error';[...document.querySelectorAll('.queue-merges button')].find(b=>b.textContent==='Refresh').click();true`);
   await waitFor(`/Not allowed/.test(document.querySelector('#queue-tab-body').textContent)`,'endpoint refusal');

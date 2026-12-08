@@ -50,6 +50,12 @@
    "covered_by": "artifacts (live Inbox)"
   },
   {
+   "file": "automation_asks.js",
+   "calls": 2,
+   "surface": "Automations: Asks list, an ask's tasks",
+   "covered_by": "automations"
+  },
+  {
    "file": "automations.js",
    "calls": 4,
    "surface": "Automations: jobs, workflows, runs, steps",
@@ -162,6 +168,12 @@
    "calls": 1,
    "surface": "Queue: approved changes grouped by release",
    "covered_by": "merges"
+  },
+  {
+   "file": "queue_spend.js",
+   "calls": 1,
+   "surface": "Queues: a Spend queue's Held and slowed (queue_spend_browser checks its columns at 1280 and its labeled fold at 390)",
+   "covered_by": "spend"
   }
  ]
 }

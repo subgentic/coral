@@ -61,7 +61,7 @@ var boardAreas = []clihelp.Area{
 	{
 		Name: "reviews", Summary: "Reviews, reviewers and the merge queue (approved work not yet landed).",
 		What:     "Authors submit work for review; reviewers approve or reject a named commit. Approved tasks wait in the merge queue until their patches land.",
-		Commands: []string{"queue", "merges", "reviewer"},
+		Commands: []string{"queue", "merges", "queues", "reviewer"},
 		Examples: []string{
 			`coral-board task approve 31                         # as a reviewer, on the task you were given`,
 			`coral-board task reject 31 --note "why"             # sends it back to the author`,
@@ -136,6 +136,21 @@ var boardAreas = []clihelp.Area{
 			"'health settings show' lists every key of each group live, with its default and range: the table the server itself uses.",
 			"Only the orchestrator or the Operator changes a setting, on this computer."),
 		More: []string{"custom_checks", "coordination-reporting"},
+	},
+	{
+		Name: "glossary", Summary: "The team's own words and what they mean (slice, gate, pick list).",
+		What:     "A word that means something only on this team has a one-line meaning here; the dashboard shows it where the word is used. Nothing is added to your prompt: list it to learn the words, and add a word you coin.",
+		Commands: []string{"glossary"},
+		Examples: []string{
+			`coral-board glossary list                           # the team's words and meanings (--all, --built-in)`,
+			`coral-board glossary add "mover" --meaning "An agent that may move changes through the merge queue." --also "movers"`,
+			`coral-board glossary edit "mover" --example "You are now a mover on queue 1."`,
+		},
+		Rules: []string{
+			"Use a word that is in the list with its meaning; add one only when it is not there. A second add is refused and prints the meaning that exists.",
+			"You can change a word until the Operator has edited it; after that only the Operator can. Agents cannot remove words.",
+		},
+		More: []string{"glossary"},
 	},
 	{
 		Name: "search", Summary: "Find a message, task, goal or past chat; and what is in a release.",

@@ -29,6 +29,8 @@ GET /api/board/{project}/artifacts/{digest}/edit redact
 GET /api/board/{project}/artifacts/{digest}/edit/send redact
 GET /api/board/{project}/branches redact
 GET /api/board/{project}/cross-team/settings redact
+GET /api/board/{project}/glossary redact
+GET /api/board/{project}/glossary/{id} redact
 GET /api/board/{project}/goal-requests redact
 GET /api/board/{project}/goals redact
 GET /api/board/{project}/goals/{id} redact
@@ -72,6 +74,7 @@ GET /api/needs-you redact
 GET /api/operator-asks redact
 GET /api/pinned-folders redact
 GET /api/proposals redact
+GET /api/queues redact
 GET /api/resources redact
 GET /api/resources/{name} redact
 GET /api/review-drafts/counts redact

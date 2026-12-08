@@ -81,14 +81,11 @@ function renderRecentDirs() {
         browser.querySelector(".dir-browser-header").after(section);
     }
     section.innerHTML = `<div class="dir-browser-recents-label">Recent</div>` +
-        dirs.map(dir => {
-            const name = dir.split("/").filter(Boolean).pop() || dir;
-            return `<div class="dir-browser-recent" data-on-click="browser-recent" role="button" tabindex="0" data-key-click data-dir="${escapeAttr(dir)}" title="${escapeAttr(dir)}">
+        dirs.map(dir => `<div class="dir-browser-recent" data-on-click="browser-recent" role="button" tabindex="0" data-key-click data-dir="${escapeAttr(dir)}" title="${escapeAttr(dir)}">
                 <span class="dir-icon material-icons" aria-hidden="true">history</span>
-                <span class="dir-name">${escapeHtml(name)}</span>
+                <span class="dir-name">${escapeHtml(dir.replace(/.*[\\/](?=.)/, ""))}</span>
                 <span class="dir-browser-recent-path">&lrm;${escapeHtml(dir)}</span>
-            </div>`;
-        }).join("");
+            </div>`).join("");
 }
 
 function getCoralRoot() {

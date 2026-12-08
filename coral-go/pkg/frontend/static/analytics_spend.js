@@ -17,7 +17,7 @@ const { phoneOneLine } = await importOnce('./analytics_views.js'); // a phone: o
 const TEAM_KEY = 'coral-spend-team';
 const HOURLY_WHY = 'Hourly is for the last 24 hours.';
 const DRIFT = 1.3; // the bar of a day is amber when it is 30% above usual (colour only: nothing is sent to anyone)
-const model = { team: '', range: 'range=24h', sig: 'day', hourly: true, word: '24 h', words: 'last 24 h', data: null, loading: false, error: '', seq: 0, metric: 'tokens', grain: 'day', doneGrain: 'day' };
+const model = { team: '', choices: [], range: 'range=24h', sig: 'day', hourly: true, word: '24 h', words: 'last 24 h', data: null, loading: false, error: '', seq: 0, metric: 'tokens', grain: 'day', doneGrain: 'day' };
 let root = null, timeRoot = null;
 
 
@@ -71,7 +71,7 @@ function figures(data, range) {
 }
 
 function headline(f) {
-    if (f.noCommits && /no repository found/i.test(f.reason)) return `Tokens per commit needs a git folder, and none of this team's agents is in one. ${fmtTokens(f.win)} tokens were spent. Start the team in a folder that is a git repository (run git init in it) to see this.`; // none in use: the count has nothing to count (#10482)
+    if (f.noCommits && /no repository found/i.test(f.reason)) return `Tokens per commit needs a git folder, and none of ${model.data && model.data.allTeams ? "the teams'" : "this team's"} agents is in one. ${fmtTokens(f.win)} tokens were spent. Start the team in a folder that is a git repository (run git init in it) to see this.`; // none in use: the count has nothing to count (#10482)
     if (f.noCommits) return `Commits could not be read${f.reason ? `: ${f.reason}` : ''}. ${fmtTokens(f.win)} tokens were spent.`;
     if (!f.commits) return `No commit landed in ${f.windowWord}. ${fmtTokens(f.win)} tokens were spent.`;
     const parts = [`${fmtTokens(f.per)} tokens per commit`];
@@ -156,7 +156,7 @@ function table(data) {
     const none = a => a.name === 'Unattributed' || a.tokens == null; // one note under the name, not five empty or zero cells
     const figure = fn => a => (none(a) ? '' : fn(a));
     return dataTable({ rowModes: 'numeric', label: 'Who spends', fold: 'labeled', foldAt: 22, bare: true, keepColumns: true, scroll: true, rows: agents, rowKey: a => a.name || '', ...phoneOneLine([
-        { key: 'name', label: 'Agent', tone: 'primary', cell: a => a.name || '', subtitle: a => (a.name === 'Unattributed' ? 'Commits whose author matches no agent' : a.tokens == null ? 'Not measured' : '') },
+        { key: 'name', label: data.allTeams ? 'Team' : 'Agent', tone: 'primary', cell: a => a.name || '', subtitle: a => (a.unread ? 'Could not be read' : a.name === 'Unattributed' ? 'Commits whose author matches no agent' : a.tokens == null ? 'Not measured' : '') },
         { key: 'tokens', label: 'Tokens', numeric: true, cell: figure(a => fmtTokens(a.tokens)) },
         { key: 'share_pct', label: 'Share', numeric: true, cell: figure(a => (a.share == null ? '' : `${Math.round(a.share * 100)}%`)) },
         { key: 'commits', label: 'Commits', numeric: true, cell: figure(a => (a.orchestrator ? 'team' : a.commits == null ? '—' : a.commits === 0 ? 'none' : String(a.commits))) },
@@ -169,20 +169,26 @@ function drawSpend() {
     const body = root && root.querySelector('.spend-body'); if (!body) return;
     body.replaceChildren();
     body.setAttribute('aria-busy', String(model.loading));
-    if (!model.team) { body.append(el('p', 'empty-state', 'Open a team to see how many tokens its commits take.')); return; }
+    if (!model.team && !model.choices.length) { body.append(el('p', 'empty-state', 'Open a team to see how many tokens its commits take.')); return; }
     if (model.error) {
         const e = el('div', 'empty-state spend-error'); e.setAttribute('role', 'alert'); e.append(el('span', null, model.error + ' '));
         const b = el('button', 'btn btn-small', 'Retry'); b.type = 'button'; b.addEventListener('click', () => loadSpend()); e.append(b); body.append(e); return;
     }
     if (model.loading && !model.data) { body.append(el('p', 'empty-state', 'Loading…')); return; }
     const data = model.data; if (!data) return;
+    if (data.allTeams) { // "All teams": one total, a commit two teams share counted once (task #24779); each team is still a button that sets the page bar's Team
+        const note = el('div', 'spend-all-note'); note.append(el('p', 'spend-note', allTeamsNote(data)));
+        const row = pickTeam('').querySelector('.spend-pick'); row.prepend(el('span', 'spend-pick-label', 'Open one team:')); note.append(row);
+        body.append(note);
+    }
     const f = figures(data, model.word);
     const tool = v => (v >= 10 ? String(Math.round(v)) : v.toFixed(1));
+    const unmatched = !!(data.allTeams && data.commits && data.commits.unhashed && data.commits.unhashed.length); // an older Coral's commits cannot be matched by hash (task #24779 review)
     const cards = V.kpiStrip([ // the tiles of the approved mock (task #24410): a change with its direction, amber where the page warns (30% above usual)
-        { label: 'Tokens per commit', value: f.commits ? fmtTokens(f.per) : '\u2014', delta: f.commits && f.above != null ? (f.above > 0 ? `\u25b2 ${f.above}% above usual` : f.above < 0 ? `\u25bc ${-f.above}% below usual` : 'same as usual') : '', good: f.above != null && f.above >= Math.round((DRIFT - 1) * 100) ? 'warn' : f.above < 0 ? true : null, note: f.commits ? '' : 'no commit landed', info: true },
+        { label: 'Tokens per commit', value: f.commits ? fmtTokens(f.per) : '\u2014', delta: f.commits && f.above != null ? (f.above > 0 ? `\u25b2 ${f.above}% above usual` : f.above < 0 ? `\u25bc ${-f.above}% below usual` : 'same as usual') : '', good: f.above != null && f.above >= Math.round((DRIFT - 1) * 100) ? 'warn' : f.above < 0 ? true : null, note: f.commits ? (unmatched ? 'may be too low' : '') : 'no commit landed', info: true },
         { label: 'Usual', value: f.usualPer ? fmtTokens(f.usualPer) : '\u2014', note: '7 days before' },
         { label: 'Tool calls per commit', value: f.toolPer != null ? tool(f.toolPer) : 'Not measured', note: f.toolMeasured ? `${f.toolMeasured[0]} of ${f.toolMeasured[1]} agents measured` : '' },
-        { label: 'Commits landed', value: String(f.commits), note: f.unattributed ? `${f.unattributed} unattributed` : '' },
+        { label: 'Commits landed', value: String(f.commits), note: unmatched ? 'may double-count' : f.unattributed ? `${f.unattributed} unattributed` : '' },
         { label: 'Usual commits', value: String(f.usualCommits), note: '7 days before' },
         { label: 'Cache reads', value: fmtTokens(f.cacheReads) || '0', info: true },
     ]);
@@ -203,11 +209,28 @@ function timeHeadline(w, u, word) {
     return `${parts.join(', ')}.`;
 }
 
+/** "All teams" in the page bar: these counts are a team's own (its repository, its tasks), so the card offers each team as a button that sets the page bar's Team, the page's one team filter (task #24760). */
+function pickTeam(words) {
+    const box = el('div', 'empty-state spend-pick-wrap'); box.append(el('p', null, words));
+    const row = el('div', 'spend-pick'); row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Teams');
+    for (const t of model.choices) {
+        const b = el('button', 'btn spend-pick-btn', teamLabel(t)); b.type = 'button';
+        b.addEventListener('click', () => {
+            const bar = document.getElementById('cost-team'); if (!bar) return;
+            if (![...bar.options].some(o => o.value === t)) bar.append(new Option(teamLabel(t), t));
+            bar.value = t; bar.dispatchEvent(new Event('change', { bubbles: true })); // the page re-reads for the team (cost_dashboard.js), this card with it
+        });
+        row.append(b);
+    }
+    box.append(row);
+    return box;
+}
+
 function drawTime() {
     const body = timeRoot && timeRoot.querySelector('.time-body'); if (!body) return;
     body.replaceChildren();
     const tt = model.data && model.data.task_time;
-    if (!model.team) { body.append(el('p', 'empty-state', 'Open a team to see how long its tasks take.')); return; } // the view is in the list for every team: with none, it says so
+    if (!model.team) { body.append(model.choices.length ? pickTeam('Task time is counted per team. Pick one:') : el('p', 'empty-state', 'Open a team to see how long its tasks take.')); return; } // the view is in the list for every team: with none, it says so
     if (!tt || model.error) { if (!model.loading) body.append(el('p', 'empty-state', model.error || 'No task time for this team yet.')); return; }
     const w = tt.window || {}, u = tt.usual || {};
     const usualDay = num(u.done) != null ? Math.round(u.done / 7) : null;
@@ -245,8 +268,76 @@ function drawTime() {
 
 function draw() { drawSpend(); drawTime(); }
 
+/** "All teams": every team's answer, read a few at a time, added up into one answer of the same shape (task #24779). */
+async function loadAll(force = false) {
+    const teamsNow = model.choices.slice(), key = `*|${teamsNow.join(',')}|${model.sig}`;
+    if (!force && model.data && model.key === key && Date.now() - model.at < SPEND_FRESH_MS) { model.loading = false; draw(); return; }
+    const seq = ++model.seq;
+    model.loading = !model.data || model.key !== key; model.error = ''; if (model.loading) model.data = null;
+    draw();
+    const got = new Array(teamsNow.length);
+    let next = 0;
+    const worker = async () => { while (next < teamsNow.length) { const i = next++, team = teamsNow[i];
+        try { const r = await boardFetch(team, `/spend?${model.range}`); got[i] = { team, data: r.ok ? await r.json() : null }; } catch { got[i] = { team, data: null }; } } };
+    await Promise.all(Array.from({ length: Math.min(4, teamsNow.length) }, worker));
+    if (seq !== model.seq) return;
+    if (got.every(g => !g.data)) model.error = 'Spend could not be read.';
+    else { model.data = combineTeams(got); model.key = key; model.at = Date.now(); }
+    model.loading = false;
+    draw();
+}
+
+/** The teams' answers as one: tokens, cache and tool calls added; commits counted once by hash; a team whose Coral sends no hashes adds its own counts and is named in commits.unhashed, since a commit it shares is then counted twice; the table is the teams. */
+export function combineTeams(got) {
+    const ok = got.filter(g => g.data), sum = (xs) => xs.reduce((a, b) => a + (Number(b) || 0), 0);
+    const tok = (k) => { const ts = ok.map(g => (g.data.tokens || {})[k] || {}), cw = ts.filter(t => t.cache_write != null);
+        return { input: sum(ts.map(t => t.input)), output: sum(ts.map(t => t.output)), cache_read: sum(ts.map(t => t.cache_read)), cache_write: cw.length ? sum(cw.map(t => t.cache_write)) : null }; };
+    const withRepo = ok.filter(g => g.data.commits && g.data.commits.available);
+    const seen = new Set(), win = new Set(), usual = new Set(), byDay = {}, byHour = {};
+    const unhashed = [];
+    let extraWin = 0, extraUsual = 0, capped = false;
+    for (const g of withRepo) {
+        const c = g.data.commits; capped = capped || !!c.capped;
+        if (!Array.isArray(c.landed)) { extraWin += Number(c.window) || 0; extraUsual += Number(c.usual) || 0; if ((Number(c.window) || 0) + (Number(c.usual) || 0) > 0) unhashed.push(teamLabel(g.team)); // no list and no commits (omitempty) is nothing to count twice
+            for (const p of g.data.per_day || []) byDay[p.day] = (byDay[p.day] || 0) + (Number(p.commits) || 0);
+            for (const p of g.data.per_hour || []) byHour[p.hour] = (byHour[p.hour] || 0) + (Number(p.commits) || 0);
+            continue; }
+        for (const l of c.landed) { if (!l || !l.h || seen.has(l.h)) continue; seen.add(l.h); (l.w ? win : usual).add(l.h);
+            if (l.day) byDay[l.day] = (byDay[l.day] || 0) + 1; if (l.hour) byHour[l.hour] = (byHour[l.hour] || 0) + 1; }
+    }
+    const firstReason = (ok.find(g => g.data.commits && g.data.commits.reason) || { data: { commits: {} } }).data.commits.reason || '';
+    const commits = withRepo.length ? { available: true, window: win.size + extraWin, usual: usual.size + extraUsual, unattributed: 0, capped, shared: sum(withRepo.filter(g => Array.isArray(g.data.commits.landed)).map(g => g.data.commits.window)) - win.size, unhashed: withRepo.length > 1 ? unhashed : [], queue_landed: {} }
+        : { available: false, reason: firstReason, window: 0, usual: 0, unattributed: 0 };
+    const measured = ok.filter(g => g.data.tool_calls && g.data.tool_calls.measured_agents > 0);
+    const tool_calls = { measured_agents: sum(ok.map(g => (g.data.tool_calls || {}).measured_agents)), of_agents: sum(ok.map(g => (g.data.tool_calls || {}).of_agents)),
+        window: measured.length ? sum(measured.map(g => g.data.tool_calls.window)) : null, usual: measured.length ? sum(measured.map(g => g.data.tool_calls.usual)) : null };
+    const series = (list, keyOf, commitsOf) => { const order = [], at = {};
+        for (const g of ok) for (const p of g.data[list] || []) { const k = p[keyOf]; if (!(k in at)) { at[k] = { [keyOf]: k, tokens: 0, cache_read: 0, tool_calls: null, commits: withRepo.length ? commitsOf[k] || 0 : null }; order.push(k); }
+            const q = at[k]; q.tokens += Number(p.tokens) || 0; q.cache_read += Number(p.cache_read) || 0; if (p.tool_calls != null) q.tool_calls = (q.tool_calls || 0) + p.tool_calls; }
+        return order.sort().map(k => at[k]); };
+    const windowTokens = (d) => tokensOf(d.tokens && d.tokens.window), total = sum(ok.map(g => windowTokens(g.data)));
+    const agents = got.map(g => g.data ? { name: teamLabel(g.team), team: g.team, role: '', tokens: windowTokens(g.data), share: total ? windowTokens(g.data) / total : null,
+        commits: g.data.commits && g.data.commits.available ? Number(g.data.commits.window) || 0 : null, cache_reads: Number(((g.data.tokens || {}).window || {}).cache_read) || 0,
+        tool_calls: g.data.tool_calls && g.data.tool_calls.measured_agents > 0 ? g.data.tool_calls.window : null, tool_calls_measured: !!(g.data.tool_calls && g.data.tool_calls.measured_agents > 0), measured: true }
+        : { name: teamLabel(g.team), team: g.team, role: '', tokens: null, unread: true });
+    return { allTeams: true, teams: got.length, unread: got.length - ok.length, tokens: { window: tok('window'), usual: tok('usual') }, commits, tool_calls,
+        per_day: series('per_day', 'day', byDay), per_hour: series('per_hour', 'hour', byHour), agents, measured_agents: tool_calls.measured_agents, of_agents: tool_calls.of_agents };
+}
+
+/** What the all-teams total is, in one line under the page title. */
+function allTeamsNote(d) {
+    const parts = [`All ${d.teams} teams together.`];
+    const old = (d.commits.available && d.commits.unhashed) || [];
+    if (d.commits.available && d.commits.shared > 0) parts.push(`${d.commits.shared} ${d.commits.shared === 1 ? 'commit is' : 'commits are'} in more than one team's repository and counted once.`);
+    else if (!old.length) parts.push('A commit two teams share is counted once.');
+    if (old.length) parts.push(`${old.join(', ')} ${old.length === 1 ? 'runs an older Coral that does not list its commits, so a commit it shares' : 'run an older Coral that does not list their commits, so a commit they share'} with another team may be counted twice: Commits landed may be too high and Tokens per commit too low.`);
+    if (d.unread) parts.push(`${d.unread} ${d.unread === 1 ? 'team' : 'teams'} could not be read.`);
+    return parts.join(' ');
+}
+
 const SPEND_FRESH_MS = 10000; // a read of this team and range is reused for ten seconds: switching Analytics views redrew from the same numbers and asked again each time (#9250); the 15 s poll and the Refresh button read again
 async function loadSpend(force = false) {
+    if (!model.team && model.choices.length) return loadAll(force);
     if (!model.team) { draw(); return; }
     const key = `${model.team}|${model.sig}`;
     if (!force && model.data && model.key === key && Date.now() - model.at < SPEND_FRESH_MS) { model.loading = false; draw(); return; }
@@ -276,8 +367,10 @@ export function showSpend(host, period, timeHost, force = false) {
     const sr = spendRange(period);
     const list = teams();
     const saved = isCloud() ? '' : browserLocal.get(TEAM_KEY) || '';
-    const bar = document.getElementById('cost-team')?.value || ''; // the page bar's Team select (#21111) picks the team here when it is one of these
-    const team = bar && list.includes(bar) ? bar : list.includes(model.team) ? model.team : (list.includes(saved) ? saved : (list[0] || ''));
+    const barSel = document.getElementById('cost-team'), bar = barSel?.value || ''; // the page bar's Team select (#21111) picks the team here when it is one of these
+    const pick = !!barSel && !bar && list.length > 1; // "All teams" and several: the card asks which, with the page bar's own Team (task #24760); never a second Team select that contradicts it
+    const team = pick ? '' : bar || (list.includes(model.team) ? model.team : null) || (list.includes(saved) ? saved : (list[0] || '')); // a team in the page bar is the team, even before its board is in the list (else the card showed another)
+    model.choices = pick ? list : [];
     const changed = team !== model.team || period !== model.sig;
     model.team = team; model.sig = period; Object.assign(model, sr);
     if (!host.dataset.built) {
@@ -294,7 +387,7 @@ export function showSpend(host, period, timeHost, force = false) {
     const sel = host.querySelector('.spend-team-select');
     sel.replaceChildren(...list.map(t => new Option(teamLabel(t), t)));
     sel.value = team;
-    host.querySelector('.spend-head').hidden = list.length < 2 || (!!bar && list.includes(bar)); // a team picked in the page bar decides: no second Team select (task #24410)
+    host.querySelector('.spend-head').hidden = list.length < 2 || !!barSel; // the page bar's Team is the one team filter (tasks #24410, #24760): this select is for a page without it
     if (changed) model.data = null;
     readBoards().then(more => { if (more && host.isConnected) showSpend(host, period, timeHost); }); // the boards' teams came in: the picker is drawn again with them
     return loadSpend(force);

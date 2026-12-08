@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"log/slog"
+	"net/http"
 	"os"
 	"path/filepath"
 	"time"
@@ -23,6 +24,12 @@ func (s *Server) registerResources(r chi.Router, sess *routes.SessionsHandler) {
 	rq := routes.NewResourceQueueAnalyticsHandler(nil, s.boardStore)
 	r.Get("/api/analytics/resource-queue", rq.Read) // how much the queue is used and whether it helps (#13671): numbers only, the Operator's alone, this computer only; there with no queue too (it says so)
 	if s.boardStore == nil {
+		// The Operator-only routes the identity guard enforces stay mounted without a board (it refuses to start on a guarded route the router does not serve): they answer 503, like the board's own routes.
+		off := func(w http.ResponseWriter, _ *http.Request) {
+			http.Error(w, "resource queue unavailable: the board could not be opened", http.StatusServiceUnavailable)
+		}
+		r.Post("/api/resources/{name}/cleanup/approve", off)
+		r.Post("/api/resources/{name}/cleanup/deny", off)
 		return
 	}
 	stats := &resources.StatsBoard{}
@@ -31,7 +38,15 @@ func (s *Server) registerResources(r chi.Router, sess *routes.SessionsHandler) {
 		Path:        filepath.Join(s.cfg.CoralDir(), "resources.json"),
 		HistoryPath: filepath.Join(s.cfg.CoralDir(), "resource_history.db"), // the record of the queue's use (#13671): its own small file, so a file that fails loses analytics only
 		Priorities:  resources.BoardPriorities{Store: s.boardStore},
-		Alive:       func(agent string) bool { return agentStillOnABoard(s, agent) },
+		Tell: func(agent, text string) { // a cleanup failed: the Orchestrator of the holder's team is told (task #24838)
+			sub, err := s.boardStore.GetSubscription(context.Background(), agent)
+			if err != nil || sub == nil {
+				slog.Warn("[resource] cleanup failed", "agent", agent, "text", text)
+				return
+			}
+			_, _ = s.boardStore.PostSystemMessage(context.Background(), sub.Project, "Coral Queue", "@Orchestrator "+text, nil)
+		},
+		Alive: func(agent string) bool { return agentStillOnABoard(s, agent) },
 	})
 	if err != nil {
 		slog.Warn("resource queue is off", "error", err)
@@ -133,10 +148,18 @@ func (s *Server) registerResources(r chi.Router, sess *routes.SessionsHandler) {
 		h.AgentPID = s.sessionPID
 	}
 	r.Get("/api/resources", h.List)
+	qh := &routes.QueuesHandler{R: h, B: s.boardStore, M: mergesHandler(s), Spend: s.spendQueues} // the one read over resources and merges (#24836), apply/check from a definition (task #24849), and the spend queues (task #24844)
+	r.Get("/api/queues", qh.List)
+	r.Get("/api/queues/templates", qh.Templates)
+	r.Put("/api/queues/{name}", qh.Apply)
+	r.Get("/api/queues/{name}", qh.Show)
 	r.Get("/api/resource-spread", h.Spread)
 	r.Get("/api/resources/{name}", h.Get)
 	r.Post("/api/resources/{name}/claim", h.Claim)
 	r.Post("/api/resources/{name}/release", h.Release)
+	r.Post("/api/resources/{name}/cleanup/approve", h.ApproveCleanup)
+	r.Post("/api/resources/{name}/cleanup/deny", h.DenyCleanup)
+	r.Post("/api/resources/{name}/clean", h.Clean)
 	r.Post("/api/resources/{name}/renew", h.Renew)
 	r.Post("/api/resources/{name}/unhealthy", h.Unhealthy)
 	r.Post("/api/resources/{name}/prelude", h.Prelude)

@@ -11,7 +11,8 @@ import { onAnyBuilt } from './lazy_dom.js';
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
 
 const isShown = el => !!el && !el.hidden && getComputedStyle(el).display !== 'none';
-const visible = el => !!el && el.isConnected && el.getClientRects().length > 0;
+// visibility: hidden keeps a box (a client rect) but cannot take focus: counting it made the trap's wrap-around focus() a no-op (task #25001)
+const visible = el => !!el && el.isConnected && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
 
 /** The dialog's focusable controls that can be reached now (visible ones only). */
 function focusables(dialog) {

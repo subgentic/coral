@@ -50,7 +50,7 @@ async function saveSettings({ payload, remoteAccessEnabled, debugInputLog }, row
             if (pathError) {
                 const name = { claude: 'Claude Code', codex: 'Codex', agy: 'Antigravity', gemini: 'Antigravity', pi: 'Pi' }[pathError[1]];
                 const reason = pathError[2], hint = `Enter the full path to ${name}.`;
-                err.userMessage = reason.startsWith('no file at ') ? `This file doesn't exist. ${hint}`
+                err.userMessage = reason.startsWith('no file at ') ? `No file at ${reason.slice('no file at '.length)}. Check the path, or install ${name}.`
                     : reason.endsWith(' is not executable') ? `This file can't be run. ${hint}`
                     : reason.endsWith(' is not a file') ? `Choose a file, not a folder. ${hint}`
                     : reason.includes('must be absolute') ? hint

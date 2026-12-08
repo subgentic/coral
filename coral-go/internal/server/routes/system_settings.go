@@ -350,6 +350,13 @@ func (h *SystemHandler) checkCLIPaths(ctx context.Context, body map[string]any) 
 		if err := agent.ValidateCLIPath(path); err != nil {
 			return k + ": " + err.Error()
 		}
+		// A Claude or Codex path is asked for its version once, here, so a file that is not that CLI is refused with the reason instead of saved and shown as found (#24752). Only an answer
+		// that ran and was not the CLI refuses: a CLI that cannot be run or is slow is saved as before (the check card says so), as is an unchanged value, which never reaches this line.
+		if path != "" && cliWhat(agentType) != "" {
+			if line, probe := probeCLIVersion(ctx, path); probe == probeOK && !cliOutputRecognised(agentType, line) {
+				return k + ": " + notThatCLIMessage(agentType)
+			}
+		}
 		body[k] = path
 	}
 	return ""

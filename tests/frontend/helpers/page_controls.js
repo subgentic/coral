@@ -39,7 +39,7 @@ module.exports.run = ({ pages: only, team: withTeam }) => (async () => { // only
             for (const [name, url] of pages) {
                 await Page.navigate({ url: BASE + url }); await Page.loadEventFired(); await coralReady(ev);
                 if (name.startsWith('team-')) { await install(); await installTP(ev); await seed(ev, TEAM); }
-                await waitFor(`[...document.querySelectorAll('.list-bar-search-row, .page-header, .team-toolbar-row, .cost-header, #queue-tab-body > h2')].some(e => e.getClientRects().length)`, `${name}: its toolbar or title`, 15000).catch(() => console.log(`[INFO] ${name} ${width}: no toolbar after 15 s`)); // Analytics and Queue have a header, not a list bar (each such wait took the whole 15 s)
+                await waitFor(`[...document.querySelectorAll('.list-bar-search-row, .page-header, .team-toolbar-row, .cost-header, #queue-tab-body h2')].some(e => e.getClientRects().length)`, `${name}: its toolbar or title`, 15000).catch(() => console.log(`[INFO] ${name} ${width}: no toolbar after 15 s`)); // Analytics and Queue have a header, not a list bar (each such wait took the whole 15 s)
                 await ev(framesJs(8));
                 const m = await look(), tag = `${name} ${width}`;
                 console.log(`[INFO] ${tag} ${JSON.stringify(m)}`);

@@ -35,10 +35,14 @@ const { coralReady } = require('./helpers/wait');
         await waitFor(`!!document.querySelector('.artifact-viewer .artifact-viewer-more') && !!document.querySelector('.artifact-viewer .details-toggle:not([hidden])')`, 'the ⋯ menu with Details (#7775: the readers are behind it)');
         await ev(`document.querySelector('.artifact-viewer .artifact-viewer-more').click(); document.querySelector('.artifact-viewer .details-toggle').click(); true`);
         await waitFor(`!!document.querySelector('.artifact-readers .artifact-readers-head') && document.querySelector('.artifact-readers .artifact-readers-head').getClientRects().length > 0`, 'Who can read this, shown by Details');
-        await ev(`(document.querySelector('.artifact-viewer-menu').hidden ? 0 : document.querySelector('.artifact-viewer-more').click()); document.querySelector('.artifact-viewer-close').focus(); true`);
+        await waitFor(`!!document.querySelector('.artifact-viewer') && !document.querySelector('.artifact-viewer').hasAttribute('aria-busy') && !document.querySelector('.artifact-viewer').classList.contains('av-opening')`, 'the viewer has finished opening (its comments, versions, sharing and readers settled: aria-busy off), after which its header stops gaining controls (task #25001)', 15000);
+        // the ⋯ menu is still open here (the Details clicked is the header's own): close it with ⋯, whose handler is async (it loads menu_button.js first) and returns the focus to ⋯ when it closes. Focus Close only after that has happened, or on a slow runner the focus goes back to ⋯ and the Tab walk starts there, so the first Tab lands on Close: one stop (task #25001)
+        await ev(`(document.querySelector('.artifact-viewer-menu').hidden ? 0 : document.querySelector('.artifact-viewer-more').click()); true`);
+        await waitFor(`document.querySelector('.artifact-viewer-menu').hidden && document.querySelector('.artifact-viewer-more').getAttribute('aria-expanded') === 'false'`, 'the ⋯ menu closed', 10000);
+        await ev(`document.querySelector('.artifact-viewer-close').focus(); true`);
+        await waitFor(`document.activeElement === document.querySelector('.artifact-viewer-close')`, 'focus on Close, where the walk starts', 5000);
         // the viewer's header controls arrive as the file and its comments load (until then they are laid out but visibility: hidden, which a box count reads as drawn: the v2.1.30 gate red, task #24799): Tab from Close wraps to the FIRST control, and with only Close drawn yet that is Close itself (one stop, the flake on a slow runner, v2.0.36 gate: reproduced 1 in 6 under a 4x CPU throttle)
         await waitFor(`[...document.querySelectorAll('.artifact-viewer button, .artifact-viewer a[href]')].filter(e => !e.disabled && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden' && !e.closest('[hidden]') && !e.closest('.artifact-readers')).length >= 2`, 'the viewer has its controls drawn: Close and the control before it', 10000);
-        await new Promise(r => setTimeout(r, 300)); // sleep-ok: the header's late controls settle over a frame or two after the first draw
         const stops = [];
         for (let i = 0; i < 12; i++) {
             await key('Tab', 'Tab', 9);

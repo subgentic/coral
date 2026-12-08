@@ -66,7 +66,10 @@ const { removeBoards } = require('./helpers/board_cleanup');
     };
     // A whole render of the same messages, to compare with what the polls built (cancelSelectMode renders everything).
     const rowsHtml = `${ROWS}.map(r => r.outerHTML).join('')`;
-    const wholeRender = () => ev(`(async () => { ${MB}.cancelSelectMode(); return ${rowsHtml}; })()`);
+    // Rows are inserted before their async text passes bind/decorate them. Compare
+    // completed rows on both paths, retaining the exact whole-HTML assertion.
+    const rowSnapshot = () => waitFor(`(() => { const c = ${C}; if (c.querySelector('.mb-message:not(.glossary-item)')) return null; return ${rowsHtml}; })()`, 'all shown rows decorated');
+    const wholeRender = async () => { await ev(`(async () => { ${MB}.cancelSelectMode(); return true; })()`); return rowSnapshot(); };
 
     try {
         add(997); add(3, { queue: true }); // the newest rows are a task-queue run
@@ -109,14 +112,14 @@ const { removeBoards } = require('./helpers/board_cleanup');
         assert.ok(a.runIsNew);
         assert.deepEqual(a.tail, ['grouped', 'grouped', 'first'], 'a new sender group starts after the run (the run is below it: newest first)');
         assert.ok(await atLatest(), 'pinned at the top: follows the new posts');
-        const appended = await ev(rowsHtml);
+        const appended = await rowSnapshot();
         assert.equal(appended, await wholeRender(), 'the same as a whole render');
 
         console.log('A sender group continues across a poll');
         add(2, { agent: 'QA Engineer' });
         await pollUntil(`${C}.querySelector('[data-message-id="1007"]')`, 'message 1007');
         assert.deepEqual(await ev(`${ROWS}.slice(0, 2).map(r => r.classList.contains('mb-message-grouped'))`), [true, true]);
-        assert.equal(await ev(rowsHtml), await wholeRender());
+        assert.equal(await rowSnapshot(), await wholeRender());
 
         console.log('Reading higher up: a poll moves nothing');
         await ev(`(() => { const c = ${C}; c.scrollTop = Math.round(c.scrollHeight / 2); return true; })()`);
@@ -152,7 +155,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
         assert.equal(header.counts.total, model.length);
         assert.equal(header.counts.notLoaded, model.length - s);
         assert.ok(/mb-message-first|mb-queue-run/.test(header.firstClass), 'the oldest row shown starts its group');
-        assert.equal(await ev(rowsHtml), await wholeRender(), 'after trimming, still the same as a whole render');
+        assert.equal(await rowSnapshot(), await wholeRender(), 'after trimming, still the same as a whole render');
         await toLatest();
 
         console.log('Not trimmed while reading higher up; trimmed again back at the bottom');
@@ -201,7 +204,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
         const drawn = await ev(`({ n: ${ROWS}.length, kept: ${ROWS}.filter(r => r.__old).length, firstOld: ${ROWS}.findIndex(r => r.__old) })`);
         assert.equal(drawn.kept, rowsBefore, 'every row shown keeps its node: the board was not drawn again');
         assert.ok(drawn.n > rowsBefore && drawn.firstOld === 0, `the new rows are below the old ones (${JSON.stringify(drawn)})`);
-        assert.equal(await ev(rowsHtml), await wholeRender(), 'the same as a whole render, grouping of the first old row included');
+        assert.equal(await rowSnapshot(), await wholeRender(), 'the same as a whole render, grouping of the first old row included');
 
         console.log('A search jump to an old message, and a poll after it');
         // The jump fetches the pages up to its message and draws the board once (task #23834): drawn page by page, each draw went over every row loaded, and on a slow machine (epoch) the jump to 200 was still loading after 30 s.

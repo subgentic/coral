@@ -52,7 +52,8 @@ async function refresh(recheck = false) {
     const show = got => { // the first ready provider is shown at once (task #24509): Launch works and "Looking for…" goes while a slower provider still answers
         if (view.kind === 'launching') return;
         const keep = view.kind === 'ready' && view.found.includes(view.type) && got.kind === 'ready' && got.found.includes(view.type) ? view.type : ''; // the choice on screen does not move when another provider answers later
-        view = { ...got, error: view.error };
+        const note = view.kind === 'signin' && got.kind === 'signin' && got.type === view.type ? view.note : undefined; // a sign-in already started keeps saying so when the card checks again (on coming back from its terminal, task #24753)
+        view = { ...got, error: view.error, ...(note ? { note } : {}) };
         if (view.kind === 'ready' && (chosen || keep) && view.found.includes(chosen || keep)) view.type = chosen || keep;
         draw();
     };
@@ -156,12 +157,17 @@ function drawChoice() {
         go.disabled = true;
         live.append(statusLine('!', 'warn', 'Coral did not find Claude Code or Codex on this computer. Agents run through one of them. Install one, then check again.'));
         actions.append(go); host.append(live);
+        for (const sentence of Object.values(view.notes || {})) host.append(el('p', 'first-team-note first-team-notcli', sentence)); // a saved path that runs and is not the CLI (task #24752)
         for (const [type, name, program, fallback] of PROVIDERS.slice(0, 2)) {
             const box = el('div', type === PROVIDERS[0][0] ? 'first-team-install first-team-steps' : 'first-team-install'), command = view.commands?.[type] || fallback;
             const row = el('div', 'first-team-command'); row.append(el('code', '', command), button('Copy', 'btn btn-small', async e => { const b = e.currentTarget; const ok = await copyText(command); b.textContent = ok ? 'Copied' : 'Copy failed'; setTimeout(() => { b.textContent = 'Copy'; }, 2000); }));
             row.lastChild.setAttribute('aria-label', `Copy the ${name} install command`);
             const then = el('p'); then.append('2. Run ', el('code', '', program), ' once and sign in.');
-            box.append(el('h3', '', name), el('p', '', '1. In a terminal, run'), row, then);
+            const alternatives = el('p', 'first-team-note'), link = el('a', '', 'Other ways to install');
+            const page = view.urls?.[type] || (type === 'claude' ? 'https://code.claude.com/docs/en/overview' : 'https://github.com/openai/codex');
+            link.href = page; link.target = '_blank'; link.rel = 'noopener noreferrer';
+            alternatives.append(command.startsWith('npm ') ? 'No npm? ' : '', link);
+            box.append(el('h3', '', name), el('p', '', '1. In a terminal, run'), row, ...(command.startsWith('npm ') ? [el('p', 'first-team-note', 'npm needs Node.js installed.')] : []), alternatives, then);
             host.append(box);
         }
         const settings = button('Settings > Providers', 'cni-link', () => importOnce('./setup_agent.js').then(() => window.showSettingsModal?.('providers')));

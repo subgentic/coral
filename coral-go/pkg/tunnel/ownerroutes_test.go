@@ -95,6 +95,10 @@ func TestTheOwnerTableAgreesWithTheHandWrittenListItReplaced(t *testing.T) {
 			if m == http.MethodPost && strings.HasPrefix(p, "/api/sessions/live/") && strings.HasSuffix(p, "/dismiss-wait") {
 				continue
 			}
+			// The team glossary through the Hub (#24907) is new: the old list never had it.
+			if strings.HasPrefix(p, "/api/board/") && strings.Contains(p, "/glossary") {
+				continue
+			}
 			// The $ skills menu through the Hub (#19430) is new: the old list never had it.
 			if (m == http.MethodGet && p == "/api/skills/search") || (m == http.MethodPost && strings.HasPrefix(p, "/api/sessions/live/") && strings.HasSuffix(p, "/skills")) {
 				continue
@@ -250,8 +254,8 @@ func TestTheOwnerTableAgreesWithTheHandWrittenListItReplaced(t *testing.T) {
 			if m == http.MethodPost && strings.HasPrefix(p, "/api/artifacts/") && strings.HasSuffix(p, "/opened") {
 				continue
 			}
-			// The resource queue's list (#16140, Security on #16030) is read through the hub by the owner alone: the old list never had it.
-			if m == http.MethodGet && p == "/api/resources" {
+			// The resource queue's list (#16140) and unified summary (#24848) are read through the hub by the owner alone: the old list never had it.
+			if m == http.MethodGet && (p == "/api/resources" || p == "/api/queues") {
 				continue
 			}
 			// The Automations reads (#19570, coral-hub's design §7.3.5) are the owner's alone through the hub: the old list never had them.

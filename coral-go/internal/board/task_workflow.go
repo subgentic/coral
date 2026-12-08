@@ -726,6 +726,15 @@ func (s *Store) completeTaskWithArtifacts(ctx context.Context, project string, t
 					return w, fmt.Errorf("required output %q is missing", required)
 				}
 			}
+			after := w // a playbook rule at require: the task as this completion would leave it (#24790)
+			after.Artifacts, after.CandidateRevision, after.Outcome = artifacts, candidateRevision, outcome
+			done := ""
+			if message != nil {
+				done = *message
+			}
+			if err := s.requireRules(ctx, q, project, taskID, after, done, "complete"); err != nil {
+				return w, err
+			}
 		}
 		return w, nil
 	}
@@ -782,6 +791,11 @@ func (s *Store) completeTaskWithArtifacts(ctx context.Context, project string, t
 	if len(artifacts) > 0 || (w.CompletionReview != nil && len(w.CompletionReview.Artifacts) > 0) { // a task completed with none still has the files of its completion review, and completing it sets their time (#13566)
 		s.NoteArtifactsChanged(project)
 	}
+	doneMsg := ""
+	if message != nil {
+		doneMsg = *message
+	}
+	s.applyPlaybookRules(ctx, project, taskID, w, doneMsg, "complete") // warn only: a playbook's rules never refuse a completion (#24681)
 	s.computeAndStoreTaskCost(ctx, project, taskID)
 	return s.getTaskByID(ctx, project, taskID)
 }

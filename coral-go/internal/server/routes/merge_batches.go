@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 
@@ -111,6 +112,29 @@ func batchNumber(w http.ResponseWriter, r *http.Request) (int, bool) {
 	return n, true
 }
 
+// nameReleaseBranch stores the release's branch, once for the release: the one the caller named, else (only when the release has none yet) the queue's own release_branch rule with {version} filled in. Coral never
+// works a branch out from a version or from the branches it finds; no rule and no name means the release has none. It returns the line that says where a filled-in branch came from.
+func (h *MergesHandler) nameReleaseBranch(ctx context.Context, rc recordCtx, release string, branch *string) (string, error) {
+	if release == "" {
+		if branch != nil && *branch != "" {
+			return "", errors.Join(board.ErrMergeRecordInvalid, errors.New("a branch belongs to a release: name the release with --release"))
+		}
+		return "", nil
+	}
+	if branch != nil {
+		return "", h.bs.SetMergeReleaseBranch(ctx, rc.q.ID, release, *branch, rc.who)
+	}
+	have, err := h.bs.ReleaseBranchOf(ctx, rc.q.ID, release)
+	if err != nil || have != "" || rc.q.Definition.ReleaseBranch == "" {
+		return "", err
+	}
+	name := strings.ReplaceAll(rc.q.Definition.ReleaseBranch, "{version}", release)
+	if err := h.bs.SetMergeReleaseBranch(ctx, rc.q.ID, release, name, rc.who); err != nil {
+		return "", err
+	}
+	return "branch " + name + ", from this queue's pattern " + rc.q.Definition.ReleaseBranch, nil
+}
+
 // StartBatch answers POST /api/merges/queues/{id}/batches {run, release}.
 func (h *MergesHandler) StartBatch(w http.ResponseWriter, r *http.Request) {
 	rc, ok := h.writer(w, r)
@@ -118,8 +142,9 @@ func (h *MergesHandler) StartBatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var b struct {
-		Run     string `json:"run"`
-		Release string `json:"release"`
+		Run     string  `json:"run"`
+		Release string  `json:"release"`
+		Branch  *string `json:"branch"` // the release's branch, named by the caller; "" clears it
 	}
 	if err := decodeJSONMax(w, r, &b, 4096); err != nil {
 		errBadRequest(w, "invalid JSON")
@@ -130,7 +155,15 @@ func (h *MergesHandler) StartBatch(w http.ResponseWriter, r *http.Request) {
 		h.recordFailure(w, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, out)
+	note, err := h.nameReleaseBranch(r.Context(), rc, out.Release, b.Branch)
+	if err != nil {
+		h.recordFailure(w, err)
+		return
+	}
+	if again, gerr := h.bs.GetMergeBatch(r.Context(), rc.q.ID, out.Number); gerr == nil && again != nil {
+		out = again
+	}
+	writeJSON(w, http.StatusCreated, batchReply{out, note})
 }
 
 // AddToBatch answers POST /api/merges/queues/{id}/batches/{n}/tasks {tasks, base}: the order given is the order of the queue.
@@ -180,6 +213,7 @@ func (h *MergesHandler) EditBatch(w http.ResponseWriter, r *http.Request) {
 		Note    *string `json:"note"`
 		Landed  bool    `json:"landed"`
 		Release *string `json:"release"` // the release the batch is planned for; "" clears it
+		Branch  *string `json:"branch"`  // the release's branch: stored once for the release, every batch of it reads it; "" clears it
 	}
 	if err := decodeJSONMax(w, r, &b, 8192); err != nil {
 		errBadRequest(w, "invalid JSON")
@@ -196,8 +230,20 @@ func (h *MergesHandler) EditBatch(w http.ResponseWriter, r *http.Request) {
 	if err == nil && b.Release != nil {
 		out, err = h.bs.SetMergeBatchRelease(r.Context(), rc.q.ID, n, *b.Release)
 	}
+	note := ""
+	if err == nil && (b.Release != nil || b.Branch != nil) {
+		if out == nil || out.Number != n {
+			out, err = h.bs.GetMergeBatch(r.Context(), rc.q.ID, n)
+		}
+		if err == nil && out != nil {
+			note, err = h.nameReleaseBranch(r.Context(), rc, out.Release, b.Branch)
+			if again, gerr := h.bs.GetMergeBatch(r.Context(), rc.q.ID, n); err == nil && gerr == nil && again != nil {
+				out = again
+			}
+		}
+	}
 	if err == nil && out == nil {
-		err = errors.Join(board.ErrMergeRecordInvalid, errors.New("send head, run, result, note, landed or release"))
+		err = errors.Join(board.ErrMergeRecordInvalid, errors.New("send head, run, result, note, landed, release or branch"))
 	}
 	if err != nil {
 		h.recordFailure(w, err)
@@ -206,7 +252,13 @@ func (h *MergesHandler) EditBatch(w http.ResponseWriter, r *http.Request) {
 	if b.Landed { // one line per outcome (a landing, a send-back), not one per step: a long queue would fill the board
 		h.announceRecord(r, rc, "recorded merge batch "+strconv.Itoa(n)+" as landed")
 	}
-	writeJSON(w, http.StatusOK, out)
+	writeJSON(w, http.StatusOK, batchReply{out, note})
+}
+
+// batchReply is the batch as it always was, with branch_note added when a branch was filled in from the queue's rule.
+type batchReply struct {
+	*board.MergeBatch
+	BranchNote string `json:"branch_note,omitempty"`
 }
 
 // SendBack answers POST /api/merges/queues/{id}/send-back {task, reason}.

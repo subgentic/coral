@@ -88,10 +88,11 @@ func cmdHeavy() {
 		Granted bool `json:"granted"`
 		Place   int  `json:"place"`
 		Entry   struct {
-			Member     string `json:"member"`
-			Machine    string `json:"machine"`
-			Where      string `json:"where"`
-			LeaseUntil string `json:"lease_until"`
+			Member     string                       `json:"member"`
+			Machine    string                       `json:"machine"`
+			Where      string                       `json:"where"`
+			LeaseUntil string                       `json:"lease_until"`
+			Handouts   []resourcequeue.HandoutValue `json:"handouts"`
 		} `json:"entry"`
 	}
 	last := -1
@@ -197,7 +198,7 @@ retry:
 	var code int
 	var outcome heavy.Outcome
 	if remote {
-		code = heavyRunRemoteOutcome(runCtx, command, *timeout, where, 0, nil, &outcome, boxOf(res.Entry.Member, *pool))
+		code = heavyRunRemoteOutcome(runCtx, handoutExports(resourcequeue.HandoutEnv(res.Entry.Handouts))+command, *timeout, where, 0, nil, &outcome, boxOf(res.Entry.Member, *pool))
 		if outcome.SetupFault != "" && res.Entry.Member != "" && attempt == 0 && ctx.Err() == nil {
 			// The box failed before the command could start (Security's MUST 8: a command that started is never tried again). Close the box for 15 minutes, give the slot back, and ask the pool once more;
 			// the pool never gives the closed box, and if no other box can take it the claim waits in the pool's line, never on a heavier queue or this Mac.
@@ -214,7 +215,7 @@ retry:
 			_, _, _ = resourceCall("POST", "/"+*pool+"/unhealthy", map[string]any{"subscriber_id": me})
 		}
 	} else {
-		code = heavyRunLocal(runCtx, command)
+		code = heavyRunLocal(runCtx, command, resourcequeue.HandoutEnv(res.Entry.Handouts))
 	}
 	wasLost := false
 	select {
@@ -261,8 +262,11 @@ func heavyRenewEvery(lease time.Duration) time.Duration {
 }
 
 // heavyRunLocal runs the command here, in this folder, with this environment: the pool gave this machine.
-func heavyRunLocal(ctx context.Context, command string) int {
+func heavyRunLocal(ctx context.Context, command string, env map[string]string) int {
 	c := exec.CommandContext(ctx, heavyShell(), "-c", command)
+	if len(env) > 0 {
+		c.Env = handoutEnviron(env) // the handouts of the slot (task #24837), over this environment
+	}
 	afterStart, closeJob := heavyOwnGroup(c)
 	defer closeJob() // its own process group, killed whole when the run is stopped: the shell dying alone would leave the command running
 	c.Stdin, c.Stdout, c.Stderr = os.Stdin, os.Stdout, os.Stderr

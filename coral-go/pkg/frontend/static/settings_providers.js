@@ -25,12 +25,13 @@ function setStatus(card, text) {
 }
 
 function drawCard(card, type, res) {
-    if (res.found === null || card.dataset.state === 'setup') return; // not known, or a person already opened it: the card stays as it is
+    if (res.found === null || (res.found && card.dataset.state === 'setup')) return; // an unknown answer or installed provider never closes a person's open setup card
     const name = NAMES[type] || type;
     if (res.found) { card.dataset.state = 'installed'; setStatus(card, 'Installed'); askSignin(card, type); return; }
-    card.dataset.state = 'missing';
+    if (card.dataset.state !== 'setup') card.dataset.state = 'missing';
     setStatus(card, res.unsupported ? 'Not offered on this computer' : 'Not installed');
     if (res.unsupported) return;
+    if (card.querySelector('.prov-card-setup')) return;
     const line = document.createElement('p'); line.className = 'prov-card-setup';
     const open = document.createElement('button'); open.type = 'button'; open.className = 'btn btn-small'; open.textContent = `Set up ${name}`;
     open.addEventListener('click', () => {

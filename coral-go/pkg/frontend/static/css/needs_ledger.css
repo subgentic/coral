@@ -390,6 +390,19 @@
 :root .needs-ledger .ir-row.nl-head > .ir-main .ir-context strong, :root .needs-ledger .ir-row.nl-task > .ir-main .ir-context strong { color: var(--text-secondary); font-weight: var(--fw-regular); }
 /* The story under a task row (tasks #23124, #23204, #23216): its text and 'Show earlier' start on the task's number, the row's own indent (the brief's 14px, then select, rail and kind columns); the list's rule hangs left of the text */
 .nl-story .thread-story { padding-inline-start: calc(12px + var(--ir-sel-cw) + var(--ir-depth, 1) * var(--ir-step) + var(--ir-kind-w)); }
+/* Task grouping headers have four visible fields. Reuse Compact sizing, without
+ * reserving the empty selection, New, Team or Agent columns (#24906). */
+:root .needs-ledger .ir-list.ir-modes .ir-row.nl-task .ir-id { display: none; }
+@media (min-width: 768px) and (min-height: 501px), (min-width: 768px) and (pointer: fine), (min-width: 951px) {
+    :root .needs-ledger .ir-list.ir-modes .ir-row.nl-task.ir-force-compact { grid-template-columns: 18px minmax(0, 1fr) 114px 62px 26px; column-gap: 10px; }
+    :root .needs-ledger .ir-list.ir-modes .ir-row.nl-task.ir-force-compact > .ir-kind { grid-column: 1; justify-self: start; }
+    :root .needs-ledger .ir-list.ir-modes .ir-row.nl-task.ir-force-compact :is(.ir-mode-namecell, .ir-name.ir-mode-field) { grid-column: 2; }
+    :root .needs-ledger .ir-list.ir-modes .ir-row.nl-task.ir-force-compact .ir-status { grid-column: 3; display: flex; justify-self: stretch; justify-content: flex-end; }
+    :root .needs-ledger .ir-list.ir-modes .ir-row.nl-task.ir-force-compact .ir-time { grid-column: 4; }
+    :root .needs-ledger .ir-list.ir-modes .ir-row.nl-task.ir-force-compact .ir-fold { grid-column: 5; }
+}
+/* Keep the story aligned with the task name after the icon and its gap. */
+@media (min-width: 768px) and (min-height: 501px), (min-width: 768px) and (pointer: fine), (min-width: 951px) { .nl-task.ir-force-compact + .nl-story .thread-story { padding-inline-start: calc(12px + var(--ir-depth, 1) * var(--ir-step) + 18px + 10px); } }
 .nl-story .thread-list { margin-inline-start: calc(-2px - var(--space-md)); }
 @media (max-width: 767px) { .nl-story .thread-story { padding-inline-start: calc(12px + var(--ir-sel-cw) + var(--ir-depth, 1) * var(--ir-step) + var(--ir-kind-w)); } }
 

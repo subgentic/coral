@@ -8,6 +8,7 @@ DELETE /api/board/{project}/archive | board-claims | operator-only
 DELETE /api/board/{project}/artifacts/{id}/review | board-claims | operator-only
 DELETE /api/board/{project}/automations/{name} | board-claims +token-session
 DELETE /api/board/{project}/cross-team-links | board-claims +token-session | operator-only
+DELETE /api/board/{project}/glossary/{id} | board-claims | operator-only
 DELETE /api/board/{project}/groups/{groupID}/members/{sessionID} | board-claims | operator-only
 DELETE /api/board/{project}/health/checks/{name} | board-claims +token-session
 DELETE /api/board/{project}/member-grants/{id} | board-claims | operator-only
@@ -67,6 +68,8 @@ GET /api/board/{project}/cross-team-candidates | board-claims +token-session | o
 GET /api/board/{project}/cross-team-links | board-claims +token-session | operator-only
 GET /api/board/{project}/cross-team-state | board-claims +token-session | operator-only
 GET /api/board/{project}/cross-team/settings | board-claims | operator-only
+GET /api/board/{project}/glossary | board-claims
+GET /api/board/{project}/glossary/{id} | board-claims
 GET /api/board/{project}/goal-requests | board-claims
 GET /api/board/{project}/goals | board-claims +token-session
 GET /api/board/{project}/goals/{goalID} | board-claims +token-session
@@ -235,6 +238,9 @@ POST /api/board/{project}/cross-team/files/enable | board-claims | operator-only
 POST /api/board/{project}/external-artifacts | board-claims
 POST /api/board/{project}/external-messages | board-claims +token-session
 POST /api/board/{project}/field-images | board-claims | operator-only
+POST /api/board/{project}/glossary | board-claims
+POST /api/board/{project}/glossary/ask | board-claims | operator-only
+POST /api/board/{project}/glossary/{id}/seen | board-claims | operator-only
 POST /api/board/{project}/goal-images | board-claims | operator-only
 POST /api/board/{project}/goal-requests | board-claims +token-session
 POST /api/board/{project}/goal-requests/{requestID}/accept | board-claims
@@ -284,6 +290,7 @@ POST /api/board/{project}/tasks/{taskID}/review-size/split | board-claims +token
 POST /api/board/{project}/tasks/{taskID}/send-back | board-claims
 POST /api/board/{project}/tasks/{taskID}/submit-review | board-claims +token-session
 POST /api/board/{project}/tasks/{taskID}/wait-on | board-claims
+POST /api/board/{project}/tasks/{taskID}/waive | board-claims | operator-only
 POST /api/board/{project}/waits | board-claims
 POST /api/board/{project}/workers | board-claims | operator-only
 POST /api/board/{project}/workers/{name}/launch | board-claims +token-session
@@ -352,6 +359,7 @@ PUT /api/agent/ui/{id} | token-bound
 PUT /api/board/{project}/artifacts/{id}/review | board-claims | operator-only
 PUT /api/board/{project}/artifacts/{id}/tags | board-claims | operator-only
 PUT /api/board/{project}/automations/{name} | board-claims +token-session
+PUT /api/board/{project}/glossary/{id} | board-claims
 PUT /api/board/{project}/guide-roster | board-claims | operator-only
 PUT /api/board/{project}/health/checks/{name} | board-claims +token-session
 PUT /api/board/{project}/health/settings | board-claims +token-session

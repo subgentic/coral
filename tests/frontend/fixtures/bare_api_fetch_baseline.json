@@ -13,6 +13,10 @@
       "count": 1,
       "reason": "the waste figures are this computer's own transcripts and usage (a local-only route, the card is not drawn through Coral Hub), and the Analytics page has no computer switch"
     },
+    "automation_asks.js": {
+      "count": 3,
+      "reason": "Automations > Asks (task #24794) reads this computer's own asks (GET /api/intakes, one ask, its callback retry): POST /api/intake is a local route, the asks are never on the Hub, and Automations has no server switch"
+    },
     "automation_runs.js": {
       "count": 1,
       "reason": "Recent runs (#13183) are this computer's jobs and workflows runs: Automations has no server switch and the route is not on the Hub's allowlist"
@@ -41,6 +45,10 @@
       "count": 1,
       "reason": "Share via Dropbox (#14944): the Dropbox status, read only for this computer's own file or board outside Coral Hub, to show the share entries; Dropbox is this computer's alone"
     },
+    "goal_from_ask.js": {
+      "count": 1,
+      "reason": "the goal page's From the ask line (task #24794) is drawn only for a goal on this computer (goal_view.js checks the server is local), and an ask is this computer's own record"
+    },
     "job_form.js": {
       "count": 6,
       "reason": "Automations (scheduled jobs and workflows) run on this computer: the page has no server for them"
@@ -49,9 +57,13 @@
       "count": 1,
       "reason": "the local read (/api/skills?status=pending) is this computer's alone: the Skills Store stays on the computer. Through a Hub each computer's own list of what waits (/api/needs-you?kind=skill) is read with serverUrl over inboxSources, shown as text to approve at the computer (#13841, #14046)"
     },
+    "queue_spend.js": {
+      "count": 2,
+      "reason": "the Spend section reads this computer's own spend queues (GET /api/spend-queues and /api/spend-queues/{name}): its budgets meter this computer's token store. On the Hub the view says to open Queues on the computer and makes no read (isCloud returns first); task #24844"
+    },
     "queue_tab.js": {
-      "count": 1,
-      "reason": "the Spread panel reads this computer's own spread report (GET /api/resource-spread); it is drawn for 'This computer' only, a linked computer's spread is that computer's own Coral's"
+      "count": 3,
+      "reason": "the Spread panel reads this computer's own spread report (GET /api/resource-spread); it is drawn for 'This computer' only, a linked computer's spread is that computer's own Coral's. The Deploys section lists this computer's merge queues (GET /api/merges/queues, owner only, never through the Hub: on the Hub the section has its one Merges row and no read is made; task #24835) The Operator's OK banner claims its Approve/Hold button on this computer's board (POST /api/board/{project}/asks/{id}/buttons/{id}/claim): the Deploys section is shown for this computer only."
     },
     "received_cap_notice.js": {
       "count": 1,

@@ -359,3 +359,76 @@ func TestSpendCountsAPiAgentsToolCallsFromItsSessionFile(t *testing.T) {
 	assert.Equal(t, true, pi["tool_calls_measured"])
 	assert.EqualValues(t, 3, pi["tool_calls"])
 }
+
+// Task #24760: a team whose agents all work in a git worktree's subfolder (a .git file, not a folder) gets its commits, read from the branches the worktree shares.
+func TestSpendReadsTheCommitsOfATeamInAGitWorktree(t *testing.T) {
+	rig := newSpendRig(t)
+	wt := filepath.Join(t.TempDir(), "wt-team")
+	spendGit(t, rig.repo, "x", "2026-10-25T10:00:00Z", "worktree", "add", "-q", "-b", "team-branch", wt)
+	sub := filepath.Join(wt, "coral-go")
+	require.NoError(t, os.MkdirAll(sub, 0o755))
+	_, err := rig.h.db.ExecContext(context.Background(), `UPDATE live_sessions SET working_dir = ?`, sub)
+	require.NoError(t, err)
+	code, out := rig.get(t, "/api/board/"+rig.board+"/spend?range=24h")
+	require.Equal(t, http.StatusOK, code, "%v", out)
+	commits := out["commits"].(map[string]any)
+	assert.Equal(t, true, commits["available"], "%v", commits)
+	assert.Equal(t, "main", commits["branch"])
+	assert.EqualValues(t, 4, commits["window"])
+}
+
+// Task #24760: a repository lookup that runs out of the build's time says so; it never says "no repository found", which tells a team that works in a git folder to run git init.
+func TestSpendSaysTheRepositoryTookTooLongWhenTheLookupRunsOutOfTime(t *testing.T) {
+	rig := newSpendRig(t)
+	fr := newSpendFrame("24h", rig.h.clock())
+	ro, fail := rig.h.readRoster(context.Background(), rig.board, fr)
+	require.Empty(t, fail)
+	gone, cancel := context.WithCancel(context.Background())
+	cancel()
+	cm := rig.h.readCommits(gone, rig.board, ro, fr)
+	assert.False(t, cm.info.Available)
+	assert.Equal(t, spendCommitsTimedOut, cm.info.Reason)
+	assert.NotContains(t, cm.info.Reason, "no repository")
+}
+
+// Task #24779: the answer lists each commit of both periods (a 12-character hash, whether it is in the window, its series point's day and hour), so the page can add teams up and count a commit two
+// teams share once; each point's commits are the landed rows keyed to it.
+func TestSpendListsEachLandedCommitWithItsSeriesPoint(t *testing.T) {
+	rig := newSpendRig(t)
+	code, out := rig.get(t, "/api/board/"+rig.board+"/spend?range=24h")
+	require.Equal(t, http.StatusOK, code, "%v", out)
+	landed, _ := out["commits"].(map[string]any)["landed"].([]any)
+	require.Len(t, landed, 5, "four in the window, one in the usual")
+	inWindow, perDay, perHour, seen := 0, map[string]int{}, map[string]int{}, map[string]bool{}
+	for _, raw := range landed {
+		row := raw.(map[string]any)
+		h, _ := row["h"].(string)
+		assert.Len(t, h, 12)
+		assert.False(t, seen[h], "each commit once")
+		seen[h] = true
+		if row["w"] == true {
+			inWindow++
+			assert.NotEmpty(t, row["hour"], "a window commit is in an hour of the 24 h series")
+		}
+		if d, _ := row["day"].(string); d != "" {
+			perDay[d]++
+		}
+		if hr, _ := row["hour"].(string); hr != "" {
+			perHour[hr]++
+		}
+	}
+	assert.Equal(t, 4, inWindow)
+	for _, raw := range out["per_day"].([]any) {
+		p := raw.(map[string]any)
+		assert.EqualValues(t, num(p["commits"]), perDay[p["day"].(string)], "day %v", p["day"])
+	}
+	for _, raw := range out["per_hour"].([]any) {
+		p := raw.(map[string]any)
+		assert.EqualValues(t, num(p["commits"]), perHour[p["hour"].(string)], "hour %v", p["hour"])
+	}
+
+	empty := newSpendRig(t)
+	require.NoError(t, os.RemoveAll(filepath.Join(empty.repo, ".git")))
+	_, out = empty.get(t, "/api/board/"+empty.board+"/spend?range=24h")
+	assert.Nil(t, out["commits"].(map[string]any)["landed"], "no repository: no list")
+}

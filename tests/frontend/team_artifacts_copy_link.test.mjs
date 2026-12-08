@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import { installDom, importUi, STATIC } from './helpers/jsdom_env.mjs';
 
 installDom();
+Object.defineProperty(window, 'isSecureContext', { configurable: true, value: true }); // the shared clipboard helper uses the secure Clipboard API on this dashboard
 const digest = 'a'.repeat(64);
 const artifacts = [
     { id: digest, name: 'report.md', uri: `coral://artifacts/${digest}`, media_type: 'text/markdown', source: 'upload' },
@@ -50,7 +51,7 @@ assert.equal(pane.hidden, true, 'a second click needs no close step');
 const { showArtifacts } = await importUi('team_artifacts_page');
 await showArtifacts(view, 'test', {detailHost:pane});
 rows = [...view.querySelectorAll('.ir-row[data-key]')];
-const copyLink = () => [...pane.querySelectorAll('.detail-foot .menu-item')].find(b => b.textContent === 'Copy link') // Copy link is in the file's More menu (#14963);
+const copyLink = () => [...pane.querySelectorAll('.detail-foot .menu-item')].find(b => b.textContent === 'Copy link') // stored files copy from Share; external links retain More;
 const openRow = async (i) => { rows[i].querySelector('.ir-name').click(); await until(() => !pane.hidden); return copyLink(); };
 
 const first = await openRow(0);

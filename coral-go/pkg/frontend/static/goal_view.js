@@ -214,6 +214,7 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
         const copyBtn = agentCopyButton('goal', () => W.agentBriefLine(g), { className: 'goal-copy-agent' }); // the robot: copies the goal's line and where in the docs to read (#15063)
         if (!phone) line.append(copyBtn); // on a phone it is in the header's More menu (#13119)
         main.append(line);
+        if (g.fromAsk && sp.server === LOCAL_SERVER) { const ask = el('div', 'goal-ask-line'); ask.hidden = true; main.append(ask); importOnce('./goal_from_ask.js').then(m => { if (!disposed) m.paintFromAsk(splitKey(model.project).name, g.id, ask); }).catch(() => {}); } // "From the ask linear ENG-812, playbook feature" and Open the ask (task #24794)
         const heldNote = backlog ? Backlog.pageNote(Backlog.heldCount(g.rollup)) : g.state === 'active' ? Backlog.startedNote(model.project, g.id) : '';
         if (heldNote) { const note = el('p', `goals-note goal-backlog-note${backlog ? '' : ' goal-started-note'}`, heldNote); note.setAttribute('role', 'note'); main.append(note); }
         const startup = el('div'); main.append(startup); stopStartupWaits?.(); stopStartupWaits = bindStartupWaits(startup, model.project);
@@ -242,6 +243,7 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
         if (total) { const tone = W.stateTone(g); main.append(parts.progress(doneOf(g.rollup), total, tone === 'neutral' ? '' : tone)); } // the goal rows' progress line ("443/451 tasks done" over its bar, in the goal state's tone as the rows draw it, task #23710); a closed goal's open tasks are the note above
         main.append(el('p', 'goals-note goals-updating', rowsAgree(g) ? '' : 'Updating…')); // the column says it too, and is aria-busy
         main.append(drawTabs(g)); // the Tasks | Artifacts strip and the list under the goal's details (#8914)
+        { const sp = splitKey(model.project); importOnce('./glossary.js').then(m => m.decorateGlossary(main, { server: sp.server, board: sp.name }, { opened: true, selector: '.goals-detail-title,.goals-facts dd' })).catch(() => {}); }
         return h;
     }
 
@@ -640,7 +642,8 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
         try {
             const json = await readJson(`/goals/${id}`);
             if (disposed) return;
-            const g = toGoal(json.goal || json);
+            const raw = json.goal || json, g = toGoal(raw);
+            if (g) g.fromAsk = /^intake:/.test(raw?.created_by); // an ask posted to POST /api/intake started it: the page says which (task #24794)
             if (!g || g.id !== id) throw new Error('That goal was not found');
             const next = JSON.stringify(g);
             if (next !== signature) { signature = next; update(g); }

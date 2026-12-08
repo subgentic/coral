@@ -141,6 +141,7 @@ func TestHubSweepNoHomeInAnyViewRoute(t *testing.T) {
 		"/api/board/{project}/artifacts": true, "/api/board/{project}/cross-team/settings": true, "/api/session-artifacts": true, "/api/team-artifacts": true, "/api/board/{project}/tasks/{taskID}/artifact-content": true,
 		"/api/saved": true, "/api/saved/{id}/message": true, // saved for later is the owner's alone since #5753
 		"/api/artifacts/{id}/versions": true, "/api/artifacts/series/{series_id}": true, "/api/artifacts/series/{series_id}/versions": true, // the owner's version list and series reads (#11354)
+		"/api/board/{project}/glossary": true, "/api/board/{project}/glossary/{id}": true, // a team's words are the owner's alone through the hub (#24907)
 		"/api/board/{project}/proposals": true, "/api/proposals": true, // what agents asked to add is the owner's alone through the hub (#11389)
 		"/api/operator-asks": true, // the questions agents asked the Operator are the owner's alone (#11417)
 		"/api/away":          true, // the away counts are the owner's alone (#19628)
@@ -157,6 +158,7 @@ func TestHubSweepNoHomeInAnyViewRoute(t *testing.T) {
 		"/api/skills": true, "/api/skills/{id}": true, // the Skills page's two reads are the owner's alone through the hub (#19627)
 		// Hub parity batch A (#20257): the class A reads are the owner's alone through the hub.
 		"/api/board-seats/foreign": true, "/api/board/{project}/goal-requests": true, "/api/board/{project}/groups": true, "/api/board/{project}/groups/{groupID}/members": true, "/api/board/{project}/messages/check": true, "/api/board/{project}/peek": true, "/api/board/{project}/queue": true, "/api/board/{project}/reminder": true, "/api/board/{project}/waits": true, "/api/board/{project}/waits/poll": true, "/api/resources/{name}": true, "/api/search-access/log": true, "/api/sessions/live/{name}/waiting": true, "/api/sessions/live/{sessionID}/agent-candidate": true, "/api/sessions/resolve": true, "/api/tasks/runs": true, "/api/tasks/runs/{runID}": true, "/api/teams/detail/{name}/uncommitted": true, "/api/waiting-on-agent": true,
+		"/api/queues":    true, // summary counts only; the sweep must prove non-owner refusal before the owner read (#24877)
 		"/api/resources": true} // the resource queue's list is the owner's alone through the hub, notes redacted (#16140)
 
 	golden, err := os.ReadFile("testdata/cloud_routes.golden")

@@ -24,6 +24,51 @@ coral-board merges edit <id> [same options]
 
 Only the Operator, or an Orchestrator, can list, show, create or edit (a queue's view carries other teams' task titles), and an Orchestrator does so only when the Operator asked for a queue: do not create one on your own. The folder must be in a repository a team's agents work in; Coral stores that repository's root. An Orchestrator's queue takes its own team's tasks only (none named means its own); only the Operator adds other teams. Each create or edit is posted to the teams the queue covers, with who did it. `edit` changes what you name and leaves the rest; `--stage waiting=` (an empty word) puts that word back to its default, and `--teams ""` means every team again.
 
+## A stage list of your own
+
+A queue with no list shows three stages: Waiting, Landed (on the queue's branch) and Released (in a `v*` tag). To show your own, give `merges create` or `merges edit` a file with `--stage-list FILE` (YAML or JSON; `--stage-list default` goes back to the three):
+
+```yaml
+stages:
+  - key: approved          # always first: a review round approved these exact bytes
+    word: Ready
+  - key: merged
+    word: Merged
+    reached: { on_branch: main }     # the change is on that branch (or its patch is, after a rebase)
+  - key: tagged
+    word: Tagged
+    reached: { in_tag: "v*" }        # a tag matching the pattern holds it; its name is the stage's value
+    group: true                      # rows group under that tag (in_tag: v* only for now)
+```
+
+Up to 8 stages. A row stands in the last stage whose check says yes; when git cannot answer, the row is Unknown (and says why), never a stage. `GET /api/merges` gives each row `stage` (and `stage_value`, the tag), the queue its `stages`, and `stage_counts` counts the rows per stage; `landed` and `release` stay as they were. A queue stored with a list reads on an older Coral as a plain Waiting, Landed, Released queue.
+
+## Changes that land on a release branch first
+
+A stage can read `reached: { on_branch: { of: release } }`: the branch named for the change's release. Stages Approved, On release branch, On main, Tagged then show a change where it really is; a fix that went straight to main reads On main with the release branch passed over (not a failure).
+
+- **Name the branch, once for the release:** `coral-board merges batch start <queue> --release v0.9.4 --branch release/v0.9.4` or `merges batch edit <queue> <batch> --release v0.9.4 --branch release/v0.9.4`. Every batch of that release reads it; `--branch ""` clears it. Coral never works a branch out from a version or from the branches it finds. A queue may state its own rule, `merges edit <queue> --release-branch "release/{version}"`: naming a release then fills in the branch (the answer says "from this queue's pattern"); a branch you name yourself is never overwritten by the rule.
+- **A change with no release named** (not in a batch with one) shows "no release is named for it" as what it waits on; it is not Unknown. So does a release with no branch yet, or whose branch does not exist yet.
+- **How a change is found on a branch**, in this order, and the row says which answered (`stage_match`: `ancestor`, `same_patch`, `task_commit`, `trailer`): its approved commit is an ancestor; a commit of the branch has the same patch (a rebase or cherry-pick: "on main as e96703aa93 · same patch"); the task names the commit (`coral-board task mark-landed <id> --commit SHA`, for a squash or a hand-resolved conflict); a commit carries the trailer `Coral-Task: <team>#<id>`. The last is off unless the queue sets `--match-trailer`, because anyone who can commit can write one. The first two are git's answer; the last two are someone's word, and the row says so.
+- Each release group in `GET /api/merges` (`releases`) carries `stage_counts`, and the view's group heading reads "v0.9.4 · planned · branch release/v0.9.4 (named by DevOps)" with the counts per stage.
+
+## A stage the service reports itself (url)
+
+When a service answers on an address with the commit or the version it runs, a stage can read it:
+
+```yaml
+  - key: production
+    word: Production
+    reached: { url: "https://shop.example/version", holds: commit }   # or holds: version
+```
+
+- **Approval first.** Coral calls the address only after the Operator approved exactly that text. When the Operator writes it, it is approved; when an Orchestrator does, Coral asks the Operator in Needs you (Approve or Deny) on the Orchestrator's team. Changing the text asks again; a denied address is never called. Until then the stage says why, and a change that might be there reads Unknown.
+- **The read.** https only, no user name or password, no query and no fragment (nothing secret belongs in the address); at most every 5 minutes (one read serves every row), 10 seconds at most, a redirect is not followed, and only the first 64 KiB is read. Coral connects only to public addresses: a name that resolves to loopback, link-local (such as 169.254.169.254), private, unspecified or multicast addresses is refused at connect time, and no proxy from the environment is used.
+- **The answer.** Plain text whose first word is the commit (7 to 40 hex characters) or the version (`v1.4.2`, `1.4.2-rc.1`); or JSON with a `commit`, `sha` or `revision` field (`version`, `tag` or `release` for a version), at any depth. Nothing else of the answer is kept or shown.
+- **Reached.** A change at or before the commit the service runs is in the stage (`holds: version` finds the tag of that version, with or without the `v`). A commit or a version this repository does not have makes the stage Unknown, with why. Only a change that reached the stage before it asks.
+
+`GET /api/merges` gives the queue `url_checks`: per url stage the address, `state` (approved, pending or denied), `value` (what the service runs), `error` and `read_at`.
+
 ## The batch record (for the agent that lands changes)
 
 Git and the review rounds cannot say what order changes go in, which batch a change was tested in, or why one was sent back. The landing agent (DevOps) records that, so the Merges view can show it. A queue holds **batches**: number 1, 2, 3, each with a state (`building`, `testing`, `passed`, `failed`, `landed`), the **tested head** and the CI **run**.
@@ -47,3 +92,6 @@ Who may write: the Operator, an Orchestrator of a team the queue covers, or an a
 In `GET /api/merges` each row also has: `place` (1-based place in the queue: ordered tasks first, then oldest approval first; null when sent back), `batch` (`number`, `state`, `tested_head`, `run`, `release`, `result`, `note`; null when in none), `release` (`state` is `released`, `planned`, `next`, `none` or `unknown`, and `version`; `planned` is a row of a batch with a `release` that no tag holds yet), `base`, `sent_back` (`reason`, `by`, `at`; null otherwise) and `requested_by` (`name` of the task's creator and whether that is the Operator). A batch recorded as landed shows `state: "recorded"` until git confirms every task of it is on the branch; then it reads `landed`. A task that was sent back is listed even though its review round is no longer approved (at most 50 such rows). The queue carries `batches` (the last 50) with their `task_ids`.
 
 API: `GET /api/merges?queue=<id>` (the view), `GET /api/merges/queues`, `GET|PATCH /api/merges/queues/{id}`, `POST /api/merges/queues`; the record: `POST /api/merges/queues/{id}/batches`, `POST /api/merges/queues/{id}/batches/{n}/tasks`, `PATCH /api/merges/queues/{id}/batches/{n}`, `POST /api/merges/queues/{id}/send-back`, `POST /api/merges/queues/{id}/order`. None of them goes through Coral Hub.
+
+**Waiting on.** Every row says what it waits on to reach the next stage: `waiting_on` has `kind` (gate, ok, ok_given, hold, author, unknown, next or done), `text` and `detail`. A held item has `hold` (`reason`, `by`, `at`). `stage_oks` lists the OK questions the Operator has not answered, each with its batch, change count, who asked and the ids of its two buttons. A stage's `needs` is part of `queue.stages`. See resource-queue.md for asking, holding and releasing.
+

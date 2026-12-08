@@ -15,6 +15,7 @@ DELETE /api/board/{project}/archive launch
 DELETE /api/board/{project}/artifacts/{id}/review interact
 DELETE /api/board/{project}/automations/{name} never
 DELETE /api/board/{project}/cross-team-links never
+DELETE /api/board/{project}/glossary/{id} never
 DELETE /api/board/{project}/groups/{groupID}/members/{sessionID} never
 DELETE /api/board/{project}/health/checks/{name} never
 DELETE /api/board/{project}/member-grants/{id} never
@@ -36,6 +37,7 @@ DELETE /api/cloud/pair-browser never
 DELETE /api/folder-tags/{folderName}/{tagID} never
 DELETE /api/launch-disclosure/ack never
 DELETE /api/member-grants/{id} never
+DELETE /api/merges/queues/{id}/holds/{task} never
 DELETE /api/pinned-folders launch
 DELETE /api/reminders/{reminderID} never
 DELETE /api/resources/entries/{id} never
@@ -49,6 +51,7 @@ DELETE /api/sessions/live/{name}/notes/{noteID} interact
 DELETE /api/sessions/live/{name}/tasks/{taskID} interact
 DELETE /api/shared-images/{id} never
 DELETE /api/skills/{id} never
+DELETE /api/spend-queues/{name} never
 DELETE /api/system/debug-input-log never
 DELETE /api/tags/{tagID} never
 DELETE /api/teams/detail/{name} never
@@ -123,6 +126,8 @@ GET /api/board/{project}/cross-team-candidates never
 GET /api/board/{project}/cross-team-links never
 GET /api/board/{project}/cross-team-state never
 GET /api/board/{project}/cross-team/settings view
+GET /api/board/{project}/glossary view
+GET /api/board/{project}/glossary/{id} view
 GET /api/board/{project}/goal-requests view
 GET /api/board/{project}/goals view
 GET /api/board/{project}/goals/{goalID} view
@@ -207,6 +212,8 @@ GET /api/goals/metrics view
 GET /api/google/status never
 GET /api/health view
 GET /api/history-import never
+GET /api/intakes never
+GET /api/intakes/{id} never
 GET /api/launch-disclosure view
 GET /api/launch/check launch
 GET /api/launch/where launch
@@ -220,6 +227,9 @@ GET /api/needs-you view
 GET /api/operator-asks view
 GET /api/pinned-folders view
 GET /api/proposals view
+GET /api/queues view
+GET /api/queues/templates never
+GET /api/queues/{name} never
 GET /api/relayed-grant-notices never
 GET /api/reminders never
 GET /api/reminders/agents never
@@ -292,6 +302,8 @@ GET /api/skills view
 GET /api/skills/search view
 GET /api/skills/{id} view
 GET /api/spec.json never
+GET /api/spend-queues never
+GET /api/spend-queues/{name} never
 GET /api/system/api-key never
 GET /api/system/artifact-store never
 GET /api/system/artifact-store/kept never
@@ -439,6 +451,9 @@ POST /api/board/{project}/cross-team/files/enable launch
 POST /api/board/{project}/external-artifacts interact
 POST /api/board/{project}/external-messages interact
 POST /api/board/{project}/field-images never
+POST /api/board/{project}/glossary never
+POST /api/board/{project}/glossary/ask never
+POST /api/board/{project}/glossary/{id}/seen never
 POST /api/board/{project}/goal-images interact
 POST /api/board/{project}/goal-requests never
 POST /api/board/{project}/goal-requests/{requestID}/accept never
@@ -488,6 +503,7 @@ POST /api/board/{project}/tasks/{taskID}/review-size/split never
 POST /api/board/{project}/tasks/{taskID}/send-back never
 POST /api/board/{project}/tasks/{taskID}/submit-review never
 POST /api/board/{project}/tasks/{taskID}/wait-on never
+POST /api/board/{project}/tasks/{taskID}/waive never
 POST /api/board/{project}/waits never
 POST /api/board/{project}/workers never
 POST /api/board/{project}/workers/{name}/launch never
@@ -550,6 +566,8 @@ POST /api/google/disconnect never
 POST /api/history-import never
 POST /api/hub-auto-accept launch
 POST /api/indexer/refresh never
+POST /api/intake never
+POST /api/intakes/{id}/callback/retry never
 POST /api/launch-disclosure/ack never
 POST /api/launch/permission-args never
 POST /api/live/links never
@@ -562,6 +580,9 @@ POST /api/member-grants never
 POST /api/merges/queues never
 POST /api/merges/queues/{id}/batches never
 POST /api/merges/queues/{id}/batches/{n}/tasks never
+POST /api/merges/queues/{id}/holds never
+POST /api/merges/queues/{id}/markers never
+POST /api/merges/queues/{id}/oks never
 POST /api/merges/queues/{id}/order never
 POST /api/merges/queues/{id}/send-back never
 POST /api/notifications never
@@ -572,6 +593,9 @@ POST /api/reminders/agents/{sessionID}/switch never
 POST /api/reminders/{reminderID}/done never
 POST /api/resources/entries/{id}/move never
 POST /api/resources/{name}/claim never
+POST /api/resources/{name}/clean never
+POST /api/resources/{name}/cleanup/approve never
+POST /api/resources/{name}/cleanup/deny never
 POST /api/resources/{name}/prelude never
 POST /api/resources/{name}/release never
 POST /api/resources/{name}/renew never
@@ -685,6 +709,7 @@ PUT /api/auth/hub-signin never
 PUT /api/board/{project}/artifacts/{id}/review interact
 PUT /api/board/{project}/artifacts/{id}/tags interact
 PUT /api/board/{project}/automations/{name} never
+PUT /api/board/{project}/glossary/{id} never
 PUT /api/board/{project}/guide-roster launch
 PUT /api/board/{project}/health/checks/{name} never
 PUT /api/board/{project}/health/settings never
@@ -717,6 +742,7 @@ PUT /api/dropbox/filters never
 PUT /api/dropbox/offload never
 PUT /api/dropbox/retention never
 PUT /api/live/links/{id}/views never
+PUT /api/queues/{name} never
 PUT /api/resources/{name} never
 PUT /api/scheduled/jobs/{jobID} never
 PUT /api/sessions/history/{sessionID}/notes never
@@ -727,6 +753,7 @@ PUT /api/sessions/live/{name}/instructions never
 PUT /api/sessions/live/{name}/name-color interact
 PUT /api/settings never
 PUT /api/settings/git-diff-mode interact
+PUT /api/spend-queues/{name} never
 PUT /api/system/codex-trust-hooks never
 PUT /api/system/database-security never
 PUT /api/system/hub-mode never

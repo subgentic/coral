@@ -2,6 +2,7 @@ package routes
 
 import (
 	"context"
+	"errors"
 	"github.com/subgentic/coral/internal/gitutil"
 	"net/http"
 	"path/filepath"
@@ -24,12 +25,16 @@ type MergesHandler struct {
 	git  landedcommits.Ancestry
 	now  func() time.Time
 	wait time.Duration // the most one request spends on git; rows not answered by then are "unknown" and the next request, finding the cache filled, finishes them
+	urls *urlProbe     // reads the addresses of url stages (slice 13)
 }
 
 // NewMergesHandler is the handler over the board and session stores.
 func NewMergesHandler(bs *board.Store, ss *store.SessionStore) *MergesHandler {
-	return &MergesHandler{bs: bs, ss: ss, wait: 4 * time.Second}
+	return &MergesHandler{bs: bs, ss: ss, wait: 4 * time.Second, urls: newURLProbe(urlDial{})}
 }
+
+// mergesSetupWait is the time one request gives to finding the repository, its branch and its newest release, before the rows are read.
+const mergesSetupWait = 10 * time.Second
 
 // MergesMaxRows is the most approved tasks one read returns, newest approval first.
 const MergesMaxRows = 200
@@ -42,9 +47,10 @@ type mergesRepo struct {
 }
 
 type mergesGroup struct {
-	State   string `json:"state"` // planned, next, released, none or unknown
-	Version string `json:"version"`
-	Count   int    `json:"count"`
+	State       string             `json:"state"` // planned, next, released, none or unknown
+	Version     string             `json:"version"`
+	Count       int                `json:"count"`
+	StageCounts []mergesStageCount `json:"stage_counts,omitempty"` // how many of the group's rows stand in each stage of the queue's list ("3 Approved · 20 On release branch · 2 On main")
 }
 
 type mergesGoal struct {
@@ -77,6 +83,8 @@ type mergesBatchRef struct {
 	Release    string `json:"release"` // the release the batch is planned for, "" when none
 	Result     string `json:"result"`  // pass, fail, testing or "" (not tested yet)
 	Note       string `json:"note"`
+	Branch     string `json:"branch"`    // the branch of the release it is planned for, "" when none was named
+	BranchBy   string `json:"branch_by"` // who named it
 }
 
 type mergesSentBack struct {
@@ -94,13 +102,38 @@ type mergesRow struct {
 	Reviewers    []board.MergeVerdict `json:"reviewers"`
 	ApprovedAt   string               `json:"approved_at"`
 	ApprovedHead string               `json:"approved_head"`
+	Checking     bool                 `json:"checking,omitempty"` // git is still reading this row in the background (#24937): shown as "Checking…", placed on the next refresh
 	Landed       mergesLanded         `json:"landed"`
 	Release      mergesRelease        `json:"release"`
 	RequestedBy  mergesRequester      `json:"requested_by"`
-	Place        *int                 `json:"place"`     // 1-based place in the queue; null for a task sent back
-	Batch        *mergesBatchRef      `json:"batch"`     // the batch it is in, with its tested head and run; null when in none
-	Base         string               `json:"base"`      // the commit it was submitted on, when the landing agent recorded it
-	SentBack     *mergesSentBack      `json:"sent_back"` // set when it was sent back out of the queue
+	Place        *int                 `json:"place"`                 // 1-based place in the queue; null for a task sent back
+	Batch        *mergesBatchRef      `json:"batch"`                 // the batch it is in, with its tested head and run; null when in none
+	Base         string               `json:"base"`                  // the commit it was submitted on, when the landing agent recorded it
+	SentBack     *mergesSentBack      `json:"sent_back"`             // set when it was sent back out of the queue
+	Stage        string               `json:"stage"`                 // the key of the furthest stage of the queue's list whose check says yes; "unknown" when git cannot say, "sent_back" when sent back
+	StageValue   string               `json:"stage_value,omitempty"` // what the stage reached holds: the tag of an in_tag stage
+	StageMarker  *board.MergeMarker   `json:"stage_marker,omitempty"`
+	StageError   string               `json:"stage_error,omitempty"` // why the stage is unknown
+	StageNote    string               `json:"stage_note,omitempty"`  // what the next stage waits on when that is not git: no release named, a release with no branch
+	StageMatch   *mergesMatch         `json:"stage_match,omitempty"` // how the change was found on the branch of the stage reached
+	Hold         *board.MergeHold     `json:"hold,omitempty"`        // a mover's hold on this item, with the reason
+	Waiting      *mergesWaiting       `json:"waiting_on,omitempty"`  // what the row waits on, in words
+	taskCommits  []string             // the commits the landing agent recorded for the task
+}
+
+// mergesMatch says which answer found a change on a branch, in the order they are tried: its approved commit is an ancestor, a commit of the branch has the same patch (a rebase or cherry-pick), the
+// task names the commit (the landing agent recorded it), or a commit carries the Coral-Task trailer (only when the queue turned that on). The last two are someone's word, so the row says whose.
+type mergesMatch struct {
+	Branch string `json:"branch"`
+	How    string `json:"how"` // ancestor, same_patch, task_commit or trailer
+	SHA    string `json:"sha,omitempty"`
+}
+
+// mergesStageCount is how many rows stand in one stage of the list; unknown and sent_back follow the list when a row is in them.
+type mergesStageCount struct {
+	Key   string `json:"key"`
+	Word  string `json:"word"`
+	Count int    `json:"count"`
 }
 
 // Merges answers GET /api/merges?queue=<id>: the queue's definition and its rows, from every team it covers. No queue exists until the Operator asks for one: then queue is null and queues empty. Without ?queue the
@@ -137,9 +170,12 @@ func (h *MergesHandler) Merges(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	ctx, cancel := context.WithTimeout(ctx0, h.wait)
-	defer cancel()
+	setup, cancelSetup := context.WithTimeout(ctx0, mergesSetupWait) // finding the repository and its newest release is a handful of git calls with a time of their own: the rows' budget is for the rows
+	defer cancelSetup()
+	ctx := setup
 	repo, root, ref := h.repo(ctx, q)
+	stages := q.EffectiveStages()
+	checks := h.urlChecks(ctx, q, stages, repo, root)
 	teams := h.teams(ctx, q, root)
 	var approved []board.ApprovedMerge
 	capped := false
@@ -156,16 +192,40 @@ func (h *MergesHandler) Merges(w http.ResponseWriter, r *http.Request) {
 	if len(approved) > MergesMaxRows {
 		approved, capped = approved[:MergesMaxRows], true
 	}
-	next := ""
+	next, since := "", ""
+	var sinceTime time.Time
 	if repo.Available {
 		if t, err := landedcommits.LatestRelease(ctx, root); err == nil {
 			next = landedcommits.NextVersion(t)
+			if tt, terr := landedcommits.ReleaseTime(ctx, root, t); terr == nil {
+				since, sinceTime = t, tt
+			}
 		}
 	}
 	entries, err := h.bs.MergeEntriesOf(ctx0, q.ID)
 	if err != nil {
 		errInternalServer(w, err.Error())
 		return
+	}
+	ctx, cancel := context.WithTimeout(ctx0, h.wait) // from here the rows are read, in the time one request gives them
+	defer cancel()
+	// Only what was approved after the newest release tag is shown (the Operator, #24759): older approvals are history, so no git search runs for them and a page of them cannot time out. A row the Operator
+	// or the landing agent has acted on (a batch, a place, a send-back) stays whatever its age.
+	hidden := 0
+	if !sinceTime.IsZero() {
+		touched := map[int64]bool{}
+		for _, e := range entries {
+			touched[e.TaskID] = true
+		}
+		kept := approved[:0:0]
+		for _, m := range approved {
+			if at, perr := time.Parse(time.RFC3339, m.ApprovedAt); perr == nil && at.Before(sinceTime) && !touched[m.TaskID] {
+				hidden++
+				continue
+			}
+			kept = append(kept, m)
+		}
+		approved = kept
 	}
 	batches, err := h.bs.MergeBatchesOf(ctx0, q.ID)
 	if err != nil {
@@ -185,7 +245,7 @@ func (h *MergesHandler) Merges(w http.ResponseWriter, r *http.Request) {
 	for _, m := range approved {
 		have[m.TaskID] = true
 		row := mergesRow{TaskID: m.TaskID, Title: m.Title, Board: m.Board, Author: m.Author, Reviewers: m.Reviewers, ApprovedAt: m.ApprovedAt, ApprovedHead: m.Head,
-			RequestedBy: requester(m.CreatedBy)}
+			RequestedBy: requester(m.CreatedBy), taskCommits: m.TaskCommits}
 		if row.Reviewers == nil {
 			row.Reviewers = []board.MergeVerdict{}
 		}
@@ -197,6 +257,7 @@ func (h *MergesHandler) Merges(w http.ResponseWriter, r *http.Request) {
 		}
 		h.classify(ctx, &row, repo, root, ref, next)
 		planRelease(&row)
+		h.placeStage(ctx, &row, stages, q, repo, root, ref, checks)
 		rows = append(rows, row)
 	}
 	// tasks sent back out of the queue are no longer approved; the record is what lists them, and only the teams the queue covers
@@ -223,8 +284,19 @@ func (h *MergesHandler) Merges(w http.ResponseWriter, r *http.Request) {
 				row.Goal = &mergesGoal{ID: t.GoalID, Title: t.GoalTitle}
 			}
 			applyEntry(&row, byTask[id], byNumber, "")
+			row.Stage = "sent_back"
 			rows = append(rows, row)
 		}
+	}
+	holds, herr := h.bs.MergeHolds(ctx0, q.ID)
+	recs, oerr := h.bs.MergeStageOKs(ctx0, q.ID)
+	if herr != nil || oerr != nil {
+		errInternalServer(w, "could not read the holds and OKs")
+		return
+	}
+	bases, okByKey := batchBases(rows), okIndex(recs)
+	for i := range rows {
+		placeWaiting(&rows[i], stages, holds, okByKey, bases, repo.Branch)
 	}
 	setPlaces(rows, byTask)
 	queued := make([]mergesRow, 0, len(rows))
@@ -240,8 +312,8 @@ func (h *MergesHandler) Merges(w http.ResponseWriter, r *http.Request) {
 	if len(batches) > MergesMaxBatches {
 		batches = batches[len(batches)-MergesMaxBatches:]
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"queue": mergesQueue{MergeQueue: *q, Repository: repo, CoveredTeams: teams, Batches: batches}, "queues": list,
-		"next_version": next, "releases": mergesGroups(queued), "rows": rows, "capped": capped})
+	writeJSON(w, http.StatusOK, map[string]any{"queue": mergesQueue{MergeQueue: *q, Repository: repo, CoveredTeams: teams, Batches: batches, Stages: stages, URLChecks: checks}, "queues": list, "stage_counts": stageCounts(stages, rows),
+		"next_version": next, "releases": mergesGroups(queued, stages), "stage_oks": h.withButtons(ctx0, okAsks(stages, recs, rows, bases)), "rows": rows, "capped": capped, "hidden_before": since, "hidden": hidden})
 }
 
 // MergesMaxSentBack and MergesMaxBatches bound what the record adds to one read.
@@ -270,7 +342,7 @@ func batchResult(state string) string {
 func applyEntry(row *mergesRow, e board.MergeEntry, byNumber map[int]board.MergeBatch, approvedAt string) {
 	row.Base = e.Base
 	if b, ok := byNumber[e.Batch]; ok && e.Batch > 0 {
-		row.Batch = &mergesBatchRef{Number: b.Number, State: b.State, TestedHead: b.TestedHead, Run: b.Run, Release: b.Release, Result: batchResult(b.State), Note: b.Note}
+		row.Batch = &mergesBatchRef{Number: b.Number, State: b.State, TestedHead: b.TestedHead, Run: b.Run, Release: b.Release, Branch: b.Branch, BranchBy: b.BranchBy, Result: batchResult(b.State), Note: b.Note}
 	}
 	if e.SentBack && (approvedAt == "" || e.SentBackAt >= approvedAt) {
 		row.SentBack = &mergesSentBack{Reason: e.Reason, By: e.SentBackBy, At: e.SentBackAt}
@@ -317,6 +389,8 @@ type mergesQueue struct {
 	Repository   mergesRepo         `json:"repository"`
 	CoveredTeams []string           `json:"covered_teams"`
 	Batches      []board.MergeBatch `json:"batches"`
+	Stages       []board.MergeStage `json:"stages"`     // the stage list the queue reads with: its own, or the default template
+	URLChecks    []*mergesURLCheck  `json:"url_checks"` // where each url stage's address stands (slice 13)
 }
 
 // teams are the teams whose approved tasks feed the queue: the ones it names, else every team with a live agent working in the queue's repository.
@@ -366,7 +440,7 @@ func (h *MergesHandler) repo(ctx context.Context, q *board.MergeQueue) (repo mer
 		return
 	}
 	repo.Branch, repo.Available = branch, true
-	ref = landedcommits.BranchRef(ctx, root, branch)
+	ref = h.git.BranchRef(ctx, root, branch)
 	return
 }
 
@@ -379,7 +453,9 @@ func (h *MergesHandler) classify(ctx context.Context, row *mergesRow, repo merge
 	}
 	state, as, err := h.git.LandedAs(ctx, root, ref, row.ApprovedHead)
 	row.Landed = mergesLanded{State: state, AsSHA: as}
-	if err != nil {
+	if errors.Is(err, landedcommits.ErrChecking) { // out of time for this row: a background pass reads it, the next refresh shows it (#24937)
+		row.Checking, row.Landed.Error = true, landedcommits.CheckingText
+	} else if err != nil {
 		row.Landed.Error = err.Error()
 	}
 	switch state {
@@ -398,6 +474,7 @@ func (h *MergesHandler) classify(ctx context.Context, row *mergesRow, repo merge
 		switch {
 		case rerr != nil:
 			row.Release = mergesRelease{State: "unknown"}
+			row.Checking = row.Checking || errors.Is(rerr, landedcommits.ErrChecking)
 		case tag != "":
 			row.Release = mergesRelease{State: "released", Version: tag}
 		default:
@@ -406,6 +483,157 @@ func (h *MergesHandler) classify(ctx context.Context, row *mergesRow, repo merge
 	default:
 		row.Release = mergesRelease{State: "unknown"}
 	}
+}
+
+// placeStage sets the row's stage: the last stage of the list whose check says yes. The default template's checks are the ones classify already read, so a queue with no list asks git nothing new. A check git cannot
+// answer makes the row unknown, never a stage (the Merges rule); the first stage, approved, is always reached.
+func (h *MergesHandler) placeStage(ctx context.Context, row *mergesRow, stages []board.MergeStage, q *board.MergeQueue, repo mergesRepo, root, ref string, checks []*mergesURLCheck) {
+	row.Stage = stages[0].Key
+	if !repo.Available {
+		row.Stage, row.StageError = "unknown", repo.Reason
+		return
+	}
+	prev := stages[0].Key
+	for _, st := range stages[1:] {
+		reached, value, why := "no", "", ""
+		switch {
+		case st.Reached == nil:
+		case st.Reached.URL != "": // the service says what it runs (slice 13); a change that has not reached the stage before cannot be there, so only such a row asks
+			if row.Stage == prev {
+				var c *mergesURLCheck
+				for _, x := range checks {
+					if x.Stage == st.Key {
+						c = x
+					}
+				}
+				reached, value, why = h.urlReached(ctx, c, root, row)
+			}
+		case st.Reached.Marker != "":
+			if mk, exists := q.Definition.Markers[st.Reached.Marker]; exists {
+				reached, why = markerReached(ctx, root, row.ApprovedHead, mk.Commit)
+				if reached == "yes" {
+					row.StageMarker = &mk
+					value = mk.Ref
+				}
+			}
+		case st.Reached.InTag == "": // on_branch
+			branch, own := st.Reached.OnBranch, true
+			if st.Reached.OnRelease { // the branch named for the item's release on its batch, never worked out
+				own = false
+				switch {
+				case row.Batch == nil || row.Batch.Release == "":
+					row.StageNote = "no release is named for it: put it in a batch with merges batch edit --release"
+					continue
+				case row.Batch.Branch == "":
+					row.StageNote = "release " + row.Batch.Release + " has no branch: name it with merges batch edit --branch"
+					continue
+				}
+				branch = row.Batch.Branch
+				if !landedcommits.BranchExists(ctx, root, branch) {
+					row.StageNote = "branch " + branch + " does not exist yet"
+					continue
+				}
+			}
+			var known *mergesLanded
+			if own && (branch == "" || branch == q.Branch || branch == repo.Branch) {
+				known = &row.Landed
+				if branch == "" {
+					branch = repo.Branch
+				}
+			}
+			state, m, werr := h.matchOnBranch(ctx, row, q, root, branch, known)
+			reached, why = state, werr
+			if state == landedcommits.Yes {
+				row.StageMatch = m
+			}
+		case st.Reached.InTag == "v*":
+			switch row.Release.State {
+			case "released":
+				reached, value = landedcommits.Yes, row.Release.Version
+			case "unknown":
+				reached, why = landedcommits.Unknown, row.Landed.Error
+				if row.Checking {
+					why = landedcommits.CheckingText
+				}
+			}
+		default:
+			tag, err := h.git.TagOf(ctx, root, row.ApprovedHead, st.Reached.InTag)
+			switch {
+			case errors.Is(err, landedcommits.ErrChecking):
+				row.Checking = true
+				reached, why = landedcommits.Unknown, landedcommits.CheckingText
+			case err != nil:
+				reached, why = landedcommits.Unknown, err.Error()
+			case tag != "":
+				reached, value = landedcommits.Yes, tag
+			}
+		}
+		switch reached {
+		case landedcommits.Yes:
+			row.Stage, row.StageValue = st.Key, value
+			if st.Reached.Marker == "" {
+				row.StageMarker = nil
+			}
+		case landedcommits.Unknown:
+			row.Stage, row.StageValue, row.StageError = "unknown", "", why
+			return
+		}
+		prev = st.Key
+	}
+}
+
+// matchOnBranch finds the change on branch: its approved commit an ancestor, then a commit with the same patch, then the commit the task names, then (when the queue allows it) a Coral-Task trailer. known is
+// the answer classify already read for the queue's own branch, which is the first two steps.
+func (h *MergesHandler) matchOnBranch(ctx context.Context, row *mergesRow, q *board.MergeQueue, root, branch string, known *mergesLanded) (state string, m *mergesMatch, why string) {
+	ref := h.git.BranchRef(ctx, root, branch)
+	var first mergesLanded
+	if known != nil {
+		first = *known
+	} else {
+		st, as, err := h.git.LandedAs(ctx, root, ref, row.ApprovedHead)
+		first = mergesLanded{State: st, AsSHA: as}
+		if errors.Is(err, landedcommits.ErrChecking) {
+			row.Checking, first.Error = true, landedcommits.CheckingText
+		} else if err != nil {
+			first.Error = err.Error()
+		}
+	}
+	if first.State == landedcommits.Yes {
+		how := "ancestor"
+		if first.AsSHA != "" && first.AsSHA != row.ApprovedHead {
+			how = "same_patch"
+		}
+		return landedcommits.Yes, &mergesMatch{Branch: branch, How: how, SHA: first.AsSHA}, ""
+	}
+	for _, c := range row.taskCommits {
+		if st, _, _ := h.git.LandedAs(ctx, root, ref, c); st == landedcommits.Yes {
+			return landedcommits.Yes, &mergesMatch{Branch: branch, How: "task_commit", SHA: c}, ""
+		}
+	}
+	if q.Definition.MatchTrailer {
+		if sha, err := h.git.TrailerCommit(ctx, root, ref, row.Board+"#"+strconv.FormatInt(row.TaskID, 10)); err == nil && sha != "" {
+			return landedcommits.Yes, &mergesMatch{Branch: branch, How: "trailer", SHA: sha}, ""
+		}
+	}
+	return first.State, nil, first.Error
+}
+
+// stageCounts counts the rows per stage of the list, in its order, then unknown and sent_back when any row is there.
+func stageCounts(stages []board.MergeStage, rows []mergesRow) []mergesStageCount {
+	n := map[string]int{}
+	for _, r := range rows {
+		n[r.Stage]++
+	}
+	out := make([]mergesStageCount, 0, len(stages)+2)
+	for _, st := range stages {
+		out = append(out, mergesStageCount{Key: st.Key, Word: st.Word, Count: n[st.Key]})
+	}
+	for _, extra := range []struct{ key, word string }{{"unknown", "Unknown"}, {"sent_back", "Sent back"}} {
+		if n[extra.key] > 0 {
+			out = append(out, mergesStageCount{Key: extra.key, Word: extra.word, Count: n[extra.key]})
+		}
+	}
+	return out
 }
 
 // planRelease puts a row of a batch with a planned release under that release while git has no tag for it: a change waiting, or on the branch and not yet tagged. A tag that holds the change wins, the
@@ -420,7 +648,7 @@ func planRelease(row *mergesRow) {
 }
 
 // mergesGroups counts the rows by release group, in display order: planned (newest first), next, released newest first, none, unknown.
-func mergesGroups(rows []mergesRow) []mergesGroup {
+func mergesGroups(rows []mergesRow, stages []board.MergeStage) []mergesGroup {
 	count := map[string]*mergesGroup{}
 	var keys []string
 	for _, r := range rows {
@@ -437,6 +665,17 @@ func mergesGroups(rows []mergesRow) []mergesGroup {
 	out := make([]mergesGroup, 0, len(keys))
 	for _, k := range keys {
 		out = append(out, *count[k])
+	}
+	if stages != nil {
+		for i := range out {
+			var in []mergesRow
+			for _, r := range rows {
+				if r.Release.State == out[i].State && r.Release.Version == out[i].Version {
+					in = append(in, r)
+				}
+			}
+			out[i].StageCounts = stageCounts(stages, in)
+		}
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		if rank[out[i].State] != rank[out[j].State] {

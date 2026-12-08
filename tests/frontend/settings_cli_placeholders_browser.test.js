@@ -15,7 +15,8 @@ const { coralReady } = require('./helpers/wait');
         await waitFor(`!!document.getElementById('settings-cli-path-agy')`, 'the CLI path fields', 15000);
         const got = await ev(`Object.fromEntries(['claude', 'codex', 'agy', 'pi'].map(t => [t, document.getElementById('settings-cli-path-' + t).placeholder]))`);
         const win = await ev(`/^win/i.test(navigator.userAgentData?.platform || navigator.platform || '')`); // the example is a Windows path on Windows (#10787): the platform the page reports decides which one is expected
-        const eg = t => win ? `C:\\Program Files\\${t}\\${t}.exe` : `/usr/local/bin/${t}`;
+        const WIN = { claude: 'C:\\Users\\you\\.local\\bin\\claude.exe', codex: 'C:\\Users\\you\\AppData\\Roaming\\npm\\codex.cmd', agy: 'C:\\Users\\you\\AppData\\Local\\agy\\bin\\agy.exe', pi: 'C:\\Users\\you\\AppData\\Roaming\\npm\\pi.cmd' }; // tasks #24694/#24704: each provider's usual Windows install
+        const eg = t => win ? WIN[t] : `/usr/local/bin/${t}`;
         assert.deepEqual(got, { claude: `Full path, e.g. ${eg('claude')}`, codex: `Full path, e.g. ${eg('codex')}`, agy: `Full path, e.g. ${eg('agy')} (Antigravity)`, pi: `Full path, e.g. ${eg('pi')} (the Pi coding agent)` }, 'each field names its program: ' + JSON.stringify(got));
         console.log('PASS the CLI path placeholders name their program');
     } finally { await client.close(); }

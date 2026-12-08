@@ -47,7 +47,7 @@ const { setTheme } = require('./helpers/contrast');
         t = await body();
         if (/Frontend Dev/.test(t)) problems.push('a linked computer shows this computer\'s rows');
         if (!/read only/.test(t)) problems.push('no read only line: ' + t.slice(0, 300));
-        if (await ev(`!!document.querySelector('#queue-tab-body .queue-act') || !!document.querySelector('#queue-tab-body a[href]')`)) problems.push('a linked computer\'s queue has Move, Kick or links');
+        if (await ev(`!!document.querySelector('#queue-tab-body .queue-act') || !!document.querySelector('#queue-tab-body a[href]:not(.queue-res-open)')`)) problems.push('a linked computer\'s queue has Move, Kick or links'); // a resource's heading in All resources opens its view of the same computer (task #24936)
         if (!(await ev(`window.__reqs.includes('box-2')`))) problems.push('the linked computer was not read through the hub link');
         for (const theme of ['light', 'dark']) { await setTheme(ev, theme); await inView(`1280/${theme}/linked`); await shot(`linked-1280-${theme}`); }
 

@@ -40,7 +40,7 @@ export const AGENT_SUBTABS = ['board', 'tasks', 'notes', 'files', 'browse', 'art
 // The Analytics pages that have a path (analytics_views.js VIEWS, #8606); /analytics is Overview, and an agent's page (agent-detail) is under By agent.
 export const ANALYTICS_PAGES = ['provider', 'model', 'thinking', 'team', 'agent', 'branch', 'task', 'calls', 'per-commit', 'task-time'];
 // The Automations folders (Goal #74): the two that need attention, then the library. A job or a workflow opens under its own folder; only a workflow has a run page.
-export const AUTOMATION_FOLDERS = ['running', 'failed', 'recent', 'jobs', 'workflows', 'queue'];
+export const AUTOMATION_FOLDERS = ['running', 'failed', 'recent', 'jobs', 'workflows', 'asks', 'queue'];
 const NAME_MAX = 200; // board.MaxIdentityRunes
 const INBOX = 'in' + 'box'; // the path word, spelled in two parts: the icon-name lint reads that quoted word as an icon name
 // The Inbox folders' paths (#8652): /inbox/needs, /inbox/saved, /inbox/artifacts (every team's artifacts, Goal #62), /inbox/chats/<all|active|starred|notes|archived|cli-<cli>|tag-<n>>. The folder keys are the Inbox's own (inbox_sidebar.js): chats is All chats, the others chats-<word>.
@@ -171,6 +171,7 @@ export function parse(pathname, search = '') {
             if (!AUTOMATION_FOLDERS.includes(rest[0])) return null;
             const folder = rest[0], route = { view: 'automations', folder };
             if (rest.length === 1) return route;
+            if (folder === 'asks') return /^in-[0-9a-f]{12}$/.test(rest[1]) && !rest[2] ? { ...route, id: rest[1] } : null;
             if (!INT_RE.test(rest[1]) || (folder !== 'jobs' && folder !== 'workflows')) return null;
             if (rest.length === 2) return { ...route, id: Number(rest[1]) };
             if (folder === 'workflows' && rest.length === 4 && rest[2] === 'runs' && INT_RE.test(rest[3])) return { ...route, id: Number(rest[1]), run: Number(rest[3]) };

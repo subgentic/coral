@@ -78,7 +78,8 @@ type Server struct {
 	cfg             *config.Config
 	db              *store.DB
 	boardStore      *board.Store
-	resourceQueue   *resourcequeue.Queue // the resource lines (registerResources); nil when the queue is off
+	resourceQueue   *resourcequeue.Queue       // the resource lines (registerResources); nil when the queue is off
+	spendQueues     *routes.SpendQueuesHandler // the spend queues (task #24844)
 	backend         ptymanager.TerminalBackend
 	terminal        ptymanager.SessionTerminal
 	keyStore        *auth.KeyStore
@@ -536,6 +537,15 @@ func (s *Server) RunCommentHolds(ctx context.Context) {
 		return
 	}
 	s.sessHandler.RunCommentHolds(ctx)
+}
+
+// RunIntakeCloseout closes out the asks POST /api/intake started once their goal closes: the summary to Needs you, the signed callback, the team's sleep (#24682). It blocks until ctx is done.
+func (s *Server) RunIntakeCloseout(ctx context.Context) {
+	if s.sessHandler == nil || s.boardStore == nil {
+		<-ctx.Done()
+		return
+	}
+	routes.NewIntakeCloseout(s.sessHandler, s.boardStore).Run(ctx)
 }
 
 // AutoWakeAfterRestart wakes the agents that were running when this pty Coral last stopped

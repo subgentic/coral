@@ -49,53 +49,69 @@ type ResourcesHandler struct {
 }
 
 type entryView struct {
-	ID        int64  `json:"id"`
-	Agent     string `json:"agent"`
-	Task      int    `json:"task,omitempty"`
-	Project   string `json:"project,omitempty"` // the task's board (#13704)
-	GoalID    int64  `json:"goal_id,omitempty"` // the task's goal, read from the board with the list (#13704)
-	GoalTitle string `json:"goal_title,omitempty"`
-	Priority  int    `json:"priority"`
-	Note      string `json:"note,omitempty"`
-	Enqueued  string `json:"enqueued_at"`
-	Granted   string `json:"granted_at,omitempty"`
-	Lease     string `json:"lease_until,omitempty"`
-	Pinned    bool   `json:"pinned,omitempty"`
-	Place     int    `json:"place,omitempty"`
-	Stuck     string `json:"stuck,omitempty"`     // "prompt" or "idle" once the holder has been told of (#13705)
-	StuckMin  int    `json:"stuck_min,omitempty"` // how long, in minutes
-	IdleMin   *int   `json:"idle_min,omitempty"`  // #14079: minutes with nothing running under the claim (0 is shown too); absent: working, or not a claim Coral can look at
-	Member    string `json:"member,omitempty"`    // a pool's hold: the member it was granted (#13719)
-	Machine   string `json:"machine,omitempty"`   // and that member's machine, for people to read
-	Where     string `json:"where,omitempty"`     // here or remote, of the resource that was granted (the member's for a pool): what heavy run decides by (#14354)
-	Stage     string `json:"stage,omitempty"`     // #23727: a run sent to another machine that has not started its command yet: how far it got
-	StageMin  *int   `json:"stage_min,omitempty"` // and for how many minutes
-	Skipped   string `json:"skipped,omitempty"`   // task #24441: why this waiter cannot be granted a slot now (away, or nothing it needs is free to it)
+	ID        int64                        `json:"id"`
+	Agent     string                       `json:"agent"`
+	Task      int                          `json:"task,omitempty"`
+	Project   string                       `json:"project,omitempty"` // the task's board (#13704)
+	GoalID    int64                        `json:"goal_id,omitempty"` // the task's goal, read from the board with the list (#13704)
+	GoalTitle string                       `json:"goal_title,omitempty"`
+	Priority  int                          `json:"priority"`
+	Note      string                       `json:"note,omitempty"`
+	Enqueued  string                       `json:"enqueued_at"`
+	Granted   string                       `json:"granted_at,omitempty"`
+	Lease     string                       `json:"lease_until,omitempty"`
+	Pinned    bool                         `json:"pinned,omitempty"`
+	Place     int                          `json:"place,omitempty"`
+	Stuck     string                       `json:"stuck,omitempty"`     // "prompt" or "idle" once the holder has been told of (#13705)
+	StuckMin  int                          `json:"stuck_min,omitempty"` // how long, in minutes
+	IdleMin   *int                         `json:"idle_min,omitempty"`  // #14079: minutes with nothing running under the claim (0 is shown too); absent: working, or not a claim Coral can look at
+	Member    string                       `json:"member,omitempty"`    // a pool's hold: the member it was granted (#13719)
+	Machine   string                       `json:"machine,omitempty"`   // and that member's machine, for people to read
+	Where     string                       `json:"where,omitempty"`     // here or remote, of the resource that was granted (the member's for a pool): what heavy run decides by (#14354)
+	Stage     string                       `json:"stage,omitempty"`     // #23727: a run sent to another machine that has not started its command yet: how far it got
+	StageMin  *int                         `json:"stage_min,omitempty"` // and for how many minutes
+	Skipped   string                       `json:"skipped,omitempty"`   // task #24441: why this waiter cannot be granted a slot now (away, or nothing it needs is free to it)
+	Slot      int                          `json:"slot,omitempty"`      // task #24837: which slot of the box the hold is, the one its handouts are cut for
+	Handouts  []resourcequeue.HandoutValue `json:"handouts,omitempty"`  // and what it was handed: a port range, a folder, a name
+}
+
+type dirtyView struct {
+	Slot   int    `json:"slot"`
+	Failed bool   `json:"failed,omitempty"`
+	Why    string `json:"why,omitempty"`
 }
 
 type resourceView struct {
-	Prelude    string   `json:"prelude,omitempty"`     // #24199: the box's setup line, the Operator's text; shown to the Operator at this computer only (#24213)
-	HasPrelude bool     `json:"has_prelude,omitempty"` // what everyone else sees: that the box has one
-	Name       string   `json:"name"`
-	Slots      int      `json:"slots"`
-	Machine    string   `json:"machine,omitempty"`
-	Where      string   `json:"where,omitempty"` // here or remote; empty says nothing (#14354)
-	MaxLease   int      `json:"max_lease_seconds"`
-	Members    []string `json:"members,omitempty"` // a pool: its members, in the order they are tried
-	Allowed    []string `json:"allowed,omitempty"`
-	Match      []string `json:"match,omitempty"`
+	Prelude    string `json:"prelude,omitempty"`     // #24199: the box's setup line, the Operator's text; shown to the Operator at this computer only (#24213)
+	HasPrelude bool   `json:"has_prelude,omitempty"` // what everyone else sees: that the box has one
+	// Cleanup (task #24838) is the line that runs when a slot goes back, and CleanupProposed an Orchestrator's text waiting for the Operator: shell text, so like the prelude only the Operator at this computer reads
+	// it; the others see that there is one. Dirty are the slots closed because their cleanup is running or failed.
+	Cleanup         string      `json:"cleanup,omitempty"`
+	CleanupProposed string      `json:"cleanup_proposed,omitempty"`
+	HasCleanup      bool        `json:"has_cleanup,omitempty"`
+	HasProposal     bool        `json:"has_cleanup_proposal,omitempty"`
+	Dirty           []dirtyView `json:"dirty,omitempty"`
+	Name            string      `json:"name"`
+	Slots           int         `json:"slots"`
+	Machine         string      `json:"machine,omitempty"`
+	Where           string      `json:"where,omitempty"` // here or remote; empty says nothing (#14354)
+	MaxLease        int         `json:"max_lease_seconds"`
+	Members         []string    `json:"members,omitempty"` // a pool: its members, in the order they are tried
+	Allowed         []string    `json:"allowed,omitempty"`
+	Match           []string    `json:"match,omitempty"`
 	// Description is the resource's own how-to (#17560); Stats the machine as it is now (a minute old at most). Plain text: the page and the CLI escape it.
-	Description string            `json:"description,omitempty"`
-	Facts       map[string]string `json:"facts,omitempty"` // #17586: what the box can run (os, go, cores ...), its weight when work is spread, and what a pool's commands need of a member
-	Weight      int               `json:"weight,omitempty"`
-	Needs       []string          `json:"needs,omitempty"`
-	Stats       *resources.Stats  `json:"stats,omitempty"`
-	Holders     []entryView       `json:"holders"`
-	Queue       []entryView       `json:"queue"`
+	Description string                  `json:"description,omitempty"`
+	Facts       map[string]string       `json:"facts,omitempty"` // #17586: what the box can run (os, go, cores ...), its weight when work is spread, and what a pool's commands need of a member
+	Weight      int                     `json:"weight,omitempty"`
+	Needs       []string                `json:"needs,omitempty"`
+	Handouts    []resourcequeue.Handout `json:"handouts,omitempty"` // task #24837: what each slot hands its holder
+	Stats       *resources.Stats        `json:"stats,omitempty"`
+	Holders     []entryView             `json:"holders"`
+	Queue       []entryView             `json:"queue"`
 }
 
 func viewEntry(e resourcequeue.Entry, place int) entryView {
-	v := entryView{ID: e.ID, Agent: e.Agent, Task: e.Task, Project: e.Project, Priority: e.Priority, Note: e.Note, Enqueued: e.Enqueued.UTC().Format(time.RFC3339), Member: e.Member, Pinned: e.Pin > 0, Place: place, Skipped: e.Skipped}
+	v := entryView{ID: e.ID, Agent: e.Agent, Task: e.Task, Project: e.Project, Priority: e.Priority, Note: e.Note, Enqueued: e.Enqueued.UTC().Format(time.RFC3339), Member: e.Member, Pinned: e.Pin > 0, Place: place, Skipped: e.Skipped, Slot: e.Slot, Handouts: e.Handouts}
 	if !e.Granted.IsZero() {
 		v.Granted = e.Granted.UTC().Format(time.RFC3339)
 		v.Lease = e.Lease.UTC().Format(time.RFC3339)
@@ -112,7 +128,11 @@ func viewStatus(st resourcequeue.Status) resourceView {
 	if lease <= 0 {
 		lease = resourcequeue.DefaultLease
 	}
-	v := resourceView{Prelude: st.Resource.Prelude, Name: st.Resource.Key, Slots: st.Resource.Slots, Machine: st.Resource.Machine, Where: st.Resource.Where, MaxLease: int(lease / time.Second), Members: st.Resource.Members, Allowed: st.Resource.Allowed, Match: st.Resource.Match, Description: st.Resource.Description, Facts: st.Resource.Facts, Weight: st.Resource.Weight, Needs: st.Resource.Needs, Holders: []entryView{}, Queue: []entryView{}}
+	var dirty []dirtyView
+	for _, d := range st.Resource.Dirty {
+		dirty = append(dirty, dirtyView{Slot: d.Slot, Failed: d.Failed, Why: d.Why})
+	}
+	v := resourceView{Cleanup: st.Resource.Cleanup, CleanupProposed: st.Resource.CleanupProposed, Dirty: dirty, Prelude: st.Resource.Prelude, Name: st.Resource.Key, Slots: st.Resource.Slots, Machine: st.Resource.Machine, Where: st.Resource.Where, MaxLease: int(lease / time.Second), Members: st.Resource.Members, Allowed: st.Resource.Allowed, Match: st.Resource.Match, Description: st.Resource.Description, Facts: st.Resource.Facts, Weight: st.Resource.Weight, Needs: st.Resource.Needs, Handouts: st.Resource.Handouts, Holders: []entryView{}, Queue: []entryView{}}
 	for _, e := range st.Holders {
 		v.Holders = append(v.Holders, viewEntry(e, 0))
 	}
@@ -136,7 +156,7 @@ func (h *ResourcesHandler) fail(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusConflict, "not_holder", err.Error())
 	case errors.Is(err, resourcequeue.ErrInPool):
 		writeError(w, http.StatusConflict, "in_pool", err.Error())
-	case errors.Is(err, resourcequeue.ErrBadResource), errors.Is(err, resourcequeue.ErrBadMatch), errors.Is(err, resourcequeue.ErrBadFacts), errors.Is(err, resourcequeue.ErrBadPrelude), errors.Is(err, resourcequeue.ErrBadNeeds), errors.Is(err, resourcequeue.ErrBadWeight):
+	case errors.Is(err, resourcequeue.ErrBadResource), errors.Is(err, resourcequeue.ErrBadMatch), errors.Is(err, resourcequeue.ErrBadHandout), errors.Is(err, resourcequeue.ErrBadCleanup), errors.Is(err, resourcequeue.ErrNoProposal), errors.Is(err, resourcequeue.ErrBadFacts), errors.Is(err, resourcequeue.ErrBadPrelude), errors.Is(err, resourcequeue.ErrBadNeeds), errors.Is(err, resourcequeue.ErrBadWeight):
 		errBadRequest(w, err.Error())
 	case errors.Is(err, resourcequeue.ErrNoCapable):
 		writeError(w, http.StatusConflict, "no_capable_member", err.Error())
@@ -481,11 +501,13 @@ func (h *ResourcesHandler) Define(w http.ResponseWriter, r *http.Request) {
 		Match     []string `json:"match"`
 		Members   []string `json:"members"` // a pool (#13719)
 		// Description is the how-to (#17560): required for a resource that is new, and kept when a redefine leaves it out.
-		Description string            `json:"description"`
-		Facts       map[string]string `json:"facts"`   // #17586
-		Weight      int               `json:"weight"`  // its share when work is spread (0: 1)
-		Needs       []string          `json:"needs"`   // a pool: what a command it claims needs of the member that runs it
-		Prelude     string            `json:"prelude"` // #24199: the box's setup line; "none" clears it
+		Description string                  `json:"description"`
+		Facts       map[string]string       `json:"facts"`    // #17586
+		Weight      int                     `json:"weight"`   // its share when work is spread (0: 1)
+		Needs       []string                `json:"needs"`    // a pool: what a command it claims needs of the member that runs it
+		Prelude     string                  `json:"prelude"`  // #24199: the box's setup line; "none" clears it
+		Handouts    []resourcequeue.Handout `json:"handouts"` // task #24837: left out keeps the old ones
+		Cleanup     string                  `json:"cleanup"`  // task #24838: the Operator's line runs when a slot goes back; an Orchestrator's is a proposal; "none" clears it
 	}
 	if err := decodeJSONMax(w, r, &body, 8192); err != nil {
 		errBadRequest(w, "invalid JSON")
@@ -523,14 +545,24 @@ func (h *ResourcesHandler) Define(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusForbidden, "prelude_operator_only", "a box's prelude is shell text its runs start with: only the Operator, at this computer, can set or change it")
 		return
 	}
+	cleanup, propose := body.Cleanup, ""
+	if cleanup != "" && cleanup != old.Resource.Cleanup && !operatorHere() { // an Orchestrator's cleanup is only a proposal: nothing runs until the Operator approves exactly this text (Needs you)
+		cleanup, propose = "", body.Cleanup
+	}
 	desc := cleanDescription(body.Description)
 	if _, missing := h.M.Queue().Status(name); missing != nil && desc == "" {
 		errBadRequest(w, "description: a new resource needs one: what it runs, how to reach it (such as ssh epoch) and its rules, in a few lines of plain text (--description)")
 		return
 	}
-	if err := h.M.Queue().Define(resourcequeue.Resource{Prelude: body.Prelude, Description: desc, Key: name, Slots: body.Slots, Members: cleanMembers(body.Members), Machine: cleanText(body.Machine, 128), Where: body.Where, MaxLease: time.Duration(body.MaxLeaseS) * time.Second, Allowed: allowed, Match: body.Match, Facts: body.Facts, Weight: body.Weight, Needs: body.Needs}); err != nil {
+	if err := h.M.Queue().Define(resourcequeue.Resource{Cleanup: cleanup, Prelude: body.Prelude, Description: desc, Key: name, Slots: body.Slots, Members: cleanMembers(body.Members), Machine: cleanText(body.Machine, 128), Where: body.Where, MaxLease: time.Duration(body.MaxLeaseS) * time.Second, Allowed: allowed, Match: body.Match, Facts: body.Facts, Weight: body.Weight, Needs: body.Needs, Handouts: body.Handouts}); err != nil {
 		h.fail(w, err)
 		return
+	}
+	if propose != "" {
+		if err := h.M.Queue().ProposeCleanup(name, propose); err != nil {
+			h.fail(w, err)
+			return
+		}
 	}
 	st, _ := h.M.Queue().Status(name)
 	one := []resourceView{viewStatus(st)}
@@ -584,6 +616,12 @@ func hidePrelude(r *http.Request, views []resourceView) {
 	for i := range views {
 		if views[i].Prelude != "" {
 			views[i].HasPrelude, views[i].Prelude = true, ""
+		}
+		if views[i].Cleanup != "" {
+			views[i].HasCleanup, views[i].Cleanup = true, ""
+		}
+		if views[i].CleanupProposed != "" {
+			views[i].HasProposal, views[i].CleanupProposed = true, ""
 		}
 	}
 }
@@ -749,4 +787,48 @@ func finishedRunText(resource string, exit *int) string {
 		how = fmt.Sprintf("ended (exit %d)", *exit)
 	}
 	return "[Coral] Your run on " + board.TypedLabel(resource) + " " + how + ". Read its output."
+}
+
+// ApproveCleanup answers POST /api/resources/{name}/cleanup/approve {"text"}: the Operator's yes to an Orchestrator's proposed cleanup line, for exactly that text (a changed proposal is pending again). The
+// Operator at this computer only; never an agent, never a request through the Hub.
+func (h *ResourcesHandler) ApproveCleanup(w http.ResponseWriter, r *http.Request) {
+	if !operatorAtThisComputer(r) {
+		writeError(w, http.StatusForbidden, "cleanup_operator_only", "a cleanup is shell text that Coral runs: only the Operator, at this computer, can approve it")
+		return
+	}
+	var body struct {
+		Text string `json:"text"`
+	}
+	if err := decodeJSONMax(w, r, &body, 4096); err != nil {
+		errBadRequest(w, "invalid JSON")
+		return
+	}
+	if err := h.M.Queue().ApproveCleanup(chi.URLParam(r, "name"), body.Text); err != nil {
+		h.fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// DenyCleanup answers POST /api/resources/{name}/cleanup/deny: the Operator drops the waiting proposal.
+func (h *ResourcesHandler) DenyCleanup(w http.ResponseWriter, r *http.Request) {
+	if !operatorAtThisComputer(r) {
+		writeError(w, http.StatusForbidden, "cleanup_operator_only", "only the Operator, at this computer, can decide a cleanup proposal")
+		return
+	}
+	if err := h.M.Queue().DenyCleanup(chi.URLParam(r, "name")); err != nil {
+		h.fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// Clean answers POST /api/resources/{name}/clean: run the cleanup of the slots still closed again (after a failure). It runs only the line the Operator approved, so anyone who may see the queue may ask.
+func (h *ResourcesHandler) Clean(w http.ResponseWriter, r *http.Request) {
+	name := chi.URLParam(r, "name")
+	if _, err := h.M.Queue().Status(name); err != nil {
+		h.fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]int{"started": h.M.Clean(name)})
 }

@@ -43,7 +43,7 @@ func goalError(w http.ResponseWriter, err error) bool {
 	switch ge.Code {
 	case board.ErrGoalNotFound.Code, board.ErrGoalTaskNotFound.Code:
 		status = http.StatusNotFound
-	case board.ErrGoalClosed.Code, board.ErrGoalAlreadyClosed.Code, board.ErrGoalNotClosed.Code, board.ErrGoalWorkUnderWay.Code, board.ErrGoalTaskUnderWay.Code, "goal_limit":
+	case board.ErrGoalClosed.Code, board.ErrGoalAlreadyClosed.Code, board.ErrGoalNotClosed.Code, board.ErrGoalWorkUnderWay.Code, board.ErrGoalTaskUnderWay.Code, "goal_limit", "rule_required":
 		status = http.StatusConflict
 	}
 	writeError(w, status, ge.Code, ge.Message)

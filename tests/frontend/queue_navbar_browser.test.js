@@ -1,5 +1,6 @@
-// #18719 (the Operator, 2026-11-16: "It should have a navbar, with search and expand similar to all of our other panels"): the Queue tab has the app's left sidebar like Skills and Automations: the
-// navbar with Resources and Spread across computers, a search that filters the entries, the Hide/Show toggle, and a line that says why when nothing is queued. 1440, 1280 and 390 (the views are a strip on the page).
+// #18719 (the Operator, 2026-11-16: "It should have a navbar, with search and expand similar to all of our other panels"): the Queues tab has the app's left sidebar like Skills and Automations: the
+// navbar with its Resources section (each resource, what it is under its name) and its Deploys section (task #24835), a search that filters the entries, the Hide/Show toggle, and a line that says why when
+// nothing is queued. 1440, 1280 and 390 (the queues are a strip of chips on the page).
 // Screenshots with CORAL_SCREENSHOT_DIR.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
@@ -21,15 +22,15 @@ const { coralReady } = require('./helpers/wait');
             window.fetch = (u, o = {}) => { const url = new URL(String(u), location.origin); if (url.pathname === '/api/resources' && (!o.method || o.method === 'GET')) return Promise.resolve(new Response(JSON.stringify(window.__q), { status: 200, headers: { 'Content-Type': 'application/json' } })); return R(u, o); };
             return true; })()`);
         await ev(`window.switchNavTab('queue'); true`);
-        await waitFor(`document.querySelectorAll('#queue-tab-body tr[data-key]').length >= 2`, 'the queue', 10000);
+        await waitFor(`document.querySelectorAll('#queue-tab-body tr[data-key]').length >= 2 && document.querySelectorAll('#queue-nav-list .view-list-title').length === 2`, 'the queue and both sections', 10000);
         const side = () => ev(`(() => { const p = document.querySelector('.sidebar-pane[data-pane="queue"]'), s = document.getElementById('queue-search'), l = document.querySelector('.layout'), items = [...document.querySelectorAll('#queue-nav-list button')];
-            return { pane: !!p && !p.hidden && p.getBoundingClientRect().width > 0, search: !!s && s.getBoundingClientRect().width > 0, hidden: l.classList.contains('sidebar-hidden'), items: items.map(b => b.textContent.replace(/\\s+/g, ' ').trim()), current: items.filter(b => b.getAttribute('aria-current')).length, hide: !!document.querySelector('.sidebar-pane[data-pane="queue"] .sidebar-hide-btn') }; })()`);
+            return { pane: !!p && !p.hidden && p.getBoundingClientRect().width > 0, search: !!s && s.getBoundingClientRect().width > 0, hidden: l.classList.contains('sidebar-hidden'), items: items.map(b => [...b.querySelectorAll('.view-list-name, .view-list-sub, .view-list-count')].map(e => e.textContent).join('|')), sections: [...document.querySelectorAll('#queue-nav-list .view-list-title')].map(h => h.textContent), current: items.filter(b => b.getAttribute('aria-current')).length, hide: !!document.querySelector('.sidebar-pane[data-pane="queue"] .sidebar-hide-btn') }; })()`);
         for (const w of [1440, 1280]) {
             await Emulation.setDeviceMetricsOverride({ width: w, height: 900, deviceScaleFactor: 1, mobile: false });
             const g = await side();
             if (!g.pane || g.hidden) problems.push(w + ': the Queue tab has no left sidebar: ' + JSON.stringify(g));
             if (!g.search) problems.push(w + ': no search box in the sidebar');
-            if (g.items.length !== 3 || !/Resources/.test(g.items[0]) || !/Spread across computers/.test(g.items[1]) || g.current !== 1) problems.push(w + ': the navbar does not show both views with Resources current: ' + JSON.stringify(g));
+            if (JSON.stringify(g.sections) !== '["Resources","Deploys"]' || g.items.length !== 3 || g.items[0] !== 'All resources|1 resource|1 waiting' || g.items[1] !== 'mac-heavy|1 slot|1 waiting' || g.items[2] !== 'Merges' || g.current !== 1 || g.items.some(t => /Spread across computers/.test(t))) problems.push(w + ': the navbar does not show Resources (All resources first and current, then mac-heavy, 1 slot, 1 waiting) and Deploys (Merges): ' + JSON.stringify(g));
             if (!g.hide) problems.push(w + ': no Hide the sidebar button');
             await shot(`queue-${w}`);
         }
@@ -64,6 +65,6 @@ const { coralReady } = require('./helpers/wait');
         if (!ph.fits) problems.push('390: the page scrolls sideways');
         await shot('queue-390');
         assert.deepEqual(problems, [], problems.join('\n'));
-        console.log('PASS Queue navbar: left sidebar with Resources, Spread across computers and search at 1440 and 1280, Hide, the empty state, the views strip at 390');
+        console.log('PASS Queues navbar: left sidebar with Resources and Deploys and search at 1440 and 1280, Hide, the empty state, the strip of chips at 390');
     } finally { await client.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

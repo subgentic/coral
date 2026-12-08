@@ -37,6 +37,11 @@ release_has_install_sh() {
   local v="${1#v}"; v="${v%%-*}"
   [ "$(printf '%s\n%s\n' 2.0.65 "$v" | sort -V | head -1)" = 2.0.65 ]
 }
+# release_has_setup_heaven VERSION  -> success when that release is expected to carry setup_heaven.sh (the Heaven tutorial's script, #24919) as an asset listed in SHA256SUMS.txt, from 2.1.31 on.
+release_has_setup_heaven() {
+  local v="${1#v}"; v="${v%%-*}"
+  [ "$(printf '%s\n%s\n' 2.1.31 "$v" | sort -V | head -1)" = 2.1.31 ]
+}
 # release_has_mac_server VERSION  -> success when that release is expected to carry the signed Mac server tarballs (coral-darwin-{amd64,arm64}, #23910), from 2.1.27 on.
 release_has_mac_server() {
   local v="${1#v}"; v="${v%%-*}"
