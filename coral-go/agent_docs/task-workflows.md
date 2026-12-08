@@ -376,11 +376,15 @@ from bouncing at the gate.
 ## Submit outputs
 
 **Required outputs in one flag.** `--output "<name>=<kind>:<value>"`, repeatable, gives an
-output without a manifest. The name is the task's required output name, exactly as
-`task detail` shows it:
+output without a manifest. Give the task's required output name as
+`task detail` shows it. Case, `-`, `_`, spaces and a trailing file extension do not matter
+(`fix-commit.txt` is the output `fix commit`); when no given name matches and you gave as many
+items as the task has outputs, the refusal says which item would stand for which name:
 
-- `commit:<sha>`: a commit in the repository of the folder you run it in. Coral checks that it
-  exists and records its full id (and the branch it is the tip of).
+- `commit:<sha or branch>`: a commit, or a branch's tip, in the repository of the folder you run
+  it in. Coral checks that it exists and records its full id (and the branch). A branch name is
+  resolved to its tip when you run the command. If the commit is the repository's first commit,
+  the command warns (it still completes): that is usually `git rev-parse HEAD` run on `main`.
 - `file:<path>`: the file is uploaded as a Coral artifact linked to the task (from an agent
   session), and its `coral://artifacts/<digest>` link is recorded. A `coral://artifacts/<digest>`
   link you already have is recorded as it is.

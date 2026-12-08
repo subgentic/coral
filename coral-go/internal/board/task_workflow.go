@@ -676,6 +676,11 @@ func (s *Store) completeTaskWithArtifacts(ctx context.Context, project string, t
 	if outcome != "success" && outcome != "failed" {
 		return nil, fmt.Errorf("outcome must be success or failed")
 	}
+	if outcome == "success" { // a near name (case, '-', '_', spaces, a file extension) is the required name (task #25243)
+		if w0, err := loadWorkflow(ctx, s.db, taskID); err == nil {
+			artifacts = looseOutputNames(w0.RequiredOutputs, artifacts)
+		}
+	}
 	names, err := validateArtifactRows(artifacts, kept)
 	if err != nil {
 		return nil, err
@@ -723,7 +728,7 @@ func (s *Store) completeTaskWithArtifacts(ctx context.Context, project string, t
 					}
 				}
 				if !found {
-					return w, fmt.Errorf("required output %q is missing", required)
+					return w, missingOutputError(w.RequiredOutputs, names, required)
 				}
 			}
 			after := w // a playbook rule at require: the task as this completion would leave it (#24790)
