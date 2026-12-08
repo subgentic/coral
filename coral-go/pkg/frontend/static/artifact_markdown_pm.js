@@ -1,0 +1,251 @@
+/* Live editing in the rendered Markdown, on ProseMirror (task #25130; the spike, task #25083). Loaded only when the person picks Live: the editor library (vendor/prosemirror) and this file come with that choice.
+ * The file's Markdown is read by the page's own renderer, block by block (marked, as the preview does), and each editable block becomes a ProseMirror node. A block the person did not change is written back
+ * with its original bytes; the blocks they changed are written back as Markdown (artifact_markdown_pm_md.js), keeping the bullet, numbering, hard-break and fence style the block had.
+ * Tables, front matter, raw HTML, images, task lists, reference definitions, dividers, and blocks with hidden characters are drawn as they render and stay read-only (Raw text edits them). */
+import { importOnce } from './import_once.js';
+import { el } from './dom_el.js';
+// The editor library loads here, not from vendor_loader.js: that module is on the start path, and this file loads only when the person picks Live. The URL is fixed, never from page data.
+let pmLoad = null;
+const loadProseMirror = () => {
+    if (window.CoralPM) return Promise.resolve(window.CoralPM);
+    if (!pmLoad) pmLoad = new Promise((resolve, reject) => {
+        const s = document.createElement('script'); s.src = new URL('./vendor/prosemirror/prosemirror-bundle.js', import.meta.url).href;
+        s.onload = () => window.CoralPM ? resolve(window.CoralPM) : reject(new Error('The editor did not initialise'));
+        s.onerror = () => reject(new Error('The editor could not load'));
+        document.head.append(s);
+    }).catch(e => { pmLoad = null; throw e; });
+    return pmLoad;
+};
+const M = await importOnce('./artifact_markdown_model.js');
+const MD = await importOnce('./artifact_markdown_pm_md.js');
+
+const SAFE_LINK = /^(?:https?:\/\/|mailto:)[^\s<>]+$/i;
+const norm = s => s.replace(/\s+/g, '');
+
+export function makeSchema(PM) {
+    return new PM.Schema({
+        nodes: {
+            doc: { content: 'block+' },
+            paragraph: { content: 'inline*', group: 'block', parseDOM: [{ tag: 'p' }], toDOM: () => ['p', 0] },
+            heading: { attrs: { level: { default: 2 } }, content: 'inline*', group: 'block', defining: true,
+                parseDOM: [1, 2, 3, 4, 5, 6].map(level => ({ tag: 'h' + level, attrs: { level } })), toDOM: node => ['h' + node.attrs.level, 0] },
+            blockquote: { content: 'block+', group: 'block', defining: true, parseDOM: [{ tag: 'blockquote' }], toDOM: () => ['blockquote', 0] },
+            code_block: { content: 'text*', marks: '', group: 'block', code: true, defining: true, attrs: { lang: { default: '' } },
+                parseDOM: [{ tag: 'pre', preserveWhitespace: 'full', getAttrs: dom => ({ lang: (/language-(\S+)/.exec((dom.querySelector('code') || {}).className || '') || [])[1] || '' }) }],
+                toDOM: node => ['pre', { 'data-lang': node.attrs.lang }, ['code', 0]] },
+            bullet_list: { content: 'list_item+', group: 'block', parseDOM: [{ tag: 'ul' }], toDOM: () => ['ul', 0] },
+            ordered_list: { content: 'list_item+', group: 'block', attrs: { order: { default: 1 } },
+                parseDOM: [{ tag: 'ol', getAttrs: dom => ({ order: Number(dom.getAttribute('start')) || 1 }) }], toDOM: node => node.attrs.order === 1 ? ['ol', 0] : ['ol', { start: node.attrs.order }, 0] },
+            list_item: { content: 'paragraph block*', defining: true, parseDOM: [{ tag: 'li' }], toDOM: () => ['li', 0] },
+            raw_block: { group: 'block', atom: true, selectable: true, draggable: false, attrs: { index: { default: 0 } }, toDOM: node => ['div', { 'data-raw': String(node.attrs.index) }] },
+            text: { group: 'inline' },
+            hard_break: { inline: true, group: 'inline', selectable: false, parseDOM: [{ tag: 'br' }], toDOM: () => ['br'] },
+        },
+        marks: {
+            link: { attrs: { href: {}, title: { default: null } }, inclusive: false,
+                parseDOM: [{ tag: 'a[href]', getAttrs: dom => { const href = dom.getAttribute('href') || ''; return SAFE_LINK.test(href) ? { href, title: dom.getAttribute('title') } : false; } }],
+                toDOM: mark => ['a', { href: mark.attrs.href, title: mark.attrs.title }, 0] },
+            em: { parseDOM: [{ tag: 'em' }, { tag: 'i' }], toDOM: () => ['em', 0] },
+            strong: { parseDOM: [{ tag: 'strong' }, { tag: 'b' }], toDOM: () => ['strong', 0] },
+            del: { parseDOM: [{ tag: 'del' }, { tag: 's' }], toDOM: () => ['del', 0] },
+            code: { parseDOM: [{ tag: 'code' }], toDOM: () => ['code', 0] },
+        },
+    });
+}
+
+/** The document the model's blocks make: one node per source block, plus what is needed to write it back. Pure of the view, so a test can run it. */
+export function buildDoc(PM, schema, model, render, source) {
+    const parser = PM.DOMParser.fromSchema(schema), blocks = model.blocks, nodes = [], orig = [], raws = new Map();
+    blocks.forEach((block, i) => {
+        const prose = render(block.raw, model.references), from = i === 0 ? 0 : block.start, to = i + 1 < blocks.length ? blocks[i + 1].start : source.length;
+        let reason = MD.liveReason(block, prose), node = null;
+        if (!reason) {
+            const doc = parser.parse(prose);
+            if (doc.childCount === 1 && doc.firstChild.type.name !== 'raw_block') node = doc.firstChild; else reason = 'Not one editable block';
+            // the renderer ends a code block's text with a newline; the file's block does not, and the editor should not show an empty last line
+            if (node && node.type.name === 'code_block' && node.textContent.endsWith('\n')) { const text = node.textContent.slice(0, -1); node = node.type.create(node.attrs, text ? schema.text(text) : null); }
+        }
+        if (!node) { node = schema.nodes.raw_block.create({ index: i }); raws.set(i, { prose, reason }); }
+        nodes.push(node); orig.push({ node, seg: source.slice(from, to), raw: block.raw, rawBlock: node.type.name === 'raw_block' });
+    });
+    return { doc: schema.nodes.doc.create(null, nodes), orig, raws };
+}
+
+/** Which blocks of the document are the original blocks, in order, and where the rest are new, changed or gone: [{oFrom, oTo, kFrom, kTo}] (original blocks oFrom..oTo replaced by the document's blocks kFrom..kTo).
+ * A block the person did not touch is the same node (or an equal one, after an undo); a short look-ahead finds the next one after each change, so two edits far apart leave everything between them alone. */
+export function changedRegions(kids, orig) {
+    const regions = [], WINDOW = 200; let i = 0, j = 0;
+    while (i < kids.length && j < orig.length) {
+        if (kids[i].eq(orig[j].node)) { i++; j++; continue; }
+        let found = null;
+        for (let skip = 1; skip <= WINDOW && !found; skip++) {
+            for (let a = 0; a <= skip && !found; a++) {
+                const b = skip - a; if (i + a >= kids.length || j + b >= orig.length) continue;
+                if (kids[i + a].eq(orig[j + b].node)) found = { a, b };
+            }
+        }
+        if (!found) { regions.push({ oFrom: j, oTo: orig.length, kFrom: i, kTo: kids.length }); return regions; }
+        regions.push({ oFrom: j, oTo: j + found.b, kFrom: i, kTo: i + found.a }); i += found.a; j += found.b;
+    }
+    if (i < kids.length || j < orig.length) regions.push({ oFrom: j, oTo: orig.length, kFrom: i, kTo: kids.length });
+    return regions;
+}
+
+/** The file's text for a document: the original bytes for every block the person left alone, Markdown for the ones they changed, added or removed. */
+export function serializeDoc(PM, schema, built, source, doc) {
+    if (doc.eq(built.doc)) return { source, changed: [] };
+    const { orig } = built, eol = source.includes('\r\n') ? '\r\n' : '\n', kids = [];
+    doc.forEach(n => kids.push(n));
+    const trail = text => (/(?:\r?\n)*$/.exec(text)[0].match(/\n/g) || []).length;
+    const serializer = PM.DOMSerializer.fromSchema(schema), changed = [];
+    let out = '', at = 0;
+    for (const r of changedRegions(kids, orig)) {
+        out += orig.slice(at, r.oFrom).map(o => o.seg).join(''); at = r.oTo;
+        const replaced = orig.slice(r.oFrom, r.oTo), styleRaw = (replaced[0] || orig[r.oFrom - 1] || orig[0] || { raw: '' }).raw, parts = [];
+        for (const node of kids.slice(r.kFrom, r.kTo)) {
+            if (node.type.name === 'raw_block') { parts.push(orig[node.attrs.index].seg.replace(/\s+$/, '')); continue; }
+            const holder = document.createElement('div'); holder.append(serializer.serializeNode(node));
+            const md = MD.blockMarkdown(holder, styleRaw); if (md) { parts.push(md.replace(/\n/g, eol)); changed.push({ md, text: node.textContent, links: holder.querySelectorAll('a').length }); }
+        }
+        if (!parts.length) continue;
+        const more = r.oTo < orig.length;
+        if (out && trail(out) < 2) out += eol.repeat(2 - trail(out));
+        const lead = replaced.length ? /^\s*/.exec(replaced[0].seg)[0] : '';
+        let tail = replaced.length ? /\s*$/.exec(replaced[replaced.length - 1].seg)[0] : (more ? eol + eol : eol);
+        if (more && trail(tail) < 2) tail = eol + eol;
+        out += lead + parts.join(eol + eol) + tail;
+    }
+    out += orig.slice(at).map(o => o.seg).join('');
+    return { source: out, changed };
+}
+
+export async function mountLive({ model, documentHost, render, getSource, setSource, say, toolbarHost }) {
+    const PM = await loadProseMirror(), schema = makeSchema(PM), source0 = getSource(), references = model.references;
+    const built = buildDoc(PM, schema, model, render, source0);
+    let dirty = false, dead = false, timer = 0, view = null, linkOpen = false;
+    const mark = () => { documentHost.dataset.liveSynced = String(!dirty); };
+    mark();
+
+    // ---------- toolbar ----------
+    const tool = el('div', 'amd-live-tools'); tool.setAttribute('role', 'toolbar'); tool.setAttribute('aria-label', 'Formatting');
+    const buttons = {};
+    const add = (key, label, text, run) => { const b = el('button', 'btn btn-small amd-live-' + key, text); b.type = 'button'; b.setAttribute('aria-label', label); b.title = label; b.addEventListener('pointerdown', e => e.preventDefault()); b.addEventListener('click', () => { run(); view.focus(); }); tool.append(b); buttons[key] = b; return b; };
+    const command = cmd => () => cmd(view.state, view.dispatch, view);
+    const { strong, em, link } = schema.marks, { bullet_list, ordered_list, list_item, heading, paragraph, blockquote } = schema.nodes;
+    const ancestor = (state, test) => { for (let d = state.selection.$from.depth; d > 0; d--) { const n = state.selection.$from.node(d); if (test(n)) return { node: n, depth: d }; } return null; };
+    const markOn = (state, type) => { const { from, $from, to, empty } = state.selection; return empty ? !!type.isInSet(state.storedMarks || $from.marks()) : state.doc.rangeHasMark(from, to, type); };
+    const toggleList = type => (state, dispatch) => {
+        const inList = ancestor(state, n => n.type === bullet_list || n.type === ordered_list);
+        if (inList && inList.node.type === type) return PM.liftListItem(list_item)(state, dispatch);
+        if (inList) { if (dispatch) dispatch(state.tr.setNodeMarkup(state.selection.$from.before(inList.depth), type, type === ordered_list ? { order: 1 } : null)); return true; }
+        return PM.wrapInList(type)(state, dispatch);
+    };
+    const toggleHeading = (state, dispatch) => (ancestor(state, n => n.type === heading) ? PM.setBlockType(paragraph) : PM.setBlockType(heading, { level: 2 }))(state, dispatch);
+    const toggleQuote = (state, dispatch) => (ancestor(state, n => n.type === blockquote) ? PM.lift : PM.wrapIn(blockquote))(state, dispatch);
+    add('bold', 'Bold (Ctrl+B)', 'B', command(PM.toggleMark(strong))).style.fontWeight = '700';
+    Object.assign(add('italic', 'Italic (Ctrl+I)', 'I', command(PM.toggleMark(em))).style, { fontStyle: 'italic', fontFamily: 'Georgia, serif' });
+    add('heading', 'Heading', 'H', command(toggleHeading));
+    add('bullets', 'Bulleted list', '• List', command(toggleList(bullet_list)));
+    add('ordered', 'Numbered list', '1. List', command(toggleList(ordered_list)));
+    add('quote', 'Quote', '❝', command(toggleQuote));
+    const linkRow = el('div', 'amd-live-linkrow'); linkRow.hidden = true;
+    const linkLabel = el('label', null, 'Link address '), linkInput = el('input'); linkInput.type = 'url'; linkInput.placeholder = 'https://'; linkInput.autocomplete = 'off'; linkLabel.append(linkInput);
+    const linkApply = el('button', 'btn btn-small btn-primary', 'Apply'), linkRemove = el('button', 'btn btn-small', 'Remove link'), linkCancel = el('button', 'btn btn-small', 'Cancel');
+    for (const b of [linkApply, linkRemove, linkCancel]) b.type = 'button';
+    linkRow.append(linkLabel, linkApply, linkRemove, linkCancel);
+    const hideLink = () => { linkOpen = false; linkRow.hidden = true; buttons.link.setAttribute('aria-expanded', 'false'); };
+    const openLink = () => {
+        const { empty, from, to } = view.state.selection;
+        if (empty && !markOn(view.state, link)) { say('Select the words to link first.', true); return; }
+        linkOpen = true; linkRow.hidden = false; buttons.link.setAttribute('aria-expanded', 'true'); linkInput.value = ''; linkInput.focus();
+        void from; void to;
+    };
+    add('link', 'Link (Ctrl+K)', 'Link', () => { if (linkOpen) hideLink(); else openLink(); }).setAttribute('aria-expanded', 'false');
+    const setLink = href => {
+        const { from, to } = view.state.selection, tr = view.state.tr.removeMark(from, to, link);
+        view.dispatch(href ? tr.addMark(from, to, link.create({ href })) : tr);
+    };
+    linkApply.addEventListener('click', () => { const url = linkInput.value.trim(); if (!SAFE_LINK.test(url)) { say('A link needs an https:// or mailto: address.', true); linkInput.focus(); return; } hideLink(); setLink(url); view.focus(); });
+    linkRemove.addEventListener('click', () => { hideLink(); setLink(null); view.focus(); });
+    linkCancel.addEventListener('click', () => { hideLink(); view.focus(); });
+    linkInput.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); linkApply.click(); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); linkCancel.click(); } });
+    add('hist-undo', 'Undo (Ctrl+Z)', '↶', command(PM.undo)); add('hist-redo', 'Redo (Ctrl+Shift+Z)', '↷', command(PM.redo));
+    toolbarHost.replaceChildren(tool, linkRow);
+    const refresh = state => {
+        buttons.bold.setAttribute('aria-pressed', String(markOn(state, strong))); buttons.italic.setAttribute('aria-pressed', String(markOn(state, em)));
+        buttons.heading.setAttribute('aria-pressed', String(!!ancestor(state, n => n.type === heading)));
+        buttons.bullets.setAttribute('aria-pressed', String(!!ancestor(state, n => n.type === bullet_list))); buttons.ordered.setAttribute('aria-pressed', String(!!ancestor(state, n => n.type === ordered_list)));
+        buttons.quote.setAttribute('aria-pressed', String(!!ancestor(state, n => n.type === blockquote)));
+        buttons['hist-undo'].disabled = !PM.undo(state); buttons['hist-redo'].disabled = !PM.redo(state);
+    };
+
+    // ---------- write back ----------
+    function sync() {
+        if (dead || !view) return; clearTimeout(timer); timer = 0;
+        let result; try { result = serializeDoc(PM, schema, built, source0, view.state.doc); } catch (error) { say(error.message, true); return; }
+        dirty = false; mark();
+        const next = result.source;
+        if (next === getSource()) return;
+        if (M.HIDDEN.test(result.changed.map(c => c.md).join('')) ) { say('Hidden or bidirectional characters cannot be inserted.', true); return; }
+        if (new TextEncoder().encode(next).length > M.MAX_BYTES) { say('Markdown editing is limited to 2 MiB; this change is not kept.', true); return; }
+        setSource(next);
+        // The same words must read back from the new Markdown; if not, say so rather than hide it.
+        for (const c of result.changed.slice(0, 20)) {
+            const back = render(c.md, references);
+            if (norm(back.textContent) !== norm(c.text) || back.querySelectorAll('a').length !== c.links) { say('A changed block may not read back exactly as Markdown. Check it in Raw text before saving.', true); break; }
+        }
+    }
+    const rawCount = doc => { let n = 0; doc.descendants(node => { if (node.type.name === 'raw_block') n++; }); return n; };
+    const specials = host => {
+        const walker = document.createTreeWalker(host, 4), found = [];
+        while (walker.nextNode()) if (M.HIDDEN.test(walker.currentNode.data)) found.push(walker.currentNode);
+        for (const node of found) { const shown = el('span', 'amd-specials', M.visibleSpecials(node.data)); shown.title = 'Hidden or bidirectional characters are shown by code point; this block stays read-only.'; node.replaceWith(shown); }
+    };
+    const rawView = node => {
+        const info = built.raws.get(node.attrs.index), section = el('section', 'amd-pm-raw'), prose = info.prose.cloneNode(true);
+        if (info.reason !== 'Divider') section.append(el('p', 'amd-readonly', `${info.reason} — read-only here; use Raw text`));
+        specials(prose); section.append(prose); section.dataset.raw = String(node.attrs.index);
+        return { dom: section, ignoreMutation: () => true };
+    };
+    const keys = {
+        'Mod-b': PM.toggleMark(strong), 'Mod-i': PM.toggleMark(em), 'Mod-z': PM.undo, 'Mod-y': PM.redo, 'Shift-Mod-z': PM.redo,
+        'Mod-k': () => { openLink(); return true; },
+        Enter: PM.splitListItem(list_item), Tab: PM.sinkListItem(list_item), 'Shift-Tab': PM.liftListItem(list_item),
+        Escape: () => { view.dom.blur(); return true; },
+    };
+    const plain = text => text.replace(/\r\n?/g, '\n');
+    const state = PM.EditorState.create({
+        doc: built.doc,
+        plugins: [PM.history(), PM.keymap(keys), PM.keymap(PM.baseKeymap), new PM.Plugin({
+            filterTransaction: (tr, st) => !tr.docChanged || rawCount(tr.doc) >= rawCount(st.doc) || (say('Read-only blocks cannot be removed here; use Raw text.', true), false),
+        })],
+    });
+    view = new PM.EditorView(documentHost, {
+        state,
+        nodeViews: { raw_block: rawView },
+        attributes: { class: 'prose prose-doc amd-prose amd-pm', role: 'textbox', 'aria-multiline': 'true', 'aria-label': 'Document text', spellcheck: 'true' },
+        dispatchTransaction(tr) {
+            const next = view.state.apply(tr); view.updateState(next); refresh(next);
+            if (tr.docChanged) { dirty = true; mark(); clearTimeout(timer); if (!view.composing) timer = setTimeout(sync, 150); }
+        },
+        handleDrop: () => true,
+        handleTextInput: (v, from, to, text) => { if (M.HIDDEN.test(text)) { say('Use plain words without hidden characters.', true); return true; } return false; },
+        handlePaste: (v, event) => {
+            const text = plain((event.clipboardData && event.clipboardData.getData('text/plain')) || ''); event.preventDefault();
+            if (M.HIDDEN.test(text)) { say('Paste words without hidden characters.', true); return true; }
+            if (!text) return true;
+            const paras = text.split(/\n{2,}/).map(t => t.replace(/\n/g, ' ').trim()).filter(Boolean);
+            if (paras.length < 2) { v.dispatch(v.state.tr.insertText(paras[0] || text.trim())); return true; }
+            const nodes = paras.map(t => paragraph.create(null, schema.text(t)));
+            v.dispatch(v.state.tr.replaceSelection(new PM.Slice(PM.Fragment.from(nodes), 1, 1)).scrollIntoView()); return true;
+        },
+        handleDOMEvents: { blur: () => { sync(); return false; }, compositionend: () => { setTimeout(sync, 0); return false; } },
+    });
+    refresh(view.state);
+    return {
+        toolbar: tool, view,
+        focus: () => view.focus(),
+        flushPending: () => { if (dirty) sync(); },
+        destroy() { dead = true; clearTimeout(timer); view.destroy(); },
+    };
+}
