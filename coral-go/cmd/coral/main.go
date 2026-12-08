@@ -34,6 +34,7 @@ import (
 	"github.com/subgentic/coral/internal/safego"
 	"github.com/subgentic/coral/internal/secrets"
 	"github.com/subgentic/coral/internal/server/routes"
+	"github.com/subgentic/coral/internal/shellscript"
 	"github.com/subgentic/coral/internal/startup"
 	"github.com/subgentic/coral/internal/store"
 	"github.com/subgentic/coral/internal/tracking"
@@ -465,6 +466,14 @@ func main() {
 	}
 	defer rs.Close()
 	recordRun(cfg.CoralDir(), os.Args)
+
+	// Step scripts a stopped Coral left in the temp folder (Windows; #645): beside startup, never before it, and only a count is logged.
+	go func() {
+		defer safego.Recover("coral/main:step-scripts")
+		if n := shellscript.Sweep(os.TempDir(), time.Hour); n > 0 {
+			log.Printf("[shellscript] removed %d leftover step script(s) from the temp folder", n)
+		}
+	}()
 
 	// Anonymous install/upgrade tracking (non-blocking)
 	tracking.TrackInstallAsync()
