@@ -87,8 +87,8 @@ func TestStageListIsStoredReadAndRestoredToTheDefault(t *testing.T) {
 // A queue stored by the release before this one has no stage_list: it reads as the Merges list in the words it had, and its next edit keeps them.
 func TestAQueueStoredBeforeStageListsReadsAsMerges(t *testing.T) {
 	s := testStore(t)
-	_, err := s.db.ExecContext(t.Context(), `INSERT INTO merge_queues (name, repo, branch, teams, movers, definition, created_by, created_at, updated_at) VALUES ('Old', '/tmp/old', 'main', '[]', '[]', ?, 'Operator', 't', 't')`,
-		`{"description":"old","columns":{"task":"Job"},"stages":{"landed":"Merged"}}`)
+	_, err := s.db.ExecContext(t.Context(), `INSERT INTO merge_queues (name, repo, branch, teams, movers, definition, created_by, created_at, updated_at) VALUES ('Old', ?, 'main', '[]', '[]', ?, 'Operator', 't', 't')`,
+		testRepoPath("old"), `{"description":"old","columns":{"task":"Job"},"stages":{"landed":"Merged"}}`)
 	require.NoError(t, err)
 	qs, err := s.ListMergeQueues(t.Context())
 	require.NoError(t, err)
