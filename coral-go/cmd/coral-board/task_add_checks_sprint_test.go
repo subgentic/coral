@@ -38,6 +38,7 @@ func TestTaskAddWithABadValueCreatesNothing(t *testing.T) {
 		"blocked-by is no task list":    {"task", "add", "Ship it", "--goal", "1", "--blocked-by", "2;3"},
 		"blocked-by is bad JSON":        {"task", "add", "Ship it", "--goal", "1", "--blocked-by", "[2,"},
 		"blocked-by is task 0":          {"task", "add", "Ship it", "--goal", "1", "--blocked-by", "0"},
+		"blocked-by is only a comma":    {"task", "add", "Ship it", "--goal", "1", "--blocked-by", ","},
 		"blocked-by 2 3 without quotes": {"task", "add", "Ship it", "--goal", "1", "--blocked-by", "2", "3"},
 		"a title of two unquoted words": {"task", "add", "Ship", "it", "--goal", "1"},
 		"remind-at is no time":          {"task", "add", "Ship it", "--goal", "1", "--remind-at", "someday"},
