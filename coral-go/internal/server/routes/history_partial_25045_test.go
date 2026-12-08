@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -70,4 +71,31 @@ func TestHistorySearchSaysItWasBusy(t *testing.T) {
 	var out map[string]any
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&out))
 	assert.Equal(t, true, out["busy"])
+}
+
+// QA's MUST: with far more matches than the cap, each extra one shifted the whole list. Short turns, so the shifting is what costs; compared with a search that keeps everything, so a loaded machine slows both.
+func TestHistorySearchWithManyMoreMatchesThanTheCapCostsNoMoreThanKeepingThemAll(t *testing.T) {
+	env := setupAgentHistoryTestEnv(t)
+	sid := "00000000-0000-4000-8000-0000000045a5"
+	workDir := filepath.Join(env.claudeHome, "many")
+	require.NoError(t, os.MkdirAll(workDir, 0o755))
+	require.NoError(t, env.ss.RegisterLiveSession(context.Background(), &store.LiveSession{SessionID: sid, AgentType: at.Claude, AgentName: "many", WorkingDir: workDir}))
+	proj := filepath.Join(env.claudeHome, transcriptlink.ClaudeProjectDirName(workDir))
+	require.NoError(t, os.MkdirAll(proj, 0o755))
+	line := `{"type":"user","timestamp":"2026-09-30T10:00:00Z","message":{"content":"lorem"}}` + "\n"
+	require.NoError(t, os.WriteFile(filepath.Join(proj, sid+".jsonl"), []byte(strings.Repeat(line, 60000)), 0o644))
+	env.handler.historyBudget = time.Minute
+	timed := func(most int) (time.Duration, AgentHistorySearchResponse) {
+		env.handler.historyCap = most
+		start := time.Now()
+		out, _ := searchHistoryOf(t, env, sid, "lorem")
+		return time.Since(start), out
+	}
+	all, _ := timed(1 << 20)
+	capped, out := timed(30000)
+	t.Logf("capped %v, keeping all %v", capped, all)
+	assert.Equal(t, 30000, out.TotalMatches)
+	require.NotEmpty(t, out.Results)
+	assert.Equal(t, 59999, out.Results[0].MessageIndex)
+	assert.Less(t, capped, 3*all, "capped %v, keeping all %v", capped, all)
 }

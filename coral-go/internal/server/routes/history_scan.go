@@ -14,10 +14,11 @@ import (
 // A search of past chats reads transcripts that can be gigabytes, so one request's work is bounded (#25031): past the budget the sessions left are not read and the answer says it is partial. A search that names only
 // past chats gets the longer budget. One such scan runs at a time, so searches cannot take every core from the rest of the server.
 var (
-	historyBudgetMixed = 2 * time.Second  // past chats beside messages, tasks and goals
-	historyBudgetNamed = 15 * time.Second // past chats asked for by name, and the history search itself
-	historyFileGrace   = 4 * time.Second  // a transcript already being read may finish: cutting it would lose its newest turns (#25045)
-	historyScanSlot    = make(chan struct{}, 1)
+	historyBudgetMixed    = 2 * time.Second        // past chats beside messages, tasks and goals
+	historyBudgetNamed    = 15 * time.Second       // past chats asked for by name, and the history search itself
+	historyFileGrace      = 4 * time.Second        // a transcript already being read may finish: cutting it would lose its newest turns (#25045)
+	historyFileGraceMixed = 500 * time.Millisecond // the same beside other sources, so the default search stays under 3 s
+	historyScanSlot       = make(chan struct{}, 1)
 )
 
 // historyFile is the transcript file a session's search can stream, or "" when it has to be loaded the other way (Hermes' database, a label, agents whose live transcript is found by a stricter rule).

@@ -193,9 +193,13 @@ func (h *SessionsHandler) historyMatches(r *http.Request, sessionID string, p hi
 	if budget <= 0 {
 		budget = historyBudgetNamed
 	}
-	// past stopAt no further session is started; the one being read has historyFileGrace more
+	// past stopAt no further session is started; the one being read has the file grace more
 	stopAt := time.Now().Add(budget)
-	ctx, cancel := context.WithDeadline(r.Context(), stopAt.Add(historyFileGrace))
+	grace := historyFileGrace
+	if p.mixed {
+		grace = historyFileGraceMixed
+	}
+	ctx, cancel := context.WithDeadline(r.Context(), stopAt.Add(grace))
 	defer cancel()
 	slotCtx, slotCancel := context.WithDeadline(ctx, stopAt)
 	defer slotCancel()
@@ -246,6 +250,7 @@ type historySearch struct {
 	limit, offset    int
 	maxExcerptChars  int
 	budget           time.Duration // how long the transcripts may be read; 0 is historyBudgetNamed
+	mixed            bool          // past chats beside other sources: the shorter file grace
 	busy             *bool         // set when another search held the scan slot for the whole budget, so nothing was read
 }
 
@@ -313,9 +318,38 @@ func (h *SessionsHandler) searchHistorySession(ctx context.Context, item store.S
 	if item.IsCurrent {
 		status.Role = "current"
 	}
-	var matches []AgentHistoryMatch
+	// The newest room matches of the session, as a ring: oldest is the one the next match replaces. Excerpts are built at the end, for what is kept (#25045).
+	type found struct {
+		idx                   int
+		role, timestamp, text string
+		offsets               [][]int
+		terms                 []string
+	}
+	var kept []found
+	oldest := 0
 	over := false
-	// match adds one turn, keeping the newest room matches of the session
+	collected := func() []AgentHistoryMatch {
+		var matches []AgentHistoryMatch
+		for i := range kept {
+			f := kept[(oldest+i)%len(kept)]
+			first := 0
+			if len(f.offsets) > 0 {
+				first = f.offsets[0][0]
+			}
+			matches = append(matches, AgentHistoryMatch{
+				SessionID:    item.SessionID,
+				IsCurrent:    item.IsCurrent,
+				MessageIndex: f.idx,
+				Role:         f.role,
+				Timestamp:    f.timestamp,
+				Excerpt:      makeBoundedExcerpt(f.text, first, p.maxExcerptChars),
+				MatchOffsets: f.offsets,
+				MatchTerms:   f.terms,
+			})
+		}
+		return matches
+	}
+	// match adds one turn; it never stops the read
 	match := func(idx int, msg map[string]any) bool {
 		status.MessagesSearched++
 		msgRole, _ := msg["type"].(string)
@@ -337,24 +371,14 @@ func (h *SessionsHandler) searchHistorySession(ctx context.Context, item store.S
 				return true // a turn with no readable time cannot be placed in a period
 			}
 		}
-		if len(matches) >= room { // turns come oldest first, so the oldest match makes way
-			over = true
-			matches = append(matches[:0], matches[1:]...)
+		f := found{idx, msgRole, timestamp, text, offsets, matchedTerms}
+		if len(kept) < room {
+			kept = append(kept, f)
+			return true
 		}
-		firstOffset := 0
-		if len(offsets) > 0 {
-			firstOffset = offsets[0][0]
-		}
-		matches = append(matches, AgentHistoryMatch{
-			SessionID:    item.SessionID,
-			IsCurrent:    item.IsCurrent,
-			MessageIndex: idx,
-			Role:         msgRole,
-			Timestamp:    timestamp,
-			Excerpt:      makeBoundedExcerpt(text, firstOffset, p.maxExcerptChars),
-			MatchOffsets: offsets,
-			MatchTerms:   matchedTerms,
-		})
+		over = true
+		kept[oldest] = f
+		oldest = (oldest + 1) % len(kept)
 		return true
 	}
 	if path, agentType := historyFile(item); path != "" {
@@ -373,7 +397,7 @@ func (h *SessionsHandler) searchHistorySession(ctx context.Context, item store.S
 		case whole && status.MessagesSearched == 0:
 			status.Status = "empty"
 		}
-		return status, matches, over || ctx.Err() != nil
+		return status, collected(), over || ctx.Err() != nil
 	}
 	messages, errMsg, err := h.loadSessionMessages(ctx, item)
 	switch {
@@ -393,7 +417,7 @@ func (h *SessionsHandler) searchHistorySession(ctx context.Context, item store.S
 			break
 		}
 	}
-	return status, matches, over
+	return status, collected(), over
 }
 
 // sortHistoryMatches orders matches newest first; at the same time (or one unparsable), the current session's
