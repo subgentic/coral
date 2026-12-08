@@ -120,7 +120,7 @@ function settingsViewOptions(st) {
             await showTeamSettingsPage(st.team, st.options);
             const h = st.host.querySelector('.settings-pane:not([hidden]) .settings-pane-title'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } // the button that had the focus is gone: it goes to the open group's heading
         } },
-        readOnly: key => ((key === 'require_goal' || key === 'planning_approval') && !answeredLocally(st.team) ? true : false), // only this computer changes it (the route refuses it through Coral Hub); the planning approval sets it, so it is read only there too
+        readOnly: key => ((key === 'require_goal' || key === 'roles_only' || key === 'planning_approval') && !answeredLocally(st.team) ? true : false), // only this computer changes it (the route refuses it through Coral Hub); the planning approval sets it, so it is read only there too
         parts: () => st.picturePart ? [st.picturePart] : [],
         groups: settingsGroups(st),
         load: loadSettings(st),
@@ -149,6 +149,7 @@ function settingsGroups(st) {
                 options: async () => { await st.dataReady.catch(() => {}); return st.modeOptions(); } },
             { key: 'dependency_guidance', type: 'toggle', label: 'Help with tasks that wait on others', help: 'Tells agents how to work when a task waits on another.' },
             { key: 'asks_are_tasks', type: 'toggle', label: 'Turn requests for work into tasks', help: 'When an agent needs another agent to do something, it creates a task. Plain posts are for questions and status.' },
+            { key: 'roles_only', type: 'toggle', label: 'The Orchestrator starts only this team\'s workers', help: 'On: an agent of this team can start only the workers listed on the Agents tab, with coral-board worker launch. You can still start any agent. A team started with workers has it on.' }, // roles_only (task #25150, design #25133 slice 6)
             { key: 'wf_goals', type: 'heading', level: 1, label: 'Goals, tasks and approval' },
             approvalField({ id: 'tsr-approval' }),
             { key: 'require_goal', type: 'toggle', label: 'Require a goal', help: requireGoalSentence },
@@ -211,7 +212,7 @@ function loadSettings(st) {
         const guides = await st.gr.load().catch(() => ({ values: null })); // the owner's roster: not given to a page that may not read it (the group is then not drawn)
         if (!guides.values) st.view.removeGroup('guides');
         st.q('.prompt-inspection-content').innerHTML = inspectionResponse.ok ? renderInspection(await inspectionResponse.json(), st.workingMode, { id: splitKey(st.team).name, name: boardLabel(st.team) }) : `<p class="sv-help">Prompt inspection: ${escapeHtml(await refusalOf(inspectionResponse, answeredLocally(st.team)))}</p>`;
-        return { mode: st.workingMode.mode || 'none', dependency_guidance: Boolean(st.workingMode.dependency_guidance), asks_are_tasks: Boolean(st.workingMode.asks_are_tasks), ...xtValues, custom_instructions: st.workingMode.custom_instructions || '', require_goal: Boolean(boardSettings?.require_goal), max_open_goals: Number(boardSettings?.max_open_goals) || 0, goals_need_approval: Boolean(boardSettings?.goals_need_approval), tasks_need_approval: Boolean(boardSettings?.tasks_need_approval), planning_approval: presetOf({ goals_need_approval: boardSettings?.goals_need_approval, tasks_need_approval: boardSettings?.tasks_need_approval, require_goal: boardSettings?.require_goal }), ...(st.healthBase ? healthToValues(st.healthBase) : {}), ...(orch.values || {}), ...(size.values || {}), ...(guides.values || {}) };
+        return { mode: st.workingMode.mode || 'none', dependency_guidance: Boolean(st.workingMode.dependency_guidance), asks_are_tasks: Boolean(st.workingMode.asks_are_tasks), ...xtValues, custom_instructions: st.workingMode.custom_instructions || '', require_goal: Boolean(boardSettings?.require_goal), roles_only: Boolean(boardSettings?.roles_only), max_open_goals: Number(boardSettings?.max_open_goals) || 0, goals_need_approval: Boolean(boardSettings?.goals_need_approval), tasks_need_approval: Boolean(boardSettings?.tasks_need_approval), planning_approval: presetOf({ goals_need_approval: boardSettings?.goals_need_approval, tasks_need_approval: boardSettings?.tasks_need_approval, require_goal: boardSettings?.require_goal }), ...(st.healthBase ? healthToValues(st.healthBase) : {}), ...(orch.values || {}), ...(size.values || {}), ...(guides.values || {}) };
     };
 }
 
@@ -232,11 +233,11 @@ function saveSettings(st) {
                 else { st.workingMode = await response.json(); saved.push(...MODE_KEYS); }
             } catch (error) { failures.push(error.message); }
         }
-        if ('require_goal' in changes) {
+        for (const [key, words] of [['require_goal', 'require a goal'], ['roles_only', 'the workers-only switch']]) if (key in changes) {
             try {
-                const response = await fetch(st.boardSettingsURL, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscriber_id: 'Operator', require_goal: values.require_goal }) });
-                if (!response.ok) failures.push(await jsonError(response, 'Could not save require a goal.'));
-                else saved.push('require_goal');
+                const response = await fetch(st.boardSettingsURL, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscriber_id: 'Operator', [key]: values[key] }) });
+                if (!response.ok) failures.push(await jsonError(response, `Could not save ${words}.`));
+                else saved.push(key);
             } catch (error) { failures.push(error.message); }
         }
         const PLAN_KEYS = ['max_open_goals', 'goals_need_approval', 'tasks_need_approval']; // the planning limits (#11389): the cap and the two approval switches, one save
