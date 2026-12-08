@@ -171,7 +171,7 @@ Subcommands:
   send-back <id> --note "why"              The orchestrator returns an approved, completed task to its author (a fix after approval, a patch that would not apply)
   mark-landed <id> --digest D [--digest D2] [--commit SHA[:subject]]  The orchestrator (or the Operator) records that the approved patches with these digests landed, and the commits that landed them; a digest its round did not approve is refused
   release-review <id> --reason "slot released pending review" (orchestrator only; for a candidate submitted before v1.4.56)
-  complete <id> [--revision N] [--message "note"] [--outcome success|failed] [--candidate-revision REVISION] [--artifacts manifest.json]
+  complete <id> [--revision N] [--message "note"] [--outcome success|failed] [--candidate-revision REVISION] [--output "<name>=commit:<sha>|file:<path>|text:<words>"]... [--artifacts manifest.json]
   cancel <id> --message "reason"
   reassign <id> --to "Agent Name" --later   Move it to that agent's backlog (as add --later)
   reassign <id> [--to "Agent Name"] [--force]   An agent that already has the team's limit of waiting tasks (3 by default) is refused, with the less loaded agents named; --force assigns anyway and is recorded
@@ -383,6 +383,11 @@ func printTaskRead(task map[string]any, rules bool) {
 		data, _ := json.MarshalIndent(evidence, "", "  ")
 		fmt.Printf("\nWorkflow inputs and outputs:\n%s\n", data)
 	}
+	// An open task that asks for required outputs says how to complete it, names filled in (task #25025): the same words a refused completion prints.
+	if required := requiredOutputs(task); len(required) > 0 && !taskClosedStatus(task["status"]) {
+		id, _ := task["id"].(float64)
+		fmt.Printf("\n%s", outputsAdvice(int64(id), required, nil, "--message "+shellQuote("what was done")))
+	}
 	if rules {
 		instructions, _ := workflow["effective_instructions"].(string)
 		if instructions == "" {
@@ -421,4 +426,13 @@ func printPlaybookRules(task map[string]any) {
 	if next != "" {
 		fmt.Println("  Next: " + next)
 	}
+}
+
+// taskClosedStatus is a task status with nothing left to complete.
+func taskClosedStatus(v any) bool {
+	switch v {
+	case "completed", "cancelled", "failed", "skipped":
+		return true
+	}
+	return false
 }

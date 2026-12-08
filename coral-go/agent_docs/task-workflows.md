@@ -348,6 +348,26 @@ from bouncing at the gate.
 
 ## Submit outputs
 
+**Required outputs in one flag.** `--output "<name>=<kind>:<value>"`, repeatable, gives an
+output without a manifest. The name is the task's required output name, exactly as
+`task detail` shows it:
+
+- `commit:<sha>`: a commit in the repository of the folder you run it in. Coral checks that it
+  exists and records its full id (and the branch it is the tip of).
+- `file:<path>`: the file is uploaded as a Coral artifact linked to the task (from an agent
+  session), and its `coral://artifacts/<digest>` link is recorded. A `coral://artifacts/<digest>`
+  link you already have is recorded as it is.
+- `text:<words>`: the words are the output's content.
+
+```sh
+coral-board task complete 3 --output 'feat/multi-currency branch with feature and tests=commit:4f2a9c1e07' --message "Feature and tests pass"
+```
+
+`task detail` of an open task that asks for required outputs prints this command with the
+task's names filled in. A completion refused for a missing or misnamed output prints it too,
+keeping the values you gave (also under a near name), so it is ready to run. `--output` and
+`--artifacts` can be used together; a name in both is refused.
+
 Save a JSON artifact manifest, for example `build-artifacts.json`:
 
 ```json
@@ -369,6 +389,10 @@ coral-board task detail 101
 ```
 
 Each artifact needs a unique name and either a durable `uri` or inline `content`.
+The manifest is read leniently: a single object is a list of one, Windows line ends
+and a line break inside a string are read as the text they mean, and an error names
+the artifact and the field that is wrong (with the field a common slip meant, such as
+`url` for `uri`). A `uri` that is a local file is refused with the `--output` that uploads it.
 Local checkout paths, `/tmp` files, and `file://` links are not artifacts: users
 and downstream agents cannot reach another agent's filesystem. Put small reports
 in `content`, or publish large files to durable storage and include its URL.

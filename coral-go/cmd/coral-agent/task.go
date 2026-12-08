@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/subgentic/coral/internal/artifactjson"
 	"github.com/subgentic/coral/internal/clierr"
 	"github.com/subgentic/coral/internal/clihelp"
 	"github.com/subgentic/coral/internal/taskcli"
@@ -341,8 +342,8 @@ func cmdTaskFinish(args []string, verb string) {
 				fmt.Fprintln(os.Stderr, err)
 				clierr.Exit1()
 			}
-			var artifacts []map[string]any
-			if err := json.Unmarshal(data, &artifacts); err != nil {
+			artifacts, err := artifactjson.Parse(data) // a single object, Windows line ends, the bad field named (task #25025)
+			if err != nil {
 				fmt.Fprintln(os.Stderr, "Invalid artifacts JSON:", err)
 				clierr.Exit1()
 			}

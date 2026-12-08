@@ -56,26 +56,37 @@ func sendGoalResult(goal int64, result string) (digest string, err error) {
 	if serr != nil || !info.Mode().IsRegular() {
 		return "", fmt.Errorf("--result %q is neither a file nor a coral://artifacts/<digest> link", clitext.Clean(result))
 	}
-	f, oerr := os.Open(result)
+	q := "?session_id=" + url.QueryEscape(sid) + "&tag=" + url.QueryEscape("for review") + "&question=" + url.QueryEscape(question) + "&kind=done&goal=" + fmt.Sprint(goal)
+	uri, _, err := uploadArtifactFile(result, q, "none", "the result") // the result belongs to the goal, not to whatever task this agent has open
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimPrefix(uri, "coral://artifacts/"), nil
+}
+
+// uploadArtifactFile uploads the file at path as a Coral artifact (POST /api/agent/artifacts with query q, linked to task, a number or "none") and returns its coral://artifacts link and
+// media type. what names the file in an error.
+func uploadArtifactFile(path, q, task, what string) (uri, mediaType string, err error) {
+	f, oerr := os.Open(path)
 	if oerr != nil {
-		return "", oerr
+		return "", "", oerr
 	}
 	defer f.Close()
-	name := mediatype.EnsureExtension(filepath.Base(result), result)
-	q := "?session_id=" + url.QueryEscape(sid) + "&tag=" + url.QueryEscape("for review") + "&question=" + url.QueryEscape(question) + "&kind=done&goal=" + fmt.Sprint(goal)
+	name := mediatype.EnsureExtension(filepath.Base(path), path)
 	req, rerr := http.NewRequest(http.MethodPost, serverURL+"/api/agent/artifacts"+q, f)
 	if rerr != nil {
-		return "", rerr
+		return "", "", rerr
 	}
 	req.Header.Set("X-Artifact-Name", name)
-	req.Header.Set("X-Artifact-Task", "none") // the result belongs to the goal, not to whatever task this agent has open
-	if mt := mediatype.Resolve("", result, name); mt != "" {
+	req.Header.Set("X-Artifact-Task", task)
+	mt := mediatype.Resolve("", path, name)
+	if mt != "" {
 		req.Header.Set("X-Artifact-Media-Type", mt)
 	}
 	wait := clierr.Timeout(5 * time.Minute)
 	resp, derr := (&http.Client{Timeout: wait}).Do(req)
 	if derr != nil {
-		return "", clierr.CannotReach(redactedServerURL(), derr, wait)
+		return "", "", clierr.CannotReach(redactedServerURL(), derr, wait)
 	}
 	defer resp.Body.Close()
 	clierr.NoteStatus(resp.StatusCode)
@@ -85,7 +96,7 @@ func sendGoalResult(goal int64, result string) (digest string, err error) {
 	}
 	_ = json.Unmarshal(bytes.TrimSpace(body), &reply)
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 || !strings.HasPrefix(reply.URI, "coral://artifacts/") {
-		return "", fmt.Errorf("could not upload the result: %s", clierr.Describe(nil, resp.StatusCode, body))
+		return "", "", fmt.Errorf("could not upload %s: %s", what, clierr.Describe(nil, resp.StatusCode, body))
 	}
-	return strings.TrimPrefix(reply.URI, "coral://artifacts/"), nil
+	return reply.URI, mt, nil
 }
