@@ -57,3 +57,20 @@ func TestAnApprovalFromSomeoneElseDoesNotMeetARequiredFromAndTheMessageSaysWho(t
 	require.ErrorAs(t, err, &rr)
 	assert.Contains(t, err.Error(), "1 distinct approving reviewers from QA on the head were asked for, 0 found")
 }
+
+func TestByOnCompleteNeverRefusesAReviewersApproval(t *testing.T) {
+	rules := PlaybookRules{Level: "require", By: []ByRule{{On: "task.complete", Who: []string{"lead"}}}}
+	rt := newRuleTeam(t, &rules)
+	assert.Empty(t, rules.byMiss("approve", "Sec", nil), "a reviewer approves; only the move that completes is limited")
+	assert.Contains(t, rules.byMiss("complete", "Sec", nil), "by: only lead may do task.complete, not Sec")
+	assert.Empty(t, rules.byMiss("complete", "lead", nil))
+	id := rt.started(t)
+	require.NoError(t, rt.submit(id, nil, ""))
+	_, _, err := rt.s.HandToOrchestrator(t.Context(), "team", id, "Dev")
+	require.NoError(t, err)
+	_, _, err = rt.s.DelegateReview(t.Context(), "team", id, "lead", []string{"Sec"})
+	require.NoError(t, err)
+	v, err := rt.s.ApproveReview(t.Context(), "team", id, "Sec", "ok", 0)
+	require.NoError(t, err, "the last reviewer's approval is not refused by a by rule on task.complete")
+	assert.True(t, v.Complete)
+}
