@@ -288,27 +288,37 @@ func rulesJSON(pb *playbook.Playbook) string {
 	if !pb.Rules.Active() {
 		return ""
 	}
-	b, err := json.Marshal(board.PlaybookRules{Reviewers: pb.Rules.Reviewers, Evidence: pb.Rules.Evidence, Level: pb.Rules.Level})
+	b, err := json.Marshal(board.PlaybookRules{Reviewers: pb.Rules.Reviewers, Evidence: pb.Rules.Evidence, Level: pb.Rules.Level, ReviewersLevel: pb.Rules.ReviewersLevel, EvidenceLevel: pb.Rules.EvidenceLevel, EvidenceLevels: pb.Rules.EvidenceLevels})
 	if err != nil {
 		return ""
 	}
 	return string(b)
 }
 
-// startedNote is the line the new team's board gets: which playbook file took the ask, its version, and the task rules that apply (none of them refuse anything in this version).
+// startedNote is the line the new team's board gets: which playbook file took the ask, its version, and each task rule that applies with its real level.
 func startedNote(pb *playbook.Playbook, ask playbook.Ask, intakeID string, defuse func(string) string) string {
 	msg := fmt.Sprintf("[Coral] Started from an ask (%s, intake %s) by playbook %q, file %s, version %s.", defuse(ask.Source), intakeID, defuse(pb.Name), defuse(playbookLabel(pb)), pb.Hash[:min(12, len(pb.Hash))])
 	if pb.Rules.Active() {
 		var parts []string
-		if pb.Rules.Reviewers > 0 {
-			parts = append(parts, fmt.Sprintf("%d distinct approving reviewers", pb.Rules.Reviewers))
+		if pb.Rules.Reviewers > 0 && pb.Rules.ReviewersAt() != playbook.LevelOff {
+			parts = append(parts, fmt.Sprintf("%d distinct approving reviewers (%s)", pb.Rules.Reviewers, ruleLevelWords(pb.Rules.ReviewersAt())))
 		}
-		if len(pb.Rules.Evidence) > 0 {
-			parts = append(parts, "evidence: "+strings.Join(pb.Rules.Evidence, ", "))
+		for _, kind := range pb.Rules.Evidence {
+			if lv := pb.Rules.EvidenceKindAt(kind); lv != playbook.LevelOff {
+				parts = append(parts, fmt.Sprintf("evidence %s (%s)", defuse(kind), ruleLevelWords(lv)))
+			}
 		}
-		msg += " Task rules for this goal's tasks, warn only (a miss is recorded on the task and the goal, nothing is refused): " + strings.Join(parts, "; ") + "."
+		msg += " Task rules for this goal's tasks: " + strings.Join(parts, "; ") + "."
 	}
 	return msg
+}
+
+// ruleLevelWords says what a level does to a task's move.
+func ruleLevelWords(level string) string {
+	if level == playbook.LevelRequire {
+		return "required: a move that misses it is refused until it is met or the Operator waives it"
+	}
+	return "warn: a miss is recorded on the task and the goal, nothing is refused"
 }
 
 func intakeReply(in *board.Intake, label string, duplicate bool, notes []string, problems []playbook.Problem, path string) map[string]any {
@@ -598,7 +608,7 @@ func codingTeamAgents(brief string) []launchTeamAgent {
 		{"Backend Dev", "You are a backend developer. Build services, APIs and data storage, write their tests, and keep them secure and fast." + wait},
 		{"Security Reviewer", "You are a security expert. Review code for vulnerabilities (OWASP top 10, injection, auth issues, data exposure), audit dependencies, and recommend security best practices." + wait},
 	}
-	orch := "You are the orchestrator. Break down the task, assign work to the team via the message board, and track progress. Do not write code yourself — delegate to the other agents. When to ask the Operator comes from the playbook's instructions and the team's working instructions." +
+	orch := "You are the orchestrator. Break down the task, assign work to the team via the message board, and track progress. Do not write code yourself — delegate to the other agents. When to ask the Operator comes from the playbook's instructions and the team's working instructions. The default advice to discuss your plan with the Operator before posting assignments does not apply to this team: the ask is the brief, so post your assignments as soon as you have read the board, and do not wait for the Operator to approve a plan." +
 		"\n\nThis team was started by an ask posted to Coral's intake, and a goal for it is on the team's board (run `coral-board goal list`). Your brief:\n\n" + brief
 	agents := []launchTeamAgent{{Name: "Orchestrator", Prompt: orch, Capabilities: caps("notebook")}}
 	for _, r := range roles {
