@@ -90,6 +90,9 @@ func TestTaskAddMergesARepeatedBlockedBy(t *testing.T) {
 		{[]string{"2,1", "[3]", "#4 #5"}, `[2,1,3,4,5]`},
 		{[]string{"2", "#2"}, `[2]`},
 		{[]string{"2", `[{"task_id":2,"condition":"success"}]`, "2"}, `[{"condition":"success","task_id":2}]`},
+		// A dependency that names a board never takes the place of this board's task of the same number, in either order.
+		{[]string{"2", `[{"task_id":2,"board_id":"other"}]`}, `[2,{"board_id":"other","task_id":2}]`},
+		{[]string{`[{"task_id":2,"board_id":"other"}]`, "2", `[{"task_id":2,"board_id":"other"}]`}, `[{"board_id":"other","task_id":2},2]`},
 	} {
 		srv := newRecordingServer(t)
 		args := []string{"task", "add", "Ship it", "--goal", "1"}

@@ -376,9 +376,13 @@ func mergeBlockedBy(values []any) any {
 	return out
 }
 
-// blockedByTask is the task a dependency names (0 when it names none) and whether it is written as an object.
+// blockedByTask is the task of this board a dependency names (0 when it names none, or names a board: that is only ever an exact duplicate of itself)
+// and whether it is written as an object.
 func blockedByTask(item any) (float64, bool) {
 	if object, ok := item.(map[string]any); ok {
+		if _, otherBoard := object["board_id"]; otherBoard {
+			return 0, true
+		}
 		id, _ := object["task_id"].(float64)
 		return id, true
 	}
