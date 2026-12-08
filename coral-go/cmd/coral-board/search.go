@@ -87,7 +87,7 @@ func cmdSearch() {
 		vals.Set("system", "1")
 	}
 	args = []string{text}
-	data, status, err := apiCallRawAt("/api/agent", "GET", "/board/search?"+vals.Encode(), nil, 20*time.Second)
+	data, status, err := apiCallRawAt("/api/agent", "GET", "/board/search?"+vals.Encode(), nil, 30*time.Second)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		clierr.Exit1()
