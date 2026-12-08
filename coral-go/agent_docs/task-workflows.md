@@ -432,8 +432,10 @@ Task details show instructions, dependency conditions, inputs, and results.
 - `termination`: prerequisite succeeded, failed, or was cancelled; any required artifacts must still exist.
 
 All dependencies must be satisfied. For branching alternatives, create separate
-tasks with the corresponding conditions. Short form `--blocked-by '[101,102]'`
-means success dependencies. Conditions can reference another local board with
+tasks with the corresponding conditions. Short forms `--blocked-by 101,102`,
+`--blocked-by "101 102"`, `--blocked-by "#101 #102"` and `--blocked-by '[101,102]'`
+mean success dependencies. `task add` checks every option before it creates
+anything: a bad value, or a word too many (an unquoted title), creates nothing. Conditions can reference another local board with
 `board_id`; they do not span remote Coral installations.
 
 Cancellation does **not** satisfy success dependencies, including old shorthand

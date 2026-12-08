@@ -26,7 +26,7 @@ Subcommands:
   current [--json]               Show your current in-progress task
                                  (--json: the task as JSON, null when there is none)
   detail <id> [--json]           Read instructions, prerequisites and artifacts
-  edit <id> [--title TEXT] [--body TEXT] [--priority P] [--blocked-by JSON]
+  edit <id> [--title TEXT] [--body TEXT] [--priority P] [--blocked-by IDS]
                                  Edit an unstarted task (any of the options)
   publish <id>                   Publish a draft
   complete <id> [--message "note"] [--outcome success|failed]
@@ -35,7 +35,7 @@ Subcommands:
   cancel <id> --message "reason"
 
 Add options:
-  --blocked-by '[{"task_id":1,"condition":"success","required_artifacts":["build"]}]'
+  --blocked-by 2,3   (or "2 3", "#2 #3", or the JSON: '[{"task_id":1,"condition":"success","required_artifacts":["build"]}]')
   --outputs "build,report" --workflow NAME --stage NAME
   --workflow-instructions TEXT --parent ID --retry-of ID
   --completion-gates '[{"type":"report","artifact":"report"}]'  (EXPERIMENTAL, disabled by default: the server rejects new gate declarations unless it enables the feature; existing gates are inactive)
@@ -93,7 +93,7 @@ func cmdTask() {
 
 func cmdTaskAdd(args []string) {
 	// Reorder args: pull the title (first non-flag arg) out so flags can appear after it.
-	var reordered []string
+	var reordered, extra []string
 	var title string
 	for i := 0; i < len(args); i++ {
 		if strings.HasPrefix(args[i], "-") {
@@ -104,13 +104,15 @@ func cmdTaskAdd(args []string) {
 			}
 		} else if title == "" {
 			title = args[i]
+		} else {
+			extra = append(extra, args[i]) // refused below, never dropped
 		}
 	}
 
 	fs := flag.NewFlagSet("task-add", flag.ContinueOnError)
 	priority := fs.String("priority", "medium", "Task priority (critical, high, medium, low)")
 	taskBody := fs.String("body", "", "Detailed description/instructions")
-	blockedBy := fs.String("blocked-by", "", "Dependency IDs or rule objects as JSON")
+	blockedBy := fs.String("blocked-by", "", "Tasks it waits on: 2,3 or \"2 3\" or \"#2 #3\", or rule objects as JSON")
 	outputs := fs.String("outputs", "", "Comma-separated required artifact names")
 	workflow := fs.String("workflow", "", "Workflow name")
 	stage := fs.String("stage", "", "Workflow stage")
@@ -124,6 +126,10 @@ func cmdTaskAdd(args []string) {
 		fmt.Fprintln(os.Stderr, `Usage: coral-agent task add "title" [--body "details"] [--priority P]`)
 		clierr.Exit1()
 	}
+	if extra = append(extra, fs.Args()...); len(extra) > 0 {
+		fmt.Fprintf(os.Stderr, "Error: task add takes one title; %q is one word too many. Quote a title of several words, and give an option one value (--blocked-by \"2 3\"). Nothing was created.\n", extra[0])
+		os.Exit(2)
+	}
 
 	reqBody := map[string]any{
 		"title":      title,
@@ -134,10 +140,10 @@ func cmdTaskAdd(args []string) {
 		reqBody["body"] = *taskBody
 	}
 	if *blockedBy != "" {
-		var deps any
-		if err := json.Unmarshal([]byte(*blockedBy), &deps); err != nil {
-			fmt.Fprintln(os.Stderr, "Invalid --blocked-by JSON:", err)
-			clierr.Exit1()
+		deps, err := clihelp.ParseBlockedBy(*blockedBy) // 2,3 or "2 3" or "#2 #3" or the JSON (CLI sprint item d)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "Error: %v. Nothing was created.\n", err)
+			os.Exit(2)
 		}
 		reqBody["blocked_by"] = deps
 	}
@@ -410,7 +416,7 @@ func cmdTaskDetail(args []string) {
 
 func cmdTaskEdit(args []string) {
 	if len(args) < 1 {
-		fmt.Fprintln(os.Stderr, "Usage: coral-agent task edit <id> [--title TEXT] [--body TEXT] [--priority P] [--blocked-by JSON]")
+		fmt.Fprintln(os.Stderr, "Usage: coral-agent task edit <id> [--title TEXT] [--body TEXT] [--priority P] [--blocked-by IDS]")
 		clierr.Exit1()
 	}
 	id := positiveTaskID(args[0])
@@ -418,15 +424,15 @@ func cmdTaskEdit(args []string) {
 	fs.String("title", "", "Task title")
 	fs.String("body", "", "Task details")
 	fs.String("priority", "", "Task priority")
-	fs.String("blocked-by", "", "Dependency JSON")
+	fs.String("blocked-by", "", "Tasks it waits on: 2,3 or \"2 3\" or \"#2 #3\", or JSON")
 	clihelp.ParseFlags(fs, args[1:], func() string { return commandUsage(os.Args[1], os.Args[2:]) })
 	body := map[string]any{"session_id": resolveSessionID()}
 	fs.Visit(func(f *flag.Flag) {
 		if f.Name == "blocked-by" {
-			var deps any
-			if err := json.Unmarshal([]byte(f.Value.String()), &deps); err != nil {
-				fmt.Fprintln(os.Stderr, err)
-				clierr.Exit1()
+			deps, err := clihelp.ParseBlockedBy(f.Value.String())
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "Error: %v. Nothing was changed.\n", err)
+				os.Exit(2)
 			}
 			body["blocked_by"] = deps
 		} else {

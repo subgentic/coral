@@ -19,12 +19,12 @@ import (
 func cmdTaskAdd(st *boardState, args []string) {
 	// Reorder args: pull the title (first non-flag arg) out so flags can appear after it.
 	// Go's flag package stops at the first non-flag arg, so we move flags before the title.
-	var reordered []string
+	var reordered, extra []string
 	var title string
 	for i := 0; i < len(args); i++ {
 		if strings.HasPrefix(args[i], "-") {
 			reordered = append(reordered, args[i])
-			if args[i] == "--self" || args[i] == "-self" || args[i] == "--later" || args[i] == "-later" {
+			if switchName := strings.TrimLeft(args[i], "-"); switchName == "self" || switchName == "later" || switchName == "force" {
 				continue // a switch: the word after it is the title, not its value
 			}
 			if i+1 < len(args) && !strings.HasPrefix(args[i+1], "-") {
@@ -33,6 +33,8 @@ func cmdTaskAdd(st *boardState, args []string) {
 			}
 		} else if title == "" {
 			title = args[i]
+		} else {
+			extra = append(extra, args[i]) // a second title word, or a second value given to an option: refused below, never dropped
 		}
 	}
 
@@ -40,7 +42,7 @@ func cmdTaskAdd(st *boardState, args []string) {
 	priority := fs.String("priority", "medium", "Task priority (critical, high, medium, low)")
 	taskBody := fs.String("body", "", "Detailed description/instructions")
 	assignee := fs.String("assignee", "", "Assign task to a specific agent")
-	blockedBy := fs.String("blocked-by", "", "Dependency JSON: [1] or [{\"task_id\":1,\"condition\":\"success\",\"required_artifacts\":[\"build\"]}]")
+	blockedBy := fs.String("blocked-by", "", "Tasks it waits on: 2,3 or \"2 3\" or \"#2 #3\", or JSON: [1] or [{\"task_id\":1,\"condition\":\"success\",\"required_artifacts\":[\"build\"]}]")
 	outputs := fs.String("outputs", "", "Comma-separated required output artifact names")
 	workflow := fs.String("workflow", "", "Workflow name (e.g. Build -> Test -> Release)")
 	stage := fs.String("stage", "", "Stage name")
@@ -66,6 +68,40 @@ func cmdTaskAdd(st *boardState, args []string) {
 	if title == "" {
 		fmt.Fprintln(os.Stderr, `Usage: coral-board task add "title" [--body "details"] [--priority P] [--assignee "Agent Name"] [--reviewers "A,B"]`)
 		clierr.Exit1()
+	}
+	// Every value is checked here, before the first request: a bad one creates nothing (CLI sprint item d: a task was made and then its --blocked-by refused).
+	extra = append(extra, fs.Args()...) // a word the option parser left over
+	if len(extra) > 0 {
+		fmt.Fprintf(os.Stderr, "Error: task add takes one title; %q is one word too many. Quote a title of several words, and give an option one value (--blocked-by \"2 3\"). Nothing was created.\n", extra[0])
+		os.Exit(2)
+	}
+	if goalGiven && *goal <= 0 { // --goal 0 is a goal that does not exist, as the API says (#7239), not "no goal"
+		fmt.Fprintf(os.Stderr, "--goal needs a goal ID, a whole number of 1 or more (got %d)\n", *goal)
+		clierr.Exit1()
+	}
+	var remindAtUTC string
+	if *remindAt != "" {
+		at, err := parseWhen(*remindAt, time.Now())
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "--remind-at:", err)
+			clierr.Exit1()
+		}
+		remindAtUTC = at.UTC().Format(time.RFC3339)
+	}
+	var deps any
+	if *blockedBy != "" {
+		var err error
+		if deps, err = clihelp.ParseBlockedBy(*blockedBy); err != nil {
+			fmt.Fprintf(os.Stderr, "Error: %v. Nothing was created.\n", err)
+			os.Exit(2)
+		}
+	}
+	var gates any
+	if *completionGates != "" {
+		if err := json.Unmarshal([]byte(*completionGates), &gates); err != nil {
+			fmt.Fprintln(os.Stderr, "Invalid --completion-gates JSON:", err)
+			clierr.Exit1()
+		}
 	}
 	subscriberID := resolveSubscriberID()
 	if *followUp > 0 {
@@ -122,27 +158,13 @@ func cmdTaskAdd(st *boardState, args []string) {
 		cmdTaskAddFromRequest(st, *goalFrom, title, *taskBody, *priority, *assignee, subscriberID, goalGiven || *blockedBy != "" || *workflow != "" || *outputs != "" || *reviewers != "" || *remindAt != "" || *parent != 0 || *retryOf != 0 || *completionGates != "" || *stage != "" || *instructions != "")
 		return
 	}
-	if goalGiven && *goal <= 0 { // --goal 0 is a goal that does not exist, as the API says (#7239), not "no goal"
-		fmt.Fprintf(os.Stderr, "--goal needs a goal ID, a whole number of 1 or more (got %d)\n", *goal)
-		clierr.Exit1()
-	}
 	if *goal > 0 {
 		reqBody["goal_id"] = *goal
 	}
-	if *remindAt != "" {
-		at, err := parseWhen(*remindAt, time.Now())
-		if err != nil {
-			fmt.Fprintln(os.Stderr, "--remind-at:", err)
-			clierr.Exit1()
-		}
-		reqBody["remind_at"] = at.UTC().Format(time.RFC3339)
+	if remindAtUTC != "" {
+		reqBody["remind_at"] = remindAtUTC
 	}
-	if *blockedBy != "" {
-		var deps any
-		if err := json.Unmarshal([]byte(*blockedBy), &deps); err != nil {
-			fmt.Fprintln(os.Stderr, "Invalid --blocked-by JSON:", err)
-			clierr.Exit1()
-		}
+	if deps != nil {
 		reqBody["blocked_by"] = deps
 	}
 	var required []string
@@ -152,12 +174,7 @@ func cmdTaskAdd(st *boardState, args []string) {
 		}
 	}
 	workflowBody := map[string]any{"name": *workflow, "stage": *stage, "instructions": *instructions, "required_outputs": required, "parent_task_id": *parent, "retry_of": *retryOf}
-	if *completionGates != "" {
-		var gates any
-		if err := json.Unmarshal([]byte(*completionGates), &gates); err != nil {
-			fmt.Fprintln(os.Stderr, "Invalid --completion-gates JSON:", err)
-			clierr.Exit1()
-		}
+	if gates != nil {
 		workflowBody["completion_gates"] = gates
 	}
 	if *reviewers != "" {
