@@ -140,10 +140,10 @@ func (h *SessionsHandler) SearchAgentBoard(w http.ResponseWriter, r *http.Reques
 		h.logSearchRead(r, who, requested, "ok", "board-search", boardTargets(boards), int(res.Total))
 	}
 	var chats []board.WorkHit
-	chatsMore := false
+	chatsMore, chatsPartial := false, false
 	if sources["history"] {
 		var refused answer
-		if chats, chatsMore, refused = h.searchChatHits(r, sessionID, vals, who, requested, workLimit, q.Since, q.Until, sourceNamed(vals, "history")); refused != nil {
+		if chats, chatsMore, chatsPartial, refused = h.searchChatHits(r, sessionID, vals, who, requested, workLimit, q.Since, q.Until, sourceNamed(vals, "history")); refused != nil {
 			refused(w)
 			return
 		}
@@ -162,6 +162,9 @@ func (h *SessionsHandler) SearchAgentBoard(w http.ResponseWriter, r *http.Reques
 	out := map[string]any{"results": results, "more": more, "messages": res.Messages, "total": total, "limit": q.Limit, "board": boardKey, "reach": requested}
 	if requested != store.SearchReachOwn && (sources["tasks"] || sources["goals"]) {
 		out["work_scope"] = "this board only" // the wider reach is for messages and past chats; tasks and goals are always the agent's own board's
+	}
+	if chatsPartial {
+		out["history_partial"] = true // the time for past chats ran out (#25031): --source history reads longer
 	}
 	if len(results) == 0 && res.NextCursor == "" {
 		if near, without := searchEmptyHints(r.Context(), h.bs, boardKey, vals, q.Since, q.Until, sources); len(near) > 0 || len(without) > 0 {
@@ -359,16 +362,16 @@ func searchWorkResultsFound(ctx context.Context, bs *board.Store, boardKey strin
 // searchChatHits is the history source of the one search (#19236): the turns of the caller's chats (its lineage, or the wider reach's) that match, as the one result shape: id is the turn's index in its session, session names
 // the chat, title the agent, state the role, at the turn's time. The same search the history route runs, with --agent (sessions of that agent name), --author (user, assistant or both) and the period. In the default mix a
 // history that cannot be read (an unknown session, a reach refusal that the messages already answered) is left out; named on purpose it is the answer.
-func (h *SessionsHandler) searchChatHits(r *http.Request, sessionID string, vals url.Values, who searchCaller, requested string, limit int, since, until string, named bool) ([]board.WorkHit, bool, answer) {
+func (h *SessionsHandler) searchChatHits(r *http.Request, sessionID string, vals url.Values, who searchCaller, requested string, limit int, since, until string, named bool) ([]board.WorkHit, bool, bool, answer) {
 	text := strings.TrimSpace(vals.Get("q"))
 	if text == "" {
 		if named {
-			return nil, false, func(w http.ResponseWriter) { errBadRequest(w, "searching past chats needs the text to look for") }
+			return nil, false, false, func(w http.ResponseWriter) { errBadRequest(w, "searching past chats needs the text to look for") }
 		}
-		return nil, false, nil
+		return nil, false, false, nil
 	}
 	if len(text) > 1000 {
-		return nil, false, func(w http.ResponseWriter) { errBadRequest(w, "query exceeds maximum length of 1000 characters") }
+		return nil, false, false, func(w http.ResponseWriter) { errBadRequest(w, "query exceeds maximum length of 1000 characters") }
 	}
 	p := historySearch{query: text, includeAncestors: true, agent: strings.TrimSpace(vals.Get("agent")), roles: parseRoles("assistant,user"), limit: limit, maxExcerptChars: 300}
 	if vals.Get("include_current") != "1" {
@@ -377,7 +380,7 @@ func (h *SessionsHandler) searchChatHits(r *http.Request, sessionID string, vals
 	if a := strings.TrimSpace(vals.Get("author")); a != "" {
 		p.roles = parseRoles(strings.ToLower(a))
 		if len(p.roles) == 0 || (!p.roles["user"] && !p.roles["assistant"]) {
-			return nil, false, func(w http.ResponseWriter) { errBadRequest(w, "author is user, assistant or both (user,assistant)") }
+			return nil, false, false, func(w http.ResponseWriter) { errBadRequest(w, "author is user, assistant or both (user,assistant)") }
 		}
 	}
 	if t, err := parseFlexibleTimestamp(since); err == nil {
@@ -386,12 +389,15 @@ func (h *SessionsHandler) searchChatHits(r *http.Request, sessionID string, vals
 	if t, err := parseFlexibleTimestamp(until); err == nil {
 		p.until = t
 	}
-	matches, sessions, _, _, refused := h.historyMatches(r, sessionID, p, who, requested)
+	if !named || len(parseSources(vals)) > 1 {
+		p.budget = historyBudgetMixed
+	}
+	matches, sessions, _, partial, refused := h.historyMatches(r, sessionID, p, who, requested)
 	if refused != nil {
 		if named {
-			return nil, false, refused
+			return nil, false, false, refused
 		}
-		return nil, false, nil
+		return nil, false, false, nil
 	}
 	if requested != store.SearchReachOwn {
 		h.logSearchRead(r, who, requested, "ok", "history-search", strconv.Itoa(len(sessions))+" sessions", len(matches))
@@ -412,7 +418,20 @@ func (h *SessionsHandler) searchChatHits(r *http.Request, sessionID string, vals
 		}
 		hits = append(hits, board.WorkHit{Source: "history", ID: int64(m.MessageIndex), Session: m.SessionID, Title: agents[m.SessionID], Snippet: m.Excerpt, State: m.Role, At: at})
 	}
-	return hits, more, nil
+	return hits, more, partial, nil
+}
+
+// parseSources is the sources a request names, or none.
+func parseSources(vals url.Values) []string {
+	var out []string
+	for _, v := range vals["source"] {
+		for _, n := range strings.Split(v, ",") {
+			if n = strings.TrimSpace(n); n != "" {
+				out = append(out, n)
+			}
+		}
+	}
+	return out
 }
 
 // truthyParam is a switch a request turns on with 1, true or yes.

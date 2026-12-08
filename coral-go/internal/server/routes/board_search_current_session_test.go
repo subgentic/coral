@@ -35,7 +35,7 @@ func TestBoardSearchExcludesTheCurrentChatBeforePaging(t *testing.T) {
 		if include {
 			vals.Set("include_current", "1")
 		}
-		hits, more, refused := env.handler.searchChatHits(req, "00000000-0000-4000-8000-000000000002", vals, searchCaller{}, store.SearchReachOwn, 1, "", "", true)
+		hits, more, _, refused := env.handler.searchChatHits(req, "00000000-0000-4000-8000-000000000002", vals, searchCaller{}, store.SearchReachOwn, 1, "", "", true)
 		require.Nil(t, refused)
 		require.Len(t, hits, 1)
 		if include {
