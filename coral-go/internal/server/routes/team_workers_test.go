@@ -245,3 +245,57 @@ func TestLaunchWorkerWithWorktreeUsesTheTaskNumber(t *testing.T) {
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 	require.NotContains(t, rec.Body.String(), `"worktree"`)
 }
+
+// #25138: the capabilities of a role go to the launch route, which sets them on the agent: the session row of the agent a worker started carries them.
+func TestLaunchWorkerStartsTheAgentWithTheRolesCapabilities(t *testing.T) {
+	h, dir := workerLaunchFixture(t)
+	ctx := context.Background()
+	_, err := h.bs.SaveWorker(ctx, "crew", "", board.Worker{Name: "Reader", AgentType: "claude", WorkingDir: dir,
+		Capabilities: &board.WorkerCapabilities{Allow: []string{"file_read"}, Deny: []string{"web_access"}}}, false)
+	require.NoError(t, err)
+	_, err = h.bs.CreateTask(ctx, "crew", "Seed", "", "low", "Orchestrator") // makes the board
+	require.NoError(t, err)
+	rec := callWorkerLaunch(h, ctx, "crew", "Reader", `{}`, Actor{Kind: ActorOperator, Name: "Operator"})
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	var out map[string]any
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &out))
+	sid, _ := out["session_id"].(string)
+	ls, err := h.ss.GetLiveSession(ctx, sid)
+	require.NoError(t, err)
+	require.NotNil(t, ls.Capabilities, "the role's capabilities are on the agent")
+	var caps map[string][]string
+	require.NoError(t, json.Unmarshal([]byte(*ls.Capabilities), &caps))
+	require.Equal(t, []string{"file_read"}, caps["allow"])
+	require.Equal(t, []string{"web_access"}, caps["deny"])
+}
+
+// #25138: an agent that launches a role cannot give it more than itself: a role that may write, launched by an agent that may only read, is refused by the launch route's own cap; a role within the caller's is started.
+func TestAnAgentCannotLaunchARoleAboveItsOwnCapabilities(t *testing.T) {
+	h, dir := workerLaunchFixture(t)
+	ctx := context.Background()
+	bypass, board0 := "bypassPermissions", "crew"
+	readOnly := `{"allow":["file_read"]}`
+	require.NoError(t, h.ss.RegisterLiveSession(ctx, &store.LiveSession{SessionID: "00000000-0000-4000-8000-000000000001", AgentType: "claude", AgentName: "Orchestrator", WorkingDir: dir, PermissionMode: &bypass, BoardName: &board0, Capabilities: &readOnly}))
+	_, err := h.bs.CreateTask(ctx, "crew", "Seed", "", "low", "Orchestrator") // makes the board
+	require.NoError(t, err)
+	for _, w := range []board.Worker{
+		{Name: "Writer", AgentType: "claude", WorkingDir: dir, Capabilities: &board.WorkerCapabilities{Allow: []string{"file_read", "file_write"}}},
+		{Name: "Reader", AgentType: "claude", WorkingDir: dir, Capabilities: &board.WorkerCapabilities{Allow: []string{"file_read"}}},
+	} {
+		_, err := h.bs.SaveWorker(ctx, "crew", "", w, false)
+		require.NoError(t, err)
+	}
+	require.NoError(t, h.bs.SetOrchGrant(ctx, board.OrchGrant{Project: "crew", Enabled: true, SeatSession: "00000000-0000-4000-8000-000000000001", MaxPerHour: 10, MaxLive: 10, IdleMin: 30}, "Operator"))
+	agentCtx := context.WithValue(ctx, verifiedSessionKey{}, &store.SessionTokenOwner{SessionID: "00000000-0000-4000-8000-000000000001", SessionName: "claude-x"})
+	as := Actor{Kind: ActorToken, Name: "Orchestrator", Session: "claude-x"}
+
+	rec := callWorkerLaunch(h, agentCtx, "crew", "Writer", `{}`, as)
+	require.Equal(t, http.StatusForbidden, rec.Code, rec.Body.String())
+	require.Contains(t, rec.Body.String(), agentLaunchAboveCallerCode)
+	require.Contains(t, rec.Body.String(), "capabilit")
+	m, _ := h.bs.WorkerLaunches(ctx, "crew")
+	require.Empty(t, m, "a refused launch records nothing")
+
+	rec = callWorkerLaunch(h, agentCtx, "crew", "Reader", `{}`, as)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+}
