@@ -420,7 +420,7 @@ func (h *SessionsHandler) startOnTmux(ctx context.Context, params agent.LaunchPa
 	// tmux terminal — tests inject a mock that should bypass this.
 	tmuxTerm, isTmux := h.terminal.(*ptymanager.TmuxSessionTerminal)
 	if isTmux {
-		tmuxPath, ok := tmux.IsAvailable()
+		tmuxPath, ok := tmux.IsAvailableSettled() // a lookup still running is waited for: a launch is not told "missing" for a late answer (#25102)
 		slog.Info("launch tmux availability",
 			"available", ok,
 			"resolved_path", logsafe.Path(tmuxPath),
@@ -666,7 +666,7 @@ func logTmuxNotFound() {
 }
 
 // tmuxAvailable is a variable so a test can stand in for a computer without tmux.
-var tmuxAvailable = func() bool { _, ok := tmux.IsAvailable(); return ok }
+var tmuxAvailable = func() bool { _, ok := tmux.IsAvailableSettled(); return ok }
 
 // spawnError is a failed terminal start as the launch says it: when tmux is what is missing, that and the one command for this computer (#6046), not "pty spawn failed: tmux new-session: exec: not found".
 func spawnError(err error) error {
