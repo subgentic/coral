@@ -98,6 +98,31 @@ func TestOnlyTheOperatorOrAnOpenTeamsOrchestratorEditsTheSteps(t *testing.T) {
 			tw, err = bs.TeamWorkflow(ctx, "team")
 			require.NoError(t, err)
 			assert.Nil(t, tw.Rules.AskOperator, "the removed step is gone")
+			assert.Empty(t, tw.Rules.AddedSteps, "removing its own added step clears the record")
+
+			// A step the playbook's author wrote is not the Orchestrator's to remove; the Operator may remove any.
+			kept := steps()
+			for _, n := range []int{1, 2} {
+				rec = serve(http.MethodPost, "team", boss, map[string]any{"op": "remove", "at": n, "subscriber_id": "Boss"})
+				assert.Equal(t, http.StatusForbidden, rec.Code, "step %d: %s", n, rec.Body.String())
+				assert.Contains(t, rec.Body.String(), "step_locked")
+				assert.Equal(t, kept, steps(), "a refused removal changes nothing")
+			}
+			// A step the Operator added is the Operator's too.
+			rec = serve(http.MethodPost, "team", operator, add)
+			require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+			kept = steps()
+			tw, err = bs.TeamWorkflow(ctx, "team")
+			require.NoError(t, err)
+			assert.Empty(t, tw.Rules.AddedSteps, "the Operator's own step is not recorded as an Orchestrator's")
+			last := len(mustStepTexts(t, tw.Rules.Workflow))
+			rec = serve(http.MethodPost, "team", boss, map[string]any{"op": "remove", "at": last, "subscriber_id": "Boss"})
+			assert.Equal(t, http.StatusForbidden, rec.Code, rec.Body.String())
+			assert.Contains(t, rec.Body.String(), "step_locked")
+			assert.Equal(t, kept, steps(), "a refused removal changes nothing")
+			rec = serve(http.MethodPost, "team", operator, map[string]any{"op": "remove", "at": 1, "subscriber_id": "Operator"})
+			require.Equal(t, http.StatusOK, rec.Code, "the Operator may remove any step: "+rec.Body.String())
+			assert.Less(t, steps(), kept)
 		} else {
 			assert.Equal(t, http.StatusForbidden, rec.Code, rec.Body.String())
 			assert.Contains(t, rec.Body.String(), "workflow_locked")
