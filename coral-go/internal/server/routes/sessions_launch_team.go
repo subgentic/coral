@@ -97,6 +97,12 @@ type launchTeamRequest struct {
 	} `json:"workflow_presets"`
 }
 
+// launchBeforeAgentsKey carries, in a request's context, a func(ctx, boardID) error that LaunchTeam calls once the board and team record exist and before the first member starts (the intake's goal, #25124).
+type launchBeforeAgentsKey struct{}
+
+// launchPrepareFailed is the code of a launch stopped because that func failed.
+const launchPrepareFailed = "launch_prepare_failed"
+
 // LaunchTeam launches multiple agents on a shared message board: the board decided and the request checked
 // before anything is written, then the template's knowledge, working mode and presets restored, the worktree
 // and the team record made, and each named member launched (one member's failure is its entry's error).
@@ -296,6 +302,15 @@ func (h *SessionsHandler) LaunchTeam(w http.ResponseWriter, r *http.Request) {
 	if h.bs != nil && body.BoardName != "" && boardCreated && !seedGrant { // a new team the Operator did not launch starts with the grant OFF: the default for a board's one Orchestrator is the Operator's own teams' (#19507)
 		if err := h.bs.SeedOrchGrantOff(ctx, body.BoardName); err != nil {
 			log.Printf("the new team's Orchestrator grant was not written (%s): %v", body.BoardName, err)
+		}
+	}
+	// A caller that has something to make before any agent runs (an ask's goal, #25124) gets the board's id here; a failure stops the launch and takes it back.
+	if prepare, _ := r.Context().Value(launchBeforeAgentsKey{}).(func(context.Context, string) error); prepare != nil && body.BoardName != "" {
+		if perr := prepare(ctx, body.BoardName); perr != nil {
+			attempt.Finish(tracking.OutcomeFailure, tracking.FailSpawnFailed, 0, len(body.Agents))
+			h.rollBackTeamLaunch(ctx, body, teamID, worktreePath, branchCreated, boardCreated)
+			writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "code": launchPrepareFailed, "error": perr.Error(), "board": body.BoardName, "rolled_back": true})
+			return
 		}
 	}
 	var launched []map[string]any
