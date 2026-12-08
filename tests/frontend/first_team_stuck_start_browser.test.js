@@ -45,8 +45,9 @@ const {BASE}=require('./test_base');
    check(!!c?.restart&&c.restart.text==='Restart'&&c.restart.action==='agent-restart-same'&&c.restart.sid===session.session_id&&c.restart.type==='claude'&&c.restart.name===live,`a Restart for this agent is offered at ${width}`,c);
    await shot(`first-team-stuck-${width}`);
   }
+  // Restart is only asked for, never sent: the page's call is recorded and answered with a stand-in 200. A real restart relaunches the team's agent in the background, which on a slower machine finishes after the cleanup below and brings the board back (#25264).
   const clicked=await liveName();
-  await ev(`(()=>{window.__restartCalls=[];const f=window.fetch;window.__stuckFetch=f;window.fetch=(...a)=>{if(String(a[0]).includes('/restart'))window.__restartCalls.push(String(a[0]));return f(...a);};document.querySelector('.first-team-restart').click();return true;})()`);
+  await ev(`(()=>{window.__restartCalls=[];const f=window.fetch;window.__stuckFetch=f;window.fetch=(...a)=>{if(String(a[0]).includes('/restart')){window.__restartCalls.push(String(a[0]));return Promise.resolve(new Response('{"ok":true}',{status:200,headers:{'Content-Type':'application/json'}}));}return f(...a);};document.querySelector('.first-team-restart').click();return true;})()`);
   await waitFor(`window.__restartCalls.length>0`,'Restart asks the server to restart this agent',8000).catch(()=>{});
   const calls=await ev(`window.__restartCalls`);
   check(calls.length>0&&calls.every(u=>u.includes('/api/sessions/live/'+encodeURIComponent(clicked)+'/restart')),'Restart asks the server to restart this agent',{calls,clicked});
