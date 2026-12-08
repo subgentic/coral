@@ -30,13 +30,13 @@ async function request(path, method = 'GET', body) {
 }
 async function copy(text, note) { try { await navigator.clipboard.writeText(text); note.textContent = 'Copied.'; } catch { note.textContent = 'Could not copy. Select and copy the code below.'; } }
 export async function initJoinKeys() {
-    const anchor = document.getElementById('net-group-hub');
+    const anchor = document.getElementById('net-group-keys') || document.getElementById('net-group-hub'); // under Settings > Advanced (#25097)
     if (!anchor || document.getElementById('hub-join-keys')) return;
     await loadStyles('hub_join.css');
     const host = el('section', null, 'hub-join'); host.id = 'hub-join-keys'; anchor.append(host);
     document.addEventListener('coral:settings-closed', () => { host.replaceChildren(); host.remove(); }, { once: true });
     if (!local()) {
-        host.append(el('h3', 'Keys for a self-hosted Hub'), line('Manage self-hosted Hub keys at the computer: open its dashboard, then Settings → Network → Coral Hub → Keys for a self-hosted Hub.'));
+        host.append(el('h3', 'Keys for a self-hosted Hub'), line('Manage self-hosted Hub keys at the computer: open its dashboard, then Settings → Coral Hub and remote access → Advanced → Keys for a self-hosted Hub.'));
         return;
     }
     const steps = (created = false) => {

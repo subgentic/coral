@@ -95,3 +95,7 @@
 .row-size-setting { flex-wrap: wrap; } /* at 200% text on a phone the two do not fit side by side: Compact goes under Normal rather than being cut (phone_targets_census_b, task #24243) */
 .row-size-setting > .btn { flex: 1 1 0; min-width: max-content; padding-inline: var(--space-sm); white-space: normal; }
 .row-size-setting > .btn > svg { flex: none; }
+/* Open Coral on your phone (task #25097): the same-Wi-Fi way is a small link under the Hub way; the pairing QR mounts in #net-phone-pair once connected */
+.net-phone-wifi-link { background: none; border: 0; padding: 0; min-height: 24px; font: inherit; color: var(--link-text); text-decoration: underline; cursor: pointer; }
+#net-phone-pair:empty { display: none; }
+#net-phone-pair .cloud-pair-browser { margin: 0; }
