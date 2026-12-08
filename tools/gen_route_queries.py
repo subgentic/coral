@@ -123,6 +123,9 @@ ENUM = {
     'GET /api/team-artifacts': {'versions': ['newest', 'all'], 'starred_first': ['true']},
     # The artifact link form (#3168): only v=2 passes; any other value or a second v is refused. open=1 (#11836, #11845) is the viewer's Open in new tab (a readable tab, not a download); only that exact value passes.
     'GET /api/artifacts/{}': {'v': ['2'], 'open': ['1']},
+    # The New team and New agent folder checks (task #25090): check=1 asks whether a folder is there, and a missing or refused one is the answer {"missing": true} with 200, not a 403
+    # the browser logs; only that exact value passes (the handler acts on "1" only).
+    'GET /api/filesystem/list': {'check': ['1']},
     # The earlier versions' comments (#6459, #13502): the handler acts on series=1 only and ignores any other value, so only that exact value passes (the shell sends nothing else).
     'GET /api/artifacts/{}/comments': {'series': ['1']},
     # The token-usage summary without its per-session list (#9820, coral-hub): include accepts only totals; any other word is refused here as it is by the handler.
