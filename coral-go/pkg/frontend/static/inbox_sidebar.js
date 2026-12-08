@@ -56,7 +56,7 @@ import { markHidden } from './visible_marks.js';
 const { numbered } = await importOnce('./goal_task_words.js');
 import { onInboxHooks, setInboxCount, askOf, updateInboxTab, needsCount } from './inbox_tab.js';
 const { coralInboxAdapter, savedExpandFor, listInboxGoals, goalStateTotals, readGoalStateTotals, goalsReadFailed, goalsUnanswered, goalsUpdateNote, doneGoalsCapped, taskReadState } = await importOnce('./inbox_coral.js');
-const { closedGoalRows, madeByPerson } = await importOnce('./goal_closed_items.js'); // 'Goal closed as done by <agent>' with Reopen: listed, not counted (#15257)
+const { closedGoalRows, madeByPerson, readResults } = await importOnce('./goal_closed_items.js'); // 'Goal closed as done by <agent>' with Reopen: listed, not counted (#15257)
 const WA = await importOnce('./inbox_waiting_agent.js'); // the Operator's answered asks and sent comments, still waiting on an agent (#19904, #19916)
 const AW = await importOnce('./inbox_agent_wait.js'), { stillWaitingOnAgent } = AW; // what Waiting on an agent says of the agent (#19904)
 const { agentLink } = await importOnce('./agent_link.js'); // an agent's name is one shared helper everywhere (#12168)
@@ -355,7 +355,14 @@ const uncommittedNote = g => { // "3 files in shop not committed" on a goal's ro
 const goalDoneRows = () => noteListed(doneGoals(goals, goalTeamHere)).map(g => ({ goalDone: g, session_id: `goal_done:${goalTeamHere(g)}:${g.id}`, display_name: `Goal: ${markedText(g.title)}`, board_project: splitKey(goalTeamHere(g)).name, server: splitKey(goalTeamHere(g)).server, waiting_kind: 'goal_done', waiting_summary: [(g.done_when || g.doneWhen) ? `Done when: ${markedText(g.done_when || g.doneWhen)}` : 'Every task is done.', uncommittedNote(g)].filter(Boolean).join(' \u00b7 '), waiting_since: quietEndsAt(g) ? new Date(quietEndsAt(g)).toISOString() : (g.looks_done_at || g.updated_at) })); // since the row appeared: its last task's completion (#12081) plus the quiet period (#12161), not since the goal was made or edited
 const noteListed = rows => { importOnce('./goal_done_listed.js').then(m => m.noteListed(rows, goalTeamHere)).catch(() => {}); return rows; }; // the rows drawn are told to the computer once each: its "shown once" entry (#21470)
 let closedGoals = [], closedReadAt = 0; // goals closed as done lately, read at most once a minute apart from the open goals (#15257)
-const closedByAgentRows = () => closedGoalRows(closedGoals, goalTeamHere, { reopen: async g => { try { const r = await (await importOnce('./goal_write.js')).goalWrite(g.board_id, 'goal_update', g.id, `/goals/${g.id}`, 'PATCH', { subscriber_id: OPERATOR_ID, state: 'active' }); if (!r.ok) throw new Error(`HTTP ${r.status}`); closedGoals = closedGoals.filter(x => !(x.id === g.id && x.board_id === g.board_id)); syncGoalDoneCount(); sayLive(`Reopened goal #${g.id}. The team read it on the board.`); showToast(`Goal #${g.id} reopened. The team read it on the board.`); refreshGoals(true); renderInboxNav(true); } catch (e) { showToast(`Not reopened: ${e && e.message || 'try again'}`, true); } }, dismissed: () => { syncGoalDoneCount(); renderInboxNav(true); } });
+const closedByAgentRows = () => closedGoalRows(closedGoals, goalTeamHere, { reopen: async g => { try { const r = await (await importOnce('./goal_write.js')).goalWrite(g.board_id, 'goal_update', g.id, `/goals/${g.id}`, 'PATCH', { subscriber_id: OPERATOR_ID, state: 'active' }); if (!r.ok) throw new Error(`HTTP ${r.status}`); closedGoals = closedGoals.filter(x => !(x.id === g.id && x.board_id === g.board_id)); syncGoalDoneCount(); sayLive(`Reopened goal #${g.id}. The team read it on the board.`); showToast(`Goal #${g.id} reopened. The team read it on the board.`); refreshGoals(true); renderInboxNav(true); } catch (e) { showToast(`Not reopened: ${e && e.message || 'try again'}`, true); } }, open: (g, item) => openClosedResult(g, item), dismissed: () => { syncGoalDoneCount(); renderInboxNav(true); } });
+/** A finished goal's result (task #25094): the goal's page on its Artifacts tab with the file open, and Back returns to Needs you as it was. */
+function openClosedResult(g, item) {
+    const focusedRow = document.activeElement?.closest?.('tr[data-key], .nl-row[data-needs-key]');
+    itemOpeners.set('needs', { key: focusedRow?.dataset.key || focusedRow?.dataset.needsKey || '', scroll: $('group-table-view')?.scrollTop || 0 });
+    goalArtifactIntent = { team: g.board_id, id: g.id, tab: 'artifacts', item, files: {} };
+    go({ ...folderRoute, id: g.board_id, item: g.id });
+}
 const goalDoneLine = g => `Goal looks done: ${markedText(g.title)}`;
 /** A question an agent asked the Operator (post --ask, wait --operator, #11417): a row of Needs you, opened whole in a dialog with a Reply box. */
 const askRows = () => operatorAsks().map(a => ({ operatorAsk: a, session_id: askKey(a), display_name: a.asker, board_project: a.board, board_label: a.board_label || '', server: a.server || '', waiting_kind: 'ask', waiting_summary: askLine(a), waiting_since: a.at }));
@@ -898,7 +905,7 @@ function welcomeActions(w) {
     box.append(go);
     if (w.dismiss) {
         const ignore = () => importOnce('./welcome_swipe.js').then(m => m.dismissWithUndo(w)).catch(() => sayLive('Not dismissed: try again.')); // says it, with Undo in the toast (#17410)
-        box.append(moreMenu([{ label: 'Dismiss', title: 'Take it out of Needs you; nobody is told', run: ignore }], w.title)); // A sole Dismiss is direct at both widths (#20203).
+        box.append(moreMenu([...(w.more || []), { label: 'Dismiss', title: 'Take it out of Needs you; nobody is told', run: ignore }], w.title)); // A sole Dismiss is direct at both widths (#20203).
     } // The primary button already offers the non-dismissible welcome action.
     return box;
 }
@@ -1099,6 +1106,7 @@ async function readGoals() {
     if (!isCloud() && Date.now() - closedReadAt > 60000) { // the goals an agent closed lately, for their row; its own read, before the main one so a failure here never marks that read failed
         closedReadAt = Date.now();
         try { closedGoals = (await listInboxGoals(true, goalFilters.archived)).filter(g => String(g.state || '').toLowerCase() === 'done' && g.closed_by); } catch { /* the rows stay as they were */ }
+        readResults(closedGoals, goalTeamHere).then(found => { if (found) renderInboxNav(true); }).catch(() => {}); // what a finished goal made, for its row's Open result (task #25094)
         syncGoalDoneCount(); // the count moves with the rows it counts: they are drawn from closedGoals as soon as it is read, and the sync at the end of this read waits for the settings and the skills (#18067: goal_closed_row read the count between the two)
     }
     try {
@@ -1725,7 +1733,7 @@ export function showTeamNeeds(host, team, { onCount = () => {} } = {}) {
     return dispose;
 }
 
-const openNeedsItem = s => { if (s.waitItem) { openWaitItem(s); return; } if (s.skillReview) { openSkill(s.skillReview); return; } if (s.goalDone) { openGoalDone(s.goalDone, false, `${sessionServer(s)}:${s.session_id}`); return; } if (s.proposal) { openProposalDialog(s.proposal, 'view'); return; } if (s.review) { openReview(s.review); return; } if (s.autorun) { openRun(s.autorun); return; } if (s.operatorAsk) { openAskDialog(s.operatorAsk, undefined, askRunners); return; } if (s.welcome) { runWelcome(s.welcome.id); return; } if (!s.review && !s.autorun && s.waiting_kind === 'permission') { importOnce('./inbox_agent_card.js').then(m => { if (m.canOpenCard(s)) m.openAgentCard(s); else openInAgents(s); }); return; } openInAgents(s); };
+const openNeedsItem = s => { if (s.waitItem) { openWaitItem(s); return; } if (s.skillReview) { openSkill(s.skillReview); return; } if (s.goalDone) { openGoalDone(s.goalDone, false, `${sessionServer(s)}:${s.session_id}`); return; } if (s.proposal) { openProposalDialog(s.proposal, 'view'); return; } if (s.review) { openReview(s.review); return; } if (s.autorun) { openRun(s.autorun); return; } if (s.operatorAsk) { openAskDialog(s.operatorAsk, undefined, askRunners); return; } if (s.welcome?.open) { s.welcome.open(); return; } if (s.welcome) { runWelcome(s.welcome.id); return; } if (!s.review && !s.autorun && s.waiting_kind === 'permission') { importOnce('./inbox_agent_card.js').then(m => { if (m.canOpenCard(s)) m.openAgentCard(s); else openInAgents(s); }); return; } openInAgents(s); };
 
 function needsAbout(s) {
     const r = s.review, a = s.operatorAsk, task = s.board_task && s.board_task.status === 'in_progress' ? s.board_task : s.task;
