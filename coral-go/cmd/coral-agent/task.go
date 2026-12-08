@@ -26,6 +26,7 @@ Subcommands:
   current [--json]               Show your current in-progress task
                                  (--json: the task as JSON, null when there is none)
   detail <id> [--json]           Read instructions, prerequisites and artifacts
+                                 (task show and task view are the same)
   edit <id> [--title TEXT] [--body TEXT] [--priority P] [--blocked-by IDS]
                                  Edit an unstarted task (any of the options)
   publish <id>                   Publish a draft
@@ -72,7 +73,7 @@ func cmdTask() {
 		cmdTaskClaim(taskArgs...)
 	case "current":
 		cmdTaskCurrent(clihelp.HasFlag(taskArgs, "--json"))
-	case "detail":
+	case "detail", "show", "view": // show and view: the words agents reach for first (CLI sprint item f)
 		cmdTaskDetail(taskArgs)
 	case "edit":
 		cmdTaskEdit(taskArgs)

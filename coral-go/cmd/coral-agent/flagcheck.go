@@ -13,7 +13,7 @@ func checkTaskFlags(sub string, args []string) error {
 	switch sub {
 	case "list", "current":
 		return clihelp.CheckFlags(args, clihelp.FlagSpec{Bools: []string{"--json"}})
-	case "detail":
+	case "detail", "show", "view":
 		return clihelp.CheckFlags(args, clihelp.FlagSpec{Bools: []string{"--json"}, Positional: 1})
 	}
 	return nil
