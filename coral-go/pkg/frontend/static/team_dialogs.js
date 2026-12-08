@@ -425,16 +425,19 @@ async function _checkNewTeamFolder({ validate = false } = {}) {
     const stillCurrent = () => input.value.trim() === dir && server === _effectiveServer(launch.server);
     const refuse = words => { if (!stillCurrent()) return false; clear(); if (validate) markFieldInvalid(input, words); return false; };
     try {
-        const response = await serverFetch(server, `/api/filesystem/list?path=${encodeURIComponent(dir)}`);
+        // check=1: a folder that is not there is the answer missing, not a 403 the browser logs on every launch into a new folder (task #25090); another computer on an older Coral still answers 403 or 404
+        const response = await serverFetch(server, `/api/filesystem/list?path=${encodeURIComponent(dir)}&check=1`);
         if (!stillCurrent()) return false;
-        if (response.ok) { const data = await response.json(); if (!stillCurrent()) return false; if (data.error) return refuse('The folder cannot be read. Choose an accessible folder.'); clear(); return true; }
-        if (![403, 404].includes(response.status)) return refuse('The folder could not be checked. Check the computer and try again.');
+        let missing = [403, 404].includes(response.status);
+        if (response.ok) { const data = await response.json(); if (!stillCurrent()) return false; if (data.missing) missing = true; else { if (data.error) return refuse('The folder cannot be read. Choose an accessible folder.'); clear(); return true; } }
+        if (!missing) return refuse('The folder could not be checked. Check the computer and try again.');
         if (!canCreate) return refuse('Folder not found. Choose an existing folder or a new folder inside one that exists.');
-        const parentResponse = await serverFetch(server, `/api/filesystem/list?path=${encodeURIComponent(parent)}`);
+        const parentResponse = await serverFetch(server, `/api/filesystem/list?path=${encodeURIComponent(parent)}&check=1`);
         if (!stillCurrent()) return false;
         if (!parentResponse.ok) return refuse('The parent folder could not be found or checked. Choose an existing parent folder.');
         const parentData = await parentResponse.json();
         if (!stillCurrent()) return false;
+        if (parentData.missing) return refuse('The parent folder could not be found or checked. Choose an existing parent folder.');
         if (parentData.error || !Array.isArray(parentData.entries)) return refuse('The parent folder cannot be read. Choose an accessible parent folder.');
         if (parentData.entries.includes(m[2])) return refuse('This folder exists but cannot be read. Choose an accessible folder.');
     } catch { return refuse('The folder could not be checked. Check the computer and try again.'); }
