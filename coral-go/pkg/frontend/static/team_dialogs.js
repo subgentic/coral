@@ -3,7 +3,7 @@ import { importOnce } from './import_once.js';
 import { isSignedOut } from './overload.js';
 import { isPhoneLayout } from './phone_layout.js';
 import { scrollBehavior } from './motion.js';
-const { openWhere, useNewFolder, teamWhereMode, drawRecentFolders, renderWhere, wireWhere } = await importOnce('./team_folder_choice.js');
+const { openWhere, useNewFolder, teamWhereMode, isTeamBase, drawRecentFolders, renderWhere, wireWhere } = await importOnce('./team_folder_choice.js');
 const { checkTeamProviders, templateMemberProvider } = await importOnce('./team_provider.js');
 import { showToast, escapeHtml, escapeAttr, boardNameProblem, OPERATOR_ID } from './utils.js';
 import { loadLiveSessions } from './api.js';
@@ -208,7 +208,7 @@ document.addEventListener('team-first-task-changed', _syncTeamGate); // a CLI ch
 document.addEventListener('team-page-open', e => { const page = e.target.closest && e.target.closest('.team-page'); if (page && page.dataset.page) showTeamStep(page.dataset.page); });
 document.addEventListener('change', e => { if (e.target?.id === 'launch-team-dir') scheduleFolderTrust(e); });
 let _teamFolderGeneration = 0;
-document.addEventListener('input', e => { if (e.target && ['team-board-name', 'launch-team-dir'].includes(e.target.id)) _teamFolderGeneration++; if (e.target?.id === 'team-board-name' && _effectiveServer(launch.server) === LOCAL_SERVER && teamWhereMode() === 'new') useNewFolder(); /* a new folder follows the team's name (task #24302) */ if (e.target && (e.target.id === 'team-board-name' || e.target.id === 'launch-team-dir')) _syncTeamGate(); if (e.target && e.target.id === 'launch-team-dir') { scheduleFolderTrust(e); teamForm()?.refresh(); syncSuggestionExists(); } }); // the folder decides which trust row shows (#11889)
+document.addEventListener('input', e => { if (e.target && ['team-board-name', 'launch-team-dir'].includes(e.target.id)) _teamFolderGeneration++; if (e.target?.id === 'team-board-name' && _effectiveServer(launch.server) === LOCAL_SERVER && (teamWhereMode() === 'new' || isTeamBase())) useNewFolder(); /* a new folder follows the team's name (task #24302) */ if (e.target && (e.target.id === 'team-board-name' || e.target.id === 'launch-team-dir')) _syncTeamGate(); if (e.target && e.target.id === 'launch-team-dir') { scheduleFolderTrust(e); teamForm()?.refresh(); syncSuggestionExists(); } }); // the folder decides which trust row shows (#11889)
 
 // Remove keeps the row aside for Undo (one removal back); a new removal, a template or a closed dialog makes the last one final.
 let _removedTeamAgent = null;
