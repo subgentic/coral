@@ -1,5 +1,5 @@
 // Package artifactjson reads the artifacts manifest an agent hands to `task complete --artifacts` (and the other commands that take one) leniently (task #25025, the Windows team's
-// local-model findings: a worker needed 4 to 5 tries to complete a task with a required output). A single object is a list of one; Windows line ends and a raw line break inside a
+// local-model findings: a worker needed 4 to 5 tries to complete a task with a required output). A single object is a list of one, and {"artifacts": [...]} is its list (task #25057); Windows line ends and a raw line break inside a
 // string are read as the text they mean; a byte-order mark is skipped; and an error names the artifact and the field that is wrong, with the field a common slip meant.
 package artifactjson
 
@@ -23,7 +23,7 @@ var meant = map[string]string{
 // stringFields are the fields the server reads as text: a number or a list there is refused with the field's name, not with a Go type error.
 var stringFields = []string{"name", "uri", "content", "media_type", "revision", "digest", "kind", "question", "command", "runner", "output_digest", "started_at", "finished_at", "branch", "remote"}
 
-// Parse reads a manifest: a JSON list of artifacts, or one artifact object.
+// Parse reads a manifest: a JSON list of artifacts, one artifact object, or the HTTP API body shape {"artifacts": [...]}.
 func Parse(data []byte) ([]map[string]any, error) {
 	data = Normalize(data)
 	if len(bytes.TrimSpace(data)) == 0 {
@@ -42,9 +42,16 @@ func Parse(data []byte) ([]map[string]any, error) {
 	case []any:
 		list = t
 	case map[string]any:
+		if inner, ok := t["artifacts"].([]any); ok && len(t) == 1 {
+			list = inner // the HTTP API body shape, {"artifacts": [...]} (task #25057)
+			break
+		}
+		if !namesItself(t) {
+			return nil, shapesError(t)
+		}
 		list = []any{t} // a single object is a list of one
 	default:
-		return nil, fmt.Errorf("the manifest is a %s: give a JSON list of artifacts, or one artifact object", kindOf(v))
+		return nil, fmt.Errorf("the manifest is a %s: give a JSON list of artifacts, one artifact object, or {\"artifacts\": [...]}", kindOf(v))
 	}
 	out := make([]map[string]any, 0, len(list))
 	for i, item := range list {
@@ -58,6 +65,26 @@ func Parse(data []byte) ([]map[string]any, error) {
 		out = append(out, a)
 	}
 	return out, nil
+}
+
+// namesItself says whether a top-level object reads as one artifact: it has a name, or a field a common slip meant as the name (check then names it).
+func namesItself(a map[string]any) bool {
+	for k := range a {
+		if k == "name" || meant[strings.ToLower(k)] == "name" {
+			return true
+		}
+	}
+	return false
+}
+
+// shapesError refuses a top-level object that is neither one artifact nor the {"artifacts": [...]} wrapper, with the keys it has and the shapes that are read.
+func shapesError(a map[string]any) error {
+	keys := make([]string, 0, len(a))
+	for k := range a {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return fmt.Errorf(`the manifest is an object with no "name" (keys %s): give a JSON list of artifacts, [{"name": "...", "uri": "coral://artifacts/<digest>"}], one artifact object, {"name": "...", "uri": "..."}, or {"artifacts": [...]} with no other key`, strings.Join(keys, ", "))
 }
 
 // check names the first wrong field of artifact n.
