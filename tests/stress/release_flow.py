@@ -288,10 +288,12 @@ def cycle(k):
         settle()
         check(f"{r}: -rc and -dev tags set no shipped_in and do not close the batch", all(task(t).get("shipped_in", "") == "" for t in joined) and batch_of(r)["state"] == "building")
     if k == (cycles + 1) // 2:
+        settle()  # let the once-a-second pass finish what it is doing, so the snapshot before the restart is a resting state (a pass that landed between the two snapshots read as a change the restart made)
         before = snapshot(joined)
         restart_server()
         settle()
-        check(f"{r}: after a server restart every plan, batch and task is as it was", snapshot(joined) == before)
+        after = snapshot(joined)
+        check(f"{r}: after a server restart every plan, batch and task is as it was" + ("" if after == before else f" before={before} after={after}"), after == before)
     tag(r, r)
     if scenario == 4:
         settle()
