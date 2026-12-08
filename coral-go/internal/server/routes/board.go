@@ -33,6 +33,7 @@ func taskClaimNudge(taskID int64) string {
 type BoardHandler struct {
 	setFieldImages func(ctx context.Context, project, kind, owner string, pictures map[string][]board.GoalImage) error // nil: the store; a test's seam (#20758)
 	nameRule       func(w http.ResponseWriter, ctx context.Context, project, name, exceptSessionName string) bool      // names are unique in a team, archived agents included (#19673)
+	moverRule      func(w http.ResponseWriter, r *http.Request, project, name, sessionName string) bool                // a merge mover's name is not a join's to claim (#25037)
 	countCache     allCountCache                                                                                       // the cross-team list's answers to a count-only read (#18623)
 	itemsCache     teamItemsCache                                                                                      // the built list of a team's artifacts, kept for a walk of its pages (#13522)
 	goalDoneNow    func() time.Time                                                                                    // the clock of the "Goal looks done" quiet period (#12161); nil is time.Now
@@ -206,6 +207,11 @@ func (h *BoardHandler) SetIdleWaker(fn func(ctx context.Context, sessionID strin
 // SetNameRule gives the board the team's name rule (#19673): it answers a refused join itself and returns true.
 func (h *BoardHandler) SetNameRule(fn func(w http.ResponseWriter, ctx context.Context, project, name, exceptSessionName string) bool) {
 	h.nameRule = fn
+}
+
+// SetMoverRule gives the board the merge queues' say on a join (#25037): it answers a refused join itself and returns true.
+func (h *BoardHandler) SetMoverRule(fn func(w http.ResponseWriter, r *http.Request, project, name, sessionName string) bool) {
+	h.moverRule = fn
 }
 
 // SetArchivedSessionLookup tells the board which sessions are archived agents:
