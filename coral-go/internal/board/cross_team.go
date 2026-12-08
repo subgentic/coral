@@ -66,6 +66,8 @@ type BoardSettings struct {
 	Health HealthSettings `json:"health"`
 	// RequireGoal: every new task of this board needs a goal, and none is moved to no goal (#7116). Off by default; the Operator on this computer or the owner through Coral Hub may change it (the operator, 2026-10-24, #7329), never an agent.
 	RequireGoal bool `json:"require_goal"`
+	// RolesOnly: an agent (the Orchestrator) starts only the team's roles, through coral-board worker launch, and no other agent (#25144, design #25133). On when a playbook start seeds roles; the Operator changes it in Team settings. Never an agent's to change.
+	RolesOnly bool `json:"roles_only"`
 	// MaxOpenGoals caps the goals open at once, goals waiting for approval included (0: no limit); GoalsNeedApproval and TasksNeedApproval hold an agent's new goal or task as a proposal until the Operator approves it (#11389). Off by default.
 	MaxOpenGoals      int  `json:"max_open_goals"`
 	GoalsNeedApproval bool `json:"goals_need_approval"`
@@ -100,6 +102,8 @@ type BoardSettingsUpdate struct {
 	HealthPatch json.RawMessage `json:"-"`
 	// RequireGoal turns the board's require-a-goal rule on or off (#7116).
 	RequireGoal *bool `json:"require_goal"`
+	// RolesOnly turns the roles-only launch rule on or off (#25144).
+	RolesOnly *bool `json:"roles_only"`
 	// MaxOpenGoals, GoalsNeedApproval and TasksNeedApproval turn the planning limits on or off (#11389).
 	MaxOpenGoals      *int  `json:"max_open_goals"`
 	GoalsNeedApproval *bool `json:"goals_need_approval"`
@@ -255,6 +259,8 @@ func (s *Store) GetBoardSettings(ctx context.Context, project string) (BoardSett
 			_ = json.Unmarshal([]byte(r.Value), &out.CrossTeamAllowed)
 		case settingRequireGoal:
 			out.RequireGoal = r.Value == "true"
+		case settingRolesOnly:
+			out.RolesOnly = r.Value == "true"
 		case settingMaxOpenGoals:
 			var n int
 			if _, err := fmt.Sscanf(r.Value, "%d", &n); err == nil && n > 0 {
@@ -346,6 +352,11 @@ func (s *Store) UpdateBoardSettings(ctx context.Context, project string, u Board
 	}
 	if u.RequireGoal != nil {
 		if err := upsert(tx, settingRequireGoal, fmt.Sprint(*u.RequireGoal)); err != nil {
+			return BoardSettings{}, err
+		}
+	}
+	if u.RolesOnly != nil {
+		if err := upsert(tx, settingRolesOnly, fmt.Sprint(*u.RolesOnly)); err != nil {
 			return BoardSettings{}, err
 		}
 	}

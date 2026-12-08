@@ -4,7 +4,9 @@ import (
 	"log/slog"
 	"net/http"
 	"path/filepath"
+	"strings"
 
+	"github.com/subgentic/coral/internal/clitext"
 	"github.com/subgentic/coral/internal/safefs"
 )
 
@@ -101,6 +103,60 @@ func (h *SessionsHandler) refuseAgentLaunchWhileAccessOff(w http.ResponseWriter,
 		}
 		msg := "the Operator has not allowed agents to start agents on team " + b + ": ask the Operator to turn on Orchestrator access in the team's settings (Team settings > Orchestrator access: pick the seat and the caps)"
 		writeError(w, http.StatusForbidden, "orchestrator_access_off", msg)
+		return true
+	}
+	return false
+}
+
+// workerLaunchKey marks the launch that LaunchWorker makes for a role it has found in the team's own roles (#25144). It is an unexported context key: a request cannot carry it, so only the role path passes
+// refuseAgentLaunchRolesOnly.
+type workerLaunchKey struct{}
+
+// refuseAgentLaunchRolesOnly answers 403 team_roles_only, and reports true, when an agent starts an agent, other than a role of the team, on a team whose roles_only setting is on (#25144, design #25133 section 4). It is read for an
+// agent caller only (the Operator, the dashboard and an API key are never held) and for the board the launch names and the caller's own team, as the access check is; a team this launch made has no setting yet, and a board on another computer is that Coral's to
+// judge. The role path (coral-board worker launch) is exempt through workerLaunchKey. An unreadable setting refuses: a rule that cannot be read is not off. Wake, restart and sleep are not launches.
+func (h *SessionsHandler) refuseAgentLaunchRolesOnly(w http.ResponseWriter, r *http.Request, named, boardServer string, madeBoard bool) bool {
+	owner, ok := VerifiedSession(r.Context())
+	if !ok || h.ss == nil || h.bs == nil {
+		return false
+	}
+	if v, _ := r.Context().Value(workerLaunchKey{}).(bool); v {
+		return false
+	}
+	boards := []string{named}
+	if madeBoard || (boardServer != "" && boardServer != "local") {
+		boards = nil
+	}
+	if sess, err := h.ss.GetLiveSession(r.Context(), owner.SessionID); err == nil && sess != nil && sess.BoardName != nil {
+		boards = append(boards, *sess.BoardName)
+	}
+	for _, b := range boards {
+		if b == "" {
+			continue
+		}
+		st, err := h.bs.GetBoardSettings(r.Context(), b)
+		if err != nil {
+			slog.Warn("an agent's launch was refused: the team's roles-only setting could not be read", "board", b, "error", err)
+			writeError(w, http.StatusForbidden, "team_roles_only", "team "+b+" starts only its own roles, and its settings could not be read: try again, or ask the Operator")
+			return true
+		}
+		if !st.RolesOnly {
+			continue
+		}
+		var names []string
+		if ws, werr := h.bs.ListWorkers(r.Context(), b); werr == nil {
+			for _, wk := range ws {
+				names = append(names, clitext.Clean(wk.Name))
+			}
+		}
+		msg := "this team starts only its own roles"
+		if len(names) > 0 {
+			first := names[0]
+			msg += ": " + strings.Join(names, ", ") + ". Start one with: coral-board worker launch \"" + first + "\" --task N (coral-board worker list shows them)."
+		} else {
+			msg += ". Ask the Operator to add roles or turn roles-only off in Team settings."
+		}
+		writeError(w, http.StatusForbidden, "team_roles_only", msg)
 		return true
 	}
 	return false

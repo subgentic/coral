@@ -11,6 +11,9 @@ import (
 const settingRequireGoal = "require_goal"
 
 // settingGoalRequests is the board setting that lets other teams ask this one to create a task for their goal (#7361).
+// settingRolesOnly is the board setting that holds an agent to the team's own roles when it starts agents (#25144).
+const settingRolesOnly = "roles_only"
+
 const settingGoalRequests = "goal_requests"
 
 // ErrGoalRequired is the refusal of a task with no goal on a board that requires one (HTTP 400, code goal_required).

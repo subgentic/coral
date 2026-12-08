@@ -158,6 +158,10 @@ func (h *SessionsHandler) Launch(w http.ResponseWriter, r *http.Request) {
 		attempt.Finish(tracking.OutcomeFailure, tracking.FailTeamAccessOff, 0, 1)
 		return
 	}
+	if h.refuseAgentLaunchRolesOnly(w, r, body.BoardName, body.BoardServer, boardCreated) {
+		attempt.Finish(tracking.OutcomeFailure, tracking.FailBoardRefused, 0, 1)
+		return
+	}
 	// An agent on a team whose grant is on starts agents in that team's folders, wherever the agent is placed (#13891, #13903).
 	if h.refuseAgentLaunchOutsideTeam(w, r, body.WorkingDir) {
 		attempt.Finish(tracking.OutcomeFailure, tracking.FailOutsideTeam, 0, 1)

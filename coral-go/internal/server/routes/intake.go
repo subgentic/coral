@@ -550,6 +550,11 @@ func (h *IntakeHandler) startTeam(r *http.Request, pb *playbook.Playbook, ask pl
 	}
 	agents = applyPlaybookMembers(pb, agents)
 	roles := teamRoles(pb, h.templateRoles(r.Context(), pb.Team.Template), firstNonEmptyType(pb.Team.AgentType))
+	for i := range roles {
+		if roles[i].WorkingDir == "" {
+			roles[i].WorkingDir = dir // a role with no folder of its own works in the team's (the launch route needs one)
+		}
+	}
 	req := launchTeamRequest{
 		BoardName:  intakeBoardName(pb.Name, ask.ID, intakeID),
 		NewBoard:   true,
