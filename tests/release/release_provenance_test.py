@@ -370,6 +370,7 @@ class T(unittest.TestCase):
     def test_the_summary_step_counts_the_parts_that_wrote_results_and_a_killed_part_is_not_excused(self):
         """The workflow's own inline summary script, run on a temp parts/ tree: nine part directories, one of them (killed by its timeout) holding run.log only."""
         import re
+        import shutil
         import subprocess
         import tempfile
         here = os.path.dirname(os.path.abspath(__file__))
@@ -379,6 +380,7 @@ class T(unittest.TestCase):
 
         def run_step(missing):
             with tempfile.TemporaryDirectory(prefix="cdp-sum-") as d:
+                shutil.copytree(os.path.join(here, "..", "ci"), os.path.join(d, "tests", "ci"))  # the step imports tests/ci/gate_flakes.py (its job sparse-checks it out)
                 for n in range(1, 10):
                     pd = os.path.join(d, "parts", f"cdp-{n}-a1")
                     os.makedirs(pd)
