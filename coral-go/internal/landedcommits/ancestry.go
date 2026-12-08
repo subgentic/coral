@@ -707,3 +707,41 @@ func (a *Ancestry) Unreleased(ctx context.Context, root, ref string) (set map[st
 	a.mu.Unlock()
 	return set, true
 }
+
+// ReleaseBranches is the release branches of the repository that a queue's release_branch rule ("release/{version}") names, as version -> branch: a local branch or one of origin's, the version a plain vX.Y.Z (#25153).
+// A rule with no {version} in it, or a branch whose version is not a plain release, names none.
+func ReleaseBranches(ctx context.Context, root, rule string) map[string]string {
+	i := strings.Index(rule, "{version}")
+	out := map[string]string{}
+	if i < 0 {
+		return out
+	}
+	re, err := regexp.Compile("^" + regexp.QuoteMeta(rule[:i]) + `(v[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4})` + regexp.QuoteMeta(rule[i+len("{version}"):]) + "$")
+	if err != nil {
+		return out
+	}
+	b, err := gitutil.Command(ctx, root, "for-each-ref", "--format=%(refname)", "refs/heads", "refs/remotes/origin").Output()
+	if err != nil {
+		return out
+	}
+	for _, ref := range strings.Fields(string(b)) {
+		name := strings.TrimPrefix(strings.TrimPrefix(ref, "refs/heads/"), "refs/remotes/origin/")
+		if m := re.FindStringSubmatch(name); m != nil {
+			out[m[1]] = name
+		}
+	}
+	return out
+}
+
+// TagRef is the ref of release tag tag ("refs/tags/v2.1.33") and its commit, ok false when the repository has no such tag.
+func TagRef(ctx context.Context, root, tag string) (ref, commit string, ok bool) {
+	if !releaseRe.MatchString(tag) {
+		return "", "", false
+	}
+	ref = "refs/tags/" + tag
+	out, err := gitutil.Command(ctx, root, "rev-parse", "-q", "--verify", ref+"^{commit}").Output()
+	if err != nil {
+		return "", "", false
+	}
+	return ref, strings.TrimSpace(string(out)), true
+}

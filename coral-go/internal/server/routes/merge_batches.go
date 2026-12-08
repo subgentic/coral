@@ -96,10 +96,15 @@ func (h *MergesHandler) recordFailure(w http.ResponseWriter, err error) {
 }
 
 func (h *MergesHandler) announceRecord(r *http.Request, rc recordCtx, text string) {
+	h.announceRecordCtx(r.Context(), rc, text)
+}
+
+// announceRecordCtx is announceRecord without a request: Coral's own automatic steps (#25153) post the same notice.
+func (h *MergesHandler) announceRecordCtx(ctx context.Context, rc recordCtx, text string) {
 	for _, team := range rc.teams {
 		n := &BoardHandler{bs: h.bs} // the notice census: the author's name, the queue's name and the text are stored text, defused before they are posted
-		c := func(x string) string { return n.noticeText(r.Context(), team, x) }
-		_, _ = n.postNotice(r.Context(), team, "[Coral] "+c(rc.who)+" "+c(text)+" (merge queue "+strconv.Quote(c(rc.q.Name))+" #"+strconv.FormatInt(rc.q.ID, 10)+"; coral-board merges show "+strconv.FormatInt(rc.q.ID, 10)+")", "Coral Merges")
+		c := func(x string) string { return n.noticeText(ctx, team, x) }
+		_, _ = n.postNotice(ctx, team, "[Coral] "+c(rc.who)+" "+c(text)+" (merge queue "+strconv.Quote(c(rc.q.Name))+" #"+strconv.FormatInt(rc.q.ID, 10)+"; coral-board merges show "+strconv.FormatInt(rc.q.ID, 10)+")", "Coral Merges")
 	}
 }
 

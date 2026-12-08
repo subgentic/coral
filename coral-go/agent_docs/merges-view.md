@@ -93,5 +93,13 @@ In `GET /api/merges` each row also has: `place` (1-based place in the queue: ord
 
 API: `GET /api/merges?queue=<id>` (the view), `GET /api/merges/queues`, `GET|PATCH /api/merges/queues/{id}`, `POST /api/merges/queues`; the record: `POST /api/merges/queues/{id}/batches`, `POST /api/merges/queues/{id}/batches/{n}/tasks`, `PATCH /api/merges/queues/{id}/batches/{n}`, `POST /api/merges/queues/{id}/send-back`, `POST /api/merges/queues/{id}/order`. None of them goes through Coral Hub.
 
+**Release batches kept current by Coral.** For a queue with a `release_branch` rule (`release/{version}`), Coral keeps its release batches up to date from git once a minute, so no agent has to. Every step is a notice on the covered teams' boards ("recorded merge batch N as landed …"), recorded under the name Coral.
+
+1. **Open.** When a branch matching the rule appears for a release newer than the newest tag, and the release has no batch yet, Coral opens one: `release` and `branch` set, `created_by` Coral.
+2. **Fill.** An approved task of the queue's teams that Coral finds on that release's branch (the same answers the view uses: its approved commit is an ancestor, a commit has the same patch (a cherry-pick or rebase), the commit the landing agent recorded, or the trailer when the queue allows it) is added to that release's batch while it is `building`. A release's earliest branch takes a task that is on several. A task that is already in a batch, was sent back, is already in a release tag or was approved before the newest tag is never added.
+3. **Close.** When the tag `vX.Y.Z` of a batch's release holds every task of the batch (matched the same way, against the tag), Coral records the batch as passed at the tag commit and landed, with a note saying Coral closed it. If the tag lacks a task the batch stays open and its row says which ("Coral: tag v2.1.33 lacks task #12"), until a person writes a note of their own. Nothing is decided while git cannot answer.
+
+Your commands still work and win. Coral never edits or replaces a batch that has landed or failed, never re-adds a task sent back, and never opens a second batch for a release that has one.
+
 **Waiting on.** Every row says what it waits on to reach the next stage: `waiting_on` has `kind` (gate, ok, ok_given, hold, author, unknown, next or done), `text` and `detail`. A held item has `hold` (`reason`, `by`, `at`). `stage_oks` lists the OK questions the Operator has not answered, each with its batch, change count, who asked and the ids of its two buttons. A stage's `needs` is part of `queue.stages`. See resource-queue.md for asking, holding and releasing.
 
