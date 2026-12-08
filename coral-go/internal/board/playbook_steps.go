@@ -26,7 +26,7 @@ type TeamWorkflow struct {
 // TeamWorkflow reads the steps of the playbook that started project. ErrNoTeamWorkflow when there are none.
 func (s *Store) TeamWorkflow(ctx context.Context, project string) (*TeamWorkflow, error) {
 	var id, raw string
-	row := s.reader().QueryRowContext(ctx, `SELECT id, rules FROM board_intakes WHERE board_id = ? AND state = ? AND rules != '' ORDER BY created_at LIMIT 1`, project, IntakeStarted)
+	row := s.reader().QueryRowContext(ctx, `SELECT id, rules FROM board_intakes WHERE board_id = ? AND state = ? AND rules != '' ORDER BY created_at, id LIMIT 1`, project, IntakeStarted)
 	if err := row.Scan(&id, &raw); errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNoTeamWorkflow
 	} else if err != nil {
