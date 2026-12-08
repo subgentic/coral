@@ -78,6 +78,10 @@ func cmdHeavy() {
 		return
 	}
 	command := heavyCommand(rest)
+	go func() { // step scripts a stopped run left in the temp folder (Windows; #645): beside the run, never before it
+		defer safego.Recover("coral-board/heavy:step-scripts")
+		shellscript.Sweep(os.TempDir(), time.Hour)
+	}()
 	me := resolveSubscriberID()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()
