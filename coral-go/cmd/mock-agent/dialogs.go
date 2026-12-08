@@ -606,6 +606,7 @@ func (d *dialogs) closeLocked(event string, extra map[string]any, accepted bool)
 	} else {
 		sayTo(d.w(), "[mock-agent] DIALOG %s ANSWERED %s\r\n", d.name, describeAnswer(extra))
 	}
+	fmt.Fprint(d.w(), "> ") // the input box comes back under the closed dialog, as Claude Code draws it again (a send after it is typed at once, not held as "still starting", #25194)
 	tool := d.spec.toolOf()
 	if accepted && tool != "" && hookOf(d.spec) == "live" {
 		d.hook("PostToolUse", map[string]any{"tool_name": tool, "tool_use_id": d.toolID, "tool_response": map[string]any{"answer": extra}})
