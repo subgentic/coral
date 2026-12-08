@@ -310,11 +310,20 @@ func rulesJSON(pb *playbook.Playbook) string {
 	if !pb.Rules.Active() {
 		return ""
 	}
-	b, err := json.Marshal(board.PlaybookRules{Reviewers: pb.Rules.Reviewers, Evidence: pb.Rules.Evidence, Level: pb.Rules.Level, ReviewersLevel: pb.Rules.ReviewersLevel, EvidenceLevel: pb.Rules.EvidenceLevel, EvidenceLevels: pb.Rules.EvidenceLevels, Needs: boardNeeds(pb.Rules.Needs)})
+	b, err := json.Marshal(board.PlaybookRules{Reviewers: pb.Rules.Reviewers, Evidence: pb.Rules.Evidence, Level: pb.Rules.Level, ReviewersLevel: pb.Rules.ReviewersLevel, EvidenceLevel: pb.Rules.EvidenceLevel, EvidenceLevels: pb.Rules.EvidenceLevels, Needs: boardNeeds(pb.Rules.Needs), ReviewersFrom: pb.Rules.ReviewersFrom, By: boardBy(pb.Rules.By)})
 	if err != nil {
 		return ""
 	}
 	return string(b)
+}
+
+// boardBy is the playbook's by rules as the board stores them.
+func boardBy(in []playbook.By) []board.ByRule {
+	var out []board.ByRule
+	for _, b := range in {
+		out = append(out, board.ByRule{On: b.On, Who: b.Who, Level: b.Level})
+	}
+	return out
 }
 
 // boardNeeds is the playbook's field checks as the board stores them.
@@ -342,6 +351,11 @@ func startedNote(pb *playbook.Playbook, ask playbook.Ask, intakeID string, defus
 		for _, n := range pb.Rules.Needs {
 			if lv := pb.Rules.NeedAt(n); lv != playbook.LevelOff {
 				parts = append(parts, fmt.Sprintf("%s %s on %s (%s)", defuse(n.Field), defuse(n.Check), defuse(n.On), ruleLevelWords(lv)))
+			}
+		}
+		for _, b := range pb.Rules.By {
+			if lv := pb.Rules.ByAt(b); lv != playbook.LevelOff {
+				parts = append(parts, fmt.Sprintf("only %s may do %s (%s)", defuse(strings.Join(b.Who, " or ")), defuse(b.On), ruleLevelWords(lv)))
 			}
 		}
 		msg += " Task rules for this goal's tasks: " + strings.Join(parts, "; ") + "."

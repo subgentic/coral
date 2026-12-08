@@ -552,7 +552,7 @@ func (s *Store) reviewVerdictAt(ctx context.Context, project string, id int64, a
 		return nil, err
 	}
 	if approve && v.Complete { // a playbook rule at require: an approval that would complete the task with too few reviewers is refused (#24790)
-		if err := s.requireRules(ctx, tx, project, id, w, "", "approve"); err != nil {
+		if err := s.requireRules(ctx, tx, project, id, w, "", "approve", actor); err != nil {
 			return nil, err
 		}
 	}

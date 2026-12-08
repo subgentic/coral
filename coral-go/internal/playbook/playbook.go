@@ -92,6 +92,29 @@ type Rules struct {
 	EvidenceLevels map[string]string `json:"evidence_levels,omitempty"`
 	// Needs are the field checks of a workflow: step (#25146): task.body, task.acceptance and task.worktree. Each has the event it guards and its own level.
 	Needs []Need `json:"needs,omitempty"`
+	// ReviewersFrom limits who counts toward Reviewers: members or roles (task.approvals from, #25147). Empty: any reviewer.
+	ReviewersFrom []string `json:"reviewers_from,omitempty"`
+	// By limits who may do a step's move (by: [members or roles], #25147).
+	By []By `json:"by,omitempty"`
+}
+
+// By is who may do one move: On is the event (task.submit_review or task.complete), Who the members or roles; the Operator always may. Level is the step's own, "" for the workflow's.
+type By struct {
+	On    string   `json:"on"`
+	Who   []string `json:"who"`
+	Level string   `json:"level,omitempty"`
+}
+
+// ByAt is the level of one By rule: its own, else the playbook's.
+func (r Rules) ByAt(b By) string { return r.levelOf(b.Level) }
+
+func (r Rules) byOn() bool {
+	for _, b := range r.By {
+		if r.ByAt(b) != LevelOff {
+			return true
+		}
+	}
+	return false
 }
 
 // Need is one field check a workflow: step asks for: Field is task.body, task.acceptance or task.worktree; Check is non_empty, "min_chars: N", present or recorded; On is the event it guards (task.create, or a later one);
@@ -159,7 +182,7 @@ func (r Rules) levelOf(own string) string {
 
 // Active says whether the rules check anything.
 func (r Rules) Active() bool {
-	return (r.Reviewers > 0 && r.ReviewersAt() != LevelOff) || r.evidenceOn() || r.needsOn()
+	return (r.Reviewers > 0 && r.ReviewersAt() != LevelOff) || r.evidenceOn() || r.needsOn() || r.byOn()
 }
 
 // Team is how the team starts.

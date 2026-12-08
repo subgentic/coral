@@ -35,6 +35,47 @@ type PlaybookRules struct {
 	EvidenceLevels map[string]string `json:"evidence_levels,omitempty"`
 	// Needs are the field checks of a workflow: step (#25146). The rule's name is the field (task.body, task.acceptance, task.worktree).
 	Needs []NeedRule `json:"needs,omitempty"`
+	// ReviewersFrom: only approvals from these members or roles count (#25147). By: who may submit a task for review or complete it.
+	ReviewersFrom []string `json:"reviewers_from,omitempty"`
+	By            []ByRule `json:"by,omitempty"`
+}
+
+// ByRule limits who may do one move: On is task.submit_review or task.complete; the Operator always may.
+type ByRule struct {
+	On    string   `json:"on"`
+	Who   []string `json:"who"`
+	Level string   `json:"level,omitempty"`
+}
+
+// RuleBy names the by rule in a refusal.
+const RuleBy = "by"
+
+// byMiss says why actor may not do move ("submit-review" or "complete"), "" when it may. Only a by rule at level require refuses.
+func (r PlaybookRules) byMiss(move, actor string, roles map[string]string) string {
+	event := "task.complete"
+	if move == "submit-review" {
+		event = "task.submit_review"
+	}
+	for _, b := range r.By {
+		if b.On != event || firstNonEmptyLevel(b.Level, firstNonEmptyLevel(r.Level, RuleLevelWarn)) != RuleLevelRequire {
+			continue
+		}
+		if WorkerKey(actor) == "operator" || nameOrRole(b.Who, actor, roles) {
+			continue
+		}
+		return fmt.Sprintf("by: only %s may do %s, not %s", strings.Join(b.Who, " or "), event, actor)
+	}
+	return ""
+}
+
+// nameOrRole: name is one of who, or was launched from a role that is.
+func nameOrRole(who []string, name string, roles map[string]string) bool {
+	for _, w := range who {
+		if WorkerKey(w) == WorkerKey(name) || (roles[WorkerKey(name)] != "" && WorkerKey(w) == roles[WorkerKey(name)]) {
+			return true
+		}
+	}
+	return false
 }
 
 // NeedRule is one field check: Field task.body (non_empty, "min_chars: N"), task.acceptance (present) or task.worktree (recorded); On is the event it guards, Level its own level ("" for the playbook's).
@@ -69,6 +110,15 @@ func (r PlaybookRules) atCreate(rule string) bool {
 }
 
 // needsOn: some field check of the rules is not off.
+func byOn(r PlaybookRules) bool {
+	for _, b := range r.By {
+		if firstNonEmptyLevel(b.Level, firstNonEmptyLevel(r.Level, RuleLevelWarn)) != RuleLevelOff {
+			return true
+		}
+	}
+	return false
+}
+
 func needsOn(r PlaybookRules) bool {
 	for _, n := range r.Needs {
 		if r.LevelOf(n.Field) != RuleLevelOff {
@@ -82,6 +132,8 @@ func needsOn(r PlaybookRules) bool {
 type TaskFacts struct {
 	Body     string
 	Worktree bool
+	// Roles maps an agent's name (lower case) to the role it was launched from (lower case): what task.approvals from and by compare a role with.
+	Roles map[string]string
 }
 
 var acceptanceRe = regexp.MustCompile(`(?mi)^\s{0,3}(?:#{1,6}\s*)?\**acceptance\b|^\s*[-*]\s*\[[ xX]\]`)
@@ -201,11 +253,15 @@ func ruleFindings(rules PlaybookRules, w TaskWorkflow, message string, facts Tas
 		out[n.Field] = needFinding(n, facts)
 	}
 	if rules.Reviewers > 0 {
-		n := approvingReviewersOnHead(w)
+		n := approvingReviewersOnHead(w, rules.ReviewersFrom, facts.Roles)
+		from := ""
+		if len(rules.ReviewersFrom) > 0 {
+			from = " from " + strings.Join(rules.ReviewersFrom, " or ")
+		}
 		if n >= rules.Reviewers {
 			out[RuleReviewers] = ""
 		} else {
-			out[RuleReviewers] = fmt.Sprintf("%d distinct approving reviewers on the head were asked for, %d found", rules.Reviewers, n)
+			out[RuleReviewers] = fmt.Sprintf("%d distinct approving reviewers%s on the head were asked for, %d found", rules.Reviewers, from, n)
 		}
 	}
 	rows := evidenceRows(w)
@@ -274,7 +330,7 @@ func hasCommit(rows []TaskArtifact, w TaskWorkflow) bool {
 
 // approvingReviewersOnHead counts the distinct reviewers (the author never counts) who approved the newest round that ended approved, when that approval covers the head: a patch attached after the approval
 // (its digest is not among the round's ApprovedDigests) means the approvals were of other bytes, so none count.
-func approvingReviewersOnHead(w TaskWorkflow) int {
+func approvingReviewersOnHead(w TaskWorkflow, from []string, roles map[string]string) int {
 	var round *ReviewRound
 	for i := len(w.ReviewRounds) - 1; i >= 0; i-- {
 		if w.ReviewRounds[i].Result == "approved" {
@@ -295,7 +351,7 @@ func approvingReviewersOnHead(w TaskWorkflow) int {
 	author := strings.ToLower(w.OriginalAuthor)
 	for _, r := range round.Reviewers {
 		name := strings.ToLower(strings.TrimSpace(r.Reviewer))
-		if r.State == "approved" && name != "" && name != author {
+		if r.State == "approved" && name != "" && name != author && (len(from) == 0 || nameOrRole(from, name, roles)) {
 			seen[name] = true
 		}
 	}
@@ -331,7 +387,7 @@ func goalRulesOf(ctx context.Context, q sqlx.QueryerContext, board string, goalI
 	if err := json.Unmarshal([]byte(raw), &rules); err != nil {
 		return PlaybookRules{}, false
 	}
-	if (rules.Reviewers == 0 || rules.LevelOf(RuleReviewers) == RuleLevelOff) && !evidenceOn(rules) && !needsOn(rules) {
+	if (rules.Reviewers == 0 || rules.LevelOf(RuleReviewers) == RuleLevelOff) && !evidenceOn(rules) && !needsOn(rules) && !byOn(rules) {
 		return PlaybookRules{}, false
 	}
 	return rules, true
