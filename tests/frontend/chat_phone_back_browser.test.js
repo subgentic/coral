@@ -1,4 +1,4 @@
-// The phone's agent chat (task #24105, walk 2 M3): the bottom bar is hidden there, so the way out is the back arrow in the agent's header. A role and name lookup finds it ("Back to agents"), it is a 44 px target, and one tap on it shows the agent list with the bottom bar (and its Inbox tab) again.
+// The phone's agent chat (task #24105, walk 2 M3; task #25095 keeps the bottom bar in the chat, task #25182): the back arrow in the agent's header goes to the agent list. A role and name lookup finds it ("Back to agents"), it is a 44 px target, and one tap on it shows the agent list with the bottom bar (and its Inbox tab). In the chat the bar is on show too, below the composer, covering none of it.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { coralReady } = require('./helpers/wait');
@@ -20,14 +20,17 @@ const { coralReady } = require('./helpers/wait');
         assert.ok(backs[0].w >= 44 && backs[0].h >= 44, 'the arrow is a 44 px target: ' + JSON.stringify(backs));
         // the hidden copy in the session header has the same name (a lookup never finds an unnamed arrow)
         assert.equal(await ev(`[...document.querySelectorAll('[data-on-click="mobile-back"]')].every(e => /^Back to agents$/.test(e.getAttribute('aria-label') || ''))`), true, 'every back arrow in the chat has the accessible name "Back to agents"');
-        // the bottom bar's Inbox tab, on screen and tappable (task #24115, QA2 on #24105): hidden in the chat, so the arrow is the way to it
+        // the bottom bar's Inbox tab, on screen and tappable (task #24115, QA2 on #24105); since task #25095 the bar stays in the chat
         const INBOX = `(() => { const b = document.querySelector('#phone-nav .phone-nav-slot[data-phone-nav="nav-inbox"]'); if (!b || !b.checkVisibility()) return null; const r = b.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), on: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth }; })()`;
-        assert.equal(await ev(INBOX), null, 'in the chat the bottom bar (and its Inbox tab) is hidden');
+        const chatInbox = await ev(INBOX);
+        assert.ok(chatInbox && chatInbox.on && chatInbox.w >= 44 && chatInbox.h >= 44, 'in the chat the bottom bar\'s Inbox tab shows, on screen, a 44 px target (task #25095): ' + JSON.stringify(chatInbox));
+        const cover = await ev(`(() => { const bar = document.getElementById('phone-nav').getBoundingClientRect(), c = document.getElementById('command-input'); if (!c || !c.checkVisibility()) return { composer: false }; const r = c.getBoundingClientRect(); return { composer: true, barTop: Math.round(bar.top), composerBottom: Math.round(r.bottom), hit: document.elementFromPoint(Math.round(r.left + r.width / 2), Math.round(r.top + Math.min(r.height, 40) / 2))?.closest('#command-input, #phone-nav')?.id || null }; })()`);
+        assert.ok(cover.composer && cover.composerBottom <= cover.barTop && cover.hit === 'command-input', 'the bar sits below the composer and covers none of it: ' + JSON.stringify(cover));
         // one tap on it: the agent list, with the bottom bar and its Inbox tab
         await ev(`document.querySelector('[data-on-click="mobile-back"]:not(.mobile-back-btn)').click(); true`);
         await waitFor(`(() => { const l = document.getElementById('mobile-agent-list'); return !!l && l.checkVisibility(); })()`, 'the agent list after the arrow', 8000);
         const inbox = await ev(INBOX);
         assert.ok(inbox && inbox.on && inbox.w >= 44 && inbox.h >= 44, 'after the arrow the bottom bar\'s Inbox tab shows, on screen, a 44 px target: ' + JSON.stringify(inbox));
-        console.log('PASS the phone chat: the back arrow is named "Back to agents", is a 44 px target and returns to the agent list, with the bottom bar\'s Inbox tab on show');
+        console.log('PASS the phone chat: the back arrow is named "Back to agents", is a 44 px target and returns to the agent list; the bottom bar\'s Inbox tab is on show in the chat (below the composer) and on the list');
     } finally { await client.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
