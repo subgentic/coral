@@ -732,7 +732,7 @@ func (s *Store) completeTaskWithArtifacts(ctx context.Context, project string, t
 			if message != nil {
 				done = *message
 			}
-			if err := s.requireRules(ctx, q, project, taskID, after, done, "complete"); err != nil {
+			if err := s.requireRules(ctx, q, project, taskID, after, done, "complete", subscriberID); err != nil {
 				return w, err
 			}
 		}

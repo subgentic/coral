@@ -203,10 +203,10 @@ func TestOnlyApprovalsOfTheHeadCountAndTheAuthorNeverDoes(t *testing.T) {
 	w := TaskWorkflow{OriginalAuthor: "Dev", CompletionReview: &CompletionReview{Artifacts: []TaskArtifact{patch}}, ReviewRounds: []ReviewRound{
 		{Round: 1, Result: "approved", ApprovedDigests: []string{"sha256:aa"}, Reviewers: []ReviewerState{{Reviewer: "QA", State: "approved"}, {Reviewer: "qa", State: "approved"}, {Reviewer: "Dev", State: "approved"}, {Reviewer: "Sec", State: "pending"}}},
 	}}
-	assert.Equal(t, 1, approvingReviewersOnHead(w), "QA twice is one, the author is none, a pending one is none")
+	assert.Equal(t, 1, approvingReviewersOnHead(w, nil, nil), "QA twice is one, the author is none, a pending one is none")
 	w.CompletionReview.Artifacts[0].Digest = "sha256:bb" // a patch joined after the approval
-	assert.Zero(t, approvingReviewersOnHead(w), "approvals of other bytes are not approvals of the head")
-	assert.Zero(t, approvingReviewersOnHead(TaskWorkflow{}), "no round, no approval")
+	assert.Zero(t, approvingReviewersOnHead(w, nil, nil), "approvals of other bytes are not approvals of the head")
+	assert.Zero(t, approvingReviewersOnHead(TaskWorkflow{}, nil, nil), "no round, no approval")
 }
 
 func TestAnIntakeTableWithoutTheRuleColumnsIsUpgraded(t *testing.T) {

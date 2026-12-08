@@ -193,14 +193,20 @@ func parseWorkflow(n *yaml.Node) (*Workflow, Rules, []string, error) {
 				if ap.Count > rules.Reviewers {
 					rules.Reviewers = ap.Count
 					rules.ReviewersLevel = st.Level
-				}
-				if len(ap.From) > 0 {
-					notes = append(notes, fmt.Sprintf("%s task.approvals from is read but not enforced yet: the count is (any %d approvers)", where, ap.Count))
+					rules.ReviewersFrom = ap.From
+				} else if len(ap.From) > 0 && len(rules.ReviewersFrom) == 0 && ap.Count == rules.Reviewers {
+					rules.ReviewersFrom = ap.From
+				} else if len(ap.From) > 0 {
+					notes = append(notes, fmt.Sprintf("%s task.approvals from is not used: another step already sets the approvals", where))
 				}
 			}
 		}
 		if len(st.By) > 0 {
-			notes = append(notes, fmt.Sprintf("%s by is read but not enforced yet", where))
+			if st.On == "task.submit_review" || st.On == "task.complete" {
+				rules.By = append(rules.By, By{On: st.On, Who: st.By, Level: st.Level})
+			} else {
+				notes = append(notes, fmt.Sprintf("%s by on %s is not enforced: it limits who submits a task for review or completes it", where, st.On))
+			}
 		}
 		if st.Ask != "" {
 			notes = append(notes, fmt.Sprintf("%s ask: %s is read but not enforced yet", where, st.Ask))
