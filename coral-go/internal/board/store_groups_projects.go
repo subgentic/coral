@@ -245,6 +245,7 @@ func (s *Store) deleteProject(ctx context.Context, project string, onlyIfUnused 
 		{"DELETE FROM board_goal_events WHERE board_id = ?", 1}, // after the goals: deleting them writes goal_deleted events of their own (#7355)
 		{"DELETE FROM board_goal_meta WHERE board_id = ?", 1},
 		{"DELETE FROM board_rule_waivers WHERE board_id = ?", 1},    // the Operator's waivers go with the team (#24790)
+		{"DELETE FROM task_operator_asks WHERE board_id = ?", 1},    // the sign-off questions of its tasks (#25148)
 		{"DELETE FROM task_worktree_records WHERE board_id = ?", 1}, // the worktrees recorded for its tasks (#25146)
 		{"DELETE FROM board_rule_warnings WHERE board_id = ?", 1},   // playbook rule warnings of the team's tasks go with them (#24681)
 		// The intake row of an ask stays (it is the record, and the key that stops a re-post starting the ask twice) but loses the goal and the rules: a board made again under the name, with goal ids that repeat, must
