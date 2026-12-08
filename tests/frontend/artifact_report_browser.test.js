@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 const sample = fs.readFileSync(path.join(__dirname,'fixtures/verification_report_2254.json'),'utf8');
 

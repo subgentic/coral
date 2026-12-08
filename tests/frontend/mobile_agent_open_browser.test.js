@@ -5,7 +5,7 @@
 // Real touch events on iPhone- and Android-sized viewports; eval and Function are made to throw so a regression to
 // either shows up here, on a plain local Coral, the same way the hub's CSP would show it.
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 const DEVICES = [
     { name: 'iPhone 14', width: 390, height: 844, ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1' },

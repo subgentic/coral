@@ -3,7 +3,7 @@
 // while the runs reported all green).
 //
 //   cdp    run_cdp_suites.mjs, against an isolated Coral server and a headless Chrome: a file named
-//          *_browser.test.js/mjs, or one that uses chrome-remote-interface.
+//          *_browser.test.js/mjs, or one that uses chrome-remote-interface (through helpers/cdp.js since task #25265).
 //   server run_cdp_suites.mjs too (it gets the same isolated server), for suites that drive the server
 //          without Chrome. Listed by name in SERVER_SUITES below.
 //   node   npm run test:cloud: plain node, no server. Listed by name in cloud_checks.txt (run by run_cloud_checks.mjs).
@@ -33,7 +33,7 @@ export function classifySuites(dir) {
   const out = { cdp: [], cdpByName: 0, server: [], node: [], unclassified: [], conflicts: [], missing: [] };
   for (const f of files) {
     const kinds = [];
-    if (BROWSER_NAME.test(f) || fs.readFileSync(path.join(dir, f), 'utf8').includes('chrome-remote-interface')) kinds.push('cdp');
+    if (BROWSER_NAME.test(f) || /chrome-remote-interface|require\('\.\/helpers\/cdp'\)/.test(fs.readFileSync(path.join(dir, f), 'utf8'))) kinds.push('cdp');
     if (server.has(f)) kinds.push('server');
     if (node.has(f)) kinds.push('node');
     if (kinds.length === 0) out.unclassified.push(f);

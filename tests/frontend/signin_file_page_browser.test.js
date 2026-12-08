@@ -11,7 +11,7 @@ const fs = require('node:fs');
 const net = require('node:net');
 const path = require('node:path');
 const { spawn, spawnSync } = require('./helpers/child_process.js');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 
 const BIN = process.env.CORAL_TEST_BIN;
 if (!BIN || !fs.existsSync(BIN)) { console.error('CORAL_TEST_BIN is not set to a built coral (run this through run_cdp_suites.mjs)'); process.exit(2); }

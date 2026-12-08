@@ -21,7 +21,7 @@
 // temp home, production-port guard). Exits 0 on success, 1 on any FAIL,
 // 2 on harness error.
 
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const http = require('http');
 const path = require('path');
 

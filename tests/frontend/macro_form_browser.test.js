@@ -2,7 +2,7 @@
 // the first invalid field takes the focus and the status line says what is missing. A valid form saves the macro and closes. Enter in a field submits. Cancel empties it.
 // The shard's own macros are put back at the end.
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 
 (async () => {

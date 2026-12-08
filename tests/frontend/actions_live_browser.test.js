@@ -9,7 +9,7 @@
 //  - no inline handler is left in the live view or its command pane.
 'use strict';
 
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 
 const results = [];

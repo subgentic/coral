@@ -8,7 +8,7 @@
 //    mode; the diff mode select sends only a mode it offers; nothing inline is left.
 'use strict';
 
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 
 const results = [];

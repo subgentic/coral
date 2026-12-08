@@ -3,7 +3,7 @@
 // a saved "True" (how booleans are stored) shows it checked; turning it on saves true. Both
 // Settings loaders (modals.js and settings_core.js) agree.
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 
 (async () => {

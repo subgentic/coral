@@ -6,7 +6,7 @@
 // artifact store needs an agent session to upload; board_auto_attach_e2e covers that side).
 const assert = require('node:assert/strict');
 const { safePaused } = require('./helpers/paused');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 
 const BASE = require('./test_base').BASE;
 const MD_HEX = 'b'.repeat(64);

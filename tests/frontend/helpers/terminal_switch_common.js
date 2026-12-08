@@ -15,7 +15,7 @@
 // (1 at 1280 px / 390 px, the idle agent), ..._stream (2, output streaming), ..._agent (after switching to another agent, and the switch made in Terminal view) and
 // terminal_switch_cold (3 and 4); this module is their body, `parts` says which to run ('desktop:idle', 'phone:stream', 'desktop:agent', 'cold' ...).
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./cdp');
 const BASE = require('../test_base').BASE;
 const { launchStandIn } = require('./stand_in_agent');
 

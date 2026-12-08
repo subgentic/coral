@@ -6,7 +6,7 @@
 // The server is played by this test: it holds the queue and the last answer, and pushes the live row to both pages as the feed does (the Go tests cover the real server side).
 // Drives Chrome over CDP through agent_view_harness.js; run_cdp_suites.mjs finds CDP suites by that name.
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const { connect } = require('./agent_view_harness');
 
 const BASE = require('./test_base').BASE;

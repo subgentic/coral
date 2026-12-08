@@ -5,7 +5,7 @@
 //  - Dark, and nothing chosen, load the Dark theme as before.
 'use strict';
 
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const { BASE } = require('./test_base');
 
 const results = [];

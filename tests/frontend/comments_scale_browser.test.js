@@ -13,7 +13,7 @@ const BASE = require('./test_base').BASE;
 // that they were; a slowed CPU (--stress's CDP_CPU_THROTTLE) slows the work and so its CPU time too, hence SCALE (#352). The old cost, thirty times over, still fails.
 const SCALE = Math.min(8, Math.max(1, Number(process.env.CDP_CPU_THROTTLE) || 1)); // missing, empty or not a number: 1; at most 8
 const OPEN_MS = 2500 * SCALE, CLICK_MS = 1000 * SCALE, POST_MS = 1500 * SCALE, SELECT_MS = 1500 * SCALE;
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const S = `(window.__coralStatic || '/static/')`;

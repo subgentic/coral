@@ -4,7 +4,7 @@
 // done the card goes, and a real usage-limit error shows the CLI's message as the notice. Same
 // isolation pattern as transcript_tools: fetch and the coral WebSocket are stubbed, and the chat
 // reply carries needs_login / login_reason / limit_notice as the server sends them.
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 const CDP_PORT = parseInt(process.env.CDP_PORT || '9222', 10);
 const results = []; const check = (l, c, d) => { const v = c ? 'PASS' : 'FAIL'; results.push(v); console.log(`[${v}] ${l}${d !== undefined ? ' — ' + d : ''}`); };

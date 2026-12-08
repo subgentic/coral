@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict');
 const { safePaused } = require('./helpers/paused');
 const fs=require('node:fs');
-const CDP=require('chrome-remote-interface');
+const CDP=require('./helpers/cdp');
 const base=require('./test_base').BASE;
 (async()=>{
  const c=await CDP({port:Number(process.env.CDP_PORT||9222)});

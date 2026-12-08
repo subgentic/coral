@@ -6,7 +6,7 @@
 // server. The dashboard page's CSP (img-src 'self' data: blob:) is the second layer: an
 // <img> inserted without the sanitizer still isn't fetched.
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 
 const BASE = require('./test_base').BASE;
 const HEX = 'a'.repeat(64);

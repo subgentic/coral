@@ -2,7 +2,7 @@
 // says analytics_tab === true (a strict boolean, as artifacts_frame is read). False, a missing field (the hub leaves it out for an account that does not have it), a 404, an unreadable answer, the string "true" or the number 1:
 // hidden. A local Coral has no account menu, so no item. Served as the hub would serve the dashboard (cloud boot flag, stubbed session, servers and live list), against the isolated dev server; the account is stood in.
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const { safePaused } = require('./helpers/paused');
 const BASE = require('./test_base').BASE;
 

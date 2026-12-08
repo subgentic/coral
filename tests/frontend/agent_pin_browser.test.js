@@ -1,7 +1,7 @@
 // Task #23895: pin an agent under its team's orchestrator. In the team view grouped by task, the row menu's Pin keeps the agent right under the orchestrator (above On a task / No task), in the
 // order pinned, with a small pin mark, whatever its status; the pin is saved on the server (the pinned_agents setting), so it holds after a reload; Unpin puts it back in its group; a pinned
 // agent that is asleep stays pinned, and one that is archived drops out. The live list is a fixture (the same stub as agent_list_compact); the settings are the isolated server's own.
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 const CDP_PORT = parseInt(process.env.CDP_PORT || '9222', 10);
 const results = []; const check = (l, c, d) => { const v = c ? 'PASS' : 'FAIL'; results.push(v); console.log(`[${v}] ${l}${d !== undefined ? ' — ' + d : ''}`); };

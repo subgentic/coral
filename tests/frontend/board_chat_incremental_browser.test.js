@@ -8,7 +8,7 @@
 //   - showing the panel again for the same board (another agent of the team) loads no page.
 'use strict';
 
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 
 const results = [];

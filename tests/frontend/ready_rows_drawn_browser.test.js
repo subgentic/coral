@@ -5,7 +5,7 @@
 'use strict';
 
 process.env.CORAL_KEEP_START = '1';
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 const { coralReady } = require('./helpers/wait');
 const { safePaused } = require('./helpers/paused');

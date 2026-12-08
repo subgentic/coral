@@ -14,7 +14,7 @@
 //  - The leftover tmux banner's End is on the shared destructive list.
 'use strict';
 
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 
 const results = [];

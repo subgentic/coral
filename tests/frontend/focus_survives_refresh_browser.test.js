@@ -3,7 +3,7 @@
 // redrawn by innerHTML (Servers) under rememberFocus (dom_morph.js) all keep focus on the same control; a control that is gone does not pull focus to a stranger.
 // Drives Chrome over CDP against the isolated server.
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 
 (async () => {

@@ -5,7 +5,7 @@
 // and the assistant replies show, the tool calls fold into a work group with their commands and outputs, the
 // turn Pi ended with an error is shown, the system prompt entry is not. Then appends a turn while the chat is
 // open to check live polling.
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const fs = require('fs');
 const path = require('path');
 const BASE = require('./test_base').BASE;

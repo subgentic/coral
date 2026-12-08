@@ -3,7 +3,7 @@
 // dot now flashes by opacity only, and has no expanding ring at all (#5140). A trace of an idle page with every pulsing kind on screen
 // must show almost no Paint events, and no dot has a ring (::after animation). Run against an isolated dev server.
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 (async () => {
     const client = await CDP({ port: Number(process.env.CDP_PORT || 9222) });

@@ -3,7 +3,7 @@
 // stores "true"/"false"; older Corals stored a JSON false as "False"); Apply saves a boolean; the
 // real Settings dialog has it; the server refuses anything but a boolean.
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 
 (async () => {

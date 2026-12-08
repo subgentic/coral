@@ -2,7 +2,7 @@
 // answer keeps the task's assignee selected once, a title-only save writes the title (as the Operator) and no assignee, an explicit unassign or reassign writes just that, and a late answer for a form the person has left (Cancel,
 // another page, another task) draws nothing over what is shown now.
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const base = require('./test_base').BASE;
 if (!base || !/^http:\/\/(127\.0\.0\.1|localhost):\d+\/?$/.test(base) || /:8420\/?$/.test(base)) throw Error('Use an isolated local server');
 (async () => {

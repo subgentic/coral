@@ -3,7 +3,7 @@
 // cross-site; an <img> sends no Origin header. If a browser or desktop webview stopped doing this, the local
 // dashboard would silently lose the relaxed file bounds (fails closed, but breaks previews).
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 
 (async () => {

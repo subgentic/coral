@@ -3,7 +3,7 @@
 // visit. False, a missing field, a 404, an unreadable answer, a string "true" or the number 1: no tab and no frame. A local Coral: neither. Served as the hub would serve the dashboard (cloud boot flag,
 // stubbed session, servers and live list), against the isolated dev server; the account and the /artifacts page are stood in with fake names only.
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const { safePaused } = require('./helpers/paused');
 const BASE = require('./test_base').BASE;
 

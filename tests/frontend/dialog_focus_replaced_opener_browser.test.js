@@ -3,7 +3,7 @@
 // closed dialog, or no id at all must not get focus (the old behaviour: focus is not taken). A test dialog is built in the page and wired with attachDialogFocus like the real ones. Expects CORAL_TEST_URL +
 // CDP_PORT from the runner. Drives Chrome over CDP.
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 
 (async () => {

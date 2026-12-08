@@ -3,7 +3,7 @@
 // evidence, update_channel_browser, hub_pages_theme_browser, phone_pass_130_browser, list_bars_themes_browser). helpers/keep_page_visible.js (preloaded into every suite) now remembers a load that came after a navigate
 // and hands it to the next loadEventFired(); this suite is the proof: a load heard late is still heard, a reload that is not a navigate is still waited for, and a second navigate waits for its own load.
 // Run with CDP_KEEP_VISIBLE=0 (the preload off) the first case hangs: that is the failing-first.
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const heard = (p, ms) => Promise.race([p.then(() => true), sleep(ms).then(() => false)]);

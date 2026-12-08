@@ -2,7 +2,7 @@
 // the match once, and rows or counts that arrive a moment later move it away. A shift is forced here right after the match is marked (a tall block above it, as late rows or an opened thread would be); the match must still be in view a
 // moment later, until the person scrolls. The board's messages come from the isolated server. 1280 px.
 'use strict';
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 const CDP_PORT = parseInt(process.env.CDP_PORT || '9222', 10);
 const BOARD = 'bkeep-' + Date.now().toString(36);

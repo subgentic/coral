@@ -4,7 +4,7 @@
 // within the delay never shows it. Drives Chrome over CDP (chrome-remote-interface); run_cdp_suites.mjs finds CDP suites by that name.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 
 // The remote 'box-b' answers (up) so the page is quiet; the suite flips the agent's stale flag through the real feed handler.

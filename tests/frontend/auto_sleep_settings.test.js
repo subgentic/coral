@@ -1,7 +1,7 @@
 // #12111: "Put idle agents to sleep" (auto_sleep, on by default) and "Idle for N minutes" (auto_sleep_idle_minutes, 60, 15 to 1440). Both Settings loaders show them as saved and on and 60 when unset;
 // Apply saves a boolean and a whole number of minutes; the real Settings dialog has them; the server refuses a value outside the range.
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 
 (async () => {

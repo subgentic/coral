@@ -3,7 +3,7 @@
 // unchanged (the @mention notifications they carry are server-side and untouched); select mode
 // shows every line so each can still be selected.
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 
 const BASE = require('./test_base').BASE;
 

@@ -6,7 +6,7 @@
 //   - a prompt set back to the shipped default is saved as empty (so future default updates are picked up).
 // The shard's own prompts are put back at the end.
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 
 (async () => {

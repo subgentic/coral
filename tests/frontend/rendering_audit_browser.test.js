@@ -15,7 +15,7 @@
 //      and clicking what renders never runs the registered action it named.
 'use strict';
 
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const { safePaused } = require('./helpers/paused');
 const BASE = require('./test_base').BASE;
 

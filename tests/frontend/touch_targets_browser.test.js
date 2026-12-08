@@ -9,7 +9,7 @@ const { execFileSync } = require('./helpers/child_process.js');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 const { framesJs } = require('./helpers/wait');
 const sleep = ms => new Promise(r => setTimeout(r, ms));

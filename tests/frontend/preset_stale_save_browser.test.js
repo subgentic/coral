@@ -2,7 +2,7 @@
 // opened with both, so saving one used to put back the other as the form last saw it over a change another client had
 // made meanwhile (#4423). Now Save reads the preset again and applies only what was changed in the form.
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 // A team name unique to this run, so a reused server starts from a new team.
 const TEAM = 'preset-stale-' + Date.now().toString(36);

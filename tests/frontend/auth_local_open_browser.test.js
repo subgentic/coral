@@ -7,7 +7,7 @@
 // Each case runs in its own new browser context (no cookie from another suite or case). The other site's pages are served by request interception at an address
 // nothing listens on, so no second server is started; Coral's own requests are never intercepted.
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const { safePaused } = require('./helpers/paused');
 const BASE = require('./test_base').BASE;
 const { isNavigationError } = require('./helpers/wait');

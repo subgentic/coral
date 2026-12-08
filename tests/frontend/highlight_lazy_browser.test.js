@@ -7,7 +7,7 @@
 // markup inside code as text.
 const assert = require('node:assert/strict');
 const { safePaused } = require('./helpers/paused');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const { isNavigationError } = require('./helpers/wait');
 const BASE = require('./test_base').BASE;
 const sleep = ms => new Promise(r => setTimeout(r, ms));

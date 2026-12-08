@@ -3,7 +3,7 @@
 // the feed asks for are recorded through feedHooks.schedule (1-2 s, then 2-4 s, then 4-8 s) and run SPEED times
 // faster, so the backoff is checked without waiting it out. Run against an isolated dev server.
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 (async () => {
     const client = await CDP({ port: Number(process.env.CDP_PORT || 9222) });

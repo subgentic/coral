@@ -4,7 +4,7 @@
 // left x, and each pill still shrinks to its text. Checked at a wide window (the 780px column is
 // centred) and a narrow one (the column fills the pane).
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 
 const BASE = require('./test_base').BASE;
 

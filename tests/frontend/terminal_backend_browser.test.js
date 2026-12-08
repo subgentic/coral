@@ -10,7 +10,7 @@
 // The built-in terminal (pty) is the default (#6064): this server runs it, so each state the row shows (an install that chose tmux, the default, the one-time notice, leftover agents) is served by a fetch wrapper.
 'use strict';
 
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 
 const results = [];

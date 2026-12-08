@@ -5,7 +5,7 @@
 // the Resume dialog refuses with an error and nothing is launched. The history
 // list entry still wins when there is one.
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 
 (async () => {

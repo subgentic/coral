@@ -3,7 +3,7 @@
 // EVERY request the page makes (Chrome's Network domain, so nothing can hide, plus wrappers on fetch, sendBeacon and XHR), and requires: each event is a POST to /api/tracking/event on this origin; no
 // request goes to another host; no beacon and no XHR carries anything; and the events carry only bounded props (no text, no session ids). Real isolated server (a dev build: the server drops the events,
 // nothing reaches an analytics service). Drives Chrome over CDP.
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 const { coralReady } = require('./helpers/wait');
 

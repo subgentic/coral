@@ -11,7 +11,7 @@
 // stay bounded. The board's replies come from a stub of its /messages/all route.
 'use strict';
 
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 
 const results = [];
