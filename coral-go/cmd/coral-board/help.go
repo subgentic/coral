@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"github.com/subgentic/coral/internal/clihelp"
@@ -165,14 +166,17 @@ someone else.`
 
 // postFlags and sendFlags are the options of post and of send. They are read in any case (--TO is --to) and anywhere before or among the words of the message.
 var (
-	postFlags = []string{"--to", "--file", "--task", "--assign", "--goal", "--title", "--priority", "--ask", "--reply-to", "--guide", "--button", "--yes-no", "--again", "--withdraw", "--same-as", "--intro"}
+	postFlags = []string{"--to", "--file", "--task", "--assign", "--goal", "--title", "--priority", "--ask", "--reply-to", "--guide", "--button", "--yes-no", "--again", "--withdraw", "--same-as", "--intro", "--body"}
 	sendFlags = []string{"--board", "--to", "--address", "--reply-to", "--message-id", "--attach", "--file"}
 )
+
+// postSwitches are post's options that take no value.
+var postSwitches = map[string]bool{"--ask": true, "--again": true, "--yes-no": true, "--intro": true}
 
 // isPostValueOption: post's options, each of which takes a value.
 func isPostValueOption(opt string) bool {
 	for _, k := range postFlags {
-		if opt == k && k != "--ask" && k != "--again" { // --ask and --again are switches: they take no value
+		if opt == k && !postSwitches[k] {
 			return true
 		}
 	}
@@ -195,14 +199,17 @@ func foldOpt(arg string, known []string) string {
 // unknownOptionError is the refusal of an option-shaped first word of a message, with a "did you mean" when it is a typo of a real option.
 func unknownOptionError(cmd, arg string, known []string) error {
 	hint := "To post text that starts with '-', put -- before it."
+	if cmd == "post" {
+		hint = "Every word after -- is text: post \"@Name <text>\" -- <text with that word>. A body from stdin is --body - (or - after the text)."
+	}
 	if near, ok := clihelp.NearFlag(arg, known); ok {
 		hint = "Did you mean " + near + "? " + hint
 	}
-	return fmt.Errorf("unknown option %q for %s. %s", arg, cmd, hint)
+	return fmt.Errorf("unknown option %q for %s. Its options: %s. %s", arg, cmd, strings.Join(known, " "), hint)
 }
 
 // checkFreeText rejects free text that is really an option, so a mistyped
-// flag is never posted or stored: the first word of a post, and the value of
+// flag is never posted or stored: any word of a post that is no option of post (the first word of a send), and the value of
 // any text-taking option.
 func checkFreeText(args []string) error {
 	if len(args) == 0 || !commands[args[0]] {
@@ -210,8 +217,8 @@ func checkFreeText(args []string) error {
 	}
 	rest := args[1:]
 	if args[0] == "post" {
-		// Options are read before the message and among its words; once the text has begun, a "--word" that is not an option is text
-		// ("post use --force here" posts as written, "post hello --fix" too). Only a first word that looks like an option is refused.
+		// Options are read anywhere among the words of the message, so an option-shaped word that is no option of post is refused wherever it stands
+		// (CLI sprint item c: "post --ask ... --yes-no --body -" posted the literal "--body -" and dropped the heredoc). Text with such a word goes after --.
 		for i := 0; i < len(rest); i++ {
 			if rest[i] == "--" {
 				break
@@ -219,13 +226,18 @@ func checkFreeText(args []string) error {
 			if opt := foldOpt(rest[i], postFlags); isPostValueOption(opt) {
 				i++
 				continue
-			} else if opt == "--ask" || opt == "--again" || opt == "--intro" || rest[i] == "--broadcast" { // --broadcast is the operator's own opt-out, not listed anywhere an agent reads
+			} else if postSwitches[opt] || rest[i] == "--broadcast" { // --broadcast is the operator's own opt-out, not listed anywhere an agent reads
 				continue
+			}
+			if name, _, inline := strings.Cut(rest[i], "="); inline && clihelp.IsFlagLike(name) {
+				if known := foldOpt(name, postFlags); slices.Contains(postFlags, known) {
+					return fmt.Errorf("post reads %s with its value as the next word: write %s <value>, not %s", known, known, rest[i])
+				}
+				return unknownOptionError("post", rest[i], postFlags)
 			}
 			if clihelp.IsFlagLike(rest[i]) {
 				return unknownOptionError("post", rest[i], postFlags)
 			}
-			break
 		}
 	}
 	if args[0] == "send" {

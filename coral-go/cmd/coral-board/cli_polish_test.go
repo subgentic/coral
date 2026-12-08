@@ -296,20 +296,16 @@ func TestHelpPagesNameOnlyRealCommands(t *testing.T) {
 	}
 }
 
-// Once the text has begun, a "--word" that is not an option is text, whatever it looks like (#241); --to and --file are read anywhere, in any case.
+// A "--word" inside one quoted argument is text; as a word of its own it is read as an option (CLI sprint item c), and after -- it is text again (#241). --to is read anywhere, in any case.
 func TestPostTreatsFlagsInTextAsText(t *testing.T) {
 	for _, c := range []struct {
 		args []string
 		want string
 	}{
 		{[]string{"post", "--broadcast", "use --force here"}, "use --force here"},
-		{[]string{"post", "--broadcast", "use", "--force", "here"}, "use --force here"},
-		{[]string{"post", "--broadcast", "hello", "--fix"}, "hello --fix"},
-		{[]string{"post", "--broadcast", "scroll", "to", "--top"}, "scroll to --top"},
-		{[]string{"post", "--broadcast", "hello", "--too", "Lead"}, "hello --too Lead"},
-		{[]string{"post", "--broadcast", "list", "the", "--files"}, "list the --files"},
-		{[]string{"post", "--broadcast", "hello", "--go", "-o", "--no"}, "hello --go -o --no"},
 		{[]string{"post", "--broadcast", "run go test --count=1"}, "run go test --count=1"},
+		{[]string{"post", "--broadcast", "use", "--", "--force", "here"}, "use --force here"},
+		{[]string{"post", "--broadcast", "--", "hello", "--go", "-o", "--no"}, "hello --go -o --no"},
 		{[]string{"post", "--TO", "Lead", "hello"}, "@Lead hello"},
 		{[]string{"post", "hello", "--TO", "Lead"}, "@Lead hello"},
 	} {

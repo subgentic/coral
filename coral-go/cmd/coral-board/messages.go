@@ -116,6 +116,8 @@ func cmdPost() {
 	ask, broadcast, yesNo, again := false, false, false, false
 	var sameAsArg string   // --same-as N: this question is the same as open question N (#17738)
 	var withdrawArg string // --withdraw N: take back my own unanswered question N (the same as ask withdraw N, #16135)
+	var bodyArg string     // --body T or --body -: text under the post's own words, such as a plan under a question (CLI sprint item c)
+	hasBody := false
 	var msgParts []string
 	literal := false
 	for i := 2; i < len(os.Args); i++ {
@@ -159,6 +161,13 @@ func cmdPost() {
 		} else if opt == "--guide" && i+1 < len(os.Args) {
 			guideArg = os.Args[i+1]
 			i++
+		} else if opt == "--body" && i+1 < len(os.Args) {
+			if hasBody {
+				fmt.Fprintln(os.Stderr, "Error: --body is given once")
+				os.Exit(2)
+			}
+			bodyArg, hasBody = os.Args[i+1], true
+			i++
 		} else if opt == "--button" && i+1 < len(os.Args) {
 			buttons = append(buttons, os.Args[i+1])
 			i++
@@ -191,6 +200,19 @@ func cmdPost() {
 		fmt.Printf("Withdrew the question in message #%d.\n", id)
 		return
 	}
+	// "post --ask "@Operator <question>" - <<'EOF'": a lone - after the text reads the body from stdin, as --body - does.
+	if !literal && len(msgParts) > 1 && msgParts[len(msgParts)-1] == "-" {
+		if hasBody {
+			fmt.Fprintln(os.Stderr, "Error: give the body once: --body or a - after the text, not both")
+			os.Exit(2)
+		}
+		bodyArg, hasBody = "-", true
+		msgParts = msgParts[:len(msgParts)-1]
+	}
+	if hasBody && (filePath != "" || len(msgParts) == 0 || (!literal && len(msgParts) == 1 && msgParts[0] == "-")) {
+		fmt.Fprintln(os.Stderr, "Error: --body goes under the post's own words: post --ask \"@Operator <question>\" --body - <<'EOF' (not with --file or a whole post from -)")
+		os.Exit(2)
+	}
 	var message string
 	if filePath != "" {
 		if len(msgParts) > 0 {
@@ -215,6 +237,14 @@ func cmdPost() {
 	if why := clitext.WordlessMessage(message); why != "" { // nothing was sent: a bare "-" is what `@Operator - <<EOF` posts (#16186)
 		fmt.Fprintln(os.Stderr, "Error: "+why)
 		os.Exit(2)
+	}
+	if hasBody { // the body goes under the words, after a blank line: Needs you shows a question's whole text, its first lines in the row and the rest with Show all
+		body := strings.TrimSpace(flagText(bodyArg, "body"))
+		if body == "" {
+			fmt.Fprintln(os.Stderr, "Error: the --body is empty: nothing was posted")
+			os.Exit(2)
+		}
+		message = strings.TrimSpace(message) + "\n\n" + body
 	}
 	if err := refuseSignInLink("post", message); err != nil { // from the arguments, --file or stdin alike
 		fmt.Fprintln(os.Stderr, err)
