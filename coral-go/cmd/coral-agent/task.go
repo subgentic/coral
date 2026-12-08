@@ -37,7 +37,7 @@ Subcommands:
   cancel <id> --message "reason"
 
 Add options:
-  --blocked-by 2,3   (or "2 3", "#2 #3", or the JSON: '[{"task_id":1,"condition":"success","required_artifacts":["build"]}]')
+  --blocked-by 2,3   (can be repeated; or "2 3", "#2 #3", or the JSON: '[{"task_id":1,"condition":"success","required_artifacts":["build"]}]')
   --outputs "build,report" --workflow NAME --stage NAME
   --workflow-instructions TEXT --parent ID --retry-of ID
   --completion-gates '[{"type":"report","artifact":"report"}]'  (EXPERIMENTAL, disabled by default: the server rejects new gate declarations unless it enables the feature; existing gates are inactive)
@@ -114,8 +114,9 @@ func cmdTaskAdd(args []string) {
 	fs := flag.NewFlagSet("task-add", flag.ContinueOnError)
 	priority := fs.String("priority", "medium", "Task priority (critical, high, medium, low)")
 	taskBody := fs.String("body", "", "Detailed description/instructions")
-	blockedBy := fs.String("blocked-by", "", "Tasks it waits on: 2,3 or \"2 3\" or \"#2 #3\", or rule objects as JSON")
-	outputs := fs.String("outputs", "", "Comma-separated required artifact names")
+	var blockedBy, outputs repeatedFlag
+	fs.Var(&blockedBy, "blocked-by", "Tasks it waits on (can be repeated): 2,3 or \"2 3\" or \"#2 #3\", or rule objects as JSON")
+	fs.Var(&outputs, "outputs", "Comma-separated required artifact names (can be repeated)")
 	workflow := fs.String("workflow", "", "Workflow name")
 	stage := fs.String("stage", "", "Workflow stage")
 	instructions := fs.String("workflow-instructions", "", "Additional workflow instructions")
@@ -141,19 +142,18 @@ func cmdTaskAdd(args []string) {
 	if *taskBody != "" {
 		reqBody["body"] = *taskBody
 	}
-	if *blockedBy != "" {
-		deps, err := clihelp.ParseBlockedBy(*blockedBy) // 2,3 or "2 3" or "#2 #3" or the JSON (CLI sprint item d)
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "Error: %v. Nothing was created.\n", err)
-			os.Exit(2)
-		}
+	deps, err := clihelp.MergedBlockedBy(blockedBy) // 2,3 or "2 3" or "#2 #3" or the JSON (CLI sprint item d); a repeated one adds up (#341)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error: %v. Nothing was created.\n", err)
+		os.Exit(2)
+	}
+	if deps != nil {
 		reqBody["blocked_by"] = deps
 	}
-	var names []string
-	for _, name := range strings.Split(*outputs, ",") {
-		if name = strings.TrimSpace(name); name != "" {
-			names = append(names, name)
-		}
+	names, err := clihelp.MergedNames("outputs", outputs, false)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error: %v. Nothing was created.\n", err)
+		os.Exit(2)
 	}
 	workflowBody := map[string]any{"name": *workflow, "stage": *stage, "instructions": *instructions, "required_outputs": names, "parent_task_id": *parent, "retry_of": *retry}
 	if *completionGates != "" {
