@@ -70,9 +70,9 @@ func TestWorkflowPrimitivesNotEnforcedYetAreNotedAndEnforceNothing(t *testing.T)
 	assert.Contains(t, p.Rules.Needs, Need{Field: "task.worktree", Check: "recorded", On: "task.submit_review", Level: "require"})
 	assert.Equal(t, 1, p.Rules.Reviewers, "the count is enforced")
 	joined := strings.Join(p.Notes, "\n")
-	for _, want := range []string{"ask: operator.approve is read but not enforced yet", "do: goal.close is read but not enforced yet"} {
-		assert.Contains(t, joined, want)
-	}
+	assert.NotContains(t, joined, "not enforced yet", "everything in this file is enforced from slice 5d")
+	require.NotNil(t, p.Rules.AskOperator, "ask: operator.approve on task.complete")
+	assert.True(t, p.Rules.CloseOnDone, "on goal.all_tasks_done do goal.close")
 	assert.Equal(t, "min_chars: 40", p.Workflow.Steps[0].Needs["task.body"])
 }
 
@@ -155,4 +155,14 @@ func TestApprovalsFromAndByAreEnforcedAndOnlyAMisplacedByIsANote(t *testing.T) {
 	joined := strings.Join(p.Notes, "\n")
 	assert.NotContains(t, joined, "from is read but not enforced")
 	assert.Contains(t, joined, "by on task.create is not enforced")
+}
+
+func TestAnAskOnAnotherEventIsANote(t *testing.T) {
+	p, err := Parse("wf", []byte(wfHead+`workflow:
+  steps:
+    - { on: task.submit_review, ask: operator.approve }
+`))
+	require.NoError(t, err)
+	assert.Nil(t, p.Rules.AskOperator)
+	assert.Contains(t, strings.Join(p.Notes, "\n"), "ask: operator.approve on task.submit_review is not enforced")
 }

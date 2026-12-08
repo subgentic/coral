@@ -2,7 +2,7 @@
 
 A **playbook** is one short YAML file that says how a team handles a kind of ask: which asks it takes, which team and roles start, per-member models and capability limits, and which task rules Coral checks while the goal runs. An **ask** is posted to Coral with one plain JSON form (`POST /api/intake`); if a playbook takes it, Coral creates a board, seeds the team's roles and goal before any agent starts, launches the team in Task queue mode, briefs its Orchestrator with Coral's team-leading prompt, checks the playbook's task rules at `warn` or `require`, and runs close-out (Needs you summary, optional signed callback, and team sleep) when the goal closes.
 
-A few fields (`team.reuse`, `close_out`, `tasks.move.evidence` kinds `artifact` and `link`) and two `workflow:` primitives (`ask: operator.approve`, `on: goal.all_tasks_done` with `do: goal.close`) are parsed and reported in `notes`, **not enforced yet** (see [What is read but not enforced yet](#what-is-read-but-not-enforced-yet)).
+A few fields (`team.reuse`, `close_out`, `tasks.move.evidence` kinds `artifact` and `link`) are parsed and reported in `notes`, **not enforced yet** (see [What is read but not enforced yet](#what-is-read-but-not-enforced-yet)).
 
 ## The team a playbook starts
 
@@ -184,6 +184,8 @@ Every rule has a **level**: `warn` (default), `require`, or `off`.
 | `needs: { task.evidence.commit: sha }` | `task.submit_review`, `task.complete` | 7–40 hex commit SHA recorded (`--candidate-revision`, `--head`, or patch/landed-commit row revision) | `submit-review` / `complete` refused naming missing `evidence:commit` |
 | `task.approvals: { count: N, from: [...] }` | `task.complete` (or `task.submit_review`) | At least `N` (`1` to `5`) distinct non-author reviewers approved the newest approved round covering the current head. Optional `from` lists member names or launched role names so only matching approvers count (if another step already sets `task.approvals`, a later step's `from` is noted and ignored) | `complete` or final `approve` refused naming missing `reviewers` (with `from`: `N distinct approving reviewers from <A or B> on the head were asked for, M found`) |
 | `by: [names or roles]` | `task.submit_review`, `task.complete` | Limits who may run `submit-review` or `complete` to the named members or agents launched from a named role; the **Operator is always allowed**. Checked **only** on `submit-review` and `complete` — **never refuses a reviewer's `approve`** (so `by` on `task.complete` cannot lock a review). Enforced at `require` only (`warn` refuses nothing). `by` on any other event (such as `task.create`) is noted and not enforced | `submit-review` or `complete` refused: `by: only <A or B> may do <event>, not <actor>` |
+| `ask: operator.approve` | `task.complete` | A person (the dashboard, the Operator's signed command line or the Hub owner, never an agent) answered **Yes** to the one Yes/No question Coral posts to Needs you when the task's last reviewer approves; a typed Yes or a click on Yes both count | `complete` refused: `needs_failed: ask: the task is waiting for the Operator's approval`; a **No** holds it (`the Operator did not approve this task`) and a later Yes releases it. The reviewer's approval is never held. At `warn` nobody is asked. The Operator can waive `ask.operator` for one task |
+| `on: goal.all_tasks_done` with `do: goal.close` | when a task completes | Every task of the goal is complete (and at least one is) | The goal closes as done, closed by Coral, through the ordinary close, so a still-unmet required rule blocks it |
 
 ### Older `tasks:` spelling
 
@@ -246,8 +248,6 @@ Coral parses and validates the syntax of these fields and primitives, records a 
 
 | Where | Field / primitive | Current behavior |
 |---|---|---|
-| `workflow.steps` | `ask: operator.approve` | Parsed and noted (`ask: operator.approve is read but not enforced yet`); does not automatically post a blocking Needs-you approval item. |
-| `workflow.steps` | `on: goal.all_tasks_done` with `do: goal.close` | Parsed and noted (`do: goal.close is read but not enforced yet`); the Orchestrator closes the goal itself when tasks and rules pass. |
 | `team` | `team.reuse` | Parsed and noted (`team.reuse is read but not used yet`); every ask creates a new board. |
 | Top-level | `close_out` (`goal`, `team`) | Parsed and noted (`close_out is read but not used yet`); default close-out (summary, callback, sleep) still runs when the goal closes. |
 | `tasks.move.evidence` | `artifact`, `link` | Parsed and noted; only `pull_request` and `commit` are checked. |
