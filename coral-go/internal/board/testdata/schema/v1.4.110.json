@@ -673,6 +673,12 @@
       "type": "index"
     },
     {
+      "name": "sqlite_autoindex_task_operator_asks_1",
+      "sql": null,
+      "tbl_name": "task_operator_asks",
+      "type": "index"
+    },
+    {
       "name": "sqlite_autoindex_task_shipped_1",
       "sql": null,
       "tbl_name": "task_shipped",
@@ -1222,6 +1228,12 @@
       "name": "task_dependency_rules",
       "sql": "CREATE TABLE task_dependency_rules (\n\t task_id INTEGER NOT NULL, upstream_id INTEGER NOT NULL,\n\t condition TEXT NOT NULL, required_artifacts TEXT NOT NULL,\n\t PRIMARY KEY(task_id, upstream_id))",
       "tbl_name": "task_dependency_rules",
+      "type": "table"
+    },
+    {
+      "name": "task_operator_asks",
+      "sql": "CREATE TABLE task_operator_asks (\n\t\tboard_id   TEXT NOT NULL,\n\t\ttask_id    INTEGER NOT NULL,\n\t\tmessage_id INTEGER NOT NULL DEFAULT 0,\n\t\tasked_at   TEXT NOT NULL,\n\t\tanswer     TEXT NOT NULL DEFAULT '',\n\t\tanswered_at TEXT NOT NULL DEFAULT '',\n\t\tPRIMARY KEY (board_id, task_id)\n\t)",
+      "tbl_name": "task_operator_asks",
       "type": "table"
     },
     {
@@ -11518,6 +11530,99 @@
             }
           ],
           "name": "sqlite_autoindex_task_dependency_rules_1",
+          "origin": "pk",
+          "partial": 0,
+          "seq": 0,
+          "unique": 1
+        }
+      ]
+    },
+    "task_operator_asks": {
+      "columns": [
+        {
+          "cid": 0,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "board_id",
+          "notnull": 1,
+          "pk": 1,
+          "type": "TEXT"
+        },
+        {
+          "cid": 1,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "task_id",
+          "notnull": 1,
+          "pk": 2,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 2,
+          "dflt_value": "0",
+          "hidden": 0,
+          "name": "message_id",
+          "notnull": 1,
+          "pk": 0,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 3,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "asked_at",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 4,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "answer",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 5,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "answered_at",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        }
+      ],
+      "indexes": [
+        {
+          "columns": [
+            {
+              "cid": 0,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "board_id",
+              "seqno": 0
+            },
+            {
+              "cid": 1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "task_id",
+              "seqno": 1
+            },
+            {
+              "cid": -1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 0,
+              "name": null,
+              "seqno": 2
+            }
+          ],
+          "name": "sqlite_autoindex_task_operator_asks_1",
           "origin": "pk",
           "partial": 0,
           "seq": 0,
