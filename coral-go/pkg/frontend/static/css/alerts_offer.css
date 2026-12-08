@@ -1,5 +1,5 @@
-/* The alerts offer (#10248): a strip in the page's flow, ONE row of 44 px at every width (#16367: it took about 70 px on a wide screen when it arrived late, and with the permissions notice open the two took 276 of 1080 px). Its sentence wraps only at large text, and the buttons then go under it. Lazy: loaded by alerts_offer.js. */
-.alerts-offer-banner { flex: none; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+/* #25228: the late alert offer floats above the bottom navigation, so showing or dismissing it never changes the page geometry. */
+.alerts-offer-banner { position: fixed; inset: auto 0 0; z-index: 45; flex: none; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
 @media (min-height: 521px), (pointer: coarse) { .alerts-offer-banner.notice-bar { padding-block: 0; min-height: 44px; } } /* the shared .notice-bar's 10 px above and below would make the row 64; a short window with a mouse keeps short_screen.css's slim line */
 .alerts-offer-banner[hidden] { display: none; }
 .alerts-offer-text { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; line-height: var(--lh-ui); }
@@ -9,4 +9,8 @@
 @media (max-width: 600px) {
     .alerts-offer-text { flex: 1 1 8rem; } /* at normal text the sentence, the button and the x share one row; at large text the 8rem no longer fits beside them, so the buttons go under the sentence instead of squeezing it into a column of its own (#15164) */
     .alerts-offer-banner .btn-icon { font-size: var(--fs-2xl); line-height: 1; margin-left: 0; }
+}
+
+@media (max-width: 760px) {
+    body.phone-nav-on:not(.keyboard-open):not(.popout-mode) .alerts-offer-banner { bottom: calc(var(--phone-bar-h) + env(safe-area-inset-bottom, 0px)); }
 }
