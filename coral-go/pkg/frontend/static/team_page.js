@@ -674,7 +674,12 @@ export async function openTeamPage(team, opts = {}) {
 /** The route changed under the page (Back, Forward, a link): show what it names without writing another address. */
 export async function applyTeamRoute(team, tab, item, query = '', under) {
     // The tab it is under (team mock v4; the team route says, the board route has switched already): /inbox/teams/<team> draws the Inbox's folders first (Teams current, no table, no address), then the page over it; a team of the Agents list lights Agents.
-    if (under) { window.switchNavTab('hub-inbox', { fromHistory: true, folder: BOARDS_FOLDER, quiet: true }); await state.inboxShowing; const r = currentRoute(); if (r?.view !== 'team' || !r.inbox || routeKey(r) !== team) return; }
+    // A team route the person has already left does nothing (task #25042): the first call waits for this module, and under load the Back and the next folder (the Inbox's Activity) can land
+    // first; switching the Inbox to Teams then would take the folder on screen away from them. The same check again after the Inbox has drawn. Only the route says under (true or false):
+    // a call of the page's own (openBoardLink's missing team, the redirect below) has none and is not checked.
+    const stillHere = () => { const r = currentRoute(); return r?.view === 'team' && routeKey(r) === team && !!r.inbox === !!under; };
+    if (under !== undefined && !stillHere()) return;
+    if (under) { window.switchNavTab('hub-inbox', { fromHistory: true, folder: BOARDS_FOLDER, quiet: true }); await state.inboxShowing; if (!stillHere()) return; }
     else if (under === false) window.switchNavTab('agents', { fromHistory: true });
     const inbox = !!under;
     S.quiet = true;
