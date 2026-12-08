@@ -10,7 +10,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
 const { setTheme } = require('./helpers/contrast');
 
 const ITEMS = [
-    { id: 1, kind: 'agent', ref: 'sid-a', key: '0123456789abcdef0123', title: 'Frontend Dev', snippet: 'About the importer', saved_at: '2026-10-20T10:00:00Z', team: 'team-a' },
+    { id: 1, kind: 'agent', ref: 'sid-a', key: '00000000000000000001', title: 'Frontend Dev', snippet: 'About the importer', saved_at: '2026-10-20T10:00:00Z', team: 'team-a' },
     { id: 2, kind: 'board', ref: 'team-a', key: '1001', title: 'team-a board', snippet: 'Cold start numbers', saved_at: '2026-10-22T10:00:00Z', team: 'team-a' },
     { id: 3, kind: 'board', ref: 'team-b', key: '1002', title: 'team-b board', snippet: 'Migration plan', saved_at: '2026-10-23T10:00:00Z', done_at: '2026-10-24T10:00:00Z', team: 'team-b' },
 ];

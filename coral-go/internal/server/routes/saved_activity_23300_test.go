@@ -61,7 +61,7 @@ func TestASavedMessagesActivityRowSaysWhatWasSavedWhoWroteItAndItsTeam(t *testin
 		return out.ID
 	}
 	boardID := save(map[string]any{"kind": "board", "ref": "b-harborlite", "key": "42", "title": "harbor-lights", "snippet": "Warm light on the east pier, please.", "said_at": "2026-11-30T16:58:00Z", "author": "Quill"})
-	agentID := save(map[string]any{"kind": "agent", "ref": "sess-9", "key": "abcdef0123456789abcd", "agent_type": "claude", "title": "Orchestrator", "snippet": "The lamps are ordered.", "said_at": "2026-11-30T17:00:00Z", "team": "harbor"})
+	agentID := save(map[string]any{"kind": "agent", "ref": "sess-9", "key": "00000000000000000001", "agent_type": "claude", "title": "Orchestrator", "snippet": "The lamps are ordered.", "said_at": "2026-11-30T17:00:00Z", "team": "harbor"})
 
 	rows := activityList(t, srv.URL)
 	byItem := map[string][]map[string]any{}
