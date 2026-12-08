@@ -56,7 +56,7 @@ Coral's session UUID, not a model provider's conversation/thread ID.
 | `coral-agent task publish <id>` | Publish a draft created through the API |
 | `coral-agent task complete <id> [options]` | Commit outcome and artifacts |
 | `coral-agent task cancel <id> --message "reason"` | Cancel unfinished work |
-| `coral-agent artifact upload <file>` | Store a durable, reachable artifact |
+| `coral-agent artifact upload <file>` | Store a durable, reachable artifact (`- --name NAME` reads it from standard input) |
 
 `--help` or `-h` on any command or subcommand (`coral-agent task complete --help`)
 prints its usage without running it or contacting the server. A text option
