@@ -40,6 +40,7 @@ import (
 
 // SessionsHandler handles all live session API endpoints.
 type SessionsHandler struct {
+	historyCap    int            // the most matches one history search keeps; 0 is maxHistoryMatches (tests set it)
 	historyBudget time.Duration  // how long one history search may read transcripts; 0 is historyBudgetNamed (tests set it, #25052)
 	dialogs       dialogWatch    // the prompts seen on awake agents' screens (#11437)
 	locks         agentLocks     // one lock per agent for whatever answers or closes a prompt on its screen (agent_lock.go)

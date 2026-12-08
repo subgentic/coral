@@ -2,6 +2,7 @@ package routes
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/subgentic/coral/internal/agent"
@@ -15,6 +16,7 @@ import (
 var (
 	historyBudgetMixed = 2 * time.Second  // past chats beside messages, tasks and goals
 	historyBudgetNamed = 15 * time.Second // past chats asked for by name, and the history search itself
+	historyFileGrace   = 4 * time.Second  // a transcript already being read may finish: cutting it would lose its newest turns (#25045)
 	historyScanSlot    = make(chan struct{}, 1)
 )
 
@@ -38,22 +40,36 @@ func historyFile(item store.SessionLineageItem) (path, agentType string) {
 	return path, agentType
 }
 
-// rawNeedles are the words of a query that appear in a transcript's JSON exactly as typed: plain ASCII with nothing JSON may escape. The others are left to the parsed text.
-func rawNeedles(phrases, terms []string) []string {
+// rawNeedles are the words of a query that a transcript holding a match must have in its JSON as typed. A phrase is checked word by word, since the parser joins fields ("pattern in path", a command's arguments); a word with
+// anything JSON may escape, and a word the parser itself writes, is left to the parsed text (#25045).
+func rawNeedles(agentType string, phrases, terms []string) []string {
 	var out []string
-next:
-	for _, w := range append(append([]string(nil), phrases...), terms...) {
-		for i := 0; i < len(w); i++ {
-			c := w[i]
-			if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '_' || c == '-' || c == '.' || c == ':' || c == '#' || c == '@' || c == ' ') {
-				continue next
+	for _, q := range append(append([]string(nil), phrases...), terms...) {
+		for _, w := range strings.Fields(q) {
+			if plainWord(w) && !parserWord(agentType, w) {
+				out = append(out, w)
 			}
-		}
-		if w != "" {
-			out = append(out, w)
 		}
 	}
 	return out
+}
+
+func plainWord(w string) bool {
+	for i := 0; i < len(w); i++ {
+		c := w[i]
+		if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '_' || c == '-' || c == '.' || c == ':' || c == '#' || c == '@') {
+			return false
+		}
+	}
+	return true
+}
+
+// parserWord says the parser may show w where the file does not hold it: the "..." of a cut field, an image's "#1", and Codex's "3 tool calls".
+func parserWord(agentType, w string) bool {
+	if strings.Contains(w, "..") || len(w) <= 3 && strings.HasPrefix(w, "#") {
+		return true
+	}
+	return agentType == at.Codex && (w == "tool" || w == "call" || w == "calls" || strings.Trim(w, "0123456789") == "")
 }
 
 // takeHistorySlot waits for the one scan slot; false when ctx ended first.

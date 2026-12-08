@@ -109,6 +109,7 @@ func cmdSearch() {
 		Results    []map[string]any `json:"results"`
 		More       bool             `json:"more"`
 		Partial    bool             `json:"history_partial"`
+		Busy       bool             `json:"history_busy"`
 		WorkScope  string           `json:"work_scope"`
 		Near       []map[string]any `json:"near_matches"`
 		Without    map[string]int   `json:"without_filter"`
@@ -119,7 +120,9 @@ func cmdSearch() {
 	}
 	if hasResults(data) {
 		printResults(out.Board, args[0], out.Results, out.More, out.NextCursor, out.WorkScope, out.Total, searchFilters(map[string]string{"state": *state, "goal": *goal, "assignee": *assignee, "from": *from, "mentions": *mentions, "since": *since, "until": *until, "source": *source, "agent": *agent, "author": *author}), out.Near, out.Without)
-		if out.Partial {
+		if out.Busy {
+			fmt.Println("Past chats were not searched: another search is running. Run it again.")
+		} else if out.Partial {
 			fmt.Printf("Past chats were searched only in part (time limit): coral-board search %q --source history reads longer.\n", args[0])
 		}
 		return

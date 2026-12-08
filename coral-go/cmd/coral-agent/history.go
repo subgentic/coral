@@ -12,6 +12,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 )
 
 func printHistoryUsage() {
@@ -141,7 +142,7 @@ func cmdHistorySearch(args []string) {
 		params.Set("reach", reach)
 	}
 
-	data, status, err := apiCallRaw("GET", "/history/search?"+params.Encode(), nil)
+	data, status, err := apiCall("GET", "/api/agent/history/search?"+params.Encode(), nil, 30*time.Second) // the server may read transcripts for 19 s (#25045)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error connecting to Coral server: %v\n", err)
 		clierr.Exit1()
@@ -166,6 +167,8 @@ func cmdHistorySearch(args []string) {
 		Status       string `json:"status"`
 		TotalMatches int    `json:"total_matches"`
 		HasMore      bool   `json:"has_more"`
+		Truncated    bool   `json:"truncated"`
+		Busy         bool   `json:"busy"`
 		Limit        int    `json:"limit"`
 		Offset       int    `json:"offset"`
 		Results      []struct {
@@ -187,6 +190,14 @@ func cmdHistorySearch(args []string) {
 	if err := json.Unmarshal(data, &resp); err != nil {
 		fmt.Fprintf(os.Stderr, "Error decoding search response: %v\n", err)
 		clierr.Exit1()
+	}
+
+	if resp.Busy {
+		fmt.Printf("Nothing was searched for %q: another history search is running. Run it again.\n", resp.Query)
+		return
+	}
+	if resp.Truncated {
+		defer fmt.Println("\nNote: these results are partial (the search stopped at its time or match limit), so there may be more.")
 	}
 
 	if resp.TotalMatches == 0 {
