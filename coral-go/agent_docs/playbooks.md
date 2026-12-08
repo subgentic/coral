@@ -7,7 +7,7 @@ A **playbook** is one short file that says how a team handles a kind of ask: whi
 `team.template` names the team: any built-in template (`coding-team`, `consumer-research`, `dungeon-master`, `overnight-run`, `builder-and-reviewer`, `bug-sweep`, `docs-and-tests-catch-up`, `research-and-write-up`: the New team dialog's own list) or a template you saved on this computer. Write the template's name or its slug (`Bug sweep` and `bug-sweep` are the same). A saved template wins over a built-in one of the same name, as it does in the dialog's picker. A name Coral does not have makes the file invalid, and the problem lists the names it does have.
 
 - The member named `Orchestrator` (else the first member) gets the ask's brief and is told not to wait for you to approve a plan; the other members are as the template has them.
-- A built-in member has the dashboard's shipped capabilities (`file_read`, `file_write`, `shell`, `web_access`, `agent_spawn`); a saved member has the capabilities it was saved with.
+- A built-in member has the dashboard's shipped capabilities (`file_read`, `file_write`, `shell`, `web_access`, `agent_spawn`), and the Coding Team's developer roles (Lead Developer, DevOps Engineer, Frontend Dev, Backend Dev) also have `git_write`, so they can commit and push; a saved member has the capabilities it was saved with.
 - A saved member's **flags and hooks are not carried**: a playbook cannot choose a command line or a hook, so a permission-skipping flag saved for the dialog is not applied to a team an ask started.
 - The team always works in the task queue, because the task rules need tasks.
 
