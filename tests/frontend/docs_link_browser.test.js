@@ -49,12 +49,13 @@ const VIEWS = [
                     continue;
                 }
                 await waitFor(`${visible}.length === 1`, at + 'one Docs button', 15000);
-                const b = await ev(`(() => { const e = ${visible}[0], r = e.getBoundingClientRect(); return { text: e.textContent.trim(), label: e.getAttribute('aria-label'), topic: e.dataset.docsTopic, right: r.right, top: r.top, w: r.width, h: r.height, vw: innerWidth }; })()`);
+                const b = await ev(`(() => { const e = ${visible}[0], r = e.getBoundingClientRect(); const head = e.closest('.page-header, .queue-tab-head'), t = head?.querySelector(':scope > h2')?.getBoundingClientRect(); return { text: e.textContent.trim(), label: e.getAttribute('aria-label'), topic: e.dataset.docsTopic, right: r.right, top: r.top, w: r.width, h: r.height, vw: innerWidth, head: head?.className || '', titleRow: t ? r.top < t.bottom && r.bottom > t.top : null }; })()`);
                 assert.equal(b.text, 'menu_book', at + 'the button is the Docs icon (the Docs tab\'s book), named by its label');
                 assert.equal(b.label, `Docs: ${page}`, at + 'its name carries the page');
                 assert.equal(b.topic, topic, at + 'it names the page that fits');
                 assert.ok(b.right <= b.vw + 0.5 && b.right >= b.vw * (mobile ? 0.6 : 0.5), at + `at the right of the header (right ${b.right}, window ${b.vw})`);
-                assert.ok(b.top < 260 && b.w > 20 && b.h >= (mobile ? 40 : 24), at + `in the header and a touch target (top ${b.top}, ${b.w}x${b.h})`);
+                // in the header, not a fixed height: at 390 the Queues' strips sit above it, two of them when a group is open (the approved mock of task #24956, "mini at 390: the pool's computers in a second strip"; task #25076)
+                assert.ok(b.head && b.titleRow !== false && b.w > 20 && b.h >= (mobile ? 40 : 24), at + `in the header, on the title's row, and a touch target (head '${b.head}', title row ${b.titleRow}, top ${b.top}, ${b.w}x${b.h})`);
                 assert.equal(await ev(`document.documentElement.scrollWidth <= innerWidth + 1`), true, at + 'no sideways scroll');
                 for (const theme of ['dark', 'light']) { await setTheme(ev, theme); await shot(`${name}-${w}-${theme}`); }
                 await setTheme(ev, 'dark');
