@@ -9,6 +9,12 @@ const BASE = require('./test_base').BASE;
 (async()=>{
  const {client,Page,Emulation,ev,waitFor,PRELOAD,install}=await connect();
  const shot=shotFactory(Page,'queue-merges');
+ // Capture only timers created in the opening click's turn. Spend starts its own
+ // 30 s timer lazily, so a page-wide count taken earlier is not a Merges baseline.
+ const openMerges=async()=>{
+  const created=await ev(`(()=>{const before=new Set(window.__clock30.keys());document.querySelector('#queue-nav-list button[data-key^="deploy:"]').click();const added=[...window.__clock30.keys()].filter(id=>!before.has(id));window.__mergeClock=added[0];return added.length;})()`);
+  assert.equal(created,1,'opening Merges starts just one timer immediately');
+ };
  try{
   await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
   await Page.navigate({url:BASE+'/'});await Page.loadEventFired();await install();await coralReady(ev);
@@ -17,8 +23,7 @@ const BASE = require('./test_base').BASE;
   await ev(`(()=>{const si=window.setInterval.bind(window),ci=window.clearInterval.bind(window);window.__clock30=new Map();window.setInterval=(f,ms,...a)=>{const id=si(f,ms,...a);if(ms===30000)window.__clock30.set(id,f);return id;};window.clearInterval=id=>{window.__clock30.delete(id);return ci(id);};return true;})()`);
   await ev(`window.switchNavTab('queue');true`);
   await waitFor(`!!document.querySelector('#queue-nav-list button[data-key^="deploy:"]')`,'the Deploys section (task #24835)');
-  await ev(`window.__resourceClockCount=window.__clock30.size;true`);
-  await ev(`document.querySelector('#queue-nav-list button[data-key^="deploy:"]').click();true`);
+  await openMerges();
   await waitFor(`/Not landed yet/.test(document.querySelector('#queue-tab-body').textContent)`,'approved changes');
   for(const width of [1280,390]){
    await Emulation.setDeviceMetricsOverride({width,height:900,deviceScaleFactor:1,mobile:width===390});await Emulation.setTouchEmulationEnabled({enabled:width===390});
@@ -55,7 +60,7 @@ const BASE = require('./test_base').BASE;
   await ev(`window.__mergeExtra=[11];window.switchNavTab('tokens');true`);
   await ev(`window.switchNavTab('queue');true`);
   await waitFor(`!!document.querySelector('#queue-nav-list button[data-key^="deploy:"]')`,'the Deploys section again');
-  await ev(`document.querySelector('#queue-nav-list button[data-key^="deploy:"]').click();true`);
+  await openMerges();
   await waitFor(`/Added later 11/.test(document.querySelector('#queue-tab-body').textContent)`,'row added after first paint shows on reopening Merges');
   assert.ok(await ev(`window.__mergeReads.length`)>readsBefore,'reopening read again');
   assert.equal(await ev(`[...document.querySelectorAll('.queue-merges button')].some(b=>b.textContent==='Reading…')`),false,'the reopening read is quiet');
@@ -74,15 +79,13 @@ const BASE = require('./test_base').BASE;
   const beforeHidden=await ev(`window.__mergeReads.length`);
   await ev(`Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});window.__clock30.forEach(f=>f());true`);
   assert.equal(await ev(`window.__mergeReads.length`),beforeHidden,'hidden tabs do not poll');
-  await ev(`Object.defineProperty(document,'hidden',{configurable:true,get:()=>false});document.querySelector('#queue-nav-list button[data-key^="resource:"]').click();true`);
-  assert.equal(await ev(`window.__clock30.size-window.__resourceClockCount`),0,'leaving Merges stops its timer immediately');
-  await ev(`document.querySelector('#queue-nav-list button[data-key^="deploy:"]').click();true`);
-  assert.equal(await ev(`window.__clock30.size-window.__resourceClockCount`),1,'reopening starts just one timer');
+  assert.equal(await ev(`(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>false});document.querySelector('#queue-nav-list button[data-key^="resource:"]').click();return window.__clock30.has(window.__mergeClock);})()`),false,'leaving Merges stops its timer immediately');
+  await openMerges();
   await ev(`window.switchNavTab('tokens');true`);
   assert.equal(await ev(`window.__clock30.size`),0,'leaving Queue stops the Merges timer');
   await ev(`window.switchNavTab('queue');true`);
   await waitFor(`!!document.querySelector('#queue-nav-list button[data-key^="deploy:"]')`,'the Deploys section after leaving Queues');
-  await ev(`document.querySelector('#queue-nav-list button[data-key^="deploy:"]').click();true`);
+  await openMerges();
   await ev(`window.__mergeExtra=[];true`);
   await ev(`window.__customWords=true;[...document.querySelectorAll('.queue-merges button')].find(b=>b.textContent==='Refresh').click();true`);
   await waitFor(`/Queued/.test(document.querySelector('#queue-tab-body').textContent)`,'definition stage words');
