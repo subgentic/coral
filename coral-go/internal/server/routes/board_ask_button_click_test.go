@@ -299,3 +299,30 @@ func TestAWakeSettleClosesTheQuestionEvenWithOpenButtonsLeft(t *testing.T) {
 	require.Equal(t, http.StatusOK, code, out)
 	assert.Equal(t, true, out["closed"], "wake keeps its rule: the last wake settles it")
 }
+
+// A task's sign-off question (#25148) is answered by the Operator's click on Yes or No as well as by a typed reply: a click that recorded nothing would leave the task refused with its question closed.
+func TestAClickOnASignOffButtonIsTheOperatorsAnswer(t *testing.T) {
+	for _, tc := range []struct{ label, want string }{{"Yes", "approved"}, {"No", "denied"}} {
+		c := newClickRig(t)
+		ctx := context.Background()
+		c.bs.AskOperatorSignOff(ctx, "clk", 7)
+		assert.Equal(t, "waiting", c.bs.OperatorSignOffAnswer(ctx, "clk", 7))
+		var ask int64
+		var buttons []board.AskButton
+		for id := int64(1); id < 20 && len(buttons) == 0; id++ {
+			got, err := c.bs.AskButtonsOf(ctx, "clk", []int64{id})
+			require.NoError(t, err)
+			if len(got[id]) > 0 {
+				ask, buttons = id, got[id]
+			}
+		}
+		require.Len(t, buttons, 2, "the sign-off question has Yes and No")
+		for _, b := range buttons {
+			if b.Label == tc.label {
+				code, out := c.call(true, ask, b.ID, "claim", `{}`)
+				require.Equal(t, http.StatusOK, code, out)
+			}
+		}
+		assert.Equal(t, tc.want, c.bs.OperatorSignOffAnswer(ctx, "clk", 7), "the click %s is the answer", tc.label)
+	}
+}
