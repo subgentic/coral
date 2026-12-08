@@ -61,6 +61,8 @@ type Playbook struct {
 	Team   Team
 	// Rules are the task rules (tasks.move) the playbook asks for; the zero value asks for nothing.
 	Rules Rules
+	// Workflow is the workflow: list when the file has one (nil otherwise); Rules is what Coral enforces of it today.
+	Workflow *Workflow
 	// Hash is the SHA-256 of the file's bytes: each ask records it, so a later edit never changes a running ask.
 	Hash string
 	// File is the path it was read from; Dir is the repository folder it belongs to ("" for a file in Coral's own playbooks folder).
@@ -222,6 +224,7 @@ type rawPlaybook struct {
 		Extra map[string]yaml.Node `yaml:",inline"`
 	} `yaml:"team"`
 	Tasks    yaml.Node            `yaml:"tasks"`
+	Workflow yaml.Node            `yaml:"workflow"`
 	CloseOut yaml.Node            `yaml:"close_out"`
 	Extra    map[string]yaml.Node `yaml:",inline"`
 }
@@ -330,7 +333,18 @@ func Parse(name string, data []byte) (*Playbook, error) {
 	}
 
 	if len(raw.Extra) > 0 {
-		return nil, fmt.Errorf("no field %q (a playbook has name, intake, team, tasks and close_out)", firstKey(raw.Extra))
+		return nil, fmt.Errorf("no field %q (a playbook has name, intake, team, tasks, workflow and close_out)", firstKey(raw.Extra))
+	}
+	if !raw.Tasks.IsZero() && !raw.Workflow.IsZero() {
+		return nil, errors.New("a playbook has tasks or workflow, not both: workflow is the same rules as a list of steps")
+	}
+	if !raw.Workflow.IsZero() {
+		wf, rules, notes, err := parseWorkflow(&raw.Workflow)
+		if err != nil {
+			return nil, err
+		}
+		p.Workflow, p.Rules = wf, rules
+		p.Notes = append(p.Notes, notes...)
 	}
 	if !raw.Tasks.IsZero() {
 		rules, notes, err := parseTasks(&raw.Tasks)
