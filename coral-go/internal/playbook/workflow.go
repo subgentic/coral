@@ -209,10 +209,16 @@ func parseWorkflow(n *yaml.Node) (*Workflow, Rules, []string, error) {
 			}
 		}
 		if st.Ask != "" {
-			notes = append(notes, fmt.Sprintf("%s ask: %s is read but not enforced yet", where, st.Ask))
+			if st.On == "task.complete" {
+				if rules.AskOperator == nil {
+					rules.AskOperator = &AskOperator{Level: st.Level}
+				}
+			} else {
+				notes = append(notes, fmt.Sprintf("%s ask: %s on %s is not enforced: the Operator is asked when a task is about to complete (on: task.complete)", where, st.Ask, st.On))
+			}
 		}
-		if st.Do != "" {
-			notes = append(notes, fmt.Sprintf("%s on goal.all_tasks_done do: %s is read but not enforced yet", where, st.Do))
+		if st.Do != "" && st.Level != LevelOff && wf.Level != LevelOff {
+			rules.CloseOnDone = true
 		}
 		if st.Needs == nil && st.Approvals == nil && st.Ask == "" && st.Do == "" {
 			notes = append(notes, fmt.Sprintf("%s lists no needs, task.approvals, ask or do, so it does nothing", where))

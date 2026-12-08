@@ -120,7 +120,7 @@ try:
 
     acked = []
 
-    def workflow(name, playbook_yaml, ask, kinds, tasks_expected, refusals, open_warnings, agents=7, roles=(), bodycheck=False):
+    def workflow(name, playbook_yaml, ask, kinds, tasks_expected, refusals, open_warnings, agents=7, roles=(), bodycheck=False, signoff=False):
         """One ask from POST /api/intake to its close-out. Each step names itself on failure."""
         global received
         received.clear()
@@ -129,7 +129,7 @@ try:
             old.unlink()
         for p in scripts_src.glob("*.sh"):
             shutil.copy(p, sd / p.name)
-        (sd / "env.sh").write_text(f"ASK_TITLE='{ask['title']}'\nHEAD_SHA='{head_sha}'\nKINDS='{' '.join(kinds)}'\nROLES='{'|'.join(roles)}'\nBODYCHECK='{'1' if bodycheck else ''}'\n")
+        (sd / "env.sh").write_text(f"ASK_TITLE='{ask['title']}'\nHEAD_SHA='{head_sha}'\nKINDS='{' '.join(kinds)}'\nROLES='{'|'.join(roles)}'\nBODYCHECK='{'1' if bodycheck else ''}'\nSIGNOFF='{'1' if signoff else ''}'\n")
         (pbdir / f"{name}.yaml").write_text(playbook_yaml)
         if not acked:
             # A fresh install asks the Operator to read the first-launch notice before any team starts, an ask included (409 launch_disclosure_required): the test is the Operator here.
@@ -146,6 +146,31 @@ try:
         step(f"[{name}] the poster got the callback secret once", len(secret) == 64)
 
         agents += 1 if roles else 0  # the Orchestrator starts the team's first role (#25144)
+
+        # The mock Operator (#25148): a person answers the sign-off questions through the dashboard's own route. The first is answered No and, a moment later, Yes; the rest Yes at once.
+        asked_ids, answers, stop_operator = [], [], threading.Event()
+
+        def operator_answers():
+            def say(mid, text):
+                api("POST", f"/api/board/{board}/messages", {"subscriber_id": "Operator", "content": text, "reply_to": mid})
+                answers.append(text)
+            while not stop_operator.is_set():
+                try:
+                    msgs = api("GET", f"/api/board/{board}/messages/all")
+                    for m in (msgs if isinstance(msgs, list) else msgs.get("messages", [])):
+                        if "asks for your approval first" in m.get("content", "") and m["id"] not in asked_ids:
+                            asked_ids.append(m["id"])
+                            if len(asked_ids) == 1:
+                                say(m["id"], "No")
+                                threading.Timer(4, say, (m["id"], "Yes")).start()
+                            else:
+                                say(m["id"], "Yes")
+                except Exception as e:  # the board is still starting
+                    print(f"[operator] {e}", flush=True)
+                stop_operator.wait(1)
+
+        if signoff:
+            threading.Thread(target=operator_answers, daemon=True).start()
 
         def sessions():
             return [s for s in api("GET", "/api/sessions/live") if s.get("board_project") == board]
@@ -168,6 +193,11 @@ try:
             names = sorted(w.get("name", "") for w in (listed.get("workers", listed) if isinstance(listed, dict) else listed))
             step(f"[{name}] the team's roles are on its board: {', '.join(roles)}", names == sorted(roles), str(names))
 
+        stop_operator.set()
+        if signoff:
+            step(f"[{name}] the Operator was asked once for each task and said No, then Yes", len(asked_ids) == tasks_expected and answers[:1] == ["No"] and answers.count("Yes") == tasks_expected, str((asked_ids, answers)))
+            gl = [g for g in api("GET", f"/api/board/{board}/goals?state=done").get("goals", []) if g.get("id") == reply["goal_id"]]
+            step(f"[{name}] the goal closed itself when every task was complete", bool(gl) and gl[0].get("state") == "done" and gl[0].get("closed_by") == "Coral", str(gl)[:300])
         ask_page = api("GET", f"/api/intakes/{intake}").get("ask", {})
         ts = ask_page.get("tasks", [])
         step(f"[{name}] every task of the goal is completed", len(ts) == tasks_expected and all(t.get("status") == "completed" for t in ts), str(ts)[:600])
@@ -207,8 +237,10 @@ workflow:
     - {{ name: change, on: task.submit_review, level: require, needs: {{ task.evidence.pull_request: link }} }}
     - {{ name: commit, on: task.submit_review, needs: {{ task.evidence.commit: sha }} }}
     - {{ name: review, on: task.complete, level: require, task.approvals: {{ count: 1 }} }}
+    - {{ name: sign-off, on: task.complete, level: require, ask: operator.approve }}
+    - {{ on: goal.all_tasks_done, do: goal.close }}
 """, {"source": "jira", "id": "ENG-42", "title": "Add a CSV export", "text": "A button that downloads the list as CSV", "labels": ["agent-ready"]},
-             ["happy", "negative"], 2, "pull_request", ["evidence:commit"], bodycheck=True)
+             ["happy", "negative"], 2, "pull_request", ["evidence:commit"], bodycheck=True, signoff=True)
 
     # Workflow 2: a docs request. Every rule is at warn and no evidence is asked: a task with no pull request and no commit goes through clean.
     workflow("docs-request", f"""name: docs-request

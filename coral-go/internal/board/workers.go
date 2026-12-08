@@ -91,6 +91,19 @@ func (s *Store) ensureWorkersSchema(ctx context.Context) error {
 		recorded_at TEXT NOT NULL,
 		PRIMARY KEY (board_id, task_id)
 	)`)
+	if err != nil {
+		return err
+	}
+	// The question put to the Operator for a task's sign-off (ask: operator.approve, #25148): message_id 0 while it is being posted.
+	_, err = s.db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS task_operator_asks (
+		board_id   TEXT NOT NULL,
+		task_id    INTEGER NOT NULL,
+		message_id INTEGER NOT NULL DEFAULT 0,
+		asked_at   TEXT NOT NULL,
+		answer     TEXT NOT NULL DEFAULT '',
+		answered_at TEXT NOT NULL DEFAULT '',
+		PRIMARY KEY (board_id, task_id)
+	)`)
 	return err
 }
 
@@ -118,6 +131,7 @@ func (s *Store) taskFacts(ctx context.Context, q sqlx.QueryerContext, project st
 	if err := sqlx.GetContext(ctx, q, &n, `SELECT COUNT(*) FROM task_worktree_records WHERE board_id = ? AND task_id = ?`, project, taskID); err == nil {
 		f.Worktree = n > 0
 	}
+	f.OperatorAnswer = s.operatorAnswer(ctx, q, project, taskID)
 	var launches []struct {
 		Session string `db:"session"`
 		Name    string `db:"worker_name"`

@@ -38,6 +38,9 @@ type PlaybookRules struct {
 	// ReviewersFrom: only approvals from these members or roles count (#25147). By: who may submit a task for review or complete it.
 	ReviewersFrom []string `json:"reviewers_from,omitempty"`
 	By            []ByRule `json:"by,omitempty"`
+	// AskOperator: the Operator signs a task off before it completes; CloseOnDone: the goal closes when all its tasks are complete (#25148).
+	AskOperator *AskOperatorRule `json:"ask_operator,omitempty"`
+	CloseOnDone bool             `json:"close_on_done,omitempty"`
 }
 
 // ByRule limits who may do one move: On is task.submit_review or task.complete; the Operator always may.
@@ -138,6 +141,8 @@ type TaskFacts struct {
 	Worktree bool
 	// Roles maps an agent's name (lower case) to the role it was launched from (lower case): what task.approvals from and by compare a role with.
 	Roles map[string]string
+	// OperatorAnswer is where the Operator's sign-off stands: "" (not asked yet), waiting, approved or denied.
+	OperatorAnswer string
 }
 
 var acceptanceRe = regexp.MustCompile(`(?mi)^\s{0,3}(?:#{1,6}\s*)?\**acceptance\b|^\s*[-*]\s*\[[ xX]\]`)
@@ -184,6 +189,10 @@ func (r PlaybookRules) LevelOf(rule string) string {
 		return firstNonEmptyLevel(n.Level, firstNonEmptyLevel(r.Level, RuleLevelWarn))
 	}
 	switch rule {
+	case RuleAskOperator:
+		if r.AskOperator != nil {
+			own = r.AskOperator.Level
+		}
 	case RuleReviewers:
 		own = r.ReviewersLevel
 	case RuleEvidencePR:
@@ -267,6 +276,9 @@ func ruleFindings(rules PlaybookRules, w TaskWorkflow, message string, facts Tas
 		} else {
 			out[RuleReviewers] = fmt.Sprintf("%d distinct approving reviewers%s on the head were asked for, %d found", rules.Reviewers, from, n)
 		}
+	}
+	if rules.askOn() {
+		out[RuleAskOperator] = askOperatorFinding(facts.OperatorAnswer)
 	}
 	rows := evidenceRows(w)
 	for _, e := range rules.Evidence {
@@ -391,7 +403,7 @@ func goalRulesOf(ctx context.Context, q sqlx.QueryerContext, board string, goalI
 	if err := json.Unmarshal([]byte(raw), &rules); err != nil {
 		return PlaybookRules{}, false
 	}
-	if (rules.Reviewers == 0 || rules.LevelOf(RuleReviewers) == RuleLevelOff) && !evidenceOn(rules) && !needsOn(rules) && !byOn(rules) {
+	if (rules.Reviewers == 0 || rules.LevelOf(RuleReviewers) == RuleLevelOff) && !evidenceOn(rules) && !needsOn(rules) && !byOn(rules) && !rules.askOn() && !rules.CloseOnDone {
 		return PlaybookRules{}, false
 	}
 	return rules, true
@@ -410,6 +422,12 @@ func (s *Store) applyPlaybookRules(ctx context.Context, project string, taskID i
 	rules, ok := s.goalRules(ctx, project, *goal)
 	if !ok {
 		return
+	}
+	if event == "approve" && rules.askOn() && rules.LevelOf(RuleAskOperator) == RuleLevelRequire {
+		s.ensureOperatorAsk(ctx, project, taskID) // the step is reached: the last reviewer approved
+	}
+	if event == "complete" {
+		defer s.closeGoalWhenAllDone(ctx, project, *goal, rules)
 	}
 	now := nowUTC()
 	waived := s.waivedRules(ctx, s.db, taskID)
