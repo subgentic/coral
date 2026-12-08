@@ -75,14 +75,16 @@ const { coralReady } = require('./helpers/wait');
             await ev(`document.querySelectorAll('#team-agents-list .team-agent-row')[2].querySelector('button').click(); true`);
             await waitFor(`document.getElementById('launch-agent-title-text').textContent === 'Edit member' && document.getElementById('launch-agent-save').getClientRects().length > 0`, `${w}: Edit opens Edit member`, 5000);
             assert.equal(await ev(`document.getElementById('launch-agent-remove').getClientRects().length > 0`), true, `${w}: Remove from team is in the dialog`);
-            const savePos = () => ev(`(() => { const r = document.getElementById('launch-agent-save').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; })()`);
-            const saveOther = await savePos();
+            // the dialog resizes over 150 ms when it opens (#24402, with no reduced-motion preference): Save is compared where it comes to rest, after that resize ends (task #25072: read
+            // during it, a fast Mac saw it 22 px apart while a slower CI runner read it after the end)
+            const savePos = async who => { await waitFor(`document.querySelector('#launch-modal .modal-content').getAnimations().length === 0`, `${w}: Edit member for ${who} at rest`, 5000); return ev(`(() => { const r = document.getElementById('launch-agent-save').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; })()`); };
+            const saveOther = await savePos('another member');
             await ev(`document.getElementById('launch-agent-cancel').click(); true`);
             await waitFor(`getComputedStyle(document.getElementById('launch-step-team')).display !== 'none' && !document.getElementById('launch-modal').hasAttribute('data-member')`, `${w}: back on the team form`, 5000);
             await ev(`document.querySelectorAll('#team-agents-list .team-agent-row')[0].querySelector('.team-agent-open').click(); true`);
             await waitFor(`document.getElementById('launch-agent-title-text').textContent === 'Edit member'`, `${w}: the row opens it too`, 5000);
             assert.ok(await ev(`(() => { const b = document.getElementById('launch-agent-remove'); return b.getClientRects().length === 0 || getComputedStyle(b).visibility === 'hidden'; })()`), `${w}: the Orchestrator is not removed (its Remove is not shown or used)`);
-            assert.deepEqual(await savePos(), saveOther, `${w}: Save member is in the same place for the Orchestrator and for another member (walk 10 H4: a click meant for Save removed a member)`);
+            assert.deepEqual(await savePos('the Orchestrator'), saveOther, `${w}: Save member is in the same place for the Orchestrator and for another member (walk 10 H4: a click meant for Save removed a member)`);
             await ev(`document.getElementById('launch-agent-cancel').click(); true`);
             await waitFor(`!document.getElementById('launch-modal').hasAttribute('data-member')`, `${w}: closed`, 5000);
             await ev(`document.querySelectorAll('#team-agents-list .team-agent-row')[2].querySelector('button').click(); true`);

@@ -50,16 +50,19 @@ const { Page, Runtime, Emulation } = client;
         await Runtime.enable();
 
         console.log('1. Every top page loads at its path, and a reload keeps it');
-        const PAGES = [['/agents', 'nav-tab-agents'], ['/chats', 'nav-tab-hub-inbox'], ['/automations/workflows', 'nav-tab-automations'],
+        // /chats is the Inbox's All chats: the folder's own path replaces it once the Inbox module has drawn the folder (#8652, noteFolder), which is after the tab shows. The address is
+        // read where it settles: read as soon as the tab showed, a fast Mac had already replaced it after the reload and a slower CI runner had not (task #25072).
+        const PAGES = [['/agents', 'nav-tab-agents'], ['/chats', 'nav-tab-hub-inbox', '/inbox/chats/all'], ['/automations/workflows', 'nav-tab-automations'],
             ['/automations/jobs', 'nav-tab-automations'], ['/analytics', 'nav-tab-tokens'], ['/docs', 'nav-tab-docs']];
-        for (const [path, tabId] of PAGES) {
+        for (const [path, tabId, settled = path] of PAGES) {
+            const shows = `(document.querySelector('.top-nav-tab.active') || {}).id === ${JSON.stringify(tabId)} && location.pathname + location.search + location.hash === ${JSON.stringify(settled)}`;
             await open(path);
-            await until(`(document.querySelector('.top-nav-tab.active') || {}).id === ${JSON.stringify(tabId)}`, tabId);
+            await until(shows, `${tabId} at ${settled}`);
             const first = { url: await url(), tab: await tab() };
             await reload();
-            await until(`(document.querySelector('.top-nav-tab.active') || {}).id === ${JSON.stringify(tabId)}`, tabId);
+            await until(shows, `${tabId} at ${settled} after a reload`);
             const again = { url: await url(), tab: await tab() };
-            check(`${path} shows its tab, and again after a reload`, first.url === path && first.tab === tabId && again.url === path && again.tab === tabId, JSON.stringify({ first, again }));
+            check(`${path} shows its tab, and again after a reload`, first.url === settled && first.tab === tabId && again.url === settled && again.tab === tabId, JSON.stringify({ first, again }));
         }
         await open('/');
         check('/ is the Inbox, the first tab, when no place is kept (#11594)', (await url()) === '/inbox/needs' && (await tab()) === 'nav-tab-hub-inbox', await url());
