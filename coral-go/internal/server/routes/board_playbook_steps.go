@@ -126,8 +126,17 @@ func (h *BoardHandler) EditPlaybookSteps(w http.ResponseWriter, r *http.Request)
 		if i >= 0 {
 			added = slices.Delete(added, i, i+1)
 		}
-	} else if i := firstDifference(before, after); i < len(after) && !callerActor(r).IsOperator() { // a step the Operator adds is the Operator's: an agent cannot take it down
-		added = append(added, after[i])
+	} else if i := firstDifference(before, after); i < len(after) {
+		if callerActor(r).IsOperator() { // a step the Operator adds is the Operator's: an agent cannot take it down, and a twin an agent added earlier becomes the Operator's too
+			if k := slices.Index(added, after[i]); k >= 0 {
+				added = slices.Delete(added, k, k+1)
+			}
+		} else if slices.Contains(before, after[i]) { // a copy of a step already there would let the agent remove the original by its text
+			writeError(w, http.StatusConflict, "step_exists", "that step is already in the workflow")
+			return
+		} else {
+			added = append(added, after[i])
+		}
 	}
 	now := boardRules(rules)
 	now.Workflow, now.WorkflowOpen, now.AddedSteps = text, tw.Rules.WorkflowOpen, added
