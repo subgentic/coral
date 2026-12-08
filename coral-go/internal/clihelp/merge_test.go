@@ -26,7 +26,7 @@ func TestMergedNamesAddsUpARepeatedList(t *testing.T) {
 		require.NoError(t, err, "%q", c.values)
 		assert.Equal(t, c.want, got, "%q", c.values)
 	}
-	for _, values := range [][]string{{","}, {"A", " , "}, {" ,", "A"}, {"A\x07B"}, {"A", "B​C"}} {
+	for _, values := range [][]string{{","}, {"A", " , "}, {" ,", "A"}, {"A\x07B"}, {"A", "B\u200bC"}} {
 		_, err := MergedNames("notify", values, true)
 		require.Error(t, err, "%q", values)
 		assert.Contains(t, err.Error(), "--notify", "%q: the error names the option", values)
