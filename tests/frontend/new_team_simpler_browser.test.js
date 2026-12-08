@@ -50,7 +50,7 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
             assert.equal(await ev(`document.querySelector('#team-where legend').textContent`), 'Where does this team work?', at + 'the one question');
             assert.equal(await ev(`document.querySelectorAll('#team-where input[type=radio]').length`), 0, at + 'no radio choices');
             assert.equal(await ev(`(() => { const b = document.getElementById('btn-browse-team'); return b.getClientRects().length > 0 && b.closest('.team-where-field') === document.getElementById('team-where-path').closest('.team-where-field'); })()`), true, at + 'Browse is on the path row');
-            assert.equal(await txt('#team-where-hint'), 'Coral makes this folder and starts git in it.', at + 'the line under the row');
+            assert.equal(await txt('#team-where-hint'), 'The team gets a new folder here.', at + 'the unnamed folder hint');
             await ev(`(() => { const n = document.getElementById('team-board-name'); n.value = 'harbor-web'; n.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
             await settle(300);
             const box = () => ev(`(() => { const c = document.querySelector('#launch-modal .modal-content').getBoundingClientRect(); return [Math.round(c.width), Math.round(c.height)]; })()`);
@@ -60,6 +60,7 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
             // macOS and Linux say ~ for the home folder; Windows shows the path as the field holds it (tildeFolder, #11865)
             const root = await ev(`document.getElementById('launch-team-dir').dataset.coralRoot`), where = root.includes('\\') ? root.replace(/[\\/]+$/, '') + '\\Coral\\harbor-web' : '~/Coral/harbor-web';
             assert.equal(await txt('#team-where-path'), where, at + 'the path follows the team name');
+            assert.equal(await txt('#team-where-hint'), 'Coral makes this folder and starts git in it.', at + 'the named folder hint');
             const sep = root.includes('\\') ? '\\' : '/', RH = root.replace(/[\\/]+$/, '') + sep + 'Projects' + sep + 'harbor-web', RN = root.replace(/[\\/]+$/, '') + sep + 'Projects' + sep + 'notes';
             await ev(`window.__projects = ${JSON.stringify(root.replace(/[\\/]+$/, '') + sep + 'Projects')}; localStorage.setItem('coral-recent-dirs', JSON.stringify([${JSON.stringify(RH)}, ${JSON.stringify(RN)}])); true`); // recent folders under the home folder, as a person has them (shown as ~/Projects/...)
             // the recent folders are the picker's: by name with the path, the home folder not offered
