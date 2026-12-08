@@ -764,7 +764,7 @@ func (m *BoardHealthMonitor) parkItems(ctx context.Context, project string, all 
 			problem = fmt.Sprintf("holds %d parked tasks (at most %d): %s", len(h.ids), limit, taskNumbers(h.ids))
 		}
 		items = append(items, teamhealth.Item{Rank: 3, Agent: teamhealth.Name(agent), Problem: problem,
-			Suggest: "a park is for a wait outside the team: release what is not for now (coral-board task release <id>), hand in what waits on a reviewer, finish the rest",
+			Suggest: "a park is for a wait outside the team (Operator waits need --ask): release what is not for now (coral-board task release <id> [--keep]), use task wait-on for an in-team wait, hand in what waits on a reviewer, finish the rest",
 			Key:     "parked|" + agent, State: taskNumbers(h.ids)})
 	}
 	return items

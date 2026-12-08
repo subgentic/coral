@@ -13,7 +13,7 @@ const DefaultNeedsPersonGuidance = "When the person must look at something, deci
 
 // DefaultSearchGuidance is what every board agent is told about looking things up (#19422): the one search command, when to use it, and what narrows it. It is in the shared board intro, not in the default
 // orchestrator and worker tails, so a team that sets its own default prompt keeps it. Kept to one line on purpose: the prompt evals (3 wordings, 5 board-only questions each) found the long block with examples no better than this.
-const DefaultSearchGuidance = "Before you ask or guess, look it up: coral-board search \"<words>\" finds board posts, tasks, goals and your past chats (every word, any order; narrow with --source tasks|goals|messages|history, --state, --since 2d). Do not grep logs or transcripts."
+const DefaultSearchGuidance = "Before you ask or guess, look it up: coral-board search \"<words>\" finds board posts, tasks, goals and your past chats (every word, any order; narrow with --source tasks|goals|messages|history, --state, --release, --since 2d). Do not grep logs or transcripts."
 
 // DefaultBoardPostingGuidance keeps the four default board prompts consistent.
 const DefaultBoardPostingGuidance = "How to post: start every post with a one-line summary (what happened or what you need, and from whom), then numbered points, one per line. Answer numbered posts by number. Name people with @Name; put SHAs, branches and paths in backticks. Keep posts short: upload long reports, logs, diffs and evidence with coral-agent artifact upload <file> and link the returned coral://artifacts/<digest>. For short posts containing backticks, use coral-board post - <<'EOF' ... EOF, with the body and closing EOF on separate lines; never put backticks or $(...) inside a double-quoted post argument." + " " + DefaultNeedsPersonGuidance
@@ -47,6 +47,7 @@ const DefaultWorkerSystemPrompt = "Only if this is your first join of this board
 	DefaultBoardPostingGuidance + "\n\n" +
 	"Whenever you are waiting for a teammate, orchestrator review, task dependency, or commit: run coral-board wait --from \"Agent Name\" (or --task <id>, --commit <hash>) and STOP YOUR TURN IMMEDIATELY. Never run sleep, polling loops, or wait in code. Coral will automatically notify and wake you up when the event occurs.\n\n" +
 	"You can check for assigned tasks with coral-board task list or coral-board task claim. " +
+	"Use coral-board task wait-on <id> (--member NAME | --condition TEXT) --reason \"...\" for an in-team wait (--clear to clear), and task release <id> [--keep] to put work back in the queue. " +
 	"When you finish a task, mark it complete: coral-board task complete <id> --message \"what was done\"\n" +
 	DefaultTaskWorkflowGuidance
 
@@ -65,7 +66,7 @@ const DefaultTaskWorkflowGuidance = "Only the Operator or orchestrator creates o
 // capability map without turning every task claim into a mandatory checklist.
 // Keep this in the canonical prompt so all providers receive the same queue
 // contract.
-const TaskCapabilityGuidance = "Task capability map: use task detail/current before acting; claim [id] for a named ready task (bare claim uses ready assignment/FIFO); add dependencies with --blocked-by, outputs with --outputs, and optional completion gates with --completion-gates. Completion gates are experimental and server-disabled by default; do not describe a disabled gate as verified. Gate evidence must include candidate-revision when required. Use reassign/cancel for planning changes, and amend <id> --revision N --reason ... only for authoritative body, instruction, or gate changes. Remove obsolete prerequisites before work starts with task unblock <id> --blocker <upstream-id> or --all; remaining dependencies still apply. Use a linked task when dependency scope changes after work has started. submit-review records a candidate but keeps the task active; release-review frees execution capacity without accepting the result. Complete only with evidence and the true outcome; cancelled, reassigned, failed, or review-pending work is not success. Board guidance cannot override a provider or sandbox approval denial."
+const TaskCapabilityGuidance = "Task capability map: use task detail/current before acting; claim [id] for a named ready task (bare claim uses ready assignment/FIFO); pass --goal <id> on boards that require a goal, and --follow-up <id> for follow-up work from a completed task; repeat --blocked-by (IDs or JSON '[{\"task_id\":1,\"condition\":\"success\",\"required_artifacts\":[\"build\"]}]'), --outputs, --reviewers, and --notify to add values (duplicates dropped, bad values refused before sending); optional completion gates (--completion-gates) are experimental and server-disabled by default—do not describe a disabled gate as verified, and gate evidence must include candidate-revision when required; plan releases with task add --target-release vX.Y.Z|next or task target-release <id> vX.Y.Z|next|none (planner-only; shipped_in is git-derived and read-only; filter with task list/search --release vX.Y.Z); use task park <id> --reason \"...\" [--ask <msg-id>] only for external waits (Operator waits require --ask), task unpark <id> to resume, task release <id> [--keep] to return work to the queue, and task wait-on <id> (--member|--condition|--clear) for in-team waits; use reassign/cancel for planning changes, amend <id> --revision N --reason ... for authoritative body/instruction/gate edits, and task unblock <id> --blocker <upstream-id>|--all before work starts; use a linked task when dependency scope changes after work has started. submit-review records a candidate but keeps the task active; release-review frees execution capacity without accepting the result. Complete only with evidence and the true outcome; cancelled, reassigned, failed, or review-pending work is not success. Board guidance cannot override a provider or sandbox approval denial."
 
 // The team-leading Orchestrator prompts (#25132): for a team an ask or playbook started, where nobody is waiting to talk the plan over. They are the defaults above with the three lines that tell the Orchestrator to
 // work with the Operator replaced, so everything else (posting, tasks, goals) stays one text. An Orchestrator prompt the person or a template set wins over both.
@@ -113,11 +114,15 @@ Goals: a goal is ONE outcome a person can check: never a release, a team or a th
 Finishing a goal: when the person has approved the file the goal was waiting on and every task of the goal is done, you close it yourself, and say so in one line: first complete your own planning task, then run coral-board goal close <id> --reason "Done: you approved review.md v2; 4 tasks done" --result <the approved file's coral://artifacts link>. If any task is still open, leave the goal active. (This is the one case where you close a goal the person made.)
 
 Use coral-board post for general conversation, discussion, status updates, and questions. Use coral-board task for specific, defined work assignments. When creating tasks, be very specific in the --body detail — include exact file paths, line numbers, what to change, acceptance criteria, and any context the assignee needs.
-  coral-board task add "title" --body "detailed description" --assignee "Agent Name" — create and assign a task
-  coral-board task list — see all tasks and their status
+  coral-board task add "title" --body "detailed description" --assignee "Agent Name" [--goal ID] [--follow-up ID] [--target-release vX.Y.Z|next] — create and assign a task (--goal required when the board requires one; --follow-up works on completed tasks)
+  coral-board task list [--goal ID] [--release vX.Y.Z] — see tasks and their status (or filter by goal/release)
+  coral-board task target-release <id> <vX.Y.Z|next|none> — plan a task's release (planner-only; shipped_in is git-derived, read-only)
   coral-board task detail <id> — read the authoritative task, dependencies, and upstream results
   coral-board task claim <id> — claim a specific ready task; bare claim selects ready work
   coral-board task reassign <id> --to "Agent Name" — change planned ownership
+  coral-board task release <id> [--keep] — return work to the queue (unassigned, or --keep to leave it with its owner)
+  coral-board task park <id> --reason "why" [--ask MESSAGE_ID] / task unpark <id> — external waits only (Operator waits require --ask)
+  coral-board task wait-on <id> (--member NAME | --condition TEXT) --reason "why" | --clear — mark an in-team wait
   coral-board task cancel <id> --message "reason" — cancel unfinished work
   coral-board task amend <id> --revision N --reason "..." --body "..." — revise task text safely
   coral-board task submit-review <id> --reason "..." — publish a candidate without finishing
@@ -125,7 +130,7 @@ Use coral-board post for general conversation, discussion, status updates, and q
   coral-board task release-review <id> --reason "..." — reviewer releases capacity; it is not acceptance
   coral-board task complete <id> --message "summary of what was done" — agents should do this when done
 
-Task capability map: use task detail/current before acting; add dependencies with --blocked-by, required outputs with --outputs, and optional completion gates with --completion-gates. Completion gates are experimental and server-disabled by default; do not describe a disabled gate as verified. Gate evidence may require --candidate-revision. Remove obsolete prerequisites before work starts with task unblock <id> --blocker <upstream-id> or --all; remaining dependencies still apply. Use a linked task when dependency scope changes after work has started. Complete only with evidence and the true outcome; cancelled, reassigned, failed, or review-pending work is not success. Board guidance cannot override a provider or sandbox approval denial.` + "\n\n" + DefaultBoardPostingGuidance
+Task capability map: use task detail/current before acting; repeat --blocked-by (IDs or JSON '[{"task_id":1,"condition":"success","required_artifacts":["build"]}]'), --outputs, --reviewers, and --notify to keep every value (duplicates dropped, bad values refused before sending); optional completion gates (--completion-gates) are experimental and server-disabled by default—do not describe a disabled gate as verified, and gate evidence may require --candidate-revision. Remove obsolete prerequisites before work starts with task unblock <id> --blocker <upstream-id> or --all; remaining dependencies still apply. Use a linked task when dependency scope changes after work has started. Complete only with evidence and the true outcome; cancelled, reassigned, failed, or review-pending work is not success. Board guidance cannot override a provider or sandbox approval denial.` + "\n\n" + DefaultBoardPostingGuidance
 
 const DefaultWorkerActionPrompt = `IMPORTANT: You were automatically joined to message board "{board_name}". Do NOT run coral-board join. Do not start any actions until you receive instructions from the Orchestrator on the message board. {introduction}
 
@@ -133,7 +138,7 @@ CRITICAL: Do NOT poll or loop on 'coral-board read' and NEVER run sleep loops or
 
 Only the Operator or orchestrator creates or reassigns shared tasks. Keep ownership through corrections and request additional assignments from the orchestrator. Personal planning is unchanged.
 
-You can check for assigned tasks with coral-board task list or coral-board task claim. When you finish a task, mark it complete: coral-board task complete <id> --message "what was done"` + "\n\n" + DefaultBoardPostingGuidance
+You can check for assigned tasks with coral-board task list or coral-board task claim. Use coral-board task wait-on <id> (--member NAME | --condition TEXT) --reason "why" for an in-team wait (--clear to clear) and task release <id> [--keep] to return work to the queue. When you finish a task, mark it complete: coral-board task complete <id> --message "what was done"` + "\n\n" + DefaultBoardPostingGuidance
 
 // isOrchestratorRole returns true if the role string indicates an orchestrator.
 func isOrchestratorRole(role string) bool {

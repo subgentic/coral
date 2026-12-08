@@ -37,8 +37,8 @@ Subcommands:
   cancel <id> --message "reason"
 
 Add options:
-  --blocked-by 2,3   (can be repeated; or "2 3", "#2 #3", or the JSON: '[{"task_id":1,"condition":"success","required_artifacts":["build"]}]')
-  --outputs "build,report" --workflow NAME --stage NAME
+  --blocked-by 2,3   (can be repeated; duplicates dropped, bad values refused before sending; or "2 3", "#2 #3", or JSON: '[{"task_id":1,"condition":"success","required_artifacts":["build"]}]')
+  --outputs "build,report"  (can be repeated; duplicates dropped, bad values refused before sending) --workflow NAME --stage NAME
   --workflow-instructions TEXT --parent ID --retry-of ID
   --completion-gates '[{"type":"report","artifact":"report"}]'  (EXPERIMENTAL, disabled by default: the server rejects new gate declarations unless it enables the feature; existing gates are inactive)
 Completion options:

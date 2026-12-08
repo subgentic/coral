@@ -61,4 +61,9 @@ func TestBoardGoalsPromptBlockLeavesTheBacklogOut(t *testing.T) {
 	got := boardGoalsPromptBlock(bs)("team")
 	assert.Contains(t, got, "Now")
 	assert.NotContains(t, got, "Someday")
+	assert.Contains(t, got, "A task that serves one joins it:")
+	on := true
+	_, err = bs.UpdateBoardSettings(ctx, "team", board.BoardSettingsUpdate{RequireGoal: &on})
+	require.NoError(t, err)
+	assert.Contains(t, boardGoalsPromptBlock(bs)("team"), "This board requires a goal on every task:")
 }

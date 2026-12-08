@@ -135,7 +135,7 @@ func staleSweepText(in staleInput) (string, int) {
 	if total == 0 {
 		return "", 0
 	}
-	text := fmt.Sprintf("[Coral stale-task sweep] %s · %s to look at. %s. Look first: coral-board task show N. Then decide, one task at a time: finished: coral-board task complete N --message \"what was done\"; with the wrong or a gone owner: coral-board task reassign N --to \"Name\"; not for now: coral-board task release N; its goal is closed: coral-board goal close or move the task to another goal; not needed any more: coral-board task cancel N --message \"why\". Coral changed nothing; this message comes every few hours, as the team's health settings say.",
+	text := fmt.Sprintf("[Coral stale-task sweep] %s · %s to look at. %s. Look first: coral-board task show N. Then decide, one task at a time: finished: coral-board task complete N --message \"what was done\"; with the wrong or a gone owner: coral-board task reassign N --to \"Name\"; not for now: coral-board task release N [--keep]; its goal is closed: coral-board goal close or move the task to another goal; not needed any more: coral-board task cancel N --message \"why\". Coral changed nothing; this message comes every few hours, as the team's health settings say.",
 		in.Now.UTC().Format("15:04Z"), teamhealthPlural(total, "task", "tasks"), strings.Join(parts, ". "))
 	if len(text) > teamhealth.MaxCheck {
 		text = strings.ToValidUTF8(text[:teamhealth.MaxCheck], "")
