@@ -25,7 +25,11 @@ export function pairBrowser(root) {
     mode.addEventListener('change', explainMode);
     const decisions = el('div', 'cloud-pair-actions'); decisions.append(allow, deny); ask.append(question, fingerprint, help, label, modeHelp, decisions);
     const say = el('p'); say.setAttribute('role', 'status'); say.dataset.pair = 'status'; box.append(title, intro, actions, ask, say, waiting);
-    const anchor = root.querySelector('[data-cloud="code"]'); if (anchor) anchor.after(box); else root.append(box);
+    // Settings: the pairing QR is the phone group's own (Open Coral on your phone, #25097), so it goes there with no second title
+    const phone = root.id === 'settings-cloud' ? document.getElementById('net-phone-pair') : null;
+    const anchor = root.querySelector('[data-cloud="code"]');
+    if (phone) { title.hidden = true; intro.textContent = 'Keep this computer connected. Scan the code with your phone, then allow it here after comparing keys.'; start.textContent = 'Show QR code'; phone.append(box); }
+    else if (anchor) anchor.after(box); else root.append(box);
     const qr = enrollmentQR(box, 'Scan with the browser or phone you want to connect. Come back here to compare its key and choose Allow.');
     let state = {}, timer = null, running = false, busy = false, generation = 0, pendingKey = '', error = '';
     const visible = () => running && root.isConnected && root.offsetParent !== null;
