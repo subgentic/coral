@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"testing"
@@ -146,7 +147,9 @@ func TestSearchAgentHistoryAgreesWithBefore4834(t *testing.T) {
 		oc, ob := call("/api/agent/history/search-old", q)
 		nc, nb := call("/api/agent/history/search", q)
 		require.Equal(t, oc, nc, "seed %d %s", seed, q.Encode())
-		require.Equal(t, ob, nb, "seed %d %s", seed, q.Encode())
+		// #25031: a transcript without the query's words is skipped unread, so its messages_searched is 0; everything else answers the same bytes.
+		counted := regexp.MustCompile(`"messages_searched":\d+`)
+		require.Equal(t, counted.ReplaceAllString(ob, ""), counted.ReplaceAllString(nb, ""), "seed %d %s", seed, q.Encode())
 
 		var resp AgentHistorySearchResponse
 		_ = json.Unmarshal([]byte(nb), &resp)

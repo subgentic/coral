@@ -53,7 +53,7 @@ type AgentHistorySearchResponse struct {
 	Query            string                `json:"query"`
 	Status           string                `json:"status"` // "complete", "partial", "unavailable"
 	TotalMatches     int                   `json:"total_matches"`
-	Truncated        bool                  `json:"truncated,omitempty"` // the search stopped at maxHistoryMatches: total_matches is the number kept, there are more
+	Truncated        bool                  `json:"truncated,omitempty"` // the search stopped at maxHistoryMatches or at its time budget (#25031): total_matches is the number kept, there may be more
 	HasMore          bool                  `json:"has_more"`
 	Limit            int                   `json:"limit"`
 	Offset           int                   `json:"offset"`
@@ -182,13 +182,28 @@ func (h *SessionsHandler) historyMatches(r *http.Request, sessionID string, p hi
 		sessions = kept
 	}
 	phrases, terms := parseSearchQuery(p.query)
+	budget := p.budget
+	if budget <= 0 {
+		budget = historyBudgetNamed
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), budget)
+	defer cancel()
+	release, ok := takeHistorySlot(ctx)
+	if !ok {
+		return nil, sessions, nil, true, nil
+	}
+	defer release()
 	for _, item := range sessions {
+		if ctx.Err() != nil { // the budget is spent: the sessions left are not read
+			truncated = true
+			break
+		}
 		room := maxHistoryMatches - len(allMatches)
 		if room <= 0 { // the cap is reached: the sessions left are not read
 			truncated = true
 			break
 		}
-		status, matches, more := h.searchHistorySession(r.Context(), item, p, phrases, terms, room)
+		status, matches, more := h.searchHistorySession(ctx, item, p, phrases, terms, room)
 		sessionsSearched = append(sessionsSearched, status)
 		allMatches = append(allMatches, matches...)
 		if more {
@@ -212,6 +227,7 @@ type historySearch struct {
 	since, until     time.Time // only turns at or after since and before until; zero is open
 	limit, offset    int
 	maxExcerptChars  int
+	budget           time.Duration // how long the transcripts may be read; 0 is historyBudgetNamed
 }
 
 // parseHistorySearch reads a history search's parameters: the query (query or q, required, at most 1000
@@ -278,42 +294,33 @@ func (h *SessionsHandler) searchHistorySession(ctx context.Context, item store.S
 	if item.IsCurrent {
 		status.Role = "current"
 	}
-	messages, errMsg, err := h.loadSessionMessages(ctx, item)
-	switch {
-	case err != nil:
-		status.Status, status.Error = "transcript_unavailable", err.Error()
-		return status, nil, false
-	case errMsg != "":
-		status.Status, status.Error = "transcript_unavailable", errMsg
-		return status, nil, false
-	case len(messages) == 0:
-		status.Status = "empty"
-		return status, nil, false
-	}
-	status.Status, status.MessagesSearched = "ready", len(messages)
 	var matches []AgentHistoryMatch
-	for idx, msg := range messages {
+	over := false
+	// match adds one turn; false stops the read (one match more than the room left)
+	match := func(idx int, msg map[string]any) bool {
+		status.MessagesSearched++
 		msgRole, _ := msg["type"].(string)
 		if !p.roles[msgRole] {
-			continue
+			return true
 		}
 		text := extractSearchableMessageText(msg)
 		if text == "" {
-			continue
+			return true
 		}
 		matched, offsets, matchedTerms := matchMessage(text, phrases, terms)
 		if !matched {
-			continue
+			return true
 		}
 		timestamp, _ := msg["timestamp"].(string)
 		if !p.since.IsZero() || !p.until.IsZero() {
 			at, err := parseFlexibleTimestamp(timestamp)
 			if err != nil || (!p.since.IsZero() && at.Before(p.since)) || (!p.until.IsZero() && !at.Before(p.until)) {
-				continue // a turn with no readable time cannot be placed in a period
+				return true // a turn with no readable time cannot be placed in a period
 			}
 		}
-		if len(matches) >= room { // one match more than the room left: the search is cut here
-			return status, matches, true
+		if len(matches) >= room {
+			over = true
+			return false
 		}
 		firstOffset := 0
 		if len(offsets) > 0 {
@@ -329,8 +336,45 @@ func (h *SessionsHandler) searchHistorySession(ctx context.Context, item store.S
 			MatchOffsets: offsets,
 			MatchTerms:   matchedTerms,
 		})
+		return true
 	}
-	return status, matches, false
+	if path, agentType := historyFile(item); path != "" {
+		status.Status = "ready"
+		if info, err := os.Stat(path); err == nil && info.Size() == 0 {
+			status.Status = "empty"
+			return status, nil, false
+		}
+		if !jsonl.MayContain(ctx, path, agentType, rawNeedles(phrases, terms)) {
+			return status, nil, false // skipped unread: messages_searched stays 0
+		}
+		whole := jsonl.ScanFile(ctx, path, agentType, match)
+		switch {
+		case !whole && !over && ctx.Err() == nil:
+			status.Status, status.Error = "transcript_unavailable", "the transcript could not be read to its end"
+		case whole && status.MessagesSearched == 0:
+			status.Status = "empty"
+		}
+		return status, matches, over || ctx.Err() != nil
+	}
+	messages, errMsg, err := h.loadSessionMessages(ctx, item)
+	switch {
+	case err != nil:
+		status.Status, status.Error = "transcript_unavailable", err.Error()
+		return status, nil, false
+	case errMsg != "":
+		status.Status, status.Error = "transcript_unavailable", errMsg
+		return status, nil, false
+	case len(messages) == 0:
+		status.Status = "empty"
+		return status, nil, false
+	}
+	status.Status = "ready"
+	for idx, msg := range messages {
+		if !match(idx, msg) {
+			break
+		}
+	}
+	return status, matches, over
 }
 
 // sortHistoryMatches orders matches newest first; at the same time (or one unparsable), the current session's
