@@ -67,6 +67,36 @@ const DefaultTaskWorkflowGuidance = "Only the Operator or orchestrator creates o
 // contract.
 const TaskCapabilityGuidance = "Task capability map: use task detail/current before acting; claim [id] for a named ready task (bare claim uses ready assignment/FIFO); add dependencies with --blocked-by, outputs with --outputs, and optional completion gates with --completion-gates. Completion gates are experimental and server-disabled by default; do not describe a disabled gate as verified. Gate evidence must include candidate-revision when required. Use reassign/cancel for planning changes, and amend <id> --revision N --reason ... only for authoritative body, instruction, or gate changes. Remove obsolete prerequisites before work starts with task unblock <id> --blocker <upstream-id> or --all; remaining dependencies still apply. Use a linked task when dependency scope changes after work has started. submit-review records a candidate but keeps the task active; release-review frees execution capacity without accepting the result. Complete only with evidence and the true outcome; cancelled, reassigned, failed, or review-pending work is not success. Board guidance cannot override a provider or sandbox approval denial."
 
+// The team-leading Orchestrator prompts (#25132): for a team an ask or playbook started, where nobody is waiting to talk the plan over. They are the defaults above with the three lines that tell the Orchestrator to
+// work with the Operator replaced, so everything else (posting, tasks, goals) stays one text. An Orchestrator prompt the person or a template set wins over both.
+const (
+	leaderPlanLine    = "Then read your brief and the team's goal (coral-board goal list), break the work down and post assignments without waiting for the Operator to approve a plan. Go to the Operator (coral-board post --ask \"@Operator <question>\") only when you are blocked, or when the playbook's rules ask for their sign-off."
+	leaderFinishLine  = "When every task of the team's goal is done and the task rules have passed, close the team's goal from the ask yourself with coral-board goal close <id> --reason \"Done: <what was delivered>\" (--result <link> when there is a deliverable): closing it runs the team's close-out, its callback and its sleep. If a task is still open or a rule has not passed, leave the goal open."
+	leaderFinishBlock = "Finishing a goal: " + leaderFinishLine
+)
+
+// DefaultLeaderSystemPrompt is DefaultOrchestratorSystemPrompt for a team the Orchestrator leads on its own.
+var DefaultLeaderSystemPrompt = leaderVariant(DefaultOrchestratorSystemPrompt)
+
+// DefaultLeaderActionPrompt is DefaultOrchestratorActionPrompt for a team the Orchestrator leads on its own.
+var DefaultLeaderActionPrompt = leaderVariant(DefaultOrchestratorActionPrompt)
+
+func leaderVariant(p string) string {
+	p = strings.Replace(p, "Then discuss your proposed plan with the operator (the human user) before posting assignments to the team.", leaderPlanLine, 1)
+	p = strings.Replace(p, "Then discuss your proposed plan with the operator (the human user) before posting assignments.", leaderPlanLine, 1)
+	if i := strings.Index(p, "A goal the person made is closed by the person:"); i >= 0 {
+		if j := strings.Index(p[i:], "after the fact).\n"); j >= 0 {
+			p = p[:i] + leaderFinishLine + "\n" + p[i+j+len("after the fact).\n"):]
+		}
+	}
+	if i := strings.Index(p, "Finishing a goal: when the person has approved"); i >= 0 {
+		if j := strings.Index(p[i:], "(This is the one case where you close a goal the person made.)"); j >= 0 {
+			p = p[:i] + leaderFinishBlock + p[i+j+len("(This is the one case where you close a goal the person made.)"):]
+		}
+	}
+	return p
+}
+
 // Default action prompts (appended to user prompt as CLI positional arg).
 const DefaultOrchestratorActionPrompt = `IMPORTANT: You were automatically joined to message board "{board_name}". Do NOT run coral-board join. {introduction} Then discuss your proposed plan with the operator (the human user) before posting assignments.
 
@@ -112,6 +142,8 @@ func isOrchestratorRole(role string) bool {
 
 // boardGoalsBrief, when set (the server sets it at startup), is asked for a board's open goals as a short text block the board system prompt carries (#7296): an agent is subscribed when it starts and never runs
 // join, so this is where it learns what the team is working toward.
+var boardTeamLed func(boardName string) bool
+
 var boardGoalsBrief func(boardName string) string
 
 // boardWorkersBrief, when set (the server sets it at startup), is asked for the workers a board's team approved (mock v3 idea 2): the Orchestrator's board system prompt carries the list, written again at every start,
@@ -120,6 +152,14 @@ var boardWorkersBrief func(boardName string) string
 
 // SetBoardWorkersBrief sets (or, with nil, clears) the source of the workers block of the Orchestrator's board system prompt.
 func SetBoardWorkersBrief(f func(boardName string) string) { boardWorkersBrief = f }
+
+// SetBoardTeamLed sets (or, with nil, clears) the source that says a board's team is led by its Orchestrator on its own (started by an ask or playbook, #25132).
+func SetBoardTeamLed(f func(boardName string) bool) { boardTeamLed = f }
+
+// teamLed reports whether the board's Orchestrator leads its team on its own.
+func teamLed(boardName string) bool {
+	return boardTeamLed != nil && boardName != "" && boardTeamLed(boardName)
+}
 
 // SetBoardGoalsBrief sets (or, with nil, clears) the goals block source of the board system prompt.
 func SetBoardGoalsBrief(f func(boardName string) string) { boardGoalsBrief = f }
@@ -168,6 +208,9 @@ func BuildBoardSystemPrompt(boardName, role, prompt string, promptOverrides map[
 				tail = v
 			} else {
 				tail = DefaultOrchestratorSystemPrompt
+				if teamLed(boardName) { // a team an ask or playbook started: its Orchestrator leads it (#25132); a prompt the person set above wins
+					tail = DefaultLeaderSystemPrompt
+				}
 			}
 		} else {
 			if v, ok := promptOverrides["default_prompt_worker"]; ok && v != "" {
@@ -198,6 +241,11 @@ const (
 
 // BuildBoardActionPromptFor is BuildBoardActionPrompt for a member that may have posted on the board before (postedBefore).
 func BuildBoardActionPromptFor(boardName, role, basePrompt string, promptOverrides map[string]string, boardType string, postedBefore bool) string {
+	return buildBoardActionPrompt(boardName, boardName, role, basePrompt, promptOverrides, boardType, postedBefore)
+}
+
+// buildBoardActionPrompt is BuildBoardActionPromptFor where the name shown in the prompt (a team's label, #3536) can differ from the board's key, which is what says whether its team is led on its own (#25132).
+func buildBoardActionPrompt(boardName, boardKey, role, basePrompt string, promptOverrides map[string]string, boardType string, postedBefore bool) string {
 	if boardName == "" {
 		return basePrompt
 	}
@@ -212,6 +260,9 @@ func BuildBoardActionPromptFor(boardName, role, basePrompt string, promptOverrid
 			template = v
 		} else {
 			template = DefaultOrchestratorActionPrompt
+			if teamLed(boardKey) {
+				template = DefaultLeaderActionPrompt
+			}
 		}
 	} else {
 		if v, ok := overrides["default_prompt_worker"]; ok && v != "" {
@@ -241,7 +292,7 @@ func (p LaunchParams) startMessage() string {
 	if p.RestartNote != "" {
 		return strings.TrimRight(p.Prompt, "\n") + p.RestartNote
 	}
-	return BuildBoardActionPromptFor(p.boardPromptName(), p.Role, p.Prompt, p.PromptOverrides, p.BoardType, p.PostedBefore)
+	return buildBoardActionPrompt(p.boardPromptName(), p.BoardName, p.Role, p.Prompt, p.PromptOverrides, p.BoardType, p.PostedBefore)
 }
 
 // StartMessage is the first message the launch starts the CLI with ("" when it sends none).

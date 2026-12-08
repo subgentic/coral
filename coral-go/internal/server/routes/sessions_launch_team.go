@@ -57,6 +57,11 @@ type launchTeamAgent struct {
 }
 
 // launchTeamRequest is a team launch's body.
+// teamLedKey is the request context value only IntakeHandler.startTeam sets: the team it starts is led by its Orchestrator on its own (#25132). It is not part of the launch body, so no caller can ask for it.
+type teamLedKey struct{}
+
+func teamLedByIntake(ctx context.Context) bool { v, _ := ctx.Value(teamLedKey{}).(bool); return v }
+
 type launchTeamRequest struct {
 	BoardName         string            `json:"board_name"`
 	BoardID           string            `json:"board_id"`         // relaunch on this board (#3536)
@@ -311,6 +316,11 @@ func (h *SessionsHandler) LaunchTeam(w http.ResponseWriter, r *http.Request) {
 			h.rollBackTeamLaunch(ctx, body, teamID, worktreePath, branchCreated, boardCreated)
 			writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "code": launchPrepareFailed, "error": perr.Error(), "board": body.BoardName, "rolled_back": true})
 			return
+		}
+	}
+	if teamLedByIntake(r.Context()) && boardCreated && h.bs != nil && body.BoardName != "" { // only the intake's own request, and only for a board this launch made: never from the request body, never an existing team (#25132). Before any member starts: the Orchestrator's first prompt is already the team-leading one
+		if err := h.bs.SetTeamLed(ctx, body.BoardName, true); err != nil {
+			log.Printf("[launch-team] the team-led setting was not written for %s: %v", body.BoardName, err)
 		}
 	}
 	var launched []map[string]any

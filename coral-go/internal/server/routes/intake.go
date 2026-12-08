@@ -554,7 +554,8 @@ func (h *IntakeHandler) startTeam(r *http.Request, pb *playbook.Playbook, ask pl
 	for _, m := range agents {
 		memberNames = append(memberNames, m.Name)
 	}
-	lr := r.Clone(context.WithValue(r.Context(), launchBeforeAgentsKey{}, func(pctx context.Context, boardID string) error { return prepare(pctx, boardID, memberNames) }))
+	lctx := context.WithValue(r.Context(), launchBeforeAgentsKey{}, func(pctx context.Context, boardID string) error { return prepare(pctx, boardID, memberNames) })
+	lr := r.Clone(context.WithValue(lctx, teamLedKey{}, true)) // an ask started this team: its Orchestrator leads it on its own (#25132)
 	lr.Body = io.NopCloser(bytes.NewReader(js))
 	lr.ContentLength = int64(len(js))
 	lr.Header = r.Header.Clone()

@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -124,6 +125,7 @@ func TestIntakeStartsATeamAndAGoalFromAnAsk(t *testing.T) {
 		}
 	}
 	assert.Equal(t, 7, onBoard, "the Coding Team's Orchestrator and six roles started on the new board")
+	assert.True(t, e.srv.boardStore.TeamLed(ctx, boardID), "an ask's team is led by its Orchestrator on its own (#25132)")
 
 	in, err := e.srv.boardStore.GetIntake(ctx, out["intake_id"].(string))
 	require.NoError(t, err)
@@ -671,4 +673,26 @@ func TestIntakeAGoalClosedWithNoCallbackStillGetsItsSummaryAndSleep(t *testing.T
 			assert.NotZero(t, s.IsSleeping, "the team sleeps")
 		}
 	}
+}
+
+// #25132: only the intake marks a team as led on its own; a launch-team request cannot ask for it, and a team that exists is never changed by one.
+func TestALaunchTeamBodyCannotMarkATeamAsLedOnItsOwn(t *testing.T) {
+	e := newIntakeEnv(t)
+	ctx := context.Background()
+	body := `{"board_name":"hand-team","new_board":true,"team_led":true,"working_dir":` + strconv.Quote(e.work) + `,"agent_type":"claude","agents":[{"name":"Orchestrator","prompt":"lead"}],"working_mode":{"mode":"task_queue"}}`
+	req, _ := http.NewRequest("POST", e.ts.URL+"/api/sessions/launch-team", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	e.withKey(req)
+	resp, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	b, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	require.Equal(t, http.StatusOK, resp.StatusCode, string(b))
+	assert.False(t, e.srv.boardStore.TeamLed(ctx, "hand-team"), "a body that says team_led does not mark the team")
+
+	// An ask's team is marked; launching onto it by hand (a relaunch) neither clears nor sets anything.
+	code, out := e.post(t, `{"source":"Linear","id":"ENG-77","title":"Another","text":"x","labels":["agent-ready"]}`, e.withKey)
+	require.Equal(t, http.StatusCreated, code, out)
+	boardID, _ := out["board_id"].(string)
+	assert.True(t, e.srv.boardStore.TeamLed(ctx, boardID))
 }
