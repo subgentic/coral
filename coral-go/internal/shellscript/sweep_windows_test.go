@@ -57,10 +57,6 @@ func TestSweepRemovesOnlyOldStepScriptsNothingHasOpen(t *testing.T) {
 	out, err := exec.Command("cmd", "/c", "mklink", "/J", junction, outside).CombinedOutput()
 	require.NoError(t, err, string(out))
 
-	// a file symlink with the name, to an old file outside (needs Developer Mode or the privilege: tested when it can be made)
-	symlink := filepath.Join(dir, "coral-step-555555555555555555555555.sh")
-	madeSymlink := os.Symlink(target, symlink) == nil
-
 	// a second name for an old file outside (a hard link): kept, with its file
 	linked := filepath.Join(outside, "linked.sh")
 	require.NoError(t, os.WriteFile(linked, []byte("linked"), 0o600))
@@ -77,10 +73,6 @@ func TestSweepRemovesOnlyOldStepScriptsNothingHasOpen(t *testing.T) {
 	assert.DirExists(t, folder)
 	_, err = os.Lstat(junction)
 	assert.NoError(t, err, "the junction is kept")
-	if madeSymlink {
-		_, err := os.Lstat(symlink)
-		assert.NoError(t, err, "the symlink is kept")
-	}
 	b, err := os.ReadFile(target)
 	require.NoError(t, err)
 	assert.Equal(t, "keep", string(b), "what a link points to is untouched")
@@ -90,6 +82,31 @@ func TestSweepRemovesOnlyOldStepScriptsNothingHasOpen(t *testing.T) {
 	require.NoError(t, os.Chtimes(held, old, old))
 	assert.Equal(t, 1, Sweep(dir, time.Hour))
 	assert.NoFileExists(t, held)
+
+	// A file symlink with the name, to an old file of this account outside: the sweep opens the link itself, so it keeps the link and never
+	// reaches the file. Making a symlink needs Developer Mode or the privilege: without it the case is skipped here, and fails in CI, where it
+	// must run (#648).
+	t.Run("a file symlink with the name", func(t *testing.T) {
+		dir, outside := t.TempDir(), t.TempDir()
+		target := filepath.Join(outside, "keep.sh")
+		require.NoError(t, os.WriteFile(target, []byte("keep"), 0o600))
+		require.NoError(t, os.Chtimes(target, old, old))
+		symlink := filepath.Join(dir, "coral-step-555555555555555555555555.sh")
+		if err := os.Symlink(target, symlink); err != nil {
+			if os.Getenv("CI") == "true" {
+				t.Fatalf("CI must run the symlink case, but no symlink could be made: %v", err)
+			}
+			t.Skipf("no symlink can be made here (needs Developer Mode or the privilege): %v", err)
+		}
+
+		assert.Equal(t, 0, Sweep(dir, time.Hour))
+		fi, err := os.Lstat(symlink)
+		require.NoError(t, err, "the symlink is kept")
+		assert.NotZero(t, fi.Mode()&os.ModeSymlink, "it is still the symlink")
+		b, err := os.ReadFile(target)
+		require.NoError(t, err)
+		assert.Equal(t, "keep", string(b), "what it points to is untouched")
+	})
 }
 
 // #645: a folder that is not there, or cannot be read, is no error: nothing is removed.
