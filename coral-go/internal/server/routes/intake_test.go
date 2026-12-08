@@ -99,6 +99,8 @@ func TestCodingTeamRolesMatchTheDashboardTemplate(t *testing.T) {
 		if i == 0 { // #24816: an ask's Orchestrator is not told to discuss its plan first; when to ask comes from the playbook
 			want = strings.TrimSuffix(strings.SplitN(want, " Discuss your plan", 2)[0], " ")
 			assert.NotContains(t, a.Prompt, "Discuss your plan with the operator")
+			assert.Contains(t, a.Prompt, "does not apply to this team", "#25110: the default 'discuss your plan with the Operator first' is switched off in words")
+			assert.Contains(t, a.Prompt, "do not wait for the Operator to approve a plan")
 		}
 		assert.True(t, strings.HasPrefix(a.Prompt, want), "%s's prompt starts with the dashboard template's", a.Name)
 		require.NotNil(t, a.Capabilities)
