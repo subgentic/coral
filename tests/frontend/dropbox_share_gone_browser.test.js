@@ -99,7 +99,9 @@ const LINK = 'https://www.dropbox.com/scl/fi/abc/design-24005.md?rlkey=k&dl=0';
                 // the open is awaited, and the viewer was closed by its own close (below), so the Share via Dropbox item waited for is this open's: closed by hiding the viewer, the last
                 // open's item stayed shown, the wait passed on it, and the open that ran next cleared the file it shares, so the press opened nothing ('timed out waiting for the form', task #25077)
                 await ev(`window.__dbx = { info: 'ok', post: 'ok' }; (async () => { const v = await import(${S} + 'artifact_viewer.js'); v.openArtifactViewer('${H3}', { filename: 'design-24005.md', server: 'local', sourceNamed: true }); return true; })()`);
-                await waitFor(`!!document.querySelector('#artifact-viewer .artifact-viewer-dropbox-share') && !document.querySelector('#artifact-viewer .artifact-viewer-dropbox-share').hidden`, 'the Share via Dropbox item', 8000);
+                // and the viewer is on screen, as the person sees it before using its Share menu: still opening (av-opening keeps it visibility: hidden until its document is drawn), under load
+                // the Dropbox dialog was opened and closed by script before the viewer showed, and its own close was not there to press yet
+                await waitFor(`!!document.querySelector('#artifact-viewer .artifact-viewer-dropbox-share') && !document.querySelector('#artifact-viewer .artifact-viewer-dropbox-share').hidden && getComputedStyle(document.getElementById('artifact-viewer')).visibility === 'visible'`, 'the review dialog on screen with its Share via Dropbox item', 8000);
                 await ev(`document.querySelector('#artifact-viewer .artifact-viewer-share').click(); document.querySelector('#artifact-viewer .artifact-viewer-dropbox-share').click(); true`);
                 await formReady();
                 await close(way);
