@@ -41,3 +41,26 @@ func TestALoginShellWhoseProfileLeavesAProgramRunningDoesNotHoldTheLookup(t *tes
 	// the lookup itself ends within its total, though the program it was left with runs on
 	require.Eventually(t, func() bool { loginMissMu.Lock(); defer loginMissMu.Unlock(); return login.inflight == nil }, 6*time.Second, 20*time.Millisecond)
 }
+
+// Task #25102: a launch that came while the login shell was still looking was told tmux was missing. A caller that acts on "missing" waits for the lookup.
+func TestALaunchWaitsForALoginShellsLateAnswerInsteadOfFindingTmuxMissing(t *testing.T) {
+	captureLog(t)
+	dir := t.TempDir()
+	fake := filepath.Join(dir, "tmux")
+	require.NoError(t, os.WriteFile(fake, []byte("#!/bin/sh\n"), 0o755))
+	shell := filepath.Join(dir, "latesh")
+	require.NoError(t, os.WriteFile(shell, []byte("#!/bin/sh\n/bin/sleep 1\necho "+fake+"\n"), 0o755))
+	oldCommon, oldLogin, oldNow := commonTmuxPaths, loginShellTmux, loginNow
+	commonTmuxPaths, loginShellTmux, loginNow = nil, tmuxFromLoginShell, time.Now
+	t.Cleanup(func() { commonTmuxPaths, loginShellTmux, loginNow = oldCommon, oldLogin, oldNow; loginMissSet = false; login.path = "" })
+	loginMissSet, login.path = false, ""
+	t.Setenv("PATH", filepath.Join(dir, "empty"))
+	t.Setenv("CORAL_TMUX_BIN", "")
+	t.Setenv("SHELL", shell)
+
+	_, ok := IsAvailable()
+	assert.False(t, ok, "the poll does not wait for the profile")
+	p, ok := IsAvailableSettled()
+	assert.True(t, ok, "a launch waits, so it is not told tmux is missing")
+	assert.Equal(t, fake, p)
+}

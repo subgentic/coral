@@ -76,7 +76,7 @@ var login struct {
 }
 
 // cachedLoginShellTmux is loginShellTmux with its answer remembered: a miss for loginShellMissFor, a find while the file is still there. One lookup runs at a time, and a caller waits only loginWait for it.
-func cachedLoginShellTmux() string {
+func cachedLoginShellTmux(wait time.Duration) string {
 	loginMissMu.Lock()
 	if loginMissSet {
 		if login.path != "" && executableFileExists(login.path) {
@@ -104,7 +104,7 @@ func cachedLoginShellTmux() string {
 	loginMissMu.Unlock()
 	select {
 	case <-done:
-	case <-time.After(loginWait):
+	case <-time.After(wait):
 		return ""
 	}
 	loginMissMu.Lock()
@@ -164,7 +164,13 @@ var commonTmuxPaths = []string{
 // Order: an explicit CORAL_TMUX_BIN override, then the tmux bundled with the
 // macOS app (next to the running executable), then PATH, common install
 // locations and a login shell lookup.
-func IsAvailable() (string, bool) {
+func IsAvailable() (string, bool) { return isAvailable(loginWait) }
+
+// IsAvailableSettled is IsAvailable for a caller that acts on "missing" (a launch): it waits for a login-shell lookup that is still running, so a tmux the profile adds is not reported missing because the answer
+// was a moment late (#25102). Only the login-shell part waits; everything else answers at once.
+func IsAvailableSettled() (string, bool) { return isAvailable(loginShellTotal + time.Second) }
+
+func isAvailable(wait time.Duration) (string, bool) {
 	if p := tmuxFromEnv(); p != "" {
 		logDiscovery("discovery found tmux via CORAL_TMUX_BIN: %s", p)
 		return p, true
@@ -183,7 +189,7 @@ func IsAvailable() (string, bool) {
 			return p, true
 		}
 	}
-	if p := cachedLoginShellTmux(); p != "" {
+	if p := cachedLoginShellTmux(wait); p != "" {
 		logDiscovery("discovery found tmux via login shell: %s", p)
 		return p, true
 	}
