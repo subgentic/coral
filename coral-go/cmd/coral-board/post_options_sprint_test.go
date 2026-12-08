@@ -84,6 +84,12 @@ func TestPostAskTakesABody(t *testing.T) {
 	require.Equal(t, 0, res.code, res.stderr)
 	assert.Equal(t, "@Dev A see below\n\ndetails", postedContent(t, srv))
 
+	// A --body argument that starts with an unexpanded $(...) is refused as the post's own words are: double quotes let the shell run it (Security's NIT on #642).
+	srv = newRecordingServer(t)
+	res = runBoard(t, srv.URL, subscribedDataDir(t, srv.URL), "post", "--ask", "@Operator ok?", "--body", "$(cat plan.md)")
+	assert.NotEqual(t, 0, res.code, res.stderr)
+	assert.Empty(t, srv.requests(), "nothing is sent")
+
 	// Refused, nothing sent: a body with no words above it, with --file, given twice, or empty.
 	for name, c := range map[string]struct {
 		args  []string
