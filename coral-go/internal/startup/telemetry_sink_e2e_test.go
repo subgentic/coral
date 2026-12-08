@@ -51,11 +51,10 @@ func telemetryModuleRoot(t *testing.T) string {
 	}
 }
 
-// telemetryRun is one start of the dev binary: what the fake sink captured, whether the server answered,
+// telemetryRun is one start of the dev binary (run requires that its server answered): what the fake sink captured
 // and the isolated paths, so values can be checked for them.
 type telemetryRun struct {
 	events []capturedEvent
-	up     bool
 	iso    string
 	home   string
 }
@@ -198,6 +197,8 @@ func TestTelemetrySinkE2E(t *testing.T) {
 			}
 			time.Sleep(200 * time.Millisecond)
 		}
+		// Every run needs a server that answered: an empty capture from one that never started proves nothing. Checked here, after the condition wait above, once for all cases.
+		require.True(t, up, "the server answered, so what it sent (or did not send) comes from a running Coral")
 		has := func() bool {
 			mu.Lock()
 			defer mu.Unlock()
@@ -227,7 +228,7 @@ func TestTelemetrySinkE2E(t *testing.T) {
 		defer mu.Unlock()
 		out := make([]capturedEvent, len(events))
 		copy(out, events)
-		return telemetryRun{events: out, up: up, iso: iso, home: home}
+		return telemetryRun{events: out, iso: iso, home: home}
 	}
 
 	// Case A: a plain dev build sends install and app_opened with the safe standard properties, no 'internal'.
@@ -239,7 +240,6 @@ func TestTelemetrySinkE2E(t *testing.T) {
 	if w := 4 * plainDelay; w > quietWindow {
 		quietWindow = min(w, 20*time.Second)
 	}
-	require.True(t, plain.up, "the server answered, so the sends below come from a running Coral")
 	names := map[string]bool{}
 	for _, e := range plain.events {
 		names[e.event] = true
@@ -269,24 +269,20 @@ func TestTelemetrySinkE2E(t *testing.T) {
 
 	// Case B: with the env opt-out, the same dev build sends nothing.
 	optOut := run(t, []string{"CORAL_TELEMETRY_DISABLED=1"}, sayYes, true)
-	require.True(t, optOut.up, "the server answered in the opt-out run, so nothing sent is not just a server that never started")
 	assert.Empty(t, eventNames(optOut.events), "with CORAL_TELEMETRY_DISABLED a dev build sends nothing")
 
 	// Case C: with the answer no saved and no env var, it sends nothing either.
 	saved := run(t, nil, func(ctx context.Context, ss *store.SessionStore) {
 		require.NoError(t, ss.SetSetting(ctx, "telemetry_consent", "no"))
 	}, true)
-	require.True(t, saved.up, "the server answered in the saved-setting run")
 	assert.Empty(t, eventNames(saved.events), "with telemetry_consent=no saved a dev build sends nothing")
 
 	// Case D (task #25263): an install that was never asked sends nothing, and neither does one that turned the old switch off.
 	unasked := run(t, nil, nil, true)
-	require.True(t, unasked.up, "the server answered in the not-asked run")
 	assert.Empty(t, eventNames(unasked.events), "with nothing saved (not asked yet) a dev build sends nothing")
 	legacyOff := run(t, nil, func(ctx context.Context, ss *store.SessionStore) {
 		require.NoError(t, ss.SetSetting(ctx, "telemetry_enabled", "false"))
 	}, true)
-	require.True(t, legacyOff.up, "the server answered in the old-switch-off run")
 	assert.Empty(t, eventNames(legacyOff.events), "with the old telemetry_enabled=false saved a dev build sends nothing")
 }
 

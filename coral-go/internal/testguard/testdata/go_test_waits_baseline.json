@@ -1089,7 +1089,7 @@
   },
   "coral-go/internal/startup/telemetry_sink_e2e_test.go": {
     "sleep": 3,
-    "elapsed": 4,
+    "elapsed": 1,
     "retry": 1
   },
   "coral-go/internal/store/call_metrics_test.go": {

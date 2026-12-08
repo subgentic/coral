@@ -18,7 +18,7 @@ const DEFAULTS = {
     'settings-inbox-file': true, 'settings-inbox-done': true,
     'settings-inbox-release': true, 'settings-inbox-decided': true,
     'settings-inbox-digest': true, 'settings-inbox-digest-time': '09:00',
-    'settings-telemetry-enabled': true, 'settings-debug-input-log': false,
+    'settings-telemetry-enabled': false, 'settings-debug-input-log': false, // usage statistics are off until the person says yes (telemetry_consent, task #25263): a Reset never opts in
     'settings-remote-access-enabled': false,
 };
 for (const provider of ['claude', 'codex', 'agy', 'pi']) {
