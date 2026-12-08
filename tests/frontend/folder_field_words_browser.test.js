@@ -20,7 +20,7 @@ const { coralReady } = require('./helpers/wait');
         await ev(`window.hideLaunchModal && window.hideLaunchModal(); (async () => { await window.showLaunchModal(); window._selectLaunchType('team'); return true; })()`);
         await waitFor(`!!document.getElementById('launch-team-dir') && document.getElementById('launch-team-dir').getClientRects().length > 0`, 'New team step 1', 8000);
         const where = await ev(`(document.getElementById('team-where') || {}).innerText || ''`); // task #24302: step 1 is a choice (a new folder, or a project the person already has), not a path field with a help line
-        assert.ok(/Where does this team work\?/.test(where) && /Coral makes this folder|read and change the files/.test(where.replace(/\s+/g, ' ')), 'New team step 1 says where the folder is: ' + JSON.stringify(where));
+        assert.ok(/Where does this team work\?/.test(where) && /The team gets a new folder here\.|Coral makes this folder|read and change the files/.test(where.replace(/\s+/g, ' ')), 'New team step 1 says where the folder is: ' + JSON.stringify(where));
         await ev(`window.hideLaunchModal && window.hideLaunchModal(); window.showJobModal(); true`);
         await waitFor(`!!document.getElementById('job-modal-repo') && document.getElementById('job-modal-repo').getClientRects().length > 0`, 'the job form', 8000);
         assert.ok(/A folder on the computer running Coral\./.test(await rowText('job-modal-repo')), 'the job form says where the folder is: ' + JSON.stringify(await rowText('job-modal-repo')));
