@@ -28,7 +28,7 @@ const { launchedMode } = await importOnce('./preset_enforcement.js');
 const { chosenTemplateLabel, BUILTIN_TEAM_TEMPLATES, DEFAULT_TEAM_MEMBERS, DEFAULT_TEAM_KEY, GENERATED_TEAM_KEY, _renderTeamTemplateSelector, _syncTemplateMenu, markTeamTemplate, resetTeamTemplatePicker } = await importOnce('./team_templates_ui.js');
 const { showTeamStep, currentTeamStep, TEAM_STEPS } = await importOnce('./team_steps.js');
 const { mountTeamLaunchSettings, readTeamLaunchSettings, applyTeamBoardSettings, setTeamLaunchMode } = await importOnce('./team_launch_settings.js');
-const { offerCreateFolder, syncSuggestionLine, usesSuggestion } = await importOnce('./folder_suggestion.js');
+const { offerCreateFolder, syncSuggestionLine, usesSuggestion, tildeFolder } = await importOnce('./folder_suggestion.js');
 onBuilt('launch-modal', modal => { const slot = modal.querySelector('#team-where-slot'); if (slot && !slot.firstChild) renderWhere(slot); wireWhere(modal); }); // step 1's folder choice: two choices, not a path field (team_folder_choice.js)
 
 
@@ -198,7 +198,7 @@ function _syncTeamGate() {
         b.append(` \u00b7 ${n} ${n === 1 ? 'member' : 'members'}`); const sm = document.createElement('small'); sm.className = 'team-recap-start'; sm.textContent = chosenTemplateLabel(); line.append(b, sm); put(false); return;
     }
     line.append(b, `: ${n} ${n === 1 ? 'member' : 'members'}`);
-    if (dir) { line.append(', '); const d = document.createElement('b'); d.textContent = dir; line.append(d); }
+    if (dir) { line.append(', '); const d = document.createElement('b'); d.textContent = tildeFolder(document.getElementById('launch-team-dir')?.dataset.coralRoot, dir); d.title = dir; line.append(d); }
     put(false);
 }
 document.addEventListener('team-step-shown', _syncTeamGate);

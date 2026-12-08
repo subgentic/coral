@@ -145,7 +145,9 @@ function drawChoice() {
         const names = view.found.map(label);
         live.append(statusLine('✓', 'ok', names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)} found.` : `${names[0]} found on this computer.`));
         const where = view.found.filter(t => view.paths?.[t]).map(t => `${label(t)}: ${view.paths[t]}`); // where each is, as the check found it (task #24693)
-        actions.append(go); host.append(live, ...(where.length ? [el('p', 'first-team-note first-team-paths', where.join('\n'))] : []), ...(view.found.length > 1 ? [startsOn()] : []), ...codexLine(), note(), ...noticeLine());
+        const details = el('details', 'first-team-programs');
+        details.append(el('summary', null, 'Agent program details'), el('p', 'first-team-note first-team-paths', where.join('\n')));
+        actions.append(go); host.append(live, ...(where.length ? [details] : []), ...(view.found.length > 1 ? [startsOn()] : []), ...codexLine(), note(), ...noticeLine());
     } else if (view.kind === 'unknown') {
         live.append(statusLine('!', 'warn', 'Coral could not check which agent programs are installed. The team starts on Claude Code.'));
         actions.append(go); host.append(live, button('Check again', 'btn', () => refresh(true)), note(), ...noticeLine());

@@ -27,8 +27,8 @@ const { coralReady } = require('./helpers/wait');
         assert.ok(a.lines <= 2 && a.inside, `the step line is at most two lines and inside the screen: ${JSON.stringify(a)}`);
         assert.equal(a.title, '/ demo-team', `the team's name is beside the title: ${a.title}`);
         assert.ok(/sr-only/.test(a.sub), `the step words under the title are for a screen reader only: ${a.sub}`);
-        assert.equal(a.pickLabel, 'Jump to a section', `step 3's picker says what it is: ${a.pickLabel}`);
-        assert.deepEqual(a.options, ['Start', 'Workflow', 'Health check', 'Messaging', 'Skills'], `the picker lists Start, then Workflow, Health check, Messaging and Skills: ${JSON.stringify(a.options)}`);
+        assert.equal(a.pickLabel, 'Team options', `step 3's picker says what it is: ${a.pickLabel}`);
+        assert.deepEqual(a.options, ['First task', 'How agents work', 'Check on agents', 'Share with other teams', 'Reusable instructions'], `the picker lists Start, then Workflow, Health check, Messaging and Skills: ${JSON.stringify(a.options)}`);
         await ev(`window.hideLaunchModal(); true`);
         console.log('PASS new team on a phone: the step line, the picker label and its sections');
     } finally { await client.close(); }
