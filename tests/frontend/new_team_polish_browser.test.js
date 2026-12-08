@@ -62,9 +62,9 @@ const BASE = require('./test_base').BASE;
    await waitFor(`!!document.querySelector('#team-start-host .settings-group-pick select') && /todo-crew/.test(document.getElementById('team-recap').textContent)`, 'Launch options and its summary');
    await ev(framesJs(2)); await shot('options-' + width);
    const options=await ev(`({label:document.querySelector('#team-start-host .settings-group-pick-label').textContent,options:[...document.querySelector('#team-start-host .settings-group-pick select').options].map(o=>o.textContent.trim()),recap:document.getElementById('team-recap').textContent,root:document.getElementById('launch-team-dir').dataset.coralRoot})`);
-   check(options.label==='Team options' && JSON.stringify(options.options)===JSON.stringify(['First task','How agents work','Check on agents','Share with other teams','Reusable instructions']), width + ': Launch options use plain section names');
+   check(options.label==='Team options' && JSON.stringify(options.options)===JSON.stringify(['First task','How agents work','Check on agents','Share with other teams','Reusable instructions','Workers']), width + ': Launch options use plain section names');
    check(options.root.includes(String.fromCharCode(92)) || (options.recap.includes('~/Coral/todo-crew') && !options.recap.includes(options.root)), width + ': summary uses the same tilde folder as step 1');
-   for (const section of ['workflow','health','messaging','skills','start']) {
+   for (const section of ['workflow','health','messaging','skills','workers','start']) { // workers: the approved mock v2's last section (task #25214)
     await ev(`(()=>{const p=document.querySelector('#team-start-host .settings-group-pick select');p.value=${JSON.stringify(section)};p.dispatchEvent(new Event('change',{bubbles:true}));return true;})()`);
     check(await ev(`!document.querySelector('#team-start-host .settings-pane[data-section="${section}"]').hidden`), width + ': plain section picker opens ' + section);
    }
