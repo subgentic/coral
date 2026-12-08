@@ -3,7 +3,7 @@ import { checkAgentView } from './agent_view.js';
 import { setDockPage } from './dock_page.js';
 import { state } from './state.js';
 import { isCloud, normServer, LOCAL_SERVER } from './server_base.js';
-import { builtScreen, SCREEN_TYPES } from './phone_screens.js';
+import { builtScreen } from './phone_screens.js';
 import { syncPhoneFab } from './phone_fab.js';
 import { mountTopPhoneBar } from './phone_bar.js';
 
@@ -95,8 +95,8 @@ export function showView(activeId) {
     document.body.classList.toggle('live-session-active', activeId === 'live-session-view');
     document.body.classList.toggle('agent-home-active', activeId === 'mobile-agent-list');
     document.body.classList.toggle('team-page-active', activeId === 'team-page-view'); // a phone's team page is a drill-down with its own bar (#11239 slice B): the page's top pill is not drawn
-    const screen = builtScreen(activeId, document.body.getAttribute('data-nav-tab') || '', document.body.dataset.phonePage || ''); // the phone's navigation model (#11236): the screen's declared type says whether the floating nav shows and which of its slots is lit (phone_screens.js)
-    document.body.classList.toggle('phone-nav-on', !!screen && SCREEN_TYPES[screen.type].bottomNav);
+    const screen = builtScreen(activeId, document.body.getAttribute('data-nav-tab') || '', document.body.dataset.phonePage || ''); // the phone's navigation model (#11236): the screen's declared nav slot says whether the bottom bar shows and which slot is lit (phone_screens.js)
+    document.body.classList.toggle('phone-nav-on', !!screen?.nav);
     if (screen) document.body.dataset.phoneType = screen.type; else delete document.body.dataset.phoneType;
     document.body.classList.toggle('large-text', parseFloat(getComputedStyle(document.documentElement).fontSize) >= 24); // 150% text and more (the root is 24 px): the nav's count badge is drawn smaller (mobile.css)
     syncPhoneFab(screen && screen.fab); // the + of a top-level list page: its kind and its menu (phone_fab.js)

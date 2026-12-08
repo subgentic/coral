@@ -1,5 +1,5 @@
 // The phone's floating nav and + (#11116, slice C), and the card's preview (slice B): at 390 px on the Agents page a pill holds Home, Inbox (the waiting count on it), Tasks and More (the menu, opening above it) and a separate + opens
-// New agent and New team; 44 px targets; hidden while the keyboard is up, in an open chat and at 700 px; the list keeps room under both. The preview says "You: ..." for the person's words and the agent's own words bare (last_message; task #24652: the card's name says who), else
+// New agent and New team; 44 px targets; hidden while the keyboard is up and at 700 px; chat retains navigation (#25095); the list keeps room under both. The preview says "You: ..." for the person's words and the agent's own words bare (last_message; task #24652: the card's name says who), else
 // the goal, else "No messages yet"; a row whose last_message is null (an agent's token never gets the person's text) shows the goal. 100% and 200% text, light and dark. Drives Chrome over CDP through agent_view_harness.js.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
@@ -75,10 +75,10 @@ const { coralReady } = require('./helpers/wait');
                 await ev(`document.body.classList.add('keyboard-open'); true`);
                 assert.deepEqual(await ev(`['phone-nav', 'phone-fab'].map(i => getComputedStyle(document.getElementById(i)).display)`), ['none', 'none'], 'with the keyboard up both are gone');
                 await ev(`document.body.classList.remove('keyboard-open'); true`);
-                // an open chat has neither
+                // an open chat keeps the nav, with no create button (#25095)
                 await ev(`window.selectLiveSession('Ada', 'claude', 'Ada-id', 'local'); true`);
                 await waitFor(`document.body.classList.contains('live-session-active')`, 'the chat', 8000);
-                assert.deepEqual(await ev(`['phone-nav', 'phone-fab'].map(i => getComputedStyle(document.getElementById(i)).display)`), ['none', 'none'], 'in an open chat neither is drawn');
+                assert.deepEqual(await ev(`['phone-nav', 'phone-fab'].map(i => getComputedStyle(document.getElementById(i)).display)`), ['flex', 'none'], 'an open chat keeps navigation without the create button');
             }
         }
         // desktop is as it was (the Orchestrator's check on slice A): the card parts are in the row at every width and drawn by the phone's styles only

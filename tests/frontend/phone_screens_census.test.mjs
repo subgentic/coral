@@ -21,8 +21,8 @@ for (const id of ids) {
     if (!SCREEN_TYPES[s.type]) bad.push(`${id}: unknown type "${s.type}"`);
     if (!/^[A-D]$/.test(s.slice || '')) bad.push(`${id}: no build slice (A to D)`);
     const navs = typeof s.nav === 'function' ? ['hub-inbox', 'automations', 'tokens', 'docs', 'agents'].map(t => s.nav(t)) : [s.nav]; // a page that serves two tabs says its slot from the open tab
-    if (s.type === 'top-level') for (const n of navs) if (n && !slots.has(n)) bad.push(`${id}: nav slot "${n}" is not one of the nav's (${[...slots].join(', ')})`);
-    if (SCREEN_TYPES[s.type] && SCREEN_TYPES[s.type].bottomNav && BUILT.has(s.slice) && !s.nav) bad.push(`${id}: a built top-level screen says which nav slot is lit`);
+    for (const n of navs) if (n && !slots.has(n)) bad.push(`${id}: nav slot "${n}" is not one of the nav's (${[...slots].join(', ')})`);
+    if (s.type === 'top-level' && BUILT.has(s.slice) && !s.nav) bad.push(`${id}: a built top-level screen says which nav slot is lit`);
 }
 for (const id of Object.keys(PHONE_SCREENS)) if (!ids.includes(id)) bad.push(`${id}: declared in phone_screens.js but not a view in view_switch.js`);
 if (!BUILT.has('A')) bad.push('slice A is not marked built');
