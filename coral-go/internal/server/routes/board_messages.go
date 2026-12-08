@@ -518,6 +518,9 @@ func (h *BoardHandler) postMessageCore(w http.ResponseWriter, r *http.Request, p
 	if body.As != "" && subscriberID != "" {
 		sub, _ := h.bs.GetProjectSubscription(r.Context(), project, subscriberID)
 		if sub == nil {
+			if h.moverRule != nil && h.moverRule(w, r, project, subscriberID, "") { // the post would make the member a join may not (#25056)
+				return nil, false
+			}
 			// Through Coral Hub the auto-subscribe gets the default mode (mentions), not
 			// every message (#3377).
 			mode := "all"
