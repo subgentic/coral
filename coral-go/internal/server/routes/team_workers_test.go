@@ -240,6 +240,9 @@ func TestLaunchWorkerWithWorktreeUsesTheTaskNumber(t *testing.T) {
 	require.NotNil(t, tw, "the launch remembers the folder as the worker's own")
 	require.Equal(t, path, tw.Path)
 
+	require.True(t, h.bs.TaskWorktreeRecorded(ctx, "crew", task.ID), "the task's worktree is recorded for the workflow's task.worktree check (#25146)")
+	require.False(t, h.bs.TaskWorktreeRecorded(ctx, "crew", task.ID+1000))
+
 	// without the flag nothing changes: no worktree, no record
 	rec = callWorkerLaunch(h, ctx, "crew", "Dev", fmt.Sprintf(`{"task_id":%d}`, task.ID), op)
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
