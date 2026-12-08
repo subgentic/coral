@@ -1333,7 +1333,15 @@ let openingReadRedrawHeld = false;
 function refreshGroupTable(kind) {
     if (kind === 'hub-inbox' && document.querySelector('#artifact-viewer[data-hold-inbox-read="1"]:not([hidden])')) { openingReadRedrawHeld = true; return; }
     openingReadRedrawHeld = false;
+    // This lazy view owns scroll preservation through toolbar mutations and the
+    // row-mode microtask. Native anchoring must not apply a second correction.
+    const host = $('group-table-view'), group = host?.dataset.group, places = [];
+    if (host) host.style.overflowAnchor = 'none';
+    if (kind === 'hub-inbox') for (let e = host; e; e = e.parentElement) if (e.scrollTop) places.push([e, e.scrollTop]);
     refreshSharedGroupTable(kind);
+    // Data-table row modes mount before this microtask: restore final geometry
+    // before paint, unless navigation has already opened a different folder.
+    if (places.length) queueMicrotask(() => { if (host.isConnected && host.dataset.group === group) for (const [e, top] of places) e.scrollTop = top; });
 }
 function renderInboxNav(force = false) {
     if (document.querySelector('#artifact-viewer[data-hold-inbox-read="1"]:not([hidden])')) { openingReadRedrawHeld = true; return; }
