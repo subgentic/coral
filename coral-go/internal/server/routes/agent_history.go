@@ -39,6 +39,9 @@ type AgentHistoryMatch struct {
 // truncated when the search stopped there (a var for the tests).
 var maxHistoryMatches = 5000
 
+// maxKeptText is the largest turn text a search holds until the excerpts are built: with maxHistoryMatches, about 20 MB at most (#25069).
+const maxKeptText = 4 << 10
+
 // SessionSearchStatus describes the search readiness for each session in a lineage.
 type SessionSearchStatus struct {
 	SessionID        string `json:"session_id"`
@@ -318,12 +321,20 @@ func (h *SessionsHandler) searchHistorySession(ctx context.Context, item store.S
 	if item.IsCurrent {
 		status.Role = "current"
 	}
-	// The newest room matches of the session, as a ring: oldest is the one the next match replaces. Excerpts are built at the end, for what is kept (#25045).
+	// The newest room matches of the session, as a ring: oldest is the one the next match replaces. Excerpts are built at the end, for what is kept (#25045),
+	// except a large turn's, built as it is kept so its text is not held (#25069). The text is not cut instead: the excerpt redacts a region before cutting it.
 	type found struct {
-		idx                   int
-		role, timestamp, text string
-		offsets               [][]int
-		terms                 []string
+		idx                            int
+		role, timestamp, text, excerpt string
+		offsets                        [][]int
+		terms                          []string
+	}
+	excerptOf := func(f found) string {
+		first := 0
+		if len(f.offsets) > 0 {
+			first = f.offsets[0][0]
+		}
+		return strings.Clone(makeBoundedExcerpt(f.text, first, p.maxExcerptChars))
 	}
 	var kept []found
 	oldest := 0
@@ -332,9 +343,8 @@ func (h *SessionsHandler) searchHistorySession(ctx context.Context, item store.S
 		var matches []AgentHistoryMatch
 		for i := range kept {
 			f := kept[(oldest+i)%len(kept)]
-			first := 0
-			if len(f.offsets) > 0 {
-				first = f.offsets[0][0]
+			if f.excerpt == "" {
+				f.excerpt = excerptOf(f)
 			}
 			matches = append(matches, AgentHistoryMatch{
 				SessionID:    item.SessionID,
@@ -342,7 +352,7 @@ func (h *SessionsHandler) searchHistorySession(ctx context.Context, item store.S
 				MessageIndex: f.idx,
 				Role:         f.role,
 				Timestamp:    f.timestamp,
-				Excerpt:      makeBoundedExcerpt(f.text, first, p.maxExcerptChars),
+				Excerpt:      f.excerpt,
 				MatchOffsets: f.offsets,
 				MatchTerms:   f.terms,
 			})
@@ -371,7 +381,10 @@ func (h *SessionsHandler) searchHistorySession(ctx context.Context, item store.S
 				return true // a turn with no readable time cannot be placed in a period
 			}
 		}
-		f := found{idx, msgRole, timestamp, text, offsets, matchedTerms}
+		f := found{idx: idx, role: msgRole, timestamp: timestamp, text: text, offsets: offsets, terms: matchedTerms}
+		if len(text) > maxKeptText {
+			f.excerpt, f.text = excerptOf(f), ""
+		}
 		if len(kept) < room {
 			kept = append(kept, f)
 			return true

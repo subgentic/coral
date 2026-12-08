@@ -1,0 +1,61 @@
+package routes
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	at "github.com/subgentic/coral/internal/agenttypes"
+	"github.com/subgentic/coral/internal/store"
+	"github.com/subgentic/coral/internal/transcriptlink"
+)
+
+// Task #25069: the kept matches held each turn's whole text until the excerpts were built.
+func TestHistorySearchDoesNotHoldTheTextOfLargeTurns(t *testing.T) {
+	env := setupAgentHistoryTestEnv(t)
+	sid := "00000000-0000-4000-8000-0000000069a1"
+	workDir := filepath.Join(env.claudeHome, "large")
+	require.NoError(t, os.MkdirAll(workDir, 0o755))
+	require.NoError(t, env.ss.RegisterLiveSession(context.Background(), &store.LiveSession{SessionID: sid, AgentType: at.Claude, AgentName: "large", WorkingDir: workDir}))
+	proj := filepath.Join(env.claudeHome, transcriptlink.ClaudeProjectDirName(workDir))
+	require.NoError(t, os.MkdirAll(proj, 0o755))
+	var data strings.Builder
+	for i := 0; i < 300; i++ { // 300 turns of 200 KB: 60 MB of text
+		fmt.Fprintf(&data, `{"type":"user","timestamp":"2026-09-30T10:00:00Z","message":{"content":"needle %d %s"}}`+"\n", i, strings.Repeat("filler words here ", 11000))
+	}
+	require.NoError(t, os.WriteFile(filepath.Join(proj, sid+".jsonl"), []byte(data.String()), 0o644))
+	data.Reset()
+
+	// the largest live heap seen during the search (sampled after a collection, so garbage is not counted)
+	var peak uint64
+	stop, done := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(done)
+		var m runtime.MemStats
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+			}
+			runtime.GC()
+			runtime.ReadMemStats(&m)
+			peak = max(peak, m.HeapAlloc)
+		}
+	}()
+	var base runtime.MemStats
+	runtime.GC()
+	runtime.ReadMemStats(&base)
+	out, _ := searchHistoryOf(t, env, sid, "needle")
+	close(stop)
+	<-done
+	require.Equal(t, 300, out.TotalMatches)
+	assert.Contains(t, out.Results[0].Excerpt, "needle 299")
+	assert.Less(t, int64(peak)-int64(base.HeapAlloc), int64(35<<20), "live heap grew %d MB", (int64(peak)-int64(base.HeapAlloc))>>20)
+}
