@@ -1,6 +1,6 @@
 cask "coral" do
-  version "2.1.30"
-  sha256 "09ca3304b15fabd50f13fd31581947621505c290c2604a1ecf5c0a8eb938fee4"
+  version "2.1.32"
+  sha256 "9241a9b5b2b86f17ef910150082e583694b71252ef91de8f5f3c8c2ce5871be9"
 
   url "https://github.com/subgentic/coral/releases/download/v#{version}/Coral.v#{version}.dmg"
   name "Coral"
