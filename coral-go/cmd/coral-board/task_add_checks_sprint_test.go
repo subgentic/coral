@@ -79,3 +79,36 @@ func lastTaskCreate(t *testing.T, srv *recordingServer) string {
 	t.Fatalf("no task was created: %v", reqs)
 	return ""
 }
+
+// A repeated --blocked-by adds up, in order, each task once; it used to keep only the last value (#649).
+func TestTaskAddMergesARepeatedBlockedBy(t *testing.T) {
+	for _, c := range []struct {
+		values []string
+		want   string
+	}{
+		{[]string{"1", "2"}, `[1,2]`},
+		{[]string{"2,1", "[3]", "#4 #5"}, `[2,1,3,4,5]`},
+		{[]string{"2", "#2"}, `[2]`},
+		{[]string{"2", `[{"task_id":2,"condition":"success"}]`, "2"}, `[{"condition":"success","task_id":2}]`},
+	} {
+		srv := newRecordingServer(t)
+		args := []string{"task", "add", "Ship it", "--goal", "1"}
+		for _, v := range c.values {
+			args = append(args, "--blocked-by", v)
+		}
+		res := runBoard(t, srv.URL, subscribedDataDir(t, srv.URL), args...)
+		require.Equal(t, 0, res.code, "%q: %s", c.values, res.stderr)
+		var sent struct {
+			BlockedBy json.RawMessage `json:"blocked_by"`
+		}
+		post := lastTaskCreate(t, srv)
+		require.NoError(t, json.Unmarshal([]byte(post), &sent), post)
+		assert.JSONEq(t, c.want, string(sent.BlockedBy), "%q", c.values)
+	}
+	for _, values := range [][]string{{"x", "2"}, {"2", "x"}} {
+		srv := newRecordingServer(t)
+		res := runBoard(t, srv.URL, subscribedDataDir(t, srv.URL), "task", "add", "Ship it", "--goal", "1", "--blocked-by", values[0], "--blocked-by", values[1])
+		assert.Equal(t, 2, res.code, res.stderr)
+		assert.Empty(t, srv.requests(), "%q: nothing is created", values)
+	}
+}
