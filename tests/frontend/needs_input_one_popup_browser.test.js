@@ -1,5 +1,5 @@
 // Task #25028 (the Windows team's Operator: "a bunch of popups all over the screen"): an agent has one "needs your answer" popup. Its next prompt replaces the popup, it does not stack a second;
-// another agent still gets its own. 1280 and 390. Then, for real (a ready mock agent, its hooks, the live feed): with Auto-accept on, a permission prompt Coral accepts itself raises no popup, and the time Coral takes is printed (the server holds the row 8 s). CORAL_SCREENSHOT_DIR saves a shot.
+// another agent still gets its own. 1280 and 390. A plan prompt's popup is in plain words and closes once its prompt is gone (task #25174). Then, for real (a ready mock agent, its hooks, the live feed): with Auto-accept on, a permission prompt Coral accepts itself raises no popup, and the time Coral takes is printed (the server holds the row 8 s). CORAL_SCREENSHOT_DIR saves a shot.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
@@ -36,7 +36,7 @@ const BASE = require('./test_base').BASE;
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await coralReady(ev);
             const api = (method, p, body) => ev(`fetch(${JSON.stringify(p)}, {method:${JSON.stringify(method)}, headers:{'Content-Type':'application/json'}, body:${body === undefined ? 'undefined' : JSON.stringify(JSON.stringify(body))}}).then(async r => ({status:r.status, data: await r.json().catch(() => null)}))`);
             const specs = require('node:path').join(require('node:os').tmpdir(), `popup-dialogs-${process.pid}.json`); // a permission prompt as Claude Code raises one: PreToolUse, then PermissionRequest (Auto-accept needs the tool)
-            fs.writeFileSync(specs, JSON.stringify({ perm: { kind: 'permission', context: ['ls -la', 'List the files'] } }));
+            fs.writeFileSync(specs, JSON.stringify({ perm: { kind: 'permission', context: ['ls -la', 'List the files'] }, plan: { kind: 'plan', context: ['1. Write the page', '2. Test it'], close_after_s: 6 } })); // plan: closed in the terminal after 6 s, as an Escape (task #25174)
             mock = await readyMock(api, { MOCK_AGENT_DIALOGS: specs });
             const a = await mock.launch('Auto accept mock');
             const row = `(window._coralGetLiveSessions() || []).find(s => s.session_id === ${JSON.stringify(a.session_id)})`;
@@ -54,6 +54,30 @@ const BASE = require('./test_base').BASE;
             // the live feed has caught up when the row no longer waits; no popup was raised on the way
             await waitFor(`!(${row})?.waiting_for_input`, 'the row waits for nothing', 15000);
             assert.deepEqual(await ev(`window.__popups`), [], 'no popup for a prompt Coral accepts itself');
+            // Task #25174 (Beta Tester's popup check, task #25065): with Auto-accept off a plan prompt raises its popup in plain words, not 'Wants to use ExitPlanMode', and the popup
+            // closes once the prompt is gone (here closed in the terminal, as an Escape), not only when the next prompt replaces it. 1280 and 390.
+            const b = await mock.launch('Plan mock');
+            const rowB = `(window._coralGetLiveSessions() || []).find(s => s.session_id === ${JSON.stringify(b.session_id)})`;
+            await waitFor(`!!(${rowB}) && !(${rowB}).starting`, 'the plan mock in the live feed', 40000);
+            const routeB = `/api/sessions/live/${encodeURIComponent(b.session_name)}`;
+            for (const width of [1280, 390]) {
+                await Emulation.setDeviceMetricsOverride({ width, height: width === 1280 ? 900 : 844, deviceScaleFactor: 1, mobile: width === 390 });
+                await ev(`document.querySelectorAll('.notification-toast').forEach(t => t.remove()); true`);
+                const plan = await api('POST', routeB + '/send', { command: 'MOCK_DIALOG plan', agent_type: 'claude', session_id: b.session_id });
+                assert.equal(plan.status, 200, JSON.stringify(plan.data));
+                const mine = `[...document.querySelectorAll('.notification-toast')].filter(t => t.textContent.includes('Plan mock'))`;
+                await waitFor(`${mine}.length === 1`, `${width}: the plan prompt's popup`, 15000);
+                const dir = process.env.CORAL_SCREENSHOT_DIR;
+                if (dir) await waitFor(`getComputedStyle(${mine}[0]).opacity === '1'`, `${width}: the popup has faded in (for the shot)`, 5000);
+                if (dir) fs.writeFileSync(`${dir}/plan-popup-${width}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64'));
+                const words = await ev(`${mine}[0].textContent.replace(/\\s+/g, ' ').trim()`);
+                assert.match(words, /Has a plan for you to approve/, `${width}: the plan popup says it in plain words: ${words}`);
+                assert.doesNotMatch(words, /ExitPlanMode|Wants to use/, `${width}: no tool name in the popup: ${words}`);
+                await waitFor(`!(${rowB})?.waiting_for_input`, `${width}: the plan prompt closed in the terminal`, 20000);
+                const closed = Date.now();
+                await waitFor(`${mine}.length === 0`, `${width}: the popup closes once its prompt is gone (it stayed up until the next prompt)`, 10000);
+                console.log(`${width}: the plan popup closed ${Date.now() - closed} ms after the row stopped waiting (it waits 3000 ms for the wait to stay gone)`);
+            }
         }
     } finally { if (mock) await mock.stop().catch(() => {}); await client.close(); }
     console.log('needs_input_one_popup_browser: ok');

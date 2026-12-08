@@ -24,7 +24,11 @@ func TestWantsOfIsTheSentenceForWhatTheRequestWants(t *testing.T) {
 		{"a question", "AskUserQuestion", map[string]any{"questions": []any{map[string]any{"question": "Pick a color:", "options": []any{"Red", "Blue"}}}}, "Wants to know: Pick a color"},
 		{"a question with no text is only the tool", "AskUserQuestion", map[string]any{"questions": []any{map[string]any{"options": []any{"Red"}}}}, "Wants to use AskUserQuestion"},
 		{"a fetch", "WebFetch", map[string]any{"url": "https://example.org/a"}, "Wants to fetch https://example.org/a"},
-		{"only a tool", "mcp__x__do", map[string]any{"n": 1}, "Wants to use mcp__x__do"},
+		{"only a tool", "Mystery", map[string]any{"n": 1}, "Wants to use Mystery"},
+		// Task #25174: no raw tool name where a person reads it. A plan to approve says so; an MCP tool is its own name and its server's.
+		{"a plan to approve", "ExitPlanMode", map[string]any{"plan": "1. Do it"}, "Has a plan for you to approve"},
+		{"an MCP tool", "mcp__github__create_issue", map[string]any{"n": 1}, "Wants to use create_issue from github"},
+		{"an MCP name without a tool part stays as it is", "mcp__x", map[string]any{"n": 1}, "Wants to use mcp__x"},
 		{"nothing", "", nil, ""},
 		{"an input is cut to 1 KiB", "Bash", map[string]any{"command": long}, "Wants to run: " + long[:maxWantsInput]},
 	} {

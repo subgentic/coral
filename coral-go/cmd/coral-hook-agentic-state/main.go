@@ -824,6 +824,13 @@ func wantsOf(tool string, inp map[string]any) string {
 	if u, _ := inp["url"].(string); u != "" {
 		return "Wants to fetch " + cut(u)
 	}
+	// No raw tool name where a person reads it (task #25174): a plan to approve says so, an MCP tool is its own name and its server's.
+	if tool == "ExitPlanMode" {
+		return "Has a plan for you to approve"
+	}
+	if server, name, ok := strings.Cut(strings.TrimPrefix(tool, "mcp__"), "__"); ok && strings.HasPrefix(tool, "mcp__") && server != "" && name != "" {
+		return "Wants to use " + hooks.Truncate(name, 60) + " from " + hooks.Truncate(server, 60)
+	}
 	if tool != "" {
 		return "Wants to use " + hooks.Truncate(tool, 60)
 	}
