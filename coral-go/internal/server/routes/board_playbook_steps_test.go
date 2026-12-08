@@ -15,6 +15,7 @@ import (
 
 	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/board/boardtest"
+	"github.com/subgentic/coral/internal/playbook"
 )
 
 const stepsWorkflow = "level: require\nsteps:\n  - { on: task.create, needs: { task.goal: set } }\n  - { on: task.complete, task.approvals: { count: 1 } }\n"
@@ -111,4 +112,11 @@ func TestOnlyTheOperatorOrAnOpenTeamsOrchestratorEditsTheSteps(t *testing.T) {
 		require.Equal(t, http.StatusOK, rec.Code, "any member may read the steps")
 		assert.Contains(t, rec.Body.String(), `"open":`+map[bool]string{true: "true", false: "false"}[open])
 	}
+}
+
+func mustStepTexts(t *testing.T, workflow string) []string {
+	t.Helper()
+	texts, err := playbook.StepTexts(workflow)
+	require.NoError(t, err)
+	return texts
 }

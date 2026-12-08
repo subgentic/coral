@@ -126,7 +126,7 @@ func (h *BoardHandler) EditPlaybookSteps(w http.ResponseWriter, r *http.Request)
 		if i >= 0 {
 			added = slices.Delete(added, i, i+1)
 		}
-	} else if i := firstDifference(before, after); i < len(after) {
+	} else if i := firstDifference(before, after); i < len(after) && !callerActor(r).IsOperator() { // a step the Operator adds is the Operator's: an agent cannot take it down
 		added = append(added, after[i])
 	}
 	now := boardRules(rules)
