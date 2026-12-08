@@ -96,12 +96,15 @@ const LINK = 'https://www.dropbox.com/scl/fi/abc/design-24005.md?rlkey=k&dl=0';
             // over the review dialog: closed there, then the review dialog closed too, nothing is left (the Operator's walk)
             for (const way of ['x', 'Escape']) {
                 const at = `${tag}, over the review dialog, ${way}`;
-                await ev(`window.__dbx = { info: 'ok', post: 'ok' }; (async () => { const v = await import(${S} + 'artifact_viewer.js'); v.openArtifactViewer('${H3}', { filename: 'design-24005.md', server: 'local', sourceNamed: true }); })(); true`);
+                // the open is awaited, and the viewer was closed by its own close (below), so the Share via Dropbox item waited for is this open's: closed by hiding the viewer, the last
+                // open's item stayed shown, the wait passed on it, and the open that ran next cleared the file it shares, so the press opened nothing ('timed out waiting for the form', task #25077)
+                await ev(`window.__dbx = { info: 'ok', post: 'ok' }; (async () => { const v = await import(${S} + 'artifact_viewer.js'); v.openArtifactViewer('${H3}', { filename: 'design-24005.md', server: 'local', sourceNamed: true }); return true; })()`);
                 await waitFor(`!!document.querySelector('#artifact-viewer .artifact-viewer-dropbox-share') && !document.querySelector('#artifact-viewer .artifact-viewer-dropbox-share').hidden`, 'the Share via Dropbox item', 8000);
                 await ev(`document.querySelector('#artifact-viewer .artifact-viewer-share').click(); document.querySelector('#artifact-viewer .artifact-viewer-dropbox-share').click(); true`);
                 await formReady();
                 await close(way);
-                await ev(`window.closeArtifactViewer ? window.closeArtifactViewer() : (document.getElementById('artifact-viewer').hidden = true); true`);
+                check(await press('#artifact-viewer .artifact-viewer-close'), `${at}: the review dialog's close is there`); // a real press, as the Operator closes it
+                try { await waitFor(`document.getElementById('artifact-viewer').hidden`, 'the review dialog closed', 2500); } catch { check(false, `${at}: the review dialog closed`); }
                 await settle(at);
             }
         }
