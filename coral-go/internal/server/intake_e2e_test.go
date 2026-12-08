@@ -677,6 +677,10 @@ func TestIntakeAGoalClosedWithNoCallbackStillGetsItsSummaryAndSleep(t *testing.T
 
 // #25132: only the intake marks a team as led on its own; a launch-team request cannot ask for it, and a team that exists is never changed by one.
 func TestALaunchTeamBodyCannotMarkATeamAsLedOnItsOwn(t *testing.T) {
+	// The launch looks for the claude CLI on the PATH: a stub that exits at once stands in for it (one that kept running would outlive the test and trip the goroutine leak check), so the test does not depend on the runner having one (#25218).
+	stub := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(stub, "claude"), []byte("#!/bin/sh\nexit 0\n"), 0o755))
+	t.Setenv("PATH", stub+string(os.PathListSeparator)+os.Getenv("PATH"))
 	e := newIntakeEnv(t)
 	ctx := context.Background()
 	body := `{"board_name":"hand-team","new_board":true,"team_led":true,"working_dir":` + strconv.Quote(e.work) + `,"agent_type":"claude","agents":[{"name":"Orchestrator","prompt":"lead"}],"working_mode":{"mode":"task_queue"}}`
