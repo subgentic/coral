@@ -651,7 +651,7 @@ Each agent includes `subscriber_id`, `name`, `role`, optional `session_id` and
 `summary.archived`; unarchive it before routing work to it.
 Each task summary has `id`, `scope` (`board` or `personal`), `title`, and `status`.
 Personal task IDs cannot be passed to board task commands. Inspect a board task
-with `coral-board task detail <id>` for its body, priority, dependencies, and
+with `coral-board task detail <id>` (or `task view <id>`, the same) for its body, priority, dependencies, and
 required outputs before routing. `coral-board task show <id>` prints a task for
 reading: its status and outcome, the result message, and its artifacts'
 `coral://` links (`--json` for the same fields). `status --board NAME` for a board

@@ -115,7 +115,7 @@ func checkKnownFlags(args []string) error {
 			spec = clihelp.FlagSpec{Bools: []string{"--json", "--rules"}}
 		case "goal":
 			spec = clihelp.FlagSpec{Positional: 2}
-		case "detail":
+		case "detail", "view":
 			spec = clihelp.FlagSpec{Bools: []string{"--json", "--rules"}, Values: []string{"--version"}, Positional: 1} // task detail N --version K reads an earlier version of the task (the census, #17860: the table refused it)
 		case "show":
 			spec = clihelp.FlagSpec{Bools: []string{"--json"}, Positional: 1}

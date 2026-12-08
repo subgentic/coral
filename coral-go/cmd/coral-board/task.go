@@ -59,7 +59,7 @@ Subcommands:
 		cmdTaskClaim(st, taskArgs...)
 	case "current":
 		cmdTaskCurrent(st, clihelp.HasFlag(taskArgs, "--json"), clihelp.HasFlag(taskArgs, "--rules"))
-	case "detail":
+	case "detail", "view": // view: a word agents reach for (CLI sprint item f); task show is a person's view of the task (#285)
 		wantJSON := clihelp.HasFlag(taskArgs, "--json")
 		withRules := clihelp.HasFlag(taskArgs, "--rules")
 		taskArgs = clihelp.WithoutFlag(clihelp.WithoutFlag(taskArgs, "--json"), "--rules")
@@ -158,6 +158,7 @@ Subcommands:
   edit <id> --restore-version K     Restore old text as a new version; --base-version K refuses a concurrent edit
   history <id>                     Immutable text versions, editors, times and field diffs
   detail <id> [--version K] [--rules] [--json]   Read task inputs/results; --rules includes team instructions
+  view <id> [--version K] [--rules] [--json]     The same as task detail
   show <id> [--json]               A task for a person: title, status, assignee, body, outcome, result message and its
                                    artifacts' coral:// links (--json: those fields as one JSON object)
   unlanded [--ref main] [--since 7d] [--repo DIR] [--json]

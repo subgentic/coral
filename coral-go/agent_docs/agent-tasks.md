@@ -51,7 +51,7 @@ Coral's session UUID, not a model provider's conversation/thread ID.
 | `coral-agent task list` | List this session's tasks |
 | `coral-agent task claim [id]` | Claim the next or a specific ready task |
 | `coral-agent task current` | Show the active task, instructions, and inputs |
-| `coral-agent task detail <id>` | Print a task and its workflow as JSON |
+| `coral-agent task detail <id>` | Print a task and its workflow as JSON (`task show` and `task view` are the same) |
 | `coral-agent task edit <id> [options]` | Edit text, priority, or unstarted dependencies |
 | `coral-agent task publish <id>` | Publish a draft created through the API |
 | `coral-agent task complete <id> [options]` | Commit outcome and artifacts |
