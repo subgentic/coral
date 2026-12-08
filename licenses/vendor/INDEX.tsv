@@ -45,7 +45,7 @@ component	version	license	directory	source
 @xterm/xterm	5.5.0	MIT	vendor/@xterm__xterm@5.5.0	https://www.npmjs.com/package/@xterm/xterm/v/5.5.0
 codemirror	6.0.2	MIT	vendor/codemirror@6.0.2	https://www.npmjs.com/package/codemirror/v/6.0.2
 crelt	1.0.6	MIT	vendor/crelt@1.0.6	https://www.npmjs.com/package/crelt/v/1.0.6
-dompurify	3.4.17	(MPL-2.0 OR Apache-2.0)	vendor/dompurify@3.4.17	https://www.npmjs.com/package/dompurify/v/3.4.17
+dompurify	3.5.1	(MPL-2.0 OR Apache-2.0)	vendor/dompurify@3.5.1	https://www.npmjs.com/package/dompurify/v/3.5.1
 marked	15.0.12	MIT	vendor/marked@15.0.12	https://www.npmjs.com/package/marked/v/15.0.12
 style-mod	4.1.3	MIT	vendor/style-mod@4.1.3	https://www.npmjs.com/package/style-mod/v/4.1.3
 w3c-keyname	2.2.8	MIT	vendor/w3c-keyname@2.2.8	https://www.npmjs.com/package/w3c-keyname/v/2.2.8
