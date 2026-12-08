@@ -45,7 +45,11 @@ func boardGoalsPromptBlock(bs *board.Store) func(boardName string) string {
 			}
 			b.WriteString("\n")
 		}
-		b.WriteString("A task that serves one joins it: coral-board task add \"title\" --goal <id> (or coral-board task goal <task> <goal>).")
+		if st, serr := bs.GetBoardSettings(ctx, boardName); serr == nil && st.RequireGoal {
+			b.WriteString("This board requires a goal on every task: coral-board task add \"title\" --goal <id> (or coral-board task goal <task> <goal>).")
+		} else {
+			b.WriteString("A task that serves one joins it: coral-board task add \"title\" --goal <id> (or coral-board task goal <task> <goal>).")
+		}
 		return b.String()
 	}
 }

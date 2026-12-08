@@ -64,9 +64,9 @@ prints its usage without running it or contacting the server. A text option
 itself an option, such as `--message --bogus`, is refused instead of sent
 (`--help` anywhere prints usage and sends nothing).
 
-`add` supports `--body`, `--priority`, `--blocked-by` (task numbers such as `2,3`, `"2 3"` or `"#2 #3"`, or JSON), `--outputs`
-(comma-separated names), `--workflow`, `--stage`, `--workflow-instructions`,
-`--parent`, and `--retry-of`. `edit` supports `--title`, `--body`, `--priority`,
+`add` supports `--body`, `--priority`, `--blocked-by` (task numbers such as `2,3`, `"2 3"` or `"#2 #3"`, or JSON `'[{"task_id":1,"condition":"success","required_artifacts":["build"]}]'`; can be repeated), `--outputs`
+(comma-separated names; can be repeated), `--workflow`, `--stage`, `--workflow-instructions`,
+`--parent`, and `--retry-of`. Repeated `--blocked-by` and `--outputs` flags keep every value in order with duplicates dropped (for `--blocked-by`, a JSON rule object supersedes a bare ID for the same task), and any empty, control-character, or malformed value is refused before a request is sent (`#341`, `#25202`). `edit` supports `--title`, `--body`, `--priority`,
 and `--blocked-by`; use `'[]'` to clear dependencies. It does not change the
 stored workflow configuration or reopen a finished task. There is currently no
 `add --draft` CLI flag; create drafts through the API.
