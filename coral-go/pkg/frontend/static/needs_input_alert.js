@@ -8,6 +8,7 @@ import { showNotificationToast, escapeHtml } from './utils.js';
 import { importOnce } from './import_once.js';
 import { isPhoneLayout } from './phone_layout.js';
 const shown = new Map();
+const popups = new Map();
 export function raiseNeedsInputAlert(s, id) {
     const since = s.waiting_since;
     if (since && shown.get(id) === since) return;
@@ -23,7 +24,13 @@ export function raiseNeedsInputAlert(s, id) {
     const cardShown = state.currentSession?.session_id === sessionId && [...document.querySelectorAll('#live-history-messages > .chat-needs-input')].some(e => e.getClientRects().length > 0);
     // Phone, Needs you open: the row is the notice, a toast would cover it (#17733)
     const t = document.getElementById('group-table-view');
-    if (!(isPhoneLayout() && t?.dataset.group === 'hub-inbox:needs' && t.getClientRects().length)) showNotificationToast(label, detail, openSession, { silent: cardShown });
+    if (!(isPhoneLayout() && t?.dataset.group === 'hub-inbox:needs' && t.getClientRects().length)) {
+        // One popup per agent (#25028): its next prompt replaces the one still up, never stacks a second.
+        popups.get(id)?.remove();
+        const before = new Set(document.querySelectorAll('.notification-toast'));
+        showNotificationToast(label, detail, openSession, { silent: cardShown });
+        popups.set(id, [...document.querySelectorAll('.notification-toast')].find(e => !before.has(e)));
+    }
     // Opt-in desktop alert while this tab is in the background; names only.
     // attention.js is read when the first alert is due, not at start (the start weight is guarded): the count it keeps is only ever needed from then on
     // Whether the tab is in the background is decided now, when the alert is raised: attention.js answers after it has loaded, and a tab that was visible at the reply and hidden by then must not count it (#10396)
