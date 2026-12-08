@@ -121,7 +121,7 @@ function watchPinnedBar() {
     _pinStop = setTimeout(() => { if (_pinWatch) _pinWatch.disconnect(); _pinWatch = null; }, PIN_WATCH_MS, "pin-watch"); // the marker argument (ignored by the callback) lets a test tell this timer from a toast's dismiss timer
     if (_pinWatch) return;
     let frame = 0;
-    const adds = n => n.nodeType === 1 && (n.matches(".item-bar") || !!n.querySelector(".item-bar"));
+    const adds = n => n.nodeType === 1 && (n.matches(".item-bar,.inbox-needs-tabs") || !!n.querySelector(".item-bar,.inbox-needs-tabs")); // and the Needs you tabs drawn after the toast (#25094)
     _pinWatch = new MutationObserver(records => {
         if (!records.some(r => [...r.addedNodes].some(adds))) return;
         cancelAnimationFrame(frame);
@@ -233,9 +233,9 @@ function placeNotices() {
     const goalHead = document.querySelector(".goal-back-row, .goals-back"), goalTitle = document.querySelector(".goals-detail-title"); // a goal's page: its way back and its title are not covered either (#11034)
     const inboxRow = document.querySelector(".list-bar-search-wrap.phone-searched")?.parentElement; // a phone's Inbox page has no tab strip (#13596): its title and Filters row, under the pill, is not covered either
     const bottomOf = e => (e && e.getClientRects().length ? Math.round(e.getBoundingClientRect().bottom) : 0);
-    const headBottom = Math.max(bottomOf(head), bottomOf(listTitle), bottomOf(teamHead), bottomOf(teamTabs), bottomOf(inboxTabs), bottomOf(inboxRow), bottomOf(inboxRow ? document.getElementById("group-table-title") : null), bottomOf(goalHead), bottomOf(goalTitle));
+    const headBottom = Math.max(bottomOf(head), bottomOf(listTitle), bottomOf(teamHead), bottomOf(teamTabs), bottomOf(inboxTabs), bottomOf(inboxRow), bottomOf(inboxRow ? document.getElementById("group-table-title") : null), bottomOf(goalHead), bottomOf(goalTitle), bottomOf(document.querySelector(".inbox-needs-tabs"))); // nor the Needs you tabs (Waiting on you, Waiting on an agent): the "first task saved as the goal" toast sat on them (#25094, walk M2)
     const launchNotice = document.getElementById("launch-disclosure-banner"); // the launch notice (#14825): its buttons are never under a toast either, on any page (an error toast hid "I've read this" at 390 px, 200% text)
-    let topPx = Math.max(bar ? Math.round(bar.getBoundingClientRect().bottom) : 0, banner ? Math.round(banner.getBoundingClientRect().bottom) : 0, bottomOf(launchNotice), headBottom, 0) + 8;
+    let topPx = Math.max(bottomOf(bar), bottomOf(banner), bottomOf(launchNotice), headBottom, 0) + 8;
     // A text field just under that line (the list's filter box), or a phone list's view picker (the button naming the folder: "Needs you", #10525), is not covered either (#10458): the column starts below it. Only a field the card would reach is looked at, so a form further down never moves it.
     const shown = document.getElementById("notices");
     const reach = shown && shown.getClientRects().length ? Math.max(shown.getBoundingClientRect().height, TOAST_REACH) : TOAST_REACH; // the column's own height: what it would cover from its new top
@@ -260,7 +260,7 @@ function placeNotices() {
     let aboveCard = 0;
     if (card && notices && notices.getClientRects().length) {
         const c = card.getBoundingClientRect(), n = notices.getBoundingClientRect();
-        if (c.right > n.left + 1 && c.left < n.right - 1 && c.top < window.innerHeight) aboveCard = Math.min(Math.ceil(window.innerHeight - c.top) + 8, Math.max(0, window.innerHeight - n.height - 8 - (bar ? Math.round(bar.getBoundingClientRect().bottom) : 0)));
+        if (c.right > n.left + 1 && c.left < n.right - 1 && c.top < window.innerHeight) aboveCard = Math.min(Math.ceil(window.innerHeight - c.top) + 8, Math.max(0, window.innerHeight - n.height - 8 - bottomOf(bar)));
     }
     notices?.style.setProperty("--notice-bottom", `${Math.max(20, pinned ? Math.ceil(window.innerHeight - pinned.top) + 8 : 0, aboveComposer, aboveCard)}px`);
     // With the Inbox's list on a phone (its title row or, once, its tab strip is on screen) the column sits at the bottom, above the bottom bar: a toast at the top covered the first rows and took a finger meant for one (#11768).
