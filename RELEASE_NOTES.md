@@ -1,5 +1,58 @@
 # Release Notes
 
+## v2.1.33 — Teams that start from an ask, roles, release batches that run themselves, a calmer first run
+
+Task numbers in brackets. Built on v2.1.32. A prerelease until the Operator approves it.
+
+### Changes
+
+#### What you will notice first
+
+- **New team asks for the name after the folder, and new teams default to Coral's folder** (#25089, #25175): the folder, launch details and options say what they do; a folder on another computer keeps its owner.
+- **A first start that hangs says what to check** (#25092): past 90 s the "Starting Claude…" card offers help and a Restart button.
+- **A message to an agent that is still starting is held** and typed in once its box is up, instead of a 10 s wait and an error (#25116); Launch waits for a tmux lookup that is still running instead of saying tmux is missing (#25088, #25102).
+- **Needs you** (#25093, #25087, #25094, #25174): a review row says "Last task of goal" (approving leaves the goal open); a question's answer buttons show at rest on desktop as on a phone; a finished goal says what was made and opens it; toasts no longer cover the tabs; the plan popup says "Has a plan for you to approve" and closes once its prompt is gone.
+- **Phone** (#25095, #25098): the review sheet no longer shifts with Comments, the bottom bar stays after a launch and in chat, terminal keys stay above the navigation, and the menu names each place once.
+
+#### Teams started from an ask (playbooks)
+
+- The ask's goal, rules and started note are made before the team's agents start (#25124); every rule keeps its level, and the started note names it (#25110).
+- A team an ask or playbook starts gets a team-leading Orchestrator prompt: it plans and assigns from the brief without waiting for a plan approval (#25132).
+- Playbooks can name any saved or built-in team template (#25118), set `team.models` and `team.capabilities` (a playbook in a repository may only narrow capabilities) (#25142), seed the template's roles on the board before the agents start (`team.workers`) (#25143), and map `workflow.steps` onto task rules (#25145).
+
+#### Roles
+
+- A role carries capabilities, capped at the launching agent's own (#25138); a team with roles lets its Orchestrator start only those roles, and roles default to the team's folder (#25144).
+
+#### Deploys and releases
+
+- The merge queue opens, fills and closes release batches by itself (#25153); a task can carry a planned and a shipped release (#25154).
+
+#### Other
+
+- Search builds excerpts only for the page shown and holds less text in memory (#25069).
+- Folder checks ask exactly, so a folder not there yet is an answer, not a logged 403, and a remote folder check passes the Hub (#25090).
+- Goal page: a built page can be tried there with the same Allow scripts as the review sheet (#25096).
+- A failed Dropbox share names Dropbox's reason and is undone even if the page closed (#25108).
+- The first-run password dialog says why it asks; no Forgot password before a password exists (#25086).
+- `coral-board task add`: a repeated `--blocked-by` adds up instead of keeping the last value (Windows PR #341).
+- Docs: the Heaven tutorial covers standalone and Hub-linked setups, pinned to v2.1.31 (#25158).
+
+### Test and gate fixes in this release
+
+- The release gate needs a green gofmt run on the gated commit (#25179); the release and CI Python self-tests run whenever workflows, `tests/release` or `tests/ci` change (#25156).
+- New stress tests: playbook workflows from intake to close-out (#25117), and the release flow from branch to tag (#25155).
+- Gate blockers fixed: the route allowlist for the new routes (#25219), five go-tests reds (#25218), the Board, Knowledge and Inbox phone suites follow the kept bottom bar (#25224), the first-team stuck-start suite no longer leaks a board or sessions (#25258, #25264), and the Board chat Reply-clear suite waits for the fade (#25274).
+- Settled-page reads, the sweep symlink subtest and the tmux login-shell test (#25072, Windows PR #340, #25105); waits instead of fixed sleeps in three suites (#25189); `chat_phone_back` and `needs_input_one_popup` follow the new behaviour (#25182, #25194).
+
+### Known issues
+
+- Share to Google is still experimental and off by default.
+
+<!-- For DevOps Engineer, not for the published notes:
+     Not in v2.1.33: #25097 (Settings phone section, waits on the Operator's mock v2); the release-flow stress script's temp-folder bug (#25199; not a gate job).
+     Checks on efa646e1c0 and its scratch twin f5d83f07e1: mock-agent suites 29/29, 111/111 suites, stress 3x5 every run, test:cloud exit 0; Go full routes/board/store/server/playbook green on earlier heads; playbook workflow PASS=46. -->
+
 ## v2.1.32 — Spend queues that act, resource groups in Queues, test rules at submit
 
 Task numbers in brackets. Built on v2.1.31. A prerelease until the Operator approves it.
