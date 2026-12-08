@@ -63,6 +63,9 @@ type Playbook struct {
 	Rules Rules
 	// Workflow is the workflow: list when the file has one (nil otherwise); Rules is what Coral enforces of it today.
 	Workflow *Workflow
+	// WorkflowText is the workflow: list as YAML, kept so the team's Orchestrator can edit its steps; WorkflowOpenSet is workflow_open when the file says it (nil: the default, see IsWorkflowOpen).
+	WorkflowText    string
+	WorkflowOpenSet *bool
 	// Hash is the SHA-256 of the file's bytes: each ask records it, so a later edit never changes a running ask.
 	Hash string
 	// File is the path it was read from; Dir is the repository folder it belongs to ("" for a file in Coral's own playbooks folder).
@@ -289,10 +292,12 @@ type rawPlaybook struct {
 		} `yaml:"capabilities"`
 		Extra map[string]yaml.Node `yaml:",inline"`
 	} `yaml:"team"`
-	Tasks    yaml.Node            `yaml:"tasks"`
-	Workflow yaml.Node            `yaml:"workflow"`
-	CloseOut yaml.Node            `yaml:"close_out"`
-	Extra    map[string]yaml.Node `yaml:",inline"`
+	Tasks    yaml.Node `yaml:"tasks"`
+	Workflow yaml.Node `yaml:"workflow"`
+	// WorkflowOpen: may the team's Orchestrator add and remove steps (coral-board playbook step)? Default: yes for a playbook in Coral's own folder, no for a file in a repository (#25149).
+	WorkflowOpen *bool                `yaml:"workflow_open"`
+	CloseOut     yaml.Node            `yaml:"close_out"`
+	Extra        map[string]yaml.Node `yaml:",inline"`
 }
 
 // Parse reads and checks one file's bytes. name is the file's name without its extension: the playbook's name must be the same.
@@ -399,7 +404,10 @@ func Parse(name string, data []byte) (*Playbook, error) {
 	}
 
 	if len(raw.Extra) > 0 {
-		return nil, fmt.Errorf("no field %q (a playbook has name, intake, team, tasks, workflow and close_out)", firstKey(raw.Extra))
+		return nil, fmt.Errorf("no field %q (a playbook has name, intake, team, tasks, workflow, workflow_open and close_out)", firstKey(raw.Extra))
+	}
+	if raw.WorkflowOpen != nil && raw.Workflow.IsZero() {
+		return nil, errors.New("workflow_open is for a playbook with a workflow: list")
 	}
 	if !raw.Tasks.IsZero() && !raw.Workflow.IsZero() {
 		return nil, errors.New("a playbook has tasks or workflow, not both: workflow is the same rules as a list of steps")
@@ -410,6 +418,10 @@ func Parse(name string, data []byte) (*Playbook, error) {
 			return nil, err
 		}
 		p.Workflow, p.Rules = wf, rules
+		if text, merr := yaml.Marshal(&raw.Workflow); merr == nil {
+			p.WorkflowText = string(text)
+		}
+		p.WorkflowOpenSet = raw.WorkflowOpen
 		p.Notes = append(p.Notes, notes...)
 	}
 	if !raw.Tasks.IsZero() {

@@ -41,6 +41,10 @@ type PlaybookRules struct {
 	// AskOperator: the Operator signs a task off before it completes; CloseOnDone: the goal closes when all its tasks are complete (#25148).
 	AskOperator *AskOperatorRule `json:"ask_operator,omitempty"`
 	CloseOnDone bool             `json:"close_on_done,omitempty"`
+	// Workflow is the playbook's workflow: list as YAML and WorkflowOpen whether the team's Orchestrator may add and remove its steps (coral-board playbook step, #25149). They are kept so a team's steps can be
+	// edited and read again whole; the rules above are what the steps enforce.
+	Workflow     string `json:"workflow,omitempty"`
+	WorkflowOpen bool   `json:"workflow_open,omitempty"`
 }
 
 // ByRule limits who may do one move: On is task.submit_review or task.complete; the Operator always may.

@@ -296,3 +296,110 @@ func parseApprovals(where string, n *yaml.Node) (*Approvals, error) {
 	}
 	return &Approvals{Count: raw.Count, From: raw.From}, nil
 }
+
+// IsWorkflowOpen says whether the team's Orchestrator may add and remove steps of this playbook's workflow (task #25149, design #25133 section 7): what workflow_open says, else yes for a playbook in Coral's own
+// folder and no for a file in a repository (a repository's file can lock its steps).
+func (p *Playbook) IsWorkflowOpen() bool {
+	if p.Workflow == nil {
+		return false
+	}
+	if p.WorkflowOpenSet != nil {
+		return *p.WorkflowOpenSet
+	}
+	return p.Dir == ""
+}
+
+// ParseWorkflowText reads a workflow: list kept as YAML text (Playbook.WorkflowText) and returns it with the Rules it maps onto, as the playbook gave them when it was read.
+func ParseWorkflowText(text string) (*Workflow, Rules, []string, error) {
+	var doc yaml.Node
+	if err := yaml.Unmarshal([]byte(text), &doc); err != nil {
+		return nil, Rules{}, nil, fmt.Errorf("workflow: %s", firstLine(err.Error()))
+	}
+	if doc.Kind != yaml.DocumentNode || len(doc.Content) != 1 {
+		return nil, Rules{}, nil, errors.New("workflow: is empty")
+	}
+	return parseWorkflow(doc.Content[0])
+}
+
+// EditWorkflow changes the steps of a workflow kept as YAML text and returns the new text with the Rules it maps onto. op is "add" (stepText is one step written as YAML, like
+// "{ on: task.complete, ask: operator.approve }"; at is the 1-based place it takes, 0 for the end) or "remove" (at is the 1-based step). The result is read again whole, so a step that does not parse, a
+// workflow left with no steps or more than MaxWorkflowSteps is refused and nothing changes. The workflow's own level and the file's other fields are never edited.
+func EditWorkflow(text, op, stepText string, at int) (string, Rules, []string, error) {
+	var doc yaml.Node
+	if err := yaml.Unmarshal([]byte(text), &doc); err != nil || doc.Kind != yaml.DocumentNode || len(doc.Content) != 1 || doc.Content[0].Kind != yaml.MappingNode {
+		return "", Rules{}, nil, errors.New("this team's workflow could not be read")
+	}
+	m := doc.Content[0]
+	var steps *yaml.Node
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		if m.Content[i].Value == "steps" {
+			steps = m.Content[i+1]
+		}
+	}
+	if steps == nil || steps.Kind != yaml.SequenceNode {
+		return "", Rules{}, nil, errors.New("this team's workflow has no steps list")
+	}
+	switch op {
+	case "add":
+		var sd yaml.Node
+		if err := yaml.Unmarshal([]byte(stepText), &sd); err != nil || sd.Kind != yaml.DocumentNode || len(sd.Content) != 1 || sd.Content[0].Kind != yaml.MappingNode {
+			return "", Rules{}, nil, errors.New("the step must be one YAML mapping, like '{ on: task.complete, ask: operator.approve }'")
+		}
+		if at < 0 || at > len(steps.Content)+1 {
+			return "", Rules{}, nil, fmt.Errorf("place %d is outside the %d steps (1 to %d, or leave it out to add at the end)", at, len(steps.Content), len(steps.Content)+1)
+		}
+		if at == 0 {
+			at = len(steps.Content) + 1
+		}
+		steps.Content = append(steps.Content[:at-1], append([]*yaml.Node{sd.Content[0]}, steps.Content[at-1:]...)...)
+	case "remove":
+		if at < 1 || at > len(steps.Content) {
+			return "", Rules{}, nil, fmt.Errorf("there is no step %d: the workflow has %d (coral-board playbook step list)", at, len(steps.Content))
+		}
+		steps.Content = append(steps.Content[:at-1], steps.Content[at:]...)
+	default:
+		return "", Rules{}, nil, fmt.Errorf("unknown step change %q (add or remove)", op)
+	}
+	out, err := yaml.Marshal(&doc)
+	if err != nil {
+		return "", Rules{}, nil, errors.New("the new workflow could not be written")
+	}
+	wf, rules, notes, err := ParseWorkflowText(string(out))
+	if err != nil {
+		return "", Rules{}, nil, err
+	}
+	_ = wf
+	return string(out), rules, notes, nil
+}
+
+// StepTexts lists a workflow kept as YAML text one step per line, each written the way it is added (a one-line YAML mapping), for coral-board playbook step list.
+func StepTexts(text string) ([]string, error) {
+	var doc yaml.Node
+	if err := yaml.Unmarshal([]byte(text), &doc); err != nil || doc.Kind != yaml.DocumentNode || len(doc.Content) != 1 {
+		return nil, errors.New("this team's workflow could not be read")
+	}
+	var out []string
+	for i := 0; i+1 < len(doc.Content[0].Content); i += 2 {
+		if doc.Content[0].Content[i].Value != "steps" {
+			continue
+		}
+		for _, n := range doc.Content[0].Content[i+1].Content {
+			flow(n)
+			b, err := yaml.Marshal(n)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, strings.Join(strings.Fields(string(b)), " "))
+		}
+	}
+	return out, nil
+}
+
+func flow(n *yaml.Node) {
+	if n.Kind == yaml.MappingNode || n.Kind == yaml.SequenceNode {
+		n.Style = yaml.FlowStyle
+	}
+	for _, c := range n.Content {
+		flow(c)
+	}
+}

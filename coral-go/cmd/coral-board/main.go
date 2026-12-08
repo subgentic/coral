@@ -127,6 +127,8 @@ func main() {
 		cmdTask()
 	case "goal":
 		cmdGoal()
+	case "playbook":
+		cmdPlaybook()
 	case "worker":
 		cmdWorker()
 	case "ask":
@@ -365,6 +367,7 @@ Commands:
   task list [--goal ID] [--all]  List this board's tasks: the open ones and the 20 newest done; --all every task, --goal one goal's
   task goal <task> <goal|none>   Put a task on a goal of this board, or take it off
   goal add/list/show/update/close  The goals of this board (coral-board goal --help): what the team works toward, with how its tasks stand
+  playbook step list/add/remove  The workflow steps of the playbook that started this team (coral-board playbook --help)
   task detail <id>               Read requirements, dependencies and results
   task show <id> [--json]        A task's status, result message and artifact links
   task claim [id]                Claim a named ready task or next ready work (a Reviews only agent: the oldest review in the pool that matches its areas)
