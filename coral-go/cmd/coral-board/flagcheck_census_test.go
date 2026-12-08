@@ -29,9 +29,10 @@ var optionShape = regexp.MustCompile(`^--?[a-zA-Z][a-zA-Z0-9-]*$`)
 var notChecked = map[string]map[string]string{
 	"resource": {"-local": "a suffix trimmed from a host name (strings.TrimSuffix in resource_setup.go), not an option"},
 	"unlink":   {"--no-files": "cmdLink is shared with link; unlink answers --no-files itself, with its own message ('--no-files is for link: unlink removes the link whole')"},
-	// task detail and task current print the command that completes a task with its required outputs (task #25025): --output is a word of that command, --verify and --quiet are git's (the folder's HEAD)
+	// task detail, task current and task view print the command that completes a task with its required outputs (task #25025): --output is a word of that command, --verify and --quiet are git's (the folder's HEAD)
 	"task detail":  {"--output": readyCommandWords, "--verify": readyCommandWords, "--quiet": readyCommandWords},
 	"task current": {"--output": readyCommandWords, "--verify": readyCommandWords, "--quiet": readyCommandWords},
+	"task view":    {"--output": readyCommandWords, "--verify": readyCommandWords, "--quiet": readyCommandWords},
 }
 
 const readyCommandWords = "printed in the ready-to-run task complete command (task_outputs.go completeHelp) or passed to git rev-parse; not an option of this command"
