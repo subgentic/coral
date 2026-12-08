@@ -59,7 +59,7 @@ func TestWorkflowPrimitivesNotEnforcedYetAreNotedAndEnforceNothing(t *testing.T)
   steps:
     - { on: task.create, needs: { task.body: { min_chars: 40 }, task.acceptance: present } }
     - { on: task.submit_review, level: require, needs: { task.worktree: recorded } }
-    - { on: task.complete, task.approvals: { count: 1, from: [QA Engineer] }, by: [QA Engineer] }
+    - { on: task.complete, task.approvals: { count: 1, from: [QA Engineer] }, by: [QA Engineer] } # enforced from slice 5c
     - { on: task.complete, ask: operator.approve }
     - { on: goal.all_tasks_done, do: goal.close }
 `))
@@ -70,7 +70,7 @@ func TestWorkflowPrimitivesNotEnforcedYetAreNotedAndEnforceNothing(t *testing.T)
 	assert.Contains(t, p.Rules.Needs, Need{Field: "task.worktree", Check: "recorded", On: "task.submit_review", Level: "require"})
 	assert.Equal(t, 1, p.Rules.Reviewers, "the count is enforced")
 	joined := strings.Join(p.Notes, "\n")
-	for _, want := range []string{"task.approvals from is read but not enforced yet", "by is read but not enforced yet", "ask: operator.approve is read but not enforced yet", "do: goal.close is read but not enforced yet"} {
+	for _, want := range []string{"ask: operator.approve is read but not enforced yet", "do: goal.close is read but not enforced yet"} {
 		assert.Contains(t, joined, want)
 	}
 	assert.Equal(t, "min_chars: 40", p.Workflow.Steps[0].Needs["task.body"])
@@ -138,4 +138,21 @@ func TestAWorktreeNeedOnCreateIsANoteAndALevelRidesTheNeed(t *testing.T) {
 	require.Len(t, p.Rules.Needs, 1)
 	assert.Equal(t, LevelRequire, p.Rules.NeedAt(p.Rules.Needs[0]))
 	assert.True(t, p.Rules.Active(), "a needs-only workflow has rules to apply")
+}
+
+func TestApprovalsFromAndByAreEnforcedAndOnlyAMisplacedByIsANote(t *testing.T) {
+	p, err := Parse("wf", []byte(wfHead+`workflow:
+  level: require
+  steps:
+    - { name: submit, on: task.submit_review, by: [Developer] }
+    - { name: review, on: task.complete, task.approvals: { count: 1, from: [QA Engineer] }, by: [Orchestrator, Lead Developer] }
+    - { name: odd, on: task.create, by: [Boss], needs: { task.goal: set } }
+`))
+	require.NoError(t, err)
+	assert.Equal(t, []string{"QA Engineer"}, p.Rules.ReviewersFrom)
+	assert.Equal(t, []By{{On: "task.submit_review", Who: []string{"Developer"}}, {On: "task.complete", Who: []string{"Orchestrator", "Lead Developer"}}}, p.Rules.By)
+	assert.True(t, p.Rules.Active())
+	joined := strings.Join(p.Notes, "\n")
+	assert.NotContains(t, joined, "from is read but not enforced")
+	assert.Contains(t, joined, "by on task.create is not enforced")
 }
