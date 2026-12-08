@@ -47,10 +47,10 @@ These are snapshotted on first claim and retained through reassignment.
 **Playbook workflow rules.** On a goal started by a [playbook](playbooks.md#task-rules-workflow-steps-and-tasks), `workflow.steps` (or the older `tasks.move` spelling; not both) can check shared board tasks (`applies_to: { task.scope: shared }`) at `warn` (records a rule warning), `require` (refuses the move with what is missing and the next step), or `off`:
 
 - On `task.create`: `task.goal: set` (already on via board `require_goal`), `task.body: non_empty` or `{ min_chars: N }`, and `task.acceptance: present` (an `Acceptance` heading or checklist line). At `require`, missing checks refuse creation with `needs_failed`.
-- On `task.submit_review` (and completion): `task.worktree: recorded` (recorded when started via `coral-board worker launch NAME --task N --worktree`), `task.evidence.pull_request: link`, and `task.evidence.commit: sha`.
-- On `task.complete`: `task.approvals: { count: N }` (at least `N` distinct non-author reviewers approving the current head).
+- On `task.submit_review` (and completion): `task.worktree: recorded` (recorded when started via `coral-board worker launch NAME --task N --worktree`), `task.evidence.pull_request: link`, `task.evidence.commit: sha`, and `by: [names or roles]` (at `require`, limits who may run `submit-review` or `complete` by member name or launched role; the Operator is always allowed, and `by` **never refuses a reviewer's `approve`**).
+- On `task.complete`: `task.approvals: { count: N, from: [...] }` (at least `N` distinct non-author reviewers approving the current head; optional `from` restricts who counts to named members or launched roles).
 
-Personal tasks (`coral-agent task`), tasks outside the playbook's goal, Coral-created review tasks, remote cross-team request tasks (at create), failed completions (`--outcome failed`), and `off` rules are exempt. Only the Operator can waive one rule on one task (`coral-board task waive <id> --rule <name> --reason "..."`). The additional `workflow.steps` primitives `task.approvals.from`, `by`, `ask: operator.approve`, and `on: goal.all_tasks_done` / `do: goal.close` are parsed and noted on intake, **not enforced yet**; see [Playbooks](playbooks.md#what-is-read-but-not-enforced-yet).
+Personal tasks (`coral-agent task`), tasks outside the playbook's goal, Coral-created review tasks, remote cross-team request tasks (at create), failed completions (`--outcome failed`), and `off` rules are exempt. Only the Operator can waive one rule on one task (`coral-board task waive <id> --rule <name> --reason "..."`). The remaining `workflow.steps` primitives `ask: operator.approve` and `on: goal.all_tasks_done` / `do: goal.close` are parsed and noted on intake, **not enforced yet**; see [Playbooks](playbooks.md#what-is-read-but-not-enforced-yet).
 
 Tasks may also declare optional completion gates. **These are experimental and
 disabled by default.** Unless the server operator sets
@@ -80,9 +80,28 @@ are easy to miss:
 - `task detail <id>` and `task current` read the authoritative requirements,
   dependency results, and inputs before acting; `task claim <id>` selects a
   named ready task and bare `task claim` selects ready assigned/FIFO work.
-- `--blocked-by` declares structured prerequisites and `--outputs` declares
-  named handoff evidence. A prerequisite must be resolved before claim or
+- Pass `--goal <id>` on boards that require a goal (`require_goal`), and use
+  `--follow-up <id>` for follow-up work from a task (including a completed task:
+  inherits goal, reviewers, and worker/assignee unless overridden).
+- `--blocked-by` declares structured prerequisites (task IDs or JSON
+  `'[{"task_id":1,"condition":"success","required_artifacts":["build"]}]'`),
+  `--outputs` declares named handoff evidence, and `--reviewers` / `--notify`
+  set reviewers and completion notices. On both `coral-board` and `coral-agent`
+  (`--blocked-by`, `--outputs`), repeating these flags keeps every value in order
+  with duplicates dropped, and bad/empty/control-character values are refused
+  before any request is sent. A prerequisite must be resolved before claim or
   completion can satisfy the workflow.
+- Release labels (board tasks): planners (Operator or orchestrator) set
+  `target_release` via `task add --target-release vX.Y.Z|next` or
+  `task target-release <id> vX.Y.Z|next|none`; `shipped_in` is derived from git
+  and read-only. Filter with `task list --release vX.Y.Z` or
+  `coral-board search --release vX.Y.Z`, and inspect both fields in `task show <id>`.
+- Queue state commands (board tasks): `task park <id> --reason "..."` is for
+  external waits only (Operator waits require `--ask <message-id>`);
+  `task unpark <id>` resumes; `task release <id> [--keep]` returns work to the
+  queue (unassigned, or `--keep` to leave it with its owner); `task wait-on <id>`
+  (`--member NAME` or `--condition TEXT`, `--reason "..."`, or `--clear`) marks
+  an in-team wait without parking.
 - `task reassign`, `task cancel`, and revisioned `task amend` cover planned
   ownership, unfinished work, and authoritative body/instruction corrections.
   The board CLI does not expose late dependency/owner/output PATCH fields;
@@ -467,7 +486,9 @@ Task details show instructions, dependency conditions, inputs, and results.
 All dependencies must be satisfied. For branching alternatives, create separate
 tasks with the corresponding conditions. Short forms `--blocked-by 101,102`,
 `--blocked-by "101 102"`, `--blocked-by "#101 #102"` and `--blocked-by '[101,102]'`
-mean success dependencies. `task add` checks every option before it creates
+mean success dependencies; `--blocked-by` (IDs or JSON rule objects) as well as
+`--outputs`, `--reviewers`, and `--notify` can be repeated on `task add` to merge
+values in order with duplicates dropped. `task add` checks every option before it creates
 anything: a bad value, or a word too many (an unquoted title), creates nothing. Conditions can reference another local board with
 `board_id`; they do not span remote Coral installations.
 

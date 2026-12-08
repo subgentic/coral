@@ -2,7 +2,7 @@
 
 A **playbook** is one short YAML file that says how a team handles a kind of ask: which asks it takes, which team and roles start, per-member models and capability limits, and which task rules Coral checks while the goal runs. An **ask** is posted to Coral with one plain JSON form (`POST /api/intake`); if a playbook takes it, Coral creates a board, seeds the team's roles and goal before any agent starts, launches the team in Task queue mode, briefs its Orchestrator with Coral's team-leading prompt, checks the playbook's task rules at `warn` or `require`, and runs close-out (Needs you summary, optional signed callback, and team sleep) when the goal closes.
 
-A few fields (`team.reuse`, `close_out`, `tasks.move.evidence` kinds `artifact` and `link`) and a few `workflow:` primitives (`task.approvals.from`, `by`, `ask: operator.approve`, `on: goal.all_tasks_done` with `do: goal.close`) are parsed and reported in `notes`, **not enforced yet** (see [What is read but not enforced yet](#what-is-read-but-not-enforced-yet)).
+A few fields (`team.reuse`, `close_out`, `tasks.move.evidence` kinds `artifact` and `link`) and two `workflow:` primitives (`ask: operator.approve`, `on: goal.all_tasks_done` with `do: goal.close`) are parsed and reported in `notes`, **not enforced yet** (see [What is read but not enforced yet](#what-is-read-but-not-enforced-yet)).
 
 ## The team a playbook starts
 
@@ -182,7 +182,8 @@ Every rule has a **level**: `warn` (default), `require`, or `off`.
 | `needs: { task.worktree: recorded }` | `task.submit_review` | A worktree was recorded for the task via `coral-board worker launch NAME --task N --worktree` | `submit-review` / `complete` refused: `needs_failed: task.worktree must be recorded (...)` |
 | `needs: { task.evidence.pull_request: link }` | `task.submit_review`, `task.complete` | Pull request URL recorded on the task (pull-request row, link/content in task artifacts, or PR link in completion message) | `submit-review` / `complete` refused naming missing `evidence:pull_request` |
 | `needs: { task.evidence.commit: sha }` | `task.submit_review`, `task.complete` | 7–40 hex commit SHA recorded (`--candidate-revision`, `--head`, or patch/landed-commit row revision) | `submit-review` / `complete` refused naming missing `evidence:commit` |
-| `task.approvals: { count: N }` | `task.complete` (or `task.submit_review`) | At least `N` (`1` to `5`) distinct reviewers (never the author) approved the newest approved round covering the current head | `complete` or final `approve` refused naming missing `reviewers` |
+| `task.approvals: { count: N, from: [...] }` | `task.complete` (or `task.submit_review`) | At least `N` (`1` to `5`) distinct non-author reviewers approved the newest approved round covering the current head. Optional `from` lists member names or launched role names so only matching approvers count (if another step already sets `task.approvals`, a later step's `from` is noted and ignored) | `complete` or final `approve` refused naming missing `reviewers` (with `from`: `N distinct approving reviewers from <A or B> on the head were asked for, M found`) |
+| `by: [names or roles]` | `task.submit_review`, `task.complete` | Limits who may run `submit-review` or `complete` to the named members or agents launched from a named role; the **Operator is always allowed**. Checked **only** on `submit-review` and `complete` — **never refuses a reviewer's `approve`** (so `by` on `task.complete` cannot lock a review). Enforced at `require` only (`warn` refuses nothing). `by` on any other event (such as `task.create`) is noted and not enforced | `submit-review` or `complete` refused: `by: only <A or B> may do <event>, not <actor>` |
 
 ### Older `tasks:` spelling
 
@@ -206,9 +207,9 @@ Unknown fields under `tasks:` (`create`, `close`, `review.areas`, `review.not_au
 - **`warn`:** A missed check never refuses a move. Coral records an open **rule warning** on the task (`rule_warnings` in `task detail`) and on the goal (`rule_warnings` and `rule_warning_count`). `task.create` misses are recorded when the task is created; later-move rules are checked on approval and completion. A warning closes (`met`) when a later check finds the rule satisfied.
 - **`require`:** Coral refuses the action and returns what is missing plus the one next step:
   - `task add` is refused before storing anything when `task.body` or `task.acceptance` fails on `task.create`.
-  - `submit-review` is refused when `task.worktree`, `evidence:pull_request`, or `evidence:commit` is unmet by the submission and task records. (`reviewers` cannot be met before review, so `submit-review` never blocks on it.)
-  - `complete` is refused while any non-create `require` rule is unmet.
-  - A reviewer's `approve` that would complete the task with fewer than `N` distinct approving reviewers on the head is refused; the Orchestrator adds another reviewer (`coral-board task review <id> --to NAME`) and approvals continue.
+  - `submit-review` is refused when `task.worktree`, `evidence:pull_request`, `evidence:commit`, or a `require` `by` rule on `task.submit_review` is unmet by the submission and task records. (`reviewers` cannot be met before review, so `submit-review` never blocks on it.)
+  - `complete` is refused while any non-create `require` rule (including a `require` `by` rule on `task.complete`) is unmet.
+  - A reviewer's `approve` that would complete the task with fewer than `N` distinct approving reviewers (matching `from`, when set) on the head is refused; the Orchestrator adds another reviewer (`coral-board task review <id> --to NAME`) and approvals continue. A `by` rule never refuses a reviewer's `approve`.
   - Closing the goal as **done** is refused while any task on the goal has an unwaived, unmet `require` rule (dropping a goal is never blocked).
 
 `coral-board task current` and `task detail` show `playbook_rules` (each active rule's name, level, state `met`/`missing`/`waived`, and next step).
@@ -233,7 +234,7 @@ coral-board task waive <task> \
   --reason "why"
 ```
 
-API: `POST /api/board/{team}/tasks/{id}/waive` with `{"rule": "...", "reason": "..."}`. Agent tokens, API keys, and scripts are refused (`owner_only`). The waiver is stored on the task (`rule_waivers`), on the goal (`rule_waivers`), and in the close-out summary and callback `waivers`, closes any open warning for that rule as `waived`, and posts a notice to the board. A waiver applies only to that task and that rule; waiving again is a no-op.
+API: `POST /api/board/{team}/tasks/{id}/waive` with `{"rule": "...", "reason": "..."}`. Agent tokens, API keys, and scripts are refused (`owner_only`). The waiver is stored on the task (`rule_waivers`), on the goal (`rule_waivers`), and in the close-out summary and callback `waivers`, closes any open warning for that rule as `waived`, and posts a notice to the board. A waiver applies only to that task and that rule; waiving again is a no-op. (`by` does not need a waiver because the Operator is always allowed directly.)
 
 ### Levels and a running ask
 
@@ -245,8 +246,6 @@ Coral parses and validates the syntax of these fields and primitives, records a 
 
 | Where | Field / primitive | Current behavior |
 |---|---|---|
-| `workflow.steps` | `task.approvals.from` | Parsed and noted (`task.approvals from is read but not enforced yet`); only `task.approvals.count` is enforced (any `N` distinct non-author reviewers). |
-| `workflow.steps` | `by` | Parsed and noted (`by is read but not enforced yet`); does not restrict which member or role performs the step. |
 | `workflow.steps` | `ask: operator.approve` | Parsed and noted (`ask: operator.approve is read but not enforced yet`); does not automatically post a blocking Needs-you approval item. |
 | `workflow.steps` | `on: goal.all_tasks_done` with `do: goal.close` | Parsed and noted (`do: goal.close is read but not enforced yet`); the Orchestrator closes the goal itself when tasks and rules pass. |
 | `team` | `team.reuse` | Parsed and noted (`team.reuse is read but not used yet`); every ask creates a new board. |

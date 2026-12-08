@@ -20,8 +20,9 @@ func cmdTask() {
 		fmt.Fprintln(os.Stderr, `Usage: coral-board task <subcommand> [args]
 
 Subcommands:
-  add "title" [--body "details"] [--priority P]
-  list [--json] [--all] [--goal ID]
+  add "title" [--body "details"] [--priority P] [--goal ID] [--target-release vX.Y.Z|next]
+  list [--json] [--all] [--goal ID] [--release vX.Y.Z]
+  target-release <id> <vX.Y.Z|next|none>   (Operator or orchestrator: plan a task for a release)
   claim
   submit-review <id> --reason "review pending" [--no-tests "why"] [--revision N] [--candidate-revision REVISION] [--head SHA | --branch NAME] [--message "note"] [--outcome success|failed] [--artifacts manifest.json] [--areas ui,go] [--reviewers 1|2]
   release-review <id> --reason "slot released pending review" (orchestrator only)
@@ -155,10 +156,11 @@ Subcommands:
 const taskUsageText = `Usage: coral-board task <subcommand> [args]
 
 Subcommands:
-  add "title" [--body "details"] [--priority P] [--assignee "Agent Name"] [--force] [--remind-at TIME] [--goal ID] [--follow-up ID]
+  add "title" [--body "details"] [--priority P] [--assignee "Agent Name"] [--force] [--remind-at TIME] [--goal ID] [--follow-up ID] [--target-release vX.Y.Z|next]
   add "title" --assignee "Agent Name" --later   Backlog: assigned for later. No wake, no nudge, the health check ignores it; the assignee claims it by number (task claim N), or the orchestrator promotes it (task unpark N). Unassigning (reassign with no --to) wakes nobody
   add "title" --self --goal ID     A task for yourself, any agent may: assigned to you, needs a goal; a repeat of an open title returns that task, at most 5 open
-                                   --follow-up ID: the work that came out of task ID: it takes that task's goal, reviewers and assignee unless you give your own,
+                                   --goal ID: required on boards with require-a-goal on. --target-release vX.Y.Z|next: plan for a release (Operator or orchestrator)
+                                   --follow-up ID: follow-up work from task ID (including a completed task): takes its goal, reviewers and assignee unless you give your own,
                                    and ID lists it (task show ID, task detail ID, the goal page's "N follow-ups open")
   list [--json] [--all] [--goal ID] [--release vX.Y.Z]  The open tasks and the 20 newest done ones; --all every task, --goal one goal's, --release the tasks planned for or shipped in a release; --json prints them as a JSON array
   target-release <task-id> <vX.Y.Z|next|none>  Plan a task for a release (Operator or orchestrator); next = the release whose batch is open, resolved when the task is approved; shipped-in is read from git, never typed
@@ -200,10 +202,11 @@ Subcommands:
   amend <id> --revision N --reason "..." [--body "..." --workflow-instructions "..." --completion-gates JSON (experimental, disabled by default; "[]" clears)]
 
 Workflow options for add:
-  --workflow "name" --stage "Build" --outputs "build,test_report"
-  --blocked-by 2,3   (can be repeated; or "2 3", "#2 #3", or the JSON: '[{"task_id":1,"condition":"success","required_artifacts":["build"]}]')
+  --workflow "name" --stage "Build" --outputs "build,test_report"  (can be repeated; duplicates dropped, bad values refused before sending)
+  --blocked-by 2,3   (can be repeated; duplicates dropped; or "2 3", "#2 #3", or JSON: '[{"task_id":1,"condition":"success","required_artifacts":["build"]}]')
+  --reviewers "Security Reviewer,QA Engineer"  (can be repeated; duplicates dropped, bad values refused before sending)
   --workflow-instructions "project-specific guidance" --parent <id> --retry-of <id>
-  --notify "DevOps,QA Engineer"   (they are told when it completes or is approved, with the head SHA)
+  --notify "DevOps,QA Engineer"   (can be repeated; they are told when it completes or is approved, with the head SHA)
   --completion-gates '[{"type":"report","artifact":"report"}]'  (EXPERIMENTAL, disabled by default: the server rejects new gate declarations unless it enables the feature; existing gates are inactive)
 Conditions: success (default), failure, termination. Completed results are immutable.`
 
