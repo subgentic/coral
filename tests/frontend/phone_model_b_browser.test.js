@@ -1,5 +1,5 @@
 // The phone's navigation model, slice B (#11236 approved, #11239): a drill-down is ONE bar. The team page (390 and 320 px, 100% and 200% text, light and dark): the page's top pill is not drawn; the bar is 56 px with an arrow at
-// the left (44 px, goes back to the agent list), the team's name with its calm status badge, then + Agent and ⋯; #23299 attention words occupy a second context line (the actions remain on the first); the tabs are ONE strip under it (the first ones, then More with the rest: team mock v4, task #22592), each 44 px; there is no bottom nav and nothing scrolls sideways but the strip. Drives Chrome over CDP through agent_view_harness.js against an isolated dev server.
+// the left (44 px, goes back to the agent list), the team's name with its calm status badge, then + Agent and ⋯; #23299 attention words occupy a second context line (the actions remain on the first); the tabs are ONE strip under it (the first ones, then More with the rest: team mock v4, task #22592), each 44 px; the bottom nav stays available and nothing scrolls sideways but the strip. Drives Chrome over CDP through agent_view_harness.js against an isolated dev server.
 const assert = require('node:assert/strict');
 const { coralReady } = require('./helpers/wait');
 const { connect } = require('./agent_view_harness');
@@ -28,7 +28,7 @@ const { quietLaunchNotice, restoreLaunchNotice } = require('./helpers/launch_not
             await shot(`model-b-team-${w}-${fs}-${theme}`);
             assert.equal(await ev(`document.body.dataset.phoneType`), 'drill-down', `${tag}: the team page is a drill-down screen`);
             assert.equal(await ev(`getComputedStyle(document.querySelector('header.top-bar')).display`), 'none', `${tag}: the page's top pill is not drawn on a drill-down`);
-            assert.equal(await ev(`getComputedStyle(document.getElementById('phone-nav')).display`), 'none', `${tag}: no bottom nav on a drill-down`);
+            assert.equal(await ev(`getComputedStyle(document.getElementById('phone-nav')).display`), 'flex', `${tag}: team keeps bottom navigation as well as Back`);
             const head = await ev(box(`document.getElementById('team-page-head')`)), back = await ev(box(`document.getElementById('team-page-bar-back')`)), more = await ev(box(`document.getElementById('team-page-more')`)), title = await ev(box(`document.getElementById('team-page-title')`)), status = await ev(box(`document.getElementById('team-page-status')`));
             assert.ok(head && back && more && title && back.w >= 44 && back.h >= 44 && more.w >= 44 && more.h >= 44, `${tag}: the bar has a 44 px arrow and ⋯: ` + JSON.stringify({ head, back, more }));
             assert.ok(back.r <= title.l + 1 && title.r <= more.l + 1 && back.l <= 8 && more.r >= w - 8 - 1, `${tag}: the arrow, the title and the dots are side by side across the bar: ` + JSON.stringify({ back, title, more }));

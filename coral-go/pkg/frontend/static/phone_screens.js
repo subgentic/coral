@@ -2,15 +2,16 @@
  * from the rules (tests/frontend/phone_screens_census.test.mjs checks that every view in view_switch.js is declared).
  *
  *   top-level  a ☰, the title in the bar, at most one icon or ⋯, tabs (view_list.js's strip) under it, the floating bottom nav, a + for what the page creates (Home, Inbox, Automations, Analytics, Docs)
- *   drill-down a ← (always the arrow in the bar, never a link in the content), the title with a context line, ⋯; no ☰ and no bottom nav; the primary action is a composer or one sticky-footer button
+ *   drill-down a ← (always the arrow in the bar, never a link in the content), the title with a context line, ⋯; no ☰; the primary action is a composer or one sticky-footer button
  *   form       a ←, the title with the step or the parent, a sticky footer with the one action (New agent, New goal, New task, Settings and its sections)
  *
  * `slice` is the build slice (#11239 A to D) that brings the screen to the model: a screen whose slice is not built yet keeps today's chrome (its nav and bar as before); BUILT lists the slices that are. `nav` is the bottom-nav
- * slot that is lit on a top-level screen (the nav's four: Home, Inbox, Tasks, More). */
+ * slot that is lit (Agents, Inbox, Automations, Analytics); declaring one also keeps the bar on a detail screen. */
+// A declared nav slot opts a screen into the bottom bar; chat/team keep Back too (#25095).
 export const SCREEN_TYPES = {
-    'top-level': { back: false, menu: true, bottomNav: true },
-    'drill-down': { back: true, menu: false, bottomNav: false },
-    form: { back: true, menu: false, bottomNav: false },
+    'top-level': { back: false, menu: true },
+    'drill-down': { back: true, menu: false },
+    form: { back: true, menu: false },
 };
 
 export const BUILT = new Set(['A', 'B', 'C', 'D']);
@@ -24,8 +25,8 @@ export const PHONE_SCREENS = {
     'workflows-view': { type: 'top-level', nav: 'nav-automations', fab: 'automations', slice: 'A' }, // Automations > Workflows
     'cost-dashboard-view': { type: 'top-level', nav: 'nav-analytics', slice: 'C' },       // Analytics
     'docs-view': { type: 'top-level', nav: 'menu', slice: 'C' },                 // Docs
-    'live-session-view': { type: 'drill-down', slice: 'B' },                         // the agent chat and terminal
-    'team-page-view': { type: 'drill-down', slice: 'B' },                            // a team and its tabs (a bar: ←, the team, ⋯)
+    'live-session-view': { type: 'drill-down', nav: 'nav-agents', slice: 'B' },                         // the agent chat and terminal
+    'team-page-view': { type: 'drill-down', nav: 'nav-agents', slice: 'B' },                            // a team and its tabs (a bar: ←, the team, ⋯)
     'messageboard-view': { type: 'drill-down', slice: 'B' },
     'history-session-view': { type: 'drill-down', slice: 'B' },                      // a past chat
     'skills-view': { type: 'top-level', nav: 'menu', slice: 'D' },               // Skills (the list; an open skill is a page in the same view)

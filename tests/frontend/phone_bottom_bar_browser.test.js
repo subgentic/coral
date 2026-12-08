@@ -41,11 +41,11 @@ const { coralReady } = require('./helpers/wait');
         const rowsIn = await ev(`[...document.querySelectorAll('#nav-more-menu .nav-drawer-folder .nav-drawer-label')].map(e => e.textContent)`);
         check(rowsIn.includes('Tasks') && rowsIn.includes('Chats'), 'the drawer has Tasks and Chats: ' + JSON.stringify(rowsIn));
         await ev(`document.getElementById('nav-drawer-scrim').click(); true`);
-        // dug into an agent's conversation: no bar
+        // an agent's conversation retains the bar (#25095)
         await ev(`window.selectLiveSession('bar-a', 'claude', 'bar-a-id', 'local'); true`);
         await coralReady(ev, 'agentSelected', 'bar-a-id');
         b = await ev(`getComputedStyle(document.getElementById('phone-nav')).display`);
-        check(b === 'none', 'an agent\'s conversation has no bottom bar: ' + b);
+        check(b === 'flex', 'an agent\'s conversation keeps the bottom bar: ' + b);
         // wider than a phone: none
         await Emulation.setDeviceMetricsOverride({ width: 700, height: 844, deviceScaleFactor: 1, mobile: true });
         await waitFor(`getComputedStyle(document.getElementById('phone-nav')).display === 'none'`, '700 px: no bar', 6000);
