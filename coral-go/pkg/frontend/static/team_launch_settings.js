@@ -1,4 +1,4 @@
-/* The team launch dialog's step 3: Start, Workflow, Health check and Messaging as one settings_view (#8455; the tabs were #7407). They are the board's settings, and the board does not exist until the launch answers: the working mode, its guidance and
+/* The team launch dialog's step 3: Start, Workflow, Health check, Messaging, Skills and Workers as one settings_view (#8455; the tabs were #7407). They are the board's settings, and the board does not exist until the launch answers: the working mode, its guidance and
  * the health check being on go in the launch request (it takes working_mode and health_monitor); the rest (Require a goal, the health check's numbers and rules, the two messaging switches) are held here and
  * applied with one PUT /api/board/<id>/settings, the route Team settings uses, once the launch has made the board. */
 import { importOnce } from './import_once.js';
@@ -17,10 +17,11 @@ let _view = null;
 let _listening;
 let _defaultExtra = {};
 let _templateInstructions = ''; // a template's own instructions go with the launch as before; the box to write more was removed (task #24302: they are given to the Orchestrator in chat)
+let _wk = null; // team_workers.js once the Workers tab has drawn (task #25214)
 let _defaultMode = 'none'; // the working mode a new team starts with: 'none', or the one the chosen team template names (#8919)
 
 // What a new team starts with: nothing from the last team stays.
-const startValues = () => ({ first_task: '', mode: _defaultMode, dependency_guidance: false, asks_are_tasks: true, planning_approval: NEW_TEAM_APPROVAL, require_goal: true, ...healthToValues(HEALTH_DEFAULTS), cross_team_messaging: true, cross_team_artifacts: true, ..._defaultExtra });
+const startValues = () => ({ first_task: '', mode: _defaultMode, dependency_guidance: false, asks_are_tasks: true, planning_approval: NEW_TEAM_APPROVAL, require_goal: true, ...healthToValues(HEALTH_DEFAULTS), cross_team_messaging: true, cross_team_artifacts: true, roles_only: false, ..._defaultExtra });
 
 // The health check's own rows, less who gets it: at launch that is the Orchestrator (a list of one is noise); another recipient is in Team settings.
 const healthRows = () => healthFields({
@@ -35,6 +36,7 @@ const TIPS = {
     health: 'Checks on stuck or idle agents. Uses tokens each time.',
     messaging: 'Lets this team message and share files with teams on other computers, through Coral Hub.',
     skills: 'Reusable instructions every member of the team starts with.',
+    workers: 'Agents the Orchestrator can start when a task needs one.',
 };
 
 /** Draw the step with a new team's own values (every time the team dialog opens: nothing from the last team stays). */
@@ -46,6 +48,7 @@ export function mountTeamLaunchSettings() {
     _listening = new AbortController();
     const on = { signal: _listening.signal };
     _defaultMode = 'none'; _defaultExtra = {}; _templateInstructions = '';
+    _wk?.resetTeamWorkers(); // a new team starts with none (the Operator: "for now empty")
     const park = document.getElementById('team-skills-park'), skillsRow = document.getElementById('team-skills-row'); if (park && skillsRow) park.append(skillsRow); // the row is not lost with the old pane
     host.replaceChildren();
     _view = mountSettingsView(host, {
@@ -71,6 +74,10 @@ export function mountTeamLaunchSettings() {
                 // Skills for every member (task #24302: it was step 1's last row): the row stays the page's own, so its mount and launchSkillIds('team-skills') read it where they always did
                 { key: 'skills', type: 'custom', wide: true, label: ' ', render: slot => { const row = document.getElementById('team-skills-row'); const none = document.createElement('p'); none.className = 'team-skills-none sv-help'; none.textContent = 'No approved skills to choose from.'; slot.append(...(row ? [row] : []), none); } },
             ] },
+            { id: 'workers', label: 'Workers', icon: 'group', fields: [ // task #25214 (mock v2): the team's roles, empty at first; the switch is off unless the Operator turns it on
+                { key: 'workers', type: 'custom', wide: true, label: ' ', help: 'Agents the Orchestrator can start when a task needs one. Nothing starts at launch.', render: slot => { slot.classList.add('tlw-slot'); importOnce('./team_workers.js').then(m => { _wk = m; m.renderWorkersPane(slot); }).catch(() => {}); } },
+                { key: 'roles_only', type: 'toggle', label: 'The Orchestrator starts only these workers', help: 'The same switch as in Team settings; you can still start any agent yourself.' },
+            ] },
         ],
     });
     _view.ready.then(() => { // a tip on each tab: its tooltip, and a hidden description a screen reader says after the name
@@ -81,6 +88,8 @@ export function mountTeamLaunchSettings() {
             tab.setAttribute('aria-describedby', tip.id);
         }
     });
+    const badge = () => { const tab = host.querySelector('.settings-tab[data-section="workers"]'); if (!tab) return; let c = tab.querySelector('.tlw-count'); const n = teamWorkerCount(); const opt0 = host.querySelector('.settings-group-pick select option[value="workers"]'); if (!n) { c?.remove(); if (opt0) opt0.textContent = 'Workers'; return; } if (!c) { c = document.createElement('span'); c.className = 'tlw-count'; tab.append(c); } c.textContent = String(n); const opt = host.querySelector('.settings-group-pick select option[value="workers"]'); if (opt) opt.textContent = n ? `Workers (${n})` : 'Workers'; }; // the tab says how many (mock v2), and so does a phone's section picker
+    _view.ready.then(badge); document.addEventListener('team-workers-changed', badge, on);
     // the Advanced divider (task #24302): Start is alone above it; Workflow, Health check, Messaging and Skills sit under it
     _view.ready.then(() => { const tabs = host.querySelector('.settings-tabs'), first = tabs?.querySelector('.settings-tab[data-section="workflow"]'); if (!tabs || !first || tabs.querySelector('.team-advanced-divider')) return; const d = document.createElement('div'); d.className = 'team-advanced-divider'; d.setAttribute('role', 'presentation'); d.textContent = 'Advanced'; tabs.insertBefore(d, first); });
     wireApproval(_view, host, { flagKeys: ['require_goal'], follow: false, autoClearsRequireGoal: true }); // a choice sets Require a goal as it needs; the two approval switches are Team settings'
@@ -95,11 +104,12 @@ export function mountTeamLaunchSettings() {
  * settings) is the PUT after it. `problem` is { text } for a field out of its range, with its tab open and the field focused.
  */
 export function readTeamLaunchSettings() {
-    const out = { working_mode: null, health_monitor: undefined, board: null, problem: null, save_goal: true }; // a first task is always the team's goal (task #24302)
+    const out = { working_mode: null, health_monitor: undefined, board: null, problem: null, save_goal: true, workers: _wk ? _wk.teamWorkers() : [], roles_only: false }; // a first task is always the team's goal (task #24302)
     if (!_view) return out;
     const check = _view.validate({ focus: true });
     if (!check.ok) { out.problem = { text: document.querySelector('#team-start-host .sv-error:not([hidden])')?.textContent?.trim() || 'Check the settings of this step.' }; return out; }
     const v = _view.values();
+    out.roles_only = !!v.roles_only && out.workers.length > 0; // the switch holds the team to its workers: with none it means nothing
     const wm = { mode: v.mode || 'none', dependency_guidance: !!v.dependency_guidance, asks_are_tasks: !!v.asks_are_tasks, custom_instructions: _templateInstructions };
     if (wm.mode !== 'none' || wm.dependency_guidance || wm.asks_are_tasks || wm.custom_instructions) out.working_mode = wm; // a new team has Turn requests for work into tasks on: it is sent unless the person turned it off
     const board = {};
@@ -136,3 +146,6 @@ export async function applyTeamBoardSettings(teamKey, board) {
         return 'The team started, but its settings were not saved. Set them in Team settings.';
     }
 }
+
+/** How many workers the Workers tab holds (the footer line says them, task #25214). */
+export function teamWorkerCount() { return _wk ? _wk.teamWorkers().length : 0; }

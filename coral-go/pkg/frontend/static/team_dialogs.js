@@ -27,7 +27,7 @@ const { modelName, levelName } = await importOnce('./model_labels.js');
 const { launchedMode } = await importOnce('./preset_enforcement.js');
 const { chosenTemplateLabel, BUILTIN_TEAM_TEMPLATES, DEFAULT_TEAM_MEMBERS, DEFAULT_TEAM_KEY, GENERATED_TEAM_KEY, _renderTeamTemplateSelector, _syncTemplateMenu, markTeamTemplate, resetTeamTemplatePicker } = await importOnce('./team_templates_ui.js');
 const { showTeamStep, currentTeamStep, TEAM_STEPS } = await importOnce('./team_steps.js');
-const { mountTeamLaunchSettings, readTeamLaunchSettings, applyTeamBoardSettings, setTeamLaunchMode } = await importOnce('./team_launch_settings.js');
+const { mountTeamLaunchSettings, readTeamLaunchSettings, applyTeamBoardSettings, setTeamLaunchMode, teamWorkerCount } = await importOnce('./team_launch_settings.js');
 const { offerCreateFolder, syncSuggestionLine, usesSuggestion, tildeFolder } = await importOnce('./folder_suggestion.js');
 onBuilt('launch-modal', modal => { const slot = modal.querySelector('#team-where-slot'); if (slot && !slot.firstChild) renderWhere(slot); wireWhere(modal); }); // step 1's folder choice: two choices, not a path field (team_folder_choice.js)
 
@@ -197,11 +197,13 @@ function _syncTeamGate() {
     if (step === 'members') { // step 2 (mock v5, task #23237): the team and its count, then the starting team that filled it; the folder is in the step line, not repeated here
         b.append(` \u00b7 ${n} ${n === 1 ? 'member' : 'members'}`); const sm = document.createElement('small'); sm.className = 'team-recap-start'; sm.textContent = chosenTemplateLabel(); line.append(b, sm); put(false); return;
     }
-    line.append(b, `: ${n} ${n === 1 ? 'member' : 'members'}`);
+    const nw = teamWorkerCount(); // the Workers tab's (task #25214): said only when there are some
+    line.append(b, `: ${n} ${n === 1 ? 'member' : 'members'}${nw ? `, ${nw} ${nw === 1 ? 'worker' : 'workers'}` : ''}`);
     if (dir) { line.append(', '); const d = document.createElement('b'); d.textContent = tildeFolder(document.getElementById('launch-team-dir')?.dataset.coralRoot, dir); d.title = dir; line.append(d); }
     put(false);
 }
 document.addEventListener('team-step-shown', _syncTeamGate);
+document.addEventListener('team-workers-changed', _syncTeamGate);
 document.addEventListener('acf-synced', e => { const row = e.target.closest?.('#team-agents-list .team-agent-row'); if (row) _updateTeamAgentSummary(row); });
 document.addEventListener('cli-blocks-launch', e => { if (e.target.closest?.('#launch-step-team')) _syncTeamGate(); });
 document.addEventListener('team-first-task-changed', _syncTeamGate); // a CLI check that answers while step 3 shows
@@ -288,6 +290,7 @@ window.showTeamAgentModal = showTeamAgentModal;
 
 /** Back to the team form from a member: its step, the Launch dialog's team panels (the member's changes, if any, are saved by the caller first). */
 function _leaveMember() {
+    launch.member?.worker?.undress(); // a New team worker's words go with it (task #25214)
     const back = launch.member?.returnTo || 'members';
     launch.member = null;
     launch.mode = 'team';
@@ -326,6 +329,7 @@ function setRowSkills(row, ids) { if (!row) return; if (ids.length) row.dataset.
 function saveTeamAgentFromModal() {
     const m = launch.member;
     if (!m) return;
+    if (m.worker) { m.worker.save(); return; } // Save worker: into the Workers tab's list (task #25214)
     const config = getAgentConfig('launch-agent-acf');
     config.name = (document.getElementById('launch-agent-name-input')?.value || '').trim() || config.name; // the role is the persona step's name field
     if (!config.name) {
@@ -1169,6 +1173,8 @@ async function launchTeam() {
         if (!isHub() && trustTicked()) payload.trust_folder = true; // the person ticked: trust this existing folder for the agents (#11889)
         if (settings.working_mode) payload.working_mode = settings.working_mode; // the working mode, its guidance and the Additional instructions (#7407)
         if (settings.health_monitor === false) payload.health_monitor = false; // unticked on a new team (#14091); on is the default and is not sent
+        if (settings.workers.length) payload.workers = settings.workers.map(w => ({ ...w, working_dir: workingDir })); // the Workers tab (task #25214): saved on the team before it starts; they work in the team's folder
+        if (settings.roles_only) payload.roles_only = true; // off unless the Operator turned it on (their note on the mock)
         if (useWorktree) {
             payload.worktree = true;
             if (baseBranch) payload.base_branch = baseBranch;

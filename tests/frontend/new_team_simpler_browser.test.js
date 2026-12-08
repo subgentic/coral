@@ -133,7 +133,7 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
                 tabs: [...document.querySelectorAll('#team-start-host .settings-tab, #team-start-host .team-advanced-divider')].map(e => e.classList.contains('team-advanced-divider') ? '--' + e.textContent : e.getAttribute('aria-label')) }))()`);
             assert.equal(s3.go, false, at + 'Launch team is on with an empty box'); assert.equal(s3.goal, '');
             assert.ok(!s3.teach && !s3.save && !s3.extra, at + 'no Teach link, goal switch or Additional instructions: ' + JSON.stringify(s3));
-            assert.deepEqual(s3.tabs, ['First task', '--Advanced', 'How agents work', 'Check on agents', 'Share with other teams', 'Reusable instructions'], at + 'Start, then the Advanced divider with the rest under it');
+            assert.deepEqual(s3.tabs, ['First task', '--Advanced', 'How agents work', 'Check on agents', 'Share with other teams', 'Reusable instructions', 'Workers'], at + 'Start, then the Advanced divider with the rest under it');
             await settle(600); await shot(`step3-${width}`);
             await ev(`document.getElementById('launch-team-go').click(); true`);
             await waitFor(`window.__launches.length === 1`, at + 'the launch request', 8000);

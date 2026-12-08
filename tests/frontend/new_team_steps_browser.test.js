@@ -149,7 +149,7 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
             await t.click('button', /^Undo/i); await settle(250);
             assert.deepEqual(await ev(`window.__nt.roles(window.__nt.dlg(${N.team}))`), before, 'Undo restores the member in its place');
         });
-        await S.run('step 3 is "Step 3 of 3: Launch options": a vertical tablist Start, Workflow, Health check, Messaging, Skills (Start open), recap above Back, Cancel and Launch team, no Next', async () => {
+        await S.run('step 3 is "Step 3 of 3: Launch options": a vertical tablist Start, Workflow, Health check, Messaging, Skills, Workers (Start open), recap above Back, Cancel and Launch team, no Next', async () => {
             await t.click('button', N.next); await t.step(3); await fillFirstTask(ev);
             assert.match(await stepLine(ev), /^Step 3 of 3: Start and team settings/);
             const tabs = await ev(`(() => { const tl = window.__nt.tablist(window.__nt.dlg(${N.team})); return tl ? { o: tl.getAttribute('aria-orientation'), t: [...tl.querySelectorAll('[role=tab]')].filter(window.__na.vis).map(x => ({ n: window.__na.name(x), s: x.getAttribute('aria-selected') })) } : null; })()`);
