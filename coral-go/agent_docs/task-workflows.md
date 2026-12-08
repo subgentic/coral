@@ -44,6 +44,14 @@ Teams can add [working-mode instructions](teams.md#team-working-modes) for share
 checkouts or worktrees, optional dependency guidance, and custom conventions.
 These are snapshotted on first claim and retained through reassignment.
 
+**Playbook workflow rules.** On a goal started by a [playbook](playbooks.md#task-rules-workflow-steps-and-tasks), `workflow.steps` (or the older `tasks.move` spelling; not both) can check shared board tasks (`applies_to: { task.scope: shared }`) at `warn` (records a rule warning), `require` (refuses the move with what is missing and the next step), or `off`:
+
+- On `task.create`: `task.goal: set` (already on via board `require_goal`), `task.body: non_empty` or `{ min_chars: N }`, and `task.acceptance: present` (an `Acceptance` heading or checklist line). At `require`, missing checks refuse creation with `needs_failed`.
+- On `task.submit_review` (and completion): `task.worktree: recorded` (recorded when started via `coral-board worker launch NAME --task N --worktree`), `task.evidence.pull_request: link`, and `task.evidence.commit: sha`.
+- On `task.complete`: `task.approvals: { count: N }` (at least `N` distinct non-author reviewers approving the current head).
+
+Personal tasks (`coral-agent task`), tasks outside the playbook's goal, Coral-created review tasks, remote cross-team request tasks (at create), failed completions (`--outcome failed`), and `off` rules are exempt. Only the Operator can waive one rule on one task (`coral-board task waive <id> --rule <name> --reason "..."`). The additional `workflow.steps` primitives `task.approvals.from`, `by`, `ask: operator.approve`, and `on: goal.all_tasks_done` / `do: goal.close` are parsed and noted on intake, **not enforced yet**; see [Playbooks](playbooks.md#what-is-read-but-not-enforced-yet).
+
 Tasks may also declare optional completion gates. **These are experimental and
 disabled by default.** Unless the server operator sets
 `CORAL_ENABLE_COMPLETION_CHECKS`, new gate declarations are rejected, no check

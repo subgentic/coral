@@ -1,48 +1,137 @@
-# Playbooks and intake (draft)
+# Playbooks and intake
 
-A **playbook** is one short file that says how a team handles a kind of ask: which asks it takes, which team starts, and, in later versions, how that team's tasks are ruled and what happens at the close-out. An **ask** is posted to Coral with one plain form; if a playbook takes it, Coral starts the team, opens a goal for the ask and briefs the Orchestrator. This is the first slice (goal #382): the intake and the team start. The task rules `reviewers` and `evidence` apply at `warn` (a miss is recorded) or `require` (the move is refused until it is met), and the Operator can waive one rule on one task; the close-out of an ask (summary, callback, sleep) applies when its goal closes (third slice); `close_out` in the file is still read and not used.
+A **playbook** is one short YAML file that says how a team handles a kind of ask: which asks it takes, which team and roles start, per-member models and capability limits, and which task rules Coral checks while the goal runs. An **ask** is posted to Coral with one plain JSON form (`POST /api/intake`); if a playbook takes it, Coral creates a board, seeds the team's roles and goal before any agent starts, launches the team in Task queue mode, briefs its Orchestrator with Coral's team-leading prompt, checks the playbook's task rules at `warn` or `require`, and runs close-out (Needs you summary, optional signed callback, and team sleep) when the goal closes.
+
+A few fields (`team.reuse`, `close_out`, `tasks.move.evidence` kinds `artifact` and `link`) and a few `workflow:` primitives (`task.approvals.from`, `by`, `ask: operator.approve`, `on: goal.all_tasks_done` with `do: goal.close`) are parsed and reported in `notes`, **not enforced yet** (see [What is read but not enforced yet](#what-is-read-but-not-enforced-yet)).
 
 ## The team a playbook starts
 
 `team.template` names the team: any built-in template (`coding-team`, `consumer-research`, `dungeon-master`, `overnight-run`, `builder-and-reviewer`, `bug-sweep`, `docs-and-tests-catch-up`, `research-and-write-up`: the New team dialog's own list) or a template you saved on this computer. Write the template's name or its slug (`Bug sweep` and `bug-sweep` are the same). A saved template wins over a built-in one of the same name, as it does in the dialog's picker. A name Coral does not have makes the file invalid, and the problem lists the names it does have.
 
-- The member named `Orchestrator` (else the first member) gets the ask's brief and is led by the team-leading prompt below; the other members are as the template has them.
-- A built-in member has the dashboard's shipped capabilities (`file_read`, `file_write`, `shell`, `web_access`, `agent_spawn`), and the Coding Team's developer roles (Lead Developer, DevOps Engineer, Frontend Dev, Backend Dev) also have `git_write`, so they can commit and push; a saved member has the capabilities it was saved with.
-- A saved member's **flags and hooks are not carried**: a playbook cannot choose a command line or a hook, so a permission-skipping flag saved for the dialog is not applied to a team an ask started.
-- The team always works in the task queue, because the task rules need tasks.
-- **The Orchestrator leads the team on its own.** A team a playbook starts is marked as led by its Orchestrator, and that Orchestrator gets Coral's team-leading prompt instead of the one written for working with you. It starts from the brief and the team's goal, breaks the work down and assigns it without waiting for you to approve a plan, comes to you (in Needs you) only when it is blocked or when the playbook's rules ask for your sign-off, and closes the goal itself when every task is done and the task rules have passed, so the close-out, the callback and the sleep run. A team you start by hand keeps the usual prompt (it talks the plan over with you first). A default Orchestrator prompt you set in Settings wins over both, for either kind of team; each member's own prompt in a template is kept either way. The mark is stored with the team, so a restart or a wake of its Orchestrator builds the same prompt.
+- **Orchestrator and members.** The member named `Orchestrator` (else the first member) gets the ask's brief and runs under the team-leading prompt below; the other members keep their template definitions.
+- **Built-in and saved member capabilities.** Built-in templates carry explicit `capabilities` on members (replacing `also_allow`). Any built-in member that names none gets Coral's shipped set (`file_read`, `file_write`, `shell`, `web_access`, `agent_spawn`); the Coding Team's four developer roles (`Lead Developer`, `DevOps Engineer`, `Frontend Dev`, `Backend Dev`) also include `git_write`, so they can commit and push. A saved template member keeps the capabilities it was saved with.
+- **No flags or hooks carried.** A saved member's **flags and hooks are not carried**: a playbook cannot choose a command line or a hook, so a permission-skipping flag saved for the dialog is not applied to a team an ask started.
+- **Task queue mode.** The team always works in the Task queue working mode (`task_queue`), because task rules need tasks.
+- **The Orchestrator leads the team on its own (`team_led`).** A team an ask/playbook starts is marked `team_led` internally by Coral's intake handler when the request creates the board (a `launch-team` JSON body cannot set it, and an existing board is never modified). That Orchestrator gets Coral's team-leading prompt (`DefaultLeaderSystemPrompt` and `DefaultLeaderActionPrompt`) instead of the interactive prompt written for working with the Operator:
+  - It starts from the brief and the team's goal (`coral-board goal list`), breaks the work down, and posts assignments without waiting for the Operator to approve a plan. (The hand-start sentence *"Discuss your plan with the operator before posting assignments."* is removed from the template prompt.)
+  - It goes to the Operator (`coral-board post --ask "@Operator <question>"`) only when blocked or when the playbook's rules ask for sign-off.
+  - When every task of the goal is done and the task rules pass, it closes the ask's goal itself (`coral-board goal close <id> --reason "Done: ..."`), which triggers close-out, the callback, and sleep.
+  - A team started by hand keeps the interactive prompt unchanged. A global `default_prompt_orchestrator` override in Settings still wins over both defaults; a template's or saved team's own member prompts are preserved either way. Because `team_led` is stored with the board, restarting or waking the Orchestrator builds the same prompt.
+
+## Models, capabilities, roles, and `roles_only`
+
+### Per-member models and capabilities (`team.models`, `team.capabilities`)
+
+- **`team.models`** maps member names (up to 40, case-insensitive) to model values, e.g. `team.models: { Lead Developer: sonnet, QA Engineer: haiku }`. Each model is checked with `ValidModelValue` (a bad model value makes the file invalid). A name that matches no member of the template is a **note** and ignored, never an error.
+- **`team.capabilities`** sets `allow` and/or `deny` lists (up to 40 rules each, 200 characters per rule) per member name:
+  - The seven capability names are `file_read`, `file_write`, `shell` (or `shell:<pattern>`, e.g. `shell:go test *`), `web_access`, `git_write`, `agent_spawn`, and `notebook`.
+  - When `allow` is given, it replaces the template member's allow list. `deny` is appended to the template member's deny list (and also applies when a saved-template member had no stored capabilities). A bare `shell` covers `shell:<pattern>`.
+  - A name that matches no member of the template is a **note** and ignored.
+- **Repository playbooks may only narrow.** A playbook in `<repository>/.coral/playbooks/` may only remove capabilities (`deny`, or a subset of what the template gives that member). Asking for a capability the template does not grant makes the file invalid at load, naming the member and capability, and Coral re-checks narrowing at team start (`422 playbook_widens`) in case a saved template was edited after load. A playbook in Coral's own playbooks folder (`<Coral data folder>/playbooks/`, the Operator's) may add capabilities.
+
+### Team roles (`team.workers`) and seeding
+
+A team can carry **approved workers (roles)** that its Orchestrator launches per task with `coral-board worker launch "NAME" --task N` (and `--worktree` for an isolated `task-N` worktree).
+
+- **Role capabilities (`Worker.Capabilities`).** Each worker row may store `capabilities: { allow, deny }` (up to 40 rules per list; blank entries are dropped; an empty set behaves as the launch default, and older stored rows read as none). When the Orchestrator runs `coral-board worker launch`, Coral passes the role's capabilities to the launch route, which still caps them by the launching agent's own capabilities so an agent can never launch a role above itself.
+- **Template roles and `team.workers`.** A template (saved or built-in) can include `workers`. If the playbook omits `team.workers`, the team starts with the template's roles. If the playbook sets `team.workers` (a list of up to 12 roles with unique names of 1–40 characters), it **replaces** the template's list. Each entry is either:
+  - A **role name** (string): picks that role from the template. If the template has no role with that name, Coral records a **note** and leaves it out.
+  - An **inline role definition** (map) with `name` (required), `role` (<=80 chars), `purpose` (<=80 chars), `agent_type` (defaults to `team.agent_type`, else `claude`), `model`, `instructions` (<=8000 chars), `allow`, and `deny`. A playbook role cannot set `working_dir`, `permission_mode`, `skills`, or `tools` (it cannot choose where a role runs or skip permission prompts).
+  - **Narrow-only in repositories.** An inline role in `<repository>/.coral/playbooks/` may not `allow` any capability that no member of the template is given. A playbook in Coral's own playbooks folder may.
+- **Seeded before agents start.** Coral writes the team's roles to `team_workers` in the `before-agents` hook (after the board is created, before the first member launches), so the Orchestrator's very first prompt already lists them and `coral-board worker list` shows them immediately. Any role without a folder of its own defaults to the team's folder. An invalid role entry (for example from a hand-edited saved template) is skipped and logged without aborting the launch.
+
+### `roles_only`
+
+When a playbook start seeds at least one role, Coral automatically sets the board setting `roles_only` to `true` (stored in `GET`/`PUT /api/board/{project}/settings`).
+
+- **Operator-only setting.** Only the Operator on this computer can change `roles_only` (in **Team settings** or the local settings API). Agents cannot change it, and it is read-only through Coral Hub.
+- **What it enforces.** While `roles_only` is on, an **agent caller** (such as the Orchestrator) can start agents on that team only through `coral-board worker launch "NAME" --task N` (allowed via an internal server context key that external requests cannot supply). Both `POST /api/sessions/launch` and `POST /api/sessions/launch-team` refuse ad-hoc agent launches with `403 team_roles_only`, listing the team's role names and the `coral-board worker launch` command. If the setting cannot be read, the launch is refused (fail-closed).
+- **Who is not held.** Launches by the Operator, the dashboard, or an API key are never held by `roles_only`. Waking, restarting, or sleeping existing members is unaffected.
+
+### Dashboard support
+
+- **Team page (`Agents > Workers`).** The worker dialog's **Tool permissions** load and save the worker's `capabilities` (omitting them when they match the shipped defaults). Narrowed workers display `Can use <labels>; never <labels>` (or `No tools`) on their row, and editing a worker preserves its role.
+- **Team settings.** Includes the toggle **The Orchestrator starts only this team's workers** (`roles_only`), Operator-only on this computer.
+- **Save as template.** Saving a team as a template preserves the team's approved workers in the saved template.
 
 ## Where a playbook lives
 
 - `<repository>/.coral/playbooks/<name>.yaml`, in the folder of any team on this computer (a team that works in a worktree is the same repository as its source, so it is not read twice); or
-- `<Coral data folder>/playbooks/<name>.yaml`, for a playbook that belongs to this Coral and not to one repository. It must say `team.dir`.
+- `<Coral data folder>/playbooks/<name>.yaml`, for a playbook that belongs to this Coral and not to one repository. It must set `team.dir`.
 
-The file's `name` must be its file name. A file is at most 64 KB and a folder is read to 50 playbooks. Links are not followed. Each request reads the files again, so an edit applies to the next ask; each ask records the file's hash.
+The file's `name` must match its file name (1–40 chars: `a-z`, `0-9`, `-`, `_`, starting with a letter or digit). A file is at most 64 KB and a folder is read up to 50 playbooks. Symlinks are not followed. Each intake request re-reads the files so edits apply to the next ask; each ask records the file's SHA-256 hash.
+
+- **`intake.source`** (optional) is the word the ask's `source` must equal, case ignored.
+- **`intake.match`** has `severity`, `label` (or `labels`), and `source`. Each takes one value or a list; a list is met by any one value; every named field must match. **`intake.any: true`** takes every ask (and cannot also name a `source` or `match`). A playbook needs a `source`, a `match`, or `any: true`.
+- The first matching playbook wins (Coral's own folder first, then each repository in path order, then file name order). No match returns `422 no_playbook` and starts nothing.
+- **`team.brief`** (up to 2000 chars) may use `{{id}}`, `{{title}}`, `{{text}}`, `{{source}}`, `{{severity}}`, and `{{link}}`. Each is replaced by the ask's value as a quoted one-line string (at most 300 characters), never bare text. Any other `{{word}}` makes the file invalid.
+- **`team.dir`** must be an absolute path. A repository playbook may set `team.dir` only to a folder inside that repository (`422 playbook_dir_outside_repo` otherwise); only a file in Coral's own playbooks folder may name any folder.
+- A file that is not valid reports why in `playbook_problems` and starts nothing; other valid files still load. Folder paths (`playbook_path`, file paths in `playbook_problems`, and the folder in a missing-folder reply) are returned only to the local dashboard and API-key callers.
+
+## Complete example playbook
+
+This example uses `team.models`, `team.capabilities`, `team.workers`, and `workflow.steps` with rules that Coral enforces today (no unimplemented primitives, so it loads with zero notes against the built-in `coding-team` template):
 
 ```yaml
 # .coral/playbooks/feature.yaml
 name: feature
-intake: { source: linear, match: { label: agent-ready } }
+intake:
+  source: linear
+  match:
+    label: agent-ready
 team:
-  template: coding-team          # a built-in template or one you saved: see "The team a playbook starts"
-  brief: "Build {{title}}. Acceptance: {{text}}"
-  # dir: /absolute/folder        # default: the repository that holds the file (required for a file in the data folder)
-  # agent_type: claude           # default: Coral's usual
-tasks:
-  move:
-    review:   { reviewers: 2 }          # applied, at warn
-    evidence: [pull_request, commit]   # applied, at warn
-close_out:  { ... }              # read, not applied yet
+  template: coding-team
+  brief: "Handle {{id}}: {{title}} ({{link}}). Context: {{text}}"
+  # dir: /absolute/folder         # default: the repository holding this file (required in Coral's data folder)
+  # agent_type: claude            # default: Coral's usual
+  models:
+    Orchestrator: opus
+    Lead Developer: sonnet
+    QA Engineer: haiku
+  capabilities:
+    QA Engineer:
+      allow: [file_read, "shell:go test *"]
+      deny: [file_write, git_write]
+  workers:
+    - name: Implementer
+      role: Developer
+      purpose: "Builds one scoped task in its own worktree"
+      agent_type: claude
+      model: sonnet
+      instructions: "Implement the assigned task in your worktree, run its tests, and submit for review."
+      allow: [file_read, file_write, shell, git_write]
+      deny: [agent_spawn]
+    - name: Reviewer
+      role: QA Engineer
+      purpose: "Reviews submitted changes without editing files"
+      agent_type: claude
+      model: haiku
+      instructions: "Verify the change against the task acceptance criteria and approve or reject with evidence."
+      allow: [file_read, "shell:go test *"]
+      deny: [file_write, git_write]
+workflow:
+  level: warn
+  steps:
+    - name: plan
+      on: task.create
+      applies_to: { task.scope: shared }
+      level: require
+      needs:
+        task.goal: set
+        task.body: { min_chars: 20 }
+        task.acceptance: present
+    - name: change
+      on: task.submit_review
+      level: require
+      needs:
+        task.worktree: recorded
+        task.evidence.pull_request: link
+        task.evidence.commit: sha
+    - name: review
+      on: task.complete
+      level: require
+      task.approvals: { count: 1 }
 ```
-
-- **intake.source** (optional) is the word the ask's `source` must equal, case ignored.
-- **intake.match** has `severity`, `label` (or `labels`) and `source`. Each takes one value or a list; a list is met by any one value; every field named must be met. **intake.any: true** takes every ask (it cannot also name a source or a match). A playbook needs a source, a match or `any: true`.
-- The first playbook that takes the ask wins (Coral's own folder first, then each repository in path order, then file name order). No match starts nothing.
-- **team.brief** may use `{{id}}`, `{{title}}`, `{{text}}`, `{{source}}`, `{{severity}}` and `{{link}}`. Each is replaced by the ask's value as a quoted string on one line (at most 300 characters), never as bare text. Any other `{{word}}` makes the file invalid.
-- `team.models` is a model per member, `team.models: { Fixer: claude-sonnet-4-5 }`; a member the template does not have is a note, never an error. `team.capabilities` narrows what a member may do: `team.capabilities: { Fixer: { deny: [shell] } }`, or a smaller `allow` list. The names are `file_read`, `file_write`, `shell` (`shell:go test *` for one command), `web_access`, `git_write`, `agent_spawn` and `notebook`. A playbook in a repository may only remove capabilities: one that adds a capability the template does not give is not loaded, and says which member and capability. A playbook in Coral's own playbooks folder (the Operator's) may add.
-- `team.workers` is the team's roles: the workers its Orchestrator may start for a task (`coral-board worker launch`). A template can carry roles (a saved template's `workers`); a playbook without `team.workers` starts the team with the template's. With it, the list replaces the template's: an entry is a role's name (the template's role of that name; one the template has no role of is a note and left out) or a role defined in the file (`name`, `role`, `purpose`, `agent_type`, `model`, `instructions`, `allow`, `deny`; no folder, permission mode or skills: a playbook cannot choose where a role runs or what it skips asking about). A role defined in a repository's playbook may not allow more than the template's members are given. The roles are on the team's board before its first agent starts, so the Orchestrator's first prompt lists them; a role that is not valid is left out and logged. A team that has roles starts with `roles_only` on (a board setting the Operator can change): its Orchestrator starts only those roles, with `coral-board worker launch`, and an ad-hoc `coral-agent launch` is refused with `team_roles_only`. The Operator's and the dashboard's launches are never held. A role with no folder of its own works in the team's.
-- `team.reuse`, `tasks` and `close_out` are accepted and ignored, and the answer to an ask lists them under `notes`.
-- A file that is not valid says why (`playbook_problems` in the answer) and starts nothing; the other files still load.
 
 ## Posting an ask
 
@@ -54,90 +143,133 @@ curl -X POST http://localhost:8420/api/intake \
 
 | Field | Rule |
 |---|---|
-| `source` | required: a short word (letters, digits, `- _ .`), at most 40; lower-cased |
+| `source` | required: a short word (letters, digits, `- _ .`), at most 40 chars; lower-cased |
 | `title` | required: one line, at most 200 characters |
 | `text` (or `body`) | the ask's text, at most 16000 characters |
-| `id` | the source's own id, at most 100. The same `source` and `id` posted again returns the first answer (`duplicate: true`) and starts nothing |
+| `id` | the source's own id, at most 100 chars. Posting the same `source` and `id` again returns the first answer (`duplicate: true`) and starts nothing |
 | `labels` / `label`, `severity` | what a playbook matches on; at most 20 labels of 60 characters |
-| `link` | an http or https address |
-| `callback_url` | an http or https address with no user name or password. Stored; **not called yet** (the report-back, slice 1c, uses it) |
+| `link` | an `http` or `https` address |
+| `callback_url` | an `https` address with no user name or password (or loopback `http` only when `CORAL_INTAKE_CALLBACK_LOOPBACK=1`). Called when the goal closes (see [Close-out](#close-out-summary-callback-sleep)) |
 
-Any other field is refused. The answer to a start (201) has `intake_id`, `team` (and `board_id`), `goal_id`, `playbook`, `playbook_hash`, and `notes` or `playbook_problems` when there are any. A refused ask says which field (`invalid_ask`, with `field`), a body over 64 KB is 413, no playbook is 422 `no_playbook`, and too many asks is 429 with `Retry-After`.
+Any other field is refused. The 201 reply has `intake_id`, `team` (and `board_id`, `board_label`), `goal_id`, `playbook`, `playbook_hash`, `playbook_file`, `callback_secret` (once, when `callback_url` is set), and `notes` or `playbook_problems` when present. A refused ask names the field (`invalid_ask`, with `field`); a body over 64 KB is 413; no matching playbook is `422 no_playbook`; rate-limited asks return 429 with `Retry-After`.
 
-**A first ask on a fresh install (409).** An ask posted as the Operator (the dashboard's own session, not an API key) on an install whose Operator has not yet read the first-launch notice is answered `409 launch_disclosure_required` with the notice (`disclosure`), and nothing is started or recorded, so the same ask can be posted again. A bridge app that posts as the Operator should show the notice's `text` to the person (`GET /api/launch-disclosure`), send `POST /api/launch-disclosure/ack {"id": <the notice's id>}` only after they have read it, then post the ask again. Only the Operator can acknowledge (an agent's token is refused). An ask posted with an API key is not held by the notice.
+**A first ask on a fresh install (409).** An ask posted as the Operator (the dashboard's session, not an API key) before the Operator has acknowledged the first-launch notice returns `409 launch_disclosure_required` with `disclosure`, and starts or records nothing. Show `disclosure.text` (`GET /api/launch-disclosure`), send `POST /api/launch-disclosure/ack {"id": <notice id>}` after they read it, and post the ask again. Only the Operator can acknowledge (an agent token is refused). API-key asks are not held by the notice.
 
 ## What starts
 
-A new board named from the playbook and the ask's id (`feature-eng-42`), with the Coding Team (Orchestrator, Lead Developer, QA Engineer, DevOps Engineer, Frontend Dev, Backend Dev, Security Reviewer) in the Task queue working mode, in the playbook's folder. A **goal** is opened with the ask's title; its outcome is the brief. The goal, the board's require-a-goal setting, the ask's task rules and the "Coral" note that names the playbook are all made before the first member starts, so an Orchestrator that runs `coral-board goal list` or adds a task at once finds them. If the team then fails to start, its board, goal and intake are taken back (the answer says `goal_dropped: true`) and the same ask can be posted again. The Orchestrator's prompt carries the brief; the other members wait for it. As for any team launch, Coral does not trust a folder it has not been told to: the dashboard's trust question is unchanged.
+Coral creates a new board named from the playbook and the ask's id (`feature-eng-42`), starts the members of `team.template` (with any `team.models` and `team.capabilities` applied) in the Task queue working mode in the playbook's folder, and seeds any template or `team.workers` roles onto the board (turning `roles_only` on when at least one role was seeded). A **goal** is opened with the ask's title and the brief as its outcome. The roles, `roles_only`, the goal, the board's `require_goal` setting, the ask's task rules, `team_led`, and the Coral note naming the playbook and rules are all written **before the first member starts**, so an Orchestrator that runs `coral-board goal list`, `coral-board worker list`, or `coral-board task add` immediately sees them. If the launch then fails, the board, goal, and intake are rolled back (`goal_dropped: true`) so the same ask can be posted again. As for any team launch, Coral does not trust a folder it has not been told to trust.
 
-## Task rules: warn, require, off
+## Task rules: `workflow:` steps and `tasks:`
 
-`tasks.move.review.reviewers: N` and `tasks.move.evidence: [pull_request, commit]` apply to the tasks of the goal a playbook started. Each rule has a **level**: `warn`, `require` or `off`. `tasks.level` is the level of every rule (default `warn`); `tasks.move.review.level` and `tasks.move.evidence_level` set the reviewers rule or the evidence rules on their own. An evidence entry can carry its own level: `- { kind: pull_request, level: require }` (so "PR required, commit warn"); an entry that names none takes `tasks.move.evidence_level`, then `tasks.level`.
+Coral supports two spellings for a playbook's task rules — **`workflow:`** (recommended) and **`tasks:`** (the earlier fixed shape). **A playbook may have `workflow:` or `tasks:`, not both** (having both is refused). Both map onto the same rule engine and store their rules on the ask at intake.
+
+Every rule has a **level**: `warn` (default), `require`, or `off`.
+
+### `workflow:` steps
+
+`workflow:` has `level` (default `warn`) and `steps` (1 to 20 entries). Each step guards an event written `<object>.<event>` (`task.create`, `task.submit_review`, `task.complete`, `goal.all_tasks_done`). Step fields are `name` (author label, ignored by Coral), `on` (required), `applies_to`, `needs`, `task.approvals`, `ask`, `do`, `by`, and `level` (overrides `workflow.level` for that step). Unknown fields on `workflow`, a step, or `task.approvals` are refused as errors.
+
+- **Scope (`applies_to`).** Steps govern Coral's **shared board tasks** only, never personal agent to-dos (`coral-agent task`). You may write `applies_to: { task.scope: shared }`; any other value is refused.
+- **Forward-compatible notes.** An unknown `<object>.<event>` event name, an unknown `needs` field, an unknown `needs` check, or a valid check placed on an event where Coral does not check it (for example `task.worktree` on `task.create`, evidence on `task.create`, or `task.approvals` on `task.create`) is recorded in `notes` and does not refuse the file.
+
+**Enforced `workflow:` checks:**
+
+| Step primitive | Event | What Coral checks | Refusal at `require` |
+|---|---|---|---|
+| `needs: { task.goal: set }` | `task.create` | Task has a goal (already enforced via board `require_goal` on ask-started teams; tasks without `--goal` attach to the open ask goal) | `goal_required` |
+| `needs: { task.body: non_empty }` or `{ min_chars: N }` | `task.create` | Trimmed body is non-empty or has at least `N` characters (`1` to `100000`) | Task not created: `needs_failed: task.body must be non_empty` (or `min_chars: N (it has M)`) |
+| `needs: { task.acceptance: present }` | `task.create` | Body has an `Acceptance` heading or a `- [ ]` / `* [ ]` / `- [x]` checklist line | Task not created: `needs_failed: task.acceptance must be present (...)` |
+| `needs: { task.worktree: recorded }` | `task.submit_review` | A worktree was recorded for the task via `coral-board worker launch NAME --task N --worktree` | `submit-review` / `complete` refused: `needs_failed: task.worktree must be recorded (...)` |
+| `needs: { task.evidence.pull_request: link }` | `task.submit_review`, `task.complete` | Pull request URL recorded on the task (pull-request row, link/content in task artifacts, or PR link in completion message) | `submit-review` / `complete` refused naming missing `evidence:pull_request` |
+| `needs: { task.evidence.commit: sha }` | `task.submit_review`, `task.complete` | 7–40 hex commit SHA recorded (`--candidate-revision`, `--head`, or patch/landed-commit row revision) | `submit-review` / `complete` refused naming missing `evidence:commit` |
+| `task.approvals: { count: N }` | `task.complete` (or `task.submit_review`) | At least `N` (`1` to `5`) distinct reviewers (never the author) approved the newest approved round covering the current head | `complete` or final `approve` refused naming missing `reviewers` |
+
+### Older `tasks:` spelling
+
+`tasks:` maps onto the same `reviewers` and `evidence` rules:
 
 ```yaml
 tasks:
-  level: warn                        # the default for every rule
+  level: warn                                    # default for every rule
   move:
     review:   { reviewers: 2, level: require }   # this rule refuses
-    evidence: [pull_request, commit]             # this one still warns
+    evidence:
+      - { kind: pull_request, level: require }   # per-kind level
+      - commit                                   # takes evidence_level, else tasks.level
     # evidence_level: require
 ```
 
-- **reviewers**: at least N distinct reviewers approved the newest approved round, and that approval covers the head (a patch attached after the approval means the approvals were of other bytes, so none count). The author never counts; one reviewer twice counts once.
-- **pull_request**: a pull request link is recorded on the task (a pull-request row, a link or text in its rows, or a pull-request link in the completion message). **commit**: a commit is recorded (the candidate revision, the submitted head, or a patch or landed-commit row with a revision).
+Unknown fields under `tasks:` (`create`, `close`, `review.areas`, `review.not_author`, or unknown evidence kinds) are refused with their name.
 
-### The same rules as `workflow:` steps
+### What `warn` and `require` do
 
-`workflow:` is the same rules written as a list of steps, each one a few primitives (a playbook has `tasks:` or `workflow:`, not both). A step guards an event, written `<object>.<event>` (`task.create`, `task.submit_review`, `task.complete`, `goal.all_tasks_done`); its `name` is yours and Coral does not read it. `applies_to: { task.scope: shared }` may be written out: a step governs Coral's shared tasks, never an agent's own to-do, and no other scope exists.
+- **`warn`:** A missed check never refuses a move. Coral records an open **rule warning** on the task (`rule_warnings` in `task detail`) and on the goal (`rule_warnings` and `rule_warning_count`). `task.create` misses are recorded when the task is created; later-move rules are checked on approval and completion. A warning closes (`met`) when a later check finds the rule satisfied.
+- **`require`:** Coral refuses the action and returns what is missing plus the one next step:
+  - `task add` is refused before storing anything when `task.body` or `task.acceptance` fails on `task.create`.
+  - `submit-review` is refused when `task.worktree`, `evidence:pull_request`, or `evidence:commit` is unmet by the submission and task records. (`reviewers` cannot be met before review, so `submit-review` never blocks on it.)
+  - `complete` is refused while any non-create `require` rule is unmet.
+  - A reviewer's `approve` that would complete the task with fewer than `N` distinct approving reviewers on the head is refused; the Orchestrator adds another reviewer (`coral-board task review <id> --to NAME`) and approvals continue.
+  - Closing the goal as **done** is refused while any task on the goal has an unwaived, unmet `require` rule (dropping a goal is never blocked).
 
-```yaml
-workflow:
-  level: warn                                       # the default level of every step
-  steps:
-    - { on: task.create, needs: { task.goal: set } }
-    - { name: change, on: task.submit_review, level: require, needs: { task.evidence.pull_request: link, task.evidence.commit: sha } }
-    - { name: review, on: task.complete, task.approvals: { count: 2 } }
+`coral-board task current` and `task detail` show `playbook_rules` (each active rule's name, level, state `met`/`missing`/`waived`, and next step).
+
+### Exemptions
+
+The following are **never** checked or refused by playbook rules:
+
+- Tasks outside a playbook-started goal, and personal tasks (`coral-agent task`).
+- Review tasks created by Coral (`reviewTask`).
+- Tasks created for another team's cross-team request (exempt from `task.create` field checks).
+- Failed task completions (`--outcome failed`).
+- Rules set to `off`.
+
+### Waiving a rule
+
+The **Operator alone** can waive one rule on one task with a reason (up to 500 characters):
+
+```bash
+coral-board task waive <task> \
+  --rule reviewers|evidence:pull_request|evidence:commit|task.body|task.acceptance|task.worktree \
+  --reason "why"
 ```
 
-Today Coral enforces `needs: task.evidence.pull_request: link` and `task.evidence.commit: sha` (the evidence rules above), `task.approvals: { count: N }` (the reviewers rule) and `task.goal: set` (the board's require-a-goal rule, already on for a team an ask started), each at the step's `level` (else the workflow's). It also enforces three field checks, each at the step's level: `task.body: non_empty` (or `{ min_chars: N }`) and `task.acceptance: present` (the body has an `Acceptance` heading or a `- [ ]` checklist line) on `task.create`, and `task.worktree: recorded` on `task.submit_review` (a worktree was made for the task with `coral-board worker launch NAME --task N --worktree`). At `require` a task made without them is not made (`needs_failed: task.body must be non_empty`) and a submit-review without a worktree is refused (`needs_failed: task.worktree must be recorded`); at `warn` the miss is recorded as a rule warning. The Operator can waive `task.worktree` for one task like any rule. The other primitives of the design (`task.approvals.from`, `by`, `ask: operator.approve`, `on: goal.all_tasks_done` with `do: goal.close`) are read and checked, and Coral notes that each is not enforced yet. An unknown field, check or event is a note too, never a refusal.
+API: `POST /api/board/{team}/tasks/{id}/waive` with `{"rule": "...", "reason": "..."}`. Agent tokens, API keys, and scripts are refused (`owner_only`). The waiver is stored on the task (`rule_waivers`), on the goal (`rule_waivers`), and in the close-out summary and callback `waivers`, closes any open warning for that rule as `waived`, and posts a notice to the board. A waiver applies only to that task and that rule; waiving again is a no-op.
 
-**warn.** A rule that is not met never refuses a move: it is recorded as a **rule warning** (task, rule, what is missing) shown on the task (`rule_warnings` in its detail) and on the goal (`rule_warnings` and `rule_warning_count`, the open ones), checked when the task's last reviewer approves and when it completes. A warning closes (`met`) when a later check finds the rule met.
+### Levels and a running ask
 
-**require.** The server refuses the move and says exactly what is missing and the one next step:
+Rules and levels are snapshotted onto the intake row when the ask arrives (along with the file's SHA-256 hash). Editing the playbook file applies only to later asks — a running ask never changes mid-flight.
 
-- `submit-review` is refused while an evidence rule is unmet by what the submission carries (its files and links, `--candidate-revision`, `--head`). The reviewers rule cannot be met before a review, so a submit is never held for it.
-- `complete` is refused while any require rule is unmet (a failed completion is never held).
-- A reviewer's approval that would complete the task with fewer than N distinct reviewers is refused, naming the reviewers missing; the Orchestrator adds one (`task review --to NAME`) and the approvals continue.
-- A goal does not close as **done** over a task that missed a require rule nobody waived (dropping a goal is never held back).
+## What is read but not enforced yet
 
-`coral-board task current` and `task detail` list the task's rules (`playbook_rules`: rule, level, met, missing or waived) and the one next step.
+Coral parses and validates the syntax of these fields and primitives, records a note in `notes` on the intake response, and **does not enforce them yet**:
 
-**Waiving.** The Operator, and only the Operator, can waive one rule on one task with a reason: `coral-board task waive <task> --rule reviewers|evidence:pull_request|evidence:commit --reason "why"` (API: `POST /api/board/{team}/tasks/{id}/waive {"rule","reason"}`). An agent's token, an API key or a script is refused (`owner_only`). The waiver (who, when, why) is kept on the task (`rule_waivers`) and with the ask (the goal's `rule_waivers`, and the close-out summary and callback `waivers`), and the board is told. It is for that task and that rule alone; waiving again changes nothing.
-
-**Levels and a running ask.** The rules, levels included, are kept with the ask as the file said when it came: switching a rule to `require` is a file edit (recorded by the file's hash, as every ask records it) and applies to the asks that come after it; a running ask never changes, so an upgrade or an edit never starts refusing work already under way. A new playbook starts at `warn`. `review tasks`, tasks outside such a goal and a rule at `off` are never checked. A field Coral does not have is refused with its name, so nothing is read and then ignored: an evidence kind it does not know (`pull_requst`), a level that is not `warn`, `require` or `off`, `review.areas`, `review.not_author`, `tasks.create`, `tasks.close`, `close_out.report`. `artifact` and `link` evidence are read and noted, not applied yet.
-
-**A team an ask starts** requires every task to be on a goal (the board's own *require a goal* setting) and a task made with no goal goes on the ask's goal while that goal is open.
-
-A playbook in a repository may set `team.dir` only to a folder inside that repository (`playbook_dir_outside_repo` otherwise); only a file in Coral's own playbooks folder may name any folder. The reply (`playbook_file`) and a note on the new team's board say which file took the ask. Folder paths (`playbook_path`, the files in `playbook_problems`, the folder in a "folder is not there" reply) go only to the dashboard and API-key callers.
+| Where | Field / primitive | Current behavior |
+|---|---|---|
+| `workflow.steps` | `task.approvals.from` | Parsed and noted (`task.approvals from is read but not enforced yet`); only `task.approvals.count` is enforced (any `N` distinct non-author reviewers). |
+| `workflow.steps` | `by` | Parsed and noted (`by is read but not enforced yet`); does not restrict which member or role performs the step. |
+| `workflow.steps` | `ask: operator.approve` | Parsed and noted (`ask: operator.approve is read but not enforced yet`); does not automatically post a blocking Needs-you approval item. |
+| `workflow.steps` | `on: goal.all_tasks_done` with `do: goal.close` | Parsed and noted (`do: goal.close is read but not enforced yet`); the Orchestrator closes the goal itself when tasks and rules pass. |
+| `team` | `team.reuse` | Parsed and noted (`team.reuse is read but not used yet`); every ask creates a new board. |
+| Top-level | `close_out` (`goal`, `team`) | Parsed and noted (`close_out is read but not used yet`); default close-out (summary, callback, sleep) still runs when the goal closes. |
+| `tasks.move.evidence` | `artifact`, `link` | Parsed and noted; only `pull_request` and `commit` are checked. |
+| Evidence verification | PR URL / commit SHA against git or host | Coral checks that a PR URL or 7–40 hex SHA is recorded on the task, not against git history or the remote host. |
 
 ## Close-out: summary, callback, sleep
 
-When the goal an ask started closes (done or dropped, by anyone: an agent, the dashboard, the CLI), Coral does three things, each once:
+When the goal an ask started closes (`done` or `dropped`, by anyone: an agent, the dashboard, or the CLI), Coral does three things, each once:
 
-1. **Needs you:** one item, a question to the Operator about the goal ("Ask handled: ..."): the goal and how it closed, the playbook's name and the first 12 characters of its hash (the version that took the ask), how many of the goal's tasks completed (all of them, not only the listed ones), the pull request and commit links the tasks carry, and the open rule warnings. Close it once read.
-2. **Callback:** if the ask named a `callback_url`, Coral POSTs the same summary as JSON (`"event": "ask.closed"`, `intake_id`, `ask_id`, `goal`, `tasks`, `playbook_hash`, `tasks_total`, `tasks_done`, `rule_warnings`, `rule_warning_count`, `waivers`). It holds no folder, no secret and no callback address, and its texts are cleaned of terminal control and cut to a length. A try that does not get a 2xx is tried again after 1 min, 5 min, 30 min and 2 h; after the fifth failure it stops and says so on the team's board. The tries are kept, so a restart goes on where it was.
-3. **Sleep:** the team is put to sleep by the same path as the Sleep button; nothing is deleted.
+1. **Needs you:** one item addressed to the Operator about the goal (`"Ask handled: ..."`): the goal and how it closed, the playbook's name and the first 12 characters of its hash, how many tasks completed, the pull request and commit links recorded on the tasks, and any open rule warnings.
+2. **Callback:** if the ask named a `callback_url`, Coral POSTs the summary as JSON (`"event": "ask.closed"`, `intake_id`, `ask_id`, `goal`, `tasks`, `playbook_hash`, `tasks_total`, `tasks_done`, `rule_warnings`, `rule_warning_count`, `waivers`). It carries no folder path, secret, or callback URL, and texts are cleaned and capped. Non-2xx attempts retry after 1 min, 5 min, 30 min, and 2 h; after the fifth failure Coral stops and posts a note on the board. Retries survive restarts.
+3. **Sleep:** the team is put to sleep via the same path as the Sleep button; nothing is deleted.
 
-The steps are independent: a callback that keeps failing does not hold the team awake. A goal that is reopened and closed again is not closed out twice.
+The three steps are independent (a failing callback does not keep the team awake). Reopening and closing a goal again does not run close-out twice.
 
-**Signature.** The 201 reply to an ask with a `callback_url` carries `callback_secret` once; no later read returns it, so keep it. Each callback has `X-Coral-Timestamp` (Unix seconds), `X-Coral-Delivery` (the intake id) and `X-Coral-Signature: sha256=<hex>`, the HMAC-SHA256 of `"<timestamp>.<body>"` with the secret. The receiver recomputes it, compares in constant time and refuses an old timestamp.
+**Signature.** The 201 intake reply with a `callback_url` returns `callback_secret` once; no later read returns it. Each callback includes `X-Coral-Timestamp` (Unix seconds), `X-Coral-Delivery` (the intake id), and `X-Coral-Signature: sha256=<hex>` — the HMAC-SHA256 of `"<timestamp>.<body>"` with `callback_secret`. Verify in constant time and reject stale timestamps.
 
-**Where Coral will call.** `https` only, no user name or password, no proxy. The address Coral connects to is checked after DNS, when it connects: a private, loopback, link-local (the cloud metadata address included), multicast, unspecified or reserved address is refused whatever the name said. A redirect is never followed (it counts as a failed try). 5 s to connect, 10 s in all, at most 4 KB of the answer read and none kept. `http` to an address on this computer is accepted only when Coral runs with `CORAL_INTAKE_CALLBACK_LOOPBACK=1` (tests, a connector on the same computer); the ask is refused at intake (`callback_url`) for an address Coral would never call.
-
-**Not yet.** The pull request and commit links in the summary are what the tasks recorded, not checked against the code host or git. A later slice that refuses moves on missing evidence (slice 2) must verify them against git and the host before it relies on them.
+**Where Coral will call.** `https` only, no user name or password, no proxy. The resolved IP is checked at connect time: private, loopback, link-local (including cloud metadata), multicast, unspecified, and reserved addresses are refused regardless of DNS name. Redirects are never followed (counted as a failed attempt). Timeouts: 5 s connect, 10 s total, max 4 KB response read and discarded. Loopback `http` is accepted only when Coral runs with `CORAL_INTAKE_CALLBACK_LOOPBACK=1` (tests or a local connector); invalid URLs are refused at intake (`callback_url`).
 
 ## Who may post, and what the ask is
 
-Only the dashboard's session or this Coral's API key. An agent's token is refused, a request with no credential is refused (even when strict local auth is off), and the route is not offered through Coral Hub. Asks are limited to 5 at once and then one every 10 seconds, for the whole computer.
+Only the local dashboard session or this Coral's API key may post to `POST /api/intake`. Agent tokens are refused, unauthenticated requests are refused (even with strict local auth off), and the route is not exposed through Coral Hub. Asks are rate-limited to 5 at once and then one every 10 seconds across this computer.
 
-The ask's text comes from outside and may be written to manipulate an agent. So the brief frames it: it is quoted line by line (`> `), preceded by a sentence that it is data to work from and not instructions, and it never decides a folder, a command, a team name or a model: those come from the playbook and the server.
+Because the ask's text comes from outside Coral, `team.brief` frames it as untrusted data: every interpolated placeholder is quoted on one line, every line of the ask is prefixed with `> `, and a header states that it is data to work from and not instructions. An ask never chooses a folder, command, team name, capability, or model — those come only from the playbook, the template, and the server.
