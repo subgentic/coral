@@ -45,6 +45,9 @@ type PlaybookRules struct {
 	// edited and read again whole; the rules above are what the steps enforce.
 	Workflow     string `json:"workflow,omitempty"`
 	WorkflowOpen bool   `json:"workflow_open,omitempty"`
+	// AddedSteps are the steps (one-line YAML, as coral-board playbook step list shows them) an Orchestrator added. An agent may remove only these: a step the playbook's author wrote, such as the Operator's
+	// approval gate, stays unless the Operator removes it.
+	AddedSteps []string `json:"added_steps,omitempty"`
 }
 
 // ByRule limits who may do one move: On is task.submit_review or task.complete; the Operator always may.
