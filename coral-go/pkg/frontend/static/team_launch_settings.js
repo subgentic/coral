@@ -34,7 +34,7 @@ const TIPS = {
     workflow: 'How the agents share the folder. It is guidance only: no worktrees are created.',
     health: 'Checks on stuck or idle agents. Uses tokens each time.',
     messaging: 'Lets this team message and share files with teams on other computers, through Coral Hub.',
-    skills: 'Skills every member of the team starts with.',
+    skills: 'Reusable instructions every member of the team starts with.',
 };
 
 /** Draw the step with a new team's own values (every time the team dialog opens: nothing from the last team stays). */
@@ -49,25 +49,25 @@ export function mountTeamLaunchSettings() {
     const park = document.getElementById('team-skills-park'), skillsRow = document.getElementById('team-skills-row'); if (park && skillsRow) park.append(skillsRow); // the row is not lost with the old pane
     host.replaceChildren();
     _view = mountSettingsView(host, {
-        mode: 'settings', saveBar: false, group: 'start', label: 'Team settings sections', groupLabel: 'Team settings section', groupPickText: 'Jump to a section',
+        mode: 'settings', saveBar: false, group: 'start', label: 'Team settings sections', groupLabel: 'Team settings section', groupPickText: 'Team options',
         load: async () => ({ ...startValues(), first_task: '' }), // the box opens empty; Launch team is on without it (task #24302)
         groups: [
-            { id: 'start', label: 'Start', icon: 'play_arrow', fields: [
+            { id: 'start', label: 'First task', icon: 'play_arrow', fields: [
                 { key: 'first_task', type: 'textarea', id: 'team-goal', label: 'What should the team work on?', optional: true, wide: true, rows: 4, placeholder: 'e.g. Build a small invoice calculator with tests and a README', attrs: { maxlength: '2000' } }, // task #24302: no help line; empty is fine, the Orchestrator introduces itself
             ] },
-            { id: 'workflow', label: 'Workflow', icon: 'account_tree', fields: [
+            { id: 'workflow', label: 'How agents work', icon: 'account_tree', fields: [
                 { key: 'mode', type: 'select', label: 'Working mode', help: WORKFLOW_HINT, options: [{ value: 'none', label: 'None' }, { value: 'shared_checkout', label: 'Shared checkout' }, { value: 'worktrees', label: 'Worktrees' }, { value: 'task_queue', label: 'Task queue' }] },
                 { key: 'dependency_guidance', type: 'toggle', label: 'Help with tasks that wait on others' },
                 { key: 'asks_are_tasks', type: 'toggle', label: 'Turn requests for work into tasks', help: ASKS_ARE_TASKS_HINT },
                 approvalField({ custom: false, id: 'team-approval' }),
                 { key: 'require_goal', type: 'toggle', label: 'Require a goal', help: requireGoalSentence, disabledWhen: v => (v.planning_approval === 'auto' ? false : 'The approval choice above needs it: without a goal on every task, an agent could add tasks that skip the gate.') },
             ] },
-            { id: 'health', label: 'Health check', icon: 'health_and_safety', fields: healthRows() },
-            { id: 'messaging', label: 'Messaging', icon: 'forum', fields: [
+            { id: 'health', label: 'Check on agents', icon: 'health_and_safety', fields: healthRows() },
+            { id: 'messaging', label: 'Share with other teams', icon: 'forum', fields: [
                 ...XT_SWITCHES.map(sw => ({ ...sw, type: 'toggle' })),
                 { key: 'xt_here', type: 'notice', render: slot => { slot.innerHTML = `<p class="xt-reach xt-reach-here">${HERE_NOT_YET} Allow it in the team's settings once the team has started.</p>`; } },
             ] },
-            { id: 'skills', label: 'Skills', icon: 'auto_awesome', fields: [
+            { id: 'skills', label: 'Reusable instructions', icon: 'auto_awesome', fields: [
                 // Skills for every member (task #24302: it was step 1's last row): the row stays the page's own, so its mount and launchSkillIds('team-skills') read it where they always did
                 { key: 'skills', type: 'custom', wide: true, label: ' ', render: slot => { const row = document.getElementById('team-skills-row'); const none = document.createElement('p'); none.className = 'team-skills-none sv-help'; none.textContent = 'No approved skills to choose from.'; slot.append(...(row ? [row] : []), none); } },
             ] },

@@ -18,12 +18,12 @@ const BASE = require('./test_base').BASE;
         await stubModels(ev); await openNewTeam(ev, waitFor);
         await t.to(3);
         await S.run('Start tab: What should the team work on? spans the pane under its label, not the right column only (#8479; Additional instructions is gone, task #24302)', async () => {
-            await tab('Start');
+            await tab('First task');
             const r = await ev(`(() => { const d = window.__nt.dlg(${N.team}); return ['team-goal'].map(id => { const t = document.getElementById(id), row = t && t.closest('.sv-row'); if (!t || !row) return null; const a = t.getBoundingClientRect(), b = row.getBoundingClientRect(); return { id, left: Math.round(a.left - b.left), right: Math.round(b.right - a.right) }; }); })()`);
             for (const x of r) { assert.ok(x, 'the text area is on the Start tab'); assert.ok(x.left <= 2 && x.right <= 2, `${x.id} spans its row (left gap ${x.left}, right gap ${x.right})`); }
         });
         await S.run('Health check (a settings_view, #8455): no (i) icons, a line for each switch, the dependent rows off until Send health check is on', async () => {
-            await tab('Health check');
+            await tab('Check on agents');
             const probe = () => ev(`(() => { const d = window.__nt.dlg(${N.team}); const p = [...d.querySelectorAll('.settings-pane')].find(x => x.dataset.section === 'health'); const vis = window.__na.vis;
                 const row = k => p.querySelector('[data-key="' + k + '"]'); const help = k => { const h = row(k) && row(k).querySelector('.sv-help'); return h ? [vis(h), h.textContent.trim()] : null; };
                 return { info: [...p.querySelectorAll('.settings-info-btn')].filter(vis).length, onHelp: help('on'), clearHelp: help('all_clear'), everyOff: row('interval_min').hasAttribute('data-disabled'), clearOff: row('all_clear').hasAttribute('data-disabled'), recipient: !!row('recipient') }; })()`);

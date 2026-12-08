@@ -26,7 +26,7 @@ const BASE = require('./test_base').BASE;
         await waitFor(`document.querySelectorAll('#team-agents-list .team-agent-row').length >= 2`, 'the template members', 8000);
         // 3. plain words in the team Settings (step 3, Workflow)
         await t.click('button', N.next); await t.step(3);
-        await ev(`(() => { const d = window.__nt.dlg(${N.team}); const x = [...d.querySelectorAll('[role=tab]')].filter(window.__na.vis).find(e => window.__na.name(e) === 'Workflow'); if (x) x.click(); return true; })()`);
+        await ev(`(() => { const d = window.__nt.dlg(${N.team}); const x = [...d.querySelectorAll('[role=tab]')].filter(window.__na.vis).find(e => window.__na.name(e) === 'How agents work'); if (x) x.click(); return true; })()`);
         await settle(300);
         const labels = await ev(`[...window.__nt.dlg(${N.team}).querySelectorAll('label, .sv-label')].filter(window.__na.vis).map(e => e.textContent.trim())`);
         assert.ok(labels.some(l => /^Help with tasks that wait on others/.test(l)) && labels.some(l => /^Turn requests for work into tasks/.test(l)), 'plain words for the two switches: ' + JSON.stringify(labels));

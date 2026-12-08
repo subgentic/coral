@@ -32,3 +32,8 @@
 .needs-ledger .nl-actions .inbox-welcome-actions:has(> .first-team-go) { justify-content:flex-start; margin:0; }
 .needs-ledger .nl-actions .inbox-welcome-actions > .first-team-go { order:0; width:auto; padding-inline:16px; }
 .first-team-paths { white-space: pre-line; overflow-wrap: anywhere; } /* where each found provider is (task #24693) */
+
+/* Healthy providers show their names first; exact paths stay available on request (#25089). */
+.first-team-programs > summary { cursor:pointer; color:var(--text-secondary); font-size:var(--fs-base); padding-block:4px; }
+.first-team-programs > summary:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+@media (max-width:600px), (pointer:coarse) { .first-team-programs > summary { box-sizing:border-box; min-height:var(--control-touch-height,44px); align-content:center; } }
