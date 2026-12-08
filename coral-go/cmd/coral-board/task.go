@@ -21,7 +21,7 @@ func cmdTask() {
 
 Subcommands:
   add "title" [--body "details"] [--priority P]
-  list [--json]
+  list [--json] [--all] [--goal ID]
   claim
   submit-review <id> --reason "review pending" [--no-tests "why"] [--revision N] [--candidate-revision REVISION] [--head SHA | --branch NAME] [--message "note"] [--outcome success|failed] [--artifacts manifest.json] [--areas ui,go] [--reviewers 1|2]
   release-review <id> --reason "slot released pending review" (orchestrator only)
@@ -50,6 +50,10 @@ Subcommands:
 		cmdTaskAdd(st, taskArgs)
 	case "list":
 		asJSON, goal := taskListArgs(taskArgs)
+		if goal == 0 && !clihelp.HasFlag(taskArgs, "--all") {
+			cmdTaskListRecent(st, asJSON)
+			break
+		}
 		cmdTaskListGoal(st, asJSON, goal)
 	case "goal":
 		cmdTaskGoal(st, taskArgs)
@@ -148,7 +152,7 @@ Subcommands:
   add "title" --self --goal ID     A task for yourself, any agent may: assigned to you, needs a goal; a repeat of an open title returns that task, at most 5 open
                                    --follow-up ID: the work that came out of task ID: it takes that task's goal, reviewers and assignee unless you give your own,
                                    and ID lists it (task show ID, task detail ID, the goal page's "N follow-ups open")
-  list [--json] [--goal ID]        Every task, or one goal's; --json prints the tasks as a JSON array
+  list [--json] [--all] [--goal ID]  The open tasks and the 20 newest done ones; --all every task, --goal one goal's; --json prints them as a JSON array
   goal <task-id> <goal-id|none>    Put a task on a goal of this board, move it, or take it off (coral-board goal ... manages the goals)
   claim [id]                       Claim a specific task or the next available one
   current [--rules] [--json]         Show your current task; --rules includes team instructions
@@ -216,9 +220,92 @@ func taskListArgs(args []string) (asJSON bool, goal int64) {
 	return asJSON, goal
 }
 
+// taskListDoneShown is how many of the newest done tasks the default task list shows after the open ones (#25053).
+const taskListDoneShown = 20
+
+// cmdTaskListRecent is the default task list (#25053): every open task and the taskListDoneShown newest done ones, then a line saying
+// how many older done tasks it left out. It reads the server's default list (the open tasks in priority order, then the done tasks
+// newest first) and stops at the first page of done tasks, so a board with 25,000 done tasks answers in one page, not 125 (QA timed
+// ~9 s, task #25044). --all lists every task, as task list did before.
+func cmdTaskListRecent(st *boardState, asJSON bool) {
+	tasks, totalDone := fetchRecentTasks(st)
+	shownDone := 0
+	for _, t := range tasks {
+		if taskIsDone(t) {
+			shownDone++
+		}
+	}
+	printTaskList(tasks, asJSON)
+	if !asJSON && totalDone > shownDone {
+		fmt.Println()
+		fmt.Printf("%s older completed tasks not shown: coral-board task list --all lists every task\n", groupThousands(totalDone-shownDone))
+	}
+}
+
+// taskIsDone says whether a listed task is finished (completed or skipped): the default list's done part.
+func taskIsDone(t map[string]any) bool {
+	s, _ := t["status"].(string)
+	return s == "completed" || s == "skipped"
+}
+
+// groupThousands writes n with commas between thousands (24,980).
+func groupThousands(n int) string {
+	s := strconv.Itoa(n)
+	for i := len(s) - 3; i > 0; i -= 3 {
+		s = s[:i] + "," + s[i:]
+	}
+	return s
+}
+
+// fetchRecentTasks reads the default list a page at a time while it still pages open tasks, and stops at the page that holds the
+// first done tasks (the newest taskListDoneShown of them); it returns them in the server's order and the board's count of done tasks.
+func fetchRecentTasks(st *boardState) ([]map[string]any, int) {
+	var tasks []map[string]any
+	totalDone := 0
+	cursor := ""
+	for {
+		path := "/" + url.PathEscape(st.Project) + "/tasks?limit=" + strconv.Itoa(taskListDoneShown)
+		if cursor != "" {
+			path += "&cursor=" + url.QueryEscape(cursor)
+		}
+		data, statusCode, err := apiCallRaw("GET", path, nil)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			clierr.Exit1()
+		}
+		if statusCode != http.StatusOK {
+			fmt.Fprintf(os.Stderr, "Error listing tasks: %s\n", clierr.Describe(nil, statusCode, data))
+			clierr.Exit1()
+		}
+		var page struct {
+			Tasks          []map[string]any `json:"tasks"`
+			NextCursor     string           `json:"next_cursor"`
+			TotalCompleted int              `json:"total_completed"`
+		}
+		json.Unmarshal(data, &page)
+		totalDone = page.TotalCompleted
+		reachedDone := false
+		for _, t := range page.Tasks {
+			if taskIsDone(t) {
+				reachedDone = true
+			}
+		}
+		tasks = append(tasks, page.Tasks...)
+		if reachedDone || page.NextCursor == "" || page.NextCursor == cursor {
+			break
+		}
+		cursor = page.NextCursor
+	}
+	return tasks, totalDone
+}
+
 // cmdTaskListGoal lists the board's tasks, or one goal's when goal is not 0.
 func cmdTaskListGoal(st *boardState, asJSON bool, goal int64) {
-	tasks := fetchTasks(st, goal)
+	printTaskList(fetchTasks(st, goal), asJSON)
+}
+
+// printTaskList prints tasks as task list's table, or as JSON.
+func printTaskList(tasks []map[string]any, asJSON bool) {
 	if asJSON {
 		if tasks == nil {
 			tasks = []map[string]any{} // an empty board is [], never null

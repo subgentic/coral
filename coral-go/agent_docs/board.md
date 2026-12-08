@@ -1041,8 +1041,10 @@ Paging is stable while the board changes: new tasks have higher IDs, and a task
 finished meanwhile has the newest `completed_at`, so it is on page one. Neither
 shifts the pages after a cursor.
 
-`coral-board task list` reads every page (`status=all`) and prints every task,
-as before.
+`coral-board task list` reads the default list (no `status`) only while it pages open tasks, and stops at its first page of done
+tasks: it prints every open task and the 20 newest done ones, then how many older done tasks it left out, so a board with 25,000
+done tasks answers in one page (#25053). `--all` reads every page (`status=all`) and prints every task, as it did before; `--goal ID`
+lists one goal's tasks; `--json` prints the same rows as a JSON array.
 
 To list recent tasks across every board, use
 `GET /api/board/tasks?limit=100` (default `100`, up to `500` whole rows). The answer is `{"tasks": [...], "total": N, "has_more": bool, "next_cursor": "..."}`: `total` is every task of every board, newest first, and `next_cursor` (only when `has_more`) goes back as `?cursor=` on the task query below for the next page. That read is the Operator's (the dashboard, an API key or the signed command line): an agent's session token gets 403 `forbidden_for_agent`. An agent reads its own board's tasks with `GET /api/board/{project}/tasks` or `coral-board task list`.

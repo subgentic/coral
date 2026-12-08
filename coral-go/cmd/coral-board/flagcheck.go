@@ -106,7 +106,7 @@ func checkKnownFlags(args []string) error {
 		rest = rest[1:]
 		switch sub {
 		case "list":
-			spec = clihelp.FlagSpec{Bools: []string{"--json"}, Values: []string{"--goal"}}
+			spec = clihelp.FlagSpec{Bools: []string{"--json", "--all"}, Values: []string{"--goal"}}
 		case "current":
 			spec = clihelp.FlagSpec{Bools: []string{"--json", "--rules"}}
 		case "goal":
