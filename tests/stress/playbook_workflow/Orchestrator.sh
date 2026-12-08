@@ -7,7 +7,7 @@ grep -q "without waiting for the Operator to approve a plan" "$MOCK_AGENT_PROMPT
 if grep -q "discuss your proposed plan with the operator" "$MOCK_AGENT_PROMPT_FILE"; then fail "the Orchestrator also got the interactive prompt"; fi
 step "got the team-leading prompt"
 # The ask's goal is made before the team starts (#25124): read once, no waiting. A team that started first would fail here.
-GOAL=$(cb goal list --json | jv "d[0]['id']")
+GOAL=$(cb goal list --state all --json | jv "d[0]['id']")
 [ -n "$GOAL" ] || fail "the ask's goal is not on the board when the Orchestrator starts"
 step "goal $GOAL found"
 # A team whose template has roles has them on its board before the first agent starts (#25143): the Orchestrator's first command lists them, with no waiting.
@@ -43,8 +43,21 @@ for kind in $KINDS; do
     wait_for "task $T in review" has_status "$T" review_pending
     step "task $T is in review: routing it to QA Engineer"
     cb task review "$T" --to "QA Engineer" >/dev/null || fail "task review $T"
-    wait_for "task $T completed" has_status "$T" completed
+    if [ -n "$SIGNOFF" ]; then
+        # The playbook asks the Operator to sign each task off (#25148): the approval does not complete it, and the Orchestrator completes it again once the Operator has said Yes.
+        try_complete() { cb task complete "$T" >/dev/null 2>&1; has_status "$T" completed; }
+        wait_for "task $T completed after the Operator's Yes" try_complete
+    else
+        wait_for "task $T completed" has_status "$T" completed
+    fi
     step "task $T completed"
 done
-cb goal close "$GOAL" --reason "built and reviewed" --no-result "the pull requests are the result" >/dev/null || fail "goal close"
-step "goal $GOAL closed"
+if [ -n "$SIGNOFF" ]; then
+    # on goal.all_tasks_done do goal.close: the goal closes itself once the last task is complete.
+    goal_done() { [ "$(cb goal list --state all --json | jv "next(g['state'] for g in d if g['id']==$GOAL)")" = "done" ]; }
+    wait_for "goal $GOAL closed by the playbook" goal_done
+    step "goal $GOAL closed by the playbook"
+else
+    cb goal close "$GOAL" --reason "built and reviewed" --no-result "the pull requests are the result" >/dev/null || fail "goal close"
+    step "goal $GOAL closed"
+fi

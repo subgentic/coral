@@ -48,6 +48,8 @@ func ruleNextStep(rule string, rules PlaybookRules) string {
 		return fmt.Sprintf("get %d distinct reviewers (not the author) to approve the head: ask the Orchestrator to add one with task review --to NAME, then approve again", rules.Reviewers)
 	case RuleEvidencePR:
 		return "attach the pull request link: a link row in --artifacts, or the link in the message"
+	case RuleAskOperator:
+		return "wait for the Operator's Yes on the question in Needs you, then complete the task again"
 	case RuleTaskBody:
 		return "give the task a body: the Orchestrator adds it with coral-board task update ID"
 	case RuleTaskAcceptance:
@@ -100,8 +102,11 @@ func (s *Store) requireMissing(ctx context.Context, q sqlx.QueryerContext, proje
 	sort.Strings(names)
 	for _, rule := range names {
 		missing := findings[rule]
-		if missing == "" || rules.LevelOf(rule) != RuleLevelRequire || waived[rule] || rules.atCreate(rule) || (move == "submit-review" && rule == RuleReviewers) {
-			continue
+		if missing == "" || rules.LevelOf(rule) != RuleLevelRequire || waived[rule] || rules.atCreate(rule) || (move == "submit-review" && rule == RuleReviewers) || (rule == RuleAskOperator && move != "complete") {
+			continue // the Operator's sign-off holds only the move that completes: never a reviewer's approval, which is how a reviewed task gets there
+		}
+		if rule == RuleAskOperator && facts.OperatorAnswer == "" {
+			s.askOperatorLater(project, taskID) // refused before anyone asked
 		}
 		if _, need := rules.need(rule); need {
 			miss = append(miss, missing) // already says "needs_failed: <field> must be <check>"
@@ -199,6 +204,8 @@ func (s *Store) WaiveRule(ctx context.Context, project string, taskID int64, rul
 
 func ruleAsked(rules PlaybookRules, rule string) bool {
 	switch rule {
+	case RuleAskOperator:
+		return rules.AskOperator != nil
 	case RuleReviewers:
 		return rules.Reviewers > 0
 	case RuleTaskBody, RuleTaskAcceptance, RuleTaskWorktree:

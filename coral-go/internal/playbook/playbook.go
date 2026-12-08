@@ -96,6 +96,24 @@ type Rules struct {
 	ReviewersFrom []string `json:"reviewers_from,omitempty"`
 	// By limits who may do a step's move (by: [members or roles], #25147).
 	By []By `json:"by,omitempty"`
+	// AskOperator: a task completes only once the Operator approved it in Needs you (ask: operator.approve on task.complete, #25148). CloseOnDone: the goal closes when every task of it is complete (on goal.all_tasks_done do goal.close).
+	AskOperator *AskOperator `json:"ask_operator,omitempty"`
+	CloseOnDone bool         `json:"close_on_done,omitempty"`
+}
+
+// AskOperator is the Operator's sign-off before a task completes; Level is the step's own, "" for the workflow's.
+type AskOperator struct {
+	Level string `json:"level,omitempty"`
+}
+
+func (r Rules) askOn() bool { return r.AskOperator != nil && r.levelOf(r.AskOperator.Level) != LevelOff }
+
+// AskAt is the level of the Operator's sign-off.
+func (r Rules) AskAt() string {
+	if r.AskOperator == nil {
+		return LevelOff
+	}
+	return r.levelOf(r.AskOperator.Level)
 }
 
 // By is who may do one move: On is the event (task.submit_review or task.complete), Who the members or roles; the Operator always may. Level is the step's own, "" for the workflow's.
@@ -182,7 +200,7 @@ func (r Rules) levelOf(own string) string {
 
 // Active says whether the rules check anything.
 func (r Rules) Active() bool {
-	return (r.Reviewers > 0 && r.ReviewersAt() != LevelOff) || r.evidenceOn() || r.needsOn() || r.byOn()
+	return (r.Reviewers > 0 && r.ReviewersAt() != LevelOff) || r.evidenceOn() || r.needsOn() || r.byOn() || r.askOn() || r.CloseOnDone
 }
 
 // Team is how the team starts.

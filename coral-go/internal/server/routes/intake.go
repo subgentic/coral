@@ -310,11 +310,19 @@ func rulesJSON(pb *playbook.Playbook) string {
 	if !pb.Rules.Active() {
 		return ""
 	}
-	b, err := json.Marshal(board.PlaybookRules{Reviewers: pb.Rules.Reviewers, Evidence: pb.Rules.Evidence, Level: pb.Rules.Level, ReviewersLevel: pb.Rules.ReviewersLevel, EvidenceLevel: pb.Rules.EvidenceLevel, EvidenceLevels: pb.Rules.EvidenceLevels, Needs: boardNeeds(pb.Rules.Needs), ReviewersFrom: pb.Rules.ReviewersFrom, By: boardBy(pb.Rules.By)})
+	b, err := json.Marshal(board.PlaybookRules{Reviewers: pb.Rules.Reviewers, Evidence: pb.Rules.Evidence, Level: pb.Rules.Level, ReviewersLevel: pb.Rules.ReviewersLevel, EvidenceLevel: pb.Rules.EvidenceLevel, EvidenceLevels: pb.Rules.EvidenceLevels, Needs: boardNeeds(pb.Rules.Needs), ReviewersFrom: pb.Rules.ReviewersFrom, By: boardBy(pb.Rules.By), AskOperator: boardAsk(pb.Rules.AskOperator), CloseOnDone: pb.Rules.CloseOnDone})
 	if err != nil {
 		return ""
 	}
 	return string(b)
+}
+
+// boardAsk is the playbook's Operator sign-off as the board stores it.
+func boardAsk(in *playbook.AskOperator) *board.AskOperatorRule {
+	if in == nil {
+		return nil
+	}
+	return &board.AskOperatorRule{Level: in.Level}
 }
 
 // boardBy is the playbook's by rules as the board stores them.
@@ -357,6 +365,12 @@ func startedNote(pb *playbook.Playbook, ask playbook.Ask, intakeID string, defus
 			if lv := pb.Rules.ByAt(b); lv != playbook.LevelOff {
 				parts = append(parts, fmt.Sprintf("only %s may do %s (%s)", defuse(strings.Join(b.Who, " or ")), defuse(b.On), ruleLevelWords(lv)))
 			}
+		}
+		if lv := pb.Rules.AskAt(); pb.Rules.AskOperator != nil && lv != playbook.LevelOff {
+			parts = append(parts, fmt.Sprintf("the Operator approves a task before it completes (%s)", ruleLevelWords(lv)))
+		}
+		if pb.Rules.CloseOnDone {
+			parts = append(parts, "the goal closes when every task of it is complete")
 		}
 		msg += " Task rules for this goal's tasks: " + strings.Join(parts, "; ") + "."
 	}
