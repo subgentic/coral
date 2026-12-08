@@ -99,7 +99,9 @@ func TestSweepRemovesOnlyOldStepScriptsNothingHasOpen(t *testing.T) {
 			t.Skipf("no symlink can be made here (needs Developer Mode or the privilege): %v", err)
 		}
 
-		assert.Equal(t, 0, Sweep(dir, time.Hour))
+		// olderThan 0: the link itself is new (aging the target does not age it), so with an hour its age alone would keep it. With 0 only
+		// the reparse-point check stands between the sweep and the link: its name, its one link and its owner all match.
+		assert.Equal(t, 0, Sweep(dir, 0))
 		fi, err := os.Lstat(symlink)
 		require.NoError(t, err, "the symlink is kept")
 		assert.NotZero(t, fi.Mode()&os.ModeSymlink, "it is still the symlink")
