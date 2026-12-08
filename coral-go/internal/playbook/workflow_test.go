@@ -57,16 +57,20 @@ func TestAStepsOwnLevelSetsItsRule(t *testing.T) {
 func TestWorkflowPrimitivesNotEnforcedYetAreNotedAndEnforceNothing(t *testing.T) {
 	p, err := Parse("wf", []byte(wfHead+`workflow:
   steps:
-    - { on: task.create, needs: { task.body: { min_chars: 40 }, task.acceptance: present, task.worktree: recorded } }
+    - { on: task.create, needs: { task.body: { min_chars: 40 }, task.acceptance: present } }
+    - { on: task.submit_review, level: require, needs: { task.worktree: recorded } }
     - { on: task.complete, task.approvals: { count: 1, from: [QA Engineer] }, by: [QA Engineer] }
     - { on: task.complete, ask: operator.approve }
     - { on: goal.all_tasks_done, do: goal.close }
 `))
 	require.NoError(t, err)
-	assert.False(t, p.Rules.Active() && len(p.Rules.Evidence) > 0, "no evidence rule")
+	assert.Empty(t, p.Rules.Evidence, "no evidence rule")
+	require.Len(t, p.Rules.Needs, 3, "body, acceptance and worktree are enforced from slice 5b")
+	assert.Contains(t, p.Rules.Needs, Need{Field: "task.body", Check: "min_chars: 40", On: "task.create"})
+	assert.Contains(t, p.Rules.Needs, Need{Field: "task.worktree", Check: "recorded", On: "task.submit_review", Level: "require"})
 	assert.Equal(t, 1, p.Rules.Reviewers, "the count is enforced")
 	joined := strings.Join(p.Notes, "\n")
-	for _, want := range []string{"task.body is read but not enforced yet", "task.acceptance", "task.worktree", "task.approvals from is read but not enforced yet", "by is read but not enforced yet", "ask: operator.approve is read but not enforced yet", "do: goal.close is read but not enforced yet"} {
+	for _, want := range []string{"task.approvals from is read but not enforced yet", "by is read but not enforced yet", "ask: operator.approve is read but not enforced yet", "do: goal.close is read but not enforced yet"} {
 		assert.Contains(t, joined, want)
 	}
 	assert.Equal(t, "min_chars: 40", p.Workflow.Steps[0].Needs["task.body"])
@@ -121,4 +125,17 @@ func TestABadWorkflowSaysWhy(t *testing.T) {
 func TestAppliesToSharedIsAccepted(t *testing.T) {
 	_, err := Parse("wf", []byte(wfHead+"workflow: { steps: [{on: task.complete, applies_to: { task.scope: shared }, task.approvals: {count: 1}}] }\n"))
 	require.NoError(t, err)
+}
+
+func TestAWorktreeNeedOnCreateIsANoteAndALevelRidesTheNeed(t *testing.T) {
+	p, err := Parse("wf", []byte(wfHead+`workflow:
+  steps:
+    - { on: task.create, needs: { task.worktree: recorded } }
+    - { on: task.submit_review, level: require, needs: { task.worktree: recorded } }
+`))
+	require.NoError(t, err)
+	assert.Contains(t, strings.Join(p.Notes, "\n"), "task.worktree on task.create is not enforced")
+	require.Len(t, p.Rules.Needs, 1)
+	assert.Equal(t, LevelRequire, p.Rules.NeedAt(p.Rules.Needs[0]))
+	assert.True(t, p.Rules.Active(), "a needs-only workflow has rules to apply")
 }
