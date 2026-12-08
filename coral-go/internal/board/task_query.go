@@ -88,8 +88,10 @@ type TaskQuery struct {
 	CreatedBy     []string
 	Verifications []string
 	// GoalIDs and NoGoal are the goal filter (#7782): the tasks that serve one of these goals of their board, and/or those that serve none (goal_id=5,none).
-	GoalIDs      []int64
-	NoGoal       bool
+	GoalIDs []int64
+	NoGoal  bool
+	// Release is the release filter (#25154): the tasks planned for, or shipped in, that release tag (release=v2.1.33).
+	Release      string
 	Parked       *bool
 	HasCost      *bool // has_cost (#9100): true keeps the tasks with a recorded cost (cost_usd above 0), false those with none; nil: all
 	CreatedSince string
@@ -120,6 +122,7 @@ type TaskQueryParams struct {
 	Q                                                                    []string
 	ID                                                                   []string
 	GoalID                                                               []string
+	Release                                                              []string
 }
 
 // splitMulti reads a multi-value parameter: repeated (status=a&status=b) or comma separated (status=a,b), or both.
@@ -220,6 +223,16 @@ func ParseTaskQuery(p TaskQueryParams) (*TaskQuery, error) {
 	}
 	if q.GoalIDs, q.NoGoal, err = parseGoalIDs(p.GoalID); err != nil {
 		return nil, err
+	}
+	if len(p.Release) > 0 {
+		if len(p.Release) > 1 {
+			return nil, taskQueryErr("release takes one release")
+		}
+		rel, rerr := ValidTargetRelease(p.Release[0])
+		if rerr != nil || rel == "" || rel == NextRelease {
+			return nil, taskQueryErr("release is a release tag such as v2.1.33")
+		}
+		q.Release = rel
 	}
 	if q.Parked, err = parseParked(p.Parked); err != nil {
 		return nil, err
@@ -600,6 +613,10 @@ func taskQueryWhere(q *TaskQuery, sortExpr string) (join string, where []string,
 			alts = append(alts, "COALESCE(goal_id, 0) = 0")
 		}
 		where = append(where, "("+strings.Join(alts, " OR ")+")")
+	}
+	if q.Release != "" {
+		where = append(where, "(board_id, id) IN (SELECT board_id, task_id FROM task_target_release WHERE release = ? UNION SELECT board_id, task_id FROM task_shipped WHERE release = ?)")
+		args = append(args, q.Release, q.Release)
 	}
 	if len(q.IDs) > 0 {
 		where = append(where, "id IN ("+placeholders(len(q.IDs))+")")

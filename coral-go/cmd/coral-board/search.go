@@ -17,7 +17,7 @@ import (
 	"github.com/subgentic/coral/internal/clitext"
 )
 
-const searchUsage = `Usage: coral-board search "<text>" [--source messages,tasks,goals,history] [--state S] [--goal N] [--assignee NAME]
+const searchUsage = `Usage: coral-board search "<text>" [--source messages,tasks,goals,history] [--state S] [--goal N] [--assignee NAME] [--release vX.Y.Z]
                           [--from NAME] [--mentions NAME] [--agent NAME] [--author user|assistant] [--since T] [--until T] [--sort newest|oldest] [--limit N] [--cursor C] [--json]
                           [--system] [--team | --all | --operator-history]
 Searches this team's messages, tasks (title, body, completion message) and goals (title, outcome, done-when) and your past chats at once; --source picks some.
@@ -26,7 +26,7 @@ double quotes inside the text to keep its words together. The best matches come 
 Coral's own notices (the task queue's) are left out; --system brings them back. A hit shows its source, id, time (UTC), state and goal, and the words around the match.
 --since and --until take a time such as 2026-11-17T09:00:00Z, a date (2026-11-17, UTC) or how long ago (30m, 6h, 2d, 1w).
 --source takes messages, tasks, goals, history (comma-separated; goal, task and chat are read as such). --state takes open (every task still to do, every goal not closed), a task's status (pending, in_progress, review_pending,
-blocked, draft, completed, skipped) or a goal's state (proposed, active, done, dropped, blocked); --assignee NAME narrows the tasks to one assignee. Several filters must all hold.
+blocked, draft, completed, skipped) or a goal's state (proposed, active, done, dropped, blocked); --assignee NAME narrows the tasks to one assignee; --release vX.Y.Z narrows them to those planned for or shipped in that release (a hit says "planned v2.1.33" or "shipped in v2.1.33", both when they differ). Several filters must all hold.
 --agent and --author narrow the past chats (an agent's name; who spoke). The current chat is excluded by default; --include-current includes it. Chat turns in full: coral-agent history search / context.`
 
 // searchDefaultLimit is how many hits a search prints when --limit is not given.
@@ -37,13 +37,14 @@ const searchDefaultLimit = 15
 // for the Operator (relayed as it is, exit 5): never a quiet narrowing to what the agent may read.
 func cmdSearch() {
 	args := os.Args[2:]
-	valueFlags := map[string]bool{"from": true, "mentions": true, "since": true, "until": true, "sort": true, "limit": true, "cursor": true, "source": true, "state": true, "goal": true, "assignee": true, "agent": true, "author": true}
+	valueFlags := map[string]bool{"from": true, "mentions": true, "since": true, "until": true, "sort": true, "limit": true, "cursor": true, "source": true, "state": true, "goal": true, "assignee": true, "release": true, "agent": true, "author": true}
 	text, rest := splitTitle(args, valueFlags) // options may stand after the text, as they do for task add
 	fs := flag.NewFlagSet("search", flag.ContinueOnError)
 	from, mentions := fs.String("from", "", ""), fs.String("mentions", "", "")
 	since, until, sortBy := fs.String("since", "", ""), fs.String("until", "", ""), fs.String("sort", "", "")
 	limit, cursor := fs.String("limit", "", ""), fs.String("cursor", "", "")
 	source, state, goal, assignee := fs.String("source", "", ""), fs.String("state", "", ""), fs.String("goal", "", ""), fs.String("assignee", "", "")
+	release := fs.String("release", "", "")
 	agent, author := fs.String("agent", "", ""), fs.String("author", "", "")
 	asJSON := fs.Bool("json", false, "")
 	includeCurrent := fs.Bool("include-current", false, "")
@@ -72,7 +73,7 @@ func cmdSearch() {
 	if *includeCurrent {
 		vals.Set("include_current", "1")
 	}
-	for k, v := range map[string]string{"from": *from, "mentions": *mentions, "since": searchTime(*since, time.Now()), "until": searchTime(*until, time.Now()), "sort": *sortBy, "limit": *limit, "cursor": *cursor, "source": *source, "state": *state, "goal": *goal, "assignee": *assignee, "agent": *agent, "author": *author} {
+	for k, v := range map[string]string{"from": *from, "mentions": *mentions, "since": searchTime(*since, time.Now()), "until": searchTime(*until, time.Now()), "sort": *sortBy, "limit": *limit, "cursor": *cursor, "source": *source, "state": *state, "goal": *goal, "assignee": *assignee, "release": *release, "agent": *agent, "author": *author} {
 		if v != "" {
 			vals.Set(k, v)
 		}
@@ -284,6 +285,9 @@ func resultLine(r map[string]any, withDone bool) string {
 	}
 	if who := clitext.Clean(str(r["assignee"])); who != "" { // a task's assignee: "who has it?"
 		head += " @" + who
+	}
+	if rel := clitext.Clean(str(r["release"])); rel != "" { // a task's release label (#25154)
+		head += " (" + rel + ")"
 	}
 	if m := num(r["matched"]); m > 0 {
 		head += fmt.Sprintf(" (%.0f of %.0f words)", m, num(r["of"]))

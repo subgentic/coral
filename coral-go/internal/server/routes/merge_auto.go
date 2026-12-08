@@ -197,6 +197,9 @@ func (h *MergesHandler) reconcileQueue(ctx context.Context, q *board.MergeQueue)
 				continue
 			}
 			inBatch[m.TaskID] = true
+			if had, _ := h.bs.TargetReleaseOf(ctx, m.Board, m.TaskID); had == "" { // Coral names the release a task rides in when nobody planned one (#25154)
+				_ = h.bs.SetTargetRelease(ctx, m.Board, m.TaskID, v, mergeAutoWho)
+			}
 			h.announceRecordCtx(ctx, rc, "added task #"+strconv.FormatInt(m.TaskID, 10)+" to merge batch "+strconv.Itoa(open.Number)+" (found on "+branches[v]+", "+matchWords(match.How)+")")
 		}
 	}
@@ -259,6 +262,7 @@ func (h *MergesHandler) reconcileQueue(ctx context.Context, q *board.MergeQueue)
 		}
 		h.announceRecordCtx(ctx, rc, "recorded merge batch "+strconv.Itoa(b.Number)+" as landed: tag "+b.Release+" holds all "+strconv.Itoa(len(b.TaskIDs))+" tasks (closed by Coral)")
 	}
+	h.labelReleases(ctx, q, rc, root, approved, branches)
 }
 
 func shortSHA(s string) string {

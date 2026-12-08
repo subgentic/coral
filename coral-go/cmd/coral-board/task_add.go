@@ -51,6 +51,7 @@ func cmdTaskAdd(st *boardState, args []string) {
 	notify := fs.String("notify", "", "Members told when the task completes or is approved, comma separated (\"DevOps,QA Engineer\"): they get the same notice with the head SHA, not only its creator")
 	completionGates := fs.String("completion-gates", "", "JSON completion gates (experimental and disabled by default)")
 	remindAt := fs.String("remind-at", "", "A one-time reminder to the assignee (or the orchestrator) at that time: \"2026-10-19 21:58\", 21:58, 2026-10-19, 30m, 2h or 3d")
+	targetRelease := fs.String("target-release", "", "Plan the task for a release: v2.1.33, or next for the release whose batch is open (Operator or orchestrator)")
 	parent := fs.Int64("parent", 0, "Parent task ID")
 	retryOf := fs.Int64("retry-of", 0, "Finished task ID this new task retries")
 	goal := fs.Int64("goal", 0, "The goal of this board the task serves")
@@ -155,7 +156,7 @@ func cmdTaskAdd(st *boardState, args []string) {
 		reqBody["force"] = true
 	}
 	if *goalFrom > 0 {
-		cmdTaskAddFromRequest(st, *goalFrom, title, *taskBody, *priority, *assignee, subscriberID, goalGiven || *blockedBy != "" || *workflow != "" || *outputs != "" || *reviewers != "" || *remindAt != "" || *parent != 0 || *retryOf != 0 || *completionGates != "" || *stage != "" || *instructions != "")
+		cmdTaskAddFromRequest(st, *goalFrom, title, *taskBody, *priority, *assignee, subscriberID, goalGiven || *blockedBy != "" || *workflow != "" || *outputs != "" || *reviewers != "" || *remindAt != "" || *targetRelease != "" || *parent != 0 || *retryOf != 0 || *completionGates != "" || *stage != "" || *instructions != "")
 		return
 	}
 	if *goal > 0 {
@@ -163,6 +164,9 @@ func cmdTaskAdd(st *boardState, args []string) {
 	}
 	if remindAtUTC != "" {
 		reqBody["remind_at"] = remindAtUTC
+	}
+	if *targetRelease != "" {
+		reqBody["target_release"] = *targetRelease
 	}
 	if deps != nil {
 		reqBody["blocked_by"] = deps

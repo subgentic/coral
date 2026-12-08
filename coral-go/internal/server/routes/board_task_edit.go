@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -35,6 +36,10 @@ func (h *BoardHandler) UpdateTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	edit.SubscriberID = attrWho
+	if edit.TargetRelease != nil {
+		h.setTargetRelease(w, r, project, taskID, &edit)
+		return
+	}
 	if !h.allowTaskEdit(w, r, project, taskID, &edit) {
 		return
 	}
@@ -104,7 +109,8 @@ type taskEdit struct {
 	BlockedBy      json.RawMessage `json:"blocked_by,omitempty"`
 	RemoveBlocker  *int64          `json:"remove_blocker,omitempty"`
 	ClearBlockers  bool            `json:"clear_blockers,omitempty"`
-	Force          bool            `json:"force,omitempty"` // an assignee past the team's limit of waiting tasks (#14862)
+	Force          bool            `json:"force,omitempty"`          // an assignee past the team's limit of waiting tasks (#14862)
+	TargetRelease  *string         `json:"target_release,omitempty"` // plan the task for a release: v2.1.33, next, or none to clear it (#25154); on its own, a planner's
 }
 
 func (e *taskEdit) removesBlockers() bool { return e.RemoveBlocker != nil || e.ClearBlockers }
@@ -477,5 +483,37 @@ func (h *BoardHandler) PublishTask(w http.ResponseWriter, r *http.Request) {
 			}
 		})
 	}
+	writeJSON(w, http.StatusOK, task)
+}
+
+// setTargetRelease answers a PATCH that plans a task for a release (#25154). It is the Operator's or an orchestrator's alone, as the Release Prep orchestrator's: the author of the change does not name the release it rides in.
+// It stands alone: mixed with another edit it is refused, so a refusal of one never half-applies the other.
+func (h *BoardHandler) setTargetRelease(w http.ResponseWriter, r *http.Request, project string, taskID int64, e *taskEdit) {
+	if e.Title != nil || e.Body != nil || e.Priority != nil || e.AssignedTo != nil || len(e.BlockedBy) > 0 || e.removesBlockers() || e.RestoreVersion > 0 {
+		errBadRequest(w, "target_release is set on its own, not with other edits")
+		return
+	}
+	rel, err := board.ValidTargetRelease(*e.TargetRelease)
+	if err != nil {
+		errBadRequest(w, "target_release: "+err.Error())
+		return
+	}
+	if !h.requireTaskPlanner(w, r, project, e.SubscriberID) {
+		return
+	}
+	if err := h.bs.SetTargetRelease(r.Context(), project, taskID, rel, e.SubscriberID); err != nil {
+		if strings.Contains(err.Error(), "not found") {
+			errNotFound(w, "task not found")
+			return
+		}
+		errInternalServer(w, err.Error())
+		return
+	}
+	task, err := h.bs.GetTask(r.Context(), project, taskID)
+	if err != nil {
+		errTaskStore(w, err)
+		return
+	}
+	noteActivity(r, board.ActTaskEdit, "task", strconv.FormatInt(taskID, 10), project, task.Title, "")
 	writeJSON(w, http.StatusOK, task)
 }

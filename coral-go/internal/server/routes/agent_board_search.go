@@ -316,6 +316,13 @@ func searchWorkResultsFound(ctx context.Context, bs *board.Store, boardKey strin
 			wq.Sources = append(wq.Sources, "goals")
 		}
 		wq.HideBacklog = vals.Get(hideBacklogValue) != ""
+		if rel := strings.TrimSpace(vals.Get("release")); rel != "" {
+			r, rerr := board.ValidTargetRelease(rel)
+			if rerr != nil || r == "" || r == board.NextRelease {
+				return nil, false, 0, errors.New("release must be a release tag such as v2.1.33")
+			}
+			wq.Release = r
+		}
 		if g := strings.TrimSpace(vals.Get("goal")); g != "" {
 			id, err := strconv.ParseInt(strings.TrimPrefix(g, "#"), 10, 64)
 			if err != nil || id < 1 {

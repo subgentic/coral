@@ -101,5 +101,11 @@ API: `GET /api/merges?queue=<id>` (the view), `GET /api/merges/queues`, `GET|PAT
 
 Your commands still work and win. Coral never edits or replaces a batch that has landed or failed, never re-adds a task sent back, and never opens a second batch for a release that has one.
 
+**A task's release label** (#25154). `target_release` is the release a task is planned for: a plain tag (`v2.1.33`) set by hand or by Coral, or the word `next`, which Coral replaces with the release of the batch that is open when the task is approved. `shipped_in` is the first release tag that holds the change, read from git and never typed (`GET .../tasks/<id>` and the task lists carry both). A task planned for one release that ships in a later one shows both ("planned v2.1.33, shipped v2.1.34").
+- Set by hand (the Operator or an orchestrator, never the task's author): `coral-board task add "title" --target-release v2.1.33`, `coral-board task target-release <id> v2.1.33|next|none` (`PATCH .../tasks/<id>` with `{"target_release": ...}`, on its own). Set by Coral: when it adds a task to a release's batch and nobody planned one.
+- A hand-planned task that is approved joins that release's open batch: the plan is the pick. A task sent back, or already shipped, is never pulled in.
+- Seen with `coral-board task list --release v2.1.33` (planned for it or shipped in it), `coral-board search "text" --release v2.1.33`, `task show` and `task detail`, and the list rows.
+- `shipped_in` is found by the same once-a-minute pass: the release tag that contains the approved commit, or (for a pick) the tag of the release whose batch holds the task and that the matcher finds it on. The first tag stays. Not in this slice: the task page and the Needs you rows (no new screen element yet).
+
 **Waiting on.** Every row says what it waits on to reach the next stage: `waiting_on` has `kind` (gate, ok, ok_given, hold, author, unknown, next or done), `text` and `detail`. A held item has `hold` (`reason`, `by`, `at`). `stage_oks` lists the OK questions the Operator has not answered, each with its batch, change count, who asked and the ids of its two buttons. A stage's `needs` is part of `queue.stages`. See resource-queue.md for asking, holding and releasing.
 

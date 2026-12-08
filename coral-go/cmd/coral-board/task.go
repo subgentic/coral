@@ -50,6 +50,10 @@ Subcommands:
 		cmdTaskAdd(st, taskArgs)
 	case "list":
 		asJSON, goal := taskListArgs(taskArgs)
+		if rel := taskListRelease(taskArgs); rel != "" {
+			printTaskList(fetchReleaseTasks(st, rel), asJSON)
+			break
+		}
 		if goal == 0 && !clihelp.HasFlag(taskArgs, "--all") {
 			cmdTaskListRecent(st, asJSON)
 			break
@@ -57,6 +61,8 @@ Subcommands:
 		cmdTaskListGoal(st, asJSON, goal)
 	case "goal":
 		cmdTaskGoal(st, taskArgs)
+	case "target-release":
+		cmdTaskTargetRelease(st, taskArgs)
 	case "waive":
 		cmdTaskWaive(st, taskArgs)
 	case "claim":
@@ -154,7 +160,8 @@ Subcommands:
   add "title" --self --goal ID     A task for yourself, any agent may: assigned to you, needs a goal; a repeat of an open title returns that task, at most 5 open
                                    --follow-up ID: the work that came out of task ID: it takes that task's goal, reviewers and assignee unless you give your own,
                                    and ID lists it (task show ID, task detail ID, the goal page's "N follow-ups open")
-  list [--json] [--all] [--goal ID]  The open tasks and the 20 newest done ones; --all every task, --goal one goal's; --json prints them as a JSON array
+  list [--json] [--all] [--goal ID] [--release vX.Y.Z]  The open tasks and the 20 newest done ones; --all every task, --goal one goal's, --release the tasks planned for or shipped in a release; --json prints them as a JSON array
+  target-release <task-id> <vX.Y.Z|next|none>  Plan a task for a release (Operator or orchestrator); next = the release whose batch is open, resolved when the task is approved; shipped-in is read from git, never typed
   goal <task-id> <goal-id|none>    Put a task on a goal of this board, move it, or take it off (coral-board goal ... manages the goals)
   claim [id]                       Claim a specific task or the next available one
   current [--rules] [--json]         Show your current task; --rules includes team instructions
@@ -340,6 +347,9 @@ func printTaskList(tasks []map[string]any, asJSON bool) {
 			tAssignee = a
 		}
 		tTitle, _ := task["title"].(string)
+		if words := taskReleaseWords(task); words != "" {
+			tTitle += " (" + words + ")"
+		}
 		if w, ok := task["waiting_on"].(map[string]any); ok { // the owner waits on someone (#21697)
 			target, _ := w["member"].(string)
 			if target == "" {

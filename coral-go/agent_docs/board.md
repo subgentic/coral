@@ -743,6 +743,8 @@ coral-board goal close <id> --reason "why" (--result <file|coral://artifacts lin
 coral-board task add "title" --goal <id>             # a task joins a goal when it is added...
 coral-board task goal <task-id> <goal-id|none>       # ...or later; none takes it off
 coral-board task list --goal <id>                    # one goal's tasks
+coral-board task list --release v2.1.33            # tasks planned for or shipped in a release (#25154)
+coral-board task target-release <task-id> v2.1.33|next|none   # plan a task for a release (Operator or orchestrator; shipped_in is read from git)
 coral-board task unlanded [--ref main] [--since 7d]   # approved tasks whose head (from the approval, the submit text, an artifact revision or the recorded head) is not on the ref, or on no remote branch (run it in the repo; read-only)
 ```
 

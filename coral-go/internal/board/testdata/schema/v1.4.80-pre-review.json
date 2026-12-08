@@ -331,6 +331,18 @@
       "type": "index"
     },
     {
+      "name": "idx_task_shipped_release",
+      "sql": "CREATE INDEX idx_task_shipped_release ON task_shipped (release)",
+      "tbl_name": "task_shipped",
+      "type": "index"
+    },
+    {
+      "name": "idx_task_target_release_release",
+      "sql": "CREATE INDEX idx_task_target_release_release ON task_target_release (release)",
+      "tbl_name": "task_target_release",
+      "type": "index"
+    },
+    {
       "name": "idx_task_workflows_approved",
       "sql": "CREATE INDEX idx_task_workflows_approved ON task_workflows(task_id) WHERE has_approved = 1",
       "tbl_name": "task_workflows",
@@ -658,6 +670,18 @@
       "name": "sqlite_autoindex_task_dependency_rules_1",
       "sql": null,
       "tbl_name": "task_dependency_rules",
+      "type": "index"
+    },
+    {
+      "name": "sqlite_autoindex_task_shipped_1",
+      "sql": null,
+      "tbl_name": "task_shipped",
+      "type": "index"
+    },
+    {
+      "name": "sqlite_autoindex_task_target_release_1",
+      "sql": null,
+      "tbl_name": "task_target_release",
       "type": "index"
     },
     {
@@ -1198,6 +1222,18 @@
       "name": "task_ready_notifications",
       "sql": "CREATE TABLE task_ready_notifications (\n\t task_id INTEGER PRIMARY KEY REFERENCES board_tasks(id))",
       "tbl_name": "task_ready_notifications",
+      "type": "table"
+    },
+    {
+      "name": "task_shipped",
+      "sql": "CREATE TABLE task_shipped (board_id TEXT NOT NULL, task_id INTEGER NOT NULL, release TEXT NOT NULL, found_at TEXT NOT NULL, PRIMARY KEY (board_id, task_id))",
+      "tbl_name": "task_shipped",
+      "type": "table"
+    },
+    {
+      "name": "task_target_release",
+      "sql": "CREATE TABLE task_target_release (board_id TEXT NOT NULL, task_id INTEGER NOT NULL, release TEXT NOT NULL, set_by TEXT NOT NULL DEFAULT '', set_at TEXT NOT NULL, PRIMARY KEY (board_id, task_id))",
+      "tbl_name": "task_target_release",
       "type": "table"
     },
     {
@@ -11490,6 +11526,215 @@
         }
       ],
       "indexes": []
+    },
+    "task_shipped": {
+      "columns": [
+        {
+          "cid": 0,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "board_id",
+          "notnull": 1,
+          "pk": 1,
+          "type": "TEXT"
+        },
+        {
+          "cid": 1,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "task_id",
+          "notnull": 1,
+          "pk": 2,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 2,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "release",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 3,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "found_at",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        }
+      ],
+      "indexes": [
+        {
+          "columns": [
+            {
+              "cid": 2,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "release",
+              "seqno": 0
+            },
+            {
+              "cid": -1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 0,
+              "name": null,
+              "seqno": 1
+            }
+          ],
+          "name": "idx_task_shipped_release",
+          "origin": "c",
+          "partial": 0,
+          "seq": 0,
+          "unique": 0
+        },
+        {
+          "columns": [
+            {
+              "cid": 0,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "board_id",
+              "seqno": 0
+            },
+            {
+              "cid": 1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "task_id",
+              "seqno": 1
+            },
+            {
+              "cid": -1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 0,
+              "name": null,
+              "seqno": 2
+            }
+          ],
+          "name": "sqlite_autoindex_task_shipped_1",
+          "origin": "pk",
+          "partial": 0,
+          "seq": 1,
+          "unique": 1
+        }
+      ]
+    },
+    "task_target_release": {
+      "columns": [
+        {
+          "cid": 0,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "board_id",
+          "notnull": 1,
+          "pk": 1,
+          "type": "TEXT"
+        },
+        {
+          "cid": 1,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "task_id",
+          "notnull": 1,
+          "pk": 2,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 2,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "release",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 3,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "set_by",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 4,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "set_at",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        }
+      ],
+      "indexes": [
+        {
+          "columns": [
+            {
+              "cid": 2,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "release",
+              "seqno": 0
+            },
+            {
+              "cid": -1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 0,
+              "name": null,
+              "seqno": 1
+            }
+          ],
+          "name": "idx_task_target_release_release",
+          "origin": "c",
+          "partial": 0,
+          "seq": 0,
+          "unique": 0
+        },
+        {
+          "columns": [
+            {
+              "cid": 0,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "board_id",
+              "seqno": 0
+            },
+            {
+              "cid": 1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "task_id",
+              "seqno": 1
+            },
+            {
+              "cid": -1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 0,
+              "name": null,
+              "seqno": 2
+            }
+          ],
+          "name": "sqlite_autoindex_task_target_release_1",
+          "origin": "pk",
+          "partial": 0,
+          "seq": 1,
+          "unique": 1
+        }
+      ]
     },
     "task_versions": {
       "columns": [

@@ -5,6 +5,7 @@ package routes
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -50,6 +51,10 @@ func (h *BoardHandler) ListTasks(w http.ResponseWriter, r *http.Request) {
 	}
 	if g := q.Get("goal"); g != "" {
 		h.listGoalTasks(w, r, project, g)
+		return
+	}
+	if rel := q.Get("release"); rel != "" {
+		h.listReleaseTasks(w, r, project, rel)
 		return
 	}
 	if nr := q.Get("needs_review"); nr != "" && nr != "false" { // the tasks whose review is waiting (#8957)
@@ -163,6 +168,7 @@ func (h *BoardHandler) ListAllTasks(w http.ResponseWriter, r *http.Request) {
 	if err := h.bs.FillGoalTitles(r.Context(), tasks); err != nil {
 		slog.Warn("could not read the goal titles of the tasks", "error", err)
 	}
+	h.fillReleases(r.Context(), tasks)
 	out := map[string]any{"tasks": emptyIfNil(tasks), "total": total, "has_more": res.NextCursor != ""}
 	if res.NextCursor != "" {
 		out["next_cursor"] = res.NextCursor
@@ -336,4 +342,43 @@ func (h *BoardHandler) TaskLiveCost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, cost)
+}
+
+// fillReleases sets the release label (planned, shipped) on a page of tasks; a failed read leaves the label off and does not fail the list (#25154).
+func (h *BoardHandler) fillReleases(ctx context.Context, tasks []board.Task) {
+	if err := h.bs.FillTargetReleases(ctx, tasks); err != nil {
+		slog.Warn("could not read the release labels of the tasks", "error", err)
+	}
+}
+
+// listReleaseTasks answers GET .../tasks?release=v2.1.33[&limit=n][&cursor=c]: the board's tasks planned for, or shipped in, a release, newest first, in list fields (no body, no workflow) with the release label (#25154).
+func (h *BoardHandler) listReleaseTasks(w http.ResponseWriter, r *http.Request, project, release string) {
+	q := r.URL.Query()
+	for k := range q {
+		switch k {
+		case "release", "limit", "cursor":
+		default:
+			errBadRequest(w, fmt.Sprintf("a release's task read takes release, limit and cursor, not %q", shortKey(k)))
+			return
+		}
+	}
+	query, err := board.ParseTaskQuery(board.TaskQueryParams{Board: []string{project}, Release: []string{release}, Limit: q["limit"], Cursor: q["cursor"]})
+	if err != nil {
+		errBadRequest(w, err.Error())
+		return
+	}
+	tasks, res, err := h.bs.QueryTaskRowsResult(r.Context(), query)
+	if err != nil {
+		errInternalServer(w, err.Error())
+		return
+	}
+	h.fillReleases(r.Context(), tasks)
+	for i := range tasks { // the list's fields only
+		tasks[i].Body, tasks[i].CompletionMessage, tasks[i].Workflow = nil, nil, board.TaskWorkflow{}
+	}
+	out := map[string]any{"tasks": emptyIfNil(tasks)}
+	if res.NextCursor != "" {
+		out["next_cursor"] = res.NextCursor
+	}
+	writeJSON(w, http.StatusOK, out)
 }

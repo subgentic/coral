@@ -61,7 +61,7 @@ func (h *BoardHandler) queryAllTasks(w http.ResponseWriter, r *http.Request) boo
 	query, err := board.ParseTaskQuery(board.TaskQueryParams{
 		Fields: q["fields"], Status: q["status"], AssignedTo: q["assigned_to"], Board: q["board"], Priority: q["priority"],
 		CreatedBy: q["created_by"], Verification: q["verification"], Parked: q["parked"], CreatedSince: q["created_since"], UpdatedSince: q["updated_since"],
-		Sort: q["sort"], Order: q["order"], Limit: q["limit"], Cursor: q["cursor"], Q: q["q"], ID: q["id"], GoalID: q["goal_id"], HasCost: q["has_cost"],
+		Sort: q["sort"], Order: q["order"], Limit: q["limit"], Cursor: q["cursor"], Q: q["q"], ID: q["id"], GoalID: q["goal_id"], Release: q["release"], HasCost: q["has_cost"],
 	})
 	if err != nil {
 		if errors.Is(err, board.ErrTaskQuery) {
@@ -115,6 +115,7 @@ func (h *BoardHandler) queryAllTasks(w http.ResponseWriter, r *http.Request) boo
 		if err := h.bs.FillGoalTitles(r.Context(), tasks); err != nil {
 			slog.Warn("could not read the goal titles of the tasks", "error", err)
 		}
+		h.fillReleases(r.Context(), tasks)
 		out["tasks"] = tasks
 		if next != "" {
 			out["next_cursor"] = next

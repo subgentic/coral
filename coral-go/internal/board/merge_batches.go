@@ -89,6 +89,9 @@ func (s *Store) initMergeBatches(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if err := s.initTaskReleases(ctx); err != nil {
+		return err
+	}
 	return s.initMergeSteps(ctx)
 }
 

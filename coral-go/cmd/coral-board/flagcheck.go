@@ -54,7 +54,7 @@ func checkKnownFlags(args []string) error {
 	case "status":
 		spec = clihelp.FlagSpec{Bools: []string{"--activity", "--json"}, Values: []string{"--board"}}
 	case "search":
-		spec = clihelp.FlagSpec{Bools: []string{"--json", "--team", "--all", "--operator-history", "--system", "--include-current"}, Values: []string{"--from", "--since", "--until", "--sort", "--limit", "--cursor", "--mentions", "--source", "--state", "--goal", "--assignee", "--agent", "--author"}, Positional: 1}
+		spec = clihelp.FlagSpec{Bools: []string{"--json", "--team", "--all", "--operator-history", "--system", "--include-current"}, Values: []string{"--from", "--since", "--until", "--sort", "--limit", "--cursor", "--mentions", "--source", "--state", "--goal", "--assignee", "--release", "--agent", "--author"}, Positional: 1}
 	case "queue":
 		spec = jsonOnly
 	case "resource":
@@ -110,7 +110,7 @@ func checkKnownFlags(args []string) error {
 		rest = rest[1:]
 		switch sub {
 		case "list":
-			spec = clihelp.FlagSpec{Bools: []string{"--json", "--all"}, Values: []string{"--goal"}}
+			spec = clihelp.FlagSpec{Bools: []string{"--json", "--all"}, Values: []string{"--goal", "--release"}}
 		case "current":
 			spec = clihelp.FlagSpec{Bools: []string{"--json", "--rules"}}
 		case "goal":

@@ -97,6 +97,7 @@ func (h *BoardHandler) CreateTask(w http.ResponseWriter, r *http.Request) {
 		Self           bool                `json:"self,omitempty"`             // a task the caller makes for ITSELF (#11247): any member may, with a goal, one per title, at most maxOpenSelfTasks open
 		Images         map[string][]string `json:"images,omitempty"`           // the Operator's pictures by field: description, instructions (#20731)
 		ImagesDraft    string              `json:"images_draft,omitempty"`     // the draft id the pictures were uploaded with
+		TargetRelease  string              `json:"target_release,omitempty"`   // the release the task is planned for (#25154): a planner's, never a self task's
 	}
 	if err := decodeJSON(r, &body); err != nil {
 		errBadRequest(w, "invalid JSON")
@@ -108,6 +109,15 @@ func (h *BoardHandler) CreateTask(w http.ResponseWriter, r *http.Request) {
 	}
 	if refuseTextTooLarge(w, "title_too_large", "a task title", len(body.Title), maxTaskTitleBytes) ||
 		refuseTextTooLarge(w, "body_too_large", "a task body", len(body.Body), maxTaskBodyBytes) {
+		return
+	}
+	targetRelease, terr := board.ValidTargetRelease(body.TargetRelease)
+	if terr != nil {
+		errBadRequest(w, "target_release: "+terr.Error())
+		return
+	}
+	if targetRelease != "" && body.Self {
+		errForbidden(w, "a release is planned by the Operator or an orchestrator, not by a task an agent makes for itself")
 		return
 	}
 	var remindAt time.Time
@@ -227,7 +237,11 @@ func (h *BoardHandler) CreateTask(w http.ResponseWriter, r *http.Request) {
 	} else if ((hold && !body.Self) || body.GoalProposalID != nil) && len(pictures) > 0 {
 		writeError(w, http.StatusConflict, "pictures_not_with_proposal", "this task waits for approval as a proposal, which cannot carry pictures yet: send it without them")
 		return
-	} else if (hold && !body.Self) || body.GoalProposalID != nil { // this team's tasks need the Operator's approval (#11389), and a task for a goal still waiting waits with it; an agent's own self task is exempt
+	} else if (hold && !body.Self) || body.GoalProposalID != nil {
+		if targetRelease != "" {
+			errBadRequest(w, "this team's tasks wait for the Operator's approval: make the task, then plan its release")
+			return
+		} // this team's tasks need the Operator's approval (#11389), and a task for a goal still waiting waits with it; an agent's own self task is exempt
 		if body.GoalProposalID != nil {
 			if gp, err := h.bs.GetProposal(r.Context(), project, *body.GoalProposalID); err != nil || gp.Kind != board.ProposalGoal || gp.State != board.ProposalPending {
 				errNotFound(w, "goal_proposal_id is a goal of this team that is waiting for approval")
@@ -248,6 +262,13 @@ func (h *BoardHandler) CreateTask(w http.ResponseWriter, r *http.Request) {
 		}
 		errInternalServer(w, err.Error()) // the task was made, its reminder was not
 		return
+	}
+	if targetRelease != "" {
+		if err := h.bs.SetTargetRelease(r.Context(), project, task.ID, targetRelease, verifiedName(r, createdBy)); err != nil {
+			errInternalServer(w, "the task was made, its release was not planned: "+err.Error())
+			return
+		}
+		task.TargetRelease = targetRelease
 	}
 	h.keepTaskPictures(r, project, task, pictures)
 	noteActivity(r, board.ActTaskCreate, "task", strconv.FormatInt(task.ID, 10), project, task.Title, "") // the new task's number, so the row opens it (#13621)

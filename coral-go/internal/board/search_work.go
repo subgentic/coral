@@ -15,6 +15,7 @@ type WorkQuery struct {
 	State    string   // a task status or a goal state
 	GoalID   int64    // tasks of this goal, and this goal; 0 for any
 	Assignee string   // tasks assigned to this member (case-insensitive)
+	Release  string   // tasks planned for, or shipped in, this release tag (#25154); goals have none
 	Since    string   // at >= (UTC RFC 3339)
 	Until    string   // at <  (UTC RFC 3339)
 	Limit    int
@@ -37,6 +38,7 @@ type WorkHit struct {
 	Of       int    `json:"of,omitempty"`        // ... out of how many were asked for
 	DoneWhen string `json:"done_when,omitempty"` // a goal's done-when, whole (300 characters at most), so a hit answers "when is it done?"
 	Assignee string `json:"assignee,omitempty"`  // a task's assignee (#19448): "who has it" without opening it
+	Release  string `json:"release,omitempty"`   // a task's release label in words: "planned v2.1.33", "shipped in v2.1.33", or both (#25154)
 	At       string `json:"at"`
 	Minor    bool   `json:"-"` // a reviewer's own "Review #N" task: it repeats the task it reviews, so a search with no sort named lists it after the real hits
 	Rank     int    `json:"-"` // a several-term search: how well the terms stand (WorkRank); the one list is ordered by it first
@@ -101,6 +103,10 @@ func (s *Store) SearchWork(ctx context.Context, q WorkQuery) (hits []WorkHit, mo
 			sqlText += " AND LOWER(TRIM(assigned_to)) = ?"
 			args = append(args, strings.ToLower(strings.TrimSpace(q.Assignee)))
 		}
+		if q.Release != "" {
+			sqlText += " AND id IN (SELECT task_id FROM task_target_release WHERE board_id = ? AND release = ? UNION SELECT task_id FROM task_shipped WHERE board_id = ? AND release = ?)"
+			args = append(args, q.Board, q.Release, q.Board, q.Release)
+		}
 		if q.Since != "" {
 			sqlText += " AND " + updatedAtSQL + " >= ?"
 			args = append(args, q.Since)
@@ -156,7 +162,7 @@ func (s *Store) SearchWork(ctx context.Context, q WorkQuery) (hits []WorkHit, mo
 			sqlText += " AND id = ?"
 			args = append(args, q.GoalID)
 		}
-		if q.Assignee != "" { // goals have no assignee: an assignee filter is about tasks
+		if q.Assignee != "" || q.Release != "" { // goals have no assignee and no release: those filters are about tasks
 			rows = nil
 		} else {
 			if q.Since != "" {
@@ -186,6 +192,7 @@ func (s *Store) SearchWork(ctx context.Context, q WorkQuery) (hits []WorkHit, mo
 			hits = append(hits, h)
 		}
 	}
+	s.labelTaskHits(ctx, q.Board, hits)
 	sort.SliceStable(hits, func(i, j int) bool {
 		if hits[i].Rank != hits[j].Rank && !q.Oldest {
 			return hits[i].Rank > hits[j].Rank
@@ -322,4 +329,37 @@ func WorkSnippet(text string, fields ...string) string {
 		out += "…"
 	}
 	return out
+}
+
+// labelTaskHits puts the release label (planned, shipped) on the task hits, from two reads of the board (#25154).
+func (s *Store) labelTaskHits(ctx context.Context, project string, hits []WorkHit) {
+	any := false
+	for _, h := range hits {
+		any = any || h.Source == "task"
+	}
+	if !any {
+		return
+	}
+	plans, err := s.TargetReleasesOf(ctx, project)
+	if err != nil {
+		return
+	}
+	shipped, err := s.ShippedTasks(ctx, project)
+	if err != nil {
+		return
+	}
+	for i := range hits {
+		if hits[i].Source != "task" {
+			continue
+		}
+		p, sh := plans[hits[i].ID].Release, shipped[hits[i].ID]
+		switch {
+		case p != "" && sh != "" && p != sh:
+			hits[i].Release = "planned " + p + ", shipped " + sh
+		case sh != "":
+			hits[i].Release = "shipped in " + sh
+		case p != "":
+			hits[i].Release = "planned " + p
+		}
+	}
 }
