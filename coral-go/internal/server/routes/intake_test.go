@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/subgentic/coral/internal/agent"
+	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/playbook"
 )
 
@@ -165,4 +166,42 @@ func TestAPlaybooksModelsAndCapabilitiesGoToTheMembersItNames(t *testing.T) {
 	_, err = playbook.Parse("x", []byte("name: x\nintake: {any: true}\nteam: {template: coding-team, capabilities: {Fixer: {allow: [root]}}}"))
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "is not a capability")
+}
+
+// #25143 (Security's carry-over from #25142): a playbook's deny applies to a member whose template names no capabilities too, and a template edited since the load cannot come out wider.
+func TestADenyAppliesToAMemberWhoseTemplateNamesNoCapabilities(t *testing.T) {
+	pb, err := playbook.Parse("x", []byte("name: x\nintake: {any: true}\nteam: {template: docs-crew, capabilities: {Writer: {deny: [shell]}}}"))
+	require.NoError(t, err)
+	got := applyPlaybookMembers(pb, []launchTeamAgent{{Name: "Writer"}, {Name: "Checker"}})
+	require.NotNil(t, got[0].Capabilities, "the deny is not dropped")
+	assert.Equal(t, []string{"shell"}, got[0].Capabilities.Deny)
+	assert.Empty(t, got[0].Capabilities.Allow)
+	assert.Nil(t, got[1].Capabilities, "a member the playbook does not name keeps the launch's default")
+
+	// the file was checked when the template's Writer had file_read; the template now gives it nothing, so an allow of the file's is wider than the template and a repository's playbook is refused at the start.
+	wide, err := playbook.Parse("x", []byte("name: x\nintake: {any: true}\nteam: {template: docs-crew, capabilities: {Writer: {allow: [file_read]}}}"))
+	require.NoError(t, err)
+	wide.Dir = "/repo"
+	require.NoError(t, wide.CheckNarrow([]playbook.Member{{Name: "Writer", Allow: []string{"file_read"}}}))
+	require.Error(t, wide.CheckNarrow(playbookMembers([]launchTeamAgent{{Name: "Writer"}})), "a member with no capabilities gives nothing for an allow to narrow")
+	assert.Empty(t, wide.Notes, "the second check adds no notes")
+}
+
+// #25143: team.workers replaces the template's roles; a bare name takes the template's, a definition gets no folder or permission mode, and a name the template lacks is left out.
+func TestTeamRolesAreTheTemplatesUnlessThePlaybookNamesThem(t *testing.T) {
+	template := []board.Worker{{Name: "Proofreader", AgentType: "claude", Instructions: "Read."}, {Name: "Screenshotter", AgentType: "claude"}}
+	none, err := playbook.Parse("x", []byte("name: x\nintake: {any: true}\nteam: {template: docs-crew}"))
+	require.NoError(t, err)
+	assert.Equal(t, template, teamRoles(none, template, "claude"))
+
+	pb, err := playbook.Parse("x", []byte("name: x\nintake: {any: true}\nteam:\n  template: docs-crew\n  workers:\n    - screenshotter\n    - Ghost\n    - { name: Writer, instructions: Write., allow: [file_read] }\n"))
+	require.NoError(t, err)
+	got := teamRoles(pb, template, "claude")
+	require.Len(t, got, 2)
+	assert.Equal(t, "Screenshotter", got[0].Name, "a name matches in any case and takes the template's role")
+	assert.Equal(t, "Writer", got[1].Name)
+	assert.Equal(t, "claude", got[1].AgentType, "a role that names no agent takes the team's")
+	assert.Equal(t, []string{"file_read"}, got[1].Capabilities.Allow)
+	assert.Empty(t, got[1].WorkingDir)
+	assert.Empty(t, got[1].PermissionMode)
 }

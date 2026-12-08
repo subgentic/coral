@@ -57,6 +57,17 @@ type Agent struct {
 	Capabilities *Capabilities `json:"capabilities,omitempty"`
 }
 
+// Worker is a role of a template: a launch request the team's Orchestrator may start for a task (the board's team_workers, #21467), in the shape of board.Worker's own JSON (#25143).
+type Worker struct {
+	Name         string        `json:"name"`
+	Role         string        `json:"role,omitempty"`
+	Purpose      string        `json:"purpose,omitempty"`
+	AgentType    string        `json:"agent_type,omitempty"`
+	Model        string        `json:"model,omitempty"`
+	Instructions string        `json:"instructions,omitempty"`
+	Capabilities *Capabilities `json:"capabilities,omitempty"`
+}
+
 // Template is a built-in team template.
 type Template struct {
 	Name   string  `json:"name"`
@@ -64,6 +75,8 @@ type Template struct {
 	You    string  `json:"you"`
 	Agents []Agent `json:"agents"`
 	Mode   string  `json:"mode,omitempty"`
+	// Workers are the team's roles: the Orchestrator starts one for a task with coral-board worker launch. None: the team has no roles (#25143).
+	Workers []Worker `json:"workers,omitempty"`
 }
 
 var (

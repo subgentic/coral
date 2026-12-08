@@ -9,6 +9,12 @@ step "got the team-leading prompt"
 GOAL=$(cb goal list --json | jv "d[0]['id']")
 [ -n "$GOAL" ] || fail "the ask's goal is not on the board when the Orchestrator starts"
 step "goal $GOAL found"
+# A team whose template has roles has them on its board before the first agent starts (#25143): the Orchestrator's first command lists them, with no waiting.
+if [ -n "$ROLES" ]; then
+    LISTED=$(cb worker list) || fail "worker list"
+    OLDIFS=$IFS; IFS='|'; for r in $ROLES; do echo "$LISTED" | grep -q "$r" || fail "the team's role $r is not listed when the Orchestrator starts: $LISTED"; done; IFS=$OLDIFS
+    step "roles listed: $ROLES"
+fi
 # The other members join the board as their terminals start (a few seconds apart): an Orchestrator waits for the ones it assigns to, as its brief tells it.
 joined() { cb subscribers | grep -q "$1"; }
 wait_for "Lead Developer on the board" joined "Lead Developer"

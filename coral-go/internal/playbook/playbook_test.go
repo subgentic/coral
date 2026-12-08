@@ -281,3 +281,38 @@ func TestTeamModelsAndCapabilitiesParseAndAreCheckedAgainstTheTemplate(t *testin
 	assert.Contains(t, err.Error(), `"git_write"`)
 	assert.Contains(t, err.Error(), "can only remove capabilities")
 }
+
+// #25143: team.workers names a role of the template or defines one; a repository's playbook may not define a role that does more than the template's members.
+func TestTeamWorkersParseAndAreCheckedAgainstTheTemplate(t *testing.T) {
+	src := "name: x\nintake: {any: true}\nteam:\n  template: docs-crew\n  workers:\n    - Proofreader\n    - Ghost\n    - { name: Writer, role: Developer, purpose: writes, agent_type: claude, instructions: Write it., allow: [file_read, file_write] }\n"
+	p, err := Parse("x", []byte(src))
+	require.NoError(t, err)
+	require.Len(t, p.Team.Workers, 3)
+	assert.Nil(t, p.Team.Workers[0].Def, "a bare name takes the template's role")
+	assert.Equal(t, []string{"file_read", "file_write"}, p.Team.Workers[2].Def.Allow)
+
+	members := []Member{{Name: "Lead", Allow: []string{"file_read", "file_write"}}}
+	require.NoError(t, p.CheckRoles([]string{"Proofreader"}, members))
+	assert.Contains(t, p.Notes, "team.workers names Ghost, which docs-crew has no role of; ignored")
+	p.Dir = "/repo"
+	require.NoError(t, p.CheckRoles([]string{"Proofreader"}, members), "a role within the members' own is fine in a repository")
+	p.Team.Workers[2].Def.Allow = []string{"file_read", "shell"}
+	err = p.CheckRoles([]string{"Proofreader"}, members)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `"shell"`)
+	p.Dir = ""
+	require.NoError(t, p.CheckRoles([]string{"Proofreader"}, members), "Coral's own folder may give a role more")
+
+	for name, bad := range map[string]string{
+		"not a list": "workers: Proofreader",
+		"folder":     "workers: [{ name: W, working_dir: /etc }]",
+		"permission": "workers: [{ name: W, permission_mode: custom:x }]",
+		"no name":    "workers: [{ role: R }]",
+		"twice":      "workers: [A, a]",
+		"bad cap":    "workers: [{ name: W, allow: [root] }]",
+		"bad model":  "workers: [{ name: W, model: 'a b;c' }]",
+	} {
+		_, err := Parse("x", []byte("name: x\nintake: {any: true}\nteam:\n  template: coding-team\n  "+bad+"\n"))
+		require.Error(t, err, name)
+	}
+}

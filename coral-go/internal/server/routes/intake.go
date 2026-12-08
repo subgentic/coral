@@ -463,6 +463,10 @@ func (h *IntakeHandler) loadPlaybooks(ctx context.Context) ([]*playbook.Playbook
 					probs = append(probs, playbook.Problem{File: p.File, Reason: err.Error()})
 					continue
 				}
+				if err := p.CheckRoles(workerNames(h.templateRoles(ctx, p.Team.Template)), playbookMembers(members)); err != nil {
+					probs = append(probs, playbook.Problem{File: p.File, Reason: err.Error()})
+					continue
+				}
 			}
 			all = append(all, p)
 		}
@@ -540,7 +544,12 @@ func (h *IntakeHandler) startTeam(r *http.Request, pb *playbook.Playbook, ask pl
 		return "", "", http.StatusUnprocessableEntity, map[string]any{"ok": false, "code": "playbook_template_missing", "playbook": pb.Name, "playbook_file": playbookLabel(pb),
 			"error": "team.template names a team template this computer no longer has; it has: " + strings.Join(h.templateSlugs(r.Context()), ", ")}
 	}
+	// The members are read again here, as they are now: a saved template edited since the load cannot come out wider than the file was checked for (#25143).
+	if err := pb.CheckNarrow(playbookMembers(agents)); err != nil {
+		return "", "", http.StatusUnprocessableEntity, map[string]any{"ok": false, "code": "playbook_widens", "playbook": pb.Name, "playbook_file": playbookLabel(pb), "error": err.Error()}
+	}
 	agents = applyPlaybookMembers(pb, agents)
+	roles := teamRoles(pb, h.templateRoles(r.Context(), pb.Team.Template), firstNonEmptyType(pb.Team.AgentType))
 	req := launchTeamRequest{
 		BoardName:  intakeBoardName(pb.Name, ask.ID, intakeID),
 		NewBoard:   true,
@@ -562,7 +571,13 @@ func (h *IntakeHandler) startTeam(r *http.Request, pb *playbook.Playbook, ask pl
 	for _, m := range agents {
 		memberNames = append(memberNames, m.Name)
 	}
-	lctx := context.WithValue(r.Context(), launchBeforeAgentsKey{}, func(pctx context.Context, boardID string) error { return prepare(pctx, boardID, memberNames) })
+	lctx := context.WithValue(r.Context(), launchBeforeAgentsKey{}, func(pctx context.Context, boardID string) error {
+		if err := h.seedRoles(pctx, boardID, roles); err != nil { // the roles are on the board before the first agent starts: its prompt lists them (#25143)
+			slog.Warn("[intake] the team's roles were not saved", "board", boardID, "error", err)
+			return errors.New("the team's roles could not be saved")
+		}
+		return prepare(pctx, boardID, memberNames)
+	})
 	lr := r.Clone(context.WithValue(lctx, teamLedKey{}, true)) // an ask started this team: its Orchestrator leads it on its own (#25132)
 	lr.Body = io.NopCloser(bytes.NewReader(js))
 	lr.ContentLength = int64(len(js))
@@ -655,11 +670,34 @@ func applyPlaybookMembers(pb *playbook.Playbook, members []launchTeamAgent) []la
 		if m := pb.ModelOf(members[i].Name); m != "" {
 			members[i].Model = m
 		}
-		if len(pb.Team.Capabilities) == 0 || members[i].Capabilities == nil {
+		if len(pb.Team.Capabilities) == 0 {
 			continue
 		}
-		allow, deny := pb.Narrowed(playbook.Member{Name: members[i].Name, Allow: members[i].Capabilities.Allow, Deny: members[i].Capabilities.Deny})
-		members[i].Capabilities = &agent.Capabilities{Allow: allow, Deny: deny}
+		// A member whose template names no capabilities (a saved one) has the launch's default: a deny of the playbook's still applies to it, as the list it adds to (#25143).
+		var have agent.Capabilities
+		if members[i].Capabilities != nil {
+			have = *members[i].Capabilities
+		}
+		allow, deny := pb.Narrowed(playbook.Member{Name: members[i].Name, Allow: have.Allow, Deny: have.Deny})
+		if len(allow) > 0 || len(deny) > 0 {
+			members[i].Capabilities = &agent.Capabilities{Allow: allow, Deny: deny}
+		}
 	}
 	return members
+}
+
+func workerNames(ws []board.Worker) []string {
+	out := make([]string, 0, len(ws))
+	for _, w := range ws {
+		out = append(out, w.Name)
+	}
+	return out
+}
+
+// firstNonEmptyType is the agent type a role a playbook defines takes when it names none: the playbook's team type, else Claude.
+func firstNonEmptyType(t string) string {
+	if t == "" || t == "terminal" {
+		return "claude"
+	}
+	return t
 }

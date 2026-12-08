@@ -3,9 +3,14 @@ package routes
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"log/slog"
 	"strings"
 
 	"github.com/subgentic/coral/internal/agent"
+	"github.com/subgentic/coral/internal/board"
+	"github.com/subgentic/coral/internal/clitext"
+	"github.com/subgentic/coral/internal/playbook"
 	setreg "github.com/subgentic/coral/internal/settings"
 	"github.com/subgentic/coral/internal/teamtemplates"
 )
@@ -31,6 +36,7 @@ type savedTemplate struct {
 		Knowledge    string              `json:"knowledge"`
 		Reminders    []templateReminder  `json:"reminders"`
 	} `json:"agents"`
+	Workers []board.Worker `json:"workers"` // the team's roles (#25143)
 }
 
 func (h *IntakeHandler) saved(ctx context.Context) []savedTemplate {
@@ -126,4 +132,80 @@ func askTeam(members []launchTeamAgent, brief string) []launchTeamAgent {
 	members[i].Prompt = p + " When to ask the Operator comes from the playbook's instructions and the team's working instructions. The default advice to discuss your plan with the Operator before posting assignments does not apply to this team: the ask is the brief, so post your assignments as soon as you have read the board, and do not wait for the Operator to approve a plan." +
 		"\n\nThis team was started by an ask posted to Coral's intake, and a goal for it is on the team's board (run `coral-board goal list`). Your brief:\n\n" + brief
 	return members
+}
+
+// templateRoles are the roles of the template name: the saved template's, else the built-in one's (#25143). None for a template that has no roles or this computer does not have.
+func (h *IntakeHandler) templateRoles(ctx context.Context, name string) []board.Worker {
+	slug := teamtemplates.Slug(name)
+	for _, t := range h.saved(ctx) {
+		if teamtemplates.Slug(t.Name) == slug && len(t.Agents) > 0 {
+			return t.Workers
+		}
+	}
+	t, ok := teamtemplates.Builtin(slug)
+	if !ok {
+		return nil
+	}
+	var out []board.Worker
+	for _, w := range t.Workers {
+		bw := board.Worker{Name: w.Name, Role: w.Role, Purpose: w.Purpose, AgentType: w.AgentType, Model: w.Model, Instructions: w.Instructions}
+		if w.Capabilities != nil {
+			bw.Capabilities = &board.WorkerCapabilities{Allow: w.Capabilities.Allow, Deny: w.Capabilities.Deny}
+		}
+		out = append(out, bw)
+	}
+	return out
+}
+
+// teamRoles are the roles a playbook's team starts with: team.workers when the file has it (a name takes that role of the template, a definition is a role of its own), else the template's. A name the
+// template has no role of is left out (it was noted at load). A playbook defines no folder, permission mode or skills for a role (#25143).
+func teamRoles(pb *playbook.Playbook, template []board.Worker, defaultType string) []board.Worker {
+	if len(pb.Team.Workers) == 0 {
+		return template
+	}
+	var out []board.Worker
+	for _, spec := range pb.Team.Workers {
+		if spec.Def == nil {
+			for _, w := range template {
+				if strings.EqualFold(w.Name, spec.Name) {
+					out = append(out, w)
+					break
+				}
+			}
+			continue
+		}
+		d := spec.Def
+		w := board.Worker{Name: d.Name, Role: d.Role, Purpose: d.Purpose, AgentType: d.AgentType, Model: d.Model, Instructions: d.Instructions}
+		if w.AgentType == "" {
+			w.AgentType = defaultType
+		}
+		if len(d.Allow) > 0 || len(d.Deny) > 0 {
+			w.Capabilities = &board.WorkerCapabilities{Allow: d.Allow, Deny: d.Deny}
+		}
+		out = append(out, w)
+	}
+	return out
+}
+
+// seedRoles writes the team's roles to the new board, before its first agent starts, so the Orchestrator's first prompt already lists them (#25143). A role that is not a valid one (a saved template
+// edited by hand) is left out and logged, never a reason to refuse the ask; a store failure is returned and takes the launch back.
+func (h *IntakeHandler) seedRoles(ctx context.Context, boardID string, roles []board.Worker) error {
+	if len(roles) > board.MaxWorkersPerTeam {
+		roles = roles[:board.MaxWorkersPerTeam]
+	}
+	for _, w := range roles {
+		w.CreatedAt, w.UpdatedAt = "", ""
+		if msg := board.CleanWorker(&w); msg != "" {
+			slog.Warn("[intake] a role of the team was not saved", "board", boardID, "role", clitext.Clean(w.Name), "error", msg)
+			continue
+		}
+		if _, err := h.bs.SaveWorker(ctx, boardID, "", w, false); err != nil {
+			if errors.Is(err, board.ErrWorkerExists) || errors.Is(err, board.ErrWorkerLimit) {
+				slog.Warn("[intake] a role of the team was not saved", "board", boardID, "role", clitext.Clean(w.Name), "error", err)
+				continue
+			}
+			return err
+		}
+	}
+	return nil
 }
