@@ -1,4 +1,5 @@
 . "$(dirname "$0")/lib.sh"
+export CORAL_TELEMETRY_DISABLED=1 # our own runs send no usage events (#4936)
 step "read the brief"
 grep -q "$ASK_TITLE" "$MOCK_AGENT_PROMPT_FILE" || fail "the brief does not name the ask: $ASK_TITLE"
 # A team an ask started is led by its Orchestrator on its own (#25132): its prompt tells it to plan and assign from the brief, and to close the goal itself; the interactive prompt (discuss the plan with the Operator first) is not there.

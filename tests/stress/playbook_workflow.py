@@ -107,7 +107,7 @@ try:
     # A throwaway git repository: the team's folder, with one commit for the developer to name.
     repo = root / "work" / "repo"
     repo.mkdir(parents=True)
-    env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.com", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.com", HOME=home)
+    env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.com", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.com", HOME=home, CORAL_TELEMETRY_DISABLED="1")
     git = lambda *a: subprocess.run(["git", *a], cwd=repo, env=env, check=True, capture_output=True, text=True).stdout.strip()
     git("init", "-q")
     (repo / "export.txt").write_text("csv export\n")
