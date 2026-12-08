@@ -225,6 +225,9 @@ func (h *SessionsHandler) LaunchWorker(w http.ResponseWriter, r *http.Request) {
 	if worker.PermissionMode == "default" || (strings.HasPrefix(worker.PermissionMode, "custom:") && !agentCaller(r)) { // an agent never starts an agent in a custom mode
 		req["permission_mode"] = worker.PermissionMode
 	}
+	if c := worker.Capabilities; c != nil && (len(c.Allow) > 0 || len(c.Deny) > 0) {
+		req["capabilities"] = c // the launch route caps it by the caller's own, as for any launch
+	}
 	if in.Worktree {
 		req["worktree_task"] = in.TaskID
 	}

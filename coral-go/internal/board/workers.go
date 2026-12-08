@@ -26,8 +26,17 @@ type Worker struct {
 	WorkingDir     string   `json:"working_dir,omitempty"`
 	Skills         []string `json:"skills,omitempty"`
 	PermissionMode string   `json:"permission_mode,omitempty"` // "", "default" or "custom:<id>", as the launch route takes it
-	CreatedAt      string   `json:"created_at,omitempty"`
-	UpdatedAt      string   `json:"updated_at,omitempty"`
+	// Capabilities is what this role may do without asking, in the names Coral's launch uses (file_read, file_write, shell, web_access, git_write, agent_spawn, notebook, or a rule of those). Nil: the
+	// launch's own default. The launch route still caps it by the caller's (an agent never starts a role above itself), so a role is a request, not a grant (#25138, design #25133).
+	Capabilities *WorkerCapabilities `json:"capabilities,omitempty"`
+	CreatedAt    string              `json:"created_at,omitempty"`
+	UpdatedAt    string              `json:"updated_at,omitempty"`
+}
+
+// WorkerCapabilities is the shape of the launch's capabilities ({"allow": [...], "deny": [...]}), kept here because the board does not import the agent package.
+type WorkerCapabilities struct {
+	Allow []string `json:"allow,omitempty"`
+	Deny  []string `json:"deny,omitempty"`
 }
 
 // Limits of a saved worker: what one team may hold and how long each text may be.
@@ -37,6 +46,7 @@ const (
 	MaxWorkerLine       = 80
 	MaxWorkerInstruct   = 8000
 	MaxWorkerSkills     = 20
+	MaxWorkerCapRules   = 40
 	maxWorkerFieldBytes = 512
 )
 
@@ -101,6 +111,25 @@ func CleanWorker(w *Worker) string {
 	case len(w.Skills) > MaxWorkerSkills:
 		return "a worker names at most 20 skills"
 	}
+	if c := w.Capabilities; c != nil {
+		for _, list := range []*[]string{&c.Allow, &c.Deny} {
+			kept := make([]string, 0, len(*list))
+			for _, r := range *list {
+				if r = strings.TrimSpace(r); r != "" {
+					kept = append(kept, r)
+				}
+			}
+			*list = kept
+		}
+		switch {
+		case len(c.Allow) > MaxWorkerCapRules || len(c.Deny) > MaxWorkerCapRules:
+			return "a worker names at most 40 capabilities in each list"
+		case tooLongRule(c.Allow) || tooLongRule(c.Deny):
+			return "a capability name is too long"
+		case len(c.Allow) == 0 && len(c.Deny) == 0:
+			w.Capabilities = nil // an empty set is the launch's default, as nil
+		}
+	}
 	if w.PermissionMode != "" && w.PermissionMode != "default" && !strings.HasPrefix(w.PermissionMode, "custom:") {
 		return `a worker's permission mode is "default" or a custom mode`
 	}
@@ -111,6 +140,15 @@ func CleanWorker(w *Worker) string {
 		}
 	}
 	return ""
+}
+
+func tooLongRule(rules []string) bool {
+	for _, r := range rules {
+		if len(r) > maxWorkerFieldBytes {
+			return true
+		}
+	}
+	return false
 }
 
 // ListWorkers is the team's approved workers, oldest first.
