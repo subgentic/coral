@@ -52,10 +52,17 @@ const {BASE}=require('./test_base');
   check(calls.length>0&&calls.every(u=>u.includes('/api/sessions/live/'+encodeURIComponent(clicked)+'/restart')),'Restart asks the server to restart this agent',{calls,clicked});
  }finally{
   await ev(`if(window.__stuckFetch)window.fetch=window.__stuckFetch;true`).catch(()=>{});
+  // Everything this suite started is stopped and its board removed (#25258). Clicking Restart starts a NEW agent for the same team, so killing the two sessions the page knew is not enough: the agents on the team's board are
+  // listed from the server, each stopped, until none is left, and only then is the board removed (a stopped agent still writes to its board while it shuts down, which brought a removed board back with 1 message and 1 subscriber).
+  const liveRows=()=>ev(`fetch('/api/sessions/live').then(r=>r.json()).then(l=>(Array.isArray(l)?l:l.sessions||[]).filter(s=>s.status!=='inactive').map(s=>({name:s.name,session_id:s.session_id,agent_type:s.agent_type,board:s.board||s.board_project||''})))`).catch(()=>[]);
   const now=await ev(`import((window.__coralStatic||'/static/')+'state.js').then(m=>({...m.state.currentSession}))`).catch(()=>null);
-  if(now?.session_id&&now.session_id!==session?.session_id)await ev(`fetch('/api/sessions/live/'+encodeURIComponent(${JSON.stringify(now.name||'')})+'/kill',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session_id:${JSON.stringify(now.session_id)},agent_type:'claude'})})`).catch(()=>{}); // the restarted agent
-  if(session)await ev(`fetch('/api/sessions/live/'+encodeURIComponent(${JSON.stringify(session.name)})+'/kill',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session_id:${JSON.stringify(session.session_id)},agent_type:'claude'})})`).catch(()=>{});
-  if(session?.board_project){await removeBoards(ev,[session.board_project]).catch(()=>{});await removeTeams(ev,[session.board_project]).catch(()=>{});}
+  const known=[session,now].filter(x=>x?.session_id);
+  const boards=new Set([session?.board_project,now?.board_project].filter(Boolean));
+  for(const r of await liveRows())if(known.some(k=>k.session_id===r.session_id)&&r.board)boards.add(r.board);
+  const mine=r=>known.some(k=>k.session_id===r.session_id)||(r.board&&boards.has(r.board));
+  const killMine=async()=>{for(const r of (await liveRows()).filter(mine))await ev(`fetch('/api/sessions/live/'+encodeURIComponent(${JSON.stringify(r.name)})+'/kill',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session_id:${JSON.stringify(r.session_id)},agent_type:${JSON.stringify(r.agent_type||'claude')}})})`).catch(()=>{});};
+  for(const until=Date.now()+10000;;){await killMine();if(!(await liveRows()).some(mine)||Date.now()>until)break;await new Promise(r=>setTimeout(r,100));} // sleep-ok: poll for the stopped agents to leave the live list
+  if(boards.size){await removeBoards(ev,[...boards]).catch(()=>{});await removeTeams(ev,[...boards]).catch(()=>{});}
   await restoreLaunchNotice(ev);await guard.restore();if(temp)fs.rmSync(temp,{recursive:true,force:true});await client.close();
  }
  if(failures.length)throw Error(failures.join('\n'));
