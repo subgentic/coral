@@ -28,7 +28,7 @@ const NONE = { claude: false, codex: false, agy: false };
         await ev(`${setup}.then(m => m.readyProviders(true, 'local')).then(() => { window.__checks = []; return true; })`);
         await newAgentOn('box-b');
         await waitFor(`window.__checks.filter(c => c.startsWith('box-b:')).length >= 6`, 'New agent for box-b asks box-b');
-        await new Promise(r => setTimeout(r, 500)); // sleep-ok: give a wrongly opened dialog time to appear
+        await waitFor(`window.T.state.cliReady?.['box-b']?.ready.claude === true`, 'box-b readiness answer published before the gate decides');
         assert.equal(await ev(`!!document.getElementById('setup-agent-modal')`), false, 'box-b has Claude: no set-up dialog, whatever this Coral answered');
         assert.equal(await ev(`getComputedStyle(document.getElementById('launch-modal')).display`), 'flex', 'the New agent form is open');
         await ev(`window.hideLaunchModal(); true`);

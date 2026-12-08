@@ -10,11 +10,11 @@ const SPREAD = { boxes: [
     { box: 'epoch-go', slots: 2, held: 1, runs: 14, test_runs: 12, by_kind: { 'go test': 9, 'node (CDP)': 3 } },
     { box: 'mac-heavy', slots: 2, held: 0, runs: 6, test_runs: 4, by_kind: { 'go test': 4 } }],
     boxes_used: 2, long_waits: [], fallbacks: [], setup_faults: 0, accepted_boxes: false, accepted_waits: true, accepted_falls: true, dropped: 0 };
-const MERGES = { queue: { id: 1, name: 'coral-go main', repository: { branch: 'main', available: true }, definition: {} }, queues: [{ id: 1, name: 'coral-go main' }], rows: [], releases: [] };
+const MERGES = { queue: { id: 1, name: 'sample main', repository: { branch: 'main', available: true }, definition: {} }, queues: [{ id: 1, name: 'sample main' }], rows: [], releases: [] };
 
 const STUB = `(() => { window.__spreadReads = 0; const real = window.fetch.bind(window);
     const queue = { resources: [{ name: 'mac-heavy', slots: 2, description: 'The Mac: browser suites and stress.', holders: [], queue: [] }, { name: 'heavy', slots: 3, members: ['mac-heavy', 'mini'], description: 'Heavy runs: browser suites and go test. A run goes to the first computer with a free slot.', holders: [{ id: 1, agent: 'Backend Dev', task: 12, project: 'web', note: 'go test ./...', member: 'mini', machine: 'mini', enqueued_at: new Date(Date.now() - 600000).toISOString(), granted_at: new Date(Date.now() - 540000).toISOString(), lease_until: new Date(Date.now() + 1320000).toISOString() }], queue: [{ id: 2, agent: 'QA Engineer', task: 13, project: 'web', note: 'browser suites', place: 1, enqueued_at: new Date(Date.now() - 180000).toISOString() }] }] };
-    const answers = { '/api/resources': queue, '/api/resource-spread': ${JSON.stringify(SPREAD)}, '/api/merges/queues': { queues: [{ id: 1, name: 'coral-go main' }] }, '/api/merges': ${JSON.stringify(MERGES)} };
+    const answers = { '/api/resources': queue, '/api/resource-spread': ${JSON.stringify(SPREAD)}, '/api/merges/queues': { queues: [{ id: 1, name: 'sample main' }] }, '/api/merges': ${JSON.stringify(MERGES)} };
     window.fetch = (u, o = {}) => {
         const path = new URL(String(u), location.origin).pathname;
         if (path === '/api/resource-spread') window.__spreadReads++;
@@ -95,7 +95,7 @@ const STUB = `(() => { window.__spreadReads = 0; const real = window.fetch.bind(
             await waitFor(`location.search === '?resource=heavy&tab=spread' && !!document.querySelector('#queue-tab-body .queue-spread')`, 'Back keeps Spread', 10000);
             // the Deploys queue
             await ev(`document.querySelector('${nav} button[data-key="deploy:1"]').click(); true`);
-            await waitFor(`location.search === '?deploy=1' && /^coral-go main/.test(document.querySelector('#queue-tab-body h2')?.textContent || '')`, 'the Deploys queue and its address', 10000);
+            await waitFor(`location.search === '?deploy=1' && /^sample main/.test(document.querySelector('#queue-tab-body h2')?.textContent || '')`, 'the Deploys queue and its address', 10000);
             assert.equal(await ev(`document.querySelector('#queue-tab-body h2 .queue-experimental')?.textContent`), 'Experimental');
             assert.equal(await ev(`!!document.querySelector('#queue-tab-body .queue-merges select')`), false, 'the sidebar picks the queue: no select on the page');
             await shot(`deploys-${w}`);
@@ -109,7 +109,7 @@ const STUB = `(() => { window.__spreadReads = 0; const real = window.fetch.bind(
         await open('/queue?view=spread'); // the old address of Spread across computers: the first pool's Spread tab
         await waitFor(`!!document.querySelector('#queue-tab-body .queue-spread') && document.querySelector('#queue-tab-body h2').textContent === 'heavy'`, 'old Spread address', 10000);
         await open('/queue?view=merges'); // the old address of Merges
-        await waitFor(`/^coral-go main/.test(document.querySelector('#queue-tab-body h2').textContent)`, 'old Merges address', 10000);
+        await waitFor(`/^sample main/.test(document.querySelector('#queue-tab-body h2').textContent)`, 'old Merges address', 10000);
         await open('/queue?view=resources');
         await waitFor(`!!document.querySelector('#queue-tab-body .queue-tab-table') && document.querySelector('#queue-tab-body h2').textContent === 'All resources'`, 'old Resources address: All resources (task #24936)', 10000);
         await open('/queue?view=spread&view=spread');

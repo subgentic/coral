@@ -35,7 +35,7 @@ const STUB = `(() => { const real = window.fetch; window.__calls = [];
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
-    const shot = async name => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; await new Promise(r => setTimeout(r, 400)); /* sleep-ok: a screenshot waits out transitions */ fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = async name => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; await waitFor(`document.getAnimations().filter(a => a.effect?.getComputedTiming().iterations !== Infinity).every(a => a.playState === 'finished' || a.playState === 'idle')`, 'screenshot transitions finished'); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
     const themed = async (name, w) => { for (const t of ['dark', 'light']) { await ev(`document.documentElement.setAttribute('data-theme', ${JSON.stringify(t)}); true`); await shot(`${name}-${t}-${w}`); } await ev(`document.documentElement.setAttribute('data-theme', 'dark'); true`); };
     const visit = path => ev(`history.pushState(null, '', ${JSON.stringify(path)}); window.dispatchEvent(new PopStateEvent('popstate')); true`);
     const rowSize = size => ev(`document.documentElement.setAttribute('data-row-size', ${JSON.stringify(size)}); window.dispatchEvent(new CustomEvent('coral:row-size', { detail: { size: ${JSON.stringify(size)} } })); true`);
