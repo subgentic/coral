@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/subgentic/coral/internal/safego"
 )
 
 // logDiscovery logs one line about where tmux was or was not found, and only when that line differs from the last one this process logged: the status poll and every tmux command look again, and
@@ -93,13 +95,16 @@ func cachedLoginShellTmux(wait time.Duration) string {
 	if done == nil {
 		done = make(chan struct{})
 		login.inflight = done
-		go func() {
-			p := loginShellTmux()
-			loginMissMu.Lock()
-			login.path, loginMissSet, loginMissAt, login.inflight = p, true, loginNow(), nil
-			loginMissMu.Unlock()
-			close(done)
-		}()
+		safego.Go("tmux-login-shell-lookup", func() {
+			p := ""
+			defer func() { // also on a panic safego recovers: a waiter is never left on done
+				loginMissMu.Lock()
+				login.path, loginMissSet, loginMissAt, login.inflight = p, true, loginNow(), nil
+				loginMissMu.Unlock()
+				close(done)
+			}()
+			p = loginShellTmux()
+		})
 	}
 	loginMissMu.Unlock()
 	select {
