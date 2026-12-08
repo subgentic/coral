@@ -33,7 +33,7 @@ const S = `(window.__coralStatic || '/static/')`;
         // two minutes and more go by: the next read schedules the slow pace
         const before = await ev(`window.__runReads`);
         await ev(`window.__skew = 130000; true`);
-        await waitFor(`window.__runReads > ${before} && window.__delays.at(-1) === 30000`, 'the watch backs off to 30 s', 12000);
+        await waitFor(`window.__runReads > ${before} && window.__delays.at(-1) === 30000`, 'the watch backs off to 30 s', 30000);
         await waitFor(`!!document.getElementById('sched-still-waiting')`, 'the note', 4000);
         assert.match(await ev(`document.getElementById('sched-still-waiting').textContent`), /^Still waiting to start\. Refresh$/);
         // Refresh reads now, and the fast pace is back

@@ -2,6 +2,8 @@ package board
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -10,7 +12,7 @@ import (
 )
 
 func stageQueue(list ...MergeStage) MergeQueue {
-	return MergeQueue{Name: "Shop", Repo: "/tmp/shop", Definition: MergeQueueDefinition{StageList: list}}
+	return MergeQueue{Name: "Shop", Repo: testRepoPath("shop"), Definition: MergeQueueDefinition{StageList: list}}
 }
 
 func TestStageListIsValidatedByName(t *testing.T) {
@@ -67,7 +69,7 @@ func TestStageListIsStoredReadAndRestoredToTheDefault(t *testing.T) {
 	s := testStore(t)
 	list := []MergeStage{{Key: "approved", Word: "Ready"}, {Key: "merged", Word: "Merged", Reached: &MergeStageReached{OnBranch: "main"}},
 		{Key: "tagged", Reached: &MergeStageReached{InTag: "v*"}, Group: true}}
-	q, err := s.CreateMergeQueue(t.Context(), MergeQueue{Name: "Shop", Repo: "/tmp/shop", Definition: MergeQueueDefinition{StageList: list}})
+	q, err := s.CreateMergeQueue(t.Context(), MergeQueue{Name: "Shop", Repo: testRepoPath("shop"), Definition: MergeQueueDefinition{StageList: list}})
 	require.NoError(t, err)
 	got, err := s.GetMergeQueue(t.Context(), q.ID)
 	require.NoError(t, err)
@@ -161,7 +163,7 @@ func TestAReleaseHasOneBranchEveryBatchOfItReads(t *testing.T) {
 func TestHoldsAndStageOKsAreStoredPerQueueAndTheOKIsOnlyForTheQuestionStillCurrent(t *testing.T) {
 	s := testStore(t)
 	ctx := t.Context()
-	q, err := s.CreateMergeQueue(ctx, MergeQueue{Name: "Shop", Repo: "/tmp/shop", CreatedBy: "Operator"})
+	q, err := s.CreateMergeQueue(ctx, MergeQueue{Name: "Shop", Repo: testRepoPath("shop"), CreatedBy: "Operator"})
 	require.NoError(t, err)
 	require.Error(t, s.HoldMergeItem(ctx, q.ID, 5, "  ", "DevOps"), "a hold needs a reason")
 	require.NoError(t, s.HoldMergeItem(ctx, q.ID, 5, "wait for the legal note", "DevOps"))
@@ -188,8 +190,11 @@ func TestHoldsAndStageOKsAreStoredPerQueueAndTheOKIsOnlyForTheQuestionStillCurre
 	require.NoError(t, s.AskStageOK(ctx, q.ID, MergeStageOK{Batch: 2, Stage: "production", Basis: "cccc", AskID: 12, AskedBy: "DevOps"}))
 	recs, _ = s.MergeStageOKs(ctx, q.ID)
 	assert.Equal(t, StageOKAsked, recs[0].State, "asking again makes it pending again")
-	other, err := s.CreateMergeQueue(ctx, MergeQueue{Name: "Other", Repo: "/tmp/other", CreatedBy: "Operator"})
+	other, err := s.CreateMergeQueue(ctx, MergeQueue{Name: "Other", Repo: testRepoPath("other"), CreatedBy: "Operator"})
 	require.NoError(t, err)
 	recs, _ = s.MergeStageOKs(ctx, other.ID)
 	assert.Empty(t, recs, "another queue has none")
 }
+
+// testRepoPath is an absolute folder path on every OS ("/tmp/x" is not absolute on Windows, so a queue stored with it is refused there).
+func testRepoPath(name string) string { return filepath.Join(os.TempDir(), name) }

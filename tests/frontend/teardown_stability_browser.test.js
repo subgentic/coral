@@ -1,3 +1,4 @@
+// cdp-timeout: 420 (50 rounds of everything: 40 to 60 s on a Mac, 170 to 185 s on windows-latest, where it hit the 180 s limit and passed only on its retry in four runs; #25203)
 // Nothing is left running when a view, panel or dialog closes (#5310). A long-lived dashboard opens and shuts the same things all day: Settings (every pane), the artifact viewer,
 // the agent panel (switching agents), the agent list rebuilding as agents come and go, preview tabs (an artifact, files, a diff) and every dialog that
 // opens without arguments. After a warm-up, 50 rounds of all of it may not grow what a missed teardown grows: live setInterval timers, long setTimeouts, open WebSockets,
