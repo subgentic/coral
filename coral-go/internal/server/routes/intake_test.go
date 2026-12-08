@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/subgentic/coral/internal/agent"
 	"github.com/subgentic/coral/internal/playbook"
 )
 
@@ -139,4 +140,29 @@ func TestPathsGoOnlyToACallerWhoMaySeeThem(t *testing.T) {
 func TestPlaybookLabelNamesTheFileWithoutAFolder(t *testing.T) {
 	assert.Equal(t, ".coral/playbooks/feature.yaml", playbookLabel(&playbook.Playbook{Name: "feature", Dir: "/Users/me/repo"}))
 	assert.Equal(t, "Coral playbooks folder: feature.yaml", playbookLabel(&playbook.Playbook{Name: "feature"}))
+}
+
+// #25142: the playbook's models and capabilities go to the members they name, by name in any case, and to no other; a bad model value is a bad file.
+func TestAPlaybooksModelsAndCapabilitiesGoToTheMembersItNames(t *testing.T) {
+	pb, err := playbook.Parse("x", []byte("name: x\nintake: {any: true}\nteam:\n  template: coding-team\n  models: { fixer: claude-sonnet-4-5, Ghost: opus }\n  capabilities:\n    Fixer: { deny: [shell], allow: [file_read, shell] }\n"))
+	require.NoError(t, err)
+	members := []launchTeamAgent{
+		{Name: "Fixer", Capabilities: &agent.Capabilities{Allow: []string{"file_read", "file_write", "shell"}, Deny: []string{"web_access"}}},
+		{Name: "Orchestrator", Capabilities: &agent.Capabilities{Allow: []string{"file_read", "shell"}}},
+	}
+	require.NoError(t, pb.CheckMembers(playbookMembers(members)))
+	require.Contains(t, pb.Notes, "team.models.Ghost names no member of coding-team; ignored")
+	got := applyPlaybookMembers(pb, members)
+	assert.Equal(t, "claude-sonnet-4-5", got[0].Model, "a name matches in any case")
+	assert.Equal(t, []string{"file_read", "shell"}, got[0].Capabilities.Allow)
+	assert.ElementsMatch(t, []string{"web_access", "shell"}, got[0].Capabilities.Deny, "the template's deny list and the playbook's")
+	assert.Empty(t, got[1].Model)
+	assert.Equal(t, []string{"file_read", "shell"}, got[1].Capabilities.Allow, "a member the playbook does not name is as the template has it")
+
+	_, err = playbook.Parse("x", []byte("name: x\nintake: {any: true}\nteam: {template: coding-team, models: {Fixer: 'rm -rf /'}}"))
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "team.models.Fixer")
+	_, err = playbook.Parse("x", []byte("name: x\nintake: {any: true}\nteam: {template: coding-team, capabilities: {Fixer: {allow: [root]}}}"))
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "is not a capability")
 }

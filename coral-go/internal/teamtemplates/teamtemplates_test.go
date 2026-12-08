@@ -94,15 +94,16 @@ func TestShippedCapabilitiesMatchTheDashboard(t *testing.T) {
 }
 
 // The Coding Team's developer roles can commit and push in a team an ask started (#25118); no other built-in member has more than the shipped set.
-func TestOnlyTheCodingTeamsDevelopersAlsoGetGitWrite(t *testing.T) {
+func TestOnlyTheCodingTeamsDevelopersGetGitWriteBesidesTheShippedSet(t *testing.T) {
 	for _, tpl := range Builtins() {
 		for _, a := range tpl.Agents {
 			want := tpl.Name == "Coding Team" && (a.Name == "Lead Developer" || a.Name == "DevOps Engineer" || a.Name == "Frontend Dev" || a.Name == "Backend Dev")
 			if want {
-				assert.Equal(t, []string{"git_write"}, a.AlsoAllow, tpl.Name+" / "+a.Name)
+				assert.Equal(t, append(append([]string(nil), ShippedCapabilities...), "git_write"), a.Allowed(), tpl.Name+" / "+a.Name)
 			} else {
-				assert.Empty(t, a.AlsoAllow, tpl.Name+" / "+a.Name)
+				assert.Equal(t, ShippedCapabilities, a.Allowed(), tpl.Name+" / "+a.Name)
 			}
+			assert.Empty(t, a.Denied(), tpl.Name+" / "+a.Name)
 		}
 	}
 }

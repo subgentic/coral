@@ -20,6 +20,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/subgentic/coral/internal/agent"
 	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/clitext"
 	"github.com/subgentic/coral/internal/cloud"
@@ -435,6 +436,12 @@ func (h *IntakeHandler) loadPlaybooks(ctx context.Context) ([]*playbook.Playbook
 				continue
 			}
 			p.Dir = repo
+			if members, ok := h.templateAgents(ctx, p.Team.Template, ""); ok { // models and capabilities against the template's seats; a repository's playbook may only narrow (#25142)
+				if err := p.CheckMembers(playbookMembers(members)); err != nil {
+					probs = append(probs, playbook.Problem{File: p.File, Reason: err.Error()})
+					continue
+				}
+			}
 			all = append(all, p)
 		}
 		problems = append(problems, probs...)
@@ -511,6 +518,7 @@ func (h *IntakeHandler) startTeam(r *http.Request, pb *playbook.Playbook, ask pl
 		return "", "", http.StatusUnprocessableEntity, map[string]any{"ok": false, "code": "playbook_template_missing", "playbook": pb.Name, "playbook_file": playbookLabel(pb),
 			"error": "team.template names a team template this computer no longer has; it has: " + strings.Join(h.templateSlugs(r.Context()), ", ")}
 	}
+	agents = applyPlaybookMembers(pb, agents)
 	req := launchTeamRequest{
 		BoardName:  intakeBoardName(pb.Name, ask.ID, intakeID),
 		NewBoard:   true,
@@ -599,4 +607,32 @@ func firstWords(s string) string {
 		s = s[:i]
 	}
 	return truncateRunes(s, 200)
+}
+
+// playbookMembers are a template's seats as the playbook's checks read them.
+func playbookMembers(members []launchTeamAgent) []playbook.Member {
+	out := make([]playbook.Member, 0, len(members))
+	for _, m := range members {
+		pm := playbook.Member{Name: m.Name}
+		if m.Capabilities != nil {
+			pm.Allow, pm.Deny = m.Capabilities.Allow, m.Capabilities.Deny
+		}
+		out = append(out, pm)
+	}
+	return out
+}
+
+// applyPlaybookMembers puts the playbook's team.models and team.capabilities on the members that name them (#25142). A name that is no member was noted at load and is ignored here.
+func applyPlaybookMembers(pb *playbook.Playbook, members []launchTeamAgent) []launchTeamAgent {
+	for i := range members {
+		if m := pb.ModelOf(members[i].Name); m != "" {
+			members[i].Model = m
+		}
+		if len(pb.Team.Capabilities) == 0 || members[i].Capabilities == nil {
+			continue
+		}
+		allow, deny := pb.Narrowed(playbook.Member{Name: members[i].Name, Allow: members[i].Capabilities.Allow, Deny: members[i].Capabilities.Deny})
+		members[i].Capabilities = &agent.Capabilities{Allow: allow, Deny: deny}
+	}
+	return members
 }

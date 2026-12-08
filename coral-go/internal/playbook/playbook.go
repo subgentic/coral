@@ -11,6 +11,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/subgentic/coral/internal/agentmodels"
 	"github.com/subgentic/coral/internal/teamtemplates"
 	"io"
 	"os"
@@ -142,6 +143,16 @@ type Team struct {
 	Brief     string
 	Dir       string // an absolute folder to start the team in; default: the repository that holds the playbook
 	AgentType string
+	// Models is the model of a member by its name ("" for none): team.models (#25142). A name that is no member of the template is a note, never an error (CheckMembers).
+	Models map[string]string
+	// Capabilities narrow (or, in Coral's own playbooks folder, set) what a member may do: team.capabilities.<member>.allow and .deny (#25142). CheckMembers refuses a widening in a repository's playbook.
+	Capabilities map[string]Caps
+}
+
+// Caps is one member's capability lists in a playbook. Allow replaces the template's allow list when it is given; Deny is added to the template's deny list.
+type Caps struct {
+	Allow []string
+	Deny  []string
 }
 
 // matchFields are the ask fields a match can test.
@@ -174,11 +185,16 @@ type rawPlaybook struct {
 		Extra  map[string]yaml.Node `yaml:",inline"`
 	} `yaml:"intake"`
 	Team struct {
-		Template  string               `yaml:"template"`
-		Brief     string               `yaml:"brief"`
-		Dir       string               `yaml:"dir"`
-		AgentType string               `yaml:"agent_type"`
-		Extra     map[string]yaml.Node `yaml:",inline"`
+		Template  string            `yaml:"template"`
+		Brief     string            `yaml:"brief"`
+		Dir       string            `yaml:"dir"`
+		AgentType string            `yaml:"agent_type"`
+		Models    map[string]string `yaml:"models"`
+		Caps      map[string]struct {
+			Allow []string `yaml:"allow"`
+			Deny  []string `yaml:"deny"`
+		} `yaml:"capabilities"`
+		Extra map[string]yaml.Node `yaml:",inline"`
 	} `yaml:"team"`
 	Tasks    yaml.Node            `yaml:"tasks"`
 	CloseOut yaml.Node            `yaml:"close_out"`
@@ -263,7 +279,7 @@ func Parse(name string, data []byte) (*Playbook, error) {
 			case "reuse":
 				p.Notes = append(p.Notes, "team."+k+" is read but not used yet")
 			default:
-				return nil, fmt.Errorf("team has no field %q (it has template, brief, dir, agent_type and reuse)", k)
+				return nil, fmt.Errorf("team has no field %q (it has template, brief, dir, agent_type, models, capabilities and reuse)", k)
 			}
 		}
 	}
@@ -281,6 +297,9 @@ func Parse(name string, data []byte) (*Playbook, error) {
 		p.Team.Dir = filepath.Clean(raw.Team.Dir)
 	}
 	p.Team.AgentType = strings.TrimSpace(raw.Team.AgentType)
+	if err := p.parseMembers(raw.Team.Models, raw.Team.Caps); err != nil {
+		return nil, err
+	}
 
 	if len(raw.Extra) > 0 {
 		return nil, fmt.Errorf("no field %q (a playbook has name, intake, team, tasks and close_out)", firstKey(raw.Extra))
@@ -705,4 +724,167 @@ func resolveExisting(path string) string {
 		rest = filepath.Join(filepath.Base(p), rest)
 		p = parent
 	}
+}
+
+// capabilityNames are Coral's capability names (internal/agent/permissions.go): a rule is one of them, bare or with a pattern after a colon (shell:go test *).
+var capabilityNames = map[string]bool{"file_read": true, "file_write": true, "shell": true, "web_access": true, "git_write": true, "agent_spawn": true, "notebook": true}
+
+func capabilityBase(rule string) string {
+	if i := strings.IndexByte(rule, ':'); i >= 0 {
+		return rule[:i]
+	}
+	return rule
+}
+
+func (p *Playbook) parseMembers(models map[string]string, caps map[string]struct {
+	Allow []string `yaml:"allow"`
+	Deny  []string `yaml:"deny"`
+}) error {
+	const maxMembers = 40
+	if len(models) > maxMembers || len(caps) > maxMembers {
+		return fmt.Errorf("team.models and team.capabilities name at most %d members each", maxMembers)
+	}
+	for _, name := range sortedStrings(models) {
+		m := strings.TrimSpace(models[name])
+		if strings.TrimSpace(name) == "" || len(name) > 80 {
+			return errors.New("team.models: a member name is 1 to 80 characters")
+		}
+		if m != "" && !agentmodels.ValidModelValue(m) {
+			return fmt.Errorf("team.models.%s: %q is not a model name", clip(name), clip(m))
+		}
+		if p.Team.Models == nil {
+			p.Team.Models = map[string]string{}
+		}
+		p.Team.Models[strings.TrimSpace(name)] = m
+	}
+	for _, name := range sortedStrings(caps) {
+		c := caps[name]
+		if strings.TrimSpace(name) == "" || len(name) > 80 {
+			return errors.New("team.capabilities: a member name is 1 to 80 characters")
+		}
+		out := Caps{}
+		for _, which := range []struct {
+			field string
+			in    []string
+			out   *[]string
+		}{{"allow", c.Allow, &out.Allow}, {"deny", c.Deny, &out.Deny}} {
+			if len(which.in) > 40 {
+				return fmt.Errorf("team.capabilities.%s.%s names more than 40 capabilities", clip(name), which.field)
+			}
+			for _, r := range which.in {
+				r = strings.TrimSpace(r)
+				if r == "" {
+					continue
+				}
+				if !capabilityNames[capabilityBase(r)] || len(r) > 200 {
+					return fmt.Errorf("team.capabilities.%s.%s: %q is not a capability (they are file_read, file_write, shell, web_access, git_write, agent_spawn and notebook, a rule may follow shell after a colon)", clip(name), which.field, clip(r))
+				}
+				*which.out = append(*which.out, r)
+			}
+		}
+		if p.Team.Capabilities == nil {
+			p.Team.Capabilities = map[string]Caps{}
+		}
+		p.Team.Capabilities[strings.TrimSpace(name)] = out
+	}
+	return nil
+}
+
+func sortedStrings[V any](m map[string]V) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+func clip(s string) string {
+	if len(s) > 40 {
+		return s[:40]
+	}
+	return s
+}
+
+// Member is one seat of a template as CheckMembers needs it: its name and what the template lets it do.
+type Member struct {
+	Name  string
+	Allow []string
+	Deny  []string
+}
+
+// covers says whether the template's allow rule have covers the playbook's rule want: the same rule, or a bare capability that covers its pattern (shell covers shell:go test *).
+func covers(have, want string) bool {
+	return have == want || (!strings.Contains(have, ":") && capabilityBase(want) == have)
+}
+
+// CheckMembers checks team.models and team.capabilities against the template's members. A name that is no member is a note (the template may have lost a seat since the playbook was written: warn, never
+// block). A playbook in a repository (Dir set) may only narrow: an allow rule the member's template does not give is an error naming the member and the rule; Coral's own playbooks folder may add (#25142).
+// The notes are added to p.Notes.
+func (p *Playbook) CheckMembers(members []Member) error {
+	byName := map[string]Member{}
+	for _, m := range members {
+		byName[strings.ToLower(m.Name)] = m
+	}
+	for _, name := range sortedStrings(p.Team.Models) {
+		if _, ok := byName[strings.ToLower(name)]; !ok {
+			p.Notes = append(p.Notes, fmt.Sprintf("team.models.%s names no member of %s; ignored", clip(name), clip(p.Team.Template)))
+		}
+	}
+	for _, name := range sortedStrings(p.Team.Capabilities) {
+		m, ok := byName[strings.ToLower(name)]
+		if !ok {
+			p.Notes = append(p.Notes, fmt.Sprintf("team.capabilities.%s names no member of %s; ignored", clip(name), clip(p.Team.Template)))
+			continue
+		}
+		if p.Dir == "" {
+			continue // Coral's own folder is the Operator's: it may add
+		}
+		for _, want := range p.Team.Capabilities[name].Allow {
+			given := false
+			for _, have := range m.Allow {
+				if covers(have, want) {
+					given = true
+					break
+				}
+			}
+			if !given {
+				return fmt.Errorf("team.capabilities.%s.allow: %q is not something the template gives %s; a playbook in a repository can only remove capabilities (Coral's own playbooks folder can add them)", clip(name), clip(want), clip(m.Name))
+			}
+		}
+	}
+	return nil
+}
+
+// Narrowed is the allow and deny lists a member of the template starts with after the playbook: Allow is the playbook's list when it names one, else the template's; Deny is the template's and the playbook's.
+func (p *Playbook) Narrowed(m Member) (allow, deny []string) {
+	allow, deny = append([]string(nil), m.Allow...), append([]string(nil), m.Deny...)
+	for name, c := range p.Team.Capabilities {
+		if !strings.EqualFold(name, m.Name) {
+			continue
+		}
+		if len(c.Allow) > 0 {
+			allow = append([]string(nil), c.Allow...)
+		}
+		for _, d := range c.Deny {
+			dup := false
+			for _, x := range deny {
+				dup = dup || x == d
+			}
+			if !dup {
+				deny = append(deny, d)
+			}
+		}
+	}
+	return allow, deny
+}
+
+// ModelOf is the model the playbook names for the member ("" for none).
+func (p *Playbook) ModelOf(name string) string {
+	for k, v := range p.Team.Models {
+		if strings.EqualFold(k, name) {
+			return v
+		}
+	}
+	return ""
 }

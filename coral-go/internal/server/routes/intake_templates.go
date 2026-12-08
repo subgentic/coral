@@ -97,7 +97,7 @@ func (h *IntakeHandler) templateAgents(ctx context.Context, name, brief string) 
 func builtinMembers(t teamtemplates.Template) []launchTeamAgent {
 	var members []launchTeamAgent
 	for _, a := range t.Agents {
-		m := launchTeamAgent{Name: a.Name, Prompt: a.Prompt, AgentType: a.AgentType, Capabilities: &agent.Capabilities{Allow: append(append([]string(nil), teamtemplates.ShippedCapabilities...), a.AlsoAllow...)}}
+		m := launchTeamAgent{Name: a.Name, Prompt: a.Prompt, AgentType: a.AgentType, Capabilities: &agent.Capabilities{Allow: a.Allowed(), Deny: a.Denied()}}
 		for _, r := range a.Reminders {
 			m.Reminders = append(m.Reminders, templateReminder{Text: r.Text, Kind: r.Kind, At: r.At})
 		}
