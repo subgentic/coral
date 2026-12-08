@@ -14,6 +14,14 @@ if [ -n "$ROLES" ]; then
     LISTED=$(cb worker list) || fail "worker list"
     OLDIFS=$IFS; IFS='|'; for r in $ROLES; do echo "$LISTED" | grep -q "$r" || fail "the team's role $r is not listed when the Orchestrator starts: $LISTED"; done; IFS=$OLDIFS
     step "roles listed: $ROLES"
+    # A team with roles starts them and nothing else (#25144): an ad-hoc launch is refused with team_roles_only (not orchestrator_access_off: the team's grant is on), then a role starts through worker launch (the last one: it asks for no capability the Orchestrator lacks, which the launch cap would refuse).
+    CA="$(dirname "$MOCK_AGENT_CORAL_BOARD")/coral-agent"
+    ADHOC=$("$CA" launch "$(pwd)" --type claude --name "Ad Hoc" --prompt "Hello." 2>&1) && fail "an ad-hoc launch was not refused on a team that has roles: $ADHOC"
+    echo "$ADHOC" | grep -q "starts only its own roles" || fail "the ad-hoc launch was refused for another reason: $ADHOC"
+    step "ad-hoc launch refused: team_roles_only"
+    FIRST=${ROLES##*|}
+    cb worker launch "$FIRST" >/dev/null || fail "worker launch $FIRST"
+    step "role $FIRST launched"
 fi
 # The other members join the board as their terminals start (a few seconds apart): an Orchestrator waits for the ones it assigns to, as its brief tells it.
 joined() { cb subscribers | grep -q "$1"; }

@@ -812,6 +812,12 @@ team:
 	code, out := e.post(t, `{"source":"tpl","id":"W-1","title":"Plain","labels":["plain"]}`, e.withKey)
 	require.Equal(t, http.StatusCreated, code, out)
 	assert.ElementsMatch(t, []string{"Proofreader", "Screenshotter"}, roles(out["board_id"].(string)), "the template's roles are on the board")
+	st, serr := e.srv.boardStore.GetBoardSettings(ctx, out["board_id"].(string))
+	require.NoError(t, serr)
+	assert.True(t, st.RolesOnly, "a team that has roles starts with roles_only on (#25144)")
+	for _, w := range func() []board.Worker { x, _ := e.srv.boardStore.ListWorkers(ctx, out["board_id"].(string)); return x }() {
+		assert.Equal(t, e.work, w.WorkingDir, "a role with no folder works in the team's folder: %s", w.Name)
+	}
 	ws, _ := e.srv.boardStore.ListWorkers(ctx, out["board_id"].(string))
 	for _, w := range ws {
 		if w.Name == "Proofreader" {

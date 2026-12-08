@@ -207,5 +207,14 @@ func (h *IntakeHandler) seedRoles(ctx context.Context, boardID string, roles []b
 			return err
 		}
 	}
+	// A team that has roles starts them and nothing else: its Orchestrator's own launches are held to them (#25144). A team whose roles were all left out has none to hold it to.
+	if have, err := h.bs.ListWorkers(ctx, boardID); err != nil {
+		return err
+	} else if len(have) > 0 {
+		on := true
+		if _, err := h.bs.UpdateBoardSettings(ctx, boardID, board.BoardSettingsUpdate{RolesOnly: &on}); err != nil {
+			return err
+		}
+	}
 	return nil
 }

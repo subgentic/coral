@@ -232,7 +232,7 @@ func (h *SessionsHandler) LaunchWorker(w http.ResponseWriter, r *http.Request) {
 		req["worktree_task"] = in.TaskID
 	}
 	raw, _ := json.Marshal(req)
-	inner2, _ := http.NewRequestWithContext(r.Context(), http.MethodPost, "/api/sessions/launch", strings.NewReader(string(raw)))
+	inner2, _ := http.NewRequestWithContext(context.WithValue(r.Context(), workerLaunchKey{}, true), http.MethodPost, "/api/sessions/launch", strings.NewReader(string(raw)))
 	inner2.Header, inner2.RemoteAddr, inner2.Host, inner2.TLS = r.Header.Clone(), r.RemoteAddr, r.Host, r.TLS
 	inner2.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()

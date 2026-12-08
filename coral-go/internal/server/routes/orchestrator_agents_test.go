@@ -70,6 +70,7 @@ func newOrchRig(t *testing.T) *orchRig {
 	rt.Post("/api/sessions/live/{sessionID}/archive", h.ArchiveSession)
 	rt.Post("/api/sessions/launch", h.Launch)
 	rt.Post("/api/sessions/launch-team", h.LaunchTeam)
+	rt.Post("/api/board/{project}/workers/{name}/launch", h.LaunchWorker)
 	own := httptest.NewServer(rt)
 	t.Cleanup(func() { own.Close(); srv.Close() })
 	return &orchRig{t: t, server: own.URL, h: h, ss: ss, sid: map[string]string{}, tok: map[string]string{}, term: term, work: t.TempDir()}

@@ -145,6 +145,8 @@ try:
         step(f"[{name}] the playbook that took it is {name}", reply.get("playbook") == name)
         step(f"[{name}] the poster got the callback secret once", len(secret) == 64)
 
+        agents += 1 if roles else 0  # the Orchestrator starts the team's first role (#25144)
+
         def sessions():
             return [s for s in api("GET", "/api/sessions/live") if s.get("board_project") == board]
 
