@@ -239,6 +239,9 @@
     "bare_api_fetch_census.test.mjs": [
       "coral-go/**"
     ],
+    "board_glossary_decorate.test.mjs": [
+      "coral-go/pkg/frontend/static/board_decorate.js"
+    ],
     "board_tab_name_browser.test.js": [
       "coral-go/pkg/frontend/static/board_chat.js",
       "coral-go/pkg/frontend/static/board_window.js"

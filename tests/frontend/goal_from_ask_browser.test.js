@@ -33,8 +33,9 @@ const ASK = { id: 'in-0123456789ab', source: 'linear', ext_id: 'ENG-812', title:
             await Page.navigate({ url: `${BASE}/team/${B}/goals/${id}` }); await Page.loadEventFired(); await install(); await coralReady(ev);
             await waitFor(`!!document.querySelector('.goals-detail-title') && document.querySelector('.goals-detail-title').getClientRects().length > 0`, at + 'the goal page', 15000);
             await waitFor(`!!document.querySelector('.goal-ask-line:not([hidden])')`, at + 'the From the ask line', 8000);
-            await waitFor(`performance.getEntriesByType('resource').some(r => new RegExp('/api/board/${B}/goals(\\\\?|$)').test(r.name))`, at + 'the goals list read too', 8000);
-            await new Promise(r => setTimeout(r, 500)); // sleep-ok: the list's update of the goal lands after its read
+            // Await the list loader itself: the response entry precedes its update of the open goal.
+            await ev(`import((window.__coralStatic || '/static/') + 'goals_view.js').then(m => m.loadGoals()).then(() => true)`);
+            await waitFor(`!!document.querySelector('.goal-ask-line:not([hidden])')`, at + 'the ask line after the goals list update', 8000);
             const line = await ev(`document.querySelector('.goal-ask-line:not([hidden])')?.textContent || ''`);
             assert.match(line, /From the ask linear ENG-812, playbook feature\. Rules: 1 warning, 1 override\./, at + 'the ask, the playbook and the rule counts, still there after the list updates: ' + line);
             assert.match(line, /Open the ask/, at + 'a way to the ask');
