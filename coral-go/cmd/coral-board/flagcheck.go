@@ -72,6 +72,21 @@ func checkKnownFlags(args []string) error {
 		spec = clihelp.FlagSpec{Values: []string{"--pool", "--timeout"}, Positional: -1} // everything after -- is the command
 	case "ask":
 		spec = clihelp.FlagSpec{Values: []string{"--note", "--board"}, Positional: 4}
+	case "playbook":
+		if len(rest) < 2 || rest[0] != "step" {
+			return nil
+		}
+		switch rest[1] {
+		case "add":
+			spec = clihelp.FlagSpec{Values: []string{"--at"}, Positional: 1}
+		case "remove":
+			spec = clihelp.FlagSpec{Positional: 1}
+		case "list":
+			spec = clihelp.FlagSpec{}
+		default:
+			return nil
+		}
+		rest = rest[2:]
 	case "worker":
 		spec = clihelp.FlagSpec{Bools: []string{"--json", "--worktree", "--remove-worktree"}, Values: []string{"--task"}, Positional: 2}
 	case "goal":

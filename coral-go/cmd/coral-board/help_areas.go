@@ -43,7 +43,7 @@ var boardAreas = []clihelp.Area{
 	{
 		Name: "tasks", Summary: "Tasks and goals: assign work, claim it, finish it, track what it serves.",
 		What:     "Work to produce (code, tests, docs, a review) is a task. Goals say what the team is working toward; a task can serve one. Tasks notify their assignee, so no separate post is needed.",
-		Commands: []string{"task", "goal", "workflow"},
+		Commands: []string{"task", "goal", "workflow", "playbook"},
 		Examples: []string{
 			`coral-board task add "Fix the login bug" --assignee "Backend Dev" --priority high --body "details"`,
 			`coral-board task claim                              # the next task assigned to you`,

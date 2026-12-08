@@ -307,14 +307,22 @@ func labelsJSON(labels []string) string {
 }
 
 func rulesJSON(pb *playbook.Playbook) string {
-	if !pb.Rules.Active() {
+	open := pb.IsWorkflowOpen()
+	if !pb.Rules.Active() && !open { // nothing to enforce and nothing an Orchestrator may add to
 		return ""
 	}
-	b, err := json.Marshal(board.PlaybookRules{Reviewers: pb.Rules.Reviewers, Evidence: pb.Rules.Evidence, Level: pb.Rules.Level, ReviewersLevel: pb.Rules.ReviewersLevel, EvidenceLevel: pb.Rules.EvidenceLevel, EvidenceLevels: pb.Rules.EvidenceLevels, Needs: boardNeeds(pb.Rules.Needs), ReviewersFrom: pb.Rules.ReviewersFrom, By: boardBy(pb.Rules.By), AskOperator: boardAsk(pb.Rules.AskOperator), CloseOnDone: pb.Rules.CloseOnDone})
+	r := boardRules(pb.Rules)
+	r.Workflow, r.WorkflowOpen = pb.WorkflowText, open
+	b, err := json.Marshal(r)
 	if err != nil {
 		return ""
 	}
 	return string(b)
+}
+
+// boardRules is the playbook's task rules as the board stores them.
+func boardRules(in playbook.Rules) board.PlaybookRules {
+	return board.PlaybookRules{Reviewers: in.Reviewers, Evidence: in.Evidence, Level: in.Level, ReviewersLevel: in.ReviewersLevel, EvidenceLevel: in.EvidenceLevel, EvidenceLevels: in.EvidenceLevels, Needs: boardNeeds(in.Needs), ReviewersFrom: in.ReviewersFrom, By: boardBy(in.By), AskOperator: boardAsk(in.AskOperator), CloseOnDone: in.CloseOnDone}
 }
 
 // boardAsk is the playbook's Operator sign-off as the board stores it.
