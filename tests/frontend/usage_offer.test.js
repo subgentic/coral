@@ -91,6 +91,29 @@ const { JSDOM } = require('jsdom');
     assert.ok(banner(), 'asked once the prompt has closed');
     reset();
 
+    // the race (UI review of task #25263): the alert offer comes due first and waits for a still pointer; the usage question comes up during that wait.
+    // The question keeps the place, and the alert offer is not spent: a later agent start offers it.
+    const store = dom.window.localStorage, still = () => new Promise(r => setTimeout(r, alerts.STILL_MS + 400));
+    store.removeItem(alerts.ALERTS_OFFERED_KEY); store.removeItem(alerts.ALERTS_REOFFERED_KEY);
+    assert.strictEqual(alerts.offerAlertsAfterLaunch(), true, 'the alert offer is due and waits');
+    assert.strictEqual(await m.offerUsageStats(), true, 'the usage question comes up during the wait');
+    await still();
+    assert.strictEqual(document.getElementById('alerts-offer-banner'), null, 'one strip at a time: no alert strip under the question');
+    assert.strictEqual(store.getItem(alerts.ALERTS_OFFERED_KEY), null, 'the alert offer was given back, not spent');
+    reset();
+    assert.strictEqual(alerts.offerAlertsAfterLaunch(), true, 'a later agent start offers it again');
+    await still();
+    assert.ok(document.getElementById('alerts-offer-banner'), 'and it shows once the question is gone');
+    assert.strictEqual(store.getItem(alerts.ALERTS_OFFERED_KEY), '1', 'now it is spent');
+    reset();
+    // the same for the one second offer
+    assert.strictEqual(alerts.offerAlertsAgain(0, alerts.REOFFER_AFTER_MS + 1), true, 'the second offer is due and waits');
+    await m.offerUsageStats();
+    await still();
+    assert.strictEqual(document.getElementById('alerts-offer-banner'), null);
+    assert.strictEqual(store.getItem(alerts.ALERTS_REOFFERED_KEY), null, 'the second offer was given back, not spent');
+    reset();
+
     console.log('PASS usage_offer');
     process.exit(0);
 })().catch(err => { console.error(err); process.exit(1); });
