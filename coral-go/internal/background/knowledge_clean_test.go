@@ -37,7 +37,7 @@ func TestADistilledDocumentKeepsNoChatterAndTheIndexIsTitledByTheTeam(t *testing
 	assert.Contains(t, out.IndexMD, "title: coral-test")
 	assert.Contains(t, out.IndexMD, "# coral-test — Team Knowledge")
 	assert.NotContains(t, out.IndexMD, "b-kcvwz7n4h7 — Team Knowledge")
-	assert.NotContains(t, out.Agents["Developer 2"].FinalMD, "couldn't save")
+	assert.NotContains(t, out.Agents["Developer"].FinalMD, "couldn't save")
 	assert.Equal(t, "coral-test", teamTitle("b-kcvwz7n4h7", "/Users/x/coral-test"))
 	assert.Equal(t, "This team", teamTitle("b-kcvwz7n4h7", ""))
 	assert.Equal(t, "my-team", teamTitle("my-team", "/x/y"))

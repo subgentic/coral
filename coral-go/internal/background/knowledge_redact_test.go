@@ -33,6 +33,9 @@ func knowledgeFiles(t *testing.T, coralDir, team string) map[string]string {
 	require.NoError(t, err)
 	out := map[string]string{}
 	for _, e := range entries {
+		if e.IsDir() { // retired/ (#25229)
+			continue
+		}
 		b, err := os.ReadFile(filepath.Join(dir, e.Name()))
 		require.NoError(t, err)
 		out[e.Name()] = string(b)

@@ -207,7 +207,7 @@ Teams are also managed through the session endpoints:
 
 ## Knowledge distillation
 
-Distillation reads the team's agent transcripts and writes a knowledge bundle (an overview plus one document per agent) that is injected into the prompts of the team's agents when they start or wake.
+Distillation reads the team's agent transcripts and writes a knowledge bundle (an overview plus one document per role) that is injected into the prompts of the team's agents when they start or wake.
 
 | Method | Path | Purpose |
 |---|---|---|
@@ -218,6 +218,8 @@ Distillation reads the team's agent transcripts and writes a knowledge bundle (a
 Reading a team's bundle (`GET …/knowledge`, and one agent's document `GET …/knowledge/{agentName}`) and changing one (`PUT …/knowledge/{agentName}`) are the Operator's: an agent's session token gets 403 `forbidden_for_agent`. An agent does not need them, because the bundle is already in the prompt it starts or wakes with.
 
 Status: `{team_name, status: "running"|"complete"|"failed", progress: {phase, agent, total, completed}, error, started_at, finished_at}` (times RFC 3339 UTC). Phases: `starting`, `extracting` (pass 1, per agent), `cross-referencing` (pass 2), `formatting` (pass 3). The last finished run is kept per team so a dashboard can show when the knowledge was updated, or that the last run failed. Runs are tracked in memory: after a restart a team reads `none` (an interrupted run is never reported as running); start it again.
+
+**One document per role (#25229).** Agents that differ only by a trailing number are one role: `Frontend Dev`, `Frontend Dev 2` and `Frontend Dev 3` share the document `frontend-dev.md`, built from what pass 1 read in each of their transcripts, and the index has one row for the role. A name with no number (`Frontend Dev Teams UI`) is its own role; any trailing number goes, so `Agent 007` is `Agent`. An agent named `Frontend Dev 2` is given its role's document when it starts or wakes. On the next run, an older per-number document of a role in the run (`frontend-dev-2.md`) is moved into a `retired/` folder beside the rest, not deleted; other files in the folder stay. A run of one agent reads its whole role, so it does not replace what the role's other agents taught.
 
 A `complete` run can be partial. `failed_agents: [{agent, error}]` lists the agents whose knowledge could not be extracted (a Claude CLI call failed): each keeps its earlier knowledge file, if any, and is listed in the index only then; the error text never goes into any agent's document. `collaboration_error` is set when the cross-referencing pass failed, and the documents were built without it. When every agent's extraction fails, the run is `failed` and nothing is written, so the earlier knowledge stays as it was.
 
