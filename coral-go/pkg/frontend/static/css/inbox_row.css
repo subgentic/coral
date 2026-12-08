@@ -416,5 +416,5 @@
 
 /* Inbox task identity stays the same at every stage; the status chip names the stage (#24906). */
 :is(#group-table-view[data-group^="hub-inbox:"], #inbox-page) .ir-kind-task > svg { display: none; }
-:is(#group-table-view[data-group^="hub-inbox:"], #inbox-page) .ir-kind-task { color: var(--text-secondary); }
+:is(#group-table-view[data-group^="hub-inbox:"], #inbox-page) .ir-kind-task { color: var(--accent); } /* light blue, the theme accent (the Operator, task #25222): 3:1 or more on the row in both themes; the goal flag keeps its purple */
 :is(#group-table-view[data-group^="hub-inbox:"], #inbox-page) .ir-kind-task::after { content: ''; display: inline-block; width: 16px; height: 16px; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat; }
