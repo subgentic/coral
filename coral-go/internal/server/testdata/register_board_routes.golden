@@ -56,6 +56,7 @@ GET /api/board/{project}/messages/search | (*BoardHandler).SearchMessages-fm
 GET /api/board/{project}/orchestrator-grant | (*SessionsHandler).OrchestratorGrant-fm
 GET /api/board/{project}/paused | (*BoardHandler).GetPaused-fm
 GET /api/board/{project}/peek | (*BoardHandler).PeekAgent-fm
+GET /api/board/{project}/playbook/steps | (*BoardHandler).ListPlaybookSteps-fm
 GET /api/board/{project}/proposals | (*BoardHandler).ListProposals-fm
 GET /api/board/{project}/queue | (*BoardHandler).MergeQueue-fm
 GET /api/board/{project}/reef | (*SessionsHandler).ReefFeed-fm
@@ -142,6 +143,7 @@ POST /api/board/{project}/messages/mark-read | (*BoardHandler).MarkRead-fm
 POST /api/board/{project}/operator-artifacts | (*BoardHandler).UploadOperatorArtifact-fm
 POST /api/board/{project}/operator-artifacts/message | (*BoardHandler).ShareOperatorArtifacts-fm
 POST /api/board/{project}/pause | (*BoardHandler).PauseBoard-fm
+POST /api/board/{project}/playbook/steps | (*BoardHandler).EditPlaybookSteps-fm
 POST /api/board/{project}/proposals/{id}/approve | (*BoardHandler).ApproveProposal-fm
 POST /api/board/{project}/proposals/{id}/reject | (*BoardHandler).RejectProposal-fm
 POST /api/board/{project}/relay-messages | (*BoardHandler).PostRelayMessage-fm

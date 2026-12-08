@@ -35,6 +35,19 @@ if [ -n "$BODYCHECK" ]; then
     echo "$OUT" | grep -q "needs_failed: task.body must be non_empty" || fail "the empty-body task was refused for another reason: $OUT"
     step "empty-body task refused: needs_failed"
 fi
+# The playbook is open (#25149): the Orchestrator composes its team's steps with coral-board playbook step. A step that does not parse is refused; an added step shows in the list and a removed one is gone.
+if [ -n "$SIGNOFF" ]; then
+    COUNT() { cb playbook step list | grep -c '^  [0-9]'; }
+    N0=$(COUNT)
+    BAD=$(cb playbook step add '{ on: task.complete, run: rm }' 2>&1) && fail "a step with an unknown field was added: $BAD"
+    echo "$BAD" | grep -q 'no field "run"' || fail "the broken step was refused for another reason: $BAD"
+    [ "$(COUNT)" = "$N0" ] || fail "a refused step changed the list"
+    cb playbook step add '{ on: task.create, needs: { task.goal: set } }' >/dev/null || fail "playbook step add"
+    [ "$(COUNT)" = "$((N0 + 1))" ] || fail "the added step is not in the list"
+    cb playbook step remove "$((N0 + 1))" >/dev/null || fail "playbook step remove"
+    [ "$(COUNT)" = "$N0" ] || fail "the removed step is still in the list"
+    step "playbook steps: a broken step refused, one added, one removed"
+fi
 for kind in $KINDS; do
     if [ "$kind" = docs ]; then T=$(mk "Write the export how-to" "Write it and submit it for review: a docs change, no pull request or commit is asked."); elif [ "$kind" = happy ]; then T=$(mk "Build the export: with its pull request" "Do the work, submit it for review with the pull request link and the commit."); else T=$(mk "Build the export docs: first without a link" "First try to complete without a pull request link (it must be refused), then submit it for review with the link but no commit."); fi
     [ -n "$T" ] || fail "task add gave no id"

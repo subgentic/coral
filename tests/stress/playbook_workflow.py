@@ -185,6 +185,9 @@ try:
 
         steps_log = (sd / "steps.log").read_text() if (sd / "steps.log").exists() else ""
         step(f"[{name}] the Orchestrator got the team-leading prompt, not the interactive one (#25132)", "Orchestrator\tgot the team-leading prompt" in steps_log, steps_log[-400:])
+        if signoff:
+            steps_log = (sd / "steps.log").read_text() if (sd / "steps.log").exists() else ""
+            step(f"[{name}] the Orchestrator composed its team's steps: a broken one refused, one added, one removed", "Orchestrator\tplaybook steps: a broken step refused, one added, one removed" in steps_log, steps_log[-400:])
         if bodycheck:
             steps_log = (sd / "steps.log").read_text() if (sd / "steps.log").exists() else ""
             step(f"[{name}] a task with no body was refused: needs_failed task.body", "Orchestrator\tempty-body task refused: needs_failed" in steps_log, steps_log[-400:])

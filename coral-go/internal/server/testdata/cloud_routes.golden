@@ -147,6 +147,7 @@ GET /api/board/{project}/messages/search view
 GET /api/board/{project}/orchestrator-grant launch
 GET /api/board/{project}/paused view
 GET /api/board/{project}/peek view
+GET /api/board/{project}/playbook/steps never
 GET /api/board/{project}/proposals view
 GET /api/board/{project}/queue view
 GET /api/board/{project}/reef never
@@ -474,6 +475,7 @@ POST /api/board/{project}/messages/mark-read never
 POST /api/board/{project}/operator-artifacts interact
 POST /api/board/{project}/operator-artifacts/message interact
 POST /api/board/{project}/pause launch
+POST /api/board/{project}/playbook/steps never
 POST /api/board/{project}/proposals/{id}/approve interact
 POST /api/board/{project}/proposals/{id}/reject interact
 POST /api/board/{project}/relay-messages never
