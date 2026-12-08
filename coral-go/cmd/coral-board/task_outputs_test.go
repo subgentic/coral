@@ -1,0 +1,196 @@
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// Task #25025 (the Windows team's local-model findings, coral://artifacts/c570747960f2…): a worker needed 4 to 5 tries to complete a task with a required output. --output builds the
+// manifest, a refusal prints the command that completes the task, and task detail shows it before the first try.
+
+const requiredName = "feat/multi-currency branch with feature and tests"
+
+// stubGit answers git rev-parse for the commits in known (short or full id -> full id) and HEAD, and git branch --points-at with branch.
+func stubGit(t *testing.T, known map[string]string, branch string) {
+	t.Helper()
+	before := gitOut
+	t.Cleanup(func() { gitOut = before })
+	gitOut = func(args ...string) (string, error) {
+		switch args[0] {
+		case "rev-parse":
+			ref := strings.TrimSuffix(args[len(args)-1], "^{commit}")
+			if full, ok := known[ref]; ok {
+				return full, nil
+			}
+			return "", errors.New("exit status 1")
+		case "branch":
+			return branch, nil
+		}
+		return "", errors.New("unexpected git call")
+	}
+}
+
+func TestAnOutputIsANameAKindAndAValue(t *testing.T) {
+	for _, c := range []struct{ in, name, kind, value string }{
+		{requiredName + "=commit:4f2a9c1", requiredName, "commit", "4f2a9c1"},
+		{"a=b: the report=text:x=y: z", "a=b: the report", "text", "x=y: z"},
+		{"screens=file: shots/a b.png ", "screens", "file", "shots/a b.png"},
+		{"notes=text:line one\nline two", "notes", "text", "line one\nline two"},
+	} {
+		n, k, v, err := parseOutputSpec(c.in)
+		require.NoError(t, err, c.in)
+		assert.Equal(t, []string{c.name, c.kind, c.value}, []string{n, k, v}, c.in)
+	}
+	for _, c := range []struct{ in, want string }{
+		{"just a name", `give --output "<name>=commit:<sha>"`},
+		{"=commit:abc", "the output's name is missing"},
+		{"x=commit:  ", "nothing after commit:"},
+		{"x=url:https://x", `give --output`},
+	} {
+		_, _, _, err := parseOutputSpec(c.in)
+		require.Error(t, err, c.in)
+		assert.Contains(t, err.Error(), c.want, c.in)
+	}
+}
+
+func TestACommitOutputMustBeACommitInThisRepository(t *testing.T) {
+	full := strings.Repeat("4f2a9c1e07", 4)
+	stubGit(t, map[string]string{"4f2a9c1": full}, "feat/multi-currency")
+	rows, err := outputRows(3, []string{requiredName + "=commit:4f2a9c1", "summary=text:Feature and tests pass", "report=file:coral://artifacts/" + strings.Repeat("ab", 32)})
+	require.NoError(t, err)
+	assert.Equal(t, []map[string]any{
+		{"name": requiredName, "kind": "commit", "revision": full, "branch": "feat/multi-currency", "content": "commit " + full + " on branch feat/multi-currency"},
+		{"name": "summary", "content": "Feature and tests pass"},
+		{"name": "report", "uri": "coral://artifacts/" + strings.Repeat("ab", 32)},
+	}, rows, "the full id and its branch; the words; a link uploaded already, as it is")
+
+	_, err = outputRows(3, []string{requiredName + "=commit:deadbee"})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `"deadbee" is not a commit in this folder's git repository`)
+	_, err = outputRows(3, []string{"a=text:x", "a=text:y"})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `--output "a" is given twice`)
+	_, err = outputRows(3, []string{"a=file:" + filepath.Join(t.TempDir(), "none.txt")})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "is not a file here")
+}
+
+func TestTheReadyCommandHasTheTasksNamesAndKeepsWhatWasGiven(t *testing.T) {
+	stubGit(t, map[string]string{"HEAD": strings.Repeat("c0ffee", 7)[:40]}, "")
+	cmd, wrong := completeHelp(3, []string{requiredName}, nil, "")
+	assert.Equal(t, `coral-board task complete 3 --output '`+requiredName+`=commit:c0ffeec0ffee'`, cmd, "nothing given: this folder's HEAD")
+	assert.Empty(t, wrong)
+
+	cmd, wrong = completeHelp(3, []string{requiredName, "Test report"}, map[string]string{"  FEAT/Multi-Currency branch with feature  and tests": "commit:4f2a9c1", "test report": "text:ok"}, "--message 'done'")
+	assert.Equal(t, `coral-board task complete 3 --output '`+requiredName+`=commit:4f2a9c1' --output 'Test report=text:ok' --message 'done'`, cmd, "names that differ in case and spaces are the task's, written its way")
+	assert.Empty(t, wrong)
+
+	cmd, wrong = completeHelp(3, []string{requiredName}, map[string]string{"fix/discount branch": "commit:4f2a9c1"}, "")
+	assert.Equal(t, []string{"fix/discount branch"}, wrong, "a name the task does not ask for is named")
+	assert.Contains(t, cmd, `--output '`+requiredName+`=commit:4f2a9c1'`, "one missing and one wrong: the value moves to the task's name")
+
+	assert.Equal(t, `"it's done"`, shellQuote("it's done"))
+	assert.Equal(t, `"it's \$5 \"now\""`, shellQuote(`it's $5 "now"`))
+}
+
+// The whole complete: --output rows are sent as the manifest, with --artifacts rows (a single object, CRLF) before them.
+func TestTaskCompleteSendsTheOutputsAsItsManifest(t *testing.T) {
+	dir := isolateBoardEnv(t)
+	t.Setenv("CORAL_SUBSCRIBER_ID", "Lead")
+	saveState(&boardState{Project: "invoice", JobTitle: "Lead"})
+	full := strings.Repeat("4f2a9c1e07", 4)
+	stubGit(t, map[string]string{"4f2a9c1": full}, "")
+	manifest := filepath.Join(dir, "out.json")
+	require.NoError(t, os.WriteFile(manifest, []byte("{\r\n \"name\": \"notes\",\r\n \"content\": \"one\r\ntwo\"\r\n}\r\n"), 0600))
+	var mu sync.Mutex
+	var body map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		if r.URL.Path == "/api/board/invoice/tasks/3/complete" {
+			require.NoError(t, json.NewDecoder(r.Body).Decode(&body))
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(`{"id":3,"title":"Multi-currency"}`))
+	}))
+	defer srv.Close()
+	serverURL = srv.URL
+	before := os.Args
+	defer func() { os.Args = before }()
+	os.Args = []string{"coral-board", "task", "complete", "3", "--artifacts", manifest, "--output", requiredName + "=commit:4f2a9c1", "--message", "done"}
+	out := captureStdout(t, cmdTask)
+	assert.Contains(t, out, "Finished Task #3 (success)")
+	mu.Lock()
+	defer mu.Unlock()
+	rows, _ := body["artifacts"].([]any)
+	require.Len(t, rows, 2, "%v", body)
+	assert.Equal(t, map[string]any{"name": "notes", "content": "one\ntwo"}, rows[0])
+	assert.Equal(t, full, rows[1].(map[string]any)["revision"])
+	assert.Equal(t, requiredName, rows[1].(map[string]any)["name"])
+}
+
+// A refusal for a missing or misnamed output prints the command that completes the task, ready to run: in a subprocess, as an agent runs it, since a refusal exits.
+func TestARefusedCompletionPrintsTheReadyCommand(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.URL.Path == "/api/health":
+			w.Write([]byte(`{"status":"ok","version":"test"}`))
+		case r.Method == "POST" && strings.HasSuffix(r.URL.Path, "/tasks/3/complete"):
+			w.WriteHeader(400)
+			w.Write([]byte(`{"error":"required output \"` + requiredName + `\" is missing"}`))
+		case r.Method == "GET" && strings.HasSuffix(r.URL.Path, "/tasks/3"):
+			w.Write([]byte(`{"id":3,"title":"Multi-currency","status":"in_progress","workflow":{"required_outputs":["` + requiredName + `"]}}`))
+		default:
+			w.Write([]byte(`{}`))
+		}
+	}))
+	defer srv.Close()
+	dir := subscribedDataDir(t, srv.URL)
+	res := runBoard(t, srv.URL, dir, "task", "complete", "3", "--message", "it's done", "--output", "fix branch=text:see the PR")
+	assert.NotEqual(t, 0, res.code, res.stderr)
+	assert.Contains(t, res.stderr, `required output "`+requiredName+`" is missing`)
+	assert.Contains(t, res.stderr, "Task #3 asks for 1 required output(s), matched by name exactly:\n  - "+requiredName)
+	assert.Contains(t, res.stderr, `Output "fix branch" is not a name this task asks for.`)
+	assert.Contains(t, res.stderr, `coral-board task complete 3 --output '`+requiredName+`=text:see the PR' --message "it's done"`)
+
+	res = runBoard(t, srv.URL, dir, "task", "complete", "3")
+	assert.Regexp(t, regexp.MustCompile(`coral-board task complete 3 --output '`+regexp.QuoteMeta(requiredName)+`=commit:([0-9a-f]{12}|<sha>)'`), res.stderr, "nothing given: a commit, this folder's HEAD")
+}
+
+func TestTaskDetailOfAnOpenTaskShowsTheCommandThatCompletesIt(t *testing.T) {
+	stubGit(t, map[string]string{"HEAD": strings.Repeat("c0ffee", 7)[:40]}, "")
+	task := map[string]any{"id": float64(3), "revision": 1, "priority": "high", "status": "in_progress", "title": "Multi-currency", "workflow": map[string]any{"required_outputs": []any{requiredName}}}
+	out := captureStdout(t, func() { printTaskRead(task, false) })
+	assert.Contains(t, out, "Task #3 asks for 1 required output(s), matched by name exactly:")
+	assert.Contains(t, out, `coral-board task complete 3 --output '`+requiredName+`=commit:c0ffeec0ffee' --message 'what was done'`)
+
+	task["status"] = "completed"
+	assert.NotContains(t, captureStdout(t, func() { printTaskRead(task, false) }), "Complete it with", "a finished task has nothing to complete")
+	task["status"], task["workflow"] = "in_progress", map[string]any{}
+	assert.NotContains(t, captureStdout(t, func() { printTaskRead(task, false) }), "Complete it with", "a task that asks for no output")
+}
+
+func TestAManifestWithALocalFileAsItsURIIsToldTheOutputThatUploadsIt(t *testing.T) {
+	dir := t.TempDir()
+	report := filepath.Join(dir, "report.md")
+	require.NoError(t, os.WriteFile(report, []byte("# ok"), 0600))
+	manifest := filepath.Join(dir, "m.json")
+	data, _ := json.Marshal(map[string]any{"name": "Test report", "uri": report})
+	require.NoError(t, os.WriteFile(manifest, data, 0600))
+	_, err := readArtifactsManifest(manifest)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "has the local file")
+	assert.Contains(t, err.Error(), "--output 'Test report=file:"+report+"'")
+}

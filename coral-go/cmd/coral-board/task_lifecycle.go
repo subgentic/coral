@@ -96,7 +96,7 @@ func cmdTaskCurrent(st *boardState, asJSON bool, rules ...bool) {
 
 func cmdTaskComplete(st *boardState, args []string) {
 	if len(args) < 1 {
-		fmt.Fprintln(os.Stderr, "Usage: coral-board task complete <id> [--revision N] [--message \"note\"]")
+		fmt.Fprintln(os.Stderr, "Usage: coral-board task complete <id> [--revision N] [--message \"note\"] [--output \"<name>=commit:<sha>\"]...")
 		clierr.Exit1()
 	}
 
@@ -109,7 +109,9 @@ func cmdTaskComplete(st *boardState, args []string) {
 	fs := flag.NewFlagSet("task-complete", flag.ContinueOnError)
 	message := fs.String("message", "", "Completion message")
 	outcome := fs.String("outcome", "success", "success or failed")
-	artifactsFile := fs.String("artifacts", "", "JSON file containing named artifacts (name, uri or content, revision, digest)")
+	artifactsFile := fs.String("artifacts", "", "JSON file containing named artifacts (name, uri or content, revision, digest); a single object is a list of one")
+	var outputs outputFlag
+	fs.Var(&outputs, "output", `A required output, repeatable: "<name>=commit:<sha>", "<name>=file:<path>" (uploaded) or "<name>=text:<words>"`)
 	expectedRevision := fs.Int("revision", 0, "Expected task revision after amendments")
 	candidateRevision := fs.String("candidate-revision", "", "Exact source/build revision represented by completion evidence")
 	clihelp.ParseFlags(fs, args[1:], func() string { return commandUsage(os.Args[1], os.Args[2:]) })
@@ -126,17 +128,45 @@ func cmdTaskComplete(st *boardState, args []string) {
 	if *candidateRevision != "" {
 		body["candidate_revision"] = *candidateRevision
 	}
+	// given: each output name the caller sent, with its --output value (or the manifest row's), so a refusal's command keeps what was right
+	given := map[string]string{}
+	var artifacts []map[string]any
 	if *artifactsFile != "" {
-		data, err := os.ReadFile(*artifactsFile)
+		rows, err := readArtifactsManifest(*artifactsFile)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			clierr.Exit1()
 		}
-		var artifacts []map[string]any
-		if err := json.Unmarshal(data, &artifacts); err != nil {
-			fmt.Fprintln(os.Stderr, "Invalid artifacts JSON:", err)
+		for _, r := range rows {
+			n, _ := r["name"].(string)
+			if uri, _ := r["uri"].(string); strings.HasPrefix(uri, "coral://artifacts/") {
+				given[n] = "file:" + uri
+			} else if rev, _ := r["revision"].(string); r["kind"] == "commit" && rev != "" {
+				given[n] = "commit:" + rev
+			} else {
+				c, _ := r["content"].(string)
+				given[n] = "text:" + c
+			}
+		}
+		artifacts = rows
+	}
+	if len(outputs) > 0 {
+		rows, err := outputRows(taskID, outputs)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
 			clierr.Exit1()
 		}
+		for _, spec := range outputs {
+			if n, k, v, perr := parseOutputSpec(spec); perr == nil {
+				given[n] = k + ":" + v
+			}
+		}
+		if artifacts, err = mergeOutputs(artifacts, rows); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			clierr.Exit1()
+		}
+	}
+	if artifacts != nil {
 		body["artifacts"] = artifacts
 	}
 	if *message != "" {
@@ -149,7 +179,20 @@ func cmdTaskComplete(st *boardState, args []string) {
 		clierr.Exit1()
 	}
 	if status != http.StatusOK {
-		fmt.Fprintf(os.Stderr, "Error completing task: %s\n", clierr.Describe(nil, status, data))
+		said := clierr.Describe(nil, status, data)
+		fmt.Fprintf(os.Stderr, "Error completing task: %s\n", said)
+		if status < 500 && outputProblem(said) {
+			var extra []string
+			if *expectedRevision > 0 {
+				extra = append(extra, fmt.Sprintf("--revision %d", *expectedRevision))
+			}
+			if *message != "" {
+				extra = append(extra, "--message "+shellQuote(*message))
+			}
+			if advice := taskOutputsAdvice(st, taskID, given, strings.Join(extra, " ")); advice != "" {
+				fmt.Fprint(os.Stderr, advice)
+			}
+		}
 		clierr.Exit1()
 	}
 
@@ -364,4 +407,21 @@ func cmdTaskRelease(st *boardState, args []string) {
 	} else {
 		fmt.Printf("Released Task #%d to the queue, unassigned\n", taskID)
 	}
+}
+
+// taskOutputsAdvice reads the task and says how to complete it with its required outputs, or "" when it asks for none (or cannot be read).
+func taskOutputsAdvice(st *boardState, taskID int64, given map[string]string, extra string) string {
+	data, status, err := apiCallRaw("GET", fmt.Sprintf("/%s/tasks/%d", url.PathEscape(st.Project), taskID), nil)
+	if err != nil || status != http.StatusOK {
+		return ""
+	}
+	var task map[string]any
+	if json.Unmarshal(data, &task) != nil {
+		return ""
+	}
+	required := requiredOutputs(task)
+	if len(required) == 0 {
+		return ""
+	}
+	return outputsAdvice(taskID, required, given, extra)
 }

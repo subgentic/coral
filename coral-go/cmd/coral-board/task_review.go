@@ -114,13 +114,8 @@ func cmdTaskReview(st *boardState, args []string, action string) {
 		body["expected_revision"] = *revision
 	}
 	if *manifest != "" {
-		data, err := os.ReadFile(*manifest)
+		artifacts, err := readArtifactsManifest(*manifest) // lenient, as task complete's (task #25025)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			clierr.Exit1()
-		}
-		var artifacts []map[string]any
-		if err := json.Unmarshal(data, &artifacts); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			clierr.Exit1()
 		}
