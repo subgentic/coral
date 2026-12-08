@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/subgentic/coral/internal/safego"
+	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -27,11 +28,21 @@ const (
 
 // AncestryTTL is how long a "no" (the branch may move) and ReleaseTTL how long "in no release yet" is reused; a "yes" and a found release never change.
 const (
+	failTTL    = 5 * time.Second
+	maxEntries = 4096
+)
+
+// They are variables so a private test Coral can shorten them (CORAL_GIT_CACHE_SECONDS, a number; the release-flow stress test, #25155, needs a branch that moved or a tag just cut to show at the next pass).
+var (
 	AncestryTTL = 20 * time.Second
 	ReleaseTTL  = 30 * time.Second
-	failTTL     = 5 * time.Second
-	maxEntries  = 4096
 )
+
+func init() {
+	if v, err := strconv.ParseFloat(os.Getenv("CORAL_GIT_CACHE_SECONDS"), 64); err == nil && v >= 0 && v <= 3600 {
+		AncestryTTL, ReleaseTTL = time.Duration(v*float64(time.Second)), time.Duration(v*float64(time.Second))
+	}
+}
 
 var (
 	shaRe     = regexp.MustCompile(`^[0-9a-fA-F]{7,64}$`)

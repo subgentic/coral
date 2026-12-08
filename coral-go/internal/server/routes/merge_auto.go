@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
 	"slices"
 	"sort"
 	"strconv"
@@ -56,7 +57,11 @@ func (h *MergesHandler) setLacks(id int64, note string) {
 
 // RunBatchReconciler brings every queue's release batches up to date now and then, until ctx ends.
 func (h *MergesHandler) RunBatchReconciler(ctx context.Context) {
-	t := time.NewTicker(mergeAutoEvery)
+	every := mergeAutoEvery
+	if v, err := strconv.ParseFloat(os.Getenv("CORAL_MERGE_BATCH_SECONDS"), 64); err == nil && v >= 0.2 && v <= 3600 { // a private test Coral passes at once (#25155)
+		every = time.Duration(v * float64(time.Second))
+	}
+	t := time.NewTicker(every)
 	defer t.Stop()
 	for {
 		h.ReconcileBatches(ctx)
