@@ -37,7 +37,7 @@ function svg(name) {
 
 // ── words ──
 const STATES = { in_progress: ['In progress', 'blue', 'active'], review_pending: ['In review', 'purple', 'inreview'], blocked: ['Blocked', 'amber', 'blocked'], parked: ['Parked', 'amber', 'blocked'],
-    completed: ['Done', 'neutral', 'done'], pending: ['Queued', 'neutral', 'waiting'], skipped: ['Cancelled', 'neutral', 'waiting'], draft: ['Draft', 'neutral', 'waiting'] };
+    completed: ['Done', 'green', 'done'], pending: ['Queued', 'slate', 'waiting'], skipped: ['Cancelled', 'neutral', 'waiting'], draft: ['Draft', 'slate', 'waiting'] }; // each state its own colour, Cancelled grey (the Operator, task #25222)
 /** A task's status as every view says it: { text, tone, ring }, or null when it is not known (no pill, an empty ring box). */
 export function taskState(status) { const s = STATES[status]; return s ? { text: s[0], tone: s[1], ring: s[2] } : null; }
 const KIND = { goal: 'Goal', task: 'Task', question: 'Question', permission: 'Permission', agent: 'Agent', post: 'Post' }, FILE = { doc: 'Document', html: 'Web page', image: 'Image', table: 'CSV table', code: 'Code', message: 'Saved message', book: 'Knowledge' };
