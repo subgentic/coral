@@ -1228,20 +1228,9 @@ const countOf = key => key === 'needs' ? needsCount(unreadReviewCount()) : key =
 /** The folders of the Inbox (#7785, the mailbox mock): one view list, a name and a count each. Needs you, Tasks and Saved open their table in the centre; */
 const FOLDER_ICONS = { needs: 'notifications', tasks: 'checklist', goals: 'flag', saved: 'saved-bookmark', artifacts: 'inventory_2', activity: 'checklist',
     chats: 'chat_bubble_outline', [BOARDS_FOLDER]: 'forum', 'chats-notes': 'edit_note', 'chats-starred': 'star', 'chats-active': 'bolt', 'chats-archived': 'folder' }; // UI/UX's existing subset choices (#8866); tagged folders keep their colour dot
-/** The phone drawer's Boards group (#9583, UI/UX's spec #9529): each team's board by its name, opening its messages in the Inbox. No unread count: nothing records what was read yet. A desktop's sidebar has the Teams folder only. */
-let boardList = []; // { key: team key, label }
-async function refreshBoards() {
-    if (!isPhoneLayout()) return;
-    try {
-        const { fetchProjects } = await importOnce('./board_fetch.js');
-        boardList = (await fetchProjects()).filter(p => !p.archived).map(p => ({ key: String(p.project), label: teamLabel(p.project, p.board_label || '') })).filter(b => b.key).sort((a, b) => a.label.localeCompare(b.label));
-    } catch { boardList = []; }
-    renderInboxNav(true);
-}
-const BOARD_ITEM = 'board:';
-const boardSection = () => (isPhoneLayout() && boardList.length ? [{ title: 'Boards', items: boardList.map(b => ({ key: BOARD_ITEM + b.key, label: b.label })) }] : []);
-/** What the folder list shows as current: on a phone an open board is its own entry of the Boards group (the folder it belongs to elsewhere is Teams). */
-const navCurrent = () => (isPhoneLayout() && page?.kind === BOARDS_SUB ? BOARD_ITEM + page.project : pageGroup());
+/* The phone drawer had a Boards group (#9583): each team's board, which the Chats folder Teams already lists, under a word a new user does not know. It was taken out with the menu's other repeats (task #25098, the v2.1.31
+ * phone walk L2); an open board is under Teams, as on a computer. */
+const navCurrent = () => pageGroup();
 const FOLDER_TIPS = { needs: 'Agents waiting for you: a question, a permission or a review', tasks: 'Tasks assigned to you, not the ones your agents work on (those are on each team\u2019s page and goal)', goals: 'The open goals of your teams', saved: 'Messages you saved for later', artifacts: 'Files agents shared', activity: 'What you did in Needs you' }; // one line each (#10074)
 // The Needs you number is the unread ones, and when the list holds more (read files are listed, not counted: #9277) it says so as the kind pills do, "1 of 4" (#12789, the Operator: "Needs you 0" over a table of read files). The welcome items are listed and never counted (#11622): they do not make it "0 of 5" on a new install.
 // #13979 (Hub beta: "0 of 1" meant nothing to a person, and the Operator kept the unread number): the badge is the unread count alone; when the list holds more, its tooltip and its spoken name say "1 unread, 4 in the list".
@@ -1256,7 +1245,7 @@ const folderSections = () => {
     const sections = [
         { title: 'Your work', items: [...item('needs', 'Needs you', countOf('needs'), { alert: !hub && countOf('needs') > 0, words: needsCountWords() }), ...item('activity', 'Activity'), ...item('saved', 'Saved', countOf('saved')), ...item('goals', 'Goals', countOf('goals')), ...(TASKS_TAB ? item('tasks', 'Tasks', countOf('tasks')) : []), ...item('artifacts', 'Artifacts', countOf('artifacts'))] },
     ].filter(section => section.items.length);
-    return [...sections, ...CH.chatSections(), ...boardSection()].map(section => ({ ...section, items: section.items.map(item => ({ ...item, tip: FOLDER_TIPS[item.key], icon: FOLDER_ICONS[item.key] || (item.key.startsWith(BOARD_ITEM) ? 'forum' : undefined) || (item.key.startsWith('chats-cli-') ? `cli:${item.key.slice(10)}` : undefined) })) }));
+    return [...sections, ...CH.chatSections()].map(section => ({ ...section, items: section.items.map(item => ({ ...item, tip: FOLDER_TIPS[item.key], icon: FOLDER_ICONS[item.key] || (item.key.startsWith('chats-cli-') ? `cli:${item.key.slice(10)}` : undefined) })) }));
 };
 let _navKey = null, _folders = null, _poll = 0;
 // The goals are read again with the live updates (api.js's list of sessions -> updateInboxTab), under coral-hub Security's four conditions (#13389), kept at the reader's own entry (refreshGoals) so showInbox, a goal action
@@ -1271,7 +1260,6 @@ const liveGoals = () => { if (!goalsVisible()) return; if (isCloud() && group ==
 state.inboxFolderRows = () => ({ sections: folderSections(), current: navCurrent(), pick: pickFolder });
 /** A folder was picked: a page that is open gives way, and the folder's table opens with the keyboard at its heading. */
 function pickFolder(key) {
-    if (key.startsWith(BOARD_ITEM)) { openItemRoute(BOARDS_SUB, key.slice(BOARD_ITEM.length), null, key); return; } // a board of the phone drawer's Boards group: its messages, in the Inbox
     if (page) closePage(false);
     setGroup(key);
     noteFolder(key);
@@ -1303,7 +1291,7 @@ function wireSaveDrop(list) {
 /** The collapsed rail keeps one icon per folder (#15347, the Operator: "Collapsing the inbox can still show the icons"): the same glyphs as the list, a tooltip and an accessible name; a click opens the folder and the rail stays collapsed. */
 function drawRail(sections, here) {
     const rail = $('sidebar-rail-inbox'); if (!rail) return;
-    const items = sections.flatMap(sec => sec.items).filter(it => !String(it.key).startsWith(BOARD_ITEM));
+    const items = sections.flatMap(sec => sec.items);
     rail.hidden = !items.length || !document.querySelector('.layout[data-sidebar-pane="hub-inbox"]'); // only while the Inbox's pane is the sidebar on screen (the layout's data-sidebar-pane)
     rail.replaceChildren(...items.map(it => {
         const b = DT.el('button', 'btn btn-quiet btn-icon btn-small sidebar-rail-btn sidebar-rail-folder'), n = Number(it.count) || 0, name = n ? `${it.label}, ${it.words || n}` : it.label;
@@ -2216,7 +2204,6 @@ export async function showInbox({ folder = '', quiet = false } = {}) {
     const secondaryCounts = () => {
         needsBootCountsReady = true;
         CH.loadChatCounts(() => renderInboxNav(true));
-        refreshBoards();
         liveGoals();
     };
     IA.refreshArtifactCount(() => renderFolderCounts()); // independent artifact query: start beside attention reads, not after their answers (#21825)
