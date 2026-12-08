@@ -48,6 +48,12 @@ func ruleNextStep(rule string, rules PlaybookRules) string {
 		return fmt.Sprintf("get %d distinct reviewers (not the author) to approve the head: ask the Orchestrator to add one with task review --to NAME, then approve again", rules.Reviewers)
 	case RuleEvidencePR:
 		return "attach the pull request link: a link row in --artifacts, or the link in the message"
+	case RuleTaskBody:
+		return "give the task a body: the Orchestrator adds it with coral-board task update ID"
+	case RuleTaskAcceptance:
+		return "add an Acceptance section or a checklist to the task's body"
+	case RuleTaskWorktree:
+		return "start the worker with its own worktree: coral-board worker launch NAME --task ID --worktree"
 	case RuleEvidenceCommit:
 		return "name the commit: submit-review --head SHA (or --candidate-revision), or a patch or landed-commit row with its revision"
 	}
@@ -82,7 +88,7 @@ func (s *Store) requireMissing(ctx context.Context, q sqlx.QueryerContext, proje
 		return nil, "", false
 	}
 	waived := s.waivedRules(ctx, q, taskID)
-	findings := ruleFindings(rules, w, message)
+	findings := ruleFindings(rules, w, message, s.taskFacts(ctx, q, project, taskID))
 	names := make([]string, 0, len(findings))
 	for rule := range findings {
 		names = append(names, rule)
@@ -90,10 +96,14 @@ func (s *Store) requireMissing(ctx context.Context, q sqlx.QueryerContext, proje
 	sort.Strings(names)
 	for _, rule := range names {
 		missing := findings[rule]
-		if missing == "" || rules.LevelOf(rule) != RuleLevelRequire || waived[rule] || (move == "submit-review" && rule == RuleReviewers) {
+		if missing == "" || rules.LevelOf(rule) != RuleLevelRequire || waived[rule] || rules.atCreate(rule) || (move == "submit-review" && rule == RuleReviewers) {
 			continue
 		}
-		miss = append(miss, rule+": "+missing)
+		if _, need := rules.need(rule); need {
+			miss = append(miss, missing) // already says "needs_failed: <field> must be <check>"
+		} else {
+			miss = append(miss, rule+": "+missing)
+		}
 		if next == "" {
 			next = ruleNextStep(rule, rules)
 		}
@@ -173,6 +183,9 @@ func ruleAsked(rules PlaybookRules, rule string) bool {
 	switch rule {
 	case RuleReviewers:
 		return rules.Reviewers > 0
+	case RuleTaskBody, RuleTaskAcceptance, RuleTaskWorktree:
+		_, ok := rules.need(rule)
+		return ok
 	case RuleEvidencePR, RuleEvidenceCommit:
 		for _, e := range rules.Evidence {
 			if rule == "evidence:"+e {
@@ -216,7 +229,7 @@ func (s *Store) TaskRules(ctx context.Context, project string, taskID int64, w T
 		return nil
 	}
 	waived := s.waivedRules(ctx, s.reader(), taskID)
-	findings := ruleFindings(rules, w, "")
+	findings := ruleFindings(rules, w, "", s.taskFacts(ctx, s.reader(), project, taskID))
 	names := make([]string, 0, len(findings))
 	for r := range findings {
 		names = append(names, r)

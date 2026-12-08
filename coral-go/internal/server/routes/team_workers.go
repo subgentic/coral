@@ -247,6 +247,9 @@ func (h *SessionsHandler) LaunchWorker(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write(rec.Body.Bytes())
 		return
 	}
+	if in.Worktree && in.TaskID > 0 {
+		_ = h.bs.RecordTaskWorktree(r.Context(), project, in.TaskID, taskWorktreeName(in.TaskID)) // the workflow's task.worktree check reads it (#25146)
+	}
 	_ = h.bs.RecordWorkerLaunch(r.Context(), project, display, worker.Name, in.TaskID) // keyed by the agent's name on the team, which is how its row and page are found
 	result["worker"], result["display_name"] = worker.Name, display
 	writeJSON(w, http.StatusOK, result)
