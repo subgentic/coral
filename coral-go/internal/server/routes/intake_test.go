@@ -93,7 +93,12 @@ func TestAnAskStartedCodingTeamIsTheDashboardsWithTheBrief(t *testing.T) {
 		}
 		assert.True(t, strings.HasPrefix(a.Prompt, want), "%s's prompt starts with the dashboard template's", a.Name)
 		require.NotNil(t, a.Capabilities)
-		assert.Equal(t, teamtemplates.ShippedCapabilities, a.Capabilities.Allow, "%s has the dashboard's shipped capabilities", a.Name)
+		wantCaps := append([]string(nil), teamtemplates.ShippedCapabilities...)
+		switch a.Name {
+		case "Lead Developer", "DevOps Engineer", "Frontend Dev", "Backend Dev":
+			wantCaps = append(wantCaps, "git_write") // #25118: the developer roles can still commit and push
+		}
+		assert.Equal(t, wantCaps, a.Capabilities.Allow, "%s has the dashboard's shipped capabilities (and git_write for a developer)", a.Name)
 	}
 	assert.Contains(t, agents[0].Prompt, "BRIEF", "the Orchestrator carries the brief")
 	for _, a := range agents[1:] {
