@@ -120,7 +120,7 @@ try:
 
     acked = []
 
-    def workflow(name, playbook_yaml, ask, kinds, tasks_expected, refusals, open_warnings, reviewers_rule=True):
+    def workflow(name, playbook_yaml, ask, kinds, tasks_expected, refusals, open_warnings, agents=7):
         """One ask from POST /api/intake to its close-out. Each step names itself on failure."""
         global received
         received.clear()
@@ -148,8 +148,8 @@ try:
         def sessions():
             return [s for s in api("GET", "/api/sessions/live") if s.get("board_project") == board]
 
-        until(f"[{name}] the team's agents are up", lambda: len(sessions()) >= 7)
-        step(f"[{name}] seven mock agents run on the team", len(sessions()) == 7)
+        until(f"[{name}] the team's agents are up", lambda: len(sessions()) >= agents)
+        step(f"[{name}] {agents} mock agents run on the team", len(sessions()) == agents)
         until(f"[{name}] the three scripted agents finish their scripts",
               lambda: {"Orchestrator", "Lead_Developer", "QA_Engineer"} <= {p.stem for p in sd.glob("*.exit")}, seconds=240)
         for n in ("Orchestrator", "Lead_Developer", "QA_Engineer"):
@@ -212,7 +212,28 @@ tasks:
     review: {{ reviewers: 1 }}
 """, {"source": "docs", "id": "DOC-7", "title": "Document the export", "text": "A short how-to for the CSV export", "labels": ["docs"]},
              ["docs"], 1, "", [])
+    # Workflow 3 (#25118): a playbook starts a template the Operator saved, not a built-in one. Three members, the same three scripted roles; one reviewer, every rule at warn.
+    saved = [{"name": "Docs Crew", "agents": [
+        {"name": "Orchestrator", "prompt": "You run the docs crew. Give each task to the Lead Developer."},
+        {"name": "Lead Developer", "prompt": "You write the docs."},
+        {"name": "QA Engineer", "prompt": "You check the docs."}]}]
+    step("the saved template is stored", api("PUT", "/api/settings", {"saved_team_templates": json.dumps(saved)}).get("ok"))
+    workflow("docs-crew", f"""name: docs-crew
+intake: {{ source: docs, match: {{ label: crew }} }}
+team:
+  template: docs-crew
+  agent_type: claude
+  dir: {repo}
+  brief: "Write the docs for {{{{title}}}} (ask {{{{id}}}}). {{{{text}}}}"
+tasks:
+  level: warn
+  move:
+    review: {{ reviewers: 1 }}
+""", {"source": "docs", "id": "DOC-8", "title": "Document the import", "text": "A short how-to for the CSV import", "labels": ["crew"]},
+             ["docs"], 1, "", [], agents=3)
+
     print(f"[playbook-workflow] {passed} steps passed", flush=True)
     (root / "pbw-counts").write_text(f"{passed} 0\n")
 finally:
     recv.shutdown()
+

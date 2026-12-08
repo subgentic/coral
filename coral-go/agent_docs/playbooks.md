@@ -2,6 +2,15 @@
 
 A **playbook** is one short file that says how a team handles a kind of ask: which asks it takes, which team starts, and, in later versions, how that team's tasks are ruled and what happens at the close-out. An **ask** is posted to Coral with one plain form; if a playbook takes it, Coral starts the team, opens a goal for the ask and briefs the Orchestrator. This is the first slice (goal #382): the intake and the team start. The task rules `reviewers` and `evidence` apply at `warn` (a miss is recorded) or `require` (the move is refused until it is met), and the Operator can waive one rule on one task; the close-out of an ask (summary, callback, sleep) applies when its goal closes (third slice); `close_out` in the file is still read and not used.
 
+## The team a playbook starts
+
+`team.template` names the team: any built-in template (`coding-team`, `consumer-research`, `dungeon-master`, `overnight-run`, `builder-and-reviewer`, `bug-sweep`, `docs-and-tests-catch-up`, `research-and-write-up`: the New team dialog's own list) or a template you saved on this computer. Write the template's name or its slug (`Bug sweep` and `bug-sweep` are the same). A saved template wins over a built-in one of the same name, as it does in the dialog's picker. A name Coral does not have makes the file invalid, and the problem lists the names it does have.
+
+- The member named `Orchestrator` (else the first member) gets the ask's brief and is told not to wait for you to approve a plan; the other members are as the template has them.
+- A built-in member has the dashboard's shipped capabilities (`file_read`, `file_write`, `shell`, `web_access`, `agent_spawn`); a saved member has the capabilities it was saved with.
+- A saved member's **flags and hooks are not carried**: a playbook cannot choose a command line or a hook, so a permission-skipping flag saved for the dialog is not applied to a team an ask started.
+- The team always works in the task queue, because the task rules need tasks.
+
 ## Where a playbook lives
 
 - `<repository>/.coral/playbooks/<name>.yaml`, in the folder of any team on this computer (a team that works in a worktree is the same repository as its source, so it is not read twice); or
@@ -14,7 +23,7 @@ The file's `name` must be its file name. A file is at most 64 KB and a folder is
 name: feature
 intake: { source: linear, match: { label: agent-ready } }
 team:
-  template: coding-team          # the only template a playbook can start so far
+  template: coding-team          # a built-in template or one you saved: see "The team a playbook starts"
   brief: "Build {{title}}. Acceptance: {{text}}"
   # dir: /absolute/folder        # default: the repository that holds the file (required for a file in the data folder)
   # agent_type: claude           # default: Coral's usual

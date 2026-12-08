@@ -20,7 +20,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/subgentic/coral/internal/agent"
 	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/clitext"
 	"github.com/subgentic/coral/internal/cloud"
@@ -431,6 +430,10 @@ func (h *IntakeHandler) loadPlaybooks(ctx context.Context) ([]*playbook.Playbook
 	add := func(dir, repo string) {
 		pbs, probs := playbook.Load(dir)
 		for _, p := range pbs {
+			if err := p.CheckTemplate(h.templateNames(ctx)); err != nil { // an unknown team.template makes the file invalid, naming the valid ones (#25118)
+				probs = append(probs, playbook.Problem{File: p.File, Reason: err.Error()})
+				continue
+			}
 			p.Dir = repo
 			all = append(all, p)
 		}
@@ -503,12 +506,17 @@ func (h *IntakeHandler) startTeam(r *http.Request, pb *playbook.Playbook, ask pl
 	if st, err := os.Stat(dir); err != nil || !st.IsDir() {
 		return "", "", http.StatusUnprocessableEntity, map[string]any{"ok": false, "code": "playbook_folder_missing", "playbook": pb.Name, "playbook_file": playbookLabel(pb), "error": "the playbook's folder is not there" + pathNote(r, dir)}
 	}
+	agents, ok := h.templateAgents(r.Context(), pb.Team.Template, pb.Brief(ask))
+	if !ok {
+		return "", "", http.StatusUnprocessableEntity, map[string]any{"ok": false, "code": "playbook_template_missing", "playbook": pb.Name, "playbook_file": playbookLabel(pb),
+			"error": "team.template names a team template this computer no longer has; it has: " + strings.Join(h.templateSlugs(r.Context()), ", ")}
+	}
 	req := launchTeamRequest{
 		BoardName:  intakeBoardName(pb.Name, ask.ID, intakeID),
 		NewBoard:   true,
 		WorkingDir: dir,
 		AgentType:  pb.Team.AgentType,
-		Agents:     codingTeamAgents(pb.Brief(ask)),
+		Agents:     agents,
 	}
 	req.WorkingMode = &struct {
 		Mode               string `json:"mode"`
@@ -591,28 +599,4 @@ func firstWords(s string) string {
 		s = s[:i]
 	}
 	return truncateRunes(s, 200)
-}
-
-// codingTeamAgents is the built-in Coding Team (the dashboard's team_templates_ui.js is the other copy of it; TestCodingTeamRolesMatchTheDashboardTemplate keeps their roles together), with the
-// brief added to the Orchestrator's prompt. The brief holds the quoted ask: the ask is data there (playbook.Brief), the rest of the prompt is Coral's.
-func codingTeamAgents(brief string) []launchTeamAgent {
-	caps := func(extra ...string) *agent.Capabilities {
-		return &agent.Capabilities{Allow: append([]string{"file_read", "file_write", "shell", "git_write", "agent_spawn", "web_access"}, extra...)}
-	}
-	wait := " Wait for instructions from the Orchestrator before starting."
-	roles := []struct{ name, prompt string }{
-		{"Lead Developer", "You are the lead developer. Implement features, write code, and coordinate with the team via the message board." + wait},
-		{"QA Engineer", "You are a QA engineer. Review code, write tests, and verify the work of other agents. For a web page, open it in a browser and upload a screenshot of the running page next to its HTML." + wait},
-		{"DevOps Engineer", "You are a DevOps engineer. Own the build, the tests that run on every change, releases and the deployment tooling." + wait},
-		{"Frontend Dev", "You are a frontend developer. Build UI components, style pages, and ensure a great user experience." + wait},
-		{"Backend Dev", "You are a backend developer. Build services, APIs and data storage, write their tests, and keep them secure and fast." + wait},
-		{"Security Reviewer", "You are a security expert. Review code for vulnerabilities (OWASP top 10, injection, auth issues, data exposure), audit dependencies, and recommend security best practices." + wait},
-	}
-	orch := "You are the orchestrator. Break down the task, assign work to the team via the message board, and track progress. Do not write code yourself — delegate to the other agents. When to ask the Operator comes from the playbook's instructions and the team's working instructions. The default advice to discuss your plan with the Operator before posting assignments does not apply to this team: the ask is the brief, so post your assignments as soon as you have read the board, and do not wait for the Operator to approve a plan." +
-		"\n\nThis team was started by an ask posted to Coral's intake, and a goal for it is on the team's board (run `coral-board goal list`). Your brief:\n\n" + brief
-	agents := []launchTeamAgent{{Name: "Orchestrator", Prompt: orch, Capabilities: caps("notebook")}}
-	for _, r := range roles {
-		agents = append(agents, launchTeamAgent{Name: r.name, Prompt: r.prompt, Capabilities: caps()})
-	}
-	return agents
 }
