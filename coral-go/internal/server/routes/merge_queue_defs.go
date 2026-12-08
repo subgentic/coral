@@ -24,7 +24,7 @@ func (h *MergesHandler) manager(w http.ResponseWriter, r *http.Request) (who, te
 	if actor.Kind == ActorToken && actor.Session != "" && h.bs != nil {
 		if is, err := h.bs.SessionIsRegisteredOrchestrator(r.Context(), actor.Session); err == nil && is {
 			if sub, err := h.bs.GetSubscriptionBySessionName(r.Context(), actor.Session); err == nil && sub != nil {
-				return actor.Name, sub.Project, true
+				return sub.SubscriberID, sub.Project, true // the actor has no member name on this route (#25020)
 			}
 		}
 	}

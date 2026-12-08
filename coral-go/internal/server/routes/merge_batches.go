@@ -52,10 +52,16 @@ func (h *MergesHandler) writer(w http.ResponseWriter, r *http.Request) (recordCt
 		return rc, true
 	}
 	if actor.Kind == ActorToken && actor.Session != "" {
-		if sub, err := h.bs.GetSubscriptionBySessionName(r.Context(), actor.Session); err == nil && sub != nil && slices.Contains(rc.teams, sub.Project) {
+		// /api/merges is not a board route, so the actor carries no member name (#25020): the name is the one the verified session's own subscription holds on a team the queue covers.
+		for _, team := range rc.teams {
+			sub, err := h.bs.SessionSubscription(r.Context(), team, actor.Session)
+			if err != nil || sub == nil {
+				continue
+			}
 			orch, _ := h.bs.SessionIsRegisteredOrchestrator(r.Context(), actor.Session)
-			if orch || slices.Contains(q.Movers, actor.Name) {
-				rc.who = actor.Name
+			named := sub.SubscriberID != "operator" && sub.SubscriberID != "orchestrator" && slices.Contains(q.Movers, sub.SubscriberID) // the keywords are not member names
+			if orch || named {
+				rc.who = sub.SubscriberID
 				return rc, true
 			}
 		}
