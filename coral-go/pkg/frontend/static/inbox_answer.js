@@ -43,6 +43,10 @@ const plainlyOneTime = (label, permission) => permission ? ONE_TIME.test(wholeLa
 const answering = new Set(), answered = new Set(), changedWarnings = new Set();
 const changedQuestion = () => { for (const old of changedWarnings) old.remove(); changedWarnings.clear(); const toast = showToast('That question changed; look at it again.', true, 4000); changedWarnings.add(toast); };
 const read = new Map(); // server:session:waiting_since -> the choices, read once per ask
+// A read that found no choices is read again a few times (task #25087): an agent's hook says "Wants to know: Pick a color" a moment before its terminal draws the menu, and a row that read in
+// that moment kept "no choices" for as long as the agent waited (no buttons at 1280, while the phone, read later, had Red and Blue). Once choices are found, or after the last try, it stops.
+const REREAD_MS = [1000, 2000, 4000, 8000, 16000];
+const rereads = new Map(), rereadDue = new Set(), cellsOf = new Map(); // askKey -> the tries made; the asks with a try waiting; askKey -> the cells drawn for it (a redraw makes a new one)
 const stepClean = t => String(t == null ? '' : t).replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim(); // the dialog's own words, as one clean line, uncut
 const stepCut = t => (t.length > 80 ? `${t.slice(0, 79)}…` : t); // what is drawn: a cut field says so
 
@@ -373,7 +377,25 @@ function fill(s, cell, withDismiss = true, primaryOpen = false) {
         }
     };
     if (stale && stale.picks.length) Promise.resolve(stale).then(paint); // the earlier choices stand until the new reading is in
-    return read.get(key).then(paint);
+    const reading = read.get(key);
+    cell._fill = [s, withDismiss, primaryOpen]; (cellsOf.get(key) || cellsOf.set(key, new Set()).get(key)).add(cell);
+    return reading.then(r => { paint(r); readAgainIfNone(key, reading, r); });
+}
+/** No choices yet, and none ruled out (a screen not read in full is never guessed at): read the ask again after a while, while it is still the same ask (task #25087). */
+function readAgainIfNone(key, reading, r) {
+    const tries = rereads.get(key) || 0;
+    if (r.picks.length || r.unreadable) { rereads.delete(key); cellsOf.delete(key); return; }
+    if (tries >= REREAD_MS.length) { cellsOf.delete(key); return; } // the count stays: this ask is not read again (a question with no menu, a multi-select)
+    if (rereadDue.has(key)) return;
+    rereadDue.add(key);
+    setTimeout(() => {
+        rereadDue.delete(key);
+        if (read.get(key) !== reading) return; // read again meanwhile (an answer, a changed question)
+        const cells = [...(cellsOf.get(key) || [])].filter(c => c.isConnected && c._sigEl && c.firstChild === c._sigEl && String(c._sig || '').startsWith(key)); cellsOf.set(key, new Set(cells)); // only a cell that still shows this reading: not one answered since, or drawn again another way
+        read.delete(key); rereads.set(key, tries + 1);
+        if (!cells.length) { cellsOf.delete(key); return; } // not on screen: its next draw reads it
+        for (const c of cells) fill(c._fill[0], c, c._fill[1], c._fill[2]); // the first reads, the others share that reading
+    }, REREAD_MS[tries]);
 }
 
 /** Whether a Needs you row offers its agent's answers at all: not a review or a run, not a viewer through the Hub, not a sign-in. */
