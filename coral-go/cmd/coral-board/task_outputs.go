@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"runtime"
 	"sort"
 	"strings"
 
@@ -64,10 +65,16 @@ func commitOutput(name, sha string) (map[string]any, error) {
 		return nil, fmt.Errorf("--output %q: %q is not a commit in this folder's git repository (git rev-parse found none). Run the command from the repository that has it, or push it first", clitext.Clean(name), clitext.Clean(sha))
 	}
 	row := map[string]any{"name": name, "kind": "commit", "revision": full, "content": "commit " + full}
-	if branches, berr := gitOut("branch", "--points-at", full, "--format=%(refname:short)"); berr == nil && branches != "" {
-		b := strings.Split(branches, "\n")[0]
-		row["branch"] = b
-		row["content"] = fmt.Sprintf("commit %s on branch %s", full, b)
+	if branches, berr := gitOut("branch", "--points-at", full, "--format=%(refname:short)"); berr == nil {
+		for _, b := range strings.Split(branches, "\n") {
+			// a detached checkout lists itself first, "(HEAD detached at X)" or "(no branch)": not a branch (task #25039)
+			if b = strings.TrimSpace(b); b == "" || strings.HasPrefix(b, "(") {
+				continue
+			}
+			row["branch"] = b
+			row["content"] = fmt.Sprintf("commit %s on branch %s", full, b)
+			break
+		}
 	}
 	return row, nil
 }
@@ -217,13 +224,32 @@ func completeHelp(taskID int64, required []string, given map[string]string, extr
 	return strings.Join(parts, " "), wrong
 }
 
-// shellQuote quotes s for bash, zsh and PowerShell alike: single quotes, or double quotes with \ " $ ` escaped when s has a single quote.
-func shellQuote(s string) string {
-	if !strings.Contains(s, "'") {
-		return "'" + s + "'"
+// shellQuote quotes s for the shell an agent on this computer pastes the ready command into: PowerShell on Windows, a POSIX shell (bash, zsh) elsewhere (task #25039, QA Engineer 2's review of
+// #25025: one form for both was not safe in PowerShell, where a backslash escapes nothing).
+func shellQuote(s string) string { return shellQuoteFor(runtime.GOOS, s) }
+
+// psSingleQuotes are the characters PowerShell reads as a single quote: the ASCII one and the typographic ones (U+2018 to U+201B).
+const psSingleQuotes = "'\u2018\u2019\u201a\u201b"
+
+// shellQuoteFor quotes s as one word of goos's shell, with nothing in it expanded or run:
+//   - windows (PowerShell): single quotes, each single-quote character inside doubled; $, ` and " are literal there.
+//   - elsewhere (POSIX): single quotes; a single quote inside closes them, is written backslash-escaped, and opens them again. Nothing else is special inside them.
+//
+// A line break stays inside the quotes in both, so it is part of the word.
+func shellQuoteFor(goos, s string) string {
+	if goos == "windows" {
+		var b strings.Builder
+		b.WriteByte('\'')
+		for _, r := range s {
+			if strings.ContainsRune(psSingleQuotes, r) {
+				b.WriteRune(r)
+			}
+			b.WriteRune(r)
+		}
+		b.WriteByte('\'')
+		return b.String()
 	}
-	r := strings.NewReplacer(`\`, `\\`, `"`, `\"`, `$`, `\$`, "`", "\\`")
-	return `"` + r.Replace(s) + `"`
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
 // requiredOutputs is the task's workflow.required_outputs.

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -100,8 +101,66 @@ func TestTheReadyCommandHasTheTasksNamesAndKeepsWhatWasGiven(t *testing.T) {
 	assert.Equal(t, []string{"fix/discount branch"}, wrong, "a name the task does not ask for is named")
 	assert.Contains(t, cmd, `--output '`+requiredName+`=commit:4f2a9c1'`, "one missing and one wrong: the value moves to the task's name")
 
-	assert.Equal(t, `"it's done"`, shellQuote("it's done"))
-	assert.Equal(t, `"it's \$5 \"now\""`, shellQuote(`it's $5 "now"`))
+}
+
+// hostileNames are output names and messages a task (or an agent) may hold that a shell would read as code: quotes, $, backtick, ;, a line break, PowerShell's typographic quotes.
+var hostileNames = []string{"it's done", `a'$(touch pwned)`, "x'; touch pwned; '", "`touch pwned`", `$(touch pwned) and ${HOME}`, `say "hi" \ \'`, "two\nlines'", "a\u2019$(x)\u2018b", "plain"}
+
+// Task #25039 (QA Engineer 2's review of #25025): the ready command is pasted into a POSIX shell on a Mac or Linux and into PowerShell on Windows; each quoting is one word of exactly the text,
+// with nothing run. The POSIX form is run through sh; the PowerShell form is read by PowerShell's rules for a single-quoted string (and run through pwsh when it is installed).
+func TestTheReadyCommandQuotesHostileTextAsOneLiteralWordInBothShells(t *testing.T) {
+	sh, shErr := exec.LookPath("sh") // none on a plain Windows runner: the POSIX form is checked where it is pasted
+	dir := t.TempDir()
+	for _, s := range hostileNames {
+		if shErr == nil {
+			q := shellQuoteFor("linux", s)
+			cmd := exec.Command(sh, "-c", "printf %s "+q)
+			cmd.Dir = dir
+			out, err := cmd.Output()
+			require.NoError(t, err, q)
+			assert.Equal(t, s, string(out), "sh reads %s as the text", q)
+			assert.NoFileExists(t, filepath.Join(dir, "pwned"), q)
+		}
+
+		p := shellQuoteFor("windows", s)
+		assert.Equal(t, s, readPowerShellSingleQuoted(t, p), "PowerShell reads %s as the text", p)
+	}
+	assert.Equal(t, `'it'\''s done'`, shellQuoteFor("darwin", "it's done"))
+	assert.Equal(t, `'it''s done'`, shellQuoteFor("windows", "it's done"))
+	assert.Equal(t, "'a\u2019\u2019$(x)\u2018\u2018b'", shellQuoteFor("windows", "a\u2019$(x)\u2018b"), "a typographic quote ends a PowerShell string too: doubled")
+
+	if pwsh, err := exec.LookPath("pwsh"); err == nil {
+		for _, s := range hostileNames {
+			cmd := exec.Command(pwsh, "-NoProfile", "-NonInteractive", "-Command", "[Console]::Out.Write("+shellQuoteFor("windows", s)+")")
+			cmd.Dir = dir
+			out, err := cmd.Output()
+			require.NoError(t, err, s)
+			assert.Equal(t, s, string(out), "pwsh")
+		}
+		assert.NoFileExists(t, filepath.Join(dir, "pwned"))
+	}
+}
+
+// readPowerShellSingleQuoted is PowerShell's reading of a single-quoted string (about_Quoting_Rules): it opens and closes with a single-quote character (ASCII or U+2018 to U+201B), a doubled
+// one inside is one, and nothing else is special. It fails the test when the word ends early (the rest would be code).
+func readPowerShellSingleQuoted(t *testing.T, word string) string {
+	t.Helper()
+	rs := []rune(word)
+	require.True(t, len(rs) >= 2 && strings.ContainsRune(psSingleQuotes, rs[0]), "opens with a quote: %s", word)
+	var b strings.Builder
+	for i := 1; i < len(rs); i++ {
+		if !strings.ContainsRune(psSingleQuotes, rs[i]) {
+			b.WriteRune(rs[i])
+			continue
+		}
+		if i+1 < len(rs) && strings.ContainsRune(psSingleQuotes, rs[i+1]) {
+			b.WriteRune(rs[i])
+			i++
+			continue
+		}
+		require.Equal(t, len(rs)-1, i, "the string ends before the word does, so the rest is code: %s", word)
+	}
+	return b.String()
 }
 
 // The whole complete: --output rows are sent as the manifest, with --artifacts rows (a single object, CRLF) before them.
@@ -163,7 +222,7 @@ func TestARefusedCompletionPrintsTheReadyCommand(t *testing.T) {
 	assert.Contains(t, res.stderr, `required output "`+requiredName+`" is missing`)
 	assert.Contains(t, res.stderr, "Task #3 asks for 1 required output(s), matched by name exactly:\n  - "+requiredName)
 	assert.Contains(t, res.stderr, `Output "fix branch" is not a name this task asks for.`)
-	assert.Contains(t, res.stderr, `coral-board task complete 3 --output '`+requiredName+`=text:see the PR' --message "it's done"`)
+	assert.Contains(t, res.stderr, `coral-board task complete 3 --output '`+requiredName+`=text:see the PR' --message `+shellQuote("it's done"))
 
 	res = runBoard(t, srv.URL, dir, "task", "complete", "3")
 	assert.Regexp(t, regexp.MustCompile(`coral-board task complete 3 --output '`+regexp.QuoteMeta(requiredName)+`=commit:([0-9a-f]{12}|<sha>)'`), res.stderr, "nothing given: a commit, this folder's HEAD")
@@ -193,4 +252,37 @@ func TestAManifestWithALocalFileAsItsURIIsToldTheOutputThatUploadsIt(t *testing.
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "has the local file")
 	assert.Contains(t, err.Error(), "--output 'Test report=file:"+report+"'")
+}
+
+// Task #25039: on a detached checkout git lists "(HEAD detached at X)" first; the output names the branch at that commit, or none, never the detached line. A real repository, not a stub.
+func TestACommitOutputOnADetachedCheckoutNamesARealBranchOrNone(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("no git")
+	}
+	repo := t.TempDir()
+	git := func(args ...string) string {
+		cmd := exec.Command("git", args...)
+		cmd.Dir = repo
+		cmd.Env = append(os.Environ(), "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.invalid", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.invalid", "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")
+		out, err := cmd.CombinedOutput()
+		require.NoError(t, err, "git %v: %s", args, out)
+		return strings.TrimSpace(string(out))
+	}
+	git("init", "-q", "-b", "main")
+	git("commit", "-q", "--allow-empty", "-m", "one")
+	first := git("rev-parse", "HEAD")
+	git("checkout", "-q", "--detach")
+	t.Chdir(repo)
+
+	row, err := commitOutput("fix", first[:9])
+	require.NoError(t, err)
+	assert.Equal(t, "main", row["branch"], "the branch at that commit, not the detached line git lists first")
+	assert.Equal(t, "commit "+first+" on branch main", row["content"])
+
+	git("commit", "-q", "--allow-empty", "-m", "two, on no branch")
+	row, err = commitOutput("fix", "HEAD")
+	require.NoError(t, err)
+	assert.NotContains(t, row, "branch", "a commit no branch points at names none")
+	assert.NotContains(t, row["content"], "no branch")
+	assert.NotContains(t, row["content"], "detached")
 }
