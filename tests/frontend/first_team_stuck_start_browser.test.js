@@ -1,0 +1,63 @@
+// Task #25092 (Beta Tester phone walk of v2.1.31, M1): an Orchestrator whose CLI never gets ready showed "Your Orchestrator is getting ready…" with
+// "Starting Claude… 488 s" counting and nothing that said what to check. After 90 s of a counted start the first-team chat says what to check
+// (the same words as any agent's chat) and offers Restart beside See terminal; before 90 s it says neither.
+// The isolated runner's mock-agent is the configured CLI; this suite points the Claude CLI at a stand-in script that starts and never emits
+// anything (no live Claude). The 90 s are not waited out: the page's clock is moved 2 minutes ahead once the start is seen counting.
+const fs=require('node:fs'), os=require('node:os'), path=require('node:path');
+const {connect}=require('./agent_view_harness');
+const {coralReady,framesJs}=require('./helpers/wait');
+const {quietLaunchNotice,restoreLaunchNotice}=require('./helpers/launch_notice');
+const {removeBoards,removeTeams}=require('./helpers/board_cleanup');
+const {BASE}=require('./test_base');
+(async()=>{
+ const {client,Page,Emulation,ev,waitFor}=await connect();
+ const guard=await require('./helpers/settings_guard').guardSettings();
+ const failures=[], check=(ok,label,data)=>{console.log(`[${ok?'PASS':'FAIL'}] ${label}${data?' '+JSON.stringify(data):''}`);if(!ok)failures.push(label);};
+ let temp,session;
+ const shot=async name=>{if(!process.env.CORAL_SCREENSHOT_DIR)return;fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true});fs.writeFileSync(path.join(process.env.CORAL_SCREENSHOT_DIR,name+'.png'),Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));};
+ const liveName=()=>ev(`import((window.__coralStatic||'/static/')+'state.js').then(({state})=>{const r=(state.liveSessions||[]).find(x=>x.session_id===${JSON.stringify('SID')});return (r||state.currentSession).name||'';})`.replace('SID',session.session_id)); // the row's name now: it can change after the launch
+ const card=()=>ev(`(()=>{const e=document.querySelector('#live-history-messages > .chat-empty');if(!e)return null;const r=e.querySelector('.first-team-restart');return {title:e.querySelector('.chat-empty-title')?.textContent||'',hint:e.querySelector('.chat-empty-hint')?.textContent||'',terminal:!!e.querySelector('.first-team-terminal'),restart:r&&!r.hidden&&r.getClientRects().length>0?{text:r.textContent,action:r.dataset.onClick,sid:r.dataset.sessionId,type:r.dataset.agentType,name:r.dataset.name}:null};})()`);
+ try{
+  await Page.enable();await Emulation.setDeviceMetricsOverride({width:1280,height:800,deviceScaleFactor:1,mobile:false});
+  await Page.navigate({url:BASE+'/'});await Page.loadEventFired();await quietLaunchNotice(Page,ev,BASE+'/');await coralReady(ev);
+  const original=await ev(`fetch('/api/settings').then(r=>r.json()).then(d=>(d.settings||d).cli_path_claude)`);
+  if(!/^mock-agent(?:\.exe)?$/.test(path.basename(original||'')))throw Error('Only the runner mock-agent may be configured');
+  if(process.platform==='win32'){console.log('SKIP a never-ready stand-in CLI is a shell script (POSIX only)');return;}
+  temp=fs.mkdtempSync(path.join(os.tmpdir(),'stuck-start-'));
+  const cli=path.join(temp,'claude');
+  fs.writeFileSync(cli,'#!/bin/sh\necho "stand-in CLI: never ready"\nexec sleep 3600\n',{mode:0o755}); // starts, never emits a first event
+  await ev(`fetch('/api/settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({cli_path_claude:${JSON.stringify(cli)},inbox_first_team:'on'})}).then(r=>r.ok)`);
+  await ev(`document.querySelectorAll('dialog[open]').forEach(d=>d.close()); (async()=>{const root=window.__coralStatic||'/static/';window.toggleAgenticPanel(true);localStorage.removeItem('coral-agentic-collapsed');await(await import(root+'first_team.js')).launch('claude');})()`);
+  await waitFor(`/Your Orchestrator is getting ready…/.test(document.querySelector('#live-history-messages .chat-empty-title')?.textContent||'')`,'first-team preparation',15000);
+  session=await ev(`import((window.__coralStatic||'/static/')+'state.js').then(m=>({...m.state.currentSession}))`);
+  await waitFor(`(()=>{const r=(window.T?.state?.liveSessions||[]).find(s=>s.session_id===${JSON.stringify(session.session_id)});return r?r.starting===true:!!document.getElementById('composer-starting-count');})()`,'the start is counted (row.starting)',15000).catch(()=>{});
+  let c=await card();
+  check(!!c&&c.title==='Your Orchestrator is getting ready…'&&!/Still not ready/.test(c.hint)&&!c.restart,'in the first seconds: getting ready, no check-what help and no Restart yet',c);
+  await ev(`(()=>{const real=Date.now;Date.now=()=>real.call(Date)+120000;return true;})()`); // the start is now 2 minutes old for this page
+  await waitFor(`/Still not ready after 90 s/.test(document.querySelector('#live-history-messages > .chat-empty .chat-empty-hint')?.textContent||'')`,'the check-what help after 90 s',8000).catch(()=>{});
+  for(const width of [1280,390]){
+   await Emulation.setDeviceMetricsOverride({width,height:width===1280?800:844,deviceScaleFactor:1,mobile:width===390});await ev(framesJs(4));
+   c=await card();
+   const live=await liveName();
+   check(!!c&&c.title==='Your Orchestrator is getting ready…','still says getting ready at '+width,c);
+   check(!!c&&/Still not ready after 90 s\. Check that Claude is installed and signed in, then open the terminal to see what it says/.test(c.hint),`after 90 s it says what to check at ${width}`,c);
+   check(!!c&&c.terminal,`See terminal stays at ${width}`,c);
+   check(!!c?.restart&&c.restart.text==='Restart'&&c.restart.action==='agent-restart-same'&&c.restart.sid===session.session_id&&c.restart.type==='claude'&&c.restart.name===live,`a Restart for this agent is offered at ${width}`,c);
+   await shot(`first-team-stuck-${width}`);
+  }
+  const clicked=await liveName();
+  await ev(`(()=>{window.__restartCalls=[];const f=window.fetch;window.__stuckFetch=f;window.fetch=(...a)=>{if(String(a[0]).includes('/restart'))window.__restartCalls.push(String(a[0]));return f(...a);};document.querySelector('.first-team-restart').click();return true;})()`);
+  await waitFor(`window.__restartCalls.length>0`,'Restart asks the server to restart this agent',8000).catch(()=>{});
+  const calls=await ev(`window.__restartCalls`);
+  check(calls.length>0&&calls.every(u=>u.includes('/api/sessions/live/'+encodeURIComponent(clicked)+'/restart')),'Restart asks the server to restart this agent',{calls,clicked});
+ }finally{
+  await ev(`if(window.__stuckFetch)window.fetch=window.__stuckFetch;true`).catch(()=>{});
+  const now=await ev(`import((window.__coralStatic||'/static/')+'state.js').then(m=>({...m.state.currentSession}))`).catch(()=>null);
+  if(now?.session_id&&now.session_id!==session?.session_id)await ev(`fetch('/api/sessions/live/'+encodeURIComponent(${JSON.stringify(now.name||'')})+'/kill',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session_id:${JSON.stringify(now.session_id)},agent_type:'claude'})})`).catch(()=>{}); // the restarted agent
+  if(session)await ev(`fetch('/api/sessions/live/'+encodeURIComponent(${JSON.stringify(session.name)})+'/kill',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session_id:${JSON.stringify(session.session_id)},agent_type:'claude'})})`).catch(()=>{});
+  if(session?.board_project){await removeBoards(ev,[session.board_project]).catch(()=>{});await removeTeams(ev,[session.board_project]).catch(()=>{});}
+  await restoreLaunchNotice(ev);await guard.restore();if(temp)fs.rmSync(temp,{recursive:true,force:true});await client.close();
+ }
+ if(failures.length)throw Error(failures.join('\n'));
+ console.log('PASS a first-team start stuck past 90 s says what to check and offers Restart');
+})().catch(e=>{console.error(e);process.exit(1);});

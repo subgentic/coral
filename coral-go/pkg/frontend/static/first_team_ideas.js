@@ -13,6 +13,7 @@ import { showTerminalView } from './live_view_mode.js';
 const { firstTeamChat, rememberFirstTeamChat, updateFirstTeamChat, isFirstTeamChat } = await importOnce('./first_team_chat_state.js');
 export { rememberFirstTeamChat };
 export const IDEAS = ['Build a small to-do web app', 'Work on a project I already have', 'Show me how a team works'];
+const STUCK_AFTER_S = 90; // as chat_prompt_empty.js's CHECK_AFTER_S
 let watch = null, headerWatch = null, preparingWatch = null, generation = 0, temporaryDock = false;
 
 // The welcome chat's layout is not the person's saved layout for every agent.
@@ -61,7 +62,11 @@ function syncPreparing(chat) {
     }
     const title = empty.querySelector('.chat-empty-title'), hint = empty.querySelector('.chat-empty-hint');
     if (title.textContent !== 'Your Orchestrator is getting ready…') title.textContent = 'Your Orchestrator is getting ready…';
-    if (hint.textContent) hint.textContent = '';
+    // A CLI that has sent no first event for 90 s (task #25092, the phone walk: 488 s counted and nothing said what to check): the words every agent's chat says then, and a Restart.
+    const cli = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity' }[row?.agent_type] || 'the agent';
+    const stuck = row?.starting === true && Date.now() - Date.parse(row.created_at || '') >= STUCK_AFTER_S * 1000;
+    const stuckWords = stuck ? `Still not ready after ${STUCK_AFTER_S} s. Check that ${cli} is installed and signed in, then open the terminal to see what it says, or restart it.` : '';
+    if (hint.textContent !== stuckWords) hint.textContent = stuckWords;
     // The empty-state timer rewrites hint text. Keep the focused link outside that node.
     let terminal = empty.querySelector(':scope > .first-team-terminal');
     if (!terminal) {
@@ -75,6 +80,16 @@ function syncPreparing(chat) {
     }
     const href = build(liveRoute(sessionServer(state.currentSession), state.currentSession.session_id)) + '?view=terminal';
     if (terminal.getAttribute('href') !== href) terminal.setAttribute('href', href);
+    let restart = empty.querySelector(':scope > .first-team-restart');
+    if (!restart) {
+        restart = document.createElement('button'); restart.type = 'button'; restart.className = 'btn btn-small first-team-restart';
+        restart.textContent = 'Restart'; restart.title = 'Starts a fresh conversation; the instructions are sent again';
+        restart.dataset.onClick = 'agent-restart-same'; // the row menu's Restart, same settings
+        terminal.after(restart);
+    }
+    const who = { name: row.name || '', agentType: row.agent_type || '', sessionId: row.session_id }; // the live row's: its name can change after the launch (the team's name)
+    if (Object.keys(who).some(k => restart.dataset[k] !== who[k])) Object.assign(restart.dataset, who);
+    if (restart.hidden === stuck) restart.hidden = !stuck;
     const standing = empty.querySelector('.chat-standing');
     if (standing) { standing.hidden = true; standing.querySelector('button')?.removeAttribute('data-session-id'); }
 }
