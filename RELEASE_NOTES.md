@@ -1,5 +1,78 @@
 # Release Notes
 
+## v2.1.31 — Queues (Resources, Deploys, Spend), Automations > Asks with team playbooks, a Glossary, compact Needs you tasks
+
+Task numbers in brackets. Built on v2.1.30. A prerelease until the Operator approves it.
+
+### Changes
+
+#### What you will notice first
+
+- **Queue is now Queues** (#24835, #24936): the sidebar has Resources (All resources first, the default view, then each resource), Deploys (each merge queue) and Spend. A resource's how-to sits behind an (i) after its name; Spread across computers is a resource's tab.
+- **Automations > Asks** (#24794): each ask a team was started from has its own page (the playbook, the Operator's overrides, the report link), and a goal started from an ask says so.
+- **Glossary** (#24907, #24908): a board keeps a glossary of its own words; they are marked in text with a hover card that gives the meaning, and Settings > Glossary lists and edits them. Agents use `coral-board glossary`.
+- **Needs you task headers are compact** (#24906): a task groups its questions and files under one line with only its icon, title, status and time; goal children use the shared Compact rows.
+- **Share** (#24831, #24857): the artifact preview's Share icon holds Download, Copy link and Share via Dropbox.
+- **Docs button** (#24946): Automations and Queues pages have the Docs icon at the right of the title, opening that page's docs.
+- **Sign in to Claude Code works on the first click** (#24753), and a CLI path that is not that CLI is named with the fix (#24752, #24754).
+
+#### Queues: Resources
+
+- Handouts (#24837): a resource can hand each slot's holder its own ports, folder or value; `claim --run` and `heavy run` set `CORAL_HANDOUT_*` for the command.
+- Setup and cleanup (#24838, #24911): a resource can clean up when a slot goes back; an Orchestrator's cleanup proposal waits for the Operator's approval; Clean retries only failed cleanups.
+- `GET /api/queues` and `coral-board queues list|show` read every queue in one shape (#24836); the owner can read the summaries through Coral Hub (#24877).
+
+#### Queues: Deploys (merge queues)
+
+- Stage list with git checks (approved, on branch, in tag), a stage strip, grouping by stage and a Batch column (#24839); a release branch per stage (#24840).
+- Markers: `coral-board queues mark` records that a commit reached a stage, with its evidence (#24841); a url check stage the service reports itself (#24843).
+- Holds and the Operator's OK per batch and stage, with a Waiting on column (#24842).
+- Agents create queues with `coral-board queues` create/apply/check/templates (#24849); an agent's deploys check names no repo path (#24916).
+- Merges rows no longer stick at Unknown: rows the request had no time for show Checking and are read in the background (#24937, #24759); the view reads again when reopened, when the tab is seen again and every 30 s (#24826); it says how many approved changes are hidden before the newest release (#24774).
+
+#### Queues: Spend (read only)
+
+- Spend budgets and meters per queue, with the held agents' table (#24844); an Orchestrator's change may not reach beyond its team.
+
+#### Team playbooks (goal #382)
+
+- A playbook file describes an intake: `POST /api/intake` starts a team from an ask (#24680, #24815); task rules (reviewers, PR evidence) warn, and can be set to require with an Operator waiver (#24681, #24790); when the ask's goal closes, one summary goes to Needs you, an optional signed callback is sent, and the team sleeps with nothing deleted (#24682, #24816). See `agent_docs/playbooks.md`.
+
+#### Other
+
+- New agent's set-up check, dialog and Save path follow the chosen computer (#24929).
+- An artifact's new version keeps the earlier version's task and goal (#24932).
+- Activity dialog buttons follow option A of the approved mock (#24758).
+- Tokens per commit: one team filter, one total across teams with a shared commit counted once, and no "run git init" for a team already in a git folder (#24760, #24779).
+- Docs: a Run Coral on a Heaven Computer tutorial (#24809); `setup_heaven.sh` ships as a checksummed release asset (#24919).
+
+### Test and gate fixes in this release
+
+- Flakes fixed: first_team_startup_dialog Codex card (#24768), TestHealthCheckScenario (#24801), the Dropbox backup test (#24897); the live list is marked ready when status_groups.js fails to load (#24814); the modal tab trap works where `checkVisibility` is missing (#24827).
+- windows-tests: the Windows CDP reds on main (#24750); phone_lists checks 320 px toolbars too (#24743).
+- Tests updated for Asks (#24881), Share (#24931) and the Asks Normal/Compact switch (#24930).
+- Glossary words stay out of the Tab cycle, keep phone hit areas and leave Needs you rows still on hover; Settings pins and Windows snapshots include the Glossary group (#24988).
+- Settings save suites use a stand-in CLI that answers `--version`, as the CLI path check now requires (#24989).
+- Census, order-by tie-break and stale-test fixes after the merge (#24982, #24987, #24990).
+- Gate fixes after the first gate runs: the team label link no longer switches the Inbox to Teams after you have moved on (#25042, a product race); Glossary words' phone tap target and the file footer suite (#25003); board window and lazy-load suites (#25002); the viewer's Tab trap and Inbox tab states (#25001).
+
+### For developers
+
+- Board database (additive, at startup): intakes, merge release branches, Deploys markers, holds and OKs, Spend queues and meters, glossary. Schema goldens updated.
+- New routes: `POST /api/intake`; `GET /api/queues[/{name}]` (crosses the Hub, owner-only); queues mark/hold/release/ask; resource cleanup (Operator-only approve/deny, 503 without a board); spend reads; glossary. Route goldens and censuses updated.
+- Release assets: `setup_heaven.sh` and its line in `SHA256SUMS.txt` (#24919).
+- Static budget raised for this batch (9,061,376). Startup JS/CSS caps unchanged; `ACCEPTED_START_APP` = 394959.
+
+### Known issues
+
+- Share to Google is still experimental and off by default.
+- Spend is read only; paid-call records, report caps and the cheaper-model step come in v2.1.32.
+
+<!-- Known-red and flaky suites for the v2.1.31 gate (not for the published notes): NONE known. Full CDP fail-fast on ac032d1cbf had 12 reds (8 Glossary -> #24988, 2 CLI-path tests -> #24989, 2 queue tests -> #24990); all 12 PASS on beb20de906 (= 314dd37fba's tree minus v2.1.30 notes). No retry-passes seen.
+FIXED in v2.1.30 (main): inbox_ask_ignore_browser by #24771; select_label_shift_browser (#24775) by #24748 e96703aa93. v2.1.30 gate fully green on 6d849dafc1: no accepted-red carried.
+FIXED on release/v2.1.31: sidebar_one_browser (#24881), automations_asks (#24930), artifact_detail_more_tap + team_artifacts_origin (#24931).
+-->
+
 ## v2.1.30 — Compact and Normal rows, a rebuilt Analytics, the Merges view, Share menu with Dropbox, one Filters menu
 
 Task numbers in brackets. Built on v2.1.29. A prerelease until the Operator approves it.
