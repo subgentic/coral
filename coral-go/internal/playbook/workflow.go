@@ -11,7 +11,7 @@ import (
 
 // workflow: is the playbook's task rules as a list of steps, each one a few primitives the server enforces (design #25133, section 7). Coral does not read a step's name. This slice (5a) parses the list and maps what Coral
 // enforces today onto the same Rules that tasks: sets, so a workflow: file and its tasks: spelling behave alike: needs task.evidence.pull_request / task.evidence.commit are tasks.move.evidence, task.approvals.count is
-// tasks.move.review.reviewers, and task.goal: set is the board's require-a-goal rule, which a team an ask started already has. Every other primitive is read, checked and noted as not enforced yet; it enforces nothing.
+// tasks.move.review.reviewers, and task.goal: set is the board's require-a-goal rule, which a team an ask started already has. Slice 5b adds task.body, task.acceptance and task.worktree (Rules.Needs, checked by the board store). Every other primitive is read, checked and noted as not enforced yet.
 
 // MaxWorkflowSteps is the most steps a workflow can list.
 const MaxWorkflowSteps = 20
@@ -172,8 +172,12 @@ func parseWorkflow(n *yaml.Node) (*Workflow, Rules, []string, error) {
 						}
 						rules.EvidenceLevels[kind] = st.Level
 					}
-				default:
-					notes = append(notes, fmt.Sprintf("%s needs %s is read but not enforced yet (task.goal and task.evidence.* are)", where, field))
+				case "task.body", "task.acceptance", "task.worktree":
+					if field == "task.worktree" && st.On == "task.create" {
+						notes = append(notes, fmt.Sprintf("%s needs task.worktree on task.create is not enforced: a worktree is recorded when a worker starts, so ask for it on task.submit_review", where))
+						continue
+					}
+					rules.Needs = append(rules.Needs, Need{Field: field, Check: needs[field], On: st.On, Level: st.Level})
 				}
 			}
 		}

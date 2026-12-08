@@ -90,7 +90,21 @@ type Rules struct {
 	EvidenceLevel  string   `json:"evidence_level,omitempty"`
 	// EvidenceLevels is the level of one evidence kind ({ kind: pull_request, level: require }); a kind not named here takes EvidenceLevel.
 	EvidenceLevels map[string]string `json:"evidence_levels,omitempty"`
+	// Needs are the field checks of a workflow: step (#25146): task.body, task.acceptance and task.worktree. Each has the event it guards and its own level.
+	Needs []Need `json:"needs,omitempty"`
 }
+
+// Need is one field check a workflow: step asks for: Field is task.body, task.acceptance or task.worktree; Check is non_empty, "min_chars: N", present or recorded; On is the event it guards (task.create, or a later one);
+// Level is the step's own level, "" for the workflow's.
+type Need struct {
+	Field string `json:"field"`
+	Check string `json:"check"`
+	On    string `json:"on"`
+	Level string `json:"level,omitempty"`
+}
+
+// NeedAt is the level of one need: its own, else the playbook's.
+func (r Rules) NeedAt(n Need) string { return r.levelOf(n.Level) }
 
 // Levels of a rule.
 const (
@@ -124,6 +138,15 @@ func (r Rules) evidenceOn() bool {
 	return false
 }
 
+func (r Rules) needsOn() bool {
+	for _, n := range r.Needs {
+		if r.NeedAt(n) != LevelOff {
+			return true
+		}
+	}
+	return false
+}
+
 func (r Rules) levelOf(own string) string {
 	switch {
 	case own != "":
@@ -136,7 +159,7 @@ func (r Rules) levelOf(own string) string {
 
 // Active says whether the rules check anything.
 func (r Rules) Active() bool {
-	return (r.Reviewers > 0 && r.ReviewersAt() != LevelOff) || r.evidenceOn()
+	return (r.Reviewers > 0 && r.ReviewersAt() != LevelOff) || r.evidenceOn() || r.needsOn()
 }
 
 // Team is how the team starts.

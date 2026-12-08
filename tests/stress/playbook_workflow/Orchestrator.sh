@@ -29,6 +29,12 @@ joined() { cb subscribers | grep -q "$1"; }
 wait_for "Lead Developer on the board" joined "Lead Developer"
 wait_for "QA Engineer on the board" joined "QA Engineer"
 mk() { cb task add "$1" --assignee "Lead Developer" --goal "$GOAL" --priority high --body "$2" | created_id; }
+# A playbook that needs a body on task.create (#25146): a task made with none is refused with the check's words, and nothing is stored.
+if [ -n "$BODYCHECK" ]; then
+    OUT=$(cb task add "No body yet" --assignee "Lead Developer" --goal "$GOAL" 2>&1) && fail "a task with no body was made: $OUT"
+    echo "$OUT" | grep -q "needs_failed: task.body must be non_empty" || fail "the empty-body task was refused for another reason: $OUT"
+    step "empty-body task refused: needs_failed"
+fi
 for kind in $KINDS; do
     if [ "$kind" = docs ]; then T=$(mk "Write the export how-to" "Write it and submit it for review: a docs change, no pull request or commit is asked."); elif [ "$kind" = happy ]; then T=$(mk "Build the export: with its pull request" "Do the work, submit it for review with the pull request link and the commit."); else T=$(mk "Build the export docs: first without a link" "First try to complete without a pull request link (it must be refused), then submit it for review with the link but no commit."); fi
     [ -n "$T" ] || fail "task add gave no id"
