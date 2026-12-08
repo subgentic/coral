@@ -1,5 +1,72 @@
 # Release Notes
 
+## v2.1.32 — Spend queues that act, resource groups in Queues, test rules at submit
+
+Task numbers in brackets. Built on v2.1.31. A prerelease until the Operator approves it.
+
+### Changes
+
+#### What you will notice first
+
+- **Resource groups in Queues** (#24956): the Queues sidebar groups resources by pool, and a pool folds its computers under it. On a phone, the strip keeps All resources pinned first, then the groups, Deploys and Spend.
+- **Spend acts, not only reads** (#24845, #24846, #24847): a Spend queue can hold new work or ask the Operator when a budget runs low, and slows work with a cheaper model before it stops it.
+
+#### Queues: Spend
+
+- Hold new work and ask the Operator, scoped to a goal; an Orchestrator's holding queue waits for the Operator's approval (#24845). The Waiting tag is amber, as in the mock.
+- Paid calls: `coral-board queues spend` records a paid call (`--wait` asks first) and prices it by the budget it matches; an Orchestrator's queue that only asks waits for approval (#24846). The Records list says what happened first and in full; a dollar notice is in dollars.
+- Limits on paid-call reports: a report per agent per day is bounded; paid calls are read as sums; a matched price is shown as an estimate (#24961). One agent's report is at most a quarter of the largest budget it counts in (#24967).
+- `cheaper_model`: work slows before it stops (#24847).
+
+#### Resources and launch
+
+- Ending one run, or the hook's plain hold, no longer ends the same agent's other runs (#25008, #25013).
+- A sign-in terminal shows under its own name from the start, never as Terminal (#25103); `task complete --output` runs git through Coral's git wrapper (#25075).
+
+#### Workflows (change in behaviour)
+
+- **A shell step no longer takes a `{{…_content}}` template** (#637, Windows PR #334): step output was pasted into the command, where the shell could run it as code. Saving a workflow whose shell command holds one is refused, naming what to use instead; **a workflow saved before this upgrade fails that step**, with the same message, before any of it runs (earlier steps run as usual). Read earlier output from the environment instead, e.g. `cat "$CORAL_PREV_STDOUT"` or `"$CORAL_PREV_ARTIFACT_CONTENT"`. Agent prompts keep content templates, as plain text; path templates such as `{{prev_stdout}}` are unchanged.
+- Windows: workflow shell steps, hooks and `coral-board heavy run` hand Git's sh the command as a script file, so it runs as written (#639, #640, PR #335); leftover `coral-step-*.sh` scripts are swept from the temp folder (#645); a process that cannot be opened is no longer taken as gone (#323).
+
+#### Team process
+
+- **`coral-board post` refuses an unknown option anywhere in the text** (#336): an unquoted `--word` in the middle of a post is now an error; put `--` before text that holds one, or quote it. `--body` puts a body under the text; a `--body` that starts with `$(...)` or a backtick is refused, as the post's words are.
+- Auto-accept: no popup for a prompt Coral answers itself, and one popup per agent (#25028).
+- `coral-board task list` shows open tasks and the 20 newest done ones; `--all` lists every task (#25053).
+- `coral-board task add` checks every option before it creates anything, and `--blocked-by` takes `2,3`, `"2 3"` or `"#2 #3"` (#337); `task show` and `task view` read a task as `task detail` does (#338).
+- `coral-board task complete --output name=commit:/file:/text:` records a task's outputs, and `task detail` prints a ready command for a missing one, quoted for PowerShell on Windows (#25025, #25039). `coral-agent artifact upload -` reads the file from standard input (#25026); an artifact manifest may be `{"artifacts":[...]}`, and any other unnamed object is refused with the three accepted shapes (#25057).
+- Search no longer stalls the server: past chats are skipped by a byte check, streamed, and bounded by a time budget (#25031). Search says when results are partial or the server was busy, and keeps the newest turns; `coral-board` waits up to 30 s for it (#25045).
+- Deploys: an agent a merge queue names as a mover can record batches (#25020); a join under a listed mover's name on a covered team is refused, except the holder's own re-join and the Operator (#25037), and a post sent `as` such a name cannot make one (#25056).
+
+- `coral-board` checks test rules when a task is submitted and closed: a flake task owes its cause and first failure, even when it raises a timeout (#24957).
+- The gate fails on a pass that needed a second try and files a flake task (#24960).
+
+### Test and gate fixes in this release
+
+- Lint: no new sleeps, stopwatch asserts or retry loops in Go tests; new sleep-ok waits need a baseline entry; page-source readers are mapped (#24958, #24959).
+- Routes tests pass on Windows: folder paths, drive letters, globs and the spool folder's access list (#24972, #24980); typed notices have no parentheses, which PowerShell would run (#24972).
+- Census follow-ups (#24983); the task counts test cancels its skipped task through the API (#25051); the search budget test passes the budget in (#25052); the branches oldgit test reads git's plain form, for git older than 2.36 (#25006).
+- CI workflows: no early-closing pipe into `grep -q` under pipefail (#24998).
+- Gate flakes fixed: the panicking-cleanup test (#25085), docs_link at 390 (#25076), dropbox_share_gone (#25077), the Merges timer under lazy Spend startup (#25080); release test sleeps replaced by completion waits, so test:cloud's lint passes (#25063).
+- Glossary words keep 44 px phone tap targets without covering their neighbours (#24995, #25003); Ask picker loading stays off Automations lists (#25002).
+
+### For developers
+
+- New route data for Spend: paid-call records, holds and asks, and report caps (`429` via `httputil.WriteActionLimit`). Route goldens and censuses updated.
+- Vendored DOMPurify 3.5.1, so `frontend-audit` passes (#25022; GHSA-hrxw-jjj6-2g2j is not reachable in Coral); `.gitleaksignore` holds six Operator-approved fixture fingerprints, and saved-message fixtures use low-entropy IDs (#25021).
+- New test baselines: `testdata/go_test_waits_baseline.json` and `tests/frontend/source_readers.json`.
+- `.github/workflows/release.yml` changed (#24998): release-dryrun must pass before the tag.
+
+### Known issues
+
+- Share to Google is still experimental and off by default.
+
+<!-- Known-red and flaky suites for the v2.1.32 gate (not for the published notes):
+     CDP fail-fast on 6ccca51d1f: 509/509 passed (mac-heavy, 19:33Z). Go on f12cec2b98: resourcequeue, resources, coral-board, background, routes all ok (epoch, 20:23Z).
+     Epoch-only reds (pass on the Macs; not gate jobs): agentprio OOM; routes past a 30 m timeout (passes in 34 m with -timeout 40m).
+     routes perf budget (board artifacts cold): 2280 ms vs 2000 once on the mini under a shared CDP load; 282 ms alone. Orchestrator: not a flake.
+     From v2.1.30/31: inbox_ask_ignore (#24771) and select_label_shift (#24775, fixed by #24748) are fixed; no accepted-red carried. -->
+
 ## v2.1.31 — Queues (Resources, Deploys, Spend), Automations > Asks with team playbooks, a Glossary, compact Needs you tasks
 
 Task numbers in brackets. Built on v2.1.30. A prerelease until the Operator approves it.
