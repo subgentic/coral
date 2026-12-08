@@ -184,6 +184,9 @@ func (h *SessionsHandler) historyMatches(r *http.Request, sessionID string, p hi
 	phrases, terms := parseSearchQuery(p.query)
 	budget := p.budget
 	if budget <= 0 {
+		budget = h.historyBudget
+	}
+	if budget <= 0 {
 		budget = historyBudgetNamed
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), budget)

@@ -40,7 +40,8 @@ import (
 
 // SessionsHandler handles all live session API endpoints.
 type SessionsHandler struct {
-	spendHeld func(ctx context.Context, team, agent string) string // the words that refuse an agent's wake or launch of an agent whose budget is used up (task #24845); nil: none
+	historyBudget time.Duration                                        // how long one history search may read transcripts; 0 is historyBudgetNamed (tests set it, #25052)
+	spendHeld     func(ctx context.Context, team, agent string) string // the words that refuse an agent's wake or launch of an agent whose budget is used up (task #24845); nil: none
 	// the spend queues' priced commands (task #24846, pending_tool.go): whether any budget prices one, and its look at a command; nil: none
 	spendActive func(ctx context.Context) bool
 	spendMatch  func(ctx context.Context, team, agent, command string) (string, func())
