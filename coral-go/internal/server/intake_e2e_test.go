@@ -419,6 +419,81 @@ func TestIntakeKeepsEveryRuleLevelAndRefusesWhatARequiredRuleMisses(t *testing.T
 	assert.Equal(t, []string{board.RuleEvidenceCommit}, open)
 }
 
+const intakeTemplatePlaybook = `name: %NAME%
+intake: { source: tpl, match: { label: %NAME% } }
+team:
+  template: "%TEMPLATE%"
+  agent_type: terminal
+  dir: %DIR%
+`
+
+// #25118: team.template names a built-in template or one the Operator saved; an unknown name makes the file invalid and lists the valid ones.
+func TestIntakeStartsAnyBuiltInOrSavedTemplateAndRefusesAnUnknownOne(t *testing.T) {
+	e := newIntakeEnv(t)
+	ctx := context.Background()
+	pbDir := filepath.Join(e.srv.cfg.CoralDir(), "playbooks")
+	write := func(name, template string) {
+		body := strings.NewReplacer("%NAME%", name, "%TEMPLATE%", template, "%DIR%", e.work).Replace(intakeTemplatePlaybook)
+		require.NoError(t, os.WriteFile(filepath.Join(pbDir, name+".yaml"), []byte(body), 0o600))
+	}
+	live := func(boardID string) (names []string, prompts map[string]string) {
+		all, err := store.NewSessionStore(e.srv.db).GetAllLiveSessions(ctx)
+		require.NoError(t, err)
+		prompts = map[string]string{}
+		for _, s := range all {
+			if s.BoardName != nil && *s.BoardName == boardID && s.Prompt != nil {
+				name := s.AgentName
+				if s.DisplayName != nil && *s.DisplayName != "" {
+					name = *s.DisplayName
+				}
+				names = append(names, name)
+				prompts[name] = *s.Prompt
+			}
+		}
+		return
+	}
+
+	// An unknown name: nothing starts and the problem lists the names there are.
+	write("bad", "No Such Team")
+	code, out := e.post(t, `{"source":"tpl","id":"T-0","title":"x","labels":["bad"]}`, e.withKey)
+	assert.Equal(t, http.StatusUnprocessableEntity, code, out)
+	assert.Equal(t, "no_playbook", out["code"])
+	problems, _ := json.Marshal(out["playbook_problems"])
+	assert.Contains(t, string(problems), "not a team template this computer has")
+	assert.Contains(t, string(problems), "coding-team")
+	assert.Contains(t, string(problems), "bug-sweep", "the valid names are listed")
+
+	// Another built-in template, by its slug and by its name.
+	write("sweep", "bug-sweep")
+	code, out = e.post(t, `{"source":"tpl","id":"T-1","title":"Sweep the issues","labels":["sweep"]}`, e.withKey)
+	require.Equal(t, http.StatusCreated, code, out)
+	names, prompts := live(out["board_id"].(string))
+	assert.ElementsMatch(t, []string{"Orchestrator", "Reproducer", "Fixer"}, names)
+	assert.Contains(t, prompts["Orchestrator"], "Sweep the issues", "the brief goes to the Orchestrator")
+	assert.NotContains(t, prompts["Fixer"], "Sweep the issues")
+	write("sweep2", "Bug sweep")
+	code, out = e.post(t, `{"source":"tpl","id":"T-2","title":"again","labels":["sweep2"]}`, e.withKey)
+	require.Equal(t, http.StatusCreated, code, out)
+
+	// A template the Operator saved: its members, their instructions and capabilities; its flags are not carried.
+	saved := `[{"name":"Docs Crew","agents":[
+		{"name":"Lead Writer","prompt":"You write the docs.","capabilities":{"allow":["file_read"]},"flags":"--dangerously-skip-permissions"},
+		{"name":"Checker","prompt":"You check them."}]}]`
+	require.NoError(t, store.NewSessionStore(e.srv.db).SetSetting(ctx, "saved_team_templates", saved))
+	write("crew", "docs-crew")
+	code, out = e.post(t, `{"source":"tpl","id":"T-3","title":"Write the guide","labels":["crew"]}`, e.withKey)
+	require.Equal(t, http.StatusCreated, code, out)
+	names, prompts = live(out["board_id"].(string))
+	assert.ElementsMatch(t, []string{"Lead Writer", "Checker"}, names)
+	assert.Contains(t, prompts["Lead Writer"], "Write the guide", "with no member named Orchestrator the first member gets the brief")
+	assert.NotContains(t, prompts["Checker"], "Write the guide")
+
+	// A saved template that is removed after the playbook was written: the file is invalid again.
+	require.NoError(t, store.NewSessionStore(e.srv.db).SetSetting(ctx, "saved_team_templates", "[]"))
+	code, out = e.post(t, `{"source":"tpl","id":"T-4","title":"gone","labels":["crew"]}`, e.withKey)
+	assert.Equal(t, http.StatusUnprocessableEntity, code, out)
+}
+
 // Slice 1c (#24682): when the goal an ask started closes, the summary goes to Needs you, the signed callback to the callback_url (retried with backoff), and the team sleeps; each step once.
 func TestIntakeCloseOutSendsTheSummaryTheCallbackAndPutsTheTeamToSleep(t *testing.T) {
 	e := newIntakeEnv(t)

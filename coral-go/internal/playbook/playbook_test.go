@@ -247,3 +247,15 @@ func TestIntakeAnyTakesEveryAskAndCannotBeMixedWithAMatch(t *testing.T) {
 		require.Error(t, err, bad)
 	}
 }
+
+func TestCheckTemplateAcceptsANameOrItsSlugAndListsTheValidOnes(t *testing.T) {
+	p, err := Parse("x", []byte("name: x\nintake: {source: a}\nteam: {template: Bug sweep}"))
+	require.NoError(t, err)
+	assert.NoError(t, p.CheckTemplate([]string{"Coding Team", "Bug sweep"}))
+	p.Team.Template = "coding-team"
+	assert.NoError(t, p.CheckTemplate([]string{"Coding Team"}))
+	p.Team.Template = "nope"
+	err = p.CheckTemplate([]string{"Coding Team", "Bug sweep"})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "coding-team, bug-sweep")
+}
