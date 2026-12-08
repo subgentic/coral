@@ -12,7 +12,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-async function readyMock(api) {
+async function readyMock(api, env = {}) { // env: more MOCK_AGENT_* settings for the mock (#25028: MOCK_AGENT_DIALOGS)
     const settings = await api('GET', '/api/settings');
     const original = (settings.data.settings || settings.data).cli_path_claude;
     assert.match(path.basename(original || ''), /^mock-agent(?:\.exe)?$/, 'runner must configure its own mock-agent, never a real CLI');
@@ -22,7 +22,7 @@ async function readyMock(api) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'coral-ready-prompt-'));
     const cli = path.join(dir, 'claude');
     const quote = x => "'" + x.replace(/'/g, "'\\''") + "'";
-    fs.writeFileSync(cli, '#!/bin/sh\nMOCK_AGENT_READY=1 exec ' + quote(original) + ' "$@"\n', { mode: 0o755 });
+    fs.writeFileSync(cli, '#!/bin/sh\n' + Object.entries(env).map(([k, v]) => `export ${k}=${quote(String(v))}\n`).join('') + 'MOCK_AGENT_READY=1 exec ' + quote(original) + ' "$@"\n', { mode: 0o755 });
     const agents = [];
     try {
         assert.equal((await api('PUT', '/api/settings', { cli_path_claude: cli })).status, 200);

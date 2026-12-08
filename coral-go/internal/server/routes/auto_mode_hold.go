@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/subgentic/coral/internal/sessionstate"
+	"github.com/subgentic/coral/internal/store"
 )
 
 // In Claude's auto mode a permission prompt appears and Claude's own classifier then decides it, seconds later (#12694, the Operator: "I see an item show up, but then it is already acted on before I click it").
@@ -27,9 +28,19 @@ func heldForAutoMode(mode any, st sessionstate.State, now time.Time, grace time.
 	return grace > 0 && m == "auto" && st.NeedsInput && st.OwnRequest && st.WaitingKind == "permission" && !st.WaitingSince.IsZero() && now.Sub(st.WaitingSince) < grace
 }
 
-// holdForAutoMode is st as the live row shows it: while auto mode may still decide the agent's permission request, the row says the agent waits for nothing.
-func (h *SessionsHandler) holdForAutoMode(sessionID string, st sessionstate.State, now time.Time) sessionstate.State {
-	if !heldForAutoMode(h.liveMode(sessionID), st, now, autoModeGrace()) {
+// autoAcceptMayAnswer reports whether Coral's own Auto-accept is on for the agent and its time has not run out: it answers an approve-once prompt itself within a few seconds (task #25028).
+func autoAcceptMayAnswer(aa store.AutoAcceptState, now time.Time) bool {
+	return aa.Enabled && (!aa.Until.Valid || now.Unix() < aa.Until.Int64)
+}
+
+// holdForAutoMode is st as the live row shows it: while Claude's auto mode or Coral's Auto-accept may still decide the agent's permission request, the row says the agent waits for nothing. A request still
+// open after the grace (one Coral cannot accept, or a stuck agent) shows.
+func (h *SessionsHandler) holdForAutoMode(sessionID string, st sessionstate.State, aa store.AutoAcceptState, now time.Time) sessionstate.State {
+	mode := h.liveMode(sessionID)
+	if autoAcceptMayAnswer(aa, now) {
+		mode = "auto" // the same rule: only an own permission request, only inside the grace
+	}
+	if !heldForAutoMode(mode, st, now, autoModeGrace()) {
 		return st
 	}
 	st.NeedsInput, st.OwnRequest = false, false
