@@ -114,6 +114,7 @@ func (h *SystemHandler) PutSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	values := settingStrings(body)
+	legacyTelemetryAnswer(values)
 	before, _ := h.ss.GetSettings(r.Context()) // read before the write: the Activity row for a welcome Dismiss names the item the write closed
 	// One request's settings are written together (one transaction): a later PUT can never
 	// land between two of its keys and be half overwritten by the rest (#3547: the dashboard
@@ -362,6 +363,16 @@ func (h *SystemHandler) checkCLIPaths(ctx context.Context, body map[string]any) 
 	return ""
 }
 
+// legacyTelemetryAnswer turns a write of the old telemetry_enabled into the answer it can still give (task #25263): off is telemetry_consent no (a script
+// or site_docs' "coral-board settings set telemetry_enabled false" keeps working). On is not a yes: an older dashboard sent it with every Save as the
+// default, so only telemetry_consent yes turns usage statistics on. A write that names telemetry_consent itself wins.
+func legacyTelemetryAnswer(values map[string]string) {
+	if setreg.Has(values, setreg.TelemetryConsent) || !setreg.Has(values, setreg.TelemetryEnabled) || setreg.Bool(values, setreg.TelemetryEnabled) {
+		return
+	}
+	values[setreg.TelemetryConsent] = "no"
+}
+
 // settingStrings is each setting as stored: a boolean as Python's str() wrote it ("True", "False"), anything else
 // as its text.
 func settingStrings(body map[string]any) map[string]string {
@@ -396,8 +407,8 @@ func applyLiveSettings(values map[string]string) {
 			if n, err := strconv.Atoi(s); err == nil {
 				ptymanager.SetReplayBytes(n)
 			}
-		case "telemetry_enabled":
-			tracking.SetTelemetryEnabled(setreg.Bool(values, k))
+		case setreg.TelemetryConsent:
+			tracking.SetTelemetryEnabled(setreg.TelemetryConsented(values)) // only yes sends (task #25263)
 		case agentprio.SettingKey:
 			agentprio.SetSetting(s) // agents started from now on (#3437)
 		case inputlog.SettingKey:

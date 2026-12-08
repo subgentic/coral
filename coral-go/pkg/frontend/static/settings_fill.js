@@ -80,7 +80,7 @@ function refreshCLIPathFields() {
 export async function _fillMachineSettings(s) {
     if (!isCloud()) {
         const telemetry = document.getElementById('settings-telemetry-enabled');
-        if (telemetry) telemetry.checked = settingBool(s.telemetry_enabled, true);
+        if (telemetry) telemetry.checked = String(s.telemetry_consent || '').toLowerCase() === 'yes'; // on only for a yes: usage statistics are off until the person says yes (task #25263)
         loadArtifactStoreSize({ fresh: true }); // the store's size next to its limit (#3553)
         loadTerminalLogs(); // the terminal logs of ended agents (#4447)
         loadExamples(); // the example job and workflow, with a Remove (#10001)

@@ -120,7 +120,7 @@ func TestTelemetrySinkE2E(t *testing.T) {
 	// seed, when set, writes settings into the data dir's database before the server starts.
 	quietWindow := 4 * time.Second // how long an opt-out run watches for a send: 4 s, or 4 times what the plain run needed once it has run
 	var plainDelay time.Duration
-	run := func(t *testing.T, extraEnv []string, seed func(ctx context.Context, ss *store.SessionStore)) telemetryRun {
+	run := func(t *testing.T, extraEnv []string, seed func(ctx context.Context, ss *store.SessionStore), optOut bool) telemetryRun {
 		var mu sync.Mutex
 		var events []capturedEvent
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -212,7 +212,6 @@ func TestTelemetrySinkE2E(t *testing.T) {
 			}
 			return i && a
 		}
-		optOut := len(extraEnv) > 0 || seed != nil
 		upAt := time.Now()
 		// A run that may send waits until both events are in (or the deadline). An opt-out run must send nothing, so waiting for events would only wait out the whole deadline
 		// (30 s a run, #5591): it watches a quiet window instead, as long as the plain run needed to receive both events (at least 4 s), so a stray send is still caught.
@@ -232,7 +231,11 @@ func TestTelemetrySinkE2E(t *testing.T) {
 	}
 
 	// Case A: a plain dev build sends install and app_opened with the safe standard properties, no 'internal'.
-	plain := run(t, nil, nil)
+	// Usage statistics are off until the person says yes (task #25263): the plain run is an install that said yes.
+	sayYes := func(ctx context.Context, ss *store.SessionStore) {
+		require.NoError(t, ss.SetSetting(ctx, "telemetry_consent", "yes"))
+	}
+	plain := run(t, nil, sayYes, false)
 	if w := 4 * plainDelay; w > quietWindow {
 		quietWindow = min(w, 20*time.Second)
 	}
@@ -265,16 +268,26 @@ func TestTelemetrySinkE2E(t *testing.T) {
 	}
 
 	// Case B: with the env opt-out, the same dev build sends nothing.
-	optOut := run(t, []string{"CORAL_TELEMETRY_DISABLED=1"}, nil)
+	optOut := run(t, []string{"CORAL_TELEMETRY_DISABLED=1"}, sayYes, true)
 	require.True(t, optOut.up, "the server answered in the opt-out run, so nothing sent is not just a server that never started")
 	assert.Empty(t, eventNames(optOut.events), "with CORAL_TELEMETRY_DISABLED a dev build sends nothing")
 
-	// Case C: with the saved Settings opt-out (telemetry_enabled=false) and no env var, it sends nothing either.
+	// Case C: with the answer no saved and no env var, it sends nothing either.
 	saved := run(t, nil, func(ctx context.Context, ss *store.SessionStore) {
-		require.NoError(t, ss.SetSetting(ctx, "telemetry_enabled", "false"))
-	})
+		require.NoError(t, ss.SetSetting(ctx, "telemetry_consent", "no"))
+	}, true)
 	require.True(t, saved.up, "the server answered in the saved-setting run")
-	assert.Empty(t, eventNames(saved.events), "with telemetry_enabled=false saved a dev build sends nothing")
+	assert.Empty(t, eventNames(saved.events), "with telemetry_consent=no saved a dev build sends nothing")
+
+	// Case D (task #25263): an install that was never asked sends nothing, and neither does one that turned the old switch off.
+	unasked := run(t, nil, nil, true)
+	require.True(t, unasked.up, "the server answered in the not-asked run")
+	assert.Empty(t, eventNames(unasked.events), "with nothing saved (not asked yet) a dev build sends nothing")
+	legacyOff := run(t, nil, func(ctx context.Context, ss *store.SessionStore) {
+		require.NoError(t, ss.SetSetting(ctx, "telemetry_enabled", "false"))
+	}, true)
+	require.True(t, legacyOff.up, "the server answered in the old-switch-off run")
+	assert.Empty(t, eventNames(legacyOff.events), "with the old telemetry_enabled=false saved a dev build sends nothing")
 }
 
 func eventNames(events []capturedEvent) []string {

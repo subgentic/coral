@@ -318,3 +318,13 @@ const GoalDoneRead = "goal_done_read"
 
 // GoalDoneQuietMinutes is the setting for how long a goal whose tasks are all done waits after its latest task completion before it is the Operator's "Goal looks done" item (#12161): 15 by default, 0 for none.
 const GoalDoneQuietMinutes = "goal_done_quiet_minutes"
+
+// TelemetryConsented reports whether the person said yes to anonymous usage statistics (task #25263): only a saved telemetry_consent of yes sends.
+// Unset (not asked yet), no, and anything else send nothing, so usage statistics are off until someone says yes.
+func TelemetryConsented(m map[string]string) bool { return Enum(m, TelemetryConsent) == "yes" }
+
+// LegacyTelemetryNo reports whether an install that has no telemetry_consent yet turned the old Usage analytics switch off (telemetry_enabled saved as
+// off): that is an answer, no, and the install is never asked. A saved on was the old default, not an answer, so it reads as not asked.
+func LegacyTelemetryNo(m map[string]string) bool {
+	return !Has(m, TelemetryConsent) && Has(m, TelemetryEnabled) && !Bool(m, TelemetryEnabled)
+}

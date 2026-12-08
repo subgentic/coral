@@ -134,6 +134,7 @@ async function startDashboard() {
     // Single-agent popout mode (/agent/{uuid}): chrome-free workspace only.
     // Marked before any renderer runs so CSS and storage scoping apply.
     const popout = applyPopoutBodyClass();
+    if (!popout) importOnce('./usage_offer.js').then(m => m.offerUsageStats()).catch(() => {}); // the usage statistics question (task #25263): lazy, asked once per install
     if (!popout) importOnce('./hub_indicator.js').then(m => m.initHubIndicator()).catch(() => {}); // the Coral Hub connection in the header (#3544); lazy, so the first paint carries none of it
 
     loadInitialData(popout);

@@ -13,6 +13,7 @@ import (
 	"github.com/subgentic/coral/internal/dbcrypt"
 	"github.com/subgentic/coral/internal/inputlog"
 	setreg "github.com/subgentic/coral/internal/settings"
+	"github.com/subgentic/coral/internal/tracking"
 )
 
 // DatabaseSecurityStatus is intentionally metadata-only. Passwords and key
@@ -121,7 +122,7 @@ func (h *SystemHandler) GetPrivacyStatus(w http.ResponseWriter, r *http.Request)
 		errInternalServer(w, err.Error())
 		return
 	}
-	telemetryEnabled := setreg.Bool(settings, setreg.TelemetryEnabled)
+	telemetryEnabled := setreg.TelemetryConsented(settings) // only a yes sends (task #25263)
 	// Remote access is opt-in: only an explicit saved "true" enables it.
 	configured := setreg.Has(settings, setreg.RemoteAccessEnabled)
 	remoteEnabled := setreg.Bool(settings, setreg.RemoteAccessEnabled)
@@ -137,6 +138,8 @@ func (h *SystemHandler) GetPrivacyStatus(w http.ResponseWriter, r *http.Request)
 	}
 	out := map[string]any{
 		"telemetry_enabled":              telemetryEnabled,
+		"telemetry_consent":              setreg.Enum(settings, setreg.TelemetryConsent), // yes, no, or empty: not asked yet (task #25263)
+		"telemetry_env_disabled":         tracking.TelemetryEnvDisabled(),                // CORAL_TELEMETRY_DISABLED wins: the dashboard does not ask
 		"remote_access_enabled":          remoteEnabled,
 		"remote_access_configured":       configured,
 		"remote_access_effective":        effectiveRemote,

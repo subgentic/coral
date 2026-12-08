@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"io"
 	"net"
@@ -19,6 +20,8 @@ import (
 
 	"github.com/subgentic/coral/internal/config"
 	"github.com/subgentic/coral/internal/executil"
+	"github.com/subgentic/coral/internal/store"
+	"github.com/subgentic/coral/internal/store/storetest"
 	"github.com/subgentic/coral/internal/tracking"
 )
 
@@ -180,6 +183,7 @@ func TestTheTrayServerChildSendsTheServersEvents(t *testing.T) {
 	t.Run("on", func(t *testing.T) {
 		sink, url := newEventSink(t)
 		dir := t.TempDir()
+		sayYes(t, dir) // usage statistics are off until the install says yes (task #25263)
 		port := freePort(t)
 		startChild(t, bin, dir, url, port)
 		// The tray writes the install id once the child says analytics is on, so after the child started.
@@ -253,5 +257,18 @@ func TestTheTrayServerChildWaitsForTheTerms(t *testing.T) {
 	tracking.WaitForAsyncForTest()
 	if got := sink.named(tracking.EventSessionLaunched); len(got) != 1 {
 		t.Fatalf("after acceptance want one event, got %d", len(got))
+	}
+}
+
+// sayYes saves the answer yes to usage statistics in dataDir's database (task #25263: nothing is sent until then).
+func sayYes(t *testing.T, dataDir string) {
+	t.Helper()
+	db, err := storetest.OpenPath(context.Background(), filepath.Join(dataDir, "sessions.db"), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if err := store.NewSessionStore(db).SetSetting(context.Background(), "telemetry_consent", "yes"); err != nil {
+		t.Fatal(err)
 	}
 }

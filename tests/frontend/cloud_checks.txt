@@ -152,6 +152,7 @@ node panel_sandbox.test.js
 node desktop_notify.test.js
 node attention.test.js
 node alerts_offer.test.js
+node usage_offer.test.js
 node feed_pacing.test.mjs
 node password_rules.test.mjs
 node icon_subset.test.mjs
