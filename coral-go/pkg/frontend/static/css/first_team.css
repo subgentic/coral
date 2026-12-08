@@ -5,3 +5,5 @@
 @media (max-width:600px) { .first-team-ideas .btn { min-height:var(--control-touch-height,44px); } }
 /* While the agent waits on the person (a dialog at launch, a question, a permission, task #24510), its card is what to answer: the suggestions, which would only wait behind it, are not shown. */
 #live-history-messages:has(> .chat-needs-input) > .first-team-ideas { display: none; }
+.chat-empty > .first-team-restart { display: block; margin: 12px auto 0; } /* task #25092: under See terminal, once a start is stuck */
+.chat-empty > .first-team-restart[hidden] { display: none; }
