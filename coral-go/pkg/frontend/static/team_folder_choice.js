@@ -24,7 +24,7 @@ function teamBasePath() {
 }
 export function isTeamBase() {
     const base = teamBasePath(), value = dirInput()?.value.trim().replace(/[\\/]+$/, '') || '';
-    return !!base && (value === base || (tilde(base) === '~/Coral' && tilde(value) === '~/Coral'));
+    return !dirInput()?.dataset.dirServer && !!base && (value === base || (tilde(base) === '~/Coral' && tilde(value) === '~/Coral'));
 }
 
 
