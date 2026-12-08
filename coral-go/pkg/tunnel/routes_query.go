@@ -50,7 +50,7 @@ var routeQueries = map[string]string{
 	"GET /api/board/{}/waits/poll":                "subscriber_id,timeout",
 	"GET /api/call-metrics/summary":               "agent,from,hours,interval,to",
 	"GET /api/filesystem/is-git":                  "path*",
-	"GET /api/filesystem/list":                    "path*",
+	"GET /api/filesystem/list":                    "check=1,path*",
 	"GET /api/goal-links":                         "cursor,limit,request_id",
 	"GET /api/goals":                              "board,cursor,include_archived,limit,state",
 	"GET /api/goals/metrics":                      "hours",
