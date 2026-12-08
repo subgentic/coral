@@ -115,3 +115,43 @@ func TestTaskAddMergesARepeatedBlockedBy(t *testing.T) {
 		assert.Empty(t, srv.requests(), "%q: nothing is created", values)
 	}
 }
+
+// #25202: a repeated --outputs, --reviewers or --notify adds up, in order, each name once (reviewers and members in any case); a value that
+// names nothing is refused before any request. Each kept only its last value.
+func TestTaskAddMergesARepeatedNameList(t *testing.T) {
+	for _, c := range []struct {
+		flag, field string
+		values      []string
+		want        string
+	}{
+		{"outputs", "required_outputs", []string{"build", "report"}, `["build","report"]`},
+		{"outputs", "required_outputs", []string{"build,report", "build", "Build"}, `["build","report","Build"]`},
+		{"reviewers", "reviewers", []string{"QA Engineer", "Security Reviewer"}, `["QA Engineer","Security Reviewer"]`},
+		{"reviewers", "reviewers", []string{"QA Engineer,DevOps", "qa engineer"}, `["QA Engineer","DevOps"]`},
+		{"notify", "notify", []string{"DevOps", "QA Engineer"}, `["DevOps","QA Engineer"]`},
+		{"notify", "notify", []string{"DevOps", "devops,QA Engineer"}, `["DevOps","QA Engineer"]`},
+	} {
+		srv := newRecordingServer(t)
+		args := []string{"task", "add", "Ship it", "--goal", "1"}
+		for _, v := range c.values {
+			args = append(args, "--"+c.flag, v)
+		}
+		res := runBoard(t, srv.URL, subscribedDataDir(t, srv.URL), args...)
+		require.Equal(t, 0, res.code, "%s %q: %s", c.flag, c.values, res.stderr)
+		var sent struct {
+			Workflow map[string]json.RawMessage `json:"workflow"`
+		}
+		post := lastTaskCreate(t, srv)
+		require.NoError(t, json.Unmarshal([]byte(post), &sent), post)
+		assert.JSONEq(t, c.want, string(sent.Workflow[c.field]), "%s %q", c.flag, c.values)
+	}
+	for _, f := range []string{"outputs", "reviewers", "notify"} {
+		for _, values := range [][]string{{",", "A"}, {"A", " , "}} {
+			srv := newRecordingServer(t)
+			res := runBoard(t, srv.URL, subscribedDataDir(t, srv.URL), "task", "add", "Ship it", "--goal", "1", "--"+f, values[0], "--"+f, values[1])
+			assert.Equal(t, 2, res.code, "%s %q: %s", f, values, res.stderr)
+			assert.Contains(t, res.stderr, "--"+f, "%s %q: the error names the option", f, values)
+			assert.Empty(t, srv.requests(), "%s %q: nothing is created", f, values)
+		}
+	}
+}
