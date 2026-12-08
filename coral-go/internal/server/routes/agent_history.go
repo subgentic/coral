@@ -54,6 +54,7 @@ type AgentHistorySearchResponse struct {
 	Status           string                `json:"status"` // "complete", "partial", "unavailable"
 	TotalMatches     int                   `json:"total_matches"`
 	Truncated        bool                  `json:"truncated,omitempty"` // the search stopped at maxHistoryMatches or at its time budget (#25031): total_matches is the number kept, there may be more
+	Busy             bool                  `json:"busy,omitempty"`      // another search held the scan slot, so nothing was read (#25045)
 	HasMore          bool                  `json:"has_more"`
 	Limit            int                   `json:"limit"`
 	Offset           int                   `json:"offset"`
@@ -97,6 +98,8 @@ func (h *SessionsHandler) SearchAgentHistory(w http.ResponseWriter, r *http.Requ
 	if !ok {
 		return
 	}
+	busy := false
+	p.busy = &busy
 	allMatches, sessions, sessionsSearched, truncated, refused := h.historyMatches(r, sessionID, p, who, requested)
 	if refused != nil {
 		refused(w)
@@ -111,6 +114,7 @@ func (h *SessionsHandler) SearchAgentHistory(w http.ResponseWriter, r *http.Requ
 		Status:           historySearchStatus(sessionsSearched),
 		TotalMatches:     len(allMatches),
 		Truncated:        truncated,
+		Busy:             busy,
 		HasMore:          hasMore,
 		Limit:            p.limit,
 		Offset:           p.offset,
@@ -189,19 +193,30 @@ func (h *SessionsHandler) historyMatches(r *http.Request, sessionID string, p hi
 	if budget <= 0 {
 		budget = historyBudgetNamed
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), budget)
+	// past stopAt no further session is started; the one being read has historyFileGrace more
+	stopAt := time.Now().Add(budget)
+	ctx, cancel := context.WithDeadline(r.Context(), stopAt.Add(historyFileGrace))
 	defer cancel()
-	release, ok := takeHistorySlot(ctx)
+	slotCtx, slotCancel := context.WithDeadline(ctx, stopAt)
+	defer slotCancel()
+	release, ok := takeHistorySlot(slotCtx)
 	if !ok {
+		if p.busy != nil {
+			*p.busy = true
+		}
 		return nil, sessions, nil, true, nil
 	}
 	defer release()
 	for _, item := range sessions {
-		if ctx.Err() != nil { // the budget is spent: the sessions left are not read
+		if ctx.Err() != nil || !time.Now().Before(stopAt) { // the budget is spent: the sessions left are not read
 			truncated = true
 			break
 		}
-		room := maxHistoryMatches - len(allMatches)
+		most := maxHistoryMatches
+		if h.historyCap > 0 {
+			most = h.historyCap
+		}
+		room := most - len(allMatches)
 		if room <= 0 { // the cap is reached: the sessions left are not read
 			truncated = true
 			break
@@ -231,6 +246,7 @@ type historySearch struct {
 	limit, offset    int
 	maxExcerptChars  int
 	budget           time.Duration // how long the transcripts may be read; 0 is historyBudgetNamed
+	busy             *bool         // set when another search held the scan slot for the whole budget, so nothing was read
 }
 
 // parseHistorySearch reads a history search's parameters: the query (query or q, required, at most 1000
@@ -299,7 +315,7 @@ func (h *SessionsHandler) searchHistorySession(ctx context.Context, item store.S
 	}
 	var matches []AgentHistoryMatch
 	over := false
-	// match adds one turn; false stops the read (one match more than the room left)
+	// match adds one turn, keeping the newest room matches of the session
 	match := func(idx int, msg map[string]any) bool {
 		status.MessagesSearched++
 		msgRole, _ := msg["type"].(string)
@@ -321,9 +337,9 @@ func (h *SessionsHandler) searchHistorySession(ctx context.Context, item store.S
 				return true // a turn with no readable time cannot be placed in a period
 			}
 		}
-		if len(matches) >= room {
+		if len(matches) >= room { // turns come oldest first, so the oldest match makes way
 			over = true
-			return false
+			matches = append(matches[:0], matches[1:]...)
 		}
 		firstOffset := 0
 		if len(offsets) > 0 {
@@ -347,12 +363,12 @@ func (h *SessionsHandler) searchHistorySession(ctx context.Context, item store.S
 			status.Status = "empty"
 			return status, nil, false
 		}
-		if !jsonl.MayContain(ctx, path, agentType, rawNeedles(phrases, terms)) {
+		if !jsonl.MayContain(ctx, path, agentType, rawNeedles(agentType, phrases, terms)) {
 			return status, nil, false // skipped unread: messages_searched stays 0
 		}
 		whole := jsonl.ScanFile(ctx, path, agentType, match)
 		switch {
-		case !whole && !over && ctx.Err() == nil:
+		case !whole && ctx.Err() == nil:
 			status.Status, status.Error = "transcript_unavailable", "the transcript could not be read to its end"
 		case whole && status.MessagesSearched == 0:
 			status.Status = "empty"
