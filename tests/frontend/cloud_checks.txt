@@ -121,6 +121,7 @@ node task_filters.test.js
 node server_state.test.mjs
 node settings_guard.test.js
 node activity_filters.test.js
+node artifact_markdown_pm.test.js
 node board_filters.test.js
 node saved_filters.test.js
 node saved_scope.test.js

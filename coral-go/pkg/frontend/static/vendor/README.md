@@ -20,6 +20,21 @@ The fonts are listed in `fonts/README.md`.
 | `xterm/addon-canvas.min.js` | [`@xterm/addon-canvas`](https://www.npmjs.com/package/@xterm/addon-canvas) | 0.7.0 | `7b3e904d5bec98b54d26674994cf994396c4af0971010ffd0d4983229b65d933` | `lib/addon-canvas.js`, byte for byte | `f8004a9c444289c686ac9b58df98505f3e027fcfea411b6845f9279cc281a774` |
 | `xterm/addon-canvas.LICENSE` | [`@xterm/addon-canvas`](https://www.npmjs.com/package/@xterm/addon-canvas) | 0.7.0 | `689ceb10716bd7a87a804c14951d7c2b818cbd60aab83d540902470ce3b13444` | `LICENSE`, byte for byte | `f8004a9c444289c686ac9b58df98505f3e027fcfea411b6845f9279cc281a774` |
 
+## `prosemirror/prosemirror-bundle.js`
+
+SHA-256 `439bd1acc33b5e98292c39ad370f6fe478d3af5cf0cbab239d971940b2ab24a2`. An esbuild 0.28.1 IIFE (window.CoralPM) of ProseMirror, the editor under the Markdown Live mode (task #25130), built from the input in `tests/vendor-build/prosemirror` (package.json with exact versions, package-lock.json, entry.js). `node vendor_manifest.mjs --rebuild` runs `npm ci --ignore-scripts` there and `esbuild entry.js --bundle --format=iife --global-name=CoralPM --minify`, and the output must equal this file. No markdown-it and no prosemirror-markdown: the Markdown is read by marked (already vendored) and written by Coral's own serializer. Loaded only when a person picks Live in the Markdown editor (artifact_markdown_pm.js).
+
+| Package | Version |
+|---|---|
+| `prosemirror-model` | 1.25.13 |
+| `prosemirror-state` | 1.4.4 |
+| `prosemirror-view` | 1.44.2 |
+| `prosemirror-transform` | 1.12.8 |
+| `prosemirror-commands` | 1.7.2 |
+| `prosemirror-history` | 1.5.3 |
+| `prosemirror-keymap` | 1.2.3 |
+| `prosemirror-schema-list` | 1.6.1 |
+
 ## `codemirror/codemirror-bundle.js`
 
 SHA-256 `7ff092487ef34f376c174e43ac787e4362e63a9bf725865e16f10c0d8860caae`. An esbuild 0.28.1 IIFE (window.CoralCM) of CodeMirror 6 and its @lezer parsers, built from the input in `tests/vendor-build/codemirror` (package.json with exact versions, package-lock.json, entry.js). Byte-verified: `node vendor_manifest.mjs --rebuild` runs `npm ci --ignore-scripts` there and `esbuild entry.js --bundle --format=iife --global-name=CoralCM --minify`, and the output must equal this file. The lock was resolved with `npm install --before=2026-03-23T18:06:23Z`, the date of the earlier build, whose output this file replaces: the two have the same size and differ in 8 bytes, all minified variable names (the lang-sql dialect tables and yaml-frontmatter); the earlier build's input was never recorded, so that difference is not traced to a package. (codemirror by its latest tag: 6.65.7 is an old CodeMirror 5 publish.) esbuild was raised from 0.27.4 to 0.28.1 (#5545, the npm audit finding) with the same output: the rebuild is byte for byte this file under both. entry.js exports only what the dashboard uses (#6262 dropped six exports nothing read: 984,293 to 975,731 bytes).

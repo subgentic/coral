@@ -43,6 +43,15 @@ export const ENTRIES = [
     { file: 'xterm/addon-canvas.min.js', pkg: '@xterm/addon-canvas', version: '0.7.0', path: 'lib/addon-canvas.js', mode: 'verbatim', tarball: 'f8004a9c444289c686ac9b58df98505f3e027fcfea411b6845f9279cc281a774',
         note: 'Upstream deprecates it in later xterm lines; pinned, revisit at the next xterm bump.' },
     { file: 'xterm/addon-canvas.LICENSE', pkg: '@xterm/addon-canvas', version: '0.7.0', path: 'LICENSE', mode: 'verbatim', tarball: 'f8004a9c444289c686ac9b58df98505f3e027fcfea411b6845f9279cc281a774' },
+    { file: 'prosemirror/prosemirror-bundle.js', mode: 'bundle', built: '2026-12-08', input: 'tests/vendor-build/prosemirror', globalName: 'CoralPM',
+        note: 'An esbuild 0.28.1 IIFE (window.CoralPM) of ProseMirror, the editor under the Markdown Live mode (task #25130), built from the input in `tests/vendor-build/prosemirror` '
+            + '(package.json with exact versions, package-lock.json, entry.js). `node vendor_manifest.mjs --rebuild` runs `npm ci --ignore-scripts` there and `esbuild entry.js --bundle --format=iife --global-name=CoralPM --minify`, and the output must equal this file. '
+            + 'No markdown-it and no prosemirror-markdown: the Markdown is read by marked (already vendored) and written by Coral\'s own serializer. Loaded only when a person picks Live in the Markdown editor (artifact_markdown_pm.js).',
+        packages: [
+            { pkg: 'prosemirror-model', version: '1.25.13' }, { pkg: 'prosemirror-state', version: '1.4.4' }, { pkg: 'prosemirror-view', version: '1.44.2' },
+            { pkg: 'prosemirror-transform', version: '1.12.8' }, { pkg: 'prosemirror-commands', version: '1.7.2' }, { pkg: 'prosemirror-history', version: '1.5.3' },
+            { pkg: 'prosemirror-keymap', version: '1.2.3' }, { pkg: 'prosemirror-schema-list', version: '1.6.1' },
+        ] },
     // Shared with Coral Hub (#5754): ONE file, the same bytes in both repos. The hub pins this sha256; a change to it goes through Security on both sides, and fixtures/markdown-corpus.mjs
     // (the shared hostile-input corpus, also pinned) runs against it in a real browser (hostile_markdown_browser).
     { file: 'safe-markdown.js', mode: 'shared', pinned: 'f2e534847b953ab44c4f832e753ff9caf632bb93db9e8b56fbb9be82e79b1fad',
@@ -225,7 +234,7 @@ function rebuildBundle(e) {
         for (const f of ['package.json', 'package-lock.json', 'entry.js']) fs.copyFileSync(path.join(src, f), path.join(tmp, f));
         execFileSync('npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund'], { cwd: tmp, stdio: 'pipe', shell: process.platform === 'win32' });
         execFileSync(path.join(tmp, 'node_modules', '.bin', 'esbuild' + (process.platform === 'win32' ? '.cmd' : '')),
-            ['entry.js', '--bundle', '--format=iife', '--global-name=CoralCM', '--minify', '--outfile=out.js', '--log-level=error'], { cwd: tmp, stdio: 'pipe', shell: process.platform === 'win32' });
+            ['entry.js', '--bundle', '--format=iife', '--global-name=' + (e.globalName || 'CoralCM'), '--minify', '--outfile=out.js', '--log-level=error'], { cwd: tmp, stdio: 'pipe', shell: process.platform === 'win32' });
         return fs.readFileSync(path.join(tmp, 'out.js'));
     } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 }
