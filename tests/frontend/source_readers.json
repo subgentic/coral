@@ -195,11 +195,29 @@
     "artifact_comments_hub_writes.test.mjs": [
       "coral-go/pkg/frontend/static/artifact_comments.js"
     ],
+    "artifact_markdown_live_browser.test.js": [
+      "coral-go/agent_docs/jobs.md",
+      "coral-go/agent_docs/redaction.md",
+      "coral-go/pkg/frontend/static/artifact_markdown_model.js",
+      "coral-go/pkg/frontend/static/artifact_markdown_pm.js",
+      "coral-go/pkg/frontend/static/artifact_markdown_pm_md.js",
+      "coral-go/pkg/frontend/static/artifact_viewer.js",
+      "coral-go/pkg/frontend/static/utils.js"
+    ],
     "artifact_markdown_model.test.mjs": [
       "coral-go/pkg/frontend/static/artifact_markdown_model.js",
       "coral-go/pkg/frontend/static/markdown.js",
       "coral-go/pkg/frontend/static/vendor/marked.min.js",
       "coral-go/pkg/frontend/static/vendor/purify.min.js"
+    ],
+    "artifact_markdown_pm.test.js": [
+      "coral-go/agent_docs/jobs.md",
+      "coral-go/agent_docs/redaction.md",
+      "coral-go/pkg/frontend/static/artifact_markdown_model.js",
+      "coral-go/pkg/frontend/static/artifact_markdown_pm.js",
+      "coral-go/pkg/frontend/static/artifact_markdown_pm_md.js",
+      "coral-go/pkg/frontend/static/vendor/marked.min.js",
+      "coral-go/pkg/frontend/static/vendor/prosemirror/prosemirror-bundle.js"
     ],
     "artifact_question_links_browser.test.js": [
       "coral-go/cmd/coral-app/links.go",
