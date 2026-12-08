@@ -224,11 +224,26 @@ const openHeading = href => (r, tr) => { const th = tr.previousElementSibling?.m
     if (!th || th.querySelector('a')) return;
     const a = DT.el('a', 'queue-res-open', th.textContent); a.href = href(r.resource); th.replaceChildren(a); };
 
+const queueTime = r => r.state === 'holding' ? leaseWords(r) : r.state === 'waiting' ? waitWords(r) : '';
+const queueMailTime = r => r.state === 'holding' ? `${holdWord(r)} · ${leaseWords(r)}` : r.state === 'waiting' ? `Place ${r.place} · ${waitWords(r)}` : '';
+
+/** Clock ticks keep the live rows, their controls and the reader's scroll position. */
+export function updateQueueClocks(host, rows) {
+    const byKey = new Map(rows.map(r => [String(r.key), r]));
+    for (const tr of host.querySelectorAll('tr.dt-row[data-key]')) {
+        const r = byKey.get(tr.dataset.key); if (!r) continue;
+        for (const [selector, words] of [['td[data-key="time"]', queueTime(r)], ['.dt-mail-time', queueMailTime(r)]]) {
+            const cell = tr.querySelector(selector); if (cell && cell.textContent !== words) cell.textContent = words;
+        }
+    }
+}
+
 /** The Queue folder's table; opts.openHref(name) links each resource's heading to that resource's own view. */
 export function queueTable(rows, narrowed, opts = {}) {
     return { title: 'Queue (experimental)', noun: ['entry', 'entries'], rows,
         note: unavailable && (rows.length || narrowed) ? unavailable : '',
         empty: { line: narrowed ? 'No entry matches the search.' : unavailable ? unavailable : loaded ? 'No resource is defined.' : 'Reading the queue.', hint: narrowed || !loaded || unavailable ? '' : 'An Orchestrator defines a resource with coral-board resource; agents claim a slot before a heavy run and wait in line when it is taken.' },
+        contentSignature: JSON.stringify([machine, denied, unavailable, loaded, rows.map(r => [r.key, r.state, r.place, r.agent, r.project, r.goal_id, r.goal_title, r.stuck, r.stuck_min, r.member, r.heldOn, r.note, r.used, r.slots, r.waiting, r.lease_until, r.first, r.last])]),
         signature: JSON.stringify([machine, denied, unavailable, loaded, rows.map(r => [r.key, r.state, r.place, r.agent, r.project, r.goal_id, r.goal_title, r.stuck, r.stuck_min, r.member, r.heldOn, r.note, r.used, r.slots, r.waiting, r.lease_until, r.first, r.last, r.state === 'holding' ? leaseWords(r) : r.state === 'waiting' ? waitWords(r) : ''])]), // the words of the clock are in it: the table is drawn again when they change
         node: () => DT.dataTable({ rowModes: { kind: 'agent', kindLabel: 'Queued work' },
             label: `Queue, ${rows.length}`, rows, oneLine: true, resize: true, keepOrder: true, rowKey: r => r.key, rowName: r => (r.state === 'free' ? `${r.resource}, all free` : `${r.agent}, ${stateWord(r)}, ${r.resource}`),

@@ -294,8 +294,8 @@ export function drawQueueTab() {
     const spec = AQ.queueTable(rows, !!query, name ? {} : { openHref: n => `?resource=${encodeURIComponent(n)}` }); // All resources: a resource's heading opens its own view
     // drawn again only when what is shown changed (the table's own signature, the lines, the picker): a row menu or a focused button is not taken away by a poll that found nothing new
     if (resTab === 'spread' && id === 'local') readSpread();
-    const sig = JSON.stringify([view, resTab, name, res?.description, spread, id, choices().map(c => [c, machineLabel(c), machineOnline(c)]), statusLines(id), spec.signature, query, isPhoneLayout(), all.length, deploys, spendSig()]);
-    if (sig === drawn && host.firstChild) return;
+    const sig = JSON.stringify([view, resTab, name, res?.description, spread, id, choices().map(c => [c, machineLabel(c), machineOnline(c)]), statusLines(id), spec.contentSignature, query, isPhoneLayout(), all.length, deploys, spendSig()]);
+    if (sig === drawn && host.firstChild) { AQ.updateQueueClocks(host, rows); return; }
     const drawnAs = `${view}:${resTab}:${name}`;
     if (drawnAs === drawnView && document.querySelector('#queue-tab-body .dt-mail-menu:not([hidden])')) return; // a phone's row menu is open: the next change draws it
     const panel = el('div', 'queue-res-panel'); panel.id = 'queue-res-panel';
@@ -321,8 +321,10 @@ export function drawQueueTab() {
     // a table drawn again under a Kick waiting for its second press would take the press away: keep the one on screen
     if (drawnAs === drawnView && document.querySelector('#queue-tab-body .queue-sure')) return;
     const keep = document.activeElement?.closest?.('.queue-res-tabs') ? document.activeElement.id : '';
+    const box = scroller(host), top = box.scrollTop;
     drawn = sig; drawnView = drawnAs;
     host.replaceChildren(...parts);
+    box.scrollTop = top;
     if (keep) document.getElementById(keep)?.focus({ preventScroll: true });
     drawNav();
 }

@@ -1,7 +1,4 @@
-/* The first agent a person starts is the moment desktop alerts make sense (#10068, desktop pass #10063): they are about to look at another tab while it works. Once per browser, when the browser has not been asked
- * yet and has not blocked alerts, a banner offers them with one button; its x is "not now". The banner is a strip in the page's flow under the top bar (as the sign-in banner is), so it pushes the page down and never covers a page's own
- * controls (#10248: a toast over the top of the page hid the Inbox's folder picker); its sentence wraps, it is not cut. The permission box is asked only from that click (a browser ignores one that is not). The switch in Settings >
- * Notifications is always there afterwards. */
+/* Offers desktop alerts once after launch, and once more for an old waiting item. The strip floats above the bottom navigation so its late arrival cannot move a page (#25228). Permission is requested only by the button's click; Settings > Notifications stays available. */
 import { browserLocal } from './safe_storage.js';
 import { loadStyles } from './lazy_styles.js';
 import { pollEvery } from './overload.js';
@@ -40,8 +37,7 @@ export function offerAlertsAgain(oldestMs, now = Date.now()) {
 /** The set-a-password prompt is the first-run question: one banner or question at a time, and it comes first. */
 const firstRunDialogOpen = () => !!document.getElementById('set-password-modal');
 
-/** The strip pushes the page down by its height, so it never arrives while a person is aiming: it waits until the pointer and keys have been still for 1 s, so a click on a menu item does not land on what moved (#16841, walk 34 F12, walk 26 M3).
- *  No time cap (#22632): an 8 s cap showed it under a person who kept clicking, and the page moved down 45 px between their aim and their click (task #22585). The offer can wait; the person's click cannot. */
+/** Wait for a still pointer before showing the offer, so it cannot appear over a control while the person is aiming. */
 export const STILL_MS = 1000;
 function showWhenStill() {
     loadStyles('alerts_offer.css'); // the strip's rules load while it waits (they are in by the time it shows), not at start (page_weight)
@@ -59,7 +55,7 @@ function showWhenStill() {
 const OFFER = 'Get an alert when an agent needs you or finishes a reply while you are in another tab?';
 const OFFER_SHORT = 'Get an alert when an agent needs you?'; // a phone's one line (#15164, walk 6 M9)
 
-/** The offer as a strip in the page's flow, after the sign-in banner and before the views: it takes its own height, so nothing under it is covered. Gone for good on either button. */
+/** A fixed strip above the bottom navigation; either button dismisses it without moving the page. */
 async function showOfferBanner() {
     await loadStyles('alerts_offer.css'); // drawn only once its rules apply: a strip drawn before them showed about 61 px tall and then shrank to 45, moving the page twice (task #23993); a sheet that never answers gives up after 3 s
     document.getElementById('alerts-offer-banner')?.remove();
@@ -76,8 +72,6 @@ async function showOfferBanner() {
         showToast(granted ? 'Alerts are on. Change them in Settings > Notifications.' : 'Alerts stay off: your browser did not allow them. You can try again in Settings > Notifications.');
     });
     banner.append(text, on, off);
-    const after = document.getElementById('local-auth-banner') || document.querySelector('header.top-bar');
-    if (after) after.after(banner); else document.body.prepend(banner);
-    if (window.scrollY > 0) window.scrollBy(0, banner.getBoundingClientRect().height); // the row is 44 px at every width and a scrolled page keeps the content it was showing in place (#16367)
+    document.body.append(banner);
     announceNotice(OFFER); // a strip drawn with its words is not reliably read out: the notices' own live region says the sentence once
 }
