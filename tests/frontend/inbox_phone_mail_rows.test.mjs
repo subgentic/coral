@@ -1,5 +1,4 @@
-// The phone Inbox's last folders (#9583, Goal #100, UI/UX's spec #9529): the drawer has a Boards group (each team's board by name, nothing else asked of the server than the project list the Board tab reads),
-// and Goals, Saved and Artifacts are mail rows on a phone (a glyph, the title, the first words, the time). A desktop keeps its tables and its folders without Boards. Local mode, a phone window by a stubbed
+// The phone Inbox's last folders (#9583, Goal #100, UI/UX's spec #9529): Goals, Saved and Artifacts are mail rows on a phone (a glyph, the title, the first words, the time). A desktop keeps its tables. The drawer's Boards group (#9583) is gone (task #25098, the v2.1.31 phone walk L2: it said each team again, under Teams' own list): a phone's folders are a computer's. Local mode, a phone window by a stubbed
 // matchMedia; the real Inbox is drawn.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -28,9 +27,7 @@ try {
     (await importUi('inbox_tab')).showInboxTabContent();
     await settle(1500);
     let w = words();
-    assert.ok(w.some(x => /^Alpha team/.test(x)) && w.some(x => /^Beta team/.test(x)), `the drawer's Boards group names each team: ${w}`);
-    assert.ok(w.indexOf(w.find(x => /^Alpha team/.test(x))) < w.indexOf(w.find(x => /^Beta team/.test(x))), 'by name');
-    assert.ok(calls.includes('/api/board/projects'), 'the Boards group reads the project list the Board tab reads');
+    assert.ok(w.length && !w.some(x => /^(Alpha|Beta) team/.test(x)), `no Boards group: the teams are listed once, under Teams: ${w}`);
     // Goals: a mail row
     folderButtons().find(b => /Goals/.test(b.textContent)).click(); await settle(500);
     const row = document.querySelector('#group-table-view .goal-decision-card');
@@ -47,8 +44,5 @@ try {
     assert.doesNotMatch(sidebar, /dock \? \{\} : \{ mail:/, "the agent dock's Saved tab has the mail row too, the same one as the Inbox page (#9786: it was a table on a phone with a Done button on every row)");
     assert.match(arts, /\.\.\.\(inbox \|\| phoneTeam \? \{ mail: item => \(\{ data: \{ artifactId: itemKey\(item\) \}, lead: \{ node: artifactThumbnail\(/, 'Artifacts of the Inbox: a reserved file thumbnail/type-icon lead, the name, its team and task');
     assert.ok(!/mail:/.test(arts.slice(0, arts.indexOf('...(inbox || phoneTeam ? { mail:'))), 'only the Inbox list and a team list on a phone (#12230), not an agent or goal list');
-    // a board of the group opens that board's messages in the Inbox (its address), not the Teams folder
-    folderButtons().find(b => /^[a-z_]*Alpha team/.test(b.textContent.trim())).click(); await settle(500);
-    assert.equal(location.pathname, '/inbox/boards/alpha-team', 'the board opens in the Inbox at its address');
     console.log('inbox_phone_mail_rows: ok');
 } catch (e) { console.error(e); process.exitCode = 1; } finally { dom.window.close(); setTimeout(() => process.exit(process.exitCode || 0), 50).unref?.(); }

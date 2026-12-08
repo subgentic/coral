@@ -205,8 +205,9 @@ const OFF_WORDS = 'Scripts are off for this file.'; // the plain preview's own w
 const SHORT_WORDS = 'Scripts are on for this version, within Coral\u2019s limits. ';
 export function drawScripted(wrapper, { html, name, hex, turnOff, line }) {
     const h = hold && Date.now() - hold.at < 15000 ? hold : null; hold = null;
-    const strip = bar('artifact-scripts-bar', h?.folded ? SHORT_WORDS : `${ON_WORDS} `);
-    if (h?.folded) { strip.title = ON_WORDS; strip.setAttribute('aria-description', ON_WORDS); strip.classList.add('artifact-scripts-bar-short'); }
+    const short = !h || h.folded; // the whole words once, right after the press; a redraw of a version already allowed (a send-back, a new status, a reopen) is the one line (task #25098, the v2.1.31 phone walk L4: six lines after a send-back)
+    const strip = bar('artifact-scripts-bar', short ? SHORT_WORDS : `${ON_WORDS} `);
+    if (short) { strip.title = ON_WORDS; strip.setAttribute('aria-description', ON_WORDS); strip.classList.add('artifact-scripts-bar-short'); }
     strip.setAttribute('role', 'status');
     const off = button('Turn off', 'artifact-scripts-off', () => { off.disabled = true; turnOff(); });
     strip.append(off);

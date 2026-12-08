@@ -46,7 +46,7 @@ document.addEventListener('click', e => {
 }, true);
 export function needsGroupButton(value, change, { modes = [['goal', 'Goal'], ['none', 'None']], id = 'needs-group-by', cls = 'nl-visible-group', tintWhenGrouped = false } = {}) { // Activity's is the same button with its own modes (Day, Goal, Goal & task: task #22405, mock v4)
     if (modes.length === 2) {
-        const box = el('span', `task-more ${cls}`), b = toolbarToggle('Group by goal', value === 'goal', on => change(on ? 'goal' : 'none'), 'task-more-btn'); b.id = id; box.append(b); return box;
+        const box = el('span', `task-more ${cls}`), b = toolbarToggle('Group by goal', value === 'goal', on => change(on ? 'goal' : 'none'), 'task-more-btn'); b.id = id; phoneWords(b, 'Group', on => (on ? 'Goal' : 'None')); box.append(b); return box;
     }
     const box = sharedMenu(id, modes.map(([mode, label]) => ({ label, pressed: value === mode, run: () => change(mode) })), { label: 'Group by', wrapClass: `task-more ${cls}` });
     const b = box.querySelector('button'); b.replaceChildren(document.createTextNode('Group by: '), el('b', '', (modes.find(m => m[0] === value) || modes[modes.length - 1])[1]), icon('expand_more')); b.setAttribute('aria-label', b.textContent.replace('expand_more', '').trim());
@@ -55,7 +55,15 @@ export function needsGroupButton(value, change, { modes = [['goal', 'Goal'], ['n
 }
 /** Show tasks: On or Off, beside Group by when grouped (goal #347, task #22404; the mock v4's "Show tasks: On"). */
 export function needsTasksButton(on, change) {
-    const box = el('span', 'task-more nl-visible-group nl-show-tasks'), b = toolbarToggle('Show tasks', on, change, 'task-more-btn'); b.id = 'needs-show-tasks'; box.append(b); return box;
+    const box = el('span', 'task-more nl-visible-group nl-show-tasks'), b = toolbarToggle('Show tasks', on, change, 'task-more-btn'); b.id = 'needs-show-tasks'; phoneWords(b, 'Tasks', v => (v ? 'On' : 'Off')); box.append(b); return box;
+}
+/** A phone's toggle says what its chip says, "Group: Goal" or "Tasks: On" (task #25098, the v2.1.31 phone walk L5: a team page said "Group by goal / Show tasks" where the Inbox's chips said "Group: Goal / Tasks: On").
+ *  Its spoken name stays the toggle's own ("Group by goal", pressed or not); a computer keeps the words as they are. */
+function phoneWords(b, word, valueOf) {
+    if (!isPhoneLayout()) return;
+    b.setAttribute('aria-label', b.textContent);
+    const paint = () => b.replaceChildren(el('span', 'nl-phone-chip-key', `${word}: `), valueOf(b.getAttribute('aria-pressed') === 'true'));
+    paint(); b.addEventListener('click', paint);
 }
 /** A phone's chip for one active filter of Needs you: its words, cut once, and an x that takes the filter off (task #23413). The ledger's chip row and the filtered result's card both draw it. */
 export function needsFilterChip(f) { const label = safe(f.label), b = button('', 'btn btn-small nl-filter-chip', f.clear); b.append(el('span', 'nl-filter-chip-text', label), icon('close')); b.setAttribute('aria-label', `Remove filter ${label}`); return b; }

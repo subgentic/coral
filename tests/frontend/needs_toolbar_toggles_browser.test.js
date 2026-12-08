@@ -39,9 +39,9 @@ const BASE = require('./test_base').BASE;
             if (mobile) { await ev(`document.querySelector('.nl-phone-count')?.click(); true`); }
             await waitFor(`document.querySelector('${group}')?.getClientRects().length > 0`, 'the toolbar is visible');
             await snap('on');
-            const info = sel => ev(`(() => { const b = document.querySelector('${sel}'), r = b.getBoundingClientRect(); return { text: b.textContent, pressed: b.getAttribute('aria-pressed'), menu: b.hasAttribute('aria-haspopup'), icon: !!b.querySelector('.material-icons'), w: r.width, h: r.height }; })()`);
-            for (const [sel, label] of [[group, 'Group by goal'], [tasks, 'Show tasks']]) {
-                const b = await info(sel); check(b.text === label && b.pressed === 'true' && !b.menu && !b.icon, at + 'native on toggle: ' + JSON.stringify(b));
+            const info = sel => ev(`(() => { const b = document.querySelector('${sel}'), r = b.getBoundingClientRect(); return { text: b.textContent, name: b.getAttribute('aria-label') || b.textContent, pressed: b.getAttribute('aria-pressed'), menu: b.hasAttribute('aria-haspopup'), icon: !!b.querySelector('.material-icons'), w: r.width, h: r.height }; })()`);
+            for (const [sel, label, phone] of [[group, 'Group by goal', 'Group: Goal'], [tasks, 'Show tasks', 'Tasks: On']]) { // a phone's toggle says its chip's words, "Group: Goal" (task #25098, the v2.1.31 phone walk L5); its name is the toggle's own
+                const b = await info(sel); check(b.text === (mobile ? phone : label) && b.name === label && b.pressed === 'true' && !b.menu && !b.icon, at + 'native on toggle: ' + JSON.stringify(b));
                 check(!mobile || b.w >= 44 && b.h >= 44, at + '44px touch target: ' + JSON.stringify(b));
             }
             const native = await ev(`document.querySelector('${group}').hasAttribute('aria-pressed')`);

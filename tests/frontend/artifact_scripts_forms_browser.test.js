@@ -110,7 +110,7 @@ const HEX = crypto.createHash('sha256').update(FORM_HTML).digest('hex');
         assert.ok(await ready(), 'the page loaded again');
         assert.deepEqual(await rows(), ['Buy milk', 'Call Ana'], 'the rows are still there after the preview was closed and opened again');
         assert.equal(await ev(`localStorage.getItem('coral-test-forms-items')`), null, 'the file\'s key is not in the dashboard\'s own storage');
-        assert.match(await ev(`document.querySelector('#artifact-viewer .artifact-scripts-bar').textContent`), /kept/i, 'the bar says what is kept');
+        assert.match(await ev(`(b => b.textContent + ' ' + (b.title || ''))(document.querySelector('#artifact-viewer .artifact-scripts-bar'))`), /kept/i, 'the bar says what is kept (a reopen draws the one-line bar: the whole words are its title and description, task #25098)');
 
         console.log('4. a form that sends data out is stopped, and the preview says so');
         await childFrame(`document.getElementById('send').click(); true`);
