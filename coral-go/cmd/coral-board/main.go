@@ -235,6 +235,9 @@ Commands:
                                ask withdraw N). Asking the same question again
                                while it is open posts nothing: it answers
                                "Already asked as #N" (--again posts it anyway)
+                               A --ask linking a file already in review for
+                               the Operator warns: that is two Needs you items
+                               (withdraw the ask: ask withdraw N)
   post --ask --same-as N "@Operator <question>"
                                Another agent already asked this (open question
                                N): link yours to it. The Operator sees one row
