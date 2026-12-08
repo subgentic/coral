@@ -108,6 +108,13 @@ func TestOnlyTheOperatorOrAnOpenTeamsOrchestratorEditsTheSteps(t *testing.T) {
 				assert.Contains(t, rec.Body.String(), "step_locked")
 				assert.Equal(t, kept, steps(), "a refused removal changes nothing")
 			}
+			// An Orchestrator adding a copy of a step that is already there is refused, so it cannot then remove the original by its text.
+			gate := mustStepTexts(t, tw.Rules.Workflow)[0]
+			rec = serve(http.MethodPost, "team", boss, map[string]any{"op": "add", "step": gate, "subscriber_id": "Boss"})
+			assert.Equal(t, http.StatusConflict, rec.Code, rec.Body.String())
+			assert.Equal(t, kept, steps(), "a refused add changes nothing")
+			rec = serve(http.MethodPost, "team", boss, map[string]any{"op": "remove", "at": 1, "subscriber_id": "Boss"})
+			assert.Equal(t, http.StatusForbidden, rec.Code, rec.Body.String())
 			// A step the Operator added is the Operator's too.
 			rec = serve(http.MethodPost, "team", operator, add)
 			require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
