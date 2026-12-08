@@ -1032,7 +1032,7 @@
           "detail_json": {
             "kind": "plan",
             "tool_name": "ExitPlanMode",
-            "wants": "Wants to use ExitPlanMode"
+            "wants": "Has a plan for you to approve"
           },
           "event_type": "permission_request",
           "permission_mode": "plan",

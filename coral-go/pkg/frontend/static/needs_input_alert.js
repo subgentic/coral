@@ -7,8 +7,23 @@ import { dialogDue, DIALOG_WORDS } from './at_dialog.js';
 import { showNotificationToast, escapeHtml } from './utils.js';
 import { importOnce } from './import_once.js';
 import { isPhoneLayout } from './phone_layout.js';
+import { needsInputAttention } from './display_activity_hint.js';
 const shown = new Map();
-const popups = new Map();
+const popups = new Map(); // id -> { el, sid, srv, since }: the popup up for that agent's prompt
+// A popup closes once its prompt is gone (task #25097's walk, #25174): answered in the terminal, or the agent moved on. A feed update can clear a wait for a moment
+// (see the top), so it closes only when the wait has stayed gone, or another prompt has stood in its place, for GONE_MS.
+const GONE_MS = 3000;
+const goneAt = new Map();
+function closeGonePopups() {
+    for (const [id, p] of popups) {
+        if (!p.el?.isConnected) { popups.delete(id); goneAt.delete(id); continue; }
+        const row = (state.liveSessions || []).find(x => x.session_id === p.sid && sessionServer(x) === p.srv);
+        if (row && needsInputAttention(row) && (row.waiting_since || null) === p.since) { goneAt.delete(id); continue; }
+        if (!goneAt.has(id)) { goneAt.set(id, Date.now()); setTimeout(closeGonePopups, GONE_MS); continue; }
+        if (Date.now() - goneAt.get(id) >= GONE_MS) { p.el.remove(); popups.delete(id); goneAt.delete(id); }
+    }
+}
+window.addEventListener('coral:live-list-rendered', closeGonePopups);
 export function raiseNeedsInputAlert(s, id) {
     const since = s.waiting_since;
     if (since && shown.get(id) === since) return;
@@ -26,10 +41,10 @@ export function raiseNeedsInputAlert(s, id) {
     const t = document.getElementById('group-table-view');
     if (!(isPhoneLayout() && t?.dataset.group === 'hub-inbox:needs' && t.getClientRects().length)) {
         // One popup per agent (#25028): its next prompt replaces the one still up, never stacks a second.
-        popups.get(id)?.remove();
+        popups.get(id)?.el?.remove(); goneAt.delete(id);
         const before = new Set(document.querySelectorAll('.notification-toast'));
         showNotificationToast(label, detail, openSession, { silent: cardShown });
-        popups.set(id, [...document.querySelectorAll('.notification-toast')].find(e => !before.has(e)));
+        popups.set(id, { el: [...document.querySelectorAll('.notification-toast')].find(e => !before.has(e)), sid: sessionId, srv: sessionSrv, since: since || null });
     }
     // Opt-in desktop alert while this tab is in the background; names only.
     // attention.js is read when the first alert is due, not at start (the start weight is guarded): the count it keeps is only ever needed from then on
