@@ -20,14 +20,14 @@ import (
 	"github.com/subgentic/coral/internal/mediatype"
 )
 
-const artifactUsageText = `Usage: coral-agent artifact upload <file | --coral-guide> [--name NAME] [--media-type TYPE] [--new-version-of <file id>[@version]] [--rename] [--task N | --no-task] [--goal N] [--tag WORD]... [--question TEXT] [--kind done|release|decided] [--note TEXT] [--no-review]
+const artifactUsageText = `Usage: coral-agent artifact upload <file | - | --coral-guide> [--name NAME] [--media-type TYPE] [--new-version-of <file id>[@version]] [--rename] [--task N | --no-task] [--goal N] [--tag WORD]... [--question TEXT] [--kind done|release|decided] [--note TEXT] [--no-review]
        coral-agent artifact review <coral://artifacts/digest | file id> [--question TEXT]
        coral-agent artifact download <coral://artifacts/digest | file id | file id@version> [--output FILE] [--force]
        coral-agent artifact reply <coral://artifacts/digest | coral://goals/team/number | coral://diffs/team/session/hash> <comment-id> <text | ->
        coral-agent artifact comments <coral://artifacts/digest | coral://goals/team/number | coral://diffs/team/session/hash>
 Run coral-agent artifact upload --help, artifact review --help, artifact download --help, artifact reply --help or artifact comments --help for one of them.`
 
-const artifactUploadUsageText = `Usage: coral-agent artifact upload <file | --coral-guide> [--name NAME] [--media-type TYPE] [--new-version-of <file id>[@version]] [--rename] [--task N | --no-task] [--tag WORD]... [--question TEXT] [--kind done|release|decided] [--note TEXT] [--no-review]
+const artifactUploadUsageText = `Usage: coral-agent artifact upload <file | - | --coral-guide> [--name NAME] [--media-type TYPE] [--new-version-of <file id>[@version]] [--rename] [--task N | --no-task] [--tag WORD]... [--question TEXT] [--kind done|release|decided] [--note TEXT] [--no-review]
 
 An upload is linked to the task you have in progress (the reply says task_id, and this prints
 "Attached to task #N <title>"); the task's page and the team's Artifacts tab then list it. --task N links it to
@@ -62,6 +62,11 @@ scratch files "internal"; a file for other agents or for yourself (logs, patches
 --question "Approve this phone layout for the Goals list?"). Needs you shows it above the file; without one the tag is refused and
 nothing is stored. Test screenshots, logs and walk evidence are not for review: upload them without the tag and link them in your post.
 The tag is also refused for a file Needs you cannot show inline (it shows Markdown, HTML, an image, a PDF, a CSV or TSV table and other text).
+
+- in place of the file reads it from standard input, so no file is needed (coral-agent artifact upload - --name plan.md, with the
+text piped in or in a heredoc). --name is required with -: it is the file's name and, like a file's own name, gives its media type
+(--media-type overrides it). The same size limit, --tag/--question rules and everything else apply as to a file. Nothing piped
+(a terminal) or nothing at all is refused and nothing is stored.
 
 --coral-guide uploads Coral's own Getting started guide (getting-started.md, shipped inside Coral) in place of a file: a new team's
 Orchestrator sends it to the person for review under its Getting started tutorial goal.
@@ -197,11 +202,21 @@ func cmdArtifact(args []string) {
 		}
 	}
 	name, ok := opts.Values["name"]
+	fromStdin := !guide && file == "-"
+	if fromStdin && strings.TrimSpace(name) == "" { // the name is all there is to name the file and give its media type (#25026)
+		fmt.Fprintf(os.Stderr, "Error: reading the file from standard input (-) needs --name NAME, for example --name plan.md: the name also gives its media type\n%s\n", artifactUploadUsageText)
+		os.Exit(2)
+	}
 	if !ok {
 		name = filepath.Base(file)
 	}
-	name = mediatype.EnsureExtension(name, file)
-	mediaType := mediatype.Resolve(opts.Values["media-type"], file, name)
+	var mediaType string
+	if fromStdin {
+		mediaType = mediatype.Resolve(opts.Values["media-type"], name)
+	} else {
+		name = mediatype.EnsureExtension(name, file)
+		mediaType = mediatype.Resolve(opts.Values["media-type"], file, name)
+	}
 	uploadNoReview = opts.Bools["no-review"]
 	if g := strings.TrimPrefix(strings.TrimSpace(opts.Values["goal"]), "#"); g != "" {
 		if n, perr := strconv.ParseInt(g, 10, 64); perr != nil || n <= 0 {
@@ -219,7 +234,11 @@ func cmdArtifact(args []string) {
 		}
 		file, cleanup = path, done
 	}
-	err = uploadArtifactFull(serverURL, file, name, mediaType, resolveSessionID(), opts.Values["new-version-of"], task, opts.All["tag"], opts.Values["question"], opts.Values["kind"], opts.Values["note"], opts.Bools["rename"], os.Stdout, os.Stderr)
+	if fromStdin {
+		err = uploadArtifactStdin(serverURL, os.Stdin, name, mediaType, resolveSessionID(), opts.Values["new-version-of"], task, opts.All["tag"], opts.Values["question"], opts.Values["kind"], opts.Values["note"], opts.Bools["rename"], os.Stdout, os.Stderr)
+	} else {
+		err = uploadArtifactFull(serverURL, file, name, mediaType, resolveSessionID(), opts.Values["new-version-of"], task, opts.All["tag"], opts.Values["question"], opts.Values["kind"], opts.Values["note"], opts.Bools["rename"], os.Stdout, os.Stderr)
+	}
 	cleanup() // before any exit: os.Exit runs no deferred call
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -292,7 +311,33 @@ func uploadArtifactFull(serverURL, file, name, mediaType, sid, newVersionOf, tas
 		return err
 	}
 	defer f.Close()
-	req, err := http.NewRequest(http.MethodPost, serverURL+"/api/agent/artifacts?session_id="+url.QueryEscape(sid)+tagQuery(tags)+questionQuery(question)+kindQuery(kind)+noteQuery(note)+noReviewQuery()+goalQuery(), f)
+	return uploadArtifactBody(serverURL, f, name, mediaType, sid, newVersionOf, task, tags, question, kind, note, rename, stdout, stderr)
+}
+
+// uploadArtifactStdin is uploadArtifactFull for artifact upload - (#25026): the file is what is piped in, streamed to Coral as a file
+// is (Coral's own size limit and refusal apply), and name, required, names it. Its first scanLimit bytes are read first, for the
+// sign-in link warning and to refuse an empty input; a terminal (nothing piped) is refused before anything is read.
+func uploadArtifactStdin(serverURL string, stdin *os.File, name, mediaType, sid, newVersionOf, task string, tags []string, question, kind, note string, rename bool, stdout, stderr io.Writer) error {
+	if err := refuseSignInLinkIn("an artifact name, tag or question", append([]string{name, question, note}, tags...)...); err != nil {
+		return err
+	}
+	if fi, err := stdin.Stat(); err == nil && fi.Mode()&os.ModeCharDevice != 0 {
+		return errors.New("artifact upload - reads the file from standard input, and nothing is piped in: pipe the text in (... | coral-agent artifact upload - --name " + name + ") or use a heredoc; nothing was stored")
+	}
+	head, err := io.ReadAll(io.LimitReader(stdin, scanLimit+1))
+	if err != nil {
+		return fmt.Errorf("reading standard input: %w", err)
+	}
+	if len(head) == 0 {
+		return errors.New("artifact upload - read nothing from standard input: nothing was stored")
+	}
+	warnSignInLinkIn(head, name, stderr)
+	return uploadArtifactBody(serverURL, io.MultiReader(bytes.NewReader(head), stdin), name, mediaType, sid, newVersionOf, task, tags, question, kind, note, rename, stdout, stderr)
+}
+
+// uploadArtifactBody sends content to Coral as one artifact upload and reports the reply (uploadArtifactFull's request and answer).
+func uploadArtifactBody(serverURL string, content io.Reader, name, mediaType, sid, newVersionOf, task string, tags []string, question, kind, note string, rename bool, stdout, stderr io.Writer) error {
+	req, err := http.NewRequest(http.MethodPost, serverURL+"/api/agent/artifacts?session_id="+url.QueryEscape(sid)+tagQuery(tags)+questionQuery(question)+kindQuery(kind)+noteQuery(note)+noReviewQuery()+goalQuery(), content)
 	if err != nil {
 		return err
 	}

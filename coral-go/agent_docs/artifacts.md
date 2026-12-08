@@ -21,8 +21,11 @@ Publish with Coral, not on claude.ai: if you publish an artifact on claude.ai (a
 
    ```sh
    coral-agent artifact upload report.md [--name NAME] [--media-type TYPE]
+   coral-agent artifact upload - --name report.md   # the file from standard input
    # prints JSON: {"uri": "coral://artifacts/<hex>", "url": "/api/artifacts/<hex>?v=2", "name", "media_type", "size", "digest": "sha256:<hex>"}
    ```
+
+   **No file needed (#25026).** Pass `-` in place of the file to upload what you pipe in: `coral-agent artifact upload - --name plan.md <<'EOF'` (the text, then `EOF` on its own line), or `some-command | coral-agent artifact upload - --name log.txt`. `--name` is required with `-`: it names the file and gives its media type, as a file's own name does (`--media-type` overrides it). The size limit, `--tag`/`--question` and every other option work as for a file. Use it rather than writing a temporary file and uploading it: a temporary file written to one path and uploaded from another is a common mistake. Nothing piped in, or empty input, is refused and nothing is stored.
 
    `uri` and `url` use the bare 64-character hex (`url` adds `?v=2`; the plain `/api/artifacts/<hex>` also works); `digest` carries the `sha256:` prefix, so do not build a URL from it.
 

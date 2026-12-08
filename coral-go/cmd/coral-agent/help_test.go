@@ -42,6 +42,12 @@ func runAgent(t *testing.T, serverURL string, args ...string) (int, string, stri
 // runAgentEnv is runAgent with more environment variables (kept after the cleaned ones).
 func runAgentEnv(t *testing.T, serverURL string, extraEnv []string, args ...string) (int, string, string) {
 	t.Helper()
+	return runAgentEnvStdin(t, serverURL, extraEnv, nil, args...)
+}
+
+// runAgentEnvStdin is runAgentEnv with stdin as the command's standard input (nil: none).
+func runAgentEnvStdin(t *testing.T, serverURL string, extraEnv []string, stdin io.Reader, args ...string) (int, string, string) {
+	t.Helper()
 	encoded, _ := json.Marshal(args)
 	cmd := exec.Command(os.Args[0], "-test.run=^TestHelperRunAgent$")
 	for _, kv := range os.Environ() {
@@ -55,7 +61,7 @@ func runAgentEnv(t *testing.T, serverURL string, extraEnv []string, args ...stri
 		"CORAL_SESSION_NAME=claude-00000000-0000-4000-8000-000000000000")
 	cmd.Env = append(cmd.Env, extraEnv...)
 	var stdout, stderr strings.Builder
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	cmd.Stdout, cmd.Stderr, cmd.Stdin = &stdout, &stderr, stdin
 	err := cmd.Run()
 	var exitErr *exec.ExitError
 	if errors.As(err, &exitErr) {

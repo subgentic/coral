@@ -48,10 +48,18 @@ func warnSignInLinkInFile(file string, stderr io.Writer) {
 		return
 	}
 	data, err := os.ReadFile(file)
-	if err != nil || len(data) > scanLimit || bytes.IndexByte(data, 0) >= 0 || !utf8.Valid(data) {
+	if err != nil {
+		return
+	}
+	warnSignInLinkIn(data, filepath.Base(file), stderr)
+}
+
+// warnSignInLinkIn is warnSignInLinkInFile on bytes already read (a file, or what was piped to artifact upload -), named by label.
+func warnSignInLinkIn(data []byte, label string, stderr io.Writer) {
+	if len(data) > scanLimit || bytes.IndexByte(data, 0) >= 0 || !utf8.Valid(data) {
 		return
 	}
 	if signinguard.Contains(string(data)) {
-		fmt.Fprintf(stderr, "warning: %q contains a sign-in link's parameter (%s=). It is uploaded anyway; anyone who can read the artifact could sign in with a link that hasn't lapsed. Upload only the result lines.\n", filepath.Base(file), signinguard.Param)
+		fmt.Fprintf(stderr, "warning: %q contains a sign-in link's parameter (%s=). It is uploaded anyway; anyone who can read the artifact could sign in with a link that hasn't lapsed. Upload only the result lines.\n", label, signinguard.Param)
 	}
 }
