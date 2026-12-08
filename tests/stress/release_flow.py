@@ -264,6 +264,7 @@ def cycle(k):
     if "s" in extra:
         pick(r, extra["s"][1])
     if "y" in extra:
+        time.sleep(1.2)  # git dates a commit to the second: the rewritten pick (what the tag will point at) must be later than Y's approval, as a real release always is, or Y reads as approved after its tag
         extra["y_new"] = pick(r, extra["y"][1], edit=True)
     push(f"release/{r}")
     joined = [a, b, m, c, d] + [t for t, _ in carry]
