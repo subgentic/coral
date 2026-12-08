@@ -125,6 +125,15 @@ func (s *Store) ensureOperatorAsk(ctx context.Context, project string, taskID in
 	_, _ = s.db.ExecContext(ctx, `UPDATE task_operator_asks SET message_id = ? WHERE board_id = ? AND task_id = ?`, msg.ID, project, taskID)
 }
 
+// AskOperatorSignOff asks the sign-off question now (the routes tests use it; the playbook asks through askOperatorLater), and OperatorSignOffAnswer reads the answer: "" not asked, "waiting", "approved" or "denied".
+func (s *Store) AskOperatorSignOff(ctx context.Context, project string, taskID int64) {
+	s.ensureOperatorAsk(ctx, project, taskID)
+}
+
+func (s *Store) OperatorSignOffAnswer(ctx context.Context, project string, taskID int64) string {
+	return s.operatorAnswer(ctx, s.db, project, taskID)
+}
+
 // askOperatorLater asks without waiting: a refused move may run inside a transaction, where posting would wait on itself.
 func (s *Store) askOperatorLater(project string, taskID int64) {
 	safego.Go("board/ask-operator", func() { s.ensureOperatorAsk(context.Background(), project, taskID) })
