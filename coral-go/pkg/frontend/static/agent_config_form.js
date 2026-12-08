@@ -21,7 +21,7 @@ const _mk0 = "<details class=\"acf-tools-details\"><summary title=\"Which tools 
 const _mk1 = "<label title=\"Extra command-line options passed to the agent's CLI, for example --verbose.\">Flags <span class=\"launch-optional\">optional</span>"; // the persona page's Behavior prompt is a field of it (a startup module)
 
 // ── Permissions Editor ─────────────────────────────────────────────────
-const CAPABILITY_LABELS = {
+export const CAPABILITY_LABELS = { // the team page's Workers name a role's capabilities in these words (task #25150)
     file_read: 'Read Files',
     file_write: 'Write Files',
     shell: 'Shell',

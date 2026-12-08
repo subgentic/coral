@@ -78,14 +78,25 @@ async function _attachWorkingModeToTemplate(boardName, tmpl) {
     return tmpl;
 }
 
-/** The team's template with its knowledge and working mode, or null when the board has no live agent. */
+/** The team's workers (its roles: the agents its Orchestrator may launch), with what each may use; a team started from the template has them again (task #25150, design #25133). */
+async function _attachWorkersToTemplate(boardName, tmpl) {
+    try {
+        const resp = await boardFetch(boardName, `/workers`);
+        if (!resp.ok) return tmpl;
+        const workers = ((await resp.json()).workers || []).map(w => { const o = { ...w }; for (const k of ['created_at', 'updated_at', 'runs_as']) delete o[k]; return o; }); // the role, not when it was saved or what it runs as now
+        if (workers.length) tmpl.workers = workers;
+    } catch { /* the workers are optional */ }
+    return tmpl;
+}
+
+/** The team's template with its knowledge, working mode and workers, or null when the board has no live agent. */
 export async function templateFromBoard(boardName) {
     const tmpl = _buildTeamTemplateFromBoard(boardName);
-    return tmpl && await _attachWorkingModeToTemplate(boardName, await _attachKnowledgeToTemplate(boardName, tmpl));
+    return tmpl && await _attachWorkersToTemplate(boardName, await _attachWorkingModeToTemplate(boardName, await _attachKnowledgeToTemplate(boardName, tmpl)));
 }
 
 export function saveTeamFromSidebar(boardName) {
-    showPromptModal('Save team template', 'Name. Saves: members, models, thinking, modes, working mode, instructions. Not skills, goals or the first task.', keyLabel(boardName), async (templateName) => {
+    showPromptModal('Save team template', 'Name. Saves: members, models, thinking, modes, working mode, instructions, workers. Not skills, goals or the first task.', keyLabel(boardName), async (templateName) => {
         const tmpl = await templateFromBoard(boardName);
         if (!tmpl) {
             showToast("No agents found on this board", "error");
