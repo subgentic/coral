@@ -154,3 +154,11 @@ All endpoints return HTTP 200 even on GitHub API failures, with an `error` field
 ```
 
 This graceful degradation means the UI can always render (with an empty list) rather than showing a hard error.
+
+## Team templates (built-in and saved)
+
+The endpoints above proxy single-agent and command Markdown templates from GitHub. Coral's **team templates** are separate:
+
+- **Built-in team templates** (`coding-team`, `consumer-research`, `dungeon-master`, `overnight-run`, `builder-and-reviewer`, `bug-sweep`, `docs-and-tests-catch-up`, `research-and-write-up`) live in Coral (`internal/teamtemplates/builtin.json`). Each member carries explicit `capabilities` (or falls back to Coral's shipped capability set; Coding Team's four developer roles include `git_write`). See [Built-in team templates](teams.md#built-in-team-templates-and-solo-templates).
+- **Saved team templates** are stored in user settings (`saved_team_templates`). Choosing **Save as template** on a team keeps both its member definitions (including capabilities) and its approved workers (`workers`).
+- **Playbooks** pick any built-in or saved team template with `team.template` (a saved template wins on name collision), may set per-member `team.models`, may narrow `team.capabilities`, and seed template or `team.workers` roles onto the board before agents start. See [Playbooks](playbooks.md).
