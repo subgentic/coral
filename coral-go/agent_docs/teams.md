@@ -350,11 +350,17 @@ To add no team instructions, reset None to its shipped empty default, select it,
 text. Required outputs, dependency conditions, active-slot capacity and planning
 permissions remain enforced regardless of these settings.
 
-The built-in **Coding Team** template of the Agent Team dialog is an Orchestrator with a Lead Developer, a QA Engineer, a DevOps Engineer, a Frontend Dev, a Backend Dev and a Security Reviewer, and it starts the team in the Task queue mode. The Working mode on the dialog's Start step shows it and can be changed before the launch; the other built-in templates start at None.
+The built-in **Coding Team** template of the Agent Team dialog is an Orchestrator with a Lead Developer, a QA Engineer, a DevOps Engineer, a Frontend Dev, a Backend Dev and a Security Reviewer, and it starts the team in the Task queue mode. Built-in templates carry explicit member capabilities: members with none named receive the shipped set (`file_read`, `file_write`, `shell`, `web_access`, `agent_spawn`), and Coding Team's four developer roles (`Lead Developer`, `DevOps Engineer`, `Frontend Dev`, `Backend Dev`) also include `git_write`. The Working mode on the dialog's Start step shows it and can be changed before the launch; the other built-in templates start at None.
 
 ### Built-in team templates and solo templates
 
-In the New team dialog (**Members** step, under **Start from a template**), each built-in template appears as a tile with its name, a two-line description (what the team does and what you do), and its role count. **Blank team**, **Default team (3 members)**, and your saved templates remain in the template select.
+In the New team dialog (**Members** step, under **Start from a template**), each built-in template appears as a tile with its name, a two-line description (what the team does and what you do), and its role count. **Blank team**, **Default team (3 members)**, and your saved templates remain in the template select. **Save as template** preserves the team's approved workers (`workers`) in the saved template, and [Playbooks](playbooks.md) can reference any built-in or saved template via `team.template`.
+
+### Approved workers and `roles_only`
+
+A team's approved workers (**Agents > Workers** on the team page; `coral-board worker list` / `coral-board worker launch "NAME" --task N`) can carry per-role **Tool permissions** (`capabilities: { allow, deny }`, shown as `Can use ...; never ...` on narrowed rows; editing a worker preserves its role). When an agent launches a worker, those capabilities are still capped by the launching agent's own capabilities, and a role without a folder of its own defaults to the team's folder.
+
+In **Team settings**, the **The Orchestrator starts only this team's workers** toggle controls the board setting `roles_only` (`GET`/`PUT /api/board/{project}/settings`, Operator-only on this computer and read-only through Coral Hub). When `roles_only` is on (set automatically when a [playbook](playbooks.md) seeds roles onto a new team), agent callers can launch new agents on that team only via `coral-board worker launch`; ad-hoc `coral-agent launch` / `POST /api/sessions/launch` and `launch-team` requests from agents are refused with `403 team_roles_only`. Operator, dashboard, and API-key launches, as well as wake, restart, and sleep, are unaffected.
 
 Besides **Coding Team** (7 roles), **Consumer Research** (12 roles) and **Dungeon Master** (7 roles), Coral includes five three-role templates for one person working with a small team. When you launch a template from the dashboard, any reminder on a role is created as your reminder for that agent in this computer's time zone (an agent launch creates none):
 
@@ -493,7 +499,7 @@ The task entry includes `default_instructions`, `scope`, and `applicability`.
 Role previews use the same builders as a new board session, without any
 agent-specific base prompt. System and action fragments are separate launch
 channels. A nonempty global `default_prompt_orchestrator` or
-`default_prompt_worker` override replaces both respective role fragments. The
+`default_prompt_worker` override replaces both respective role fragments. For a team started by an ask/playbook (`team_led`), Coral uses its team-leading Orchestrator default prompt (plans from the brief and goal without waiting for plan approval and closes the goal once tasks and rules pass) unless overridden by `default_prompt_orchestrator`; see [Playbooks](playbooks.md#the-team-a-playbook-starts). The
 system preview includes the board introduction; the action preview resolves
 `{board_name}`. These values are global and read-only in Team settings; editing a
 workflow preset does not edit a role prompt or change an existing agent session.
