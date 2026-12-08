@@ -4,13 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"os"
-	"os/exec"
 	"time"
 
 	"github.com/subgentic/coral/internal/agentprio"
 
 	"github.com/subgentic/coral/internal/agentenv"
 	"github.com/subgentic/coral/internal/executil"
+	"github.com/subgentic/coral/internal/shellscript"
 )
 
 // parseStepHooks unmarshals the hooks JSON from a step definition.
@@ -98,7 +98,12 @@ func (wr *WorkflowRunner) fireHooks(ctx context.Context, hooks map[string]interf
 				continue
 			}
 			hookCtx, cancel := context.WithTimeout(ctx, 60*time.Second)
-			cmd := exec.CommandContext(hookCtx, shell, "-c", command)
+			cmd, cleanup, _, cerr := shellscript.Command(hookCtx, shell, command) // Windows: as a script file, so sh runs the hook as written (#639)
+			if cerr != nil {
+				wr.logger.Warn("hook execution failed", "event", event, "command", command, "error", cerr)
+				cancel()
+				continue
+			}
 			cmd.Dir = dir
 			cmd.Env = withShellDirs(append(agentenv.Filter(os.Environ()), env...), shell) // #3389: no server-only settings
 			executil.NoCwdSearch(cmd)
@@ -111,6 +116,7 @@ func (wr *WorkflowRunner) fireHooks(ctx context.Context, hooks map[string]interf
 				err = cmd.Wait()
 				releaseChildProcess(cmd)
 			}
+			cleanup()
 			if err != nil {
 				wr.logger.Warn("hook execution failed", "event", event, "command", command, "error", err)
 			}
