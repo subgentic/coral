@@ -53,8 +53,12 @@ const RuleBy = "by"
 // byMiss says why actor may not do move ("submit-review" or "complete"), "" when it may. Only a by rule at level require refuses.
 func (r PlaybookRules) byMiss(move, actor string, roles map[string]string) string {
 	event := "task.complete"
-	if move == "submit-review" {
+	switch move {
+	case "submit-review":
 		event = "task.submit_review"
+	case "complete":
+	default:
+		return "" // a reviewer's approve is not the step: it is how a reviewed task gets to complete, and refusing it would lock the review
 	}
 	for _, b := range r.By {
 		if b.On != event || firstNonEmptyLevel(b.Level, firstNonEmptyLevel(r.Level, RuleLevelWarn)) != RuleLevelRequire {
