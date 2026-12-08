@@ -362,8 +362,8 @@ async function run() {
             // ── Settings > Coral Hub and remote access reopens it; closing keeps the stored answer ──
             await load();
             await ev(`window.showSettingsModal(); true`);
-            await until(`!!document.querySelector('#about-section [data-editions="open"]') && document.querySelector('#about-section [data-editions="open"]').offsetParent !== null`, 'About > Connect to Coral Hub');
-            await click('#about-section [data-editions="open"]');
+            await until(`!!document.querySelector('#net-group-phone [data-editions="open"]') && document.querySelector('#net-group-phone [data-editions="open"]').offsetParent !== null`, 'Open Coral on your phone > Connect to Coral Hub');
+            await click('#net-group-phone [data-editions="open"]');
             s = await screen();
             check(`${label}: Settings > Coral Hub and remote access reopens it (settings closed)`, !!s && s.title === 'Connect to Coral Hub' && (await ev(`getComputedStyle(document.getElementById('settings-modal')).display === 'none'`)), JSON.stringify(s));
             await escape();

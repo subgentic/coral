@@ -87,6 +87,7 @@ BUDGET['Coral Hub and remote access'] += 26;
         }
 
         if (process.env.TB_DUMP) assert.fail('TABLE ' + global.__tb.join(' | '));
+        await ev(`(() => { const d = document.getElementById('net-advanced'); if (d) d.open = true; return true; })()`); // the self-hosted Hub keys are under Settings' Advanced fold (#25097); their guide inside starts open
         assert.equal(await ev(`document.querySelector('#hub-join-keys details').open`), true, 'the approved connection guide starts open');
         assert.match(await ev(`document.querySelector('#hub-join-keys details').innerText`), /SSH connection[\s\S]*HTTP connection/, 'both connection methods stay available');
         // every Hub row has its explanation as a visible hint line under its label (#7405: the (i) buttons are gone), the control still described by it; a long one shows a first line and a Learn more that opens the rest, by keyboard too

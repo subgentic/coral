@@ -39,6 +39,7 @@ const HUB_OPERATOR_URL = '/api/system/hub-operator';
 const ENROLLED = ['connecting', 'connected', 'retrying', 'revoked', 'key_unreadable', 'upgrade_required'];
 const LIVE = ['enrolling', 'connecting', 'retrying'];
 const PAIRABLE = ['connected', 'retrying'];
+const PHONE_LINKED = 'This computer is connected to Coral Hub.';
 
 function post(method, url, body) {
     return fetch(url, {
@@ -134,6 +135,8 @@ class CloudPanel {
         if (connectBtn) { connectBtn.dataset.firstWords ??= connectBtn.textContent; connectBtn.textContent = this.hasLinks ? 'Add a Hub' : connectBtn.dataset.firstWords; }
         const statusBtn = this.root.id === 'settings-cloud' ? document.querySelector('#settings-pane-network .settings-editions-btn') : null; // the Status group's own way in to the same screen
         if (statusBtn) { statusBtn.dataset.firstWords ??= statusBtn.textContent; statusBtn.textContent = this.hasLinks ? 'Add a Hub…' : statusBtn.dataset.firstWords; }
+        const phoneLine = this.root.id === 'settings-cloud' ? document.getElementById('net-phone-line') : null; // Open Coral on your phone (#25097): connected, the pairing QR below is the way; otherwise what is needed first
+        if (phoneLine) { const linked = PAIRABLE.includes(st.state); phoneLine.dataset.firstWords ??= phoneLine.textContent; phoneLine.textContent = linked ? PHONE_LINKED : phoneLine.dataset.firstWords; }
         if (codeExpired(st)) this.sayExpired();
         const enrolling = st.state === 'enrolling';
         if (!enrolling) this.pairingSecret = null; // a secret is for one pairing: gone with it
@@ -181,6 +184,7 @@ class CloudPanel {
         }
         else { show('command-row', false); if (this.command && this.command.startsWith(START_COMMAND)) this.command = null; }
         show('connect', st.state === 'idle' || st.state === 'revoked');
+        if (statusBtn && phoneLine) statusBtn.hidden = PAIRABLE.includes(st.state) || this.part('connect')?.hidden === false; // one Connect on the pane: the phone group's, unless Coral Hub's own is shown
         this.syncRetry(st);
         // While the code is shown: Cancel stops the enrollment (never undoes a connection).
         // A container without a Cancel keeps offering Disconnect, which also stops it.
