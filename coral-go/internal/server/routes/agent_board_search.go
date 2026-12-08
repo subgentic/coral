@@ -393,7 +393,7 @@ func (h *SessionsHandler) searchChatHits(r *http.Request, sessionID string, vals
 		p.until = t
 	}
 	if !named || len(parseSources(vals)) > 1 {
-		p.budget = historyBudgetMixed
+		p.budget, p.mixed = historyBudgetMixed, true
 	}
 	matches, sessions, _, partial, refused := h.historyMatches(r, sessionID, p, who, requested)
 	if refused != nil {
