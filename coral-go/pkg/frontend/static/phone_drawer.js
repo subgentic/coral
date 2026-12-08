@@ -106,7 +106,8 @@ export function drawerTop() {
                 if (sec.title && rows.sections.length > 1) out.push(heading('nav-drawer-group', sec.title));
                 for (const it of sec.items) {
                     const total = it.unread && it.count == null ? it.total : null;
-                    out.push(row(/^[a-z0-9_:-]+$/.test(it.icon || '') ? it.icon : 'folder', it.label, total ?? it.count, () => { window.switchNavTab?.('hub-inbox'); importOnce('./inbox_tab.js').then(() => rows.pick(it.key)); }, it.key === rows.current, { unread: it.unread && total == null, known: true, noun: it.unread ? 'chat' : undefined, words: it.words }));
+                    const label = it.key === 'chats-group' ? 'Team chats' : it.label; // the Chats folder of team boards: "Teams" is the group of team pages below (task #25098, the v2.1.31 phone walk L2: Teams twice)
+                    out.push(row(/^[a-z0-9_:-]+$/.test(it.icon || '') ? it.icon : 'folder', label, total ?? it.count, () => { window.switchNavTab?.('hub-inbox'); importOnce('./inbox_tab.js').then(() => rows.pick(it.key)); }, it.key === rows.current, { unread: it.unread && total == null, known: true, noun: it.unread ? 'chat' : undefined, words: it.words }));
                 }
             }
         } else {
@@ -118,7 +119,8 @@ export function drawerTop() {
         if (ctx === 'agents') out.push(row('smart_toy', 'All agents', (state.liveSessions || []).length, () => window.switchNavTab?.('agents')));
         out.push(row('checklist', 'Tasks', inboxCountsNow().tasks, inboxPage('tasks', 'Tasks')), row('chat_bubble_outline', 'Chats', 0, inboxPage('chats', 'Chats'))); // the bar has no Tasks or Chats: every other drawer has them first
     }
-    if ((state.liveSessions || []).length) {
+    const inboxActivity = (ctx === 'hub-inbox' || ctx === 'history') && !!state.inboxFolderRows?.()?.sections.some(s => s.items.some(i => i.key === 'activity'));
+    if ((state.liveSessions || []).length && !inboxActivity) { // the open agent's activity; where the Inbox's own Activity folder is listed above it is not said a second time (task #25098, walk L2)
         out.push(row('timeline', 'Activity', 0, () => { const s = state.currentSession || (state.liveSessions || [])[0]; if (!s) return; window.switchNavTab?.('agents'); Promise.resolve(window.selectLiveSession?.(s.name, s.agent_type, s.session_id, sessionServer(s))).then(() => { window.switchAgenticTab?.('activity', 'top'); window.toggleAgenticPanel?.(true); }); }));
     }
     if (ctx === 'hub-inbox' || ctx === 'history' || ctx === 'agents') { // teams belong with agents and with the Inbox; an Automations, Analytics or Docs drawer is its places only
