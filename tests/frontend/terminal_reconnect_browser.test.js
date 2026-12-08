@@ -5,7 +5,7 @@
 // an open socket resets the backoff; a hub "busy" close keeps its 15 s; a different agent's failures start from the first step.
 // Run against an isolated dev server.
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 (async () => {
     const client = await CDP({ port: Number(process.env.CDP_PORT || 9222) });

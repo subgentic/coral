@@ -7,7 +7,7 @@
 // of the latest chat reply.
 'use strict';
 
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 const { launchStandIn } = require('./helpers/stand_in_agent');
 

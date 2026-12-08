@@ -9,7 +9,7 @@
 //    matches; the phone list shows them too.
 'use strict';
 
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');

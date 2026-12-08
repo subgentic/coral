@@ -9,7 +9,7 @@
 // Expects CORAL_TEST_URL + CDP_PORT from tests/frontend/run.sh. Drives Chrome over CDP
 // (chrome-remote-interface). Exit 0 / 1.
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 
 (async () => {

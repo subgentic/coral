@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const { safePaused } = require('./helpers/paused');
 const fs = require('node:fs');
 const path = require('node:path');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 // Windows has its own: Coral runs there on pty with no tmux choice, so the Terminal section (and its sha) is not the one recorded where tmux is the default.
 const GOLDEN = path.join(__dirname, 'fixtures', process.platform === 'win32' ? 'settings_modal_trace.windows.json' : 'settings_modal_trace.json');

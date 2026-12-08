@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const http = require('node:http');
 const path = require('node:path');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const staticRoot = path.resolve(__dirname, '../../coral-go/pkg/frontend/static');
 const html = '<!doctype html><html><body><section data-section="live-sessions"><span class="section-count-badge"></span><ul id="live-sessions-list"></ul></section></body></html>';
 (async () => {

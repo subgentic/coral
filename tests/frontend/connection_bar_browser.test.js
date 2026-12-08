@@ -3,7 +3,7 @@
 // The real page and the real server (not agent_view_harness, whose page has no live feed of its own).
 // The server going away is stood in by the page's WebSocket: the open feed is closed and new ones are refused until the test gives the real one back.
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 const { safePaused } = require('./helpers/paused');
 

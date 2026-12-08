@@ -3,7 +3,7 @@
 // popout resolver and the bulk wakes, installed before any app script runs; plus helpers to read
 // what the reader sees. Everything else goes to the isolated test server.
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const { reviewFixtureDrafts, reviewFixtureURL, reviewFixturePage, reviewFixtureDigest } = require('./helpers/review_fixture');
 const { isNavigationError } = require('./helpers/wait');
 

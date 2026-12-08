@@ -6,7 +6,7 @@
 // clicking it leaves the page where it is. agent_text_links.test.js guards that every caller
 // passes a mode.
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 
 const BASE = require('./test_base').BASE;
 const HEX = 'd'.repeat(64);

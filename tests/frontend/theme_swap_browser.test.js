@@ -3,7 +3,7 @@
 // background, the text colour and a variable the stylesheet defines in both blocks differ between the two themes, light is light and dark is dark.
 'use strict';
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 const { themeJs, swapTheme } = require('./helpers/theme');
 

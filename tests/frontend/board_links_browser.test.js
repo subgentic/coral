@@ -5,7 +5,7 @@
 // BOARD_LINK_SHOTS=<dir> also saves the board in each theme.
 'use strict';
 
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const fs = require('node:fs');
 const path = require('node:path');
 const BASE = require('./test_base').BASE;

@@ -2,7 +2,7 @@
 // Team header, agent row and goal page identify the member and link to the live prompt.
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 if (process.platform === 'win32') { console.log('team_startup_prompt_browser: SKIPPED (POSIX CLI wrapper)'); process.exit(0); }
 (async () => {

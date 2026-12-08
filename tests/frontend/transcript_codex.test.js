@@ -5,7 +5,7 @@
 // one collapsed "N steps" group (commentary, exec_command, shell, apply_patch,
 // view_image), then the final answer. Also appends to the rollout while the
 // tab is open to check live polling folds a superseded reply into the group.
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');

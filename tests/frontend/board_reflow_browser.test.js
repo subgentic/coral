@@ -10,7 +10,7 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 
 const B = 'reflow-4505';

@@ -2,7 +2,7 @@
 // and the evidence is open; completing without them is refused in words; the manifest and the message complete it with the outcome and the artifacts. Against a stubbed board; the real team page is opened on the task.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 (async () => {
   const client = await CDP({ port: Number(process.env.CDP_PORT) });

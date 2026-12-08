@@ -17,7 +17,7 @@
 const assert = require('node:assert/strict');
 require('./helpers/requires_tmux')('terminal_fit_width_browser');
 const { execFileSync } = require('./helpers/child_process.js');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 
 const BASE = require('./test_base').BASE;
 const CDP_PORT = Number(process.env.CDP_PORT || 9222);

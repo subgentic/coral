@@ -4,7 +4,7 @@
 //   - once a mode is saved the Not set option is not offered (a saved mode is not cleared from this select).
 // Real isolated server; the shard's own setting is put back at the end by the settings guard.
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 
 (async () => {

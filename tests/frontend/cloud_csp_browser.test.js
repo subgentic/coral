@@ -6,7 +6,7 @@
 // Keep CSP in sync with coral-hub internal/webui ContentSecurityPolicy().
 const assert = require('node:assert/strict');
 const { safePaused } = require('./helpers/paused');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 
 const HOST = new URL(BASE).host;

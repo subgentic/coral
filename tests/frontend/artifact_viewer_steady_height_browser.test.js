@@ -2,7 +2,7 @@
 // Comments column squeezed. On a computer the dialog now has a steady height (most of the window) whatever the document's length, and a long document scrolls inside it. At 1440x900 a short and a long
 // note are the same height, at least 80% of the window; the phone keeps its own sizing (not asserted here: artifact_viewer_phone_browser owns it). The bytes come from a stubbed fetch.
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 const SHORT = 'c'.repeat(64), LONG = 'd'.repeat(64);
 const SHORT_DOC = '# Review note\n\nThree short lines.\nNothing else.\n';

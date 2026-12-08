@@ -2,7 +2,7 @@
 // profile: 12-28 ms per render at 50 agents, once a second). A real change always renders, and the sidebar is
 // re-rendered at least every 10 s so the "Ns ago" text stays honest.
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 (async () => {
     const client = await CDP({ port: Number(process.env.CDP_PORT || 9222) });

@@ -6,7 +6,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 const NAMES = fs.readFileSync(path.join(__dirname, 'fixtures', 'material-icons.names.txt'), 'utf8').split('\n').filter(Boolean);
 (async () => {

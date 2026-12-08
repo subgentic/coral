@@ -2,7 +2,7 @@
 // the menu), the viewer opens with it closed every time (one open Details no longer keeps every file's header expanded: the open state was one switch for the whole browser), and open, it is at most a quarter of the window,
 // so the file keeps the rest. 1440 and 390 px; the file's bytes are a stubbed fetch (as artifact_viewer_slim_footer_browser does it). Isolated dev server.
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 const HEX = 'd'.repeat(64);
 

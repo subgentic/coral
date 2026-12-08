@@ -6,7 +6,7 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 const { safePaused } = require('./helpers/paused');
 const { removeBoards } = require('./helpers/board_cleanup');

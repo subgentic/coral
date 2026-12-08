@@ -2,7 +2,7 @@
 // launched appear among its tasks, visually marked as subagent work, with
 // live status and spend. Same isolation pattern as the other suites: fetch
 // and the coral WebSocket are stubbed before navigation.
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 const CDP_PORT = parseInt(process.env.CDP_PORT || '9222', 10);
 const results = []; const check = (l, c, d) => { const v = c ? 'PASS' : 'FAIL'; results.push(v); console.log(`[${v}] ${l}${d !== undefined ? ' — ' + d : ''}`); };

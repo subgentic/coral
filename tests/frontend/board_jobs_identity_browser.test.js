@@ -5,7 +5,7 @@
 // (10) A one-off run in the Jobs sidebar is "Job run N" with a one-off badge,
 //     never "__oneshot__" with a cron badge.
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 
 (async () => {

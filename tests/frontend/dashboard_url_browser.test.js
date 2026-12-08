@@ -4,7 +4,7 @@
 // view is the path (/agents, /chats), and old hash links become paths.
 'use strict';
 
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 
 const results = [];

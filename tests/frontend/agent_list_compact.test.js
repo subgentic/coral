@@ -2,7 +2,7 @@
 // spec's selectors before #150 lands; moved into tests/frontend and registered
 // in run.sh once the implementation is in the tree. Uses the same isolation
 // pattern as agent_bar_tweaks.test.js (pre-navigation fetch + WebSocket stub).
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 const { TOUCH_AREA } = require('./helpers/touch_area');
 const CDP_PORT = parseInt(process.env.CDP_PORT || '9222', 10);

@@ -4,7 +4,7 @@
 // errors come from the server; Sign out is DELETE /api/auth/sessions/<id>; Hub labels are text, never markup; the notice is offered
 // once, after the set-a-password prompt, and Not now is final. Run against an isolated dev server.
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 (async () => {
     const client = await CDP({ port: Number(process.env.CDP_PORT || 9222) });

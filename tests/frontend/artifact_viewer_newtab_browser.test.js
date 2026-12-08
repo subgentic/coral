@@ -4,7 +4,7 @@
 const assert = require('node:assert/strict');
 const zlib = require('node:zlib');
 const { safePaused } = require('./helpers/paused');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 
 const BASE = require('./test_base').BASE;
 const IMG_HEX = 'd'.repeat(64);

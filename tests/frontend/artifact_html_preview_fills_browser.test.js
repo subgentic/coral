@@ -2,7 +2,7 @@
 // the end: the frame's bottom reaches the dialog body's bottom (it stopped at about 60% of the dialog and left the lower half empty), a long document's last element is reachable, and a short one does not make the
 // dialog a strip. At 1400x900 and a 390x844 phone. The bytes come from a stubbed fetch (the artifact store needs an agent session to upload; board_auto_attach_e2e covers that side).
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 
 const BASE = require('./test_base').BASE;
 const LONG_HEX = 'a'.repeat(64), SHORT_HEX = 'b'.repeat(64);

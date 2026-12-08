@@ -2,7 +2,7 @@
 // each with a line saying what it does where it needs one, and Delete last, set apart, red. Measured at 1280 and 390 px: one row, the menu whole inside the window, 44 px targets on a phone, Star toggles in the menu and Escape gives the focus back to More.
 'use strict';
 
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 const { removeBoards } = require('./helpers/board_cleanup');
 

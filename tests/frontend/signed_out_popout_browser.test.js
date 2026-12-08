@@ -2,7 +2,7 @@
 // bounce back (#7398; QA's check for the review: the pop-out is a separate page that does not start the dashboard's navigation). every /api call answers 401 dashboard_auth_required while the page is a pop-out;
 // the sign-in page itself loads normally. Expects CORAL_TEST_URL + CDP_PORT from the runner. Drives Chrome over CDP.
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 
 (async () => {

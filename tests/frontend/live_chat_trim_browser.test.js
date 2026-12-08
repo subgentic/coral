@@ -7,7 +7,7 @@
 // start, and trim cutting tool_result content and tool_uses' write_content/old_string/new_string.
 'use strict';
 
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 
 const results = [];

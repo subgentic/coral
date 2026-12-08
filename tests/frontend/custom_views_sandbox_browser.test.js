@@ -1,7 +1,7 @@
 // Custom views run in an opaque-origin sandbox with a read-only bridge; API-created views wait for a click.
 // Real Chrome against an isolated Coral (see run_cdp_suites.mjs): the view's script runs for real.
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const base = require('./test_base').BASE;
 (async () => {
     const c = await CDP({ port: Number(process.env.CDP_PORT || 9222) });

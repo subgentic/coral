@@ -4,7 +4,7 @@
 // 429 replies, the sessions list rendered as text (a hostile User-Agent label), change and sign-out-others, hidden through
 // the hub or when not signed in. Run against an isolated dev server.
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 (async () => {
     const client = await CDP({ port: Number(process.env.CDP_PORT || 9222) });

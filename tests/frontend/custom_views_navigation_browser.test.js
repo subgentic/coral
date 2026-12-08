@@ -2,7 +2,7 @@
 // 127.0.0.1 must see ZERO hits from every vector. Real Chrome, isolated Coral (see run_cdp_suites.mjs).
 const assert = require('node:assert/strict');
 const http = require('node:http');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const base = require('./test_base').BASE;
 (async () => {
     const hits = [];

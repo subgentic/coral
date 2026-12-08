@@ -13,7 +13,7 @@
 //
 // Drives Chrome over CDP (chrome-remote-interface); run_cdp_suites.mjs finds CDP suites by that name.
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 
 const agent = (i, o = {}) => Object.assign({ name: 'proj', display_name: 'Agent ' + i, agent_type: 'claude', session_id: 'sid-' + i,

@@ -6,7 +6,7 @@
 //   - when Coral pauses it (the same prompt kept coming back) the user is told once
 //   - its events are in Activity with their own icon and filter
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 
 const BASE = require('./test_base').BASE;
 

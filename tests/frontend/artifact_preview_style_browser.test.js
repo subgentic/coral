@@ -2,7 +2,7 @@
 // images), still in an empty sandbox: a <script> doesn't run, and a url() or @import to
 // anywhere loads nothing (a counting server sees no request).
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const http = require('node:http');
 const BASE = require('./test_base').BASE;
 

@@ -5,7 +5,7 @@
 // the agent's own prose stay visible, and more work after a reply starts a new group. Same isolation pattern as the other suites: fetch
 // and the coral WebSocket are stubbed; /chat answers slowly so the initial
 // loads started by session select and tab switch overlap.
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const fs = require('fs');
 const BASE = require('./test_base').BASE;
 const CDP_PORT = parseInt(process.env.CDP_PORT || '9222', 10);

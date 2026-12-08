@@ -2,7 +2,7 @@
 // "0 files changed vs HEAD~1". A git folder (an answer without is_git, as before) keeps its count and its picker. The route is stubbed.
 'use strict';
 
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 
 const results = [];

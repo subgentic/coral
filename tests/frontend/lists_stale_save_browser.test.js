@@ -3,7 +3,7 @@
 // could delete the wrong one (#4423). Now a change is applied to the list the server has at that moment.
 // The shard's own lists are put back at the end.
 const assert = require('node:assert/strict');
-const CDP = require('chrome-remote-interface');
+const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 
 (async () => {
