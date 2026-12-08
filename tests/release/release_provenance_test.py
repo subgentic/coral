@@ -70,6 +70,55 @@ NOTES_ONLY = {TAGGED: {"files": ["RELEASE_NOTES.md"], "parents": [GATED]}}
 ALL_GREEN = [run("go-tests", GATED, rid=1), run("go-race", GATED, rid=2), run("cdp-gate", GATED, rid=3)]
 
 
+GOFMT_CFG = dict(CFG, release_also=["gofmt"], workflow_files=dict(CFG["workflow_files"], gofmt=".github/workflows/gofmt.yml"))
+
+
+def go_gofmt(commits, compare, runs):
+    lines = []
+    rc = p.provenance(GOFMT_CFG, api(commits, compare, runs), REPO, TAGGED, "the-pusher", out=lines.append)
+    return rc, "\n".join(lines)
+
+
+class GofmtRequiredTests(unittest.TestCase):
+    """task #25179: the gofmt workflow (workflows lint and the release self-tests) must be green on the gated commit, like the three heavy gates"""
+
+    def test_a_red_gofmt_run_is_refused_even_when_the_heavy_gates_are_green(self):
+        rc, out = go_gofmt(NOTES_ONLY, {TAGGED: "identical"}, ALL_GREEN + [run("gofmt", GATED, conclusion="failure", rid=7)])
+        self.assertEqual(rc, 1, out)
+        self.assertIn("| gofmt | failure | run 7 |", out)
+        self.assertIn("NOT green", out)
+
+    def test_a_missing_gofmt_run_is_refused(self):
+        rc, out = go_gofmt(NOTES_ONLY, {TAGGED: "identical"}, ALL_GREEN)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("| gofmt | none |", out)
+
+    def test_a_gofmt_run_still_going_is_refused(self):
+        rc, out = go_gofmt(NOTES_ONLY, {TAGGED: "identical"}, ALL_GREEN + [run("gofmt", GATED, conclusion=None, status="in_progress", rid=7)])
+        self.assertEqual(rc, 1, out)
+        self.assertIn("| gofmt | in_progress | run 7 |", out)
+
+    def test_a_green_gofmt_run_on_the_gated_commit_passes(self):
+        rc, out = go_gofmt(NOTES_ONLY, {TAGGED: "identical"}, ALL_GREEN + [run("gofmt", GATED, rid=7)])
+        self.assertEqual(rc, 0, out)
+        self.assertIn("| gofmt | success | run 7 |", out)
+
+    def test_a_gofmt_run_on_another_commit_does_not_count(self):
+        rc, out = go_gofmt(NOTES_ONLY, {TAGGED: "identical"}, ALL_GREEN + [run("gofmt", "c" * 40, rid=7)])
+        self.assertEqual(rc, 1, out)
+
+    def test_a_run_of_a_same_named_workflow_file_elsewhere_does_not_count(self):
+        bad = run("gofmt", GATED, rid=7)
+        bad["path"] = ".github/workflows/evil.yml@refs/heads/ci/x"
+        rc, out = go_gofmt(NOTES_ONLY, {TAGGED: "identical"}, ALL_GREEN + [bad])
+        self.assertEqual(rc, 1, out)
+
+    def test_the_default_policy_without_release_also_is_unchanged(self):
+        rc, out = go(NOTES_ONLY, {TAGGED: "identical"}, ALL_GREEN)
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn("gofmt", out)
+
+
 class T(unittest.TestCase):
     def test_a_notes_commit_is_gated_by_its_parents_runs(self):
         rc, out = go(NOTES_ONLY, {TAGGED: "identical"}, ALL_GREEN)
