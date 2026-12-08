@@ -1,6 +1,10 @@
 . "$(dirname "$0")/lib.sh"
 step "read the brief"
 grep -q "$ASK_TITLE" "$MOCK_AGENT_PROMPT_FILE" || fail "the brief does not name the ask: $ASK_TITLE"
+# A team an ask started is led by its Orchestrator on its own (#25132): its prompt tells it to plan and assign from the brief, and to close the goal itself; the interactive prompt (discuss the plan with the Operator first) is not there.
+grep -q "without waiting for the Operator to approve a plan" "$MOCK_AGENT_PROMPT_FILE" || fail "the Orchestrator did not get the team-leading prompt"
+if grep -q "discuss your proposed plan with the operator" "$MOCK_AGENT_PROMPT_FILE"; then fail "the Orchestrator also got the interactive prompt"; fi
+step "got the team-leading prompt"
 # The ask's goal is made before the team starts (#25124): read once, no waiting. A team that started first would fail here.
 GOAL=$(cb goal list --json | jv "d[0]['id']")
 [ -n "$GOAL" ] || fail "the ask's goal is not on the board when the Orchestrator starts"

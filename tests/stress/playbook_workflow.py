@@ -156,6 +156,8 @@ try:
             code = (sd / f"{n}.exit").read_text().strip()
             step(f"[{name}] {n}'s script ended clean", code == "0", f"(exit {code}; see its log)")
 
+        steps_log = (sd / "steps.log").read_text() if (sd / "steps.log").exists() else ""
+        step(f"[{name}] the Orchestrator got the team-leading prompt, not the interactive one (#25132)", "Orchestrator\tgot the team-leading prompt" in steps_log, steps_log[-400:])
         ask_page = api("GET", f"/api/intakes/{intake}").get("ask", {})
         ts = ask_page.get("tasks", [])
         step(f"[{name}] every task of the goal is completed", len(ts) == tasks_expected and all(t.get("status") == "completed" for t in ts), str(ts)[:600])
