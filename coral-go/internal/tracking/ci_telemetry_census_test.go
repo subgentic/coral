@@ -75,7 +75,8 @@ var notAStarter = map[string]string{
 	"tools/devops/windows-suite-durations.py": "reads windows-tests run logs (saved with gh) and prints the median time of each CDP suite; the name run_cdp_suites is in its text; it runs no process and starts no Coral",
 
 	// Reads run_cdp_suites.mjs as text to check that it takes each suite's limit from suite_timeout.mjs; runs no process at all.
-	"tests/frontend/suite_timeout.test.mjs": "reads the cdp runner's source for a string (the name run_cdp_suites matches startsCoral); starts no Coral",
+	"tests/frontend/suite_timeout.test.mjs":    "reads the cdp runner's source for a string (the name run_cdp_suites matches startsCoral); starts no Coral",
+	"tests/frontend/cdp_runner_guard.test.mjs": "runs plain node on browser suites against two dummy listeners to prove they exit 2 outside the runner; the text names run_cdp_suites (it matches startsCoral); starts no Coral (#25265)",
 
 	// Checks the words of the goal page's "Copy for an agent" line; the line it asserts ("run coral-board goal brief 65") names the coral-board command and starts nothing.
 	"tests/frontend/goal_words.test.mjs": "imports goal_words.js and compares strings, one of which names the coral-board command (it matches startsCoral); starts no Coral",
