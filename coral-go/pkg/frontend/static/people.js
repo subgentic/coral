@@ -149,6 +149,31 @@ export function bylineHtml(p, { withMark = false, you = true, card = true } = {}
     return `<span class="by" data-person="${escapeAttr(p.key)}"${opens}>${withMark ? markHtml(p) : ''}<b>${escapeHtml(p.name)}</b>${p.you && you ? '<i>(you)</i>' : ''}<span class="via${p.strong ? ' strong' : ''}">${escapeHtml(p.via)}</span></span>`;
 }
 
+/** The same byline as a node (task #25368, the file viewer, the version list and the comment panel): built with textContent, no markup. The mark comes first; it opens the person's card like bylineHtml's. */
+export function bylineNode(p, { you = true, card = true, withMark = true } = {}) {
+    const by = document.createElement('span'), name = document.createElement('b');
+    by.className = 'by'; by.dataset.person = p.key;
+    if (withMark) by.append(markNode(p, { label: false }));
+    name.textContent = p.name; by.append(name);
+    if (p.you && you) { const i = document.createElement('i'); i.textContent = '(you)'; by.append(i); }
+    const via = document.createElement('span'); via.className = `via${p.strong ? ' strong' : ''}`; via.textContent = p.via; by.append(via);
+    if (card) { by.setAttribute('role', 'button'); by.tabIndex = 0; by.setAttribute('data-key-click', ''); by.setAttribute('data-on-click', 'person-card'); by.setAttribute('aria-label', `${p.name}${p.you && you ? ' (you)' : ''}, ${p.via}`); }
+    return by;
+}
+
+/** Who made each of these records (task #25368): kind is artifact_decision, artifact_version or artifact_comment, `refs` the digests or comment ids, `board` the team (not for a comment). Resolves a Map of ref to the person's key
+ *  (the newest maker). Empty when this page cannot read it (a Hub dashboard, an agent) or the read fails: the old look stays. */
+export async function actorsOf(kind, refs, { board = '', server } = {}) {
+    const out = new Map();
+    if (!refs.length || !readable(server)) return out;
+    try {
+        const r = await serverFetch(server, `/api/record-actors?kind=${encodeURIComponent(kind)}&board=${encodeURIComponent(board)}&refs=${refs.map(encodeURIComponent).join(',')}`, { headers: { Accept: 'application/json' } });
+        if (!r.ok) return out;
+        for (const [ref, list] of Object.entries((await r.json())?.by_ref || {})) { const last = [...list].reverse().find(a => a.person); if (last) out.set(ref, last.person); }
+    } catch { /* offline: the old look */ }
+    return out;
+}
+
 /** "Comes from" as the card and Settings say it: set by Coral, never typed. */
 export function comesFrom(p) {
     if (!p) return '';

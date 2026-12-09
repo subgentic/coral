@@ -2,9 +2,13 @@ package routes
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/subgentic/coral/internal/board"
 )
+
+// maxRecordActorRefs is how many refs one read takes (refs=a,b,c).
+const maxRecordActorRefs = 100
 
 // RecordActors is GET /api/record-actors?kind=&ref=[&board=] (task #25364): who made the records of one kind and ref, as the opaque person keys posts carry (never a name, never the Hub stamp). The kinds a person's dashboard
 // reads this way are terminal_input (ref: the session id; also answers "people": each writer once, from every kept input) and artifact_decision (ref: the file digest, board: the team). Task edits come with the task history
@@ -15,24 +19,47 @@ func (h *CloudHandler) RecordActors(w http.ResponseWriter, r *http.Request) {
 	}
 	q := r.URL.Query()
 	kind, ref, boardID := q.Get("kind"), q.Get("ref"), q.Get("board")
-	if ref == "" || len(ref) > 200 || len(boardID) > 200 {
+	refs := []string{}
+	for _, one := range strings.Split(q.Get("refs"), ",") { // several at once (task #25368): a version list or a comment panel asks for all of its rows in one read
+		if one = strings.TrimSpace(one); one != "" && len(one) <= 200 && len(refs) < maxRecordActorRefs {
+			refs = append(refs, one)
+		}
+	}
+	if (ref == "" && len(refs) == 0) || len(ref) > 200 || len(boardID) > 200 {
 		errBadRequest(w, "ref is required (at most 200 characters)")
 		return
 	}
 	switch kind {
 	case board.ActorTerminalInput:
 		boardID = "" // a session is not a team's
-	case board.ActorArtifactDecision:
+	case board.ActorArtifactDecision, board.ActorArtifactVersion:
 		if boardID == "" {
-			errBadRequest(w, "board is required for a file decision")
+			errBadRequest(w, "board is required for a file decision or version")
 			return
 		}
+	case board.ActorArtifactComment:
+		boardID = "" // a comment is the file's
 	default:
-		errBadRequest(w, "kind is terminal_input or artifact_decision")
+		errBadRequest(w, "kind is terminal_input, artifact_decision, artifact_version or artifact_comment")
 		return
 	}
 	if h.bs == nil {
 		writeJSON(w, http.StatusOK, map[string]any{"actors": []board.RecordActor{}, "people": []string{}})
+		return
+	}
+	if len(refs) > 0 {
+		got, err := h.bs.ActorsOfMany(r.Context(), []string{boardID}, []string{kind}, refs)
+		if err != nil {
+			errInternalServer(w, "could not read who made them")
+			return
+		}
+		byRef := map[string][]board.RecordActor{}
+		for _, one := range refs {
+			if a := got[board.ActorKey(boardID, kind, one)]; len(a) > 0 {
+				byRef[one] = a
+			}
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"by_ref": byRef})
 		return
 	}
 	actors, err := h.bs.ActorsOf(r.Context(), boardID, kind, ref)

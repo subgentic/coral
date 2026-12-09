@@ -3,6 +3,7 @@
 import { serverUrl, isCloud, commentWritesOn, commentSendOn } from './server_base.js';
 
 import { requestJson } from './request_json.js';
+import { importOnce } from './import_once.js';
 
 const base = (hex, server) => serverUrl(`/api/artifacts/${hex}/comments`, server);
 
@@ -37,6 +38,13 @@ export async function listComments(hex, server, board, series = false) {
     if (isCloud() && !commentWritesOn()) { // the Hub does not say it routes writes: read only, as before. When it does, the computer's own answer (can_comment, can, can_lock) is used as it is (#14549)
         out.canComment = false; out.canLock = false; out.reason = 'Comments can be added on the computer itself.';
         for (const c of out.comments) c.can = { reply: false, edit: false, delete: false, resolve: false };
+    }
+    // Who wrote each person's comment (task #25368): the key from the who-did-it store, never a name. Only on a Coral with more than one person, and only a person's own (an agent's is the agent's).
+    const owners = out.comments.filter(c => c.authorKind === 'owner' && !c.deleted);
+    if (owners.length && !isCloud()) {
+        const P = await importOnce('./people.js');
+        await P.loadPeople(false, server);
+        if (P.people(server).shared) { const got = await P.actorsOf('artifact_comment', owners.map(c => String(c.id)), { server }); for (const c of owners) c.personKey = got.get(String(c.id)) || ''; }
     }
     return out;
 }

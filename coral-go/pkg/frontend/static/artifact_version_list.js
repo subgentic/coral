@@ -32,6 +32,9 @@ export async function versionsOf({ hex, server, board, current, earlier }) {
 export async function openVersionList(opts) {
     await loadStyles('version_list.css');
     const versions = await versionsOf(opts);
+    const P = await importOnce('./people.js'); // who shared a version, on a Coral with more than one person (task #25368)
+    await P.loadPeople(false, opts.server);
+    const sharedBy = P.people(opts.server).shared ? await P.actorsOf('artifact_version', versions.filter(v => !v.guess && v.hex).map(v => v.hex), { board: opts.board, server: opts.server }) : new Map();
     const dlg = document.createElement('dialog');
     dlg.className = 'modal-content dlg-form version-list-dialog'; const pop = !!opts.anchor; if (pop) dlg.classList.add('version-list-pop'); // from a row's "N earlier versions" link it is a popover under the link, as the approved design draws it (#19833); anywhere else, and once Compare opens, a dialog dlg.setAttribute('aria-labelledby', 'version-list-title');
     const title = document.createElement('h2'); title.id = 'version-list-title'; title.tabIndex = -1; const guess = versions.some(v => v.guess); // no series: uploads of the same name, not versions (#18644)
@@ -60,6 +63,8 @@ export async function openVersionList(opts) {
         if (v.current && pop) { const latest = document.createElement('span'); latest.className = 'version-list-latest'; latest.textContent = 'Latest'; name.append(' ', latest); } // the popover marks the newest with a pill, as the mock does (#19870 MUST-8)
         const who = document.createElement('span'); who.className = 'version-list-who'; if (pop) who.title = [when(v.at), v.you ? 'You' : shown(v.who) ? `${shown(v.who)}, an agent` : ''].filter(Boolean).join(' \u00b7 ');
         who.textContent = pop ? ago(v.at) || when(v.at) : [when(v.at), v.you ? 'You' : shown(v.who) ? `${shown(v.who)}, an agent` : ''].filter(Boolean).join(' · '); // who made it: you (an edit in the dashboard) or an agent (#15329)
+        const maker = v.you && sharedBy.has(v.hex) ? P.personOf(sharedBy.get(v.hex), opts.server) : null; // a person's own upload: their byline in place of "You"
+        if (maker) { const t = pop ? ago(v.at) || when(v.at) : when(v.at); who.textContent = `${t} \u00b7 `; who.append(P.bylineNode(maker, { card: false })); }
         const actions = document.createElement('span'); actions.className = 'version-list-actions';
         const open = document.createElement('button'); open.type = 'button'; open.className = 'btn btn-small version-list-open'; open.textContent = 'Open'; open.setAttribute('aria-label', v.guess ? `Open the upload of ${when(v.at)}` : `Open v${v.n}`);
         open.addEventListener('click', () => { finish(); opts.open(v); });
