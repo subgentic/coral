@@ -60,7 +60,7 @@ function statusOf(r, p) {
     if (v === 'approve') return { text: `✓ ${a === 'task_complete' ? 'Done' : 'Approved'}`, tone: a === 'task_complete' ? 'neutral' : 'green' };
     if (v === 'changes') return { text: '↺ Sent back', tone: 'purple' };
     if (v === 'deny') return { text: `× ${a === 'skill_reject' ? 'Rejected' : 'Denied'}`, tone: 'red' };
-    if (v === 'answer') return { text: 'Replied', tone: 'green' };
+    if (v === 'answer') return { text: 'Answered', tone: 'green' };
     if (AGENT_DID[a]) return { text: AGENT_DID[a], tone: a === 'file_reply' ? 'green' : 'blue' }; // an agent's own action: the avatar beside it names the agent, so the pill does not ("Quill asked you to re", cut at 1280: task #23300)
     return { text: p.did, tone: v === 'purple' ? 'purple' : 'neutral' };
 }

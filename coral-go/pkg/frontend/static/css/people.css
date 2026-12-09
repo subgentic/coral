@@ -96,3 +96,8 @@
 }
 /* A question's answered line (mock part 1): who asked and who answered, grey, under the text. */
 .mb-ask-line { margin-top: 6px; font-size: var(--fs-md); color: var(--text-muted); overflow-wrap: anywhere; }
+
+/* a phone's strip: the person's mark ends the line, after the chip and the team, as mock v2 part 3 draws it (task #25389: the avatar-first order is for an agent's avatar) */
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
+    .ir-row:not(.ir-goal) > .ir-side > .ir-agent:has(> .row-person) { order: 5; margin-right: -12px; margin-left: auto; }
+}
