@@ -701,6 +701,7 @@ func (s *Server) registerCloud(r *chi.Mux) {
 	r.Get("/api/system/hub-operator", s.cloudHandler.HubOperator)
 	// Who sent what (#25340): the names behind the person keys, for this computer's dashboard only; and a Hub person's own name, on a stamped request only.
 	r.Get("/api/people", s.cloudHandler.People)
+	r.Get("/api/record-actors", s.cloudHandler.RecordActors) // who sent an input to an agent, who decided a file (#25364): this computer's dashboard only
 	r.With(routes.RefuseSignInLink).Put("/api/people/{key}/name", s.cloudHandler.SetPersonName)
 	r.Get("/api/people/me", s.cloudHandler.MyPerson)
 	r.With(routes.RefuseSignInLink).Put("/api/people/me/name", s.cloudHandler.SetMyPersonName)

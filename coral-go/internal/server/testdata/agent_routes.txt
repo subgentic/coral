@@ -813,6 +813,7 @@ b GET /api/artifacts/{id}/reveal
 b POST /api/artifacts/{id}/reveal
 # #25340: who sent what. The names behind the person keys and renaming anyone are the dashboard's at this computer (the handler also refuses anything but the local dashboard); a Hub person's own name is read and set only on a request the connector stamped (the handler refuses anything else, an agent included).
 b GET /api/people
+b GET /api/record-actors
 b PUT /api/people/{key}/name
 c GET /api/people/me
 c PUT /api/people/me/name
