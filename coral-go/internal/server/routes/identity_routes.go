@@ -537,6 +537,8 @@ var operatorOnlyRoutes = map[string]string{
 	"POST /api/teams/detail/{name}/commit":                      "make one local commit of the files a team left in its folder",
 	"PUT /api/team-members/{memberID}/search-access":            "change how far an agent's chat search reaches",
 	"GET /api/search-access/log":                                "read the log of search access (raises and reads above own)",
+	"GET /api/people":                                           "read the names of the people who post here",
+	"PUT /api/people/{key}/name":                                "rename a person who posts here",
 	"POST /api/teams/generate":                                  "generate a team",
 	"PUT /api/settings/git-diff-mode":                           "change the diff mode",
 	"POST /api/pinned-folders":                                  "pin a folder (the file browser's bounds)",

@@ -1,0 +1,256 @@
+package routes
+
+import (
+	"errors"
+	"net/http"
+	"net/url"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/subgentic/coral/internal/board"
+	"github.com/subgentic/coral/internal/cloud"
+	"github.com/subgentic/coral/internal/store"
+)
+
+// Who sent what on a shared Coral (task #25340; the store half is board/hub_people.go). Four routes:
+//
+//   - GET /api/people: every person key the board's posts carry, with the name, where the person comes from ("this computer" or the link's label, set by Coral) and the kind. The person at this
+//     computer's dashboard only: an agent token is refused (operatorOnlyRoutes), the Hub never carries it (no tunnel row), and the handler admits only the local dashboard (refuseCloud).
+//   - PUT /api/people/{key}/name: the person at this computer names or renames anyone ("" forgets the name). Same gate.
+//   - GET /api/people/me and PUT /api/people/me/name: a Hub person reads and sets their own name. Only a request the connector really stamped (TunneledAuthentic and the ActionVia pair): the row is
+//     the stamp's pair, never anything in the body, so a person can name only themselves. A Coral Hub (managed) person is shown by their account email, which they cannot change here (409).
+//
+// Names are display only and never logged: nothing here writes one to slog or an audit row.
+
+// managedHubOrigin is Coral Hub, the managed Hub: its people are shown by their account email, never by a typed name.
+const managedHubOrigin = "https://app.coralhub.dev"
+
+// personView is one person as the browser draws them. Name "" is shown as "Operator".
+type personView struct {
+	Name string `json:"name"`
+	From string `json:"from"`
+	Kind string `json:"kind"` // local, self-hosted or coral-hub
+}
+
+const (
+	personKindLocal      = "local"
+	personKindSelfHosted = "self-hosted"
+	personKindCoralHub   = "coral-hub"
+)
+
+// linkFrom is how a link is named in a byline, and its kind.
+func linkFrom(l store.CloudLink) (from, kind string) {
+	kind = personKindSelfHosted
+	if l.HubOrigin == managedHubOrigin {
+		kind = personKindCoralHub
+	}
+	from = l.Label
+	if from == "" {
+		if u, err := url.Parse(l.HubOrigin); err == nil && u.Host != "" {
+			from = u.Host
+		} else {
+			from = "Coral Hub"
+		}
+	}
+	return from, kind
+}
+
+func (h *CloudHandler) peopleLinks(r *http.Request) (map[string]store.CloudLink, error) {
+	out := map[string]store.CloudLink{}
+	if h.links == nil {
+		return out, nil
+	}
+	ls, err := h.links.ListLinks(r.Context())
+	if err != nil {
+		return nil, err
+	}
+	for _, l := range ls {
+		out[l.LinkID] = l
+	}
+	return out, nil
+}
+
+// People is GET /api/people.
+func (h *CloudHandler) People(w http.ResponseWriter, r *http.Request) {
+	if h.refuseCloud(w, r, allowDashboard) {
+		return
+	}
+	if h.bs == nil {
+		writeJSON(w, http.StatusOK, map[string]any{"people": map[string]personView{}})
+		return
+	}
+	ctx := r.Context()
+	links, err := h.peopleLinks(r)
+	if err != nil {
+		errInternalServer(w, "could not read the Hub links")
+		return
+	}
+	ps, err := h.bs.HubPeopleAll(ctx)
+	if err != nil {
+		errInternalServer(w, "could not read the names")
+		return
+	}
+	out := map[string]personView{board.PersonLocal: {From: "this computer", Kind: personKindLocal}}
+	for _, p := range ps {
+		if p.LinkID == board.PersonLocal {
+			out[board.PersonLocal] = personView{Name: p.Name, From: "this computer", Kind: personKindLocal}
+			continue
+		}
+		l, ok := links[p.LinkID]
+		if !ok {
+			continue // a removed link: its posts show as "Operator"
+		}
+		key, err := h.bs.PersonKey(ctx, p.LinkID, p.HubUser)
+		if err != nil {
+			errInternalServer(w, "could not read the names")
+			return
+		}
+		from, kind := linkFrom(l)
+		name := p.Name
+		if kind == personKindCoralHub {
+			name = "" // shown by account email, which Coral does not receive yet: "Operator · Coral Hub"
+		}
+		out[key] = personView{Name: name, From: from, Kind: kind}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"people": out})
+}
+
+// SetPersonName is PUT /api/people/{key}/name {"name"}: the person at this computer names anyone; "" forgets the name.
+func (h *CloudHandler) SetPersonName(w http.ResponseWriter, r *http.Request) {
+	if h.refuseCloud(w, r, allowDashboard) {
+		return
+	}
+	if !requireJSON(w, r) {
+		return
+	}
+	var body struct {
+		Name *string `json:"name"`
+	}
+	if err := decodeJSON(r, &body); err != nil || body.Name == nil {
+		errBadRequest(w, "name is required")
+		return
+	}
+	if h.bs == nil {
+		errInternalServer(w, "no board store")
+		return
+	}
+	ctx := r.Context()
+	key := chi.URLParam(r, "key")
+	link, user := board.PersonLocal, ""
+	if key != board.PersonLocal {
+		p, ok, err := h.bs.HubPersonByKey(ctx, key)
+		if err != nil {
+			errInternalServer(w, "could not read the names")
+			return
+		}
+		if !ok {
+			writeError(w, http.StatusNotFound, "no_such_person", "No one with that key has posted here")
+			return
+		}
+		links, err := h.peopleLinks(r)
+		if err != nil {
+			errInternalServer(w, "could not read the Hub links")
+			return
+		}
+		l, live := links[p.LinkID]
+		if !live {
+			writeError(w, http.StatusNotFound, "no_such_person", "That person's Hub link was removed")
+			return
+		}
+		if _, kind := linkFrom(l); kind == personKindCoralHub {
+			writeError(w, http.StatusConflict, "hub_shows_email", "A Coral Hub person is shown by their account email")
+			return
+		}
+		link, user = p.LinkID, p.HubUser
+	}
+	h.writePersonName(w, r, link, user, *body.Name, true)
+}
+
+// writePersonName checks and stores (or, when forgetting is allowed, drops) one name and answers with it.
+func (h *CloudHandler) writePersonName(w http.ResponseWriter, r *http.Request, link, user, raw string, mayForget bool) {
+	ctx := r.Context()
+	if raw == "" && mayForget {
+		if err := h.bs.ForgetHubPersonName(ctx, link, user); err != nil {
+			errInternalServer(w, "could not save the name")
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"name": ""})
+		return
+	}
+	name, err := h.bs.CheckPersonName(ctx, raw)
+	var bad board.ErrPersonName
+	if errors.As(err, &bad) {
+		writeError(w, http.StatusBadRequest, "bad_name", bad.Why)
+		return
+	}
+	if err != nil {
+		errInternalServer(w, "could not check the name")
+		return
+	}
+	if err := h.bs.SetHubPersonName(ctx, link, user, name); err != nil {
+		errInternalServer(w, "could not save the name")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"name": name})
+}
+
+// stampedPerson is the link and Hub person of a request the connector really stamped; ok is false for anything else (a local request, an agent, a forged header).
+func (h *CloudHandler) stampedPerson(r *http.Request) (store.CloudLink, board.ActionVia, bool) {
+	if !cloud.TunneledAuthentic(r) {
+		return store.CloudLink{}, board.ActionVia{}, false
+	}
+	v, ok := board.ActionViaFrom(r.Context())
+	if !ok || v.LinkID == "" {
+		return store.CloudLink{}, board.ActionVia{}, false
+	}
+	links, err := h.peopleLinks(r)
+	if err != nil {
+		return store.CloudLink{}, board.ActionVia{}, false
+	}
+	l, live := links[v.LinkID]
+	return l, v, live
+}
+
+// MyPerson is GET /api/people/me: the stamped Hub person's own name, so the dashboard knows whether to ask for one.
+func (h *CloudHandler) MyPerson(w http.ResponseWriter, r *http.Request) {
+	l, v, ok := h.stampedPerson(r)
+	if !ok || h.bs == nil {
+		errForbidden(w, "Only a person who opened Coral through a Coral Hub link has a name here")
+		return
+	}
+	from, kind := linkFrom(l)
+	name := ""
+	if kind != personKindCoralHub {
+		n, err := h.bs.HubPersonName(r.Context(), v.LinkID, v.HubUser)
+		if err != nil {
+			errInternalServer(w, "could not read the name")
+			return
+		}
+		name = n
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"name": name, "from": from, "kind": kind, "max": board.PersonNameMax})
+}
+
+// SetMyPersonName is PUT /api/people/me/name {"name"}: the stamped Hub person names themselves. The row is the stamp's pair; the body only carries the name.
+func (h *CloudHandler) SetMyPersonName(w http.ResponseWriter, r *http.Request) {
+	l, v, ok := h.stampedPerson(r)
+	if !ok || h.bs == nil {
+		errForbidden(w, "Only a person who opened Coral through a Coral Hub link can set their name here")
+		return
+	}
+	if _, kind := linkFrom(l); kind == personKindCoralHub {
+		writeError(w, http.StatusConflict, "hub_shows_email", "Coral Hub shows your account email")
+		return
+	}
+	if !requireJSON(w, r) {
+		return
+	}
+	var body struct {
+		Name *string `json:"name"`
+	}
+	if err := decodeJSON(r, &body); err != nil || body.Name == nil {
+		errBadRequest(w, "name is required")
+		return
+	}
+	h.writePersonName(w, r, v.LinkID, v.HubUser, *body.Name, false)
+}

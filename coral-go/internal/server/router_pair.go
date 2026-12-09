@@ -6,6 +6,7 @@ import "github.com/subgentic/coral/internal/server/routes"
 // the same commit as its proof in pair_census_test.go (pairProven), and its golden line turns from pending to recorded. Batch 1: device keys, the cloud link, the system update and the settings toggles; batch 2: artifacts, Dropbox, upload, saved, pinned folders.
 var pairRecordedRoutes = routes.PairRecorded{
 	"POST /api/device-keys/certificate": true,
+	"PUT /api/people/me/name":           true, // a Hub person names themselves (#25340); the row keeps the stamp, never the name
 	"POST /api/device-keys/message":     true,
 	"POST /api/device-keys/pair":        true,
 	"POST /api/cloud/cross-team-links":  true,

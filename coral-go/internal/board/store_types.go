@@ -143,6 +143,9 @@ type Message struct {
 	// pseudonyms and attribution only, never authority. Set by the server only, absent for a local post and for every earlier message. Never in the JSON: no screen shows them yet, and one that does will show them to the owner only.
 	ViaLink    *string `db:"via_link" json:"-"`
 	ViaHubUser *string `db:"via_hub_user" json:"-"`
+	// Person is the opaque key of the person who sent the message (hub_people.go, #25340): a Hub person's "p-<16 hex>", "local" for the Operator at this computer, absent for an agent and Coral. Never a name:
+	// the browser looks the name up in GET /api/people, which an agent token is refused. Filled where messages are listed, never stored.
+	Person string `db:"-" json:"person,omitempty"`
 	// IsSystem is set by the server only, for Coral's own posts (the task queue, the
 	// health monitor), never inferred from the sender's name (#3387). The chat
 	// collapses these (#3343).

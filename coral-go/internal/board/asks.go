@@ -650,6 +650,7 @@ func (s *Store) withAsks(ctx context.Context, project string, msgs []Message, er
 	if ferr := s.fillAsks(ctx, project, msgs); ferr != nil {
 		return nil, fmt.Errorf("asks: %w", ferr)
 	}
+	s.fillPersons(ctx, msgs)
 	return msgs, nil
 }
 
