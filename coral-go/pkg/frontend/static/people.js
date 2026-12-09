@@ -117,6 +117,14 @@ export function rowPeople(item, server) {
     return { last: last || made, made, segs };
 }
 
+/** One phrase of a row's second line, like "approved by Sofia Rossi" (bold, normal colour) or, with `grey`, "asked by Jonas Weber" (muted), as a segment a row model takes (task #25389, mock part 3). */
+export function byPhrase(verb, p, { grey = false } = {}) {
+    const n = document.createElement('span');
+    n.className = grey ? 'row-made' : 'row-did';
+    n.textContent = `${verb} by ${p.name}`;
+    return { node: n };
+}
+
 /** The people a list holds, for the Person filter: each person who made or last touched one of the items, once, in the order they appear, with how many items they are behind. */
 export function peopleIn(items, server) {
     const out = new Map();

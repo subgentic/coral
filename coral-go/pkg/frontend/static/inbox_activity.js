@@ -13,6 +13,7 @@ import { copyText, showToast } from './utils.js';
 import { state as appState } from './state.js';
 import { inboxSources, multipleServers, serverLabel } from './inbox_servers.js';
 const { activityParts, aboutWords, jobRunParts } = await importOnce('./operator_activity_words.js');
+const P = await importOnce('./people.js'); // the people behind the rows (task #25389)
 import { markHidden } from './visible_marks.js';
 import { loadStyles } from './lazy_styles.js';
 const DT = await importOnce('./data_table.js');
@@ -146,6 +147,7 @@ export function refresh(done, { next = false } = {}) {
                 more = got.length === PAGE;
                 unread = [];
                 failed = false; denied = false;
+                await P.loadPeople(false); // the names are known when the rows draw (task #25389)
             } catch (e) { failed = true; denied = e && e.status === 403; } // 403: through Coral Hub the record is the owner's alone
             loaded = true;
         })().finally(() => { loading = null; onChange(); keepReading(need); });
@@ -180,6 +182,7 @@ export function refresh(done, { next = false } = {}) {
         unread = [...kept, ...settled.map((x, i) => x.status === 'rejected' ? { id: targets[i], why: x.reason?.code === 'coral_too_old' ? x.reason.message : 'could not be read', update: x.reason?.code === 'coral_too_old' } : x.value.denied ? { id: targets[i], why: 'refused to give its record: an older Coral may need an update' } : null).filter(Boolean)];
         failed = answered.length === 0 && !deniedAll && settled.some(x => x.status === 'rejected');
         denied = deniedAll;
+        await Promise.all([...new Set(rows.map(r => r.server))].map(sv => P.loadPeople(false, sv && sv !== LOCAL_SERVER ? sv : undefined))); // the names are known when the rows draw (task #25389)
         loaded = true;
     })().finally(() => { loading = null; onChange(); keepReading(need); });
     return loading;

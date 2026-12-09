@@ -67,3 +67,14 @@ func TestActorsOfManyReadsABoardsOwnRecordsInOneQuery(t *testing.T) {
 	require.Len(t, got, 1)
 	require.Len(t, got[ActorKey("team", ActorTaskEdit, "7")], 1, "another board's record with the same id is not read")
 }
+
+func TestAnAnsweredQuestionNamesWhoAskedAndWhoAnsweredAsKeys(t *testing.T) {
+	s, ctx := askBoard(t)
+	q := askPost(t, s, ctx, "Lead", "@Operator which database should staging use?", true, 0)
+	require.Equal(t, AskPeople{}, s.AskPeopleOf(ctx, "alpha", []int64{q.ID})[q.ID], "open: an agent asked, nobody answered")
+	askPost(t, s, ctx, "Operator", "The copy from Monday.", false, q.ID)
+	got := s.AskPeopleOf(ctx, "alpha", []int64{q.ID, 999999})
+	require.Equal(t, AskPeople{Asked: "", Answered: PersonLocal}, got[q.ID], "an agent is no person; the Operator at this computer is local")
+	_, there := got[999999]
+	require.False(t, there, "an id not on the board is left out")
+}
