@@ -138,8 +138,8 @@ func (h *SessionsHandler) autoSleepInputOf(ctx context.Context, ls *store.LiveSe
 	var sub *board.Subscriber
 	if h.bs != nil && ptr.Value(ls.BoardName) != "" {
 		sub, _ = h.bs.GetSubscriptionBySessionName(ctx, name)
-		in.Orch = sub != nil && sub.CanPeek != 0
 	}
+	in.Orch = autoSleepOrchestrator(ls, sub)
 	state := h.deriveSingleSessionState(ctx, ls.SessionID, 0)
 	in.InTurn, in.NeedsInput = state.InTurn || state.Working, state.NeedsInput
 	in.LastActive = state.LastEvent
@@ -383,4 +383,14 @@ func (h *SessionsHandler) noteFirstAutoSleep(ctx context.Context, ls *store.Live
 	if _, err := h.bs.PostSystemMessage(ctx, project, board.CoralSender, text, nil); err != nil {
 		slog.Warn("auto_sleep: the first-time line was not posted", "error", err)
 	}
+}
+
+// autoSleepOrchestrator is whether the agent is its team's Orchestrator, which auto-sleep never puts to sleep (task #25300): by its subscription the way the board reads the role (board.IsOrchestrator:
+// the launch record can_peek, or "orchestrator" in its name or job title), or, when no subscription is found for the session, by the agent's own name. Before, only can_peek counted, so an Orchestrator that
+// joined under the title, or whose subscription the lookup missed, was slept after the idle minutes. Staying awake grants nothing, so the title is enough here (the board's privileges still read can_peek only).
+func autoSleepOrchestrator(ls *store.LiveSession, sub *board.Subscriber) bool {
+	if sub != nil && board.IsOrchestrator(sub.SubscriberID, sub.JobTitle, sub.CanPeek) {
+		return true
+	}
+	return board.ClaimsOrchestrator(ptr.Value(ls.DisplayName), ls.AgentName)
 }

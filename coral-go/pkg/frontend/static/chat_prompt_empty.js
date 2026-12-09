@@ -71,7 +71,7 @@ function emptyStateWords(session) {
     if (isStarting(row) && deriveSessionState(row) === "idle") return [`Waiting for ${cli} to start`, STARTING_WORDS];
     switch (deriveSessionState(row)) {
         case 'sleeping': if (row.archived) return ["This agent is archived", ""]; // archived says archived only: the bar above has Unarchive; 'asleep, use Wake' is not what it is (#10784)
-            if (isStartFailed(row)) return ["This agent failed to start", startFailedSentence(row).replace(/^failed to start: /, "")];
+            if (isStartFailed(row)) return ["This agent failed to start", startFailedSentence(row).replace(/^failed to \w+: /, "")];
             return row.sleep_reason === 'agent_exited' ? ["This agent has ended", "Its CLI exited. Use Restart below to start it again."] : ["This agent is asleep", "Use Wake below to chat with it."];
         default: return ["Say hello to your agent", [worksIn(row), "Type below to start."].filter(Boolean).join(' ')];
     }

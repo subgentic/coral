@@ -71,6 +71,8 @@ func startFailureSentence(agentType, code string) string {
 		return "failed to wake: the folder this agent worked in is gone, so it was not started. Restore the folder, or restart the agent in another one."
 	case store.StartFailureWakeFailed:
 		return "failed to wake: a message for this agent could not start it. Wake it from its page, or restart it."
+	case store.StartFailureWakeError:
+		return "failed to wake: Coral could not start it. Restart it from its menu; if that fails too, its line in coral.log starts with \"Failed to wake session\"."
 	}
 	return ""
 }

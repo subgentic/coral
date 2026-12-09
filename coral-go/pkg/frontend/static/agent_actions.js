@@ -150,7 +150,7 @@ export function toggleAgentSleep(name, agentType, sessionId, action) {
                 await window.selectLiveSession(cur.name, cur.agent_type, cur.session_id, server);
             }
             const who = (s && s.display_name) || name; // the agent's name, not its folder ("home")
-            showToast(sleeping ? `"${who}" is now sleeping` : `"${who}" is awake`);
+            showToast(sleeping ? `"${who}" is now sleeping` : `"${who}" is awake${data.note ? ', but ' + data.note : ''}`, !!data.note); // a wake that typed nothing says why (#25300)
             return true;
         } catch (e) {
             showToast('Failed to toggle agent sleep', true);
