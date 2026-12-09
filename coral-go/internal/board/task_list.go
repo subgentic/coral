@@ -57,6 +57,9 @@ type TaskListItem struct {
 	Status          string   `db:"status" json:"status"`
 	Priority        string   `db:"priority" json:"priority"`
 	CreatedBy       string   `db:"created_by" json:"created_by"`
+	CreatedPerson   string   `db:"-" json:"created_person,omitempty"` // who made it and who acted last, as opaque person keys (task #25367)
+	LastPerson      string   `db:"-" json:"last_person,omitempty"`
+	LastVerb        string   `db:"-" json:"last_verb,omitempty"`
 	AssignedTo      *string  `db:"assigned_to" json:"assigned_to"`
 	CompletedBy     *string  `db:"completed_by" json:"completed_by,omitempty"`
 	CreatedAt       string   `db:"created_at" json:"created_at"`
