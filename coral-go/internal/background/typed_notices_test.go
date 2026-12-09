@@ -26,7 +26,9 @@ func TestTypedNoticeCensus(t *testing.T) {
 		typedcensus.C("mention re-nudge", mentionRenudgeText("Lead Developer", 1, at), mentionRenudgeText(h, 1, at)),
 		typedcensus.C("mention re-nudge, several", mentionRenudgeText("Lead Developer", 3, at), mentionRenudgeText(h, 3, at)),
 		typedcensus.C("question reminder", askReminderText("Lead Developer", 20, 31), askReminderText(h, 20, 31)),
-		typedcensus.C("claim nudge", claimNudgeText(12), claimNudgeText(12)),
+		typedcensus.C("claim nudge", claimNudgeText(12, nil), claimNudgeText(12, nil)),
+		typedcensus.C("claim nudge naming outputs", claimNudgeText(12, []string{"fix commit", "report"}), claimNudgeText(12, []string{h, "report"})),
+		typedcensus.C("claim nudge, outputs past the cap", claimNudgeText(12, []string{"a", "b", "c", "d"}), claimNudgeText(12, []string{h, h, h, h})),
 		typedcensus.C("status nudge", statusNudgeText(12, 30), statusNudgeText(12, 30)),
 		typedcensus.C("task reminder", taskReminderText(12, at), taskReminderText(12, at)),
 		typedcensus.C("custom check line", Notice("stale-prs", "PR 14 open 26 h"), Notice("stale-prs", h)), // a check's text is data: redacted, cleaned, typed (#20137)

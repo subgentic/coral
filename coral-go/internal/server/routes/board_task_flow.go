@@ -339,7 +339,7 @@ func (h *BoardHandler) notifyUnblockedTasks(ctx context.Context, project string,
 
 		// Send terminal nudge to assignee
 		if assignee != "" {
-			h.sendTaskNudge(ctx, t.BoardID, assignee, taskClaimNudge(t.ID))
+			h.sendTaskNudge(ctx, t.BoardID, assignee, taskClaimNudge(t.ID, h.bs.TaskRequiredOutputs(ctx, t.ID)))
 		}
 
 		// Resolve active task waits

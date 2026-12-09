@@ -1,6 +1,7 @@
 package board
 
 import (
+	"fmt"
 	"strings"
 	"unicode"
 )
@@ -76,4 +77,36 @@ func typedOnly(s, extra string, max int) string {
 // nameRune reports whether r can sit in an environment variable name.
 func nameRune(r rune) bool {
 	return r == '_' || unicode.IsLetter(r) || unicode.IsDigit(r)
+}
+
+// typedOutputsMax is how many output names a typed claim nudge lists before it points to task detail for the rest: the nudge stays one short line.
+const typedOutputsMax = 3
+
+// TypedOutputs is the sentence a typed claim nudge names a task's required outputs in (task #25372; the assignment notice says the same with
+// its own cleaning, #25351): " Required outputs, by exact name: a, b." A name is listed only when TypedLabel keeps it whole, since the nudge
+// promises exact names and task complete matches them exactly; a name it would change, and any past the first typedOutputsMax, are left
+// to coral-board task detail <id>, which prints them all with the command that completes the task. The pointer is unquoted: which names
+// are dropped depends on their text, and a label may not change which shell characters the line has (the typed census). "" for a task that asks for none.
+func TypedOutputs(taskID int64, names []string) string {
+	var shown []string
+	rest := 0
+	for _, n := range names {
+		if n == "" {
+			continue
+		}
+		if len(shown) < typedOutputsMax && TypedLabel(n) == n {
+			shown = append(shown, n)
+		} else {
+			rest++
+		}
+	}
+	switch {
+	case len(shown) == 0 && rest == 0:
+		return ""
+	case len(shown) == 0:
+		return fmt.Sprintf(" It requires outputs: coral-board task detail %d names them exactly.", taskID)
+	case rest == 0:
+		return fmt.Sprintf(" Required outputs, by exact name: %s.", strings.Join(shown, ", "))
+	}
+	return fmt.Sprintf(" Required outputs, by exact name: %s, and %d more in coral-board task detail %d.", strings.Join(shown, ", "), rest, taskID)
 }

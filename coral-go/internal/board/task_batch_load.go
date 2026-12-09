@@ -186,3 +186,19 @@ func (s *Store) loadDependencyRules(ctx context.Context, taskIDs []int64) (map[d
 	})
 	return rules, err
 }
+
+// TaskRequiredOutputs is the required output names of one task, read from its stored workflow (task #25372). The cheap task reads the claim
+// nudges use (NextPendingTaskForSubscriber, ListOpenTaskStates) leave Task.Workflow zero, so a nudge that names the outputs reads them here,
+// once per nudge sent. nil when the task asks for none or its workflow cannot be read.
+func (s *Store) TaskRequiredOutputs(ctx context.Context, taskID int64) []string {
+	data, err := s.loadWorkflowData(ctx, []int64{taskID})
+	if err != nil {
+		return nil
+	}
+	raw, found := data[taskID]
+	w, err := decodeWorkflow(raw, found)
+	if err != nil {
+		return nil
+	}
+	return w.RequiredOutputs
+}

@@ -508,7 +508,7 @@ func (h *BoardHandler) updateTaskBefore4756(w http.ResponseWriter, r *http.Reque
 			h.bs.PostSystemMessage(ctx, project, "Coral Task Queue", msg, nil)
 
 			if assignee != "" {
-				h.sendTaskNudge(ctx, project, assignee, taskClaimNudge(task.ID))
+				h.sendTaskNudge(ctx, project, assignee, taskClaimNudge(task.ID, task.Workflow.RequiredOutputs))
 				nudged = true
 			}
 		}
@@ -523,7 +523,7 @@ func (h *BoardHandler) updateTaskBefore4756(w http.ResponseWriter, r *http.Reque
 			}
 			if !nudged && current != "" && current != previous {
 				if hasActive, _ := h.bs.HasActiveTaskForAssignee(ctx, project, current, task.ID); !hasActive {
-					h.sendTaskNudge(ctx, project, current, taskClaimNudge(task.ID))
+					h.sendTaskNudge(ctx, project, current, taskClaimNudge(task.ID, task.Workflow.RequiredOutputs))
 				}
 			}
 		}

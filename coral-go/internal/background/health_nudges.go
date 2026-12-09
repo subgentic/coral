@@ -117,8 +117,9 @@ const (
 	ruleAskReminder    = "ask-reminder"
 )
 
-func claimNudgeText(id int64) string {
-	return fmt.Sprintf("[Coral] #%d is assigned to you and waiting. Run 'coral-board task claim %d' to start it.", id, id)
+// claimNudgeText names the task's required outputs too (task #25372), with the same words as the idle notice (routes' claimWaitingText).
+func claimNudgeText(id int64, outputs []string) string {
+	return fmt.Sprintf("[Coral] #%d is assigned to you and waiting. Run 'coral-board task claim %d' to start it.", id, id) + board.TypedOutputs(id, outputs)
 }
 
 func mentionRenudgeText(sender string, n int, since time.Time) string {
@@ -282,7 +283,7 @@ func (r *healthRun) claimNudge(ctx context.Context, sub board.Subscriber, a Agen
 			r.escalated = append(r.escalated, fmt.Sprintf("%s has not claimed #%d after %d nudges", teamhealth.Name(sub.SubscriberID), t.ID, c.Count))
 		}
 	case r.take(ctx, ruleClaimNudge, sub.SubscriberID, claimAfter):
-		if sendUnlessBlocked(ctx, h.limit, h.deliver, a, "health-claim:"+project, claimNudgeText(t.ID)) == nil {
+		if sendUnlessBlocked(ctx, h.limit, h.deliver, a, "health-claim:"+project, claimNudgeText(t.ID, h.store.TaskRequiredOutputs(ctx, t.ID))) == nil {
 			h.store.BumpHealthCounter(ctx, project, ruleClaimNudge, sub.SubscriberID, subject, r.now)
 			r.claimed = append(r.claimed, fmt.Sprintf("%s (#%d)", teamhealth.Name(sub.SubscriberID), t.ID))
 		}

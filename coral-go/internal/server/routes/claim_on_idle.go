@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"sync"
+
+	"github.com/subgentic/coral/internal/board"
 )
 
 // An agent whose turn ends with a task assigned to it and still unclaimed is told again at once, in its Stop hook's feedback (#19802, the Operator: an agent that read "[Task #N available] ... when your current task is done" finished its
@@ -36,8 +38,8 @@ func (c *claimReNotices) forget(session string) {
 }
 
 // claimWaitingText is the notice: the periodic claim nudge's words (internal/background), so an agent reads one sentence whichever sends it.
-func claimWaitingText(id int64) string {
-	return fmt.Sprintf("[Coral] #%d is assigned to you and waiting. Run 'coral-board task claim %d' to start it.", id, id)
+func claimWaitingText(id int64, outputs []string) string {
+	return fmt.Sprintf("[Coral] #%d is assigned to you and waiting. Run 'coral-board task claim %d' to start it.", id, id) + board.TypedOutputs(id, outputs)
 }
 
 // claimNoticeAtIdle is what the Stop hook of the agent of sessionName carries when its turn ends with nothing unread to hand over: the claim notice for its highest-priority pending task that is assigned to it, when it
@@ -63,5 +65,5 @@ func (h *SessionsHandler) claimNoticeAtIdle(ctx context.Context, sessionName str
 		return ""
 	}
 	h.claimReNotices.mark(sessionName, next.ID)
-	return claimWaitingText(next.ID)
+	return claimWaitingText(next.ID, h.bs.TaskRequiredOutputs(ctx, next.ID))
 }

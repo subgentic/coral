@@ -44,8 +44,8 @@ func TestAnAgentThatEndsATurnWithAnAssignedTaskUnclaimedIsToldAgain(t *testing.T
 	require.NoError(t, err)
 	out := ask()
 	require.Equal(t, true, out["handoff"], "an assigned task waits: the Stop hook carries the notice")
-	assert.Contains(t, out["context"], claimWaitingText(crit.ID), "the highest priority first")
-	assert.NotContains(t, out["context"], claimWaitingText(low.ID))
+	assert.Contains(t, out["context"], claimWaitingText(crit.ID, crit.Workflow.RequiredOutputs), "the highest priority first")
+	assert.NotContains(t, out["context"], claimWaitingText(low.ID, low.Workflow.RequiredOutputs))
 	assert.Equal(t, false, ask()["handoff"], "once per task: the next turn end is not told again")
 
 	_, err = h.bs.ClaimTask(ctx, board, "Worker", crit.ID)
@@ -57,5 +57,5 @@ func TestAnAgentThatEndsATurnWithAnAssignedTaskUnclaimedIsToldAgain(t *testing.T
 	require.NoError(t, err)
 	out = ask()
 	require.Equal(t, true, out["handoff"], "idle again with the next task waiting: told once more")
-	assert.Contains(t, out["context"], claimWaitingText(low.ID))
+	assert.Contains(t, out["context"], claimWaitingText(low.ID, low.Workflow.RequiredOutputs))
 }

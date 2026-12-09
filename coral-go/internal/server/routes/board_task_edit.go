@@ -214,7 +214,7 @@ func (h *BoardHandler) announceTaskEdit(ctx context.Context, project string, rea
 		}
 		h.postNotice(ctx, project, msg)
 		if assignee != "" && !parked {
-			h.sendTaskNudge(ctx, project, assignee, taskClaimNudge(task.ID))
+			h.sendTaskNudge(ctx, project, assignee, taskClaimNudge(task.ID, h.bs.TaskRequiredOutputs(ctx, task.ID)))
 			nudged = true
 		}
 	}
@@ -222,7 +222,7 @@ func (h *BoardHandler) announceTaskEdit(ctx context.Context, project string, rea
 		return
 	}
 	if hasActive, _ := h.bs.HasActiveTaskForAssignee(ctx, project, assignee, task.ID); !hasActive {
-		h.sendTaskNudge(ctx, project, assignee, taskClaimNudge(task.ID))
+		h.sendTaskNudge(ctx, project, assignee, taskClaimNudge(task.ID, h.bs.TaskRequiredOutputs(ctx, task.ID)))
 	}
 }
 
@@ -388,7 +388,7 @@ func (h *BoardHandler) ReassignTask(w http.ResponseWriter, r *http.Request) {
 		}
 		if body.Assignee != "" && task.Status == "pending" && !task.Quiet(time.Now()) {
 			if hasActive, _ := h.bs.HasActiveTaskForAssignee(ctx, project, body.Assignee, task.ID); !hasActive {
-				h.sendTaskNudge(ctx, project, body.Assignee, taskClaimNudge(task.ID))
+				h.sendTaskNudge(ctx, project, body.Assignee, taskClaimNudge(task.ID, h.bs.TaskRequiredOutputs(ctx, task.ID)))
 			}
 		}
 
@@ -478,7 +478,7 @@ func (h *BoardHandler) PublishTask(w http.ResponseWriter, r *http.Request) {
 			if assignee != "" {
 				hasActive, _ := h.bs.HasActiveTaskForAssignee(ctx, project, assignee, task.ID)
 				if !hasActive {
-					h.sendTaskNudge(ctx, project, assignee, taskClaimNudge(task.ID))
+					h.sendTaskNudge(ctx, project, assignee, taskClaimNudge(task.ID, h.bs.TaskRequiredOutputs(ctx, task.ID)))
 				}
 			}
 		})
