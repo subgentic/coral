@@ -66,10 +66,29 @@ module.exports = async ({ ev, waitFor, api, boardFile, mayaKey, mayaLink, mayaUs
         const sent = await api('POST', `/api/sessions/live/${encodeURIComponent(agent.name)}/send`, { command: 'Check the export retry', agent_type: 'claude', session_id: agent.sid });
         assert.equal(sent.status, 200, JSON.stringify(sent.body));
         await waitFor(`!!document.querySelector('#xterm-container .terminal-person-rule:not([hidden])')`, 'real HTTP send broadcasts a terminal mark');
-        await waitFor(`(()=>{const el=document.querySelector('#xterm-container .terminal-person-label');if(!el)return false;return [el,el.querySelector('time')].every(e=>{const r=e.getBoundingClientRect();return r.width>0 && r.left>=0 && r.right<=innerWidth-2;});})()`, 'terminal label is actually inside the phone viewport').catch(async e=>{throw new Error(e.message+' '+JSON.stringify(await ev(`(()=>{const label=document.querySelector('#xterm-container .terminal-person-label');const rule=label?.parentElement;const rect=el=>el?({left:el.getBoundingClientRect().left,right:el.getBoundingClientRect().right,width:el.clientWidth,maxWidth:el.style.maxWidth}):null;return {label:rect(label),rule:rect(rule),container:rect(document.getElementById('xterm-container'))};})()`)));});
+        await waitFor(`(()=>{const el=document.querySelector('#xterm-container .terminal-person-label');if(!el)return false;if(el.hidden)return true;return [el,...(el.classList.contains('terminal-person-initials')?[]:[el.querySelector('time')])].every(e=>{const r=e.getBoundingClientRect();return r.width>0 && r.left>=0 && r.right<=innerWidth-2;});})()`, 'terminal label is actually inside the phone viewport').catch(async e=>{throw new Error(e.message+' '+JSON.stringify(await ev(`(()=>{const label=document.querySelector('#xterm-container .terminal-person-label');const rule=label?.parentElement;const rect=el=>el?({left:el.getBoundingClientRect().left,right:el.getBoundingClientRect().right,width:el.clientWidth,maxWidth:el.style.maxWidth}):null;return {label:rect(label),rule:rect(rule),container:rect(document.getElementById('xterm-container'))};})()`)));});
+        const assertNoOverlap = async () => {
+            assert.equal(await ev(`(async()=>{
+                await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);
+                const {getTerminal}=await import(${root}+'xterm_renderer.js');const term=getTerminal();
+                const screen=term.element.querySelector('.xterm-screen');const cell=screen.clientWidth/term.cols;
+                return [...document.querySelectorAll('.terminal-person-rule:not([hidden])')].every(rule=>{
+                    const label=rule.firstElementChild;if(label.hidden)return true;
+                    const bounds=label.getBoundingClientRect(), grid=screen.getBoundingClientRect(), height=screen.clientHeight/term.rows;
+                    let end=0;
+                    for(let y=Math.max(0,Math.floor((bounds.top-grid.top)/height));y<=Math.min(term.rows-1,Math.ceil((bounds.bottom-grid.top)/height)-1);y++) {
+                        const line=term.buffer.active.getLine(term.buffer.active.viewportY+y);
+                        for(let c=0;line&&c<term.cols;c++){const v=line.getCell(c);if(v?.getChars().trim())end=Math.max(end,c+Math.max(1,v.getWidth()));}
+                    }
+                    return label.getBoundingClientRect().left>=screen.getBoundingClientRect().left+end*cell;
+                });
+            })()`), true, 'terminal attribution never overlaps occupied cells');
+        };
+        await assertNoOverlap();
         await shot('agent-terminal-two-writers-390-light');
         await ev(`(async()=>{const x=await import(${root}+'xterm_renderer.js');const term=x.getTerminal();const count=term.markers.length;const socket=window.__agentPeopleSocket;socket.dispatchEvent(new MessageEvent('message',{data:JSON.stringify({type:'human_input',id:'qa-void',person:'local',kind:'typed',at:new Date().toISOString()})}));socket.dispatchEvent(new MessageEvent('message',{data:JSON.stringify({type:'human_input_void',id:'qa-void'})}));await new Promise(resolve=>term.write('',resolve));if(term.markers.length!==count)throw new Error('voided input created a pending marker');})()`);
         await Emulation.setDeviceMetricsOverride({width:1280,height:844,deviceScaleFactor:1,mobile:false}); await theme('dark');
+        await assertNoOverlap();
         await shot('agent-terminal-two-writers-1280-dark');
         for (const [width,mobile,color] of [[1280,false,'light'],[390,true,'dark']]) {
             await Emulation.setDeviceMetricsOverride({width,height:844,deviceScaleFactor:1,mobile}); await theme(color);
