@@ -29,6 +29,12 @@ const modes = { nestedAgentColumn: 'team', columns: [{ key: 'name', label: 'Goal
 const safe = t => markHidden(String(t || ''), { strict: true });
 const button = (cls, text, run) => { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', run); return b; };
 const entries = new Map(), folds = new Map();
+// Each goal's reads and fold, kept for as long as the page lives, the goals of the list being drawn last (newest): a list of more than 200 goals (each computer sends up to 100 open and 100 finished,
+// so a Hub with a remote team's computer passes it) dropped from a map of 200 the goals it was still drawing, and each came back with its default, the top two open (task #25297, the Operator:
+// "I'm seeing the goals expand after a while"). A goal of the list is never dropped; the oldest of the others go once there are more than 200.
+const KEPT = 200;
+const keep = (map, key, make) => { const v = map.has(key) ? map.get(key) : make(); map.delete(key); map.set(key, v); return v; };
+const trim = (map, drawn) => { while (map.size > Math.max(KEPT, drawn)) map.delete(map.keys().next().value); };
 let backlogOpen = true; // the Backlog section, folded or not, for as long as this page lives
 let flat = browserLocal.get('coral-goals-flat') === '1'; // a blocked store: the nested view
 /** The toolbar's View (task #22888, the Operator: "use the filter button to show the filters"): its own menu, Nested (goal > task > files and questions) or Flat tasks (every task in one list), and
@@ -128,9 +134,9 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
     }
     for (const [index, g] of goals.entries()) {
         const team = g.board_id, key = JSON.stringify([team, g.id]);
-        if (!entries.has(key)) { if (entries.size >= 200) entries.delete(entries.keys().next().value); entries.set(key, { items: [], tasks: [], answered: [], at: 0, loaded: false, busy: false, error: '', cursor: '', waiters: [] }); }
+        keep(entries, key, () => ({ items: [], tasks: [], answered: [], at: 0, loaded: false, busy: false, error: '', cursor: '', waiters: [] }));
         const st = entries.get(key), card = el('section', 'goal-decision-card'); card.dataset.goalKey = key;
-        if (!folds.has(key)) { if (folds.size >= 200) folds.delete(folds.keys().next().value); folds.set(key, !teamPage && index < 2); }
+        keep(folds, key, () => !teamPage && index < 2); // a goal seen before keeps the fold it has; a new one: the top two open
         const body = el('div', 'goal-decision-body'), groupId = `ir-g-${String(team).replace(/[^\w-]/g, '_')}-${g.id}`;
         const open = opener => openGoal(g, 'tasks', opener);
         const start = () => Backlog.startGoal(team, g, { onStarted: () => { folds.set(key, true); }, onOpen: () => openGoal(g, 'tasks') });
@@ -225,6 +231,7 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
         visibleReads.set(card, () => load(false)); observer?.observe(card);
         paint(); if (folds.get(key) || viewFlat()) queueMicrotask(() => { if (card.isConnected) load(false); });
     }
+    trim(entries, goals.length); trim(folds, goals.length);
     if (!onSort && sort) sortCards();
     return root;
 }
