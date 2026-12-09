@@ -468,7 +468,7 @@ func RemoteCommand(command string) string {
 }
 
 // localRun is what a command that runs HERE on a granted slot is rewritten to (task #25358): a go test with no -timeout of its own gets Go's 10 minutes otherwise, and internal/server/routes needs 25 to 32. run is "" when
-// the CLI cannot rewrite the command (Codex and the others are told in the docs to give -timeout themselves) or nothing needed adding. One line on stderr says what was added.
+// the CLI cannot rewrite the command (Codex and the others are told in the docs to give -timeout themselves) or nothing needed adding. The hook tells the agent what was added (the hook program's additionalContext).
 func localRun(command string, canRewrite bool) (run string) {
 	if !canRewrite {
 		return ""
@@ -477,7 +477,7 @@ func localRun(command string, canRewrite bool) (run string) {
 	if !added {
 		return ""
 	}
-	return "echo 'coral: your go test had no -timeout: added -timeout " + GoTestTimeout + " (the Makefile value; go test stops a package at 10 minutes otherwise). Give your own -timeout to change it.' >&2; " + out
+	return out // no echo prefix: Claude matches an allow rule such as Bash(go test:*) per sub-command, so an added echo would prompt an allowlist agent (QA, #25400); the note is the hook's own additionalContext (the hook program's additionalContext)
 }
 
 func (h *Hook) before(ctx context.Context, session, name, toolUseID, command string, canRewrite bool) (refuse, run string) {

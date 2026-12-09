@@ -44,7 +44,9 @@ func TestAGoTestOnAFreeLocalSlotIsRewrittenWithTheTimeoutAndAnExplicitOneIsLeftA
 	refuse, run := g.h.BeforeRun(t.Context(), "s-a", "s-a", "call-1", "cd coral-go && go test -count=1 ./...")
 	assert.Empty(t, refuse)
 	assert.Contains(t, run, "cd coral-go && go test -timeout 60m -count=1 ./...", "the timeout goes into the agent's own line, whatever else is on it")
-	assert.Contains(t, run, "added -timeout 60m", "one line says so")
+	assert.NotContains(t, run, "echo", "no added sub-command: an allowlist agent (Bash(go test:*)) is not newly prompted for it (#25400)")
+	assert.NotContains(t, run, ">&2")
+	assert.Equal(t, "cd coral-go && go test -timeout 60m -count=1 ./...", run, "the agent's own line with only the timeout added")
 	assert.Equal(t, []string{"Agent A"}, g.holders(), "the slot is held as for any run here")
 	g.h.After("s-a", "call-1")
 
