@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/subgentic/coral/pkg/redact"
 )
 
@@ -130,4 +132,12 @@ func TestWatchWakeIgnoresSmallDriftAndSeesJumps(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("a clock set back a minute was not seen")
 	}
+}
+
+// After a wake the waits are held to wakeCap, but a hub's retry_later of 60 s is still honoured (#25308).
+func TestWakeWaitKeepsTheHubsRetryLater(t *testing.T) {
+	require.Equal(t, 60*time.Second, wakeWait(2*time.Second, 60*time.Second), "a short backoff under a 60 s retry_later")
+	require.Equal(t, 60*time.Second, wakeWait(5*time.Minute, 60*time.Second), "a long backoff under a 60 s retry_later")
+	require.Equal(t, wakeCap, wakeWait(5*time.Minute, 0), "no floor: capped")
+	require.Equal(t, 3*time.Second, wakeWait(3*time.Second, 0), "under the cap: unchanged")
 }

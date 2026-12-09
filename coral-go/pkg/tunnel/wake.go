@@ -53,3 +53,8 @@ func watchWake(ctx context.Context, o ClientOptions) <-chan struct{} {
 	}()
 	return out
 }
+
+// wakeWait is a dial wait held to wakeCap after a wake, but never under the hub's own retry_later floor (#25308): the hub's word on how long it needs outranks our hurry.
+func wakeWait(d, floor time.Duration) time.Duration {
+	return max(floor, min(d, wakeCap))
+}
