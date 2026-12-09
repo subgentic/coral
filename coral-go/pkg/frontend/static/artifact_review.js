@@ -306,17 +306,21 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, approve
     const syncSendItem = () => { sendItem.hidden = !sendCtx || decisionNeedsPerson(sendCtx.server); if (sendCtx) sendItem.textContent = sendCtx.inReview ? 'Remove from review' : 'Send for review'; };
     const slotted = !!find('.artifact-viewer-chips'); // the controls are on the header row; without it (a bare viewer) they stay in this bar
     stateEl.hidden = approve.hidden = changes.hidden = approveNote.hidden = refuse.hidden = refuseItem.hidden = waitItem.hidden = true;
-    const byEl = mk('span', 'artifact-review-by'); byEl.hidden = true; let byToken = 0;
-    const paintBy = async s => { // the person who decided, beside the state (mock part 4): read from the who-did-it store, drawn only when it names one
-        const my = ++byToken; byEl.replaceChildren(); byEl.hidden = true;
+    const strip = mk('div', 'artifact-review-strip'); strip.hidden = true; let byToken = 0; // who decided, as its own strip under the title (mock v2 part 4): the verdict, the person, the time at the right
+    const paintBy = async s => { // read from the who-did-it store, drawn only when it names a person
+        const my = ++byToken; strip.replaceChildren(); strip.hidden = true; d.removeAttribute('data-review-by');
         if (!s || !['approved', 'changes', 'denied'].includes(s.state)) return;
         const hex = s.row.hex || rowHex(s.row), sp = splitKey(s.row.team);
         await P.loadPeople(false, sp.server);
         if (!P.people(sp.server).shared) return;
         const got = await P.actorsOf('artifact_decision', [hex], { board: sp.name, server: sp.server }), p = got.has(hex) ? P.personOf(got.get(hex), sp.server) : null;
-        if (my === byToken && p) { byEl.append(P.bylineNode(p, { card: false })); byEl.hidden = false; }
+        if (my !== byToken || !p) return;
+        const pill = mk('span', `chip ir-tone-${s.state === 'approved' ? 'green' : s.state === 'changes' ? 'purple' : 'red'}`, s.state === 'approved' ? 'Approved' : s.state === 'changes' ? 'Sent back' : 'Refused');
+        strip.append(pill, P.bylineNode(p, { card: false }));
+        if (s.at) { const t = new Date(s.at); if (!isNaN(t)) { const age = mk('span', 'artifact-review-strip-time', t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })); age.title = t.toLocaleString(); strip.append(age); } }
+        strip.hidden = false; d.setAttribute('data-review-by', '');
     };
-    (find('.artifact-viewer-chips') || bar).append(stateEl, byEl, earlier); (find('.artifact-viewer-main') ? find('.artifact-viewer-main').before(banner) : bar.append(banner)); (find('.artifact-viewer-actions') || bar).append(approve, changes, refuse); (find('.artifact-viewer-menu') || bar).prepend(approveNote, refuseItem, waitItem);
+    (find('.artifact-viewer-chips') || bar).append(stateEl, earlier); (find('.artifact-viewer-main') ? find('.artifact-viewer-main').before(strip, banner) : bar.append(strip, banner)); (find('.artifact-viewer-actions') || bar).append(approve, changes, refuse); (find('.artifact-viewer-menu') || bar).prepend(approveNote, refuseItem, waitItem);
     if (inline) { const text = bar.querySelector('textarea'), label = bar.querySelector('label'); text.id = `goal-review-text-${crypto.randomUUID()}`; label.htmlFor = text.id; }
     const $ = s => s === '#artifact-review-text' ? bar.querySelector('textarea') : bar.querySelector(s);
     const form = $('.artifact-review-form'), text = $('#artifact-review-text'), error = $('.artifact-review-error');

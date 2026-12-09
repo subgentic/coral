@@ -53,6 +53,13 @@ export function commentBoard(opts) {
 const btn = (cls, text, label) => { const b = el('button', 'btn ' + cls, text); b.type = 'button'; if (label) b.setAttribute('aria-label', label); return b; };
 const KIND = { owner: 'owner', hub: 'Coral Hub', agent: 'agent' };
 
+/** The time of day, with the date when it is not today (a Coral with people shows the clock, as mock v2 part 4 does). */
+function clockOf(iso) {
+    const t = new Date(iso);
+    if (isNaN(t)) return '';
+    const clock = t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    return t.toDateString() === new Date().toDateString() ? clock : `${t.toLocaleDateString([], { month: 'short', day: 'numeric' })}, ${clock}`;
+}
 function ago(iso) {
     const t = Date.parse(iso);
     if (!t) return '';
@@ -370,9 +377,10 @@ export function attachComments(dialog, body, host, opts = {}) {
         const main = el('div', 'ac-entry-main');
         const m = el('div', 'ac-meta');
         if (who) { const by = P.bylineNode(who, { card: false, withMark: false }); by.classList.add('ac-author'); m.append(by); } else m.append(markBidi(c.authorKind === 'agent' ? agentLink(c.authorName || c.authorId, { board: boardTeamKey(st.server, st.board), cls: 'ac-author' }) : el('span', 'ac-author', nameOf(c)))); // the author's name is another person's text too (#14241)
-        if (KIND[c.authorKind] && !who) m.append(el('span', 'ac-kind', KIND[c.authorKind]));
+        const shared = P.people(st.server).shared; // a Coral with people: a name and a mark are enough (no "agent" label), and the time is the clock's (mock v2 part 4)
+        if (KIND[c.authorKind] && !who && !shared) m.append(el('span', 'ac-kind', KIND[c.authorKind]));
         const dot = el('span', 'ac-dot', '·'); dot.setAttribute('aria-hidden', 'true'); m.append(dot);
-        const time = el('span', 'ac-time', ago(c.createdAt)); time.title = c.createdAt; m.append(time);
+        const time = el('span', 'ac-time', shared ? clockOf(c.createdAt) || ago(c.createdAt) : ago(c.createdAt)); time.title = c.createdAt; m.append(time);
         if (c.editedAt && !c.deleted) m.append(el('span', 'chip ac-pill', 'edited')); // a deleted comment's words are gone: it is not 'edited' any more (#15239, walk 10 M10)
         let resolveBtn = null;
         if (top) {

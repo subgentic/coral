@@ -161,6 +161,15 @@ export function bylineNode(p, { you = true, card = true, withMark = true } = {})
     return by;
 }
 
+/** An agent's byline in a list that names people (mock v2 part 4): the grey initials circle and the agent's name, no "agent" label. */
+export function agentBylineNode(name) {
+    const by = document.createElement('span'), av = document.createElement('span'), b = document.createElement('b');
+    by.className = 'by agent'; av.className = 'av'; av.setAttribute('aria-hidden', 'true');
+    av.textContent = String(name || '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '·';
+    b.textContent = name; by.append(av, b);
+    return by;
+}
+
 /** Who made each of these records (task #25368): kind is artifact_decision, artifact_version or artifact_comment, `refs` the digests or comment ids, `board` the team (not for a comment). Resolves a Map of ref to the person's key
  *  (the newest maker). Empty when this page cannot read it (a Hub dashboard, an agent) or the read fails: the old look stays. */
 export async function actorsOf(kind, refs, { board = '', server } = {}) {

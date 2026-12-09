@@ -103,5 +103,15 @@
 }
 
 /* the decider beside a file's state chip is chip-sized, as mock v2 part 4 draws it (task #25368) */
-.artifact-review-by { display: inline-flex; align-items: center; min-width: 0; font-size: var(--fs-sm); }
-.artifact-review-by[hidden] { display: none; }
+
+/* an agent's mark in a list that names people: the grey initials circle (mock v2 part 4) */
+.by.agent .av { width: 22px; height: 22px; border-radius: 50%; background: var(--bg-tertiary); border: 1px solid var(--border-light); font-size: var(--fs-avatar); font-weight: var(--fw-title); display: inline-grid; place-items: center; flex: none; color: var(--text-primary); }
+
+/* the decider as its own strip under the title (mock v2 part 4): the verdict, the person, the time at the right; the header's own state words give way to it */
+.artifact-review-strip { display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; min-width: 0; margin: 8px 12px; padding: 6px 12px; border: 1px solid var(--border-light); border-radius: var(--radius-md); background: var(--bg-secondary); font-size: var(--fs-sm); }
+.artifact-review-strip[hidden] { display: none; }
+.artifact-review-strip .by { min-width: 0; }
+.artifact-review-strip-time { margin-left: auto; flex: none; color: var(--text-muted); }
+#artifact-viewer[data-review-by] .artifact-viewer-chips > .artifact-review-state:not([hidden]) { display: none; } /* the strip says it; the id outranks the phone header's own display rules */
+.artifact-review-strip .by, .version-list-by .by { flex-wrap: nowrap; white-space: nowrap; max-width: 100%; }
+.version-list-by .via { display: none; } /* mock v2 part 4: a version row says the mark and the name; the Hub and "this computer" are on the person card */

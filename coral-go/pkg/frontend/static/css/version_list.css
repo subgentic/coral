@@ -34,3 +34,9 @@
 .version-list-pop .version-list-actions .btn { min-height: 0; height: auto; padding: 0; border: 0; background: none; color: var(--link-text); font-size: var(--fs-sm); font-weight: var(--fw-medium); }
 .version-list-pop .inbox-ask-buttons { display: none; }
 .version-list-latest { display: inline-flex; align-items: center; padding: 1px 7px; border-radius: var(--radius-sm); background: rgba(var(--accent-rgb), 0.15); color: var(--accent); font-size: var(--fs-sm); font-weight: var(--fw-strong); vertical-align: middle; }
+/* a Coral with people (mock v2 part 4): the version, its maker's mark and name, the time at the right, all on one line; the actions wrap under when a phone has no room */
+.version-list-people { flex-wrap: wrap; }
+.version-list-people .version-list-by { flex: 1 1 0%; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.version-list-people .version-list-time { margin-left: auto; flex: none; white-space: nowrap; color: var(--text-muted); font-size: var(--fs-sm); }
+.version-list-people .version-list-actions { flex: 1 1 100%; margin-left: 0; justify-content: flex-end; }
+@media (min-width: 40rem) { .version-list-dialog:not(.version-list-pop) .version-list-people .version-list-actions { flex: 0 0 auto; margin-left: 0.5rem; } }

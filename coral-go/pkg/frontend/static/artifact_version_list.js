@@ -34,6 +34,7 @@ export async function openVersionList(opts) {
     const versions = await versionsOf(opts);
     const P = await importOnce('./people.js'); // who shared a version, on a Coral with more than one person (task #25368)
     await P.loadPeople(false, opts.server);
+    const shared = P.people(opts.server).shared;
     const sharedBy = P.people(opts.server).shared ? await P.actorsOf('artifact_version', versions.filter(v => !v.guess && v.hex).map(v => v.hex), { board: opts.board, server: opts.server }) : new Map();
     const dlg = document.createElement('dialog');
     dlg.className = 'modal-content dlg-form version-list-dialog'; const pop = !!opts.anchor; if (pop) dlg.classList.add('version-list-pop'); // from a row's "N earlier versions" link it is a popover under the link, as the approved design draws it (#19833); anywhere else, and once Compare opens, a dialog dlg.setAttribute('aria-labelledby', 'version-list-title');
@@ -86,7 +87,11 @@ export async function openVersionList(opts) {
             const rb = document.createElement('button'); rb.type = 'button'; rb.className = 'btn btn-small version-list-restore'; rb.textContent = 'Restore'; rb.setAttribute('aria-label', `Restore v${v.n}`);
             rb.addEventListener('click', () => confirmRestore(v, li)); actions.append(rb);
         }
-        li.append(name, who, actions);
+        if (shared) { // a Coral with people (mock v2 part 4): the version, who made it (a mark on every row, an agent's too), the time at the right, then the actions
+            const by = document.createElement('span'); by.className = 'version-list-by'; by.append(maker ? P.bylineNode(maker, { card: false }) : v.you ? Object.assign(document.createElement('b'), { textContent: 'You' }) : P.agentBylineNode(shown(v.who) || 'An agent'));
+            const at = document.createElement('span'); at.className = 'version-list-time'; at.textContent = pop ? ago(v.at) || when(v.at) : when(v.at);
+            li.classList.add('version-list-people'); li.append(name, by, at, actions);
+        } else li.append(name, who, actions);
         if (v.note) { const note = document.createElement('span'); note.className = 'version-list-note'; note.textContent = shown(v.note); li.append(note); } // what the uploading agent said this version changed (--note, #17119): text, never markup
         list.append(li);
     }
