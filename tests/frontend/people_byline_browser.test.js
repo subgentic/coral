@@ -1,0 +1,161 @@
+// Who sent what on a shared Coral (task #25340, the approved mock "who-sent-what" v2, part 1 and part 5): on a board with people from Hubs, each person's post shows one byline (a square mark with their
+// initials, the name, then where they come from in small grey) in the row's sender slot and in the opened message's header; an agent's post keeps its round mark and name; the person at this computer is
+// "(you) · this computer"; a person with no name yet is "Operator" with a dashed mark; a Coral Hub person is "Operator · Coral Hub" until Coral receives their email; the byline opens the person's card
+// ("Comes from" set by Coral), which Escape closes back to the byline. Agents never get a name (the Go tests prove the routes); here the names are read by the page only.
+// The Hub people are made the way the connector makes them: the posts are stamped with a link and a Hub person in the isolated server's database (no Hub is reached), and the links are paused rows
+// that dial nothing. Everything it adds is removed at the end, whatever happens. With CORAL_SCREENSHOT_DIR set it saves the board at 1280 (dark) and 390 (light) and the card.
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const CDP = require('./helpers/cdp');
+const BASE = require('./test_base').BASE;
+const { sqliteExec, sqliteText } = require('./helpers/sqlite');
+const { removeBoards } = require('./helpers/board_cleanup');
+const { quietLaunchNotice, restoreLaunchNotice } = require('./helpers/launch_notice');
+
+const DATA = process.env.CORAL_TEST_DATA_DIR || '';
+const B = 'people-25340-' + (Date.now() % 100000);
+const LINKS = [['lnk-25340a01', 'https://maya-hub.example.invalid', 'maya-hub'], ['lnk-25340a02', 'https://team-hub.example.invalid', 'team-hub'], ['lnk-25340a03', 'https://app.coralhub.dev', 'Coral Hub']];
+// Posts in order: who (a link and Hub person, 'local' for this computer, or an agent's id) and the words.
+const POSTS = [
+    ['lnk-25340a01', 'hub-user-0000a001', '@Lead Developer: the export page times out for invoices over 500 lines. Can you look today?'],
+    ['agent', 'Lead Developer', '@Operator: yes. I can reproduce it with 800 lines.'],
+    ['lnk-25340a03', 'hub-user-0000a003', '@Orchestrator: please hold the release until the export fix is in.'],
+    ['local', '', '@Frontend Dev 3: use the wider table on the invoices page, as in the mock.'],
+    ['lnk-25340a02', 'hub-user-0000a002', 'Which database should the staging server use?'],
+    ['lnk-25340a02', 'hub-user-0000a004', '@QA Engineer: the login page is blank in Safari for me.'],
+];
+const NAMES = [['lnk-25340a01', 'hub-user-0000a001', 'Maya Chen'], ['lnk-25340a02', 'hub-user-0000a002', 'Jonas Weber']];
+
+(async () => {
+    assert.ok(DATA, 'CORAL_TEST_DATA_DIR names the isolated server\'s data folder (run_cdp_suites.mjs sets it)');
+    const SESSIONS = path.join(DATA, 'sessions.db'), BOARD = path.join(DATA, 'messageboard.db');
+    const client = await CDP({ port: Number(process.env.CDP_PORT || 9222) });
+    const { Page, Runtime, Emulation, Input } = client;
+    const ev = async expression => { const r = await Runtime.evaluate({ expression, returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails).slice(0, 500)); return r.result.value; };
+    const { waitFor, coralReady, settle } = require('./helpers/wait').bind(ev);
+    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const S = `(window.__coralStatic || '/static/')`;
+    const theme = t => ev(`(async () => { const sc = await import(${S} + 'settings_core.js'); sc.clearCustomThemeVars(); sc.applyTheme(${JSON.stringify(t)}); return true; })()`);
+    const api = (m, p, body) => ev(`fetch(${JSON.stringify(p)}, { method: ${JSON.stringify(m)}, headers: { 'Content-Type': 'application/json' }${body ? `, body: ${JSON.stringify(JSON.stringify(body))}` : ''} }).then(async r => ({ status: r.status, body: await r.json().catch(() => null) }))`);
+    const q = s => s.replace(/'/g, "''");
+    let launchAcked = false;
+    const cleanUp = async () => {
+        sqliteExec(SESSIONS, `DELETE FROM cloud_link WHERE link_id IN (${LINKS.map(l => `'${l[0]}'`).join(',')});`);
+        sqliteExec(BOARD, `DELETE FROM hub_people WHERE link_id IN (${LINKS.map(l => `'${l[0]}'`).join(',')}, 'local');`);
+        if (launchAcked) await restoreLaunchNotice(ev).catch(() => {});
+        await removeBoards(ev, [B]).catch(() => {});
+    };
+    try {
+        await Promise.all([Page.enable(), Runtime.enable()]);
+        await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+        await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await coralReady();
+        launchAcked = await quietLaunchNotice(Page, ev, BASE + '/');
+        if (launchAcked) await coralReady();
+
+        console.log('1. A board with posts from three Hubs, this computer and an agent');
+        for (const [l, origin, label] of LINKS) sqliteExec(SESSIONS, `INSERT OR REPLACE INTO cloud_link (link_id, hub_origin, server_id, label, token, state, max_mode, created_at, source) VALUES ('${l}', '${origin}', 'srv-25340', '${q(label)}', '', 'paused', 'interact', '2026-12-09T00:00:00Z', 'added');`);
+        const ids = [];
+        for (const [who, user, content] of POSTS) {
+            const r = await api('POST', `/api/board/${B}/messages`, { subscriber_id: who === 'agent' ? user : 'Operator', content });
+            assert.ok(r.status === 200 || r.status === 201, `post: ${r.status} ${JSON.stringify(r.body)}`);
+            ids.push(r.body.id);
+            if (who.startsWith('lnk-')) sqliteExec(BOARD, `UPDATE board_messages SET origin = 'hub_operator', hub_user = '${user}', via_link = '${who}', via_hub_user = '${user}' WHERE id = ${Number(r.body.id)};`); // as the connector stamps a Hub person's post
+        }
+        for (const [l, u, n] of NAMES) sqliteExec(BOARD, `INSERT OR REPLACE INTO hub_people (link_id, hub_user, name, updated_at, set_by) VALUES ('${l}', '${u}', '${q(n)}', '2026-12-09T08:55:00Z', 'self');`);
+        const named = await api('PUT', '/api/people/local/name', { name: 'Alex Kim' });
+        assert.equal(named.status, 200, JSON.stringify(named.body));
+        const bad = await api('PUT', '/api/people/local/name', { name: '<b>Operator</b>' });
+        assert.equal(bad.status, 400, 'a name with < > is refused');
+        const people = await api('GET', '/api/people');
+        assert.equal(people.status, 200);
+        assert.equal(people.body.me, 'local');
+        assert.ok(!JSON.stringify(people.body).includes('hub-user-') && !JSON.stringify(people.body).includes('lnk-'), 'the stamp never reaches the page');
+        console.log('   \u2713');
+
+        const open = async (w, h, mobile, t) => {
+            await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
+            await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await coralReady(); await theme(t);
+            const loaded = Page.loadEventFired(); await Page.navigate({ url: `${BASE}/team/${B}/messages` }); await loaded; await coralReady();
+            await waitFor(`document.querySelectorAll('#mb-messages > .mb-message .mb-row-sender .by').length === 5`, 'five bylines in the rows', { timeout: 15000 });
+            await settle(300);
+        };
+        const rowOf = i => `document.querySelector('#mb-messages > .mb-message[data-message-id="${ids[i]}"]')`;
+        const sender = i => ev(`(() => { const s = ${rowOf(i)}.querySelector('.mb-row-sender'), by = s.querySelector('.by'), mark = s.querySelector('.pav'); return { name: by ? by.querySelector('b').textContent : s.textContent.trim(), you: !!by?.querySelector('i'), via: by ? by.querySelector('.via').textContent : '', mark: mark ? mark.textContent : '', cls: mark ? mark.className : '', round: !!s.querySelector('.mb-row-avatar'), bg: mark ? getComputedStyle(mark).backgroundColor : '' }; })()`);
+
+        console.log('2. Each person\'s row: mark, name, where from; the agent keeps its round mark (1280, dark)');
+        await open(1280, 900, false, 'dark');
+        const s = []; for (let i = 0; i < POSTS.length; i++) s.push(await sender(i));
+        assert.deepEqual([s[0].name, s[0].via, s[0].mark, s[0].you], ['Maya Chen', 'maya-hub', 'MC', false]);
+        assert.ok(s[1].round && !s[1].mark && /Lead Developer/.test(s[1].name), `the agent keeps its look: ${JSON.stringify(s[1])}`);
+        assert.deepEqual([s[2].name, s[2].via, s[2].mark], ['Operator', 'Coral Hub', 'Op'], 'a Coral Hub person: Operator until Coral receives their email');
+        assert.match(s[2].cls, /\banon\b/);
+        assert.deepEqual([s[3].name, s[3].via, s[3].mark, s[3].you], ['Alex Kim', 'this computer', 'AK', true]);
+        assert.deepEqual([s[4].name, s[4].via, s[4].mark], ['Jonas Weber', 'team-hub', 'JW']);
+        assert.deepEqual([s[5].name, s[5].via, s[5].mark], ['Operator', 'team-hub', 'Op'], 'no name yet: Operator, with the Hub after it');
+        const colours = new Set([s[0], s[3], s[4]].map(x => x.bg));
+        assert.equal(colours.size, 3, `three named people, three colours: ${[...colours]}`);
+        assert.equal(await ev(`getComputedStyle(${rowOf(0)}.querySelector('.via')).fontSize`), '12px');
+        assert.equal(await ev(`${rowOf(0)}.querySelector('.mb-row-toggle .by[tabindex]')`), null, 'no focus stop inside the row\'s own button');
+        await shot('people-board-1280-dark');
+        console.log('   \u2713');
+
+        console.log('3. The opened post: the byline opens the card; Escape closes it back to the byline');
+        await ev(`${rowOf(4)}.querySelector('.mb-row-toggle').click(); true`);
+        await waitFor(`!!${rowOf(4)}.querySelector(':scope > .mb-row-byline .by[role="button"]')`, 'the opened post\'s byline', { timeout: 5000 });
+        assert.equal(await ev(`${rowOf(4)}.querySelector('.mb-row-actions [data-on-click="mb-msg-reply"]').dataset.sender`), 'Operator', 'Reply still names the sender as the agents know them');
+        assert.equal(await ev(`${rowOf(4)}.querySelector('.mb-hub-user-badge')`), null, 'the byline says who: no "Operator via Coral Hub" chip');
+        await ev(`${rowOf(4)}.querySelector(':scope > .mb-row-byline .by').focus(); true`);
+        await Input.dispatchKeyEvent({ type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+        await Input.dispatchKeyEvent({ type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+        await waitFor(`!!document.querySelector('.person-card')`, 'the card', { timeout: 5000 });
+        const card = await ev(`(() => { const c = document.querySelector('.person-card'); return { role: c.getAttribute('role'), name: c.querySelector('.hh b').textContent, about: c.querySelector('.hh span:not(.pav)').textContent, dl: [...c.querySelectorAll('dd')].map(d => d.textContent), foot: c.querySelector('.gfoot').textContent }; })()`);
+        assert.equal(card.role, 'dialog');
+        assert.equal(card.name, 'Jonas Weber');
+        assert.equal(card.about, 'A name this person typed. Coral has not checked it.');
+        assert.equal(card.dl[0], 'Hub team-hub, person 1');
+        assert.match(card.dl[1], /^(today \d\d:\d\d|\d+ \w+ \d\d:\d\d)$/);
+        assert.equal(card.dl[2], '1 post or action');
+        assert.equal(card.foot, 'The line "Comes from" is set by Coral and cannot be typed.');
+        await shot('people-card-1280-dark');
+        await Input.dispatchKeyEvent({ type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+        await Input.dispatchKeyEvent({ type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+        await waitFor(`!document.querySelector('.person-card')`, 'the card closed', { timeout: 3000 });
+        assert.equal(await ev(`document.activeElement === ${rowOf(4)}.querySelector(':scope > .mb-row-byline .by')`), true, 'the focus is back on the byline');
+        console.log('   \u2713');
+
+        console.log('3b. The Chat view: each person\'s post has the byline in its header (it opens the card); the agent\'s keeps its name');
+        await ev(`[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Chat' && b.closest('.mb-table-tools, .board-view-toggle, [role="group"]')).click(); true`);
+        await waitFor(`!document.getElementById('mb-messages').classList.contains('mb-table')`, 'the Chat view', { timeout: 5000 });
+        const heads = await ev(`[...document.querySelectorAll('#mb-messages > .mb-message .mb-message-header .mb-agent-name')].map(h => { const by = h.querySelector('.by[role="button"]'); return by ? by.querySelector('b').textContent + '|' + by.querySelector('.via').textContent : 'agent:' + h.textContent.trim(); })`);
+        assert.ok(heads.includes('Jonas Weber|team-hub') && heads.includes('Alex Kim|this computer') && heads.some(h => /^agent:.*Lead Developer/.test(h)), JSON.stringify(heads));
+        assert.equal(await ev(`document.querySelectorAll('#mb-messages .mb-hub-user-badge').length`), 0, 'no "Operator via Coral Hub" chip beside a byline');
+        assert.equal(await ev(`[...document.querySelectorAll('#mb-messages .by b')].filter(b => b.offsetParent && b.textContent === 'Jonas Weber').length`), 1, 'one byline a post, also for the post opened in the Table view');
+        await shot('people-board-chat-1280-dark');
+        await ev(`[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Table' && b.closest('.mb-table-tools, .board-view-toggle, [role="group"]')).click(); true`);
+        await waitFor(`document.getElementById('mb-messages').classList.contains('mb-table')`, 'the Table view again', { timeout: 5000 });
+        console.log('   \u2713');
+
+        console.log('4. A phone (390, light): the same bylines, the grey part may wrap, nothing runs out of the row');
+        await open(390, 844, true, 'light');
+        const t = []; for (let i = 0; i < POSTS.length; i++) t.push(await sender(i));
+        assert.deepEqual(t.map(x => x.name), s.map(x => x.name));
+        const over = await ev(`[...document.querySelectorAll('#mb-messages > .mb-message .mb-row-sender')].filter(e => e.getBoundingClientRect().right > innerWidth + 0.5).length`);
+        assert.equal(over, 0, 'no sender runs past the screen');
+        await shot('people-board-390-light');
+        console.log('   \u2713');
+
+        console.log('5. Agents never get a name: the board as an agent reads it carries only the opaque key');
+        const msgs = await api('GET', `/api/board/${B}/messages/all?limit=50`);
+        const text = JSON.stringify(msgs.body);
+        for (const n of ['Maya Chen', 'Jonas Weber', 'Alex Kim', 'lnk-25340a01']) assert.ok(!text.includes(n), `the board's messages never carry ${n}`); // (hub_user, the Hub's pseudonym, has been on a Hub post since #3404: not a name)
+        assert.ok(/"person":"p-[0-9a-f]{16}"/.test(text) && /"person":"local"/.test(text), 'each person\'s post carries its key');
+        assert.equal(sqliteText(BOARD, `SELECT COUNT(*) FROM hub_operator_actions WHERE path LIKE '%Maya%' OR path LIKE '%Alex Kim%'`).trim(), '0', 'no name in the audit rows');
+        console.log('   \u2713');
+        console.log('people_byline: all checks passed');
+    } finally {
+        await cleanUp().catch(e => console.error('cleanup:', e.message));
+        await client.close().catch(() => {});
+    }
+})().catch(e => { console.error(e); process.exit(1); });

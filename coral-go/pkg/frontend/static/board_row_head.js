@@ -8,6 +8,7 @@ import { importOnce } from './import_once.js';
 import { pollEvery } from './overload.js';
 const { rowTime } = await importOnce('./inbox_row.js'); // the shared rows' time: 14m ago, 2d ago (mock v4)
 const { authorLabel } = await importOnce('./board_author.js'); // not a start module since task #22445 moved the row head out of board_table.js
+const { personOf, markHtml, bylineHtml, loadPeople } = await importOnce('./people.js'); // who sent what (task #25340): the person behind a post on a shared Coral
 const AGO = /(<time\b[^>]*)>[^<]*<\/time>/;
 pollEvery(() => { for (const t of document.querySelectorAll('time.mb-row-ago[datetime]')) t.textContent = rowTime(t.getAttribute('datetime')); }, 60000)?.unref?.(); // (unref: a node test does not wait on it) the words stay true while the board is open (its rows are drawn once)
 
@@ -29,13 +30,16 @@ export function rowParts(m, { agent, timeHtml, moreLabel, replyName = '', self =
     const tags = tagsOf(m, { replyName, self }), open = isRowOpen(m.id), chips = chipsOf(m, tags), who = authorLabel(m, agent);
     const initial = (Array.from(String(who || '?'))[0] || '?').toUpperCase();
     const status = tags.ask ? askBadge(m, true) : replies > 0 ? `<span class="chip mb-row-n">${Number(replies)} ${replies === 1 ? 'reply' : 'replies'}</span>` : tags.mine && !replyName ? '<span class="chip mb-row-wait" title="It names you and nobody has replied">Waiting</span>' : ''; // a post that names you and has no answer waits on you (mock v4)
+    loadPeople(); // at most once a minute: a name typed since shows on the next draw
+    const person = personOf(m.person); // a person on a shared Coral: their mark and byline in the sender slot (mock part 1); else the round mark and the name as before
+    const sender = person ? `${markHtml(person)}<span class="mb-row-who" title="${escapeAttr(agent)}">${bylineHtml(person, { card: false })}</span>` : `<span class="mb-row-avatar" style="--mb-avatar:${escapeAttr(avatarColor(agent))}" aria-hidden="true">${escapeHtml(initial)}</span><span class="mb-row-who" title="${escapeAttr(agent)}">${escapeHtml(who)}</span>`;
     const ago = timeHtml.replace(AGO, (_, open) => `${open.replace('class="message-time', 'class="message-time mb-row-ago')}>${escapeHtml(rowTime(m.created_at))}</time>`);
     const op = open ? openParts(m.id, agent, moreLabel, more, layoutChips(chips, { all: true })) : null;
     return {
         bodyId: `${idp}-${Number(m.id)}`, // each surface its own ids: the team page and the dock can show the same message at once
         classes: `${open ? ' mb-open' : ''}${tags.ask ? ' mb-q' : ''}${tags.mine ? ' mb-mine' : ''}${replyName ? ' mb-is-reply' : ''}`,
-        toggle: `<button type="button" class="mb-row-toggle" data-on-click="mb-row-toggle" aria-expanded="${escapeAttr(String(open))}" aria-controls="${escapeAttr(idp)}-${Number(m.id)}"><span class="mb-row-kind${escapeAttr(tags.ask ? ' is-q' : '')}">${tags.ask ? HAND : BUBBLE}</span><span class="mb-row-main"><span class="mb-row-snippet">${escapeHtml(snippetOf(m.content))}</span><span class="mb-row-tags" data-chips="${escapeAttr(JSON.stringify(chips))}">${contextHtml(chips)}</span></span><span class="mb-row-sender"><span class="mb-row-avatar" style="--mb-avatar:${escapeAttr(avatarColor(agent))}" aria-hidden="true">${escapeHtml(initial)}</span><span class="mb-row-who" title="${escapeAttr(agent)}">${escapeHtml(who)}</span></span><span class="mb-row-status">${status}</span>${ago}<span class="mb-row-chev" aria-hidden="true">${CHEV}</span></button>`,
-        tagsOpen: op ? op.tagsOpen : '',
+        toggle: `<button type="button" class="mb-row-toggle" data-on-click="mb-row-toggle" aria-expanded="${escapeAttr(String(open))}" aria-controls="${escapeAttr(idp)}-${Number(m.id)}"><span class="mb-row-kind${escapeAttr(tags.ask ? ' is-q' : '')}">${tags.ask ? HAND : BUBBLE}</span><span class="mb-row-main"><span class="mb-row-snippet">${escapeHtml(snippetOf(m.content))}</span><span class="mb-row-tags" data-chips="${escapeAttr(JSON.stringify(chips))}">${contextHtml(chips)}</span></span><span class="mb-row-sender">${sender}</span><span class="mb-row-status">${status}</span>${ago}<span class="mb-row-chev" aria-hidden="true">${CHEV}</span></button>`,
+        tagsOpen: op ? (person ? bylineLine(person) : '') + op.tagsOpen : '', // an opened person's post: their byline, which opens their card (the head is one button, so it cannot)
         actions: op ? op.actions : '',
         attrs: more ? ` data-more="${escapeAttr(moreLabel)}"` : '', // what an opened row needs to build its actions (a collapsed row has none: a long board is a lot of rows)
     };
@@ -46,4 +50,30 @@ export function replyCounts(messages) {
     const n = Object.create(null);
     for (const m of messages || []) if (m && m.reply_to) n[m.reply_to] = (n[m.reply_to] || 0) + 1;
     return n;
+}
+
+/** The line an opened person's post starts with: their byline (it opens their card). */
+export function bylineLine(p) { return p ? `<div class="mb-row-byline">${bylineHtml(p)}</div>` : ''; }
+
+/** The sender in an opened message's header: the person's byline (it opens their card) on a shared Coral, else the given HTML (the name as before). */
+export function senderHtml(m, fallback) {
+    const p = personOf(m && m.person);
+    return p ? bylineHtml(p, { withMark: true }) : fallback; // the mark first, as each post in the mock
+}
+
+/** Whether the Hub's chip ("Operator via Coral Hub") still says something: not when the byline already says who and where from. */
+export const showsPerson = (m) => !!personOf(m && m.person);
+
+// A row drawn closed and then opened gets its open parts from board_table.js (a start module, which knows nothing of people): its byline line is added here, after the head's press has opened it.
+document.addEventListener('click', e => {
+    const row = e.target instanceof Element ? e.target.closest('.mb-message.mb-open') : null;
+    const by = row?.querySelector(':scope > .mb-row-toggle .by[data-person]');
+    if (!by || row.querySelector(':scope > .mb-row-byline')) return;
+    (row.querySelector(':scope > .mb-row-tags-open') || row.querySelector(':scope > .mb-message-body'))?.insertAdjacentHTML('beforebegin', bylineLine(personOf(by.dataset.person))); // first, above the tags, as when the row is drawn open
+});
+
+/** Read the people when a board draws, and draw again when they change (a new person, a new name): redraw is the surface's own draw. */
+export function watchPeople(redraw) {
+    loadPeople();
+    document.addEventListener('coral:people', () => redraw());
 }

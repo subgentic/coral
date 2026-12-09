@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"errors"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -22,6 +23,12 @@ import (
 // never written to a log, an audit row or the search index. An agent never sees it: the board, task and file answers carry only an opaque per-sender key (PersonKey), and the names come from one route an
 // agent token is refused.
 
+// Who gave a stored name.
+const (
+	NameSetBySelf = "self"
+	NameSetHere   = "here"
+)
+
 // PersonNameMax is the longest name a person may give, in characters.
 const PersonNameMax = 40
 
@@ -34,6 +41,11 @@ type HubPerson struct {
 	HubUser   string `db:"hub_user"`
 	Name      string `db:"name"`
 	UpdatedAt string `db:"updated_at"`
+	SetBy     string `db:"set_by"` // NameSetBySelf or NameSetHere; "" with no name
+	// What HubPeopleAll adds from the posts and the Hub actions record (since bylines): the first and the last time the person did something, and how many posts and actions since today began.
+	First string `db:"first_at"`
+	Last  string `db:"last_at"`
+	Today int    `db:"today"`
 }
 
 // ErrPersonName is the answer to a name that breaks the rules; its text says which rule and may be shown to the person.
@@ -43,8 +55,9 @@ func (e ErrPersonName) Error() string { return e.Why }
 
 // peopleKey is this install's random secret for PersonKey, made once and kept in the board file. It is apart from the API key and every token, and is never logged or sent.
 type peopleKey struct {
-	mu  sync.Mutex
-	key []byte
+	mu    sync.Mutex
+	key   []byte
+	since int64 // posts with this id or lower were made before bylines and carry no person key
 }
 
 func (s *Store) ensureHubPeopleSchema(ctx context.Context) error {
@@ -57,11 +70,31 @@ func (s *Store) ensureHubPeopleSchema(ctx context.Context) error {
 	)`); err != nil {
 		return err
 	}
-	_, err := s.db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS hub_people_key (
+	// Who gave the name: "self" (the person, through their Hub) or "here" (the person at this computer, in Settings).
+	if _, err := s.db.ExecContext(ctx, `ALTER TABLE hub_people ADD COLUMN set_by TEXT NOT NULL DEFAULT 'self'`); err != nil && !strings.Contains(err.Error(), "duplicate column") {
+		return err
+	}
+	if _, err := s.db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS hub_people_key (
 		id     INTEGER PRIMARY KEY CHECK (id = 1),
 		secret BLOB NOT NULL
-	)`)
-	return err
+	)`); err != nil {
+		return err
+	}
+	// The newest message when this install first had bylines (mock part 10: posts made before stay "Operator"): written once, at the first open of a build that has them, and never moved.
+	if _, err := s.db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS hub_people_since (
+		id       INTEGER PRIMARY KEY CHECK (id = 1),
+		after_id INTEGER NOT NULL
+	)`); err != nil {
+		return err
+	}
+	// The senders through a link and when they wrote (HubPeopleAll): a seek over the Hub posts only, not a scan of the board.
+	if _, err := s.db.ExecContext(ctx, `CREATE INDEX IF NOT EXISTS idx_board_messages_via ON board_messages(via_link, via_hub_user, created_at) WHERE via_link IS NOT NULL`); err != nil {
+		return err
+	}
+	if _, err := s.db.ExecContext(ctx, `INSERT OR IGNORE INTO hub_people_since (id, after_id) SELECT 1, COALESCE(MAX(id), 0) FROM board_messages`); err != nil {
+		return err
+	}
+	return s.db.GetContext(ctx, &s.people.since, `SELECT after_id FROM hub_people_since WHERE id = 1`)
 }
 
 // personSecret returns the install's secret, making it on first use. A second writer that raced the first reads the row the first stored.
@@ -106,9 +139,9 @@ func (s *Store) PersonKey(ctx context.Context, linkID, hubUser string) (string, 
 }
 
 // personOf is the key of one message's sender: the Hub person's key for a post that came through a link, PersonLocal for the Operator's own post at this computer, "" for an agent, Coral itself and a
-// Hub post older than the stamp.
+// post made before bylines (hub_people_since).
 func (s *Store) personOf(ctx context.Context, m *Message) string {
-	if m.IsSystem {
+	if m.IsSystem || m.ID <= s.people.since || (m.Origin != nil && *m.Origin == OriginHubGuide) { // a guide posts under their own label (guide_names.js), not a byline
 		return ""
 	}
 	if m.ViaLink != nil && *m.ViaLink != "" {
@@ -188,13 +221,16 @@ func (s *Store) CheckPersonName(ctx context.Context, raw string) (string, error)
 }
 
 // SetHubPersonName stores the name of the person behind (linkID, hubUser). The name must already have passed CheckPersonName.
-func (s *Store) SetHubPersonName(ctx context.Context, linkID, hubUser, name string) error {
+func (s *Store) SetHubPersonName(ctx context.Context, linkID, hubUser, name, setBy string) error {
 	if linkID == "" {
 		return errors.New("people: no link")
 	}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO hub_people (link_id, hub_user, name, updated_at) VALUES (?, ?, ?, ?)
-		ON CONFLICT (link_id, hub_user) DO UPDATE SET name = excluded.name, updated_at = excluded.updated_at`,
-		linkID, hubUser, name, time.Now().UTC().Format(time.RFC3339))
+	if setBy != NameSetHere {
+		setBy = NameSetBySelf
+	}
+	_, err := s.db.ExecContext(ctx, `INSERT INTO hub_people (link_id, hub_user, name, updated_at, set_by) VALUES (?, ?, ?, ?, ?)
+		ON CONFLICT (link_id, hub_user) DO UPDATE SET name = excluded.name, updated_at = excluded.updated_at, set_by = excluded.set_by`,
+		linkID, hubUser, name, time.Now().UTC().Format(time.RFC3339), setBy)
 	return err
 }
 
@@ -211,36 +247,60 @@ func (s *Store) HubPersonName(ctx context.Context, linkID, hubUser string) (stri
 // HubPeople returns every stored name, oldest change first.
 func (s *Store) HubPeople(ctx context.Context) ([]HubPerson, error) {
 	out := []HubPerson{}
-	err := s.db.SelectContext(ctx, &out, `SELECT link_id, hub_user, name, updated_at FROM hub_people ORDER BY updated_at, link_id, hub_user`)
+	err := s.db.SelectContext(ctx, &out, `SELECT link_id, hub_user, name, updated_at, set_by FROM hub_people ORDER BY updated_at, link_id, hub_user`)
 	return out, err
 }
 
-// HubPeopleAll returns every stored name and, after them, each sender of a board post through a link who has no stored name (Name ""). The local person's row (link PersonLocal) is among the stored ones.
-func (s *Store) HubPeopleAll(ctx context.Context) ([]HubPerson, error) {
+// HubPeopleAll returns everyone who has a name or has done something since bylines: each stored name, each sender of a post through a link and each Hub person in the actions record, with First,
+// Last and Today (counted from todayStart, an RFC 3339 time). The person at this computer is the row whose link is PersonLocal: always there, their activity is their own posts since bylines.
+// Ordered by First (a person with no activity last), so a person's place is the order they first appeared in.
+func (s *Store) HubPeopleAll(ctx context.Context, todayStart string) ([]HubPerson, error) {
 	named, err := s.HubPeople(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var seen []HubPerson
-	if err := s.reader().SelectContext(ctx, &seen, `SELECT DISTINCT via_link AS link_id, COALESCE(via_hub_user, '') AS hub_user, '' AS name, '' AS updated_at FROM board_messages WHERE via_link IS NOT NULL AND via_link != ''`); err != nil {
+	if err := s.reader().SelectContext(ctx, &seen, `SELECT link_id, hub_user, MIN(first_at) AS first_at, MAX(last_at) AS last_at, SUM(today) AS today, '' AS name, '' AS updated_at, '' AS set_by FROM (
+			SELECT via_link AS link_id, COALESCE(via_hub_user, '') AS hub_user, MIN(created_at) AS first_at, MAX(created_at) AS last_at, SUM(created_at >= ?) AS today
+			  FROM board_messages WHERE via_link IS NOT NULL AND via_link != '' AND id > ? GROUP BY 1, 2
+			UNION ALL
+			SELECT via_link, via_hub_user, MIN(at), MAX(at), SUM(at >= ?) FROM hub_operator_actions WHERE via_link != '' GROUP BY 1, 2
+			UNION ALL
+			SELECT ?, '', MIN(created_at), MAX(created_at), SUM(created_at >= ?) FROM board_messages
+			  WHERE id > ? AND origin IS NULL AND is_system = 0 AND subscriber_id = 'Operator' HAVING COUNT(*) > 0
+		) GROUP BY link_id, hub_user`, todayStart, s.people.since, todayStart, PersonLocal, todayStart, s.people.since); err != nil {
 		return nil, err
 	}
-	have := map[[2]string]bool{}
-	for _, p := range named {
-		have[[2]string{p.LinkID, p.HubUser}] = true
-	}
+	byPair := map[[2]string]int{}
+	out := make([]HubPerson, 0, len(named)+len(seen)+1)
 	for _, p := range seen {
-		if !have[[2]string{p.LinkID, p.HubUser}] {
-			have[[2]string{p.LinkID, p.HubUser}] = true
-			named = append(named, p)
-		}
+		byPair[[2]string{p.LinkID, p.HubUser}] = len(out)
+		out = append(out, p)
 	}
-	return named, nil
+	for _, p := range named {
+		if i, ok := byPair[[2]string{p.LinkID, p.HubUser}]; ok {
+			out[i].Name, out[i].UpdatedAt, out[i].SetBy = p.Name, p.UpdatedAt, p.SetBy
+			continue
+		}
+		byPair[[2]string{p.LinkID, p.HubUser}] = len(out)
+		out = append(out, p)
+	}
+	if _, ok := byPair[[2]string{PersonLocal, ""}]; !ok {
+		out = append(out, HubPerson{LinkID: PersonLocal})
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		a, b := out[i].First, out[j].First
+		if (a == "") != (b == "") {
+			return a != ""
+		}
+		return a < b
+	})
+	return out, nil
 }
 
 // HubPersonByKey finds the pair behind a person key among HubPeopleAll; ok is false when none has that key.
 func (s *Store) HubPersonByKey(ctx context.Context, key string) (HubPerson, bool, error) {
-	ps, err := s.HubPeopleAll(ctx)
+	ps, err := s.HubPeopleAll(ctx, time.Now().UTC().Format(time.RFC3339))
 	if err != nil {
 		return HubPerson{}, false, err
 	}

@@ -126,8 +126,8 @@ func TestHubPersonNamesOnlyThemselvesOnAStampedRequest(t *testing.T) {
 func TestPeopleListIsTheDashboardsAlone(t *testing.T) {
 	p := newPeopleRig(t)
 	ctx := context.Background()
-	require.NoError(t, p.bs.SetHubPersonName(ctx, selfLink, "hub-user-0000000a", "Dana Kim"))
-	require.NoError(t, p.bs.SetHubPersonName(ctx, managedLink, "hub-user-0000000c", "Typed Before"))
+	require.NoError(t, p.bs.SetHubPersonName(ctx, selfLink, "hub-user-0000000a", "Dana Kim", board.NameSetBySelf))
+	require.NoError(t, p.bs.SetHubPersonName(ctx, managedLink, "hub-user-0000000c", "Typed Before", board.NameSetBySelf))
 	_, err := p.bs.PostHubMessage(board.WithActionVia(ctx, board.ActionVia{LinkID: selfLink, HubUser: "hub-user-0000000b"}), "team", "hub-user-0000000b", "unnamed", nil, true)
 	require.NoError(t, err)
 
@@ -145,14 +145,28 @@ func TestPeopleListIsTheDashboardsAlone(t *testing.T) {
 
 	code, out := p.do(t, dashboardRequest(httptest.NewRequest(http.MethodGet, "/api/people", nil)))
 	require.Equal(t, http.StatusOK, code)
-	people := out["people"].(map[string]any)
+	require.Equal(t, board.PersonLocal, out["me"])
+	byKey := map[string]map[string]any{}
+	var order []string
+	for _, v := range out["people"].([]any) {
+		m := v.(map[string]any)
+		byKey[m["key"].(string)] = m
+		order = append(order, m["key"].(string))
+	}
 	dana, _ := p.bs.PersonKey(ctx, selfLink, "hub-user-0000000a")
 	unnamed, _ := p.bs.PersonKey(ctx, selfLink, "hub-user-0000000b")
 	managed, _ := p.bs.PersonKey(ctx, managedLink, "hub-user-0000000c")
-	require.Equal(t, map[string]any{"name": "Dana Kim", "from": "Acme Hub", "kind": "self-hosted"}, people[dana])
-	require.Equal(t, map[string]any{"name": "", "from": "Acme Hub", "kind": "self-hosted"}, people[unnamed])
-	require.Equal(t, map[string]any{"name": "", "from": "Coral Hub", "kind": "coral-hub"}, people[managed], "a managed person never shows a typed name")
-	require.Equal(t, map[string]any{"name": "", "from": "this computer", "kind": "local"}, people[board.PersonLocal])
+	require.Equal(t, []string{unnamed, dana, managed, board.PersonLocal}, order, "who did something first comes first; then names with no activity")
+	pick := func(key string) [5]any {
+		m := byKey[key]
+		return [5]any{m["name"], m["from"], m["kind"], m["n"], m["set"]}
+	}
+	require.Equal(t, [5]any{"", "Acme Hub", "self-hosted", float64(1), ""}, pick(unnamed))
+	require.Equal(t, [5]any{"Dana Kim", "Acme Hub", "self-hosted", float64(2), "self"}, pick(dana))
+	require.Equal(t, [5]any{"", "Coral Hub", "coral-hub", float64(1), ""}, pick(managed), "a managed person never shows a typed name")
+	require.Equal(t, [5]any{"", "this computer", "local", float64(0), ""}, pick(board.PersonLocal))
+	require.Equal(t, float64(1), byKey[unnamed]["today"])
+	require.NotEmpty(t, byKey[unnamed]["first"])
 	raw, _ := json.Marshal(out)
 	require.NotContains(t, string(raw), "hub-user-", "the stamp never leaves")
 	require.NotContains(t, string(raw), "lnk-")

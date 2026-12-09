@@ -72,8 +72,8 @@ func TestPersonKeyIsOpaquePerPairAndPerInstall(t *testing.T) {
 func TestMessagesCarryThePersonKeyNeverTheName(t *testing.T) {
 	s := newPeopleStore(t)
 	ctx := context.Background()
-	require.NoError(t, s.SetHubPersonName(ctx, "lnk-00000001", "hub-user-0000000a", "Dana Kim"))
-	require.NoError(t, s.SetHubPersonName(ctx, PersonLocal, "", "Sam"))
+	require.NoError(t, s.SetHubPersonName(ctx, "lnk-00000001", "hub-user-0000000a", "Dana Kim", NameSetBySelf))
+	require.NoError(t, s.SetHubPersonName(ctx, PersonLocal, "", "Sam", NameSetBySelf))
 	hub := WithActionVia(ctx, ActionVia{LinkID: "lnk-00000001", HubUser: "hub-user-0000000a"})
 	posted, err := s.PostHubMessage(hub, "team", "hub-user-0000000a", "from the Hub", nil, true)
 	require.NoError(t, err)
@@ -112,13 +112,17 @@ func TestMessagesCarryThePersonKeyNeverTheName(t *testing.T) {
 func TestHubPeopleAllAndForgetOfLink(t *testing.T) {
 	s := newPeopleStore(t)
 	ctx := context.Background()
-	require.NoError(t, s.SetHubPersonName(ctx, "lnk-00000001", "hub-user-0000000a", "Dana"))
+	require.NoError(t, s.SetHubPersonName(ctx, "lnk-00000001", "hub-user-0000000a", "Dana", NameSetBySelf))
 	hub := WithActionVia(ctx, ActionVia{LinkID: "lnk-00000002", HubUser: "hub-user-0000000c"})
 	_, err := s.PostHubMessage(hub, "team", "hub-user-0000000c", "unnamed", nil, true)
 	require.NoError(t, err)
-	all, err := s.HubPeopleAll(ctx)
+	all, err := s.HubPeopleAll(ctx, "2000-01-01T00:00:00Z")
 	require.NoError(t, err)
-	require.Len(t, all, 2)
+	require.Len(t, all, 3, "the named person, the unnamed sender and the person at this computer")
+	require.Equal(t, "lnk-00000002", all[0].LinkID, "a person who did something comes before one who only has a name")
+	require.Equal(t, 1, all[0].Today)
+	require.NotEmpty(t, all[0].First)
+	require.Equal(t, PersonLocal, all[2].LinkID)
 	k, _ := s.PersonKey(ctx, "lnk-00000002", "hub-user-0000000c")
 	p, ok, err := s.HubPersonByKey(ctx, k)
 	require.NoError(t, err)
@@ -128,7 +132,7 @@ func TestHubPeopleAllAndForgetOfLink(t *testing.T) {
 	_, ok, _ = s.HubPersonByKey(ctx, "p-0000000000000000")
 	require.False(t, ok)
 
-	require.NoError(t, s.SetHubPersonName(ctx, "lnk-00000001", "hub-user-0000000a", "Dana Kim"))
+	require.NoError(t, s.SetHubPersonName(ctx, "lnk-00000001", "hub-user-0000000a", "Dana Kim", NameSetBySelf))
 	n, _ := s.HubPersonName(ctx, "lnk-00000001", "hub-user-0000000a")
 	require.Equal(t, "Dana Kim", n, "a rename replaces the name")
 	require.NoError(t, s.ForgetHubPeopleOfLink(ctx, "lnk-00000001"))
@@ -137,3 +141,23 @@ func TestHubPeopleAllAndForgetOfLink(t *testing.T) {
 }
 
 func newPeopleStore(t *testing.T) *Store { t.Helper(); return testStore(t) }
+
+// Mock part 10: posts made before this change stay "Operator". The cutoff is the newest message at the first open of a build with bylines, and it never moves.
+func TestPostsFromBeforeBylinesCarryNoPerson(t *testing.T) {
+	s := newPeopleStore(t)
+	ctx := context.Background()
+	old, err := s.PostMessage(ctx, "team", "Operator", "before", nil)
+	require.NoError(t, err)
+	_, err = s.db.ExecContext(ctx, `DELETE FROM hub_people_since`) // as if this board file was made by an earlier release
+	require.NoError(t, err)
+	require.NoError(t, s.ensureHubPeopleSchema(ctx))
+	require.NoError(t, s.ensureHubPeopleSchema(ctx)) // a later open does not move it
+	newer, err := s.PostMessage(ctx, "team", "Operator", "after", nil)
+	require.NoError(t, err)
+	require.Equal(t, PersonLocal, newer.Person)
+	msgs, err := s.ListMessages(ctx, "team", 50, 0, 0)
+	require.NoError(t, err)
+	require.Equal(t, old.ID, msgs[0].ID)
+	require.Equal(t, "", msgs[0].Person)
+	require.Equal(t, PersonLocal, msgs[1].Person)
+}
