@@ -80,7 +80,7 @@ func Test7082FreedWorkerGetsDeferredTaskNudge(t *testing.T) {
 			require.NoError(t, err)
 			require.Zero(t, unread)
 			require.Len(t, terminal.sentTo(session), 1, "worker became idle with pending work but received no terminal wake")
-			require.Contains(t, terminal.sentTo(session)[0], taskClaimNudge(next.ID))
+			require.Contains(t, terminal.sentTo(session)[0], taskClaimNudge(next.ID, next.Workflow.RequiredOutputs))
 			messages, err := h.bs.ListMessagesAfter(ctx, project, lastID, 100)
 			require.NoError(t, err)
 			assignments := 0

@@ -308,7 +308,7 @@ func (h *BoardHandler) announceCreatedTask(project string, task *board.Task) {
 				if assignee != "" {
 					hasActive, _ := h.bs.HasActiveTaskForAssignee(ctx, project, assignee, task.ID)
 					if !hasActive {
-						h.sendTaskNudge(ctx, project, assignee, taskClaimNudge(task.ID))
+						h.sendTaskNudge(ctx, project, assignee, taskClaimNudge(task.ID, h.bs.TaskRequiredOutputs(ctx, task.ID)))
 					}
 				} else {
 					idle := h.bs.FindIdleSubscriber(ctx, project, func(sub *board.Subscriber) bool {

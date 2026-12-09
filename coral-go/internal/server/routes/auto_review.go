@@ -76,7 +76,7 @@ func (h *BoardHandler) autoDelegateReview(ctx context.Context, project string, i
 		h.bs.PostSystemMessage(ctx, project, "Coral Task Queue", fmt.Sprintf(
 			"@%s [Task #%d assigned to you: the review of #%d] run 'coral-board task claim %d', then 'coral-board task detail %d'",
 			teamhealth.Name(*rt.AssignedTo), rt.ID, id, rt.ID, id), nil)
-		h.sendTaskNudge(ctx, project, *rt.AssignedTo, taskClaimNudge(rt.ID))
+		h.sendTaskNudge(ctx, project, *rt.AssignedTo, taskClaimNudge(rt.ID, h.bs.TaskRequiredOutputs(ctx, rt.ID)))
 	}
 	return true
 }

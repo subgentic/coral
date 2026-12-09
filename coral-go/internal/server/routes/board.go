@@ -25,8 +25,9 @@ const taskNudge = "You have tasks available. Run 'coral-board task claim' to sta
 
 // A task-specific notice must claim that task, not a different FIFO candidate.
 // Generic availability notices continue to use taskNudge and normal queue order.
-func taskClaimNudge(taskID int64) string {
-	return fmt.Sprintf("[Task #%d available] Run 'coral-board task claim %d' to claim it when your current task is done.", taskID, taskID)
+// It names the task's required outputs (task #25372), so the agent knows what completing it takes before it claims it.
+func taskClaimNudge(taskID int64, outputs []string) string {
+	return fmt.Sprintf("[Task #%d available] Run 'coral-board task claim %d' to claim it when your current task is done.", taskID, taskID) + board.TypedOutputs(taskID, outputs)
 }
 
 // BoardHandler handles message board HTTP endpoints.

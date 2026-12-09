@@ -659,7 +659,7 @@ func TestBoardUpdateTask_AssigneeChangeNudgesNewOwner(t *testing.T) {
 		mockTerm.mu.Lock()
 		defer mockTerm.mu.Unlock()
 		for _, input := range mockTerm.sent["claude-00000002-3864-4864-8864-000000000002"] {
-			if input == taskClaimNudge(task.ID) {
+			if input == taskClaimNudge(task.ID, task.Workflow.RequiredOutputs) {
 				return true
 			}
 		}

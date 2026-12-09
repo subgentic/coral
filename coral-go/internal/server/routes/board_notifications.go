@@ -344,7 +344,7 @@ func (h *BoardHandler) nudgeNextTask(ctx context.Context, project, subscriberID 
 	h.postNotice(ctx, project, audit)
 	text := taskNudge
 	if taskAssignedToSubscriber(next, subscriberID) {
-		text = taskClaimNudge(next.ID)
+		text = taskClaimNudge(next.ID, h.bs.TaskRequiredOutputs(ctx, next.ID))
 	}
 	if err := h.sendTaskNudge(ctx, project, subscriberID, text); err != nil {
 		slog.Warn("next task nudge failed", "project", project, "subscriber", subscriberID, "task_id", next.ID, "error", err)
@@ -406,11 +406,15 @@ func (h *BoardHandler) notifyNamedOfCompletion(ctx context.Context, project, com
 // requiredOutputsNote is the sentence an assignment names the task's required outputs in (#25351): each by its exact name, which task complete matches exactly, and where the ready command is.
 // Empty for a task that asks for none.
 func (h *BoardHandler) requiredOutputsNote(ctx context.Context, project string, task *board.Task) string {
-	if len(task.Workflow.RequiredOutputs) == 0 {
+	required := task.Workflow.RequiredOutputs
+	if len(required) == 0 {
+		required = h.bs.TaskRequiredOutputs(ctx, task.ID) // a task from a cheap read (the next pending one) has no workflow loaded (task #25372)
+	}
+	if len(required) == 0 {
 		return ""
 	}
-	names := make([]string, 0, len(task.Workflow.RequiredOutputs))
-	for _, n := range task.Workflow.RequiredOutputs {
+	names := make([]string, 0, len(required))
+	for _, n := range required {
 		names = append(names, h.noticeText(ctx, project, n))
 	}
 	return fmt.Sprintf(". Required outputs, by exact name: %s. 'coral-board task detail %d' prints the command that completes it", strings.Join(names, "; "), task.ID)

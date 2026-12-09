@@ -46,7 +46,7 @@ func (h *BoardHandler) announceReleasedTasks(project string, released []board.Re
 			}
 			if busy, _ := h.bs.HasActiveTaskForAssignee(ctx, project, assignee, task.ID); !busy {
 				nudged[assignee] = true
-				_ = h.sendTaskNudge(ctx, project, assignee, taskClaimNudge(task.ID))
+				_ = h.sendTaskNudge(ctx, project, assignee, taskClaimNudge(task.ID, h.bs.TaskRequiredOutputs(ctx, task.ID)))
 			}
 		}
 	})

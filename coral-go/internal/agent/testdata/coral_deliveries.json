@@ -21,7 +21,9 @@
   "Stop hook feedback:\nNew board messages",
   "You have 1 unread message on the message board. Run 'coral-board read'.You have tasks available. Run 'coral-board task list'.",
   "<pasted_content id=\"1\">You have 2 unread messages on the message board. Run 'coral-board read' to see them.</pasted_content id=\"1\">",
-  "<pasted_content>You have 2 unread messages on the message board.</pasted_content>"
+  "<pasted_content>You have 2 unread messages on the message board.</pasted_content>",
+  "[Task #25372 available] Run 'coral-board task claim 25372' to claim it when your current task is done. Required outputs, by exact name: fix commit, test report.",
+  "[Coral] #25372 is assigned to you and waiting. Run 'coral-board task claim 25372' to start it. Required outputs, by exact name: fix commit, and 1 more in coral-board task detail 25372."
  ],
  "not_notices": [
   "",

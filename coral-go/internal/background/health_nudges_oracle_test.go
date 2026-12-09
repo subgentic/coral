@@ -415,7 +415,7 @@ func (h *HealthNudges) runProjectBefore4599(ctx context.Context, project string,
 					escalated = append(escalated, fmt.Sprintf("%s has not claimed #%d after %d nudges", teamhealth.Name(sub.SubscriberID), t.ID, c.Count))
 				}
 			case take(ruleClaimNudge, sub.SubscriberID, claimAfter):
-				if h.deliver(ctx, a, "health-claim:"+project, claimNudgeText(t.ID)) == nil {
+				if h.deliver(ctx, a, "health-claim:"+project, claimNudgeText(t.ID, t.Workflow.RequiredOutputs)) == nil {
 					h.store.BumpHealthCounter(ctx, project, ruleClaimNudge, sub.SubscriberID, subject, now)
 					claimed = append(claimed, fmt.Sprintf("%s (#%d)", teamhealth.Name(sub.SubscriberID), t.ID))
 				}

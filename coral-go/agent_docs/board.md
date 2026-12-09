@@ -913,7 +913,9 @@ orchestrator on two things:
 
 - **Claim nudge.** An agent that is idle (not in a turn, no prompt open, not in a `coral-board
   wait`) for 10 minutes with work assigned to it that is still `pending` and nothing in
-  progress is told: "#N is assigned to you and waiting. Run 'coral-board task claim N'". At
+  progress is told: "#N is assigned to you and waiting. Run 'coral-board task claim N'", with
+  the task's required outputs by exact name when it has any (up to three; the rest, and any
+  name that cannot be typed whole, are in `coral-board task detail N`). At
   most every 10 minutes, twice per task; after the second the task is reported as escalated
   and Coral stops. Claiming resets it.
 - **Status nudge.** An agent with a task in progress and no activity (hook events, a post, a
