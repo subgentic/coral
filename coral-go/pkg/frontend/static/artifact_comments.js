@@ -21,6 +21,7 @@ const [{ buildAnchor }, api, { linkArtifactRefsIn }, { createAsk }, { createComp
     importOnce('./agent_link.js'),
     Promise.all([loadStyles('artifact_passage.css'), loadStyles('artifact-comments.css'), loadStyles('pictures.css')])
 ]);
+const P = await importOnce('./people.js'); // the shared mark and byline of a person's comment (task #25368)
 const bidi = await importOnce('./bidi_marks.js').catch(() => null); // another person's text: their bidirectional controls are shown, not applied (#14113, #14241); if the module cannot load the text is drawn unmarked rather than the drawer failing
 const markBidi = bidi ? bidi.markBidi : el => el, bidiWritten = bidi ? bidi.bidiWritten : t => String(t == null ? '' : t), bidiStripped = bidi ? bidi.bidiStripped : t => String(t == null ? '' : t);
 const nameOf = c => c.authorName || c.authorId || 'unknown', nameSaid = c => bidiWritten(nameOf(c)); // nameSaid: for a label or a tooltip, where a mark cannot be drawn
@@ -364,11 +365,12 @@ export function attachComments(dialog, body, host, opts = {}) {
     // when the card is hovered or has focus, always on a touch screen.
     function entry(c, top) {
         const e = el('div', 'ac-entry' + (top ? '' : ' ac-reply')); e.dataset.id = String(c.id);
-        const av = avatar(c); e.append(c.authorKind === 'agent' ? linkAvatar(av, c.authorName || c.authorId, { board: boardTeamKey(st.server, st.board) }) : av); // an agent's circle and name open its chat (#12168)
+        const who = c.personKey ? P.personOf(c.personKey, st.server) : null; // a person on a shared Coral: the shared mark and byline (task #25368, mock part 4)
+        const av = who ? P.markNode(who, { label: false }) : avatar(c); e.append(c.authorKind === 'agent' ? linkAvatar(av, c.authorName || c.authorId, { board: boardTeamKey(st.server, st.board) }) : av); // an agent's circle and name open its chat (#12168)
         const main = el('div', 'ac-entry-main');
         const m = el('div', 'ac-meta');
-        m.append(markBidi(c.authorKind === 'agent' ? agentLink(c.authorName || c.authorId, { board: boardTeamKey(st.server, st.board), cls: 'ac-author' }) : el('span', 'ac-author', nameOf(c)))); // the author's name is another person's text too (#14241)
-        if (KIND[c.authorKind]) m.append(el('span', 'ac-kind', KIND[c.authorKind]));
+        if (who) { const by = P.bylineNode(who, { card: false, withMark: false }); by.classList.add('ac-author'); m.append(by); } else m.append(markBidi(c.authorKind === 'agent' ? agentLink(c.authorName || c.authorId, { board: boardTeamKey(st.server, st.board), cls: 'ac-author' }) : el('span', 'ac-author', nameOf(c)))); // the author's name is another person's text too (#14241)
+        if (KIND[c.authorKind] && !who) m.append(el('span', 'ac-kind', KIND[c.authorKind]));
         const dot = el('span', 'ac-dot', '·'); dot.setAttribute('aria-hidden', 'true'); m.append(dot);
         const time = el('span', 'ac-time', ago(c.createdAt)); time.title = c.createdAt; m.append(time);
         if (c.editedAt && !c.deleted) m.append(el('span', 'chip ac-pill', 'edited')); // a deleted comment's words are gone: it is not 'edited' any more (#15239, walk 10 M10)

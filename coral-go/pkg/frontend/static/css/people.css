@@ -101,3 +101,7 @@
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
     .ir-row:not(.ir-goal) > .ir-side > .ir-agent:has(> .row-person) { order: 5; margin-right: -12px; margin-left: auto; }
 }
+
+/* the decider beside a file's state chip is chip-sized, as mock v2 part 4 draws it (task #25368) */
+.artifact-review-by { display: inline-flex; align-items: center; min-width: 0; font-size: var(--fs-sm); }
+.artifact-review-by[hidden] { display: none; }

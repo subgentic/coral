@@ -20,6 +20,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/cloud"
 	"github.com/subgentic/coral/internal/httputil"
 	"github.com/subgentic/coral/internal/secrets"
@@ -778,6 +779,9 @@ func (h *SessionsHandler) createArtifactComment(w http.ResponseWriter, r *http.R
 			h.bs.NoteAllArtifactsChanged()
 		}
 		h.recordCommentActivity(r, caller, id, in.Board, body)
+		if caller.Kind == commentCallerOwner && h.bs != nil { // a person wrote it: who, for the byline (task #25368)
+			_ = h.bs.NoteActor(r.Context(), "", board.ActorArtifactComment, strconv.FormatInt(c.ID, 10), "", board.OperatorName)
+		}
 		if caller.Kind == commentCallerOwner { // the Operator wrote in a thread: the agents in it have all their replies again, whatever becomes of the delivery below (task #22931)
 			root := c.ID
 			if c.ParentID != nil {

@@ -23,6 +23,8 @@ const (
 	ActorArtifactDecision = "artifact_decision" // the Operator's decision on a file waiting for review; Ref is the digest, Detail the state decided (an answer to the question its upload asked)
 	ActorTaskCreate       = "task_create"       // a person made the task; Ref is the task id (task #25367: the Inbox row says who created it)
 	ActorGoalCreate       = "goal_create"       // a person made the goal; Ref is the goal id
+	ActorArtifactVersion  = "artifact_version"  // a person shared this file version; Ref is the digest, the board the team it was shared with (task #25368: the version list says who uploaded it)
+	ActorArtifactComment  = "artifact_comment"  // a person wrote this file comment; Ref is the comment id, the board "" (a comment is the file's, not a team's)
 	ActorTerminalInput    = "terminal_input"    // a person's message to an agent from the dashboard (the chat composer or the terminal); Ref is the session id, Detail InputTextKey of what was typed (a hash: the text is never kept), At when it was sent.
 )
 

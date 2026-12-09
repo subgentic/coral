@@ -8,6 +8,7 @@ import { isPhoneLayout } from './phone_layout.js';
 import { importOnce } from './import_once.js';
 import { browserSession } from './safe_storage.js';
 import { storeKey } from './local_store.js';
+const P = await importOnce('./people.js'); // who decided, on a Coral with more than one person (task #25368)
 
 // Independent lazy dependencies load together on first use.
 const [reviewDrafts, { showConfirmModal }, { createComment, sendComment }, { resultWords }, { createFieldPictures, mountFieldPictures, savedWords }, imgs] = await Promise.all([
@@ -305,7 +306,17 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, approve
     const syncSendItem = () => { sendItem.hidden = !sendCtx || decisionNeedsPerson(sendCtx.server); if (sendCtx) sendItem.textContent = sendCtx.inReview ? 'Remove from review' : 'Send for review'; };
     const slotted = !!find('.artifact-viewer-chips'); // the controls are on the header row; without it (a bare viewer) they stay in this bar
     stateEl.hidden = approve.hidden = changes.hidden = approveNote.hidden = refuse.hidden = refuseItem.hidden = waitItem.hidden = true;
-    (find('.artifact-viewer-chips') || bar).append(stateEl, earlier); (find('.artifact-viewer-main') ? find('.artifact-viewer-main').before(banner) : bar.append(banner)); (find('.artifact-viewer-actions') || bar).append(approve, changes, refuse); (find('.artifact-viewer-menu') || bar).prepend(approveNote, refuseItem, waitItem);
+    const byEl = mk('span', 'artifact-review-by'); byEl.hidden = true; let byToken = 0;
+    const paintBy = async s => { // the person who decided, beside the state (mock part 4): read from the who-did-it store, drawn only when it names one
+        const my = ++byToken; byEl.replaceChildren(); byEl.hidden = true;
+        if (!s || !['approved', 'changes', 'denied'].includes(s.state)) return;
+        const hex = s.row.hex || rowHex(s.row), sp = splitKey(s.row.team);
+        await P.loadPeople(false, sp.server);
+        if (!P.people(sp.server).shared) return;
+        const got = await P.actorsOf('artifact_decision', [hex], { board: sp.name, server: sp.server }), p = got.has(hex) ? P.personOf(got.get(hex), sp.server) : null;
+        if (my === byToken && p) { byEl.append(P.bylineNode(p, { card: false })); byEl.hidden = false; }
+    };
+    (find('.artifact-viewer-chips') || bar).append(stateEl, byEl, earlier); (find('.artifact-viewer-main') ? find('.artifact-viewer-main').before(banner) : bar.append(banner)); (find('.artifact-viewer-actions') || bar).append(approve, changes, refuse); (find('.artifact-viewer-menu') || bar).prepend(approveNote, refuseItem, waitItem);
     if (inline) { const text = bar.querySelector('textarea'), label = bar.querySelector('label'); text.id = `goal-review-text-${crypto.randomUUID()}`; label.htmlFor = text.id; }
     const $ = s => s === '#artifact-review-text' ? bar.querySelector('textarea') : bar.querySelector(s);
     const form = $('.artifact-review-form'), text = $('#artifact-review-text'), error = $('.artifact-review-error');
@@ -356,6 +367,7 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, approve
         const rw = (s?.row?.tags || []).includes('read') ? 'Read, waiting for your decision' : 'Waiting for your review'; // an opened plan is read: the badge dropped, so the words say it is read and still waiting (#16670)
         stateEl.textContent = !s ? '' : s.newer && s.state !== 'approved' ? (s.state === 'changes' ? 'Changes were asked for on this one.' : '') : s.state === 'approved' && s.newer ? `Approved${s.at ? ' ' + timeWords(s.at) : ''}.` : s.state === 'approved' ? `Approved${s.at ? ' ' + timeWords(s.at) : ''}` : s.state === 'reviewed' ? 'Reviewed' : s.state === 'denied' ? 'Refused' : s.state === 'changes' ? `Changes requested${s.row.produced_by ? `: waiting for a new version from ${shown(s.row.produced_by)}` : ''}. Approving now approves this version as it is.` : waiting && !pending ? `${rw} Approve it on that computer's own dashboard.` : rw;
         paintEarlier(s);
+        paintBy(s);
         stateEl.hidden = !stateEl.textContent; stateEl.title = stateEl.textContent; // no status, no chip; the whole words when the row cuts it
         newerHex = s && s.newer ? s.newer.hex : ''; newest.hidden = !newerHex; if (newerHex) newest.textContent = `Open v${s.newer.n}`; paintBanner();
     };
