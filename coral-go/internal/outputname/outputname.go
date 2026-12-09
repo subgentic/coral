@@ -1,5 +1,5 @@
-// Package outputname compares a task's required output names the way a person writes them (task #25243): "fix-commit.txt", "Fix_Commit" and "fix commit" are one name.
-// The server's required-output check and the coral-board CLI's advice both use it, so they agree on what a near name is.
+// Package outputname compares a task's required output names the way a person writes them (task #25243): "fix-commit.txt", "Fix_Commit" and "fix commit" read alike.
+// Only the coral-board CLI's advice uses it, to suggest the name a caller probably meant; the server matches output names exactly (task #25332).
 package outputname
 
 import (

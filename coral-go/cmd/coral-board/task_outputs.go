@@ -192,7 +192,8 @@ func mergeOutputs(manifest, outputs []map[string]any) ([]map[string]any, error) 
 	return append(manifest, outputs...), nil
 }
 
-// nameKey compares output names as a person reads them: case, '-', '_', spaces, quotes and a trailing file extension aside (the server matches the same way, task #25243).
+// nameKey compares output names as a person reads them: case, '-', '_', spaces, quotes and a trailing file extension aside. Only the advice uses it, to put a value the caller gave under the name it was
+// probably meant for in the command it prints; the server matches names exactly and refuses a near one (task #25332).
 func nameKey(s string) string { return outputname.Key(s) }
 
 // completeHelp is the ready-to-run completion of a task that asks for required outputs: the command with each name exactly as the task has it, the value the caller gave for it (also under
@@ -288,7 +289,7 @@ func requiredOutputs(task map[string]any) []string {
 func outputsAdvice(taskID int64, required []string, given map[string]string, extra string) string {
 	cmd, wrong := completeHelp(taskID, required, given, extra)
 	var b strings.Builder
-	fmt.Fprintf(&b, "Task #%d asks for %d required output(s) (case, -, _, spaces and a file extension do not matter in a name):\n", taskID, len(required))
+	fmt.Fprintf(&b, "Task #%d asks for %d required output(s) matched by name exactly:\n", taskID, len(required))
 	for _, r := range required {
 		fmt.Fprintf(&b, "  - %s\n", clitext.Clean(r))
 	}
