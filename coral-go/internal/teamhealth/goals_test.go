@@ -23,6 +23,7 @@ func TestGoalsAreListedReadyFirstThenTheOnesThatNeedTheOperator(t *testing.T) {
 	assert.Contains(t, line, `]: put an item in their inbox`)
 	assert.Contains(t, line, `#3 "Plain work" 1/4 active.`, "a goal that waits on the team is status only: nothing after its counts and state")
 	assert.Contains(t, line, "coral-board goal close N", "how to close it")
+	assert.Contains(t, line, `goal close N --reason "..." --result <file|coral://artifacts link>, or --no-result "why" with no file`, "the full close form: every close needs --result or --no-result (task #25438)")
 	assert.Contains(t, line, `coral-board post --ask "@Operator goal N`, "how to put it in their inbox, naming the goal")
 }
 

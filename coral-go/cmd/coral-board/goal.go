@@ -341,12 +341,15 @@ func cmdGoalUpdate(st *boardState, args []string) {
 	}
 }
 
+// goalCloseUsage is goal close's one usage line, the full form (task #25438: the first line left out --result and --no-result, which every close needs).
+const goalCloseUsage = `Usage: coral-board goal close <id> --reason "why" (--result <file|coral://artifacts link> | --no-result "why") [--state done|dropped]`
+
 func cmdGoalClose(st *boardState, args []string) {
 	if len(args) < 1 {
-		fmt.Fprintln(os.Stderr, `Usage: coral-board goal close <id> --reason "why" [--state done|dropped]`)
+		fmt.Fprintln(os.Stderr, goalCloseUsage)
 		clierr.Exit1()
 	}
-	id := goalID(args[0], `Usage: coral-board goal close <id> --reason "why" [--state done|dropped]`)
+	id := goalID(args[0], goalCloseUsage)
 	fs := flag.NewFlagSet("goal-close", flag.ContinueOnError)
 	reason := fs.String("reason", "", "Why it is closed")
 	state := fs.String("state", "", "done (default) or dropped")
@@ -355,7 +358,7 @@ func cmdGoalClose(st *boardState, args []string) {
 	clihelp.ParseFlags(fs, args[1:], func() string { return goalUsageText })
 	*reason = flagText(*reason, "close reason")
 	if strings.TrimSpace(*reason) == "" {
-		fmt.Fprintln(os.Stderr, `Usage: coral-board goal close <id> --reason "why" (--result <file|link> | --no-result "why") [--state done|dropped]`)
+		fmt.Fprintln(os.Stderr, goalCloseUsage)
 		clierr.Exit1()
 	}
 	*noResult = flagText(*noResult, "no-result reason")
