@@ -108,17 +108,17 @@ func taskVerb(a RecordActor) string {
 	return ""
 }
 
-// FillTaskPersons sets CreatedPerson, LastPerson and LastVerb on a page of tasks, from one batched read.
-func (s *Store) FillTaskPersons(ctx context.Context, tasks []Task) error {
+// fillTaskPersons is FillTaskPersons for any list of tasks: at(i) names the board and id of the i-th, set(i, ...) stores what was found.
+func (s *Store) fillTaskPersons(ctx context.Context, n int, at func(i int) (string, int64), set func(i int, created, last, verb string)) error {
 	boards, refs := []string{}, []string{}
 	seenB, seenR := map[string]bool{}, map[string]bool{}
-	for i := range tasks {
-		if !seenB[tasks[i].BoardID] {
-			seenB[tasks[i].BoardID] = true
-			boards = append(boards, tasks[i].BoardID)
+	for i := 0; i < n; i++ {
+		b, id := at(i)
+		if !seenB[b] {
+			seenB[b] = true
+			boards = append(boards, b)
 		}
-		r := strconv.FormatInt(tasks[i].ID, 10)
-		if !seenR[r] {
+		if r := strconv.FormatInt(id, 10); !seenR[r] {
 			seenR[r] = true
 			refs = append(refs, r)
 		}
@@ -127,15 +127,29 @@ func (s *Store) FillTaskPersons(ctx context.Context, tasks []Task) error {
 	if err != nil {
 		return err
 	}
-	for i := range tasks {
-		r := strconv.FormatInt(tasks[i].ID, 10)
-		b := tasks[i].BoardID
+	for i := 0; i < n; i++ {
+		b, id := at(i)
+		r := strconv.FormatInt(id, 10)
+		created := ""
 		if c := got[ActorKey(b, ActorTaskCreate, r)]; len(c) > 0 {
-			tasks[i].CreatedPerson = c[0].Person
+			created = c[0].Person
 		}
-		tasks[i].LastPerson, tasks[i].LastVerb = lastPerson([][]RecordActor{got[ActorKey(b, ActorTaskCreate, r)], got[ActorKey(b, ActorTaskEdit, r)], got[ActorKey(b, ActorTaskVerdict, r)]}, taskVerb)
+		last, verb := lastPerson([][]RecordActor{got[ActorKey(b, ActorTaskCreate, r)], got[ActorKey(b, ActorTaskEdit, r)], got[ActorKey(b, ActorTaskVerdict, r)]}, taskVerb)
+		set(i, created, last, verb)
 	}
 	return nil
+}
+
+// FillTaskPersons sets CreatedPerson, LastPerson and LastVerb on a page of tasks, from one batched read.
+func (s *Store) FillTaskPersons(ctx context.Context, tasks []Task) error {
+	return s.fillTaskPersons(ctx, len(tasks), func(i int) (string, int64) { return tasks[i].BoardID, tasks[i].ID },
+		func(i int, c, l, v string) { tasks[i].CreatedPerson, tasks[i].LastPerson, tasks[i].LastVerb = c, l, v })
+}
+
+// FillTaskListPersons is FillTaskPersons for the board's task list page (TaskListItem).
+func (s *Store) FillTaskListPersons(ctx context.Context, items []TaskListItem) error {
+	return s.fillTaskPersons(ctx, len(items), func(i int) (string, int64) { return items[i].BoardID, items[i].ID },
+		func(i int, c, l, v string) { items[i].CreatedPerson, items[i].LastPerson, items[i].LastVerb = c, l, v })
 }
 
 // FillGoalPersons sets CreatedPerson and LastPerson on a page of goals (a goal's maker is its creator: goal edits are not kept).

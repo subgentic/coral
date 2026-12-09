@@ -17,6 +17,7 @@ const TR = await importOnce('./team_tasks_rows.js'); // the team's Tasks list: r
 const TB = await importOnce('./task_bulk.js'); // what the selection bar does to the selected tasks
 const { toolbarToggle } = await importOnce('./toolbar_toggle.js');
 const FM = await importOnce('./filter_menu.js'); // the one filter control (task #24554)
+const P = await importOnce('./people.js'); // who made each task and who acted last (task #25367): the Person filter
 const Toolbar = await importOnce('./team_toolbar.js'); // the one toolbar of the team tabs (#7717)
 import { loadStyles } from './lazy_styles.js';
 await loadStyles('team_tasks.css'); // the Tasks rows' few rules (task #22534); not at start (page_weight)
@@ -51,7 +52,7 @@ const newDt = () => { const d = DT.tableState(); d.sort = { key: 'updated', dir:
 const SORTS = [['updated', 'desc', 'Updated \u2193'], ['updated', 'asc', 'Updated \u2191'], ['task', 'asc', 'Task'], ['goal', 'asc', 'Goal'], ['agent', 'asc', 'Agent'], ['status', 'asc', 'Status']]; // a phone has no column heads: its Sort select (mock v4: "Sort: Updated \u2193")
 const GROUP_KEY = 'coral-tasks-group'; // 'goal' groups the rows under goal heads; kept in this browser (mock v4: Group by, default None)
 const startFilter = () => (browserLocal.get(HIDE_KEY) === 'false' ? 'all' : 'open');
-const model = { group: browserLocal.get(GROUP_KEY) === 'goal' ? 'goal' : 'none', collapsed: new Set(), dt: newDt(), choices: null, project: '', filters: { ...TF.EMPTY }, q: emptyQuery(), seq: 0, moreLoaded: false, extraPages: 0, rows: [], cursor: '', totalOpen: null, totalDone: null, filter: startFilter(), loading: false, failed: '', loadingMore: false, moreFailed: '' };
+const model = { person: '', group: browserLocal.get(GROUP_KEY) === 'goal' ? 'goal' : 'none', collapsed: new Set(), dt: newDt(), choices: null, project: '', filters: { ...TF.EMPTY }, q: emptyQuery(), seq: 0, moreLoaded: false, extraPages: 0, rows: [], cursor: '', totalOpen: null, totalDone: null, filter: startFilter(), loading: false, failed: '', loadingMore: false, moreFailed: '' };
 let root = null, hooks = {};
 const say = (t) => { const s = root && root.querySelector('.team-tasks-status'); if (s) { s.textContent = ''; s.textContent = t; } };
 const btn = (cls, text, onClick) => { const b = el('button', cls, text); b.type = 'button'; if (onClick) b.addEventListener('click', onClick); return b; };
@@ -257,7 +258,11 @@ function draw() {
     if (model.loading) body.append(el('p', 'goals-note', 'Loading tasks…'));
     else if (!all.length) { if (!failed) { const e = el('div', 'empty-state empty-state-tight'); const hasText = !!model.filters.q; e.append(el('p', 'empty-state-line', query && TF.isFiltered(model.filters) ? (hasText ? 'No tasks match this search.' : 'No tasks match these filters.') : noTasksYet())); if (query && TF.isFiltered(model.filters) && !hasText) e.append(btn('btn empty-state-action', 'Clear filters', () => setFilters(TF.EMPTY))); body.append(e); } }
     else {
-        const shown = all.filter(t => inFilter(t, model.filter, model.justDone));
+        const peopleServer = splitKey(model.project).server;
+        P.loadPeople(false, peopleServer); // at most once a minute; a new name redraws the list (coral:people)
+        const behind = P.people(peopleServer).shared ? P.peopleIn(all, peopleServer) : [];
+        if (model.person && !behind.some(b => b.person.key === model.person)) model.person = ''; // that person is not in this list now: everyone
+        const shown = all.filter(t => inFilter(t, model.filter, model.justDone)).filter(t => P.isBehind(t, model.person));
         if (!shown.length) {
             const e = el('div', 'empty-state empty-state-tight'); e.append(el('p', 'empty-state-line', 'No tasks match this filter.'), btn('btn empty-state-action', 'Show all', () => { model.filter = 'all'; draw(); })); body.append(e);
         } else {
@@ -274,7 +279,11 @@ function draw() {
                 ...(grouped ? { group: task => ({ key: goalKey(task), id: task.goal_id || 0, label: task.goal_id ? goalTitle(model.project, task.goal_id) || `Goal ${task.goal_id}` : noGoalLabel }), collapsed: model.collapsed, onToggle: (key, open) => { open ? model.collapsed.delete(key) : model.collapsed.add(key); },
                     goalCount: key => { const mine = shown.filter(t => goalKey(t) === key); return { done: mine.filter(t => bucket(t) === 'done').length, total: mine.length }; } } : {}) });
             mount();
-            row.querySelectorAll('.dt-select-toggle, .team-tb-group, .tasks-sort-select').forEach(b => b.remove());
+            row.querySelectorAll('.dt-select-toggle, .team-tb-group, .tasks-sort-select, .tasks-person-select').forEach(b => b.remove());
+            if (behind.length >= 2) { // the Person filter (mock part 3): "Person: everyone", then each person behind a task in this list
+                const items = [{ key: '', label: 'Everyone' }, ...behind.map(b => ({ key: b.person.key, label: b.person.name, count: b.n }))];
+                newTask.before(FM.filterMenu('team-tasks-person', { name: 'Person', label: 'Filter by person', items: items.map(i => ({ ...i, key: i.key || 'all' })), current: model.person || 'all', onPick: v => { model.person = v === 'all' ? '' : v; draw(); }, wrapClass: 'tasks-person-select' }));
+            }
             if (phone) { // mock v4's phone toolbar is one row: the state select, "Sort: Updated \u2193", + Task (no search, no Group by)
                 const cur = `${(st.sort || {}).key}:${(st.sort || {}).dir}`; // the one filter control's make (task #24554): "Sort: Updated ↓", a menu, not a native select
                 const pick = FM.filterMenu('team-tasks-sort', { name: 'Sort', label: 'Sort tasks', items: SORTS.map(([k, d, label]) => ({ key: `${k}:${d}`, label })), current: cur, onPick: v => { const [key, dir] = v.split(':'); st.sort = { key, dir }; st.userSort = true; draw(); }, wrapClass: 'tasks-sort-select' });
@@ -315,6 +324,7 @@ function watch() {
     watching = true;
     pollEvery(refresh, 15000);
     window.addEventListener('focus', refresh);
+    document.addEventListener('coral:people', () => { if (model.project) draw(); }); // a name typed or a person new to this Coral: the marks and the Person filter follow
     document.addEventListener('coral:task-created', e => { // a task made from this page's New task is in the list at once, not at the next read
         if (!root || !root.isConnected || !model.project || (e.detail && e.detail.project !== model.project)) return;
         (TF.isQuery(model.filters) ? loadQuery({ quiet: true }) : loadTasks());

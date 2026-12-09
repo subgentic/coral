@@ -95,6 +95,43 @@ export function markHtml(p, { big = false } = {}) {
     return `<span class="pav p${Number(p.color)}${big ? ' big' : ''}${p.anon ? ' anon' : ''}" aria-hidden="true">${escapeHtml(p.anon ? 'Op' : p.initials)}</span>`;
 }
 
+/** The square mark as a node, for a row's owner slot (task #25367): the same look as markHtml, built with textContent (a name is never markup). Decorative: the row's second line says who. */
+export function markNode(p, { label = true } = {}) {
+    const s = document.createElement('span');
+    s.className = `pav p${Number(p.color)}${p.anon ? ' anon' : ''} row-person`;
+    s.setAttribute('aria-hidden', 'true');
+    s.textContent = p.anon ? 'Op' : p.initials;
+    if (label) s.title = `${p.name}, ${p.via}`;
+    return s;
+}
+
+/** What a list row says about the people behind its item (task #25367, mock part 3): the mark is the person who acted last, the second line says who created it (grey) and what the last one did
+ *  ("reassigned by ..."). item carries created_person, last_person and last_verb (opaque keys the server sets for a person's dashboard). Null when this Coral is not shared or the item has no person. */
+export function rowPeople(item, server) {
+    if (!item || !people(server).shared) return null;
+    const last = personOf(item.last_person, server), made = personOf(item.created_person, server);
+    if (!last && !made) return null;
+    const segs = [];
+    if (made) { const g = document.createElement('span'); g.className = 'row-made'; g.textContent = `created by ${made.name}`; segs.push({ node: g }); } // grey: who made it comes first (mock part 3)
+    if (last && item.last_verb && (item.last_verb !== 'created' || !made)) segs.push(`${item.last_verb} by ${last.name}`);
+    return { last: last || made, made, segs };
+}
+
+/** The people a list holds, for the Person filter: each person who made or last touched one of the items, once, in the order they appear, with how many items they are behind. */
+export function peopleIn(items, server) {
+    const out = new Map();
+    for (const it of items) {
+        for (const k of new Set([it.created_person, it.last_person])) {
+            const p = k ? personOf(k, server) : null;
+            if (p) out.set(p.key, { person: p, n: (out.get(p.key)?.n || 0) + 1 });
+        }
+    }
+    return [...out.values()];
+}
+
+/** Whether an item is behind this person (they made it or acted on it last). */
+export const isBehind = (item, key) => !key || item.created_person === key || item.last_person === key;
+
 /** The byline: name, "(you)" for the person looking, then where they come from. withMark puts the mark first (rows that have no mark of their own). It opens the person's card (a button for the
  *  keyboard and a screen reader). */
 export function bylineHtml(p, { withMark = false, you = true, card = true } = {}) {

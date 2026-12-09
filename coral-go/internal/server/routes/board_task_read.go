@@ -42,6 +42,7 @@ func (h *BoardHandler) ListTasks(w http.ResponseWriter, r *http.Request) {
 			errInternalServer(w, err.Error())
 			return
 		}
+		h.fillPersons(r, tasks)
 		reply := map[string]any{"tasks": emptyIfNil(tasks)}
 		if more {
 			reply["truncated"] = true
@@ -123,6 +124,11 @@ func (h *BoardHandler) ListTasks(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		errInternalServer(w, err.Error())
 		return
+	}
+	if !isAgentCaller(r) {
+		if err := h.bs.FillTaskListPersons(r.Context(), page.Tasks); err != nil {
+			slog.Warn("could not read who made the tasks", "error", err)
+		}
 	}
 	// Polled every 10 s per open board: an unchanged page is a 304 with no body (#3439).
 	httputil.WriteJSONValidated(w, r, http.StatusOK, page)

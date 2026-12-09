@@ -4,12 +4,14 @@ import { state } from './state.js';
 /* The team page's Tasks list as rows of the shared library (task #22464, mock v4): a table at 1280 (Task, Goal, Files, Agent, Status, Updated; the goal column goes when the rows are grouped under goal heads), two-band
  * rows on a phone. A row selects (a check at 1280, a long press on a phone), and the selection bar is the one the data table draws (selection_bar.js). Lazy: team_tasks_page.js imports it. */
 import { importOnce } from './import_once.js';
-import { isCloud, inTeam } from './server_base.js';
+import { isCloud, inTeam, splitKey } from './server_base.js';
 import { isPhoneLayout } from './phone_layout.js';
 import { loadStyles } from './lazy_styles.js';
 await loadStyles('team_tasks.css'); // the rows' own rules, wherever they are drawn: the team Tasks tab and a goal's (task #23710)
 const { numbered } = await importOnce('./goal_task_words.js');
 const { selectionBar } = await importOnce('./selection_bar.js');
+const P = await importOnce('./people.js'); // who made each task and who acted last (task #25367): the mark in the owner slot and the second line
+await loadStyles('people.css');
 const R = await importOnce('./inbox_row.js');
 const TV = await importOnce('./tasks_view.js');
 const { statusWord } = await importOnce('./backlog_word.js');
@@ -99,13 +101,16 @@ export function taskRows(rows, o) {
     const taskModel = (t, child) => {
         const s = stateOf(t), wait = o.held?.(t), who = TV.doerOf(t) || wait?.noOne || '', n = filesOf(t), tone = (R.taskState(s.key) || { tone: 'neutral' }).tone;
         const agent = who ? { name: who } : null;
+        const pp = P.rowPeople(t, splitKey(o.ctx.project).server); // a person's mark where the agent's round one stands; the second line says who made it and what the last one did
+        const personMark = () => { const w = el('span', 'ir-person'); w.append(P.markNode(pp.last)); return w; };
         const m = { kind: 'task', kindLabel: 'Task', key: keyOf(t), id: t.id, state: s.key, cls: 'tasks-row', title: t.title, status: { text: archived && s.key === 'in_progress' ? 'Team archived' : s.word, tone: archived ? 'neutral' : tone }, time: { at: t.updated_at || t.created_at }, done: s.key === 'completed', data: { 'task-id': String(t.id) },
             open: { run: () => o.open(t) }, actions: [{ label: 'Open', title: `Open task #${t.id}`, primary: s.word === 'In review', run: () => o.open(t) }],
             select: { checked: st.selected.has(keyOf(t)), onChange: (on, e) => pick(t, on, e) } };
         if (wait) { m.status = { text: wait.word, tone: 'neutral' }; m.state = 'parked'; m.cls += ' tasks-held'; } // a task of a backlog goal waits for its start (#23898)
         const nobody = who && who === wait?.noOne ? () => el('span', 'ir-no-one', who) : null;
-        if (table) m.cols = [...(noGoal ? [] : [{ key: 'goal', node: goalLink(t) || el('span', null, o.ctx.noGoal || 'No goal') }]), { key: 'files', align: 'end', node: filesNode(t) }, { key: 'agent', node: nobody ? nobody() : agent ? parts.agentNode({ name: who }, true) : el('span', null, '—') }];
-        else { m.agent = agent ? { node: nobody ? nobody() : parts.agentNode({ name: who }, true) } : null; m.context = [!o.scoped && t.goal_id && { goal: { id: t.goal_id, title: goalTitleOf(t), run: () => o.ctx.openGoal?.(t.goal_id) } }, n && `${n} ${n === 1 ? 'file' : 'files'}`].filter(Boolean); }
+        if (table) m.cols = [...(noGoal ? [] : [{ key: 'goal', node: goalLink(t) || el('span', null, o.ctx.noGoal || 'No goal') }]), { key: 'files', align: 'end', node: filesNode(t) }, { key: 'agent', node: pp ? personMark() : nobody ? nobody() : agent ? parts.agentNode({ name: who }, true) : el('span', null, '—') }];
+        else { m.agent = pp ? { node: personMark() } : agent ? { node: nobody ? nobody() : parts.agentNode({ name: who }, true) } : null; m.context = [!o.scoped && t.goal_id && { goal: { id: t.goal_id, title: goalTitleOf(t), run: () => o.ctx.openGoal?.(t.goal_id) } }, n && `${n} ${n === 1 ? 'file' : 'files'}`, ...(pp ? pp.segs : [])].filter(Boolean); }
+        if (table && pp) m.context = pp.segs; // the table's name cell carries the same second line
         if (archived && s.key === 'in_progress') m.context = [...(m.context || []), 'Saved task state: In progress'];
         if (child) m.depth = 1;
         return m;

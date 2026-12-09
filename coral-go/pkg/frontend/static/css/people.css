@@ -74,3 +74,7 @@
     .people-th { display: none; }
     .people-who { grid-area: who; } .people-from { grid-area: from; } .people-set { grid-area: set; } .people-last { grid-area: last; } .people-acts { grid-area: acts; }
 }
+
+/* A list row's person (task #25367, mock part 3): the mark where the owner's round one stands, and who created the item in grey on the second line. */
+.ir-person { display: inline-flex; align-items: center; vertical-align: middle; margin-inline: 6px; }
+.row-made { color: var(--text-muted); }
