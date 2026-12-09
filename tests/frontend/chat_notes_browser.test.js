@@ -61,6 +61,7 @@ const MSGS = [
             assert.deepEqual(shape.qs, ['Does this change after an update?', 'Why 5 seconds?', 'Does a retry resend the whole file?'], `${tag}: the questions`);
             assert.match(shape.head, /3 notes attached/, `${tag}: the count`);
 
+            assert.equal(await ev(`document.getElementById('command-input').placeholder`), 'Add a message (optional)', `${tag}: the box says its words are optional while notes are attached`);
             // the chip row: one row that scrolls sideways on a phone
             if (phone) assert.equal(await ev(`(() => { const l = document.querySelector('#chat-notes .chat-notes-list'), cs = getComputedStyle(l); return cs.flexWrap === 'nowrap' && cs.overflowX === 'auto' && l.scrollWidth > l.clientWidth && l.clientWidth <= innerWidth; })()`), true, `${tag}: the notes scroll sideways inside the screen`);
 
@@ -101,8 +102,14 @@ const MSGS = [
             const expected = 'Please check these first.\n\nNotes about the chat:\n\n1. > The mount takes about 40 seconds after boot.\n\n   Does this change after an update?\n\n2. > sleep 5\n\n   Why not 1 second?\n\n3. > how do I fix it\n\n   Does a retry resend the whole file?';
             // the chips keep the order they were made in: 1 is the mount, 2 is sleep 5, 3 is the person's own message
             assert.equal(sent, expected, `${tag}: what the agent receives`);
+            // the sent message shows what the agent received, as the mock does (the pending message is drawn from what was sent; the transcript's copy is the same words)
+            await ev(`(() => { const m = window.__m.agents['nn-id']; m.msgs.push({ type: 'user', key: 'k9', content: ${JSON.stringify('')} + ${JSON.stringify(expected)}, coral_notice: false }); return true; })()`);
+            await waitFor(`!!document.querySelector('#live-history-messages [data-msg-key="k9"] .chat-note-raw pre')`, `${tag}: the sent message has its 'What the agent receives'`, 8000);
+            assert.equal(await ev(`document.querySelector('#live-history-messages [data-msg-key="k9"] .chat-note-raw pre').textContent`), expected, `${tag}: and it is the text the agent received`);
+            assert.equal(await ev(`document.querySelector('#live-history-messages [data-msg-key="k9"] .chat-note-raw summary').textContent`), 'What the agent receives', `${tag}: the disclosure's words`);
             assert.equal(await ev(`document.querySelectorAll('#chat-notes .chat-note-ref').length + document.querySelectorAll('#live-history-messages mark.chat-note-hl').length + document.querySelectorAll('#live-history-messages .chat-note-n').length`), 0, `${tag}: the highlights and the notes clear after Send`);
             assert.equal(await ev(`document.getElementById('chat-notes').hidden`), true, `${tag}: the notes row is gone`);
+            assert.notEqual(await ev(`document.getElementById('command-input').placeholder`), 'Add a message (optional)', `${tag}: the box's own words are back after Send`);
             assert.equal(await ev(`Object.keys(localStorage).filter(k => k.startsWith('coral-chat-notes:')).length`), 0, `${tag}: nothing is kept after Send`);
 
             // a refused send puts the words and the notes back, as it does the words alone

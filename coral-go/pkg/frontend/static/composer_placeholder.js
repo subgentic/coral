@@ -8,6 +8,7 @@ export function setCommandPlaceholder(input, text) {
     if (input.dataset.hubDisabled) { input.dataset.hubPlaceholder = text; return; }
     if (input.dataset.sleepDisabled) { input.dataset.awakePlaceholder = text; return; }
     if (input.dataset.hooksPlaceholder) { input.dataset.normalPlaceholder = text; return; } // Codex's hooks question holds the box's words (hooks_review.js, #6409)
+    if (input.dataset.notesOn) { input.dataset.notesNormal = text; return; } // notes are attached to the next message (chat_notes.js, #25298)
     if (input.placeholder !== text) input.placeholder = text;
 }
 
