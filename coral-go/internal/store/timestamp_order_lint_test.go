@@ -45,6 +45,7 @@ var nanoWriters = map[string]nanoWriter{
 	"store/call_metrics.go":                  {calls: 6, tables: []string{"call_metrics"}},      // created_at (hour-prefix ranges, a prune cutoff, the summary's and the series' window start, and the summary's end for a custom range)
 	"store/cloud_enrollment.go":              {calls: 1, tables: []string{"cloud_enrollment"}},  // parsed to time.Time, never compared as text
 	"board/record_actors.go":                 {calls: 1, tables: []string{"record_actors"}},     // at (read back with its row, listed by id; never ordered or compared as text)
+	"board/task_steps.go":                    {calls: 2, tables: []string{"task_steps"}},        // at (a step and an edit step; listed by id and parsed with time.Parse, never ordered or compared as text)
 	"server/routes/human_input_views.go":     {calls: 1, why: "a live human_input frame's time, sent to dashboards and parsed there; never stored or ordered as text (the stored row's own time is board/record_actors.go)"},
 	"tracking/milestones.go":                 {calls: 1, why: "a JSON file, parsed"},
 	"tracking/funnel.go":                     {calls: 1, why: "a JSON file, parsed: a held funnel step keeps its own time in the milestones file, read back with time.Parse, never ordered as text"},
@@ -68,11 +69,14 @@ var nanoColumns = map[string][]string{
 	"call_metrics":      {"created_at"},
 	"cloud_enrollment":  {"expires_at", "next_start_at"},
 	"record_actors":     {"at"},
+	"task_steps":        {"at"},
 }
 
 // nanoOrderAllowed: SQL that does order by one of these columns and why that is all right. Keyed by file and a distinctive piece of the SQL.
 var nanoOrderAllowed = map[string]string{
-	"store/call_metrics.go: ORDER BY created_at LIMIT": "the oldest rows are pruned first, in batches, below a cutoff: two rows in one second swapping places changes which of them goes in this batch, never what is pruned",
+	"store/call_metrics.go: ORDER BY created_at LIMIT":                "the oldest rows are pruned first, in batches, below a cutoff: two rows in one second swapping places changes which of them goes in this batch, never what is pruned",
+	"board/hub_people.go: FROM hub_people ORDER BY updated_at, rowid": "hub_people's own updated_at is RFC3339 (to the second, fixed width), not the nano record_actors.at this file also names; rowid breaks the tie",
+	"board/hub_people.go: MIN(first_at) AS first_at":                  "the People page's first and last seen and today's count: record_actors.at within one second can sort out of place by under a second, which changes no date or count shown",
 }
 
 // internalKey is the key a file is listed by in this file's tables: its path under internal/, with forward slashes, whatever the system's separator. The walk starts at ".." (this package's parent),
