@@ -890,6 +890,9 @@ func shareErrorTag(err error) string {
 	if err == nil {
 		return ""
 	}
+	if why := badRequestReason(err); why != "" { // Dropbox refused the request itself: its cleaned first line says how (#25339)
+		return "Dropbox: 400 " + why
+	}
 	switch s := err.Error(); {
 	case strings.HasPrefix(s, "Dropbox: "), strings.HasPrefix(s, "could not reach Dropbox"):
 		if len(s) > 120 {
