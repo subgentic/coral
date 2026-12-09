@@ -13,3 +13,10 @@
     .usage-offer-btns { width: 100%; }
     .usage-offer-btns .btn { flex: 1 1 0; }
 }
+
+/* Reserve the measured strip without moving the page top, including wrapped phone text. */
+body:has(> .usage-offer-banner) .layout { margin-bottom: var(--usage-offer-height, 45px); }
+body:has(> .usage-offer-banner) :is(.phone-fab, .phone-fab-menu) { margin-bottom: var(--usage-offer-height, 45px); }
+@media (max-width: 600px) {
+    body.phone-nav-on:not(.keyboard-open):not(.popout-mode):has(> .usage-offer-banner) .layout { margin-bottom: calc(var(--usage-offer-height, 45px) + var(--phone-bar-h) + env(safe-area-inset-bottom, 0px)); }
+}
