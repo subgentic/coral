@@ -6,7 +6,9 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/subgentic/coral/internal/board"
 	"log"
+	"log/slog"
 	"net/http"
+	"os"
 	"strings"
 
 	"github.com/subgentic/coral/internal/agent"
@@ -388,7 +390,7 @@ func (h *SessionsHandler) WakeSession(w http.ResponseWriter, r *http.Request) {
 			refuse(w)
 			return
 		}
-		writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": "Failed to relaunch session"})
+		h.personWakeFailed(ctx, w, sess, wakeDir, err)
 		return
 	}
 	// A person's wake (never an agent's) lets Coral auto-resume it again (#3613, Security's SHOULD 1).
@@ -587,4 +589,23 @@ func sleepReason(ls store.LiveSession) string {
 		return ""
 	}
 	return *ls.SleepReason
+}
+
+// personWakeFailed answers a person's Wake that did not start the agent (task #25300). Before, it said only "Failed to relaunch session" and the card still said "This agent is sleeping", so a new
+// user's Orchestrator looked as though it would never start. Now the failure is marked on the row (start_failure, which the card shows until a start succeeds) and the reply carries the same
+// sentence, with a next step: the folder is gone (restore it, or restart elsewhere), or Coral could not start the CLI (Restart). The log line "Failed to wake session" above it names the cause.
+func (h *SessionsHandler) personWakeFailed(ctx context.Context, w http.ResponseWriter, sess *store.LiveSession, wakeDir string, cause error) {
+	code := store.StartFailureWakeError
+	if info, serr := os.Stat(wakeDir); serr != nil || !info.IsDir() {
+		code = store.StartFailureFolderGone
+	}
+	slog.Warn("wake failed", "session_id", sess.SessionID, "agent_type", sess.AgentType, "reason", code, "error", cause)
+	if err := h.ss.SetStartFailure(ctx, sess.SessionID, code); err != nil {
+		slog.Warn("could not mark an agent whose wake failed", "session_id", sess.SessionID, "error", err)
+	}
+	who := strings.TrimSpace(ptr.Value(sess.DisplayName))
+	if who == "" {
+		who = "The agent"
+	}
+	writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "code": code, "error": who + " " + startFailureSentence(sess.AgentType, code)})
 }

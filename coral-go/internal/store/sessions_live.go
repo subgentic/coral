@@ -645,6 +645,7 @@ const (
 	StartFailureCLIPath        = "cli_path_unusable"      // the configured Settings > Providers entry can't be run (#115)
 	StartFailureFolderGone     = "folder_gone"            // an auto-asleep agent's folder is gone: it is not woken (#12111)
 	StartFailureWakeFailed     = "wake_failed"            // a delivery's wake of an auto-asleep agent did not start it (#12111)
+	StartFailureWakeError      = "wake_error"             // a person's Wake did not start the agent, its folder still there (task #25300)
 	StartFailureHermesGateway  = "hermes_gateway_refused" // Hermes's own gateway start was refused (another gateway held the host's lock) and its CLI exited (#12052)
 	StartFailureHermesSetup    = "hermes_setup_failed"    // Hermes's first-use setup (its dependencies) failed and its CLI exited (#12213)
 )
