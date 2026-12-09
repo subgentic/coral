@@ -339,6 +339,9 @@ func (s *Store) DecideArtifactReview(ctx context.Context, boardID, hex, state st
 		ON CONFLICT(board_id, hex) DO UPDATE SET state = excluded.state, at = excluded.at`, boardID, hex, state, now.UTC().Format(time.RFC3339)); err != nil {
 		return ch, nil, err
 	}
+	if err := noteActor(ctx, tx, boardID, ActorArtifactDecision, hex, state, "Operator"); err != nil { // who decided, in the same transaction
+		return ch, nil, err
+	}
 	s.noteActivity(ctx, tx, now, map[string]string{ReviewApproved: ActApprove, ReviewChangesRequested: ActChanges, ReviewDenied: ActDeny}[state], "file", hex, hex, boardID) // the decision and its row are one transaction
 	if err := tx.Commit(); err != nil {
 		return ch, nil, err
