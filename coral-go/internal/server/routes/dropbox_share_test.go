@@ -64,6 +64,10 @@ func (f *fakeDropbox) sharing(w http.ResponseWriter, r *http.Request) {
 		}
 		json.NewEncoder(w).Encode(map[string]any{"metadata": map[string]any{".tag": "file", "id": "id:" + to, "rev": "r1", "content_hash": hash}})
 	case "/2/sharing/add_file_member":
+		if body, ok := f.plain400[r.URL.Path]; ok {
+			http.Error(w, body, http.StatusBadRequest)
+			return
+		}
 		if f.onAddMember != nil {
 			f.onAddMember()
 		}
@@ -152,6 +156,10 @@ func (f *fakeDropbox) sharing(w http.ResponseWriter, r *http.Request) {
 		}
 		json.NewEncoder(w).Encode(map[string]any{"users": us, "invitees": []any{}})
 	case "/2/sharing/unshare_file":
+		if body, ok := f.plain400[r.URL.Path]; ok {
+			http.Error(w, body, http.StatusBadRequest)
+			return
+		}
 		delete(f.members, str("file"))
 		w.Write([]byte("null"))
 	}
@@ -626,6 +634,33 @@ func TestAFailedShareNamesDropboxsReasonAndIsUndoneEvenIfThePageWentAway(t *test
 	be.share(d, `{"name":"y.md","audience":"people","emails":["ana@example.com"],"confirm":true}`)
 	be.reqCtx, be.dbx.onAddMember = nil, nil
 	assert.Empty(t, be.sharedPaths(), "the copy is deleted though the request ended")
+	_, shares := be.shareCall(http.MethodGet, "/api/dropbox/shares", "", callerDashCookie)
+	assert.Empty(t, shares["shares"], "no share is left stopping")
+}
+
+// Task #25339: Dropbox answers a bad request (400) in plain text. The log names its first line (cleaned of addresses and long tokens, at most 200 characters), and an undo whose unshare is
+// refused that way still ends: the copy is deleted (that ends every membership) and no share is left stopping, instead of retrying a call that never passes.
+func TestAPlainTextBadRequestIsLoggedCleanedAndTheUndoStillEnds(t *testing.T) {
+	var logged strings.Builder
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
+	t.Cleanup(func() { slog.SetDefault(old) })
+
+	be, d := newDropboxShareEnv(t)
+	long := strings.Repeat("A", 300)
+	be.dbx.plain400 = map[string]string{
+		"/2/sharing/add_file_member": "Error in call to API function \"sharing/add_file_member\": request body: members[0]: ana@example.com " + long + "\nsecond line",
+		"/2/sharing/unshare_file":    "Error in call to API function \"sharing/unshare_file\": bad file",
+	}
+	code, out := be.share(d, `{"name":"x.md","audience":"people","emails":["ana@example.com"],"confirm":true}`)
+	assert.Equal(t, http.StatusBadGateway, code, "%v", out)
+	assert.NotContains(t, fmt.Sprint(out["error"]), "still_shared")
+	assert.Contains(t, logged.String(), "Error in call to API function")
+	assert.Contains(t, logged.String(), "[address]")
+	assert.NotContains(t, logged.String(), "ana@example.com")
+	assert.NotContains(t, logged.String(), "second line", "only the first line")
+	assert.NotContains(t, logged.String(), long)
+	assert.Empty(t, be.sharedPaths(), "the copy is deleted though the unshare was refused")
 	_, shares := be.shareCall(http.MethodGet, "/api/dropbox/shares", "", callerDashCookie)
 	assert.Empty(t, shares["shares"], "no share is left stopping")
 }

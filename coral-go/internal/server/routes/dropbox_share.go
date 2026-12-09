@@ -511,7 +511,7 @@ func (b *DropboxBackup) share(ctx context.Context, cl *dropbox.Client, access, a
 		if audience != store.DropboxSharePeople {
 			step = "create_link"
 		}
-		slog.Warn("[dropbox] sharing failed", "step", step, "error", why)
+		slog.Warn("[dropbox] sharing failed", "step", step, "error", why, "reason", badRequestReason(err))
 		stopErr := b.stopShare(undoCtx(ctx), cl, access, sh)
 		switch {
 		case stopErr != nil:
@@ -574,7 +574,7 @@ func (b *DropboxBackup) copyToShare(ctx context.Context, cl *dropbox.Client, acc
 func (b *DropboxBackup) stopShare(ctx context.Context, cl *dropbox.Client, access string, sh store.DropboxShare) error {
 	err := b.stopShareSteps(ctx, cl, access, sh)
 	if err != nil { // which step stopped, by Dropbox's tag only: a share left stopping says why (#25108)
-		slog.Warn("[dropbox] a share could not be undone yet", "share", sh.ID, "error", shareErrorTag(err))
+		slog.Warn("[dropbox] a share could not be undone yet", "share", sh.ID, "error", shareErrorTag(err), "reason", badRequestReason(err))
 	}
 	return err
 }
@@ -597,8 +597,12 @@ func (b *DropboxBackup) stopShareSteps(ctx context.Context, cl *dropbox.Client, 
 	}
 	// A sign-in without the sharing scopes cannot have shared it, and cannot read or revoke what an earlier one did: deleting the copy below
 	// ends every link and membership of it all the same, so it goes ahead.
-	if err := cl.UnshareFile(ctx, access, sh.FileID); err != nil && !errors.Is(err, dropbox.ErrMissingScope) {
+	// A 400 here will never pass by asking again (#25339): the delete below ends every membership of the copy all the same, so it goes on.
+	var bad *dropbox.BadRequest
+	if err := cl.UnshareFile(ctx, access, sh.FileID); err != nil && !errors.Is(err, dropbox.ErrMissingScope) && !errors.As(err, &bad) {
 		return err
+	} else if bad != nil {
+		slog.Warn("[dropbox] unshare was refused as a bad request; deleting the copy instead", "share", sh.ID, "reason", bad.Detail())
 	}
 	links, err := cl.SharedLinks(ctx, access, sh.Path)
 	if err != nil && !errors.Is(err, dropbox.ErrNotFound) && !errors.Is(err, dropbox.ErrMissingScope) {
@@ -896,6 +900,15 @@ func shareErrorTag(err error) string {
 		return "the request ended before Dropbox answered"
 	}
 	return "an unexpected error"
+}
+
+// badRequestReason is Dropbox's cleaned first line when it refused the request itself (a 400), else "".
+func badRequestReason(err error) string {
+	var bad *dropbox.BadRequest
+	if errors.As(err, &bad) {
+		return bad.Detail()
+	}
+	return ""
 }
 
 // undoCtx is the context an undo runs under: the person's request may end (the page is closed, a proxy gives up) in the middle of a share, and an undo that ended with it left the copy and the row stopping
