@@ -467,6 +467,19 @@ func RemoteCommand(command string) string {
 	return "coral-board heavy run -- '" + strings.ReplaceAll(command, "'", `'\''`) + "'"
 }
 
+// localRun is what a command that runs HERE on a granted slot is rewritten to (task #25358): a go test with no -timeout of its own gets Go's 10 minutes otherwise, and internal/server/routes needs 25 to 32. run is "" when
+// the CLI cannot rewrite the command (Codex and the others are told in the docs to give -timeout themselves) or nothing needed adding. One line on stderr says what was added.
+func localRun(command string, canRewrite bool) (run string) {
+	if !canRewrite {
+		return ""
+	}
+	out, added := WithGoTestTimeout(command)
+	if !added {
+		return ""
+	}
+	return "echo 'coral: your go test had no -timeout: added -timeout " + GoTestTimeout + " (the Makefile value; go test stops a package at 10 minutes otherwise). Give your own -timeout to change it.' >&2; " + out
+}
+
 func (h *Hook) before(ctx context.Context, session, name, toolUseID, command string, canRewrite bool) (refuse, run string) {
 	if h == nil || h.m == nil || h.o.Agent == nil {
 		return "", ""
@@ -490,6 +503,7 @@ func (h *Hook) before(ctx context.Context, session, name, toolUseID, command str
 	if claimsFirst(command, res) { // `coral-board resource claim X --wait && <work>`: the claim waits for the turn and is made in this very call, which is the supported shape; holding the command would stop the claim from running
 		return "", ""
 	}
+	canRewriteTimeout := canRewrite                            // the timeout is added to the agent's own line wherever it runs here: no other machine, so any line shape may be changed
 	canRewrite = canRewrite && OnlyMatched(command, res.Match) // a line with anything else in it is not run on the other machine in the agent's place: it is refused with the instruction, as for a CLI that cannot rewrite (#17587)
 	snap := h.snapshot()
 	h.mu.Lock()
@@ -528,7 +542,7 @@ func (h *Hook) before(ctx context.Context, session, name, toolUseID, command str
 			ah.window = time.Time{}
 			_, _ = h.m.Queue().Renew(res.Key, agent)
 		} // an explicit claim keeps its slot until the agent releases it: nothing to track
-		return "", ""
+		return "", localRun(command, canRewriteTimeout)
 	}
 	if mine == nil {
 		slog.Info("[resource-hook] auto claim", "resource", res.Key, "pattern", pattern, "matched", matchedWords, "agent", name) // the program words that matched, redacted and cut at 80: never the command (#14170)
@@ -556,7 +570,7 @@ func (h *Hook) before(ctx context.Context, session, name, toolUseID, command str
 			ah.calls[toolUseID] = true
 			ah.granted = h.o.Now()
 			h.event(HookEvent{Kind: "claimed", Resource: res.Key, Pattern: pattern, Agent: agent, Session: session})
-			return "", ""
+			return "", localRun(command, canRewriteTimeout)
 		}
 		ah.refused[toolUseID] = true
 		h.event(HookEvent{Kind: "refused", Resource: res.Key, Pattern: pattern, Agent: agent, Session: session})
