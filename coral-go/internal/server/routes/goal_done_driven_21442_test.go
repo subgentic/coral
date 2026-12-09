@@ -140,3 +140,22 @@ func TestTheDrivenSettingIsOffByDefault(t *testing.T) {
 	assert.Equal(t, "false", spec.Default)
 	assert.False(t, setreg.Bool(map[string]string{}, setreg.GoalDoneDrivenItems))
 }
+
+func TestTeamGoalDoneActionSuppressesDuplicateNeedsYouItem(t *testing.T) {
+	for _, action := range []string{board.GoalDoneNothing, board.GoalDoneClose, board.GoalDoneAsk} {
+		t.Run(action, func(t *testing.T) {
+			g := newGoalDoneRig(t)
+			g.settings[setreg.GoalDoneDrivenItems] = "true" // action wins even over the legacy override
+			goal := g.goal("Finished", "Dev")
+			g.finishTask(goal)
+			hs := board.DefaultHealthSettings()
+			hs.GoalDoneAction = action
+			require.NoError(t, g.bs.SetHealthSettings(context.Background(), "team", hs))
+			if action == board.GoalDoneNothing {
+				assert.Equal(t, []string{fmt.Sprintf("goal_done:team:%d", goal.ID)}, g.items())
+			} else {
+				assert.Empty(t, g.items())
+			}
+		})
+	}
+}

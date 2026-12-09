@@ -168,16 +168,22 @@ func goalDoneArrival(g board.Goal, quiet time.Duration) string {
 
 // goalDoneDrivenState is what #21442 reads once for a board: whether the setting brings back the items of driven goals, who could drive a goal (the active members and the Orchestrator), and the goals already shown once.
 type goalDoneDrivenState struct {
-	showAll bool
-	active  []board.Subscriber
-	orch    string
-	shown   []string // entries "team|goal|looks-done time": the goals that were an item
-	known   bool     // the lists were read; when not, nothing is held back by them (a failure never hides an item)
-	project string
+	suppress bool
+	showAll  bool
+	active   []board.Subscriber
+	orch     string
+	shown    []string // entries "team|goal|looks-done time": the goals that were an item
+	known    bool     // the lists were read; when not, nothing is held back by them (a failure never hides an item)
+	project  string
 }
 
 func (h *BoardHandler) goalDoneDriven(ctx context.Context, project string) goalDoneDrivenState {
 	s := goalDoneDrivenState{project: project}
+	action := h.bs.GetHealthSettings(ctx, project).GoalDoneAction
+	if action == board.GoalDoneClose || action == board.GoalDoneAsk {
+		s.suppress = true
+		return s
+	}
 	if h.inboxSettings == nil {
 		return s
 	}
@@ -231,6 +237,9 @@ func goalDoneEpisode(g board.Goal) string {
 // skips: not an item. With the setting on, never. Otherwise a goal with a driver is not, and a goal is one only for the all-done state it was first shown at: the entry keeps the time it looked done, a goal
 // reopened and done again has another and is not shown a second time.
 func (s goalDoneDrivenState) skips(g board.Goal) bool {
+	if s.suppress {
+		return true
+	}
 	if s.showAll || !s.known {
 		return false
 	}

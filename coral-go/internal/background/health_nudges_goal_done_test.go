@@ -54,12 +54,12 @@ func TestAGoalWhoseTasksAreAllDoneTellsItsDriverOnce(t *testing.T) {
 
 	orch := n.sentTo("Lead")
 	require.Len(t, orch, 1, "a goal with no driver is the Orchestrator's to hear")
-	assert.Contains(t, orch[0], fmt.Sprintf("Goal #%d", orphan.ID))
+	assert.Equal(t, fmt.Sprintf("Lead: [Coral] Goal #%d's tasks are all done. If more work is planned, add it with coral-board task add \"...\" --goal %d. Otherwise do nothing.", orphan.ID, orphan.ID), orch[0])
 	assert.Contains(t, orch[0], "[Coral]", "a typed notice opens with [Coral]")
-	assert.Contains(t, orch[0], "in 15 minutes", "the setting's number, 15 by default")
-	assert.Contains(t, orch[0], "otherwise do nothing", "it asks for no reply (#20128)")
+	assert.NotContains(t, orch[0], "minutes", "the notice gives no close-out deadline")
+	assert.Contains(t, orch[0], "Otherwise do nothing.", "it asks for no reply (#20128)")
 	assert.NotContains(t, orch[0], "within", "no deadline to answer")
-	assert.Contains(t, orch[0], "Operator", "it says where the goal goes")
+	assert.NotContains(t, orch[0], "Operator", "the notice must not prompt an escalation")
 	assert.NotContains(t, orch[0], "Owned by nobody", "no goal title is typed")
 
 	n.run(2 * time.Minute)
@@ -94,8 +94,8 @@ func TestAGoalWhoseTasksAreAllDoneTellsItsDriverOnce(t *testing.T) {
 	assert.Len(t, n.sentTo("Dev"), 1)
 }
 
-// The notice says the minutes of the Operator's setting (goal_done_quiet_minutes), as a number only; with the setting at 0 there is no quiet period and nothing to tell.
-func TestTheGoalDoneNudgeSaysTheSettingsMinutes(t *testing.T) {
+// The setting controls the delivery window without appearing in the notice; at 0 there is no quiet period and nothing to tell.
+func TestTheGoalDoneNudgeOmitsTheSettingsMinutes(t *testing.T) {
 	n := newNudgeHarness(t, "")
 	ctx := context.Background()
 	const devSID = "11111111-0000-4000-8000-000000000021"
@@ -114,8 +114,8 @@ func TestTheGoalDoneNudgeSaysTheSettingsMinutes(t *testing.T) {
 	n.run(time.Minute)
 	got := n.sentTo("Dev")
 	require.Len(t, got, 1)
-	assert.Contains(t, got[0], "in 40 minutes")
-	assert.NotContains(t, got[0], "15 minutes")
+	assert.Equal(t, "Dev: "+goalDoneNudgeText(g.ID, "nothing"), got[0])
+	assert.NotContains(t, got[0], "minutes")
 
 	// at 0 there is nothing to tell (the goal is the Operator's at once)
 	minutes = 0
@@ -128,4 +128,22 @@ func TestTheGoalDoneNudgeSaysTheSettingsMinutes(t *testing.T) {
 	n.now = time.Now().UTC().Add(5 * time.Minute)
 	n.run(0)
 	assert.Len(t, n.sentTo("Dev"), 1, "no quiet period, no notice")
+}
+
+func TestGoalDoneNudgeFollowsTeamAction(t *testing.T) {
+	for _, tc := range []struct{ action, want string }{
+		{board.GoalDoneNothing, "Otherwise do nothing."},
+		{board.GoalDoneClose, "coral-board goal close 42 --reason"},
+		{board.GoalDoneAsk, "coral-board post --ask \"@Operator Is goal #42 done?\""},
+	} {
+		t.Run(tc.action, func(t *testing.T) {
+			text := goalDoneNudgeText(42, tc.action)
+			assert.Contains(t, text, `If more work is planned, add it with coral-board task add "..." --goal 42.`)
+			assert.Contains(t, text, tc.want)
+			assert.NotContains(t, text, "minutes")
+			if tc.action == board.GoalDoneNothing {
+				assert.NotContains(t, text, "Operator")
+			}
+		})
+	}
 }

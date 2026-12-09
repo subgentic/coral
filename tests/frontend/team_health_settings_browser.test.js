@@ -54,6 +54,7 @@ const { coralReady } = require('./helpers/wait');
         assert.deepEqual(shown, { panel: true, bar: true });
         ok('a Health check group after Workflow, reached by the arrow keys; the page\'s one Save bar is there and holds the health check\'s change');
 
+        assert.deepEqual(await ev(`({ value: window.__h('goal_done_action').value, choices: [...window.__h('goal_done_action').options].map(o => o.value) })`), { value: 'nothing', choices: ['nothing', 'close', 'ask'] });
         // 2. defaults, labels and the server's limits as the inputs' limits
         const form = await ev(`(() => { const f = document.querySelector('${P}'); const v = n => window.__h(n); const nums = [...f.querySelectorAll('input[type=number]')].map(i => [i.name, i.value, i.min, i.max]);
             const unlabelled = [...f.querySelectorAll('input, select')].filter(e => !((e.labels && e.labels.length) || e.getAttribute('aria-label') || e.getAttribute('aria-labelledby'))).map(e => e.name);
@@ -74,6 +75,8 @@ const { coralReady } = require('./helpers/wait');
         ok('defaults from the server, limits 5 to 1440 minutes and 1 to 5 nudges on the inputs, every control labelled, members offered as recipients');
         await ev(`document.querySelector('${P} [data-key=busy_no_task_on]')?.scrollIntoView({ block: 'center' }); true`);
         await shot('health-rules-1280');
+        await ev(`document.querySelector('${P} [data-key=all_clear]').scrollIntoView({ block: 'start' }); true`);
+        await shot('goal-done-setting-1280');
         // The fields' accessible names and descriptions as the browser computes them (#5790: the number boxes and the reviewers box come from field_row.js): the label and the unit name a number, the limits describe it.
         await waitFor(`!!document.querySelector('${P} [name=claim_nudge_after_min]')?.getClientRects().length`, 'the rules showing', 5000);
         const axNodes = (await require('./helpers/ax_tree').axNodes(client.Accessibility)).filter(n => ['spinbutton', 'combobox', 'textbox'].includes(n.role && n.role.value)); // in page order: the flat getFullAXTree list is not (helpers/ax_tree.js, #9222)
@@ -91,7 +94,7 @@ const { coralReady } = require('./helpers/wait');
         ok('4 minutes is refused in words, focus goes to the field, and nothing is sent');
 
         // 4. save through the real PUT; the server's stored copy
-        await ev(`{ window.__fire('interval_min', '15'); window.__fire('heartbeat_min', '30'); window.__fire('recipient', 'Dev One'); window.__fire('claim_nudge_on', false); window.__fire('default_reviewers', 'Boss, Dev One, Boss'); window.__fire('busy_no_task_after_min', '25'); window.__fire('post_no_task_on', false); window.__fire('goal_size_on', false); } true`);
+        await ev(`{ window.__fire('goal_done_action', 'ask'); window.__fire('interval_min', '15'); window.__fire('heartbeat_min', '30'); window.__fire('recipient', 'Dev One'); window.__fire('claim_nudge_on', false); window.__fire('default_reviewers', 'Boss, Dev One, Boss'); window.__fire('busy_no_task_after_min', '25'); window.__fire('post_no_task_on', false); window.__fire('goal_size_on', false); } true`);
         assert.equal(await ev(`window.__h('goal_size_limit').disabled`), true, 'the goal-size limit is live only while its switch is on');
         await ev(`{ window.__fire('goal_size_on', true); window.__fire('goal_size_limit', '30'); } true`);
         assert.equal(await ev(`window.__h('goal_size_limit').disabled`), false);
@@ -109,6 +112,7 @@ const { coralReady } = require('./helpers/wait');
         await ev(`document.querySelector('#team-settings-workspace .sv-save').click(); true`);
         await waitFor(`document.querySelector('#team-settings-workspace .sv-status')?.textContent === 'Saved.'`, 'the save', 8000);
         const stored = (await api('/settings')).body.health;
+        assert.equal(stored.goal_done_action, 'ask', 'the team choice persists through the real settings API');
         assert.equal(stored.interval_min, 15); assert.equal(stored.heartbeat_min, 30, 'the heartbeat is saved with the rest (#11431)'); assert.equal(stored.recipient, 'Dev One'); assert.equal(stored.claim_nudge.on, false);
         assert.deepEqual(stored.default_reviewers, ['Boss', 'Dev One'], 'duplicates dropped');
         assert.deepEqual(stored.compact_context, { on: true, threshold_k: 300, orchestrator: true, trigger: 'both', method: 'compact' }, 'the compaction setting is kept by the server as sent');
@@ -123,6 +127,7 @@ const { coralReady } = require('./helpers/wait');
         await open(); await clickHealthTab();
         assert.equal(await ev(`window.__h('interval_min').value`), '15', 'a reopened tab shows what was saved');
         assert.equal(await ev(`window.__h('goal_size_limit').value`), '30', 'and the goal-size limit');
+        assert.equal(await ev(`window.__h('goal_done_action').value`), 'ask', 'the goal action survives reopening');
         await ev(`window.__puts = 0; [...document.querySelectorAll('${P} button')].find(b => b.textContent === 'Reset to defaults').click(); true`);
         const reset = await ev(`(() => ({ interval: window.__h('interval_min').value, rcpt: window.__h('recipient').value, claimOn: window.__h('claim_nudge_on').checked, save: document.querySelector('#team-settings-workspace .sv-save').disabled, text: document.querySelector('#team-settings-workspace .sv-status').textContent, puts: window.__puts, focus: document.activeElement.name }))()`);
         assert.deepEqual(reset, { interval: '10', rcpt: '', claimOn: true, save: false, text: 'The defaults are filled in. Save to apply them.', puts: 0, focus: 'on' });
@@ -178,6 +183,7 @@ const { coralReady } = require('./helpers/wait');
             assert.ok(m.panelScroll[0] <= m.panelScroll[1] + 1, `${label}: no sideways scroll in the panel ${JSON.stringify(m)}`);
             await ev(`document.querySelector('#team-settings-health [data-key=busy_no_task_on]')?.scrollIntoView({ block: 'center' }); true`);
             await shot(`health-rules-${w}${big ? '-200' : ''}`);
+            if (!big) { await ev(`document.querySelector('${P} [data-key=all_clear]').scrollIntoView({ block: 'start' }); true`); await shot('goal-done-setting-390'); }
             ok(`${label}: no control past the screen edge, no sideways scroll`);
         }
         console.log('\nPASS the Health check tab of Team settings');
