@@ -18,11 +18,6 @@ import (
 // puts prompt text on the line. A type that passes its prompt as a file (the fix on its way) measures short and passes.
 const windowsLineBudget = 30000 // 32,767 less the program path, the environment prefix and what a different install adds
 
-// stillOverBudget are the launch lines over the budget on main today, because their prompts are still typed into the line: the Orchestrator of pi, codex, agy and gemini
-// (the Windows team's fix, which passes a prompt file instead of its text, makes them short). Each is expected to pass the budget until that fix lands; the test then
-// fails with "remove it from stillOverBudget", so the list cannot outlive the fix, and any other type or role over the budget fails at once (#25313).
-var stillOverBudget = map[string]bool{"codex Orchestrator": true, "agy Orchestrator": true, "gemini Orchestrator": true, "pi Orchestrator": true}
-
 var getContentExpr = regexp.MustCompile(`"\$\(Get-Content -Raw -Encoding UTF8 -LiteralPath '([^']*)'\)"`)
 
 // expandedLineLen is the length in UTF-16 units (what Windows counts) of line with every prompt file's text where the line reads it.
@@ -75,10 +70,6 @@ func TestLaunchLineStaysUnderTheWindowsLimitForTheLongestPrompt(t *testing.T) {
 			n := expandedLineLen(t, line)
 			t.Logf("%-8s %-12s launch line with its prompts read back: %6d UTF-16 units (budget %d)", typ, role, n, windowsLineBudget)
 			key := typ + " " + role
-			if stillOverBudget[key] {
-				assert.Greater(t, n, windowsLineBudget, "%s is now under the budget: remove it from stillOverBudget (#25313)", key)
-				continue
-			}
 			assert.LessOrEqual(t, n, windowsLineBudget, "%s: the Windows command line would pass the budget; pass the prompt as a file, or trim it (#25313)", key)
 		}
 	}

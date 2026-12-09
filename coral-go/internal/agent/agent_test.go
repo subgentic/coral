@@ -383,9 +383,9 @@ func TestDefaultPromptGuidanceKeepsCorrectionsAndHandoffsActionable(t *testing.T
 		!strings.Contains(DefaultTaskWorkflowGuidance, "observation timeout does not prove") {
 		t.Error("task guidance missing outcome fidelity and evidence-based continuation rules")
 	}
+	// The capability map is in the system prompt only: the action prompt repeated it, and the repeat put a Windows launch line over the command-line limit (#25315).
 	for name, prompt := range map[string]string{
 		"orchestrator system": DefaultOrchestratorSystemPrompt,
-		"orchestrator action": DefaultOrchestratorActionPrompt,
 	} {
 		for _, capability := range []string{"task detail", "submit-review", "release-review", "--blocked-by", "sandbox approval"} {
 			if !strings.Contains(prompt, capability) {
