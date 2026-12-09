@@ -1,5 +1,46 @@
 # Release Notes
 
+## v2.1.34 — Live Markdown editing, Open Coral on your phone, workflow steps a team can follow and change
+
+Task numbers in brackets. Built on v2.1.33. A prerelease until the Operator approves it.
+
+### Changes
+
+#### What you will notice first
+
+- **Usage statistics are now off until you say yes; Coral asks once** (#25263). Settings Reset no longer turns usage statistics on (#25287).
+- **Live editing for Markdown** (#25130): the Markdown editor has a Live mode built on ProseMirror.
+- **Settings: Open Coral on your phone comes first** (#25097, #25245): Remote access, the setup code, self-hosted Hub keys and Manage other computers sit under one Advanced fold; the phone link and the Remote access switch are full 44 px targets.
+- **Goals page colours** (#25222, #25267): each status pill has its own colour, and a task row's icon is sky blue, apart from Active.
+- **New team: a Workers tab** on Launch options (#25214, #25266); launch-team saves the team's workers before its first agent starts.
+
+#### Teams, roles and workflow steps
+
+- Roles: the team page shows what each worker may use, Team settings has roles-only, and a saved template keeps the team's workers (#25150). Team knowledge keeps one document per role, not per numbered agent (#25229, #25268).
+- Workflow steps a playbook can require: a task's body and acceptance on create, a recorded worktree on submit for review (#25146); approvals `from` named members or roles, and `by` who may submit or complete (#25147); an Operator sign-off question and a goal-close trigger (#25148). An Orchestrator can add and remove its own steps, never a playbook's locked steps or the Operator's (#25149).
+- Docs for playbooks, roles and workflow steps, and the task prompts and CLI help (#25230, #25231).
+
+#### Releases and Deploys
+
+- Tasks show the release they shipped in, or "not found in a release", and keep approvals that a rewritten pick lost visible (#25193); the Merges view groups a tagged release once and marks its picks Released (#25225).
+
+#### Agents and the CLI
+
+- `coral-board task complete`: a near-miss output name still matches, and `--output` takes a branch (#25243).
+- `coral-board post --ask` warns when its file is already in review (#25244).
+- A repeated `--outputs`, `--reviewers` or `--notify` (and `coral-agent`'s `--blocked-by`) keeps every value (#25202).
+
+### Test and gate fixes in this release
+
+- Windows CI: stage-list tests use an absolute repo path, and four flaky browser suites are fixed or instrumented (#25203, PR #342).
+- The release-flow stress test claims its port atomically and keeps its own temp folder (#25199); its release-label cases are covered (#25193).
+- The startup golden lists the lazy `usage_offer.js` module (#25291); the Pair and Settings network-order suites follow the new Settings phone section (#25290).
+- `first_team_stuck_start` cleans up its board and answers Restart with a stand-in (#25258, #25264); new end-to-end tests for #25243 and #25244 (#25252); invisible characters in tests written as escapes (#25209).
+
+### Known issues
+
+- Share to Google is still experimental and off by default.
+
 ## v2.1.33 — Teams that start from an ask, roles, release batches that run themselves, a calmer first run
 
 Task numbers in brackets. Built on v2.1.32. A prerelease until the Operator approves it.
