@@ -1,3 +1,4 @@
+const { openMergeGroups } = require('./helpers/merges_groups');
 // Task #24839 (Queues slice 5): a Deploys queue with its own stage list: four stages in its own words and order, every row in the stage the server says, the pipeline and each release group counting per stage.
 // /api/merges is answered from the page in the shape the server sends (proved by Go's TestMergesCustomStageListPlacesRowsByTheirChecks); isolated runner server, no agent launched.
 // 1280 light and 390 dark, frames under CORAL_SCREENSHOT_DIR.
@@ -26,6 +27,7 @@ const MOCK = `(() => { const old = window.fetch.bind(window);
         for (const [width, theme] of [[1280, 'light'], [390, 'dark']]) {
             await Emulation.setDeviceMetricsOverride({ width, height: 760, deviceScaleFactor: 1, mobile: width === 390 }); await Emulation.setTouchEmulationEnabled({ enabled: width === 390 });
             await Page.navigate({ url: BASE + '/queue?view=merges' }); await Page.loadEventFired(); await coralReady(ev); await setTheme(ev, theme);
+            await openMergeGroups(ev, waitFor);
             await waitFor(`/Shipped change/.test(document.querySelector('#queue-tab-body')?.textContent || '')`, 'the Merges list', 15000);
             await shot(`${width}-${theme}-1-stage-list`);
             const tiles = await ev(`[...document.querySelectorAll('.queue-merges .queue-merge-tile')].filter(n => n.getClientRects().length).map(n => [...n.children].map(c => c.textContent.trim()).join('|'))`);

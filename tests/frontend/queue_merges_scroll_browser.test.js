@@ -1,3 +1,4 @@
+const { openMergeGroups } = require('./helpers/merges_groups');
 // Task #24656 (Operator 2026-12-06: 'The Queue merge screen is jumping up when scrolling', and its sidebar row read the queue's name 'coral-go main'): a long Merges list,
 // scrolled halfway with one change's details open, stays where it is through 2+ refreshes of the Queue tab (the resource queue's poll and clock), and its details stay open.
 // The sidebar row reads 'Merges' before the list is read, after, and after the refreshes (no merge queue is listed by GET /api/merges/queues here: the Deploys section's one row, task #24835);
@@ -29,6 +30,7 @@ const label = `[...document.querySelectorAll('[data-key^="deploy:"] .view-list-n
             await Emulation.setDeviceMetricsOverride({ width, height: 760, deviceScaleFactor: 1, mobile: width === 390 }); await Emulation.setTouchEmulationEnabled({ enabled: width === 390 });
             await Page.navigate({ url: BASE + '/queue?view=merges' }); await Page.loadEventFired(); await coralReady(ev); await setTheme(ev, theme);
             await ev(`window.__mergeDelay = 0; true`);
+            await openMergeGroups(ev, waitFor);
             await waitFor(`/Approved change number 149/.test(document.querySelector('#queue-tab-body')?.textContent || '')`, 'the long Merges list', 15000);
             // before load: a second read that is slow (the Refresh button), the row is Merges while it is out
             await ev(`window.__mergeDelay = 1500; [...document.querySelectorAll('.queue-merges button')].find(b => b.textContent === 'Refresh').click(); true`);

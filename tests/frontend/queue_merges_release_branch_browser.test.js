@@ -1,3 +1,4 @@
+const { openMergeGroups } = require('./helpers/merges_groups');
 // Task #24840 (Queues slice 5b): changes land on a release branch first: Approved, On release branch, On main, Tagged; a release group names its branch and who named it and counts its own rows per stage; a row says how it was found (same patch, named by its task) and what it waits on when that is not git.
 // /api/merges is answered from the page in the shape the server sends (proved by Go's TestMergesCustomStageListPlacesRowsByTheirChecks); isolated runner server, no agent launched.
 // 1280 light and 390 dark, frames under CORAL_SCREENSHOT_DIR.
@@ -30,6 +31,7 @@ const MOCK = `(() => { const old = window.fetch.bind(window);
         for (const [width, theme] of [[1280, 'light'], [390, 'dark']]) {
             await Emulation.setDeviceMetricsOverride({ width, height: width === 390 ? 2300 : 1000, deviceScaleFactor: 1, mobile: width === 390 }); await Emulation.setTouchEmulationEnabled({ enabled: width === 390 });
             await Page.navigate({ url: BASE + '/queue?view=merges' }); await Page.loadEventFired(); await coralReady(ev); await setTheme(ev, theme);
+            await openMergeGroups(ev, waitFor);
             await waitFor(`/Offline cart/.test(document.querySelector('#queue-tab-body')?.textContent || '')`, 'the Merges list', 15000);
             await shot(`${width}-${theme}-1-release-branch`);
             const heads = await ev(`[...document.querySelectorAll('.queue-merges .queue-merge-group')].filter(n => n.getClientRects().length).map(n => n.textContent.replace(/\\s+/g, ' ').trim())`);
