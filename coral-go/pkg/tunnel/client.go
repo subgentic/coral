@@ -648,7 +648,7 @@ func Run(ctx context.Context, rawURL, token string, o ClientOptions) error {
 		d := o.Backoff.nextDelay(attempt-1, first, floor)
 		if boost > 0 {
 			boost--
-			d = min(d, wakeCap)
+			d = wakeWait(d, floor)
 		}
 		t := time.NewTimer(d)
 		first, floor = false, 0
