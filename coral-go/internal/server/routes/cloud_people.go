@@ -77,9 +77,22 @@ func (h *CloudHandler) peopleLinks(r *http.Request) (map[string]store.CloudLink,
 	return out, nil
 }
 
-// People is GET /api/people: {me, people: [...]}, people in the order they first appeared (their colour follows it), me the key of who is asking ("local" at this computer).
+// hubPersonView is one person as a Hub viewer gets them (Security 05:56Z, condition 2): the name, where they come from and the opaque key the posts carry; never when they were seen,
+// who named them, the stamp, the link id, a hub_user label or an email.
+type hubPersonView struct {
+	Key  string `json:"key"`
+	Name string `json:"name"`
+	From string `json:"from"`
+	Kind string `json:"kind"`
+	N    int    `json:"n"`
+}
+
+// People is GET /api/people: {me, people: [...]}, people in the order they first appeared (their colour follows it), me the key of who is asking ("local" at this computer). This computer's
+// dashboard gets the whole row; a person who opened this Coral through a Hub (a request the connector stamped) gets names and where each comes from only, and their own key as me: they see
+// the names because the Operator shared this Coral with them, and they see the posts already. An agent's token, or a request through a Hub that is not stamped, is refused.
 func (h *CloudHandler) People(w http.ResponseWriter, r *http.Request) {
-	if h.refuseCloud(w, r, allowDashboard) {
+	_, viewer, stamped := h.stampedPerson(r)
+	if !stamped && h.refuseCloud(w, r, allowDashboard) {
 		return
 	}
 	if h.bs == nil {
@@ -131,7 +144,20 @@ func (h *CloudHandler) People(w http.ResponseWriter, r *http.Request) {
 		}
 		out = append(out, v)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"me": board.PersonLocal, "people": out})
+	if !stamped {
+		writeJSON(w, http.StatusOK, map[string]any{"me": board.PersonLocal, "people": out})
+		return
+	}
+	me, err := h.bs.PersonKey(ctx, viewer.LinkID, viewer.HubUser)
+	if err != nil {
+		errInternalServer(w, "could not read the names")
+		return
+	}
+	hub := make([]hubPersonView, 0, len(out))
+	for _, v := range out {
+		hub = append(hub, hubPersonView{Key: v.Key, Name: v.Name, From: v.From, Kind: v.Kind, N: v.N})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"me": me, "people": hub})
 }
 
 // SetPersonName is PUT /api/people/{key}/name {"name"}: the person at this computer names anyone, a Coral Hub person too (in place of the email); "" forgets the name.

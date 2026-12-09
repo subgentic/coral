@@ -182,7 +182,7 @@ const NAMES = [['lnk-25340a01', 'hub-user-0000a001', 'Maya Chen'], ['lnk-25340a0
         await waitFor(`/Dev Patel/.test(${hubRow}?.textContent || '') && /set here/.test(${hubRow}?.textContent || '')`, 'a name in place of the email, set here (mock part 6)', { timeout: 5000 });
         await ev(`(() => { const i = document.getElementById('people-own-name'); i.value = 'Operator'; i.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
         await waitFor(`/Coral's own/.test(document.querySelector('#settings-people .people-status')?.textContent || '')`, 'a reserved name refused, in words', { timeout: 5000 });
-        await ev(`(async () => { const sd = await import(${S} + 'settings_dialog.js'); sd.hideSettingsModal(); return true; })()`);
+        await ev(`window.hideSettingsModal(); true`);
         console.log('   \u2713');
 
         console.log('7. Settings on a phone (390, light): the rows stack, nothing runs off the screen');
@@ -192,7 +192,7 @@ const NAMES = [['lnk-25340a01', 'hub-user-0000a001', 'Maya Chen'], ['lnk-25340a0
         await ev(`document.getElementById('settings-people').scrollIntoView(); true`);
         assert.equal(await ev(`[...document.querySelectorAll('#settings-people .people-row *')].filter(e => e.getBoundingClientRect().right > innerWidth + 0.5).length`), 0);
         await shot('people-settings-390-light');
-        await ev(`(async () => { const sd = await import(${S} + 'settings_dialog.js'); sd.hideSettingsModal(); return true; })()`);
+        await ev(`window.hideSettingsModal(); true`);
         console.log('   \u2713');
 
         console.log('8. First connect through a self-hosted Hub: "What should this Coral call you?" (the Hub\'s answers stood in for)');

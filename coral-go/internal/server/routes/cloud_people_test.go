@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 
@@ -123,7 +124,7 @@ func TestHubPersonNamesOnlyThemselvesOnAStampedRequest(t *testing.T) {
 	require.Equal(t, "hub_shows_email", out["code"])
 }
 
-func TestPeopleListIsTheDashboardsAlone(t *testing.T) {
+func TestPeopleListWholeAtTheDashboardNamesOnlyThroughTheHub(t *testing.T) {
 	p := newPeopleRig(t)
 	ctx := context.Background()
 	require.NoError(t, p.bs.SetHubPersonName(ctx, selfLink, "hub-user-0000000a", "Dana Kim", board.NameSetBySelf))
@@ -131,9 +132,19 @@ func TestPeopleListIsTheDashboardsAlone(t *testing.T) {
 	_, err := p.bs.PostHubMessage(board.WithActionVia(ctx, board.ActionVia{LinkID: selfLink, HubUser: "hub-user-0000000b"}), "team", "hub-user-0000000b", "unnamed", nil, true)
 	require.NoError(t, err)
 
-	// Through the Hub, a plain local program (no browser fetch) and a Bearer client: refused.
-	code, _ := p.do(t, peopleStamped(httptest.NewRequest(http.MethodGet, "/api/people", nil), selfLink, "hub-user-0000000a"))
+	// Through the Hub with no stamp (the connector's secret alone, or a forged pair with no secret), a plain local program (no browser fetch) and a Bearer client: refused.
+	unstamped := httptest.NewRequest(http.MethodGet, "/api/people", nil)
+	unstamped.Header.Set(tunnel.ViaHeader, cloud.ViaSecret())
+	code, _ := p.do(t, unstamped)
 	require.Equal(t, http.StatusForbidden, code)
+	forged := httptest.NewRequest(http.MethodGet, "/api/people", nil)
+	forged = forged.WithContext(board.WithActionVia(forged.Context(), board.ActionVia{LinkID: selfLink, HubUser: "hub-user-0000000a"}))
+	forged.Header.Set(tunnel.ViaHeader, "not-the-secret")
+	code, _ = p.do(t, forged)
+	require.Equal(t, http.StatusForbidden, code)
+	gone := peopleStamped(httptest.NewRequest(http.MethodGet, "/api/people", nil), "lnk-00000009", "hub-user-0000000a")
+	code, _ = p.do(t, gone)
+	require.Equal(t, http.StatusForbidden, code, "a stamp of a removed link")
 	plain := httptest.NewRequest(http.MethodGet, "/api/people", nil)
 	plain.RemoteAddr = "127.0.0.1:50000"
 	code, _ = p.do(t, plain)
@@ -170,6 +181,29 @@ func TestPeopleListIsTheDashboardsAlone(t *testing.T) {
 	raw, _ := json.Marshal(out)
 	require.NotContains(t, string(raw), "hub-user-", "the stamp never leaves")
 	require.NotContains(t, string(raw), "lnk-")
+
+	// A person who opened this Coral through the Hub (Security 05:56Z): the names, where each comes from and the opaque keys; their own key as me; nothing else.
+	code, hub := p.do(t, peopleStamped(httptest.NewRequest(http.MethodGet, "/api/people", nil), selfLink, "hub-user-0000000a"))
+	require.Equal(t, http.StatusOK, code)
+	require.Equal(t, dana, hub["me"])
+	hubBy := map[string]map[string]any{}
+	for _, x := range hub["people"].([]any) {
+		m := x.(map[string]any)
+		keys := []string{}
+		for k := range m {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		require.Equal(t, []string{"from", "key", "kind", "n", "name"}, keys, "only the name, where from and the key")
+		hubBy[m["key"].(string)] = m
+	}
+	require.Len(t, hubBy, len(byKey))
+	require.Equal(t, "Dana Kim", hubBy[dana]["name"])
+	require.Equal(t, "", hubBy[managed]["name"], "never an email or a self-typed Coral Hub name")
+	raw, _ = json.Marshal(hub)
+	for _, never := range []string{"hub-user-", "lnk-", "first", "last", "today", "set", "@"} {
+		require.NotContains(t, string(raw), never)
+	}
 }
 
 func TestDashboardRenamesAnyoneByKey(t *testing.T) {

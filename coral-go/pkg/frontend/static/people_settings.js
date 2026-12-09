@@ -60,7 +60,7 @@ function listHtml(list) {
         + `<span role="cell" class="people-from">${escapeHtml(comesFrom(p))}</span>`
         + `<span role="cell" class="people-set">${escapeHtml(nameWords(p))}</span>`
         + `<span role="cell" class="people-last">${escapeHtml(p.you ? 'now' : ago(p.last))}</span>`
-        + `<span role="cell" class="people-acts"><button type="button" class="btn btn-quiet btn-icon people-rename" data-on-click="people-rename" aria-label="${escapeAttr(`Rename ${p.name}`)}" title="Rename">${PENCIL}</button></span></div>`).join('');
+        + `<span role="cell" class="people-acts"><button type="button" class="btn btn-quiet btn-icon people-rename" data-on-click="people-rename" aria-label="Rename ${escapeAttr(p.name)}" title="Rename">${PENCIL}</button></span></div>`).join('');
     return `<div class="people-head"><h5 class="sv-heading">People on this Coral</h5><span class="people-count">${list.length}</span></div>`
         + '<p class="people-sub">Everyone who has used this Coral, at the computer or through a Hub. The "Comes from" column is set by Coral. A name is what that person typed, or the email of their Coral Hub account; you can change it here if it is wrong or misleading.</p>'
         + '<div class="people-table" role="table" aria-label="People on this Coral"><div class="people-row people-th" role="row"><span role="columnheader">Name</span><span role="columnheader">Comes from</span><span role="columnheader">Name</span><span role="columnheader" class="people-last">Last active</span><span role="columnheader" aria-label="Rename"></span></div>'

@@ -94,6 +94,7 @@ for (const f of HTML) {
 const NOT_POPOUT_RELEVANT = new Map(Object.entries({
     // Security's named list (review of the final step)
     'agent-sleep': 'sidebar agent menu (a popout has no sidebar); sleep is reversible (Wake)',
+    'people-rename': "Settings > People on this Coral (task #25340; a popout has no Settings dialog): a shown name only, never who did what; an empty name goes back to Operator",
     'm-rename-persona': "New agent's persona step (a popout has no launch dialog); a saved persona is a name and a prompt, renamed in a prompt dialog (#10285)",
     'm-delete-persona': "New agent's persona step (a popout has no launch dialog); a saved persona is a name and a prompt, and Delete asks first (#10285)",
     'cmd-stop': 'Stop on a phone\'s chat (#6802): sends Escape to interrupt the agent, a send gated by SEND_ACTIONS in a popout; the interrupt loses nothing (the agent can be asked again)',

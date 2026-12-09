@@ -541,6 +541,9 @@ var routeTable = cat(
 	),
 	// Whether the Hub person has a name here yet (#25340): their own name only, from the stamp's pair; the dashboard asks for one until it is typed.
 	rules(http.MethodGet, TierView, "/api/people/me"),
+	// The people who post here, for a Hub viewer's bylines (#25340, Security 05:56Z): only a request the connector stamped, and only names, where each comes from and an opaque key (never the
+	// stamp, the link id, a hub_user label, when they were seen or an email); the handler refuses anything unstamped.
+	rules(http.MethodGet, TierView, "/api/people"),
 	rules(http.MethodPut, TierInteract,
 		// Only the changed-files comparison base (validated to three values); PUT /api/settings itself stays never.
 		"/api/settings/git-diff-mode",
@@ -548,7 +551,7 @@ var routeTable = cat(
 		"/api/sessions/live/{name}/icon",
 		"/api/sessions/live/{name}/name-color",
 		// A Hub person's own name (#25340, Security's read of 05:34Z): the handler writes the row of the stamp's pair only and refuses anything the connector did not stamp. The only people route the
-		// Hub carries for writing; GET /api/people and PUT /api/people/{key}/name are this computer's dashboard's alone (no row: never).
+		// Hub carries for writing; PUT /api/people/{key}/name is this computer's dashboard's alone (no row: never).
 		"/api/people/me/name",
 	),
 	rules(http.MethodPatch, TierInteract,
