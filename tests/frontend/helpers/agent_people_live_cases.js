@@ -6,7 +6,7 @@ const { readyMock } = require('./ready_mock_agent');
 
 // Production agent view with a real isolated ready-mock/socket; only its chat
 // transcript is a deterministic fixture. Actor reads and people reads are real.
-module.exports = async ({ ev, waitFor, api, boardFile, mayaKey, mayaLink, mayaUser, Emulation, shot, theme }) => {
+module.exports = async ({ ev, waitFor, api, boardFile, mayaKey, mayaLink, mayaUser, Emulation, Input, shot, theme }) => {
     const fixture = await readyMock(async (m, p, b) => { const r = await api(m, p, b); return { status: r.status, data: r.body }; });
     const launched = await fixture.launch('Lead Developer');
     const agent = { sid: launched.session_id, name: launched.session_name };
@@ -91,6 +91,23 @@ module.exports = async ({ ev, waitFor, api, boardFile, mayaKey, mayaLink, mayaUs
         await Emulation.setDeviceMetricsOverride({width:1280,height:844,deviceScaleFactor:1,mobile:false}); await theme('dark');
         await assertNoOverlap();
         await shot('agent-terminal-two-writers-1280-dark');
+        const hit = await ev(`(async()=>{
+            const {getTerminal}=await import(${root}+'xterm_renderer.js');const term=getTerminal();term.clearSelection();
+            const rule=document.querySelector('#xterm-container .terminal-person-rule:not([hidden])');
+            const screen=term.element.querySelector('.xterm-screen'), box=rule.getBoundingClientRect();
+            const cell=screen.clientWidth/term.cols, row=screen.clientHeight/term.rows;
+            window.__terminalClick=0;term.element.addEventListener('mousedown',()=>window.__terminalClick++,{once:true});
+            return {x:screen.getBoundingClientRect().left+cell/2,y:box.top+row/2,end:screen.getBoundingClientRect().left+cell*18};
+        })()`);
+        assert.equal(await ev(`!document.elementFromPoint(${hit.x},${hit.y})?.closest('.terminal-person-rule')`), true, 'the attribution rule is absent from the character-area pointer hit');
+        await Input.dispatchMouseEvent({type:'mouseMoved',x:hit.x,y:hit.y});
+        await Input.dispatchMouseEvent({type:'mousePressed',x:hit.x,y:hit.y,button:'left',clickCount:1});
+        await Input.dispatchMouseEvent({type:'mouseMoved',x:hit.end,y:hit.y,button:'left',buttons:1});
+        await Input.dispatchMouseEvent({type:'mouseReleased',x:hit.end,y:hit.y,button:'left',clickCount:1});
+        assert.equal(await ev(`window.__terminalClick`), 1, 'a marked-row click reaches the terminal');
+        assert.ok(await ev(`import(${root}+'xterm_renderer.js').then(m=>m.getTerminal().getSelection().length>0)`), 'dragging across a marked row selects terminal text');
+        await ev(`import(${root}+'xterm_renderer.js').then(m=>m.getTerminal().clearSelection());delete window.__terminalClick;true`);
+
         for (const [width,mobile,color] of [[1280,false,'light'],[390,true,'dark']]) {
             await Emulation.setDeviceMetricsOverride({width,height:844,deviceScaleFactor:1,mobile}); await theme(color);
             await shot(`agent-terminal-two-writers-${width}-${color}`);

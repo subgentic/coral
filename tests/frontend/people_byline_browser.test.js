@@ -143,7 +143,7 @@ const NAMES = [['lnk-25340a01', 'hub-user-0000a001', 'Maya Chen'], ['lnk-25340a0
         console.log('   \u2713');
 
         console.log('3d. Production agent view: writer threshold, responsive bylines, HTTP terminal event');
-        await require('./helpers/agent_people_live_cases')({ ev, waitFor, api, boardFile: BOARD, mayaKey, mayaLink: LINKS[0][0], mayaUser: 'hub-user-0000a001', Emulation, shot, theme });
+        await require('./helpers/agent_people_live_cases')({ ev, waitFor, api, boardFile: BOARD, mayaKey, mayaLink: LINKS[0][0], mayaUser: 'hub-user-0000a001', Emulation, Input, shot, theme });
         console.log('   \u2713');
 
         console.log('4. A phone (390, light): the same bylines, the grey part may wrap, nothing runs out of the row');

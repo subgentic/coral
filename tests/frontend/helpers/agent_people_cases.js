@@ -27,6 +27,16 @@ module.exports = async ({ ev, waitFor, boardFile, mayaKey, mayaLink, mayaUser })
             const term = new Terminal({cols:60,rows:8,allowProposedApi:true,scrollback:20});
             term.open(host.querySelector('.test-terminal')); window.__peopleTerm = term;
             await new Promise(resolve => term.write('agent output\\r\\n',resolve));
+            window.__peopleHooks = {render:0,scroll:0,resize:0};
+            for (const [method,key] of [['onRender','render'],['onScroll','scroll'],['onResize','resize']]) {
+                const subscribe = term[method];
+                Object.defineProperty(term,method,{configurable:true,value:callback=>{
+                    window.__peopleHooks[key]++;
+                    if(key==='render')window.__peopleRender=callback;
+                    const subscription=subscribe(callback);
+                    return {dispose(){window.__peopleHooks[key]--;subscription.dispose();}};
+                }});
+            }
             const marker = term.registerMarker(0); window.__peopleMarker = marker;
             await (await import(root + 'terminal_people.js')).decorateInput(term,marker,{id:1,person:'local',kind:'typed',at:'2026-12-09T07:00:00Z'},'local','${session}');
             return true;
@@ -48,10 +58,32 @@ module.exports = async ({ ev, waitFor, boardFile, mayaKey, mayaLink, mayaUser })
         assert.equal(await ev(`document.querySelector('#agent-people-fixture .terminal-person-label').hidden`), true, 'a full input row never receives an overlapping label');
         await ev(`(async()=>{const term=window.__peopleTerm;await new Promise(resolve=>term.write('\\r\\x1b[2Kshort',resolve));await ${framesJs(2)};})()`);
         assert.equal(await ev(`document.querySelector('#agent-people-fixture .terminal-person-label').hidden`), false, 'the label returns when the row has free space');
-        await ev(`window.__peopleMarker.dispose(); true`);
+        await ev(`(async()=>{
+            const term=window.__peopleTerm, root=window.__coralStatic||'/static/';
+            const {decorateInput}=await import(root+'terminal_people.js');
+            const extra=Array.from({length:30},()=>term.registerMarker(0));
+            await Promise.all(extra.map((m,i)=>decorateInput(term,m,{id:100+i,person:'local',kind:'typed',at:'2026-12-09T07:00:00Z'},'local','${session}')));
+            await ${framesJs(2)};
+            window.__peopleExtra=extra;
+        })()`);
+        assert.deepEqual(await ev(`window.__peopleHooks`), {render:1,scroll:1,resize:1}, '31 markers share one terminal subscription per event');
+        assert.equal(await ev(`(async()=>{
+            const element=document.querySelector('#agent-people-fixture .terminal-person-rule'), parent=element.parentElement;
+            let detachedReads=0;
+            for(const node of [element,element.firstElementChild]) {
+                const bounds=node.getBoundingClientRect.bind(node);
+                node.getBoundingClientRect=()=>{if(!node.isConnected)detachedReads++;return bounds();};
+            }
+            element.remove();window.__peopleRender();await ${framesJs(2)};
+            parent.append(element);document.dispatchEvent(new Event('coral:people'));await ${framesJs(2)};
+            return detachedReads;
+        })()`), 0, 'detached decorations are not measured and can rejoin');
+        await ev(`window.__peopleExtra.forEach(m=>m.dispose());delete window.__peopleExtra;window.__peopleMarker.dispose(); true`);
+        assert.deepEqual(await ev(`window.__peopleHooks`), {render:0,scroll:0,resize:0}, 'last marker disposes the shared hooks');
+
         await waitFor(`!document.querySelector('#agent-people-fixture .terminal-person-rule')`, 'disposed marker removes its label');
     } finally {
         sqliteExec(boardFile, `DELETE FROM record_actors WHERE kind='terminal_input' AND ref='${session}';`);
-        await ev(`(async()=>{window.__peopleTerm?.dispose(); document.getElementById('agent-people-fixture')?.remove(); const {state}=await import((window.__coralStatic||'/static/')+'state.js'); if ('__peopleOldSession' in window) state.currentSession=window.__peopleOldSession; delete window.__peopleOldSession; delete window.__peopleTerm; delete window.__peopleMarker;})()`);
+        await ev(`(async()=>{window.__peopleTerm?.dispose(); document.getElementById('agent-people-fixture')?.remove(); const {state}=await import((window.__coralStatic||'/static/')+'state.js'); if ('__peopleOldSession' in window) state.currentSession=window.__peopleOldSession; delete window.__peopleOldSession; delete window.__peopleTerm; delete window.__peopleMarker;delete window.__peopleHooks;delete window.__peopleRender;delete window.__peopleExtra;})()`);
     }
 };
