@@ -103,7 +103,7 @@ var (
 // reservedStageKeys are what a row can be besides a stage.
 var reservedStageKeys = []string{"unknown", "sent_back"}
 
-// DefaultMergeStages is the list a queue with none stored reads as: today's three stages, in the words the queue already has.
+// DefaultMergeStages uses the queue's words; a configured release-branch rule adds a stage before Landed.
 func DefaultMergeStages(q MergeQueue) []MergeStage {
 	w := func(k, d string) string {
 		if v := strings.TrimSpace(q.Definition.Stages[k]); v != "" {
@@ -111,11 +111,15 @@ func DefaultMergeStages(q MergeQueue) []MergeStage {
 		}
 		return d
 	}
-	return []MergeStage{
+	out := []MergeStage{
 		{Key: "waiting", Word: w("waiting", "Waiting")},
 		{Key: "landed", Word: w("landed", "Landed"), Reached: &MergeStageReached{OnBranch: q.Branch}},
 		{Key: "released", Word: w("released", "Released"), Reached: &MergeStageReached{InTag: "v*"}, Group: true},
 	}
+	if q.Definition.ReleaseBranch != "" {
+		out = append(out[:1], append([]MergeStage{{Key: "on_release", Word: "On release branch", Reached: &MergeStageReached{OnRelease: true}}}, out[1:]...)...)
+	}
+	return out
 }
 
 // EffectiveStages is the stage list a queue reads with: its own, or the default template. A stage with no word is shown by its key.

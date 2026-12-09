@@ -113,3 +113,6 @@
 .queue-tab-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin: 0 0 12px; }
 .queue-tab-head > h2 { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .queue-tab-head > .docs-link-btn { flex: none; margin: -4px 0 -4px; }
+/* Finished tagged releases stay available without filling the current queue (#25341). */
+.queue-merges-shipped { margin-top: 16px; }
+.queue-merges-shipped > summary { display: list-item; cursor: pointer; padding: 12px; }

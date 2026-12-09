@@ -51,6 +51,7 @@ type mergesGroup struct {
 	State       string             `json:"state"` // planned, next, released, none or unknown
 	Version     string             `json:"version"`
 	Count       int                `json:"count"`
+	Shipped     bool               `json:"shipped,omitempty"`
 	StageCounts []mergesStageCount `json:"stage_counts,omitempty"` // how many of the group's rows stand in each stage of the queue's list ("3 Approved · 20 On release branch · 2 On main")
 }
 
@@ -127,6 +128,7 @@ type mergesRow struct {
 	StageMatch   *mergesMatch         `json:"stage_match,omitempty"` // how the change was found on the branch of the stage reached
 	Hold         *board.MergeHold     `json:"hold,omitempty"`        // a mover's hold on this item, with the reason
 	Waiting      *mergesWaiting       `json:"waiting_on,omitempty"`  // what the row waits on, in words
+	Shipped      bool                 `json:"shipped,omitempty"`     // its tagged release has only released or unknown rows
 	taskCommits  []string             // the commits the landing agent recorded for the task
 }
 
@@ -294,8 +296,29 @@ func (h *MergesHandler) Merges(w http.ResponseWriter, r *http.Request) {
 		}
 		if e, ok := byTask[m.TaskID]; ok {
 			applyEntry(&row, e, byNumber, m.ApprovedAt)
+			if row.Batch != nil && row.Batch.Release != "" && row.Batch.Branch == "" && q.Definition.ReleaseBranch != "" {
+				row.Batch.Branch = strings.ReplaceAll(q.Definition.ReleaseBranch, "{version}", row.Batch.Release)
+				row.Batch.BranchBy = "queue rule"
+			}
 		}
 		h.classify(ctx, &row, repo, root, ref, next)
+		// A missing approved SHA can be a re-pick: an explicit task reference on main supplies its replacement.
+		if row.Landed.Error == landedcommits.ErrNoCommit.Error() {
+			if sha, err := h.git.TaskCommit(ctx, root, ref, row.Board, row.TaskID); err == nil && sha != "" {
+				row.Landed = mergesLanded{State: landedcommits.Yes, AsSHA: sha}
+				row.StageMatch = &mergesMatch{Branch: repo.Branch, How: "task_reference", SHA: sha}
+				row.Checking = false
+				if tag, err := h.git.ReleaseOf(ctx, root, sha); err == nil && tag != "" {
+					row.Release = mergesRelease{State: "released", Version: tag}
+				} else if err == nil {
+					row.Release = mergesRelease{State: "next", Version: next}
+				} else {
+					row.Release = mergesRelease{State: "unknown"}
+					row.Landed.Error = err.Error()
+					row.Checking = errors.Is(err, landedcommits.ErrChecking)
+				}
+			}
+		}
 		h.settleRelease(ctx, &row, shipped[lostKey{m.Board, m.TaskID}], tags, root)
 		if rel := notFound[lostKey{m.Board, m.TaskID}]; rel != "" && row.Release.State != "released" {
 			row.NotFoundIn, row.ReleaseNote = rel, "not found in a release"
@@ -341,6 +364,7 @@ func (h *MergesHandler) Merges(w http.ResponseWriter, r *http.Request) {
 	for i := range rows {
 		placeWaiting(&rows[i], stages, holds, okByKey, bases, repo.Branch)
 	}
+	markShipped(rows, tags)
 	setPlaces(rows, byTask)
 	queued := make([]mergesRow, 0, len(rows))
 	for _, r := range rows {
@@ -591,7 +615,13 @@ func (h *MergesHandler) placeStage(ctx context.Context, row *mergesRow, stages [
 			}
 			state, m, werr := h.matchOnBranch(ctx, row, q, root, branch, known)
 			reached, why = state, werr
+			if state == landedcommits.Unknown && why == landedcommits.ErrNoCommit.Error() && row.StageMatch != nil {
+				continue
+			}
 			if state == landedcommits.Yes {
+				if st.Reached.OnRelease && row.Release.State == "unknown" {
+					row.Release = mergesRelease{State: "planned", Version: row.Batch.Release}
+				}
 				row.StageMatch = m
 			}
 		case st.Reached.InTag == "v*":
@@ -651,11 +681,20 @@ func (h *MergesHandler) matchOnRef(ctx context.Context, row *mergesRow, q *board
 		}
 	}
 	if first.State == landedcommits.Yes {
+		if row.StageMatch != nil && row.StageMatch.How == "task_reference" && row.StageMatch.SHA == first.AsSHA {
+			return landedcommits.Yes, &mergesMatch{Branch: branch, How: "task_reference", SHA: first.AsSHA}, ""
+		}
 		how := "ancestor"
 		if first.AsSHA != "" && first.AsSHA != row.ApprovedHead {
 			how = "same_patch"
 		}
 		return landedcommits.Yes, &mergesMatch{Branch: branch, How: how, SHA: first.AsSHA}, ""
+	}
+	if first.Error == landedcommits.ErrNoCommit.Error() {
+		if sha, err := h.git.TaskCommit(ctx, root, ref, row.Board, row.TaskID); err == nil && sha != "" {
+			row.Checking = false
+			return landedcommits.Yes, &mergesMatch{Branch: branch, How: "task_reference", SHA: sha}, ""
+		}
 	}
 	for _, c := range row.taskCommits {
 		if st, _, _ := h.git.LandedAs(ctx, root, ref, c); st == landedcommits.Yes {
@@ -737,6 +776,7 @@ func mergesGroups(rows []mergesRow, stages []board.MergeStage) []mergesGroup {
 			keys = append(keys, k)
 		}
 		g.Count++
+		g.Shipped = r.Shipped
 	}
 	rank := map[string]int{"planned": 0, "next": 1, "released": 2, "none": 3, "unknown": 4}
 	out := make([]mergesGroup, 0, len(keys))
@@ -813,4 +853,32 @@ func confirmBatches(rows []mergesRow, batches []board.MergeBatch) []board.MergeB
 		}
 	}
 	return batches
+}
+
+// markShipped folds only a tag that exists and whose rows have all finished or cannot be placed.
+func markShipped(rows []mergesRow, tags map[string]bool) {
+	done := map[string]bool{}
+	for _, r := range rows {
+		v := r.Release.Version
+		if v == "" && r.Batch != nil {
+			v = r.Batch.Release
+		}
+		if _, ok := done[v]; !ok {
+			done[v] = tags[v]
+		}
+		if r.Release.State != "released" && r.Stage != "unknown" {
+			done[v] = false
+		}
+	}
+	for i := range rows {
+		r := &rows[i]
+		v := r.Release.Version
+		if v == "" && r.Batch != nil {
+			v = r.Batch.Release
+		}
+		r.Shipped = done[v]
+		if r.Shipped && r.Release.Version == "" {
+			r.Release.Version = v
+		}
+	}
 }
