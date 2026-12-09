@@ -36,6 +36,7 @@ const { coralReady } = require('./helpers/wait');
             await waitFor(`!!document.querySelector('#team-start-host [name="cross_team_messaging"]')`, at + 'New team step 3 draws the switches', 8000);
             await ev(`(() => { const host = document.getElementById('team-start-host'), t = [...host.querySelectorAll('[role=tab]')].find(x => /Messaging/.test(x.textContent)); if (t) { t.click(); return true; } const s = host.querySelector('select'); if (s) { const o = [...s.options].find(x => /Messaging/.test(x.textContent)); if (o) { s.value = o.value; s.dispatchEvent(new Event('change', { bubbles: true })); } } return true; })()`);
             await ev(`new Promise(r => setTimeout(r, 300))`); // sleep-ok: the pane opens
+            check(await ev(`!document.querySelector('#team-start-host [name=goal_done_action]')`), at + 'goal completion choices belong in Team settings, not New team');
             const fresh = await read('#team-start-host');
             await shot(`messaging-new-team-${w}`);
             for (const [name, r] of [['Team settings', saved], ['New team step 3', fresh]]) {
