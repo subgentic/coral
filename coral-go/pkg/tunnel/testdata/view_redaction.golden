@@ -72,6 +72,7 @@ GET /api/health exempt: fixed fields (status, version): no free text
 GET /api/launch-disclosure exempt: the server's own fixed notice text, its id and a seen flag: no free text from a person or an agent
 GET /api/needs-you redact
 GET /api/operator-asks redact
+GET /api/people/me redact
 GET /api/pinned-folders redact
 GET /api/proposals redact
 GET /api/queues redact

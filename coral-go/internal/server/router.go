@@ -117,6 +117,9 @@ func (s *Server) useMiddleware(r *chi.Mux) {
 		} else if n > 0 {
 			slog.Info("[cloud] the access given through a link that ended was ended with it", "link", linkID, "grants", n)
 		}
+		if err := s.boardStore.ForgetHubPeopleOfLink(context.WithoutCancel(ctx), linkID); err != nil { // the names given through it (#25340); the names themselves are never logged
+			slog.Warn("[cloud] could not forget the names given through a link that ended", "link", linkID, "error", err)
+		}
 	}
 	linkCap := func(ctx context.Context, id string) (tunnel.Mode, bool) {
 		ls, err := store.NewCloudStore(s.db, nil).ListLinks(ctx)
@@ -696,6 +699,11 @@ func (s *Server) registerCloud(r *chi.Mux) {
 	r.Get("/api/cloud/owner-label", s.cloudHandler.OwnerLabel)         // #6108: is the owner recorded, and who would be
 	r.Post("/api/cloud/owner-label/arm", s.cloudHandler.ArmOwnerLabel) // #6108: Confirm owner: arms the adoption for a minute, from this computer's dashboard only
 	r.Get("/api/system/hub-operator", s.cloudHandler.HubOperator)
+	// Who sent what (#25340): the names behind the person keys, for this computer's dashboard only; and a Hub person's own name, on a stamped request only.
+	r.Get("/api/people", s.cloudHandler.People)
+	r.With(routes.RefuseSignInLink).Put("/api/people/{key}/name", s.cloudHandler.SetPersonName)
+	r.Get("/api/people/me", s.cloudHandler.MyPerson)
+	r.With(routes.RefuseSignInLink).Put("/api/people/me/name", s.cloudHandler.SetMyPersonName)
 	s.cloudHandler.HubModeRunning, s.cloudHandler.HubModeForced = s.cfg.HubMode, s.cfg.HubModeForced
 	r.Get("/api/system/hub-mode", s.cloudHandler.HubMode)
 	r.Put("/api/system/hub-mode", s.cloudHandler.HubMode)

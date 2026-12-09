@@ -444,6 +444,8 @@ var activityNotAnInboxAction = map[string]string{
 	"PUT /api/system/terminal-backend":                                     "this computer's settings and controls, not an Inbox action",
 	"PUT /api/system/update/settings":                                      "this computer's settings and controls, not an Inbox action",
 	"PUT /api/team-members/{memberID}/search-access":                       "the Teams pages",
+	"PUT /api/people/me/name":                                              "a person's own display name (#25340): never in an Activity or audit row (Security's read)",
+	"PUT /api/people/{key}/name":                                           "a person's display name, set in Settings (#25340): never in an Activity or audit row (Security's read)",
 	"PUT /api/teams/detail/{name}/home-folder":                             "the Teams pages",
 	"POST /api/teams/detail/{name}/commit":                                 "a local commit of the files a team left in its folder (#17203): its own Activity row comes with the Activity words, after #16972's",
 	"PUT /api/teams/detail/{name}/knowledge/{agentName}":                   "the Teams pages",

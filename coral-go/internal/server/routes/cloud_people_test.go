@@ -1,0 +1,190 @@
+package routes
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/stretchr/testify/require"
+
+	"github.com/subgentic/coral/internal/board"
+	"github.com/subgentic/coral/internal/cloud"
+	"github.com/subgentic/coral/internal/store"
+	"github.com/subgentic/coral/internal/store/storetest"
+	"github.com/subgentic/coral/pkg/tunnel"
+)
+
+// Task #25340: the people routes. A Hub person names only themselves and only on a request the connector stamped; the names come back only to this computer's dashboard; a Coral Hub person is
+// shown by email (not received yet), never a typed name.
+
+type peopleRig struct {
+	h  *CloudHandler
+	bs *board.Store
+	r  chi.Router
+}
+
+const (
+	selfLink    = "lnk-0000000a"
+	managedLink = "lnk-0000000b"
+)
+
+func newPeopleRig(t *testing.T) *peopleRig {
+	t.Helper()
+	db, err := storetest.Open(t, filepath.Join(t.TempDir(), "c.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { db.Close() })
+	for _, l := range [][3]string{{selfLink, "https://hub.example.test", "Acme Hub"}, {managedLink, managedHubOrigin, "Coral Hub"}} {
+		_, err := db.Exec(`INSERT INTO cloud_link (link_id, hub_origin, server_id, label, token, state, max_mode, created_at, source) VALUES (?, ?, 'srv', ?, '', ?, 'interact', '2026-12-09T00:00:00Z', 'added')`,
+			l[0], l[1], l[2], store.LinkStateActive)
+		require.NoError(t, err)
+	}
+	bs, err := board.NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	require.NoError(t, err)
+	t.Cleanup(func() { bs.Close() })
+	h := NewCloudHandler(store.NewSessionStore(db), t.TempDir())
+	h.sameUser = func(*http.Request) (bool, bool) { return true, true }
+	h.links = store.NewCloudStore(db, nil) // not SetLinkStore: it also sets a package-wide lookup other tests read
+	h.SetBoardStore(bs)
+	r := chi.NewRouter()
+	r.Get("/api/people", h.People)
+	r.Put("/api/people/{key}/name", h.SetPersonName)
+	r.Get("/api/people/me", h.MyPerson)
+	r.Put("/api/people/me/name", h.SetMyPersonName)
+	return &peopleRig{h: h, bs: bs, r: r}
+}
+
+// peopleStamped is a request the connector stamped for (link, hub user).
+func peopleStamped(r *http.Request, link, user string) *http.Request {
+	r.Header.Set(tunnel.ViaHeader, cloud.ViaSecret())
+	return r.WithContext(board.WithActionVia(r.Context(), board.ActionVia{LinkID: link, HubUser: user}))
+}
+
+func (p *peopleRig) do(t *testing.T, r *http.Request) (int, map[string]any) {
+	t.Helper()
+	if r.Body != nil && r.Body != http.NoBody {
+		r.Header.Set("Content-Type", "application/json")
+	}
+	w := httptest.NewRecorder()
+	p.r.ServeHTTP(w, r)
+	var out map[string]any
+	_ = json.Unmarshal(w.Body.Bytes(), &out)
+	return w.Code, out
+}
+
+func TestHubPersonNamesOnlyThemselvesOnAStampedRequest(t *testing.T) {
+	p := newPeopleRig(t)
+	put := func(name string) *http.Request {
+		return httptest.NewRequest(http.MethodPut, "/api/people/me/name", strings.NewReader(`{"name":`+peopleJSON(name)+`}`))
+	}
+
+	// Not stamped: a local request, a forged stamp header, a stamp header with no pair in the context.
+	code, _ := p.do(t, dashboardRequest(put("Dana")))
+	require.Equal(t, http.StatusForbidden, code)
+	forged := put("Dana")
+	forged.Header.Set(tunnel.ViaHeader, "not-the-secret")
+	forged = forged.WithContext(board.WithActionVia(forged.Context(), board.ActionVia{LinkID: selfLink, HubUser: "hub-user-0000000a"}))
+	code, _ = p.do(t, forged)
+	require.Equal(t, http.StatusForbidden, code)
+	half := put("Dana")
+	half.Header.Set(tunnel.ViaHeader, cloud.ViaSecret())
+	code, _ = p.do(t, half)
+	require.Equal(t, http.StatusForbidden, code)
+	code, _ = p.do(t, peopleStamped(put("Dana"), "lnk-0000dead", "hub-user-0000000a")) // a link that is not here
+	require.Equal(t, http.StatusForbidden, code)
+
+	// Stamped: the row is the stamp's pair.
+	code, out := p.do(t, peopleStamped(httptest.NewRequest(http.MethodGet, "/api/people/me", nil), selfLink, "hub-user-0000000a"))
+	require.Equal(t, http.StatusOK, code)
+	require.Equal(t, "", out["name"], "no name yet: the dashboard asks for one")
+	require.Equal(t, "Acme Hub", out["from"])
+	code, out = p.do(t, peopleStamped(put("  Dana   Kim "), selfLink, "hub-user-0000000a"))
+	require.Equal(t, http.StatusOK, code)
+	require.Equal(t, "Dana Kim", out["name"])
+	n, _ := p.bs.HubPersonName(context.Background(), selfLink, "hub-user-0000000a")
+	require.Equal(t, "Dana Kim", n)
+	n, _ = p.bs.HubPersonName(context.Background(), selfLink, "hub-user-0000000b")
+	require.Equal(t, "", n, "another person on the same link is untouched")
+
+	// The rules, and no way to clear or pose.
+	for _, bad := range []string{"", "Operator", "<img src=x>", strings.Repeat("x", 41), "Dana\u202e", "a\nb"} {
+		code, out = p.do(t, peopleStamped(put(bad), selfLink, "hub-user-0000000a"))
+		require.Equal(t, http.StatusBadRequest, code, "%q", bad)
+		require.Equal(t, "bad_name", out["code"])
+	}
+
+	// A Coral Hub (managed) person is shown by email: no typed name.
+	code, out = p.do(t, peopleStamped(put("Dana"), managedLink, "hub-user-0000000c"))
+	require.Equal(t, http.StatusConflict, code)
+	require.Equal(t, "hub_shows_email", out["code"])
+}
+
+func TestPeopleListIsTheDashboardsAlone(t *testing.T) {
+	p := newPeopleRig(t)
+	ctx := context.Background()
+	require.NoError(t, p.bs.SetHubPersonName(ctx, selfLink, "hub-user-0000000a", "Dana Kim"))
+	require.NoError(t, p.bs.SetHubPersonName(ctx, managedLink, "hub-user-0000000c", "Typed Before"))
+	_, err := p.bs.PostHubMessage(board.WithActionVia(ctx, board.ActionVia{LinkID: selfLink, HubUser: "hub-user-0000000b"}), "team", "hub-user-0000000b", "unnamed", nil, true)
+	require.NoError(t, err)
+
+	// Through the Hub, a plain local program (no browser fetch) and a Bearer client: refused.
+	code, _ := p.do(t, peopleStamped(httptest.NewRequest(http.MethodGet, "/api/people", nil), selfLink, "hub-user-0000000a"))
+	require.Equal(t, http.StatusForbidden, code)
+	plain := httptest.NewRequest(http.MethodGet, "/api/people", nil)
+	plain.RemoteAddr = "127.0.0.1:50000"
+	code, _ = p.do(t, plain)
+	require.Equal(t, http.StatusForbidden, code)
+	bearer := dashboardRequest(httptest.NewRequest(http.MethodGet, "/api/people", nil))
+	bearer.Header.Set("Authorization", "Bearer agent-token")
+	code, _ = p.do(t, bearer)
+	require.Equal(t, http.StatusForbidden, code)
+
+	code, out := p.do(t, dashboardRequest(httptest.NewRequest(http.MethodGet, "/api/people", nil)))
+	require.Equal(t, http.StatusOK, code)
+	people := out["people"].(map[string]any)
+	dana, _ := p.bs.PersonKey(ctx, selfLink, "hub-user-0000000a")
+	unnamed, _ := p.bs.PersonKey(ctx, selfLink, "hub-user-0000000b")
+	managed, _ := p.bs.PersonKey(ctx, managedLink, "hub-user-0000000c")
+	require.Equal(t, map[string]any{"name": "Dana Kim", "from": "Acme Hub", "kind": "self-hosted"}, people[dana])
+	require.Equal(t, map[string]any{"name": "", "from": "Acme Hub", "kind": "self-hosted"}, people[unnamed])
+	require.Equal(t, map[string]any{"name": "", "from": "Coral Hub", "kind": "coral-hub"}, people[managed], "a managed person never shows a typed name")
+	require.Equal(t, map[string]any{"name": "", "from": "this computer", "kind": "local"}, people[board.PersonLocal])
+	raw, _ := json.Marshal(out)
+	require.NotContains(t, string(raw), "hub-user-", "the stamp never leaves")
+	require.NotContains(t, string(raw), "lnk-")
+}
+
+func TestDashboardRenamesAnyoneByKey(t *testing.T) {
+	p := newPeopleRig(t)
+	ctx := context.Background()
+	_, err := p.bs.PostHubMessage(board.WithActionVia(ctx, board.ActionVia{LinkID: selfLink, HubUser: "hub-user-0000000b"}), "team", "hub-user-0000000b", "unnamed", nil, true)
+	require.NoError(t, err)
+	key, _ := p.bs.PersonKey(ctx, selfLink, "hub-user-0000000b")
+	put := func(key, name string) *http.Request {
+		return httptest.NewRequest(http.MethodPut, "/api/people/"+key+"/name", strings.NewReader(`{"name":`+peopleJSON(name)+`}`))
+	}
+	code, _ := p.do(t, peopleStamped(put(key, "Lee"), selfLink, "hub-user-0000000a"))
+	require.Equal(t, http.StatusForbidden, code, "a Hub person cannot rename another")
+	code, out := p.do(t, dashboardRequest(put(key, "Lee")))
+	require.Equal(t, http.StatusOK, code)
+	require.Equal(t, "Lee", out["name"])
+	n, _ := p.bs.HubPersonName(ctx, selfLink, "hub-user-0000000b")
+	require.Equal(t, "Lee", n)
+	code, _ = p.do(t, dashboardRequest(put(key, "")))
+	require.Equal(t, http.StatusOK, code)
+	n, _ = p.bs.HubPersonName(ctx, selfLink, "hub-user-0000000b")
+	require.Equal(t, "", n, "an empty name forgets it")
+	code, _ = p.do(t, dashboardRequest(put("p-0000000000000000", "Lee")))
+	require.Equal(t, http.StatusNotFound, code)
+	code, out = p.do(t, dashboardRequest(put(board.PersonLocal, "Sam")))
+	require.Equal(t, http.StatusOK, code)
+	require.Equal(t, "Sam", out["name"])
+	code, _ = p.do(t, dashboardRequest(put(board.PersonLocal, "Orchestrator")))
+	require.Equal(t, http.StatusBadRequest, code)
+}
+
+func peopleJSON(s string) string { b, _ := json.Marshal(s); return string(b) }

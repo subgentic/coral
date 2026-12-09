@@ -226,6 +226,8 @@ GET /api/merges/queues never
 GET /api/merges/queues/{id} never
 GET /api/needs-you view
 GET /api/operator-asks view
+GET /api/people never
+GET /api/people/me view
 GET /api/pinned-folders view
 GET /api/proposals view
 GET /api/queues view
@@ -745,6 +747,8 @@ PUT /api/dropbox/filters never
 PUT /api/dropbox/offload never
 PUT /api/dropbox/retention never
 PUT /api/live/links/{id}/views never
+PUT /api/people/me/name interact
+PUT /api/people/{key}/name never
 PUT /api/queues/{name} never
 PUT /api/resources/{name} never
 PUT /api/scheduled/jobs/{jobID} never

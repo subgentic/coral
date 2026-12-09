@@ -128,6 +128,7 @@ func (s *Store) insertMessage(ctx context.Context, project, subscriberID, conten
 	if targetGroupID != nil {
 		msg.TargetGroupID = targetGroupID
 	}
+	msg.Person = s.personOf(ctx, msg)
 	return msg, nil
 }
 
@@ -478,7 +479,7 @@ func (s *Store) ListMessages(ctx context.Context, project string, limit, offset 
 		err = s.reader().SelectContext(ctx, &messages,
 			`SELECT m.id, m.project, m.subscriber_id, m.session_id, m.content, m.created_at,
 			        COALESCE(s.job_title, m.subscriber_id, 'Unknown') as job_title,
-			        m.target_group_id, m.external_json, m.origin, m.hub_user, m.is_system, m.task_id
+			        m.target_group_id, m.external_json, m.origin, m.hub_user, m.via_link, m.via_hub_user, m.is_system, m.task_id
 			 FROM board_messages m
 			 LEFT JOIN board_subscribers s ON m.project = s.project AND m.subscriber_id = s.subscriber_id
 			 WHERE m.project = ? AND m.id < ?
@@ -489,7 +490,7 @@ func (s *Store) ListMessages(ctx context.Context, project string, limit, offset 
 		err = s.reader().SelectContext(ctx, &messages,
 			`SELECT m.id, m.project, m.subscriber_id, m.session_id, m.content, m.created_at,
 			        COALESCE(s.job_title, m.subscriber_id, 'Unknown') as job_title,
-			        m.target_group_id, m.external_json, m.origin, m.hub_user, m.is_system, m.task_id
+			        m.target_group_id, m.external_json, m.origin, m.hub_user, m.via_link, m.via_hub_user, m.is_system, m.task_id
 			 FROM board_messages m
 			 LEFT JOIN board_subscribers s ON m.project = s.project AND m.subscriber_id = s.subscriber_id
 			 WHERE m.project = ?
@@ -501,7 +502,7 @@ func (s *Store) ListMessages(ctx context.Context, project string, limit, offset 
 			`SELECT * FROM (
 			    SELECT m.id, m.project, m.subscriber_id, m.session_id, m.content, m.created_at,
 			           COALESCE(s.job_title, m.subscriber_id, 'Unknown') as job_title,
-			           m.target_group_id, m.external_json, m.origin, m.hub_user, m.is_system, m.task_id
+			           m.target_group_id, m.external_json, m.origin, m.hub_user, m.via_link, m.via_hub_user, m.is_system, m.task_id
 			    FROM board_messages m
 			    LEFT JOIN board_subscribers s ON m.project = s.project AND m.subscriber_id = s.subscriber_id
 			    WHERE m.project = ?
@@ -515,7 +516,7 @@ func (s *Store) ListMessages(ctx context.Context, project string, limit, offset 
 // listMessagesSelect is the dashboard message row; callers append the WHERE.
 const listMessagesSelect = `SELECT m.id, m.project, m.subscriber_id, m.session_id, m.content, m.created_at,
 	        COALESCE(s.job_title, m.subscriber_id, 'Unknown') as job_title,
-	        m.target_group_id, m.external_json, m.origin, m.hub_user, m.is_system, m.task_id
+	        m.target_group_id, m.external_json, m.origin, m.hub_user, m.via_link, m.via_hub_user, m.is_system, m.task_id
 	 FROM board_messages m
 	 LEFT JOIN board_subscribers s ON m.project = s.project AND m.subscriber_id = s.subscriber_id`
 
@@ -587,7 +588,7 @@ func (s *Store) GetMessageByID(ctx context.Context, project string, id int64) (*
 	err := s.reader().GetContext(ctx, &msg,
 		`SELECT m.id, m.project, m.subscriber_id, m.session_id, m.content, m.created_at,
 		        COALESCE(s.job_title, m.subscriber_id, 'Unknown') as job_title,
-		        m.target_group_id, m.external_json, m.origin, m.hub_user, m.is_system, m.task_id
+		        m.target_group_id, m.external_json, m.origin, m.hub_user, m.via_link, m.via_hub_user, m.is_system, m.task_id
 		 FROM board_messages m
 		 LEFT JOIN board_subscribers s ON m.project = s.project AND m.subscriber_id = s.subscriber_id
 		 WHERE m.id = ? AND m.project = ?`, id, project)
@@ -598,6 +599,7 @@ func (s *Store) GetMessageByID(ctx context.Context, project string, id int64) (*
 	if err := s.fillAsks(ctx, project, one); err != nil {
 		return nil, err
 	}
+	s.fillPersons(ctx, one)
 	return &one[0], nil
 }
 
@@ -676,7 +678,7 @@ func (s *Store) SearchMessageHits(ctx context.Context, query string, limit int) 
 	err := s.reader().SelectContext(ctx, &messages,
 		`SELECT m.id, m.project, m.subscriber_id, m.session_id, m.content, m.created_at,
 		        COALESCE(bs.job_title, m.subscriber_id, 'Unknown') as job_title,
-		        m.target_group_id, m.external_json, m.origin, m.hub_user, m.is_system, m.task_id
+		        m.target_group_id, m.external_json, m.origin, m.hub_user, m.via_link, m.via_hub_user, m.is_system, m.task_id
 		 FROM board_messages m
 		 LEFT JOIN board_subscribers bs ON m.project = bs.project AND m.subscriber_id = bs.subscriber_id
 		 WHERE m.content LIKE ? COLLATE NOCASE
