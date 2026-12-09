@@ -13,7 +13,7 @@ import (
 
 // staleTempFileName is a launch temp file's name, exactly: coral_<kind>_<canonical uuid>_<the
 // random digits os.CreateTemp adds>.<ext>, for the kinds and extensions writeTempFile is given.
-var staleTempFileName = regexp.MustCompile(`^coral_(prompt|settings|agy_prompt|codex_prompt|codex_instructions|pi_prompt|pi_sys)_([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})_[0-9]+\.(txt|json|md)$`)
+var staleTempFileName = regexp.MustCompile(`^coral_(prompt|settings|agy_prompt|codex_prompt|codex_instructions|pi_prompt|pi_sys|claude_sys)_([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})_[0-9]+\.(txt|json|md)$`)
 
 // TempSweep says which launch temp files SweepStaleTempFiles may remove.
 type TempSweep struct {
