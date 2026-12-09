@@ -20,7 +20,8 @@ import { initGrowingTextarea } from './growing_textarea.js';
 import { announceNotice } from './notifications.js';
 import { outcomeUnknownLine } from './outcome_unknown.js';
 import { setAllRows, applyAskUpdates, onRowActions, boardView, saveBoardView, applyView, forgetOpenRows, refreshReplies, retagMentions, watchFold, dayLineBefore } from './board_table.js';
-const { rowParts, replyCounts } = await importOnce('./board_row_head.js'); // the row head (task #22445): not at start // the Board as a table (#7922): the team page's module at dock width
+const { rowParts, replyCounts, senderHtml, showsPerson, watchPeople } = await importOnce('./board_row_head.js'); // the row head (task #22445): not at start // the Board as a table (#7922): the team page's module at dock width
+watchPeople(() => { const el = document.getElementById('board-panel-msgs'); if (el?.dataset.rendered) _renderBoardPanelMessages(el, false); }); // who sent what (task #25340)
 import { messageTimeHtml } from './message_time.js';
 import { keyRoute, build } from './routes.js';
 import { browserLocal } from './safe_storage.js';
@@ -404,7 +405,7 @@ function _renderBoardPanelMessages(msgsEl, scrollToBottom) {
         const color = getAgentColor(agent);
         const prev = i > 0 && items[i - 1].kind === 'msg' ? items[i - 1].m : null;
         const prevAgent = prev ? (boardSenderName(prev)) : null;
-        const sameAsPrev = agent === prevAgent;
+        const sameAsPrev = agent === prevAgent && (m.person || '') === (prev?.person || ''); // two people both sent as the Operator are two senders (task #25340)
         const spacing = sameAsPrev && !item.nested ? 'mb-message-grouped' : 'mb-message-first';
         const isLeader = /orchestrator/i.test(agent) || isOperatorId(m.subscriber_id || m.session_id);
         const alignClass = isLeader ? ' board-msg-left' : ' board-msg-right';
@@ -417,8 +418,8 @@ function _renderBoardPanelMessages(msgsEl, scrollToBottom) {
             ${parts.toggle}
             <div class="mb-message-header">
                 ${checkbox}
-                <span class="mb-agent-name">${m.icon ? escapeHtml(m.icon) + ' ' : ''}${agentLinkHtml(agent, { board: _activeBoardChat || '', text: authorLabel(m, agent, _activeBoardChat || '') })}</span>
-                ${externalMessageBadge(m)}${hubUserBadge(m)}${askBadge(m)}
+                <span class="mb-agent-name">${m.icon ? escapeHtml(m.icon) + ' ' : ''}${senderHtml(m, agentLinkHtml(agent, { board: _activeBoardChat || '', text: authorLabel(m, agent, _activeBoardChat || '') }))}</span>
+                ${externalMessageBadge(m)}${showsPerson(m) ? '' : hubUserBadge(m)}${askBadge(m)}
                 <span class="mb-message-time">${_formatTime(m.created_at)}</span>${loadedModule('./team_pause.js')?.queuedBadge(m, _activeBoardChat) || ''}
             </div>
             ${parts.tagsOpen}

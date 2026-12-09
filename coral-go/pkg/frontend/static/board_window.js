@@ -13,7 +13,8 @@ import { getAgentColor, isOperatorId, OPERATOR_ID, escapeAttr, boardMessageColor
 let boardLeadName = () => ''; importOnce('./board_members.js').then(m => { boardLeadName = m.boardLeadName; }).catch(() => {}); // not awaited: board_members.js loads the board's own modules, and this one is among them
 const { isSelectMode, isSelected } = await importOnce('./board_export.js'); // a part of the board page's group: loaded with it
 import { toggleRow, revealRow, sameDay, dayDividerHtml, refreshReplies, countPills } from './board_table.js';
-const { rowParts, replyCounts } = await importOnce('./board_row_head.js'); // the Table view's row head (task #22445): not at start
+const { rowParts, replyCounts, senderHtml, showsPerson, watchPeople } = await importOnce('./board_row_head.js'); // the Table view's row head (task #22445): not at start
+watchPeople(() => { if (bs._allMessages?.length && document.getElementById('mb-messages')) renderMessages(bs._allMessages, { keepAnchor: true }); }); // who sent what (task #25340): a new person or name draws the rows again
 let counted = { of: null, n: 0, by: {} }; // the reply counts of the loaded messages, read again when they change
 const repliesTo = id => { const all = bs._allMessages; if (counted.of !== all || counted.n !== all.length) counted = { of: all, n: all.length, by: replyCounts(all) }; return counted.by[id] || 0; };
 import { messageTimeHtml } from './message_time.js';
@@ -193,7 +194,7 @@ function renderBoardItem(item, prev) {
     const agent = boardSenderName(m);
     const prevMsg = prev && prev.kind === 'msg' ? prev.m : null;
     const prevAgent = prevMsg ? (boardSenderName(prevMsg)) : null;
-    const sameAsPrev = agent === prevAgent;
+    const sameAsPrev = agent === prevAgent && (m.person || '') === (prevMsg?.person || ''); // two people both sent as the Operator are two senders (task #25340)
     const spacing = sameAsPrev && !item.nested ? 'mb-message-grouped' : 'mb-message-first';
     const isLeader = /orchestrator/i.test(agent) || isOperatorId(m.subscriber_id);
     const alignClass = isLeader ? ' board-msg-left' : ' board-msg-right';
@@ -209,8 +210,8 @@ function renderBoardItem(item, prev) {
             ${parts.toggle}
             <div class="mb-message-header">
                 ${checkbox}
-                <span class="mb-agent-name">${m.icon ? escapeHtml(m.icon) + ' ' : ''}${escapeHtml(authorLabel(m, agent, bs.currentProject || ''))}</span>
-                ${externalMessageBadge(m)}${hubUserBadge(m)}${askBadge(m)}
+                <span class="mb-agent-name">${m.icon ? escapeHtml(m.icon) + ' ' : ''}${senderHtml(m, escapeHtml(authorLabel(m, agent, bs.currentProject || '')))}</span>
+                ${externalMessageBadge(m)}${showsPerson(m) ? '' : hubUserBadge(m)}${askBadge(m)}
                 ${messageTimeHtml(m.created_at)}${loadedModule('./team_pause.js')?.queuedBadge(m) || ''}
                 <span class="mb-row-hover"><button type="button" class="btn btn-small" data-on-click="mb-msg-reply" data-msg-id="${Number(m.id)}" data-sender="${escapeAttr(agent)}" aria-label="${escapeAttr('Reply to ' + agent)}">Reply</button><button type="button" class="btn btn-small" data-on-click="mb-msg-copy-link" data-msg-id="${Number(m.id)}">Copy link</button></span>
                 ${BOARD_SAVE_BUTTON(bs.currentProject || '', keyLabel(bs.currentProject || ''), String(m.created_at || ''), String(m.job_title || m.subscriber_id || ''))}

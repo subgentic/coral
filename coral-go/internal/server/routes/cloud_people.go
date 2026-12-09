@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -25,11 +26,17 @@ import (
 // managedHubOrigin is Coral Hub, the managed Hub: its people are shown by their account email, never by a typed name.
 const managedHubOrigin = "https://app.coralhub.dev"
 
-// personView is one person as the browser draws them. Name "" is shown as "Operator".
+// personView is one person as the browser draws them (the byline, the card, Settings). Name "" is shown as "Operator". Never the stamp or the link id.
 type personView struct {
-	Name string `json:"name"`
-	From string `json:"from"`
-	Kind string `json:"kind"` // local, self-hosted or coral-hub
+	Key   string `json:"key"`
+	Name  string `json:"name"`
+	From  string `json:"from"`
+	Kind  string `json:"kind"`  // local, self-hosted or coral-hub
+	N     int    `json:"n"`     // the person's number on their Hub, in the order they first appeared ("person 2"); 0 for the person at this computer
+	Set   string `json:"set"`   // who gave the name: here (the person at this computer), self (the person), email (Coral Hub) or "" (none)
+	First string `json:"first"` // when they first did something since bylines ("" none yet)
+	Last  string `json:"last"`  // when they last did
+	Today int    `json:"today"` // posts and actions since today began (this computer's day)
 }
 
 const (
@@ -70,13 +77,13 @@ func (h *CloudHandler) peopleLinks(r *http.Request) (map[string]store.CloudLink,
 	return out, nil
 }
 
-// People is GET /api/people.
+// People is GET /api/people: {me, people: [...]}, people in the order they first appeared (their colour follows it), me the key of who is asking ("local" at this computer).
 func (h *CloudHandler) People(w http.ResponseWriter, r *http.Request) {
 	if h.refuseCloud(w, r, allowDashboard) {
 		return
 	}
 	if h.bs == nil {
-		writeJSON(w, http.StatusOK, map[string]any{"people": map[string]personView{}})
+		writeJSON(w, http.StatusOK, map[string]any{"me": board.PersonLocal, "people": []personView{}})
 		return
 	}
 	ctx := r.Context()
@@ -85,15 +92,22 @@ func (h *CloudHandler) People(w http.ResponseWriter, r *http.Request) {
 		errInternalServer(w, "could not read the Hub links")
 		return
 	}
-	ps, err := h.bs.HubPeopleAll(ctx)
+	now := time.Now()
+	ps, err := h.bs.HubPeopleAll(ctx, time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location()).UTC().Format(time.RFC3339))
 	if err != nil {
 		errInternalServer(w, "could not read the names")
 		return
 	}
-	out := map[string]personView{board.PersonLocal: {From: "this computer", Kind: personKindLocal}}
+	out := []personView{}
+	perLink := map[string]int{}
 	for _, p := range ps {
+		v := personView{Name: p.Name, First: p.First, Last: p.Last, Today: p.Today}
 		if p.LinkID == board.PersonLocal {
-			out[board.PersonLocal] = personView{Name: p.Name, From: "this computer", Kind: personKindLocal}
+			v.Key, v.From, v.Kind = board.PersonLocal, "this computer", personKindLocal
+			if p.Name != "" {
+				v.Set = board.NameSetHere
+			}
+			out = append(out, v)
 			continue
 		}
 		l, ok := links[p.LinkID]
@@ -105,14 +119,19 @@ func (h *CloudHandler) People(w http.ResponseWriter, r *http.Request) {
 			errInternalServer(w, "could not read the names")
 			return
 		}
-		from, kind := linkFrom(l)
-		name := p.Name
-		if kind == personKindCoralHub {
-			name = "" // shown by account email, which Coral does not receive yet: "Operator · Coral Hub"
+		v.Key = key
+		v.From, v.Kind = linkFrom(l)
+		perLink[p.LinkID]++
+		v.N = perLink[p.LinkID]
+		switch {
+		case v.Kind == personKindCoralHub:
+			v.Name, v.Set = "", "" // shown by account email, which Coral does not receive yet: "Operator · Coral Hub"
+		case p.Name != "":
+			v.Set = p.SetBy
 		}
-		out[key] = personView{Name: name, From: from, Kind: kind}
+		out = append(out, v)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"people": out})
+	writeJSON(w, http.StatusOK, map[string]any{"me": board.PersonLocal, "people": out})
 }
 
 // SetPersonName is PUT /api/people/{key}/name {"name"}: the person at this computer names anyone; "" forgets the name.
@@ -163,13 +182,13 @@ func (h *CloudHandler) SetPersonName(w http.ResponseWriter, r *http.Request) {
 		}
 		link, user = p.LinkID, p.HubUser
 	}
-	h.writePersonName(w, r, link, user, *body.Name, true)
+	h.writePersonName(w, r, link, user, *body.Name, board.NameSetHere)
 }
 
-// writePersonName checks and stores (or, when forgetting is allowed, drops) one name and answers with it.
-func (h *CloudHandler) writePersonName(w http.ResponseWriter, r *http.Request, link, user, raw string, mayForget bool) {
+// writePersonName checks and stores one name (or, for the person at this computer, drops it on "") and answers with it.
+func (h *CloudHandler) writePersonName(w http.ResponseWriter, r *http.Request, link, user, raw, setBy string) {
 	ctx := r.Context()
-	if raw == "" && mayForget {
+	if raw == "" && setBy == board.NameSetHere { // only the person at this computer clears a name
 		if err := h.bs.ForgetHubPersonName(ctx, link, user); err != nil {
 			errInternalServer(w, "could not save the name")
 			return
@@ -187,7 +206,7 @@ func (h *CloudHandler) writePersonName(w http.ResponseWriter, r *http.Request, l
 		errInternalServer(w, "could not check the name")
 		return
 	}
-	if err := h.bs.SetHubPersonName(ctx, link, user, name); err != nil {
+	if err := h.bs.SetHubPersonName(ctx, link, user, name, setBy); err != nil {
 		errInternalServer(w, "could not save the name")
 		return
 	}
@@ -252,5 +271,5 @@ func (h *CloudHandler) SetMyPersonName(w http.ResponseWriter, r *http.Request) {
 		errBadRequest(w, "name is required")
 		return
 	}
-	h.writePersonName(w, r, v.LinkID, v.HubUser, *body.Name, false)
+	h.writePersonName(w, r, v.LinkID, v.HubUser, *body.Name, board.NameSetBySelf)
 }

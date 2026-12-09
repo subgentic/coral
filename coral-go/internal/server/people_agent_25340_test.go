@@ -20,8 +20,8 @@ func TestAnAgentTokenGetsNoPersonName(t *testing.T) {
 	for _, strict := range []bool{false, true} {
 		srv, ts, _ := strictServer(t, strict)
 		ctx := context.Background()
-		require.NoError(t, srv.boardStore.SetHubPersonName(ctx, "lnk-0000000a", "hub-user-0000000a", "Dana Kim"))
-		require.NoError(t, srv.boardStore.SetHubPersonName(ctx, board.PersonLocal, "", "Sam Local"))
+		require.NoError(t, srv.boardStore.SetHubPersonName(ctx, "lnk-0000000a", "hub-user-0000000a", "Dana Kim", board.NameSetBySelf))
+		require.NoError(t, srv.boardStore.SetHubPersonName(ctx, board.PersonLocal, "", "Sam Local", board.NameSetBySelf))
 		agentTok, err := srv.db.MintSessionToken(ctx, "sid-dev", "claude-dev")
 		require.NoError(t, err)
 		for _, c := range []struct{ method, path, body string }{
