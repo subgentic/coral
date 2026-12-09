@@ -27,6 +27,10 @@ export function tokensOf(line) {
     return [...out].map(t => t.replace(/\\(.)/g, '$1').trim()).filter(t => t.length >= MIN && /[A-Za-z]/.test(t) && !SKIP.has(t.toLowerCase()) && !/^\$\{/.test(t));
 }
 
+/** A string a Go file removed can reach a page only as words or a code: a bare lowercase word ("success", "task") is a JSON value or an identifier that any suite says (task #25343: one removed "success" listed
+ *  96 browser suites for a Go-only change). Keep a token with a space or a separator (a message, session_token_required, task-x, a.b). */
+export const goTokenShown = t => /[\s_:.\/-]/.test(t) || /[A-Z]/.test(t) && /[a-z]/.test(t) && t.length >= 12;
+
 /** The tokens each changed file removed (and did not write back), and the changed test helpers. `diff` is `git diff -U0` text. */
 export function removedTokens(diff) {
     const files = new Map(); let file = null;
@@ -42,7 +46,7 @@ export function removedTokens(diff) {
         if (/^tests\/frontend\/(helpers\/|[^/]*harness[^/]*)/.test(file)) { helpers.push(file); continue; }
         if (/^tests\//.test(file) || /_test\.go$/.test(file) || !/\.(js|mjs|html|css|go)$/.test(file)) continue;
         const written = new Set(plus.flatMap(tokensOf)), joined = plus.join('\n');
-        for (const t of minus.flatMap(tokensOf)) if (!written.has(t) && !joined.includes(t)) tokens.set(t, file);
+        for (const t of minus.flatMap(tokensOf)) if (!written.has(t) && !joined.includes(t) && (!/\.go$/.test(file) || goTokenShown(t))) tokens.set(t, file);
     }
     return { tokens, helpers };
 }

@@ -1,11 +1,14 @@
 package main
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/subgentic/coral/internal/gitutil"
 )
 
 // Task #24957: the test rules at submit and close.
@@ -134,10 +137,51 @@ func TestSubmitNeedsTheSourceReaderTestsNamed(t *testing.T) {
 
 func TestOverrideAddsTheReasonToTheNote(t *testing.T) {
 	line := refuseTestProblems("submit-review", []string{"x"}, "Operator said so")
-	if !strings.Contains(line, "Operator said so") || !strings.Contains(line, "x") {
+	if !strings.Contains(line, "Operator said so") || !strings.Contains(line, "1 unmet") {
 		t.Fatalf("line: %q", line)
+	}
+	many := make([]string, 400)
+	for i := range many {
+		many[i] = "tests/frontend/some_long_suite_name_" + strings.Repeat("x", 100) + ".test.js"
+	}
+	if long := refuseTestProblems("submit-review", many, "why"); len(long) > 400 || strings.Contains(long, "some_long_suite") {
+		t.Fatalf("a skip adds one short line, not the list (#25343: the list went past the 64 KiB message limit): %d bytes", len(long))
 	}
 	if refuseTestProblems("submit-review", nil, "") != "" {
 		t.Fatal("no problems, no line")
+	}
+}
+
+// A commit on a release or trial branch is compared with that branch's fork point, not with main's older one (task #25343: two test files against a trial base demanded hundreds of suites).
+func TestNearestBaseIsTheClosestBranchForkPoint(t *testing.T) {
+	dir := t.TempDir()
+	g := func(args ...string) string { return gitRule(t, dir, args...) }
+	g("init", "-q", "-b", "main")
+	g("config", "user.email", "t@x")
+	g("config", "user.name", "t")
+	commit := func(name string) string {
+		if err := os.WriteFile(dir+"/"+name, []byte(name), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		g("add", name)
+		g("commit", "-q", "-m", name)
+		return strings.TrimSpace(g("rev-parse", "HEAD"))
+	}
+	commit("m1")
+	g("update-ref", "refs/remotes/origin/main", "HEAD")
+	g("checkout", "-q", "-b", "trial")
+	commit("t1")
+	fork := commit("t2")
+	g("update-ref", "refs/remotes/origin/devops/trial", "HEAD")
+	head := commit("mine")
+	git := func(args ...string) (string, bool) {
+		out, err := gitutil.Command(context.Background(), dir, args...).Output()
+		return string(out), err == nil
+	}
+	if got := nearestBase(git, head); got != fork {
+		t.Fatalf("base = %s, want the trial branch's tip %s (main's fork point is older)", got, fork)
+	}
+	if got := nearestBase(git, "0000000000000000000000000000000000000000"); got != "" {
+		t.Fatalf("a commit that does not exist has no base: %q", got)
 	}
 }

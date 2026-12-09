@@ -17,6 +17,15 @@ const MAP = path.join(here, 'source_readers.json');
 const READS = /\b(?:readFileSync|readFile|readdirSync|readdir|createReadStream|statSync|existsSync)\s*\(/;
 const NAMES = /(['"`])([^'"`\n]*coral-go[^'"`\n]*)\1/g;
 const STATIC = /\bstatic\b|pkg\/frontend|site_docs|agent_docs/;
+// A path written as separate arguments, path.join(here, '..', '..', 'coral-go', 'pkg', 'frontend', 'static'), names coral-go/pkg/frontend/static, not all of coral-go
+// (task #25343: 22 census tests listed as "coral-go/**" made every Go-only change demand their suites).
+const SPLIT = /(['"`])coral-go\1((?:\s*,\s*(['"`])[\w.@-]+\3)+)/g;
+/** What a test that builds a Go program from coral-go (it reads no source) takes in. Written by hand: no regexp can tell which packages a binary links. */
+export const BUILD_INPUTS = {
+  // builds cmd/coral-agent and runs it against the test server's agent task routes
+  'agent_task_cli.test.js': ['coral-go/cmd/coral-agent/**', 'coral-go/internal/taskcli/**', 'coral-go/internal/cliauth/**', 'coral-go/internal/clierr/**', 'coral-go/internal/clihelp/**', 'coral-go/internal/clitext/**',
+    'coral-go/internal/server/router.go', 'coral-go/internal/server/routes/agent_tasks.go', 'coral-go/internal/server/routes/tasks.go'],
+};
 
 const FILE = /(['"`])((?:[\w@.\/-]*\/)?[\w.-]+\.(?:m?js|css|html|go|md|json|txt))\1/g;
 const REPO = path.resolve(here, '../..');
@@ -33,7 +42,9 @@ function resolveBase(base) {
  *  one that names none (it walks a folder) gets the folder it names. */
 export function sourceReads(text) {
   if (!READS.test(text)) return null;
-  const roots = [...new Set([...text.matchAll(NAMES)].map(m => m[2].replace(/^(?:\.\.\/)+/, '').replace(/^\.\//, '')))].sort();
+  const split = [...text.matchAll(SPLIT)].map(m => 'coral-go/' + [...m[2].matchAll(/(['"`])([\w.@-]+)\1/g)].map(x => x[2]).join('/'));
+  let roots = [...new Set([...text.matchAll(NAMES)].map(m => m[2].replace(/^(?:\.\.\/)+/, '').replace(/^\.\//, '')))].sort();
+  if (split.length) roots = [...new Set([...roots.filter(r => r !== 'coral-go' && r !== 'coral-go/'), ...split])].sort(); // the bare 'coral-go' is only the first argument of a longer path
   if (!roots.length) return null;
   const named = [...new Set([...text.matchAll(FILE)].map(m => m[2]).filter(n => !/^(?:\.\.\/)*(?:fixtures|helpers)\//.test(n) && !n.startsWith('node:')))];
   const files = new Set();
@@ -46,7 +57,7 @@ export function sourceReads(text) {
 const tests = () => fs.readdirSync(here).filter(f => /\.test\.m?js$/.test(f) && f !== path.basename(fileURLToPath(import.meta.url))).sort();
 export function current() {
   const out = {};
-  for (const f of tests()) { const n = sourceReads(fs.readFileSync(path.join(here, f), 'utf8')); if (n && n.length) out[f] = n; }
+  for (const f of tests()) { const n = BUILD_INPUTS[f] || sourceReads(fs.readFileSync(path.join(here, f), 'utf8')); if (n && n.length) out[f] = n; }
   return out;
 }
 
@@ -80,6 +91,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   // the matcher itself
   assert.deepEqual(sourceReads(`const t = fs.readFileSync(path.join(here, '../../coral-go/pkg/frontend/static/app.js'), 'utf8');`), ['coral-go/pkg/frontend/static/app.js'], 'a read of a coral-go file');
   assert.deepEqual(sourceReads(`const d = fs.readdirSync(path.join(here, '../../coral-go/pkg/frontend/static'));`), ['coral-go/pkg/frontend/static/**'], 'a folder walk lists the folder');
+  assert.deepEqual(sourceReads(`const r = path.join(here, '..', '..', 'coral-go', 'pkg', 'frontend', 'static'); fs.readdirSync(r);`), ['coral-go/pkg/frontend/static/**'], 'a path written as separate arguments names its folder, not all of coral-go (#25343)');
+  assert.deepEqual(affected({ 'x.test.mjs': ['coral-go/pkg/frontend/static/**'], 'agent_task_cli.test.js': BUILD_INPUTS['agent_task_cli.test.js'] }, ['coral-go/internal/board/store.go', 'coral-go/cmd/coral-board/task.go']), [], 'a Go-only change to the board or its CLI names neither (#25343)');
+  assert.deepEqual(affected({ 'agent_task_cli.test.js': BUILD_INPUTS['agent_task_cli.test.js'] }, ['coral-go/cmd/coral-agent/main.go']), ['agent_task_cli.test.js'], 'a change to the CLI it builds names it');
   assert.equal(sourceReads(`fs.readFileSync(path.join(here, 'fixtures/x.json'))`), null, 'a fixture read is not page source');
   assert.equal(sourceReads(`const u = 'coral-go/pkg';`), null, 'a name with no read is not a read');
   const m = { 'a.test.js': ['coral-go/pkg/frontend/static/**'], 'b.test.js': ['coral-go/pkg/frontend/static/docs_link.js'], 'c.test.js': ['coral-go/pkg/frontend/static/nav.js'] };

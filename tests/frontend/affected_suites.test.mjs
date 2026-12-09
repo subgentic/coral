@@ -51,3 +51,20 @@ assert.deepEqual([...odd.keys()], ['tests/frontend/x_browser.test.js'], 'a helpe
 const bad = spawnSync(process.execPath, [fileURLToPath(new URL('./affected_suites.mjs', import.meta.url)), '--output=/tmp/affected-should-not-exist'], { encoding: 'utf8' });
 assert.equal(bad.status, 2, 'the script exits 2 on an option-shaped revision'); assert.match(bad.stderr, /refusing/);
 console.log('PASS the affected-suites finder lists what a reworded string breaks');
+
+// A removed bare word in a Go file is not a page string (task #25343: "success" listed 96 browser suites for a Go-only change); a message and a machine code still are.
+{
+  const goDiff = `--- a/coral-go/internal/board/task_workflow.go
++++ b/coral-go/internal/board/task_workflow.go
+@@ -1,3 +1,3 @@
+-	outcome := "success"
+-	code := "session_token_required"
+-	msg := "Task output names are checked"
++	outcome := "ok"
++	code := "token_gone"
++	msg := "Outputs are checked"
+`;
+  assert.deepEqual([...removedTokens(goDiff).tokens.keys()].sort(), ['Task output names are checked', 'session_token_required'], 'a Go diff keeps messages and codes and drops the bare word');
+  const jsDiff = goDiff.replaceAll('.go', '.js');
+  assert.ok(removedTokens(jsDiff).tokens.has('success'), 'a .js file keeps every token: the rule is for Go only');
+}

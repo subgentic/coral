@@ -169,7 +169,15 @@
       "coral-go/pkg/frontend/static/agent_link.js"
     ],
     "agent_task_cli.test.js": [
-      "coral-go/**"
+      "coral-go/cmd/coral-agent/**",
+      "coral-go/internal/taskcli/**",
+      "coral-go/internal/cliauth/**",
+      "coral-go/internal/clierr/**",
+      "coral-go/internal/clihelp/**",
+      "coral-go/internal/clitext/**",
+      "coral-go/internal/server/router.go",
+      "coral-go/internal/server/routes/agent_tasks.go",
+      "coral-go/internal/server/routes/tasks.go"
     ],
     "agent_text_links.test.js": [
       "coral-go/pkg/frontend/static/docs_markdown.js",
@@ -249,10 +257,10 @@
       "coral-go/pkg/frontend/static/terminal_backend.js"
     ],
     "back_link_census.test.mjs": [
-      "coral-go/**"
+      "coral-go/pkg/frontend/**"
     ],
     "bare_api_fetch_census.test.mjs": [
-      "coral-go/**"
+      "coral-go/pkg/frontend/static/**"
     ],
     "board_glossary_decorate.test.mjs": [
       "coral-go/pkg/frontend/static/board_decorate.js"
@@ -268,7 +276,7 @@
       "coral-go/pkg/frontend/static/css/variables.css"
     ],
     "button_family_census.test.mjs": [
-      "coral-go/**"
+      "coral-go/pkg/frontend/static/css/**"
     ],
     "card_census.test.mjs": [
       "coral-go/pkg/frontend/static/css/variables.css"
@@ -279,10 +287,10 @@
       "coral-go/pkg/frontend/static/css/components.css"
     ],
     "chip_census.test.mjs": [
-      "coral-go/**"
+      "coral-go/pkg/frontend/static/css/**"
     ],
     "class_list_tokens.test.mjs": [
-      "coral-go/**"
+      "coral-go/pkg/frontend/static/**"
     ],
     "cli_refusal_words.test.mjs": [
       "coral-go/pkg/frontend/static/cli_refused_words.js"
@@ -337,7 +345,7 @@
       "coral-go/pkg/frontend/static/confirm_dialog.js"
     ],
     "confirm_no_late_refocus.test.js": [
-      "coral-go/**"
+      "coral-go/pkg/frontend/static/**"
     ],
     "context_numbers_census.test.mjs": [
       "coral-go/pkg/frontend/static/inbox_row.js"
@@ -349,14 +357,14 @@
       "coral-go/pkg/frontend/static/coral_ref.js"
     ],
     "create_button_census.test.mjs": [
-      "coral-go/**"
+      "coral-go/pkg/frontend/**"
     ],
     "css_color_census.test.mjs": [
       "coral-go/pkg/frontend/static/**",
       "coral-go/pkg/frontend/templates/**"
     ],
     "css_duplicate_census.test.mjs": [
-      "coral-go/**"
+      "coral-go/pkg/frontend/static/css/**"
     ],
     "css_syntax.test.js": [
       "coral-go/pkg/frontend/static/css/**"
@@ -392,13 +400,13 @@
       "coral-go/pkg/frontend/static/websocket.js"
     ],
     "dialog_census.test.mjs": [
-      "coral-go/**"
+      "coral-go/pkg/frontend/**"
     ],
     "dialog_chrome_census.test.mjs": [
-      "coral-go/**"
+      "coral-go/pkg/frontend/**"
     ],
     "dialog_size_census.test.mjs": [
-      "coral-go/**"
+      "coral-go/pkg/frontend/**"
     ],
     "display_activity_hint.test.mjs": [
       "coral-go/pkg/frontend/static/at_dialog.js",
@@ -420,7 +428,7 @@
       "coral-go/pkg/frontend/static/css/data_table.css"
     ],
     "empty_state_census.test.mjs": [
-      "coral-go/**"
+      "coral-go/pkg/frontend/**"
     ],
     "enroll_access_note_browser.test.js": [
       "coral-go/pkg/frontend/static/cloud/enroll.js",
@@ -431,10 +439,10 @@
       "coral-go/pkg/frontend/static/cloud/enroll.js"
     ],
     "facts_census.test.mjs": [
-      "coral-go/**"
+      "coral-go/pkg/frontend/**"
     ],
     "field_census.test.mjs": [
-      "coral-go/**"
+      "coral-go/pkg/frontend/static/css/**"
     ],
     "file_kind.test.mjs": [
       "coral-go/pkg/frontend/static/file_kind.js"
@@ -456,7 +464,7 @@
       "coral-go/pkg/frontend/static/css/components.css"
     ],
     "group_head_census.test.mjs": [
-      "coral-go/**"
+      "coral-go/pkg/frontend/**"
     ],
     "guide_theme_caption.test.mjs": [
       "coral-go/pkg/frontend/static/guide/getting-started.md"
@@ -554,14 +562,15 @@
       "coral-go/pkg/frontend/static/inbox_frame.js",
       "coral-go/pkg/frontend/static/inbox_tab.js",
       "coral-go/pkg/frontend/static/review_counts.js",
-      "coral-go/pkg/frontend/static/websocket.js"
+      "coral-go/pkg/frontend/static/websocket.js",
+      "coral-go/pkg/frontend/templates/includes/views/inbox.html"
     ],
     "js_unused.test.mjs": [
       "coral-go/pkg/frontend/**",
       "coral-go/pkg/frontend/static/**"
     ],
     "kill_action_name.test.mjs": [
-      "coral-go/**"
+      "coral-go/pkg/frontend/static/**"
     ],
     "launch_cards_census.test.mjs": [
       "coral-go/pkg/frontend/static/agent_list_empty.js",
@@ -570,10 +579,10 @@
       "coral-go/pkg/frontend/static/render.js"
     ],
     "list_renderer_census.test.mjs": [
-      "coral-go/**"
+      "coral-go/pkg/frontend/static/**"
     ],
     "list_row_census.test.mjs": [
-      "coral-go/**"
+      "coral-go/pkg/frontend/**"
     ],
     "live_region_lint.test.js": [
       "coral-go/pkg/frontend/**"
@@ -662,7 +671,7 @@
       "coral-go/pkg/frontend/static/team_launch_settings.js"
     ],
     "no_ignore_word.test.mjs": [
-      "coral-go/**"
+      "coral-go/pkg/frontend/static/**"
     ],
     "no_nan_ids.test.js": [
       "coral-go/pkg/frontend/static/**"
@@ -709,7 +718,7 @@
       "coral-go/pkg/frontend/static/update_settings.js"
     ],
     "pane_census.test.mjs": [
-      "coral-go/**"
+      "coral-go/pkg/frontend/**"
     ],
     "panel_sandbox.test.js": [
       "coral-go/pkg/frontend/static/panel_host.html",
@@ -741,7 +750,7 @@
       "coral-go/internal/agent/testdata/preset_enforcement.golden"
     ],
     "prose_census.test.mjs": [
-      "coral-go/**"
+      "coral-go/pkg/frontend/**"
     ],
     "queue_cloud.test.mjs": [
       "coral-go/pkg/frontend/templates/index.html"
@@ -787,6 +796,7 @@
       "coral-go/pkg/frontend/templates/includes/modals.html"
     ],
     "settings_orchestrator_defaults.test.mjs": [
+      "coral-go/internal/agentmodels/thinking.go",
       "coral-go/pkg/frontend/static/settings_fields.js"
     ],
     "settings_view_census.test.mjs": [
@@ -822,7 +832,7 @@
       "coral-go/pkg/frontend/static/sw_register.js"
     ],
     "tab_family_census.test.mjs": [
-      "coral-go/**"
+      "coral-go/pkg/frontend/static/css/**"
     ],
     "table_inventory.test.mjs": [
       "coral-go/pkg/frontend/static/data_table.js"
