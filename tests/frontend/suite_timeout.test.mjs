@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { suiteTimeoutS } from './suite_timeout.mjs';
+import { suiteTimeoutS, MANUAL_SUITES, MAX_GATE_TIMEOUT_S } from './suite_timeout.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sto-'));
@@ -21,6 +21,14 @@ try {
 for (const f of ['keyboard_census_desktop_browser.test.js', 'phone_targets_census_browser.test.js', 'contrast_census_desktop_browser.test.js', 'phone_targets_census_hub_browser.test.js']) {
   assert.ok(suiteTimeoutS(here, f, 120) >= 300, `${f} asks for 300 s: a loaded machine takes longer than 120 s for it and that is not a failure`);
 }
+// A gate suite may not ask for more than a part can give (task #25342: a 6000 s sweep held cdp part 3/9 to its 50-minute job timeout twice): a suite over the cap is a manual one, named in MANUAL_SUITES
+for (const f of fs.readdirSync(here).filter(n => n.endsWith('.test.js'))) {
+  const s = suiteTimeoutS(here, f, 0);
+  if (s > MAX_GATE_TIMEOUT_S) assert.ok(f in MANUAL_SUITES, `${f} asks for ${s} s, over the ${MAX_GATE_TIMEOUT_S} s a gate suite may take: shorten it, or name it in MANUAL_SUITES (suite_timeout.mjs) so only --only runs it`);
+}
+for (const f of Object.keys(MANUAL_SUITES)) assert.ok(fs.existsSync(path.join(here, f)), `MANUAL_SUITES names ${f}, which is not a suite file`);
 const runner = fs.readFileSync(path.join(here, 'run_cdp_suites.mjs'), 'utf8');
 assert.match(runner, /suiteTimeoutS\(here, t, timeoutS\)/, 'the runner takes each suite\'s limit from suiteTimeoutS');
+assert.match(runner, /!\(f in MANUAL_SUITES\)/, 'the runner leaves manual suites out unless --only names them');
+assert.match(runner, /still running: \$\{t\}/, 'a suite that runs long says so with its name');
 console.log('PASS suite_timeout: the header lifts a long suite\'s limit, the four long censuses carry it, the runner uses it');
