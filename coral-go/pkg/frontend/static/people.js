@@ -113,7 +113,7 @@ export function rowPeople(item, server) {
     if (!last && !made) return null;
     const segs = [];
     if (made) { const g = document.createElement('span'); g.className = 'row-made'; g.textContent = `created by ${made.name}`; segs.push({ node: g }); } // grey: who made it comes first (mock part 3)
-    if (last && item.last_verb && (item.last_verb !== 'created' || !made)) segs.push(`${item.last_verb} by ${last.name}`);
+    if (last && item.last_verb && (item.last_verb !== 'created' || !made)) { const d = document.createElement('span'); d.className = 'row-did'; d.textContent = `${item.last_verb} by ${last.name}`; segs.push({ node: d }); } // bold, in the normal text colour (mock part 3)
     return { last: last || made, made, segs };
 }
 
