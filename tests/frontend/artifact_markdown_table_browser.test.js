@@ -69,5 +69,5 @@ const hexOf = data => String(data.digest || data.hex || data.id || '').replace(/
             assert.equal(got, source.replace(/\|Chapter[\s\S]*?\|Needs you\|/, table), 'only the table changed, written as a pipe table with its alignment and an escaped |');
             console.log(`PASS md table ${w}px: no read-only notice; type in a cell, Tab, Tab in the last cell adds a row, + Row; saved as a pipe table, the rest byte for byte`);
         }
-    } finally { await client.close(); }
+    } finally { if (author) await author.stop().catch(() => {}); await httpJson('DELETE', `/api/board/${B}`).catch(() => {}); await client.close(); } // QA: the suite's own board must not leak (--fail-on-leak); a board with a running agent refuses the delete (409), so the stand-in stops first
 })().catch(e => { console.error(e); process.exit(1); });
