@@ -17,13 +17,14 @@ const { coralReady } = require('./helpers/wait');
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
         await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
         for (const [id, jt] of [['orch', 'Orchestrator'], ['dev', 'Developer']]) assert.equal((await api('POST', `/api/board/${B}/subscribe`, { subscriber_id: id, job_title: jt })).status, 200);
-        const ids = [];
-        for (const [t, p] of [['One', 'low'], ['Two', 'low'], ['Three', 'low'], ['Four', 'low']]) { const r = await api('POST', `/api/board/${B}/tasks`, { title: t, body: 'x', created_by: 'orch', priority: p }); assert.ok(r.status < 300, JSON.stringify(r)); ids.push(r.body.id || r.body.task.id); }
+        for (const [t, p] of [['One', 'low'], ['Two', 'low'], ['Three', 'low'], ['Four', 'low']]) { const r = await api('POST', `/api/board/${B}/tasks`, { title: t, body: 'x', created_by: 'orch', priority: p }); assert.ok(r.status < 300, JSON.stringify(r)); }
         await ev(`window.openTeamPage(${JSON.stringify(B)}, { tab: 'tasks' }); true`);
         await waitFor(`document.querySelectorAll('#team-panel-tasks .ir-row[data-task-id]').length === 4`, 'the four tasks', 15000);
         const row = (i) => `document.querySelectorAll('#team-panel-tasks .ir-row[data-task-id] [data-ir-ctl=select]')[${i}]`;
         const state = () => ev(`(() => { const r = document.querySelector('#team-panel-tasks .list-bar-search-row'); const bar = document.querySelector('#team-panel-tasks .dt-bar'); return { selecting: r.classList.contains('team-toolbar-selecting'), count: bar && !bar.hidden ? bar.querySelector('.dt-bar-count').textContent : '', search: !!r.querySelector('.list-bar-search') && getComputedStyle(r.querySelector('.list-bar-search')).display !== 'none', actions: bar ? [...bar.querySelectorAll('button')].map(b => b.textContent) : [] }; })()`);
         assert.equal((await state()).selecting, false, 'not selecting at first');
+        // the rows' order is Updated, newest first, and a task's time is in whole seconds: tasks made across a second boundary list differently, so the two selected are read from the rows, not assumed to be the first two made (task #25334)
+        const picked = JSON.parse(await ev(`JSON.stringify([${row(0)}, ${row(1)}].map(c => c.closest('.ir-row').dataset.taskId))`));
         await ev(`${row(0)}.click(); ${row(1)}.click(); true`);
         let s = await state();
         assert.deepEqual([s.selecting, s.count, s.search], [true, '2 selected', true], 'the bar takes the line, the search field stays ' + JSON.stringify(s));
@@ -41,7 +42,7 @@ const { coralReady } = require('./helpers/wait');
         await waitFor(`[...document.querySelectorAll('.toast .toast-message')].some(t => t.textContent === 'Set the priority of 2 tasks')`, 'the priority applied to both tasks', 10000);
         await waitFor(`!document.querySelector('#team-panel-tasks .list-bar-search-row').classList.contains('team-toolbar-selecting')`, 'the selection is cleared and the toolbar is back', 10000);
         s = await state(); assert.equal(s.selecting, false, 'the selection is cleared and the toolbar is back after the action');
-        for (const id of [ids[0], ids[1]]) assert.equal((await api('GET', `/api/board/${B}/tasks/${id}`)).body.priority || (await api('GET', `/api/board/${B}/tasks/${id}`)).body.task.priority, 'high', 'the server has it');
+        for (const id of picked) assert.equal((await api('GET', `/api/board/${B}/tasks/${id}`)).body.priority || (await api('GET', `/api/board/${B}/tasks/${id}`)).body.task.priority, 'high', 'the server has it');
         // Reassign
         const reassignedId = await ev(`${row(2)}.closest('.ir-row').dataset.taskId`);
         await ev(`${row(2)}.click(); true`);
