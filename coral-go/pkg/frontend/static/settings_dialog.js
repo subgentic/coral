@@ -31,7 +31,8 @@ export async function showSettingsModal(group, { current = () => true } = {}) {
     importOnce('./terminal_backend.js').then(m => m.loadTerminalBackendRow()).catch(() => {}); // #3634
     whenPaneShown('settings-pane-cleanup', 'worktrees', () => importOnce('./worktrees_panel.js').then(m => m.loadWorktrees()).catch(() => {})); // the kept worktrees, in Storage and cleanup (#6743)
     importOnce('./security_settings.js').then(m => m.loadSecurityRow()).catch(() => {}); // #3948
-    importOnce('./people_settings.js').then(m => m.drawPeopleSettings()).catch(() => {}); // your name and the people on a shared Coral (task #25340)
+    const drawPeople = () => importOnce('./people_settings.js').then(m => m.drawPeopleSettings()).catch(() => {}); // your name and the people on a shared Coral (task #25340)
+    if (isCloud()) drawPeople(); else importOnce('./cloud_connect.js').then(m => m.whenHubLinked(drawPeople)).catch(() => {}); // here, only once a Hub link shows: a Coral nobody shares loads nothing new (task #25414)
     if (!isCloud() && document.getElementById('settings-pane-chief')?.hidden === false) mountChief(); // the Chief screen's modules load when its group is shown, not with every open (#11796)
     const s = state.settings || {};
     // What this dialog opens with: Save sends only the fields that end up different from it.

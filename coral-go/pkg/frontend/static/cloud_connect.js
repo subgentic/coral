@@ -66,6 +66,18 @@ function newPairingSecret() {
 }
 
 /** One connect panel: `root` holds the data-cloud parts; onState(st) follows every status. */
+
+/* How many Hub links this computer has, as the links list last read them (task #25414). People share a Coral only through a link (a removed link's posts show as "Operator"), so
+ * Settings reads the people (GET /api/people, people_settings.js) only when there is one: a Coral nobody shares opens Settings with no new fetch or module. */
+let hubLinkCount = null, onHubLinked = null;
+function noteHubLinks(count) {
+    hubLinkCount = count;
+    if (count > 0 && onHubLinked) { const f = onHubLinked; onHubLinked = null; f(); }
+    if (count === 0) document.getElementById('settings-people')?.remove(); // the last link removed: nobody shares it now
+}
+/** Run fn now when this computer has a Hub link, else once the links list shows one. One waiter: the open Settings dialog's. */
+export function whenHubLinked(fn) { if (hubLinkCount > 0) fn(); else onHubLinked = fn; }
+
 class CloudPanel {
     constructor(root, onState) {
         this.root = root;
@@ -338,6 +350,7 @@ class CloudPanel {
     }
 
     drawLinks(links) {
+        noteHubLinks(links.filter(l => linkRowWords(l).id).length);
         const box = this.part('links');
         const list = this.part('links-list');
         const say = this.part('links-say');
