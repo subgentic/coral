@@ -10,6 +10,7 @@ import { showToast } from './utils.js';
 import { browserLocal } from './safe_storage.js';
 import { sessionKey } from './state.js';
 import { NOTES_PREFIX } from './chat_notes_kept.js';
+import { scrollBehavior } from './motion.js';
 
 const MAX_NOTES = 20, MAX_QUOTE = 4000, MAX_QUESTION = 1000;
 
@@ -186,7 +187,7 @@ async function jump(n) {
     let s = shown.get(n.id);
     if (!s) { const live = await importOnce('./live_history.js'); await live.jumpToLiveMessage(n.bid); sync(); s = shown.get(n.id); }
     if (!s) { showToast('That message is not on this page. Scroll up to load it.', true); return; }
-    s.marks[0].scrollIntoView({ block: 'center', behavior: 'smooth' });
+    s.marks[0].scrollIntoView({ block: 'center', behavior: scrollBehavior() });
     s.marks.forEach(x => { x.classList.remove('pulse'); void x.offsetWidth; x.classList.add('pulse'); });
 }
 
