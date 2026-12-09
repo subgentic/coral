@@ -195,6 +195,8 @@ const NAMES = [['lnk-25340a01', 'hub-user-0000a001', 'Maya Chen'], ['lnk-25340a0
         await ev(`window.hideSettingsModal(); true`);
         console.log('   \u2713');
 
+        await require('./helpers/people_remote_card')({ ev, waitFor, Page, Fetch: client.Fetch, client, baseURL: BASE });
+
         console.log('8. First connect through a self-hosted Hub: "What should this Coral call you?" (the Hub\'s answers stood in for)');
         await open(1280, 900, false, 'dark');
         await ev(`(() => { const real = window.fetch; window.__puts = []; window.fetch = (u, o) => { u = String(u);

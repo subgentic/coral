@@ -28,7 +28,7 @@ export function initialsOf(name) {
     return (chars[0] || '?').toUpperCase() + (chars[1] || '').toLowerCase();
 }
 
-function build(data) {
+function build(data, server) {
     const list = Array.isArray(data?.people) ? data.people : [];
     const me = String(data?.me || '');
     const counts = new Map();
@@ -37,7 +37,7 @@ function build(data) {
     list.forEach((p, i) => {
         const name = String(p.name || ''), anon = !name;
         byKey.set(String(p.key), {
-            key: String(p.key), name: name || 'Operator', anon, from: String(p.from || ''), kind: String(p.kind || ''), n: Number(p.n) || 0, set: String(p.set || ''),
+            key: String(p.key), server: normServer(server), name: name || 'Operator', anon, from: String(p.from || ''), kind: String(p.kind || ''), n: Number(p.n) || 0, set: String(p.set || ''),
             first: String(p.first || ''), last: String(p.last || ''), today: Number(p.today) || 0,
             color: i % COLOURS + 1, initials: initialsOf(name), you: String(p.key) === me,
             strong: !anon && counts.get(name.toLowerCase()) > 1, // two people typed the same name: where they come from is shown in the normal text colour (mock part 5)
@@ -68,7 +68,7 @@ export function loadPeople(force = false, server) {
         try {
             await loadStyles('people.css');
             const r = await serverFetch(server, '/api/people', { headers: { Accept: 'application/json' } });
-            const next = r.ok ? build(await r.json()) : build(null);
+            const next = r.ok ? build(await r.json(), server) : build(null, server);
             const changed = JSON.stringify(next.list) !== JSON.stringify(s.state.list) || next.me !== s.state.me;
             s.state = next;
             s.at = Date.now();
@@ -146,7 +146,7 @@ export function bylineHtml(p, { withMark = false, you = true, card = true } = {}
     if (!p) return '';
     const label = `${p.name}${p.you && you ? ' (you)' : ''}, ${p.via}`;
     const opens = card ? ` role="button" tabindex="0" data-key-click data-on-click="person-card" aria-label="${escapeAttr(label)}"` : ''; // not inside another button (a row's head): there the row opens
-    return `<span class="by" data-person="${escapeAttr(p.key)}"${opens}>${withMark ? markHtml(p) : ''}<b>${escapeHtml(p.name)}</b>${p.you && you ? '<i>(you)</i>' : ''}<span class="via${p.strong ? ' strong' : ''}">${escapeHtml(p.via)}</span></span>`;
+    return `<span class="by" data-person="${escapeAttr(p.key)}" data-server="${escapeAttr(p.server || 'local')}"${opens}>${withMark ? markHtml(p) : ''}<b>${escapeHtml(p.name)}</b>${p.you && you ? '<i>(you)</i>' : ''}<span class="via${p.strong ? ' strong' : ''}">${escapeHtml(p.via)}</span></span>`;
 }
 
 /** The same byline as a node (task #25368, the file viewer, the version list and the comment panel): built with textContent, no markup. The mark comes first; it opens the person's card like bylineHtml's. */
@@ -209,7 +209,7 @@ function closeCard(back = false) {
     if (back && from?.isConnected) from.focus();
 }
 function openCard(el) {
-    const p = personOf(el.dataset.person);
+    const p = personOf(el.dataset.person, el.dataset.server);
     const already = document.querySelector('.person-card');
     if (already && already._from === el) { closeCard(true); return; }
     closeCard();
