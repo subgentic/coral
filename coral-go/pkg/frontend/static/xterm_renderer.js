@@ -4,6 +4,7 @@ import { terminalFontFor, DESKTOP_FONT, isPhoneViewer } from './terminal_font.js
 import { isLeaveKey, isMacTabKey, isTerminalToggleKey, isWindows } from './terminal_leave_key.js';
 import { setTerminalFocused, setTerminalSize, setTerminalState } from './terminal_statusbar.js';
 import { state } from './state.js';
+import { importOnce } from './import_once.js';
 import { markRestarting, currentIsRestarting, showRestartingOverlay, hideSessionOverlay } from './session_overlay.js';
 import { isInteractiveOwner, claimOwnership, ownershipSessionId } from './ownership.js';
 import { dbg, showToast } from './utils.js';
@@ -15,6 +16,8 @@ import { browserLocal } from './safe_storage.js';
 import { cellHeight, clearRenderer, onUserInput, screenElement, watchCanvasScale } from './xterm_internals.js'; // the only place that reads what xterm does not document (#5411)
 
 let terminal = null;
+// Keep input anchors only for this socket. xterm disposes them with scrollback.
+const _humanInputMarkers = new Map();
 let _stopCanvasScale = null; // ends the canvas-scale watch of the terminal above (#6596)
 let fitAddon = null;
 let terminalWs = null;
@@ -938,7 +941,33 @@ export function connectTerminalWs(name, agentType, sessionId, server) {
             dbg('terminalWs msg #' + _msgCount, { type: data.type, hasTerminal: !!terminal,
                 cols: terminal?.cols, rows: terminal?.rows });
         }
-        if (data.type === "terminal_closed") {
+        if (data.type === "human_input") {
+            if (!terminal || !data.person || data.id == null || !['typed', 'pressed'].includes(data.kind)) return;
+            const id = String(data.id);
+            if (_humanInputMarkers.has(id)) return;
+            const target = terminal;
+            // Flush already queued output before anchoring. The empty write adds
+            // no bytes; subsequent echo stays after this callback in xterm's queue.
+            _humanInputMarkers.set(id, null);
+            target.write('', () => {
+                if (myGeneration !== _wsGeneration || terminal !== target || !_humanInputMarkers.has(id)) return;
+                const marker = target.registerMarker(0);
+                if (!marker) { _humanInputMarkers.delete(id); return; }
+                _humanInputMarkers.set(id, marker);
+                marker.onDispose(() => _humanInputMarkers.delete(id));
+                if (_humanInputMarkers.size > 2000) {
+                    const oldest = _humanInputMarkers.keys().next().value;
+                    _humanInputMarkers.get(oldest)?.dispose();
+                    _humanInputMarkers.delete(oldest);
+                }
+                importOnce('./terminal_people.js').then(m => m.decorateInput(target, marker, data, srv, sessionId)).catch(() => marker.dispose());
+            });
+        } else if (data.type === "human_input_void") {
+            const id = String(data.id);
+            _humanInputMarkers.get(id)?.dispose();
+            _humanInputMarkers.delete(id);
+            importOnce('./agent_writers.js').then(m => m.loadWriters(sessionId, srv, true)).catch(() => {});
+        } else if (data.type === "terminal_closed") {
             _paneClosed = true;
             _setDisconnectedBadge(false);
             _setSessionEndedOverlay(true);
@@ -1025,6 +1054,8 @@ export function disconnectTerminalWs() {
     dbg('disconnectTerminalWs', { hadWs: !!terminalWs, connectedSession: _connectedSessionId });
     // Bump generation BEFORE closing so the old onclose handler is suppressed
     _wsGeneration++;
+    for (const marker of _humanInputMarkers.values()) marker?.dispose();
+    _humanInputMarkers.clear();
     _connectedSessionId = null;
     _connectedServer = 'local';
     _inputQueue = [];

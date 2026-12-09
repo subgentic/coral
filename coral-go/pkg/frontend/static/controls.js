@@ -472,6 +472,7 @@ export function renderQuickActions() {
         <span class="toolbar-spacer"></span>
         <div class="toolbar-group toolbar-group-nav">
             ${navButtons}
+            <span class="agent-send-as" hidden></span>
             <div class="toolbar-send-split">
                 <button class="btn btn-primary btn-small btn-nav btn-send" data-coral-hook="send-button" data-on-click="cmd-send" data-tooltip="Sends your message to the agent" aria-label="Send command">${SVGO.o3}<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg></button>
                 <button class="btn btn-primary btn-icon btn-small btn-nav btn-send-dropdown" data-on-click="cmd-send-menu" aria-label="Send options" title="Send options" aria-haspopup="menu" aria-expanded="false">
@@ -501,6 +502,8 @@ export function renderQuickActions() {
         </div>
     `;
     if (chipBar) toolbar.prepend(chipBar);
+    const bylineServer = currentServer(), bylineSession = state.currentSession?.session_id;
+    importOnce('./chat_people.js').then(m => m.paintComposer(toolbar, bylineServer, bylineSession)).catch(() => {});
     syncSendStarting(); // the new Send button has its own words: a starting agent's say why a message waits (#6382)
 }
 

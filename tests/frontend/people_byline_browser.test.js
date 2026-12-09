@@ -35,7 +35,7 @@ const NAMES = [['lnk-25340a01', 'hub-user-0000a001', 'Maya Chen'], ['lnk-25340a0
     const { Page, Runtime, Emulation, Input } = client;
     const ev = async expression => { const r = await Runtime.evaluate({ expression, returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails).slice(0, 500)); return r.result.value; };
     const { waitFor, coralReady, settle } = require('./helpers/wait').bind(ev);
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = async (n, full = false) => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png', ...(full ? { captureBeyondViewport: true, clip: { x: 0, y: 0, width: (await Page.getLayoutMetrics()).cssContentSize.width, height: (await Page.getLayoutMetrics()).cssContentSize.height, scale: 1 } } : {}) })).data, 'base64')); };
     const S = `(window.__coralStatic || '/static/')`;
     const theme = t => ev(`(async () => { const sc = await import(${S} + 'settings_core.js'); sc.clearCustomThemeVars(); sc.applyTheme(${JSON.stringify(t)}); return true; })()`);
     const api = (m, p, body) => ev(`fetch(${JSON.stringify(p)}, { method: ${JSON.stringify(m)}, headers: { 'Content-Type': 'application/json' }${body ? `, body: ${JSON.stringify(JSON.stringify(body))}` : ''} }).then(async r => ({ status: r.status, body: await r.json().catch(() => null) }))`);
@@ -135,6 +135,15 @@ const NAMES = [['lnk-25340a01', 'hub-user-0000a001', 'Maya Chen'], ['lnk-25340a0
         await shot('people-board-chat-1280-dark');
         await ev(`[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Table' && b.closest('.mb-table-tools, .board-view-toggle, [role="group"]')).click(); true`);
         await waitFor(`document.getElementById('mb-messages').classList.contains('mb-table')`, 'the Table view again', { timeout: 5000 });
+        console.log('   \u2713');
+
+        console.log('3c. Agent chat/composer/terminal: one writer hides attribution; two reveal both');
+        const mayaKey = await ev(`(async()=>{const p=await import(${S}+'people.js'); return p.people('local').list.find(x=>x.name==='Maya Chen').key;})()`);
+        await require('./helpers/agent_people_cases')({ ev, waitFor, boardFile: BOARD, mayaKey, mayaLink: LINKS[0][0], mayaUser: 'hub-user-0000a001' });
+        console.log('   \u2713');
+
+        console.log('3d. Production agent view: writer threshold, responsive bylines, HTTP terminal event');
+        await require('./helpers/agent_people_live_cases')({ ev, waitFor, api, boardFile: BOARD, mayaKey, mayaLink: LINKS[0][0], mayaUser: 'hub-user-0000a001', Emulation, shot, theme });
         console.log('   \u2713');
 
         console.log('4. A phone (390, light): the same bylines, the grey part may wrap, nothing runs out of the row');
@@ -238,6 +247,16 @@ const NAMES = [['lnk-25340a01', 'hub-user-0000a001', 'Maya Chen'], ['lnk-25340a0
         console.log('people_byline: all checks passed');
     } finally {
         await cleanUp().catch(e => console.error('cleanup:', e.message));
+        if (process.env.CORAL_AGENT_MOCK_HTML && process.env.CORAL_SCREENSHOT_DIR) {
+            const html = fs.readFileSync(process.env.CORAL_AGENT_MOCK_HTML, 'utf8');
+            for (const [width, mobile, color, selector] of [[1280,false,'dark','.page.t-dark:not(.ph)'],[1280,false,'light','.page.t-light:not(.ph)'],[390,true,'dark','.page.ph.t-dark'],[390,true,'light','.page.ph.t-light']]) {
+                await Emulation.setDeviceMetricsOverride({width,height:844,deviceScaleFactor:1,mobile});
+                const loaded = Page.loadEventFired();
+                await Page.navigate({url:'data:text/html;base64,'+Buffer.from(html).toString('base64')}); await loaded;
+                await ev(`(()=>{const page=document.querySelector(${JSON.stringify(selector)}).cloneNode(true);document.body.replaceChildren(page);document.body.style.margin='0';document.body.style.padding='0';page.style.margin='0';return true;})()`);
+                await shot(`approved-mock-${width}-${color}`, true);
+            }
+        }
         await client.close().catch(() => {});
     }
 })().catch(e => { console.error(e); process.exit(1); });

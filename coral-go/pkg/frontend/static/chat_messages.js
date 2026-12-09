@@ -1,4 +1,6 @@
-import { loadedModule } from './import_once.js';
+import { state } from './state.js';
+import { currentServer } from './server_base.js';
+import { loadedModule, importOnce } from './import_once.js';
 /* Drawing a chat's messages (moved out of live_chat.js, #5065; no behaviour change; the copy button's click listener stays in live_chat.js, which registers it after its own earlier ones). */
 import { loadStyles } from './lazy_styles.js';
 import { markHidden } from './visible_marks.js';
@@ -79,6 +81,10 @@ function renderOneMessage(msg, container, agentType) {
         if (msg.key) { bubble.dataset.msgKey = msg.key; bubble.dataset.said = msg.timestamp || ""; } // Save for Later finds the message again by this (#4510)
         wireThumbs(bubble);
         appendContent(container, bubble);
+        if (msg.person) {
+            const server = currentServer(), session = state.currentSession?.session_id;
+            importOnce('./chat_people.js').then(m => m.decorateBubble(bubble, msg.person, server, session)).catch(() => {});
+        }
     } else if (msg.type === "assistant") {
         if (msg.text) {
             const bubble = makeBubble(`chat-bubble assistant${msg.phase === "commentary" ? " commentary" : ""}`,
