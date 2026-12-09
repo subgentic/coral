@@ -1,5 +1,36 @@
 # Release Notes
 
+## v2.1.35 — Notes on the chat, a steadier screen, Orchestrators that stay awake
+
+Task numbers in brackets. Built on v2.1.34. A prerelease until the Operator approves it.
+
+### Changes
+
+#### What you will notice first
+
+- **Notes on the chat** (#25298): select words in an agent's reply, ask a question about them, and the note goes with your next message; the sent message shows what the agent received.
+- **The screen no longer jumps on redraw** (#25228, #25296): polled queues and Inbox folders keep their reading position, and the alerts offer and the usage-statistics strip reserve their space so controls stay reachable.
+- **Orchestrators are never put to sleep automatically**, and a failed Wake says why and what to do (#25300).
+
+#### Other
+
+- The Hub tunnel reconnects at once when the computer wakes or the clock jumps, keeping the Hub's retry-later floor (#25301, #25308).
+- Inbox Goals: a goal row keeps its fold while the list reads again, past 200 goals (#25297).
+- The Orchestrator's action prompt is shorter, and every agent's Windows launch line stays under 30,000 characters (#25313, #25315); pi gets its system prompt as a file path (Windows PR #343).
+- The temp-folder sweep also removes a crashed session's `claude_sys` files (#25322).
+- Dropbox: a refused share shows the cleaned first line of Dropbox's reply, and an undo ends when the unshare is refused (#25339).
+- Jumping to a chat note honours Reduce motion (#25330).
+
+### Test and gate fixes in this release
+
+- Every goroutine recovers a panic, including the wake watcher (#25324).
+- The browser gate: the 6000 s polled-screen sweep is a manual suite, a long suite names itself every 2 min, and no gate suite may ask for more than 900 s (#25342).
+- Flaky tests fixed: tasks_bulk reads the tasks it selected (#25334), and Inbox and toast geometry checks wait for the reserved layout (#25329).
+
+### Known issues
+
+- Share to Google is still experimental and off by default.
+
 ## v2.1.34 — Live Markdown editing, Open Coral on your phone, workflow steps a team can follow and change
 
 Task numbers in brackets. Built on v2.1.33. A prerelease until the Operator approves it.
