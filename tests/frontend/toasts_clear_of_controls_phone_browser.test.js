@@ -12,6 +12,7 @@ async function httpJson(method, p, body) { const r = await fetch(BASE + p, { met
 
 (async () => {
     const { Page, Emulation, ev, waitFor, PRELOAD, install, select, firstPage } = await connect();
+    const { waitStable } = require('./helpers/wait').bind(ev);
     const S = `(window.__coralStatic || '/static/')`;
     const results = [];
     const check = (label, cond, detail) => { results.push(!!cond); console.log(`[${cond ? 'PASS' : 'FAIL'}] ${label}${detail !== undefined ? ' - ' + detail : ''}`); };
@@ -37,6 +38,10 @@ async function httpJson(method, p, body) { const r = await fetch(BASE + p, { met
         await waitFor(`!!document.querySelector('#command-input') && document.querySelector('.mobile-send-btn[data-on-click="cmd-send"]').getClientRects().length > 0`, 'the composer', 20000);
         await openAll();
         await waitFor(`document.querySelectorAll('.toast').length >= 2 && document.querySelectorAll('.update-toast').length >= 4`, 'the notices', 8000);
+        // showToast schedules placement for the next frame; the notice nodes
+        // existing does not mean the lazy header and its ResizeObserver settled.
+        await ev(`document.fonts.ready.then(() => true)`);
+        await waitStable(`JSON.stringify(['#live-session-view .terminal-header','#notices'].map(s => document.querySelector(s)?.getBoundingClientRect().toJSON()))`, 'the agent header and notice placement', 400);
         const geo = await ev(`(() => { const r = e => { const b = e.getBoundingClientRect(); return { t: Math.round(b.top), b: Math.round(b.bottom), l: Math.round(b.left), r: Math.round(b.right) }; }; const st = document.getElementById('warning-toasts');
             return { bar: r(document.querySelector('header.top-bar')), notes: [...st.children].map(c => r(c)), stack: r(st), toasts: [...document.querySelectorAll('.toast')].map(r), update: r(document.getElementById('update-toast')), vh: innerHeight, vw: innerWidth, composer: r(document.getElementById('command-input')), send: r(document.querySelector('.mobile-send-btn[data-on-click="cmd-send"]')) }; })()`);
         check('phone: the notices start below the top bar, not over it', geo.stack.t >= geo.bar.b, JSON.stringify({ bar: geo.bar, stack: geo.stack }));
