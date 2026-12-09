@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/naming"
@@ -96,5 +97,29 @@ func (h *SessionsHandler) refuseMemberName(w http.ResponseWriter, ctx context.Co
 	}
 	body["message"] = body["error"]
 	writeJSON(w, http.StatusConflict, body)
+	return true
+}
+
+// refusePersonName answers an agent name that a person on this Coral goes by, or a look-alike of it (task #25376), with 409 person_name and the name that was asked for; true when it did. memberID, when
+// given, is the agent the name is for: one that already went by it (with role, that role) keeps it, so a restart or a re-join is never refused. A check that could not be made refuses (500).
+func refusePersonName(w http.ResponseWriter, ctx context.Context, bs *board.Store, name, memberID, role string) bool {
+	if bs == nil || strings.TrimSpace(name) == "" || board.IsOperatorName(name) {
+		return false
+	}
+	taken, err := bs.PersonNameTaken(ctx, name)
+	if err == nil && taken && memberID != "" {
+		var had bool
+		if had, err = bs.IsMemberName(ctx, memberID, role); had {
+			taken = false
+		}
+	}
+	if err != nil {
+		errInternalServer(w, "could not check the name against the people on this Coral")
+		return true
+	}
+	if !taken {
+		return false
+	}
+	writeError(w, http.StatusConflict, "person_name", board.PersonNameRefusal(name))
 	return true
 }

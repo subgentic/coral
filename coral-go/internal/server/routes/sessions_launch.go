@@ -141,6 +141,10 @@ func (h *SessionsHandler) Launch(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "reserved_name", board.ErrReservedMemberName.Error())
 		return
 	}
+	if body.AgentType != at.Terminal && refusePersonName(w, r.Context(), h.bs, body.DisplayName, naming.SubscriberID(body.DisplayName, body.AgentType), "") { // a person's name, or a look-alike, is not an agent's (task #25376)
+		attempt.Finish(tracking.OutcomeFailure, tracking.FailNameReserved, 0, 1)
+		return
+	}
 	if body.BoardName != "" && body.DisplayName != "" && (body.BoardServer == "" || body.BoardServer == "local") && !boardCreated && body.AgentType != at.Terminal {
 		if h.refuseMemberName(w, r.Context(), body.BoardName, naming.SubscriberID(body.DisplayName, body.AgentType), "") { // names are unique in a team, archived agents included (#19673)
 			attempt.Finish(tracking.OutcomeFailure, tracking.FailNameTaken, 0, 1)

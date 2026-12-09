@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"sort"
 	"strings"
 	"sync"
@@ -195,29 +196,79 @@ func CleanPersonName(raw string) (string, error) {
 	return n, nil
 }
 
-// reservedPersonNames may never be a person's name, whatever the case: the names Coral and its agents speak as.
-var reservedPersonNames = []string{"operator", "orchestrator", "coral", "coral hub", "this computer", "system", "unknown"}
+// reservedPersonNames may never be a person's name, nor a look-alike of one (nameSkeleton): the names Coral and its agents speak as, written as Coral shows them.
+var reservedPersonNames = []string{"Operator", "Orchestrator", "Coral", "Coral Hub", "this computer", "System", "unknown"}
 
-// CheckPersonName is CleanPersonName and the reserved-name rule: no Coral name and no name an agent on this computer goes by (its member name or role on any board), so a person cannot pose as one.
+// nameSkeleton is the form two names are compared in to see whether one passes for the other (task #25376): normalizeName (case, spacing, invisible characters, fullwidth letters and letters of other
+// scripts that look like Latin ones, from Unicode's confusables table, with combining marks dropped), after NFKC and asciiLookalikes (a capital I, a 1 and a bar read as l; a 0 as o), and "rn" read as "m"
+// and "vv" as "w". "0perator", "Orchestrat0r", "Оperator" (Cyrillic О) and "Lead Deve1oper" have the skeleton of the name they imitate.
+func nameSkeleton(s string) string {
+	return strings.NewReplacer("rn", "m", "vv", "w").Replace(normalizeName(asciiLookalikes(norm.NFKC.String(s))))
+}
+
+// CheckPersonName is CleanPersonName and the reserved-name rule: no Coral name and no name an agent on this computer goes by (its member name or role on any board), nor a look-alike of one (nameSkeleton),
+// so a person cannot pose as one. A refusal says which name it clashes with, and that it only looks like it when it is not the same.
 func (s *Store) CheckPersonName(ctx context.Context, raw string) (string, error) {
 	n, err := CleanPersonName(raw)
 	if err != nil {
 		return "", err
 	}
-	fold := strings.ToLower(n)
+	sk := nameSkeleton(n)
+	clash := func(other, whose string) error {
+		if strings.EqualFold(n, other) {
+			return ErrPersonName{fmt.Sprintf("That name is %s. Pick another.", whose)}
+		}
+		return ErrPersonName{fmt.Sprintf("%q looks like %q, %s. Pick another.", n, other, whose)}
+	}
 	for _, r := range reservedPersonNames {
-		if fold == r {
-			return "", ErrPersonName{"That name is Coral's own. Pick another."}
+		if sk == nameSkeleton(r) {
+			return "", clash(r, "Coral's own")
 		}
 	}
-	var hits int
-	if err := s.db.GetContext(ctx, &hits, `SELECT COUNT(*) FROM board_subscribers WHERE lower(subscriber_id) = ? OR lower(COALESCE(job_title, '')) = ?`, fold, fold); err != nil {
+	if IsReservedName(n) {
+		return "", ErrPersonName{"That name is Coral's own. Pick another."}
+	}
+	var agents []string
+	if err := s.db.SelectContext(ctx, &agents, `SELECT DISTINCT subscriber_id FROM board_subscribers UNION SELECT DISTINCT job_title FROM board_subscribers WHERE COALESCE(job_title, '') != ''`); err != nil {
 		return "", err
 	}
-	if hits > 0 {
-		return "", ErrPersonName{"An agent here goes by that name. Pick another."}
+	for _, a := range agents {
+		if a != "" && nameSkeleton(a) == sk {
+			return "", clash(a, "the name of an agent here")
+		}
 	}
 	return n, nil
+}
+
+// PersonNameTaken reports whether name, or a look-alike of it (nameSkeleton), is the name a person set on this Coral (task #25376): an agent made later may not go by it. It does not say whose name it is.
+func (s *Store) PersonNameTaken(ctx context.Context, name string) (bool, error) {
+	sk := nameSkeleton(name)
+	if sk == "" {
+		return false, nil
+	}
+	var names []string
+	if err := s.db.SelectContext(ctx, &names, `SELECT name FROM hub_people WHERE name != ''`); err != nil {
+		return false, err
+	}
+	for _, p := range names {
+		if nameSkeleton(p) == sk {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// PersonNameRefusal is the answer to an agent name PersonNameTaken refuses. It names the name that was asked for, never the person's stored name (an agent must not learn a person's name, task #25340 rule 3).
+func PersonNameRefusal(name string) string {
+	return fmt.Sprintf("An agent can't be named %q: a person on this Coral goes by that name, or one that looks like it. Pick another name.", name)
+}
+
+// IsMemberName reports whether an agent already goes by memberID on any board (with role "": any role; else with that role, exactly): a restart or a re-join of an agent that had the name before a person
+// took it is not refused.
+func (s *Store) IsMemberName(ctx context.Context, memberID, role string) (bool, error) {
+	var n int
+	err := s.db.GetContext(ctx, &n, `SELECT COUNT(*) FROM board_subscribers WHERE subscriber_id = ? AND (? = '' OR COALESCE(job_title, '') = ?)`, memberID, role, role)
+	return n > 0, err
 }
 
 // SetHubPersonName stores the name of the person behind (linkID, hubUser). The name must already have passed CheckPersonName.
