@@ -277,6 +277,9 @@ func refusalApplies(agyEvent, sessionName string) bool {
 	return agyEvent == "" && (strings.HasPrefix(sessionName, "claude-") || strings.HasPrefix(sessionName, "codex-"))
 }
 
+// timeoutNote is what the agent is told when its go test was given -timeout 60m (the Makefile value; internal/resources.GoTestTimeout).
+const timeoutNote = "Coral added -timeout 60m to your go test (it had none; Go stops a package at 10 minutes otherwise, and internal/server/routes needs 25 to 32). Give your own -timeout to change it."
+
 // preToolRun is the PreToolUse hook output that has Claude Code run run in place of the Bash command (updatedInput: the tool's whole input, its command replaced, the rest as the agent gave it). nil when the call
 // carries no command to replace. It makes NO permission decision: the changed call goes through Claude's normal permission flow (prompt, rules and mode), evaluated against the changed input.
 func preToolRun(d map[string]any, run string) []byte {
@@ -292,12 +295,14 @@ func preToolRun(d map[string]any, run string) []byte {
 		changed[k] = v
 	}
 	changed["command"] = run
-	out, err := json.Marshal(map[string]any{
-		"hookSpecificOutput": map[string]any{
-			"hookEventName": "PreToolUse",
-			"updatedInput":  changed, // no permissionDecision: Claude's own permission flow decides on the changed command, as it does for any call (an "allow" here would skip the prompt, Security's MUST on #17587)
-		},
-	})
+	hso := map[string]any{
+		"hookEventName": "PreToolUse",
+		"updatedInput":  changed, // no permissionDecision: Claude's own permission flow decides on the changed command, as it does for any call (an "allow" here would skip the prompt, Security's MUST on #17587)
+	}
+	if !strings.HasPrefix(run, "coral-board heavy run") { // a command run here with only its go test timeout added (#25358): the agent is told so, in the hook's own context and not in the command
+		hso["additionalContext"] = timeoutNote
+	}
+	out, err := json.Marshal(map[string]any{"hookSpecificOutput": hso})
 	if err != nil {
 		return nil
 	}

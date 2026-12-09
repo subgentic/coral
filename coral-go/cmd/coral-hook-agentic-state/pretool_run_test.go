@@ -55,3 +55,15 @@ func TestARefusalWinsOverARun(t *testing.T) {
 		t.Errorf("why %q run %q", why, run)
 	}
 }
+
+// #25400: a go test given its timeout here is told so in additionalContext, not by a command put in front of it; a command sent to another machine carries no such note.
+func TestAGoTestTimeoutRewriteIsToldInContextAndARemoteRunIsNot(t *testing.T) {
+	d := map[string]any{"tool_input": map[string]any{"command": "go test ./..."}}
+	out := string(preToolRun(d, "go test -timeout 60m ./..."))
+	if !strings.Contains(out, "additionalContext") || !strings.Contains(out, "-timeout 60m") {
+		t.Errorf("the agent is told what was added: %s", out)
+	}
+	if out := string(preToolRun(d, "coral-board heavy run -- 'go test ./...'")); strings.Contains(out, "additionalContext") {
+		t.Errorf("a remote run carries no timeout note: %s", out)
+	}
+}
