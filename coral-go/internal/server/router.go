@@ -1089,6 +1089,9 @@ func (s *Server) registerSystem(r *chi.Mux, h *routeHandlers) {
 		r.Get("/api/servers/provision/{plan}", prov.Status)
 		r.Post("/api/servers/provision/{plan}/forget-key", prov.ForgetKey)
 		r.Delete("/api/servers/provision/{plan}", prov.Cancel)
+		// Connect to a Coral already running on another computer, over SSH (task #25318): the plan and host-key step above, then the check and the save.
+		r.With(routes.RefuseSignInLink).Post("/api/servers/connect-ssh/{plan}/check", prov.ConnectCheck)
+		r.With(routes.RefuseSignInLink).Post("/api/servers/connect-ssh/{plan}/save", prov.ConnectSave)
 		r.Post("/api/servers/{id}/reconnect", rsHandler.Reconnect)
 		remoteResolver := routes.NewRemoteResolver(rsHandler.Store())
 		if id, err := hubowner.HubID(s.cfg.CoralDir()); err == nil {

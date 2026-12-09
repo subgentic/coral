@@ -67,6 +67,8 @@ type RemoteHealth struct {
 	Err     string
 	// OwnerLinks is the remote's hub_owner_links: 1 or more when it keeps one owner stamp secret per hub (#21213), 0 for an older Coral that holds one.
 	OwnerLinks int
+	// InstanceID is the instance id the remote's /api/health reports (a new one at each start of that Coral; "" from a Coral older than v2.0.9). Read by CheckTargetHealth only.
+	InstanceID string
 }
 
 // normalizeRemoteURL reduces a URL to scheme://host[:port] and rejects

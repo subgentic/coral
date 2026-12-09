@@ -53,7 +53,7 @@ const { coralReady } = require('./helpers/wait');
             assert.deepEqual(rows.m5.lines, ['warming up'], 'an error with no hint is shown as it is'); assert.deepEqual(rows.m5.details, []);
             assert.deepEqual(rows.m6.lines, [rows.m6.lines[0]], dev + ': one line for a named cause'); assert.match(rows.m6.lines[0], /^remote refused the connection/, 'the hub\'s own reason is the line, not the guess'); assert.deepEqual(rows.m6.details, [], 'nothing repeated behind Details');
             // 4: the Add computer form in the tab looks like the dialogs' forms (#4324): a label above a full-width field, fields stacked and aligned, touch-size on a phone.
-            await ev(`document.querySelector('[data-action=add]').click(); true`);
+            await ev(`document.querySelector('[data-action=add]').click(); true`); await waitFor(`!!document.querySelector('.ssh-choice[data-way="address"]')`, 'Add computer\'s ways (task #25318)', 8000); await ev(`document.querySelector('.ssh-choice[data-way="address"]').click(); true`);
             await waitFor(`!!document.getElementById('servers-form')`, 'the add form');
             const form = await ev(`(() => { const f = document.getElementById('servers-form'); const fr = f.querySelector('.sv-form').getBoundingClientRect(); const px = v => Math.round(v * 10) / 10;
                 const fields = ['id', 'label', 'url', 'key'].map(n => { const i = document.getElementById('servers-' + n); const r = i.getBoundingClientRect(); const lr = document.querySelector('label[for=servers-' + n + ']').getBoundingClientRect();

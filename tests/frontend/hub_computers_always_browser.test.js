@@ -24,7 +24,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
             await waitFor(`(() => { const v = document.getElementById('servers-view'); return !!v && getComputedStyle(v).display !== 'none'; })()`, at + 'the Computers page opens from the menu action', 10000);
             await waitFor(`!!document.querySelector('#servers-tab-body button[data-action="add"]')`, at + 'the Add computer button is on the empty page', 10000);
             assert.equal(await ev(`document.querySelector('#servers-tab-body button[data-action="add"]').textContent.trim()`), 'Add computer', at + 'and it is named Add computer');
-            await ev(`document.querySelector('#servers-tab-body button[data-action="add"]').click(); true`);
+            await ev(`document.querySelector('#servers-tab-body button[data-action="add"]').click(); true`); await waitFor(`!!document.querySelector('.ssh-choice[data-way="address"]')`, 'Add computer\'s ways (task #25318)', 8000); await ev(`document.querySelector('.ssh-choice[data-way="address"]').click(); true`);
             await waitFor(`!!document.getElementById('servers-form')`, at + 'pressing it opens the add form', 10000);
             assert.match(await ev(`document.getElementById('servers-form').textContent`), /Add computer/, at + 'the form is the Add computer form');
             assert.match(await ev(`document.querySelector('#servers-tab-body .empty-state').textContent.replace(/\\s+/g, ' ').trim()`), /^No other computers connected yet\. Add one to see its agents here\.$/, at + 'the empty page says so');

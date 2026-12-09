@@ -37,7 +37,8 @@ let _loadError = '';
 let _formError = '';
 let _draft = null;        // non-secret field values kept across a failed submit
 let _host = null;         // the Servers tab body (#3070); there is no separate dialog
-let _ssh = null;          // the set-up-over-SSH flow (#11370) while it is open: { mode: 'setup' } or { mode: 'manage', server, action, deleteData }; its own module draws into #servers-ssh-host
+let _ssh = null;          // the set-up-over-SSH flow (#11370) while it is open: { mode: 'setup' } or { mode: 'manage', server, action, deleteData }; its own module draws into #servers-ssh-host. Add computer's choice is
+                          // { mode: 'choose' } and Connect to a running Coral over SSH is { mode: 'connect' } (task #25318, server_ssh_connect.js), in the same slot
 let _sshView = null;      // what that module returned ({ unmount })
 
 const PLAN_WORDS = { start: ['Starting Coral', 'Start finished', 'Start did not finish'], stop: ['Stopping Coral', 'Stop finished', 'Stop did not finish'], upgrade: ['Upgrading Coral', 'Upgrade finished', 'Upgrade did not finish'], remove: ['Uninstalling Coral', 'Uninstall finished', 'Uninstall did not finish'] };
@@ -163,6 +164,7 @@ function serversTable(local, remotes) {
         columns: [ // one line a row (Goal #79, UI/UX's order #9679): Server, Tags, Status, Agents, Needs you, Last seen, Version; a narrow list drops Version, then Tags and Last seen, then Agents (dropAt, #8931); Needs you and the name's warning never go; under 16 rem (a phone at 200% text) Status leaves and its dot moves before the name
             { key: 'server', label: 'Computer', primary: true, width: 'grow', sort: true, sortValue: s => (s.label || s.id || '').toLowerCase(), cell: s => serverCell(s, live(s)), title: s => s.label || s.id },
             { key: 'tags', label: 'Tags', width: '11rem', dropAt: 62, cell: tagsCell },
+            { key: 'how', label: 'How', width: '10rem', dropAt: 36, tone: 'tertiary', sort: true, sortValue: howWords, cell: howWords }, // how the hub reaches it (task #25318's mock): set up or connected over SSH, or by its address
             { key: 'status', label: 'Status', width: '8rem', dropAt: 16, sort: true, sortValue: s => statusMeta(live(s).status || s.status).label, cell: s => { const w = statusDotWord(live(s).status || s.status), note = planWord(s); if (note) w.append(DT.el('span', 'servers-setup-note', ` \u00b7 ${note}`)); return w; } },
             { key: 'agents', label: 'Agents', width: '5rem', dropAt: 28, tone: 'tertiary', align: 'end', sort: 'number', sortValue: s => serverAgentCount(live(s)), cell: s => { const n = serverAgentCount(live(s)); return n ? String(n) : ''; } }, // the count alone under its header, nothing at zero (UI/UX #9679)
             { key: 'needs', label: 'Waiting', width: '6rem', align: 'end', sort: 'number', firstDir: 'desc', sortValue: needsCount, cell: s => { const n = needsCount(s); if (!n) return ''; const e = DT.el('span', 'servers-needs', String(n)); e.title = `${n} agent${n === 1 ? '' : 's'} waiting for you`; return e; } },
@@ -171,6 +173,13 @@ function serversTable(local, remotes) {
         ],
         open: s => { if (!isLocal(s)) { _open = s.id; _confirmDelete = null; _focusNext = 'back'; render(); } },
     }, { rowId: s => `server-row-${isLocal(s) ? 'local' : s.id}` });
+}
+
+/** How the hub reaches a computer, in the mock's words (task #25318): "Set up over SSH" (this hub installed Coral there), "Connected over SSH" (it already ran there), "By address", or "here" for this computer. */
+export function howWords(s) {
+    if (!s || s.local || s.id === 'local') return 'here';
+    if (s.transport === 'ssh') return s.ssh_connected ? 'Connected over SSH' : 'Set up over SSH';
+    return 'By address';
 }
 
 /** A fact of the server's page: a label (13/500) and its value (13/400). */
@@ -223,18 +232,21 @@ function pageHtml(s) {
            <button type="button" class="btn" data-action="reconnect" data-id="${escHtml(s.id)}" aria-describedby="reconnect-hint-${escHtml(s.id)}" title="${escHtml(RECONNECT_HINT)}"${busy ? ' disabled' : ''}${busy && _busyVerb === 'reconnect' ? ' aria-busy="true"' : ''}>${busy && _busyVerb === 'reconnect' ? 'Reconnecting...' : 'Reconnect'}</button>
            <span class="sr-only" id="reconnect-hint-${escHtml(s.id)}">${escHtml(RECONNECT_HINT)}</span>
            <button type="button" class="btn" data-action="edit" data-id="${escHtml(s.id)}"${busy ? ' disabled' : ''}>Edit</button>
-           ${s.transport === 'ssh' && !running ? `${startControl(s, status, busy)}${upgradeControl(s, version, busy)}
+           ${s.transport === 'ssh' && !s.ssh_connected && !running ? `${startControl(s, status, busy)}${upgradeControl(s, version, busy)}
            ${s.owner_stamp ? '' : `<button type="button" class="btn" data-action="ssh-approvals" data-id="${escHtml(s.id)}"${busy ? ' disabled' : ''}>Set up approvals</button>`}
            <button type="button" class="btn" data-action="ssh-stop" data-id="${escHtml(s.id)}"${busy ? ' disabled' : ''}>Stop Coral</button>
            <button type="button" class="btn btn-danger" data-action="ssh-remove" data-id="${escHtml(s.id)}"${busy ? ' disabled' : ''}>Uninstall</button>` : ''}
            ${s.transport !== 'ssh' ? `<button type="button" class="btn" data-action="owner-secret" data-id="${escHtml(s.id)}"${busy ? ' disabled' : ''}>${s.owner_stamp ? 'Change the Approve secret' : 'Approve through this hub'}</button>` : ''}
-           <button type="button" class="btn btn-danger servers-remove" data-action="delete" data-id="${escHtml(s.id)}"${busy ? ' disabled' : ''}>Remove</button>`;
+           <button type="button" class="btn btn-danger servers-remove" data-action="delete" data-id="${escHtml(s.id)}"${busy ? ' disabled' : ''}>${s.ssh_connected ? 'Remove from this list' : 'Remove'}</button>`;
+    // A computer this hub connected to where Coral already ran (task #25318): nothing here runs Coral's own install there, and removing it leaves Coral running.
+    const connectedNote = s.ssh_connected ? `<p class="item-meta servers-connected-note">${escHtml(`This hub did not install Coral there, so it does not offer Upgrade, Start or Stop. Remove from this list leaves Coral running on ${s.label || s.id}.`)}</p>` : '';
     return `<section class="servers-page" id="server-row-${escHtml(s.id)}" tabindex="-1" data-id="${escHtml(s.id)}" aria-labelledby="servers-page-name">
         <div class="phone-title-row"><button type="button" class="back-link" id="servers-back" data-action="back"><span>&larr; Computers</span></button>
         <h3 class="servers-page-name" id="servers-page-name">${escHtml(s.label || s.id)} <span class="servers-id">${escHtml(s.id)}</span>${s.allow_private ? ' <span class="chip chip-tag servers-tag" title="Private network addresses are allowed for this computer">private network</span>' : ''}</h3></div>
         <p class="item-meta">${statusPill(status)}</p>
         <div class="servers-page-start" data-start-host="${escHtml(s.id)}"></div>
         <dl class="facts servers-facts">
+            ${s.transport === 'ssh' ? factHtml('How', escHtml(howWords(s))) : ''}
             ${factHtml('URL', escHtml(s.url || ''))}
             ${factHtml('Coral', `${escHtml(version ? `Coral ${version}` : 'Not known yet')}${s.transport === 'ssh' && version && state.localVersion && compareVersions(version, state.localVersion) !== 0 ? escHtml(` (this hub runs ${state.localVersion})`) : ''}${badge ? ' ' + badge : ''}`)}
             ${factHtml('Agents', escHtml(agentsText(agents)))}
@@ -245,6 +257,7 @@ function pageHtml(s) {
         ${below ? `<div class="servers-row-hint server-below-minimum">${escHtml(below)}</div>` : ''}
         ${attention}
         ${setup}
+        ${connectedNote}
         <div class="item-bar servers-page-bar">${bar}</div>
     </section>`;
 }
@@ -302,6 +315,7 @@ async function mountJoin() {
 function closeSsh() {
     if (_sshView) { try { _sshView.unmount(); } catch { /* already gone */ } }
     _sshView = null; _ssh = null;
+    const slot = _host && _host.querySelector('#servers-ssh-host'); if (slot) slot.remove(); // so the next render draws what comes next (render keeps an open flow's slot as it is)
 }
 
 /** Draw the SSH flow into its slot. Its module keeps its own state, so a redraw of the list while it is open does nothing (render() returns early). */
@@ -313,6 +327,16 @@ async function mountSsh() {
         if (!_ssh || !slot.isConnected) return;
         const s = _ssh.server;
         _sshView = mountOwnerSecret(slot, { id: s.id, label: s.label || s.id, onClose: () => { closeSsh(); _focusNext = 'row'; render(); load && load(); }, onChanged: () => { load && load(); } });
+        return;
+    }
+    if (_ssh.mode === 'choose' || _ssh.mode === 'connect') { // Add computer's choice and Connect to a running Coral over SSH (task #25318)
+        const mod = await importOnce('./server_ssh_connect.js', 'Add computer');
+        if (!_ssh || !slot.isConnected) return;
+        const done = () => { closeSsh(); _focusNext = 'row'; render(); load && load(); };
+        const pick = (way) => { closeSsh(); if (way === 'address') { _editing = ''; _formError = ''; _urlError = ''; _draft = null; } else _ssh = { mode: way }; render(); };
+        _sshView = _ssh.mode === 'choose'
+            ? mod.mountAddChooser(slot, { onPick: pick })
+            : mod.mountSshConnect(slot, { onClose: done, onChanged: () => { load && load(); }, onPick: pick, onOpen: label => { const hit = _servers.find(x => (x.label || x.id) === label); closeSsh(); if (hit) { _open = hit.id; _focusNext = 'back'; } else _focusNext = 'row'; render(); load && load(); } });
         return;
     }
     const { mountSshSetup } = await importOnce('./server_ssh_setup.js', 'the SSH setup');
@@ -338,9 +362,10 @@ function render() {
     // A long list pushes "Add server" screens below the fold: with many machines it sits above the list, beside how many answer.
     const many = allRemotes.length > 5;
     const online = allRemotes.filter(s => s.status === 'online').length;
-    const topBar = `<div class="servers-top"><span class="servers-summary">${allRemotes.length} computers, ${online} online${online < allRemotes.length ? `, ${allRemotes.length - online} not` : ''}</span><button type="button" class="btn" data-action="ssh-setup">Set up over SSH</button><button type="button" class="btn btn-primary" data-action="add">Add computer</button></div>`;
+    const topBar = `<div class="servers-top"><span class="servers-summary">${allRemotes.length} computers, ${online} online${online < allRemotes.length ? `, ${allRemotes.length - online} not` : ''}</span><button type="button" class="btn btn-primary" data-action="add">Add computer</button></div>`;
     if (_ssh) {
-        m.innerHTML = `<button type="button" class="back-link" data-action="ssh-back">&larr; Computers</button><div id="servers-ssh-host"></div>`;
+        const toChoice = _ssh.mode === 'connect'; // Connect goes back to Add computer's choice, as the mock shows (task #25318)
+        m.innerHTML = `<button type="button" class="back-link" data-action="${toChoice ? 'ssh-back-choose' : 'ssh-back'}">&larr; ${toChoice ? 'Add a computer' : 'Computers'}</button><div id="servers-ssh-host"></div>`;
         const t = document.getElementById('servers-tab-title'); if (t) t.hidden = true;
         mountSsh();
         return;
@@ -353,7 +378,7 @@ function render() {
         : `${many && _editing === null ? topBar : ''}
             ${table}
             ${!remotes.length && !_loadError ? `<p class="empty-state empty-state-tight">${serversFiltered() ? 'No computers match this search.' : 'No other computers connected yet. Add one to see its agents here.'}</p>` : ''}
-            ${_editing !== null ? formHtml() : many ? '' : '<div class="servers-form-actions"><button type="button" class="btn" data-action="ssh-setup">Set up over SSH</button><button type="button" class="btn btn-primary" data-action="add">Add computer</button></div>'}`;
+            ${_editing !== null ? formHtml() : many ? '' : '<div class="servers-form-actions"><button type="button" class="btn btn-primary" data-action="add">Add computer</button></div>'}`;
     m.innerHTML = `${_open && page ? '' : '<div class="servers-intro"><p class="servers-intro-line">Computers whose agents and teams appear in this hub.</p><details class="servers-intro-more"><summary>About API keys</summary><p>The hub stores each computer\'s API key (encrypted); a key grants full control of that computer.</p></details></div>'}
             ${_loadError ? `<div class="servers-form-error" role="alert">${escHtml(_loadError)}</div>` : ''}
             ${body}`;
@@ -393,6 +418,7 @@ async function onClick(e) {
         return render();
     }
     if (action === 'ssh-setup') { _ssh = { mode: 'setup' }; return render(); }
+    if (action === 'ssh-back-choose') { closeSsh(); _ssh = { mode: 'choose' }; return render(); }
     if (action === 'ssh-resume') { // the flow, opened again on the plan the hub has for this computer
         const s = _servers.find(x => x.id === id), p = _plans.get(id);
         if (!s || !p) return;
@@ -415,7 +441,8 @@ async function onClick(e) {
     }
     if (action === 'open') { _open = id; _confirmDelete = null; _focusNext = 'back'; return render(); }
     if (action === 'back') { const was = _open; _open = null; _editing = null; _confirmDelete = null; _formError = ''; _urlError = ''; _draft = null; _focusNext = was || 'row'; return render(); }
-    if (action === 'add') { _editing = ''; _formError = ''; _urlError = ''; _draft = null; return render(); }
+    if (action === 'add') { closeSsh(); _ssh = { mode: 'choose' }; return render(); } // Add computer asks how the computer is reached first (task #25318); "Connect by address and key" opens the form below
+    if (action === 'add-address') { closeSsh(); _editing = ''; _formError = ''; _urlError = ''; _draft = null; return render(); }
     if (action === 'edit') { _editing = id; _formError = ''; _urlError = ''; _draft = null; _confirmDelete = null; return render(); }
     if (action === 'cancel-form') { _editing = null; _formError = ''; _urlError = ''; _draft = null; return render(); }
     if (action === 'delete') { _confirmDelete = id; return render(); }

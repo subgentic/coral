@@ -102,7 +102,7 @@ const TASKS = ['Fix the lock taken twice in the update path of the store', 'Writ
         await ev(`window.__hubStub = ${JSON.stringify(SERVERS)}; (async () => { const s = await import(${S} + 'state.js'); s.state.hub = true; s.state.servers = ${JSON.stringify(SERVERS)}; const t = await import(${S} + 'servers_tab.js'); t.updateServersTabVisibility(); return true; })()`);
         await ev(`window.switchNavTab('servers'); true`); await waitFor(`!!document.querySelector('#server-row-m2')`, 'the servers list', 8000); await settle(500);
         await scan('servers tab', '#servers-view');
-        await ev(`document.querySelector('[data-action=add]').click(); true`); await settle(600);
+        await ev(`document.querySelector('[data-action=add]').click(); true`); await waitFor(`!!document.querySelector('.ssh-choice[data-way="address"]')`, 'Add computer\'s ways (task #25318)', 8000); await ev(`document.querySelector('.ssh-choice[data-way="address"]').click(); true`); await settle(600);
         await scan('servers tab, Add form', '#servers-view');
         await ev(`window.switchNavTab('agents'); true`); await settle(400);
         // the artifact viewer with 500 comments, the sheet shut and open

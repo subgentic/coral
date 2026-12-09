@@ -189,7 +189,7 @@ function _ownHubHtml() {
         <p class="editions-sub">Turn this Coral into a hub and connect remote computers running Coral, for one unified view of all your agents. Self-hosted.</p>
         <ol class="editions-steps">
             <li>On the computer you'll use as the hub, turn on the switch below.</li>
-            <li>In the hub's <strong>Computers</strong> tab, choose <strong>Set up over SSH</strong>: the hub installs, verifies and starts Coral on that computer for you, and nothing is opened to the network.</li>
+            <li>In the hub's <strong>Computers</strong> tab, add the computer and choose <strong>Set up Coral over SSH</strong>: the hub installs, verifies and starts Coral on that computer for you, and nothing is opened to the network.</li>
         </ol>
         <div id="editions-own-slot"></div>
         <a class="editions-guide" href="${escapeAttr(OWN_HUB_GUIDE_URL)}" target="_blank" rel="noopener">Read the guide<span class="material-icons" aria-hidden="true">open_in_new</span></a>

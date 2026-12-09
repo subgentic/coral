@@ -417,8 +417,11 @@ var operatorOnlyRoutes = map[string]string{
 	"POST /api/servers/provision/{plan}/upload":     "upload a release package for a server set-up or upgrade",
 	"GET /api/servers/provision/{plan}":             "read how a server setup is going",
 	"DELETE /api/servers/provision/{plan}":          "cancel a server setup",
-	"POST /api/board/remotes":                       "subscribe to a remote board",
-	"DELETE /api/board/remotes":                     "unsubscribe from a remote board",
+	// #25318: connecting to a Coral already running on another computer, over SSH, with its API key.
+	"POST /api/servers/connect-ssh/{plan}/check": "check a computer already running Coral before connecting it",
+	"POST /api/servers/connect-ssh/{plan}/save":  "connect a computer already running Coral over SSH",
+	"POST /api/board/remotes":                    "subscribe to a remote board",
+	"DELETE /api/board/remotes":                  "unsubscribe from a remote board",
 	// #4297 (Security's #4295, SHOULD 6 and INFO 2): no agent tool reads the registry or the remote
 	// boards (grep of coral-board, coral-agent and the hooks found none), so reading them is the
 	// Operator's too.
@@ -590,6 +593,7 @@ var hubModeRoutes = map[string]bool{
 	"POST /api/servers/join": true, "GET /api/servers/join/{join}": true, "POST /api/servers/join/{join}/code": true,
 	"GET /api/servers/provision/options": true, "GET /api/servers/provision": true, "POST /api/servers/provision/plan": true, "POST /api/servers/provision/{plan}/connect": true, "POST /api/servers/provision/{plan}/forget-key": true, "POST /api/servers/provision/{plan}/run": true, "POST /api/servers/provision/{plan}/upload": true,
 	"GET /api/servers/provision/{plan}": true, "DELETE /api/servers/provision/{plan}": true,
+	"POST /api/servers/connect-ssh/{plan}/check": true, "POST /api/servers/connect-ssh/{plan}/save": true,
 	"CONNECT /api/remote/{server}/*": true,
 	"DELETE /api/remote/{server}/*":  true,
 	"GET /api/remote/{server}/*":     true,

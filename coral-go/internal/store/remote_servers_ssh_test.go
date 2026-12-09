@@ -101,3 +101,44 @@ func TestRemoteServers_UpdateOfAMissingServerIsNotFound(t *testing.T) {
 	_, err := s.Update(context.Background(), "ghost", RemoteServerUpdate{URL: &u})
 	assert.ErrorIs(t, err, ErrRemoteNotFound)
 }
+
+// Task #25318: a Coral this hub connected to over SSH (it already ran there) is an ssh row marked ssh_connected, with AddSSH's rules; FindByKey finds the row a key belongs to, however it was added.
+func TestRemoteServers_SSHConnectedAndFindByKey(t *testing.T) {
+	s, _, _, _ := newRemoteStore(t)
+	ctx := context.Background()
+
+	set, err := s.AddSSH(ctx, "setup", "Set up", "user@a.example.com", 8420, "inst-a", "key-of-a-1234567890")
+	require.NoError(t, err)
+	assert.False(t, set.SSHConnected, "a set-up row is not marked")
+	conn, err := s.AddSSHConnected(ctx, "conn", "Connected", "user@b.example.com", 8421, "inst-b", "key-of-b-1234567890")
+	require.NoError(t, err)
+	assert.True(t, conn.SSHConnected)
+	assert.Equal(t, RemoteTransportSSH, conn.Transport)
+	assert.Equal(t, 8421, conn.RemotePort)
+	_, err = s.AddSSHConnected(ctx, "conn2", "Again", "user@b.example.com", 8421, "inst-b", "key-x-1234567890")
+	assert.ErrorIs(t, err, ErrRemoteInstanceExists, "the same rules as AddSSH")
+	_, err = s.AddSSHConnected(ctx, "conn", "Again", "user@c.example.com", 8421, "inst-c", "key-x-1234567890")
+	assert.ErrorIs(t, err, ErrRemoteExists)
+	_, err = s.Add(ctx, "web", "By URL", "http://10.0.0.5:8420", plainKey, true)
+	require.NoError(t, err)
+
+	rows, err := s.List(ctx)
+	require.NoError(t, err)
+	marks := map[string]bool{}
+	for _, r := range rows {
+		marks[r.ID] = r.SSHConnected
+	}
+	assert.Equal(t, map[string]bool{"setup": false, "conn": true, "web": false}, marks, "the mark is read back by List")
+
+	for key, want := range map[string]string{"key-of-a-1234567890": "setup", "key-of-b-1234567890": "conn", plainKey: "web"} {
+		got, err := s.FindByKey(ctx, key)
+		require.NoError(t, err)
+		require.NotNil(t, got, key)
+		assert.Equal(t, want, got.ID)
+	}
+	for _, key := range []string{"", "key-of-a-123456789", "key-of-a-12345678900", "nobody's key"} {
+		got, err := s.FindByKey(ctx, key)
+		require.NoError(t, err)
+		assert.Nil(t, got, "%q is no row's key", key)
+	}
+}

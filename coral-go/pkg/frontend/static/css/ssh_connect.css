@@ -1,0 +1,45 @@
+/* Add computer's choice and Connect to a running Coral over SSH (task #25318, the approved mock): three cards in a row at 1280 (one column on a phone), a form with short fields, the checks, and the failure cards. Loaded with server_ssh_connect.js. */
+.ssh-choose .ssh-intro { margin-top: calc(-1 * var(--space-md)); }
+.ssh-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-md); }
+.ssh-choice { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-xs); min-width: 0; padding: var(--space-md) var(--space-lg); text-align: start; font: inherit; color: var(--text-primary); background: var(--bg-elevated, var(--bg-secondary)); border: 1px solid var(--border); border-radius: var(--radius-md); cursor: pointer; }
+.ssh-choice:hover { border-color: var(--border-light, var(--accent)); }
+.ssh-choice:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ssh-choice-title { font-weight: var(--fw-strong); }
+.ssh-choice-when { color: var(--text-secondary); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.ssh-choice-go { margin-top: var(--space-md); pointer-events: none; }
+.ssh-narrow { display: none; }
+
+.ssh-connect-form .ssh-label { margin-top: var(--space-sm); }
+.ssh-connect-form .ssh-connect-short { width: 20rem; max-width: 100%; }
+.ssh-connect-form .ssh-connect-port { width: 7.5rem; }
+.ssh-connect-form, .ssh-connect .ssh-help, .ssh-connect .ssh-intro { max-width: 35rem; }
+.ssh-connect code { font-family: var(--font-mono, monospace); font-size: var(--fs-sm); padding: 1px 5px; border-radius: var(--radius-sm, 4px); background: var(--bg-tertiary, var(--bg-secondary)); }
+.ssh-connect-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); margin-top: var(--space-md); }
+.ssh-connect .btn-link, .ssh-choose .btn-link { background: none; border-color: transparent; color: var(--accent); padding-inline: var(--space-xs); }
+.ssh-connect .btn-link:hover { text-decoration: underline; }
+
+.ssh-connect-checks { list-style: none; margin: 0; padding: 0; max-width: 40rem; }
+.ssh-connect-check { display: flex; gap: var(--space-sm); align-items: center; font-size: var(--fs-lg); padding: var(--space-sm) 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.ssh-connect-glyph { font-size: var(--fs-xl); flex: none; color: var(--text-secondary); }
+.ssh-connect-ok .ssh-connect-glyph { color: var(--success); }
+.ssh-connect-warn .ssh-connect-glyph { color: var(--warning); }
+.ssh-connect-todo .ssh-connect-words { color: var(--text-secondary); }
+.ssh-connect-banner { max-width: 40rem; } /* a .notice.notice-warn (layout.css): only where it sits */
+
+.ssh-connect-fail { max-width: 40rem; padding: var(--space-md) var(--space-lg); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-elevated, var(--bg-secondary)); }
+.ssh-connect-fail-title { display: flex; align-items: center; gap: var(--space-sm); margin: 0 0 var(--space-sm); font: var(--dlg-section); }
+.ssh-connect-fail .ssh-connect-glyph { color: var(--error); }
+.ssh-connect-fail-text { margin: 0 0 var(--space-xs); font-size: var(--fs-md); overflow-wrap: anywhere; }
+.ssh-connect-fail .ssh-help { color: var(--text-secondary); font-size: var(--fs-md); }
+.ssh-connect-fail .ssh-connect-actions { margin-top: var(--space-md); }
+
+@media (max-width: 640px) {
+    .ssh-choices { grid-template-columns: 1fr; }
+    .ssh-choice-go { display: none; }
+    .ssh-wide { display: none; }
+    .ssh-narrow { display: inline; }
+    p.ssh-narrow { display: block; }
+    .ssh-connect-form .ssh-connect-short { width: 100%; }
+    .ssh-connect-actions .btn { flex: 1 1 auto; min-height: var(--control-touch-height, 44px); }
+    .ssh-connect-actions .btn-link { flex: 0 1 auto; }
+}

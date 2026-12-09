@@ -66,6 +66,10 @@ func (pr *Provisioner) planManage(w http.ResponseWriter, r *http.Request, req pl
 		errBadRequest(w, "only a server that was set up over SSH can be managed here")
 		return
 	}
+	if row.SSHConnected { // this hub connected to a Coral that already ran there (task #25318): it did not install it, so it never upgrades, starts, stops, removes it or installs a secret there
+		errBadRequest(w, "this hub connected to the Coral already running on that computer and did not set it up: upgrade, start, stop or remove it there")
+		return
+	}
 	t, err := sshTargetOf(row.SSHTarget)
 	if err != nil {
 		errBadRequest(w, "this server's SSH target is not valid")
