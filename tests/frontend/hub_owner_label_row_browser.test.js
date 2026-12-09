@@ -41,8 +41,8 @@ const BASE = require('./test_base').BASE;
         check('reopening Settings looks again and shows the last owner, the hub, and "seen 2 min ago"', /hub-user-0a1b2c3d/.test(r.cand || '') && /hub\.example/.test(r.cand) && /seen 2 min ago/.test(r.cand), JSON.stringify(r));
 
         // task #23247: opening Settings can look twice (the pane's announce and the settings fill both load the status). While a second look is on its way the line keeps the owner it shows (it was blanked, and read blank by the check above on the final gate)
-        await ev(`window.__labelDelay = 1500; (async () => { const m = await import((window.__coralStatic || '/static/') + 'cloud_connect.js'); m.loadCloudStatus(); return true; })()`);
-        const gets2 = await ev('window.__gets');
+        // The count before the look is read in the same evaluation that starts it: read after, it could already include the look (the stubbed status answers in a few ms), and the wait below would wait for a third look that never comes (the flake of 12-09)
+        const gets2 = await ev(`window.__labelDelay = 1500; (async () => { const m = await import((window.__coralStatic || '/static/') + 'cloud_connect.js'); const n = window.__gets; m.loadCloudStatus(); return n; })()`);
         await waitFor(`window.__gets > ${gets2}`, 'the second look', 6000);
         r = await row();
         check('while Settings looks for the owner again, the line keeps the owner it shows (no blank line between two looks)', /hub-user-0a1b2c3d/.test(r.cand || ''), JSON.stringify(r));
