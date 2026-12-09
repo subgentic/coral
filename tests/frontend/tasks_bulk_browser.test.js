@@ -37,7 +37,9 @@ const { coralReady } = require('./helpers/wait');
         await waitFor(`!!document.querySelector('#team-panel-tasks .dt-bar-choice')`, 'the priority choice');
         await ev(`(() => { const p = document.querySelector('#team-panel-tasks .dt-bar-choice'); p.value = 'high'; return true; })()`);
         await ev(`document.querySelector('#team-panel-tasks .dt-bar-apply').click(); true`);
-        await waitFor(`!document.querySelector('#team-panel-tasks .dt-bar-choice')`, 'the priority applied and the bar closed', 10000);
+        // the bar's choice goes when the tab redraws, which can be before the per-task PATCHes are done: the toast says they all were
+        await waitFor(`[...document.querySelectorAll('.toast .toast-message')].some(t => t.textContent === 'Set the priority of 2 tasks')`, 'the priority applied to both tasks', 10000);
+        await waitFor(`!document.querySelector('#team-panel-tasks .list-bar-search-row').classList.contains('team-toolbar-selecting')`, 'the selection is cleared and the toolbar is back', 10000);
         s = await state(); assert.equal(s.selecting, false, 'the selection is cleared and the toolbar is back after the action');
         for (const id of [ids[0], ids[1]]) assert.equal((await api('GET', `/api/board/${B}/tasks/${id}`)).body.priority || (await api('GET', `/api/board/${B}/tasks/${id}`)).body.task.priority, 'high', 'the server has it');
         // Reassign
