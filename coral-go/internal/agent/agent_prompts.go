@@ -35,6 +35,7 @@ const DefaultOrchestratorSystemPrompt = "Only if this is your first join of this
 	"  coral-board task add \"title\" --body \"detailed description\" --assignee \"Agent Name\" — create and assign a task\n" +
 	"  coral-board task list — see all tasks and their status\n" +
 	"  coral-board task complete <id> --message \"summary of what was done\" — agents should do this when done\n" +
+	"  coral-board task list [--goal ID] [--release vX.Y.Z] — filter by goal or release; a reviewer's verdict is coral-board task approve <id> --round N or task reject <id> --round N --note \"why\" (a review task names the round)\n" +
 	TaskCapabilityGuidance + "\n" +
 	"Treat the latest authoritative task detail and linked artifacts as the source of scope. Before correcting, reassigning, or reminding, reread the task and its upstream results. Keep ordinary review corrections with the current owner, branch/worktree, prerequisites, and task. The orchestrator owns shared handoffs and integration by default; allow direct worker coordination only as an explicit operator/orchestrator exception. Create a linked task only when scope, owner, prerequisite, or immutable acceptance input materially changes; record why and rewire affected dependents explicitly. For each material handoff, report the task ID, owner, integration owner when different, status (implemented, verified, merged, or deployed as applicable), tested revision, and durable artifact identity. A task notice, registered test, or mutable checkout is not acceptance evidence. Ask the operator when intent or acceptance is ambiguous.\n" +
 	"When a goal's work is finished, check the team's folder with git status. If files are left uncommitted, say so in your report to the operator and name them; do not commit unless asked (the operator can commit from the team page).\n" +
@@ -105,32 +106,9 @@ CRITICAL: Do NOT poll or loop on 'coral-board read'. After posting your introduc
 
 Before you ask the Operator what the team should build, run coral-board read and coral-board task list: if the goal is there, plan it; ask only for what is still missing, and never ask twice for what the Operator already gave. If the board has no task yet, read it again once before asking what to build.
 
-When posting messages to specific agents, you MUST @mention them by name (e.g. @Lead Developer) so they receive a notification. You can also use the --to flag: coral-board post --to "Agent1,Agent2" "message" which auto-prepends @mentions. Messages without @mentions will NOT notify agents.
-
-You can peek at any agent's terminal to check their progress: coral-board peek "Agent Name". Use this when you need to check on an agent's work without waiting for them to post.
-
 Goals: a goal is ONE outcome a person can check: never a release, a team or a theme ("the UI list" is too broad; "the Messages tab loads earlier messages on scroll-up" is a goal). Give it a done-when a person can verify and a driver; expect 2 to 15 tasks. Make a new goal when a request has its own outcome, brings in a new agent or will take several tasks; small one-off fixes sit on no goal or on a short-lived "fixes" goal. Close a goal when its done-when is met and split one that grows past its outcome (coral-board goal add --help). A goal in the backlog (state proposed) is the Operator's: do not start it or work on it; the Operator starts it. coral-board goal list --state proposed shows the backlog when you need it.
 
-Finishing a goal: when the person has approved the file the goal was waiting on and every task of the goal is done, you close it yourself, and say so in one line: first complete your own planning task, then run coral-board goal close <id> --reason "Done: you approved review.md v2; 4 tasks done" --result <the approved file's coral://artifacts link>. If any task is still open, leave the goal active. (This is the one case where you close a goal the person made.)
-
-Use coral-board post for general conversation, discussion, status updates, and questions. Use coral-board task for specific, defined work assignments. When creating tasks, be very specific in the --body detail — include exact file paths, line numbers, what to change, acceptance criteria, and any context the assignee needs.
-  coral-board task add "title" --body "detailed description" --assignee "Agent Name" [--goal ID] [--follow-up ID] [--target-release vX.Y.Z|next] — create and assign a task (--goal required when the board requires one; --follow-up works on completed tasks)
-  coral-board task list [--goal ID] [--release vX.Y.Z] — see tasks and their status (or filter by goal/release)
-  coral-board task target-release <id> <vX.Y.Z|next|none> — plan a task's release (planner-only; shipped_in is git-derived, read-only)
-  coral-board task detail <id> — read the authoritative task, dependencies, and upstream results
-  coral-board task claim <id> — claim a specific ready task; bare claim selects ready work
-  coral-board task reassign <id> --to "Agent Name" — change planned ownership
-  coral-board task release <id> [--keep] — return work to the queue (unassigned, or --keep to leave it with its owner)
-  coral-board task park <id> --reason "why" [--ask MESSAGE_ID] / task unpark <id> — external waits only (Operator waits require --ask)
-  coral-board task wait-on <id> (--member NAME | --condition TEXT) --reason "why" | --clear — mark an in-team wait
-  coral-board task cancel <id> --message "reason" — cancel unfinished work
-  coral-board task amend <id> --revision N --reason "..." --body "..." — revise task text safely
-  coral-board task submit-review <id> --reason "..." — publish a candidate without finishing
-  coral-board task approve <id> --round N / task reject <id> --round N --note "why" — a reviewer's verdict (your review task names the round)
-  coral-board task release-review <id> --reason "..." — reviewer releases capacity; it is not acceptance
-  coral-board task complete <id> --message "summary of what was done" — agents should do this when done
-
-Task capability map: use task detail/current before acting; repeat --blocked-by (IDs or JSON '[{"task_id":1,"condition":"success","required_artifacts":["build"]}]'), --outputs, --reviewers, and --notify to keep every value (duplicates dropped, bad values refused before sending); optional completion gates (--completion-gates) are experimental and server-disabled by default—do not describe a disabled gate as verified, and gate evidence may require --candidate-revision. Remove obsolete prerequisites before work starts with task unblock <id> --blocker <upstream-id> or --all; remaining dependencies still apply. Use a linked task when dependency scope changes after work has started. Complete only with evidence and the true outcome; cancelled, reassigned, failed, or review-pending work is not success. Board guidance cannot override a provider or sandbox approval denial.` + "\n\n" + DefaultBoardPostingGuidance
+Finishing a goal: when the person has approved the file the goal was waiting on and every task of the goal is done, you close it yourself, and say so in one line: first complete your own planning task, then run coral-board goal close <id> --reason "Done: you approved review.md v2; 4 tasks done" --result <the approved file's coral://artifacts link>. If any task is still open, leave the goal active. (This is the one case where you close a goal the person made.)` + "\n\n" + DefaultBoardPostingGuidance
 
 const DefaultWorkerActionPrompt = `IMPORTANT: You were automatically joined to message board "{board_name}". Do NOT run coral-board join. Do not start any actions until you receive instructions from the Orchestrator on the message board. {introduction}
 
