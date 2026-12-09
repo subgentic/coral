@@ -200,11 +200,40 @@ function buildBar() {
 }
 
 /** Draw the notes kept for the agent that is open: highlights in the chat and chips above the message box. Cheap when nothing changed. */
+const NOTES_WORDS = 'Add a message (optional)';
+/** While notes are attached the message box says its words are optional; every other state that owns the box's words (view only, asleep, Codex's hooks question) keeps them (composer_placeholder.js holds the normal ones meanwhile). */
+function noteWords(on) {
+    const i = document.getElementById('command-input'); if (!i) return; const d = i.dataset, blocked = d.hubDisabled || d.sleepDisabled || d.hooksPlaceholder;
+    if (on) { if (!d.notesOn) { d.notesNormal = i.placeholder; d.notesOn = '1'; } if (!blocked && i.placeholder !== NOTES_WORDS) i.placeholder = NOTES_WORDS; }
+    else if (d.notesOn) { const normal = d.notesNormal; delete d.notesOn; delete d.notesNormal; if (!blocked && normal !== undefined) i.placeholder = normal; }
+}
+
+/** A sent message that carries notes: what the agent received, as plain text, under it (rebuilt from the drawn Markdown: the words, then each quote and its question). */
+function plainOfSent(mt) {
+    const kids = [...mt.children]; const at = kids.findIndex(k => k.tagName === 'P' && k.textContent.trim() === 'Notes about the chat:' && k.nextElementSibling && k.nextElementSibling.tagName === 'OL');
+    if (at < 0) return null;
+    const out = [], head = kids.slice(0, at).map(k => k.textContent.trim()).filter(Boolean).join('\n\n'); if (head) out.push(head, '');
+    out.push('Notes about the chat:', '');
+    [...kids[at + 1].children].forEach((li, n) => {
+        const bq = li.querySelector(':scope > blockquote'), ask = [...li.children].filter(c => c.tagName === 'P').map(p => p.textContent.trim()).join('\n   ');
+        out.push(`${n + 1}. ${(bq ? bq.textContent : '').trim().split('\n').map(l => '> ' + l.trimEnd()).join('\n   ')}`, '', `   ${ask}`, '');
+    });
+    return out.join('\n').trim();
+}
+function paintSent() {
+    const chat = chatEl(); if (!chat) return;
+    for (const mt of chat.querySelectorAll('.chat-bubble.human .message-text')) {
+        const b = mt.closest('.chat-bubble'); if (b.querySelector(':scope > .chat-note-raw') || !mt.textContent.includes('Notes about the chat:')) continue;
+        const raw = plainOfSent(mt); if (!raw) continue;
+        const d = el('details', 'chat-note-raw'); d.open = true; d.append(el('summary', '', 'What the agent receives'), el('pre', '', raw)); b.append(d);
+    }
+}
+
 export function syncNotes(container, sess) {
     sess = sess || session(); const key = sess && sess.type === 'live' ? (sess.session_id || sess.name) : '';
     if (key !== shownKey) { for (const s of shown.values()) { unwrap(s.marks); s.sup.remove(); } shown.clear(); cancelAsk(); shownKey = key; sig = ''; }
     const notes = sess && sess.type === 'live' ? getNotes(sess) : [];
-    paintMarks(notes); paintChips(notes);
+    paintMarks(notes); paintChips(notes); noteWords(notes.length > 0); paintSent();
 }
 const sync = () => syncNotes(null, null);
 

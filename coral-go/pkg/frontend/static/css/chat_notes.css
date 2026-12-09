@@ -61,3 +61,8 @@
     .chat-note-row { justify-content: flex-end; }
     .chat-note-ask, .chat-note-hint { display: none; }
 }
+
+/* what the agent received, under a sent message that carries notes */
+.chat-note-raw { margin-top: 8px; font-size: var(--fs-base); color: var(--text-secondary); }
+.chat-note-raw summary { cursor: pointer; }
+.chat-note-raw pre { margin: 6px 0 0; padding: 8px 10px; white-space: pre-wrap; font-family: var(--font-mono); font-size: var(--fs-base); line-height: var(--lh-body); background: var(--bg-primary); border: 1px solid var(--border); border-radius: var(--radius-lg); color: var(--text-primary); }
