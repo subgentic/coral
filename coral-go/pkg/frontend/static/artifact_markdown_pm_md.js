@@ -1,4 +1,4 @@
-/* The Markdown Live editor's writer (task #25130): a ProseMirror block, drawn as DOM, is turned back into Markdown, one block at a time (artifact_markdown_pm.js decides which blocks).
+/* The Markdown Live editor's writer (task #25130; tables, task #25335): a ProseMirror block, drawn as DOM, is turned back into Markdown, one block at a time (artifact_markdown_pm.js decides which blocks).
  * A whitelist converter: an element it does not know keeps its block read-only. The style a block already uses (bullet, numbering, hard break, code fence) is kept. */
 import { importOnce } from './import_once.js';
 const M = await importOnce('./artifact_markdown_model.js');
@@ -6,9 +6,9 @@ const M = await importOnce('./artifact_markdown_model.js');
 const CANON = { B: 'STRONG', I: 'EM', S: 'DEL' };
 const canon = tag => CANON[tag] || tag;
 const LISTS = new Set(['UL', 'OL']);
-const BLOCKS = new Set(['P', 'PRE', 'DIV', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'UL', 'OL', 'BLOCKQUOTE', 'LI']);
-const KNOWN = new Set([...BLOCKS, 'PRE', 'STRONG', 'B', 'EM', 'I', 'DEL', 'S', 'CODE', 'A', 'BR', 'SPAN']);
-const LIVE_TYPES = /^(?:paragraph|heading|list|blockquote|code)$/;
+const BLOCKS = new Set(['P', 'PRE', 'DIV', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'UL', 'OL', 'BLOCKQUOTE', 'LI', 'TABLE']);
+const KNOWN = new Set([...BLOCKS, 'PRE', 'STRONG', 'B', 'EM', 'I', 'DEL', 'S', 'CODE', 'A', 'BR', 'SPAN', 'THEAD', 'TBODY', 'TR', 'TH', 'TD']);
+const LIVE_TYPES = /^(?:paragraph|heading|list|blockquote|code|table)$/;
 
 /** Why this block cannot be edited live ('' when it can). A fenced code block is editable when the model mapped its body exactly (block.reason is empty). */
 export function liveReason(block, prose) {
@@ -19,6 +19,7 @@ export function liveReason(block, prose) {
         if (!KNOWN.has(e.tagName)) return e.tagName === 'IMG' ? 'Image' : e.tagName === 'INPUT' ? 'Task list' : `${e.tagName.toLowerCase()} element`;
         if (e.tagName === 'SPAN' && (e.title || '').startsWith('Link not opened: ')) return 'A link the preview does not open';
         if (e.tagName === 'A' && e.hasAttribute('href') && !block.raw.includes(e.getAttribute('href'))) return 'A link the preview rewrites';
+        if (block.type === 'table' && e.tagName === 'BR') return 'A line break in a table cell';
     }
     return '';
 }
@@ -110,11 +111,21 @@ function blocksMd(parent, st) {
         if (/^H[1-6]$/.test(n.tagName)) { const t = paragraphText(n.cloneNode(true), st); if (t) out.push('#'.repeat(Number(n.tagName[1])) + ' ' + t.replace(/\n/g, ' ')); }
         else if (n.tagName === 'PRE') out.push(fenced(n.textContent.replace(/\n$/, ''), n.getAttribute('data-lang') || '', st));
         else if (LISTS.has(n.tagName)) { const t = listMd(n, st); if (t) out.push(t); }
+        else if (n.tagName === 'TABLE') { const t = tableMd(n, st); if (t) out.push(t); }
         else if (n.tagName === 'BLOCKQUOTE') { const t = blocksMd(n, st).join('\n\n'); if (t) out.push(t.split('\n').map(l => l ? '> ' + l : '>').join('\n')); }
         else if ([...n.children].some(c => BLOCKS.has(c.tagName))) out.push(...blocksMd(n, st));
         else { const t = paragraphText(n.cloneNode(true), st); if (t) out.push(t); }
     }
     flush(); return out;
+}
+// A GitHub pipe table (task #25335): the first row is the header; each column's alignment is kept; a pipe in a cell is escaped (\|, inside a code span too, as GitHub reads it).
+function tableMd(table, st) {
+    const rows = [...table.querySelectorAll('tr')].map(tr => [...tr.children].filter(c => c.tagName === 'TH' || c.tagName === 'TD'));
+    if (!rows.length || !rows[0].length) return '';
+    const cell = c => inline(c, st).replace(/\n/g, ' ').trim().replace(/\|/g, '\\|');
+    const line = cells => '| ' + cells.join(' | ') + ' |';
+    const rule = rows[0].map(c => ({ left: ':---', center: ':---:', right: '---:' })[c.getAttribute('align')] || '---');
+    return [line(rows[0].map(cell)), line(rule), ...rows.slice(1).map(r => line(rows[0].map((_, i) => r[i] ? cell(r[i]) : '')))].join('\n');
 }
 function fenced(text, lang, st) {
     const runs = text.match(new RegExp(st.fence[0] + '{3,}', 'g')) || [], fence = st.fence[0].repeat(Math.max(3, ...runs.map(r => r.length + 1)));

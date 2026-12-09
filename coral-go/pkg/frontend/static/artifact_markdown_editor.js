@@ -69,7 +69,7 @@ export function createMarkdownEditor({ body, footer, dialog, context, source: in
         live?.destroy();live=null;liveToken++;liveTools.replaceChildren();liveButton.setAttribute('aria-pressed',String(mode==='live'));
         documentHost.replaceChildren();
         if(mode==='live') {
-            hint.textContent='Edit the document as it looks. Select words for Bold, Italic, Heading, List, Quote or Link. Blocks you leave alone are saved exactly as they were; a block you change is written back as Markdown. Tables, code in lists, images and raw HTML are read-only here: use Raw text for them.';
+            hint.textContent='Edit the document as it looks. Select words for Bold, Italic, Heading, List, Quote or Link. In a table, Tab moves to the next cell, and the Row and Column buttons add or remove one. Blocks you leave alone are saved exactly as they were; a block you change is written back as Markdown. Code in lists, images and raw HTML are read-only here: use Raw text for them.';
             let model;try{model=M.analyze(source,marked);}catch(error){documentHost.append(el('p','amd-readonly',error.message+' Use Raw text to continue editing.'));sync();return;}
             const token=liveToken;
             LIVE().then(L=>L.mountLive({model,documentHost,render,getSource:()=>source,setSource:next=>{source=next;pendingText=false;sync();say(source===original?'No text changes.':'Changed. Save as a new version when ready.');},say,toolbarHost:liveTools})).then(made=>{if(dead||mode!=='live'||token!==liveToken){made.destroy();return;}live=made;sync();made.focus();}).catch(error=>say(error.message||'Live editing could not load; use Raw text.',true));
