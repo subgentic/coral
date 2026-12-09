@@ -38,6 +38,25 @@ func (f *fakeDropbox) sharing(w http.ResponseWriter, r *http.Request) {
 		f.links, f.members = map[string][]fakeLink{}, map[string][]string{}
 	}
 	str := func(k string) string { s, _ := a[k].(string); return s }
+	// Dropbox parses the arguments before it looks at the account: a file that is not a string, a member or an access level that is not a tagged object
+	// is a plain-text 400 (#25339). The fake answers the same, so a request of the wrong shape fails the tests.
+	if r.URL.Path == "/2/sharing/add_file_member" || r.URL.Path == "/2/sharing/unshare_file" {
+		bad := !strings.HasPrefix(str("file"), "id:") && !strings.HasPrefix(str("file"), "/")
+		if r.URL.Path == "/2/sharing/add_file_member" {
+			ms, _ := a["members"].([]any)
+			bad = bad || len(ms) == 0
+			for _, m := range ms {
+				mo, _ := m.(map[string]any)
+				bad = bad || mo[".tag"] != "email" || mo["email"] == nil
+			}
+			al, _ := a["access_level"].(map[string]any)
+			bad = bad || al[".tag"] != "viewer"
+		}
+		if bad {
+			http.Error(w, "Error in call to API function \""+strings.TrimPrefix(r.URL.Path, "/2/")+"\": request body: wrong shape", http.StatusBadRequest)
+			return
+		}
+	}
 	switch r.URL.Path {
 	case "/2/users/get_current_account":
 		out := map[string]any{"account_id": f.account, "account_type": map[string]string{".tag": map[bool]string{true: "basic", false: "pro"}[f.basic]}}
@@ -655,6 +674,8 @@ func TestAPlainTextBadRequestIsLoggedCleanedAndTheUndoStillEnds(t *testing.T) {
 	code, out := be.share(d, `{"name":"x.md","audience":"people","emails":["ana@example.com"],"confirm":true}`)
 	assert.Equal(t, http.StatusBadGateway, code, "%v", out)
 	assert.NotContains(t, fmt.Sprint(out["error"]), "still_shared")
+	assert.Contains(t, fmt.Sprint(out["error"]), "Error in call to API function", "the person sees Dropbox's cleaned first line, not '400 unknown'")
+	assert.NotContains(t, fmt.Sprint(out["error"]), "ana@example.com")
 	assert.Contains(t, logged.String(), "Error in call to API function")
 	assert.Contains(t, logged.String(), "[address]")
 	assert.NotContains(t, logged.String(), "ana@example.com")
