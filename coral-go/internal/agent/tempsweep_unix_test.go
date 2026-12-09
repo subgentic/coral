@@ -35,22 +35,24 @@ func TestSweepStaleTempFiles(t *testing.T) {
 	dir := t.TempDir()
 	day := 25 * time.Hour
 	gone := map[string]string{
-		"dead prompt":       filepath.Join(dir, "coral_prompt_"+deadSID+"_123.txt"),
-		"dead settings":     filepath.Join(dir, "coral_settings_"+deadSID+"_456.json"),
-		"dead instructions": filepath.Join(dir, "coral_codex_instructions_"+deadSID+"_789.md"),
+		"dead prompt":                        filepath.Join(dir, "coral_prompt_"+deadSID+"_123.txt"),
+		"dead settings":                      filepath.Join(dir, "coral_settings_"+deadSID+"_456.json"),
+		"dead instructions":                  filepath.Join(dir, "coral_codex_instructions_"+deadSID+"_789.md"),
+		"dead claude system prompt (#25322)": filepath.Join(dir, "coral_claude_sys_"+deadSID+"_790.md"),
 	}
 	kept := map[string]string{
-		"live in the database":      filepath.Join(dir, "coral_settings_"+liveSID+"_1.json"),
-		"session id in a process":   filepath.Join(dir, "coral_prompt_"+runningSID+"_2.txt"),
-		"path in a process":         filepath.Join(dir, "coral_settings_"+pathSID+"_3.json"),
-		"too new":                   filepath.Join(dir, "coral_prompt_"+deadSID+"_4.txt"),
-		"no random suffix":          filepath.Join(dir, "coral_settings_"+deadSID+".json"),
-		"another kind":              filepath.Join(dir, "coral_notes_"+deadSID+"_5.txt"),
-		"another extension":         filepath.Join(dir, "coral_prompt_"+deadSID+"_6.sh"),
-		"not a canonical uuid":      filepath.Join(dir, "coral_prompt_11111111-1111-4111-8111-11111111111X_7.txt"),
-		"upper-case uuid":           filepath.Join(dir, "coral_prompt_AAAAAAAA-1111-4111-8111-111111111111_8.txt"),
-		"someone else's prefix":     filepath.Join(dir, "xcoral_prompt_"+deadSID+"_9.txt"),
-		"a launch script (#4361's)": filepath.Join(dir, "coral-command-123.sh"),
+		"live in the database":               filepath.Join(dir, "coral_settings_"+liveSID+"_1.json"),
+		"session id in a process":            filepath.Join(dir, "coral_prompt_"+runningSID+"_2.txt"),
+		"path in a process":                  filepath.Join(dir, "coral_settings_"+pathSID+"_3.json"),
+		"live claude system prompt (#25322)": filepath.Join(dir, "coral_claude_sys_"+runningSID+"_12.md"),
+		"too new":                            filepath.Join(dir, "coral_prompt_"+deadSID+"_4.txt"),
+		"no random suffix":                   filepath.Join(dir, "coral_settings_"+deadSID+".json"),
+		"another kind":                       filepath.Join(dir, "coral_notes_"+deadSID+"_5.txt"),
+		"another extension":                  filepath.Join(dir, "coral_prompt_"+deadSID+"_6.sh"),
+		"not a canonical uuid":               filepath.Join(dir, "coral_prompt_11111111-1111-4111-8111-11111111111X_7.txt"),
+		"upper-case uuid":                    filepath.Join(dir, "coral_prompt_AAAAAAAA-1111-4111-8111-111111111111_8.txt"),
+		"someone else's prefix":              filepath.Join(dir, "xcoral_prompt_"+deadSID+"_9.txt"),
+		"a launch script (#4361's)":          filepath.Join(dir, "coral-command-123.sh"),
 	}
 	for _, p := range gone {
 		writeAged(t, p, day)
@@ -78,7 +80,7 @@ func TestSweepStaleTempFiles(t *testing.T) {
 		Running: func() (string, error) { return procs, nil },
 	})
 
-	assert.ElementsMatch(t, []string{gone["dead prompt"], gone["dead settings"], gone["dead instructions"]}, removed)
+	assert.ElementsMatch(t, []string{gone["dead prompt"], gone["dead settings"], gone["dead instructions"], gone["dead claude system prompt (#25322)"]}, removed)
 	for name, p := range gone {
 		_, err := os.Lstat(p)
 		assert.True(t, os.IsNotExist(err), "%s is removed", name)
