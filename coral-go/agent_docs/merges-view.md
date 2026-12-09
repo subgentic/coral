@@ -120,4 +120,4 @@ A queue with a `release_branch` rule and no custom stage list includes **On rele
 
 A tagged release whose rows are all Released or Unknown moves into **Shipped**, closed initially, newest release first. Open Shipped, then a release, to read its rows. Only the first current release opens initially; manually opened groups stay open across refreshes.
 
-If the recorded approved commit is unavailable, Merges also looks for its exact task number in a commit subject (`#123`, not `#1234`), or a scoped `Coral-Task: team#123` trailer. This is a claim made by the commit author, shown as **task number names this commit**; it is not a patch comparison. Unknown rows show the reason the repository could not place them.
+If the recorded approved commit is unavailable, Merges also looks for a trailing task number in a commit subject (`Fix toolbar (#123)`, not a mere mention of `#123`), or a scoped `Coral-Task: team#123` trailer. This is a claim made by the commit author, shown as **task number names this commit**; it is not a patch comparison. Unknown rows show the reason the repository could not place them.

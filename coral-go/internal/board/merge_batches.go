@@ -100,6 +100,9 @@ var releaseRE = regexp.MustCompile(`^v[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}(-[A-Za-
 // cleanRelease is a planned release as stored: "" or vX.Y.Z with an optional pre-release suffix.
 func cleanRelease(v string) (string, error) {
 	v = strings.TrimSpace(v)
+	if v != "" && !strings.HasPrefix(v, "v") {
+		v = "v" + v
+	}
 	if v != "" && !releaseRE.MatchString(v) {
 		return "", invalidRecord("the release is a version like v2.1.31")
 	}

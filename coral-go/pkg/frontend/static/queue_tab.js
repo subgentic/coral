@@ -527,7 +527,8 @@ async function createMergesView() {
         const shipped = rows.filter(r => r.shipped).sort((a, b) => b.release.version.localeCompare(a.release.version, undefined, { numeric: true }));
         if (shipped.length) {
             const archive = el('details', 'queue-merges-shipped'); archive.open = shippedOpen;
-            archive.append(el('summary', 'queue-merge-group', `Shipped · ${new Set(shipped.map(r => r.release.version)).size} releases`));
+            const count = new Set(shipped.map(r => r.release.version)).size;
+            archive.append(el('summary', 'queue-merge-group', `Shipped · ${count} ${count === 1 ? 'release' : 'releases'}`));
             archive.addEventListener('toggle', () => { shippedOpen = archive.open; });
             drawTable(archive, shipped); host.append(archive);
         }
