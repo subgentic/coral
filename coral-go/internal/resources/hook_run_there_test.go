@@ -18,7 +18,8 @@ func TestAClaudeCommandGrantedTheMiniRunsThereAsItIsWithNoRefusal(t *testing.T) 
 	g := poolRig(t)
 	refuse, run := g.h.BeforeRun(t.Context(), "s-a", "s-a", "call-1", heavy)
 	require.Equal(t, "", refuse)
-	require.Equal(t, "", run, "A is granted the Mac: it runs here, unchanged")
+	require.Contains(t, run, "go test -timeout 60m", "A is granted the Mac: it runs here, with only the go test timeout added (#25358)")
+	require.NotContains(t, run, "heavy run", "not sent anywhere")
 
 	refuse, run = g.h.BeforeRun(t.Context(), "s-b", "s-b", "call-2", heavy) // B is granted the mini
 	assert.Equal(t, "", refuse, "no refusal: the agent is not asked to retype anything")
