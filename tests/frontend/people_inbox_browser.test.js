@@ -88,6 +88,39 @@ const MAYA = ['lnk-25389a01', 'hub-user-0000b001'], JONAS = ['lnk-25389a02', 'hu
         }
         console.log('   \u2713');
 
+        console.log('2b. Needs you: a goal Maya made and a task Alex made (Jonas approved it last) show the person, as the mock draws the Inbox goal and task rows');
+        const g = await api('POST', `/api/board/${B}/goals`, { subscriber_id: 'Operator', title: 'Invoices export works for every customer', outcome: 'o', done_when: 'd' });
+        assert.equal(g.status, 201, JSON.stringify(g));
+        const goalId = g.body.id || g.body.goal?.id;
+        const t = await api('POST', `/api/board/${B}/tasks`, { title: 'Export times out over 500 lines', body: 'x', created_by: 'Operator', priority: 'medium', goal_id: goalId });
+        assert.ok(t.status < 300, JSON.stringify(t));
+        const taskId = t.body.id || t.body.task.id;
+        const actor = (kind, ref, detail, who, at) => { const [link, user] = Array.isArray(who) ? who : [null, null]; sqliteExec(BOARD, `INSERT INTO record_actors (board_id, kind, ref, detail, at, via_link, via_hub_user, local) VALUES ('${B}', '${kind}', '${ref}', '${detail}', '${at}', ${link ? `'${link}'` : 'NULL'}, ${user ? `'${user}'` : 'NULL'}, ${who === 'local' ? 1 : 0});`); };
+        sqliteExec(BOARD, `DELETE FROM record_actors WHERE board_id = '${B}' AND kind IN ('task_create', 'goal_create');`);
+        actor('goal_create', goalId, '', MAYA, '2026-12-09T09:00:00Z');
+        actor('task_create', taskId, '', 'local', '2026-12-09T09:01:00Z');
+        actor('task_verdict', taskId, 'approve', JONAS, '2026-12-09T09:05:00Z');
+        const asks = [{ board: B, board_label: B, kind: 'ask', id: 777, asker: 'Orchestrator', goal_id: goalId, goal_title: 'Invoices export works for every customer', task_id: taskId, task_title: 'Export times out over 500 lines', text: 'Which database should the staging server use?', at: '2026-12-09T09:30:00Z' }];
+        const needs = async (w, h, mobile) => {
+            await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
+            await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await ev(`localStorage.clear(); sessionStorage.clear(); true`);
+            await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await coralReady();
+            await ev(`(() => { const orig = window.fetch.bind(window); window.fetch = (u, o) => String(u) === '/api/operator-asks' ? Promise.resolve(new Response(JSON.stringify(${JSON.stringify(asks)}), { status: 200, headers: { 'Content-Type': 'application/json' } })) : orig(u, o); return true; })()`);
+            await ev(`window.switchNavTab('hub-inbox'); true`); await ev(`import((window.__coralStatic || '/static/') + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
+            await waitFor(`!!document.querySelector('#group-table-view .nl-goal') && !!document.querySelector('#group-table-view .nl-task')`, 'the goal head and its task row', { timeout: 15000 });
+            await waitFor(`document.querySelectorAll('#group-table-view .nl-goal .row-person, #group-table-view .nl-task .row-person').length === 2`, 'a mark on the goal and the task', { timeout: 15000 });
+            await settle(300);
+            const row = sel => ev(`(() => { const r = document.querySelector('#group-table-view ${sel}'); return { mark: r.querySelector('.row-person')?.textContent || '', line: r.querySelector('.ir-context')?.textContent.replace(/\\s+/g, ' ').trim() || '', shown: !!r.querySelector('.ir-context')?.getClientRects().length, right: !!r.querySelector('.ir-side .row-person') }; })()`);
+            const goal = await row('.nl-goal'), task = await row('.nl-task');
+            assert.equal(goal.mark, 'MC', `${w}px: Maya made the goal`); assert.match(goal.line, /created by Maya Chen/);
+            assert.equal(task.mark, 'JW', `${w}px: Jonas approved the task last`); assert.match(task.line, /created by Alex Kim/); assert.match(task.line, /approved by Jonas Weber/);
+            assert.ok(goal.shown && task.shown, `${w}px: the second line is drawn on both rows`);
+            if (w === 1280) assert.ok(goal.right && task.right, 'the mark is in the right column');
+            await shot(`people-inbox-needs-${w}`);
+        };
+        await needs(1280, 900, false); await needs(390, 844, true);
+        console.log('   \u2713');
+
         console.log('3. A Coral nobody shares shows none of it');
         sqliteExec(SESSIONS, `DELETE FROM cloud_link WHERE link_id IN (${LINKS.map(l => `'${l[0]}'`).join(',')});`);
         sqliteExec(BOARD, `DELETE FROM hub_people WHERE link_id IN (${LINKS.map(l => `'${l[0]}'`).join(',')});`);

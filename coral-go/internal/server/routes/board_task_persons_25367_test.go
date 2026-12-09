@@ -54,3 +54,33 @@ func TestTheTaskListsNameTheirMakersForADashboardNeverForAnAgent(t *testing.T) {
 		}
 	}
 }
+
+// Task #25389: the Inbox's task rows ask for the person fields by name (fields=...), a dashboard gets them, an agent's request for them is refused.
+func TestTheFieldsQueryCarriesThePersonFieldsForADashboardAndRefusesAnAgent(t *testing.T) {
+	e := newTQEnv(t)
+	e.add("team", "By the Operator", "x", "medium", "Operator", "", "")
+	get := func(agent bool) (int, []map[string]any) {
+		req, err := http.NewRequest("GET", e.srv.URL+"/api/board/tasks?board=team&fields=id,title,created_person,last_person,last_verb", nil)
+		require.NoError(t, err)
+		if agent {
+			req.Header.Set(store.SessionTokenHeader, "an-agents-session-token")
+		}
+		resp, err := http.DefaultClient.Do(req)
+		require.NoError(t, err)
+		defer resp.Body.Close()
+		var out struct {
+			Tasks []map[string]any `json:"tasks"`
+		}
+		_ = json.NewDecoder(resp.Body).Decode(&out)
+		return resp.StatusCode, out.Tasks
+	}
+	code, rows := get(false)
+	require.Equal(t, http.StatusOK, code)
+	require.Len(t, rows, 1)
+	assert.Equal(t, "local", rows[0]["created_person"])
+	assert.Equal(t, "local", rows[0]["last_person"])
+	assert.Equal(t, "created", rows[0]["last_verb"])
+	assert.NotContains(t, rows[0], "created_by", "only the fields asked for")
+	code, _ = get(true)
+	assert.Equal(t, http.StatusBadRequest, code, "an agent cannot ask for who made a task")
+}

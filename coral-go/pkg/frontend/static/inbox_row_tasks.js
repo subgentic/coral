@@ -2,7 +2,7 @@
  * the last draw, 2 s at most after the first, one in flight a computer; kept 60 s, so a poll with nothing new sends nothing. */
 import { serverFetch } from './server_base.js';
 
-const FIELDS = 'id,title,status,assigned_to,goal_id,board_id,updated_at', TTL = 60e3;
+const FIELDS = 'id,title,status,assigned_to,goal_id,board_id,updated_at,created_person,last_person,last_verb', TTL = 60e3;
 const cache = new Map(), wants = new Map(), busy = new Set(), asked = new Set(), calls = new Map(); // `server|id` -> { t, at } (t null: missing); server -> ids wanted; in flight; server -> onChange list
 let timer = 0, first = 0;
 

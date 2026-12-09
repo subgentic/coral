@@ -48,7 +48,7 @@ var taskQueryColumns = map[string]string{
 // TaskQueryFieldNames lists every field a caller may name (besides the word summary), sorted for the docs and the 400 message.
 func TaskQueryFieldNames() []string {
 	return []string{"artifact_count", "assigned_to", "board_id", "board_label", "body", "cache_read_tokens", "cache_write_tokens", "claimed_at", "completed_at", "completed_by", "completion_message",
-		"cost_usd", "created_at", "created_by", "goal_id", "goal_title", "id", "input_tokens", "output_tokens", "parked_reason", "parked_until", "priority", "remind_at", "revision", "status", "title", "updated_at", "verification"}
+		"cost_usd", "created_at", "created_by", "created_person", "goal_id", "goal_title", "id", "input_tokens", "last_person", "last_verb", "output_tokens", "parked_reason", "parked_until", "priority", "remind_at", "revision", "status", "title", "updated_at", "verification"}
 }
 
 var (
@@ -350,7 +350,7 @@ func parseQueryFields(vals []string) ([]string, error) {
 			}
 			continue
 		}
-		if _, ok := taskQueryColumns[n]; !ok && n != "board_label" && n != "verification" && n != "goal_title" && n != "artifact_count" {
+		if _, ok := taskQueryColumns[n]; !ok && n != "board_label" && n != "verification" && n != "goal_title" && n != "artifact_count" && !personFields[n] {
 			bad = append(bad, n)
 			continue
 		}
@@ -516,6 +516,7 @@ func (s *Store) QueryTasks(ctx context.Context, q *TaskQuery) (*TaskQueryResult,
 		s.addBoardLabels(ctx, page.res.Tasks, page.boards)
 	}
 	s.addGoalTitles(ctx, page, q.Fields)
+	s.addPersons(ctx, page, q.Fields)
 	if wantVerification {
 		if err := s.addVerification(ctx, page.res.Tasks, page.vTasks, page.boards, q.Fields); err != nil {
 			return nil, err
@@ -558,7 +559,7 @@ func taskQueryStatement(q *TaskQuery) (stmt string, args []any, wantVerification
 // (_id, _board, _sort), for verification and artifact_count _status and _completed, and for goal_title _goal. board_label, goal_title, verification and artifact_count are not columns.
 func taskQueryColumnList(fields []string, sortExpr string) (cols []string, wantVerification bool) {
 	for _, f := range fields {
-		if f == "board_label" || f == "goal_title" {
+		if f == "board_label" || f == "goal_title" || personFields[f] {
 			continue
 		}
 		if f == "verification" {
@@ -899,4 +900,34 @@ func (s *Store) QueryTaskRowsResult(ctx context.Context, q *TaskQuery) ([]Task, 
 	}
 	s.populateTaskDeps(ctx, tasks)
 	return tasks, res, nil
+}
+
+// personFields are the fields that name who made a task and who acted last (task #25389): opaque person keys and a verb, read from the who-did-it store, not columns. The route refuses them to an agent.
+var personFields = map[string]bool{"created_person": true, "last_person": true, "last_verb": true}
+
+// HasPersonFields says whether fields name any of the person fields.
+func HasPersonFields(fields []string) bool {
+	for _, f := range fields {
+		if personFields[f] {
+			return true
+		}
+	}
+	return false
+}
+
+// addPersons sets each row's created_person, last_person and last_verb when they were asked for, from one batched read of the page; a task nobody made leaves the keys out.
+func (s *Store) addPersons(ctx context.Context, p *taskQueryPage, fields []string) {
+	if !HasPersonFields(fields) || len(p.ids) != len(p.res.Tasks) || len(p.boards) != len(p.res.Tasks) {
+		return
+	}
+	err := s.fillTaskPersons(ctx, len(p.res.Tasks), func(i int) (string, int64) { return p.boards[i], p.ids[i] }, func(i int, created, last, verb string) {
+		for k, v := range map[string]string{"created_person": created, "last_person": last, "last_verb": verb} {
+			if v != "" && slices.Contains(fields, k) {
+				p.res.Tasks[i][k] = v
+			}
+		}
+	})
+	if err != nil {
+		slog.Warn("could not read who made the tasks", "error", err)
+	}
 }

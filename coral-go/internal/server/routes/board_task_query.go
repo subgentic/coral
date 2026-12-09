@@ -71,6 +71,10 @@ func (h *BoardHandler) queryAllTasks(w http.ResponseWriter, r *http.Request) boo
 		errInternalServer(w, err.Error())
 		return true
 	}
+	if board.HasPersonFields(query.Fields) && isAgentCaller(r) { // who made a task is the dashboard's to read: an agent sees nothing new (task #25389)
+		errBadRequest(w, "unknown field created_person, last_person or last_verb")
+		return true
+	}
 	query.HideArchived = len(query.Boards) == 0 && len(query.IDs) == 0 && q.Get("include_archived") != "1" // an archived team's tasks are left out of the all-boards list, not out of its own page or a task asked for by id (#21850)
 	// Through Coral Hub the reply is redacted after the filter has matched, so an exact match on a name a token makes up would confirm a
 	// guess of that token. A filter value the redactor would change cannot match anything the viewer can see: refuse it (a value
