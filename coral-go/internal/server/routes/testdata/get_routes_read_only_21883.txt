@@ -85,6 +85,7 @@ GET /api/launch/check launch
 GET /api/launch/where launch
 GET /api/needs-you view
 GET /api/operator-asks view
+GET /api/people/me view
 GET /api/pinned-folders view
 GET /api/proposals view
 GET /api/queues view

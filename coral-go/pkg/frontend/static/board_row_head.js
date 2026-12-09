@@ -26,12 +26,12 @@ function avatarColor(name) {
 
 /** What a message's row adds to the board's own markup, as strings: `toggle` (the one-button head), `tagsOpen` (the tags again at the top of the open message), `actions` (Reply, Copy link, More) and the row's classes.
  * agent is the sender's name, timeHtml the message's <time>, moreLabel the name of its More button, replies how many messages answer it (the status when it is not a Question). */
-export function rowParts(m, { agent, timeHtml, moreLabel, replyName = '', self = 'operator', more = true, idp = 'mbd', replies = 0 }) {
+export function rowParts(m, { agent, timeHtml, moreLabel, replyName = '', self = 'operator', more = true, idp = 'mbd', replies = 0, server }) {
     const tags = tagsOf(m, { replyName, self }), open = isRowOpen(m.id), chips = chipsOf(m, tags), who = authorLabel(m, agent);
     const initial = (Array.from(String(who || '?'))[0] || '?').toUpperCase();
     const status = tags.ask ? askBadge(m, true) : replies > 0 ? `<span class="chip mb-row-n">${Number(replies)} ${replies === 1 ? 'reply' : 'replies'}</span>` : tags.mine && !replyName ? '<span class="chip mb-row-wait" title="It names you and nobody has replied">Waiting</span>' : ''; // a post that names you and has no answer waits on you (mock v4)
-    loadPeople(); // at most once a minute: a name typed since shows on the next draw
-    const person = personOf(m.person); // a person on a shared Coral: their mark and byline in the sender slot (mock part 1); else the round mark and the name as before
+    loadPeople(false, server); // at most once a minute: a name typed since shows on the next draw (through the Hub: asks the person's name on that computer, once)
+    const person = personOf(m.person, server); // a person on a shared Coral: their mark and byline in the sender slot (mock part 1); else the round mark and the name as before
     const sender = person ? `${markHtml(person)}<span class="mb-row-who" title="${escapeAttr(agent)}">${bylineHtml(person, { card: false })}</span>` : `<span class="mb-row-avatar" style="--mb-avatar:${escapeAttr(avatarColor(agent))}" aria-hidden="true">${escapeHtml(initial)}</span><span class="mb-row-who" title="${escapeAttr(agent)}">${escapeHtml(who)}</span>`;
     const ago = timeHtml.replace(AGO, (_, open) => `${open.replace('class="message-time', 'class="message-time mb-row-ago')}>${escapeHtml(rowTime(m.created_at))}</time>`);
     const op = open ? openParts(m.id, agent, moreLabel, more, layoutChips(chips, { all: true })) : null;
@@ -56,20 +56,20 @@ export function replyCounts(messages) {
 export function bylineLine(p) { return p ? `<div class="mb-row-byline">${bylineHtml(p)}</div>` : ''; }
 
 /** The sender in an opened message's header: the person's byline (it opens their card) on a shared Coral, else the given HTML (the name as before). */
-export function senderHtml(m, fallback) {
-    const p = personOf(m && m.person);
+export function senderHtml(m, fallback, server) {
+    const p = personOf(m && m.person, server);
     return p ? bylineHtml(p, { withMark: true }) : fallback; // the mark first, as each post in the mock
 }
 
 /** Whether the Hub's chip ("Operator via Coral Hub") still says something: not when the byline already says who and where from. */
-export const showsPerson = (m) => !!personOf(m && m.person);
+export const showsPerson = (m, server) => !!personOf(m && m.person, server);
 
 // A row drawn closed and then opened gets its open parts from board_table.js (a start module, which knows nothing of people): its byline line is added here, after the head's press has opened it.
 document.addEventListener('click', e => {
     const row = e.target instanceof Element ? e.target.closest('.mb-message.mb-open') : null;
     const by = row?.querySelector(':scope > .mb-row-toggle .by[data-person]');
     if (!by || row.querySelector(':scope > .mb-row-byline')) return;
-    (row.querySelector(':scope > .mb-row-tags-open') || row.querySelector(':scope > .mb-message-body'))?.insertAdjacentHTML('beforebegin', bylineLine(personOf(by.dataset.person))); // first, above the tags, as when the row is drawn open
+    (row.querySelector(':scope > .mb-row-tags-open') || row.querySelector(':scope > .mb-message-body'))?.insertAdjacentHTML('beforebegin', bylineLine(personOf(by.dataset.person))); // first, above the tags, as when the row is drawn open (a head has a byline only when its board is this computer's)
 });
 
 /** Read the people when a board draws, and draw again when they change (a new person, a new name): redraw is the surface's own draw. */

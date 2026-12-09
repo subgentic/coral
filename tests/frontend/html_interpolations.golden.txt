@@ -32,14 +32,12 @@
 1	board_attachments.js	body
 1	board_attachments.js	chips
 1	board_chat.js	_formatTime(m.created_at)
-1	board_chat.js	agentLinkHtml(agent, { board: _activeBoardChat || '', text: authorLabel(m, agent, _activeBoardChat || '') })
 1	board_chat.js	alignClass
 1	board_chat.js	askBadge(m)
 1	board_chat.js	boardMessageColorStyle(color)
 1	board_chat.js	checkbox
 1	board_chat.js	count
 1	board_chat.js	externalMessageBadge(m)
-1	board_chat.js	hubUserBadge(m)
 1	board_chat.js	loadedModule('./team_pause.js')?.queuedBadge(m, _activeBoardChat) || ''
 1	board_chat.js	messageAttachmentAttrs(m)
 1	board_chat.js	messageAttachmentsHtml(m)
@@ -51,6 +49,8 @@
 1	board_chat.js	renderBoardMessageBody(m, _activeBoardChat || '')
 1	board_chat.js	replyWithHtml(m)
 1	board_chat.js	selectedClass
+1	board_chat.js	senderHtml(m, agentLinkHtml(agent, { board: _activeBoardChat || '', text: authorLabel(m, agent, _activeBoardCh
+1	board_chat.js	showsPerson(m, splitKey(_activeBoardChat || '').server) ? '' : hubUserBadge(m)
 1	board_chat.js	spacing
 1	board_export.js	agentCheckboxes || '<p style="font-size:var(--fs-md);color:var(--text-muted)">No subscribers</p>'
 1	board_export.js	count
@@ -68,8 +68,12 @@
 1	board_export_render.js	tag
 1	board_row_head.js	CHEV
 1	board_row_head.js	ago
+1	board_row_head.js	bylineHtml(p)
+1	board_row_head.js	bylineHtml(person, { card: false })
 1	board_row_head.js	contextHtml(chips)
 1	board_row_head.js	d
+1	board_row_head.js	markHtml(person)
+1	board_row_head.js	sender
 1	board_row_head.js	status
 1	board_row_head.js	tags.ask ? HAND : BUBBLE
 1	board_row_head.js	w
@@ -84,7 +88,6 @@
 1	board_window.js	boardMessageColorStyle(color)
 1	board_window.js	checkbox
 1	board_window.js	externalMessageBadge(m)
-1	board_window.js	hubUserBadge(m)
 1	board_window.js	loadedModule('./team_pause.js')?.queuedBadge(m) || ''
 1	board_window.js	messageAttachmentAttrs(m)
 1	board_window.js	messageAttachmentsHtml(m)
@@ -97,6 +100,8 @@
 1	board_window.js	renderBoardMessageBody(m, bs.currentProject || '')
 1	board_window.js	replyWithHtml(m)
 1	board_window.js	selectedClass
+1	board_window.js	senderHtml(m, escapeHtml(authorLabel(m, agent, bs.currentProject || '')), splitKey(bs.currentProject || '').se
+1	board_window.js	showsPerson(m, splitKey(bs.currentProject || '').server) ? '' : hubUserBadge(m)
 1	board_window.js	spacing
 1	browser.js	machineBlock()
 1	changed_files.js	adds
@@ -292,6 +297,13 @@
 1	notifications.js	linkHtml
 2	pending_messages.js	label
 1	pending_messages.js	renderMarkdown(markHidden(lead.rest), CHAT_MARKDOWN, 'chat')
+1	people.js	`<div class="hh">${markHtml(p, { big: true })}<div><b>${escapeHtml(p.name)}</b><span>${escapeHtml(about(p))}</
+1	people.js	markHtml(p, { big: true })
+1	people.js	opens
+1	people.js	withMark ? markHtml(p) : ''
+1	people_settings.js	PENCIL
+1	people_settings.js	markHtml(p)
+1	people_settings.js	rows
 1	pins.js	SVGO.o0
 1	preview_content.js	content
 1	preview_content.js	lang

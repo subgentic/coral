@@ -7,6 +7,8 @@
 import { escapeHtml, escapeAttr } from './html_escape.js';
 import { loadStyles } from './lazy_styles.js';
 import { registerActions } from './actions.js';
+import { isCloud, isLocalServer } from './server_base.js';
+import { importOnce } from './import_once.js';
 
 const COLOURS = 6; // the mock's six person colours, given in the order people first appeared
 const REFRESH_MS = 60000;
@@ -49,7 +51,11 @@ function build(data) {
 export function people() { return _state; }
 
 /** Read GET /api/people (at most once a minute unless forced). Resolves the state; tells the page with a coral:people event when it changed. A refused read (an agent's token, or through a Hub) leaves bylines off. */
-export function loadPeople(force = false) {
+export function loadPeople(force = false, server) {
+    if (isCloud()) { // the Hub's dashboard: GET /api/people is the computer's own dashboard's alone, so no one is named here ("Operator via Coral Hub" as before); a computer's board asks for the person's name there
+        if (!isLocalServer(server)) importOnce('./people_prompt.js').then(m => m.askName(server)).catch(() => {});
+        return Promise.resolve(_state);
+    }
     if (_loading) return _loading;
     if (!force && _at && Date.now() - _at < REFRESH_MS) return Promise.resolve(_state);
     _loading = (async () => {
@@ -69,8 +75,8 @@ export function loadPeople(force = false) {
 
 /** The person behind a message, task event or version (its person key), or null: not shared, no key (an agent, Coral, a post from before bylines), or a key this read does not know yet (a new
  *  person: the next read brings them; until then the old look). */
-export function personOf(key) {
-    if (!_state.shared || !key) return null;
+export function personOf(key, server) {
+    if (!_state.shared || !key || !isLocalServer(server)) return null; // the people are this computer's: a board on another computer (its keys, its "local") names no one here
     const p = _state.byKey.get(String(key));
     if (!p && _at && Date.now() - _at > 5000) loadPeople(true);
     return p || null;
@@ -90,9 +96,6 @@ export function bylineHtml(p, { withMark = false, you = true, card = true } = {}
     const opens = card ? ` role="button" tabindex="0" data-key-click data-on-click="person-card" aria-label="${escapeAttr(label)}"` : ''; // not inside another button (a row's head): there the row opens
     return `<span class="by" data-person="${escapeAttr(p.key)}"${opens}>${withMark ? markHtml(p) : ''}<b>${escapeHtml(p.name)}</b>${p.you && you ? '<i>(you)</i>' : ''}<span class="via${p.strong ? ' strong' : ''}">${escapeHtml(p.via)}</span></span>`;
 }
-
-/** A byline as plain words, for a title or a line of text: "Maya Chen (you) · maya-hub". */
-export function bylineText(p) { return p ? `${p.name}${p.you ? ' (you)' : ''} \u00b7 ${p.via}` : ''; }
 
 /** "Comes from" as the card and Settings say it: set by Coral, never typed. */
 export function comesFrom(p) {
