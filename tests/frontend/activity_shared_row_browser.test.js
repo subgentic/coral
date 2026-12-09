@@ -48,7 +48,7 @@ const T = '#group-table-view';
             if (mode === 'none') {
                 assert.ok(await ev(`[...document.querySelectorAll('${T} .al-date-head')].map(h => h.firstChild.textContent).join() === 'Today,Yesterday'`), `${at}the day headings stay the view's`);
                 assert.ok(await ev(`[...document.querySelectorAll('${T} .al-row .ir-time')].every(t => /^\\d{1,2}:\\d{2}( ?[AP]M)?$/i.test(t.textContent.trim()) && !!t.getAttribute('datetime'))`), `${at}every time is the clock, with its stamp`);
-                assert.deepEqual(await ev(`[...document.querySelectorAll('${T} .al-row .ir-status')].map(s => s.textContent.trim())`), ['↺ Sent back', 'Replied', '✓ Allowed', '✓ Approved', '✓ Closed', '× Denied'], `${at}the verdict with its mark`);
+                assert.deepEqual(await ev(`[...document.querySelectorAll('${T} .al-row .ir-status')].map(s => s.textContent.trim())`), ['↺ Sent back', 'Answered', '✓ Allowed', '✓ Approved', '✓ Closed', '× Denied'], `${at}the verdict with its mark`);
 
             await assertContextNumbers(ev, `activity-shared ${w}`, { need: 1 });
                 assert.ok(await ev(`(() => { const r = document.querySelector('${T} .al-row[data-key]'); const c = r.querySelector('.ir-refs'); return !!c.querySelector('a, button') && [...c.querySelectorAll('a, button')].some(a => /Cart summary/.test(a.getAttribute("aria-label")||"")) && !!r.querySelector('.ir-team'); })()`), `${at}a flat row: ⚑ goal · task in its context line, its team at the right`);
