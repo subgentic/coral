@@ -298,7 +298,7 @@ func (s *Store) HubPersonName(ctx context.Context, linkID, hubUser string) (stri
 // HubPeople returns every stored name, oldest change first.
 func (s *Store) HubPeople(ctx context.Context) ([]HubPerson, error) {
 	out := []HubPerson{}
-	err := s.db.SelectContext(ctx, &out, `SELECT link_id, hub_user, name, updated_at, set_by FROM hub_people ORDER BY updated_at, link_id, hub_user`)
+	err := s.db.SelectContext(ctx, &out, `SELECT link_id, hub_user, name, updated_at, set_by FROM hub_people ORDER BY updated_at, rowid`)
 	return out, err
 }
 
