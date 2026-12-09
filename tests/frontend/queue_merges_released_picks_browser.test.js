@@ -1,3 +1,4 @@
+const { openMergeGroups } = require('./helpers/merges_groups');
 // Task #25225 (Operator 13:12Z: v2.1.32 showed '12 Waiting' under 'planned' and '27 Released' under a second v2.1.32 group, both tags existing): once a release is tagged the Merges view has ONE group for it, its picks are Released
 // in it, no 'planned' group of a tagged release is left, and a task its batch holds that no tag holds says 'not found in a release'. /api/merges is mocked with the old answer (before) and the shape the server now sends (after;
 // proved by Go's TestATaggedReleaseShowsItsPicksReleasedAndNoPlannedGroup); isolated runner server, no agent launched. 1280 light and 390 dark, before/after frames under CORAL_SCREENSHOT_DIR.
@@ -27,12 +28,14 @@ const headings = `[...document.querySelectorAll('.queue-merges .queue-merge-grou
         for (const [width, theme] of [[1280, 'light'], [390, 'dark']]) {
             await Emulation.setDeviceMetricsOverride({ width, height: 760, deviceScaleFactor: 1, mobile: width === 390 }); await Emulation.setTouchEmulationEnabled({ enabled: width === 390 });
             await Page.navigate({ url: BASE + '/queue?view=merges' }); await Page.loadEventFired(); await coralReady(ev); await setTheme(ev, theme);
+            await openMergeGroups(ev, waitFor);
             await waitFor(`/Cherry-picked change 1/.test(document.querySelector('#queue-tab-body')?.textContent || '')`, 'the Merges list', 15000);
             const before = await ev(headings);
             await shot(`${width}-${theme}-1-before`);
             check(before.some(t => /planned/.test(t)), `${width} ${theme}: (before) the tagged release still shows a planned group`, before);
             await ev(`window.__fixed = true; [...document.querySelectorAll('.queue-merges button')].find(b => b.textContent === 'Refresh').click(); true`);
             await waitFor('!(' + headings + ').some(t => /planned/.test(t))', 'the settled list', 8000);
+            await openMergeGroups(ev, waitFor);
             const after = await ev(headings);
             await shot(`${width}-${theme}-2-after`);
             check(after.filter(t => t === 'v9.9.9').length === 1 && !after.some(t => /planned/.test(t)), `${width} ${theme}: one group for v9.9.9, no planned group`, after);

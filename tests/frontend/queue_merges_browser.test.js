@@ -1,3 +1,4 @@
+const { openMergeGroups } = require('./helpers/merges_groups');
 // #24501: owner read-only merge state, generic definition words, groups and experimental navigation.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
@@ -14,6 +15,7 @@ const BASE = require('./test_base').BASE;
  const openMerges=async()=>{
   const created=await ev(`(()=>{const before=new Set(window.__clock30.keys());document.querySelector('#queue-nav-list button[data-key^="deploy:"]').click();const added=[...window.__clock30.keys()].filter(id=>!before.has(id));window.__mergeClock=added[0];return added.length;})()`);
   assert.equal(created,1,'opening Merges starts just one timer immediately');
+  await openMergeGroups(ev, waitFor);
  };
  try{
   await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
