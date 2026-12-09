@@ -124,6 +124,16 @@ What it doesn't cover:
 - **Other formats:** a token in a format not listed above passes as it is.
 - A false match (a word that looks like a token, such as a package name starting with `sk-` and 20 or more characters long, like `sk-learn-contrib-…`) shows `[redacted token]` on the hub only. Turning redaction off or on applies within a second.
 
+## Names on a shared Coral
+
+When people use this Coral through a Hub, the dashboard shows who sent what: a square mark with initials, the person's name, then where they come from in small grey ("this computer", or the Hub's name).
+
+- **The name.** On a self-hosted Hub each person types their own. The dashboard asks the first time they open this Coral through the Hub, and again on each connect until they type one. They can change it later in Settings. A Coral Hub (coralhub.dev) person is shown by their account email; until this Coral receives it, they show as "Operator · Coral Hub". A person with no name shows as "Operator".
+- **A typed name is not proof.** Anyone can type any name, except Coral's own words ("Operator", "Coral", a member or role of a team). "Comes from" is set by Coral from the Hub link and can't be typed. The record of who did what is still the Hub link and the Hub user (`via_link`, `via_hub_user`, `recent_actions`); the name is shown beside it.
+- **Who sees the names.** The person at this computer sees everyone in Settings > Appearance > People on this Coral, and can correct any name, a Coral Hub email included (an empty name goes back to "Operator"). Hub viewers see the names and where each comes from, because the Operator shared this Coral with them and they already see the posts. They never see the Hub user label, the link, when someone was seen, or an email.
+- **This computer's own programs.** With sign-in off, any program on this computer can do what the dashboard does, and that includes reading and correcting the names. An agent's token is always refused.
+- **Agents never see a name.** To an agent everyone is the Operator: no name or email reaches its prompt, the posts it reads, or its terminal.
+
 ## Connecting a server to Coral Hub
 
 Coral connects to Coral Hub only when it has a Coral Hub URL: `--cloud-url <hub origin>`, `CORAL_CLOUD_URL`, or a release build's default (`https://app.coralhub.dev`; `--cloud-url off` turns it off). The release build's default URL never connects, prompts or pops anything up by itself: a fresh install offers Coral Hub only on the home screen, in **Settings > Coral Hub and remote access** and through `coral cloud connect`, unless a URL is passed explicitly or Coral is started with `--cloud-connect` (see [At startup](#at-startup)). Connecting links this server to your Coral Hub account; only someone at this computer, as the user Coral runs as, can do it. The dashboard's **Settings > Coral Hub and remote access** does it from a browser on this computer. Opened from another computer, every `/api/cloud` route answers `403` with `code: local_dashboard_required` and `command: coral cloud connect`.

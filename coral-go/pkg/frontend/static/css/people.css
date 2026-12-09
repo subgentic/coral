@@ -42,14 +42,14 @@
 .mb-table:not(.mb-fold):has(.mb-row-sender .by) .mb-row-toggle { grid-template-columns: 1.125rem minmax(0, 1fr) 232px 114px 62px 26px; }
 
 /* "What should this Coral call you?" (mock part 6). */
-.people-name-dialog { position: fixed; inset: 0; margin: auto; height: fit-content; max-width: calc(100vw - 24px); }
+.people-name-dialog { position: fixed; inset: 0; margin: auto; height: fit-content; }
 .people-name-dialog::backdrop { background: var(--modal-backdrop); }
 .people-name-dialog h2 { margin: 0 0 8px; font-size: var(--fs-xl); }
 .people-name-dialog p { margin: 0 0 12px; color: var(--text-secondary); font-size: var(--fs-lg); }
 .people-name-field { display: grid; gap: 6px; margin-bottom: 10px; }
 .people-name-field > span { font-weight: var(--fw-strong); color: var(--text-primary); }
 .people-name-field small, .people-name-dialog .people-name-fine { color: var(--text-muted); font-size: var(--fs-base); }
-.people-name-error { color: var(--danger-text, var(--danger)); min-height: 0; }
+.people-name-error { color: var(--danger); min-height: 0; }
 .people-name-error:empty { display: none; }
 .people-name-buttons { display: flex; justify-content: flex-end; gap: 8px; }
 
@@ -59,7 +59,6 @@
 .people-status { margin: 4px 0 10px; color: var(--text-muted); font-size: var(--fs-base); }
 .people-status:empty { display: none; }
 .people-head { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
-.people-head .sv-heading { margin: 0; }
 .people-count { color: var(--text-muted); font-size: var(--fs-base); }
 .people-sub { color: var(--text-muted); font-size: var(--fs-base); margin: 4px 0 8px; max-width: 70ch; }
 .people-table { border: 1px solid var(--border-light); border-radius: var(--radius-lg); overflow: hidden; }

@@ -1,19 +1,21 @@
 /* Who sent what on a shared Coral (task #25340, the approved mock "who-sent-what" v2). One byline everywhere a person's work shows: a square mark with their initials, their name (the one they typed on
  * a self-hosted Hub, their account email on Coral Hub, "Operator" when there is none), then where they come from in small grey ("this computer", or the Hub's name as Coral knows it).
  *
- * A message carries only an opaque key (m.person, set by the server); the names come from GET /api/people, which only this computer's dashboard may read. Agents never see a name. A Coral with no
+ * A message carries only an opaque key (m.person, set by the server); the names come from GET /api/people of the computer the board is on: this computer's dashboard reads it whole, and the Hub's
+ * dashboard reads each computer's through the Hub (names and where from only, Security 05:56Z). Agents never see a name. A Coral with no
  * one on a Hub is not shared: nothing changes there (people() says shared: false and every caller keeps its old look). Every text is escaped; nothing here builds HTML from a name unescaped.
  * Loaded by the surfaces that draw people, not at start. */
 import { escapeHtml, escapeAttr } from './html_escape.js';
 import { loadStyles } from './lazy_styles.js';
 import { registerActions } from './actions.js';
-import { isCloud, isLocalServer } from './server_base.js';
+import { isCloud, isLocalServer, normServer, serverFetch } from './server_base.js';
 import { importOnce } from './import_once.js';
 
 const COLOURS = 6; // the mock's six person colours, given in the order people first appeared
 const REFRESH_MS = 60000;
-let _state = { shared: false, me: '', list: [], byKey: new Map() };
-let _loading = null, _at = 0;
+const EMPTY = { shared: false, me: '', list: [], byKey: new Map() };
+const _by = new Map(); // computer -> { state, loading, at }: each computer has its own people and its own keys
+const slot = (server) => { const k = normServer(server); if (!_by.has(k)) _by.set(k, { state: EMPTY, loading: null, at: 0 }); return _by.get(k); };
 
 /** The initials a mark shows: two letters of a name (first and last word), of an email's local part (dev.patel -> DP), "Op" for no name. */
 export function initialsOf(name) {
@@ -47,38 +49,43 @@ function build(data) {
     return { shared: list.some(p => p.kind && p.kind !== 'local'), me, list: [...byKey.values()], byKey };
 }
 
-/** The people as last read (shared: false until read, or when the read was refused). */
-export function people() { return _state; }
+/** The people of `server` (this computer by default) as last read (shared: false until read, or when the read was refused). */
+export function people(server) { return slot(server).state; }
 
-/** Read GET /api/people (at most once a minute unless forced). Resolves the state; tells the page with a coral:people event when it changed. A refused read (an agent's token, or through a Hub) leaves bylines off. */
+/** Whether `server`'s people can be read from this page: this computer's at its own dashboard; a computer's through the Hub on the Hub's dashboard (stamped, names only); never the Hub itself,
+ *  and never a computer this Coral reaches as a remote (that computer's dashboard is not here). */
+const readable = (server) => isCloud() ? !isLocalServer(server) : isLocalServer(server);
+
+/** Read `server`'s GET /api/people (at most once a minute unless forced). Resolves the state; tells the page with a coral:people event when it changed. A refused read (an agent's token, a request
+ *  through a Hub with no stamp) leaves bylines off. Through the Hub, a computer's first board also asks the person's name there (people_prompt.js). */
 export function loadPeople(force = false, server) {
-    if (isCloud()) { // the Hub's dashboard: GET /api/people is the computer's own dashboard's alone, so no one is named here ("Operator via Coral Hub" as before); a computer's board asks for the person's name there
-        if (!isLocalServer(server)) importOnce('./people_prompt.js').then(m => m.askName(server)).catch(() => {});
-        return Promise.resolve(_state);
-    }
-    if (_loading) return _loading;
-    if (!force && _at && Date.now() - _at < REFRESH_MS) return Promise.resolve(_state);
-    _loading = (async () => {
+    const s = slot(server);
+    if (!readable(server)) return Promise.resolve(s.state);
+    if (isCloud()) importOnce('./people_prompt.js').then(m => m.askName(server)).catch(() => {});
+    if (s.loading) return s.loading;
+    if (!force && s.at && Date.now() - s.at < REFRESH_MS) return Promise.resolve(s.state);
+    s.loading = (async () => {
         try {
             await loadStyles('people.css');
-            const r = await fetch('/api/people', { headers: { Accept: 'application/json' } });
+            const r = await serverFetch(server, '/api/people', { headers: { Accept: 'application/json' } });
             const next = r.ok ? build(await r.json()) : build(null);
-            const changed = JSON.stringify(next.list) !== JSON.stringify(_state.list) || next.me !== _state.me;
-            _state = next;
-            _at = Date.now();
+            const changed = JSON.stringify(next.list) !== JSON.stringify(s.state.list) || next.me !== s.state.me;
+            s.state = next;
+            s.at = Date.now();
             if (changed) document.dispatchEvent(new CustomEvent('coral:people'));
-        } catch { /* offline: keep what we had */ } finally { _loading = null; }
-        return _state;
+        } catch { /* offline: keep what we had */ } finally { s.loading = null; }
+        return s.state;
     })();
-    return _loading;
+    return s.loading;
 }
 
 /** The person behind a message, task event or version (its person key), or null: not shared, no key (an agent, Coral, a post from before bylines), or a key this read does not know yet (a new
  *  person: the next read brings them; until then the old look). */
 export function personOf(key, server) {
-    if (!_state.shared || !key || !isLocalServer(server)) return null; // the people are this computer's: a board on another computer (its keys, its "local") names no one here
-    const p = _state.byKey.get(String(key));
-    if (!p && _at && Date.now() - _at > 5000) loadPeople(true);
+    const s = slot(server);
+    if (!s.state.shared || !key) return null; // each computer's keys are its own: a board names people from its own computer's list
+    const p = s.state.byKey.get(String(key));
+    if (!p && s.at && Date.now() - s.at > 5000) loadPeople(true, server);
     return p || null;
 }
 

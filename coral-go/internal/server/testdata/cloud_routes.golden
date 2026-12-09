@@ -226,7 +226,7 @@ GET /api/merges/queues never
 GET /api/merges/queues/{id} never
 GET /api/needs-you view
 GET /api/operator-asks view
-GET /api/people never
+GET /api/people view
 GET /api/people/me view
 GET /api/pinned-folders view
 GET /api/proposals view
