@@ -265,11 +265,10 @@ func (a *PiAgent) LaunchCommand(params LaunchParams) (string, error) {
 		parts = append(parts, "--print", "--no-session", "--no-approve") // last of the flags, as a step's are: a flag that slipped through is never the one that wins
 	}
 
-	// System prompt via --append-system-prompt with temp file
+	// The system prompt goes as the path of a temp file, which pi reads: as text on the command line it passed Windows' limit of 32,767 characters with the first prompt, and pi did not start (#656).
+	// A path that cannot be made is "", which done reports as the launch's error.
 	if len(sysParts) > 0 {
-		arg := files.promptArg("pi_sys", params.SessionID, "md", "", strings.Join(sysParts, "\n\n"))
-		raw = append(raw, arg)
-		parts = append(parts, "--append-system-prompt", arg)
+		parts = append(parts, "--append-system-prompt", files.write("pi_sys", params.SessionID, "md", []byte(strings.Join(sysParts, "\n\n"))))
 	}
 
 	// Action prompt as positional argument
