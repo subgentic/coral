@@ -121,7 +121,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
             await ev(`window.__hubStub = ${JSON.stringify(SERVERS)}; (async () => { const s = await import((window.__coralStatic || '/static/') + 'state.js'); s.state.hub = true; s.state.servers = ${JSON.stringify(SERVERS)}; const t = await import((window.__coralStatic || '/static/') + 'servers_tab.js'); t.updateServersTabVisibility(); return true; })()`);
             await ev(`window.switchNavTab('servers'); true`); await waitFor(`!!document.querySelector('#server-row-m2')`, 'the servers list', 8000); await settle(500);
             await scan('servers tab', '#servers-view');
-            await ev(`document.querySelector('[data-action=add]').click(); true`); await waitFor(`!!document.querySelector('.ssh-choice[data-way="address"]')`, 'Add computer\'s ways (task #25318)', 8000); await ev(`document.querySelector('.ssh-choice[data-way="address"]').click(); true`); await settle(600);
+            await ev(`document.querySelector('[data-action=add]').click(); true`); await waitFor(`!!document.querySelector('.ssh-choice[data-way="address"]')`, 'Add computer\'s ways', 8000); await ev(`document.querySelector('.ssh-choice[data-way="address"]').click(); true`); await settle(600);
             await scan('servers tab, Add form', '#servers-view');
             await ev(`window.switchNavTab('agents'); true`);
             // landscape: 640 x 320
