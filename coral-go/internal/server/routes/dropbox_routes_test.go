@@ -78,6 +78,7 @@ type fakeDropbox struct {
 	revokeFail  bool                  // revoke_shared_link answers 500
 	membersFail bool                  // add_file_member refuses the member
 	memberErr   string                // add_file_member answers Dropbox's own shape for a refused member: member_error with this reason inside (#25108)
+	plain400    map[string]string     // endpoint -> a plain-text 400 body, as Dropbox answers a bad request (#25339)
 	onAddMember func()                // called when add_file_member arrives
 	copies      int                   // copy_v2 calls
 	folders     map[string][]string   // #16170: shared folder id -> the addresses of its members (list_folders, list_folder_members)

@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -105,7 +106,45 @@ func respError(resp *http.Response, data []byte) error {
 	if !validTag(tag) {
 		tag = "unknown"
 	}
+	if resp.StatusCode == http.StatusBadRequest && e.Summary == "" { // Dropbox answers a bad request in plain text ('Error in call to API function ...'), not JSON (#25339)
+		return &BadRequest{Line: bodyLine(data)}
+	}
 	return fmt.Errorf("Dropbox: %d %s", resp.StatusCode, tag)
+}
+
+// BadRequest is a 400 from Dropbox: the request itself was refused, so asking again the same way never passes. Line is the first line of
+// Dropbox's plain-text reason, cut and cleaned of addresses and token-like words (empty when there was none).
+type BadRequest struct{ Line string }
+
+func (e *BadRequest) Error() string { return "Dropbox: 400 unknown" }
+
+// Detail is the cleaned first line of the reason, for the log and the person.
+func (e *BadRequest) Detail() string { return e.Line }
+
+var (
+	emailWord = regexp.MustCompile(`[^\s<>"',;:()]+@[^\s<>"',;:()]+`)
+	longWord  = regexp.MustCompile(`[A-Za-z0-9_\-+/=.]{32,}`)
+)
+
+// bodyLine is the first line of a plain-text answer with any address and any long token-like word removed, printable only, at most 200 characters.
+func bodyLine(data []byte) string {
+	s := string(data)
+	if i := strings.IndexAny(s, "\r\n"); i >= 0 {
+		s = s[:i]
+	}
+	s = emailWord.ReplaceAllString(s, "[address]")
+	s = longWord.ReplaceAllString(s, "[...]")
+	var b strings.Builder
+	for _, r := range s {
+		if r >= 0x20 && r != 0x7f && !(r >= 0x80 && r < 0xa0) && !(r >= 0x200b && r <= 0x200f) && !(r >= 0x2028 && r <= 0x202e) && !(r >= 0x2066 && r <= 0x2069) && r != 0xfeff {
+			b.WriteRune(r)
+		}
+	}
+	out := strings.TrimSpace(b.String())
+	if r := []rune(out); len(r) > 200 {
+		out = string(r[:200])
+	}
+	return out
 }
 
 func (c *Client) rpc(ctx context.Context, access, endpoint string, arg, out any) error {
