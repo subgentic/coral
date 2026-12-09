@@ -23,11 +23,11 @@ let _defaultMode = 'none'; // the working mode a new team starts with: 'none', o
 // What a new team starts with: nothing from the last team stays.
 const startValues = () => ({ first_task: '', mode: _defaultMode, dependency_guidance: false, asks_are_tasks: true, planning_approval: NEW_TEAM_APPROVAL, require_goal: true, ...healthToValues(HEALTH_DEFAULTS), cross_team_messaging: true, cross_team_artifacts: true, roles_only: false, ..._defaultExtra });
 
-// The health check's own rows, less who gets it: at launch that is the Orchestrator (a list of one is noise); another recipient is in Team settings.
+// Goal completion belongs in Team settings. The health check's other rows, less who gets it: at launch that is the Orchestrator (a list of one is noise); another recipient is in Team settings.
 const healthRows = () => healthFields({
     members: () => Promise.resolve([]), hasHeld: () => false, hasRecommend: () => false, monitorOff: () => false, openSettings: () => {},
     onReset: view => { for (const [k, v] of Object.entries(healthToValues(HEALTH_DEFAULTS))) view.set(k, v); },
-}).filter(f => f.key !== 'recipient' && !f.key.endsWith('_nudge')); // no members to pick from yet
+}).filter(f => f.key !== 'recipient' && f.key !== 'goal_done_action' && !f.key.endsWith('_nudge')); // no members to pick from yet
 
 /** What each tab of the side list is, in a short plain line: its tooltip, and what a screen reader hears (#10719). The visible words do not grow; the status words under the tabs are gone (task #24302), the tips stay. */
 const TIPS = {
