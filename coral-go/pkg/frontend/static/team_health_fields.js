@@ -30,7 +30,7 @@ const RULES = ['claim_nudge', 'status_nudge', 'mention_renudge', 'held_notice', 
 
 /** The health object as the flat values of the fields. */
 export function healthToValues(h) {
-    const v = { on: !!h.on, interval_min: h.interval_min, heartbeat_min: h.heartbeat_min ?? 0, recipient: h.recipient || '', all_clear: !!h.all_clear, default_reviewers: (h.default_reviewers || []).join(', '), reviewer_pool: (h.reviewer_pool || []).join(', '), auto_delegate_on: !!(h.auto_delegate && h.auto_delegate.on) };
+    const v = { goal_done_action: h.goal_done_action || 'nothing', on: !!h.on, interval_min: h.interval_min, heartbeat_min: h.heartbeat_min ?? 0, recipient: h.recipient || '', all_clear: !!h.all_clear, default_reviewers: (h.default_reviewers || []).join(', '), reviewer_pool: (h.reviewer_pool || []).join(', '), auto_delegate_on: !!(h.auto_delegate && h.auto_delegate.on) };
     for (const k of RULES) if (h[k]) for (const [p, val] of Object.entries(h[k])) v[`${k}_${p}`] = val;
     if (h.assign_limit !== undefined) v.assign_limit = h.assign_limit;
     if (h.stale_sweep_hours !== undefined) v.stale_sweep_hours = h.stale_sweep_hours;
@@ -41,6 +41,7 @@ export function healthToValues(h) {
 /** The values as a health object: what the fields show over what was read (so a field the page does not know goes back as it was). */
 export function valuesToHealth(v, base) {
     const h = JSON.parse(JSON.stringify(base));
+    h.goal_done_action = v.goal_done_action || 'nothing';
     h.on = !!v.on;
     h.interval_min = Number.isInteger(v.interval_min) ? v.interval_min : base.interval_min; // a number that is not a whole number keeps what was read
     h.heartbeat_min = Number.isInteger(v.heartbeat_min) ? v.heartbeat_min : (base.heartbeat_min ?? 0);
@@ -97,6 +98,7 @@ export function healthFields(ctx) {
             return [{ value: '', label: 'The orchestrator (default)' }, ...members.map(m => ({ value: m.subscriber_id, label: `${m.subscriber_id}${m.job_title ? ` (${m.job_title})` : ''}` }))];
         } },
         { key: 'all_clear', type: 'toggle', label: 'Post when all is well', help: 'The one-line check every set number of minutes above (never with 0), so a quiet team is not mistaken for a stopped check.', under: 'on', disabledWhen: v => !v.on },
+        { key: 'goal_done_action', type: 'select', label: "When a goal's tasks are all done", help: 'The driver or orchestrator can add more planned work first. Close and Tell me replace the automatic Goal looks done item.', options: [{ value: 'nothing', label: 'Do nothing; Coral shows it in Needs you (default)' }, { value: 'close', label: 'Close the goal with a short result' }, { value: 'ask', label: 'Tell me; ask once' }] },
         { key: 'health_reviews', type: 'heading', level: 1, label: 'Reviews and assignment' },
         { key: 'auto_delegate_on', type: 'toggle', label: 'Hand reviews to the default reviewers', help: 'When a task is submitted for review and nobody is assigned, Coral delegates it to the default reviewers; with none named, reviews wait for the orchestrator. Works whether or not the health check is on.' },
         { key: 'default_reviewers', type: 'text', label: 'Default reviewers', wide: true, help: `Names of agents on this team, up to ${HEALTH_LIMITS.reviewers}, separated by commas.`, placeholder: `Agent names (up to ${HEALTH_LIMITS.reviewers})`,

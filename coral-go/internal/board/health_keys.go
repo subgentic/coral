@@ -36,6 +36,7 @@ var healthKeyRanges = map[string]string{
 
 // healthKeyWords: the accepted words of the settings that are text.
 var healthKeyWords = map[string]string{
+	"goal_done_action":             "nothing, close or ask",
 	"operator_wait.authors_exempt": "member names, at most 8", "recipient": "a member of this team, or empty for the Orchestrator", "default_reviewers": "member names, at most 8", "reviewer_pool": "member names, at most 12",
 	"landing.branch": "a branch name (letters, digits, . _ - /)", "release.branch": "a branch name (letters, digits, . _ - /)", "release.tag_pattern": "a tag glob such as v*",
 	"compact_context.trigger": "threshold, task or both", "compact_context.method": "compact, clear_next or clear_handoff",
@@ -88,7 +89,7 @@ func HealthKeys(h HealthSettings) []HealthKey {
 		case []any, nil:
 			kind = "list"
 		}
-		free := kind == "text" && !strings.HasSuffix(k, ".text") && k != "compact_context.trigger" && k != "compact_context.method" || kind == "list"
+		free := kind == "text" && !strings.HasSuffix(k, ".text") && k != "compact_context.trigger" && k != "compact_context.method" && k != "goal_done_action" || kind == "list"
 		out = append(out, HealthKey{Key: k, Kind: kind, Value: shownLeaf(v), Default: shownLeaf(def[k]), Range: healthKeyRange(k, kind), Free: free})
 	}
 	return out

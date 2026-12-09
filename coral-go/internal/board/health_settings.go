@@ -13,6 +13,8 @@ import (
 // #4176 rules 16 and 17: PUT /api/board/{project}/settings); every value is clamped on the
 // server (rule 7), and the recipient must be a member of this board (rule 18).
 type HealthSettings struct {
+	// GoalDoneAction tells the driver what to do when every task is done.
+	GoalDoneAction   string   `json:"goal_done_action"`
 	On               bool     `json:"on"`
 	IntervalMin      int      `json:"interval_min"`  // the check's cadence
 	Recipient        string   `json:"recipient"`     // "" = the team's orchestrator
@@ -402,6 +404,12 @@ const (
 	ClaimExpireHoursMax     = 720
 )
 
+const (
+	GoalDoneNothing = "nothing"
+	GoalDoneClose   = "close"
+	GoalDoneAsk     = "ask"
+)
+
 // DefaultHealthSettings are the design's values. The check is ON for a team that has not set it (the operator, 2026-11-07: "turn health check on for teams by default", #14091, which reverses #4962's off-by-default):
 // a team that stored OFF keeps off, and the migration that kept the older teams on stays as it is. The rules and numbers below are what it uses; its cost is bounded (a check goes out only when something changed,
 // and the heartbeat is off: see TestANewTeamsFirstHourOfHealthChecksIsFew).
@@ -420,6 +428,7 @@ func DefaultHealthSettings() HealthSettings {
 		CompactContext:   HealthCompact{On: true, ThresholdK: CompactThresholdDefaultK, Orchestrator: true, Trigger: CompactTriggerThreshold, Method: CompactMethodCompact}, // ON for a team that has not set it (the Operator, #15066): a team that stored it off keeps off
 		AssignLimit:      DefaultAssignLimit,
 		StaleSweepHours:  DefaultStaleSweepHours,
+		GoalDoneAction:   GoalDoneNothing,
 		ParkLimit:        DefaultParkLimit,
 		StalledHours:     DefaultStalledHours,
 		ClaimExpireHours: DefaultClaimExpireHours,
@@ -442,6 +451,11 @@ func DefaultHealthSettings() HealthSettings {
 // Clamp keeps every value in its range (#4176 rule 7): times at least 5 and at most 1440
 // minutes (the landing wait 15 to 10080, the goals-ready and unowned-tasks waits 5 to 10080), nudge counts 1 to 5, at most 8 default reviewers.
 func (h HealthSettings) Clamp() HealthSettings {
+	switch h.GoalDoneAction {
+	case GoalDoneClose, GoalDoneAsk:
+	default:
+		h.GoalDoneAction = GoalDoneNothing
+	}
 	h.IntervalMin = min(max(h.IntervalMin, 5), 1440)
 	if h.HeartbeatMin != 0 { // 0 is "never" (a body that does not carry the setting means it too); a value that is set is 5 to 1440 minutes
 		h.HeartbeatMin = min(max(h.HeartbeatMin, 5), 1440)

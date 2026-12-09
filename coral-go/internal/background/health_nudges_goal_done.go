@@ -16,13 +16,20 @@ const ruleGoalDoneNudge = "goal-done-nudge"
 // goalDoneNudgeEvery is how long one goal's driver is not told again (#20128: agents answered every notice, and a goal that finished again after a task was told twice in a day).
 const goalDoneNudgeEvery = 24 * time.Hour
 
-// goalDoneNudgeText is the notice: a fixed template with the goal's number and the quiet period's minutes (a number the setting goal_done_quiet_minutes gave, never text): no title, no name is typed (Security's rule 1
-// of the health nudges).
-func goalDoneNudgeText(goalID int64, minutes int) string {
-	return fmt.Sprintf("[Coral] Goal #%d's tasks are all done. If more work is planned, add it with coral-board task add \"...\" --goal %d; otherwise do nothing: it goes to the Operator in %d minutes.", goalID, goalID, minutes)
+// goalDoneNudgeText is a fixed template with the goal's number only: no title or name
+// is typed (Security's rule 1). Only the saved team choice can request close-out.
+func goalDoneNudgeText(goalID int64, action string) string {
+	otherwise := "Otherwise do nothing."
+	switch action {
+	case board.GoalDoneClose:
+		otherwise = fmt.Sprintf("Otherwise close it with a short result: coral-board goal close %d --reason \"Done: short result\" --result \"result-file-or-coral-link\" (or --no-result \"why there is no result\").", goalID)
+	case board.GoalDoneAsk:
+		otherwise = fmt.Sprintf("Otherwise ask the Operator once: coral-board post --ask \"@Operator Is goal #%d done?\". Do not post a second question for this goal.", goalID)
+	}
+	return fmt.Sprintf("[Coral] Goal #%d's tasks are all done. If more work is planned, add it with coral-board task add \"...\" --goal %d. %s", goalID, goalID, otherwise)
 }
 
-// quiet is the quiet period the notice names: the setting's, 15 minutes when it is not read.
+// quiet is the delivery window: the setting's, 15 minutes when it is not read.
 func (h *HealthNudges) quiet(ctx context.Context) time.Duration {
 	if h.goalDoneQuiet != nil {
 		return h.goalDoneQuiet(ctx)
@@ -35,7 +42,8 @@ func (h *HealthNudges) quiet(ctx context.Context) time.Duration {
 func (h *HealthNudges) nudgeGoalDone(ctx context.Context, project string, bySession map[string]AgentInfo, hs board.HealthSettings) {
 	now := h.now()
 	window := h.quiet(ctx)
-	if window <= 0 {
+	agentAction := hs.GoalDoneAction == board.GoalDoneClose || hs.GoalDoneAction == board.GoalDoneAsk
+	if window <= 0 && !agentAction {
 		return // no quiet period: a goal that looks done is the Operator's at once, and there is no time to tell a driver
 	}
 	page, err := h.store.GoalPage(ctx, project, board.GoalListQuery{States: []string{board.GoalActive}, Limit: 100})
@@ -54,7 +62,7 @@ func (h *HealthNudges) nudgeGoalDone(ctx context.Context, project string, bySess
 			continue
 		}
 		doneAt, err := time.Parse(time.RFC3339Nano, *g.LooksDoneAt)
-		if err != nil || now.Sub(doneAt) >= window || now.Before(doneAt.Add(-time.Minute)) {
+		if err != nil || (!agentAction && now.Sub(doneAt) >= window) || now.Before(doneAt.Add(-time.Minute)) {
 			continue
 		}
 		key := fmt.Sprintf("%d|%d", g.ID, g.Rollup.Total)
@@ -88,7 +96,7 @@ func (h *HealthNudges) nudgeGoalDone(ctx context.Context, project string, bySess
 		if !r.take(ctx, ruleGoalDoneNudge, who, time.Minute) {
 			continue
 		}
-		if sendUnlessBlocked(ctx, h.limit, h.deliver, a, fmt.Sprintf("health-goal-done:%s:%d", project, g.ID), goalDoneNudgeText(g.ID, int(window/time.Minute))) != nil {
+		if sendUnlessBlocked(ctx, h.limit, h.deliver, a, fmt.Sprintf("health-goal-done:%s:%d", project, g.ID), goalDoneNudgeText(g.ID, hs.GoalDoneAction)) != nil {
 			continue
 		}
 		_ = h.store.RecordHealthAction(ctx, project, ruleGoalDoneNudge+"-goal", key, now)
