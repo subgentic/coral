@@ -479,6 +479,7 @@ var knownPathParams = map[string]string{
 	"join":         "a second Hub's join of a computer the hub holds in memory, by its random id (#21220): a target; the routes are the Operator's and a person's (humanInputCaller), so who is acting never comes from a path",
 	"plan":         "a server setup the hub holds, by its random id (#11370): a target; the routes are the Operator's and a person's (humanInputCaller), so who is acting never comes from a path",
 	"cid":          "a comment of an artifact addressed by its id (the artifact is {id}): a target; who is acting comes from the caller derivation, never from a path or a body",
+	"key":          "a person's opaque key (p-<16 hex> or local, #25340): a target the person at this computer renames; the routes are this computer's dashboard's alone, so who is acting never comes from a path",
 	"digest":       "the artifact version the Markdown editor opened (a 64-hex digest): a target, checked against the board's own files before anything is read or written (#13757)",
 	"id":           "an id", "taskID": "an id", "groupID": "an id", "workflowID": "an id", "runID": "an id", "jobID": "an id", "jobId": "an id",
 	"tagID": "an id", "presetID": "an id", "noteID": "an id", "messageID": "an id", "buttonID": "an id", "subagentID": "an id", "stepIndex": "an index",

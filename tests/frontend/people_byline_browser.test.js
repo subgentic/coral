@@ -153,6 +153,86 @@ const NAMES = [['lnk-25340a01', 'hub-user-0000a001', 'Maya Chen'], ['lnk-25340a0
         assert.ok(/"person":"p-[0-9a-f]{16}"/.test(text) && /"person":"local"/.test(text), 'each person\'s post carries its key');
         assert.equal(sqliteText(BOARD, `SELECT COUNT(*) FROM hub_operator_actions WHERE path LIKE '%Maya%' OR path LIKE '%Alex Kim%'`).trim(), '0', 'no name in the audit rows');
         console.log('   \u2713');
+        console.log('6. Settings: your name, everyone who has used this Coral, and renaming a person (1280, dark)');
+        await open(1280, 900, false, 'dark');
+        await ev(`(async () => { window.__errs = []; addEventListener('error', e => window.__errs.push(String(e.message))); addEventListener('unhandledrejection', e => window.__errs.push(String(e.reason))); await window.showSettingsModal('general'); return true; })()`);
+        await waitFor(`document.querySelectorAll('#settings-people .people-row:not(.people-th)').length === 5`, 'the people list', { timeout: 10000, diag: `(async () => ({ errs: window.__errs, mod: await import(${S} + 'people_settings.js').then(m => m.drawPeopleSettings()).then(() => 'drew', e => 'ERR ' + e), st: await import(${S} + 'people.js').then(m => ({ me: m.people().me, shared: m.people().shared, n: m.people().list.length })), root: (document.getElementById('settings-people')?.outerHTML || 'no root').slice(0, 300) }))()` });
+        assert.equal(await ev(`document.getElementById('people-own-name').value`), 'Alex Kim');
+        const rows = await ev(`[...document.querySelectorAll('#settings-people .people-row:not(.people-th)')].map(r => [r.querySelector('.people-who b').textContent + (r.querySelector('.people-who i') ? ' (you)' : ''), r.querySelector('.people-from').textContent, r.querySelector('.people-set').textContent])`);
+        assert.deepEqual(rows.map(r => r.join(' | ')).sort(), [
+            'Alex Kim (you) | At this computer | set here',
+            'Jonas Weber | Hub team-hub, person 1 | typed by them',
+            'Maya Chen | Hub maya-hub, person 1 | typed by them',
+            'Operator | Coral Hub account | email not received yet',
+            'Operator | Hub team-hub, person 2 | not set',
+        ]);
+        await shot('people-settings-1280-dark');
+        const unnamedRow = `[...document.querySelectorAll('#settings-people .people-row')].find(r => /team-hub, person 2/.test(r.textContent))`;
+        await ev(`${unnamedRow}.querySelector('.people-rename').click(); true`);
+        await waitFor(`!!document.querySelector('#settings-people .people-rename-input')`, 'the rename field', { timeout: 3000 });
+        await ev(`(() => { const i = document.querySelector('#settings-people .people-rename-input'); i.value = 'Sofia Rossi'; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return true; })()`);
+        await waitFor(`/Sofia Rossi/.test(${unnamedRow}?.textContent || '') && /set here/.test(${unnamedRow}?.textContent || '')`, 'the new name, set here', { timeout: 5000 });
+        assert.equal(await ev(`document.activeElement?.classList.contains('people-rename')`), true, 'the focus is back on the row\'s Rename');
+        const unnamedKey = (await api('GET', '/api/people')).body.people.find(p => p.from === 'team-hub' && p.n === 2);
+        assert.deepEqual([unnamedKey.name, unnamedKey.set], ['Sofia Rossi', 'here']);
+        const hubRow = `[...document.querySelectorAll('#settings-people .people-row')].find(r => /Coral Hub account/.test(r.textContent))`;
+        await ev(`${hubRow}.querySelector('.people-rename').click(); true`);
+        await waitFor(`!!document.querySelector('#settings-people .people-rename-input')`, 'the rename field for a Coral Hub person', { timeout: 3000 });
+        await ev(`(() => { const i = document.querySelector('#settings-people .people-rename-input'); i.value = 'Dev Patel'; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return true; })()`);
+        await waitFor(`/Dev Patel/.test(${hubRow}?.textContent || '') && /set here/.test(${hubRow}?.textContent || '')`, 'a name in place of the email, set here (mock part 6)', { timeout: 5000 });
+        await ev(`(() => { const i = document.getElementById('people-own-name'); i.value = 'Operator'; i.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+        await waitFor(`/Coral's own/.test(document.querySelector('#settings-people .people-status')?.textContent || '')`, 'a reserved name refused, in words', { timeout: 5000 });
+        await ev(`(async () => { const sd = await import(${S} + 'settings_dialog.js'); sd.hideSettingsModal(); return true; })()`);
+        console.log('   \u2713');
+
+        console.log('7. Settings on a phone (390, light): the rows stack, nothing runs off the screen');
+        await open(390, 844, true, 'light');
+        await ev(`(async () => { await window.showSettingsModal('general'); return true; })()`);
+        await waitFor(`document.querySelectorAll('#settings-people .people-row:not(.people-th)').length === 5`, 'the people list', { timeout: 10000 });
+        await ev(`document.getElementById('settings-people').scrollIntoView(); true`);
+        assert.equal(await ev(`[...document.querySelectorAll('#settings-people .people-row *')].filter(e => e.getBoundingClientRect().right > innerWidth + 0.5).length`), 0);
+        await shot('people-settings-390-light');
+        await ev(`(async () => { const sd = await import(${S} + 'settings_dialog.js'); sd.hideSettingsModal(); return true; })()`);
+        console.log('   \u2713');
+
+        console.log('8. First connect through a self-hosted Hub: "What should this Coral call you?" (the Hub\'s answers stood in for)');
+        await open(1280, 900, false, 'dark');
+        await ev(`(() => { const real = window.fetch; window.__puts = []; window.fetch = (u, o) => { u = String(u);
+            if (u.startsWith('/api/remote/billing/api/people/me/name')) { const n = JSON.parse(o.body).name; window.__puts.push(n); return Promise.resolve(new Response(JSON.stringify(n === 'Operator' ? { error: "That name is Coral's own. Pick another.", code: 'bad_name' } : { name: n }), { status: n === 'Operator' ? 400 : 200, headers: { 'Content-Type': 'application/json' } })); }
+            if (u.startsWith('/api/people/me')) window.__bare = true; // the Hub's dashboard must never ask the Hub itself
+            if (u.startsWith('/api/remote/billing/api/people/me')) return Promise.resolve(new Response(JSON.stringify({ name: '', from: 'team-hub', kind: 'self-hosted', max: 40, computer: 'billing-coral' }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+            return real(u, o); }; sessionStorage.removeItem('coral-people-not-now:billing'); return true; })()`);
+        assert.equal(await ev(`import(${S} + 'people_prompt.js').then(m => m.askName('billing'))`), true);
+        await waitFor(`document.getElementById('people-name-dialog')?.open === true`, 'the dialog', { timeout: 5000 });
+        const dlg = await ev(`(() => { const d = document.getElementById('people-name-dialog'); return { title: d.querySelector('h2').textContent, about: d.querySelector('#people-name-about').textContent, fine: d.querySelector('.people-name-fine').textContent, buttons: [...d.querySelectorAll('button')].map(b => b.textContent), focus: document.activeElement === d.querySelector('input'), max: d.querySelector('input').maxLength }; })()`);
+        assert.equal(dlg.title, 'What should this Coral call you?');
+        assert.equal(dlg.about, 'You are connected to billing-coral through team-hub. Other people use this Coral too. Your name is shown next to what you post, send and approve, to the other people. Agents do not see it.');
+        assert.equal(dlg.fine, 'Until you type one, you are shown as "Operator \u00b7 team-hub". Coral asks again the next time you connect.');
+        assert.deepEqual(dlg.buttons, ['Not now', 'Save']);
+        assert.ok(dlg.focus && dlg.max === 40, JSON.stringify(dlg));
+        await ev(`(() => { const d = document.getElementById('people-name-dialog'); d.querySelector('input').value = 'Jonas Weber'; return true; })()`);
+        await shot('people-prompt-1280-dark');
+        await ev(`(() => { const d = document.getElementById('people-name-dialog'); d.querySelector('input').value = 'Operator'; d.querySelector('.btn-primary').click(); return true; })()`);
+        await waitFor(`/Coral's own/.test(document.querySelector('#people-name-dialog .people-name-error')?.textContent || '')`, 'the refusal in the dialog', { timeout: 3000 });
+        await ev(`(() => { const d = document.getElementById('people-name-dialog'); d.querySelector('input').value = 'Jonas Weber'; d.querySelector('.btn-primary').click(); return true; })()`);
+        await waitFor(`!document.getElementById('people-name-dialog')`, 'saved and closed', { timeout: 3000 });
+        assert.deepEqual(await ev(`window.__puts`), ['Operator', 'Jonas Weber']);
+        assert.equal(await ev(`import(${S} + 'people_prompt.js').then(m => m.askName('billing'))`), false, 'one read a computer a page');
+        assert.equal(await ev(`import(${S} + 'people_prompt.js').then(m => m.askName('billing', { again: true }))`), true, 'still no name on the (stood-in) computer: asked again');
+        await waitFor(`document.getElementById('people-name-dialog')?.open === true`, 'the dialog again', { timeout: 5000 });
+        await ev(`[...document.querySelectorAll('#people-name-dialog button')].find(b => b.textContent === 'Not now').click(); true`);
+        await waitFor(`!document.getElementById('people-name-dialog')`, 'Not now closes', { timeout: 3000 });
+        assert.equal(await ev(`import(${S} + 'people_prompt.js').then(m => m.askName('billing', { again: true }))`), false, 'Not now: not asked again this visit');
+        assert.equal(await ev(`window.__bare === true`), false, 'every request went to the computer through the Hub');
+        await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+        await ev(`sessionStorage.removeItem('coral-people-not-now:billing'); true`);
+        await theme('light');
+        await ev(`import(${S} + 'people_prompt.js').then(m => m.askName('billing', { again: true }))`);
+        await waitFor(`document.getElementById('people-name-dialog')?.open === true`, 'the dialog on a phone', { timeout: 5000 });
+        assert.equal(await ev(`(() => { const r = document.getElementById('people-name-dialog').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })()`), true);
+        await shot('people-prompt-390-light');
+        await ev(`[...document.querySelectorAll('#people-name-dialog button')].find(b => b.textContent === 'Not now').click(); true`);
+        console.log('   \u2713');
         console.log('people_byline: all checks passed');
     } finally {
         await cleanUp().catch(e => console.error('cleanup:', e.message));

@@ -199,6 +199,23 @@ func TestDashboardRenamesAnyoneByKey(t *testing.T) {
 	require.Equal(t, "Sam", out["name"])
 	code, _ = p.do(t, dashboardRequest(put(board.PersonLocal, "Orchestrator")))
 	require.Equal(t, http.StatusBadRequest, code)
+
+	// A Coral Hub person: the person at this computer can put a name in place of the email (mock part 6, "Dev Patel"); the list shows it as set here.
+	_, err = p.bs.PostHubMessage(board.WithActionVia(ctx, board.ActionVia{LinkID: managedLink, HubUser: "hub-user-0000000c"}), "team", "hub-user-0000000c", "from coral hub", nil, true)
+	require.NoError(t, err)
+	mkey, _ := p.bs.PersonKey(ctx, managedLink, "hub-user-0000000c")
+	code, out = p.do(t, dashboardRequest(put(mkey, "Dev Patel")))
+	require.Equal(t, http.StatusOK, code)
+	require.Equal(t, "Dev Patel", out["name"])
+	code, out = p.do(t, dashboardRequest(httptest.NewRequest(http.MethodGet, "/api/people", nil)))
+	require.Equal(t, http.StatusOK, code)
+	var got map[string]any
+	for _, x := range out["people"].([]any) {
+		if m := x.(map[string]any); m["key"] == mkey {
+			got = m
+		}
+	}
+	require.Equal(t, [3]any{"Dev Patel", "coral-hub", "here"}, [3]any{got["name"], got["kind"], got["set"]})
 }
 
 func peopleJSON(s string) string { b, _ := json.Marshal(s); return string(b) }

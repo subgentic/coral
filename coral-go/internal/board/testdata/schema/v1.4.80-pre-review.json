@@ -91,6 +91,12 @@
       "type": "index"
     },
     {
+      "name": "idx_board_messages_via",
+      "sql": "CREATE INDEX idx_board_messages_via ON board_messages(via_link, via_hub_user, created_at) WHERE via_link IS NOT NULL",
+      "tbl_name": "board_messages",
+      "type": "index"
+    },
+    {
       "name": "idx_board_proposals_board",
       "sql": "CREATE INDEX idx_board_proposals_board ON board_proposals(board_id, state, id)",
       "tbl_name": "board_proposals",
@@ -604,6 +610,12 @@
       "name": "sqlite_autoindex_health_offbooks_1",
       "sql": null,
       "tbl_name": "health_offbooks",
+      "type": "index"
+    },
+    {
+      "name": "sqlite_autoindex_hub_people_1",
+      "sql": null,
+      "tbl_name": "hub_people",
       "type": "index"
     },
     {
@@ -1126,6 +1138,24 @@
       "name": "hub_operator_actions",
       "sql": "CREATE TABLE hub_operator_actions (\n\t\tid       INTEGER PRIMARY KEY AUTOINCREMENT,\n\t\tat       TEXT NOT NULL,\n\t\thub_user TEXT NOT NULL,\n\t\tmethod   TEXT NOT NULL,\n\t\tpath     TEXT NOT NULL,\n\t\tproject  TEXT NOT NULL,\n\t\tstatus   INTEGER NOT NULL\n\t, hub_user_id TEXT NOT NULL DEFAULT '', via_link TEXT NOT NULL DEFAULT '', via_hub_user TEXT NOT NULL DEFAULT '', kind TEXT NOT NULL DEFAULT '')",
       "tbl_name": "hub_operator_actions",
+      "type": "table"
+    },
+    {
+      "name": "hub_people",
+      "sql": "CREATE TABLE hub_people (\n\t\tlink_id    TEXT NOT NULL,\n\t\thub_user   TEXT NOT NULL,\n\t\tname       TEXT NOT NULL,\n\t\tupdated_at TEXT NOT NULL, set_by TEXT NOT NULL DEFAULT 'self',\n\t\tPRIMARY KEY (link_id, hub_user)\n\t)",
+      "tbl_name": "hub_people",
+      "type": "table"
+    },
+    {
+      "name": "hub_people_key",
+      "sql": "CREATE TABLE hub_people_key (\n\t\tid     INTEGER PRIMARY KEY CHECK (id = 1),\n\t\tsecret BLOB NOT NULL\n\t)",
+      "tbl_name": "hub_people_key",
+      "type": "table"
+    },
+    {
+      "name": "hub_people_since",
+      "sql": "CREATE TABLE hub_people_since (\n\t\tid       INTEGER PRIMARY KEY CHECK (id = 1),\n\t\tafter_id INTEGER NOT NULL\n\t)",
+      "tbl_name": "hub_people_since",
       "type": "table"
     },
     {
@@ -5053,7 +5083,7 @@
           "name": "idx_board_messages_no_subscriber",
           "origin": "c",
           "partial": 1,
-          "seq": 2,
+          "seq": 3,
           "unique": 0
         },
         {
@@ -5086,7 +5116,7 @@
           "name": "idx_board_messages_project",
           "origin": "c",
           "partial": 0,
-          "seq": 3,
+          "seq": 4,
           "unique": 0
         },
         {
@@ -5127,7 +5157,7 @@
           "name": "idx_board_messages_sender",
           "origin": "c",
           "partial": 0,
-          "seq": 1,
+          "seq": 2,
           "unique": 0
         },
         {
@@ -5166,6 +5196,47 @@
             }
           ],
           "name": "idx_board_messages_task",
+          "origin": "c",
+          "partial": 1,
+          "seq": 1,
+          "unique": 0
+        },
+        {
+          "columns": [
+            {
+              "cid": 13,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "via_link",
+              "seqno": 0
+            },
+            {
+              "cid": 14,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "via_hub_user",
+              "seqno": 1
+            },
+            {
+              "cid": 4,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "created_at",
+              "seqno": 2
+            },
+            {
+              "cid": -1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 0,
+              "name": null,
+              "seqno": 3
+            }
+          ],
+          "name": "idx_board_messages_via",
           "origin": "c",
           "partial": 1,
           "seq": 0,
@@ -9176,6 +9247,136 @@
           "notnull": 1,
           "pk": 0,
           "type": "TEXT"
+        }
+      ],
+      "indexes": []
+    },
+    "hub_people": {
+      "columns": [
+        {
+          "cid": 0,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "link_id",
+          "notnull": 1,
+          "pk": 1,
+          "type": "TEXT"
+        },
+        {
+          "cid": 1,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "hub_user",
+          "notnull": 1,
+          "pk": 2,
+          "type": "TEXT"
+        },
+        {
+          "cid": 2,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "name",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 3,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "updated_at",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 4,
+          "dflt_value": "'self'",
+          "hidden": 0,
+          "name": "set_by",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        }
+      ],
+      "indexes": [
+        {
+          "columns": [
+            {
+              "cid": 0,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "link_id",
+              "seqno": 0
+            },
+            {
+              "cid": 1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "hub_user",
+              "seqno": 1
+            },
+            {
+              "cid": -1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 0,
+              "name": null,
+              "seqno": 2
+            }
+          ],
+          "name": "sqlite_autoindex_hub_people_1",
+          "origin": "pk",
+          "partial": 0,
+          "seq": 0,
+          "unique": 1
+        }
+      ]
+    },
+    "hub_people_key": {
+      "columns": [
+        {
+          "cid": 0,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "id",
+          "notnull": 0,
+          "pk": 1,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 1,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "secret",
+          "notnull": 1,
+          "pk": 0,
+          "type": "BLOB"
+        }
+      ],
+      "indexes": []
+    },
+    "hub_people_since": {
+      "columns": [
+        {
+          "cid": 0,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "id",
+          "notnull": 0,
+          "pk": 1,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 1,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "after_id",
+          "notnull": 1,
+          "pk": 0,
+          "type": "INTEGER"
         }
       ],
       "indexes": []

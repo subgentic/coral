@@ -34,6 +34,7 @@ const BASELINE = Object.fromEntries(Object.entries({
     '/api/operator-asks': [], // #14143: team attention includes the Inbox question source
     '/api/needs-you': ['kind'], // the skills that wait for approval, read at each computer through the Hub (#14046: needs_skills.js loadPendingSkills, ?kind=skill)
     '/api/pinned-folders': [], // #14524: computer-owned pins, loaded only after inventory
+    '/api/people/me': [], // task #25340: a board drawn through the Hub asks that computer for the person's own name, once a page ("What should this Coral call you?")
     '/api/board/projects': [], '/api/board/{team}': [], '/api/board/{team}/artifacts': ['limit'], '/api/board/{team}/goals': ['limit', 'state'], '/api/board/{team}/messages/all': ['format', 'limit', 'offset'], '/api/board/{team}/paused': [],
     '/api/board/{team}/status': [], '/api/board/{team}/subscribers': [], '/api/board/{team}/tasks': ['counts', 'since'], '/api/sessions/live/team/{team}/sleep-status': [], '/api/teams/detail/{team}/knowledge': [], '/api/teams/detail/{team}/uncommitted': [], // #17203: the team page's uncommitted-work line (lazy team_uncommitted.js); the Hub must route it like /knowledge
 }).map(([k, v]) => [`GET ${k}`, v]));

@@ -152,6 +152,7 @@ PUT /api/board/{project}/tasks/{taskID}/goal recorded
 PUT /api/board/{project}/working-mode recorded
 PUT /api/custom-models recorded
 PUT /api/custom-modes recorded
+PUT /api/people/me/name recorded
 PUT /api/sessions/live/{name}/display-name recorded
 PUT /api/sessions/live/{name}/file-content recorded
 PUT /api/sessions/live/{name}/icon recorded

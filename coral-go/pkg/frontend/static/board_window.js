@@ -203,15 +203,15 @@ function renderBoardItem(item, prev) {
     const moreLabel = `Actions for the message from ${agent}, ${formatTime(m.created_at)}${snippet ? `: ${snippet}` : ''}`; // each one names its own message (three at one minute are three names)
     const deleteLabel = `Delete the message from ${agent}, ${formatTime(m.created_at)}`; // names the message: an icon alone has no name
     const parent = m.reply_to ? bs._allMessages[indexOfId(bs._allMessages, m.reply_to)] : null;
-    const parts = rowParts(m, { agent, timeHtml: messageTimeHtml(m.created_at), moreLabel, replyName: m.reply_to ? (parent ? (boardSenderName(parent)) : 'an earlier message') : '', self: OPERATOR_ID.toLowerCase(), replies: repliesTo(m.id) }); // the table's head, actions and flags (board_table.js)
+    const parts = rowParts(m, { agent, timeHtml: messageTimeHtml(m.created_at), moreLabel, replyName: m.reply_to ? (parent ? (boardSenderName(parent)) : 'an earlier message') : '', self: OPERATOR_ID.toLowerCase(), replies: repliesTo(m.id), server: splitKey(bs.currentProject || '').server }); // the table's head, actions and flags (board_table.js)
     const checkbox = isSelectMode() ? `<input type="checkbox" class="check mb-select-checkbox" data-msg-id="${Number(m.id)}" ${isSelected(m.id) ? 'checked' : ''} data-on-click="mb-msg-select">` : '';
     return `
         <div class="mb-message ${spacing}${alignClass}${selectedClass}${parts.classes}${item.nested ? ' mb-thread-reply' : ''}"${parts.attrs} role="listitem" data-message-id="${escapeAttr(String(m.id))}"${m.reply_to ? ` data-reply-to="${Number(m.reply_to)}"` : ''}${messageAttachmentAttrs(m)} style="${boardMessageColorStyle(color)}">
             ${parts.toggle}
             <div class="mb-message-header">
                 ${checkbox}
-                <span class="mb-agent-name">${m.icon ? escapeHtml(m.icon) + ' ' : ''}${senderHtml(m, escapeHtml(authorLabel(m, agent, bs.currentProject || '')))}</span>
-                ${externalMessageBadge(m)}${showsPerson(m) ? '' : hubUserBadge(m)}${askBadge(m)}
+                <span class="mb-agent-name">${m.icon ? escapeHtml(m.icon) + ' ' : ''}${senderHtml(m, escapeHtml(authorLabel(m, agent, bs.currentProject || '')), splitKey(bs.currentProject || '').server)}</span>
+                ${externalMessageBadge(m)}${showsPerson(m, splitKey(bs.currentProject || '').server) ? '' : hubUserBadge(m)}${askBadge(m)}
                 ${messageTimeHtml(m.created_at)}${loadedModule('./team_pause.js')?.queuedBadge(m) || ''}
                 <span class="mb-row-hover"><button type="button" class="btn btn-small" data-on-click="mb-msg-reply" data-msg-id="${Number(m.id)}" data-sender="${escapeAttr(agent)}" aria-label="${escapeAttr('Reply to ' + agent)}">Reply</button><button type="button" class="btn btn-small" data-on-click="mb-msg-copy-link" data-msg-id="${Number(m.id)}">Copy link</button></span>
                 ${BOARD_SAVE_BUTTON(bs.currentProject || '', keyLabel(bs.currentProject || ''), String(m.created_at || ''), String(m.job_title || m.subscriber_id || ''))}

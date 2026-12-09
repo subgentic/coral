@@ -12,6 +12,7 @@ const css = path.resolve(here, '../../coral-go/pkg/frontend/static/css');
 
 // the card looks, and the padding kind each takes ('none': the card holds rows that carry their own padding)
 export const CARDS = {
+    'person-card': 'regular', // a person's card from their byline: who, where from, first seen, today (#25340)
     'glossary-card': 'regular', // the render-only meaning popover and phone sheet (#24908)
     'team-card': 'regular',           // a starting team in New team's step 2 (#23237)
     'goal-decision-card': 'none', // approved review-set ledger; its header, context and file rows carry the padding (#21846)

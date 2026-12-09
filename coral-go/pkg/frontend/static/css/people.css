@@ -1,20 +1,21 @@
 /* Who sent what (task #25340, the approved mock "who-sent-what" v2): the byline, the person's mark and their card. Loaded by people.js with the first surface that draws a person, not at start. */
+/* The six person colours are the approved mock's own (a person's mark must not look like an agent's --avatar-*): bare on purpose, lazy, allowlisted in css_color_census. */
 :root, [data-theme="dark"] { --person-1: #3d8bfd; --person-2: #e0823d; --person-3: #3fb68b; --person-4: #c678dd; --person-5: #d9b23c; --person-6: #e06c9f; }
 [data-theme="light"] { --person-1: #0550ae; --person-2: #9a4a00; --person-3: #0f6b4f; --person-4: #6639ba; --person-5: #6f5600; --person-6: #a3246b; }
 
-.pav { width: 22px; height: 22px; border-radius: 6px; display: inline-grid; place-items: center; font-size: 10px; font-weight: 800; flex: none; color: var(--bg-primary); letter-spacing: .02em; line-height: 1; }
-.pav.big { width: 26px; height: 26px; font-size: 11px; }
+.pav { width: 22px; height: 22px; border-radius: var(--radius-md); display: inline-grid; place-items: center; font-size: var(--fs-avatar); font-weight: var(--fw-title); flex: none; color: var(--bg-primary); line-height: 1; }
+.pav.big { width: 26px; height: 26px; font-size: var(--fs-sm); }
 .pav.p1 { background: var(--person-1); } .pav.p2 { background: var(--person-2); } .pav.p3 { background: var(--person-3); }
 .pav.p4 { background: var(--person-4); } .pav.p5 { background: var(--person-5); } .pav.p6 { background: var(--person-6); }
 .pav.anon { background: transparent; color: var(--text-muted); border: 1.5px dashed var(--text-muted); }
 
-.by { display: inline-flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; border-radius: 4px; outline: 0; color: var(--text-primary); }
+.by { display: inline-flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; border-radius: var(--radius-sm); outline: 0; color: var(--text-primary); }
 .by[role="button"] { cursor: pointer; }
 .by:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.by b { font-weight: 650; flex: 0 1 auto; min-width: 2.5em; overflow: hidden; text-overflow: ellipsis; }
-.by i { font-style: normal; color: var(--text-muted); font-size: 12px; flex: none; }
+.by b { font-weight: var(--fw-strong); flex: 0 1 auto; min-width: 2.5em; overflow: hidden; text-overflow: ellipsis; }
+.by i { font-style: normal; color: var(--text-muted); font-size: var(--fs-base); flex: none; }
 /* In a narrow slot the grey part gives way first: the name is what you look for. */
-.by .via { color: var(--text-muted); font-size: 12px; font-weight: 500; flex: 0 100 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.by .via { color: var(--text-muted); font-size: var(--fs-base); font-weight: var(--fw-medium); flex: 0 100 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .by .via::before { content: "\00b7  "; }
 .by .via.strong { color: var(--text-primary); }
 /* On a phone the grey part goes to a second line when the row is too narrow (mock part 10). */
@@ -25,17 +26,52 @@
 .mb-agent-name .by { vertical-align: middle; }
 
 /* The person's card (mock part 5): who they are, where they come from (set by Coral), when first seen, how much today. */
-.person-card { position: fixed; z-index: 1000; width: 320px; max-width: calc(100vw - 24px); background: var(--bg-primary); color: var(--text-primary); border: 1px solid var(--border-light); border-radius: 10px; padding: 12px 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, .35); font-size: 13px; }
+.person-card { position: fixed; z-index: 1000; width: 320px; max-width: calc(100vw - 24px); background: var(--bg-primary); color: var(--text-primary); border: var(--card-border); border-radius: var(--card-radius); padding: var(--card-pad); box-shadow: var(--shadow-lg); font-size: var(--fs-md); }
 .person-card .hh { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 8px; }
-.person-card .hh b { display: block; font-size: 15px; overflow-wrap: anywhere; }
-.person-card .hh span:not(.pav) { display: block; color: var(--text-muted); font-size: 12px; }
+.person-card .hh b { display: block; font-size: var(--fs-title); overflow-wrap: anywhere; }
+.person-card .hh span:not(.pav) { display: block; color: var(--text-muted); font-size: var(--fs-base); }
 .person-card dl { display: grid; grid-template-columns: 86px minmax(0, 1fr); gap: 4px 10px; margin: 0; }
 .person-card dt { color: var(--text-muted); }
 .person-card dd { margin: 0; }
-.person-card .gfoot { display: flex; justify-content: space-between; gap: 10px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border-light); color: var(--text-muted); font-size: 12px; }
+.person-card .gfoot { display: flex; justify-content: space-between; gap: 10px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border-light); color: var(--text-muted); font-size: var(--fs-base); }
 /* An opened person's post on the board's table: their byline above the text (it opens their card). */
 .mb-row-byline { margin-bottom: 6px; }
 :not(.mb-table) > .mb-message > .mb-row-byline { display: none; } /* the Chat view says who in the header */
 .mb-row-sender .mb-row-who .by { display: inline-flex; max-width: 100%; }
 /* A board that shows people: the sender column has room for the mark, the name and where they come from (mock part 1), on every row so the columns stay in line. The phone's folded rows already give the sender the room. */
 .mb-table:not(.mb-fold):has(.mb-row-sender .by) .mb-row-toggle { grid-template-columns: 1.125rem minmax(0, 1fr) 232px 114px 62px 26px; }
+
+/* "What should this Coral call you?" (mock part 6). */
+.people-name-dialog { position: fixed; inset: 0; margin: auto; height: fit-content; max-width: calc(100vw - 24px); }
+.people-name-dialog::backdrop { background: var(--modal-backdrop); }
+.people-name-dialog h2 { margin: 0 0 8px; font-size: var(--fs-xl); }
+.people-name-dialog p { margin: 0 0 12px; color: var(--text-secondary); font-size: var(--fs-lg); }
+.people-name-field { display: grid; gap: 6px; margin-bottom: 10px; }
+.people-name-field > span { font-weight: var(--fw-strong); color: var(--text-primary); }
+.people-name-field small, .people-name-dialog .people-name-fine { color: var(--text-muted); font-size: var(--fs-base); }
+.people-name-error { color: var(--danger-text, var(--danger)); min-height: 0; }
+.people-name-error:empty { display: none; }
+.people-name-buttons { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* Settings: your name and the people on this Coral (mock part 6). */
+.people-settings { margin: 4px 0 18px; }
+.people-own-name { max-width: 420px; }
+.people-status { margin: 4px 0 10px; color: var(--text-muted); font-size: var(--fs-base); }
+.people-status:empty { display: none; }
+.people-head { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+.people-head .sv-heading { margin: 0; }
+.people-count { color: var(--text-muted); font-size: var(--fs-base); }
+.people-sub { color: var(--text-muted); font-size: var(--fs-base); margin: 4px 0 8px; max-width: 70ch; }
+.people-table { border: 1px solid var(--border-light); border-radius: var(--radius-lg); overflow: hidden; }
+.people-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.3fr) minmax(0, .9fr) 92px 40px; gap: 10px; align-items: center; padding: 6px 10px; border-top: 1px solid var(--border-light); font-size: var(--fs-md); }
+.people-row:first-child { border-top: 0; }
+.people-th { color: var(--text-muted); font-size: var(--fs-base); }
+.people-from, .people-set { color: var(--text-secondary); overflow-wrap: anywhere; }
+.people-last { text-align: end; color: var(--text-muted); }
+.people-acts { display: flex; justify-content: flex-end; }
+.people-rename-input { width: 100%; }
+@media (max-width: 600px) {
+    .people-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "who acts" "from acts" "set last"; row-gap: 2px; }
+    .people-th { display: none; }
+    .people-who { grid-area: who; } .people-from { grid-area: from; } .people-set { grid-area: set; } .people-last { grid-area: last; } .people-acts { grid-area: acts; }
+}

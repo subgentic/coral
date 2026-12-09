@@ -19,7 +19,7 @@ import (
 //     computer's dashboard only: an agent token is refused (operatorOnlyRoutes), the Hub never carries it (no tunnel row), and the handler admits only the local dashboard (refuseCloud).
 //   - PUT /api/people/{key}/name: the person at this computer names or renames anyone ("" forgets the name). Same gate.
 //   - GET /api/people/me and PUT /api/people/me/name: a Hub person reads and sets their own name. Only a request the connector really stamped (TunneledAuthentic and the ActionVia pair): the row is
-//     the stamp's pair, never anything in the body, so a person can name only themselves. A Coral Hub (managed) person is shown by their account email, which they cannot change here (409).
+//     the stamp's pair, never anything in the body, so a person can name only themselves. A Coral Hub (managed) person is shown by their account email, which they cannot change here (409); the person at this computer can put a name in its place.
 //
 // Names are display only and never logged: nothing here writes one to slog or an audit row.
 
@@ -124,8 +124,8 @@ func (h *CloudHandler) People(w http.ResponseWriter, r *http.Request) {
 		perLink[p.LinkID]++
 		v.N = perLink[p.LinkID]
 		switch {
-		case v.Kind == personKindCoralHub:
-			v.Name, v.Set = "", "" // shown by account email, which Coral does not receive yet: "Operator · Coral Hub"
+		case v.Kind == personKindCoralHub && p.SetBy != board.NameSetHere:
+			v.Name, v.Set = "", "" // shown by account email, which Coral does not receive yet: "Operator · Coral Hub"; only the person at this computer may put a name in its place (mock part 6)
 		case p.Name != "":
 			v.Set = p.SetBy
 		}
@@ -134,7 +134,7 @@ func (h *CloudHandler) People(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"me": board.PersonLocal, "people": out})
 }
 
-// SetPersonName is PUT /api/people/{key}/name {"name"}: the person at this computer names anyone; "" forgets the name.
+// SetPersonName is PUT /api/people/{key}/name {"name"}: the person at this computer names anyone, a Coral Hub person too (in place of the email); "" forgets the name.
 func (h *CloudHandler) SetPersonName(w http.ResponseWriter, r *http.Request) {
 	if h.refuseCloud(w, r, allowDashboard) {
 		return
@@ -176,10 +176,7 @@ func (h *CloudHandler) SetPersonName(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusNotFound, "no_such_person", "That person's Hub link was removed")
 			return
 		}
-		if _, kind := linkFrom(l); kind == personKindCoralHub {
-			writeError(w, http.StatusConflict, "hub_shows_email", "A Coral Hub person is shown by their account email")
-			return
-		}
+		_ = l // live: a removed link's people are not renamed (a Coral Hub person may be: the name replaces their email here, mock part 6)
 		link, user = p.LinkID, p.HubUser
 	}
 	h.writePersonName(w, r, link, user, *body.Name, board.NameSetHere)
@@ -247,7 +244,7 @@ func (h *CloudHandler) MyPerson(w http.ResponseWriter, r *http.Request) {
 		}
 		name = n
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"name": name, "from": from, "kind": kind, "max": board.PersonNameMax})
+	writeJSON(w, http.StatusOK, map[string]any{"name": name, "from": from, "kind": kind, "max": board.PersonNameMax, "computer": hubDisplayName()}) // the computer as the Hub names it (its host name), for "You are connected to <computer> through <Hub>"
 }
 
 // SetMyPersonName is PUT /api/people/me/name {"name"}: the stamped Hub person names themselves. The row is the stamp's pair; the body only carries the name.

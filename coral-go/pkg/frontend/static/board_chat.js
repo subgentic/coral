@@ -413,13 +413,13 @@ function _renderBoardPanelMessages(msgsEl, scrollToBottom) {
         const selectedClass = _boardChatSelectMode && _boardChatSelectedIds.has(m.id) ? ' mb-message-selected' : '';
         const checkbox = _boardChatSelectMode ? `<input type="checkbox" class="check mb-select-checkbox" data-msg-id="${Number(m.id)}" ${_boardChatSelectedIds.has(m.id) ? 'checked' : ''} data-on-click="board-chat-msg-select">` : '';
         const parent = m.reply_to ? messages.find(x => x.id === m.reply_to) : null;
-        const parts = rowParts(m, { agent, timeHtml: messageTimeHtml(m.created_at), moreLabel: '', replyName: m.reply_to ? (parent ? (boardSenderName(parent)) : 'an earlier message') : '', more: false, idp: 'dbd', replies: replies[m.id] || 0 });
+        const parts = rowParts(m, { agent, timeHtml: messageTimeHtml(m.created_at), moreLabel: '', replyName: m.reply_to ? (parent ? (boardSenderName(parent)) : 'an earlier message') : '', more: false, idp: 'dbd', replies: replies[m.id] || 0, server: splitKey(_activeBoardChat || '').server });
         return day + `<div class="mb-message ${spacing}${alignClass}${selectedClass}${parts.classes}${item.nested ? ' mb-thread-reply' : ''}"${parts.attrs} data-message-id="${Number(m.id)}"${m.reply_to ? ` data-reply-to="${Number(m.reply_to)}"` : ''}${messageAttachmentAttrs(m)} style="${boardMessageColorStyle(color)}">
             ${parts.toggle}
             <div class="mb-message-header">
                 ${checkbox}
-                <span class="mb-agent-name">${m.icon ? escapeHtml(m.icon) + ' ' : ''}${senderHtml(m, agentLinkHtml(agent, { board: _activeBoardChat || '', text: authorLabel(m, agent, _activeBoardChat || '') }))}</span>
-                ${externalMessageBadge(m)}${showsPerson(m) ? '' : hubUserBadge(m)}${askBadge(m)}
+                <span class="mb-agent-name">${m.icon ? escapeHtml(m.icon) + ' ' : ''}${senderHtml(m, agentLinkHtml(agent, { board: _activeBoardChat || '', text: authorLabel(m, agent, _activeBoardChat || '') }), splitKey(_activeBoardChat || '').server)}</span>
+                ${externalMessageBadge(m)}${showsPerson(m, splitKey(_activeBoardChat || '').server) ? '' : hubUserBadge(m)}${askBadge(m)}
                 <span class="mb-message-time">${_formatTime(m.created_at)}</span>${loadedModule('./team_pause.js')?.queuedBadge(m, _activeBoardChat) || ''}
             </div>
             ${parts.tagsOpen}

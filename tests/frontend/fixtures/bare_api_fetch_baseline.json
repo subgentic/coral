@@ -57,6 +57,14 @@
       "count": 1,
       "reason": "the local read (/api/skills?status=pending) is this computer's alone: the Skills Store stays on the computer. Through a Hub each computer's own list of what waits (/api/needs-you?kind=skill) is read with serverUrl over inboxSources, shown as text to approve at the computer (#13841, #14046)"
     },
+    "people.js": {
+      "count": 1,
+      "reason": "the people of this Coral: who has used this computer, at it or through a Hub (#25340); the dashboard here is the only reader (refused through a Hub), and no page lists another computer's people"
+    },
+    "people_settings.js": {
+      "count": 1,
+      "reason": "the person's own name on this computer, in Settings (#25340): the page's own computer, never another"
+    },
     "queue_spend.js": {
       "count": 2,
       "reason": "the Spend section reads this computer's own spend queues (GET /api/spend-queues and /api/spend-queues/{name}): its budgets meter this computer's token store. On the Hub the view says to open Queues on the computer and makes no read (isCloud returns first); task #24844"
