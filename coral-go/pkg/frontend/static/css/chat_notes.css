@@ -1,0 +1,63 @@
+/* Notes on the chat (task #25298): the highlight, the Ask button, the note box and the notes above the message box. Loaded with chat_notes.js. */
+.chat-note-hl { background: rgba(var(--accent-rgb), .26); border-bottom: 2px solid var(--accent); border-radius: var(--radius-xs); color: inherit; transition: background .15s; }
+.chat-note-hl.pending { background: rgba(var(--accent-rgb), .16); border-bottom-style: dashed; }
+.chat-note-hl.hot { background: rgba(var(--accent-rgb), .5); }
+.chat-note-hl.pulse { animation: chat-note-pulse 1.3s ease-out; }
+@keyframes chat-note-pulse { 0% { background: rgba(var(--accent-rgb), .85); } 100% { background: rgba(var(--accent-rgb), .26); } }
+.chat-note-n { display: inline-grid; place-items: center; min-width: 1.4em; padding: 0 .3em; margin-left: 3px; border-radius: var(--radius-lg); background: var(--accent-dim); color: var(--text-on-accent); font-family: var(--font-sans); font-size: var(--fs-sm); font-weight: var(--fw-strong); line-height: var(--lh-body); vertical-align: super; cursor: pointer; user-select: none; }
+#live-history-messages ::selection { background: rgba(var(--accent-rgb), .45); color: inherit; }
+
+.chat-note-ask { position: fixed; z-index: 200; display: inline-flex; align-items: center; gap: 8px; padding: 6px 8px 6px 10px; background: var(--bg-elevated); border: 1px solid var(--control-border); border-radius: var(--radius-xl); box-shadow: 0 6px 20px rgba(var(--black-rgb), .35); font-family: var(--font-sans); font-size: var(--fs-md); font-weight: var(--fw-medium); line-height: var(--lh-label); color: var(--text-primary); cursor: pointer; white-space: nowrap; }
+.chat-note-ask:hover, .chat-note-ask:focus-visible { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 2px; }
+.chat-note-ask svg { width: 15px; height: 15px; color: var(--accent); }
+.chat-note-ask kbd { font-family: var(--font-mono); font-size: var(--fs-sm); font-weight: var(--fw-strong); line-height: var(--lh-label); padding: 2px 5px; border: 1px solid var(--control-border); border-bottom-width: 2px; border-radius: var(--radius-sm); color: var(--text-secondary); background: var(--bg-secondary); }
+.chat-note-hint { position: fixed; z-index: 200; max-width: 300px; padding: 8px 12px; background: var(--bg-elevated); border: 1px solid var(--warning); border-radius: var(--radius-ml); box-shadow: 0 6px 20px rgba(var(--black-rgb), .35); font-size: var(--fs-md); color: var(--text-primary); line-height: var(--lh-ui); }
+.chat-note-hint small { display: block; color: var(--text-secondary); font-size: var(--fs-base); margin-top: 2px; }
+.chat-note-pop { position: fixed; z-index: 210; width: 352px; max-width: calc(100vw - 16px); background: var(--bg-elevated); border: 1px solid var(--control-border); border-radius: var(--radius-xl); box-shadow: 0 10px 32px rgba(var(--black-rgb), .45); padding: 12px; }
+.chat-note-pop h4 { margin: 0 0 8px; font-size: var(--fs-md); font-weight: var(--fw-strong); }
+.chat-note-quote { font-size: var(--fs-base); color: var(--text-secondary); border-left: 3px solid var(--accent); padding-left: 8px; margin-bottom: 8px; max-height: 3.9em; overflow: hidden; font-style: italic; }
+.chat-note-pop textarea { width: 100%; resize: none; background: var(--field-fill); border: 1px solid var(--control-border); border-radius: var(--radius-lg); padding: 8px; color: var(--text-primary); font: var(--fs-md)/1.4 var(--font-sans); outline: 0; }
+.chat-note-pop textarea:focus { border-color: var(--accent); }
+.chat-note-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.chat-note-row .grow { flex: 1; font-size: var(--fs-sm); color: var(--text-muted); }
+.chat-note-scrim { position: fixed; inset: 0; background: rgba(var(--black-rgb), .45); z-index: 205; }
+.chat-note-pop textarea.shake { animation: chat-note-shake .25s; }
+@keyframes chat-note-shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+
+/* the notes above the message box */
+.chat-notes { display: flex; flex-direction: column; gap: 6px; }
+.chat-notes[hidden] { display: none; }
+.chat-notes-head { display: flex; align-items: center; gap: 8px; font-size: var(--fs-base); color: var(--text-secondary); }
+.chat-notes-head b { color: var(--text-primary); }
+.chat-notes-head .grow { flex: 1; }
+.chat-notes-link { background: none; border: 0; padding: 0; color: var(--link-text); font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.chat-notes-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.chat-note-ref { display: flex; align-items: flex-start; gap: 8px; width: 300px; max-width: 100%; padding: 6px 6px 6px 8px; border: 1px solid var(--border); border-radius: var(--radius-ml); background: var(--bg-tertiary); cursor: pointer; }
+.chat-note-ref:hover { border-color: var(--accent); }
+.chat-note-ref:focus-visible { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 2px; }
+.chat-note-ref-n { flex: none; display: grid; place-items: center; width: 1.7em; aspect-ratio: 1; margin-top: 1px; border-radius: var(--radius-ml); background: var(--accent-dim); color: var(--text-on-accent); font-size: var(--fs-sm); font-weight: var(--fw-strong); }
+.chat-note-ref-body { flex: 1; min-width: 0; }
+.chat-note-ref-from { display: flex; gap: 6px; font-size: var(--fs-sm); color: var(--text-muted); min-width: 0; }
+.chat-note-ref-from i { flex: none; font-style: normal; font-weight: var(--fw-strong); text-transform: uppercase; letter-spacing: var(--ls-caps); }
+.chat-note-ref-from span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-style: italic; }
+.chat-note-ref-q { font-size: var(--fs-md); color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; border-radius: var(--radius-sm); cursor: text; }
+.chat-note-ref-q:hover { background: var(--bg-hover); }
+.chat-note-ref input { width: 100%; font-family: var(--font-sans); font-size: var(--fs-md); color: var(--text-primary); background: var(--field-fill); border: 1px solid var(--accent); border-radius: var(--radius-md); padding: 2px 6px; outline: 0; }
+
+/* a phone: a bar above the message box instead of the floating button, a bottom sheet for the note box, the notes in one row that scrolls sideways */
+.chat-notes-strip { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--bg-elevated); border-bottom: 1px solid var(--control-border); font-size: var(--fs-md); }
+.chat-notes-strip[hidden] { display: none; }
+.chat-notes-strip .t { flex: 1; min-width: 0; color: var(--text-secondary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: var(--lh-ui); }
+.chat-notes-strip .btn { min-height: 44px; min-width: 64px; }
+@media (max-width: 767px) {
+    .command-pane .command-pane-body > .chat-notes { flex: 0 0 100%; min-width: 0; box-sizing: border-box; padding-bottom: 6px; } /* its own row above the box, as the picture chips are (mobile.css) */
+    .chat-notes-list { flex-wrap: nowrap; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 4px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+    .chat-note-ref { flex: none; width: 240px; scroll-snap-align: start; min-height: 3.25rem; }
+        .chat-note-pop { left: 0; right: 0; bottom: 0; top: auto; width: auto; max-width: none; border-radius: var(--radius-xl) var(--radius-xl) 0 0; padding: 8px 14px 16px; }
+    .chat-note-pop::before { content: ""; display: block; width: 36px; height: 4px; border-radius: var(--radius-xs); background: var(--control-border); margin: 0 auto 10px; }
+    .chat-note-pop textarea { font-size: var(--fs-xl); }
+    .chat-note-pop .btn { min-height: 44px; padding: 0 18px; }
+    .chat-note-row .grow { display: none; }
+    .chat-note-row { justify-content: flex-end; }
+    .chat-note-ask, .chat-note-hint { display: none; }
+}
