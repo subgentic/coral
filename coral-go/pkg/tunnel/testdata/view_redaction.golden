@@ -77,6 +77,7 @@ GET /api/people/me redact
 GET /api/pinned-folders redact
 GET /api/proposals redact
 GET /api/queues redact
+GET /api/record-actors redact
 GET /api/resources redact
 GET /api/resources/{name} redact
 GET /api/review-drafts/counts redact

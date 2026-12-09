@@ -544,6 +544,8 @@ var routeTable = cat(
 	// The people who post here, for a Hub viewer's bylines (#25340, Security 05:56Z): only a request the connector stamped, and only names, where each comes from and an opaque key (never the
 	// stamp, the link id, a hub_user label, when they were seen or an email); the handler refuses anything unstamped.
 	rules(http.MethodGet, TierView, "/api/people"),
+	// Who sent an input to an agent or decided a file (#25364): opaque person keys only (never a name, the stamp, a link id or an email), and no times for a Hub viewer; only a request the connector stamped, and the handler refuses anything unstamped.
+	rules(http.MethodGet, TierView, "/api/record-actors"),
 	rules(http.MethodPut, TierInteract,
 		// Only the changed-files comparison base (validated to three values); PUT /api/settings itself stays never.
 		"/api/settings/git-diff-mode",

@@ -291,8 +291,11 @@ func hubSweepQuery(route, sid string) string {
 		return ""
 	}
 	vals := map[string]string{"target": "Dev", "session_id": sid, "filepath": "README.md", "agent_type": "terminal", "q": "hi", "query": "hi",
-		"dir": ".", "message_index": "0", "window": "5", "pids": "1", "page": "1", "limit": "5", "subscriber_id": "x", "timeout": "1",
+		"dir": ".", "message_index": "0", "window": "5", "pids": "1", "page": "1", "limit": "5", "subscriber_id": "x", "timeout": "1", "ref": "1", // ref: GET /api/record-actors (#25364)
 		"since": time.Now().Add(-time.Hour).UTC().Format(time.RFC3339)} // since: GET /api/away (#19628)
+	if route == "/api/record-actors" { // kind names a record kind here, an artifact kind on the artifact lists (#25364)
+		vals["kind"] = "terminal_input"
+	}
 	var parts []string
 	for _, k := range strings.Split(allowed, ",") {
 		k = strings.TrimSuffix(k, "*")
