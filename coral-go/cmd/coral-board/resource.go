@@ -554,7 +554,7 @@ func resourceClaim(rest []string) {
 // lease keeps its slot), stops the command if the slot is lost (kicked, or the lease ran out), and gives the slot back when the command ends, whatever started this process: the shell that launched it ending, a
 // background script or a tool call finishing does not matter, because this process is the one the claim follows. The exit code is the command's own (1 when the slot was lost).
 func runUnderClaim(name, me, runID string, args []string, leaseUntil, where, machine, member string, handed []resourcequeue.HandoutValue) {
-	command := heavyCommand(args)
+	command := heavyRunCommand(args)
 	handEnv := resourcequeue.HandoutEnv(handed) // task #24837: the values the slot handed this run, set for its command
 	// A named resource's definition is authoritative even when an old server
 	// reuses a sibling pool member's grant. Never turn that mismatch into a local run.
