@@ -165,7 +165,7 @@ export function bylineNode(p, { you = true, card = true, withMark = true } = {})
  *  (the newest maker). Empty when this page cannot read it (a Hub dashboard, an agent) or the read fails: the old look stays. */
 export async function actorsOf(kind, refs, { board = '', server } = {}) {
     const out = new Map();
-    if (!refs.length || !readable(server)) return out;
+    if (!refs.length || isCloud() || !readable(server)) return out; // the who-did-it store is read only on a computer's own dashboard: a Hub is refused (record-actors is local only)
     try {
         const r = await serverFetch(server, `/api/record-actors?kind=${encodeURIComponent(kind)}&board=${encodeURIComponent(board)}&refs=${refs.map(encodeURIComponent).join(',')}`, { headers: { Accept: 'application/json' } });
         if (!r.ok) return out;
