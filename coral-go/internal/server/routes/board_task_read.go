@@ -169,6 +169,7 @@ func (h *BoardHandler) ListAllTasks(w http.ResponseWriter, r *http.Request) {
 		slog.Warn("could not read the goal titles of the tasks", "error", err)
 	}
 	h.fillReleases(r.Context(), tasks)
+	h.fillPersons(r, tasks)
 	out := map[string]any{"tasks": emptyIfNil(tasks), "total": total, "has_more": res.NextCursor != ""}
 	if res.NextCursor != "" {
 		out["next_cursor"] = res.NextCursor
@@ -342,6 +343,16 @@ func (h *BoardHandler) TaskLiveCost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, cost)
+}
+
+// fillPersons sets who made each task and who acted on it last (opaque keys) on a page of tasks, for a person's dashboard: an agent's request gets none (task #25367).
+func (h *BoardHandler) fillPersons(r *http.Request, tasks []board.Task) {
+	if isAgentCaller(r) {
+		return
+	}
+	if err := h.bs.FillTaskPersons(r.Context(), tasks); err != nil {
+		slog.Warn("could not read who made the tasks", "error", err)
+	}
 }
 
 // fillReleases sets the release label (planned, shipped) on a page of tasks; a failed read leaves the label off and does not fail the list (#25154).

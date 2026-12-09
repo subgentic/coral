@@ -82,6 +82,10 @@ type Task struct {
 	GoalHeld bool `db:"goal_held" json:"goal_held,omitempty"`
 	// GoalTitle is the title of that goal, filled where a list is read for the Inbox (FillGoalTitles, #7301); absent when the task has no goal or the list did not ask.
 	GoalTitle string `db:"-" json:"goal_title,omitempty"`
+	// CreatedPerson, LastPerson and LastVerb: who made the task and who acted on it last (and what they did), as opaque person keys, never names (task #25367); filled where a list is read for a person's dashboard (FillTaskPersons).
+	CreatedPerson string `db:"-" json:"created_person,omitempty"`
+	LastPerson    string `db:"-" json:"last_person,omitempty"`
+	LastVerb      string `db:"-" json:"last_verb,omitempty"`
 	// Images: the Operator's pictures in the task's prose fields (description, instructions, reason, completion_message), by field; filled where one task is read (#20731).
 	Images map[string][]GoalImage `db:"-" json:"images,omitempty"`
 	// PicturesNotSaved is set by the server only, on the answer to a write whose words were saved but whose pictures were not (#20758): the screen says so instead of showing success.

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -93,14 +94,18 @@ type GoalDoneState struct {
 
 // Goal is one row of board_goals.
 type Goal struct {
-	ID        int64  `db:"id" json:"id"`
-	UID       string `db:"goal_uid" json:"goal_uid"`
-	BoardID   string `db:"board_id" json:"board_id"`
-	Title     string `db:"title" json:"title"`
-	Outcome   string `db:"outcome" json:"outcome"`
-	DoneWhen  string `db:"done_when" json:"done_when"`
-	State     string `db:"state" json:"state"`
-	BlockedOn string `db:"blocked_on" json:"blocked_on,omitempty"`
+	ID      int64  `db:"id" json:"id"`
+	UID     string `db:"goal_uid" json:"goal_uid"`
+	BoardID string `db:"board_id" json:"board_id"`
+	Title   string `db:"title" json:"title"`
+	// CreatedPerson, LastPerson and LastVerb: who made the goal, as opaque person keys (task #25367); filled where a list is read for a person's dashboard (FillGoalPersons).
+	CreatedPerson string `db:"-" json:"created_person,omitempty"`
+	LastPerson    string `db:"-" json:"last_person,omitempty"`
+	LastVerb      string `db:"-" json:"last_verb,omitempty"`
+	Outcome       string `db:"outcome" json:"outcome"`
+	DoneWhen      string `db:"done_when" json:"done_when"`
+	State         string `db:"state" json:"state"`
+	BlockedOn     string `db:"blocked_on" json:"blocked_on,omitempty"`
 	// Driver is the board subscriber who drives the goal; "" for none. A blocked goal says why in blocked_on, a plain reason: a goal does not wait on a person (a task or an agent does).
 	Driver       string  `db:"driver" json:"driver,omitempty"`
 	CreatedBy    string  `db:"created_by" json:"created_by"`
@@ -226,6 +231,7 @@ func (s *Store) createGoalUnchecked(ctx context.Context, board string, in GoalIn
 		return nil, err
 	}
 	id, _ := res.LastInsertId()
+	_ = s.NoteActor(ctx, board, ActorGoalCreate, strconv.FormatInt(id, 10), "", createdBy) // who made it, for the Inbox row (task #25367)
 	return s.GetGoal(ctx, board, id)
 }
 

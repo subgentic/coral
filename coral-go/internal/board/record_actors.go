@@ -21,6 +21,8 @@ const (
 	ActorTaskEdit         = "task_edit"         // a text edit of a task; Ref is the task id, Detail the version number it made
 	ActorTaskVerdict      = "task_verdict"      // a reviewer's approve or reject; Ref is the task id, Detail "approve" or "reject"
 	ActorArtifactDecision = "artifact_decision" // the Operator's decision on a file waiting for review; Ref is the digest, Detail the state decided (an answer to the question its upload asked)
+	ActorTaskCreate       = "task_create"       // a person made the task; Ref is the task id (task #25367: the Inbox row says who created it)
+	ActorGoalCreate       = "goal_create"       // a person made the goal; Ref is the goal id
 	ActorTerminalInput    = "terminal_input"    // a person's message to an agent from the dashboard (the chat composer or the terminal); Ref is the session id, Detail InputTextKey of what was typed (a hash: the text is never kept), At when it was sent.
 )
 
