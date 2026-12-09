@@ -21,6 +21,7 @@ import (
 	"github.com/subgentic/coral/internal/cloud"
 	"github.com/subgentic/coral/internal/devicekey"
 	"github.com/subgentic/coral/internal/httputil"
+	"github.com/subgentic/coral/internal/logparse"
 	"github.com/subgentic/coral/internal/ptymanager"
 	"github.com/subgentic/coral/internal/safego"
 	"github.com/subgentic/coral/internal/terminalinput"
@@ -817,6 +818,13 @@ func (t *terminalStream) handleFrame(msg terminalFrame) {
 			} else {
 				sendErr = t.h.backend.SendInput(terminalinput.Person, t.name, []byte(msg.Data)) // still a person's keystrokes
 			}
+			if sendErr == nil && strings.ContainsAny(msg.Data, "\r\n") { // an Enter is the mark of a line sent: who, right after it was written (task #25364)
+				kind := "pressed"
+				if strings.TrimSpace(strings.Trim(msg.Data, "\r\n")) != "" && !strings.HasPrefix(msg.Data, "\x1b") {
+					kind = "typed"
+				}
+				t.noteHumanInput("", kind) // the words are not here (a raw frame is keystrokes): only who and when
+			}
 		}
 	case "terminal_resize":
 		if msg.Cols >= minTerminalCols {
@@ -882,6 +890,7 @@ func (t *terminalStream) composerSend(msg terminalFrame) {
 		reply := func(err error) {
 			if err == nil {
 				t.h.notePersonMessage(context.Background(), t.sessionID, tracking.MessageViaComposerWS, sentAt)
+				t.noteHumanInput(msg.Data, "typed") // a held message when it is typed, not when it was queued
 			}
 			t.composerAnswer(id, err)
 		}
@@ -892,9 +901,32 @@ func (t *terminalStream) composerSend(msg terminalFrame) {
 		}
 		if err == nil {
 			t.h.notePersonMessage(t.ctx, t.sessionID, tracking.MessageViaComposerWS, sentAt)
+			t.noteHumanInput(msg.Data, "typed")
 		}
 		t.composerAnswer(id, err)
 	}()
+}
+
+// noteHumanInput keeps who just sent input to this agent (task #25364) and tells this socket, in a control frame of its own and never in the terminal's bytes: {type: human_input, id, person, kind, at}. id is the stored
+// record's number, person the opaque key, kind "typed" (words) or "pressed" (keys). It is sent when the input is written, so it arrives before the echo. A socket through a Hub whose request the connector did not stamp has no
+// person: nothing is kept or sent.
+func (t *terminalStream) noteHumanInput(text, kind string) {
+	session := t.sessionID
+	if session == "" {
+		_, session = logparse.ParseSessionName(t.name) // a name like claude-<id> carries the session's id
+	}
+	if t.h.bs == nil || session == "" {
+		return
+	}
+	actor := "Operator"
+	if t.viaHub {
+		actor = "Hub person" // a person only when the connector stamped the request (the stamp in the context says who)
+	}
+	id, person, err := t.h.bs.NoteInputActor(t.ctx, session, actor, text)
+	if err != nil || id == 0 {
+		return
+	}
+	wsWriteJSON(t.ctx, t.conn, map[string]any{"type": "human_input", "id": id, "person": person, "kind": kind, "at": time.Now().UTC().Format(time.RFC3339Nano)})
 }
 
 // composerAnswer tells the composer how its message ended: delivered, the terminal gone, or refused.

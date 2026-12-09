@@ -73,6 +73,9 @@ func (h *SessionsHandler) Send(w http.ResponseWriter, r *http.Request) {
 	} else if heldID, err := h.deliverPersonSend(r.Context(), name, body.AgentType, body.SessionID, body.Command, cloud.Tunneled(r), func(err error) {
 		if err == nil { // a message that waited behind a box and was typed later counts when it is typed
 			h.notePersonMessage(context.Background(), body.SessionID, tracking.MessageViaComposerHTTP, sentAt)
+			if h.bs != nil { // and its maker is kept when it is typed, not when it was queued (task #25364)
+				_, _, _ = h.bs.NoteInputActor(context.WithoutCancel(r.Context()), body.SessionID, "Operator", body.Command)
+			}
 		}
 	}); heldID != "" {
 		// The agent waits on a box that asks the person (#6610): the message is held and typed once none is left. Said plainly, so it is not sent again; its id cancels it (#6627).
@@ -96,7 +99,7 @@ func (h *SessionsHandler) Send(w http.ResponseWriter, r *http.Request) {
 		h.notePersonMessage(r.Context(), body.SessionID, tracking.MessageViaComposerHTTP, sentAt)
 	}
 	if humanInputCaller(r) && h.bs != nil { // who typed it, as the opaque key the dashboard joins to a name (task #25364); never the text, never the terminal bytes
-		_ = h.bs.NoteInputActor(r.Context(), body.SessionID, "Operator", body.Command)
+		_, _, _ = h.bs.NoteInputActor(r.Context(), body.SessionID, "Operator", body.Command)
 	}
 	if humanInputCaller(r) {
 		h.watchForExit(name, body.AgentType, body.SessionID) // the CLI may have quit on that very message: Ended within seconds, not "Working" until the reconciler's grace (#10295)
@@ -162,6 +165,9 @@ func (h *SessionsHandler) Keys(w http.ResponseWriter, r *http.Request) {
 	} else if err := send(r.Context(), terminalinput.Person); err != nil {
 		writeTerminalError(w, err)
 		return
+	}
+	if humanInputCaller(r) && h.bs != nil { // keys a person pressed (the key bar): who, never which (task #25364)
+		_, _, _ = h.bs.NoteInputActor(r.Context(), body.SessionID, "Operator", "keys")
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "keys": body.Keys})
 }

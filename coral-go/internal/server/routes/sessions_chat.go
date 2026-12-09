@@ -246,6 +246,9 @@ func (h *SessionsHandler) Chat(w http.ResponseWriter, r *http.Request) {
 	needsLogin, loginReason, limitNotice := h.chatNotices(r, name, agentType, sessionID, workingDir)
 	trace.end("log_status")
 	messages = markCoralDeliveries(messages, agentType, sessionID, name) // the window: a delivery is used by one turn (#4306)
+	if humanInputCaller(r) {                                             // who typed each message, for a person's dashboard only (task #25364)
+		messages = h.withInputPersons(r.Context(), sessionID, messages, total)
+	}
 	if key := r.URL.Query().Get("find_key"); key != "" {
 		writeKeyLookup(w, r.Context(), messageKeySecretFor(h.cfg), tv, key) // Save for Later: is that message still in the transcript, and where (#4510)
 		return
