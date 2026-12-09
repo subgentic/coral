@@ -1,0 +1,86 @@
+'use strict';
+const assert = require('node:assert/strict');
+const { sqliteExec } = require('./sqlite');
+const { readyMock } = require('./ready_mock_agent');
+
+// Production agent view with a real isolated ready-mock/socket; only its chat
+// transcript is a deterministic fixture. Actor reads and people reads are real.
+module.exports = async ({ ev, waitFor, api, boardFile, mayaKey, mayaLink, mayaUser, Emulation, shot, theme }) => {
+    const fixture = await readyMock(async (m, p, b) => { const r = await api(m, p, b); return { status: r.status, data: r.body }; });
+    const launched = await fixture.launch('Lead Developer');
+    const agent = { sid: launched.session_id, name: launched.session_name };
+    const q = s => String(s).replace(/'/g, "''");
+    const add = (local, link, user) => sqliteExec(boardFile, `INSERT INTO record_actors(board_id,kind,ref,detail,at,via_link,via_hub_user,local) VALUES ('','terminal_input','${q(agent.sid)}','','2026-12-09T08:00:00Z','${q(link)}','${q(user)}',${local});`);
+    try {
+        assert.ok(agent.sid);
+        await waitFor(`fetch('/api/sessions/live').then(r=>r.json()).then(rows=>(rows.sessions||rows).some(a=>a.session_id===${JSON.stringify(agent.sid)} && a.starting!==true))`, 'mock agent has started', { timeout: 15000 });
+        add(1, '', '');
+        await ev(`(() => {
+            window.__agentPeopleFetch = window.fetch;
+            window.__agentPeopleWS = window.WebSocket;
+            const OriginalWS = window.WebSocket;
+            function CapturedWS(url, protocols) {
+                const socket = protocols === undefined ? new OriginalWS(url) : new OriginalWS(url, protocols);
+                if (String(url).includes('/ws/terminal/')) window.__agentPeopleSocket = socket;
+                return socket;
+            }
+            CapturedWS.prototype = OriginalWS.prototype;
+            for (const key of ['CONNECTING','OPEN','CLOSING','CLOSED']) CapturedWS[key] = OriginalWS[key];
+            window.WebSocket = CapturedWS;
+            const real = window.fetch;
+            const messages = [
+                {type:'user',content:'The export fails with 800 lines. Can you check the retry?',timestamp:'2026-12-09T08:00:00Z',person:'local'},
+                {type:'assistant',text:'Yes. The retry drops the cursor after the first page. I am checking the export path.',timestamp:'2026-12-09T08:00:01Z'},
+                {type:'user',content:'Please also keep the CSV column order unchanged.',timestamp:'2026-12-09T08:00:02Z',person:${JSON.stringify(mayaKey)}}
+            ];
+            window.fetch = function(input, init) {
+                const url = new URL(typeof input==='string'?input:input.url,location.href);
+                if (url.pathname === ${JSON.stringify('/api/sessions/live/' + encodeURIComponent(agent.name) + '/chat')}) {
+                    const after = Number(url.searchParams.get('after')) || 0;
+                    return Promise.resolve(new Response(JSON.stringify({messages:after?[]:messages,total:messages.length,start:0,has_more:false}),{headers:{'Content-Type':'application/json'}}));
+                }
+                return real.call(this,input,init);
+            };
+            window.selectLiveSession(${JSON.stringify(agent.name)},'claude',${JSON.stringify(agent.sid)},''); return true;
+        })()`);
+        await waitFor(`document.querySelectorAll('#live-history-messages .chat-bubble.human').length === 2`, 'production agent chat fixture');
+        const root = `(window.__coralStatic || '/static/')`;
+        await ev(`import(${root}+'chat_people.js').then(m=>m.paintComposer(document.getElementById('command-toolbar'),'local',${JSON.stringify(agent.sid)}))`);
+        assert.equal(await ev(`document.querySelectorAll('#live-history-messages .chat-person-label').length`), 0);
+        for (const [width, mobile, color] of [[1280,false,'dark'],[1280,false,'light'],[390,true,'dark'],[390,true,'light']]) {
+            await Emulation.setDeviceMetricsOverride({width,height:844,deviceScaleFactor:1,mobile}); await theme(color);
+            await shot(`agent-one-writer-${width}-${color}`);
+        }
+        add(0, mayaLink, mayaUser);
+        await ev(`import(${root}+'agent_writers.js').then(m=>m.loadWriters(${JSON.stringify(agent.sid)},'local',true))`);
+        await waitFor(`document.querySelectorAll('#live-history-messages .chat-person-label .by').length === 2`, 'production agent view shows both writers');
+        assert.equal(await ev(`document.querySelector('#command-toolbar .agent-send-as').hidden`), false);
+        for (const [width, mobile, color] of [[1280,false,'dark'],[1280,false,'light'],[390,true,'dark'],[390,true,'light']]) {
+            await Emulation.setDeviceMetricsOverride({width,height:844,deviceScaleFactor:1,mobile}); await theme(color);
+            assert.equal(await ev(`(()=>{const el=document.querySelector(${JSON.stringify(mobile ? '.agent-send-as-mobile' : '#command-toolbar .agent-send-as')});const r=el.getBoundingClientRect();return r.width>0 && r.height>0 && r.right<=innerWidth+1;})()`), true, 'composer attribution is visible and fits screen');
+            assert.equal(await ev(`getComputedStyle(document.querySelector('#live-history-messages .chat-person-label')).display !== 'none'`), true, 'chat attribution is visible');
+            await shot(`agent-two-writers-${width}-${color}`);
+        }
+        await ev(`window.setLiveViewMode('terminal'); true`);
+        await waitFor(`document.querySelector('#xterm-container .xterm-screen')?.clientHeight > 0`, 'production terminal view');
+        const sent = await api('POST', `/api/sessions/live/${encodeURIComponent(agent.name)}/send`, { command: 'Check the export retry', agent_type: 'claude', session_id: agent.sid });
+        assert.equal(sent.status, 200, JSON.stringify(sent.body));
+        await waitFor(`!!document.querySelector('#xterm-container .terminal-person-rule:not([hidden])')`, 'real HTTP send broadcasts a terminal mark');
+        await waitFor(`(()=>{const el=document.querySelector('#xterm-container .terminal-person-label');if(!el)return false;return [el,el.querySelector('time')].every(e=>{const r=e.getBoundingClientRect();return r.width>0 && r.left>=0 && r.right<=innerWidth-2;});})()`, 'terminal label is actually inside the phone viewport').catch(async e=>{throw new Error(e.message+' '+JSON.stringify(await ev(`(()=>{const label=document.querySelector('#xterm-container .terminal-person-label');const rule=label?.parentElement;const rect=el=>el?({left:el.getBoundingClientRect().left,right:el.getBoundingClientRect().right,width:el.clientWidth,maxWidth:el.style.maxWidth}):null;return {label:rect(label),rule:rect(rule),container:rect(document.getElementById('xterm-container'))};})()`)));});
+        await shot('agent-terminal-two-writers-390-light');
+        await ev(`(async()=>{const x=await import(${root}+'xterm_renderer.js');const term=x.getTerminal();const count=term.markers.length;const socket=window.__agentPeopleSocket;socket.dispatchEvent(new MessageEvent('message',{data:JSON.stringify({type:'human_input',id:'qa-void',person:'local',kind:'typed',at:new Date().toISOString()})}));socket.dispatchEvent(new MessageEvent('message',{data:JSON.stringify({type:'human_input_void',id:'qa-void'})}));await new Promise(resolve=>term.write('',resolve));if(term.markers.length!==count)throw new Error('voided input created a pending marker');})()`);
+        await Emulation.setDeviceMetricsOverride({width:1280,height:844,deviceScaleFactor:1,mobile:false}); await theme('dark');
+        await shot('agent-terminal-two-writers-1280-dark');
+        for (const [width,mobile,color] of [[1280,false,'light'],[390,true,'dark']]) {
+            await Emulation.setDeviceMetricsOverride({width,height:844,deviceScaleFactor:1,mobile}); await theme(color);
+            await shot(`agent-terminal-two-writers-${width}-${color}`);
+        }
+        await ev(`(async()=>{const x=await import(${root}+'xterm_renderer.js'); const term=x.getTerminal(); let text='';for(let i=0;i<term.buffer.active.length;i++)text+=term.buffer.active.getLine(i)?.translateToString(true)||''; return text;})()`).then(text => {
+            assert.ok(!text.includes('Maya Chen') && !text.includes('Alex Kim'), 'names remain outside the real terminal text');
+        });
+    } finally {
+        await ev(`if(window.__agentPeopleWS){window.WebSocket=window.__agentPeopleWS;delete window.__agentPeopleWS;delete window.__agentPeopleSocket;} if(window.__agentPeopleFetch){window.fetch=window.__agentPeopleFetch;delete window.__agentPeopleFetch;} true`);
+        sqliteExec(boardFile, `DELETE FROM record_actors WHERE kind='terminal_input' AND ref='${q(agent.sid)}';`);
+        await fixture.stop();
+    }
+};

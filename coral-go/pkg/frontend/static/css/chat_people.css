@@ -1,0 +1,35 @@
+/* The shared byline above human chat messages and beside Send (#25365). */
+.chat-person-label { display: flex; align-items: center; max-width: 100%; margin-bottom: var(--space-md); text-transform: none; letter-spacing: normal; }
+.chat-person-label .by { max-width: 100%; }
+.agent-send-as { display: inline-flex; align-items: center; gap: var(--space-xs); min-width: 0; color: var(--text-muted); font-size: var(--fs-sm); }
+.agent-send-as[hidden] { display: none; }
+.agent-send-as .by { max-width: 240px; }
+@media (max-width: 600px) { .agent-send-as .by { max-width: 140px; } }
+/* xterm owns the rows; this decoration adds no bytes and never shifts its grid. */
+.terminal-person-rule { border-top: 1px solid var(--accent); pointer-events: none; }
+.terminal-person-rule .terminal-person-label { position: absolute; right: 0; top: 0; display: inline-flex; align-items: center; gap: var(--space-xs); max-width: 100%; background: var(--bg-primary); color: var(--text-muted); font-family: var(--font-sans); font-size: var(--fs-sm); line-height: var(--lh-label); pointer-events: auto; }
+.terminal-person-label .by { max-width: 260px; }
+.terminal-person-label .pav { width: 16px; height: 16px; font-size: var(--fs-avatar); }
+
+.terminal-person-rule.terminal-person-1 { border-top-color: var(--person-1); }
+.terminal-person-rule.terminal-person-2 { border-top-color: var(--person-2); }
+.terminal-person-rule.terminal-person-3 { border-top-color: var(--person-3); }
+.terminal-person-rule.terminal-person-4 { border-top-color: var(--person-4); }
+.terminal-person-rule.terminal-person-5 { border-top-color: var(--person-5); }
+.terminal-person-rule.terminal-person-6 { border-top-color: var(--person-6); }
+
+.terminal-person-rule[hidden] { display: none; }
+
+.chat-prose.chat-messages .chat-bubble.human .role-label.chat-person-label { display: flex; text-transform: none; letter-spacing: normal; font-size: var(--fs-base); }
+.chat-prose.chat-messages .chat-bubble.human:has(> .chat-person-label) { background: transparent; padding: 0; }
+.chat-prose.chat-messages .chat-bubble.human:has(> .chat-person-label) > .message-text { background: var(--chat-human-bg, color-mix(in srgb, var(--accent) 15%, var(--bg-tertiary))); padding: 10px 16px; border-radius: inherit; }
+.agent-send-as-mobile { display: none; }
+@media (max-width: 768px) {
+    .agent-send-as-mobile { display: flex; flex: 0 0 100%; box-sizing: border-box; margin: 0 0 var(--space-xs); }
+}
+.agent-send-as-mobile[hidden] { display: none; }
+
+.terminal-person-label > span:not(.by), .terminal-person-label > time { flex: none; white-space: nowrap; }
+.terminal-person-label > .by { flex: 1 1 auto; }
+
+.chat-person-label > .message-time { flex: none; margin-left: auto; color: var(--text-muted); font-size: var(--fs-base); white-space: nowrap; }
