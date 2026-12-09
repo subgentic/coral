@@ -3,6 +3,8 @@ package tunnel
 import (
 	"context"
 	"time"
+
+	"github.com/subgentic/coral/internal/safego"
 )
 
 // A laptop that sleeps does not close its sockets: the hub connection looks open for as long as the keepalive takes to notice (20 s plus the 40 s write timeout), and
@@ -31,6 +33,7 @@ func watchWake(ctx context.Context, o ClientOptions) <-chan struct{} {
 		tick = wakeTick
 	}
 	go func() {
+		defer safego.Recover("tunnel/wake")
 		tk := time.NewTicker(tick)
 		defer tk.Stop()
 		last := now()
