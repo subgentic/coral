@@ -64,7 +64,7 @@ const q = { id: 7, at: ago(0), action: 'answer', item_kind: 'question', item_id:
     const links = [...box.querySelectorAll('.al-row .ir-refs .ir-link')];
     assert.deepEqual(links.map(text), ['Checkout redesign', 'task #413']); assert.deepEqual(links.map(a => a.getAttribute('title')), ['Checkout redesign', null]); assert.deepEqual(links.map(a => a.getAttribute('aria-label')), ['Goal: Checkout redesign', 'task #413 One-page layout']); assert.deepEqual([links[1].hasAttribute('data-ref-preview'), links[1].dataset.team, links[1].dataset.id], [true, 'team', '413']); // the goal by its title with no #N (task #23888), the task by its number with its whole name (task #22609); the task's hover is the preview card, with no native title (task #23893)
     links.forEach(click); assert.deepEqual([goals.at(-1), tasks.at(-1)], [41, 413]);
-    assert.equal(text(box.querySelector('.al-row .ir-status')), 'Replied');
+    assert.equal(text(box.querySelector('.al-row .ir-status')), 'Answered');
     assert.equal(modelOf(box.querySelector('.al-row')).actions[0].label, 'View thread');
 }
 
