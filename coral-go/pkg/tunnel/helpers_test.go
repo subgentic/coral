@@ -86,6 +86,8 @@ type flakyProxy struct {
 	mu    sync.Mutex
 	conns []net.Conn
 	black bool
+	gen   int  // connections made so far; Strand() silences every one made before the call (#25301)
+	dead  int  // connections numbered below this swallow their bytes: open, silent, never closed
 	done  bool // the test is over: a black-holed pipe stops waiting (#4167)
 }
 
@@ -115,29 +117,42 @@ func newFlakyProxy(t *testing.T, target string) *flakyProxy {
 			p.mu.Lock()
 			p.conns = append(p.conns, c, u)
 			p.mu.Unlock()
-			go p.pipe(c, u)
-			go p.pipe(u, c)
+			p.mu.Lock()
+			p.gen++
+			g := p.gen
+			p.mu.Unlock()
+			go p.pipe(c, u, g)
+			go p.pipe(u, c, g)
 		}
 	}()
 	return p
 }
 
-func (p *flakyProxy) pipe(dst, src net.Conn) {
+func (p *flakyProxy) pipe(dst, src net.Conn, gen int) {
 	buf := make([]byte, 32<<10)
 	for {
 		n, err := src.Read(buf)
 		if n > 0 {
 			for {
 				p.mu.Lock()
-				b, done := p.black, p.done
+				b, done, swallow := p.black, p.done, gen <= p.dead
 				p.mu.Unlock()
 				if done {
 					return
+				}
+				if swallow {
+					break // the connection a sleeping laptop left behind: no close, no answer, nothing passes
 				}
 				if !b {
 					break
 				}
 				time.Sleep(10 * time.Millisecond)
+			}
+			p.mu.Lock()
+			swallow := gen <= p.dead
+			p.mu.Unlock()
+			if swallow {
+				continue
 			}
 			if _, werr := dst.Write(buf[:n]); werr != nil {
 				return
@@ -159,6 +174,9 @@ func (p *flakyProxy) Drop() {
 	}
 	p.conns = nil
 }
+
+// Strand silences every connection made so far, leaving them open, and lets new ones through: the network a laptop wakes up to.
+func (p *flakyProxy) Strand()           { p.mu.Lock(); p.dead = p.gen; p.mu.Unlock() }
 func (p *flakyProxy) Blackhole(on bool) { p.mu.Lock(); p.black = on; p.mu.Unlock() }
 
 func goroutines() int { return runtime.NumGoroutine() }
