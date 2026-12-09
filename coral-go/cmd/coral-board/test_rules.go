@@ -150,13 +150,7 @@ func submitTestProblems(dir, head, note string, taskText func() string, artifact
 		return nil
 	}
 	top = strings.TrimSpace(top)
-	base := ""
-	for _, ref := range []string{"origin/main", "main"} {
-		if out, ok := git("merge-base", ref, head); ok {
-			base = strings.TrimSpace(out)
-			break
-		}
-	}
+	base := nearestBase(git, head)
 	if base == "" {
 		return nil // no base to compare with: nothing to read
 	}
@@ -204,13 +198,54 @@ func submitTestProblems(dir, head, note string, taskText func() string, artifact
 	return problems
 }
 
+// baseRefs are the branches a commit can be based on: main, and the release and trial branches a candidate is cut from.
+const baseRefs = "refs/remotes/origin/release refs/remotes/origin/devops"
+
+// nearestBase is the merge-base of head with the branch it is closest to (task #25343): a commit on a release or trial branch is compared with that branch's fork point, not with
+// main's, which is older and put every commit between them into the diff (hundreds of suites for a two-file change). "" when none of the branches shares history with head.
+func nearestBase(git func(args ...string) (string, bool), head string) string {
+	refs := []string{"origin/main", "main"}
+	if out, ok := git(append([]string{"for-each-ref", "--format=%(refname:short)"}, strings.Fields(baseRefs)...)...); ok {
+		refs = append(refs, strings.Fields(out)...)
+	}
+	best, bestN := "", -1
+	for _, ref := range refs {
+		out, ok := git("merge-base", ref, head)
+		if !ok {
+			continue
+		}
+		mb := strings.TrimSpace(out)
+		cnt, ok := git("rev-list", "--count", mb+".."+head)
+		if !ok {
+			continue
+		}
+		n, err := strconv.Atoi(strings.TrimSpace(cnt))
+		if err != nil {
+			continue
+		}
+		if bestN < 0 || n < bestN {
+			best, bestN = mb, n
+		}
+	}
+	return best
+}
+
+// skipLine is the one line a skipped rule adds to the note: the reason and how many problems it overrode, never the list (a list of suites went past the 64 KiB message limit on task #25329).
+func skipLine(skip string, problems []string) string {
+	reason := strings.TrimSpace(skip)
+	if len(reason) > 300 {
+		reason = reason[:300] + "..."
+	}
+	return fmt.Sprintf("Test rules skipped (%s): %d unmet.", reason, len(problems))
+}
+
 // refuseTestProblems prints the problems and exits 1; with a skip reason it lets the call go on and returns the line to add to the note.
 func refuseTestProblems(what string, problems []string, skip string) string {
 	if len(problems) == 0 {
 		return ""
 	}
 	if strings.TrimSpace(skip) != "" {
-		return "Test rules skipped (" + strings.TrimSpace(skip) + "): " + strings.Join(problems, "; ")
+		return skipLine(skip, problems)
 	}
 	fmt.Fprintf(os.Stderr, "%s refused by the test rules:\n", what)
 	for _, p := range problems {
