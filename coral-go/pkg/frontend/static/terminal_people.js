@@ -2,6 +2,7 @@
 import { importOnce } from './import_once.js';
 import { escapeHtml } from './utils.js';
 import { loadStyles } from './lazy_styles.js';
+import { screenElement } from './xterm_internals.js';
 
 export async function decorateInput(terminal, marker, input, server, session) {
     const [{ bylineHtml, personOf, loadPeople }, { hasMultipleWriters, loadWriters }] = await Promise.all([importOnce('./people.js'), importOnce('./agent_writers.js')]);
@@ -18,7 +19,7 @@ export async function decorateInput(terminal, marker, input, server, session) {
     const layout = () => {
         if (!element || element.hidden || marker.isDisposed) return;
         const label = element.firstElementChild;
-        const screen = terminal.element.querySelector('.xterm-screen');
+        const screen = screenElement(terminal);
         if (!label || !screen) return;
         if (!screen.clientWidth || !screen.clientHeight) { label.hidden = true; return; }
         const cellWidth = screen.clientWidth / terminal.cols;
