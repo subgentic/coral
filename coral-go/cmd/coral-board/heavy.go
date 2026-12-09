@@ -59,6 +59,9 @@ const goTestTimeout = "60m"
 // goTestStart matches a `go test` that starts a command: at the start of the line or after && ; | ( a line break or an opening quote, with any VAR=value words before it.
 var goTestStart = regexp.MustCompile(`(^|[;&|(\n"'] *)((?:[A-Za-z_][A-Za-z0-9_]*=[^\s"']+ +)*)go test\b`)
 
+// ownTimeout is a go test's own timeout flag, in either spelling (a regexp, not a flag this command reads: the flag census counts quoted option words).
+var ownTimeout = regexp.MustCompile(`\s--?timeout\b`)
+
 // withGoTestTimeout adds `-timeout 60m` to each go test of command that has no -timeout of its own (an explicit one, in either spelling, is kept as given). added says whether it changed anything.
 func withGoTestTimeout(command string) (out string, added bool) {
 	locs := goTestStart.FindAllStringIndex(command, -1)
@@ -70,7 +73,7 @@ func withGoTestTimeout(command string) (out string, added bool) {
 		if i := strings.IndexAny(rest, ";&|\n"); i >= 0 {
 			rest = rest[:i]
 		}
-		if strings.Contains(rest, "-timeout") {
+		if ownTimeout.MatchString(rest) {
 			continue
 		}
 		b.WriteString(command[last:end])
