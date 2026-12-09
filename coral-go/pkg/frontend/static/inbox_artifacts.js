@@ -95,7 +95,9 @@ export function artifactsToolbar(redraw) {
         return node;
     };
     if (redraw) onCount = () => { paint(); redraw(); }; // the list tells the folder when it has read (its count, its teams, its names)
-    return { node: paint(), signature: JSON.stringify(list.filters()) };
+    // The signature does not name the filters: the list reads and draws its own rows when they change (setFilters). With them in it, the first Inbox redraw after a search (a count, a save) saw a
+    // new signature and built the folder page again, which dropped its loaded second page, its scroll place and the focused Open button (task #25430).
+    return { node: paint(), signature: 'artifacts-bar' };
 }
 
 /** The folder's page for the group table: the list and the detail pane; its title and count are the first thing of the toolbar's row (folderHead), like every folder's (#15834). */
