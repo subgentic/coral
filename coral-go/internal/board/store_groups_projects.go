@@ -272,6 +272,7 @@ func (s *Store) deleteProject(ctx context.Context, project string, onlyIfUnused 
 		{"DELETE FROM artifact_decided_questions WHERE board_id = ?", 1},
 		{"DELETE FROM artifact_kinds WHERE board_id = ?", 1},       // nor the kinds of its files (#12144)
 		{"DELETE FROM team_workers WHERE board_id = ?", 1},         // the workers it approved (#21467)
+		{"DELETE FROM task_steps WHERE board_id = ?", 1},           // its tasks' steps (#25366)
 		{"DELETE FROM record_actors WHERE board_id = ?", 1},        // who made its task edits, verdicts and decisions (#25364); a session's inputs (board "") are not a board's
 		{"DELETE FROM task_target_release WHERE board_id = ?", 1},  // a task's planned release (#25154)
 		{"DELETE FROM task_shipped WHERE board_id = ?", 1},         // and the release git found it in

@@ -53,6 +53,9 @@ func (s *Store) ensureSchema(ctx context.Context) error {
 	if err := s.ensureRecordActorsSchema(ctx); err != nil { // who made each task edit, verdict and file decision (#25364)
 		return err
 	}
+	if err := s.ensureTaskStepsSchema(ctx); err != nil { // each task's steps: created, assigned, claimed, reviewed, finished (#25366)
+		return err
+	}
 	if err := s.ensureMemberGrantSchema(ctx); err != nil {
 		return err
 	}

@@ -269,6 +269,9 @@ func (s *Store) SendBack(ctx context.Context, project string, id int64, actor, n
 		completed_at=NULL, edited_at=? WHERE id=? AND board_id=? AND status='completed'`, append(append([]any{ptr.NullIfEmpty(w.OriginalAuthor)}, keepWorkArgs(submittedAtOf(w.CompletionReview))...), nowUTC(), id, project)...); err != nil {
 		return nil, err
 	}
+	if err := noteStep(ctx, tx, project, id, StepReopened, actor, "", note); err != nil { // (#25366)
+		return nil, err
+	}
 	last := &w.ReviewRounds[n-1]
 	last.Result, last.SentBackBy, last.SentBackNote = "rejected", actor, note
 	last.SentBackDigests = patchDigests(w.CompletionReview)

@@ -55,6 +55,7 @@ GET /api/board/{project}/tasks/{id}/artifact-content redact
 GET /api/board/{project}/tasks/{id}/changes.diff redact
 GET /api/board/{project}/tasks/{id}/cost redact
 GET /api/board/{project}/tasks/{id}/history redact
+GET /api/board/{project}/tasks/{id}/steps redact
 GET /api/board/{project}/waits redact
 GET /api/board/{project}/waits/poll redact
 GET /api/board/{project}/working-mode redact

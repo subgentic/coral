@@ -20,7 +20,7 @@ import { initGrowingTextarea } from './growing_textarea.js';
 import { announceNotice } from './notifications.js';
 import { outcomeUnknownLine } from './outcome_unknown.js';
 import { setAllRows, applyAskUpdates, onRowActions, boardView, saveBoardView, applyView, forgetOpenRows, refreshReplies, retagMentions, watchFold, dayLineBefore } from './board_table.js';
-const { rowParts, replyCounts, senderHtml, showsPerson, watchPeople } = await importOnce('./board_row_head.js'); // the row head (task #22445): not at start // the Board as a table (#7922): the team page's module at dock width
+const { rowParts, replyCounts, senderHtml, showsPerson, watchPeople, askLineHtml } = await importOnce('./board_row_head.js'); // the row head (task #22445): not at start // the Board as a table (#7922): the team page's module at dock width
 watchPeople(() => { const el = document.getElementById('board-panel-msgs'); if (el?.dataset.rendered) _renderBoardPanelMessages(el, false); }); // who sent what (task #25340)
 import { messageTimeHtml } from './message_time.js';
 import { keyRoute, build } from './routes.js';
@@ -424,6 +424,7 @@ function _renderBoardPanelMessages(msgsEl, scrollToBottom) {
             </div>
             ${parts.tagsOpen}
             <div class="mb-message-body" id="${escapeAttr(parts.bodyId)}">${renderBoardMessageBody(m, _activeBoardChat || '')}</div>
+            ${askLineHtml(m, splitKey(_activeBoardChat || '').server)}
             ${messageAttachmentsHtml(m)}
             ${replyWithHtml(m)}
             ${parts.actions}

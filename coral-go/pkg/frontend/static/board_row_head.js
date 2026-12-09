@@ -8,7 +8,7 @@ import { importOnce } from './import_once.js';
 import { pollEvery } from './overload.js';
 const { rowTime } = await importOnce('./inbox_row.js'); // the shared rows' time: 14m ago, 2d ago (mock v4)
 const { authorLabel } = await importOnce('./board_author.js'); // not a start module since task #22445 moved the row head out of board_table.js
-const { personOf, markHtml, bylineHtml, loadPeople } = await importOnce('./people.js'); // who sent what (task #25340): the person behind a post on a shared Coral
+const { personOf, markHtml, bylineHtml, loadPeople, people } = await importOnce('./people.js'); // who sent what (task #25340): the person behind a post on a shared Coral
 const AGO = /(<time\b[^>]*)>[^<]*<\/time>/;
 pollEvery(() => { for (const t of document.querySelectorAll('time.mb-row-ago[datetime]')) t.textContent = rowTime(t.getAttribute('datetime')); }, 60000)?.unref?.(); // (unref: a node test does not wait on it) the words stay true while the board is open (its rows are drawn once)
 
@@ -59,6 +59,17 @@ export function bylineLine(p) { return p ? `<div class="mb-row-byline">${bylineH
 export function senderHtml(m, fallback, server) {
     const p = personOf(m && m.person, server);
     return p ? bylineHtml(p, { withMark: true }) : fallback; // the mark first, as each post in the mock
+}
+
+/** A question's answered line on a shared Coral (task #25366, mock part 1): "Asked by Jonas Weber · answered by Sofia Rossi: "The copy from Monday."", grey under the text. The server names the
+ *  answering post (m.ask.answer: who, an opaque person key, its first line); this only puts names on the keys. Nothing for an open question, one closed by hand, or a Coral nobody shares. */
+export function askLineHtml(m, server) {
+    const a = m && m.ask && m.ask.answered && m.ask.answer;
+    if (!a || !people(server).shared) return '';
+    const asker = personOf(m.person, server)?.name || String(m.job_title || m.subscriber_id || '');
+    const answerer = personOf(a.person, server)?.name || String(a.from || '');
+    const said = a.text ? `: "${a.text}"` : '';
+    return `<div class="mb-ask-line"><span class="mute">${escapeHtml(`Asked by ${asker} \u00b7 answered by ${answerer}${said}`)}</span></div>`;
 }
 
 /** Whether the Hub's chip ("Operator via Coral Hub") still says something: not when the byline already says who and where from. */

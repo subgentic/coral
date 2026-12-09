@@ -119,7 +119,10 @@ func recordTaskText(ctx context.Context, tx *sqlx.Tx, id int64, editor string, b
 	if err := tx.GetContext(ctx, &version, `SELECT MAX(version) FROM task_versions WHERE task_id=?`, id); err != nil {
 		return err
 	}
-	return noteActor(ctx, tx, boardID, ActorTaskEdit, strconv.FormatInt(id, 10), strconv.Itoa(version), editor) // who made this version (#25364)
+	if err := noteActor(ctx, tx, boardID, ActorTaskEdit, strconv.FormatInt(id, 10), strconv.Itoa(version), editor); err != nil { // who made this version (#25364)
+		return err
+	}
+	return noteEditStep(ctx, tx, boardID, id, version, editor) // its place among the task's steps; who made it stays the version's record above (#25366)
 }
 func (s *Store) TaskHistory(ctx context.Context, project string, id int64) ([]TaskVersion, error) {
 	var rows []TaskVersion

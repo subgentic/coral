@@ -74,3 +74,20 @@
     .people-th { display: none; }
     .people-who { grid-area: who; } .people-from { grid-area: from; } .people-set { grid-area: set; } .people-last { grid-area: last; } .people-acts { grid-area: acts; }
 }
+
+/* A task's history with a person per step (task #25366, mock part 3): byline, what they did (a note grey), the time. An agent's step has a plain dot mark and its name in the sentence. */
+.task-steps { margin: 18px 0 8px; }
+.task-steps .hl { border: 1px solid var(--border-light); border-radius: var(--radius-lg); overflow: hidden; }
+.task-steps .hrow { display: grid; grid-template-columns: 290px minmax(0, 1fr) 60px; gap: 12px; align-items: center; padding: 7px 12px; background: var(--bg-secondary); border-bottom: 1px solid var(--border-light); font-size: var(--fs-md); }
+.task-steps .hrow:last-child { border-bottom: 0; }
+.task-steps .hw { min-width: 0; overflow-wrap: anywhere; }
+.task-steps .mute { color: var(--text-muted); }
+.task-steps .age { color: var(--text-muted); text-align: right; white-space: nowrap; }
+.task-steps .by.agent .av { width: 22px; height: 22px; border-radius: 50%; background: var(--bg-tertiary); border: 1px solid var(--border-light); font-size: var(--fs-avatar); font-weight: var(--fw-title); display: grid; place-items: center; flex: none; }
+/* At a phone's width the sentence goes under the byline and the time (mock part 3 at 390). */
+@media (max-width: 600px) {
+    .task-steps .hrow { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; }
+    .task-steps .hw { grid-column: 1 / -1; order: 3; }
+}
+/* A question's answered line (mock part 1): who asked and who answered, grey, under the text. */
+.mb-ask-line { margin-top: 6px; font-size: var(--fs-md); color: var(--text-muted); overflow-wrap: anywhere; }

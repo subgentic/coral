@@ -26,6 +26,20 @@ func (h *BoardHandler) TaskHistory(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, rows)
 }
+// TaskSteps is a task's history, oldest first (#25366): each step with its actor's name and, for a person, their opaque key (never a name: the dashboard looks the key up in /api/people).
+func (h *BoardHandler) TaskSteps(w http.ResponseWriter, r *http.Request) {
+	id, err := parseID(chi.URLParam(r, "taskID"))
+	if err != nil {
+		errBadRequest(w, "invalid task ID")
+		return
+	}
+	rows, err := h.bs.TaskSteps(r.Context(), urlParam(r, "project"), id)
+	if err != nil {
+		errNotFound(w, "task not found")
+		return
+	}
+	writeJSON(w, http.StatusOK, rows)
+}
 func (h *BoardHandler) requireTaskTextEditor(w http.ResponseWriter, r *http.Request, project string, t *board.Task, actor string) bool {
 	if actor == "" {
 		errBadRequest(w, "subscriber_id required")
