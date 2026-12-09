@@ -27,3 +27,16 @@ func TestOrchestratorPromptSaysToCloseTheGoalWhenApprovedAndAllTasksDone(t *test
 		t.Error("the Orchestrator's prompt must not tell it to run coral open or send a sign-in link")
 	}
 }
+
+// Task #25438: the team leader's finish line shows the full goal close form; the old one left out --no-result, and closes failed.
+func TestLeaderFinishLineShowsTheFullGoalCloseForm(t *testing.T) {
+	for _, want := range []string{
+		`coral-board goal close <id> --reason "Done: <what was delivered>" --result <file or coral://artifacts link>`,
+		`or --no-result "why" when the goal has no file`,
+		"a git ref like main@sha is not a result",
+	} {
+		if !strings.Contains(leaderFinishLine, want) {
+			t.Errorf("the leader's finish line should say %q", want)
+		}
+	}
+}

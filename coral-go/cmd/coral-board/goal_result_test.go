@@ -31,6 +31,15 @@ func TestGoalCloseRefusesWithNeitherResultNorNoResult(t *testing.T) {
 	assert.Empty(t, gs.requests())
 }
 
+// Task #25438: the first usage line (goal close with no id) shows the full form too, --result or --no-result, as the later ones do.
+func TestGoalCloseUsageWithNoIDShowsResultOrNoResult(t *testing.T) {
+	gs := newGoalServer(t)
+	res := goalRun(t, gs, "goal", "close")
+	assert.Equal(t, 1, res.code)
+	assert.Contains(t, res.stderr, `Usage: coral-board goal close <id> --reason "why" (--result <file|coral://artifacts link> | --no-result "why")`)
+	assert.Empty(t, gs.requests())
+}
+
 func TestGoalCloseWithAResultFileUploadsItAsTheGoalsFinishedResultThenCloses(t *testing.T) {
 	var mu sync.Mutex
 	var seen []string

@@ -105,7 +105,7 @@ func goalsLine(goals []GoalLine) string {
 	legend := ""
 	for _, g := range gs {
 		if g.Remind != RemindNone {
-			legend = " To close: coral-board goal close N --reason \"...\". For their inbox: coral-board post --ask \"@Operator goal N: what to check or decide\" (naming the goal ends this reminder)."
+			legend = " To close: coral-board goal close N --reason \"...\" --result <file|coral://artifacts link>, or --no-result \"why\" with no file (a git ref is not a result). For their inbox: coral-board post --ask \"@Operator goal N: what to check or decide\" (naming the goal ends this reminder)."
 			break
 		}
 	}
