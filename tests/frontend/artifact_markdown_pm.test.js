@@ -88,7 +88,7 @@ const render = (raw, refs) => {
     {
         const src = '\ufeff# Title\r\n\r\nIntro with a [link](https://example.com/a) and `code`.\r\n\r\n- one\r\n- two\r\n  - nested\r\n- three\r\n\r\n> quoted words\r\n\r\n| A | B |\r\n|---|---|\r\n| 1 | 2 |\r\n\r\n~~~python\r\nprint(1)\r\n~~~\r\n\r\n1) first\r\n2) second\r\n\r\nEnd.\r\n';
         const o = open(src); assert.equal(save(o), src);
-        const k = kids(o.built.doc), types = k.map(x => x.n.type.name); assert.deepEqual(types, ['heading', 'paragraph', 'bullet_list', 'blockquote', 'raw_block', 'code_block', 'ordered_list', 'paragraph']);
+        const k = kids(o.built.doc), types = k.map(x => x.n.type.name); assert.deepEqual(types, ['heading', 'paragraph', 'bullet_list', 'blockquote', 'table', 'code_block', 'ordered_list', 'paragraph']);
         // code block: keeps its ~~~ fence and language
         const code = k[5]; const savedCode = save(o, o.state.tr.insertText('2', code.offset + 1 + code.n.content.size)); assert.equal(savedCode, src.replace('print(1)', 'print(1)2'), 'code block edit keeps the ~~~python fence and CRLF');
         // list: a new nested-free item keeps the bullet and CRLF; the nested item stays
@@ -103,6 +103,46 @@ const render = (raw, refs) => {
         // special characters typed as words are escaped, not read as structure
         const savedStar = save(o, o.state.tr.insertText(' 2 * 3 and _x_ and <b>', p.offset + 1 + p.n.content.size)); assert.ok(savedStar.includes('\\_x\\_') || savedStar.includes('\\_x_') || savedStar.includes('_x\\_'), 'underscores typed as words are escaped'); assert.ok(savedStar.includes('\\<b>'), 'an angle bracket typed as a word is escaped');
         console.log('PASS CRLF + BOM fixture: code fence, list bullets and delimiters, link, code span, quote and typed punctuation keep their form and line endings');
+    }
+
+    // Tables are edited in place (task #25335): an unchanged table is its bytes; an edited cell, a new row, a new column and a removed one are written as a pipe table; a typed | is escaped; Tab moves between cells
+    {
+        const src = '# Chapters\n\nIntro.\n\n|Chapter|Start|  Notes  |\n|:--|:-:|--:|\n|One|0:00|**bold** and `a\\|b`|\n|Two|1:30||\n\nAfter.\n';
+        const o = open(src), k = kids(o.built.doc), t = k.find(x => x.n.type.name === 'table'), T = L.tableCommands(PM, schema);
+        assert.ok(t, 'the table is an editable table, not a read-only block'); assert.equal(save(o), src, 'an unchanged table is saved byte for byte');
+        assert.equal(t.n.childCount, 3); assert.equal(t.n.child(0).child(0).attrs.header, true); assert.deepEqual([0, 1, 2].map(c => t.n.child(0).child(c).attrs.align), ['left', 'center', 'right']);
+        const tableOut = saved => saved.slice(saved.indexOf('| Chapter'), saved.indexOf('\n\nAfter.'));
+        const outside = saved => { assert.ok(saved.startsWith('# Chapters\n\nIntro.\n\n'), 'bytes before the table unchanged'); assert.ok(saved.endsWith('\n\nAfter.\n'), 'bytes after the table unchanged'); };
+        // a cell's position: table, row r, cell c, then 1 into the cell
+        const cellPos = (doc, r, c) => { const tn = doc.nodeAt(t.offset); let p = t.offset + 1; for (let i = 0; i < r; i++) p += tn.child(i).nodeSize; p += 1; for (let i = 0; i < c; i++) p += tn.child(r).child(i).nodeSize; return p + 1; };
+        const at = (state, r, c) => state.apply(state.tr.setSelection(PM.TextSelection.create(state.doc, cellPos(state.doc, r, c))));
+        const run = (state, cmd) => { let next = state; assert.equal(cmd(state, tr => { next = state.apply(tr); }), true); return next; };
+        // an edited cell, with a | typed into it
+        let tr = o.state.tr.insertText(' (a|b)', cellPos(o.state.doc, 2, 0) + 3), saved = save(o, tr); outside(saved);
+        assert.equal(tableOut(saved), '| Chapter | Start | Notes |\n| :--- | :---: | ---: |\n| One | 0:00 | **bold** and `a\\|b` |\n| Two (a\\|b) | 1:30 |  |', 'an edited cell: a pipe table, the alignment kept, a typed | escaped');
+        const back = render(saved, ''); assert.deepEqual([...back.querySelectorAll('tr')].map(r => [...r.children].map(c => c.textContent)), [['Chapter', 'Start', 'Notes'], ['One', '0:00', 'bold and a|b'], ['Two (a|b)', '1:30', '']], 'it reads back as the same cells');
+        assert.equal(back.querySelector('td code').textContent, 'a|b', 'a pipe in a code span stays in its cell');
+        // bold in a cell
+        tr = o.state.tr.addMark(cellPos(o.state.doc, 2, 0), cellPos(o.state.doc, 2, 0) + 3, schema.marks.strong.create()); assert.ok(save(o, tr).includes('| **Two** | 1:30 |  |'), 'bold in a cell');
+        // Tab moves to the next cell and on to the next row; Shift+Tab back; Tab in the last cell adds a row
+        let st = at(o.state, 1, 0); st = run(st, T.nextCell); assert.deepEqual([L.cellAt(st).row, L.cellAt(st).col], [1, 1]);
+        st = run(st, T.nextCell); st = run(st, T.nextCell); assert.deepEqual([L.cellAt(st).row, L.cellAt(st).col], [2, 0], 'Tab at a row end goes to the next row');
+        st = run(st, T.prevCell); assert.deepEqual([L.cellAt(st).row, L.cellAt(st).col], [1, 2], 'Shift+Tab goes back');
+        st = at(o.state, 2, 2); st = run(st, T.nextCell); assert.deepEqual([L.cellAt(st).row, L.cellAt(st).col], [3, 0], 'Tab in the last cell adds a row and goes to it');
+        st = st.apply(st.tr.insertText('Three')); saved = save(o, st); outside(saved);
+        assert.ok(tableOut(saved).endsWith('| Two | 1:30 |  |\n| Three |  |  |'), 'the new row: ' + tableOut(saved));
+        // add a column after Start, remove it again; remove a row; the header row cannot be removed; nor the last column
+        st = run(at(o.state, 0, 1), T.addColumn); st = st.apply(st.tr.insertText('End'));
+        assert.equal(tableOut(save(o, st)).split('\n')[0], '| Chapter | Start | End | Notes |', 'a new column with its header'); assert.equal(tableOut(save(o, st)).split('\n')[1], '| :--- | :---: | --- | ---: |');
+        assert.ok(L.tablesSound(st.doc));
+        st = run(st, T.removeColumn); assert.equal(save(o, st), src, 'the column removed again: the table is as it was, so its bytes are too');
+        st = run(at(o.state, 2, 1), T.removeRow); assert.ok(!save(o, st).includes('Two'), 'a row removed');
+        assert.equal(T.removeRow(at(o.state, 0, 0)), false, 'the header row is not removed');
+        const one = open('| A |\n|---|\n| 1 |\n'), oneT = L.tableCommands(PM, schema); const ost = one.state.apply(one.state.tr.setSelection(PM.TextSelection.create(one.state.doc, 3)));
+        assert.equal(oneT.removeColumn(ost), false, 'the last column is not removed');
+        // a table with a line break in a cell stays read-only
+        assert.equal(open('| A |\n|---|\n| x<br>y |\n').built.orig[0].rawBlock, true, 'a line break in a cell keeps the table read-only');
+        console.log('PASS tables: unchanged = same bytes; an edited cell, bold, a new row and column and a removed one are a pipe table with the alignment kept; a typed | is escaped; Tab and Shift+Tab move between cells');
     }
 
     // Safety of what is read and written

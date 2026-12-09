@@ -1,7 +1,8 @@
 /* Live editing in the rendered Markdown, on ProseMirror (task #25130; the spike, task #25083). Loaded only when the person picks Live: the editor library (vendor/prosemirror) and this file come with that choice.
  * The file's Markdown is read by the page's own renderer, block by block (marked, as the preview does), and each editable block becomes a ProseMirror node. A block the person did not change is written back
  * with its original bytes; the blocks they changed are written back as Markdown (artifact_markdown_pm_md.js), keeping the bullet, numbering, hard-break and fence style the block had.
- * Tables, front matter, raw HTML, images, task lists, reference definitions, dividers, and blocks with hidden characters are drawn as they render and stay read-only (Raw text edits them). */
+ * A table is edited in place (task #25335): its cells take words, bold, italic, code and links; Tab and Shift+Tab move between cells; rows and columns are added and removed from the toolbar; it is written
+ * back as a GitHub pipe table. Front matter, raw HTML, images, task lists, reference definitions, dividers, and blocks with hidden characters are drawn as they render and stay read-only (Raw text edits them). */
 import { importOnce } from './import_once.js';
 import { el } from './dom_el.js';
 // The editor library loads here, not from vendor_loader.js: that module is on the start path, and this file loads only when the person picks Live. The URL is fixed, never from page data.
@@ -37,6 +38,12 @@ export function makeSchema(PM) {
             ordered_list: { content: 'list_item+', group: 'block', attrs: { order: { default: 1 } },
                 parseDOM: [{ tag: 'ol', getAttrs: dom => ({ order: Number(dom.getAttribute('start')) || 1 }) }], toDOM: node => node.attrs.order === 1 ? ['ol', 0] : ['ol', { start: node.attrs.order }, 0] },
             list_item: { content: 'paragraph block*', defining: true, parseDOM: [{ tag: 'li' }], toDOM: () => ['li', 0] },
+            // A GitHub table: one cell type, the first row its header. A cell holds words with marks, never a line break (a pipe table cannot hold one). The wrapper scrolls a wide table sideways.
+            table: { content: 'table_row+', group: 'block', isolating: true, parseDOM: [{ tag: 'table' }], toDOM: () => ['div', { class: 'md amd-table' }, ['table', ['tbody', 0]]] },
+            table_row: { content: 'table_cell+', parseDOM: [{ tag: 'tr' }], toDOM: () => ['tr', 0] },
+            table_cell: { content: 'text*', isolating: true, attrs: { header: { default: false }, align: { default: null } },
+                parseDOM: ['th', 'td'].map(tag => ({ tag, getAttrs: dom => ({ header: tag === 'th', align: /^(left|center|right)$/.test(dom.getAttribute('align') || '') ? dom.getAttribute('align') : null }) })),
+                toDOM: node => [node.attrs.header ? 'th' : 'td', node.attrs.align ? { align: node.attrs.align } : {}, 0] },
             raw_block: { group: 'block', atom: true, selectable: true, draggable: false, attrs: { index: { default: 0 } }, toDOM: node => ['div', { 'data-raw': String(node.attrs.index) }] },
             text: { group: 'inline' },
             hard_break: { inline: true, group: 'inline', selectable: false, parseDOM: [{ tag: 'br' }], toDOM: () => ['br'] },
@@ -51,6 +58,51 @@ export function makeSchema(PM) {
             code: { parseDOM: [{ tag: 'code' }], toDOM: () => ['code', 0] },
         },
     });
+}
+
+/** Where the selection is in a table: the table's position and node, and the row and column of the cell; null outside a table. */
+export function cellAt(state) {
+    const $p = state.selection.$from;
+    for (let d = $p.depth; d > 0; d--) if ($p.node(d).type.name === 'table_cell') return { pos: $p.before(d - 2), table: $p.node(d - 2), row: $p.index(d - 2), col: $p.index(d - 1) };
+    return null;
+}
+/** The table commands (task #25335), as ProseMirror commands: Tab and Shift+Tab between cells (Tab in the last cell adds a row), and a row or column added after, or removed at, the selection.
+ * Each rebuilds the table rectangular, its first row the header, and puts the cursor at the end of the cell it means. */
+export function tableCommands(PM, schema) {
+    const { table, table_row, table_cell } = schema.nodes;
+    const grid = t => { const rows = []; t.forEach(r => { const cells = []; r.forEach(c => cells.push(c)); rows.push(cells); }); return rows; };
+    const cellEnd = (t, tablePos, row, col) => { let pos = tablePos + 1; for (let r = 0; r < row; r++) pos += t.child(r).nodeSize; pos += 1; const tr = t.child(row); for (let c = 0; c < col; c++) pos += tr.child(c).nodeSize; return pos + 1 + tr.child(col).content.size; };
+    const place = (tr, at, row, col) => { const t = tr.doc.nodeAt(at); return tr.setSelection(PM.TextSelection.create(tr.doc, cellEnd(t, at, row, col))).scrollIntoView(); };
+    const rebuild = (state, dispatch, cur, rows, row, col) => {
+        if (dispatch) {
+            const made = table.create(null, rows.map((cells, r) => table_row.create(null, cells.map(c => c.attrs.header === (r === 0) ? c : table_cell.create({ ...c.attrs, header: r === 0 }, c.content)))));
+            dispatch(place(state.tr.replaceWith(cur.pos, cur.pos + cur.table.nodeSize, made), cur.pos, row, col));
+        }
+        return true;
+    };
+    const blank = (header, align) => table_cell.create({ header, align });
+    const addRow = (state, dispatch) => { const cur = cellAt(state); if (!cur) return false; const rows = grid(cur.table), at = cur.row + 1; rows.splice(at, 0, rows[0].map(c => blank(false, c.attrs.align))); return rebuild(state, dispatch, cur, rows, at, Math.min(cur.col, rows[at].length - 1)); };
+    const removeRow = (state, dispatch) => { const cur = cellAt(state); if (!cur || cur.row === 0) return false; const rows = grid(cur.table); rows.splice(cur.row, 1); return rebuild(state, dispatch, cur, rows, cur.row - 1, cur.col); };
+    const addColumn = (state, dispatch) => { const cur = cellAt(state); if (!cur) return false; const rows = grid(cur.table).map((cells, r) => { cells.splice(cur.col + 1, 0, blank(r === 0, null)); return cells; }); return rebuild(state, dispatch, cur, rows, cur.row, cur.col + 1); };
+    const removeColumn = (state, dispatch) => { const cur = cellAt(state); if (!cur || cur.table.child(0).childCount < 2) return false; const rows = grid(cur.table).map(cells => { cells.splice(cur.col, 1); return cells; }); return rebuild(state, dispatch, cur, rows, cur.row, Math.max(0, cur.col - 1)); };
+    const move = step => (state, dispatch) => {
+        const cur = cellAt(state); if (!cur) return false;
+        const width = cur.table.child(0).childCount, index = cur.row * width + cur.col + step;
+        if (index < 0) return true; // Shift+Tab in the first cell stays there
+        if (index >= cur.table.childCount * width) { // Tab in the last cell adds a row and goes to its first cell
+            const rows = grid(cur.table); rows.push(rows[0].map(c => blank(false, c.attrs.align)));
+            return rebuild(state, dispatch, cur, rows, rows.length - 1, 0);
+        }
+        if (dispatch) dispatch(place(state.tr, cur.pos, Math.floor(index / width), index % width));
+        return true;
+    };
+    return { nextCell: move(1), prevCell: move(-1), addRow, removeRow, addColumn, removeColumn, inTable: state => !!cellAt(state) };
+}
+/** True when every table of the document is rectangular with at least one cell: an edit that would break one (a delete across cells) is not taken. */
+export function tablesSound(doc) {
+    let ok = true;
+    doc.descendants(n => { if (!ok || n.type.name !== 'table') return n.type.name !== 'table'; const w = n.child(0).childCount; n.forEach(r => { if (r.childCount !== w) ok = false; }); return false; });
+    return ok;
 }
 
 /** The document the model's blocks make: one node per source block, plus what is needed to write it back. Pure of the view, so a test can run it. */
@@ -148,6 +200,10 @@ export async function mountLive({ model, documentHost, render, getSource, setSou
     add('bullets', 'Bulleted list', '• List', command(toggleList(bullet_list)));
     add('ordered', 'Numbered list', '1. List', command(toggleList(ordered_list)));
     add('quote', 'Quote', '❝', command(toggleQuote));
+    // The table controls (task #25335) take the place of Heading, the lists and Quote while the cursor is in a table, where those do nothing (a cell holds only words): the toolbar keeps its size.
+    const T = tableCommands(PM, schema), tableKeys = ['row-add', 'row-remove', 'col-add', 'col-remove'], blockKeys = ['heading', 'bullets', 'ordered', 'quote'];
+    add('row-add', 'Add a row below', '+ Row', command(T.addRow)); add('row-remove', 'Remove this row', '− Row', command(T.removeRow));
+    add('col-add', 'Add a column after', '+ Column', command(T.addColumn)); add('col-remove', 'Remove this column', '− Column', command(T.removeColumn));
     const linkRow = el('div', 'amd-live-linkrow'); linkRow.hidden = true;
     const linkLabel = el('label', null, 'Link address '), linkInput = el('input'); linkInput.type = 'url'; linkInput.placeholder = 'https://'; linkInput.autocomplete = 'off'; linkLabel.append(linkInput);
     const linkApply = el('button', 'btn btn-small btn-primary', 'Apply'), linkRemove = el('button', 'btn btn-small', 'Remove link'), linkCancel = el('button', 'btn btn-small', 'Cancel');
@@ -170,6 +226,7 @@ export async function mountLive({ model, documentHost, render, getSource, setSou
     linkCancel.addEventListener('click', () => { hideLink(); view.focus(); });
     linkInput.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); linkApply.click(); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); linkCancel.click(); } });
     add('hist-undo', 'Undo (Ctrl+Z)', '↶', command(PM.undo)); add('hist-redo', 'Redo (Ctrl+Shift+Z)', '↷', command(PM.redo));
+
     toolbarHost.replaceChildren(tool, linkRow);
     const refresh = state => {
         buttons.bold.setAttribute('aria-pressed', String(markOn(state, strong))); buttons.italic.setAttribute('aria-pressed', String(markOn(state, em)));
@@ -177,6 +234,10 @@ export async function mountLive({ model, documentHost, render, getSource, setSou
         buttons.bullets.setAttribute('aria-pressed', String(!!ancestor(state, n => n.type === bullet_list))); buttons.ordered.setAttribute('aria-pressed', String(!!ancestor(state, n => n.type === ordered_list)));
         buttons.quote.setAttribute('aria-pressed', String(!!ancestor(state, n => n.type === blockquote)));
         buttons['hist-undo'].disabled = !PM.undo(state); buttons['hist-redo'].disabled = !PM.redo(state);
+        const inTable = T.inTable(state);
+        for (const k of tableKeys) buttons[k].hidden = !inTable;
+        for (const k of blockKeys) buttons[k].hidden = inTable;
+        if (inTable) { buttons['row-remove'].disabled = !T.removeRow(state); buttons['col-remove'].disabled = !T.removeColumn(state); }
     };
 
     // ---------- write back ----------
@@ -210,14 +271,16 @@ export async function mountLive({ model, documentHost, render, getSource, setSou
     const keys = {
         'Mod-b': PM.toggleMark(strong), 'Mod-i': PM.toggleMark(em), 'Mod-z': PM.undo, 'Mod-y': PM.redo, 'Shift-Mod-z': PM.redo,
         'Mod-k': () => { openLink(); return true; },
-        Enter: PM.splitListItem(list_item), Tab: PM.sinkListItem(list_item), 'Shift-Tab': PM.liftListItem(list_item),
+        // in a table cell Enter does nothing (a pipe table holds no line break), Tab and Shift+Tab move between cells
+        Enter: PM.chainCommands(state => T.inTable(state), PM.splitListItem(list_item)), Tab: PM.chainCommands(T.nextCell, PM.sinkListItem(list_item)), 'Shift-Tab': PM.chainCommands(T.prevCell, PM.liftListItem(list_item)),
         Escape: () => { view.dom.blur(); return true; },
     };
     const plain = text => text.replace(/\r\n?/g, '\n');
     const state = PM.EditorState.create({
         doc: built.doc,
         plugins: [PM.history(), PM.keymap(keys), PM.keymap(PM.baseKeymap), new PM.Plugin({
-            filterTransaction: (tr, st) => !tr.docChanged || rawCount(tr.doc) >= rawCount(st.doc) || (say('Read-only blocks cannot be removed here; use Raw text.', true), false),
+            filterTransaction: (tr, st) => !tr.docChanged || ((rawCount(tr.doc) >= rawCount(st.doc) || (say('Read-only blocks cannot be removed here; use Raw text.', true), false))
+                && (tablesSound(tr.doc) || (say('Use the row and column buttons to change a table\u2019s shape.', true), false))),
         })],
     });
     view = new PM.EditorView(documentHost, {

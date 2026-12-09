@@ -67,7 +67,7 @@ const hexOf = data => String(data.digest || data.hex || data.id || '').replace(/
             const source = `\ufeff---\r\ntitle: Live ${w} ${B}\r\n---\r\n\r\n# Live ${w} ${B}\r\n\r\nFirst paragraph words.\r\n\r\nSecond paragraph with link-target and plain and slanted words.\r\n\r\n- one\r\n- two\r\n\r\n| A | B |\r\n|---|---|\r\n| 1 | 2 |\r\n\r\n\x60\x60\x60bash\r\nls -la\r\n\x60\x60\x60\r\n\r\nLast words.\r\n`;
             const original = await upload(name, source); await open(original, name); await waitFor(`!document.querySelector('.artifact-viewer-edit').hidden`, 'owner edit ready', 10000); await edit(); await goLive();
             assert.equal(await ev(`document.querySelectorAll('.amd-text').length`), 0, 'Live mode has no word-run editors');
-            assert.ok(await ev(`[...document.querySelectorAll('.amd-readonly')].some(e => e.textContent.includes('Table')) && [...document.querySelectorAll('.amd-readonly')].some(e => e.textContent.includes('Front matter'))`), 'a table and front matter are read-only in Live');
+            assert.ok(await ev(`!!document.querySelector('.amd-pm .amd-table td') && ![...document.querySelectorAll('.amd-readonly')].some(e => e.textContent.includes('Table')) && [...document.querySelectorAll('.amd-readonly')].some(e => e.textContent.includes('Front matter'))`), 'a table is editable in Live (task #25335); front matter stays read-only');
             await caretEnd('ls -la'); await client.Input.insertText({ text: ' -h' }); await settle();
             // type, in the preview itself
             await caretEnd('First paragraph'); await client.Input.insertText({ text: ' Extra.' }); await settle();
