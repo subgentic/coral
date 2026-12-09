@@ -53,11 +53,12 @@ var startsCoral = regexp.MustCompile(`coral-tray|coral-board|coral-agent|launch-
 // must carry the opt-out. If one of these starts sending, remove it here and it will be required to set
 // the flag.
 var notAStarter = map[string]string{
-	"tests/ci/gate_flakes.py":               "reads a gate's results JSON and files flake tasks with coral-board task add; the text names coral-board (it matches startsCoral); starts no Coral (#24960)",
-	"tests/ci/test_gate_flakes.py":          "unit tests for gate_flakes.py with a stubbed run(); starts no Coral and calls no coral-board (#24960)",
-	"tests/frontend/affected_suites.mjs":    "lists the suites a diff affects: it runs git and reads suite sources as text; the word coral is in the paths it matches; starts no Coral",
-	"tests/frontend/agent_doc_map.test.mjs": "checks the agent_doc_map.js pointers against agent_docs headings; the text names coral-agent (it matches startsCoral); starts no Coral",
-	"tests/release/availability_check.py":   "reads the smoke's availability list from a Coral that is already running (curl against its address); it starts no Coral",
+	"tests/ci/gate_flakes.py":                   "reads a gate's results JSON and files flake tasks with coral-board task add; the text names coral-board (it matches startsCoral); starts no Coral (#24960)",
+	"tests/ci/test_gate_flakes.py":              "unit tests for gate_flakes.py with a stubbed run(); starts no Coral and calls no coral-board (#24960)",
+	"tests/frontend/affected_suites.mjs":        "lists the suites a diff affects: it runs git and reads suite sources as text; the word coral is in the paths it matches; starts no Coral",
+	"tests/frontend/agent_doc_map.test.mjs":     "checks the agent_doc_map.js pointers against agent_docs headings; the text names coral-agent (it matches startsCoral); starts no Coral",
+	"tests/frontend/source_reads_lint.test.mjs": "lists which source files each census suite reads, and checks source_readers.json; it reads files as text and starts no process; the text names coral-agent and coral-board paths (it matches startsCoral); starts no Coral (#25410)",
+	"tests/release/availability_check.py":       "reads the smoke's availability list from a Coral that is already running (curl against its address); it starts no Coral",
 	// The installed-Coral guard (#5293, #234): it lists the machine's processes with powershell and compares the lists; neither file runs a Coral.
 	"tests/frontend/installed_tray_guard.mjs":      "lists the coral-tray.exe processes under Program Files before and after a run and compares them; it starts no Coral",
 	"tests/frontend/installed_tray_guard.test.mjs": "feeds the guard's functions made-up process lists; it starts nothing",
