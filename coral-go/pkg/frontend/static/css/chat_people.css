@@ -7,9 +7,9 @@
 @media (max-width: 600px) { .agent-send-as .by { max-width: 140px; } }
 /* xterm owns the rows; this decoration adds no bytes and never shifts its grid. */
 .terminal-person-rule { border-top: 1px solid var(--accent); pointer-events: auto; }
-.terminal-person-rule .terminal-person-label { position: absolute; right: 0; top: 0; display: inline-flex; align-items: center; gap: var(--space-xs); max-width: 100%; background: var(--bg-primary); color: var(--text-muted); font-family: var(--font-sans); font-size: var(--fs-sm); line-height: var(--lh-label); pointer-events: auto; }
+.terminal-person-rule .terminal-person-label { position: absolute; right: 0; top: 0; display: inline-flex; align-items: center; gap: var(--space-xs); max-width: 100%; background: var(--bg-primary); color: var(--text-muted); font-family: var(--font-sans); font-size: var(--fs-sm); line-height: var(--lh-label); pointer-events: auto; height: 100%; overflow: hidden; box-sizing: border-box; }
 .terminal-person-label .by { max-width: 260px; }
-.terminal-person-label .pav { width: 16px; height: 16px; font-size: var(--fs-avatar); }
+.terminal-person-label .pav { width: 16px; height: 16px; font-size: var(--fs-avatar); max-height: 100%; max-width: 16px; }
 
 .terminal-person-rule.terminal-person-1 { border-top-color: var(--person-1); }
 .terminal-person-rule.terminal-person-2 { border-top-color: var(--person-2); }
@@ -37,6 +37,3 @@
 .terminal-person-label[hidden] { display: none; }
 .terminal-person-label.terminal-person-initials > :not(.by),
 .terminal-person-label.terminal-person-initials .by > :not(.pav) { display: none; }
-.terminal-person-rule .terminal-person-label { height: 100%; overflow: hidden; box-sizing: border-box; }
-
-.terminal-person-label .pav { max-height: 100%; max-width: 16px; }
