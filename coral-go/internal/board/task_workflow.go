@@ -779,6 +779,9 @@ func (s *Store) completeTaskWithArtifacts(ctx context.Context, project string, t
 	if n != 1 {
 		return nil, fmt.Errorf("task #%d cannot be completed (already finished, blocked, or not found)", taskID)
 	}
+	if err := noteStep(ctx, tx, project, taskID, StepCompleted, subscriberID, "", ""); err != nil { // who finished it (#25366); the message stays the completion's
+		return nil, err
+	}
 	w.Outcome, w.Artifacts, w.Inputs = outcome, artifacts, inputs
 	w.CandidateRevision, w.GateResults = candidateRevision, gateResults
 	if err := saveWorkflow(ctx, tx, taskID, w); err != nil {

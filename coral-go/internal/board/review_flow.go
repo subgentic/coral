@@ -167,6 +167,9 @@ func (s *Store) HandToOrchestrator(ctx context.Context, project string, id int64
 	if n, _ := res.RowsAffected(); n != 1 {
 		return "", nil, fmt.Errorf("task #%d is not in progress on this board", id)
 	}
+	if err := noteStep(ctx, tx, project, id, StepSubmitted, author, "", ""); err != nil { // (#25366)
+		return "", nil, err
+	}
 	w.OriginalAuthor = author
 	if w.CompletionReview != nil {
 		w.CompletionReview.ReleasedBy, w.CompletionReview.ReleasedAt, w.CompletionReview.ReleaseReason = "Coral", nowUTC(), "submitted for review: given to the orchestrator"
@@ -557,6 +560,13 @@ func (s *Store) reviewVerdictAt(ctx context.Context, project string, id int64, a
 		verdictWord = "approve"
 	}
 	if err := noteActor(ctx, tx, project, ActorTaskVerdict, strconv.FormatInt(id, 10), verdictWord, actor); err != nil { // who gave the verdict (#25364)
+		return nil, err
+	}
+	stepKind := StepRejected
+	if approve {
+		stepKind = StepApproved
+	}
+	if err := noteStep(ctx, tx, project, id, stepKind, actor, "", note); err != nil { // the verdict as a step of the task's history (#25366)
 		return nil, err
 	}
 	if approve && v.Complete { // a playbook rule at require: an approval that would complete the task with too few reviewers is refused (#24790)

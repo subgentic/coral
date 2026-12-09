@@ -207,6 +207,7 @@ var routeTable = cat(
 		"/api/board/{project}/tasks/{id}",
 		"/api/board/{project}/tasks/{id}/cost",
 		"/api/board/{project}/tasks/{id}/history",
+		"/api/board/{project}/tasks/{id}/steps", // a task's steps, opaque person keys only (#25366)
 		// A board's goals and each one's rollup (#7087): read like its tasks, redacted like them; see the OwnerSees block below for their done-state (#14047).
 		"/api/board/{project}/status",
 		"/api/board/{project}/working-mode",

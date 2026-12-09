@@ -408,6 +408,13 @@ func (s *Store) reviewVerdictBefore4599(ctx context.Context, project string, id 
 			}
 		}
 	}
+	stepKind := StepRejected // the verdict as a step of the task's history (#25366): a record the old implementation did not keep, written the same way so the databases compare
+	if approve {
+		stepKind = StepApproved
+	}
+	if err := noteStep(ctx, tx, project, id, stepKind, actor, "", note); err != nil {
+		return nil, err
+	}
 	if err := saveWorkflow(ctx, tx, id, w); err != nil {
 		return nil, err
 	}

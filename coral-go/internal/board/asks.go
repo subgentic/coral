@@ -41,6 +41,8 @@ type AskInfo struct {
 	ClosedNote string `json:"closed_note,omitempty"`
 	// AnsweredVia: the answer is the reply to (or the closing of) this linked ask of the same question (post --same-as, #17738).
 	AnsweredVia int64 `json:"answered_via,omitempty"`
+	// Answer: the post that answered it, when one did (not a question closed by hand or by Coral): who and its first line (#25366).
+	Answer *AskAnswer `json:"answer,omitempty"`
 }
 
 func (s *Store) ensureAsksSchema(ctx context.Context) error {
@@ -331,13 +333,19 @@ type askRow struct {
 // answeredBy reports whether member has answered the question: a post of theirs after it that is a reply to it (reply_to), or @mentions the asker (a post that replies to another message answers only that one: #12490). Neither read has a cap: the reply is one EXISTS
 // query, and the mention reads the member's posts that contain the asker's name in pages until one really tags the asker, however many posts the member made before answering (#7845).
 func (s *Store) answeredBy(ctx context.Context, project string, a askRow, member string, subs map[string]Subscriber) (bool, error) {
-	var replied bool
-	if err := s.reader().GetContext(ctx, &replied, `SELECT EXISTS(SELECT 1 FROM board_messages m JOIN board_replies r ON r.message_id = m.id
-		WHERE m.project = ? AND m.id > ? AND m.subscriber_id = ? AND COALESCE(m.is_system, 0) = 0 AND COALESCE(m.no_answer, 0) = 0 AND r.reply_to = ?)`, project, a.floor(), member, a.MessageID); err != nil {
-		return false, err
+	id, err := s.answerOf(ctx, project, a, member, subs)
+	return id > 0, err
+}
+
+// answerOf is the post that answers a for member (the first, by the same rule as answeredBy), or 0 when there is none: what the question's "answered by" line names (#25366).
+func (s *Store) answerOf(ctx context.Context, project string, a askRow, member string, subs map[string]Subscriber) (int64, error) {
+	var replied int64
+	if err := s.reader().GetContext(ctx, &replied, `SELECT COALESCE(MIN(m.id), 0) FROM board_messages m JOIN board_replies r ON r.message_id = m.id
+		WHERE m.project = ? AND m.id > ? AND m.subscriber_id = ? AND COALESCE(m.is_system, 0) = 0 AND COALESCE(m.no_answer, 0) = 0 AND r.reply_to = ?`, project, a.floor(), member, a.MessageID); err != nil {
+		return 0, err
 	}
-	if replied {
-		return true, nil
+	if replied > 0 {
+		return replied, nil
 	}
 	title := subs[strings.ToLower(a.Asker)].JobTitle
 	last := a.floor()
@@ -352,16 +360,16 @@ func (s *Store) answeredBy(ctx context.Context, project string, a askRow, member
 			  AND (instr(lower(content), lower('@' || ?)) > 0 OR (? != '' AND instr(lower(content), lower('@' || ?)) > 0))
 			  AND NOT EXISTS (SELECT 1 FROM board_replies r WHERE r.message_id = board_messages.id AND r.reply_to != ?)
 			ORDER BY id LIMIT 200`, project, last, member, a.Asker, title, title, a.MessageID); err != nil {
-			return false, err
+			return 0, err
 		}
 		names := s.numberedNames(ctx, s.reader(), project)
 		for _, p := range posts {
 			if containsExplicitTag(p.Content, a.Asker, title, names) {
-				return true, nil
+				return p.ID, nil
 			}
 		}
 		if len(posts) < 200 {
-			return false, nil
+			return 0, nil
 		}
 		last = posts[len(posts)-1].ID
 	}
@@ -493,13 +501,16 @@ func (s *Store) ownAskInfo(ctx context.Context, project string, a askRow, subs m
 	if err := s.reader().GetContext(ctx, &after, `SELECT after_id FROM board_ask_reopened WHERE project = ? AND message_id = ?`, project, a.MessageID); err == nil {
 		a.Floor = after // the Operator reopened it: what was answered before then does not count
 	}
+	var last int64
 	for _, m := range to {
-		done, err := s.answeredBy(ctx, project, a, m, subs)
+		id, err := s.answerOf(ctx, project, a, m, subs)
 		if err != nil {
 			return nil, err
 		}
-		if !done {
+		if id == 0 {
 			info.Open = append(info.Open, m)
+		} else if id > last {
+			last = id
 		}
 	}
 	if len(info.Open) > 0 && a.Floor == 0 { // an ask the Operator reopened stays open
@@ -512,7 +523,45 @@ func (s *Store) ownAskInfo(ctx context.Context, project string, a askRow, subs m
 		}
 	}
 	info.Answered = len(info.Open) == 0
+	if info.Answered && !info.Closed && last > 0 {
+		info.Answer = s.askAnswer(ctx, project, last)
+	}
 	return info, nil
+}
+
+// AskAnswer is the post that answered a question (the latest, when it asked several members): who wrote it, the opaque key of the person when one did (never a name), and its first line, so the question can
+// say "answered by <byline>: <line>" without the dashboard working out which post answered it (#25366).
+type AskAnswer struct {
+	MessageID int64  `json:"message_id"`
+	From      string `json:"from"`
+	Person    string `json:"person,omitempty"`
+	Text      string `json:"text,omitempty"`
+}
+
+// askAnswerTextMax: the first line of the answer is kept to this many characters.
+const askAnswerTextMax = 160
+
+func (s *Store) askAnswer(ctx context.Context, project string, id int64) *AskAnswer {
+	var m Message
+	if err := s.reader().GetContext(ctx, &m, `SELECT id, project, subscriber_id, content, origin, hub_user, via_link, via_hub_user FROM board_messages WHERE project = ? AND id = ?`, project, id); err != nil {
+		return nil // the answer still counts; the line just does not name it
+	}
+	return &AskAnswer{MessageID: m.ID, From: m.SubscriberID, Person: s.personOf(ctx, &m), Text: firstLine(m.Content, askAnswerTextMax)}
+}
+
+// firstLine is text's first non-empty line, cut to max characters with an ellipsis.
+func firstLine(text string, max int) string {
+	for _, line := range strings.Split(text, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		if r := []rune(line); len(r) > max {
+			return strings.TrimSpace(string(r[:max])) + "…"
+		}
+		return line
+	}
+	return ""
 }
 
 // askClosedBy says (in words) why an unanswered question posted on a task (post --ask --task N) no longer needs an answer, or "" when it does: the task was completed after the question (its review is decided), or the

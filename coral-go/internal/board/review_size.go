@@ -77,6 +77,9 @@ func (s *Store) SendBackFromReview(ctx context.Context, project string, id int64
 		append(append([]any{ptr.NullIfEmpty(w.OriginalAuthor)}, keepWorkArgs(submittedAtOf(w.CompletionReview))...), nowUTC(), id, project)...); err != nil {
 		return nil, err
 	}
+	if err := noteStep(ctx, tx, project, id, StepSentBack, actor, "", note); err != nil { // (#25366)
+		return nil, err
+	}
 	w.ReviewInPool = false
 	w.CompletionReview = nil
 	if err := saveWorkflow(ctx, tx, id, w); err != nil {

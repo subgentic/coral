@@ -266,9 +266,11 @@ func (s *Store) HubPeopleAll(ctx context.Context, todayStart string) ([]HubPerso
 			UNION ALL
 			SELECT via_link, via_hub_user, MIN(at), MAX(at), SUM(at >= ?) FROM hub_operator_actions WHERE via_link != '' GROUP BY 1, 2
 			UNION ALL
+			SELECT via_link, COALESCE(via_hub_user, ''), MIN(at), MAX(at), SUM(at >= ?) FROM record_actors WHERE via_link IS NOT NULL AND via_link != '' GROUP BY 1, 2
+			UNION ALL
 			SELECT ?, '', MIN(created_at), MAX(created_at), SUM(created_at >= ?) FROM board_messages
 			  WHERE id > ? AND origin IS NULL AND is_system = 0 AND subscriber_id = 'Operator' HAVING COUNT(*) > 0
-		) GROUP BY link_id, hub_user`, todayStart, s.people.since, todayStart, PersonLocal, todayStart, s.people.since); err != nil {
+		) GROUP BY link_id, hub_user`, todayStart, s.people.since, todayStart, todayStart, PersonLocal, todayStart, s.people.since); err != nil { // a person who only edited, reviewed or decided (record_actors, #25366) is someone too
 		return nil, err
 	}
 	byPair := map[[2]string]int{}

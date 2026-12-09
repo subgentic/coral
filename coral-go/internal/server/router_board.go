@@ -396,6 +396,7 @@ func (s *Server) registerBoardTaskRoutes(r chi.Router, boardHandler *routes.Boar
 	r.Post("/api/board/{project}/tasks/current", boardHandler.ActiveTask)
 	r.Get("/api/board/{project}/tasks/{taskID}", boardHandler.GetTask)
 	r.Get("/api/board/{project}/tasks/{taskID}/history", boardHandler.TaskHistory)
+	r.Get("/api/board/{project}/tasks/{taskID}/steps", boardHandler.TaskSteps) // a task's steps with who took each (#25366)
 	r.Get("/api/board/{project}/tasks/{taskID}/artifact-content", boardHandler.TeamArtifactContent)
 	r.Get("/api/board/{project}/artifacts", boardHandler.ListTeamArtifacts)
 	r.With(routes.RefuseSignInLink).Put("/api/board/{project}/artifacts/{id}/tags", boardHandler.SetArtifactTags)                          // the Operator's and the team owner's (#8583); no tunnel row
