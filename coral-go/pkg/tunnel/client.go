@@ -113,6 +113,9 @@ type ClientOptions struct {
 	// Redirects are never followed whatever its CheckRedirect says.
 	HTTPClient *http.Client
 	Backoff    Backoff
+	// wallNow and wakeTick are the sleep watcher's clock and interval; tests set them (nil and 0: the wall clock, wakeTick).
+	wallNow  func() time.Time
+	wakeTick time.Duration
 	// LocalMode reports the connector's maximum access mode in the handshake. It is
 	// read on every (re)connect. Nil reports view.
 	LocalMode func() Mode
@@ -579,6 +582,10 @@ func (s *Stream) AcceptWS(subprotocol string) (*WSConn, error) {
 // (ErrUnauthorized, ErrUnsupportedVersion) so a revoked token does not retry
 // forever.
 func Run(ctx context.Context, rawURL, token string, o ClientOptions) error {
+	wctx, stopWatch := context.WithCancel(ctx)
+	defer stopWatch() // Run can return (a permanent error) while its caller's ctx lives on
+	wake := watchWake(wctx, o)
+	boost := 0 // dial waits left that a wake held to wakeCap
 	attempt := 0
 	first := false          // the next dial is the first after a session that was up (#6318)
 	var floor time.Duration // a retry_later's retry_after: the least the next wait may be
@@ -596,6 +603,11 @@ func Run(ctx context.Context, rawURL, token string, o ClientOptions) error {
 			note(true, nil)
 			start := time.Now()
 			select {
+			case <-wake: // a wake that came during the dial says nothing about this fresh connection
+			default:
+			}
+			var woke bool
+			select {
 			case <-ctx.Done():
 				_ = cs.Close()
 				if o.OnSession != nil {
@@ -603,15 +615,23 @@ func Run(ctx context.Context, rawURL, token string, o ClientOptions) error {
 				}
 				note(false, ctx.Err())
 				return ctx.Err()
+			case <-wake:
+				// The machine slept or the clock jumped: the socket may be dead and not know it. Drop it and dial again.
+				woke = true
+				o.log().Info("tunnel: the clock jumped (the computer woke from sleep?); reconnecting")
+				_ = cs.Close()
 			case <-cs.Done():
 			}
 			if o.OnSession != nil {
 				o.OnSession(nil)
 			}
 			note(false, ErrSessionClosed)
-			if time.Since(start) > 30*time.Second {
+			switch {
+			case woke:
+				attempt, first, boost = 0, false, wakeBoost
+			case time.Since(start) > 30*time.Second:
 				attempt, first = 0, true
-			} else {
+			default:
 				attempt++
 			}
 		} else {
@@ -625,12 +645,21 @@ func Run(ctx context.Context, rawURL, token string, o ClientOptions) error {
 			floor = RetryAfterOf(err)
 			attempt++
 		}
-		t := time.NewTimer(o.Backoff.nextDelay(attempt-1, first, floor))
+		d := o.Backoff.nextDelay(attempt-1, first, floor)
+		if boost > 0 {
+			boost--
+			d = min(d, wakeCap)
+		}
+		t := time.NewTimer(d)
 		first, floor = false, 0
 		select {
 		case <-ctx.Done():
 			t.Stop()
 			return ctx.Err()
+		case <-wake: // waiting out a long backoff when the machine woke: the network is likely back, so start over
+			t.Stop()
+			o.log().Info("tunnel: the clock jumped (the computer woke from sleep?); dialing now")
+			attempt, boost = 0, wakeBoost
 		case <-t.C:
 		}
 	}
@@ -643,3 +672,10 @@ type streamRW struct {
 }
 
 func (s streamRW) Write(p []byte) (int, error) { return s.w.Write(p) }
+
+func (o ClientOptions) log() *slog.Logger {
+	if o.Logger != nil {
+		return o.Logger
+	}
+	return slog.Default()
+}
