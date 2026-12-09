@@ -113,3 +113,11 @@ Your commands still work and win. Coral never edits or replaces a batch that has
 
 **Waiting on.** Every row says what it waits on to reach the next stage: `waiting_on` has `kind` (gate, ok, ok_given, hold, author, unknown, next or done), `text` and `detail`. A held item has `hold` (`reason`, `by`, `at`). `stage_oks` lists the OK questions the Operator has not answered, each with its batch, change count, who asked and the ids of its two buttons. A stage's `needs` is part of `queue.stages`. See resource-queue.md for asking, holding and releasing.
 
+
+### Shipped releases and replacement commits
+
+A queue with a `release_branch` rule and no custom stage list includes **On release branch** between Waiting and Landed. It checks the approved commit or its patch against the branch named for the batch's release. The stage cards count those changes separately.
+
+A tagged release whose rows are all Released or Unknown moves into **Shipped**, closed initially, newest release first. Open Shipped, then a release, to read its rows. Only the first current release opens initially; manually opened groups stay open across refreshes.
+
+If the recorded approved commit is unavailable, Merges also looks for its exact task number in a commit subject (`#123`, not `#1234`), or a scoped `Coral-Task: team#123` trailer. This is a claim made by the commit author, shown as **task number names this commit**; it is not a patch comparison. Unknown rows show the reason the repository could not place them.
