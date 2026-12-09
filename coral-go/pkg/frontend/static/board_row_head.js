@@ -30,7 +30,7 @@ export function rowParts(m, { agent, timeHtml, moreLabel, replyName = '', self =
     const tags = tagsOf(m, { replyName, self }), open = isRowOpen(m.id), chips = chipsOf(m, tags), who = authorLabel(m, agent);
     const initial = (Array.from(String(who || '?'))[0] || '?').toUpperCase();
     const status = tags.ask ? askBadge(m, true) : replies > 0 ? `<span class="chip mb-row-n">${Number(replies)} ${replies === 1 ? 'reply' : 'replies'}</span>` : tags.mine && !replyName ? '<span class="chip mb-row-wait" title="It names you and nobody has replied">Waiting</span>' : ''; // a post that names you and has no answer waits on you (mock v4)
-    loadPeople(false, server); // at most once a minute: a name typed since shows on the next draw (through the Hub: asks the person's name on that computer, once)
+    if (m.person && m.person !== 'local') loadPeople(false, server); // a post from a person through a Hub: the board has more than one writer, so it reads the people (at most once a minute; through the Hub it asks the person's name on that computer, once). A board only this computer's Operator and its agents wrote fetches nothing new (task #25414)
     const person = personOf(m.person, server); // a person on a shared Coral: their mark and byline in the sender slot (mock part 1); else the round mark and the name as before
     const sender = person ? `${markHtml(person)}<span class="mb-row-who" title="${escapeAttr(agent)}" data-server="${escapeAttr(server || '')}">${bylineHtml(person, { card: false })}</span>` : `<span class="mb-row-avatar" style="--mb-avatar:${escapeAttr(avatarColor(agent))}" aria-hidden="true">${escapeHtml(initial)}</span><span class="mb-row-who" title="${escapeAttr(agent)}">${escapeHtml(who)}</span>`;
     const ago = timeHtml.replace(AGO, (_, open) => `${open.replace('class="message-time', 'class="message-time mb-row-ago')}>${escapeHtml(rowTime(m.created_at))}</time>`);
@@ -72,8 +72,7 @@ document.addEventListener('click', e => {
     (row.querySelector(':scope > .mb-row-tags-open') || row.querySelector(':scope > .mb-message-body'))?.insertAdjacentHTML('beforebegin', bylineLine(personOf(by.dataset.person, by.closest('[data-server]')?.dataset.server))); // first, above the tags, as when the row is drawn open
 });
 
-/** Read the people when a board draws, and draw again when they change (a new person, a new name): redraw is the surface's own draw. */
+/** Draw again when the people change (a new person, a new name): redraw is the surface's own draw. The read itself starts in rowParts, at the first post from a person through a Hub. */
 export function watchPeople(redraw) {
-    loadPeople();
     document.addEventListener('coral:people', () => redraw());
 }
