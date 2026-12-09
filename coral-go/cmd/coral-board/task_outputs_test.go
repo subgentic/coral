@@ -364,3 +364,38 @@ func TestARootCommitOutputWarnsAndStillCompletes(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, warned, "a commit with a parent is not warned about")
 }
+
+// Task #25351: task detail prints the same completion as a manifest to fill, with the task's own output names, and the line that passes it; task list names an open task's required outputs under the table.
+func TestTaskDetailPrintsAReadyManifestWithTheTasksOwnNames(t *testing.T) {
+	stubGit(t, map[string]string{"HEAD": strings.Repeat("c0ffee", 7)[:40]}, "")
+	task := map[string]any{"id": float64(3), "revision": 1, "priority": "high", "status": "in_progress", "title": "Ship", "workflow": map[string]any{"required_outputs": []any{"fix commit", "test report"}}}
+	out := captureStdout(t, func() { printTaskRead(task, false) })
+	assert.Contains(t, out, `[{"name":"fix commit","content":"<text>"},{"name":"test report","content":"<text>"}]`)
+	assert.Contains(t, out, `coral-board task complete 3 --artifacts outputs.json --message 'what was done'`)
+	assert.Contains(t, out, `{"name":"<output name>","revision":"<full commit id>"}`)
+	assert.Less(t, strings.Index(out, "--output '"), strings.Index(out, "--artifacts outputs.json"), "--output first, the manifest second")
+
+	// the manifest is real JSON a person can save as it is
+	start := strings.Index(out, "[{")
+	var rows []map[string]string
+	require.NoError(t, json.Unmarshal([]byte(out[start:start+strings.Index(out[start:], "\n")]), &rows))
+	require.Len(t, rows, 2)
+	assert.Equal(t, "fix commit", rows[0]["name"])
+
+	task["status"] = "completed"
+	assert.NotContains(t, captureStdout(t, func() { printTaskRead(task, false) }), "outputs.json")
+}
+
+func TestTaskListNamesAnOpenTasksRequiredOutputsExactly(t *testing.T) {
+	tasks := []map[string]any{
+		{"id": float64(3), "status": "in_progress", "priority": "high", "title": "Ship", "workflow": map[string]any{"required_outputs": []any{"fix commit", "test report"}}},
+		{"id": float64(4), "status": "completed", "priority": "high", "title": "Old", "workflow": map[string]any{"required_outputs": []any{"gone"}}},
+		{"id": float64(5), "status": "pending", "priority": "low", "title": "Plain"},
+	}
+	out := captureStdout(t, func() { printTaskList(tasks, false) })
+	assert.Contains(t, out, "Required outputs, by exact name")
+	assert.Contains(t, out, "  #3: fix commit; test report")
+	assert.NotContains(t, out, "gone", "a finished task has nothing left to name")
+	assert.NotContains(t, out, "#5:")
+	assert.NotContains(t, captureStdout(t, func() { printTaskList(tasks[2:], false) }), "Required outputs")
+}

@@ -60,10 +60,11 @@ func (h *BoardHandler) buildAssignmentNotification(ctx context.Context, project 
 		return fmt.Sprintf("[Task #%d (%s) assigned to %s — notification deferred while they have an active task] %s", task.ID, task.Priority, assignee, title)
 	}
 
+	outs := h.requiredOutputsNote(ctx, project, task)
 	if reassigned {
-		return fmt.Sprintf("@%s [Task #%d reassigned to you] %s — run 'coral-board task claim %d' to start", assignee, task.ID, title, task.ID)
+		return fmt.Sprintf("@%s [Task #%d reassigned to you] %s — run 'coral-board task claim %d' to start%s", assignee, task.ID, title, task.ID, outs)
 	}
-	return fmt.Sprintf("@%s [Task #%d (%s)] %s — assigned to you, run 'coral-board task claim %d' to start", assignee, task.ID, task.Priority, title, task.ID)
+	return fmt.Sprintf("@%s [Task #%d (%s)] %s — assigned to you, run 'coral-board task claim %d' to start%s", assignee, task.ID, task.Priority, title, task.ID, outs)
 }
 
 func taskAssignedToSubscriber(task *board.Task, subscriberID string) bool {
@@ -400,4 +401,17 @@ func (h *BoardHandler) notifyNamedOfCompletion(ctx context.Context, project, com
 			}
 		}
 	}
+}
+
+// requiredOutputsNote is the sentence an assignment names the task's required outputs in (#25351): each by its exact name, which task complete matches exactly, and where the ready command is.
+// Empty for a task that asks for none.
+func (h *BoardHandler) requiredOutputsNote(ctx context.Context, project string, task *board.Task) string {
+	if len(task.Workflow.RequiredOutputs) == 0 {
+		return ""
+	}
+	names := make([]string, 0, len(task.Workflow.RequiredOutputs))
+	for _, n := range task.Workflow.RequiredOutputs {
+		names = append(names, h.noticeText(ctx, project, n))
+	}
+	return fmt.Sprintf(". Required outputs, by exact name: %s. 'coral-board task detail %d' prints the command that completes it", strings.Join(names, "; "), task.ID)
 }
