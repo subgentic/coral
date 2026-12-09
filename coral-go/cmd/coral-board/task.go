@@ -363,9 +363,31 @@ func printTaskList(tasks []map[string]any, asJSON bool) {
 
 		fmt.Printf("#%-3.0f %-12s %-9s %-15s %s\n", id, tStatus, tPriority, tAssignee, tTitle)
 	}
+	printListOutputs(tasks)
 	if backlog {
 		fmt.Println()
 		fmt.Println(backlogHint)
+	}
+}
+
+// printListOutputs names, under the table, the required outputs of each open task that asks for any (#25351), each by its exact name (task complete matches names exactly), with the way to the ready command.
+func printListOutputs(tasks []map[string]any) {
+	first := true
+	for _, task := range tasks {
+		required := requiredOutputs(task)
+		if len(required) == 0 || taskClosedStatus(task["status"]) {
+			continue
+		}
+		if first {
+			fmt.Println("\nRequired outputs, by exact name (coral-board task detail N prints the command that completes it):")
+			first = false
+		}
+		id, _ := task["id"].(float64)
+		clean := make([]string, len(required))
+		for i, r := range required {
+			clean[i] = clitext.Clean(r)
+		}
+		fmt.Printf("  #%.0f: %s\n", id, strings.Join(clean, "; "))
 	}
 }
 

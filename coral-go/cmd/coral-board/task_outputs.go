@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"os"
@@ -298,6 +299,32 @@ func outputsAdvice(taskID int64, required []string, given map[string]string, ext
 	}
 	fmt.Fprintf(&b, "Complete it with:\n  %s\n", clitext.Clean(cmd))
 	b.WriteString("Each value is commit:<sha or branch> (a commit, or a branch's tip, in this folder's repository), file:<path> (the file is uploaded) or text:<words>.\n")
+	b.WriteString(manifestAdvice(taskID, required, extra))
+	return b.String()
+}
+
+// manifestAdvice is the same completion as a manifest file, ready to fill (#25351): one row per required output, its name exactly as the task has it. The manifest is the second way; --output is the first.
+func manifestAdvice(taskID int64, required []string, extra string) string {
+	type row struct {
+		Name    string `json:"name"`
+		Content string `json:"content"`
+	}
+	rows := make([]row, 0, len(required))
+	for _, r := range required {
+		rows = append(rows, row{r, "<text>"})
+	}
+	var data strings.Builder
+	enc := json.NewEncoder(&data)
+	enc.SetEscapeHTML(false) // <text> stays readable: it is a placeholder a person replaces
+	_ = enc.Encode(rows)
+	var b strings.Builder
+	fmt.Fprintf(&b, "Or as a manifest (a JSON list, one row per output; the name is the output's exact name, never a file name):\n  %s\n", clitext.Clean(strings.TrimSpace(data.String())))
+	b.WriteString(`A commit output is {"name":"<output name>","revision":"<full commit id>"} instead of "content".` + "\n")
+	cmd := fmt.Sprintf("coral-board task complete %d --artifacts outputs.json", taskID)
+	if extra != "" {
+		cmd += " " + extra
+	}
+	fmt.Fprintf(&b, "Save it as outputs.json and run:\n  %s\n", clitext.Clean(cmd))
 	return b.String()
 }
 

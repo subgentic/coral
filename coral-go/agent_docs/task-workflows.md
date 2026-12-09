@@ -395,10 +395,25 @@ the refusal is one line that names what the task needs and the command to run:
 coral-board task complete 3 --output 'feat/multi-currency branch with feature and tests=commit:4f2a9c1e07' --message "Feature and tests pass"
 ```
 
+`task list` (under the table), `task current` and the assignment notice name a task's required outputs by exact name.
 `task detail` of an open task that asks for required outputs prints this command with the
 task's names filled in. A completion refused for a missing or misnamed output prints it too,
 keeping the values you gave (also under a near name), so it is ready to run. `--output` and
 `--artifacts` can be used together; a name in both is refused.
+
+**A manifest is the second way**, for when `--output` does not fit (several URIs, a digest). The simpler
+way is `--output` above, and `task detail` prints both for the task you hold: the `--output` command, then
+a manifest with the task's own output names, ready to fill, and the line that passes it. A row's `name` is the
+output's exact name, never a file name (`fix-commit.txt`) and never the manifest's own name (`manifest.json`);
+the manifest is a JSON list of rows, not one object keyed by name:
+
+```json
+[{"name":"fix commit","revision":"<full commit id>"},{"name":"test report","content":"<text>"}]
+```
+
+```sh
+coral-board task complete 3 --artifacts outputs.json --message "Fix and report"
+```
 
 Save a JSON artifact manifest, for example `build-artifacts.json`:
 
