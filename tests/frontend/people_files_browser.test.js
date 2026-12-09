@@ -113,9 +113,9 @@ const MAYA = ['lnk-25368a01', 'hub-user-0000b001'], JONAS = ['lnk-25368a02', 'hu
                 if (url.includes('/api/artifacts/${V3}')) return Promise.resolve(new Response('# Invoice export report\\n\\nAll tests pass.', { status: 200, headers: { 'Content-Type': 'text/markdown' } }));
                 return real(u, o); }; return true; })()`);
         await ev(`(async () => { const v = await import((window.__coralStatic || '/static/') + 'artifact_viewer.js'); v.openArtifactViewer('${V3}', { filename: 'report.md', board: '${B}' }); return true; })()`);
-        await waitFor(`!!document.querySelector('.ac-toggle')`, 'the comments toggle', { timeout: 10000 });
+        await waitFor(`!!document.querySelector('.ac-toggle')`, 'the comments toggle');
         await ev(`(() => { const t = document.querySelector('.ac-toggle'); if (t && t.getAttribute('aria-expanded') !== 'true') t.click(); return true; })()`);
-        await waitFor(`document.querySelectorAll('#artifact-viewer .ac-card').length >= 4`, 'the four comments', { timeout: 10000 });
+        await waitFor(`document.querySelectorAll('#artifact-viewer .ac-card').length >= 4`, 'the four comments');
         const cards = await ev(`[...document.querySelectorAll('#artifact-viewer .ac-entry')].map(e => ({ id: e.dataset.id, mark: e.querySelector('.row-person')?.textContent || '', marks: e.querySelectorAll('.row-person').length, by: e.querySelector('.ac-meta .by b')?.textContent || '', circle: !!e.querySelector('.ac-avatar'), kind: e.querySelector('.ac-kind')?.textContent || '' }))`);
         const card = id => cards.find(c => c.id === String(id));
         assert.deepEqual([card(9001).mark, card(9001).by, card(9001).circle], ['MC', 'Maya Chen', false]);
@@ -124,11 +124,11 @@ const MAYA = ['lnk-25368a01', 'hub-user-0000b001'], JONAS = ['lnk-25368a02', 'hu
         assert.deepEqual([card(9004).mark, card(9004).by, card(9004).circle], ['', '', true], 'an agent keeps its circle and name');
         assert.ok([9001, 9002, 9003].every(id => card(id).marks === 1), 'one mark a comment: the avatar slot\'s, not a second one in the byline');
         assert.equal(card(9001).kind, '', 'a person with a byline needs no "owner" chip');
-        await waitFor(`!!document.querySelector('#artifact-viewer .artifact-review-by .by')`, 'the decider beside the state', { timeout: 10000 });
+        await waitFor(`!!document.querySelector('#artifact-viewer .artifact-review-by .by')`, 'the decider beside the state');
         const strip = await ev(`(() => { const by = document.querySelector('#artifact-viewer .artifact-review-by'); return { name: by.querySelector('b')?.textContent || '', mark: by.querySelector('.row-person')?.textContent || '', shown: by.getClientRects().length > 0, state: document.querySelector('#artifact-viewer .artifact-review-state')?.textContent || '' }; })()`);
         assert.equal(strip.name, 'Jonas Weber'); assert.equal(strip.mark, 'JW'); assert.ok(strip.shown, 'the verdict strip draws'); assert.match(strip.state, /^Approved/);
         await shot('people-files-verdict-1280');
-        await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); await waitFor(`window.innerWidth === 390`, 'the phone width', { timeout: 5000 });
+        await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); await waitFor(`window.innerWidth === 390`, 'the phone width');
         await shot('people-files-verdict-390');
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
         await shot('people-files-comments-1280');
