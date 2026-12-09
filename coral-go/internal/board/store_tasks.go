@@ -169,7 +169,7 @@ func (s *Store) CreateTaskWithOpts(ctx context.Context, project, title, body, pr
 		return nil, err
 	}
 	taskID, _ := result.LastInsertId()
-	_ = s.NoteActor(ctx, project, ActorTaskCreate, strconv.FormatInt(taskID, 10), "", createdBy) // who made it, for the Inbox row (task #25367)
+	_ = s.NoteActor(ctx, project, ActorTaskCreate, strconv.FormatInt(taskID, 10), "", createdBy)                   // who made it, for the Inbox row (task #25367)
 	if err := noteStep(ctx, s.db, project, taskID, StepCreated, createdBy, ptr.Value(assignPtr), ""); err != nil { // who made it, and for whom (#25366)
 		return nil, err
 	}

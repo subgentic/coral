@@ -1,4 +1,5 @@
 const { withRowModes } = await importOnce('./list_row_modes.js');
+const P = await importOnce('./people.js'); // who asked, answered or decided (task #25389)
 const modeRows = withRowModes(['name','status','team','agent','updated','fold']);
 /* The Activity folder's list on the shared row (goal #347, task #22405; spec v5 sections 8 and 12, mock v4): one row per action. Under day headings (the view's own, with their counts) every
  * row is flat: ⚑ goal · task in its context line, its team at the right, the clock time. Grouped by Goal (and Task), a goal row folds its children: its tasks, and under each task the
@@ -77,6 +78,9 @@ export function toRow(r, x, at = { depth: 0, links: 'all' }) {
     const asker = r.item_kind === 'question' && x.fromWords(r) ? x.fromWords(r).replace(/^from /, '') : '';
     const agentOf = name => ({ name, run: x.openAgent ? () => x.openAgent(name) : undefined });
     const context = [];
+    const srv = r.server && r.server !== 'local' ? r.server : undefined, did = r.person ? P.personOf(r.person, srv) : null, asked = r.asked_person ? P.personOf(r.asked_person, srv) : null; // keys from the server; null when not shared or an agent
+    if (r.item_kind === 'question') { if (asked) context.push(P.byPhrase('asked', asked, { grey: true })); if (did) context.push(P.byPhrase('answered', did)); }
+    else if (r.item_kind === 'file' && did) { const v = verdictOf(r); if (v === 'approve' || v === 'changes' || v === 'deny') context.push(P.byPhrase(v === 'approve' ? 'approved' : v === 'changes' ? 'sent back' : 'rejected', did)); }
     if (r.item_kind === 'question' && said) context.push(asker ? { reply: { quote: said, to: agentOf(asker) } } : { quote: said }); // "answer" to Asker (spec section 3)
     const label = perm ? String(r.note || '').trim() : '';
     if (label && !/^(yes|no)(,? once)?\.?$/i.test(label)) context.push(`(${label})`); // "Yes, and don't ask again" says more than the pill; a bare Yes or No does not
@@ -107,7 +111,7 @@ export function toRow(r, x, at = { depth: 0, links: 'all' }) {
         context, body: note,
         progress: kind === 'goal' && r.action === 'goal_close' && Number(goalFact(r, 'tasks_total') ?? r.tasks_total) > 0 ? { done: Number(goalFact(r, 'tasks_done') ?? r.tasks_done) || 0, total: Number(goalFact(r, 'tasks_total') ?? r.tasks_total) } : undefined, // a closed goal's progress, when the record carries it (task #22436)
         team: team ? { key: team, full: x.teamWords ? x.teamWords(r) : '' } : undefined, inheritTeam: !team, // the folder's words: hidden characters written out (#18244) and, with several computers, ' · computer' (#21538)
-        agent: from ? agentOf(from) : kind === 'goal' && goalFact(r, 'driver') ? agentOf(String(goalFact(r, 'driver'))) : undefined, // a goal's row: its driver (task #22436), as the mock draws it
+        agent: did ? { node: P.markNode(did) } : from ? agentOf(from) : kind === 'goal' && goalFact(r, 'driver') ? agentOf(String(goalFact(r, 'driver'))) : undefined, // a goal's row: its driver (task #22436), as the mock draws it
         status: statusOf(r, p), time: { at: r.at, style: 'clock' },
         actions, more,
     };

@@ -193,3 +193,26 @@ func (s *Store) ArtifactDecisionPeople(ctx context.Context, board string, digest
 	}
 	return out, nil
 }
+
+// AskPeople is who asked a question and who answered it, as opaque person keys ("" for an agent or no one).
+type AskPeople struct {
+	Asked    string
+	Answered string
+}
+
+// AskPeopleOf reads, for each question id of a board, the person who asked it and the person whose post answered it (task #25389: the Inbox Done rows say "asked by X, answered by Y"). An id that is not on the board is left out.
+func (s *Store) AskPeopleOf(ctx context.Context, project string, ids []int64) map[int64]AskPeople {
+	out := map[int64]AskPeople{}
+	for _, id := range ids {
+		m, err := s.GetMessageByID(ctx, project, id)
+		if err != nil || m == nil {
+			continue
+		}
+		p := AskPeople{Asked: m.Person}
+		if m.Ask != nil && m.Ask.Answer != nil {
+			p.Answered = m.Ask.Answer.Person
+		}
+		out[id] = p
+	}
+	return out
+}

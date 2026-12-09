@@ -74,6 +74,10 @@ type activityRowView struct {
 	// FileN, FileLatestN and FileVersions (#19828): on a row about a file that is a version of its team's series, the number of the version the row acted on, the newest number now, and the team's versions of it (oldest
 	// first, at most maxEarlierDigests, the newest kept when there are more), read from the upload records at the time of the read. Nothing is stored in the row, so the chain is untouched; a file in no series, or a row
 	// of another kind, has none.
+	// Person and AskedPerson (task #25389): who acted on the row (decided a file, answered a question) and who asked the question, as opaque person keys from the who-did-it store, never a name. Empty for an agent and for a
+	// computer where no one is named; read only by the Operator, like the rest of the record.
+	Person       string                `json:"person,omitempty"`
+	AskedPerson  string                `json:"asked_person,omitempty"`
 	FileN        int                   `json:"file_n,omitempty"`
 	FileLatestN  int                   `json:"file_latest_n,omitempty"`
 	FileVersions []activityFileVersion `json:"file_versions,omitempty"`
@@ -123,6 +127,7 @@ func (h *BoardHandler) activityRows(ctx context.Context, rows []board.OperatorAc
 	}
 	facts := map[string]goalFacts{}
 	labels := map[string]string{}
+	h.fillActivityPeople(ctx, rows, out)
 	for i, r := range rows {
 		out[i].OperatorAction = r
 		if n, members, ok := h.activityFileVersions(r, series); ok {
@@ -344,4 +349,48 @@ func (h *BoardHandler) recordActivity(r *http.Request, action, kind, item, team,
 // them checks the caller is the person first), never from a body and never on an agent's call; anything but the two words is nothing (#12158).
 func surfaceOf(r *http.Request) string {
 	return board.ValidSurface(r.Header.Get("X-Coral-Surface"))
+}
+
+// fillActivityPeople sets each row's Person and AskedPerson: a file's decision from the record_actors store (by the version's digest), a question's from the post that asked it and the post that answered it.
+func (h *BoardHandler) fillActivityPeople(ctx context.Context, rows []board.OperatorAction, out []activityRowView) {
+	digests := map[string][]string{}
+	asks := map[string][]int64{}
+	for _, r := range rows {
+		switch {
+		case r.ItemKind == "file" && r.Team != "":
+			d := r.Version
+			if d == "" {
+				d = r.ItemID
+			}
+			digests[r.Team] = append(digests[r.Team], d)
+		case r.ItemKind == "question" && r.Team != "":
+			if id, err := strconv.ParseInt(r.ItemID, 10, 64); err == nil {
+				asks[r.Team] = append(asks[r.Team], id)
+			}
+		}
+	}
+	decided := map[string]map[string][2]string{}
+	for team, ds := range digests {
+		if m, err := h.bs.ArtifactDecisionPeople(ctx, team, ds); err == nil {
+			decided[team] = m
+		}
+	}
+	asked := map[string]map[int64]board.AskPeople{}
+	for team, ids := range asks {
+		asked[team] = h.bs.AskPeopleOf(ctx, team, ids)
+	}
+	for i, r := range rows {
+		switch r.ItemKind {
+		case "file":
+			d := r.Version
+			if d == "" {
+				d = r.ItemID
+			}
+			out[i].Person = decided[r.Team][d][0]
+		case "question":
+			if id, err := strconv.ParseInt(r.ItemID, 10, 64); err == nil {
+				out[i].AskedPerson, out[i].Person = asked[r.Team][id].Asked, asked[r.Team][id].Answered
+			}
+		}
+	}
 }
