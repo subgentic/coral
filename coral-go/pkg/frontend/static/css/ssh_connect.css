@@ -43,3 +43,4 @@
     .ssh-connect-actions .btn { flex: 1 1 auto; min-height: var(--control-touch-height, 44px); }
     .ssh-connect-actions .btn-link { flex: 0 1 auto; }
 }
+@media (max-width: 767px) { body.phone-nav-on:not(.keyboard-open) .ssh-connect-actions { scroll-margin-bottom: calc(var(--phone-bar-h) + 16px + env(safe-area-inset-bottom, 0px)); } } /* the step's actions scroll clear of the bottom bar, never under it (task #25318 UI round 1) */
