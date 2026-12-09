@@ -44,6 +44,8 @@ var nanoWriters = map[string]nanoWriter{
 	"store/ui_requests.go":                   {calls: 3, tables: []string{"agent_ui_requests"}}, // created_at, updated_at (only a retention cutoff compares them)
 	"store/call_metrics.go":                  {calls: 6, tables: []string{"call_metrics"}},      // created_at (hour-prefix ranges, a prune cutoff, the summary's and the series' window start, and the summary's end for a custom range)
 	"store/cloud_enrollment.go":              {calls: 1, tables: []string{"cloud_enrollment"}},  // parsed to time.Time, never compared as text
+	"board/record_actors.go":                 {calls: 1, tables: []string{"record_actors"}},     // at (read back with its row, listed by id; never ordered or compared as text)
+	"server/routes/human_input_views.go":     {calls: 1, why: "a live human_input frame's time, sent to dashboards and parsed there; never stored or ordered as text (the stored row's own time is board/record_actors.go)"},
 	"tracking/milestones.go":                 {calls: 1, why: "a JSON file, parsed"},
 	"tracking/funnel.go":                     {calls: 1, why: "a JSON file, parsed: a held funnel step keeps its own time in the milestones file, read back with time.Parse, never ordered as text"},
 	"server/routes/token_usage.go":           {calls: 1, why: "a response field, not stored"},
@@ -65,6 +67,7 @@ var nanoColumns = map[string][]string{
 	"agent_ui_requests": {"created_at", "updated_at"},
 	"call_metrics":      {"created_at"},
 	"cloud_enrollment":  {"expires_at", "next_start_at"},
+	"record_actors":     {"at"},
 }
 
 // nanoOrderAllowed: SQL that does order by one of these columns and why that is all right. Keyed by file and a distinctive piece of the SQL.
@@ -262,6 +265,7 @@ var timeOrderAllowed = map[string]string{
 	"store/token_usage.go: MAX(t.recorded_at)":        "t.session_id follows: the rows are grouped by it, so each is one row's key",
 	"store/token_usage.go: MAX(recorded_at)":          "MIN(session_id) follows: the per-agent groups are disjoint sets of sessions, so each has a session id of its own",
 	"store/call_metrics.go: created_at":               "the prune of the oldest rows below a cutoff: which of two rows in one second goes in this batch changes nothing that is pruned",
+	"board/hub_people.go: updated_at":                 "link_id, hub_user follow: together they are the table's primary key, so each row has a key of its own (no id column)",
 	"store/agent_event_query.go: created_at ":         "the id key follows in the next piece of the statement (dir is the same for both)",
 }
 
