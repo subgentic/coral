@@ -639,7 +639,7 @@ func TestAFailedShareNamesDropboxsReasonAndIsUndoneEvenIfThePageWentAway(t *test
 }
 
 // Task #25339: Dropbox answers a bad request (400) in plain text. The log names its first line (cleaned of addresses and long tokens, at most 200 characters), and an undo whose unshare is
-// refused that way still ends: the copy is deleted (that ends every membership) and no share is left stopping, instead of retrying a call that never passes.
+// refused that way still ends: the copy is deleted (that ends every membership) and no share is left stopping, instead of asking again a call that never passes.
 func TestAPlainTextBadRequestIsLoggedCleanedAndTheUndoStillEnds(t *testing.T) {
 	var logged strings.Builder
 	old := slog.Default()
