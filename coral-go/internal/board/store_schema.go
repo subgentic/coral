@@ -50,6 +50,9 @@ func (s *Store) ensureSchema(ctx context.Context) error {
 	if err := s.ensureHubPeopleSchema(ctx); err != nil { // who sent what (#25340)
 		return err
 	}
+	if err := s.ensureRecordActorsSchema(ctx); err != nil { // who made each task edit, verdict and file decision (#25364)
+		return err
+	}
 	if err := s.ensureMemberGrantSchema(ctx); err != nil {
 		return err
 	}

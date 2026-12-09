@@ -33,6 +33,7 @@ var boardOwnedRows = []struct{ table, col string }{
 	{"team_workers", "board_id"},                                                                         // #21467: the workers a team approved
 	{"worker_launches", "board_id"},                                                                      // #21467: which worker started which agent
 	{"task_target_release", "board_id"}, {"task_shipped", "board_id"}, {"task_release_lost", "board_id"}, // #25154: a task's planned release and the release git found it in
+	{"record_actors", "board_id"},                                 // #25364: who made a task edit, a verdict or a decision of the board's
 	{"merge_entries", "board_id"},                                 // #24581: what a merge queue recorded of a team's tasks
 	{"glossary_words", "project"}, {"glossary_seeded", "project"}, // the glossary of a team and the mark that it was seeded
 }
@@ -62,6 +63,7 @@ func fillBoard(t *testing.T, s *Store, project string) (taskIDs []int64) {
 	require.NoError(t, s.RecordMessageSession(ctx, project, hello.ID, "session-"+project))
 	_, err = s.PostChiefCheckMessage(ctx, project, hello.ID, fmt.Sprintf("%032d", hello.ID), "delivery", "@Dev scheduled check")
 	require.NoError(t, err)
+	require.NoError(t, s.NoteActor(ctx, project, ActorTaskVerdict, "1", "approve", "Operator")) // who made a record of this board (#25364)
 	require.NoError(t, s.RecordAsk(ctx, project, hello, []string{"Dev"}))
 	require.NoError(t, s.RecordReply(ctx, project, hello.ID, hello.ID))
 	require.NoError(t, s.CloseAsk(ctx, project, hello.ID, "Dev", "answered in chat"))                                            // a question closed by hand goes with its board (#11417)

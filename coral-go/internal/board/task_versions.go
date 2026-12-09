@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/jmoiron/sqlx"
+	"strconv"
 	"strings"
 )
 
@@ -27,6 +28,7 @@ type TaskVersion struct {
 	CreatedAt    string                    `db:"created_at" json:"created_at"`
 	Snapshot     TaskText                  `db:"-" json:"snapshot"`
 	Changes      map[string]TaskTextChange `db:"-" json:"changes"`
+	Person       string                    `db:"-" json:"person,omitempty"` // the opaque key of who made this version (#25364): a Hub person, PersonLocal, "" for an agent or a version before it was kept
 	SnapshotJSON string                    `db:"snapshot_json" json:"-"`
 	ChangesJSON  string                    `db:"changes_json" json:"-"`
 }
@@ -106,8 +108,18 @@ func recordTaskText(ctx context.Context, tx *sqlx.Tx, id int64, editor string, b
 	}
 	a, _ := json.Marshal(after)
 	c, _ := json.Marshal(changes)
-	_, err := tx.ExecContext(ctx, `INSERT INTO task_versions(task_id,version,editor,created_at,snapshot_json,changes_json) SELECT ?,COALESCE(MAX(version),0)+1,?,?,?,? FROM task_versions WHERE task_id=?`, id, editor, nowUTC(), string(a), string(c), id)
-	return err
+	if _, err := tx.ExecContext(ctx, `INSERT INTO task_versions(task_id,version,editor,created_at,snapshot_json,changes_json) SELECT ?,COALESCE(MAX(version),0)+1,?,?,?,? FROM task_versions WHERE task_id=?`, id, editor, nowUTC(), string(a), string(c), id); err != nil {
+		return err
+	}
+	var boardID string
+	var version int
+	if err := tx.GetContext(ctx, &boardID, `SELECT board_id FROM board_tasks WHERE id=?`, id); err != nil {
+		return err
+	}
+	if err := tx.GetContext(ctx, &version, `SELECT MAX(version) FROM task_versions WHERE task_id=?`, id); err != nil {
+		return err
+	}
+	return noteActor(ctx, tx, boardID, ActorTaskEdit, strconv.FormatInt(id, 10), strconv.Itoa(version), editor) // who made this version (#25364)
 }
 func (s *Store) TaskHistory(ctx context.Context, project string, id int64) ([]TaskVersion, error) {
 	var rows []TaskVersion
@@ -124,6 +136,15 @@ func (s *Store) TaskHistory(ctx context.Context, project string, id int64) ([]Ta
 		}
 		if err = json.Unmarshal([]byte(rows[i].ChangesJSON), &rows[i].Changes); err != nil {
 			return nil, err
+		}
+	}
+	if made, aerr := s.ActorsOf(ctx, project, ActorTaskEdit, strconv.FormatInt(id, 10)); aerr == nil { // an unreadable table leaves the history as it was
+		byVersion := map[string]string{}
+		for _, a := range made {
+			byVersion[a.Detail] = a.Person
+		}
+		for i := range rows {
+			rows[i].Person = byVersion[strconv.Itoa(rows[i].Version)]
 		}
 	}
 	return rows, nil

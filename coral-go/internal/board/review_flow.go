@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/jmoiron/sqlx"
@@ -549,6 +550,13 @@ func (s *Store) reviewVerdictAt(ctx context.Context, project string, id int64, a
 	_ = tx.GetContext(ctx, &orchAssignee, "SELECT COALESCE(assigned_to,'') FROM board_tasks WHERE id=?", id)
 	v.Orchestrator = orchAssignee
 	if err := concludeRound(ctx, tx, project, id, &w, round, approve, v); err != nil {
+		return nil, err
+	}
+	verdictWord := "reject"
+	if approve {
+		verdictWord = "approve"
+	}
+	if err := noteActor(ctx, tx, project, ActorTaskVerdict, strconv.FormatInt(id, 10), verdictWord, actor); err != nil { // who gave the verdict (#25364)
 		return nil, err
 	}
 	if approve && v.Complete { // a playbook rule at require: an approval that would complete the task with too few reviewers is refused (#24790)

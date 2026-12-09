@@ -289,6 +289,12 @@
       "type": "index"
     },
     {
+      "name": "idx_record_actors_ref",
+      "sql": "CREATE INDEX idx_record_actors_ref ON record_actors(board_id, kind, ref, id)",
+      "tbl_name": "record_actors",
+      "type": "index"
+    },
+    {
       "name": "idx_spend_records_asked",
       "sql": "CREATE UNIQUE INDEX idx_spend_records_asked ON spend_records(queue, budget, period) WHERE kind = 'asked'",
       "tbl_name": "spend_records",
@@ -1228,6 +1234,12 @@
       "name": "operator_touch",
       "sql": "CREATE TABLE operator_touch (\n\t\t\tid    INTEGER PRIMARY KEY AUTOINCREMENT,\n\t\t\tat    TEXT NOT NULL,\n\t\t\tkind  TEXT NOT NULL,\n\t\t\tteam  TEXT NOT NULL,\n\t\t\tagent TEXT NOT NULL,\n\t\t\tsource TEXT NOT NULL DEFAULT 'local',\n\t\t\tsurface TEXT NOT NULL DEFAULT ''\n\t\t)",
       "tbl_name": "operator_touch",
+      "type": "table"
+    },
+    {
+      "name": "record_actors",
+      "sql": "CREATE TABLE record_actors (\n\t\tid           INTEGER PRIMARY KEY AUTOINCREMENT,\n\t\tboard_id     TEXT NOT NULL,\n\t\tkind         TEXT NOT NULL,\n\t\tref          TEXT NOT NULL,\n\t\tdetail       TEXT NOT NULL DEFAULT '',\n\t\tat           TEXT NOT NULL,\n\t\tvia_link     TEXT,\n\t\tvia_hub_user TEXT,\n\t\tlocal        INTEGER NOT NULL DEFAULT 0\n\t)",
+      "tbl_name": "record_actors",
       "type": "table"
     },
     {
@@ -10908,6 +10920,142 @@
             }
           ],
           "name": "idx_operator_touch_team_at",
+          "origin": "c",
+          "partial": 0,
+          "seq": 0,
+          "unique": 0
+        }
+      ]
+    },
+    "record_actors": {
+      "columns": [
+        {
+          "cid": 0,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "id",
+          "notnull": 0,
+          "pk": 1,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 1,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "board_id",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 2,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "kind",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 3,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "ref",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 4,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "detail",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 5,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "at",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 6,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "via_link",
+          "notnull": 0,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 7,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "via_hub_user",
+          "notnull": 0,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 8,
+          "dflt_value": "0",
+          "hidden": 0,
+          "name": "local",
+          "notnull": 1,
+          "pk": 0,
+          "type": "INTEGER"
+        }
+      ],
+      "indexes": [
+        {
+          "columns": [
+            {
+              "cid": 1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "board_id",
+              "seqno": 0
+            },
+            {
+              "cid": 2,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "kind",
+              "seqno": 1
+            },
+            {
+              "cid": 3,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "ref",
+              "seqno": 2
+            },
+            {
+              "cid": 0,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "id",
+              "seqno": 3
+            },
+            {
+              "cid": -1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 0,
+              "name": null,
+              "seqno": 4
+            }
+          ],
+          "name": "idx_record_actors_ref",
           "origin": "c",
           "partial": 0,
           "seq": 0,
