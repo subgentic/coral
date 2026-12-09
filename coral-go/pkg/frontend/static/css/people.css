@@ -78,3 +78,5 @@
 /* A list row's person (task #25367, mock part 3): the mark where the owner's round one stands, and who created the item in grey on the second line. */
 .ir-person { display: inline-flex; align-items: center; vertical-align: middle; margin-inline: 6px; }
 .row-made { color: var(--text-muted); }
+
+.row-did { color: var(--text); font-weight: var(--fw-strong); }

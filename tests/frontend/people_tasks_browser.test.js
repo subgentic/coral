@@ -90,6 +90,7 @@ const TASKS = [
             assert.match(line(1), /created by Alex Kim/); assert.match(line(1), /approved by Jonas Weber/);
             assert.equal(mark(2), 'MC', `${label}: Maya rejected task 3, made by Jonas`);
             assert.match(line(2), /created by Jonas Weber/); assert.match(line(2), /rejected by Maya Chen/);
+            assert.equal(await ev(`getComputedStyle(document.querySelector('#team-panel-tasks .row-did')).fontWeight`), '600', `${label}: what they did is bold, as in the mock`);
             assert.equal(mark(3), '', `${label}: an agent's task has no person's mark`);
             assert.doesNotMatch(line(3), /created by/, `${label}: and no created-by line`);
             assert.equal(await ev(`getComputedStyle(document.querySelector('#team-panel-tasks .row-made')).color === getComputedStyle(document.querySelector('#team-panel-tasks .ir-context')).color`), false, `${label}: "created by" is the grey one`);
