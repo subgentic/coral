@@ -1,5 +1,37 @@
 # Release Notes
 
+## v2.1.36 — Who did what on a shared Coral, connect to a running Coral over SSH, tables you can edit
+
+Task numbers in brackets. Built on v2.1.35. A prerelease until the Operator approves it.
+
+### Changes
+
+#### What you will notice first
+
+- **Who sent what, on a shared Coral** (#25340): each post on the board carries one byline, and a person's card shows who they are; Settings shows your name and the people on a shared Coral. Hub viewers see names only.
+- **Who did it, per record** (#25364, #25367): task edits, verdicts, file decisions and the inputs people type to agents are recorded with who made them. The Tasks tab marks who acted last and who created a task, in bold as in the mock, and filters by person.
+- **Connect to a Coral already running over SSH** (#25318): Add computer offers three ways (connect to a running Coral, set Coral up over SSH, or connect by address and key). The key is sealed at rest and never shown in a log or a reply. A version difference warns and never blocks.
+- **Edit tables in place** in the Markdown preview (#25335).
+
+#### Other
+
+- Names: Coral refuses agent names that look like Coral's or another agent's, and agent names that are a person's (#25376).
+- Task outputs: an output's name must match exactly. A near name is refused with the required names and the command to run (#25332). The required outputs show in the assignment notice, the task list, the claim nudge and a ready manifest in task detail (#25351, #25372).
+- What happens when a goal looks done is a team health choice in Team settings: nothing, close it, or ask (#25350, #25415). A goal the person made is still closed by the person.
+- Merges: shipped releases fold, a release branch shows where each change sits, and finding a task's missing commits matches more exactly (#25341, #25375).
+- A queued or auto-claimed `go test` without its own `-timeout` gets the Makefile's 60 minutes, and says so (#25358, #25400).
+
+### Test and gate fixes in this release
+
+- A Go-only change no longer pulls in about 120 frontend suites (#25343).
+- The store's time-order checks cover the new who-did-it records, and the Hub people list keeps write order for rows with the same time (#25405, #25406).
+- Settings and the board load the people list only where a Hub byline shows (#25414).
+- Merges, goal-done and telemetry tests follow the new screens and rules (#25409, #25410, #25413).
+
+### Known issues
+
+- Share to Google is still experimental and off by default.
+
 ## v2.1.35 — Notes on the chat, a steadier screen, Orchestrators that stay awake
 
 Task numbers in brackets. Built on v2.1.34. A prerelease until the Operator approves it.
