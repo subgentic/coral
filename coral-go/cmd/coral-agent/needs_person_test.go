@@ -87,15 +87,44 @@ func TestTheOrchestratorMakesATaskForWhatAGoalNamesForTheirReview(t *testing.T) 
 
 // #16703 (walk 31 F2): an Orchestrator closed a goal the person made before the person reviewed the code. The guide says a person's goal is closed by the person; #20128: the agent posts nothing about it, Needs you shows "Goal looks done" by itself.
 func TestTheOrchestratorLeavesAGoalThePersonMadeToThemAndPostsNothing(t *testing.T) {
-	const rule = "A goal the person made is closed by the person: when its work is finished, do nothing more: it shows in their Needs you as \"Goal looks done\" by itself, and you post nothing about it"
-	if !strings.Contains(agent.DefaultOrchestratorSystemPrompt, rule) {
-		t.Errorf("the orchestrator's default prompt lacks %q", rule)
-	}
 	srv := realDocsServer(t)
 	code, out, errOut := runAgentWithToken(t, srv.URL, "docs", "board")
-	if code != 0 || !strings.Contains(strings.Join(strings.Fields(out), " "), rule) {
-		t.Errorf("docs board lacks the rule (exit %d): %s", code, errOut)
+	if code != 0 {
+		t.Fatalf("docs board: exit %d: %s", code, errOut)
 	}
+	// #25350 intentionally inserted the team's explicit close/ask choices
+	// between ownership and the default silence rule. Check those meanings
+	// separately, allowing Markdown formatting and each surface's phrasing.
+	for name, text := range map[string]string{
+		"orchestrator prompt": agent.DefaultOrchestratorSystemPrompt,
+		"docs board":          out,
+	} {
+		t.Run(name, func(t *testing.T) {
+			flat := strings.Join(strings.Fields(strings.ReplaceAll(text, "`", "")), " ")
+			for _, rule := range []struct {
+				meaning string
+				phrases []string
+			}{
+				{"person owns closure", []string{"A goal the person made is closed by the person"}},
+				{"team choice governs", []string{"follow the team health setting goal_done_action"}},
+				{"silence is the default", []string{"nothing by default", "nothing (default)"}},
+				{"explicit close has a result", []string{"close with a short result"}},
+				{"explicit ask happens once", []string{"ask the Operator once with post --ask", "ask with one post --ask to the Operator"}},
+				{"default does no more", []string{"With nothing selected, do nothing more"}},
+				{"automatic Needs you row", []string{`it shows in their Needs you as "Goal looks done" by itself`}},
+				{"no duplicate post", []string{"you post nothing about it"}},
+			} {
+				found := false
+				for _, phrase := range rule.phrases {
+					found = found || strings.Contains(flat, phrase)
+				}
+				if !found {
+					t.Errorf("missing goal-done guidance: %s (want one of %q)", rule.meaning, rule.phrases)
+				}
+			}
+		})
+	}
+
 }
 
 // #14314 (beta report run 2, item 6): files with the 'for review' tag do reach Needs you, but the team's agents never tagged them. The upload REFUSES --tag "for review" without --question (one line, the decision), and the
