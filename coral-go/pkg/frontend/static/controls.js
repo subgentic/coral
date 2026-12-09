@@ -34,6 +34,7 @@ import { showWorktreeNotice } from './worktree_notice.js';
 import { killLiveSession, dropKilledRows } from './kill_live.js';
 import { MODES, modeFromFooterText, pressesFor } from './mode_cycle.js';
 import { _getXtermModule, sleepingBlocked } from './control_runtime.js';
+import { notesKept } from './chat_notes_kept.js';
 import { hasFailedAttachments, activeUploadPromisesBySession, getPendingAttachments, clearAttachments, openImagePicker } from './image_composer.js';
 import { SVGO } from './svg_open.js';
 
@@ -100,11 +101,13 @@ export async function sendCommand({ nudge = false } = {}) {
 
         const input = document.getElementById("command-input");
         const textPart = input.value.trim();
+        const notes = notesKept(targetSession) ? (await importOnce('./chat_notes.js')).takeNotes(targetSession) : null; // notes on the chat (task #25298): go with the words, after them; gone from the page now, back if this is refused
 
         // Build the full command: image paths + text, space-separated
         const sessionAttachments = getPendingAttachments(targetSession);
         const parts = attachmentsLead(sessionAttachments); // each image's artifact link and one hint to fetch them, never the local path (#5481); the path only for an image with no artifact
-        if (textPart) parts.push(textPart);
+        const body = [textPart, notes && notes.text].filter(Boolean).join("\n\n");
+        if (body) parts.push(body);
 
         const command = parts.join(" ");
         if (!command) { if (nudge) nudgeEmptyInput(); return; }
@@ -125,7 +128,7 @@ export async function sendCommand({ nudge = false } = {}) {
                 input.value = "";
                 clearSentDraft(targetSession); // the box and its saved draft are empty from now: a reload before the answer must not bring the text back (#10085); a refusal puts it back
                 xterm.focusTerminal();
-                accepted.then(ok => _settleSocketSend(targetSession, command, sentAt, ok));
+                accepted.then(ok => _settleSocketSend(targetSession, command, sentAt, ok, textPart, notes));
                 return;
             }
         }
@@ -147,7 +150,7 @@ export async function sendCommand({ nudge = false } = {}) {
                 input.value = "";
                 clearSentDraft(targetSession); // the box and its saved draft are empty from now: a reload before the answer must not bring the text back (#10085); a refusal puts it back
                 xterm.focusTerminal();
-                accepted.then(ok => _settleSocketSend(targetSession, command, sentAt, ok));
+                accepted.then(ok => _settleSocketSend(targetSession, command, sentAt, ok, textPart, notes));
                 return;
             }
         }
@@ -160,6 +163,7 @@ export async function sendCommand({ nudge = false } = {}) {
         clearSentDraft(targetSession);
         const draft = t => { const k = sessionKey(targetSession); if (k) saveSessionDraft(k, t); };
         const notSent = () => {
+            if (notes) notes.restore(targetSession);
             removePendingMessage(sentSessionId, sentAt, { announce: false }); // each refusal below shows the error under the composer, which says why, or says it was not sent when there is no box (#352)
             // The typed text only: the attachments stay attached until a send of them succeeds.
             if (!input.value && state.currentSession && state.currentSession.session_id === sentSessionId) { input.value = textPart; draft(textPart); }
@@ -236,7 +240,7 @@ function clearSentDraft(session) {
 }
 
 /** A composer send over the terminal socket was accepted, refused, or not confirmed though it may have arrived (#3218, #318). */
-function _settleSocketSend(session, command, sentAt, ok) {
+function _settleSocketSend(session, command, sentAt, ok, typed = command, notes = null) {
     const key = sessionKey(session);
     const saved = (key && state.sessionInputText[key]) || "";
     const input = document.getElementById("command-input");
@@ -249,13 +253,14 @@ function _settleSocketSend(session, command, sentAt, ok) {
     if (ok) {
         confirmPendingMessage(session.session_id, sentAt);
         // Text typed since the send is a new draft and stays.
-        if (key && saved.trim() === command) saveSessionDraft(key, "");
+        if (key && saved.trim() === typed) saveSessionDraft(key, "");
         toastSent(command);
         return;
     }
     removePendingMessage(session.session_id, sentAt);
-    if (key && !saved.trim()) saveSessionDraft(key, command);
-    if (onIt && !input.value) input.value = command;
+    if (key && !saved.trim()) saveSessionDraft(key, typed);
+    if (onIt && !input.value) input.value = typed;
+    if (notes) notes.restore(session);
 }
 
 /** The toast that a message was sent (the send status says "Message sent": the toast is for the eyes). The Chat view's pending bubble says Sent itself, and a toast over it covers the message just sent (#11258 item 4), so it is for the Terminal view, which has no bubble. */

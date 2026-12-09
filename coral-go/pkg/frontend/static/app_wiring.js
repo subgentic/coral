@@ -129,6 +129,7 @@ export function wirePaneScroll() {
         const hasSelection = sel && sel.toString().length > 0;
         const inCapture = hasSelection && captureWrapper && sel.anchorNode && captureWrapper.contains(sel.anchorNode);
         state.isSelecting = !!inCapture;
+        if (inCapture) importOnce('./chat_notes.js'); // notes on the chat (task #25298): loaded on the first selection
         if (pauseBadge) pauseBadge.style.display = state.isSelecting ? "" : "none";
     });
 }

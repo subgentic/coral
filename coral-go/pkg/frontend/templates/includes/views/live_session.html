@@ -196,6 +196,7 @@
                                     <button class="btn btn-small" id="sleeping-restart-btn" type="button" data-action="restart" title="Starts a fresh conversation; the instructions are sent again">Restart…</button>
                                 </span>
                             </div>
+                            <div id="chat-notes-strip" class="chat-notes-strip" hidden></div><!-- a phone: the words selected in the chat and Ask (chat_notes.js, task #25298) -->
                             <div id="agent-keys-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
                             <div class="command-pane-body">
                                 <div id="notice-pause-bar" class="composer-hint notice-pause-line notice-pause-idle" role="status"><span class="notice-pause-text"></span> <button type="button" class="btn btn-small notice-pause-resume" data-on-click="notice-pause-toggle" hidden>Resume</button></div><!-- notice_pause.js (#11388) -->
@@ -205,6 +206,7 @@
                                 <p id="composer-hooks-hint" class="composer-hint" hidden></p><!-- Codex's hooks question is open (hooks_review.js, #6409): the instruction as a line that stays while typing, and the box's description -->
                                 <p id="composer-starting-count" class="composer-hint composer-starting-count" aria-hidden="true" hidden></p><!-- #10504: "Starting Claude... 12 s" above the box on a phone, where the keyboard hides the chat's own count; chat_prompt_empty.js writes it each second -->
                                 <p id="composer-starting-hint" class="composer-hint" role="status" hidden></p><!-- #8242: while a new agent starts (agent_starting.js sets its words after it is shown, so a screen reader says them); Send's title says it too, which a phone never shows -->
+                                <div id="chat-notes" class="chat-notes" hidden></div><!-- the notes on the chat, sent with the next message (chat_notes.js, task #25298) -->
                                 <div id="image-attachments" class="image-attachments"></div>
                                 <div id="image-attach-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
                                 <div class="command-editor">

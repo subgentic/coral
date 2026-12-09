@@ -12,6 +12,7 @@ import { syncPendingBubbles, syncWorkingIndicator } from './pending_messages.js'
 import { keptPages } from './chat_kept_pages.js';
 import { syncJumpToLatest } from './chat_jump_latest.js';
 import { syncEmptyState } from './chat_prompt_empty.js';
+import { notesKept } from './chat_notes_kept.js';
 
 // A trimmed message (#3723) keeps its absolute index, so its card can load it in full.
 export function noteIndexes(messages, start) {
@@ -83,4 +84,5 @@ export function _syncAfterHistory(container, session, data) {
         container.scrollTop = container.scrollHeight;
     }
     syncJumpToLatest();
+    if (notesKept(session)) importOnce('./chat_notes.js'); // notes kept for this agent (task #25298): the module draws them, and follows the chat from then on
 }

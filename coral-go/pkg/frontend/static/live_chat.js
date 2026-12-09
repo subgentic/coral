@@ -4,20 +4,20 @@
 import './hooks_review.js';
 import { state } from './state.js';
 import { importOnce } from './import_once.js';
-import { escapeHtml, showToast, copyText } from './utils.js';
+import { showToast, copyText } from './utils.js';
 import './actions.js';
 import './platform/detect.js';
 import './xterm_renderer.js';
 import './vendor_loader.js';
 import './agent_view.js';
 import './render.js';
-import { chatAgentAdapter } from './chat_agents.js';
+import './chat_agents.js';
 import './server_base.js';
 import './server_status.js';
 import './terminal_gone.js';
 import './overload.js';
 import './local_store.js';
-import { htmlToElement } from './chat_content.js';
+import './chat_content.js';
 import './saved_marks.js';
 import './pasted_content.js';
 import './chat_page.js';
@@ -25,15 +25,15 @@ import { ownPromptCard } from './needs_input_card.js';
 import './pending_messages.js';
 import './safe_storage.js';
 import './chat_thumbs.js';
-import { renderToolCard } from './chat_tool_cards.js';
+import './chat_tool_cards.js';
 import { bubbleSource } from './chat_messages.js';
 import './chat_kept_pages.js';
 import './chat_jump_latest.js';
 import './command_autosize.js';
 import './chat_announce.js';
 import { wireMessageActions } from './message_actions.js';
-import { historyGeneration } from './live_history.js';
-import { fetchChatMessage } from './live_history_fetch.js';
+import './live_history.js';
+import './live_history_fetch.js';
 import { prefetchTerminal } from './live_view_mode.js';
 export { clearKeptChatPages } from './chat_kept_pages.js';
 export { renderTranscript } from './chat_messages.js';
@@ -44,58 +44,16 @@ export { refreshLiveHistory, chatHasOlder, loadMoreHistory, jumpToLiveMessage, s
 export { getLiveViewMode, clearViewOverride, effectiveLiveViewMode, applyLiveViewMode, terminalPrefetch, setLiveViewMode, showTerminalView, showChatView } from './live_view_mode.js';
 export { stitchPages } from './live_history_render.js';
 
-// Opening a card whose tool or output was shortened loads its message in full and shows that in
-// the card. Checked by tool_use_id, so a transcript that changed underneath shows nothing wrong:
-// the card then says its text was shortened.
-async function loadTrimmedCard(card) {
-    const session = state.currentSession;
-    if (!session || card.dataset.trimLoading) return;
-    card.dataset.trimLoading = "1";
-    const generation = historyGeneration;
-    try {
-        const toolUseId = card.dataset.toolUseId || "";
-        if (card.dataset.trimUse !== undefined) {
-            const msg = await fetchChatMessage(session, Number(card.dataset.trimUse));
-            if (generation !== historyGeneration) return;
-            const tool = (msg && Array.isArray(msg.tool_uses) ? msg.tool_uses : []).find(t => (t.tool_use_id || "") === toolUseId);
-            if (!tool || tool.trimmed) throw new Error("the message changed");
-            const fresh = htmlToElement(renderToolCard(tool, chatAgentAdapter(session.agent_type)));
-            const body = card.querySelector(":scope > .tool-call-body");
-            const outputs = [...body.querySelectorAll(":scope > .tool-card-output")];
-            body.replaceChildren(...fresh.querySelector(".tool-call-body").childNodes, ...outputs);
-            delete card.dataset.trimUse;
-        }
-        if (card.dataset.trimResult !== undefined) {
-            const msg = await fetchChatMessage(session, Number(card.dataset.trimResult));
-            if (generation !== historyGeneration) return;
-            if (!msg || msg.type !== "tool_result" || (msg.tool_use_id || "") !== (card.dataset.trimResultId || "") || msg.trimmed) {
-                throw new Error("the message changed");
-            }
-            const pre = card.querySelector(".tool-card-output > pre");
-            if (pre) pre.textContent = msg.content || "";
-            delete card.dataset.trimResult;
-            delete card.dataset.trimResultId;
-        }
-    } catch (e) {
-        if (generation !== historyGeneration) return;
-        const body = card.querySelector(":scope > .tool-call-body");
-        if (body && !body.querySelector(":scope > .tool-card-trim-note")) {
-            body.insertAdjacentHTML("beforeend", `<div class="tool-card-trim-note">Shortened; the full text couldn't be loaded (${escapeHtml(e.message || "error")}).</div>`);
-        }
-    } finally {
-        delete card.dataset.trimLoading;
-    }
-}
-
 // toggle doesn't bubble: caught on the way down.
 document.addEventListener("toggle", (e) => {
     const card = e.target;
     if (!card || !card.open || !card.classList || !card.classList.contains("tool-call")) return;
-    if (card.dataset.trimUse !== undefined || card.dataset.trimResult !== undefined) loadTrimmedCard(card);
+    if (card.dataset.trimUse !== undefined || card.dataset.trimResult !== undefined) importOnce('./chat_trimmed_card.js').then(m => m.loadTrimmedCard(card)).catch(() => {}); // loaded when a shortened card is opened, not at start
 }, true);
 
 
 wireMessageActions(document.getElementById("live-history-messages")); // the chat container is in the page from the start
+
 
 document.addEventListener("click", (e) => {
     const btn = e.target.closest && e.target.closest(".chat-msg-menu-btn");
