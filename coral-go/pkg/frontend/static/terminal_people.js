@@ -4,6 +4,36 @@ import { escapeHtml } from './utils.js';
 import { loadStyles } from './lazy_styles.js';
 import { screenElement } from './xterm_internals.js';
 
+// A terminal owns one scheduler regardless of its retained marker count.
+const terminals = new WeakMap();
+function layoutsFor(terminal) {
+    if (terminals.has(terminal)) return terminals.get(terminal);
+    const entries = new Set();
+    let frame = null;
+    const schedule = () => {
+        if (frame !== null) return;
+        frame = requestAnimationFrame(() => {
+            frame = null;
+            for (const entry of entries) entry.layout();
+        });
+    };
+    const repaint = () => { for (const entry of entries) entry.paint(); };
+    const subscriptions = [terminal.onRender(schedule), terminal.onScroll(schedule), terminal.onResize(repaint)];
+    document.addEventListener('coral:agent-writers', repaint);
+    document.addEventListener('coral:people', repaint);
+    const owner = { entries, schedule, remove(entry) {
+        entries.delete(entry);
+        if (entries.size) return;
+        cancelAnimationFrame(frame);
+        for (const subscription of subscriptions) subscription.dispose();
+        document.removeEventListener('coral:agent-writers', repaint);
+        document.removeEventListener('coral:people', repaint);
+        terminals.delete(terminal);
+    } };
+    terminals.set(terminal, owner);
+    return owner;
+}
+
 export async function decorateInput(terminal, marker, input, server, session) {
     const [{ bylineHtml, personOf, loadPeople }, { hasMultipleWriters, loadWriters }] = await Promise.all([importOnce('./people.js'), importOnce('./agent_writers.js')]);
     await Promise.all([loadPeople(false, server), loadWriters(session, server, true), loadStyles('chat_people.css')]);
@@ -11,13 +41,10 @@ export async function decorateInput(terminal, marker, input, server, session) {
     const decoration = terminal.registerDecoration({ marker, width: terminal.cols, layer: 'top' });
     if (!decoration) { marker.dispose(); return; }
     const at = new Date(input.at), time = Number.isNaN(at.getTime()) ? '' : at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
-    let element, frame;
-    const scheduleLayout = () => {
-        cancelAnimationFrame(frame);
-        frame = requestAnimationFrame(layout);
-    };
+    let element;
+    const owner = layoutsFor(terminal);
     const layout = () => {
-        if (!element || element.hidden || marker.isDisposed) return;
+        if (!element?.isConnected || element.hidden || marker.isDisposed) return;
         const label = element.firstElementChild;
         const screen = screenElement(terminal);
         if (!label || !screen) return;
@@ -67,21 +94,13 @@ export async function decorateInput(terminal, marker, input, server, session) {
         element.tabIndex = 0;
         element.innerHTML = `<span class="terminal-person-label">${bylineHtml(person, { withMark: true })}<span>${input.kind === 'pressed' ? 'pressed' : 'typed'}</span><time>${escapeHtml(time)}</time></span>`;
         element.firstElementChild.hidden = true;
-        scheduleLayout();
+        owner.schedule();
     };
-    const renderSubscription = terminal.onRender(scheduleLayout);
-    const scrollSubscription = terminal.onScroll(scheduleLayout);
-    const resizeSubscription = terminal.onResize(paint);
+    const entry = { layout, paint };
+    owner.entries.add(entry);
     decoration.onRender(el => { element = el; paint(); });
-    document.addEventListener('coral:agent-writers', paint);
-    document.addEventListener('coral:people', paint);
     marker.onDispose(() => {
-        document.removeEventListener('coral:agent-writers', paint);
-        document.removeEventListener('coral:people', paint);
-        cancelAnimationFrame(frame);
-        renderSubscription.dispose();
-        resizeSubscription.dispose();
-        scrollSubscription.dispose();
+        owner.remove(entry);
         decoration.dispose();
     });
 }
