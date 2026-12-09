@@ -96,9 +96,6 @@ func (h *SessionsHandler) Send(w http.ResponseWriter, r *http.Request) {
 		h.notePersonMessage(r.Context(), body.SessionID, tracking.MessageViaComposerHTTP, sentAt)
 	}
 	if humanInputCaller(r) && h.bs != nil { // who typed it, as the opaque key the dashboard joins to a name (task #25364); never the text, never the terminal bytes
-		_ = h.bs.NoteInputActor(r.Context(), body.SessionID, "Operator", sentAt)
-	}
-	if humanInputCaller(r) && h.bs != nil { // who typed it, as the opaque key the dashboard joins to a name (task #25364); never the text, never the terminal bytes
 		_ = h.bs.NoteInputActor(r.Context(), body.SessionID, "Operator", body.Command)
 	}
 	if humanInputCaller(r) {

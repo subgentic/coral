@@ -541,6 +541,7 @@ var operatorOnlyRoutes = map[string]string{
 	"PUT /api/team-members/{memberID}/search-access":            "change how far an agent's chat search reaches",
 	"GET /api/search-access/log":                                "read the log of search access (raises and reads above own)",
 	"GET /api/people":                                           "read the names of the people who post here",
+	"GET /api/record-actors":                                    "read who sent an input to an agent or decided a file (#25364): opaque keys, never a name",
 	"PUT /api/people/{key}/name":                                "rename a person who posts here",
 	"POST /api/teams/generate":                                  "generate a team",
 	"PUT /api/settings/git-diff-mode":                           "change the diff mode",
