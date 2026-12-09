@@ -8,7 +8,7 @@ const BASE = require('./test_base').BASE;
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
-    const { settle, coralReady } = require('./helpers/wait').bind(ev);
+    const { settle, coralReady, waitStable } = require('./helpers/wait').bind(ev);
     const guard = await require('./helpers/settings_guard').guardSettings(); // the answers this suite saves are taken out again (#4849)
     const shot = require('./helpers/scene_shots')(Page, 'usage-offer-clearance');
     const MOD = `(window.__coralStatic || '/static/')`;
@@ -29,6 +29,8 @@ const BASE = require('./test_base').BASE;
             })()`);
             await ev(`window.switchNavTab('hub-inbox'); true`);
             await settle(600);
+            await ev(`document.fonts.ready.then(() => true)`);
+            await waitStable(`JSON.stringify(document.querySelector('.layout').getBoundingClientRect().toJSON())`, 'the loaded Inbox geometry', 400);
             const before = await ev(`JSON.stringify([...document.querySelectorAll('main, header.top-bar, .phone-nav')].filter(e => e.getClientRects().length).map(e => { const b = e.getBoundingClientRect(); return [e.tagName, Math.round(b.top), Math.round(b.left), Math.round(b.width)]; }))`);
             assert.equal(await ev(`import(${MOD} + 'usage_offer.js').then(m => m.offerUsageStats())`), true, `${w}: asked`);
             await waitFor(`!!document.getElementById('usage-offer-banner')`, 'the strip', { timeout: 6000 });
