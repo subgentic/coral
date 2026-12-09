@@ -349,7 +349,7 @@ func (h *BoardHandler) ReassignTask(w http.ResponseWriter, r *http.Request) {
 	if refused {
 		return
 	}
-	task, err := h.bs.ReassignTask(r.Context(), project, taskID, body.Assignee)
+	task, err := h.bs.ReassignTaskBy(r.Context(), project, taskID, body.Assignee, body.SubscriberID) // who did it, for the task's steps (#25366)
 	if err != nil {
 		if errors.Is(err, board.ErrTaskReassignRefused) {
 			errConflict(w, err.Error()) // a state that cannot move this way: the reason says what does (#12869)

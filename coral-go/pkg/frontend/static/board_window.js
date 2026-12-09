@@ -13,7 +13,7 @@ import { getAgentColor, isOperatorId, OPERATOR_ID, escapeAttr, boardMessageColor
 let boardLeadName = () => ''; importOnce('./board_members.js').then(m => { boardLeadName = m.boardLeadName; }).catch(() => {}); // not awaited: board_members.js loads the board's own modules, and this one is among them
 const { isSelectMode, isSelected } = await importOnce('./board_export.js'); // a part of the board page's group: loaded with it
 import { toggleRow, revealRow, sameDay, dayDividerHtml, refreshReplies, countPills } from './board_table.js';
-const { rowParts, replyCounts, senderHtml, showsPerson, watchPeople } = await importOnce('./board_row_head.js'); // the Table view's row head (task #22445): not at start
+const { rowParts, replyCounts, senderHtml, showsPerson, watchPeople, askLineHtml } = await importOnce('./board_row_head.js'); // the Table view's row head (task #22445): not at start
 watchPeople(() => { if (bs._allMessages?.length && document.getElementById('mb-messages')) renderMessages(bs._allMessages, { keepAnchor: true }); }); // who sent what (task #25340): a new person or name draws the rows again
 let counted = { of: null, n: 0, by: {} }; // the reply counts of the loaded messages, read again when they change
 const repliesTo = id => { const all = bs._allMessages; if (counted.of !== all || counted.n !== all.length) counted = { of: all, n: all.length, by: replyCounts(all) }; return counted.by[id] || 0; };
@@ -220,6 +220,7 @@ function renderBoardItem(item, prev) {
             </div>
             ${parts.tagsOpen}
             <div class="mb-message-body" id="mbd-${Number(m.id)}">${renderBoardMessageBody(m, bs.currentProject || '')}</div>
+            ${askLineHtml(m, splitKey(bs.currentProject || '').server)}
             ${messageAttachmentsHtml(m)}
             ${replyWithHtml(m)}
             ${parts.actions}

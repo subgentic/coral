@@ -63,6 +63,7 @@ GET /api/board/{project}/tasks/{taskID}/artifact-content view
 GET /api/board/{project}/tasks/{taskID}/changes.diff view
 GET /api/board/{project}/tasks/{taskID}/cost view
 GET /api/board/{project}/tasks/{taskID}/history view
+GET /api/board/{project}/tasks/{taskID}/steps view
 GET /api/board/{project}/waits view
 GET /api/board/{project}/waits/poll view
 GET /api/board/{project}/working-mode view

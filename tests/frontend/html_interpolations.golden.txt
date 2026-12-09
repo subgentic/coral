@@ -34,6 +34,7 @@
 1	board_chat.js	_formatTime(m.created_at)
 1	board_chat.js	alignClass
 1	board_chat.js	askBadge(m)
+1	board_chat.js	askLineHtml(m, splitKey(_activeBoardChat || '').server)
 1	board_chat.js	boardMessageColorStyle(color)
 1	board_chat.js	checkbox
 1	board_chat.js	count
@@ -85,6 +86,7 @@
 1	board_window.js	BOARD_SAVE_BUTTON(bs.currentProject || '', keyLabel(bs.currentProject || ''), String(m.created_at || ''), Stri
 1	board_window.js	alignClass
 1	board_window.js	askBadge(m)
+1	board_window.js	askLineHtml(m, splitKey(bs.currentProject || '').server)
 1	board_window.js	boardMessageColorStyle(color)
 1	board_window.js	checkbox
 1	board_window.js	externalMessageBadge(m)
@@ -529,6 +531,10 @@
 1	task_detail_html.js	uriDisplay
 1	task_detail_html.js	uriDisplay ? `<div>${uriDisplay}</div>` : ''
 2	task_detail_html.js	warningClass
+1	task_steps_view.js	bylineHtml(p, { withMark: true })
+2	task_steps_view.js	extra
+1	task_steps_view.js	steps.map(st => stepRowHtml(st, server)).join('')
+2	task_steps_view.js	when
 1	team_availability.js	(data.health_report || []).map(item => `<li>${escapeHtml(item)}</li>`).join('')
 1	team_availability.js	Object.entries(labels).filter(([key]) => data.summary[key] || key === 'available').map(([key,label]) => `<div 
 1	team_availability.js	a.tasks.length ? `<ul>${tasks(a.tasks)}</ul>` : ''

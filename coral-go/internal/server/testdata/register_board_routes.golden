@@ -77,6 +77,7 @@ GET /api/board/{project}/tasks/{taskID}/changes.diff | (*BoardHandler).TaskChang
 GET /api/board/{project}/tasks/{taskID}/cost | (*BoardHandler).TaskLiveCost-fm
 GET /api/board/{project}/tasks/{taskID}/history | (*BoardHandler).TaskHistory-fm
 GET /api/board/{project}/tasks/{taskID}/review-size | (*BoardHandler).TaskReviewSize-fm
+GET /api/board/{project}/tasks/{taskID}/steps | (*BoardHandler).TaskSteps-fm
 GET /api/board/{project}/waits | (*BoardHandler).GetActiveWait-fm
 GET /api/board/{project}/waits/poll | (*BoardHandler).PollWait-fm
 GET /api/board/{project}/workers | (*BoardHandler).Workers-fm

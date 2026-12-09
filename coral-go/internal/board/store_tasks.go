@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/subgentic/coral/internal/ptr"
 	"sort"
 	"strconv"
 	"strings"
@@ -169,6 +170,9 @@ func (s *Store) CreateTaskWithOpts(ctx context.Context, project, title, body, pr
 	}
 	taskID, _ := result.LastInsertId()
 	_ = s.NoteActor(ctx, project, ActorTaskCreate, strconv.FormatInt(taskID, 10), "", createdBy) // who made it, for the Inbox row (task #25367)
+	if err := noteStep(ctx, s.db, project, taskID, StepCreated, createdBy, ptr.Value(assignPtr), ""); err != nil { // who made it, and for whom (#25366)
+		return nil, err
+	}
 	// Keep new tasks unclaimable until configuration and dependencies are stored.
 	// #13566: not a writer of what the team's artifact list reads (lst_art_refs: the task's artifacts and the completion review's submitter, time and artifacts, and the columns of a task that has artifacts): a new task has no artifacts: the list only walks tasks that have some
 	if err := saveWorkflow(ctx, s.db, taskID, w); err != nil {
@@ -891,6 +895,10 @@ func (s *Store) claimOne(ctx context.Context, project, subscriberID string, task
 		tx.Rollback()
 		return false, err
 	}
+	if err := noteStep(ctx, tx, project, taskID, StepClaimed, subscriberID, "", ""); err != nil { // who took it, and when (#25366)
+		tx.Rollback()
+		return false, err
+	}
 	if err := snapshotClaimWorkflow(ctx, tx, project, taskID, inputs); err != nil {
 		tx.Rollback()
 		return false, err
@@ -987,6 +995,11 @@ func (e *NotAssigneeError) Error() string { return e.Msg }
 // Works on pending, in_progress, or blocked tasks, preserving blocked status.
 // If assignee is empty, the task becomes unassigned.
 func (s *Store) ReassignTask(ctx context.Context, project string, taskID int64, assignee string) (*Task, error) {
+	return s.ReassignTaskBy(ctx, project, taskID, assignee, "")
+}
+
+// ReassignTaskBy is ReassignTask with who did it, for the task's steps (#25366): "" when the caller does not say.
+func (s *Store) ReassignTaskBy(ctx context.Context, project string, taskID int64, assignee, actor string) (*Task, error) {
 	// A review task's reviewer is a place in the reviewed task's round: it moves together with the round's name for it, so it has its own path (#14866; it was refused before, #5191).
 	if w, err := loadWorkflow(ctx, s.db, taskID); err == nil && w.ReviewOf > 0 {
 		return s.reassignReviewTask(ctx, project, taskID, w.ReviewOf, assignee)
@@ -1006,6 +1019,9 @@ func (s *Store) ReassignTask(ctx context.Context, project string, taskID int64, 
 	n, _ := result.RowsAffected()
 	if n == 0 {
 		return nil, s.reassignRefusal(ctx, project, taskID)
+	}
+	if err := noteStep(ctx, s.db, project, taskID, StepAssigned, actor, assignee, ""); err != nil { // who assigned it to whom (#25366)
+		return nil, err
 	}
 
 	return s.getTaskByID(ctx, project, taskID)
@@ -1196,6 +1212,9 @@ func (s *Store) CancelTask(ctx context.Context, project string, taskID int64, su
 	n, _ := result.RowsAffected()
 	if n == 0 {
 		return nil, fmt.Errorf("task #%d cannot be cancelled (already completed or not found)", taskID)
+	}
+	if err := noteStep(ctx, tx, project, taskID, StepCancelled, subscriberID, "", ptr.Value(message)); err != nil { // (#25366)
+		return nil, err
 	}
 	if w, err := loadWorkflow(ctx, tx, taskID); err == nil {
 		if err := closeReviewTasks(ctx, tx, project, taskID, w, subscriberID, "cancelled"); err != nil {
