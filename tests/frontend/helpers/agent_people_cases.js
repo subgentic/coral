@@ -1,5 +1,6 @@
 'use strict';
 const assert = require('node:assert/strict');
+const { framesJs } = require('./wait');
 const { sqliteExec } = require('./sqlite');
 
 // Real dashboard modules, real xterm, and the isolated server's actor read. The
@@ -43,9 +44,9 @@ module.exports = async ({ ev, waitFor, boardFile, mayaKey, mayaLink, mayaUser })
         assert.deepEqual(await ev(`[...document.querySelectorAll('#agent-people-fixture .role-label b')].map(e=>e.textContent)`), ['Alex Kim', 'Maya Chen']);
         await waitFor(`!!document.querySelector('#agent-people-fixture .terminal-person-rule:not([hidden])')`, 'terminal mark appears for multiple writers');
         assert.equal(await ev(`window.__peopleTerm.buffer.active.getLine(0).translateToString(true)`), 'agent output', 'names never enter terminal bytes');
-        await ev(`(async()=>{const term=window.__peopleTerm;await new Promise(resolve=>term.write('X'.repeat(60),resolve));await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);})()`);
+        await ev(`(async()=>{const term=window.__peopleTerm;await new Promise(resolve=>term.write('X'.repeat(60),resolve));await ${framesJs(2)};})()`);
         assert.equal(await ev(`document.querySelector('#agent-people-fixture .terminal-person-label').hidden`), true, 'a full input row never receives an overlapping label');
-        await ev(`(async()=>{const term=window.__peopleTerm;await new Promise(resolve=>term.write('\\r\\x1b[2Kshort',resolve));await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);})()`);
+        await ev(`(async()=>{const term=window.__peopleTerm;await new Promise(resolve=>term.write('\\r\\x1b[2Kshort',resolve));await ${framesJs(2)};})()`);
         assert.equal(await ev(`document.querySelector('#agent-people-fixture .terminal-person-label').hidden`), false, 'the label returns when the row has free space');
         await ev(`window.__peopleMarker.dispose(); true`);
         await waitFor(`!document.querySelector('#agent-people-fixture .terminal-person-rule')`, 'disposed marker removes its label');

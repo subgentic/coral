@@ -1,5 +1,6 @@
 'use strict';
 const assert = require('node:assert/strict');
+const { framesJs } = require('./wait');
 const { sqliteExec } = require('./sqlite');
 const { readyMock } = require('./ready_mock_agent');
 
@@ -69,7 +70,7 @@ module.exports = async ({ ev, waitFor, api, boardFile, mayaKey, mayaLink, mayaUs
         await waitFor(`(()=>{const el=document.querySelector('#xterm-container .terminal-person-label');if(!el)return false;if(el.hidden)return true;return [el,...(el.classList.contains('terminal-person-initials')?[]:[el.querySelector('time')])].every(e=>{const r=e.getBoundingClientRect();return r.width>0 && r.left>=0 && r.right<=innerWidth-2;});})()`, 'terminal label is actually inside the phone viewport').catch(async e=>{throw new Error(e.message+' '+JSON.stringify(await ev(`(()=>{const label=document.querySelector('#xterm-container .terminal-person-label');const rule=label?.parentElement;const rect=el=>el?({left:el.getBoundingClientRect().left,right:el.getBoundingClientRect().right,width:el.clientWidth,maxWidth:el.style.maxWidth}):null;return {label:rect(label),rule:rect(rule),container:rect(document.getElementById('xterm-container'))};})()`)));});
         const assertNoOverlap = async () => {
             assert.equal(await ev(`(async()=>{
-                await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);
+                await ${framesJs(2)};
                 const {getTerminal}=await import(${root}+'xterm_renderer.js');const term=getTerminal();
                 const screen=term.element.querySelector('.xterm-screen');const cell=screen.clientWidth/term.cols;
                 return [...document.querySelectorAll('.terminal-person-rule:not([hidden])')].every(rule=>{
