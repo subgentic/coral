@@ -39,7 +39,7 @@ const WINDOWS = `(() => {
             await ev(`(async () => { const S = (n) => import((window.__coralStatic || '/static/') + n); const st = (await S('state.js')).state; st.hub = true; st.servers = [{ id: 'ssh-box', label: 'Build box', status: 'online' }];
                 (await S('servers_tab.js')).updateServersTabVisibility(); window.switchNavTab('servers'); return true; })()`);
             await waitFor(`!!document.querySelector('#servers-tab-body [data-action="add"]')`, 'the Add computer button', 10000);
-            await ev(`document.querySelector('#servers-tab-body [data-action="add"]').click(); true`); await waitFor(`!!document.querySelector('.ssh-choice[data-way="setup"]')`, 'Add computer\'s ways (task #25318)', 8000); await ev(`document.querySelector('.ssh-choice[data-way="setup"]').click(); true`);
+            await ev(`document.querySelector('#servers-tab-body [data-action="add"]').click(); true`); await waitFor(`!!document.querySelector('.ssh-choice[data-way="setup"]')`, 'Add computer\'s ways', 8000); await ev(`document.querySelector('.ssh-choice[data-way="setup"]').click(); true`);
             await waitFor(`!!document.getElementById('ssh-host')`, 'the host form', 8000);
             await ev(`(() => { const i = document.getElementById('ssh-host'); i.value = 'Chris@pc.example.com'; i.dispatchEvent(new Event('input')); document.querySelector('.ssh-form').requestSubmit(); return true; })()`);
             await waitFor(`!!${btn('Connect')}`, 'the plan', 8000);

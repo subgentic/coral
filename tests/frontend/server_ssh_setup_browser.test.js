@@ -59,7 +59,7 @@ const HUB = `(() => {
             await shot(`ssh-servers-${label}`);
 
             // setup: target
-            await ev(`document.querySelector('#servers-tab-body [data-action="add"]').click(); true`); await waitFor(`!!document.querySelector('.ssh-choice[data-way="setup"]')`, 'Add computer\'s ways (task #25318)', 8000); await ev(`document.querySelector('.ssh-choice[data-way="setup"]').click(); true`);
+            await ev(`document.querySelector('#servers-tab-body [data-action="add"]').click(); true`); await waitFor(`!!document.querySelector('.ssh-choice[data-way="setup"]')`, 'Add computer\'s ways', 8000); await ev(`document.querySelector('.ssh-choice[data-way="setup"]').click(); true`);
             await waitFor(`!!document.getElementById('ssh-host')`, 'the host form', 8000); await settle(200);
             check(`${label}: the SSH config hosts are the choices`, JSON.stringify(await ev(`[...document.querySelectorAll('#ssh-picked option')].map(o => o.value)`)) === JSON.stringify(['', 'build-box', 'second']));
             check(`${label}: the form fits the page`, await ev(noOverflow));
