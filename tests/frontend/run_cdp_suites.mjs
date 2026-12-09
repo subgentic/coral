@@ -101,7 +101,7 @@ import { fileURLToPath } from 'node:url';
 import { classifySuites, problems } from './suites.mjs';
 import { durationsFile, loadDurations, orderLongestFirst, partsByDuration } from './suite_order.mjs';
 import { failingOutput } from './failing_output.mjs';
-import { suiteTimeoutS } from './suite_timeout.mjs';
+import { suiteTimeoutS, MANUAL_SUITES } from './suite_timeout.mjs';
 import { shardDirName } from './shard_dir.mjs';
 import { pruneOldRunFolders, stripOldRunFolders, liveRunFolders, KEEP_RUNS, KEEP_HOURS, BINARY_HOURS } from './helpers/run_folders.mjs';
 import { localShardDefault } from './helpers/local_shards.mjs';
@@ -693,8 +693,9 @@ for (const t of TMUX_SUITES) if (!suites.cdp.includes(t)) { console.error(`TMUX_
 // suite from one queue, and a long suite left to the end of an alphabetical queue would leave the other shards idle (#3916).
 const suiteDurations = loadDurations(durationsFile(here));
 let tests = sequencesOnly ? [] : (strictOnly ? (prodTier ? [...STRICT_SUITES, ...PROD_TIER_EXTRA].filter(f => !(f in PROD_TIER_SKIPPED)) : STRICT_SUITES) : tmuxOnly ? TMUX_SUITES : [...suites.cdp, ...suites.server].filter(f => MAIN_BACKEND !== 'default' || !TMUX_ONLY_SUITES.includes(f)))
-  .filter(f => !(f in GATE_SKIPPED)).filter(f => !only || only.split(',').some(o => f.includes(o))).sort();
+  .filter(f => !(f in GATE_SKIPPED)).filter(f => !(f in MANUAL_SUITES) || (only && only.split(',').some(o => f.includes(o)))).filter(f => !only || only.split(',').some(o => f.includes(o))).sort();
 for (const [n, why] of Object.entries(GATE_SKIPPED)) console.log(`skipped everywhere: ${n}: ${why}`);
+for (const [n, why] of Object.entries(MANUAL_SUITES)) if (!tests.includes(n)) console.log(`manual suite, not in this run: ${n}: ${why}`);
 // Suites known to fail on Windows only (windows_known_reds.json, each with its reason) are left out there; every entry must still be a CDP suite.
 const windowsReds = JSON.parse(fs.readFileSync(path.join(here, 'windows_known_reds.json'), 'utf8'));
 delete windowsReds._about;
@@ -886,13 +887,15 @@ async function runAttempt(t, shard) {
     let firstOut = 0; const sawOutput = () => { if (!firstOut) firstOut = Date.now(); };
     p.stdout.once('data', sawOutput); p.stderr.once('data', sawOutput);
     let timedOut = false;
+    // A suite that is still running after two minutes says so every two minutes, with its name and its limit, so a part that ends at its job timeout names the suite it was in (task #25342: the log was silent for 24 minutes).
+    const beat = setInterval(() => console.log(`  [runner] still running: ${t} (${Math.round((Date.now() - started) / 1000)} s of its ${limitS} s limit, shard ${shard.n})`), 120000); beat.unref();
     const timer = setTimeout(async () => { timedOut = true; try { await Promise.race([captureTimeoutEvidence(shard, t), sleep(45000)]); } catch { /* the capture never keeps the kill from happening, and never holds it more than 45 s */ } killTree(p); }, limitS * 1000);
     let closed = false;
     p.on('close', () => { closed = true; });
-    p.on('error', e => { clearTimeout(timer); untrack(p); resolve({ status: 'fail', code: 'spawn', secs: '0.0', shard: shard.n, log: shard.log, out: `[runner] could not start the suite: ${e.message}` }); });
+    p.on('error', e => { clearTimeout(timer); clearInterval(beat); untrack(p); resolve({ status: 'fail', code: 'spawn', secs: '0.0', shard: shard.n, log: shard.log, out: `[runner] could not start the suite: ${e.message}` }); });
     p.on('exit', async code => {
       const tExit = Date.now();
-      clearTimeout(timer);
+      clearTimeout(timer); clearInterval(beat);
       const secs = ((Date.now() - started) / 1000).toFixed(1);
       // Anything the suite left running in its process group (a helper it spawned) goes with it; then give
       // the output pipes a moment to drain, without waiting on a straggler that kept stdout open.
