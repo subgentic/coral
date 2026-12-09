@@ -53,7 +53,8 @@ func TestAClaudeCommandWhoseSlotIsRemoteIsAnsweredWithTheCommandToRunThere(t *te
 
 	out := post("A", "t1", cmd)
 	assert.Nil(t, out["refuse"])
-	assert.Nil(t, out["run"], "the Mac's own grant runs as typed")
+	// the Mac's own grant runs here: the agent's own line with only the go test timeout added (#25358), never sent anywhere
+	assert.Equal(t, "cd coral-go && SECRET=hunter2 go test -timeout 60m ./... | tail", out["run"], "the Mac's own grant runs here, with only -timeout added")
 
 	out = post("B", "t2", cmd) // the next slot of the pool is Frontier's
 	assert.Nil(t, out["refuse"], "no refusal telling the agent to retype")
