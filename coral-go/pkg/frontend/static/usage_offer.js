@@ -47,9 +47,11 @@ async function saveAnswer(answer) {
     } catch { return false; }
 }
 
+let closeUsage = () => {};
 async function showUsageBanner() {
     await loadStyles('usage_offer.css'); // drawn once its rules apply: a strip drawn before them would show in the page's flow for a moment
     if (document.getElementById(ALERTS_BANNER_ID)) return; // the alert offer arrived while the sheet loaded
+    closeUsage();
     document.getElementById(BANNER_ID)?.remove();
     const banner = document.createElement('div');
     banner.id = BANNER_ID; banner.className = 'notice notice-info notice-bar notice-float usage-offer-banner'; banner.setAttribute('role', 'region'); banner.setAttribute('aria-label', 'Usage statistics');
@@ -62,7 +64,7 @@ async function showUsageBanner() {
     const answer = async value => {
         yes.disabled = no.disabled = true;
         if (await saveAnswer(value)) {
-            banner.remove();
+            closeUsage();
             showToast(THANKS_TEXT);
         } else {
             yes.disabled = no.disabled = false;
@@ -73,6 +75,11 @@ async function showUsageBanner() {
     no.addEventListener('click', () => void answer('no'));
     btns.append(yes, no);
     banner.append(text, btns);
+    const root = document.documentElement;
+    const fit = () => root.style.setProperty('--usage-offer-height', `${banner.getBoundingClientRect().height}px`);
+    const observer = new ResizeObserver(fit);
+    closeUsage = () => { observer.disconnect(); banner.remove(); root.style.removeProperty('--usage-offer-height'); };
     document.body.append(banner);
+    fit(); observer.observe(banner);
     announceNotice(text.firstChild.textContent.trim()); // a strip drawn with its words is not reliably read out: the notices' own live region says the sentence once (as the alert offer does)
 }

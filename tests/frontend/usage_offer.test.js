@@ -10,6 +10,12 @@ const { JSDOM } = require('jsdom');
     const dom = new JSDOM('<!doctype html><body></body>', { url: 'http://127.0.0.1:8450/', pretendToBeVisual: true });
     for (const k of ['window', 'document', 'localStorage', 'navigator']) Object.defineProperty(globalThis, k, { value: dom.window[k], configurable: true, writable: true });
     for (const k of ['MutationObserver', 'HTMLElement', 'Node', 'getComputedStyle', 'Event']) if (dom.window[k]) Object.defineProperty(globalThis, k, { value: dom.window[k], configurable: true, writable: true });
+    const observers = [];
+    globalThis.ResizeObserver = class {
+        constructor(callback) { this.callback = callback; this.disconnected = false; observers.push(this); }
+        observe(target) { this.target = target; this.callback(); }
+        disconnect() { this.disconnected = true; }
+    };
     let privacy = { telemetry_consent: '', telemetry_env_disabled: false }, putOK = true;
     const puts = [];
     globalThis.fetch = async (url, opts = {}) => {
@@ -55,6 +61,8 @@ const { JSDOM } = require('jsdom');
     banner().querySelector('.usage-offer-yes').click(); await tick();
     assert.deepStrictEqual(puts, [{ telemetry_consent: 'yes' }]);
     assert.strictEqual(banner(), null, 'gone after the answer');
+    assert.ok(observers.filter(o => o.target?.id === m.BANNER_ID).every(o => o.disconnected), 'answer disconnects height observer');
+    assert.strictEqual(document.documentElement.style.getPropertyValue('--usage-offer-height'), '', 'answer releases reserved space');
     assert.ok([...document.querySelectorAll('.toast')].some(t => /Change this any time in Settings > Security and privacy/.test(t.textContent)), 'the thanks toast');
     reset();
 
