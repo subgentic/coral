@@ -110,13 +110,30 @@ func TestAVerdictRecordsWhoGaveItOnlyForAPerson(t *testing.T) {
 	require.Len(t, got, 1, "the agent's approval left no row")
 }
 
+func noteInput(t *testing.T, s *Store, ctx context.Context, session, actor, text string) (int64, string) {
+	t.Helper()
+	id, person, err := s.NoteInputActor(ctx, session, actor, text)
+	require.NoError(t, err)
+	return id, person
+}
+
 func TestAPersonsInputToAnAgentKeepsItsMakerAndNotItsText(t *testing.T) {
 	s := testStore(t)
 	ctx := context.Background()
-	require.NoError(t, s.NoteInputActor(viaCtx("lnk-aaaaaaaa", "hub-user-11111111"), "sess-1", "Operator", "please look at the batch"))
-	require.NoError(t, s.NoteInputActor(ctx, "sess-1", "Operator", "and the tests"))
-	require.NoError(t, s.NoteInputActor(ctx, "sess-1", "Coral", "[Task #1 available]")) // Coral's own text is no person's
-	require.NoError(t, s.NoteInputActor(ctx, "", "Operator", "nobody's session"))
+	noteInput(t, s, viaCtx("lnk-aaaaaaaa", "hub-user-11111111"), "sess-1", "Operator", "please look at the batch")
+	noteInput(t, s, ctx, "sess-1", "Operator", "and the tests")
+	noteInput(t, s, ctx, "sess-1", "Coral", "[Task #1 available]") // Coral's own text is no person's
+	noteInput(t, s, ctx, "", "Operator", "nobody's session")
+	id, person := noteInput(t, s, ctx, "sess-5", "Operator", "x")
+	require.NotZero(t, id)
+	require.Equal(t, PersonLocal, person)
+	id, person = noteInput(t, s, viaCtx("lnk-aaaaaaaa", "hub-user-11111111"), "sess-5", "Operator", "y")
+	hubKey, _ := s.PersonKey(ctx, "lnk-aaaaaaaa", "hub-user-11111111")
+	require.NotZero(t, id)
+	require.Equal(t, hubKey, person)
+	id, person = noteInput(t, s, ctx, "sess-5", "Hub viewer", "z") // a Hub socket with no stamp: no person
+	require.Zero(t, id)
+	require.Empty(t, person)
 	got, err := s.ActorsOf(ctx, "", ActorTerminalInput, "sess-1")
 	require.NoError(t, err)
 	require.Len(t, got, 2)
@@ -133,7 +150,7 @@ func TestTheNewestInputsKeepTheirMakerAndTheOldestAreDropped(t *testing.T) {
 	s := testStore(t)
 	ctx := context.Background()
 	for i := 0; i < terminalInputKept+5; i++ {
-		require.NoError(t, s.NoteInputActor(ctx, "sess-2", "Operator", "m"+strconv.Itoa(i)))
+		noteInput(t, s, ctx, "sess-2", "Operator", "m"+strconv.Itoa(i))
 	}
 	got, err := s.ActorsOf(ctx, "", ActorTerminalInput, "sess-2")
 	require.NoError(t, err)
@@ -144,10 +161,10 @@ func TestTheNewestInputsKeepTheirMakerAndTheOldestAreDropped(t *testing.T) {
 func TestInputPeopleListsEachWriterOnce(t *testing.T) {
 	s := testStore(t)
 	ctx := context.Background()
-	require.NoError(t, s.NoteInputActor(ctx, "sess-3", "Operator", "a"))
-	require.NoError(t, s.NoteInputActor(viaCtx("lnk-aaaaaaaa", "hub-user-11111111"), "sess-3", "Operator", "b"))
-	require.NoError(t, s.NoteInputActor(ctx, "sess-3", "Operator", "c"))
-	require.NoError(t, s.NoteInputActor(ctx, "sess-4", "Operator", "elsewhere"))
+	noteInput(t, s, ctx, "sess-3", "Operator", "a")
+	noteInput(t, s, viaCtx("lnk-aaaaaaaa", "hub-user-11111111"), "sess-3", "Operator", "b")
+	noteInput(t, s, ctx, "sess-3", "Operator", "c")
+	noteInput(t, s, ctx, "sess-4", "Operator", "elsewhere")
 	got, err := s.InputPeople(ctx, "sess-3")
 	require.NoError(t, err)
 	hub, _ := s.PersonKey(ctx, "lnk-aaaaaaaa", "hub-user-11111111")

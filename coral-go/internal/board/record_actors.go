@@ -70,13 +70,22 @@ func actorFields(ctx context.Context, actor string) (link, user *string, local i
 
 // noteActor records who made one record, through ex (a transaction when the record is written in one). It writes nothing for an actor that is not a person (see the top of this file).
 func noteActor(ctx context.Context, ex actorExec, boardID, kind, ref, detail, actor string) error {
+	_, err := noteActorID(ctx, ex, boardID, kind, ref, detail, actor)
+	return err
+}
+
+// noteActorID is noteActor that also says the row's id (0 when the actor is no person and nothing was written): a stable number for the record.
+func noteActorID(ctx context.Context, ex actorExec, boardID, kind, ref, detail, actor string) (int64, error) {
 	link, user, local, ok := actorFields(ctx, actor)
 	if !ok {
-		return nil
+		return 0, nil
 	}
-	_, err := ex.ExecContext(ctx, `INSERT INTO record_actors (board_id, kind, ref, detail, at, via_link, via_hub_user, local) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+	res, err := ex.ExecContext(ctx, `INSERT INTO record_actors (board_id, kind, ref, detail, at, via_link, via_hub_user, local) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
 		boardID, kind, ref, detail, time.Now().UTC().Format(time.RFC3339Nano), link, user, local)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return res.LastInsertId()
 }
 
 // NoteActor is noteActor on the store's own database, for a record that is not written in a transaction.
@@ -121,17 +130,41 @@ func (s *Store) ActorsOf(ctx context.Context, boardID, kind, ref string) ([]Reco
 // terminalInputKept is how many of a session's inputs keep their maker: the newest ones, so the table does not grow with a long chat.
 const terminalInputKept = 2000
 
-// NoteInputActor records who sent one message to an agent's session (ActorTerminalInput), and drops the session's oldest rows past terminalInputKept. The board is "": a session is not a team's.
-func (s *Store) NoteInputActor(ctx context.Context, session, actor, text string) error {
+// NoteInputActor records who sent one message to an agent's session (ActorTerminalInput), and drops the session's oldest rows past terminalInputKept. The board is "": a session is not a team's. It says the row's
+// id and the person's key, or 0 and "" when the sender is no person (nothing is written then). The detail is InputTextKey(text); an input with no text (keys pressed) passes the word it is by, such as "keys".
+func (s *Store) NoteInputActor(ctx context.Context, session, actor, text string) (id int64, person string, err error) {
 	if session == "" {
-		return nil
+		return 0, "", nil
 	}
-	if err := noteActor(ctx, s.db, "", ActorTerminalInput, session, InputTextKey(text), actor); err != nil {
-		return err
+	id, err = noteActorID(ctx, s.db, "", ActorTerminalInput, session, InputTextKey(text), actor)
+	if err != nil || id == 0 {
+		return 0, "", err
 	}
-	_, err := s.db.ExecContext(ctx, `DELETE FROM record_actors WHERE kind = ? AND board_id = '' AND ref = ? AND id < (SELECT id FROM record_actors WHERE kind = ? AND board_id = '' AND ref = ? ORDER BY id DESC LIMIT 1 OFFSET ?)`,
-		ActorTerminalInput, session, ActorTerminalInput, session, terminalInputKept-1)
-	return err
+	if _, err = s.db.ExecContext(ctx, `DELETE FROM record_actors WHERE kind = ? AND board_id = '' AND ref = ? AND id < (SELECT id FROM record_actors WHERE kind = ? AND board_id = '' AND ref = ? ORDER BY id DESC LIMIT 1 OFFSET ?)`,
+		ActorTerminalInput, session, ActorTerminalInput, session, terminalInputKept-1); err != nil {
+		return id, "", err
+	}
+	var link, user *string
+	var local int
+	if err = s.db.QueryRowxContext(ctx, `SELECT via_link, via_hub_user, local FROM record_actors WHERE id = ?`, id).Scan(&link, &user, &local); err != nil {
+		return id, "", err
+	}
+	if link != nil && *link != "" {
+		u := ""
+		if user != nil {
+			u = *user
+		}
+		person, err = s.PersonKey(ctx, *link, u)
+		return id, person, err
+	}
+	return id, PersonLocal, nil
+}
+
+// InputTextKey is what a person's input is matched by: "h:" and 16 hex of the SHA-256 of its text with the line ends and the outer spaces trimmed. The dashboard computes the same from a chat message's text to find its
+// maker; the text itself is never stored.
+func InputTextKey(text string) string {
+	sum := sha256.Sum256([]byte(strings.TrimSpace(strings.ReplaceAll(text, "\r\n", "\n"))))
+	return "h:" + hex.EncodeToString(sum[:])[:16]
 }
 
 // InputPeople is the distinct people who sent a message to the session: their opaque keys, in the order they first did (PersonLocal for the Operator at this computer). It reads every kept input of the session,
@@ -150,11 +183,4 @@ func (s *Store) InputPeople(ctx context.Context, session string) ([]string, erro
 		}
 	}
 	return out, nil
-}
-
-// InputTextKey is what a person's input is matched by: "h:" and 16 hex of the SHA-256 of its text with the line ends and the outer spaces trimmed. The dashboard computes the same from a chat message's text to find its
-// maker; the text itself is never stored.
-func InputTextKey(text string) string {
-	sum := sha256.Sum256([]byte(strings.TrimSpace(strings.ReplaceAll(text, "\r\n", "\n"))))
-	return "h:" + hex.EncodeToString(sum[:])[:16]
 }
