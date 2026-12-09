@@ -437,6 +437,11 @@ func (h *BoardHandler) ListAllGoals(w http.ResponseWriter, r *http.Request) {
 	h.attachGoalThreads(r, listed...)   // and how many open comment threads each has (#21989)
 	h.attachGoalNews(r, listed...)      // the Operator's list of every board's goals (the Inbox's) says which have new comments (#12073)
 	h.attachGoalDoneState(r, listed...) // and what they did to each goal's "looks done" row (#14047)
+	if !isAgentCaller(r) {
+		if err := h.bs.FillGoalPersons(r.Context(), page.Goals); err != nil { // who made each goal, as opaque keys, for a person's dashboard only (task #25367)
+			slog.Warn("could not read who made the goals", "error", err)
+		}
+	}
 	writeJSON(w, http.StatusOK, page)
 }
 

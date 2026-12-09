@@ -116,6 +116,7 @@ func (h *BoardHandler) queryAllTasks(w http.ResponseWriter, r *http.Request) boo
 			slog.Warn("could not read the goal titles of the tasks", "error", err)
 		}
 		h.fillReleases(r.Context(), tasks)
+		h.fillPersons(r, tasks)
 		out["tasks"] = tasks
 		if next != "" {
 			out["next_cursor"] = next

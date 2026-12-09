@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -167,6 +168,7 @@ func (s *Store) CreateTaskWithOpts(ctx context.Context, project, title, body, pr
 		return nil, err
 	}
 	taskID, _ := result.LastInsertId()
+	_ = s.NoteActor(ctx, project, ActorTaskCreate, strconv.FormatInt(taskID, 10), "", createdBy) // who made it, for the Inbox row (task #25367)
 	// Keep new tasks unclaimable until configuration and dependencies are stored.
 	// #13566: not a writer of what the team's artifact list reads (lst_art_refs: the task's artifacts and the completion review's submitter, time and artifacts, and the columns of a task that has artifacts): a new task has no artifacts: the list only walks tasks that have some
 	if err := saveWorkflow(ctx, s.db, taskID, w); err != nil {

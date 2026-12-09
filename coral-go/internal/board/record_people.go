@@ -1,0 +1,181 @@
+package board
+
+import (
+	"context"
+	"strconv"
+	"strings"
+)
+
+// Who made a record, for the lists the Inbox draws (task #25367, slice (c) of who-sent-what, #25340). A task, goal or file row says who created it and who acted on it last, as opaque keys (PersonKey, PersonLocal),
+// never names: the dashboard joins a key to a name on GET /api/people. One batched read of record_actors serves a whole page (ActorsOfMany), never one query per row. An agent, Coral and a record made before
+// the table have no person and leave the fields empty.
+
+// ActorsOfMany reads who made the records of the given kinds and refs of the given boards, oldest first, from as few queries as the SQLite variable limit allows. The map key is ActorKey(board, kind, ref).
+func (s *Store) ActorsOfMany(ctx context.Context, boards, kinds, refs []string) (map[string][]RecordActor, error) {
+	out := map[string][]RecordActor{}
+	if len(refs) == 0 || len(kinds) == 0 {
+		return out, nil
+	}
+	wantBoard := map[string]bool{}
+	for _, b := range boards {
+		wantBoard[b] = true
+	}
+	for start := 0; start < len(refs); start += 300 {
+		chunk := refs[start:min(start+300, len(refs))]
+		args := make([]any, 0, len(kinds)+len(chunk))
+		for _, k := range kinds {
+			args = append(args, k)
+		}
+		for _, r := range chunk {
+			args = append(args, r)
+		}
+		var rows []struct {
+			Board  string  `db:"board_id"`
+			Kind   string  `db:"kind"`
+			Ref    string  `db:"ref"`
+			Detail string  `db:"detail"`
+			At     string  `db:"at"`
+			Link   *string `db:"via_link"`
+			User   *string `db:"via_hub_user"`
+			Local  int     `db:"local"`
+		}
+		q := `SELECT board_id, kind, ref, detail, at, via_link, via_hub_user, local FROM record_actors WHERE kind IN (` + marks(len(kinds)) + `) AND ref IN (` + marks(len(chunk)) + `) ORDER BY id`
+		if err := s.reader().SelectContext(ctx, &rows, q, args...); err != nil {
+			return nil, err
+		}
+		keys := map[string]string{} // a Hub pair's key once per pair, not once per row
+		for _, r := range rows {
+			if !wantBoard[r.Board] {
+				continue
+			}
+			a := RecordActor{Kind: r.Kind, Ref: r.Ref, Detail: r.Detail, At: r.At}
+			switch {
+			case r.Link != nil && *r.Link != "":
+				user := ""
+				if r.User != nil {
+					user = *r.User
+				}
+				pair := *r.Link + "|" + user
+				k, ok := keys[pair]
+				if !ok {
+					var err error
+					if k, err = s.PersonKey(ctx, *r.Link, user); err != nil {
+						return nil, err
+					}
+					keys[pair] = k
+				}
+				a.Person = k
+			case r.Local == 1:
+				a.Person = PersonLocal
+			}
+			out[ActorKey(r.Board, r.Kind, r.Ref)] = append(out[ActorKey(r.Board, r.Kind, r.Ref)], a)
+		}
+	}
+	return out, nil
+}
+
+// ActorKey is the key of ActorsOfMany's map.
+func ActorKey(board, kind, ref string) string { return board + "\x00" + kind + "\x00" + ref }
+
+func marks(n int) string { return strings.TrimSuffix(strings.Repeat("?,", n), ",") }
+
+// lastPerson is the newest maker among the given lists (each oldest first) by time, and the verb of what they did. verbOf names one record's act.
+func lastPerson(lists [][]RecordActor, verbOf func(RecordActor) string) (person, verb string) {
+	best := ""
+	for _, l := range lists {
+		for _, a := range l {
+			if a.Person != "" && a.At >= best { // RFC 3339 in UTC sorts as time
+				best, person, verb = a.At, a.Person, verbOf(a)
+			}
+		}
+	}
+	return person, verb
+}
+
+// taskVerb is what a task record's maker did, in the word a row says: "created", "edited", "approved", "rejected".
+func taskVerb(a RecordActor) string {
+	switch a.Kind {
+	case ActorTaskCreate:
+		return "created"
+	case ActorTaskEdit:
+		return "edited"
+	case ActorTaskVerdict:
+		if a.Detail == "reject" {
+			return "rejected"
+		}
+		return "approved"
+	}
+	return ""
+}
+
+// FillTaskPersons sets CreatedPerson, LastPerson and LastVerb on a page of tasks, from one batched read.
+func (s *Store) FillTaskPersons(ctx context.Context, tasks []Task) error {
+	boards, refs := []string{}, []string{}
+	seenB, seenR := map[string]bool{}, map[string]bool{}
+	for i := range tasks {
+		if !seenB[tasks[i].BoardID] {
+			seenB[tasks[i].BoardID] = true
+			boards = append(boards, tasks[i].BoardID)
+		}
+		r := strconv.FormatInt(tasks[i].ID, 10)
+		if !seenR[r] {
+			seenR[r] = true
+			refs = append(refs, r)
+		}
+	}
+	got, err := s.ActorsOfMany(ctx, boards, []string{ActorTaskCreate, ActorTaskEdit, ActorTaskVerdict}, refs)
+	if err != nil {
+		return err
+	}
+	for i := range tasks {
+		r := strconv.FormatInt(tasks[i].ID, 10)
+		b := tasks[i].BoardID
+		if c := got[ActorKey(b, ActorTaskCreate, r)]; len(c) > 0 {
+			tasks[i].CreatedPerson = c[0].Person
+		}
+		tasks[i].LastPerson, tasks[i].LastVerb = lastPerson([][]RecordActor{got[ActorKey(b, ActorTaskCreate, r)], got[ActorKey(b, ActorTaskEdit, r)], got[ActorKey(b, ActorTaskVerdict, r)]}, taskVerb)
+	}
+	return nil
+}
+
+// FillGoalPersons sets CreatedPerson and LastPerson on a page of goals (a goal's maker is its creator: goal edits are not kept).
+func (s *Store) FillGoalPersons(ctx context.Context, goals []Goal) error {
+	boards, refs := []string{}, []string{}
+	seenB, seenR := map[string]bool{}, map[string]bool{}
+	for i := range goals {
+		if !seenB[goals[i].BoardID] {
+			seenB[goals[i].BoardID] = true
+			boards = append(boards, goals[i].BoardID)
+		}
+		r := strconv.FormatInt(goals[i].ID, 10)
+		if !seenR[r] {
+			seenR[r] = true
+			refs = append(refs, r)
+		}
+	}
+	got, err := s.ActorsOfMany(ctx, boards, []string{ActorGoalCreate}, refs)
+	if err != nil {
+		return err
+	}
+	for i := range goals {
+		if c := got[ActorKey(goals[i].BoardID, ActorGoalCreate, strconv.FormatInt(goals[i].ID, 10))]; len(c) > 0 {
+			goals[i].CreatedPerson, goals[i].LastPerson, goals[i].LastVerb = c[0].Person, c[0].Person, "created"
+		}
+	}
+	return nil
+}
+
+// ArtifactDecisionPeople is who decided each file (by digest) on a board: the newest decision's maker and the state decided.
+func (s *Store) ArtifactDecisionPeople(ctx context.Context, board string, digests []string) (map[string][2]string, error) {
+	got, err := s.ActorsOfMany(ctx, []string{board}, []string{ActorArtifactDecision}, digests)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string][2]string{}
+	for _, d := range digests {
+		if p, v := lastPerson([][]RecordActor{got[ActorKey(board, ActorArtifactDecision, d)]}, func(a RecordActor) string { return a.Detail }); p != "" {
+			out[d] = [2]string{p, v}
+		}
+	}
+	return out, nil
+}
