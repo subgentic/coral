@@ -220,7 +220,7 @@ func TestARefusedCompletionPrintsTheReadyCommand(t *testing.T) {
 	res := runBoard(t, srv.URL, dir, "task", "complete", "3", "--message", "it's done", "--output", "fix branch=text:see the PR")
 	assert.NotEqual(t, 0, res.code, res.stderr)
 	assert.Contains(t, res.stderr, `required output "`+requiredName+`" is missing`)
-	assert.Contains(t, res.stderr, "Task #3 asks for 1 required output(s) (case, -, _, spaces and a file extension do not matter in a name):\n  - "+requiredName)
+	assert.Contains(t, res.stderr, "Task #3 asks for 1 required output(s) matched by name exactly:\n  - "+requiredName)
 	assert.Contains(t, res.stderr, `Output "fix branch" is not a name this task asks for.`)
 	assert.Contains(t, res.stderr, `coral-board task complete 3 --output '`+requiredName+`=text:see the PR' --message `+shellQuote("it's done"))
 
@@ -232,7 +232,7 @@ func TestTaskDetailOfAnOpenTaskShowsTheCommandThatCompletesIt(t *testing.T) {
 	stubGit(t, map[string]string{"HEAD": strings.Repeat("c0ffee", 7)[:40]}, "")
 	task := map[string]any{"id": float64(3), "revision": 1, "priority": "high", "status": "in_progress", "title": "Multi-currency", "workflow": map[string]any{"required_outputs": []any{requiredName}}}
 	out := captureStdout(t, func() { printTaskRead(task, false) })
-	assert.Contains(t, out, "Task #3 asks for 1 required output(s) (case, -, _, spaces and a file extension do not matter in a name):")
+	assert.Contains(t, out, "Task #3 asks for 1 required output(s) matched by name exactly:")
 	assert.Contains(t, out, `coral-board task complete 3 --output '`+requiredName+`=commit:c0ffeec0ffee' --message 'what was done'`)
 
 	task["status"] = "completed"
@@ -287,11 +287,12 @@ func TestACommitOutputOnADetachedCheckoutNamesARealBranchOrNone(t *testing.T) {
 	assert.NotContains(t, row["content"], "detached")
 }
 
-// Task #25243: a near name is the name, a branch is a commit output, and the first commit of the repository is warned about.
+// Task #25243: a branch is a commit output, and the first commit of the repository is warned about. Task #25332: a near output name is NOT the name (the server refuses it); the advice only offers the
+// value the caller gave under the near name, under the name the task asks for, in the command it prints for the caller to run.
 
-func TestNearOutputNamesAreTheSameName(t *testing.T) {
+func TestTheAdviceOffersANearNamesValueUnderTheRequiredName(t *testing.T) {
 	cmd, wrong := completeHelp(7, []string{"fix commit"}, map[string]string{"fix-commit.txt": "text:done"}, "")
-	assert.Empty(t, wrong, "fix-commit.txt is the output fix commit")
+	assert.Empty(t, wrong, "the printed command carries the value under the required name")
 	assert.Contains(t, cmd, `--output 'fix commit=text:done'`)
 	for _, c := range []struct{ a, b string }{{"Fix_Commit", "fix commit"}, {"fix  commit.md", "FIX-COMMIT"}, {`"fix commit"`, "fix commit"}} {
 		assert.Equal(t, nameKey(c.a), nameKey(c.b), c.a+" / "+c.b)

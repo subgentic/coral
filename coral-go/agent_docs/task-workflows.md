@@ -376,10 +376,11 @@ from bouncing at the gate.
 ## Submit outputs
 
 **Required outputs in one flag.** `--output "<name>=<kind>:<value>"`, repeatable, gives an
-output without a manifest. Give the task's required output name as
-`task detail` shows it. Case, `-`, `_`, spaces and a trailing file extension do not matter
-(`fix-commit.txt` is the output `fix commit`); when no given name matches and you gave as many
-items as the task has outputs, the refusal says which item would stand for which name:
+output without a manifest. The name is the task's required output name, exactly as
+`task detail` and `task current` show it, with the command that completes the task. A name that is
+not exactly one of them is refused, never renamed (`fix-commit.txt` is not the output `fix commit`);
+the refusal is one line that names what the task needs and the command to run:
+`Unknown output "reprot": required output "report" is missing. This task needs: report. Run: coral-board task complete 25 --output report=<value>`.
 
 - `commit:<sha or branch>`: a commit, or a branch's tip, in the repository of the folder you run
   it in. Coral checks that it exists and records its full id (and the branch). A branch name is
