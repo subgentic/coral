@@ -7,6 +7,7 @@ import { markHidden } from './visible_marks.js';
 import { versionLineOf } from './utils.js';
 import { importOnce } from './import_once.js';
 const { toolbarToggle } = await importOnce('./toolbar_toggle.js');
+const P = await importOnce('./people.js'); // who made the goal and the tasks (task #25389)
 const { moreMenu: sharedMenu } = await importOnce('./more_menu.js');
 import { isPhoneLayout } from './phone_layout.js';
 const [{ groupBody, setFold, swapRows, taskState }, { taskFacts }] = await Promise.all([importOnce('./inbox_row.js'), importOnce('./inbox_row_tasks.js')]);
@@ -233,6 +234,7 @@ export function needsLedger(cfg) {
     function taskNode(server, a, kids, facts, team) { // Show tasks On: a task grouping header over its items; status from taskFacts (#24906)
         const t = facts.get(a.taskId), s = taskState(t?.status), newest = ordered(kids)[0], m = { kind: 'task', key: `task:${server}:${a.taskId}`, depth: 1, id: a.taskId, title: safe(t?.title || a.taskTitle || 'Task'), shortTitle: true, state: t?.status, cls: 'nl-task ir-force-compact', inheritTeam: true,
             open: { run: () => cfg.openTask?.(a) }, status: s ? { text: s.text, tone: s.tone } : undefined, time: at(newest) ? { at: at(newest) } : undefined, actions: [{ label: 'Open task', run: () => cfg.openTask?.(a) }] };
+        const pp = t ? P.rowPeople(t, server && server !== 'local' ? server : undefined) : null; if (pp) { m.context = pp.segs; m.agent = { node: P.markNode(pp.last) }; m.cls = 'nl-task'; /* the second line is drawn, not the compact one-liner */ } // who made the task and what the last one did, the mark in the right column (task #25389, mock part 3)
         // Task grouping headers show only icon, name, status and time (#24906).
         // Their team is inherited from the goal; assignee remains in the task detail.
         const sk = `${a.team}#${a.taskId}`, story = el('div', 'nl-story'); story.hidden = !openStories.has(sk); story.style.setProperty('--ir-depth', String(m.depth)); // its text starts where the task's title does (nl-story in needs_ledger.css)
@@ -307,7 +309,7 @@ export function needsLedger(cfg) {
                 const h = g.head, phone = isPhoneLayout(); Object.assign(m, { kind: 'agent', kindLabel: 'Agent', icon: 'person', title: h.title, cls: 'nl-group-head nl-agent-head', select: selectOf(g.rows, `Select ${h.title}`), context: [...(h.line ? [{ node: h.line }] : []), { strong: counts }], status: undefined });
                 m.actions = phone ? [] : h.actions; m.more = [...(phone ? h.actions : []), ...h.more]; if (h.wake) m.choices = { actions: [h.wake] }; /* Wake or Start shows at rest at both widths (Fable, task #23162 round 1) */ if (h.team) m.team = h.team;
             }
-            else if (goal) { const run = () => cfg.openGoal(g.a); m.open = { run: () => head.querySelector('[data-ir-ctl=fold]').click(), menu: false }; m.actions = isPhoneLayout() ? [] : [{ label: 'Open goal', run }]; m.more = isPhoneLayout() ? [{ label: 'Open goal', run }] : []; /* Open goal is the hover bar's button at a mouse and the row menu's on a phone, not a link in the line (#23846) */ const team = cfg.teamRef?.(g.rows[0]); if (team) m.team = team; if (gf?.driver) m.agent = { name: safe(gf.driver), board: g.a.team }; }
+            else if (goal) { const run = () => cfg.openGoal(g.a); m.open = { run: () => head.querySelector('[data-ir-ctl=fold]').click(), menu: false }; m.actions = isPhoneLayout() ? [] : [{ label: 'Open goal', run }]; m.more = isPhoneLayout() ? [{ label: 'Open goal', run }] : []; /* Open goal is the hover bar's button at a mouse and the row menu's on a phone, not a link in the line (#23846) */ const team = cfg.teamRef?.(g.rows[0]); if (team) m.team = team; if (gf?.driver) m.agent = { name: safe(gf.driver), board: g.a.team }; const gp = gf ? P.rowPeople(gf, (() => { const sv = cfg.server(g.rows[0]); return sv && sv !== 'local' ? sv : undefined; })()) : null; if (gp) { m.context = [...gp.segs, ...m.context]; m.agent = { node: P.markNode(gp.last) }; } /* who made the goal, grey, and the mark in the right column (task #25389, mock part 3) */ }
             const head = modeRows.rowOf(m).row; if (goal) importOnce('./glossary.js').then(gm => gm.decorateGlossary(head, { server: cfg.server(g.rows[0]), board: g.a.team }, { selector: '.ir-name,.ir-context' })).catch(() => {}); const check = alias(head, m, false); if (check) checks.push({ input: check, items: g.rows });
             const titleToggle = head.querySelector('[data-ir-ctl=open]'); if (titleToggle) titleToggle.dataset.ledgerGroup = g.key;
             const toggle = head.querySelector('[data-ir-ctl=fold]'); toggle.classList.add('nl-group-toggle', 'nl-group-chevron'); toggle.dataset.ledgerGroup = g.key; // the old head's hooks (#22094): its fold is the goal's toggle

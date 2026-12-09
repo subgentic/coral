@@ -74,11 +74,11 @@ func pickVals(rng *rand.Rand, good []string, hostile bool) []string {
 }
 
 // oracleFieldNames are the field names the frozen old implementation knew: goal_title (#7345) and artifact_count (#8591) are new and have their own tests, so the old-vs-new oracles
-// do not draw them.
+// do not draw them; nor the person fields (#25389), which are filled from record_actors and have their own route test.
 func oracleFieldNames() []string {
 	var out []string
 	for _, n := range TaskQueryFieldNames() {
-		if n != "goal_title" && n != "artifact_count" {
+		if n != "goal_title" && n != "artifact_count" && !personFields[n] {
 			out = append(out, n)
 		}
 	}

@@ -1109,6 +1109,7 @@ async function readGoals() {
         readResults(closedGoals, goalTeamHere).then(found => { if (found) renderInboxNav(true); }).catch(() => {}); // what a finished goal made, for its row's Open result (task #25094)
         syncGoalDoneCount(); // the count moves with the rows it counts: they are drawn from closedGoals as soon as it is read, and the sync at the end of this read waits for the settings and the skills (#18067: goal_closed_row read the count between the two)
     }
+    if (!isCloud()) await (await importOnce('./people.js')).loadPeople(false).catch(() => {}); // the names are known when the goal and task rows draw (task #25389)
     try {
         const want = group === 'goals' && !goalFilters.state ? 'all' : GF.CLOSED.includes(goalFilters.state) ? goalFilters.state : '', fresh = openAt > 0 && Date.now() - openAt < 60000, kind = want && fresh ? want : '', read = await listInboxGoals(kind || false, goalFilters.archived); ok = !goalsReadFailed();
         if (ok && kind) { if (kind === 'all') { closedKnown.done = true; closedKnown.dropped = true; } else closedKnown[kind] = true; }
