@@ -119,6 +119,9 @@ func (h *BoardHandler) Subscribe(w http.ResponseWriter, r *http.Request) {
 	if h.nameRule != nil && h.nameRule(w, r.Context(), project, subscriberID, body.SessionName) { // names are unique in a team, archived agents included (#19673)
 		return
 	}
+	if !board.IsOperatorName(subscriberID) && (refusePersonName(w, r.Context(), h.bs, subscriberID, subscriberID, "") || refusePersonName(w, r.Context(), h.bs, body.JobTitle, subscriberID, body.JobTitle)) { // a person's name, or a look-alike, is not an agent's or its role (task #25376)
+		return
+	}
 	if h.moverRule != nil && h.moverRule(w, r, project, subscriberID, body.SessionName) {
 		return
 	}

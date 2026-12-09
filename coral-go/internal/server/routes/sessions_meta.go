@@ -34,6 +34,9 @@ func (h *SessionsHandler) SetDisplayName(w http.ResponseWriter, r *http.Request)
 		writeError(w, http.StatusBadRequest, "reserved_name", board.ErrReservedMemberName.Error())
 		return
 	}
+	if refusePersonName(w, r.Context(), h.bs, body.DisplayName, "", "") { // renamed to a person's name, or a look-alike (task #25376)
+		return
+	}
 
 	if err := h.ss.SetDisplayName(r.Context(), body.SessionID, body.DisplayName); err != nil {
 		errInternalServer(w, err.Error())
