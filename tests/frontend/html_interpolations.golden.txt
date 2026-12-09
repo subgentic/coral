@@ -309,6 +309,7 @@
 1	registered_server_view.js	back
 1	registered_server_view.js	bar
 1	registered_server_view.js	cls
+1	registered_server_view.js	connectedNote
 1	registered_server_view.js	factHtml('Agents', escHtml(agentsText(agents)))
 1	registered_server_view.js	factHtml('Coral', `${escHtml(version ? `Coral ${version}` : 'Not known yet')}${s.transport === 'ssh' && versio
 1	registered_server_view.js	factHtml('Last seen', escHtml(contact))
@@ -317,7 +318,8 @@
 1	registered_server_view.js	label
 1	registered_server_view.js	m.cls
 1	registered_server_view.js	online
-1	registered_server_view.js	s.transport === 'ssh' && !running ? `${startControl(s, status, busy)}${upgradeControl(s, version, busy)} ${s.o
+1	registered_server_view.js	s.transport === 'ssh' && !s.ssh_connected && !running ? `${startControl(s, status, busy)}${upgradeControl(s, v
+1	registered_server_view.js	s.transport === 'ssh' ? factHtml('How', escHtml(howWords(s))) : ''
 1	registered_server_view.js	setup
 1	registered_server_view.js	startControl(s, status, busy)
 1	registered_server_view.js	statusPill(status)

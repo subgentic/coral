@@ -120,6 +120,12 @@ type provisionPlan struct {
 	keyChanged   bool           // the failure was a host key that no longer matches: the owner may forget the saved one (#12056)
 	ownerVersion string         // an approvals plan: the release the far computer runs, whose own `hub-owner-secret` takes the secret
 	forgotten    []provisionKey // the key the owner had Coral forget: shown beside the one the computer presents now, so the two can be compared
+	// A connect (task #25318) after its check passed: the API key the person pasted (memory only, for the save; never in the view, a log or an error) and the instance id that Coral reported.
+	checked         bool
+	connectKey      string
+	connectInstance string
+	// checkFailure is why the last check or save of a connect failed (hub_connect_ssh.go's reasons); existingLabel and existingHow name the row it matched for "already".
+	checkFailure, existingLabel, existingHow string
 }
 
 const (
@@ -131,6 +137,9 @@ const (
 	kindApprovals = "approvals"
 	// kindStart starts the installed release of a computer set up over SSH whose Coral is not running (#15998): its kept data folder, backend and port, then it waits for the Coral to answer.
 	kindStart = "start"
+	// kindConnect connects this hub to a Coral that already runs on that computer (task #25318): the host-key step, then a check through the ssh -W stream with the API key the person pasted
+	// (hub_connect_ssh.go). Nothing is installed, started or changed there.
+	kindConnect = "connect"
 )
 
 func (p *provisionPlan) kind() string {
@@ -174,6 +183,20 @@ func (p *provisionPlan) view() map[string]any {
 	}
 	if p.Kind == kindUpgrade { // the versions side by side, and whether this would be a downgrade, so the page can say so before anything runs
 		v["hub_version"], v["remote_version"], v["downgrade"] = config.ReportedVersion(), p.remoteVersion, remoteIsNewer(p.remoteVersion, config.ReportedVersion())
+	}
+	if p.Kind == kindConnect {
+		v["port"] = p.portOrDefault()
+		v["hub_version"] = config.ReportedVersion()
+		if p.remoteVersion != "" {
+			v["remote_version"], v["version_differs"] = p.remoteVersion, p.remoteVersion != config.ReportedVersion()
+		}
+		v["checked"] = p.checked
+		if p.checkFailure != "" {
+			v["check_failure"] = p.checkFailure
+		}
+		if p.existingLabel != "" {
+			v["existing_label"], v["existing_how"] = p.existingLabel, p.existingHow
+		}
 	}
 	if len(keys) > 0 && p.phase == phaseKeys {
 		v["host_keys"] = keys
@@ -252,6 +275,8 @@ type Provisioner struct {
 	// startRemote starts the installed Coral in tmux and reads the remote's instance id and API key; checkHealth asks the new server, through its SSH stream, whether it answers. Variables for tests.
 	startRemote func(ctx context.Context, p *provisionPlan) (instanceID, key string, err error)
 	checkHealth func(ctx context.Context, rs *store.RemoteServer, key string) RemoteHealth
+	// connectProbe asks a Coral that already runs there, through the stream, for a connect's check (hub_connect_ssh.go); a variable for tests.
+	connectProbe func(ctx context.Context, rs *store.RemoteServer, key string) connectProbe
 	// installOwner puts the secret this hub signs the computer's owner stamps with on the computer (#11378), by the far Coral's own command, the secret on stdin; a variable for tests.
 	installOwner       func(ctx context.Context, p *provisionPlan, secret string) error
 	version            string                  // the release this hub runs and the only one it installs (config.Version; a test sets its own)
@@ -304,6 +329,7 @@ func NewProvisioner(s *store.RemoteServerStore) *Provisioner {
 	pr.install = pr.realInstall
 	pr.startRemote = pr.realStartRemote
 	pr.checkHealth = pr.realCheckHealth
+	pr.connectProbe = realConnectProbe
 	pr.eula = hubEULAState
 	pr.installOwner = func(ctx context.Context, p *provisionPlan, secret string) error {
 		return pr.runner.InstallOwnerSecret(ctx, p.Target, pr.ownerFolder(p), p.ServerID, secret, HubLinkID(), hubDisplayName())
@@ -354,6 +380,9 @@ type planRequest struct {
 	ServerID   string `json:"server_id"`
 	Action     string `json:"action"`
 	DeleteData bool   `json:"delete_data"`
+	// Kind "connect" plans a Connect to a Coral already running there (task #25318), on Port (1024 to 65535; 0 is 8420). "" is a set up.
+	Kind string `json:"kind"`
+	Port int    `json:"port"`
 }
 
 // Plan handles POST /api/servers/provision/plan: validate, name the server, and return the host and the steps to confirm. Nothing connects.
@@ -400,6 +429,14 @@ func (pr *Provisioner) Plan(w http.ResponseWriter, r *http.Request) {
 		errBadRequest(w, "only a background process is available so far")
 		return
 	}
+	if req.Kind != "" && req.Kind != kindConnect {
+		errBadRequest(w, "the kind is connect, or none for a set up")
+		return
+	}
+	if req.Port != 0 && (req.Kind != kindConnect || !sshprov.ValidPort(req.Port)) {
+		errBadRequest(w, "the port is a number from 1024 to 65535, for a connect")
+		return
+	}
 	id := serverIDFor(t)
 	if store.ValidateRemoteID(id) != nil {
 		errBadRequest(w, "that host cannot be turned into a server name")
@@ -421,6 +458,9 @@ func (pr *Provisioner) Plan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p := &provisionPlan{ID: newPlanID(), Target: t, ServerID: id, Label: label, Mode: "daemon", phase: phasePlanned, created: time.Now(), steps: planSteps()}
+	if req.Kind == kindConnect {
+		p.Kind, p.port, p.steps = kindConnect, req.Port, connectSteps()
+	}
 	pr.mu.Lock()
 	pr.expireLocked()
 	if len(pr.plans) >= provisionMaxPlans {
@@ -466,7 +506,11 @@ func (pr *Provisioner) Connect(w http.ResponseWriter, r *http.Request) {
 	res, err := pr.runner.Uname(ctx, p.Target)
 	switch {
 	case err == nil:
-		tm, terr := pr.runner.Run(ctx, p.Target, sshprov.CmdHasTmux) // what the page needs to say which backends are open; a failure here only leaves it unknown
+		var tm sshprov.Result
+		terr := errors.New("not asked")
+		if p.Kind != kindConnect { // a connect runs nothing more there than this uname (Security, task #25318)
+			tm, terr = pr.runner.Run(ctx, p.Target, sshprov.CmdHasTmux) // what the page needs to say which backends are open; a failure here only leaves it unknown
+		}
 		p.mu.Lock()
 		p.phase, p.keys, p.system = phaseConnected, nil, knownSystem(res.Stdout)
 		if osName, _, ok := sshprov.PlatformOf(res.Stdout); ok {
@@ -573,6 +617,10 @@ func (pr *Provisioner) Run(w http.ResponseWriter, r *http.Request) {
 	p := pr.plan(chi.URLParam(r, "plan"))
 	if p == nil {
 		errNotFound(w, "no such setup")
+		return
+	}
+	if p.Kind == kindConnect {
+		errBadRequest(w, "a connect is checked and saved with /api/servers/connect-ssh")
 		return
 	}
 	var req runRequest
@@ -1209,6 +1257,9 @@ func (pr *Provisioner) ForgetKey(w http.ResponseWriter, r *http.Request) {
 		p.forgotten = append(p.forgotten, provisionKey{Host: k.Host, Type: k.Type, Fingerprint: k.Fingerprint})
 	}
 	p.steps = planSteps()
+	if p.Kind == kindConnect {
+		p.steps = connectSteps()
+	}
 	p.mu.Unlock()
 	writeJSON(w, http.StatusOK, p.view())
 }

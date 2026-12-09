@@ -176,6 +176,7 @@ var shellNeverFiles = map[string]shellNever{
 	"server_base.js":            {bUnreviewed, "", "unreviewed: nobody has read what this script does through a Hub (#13860 worklist)", 2},
 	"server_controller.js":      {bUnreviewed, "", "unreviewed: nobody has read what this script does through a Hub (#13860 worklist)", 1},
 	"server_owner_secret.js":    {bUnreviewed, "", "unreviewed: nobody has read what this script does through a Hub (#13860 worklist)", 1},
+	"server_ssh_connect.js":     {bLocal, `/api/servers/connect-ssh/`, "Add computer's Connect to a running Coral over SSH is the hub's own page: registered_server_view.js loads it only on a Hub's Computers tab, the plan, check and save routes are that hub's own, person-only and never go through another; a refusal shows on the step's failure card (task #25318)", 7},
 	"server_ssh_setup.js":       {bUnreviewed, "", "unreviewed: nobody has read what this script does through a Hub (#13860 worklist)", 8},
 	"settings_codex_hooks.js":   {bUnreviewed, "", "unreviewed: nobody has read what this script does through a Hub (#13860 worklist)", 2},
 	"settings_core.js":          {bUnreviewed, "", "unreviewed: nobody has read what this script does through a Hub (#13860 worklist)", 3},

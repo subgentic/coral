@@ -34,7 +34,7 @@ const { coralReady } = require('./helpers/wait');
             await load();
             await ev(`window.switchNavTab('servers'); true`);
             await waitFor(`!!document.querySelector('[data-action=add]') && document.querySelector('[data-action=add]').getClientRects().length > 0`, `at ${w}px: Add computer is shown`, 15000);
-            await ev(`document.querySelector('[data-action=add]').click(); true`);
+            await ev(`document.querySelector('[data-action=add]').click(); true`); await waitFor(`!!document.querySelector('.ssh-choice[data-way="address"]')`, 'Add computer\'s ways (task #25318)', 8000); await ev(`document.querySelector('.ssh-choice[data-way="address"]').click(); true`);
             await waitFor(`!!document.querySelector('.shj-dialog') && document.querySelector('.shj-dialog').open`, `at ${w}px: Add computer opens its dialog`, 8000);
         }
         console.log('PASS the Settings theme list matches the page; Add computer opens its dialog at 1280 and 390');

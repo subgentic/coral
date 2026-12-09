@@ -58,7 +58,9 @@ const (
 	// Startup JS/CSS caps are unchanged.
 	// task #25130: the Markdown Live editor (vendored ProseMirror, 217,022 bytes, loaded only when Live is picked, plus artifact_markdown_pm.js, artifact_markdown_pm_md.js and their styles) brings the measured
 	// tree to 9,261,649 bytes (200,273 over); plus 64 KiB rounded to KiB under the standing policy. Startup JS/CSS caps are unchanged.
-	staticBudget = 9_327_616
+	// task #25318: Connect to a running Coral over SSH (server_ssh_connect.js and ssh_connect.css, both loaded only when Add computer opens) brings the measured tree to 9,330,041 bytes (2,425 over);
+	// plus 64 KiB under the standing policy. Startup JS/CSS caps are unchanged.
+	staticBudget = 9_396_224
 	// fileBudget is the most one embedded file may hold (the CodeMirror bundle, the largest, is ~1 MB).
 	fileBudget = 1536 << 10
 	// budgetWarnRoom is the room under which the test warns, and budgetPolicyRoom the room a raise leaves.

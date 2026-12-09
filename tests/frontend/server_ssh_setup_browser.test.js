@@ -54,12 +54,12 @@ const HUB = `(() => {
             await ev(HUB);
             await ev(`(async () => { const S = (n) => import((window.__coralStatic || '/static/') + n); const st = (await S('state.js')).state; st.hub = true; st.servers = [{ id: 'ssh-box', label: 'Build box', status: 'online' }];
                 (await S('servers_tab.js')).updateServersTabVisibility(); window.switchNavTab('servers'); return true; })()`);
-            await waitFor(`!!document.querySelector('#servers-tab-body [data-action="ssh-setup"]')`, 'the Set up over SSH button', 10000);
-            check(`${label}: the Servers tab has Set up over SSH beside Add server`, await ev(`!!document.querySelector('#servers-tab-body [data-action="add"]') && !!document.querySelector('#servers-tab-body [data-action="ssh-setup"]')`));
+            await waitFor(`!!document.querySelector('#servers-tab-body [data-action="add"]')`, 'the Add computer button', 10000);
+            check(`${label}: the Servers tab has one Add computer, which offers Set up Coral over SSH (task #25318)`, await ev(`!!document.querySelector('#servers-tab-body [data-action="add"]') && !document.querySelector('#servers-tab-body [data-action="ssh-setup"]')`));
             await shot(`ssh-servers-${label}`);
 
             // setup: target
-            await ev(`document.querySelector('#servers-tab-body [data-action="ssh-setup"]').click(); true`);
+            await ev(`document.querySelector('#servers-tab-body [data-action="add"]').click(); true`); await waitFor(`!!document.querySelector('.ssh-choice[data-way="setup"]')`, 'Add computer\'s ways (task #25318)', 8000); await ev(`document.querySelector('.ssh-choice[data-way="setup"]').click(); true`);
             await waitFor(`!!document.getElementById('ssh-host')`, 'the host form', 8000); await settle(200);
             check(`${label}: the SSH config hosts are the choices`, JSON.stringify(await ev(`[...document.querySelectorAll('#ssh-picked option')].map(o => o.value)`)) === JSON.stringify(['', 'build-box', 'second']));
             check(`${label}: the form fits the page`, await ev(noOverflow));
@@ -128,7 +128,7 @@ const HUB = `(() => {
             check(`${label}: the finished steps are all done`, await ev(`[...document.querySelectorAll('.ssh-step')].every(li => li.classList.contains('ssh-step-ok'))`));
             await shot(`ssh-done-${label}`);
             await ev(`${btn('Close')}.click(); true`);
-            await waitFor(`!!document.querySelector('#servers-tab-body [data-action="ssh-setup"]') && !document.getElementById('servers-ssh-host')`, 'back to the list', 8000);
+            await waitFor(`!!document.querySelector('#servers-tab-body [data-action="add"]') && !document.getElementById('servers-ssh-host')`, 'back to the list', 8000);
             check(`${label}: the new server is in the list after Close`, await ev(`!!document.getElementById('server-row-ssh-box-example-com')`));
 
             // manage: Uninstall of an ssh server

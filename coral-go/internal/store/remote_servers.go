@@ -77,6 +77,8 @@ type RemoteServer struct {
 	OwnerStamp bool `json:"owner_stamp" db:"owner_stamp"`
 	// KeyKind is what the stored key is (#21220): "api", an API key (every server before this, and every one added with a key), or "link", a request key a person Allowed at that computer (AddLinkKey).
 	KeyKind string `json:"key_kind" db:"key_kind"`
+	// SSHConnected is an ssh server this hub connected to where Coral already ran (task #25318): this hub did not install it, so nothing that runs Coral's own install there is offered or allowed.
+	SSHConnected bool `json:"ssh_connected" db:"ssh_connected"`
 }
 
 // The kinds of a registered server's key.
@@ -189,9 +191,18 @@ func (s *RemoteServerStore) Add(ctx context.Context, id, label, url, apiKey stri
 	return s.Get(ctx, id)
 }
 
-// AddSSH registers a server the provisioner set up and reaches over SSH (#11370). It is the ONLY way a row gets the ssh transport. The id must be new: an existing id is ErrRemoteExists and nothing
+// AddSSH registers a server the provisioner set up and reaches over SSH (#11370). It and AddSSHConnected are the ONLY ways a row gets the ssh transport. The id must be new: an existing id is ErrRemoteExists and nothing
 // of it is touched, and a remote whose instance id is already registered under another id is ErrRemoteInstanceExists (the same machine is not added twice, and a re-run never replaces a key).
 func (s *RemoteServerStore) AddSSH(ctx context.Context, id, label, sshTarget string, remotePort int, instanceID, apiKey string) (*RemoteServer, error) {
+	return s.addSSH(ctx, id, label, sshTarget, remotePort, instanceID, apiKey, false)
+}
+
+// AddSSHConnected registers an ssh server this hub did not set up (task #25318): Coral already ran there, and the person gave its API key. The rules are AddSSH's; the row is marked ssh_connected.
+func (s *RemoteServerStore) AddSSHConnected(ctx context.Context, id, label, sshTarget string, remotePort int, instanceID, apiKey string) (*RemoteServer, error) {
+	return s.addSSH(ctx, id, label, sshTarget, remotePort, instanceID, apiKey, true)
+}
+
+func (s *RemoteServerStore) addSSH(ctx context.Context, id, label, sshTarget string, remotePort int, instanceID, apiKey string, connected bool) (*RemoteServer, error) {
 	if err := ValidateRemoteID(id); err != nil {
 		return nil, err
 	}
@@ -212,9 +223,9 @@ func (s *RemoteServerStore) AddSSH(ctx context.Context, id, label, sshTarget str
 		return nil, err
 	}
 	_, err = s.db.ExecContext(ctx,
-		`INSERT INTO remote_servers (id, label, url, api_key, allow_private, status, created_at, transport, ssh_target, remote_port, instance_id)
-		 VALUES (?, ?, ?, ?, 0, ?, ?, 'ssh', ?, ?, ?)`,
-		id, label, "ssh://"+sshTarget, env, RemoteStatusUnknown, nowUTC(), sshTarget, remotePort, instanceID)
+		`INSERT INTO remote_servers (id, label, url, api_key, allow_private, status, created_at, transport, ssh_target, remote_port, instance_id, ssh_connected)
+		 VALUES (?, ?, ?, ?, 0, ?, ?, 'ssh', ?, ?, ?, ?)`,
+		id, label, "ssh://"+sshTarget, env, RemoteStatusUnknown, nowUTC(), sshTarget, remotePort, instanceID, connected)
 	if err != nil {
 		if strings.Contains(err.Error(), "remote_servers.instance_id") {
 			return nil, ErrRemoteInstanceExists // a second AddSSH for the same machine that passed the check at the same time
@@ -275,6 +286,28 @@ func (s *RemoteServerStore) FindByInstance(ctx context.Context, instanceID strin
 		return "", nil
 	}
 	return id, err
+}
+
+// FindByKey returns the registered server whose stored key is key, or nil (task #25318). An API key belongs to one Coral's data folder, so the same key is the same Coral, however it was added; the
+// per-run instance id a running Coral reports cannot say that after a restart. Each stored key is opened in memory only and compared in constant time; a row whose key cannot be opened is skipped.
+func (s *RemoteServerStore) FindByKey(ctx context.Context, key string) (*RemoteServer, error) {
+	if key == "" {
+		return nil, nil
+	}
+	rows, err := s.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for i := range rows {
+		have, err := s.DecryptedKey(ctx, rows[i].ID)
+		if err != nil {
+			continue
+		}
+		if subtle.ConstantTimeCompare([]byte(have), []byte(key)) == 1 {
+			return &rows[i], nil
+		}
+	}
+	return nil, nil
 }
 
 // RemoteServerUpdate holds optional edits; nil fields are left unchanged.
@@ -370,7 +403,7 @@ func (s *RemoteServerStore) Delete(ctx context.Context, id string) error {
 	return nil
 }
 
-const remoteCols = "id, label, url, allow_private, status, created_at, last_seen, last_error, key_renew_since, transport, ssh_target, remote_port, instance_id, (owner_secret != '') AS owner_stamp, key_kind"
+const remoteCols = "id, label, url, allow_private, status, created_at, last_seen, last_error, key_renew_since, transport, ssh_target, remote_port, instance_id, (owner_secret != '') AS owner_stamp, key_kind, ssh_connected"
 
 // Get returns one server (without its key). Status is key_unreadable when the
 // stored key cannot be decrypted.

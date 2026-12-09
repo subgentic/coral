@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -83,6 +84,9 @@ func (c *sshStreams) forget(id string) {
 	}
 }
 
+// healthInstanceRe is an instance id as a Coral's /api/health reports it (startup.newInstanceID): 32 lower-case hex digits.
+var healthInstanceRe = regexp.MustCompile(`^[0-9a-f]{32}$`)
+
 // CheckTargetHealth is CheckRemoteHealth for a target that is not a URL: GET /api/health through it. A failure to connect is the one fixed sentence, whatever ssh said.
 func CheckTargetHealth(ctx context.Context, t proxy.Target, timeout time.Duration) RemoteHealth {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
@@ -104,11 +108,15 @@ func CheckTargetHealth(ctx context.Context, t proxy.Target, timeout time.Duratio
 		Status     string `json:"status"`
 		Version    string `json:"version"`
 		OwnerLinks int    `json:"hub_owner_links"`
+		InstanceID string `json:"instance_id"`
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 64*1024)).Decode(&body); err != nil || body.Status != "ok" {
 		return RemoteHealth{Status: store.RemoteStatusUnreachable, Err: "remote is not a Coral server"}
 	}
-	return RemoteHealth{Status: store.RemoteStatusOnline, Version: body.Version, OwnerLinks: body.OwnerLinks}
+	if !healthInstanceRe.MatchString(body.InstanceID) {
+		body.InstanceID = "" // text from the far side: only an id of the form Coral makes is kept
+	}
+	return RemoteHealth{Status: store.RemoteStatusOnline, Version: body.Version, OwnerLinks: body.OwnerLinks, InstanceID: body.InstanceID}
 }
 
 // updateSSH is PATCH /api/servers/{id} for a server reached over SSH: its label and its key can be edited. It has no URL and no private-network switch, and a request that names either is refused,

@@ -32,7 +32,7 @@ const SERVERS = [{ id: 'local', label: 'studio-mac', local: true, status: 'onlin
                 await ev(`(async () => { const s = await import((window.__coralStatic || '/static/') + 'state.js'); s.state.hub = true; s.state.servers = ${JSON.stringify(SERVERS)}; window.switchNavTab('servers'); return true; })()`);
                 await setTheme(ev, theme);
                 await waitFor(`!!document.querySelector('[data-action=add]')`, 'Add computer');
-                await ev(`document.querySelector('[data-action=add]').click(); true`);
+                await ev(`document.querySelector('[data-action=add]').click(); true`); await waitFor(`!!document.querySelector('.ssh-choice[data-way="address"]')`, 'Add computer\'s ways (task #25318)', 8000); await ev(`document.querySelector('.ssh-choice[data-way="address"]').click(); true`);
                 await waitFor(`!!document.querySelector('.shj-form')`, `${at}the join form`);
                 const text = sel => ev(`(document.querySelector(${JSON.stringify(sel)}) || {}).innerText || ''`);
                 const sideways = async what => assert.ok(!(await ev(`document.documentElement.scrollWidth > document.documentElement.clientWidth + 1`)), `${at}${theme}: ${what} does not scroll the page sideways`);
@@ -95,7 +95,7 @@ const SERVERS = [{ id: 'local', label: 'studio-mac', local: true, status: 'onlin
                 await ev(`window.__added = null; window.__codeStatus = 403; window.__state = { state: 'pending' }; true`);
 
                 // 7. with a key: the key field is write-only and leaves the page when sent; denied offers Ask again
-                await ev(`document.querySelector('[data-action=add]').click(); true`);
+                await ev(`document.querySelector('[data-action=add]').click(); true`); await waitFor(`!!document.querySelector('.ssh-choice[data-way="address"]')`, 'Add computer\'s ways (task #25318)', 8000); await ev(`document.querySelector('.ssh-choice[data-way="address"]').click(); true`);
                 await waitFor(`!!document.querySelector('.shj-form')`, `${at}the form again`);
                 await ev(`document.querySelector('.shj-ways input[value=key]').click(); true`);
                 await waitFor(`!!document.querySelector('.shj-form input[type=password]')`, `${at}the key field`);
