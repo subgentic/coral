@@ -167,6 +167,12 @@ func InputTextKey(text string) string {
 	return "h:" + hex.EncodeToString(sum[:])[:16]
 }
 
+// ForgetInputActor drops one input's record (it was held or refused after it was announced); only a terminal_input row.
+func (s *Store) ForgetInputActor(ctx context.Context, id int64) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM record_actors WHERE id = ? AND kind = ?`, id, ActorTerminalInput)
+	return err
+}
+
 // InputPeople is the distinct people who sent a message to the session: their opaque keys, in the order they first did (PersonLocal for the Operator at this computer). It reads every kept input of the session,
 // so a page of a chat does not change it. A dashboard shows who wrote only when there are two or more.
 func (s *Store) InputPeople(ctx context.Context, session string) ([]string, error) {

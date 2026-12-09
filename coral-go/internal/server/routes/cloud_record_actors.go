@@ -8,9 +8,11 @@ import (
 
 // RecordActors is GET /api/record-actors?kind=&ref=[&board=] (task #25364): who made the records of one kind and ref, as the opaque person keys posts carry (never a name, never the Hub stamp). The kinds a person's dashboard
 // reads this way are terminal_input (ref: the session id; also answers "people": each writer once, from every kept input) and artifact_decision (ref: the file digest, board: the team). Task edits come with the task history
-// (each version's "person"). This computer's dashboard only: an agent token is refused (operatorOnlyRoutes), the Hub never carries it (no tunnel row), and the handler admits only the local dashboard (refuseCloud).
+// (each version's "person"). This computer's dashboard gets the rows; a person who opened this Coral through a Hub (a request the connector stamped, as for GET /api/people) gets the keys alone, with no times, at View. An
+// agent's token, or a request through a Hub that is not stamped, is refused (operatorOnlyRoutes, refuseCloud).
 func (h *CloudHandler) RecordActors(w http.ResponseWriter, r *http.Request) {
-	if h.refuseCloud(w, r, allowDashboard) {
+	_, _, stamped := h.stampedPerson(r)
+	if !stamped && h.refuseCloud(w, r, allowDashboard) {
 		return
 	}
 	q := r.URL.Query()
@@ -39,6 +41,11 @@ func (h *CloudHandler) RecordActors(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		errInternalServer(w, "could not read who made them")
 		return
+	}
+	if stamped { // a Hub viewer reads who, not when
+		for i := range actors {
+			actors[i].At = ""
+		}
 	}
 	out := map[string]any{"actors": actors}
 	if kind == board.ActorTerminalInput {

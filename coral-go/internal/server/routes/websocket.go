@@ -21,7 +21,6 @@ import (
 	"github.com/subgentic/coral/internal/cloud"
 	"github.com/subgentic/coral/internal/devicekey"
 	"github.com/subgentic/coral/internal/httputil"
-	"github.com/subgentic/coral/internal/logparse"
 	"github.com/subgentic/coral/internal/ptymanager"
 	"github.com/subgentic/coral/internal/safego"
 	"github.com/subgentic/coral/internal/terminalinput"
@@ -617,6 +616,7 @@ func (h *SessionsHandler) WSTerminal(w http.ResponseWriter, r *http.Request) {
 	t := &terminalStream{h: h, ctx: ctx, conn: conn, name: name, agentType: agentType, sessionID: sessionID, viaHub: cloud.Tunneled(r), keyLink: keyLinkCaller(r), subID: subID,
 		sizeCheck: make(chan int64, 1)}
 	t.sizer, _ = h.backend.(ptymanager.PaneSizer)
+	defer h.inputViews.add(inputSession(name, sessionID), t)() // this view hears who sends input to the agent
 	t.sendReplay()
 
 	// This server answers every terminal_input that carries an id (#3276): the client then
@@ -683,6 +683,7 @@ type terminalStream struct {
 	sizeCheck          chan int64
 	lastCols, lastRows int
 	composing          atomic.Int32 // composer_send deliveries under way on this socket
+	typedSinceEnter    bool         // printable characters arrived since this socket's last Enter (only the frame reader's goroutine touches it)
 	resyncs            resyncBudget
 }
 
@@ -813,17 +814,26 @@ func (t *terminalStream) handleFrame(msg terminalFrame) {
 		if msg.Data != "" {
 			// A person's keystrokes: the PTY backend records them for the gate
 			// (no automated text joins a draft it can't read, #3482).
+			var hid int64
+			enter := strings.ContainsAny(msg.Data, "\r\n")
+			if hasPrintable(msg.Data) {
+				t.typedSinceEnter = true // characters typed one frame at a time, then an Enter in another: the line is words
+			}
+			if enter { // an Enter is the mark of a line sent: who, before it is written (task #25364); the words are not here, a raw frame is keystrokes
+				kind := "pressed"
+				if t.typedSinceEnter {
+					kind = "typed"
+				}
+				hid = t.announce("", kind)
+				t.typedSinceEnter = false
+			}
 			if hs, ok := t.h.backend.(ptymanager.HumanInputSender); ok {
 				sendErr = hs.SendHumanInput(t.name, []byte(msg.Data))
 			} else {
 				sendErr = t.h.backend.SendInput(terminalinput.Person, t.name, []byte(msg.Data)) // still a person's keystrokes
 			}
-			if sendErr == nil && strings.ContainsAny(msg.Data, "\r\n") { // an Enter is the mark of a line sent: who, right after it was written (task #25364)
-				kind := "pressed"
-				if strings.TrimSpace(strings.Trim(msg.Data, "\r\n")) != "" && !strings.HasPrefix(msg.Data, "\x1b") {
-					kind = "typed"
-				}
-				t.noteHumanInput("", kind) // the words are not here (a raw frame is keystrokes): only who and when
+			if sendErr != nil && hid != 0 {
+				t.void(hid)
 			}
 		}
 	case "terminal_resize":
@@ -886,48 +896,44 @@ func (t *terminalStream) composerSend(msg terminalFrame) {
 	go func() {
 		defer safego.Recover("server/routes/websocket:composer_send")
 		defer t.composing.Add(-1)
+		hid := t.announce(msg.Data, "typed") // before the text is written, so no echo can come first (task #25364)
 		// A message held behind the agent's box (#6610) is answered held now, and acked or refused by this id when it is typed.
 		reply := func(err error) {
 			if err == nil {
 				t.h.notePersonMessage(context.Background(), t.sessionID, tracking.MessageViaComposerWS, sentAt)
-				t.noteHumanInput(msg.Data, "typed") // a held message when it is typed, not when it was queued
+				t.announce(msg.Data, "typed") // a held message is announced again when it is typed
 			}
 			t.composerAnswer(id, err)
 		}
 		heldID, err := t.h.deliverPersonSend(t.ctx, t.name, t.agentType, t.sessionID, msg.Data, t.viaHub, reply)
 		if heldID != "" {
+			t.void(hid) // not typed yet
 			wsWriteJSON(t.ctx, t.conn, map[string]any{"type": "terminal_input_held", "id": id, "held_id": heldID, "note": t.h.heldNoteFor(heldID)})
 			return
 		}
-		if err == nil {
+		if err != nil {
+			t.void(hid)
+		} else {
 			t.h.notePersonMessage(t.ctx, t.sessionID, tracking.MessageViaComposerWS, sentAt)
-			t.noteHumanInput(msg.Data, "typed")
 		}
 		t.composerAnswer(id, err)
 	}()
 }
 
-// noteHumanInput keeps who just sent input to this agent (task #25364) and tells this socket, in a control frame of its own and never in the terminal's bytes: {type: human_input, id, person, kind, at}. id is the stored
-// record's number, person the opaque key, kind "typed" (words) or "pressed" (keys). It is sent when the input is written, so it arrives before the echo. A socket through a Hub whose request the connector did not stamp has no
-// person: nothing is kept or sent.
-func (t *terminalStream) noteHumanInput(text, kind string) {
-	session := t.sessionID
-	if session == "" {
-		_, session = logparse.ParseSessionName(t.name) // a name like claude-<id> carries the session's id
-	}
-	if t.h.bs == nil || session == "" {
-		return
-	}
-	actor := "Operator"
+// inputActor is who a socket's input is from: the person at this computer, or "Hub person" for a socket through a Hub, which is a person only when the connector stamped the request (the stamp in the context says who).
+func (t *terminalStream) inputActor() string {
 	if t.viaHub {
-		actor = "Hub person" // a person only when the connector stamped the request (the stamp in the context says who)
+		return "Hub person"
 	}
-	id, person, err := t.h.bs.NoteInputActor(t.ctx, session, actor, text)
-	if err != nil || id == 0 {
-		return
-	}
-	wsWriteJSON(t.ctx, t.conn, map[string]any{"type": "human_input", "id": id, "person": person, "kind": kind, "at": time.Now().UTC().Format(time.RFC3339Nano)})
+	return "Operator"
 }
+
+// announce keeps who is about to send this input and tells every view of the agent (human_input_views.go), before the input is written. It returns the record's number (0: no person).
+func (t *terminalStream) announce(text, kind string) int64 {
+	return t.h.announceInput(t.ctx, inputSession(t.name, t.sessionID), t.inputActor(), text, kind)
+}
+
+func (t *terminalStream) void(id int64) { t.h.voidInput(t.ctx, inputSession(t.name, t.sessionID), id) }
 
 // composerAnswer tells the composer how its message ended: delivered, the terminal gone, or refused.
 func (t *terminalStream) composerAnswer(id any, err error) {
@@ -1214,4 +1220,17 @@ func untilTick(now time.Time, interval time.Duration) time.Duration {
 		d += interval // too close to the boundary to tick twice in a row
 	}
 	return d
+}
+
+// hasPrintable says whether data holds a character a person typed as text (not only an Enter or a control or escape sequence).
+func hasPrintable(data string) bool {
+	if strings.HasPrefix(data, "\x1b") {
+		return false
+	}
+	for _, r := range data {
+		if r > 0x20 && r != 0x7f {
+			return true
+		}
+	}
+	return false
 }

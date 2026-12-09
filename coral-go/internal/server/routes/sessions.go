@@ -49,6 +49,7 @@ type SessionsHandler struct {
 	dialogs     dialogWatch    // the prompts seen on awake agents' screens (#11437)
 	locks       agentLocks     // one lock per agent for whatever answers or closes a prompt on its screen (agent_lock.go)
 	episodes    dialogEpisodes // the prompts the dialog timeout closed, each once (dialog_timeout.go)
+	inputViews  inputViews     // the open terminal sockets of each session, told who sends input (human_input_views.go, task #25364)
 	focus       terminalFocus  // when a dashboard terminal view of each agent last said it was focused (dialog_timeout.go)
 	// noticeInStep runs a close's notice in step with the close (tests); in Coral it runs on a goroutine outside the agent's lock (dialog_timeout.go afterClose).
 	noticeInStep bool
