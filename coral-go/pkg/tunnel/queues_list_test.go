@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// #24848: only the summary list crosses the Hub; detail and mutation routes stay closed.
+// #24848: the summary list crosses the Hub; mutation routes stay closed (the detail reads are task #25576, queue_detail_hub_test.go).
 func TestQueuesHubReadOnlyList(t *testing.T) {
 	for _, query := range []string{"", "type=resources", "type=deploys"} {
 		assert.Equal(t, TierView, Classify(http.MethodGet, "/api/queues", query))
@@ -23,7 +23,7 @@ func TestQueuesHubReadOnlyList(t *testing.T) {
 	assert.True(t, redactsRoute(http.MethodGet, "/api/queues"))
 	for _, path := range []string{"/api/queues", "/api/queues/heavy", "/api/queues/", "/api/queues/heavy/mark"} {
 		for _, method := range []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete} {
-			if method == http.MethodGet && path == "/api/queues" {
+			if method == http.MethodGet && (path == "/api/queues" || path == "/api/queues/heavy") { // the one queue is read since task #25576
 				continue
 			}
 			assert.Equal(t, TierNever, Classify(method, path, ""), "%s %s", method, path)

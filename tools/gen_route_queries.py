@@ -101,6 +101,8 @@ DROP = {
     'GET /api/token-usage': {'team_id'},
     # The poll's event count; coral-hub's capacity tool drops it in the same release.
     'GET /api/sessions/live/{}/poll': {'events_limit'},
+    # One queue through the Hub (task #25576): the handler reads only type; id and project come from the scan of the shared list helpers (the merge queue's {id} path name, the board filters) and mean nothing here.
+    'GET /api/queues/{}': {'id', 'project'},
 }
 
 # Parameters that accept only exact values. The spec token becomes name=a|b. The hub's machine feed connects with feed=hub
@@ -112,6 +114,8 @@ ENUM = {
     # The Skills page list through the Hub (#19627): only the three statuses the handler knows pass (a removed skill is never listed).
     'GET /api/skills': {'status': ['approved', 'pending', 'rejected']},
     # Needs you filtered to one kind (#13834): only a kind the answer counts passes.
+    # One queue through the Hub (task #25576): only the three types the handler knows pass.
+    'GET /api/queues/{}': {'type': ['resources', 'deploys', 'spend']},
     'GET /api/needs-you': {'kind': ['agent', 'question', 'wait', 'proposal', 'review', 'goal_done', 'skill']},
     # The preview of Record for all agents (#13834): only dry_run=1 passes, so the dry run and the confirm are two signed targets.
     'POST /api/sessions/record-agents': {'dry_run': ['1']},

@@ -223,8 +223,8 @@ GET /api/live/links never
 GET /api/live/links/{id}/preview never
 GET /api/member-grants never
 GET /api/merges never
-GET /api/merges/queues never
-GET /api/merges/queues/{id} never
+GET /api/merges/queues view
+GET /api/merges/queues/{id} view
 GET /api/needs-you view
 GET /api/operator-asks view
 GET /api/people view
@@ -232,8 +232,8 @@ GET /api/people/me view
 GET /api/pinned-folders view
 GET /api/proposals view
 GET /api/queues view
-GET /api/queues/templates never
-GET /api/queues/{name} never
+GET /api/queues/templates view
+GET /api/queues/{name} view
 GET /api/record-actors view
 GET /api/relayed-grant-notices never
 GET /api/reminders never
@@ -307,8 +307,8 @@ GET /api/skills view
 GET /api/skills/search view
 GET /api/skills/{id} view
 GET /api/spec.json never
-GET /api/spend-queues never
-GET /api/spend-queues/{name} never
+GET /api/spend-queues view
+GET /api/spend-queues/{name} view
 GET /api/system/api-key never
 GET /api/system/artifact-store never
 GET /api/system/artifact-store/kept never

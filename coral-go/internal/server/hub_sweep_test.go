@@ -158,7 +158,8 @@ func TestHubSweepNoHomeInAnyViewRoute(t *testing.T) {
 		"/api/skills": true, "/api/skills/{id}": true, // the Skills page's two reads are the owner's alone through the hub (#19627)
 		// Hub parity batch A (#20257): the class A reads are the owner's alone through the hub.
 		"/api/board-seats/foreign": true, "/api/board/{project}/goal-requests": true, "/api/board/{project}/groups": true, "/api/board/{project}/groups/{groupID}/members": true, "/api/board/{project}/messages/check": true, "/api/board/{project}/peek": true, "/api/board/{project}/queue": true, "/api/board/{project}/reminder": true, "/api/board/{project}/waits": true, "/api/board/{project}/waits/poll": true, "/api/resources/{name}": true, "/api/search-access/log": true, "/api/sessions/live/{name}/waiting": true, "/api/sessions/live/{sessionID}/agent-candidate": true, "/api/sessions/resolve": true, "/api/tasks/runs": true, "/api/tasks/runs/{runID}": true, "/api/teams/detail/{name}/uncommitted": true, "/api/waiting-on-agent": true,
-		"/api/queues":    true, // summary counts only; the sweep must prove non-owner refusal before the owner read (#24877)
+		"/api/queues":           true,                                                                                                                                                       // summary counts only; the sweep must prove non-owner refusal before the owner read (#24877)
+		"/api/queues/templates": true, "/api/queues/{name}": true, "/api/spend-queues": true, "/api/spend-queues/{name}": true, "/api/merges/queues": true, "/api/merges/queues/{id}": true, // the queue detail reads are the owner's alone through the hub (task #25576)
 		"/api/resources": true} // the resource queue's list is the owner's alone through the hub, notes redacted (#16140)
 
 	golden, err := os.ReadFile("testdata/cloud_routes.golden")
@@ -255,7 +256,9 @@ func TestHubSweepNoHomeInAnyViewRoute(t *testing.T) {
 		threadAbsent := (f[1] == "/api/thread" || f[1] == "/api/threads") && (rec.Code == 400 || rec.Code == 404)
 		// Hub parity batch A (#20257): a resource and a task run are named by the rig with placeholders that match none, so the owner's answer is the route's own 404 (the plain hub caller was refused above).
 		batchAAbsent := (f[1] == "/api/resources/{name}" && rec.Code == 404 && strings.Contains(rec.Body.String(), "no such resource")) || (f[1] == "/api/tasks/runs/{runID}" && rec.Code == 404 && strings.Contains(rec.Body.String(), "run not found"))
-		if rec.Code == 200 || batchAAbsent || skillAbsent || attachmentAbsent || thumbnailAbsent || threadAbsent || versionsAbsent || editAbsent || resolveAnswered || updateOff || savedAbsent || (strings.HasPrefix(f[1], "/api/templates/") && rec.Code == 404 && strings.Contains(rec.Body.String(), "template_not_found")) {
+		// The queue detail reads (task #25576) name a queue the rig does not have, so the owner's answer is the route's own 404; the merge queue definitions also need the Operator or a Hub operator as the actor, which this rig does not set (the plain hub caller was refused above; the routes tests read them as the Hub operator).
+		queueDetailAbsent := (f[1] == "/api/queues/{name}" || f[1] == "/api/spend-queues/{name}") && rec.Code == 404 || (strings.HasPrefix(f[1], "/api/merges/queues") && rec.Code == 403 && strings.Contains(rec.Body.String(), "manager_only"))
+		if rec.Code == 200 || queueDetailAbsent || batchAAbsent || skillAbsent || attachmentAbsent || thumbnailAbsent || threadAbsent || versionsAbsent || editAbsent || resolveAnswered || updateOff || savedAbsent || (strings.HasPrefix(f[1], "/api/templates/") && rec.Code == 404 && strings.Contains(rec.Body.String(), "template_not_found")) {
 			answered++
 		}
 		for _, home := range homes {
