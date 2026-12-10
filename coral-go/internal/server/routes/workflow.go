@@ -145,8 +145,7 @@ func (h *WorkflowHandler) CreateWorkflow(w http.ResponseWriter, r *http.Request)
 		Enabled         *int              `json:"enabled"`
 		Board           *string           `json:"board"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	wfBoard := ""
@@ -269,8 +268,7 @@ func (h *WorkflowHandler) UpdateWorkflow(w http.ResponseWriter, r *http.Request)
 
 	// Decode as raw map for dynamic update
 	var raw map[string]json.RawMessage
-	if err := decodeJSON(r, &raw); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &raw) {
 		return
 	}
 

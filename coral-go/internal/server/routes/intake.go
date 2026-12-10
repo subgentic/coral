@@ -118,7 +118,7 @@ func (l *intakeLimiter) take() (bool, time.Duration) {
 }
 
 func intakeRefuse(w http.ResponseWriter, status int, code, msg string) {
-	writeJSON(w, status, map[string]any{"ok": false, "code": code, "error": msg})
+	writeErrorWith(w, status, msg, map[string]any{"ok": false, "code": code})
 }
 
 // Post answers POST /api/intake.
@@ -153,13 +153,13 @@ func (h *IntakeHandler) Post(w http.ResponseWriter, r *http.Request) {
 	}
 	ask, callback, field, msg := cleanIntake(req)
 	if msg != "" {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "code": "invalid_ask", "field": field, "error": msg})
+		writeErrorWith(w, http.StatusBadRequest, msg, map[string]any{"ok": false, "code": "invalid_ask", "field": field})
 		return
 	}
 
 	if callback != "" {
 		if m := callbackURLProblem(callback, h.loopbackCallbacks); m != "" {
-			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "code": "invalid_ask", "field": "callback_url", "error": "callback_url " + m})
+			writeErrorWith(w, http.StatusBadRequest, "callback_url "+m, map[string]any{"ok": false, "code": "invalid_ask", "field": "callback_url"})
 			return
 		}
 	}
