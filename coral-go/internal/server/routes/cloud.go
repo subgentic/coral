@@ -7,7 +7,6 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
-	"strings"
 	"sync"
 
 	"github.com/subgentic/coral/internal/board"
@@ -280,16 +279,6 @@ func (h *CloudHandler) refuseCloud(w http.ResponseWriter, r *http.Request, allow
 		})
 	} else {
 		errForbidden(w, "Only `coral cloud connect`, run as the user Coral runs as on this computer, can do this")
-	}
-	return true
-}
-
-// requireJSON makes state-changing calls non-"simple" cross-site requests, so a web
-// page in the user's browser cannot toggle connector settings without a CORS preflight.
-func requireJSON(w http.ResponseWriter, r *http.Request) bool {
-	if !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
-		errBadRequest(w, "Content-Type must be application/json")
-		return false
 	}
 	return true
 }

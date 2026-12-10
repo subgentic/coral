@@ -68,7 +68,7 @@ func TestRoutesUseTheEnvelopeAndBodyHelpers(t *testing.T) {
 	var literals, decoders []string
 	counts := map[string]int{}
 	for _, f := range files {
-		if strings.HasSuffix(f, "_test.go") || f == "helpers.go" {
+		if strings.HasSuffix(f, "_test.go") || f == "routekit/reply.go" || f == "routekit/body.go" {
 			continue
 		}
 		b, err := os.ReadFile(f)
@@ -85,8 +85,8 @@ func TestRoutesUseTheEnvelopeAndBodyHelpers(t *testing.T) {
 			}
 		}
 	}
-	assert.Empty(t, literals, "write an error with writeError or an err* helper (helpers.go), not a writeJSON literal")
-	assert.Empty(t, decoders, "read a JSON body with decodeJSON, decodeJSONLimit or decodeJSONMax (helpers.go), not json.NewDecoder(r.Body)")
+	assert.Empty(t, literals, "write an error with writeError or an err* helper (routekit/reply.go), not a writeJSON literal")
+	assert.Empty(t, decoders, "read a JSON body with decodeJSON, decodeJSONLimit or decodeJSONMax (routekit/body.go), not json.NewDecoder(r.Body)")
 }
 
 // onlyErrorAndCode: the literal has no key but "error" and "code" (the keys are the quoted names before a colon).
