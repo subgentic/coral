@@ -14,6 +14,7 @@ import { loadStyles } from './lazy_styles.js';
 import { whenText } from './when_text.js';
 import { refreshDistill, startDistill, distillJob } from './knowledge_distill.js';
 const { splitFrontMatter, entryForLink } = await importOnce('./knowledge_text.js'); // the entry's front matter and its links (pure)
+const { stateNode } = await importOnce('./list_base.js'); // the one empty / loading / error line (task #25658)
 const { renderSafe } = await importOnce('./safe_markdown.js'); // the Inbox's renderer: DOM-built, no markup from text
 const { loadSafeMarkdown } = await importOnce('./vendor_loader.js');
 const Toolbar = await importOnce('./team_toolbar.js'); // the one toolbar of the team tabs (#7717)
@@ -207,7 +208,7 @@ function sourceMenu(entries) {
     const b = box.querySelector('button'); b.className = 'btn btn-small kn-source-btn'; b.textContent = `${opts.find(o => o[0] === model.source)[1]} ▾`; b.setAttribute('aria-label', `Source: ${opts.find(o => o[0] === model.source)[1]}`); return box;
 }
 /** The tabs' one empty line: the sentence, and an optional hint under it. */
-function emptyLine(text, hint) { const e = el('div', 'empty-state'); e.append(el('p', 'empty-state-line', text)); if (hint) e.append(el('p', 'empty-state-hint', hint)); return e; }
+const emptyLine = (text, hint) => stateNode('empty', text, { hint });
 
 function draw() {
     const body = root && root.querySelector('.team-knowledge-body'); if (!body) return;
