@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/subgentic/coral/internal/server/routes/routekit"
 	"github.com/subgentic/coral/internal/store"
 	"github.com/subgentic/coral/internal/store/storetest"
 )
@@ -25,17 +26,17 @@ import (
 func resetOwnerState(t *testing.T) {
 	t.Helper()
 	clearAll := func() {
-		ownerStamps.Lock()
-		ownerStamps.seen = map[string]time.Time{}
-		ownerStamps.Unlock()
-		ownerArm.Lock()
-		ownerArm.until = time.Time{}
-		ownerArm.arms = nil
-		ownerArm.Unlock()
+		routekit.OwnerStamps.Lock()
+		routekit.OwnerStamps.Seen = map[string]time.Time{}
+		routekit.OwnerStamps.Unlock()
+		routekit.OwnerArm.Lock()
+		routekit.OwnerArm.Until = time.Time{}
+		routekit.OwnerArm.Arms = nil
+		routekit.OwnerArm.Unlock()
 	}
 	clearAll()
-	oldNow, oldAdopt := ownerNow, hubOwnerAdopt
-	t.Cleanup(func() { clearAll(); ownerNow = oldNow; hubOwnerAdopt = oldAdopt })
+	oldNow, oldAdopt := routekit.OwnerNow, routekit.HubOwnerAdopt
+	t.Cleanup(func() { clearAll(); routekit.OwnerNow = oldNow; routekit.HubOwnerAdopt = oldAdopt })
 }
 
 func decodeStrings(t *testing.T, body string) map[string]string {
@@ -143,10 +144,10 @@ func newOwnerLabelEnv(t *testing.T) *ownerLabelEnv {
 	e.store = &fakeOwnerLabels{server: "srv-1"}
 	h.SetOwnerLabelStore(e.store)
 	e.h = h
-	ownerNow = func() time.Time { return e.now }
-	old := hubOwnerLabel
-	hubOwnerLabel = e.store.OwnerUser
-	t.Cleanup(func() { hubOwnerLabel = old })
+	routekit.OwnerNow = func() time.Time { return e.now }
+	old := routekit.HubOwnerLabel
+	routekit.HubOwnerLabel = e.store.OwnerUser
+	t.Cleanup(func() { routekit.HubOwnerLabel = old })
 	return e
 }
 
@@ -236,9 +237,9 @@ func TestARecordedLabelIsNeverOverwritten(t *testing.T) {
 	assert.Equal(t, http.StatusConflict, rec.Code)
 	assert.Contains(t, rec.Body.String(), "owner_label_set")
 	// Even with the window forced open, a stamped request of another account is refused and the label stays.
-	ownerArm.Lock()
-	ownerArm.until = e.now.Add(time.Minute)
-	ownerArm.Unlock()
+	routekit.OwnerArm.Lock()
+	routekit.OwnerArm.Until = e.now.Add(time.Minute)
+	routekit.OwnerArm.Unlock()
 	assert.Equal(t, "owner_only", refusalCode(t, e.hubOwnerRequest(ownerHeaders(ownerLabel))))
 	assert.Equal(t, "hub-user-ffff0000", e.store.label)
 	assert.Empty(t, e.store.adopted)
@@ -260,7 +261,7 @@ func TestARestartBetweenArmingAndTheRequestAdoptsNothing(t *testing.T) {
 	e := newOwnerLabelEnv(t)
 	require.Equal(t, http.StatusOK, e.arm().Code)
 	resetOwnerState(t) // the process restarted: the window lived in memory only
-	ownerNow = func() time.Time { return e.now }
+	routekit.OwnerNow = func() time.Time { return e.now }
 	e.h.SetOwnerLabelStore(e.store)
 	assert.Equal(t, "owner_label_missing", refusalCode(t, e.hubOwnerRequest(ownerHeaders(ownerLabel))))
 	assert.Empty(t, e.store.adopted)
@@ -361,23 +362,23 @@ func TestSeveralStampedHubUsersRefuseToArmAndToAdopt(t *testing.T) {
 // #6186: how long until Confirm owner can work again is when the SECOND-newest stamp leaves the hour (then at most one account is left). With stamps made at different times the index matters: the
 // oldest or the newest stamp would give another answer.
 func TestSeveralClearsInIsWhenTheSecondNewestStampLeavesTheHour(t *testing.T) {
-	ownerStamps.Lock()
-	saved := ownerStamps.seen
-	ownerStamps.seen = map[string]time.Time{}
-	ownerStamps.Unlock()
-	t.Cleanup(func() { ownerStamps.Lock(); ownerStamps.seen = saved; ownerStamps.Unlock() })
+	routekit.OwnerStamps.Lock()
+	saved := routekit.OwnerStamps.Seen
+	routekit.OwnerStamps.Seen = map[string]time.Time{}
+	routekit.OwnerStamps.Unlock()
+	t.Cleanup(func() { routekit.OwnerStamps.Lock(); routekit.OwnerStamps.Seen = saved; routekit.OwnerStamps.Unlock() })
 	t0 := time.Date(2026, 10, 23, 12, 0, 0, 0, time.UTC)
 	now := t0.Add(30 * time.Minute)
 	assert.Zero(t, ownerSeveralClearsIn(now), "no stamp: not several")
-	noteOwnerStamp("hub-user-aaaaaaaa", t0)
+	routekit.NoteOwnerStamp("hub-user-aaaaaaaa", t0)
 	assert.Zero(t, ownerSeveralClearsIn(now), "one account: not several")
-	noteOwnerStamp("hub-user-bbbbbbbb", t0.Add(10*time.Minute))
+	routekit.NoteOwnerStamp("hub-user-bbbbbbbb", t0.Add(10*time.Minute))
 	// two accounts: the older (t0) leaves at t0+60m, 30 minutes from now
 	assert.Equal(t, 30*time.Minute, ownerSeveralClearsIn(now))
-	noteOwnerStamp("hub-user-cccccccc", t0.Add(20*time.Minute))
+	routekit.NoteOwnerStamp("hub-user-cccccccc", t0.Add(20*time.Minute))
 	// three: it clears when the second-newest (b, t0+10m) leaves, at t0+70m, 40 minutes from now: not the oldest (30) and not the newest (50)
 	assert.Equal(t, 40*time.Minute, ownerSeveralClearsIn(now))
 	// the older account is seen again: now b is the oldest of the live ones and c the second-newest
-	noteOwnerStamp("hub-user-aaaaaaaa", t0.Add(25*time.Minute))
+	routekit.NoteOwnerStamp("hub-user-aaaaaaaa", t0.Add(25*time.Minute))
 	assert.Equal(t, 50*time.Minute, ownerSeveralClearsIn(now), "a newer stamp puts it off: the second-newest is now c (t0+20m), leaving at t0+80m")
 }

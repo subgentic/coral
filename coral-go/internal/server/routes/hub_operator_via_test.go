@@ -21,7 +21,7 @@ func TestAnOperatorActionRecordsTheLinkPairFromTheRequestContext(t *testing.T) {
 	ctx := context.Background()
 
 	recordHubOperatorAction(cloud.WithVia(ctx, cloud.Via{LinkID: "lnk-0123abcd", HubUser: "hub-user-1234abcd"}), bs, "hub-user-1234abcd", "POST", "/api/board/p/messages", "p", 200)
-	recordHubOwnerAction(cloud.WithVia(ctx, cloud.Via{LinkID: "lnk-0123abcd"}), bs, callerIdentity{pseudo: "hub-user-1234abcd"}, "PUT", "/api/board/p/settings", "p", 200)
+	recordHubOwnerAction(cloud.WithVia(ctx, cloud.Via{LinkID: "lnk-0123abcd"}), bs, callerIdentity{Pseudo: "hub-user-1234abcd"}, "PUT", "/api/board/p/settings", "p", 200)
 	recordHubOperatorAction(ctx, bs, "this computer", "EVENT", "sign-in", "", 200)
 
 	recent, err := bs.RecentHubOperatorActions(ctx, 3)

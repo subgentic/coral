@@ -28,7 +28,7 @@ func ownerSeesPrivateMarks(r *http.Request) bool {
 	if _, guide := guideOf(r); guide {
 		return false
 	}
-	if cloud.Tunneled(r) && !hubOwnerRequest(r).owner {
+	if cloud.Tunneled(r) && !hubOwnerRequest(r).Owner {
 		return false
 	}
 	return !agentCaller(r) && callerActor(r).Kind != ActorToken

@@ -63,7 +63,7 @@ func TestTheFirstAcknowledgementKeyIsMadeOnce(t *testing.T) {
 	require.NoError(t, err)
 	for i, tk := range toks {
 		require.NotEmpty(t, tk, i)
-		_, ok := parseAck(key, callerIdentity{owner: true, pseudo: ownerA}, tk)
+		_, ok := parseAck(key, callerIdentity{Owner: true, Pseudo: ownerA}, tk)
 		assert.True(t, ok, "token %d verifies with the key on disk", i)
 	}
 }

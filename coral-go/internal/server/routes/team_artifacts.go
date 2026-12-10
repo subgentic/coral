@@ -1065,7 +1065,7 @@ func (h *BoardHandler) addWaitsOnThis(r *http.Request, project string, rows []te
 	if _, agent := VerifiedSession(r.Context()); agent { // an agent's token never gets other boards' task titles, on a row of its own board's list or any other (QA Engineer's MUST, #11455)
 		return
 	}
-	if h.bs == nil || (cloud.Tunneled(r) && !hubOwnerRequest(r).owner) { // the routes are owner-only through Coral Hub already; the same guard here keeps the field from ever reaching another caller (Security, #11455)
+	if h.bs == nil || (cloud.Tunneled(r) && !hubOwnerRequest(r).Owner) { // the routes are owner-only through Coral Hub already; the same guard here keeps the field from ever reaching another caller (Security, #11455)
 		return
 	}
 	ctx := r.Context()

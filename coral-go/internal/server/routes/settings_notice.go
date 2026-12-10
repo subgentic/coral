@@ -45,8 +45,8 @@ func settingsChanger(r *http.Request) (who, actorID string) {
 	case a.Kind == ActorToken && a.Name != "":
 		return a.Name, a.Name
 	case a.Kind == ActorHub:
-		if id := hubOwnerRequest(r); id.pseudo != "" {
-			return "The Operator (through Coral Hub, " + strings.TrimSpace(id.pseudo) + ")", "Operator"
+		if id := hubOwnerRequest(r); id.Pseudo != "" {
+			return "The Operator (through Coral Hub, " + strings.TrimSpace(id.Pseudo) + ")", "Operator"
 		}
 		return "The Operator (through Coral Hub)", "Operator"
 	case a.Kind == ActorOperator:

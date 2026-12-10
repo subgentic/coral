@@ -35,7 +35,7 @@ func TestADefaultBuildHasTheRelaunchFeatureOnAndAnUntouchedSwitchRefusesTheHub(t
 	assert.Equal(t, http.StatusForbidden, rec.Code, "a relaunch request with no owner marker is refused as what it is, not 404")
 	assert.Contains(t, rec.Body.String(), "owner_only")
 
-	owner := callerIdentity{owner: true, pseudo: "hub-owner"}
+	owner := callerIdentity{Owner: true, Pseudo: "hub-owner"}
 	_, code := h.gate(context.Background(), owner)
 	assert.Equal(t, "max_mode", code, "the owner through the Hub on an untouched computer: the Hub's cap is below launch")
 	require.NoError(t, h.SetSetting(context.Background(), MaxModeSetting, "launch"))

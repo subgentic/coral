@@ -137,7 +137,7 @@ func refuseGuestNewBoard(w http.ResponseWriter, r *http.Request, bs *board.Store
 }
 
 // hubGuest says the request came through Coral Hub from anyone but the owner (a guest, a grantee, a guide).
-func hubGuest(r *http.Request) bool { return cloud.Tunneled(r) && !hubOwnerRequest(r).owner }
+func hubGuest(r *http.Request) bool { return cloud.Tunneled(r) && !hubOwnerRequest(r).Owner }
 
 func writeNewBoardOwnerOnly(w http.ResponseWriter) {
 	writeJSON(w, http.StatusForbidden, map[string]string{"code": "owner_only", "error": "through Coral Hub only the owner starts a new board; ask the owner, or join a board that exists"})

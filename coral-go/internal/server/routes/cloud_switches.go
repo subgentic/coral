@@ -300,9 +300,9 @@ func (h *CloudHandler) HubOwnerSetAutoAccept(w http.ResponseWriter, r *http.Requ
 		ended = n
 		h.clearHubKeepFullAccess(r.Context(), "the hub's auto-accept switch was turned off by its owner")
 	}
-	change := h.recordAutoAcceptChange(r.Context(), "hub", id.pseudo)
+	change := h.recordAutoAcceptChange(r.Context(), "hub", id.Pseudo)
 	recordHubOwnerAction(r.Context(), h.bs, id, r.Method, r.URL.Path+" allow="+v, "", http.StatusOK)
-	slog.Info("[cloud] Coral Hub's owner set the Coral Hub auto-accept switch", "allow", allow, "auto_accepts_ended", ended, "hub_user", id.pseudo)
+	slog.Info("[cloud] Coral Hub's owner set the Coral Hub auto-accept switch", "allow", allow, "auto_accepts_ended", ended, "hub_user", id.Pseudo)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "allow_hub_auto_accept": allow, "auto_accepts_ended": ended, "changed_by": change})
 }
 

@@ -286,7 +286,7 @@ func (h *UpdateRelaunchHandler) identify(r *http.Request) callerIdentity {
 // Hub's check) refuse even the owner until the computer is linked again. A distinct answer (#13258, Security's INFO): the Hub user is told what to do, not that they are not the owner.
 func (h *UpdateRelaunchHandler) relinkNeeded(r *http.Request) bool {
 	id := stampedOwnerOf(r, h.OwnerUser, h.OwnerRecord, &h.noLabelLogged) // the stamp checks live in hub_owner.go only (TestTheOwnerDecisionHasOneImplementation)
-	return id.owner && !id.team && routeNeedsOwnerLabel(r) && !ownerLabelRecordedWith(r, h.OwnerUser)
+	return id.Owner && !id.Team && routeNeedsOwnerLabel(r) && !ownerLabelRecordedWith(r, h.OwnerUser)
 }
 
 const (
@@ -296,10 +296,10 @@ const (
 
 // gate is the status of the checks that don't depend on the update's state, as the reason the relaunch is unavailable ("" = pass).
 func (h *UpdateRelaunchHandler) gate(ctx context.Context, id callerIdentity) (reason string, code string) {
-	if id.local {
+	if id.Local {
 		return "", "" // the owner at this computer: the Hub's mode cap, Operator opt-out and switch are about what Coral Hub may do, not about the person here
 	}
-	if !id.owner {
+	if !id.Owner {
 		return reasonOwnerOnly, "owner_only"
 	}
 	s, err := h.Settings(ctx)
@@ -435,7 +435,7 @@ func (h *UpdateRelaunchHandler) issue(key []byte, id callerIdentity, digest stri
 	}
 	p := ackPayload{Nonce: hex.EncodeToString(n), Exp: h.now().Add(ackTTL).Unix(), Digest: digest}
 	pj, _ := json.Marshal(p)
-	return base64.RawURLEncoding.EncodeToString(pj) + "." + base64.RawURLEncoding.EncodeToString(ackMAC(key, p, id.pseudo)), nil
+	return base64.RawURLEncoding.EncodeToString(pj) + "." + base64.RawURLEncoding.EncodeToString(ackMAC(key, p, id.Pseudo)), nil
 }
 
 // parseAck verifies the token's MAC for the identity; it says nothing about the digest or the expiry.
@@ -450,7 +450,7 @@ func parseAck(key []byte, id callerIdentity, tok string) (ackPayload, bool) {
 	if err1 != nil || err2 != nil || json.Unmarshal(pj, &p) != nil || p.Nonce == "" || len(p.Nonce) > 64 {
 		return p, false
 	}
-	return p, hmac.Equal(mac, ackMAC(key, p, id.pseudo))
+	return p, hmac.Equal(mac, ackMAC(key, p, id.Pseudo))
 }
 
 // -- the view --
@@ -533,7 +533,7 @@ func (h *UpdateRelaunchHandler) view(ctx context.Context, id callerIdentity) (re
 		}
 	}
 	v.digest = ackDigest(v.version, v.agents, rec.TmuxAgentsRestart)
-	hubReason, _ := h.gate(ctx, callerIdentity{owner: true})
+	hubReason, _ := h.gate(ctx, callerIdentity{Owner: true})
 	v.hubAllowed = hubReason == ""
 	switch reason, code := h.gate(ctx, id); {
 	case reason != "":
@@ -772,7 +772,7 @@ func (h *UpdateRelaunchHandler) refuse(w http.ResponseWriter, r *http.Request, i
 }
 
 func (h *UpdateRelaunchHandler) audit(ctx context.Context, id callerIdentity, v *relaunchView, code string) {
-	h.auditAs(ctx, id, v, code, relaunchSource(id.pseudo))
+	h.auditAs(ctx, id, v, code, relaunchSource(id.Pseudo))
 	switch code { // the two things the Hub did that the Operator may want to find in their record (#13340); a refusal is in the update audit above, not here
 	case "check_started":
 		h.hubActivity(ctx, id, board.ActHubUpdateCheck, "", "")
@@ -788,7 +788,7 @@ func (h *UpdateRelaunchHandler) audit(ctx context.Context, id callerIdentity, v 
 // hubActivity writes the row for something Coral Hub's owner had this computer do: by the Hub user (the record's opaque "hub:" label), source "hub", the update as the item and the staged version. Only a request
 // that came through the Hub is Coral Hub's: this computer's own person and Coral's own idle install are not.
 func (h *UpdateRelaunchHandler) hubActivity(ctx context.Context, id callerIdentity, action, version, installed string) {
-	if h.Activity == nil || relaunchSource(id.pseudo) != "hub" {
+	if h.Activity == nil || relaunchSource(id.Pseudo) != "hub" {
 		return
 	}
 	note := ""
@@ -814,7 +814,7 @@ func relaunchSource(by string) string {
 }
 
 func (h *UpdateRelaunchHandler) auditAs(ctx context.Context, id callerIdentity, v *relaunchView, code, source string) {
-	a := RelaunchAudit{At: h.now().UTC(), By: id.pseudo, Source: source, Code: code}
+	a := RelaunchAudit{At: h.now().UTC(), By: id.Pseudo, Source: source, Code: code}
 	if v != nil {
 		a.Installed = v.rec.Installed
 		a.Staged = v.version
@@ -822,7 +822,7 @@ func (h *UpdateRelaunchHandler) auditAs(ctx context.Context, id callerIdentity, 
 			a.AgentIDs = append(a.AgentIDs, ag.SessionID)
 		}
 	}
-	slog.Info("[update] hub relaunch attempt", "result", code, "user", id.pseudo, "installed", a.Installed, "staged", a.Staged, "agents", len(a.AgentIDs))
+	slog.Info("[update] hub relaunch attempt", "result", code, "user", id.Pseudo, "installed", a.Installed, "staged", a.Staged, "agents", len(a.AgentIDs))
 	if err := h.Updater.Audit(ctx, a); err != nil {
 		slog.Warn("[update] could not record the attempt", "error", err)
 	}
@@ -860,7 +860,7 @@ func (h *UpdateRelaunchHandler) Relaunch(w http.ResponseWriter, r *http.Request)
 	}
 	// 1 and 2: the stamp is authentic and the caller is the owner. (A local caller is not: the local control relaunches locally.)
 	id := h.identify(r)
-	if !id.owner {
+	if !id.Owner {
 		if h.relinkNeeded(r) {
 			h.refuse(w, r, id, nil, http.StatusForbidden, codeRelinkNeeded, textRelinkNeeded, nil)
 			return
@@ -882,7 +882,7 @@ func (h *UpdateRelaunchHandler) Relaunch(w http.ResponseWriter, r *http.Request)
 }
 
 // localIdentity is the owner at this computer's own dashboard or command line.
-var localIdentity = callerIdentity{owner: true, pseudo: "local", local: true}
+var localIdentity = callerIdentity{Owner: true, Pseudo: "local", Local: true}
 
 // RelaunchLocal: POST /api/system/update/relaunch-local. The same relaunch for the person at this computer, with the same acknowledgement token (issued by the local GET
 // /api/system/update, bound to "local" so it is no good on the Hub's route and a Hub token is no good here). Local only: through Coral Hub it is refused, and an agent's token is
@@ -989,7 +989,7 @@ func (h *UpdateRelaunchHandler) relaunch(w http.ResponseWriter, r *http.Request,
 		httputil.WriteActionLimit(w, max(int((relaunchSpacing-h.now().Sub(h.startedAt))/time.Second), 1), reasonTooSoon, "a relaunch was started a moment ago")
 		return
 	}
-	op, err := h.Updater.Apply(r.Context(), id.pseudo)
+	op, err := h.Updater.Apply(r.Context(), id.Pseudo)
 	if err != nil {
 		slog.Warn("[update] the updater did not start", "error", err)
 		h.audit(r.Context(), id, &v, "failed_to_start")

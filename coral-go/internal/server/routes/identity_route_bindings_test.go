@@ -73,6 +73,9 @@ func recvTypeName(fd *ast.FuncDecl) (typ, varName string) {
 	return typ, varName
 }
 
+// kitKey is the package of the shared helpers that routes forwards to, as a function key and a file folder (task #25654).
+const kitKey = "routekit"
+
 // bindingFlags reports whether the function (type, name) reaches the token-binding helpers.
 func bindingFlags(funcs map[fnKey]*ast.FuncDecl, start fnKey) (bound, session bool) {
 	seen := map[fnKey]bool{}
@@ -87,6 +90,10 @@ func bindingFlags(funcs map[fnKey]*ast.FuncDecl, start fnKey) (bound, session bo
 			return
 		}
 		_, recvVar := recvTypeName(fd)
+		pkg := "" // a helper in routekit calls routekit's own helpers by their bare names (task #25654)
+		if strings.HasPrefix(k.recv, kitKey) {
+			pkg = kitKey
+		}
 		ast.Inspect(fd.Body, func(n ast.Node) bool {
 			c, ok := n.(*ast.CallExpr)
 			if !ok {
@@ -100,8 +107,15 @@ func bindingFlags(funcs map[fnKey]*ast.FuncDecl, start fnKey) (bound, session bo
 				case "VerifiedSession":
 					session = true
 				}
-				walk(fnKey{"", x.Name})
+				walk(fnKey{pkg, x.Name})
 			case *ast.SelectorExpr:
+				if id, ok := x.X.(*ast.Ident); ok && id.Name == kitKey {
+					// the shared reply and caller-check helpers routes forwards to (routekit_forward.go, routekit_caller_forward.go): follow them into routekit
+					if x.Sel.Name == "VerifiedSession" {
+						session = true
+					}
+					walk(fnKey{kitKey, x.Sel.Name})
+				}
 				if id, ok := x.X.(*ast.Ident); ok && recvVar != "" && id.Name == recvVar {
 					if x.Sel.Name == "agentFromRequest" {
 						bound = true
@@ -121,10 +135,13 @@ func routeBindings(t *testing.T) []string {
 	router, _ := parseRouterSource(t)
 	src := parseRoutesSource(t)
 	funcs := map[fnKey]*ast.FuncDecl{}
-	for _, f := range src.files {
+	for name, f := range src.files {
 		for _, d := range f.Decls {
 			if fd, ok := d.(*ast.FuncDecl); ok {
 				typ, _ := recvTypeName(fd)
+				if strings.HasPrefix(name, kitKey+"/") { // routekit's functions are keyed by their package: routes forwards to them under the same exported names
+					typ = strings.TrimSuffix(kitKey+"."+typ, ".")
+				}
 				funcs[fnKey{typ, fd.Name.Name}] = fd
 			}
 		}

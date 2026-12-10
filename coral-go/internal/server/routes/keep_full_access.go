@@ -19,7 +19,7 @@ const keepFullAccessField = "keep_full_access"
 
 // dropOwnerOnlyCodexFields removes those three keys from the rows of a request that is not the Operator's: an agent's token, or a Hub viewer who is not the authentic owner.
 func dropOwnerOnlyCodexFields(r *http.Request, rows []map[string]any) {
-	if _, agent := VerifiedSession(r.Context()); !agent && !(cloud.Tunneled(r) && !hubOwnerRequest(r).owner) {
+	if _, agent := VerifiedSession(r.Context()); !agent && !(cloud.Tunneled(r) && !hubOwnerRequest(r).Owner) {
 		return
 	}
 	for _, row := range rows {
@@ -144,7 +144,7 @@ func (h *SessionsHandler) KeepFullAccessOpt(w http.ResponseWriter, r *http.Reque
 // keepFullAccessRequestRefusal answers a launch or restart body that asks for the choice (the form's "Use Full access for this agent", #14085): only the Operator can (an agent's token, or a Hub user who
 // is not the authentic owner, cannot start an agent with Full access: the same rule as the route), and only for the three CLIs. 0 and "" when it may go on.
 func (h *SessionsHandler) keepFullAccessRequestRefusal(r *http.Request, agentType string) (int, string) {
-	if agentCaller(r) || (cloud.Tunneled(r) && !hubOwnerRequest(r).owner) {
+	if agentCaller(r) || (cloud.Tunneled(r) && !hubOwnerRequest(r).Owner) {
 		return http.StatusForbidden, "Only the Operator can start an agent with Full access."
 	}
 	if !keepFullAccessType(agentType) {

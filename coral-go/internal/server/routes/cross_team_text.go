@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/subgentic/coral/internal/server/routes/routekit"
 )
 
 // The words of cross-team messaging (#5572, operator feedback: "these settings are all over the place"). ONE table, used by the API, the command line (which prints the API's
@@ -146,7 +148,7 @@ func heardWords(t, now time.Time) string {
 // The Coral Hub owner's switch routes (#5572): refusals toward the hub, and the notice a team reads when its switch was changed. The notice is a fixed template; the only variable parts are the
 // validated hub user (hub-user-<8 hex>) and the two switch names, never a label or a word from the hub.
 const (
-	textHubSwitchOwnerOnly   = "Only the Coral Hub account this computer is linked to can change a team's cross-team switches through Coral Hub."
+	textHubSwitchOwnerOnly   = routekit.TextHubSwitchOwnerOnly // in the owner refusals table (routekit/hub_owner.go)
 	textHubSwitchRateLimited = "Too many changes of this team's cross-team switches from Coral Hub; try again in a minute."
 	textHubSwitchNoBody      = "These routes take no body and no query."
 	textHubChangesOff        = "Coral Hub may not change cross-team settings on this computer: it is turned off in " + settingsNetworkHub + "."
