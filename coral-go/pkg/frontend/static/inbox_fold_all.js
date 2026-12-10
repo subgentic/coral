@@ -22,11 +22,17 @@ function place(b) {
     if (filters.previousElementSibling !== b) filters.before(b); // just left of Filters (the Operator's review of task #24045); on a phone Filters keeps the row's right edge (inbox_bar_same_slots)
 }
 // A list drawn again in two steps (Needs you's counts, then its rows) has no folds for a moment: a shown button waits 300 ms before it hides, so it does not blink off and on.
-function sync(b) { place(b); clearTimeout(b._hide); if (!b.hidden && b._isOpen() === null) { b._hide = setTimeout(() => b.sync(), 300); return; } b.sync(); }
+function syncOne(b) { place(b); clearTimeout(b._hide); if (!b.hidden && b._isOpen() === null) { b._hide = setTimeout(() => b.sync(), 300); return; } b.sync(); }
 let queued = false, watched = null;
-const syncAll = () => { if (queued) return; queued = true; queueMicrotask(() => { queued = false; watch(pane()); for (const b of buttons) { if (!b._bar.isConnected) continue; sync(b); } }); }; // a bar off the page (another view) keeps its button for when it is back; a button whose row went (Needs you's chips, a tab switch) is put back
+// Read once a frame, just before it is drawn (task #25542): place reads the layout, and a list drawn in steps (Needs you's first open: its rows, its bar, its counts) woke it on every step, each a whole layout of the half-built list.
+const nextFrame = globalThis.requestAnimationFrame || (f => setTimeout(f, 16));
+let lost = false;
+const syncAll = () => {
+    if (!lost) { lost = true; queueMicrotask(() => { lost = false; for (const b of buttons) if (b._bar.isConnected && !b.isConnected) syncOne(b); }); } // a button whose row went with a redraw (a phone's chips) is back at once, not a frame later: there is no frame without it
+    if (queued) return; queued = true; nextFrame(() => { queued = false; watch(pane()); for (const b of buttons) { if (!b._bar.isConnected) continue; syncOne(b); } });
+}; // a bar off the page (another view) keeps its button for when it is back; a button whose row went (Needs you's chips, a tab switch) is put back
 document.addEventListener('ir-fold', syncAll);
-document.addEventListener('click', () => (globalThis.requestAnimationFrame || setTimeout)(syncAll), true); window.addEventListener('resize', syncAll); // a phone's Needs you opening its search and filters (a class, no new node; its tap stops the click, so caught on the way down and read once it has run) shows Filters: the button moves beside it, and back to the chips when they close
+document.addEventListener('click', syncAll, true); window.addEventListener('resize', syncAll); // a phone's Needs you opening its search and filters (a class, no new node; its tap stops the click, so caught on the way down and read once it has run) shows Filters: the button moves beside it, and back to the chips when they close
 function watch(p) { // a list drawn or redrawn after its bar (a poll, Group by, a view switch): the button shows, hides and says what it will do
     if (!p || watched?.pane === p) return;
     watched?.mo.disconnect(); const mo = new MutationObserver(records => { if (records.some(r => r.target.closest && !r.target.closest('.inbox-fold-all'))) syncAll(); }); // the list's changes and the bar's (Needs you moves Filters), not the button's own (its icon's word would wake it again)
@@ -34,7 +40,7 @@ function watch(p) { // a list drawn or redrawn after its bar (a poll, Group by, 
 }
 
 // A bar is put on the page after its draw returns, at once or after its view's first read (Files): watch its pane, and draw the button, once it is there.
-const attach = (b, tries = 0, placed = false) => { watch(pane()); if (b.isConnected) { if (!placed) sync(b); } else if (tries < 40) setTimeout(() => attach(b, tries + 1), tries ? 50 : 0); }; // placed: the caller has just placed it (each placing reads the layout: twice per draw was a slow Dismiss, task #24771)
+const attach = (b, tries = 0) => { watch(pane()); if (b.isConnected) syncAll(); else if (tries < 40) setTimeout(() => attach(b, tries + 1), tries ? 50 : 0); }; // one placing per frame, however many draws (each placing reads the layout: twice per draw was a slow Dismiss, task #24771)
 
 /** Put the one button on an Inbox folder's bar (`node`, its .inbox-folder-toolbar); kept across draws. */
 export function mountFoldAll(node) {
@@ -48,6 +54,6 @@ export function mountFoldAll(node) {
         b._isOpen = isOpen; b._bar = node; node._foldAll = b; b.classList.add('inbox-fold-all'); buttons.add(b);
         (node.querySelector('.list-bar-search-row') || node).append(b);
     }
-    sync(b); attach(b, 0, b.isConnected);
+    attach(b);
     return b;
 }

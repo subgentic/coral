@@ -83,5 +83,5 @@ export function watchPageHeading() {
     if (!host || host._phoneBarWatched) return;
     host._phoneBarWatched = true;
     let queued = 0;
-    new MutationObserver(() => { if (!_named) setPhoneBarTitle(''); if (!queued) queued = requestAnimationFrame(() => { queued = 0; if (document.querySelector('.top-nav-tab.active')?.dataset.arg === 'hub-inbox') repaintPhoneBarSearch(); }); }).observe(host, { childList: true, subtree: true }); // an Inbox page is drawn after the tab: the search row takes its search
+    new MutationObserver(() => { if (!queued) queued = requestAnimationFrame(() => { queued = 0; if (!_named) setPhoneBarTitle(''); if (document.querySelector('.top-nav-tab.active')?.dataset.arg === 'hub-inbox') repaintPhoneBarSearch(); }); }).observe(host, { childList: true, subtree: true }); // an Inbox page is drawn after the tab: the search row takes its search. Once a frame (task #25542): the heading is read from the layout, and a list drawn in steps woke it on every step
 }
