@@ -12,7 +12,7 @@ assert.match(open, /^<span class="chip chip-tag mb-external-badge mb-ask-badge" 
 const done = askBadge({ ask: { to: ['Dev A'], open: [], answered: true } });
 assert.match(done, /mb-ask-badge is-answered/);
 assert.match(done, />Question · answered<\/span>$/);
-assert.match(done, /each member it asks has replied, or it was closed/);
+assert.match(done, /title="Answered: each member it asks has replied"/);
 
 // Task #25483: a question the asker took back (ask withdraw) is closed and owed by nobody, but it was not answered: it says Withdrawn, never Answered, in the row head and in the open message;
 // its title is the server's note, and it is no mb-ask-badge, so neither the open question's amber nor the answered mark applies.

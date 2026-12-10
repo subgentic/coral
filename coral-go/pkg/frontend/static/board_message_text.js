@@ -42,10 +42,8 @@ export function replyWithHtml(m) {
 export function askBadge(m, short = false) { // short: a table head's word, Answered (mock v4)
     const ask = m && m.ask;
     if (!ask || typeof ask !== 'object') return '';
-    const open = Array.isArray(ask.open) ? ask.open.map(String) : [], w = ask.withdrawn === true;
-    const done = ask.answered === true || open.length === 0, word = w ? 'withdrawn' : 'answered';
-    const title = w ? ask.closed_note || word : done ? 'Answered: each member it asks has replied, or it was closed' : `A question: waiting on ${open.join(', ')}`;
-    return `<span class="chip chip-tag mb-external-badge ${w ? 'is-withdrawn' : 'mb-ask-badge' + (done ? ' is-answered' : '')}" title="${escapeAttr(title)}">${done && short ? (w ? 'Withdrawn' : 'Answered') : `Question${done ? ' \u00b7 ' + word : ''}`}</span>`;
+    const open = Array.isArray(ask.open) ? ask.open.map(String) : [], word = ask.withdrawn === true ? 'withdrawn' : (ask.answered === true || !open.length) && 'answered';
+    return `<span class="chip chip-tag mb-external-badge${word === 'answered' || !word ? ' mb-ask-badge' : ''}${word ? ' is-' + word : ''}" title="${escapeAttr(word ? ask.closed_note || 'Answered: each member it asks has replied' : 'A question: waiting on ' + open.join(', '))}">${word && short ? word[0].toUpperCase() + word.slice(1) : 'Question' + (word ? ' \u00b7 ' + word : '')}</span>`;
 }
 
 /** A board chat message a Coral Hub user sent through the Hub (#3377). origin is set by the
