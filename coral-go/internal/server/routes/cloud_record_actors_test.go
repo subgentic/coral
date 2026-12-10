@@ -23,7 +23,7 @@ func recordActorsRig(t *testing.T) *peopleRig {
 	return p
 }
 
-func TestRecordActorsHubViewerGetsOpaqueKeysWithoutTimes(t *testing.T) {
+func TestRecordActorsHubViewerGetsOpaqueKeysAndTimes(t *testing.T) {
 	p := recordActorsRig(t)
 	ctx := board.WithActionVia(context.Background(), board.ActionVia{LinkID: selfLink, HubUser: "hub-user-0000000a"})
 	_, person, err := p.bs.NoteInputActor(ctx, "session-a", "Operator", "private input")
@@ -44,14 +44,14 @@ func TestRecordActorsHubViewerGetsOpaqueKeysWithoutTimes(t *testing.T) {
 			require.Len(t, rows, 1)
 			row := rows[0].(map[string]any)
 			require.Equal(t, person, row["person"])
-			require.Equal(t, "", row["at"])
-			require.Len(t, row, 5, "only kind, ref, detail, empty at and opaque person")
+			require.Equal(t, localRows[0].(map[string]any)["at"], row["at"], "a Hub viewer sees when (task #25443)")
+			require.Len(t, row, 5, "only kind, ref, detail, at and opaque person")
 			if strings.Contains(query, "terminal_input") {
 				require.Equal(t, []any{person}, out["people"])
 			}
 			raw, err := json.Marshal(out)
 			require.NoError(t, err)
-			for _, never := range []string{"lnk-", "hub-user-", "private input", localRows[0].(map[string]any)["at"].(string)} {
+			for _, never := range []string{"lnk-", "hub-user-", "private input"} {
 				require.NotContains(t, string(raw), never)
 			}
 		})
@@ -108,4 +108,38 @@ func TestRecordActorsHubViewerQueryBounds(t *testing.T) {
 	}
 	code, _ := p.do(t, peopleStamped(httptest.NewRequest(http.MethodGet, "/api/record-actors?kind=terminal_input&ref="+strings.Repeat("x", 200), nil), selfLink, "hub-user-0000000a"))
 	require.Equal(t, http.StatusOK, code, "200 characters is allowed")
+}
+
+// Task #25443: the several-refs read (refs=a,b, task #25368) answers a stamped Hub viewer as the single ref does: opaque keys and times, never the stamp or a link id.
+func TestRecordActorsHubViewerGetsKeysAndTimesForSeveralRefs(t *testing.T) {
+	p := recordActorsRig(t)
+	ctx := board.WithActionVia(context.Background(), board.ActionVia{LinkID: selfLink, HubUser: "hub-user-0000000a"})
+	v1, v2 := strings.Repeat("1", 64), strings.Repeat("2", 64)
+	require.NoError(t, p.bs.NoteActor(ctx, "team", board.ActorArtifactVersion, v1, "", "Operator"))
+	require.NoError(t, p.bs.NoteActor(ctx, "team", board.ActorArtifactVersion, v2, "", "Operator"))
+	path := "/api/record-actors?kind=artifact_version&board=team&refs=" + v1 + "," + v2
+	code, local := p.do(t, dashboardRequest(httptest.NewRequest(http.MethodGet, path, nil)))
+	require.Equal(t, http.StatusOK, code)
+	at := local["by_ref"].(map[string]any)[v1].([]any)[0].(map[string]any)["at"]
+	require.NotEmpty(t, at, "fixture really contains a timestamp")
+	code, out := p.do(t, peopleStamped(httptest.NewRequest(http.MethodGet, path, nil), selfLink, "hub-user-0000000a"))
+	require.Equal(t, http.StatusOK, code)
+	byRef := out["by_ref"].(map[string]any)
+	require.Len(t, byRef, 2)
+	for _, ref := range []string{v1, v2} {
+		rows := byRef[ref].([]any)
+		require.Len(t, rows, 1)
+		row := rows[0].(map[string]any)
+		require.NotEmpty(t, row["person"])
+		require.NotEmpty(t, row["at"], "a Hub viewer sees when (task #25443)")
+		for k := range row {
+			require.Contains(t, []string{"kind", "ref", "detail", "at", "person"}, k, "only kind, ref, detail, at and opaque person")
+		}
+	}
+	require.Equal(t, at, byRef[v1].([]any)[0].(map[string]any)["at"])
+	raw, err := json.Marshal(out)
+	require.NoError(t, err)
+	for _, never := range []string{"lnk-", "hub-user-"} {
+		require.NotContains(t, string(raw), never)
+	}
 }
