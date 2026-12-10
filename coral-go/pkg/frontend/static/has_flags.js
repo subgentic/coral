@@ -103,6 +103,41 @@ export const FAMILIES = [
    "d-inbox-wait-line-inbox-wait-archived": ".inbox-wait-line.inbox-wait-archived",
    "d-data-wait-kind": "[data-wait-kind]"
   }
+ },
+ {
+  "name": "F3",
+  "at": ".ir-row, .ir-trow, .ir-mode-head, .ir-list, .ir-choices, .session-name-row, .session-group-item, .artifact-goal-head, .needs-tools",
+  "roots": "#group-table-view, .team-needs-list, .team-panel, #inbox-view, #agent-list, .sidebar",
+  "kids": {
+   "k-status-queued": ".status-queued",
+   "k-ir-side-ir-actions-btn-not-ir-more": ".ir-side > .ir-actions > .btn:not(.ir-more)",
+   "k-ir-sel-empty": ".ir-sel:empty",
+   "k-ir-side-ir-fold-aria-expanded-true": ".ir-side > .ir-fold[aria-expanded=true]",
+   "k-ir-main-nth-child-3": ".ir-main > :nth-child(3)",
+   "k-ir-kind-material-icons": ".ir-kind > .material-icons",
+   "k-btn-data-mode-wake": ".btn[data-mode=\"wake\"]",
+   "k-btn-data-mode-restart": ".btn[data-mode=\"restart\"]"
+  },
+  "deep": {
+   "d-terminal-gone-chip-aria-label-ended": ".terminal-gone-chip[aria-label^=\"Ended\"]",
+   "d-ir-row-data-col-status-not-empty": ".ir-row [data-col=status]:not(:empty)",
+   "d-ir-fold-not-empty": ".ir-fold:not(:empty)",
+   "d-ir-more": ".ir-more",
+   "d-ia-normal-line": ".ia-normal-line",
+   "d-ir-time-not-empty": ".ir-time:not(:empty)",
+   "d-ir-actions": ".ir-actions",
+   "d-data-col-sel": "[data-col=sel]",
+   "d-ir-actions-not-hidden": ".ir-actions > :not([hidden])",
+   "d-ir-choices-btn-not-hidden": ".ir-choices .btn:not([hidden])",
+   "d-ir-fold": ".ir-fold",
+   "d-input": "input",
+   "d-textarea": "textarea",
+   "d-select": "select",
+   "d-nl-answer-only": ".nl-answer-only",
+   "d-": "*",
+   "d-session-held-chip": ".session-held-chip",
+   "d-session-model": ".session-model"
+  }
  }
 ];
 const put = (el, name, words) => { const v = words.join(' '); if (v) { if (el.getAttribute(name) !== v) el.setAttribute(name, v); } else if (el.hasAttribute(name)) el.removeAttribute(name); };
