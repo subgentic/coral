@@ -194,8 +194,8 @@ function drawTable({ onlyIfSame = false } = {}) { // onlyIfSame: draw only what 
     const held = host.contains(a) && a.matches(focusTargets) ? { cls: a.className, data: JSON.stringify(a.dataset), href: a.getAttribute('href'), row: [...(a.closest('tbody')?.rows || [])].indexOf(a.closest('tr')) } : null;
     if (onlyIfSame && host.dataset.drawn !== drawn) return 'changed';
     if (host.dataset.drawn !== drawn) {
+        delete host.dataset.drawn; // kept only once every row is built: a builder that throws leaves no signature, so the next refresh draws again (task #25658)
         hooks.wipe(host, html);
-        host.dataset.drawn = drawn;
         if (bar?.node) host.prepend(bar.node);
         if (folderPage) folderHead(bar.node, folderPage);
         if (lead) { // a phone: the strip is a tab list and everything under it is its panel (#11281); the panel adds no box (display: contents)
@@ -209,6 +209,7 @@ function drawTable({ onlyIfSame = false } = {}) { // onlyIfSame: draw only what 
         for (const x of tables) { const supplement = x.supplement?.(); if (supplement) (host.querySelector('.vl-panel') || host).append(supplement); }
         for (const x of tables) { const b = x.banner?.(); if (b) host.querySelector('.gt-toolbar')?.after(b); }
         for (const x of tables) { const f = x.foot?.(); if (f) (host.querySelector('.vl-panel') || host).append(f); } // a line under the page that is not part of the table (Needs you's alerts offer, #11837); a phone's panel holds the page
+        host.dataset.drawn = drawn;
     }
     // The draw above established the signature; update counts and status in place.
     if (folderPage && bar?.node && host.contains(bar.node)) { // the head's count span only: drawing the head again would replace the h2 the keyboard may be on

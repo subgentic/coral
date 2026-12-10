@@ -12,7 +12,7 @@ import { importOnce } from './import_once.js';
 import { state } from './state.js';
 import { loadStyles } from './lazy_styles.js';
 import { isPhoneLayout, isPhoneBar } from './phone_layout.js';
-const [{ parts }, AT] = await Promise.all([importOnce('./inbox_row.js'), importOnce('./archived_teams.js'), loadStyles('teams_list.css')]);
+const [{ parts }, AT, LB] = await Promise.all([importOnce('./inbox_row.js'), importOnce('./archived_teams.js'), importOnce('./list_base.js'), loadStyles('teams_list.css')]);
 
 let show = 'all';
 export const teamsShow = () => show;
@@ -63,7 +63,8 @@ export function teamsNode(teams, ctx = {}) {
     redraw = ctx.redraw || null;
     if (show !== 'archived') for (const t of teams.filter(t => !t.archived)) refreshNeeds?.(t.key);
     const live = teams.filter(t => !t.archived), gone = teams.filter(t => t.archived), wrap = document.createElement('div'); wrap.className = 'tl-wrap';
-    const list = (rows, key, label) => { const l = modeRows.rowList({ star: true, cls: 'tl-list', label }); l.dataset.list = key; l.append(...rows.map(teamRow)); return l; };
+    // one list element per folder, kept across draws; a team whose facts did not change keeps its row (list_base.js, task #25658)
+    const list = (teams, key, label) => { const l = LB.stableList(listHost, key, () => { const e = modeRows.rowList({ star: true, cls: 'tl-list', label }); e.dataset.list = key; return e; }); const sig = teams.map(teamSig).join('|'); if (!LB.unchanged(l, sig)) { LB.patchRows(l, teams, { key: x => x.key, sig: teamSig, build: teamRow }); LB.markDrawn(l, sig); } return l; };
     if (show !== 'archived' && live.length) wrap.append(list(live, 'teams', 'Teams'));
     if (show !== 'active' && gone.length) {
         const head = document.createElement('div'); head.className = 'tl-section';
@@ -75,6 +76,8 @@ export function teamsNode(teams, ctx = {}) {
     return wrap;
 }
 
+const listHost = {}; // the key the folder's lists are kept under
+const teamSig = t => { const f = facts(t); return JSON.stringify([isPhoneLayout(), t.key, t.name, t.host, t.archived, t.stamp, t.starred, f.line, f.status, f.tone, f.awake?.length, f.agents.map(a => [a.name, a.display_name]), t.actions.map(a => [a.label, a.help])]); };
 export const teamsSignature = teams => JSON.stringify([show, !!needsOf, teams.map(t => { const f = facts(t); return [t.key, t.name, t.host, t.archived, t.stamp, t.starred, f.line, f.status, f.agents.map(a => [a.name, a.display_name])]; })]);
 
 /* A phone's head (team mock v4, the phone frame): the top bar says "Teams 4" with + Team at its right, and the search waits behind a small Search button in the row under it (the bar's own search field
