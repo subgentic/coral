@@ -40,3 +40,32 @@ func RequireJSON(w http.ResponseWriter, r *http.Request) bool {
 	}
 	return true
 }
+
+// ReadJSON decodes the body into v. When it cannot, it answers 400 {"error": "invalid JSON"}, the
+// reply the routes wrote by hand after a failed decode, and returns false (#25655).
+func ReadJSON(w http.ResponseWriter, r *http.Request, v any) bool {
+	return readOrRefuse(w, DecodeJSON(r, v))
+}
+
+// ReadJSONStrict is ReadJSON with DecodeJSONStrict: unknown fields are refused the same way.
+func ReadJSONStrict(w http.ResponseWriter, r *http.Request, v any) bool {
+	return readOrRefuse(w, DecodeJSONStrict(r, v))
+}
+
+// ReadJSONLimit is ReadJSON reading at most n bytes, as DecodeJSONLimit does.
+func ReadJSONLimit(w http.ResponseWriter, r *http.Request, v any, n int64) bool {
+	return readOrRefuse(w, DecodeJSONLimit(r, v, n))
+}
+
+// ReadJSONMax is ReadJSON with DecodeJSONMax: a body over n bytes also gets the 400 "invalid JSON".
+func ReadJSONMax(w http.ResponseWriter, r *http.Request, v any, n int64) bool {
+	return readOrRefuse(w, DecodeJSONMax(w, r, v, n))
+}
+
+func readOrRefuse(w http.ResponseWriter, err error) bool {
+	if err != nil {
+		ErrBadRequest(w, "invalid JSON")
+		return false
+	}
+	return true
+}
