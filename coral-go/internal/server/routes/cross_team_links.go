@@ -209,7 +209,7 @@ type snapshotBody struct {
 }
 
 func writeLinksRefusal(w http.ResponseWriter, status int, code, msg string) {
-	writeJSON(w, status, map[string]any{"ok": false, "error": code, "message": msg})
+	writeErrorWith(w, status, code, map[string]any{"ok": false, "message": msg})
 }
 
 // PostCrossTeamLinks receives Coral Hub's full link snapshot. POST /api/cloud/cross-team-links (only through this computer's own tunnel connector, only from Coral Hub).

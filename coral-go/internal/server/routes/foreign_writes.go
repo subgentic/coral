@@ -39,8 +39,7 @@ func refuseForeignBrowserWrites(next http.Handler, forwardedHost func(*http.Requ
 		// refused whatever its method (#3524): checks that read only the first value (here,
 		// CORS, the WebSocket accept) must not disagree about which one counts.
 		if len(r.Header.Values("Origin")) > 1 || len(r.Header.Values("Sec-Fetch-Site")) > 1 {
-			writeJSON(w, http.StatusForbidden, map[string]string{"error": "foreign_origin",
-				"message": "Coral accepts changes only from its own page"})
+			writeErrorWith(w, http.StatusForbidden, "foreign_origin", map[string]any{"message": "Coral accepts changes only from its own page"})
 			return
 		}
 		switch r.Method {
@@ -52,8 +51,7 @@ func refuseForeignBrowserWrites(next http.Handler, forwardedHost func(*http.Requ
 			// user's own navigation is none, and a client that sends none (curl, the CLI, Coral
 			// Hub's server-to-server calls) is not a browser page.
 			if foreignBrowserRead(r) && !cloud.TunneledAuthentic(r) {
-				writeJSON(w, http.StatusForbidden, map[string]string{"error": "foreign_origin",
-					"message": "Coral answers only its own page"})
+				writeErrorWith(w, http.StatusForbidden, "foreign_origin", map[string]any{"message": "Coral answers only its own page"})
 				return
 			}
 			next.ServeHTTP(w, r)
@@ -65,8 +63,7 @@ func refuseForeignBrowserWrites(next http.Handler, forwardedHost func(*http.Requ
 			fwd = forwardedHost(r)
 		}
 		if browser && !cloud.TunneledAuthentic(r) && !ownBrowserOrigin(r, fwd) {
-			writeJSON(w, http.StatusForbidden, map[string]string{"error": "foreign_origin",
-				"message": "Coral accepts changes only from its own page"})
+			writeErrorWith(w, http.StatusForbidden, "foreign_origin", map[string]any{"message": "Coral accepts changes only from its own page"})
 			return
 		}
 		next.ServeHTTP(w, r)

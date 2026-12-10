@@ -187,7 +187,7 @@ func (h *BoardHandler) UpdateBoardSettings(w http.ResponseWriter, r *http.Reques
 		if err != nil {
 			var tooBig *http.MaxBytesError
 			if errors.As(err, &tooBig) {
-				writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"code": "too_large", "error": "the body is larger than the 16 KB a board settings save accepts through Coral Hub"})
+				writeError(w, http.StatusRequestEntityTooLarge, "too_large", "the body is larger than the 16 KB a board settings save accepts through Coral Hub")
 				return
 			}
 			errBadRequest(w, "the body is unreadable")
@@ -203,8 +203,7 @@ func (h *BoardHandler) UpdateBoardSettings(w http.ResponseWriter, r *http.Reques
 			errBadRequest(w, "invalid JSON: one object only")
 			return
 		}
-	} else if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	} else if !readJSON(w, r, &body) {
 		return
 	}
 	// An edit of who may message this board (the list, or the old switch that is now a view of it) that is refused for ANY reason is counted: one audit row an hour per board, ids and a
@@ -245,7 +244,7 @@ func (h *BoardHandler) UpdateBoardSettings(w http.ResponseWriter, r *http.Reques
 			// notice on the board. The table's owner route has refused everyone else already; it is checked again here because these settings decide what Coral types into every agent.
 			hubID = hubOwnerRequest(r)
 			if !hubID.Owner {
-				writeJSON(w, http.StatusForbidden, map[string]string{"code": "owner_only", "error": "only the owner of this computer can change cross-team settings through Coral Hub"})
+				writeError(w, http.StatusForbidden, "owner_only", "only the owner of this computer can change cross-team settings through Coral Hub")
 				return
 			}
 			if !h.hubMayChange(r.Context()) {
@@ -297,7 +296,7 @@ func (h *BoardHandler) UpdateBoardSettings(w http.ResponseWriter, r *http.Reques
 		self, _ := h.senderIDOf(r.Context(), project)
 		clean, row, field, msg := board.AllowedProblem(*body.CrossTeamAllowed, self)
 		if field != "" {
-			writeJSON(w, http.StatusBadRequest, map[string]any{"error": fmt.Sprintf("cross_team_allowed entry %d, %s: %s", row+1, field, msg), "code": "bad_allowlist", "row": row, "field": field, "message": msg})
+			writeErrorWith(w, http.StatusBadRequest, fmt.Sprintf("cross_team_allowed entry %d, %s: %s", row+1, field, msg), map[string]any{"code": "bad_allowlist", "row": row, "field": field, "message": msg})
 			return
 		}
 		body.CrossTeamAllowed = &clean
@@ -390,8 +389,7 @@ func (h *BoardHandler) PostExternalMessage(w http.ResponseWriter, r *http.Reques
 	}
 	target := urlParam(r, "project")
 	var body externalMessage
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	body.Content = strings.TrimSpace(unescapeLineBreaks(body.Content))
@@ -650,7 +648,7 @@ func (h *BoardHandler) recordCrossTeamArtifacts(attached []attachedArtifact, fro
 // relayRefuse answers a relayed message with one of the fixed error codes Coral Hub maps
 // (#3489): never free text from this server beyond the message.
 func relayRefuse(w http.ResponseWriter, status int, code, msg string) {
-	writeJSON(w, status, map[string]any{"ok": false, "error": code, "message": msg})
+	writeErrorWith(w, status, code, map[string]any{"ok": false, "message": msg})
 }
 
 // postRelayedExternalMessage delivers a cross-team message that Coral Hub relayed from
