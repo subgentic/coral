@@ -358,8 +358,7 @@ func (h *CloudHandler) keptInDropboxConfirmed(w http.ResponseWriter, r *http.Req
 		return 0, false
 	}
 	if n > 0 && (said == nil || *said != n) {
-		writeJSON(w, http.StatusConflict, map[string]any{"code": "confirm_kept_in_dropbox", "kept_in_dropbox": n,
-			"error": fmt.Sprintf("%d %s kept only in Dropbox. After the re-key, sign in to the same Dropbox account again to bring them back; until you do they cannot be opened. Send the count to go on.", n, map[bool]string{true: "file is", false: "files are"}[n == 1])})
+		writeErrorWith(w, http.StatusConflict, fmt.Sprintf("%d %s kept only in Dropbox. After the re-key, sign in to the same Dropbox account again to bring them back; until you do they cannot be opened. Send the count to go on.", n, map[bool]string{true: "file is", false: "files are"}[n == 1]), map[string]any{"code": "confirm_kept_in_dropbox", "kept_in_dropbox": n})
 		return n, false
 	}
 	return n, true
@@ -584,7 +583,7 @@ func (h *CloudHandler) DropboxSetOffload(w http.ResponseWriter, r *http.Request)
 			for _, x := range cands {
 				bytes += x.Size
 			}
-			writeJSON(w, http.StatusConflict, map[string]any{"code": "changed", "count": n, "bytes": bytes, "error": "More files would be freed than the count you saw: look at the new count and confirm again"})
+			writeErrorWith(w, http.StatusConflict, "More files would be freed than the count you saw: look at the new count and confirm again", map[string]any{"code": "changed", "count": n, "bytes": bytes})
 			return
 		}
 	}
