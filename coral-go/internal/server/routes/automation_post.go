@@ -119,7 +119,7 @@ func (h *BoardHandler) PostAutomation(w http.ResponseWriter, r *http.Request) {
 	text = h.useBoardIDs(r.Context(), project, text)
 	if problems := h.bs.UnknownMentions(r.Context(), project, text); len(problems) > 0 {
 		msg := "not posted: " + strings.Join(problems, "; ") + ". Mention a member of this team, or take the @ out of the text"
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": msg, "message": msg, "code": "unknown_mention", "mentions": problems, "not_sent": true})
+		writeErrorWith(w, http.StatusBadRequest, msg, map[string]any{"message": msg, "code": "unknown_mention", "mentions": problems, "not_sent": true})
 		return
 	}
 	red, err := secrets.Redactor().Text([]byte(text))

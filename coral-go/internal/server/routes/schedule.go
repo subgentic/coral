@@ -143,8 +143,7 @@ func (h *ScheduleHandler) CreateJob(w http.ResponseWriter, r *http.Request) {
 		Images          map[string][]string `json:"images"` // the prompt's pictures (#20750)
 		ImagesDraft     string              `json:"images_draft"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	if body.JobType == "knowledge" {
@@ -292,8 +291,7 @@ func (h *ScheduleHandler) UpdateJob(w http.ResponseWriter, r *http.Request) {
 	}
 	jobID, _ := strconv.ParseInt(chi.URLParam(r, "jobID"), 10, 64)
 	var fields map[string]interface{}
-	if err := decodeJSON(r, &fields); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &fields) {
 		return
 	}
 
@@ -627,8 +625,7 @@ func (h *ScheduleHandler) ValidateCron(w http.ResponseWriter, r *http.Request) {
 		CronExpr string `json:"cron_expr"`
 		Timezone string `json:"timezone"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	if body.CronExpr == "" {

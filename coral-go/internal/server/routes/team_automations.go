@@ -568,8 +568,7 @@ func (h *BoardHandler) ProposeAutomationRoute(w http.ResponseWriter, r *http.Req
 		return
 	}
 	var b automationBody
-	if err := decodeJSONMax(w, r, &b, maxAutomationBodyBytes); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSONMax(w, r, &b, maxAutomationBodyBytes) {
 		return
 	}
 	if existing, _ := h.auto.ws.GetWorkflowByName(r.Context(), b.Name); existing != nil {
@@ -598,8 +597,7 @@ func (h *BoardHandler) ChangeAutomationRoute(w http.ResponseWriter, r *http.Requ
 	}
 	name := urlParam(r, "name")
 	var b automationBody
-	if err := decodeJSONMax(w, r, &b, maxAutomationBodyBytes); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSONMax(w, r, &b, maxAutomationBodyBytes) {
 		return
 	}
 	if b.Name != "" && b.Name != name {

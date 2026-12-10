@@ -362,8 +362,7 @@ func (h *SessionsHandler) SaveAgentKnowledge(w http.ResponseWriter, r *http.Requ
 	var body struct {
 		Content string `json:"content"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 
@@ -405,8 +404,7 @@ func (h *SessionsHandler) AddKnowledgeNote(w http.ResponseWriter, r *http.Reques
 		Title string `json:"title"`
 		Text  string `json:"text"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	name, redacted, err := background.AddKnowledgeNote(h.cfg.CoralDir(), teamName, body.Title, body.Text)
