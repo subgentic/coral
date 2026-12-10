@@ -79,6 +79,9 @@ func (h *SessionsHandler) typeNoTeamComment(r *http.Request, c store.ArtifactCom
 	if !delivered {
 		return autoDelivery{Reason: why}
 	}
+	if uploaders := h.boardHandler.noTeamUploaders(r.Context(), id); len(uploaders) == 1 {
+		h.recordReplyDelivery(r.Context(), c, uploaders[0], "the agent that uploaded this file", c.Board, 0, false, "")
+	}
 	slog.Info("[artifact comments] the Operator's comment typed into a no-team agent", "artifact", id, "comment", c.ID)
 	return autoDelivery{To: "the agent that uploaded it"}
 }

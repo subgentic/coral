@@ -116,6 +116,9 @@ func (h *SessionsHandler) deliverBoardComment(ctx context.Context, key string, c
 		h.ss.ResetAskReplies(ctx, rootID, t.sessionID) // a new turn of the Operator's: the agent has its replies again (#15034)
 		msg := sendMessage(title, author, h.sendVersionLine(id, b), sendReplyCommand(id, rootID), text, snippet, names, commentPictureLinks(c.ImagesJSON)...)
 		posted, held, err := h.holdOrPost(ctx, ls, &t.sub, b, rootID, msg, true)
+		if held {
+			h.recordReplyDelivery(ctx, c, t.sessionID, title, b, 0, true, "")
+		}
 		if held { // the agent is busy: the comment waits on the ask and is posted when it is free (#14860)
 			queued = append(queued, title)
 			slog.Info("[artifact comments] the Operator's comment held for a busy agent", "artifact", id, "comment", c.ID, "agent", title, "board", b)
@@ -125,6 +128,9 @@ func (h *SessionsHandler) deliverBoardComment(ctx context.Context, key string, c
 			slog.Warn("[artifact comments] message not posted", "board", b, "error", err)
 			reason = firstReason(reason, "failed")
 			continue
+		}
+		if posted != nil {
+			h.recordReplyDelivery(ctx, c, t.sessionID, title, b, posted.ID, false, "")
 		}
 		h.linkCommentMessage(ctx, b, posted, rootID, t.sessionID)
 		h.operatorPostedTo(b, msg, t.sub.SubscriberID)
@@ -278,4 +284,16 @@ func (h *SessionsHandler) wakeForComment(ctx context.Context, sessionID, author 
 		return h.WakeForOperator(ctx, sessionID)
 	}
 	return h.WakeIdleFor(ctx, sessionID, false)
+}
+
+// Record delivery evidence next to the exact owner comment, independently of
+// the mutable thread ask. Failure does not pretend that an undelivered message read.
+func (h *SessionsHandler) recordReplyDelivery(ctx context.Context, c store.ArtifactComment, session, agent, board string, message int64, queued bool, reason string) {
+	root := c.ID
+	if c.ParentID != nil {
+		root = *c.ParentID
+	}
+	if err := h.ss.RecordCommentDelivery(ctx, store.ArtifactCommentDelivery{CommentID: c.ID, RootID: root, ArtifactID: c.ArtifactID, AgentSession: session, Agent: agent, Board: board, MessageID: message, Queued: queued, Reason: reason}); err != nil {
+		slog.Warn("[artifact comments] delivery receipt not recorded", "comment", c.ID, "error", err)
+	}
 }
