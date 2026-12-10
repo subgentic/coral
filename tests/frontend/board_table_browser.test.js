@@ -140,33 +140,6 @@ const BASE = require('./test_base').BASE;
         await waitFor(`(() => { const r = document.querySelector('#mb-messages > .mb-message[data-message-id="${liveQ}"]'); return !!r && /nswered/.test(r.querySelector(':scope > .mb-row-toggle .mb-ask-badge').textContent); })()`, 'the Question says it is answered', 25000);
         assert.deepEqual(await badgeOf(liveQ), { head: ['Answered'], chat: ['Question · answered'], open: false }, 'the collapsed row says Answered (mock v4), the chat header Question · answered, without a reload');
         console.log('   ✓');
-        console.log('6c. A Question its asker withdrew says Withdrawn, never Answered (task #25483)');
-        assert.ok(process.env.CORAL_TEST_DATA_DIR, 'isolated runner only');
-        await httpJson('POST', `/api/board/${B}/subscribe`, { subscriber_id: 'Port Asker', job_title: 'Port Asker' });
-        asker = await launchStandIn((method, p, body) => httpJson(method, p, p === '/api/sessions/launch' ? { ...body, board_id: B } : body), { displayName: 'Port Asker' });
-        assert.ok(asker.sid && asker.token, 'a real stand-in agent token: ' + asker.diag);
-        const liveList = await (await fetch(BASE + '/api/sessions/live')).json(), me = (Array.isArray(liveList) ? liveList : liveList.sessions || []).find(x => x.session_id === asker.sid);
-        assert.ok(me, 'the stand-in is live');
-        assert.ok((await httpJson('POST', `/api/board/${B}/subscribe`, { subscriber_id: 'Port Asker', job_title: 'Port Asker', session_name: `${me.agent_type}-${asker.sid}` })).status < 300);
-        const AS = { 'X-Coral-Session-Token': asker.token };
-        const wq = await httpJson('POST', `/api/board/${B}/messages`, { subscriber_id: 'Port Asker', content: '@Operator which port should the preview use?', ask: true }, AS);
-        assert.equal(wq.status, 200, 'the agent asks: ' + JSON.stringify(wq));
-        const withdrawnQ = wq.data.id || (wq.data.message && wq.data.message.id);
-        const wd = await httpJson('POST', `/api/board/${B}/asks/${withdrawnQ}/close`, { withdraw: true, note: 'found it in the docs' }, AS);
-        assert.ok(wd.status === 200 && wd.data.withdrawn === true, 'the asker withdraws it: ' + JSON.stringify(wd));
-        for (const [w, h, mobile] of [[1280, 800, false], [390, 640, true]]) {
-            await open(w, h, mobile, 'dark');
-            await waitFor(`!!document.querySelector('#mb-messages > .mb-message[data-message-id="${withdrawnQ}"]')`, 'the withdrawn question', 15000);
-            await ev(`document.querySelector('#mb-messages > .mb-message[data-message-id="${withdrawnQ}"]').scrollIntoView({ block: 'center' }); true`); await settle(150);
-            await shot(`board-table-withdrawn-${w}-dark`); // before the checks: on the old code this is the before picture
-            assert.deepEqual(await badgeOf(withdrawnQ), { head: ['Withdrawn'], chat: ['Question · withdrawn'], open: false }, `${w}: the withdrawn question says Withdrawn, never Answered`);
-            const look = await ev(`(() => { const st = id => document.querySelector('#mb-messages > .mb-message[data-message-id="' + id + '"] > .mb-row-toggle .mb-row-status .mb-ask-badge'), b = st(${withdrawnQ}), a = st(${liveQ}), probe = document.createElement('i'); probe.style.color = 'var(--text-secondary)'; document.body.appendChild(probe); const quiet = getComputedStyle(probe).color; probe.remove(); return { withdrawn: b.className, color: getComputedStyle(b).color, bg: getComputedStyle(b).backgroundColor, answeredBg: getComputedStyle(a).backgroundColor, quiet, amber: ${AMBER} }; })()`);
-            assert.ok(/is-withdrawn/.test(look.withdrawn) && !/is-answered/.test(look.withdrawn), `${w}: ` + JSON.stringify(look));
-            assert.ok(look.color === look.quiet && look.color !== look.amber && look.bg !== look.answeredBg, `${w}: quiet words, neither the green of an answer nor the amber of an open question: ` + JSON.stringify(look));
-            assert.equal(await badgeOf(liveQ).then(x => x.head[0]), 'Answered', `${w}: the answered question still says Answered`);
-        }
-        await open(1280, 800, false, 'dark'); // the steps below start from the desktop board
-        console.log('   ✓');
         console.log('7. Copy link is the message\'s own address, and opening it lands on the message');
         const link = await ev(`(() => { let got = ''; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { got = t; } } }); ${ROWS}[0].querySelectorAll('.mb-row-actions button').forEach(b => { if (b.textContent === 'Copy link') b.click(); }); return new Promise(r => setTimeout(() => r(got), 200)); })()`);
         const first = await ev(`${ROWS}[0].dataset.messageId`);
@@ -229,6 +202,32 @@ const BASE = require('./test_base').BASE;
             assert.ok(under.open && under.gap >= 8, `${theme}: the opened row starts 8 px or more below the day line: ` + JSON.stringify(under));
             await shot(`board-table-open-below-day-390-${theme}`);
         }
+        console.log('10b. A Question its asker withdrew says Withdrawn, never Answered (task #25483)');
+        assert.ok(process.env.CORAL_TEST_DATA_DIR, 'isolated runner only');
+        await httpJson('POST', `/api/board/${B}/subscribe`, { subscriber_id: 'Port Asker', job_title: 'Port Asker' });
+        asker = await launchStandIn((method, p, body) => httpJson(method, p, p === '/api/sessions/launch' ? { ...body, board_id: B } : body), { displayName: 'Port Asker' });
+        assert.ok(asker.sid && asker.token, 'a real stand-in agent token: ' + asker.diag);
+        const liveList = await (await fetch(BASE + '/api/sessions/live')).json(), me = (Array.isArray(liveList) ? liveList : liveList.sessions || []).find(x => x.session_id === asker.sid);
+        assert.ok(me, 'the stand-in is live');
+        assert.ok((await httpJson('POST', `/api/board/${B}/subscribe`, { subscriber_id: 'Port Asker', job_title: 'Port Asker', session_name: `${me.agent_type}-${asker.sid}` })).status < 300);
+        const AS = { 'X-Coral-Session-Token': asker.token };
+        const wq = await httpJson('POST', `/api/board/${B}/messages`, { subscriber_id: 'Port Asker', content: '@Operator which port should the preview use?', ask: true }, AS);
+        assert.equal(wq.status, 200, 'the agent asks: ' + JSON.stringify(wq));
+        const withdrawnQ = wq.data.id || (wq.data.message && wq.data.message.id);
+        const wd = await httpJson('POST', `/api/board/${B}/asks/${withdrawnQ}/close`, { withdraw: true, note: 'found it in the docs' }, AS);
+        assert.ok(wd.status === 200 && wd.data.withdrawn === true, 'the asker withdraws it: ' + JSON.stringify(wd));
+        for (const [w, h, mobile] of [[1280, 800, false], [390, 640, true]]) {
+            await open(w, h, mobile, 'dark');
+            await waitFor(`!!document.querySelector('#mb-messages > .mb-message[data-message-id="${withdrawnQ}"]')`, 'the withdrawn question', 15000);
+            await ev(`document.querySelector('#mb-messages > .mb-message[data-message-id="${withdrawnQ}"]').scrollIntoView({ block: 'center' }); true`); await settle(150);
+            await shot(`board-table-withdrawn-${w}-dark`); // before the checks: on the old code this is the before picture
+            assert.deepEqual(await badgeOf(withdrawnQ), { head: ['Withdrawn'], chat: ['Question · withdrawn'], open: false }, `${w}: the withdrawn question says Withdrawn, never Answered`);
+            const look = await ev(`(() => { const st = id => document.querySelector('#mb-messages > .mb-message[data-message-id="' + id + '"] > .mb-row-toggle .mb-row-status .mb-ask-badge'), b = st(${withdrawnQ}), a = st(${liveQ}), probe = document.createElement('i'); probe.style.color = 'var(--text-secondary)'; document.body.appendChild(probe); const quiet = getComputedStyle(probe).color; probe.remove(); return { withdrawn: b.className, color: getComputedStyle(b).color, bg: getComputedStyle(b).backgroundColor, answeredBg: getComputedStyle(a).backgroundColor, quiet, amber: ${AMBER} }; })()`);
+            assert.ok(/is-withdrawn/.test(look.withdrawn) && !/is-answered/.test(look.withdrawn), `${w}: ` + JSON.stringify(look));
+            assert.ok(look.color === look.quiet && look.color !== look.amber && look.bg !== look.answeredBg, `${w}: quiet words, neither the green of an answer nor the amber of an open question: ` + JSON.stringify(look));
+            assert.equal(await badgeOf(liveQ).then(x => x.head[0]), 'Answered', `${w}: the answered question still says Answered`);
+        }
+        console.log('   ✓');
         console.log('11. Reply on an Operator row writes @Operator, not @You (#17960)');
         await open(1280, 800, false, 'dark');
         const opId = await post('Operator', 'Check the release notes before tagging.');
