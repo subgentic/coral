@@ -58,6 +58,7 @@ HUB_CONNECT=${HUB_CONNECT:-auto}
 # the Hub can compare both with the Computer it created. Not a secret.
 HEAVEN_COMPUTER_ID=${HEAVEN_COMPUTER_ID:-}
 # Coral Hub (app.coralhub.dev). Leave as it is.
+# A self-hosted Hub: its plain https address, such as https://hub.example.com
 HUB_URL=${HUB_URL:-default}
 # no: agents cannot use sudo (the service cannot gain privileges).
 # yes: agents can use heaven's passwordless sudo, so they are root.
@@ -121,7 +122,17 @@ case "$WEB_PORT" in ''|*[!0-9]*) die "WEB_PORT must be a number" ;; esac
 [ "$WEB_PORT" != "$CORAL_PORT" ] || die "WEB_PORT and CORAL_PORT must differ"
 case "$HEAVEN_GATEWAY" in ''|*[!0-9.]*) die "HEAVEN_GATEWAY must be an IPv4 address" ;; esac
 case "$HUB_MODE" in view|interact|launch) ;; *) die "HUB_MODE must be view, interact or launch" ;; esac
-case "$HUB_URL" in default|https://*) ;; *) die "HUB_URL must be default or start with https://" ;; esac
+# HUB_URL goes into the service file: only a plain https address is taken
+# (letters, digits and . - _ ~ : /), so no space, new line, quote, % or $.
+case "$HUB_URL" in
+  default) ;;
+  https://[A-Za-z0-9]*)
+    case "${HUB_URL#https://}" in
+      *[!A-Za-z0-9._~:/-]*) die "HUB_URL must be a plain https address: letters, digits and . - _ ~ : / only (no spaces or other characters)" ;;
+    esac
+    [ "${#HUB_URL}" -le 255 ] || die "HUB_URL is too long (255 characters at most)" ;;
+  *) die "HUB_URL must be default or start with https://" ;;
+esac
 
 [ "$(id -u)" -ne 0 ] || die "run as the login user, not root: Coral must not run as root"
 sudo -n true 2>/dev/null || die "this user needs passwordless sudo"
@@ -203,7 +214,7 @@ flags="--host 127.0.0.1 --port $CORAL_PORT --no-browser --backend tmux"
 # Token link: Coral never shows a code; it reads the token file at its start.
 if [ "$HUB_CONNECT" = token ]; then connect=off; else connect=$HUB_CONNECT; fi
 flags="$flags --cloud-max-mode $HUB_MODE --cloud-connect $connect"
-[ "$HUB_URL" = default ] || flags="$flags --cloud-url $HUB_URL"
+[ "$HUB_URL" = default ] || flags="$flags --cloud-url \"$HUB_URL\""
 if [ "$AGENT_SUDO" = yes ]; then nnp=false; else nnp=true; fi
 # Website access: every request, this computer's included, must carry a
 # sign-in. Set on the service itself, so Coral is locked from its first start.
