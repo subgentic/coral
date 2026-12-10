@@ -262,6 +262,9 @@ func agentSessionOf(r *http.Request) (sessionID string, isAgent bool) {
 // artifactReadable is the one read check: whether the caller of r may read artifact id. The machine owner, the dashboard, the signed command line, an API key and a request with no credential
 // (an install that opted out of strict local auth) read everything; through Coral Hub refuseNonOwner has already decided. An agent reads what its team's owner owns.
 func artifactReadable(r *http.Request, coralDir, id string) bool {
+	if selfHostedDocumentOwner(r) {
+		return true
+	}
 	if g, ok := guideOf(r); ok { // a guide reads what is on the grant's board and was not marked private to the manager (#11457); everything else answers as an artifact that does not exist
 		return guideMayRead(r.Context(), coralDir, g.Board, []string{id})[id]
 	}

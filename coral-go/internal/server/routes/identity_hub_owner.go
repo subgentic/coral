@@ -182,3 +182,11 @@ func stampRefusal(reason string, link *hubowner.Link) string {
 	}
 	return "The hub's owner stamp on this request is not valid, so it was refused."
 }
+
+// selfHostedDocumentOwner is set only after the identity middleware verified
+// the HMAC (against this key link's own secret for tunneled request keys).
+// Never infer it from a browser header, managed owner marker or request key.
+func selfHostedDocumentOwner(r *http.Request) bool {
+	kind, _ := r.Context().Value(callerKindKey{}).(string)
+	return kind == callerHubOwner && hubowner.DocumentRoute(r.Method, r.URL.Path)
+}

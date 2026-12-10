@@ -71,6 +71,9 @@ func hubOwnerRequest(r *http.Request) callerIdentity {
 
 // ownerIdentityWith is hubOwnerRequest with another source of the enrolled label (the update handler has its own, set at wiring). It is the only caller of identifyOwner.
 func ownerIdentityWith(r *http.Request, label func(context.Context) (string, error), record func(context.Context) (string, string, error), noLabelLogged *sync.Once) callerIdentity {
+	if selfHostedDocumentOwner(r) {
+		return callerIdentity{owner: true}
+	}
 	id := identifyOwner(r, label, record, noLabelLogged)
 	// A team's machine has no owner label to require: its record is the organisation, which the check has just matched.
 	if id.owner && !id.team && (routeNeedsOwnerLabel(r) || viaAddedLink(r.Context())) && !ownerLabelRecordedWith(r, label) {

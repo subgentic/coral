@@ -36,6 +36,7 @@ const MD = ['# Migration plan', '', '## Steps', '', '1. Add the new columns behi
             if (url.includes('/api/artifacts/${HEX}/comments')) {
                 window.__calls.push({ method, url, body: o && o.body ? JSON.parse(o.body) : null });
                 if (window.__missing) return json({ error: 'not found' }, 404);
+                if (window.__refused) return json({ code: 'owner_only', error: 'This Hub is not approved to read comments on this computer.' }, 403);
                 const me = window.__role, mine = c => (me === 'owner' && c.author.kind === 'owner'), sub = url.split('/comments')[1].split('?')[0];
                 const can = c => ({ reply: me === 'owner' && !window.__locked && c.parent_id == null, edit: mine(c) && !window.__locked, delete: mine(c), resolve: me === 'owner' && !window.__locked && c.parent_id == null });
                 if (method === 'GET') return json({ comments: window.__cs.filter(c => !c.deleted_at || window.__cs.some(r => r.parent_id === c.id && !r.deleted_at)).map(c => ({ ...c, deleted: !!c.deleted_at, body: c.deleted_at ? '' : c.body, mine: mine(c), can: can(c) })), locked: window.__locked, you: { kind: me === 'owner' ? 'owner' : 'hub', name: me === 'owner' ? 'Operator' : 'hub-user-3f2a', can_comment: me === 'owner' && !window.__locked, reason: me === 'owner' ? '' : 'Your Coral Hub access is view only.', can_lock: me === 'owner' }, limits: { body: 8192, quote: 2048, comments: 500 } });
@@ -330,6 +331,14 @@ const MD = ['# Migration plan', '', '## Steps', '', '1. Add the new columns behi
         check('unlocked: the same icon is an open lock, not pressed, named Lock comments, with the explanation as its tip and no note box (#13578)', ul.label === 'Lock comments' && ul.pressed === 'false' && ul.glyph === 'lock_open' && /Locking stops anyone adding comments to this file\. You can unlock it any time/.test(ul.title) && !ul.note && ul.text === '', JSON.stringify(ul));
         check('and focus stays on the lock after it flips', ul.focused, JSON.stringify(ul));
         check('Unlock sends DELETE .../lock and the panel is writable again', /\/lock$/.test((await ev(`window.__calls.filter(c => c.method === 'DELETE').pop()`)).url) && !!(await ev(`!!document.querySelector('.ac-composer .ac-draft-save-hint')`)));
+
+        for (const width of [1280, 390]) {
+            await load(width, 800, false, 'dark');
+            await open(`window.__refused = true; true`);
+            await waitFor(`!!document.querySelector('.ac-readonly')`, 'the server refusal remains visible', 5000);
+            await ev(`(() => { const t=document.querySelector('.ac-toggle'); if (t?.getAttribute('aria-expanded')==='false') t.click(); })()`);
+            check(`${width}: a refused Hub sees why and cannot write`, await ev(`(() => { const p=document.querySelector('.ac-panel'); return !p.hidden && p.textContent.includes('This Hub is not approved to read comments on this computer.') && !p.querySelector('textarea,.ac-whole'); })()`));
+        }
 
         // no comments routes: the viewer is as it was
         await load(1280, 800, false, 'dark');
