@@ -10,19 +10,13 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
-	"sync"
 	"time"
 
 	"github.com/subgentic/coral/internal/cloud"
 	"github.com/subgentic/coral/internal/httputil"
+	"github.com/subgentic/coral/internal/server/routes/routekit"
 	"github.com/subgentic/coral/internal/store"
 	"github.com/subgentic/coral/pkg/tunnel"
-)
-
-const (
-	ownerArmWindow = time.Minute // how long a press of Confirm owner is good for
-	ownerArmsMax   = 3           // presses per hour, counted per run of Coral (in memory: a restart starts again, which needs someone at this computer too)
-	ownerArmsSpan  = time.Hour
 )
 
 // ownerLabelStore is the part of the enrolment record this uses.
@@ -34,73 +28,12 @@ type ownerLabelStore interface {
 	OwnerAdoptedAt(ctx context.Context) (string, error)
 }
 
-// ownerArm is the armed adoption: in memory only (a restart disarms it), one-shot, and the presses of the last hour for the rate limit.
-var ownerArm = struct {
-	sync.Mutex
-	until time.Time
-	link  string // "" for the enrollment's own link; else the added link the arm is for (#20407)
-	arms  []time.Time
-}{}
-
-// ownerNow is the clock (a test replaces it).
-var ownerNow = time.Now
-
-// hubOwnerAdopt records a label for the enrolment when adoption is allowed (the connected hub is the enrolled one); set by SetOwnerLabelStore.
-var hubOwnerAdopt func(ctx context.Context, user string) bool
-
-// armOwnerAdoption arms the adoption for ownerArmWindow, unless it was pressed ownerArmsMax times in the last hour (then ok is false and retry says how long to wait).
-func armOwnerAdoption(now time.Time, link string) (until time.Time, ok bool, retry time.Duration) {
-	ownerArm.Lock()
-	defer ownerArm.Unlock()
-	kept := ownerArm.arms[:0]
-	for _, t := range ownerArm.arms {
-		if now.Sub(t) < ownerArmsSpan {
-			kept = append(kept, t)
-		}
-	}
-	ownerArm.arms = kept
-	if len(kept) >= ownerArmsMax {
-		return time.Time{}, false, ownerArmsSpan - now.Sub(kept[0])
-	}
-	ownerArm.arms = append(ownerArm.arms, now)
-	ownerArm.until = now.Add(ownerArmWindow)
-	ownerArm.link = link
-	return ownerArm.until, true, 0
-}
-
-// takeOwnerArm reports whether the adoption is armed for link and not expired, and disarms it: one request through that link gets the chance, whatever it turns out to be. An arm for another link is neither
-// used nor used up by this one (#20407): a request through Hub A cannot spend the minute the Operator gave Hub B.
-func takeOwnerArm(now time.Time, link string) bool {
-	ownerArm.Lock()
-	defer ownerArm.Unlock()
-	if !ownerArm.until.IsZero() && now.Before(ownerArm.until) && ownerArm.link != link {
-		return false
-	}
-	armed := !ownerArm.until.IsZero() && now.Before(ownerArm.until)
-	ownerArm.until, ownerArm.link = time.Time{}, ""
-	return armed
-}
-
-func ownerArmedUntil(now time.Time) time.Time {
-	ownerArm.Lock()
-	defer ownerArm.Unlock()
-	if !ownerArm.until.IsZero() && now.Before(ownerArm.until) {
-		return ownerArm.until
-	}
-	return time.Time{}
-}
-
 // SetOwnerLabelStore attaches where the owner label is read and adopted.
 func (h *CloudHandler) SetOwnerLabelStore(s ownerLabelStore) {
 	h.ownerLabels = s
-	hubOwnerAdopt = h.adoptOwner
+	routekit.HubOwnerAdopt = h.adoptOwner
 	// A freshly wired handler starts with no memory of which accounts the Hub stamped and with nothing armed: what was seen before it was wired does not decide who it trusts (#6186).
-	ownerStamps.Lock()
-	ownerStamps.seen = map[string]time.Time{}
-	ownerStamps.Unlock()
-	ownerArm.Lock()
-	ownerArm.until, ownerArm.link, ownerArm.arms = time.Time{}, "", nil
-	ownerArm.Unlock()
+	routekit.ForgetOwnerStamps()
 }
 
 // adoptOwner records user as the owner label when this computer is linked, the tunnel is up to the enrolled hub, and no label is recorded.
@@ -113,7 +46,7 @@ func (h *CloudHandler) adoptOwner(ctx context.Context, user string) bool {
 	if err != nil || sid == "" {
 		return false
 	}
-	ok, err := h.ownerLabels.AdoptOwnerUser(ctx, sid, user, ownerNow().UTC().Format(time.RFC3339))
+	ok, err := h.ownerLabels.AdoptOwnerUser(ctx, sid, user, routekit.OwnerNow().UTC().Format(time.RFC3339))
 	if err != nil || !ok {
 		return false
 	}
@@ -190,7 +123,7 @@ func (h *CloudHandler) OwnerLabel(w http.ResponseWriter, r *http.Request) {
 		errInternalServer(w, "the owner record could not be read")
 		return
 	}
-	now := ownerNow()
+	now := routekit.OwnerNow()
 	reply := map[string]any{"label_missing": missing, "armed_until": "", "hub": h.hubHost(), "candidate": "", "candidate_seen_at": "", "several": false, "adopted_at": ""}
 	if at, err := h.ownerLabels.OwnerAdoptedAt(r.Context()); err == nil && at != "" {
 		reply["adopted_at"] = at
@@ -250,18 +183,18 @@ func (h *CloudHandler) ArmOwnerLabel(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusConflict, map[string]string{"code": "hub_not_connected", "error": "Coral Hub is not connected to the hub this computer was linked to"})
 		return
 	}
-	if _, _, several := ownerCandidate(ownerNow()); several {
-		wait := int(ownerSeveralClearsIn(ownerNow())/time.Second) + 1
+	if _, _, several := ownerCandidate(routekit.OwnerNow()); several {
+		wait := int(ownerSeveralClearsIn(routekit.OwnerNow())/time.Second) + 1
 		w.Header().Set("Retry-After", strconv.Itoa(wait))
 		writeJSON(w, http.StatusConflict, map[string]any{"code": "several_hub_users", "error": textSeveralHubUsers, "retry_after": wait})
 		return
 	}
-	until, ok, retry := armOwnerAdoption(ownerNow(), "")
+	until, ok, retry := armOwnerAdoption(routekit.OwnerNow(), "")
 	if !ok {
 		httputil.WriteActionLimit(w, int(retry/time.Second)+1, "too_soon", "Confirm owner was pressed a few times already: try again later")
 		return
 	}
-	user, _, _ := ownerCandidate(ownerNow())
+	user, _, _ := ownerCandidate(routekit.OwnerNow())
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "armed_until": until.UTC().Format(time.RFC3339), "seconds": int(ownerArmWindow / time.Second), "hub": h.hubHost(), "candidate": user})
 }
 
@@ -310,7 +243,7 @@ func (h *CloudHandler) armAddedLinkOwner(w http.ResponseWriter, r *http.Request,
 		writeJSON(w, http.StatusConflict, map[string]string{"code": "link_removing", "error": "this Hub link is being removed"})
 		return
 	}
-	until, ok, retry := armOwnerAdoption(ownerNow(), link.LinkID)
+	until, ok, retry := armOwnerAdoption(routekit.OwnerNow(), link.LinkID)
 	if !ok {
 		httputil.WriteActionLimit(w, int(retry/time.Second)+1, "too_soon", "Confirm owner was pressed a few times already: try again later")
 		return

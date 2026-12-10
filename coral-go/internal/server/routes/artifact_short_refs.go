@@ -116,7 +116,7 @@ func shortRefCandidates(r *http.Request, coralDir, prefix, suffix string) []stri
 			continue
 		}
 		if cloud.Tunneled(r) {
-			if !hubOwnerRequest(r).owner {
+			if !hubOwnerRequest(r).Owner {
 				return nil // a Hub member who is not the owner reads no artifact here, so none is theirs to name
 			}
 		} else if !artifactReadable(r, coralDir, name) {

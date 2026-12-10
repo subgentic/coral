@@ -93,7 +93,7 @@ func starVisible(r *http.Request) bool {
 		return false
 	}
 	if cloud.Tunneled(r) {
-		return hubOwnerRequest(r).owner
+		return hubOwnerRequest(r).Owner
 	}
 	return true
 }

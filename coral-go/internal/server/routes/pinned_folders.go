@@ -64,24 +64,6 @@ func pinnedPath(raw string, need bool) (string, string) {
 	return p, ""
 }
 
-func refuseUnlessPerson(w http.ResponseWriter, r *http.Request, what string) bool {
-	if humanInputCaller(r) {
-		return false
-	}
-	writeError(w, http.StatusForbidden, "operator_only", "only the Operator can "+what)
-	return true
-}
-
-// refuseUnlessOperator is refuseUnlessPerson for data that is the Operator's own and that a hub reaches through its API key: a person, or the server's key
-// (operatorOrKeyCaller). It answers 403 operator_only and reports true when the caller is neither.
-func refuseUnlessOperator(w http.ResponseWriter, r *http.Request, what string) bool {
-	if operatorOrKeyCaller(r) {
-		return false
-	}
-	writeError(w, http.StatusForbidden, "operator_only", "only the Operator can "+what)
-	return true
-}
-
 // ListPinnedFolders: GET /api/pinned-folders.
 func (h *SystemHandler) ListPinnedFolders(w http.ResponseWriter, r *http.Request) {
 	pins, err := h.ss.ListPinnedFolders(r.Context())

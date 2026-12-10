@@ -4,18 +4,11 @@ package routes
 
 import (
 	"encoding/json"
-	"net/http"
 	"strings"
 
 	"github.com/subgentic/coral/internal/agent"
 	setreg "github.com/subgentic/coral/internal/settings"
 )
-
-// agentCaller reports a request made with an agent session's token.
-func agentCaller(r *http.Request) bool {
-	_, ok := VerifiedSession(r.Context())
-	return ok
-}
 
 // agentLaunchFlags are the only flags an agent's launch keeps (value: the flag takes the next
 // word when written without "="). coral-agent launch passes nothing else (--model is its only

@@ -45,7 +45,7 @@ func recordHubOperatorAction(ctx context.Context, bs *board.Store, hubUser, meth
 // recordHubOwnerAction is recordHubOperatorAction for an owner route: the person is the one the stamp named, with their stable id when the machine is a team's (#7061), so a renamed or removed
 // member never re-attributes the record.
 func recordHubOwnerAction(ctx context.Context, bs *board.Store, id callerIdentity, method, path, project string, status int) {
-	recordHubOperatorActionAs(ctx, bs, id.pseudo, id.hubUserID, method, path, project, status)
+	recordHubOperatorActionAs(ctx, bs, id.Pseudo, id.HubUserID, method, path, project, status)
 }
 
 // linkOriginOf reads a link's Hub address from the stored link (set with the link store); "" for an unknown link. A log line names the address only from here, never from a header or the Hub's own words.

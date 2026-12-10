@@ -20,6 +20,7 @@ import (
 	"github.com/subgentic/coral/internal/board/boardtest"
 	"github.com/subgentic/coral/internal/consoletest"
 	"github.com/subgentic/coral/internal/secfile/secfiletest"
+	"github.com/subgentic/coral/internal/server/routes/routekit"
 )
 
 const (
@@ -204,9 +205,9 @@ func TestTunneledDiffsAreFiltered(t *testing.T) {
 	r := chi.NewRouter()
 	r.Get("/api/board/{project}/tasks/{taskID}/changes.diff", h.TaskChangesDiff)
 	// Through the Hub a task's diff is the computer owner's alone (#19629): a grantee is refused, the owner reads it (filtered).
-	oldLabel := hubOwnerLabel
-	hubOwnerLabel = func(context.Context) (string, error) { return "hub-user-0000beef", nil }
-	t.Cleanup(func() { hubOwnerLabel = oldLabel })
+	oldLabel := routekit.HubOwnerLabel
+	routekit.HubOwnerLabel = func(context.Context) (string, error) { return "hub-user-0000beef", nil }
+	t.Cleanup(func() { routekit.HubOwnerLabel = oldLabel })
 	grantee := httptest.NewRequest("GET", "/api/board/team/tasks/"+strconv.FormatInt(task.ID, 10)+"/changes.diff", nil)
 	for k, v := range granteeHeaders() {
 		grantee.Header.Set(k, v)

@@ -16,6 +16,7 @@ import (
 
 	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/cloud"
+	"github.com/subgentic/coral/internal/server/routes/routekit"
 	"github.com/subgentic/coral/internal/store"
 	"github.com/subgentic/coral/internal/store/storetest"
 	"github.com/subgentic/coral/pkg/tunnel"
@@ -36,9 +37,9 @@ func granteeHeaders() map[string]string {
 
 func withLabel(t *testing.T, label string, err error) {
 	t.Helper()
-	old := hubOwnerLabel
-	hubOwnerLabel = func(context.Context) (string, error) { return label, err }
-	t.Cleanup(func() { hubOwnerLabel = old })
+	old := routekit.HubOwnerLabel
+	routekit.HubOwnerLabel = func(context.Context) (string, error) { return label, err }
+	t.Cleanup(func() { routekit.HubOwnerLabel = old })
 }
 
 func boardCall(t *testing.T, h *BoardHandler, method, body string, hdr map[string]string) (int, map[string]any) {

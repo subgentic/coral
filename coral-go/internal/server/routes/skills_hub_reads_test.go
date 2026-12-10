@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/subgentic/coral/internal/cloud"
+	"github.com/subgentic/coral/internal/server/routes/routekit"
 	"github.com/subgentic/coral/internal/store"
 	"github.com/subgentic/coral/pkg/tunnel"
 )
@@ -28,9 +29,9 @@ type hubSkillEnv struct {
 
 func newHubSkillEnv(t *testing.T) *hubSkillEnv {
 	e := &hubSkillEnv{skillsEnv: newSkillsEnv(t), owner: "hub-user-0000beef", guest: "hub-user-1234abcd"}
-	old := hubOwnerLabel
-	hubOwnerLabel = func(context.Context) (string, error) { return e.owner, nil }
-	t.Cleanup(func() { hubOwnerLabel = old })
+	old := routekit.HubOwnerLabel
+	routekit.HubOwnerLabel = func(context.Context) (string, error) { return e.owner, nil }
+	t.Cleanup(func() { routekit.HubOwnerLabel = old })
 	e.ownerHdr = map[string]string{tunnel.ViaHeader: cloud.ViaSecret(), tunnel.HubUserHeader: e.owner, tunnel.HubRoleHeader: tunnel.HubRoleOwner}
 	return e
 }

@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/subgentic/coral/internal/server/routes/routekit"
 	"github.com/subgentic/coral/pkg/tunnel"
 )
 
@@ -19,10 +20,10 @@ import (
 func TestNewBoardThroughTheHubIsTheOwnersAlone(t *testing.T) {
 	_, h := setupBoardTestServer(t)
 	ctx := context.Background()
-	old := hubOwnerLabel
+	old := routekit.HubOwnerLabel
 	const owner, guest = "hub-user-0000beef", "hub-user-1234abcd"
-	hubOwnerLabel = func(context.Context) (string, error) { return owner, nil }
-	t.Cleanup(func() { hubOwnerLabel = old })
+	routekit.HubOwnerLabel = func(context.Context) (string, error) { return owner, nil }
+	t.Cleanup(func() { routekit.HubOwnerLabel = old })
 
 	g := TunnelIdentityGuard(h.bs, func(*http.Request) bool { return true })
 	router := chi.NewRouter()

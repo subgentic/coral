@@ -68,7 +68,7 @@ func threadNumber(w http.ResponseWriter, key, v string) (int64, bool) {
 // threadActor is the actor a team's Hub owner reads alone (their own Activity rows, #12070), "" for this computer's own person or a personal machine: the rule ListActivity applies.
 func threadActor(r *http.Request) string {
 	if cloud.Tunneled(r) || r.Header.Get(tunnel.ViaHeader) != "" {
-		if id := hubOwnerRequest(r); id.team {
+		if id := hubOwnerRequest(r); id.Team {
 			return activityActor(id)
 		}
 	}

@@ -12,7 +12,7 @@ import (
 
 // A Settings read that fails must refuse the Hub's relaunch and check as hub_relaunch_off: a gate that fails open on a read error would let Coral Hub update a computer whose switch nobody could read.
 func TestTheHubUpdateGateFailsClosedWhenTheSettingsCannotBeRead(t *testing.T) {
-	owner := callerIdentity{owner: true}
+	owner := callerIdentity{Owner: true}
 	failing := &UpdateRelaunchHandler{Settings: func(context.Context) (map[string]string, error) { return nil, errors.New("settings unreadable") }}
 	reason, code := failing.gate(context.Background(), owner)
 	assert.Equal(t, "hub_relaunch_off", code, "an unreadable switch is off")
@@ -25,7 +25,7 @@ func TestTheHubUpdateGateFailsClosedWhenTheSettingsCannotBeRead(t *testing.T) {
 	reason, code = on.gate(context.Background(), owner)
 	assert.Equal(t, "", code, "a readable, switched-on, Launch-cap owner passes: %q", reason)
 	// and a person at this computer is not about the Hub's switch at all
-	_, code = failing.gate(context.Background(), callerIdentity{local: true})
+	_, code = failing.gate(context.Background(), callerIdentity{Local: true})
 	assert.Equal(t, "", code)
 }
 

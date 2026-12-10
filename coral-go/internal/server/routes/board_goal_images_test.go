@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/subgentic/coral/internal/cloud"
+	"github.com/subgentic/coral/internal/server/routes/routekit"
 	"github.com/subgentic/coral/pkg/tunnel"
 )
 
@@ -123,10 +124,10 @@ func TestAGoalWithPicturesThroughTheHubIsTheOwnersAlone(t *testing.T) {
 	_, h, _ := teamArtifactServer(t)
 	old := uploaderLookup
 	uploaderLookup = func(_ context.Context, sessionID string) (string, string, string) { return "alpha", "Alice", "worker" }
-	oldLabel := hubOwnerLabel
+	oldLabel := routekit.HubOwnerLabel
 	const owner, guest = "hub-user-0000beef", "hub-user-1234abcd"
-	hubOwnerLabel = func(context.Context) (string, error) { return owner, nil }
-	t.Cleanup(func() { uploaderLookup = old; hubOwnerLabel = oldLabel })
+	routekit.HubOwnerLabel = func(context.Context) (string, error) { return owner, nil }
+	t.Cleanup(func() { uploaderLookup = old; routekit.HubOwnerLabel = oldLabel })
 	subscribeSession(t, h, "alpha", "Alice", sessAlice)
 	r := chi.NewRouter()
 	person := func(fn http.HandlerFunc) http.HandlerFunc {

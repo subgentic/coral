@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/subgentic/coral/internal/cloud"
+	"github.com/subgentic/coral/internal/server/routes/routekit"
 	"github.com/subgentic/coral/internal/skills"
 	"github.com/subgentic/coral/internal/store"
 	"github.com/subgentic/coral/pkg/tunnel"
@@ -122,10 +123,10 @@ func TestThroughTheHubOnlyTheOwnerMaySearchOrAttachSkills(t *testing.T) {
 	e := newSkillsEnv(t)
 	e.liveAgent("sid-a")
 	sk := e.approved("release-notes", "Writes release notes.", 1)
-	oldLabel := hubOwnerLabel
+	oldLabel := routekit.HubOwnerLabel
 	const owner, guest = "hub-user-0000beef", "hub-user-1234abcd"
-	hubOwnerLabel = func(context.Context) (string, error) { return owner, nil }
-	t.Cleanup(func() { hubOwnerLabel = oldLabel })
+	routekit.HubOwnerLabel = func(context.Context) (string, error) { return owner, nil }
+	t.Cleanup(func() { routekit.HubOwnerLabel = oldLabel })
 	hub := func(method, path string, hdr map[string]string, agentToken bool) int {
 		req := httptest.NewRequest(method, path, strings.NewReader(attachBody(sk.ID)))
 		req = req.WithContext(context.WithValue(req.Context(), callerKindKey{}, callerHub))
