@@ -21,9 +21,10 @@ import (
 )
 
 // Task #25540: a board post moves the board's message counter, and the agent page's Board panel reads the board only when that counter moved.
-// So the counter has to be on /ws/coral at once (a kick), not at the next 5 s tick.
+// So the counter has to be on /ws/coral at once (a kick), not at the next 5 s tick. The tick here is an hour away, so a frame that carries
+// the new counter can only be the kick; the read's deadline only fails a hang, not a slow machine (#25688).
 func TestWSCoral_BoardMessageRevisionReachesTheFeedAtOnce(t *testing.T) {
-	cfg := &config.Config{WSPollInterval: 10 * time.Second, LogDir: t.TempDir()}
+	cfg := &config.Config{WSPollInterval: time.Hour, LogDir: t.TempDir()}
 	db, err := storetest.Open(t, filepath.Join(t.TempDir(), "test.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { db.Close() })
@@ -43,20 +44,15 @@ func TestWSCoral_BoardMessageRevisionReachesTheFeedAtOnce(t *testing.T) {
 	t.Cleanup(func() { conn.CloseNow() })
 	var first map[string]any
 	require.NoError(t, wsjson.Read(ctx, conn, &first))
-	clearOfTick(cfg.WSPollInterval, 3*time.Second)
 
 	before := bs.MessagesRevision("team-a")
 	bs.NoteMessagesChanged("team-a")
-	start := time.Now()
-	readCtx, stop := context.WithTimeout(ctx, 2*time.Second)
-	defer stop()
 	for {
 		var msg struct {
 			Rev map[string]uint64 `json:"board_msgs_rev"`
 		}
-		require.NoError(t, wsjson.Read(readCtx, conn, &msg), "no coral_diff with the board's new message counter before the tick")
+		require.NoError(t, wsjson.Read(ctx, conn, &msg), "no coral_diff with the board's new message counter: the post did not kick the feed")
 		if msg.Rev["team-a"] > before {
-			require.Less(t, time.Since(start), 500*time.Millisecond)
 			return
 		}
 	}
