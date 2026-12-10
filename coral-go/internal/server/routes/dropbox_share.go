@@ -791,8 +791,7 @@ func (d *dropboxRoutes) sharesGuard(ctx context.Context, w http.ResponseWriter, 
 	if n == 1 {
 		files = "file is"
 	}
-	writeJSON(w, http.StatusConflict, map[string]any{"code": "still_shared", "count": n,
-		"error": fmt.Sprintf("%d %s still shared through Dropbox. Stop sharing them first, or leave them shared: %s", n, files, after)})
+	writeErrorWith(w, http.StatusConflict, fmt.Sprintf("%d %s still shared through Dropbox. Stop sharing them first, or leave them shared: %s", n, files, after), map[string]any{"code": "still_shared", "count": n})
 	return false
 }
 
