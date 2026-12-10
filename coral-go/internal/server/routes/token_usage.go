@@ -22,8 +22,9 @@ type TokenUsageHandler struct {
 	bs  *board.Store     // board labels: a team's row says its name, not its id (#10936)
 	now func() time.Time // tests; nil is the clock
 
-	wasteAnswers answerCache   // the Waste card's answer for a minute, shared by a burst of reads (#24406)
-	wasteTTL     time.Duration // how long it is reused: wasteCacheTTL; 0 reads every time
+	wasteAnswers   answerCache   // the Waste card's answer for a minute, shared by a burst of reads (#24406)
+	wasteTTL       time.Duration // how long it is reused: wasteCacheTTL; 0 reads every time
+	outsideAnswers answerCache   // the Outside calls card's answer, kept as long as the Waste one (task #25490)
 }
 
 // wasteCacheTTL is how long a team's Waste answer is reused: the card's figures are days of usage, and its read walks every session's transcript.

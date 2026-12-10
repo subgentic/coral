@@ -960,6 +960,7 @@ func (s *Server) registerSystem(r *chi.Mux, h *routeHandlers) {
 	r.Get("/api/token-usage/by-branch", tokenHandler.UsageSummaryByBranch)
 	r.Get("/api/analytics/task-costs", tokenHandler.AnalyticsTaskCosts) // the cost page's By task and By goal tables: one page of the range's tasks, sorted and filtered here (#24405)
 	r.Get("/api/analytics/waste", tokenHandler.Waste)                   // the cost page's Waste card (#21057): names and counts only, the Operator's alone, this computer only
+	r.Get("/api/analytics/outside-calls", tokenHandler.OutsideCalls)    // the cost page's Outside calls card (task #25490): service, agent, team and day counts from the transcripts, the Operator's alone, this computer only
 
 	// Tags
 	r.Get("/api/tags", sysHandler.ListTags)
