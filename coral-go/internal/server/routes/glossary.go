@@ -66,7 +66,7 @@ func glossaryFailure(w http.ResponseWriter, err error) {
 	var ex *board.GlossaryExistsError
 	switch {
 	case errors.As(err, &ex):
-		writeJSON(w, http.StatusConflict, map[string]any{"error": "\"" + ex.Word.Term + "\" is already in the glossary", "code": "already_in_glossary", "existing": ex.Word})
+		writeErrorWith(w, http.StatusConflict, "\""+ex.Word.Term+"\" is already in the glossary", map[string]any{"code": "already_in_glossary", "existing": ex.Word})
 	case errors.Is(err, board.ErrGlossaryInvalid):
 		errBadRequest(w, strings.TrimPrefix(err.Error(), board.ErrGlossaryInvalid.Error()+": "))
 	case errors.Is(err, board.ErrGlossaryMissing):
@@ -147,8 +147,7 @@ func (h *GlossaryHandler) Add(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var b glossaryBody
-	if err := decodeJSONMax(w, r, &b, 16384); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSONMax(w, r, &b, 16384) {
 		return
 	}
 	in := board.GlossaryWord{}
@@ -197,8 +196,7 @@ func (h *GlossaryHandler) Edit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var b glossaryBody
-	if err := decodeJSONMax(w, r, &b, 16384); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSONMax(w, r, &b, 16384) {
 		return
 	}
 	word, err := h.bs.EditGlossaryWord(r.Context(), project, id, board.GlossaryPatch{Term: b.Term, Meaning: b.Meaning, Note: b.Note, Example: b.Example, Aliases: b.Aliases, MatchCase: b.MatchCase}, who, operator)
@@ -284,8 +282,7 @@ func (h *GlossaryHandler) Ask(w http.ResponseWriter, r *http.Request) {
 		Term      string `json:"term"`
 		MessageID int64  `json:"message_id"`
 	}
-	if err := decodeJSONMax(w, r, &b, 4096); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSONMax(w, r, &b, 4096) {
 		return
 	}
 	term := strings.TrimSpace(b.Term)

@@ -40,8 +40,7 @@ func (h *TrackingHandler) TrackEvent(w http.ResponseWriter, r *http.Request) {
 		Event string            `json:"event"`
 		Props map[string]string `json:"props"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	if !allowedTrackingEvents[body.Event] {
