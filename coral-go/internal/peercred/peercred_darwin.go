@@ -23,19 +23,21 @@ const Supported = true
 // process's. A process signed the usual way is shown a table without the other processes' sockets
 // (macOS 27, #12529): then the client's socket is looked for among this user's own processes through
 // libproc, and found there means this user's.
-func ownerIsMe(client, server netip.AddrPort, _ time.Time) (bool, error) {
-	b, err := unix.SysctlRaw("net.inet.tcp.pcblist_n")
-	if err != nil {
-		return false, err
-	}
-	uid, err := parsePCBList(b, client, server, hostLittleEndian)
-	if errors.Is(err, errHidden) {
+func ownerIsMe(client, server netip.AddrPort, accepted time.Time) (bool, error) {
+	uid, err := pcbShare.ownerFromTable(client, server, accepted, func(b []byte, c, s netip.AddrPort) (int, error) { return parsePCBList(b, c, s, hostLittleEndian) })
+	if errors.Is(err, errHidden) || errors.Is(err, errHiddenCached) {
 		return ownedByMyProcess(client, server)
 	}
 	if err != nil {
 		return false, err
 	}
 	return uid == os.Geteuid(), nil
+}
+
+// pcbShare is the table every connection's owner check reads, shared as tableshare.go says.
+var pcbShare = &tableShare{
+	read: func() ([]byte, error) { return unix.SysctlRaw("net.inet.tcp.pcblist_n") },
+	now:  time.Now,
 }
 
 // proc_info (syscall 336) is what libproc's proc_listpids, proc_pidinfo and proc_pidfdinfo call: the
