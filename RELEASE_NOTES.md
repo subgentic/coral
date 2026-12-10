@@ -1,5 +1,40 @@
 # Release Notes
 
+## v2.1.37 — Who did it on every record, shown in the Inbox, files and terminal
+
+Task numbers in brackets. Built on v2.1.36. A prerelease until the Operator approves it.
+
+### Changes
+
+#### What you will notice first
+
+- **Task history with a person per step** (#25366): each step of a task's history shows who made it, and a board question shows "Asked by · answered by".
+- **Inbox rows show who did it** (#25389): Needs you, All and Done rows show who asked, answered, approved or decided, with the person's mark in the right column. Answered questions say "Answered".
+- **Files show who made them** (#25368): file versions, comments and verdicts carry who made them.
+- **Who typed what, in the terminal and agent chat** (#25365, #25402): when more than one person writes to an agent, the chat and the terminal input line show who sent each line. The terminal labels use one render hook and let clicks pass through.
+- **Hub viewers see record times** (#25443): a viewer through a Hub sees when each record was made, as well as who.
+
+#### Other
+
+- **Computers show the trusted-device state** (#25487): every computer row and computer page shows whether only signed devices are accepted.
+- **Comments on a remote Coral's files through a self-hosted Hub** work again (#25444).
+- Agent prompts: board posts name a recipient, and closing a goal shows the `--result` / `--no-result` form (#25438).
+- The "Coral CLI found but not used" banner draws in one go, so a re-check never shows it without its line (#25518).
+- Inbox Artifacts: a search no longer makes the next redraw rebuild the folder page (#25430).
+- The agent screen loads the people list only once another person writes in the agent (#25446).
+
+### Test and gate fixes in this release
+
+- Go checks follow the new who-did-it records: timestamp lint, the tunnel query list and the never-route census (#25440). The static size budget is raised for the new rows.
+- The `first_team_seed` browser test waits for the sign-in script before clicking Create (#25463).
+- The `inbox_ask_ignore` browser test no longer fails under load (#25499).
+- The test SQLite helper waits for another writer's lock instead of failing at once (#25519).
+- The people files and task steps suites use default waits and pin UTC (#25368, #25446).
+
+### Known issues
+
+- Share to Google is still experimental and off by default.
+
 ## v2.1.36 — Who did what on a shared Coral, connect to a running Coral over SSH, tables you can edit
 
 Task numbers in brackets. Built on v2.1.35. A prerelease until the Operator approves it.
