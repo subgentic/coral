@@ -6,10 +6,15 @@
 .amd-modes{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.amd-editor .amd-raw,.amd-editor .amd-kept-source{display:block;box-sizing:border-box;width:100%;min-width:0;max-width:100%;min-height:45vh;resize:vertical;padding:12px;font-family:var(--font-mono);font-size:var(--fs-base);line-height:var(--lh-body);white-space:pre-wrap;overflow-wrap:anywhere}.amd-kept-source{min-height:20vh}.amd-raw-warning{color:var(--error-text);font-size:var(--fs-sm)}.amd-preview{border-top:1px solid var(--border);margin-top:16px;padding-top:12px}@media(max-width:600px){.amd-modes .btn{min-height:44px;white-space:normal;max-width:100%}}
 /* Live mode (task #25130): the rendered text itself is the editing surface (ProseMirror). */
 .amd-live-host{margin-bottom:12px;position:sticky;top:0;z-index:2;background:var(--bg-primary)}.amd-live-host:empty{display:none}
-.amd-live-tools{display:flex;flex-wrap:wrap;gap:8px;padding:4px 0}
+/* The toolbar (task #25549): quiet icon buttons in three groups, packed at the left; one gap inside a group, one between groups. Its icons are drawn in the text colour (none faint); an on one is the accent. */
+.amd-live-tools{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:4px 0}.amd-live-group{display:flex;gap:2px}.amd-live-tools .btn[hidden]{display:none}.amd-live-tools .btn-quiet:not([aria-pressed="true"]):not(:disabled){color:var(--text-primary)}.amd-live-tools .btn-quiet:disabled{border-color:transparent}
+@media (hover:none){.amd-live-tools .btn-quiet:hover{background:transparent}} /* a phone keeps a tapped spot "hovered": no fill left behind on an icon */
+.amd-live-tools svg{width:var(--icon-size);height:var(--icon-size);fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .amd-live-linkrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}.amd-live-linkrow label{display:flex;align-items:center;gap:8px;font-size:var(--fs-sm)}.amd-live-linkrow input{min-width:0;width:min(28ch,60vw)}
-.amd-pm{position:relative;word-wrap:break-word;white-space:pre-wrap;white-space:break-spaces;font-variant-ligatures:none;outline:1px solid transparent;border-radius:var(--radius-sm,6px);padding:2px 4px;min-height:3em}
+.amd-pm{font-size:var(--fs-lg);position:relative;word-wrap:break-word;white-space:pre-wrap;white-space:break-spaces;font-variant-ligatures:none;outline:1px solid transparent;border-radius:var(--radius-sm,6px);padding:2px 4px;min-height:3em}
 .amd-pm:focus{outline:2px solid var(--accent)}
 .amd-pm pre{white-space:pre-wrap}.amd-pm li{position:relative}
+/* The viewer's size and spacing (task #25549): the viewer's text is 14 px (.preview-pane-markdown), and a list item here holds a paragraph whose own margin the viewer's tight lists don't have. */
+.amd-pm li>p{margin:0}
 .amd-pm .ProseMirror-selectednode,.amd-pm-raw.ProseMirror-selectednode{outline:2px solid var(--accent)}
 .amd-pm-raw{white-space:normal;border-left:3px solid var(--border);padding-left:10px;margin:8px 0;opacity:.92}

@@ -81,6 +81,8 @@ let _details = null;     // the Details button and its panel (the readers' row)
 let _editor = null;
 let _editAbort = null;
 let _editCapability = null, _editOpening = false;
+// Edit is a pencil icon (task #25549): its name, for a screen reader and on hover, says when the editor is opening.
+const editName = (b, name) => { b.setAttribute('aria-label', name); b.title = name; };
 let _sendCapability = null, _editSend = null, _sendOpening = false;
 let _trail = [];         // the documents this one was reached from, newest last: { hex, opts, name, scroll } (#18208)
 let _trailOverlay = 0;   // the trail's entry in overlay_history.js
@@ -169,7 +171,7 @@ function _build() {
         <div class="artifact-viewer-header">
             <div class="artifact-viewer-titlewrap"><h2 id="artifact-viewer-title" class="artifact-viewer-title"></h2></div>
             <span class="artifact-viewer-chips"></span>
-            <span class="artifact-viewer-actions"><button type="button" class="btn artifact-viewer-markup" hidden>Mark up</button></span><button type="button" class="btn artifact-viewer-edit" hidden>Edit</button>
+            <span class="artifact-viewer-actions"><button type="button" class="btn artifact-viewer-markup" hidden>Mark up</button></span><button type="button" class="btn btn-icon artifact-viewer-edit" aria-label="Edit" title="Edit" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></svg></button>
             <button type="button" class="btn btn-icon artifact-viewer-fullscreen" aria-label="Full screen" aria-pressed="false" title="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></button>
             <span class="artifact-viewer-morewrap">
                 <button type="button" class="btn btn-icon artifact-viewer-more" aria-haspopup="menu" aria-expanded="false" aria-controls="artifact-viewer-menu" aria-label="More actions" title="More actions">\u22ef</button>
@@ -373,7 +375,7 @@ async function startMarkdownEdit(d) {
     const commentDraft = d.querySelector('.ac-composer:not([data-idle-whole])');
     if (commentDraft) { _comments.setSheet(true); commentDraft.querySelector('textarea')?.focus(); importOnce('./notifications.js').then(n => n.showToast('Send or cancel your comment before editing this document.', true)).catch(() => {}); return; }
     const gen = _gen, button = d.querySelector('.artifact-viewer-edit'); _editOpening = true; d.querySelector('.artifact-edit-send-action').disabled = true;
-    d.querySelectorAll('.artifact-viewer-edit,.artifact-viewer-edit-item').forEach(b => { b.disabled = true; }); button.textContent = 'Opening editor…'; _editAbort?.abort(); _editAbort = new AbortController();
+    d.querySelectorAll('.artifact-viewer-edit,.artifact-viewer-edit-item').forEach(b => { b.disabled = true; }); editName(button, 'Opening editor…'); _editAbort?.abort(); _editAbort = new AbortController();
     try {
         const api = await importOnce('./artifact_markdown_api.js');
         const source = await api.readEditSource(granted.context, { signal: _editAbort.signal });
@@ -388,7 +390,7 @@ async function startMarkdownEdit(d) {
     } catch (error) {
         if (gen !== _gen || error.name === 'AbortError') return;
         const note = document.createElement('p'); note.className = 'field-error'; note.setAttribute('role', 'alert'); note.textContent = error.message || 'The editor could not be opened.'; d.querySelector('.artifact-viewer-body').prepend(note);
-    } finally { if (gen === _gen) { _editOpening = false; d.querySelector('.artifact-edit-send-action').disabled = !!_editSend || _sendOpening; d.querySelectorAll('.artifact-viewer-edit,.artifact-viewer-edit-item').forEach(b => { b.disabled = false; }); button.textContent = 'Edit'; } }
+    } finally { if (gen === _gen) { _editOpening = false; d.querySelector('.artifact-edit-send-action').disabled = !!_editSend || _sendOpening; d.querySelectorAll('.artifact-viewer-edit,.artifact-viewer-edit-item').forEach(b => { b.disabled = false; }); editName(button, 'Edit'); } }
 }
 
 function captureBoard(opts) {
@@ -495,7 +497,7 @@ export function openArtifactViewer(hex, opts = {}) {
     _fileNavigation(opts);
     _barLine = null; // before the bar is opened below: it may draw at once and tell the version it shows, and that line must survive the rest of this open
     _sendCapability = null; const sendButton = d.querySelector('.artifact-edit-send-action'); sendButton.hidden = true; sendButton.disabled = false; const sendNote = d.querySelector('.artifact-edit-send-note'); sendNote.hidden = !opts.editSaved; sendNote.textContent = opts.editSaved ? 'Saved as a new version. Nothing was sent to an agent automatically.' : '';
-    _editCapability = null; const editButton = d.querySelector('.artifact-viewer-edit'); editButton.hidden = true; d.querySelector('.artifact-viewer-edit-item').hidden = true; d.querySelector('.artifact-viewer-edit-item').disabled = false; editButton.disabled = false; editButton.textContent = 'Edit';
+    _editCapability = null; const editButton = d.querySelector('.artifact-viewer-edit'); editButton.hidden = true; d.querySelector('.artifact-viewer-edit-item').hidden = true; d.querySelector('.artifact-viewer-edit-item').disabled = false; editButton.disabled = false; editName(editButton, 'Edit');
     _layoutType = null;
     setFullScreen(d, false);
     d.querySelector('.artifact-viewer-fullscreen').disabled = true;

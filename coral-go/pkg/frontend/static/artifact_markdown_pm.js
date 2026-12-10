@@ -171,6 +171,25 @@ export function serializeDoc(PM, schema, built, source, doc) {
     return { source: out, changed };
 }
 
+// The toolbar's line icons (24 px grid, drawn with the stroke the viewer's header icons use).
+const ICON = {
+    bold: 'M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z',
+    italic: 'M11 5h7M6 19h7M14.5 5l-5 14',
+    link: 'M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1',
+    heading: 'M6 5v14M18 5v14M6 12h12',
+    bullets: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
+    ordered: 'M10 6h10M10 12h10M10 18h10M4 4.5h1.5V9M4 9h3M4 14.5a1.5 1.5 0 0 1 3 .5L4 19h3',
+    quote: 'M5 5v14M10 8h9M10 12h9M10 16h6',
+    rowAdd: 'M4 5h16v8H4zM4 9h16M12 15.5v5M9.5 18h5',
+    rowRemove: 'M4 5h16v8H4zM4 9h16M9.5 18h5',
+    colAdd: 'M4 4h8v16H4zM8 4v16M16 12h5M18.5 9.5v5',
+    colRemove: 'M4 4h8v16H4zM8 4v16M16 12h5',
+    undo: 'M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
+    redo: 'M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13',
+};
+
+const svgIcon = d => { const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), path = document.createElementNS(NS, 'path'); svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true'); path.setAttribute('d', d); svg.append(path); return svg; };
+
 export async function mountLive({ model, documentHost, render, getSource, setSource, say, toolbarHost }) {
     const PM = await loadProseMirror(), schema = makeSchema(PM), source0 = getSource(), references = model.references;
     const built = buildDoc(PM, schema, model, render, source0);
@@ -181,7 +200,10 @@ export async function mountLive({ model, documentHost, render, getSource, setSou
     // ---------- toolbar ----------
     const tool = el('div', 'amd-live-tools'); tool.setAttribute('role', 'toolbar'); tool.setAttribute('aria-label', 'Formatting');
     const buttons = {};
-    const add = (key, label, text, run) => { const b = el('button', 'btn btn-small amd-live-' + key, text); b.type = 'button'; b.setAttribute('aria-label', label); b.title = label; b.addEventListener('pointerdown', e => e.preventDefault()); b.addEventListener('click', () => { run(); view.focus(); }); tool.append(b); buttons[key] = b; return b; };
+    // One set of line icons (task #25549, the Operator's notes): quiet icon buttons, named for a screen reader and on hover, in three groups
+    // (words: bold, italic, link; blocks: heading, lists, quote, or the table's row and column buttons; history: undo, redo).
+    const group = () => { const g = el('span', 'amd-live-group'); tool.append(g); return g; }, marks = group(), blocks = group(), history = group();
+    const add = (key, label, icon, run, into) => { const b = el('button', 'btn btn-icon btn-small btn-quiet amd-live-' + key); b.type = 'button'; b.setAttribute('aria-label', label); b.title = label; b.append(svgIcon(icon)); b.addEventListener('pointerdown', e => e.preventDefault()); b.addEventListener('click', () => { run(); view.focus(); }); into.append(b); buttons[key] = b; return b; };
     const command = cmd => () => cmd(view.state, view.dispatch, view);
     const { strong, em, link } = schema.marks, { bullet_list, ordered_list, list_item, heading, paragraph, blockquote } = schema.nodes;
     const ancestor = (state, test) => { for (let d = state.selection.$from.depth; d > 0; d--) { const n = state.selection.$from.node(d); if (test(n)) return { node: n, depth: d }; } return null; };
@@ -194,16 +216,16 @@ export async function mountLive({ model, documentHost, render, getSource, setSou
     };
     const toggleHeading = (state, dispatch) => (ancestor(state, n => n.type === heading) ? PM.setBlockType(paragraph) : PM.setBlockType(heading, { level: 2 }))(state, dispatch);
     const toggleQuote = (state, dispatch) => (ancestor(state, n => n.type === blockquote) ? PM.lift : PM.wrapIn(blockquote))(state, dispatch);
-    add('bold', 'Bold (Ctrl+B)', 'B', command(PM.toggleMark(strong))).style.fontWeight = '700';
-    Object.assign(add('italic', 'Italic (Ctrl+I)', 'I', command(PM.toggleMark(em))).style, { fontStyle: 'italic', fontFamily: 'Georgia, serif' });
-    add('heading', 'Heading', 'H', command(toggleHeading));
-    add('bullets', 'Bulleted list', '• List', command(toggleList(bullet_list)));
-    add('ordered', 'Numbered list', '1. List', command(toggleList(ordered_list)));
-    add('quote', 'Quote', '❝', command(toggleQuote));
+    add('bold', 'Bold (Ctrl+B)', ICON.bold, command(PM.toggleMark(strong)), marks);
+    add('italic', 'Italic (Ctrl+I)', ICON.italic, command(PM.toggleMark(em)), marks);
+    add('heading', 'Heading', ICON.heading, command(toggleHeading), blocks);
+    add('bullets', 'Bulleted list', ICON.bullets, command(toggleList(bullet_list)), blocks);
+    add('ordered', 'Numbered list', ICON.ordered, command(toggleList(ordered_list)), blocks);
+    add('quote', 'Quote', ICON.quote, command(toggleQuote), blocks);
     // The table controls (task #25335) take the place of Heading, the lists and Quote while the cursor is in a table, where those do nothing (a cell holds only words): the toolbar keeps its size.
     const T = tableCommands(PM, schema), tableKeys = ['row-add', 'row-remove', 'col-add', 'col-remove'], blockKeys = ['heading', 'bullets', 'ordered', 'quote'];
-    add('row-add', 'Add a row below', '+ Row', command(T.addRow)); add('row-remove', 'Remove this row', '− Row', command(T.removeRow));
-    add('col-add', 'Add a column after', '+ Column', command(T.addColumn)); add('col-remove', 'Remove this column', '− Column', command(T.removeColumn));
+    add('row-add', 'Add a row below', ICON.rowAdd, command(T.addRow), blocks); add('row-remove', 'Remove this row', ICON.rowRemove, command(T.removeRow), blocks);
+    add('col-add', 'Add a column after', ICON.colAdd, command(T.addColumn), blocks); add('col-remove', 'Remove this column', ICON.colRemove, command(T.removeColumn), blocks);
     const linkRow = el('div', 'amd-live-linkrow'); linkRow.hidden = true;
     const linkLabel = el('label', null, 'Link address '), linkInput = el('input'); linkInput.type = 'url'; linkInput.placeholder = 'https://'; linkInput.autocomplete = 'off'; linkLabel.append(linkInput);
     const linkApply = el('button', 'btn btn-small btn-primary', 'Apply'), linkRemove = el('button', 'btn btn-small', 'Remove link'), linkCancel = el('button', 'btn btn-small', 'Cancel');
@@ -216,7 +238,7 @@ export async function mountLive({ model, documentHost, render, getSource, setSou
         linkOpen = true; linkRow.hidden = false; buttons.link.setAttribute('aria-expanded', 'true'); linkInput.value = ''; linkInput.focus();
         void from; void to;
     };
-    add('link', 'Link (Ctrl+K)', 'Link', () => { if (linkOpen) hideLink(); else openLink(); }).setAttribute('aria-expanded', 'false');
+    add('link', 'Link (Ctrl+K)', ICON.link, () => { if (linkOpen) hideLink(); else openLink(); }, marks).setAttribute('aria-expanded', 'false');
     const setLink = href => {
         const { from, to } = view.state.selection, tr = view.state.tr.removeMark(from, to, link);
         view.dispatch(href ? tr.addMark(from, to, link.create({ href })) : tr);
@@ -225,7 +247,7 @@ export async function mountLive({ model, documentHost, render, getSource, setSou
     linkRemove.addEventListener('click', () => { hideLink(); setLink(null); view.focus(); });
     linkCancel.addEventListener('click', () => { hideLink(); view.focus(); });
     linkInput.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); linkApply.click(); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); linkCancel.click(); } });
-    add('hist-undo', 'Undo (Ctrl+Z)', '↶', command(PM.undo)); add('hist-redo', 'Redo (Ctrl+Shift+Z)', '↷', command(PM.redo));
+    add('hist-undo', 'Undo (Ctrl+Z)', ICON.undo, command(PM.undo), history); add('hist-redo', 'Redo (Ctrl+Shift+Z)', ICON.redo, command(PM.redo), history);
 
     toolbarHost.replaceChildren(tool, linkRow);
     const refresh = state => {
