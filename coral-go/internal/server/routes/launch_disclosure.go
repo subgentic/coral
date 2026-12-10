@@ -155,7 +155,7 @@ func (h *SessionsHandler) refuseUnseenDisclosure(w http.ResponseWriter, r *http.
 	if v.Seen {
 		return false
 	}
-	writeJSON(w, http.StatusConflict, map[string]any{"ok": false, "code": launchDisclosureRequired, "error": "Read the first-launch notice, then launch again.", "disclosure": v})
+	writeErrorWith(w, http.StatusConflict, "Read the first-launch notice, then launch again.", map[string]any{"ok": false, "code": launchDisclosureRequired, "disclosure": v})
 	return true
 }
 
