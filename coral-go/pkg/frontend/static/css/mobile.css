@@ -1379,7 +1379,7 @@
     body[data-nav-tab="automations"] #group-table-view .list-bar-search-row,
     .sidebar-pane[data-pane="docs"] .sidebar-header { justify-content: flex-end; }
     .list-bar-search-wrap.phone-searched { display: none; } /* the pill is this page's search field (#13591) */
-    .list-bar-search-row:has(> .phone-searched) { justify-content: flex-end; } /* the Filters icon keeps the right end of the row, where it sat beside the box */
+    .list-bar-search-row[data-kids~="k-phone-searched"] { justify-content: flex-end; } /* the Filters icon keeps the right end of the row, where it sat beside the box */
     .phone-inbox-bar .phone-bar-search { padding-inline: 3px; }
     .phone-bar .phone-bar-search:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
     /* an Inbox page: a magnifier beside the profile icon instead of the search row; it opens the field in the title's place (task #22717, phone_bar_search.js) */

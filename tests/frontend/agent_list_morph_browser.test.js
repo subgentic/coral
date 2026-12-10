@@ -52,7 +52,7 @@ const { coralReady } = require('./helpers/wait');
                 const list = document.getElementById('live-sessions-list');
                 const fresh = document.createElement('ul');
                 fresh.innerHTML = T.render.lastLiveListHtml();
-                const norm = el => { const c = el.cloneNode(true); for (const t of c.querySelectorAll('.team-token-usage')) t.textContent = ''; for (const t of c.querySelectorAll('.session-tooltip')) t.removeAttribute('style'); return c.innerHTML; };
+                const norm = el => { const c = el.cloneNode(true); for (const t of c.querySelectorAll('.team-token-usage')) t.textContent = ''; for (const t of c.querySelectorAll('.session-tooltip')) t.removeAttribute('style'); for (const t of [c, ...c.querySelectorAll("[data-kids],[data-deep]")]) { t.removeAttribute("data-kids"); t.removeAttribute("data-deep"); } return c.innerHTML; };
                 return norm(list) === norm(fresh);
             };
             return true;
@@ -79,7 +79,7 @@ const { coralReady } = require('./helpers/wait');
                 const key = s => ({ name: s.name, session_id: s.session_id, server: s.server });
                 const marks = ['<b>bold</b> & "quotes" \\'single\\'', 'a < b > c', 'emoji 🚀 ✓', '', 'plain'];
                 const list = document.getElementById('live-sessions-list');
-                const norm = el => { const c = el.cloneNode(true); for (const t of c.querySelectorAll('.team-token-usage')) t.textContent = ''; for (const t of c.querySelectorAll('.session-tooltip')) t.removeAttribute('style'); return c.innerHTML; };
+                const norm = el => { const c = el.cloneNode(true); for (const t of c.querySelectorAll('.team-token-usage')) t.textContent = ''; for (const t of c.querySelectorAll('.session-tooltip')) t.removeAttribute('style'); for (const t of [c, ...c.querySelectorAll("[data-kids],[data-deep]")]) { t.removeAttribute("data-kids"); t.removeAttribute("data-deep"); } return c.innerHTML; };
                 let failedAt = null, failedOp = null;
                 for (let step = 0; step < 80; step++) {
                     const op = T.rnd(11); const s = pick(); let msg;

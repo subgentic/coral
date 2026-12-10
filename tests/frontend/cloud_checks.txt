@@ -509,3 +509,4 @@ node team_provider.test.mjs
 node glossary_match.test.mjs
 node glossary_owner.test.mjs
 node board_glossary_decorate.test.mjs
+node has_flags_pin.test.mjs
