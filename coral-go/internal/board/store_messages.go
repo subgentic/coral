@@ -477,34 +477,21 @@ func (s *Store) ListMessages(ctx context.Context, project string, limit, offset 
 	var err error
 	if beforeID > 0 {
 		err = s.reader().SelectContext(ctx, &messages,
-			`SELECT m.id, m.project, m.subscriber_id, m.session_id, m.content, m.created_at,
-			        COALESCE(s.job_title, m.subscriber_id, 'Unknown') as job_title,
-			        m.target_group_id, m.external_json, m.origin, m.hub_user, m.via_link, m.via_hub_user, m.is_system, m.task_id
-			 FROM board_messages m
-			 LEFT JOIN board_subscribers s ON m.project = s.project AND m.subscriber_id = s.subscriber_id
+			listMessagesSelect+`
 			 WHERE m.project = ? AND m.id < ?
 			 ORDER BY m.id ASC LIMIT ? OFFSET ?`,
 			project, beforeID, limit, offset)
 	} else if offset > 0 {
 		// Paginated load: use ASC order with offset for consistent pagination
 		err = s.reader().SelectContext(ctx, &messages,
-			`SELECT m.id, m.project, m.subscriber_id, m.session_id, m.content, m.created_at,
-			        COALESCE(s.job_title, m.subscriber_id, 'Unknown') as job_title,
-			        m.target_group_id, m.external_json, m.origin, m.hub_user, m.via_link, m.via_hub_user, m.is_system, m.task_id
-			 FROM board_messages m
-			 LEFT JOIN board_subscribers s ON m.project = s.project AND m.subscriber_id = s.subscriber_id
+			listMessagesSelect+`
 			 WHERE m.project = ?
 			 ORDER BY m.id ASC LIMIT ? OFFSET ?`,
 			project, limit, offset)
 	} else {
 		// Initial load (offset=0): get most recent messages
 		err = s.reader().SelectContext(ctx, &messages,
-			`SELECT * FROM (
-			    SELECT m.id, m.project, m.subscriber_id, m.session_id, m.content, m.created_at,
-			           COALESCE(s.job_title, m.subscriber_id, 'Unknown') as job_title,
-			           m.target_group_id, m.external_json, m.origin, m.hub_user, m.via_link, m.via_hub_user, m.is_system, m.task_id
-			    FROM board_messages m
-			    LEFT JOIN board_subscribers s ON m.project = s.project AND m.subscriber_id = s.subscriber_id
+			`SELECT * FROM (`+listMessagesSelect+`
 			    WHERE m.project = ?
 			    ORDER BY m.id DESC LIMIT ?
 			 ) sub ORDER BY id ASC`,
@@ -586,11 +573,7 @@ func (s *Store) CountMessagesBefore(ctx context.Context, project string, beforeI
 func (s *Store) GetMessageByID(ctx context.Context, project string, id int64) (*Message, error) {
 	var msg Message
 	err := s.reader().GetContext(ctx, &msg,
-		`SELECT m.id, m.project, m.subscriber_id, m.session_id, m.content, m.created_at,
-		        COALESCE(s.job_title, m.subscriber_id, 'Unknown') as job_title,
-		        m.target_group_id, m.external_json, m.origin, m.hub_user, m.via_link, m.via_hub_user, m.is_system, m.task_id
-		 FROM board_messages m
-		 LEFT JOIN board_subscribers s ON m.project = s.project AND m.subscriber_id = s.subscriber_id
+		listMessagesSelect+`
 		 WHERE m.id = ? AND m.project = ?`, id, project)
 	if err != nil {
 		return nil, err
@@ -676,11 +659,7 @@ func (s *Store) SearchMessageHits(ctx context.Context, query string, limit int) 
 	}
 	var messages []Message
 	err := s.reader().SelectContext(ctx, &messages,
-		`SELECT m.id, m.project, m.subscriber_id, m.session_id, m.content, m.created_at,
-		        COALESCE(bs.job_title, m.subscriber_id, 'Unknown') as job_title,
-		        m.target_group_id, m.external_json, m.origin, m.hub_user, m.via_link, m.via_hub_user, m.is_system, m.task_id
-		 FROM board_messages m
-		 LEFT JOIN board_subscribers bs ON m.project = bs.project AND m.subscriber_id = bs.subscriber_id
+		listMessagesSelect+`
 		 WHERE m.content LIKE ? COLLATE NOCASE
 		 ORDER BY m.id DESC LIMIT ?`, "%"+query+"%", limit)
 	return messages, err
