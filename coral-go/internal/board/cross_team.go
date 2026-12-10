@@ -171,28 +171,26 @@ func (s *Store) SetBoardPaused(ctx context.Context, project string, paused bool)
 // SetBoardPausedBy stores whether a board is paused and, for a pause, who paused it ("" for a person, or PausedBySleep), in one
 // transaction.
 func (s *Store) SetBoardPausedBy(ctx context.Context, project string, paused bool, by string) error {
-	tx, err := s.db.BeginTxx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `DELETE FROM board_settings WHERE project = ? AND key IN (?, ?, ?)`, project, settingPaused, settingPausedBy, settingPausedAt); err != nil {
-		return err
-	}
-	if paused {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO board_settings (project, key, value) VALUES (?, ?, 'true')`, project, settingPaused); err != nil {
+	return s.inTx(ctx, func(tx *sqlx.Tx) error {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM board_settings WHERE project = ? AND key IN (?, ?, ?)`, project, settingPaused, settingPausedBy, settingPausedAt); err != nil {
 			return err
 		}
-		if by != "" {
-			if _, err := tx.ExecContext(ctx, `INSERT INTO board_settings (project, key, value) VALUES (?, ?, ?)`, project, settingPausedBy, by); err != nil {
+		if paused {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO board_settings (project, key, value) VALUES (?, ?, 'true')`, project, settingPaused); err != nil {
+				return err
+			}
+			if by != "" {
+				if _, err := tx.ExecContext(ctx, `INSERT INTO board_settings (project, key, value) VALUES (?, ?, ?)`, project, settingPausedBy, by); err != nil {
+					return err
+				}
+			}
+			if _, err := tx.ExecContext(ctx, `INSERT INTO board_settings (project, key, value) VALUES (?, ?, ?)`, project, settingPausedAt, time.Now().UTC().Format(time.RFC3339)); err != nil {
 				return err
 			}
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO board_settings (project, key, value) VALUES (?, ?, ?)`, project, settingPausedAt, time.Now().UTC().Format(time.RFC3339)); err != nil {
-			return err
-		}
-	}
-	return tx.Commit()
+
+		return nil
+	})
 }
 
 // BoardPausedAt is when a board's pause began, or "" for a board not paused (or paused before the time was kept).
@@ -916,42 +914,40 @@ func (s *Store) SetInboundAttachments(ctx context.Context, project string, id in
 	if len(atts) > maxMessageAttachments {
 		atts = atts[:maxMessageAttachments]
 	}
-	tx, err := s.db.BeginTxx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	var raw RawJSON
-	if err := tx.GetContext(ctx, &raw, `SELECT external_json FROM board_messages WHERE id = ? AND project = ? AND external_json IS NOT NULL`, id, project); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
+	return s.inTx(ctx, func(tx *sqlx.Tx) error {
+		var raw RawJSON
+		if err := tx.GetContext(ctx, &raw, `SELECT external_json FROM board_messages WHERE id = ? AND project = ? AND external_json IS NOT NULL`, id, project); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return nil
+			}
+			return err
+		}
+		var env map[string]json.RawMessage
+		if json.Unmarshal(raw, &env) != nil {
 			return nil
 		}
-		return err
-	}
-	var env map[string]json.RawMessage
-	if json.Unmarshal(raw, &env) != nil {
-		return nil
-	}
-	var direction string
-	_ = json.Unmarshal(env["direction"], &direction)
-	if direction != "inbound" {
-		return nil
-	}
-	if len(atts) == 0 {
-		delete(env, "attachments")
-	} else {
-		b, err := json.Marshal(atts)
+		var direction string
+		_ = json.Unmarshal(env["direction"], &direction)
+		if direction != "inbound" {
+			return nil
+		}
+		if len(atts) == 0 {
+			delete(env, "attachments")
+		} else {
+			b, err := json.Marshal(atts)
+			if err != nil {
+				return err
+			}
+			env["attachments"] = b
+		}
+		out, err := json.Marshal(env)
 		if err != nil {
 			return err
 		}
-		env["attachments"] = b
-	}
-	out, err := json.Marshal(env)
-	if err != nil {
-		return err
-	}
-	if _, err := tx.ExecContext(ctx, `UPDATE board_messages SET external_json = ? WHERE id = ? AND project = ?`, string(out), id, project); err != nil {
-		return err
-	}
-	return tx.Commit()
+		if _, err := tx.ExecContext(ctx, `UPDATE board_messages SET external_json = ? WHERE id = ? AND project = ?`, string(out), id, project); err != nil {
+			return err
+		}
+
+		return nil
+	})
 }

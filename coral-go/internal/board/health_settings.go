@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/jmoiron/sqlx"
 	"strings"
 )
 
@@ -634,22 +635,20 @@ func (s *Store) migrateHealthDefaultOff(ctx context.Context) error {
 	if len(done) > 0 {
 		return nil
 	}
-	tx, err := s.db.BeginTxx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO board_settings (project, key, value)
-		SELECT p.project, ?, '{"on":true}' FROM (
-			SELECT DISTINCT project FROM board_subscribers WHERE is_active = 1
-			UNION SELECT DISTINCT project FROM board_messages
-		) p WHERE p.project <> ''`, settingHealth); err != nil {
-		return err
-	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO board_settings (project, key, value) VALUES ('~store', ?, 'done')`, healthDefaultOffMarker); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return s.inTx(ctx, func(tx *sqlx.Tx) error {
+		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO board_settings (project, key, value)
+			SELECT p.project, ?, '{"on":true}' FROM (
+				SELECT DISTINCT project FROM board_subscribers WHERE is_active = 1
+				UNION SELECT DISTINCT project FROM board_messages
+			) p WHERE p.project <> ''`, settingHealth); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO board_settings (project, key, value) VALUES ('~store', ?, 'done')`, healthDefaultOffMarker); err != nil {
+			return err
+		}
+
+		return nil
+	})
 }
 
 // migrateHealthDefaultOn keeps every team that exists when the default became ON (#14091) as it was (#14255): a team that never stored a health setting had the check OFF (#4962), so the first time this
@@ -664,22 +663,20 @@ func (s *Store) migrateHealthDefaultOn(ctx context.Context) error {
 	if len(done) > 0 {
 		return nil
 	}
-	tx, err := s.db.BeginTxx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	// Every board that exists: one with a member (active or not) or a message (migrateHealthDefaultOff counted the boards with an active member or a message). The task table is left out: on an older database its project column is
-	// added by a later step than this one, and a board with tasks has had a member or a message.
-	if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO board_settings (project, key, value)
-		SELECT p.project, ?, '{"on":false}' FROM (
-			SELECT DISTINCT project FROM board_subscribers
-			UNION SELECT DISTINCT project FROM board_messages
-		) p WHERE p.project <> '' AND p.project <> '~store'`, settingHealth); err != nil {
-		return err
-	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO board_settings (project, key, value) VALUES ('~store', ?, 'done')`, healthDefaultOnMarker); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return s.inTx(ctx, func(tx *sqlx.Tx) error {
+		// Every board that exists: one with a member (active or not) or a message (migrateHealthDefaultOff counted the boards with an active member or a message). The task table is left out: on an older database its project column is
+		// added by a later step than this one, and a board with tasks has had a member or a message.
+		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO board_settings (project, key, value)
+			SELECT p.project, ?, '{"on":false}' FROM (
+				SELECT DISTINCT project FROM board_subscribers
+				UNION SELECT DISTINCT project FROM board_messages
+			) p WHERE p.project <> '' AND p.project <> '~store'`, settingHealth); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO board_settings (project, key, value) VALUES ('~store', ?, 'done')`, healthDefaultOnMarker); err != nil {
+			return err
+		}
+
+		return nil
+	})
 }

@@ -230,29 +230,28 @@ func (s *Store) RecordAskSubject(ctx context.Context, project string, messageID,
 	if explicit {
 		expl = 1
 	}
-	tx, err := s.db.BeginTxx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if _, err = tx.ExecContext(ctx, `INSERT OR REPLACE INTO board_ask_subjects (message_id, project, goal_id, task_id, explicit)
-        SELECT message_id, project, ?, ?, ? FROM board_asks WHERE message_id = ? AND project = ?`, max(goalID, 0), max(taskID, 0), expl, messageID, project); err != nil {
-		return err
-	}
-	// Only the explicitly linked task on this board, and only when the question exists.
-	// Keep the first assignee snapshot for that link; a repeated recording must not erase a reassignment.
-	if taskID > 0 {
-		_, err = tx.ExecContext(ctx, `INSERT INTO board_ask_task_snapshots (message_id, project, task_id, assignee)
-            SELECT a.message_id, a.project, t.id, COALESCE(t.assigned_to,'') FROM board_ask_subjects a
-            JOIN board_tasks t ON t.board_id = a.project AND t.id = a.task_id
-            WHERE a.project = ? AND a.message_id = ? AND a.task_id = ?
-            ON CONFLICT(message_id) DO UPDATE SET task_id=excluded.task_id, assignee=excluded.assignee
-            WHERE board_ask_task_snapshots.project=excluded.project AND board_ask_task_snapshots.task_id<>excluded.task_id`, project, messageID, taskID)
-		if err != nil {
+	return s.inTx(ctx, func(tx *sqlx.Tx) error {
+		var err error
+		if _, err = tx.ExecContext(ctx, `INSERT OR REPLACE INTO board_ask_subjects (message_id, project, goal_id, task_id, explicit)
+	        SELECT message_id, project, ?, ?, ? FROM board_asks WHERE message_id = ? AND project = ?`, max(goalID, 0), max(taskID, 0), expl, messageID, project); err != nil {
 			return err
 		}
-	}
-	return tx.Commit()
+		// Only the explicitly linked task on this board, and only when the question exists.
+		// Keep the first assignee snapshot for that link; a repeated recording must not erase a reassignment.
+		if taskID > 0 {
+			_, err = tx.ExecContext(ctx, `INSERT INTO board_ask_task_snapshots (message_id, project, task_id, assignee)
+	            SELECT a.message_id, a.project, t.id, COALESCE(t.assigned_to,'') FROM board_ask_subjects a
+	            JOIN board_tasks t ON t.board_id = a.project AND t.id = a.task_id
+	            WHERE a.project = ? AND a.message_id = ? AND a.task_id = ?
+	            ON CONFLICT(message_id) DO UPDATE SET task_id=excluded.task_id, assignee=excluded.assignee
+	            WHERE board_ask_task_snapshots.project=excluded.project AND board_ask_task_snapshots.task_id<>excluded.task_id`, project, messageID, taskID)
+			if err != nil {
+				return err
+			}
+		}
+
+		return nil
+	})
 }
 
 // ClaimedTaskOf is the one task member has claimed and is working on (in progress) on the board, and the goal it belongs to (0 for none): the default subject of a question the member asks (#12164). ok is false when

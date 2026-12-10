@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/jmoiron/sqlx"
 	"regexp"
 	"strconv"
 	"strings"
@@ -232,18 +233,16 @@ func (s *Store) PendingWakeButtons(ctx context.Context, project string, messageI
 // RecordAskButtons stores the declared buttons of an ask (already validated), in order, all pending.
 func (s *Store) RecordAskButtons(ctx context.Context, project string, messageID int64, buttons []AskButton, now time.Time) error {
 	defer s.inboxChanged() // the buttons of a question just asked: the row is read again with them
-	tx, err := s.db.BeginTxx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	for i, b := range buttons {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO board_ask_buttons (project, message_id, pos, label, action, arg, state, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-			project, messageID, i+1, b.Label, b.Action, b.Arg, ButtonPending, now.UTC().Format(time.RFC3339)); err != nil {
-			return err
+	return s.inTx(ctx, func(tx *sqlx.Tx) error {
+		for i, b := range buttons {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO board_ask_buttons (project, message_id, pos, label, action, arg, state, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+				project, messageID, i+1, b.Label, b.Action, b.Arg, ButtonPending, now.UTC().Format(time.RFC3339)); err != nil {
+				return err
+			}
 		}
-	}
-	return tx.Commit()
+
+		return nil
+	})
 }
 
 // AskButtonsOf is the buttons of the asks, by message id (an ask with none is absent).

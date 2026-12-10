@@ -3,6 +3,7 @@ package board
 import (
 	"context"
 	"encoding/json"
+	"github.com/jmoiron/sqlx"
 	"time"
 )
 
@@ -21,23 +22,21 @@ const notArchivedSQL = `board_id NOT IN (SELECT project FROM board_settings WHER
 
 // SetBoardArchived stores whether a board is archived, and when. Restoring forgets the time.
 func (s *Store) SetBoardArchived(ctx context.Context, project string, archived bool) error {
-	tx, err := s.db.BeginTxx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `DELETE FROM board_settings WHERE project = ? AND key IN (?, ?, ?)`, project, settingArchived, settingArchivedAt, settingArchivedAgents); err != nil {
-		return err
-	}
-	if archived {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO board_settings (project, key, value) VALUES (?, ?, 'true')`, project, settingArchived); err != nil {
+	return s.inTx(ctx, func(tx *sqlx.Tx) error {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM board_settings WHERE project = ? AND key IN (?, ?, ?)`, project, settingArchived, settingArchivedAt, settingArchivedAgents); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO board_settings (project, key, value) VALUES (?, ?, ?)`, project, settingArchivedAt, time.Now().UTC().Format(time.RFC3339)); err != nil {
-			return err
+		if archived {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO board_settings (project, key, value) VALUES (?, ?, 'true')`, project, settingArchived); err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(ctx, `INSERT INTO board_settings (project, key, value) VALUES (?, ?, ?)`, project, settingArchivedAt, time.Now().UTC().Format(time.RFC3339)); err != nil {
+				return err
+			}
 		}
-	}
-	return tx.Commit()
+
+		return nil
+	})
 }
 
 // BoardArchived reports whether a board is archived.
