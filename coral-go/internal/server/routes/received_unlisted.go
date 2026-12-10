@@ -29,8 +29,7 @@ func (h *SessionsHandler) deleteUnlistedReceivedRoute(w http.ResponseWriter, r *
 	var body struct {
 		IDs []string `json:"ids"`
 	}
-	if err := decodeJSONLimit(r, &body, 64*1024); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSONLimit(w, r, &body, 64*1024) {
 		return
 	}
 	if len(body.IDs) == 0 || len(body.IDs) > maxUnlistedDeleteIDs {

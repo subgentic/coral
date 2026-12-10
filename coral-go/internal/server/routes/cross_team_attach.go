@@ -41,7 +41,7 @@ func (e *attachRefusal) write(w http.ResponseWriter) {
 		httputil.WriteActionLimit(w, 0, e.code, e.msg)
 		return
 	}
-	writeJSON(w, e.status, map[string]string{"code": e.code, "error": e.msg})
+	writeErrorWith(w, e.status, e.msg, map[string]any{"code": e.code})
 }
 
 // notYours is the one answer for an id that is not attachable by an agent, whatever the reason (it
