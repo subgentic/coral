@@ -110,8 +110,7 @@ func (h *SessionsHandler) agentUIRequest(w http.ResponseWriter, r *http.Request)
 		RequestID string `json:"request_id"`
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	request := strings.TrimSpace(body.Request)
@@ -147,7 +146,7 @@ func (h *SessionsHandler) agentUIRequest(w http.ResponseWriter, r *http.Request)
 	}
 	sender, canPrompt := h.terminal.(ptymanager.PromptSender)
 	if h.terminal == nil || !canPrompt {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"delivered": false, "error": "the terminal backend cannot deliver multi-line prompts"})
+		writeErrorWith(w, http.StatusServiceUnavailable, "the terminal backend cannot deliver multi-line prompts", map[string]any{"delivered": false})
 		return
 	}
 	// Canonical session name, the same target board nudges use; it resolves in
@@ -169,13 +168,13 @@ func (h *SessionsHandler) agentUIRequest(w http.ResponseWriter, r *http.Request)
 		writeJSON(w, http.StatusOK, ok(true, record.Notification))
 		return
 	case store.UIRequestInProgress:
-		writeJSON(w, http.StatusConflict, map[string]any{"delivered": false, "in_progress": true, "retryable": false, "error": "this request is already being delivered (or Coral stopped before recording the result); it was not resent", "request_id": body.RequestID})
+		writeErrorWith(w, http.StatusConflict, "this request is already being delivered (or Coral stopped before recording the result); it was not resent", map[string]any{"delivered": false, "in_progress": true, "retryable": false, "request_id": body.RequestID})
 		return
 	case store.UIRequestUnknown:
-		writeJSON(w, http.StatusConflict, map[string]any{"delivered": false, "delivery_unknown": true, "retryable": false, "error": "an earlier attempt may have partly reached the agent; it was not resent. Check the agent's input before sending again", "request_id": body.RequestID})
+		writeErrorWith(w, http.StatusConflict, "an earlier attempt may have partly reached the agent; it was not resent. Check the agent's input before sending again", map[string]any{"delivered": false, "delivery_unknown": true, "retryable": false, "request_id": body.RequestID})
 		return
 	case store.UIRequestConflict:
-		writeJSON(w, http.StatusConflict, map[string]any{"delivered": false, "error": "request_id was already used for a different request", "request_id": body.RequestID})
+		writeErrorWith(w, http.StatusConflict, "request_id was already used for a different request", map[string]any{"delivered": false, "request_id": body.RequestID})
 		return
 	}
 
@@ -218,12 +217,12 @@ func (h *SessionsHandler) agentUIRequest(w http.ResponseWriter, r *http.Request)
 		switch {
 		case errors.Is(sendErr, ptymanager.ErrDeliveryUnknown):
 			// Input may already be in the agent's input line: never offer a retry.
-			writeJSON(w, http.StatusBadGateway, map[string]any{"delivered": false, "delivery_unknown": true, "retryable": false, "error": sendErr.Error(), "request_id": body.RequestID})
+			writeErrorWith(w, http.StatusBadGateway, sendErr.Error(), map[string]any{"delivered": false, "delivery_unknown": true, "retryable": false, "request_id": body.RequestID})
 		case errors.Is(sendErr, ptymanager.ErrBracketedPasteUnavailable):
-			writeJSON(w, http.StatusConflict, map[string]any{"delivered": false, "error": sendErr.Error(), "request_id": body.RequestID, "retryable": true})
+			writeErrorWith(w, http.StatusConflict, sendErr.Error(), map[string]any{"delivered": false, "request_id": body.RequestID, "retryable": true})
 		default:
 			// Nothing was sent (checked before any input), so a retry is safe.
-			writeJSON(w, http.StatusBadGateway, map[string]any{"delivered": false, "error": sendErr.Error(), "request_id": body.RequestID, "retryable": true})
+			writeErrorWith(w, http.StatusBadGateway, sendErr.Error(), map[string]any{"delivered": false, "request_id": body.RequestID, "retryable": true})
 		}
 		return
 	}

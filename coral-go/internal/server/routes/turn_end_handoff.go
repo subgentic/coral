@@ -31,8 +31,7 @@ const TurnEndHandoffSetting = "turn_end_handoff"
 func (h *SessionsHandler) TurnEndHandoff(w http.ResponseWriter, r *http.Request) {
 	owner, hasToken := VerifiedSession(r.Context())
 	if !hasToken {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "session_token_required",
-			"message": "The turn-end hand-off is for the agent's own Stop hook, with its session token"})
+		writeErrorWith(w, http.StatusUnauthorized, "session_token_required", map[string]any{"message": "The turn-end hand-off is for the agent's own Stop hook, with its session token"})
 		return
 	}
 	var body struct {

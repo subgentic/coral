@@ -126,7 +126,7 @@ func (h *SessionsHandler) deleteEndedTerminalLogs(w http.ResponseWriter, r *http
 		return
 	}
 	if *body.Count != len(scan.Ended) || *body.Bytes != scan.EndedBytes {
-		writeJSON(w, http.StatusConflict, map[string]any{"error": "the logs of ended agents changed since you looked: look again", "code": "changed", "ended": map[string]any{"count": len(scan.Ended), "bytes": scan.EndedBytes}})
+		writeErrorWith(w, http.StatusConflict, "the logs of ended agents changed since you looked: look again", map[string]any{"code": "changed", "ended": map[string]any{"count": len(scan.Ended), "bytes": scan.EndedBytes}})
 		return
 	}
 	root, err := safefs.OpenRoot(h.cfg.LogDir)

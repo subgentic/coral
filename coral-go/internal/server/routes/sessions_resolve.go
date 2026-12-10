@@ -250,7 +250,7 @@ const terminalGoneMessage = "The agent's terminal is gone"
 // the agent's own terminal no longer exists (nothing was sent anywhere, #3211), else 500.
 func writeTerminalError(w http.ResponseWriter, err error) {
 	if errors.Is(err, ptymanager.ErrTerminalGone) {
-		writeJSON(w, http.StatusConflict, map[string]any{"error": terminalGoneMessage, "code": "terminal_gone", "not_sent": true})
+		writeErrorWith(w, http.StatusConflict, terminalGoneMessage, map[string]any{"code": "terminal_gone", "not_sent": true})
 		return
 	}
 	errInternalServer(w, err.Error())

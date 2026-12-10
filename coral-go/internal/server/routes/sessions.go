@@ -262,8 +262,7 @@ func (h *SessionsHandler) RequestGoal(w http.ResponseWriter, r *http.Request) {
 		AgentType string `json:"agent_type"`
 		SessionID string `json:"session_id"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	if body.SessionID == "" {

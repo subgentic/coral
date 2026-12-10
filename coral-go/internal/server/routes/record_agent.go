@@ -35,7 +35,7 @@ import (
 func (h *SessionsHandler) agentTarget(w http.ResponseWriter, r *http.Request) (*store.LiveSession, string, bool) {
 	ls, err := h.ss.GetLiveSession(r.Context(), chi.URLParam(r, "sessionID"))
 	if err != nil || ls == nil {
-		writeJSON(w, http.StatusNotFound, map[string]any{"ok": false, "code": "not_found", "error": "Session not found"})
+		writeErrorWith(w, http.StatusNotFound, "Session not found", map[string]any{"ok": false, "code": "not_found"})
 		return nil, "", false
 	}
 	return ls, naming.SessionName(ls.AgentType, ls.SessionID), true
@@ -123,7 +123,7 @@ func (h *SessionsHandler) RecordAgent(w http.ResponseWriter, r *http.Request) {
 	}
 	rec, can := h.terminal.(ptymanager.AgentRecorder)
 	if !can || ls.AgentType == at.Terminal {
-		writeJSON(w, http.StatusUnprocessableEntity, map[string]any{"ok": false, "code": "not_supported", "error": "this terminal cannot record an agent"})
+		writeErrorWith(w, http.StatusUnprocessableEntity, "this terminal cannot record an agent", map[string]any{"ok": false, "code": "not_supported"})
 		return
 	}
 	// A program running inside a nested shell is what the notice check exists to stop: it is recorded only on the Operator's explicit acknowledgement. The check is part of the record itself
@@ -144,12 +144,12 @@ func (h *SessionsHandler) RecordAgent(w http.ResponseWriter, r *http.Request) {
 		if under == "" {
 			msg = "this program could not be identified (its image cannot be read): acknowledge it to record it"
 		}
-		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "code": "acknowledge_nested", "under": under, "unidentified": unidentified, "error": msg})
+		writeErrorWith(w, http.StatusBadRequest, msg, map[string]any{"ok": false, "code": "acknowledge_nested", "under": under, "unidentified": unidentified})
 	case errors.Is(err, ptymanager.ErrCandidateChanged), errors.Is(err, ptymanager.ErrNoCandidate):
 		slog.Warn("the Operator's record of an agent's process was refused: the foreground changed", "session", name, "pid", body.PID, "error", err)
-		writeJSON(w, http.StatusConflict, map[string]any{"ok": false, "code": "changed", "error": "the foreground program is no longer that process"})
+		writeErrorWith(w, http.StatusConflict, "the foreground program is no longer that process", map[string]any{"ok": false, "code": "changed"})
 	case errors.Is(err, ptymanager.ErrTerminalGone):
-		writeJSON(w, http.StatusNotFound, map[string]any{"ok": false, "code": "terminal_gone", "error": "this agent's terminal is gone"})
+		writeErrorWith(w, http.StatusNotFound, "this agent's terminal is gone", map[string]any{"ok": false, "code": "terminal_gone"})
 	default:
 		slog.Error("recording an agent's process failed", "session", name, "error", err)
 		errInternalServer(w, "recording the agent's process failed")
@@ -210,7 +210,7 @@ func (h *SessionsHandler) RecordAgents(w http.ResponseWriter, r *http.Request) {
 	// Through a Hub (Coral Hub's tunnel, or the self-hosted Hub's genuine owner stamp) a request is always the pairs the owner was shown: ?all=1, which records every match with no list, is refused here for both ways in,
 	// whatever the Hub's own query table lets through (#13834, Security MUST B). A request with no list answers 400 read_first below, and records nothing.
 	if kind, _ := r.Context().Value(callerKindKey{}).(string); (cloud.Tunneled(r) || kind == callerHubOwner) && r.URL.Query().Get("all") == "1" {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "code": "all_not_from_hub", "error": "through the Hub, record the agents the dry run listed (send them), not every match"})
+		writeErrorWith(w, http.StatusBadRequest, "through the Hub, record the agents the dry run listed (send them), not every match", map[string]any{"ok": false, "code": "all_not_from_hub"})
 		return
 	}
 	// The pairs the Operator was shown (session and pid, from a preview): with them, an agent is recorded only if its current candidate still has exactly that pid, and one not shown is not recorded (#11415, Security). No list: refused unless ?all=1 asks for every match.
@@ -223,11 +223,11 @@ func (h *SessionsHandler) RecordAgents(w http.ResponseWriter, r *http.Request) {
 	var confirmed map[string]int
 	if !dryRun {
 		if err := decodeJSONMax(w, r, &shown, 1<<16); err != nil && !errors.Is(err, io.EOF) {
-			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "the list of agents shown could not be read"})
+			writeErrorWith(w, http.StatusBadRequest, "the list of agents shown could not be read", map[string]any{"ok": false})
 			return
 		}
 		if shown.Agents == nil && r.URL.Query().Get("all") != "1" {
-			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "code": "read_first", "error": "read the dry run first (POST this route with ?dry_run=1), then send the agents it listed; to record every match without a list, send ?all=1"})
+			writeErrorWith(w, http.StatusBadRequest, "read the dry run first (POST this route with ?dry_run=1), then send the agents it listed; to record every match without a list, send ?all=1", map[string]any{"ok": false, "code": "read_first"})
 			return
 		}
 		if shown.Agents != nil {
@@ -239,7 +239,7 @@ func (h *SessionsHandler) RecordAgents(w http.ResponseWriter, r *http.Request) {
 	}
 	rec, can := h.terminal.(ptymanager.AgentRecorder)
 	if !can {
-		writeJSON(w, http.StatusUnprocessableEntity, map[string]any{"ok": false, "code": "not_supported", "error": "this terminal cannot record an agent"})
+		writeErrorWith(w, http.StatusUnprocessableEntity, "this terminal cannot record an agent", map[string]any{"ok": false, "code": "not_supported"})
 		return
 	}
 	settings, serr := h.launchSettings(ctx)
