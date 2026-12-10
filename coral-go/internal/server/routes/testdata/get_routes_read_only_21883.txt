@@ -200,3 +200,9 @@ GET /api/workflows/{workflowID}/runs interact
 GET /api/worktrees launch
 GET /ws/coral view
 GET /ws/terminal/{name} view
+GET /api/merges/queues view
+GET /api/merges/queues/{id} view
+GET /api/queues/templates view
+GET /api/queues/{name} view
+GET /api/spend-queues view
+GET /api/spend-queues/{name} view
