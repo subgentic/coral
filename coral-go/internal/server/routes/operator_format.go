@@ -90,6 +90,6 @@ func refuseOperatorFormat(w http.ResponseWriter, sender, content string, toOpera
 	}
 	msg := "not posted: a message to the Operator is read on a phone, and " + problem + ". Write a one-line summary, then one point or step per line (a line of running text under about " +
 		strconv.Itoa(maxOperatorLine) + " characters, each numbered step on its own line), and put long content in an artifact (coral-agent artifact upload) with its link"
-	writeJSON(w, http.StatusBadRequest, map[string]any{"error": msg, "message": msg, "code": "operator_format", "not_sent": true})
+	writeErrorWith(w, http.StatusBadRequest, msg, map[string]any{"message": msg, "code": "operator_format", "not_sent": true})
 	return true
 }
