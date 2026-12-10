@@ -287,8 +287,7 @@ func (h *SystemHandler) SavedAdd(w http.ResponseWriter, r *http.Request) {
 		Team      string `json:"team"`
 		Author    string `json:"author"`
 	}
-	if err := decodeJSONMax(w, r, &body, 32<<10); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSONMax(w, r, &body, 32<<10) {
 		return
 	}
 	switch body.Kind {

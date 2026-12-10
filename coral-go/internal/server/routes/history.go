@@ -474,8 +474,7 @@ func (h *HistoryHandler) SaveSessionNotes(w http.ResponseWriter, r *http.Request
 	var body struct {
 		NotesMD string `json:"notes_md"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	if err := h.ss.SaveSessionNotes(r.Context(), sid, body.NotesMD); err != nil {
