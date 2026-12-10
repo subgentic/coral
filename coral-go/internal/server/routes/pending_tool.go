@@ -297,8 +297,7 @@ func (h *SessionsHandler) SetPendingTool(w http.ResponseWriter, r *http.Request)
 		// GateOnly asks only whether the resource queue holds this call (Pi's extension, #13647): the answer is {"ok":true} or the refusal, and nothing about the call is recorded.
 		GateOnly bool `json:"gate_only"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	// Only the agent's own hook may say which tool it is about to run (#3481, Backend's
@@ -307,13 +306,11 @@ func (h *SessionsHandler) SetPendingTool(w http.ResponseWriter, r *http.Request)
 	// decides the session, in every mode.
 	owner, hasToken := VerifiedSession(r.Context())
 	if !hasToken {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "session_token_required",
-			"message": "The pending tool comes from the agent's own hooks, with its session token"})
+		writeErrorWith(w, http.StatusUnauthorized, "session_token_required", map[string]any{"message": "The pending tool comes from the agent's own hooks, with its session token"})
 		return
 	}
 	if body.SessionID != "" && body.SessionID != owner.SessionID {
-		writeJSON(w, http.StatusForbidden, map[string]string{"error": "identity_mismatch",
-			"message": "An agent can set the pending tool only for its own session"})
+		writeErrorWith(w, http.StatusForbidden, "identity_mismatch", map[string]any{"message": "An agent can set the pending tool only for its own session"})
 		return
 	}
 	body.SessionID = owner.SessionID

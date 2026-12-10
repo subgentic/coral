@@ -708,7 +708,7 @@ func dashboardBrowser(r *http.Request) bool {
 var agentIdentityHeaders = []string{"X-Coral-Agent", "X-Coral-Subscriber-ID", "X-Coral-Session", "X-Coral-Session-ID"}
 
 func refuseAutoAccept(w http.ResponseWriter, status int, code, msg string) {
-	writeJSON(w, status, map[string]string{"error": msg, "code": code})
+	writeErrorWith(w, status, msg, map[string]any{"code": code})
 }
 
 // autoAcceptTarget finds the session a request names: session_id in the body,
@@ -752,8 +752,7 @@ func (h *SessionsHandler) EnableAutoAccept(w http.ResponseWriter, r *http.Reques
 		Acknowledged bool   `json:"acknowledged"`
 		DurationS    *int64 `json:"duration_s"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	if !body.Acknowledged {
@@ -865,8 +864,7 @@ func (h *SessionsHandler) DisableAutoAccept(w http.ResponseWriter, r *http.Reque
 	var body struct {
 		SessionID string `json:"session_id"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	ls := h.autoAcceptTarget(w, r, body.SessionID)
