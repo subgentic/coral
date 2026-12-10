@@ -136,7 +136,7 @@ The Hub starts the script with these settings:
 | `CORAL_LINK_TOKEN` | The token (`chb_…`), as a Heaven boot variable. Single use and short-lived; the Hub makes one per Computer. |
 | `CORAL_VERSION` | A pinned release, such as `2.1.36`. `latest` is refused. |
 | `CORAL_SHA256_AMD64`, `CORAL_SHA256_ARM64` | The SHA-256 of that release's Linux files. The one for the Computer's processor is required. |
-| `HUB_URL` | Your Hub's address, when it is not `app.coralhub.dev`. |
+| `HUB_URL` | Your Hub's address, when it is not `app.coralhub.dev`. A plain `https://` address: letters, digits and `. - _ ~ : /` only. Anything else stops the setup before it installs. |
 | `HEAVEN_COMPUTER_ID` | Optional: the Computer's id at Heaven. Coral sends it with the token, beside the Computer's name, so the Hub can compare both with the Computer it created. |
 
 What the script does differently in this mode:
