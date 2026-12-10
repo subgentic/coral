@@ -37,8 +37,8 @@
     font-size: var(--fs-copy); color: var(--text-primary);
 }
 @media (min-width: 761px) {
-    :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-kind-row.inbox-message-row:has(.inbox-bookmark) > .inbox-v4-footer[data-key="review"] { grid-row: 5; }
-    :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-message-row.inbox-card-tr:not(:has(.inbox-sent-back)) .inbox-meta { grid-column: 3 / -1; grid-row: 2; order: 5; margin-top: 0; }
+    :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-kind-row.inbox-message-row[data-deep~="d-inbox-bookmark"] > .inbox-v4-footer[data-key="review"] { grid-row: 5; }
+    :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-message-row.inbox-card-tr:not([data-deep~="d-inbox-sent-back"]) .inbox-meta { grid-column: 3 / -1; grid-row: 2; order: 5; margin-top: 0; }
     :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-message-row.inbox-card-tr .inbox-message { grid-column: 3 / -1; grid-row: 3; order: 7; }
     :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-message-row.inbox-card-tr.inbox-ask-row .inbox-ask-name { grid-column: 3 / -1; grid-row: 3; }
 }
@@ -51,36 +51,36 @@
 
 /* Override the old per-kind side-action grids: metadata and message are separate tracks. */
 @media (min-width: 761px) {
-    :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-message-row.inbox-card-tr:not(:has(.inbox-sent-back)) > [data-key="agent"] .inbox-meta { grid-column: 3 / -1; grid-row: 2; order: 5; }
+    :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-message-row.inbox-card-tr:not([data-deep~="d-inbox-sent-back"]) > [data-key="agent"] .inbox-meta { grid-column: 3 / -1; grid-row: 2; order: 5; }
     :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-message-row.inbox-card-tr > [data-key="agent"] .inbox-message { grid-column: 3 / -1; grid-row: 3; order: 7; max-width: 100%; }
     :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-message-row { position: relative; }
 }
-:root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-message-row:has(.inbox-goaldone-actions) .inbox-message::after { content: none; }
+:root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-message-row[data-deep~="d-inbox-goaldone-actions"] .inbox-message::after { content: none; }
 
 /* Keep commands above the action line, including asynchronous prompt redraws. */
-:root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-message-row:has(.inbox-v4-footer) > .inbox-v4-footer[data-key="review"] .inbox-answers-with-more {
+:root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-message-row[data-deep~="d-inbox-v4-footer"] > .inbox-v4-footer[data-key="review"] .inbox-answers-with-more {
     display: flex; flex-wrap: wrap; align-items: center; gap: 7px; width: 100%;
 }
-:root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-message-row:has(.inbox-v4-footer) .inbox-v4-footer .inbox-answers { display: contents; }
-:root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-message-row:has(.inbox-v4-footer) .inbox-v4-footer .inbox-answers > .inbox-answer { margin-inline-start: 0; flex: 0 1 auto; width: auto; min-width: 0; max-width: 100%; order: 2; }
-:root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-message-row:has(.inbox-v4-footer) .inbox-v4-footer .inbox-answers-with-more > .inbox-row-more { margin-inline-start: auto; order: 2; align-self: flex-end; }
+:root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-message-row[data-deep~="d-inbox-v4-footer"] .inbox-v4-footer .inbox-answers { display: contents; }
+:root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-message-row[data-deep~="d-inbox-v4-footer"] .inbox-v4-footer .inbox-answers > .inbox-answer { margin-inline-start: 0; flex: 0 1 auto; width: auto; min-width: 0; max-width: 100%; order: 2; }
+:root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-message-row[data-deep~="d-inbox-v4-footer"] .inbox-v4-footer .inbox-answers-with-more > .inbox-row-more { margin-inline-start: auto; order: 2; align-self: flex-end; }
 :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-message-row .inbox-v4-footer .inbox-answers > .inbox-cmd-block { width: 100%; max-width: 100%; flex-basis: 100%; box-sizing: border-box; border-radius: 0 0 var(--radius-lg) var(--radius-lg); border-top: 0; margin: -7px 0 0; background: var(--field-fill); }
 :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-kind-row.inbox-message-row > .inbox-v4-footer[data-key="review"]:has(.inbox-cmd-block) { border-top: 0; padding-top: 0; margin-top: 6px; }
-:root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-footer .inbox-answers-with-more:has(.inbox-cmd-block)::after { content: ''; order: 1; flex-basis: 100%; border-top: 1px solid var(--border-subtle); margin-top: 3px; }
+:root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-footer .inbox-answers-with-more[data-deep~="d-inbox-cmd-block"]::after { content: ''; order: 1; flex-basis: 100%; border-top: 1px solid var(--border-subtle); margin-top: 3px; }
 .inbox-command-meta { box-sizing: border-box; flex: 1 1 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; border: 1px solid var(--border); border-bottom-color: var(--border-subtle); border-radius: var(--radius-lg) var(--radius-lg) 0 0; background: var(--field-fill); color: var(--text-muted); font-size: var(--fs-sm); }
 .inbox-command-context { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
 .inbox-command-context::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--success); }
 .inbox-command-runtime { min-width: 0; overflow-wrap: anywhere; }
 
 /* The final 390 mock gives the message and Dismiss the full card width. */
-:root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-message-row:has(.inbox-message) .inbox-meta { font-size: var(--fs-base); font-weight: var(--fw-regular); color: var(--text-secondary); line-height: var(--lh-body); }
+:root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-message-row[data-deep~="d-inbox-message"] .inbox-meta { font-size: var(--fs-base); font-weight: var(--fw-regular); color: var(--text-secondary); line-height: var(--lh-body); }
 :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-message-row .inbox-v4-footer .inbox-bookmark::after { content: none; }
 :is(.inbox-command-runtime, .inbox-question-runtime) .chip { padding: 0; border: 0; background: none; color: inherit; font: inherit; }
 @media (max-width: 760px) {
     :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-message-row :is(.inbox-review-item > .inbox-ask-name.inbox-message, .inbox-review-item > .inbox-whole-name.inbox-message, .inbox-row-words.inbox-message) { width: calc(100% + 44px); max-width: calc(100% + 44px); margin-inline-start: -44px; }
-    :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-message-row .inbox-v4-footer .inbox-review-actions:has(.inbox-custom-answer) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.8fr); gap: 7px; }
-    :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-message-row .inbox-v4-footer .inbox-review-actions:has(.inbox-custom-answer) > [data-slot="ignore"] { grid-column: 1 / -1; width: 100%; }
-    :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-message-row .inbox-v4-footer .inbox-review-actions:has(.inbox-custom-answer) > .inbox-row-more { grid-column: 4; grid-row: 1; }
+    :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-message-row .inbox-v4-footer .inbox-review-actions[data-deep~="d-inbox-custom-answer"] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.8fr); gap: 7px; }
+    :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-message-row .inbox-v4-footer .inbox-review-actions[data-deep~="d-inbox-custom-answer"] > [data-slot="ignore"] { grid-column: 1 / -1; width: 100%; }
+    :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-message-row .inbox-v4-footer .inbox-review-actions[data-deep~="d-inbox-custom-answer"] > .inbox-row-more { grid-column: 4; grid-row: 1; }
 }
 
 @media (max-width: 760px) {
@@ -96,12 +96,12 @@
 
 /* Operator's full-width correction: sent-back content never shares a narrow column with actions. */
 @media (min-width: 761px) {
-    :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-kind-row.inbox-message-row:has(.inbox-sent-back) > [data-key="agent"] > .inbox-review-item { display: contents; }
-    :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-kind-row.inbox-message-row:has(.inbox-sent-back) .inbox-review-item > .inbox-review-name { grid-column: 3 / 4; grid-row: 1; }
-    :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-kind-row.inbox-message-row:has(.inbox-sent-back) .inbox-review-item > .inbox-sent-back-ask { grid-column: 3 / -1; grid-row: 2; order: 6; }
-    :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-kind-row.inbox-message-row:has(.inbox-sent-back) .inbox-review-item > .inbox-meta { grid-column: 3 / -1; grid-row: 3; order: 7; }
-    :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-kind-row.inbox-message-row:has(.inbox-sent-back) .inbox-review-item > .inbox-wait-line { grid-column: 3 / -1; grid-row: 4; order: 8; }
-    :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-kind-row.inbox-message-row:has(.inbox-sent-back) .inbox-review-item > .inbox-closes-goal { grid-column: 3 / -1; grid-row: 5; order: 9; }
+    :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-kind-row.inbox-message-row[data-deep~="d-inbox-sent-back"] > [data-key="agent"] > .inbox-review-item { display: contents; }
+    :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-kind-row.inbox-message-row[data-deep~="d-inbox-sent-back"] .inbox-review-item > .inbox-review-name { grid-column: 3 / 4; grid-row: 1; }
+    :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-kind-row.inbox-message-row[data-deep~="d-inbox-sent-back"] .inbox-review-item > .inbox-sent-back-ask { grid-column: 3 / -1; grid-row: 2; order: 6; }
+    :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-kind-row.inbox-message-row[data-deep~="d-inbox-sent-back"] .inbox-review-item > .inbox-meta { grid-column: 3 / -1; grid-row: 3; order: 7; }
+    :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-kind-row.inbox-message-row[data-deep~="d-inbox-sent-back"] .inbox-review-item > .inbox-wait-line { grid-column: 3 / -1; grid-row: 4; order: 8; }
+    :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-kind-row.inbox-message-row[data-deep~="d-inbox-sent-back"] .inbox-review-item > .inbox-closes-goal { grid-column: 3 / -1; grid-row: 5; order: 9; }
 }
 :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-kind-row.inbox-message-row :is(.inbox-sent-back-ask, .inbox-wait-line, .inbox-closes-goal) { box-sizing: border-box; width: 100%; max-width: none; min-width: 0; white-space: normal; }
 :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-kind-row.inbox-message-row .inbox-v4-footer.inbox-agent-footer .inbox-review-actions { justify-content: flex-end; }
@@ -110,8 +110,8 @@
 @media (max-width: 760px) {
     /* More and Star moved out of the header: give their reserved width back to name/time/version. */
     :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row .inbox-review-item.inbox-agent-first { grid-template-columns: minmax(96px, 1.6fr) minmax(0, .9fr) minmax(4ch, .8fr); align-items: start; grid-template-areas: "from chip wait" "name name name" "meta meta meta" "pills pills pills" "more more more"; }
-    :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row .inbox-review-item.inbox-agent-first:not(:has(.inbox-computer-chip)) { grid-template-columns: minmax(96px, 1fr) 0 minmax(4ch, min(120px, 40%)); }
-    :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row .inbox-review-item.inbox-agent-first:has(> .inbox-review-tags .inbox-review-version:not([hidden])) { grid-template-areas: "from chip wait" "name name pill" "meta meta meta" "pills pills pills" "more more more"; }
+    :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row .inbox-review-item.inbox-agent-first:not([data-deep~="d-inbox-computer-chip"]) { grid-template-columns: minmax(96px, 1fr) 0 minmax(4ch, min(120px, 40%)); }
+    :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row .inbox-review-item.inbox-agent-first[data-kids~="k-inbox-review-tags-inbox-review-version-not-hidden"][data-kids~="k-inbox-review-tags-inbox-review-version-not-hidden"][data-kids~="k-inbox-review-tags-inbox-review-version-not-hidden"] { grid-template-areas: "from chip wait" "name name pill" "meta meta meta" "pills pills pills" "more more more"; }
     :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row .inbox-review-item.inbox-agent-first .inbox-computer-chip { grid-area: chip; max-width: 100%; }
     :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row .inbox-review-item.inbox-agent-first :is(.inbox-review-wait, .inbox-review-version) { margin-inline-end: 0; }
     :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row .inbox-review-item.inbox-agent-first > .inbox-review-name:not(.inbox-ask-name):not(.inbox-whole-name) { margin-inline-end: 0; width: auto; max-width: 100%; }
@@ -122,11 +122,11 @@
 
 @media (max-width: 760px) {
     :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row .inbox-v4-footer .inbox-answers > .inbox-dismiss { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
-    :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row .inbox-review-item.inbox-agent-first:has(.inbox-sent-back) { grid-template-areas: "from chip wait" "name name pill" "quote quote quote" "meta meta meta" "notice notice notice" "pills pills pills" "more more more"; }
+    :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row .inbox-review-item.inbox-agent-first[data-deep~="d-inbox-sent-back"] { grid-template-areas: "from chip wait" "name name pill" "quote quote quote" "meta meta meta" "notice notice notice" "pills pills pills" "more more more"; }
     /* A versioned sent-back card retains its quote row; the earlier link has its own line. */
-    :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-kind-row.inbox-message-row .inbox-review-item.inbox-agent-first:has(.inbox-sent-back):has(.inbox-review-earlier) { grid-template-areas: "from chip wait" "name name pill" "versions versions versions" "quote quote quote" "meta meta meta" "notice notice notice" "pills pills pills" "more more more"; }
-    :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row .inbox-review-item:has(.inbox-sent-back) > .inbox-review-tags > .inbox-review-earlier { grid-area: versions; justify-self: start; max-width: 100%; }
-    .inbox-v4-row .inbox-review-item:has(.inbox-sent-back) > .inbox-review-tags > .inbox-review-earlier::before { content: none; }
+    :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-kind-row.inbox-message-row .inbox-review-item.inbox-agent-first[data-deep~="d-inbox-sent-back"][data-deep~="d-inbox-review-earlier"] { grid-template-areas: "from chip wait" "name name pill" "versions versions versions" "quote quote quote" "meta meta meta" "notice notice notice" "pills pills pills" "more more more"; }
+    :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row .inbox-review-item[data-deep~="d-inbox-sent-back"] > .inbox-review-tags > .inbox-review-earlier { grid-area: versions; justify-self: start; max-width: 100%; }
+    .inbox-v4-row .inbox-review-item[data-deep~="d-inbox-sent-back"] > .inbox-review-tags > .inbox-review-earlier::before { content: none; }
     :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row .inbox-review-item > .inbox-sent-back-ask { grid-area: quote; }
     :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row .inbox-review-item > .inbox-wait-line { grid-area: notice; }
     :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row .inbox-sent-back-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -147,8 +147,8 @@
     :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row.inbox-kind-row .inbox-mail-footer .inbox-row-more-toggle { min-height: 44px; min-width: 44px; height: auto; align-self: center; }
 }
 @media (max-width: 389px) {
-    :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row .inbox-v4-footer .inbox-review-actions:has(> .inbox-bookmark)::after { content: ''; flex-basis: 100%; order: 1; }
-    :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row .inbox-v4-footer .inbox-review-actions:has(> .inbox-bookmark) > :is(.inbox-bookmark, .inbox-row-more, .inbox-review-star) { order: 2; }
+    :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row .inbox-v4-footer .inbox-review-actions[data-kids~="k-inbox-bookmark"]::after { content: ''; flex-basis: 100%; order: 1; }
+    :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-v4-row .inbox-v4-footer .inbox-review-actions[data-kids~="k-inbox-bookmark"] > :is(.inbox-bookmark, .inbox-row-more, .inbox-review-star) { order: 2; }
 }
 
 @media (max-width: 760px) {
@@ -188,7 +188,7 @@
 @media (max-width: 760px) {
     .inbox-v4-row .inbox-phone-meta { white-space: normal; overflow-wrap: anywhere; }
     .inbox-v4-row .inbox-phone-meta .inbox-review-earlier::before { content: none; }
-    .inbox-v4-row .inbox-review-name:has(.inbox-pinned-filename) .inbox-pinned-inline-context { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .inbox-v4-row .inbox-review-name[data-deep~="d-inbox-pinned-filename"] .inbox-pinned-inline-context { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .inbox-v4-row .inbox-pinned-filename { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 }
 
