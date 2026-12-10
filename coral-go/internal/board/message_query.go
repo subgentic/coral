@@ -132,7 +132,7 @@ func messageTime(name string, vals []string) (string, error) {
 	if perr != nil {
 		return "", messageQueryErr("%s must be an RFC 3339 time, for example 2026-10-18T00:00:00Z", name)
 	}
-	return t.UTC().Format(timefmt.Layout), nil
+	return timefmt.Bound(t), nil // no suffix: the stored shapes are mixed, and a prefix sorts before every one of them at that instant
 }
 
 // ParseMessageQuery validates the raw parameters; the error names what was wrong.

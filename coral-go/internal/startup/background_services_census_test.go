@@ -19,7 +19,7 @@ import (
 var startedServices = []string{
 	"cloud_key_links", "cloud_connector", "remote_agents", "comment_reply_nudges", "merge_batches", "intake_closeout", "comment_holds", "auto_sleep", "git_poller", "session_indexer", "job_scheduler", "board_notifier", "board_health_monitor", "health_nudges", "limit_resume", "limit_counter", "context_compact",
 	"task_reminders", "custom_checks", "remote_board_poller", "batch_summarizer", "goal_generator", "session_reconciler", "token_poller",
-	"call_metrics_retention", "token_usage_retention", "token_usage_hour_agg", "db_optimize", "db_integrity", "startup/auto_wake",
+	"call_metrics_retention", "token_usage_retention", "token_usage_hour_agg", "time_rewrite", "db_optimize", "db_integrity", "startup/auto_wake",
 	"uploads_retention", "artifact_retention", "dialog_watch", "thinking_tracker",
 }
 

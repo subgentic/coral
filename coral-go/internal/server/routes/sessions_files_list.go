@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/subgentic/coral/internal/logsafe"
+	"github.com/subgentic/coral/internal/timefmt"
 	"net/http"
 	"os/exec"
 	"path/filepath"
@@ -54,7 +55,7 @@ func filesCacheFresh(files []store.ChangedFile, maxAge time.Duration, now time.T
 	if len(files) == 0 {
 		return false
 	}
-	recorded, err := time.Parse(store.ISOFormat, files[0].RecordedAt)
+	recorded, err := timefmt.ParseErr(files[0].RecordedAt)
 	if err != nil {
 		return false
 	}

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/subgentic/coral/internal/timefmt"
 	"regexp"
 	"strings"
 	"time"
@@ -113,7 +114,7 @@ func eventTime(name string, vals []string) (string, error) {
 	if perr != nil {
 		return "", eventQueryErr("%s must be an RFC 3339 time, for example 2026-10-18T00:00:00Z", name)
 	}
-	return t.UTC().Format(ISOFormat), nil // the layout the events are stored in, so the text compares as a time
+	return timefmt.Bound(t), nil // no suffix: old rows end "+00:00", new ones "Z"; a prefix sorts before both at that instant
 }
 
 // QueriesEvents reports whether any parameter makes the events list a query (the plain list is unchanged without them).

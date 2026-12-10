@@ -27,6 +27,15 @@ var layouts = []string{
 	"2006-01-02T15:04",                    // minutes only
 }
 
+// BoundLayout is Layout without its "Z": the form for a query bound against a column that holds more than one shape (the old
+// rows' "...:00Z", "...:00.5Z" or "...:00.000000+00:00", and the new "...:00.000000Z"). A shorter text sorts before a longer one
+// it is a prefix of, so for the same instant "since >= bound" keeps every row at that instant and "created_at < until" drops
+// every row at it, whichever shape the row has.
+const BoundLayout = "2006-01-02T15:04:05.000000"
+
+// Bound is t, in UTC, in BoundLayout.
+func Bound(t time.Time) string { return t.UTC().Format(BoundLayout) }
+
 // Now is the current time in the stored shape.
 func Now() string { return Format(time.Now()) }
 
@@ -72,3 +81,15 @@ func IsStored(s string) bool {
 	_, err := time.Parse(Layout, s)
 	return err == nil
 }
+
+// ParseErr is Parse for a caller that wants an error, as time.Parse gives one.
+func ParseErr(s string) (time.Time, error) {
+	if t, ok := Parse(s); ok {
+		return t, nil
+	}
+	return time.Time{}, &time.ParseError{Layout: Layout, Value: s, Message: ": not a stored time in any shape Coral has written"}
+}
+
+// SQLNow is the current time, in the stored shape, as a SQL expression: for a comparison such as "parked_until > now" the
+// two sides then have the same width. (strftime's %f is seconds with three decimals; the last three digits are zeros.)
+const SQLNow = `(strftime('%Y-%m-%dT%H:%M:%f', 'now') || '000Z')`

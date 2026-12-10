@@ -18,11 +18,11 @@ import (
 // rule 19); the reason is stored cleaned by the caller (rule 2).
 
 // parkedSQL is true for a parked task: a reason, and no end or an end still to come.
-const parkedSQL = `(parked_reason IS NOT NULL AND (parked_until IS NULL OR parked_until > strftime('%Y-%m-%dT%H:%M:%SZ', 'now')))`
+const parkedSQL = `(parked_reason IS NOT NULL AND (parked_until IS NULL OR parked_until > ` + timefmt.SQLNow + `))`
 
 // parkedSQLOf is parkedSQL for a query that aliases board_tasks (alias "t" gives t.parked_reason): the same test, its columns qualified.
 func parkedSQLOf(alias string) string {
-	return "(" + alias + ".parked_reason IS NOT NULL AND (" + alias + ".parked_until IS NULL OR " + alias + ".parked_until > strftime('%Y-%m-%dT%H:%M:%SZ', 'now')))"
+	return "(" + alias + ".parked_reason IS NOT NULL AND (" + alias + ".parked_until IS NULL OR " + alias + ".parked_until > " + timefmt.SQLNow + "))"
 }
 
 // The most parked tasks one agent may hold is the team's park_limit setting (DefaultParkLimit, #15362; first a fixed 2, #11660 the Operator's rule): parking is for work that waits on something outside the agent's hands, not a place to put work it will not do now
@@ -183,7 +183,7 @@ func (s *Store) UnparkTask(ctx context.Context, project string, id int64) (*Task
 }
 
 // lapsedParkSQL is true for a task whose parking has an end that has passed: it is parked no more (parkedSQL), so it holds its owner's slot again without anything having run.
-const lapsedParkSQL = `(parked_reason IS NOT NULL AND parked_until IS NOT NULL AND parked_until <= strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))`
+const lapsedParkSQL = `(parked_reason IS NOT NULL AND parked_until IS NOT NULL AND parked_until <= ` + timefmt.SQLNow + `)`
 
 // ReleaseLapsedParks gives a task in progress whose timed park has ended its owner's slot back, as UnparkTask does for a park lifted by hand (#11659): the parking is cleared, and when the owner holds
 // another task meanwhile the task goes back to pending (the owner is kept) instead, so a member never has two tasks in progress. Several lapsed parks of one owner keep the oldest claim and requeue

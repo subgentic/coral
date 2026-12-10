@@ -7,6 +7,7 @@ package routes
 import (
 	"context"
 	"fmt"
+	"github.com/subgentic/coral/internal/timefmt"
 	"log/slog"
 	"strings"
 	"time"
@@ -50,7 +51,7 @@ func (h *SessionsHandler) nudgeUnansweredComments(ctx context.Context, now time.
 		return
 	}
 	for _, a := range asks {
-		created, perr := time.Parse(store.ISOFormat, a.CreatedAt)
+		created, perr := timefmt.ParseErr(a.CreatedAt)
 		if perr != nil {
 			continue
 		}

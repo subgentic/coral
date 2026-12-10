@@ -151,9 +151,9 @@ func (s *Store) ensureGoalRequestsSchema(ctx context.Context) error {
 		`CREATE INDEX IF NOT EXISTS idx_goal_requests_in_lookup ON board_goal_requests_in(from_server, from_board, request_id)`,
 		`CREATE INDEX IF NOT EXISTS idx_goal_requests_in_board ON board_goal_requests_in(board_id, status, id)`,
 		// A goal's request rows move the board's goal counter (the Goals view refreshes on it): the asker's own, when one is made or answered.
-		`CREATE TRIGGER IF NOT EXISTS board_goal_requests_out_seq_insert AFTER INSERT ON board_goal_requests_out BEGIN ` + fmt.Sprintf(goalSeqBump, "NEW.board_id") + ` END`,
+		`CREATE TRIGGER IF NOT EXISTS board_goal_requests_out_seq_insert AFTER INSERT ON board_goal_requests_out BEGIN ` + goalStamp(fmt.Sprintf(goalSeqBump, "NEW.board_id")) + ` END`,
 		`DROP TRIGGER IF EXISTS board_goal_requests_out_seq_update`,
-		`CREATE TRIGGER board_goal_requests_out_seq_update AFTER UPDATE OF status ON board_goal_requests_out WHEN OLD.status IS NOT NEW.status BEGIN ` + fmt.Sprintf(goalSeqBump, "NEW.board_id") + ` END`,
+		`CREATE TRIGGER board_goal_requests_out_seq_update AFTER UPDATE OF status ON board_goal_requests_out WHEN OLD.status IS NOT NEW.status BEGIN ` + goalStamp(fmt.Sprintf(goalSeqBump, "NEW.board_id")) + ` END`,
 	} {
 		if _, err := s.db.ExecContext(ctx, stmt); err != nil {
 			return err

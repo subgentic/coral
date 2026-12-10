@@ -3,6 +3,7 @@ package background
 import (
 	"context"
 	"fmt"
+	"github.com/subgentic/coral/internal/timefmt"
 	"github.com/subgentic/coral/pkg/resourcequeue"
 	"log/slog"
 	"sort"
@@ -344,7 +345,7 @@ func (m *BoardHealthMonitor) escalationItems(ctx context.Context, project string
 		if parked[e.Subject] {
 			continue
 		}
-		at, _ := time.Parse("2006-01-02T15:04:05.000Z", e.At)
+		at, _ := timefmt.ParseErr(e.At)
 		ago := teamhealth.Age(now.Sub(at))
 		key := "escalation|" + e.Rule + "|" + e.Target + "|" + e.Subject
 		switch e.Rule {

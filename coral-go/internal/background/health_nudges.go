@@ -3,6 +3,7 @@ package background
 import (
 	"context"
 	"fmt"
+	"github.com/subgentic/coral/internal/timefmt"
 	"log/slog"
 	"sort"
 	"strings"
@@ -320,7 +321,7 @@ func (r *healthRun) statusNudges(ctx context.Context, sub board.Subscriber, a Ag
 			continue
 		}
 		if c.Count > 0 || c.Escalated {
-			if at, perr := time.Parse("2006-01-02T15:04:05.000Z", c.LastAt); perr == nil && last.After(at) {
+			if at, perr := timefmt.ParseErr(c.LastAt); perr == nil && last.After(at) {
 				h.store.ResetHealthCounter(ctx, project, ruleStatusNudge, sub.SubscriberID, subject) // active again
 			} else if !c.Escalated && perr == nil && r.now.Sub(at) >= silentAfter {
 				if h.store.MarkHealthEscalated(ctx, project, ruleStatusNudge, sub.SubscriberID, subject, r.now) == nil {
