@@ -330,3 +330,56 @@ func TestBaseRefsStayFewAndNoCIScan(t *testing.T) {
 		t.Fatalf("baseRefs must stay a few fixed branches, got %q", baseRefs)
 	}
 }
+
+func TestSubmitRunsTheTestGuardsOnAChangedGoTest(t *testing.T) {
+	dir := t.TempDir()
+	gitRule(t, dir, "init", "-q", "-b", "main")
+	os.MkdirAll(filepath.Join(dir, "coral-go/internal/testguard"), 0o755)
+	os.MkdirAll(filepath.Join(dir, "coral-go/cmd/x"), 0o755)
+	os.WriteFile(filepath.Join(dir, "coral-go/internal/testguard/g.go"), []byte("package testguard\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "coral-go/cmd/x/a.go"), []byte("package x\n"), 0o644)
+	gitRule(t, dir, "add", "-A")
+	gitRule(t, dir, "commit", "-qm", "base")
+	gitRule(t, dir, "checkout", "-qb", "work")
+	old := runTestguard
+	defer func() { runTestguard = old }()
+	var ran int
+	var verdict = true
+	runTestguard = func(top string) (string, bool) {
+		ran++
+		if verdict {
+			return "", true
+		}
+		return "FAIL TestNoNewSleepElapsedAssertOrRetryLoopInGoTests: a.go:3 time.Sleep", false
+	}
+	none := func() string { return "" }
+
+	// a non-test Go change: the guards are not run
+	os.WriteFile(filepath.Join(dir, "coral-go/cmd/x/a.go"), []byte("package x\n// c\n"), 0o644)
+	gitRule(t, dir, "commit", "-qam", "code")
+	if p := submitTestProblems(dir, gitRule(t, dir, "rev-parse", "HEAD"), "", "ok", none, nil); len(p) != 0 || ran != 0 {
+		t.Fatalf("a change with no Go test must not run the guards: %v, ran %d", p, ran)
+	}
+	// a clean test change passes
+	os.WriteFile(filepath.Join(dir, "coral-go/cmd/x/a_test.go"), []byte("package x\n"), 0o644)
+	gitRule(t, dir, "add", "-A")
+	gitRule(t, dir, "commit", "-qm", "clean test")
+	head := gitRule(t, dir, "rev-parse", "HEAD")
+	if p := submitTestProblems(dir, head, "", "ok", none, nil); len(p) != 0 || ran != 1 {
+		t.Fatalf("a clean Go test change: problems %v, guard runs %d (want none and 1)", p, ran)
+	}
+	// a test that fails the guards is refused with the guard's message
+	verdict = false
+	os.WriteFile(filepath.Join(dir, "coral-go/cmd/x/a_test.go"), []byte("package x\n// poll\n"), 0o644)
+	gitRule(t, dir, "commit", "-qam", "sleep poll")
+	head = gitRule(t, dir, "rev-parse", "HEAD")
+	p := submitTestProblems(dir, head, "", "ok", none, nil)
+	if len(p) != 1 || !strings.Contains(p[0], "internal/testguard refuses") || !strings.Contains(p[0], "time.Sleep") {
+		t.Fatalf("a test the guards refuse: %v", p)
+	}
+	// the files on disk are not the submitted commit: nothing is judged
+	ran = 0
+	if p := submitTestProblems(dir, gitRule(t, dir, "rev-parse", "HEAD~1"), "", "ok", none, nil); ran != 0 {
+		t.Fatalf("the guards must not judge files that are not the submitted commit: %v ran %d", p, ran)
+	}
+}
