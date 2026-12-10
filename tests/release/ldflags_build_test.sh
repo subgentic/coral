@@ -37,7 +37,7 @@ flags_of() {
   echo "$out"
 }
 
-# initialised "go tool nm" type of <package>.<var> (config.Version, server/routes.DropboxDefaultAppKey) in a binary built without -s: D when a flag set it, B when none did
+# initialised "go tool nm" type of <package>.<var> (config.Version, config.DropboxDefaultAppKey) in a binary built without -s: D when a flag set it, B when none did
 nm_type() { go tool nm "$1" | awk -v v="/internal/$2" 'index($3, v) && substr($3, length($3) - length(v) + 1) == v {print $2}'; }
 
 check() {
@@ -61,7 +61,7 @@ check() {
 # actual release silently drops its version or telemetry stamp.
 check .github/workflows/release.yml key
 # the Dropbox app key (#15065) must be stamped on every release build: Linux, Windows, macOS arm64 and macOS amd64
-[ "$(grep -c 'routes.DropboxDefaultAppKey' "$root/.github/workflows/release.yml")" = 4 ] && echo "ok: release.yml stamps DropboxDefaultAppKey at its 4 build sites" || { echo "FAIL: release.yml does not stamp DropboxDefaultAppKey at exactly 4 build sites"; fail=1; }
+[ "$(grep -c 'config.DropboxDefaultAppKey' "$root/.github/workflows/release.yml")" = 4 ] && echo "ok: release.yml stamps DropboxDefaultAppKey at its 4 build sites" || { echo "FAIL: release.yml does not stamp DropboxDefaultAppKey at exactly 4 build sites"; fail=1; }
 check .github/workflows/linux-runner-dryrun.yml nokey
 check installers/build-macos.sh key
 check installers/build-linux.sh nokey

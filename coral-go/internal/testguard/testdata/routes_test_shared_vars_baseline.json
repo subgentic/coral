@@ -1,5 +1,4 @@
 [
-  "DropboxDefaultAppKey",
   "afterBoardRename",
   "afterRemoveCheckHook",
   "afterResurrectWorktreeHook",
@@ -35,6 +34,7 @@
   "codexFirstStarts",
   "commentImageLimit",
   "commentImageLimitPerMinute",
+  "config.DropboxDefaultAppKey",
   "config.PostHogKey",
   "config.TierChecksForUpdates",
   "config.Version",

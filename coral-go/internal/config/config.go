@@ -20,6 +20,12 @@ var PostHogKey string
 // Version is set at build time via ldflags.
 var Version string
 
+// DropboxDefaultAppKey is Coral's own Dropbox app key, so a person can connect with no setup (#24003, the Operator, 2026-12-03; it undoes #15641's "no built-in key"
+// and keeps #15638's own key in Settings as the fallback). The release workflow sets it by -ldflags -X from the DROPBOX_APP_KEY repo secret; the source carries none.
+// Empty in a build without it (a fork, a pull request, a local or dev build): such a build needs the person's own key (the "no key" states in routes/dropbox.go).
+// Moved here from internal/server/routes (#25456) so a later split of routes cannot leave the release workflow stamping a variable that no longer exists. The key is a public client id (PKCE), not a secret, but it is never logged. The order in use: CORAL_DROPBOX_APP_KEY, then the key saved in Settings, then this.
+var DropboxDefaultAppKey string
+
 // Build tier variables are set in tier_dev.go, tier_staging.go, or tier_prod.go
 // based on compile-time build tags (-tags dev, -tags staging, or default). The beta and dropboxers tiers are gone (#15075): a stale
 // -tags beta or -tags dropboxers builds PROD, the safe tier (the terms are required, the update check is on).

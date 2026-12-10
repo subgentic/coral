@@ -129,15 +129,13 @@ var mainVarAllowed = map[string]string{
 var otherPackageVars = map[string]struct {
 	dir  string
 	vars []string
-}{
-	"server/routes": {dir: "../server/routes", vars: []string{"DropboxDefaultAppKey"}},
-}
+}{}
 
 func TestEveryLinkerFlagNamesThisPackageAndARealVariable(t *testing.T) {
 	root := repoRoot(t)
 	want := thisPackage()
 	vars := stringVars(t)
-	for _, v := range []string{"Version", "PostHogKey", "DevBase"} {
+	for _, v := range []string{"Version", "PostHogKey", "DevBase", "DropboxDefaultAppKey"} {
 		if !vars[v] {
 			t.Fatalf("config has no string variable %s: the build scripts set it", v)
 		}
@@ -186,11 +184,8 @@ func TestEveryLinkerFlagNamesThisPackageAndARealVariable(t *testing.T) {
 			t.Errorf("%s: no linker flag into %s was found: the scan is blind, or the script no longer sets the version", rel, want)
 		}
 	}
-	if got := perFile[".github/workflows/release.yml"]; got < 8 {
-		t.Errorf("release.yml sets %d flags into config, want at least 8 (PostHogKey and Version in four builds)", got)
-	}
-	if got := perOther[".github/workflows/release.yml"]; got < 4 {
-		t.Errorf("release.yml sets %d Dropbox app key flags, want 4 (Linux, Windows, macOS arm64 and amd64)", got)
+	if got := perFile[".github/workflows/release.yml"]; got < 12 {
+		t.Errorf("release.yml sets %d flags into config, want at least 12 (PostHogKey, Version and the Dropbox app key in each of its four builds: Linux, Windows, macOS arm64 and amd64, #25456)", got)
 	}
 }
 
@@ -242,8 +237,7 @@ var buildTimeComment = regexp.MustCompile(`(?i)(-ldflags|ldflags|set at build ti
 
 // buildStampedVars are the variables a release or a build script is known to stamp, by folder (relative to internal/) then name.
 var buildStampedVars = map[string][]string{
-	"config":        {"Version", "PostHogKey", "DevBase"},
-	"server/routes": {"DropboxDefaultAppKey"},
+	"config": {"Version", "PostHogKey", "DevBase", "DropboxDefaultAppKey"},
 }
 
 func TestEveryBuildTimeVariableIsStampedByARelease(t *testing.T) {
