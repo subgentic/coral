@@ -144,8 +144,7 @@ func (h *MergesHandler) CreateQueue(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var b queueBody
-	if err := decodeJSONMax(w, r, &b, 16384); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSONMax(w, r, &b, 16384) {
 		return
 	}
 	q := board.MergeQueue{CreatedBy: who}
@@ -229,8 +228,7 @@ func (h *MergesHandler) EditQueue(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	var b queueBody
-	if err := decodeJSONMax(w, r, &b, 16384); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSONMax(w, r, &b, 16384) {
 		return
 	}
 	if b.Repo != nil {
