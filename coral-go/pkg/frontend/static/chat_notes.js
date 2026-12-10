@@ -251,7 +251,8 @@ function showTip(s) {
     ensureChips();
     if (s.bad) {
         last = null;
-        const why = s.bad === 'two' ? ['Pick text from one reply at a time.', 'Make a note for each reply.'] : ['This passage already has a note.', 'Click its number to edit it.'];
+        if (s.bad === 'two') return;   // a selection across two replies is ordinary selecting and copying: no hint, no Ask, no phone strip (Operator, #25473)
+        const why = s.bad === 'max' ? [`Up to ${MAX_NOTES} notes at a time.`, 'Send these first.'] : ['This passage already has a note.', 'Click its number to edit it.'];
         if (phone() && bar) { bar.querySelector('.t').textContent = why.join(' '); bar.querySelector('button').hidden = true; bar.hidden = false; return; }
         if (!hint || !hint.isConnected) hint = make('chat-note-hint');
         hint.replaceChildren(why[0], Object.assign(el('small'), { textContent: why[1] })); floatAt(hint, anchor(s.r), -40); return;
@@ -269,7 +270,7 @@ function check() {
     if (pending || !session()) return;
     hideTips();
     const s = readSel(); if (!s) { last = null; return; }
-    if (!s.bad && getNotes(session()).length >= MAX_NOTES) { showTip({ bad: 'two', r: s.r }); hint && (hint.firstChild.textContent = `Up to ${MAX_NOTES} notes at a time.`, hint.querySelector('small').textContent = 'Send these first.'); return; }
+    if (!s.bad && getNotes(session()).length >= MAX_NOTES) { showTip({ bad: 'max', r: s.r }); return; }
     showTip(s);
 }
 function startAsk() {

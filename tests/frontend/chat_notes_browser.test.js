@@ -65,11 +65,26 @@ const MSGS = [
             // the chip row: one row that scrolls sideways on a phone
             if (phone) assert.equal(await ev(`(() => { const l = document.querySelector('#chat-notes .chat-notes-list'), cs = getComputedStyle(l); return cs.flexWrap === 'nowrap' && cs.overflowX === 'auto' && l.scrollWidth > l.clientWidth && l.clientWidth <= innerWidth; })()`), true, `${tag}: the notes scroll sideways inside the screen`);
 
-            // two replies at once is refused, with a reason; nothing is made of it
+            // a selection across two replies is ordinary selecting and copying (#25473, the Operator): no hint, no Ask, no phone strip, and the selection stays
+            const tips = `(() => { const h = document.querySelector('.chat-note-hint'), a = document.querySelector('.chat-note-ask'), b = document.getElementById('chat-notes-strip');
+                return { hint: !!h && !h.hidden, ask: !!a && !a.hidden, strip: !!b && !b.hidden, text: ${phone} ? (b?.querySelector('.t')?.textContent || '') : (h?.textContent || '') }; })()`;
+            await select('k2', 'Two things stand out');
+            await waitFor(visibleAsk, `${tag}: Ask appears for one reply`, 4000);
             await select('k2', 'The job has no wait', 'k3', 'Here is the change');
-            await waitFor(phone ? `/one reply at a time/.test(document.querySelector('#chat-notes-strip .t')?.textContent || '')` : `/one reply at a time/.test(document.querySelector('.chat-note-hint:not([hidden])')?.textContent || '')`, `${tag}: a selection across two replies is refused`, 4000);
+            await waitFor(`!${visibleAsk}`, `${tag}: the selection across two replies is checked (Ask goes)`, 4000);
+            const across = await ev(`(() => ({ ...${tips}, sel: getSelection().toString() }))()`);
+            assert.deepEqual({ hint: across.hint, ask: across.ask, strip: across.strip }, { hint: false, ask: false, strip: false }, `${tag}: nothing shows for a selection across two replies`);
+            assert.ok(across.sel.includes('The job has no wait') && across.sel.includes('Here is the change'), `${tag}: the selection across two replies is kept for copying`);
             assert.equal(await ev(`document.querySelectorAll('#chat-notes .chat-note-ref').length`), 3, `${tag}: still three notes`);
             await ev(`getSelection().removeAllRanges()`);
+
+            // at MAX_NOTES (20) a new selection says so (the kept list filled to 20 in storage, then put back)
+            const kept = await ev(`(() => { const k = Object.keys(localStorage).find(k => k.startsWith('coral-chat-notes:')); const v = localStorage.getItem(k), a = JSON.parse(v);
+                localStorage.setItem(k, JSON.stringify(Array.from({ length: 20 }, (_, i) => ({ ...a[i % a.length], id: 'max' + i })))); return { k, v }; })()`);
+            await select('k2', 'Two things stand out');
+            await waitFor(`/Up to 20 notes at a time/.test(${tips}.text)`, `${tag}: the 'Up to 20 notes at a time' hint shows`, 4000);
+            assert.equal((await ev(tips)).ask, false, `${tag}: and no Ask at 20 notes`);
+            await ev(`(() => { getSelection().removeAllRanges(); localStorage.setItem(${JSON.stringify(kept.k)}, ${JSON.stringify(kept.v)}); return true; })()`);
 
             // quoted words are text, never markup
             await addNote('k3', '<b id=pwn>bold</b>', 'Is this quoted safely?');
