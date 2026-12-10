@@ -70,12 +70,12 @@ func (h *SessionsHandler) reviewDraftOwner(w http.ResponseWriter, r *http.Reques
 			return "", caller, false
 		}
 		id := hubOwnerRequest(r)
-		if !id.owner {
+		if !id.Owner {
 			commentRefuse(w, http.StatusForbidden, "comments_forbidden", "only the person at this computer can keep review drafts")
 			return "", caller, false
 		}
-		if id.team {
-			caller = commentCaller{Kind: commentCallerOwner, Issuer: commentTeamIssuer(id.org), Subject: id.hubUserID, Name: cleanCommentName(id.pseudo), ViaHub: true, TeamOwner: id.teamOwner}
+		if id.Team {
+			caller = commentCaller{Kind: commentCallerOwner, Issuer: commentTeamIssuer(id.Org), Subject: id.HubUserID, Name: cleanCommentName(id.Pseudo), ViaHub: true, TeamOwner: id.TeamOwner}
 		} else {
 			issuer, subject, name := h.ownerIdentity(r)
 			caller = commentCaller{Kind: commentCallerOwner, Issuer: issuer, Subject: subject, Name: cleanCommentName(name), ViaHub: true}

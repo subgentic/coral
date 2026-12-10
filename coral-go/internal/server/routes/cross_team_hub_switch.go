@@ -139,14 +139,14 @@ func (h *BoardHandler) setSwitchForHub(w http.ResponseWriter, r *http.Request, k
 		writeError(w, http.StatusNotFound, "not_found", "no such team")
 		return
 	}
-	change, changed, err := h.bs.SetSwitchByHub(context.WithoutCancel(ctx), project, key, on, id.pseudo, id.hubUserID, r.Method, r.URL.Path)
+	change, changed, err := h.bs.SetSwitchByHub(context.WithoutCancel(ctx), project, key, on, id.Pseudo, id.HubUserID, r.Method, r.URL.Path)
 	if err != nil {
 		slog.Warn("[cloud] Coral Hub's change of a cross-team switch was not recorded and not applied", "board", project, "key", key, "error", err)
 		writeError(w, http.StatusInternalServerError, "record_failed", textHubSwitchNotRecorded)
 		return
 	}
 	announced := false
-	if _, err := h.bs.PostHubNotice(context.WithoutCancel(ctx), project, textHubSwitchNotice(id.pseudo, key == board.SwitchFiles, on, changed)); err != nil {
+	if _, err := h.bs.PostHubNotice(context.WithoutCancel(ctx), project, textHubSwitchNotice(id.Pseudo, key == board.SwitchFiles, on, changed)); err != nil {
 		slog.Warn("[cloud] could not post the notice of a Coral Hub switch change", "board", project, "error", err)
 	} else {
 		announced = true
@@ -154,7 +154,7 @@ func (h *BoardHandler) setSwitchForHub(w http.ResponseWriter, r *http.Request, k
 			h.notifyFn(project)
 		}
 	}
-	slog.Info("[cloud] Coral Hub's owner set a cross-team switch", "board", project, "key", key, "on", on, "changed", changed, "hub_user", id.pseudo)
+	slog.Info("[cloud] Coral Hub's owner set a cross-team switch", "board", project, "key", key, "on", on, "changed", changed, "hub_user", id.Pseudo)
 	settings, err := h.bs.GetBoardSettings(ctx, project)
 	if err != nil {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "changed": changed, "announced": announced, "at": change.At})

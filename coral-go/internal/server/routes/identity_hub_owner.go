@@ -20,9 +20,6 @@ import (
 // ProcessStart is when this process started (the routes package's initialisation, which runs first): a stamp made before it is refused, so one captured before a restart is dead after it.
 var ProcessStart = time.Now()
 
-// callerHubOwner is an API-key request that carries a verified owner stamp: the hub's signed-in person.
-const callerHubOwner = "hub_owner"
-
 // hubOwnerStamps holds what the remote needs to verify stamps: the data folder the secrets are in and the time this process started. Each hub link's verifier (with its replay table) is kept while its
 // secret stays the same; a rotated secret makes a new one (#21213: one secret per hub, so two hubs on one Coral both work).
 type hubOwnerStamps struct {
@@ -181,12 +178,4 @@ func stampRefusal(reason string, link *hubowner.Link) string {
 		return "This computer holds no owner stamp secret from the hub you used (only other hubs'), so the stamp was refused. In that hub, open this computer and set up Approve through the hub."
 	}
 	return "The hub's owner stamp on this request is not valid, so it was refused."
-}
-
-// selfHostedDocumentOwner is set only after the identity middleware verified
-// the HMAC (against this key link's own secret for tunneled request keys).
-// Never infer it from a browser header, managed owner marker or request key.
-func selfHostedDocumentOwner(r *http.Request) bool {
-	kind, _ := r.Context().Value(callerKindKey{}).(string)
-	return kind == callerHubOwner && hubowner.DocumentRoute(r.Method, r.URL.Path)
 }

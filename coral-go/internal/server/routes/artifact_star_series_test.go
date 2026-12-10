@@ -289,10 +289,10 @@ func TestOpenedRecordsTheNewestVersionTheOperatorOpenedAndOnlyRaisesIt(t *testin
 }
 
 func TestThePersonKeyIsTheOwnersOnAPersonalComputerAndTheHubUserOnATeams(t *testing.T) {
-	assert.Equal(t, "owner", personKeyOf(callerIdentity{owner: true}), "the local dashboard and the Hub owner are one person")
-	assert.Equal(t, "owner", personKeyOf(callerIdentity{owner: true, hubUserID: "u1"}), "a personal computer: the Hub user label is not a different person")
-	assert.Equal(t, "hub:org-1:u1", personKeyOf(callerIdentity{owner: true, team: true, org: "org-1", hubUserID: "u1"}))
-	assert.NotEqual(t, personKeyOf(callerIdentity{owner: true, team: true, org: "org-1", hubUserID: "u2"}), personKeyOf(callerIdentity{owner: true, team: true, org: "org-1", hubUserID: "u1"}), "two people of one organisation each have their own")
+	assert.Equal(t, "owner", personKeyOf(callerIdentity{Owner: true}), "the local dashboard and the Hub owner are one person")
+	assert.Equal(t, "owner", personKeyOf(callerIdentity{Owner: true, HubUserID: "u1"}), "a personal computer: the Hub user label is not a different person")
+	assert.Equal(t, "hub:org-1:u1", personKeyOf(callerIdentity{Owner: true, Team: true, Org: "org-1", HubUserID: "u1"}))
+	assert.NotEqual(t, personKeyOf(callerIdentity{Owner: true, Team: true, Org: "org-1", HubUserID: "u2"}), personKeyOf(callerIdentity{Owner: true, Team: true, Org: "org-1", HubUserID: "u1"}), "two people of one organisation each have their own")
 	local := httptest.NewRequest("GET", "/x", nil)
 	assert.Equal(t, "owner", openedPersonKey(local))
 }

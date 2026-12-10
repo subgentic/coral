@@ -165,7 +165,7 @@ func (h *UpdateRelaunchHandler) CheckHub(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	id := h.identify(r)
-	if !id.owner {
+	if !id.Owner {
 		if h.relinkNeeded(r) {
 			h.refuse(w, r, id, nil, http.StatusForbidden, codeRelinkNeeded, textRelinkNeeded, nil)
 			return

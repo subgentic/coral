@@ -373,7 +373,7 @@ func (h *SessionsHandler) addWaitsOnThis(r *http.Request, rows []map[string]any)
 	if _, agent := VerifiedSession(r.Context()); agent { // scopeRowsForAgent strips it too; an agent's list is never even asked
 		return
 	}
-	if h.bs == nil || len(rows) == 0 || (cloud.Tunneled(r) && !hubOwnerRequest(r).owner) { // through Coral Hub only the authentic owner: the field names task titles of every board (Security, #11455)
+	if h.bs == nil || len(rows) == 0 || (cloud.Tunneled(r) && !hubOwnerRequest(r).Owner) { // through Coral Hub only the authentic owner: the field names task titles of every board (Security, #11455)
 		return
 	}
 	ctx := r.Context()

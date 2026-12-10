@@ -799,7 +799,7 @@ func launchedByOperator(r *http.Request) bool {
 	if callerActor(r).IsOperator() {
 		return true
 	}
-	return cloud.TunneledAuthentic(r) && hubOwnerRequest(r).owner
+	return cloud.TunneledAuthentic(r) && hubOwnerRequest(r).Owner
 }
 
 // seedTeamGrant writes the grant a NEW team starts with, when the Operator launched it and the member just started is its Orchestrator: the switch on, that session the seat, five helpers (#13891). It is
