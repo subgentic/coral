@@ -14,6 +14,8 @@ import (
 	"github.com/subgentic/coral/internal/cliauth"
 	"github.com/subgentic/coral/internal/cloud"
 	"github.com/subgentic/coral/internal/peercred"
+	"github.com/subgentic/coral/internal/share"
+	"github.com/subgentic/coral/internal/share/dropboxshare"
 	"github.com/subgentic/coral/internal/store"
 )
 
@@ -23,6 +25,11 @@ type CloudHandler struct {
 	dbx *dropboxRoutes
 	// ggl is the Google sign-in (#20022), set by SetGoogle; nil in a build or test without it.
 	ggl *googleRoutes
+	// shares is the share providers (task #25474), registered by NewDropboxBackup; shareTokens is their sign-in store, set by SetShareConnections;
+	// shareKeyFunc replaces the share app's key in a test.
+	shares       *share.Registry
+	shareTokens  dropboxshare.Tokens
+	shareKeyFunc func() string
 
 	// hubShare is the Share dialog's view of Coral Hub sharing (#16109), set by NewHubDropbox; nil: not offered.
 	hubShare func(ctx context.Context, digest string, data []byte) map[string]any

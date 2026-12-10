@@ -32,6 +32,7 @@ import (
 	"github.com/subgentic/coral/internal/cliauth"
 	"github.com/subgentic/coral/internal/dropbox"
 	"github.com/subgentic/coral/internal/httputil"
+	"github.com/subgentic/coral/internal/share"
 	"github.com/subgentic/coral/internal/store"
 )
 
@@ -291,6 +292,7 @@ func (b *DropboxBackup) shareView(ctx context.Context, cl *dropbox.Client, acces
 
 type shareRequest struct {
 	Name     string   `json:"name"`
+	Provider string   `json:"provider"` // which share provider (internal/share); "" is the default one
 	Audience string   `json:"audience"` // people, team or public
 	Emails   []string `json:"emails"`
 	Expire   bool     `json:"expire"`    // 30 days, where the plan allows
@@ -337,6 +339,12 @@ func (h *CloudHandler) DropboxShare(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
+	// Which way of sharing, and, for people by email, that its own sign-in is connected: asked before anything is uploaded (task #25474).
+	prov, _, rerr := h.shareProviderFor(ctx, in.Provider, in.Audience == store.DropboxSharePeople)
+	if rerr != nil {
+		writeShareRefusal(w, rerr.code, rerr.body)
+		return
+	}
 	if priv, err := b.isPrivate(ctx, digest); err != nil || priv {
 		writeError(w, http.StatusForbidden, "private", "A private file is not shared")
 		return
@@ -373,7 +381,7 @@ func (h *CloudHandler) DropboxShare(w http.ResponseWriter, r *http.Request) {
 	if in.Expire && !acct.Basic && in.Audience != store.DropboxSharePeople {
 		expires = b.clock().Add(shareExpiry).UTC().Truncate(time.Second)
 	}
-	res, code, refusal := b.share(ctx, cl, access, account, store.DropboxShareArtifact, digest, src, name, in.Audience, emails, expires)
+	res, code, refusal := b.share(ctx, prov, cl, access, account, store.DropboxShareArtifact, digest, src, name, in.Audience, emails, expires)
 	if refusal != nil {
 		writeShareRefusal(w, code, refusal)
 		return
@@ -409,9 +417,14 @@ func writeShareRefusal(w http.ResponseWriter, code int, refusal map[string]any) 
 
 // share does the work once the request is checked: reserve the row and a free name, copy (or upload) and verify, then add the people or make the
 // link. Any failure after the copy undoes it (people removed, links revoked, the copy deleted at its rev) before answering.
-func (b *DropboxBackup) share(ctx context.Context, cl *dropbox.Client, access, account, kind, digest string, src shareSource, name, audience string,
+func (b *DropboxBackup) share(ctx context.Context, prov share.Provider, cl *dropbox.Client, access, account, kind, digest string, src shareSource, name, audience string,
 	emails []string, expires time.Time) (map[string]any, int, map[string]any) {
-	if err := cl.CanShare(ctx, access); err != nil { // an older sign-in, or an app without the sharing permissions, is told before anything is made
+	ctx = withSyncSession(ctx, cl, access, account) // the provider's upload and link steps use this request's backup connection: no second token refresh
+	// A link is made through the backup's own app, so its sharing permission is checked first. People are added through the share provider's own sign-in,
+	// which the caller has checked is connected (Dropbox refuses that call for the backup's App Folder app, task #25474).
+	if audience == store.DropboxSharePeople {
+		// no sync-app sharing check: it needs nothing of the backup's app but its upload
+	} else if err := cl.CanShare(ctx, access); err != nil { // an older sign-in, or an app without the sharing permissions, is told before anything is made
 		var wait *dropbox.RateLimited
 		switch {
 		case errors.Is(err, dropbox.ErrMissingScope):
@@ -462,7 +475,8 @@ func (b *DropboxBackup) share(ctx context.Context, cl *dropbox.Client, access, a
 	}
 	sh.ID = id
 
-	meta, err := b.copyToShare(ctx, cl, access, account, digest, src.data, sh.Path)
+	handle, err := prov.Upload(ctx, share.File{Digest: digest, Path: sh.Path, Data: src.data})
+	meta := dropbox.Meta{FileID: handle.ID, Rev: handle.Rev, ContentHash: handle.Hash}
 	if err != nil {
 		_ = b.outbox.ShareGone(undoCtx(ctx), id)
 		if errors.Is(err, dropbox.ErrMissingScope) {
@@ -485,19 +499,11 @@ func (b *DropboxBackup) share(ctx context.Context, cl *dropbox.Client, access, a
 	out := map[string]any{"id": id, "name": path.Base(sh.Path), "folder": folder, "audience": audience, "version": src.version}
 	switch audience {
 	case store.DropboxSharePeople:
-		err = cl.AddFileMembers(ctx, access, meta.FileID, emails)
+		err = prov.ShareByEmail(ctx, handle, emails, share.RoleViewer)
 		out["people"] = len(emails)
 	default:
-		var l dropbox.Link
-		l, err = cl.CreateLink(ctx, access, sh.Path, dropbox.Audience(audience), expires)
-		if errors.Is(err, dropbox.ErrLinkExists) { // the new copy cannot have one; Dropbox says it has: read it rather than guess
-			var links []dropbox.Link
-			if links, err = cl.SharedLinks(ctx, access, sh.Path); err == nil && len(links) > 0 {
-				l = links[0]
-			} else if err == nil {
-				err = dropbox.ErrBadLink
-			}
-		}
+		var l share.Link
+		l, err = prov.CreateLink(ctx, handle, share.LinkSettings{Audience: audience, Expires: expires})
 		if err == nil {
 			out["link"] = l.URL
 			if !l.Expires.IsZero() {
@@ -516,6 +522,14 @@ func (b *DropboxBackup) share(ctx context.Context, cl *dropbox.Client, access, a
 		switch {
 		case stopErr != nil:
 			return nil, http.StatusBadGateway, shareRefusal("still_shared", "Sharing failed part way ("+why+") and Coral could not undo it yet ("+shareErrorTag(stopErr)+"): Settings lists it with Stop sharing")
+		case errors.Is(err, share.ErrSignInAgain), errors.Is(err, share.ErrNotConnected):
+			r := shareRefusal("provider_not_connected", "Connect "+prov.Label()+" for sharing with people again; nothing was shared")
+			r["provider"], r["reconnect"] = prov.ID(), true
+			return nil, http.StatusConflict, r
+		case errors.Is(err, share.ErrOtherAccount):
+			return nil, http.StatusConflict, shareRefusal("share_other_account", "The sharing sign-in is to a different "+prov.Label()+" account than the one Coral backs up to. Disconnect it and connect the same account; nothing was shared")
+		case errors.Is(err, share.ErrFileNotFound):
+			return nil, http.StatusBadGateway, shareRefusal("share_file_not_found", "The sharing sign-in cannot see the copy Coral made, so nothing was shared")
 		case errors.Is(err, dropbox.ErrMissingScope):
 			return nil, http.StatusForbidden, shareRefusal("sign_in_again", signInAgainText)
 		case errors.Is(err, dropbox.ErrLinkSettings):

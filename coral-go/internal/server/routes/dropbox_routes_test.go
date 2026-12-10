@@ -37,6 +37,11 @@ type fakeDropbox struct {
 	issued      int    // codes exchanged, so each sign-in gets its own refresh token by default
 	onRevoke    func() // called when a revoke arrives, before it is answered (to check what is stored at that moment)
 	refreshDead bool   // the token endpoint answers invalid_grant to a refresh
+	// Task #25474: the share app (key shareTestKey) signs in and refreshes on its own; bearers records each call's Authorization by path.
+	shareIssued      int
+	shareRefreshDead bool
+	bearers          map[string][]string
+	order            []string // every call's path, in the order they arrived
 	// Stage 4's upload side.
 	sessions      map[string][]byte
 	files         map[string][]byte // path -> bytes stored
@@ -185,9 +190,28 @@ func newFakeDropbox(t *testing.T) *fakeDropbox {
 	f.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		defer f.mu.Unlock()
+		if f.bearers == nil {
+			f.bearers = map[string][]string{}
+		}
+		f.bearers[r.URL.Path] = append(f.bearers[r.URL.Path], r.Header.Get("Authorization")) // which sign-in made each call (task #25474)
+		f.order = append(f.order, r.URL.Path)
 		switch r.URL.Path {
 		case "/oauth2/token":
 			_ = r.ParseForm()
+			if r.PostForm.Get("client_id") == shareTestKey { // the share app (task #25474): its own tokens, never the backup's
+				if r.PostForm.Get("grant_type") == "authorization_code" {
+					f.shareIssued++
+					json.NewEncoder(w).Encode(map[string]any{"access_token": "share-access", "refresh_token": fmt.Sprintf("share-refresh-%d", f.shareIssued), "account_id": f.account, "expires_in": 14400})
+					return
+				}
+				if f.shareRefreshDead {
+					w.WriteHeader(http.StatusBadRequest)
+					w.Write([]byte(`{"error":"invalid_grant"}`))
+					return
+				}
+				json.NewEncoder(w).Encode(map[string]any{"access_token": "share-access", "expires_in": 14400})
+				return
+			}
 			if r.PostForm.Get("grant_type") == "authorization_code" {
 				if f.badCode {
 					w.WriteHeader(http.StatusBadRequest)
@@ -275,6 +299,9 @@ func newFakeDropbox(t *testing.T) *fakeDropbox {
 				w.WriteHeader(http.StatusConflict)
 				w.Write([]byte(`{"error_summary":"path/not_found/"}`))
 				return
+			}
+			if strings.HasPrefix(a["path"], "id:") { // a file id is a path to Dropbox (the fake's ids are "id:" + the path)
+				a["path"] = strings.TrimPrefix(a["path"], "id:")
 			}
 			b, ok := f.files[a["path"]]
 			if !ok {
@@ -474,6 +501,9 @@ type dropboxEnv struct {
 	db            *store.DB
 	body          string // the next call's JSON body ('{}' when empty)
 }
+
+// shareTestKey is the share app's key in the tests: the fake Dropbox tells its token calls from the backup's by it.
+const shareTestKey = "sharekey1234567"
 
 func newDropboxEnv(t *testing.T) *dropboxEnv {
 	t.Helper()

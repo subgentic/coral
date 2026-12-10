@@ -4,6 +4,7 @@
 const { connect } = require('./agent_view_harness');
 const { H3, STUB } = require('./helpers/artifact_versions_stub');
 const { coralReady } = require('./helpers/wait');
+const { PROVIDERS_STUB } = require('./helpers/share_providers_stub');
 const BASE = require('./test_base').BASE;
 const S = `(window.__coralStatic || '/static/')`;
 const LINK = 'https://www.dropbox.com/scl/fi/abc/design-14170.md?rlkey=k&dl=0';
@@ -26,7 +27,7 @@ const LINK = 'https://www.dropbox.com/scl/fi/abc/design-14170.md?rlkey=k&dl=0';
         for (const [w, h, mobile] of [[1280, 820, false], [390, 844, true]]) {
             const tag = `${w} px`;
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
-            await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
+            await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev); await ev(PROVIDERS_STUB);
             await ev(STUB);
             await ev(`(() => { const inner = window.fetch; const json = (o, s) => Promise.resolve(new Response(JSON.stringify(o), { status: s || 200, headers: { 'Content-Type': 'application/json' } }));
                 window.fetch = (u, o) => { const p = new URL(String(u), location.origin).pathname, m = (o && o.method) || 'GET';

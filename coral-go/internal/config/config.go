@@ -26,6 +26,12 @@ var Version string
 // Moved here from internal/server/routes (#25456) so a later split of routes cannot leave the release workflow stamping a variable that no longer exists. The key is a public client id (PKCE), not a secret, but it is never logged. The order in use: CORAL_DROPBOX_APP_KEY, then the key saved in Settings, then this.
 var DropboxDefaultAppKey string
 
+// DropboxShareAppKey is the key of Coral's SECOND Dropbox app, used only to share by email (task #25474). Dropbox refuses sharing/add_file_member for an App
+// Folder app (DropboxDefaultAppKey's), so email sharing runs through this app, which asks for the sharing.write and files.metadata.read scopes only and never
+// holds files.content.*. The release workflow sets it by -ldflags -X from the DROPBOX_SHARE_APP_KEY repo secret; the source carries none. Empty in a build without it:
+// the Dropbox share target is then hidden (link sharing still works). CORAL_DROPBOX_SHARE_APP_KEY overrides it for a dev build. A public client id (PKCE), never logged.
+var DropboxShareAppKey string
+
 // Build tier variables are set in tier_dev.go, tier_staging.go, or tier_prod.go
 // based on compile-time build tags (-tags dev, -tags staging, or default). The beta and dropboxers tiers are gone (#15075): a stale
 // -tags beta or -tags dropboxers builds PROD, the safe tier (the terms are required, the update check is on).

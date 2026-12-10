@@ -586,3 +586,36 @@ func (c *Client) ListNames(ctx context.Context, access, folder string) ([]string
 	}
 	return names, nil
 }
+
+// FolderNames lists the names of the folders (not files) directly in folder, one level, for a caller that looks a file up by a path whose first
+// folder it does not know (the share app finds a file the sync app made under /Apps/<its folder>/, task #25474). ErrNotFound when the folder is not there.
+func (c *Client) FolderNames(ctx context.Context, access, folder string) ([]string, error) {
+	var p struct {
+		Entries []struct {
+			Tag  string `json:".tag"`
+			Name string `json:"name"`
+		} `json:"entries"`
+		Cursor  string `json:"cursor"`
+		HasMore bool   `json:"has_more"`
+	}
+	if err := c.rpc(ctx, access, "files/list_folder", map[string]any{"path": folder, "recursive": false, "limit": 500}, &p); err != nil {
+		return nil, err
+	}
+	var names []string
+	for i := 0; ; i++ {
+		for _, e := range p.Entries {
+			if e.Tag == "folder" {
+				names = append(names, e.Name)
+			}
+		}
+		if !p.HasMore || i > 10 {
+			break
+		}
+		cur := p.Cursor
+		p.Entries, p.HasMore = nil, false
+		if err := c.rpc(ctx, access, "files/list_folder/continue", map[string]string{"cursor": cur}, &p); err != nil {
+			return nil, err
+		}
+	}
+	return names, nil
+}

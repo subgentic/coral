@@ -539,6 +539,9 @@ func rotateUpdate(aad string) string {
 	if strings.HasPrefix(aad, googleAADPrefix) { // the Google refresh token (#20022)
 		return "UPDATE google_connection SET refresh_token = ? WHERE id = 1 AND account_id = ?"
 	}
+	if strings.HasPrefix(aad, shareAADPrefix) { // a share provider's refresh token (#25474), keyed by provider id
+		return "UPDATE share_connections SET refresh_token = ? WHERE provider_id = ?"
+	}
 	if strings.HasPrefix(aad, dropboxAADPrefix) { // the Dropbox refresh token (#14609)
 		return "UPDATE dropbox_connection SET refresh_token = ? WHERE id = 1 AND account_id = ?"
 	}
@@ -554,6 +557,10 @@ func rotateID(aad string) string {
 	}
 	if strings.HasPrefix(aad, dropboxAADPrefix) {
 		return strings.TrimPrefix(aad, dropboxAADPrefix)
+	}
+	if strings.HasPrefix(aad, shareAADPrefix) { // "share-token:<provider>:<account>": a provider id has no ":", an account id may
+		provider, _, _ := strings.Cut(strings.TrimPrefix(aad, shareAADPrefix), ":")
+		return provider
 	}
 	return strings.TrimSuffix(aad, ownerSuffix)
 }
@@ -609,6 +616,19 @@ func (s *RemoteServerStore) RotateMasterKey(ctx context.Context) error {
 		in = append(in, secretbox.Row{AAD: dropboxAAD(dbx.Account.String), Envelope: dbx.Token.String}) // the Dropbox token moves with the key (#14609)
 	} else if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return err
+	}
+	var shares []struct {
+		Provider string         `db:"provider_id"`
+		Account  sql.NullString `db:"account_id"`
+		Token    sql.NullString `db:"refresh_token"`
+	}
+	if err := tx.SelectContext(ctx, &shares, "SELECT provider_id, account_id, refresh_token FROM share_connections"); err != nil {
+		return err
+	}
+	for _, sc := range shares {
+		if sc.Token.Valid && sc.Account.Valid {
+			in = append(in, secretbox.Row{AAD: shareAAD(sc.Provider, sc.Account.String), Envelope: sc.Token.String}) // a share provider's token moves with the key (#25474)
+		}
 	}
 	var gg struct {
 		Account sql.NullString `db:"account_id"`

@@ -227,6 +227,16 @@ func random32() (string, error) {
 // Start begins a sign-in bound to the browser that asked (binding: the value of the flow cookie the start route set) and returns the URL to open
 // in that browser. The verifier stays here; only its S256 challenge goes in the URL. redirect must be the loopback callback.
 func (f *Flows) Start(appKey, redirect, binding string) (string, error) {
+	return f.StartScoped(appKey, redirect, binding, "")
+}
+
+// ShareScopes are the only scopes the share app (task #25474) asks for: sharing, and reading metadata to find the file it shares. Never files.content.*:
+// the share app cannot read or write a file's bytes. A test pins this list.
+const ShareScopes = "sharing.write files.metadata.read"
+
+// StartScoped is Start for an app that asks for exactly the scopes given (space separated; "" asks for the app's own, as Start does). With scopes,
+// include_granted_scopes is "none": the grant is these scopes only, whatever the person granted another app of the same account.
+func (f *Flows) StartScoped(appKey, redirect, binding, scope string) (string, error) {
 	if !callbackRe.MatchString(redirect) {
 		return "", errors.New("a Dropbox sign-in only returns to Coral's callback on 127.0.0.1")
 	}
@@ -249,6 +259,10 @@ func (f *Flows) Start(appKey, redirect, binding string) (string, error) {
 		"client_id": {appKey}, "response_type": {"code"}, "redirect_uri": {redirect},
 		"code_challenge": {base64.RawURLEncoding.EncodeToString(sum[:])}, "code_challenge_method": {"S256"},
 		"token_access_type": {"offline"}, "state": {state},
+	}
+	if scope != "" {
+		q.Set("scope", scope)
+		q.Set("include_granted_scopes", "none")
 	}
 	return authorizeURL + "?" + q.Encode(), nil
 }

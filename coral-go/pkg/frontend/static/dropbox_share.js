@@ -12,11 +12,32 @@ import { loadStyles } from './lazy_styles.js';
 
 const CONTACTS = '/api/dropbox/share-contacts?q=', INFO = '/api/dropbox/share/', STOP = '/api/dropbox/share/stop/', CHAT = '/api/dropbox/share-chat/';
 const LINK_RE = /^https:\/\/www\.dropbox\.com\/(scl|s)\//;
+const PROVIDERS = '/api/share/providers';
+const PROVIDER_ID_RE = /^[a-z][a-z0-9_-]{0,31}$/;
 const EMAIL_RE = /^[^\s@,;<>"']+@[^\s@,;<>"']+\.[^\s@,;<>"']+$/;
 
 let dialog = null;
 const close = () => { if (dialog && dialog.open) dialog.close(); };
 const safeLink = (u) => typeof u === 'string' && LINK_RE.test(u) && !/[\s"'<>`\\]/.test(u);
+// A link a provider other than Dropbox made: https, no user info, nothing that could break out of an attribute. (Its own server code has checked it already.)
+function safeProviderLink(u, provider) {
+    if (!provider || provider.id === 'dropbox') return safeLink(u);
+    if (typeof u !== 'string' || /[\s"'<>`\\]/.test(u)) return false;
+    try { const x = new URL(u); return x.protocol === 'https:' && !x.username && !x.password; } catch { return false; }
+}
+
+// The share providers the server reports (task #25474, internal/share): each is somewhere a file can be shared from, with what it can do (email, link) and whether
+// its own sign-in is connected. A provider that cannot share anything here is not listed, so the dialog never offers it. When the list cannot be read the dialog
+// is what it was before providers existed (Dropbox, connected) and the server refuses anything that cannot be done, in words the dialog shows.
+const LEGACY_PROVIDERS = [{ id: 'dropbox', label: 'Dropbox', connected: true, reconnect: false, email: true, link: true }];
+async function loadProviders() {
+    const r = await call('GET', PROVIDERS);
+    if (r.status !== 200 || !r.body || !Array.isArray(r.body.providers)) return LEGACY_PROVIDERS.map(p => ({ ...p }));
+    return r.body.providers.filter(p => p && PROVIDER_ID_RE.test(String(p.id)) && typeof p.label === 'string' && p.label.trim()).map(p => {
+        const caps = p.capabilities || {};
+        return { id: p.id, label: p.label.trim().slice(0, 40), connected: p.connected === true, reconnect: p.reconnect === true, pending: p.pending === true, email: caps.email === true, link: caps.link === true };
+    }).filter(p => p.email || p.link);
+}
 
 async function call(method, url, body) {
     let r, j = {};
@@ -198,8 +219,11 @@ async function fileStep(f, opts) {
         return;
     }
     const info = res.body;
-    f.h.textContent = `Share ${info.name || 'this file'} via Dropbox`;
-    f.body.append(mk('p', 'settings-hint dropbox-share-via', 'Through your Dropbox on this computer'));
+    const provs = await loadProviders();
+    if (!dialog.open || !f.body.isConnected) return;
+    info.providers = provs;
+    f.h.textContent = provs.length === 1 ? `Share ${info.name || 'this file'} via ${provs[0].label}` : `Share ${info.name || 'this file'}`;
+    f.body.append(mk('p', 'settings-hint dropbox-share-via', provs.length === 1 ? `Through your ${provs[0].label} on this computer` : 'Through a service you have connected on this computer'));
     const live = Array.isArray(info.shares) ? info.shares.filter(s => s.state === 'live') : [];
     if (live.length) {
         f.body.append(sharesList(live, f));
@@ -229,6 +253,8 @@ async function chatStep(f, opts) {
     if (res.status !== 200) { f.body.append(mk('p', null, String(res.body.error || "Couldn't make the page. Try again."))); return; }
     if (!res.body.connected) { connectView(f, 'this chat', () => chatStep(f, opts)); return; }
     const p = res.body;
+    p.providers = await loadProviders();
+    if (!dialog.open || !f.body.isConnected) return;
     const n = Number(p.included || 0), left = Number(p.left_out || 0);
     f.body.append(mk('p', 'settings-hint', `One Markdown file of ${n} ${n === 1 ? 'message' : 'messages'}${left ? ` (${left} left out: Coral's own posts and messages to a group)` : ''}, which Dropbox shows; what the messages say is shown as written, never as links or formatting. ` +
         'Secrets that look like keys or tokens are removed. Check the preview for private names and paths. Images and attachments are not included.'));
@@ -310,27 +336,52 @@ function ended(f, what, next, why) {
     sayIt(f.say, why);
 }
 
-// form is the choice and the press: the name recipients see, who can open it, and the button that says what happens.
+// form is the choice and the press: which service (when there is more than one), the name recipients see, who can open it, and the button that says what happens.
 function form(f, info, send, whatText) {
     const idb = 'dropbox-share';
+    const provs = Array.isArray(info.providers) ? info.providers : LEGACY_PROVIDERS.map(p => ({ ...p }));
+    if (!provs.length) {
+        f.body.append(mk('p', null, 'Nothing is set up to share through on this computer. Connect a service in Settings, then share again.'));
+        f.acts.replaceChildren(btn('Close', 'btn', close));
+        return;
+    }
+    let cur = provs[0];
     const nameL = mk('label', 'form-label', 'Name recipients will see'); nameL.htmlFor = `${idb}-name`;
     const name = mk('input', 'settings-input'); name.id = `${idb}-name`; name.type = 'text'; name.maxLength = 120; name.value = String(info.name || '');
     const size = Number(info.size || 0);
-    const meta = mk('p', 'settings-hint', `${size >= 1024 ? Math.round(size / 1024) + ' KB' : size + ' bytes'} · ${whatText}. Shared as a copy in Dropbox › Shared from Coral; later changes here are not shared.`);
+    const meta = mk('p', 'settings-hint');
+    const via = mk('div', 'dropbox-share-provider'); // the services the server lists, only when there is a choice
+    const viaSel = mk('select', 'settings-input'); viaSel.id = `${idb}-provider`;
+    if (provs.length > 1) {
+        const viaL = mk('label', 'form-label', 'Share through'); viaL.htmlFor = viaSel.id;
+        for (const p of provs) { const o = mk('option', null, p.label); o.value = p.id; viaSel.append(o); }
+        via.append(viaL, viaSel);
+        viaSel.addEventListener('change', () => {
+            cur = provs.find(p => p.id === viaSel.value) || provs[0];
+            const first = Object.entries(radios).find(([, r]) => !r.closest('label').hidden);
+            if (first && radios[aud()].closest('label').hidden) first[1].checked = true;
+            linkTick.checked = false; secretTick.checked = false; clearNotice(linkTick, linkError); clearNotice(secretTick, secretError);
+            sync();
+        });
+    } else via.hidden = true;
     const group = mk('div', 'dropbox-share-choices'); group.setAttribute('role', 'radiogroup'); group.setAttribute('aria-label', 'Who can open it');
-    const choices = [['people', 'Specific people', 'Only the people you add, by email. Dropbox emails each one an invitation; they sign in to Dropbox to open it. View only.']];
+    const choices = [['people', 'Specific people', '']];
     if (info.team) choices.push(['team', `People in ${info.team} (your Dropbox team)`, `Anyone in your team who has the link. View only.${info.can_expire ? ' Expires in 30 days.' : ''}`]);
     choices.push(['public', 'Anyone with the link', `Anyone with this link can open and download this file. ${info.can_expire ? 'It expires in 30 days.' : 'Your Dropbox plan cannot set an expiry: it does not expire unless you stop sharing.'}`]);
-    const radios = {};
+    const radios = {}, hints = {};
     for (const [value, label, hint] of choices) {
         const row = mk('label', 'dropbox-share-choice');
-        const r = mk('input'); r.type = 'radio'; r.name = `${idb}-aud`; r.value = value; r.checked = value === 'people';
-        const words = mk('span'); words.append(mk('b', null, label), mk('span', 'settings-hint', hint));
+        const r = mk('input'); r.type = 'radio'; r.name = `${idb}-aud`; r.value = value; r.checked = false;
+        const words = mk('span'); hints[value] = mk('span', 'settings-hint', hint); words.append(mk('b', null, label), hints[value]);
         row.append(r, words); group.append(row); radios[value] = r;
     }
     const emailsL = mk('label', 'form-label', 'Email addresses (one per line, or separated by commas)'); emailsL.htmlFor = `${idb}-emails`;
     const emails = mk('textarea', 'settings-input'); emails.id = `${idb}-emails`; emails.rows = 2;
-    const peopleBox = mk('div', 'dropbox-share-people'); peopleBox.append(emailsL, emails);
+    // Sharing by email needs the provider's own sign-in (a second app for Dropbox, task #25474): until it is connected the box says so and offers Connect.
+    const connectBox = mk('div', 'dropbox-share-connect'); connectBox.hidden = true;
+    const connectWords = mk('p', 'settings-hint'); const connectGo = btn('', 'btn', () => connectSharing());
+    connectBox.append(connectWords, connectGo);
+    const peopleBox = mk('div', 'dropbox-share-people'); peopleBox.append(connectBox, emailsL, emails);
     attachSuggestions(emails, peopleBox, (q) => call('GET', CONTACTS + encodeURIComponent(q.slice(0, 100)))); // #16170
     const linkOK = mk('label', 'dropbox-share-tick'); const linkTick = mk('input'); linkTick.type = 'checkbox'; linkTick.id = `${idb}-link-ok`;
     const linkWords = mk('span'); linkOK.append(linkTick, linkWords);
@@ -345,26 +396,84 @@ function form(f, info, send, whatText) {
     const requireTick = (tick, error, words) => {
         sayIt(error, words); tick.setAttribute('aria-describedby', error.id); tick.focus();
     };
-    f.body.append(nameL, name, meta, group, peopleBox, linkOK, linkError, secretOK, secretError);
+    f.body.append(nameL, name, via, meta, group, peopleBox, linkOK, linkError, secretOK, secretError);
     const go = primary('Share', null);
     f.acts.replaceChildren(btn('Cancel', 'btn', close), go);
 
     const parseEmails = () => emails.value.split(/[\n,;]+/).map(s => s.trim()).filter(Boolean);
-    const aud = () => Object.keys(radios).find(k => radios[k].checked) || 'people';
+    const aud = () => Object.keys(radios).find(k => radios[k].checked && !radios[k].closest('label').hidden) || 'people';
+    const needsConnect = () => aud() === 'people' && cur.email && !cur.connected;
     const sync = () => {
+        // What the chosen service can do: a service that cannot share by email has no Specific people; one that makes no links has no link choices.
+        radios.people.closest('label').hidden = !cur.email;
+        for (const v of ['team', 'public']) if (radios[v]) radios[v].closest('label').hidden = !cur.link;
+        if (!Object.values(radios).some(r => r.checked && !r.closest('label').hidden)) {
+            const first = Object.values(radios).find(r => !r.closest('label').hidden);
+            if (first) first.checked = true;
+        }
+        hints.people.textContent = `Only the people you add, by email. ${cur.label} emails each one an invitation; they sign in to ${cur.label} to open it. View only.`;
+        meta.textContent = `${size >= 1024 ? Math.round(size / 1024) + ' KB' : size + ' bytes'} · ${whatText}. Shared as a copy in ${cur.label} › Shared from Coral; later changes here are not shared.`;
         const a = aud(), link = a !== 'people';
         peopleBox.hidden = link;
+        connectBox.hidden = !needsConnect();
+        emailsL.hidden = emails.hidden = needsConnect();
+        connectWords.textContent = cur.reconnect
+            ? `Your ${cur.label} sign-in for sharing with people ended. Connect it again to share with people by email.`
+            : `Sharing with people by email needs one more step: ${cur.label} asks you to allow Coral to share the files you choose. Coral cannot read your other files that way.`;
+        connectGo.textContent = `Connect ${cur.label} sharing…`;
         linkOK.hidden = !link; secretOK.hidden = !(link && info.secret);
         linkWords.textContent = a === 'team' ? `I understand anyone in ${info.team || 'my team'} who has the link can open it.` : 'I understand anyone with the link can open and download this file.';
         const n = parseEmails().length;
         go.textContent = a === 'people' ? (n ? `Share with ${n} ${n === 1 ? 'person' : 'people'}` : 'Share with people') : a === 'team' ? 'Create team link' : 'Create public link';
-        go.disabled = !link && n === 0;
+        go.disabled = !link && (n === 0 || needsConnect());
         go.setAttribute('aria-disabled', String(link && (!linkTick.checked || (info.secret && !secretTick.checked))));
         if (!link || linkTick.checked) clearNotice(linkTick, linkError);
         if (!link || secretTick.checked) clearNotice(secretTick, secretError);
     };
+    // Connect the chosen service's sharing sign-in from here and read the list until it says connected (or the sign-in ends); the same dialog goes on.
+    const connectSharing = async () => {
+        const mine = cur;
+        sayIt(f.say, '');
+        busy(true);
+        const res = await call('POST', `${PROVIDERS}/${encodeURIComponent(mine.id)}/connect`, {});
+        if (!f.body.isConnected || !dialog.open) return;
+        busy(false);
+        if (res.status !== 200) {
+            const code = String(res.body.code || '');
+            if (code === 'open_on_127') {
+                const m = /http:\/\/127\.0\.0\.1:(\d{2,5})/.exec(String(res.body.error || ''));
+                sayIt(f.say, `${mine.label} connects only with Coral open at http://127.0.0.1:${m ? m[1] : (location.port || '8420')}/. Open it there and share again.`);
+                return;
+            }
+            sayIt(f.say, connectErrors[code] || `${mine.label} sign-in didn't start. Try again.`);
+            return;
+        }
+        const url = String(res.body.authorize_url || '');
+        if (!url.startsWith('https://')) { sayIt(f.say, `${mine.label} sign-in didn't start. Try again.`); return; }
+        window.open(url, '_blank', 'noopener');
+        const link = mk('a', null, `Open ${mine.label} to sign in`); link.href = url; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.title = 'Opens a new tab';
+        connectWords.replaceChildren(`Waiting for you to click Allow in ${mine.label}… If its tab didn't open: `, link, '.');
+        connectWords.setAttribute('role', 'status'); connectGo.hidden = true;
+        const until = Date.now() + CONNECT_FOR_MS;
+        const tick = async () => {
+            if (!f.body.isConnected || !dialog.open) return; // closed: stop reading
+            const list = await loadProviders();
+            if (!f.body.isConnected || !dialog.open) return;
+            const now = list.find(p => p.id === mine.id);
+            if (now && now.connected) { mine.connected = true; mine.reconnect = false; connectGo.hidden = false; connectWords.removeAttribute('role'); sync(); sayIt(f.say, `${mine.label} sharing is connected.`); return; }
+            if (!now || !now.pending || Date.now() >= until) {
+                connectGo.hidden = false; connectWords.removeAttribute('role'); sync();
+                sayIt(f.say, `The ${mine.label} sign-in was cancelled or didn't finish. Nothing was connected. Connect again to try once more.`);
+                return;
+            }
+            setTimeout(tick, CONNECT_POLL_MS);
+        };
+        setTimeout(tick, CONNECT_POLL_MS);
+    };
     for (const r of Object.values(radios)) r.addEventListener('change', () => { linkTick.checked = false; secretTick.checked = false; clearNotice(linkTick, linkError); clearNotice(secretTick, secretError); sync(); });
     emails.addEventListener('input', sync); linkTick.addEventListener('change', sync); secretTick.addEventListener('change', sync);
+    // The default is Specific people when the service can do it, else its first link choice.
+    (cur.email ? radios.people : (cur.link ? (radios.team || radios.public) : radios.people)).checked = true;
     sync();
     go.addEventListener('click', async () => {
         sayIt(f.say, '');
@@ -380,41 +489,44 @@ function form(f, info, send, whatText) {
             }
         }
         if (a === 'people') {
+            if (needsConnect()) { sayIt(f.say, `Connect ${cur.label} sharing first.`); return; }
             const bad = list.find(e => !EMAIL_RE.test(e));
             if (bad) { sayIt(f.say, `“${bad.slice(0, 80)}” is not an email address.`); emails.focus(); return; }
             if (list.length > 20) { sayIt(f.say, 'Share with 20 people at most.'); emails.focus(); return; }
         }
         if (!name.value.trim()) { sayIt(f.say, 'Give the file a name recipients will see.'); name.focus(); return; }
         busy(true);
-        const res = await send({ name: name.value.trim(), audience: a, emails: a === 'people' ? list : [], expire: true, confirm: true, ...(a !== 'people' && info.secret ? { secret_ok: secretTick.checked } : {}) });
+        const mine = cur;
+        const res = await send({ name: name.value.trim(), ...(mine.id !== 'dropbox' || provs.length > 1 ? { provider: mine.id } : {}), audience: a, emails: a === 'people' ? list : [], expire: true, confirm: true, ...(a !== 'people' && info.secret ? { secret_ok: secretTick.checked } : {}) });
         if (!f.body.isConnected) return; // closed (or opened again) meanwhile: this answer is not the dialog's any more
-        if (!f.body.isConnected) return;
-    busy(false);
-        if (res.status === 200) { shared(f, res.body, a); return; }
+        busy(false);
+        if (res.status === 200) { shared(f, res.body, a, mine); return; }
         if (res.body.code === 'sign_in_again') { signInAgain(f); return; }
-        sayIt(f.say, String(res.body.error || 'Dropbox did not share it. Try again.'));
+        if (res.body.code === 'provider_not_connected') { mine.connected = false; mine.reconnect = res.body.reconnect === true; } // its sign-in is gone: the box offers Connect, and the refusal stays said below
+        sayIt(f.say, String(res.body.error || `${mine.label} did not share it. Try again.`));
         sync();
     });
     name.focus();
 }
 
 // shared is the dialog after the press: the link (when there is one) with its actions, or who it went to.
-function shared(f, res, a) {
+function shared(f, res, a, prov) {
+    const label = (prov && prov.label) || 'Dropbox';
     f.body.replaceChildren(); sayIt(f.say, '');
-    f.h.textContent = `Shared ${res.name || ''} via Dropbox`.replace('  ', ' ');
-    f.body.append(mk('p', 'settings-hint', `A copy in Dropbox › Shared from Coral${res.folder ? ' › ' + String(res.folder).split('/').pop() : ''}.`));
+    f.h.textContent = `Shared ${res.name || ''} via ${label}`.replace('  ', ' ');
+    f.body.append(mk('p', 'settings-hint', `A copy in ${label} › Shared from Coral${res.folder ? ' › ' + String(res.folder).split('/').pop() : ''}.`));
     const acts = [];
     if (a === 'people') {
         const n = Number(res.people || 0);
-        f.body.append(mk('p', 'dropbox-share-who', `Shared with ${n} ${n === 1 ? 'person' : 'people'}, view only. Dropbox emailed ${n === 1 ? 'them' : 'each of them'} an invitation.`));
-    } else if (safeLink(res.link)) {
+        f.body.append(mk('p', 'dropbox-share-who', `Shared with ${n} ${n === 1 ? 'person' : 'people'}, view only. ${label} emailed ${n === 1 ? 'them' : 'each of them'} an invitation.`));
+    } else if (safeProviderLink(res.link, prov)) {
         const link = mk('input', 'settings-input dropbox-share-link'); link.type = 'text'; link.readOnly = true; link.value = res.link; link.setAttribute('aria-label', 'The shared link');
         f.body.append(link);
         const exp = res.expires_at ? new Date(res.expires_at) : null;
-        f.body.append(mk('p', 'dropbox-share-who', `${a === 'team' ? 'Anyone in your Dropbox team who has this link' : 'Anyone with this link'} can view and download this file. ${exp && !Number.isNaN(exp.getTime()) ? 'It expires on ' + exp.toLocaleDateString() + '.' : 'It does not expire.'}`));
+        f.body.append(mk('p', 'dropbox-share-who', `${a === 'team' ? `Anyone in your ${label} team who has this link` : 'Anyone with this link'} can view and download this file. ${exp && !Number.isNaN(exp.getTime()) ? 'It expires on ' + exp.toLocaleDateString() + '.' : 'It does not expire.'}`));
         acts.push(primary('Copy link', async () => { try { await navigator.clipboard.writeText(res.link); sayIt(f.say, ''); let ok = f.body.querySelector('.dropbox-share-copied'); if (!ok) { ok = mk('p', 'settings-hint dropbox-share-copied'); ok.setAttribute('role', 'status'); f.body.append(ok); } ok.textContent = ''; ok.textContent = 'Copied.'; } catch { link.select(); sayIt(f.say, 'Copy it from the box above.'); } }));
         if (typeof navigator.share === 'function') acts.push(btn('Share…', 'btn', () => { navigator.share({ url: res.link }).catch(() => {}); }));
-        const open = mk('a', 'btn', 'Open in Dropbox'); open.href = res.link; open.target = '_blank'; open.rel = 'noopener noreferrer'; open.setAttribute('aria-label', 'Open in Dropbox (opens a new tab)'); open.title = 'Opens a new tab'; acts.push(open); // it says it opens a new tab (SHOULD 4)
+        const open = mk('a', 'btn', `Open in ${label}`); open.href = res.link; open.target = '_blank'; open.rel = 'noopener noreferrer'; open.setAttribute('aria-label', `Open in ${label} (opens a new tab)`); open.title = 'Opens a new tab'; acts.push(open); // it says it opens a new tab (SHOULD 4)
     } else {
         f.body.append(mk('p', null, 'Shared. Open Settings to see it.'));
     }

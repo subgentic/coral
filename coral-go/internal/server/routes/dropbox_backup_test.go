@@ -59,7 +59,10 @@ func newBackupEnv(t *testing.T) *backupEnv {
 	e := newDropboxEnv(t)
 	require.Contains(t, e.signIn(""), "Connected")
 	be := &backupEnv{dropboxEnv: e, private: map[string]bool{}}
+	e.h.SetShareConnections(store.NewShareConnectionStore(e.db, store.NewRemoteServerStore(e.db, e.h.dbx.dataDir))) // task #25474: people are shared with through the share app's own sign-in
+	e.h.shareKeyFunc = func() string { return shareTestKey }
 	be.b = e.h.NewDropboxBackup(store.NewDropboxOutbox(e.db))
+	be.connectShare()
 	be.b.private = func(context.Context, []string) (map[string]bool, error) { // a copy, taken under the lock: the worker reads while a hook may write
 		be.privMu.Lock()
 		defer be.privMu.Unlock()
@@ -71,6 +74,12 @@ func newBackupEnv(t *testing.T) *backupEnv {
 	}
 	be.b.power = func() (bool, bool) { return false, false }
 	return be
+}
+
+// connectShare stores the share app's sign-in for the fake account, as a finished "Connect" would.
+func (be *backupEnv) connectShare() {
+	be.t.Helper()
+	require.NoError(be.t, be.h.shareTokens.Save(context.Background(), "dropbox", be.dbx.account, "share-refresh-0"))
 }
 
 // put stores an artifact as an agent's upload, which queues it.

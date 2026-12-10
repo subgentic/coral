@@ -616,6 +616,7 @@
   "setup_agent_browser.test.js": 1,
   "setup_code_settings_browser.test.js": 2,
   "share_artifact_tab_browser.test.js": 2,
+  "share_providers_browser.test.js": 2,
   "sidebar_choice_browser.test.js": 4,
   "sidebar_end_browser.test.js": 2,
   "sidebar_header_browser.test.js": 6,

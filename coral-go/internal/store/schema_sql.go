@@ -722,6 +722,16 @@ CREATE TABLE IF NOT EXISTS google_connection (
     connected_at  TEXT
 );
 
+-- Share providers' sign-ins (task #25474): one row per provider id ("dropbox" today), separate from every other sign-in. The refresh token is sealed like
+-- the others (AAD "share-token:<provider>:<account>"), so it moves with a key rotation and is discarded by a re-key; state is connected, reconnect or disconnected.
+CREATE TABLE IF NOT EXISTS share_connections (
+    provider_id   TEXT PRIMARY KEY,
+    account_id    TEXT,
+    refresh_token TEXT,
+    state         TEXT NOT NULL DEFAULT 'disconnected',
+    connected_at  TEXT
+);
+
 CREATE TABLE IF NOT EXISTS dropbox_connection (
     id              INTEGER PRIMARY KEY CHECK (id = 1),
     server_id       TEXT NOT NULL,
