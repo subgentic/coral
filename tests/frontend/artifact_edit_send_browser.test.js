@@ -34,7 +34,8 @@ const hexOf = data => String(data.digest || data.hex || data.id || '').replace(/
         await client.Input.dispatchMouseEvent({type:'mouseReleased',...r,button:'left',clickCount:1});
     };
     const edit = async () => { if(await ev(`document.querySelector('.artifact-viewer-edit').getClientRects().length > 0`)) await nativeClick('.artifact-viewer-edit'); else { await nativeClick('.artifact-viewer-more'); await waitFor(`!document.querySelector('.artifact-viewer-menu').hidden`,'phone More actions',5000); await nativeClick('.artifact-viewer-edit-item'); } };
-    const type = async (oldText,newText) => { await ev(`(()=>{const e=[...document.querySelectorAll('.amd-text')].find(e=>e.textContent===${JSON.stringify(oldText)});if(!e)throw Error('No editable words');e.focus();const r=document.createRange();r.selectNodeContents(e);const s=getSelection();s.removeAllRanges();s.addRange(r);})()`);await client.Input.insertText({text:newText}); };
+    // Edit opens Live (#25475); these flows type in Raw text: select the words in the source and type over them with a real key insert
+    const type = async (oldText,newText) => { if(!(await ev(`!!document.querySelector('.amd-raw')`))) { await nativeClick('.amd-mode-raw'); await waitFor(`!!document.querySelector('.amd-raw')`,'Raw text',5000); } await ev(`(()=>{const t=document.querySelector('.amd-raw'),o=${JSON.stringify(oldText)},i=t.value.indexOf(o);if(i<0)throw Error('No such words in the source: '+o);t.focus();t.setSelectionRange(i,i+o.length);return true;})()`);await client.Input.insertText({text:newText}); };
     const shot = async name => { const dir=process.env.CORAL_SCREENSHOT_DIR;if(!dir)return;fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,name+'.png'),Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64')); };
     const open = async (hex,name) => { await ev(`import((window.__coralStatic||'/static/')+'artifact_viewer.js').then(v=>v.openArtifactViewer('${hex}',{board:'${B}',server:'local',filename:${JSON.stringify(name)},mediaType:'text/markdown'}))`);await waitFor(`!!document.querySelector('#artifact-viewer .artifact-viewer-markdown')`,'the real Markdown document',10000); };
     try {
@@ -54,7 +55,7 @@ const hexOf = data => String(data.digest || data.hex || data.id || '').replace(/
             const original=await upload(name,source);await open(original,name);
             await waitFor(`!document.querySelector('.artifact-viewer-edit').hidden`,'owner Edit',10000);
             await shot(`edit-send-before-${w}-${font}`);
-            await edit();await waitFor(`!!document.querySelector('.amd-text')`,'editable words',8000);await type('careful sentence','clear sentence');await nativeClick('.amd-save');
+            await edit();await waitFor(`!!document.querySelector('.amd-pm')`,'editable words',8000);await type('careful sentence','clear sentence');await nativeClick('.amd-save');
             await waitFor(`!document.querySelector('.amd-editor') && !document.querySelector('.artifact-edit-send-action').hidden`,'saved version offers separate Send',12000);
             const versions=(await person('GET',`/api/artifacts/${original}/versions`)).data;assert.equal(versions.length,2);const savedHex=hexOf(versions.find(v=>v.is_latest)||versions[versions.length-1]);
             assert.deepEqual(Buffer.from(await bytes(savedHex)),Buffer.from(source.replace('careful sentence','clear sentence')));

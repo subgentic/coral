@@ -22,9 +22,9 @@ function until(predicate) {
 test('only the server owner capability exposes Edit; opening/cancelling retains exact document context', async () => {
     viewer.openArtifactViewer(hex,{board:'dev',server:'local',filename:'report.md'});
     await until(() => document.querySelector('.artifact-viewer-edit') && !document.querySelector('.artifact-viewer-edit').hidden);
-    document.querySelector('.artifact-viewer-edit').click(); await until(() => !!document.querySelector('.amd-text'));
+    document.querySelector('.artifact-viewer-edit').click(); await until(() => !!document.querySelector('.amd-mode-live[aria-pressed="true"]')); // Edit opens Live (#25475)
     assert.equal(document.querySelector('.artifact-viewer-close').closest('#artifact-viewer').classList.contains('av-markdown-edit'),true);
-    const span=[...document.querySelectorAll('.amd-text')].find(e=>e.textContent==='An original sentence.'); span.textContent='A changed sentence.';span.dispatchEvent(new Event('blur'));
+    document.querySelector('.amd-mode-raw').click(); const raw=document.querySelector('.amd-raw'); assert.ok(raw.value.includes('An original sentence.')); raw.value=raw.value.replace('An original sentence.','A changed sentence.'); raw.dispatchEvent(new Event('input'));
     document.querySelector('.amd-cancel').click(); assert.ok(document.querySelector('.amd-discard[open]'));
     document.querySelector('.amd-discard .btn:not(.btn-danger)').click(); assert.ok(document.querySelector('.amd-editor'));
     document.querySelector('.amd-cancel').click();document.querySelector('.amd-discard .btn-danger').click();

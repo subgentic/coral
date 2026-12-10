@@ -15,7 +15,7 @@ const BASE = require('./test_base').BASE;
  const tap=async selector=>{const p=await rect(selector);await client.Input.dispatchTouchEvent({type:'touchStart',touchPoints:[{...p,id:1}]});await client.Input.dispatchTouchEvent({type:'touchEnd',touchPoints:[]});};
  const shot=async name=>{if(!process.env.CORAL_SCREENSHOT_DIR)return;fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true});fs.writeFileSync(path.join(process.env.CORAL_SCREENSHOT_DIR,name+'.png'),Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));};
  const opened=()=>waitFor(`!document.querySelector('.artifact-viewer-menu').hidden`,'menu open',5000);
- const editing=()=>waitFor(`!!document.querySelector('.amd-text')`,'one activation opens editor',8000);
+ const editing=()=>waitFor(`!!document.querySelector('.amd-editor .amd-mode-live[aria-pressed="true"]')`,'one activation opens the editor, in Live (#25475)',8000);
  const cancel=async()=>{await click('.amd-cancel');await waitFor(`!document.querySelector('.amd-editor')`,'unchanged editor cancelled',5000);};
  try {
   await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
