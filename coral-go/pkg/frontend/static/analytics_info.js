@@ -21,7 +21,7 @@ export const INFO = {
     'Cache write': ['Tokens saved to the provider’s cache for later turns.'],
     'Spend over time': ['The running total of spend across this range.'],
     'Limit waits': ['When an agent hits its vendor limit it waits, then resumes at the reset time or earlier. Counted per agent and day.', '“Early” means Coral or you resumed the agent before the reset time the vendor gave.'],
-    'Outside calls': ['How often agents called a service outside this computer: GitHub, a Git remote, a package registry, a website, an SSH host or an MCP server. Counted from the transcripts Coral already reads; nothing is sent anywhere and no command, address or argument is kept.',
+    'External API calls': ['How often agents called a service outside this computer: GitHub, a Git remote, a package registry, a website, an SSH host or an MCP server. Counted from the transcripts Coral already reads; nothing is sent anywhere and no command, address or argument is kept.',
         'These are calls, not requests: one command can make many requests. A build or test that fetches files inside its own process is not seen, and a command Coral does not recognise is not counted, so the figures are a floor.'],
     'Waste': ['Input an agent paid for again without learning anything new. Counted per agent from the transcripts Coral already reads.',
         T('Re-read', 'Share of input tokens that were the earlier conversation read again.'),
