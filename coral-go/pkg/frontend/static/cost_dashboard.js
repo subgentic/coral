@@ -15,7 +15,7 @@ import { isPhoneLayout } from './phone_layout.js';
 import { loadStyles } from './lazy_styles.js';
 await loadStyles('cost_dashboard.css'); // the page's rules are not in the start's stylesheet: they arrive before the page is drawn or shown (#10706)
 const { dataTable, tableState, link: dtLink, chip, tag, avatar } = await importOnce('./data_table.js'); // the shared table (#7743)
-importOnce('./data_table_text_size.js').catch(() => {}); // the tables' text-size watcher (task #25626) is in this tab's group, so the first visit asks for no file of its own (task #25650)
+await importOnce('./data_table_text_size.js').catch(() => {}); // the tables' text-size watcher (task #25626) is in this tab's group, so the first visit asks for no file of its own (task #25650)
 const { showViews, syncRangeLine, phoneOneLine } = await importOnce('./analytics_views.js'); // the sidebar's list of views and the page's title (#7473)
 const agentDetail = await importOnce('./analytics_agent.js'); // one agent over the range, opened from By agent (#7930)
 const series = await importOnce('./analytics_series.js'); // the lines over time above By provider, By model, By team and By agent (#7857)
