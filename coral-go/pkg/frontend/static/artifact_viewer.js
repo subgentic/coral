@@ -6,7 +6,7 @@
  * Download button keeps the original bytes one click away, through Coral Hub too. */
 import { isPhoneLayout } from './phone_layout.js';
 import { markHidden } from './visible_marks.js';
-import { copyText, escapeHtml, renderMarkdownStrict, highlightCodeIn, keepFragmentsInside, fileIdOf, versionLineOf, copyFileId } from './utils.js';
+import { copyText, escapeHtml, renderMarkdownStrict, highlightCodeIn, keepFragmentsInside, fileIdOf, versionLineOf } from './utils.js';
 import { serverUrl, artifactPath, isCloud, contextServer, normServer } from './server_base.js';
 import { manifestDownload } from './artifact_address.js';
 
@@ -663,3 +663,10 @@ export function openArtifactViewer(hex, opts = {}) {
     document.dispatchEvent(new CustomEvent('coral:artifact-viewer-closed'));
 }
 
+export function copyFileId(it, toast) { // Copy file ID (#14178): off the start path (task #25544). A lazy module may import only startup modules (import_hygiene), and an importOnce before the copy would lose Safari's click over http, so team_artifacts_page.js has its own copy.
+    const id = fileIdOf(it);
+    if (!id) return Promise.resolve(false);
+    const say = (t, bad) => { try { toast?.(t, bad); } catch { /* the toast is a courtesy */ } };
+    const failed = () => { say('The file ID could not be copied', true); return false; };
+    return copyText(id).then(ok => { if (!ok) return failed(); say('File ID copied'); return true; });
+}

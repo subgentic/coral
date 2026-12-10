@@ -26,7 +26,7 @@ const { BASE } = require('./test_base');
             window.__clipboard = navigator.clipboard;
             window.__execCopy = document.execCommand.bind(document);
             const st = window.__coralStatic || '/static/';
-            window.__copyUtils = await import(st + 'utils.js');
+            window.__copyUtils = await import(st + 'utils.js'); window.__copyClip = await import(st + 'artifact_viewer.js');
             const host = document.createElement('div'); host.id = 'clipboard-test'; host.style.cssText = 'position:fixed;top:100px;left:20px;z-index:99999;background:var(--bg-primary);padding:12px';
             const branch = document.createElement('span'); branch.className = 'branch-chip';
             const text = document.createElement('span'); text.className = 'branch-text'; text.textContent = 'feature/clipboard';
@@ -34,7 +34,7 @@ const { BASE } = require('./test_base');
             for (const [id, label, run] of [
                 ['folder','Copy folder',() => window.copyFolderPath('/tmp/Coral notes/é.txt')],
                 ['file','Copy file',() => window.copyFilePath('/tmp/second.txt')],
-                ['id','Copy ID',() => __copyUtils.copyFileId({file_id:'a'.repeat(32)}, __copyUtils.showToast)]
+                ['id','Copy ID',() => __copyClip.copyFileId({file_id:'a'.repeat(32)}, __copyUtils.showToast)]
             ]) { const b = document.createElement('button'); b.id = 'clipboard-' + id; b.textContent = label; b.onclick = run; host.append(b); }
             document.body.append(host);
         })()`);

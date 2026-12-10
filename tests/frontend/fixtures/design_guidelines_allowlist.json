@@ -9,7 +9,6 @@
   },
   "coral-go/pkg/frontend/static/css/agentic.css": {
    "height: .activity-chart-mode button { min-height: 24px }": 1,
-   "height: .task-completion-form textarea { min-height: 72px }": 1,
    "radius: 14px 14px 0 0": 1,
    "radius: 22px": 1,
    "radius: 2px": 2,
