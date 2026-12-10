@@ -103,6 +103,7 @@ function menuEntries(viewLabels = new Set(), phoneNav = false) {
         if (!viewLabels.has('Docs')) { const docs = entry('menu_book', 'Docs', { action: 'm-switch-nav-tab' }); docs.dataset.arg = 'docs'; out.push(docs); } // not twice: the views above may already be Docs and Computers (#14785); the position is the same
         if (!viewLabels.has('Computers')) out.push(entry('dns', 'Computers', { action: 'm-close-top-bar-settings-then-show-servers-modal' }));
         out.push(entry('code', 'GitHub', { href: 'https://github.com/subgentic/coral' }));
+        out.push(entry(document.querySelector('.overflow-menu-item[href*="discord.gg"] svg')?.cloneNode(true) || 'forum', 'Join our Discord', { href: 'https://discord.gg/qhfgY57AZn' }));
         const signOut = account && [...account.querySelectorAll('button.overflow-menu-item')].find(item => item.textContent.trim() === 'Sign out');
         if (signOut) out.push(entry('lock', 'Sign out', { onClick: () => signOut.click() }));
         return out;

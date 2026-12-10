@@ -49,9 +49,9 @@ const BASE = require('./test_base').BASE;
         await ev(`document.querySelector('.cloud-account-btn').click(); true`);
         assert.equal(await ev(`document.querySelector('.cloud-account-btn').getAttribute('aria-expanded')`), 'true');
         await waitFor(`!document.querySelector('#cloud-account-menu a[href="/saved"]')`,'account-only Hub nav loaded');
-        assert.deepEqual(await ev(`[...document.querySelectorAll('#cloud-account-menu > *')].map(e => e.textContent)`), ['tester@example.com', 'Settings', 'Account', 'Docs', 'Computers', 'GitHub', 'Sign out'], 'the six in the Operator\'s order (#14764), for an account-only Hub');
+        assert.deepEqual(await ev(`[...document.querySelectorAll('#cloud-account-menu > *')].map(e => e.textContent)`), ['tester@example.com', 'Settings', 'Account', 'Docs', 'Computers', 'GitHub', 'Join our Discord', 'Sign out'], 'the seven in the Operator\'s order (#14764), for an account-only Hub');
         const links = await ev(`[...document.querySelectorAll('#cloud-account-menu a')].map(a => ({ text: a.textContent, href: a.getAttribute('href'), role: a.getAttribute('role'), cls: a.className, target: a.getAttribute('target'), resolved: new URL(a.href).origin === location.origin }))`);
-        assert.deepEqual(links, [{ text: 'Account', href: '/account', role: 'menuitem', cls: 'menu-item overflow-menu-item', target: null, resolved: true }, { text: 'GitHub', href: 'https://github.com/subgentic/coral', role: 'menuitem', cls: 'menu-item overflow-menu-item', target: null, resolved: false }]);
+        assert.deepEqual(links, [{ text: 'Account', href: '/account', role: 'menuitem', cls: 'menu-item overflow-menu-item', target: null, resolved: true }, { text: 'GitHub', href: 'https://github.com/subgentic/coral', role: 'menuitem', cls: 'menu-item overflow-menu-item', target: null, resolved: false }, { text: 'Join our Discord', href: 'https://discord.gg/qhfgY57AZn', role: 'menuitem', cls: 'menu-item overflow-menu-item', target: null, resolved: false }]);
         if (process.env.CORAL_SCREENSHOT_DIR) { fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR, { recursive: true }); fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/hub-account-menu.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); }
         await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); true`);
         assert.equal(await ev(`document.querySelector('.cloud-account-btn').getAttribute('aria-expanded')`), 'false');
@@ -83,9 +83,10 @@ const BASE = require('./test_base').BASE;
             if(process.env.CORAL_SCREENSHOT_DIR){if(width===1280)await ev(`(()=>{if(document.getElementById('nav-more-menu').hidden)(${visibleButton}).click();return true})()`); /* open it again for the picture: the nav's layout pass may have closed it */ fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true});fs.writeFileSync(process.env.CORAL_SCREENSHOT_DIR+'/hub-account-'+width+'.png',Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));}
         }
         for(const {width,section} of accountSections){
-            assert.deepEqual(section.map(e=>e.label),['Settings','Account','Docs','Computers','GitHub','Sign out'],width+': exact Hub account section');
+            assert.deepEqual(section.map(e=>e.label),['Settings','Account','Docs','Computers','GitHub','Join our Discord','Sign out'],width+': exact Hub account section');
             assert.ok(section.every(e=>e.icon!=='open_in_new'),width+': Hub entries use their own icons');
             assert.equal(section.find(e=>e.label==='GitHub').href,'https://github.com/subgentic/coral');
+            assert.equal(section.find(e=>e.label==='Join our Discord').href,'https://discord.gg/qhfgY57AZn');
             assert.ok(section.every(e=>!e.target),width+': same-tab destinations');
         }
         console.log('1b. The Hub\'s pinned Coral version: one quiet line under the email, only for a plain version');

@@ -52,8 +52,8 @@ const HB = "[...document.querySelectorAll('button.phone-menu-btn[data-hamburger]
         await ev(`document.body.classList.add('phone-nav-on'); true`);
         let items = await open().catch(e => { problems.push('with the bottom bar on: ' + e.message); return []; });
         for (const l of ['Settings', 'Docs', 'Computers', 'GitHub', 'Sign out']) once(items, 'with the bottom bar on', l);
-        const at = l => items.findIndex(x => x.endsWith(l)), order = ['Settings', 'Docs', 'Computers', 'GitHub', 'Sign out'].map(at);
-        if (order.some((v, i) => v < 0 || (i && v < order[i - 1]))) problems.push(`with the bottom bar on: Docs and Computers are in the account section's order (Settings, Docs, Computers, GitHub, Sign out; #14785), not up with the tabs: ${JSON.stringify(items)}`);
+        const at = l => items.findIndex(x => x.endsWith(l)), order = ['Settings', 'Docs', 'Computers', 'GitHub', 'Join our Discord', 'Sign out'].map(at);
+        if (order.some((v, i) => v < 0 || (i && v < order[i - 1]))) problems.push(`with the bottom bar on: Docs and Computers are in the account section's order (Settings, Docs, Computers, GitHub, Join our Discord, Sign out; #14785), not up with the tabs: ${JSON.stringify(items)}`);
         for (const l of ['Home', 'Inbox', 'Automations', 'Analytics']) if (items.some(x => x.endsWith(l))) problems.push(`with the bottom bar on: "${l}" is in the menu though the bar has it: ${JSON.stringify(items)}`);
         await ev(`(() => { const a = document.getElementById('cloud-account-menu'); window.__acct = a; a.remove(); return true; })()`);
         items = await open().catch(e => { problems.push('with the account section not drawn: ' + e.message); return []; });
