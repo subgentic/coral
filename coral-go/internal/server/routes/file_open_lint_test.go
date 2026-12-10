@@ -4,7 +4,6 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
@@ -86,7 +85,7 @@ var reviewedFileOpens = map[string]string{
 }
 
 func TestFileOpensInRoutesAreReviewed(t *testing.T) {
-	files, err := filepath.Glob("*.go")
+	files, err := serverTreeGoFiles()
 	if err != nil {
 		t.Fatal(err)
 	}

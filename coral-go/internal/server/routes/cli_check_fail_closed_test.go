@@ -119,7 +119,7 @@ func TestThemeCLIHonoursConfiguredPaths(t *testing.T) {
 // theme generator did). The two that remain are the launch pre-check, which resolves the configured path first, and the test seam.
 func TestHandlersDoNotLookUpAgentCLIsOnPathThemselves(t *testing.T) {
 	allowed := map[string]int{"sessions_launch_session.go": 1, "system_cli_check.go": 1}
-	files, err := filepath.Glob("*.go")
+	files, err := serverTreeGoFiles()
 	require.NoError(t, err)
 	for _, f := range files {
 		if strings.HasSuffix(f, "_test.go") {

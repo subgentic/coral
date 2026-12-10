@@ -2,7 +2,6 @@ package routes
 
 import (
 	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -14,7 +13,7 @@ import (
 // Security's MUST 1). This test fails if any function in this package derives an IP from
 // r.RemoteAddr and calls IsLoopback on it, so the next copy fails the build.
 func TestNoRemoteAddrLoopbackCheckInRoutes(t *testing.T) {
-	files, err := filepath.Glob("*.go")
+	files, err := serverTreeGoFiles()
 	if err != nil {
 		t.Fatal(err)
 	}

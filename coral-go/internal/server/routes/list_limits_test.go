@@ -43,7 +43,7 @@ func TestClampLimit(t *testing.T) {
 // goes through clampLimit or clampOffset.
 func TestListLimitsAlwaysClamped(t *testing.T) {
 	read := regexp.MustCompile(`queryInt\(r, "(limit|offset|events_limit|[a-z_]+_limit)"`)
-	files, err := filepath.Glob("*.go")
+	files, err := serverTreeGoFiles()
 	require.NoError(t, err)
 	var bad []string
 	for _, f := range files {

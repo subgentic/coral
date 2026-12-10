@@ -80,7 +80,7 @@ func TestAStoredObjectIsNamedByItsBytesAndNeverReplaced(t *testing.T) {
 // No other file of the routes package writes into the objects folder (every writer hashes the bytes first and names the object by the hash, so even a rewrite of an existing name holds the same bytes; cross_team_pending.go only checks objects exist): the files that name the folder (or its helper) AND write a file are exactly these. A new one is a new way to write a stored object: review it, and
 // that it names by hash and never replaces, before it goes in this list.
 func TestOnlyTheReviewedFilesWriteIntoTheObjectsFolder(t *testing.T) {
-	names, err := filepath.Glob("*.go")
+	names, err := serverTreeGoFiles()
 	require.NoError(t, err)
 	refs := regexp.MustCompile(`"artifacts", "objects"|artifactDir\(\)|objectsDir\(`)
 	writes := regexp.MustCompile(`writeFileAtomic\(|os\.WriteFile\(|os\.Rename\(|os\.Create\(|os\.CreateTemp\(|os\.OpenFile\(|os\.Link\(`)
