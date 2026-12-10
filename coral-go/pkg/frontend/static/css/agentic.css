@@ -656,8 +656,6 @@ body.panel-dragging .agentic-state {
     border-top: 1px solid var(--border);
 }
 .task-completion-form .task-confirm-inline { gap: 12px; }
-.task-completion-form label { margin-bottom: 0; }
-.task-completion-form textarea { resize: vertical; min-height: 72px; }
 .task-completion-hint,
 .task-completion-required { color: var(--text-secondary); font-size: var(--fs-base); margin: 0; }
 .task-completion-required { padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-primary); }
@@ -887,7 +885,6 @@ body.panel-dragging .agentic-state {
     font-weight: var(--fw-strong);
     padding: 2px 8px;
     border-radius: var(--radius-sm);
-    text-transform: uppercase;
     letter-spacing: var(--ls-caps);
 }
 

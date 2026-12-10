@@ -145,20 +145,6 @@
 .mb-sleep-banner { margin: 8px 16px 12px; flex-shrink: 0; } /* above the message list, not in it (#8453); where it sits: what it looks like is the one notice's (.notice, layout.css) */
 .mb-sleep-banner .material-icons { font-size: var(--icon-size); }
 
-.restart-spinner {
-    display: inline-block;
-    width: 24px;
-    height: 24px;
-    border: 3px solid var(--border);
-    border-top-color: var(--accent);
-    border-radius: 50%;
-    animation: restart-spin 0.8s linear infinite;
-    margin-bottom: 12px;
-}
-
-@keyframes restart-spin {
-    to { transform: rotate(360deg); }
-}
 
 /* Sleeping agent in sidebar — grey out text but keep controls visible */
 .session-group-item.sleeping .session-label, .session-group-item.sleeping .chip {
@@ -2412,11 +2398,6 @@ div.overflow-menu-note { margin: 0; padding: 6px 12px 2px; } /* a row menu's fir
 }
 
 .color-swatch {
-    width: 28px;
-    height: 28px;
-    border-radius: var(--radius-sm);
-    border: 2px solid transparent;
-    cursor: pointer;
     transition: border-color 0.1s, transform 0.1s;
 }
 
@@ -3577,7 +3558,7 @@ body:has(#launch-modal[style*="flex"] :is(#launch-tmux-slot, #team-tmux-slot)[da
 .hooks-missing-chip { margin-left: 6px; color: var(--text-primary); background: color-mix(in srgb, var(--warning) 22%, var(--bg-secondary)); border: 1px solid color-mix(in srgb, var(--warning) 55%, var(--border)); white-space: nowrap; }
 
 /* The agent choice in New Agent's first step (#6199): the label, then a radio group of chips under the folder; 44 px on a phone. */
-.launch-agent-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 4px; }
+.launch-agent-pick { flex-wrap: wrap; align-items: center; }
 .launch-agent-pick-label { width: 100%; font-size: var(--fs-md); color: var(--text-secondary); }
 .launch-agent-opt { display: inline-flex !important; flex-direction: row !important; align-items: center; gap: 6px; margin: 0; padding: 6px 12px; min-height: var(--control-compact-height, 32px); border: 1px solid var(--control-border, var(--border)); border-radius: var(--radius-md); background: var(--bg-tertiary); color: var(--text-primary); cursor: pointer; font-size: var(--fs-md); width: auto; }
 .launch-agent-opt:has(input:checked) { border-color: var(--accent); background: var(--bg-hover); }
@@ -3808,7 +3789,7 @@ select.seg-source { display: none; } /* (.modal-content select is display: block
 .team-agent-badge[hidden] { display: none; }
 .team-agent-summary { color: var(--text-secondary); font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .team-agent-summary b { color: var(--text-primary); font-weight: var(--fw-strong); }
-.team-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 6; min-width: min(12rem, calc(100vw - 3rem)); max-width: calc(100vw - 3rem); } /* where it sits and how wide: what it looks like is the one menu's (.menu, layout.css) */
+.team-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 6; } /* where it sits and how wide: what it looks like is the one menu's (.menu, layout.css) */
 .team-menu.team-menu-up { top: auto; bottom: calc(100% + 4px); }
 .team-menu-item { overflow-wrap: anywhere; white-space: normal; } /* at 200% text an item wraps inside the menu, the menu never wider than the screen: the dialog's scroll box clipped its left edge (#8678) */
 .team-menu-item[disabled] { color: var(--text-muted); cursor: default; }

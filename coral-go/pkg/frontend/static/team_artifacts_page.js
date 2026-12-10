@@ -22,7 +22,7 @@ await loadStyles('phone_lists.css');
 await loadStyles('team_artifact_layout.css'); // the phone form of a team list (#12230); not at start (page_weight)
 import { browserLocal } from './safe_storage.js';
 const { renderArtifact } = await importOnce('./artifact_preview.js');
-import { copyText, showToast, fileIdOf, versionLineOf, copyFileId } from './utils.js';
+import { copyText, showToast, fileIdOf, versionLineOf } from './utils.js';
 /** An agent's file with no team says whose it is where the Team column would say "No team" (#10797): the name comes from the live list, and "No team" stays when the agent is not in it. */
 const soloName = item => { if (item.team !== 'No team' && item.team !== 'Not on a team') return ''; const a = item.session_id && (state.liveSessions || []).find(s => s.session_id === item.session_id); return markHidden(String(a ? (a.display_name || a.name) : item.produced_by || ''), { strict: true }).trim(); }; // a single agent's file names the agent (its live name, else who sent it), not 'Not on a team' (#18157); an agent-chosen name has what hides or reorders it written out (markHidden strict), as the Producer fact's does
 const placeOf = item => soloName(item) || teamLabel(item.board_id, item.team);
@@ -773,3 +773,11 @@ export const { loadArtifacts, showArtifacts } = teamList;
 document.addEventListener('artifact-shared', e => teamList.listChanged(e.detail && e.detail.session_id));
 
 export { closeDetailPane };
+
+function copyFileId(it, toast) { // Copy file ID (#14178): off the start path (task #25544). A lazy module may import only startup modules (import_hygiene), and an importOnce before the copy would lose Safari's click over http, so artifact_viewer.js has its own copy.
+    const id = fileIdOf(it);
+    if (!id) return Promise.resolve(false);
+    const say = (t, bad) => { try { toast?.(t, bad); } catch { /* the toast is a courtesy */ } };
+    const failed = () => { say('The file ID could not be copied', true); return false; };
+    return copyText(id).then(ok => { if (!ok) return failed(); say('File ID copied'); return true; });
+}

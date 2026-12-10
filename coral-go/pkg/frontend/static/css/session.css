@@ -1302,7 +1302,7 @@ body .terminal-header { flex-wrap: wrap; height: auto; min-height: 36px; row-gap
 
 /* Knowledge distillation */
 .spin { animation: spin 1s linear infinite; }
-.knowledge-editor { flex: 1; width: 100%; resize: none; font-family: var(--font-mono, monospace); font-size: var(--fs-base); line-height: var(--lh-body); padding: 12px 14px; background: var(--bg-primary); color: var(--text-primary); border: none; outline: none; overflow-y: auto; }
+.knowledge-editor { flex: 1; padding: 12px 14px; background: var(--bg-primary); color: var(--text-primary); border: none; outline: none; overflow-y: auto; }
 .knowledge-link { color: var(--accent); cursor: pointer; text-decoration: none; border-bottom: 1px dotted var(--accent); }
 .knowledge-link:hover { border-bottom-style: solid; }
 .knowledge-link-dead { color: var(--text-muted); }
