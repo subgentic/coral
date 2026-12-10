@@ -1,4 +1,4 @@
-package routes
+package liveroutes
 
 import (
 	"bytes"
@@ -17,6 +17,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/subgentic/coral/internal/live"
+	"github.com/subgentic/coral/internal/server/routes/routekit"
 	"github.com/subgentic/coral/internal/store"
 	"github.com/subgentic/coral/pkg/tunnel"
 )
@@ -24,8 +25,8 @@ import (
 const liveHub = "11111111-2222-3333-4444-555555555555"
 
 // openLiveHandler is a handler with its gate open (the real one is a const, shut) and a fixed machine id.
-func openLiveHandler(h *BoardHandler) *LiveHandler {
-	lh := NewLiveHandler(h)
+func openLiveHandler(h *liveBoard) *LiveHandler {
+	lh := handlerFor(h)
 	lh.open = true
 	lh.machineID = func() (string, error) { return "machine-1", nil }
 	lh.hubLinks = func(context.Context) []HubLinkInfo {
@@ -75,13 +76,13 @@ func (c liveCall) do(lh *LiveHandler, body string, mod func(*http.Request)) (int
 }
 
 func livePerson(r *http.Request) {
-	*r = *r.WithContext(context.WithValue(r.Context(), callerKindKey{}, callerDashCookie))
+	*r = *r.WithContext(context.WithValue(r.Context(), routekit.CallerKindKey{}, routekit.CallerDashCookie))
 }
 
 func TestLiveRoutesAreClosedWhileTheGateIsShut(t *testing.T) {
 	require.False(t, live.Open)
-	_, h := setupBoardTestServer(t)
-	lh := NewLiveHandler(h)
+	h := newLiveBoard(t)
+	lh := handlerFor(h)
 	lh.oneAgent = false // the one-agent scope is open in the real gate (task #23720): this is the fully shut state
 	for _, c := range liveRoutes() {
 		code, out := c.do(lh, "", livePerson)
@@ -93,7 +94,7 @@ func TestLiveRoutesAreClosedWhileTheGateIsShut(t *testing.T) {
 
 // MUST C: all three refusals for every route that widens or acts (an agent token, a Hub-stamped request, a caller that is not a livePerson).
 func TestEveryLiveRouteRefusesAnAgentTheHubAndAScript(t *testing.T) {
-	_, h := setupBoardTestServer(t)
+	h := newLiveBoard(t)
 	lh := openLiveHandler(h)
 	agent := func(r *http.Request) {
 		livePerson(r)
@@ -120,7 +121,7 @@ func TestLiveRoutesNeverGoThroughTheHub(t *testing.T) {
 }
 
 func TestTheLiveFlowThroughTheRoutes(t *testing.T) {
-	_, h := setupBoardTestServer(t)
+	h := newLiveBoard(t)
 	ctx := context.Background()
 	_, err := h.bs.Subscribe(ctx, "team", "Backend Dev", "backend", "sess-be", nil, "all")
 	require.NoError(t, err)
@@ -239,7 +240,7 @@ func TestTheLiveFlowThroughTheRoutes(t *testing.T) {
 
 // Security's MUST on #21047: a link is stored with a hash of this computer's machine id (never the id), and a different one, or none, brings a live link back paused.
 func TestALiveLinkStoredOnAnotherComputerComesBackPaused(t *testing.T) {
-	_, h := setupBoardTestServer(t)
+	h := newLiveBoard(t)
 	h.coralDir = t.TempDir()
 	ctx := context.Background()
 	_, err := h.bs.Subscribe(ctx, "team", "Backend Dev", "backend", "sess-be", nil, "all")
@@ -276,7 +277,7 @@ func TestALiveLinkStoredOnAnotherComputerComesBackPaused(t *testing.T) {
 
 // Condition 6: a link is made through one of this computer's own active Hub links: the one named, the only one there is, or it is refused.
 func TestCreateNeedsOneOfThisComputersActiveHubLinks(t *testing.T) {
-	_, h := setupBoardTestServer(t)
+	h := newLiveBoard(t)
 	ctx := context.Background()
 	_, err := h.bs.Subscribe(ctx, "team", "Backend Dev", "backend", "sess-be", nil, "all")
 	require.NoError(t, err)
@@ -310,7 +311,7 @@ func TestCreateNeedsOneOfThisComputersActiveHubLinks(t *testing.T) {
 
 // #21073: a link returns the Hub link it pushes through: id, the name the person gave it (never a URL), and whether it is active now.
 func TestALinkReturnsTheHubLinkItUsesWithItsNameNeverAURL(t *testing.T) {
-	_, h := setupBoardTestServer(t)
+	h := newLiveBoard(t)
 	ctx := context.Background()
 	_, err := h.bs.Subscribe(ctx, "team", "Backend Dev", "backend", "sess-be", nil, "all")
 	require.NoError(t, err)
@@ -342,7 +343,7 @@ func TestALinkReturnsTheHubLinkItUsesWithItsNameNeverAURL(t *testing.T) {
 
 // #21074: the ticker. A shut gate starts nothing and touches no file; an open one runs the pusher, which sends the go-live confirm through the Transport with the link's own via.
 func TestTheLiveTickerDoesNothingWhileTheGateIsShutAndPushesWhenOpen(t *testing.T) {
-	_, h := setupBoardTestServer(t)
+	h := newLiveBoard(t)
 	h.coralDir = t.TempDir()
 	ctx := context.Background()
 	_, err := h.bs.Subscribe(ctx, "team", "Backend Dev", "backend", "sess-be", nil, "all")
@@ -354,7 +355,7 @@ func TestTheLiveTickerDoesNothingWhileTheGateIsShutAndPushesWhenOpen(t *testing.
 		calls <- call{via, path}
 		return []byte(`{"ok":true}`), nil
 	}
-	shut := NewLiveHandler(h)
+	shut := handlerFor(h)
 	shut.oneAgent = false // fully shut: the real gate has the one-agent scope open (task #23720)
 	shut.machineID = func() (string, error) { return "machine-1", nil }
 	done := make(chan struct{})

@@ -1,4 +1,4 @@
-package routes
+package liveroutes
 
 import (
 	"context"
@@ -14,11 +14,13 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/cloud"
 	"github.com/subgentic/coral/internal/dropbox"
 	"github.com/subgentic/coral/internal/jsonl"
 	"github.com/subgentic/coral/internal/live"
 	"github.com/subgentic/coral/internal/secrets"
+	"github.com/subgentic/coral/internal/server/routes/routekit"
 )
 
 // Coral Live's local routes (#21047, design v4 14.4). Every one is the person's alone: never through Coral Hub (the table has no row, the golden says never, and a tunneled request is refused here too),
@@ -26,12 +28,14 @@ import (
 
 // LiveHandler serves the routes. The manager is made on the first request after the gate opens, so a shut gate never touches the data folder.
 type LiveHandler struct {
-	h     *BoardHandler
-	mu    sync.Mutex
-	mgr   *live.Manager
-	state func(subscriberID string) live.AgentState
-	chat  func(a live.AgentRow) bool
-	clock live.Clock
+	bs *board.Store
+	// coralDir is the data folder, read when the manager is first made (the board handler learns it after the routes are built).
+	coralDir func() string
+	mu       sync.Mutex
+	mgr      *live.Manager
+	state    func(subscriberID string) live.AgentState
+	chat     func(a live.AgentRow) bool
+	clock    live.Clock
 	// machineID is this computer's own id (tests set it). open is the gate, read once from live.Open.
 	machineID func() (string, error)
 	// hubLinks: this computer's own Hub links, with whether each is active now (the router gives the store's). Unset: none.
@@ -56,9 +60,9 @@ func (lh *LiveHandler) SetChat(s live.SessionLookup, r live.ChatReader) {
 	lh.sessions, lh.chatRead = s, r
 }
 
-// NewLiveHandler makes the handler over the board's store and data folder.
-func NewLiveHandler(h *BoardHandler) *LiveHandler {
-	return &LiveHandler{h: h, machineID: dropbox.MachineID, open: live.Open, oneAgent: live.OpenOneAgent}
+// New makes the handler over the board's store and data folder.
+func New(bs *board.Store, coralDir func() string) *LiveHandler {
+	return &LiveHandler{bs: bs, coralDir: coralDir, machineID: dropbox.MachineID, open: live.Open, oneAgent: live.OpenOneAgent}
 }
 
 // SetAgentState gives the handler the agents' working, waiting and sleeping state (the sessions the server keeps). Unset, every agent reads as idle.
@@ -155,8 +159,8 @@ func (lh *LiveHandler) manager() (*live.Manager, error) {
 		return lh.mgr, nil
 	}
 	var st live.Store = &live.MemStore{}
-	if lh.h.coralDir != "" {
-		st = live.FileStore{Path: filepath.Join(lh.h.coralDir, "live_links.json")}
+	if lh.coralDir() != "" {
+		st = live.FileStore{Path: filepath.Join(lh.coralDir(), "live_links.json")}
 	}
 	// The link is bound to this computer: a hash of its machine id (never shown or logged). A copied data folder or another computer brings it back paused.
 	id, err := lh.machineID()
@@ -182,7 +186,7 @@ func (lh *LiveHandler) manager() (*live.Manager, error) {
 
 // boardSource is the source of one team's facts, with chat wired when the sessions handler gave the way to it.
 func (lh *LiveHandler) boardSource(team string, state func(string) live.AgentState) *live.BoardSource {
-	b := live.NewBoardSource(lh.h.bs, team, state)
+	b := live.NewBoardSource(lh.bs, team, state)
 	if lh.sessions != nil && lh.chatRead != nil {
 		b.WithChat(lh.sessions, lh.chatRead)
 	}
@@ -198,7 +202,7 @@ func (lh *LiveHandler) chatAvailable(a live.AgentRow) bool {
 }
 
 func liveErr(w http.ResponseWriter, status int, code string) {
-	writeError(w, status, "", code)
+	routekit.WriteError(w, status, "", code)
 }
 
 // guard is the common front of every route: gate, then not through the Hub, then a person. It reports true when the request may go on.
@@ -211,7 +215,7 @@ func (lh *LiveHandler) guard(w http.ResponseWriter, r *http.Request) (*live.Mana
 		liveErr(w, http.StatusForbidden, "operator_only")
 		return nil, false
 	}
-	if !humanInputCaller(r) {
+	if !routekit.HumanInputCaller(r) {
 		liveErr(w, http.StatusForbidden, "operator_only")
 		return nil, false
 	}
@@ -342,7 +346,7 @@ func (lh *LiveHandler) ListLinks(w http.ResponseWriter, r *http.Request) {
 	for _, l := range m.List() {
 		out = append(out, lh.view(r.Context(), m, l))
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"links": out, "team_open": lh.open}) // team_open: whether a team link can be made (the Settings section is for those; a one-agent link has no screen yet)
+	routekit.WriteJSON(w, http.StatusOK, map[string]any{"links": out, "team_open": lh.open}) // team_open: whether a team link can be made (the Settings section is for those; a one-agent link has no screen yet)
 }
 
 // CreateLink: POST /api/live/links {hub_link, team}. The draft shows every agent, chat off.
@@ -357,11 +361,11 @@ func (lh *LiveHandler) CreateLink(w http.ResponseWriter, r *http.Request) {
 		AgentKey string `json:"agent_key"` // scope the link to ONE agent (task #23720); required while only that scope is open
 		Via      string `json:"via"`       // which of this computer's own Hub links to push through; omitted when there is exactly one active
 	}
-	if err := decodeJSONStrict(r, &body); err != nil {
+	if err := routekit.DecodeJSONStrict(r, &body); err != nil {
 		liveErr(w, http.StatusBadRequest, "bad_views")
 		return
 	}
-	if subs, err := lh.h.bs.ListAllSubscribers(r.Context(), body.Team); err != nil || len(subs) == 0 {
+	if subs, err := lh.bs.ListAllSubscribers(r.Context(), body.Team); err != nil || len(subs) == 0 {
 		liveErr(w, http.StatusBadRequest, "bad_views")
 		return
 	}
@@ -382,7 +386,7 @@ func (lh *LiveHandler) CreateLink(w http.ResponseWriter, r *http.Request) {
 		liveFail(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, lh.view(r.Context(), m, l))
+	routekit.WriteJSON(w, http.StatusOK, lh.view(r.Context(), m, l))
 }
 
 // SetViews: PUT /api/live/links/{id}/views {chat_key, period_days, expires_in, delay_s}. There is no per-agent hide.
@@ -392,7 +396,7 @@ func (lh *LiveHandler) SetViews(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var v live.Views
-	if err := decodeJSONStrict(r, &v); err != nil {
+	if err := routekit.DecodeJSONStrict(r, &v); err != nil {
 		liveErr(w, http.StatusBadRequest, "bad_views")
 		return
 	}
@@ -401,7 +405,7 @@ func (lh *LiveHandler) SetViews(w http.ResponseWriter, r *http.Request) {
 		liveFail(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, lh.view(r.Context(), m, l))
+	routekit.WriteJSON(w, http.StatusOK, lh.view(r.Context(), m, l))
 }
 
 // Preview: GET /api/live/links/{id}/preview -> {hash, frame}: exactly what a viewer would see, with the withheld markers.
@@ -415,7 +419,7 @@ func (lh *LiveHandler) Preview(w http.ResponseWriter, r *http.Request) {
 		liveFail(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, p)
+	routekit.WriteJSON(w, http.StatusOK, p)
 }
 
 type liveHashBody struct {
@@ -430,7 +434,7 @@ func (lh *LiveHandler) GoLive(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var b liveHashBody
-	if err := decodeJSONStrict(r, &b); err != nil {
+	if err := routekit.DecodeJSONStrict(r, &b); err != nil {
 		liveErr(w, http.StatusBadRequest, "bad_views")
 		return
 	}
@@ -439,7 +443,7 @@ func (lh *LiveHandler) GoLive(w http.ResponseWriter, r *http.Request) {
 		liveFail(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, lh.view(r.Context(), m, l))
+	routekit.WriteJSON(w, http.StatusOK, lh.view(r.Context(), m, l))
 }
 
 // Resume: POST /api/live/links/{id}/resume {hash}: a person's confirm after a pause.
@@ -449,7 +453,7 @@ func (lh *LiveHandler) Resume(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var b liveHashBody
-	if err := decodeJSONStrict(r, &b); err != nil {
+	if err := routekit.DecodeJSONStrict(r, &b); err != nil {
 		liveErr(w, http.StatusBadRequest, "bad_views")
 		return
 	}
@@ -458,7 +462,7 @@ func (lh *LiveHandler) Resume(w http.ResponseWriter, r *http.Request) {
 		liveFail(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, lh.view(r.Context(), m, l))
+	routekit.WriteJSON(w, http.StatusOK, lh.view(r.Context(), m, l))
 }
 
 func (lh *LiveHandler) simple(w http.ResponseWriter, r *http.Request, do func(m *live.Manager, id string) (live.Link, error)) {
@@ -467,7 +471,7 @@ func (lh *LiveHandler) simple(w http.ResponseWriter, r *http.Request, do func(m 
 		return
 	}
 	var empty struct{}
-	if err := decodeJSONStrict(r, &empty); err != nil && !errors.Is(err, io.EOF) {
+	if err := routekit.DecodeJSONStrict(r, &empty); err != nil && !errors.Is(err, io.EOF) {
 		liveErr(w, http.StatusBadRequest, "bad_views")
 		return
 	}
@@ -476,7 +480,7 @@ func (lh *LiveHandler) simple(w http.ResponseWriter, r *http.Request, do func(m 
 		liveFail(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, lh.view(r.Context(), m, l))
+	routekit.WriteJSON(w, http.StatusOK, lh.view(r.Context(), m, l))
 }
 
 // Reconfirm: POST /api/live/links/{id}/reconfirm {}.
@@ -492,4 +496,17 @@ func (lh *LiveHandler) Pause(w http.ResponseWriter, r *http.Request) {
 // Stop: POST /api/live/links/{id}/stop {}: local, at once, and it wins.
 func (lh *LiveHandler) Stop(w http.ResponseWriter, r *http.Request) {
 	lh.simple(w, r, func(m *live.Manager, id string) (live.Link, error) { return m.Stop(id) })
+}
+
+// Register mounts the Coral Live routes on r (the server gives it the router with its sign-in-link refusal).
+func (lh *LiveHandler) Register(r chi.Router) {
+	r.Get("/api/live/links", lh.ListLinks)
+	r.Post("/api/live/links", lh.CreateLink)
+	r.Put("/api/live/links/{id}/views", lh.SetViews)
+	r.Get("/api/live/links/{id}/preview", lh.Preview)
+	r.Post("/api/live/links/{id}/go-live", lh.GoLive)
+	r.Post("/api/live/links/{id}/reconfirm", lh.Reconfirm)
+	r.Post("/api/live/links/{id}/pause", lh.Pause)
+	r.Post("/api/live/links/{id}/resume", lh.Resume)
+	r.Post("/api/live/links/{id}/stop", lh.Stop)
 }
