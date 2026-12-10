@@ -31,8 +31,7 @@ func (h *BoardHandler) SetTaskWaitOn(w http.ResponseWriter, r *http.Request) {
 		Reason       string `json:"reason"`
 		Clear        bool   `json:"clear"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	who, ok := attributedTo(w, r, body.SubscriberID)

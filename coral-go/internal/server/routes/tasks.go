@@ -96,8 +96,7 @@ func (h *TasksHandler) SubmitTask(w http.ResponseWriter, r *http.Request) {
 		// MaxAutoAccepts is only looked for: auto-accept has no count, and a caller who sends one is told so (#6937).
 		MaxAutoAccepts json.RawMessage `json:"max_auto_accepts"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	if strings.TrimSpace(body.Prompt) == "" {

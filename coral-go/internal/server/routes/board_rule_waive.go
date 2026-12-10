@@ -30,8 +30,7 @@ func (h *BoardHandler) WaiveTaskRule(w http.ResponseWriter, r *http.Request) {
 		Rule   string `json:"rule"`
 		Reason string `json:"reason"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	if body.Rule == "" {
