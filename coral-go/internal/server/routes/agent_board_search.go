@@ -22,8 +22,7 @@ var agentBoardSearchParams = map[string]bool{"q": true, "from": true, "mentions"
 // refuseSearchReach answers a reach above the agent's level with 403 search_reach_refused and no data (#11005, #11048): never a quiet narrowing to what it may read. It names the level the agent has, the level the
 // request needs and where the Operator raises it.
 func refuseSearchReach(w http.ResponseWriter, level, requested string) {
-	writeJSON(w, http.StatusForbidden, map[string]any{
-		"error":     "Refused: this agent's search access is '" + level + "'; --" + flagOfReach(requested) + " needs '" + requested + "'. The Operator raises it in the dashboard (the agent's Search access control); an agent cannot.",
+	writeErrorWith(w, http.StatusForbidden, "Refused: this agent's search access is '"+level+"'; --"+flagOfReach(requested)+" needs '"+requested+"'. The Operator raises it in the dashboard (the agent's Search access control); an agent cannot.", map[string]any{
 		"code":      "search_reach_refused",
 		"level":     level,
 		"requested": requested,

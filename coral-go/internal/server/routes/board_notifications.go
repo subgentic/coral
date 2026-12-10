@@ -268,8 +268,7 @@ func (h *BoardHandler) RemindTask(w http.ResponseWriter, r *http.Request) {
 		IntervalSeconds int    `json:"interval_seconds"`
 		SubscriberID    string `json:"subscriber_id"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	if body.IntervalSeconds < 30 || body.IntervalSeconds > 86400 {

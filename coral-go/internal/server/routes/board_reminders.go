@@ -38,8 +38,7 @@ func (h *BoardHandler) RemindSubscriber(w http.ResponseWriter, r *http.Request) 
 		IntervalSeconds int    `json:"interval_seconds"`
 	}
 	if r.Method == http.MethodDelete {
-		if err := decodeJSON(r, &body); err != nil {
-			errBadRequest(w, "invalid JSON")
+		if !readJSON(w, r, &body) {
 			return
 		}
 		attrWho, attrOK := attributedSubject(w, r, body.SubscriberID)
@@ -69,8 +68,7 @@ func (h *BoardHandler) RemindSubscriber(w http.ResponseWriter, r *http.Request) 
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "active": false})
 		return
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	attrWho, attrOK := attributedSubject(w, r, body.SubscriberID)

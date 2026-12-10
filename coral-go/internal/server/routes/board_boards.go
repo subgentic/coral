@@ -27,7 +27,7 @@ func (h *BoardHandler) DeleteBoard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if len(running) > 0 {
-		writeJSON(w, http.StatusConflict, map[string]any{"error": runningAgentsMessage(running), "code": "board_has_running_agents", "agents": running})
+		writeErrorWith(w, http.StatusConflict, runningAgentsMessage(running), map[string]any{"code": "board_has_running_agents", "agents": running})
 		return
 	}
 	if err := h.bs.DeleteProject(r.Context(), project); err != nil {
@@ -119,7 +119,7 @@ func refuseNewBoardName(w http.ResponseWriter, r *http.Request, bs *board.Store,
 		writeNewBoardOwnerOnly(w)
 		return true
 	}
-	writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_board_name", "code": "invalid_board_name", "message": problem})
+	writeErrorWith(w, http.StatusBadRequest, "invalid_board_name", map[string]any{"code": "invalid_board_name", "message": problem})
 	return true
 }
 
@@ -140,7 +140,7 @@ func refuseGuestNewBoard(w http.ResponseWriter, r *http.Request, bs *board.Store
 func hubGuest(r *http.Request) bool { return cloud.Tunneled(r) && !hubOwnerRequest(r).Owner }
 
 func writeNewBoardOwnerOnly(w http.ResponseWriter) {
-	writeJSON(w, http.StatusForbidden, map[string]string{"code": "owner_only", "error": "through Coral Hub only the owner starts a new board; ask the owner, or join a board that exists"})
+	writeError(w, http.StatusForbidden, "owner_only", "through Coral Hub only the owner starts a new board; ask the owner, or join a board that exists")
 }
 
 // GET /api/board/{project}: the board's id, label and creation (#3536).
@@ -165,14 +165,13 @@ func (h *BoardHandler) RenameBoard(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Label string `json:"label"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	label := strings.TrimSpace(body.Label)
 	id := urlParam(r, "project")
 	if problem := h.bs.LabelProblem(label); problem != "" {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_board_name", "code": "invalid_board_name", "message": problem})
+		writeErrorWith(w, http.StatusBadRequest, "invalid_board_name", map[string]any{"code": "invalid_board_name", "message": problem})
 		return
 	}
 	if err := h.bs.RenameBoard(r.Context(), id, label); errors.Is(err, board.ErrBoardNotFound) {

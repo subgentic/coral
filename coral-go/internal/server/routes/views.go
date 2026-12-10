@@ -78,8 +78,7 @@ func (h *ViewsHandler) CreateView(w http.ResponseWriter, r *http.Request) {
 		TabOrder int    `json:"tab_order"`
 		Scope    string `json:"scope"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	if body.Name == "" {
@@ -131,8 +130,7 @@ func (h *ViewsHandler) UpdateView(w http.ResponseWriter, r *http.Request) {
 		TabOrder int    `json:"tab_order"`
 		Scope    string `json:"scope"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	if body.Scope == "" {

@@ -104,7 +104,7 @@ func BoardKeyResolver(bs *board.Store, ss *store.SessionStore) func(http.Handler
 				return
 			}
 			if !board.UsableBoardKey(key) {
-				writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_board_key", "code": "invalid_board_key",
+				writeErrorWith(w, http.StatusBadRequest, "invalid_board_key", map[string]any{"code": "invalid_board_key",
 					"message": "That board key can't be used in a URL ('.', '..', '/' or a control character)"})
 				return
 			}
@@ -122,7 +122,7 @@ func BoardKeyResolver(bs *board.Store, ss *store.SessionStore) func(http.Handler
 				next.ServeHTTP(w, r2)
 				return
 			case errors.Is(err, board.ErrAmbiguousBoard):
-				writeJSON(w, http.StatusConflict, map[string]any{"error": "ambiguous_board", "code": "ambiguous_board",
+				writeErrorWith(w, http.StatusConflict, "ambiguous_board", map[string]any{"code": "ambiguous_board",
 					"message":    "More than one board is named \"" + key + "\": use its id",
 					"candidates": boardCandidates(r, bs, ss, candidates)})
 				return

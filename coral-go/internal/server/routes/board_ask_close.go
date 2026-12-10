@@ -34,8 +34,7 @@ func (h *BoardHandler) CloseAsk(w http.ResponseWriter, r *http.Request) {
 		Undo         bool   `json:"undo"`     // open the question again (the Operator's Undo of an Ignore, #11552): no note, the same callers, nothing posted
 		Unanswer     bool   `json:"unanswer"` // with undo: an ANSWERED question is open again too (#15792, the Activity thread's Reopen question): the replies stay, only a later one answers it
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	// Who closes is the identity layer's verified actor in every mode, never the name the body claims: an agent that could name itself the Operator, or the asker, could hide a question from the Operator's
