@@ -8,6 +8,7 @@ import { markAgent } from './agent_live.js';
 import { isPhoneLayout } from './phone_layout.js';
 import { markHidden } from './visible_marks.js';
 import { importOnce } from './import_once.js';
+let flags = null; importOnce("./has_flags.js").then(m => { flags = m; }).catch(() => {}); // the :has() stand-in flags (task #25461): lazy, and rows swapped before it loads are flagged by its own observers
 const { taskLabel, taskText } = await importOnce('./task_label.js');
 const { shortTitle } = await importOnce('./goal_short.js');
 const [{ teamLabelLink }, { agentLink }, { moreMenu }] = await Promise.all([importOnce('./team_label_link.js'), importOnce('./agent_link.js'), importOnce('./more_menu.js'), loadStyles('inbox_row.css')]); // the app loads these through importOnce: one instance each
@@ -399,7 +400,7 @@ export function swapRows(listEl, nodes) {
     let sc = listEl; while (sc && sc !== document.body && !(sc.scrollHeight > sc.clientHeight && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
     let place = null;
     if (sc && sc !== document.body && rows.length) { const b = sc.getBoundingClientRect(), hit = document.elementFromPoint?.(b.left + 24, b.top + 2)?.closest('.ir-row'); place = { top: sc.scrollTop, key: hit?.dataset.rowKey, off: hit ? hit.getBoundingClientRect().top - b.top : 0 }; }
-    listEl.replaceChildren(...[...listEl.children].filter(n => n.classList.contains('ir-head')), ...nodes);
+    listEl.replaceChildren(...[...listEl.children].filter(n => n.classList.contains('ir-head')), ...nodes); if (flags) for (const n of nodes) flags.flagNow(n); // flags set before the focus below (task #25461)
     const byKey = k => k == null ? null : [...listEl.querySelectorAll('.ir-row')].find(r => r.dataset.rowKey === k);
     if (place) { const r = byKey(place.key); sc.scrollTop = r ? sc.scrollTop + r.getBoundingClientRect().top - sc.getBoundingClientRect().top - place.off : Math.min(place.top, sc.scrollHeight - sc.clientHeight); }
     if (focus) { const r = byKey(focus.key), c = r && focus.ctl && r.querySelector(`[data-ir-ctl="${focus.ctl}"]`); r?.classList.add('ir-refocus'); (c || r || (focus.at >= 0 ? visibleRows(listEl)[focus.at] : null) || listEl).focus({ preventScroll: true }); r?.classList.remove('ir-refocus'); } // a control hidden at rest (an off star) is shown while it takes the focus back: a hidden element takes no focus (task #22460)

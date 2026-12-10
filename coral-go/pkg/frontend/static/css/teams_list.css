@@ -27,11 +27,11 @@
 :root #group-table-view[data-group='hub-inbox:chats-group'] .inbox-folder-toolbar.list-bar-bar { padding-bottom: 0; } /* the rows select nothing: no room is kept for a selection line (as Goals, goal_ledger.css) */
 /* The head in two rows on a computer (the mock, as Needs you's #17450): row one the title and + New team, row two the search, the pills and the Filters icon. */
 @media (min-width: 768px) {
-    .inbox-folder-toolbar .list-bar-search-row.gt-toolbar:has(> .tl-new) { flex-wrap: wrap; row-gap: 8px; }
-    .inbox-folder-toolbar .list-bar-search-row.gt-toolbar:has(> .tl-new) > .inbox-folder-head { order: 0; flex: 1 1 calc(100% - 9rem); max-width: none; }
-    .inbox-folder-toolbar .list-bar-search-row.gt-toolbar:has(> .tl-new) > .tl-new { order: 1; flex: none; margin-left: auto; }
-    .inbox-folder-toolbar .list-bar-search-row.gt-toolbar:has(> .tl-new) > :not(.inbox-folder-head, .tl-new) { order: 2; }
-    .inbox-folder-toolbar .list-bar-search-row.gt-toolbar:has(> .tl-new) > .list-bar-search-wrap { flex: 0 1 15rem; min-width: 9rem; }
+    .inbox-folder-toolbar .list-bar-search-row.gt-toolbar[data-kids~="k-tl-new"] { flex-wrap: wrap; row-gap: 8px; }
+    .inbox-folder-toolbar .list-bar-search-row.gt-toolbar[data-kids~="k-tl-new"] > .inbox-folder-head { order: 0; flex: 1 1 calc(100% - 9rem); max-width: none; }
+    .inbox-folder-toolbar .list-bar-search-row.gt-toolbar[data-kids~="k-tl-new"] > .tl-new { order: 1; flex: none; margin-left: auto; }
+    .inbox-folder-toolbar .list-bar-search-row.gt-toolbar[data-kids~="k-tl-new"] > :not(.inbox-folder-head, .tl-new) { order: 2; }
+    .inbox-folder-toolbar .list-bar-search-row.gt-toolbar[data-kids~="k-tl-new"] > .list-bar-search-wrap { flex: 0 1 15rem; min-width: 9rem; }
 }
 .tl-row .ir-name { font-feature-settings: "calt" 0; } /* a team's name keeps "2x" as typed, as the board's own heading does */
 /* A phone with the top bar (PHONE_BAR_QUERY, phone_layout.js; team mock v4's phone frame): the bar says "Teams 4" with + Team at its right, the account button gives way; under it one small row, "All 5 ▾",
@@ -46,10 +46,10 @@
     .tl-phone-new { grid-column: 5; grid-row: 1; justify-self: end; margin-right: 4px; }
     :is(.tl-phone-new, .tl-find) { position: relative; min-height: 32px; }
     :is(.tl-phone-new, .tl-find)::after { content: ""; position: absolute; inset: -6px 0; } /* a 44 px tap target behind the mock's small button */
-    #group-table-view .gt-toolbar.list-bar-search-row:has(> .tl-find) { justify-content: flex-start; gap: 8px; }
-    #group-table-view .gt-toolbar:has(> .tl-find) > .inbox-folder-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* "Teams 4" is in the top bar: the heading stays for a screen reader only, so All 5 starts the row (the mock) */
-    #group-table-view .gt-toolbar:has(> .tl-find) > .team-tb-select.tl-pick { order: 1; min-height: 32px; padding-block: 2px; border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); background-color: color-mix(in srgb, var(--accent) 12%, var(--bg-primary)); color: var(--accent); font-size: var(--fs-sm); }
+    #group-table-view .gt-toolbar.list-bar-search-row[data-kids~="k-tl-find"] { justify-content: flex-start; gap: 8px; }
+    #group-table-view .gt-toolbar[data-kids~="k-tl-find"] > .inbox-folder-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* "Teams 4" is in the top bar: the heading stays for a screen reader only, so All 5 starts the row (the mock) */
+    #group-table-view .gt-toolbar[data-kids~="k-tl-find"] > .team-tb-select.tl-pick { order: 1; min-height: 32px; padding-block: 2px; border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); background-color: color-mix(in srgb, var(--accent) 12%, var(--bg-primary)); color: var(--accent); font-size: var(--fs-sm); }
     #group-table-view .gt-toolbar > .team-tb-action.tl-find { order: 2; margin-left: 0; min-height: 32px; padding: 0 12px; font-size: var(--fs-sm); } /* the bar's action rule (layout.css) pushes it right at 44 px: the mock's small Search sits after All 5, its tap target is its ::after */
-    #group-table-view .gt-toolbar:has(> .tl-find) > .list-bar-toggle { order: 3; margin-left: auto; position: relative; min-height: 32px; height: 32px; }
-    #group-table-view .gt-toolbar:has(> .tl-find) > .list-bar-toggle::after { content: ""; position: absolute; inset: -6px 0; } /* the row's three controls one height (the mock), a 44 px tap target each */
+    #group-table-view .gt-toolbar[data-kids~="k-tl-find"] > .list-bar-toggle { order: 3; margin-left: auto; position: relative; min-height: 32px; height: 32px; }
+    #group-table-view .gt-toolbar[data-kids~="k-tl-find"] > .list-bar-toggle::after { content: ""; position: absolute; inset: -6px 0; } /* the row's three controls one height (the mock), a 44 px tap target each */
 }

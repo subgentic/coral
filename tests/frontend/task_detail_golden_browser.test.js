@@ -69,11 +69,11 @@ const AGENT_TASK = { id: 40, title: 'My own task', agent_name: 'solo', started_a
                 if (/\\/tasks\\/\\d+$/.test(p.pathname) || /\\/tasks$/.test(p.pathname) || /\\/subscribers$/.test(p.pathname)) return json(/\\/tasks$/.test(p.pathname) ? { tasks: T.state.currentBoardTasks } : (/\\/subscribers$/.test(p.pathname) ? [] : (T.state.currentBoardTasks.find(t => p.pathname.endsWith('/' + t.id)) || {})));
                 return real(u, o); };
             return true; })()`);
-        const PAGE_SNAP = `(() => { const norm = s => s.replace(/\\(\\d+[a-z]+(?: \\d+[a-z]+)? ago\\)/g, '(… ago)'); const h = document.getElementById('team-panel-item'), page = h.querySelector('.team-task-page');
+        const PAGE_SNAP = `(() => { const norm = s => s.replace(/ data-(?:kids|deep)="[^"]*"/g, '').replace(/\\(\\d+[a-z]+(?: \\d+[a-z]+)? ago\\)/g, '(… ago)'); const h = document.getElementById('team-panel-item'), page = h.querySelector('.team-task-page');
             const bar = [...h.querySelectorAll('.goals-pinbar .btn')].map(b => b.textContent);
             return { title: h.querySelector('#team-task-title').textContent, html: norm(page.innerHTML), text: norm(page.textContent.replace(/\\s+/g, ' ').trim()), footer: bar.join(' | ') }; })()`;
         const SNAP = `(() => { const c = document.getElementById('task-detail-content'), f = document.getElementById('task-detail-modal-footer');
-            const norm = s => s.replace(/\\(\\d+[a-z]+(?: \\d+[a-z]+)? ago\\)/g, '(… ago)');
+            const norm = s => s.replace(/ data-(?:kids|deep)="[^"]*"/g, '').replace(/\\(\\d+[a-z]+(?: \\d+[a-z]+)? ago\\)/g, '(… ago)');
             return { title: document.getElementById('task-detail-modal-title').textContent, html: norm(c.innerHTML), text: norm(c.textContent.replace(/\\s+/g, ' ').trim()), footer: f ? f.innerHTML.replace(/\\s+/g, ' ').trim() : null }; })()`;
         for (const [name, task] of Object.entries(TASKS)) {
             if (task.id === 25) { // the running cost is read by the list's poll; the page shows what the poll has read

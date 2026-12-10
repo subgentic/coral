@@ -6,6 +6,7 @@ import './update_banner.js';
 import { importOnce } from './import_once.js';
 import './lazy_styles.js'; // the stylesheets of a lazy tab, loaded with it (#10706)
 import './update_flag.js';
+importOnce('./has_flags.js').catch(() => {}); // toolbar parts as attributes for the css that once used :has(); lazy, so the start path does not carry it (task #25461)
 import { startChatPrefetch } from './chat_page.js';
 import './hub_blocked_controls.js';
 import './session_rows.js';
