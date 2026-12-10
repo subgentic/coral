@@ -179,23 +179,6 @@ var launchBoardMu sync.Mutex
 // afterBoardRename is a test seam (#19744): it runs between a rename-and-start's rename and its second running-agents check, where an agent can start.
 var afterBoardRename func()
 
-// launchBoard decides the board a launch uses (#3536, the operator's decision): board_id
-// joins that board; board_name starts a NEW board (a fresh b- id, that label) unless a board
-// with that id or label already exists, which is answered 409 board_name_exists with the
-// candidates (join one by its board_id, or send new_board to start another with the same
-// name). A new board's name follows the #3534 rule. It returns the board's id, or false
-// after answering.
-func (h *SessionsHandler) launchBoard(w http.ResponseWriter, r *http.Request, boardID, boardName string, newBoard bool) (string, bool) {
-	key, _, ok := h.launchBoardCreated(w, r, boardID, boardName, newBoard)
-	return key, ok
-}
-
-// launchBoardCreated is launchBoard that also says whether this call made the board (a team launch that starts nobody takes back
-// the board it made, and only that one).
-func (h *SessionsHandler) launchBoardCreated(w http.ResponseWriter, r *http.Request, boardID, boardName string, newBoard bool) (key string, created, ok bool) {
-	return h.launchBoardWith(w, r, boardID, boardName, newBoard, false)
-}
-
 // launchBoardWith is launchBoardCreated with the third choice for a name a previous team holds (#19724): renameOld relabels that one team <name>-YYYY-MM-DD and starts the new board under the name.
 func (h *SessionsHandler) launchBoardWith(w http.ResponseWriter, r *http.Request, boardID, boardName string, newBoard, renameOld bool) (key string, created, ok bool) {
 	ctx := r.Context()

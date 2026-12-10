@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/subgentic/coral/internal/safego"
 	"os"
 	"regexp"
 	"strconv"
@@ -12,6 +11,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/subgentic/coral/internal/safego"
 
 	"github.com/subgentic/coral/internal/gitutil"
 )
@@ -334,9 +335,6 @@ func (a *Ancestry) fill(key string, read func(ctx context.Context)) {
 		read(bg)
 	}()
 }
-
-// BranchRef is the ref to compare against for branch: the local branch, or origin's when it is further along.
-func BranchRef(ctx context.Context, root, branch string) string { return branchRef(ctx, root, branch) }
 
 // BranchRef is BranchRef with the answer kept for AncestryTTL: the Merges view asked it again for every row and every stage (three git calls each), which was most of a refresh's time once the rows' own
 // answers were cached (#24937). An empty answer (git could not say) is not kept.

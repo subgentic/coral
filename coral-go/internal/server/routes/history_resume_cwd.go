@@ -15,10 +15,6 @@ import (
 // session_meta and Pi's header have it), so a short look is enough, and a transcript of a hundred megabytes is not read.
 const resumeCwdScanBytes = 256 << 10
 
-// transcriptCwd is the folder a past session ran in, read from the start of its transcript (#10291, Desktop pass 25: Resume offered Coral's folder, not the session's own, for a chat Coral had no
-// live row for). "" when the file has none, is not readable or names no absolute path. The text is only returned: nothing is opened under it.
-func transcriptCwd(sourceFile string) string { cwd, _ := transcriptStart(sourceFile); return cwd }
-
 // transcriptStart is the folder a past session ran in and, where the CLI keeps it in its transcript (Claude's entries carry permissionMode), the permission mode the chat started in, both read from
 // the first 256 KiB of the file (#10291, #10487). Each is "" when the file has none; a mode that is no known mode is not returned.
 func transcriptStart(sourceFile string) (cwd, mode string) {

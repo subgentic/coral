@@ -113,16 +113,6 @@ type NameIssue struct {
 	Age    time.Duration
 }
 
-// Awake is how many agents are awake (every state but asleep and offline).
-func (r *Roster) Awake() int {
-	return r.Counts[StateWorking] + r.Counts[StateWaiting] + r.Counts[StatePrompt] + r.Counts[StateBlocked] + r.Counts[StateRefused] + r.Counts[StateIdle] + r.Counts[StateUnknown] + r.Counts[StateStalled]
-}
-
-// AllWorking: every awake agent is in a turn (and there is at least one): the only case the check says nobody is stuck.
-func (r *Roster) AllWorking() bool {
-	return r.Awake() > 0 && r.Counts[StateWorking] == r.Awake()
-}
-
 // NeedsAttention: something in the roster is for the reader: a wait, a prompt, an idle agent.
 func (r *Roster) NeedsAttention() bool {
 	return len(r.Waits) > 0 || len(r.WaitedOnYou) > 0 || len(r.Stalled) > 0 || len(r.Requeued) > 0 || r.Counts[StatePrompt] > 0 || r.Counts[StateBlocked] > 0 || r.Counts[StateRefused] > 0 || r.Counts[StateIdle] > 0 || r.Counts[StateUnknown] > 0 || r.Counts[StateStalled] > 0
@@ -167,18 +157,6 @@ func (r *Roster) headerCounts() string {
 	}
 	parts = append(parts, plural(r.Claimable, "claimable task", "claimable tasks"))
 	return strings.Join(parts, " · ")
-}
-
-// shortAge is a wait's age as the roster says it ("19m", "1h05m").
-func shortAge(d time.Duration) string {
-	m := int(d.Minutes())
-	if m < 0 {
-		m = 0
-	}
-	if m < 60 {
-		return fmt.Sprintf("%dm", m)
-	}
-	return fmt.Sprintf("%dh%02dm", m/60, m%60)
 }
 
 // ComposeLines writes the check as the action list (actions.go): a header line, the lines for the orchestrator, what is for the Operator, the counts last. Compose is the same text on one
@@ -253,19 +231,6 @@ func nothingNeedsYou(in CheckInput) string {
 
 func composeRoster(in CheckInput) string {
 	return strings.Join(ComposeLines(in), " • ")
-}
-
-// formatList writes the lines as the check reads when shown: the header, then one "- " line each (what Compose types is the same
-// text on one line).
-func formatList(lines []string) string {
-	if len(lines) == 0 {
-		return ""
-	}
-	out := lines[0]
-	for _, l := range lines[1:] {
-		out += "\n- " + l
-	}
-	return out
 }
 
 // Facts is what in the roster is for the reader, one line each, that changes when something new needs them and not when the clock moved or an agent went from one turn to the next: who waits on whom (and whether

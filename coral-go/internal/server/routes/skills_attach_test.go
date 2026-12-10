@@ -305,23 +305,6 @@ func (e *launchEnv) systemPromptOf(sessionName string) string {
 	return ""
 }
 
-// systemPrompts are the system prompts of the Claude launches this env made (the settings file each command names).
-func (e *launchEnv) systemPrompts() []string {
-	var out []string
-	for _, c := range e.terminal.sentCommands() {
-		if m := settingsFileRe.FindStringSubmatch(c); m != nil {
-			b, err := os.ReadFile(m[1])
-			require.NoError(e.t, err, "the settings file")
-			var s struct {
-				SystemPrompt string `json:"systemPrompt"`
-			}
-			require.NoError(e.t, json.Unmarshal(b, &s))
-			out = append(out, s.SystemPrompt)
-		}
-	}
-	return out
-}
-
 // #13523: a launch through the real handler, in the release tier these tests run in (no PROTOCOL.md beside the test binary, as beside the installed app), carries the protocol compiled into the program for an agent
 // on a board and the "what Coral gives any agent" section for every agent; before it a team agent's protocol part was empty and a plain agent was told only where the docs are.
 func TestARealLaunchCarriesTheProtocolForATeamAgentAndTheCoralSectionForEveryAgent(t *testing.T) {

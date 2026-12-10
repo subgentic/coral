@@ -506,9 +506,6 @@ func TrackWelcomeDone(step string) {
 	}
 }
 
-// WelcomeSteps returns the welcome items' fixed ids.
-func WelcomeSteps() []string { return append([]string{}, welcomeSteps...) }
-
 // FunnelProvider maps an agent type to the funnel's provider list: the Gemini family (gemini, agy, antigravity) is gemini, anything not on the list is other.
 func FunnelProvider(agentType string) string {
 	switch strings.ToLower(strings.TrimSpace(agentType)) {

@@ -5,15 +5,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/subgentic/coral/internal/custommodes"
-	"github.com/subgentic/coral/internal/gitutil"
-	"github.com/subgentic/coral/internal/logsafe"
 	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/subgentic/coral/internal/custommodes"
+	"github.com/subgentic/coral/internal/gitutil"
+	"github.com/subgentic/coral/internal/logsafe"
 
 	"github.com/subgentic/coral/internal/agent"
 	"github.com/subgentic/coral/internal/agentmodels"
@@ -434,13 +435,6 @@ func errInvalidThinking(agentType string) string {
 	return "thinking must be one of " + strings.Join(levels, ", ") + " for " + agentType + " agents (or empty for the default)"
 }
 
-// resolveThinking is a launch's thinking level: the request's, else the Settings default for the type (default_thinking_<type>).
-// A request's level the type does not take is refused (the message is the reply's error); a saved default that no longer fits is
-// ignored, as the CLI's own default then applies. Terminal agents have none.
-func (h *SessionsHandler) resolveThinking(ctx context.Context, agentType, requested string) (level, refused string) {
-	return h.resolveThinkingFor(ctx, agentType, requested, false)
-}
-
 // resolveThinkingFor is resolveThinking for a launch whose role is known (#13899): an Orchestrator falls back to default_orchestrator_thinking_<type> before the workers' default_thinking_<type>.
 func (h *SessionsHandler) resolveThinkingFor(ctx context.Context, agentType, requested string, orchestrator bool) (level, refused string) {
 	if agentType == "" {
@@ -458,11 +452,6 @@ func (h *SessionsHandler) resolveThinkingFor(ctx context.Context, agentType, req
 		return "", ""
 	}
 	return defaultThinkingForRole(settings, agentType, "", orchestrator), ""
-}
-
-// defaultThinkingFromSettings is requested, else the saved default_thinking_<type> when the type takes it.
-func defaultThinkingFromSettings(settings map[string]string, agentType, requested string) string {
-	return defaultThinkingForRole(settings, agentType, requested, false)
 }
 
 // defaultThinkingForRole is the level a launch starts on, first that is set and that the type takes winning: the one named in the launch, for an Orchestrator default_orchestrator_thinking_<type>, the

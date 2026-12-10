@@ -170,20 +170,6 @@ func (e *readsEnv) seed(project string) readsSeed {
 	return s
 }
 
-func rank(p string) int {
-	switch p {
-	case "critical":
-		return 0
-	case "high":
-		return 1
-	case "medium":
-		return 2
-	case "low":
-		return 3
-	}
-	return 4
-}
-
 type taskListReply struct {
 	Tasks []struct {
 		ID          int64  `json:"id"`

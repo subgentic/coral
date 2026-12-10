@@ -102,22 +102,6 @@ func mentionTermsBuild(subscriberID, jobTitle string) []string {
 	return terms
 }
 
-// numberedSuffix returns " <digits>" when s continues at i with that and then a word
-// boundary (the number of a numbered agent's name, "Backend Dev 2"), else "".
-func numberedSuffix(s string, i int) string {
-	if i >= len(s) || s[i] != ' ' {
-		return ""
-	}
-	j := i + 1
-	for j < len(s) && s[j] >= '0' && s[j] <= '9' {
-		j++
-	}
-	if j > i+1 && (j == len(s) || !isAlphaNum(s[j])) {
-		return s[i:j]
-	}
-	return ""
-}
-
 // numberedNames is the set of a board's active subscriber ids, lowercased (once only the numbered ones, #3543; since #23859 every name, so a shorter name is not read out of a longer one), for containsExplicitTag.
 func (s *Store) numberedNames(ctx context.Context, q sqlx.QueryerContext, project string) map[string]bool {
 	names, _ := s.numberedNamesErr(ctx, q, project)

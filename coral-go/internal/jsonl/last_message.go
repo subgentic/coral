@@ -317,9 +317,6 @@ func lastMessageFromEntriesMax(msgs []map[string]any, max int) (LastMessage, boo
 	return LastMessage{}, false
 }
 
-// plainLine is text as one line of plain words: whitespace runs are one space, control and format characters are dropped, and it is cut at lastMessageMaxRunes characters.
-func plainLine(s string) string { return plainLineMax(s, lastMessageMaxRunes) }
-
 // plainLineMax is plainLine cut at max characters (0: not cut).
 func plainLineMax(s string, max int) string {
 	s = strings.ToValidUTF8(s, "")

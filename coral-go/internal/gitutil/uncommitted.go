@@ -9,13 +9,6 @@ import (
 // maxUncommitted is how many entries one status read keeps: a folder with a node_modules that nothing ignores must not make a request without end (#17203).
 const maxUncommitted = 5000
 
-// Uncommitted is what `git status` lists in the work tree at dir: the paths changed since the last commit (modified, added, deleted, renamed, staged or not) and the new ones git does not track yet (ignored
-// files are never listed). Paths are relative to the work tree's top, as git writes them. truncated says the list was cut at maxUncommitted.
-func Uncommitted(ctx context.Context, dir string) (changed, added []string, truncated bool, err error) {
-	changed, added, _, truncated, err = UncommittedRenames(ctx, dir)
-	return changed, added, truncated, err
-}
-
 // UncommittedRenames is Uncommitted plus the old names of renamed or copied paths: renamedFrom[newPath] = oldPath. A commit of the new path alone leaves the old name's removal staged and out of the commit (#17284), so a
 // commit lists both. The old names are not in changed: a rename is one change.
 func UncommittedRenames(ctx context.Context, dir string) (changed, added []string, renamedFrom map[string]string, truncated bool, err error) {

@@ -39,8 +39,6 @@ func (r PlaybookRules) askOn() bool {
 	return r.AskOperator != nil && r.LevelOf(RuleAskOperator) != RuleLevelOff
 }
 
-func askOperatorOn(r PlaybookRules) bool { return r.askOn() }
-
 // operatorAnswerOf reads a reply's first word: yes, approve(d) or ok are an approval, no, deny or denied a refusal, anything else is no answer.
 func operatorAnswerOf(text string) string {
 	f := strings.Fields(strings.ToLower(text))

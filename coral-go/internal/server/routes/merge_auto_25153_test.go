@@ -2,7 +2,6 @@ package routes
 
 import (
 	"context"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -167,5 +166,3 @@ func mustBatches(t *testing.T, e *mergesEnv, q *board.MergeQueue) []board.MergeB
 	require.NoError(t, err)
 	return bs
 }
-
-func autoItoa(n int64) string { return strconv.FormatInt(n, 10) }

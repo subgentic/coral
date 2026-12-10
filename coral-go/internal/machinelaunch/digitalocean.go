@@ -60,9 +60,6 @@ func WithBaseURL(u string) DOOption {
 // WithPollInterval sets how often WaitRunning asks.
 func WithPollInterval(p time.Duration) DOOption { return func(d *DigitalOcean) { d.poll = p } }
 
-// WithHTTPClient replaces the HTTP client; its redirects are still refused.
-func WithHTTPClient(c *http.Client) DOOption { return func(d *DigitalOcean) { d.client = c } }
-
 // NewDigitalOcean makes the provider for token. A token that is empty, or holds a space or a control character, is refused (without being shown).
 func NewDigitalOcean(token string, opts ...DOOption) (*DigitalOcean, error) {
 	if token == "" || len(token) > 512 {

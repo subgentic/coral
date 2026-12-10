@@ -145,17 +145,6 @@ func NewVirtualSigstore() (*VirtualSigstore, error) {
 	return NewVirtualSigstoreWithSigningAlg(v1.PublicKeyDetails_PKIX_ECDSA_P256_SHA_256)
 }
 
-func NewVirtualSigstoreWithExistingRekorEntry() (*VirtualSigstore, error) {
-	vs, err := NewVirtualSigstore()
-	if err != nil {
-		return nil, err
-	}
-	entry := []byte("foo")
-	hash := sha256.Sum256(append([]byte("\000"), entry...))
-	vs.rekorRoot = hash[:]
-	return vs, nil
-}
-
 // getLogID calculates the digest of a PKIX-encoded public key
 func getLogID(pub crypto.PublicKey) (string, error) {
 	pubBytes, err := x509.MarshalPKIXPublicKey(pub)
@@ -907,11 +896,6 @@ func GenerateTSAIntermediate(rootTemplate *x509.Certificate, rootPriv crypto.Sig
 	}
 
 	return cert, priv, nil
-}
-
-func GenerateLeafCert(subject string, oidcIssuer string, expiration time.Time, priv crypto.PrivateKey,
-	parentTemplate *x509.Certificate, parentPriv crypto.Signer, extra ...pkix.Extension) (*x509.Certificate, error) {
-	return generateLeafCertSCT(subject, oidcIssuer, expiration, priv, parentTemplate, parentPriv, nil, extra...)
 }
 
 // generateLeafCertSCT is GenerateLeafCert, and when ctKey is not nil the certificate carries an SCT from that fake CT log (coral).

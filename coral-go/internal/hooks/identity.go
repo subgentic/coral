@@ -2,7 +2,6 @@ package hooks
 
 import (
 	"errors"
-	"github.com/subgentic/coral/internal/serverproof"
 	"net"
 	"net/http"
 	"net/url"
@@ -10,6 +9,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/subgentic/coral/internal/serverproof"
 
 	"github.com/subgentic/coral/internal/agentenv"
 	"github.com/subgentic/coral/internal/cliauth"
@@ -113,9 +114,6 @@ func InstallIdentity(tool string) {
 
 // proofEnabled: macOS and Linux prove the program on Coral's port with a challenge; Windows checks who owns it (listener_owner_windows.go).
 var proofEnabled = runtime.GOOS != "windows"
-
-// DisableProofForTests turns the proof off for the rest of the process: a test whose stand-in server does not serve /api/system/proof says so. Nothing else calls it.
-func DisableProofForTests() { proofEnabled = false }
 
 // sessionProof is the transport that proves each new connection to a Coral on this computer before the session token goes on it, or nil when there is nothing to prove with: no token, a token without
 // the "v2." mark (an agent started before proof keys existed), or a base whose dialing cannot be hooked.

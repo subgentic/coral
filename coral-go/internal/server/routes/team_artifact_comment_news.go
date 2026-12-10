@@ -43,21 +43,6 @@ func (h *BoardHandler) SetCommentNews(fn func(ctx context.Context) (map[string]i
 	h.commentNews = fn
 }
 
-// attachNewComments puts NewComments on the rows of the files whose threads have unseen agent replies. It is the Operator's alone, as the comments are: a list an agent or a Coral Hub guest reads has none. A read
-// that fails leaves the rows as they are.
-func (h *BoardHandler) attachNewComments(r *http.Request, items []teamArtifact) {
-	if h.commentNews == nil || len(items) == 0 || !operatorOrKeyCaller(r) {
-		return
-	}
-	news, err := h.commentNews(r.Context())
-	if err != nil || len(news) == 0 {
-		return
-	}
-	for i := range items {
-		items[i].NewComments = news[items[i].ID]
-	}
-}
-
 // attachGoalNews puts NewComments on goals whose comment threads (the subject key goal:<team>:<id>, goalSubject) have unseen agent replies (#12073). The Operator's alone, as a file's: an agent's or a guest's read has none.
 func (h *BoardHandler) attachGoalNews(r *http.Request, goals ...*board.Goal) {
 	if h.commentNews == nil || len(goals) == 0 || !operatorOrKeyCaller(r) {
