@@ -44,7 +44,7 @@ var LazyGroups = []LazyGroup{
 	{Main: "settings_modal.js", Members: []string{"row_size.js", "settings_fields.js", "settings_machine.js", "setup_code_setting.js", "settings_snapshots.js", "settings_storage.js", "settings_codex_hooks.js", "settings_fill.js", "settings_form.js", "settings_save.js", "settings_autosave.js", "security_settings.js", "settings_dialog.js"}},
 	{Main: "automations.js", Members: []string{"workflow_run_html.js", "workflow_agent.js", "time_limit.js", "workflow_templates.js", "workflow_editor.js", "workflows.js", "automation_filters.js"}},
 	{Main: "message_board.js", Members: []string{"board_export_render.js", "board_export.js", "board_new_pill.js", "board_members.js", "board_window.js", "board_poll.js", "board_controls.js", "board_composer.js"}},
-	{Main: "cost_dashboard.js", Members: []string{"cost_data.js", "analytics_period.js", "analytics_info.js", "analytics_viz.js", "analytics_views.js", "analytics_series.js", "read_gate.js", "analytics_machine.js", "analytics_agent.js", "analytics_spend.js", "analytics_servers.js", "analytics_efficiency.js", "analytics_outside_calls.js"}},
+	{Main: "cost_dashboard.js", Members: []string{"cost_data.js", "analytics_period.js", "analytics_info.js", "analytics_viz.js", "analytics_views.js", "analytics_series.js", "read_gate.js", "analytics_machine.js", "analytics_agent.js", "analytics_spend.js", "analytics_servers.js", "analytics_efficiency.js", "analytics_outside_calls.js", "data_table_text_size.js"}},
 }
 
 // notBundledLazy are files that are scripts, not modules the dashboard loads with importOnce: served as they are.
