@@ -187,7 +187,7 @@ export function attachComments(dialog, body, host, opts = {}) {
                     const drafts = await st.reviewDrafts.refresh();
                     if (drafts?.drafts_supported && !drafts.can_write) { data.canComment = false; data.reason ||= 'Draft comments cannot be changed here. Your saved drafts stay private.'; }
                 }
-                catch (e) { data.canComment = false; data.reason ||= 'Private draft comments could not be loaded. Retry before adding a comment.'; }
+                catch (e) { data.canComment = false; data.reason ||= e.message || 'Private draft comments could not be loaded. Retry before adding a comment.'; }
                 if (hex !== st.hex || gen !== ctxGen) return;
             }
             st.data = data; st.gone = false;
@@ -196,7 +196,10 @@ export function attachComments(dialog, body, host, opts = {}) {
             if (st.composeLater) { const later = st.composeLater; st.composeLater = null; if (data.canComment && !data.locked) { st.composing = { anchor: later.anchor }; st.error = ''; setSheet(true); render(); focusComposer(); } } // a Comment pressed before the comments came (#20965)
         } catch (e) {
             if (hex !== st.hex || gen !== ctxGen) return;
-            st.gone = true; st.data = null; st.composeLater = null; // no comments routes here (an older Coral, a hub that does not carry them): the viewer is as it was
+            st.composeLater = null;
+            if (e.status === 401 || e.status === 403) {
+                st.gone = false; st.data = { comments: [], canComment: false, canLock: false, locked: false, reason: e.message || 'You cannot read comments through this Hub.' };
+            } else { st.gone = true; st.data = null; } // an older computer without comments keeps its existing viewer
         }
         render(); paint();
     }
@@ -216,7 +219,7 @@ export function attachComments(dialog, body, host, opts = {}) {
             const priorDrafts = JSON.stringify(st.reviewDrafts?.snapshot().data);
             if (st.reviewDrafts && !st.reviewDrafts.snapshot().busy) {
                 try { await st.reviewDrafts.refresh(); }
-                catch { data.canComment = false; data.reason ||= 'Private draft comments could not be loaded. Retry before adding a comment.'; }
+                catch (e) { data.canComment = false; data.reason ||= e.message || 'Private draft comments could not be loaded. Retry before adding a comment.'; }
             }
             if (st.reviewDrafts?.snapshot().data?.drafts_supported && !st.reviewDrafts.snapshot().data.can_write) { data.canComment = false; data.reason ||= 'Draft comments cannot be changed here. Your saved drafts stay private.'; }
             const draftsChanged = priorDrafts !== JSON.stringify(st.reviewDrafts?.snapshot().data);

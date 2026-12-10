@@ -191,7 +191,7 @@ func TestAllowedIsTheListedDecisionsAndNothingElse(t *testing.T) {
 			t.Errorf("%v allowed", bad)
 		}
 	}
-	if n := len(Routes()); n != 95 { // 95 since generation 16 (#21285, the owner's reads of the saved messages and the skills); 91 since generation 15 (#15729, the delete of unlisted received files); 90 since generation 14 (#15729, the acknowledgement of artifact retention); 89 since generation 13 (#15720, the delete of ended agents' terminal logs); 88 since generation 12 (#15717, a team's daily-knowledge writes); 84 since generation 11 (#15715, the team import from a folder); 83 since generation 10 (#15713, the private mark of an artifact); 82 since generation 9 (#15708, the person-only reads of audit group 4); 66 since generation 8 (#15697, pause and resume of an agent's notices); 64 since generation 7 (#15380, the Hub's read of a computer's Needs you); 63 before it (#14730, the owner turns scripts on and off for one version of an HTML file); 61 since generation 6 (#13910, the opened version of a file); 60 since generation 5 (#13834, the done-state of a goal)
+	if n := len(Routes()); n != 111 { // 111 since generation 17 (#25444: sixteen bounded document routes); 95 since generation 16 (#21285, the owner's reads of the saved messages and the skills); 91 since generation 15 (#15729, the delete of unlisted received files); 90 since generation 14 (#15729, the acknowledgement of artifact retention); 89 since generation 13 (#15720, the delete of ended agents' terminal logs); 88 since generation 12 (#15717, a team's daily-knowledge writes); 84 since generation 11 (#15715, the team import from a folder); 83 since generation 10 (#15713, the private mark of an artifact); 82 since generation 9 (#15708, the person-only reads of audit group 4); 66 since generation 8 (#15697, pause and resume of an agent's notices); 64 since generation 7 (#15380, the Hub's read of a computer's Needs you); 63 before it (#14730, the owner turns scripts on and off for one version of an HTML file); 61 since generation 6 (#13910, the opened version of a file); 60 since generation 5 (#13834, the done-state of a goal)
 		t.Errorf("the allowlist has %d routes: a new one needs a reason and a review (Security's tiers, #13694)", n)
 	}
 	first := 0
@@ -294,7 +294,7 @@ func TestARouteIsStampedOnlyForARemoteThatListsIt(t *testing.T) {
 			t.Errorf("MustBeSigned(%s %s) = %v, want %v", c.m, c.p, got, c.must)
 		}
 	}
-	if RoutesVersion != 16 {
+	if RoutesVersion != 17 {
 		t.Errorf("RoutesVersion = %d: it moves with a widening, and the remote's health answer reports it", RoutesVersion)
 	}
 }
@@ -418,5 +418,30 @@ func TestTheSkillsMenuSearchIsNotAdmittedByTheSkillsViewEntry(t *testing.T) {
 	}
 	if Allowed("GET", "/api/skills/search") {
 		t.Fatal("the menu search must not be admitted")
+	}
+}
+
+func TestDocumentStampsAreDigestBoundedAndVersioned(t *testing.T) {
+	hex := strings.Repeat("a", 64)
+	for _, r := range documentRoutes {
+		m, p, _ := strings.Cut(r.pattern, " ")
+		p = strings.ReplaceAll(p, "{hex64}", hex)
+		p = strings.ReplaceAll(p, "{cid}", "42")
+		if !AllowedAt(m, p, 17) || AllowedAt(m, p, 16) || !DocumentRoute(m, p) {
+			t.Errorf("document route/version: %s %s", m, p)
+		}
+		for _, bad := range []string{strings.ReplaceAll(p, hex, "goal:team:1"), strings.ReplaceAll(p, hex, strings.Repeat("A", 64)), p + "/extra"} {
+			if bad != p && DocumentRoute(m, bad) {
+				t.Errorf("wider document identity: %s %s", m, bad)
+			}
+		}
+	}
+	if len(documentRoutes) != 16 {
+		t.Fatalf("generation 17 must remain the reviewed sixteen document routes")
+	}
+	for _, p := range []string{"/api/settings", "/api/artifacts/" + hex + "/private", "/api/artifacts/" + hex + "/comment-images", "/api/cloud/owner-label/arm"} {
+		if DocumentRoute("POST", p) || DocumentRoute("GET", p) {
+			t.Errorf("unrelated route gets document identity: %s", p)
+		}
 	}
 }

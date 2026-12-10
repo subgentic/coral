@@ -97,6 +97,10 @@ func (h *SessionsHandler) commentOwnerID(ctx context.Context, create bool) strin
 
 // artifactCommentCaller is the single derivation. A false ok means the request is refused with the given status and code.
 func (h *SessionsHandler) artifactCommentCaller(r *http.Request) (c commentCaller, status int, code string) {
+	if selfHostedDocumentOwner(r) {
+		issuer, subject, name := h.ownerIdentity(r)
+		return commentCaller{Kind: commentCallerOwner, Issuer: issuer, Subject: subject, Name: cleanCommentName(name), ViaHub: cloud.Tunneled(r)}, 0, ""
+	}
 	if g, ok := guideOf(r); ok { // a guide (the connector's stamp, the grant's board, a label): their own kind, named from the roster, never an owner or a plain viewer (#11457)
 		name := g.Label
 		if h.bs != nil {

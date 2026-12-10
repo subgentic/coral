@@ -75,6 +75,14 @@ var paramRe = regexp.MustCompile(`\{[^}]*\}`)
 // routeShape is a route with every parameter made anonymous, the form the stamp list and the router can be compared in.
 func routeShape(route string) string { return paramRe.ReplaceAllString(route, "{}") }
 
+// The document stamp routes accept digest artifacts only, rather than arbitrary
+// one-segment subjects. Census samples must represent that narrower domain.
+func stampSamplePath(pattern string) string {
+	p := strings.ReplaceAll(pattern, "/api/artifacts/{id}", "/api/artifacts/"+strings.Repeat("a", 64))
+	p = strings.ReplaceAll(p, "{hex64}", strings.Repeat("a", 64))
+	return paramRe.ReplaceAllString(p, "1")
+}
+
 func servedRoutes(t *testing.T) (chi.Routes, map[string]string) {
 	t.Helper()
 	srv, _, _ := strictServer(t, false)
@@ -86,7 +94,7 @@ func servedRoutes(t *testing.T) (chi.Routes, map[string]string) {
 			case http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
 				served[method+" "+routeShape(route)] = method + " " + route
 			case http.MethodGet: // a read is in the census only when it is on the stamp list (the one is the Hub's read of a computer's Needs you, #15380)
-				if hubowner.Allowed(method, paramRe.ReplaceAllString(route, "1")) {
+				if hubowner.Allowed(method, stampSamplePath(route)) {
 					served[method+" "+routeShape(route)] = method + " " + route
 				}
 			}
@@ -154,7 +162,7 @@ func TestEveryStampedRouteIsARealRouteThatServesItself(t *testing.T) {
 		_, ok := served[method+" "+routeShape(pattern)]
 		require.True(t, ok, "%s is on the stamp list but no such route is served: a stale entry", entry)
 		// a concrete path of the entry: every parameter becomes the same one-segment value
-		path := paramRe.ReplaceAllString(pattern, "1")
+		path := stampSamplePath(pattern)
 		rctx := chi.NewRouteContext()
 		require.True(t, rt.Match(rctx, method, path), "%s %s is not served", method, path)
 		require.Equal(t, routeShape(pattern), routeShape(rctx.RoutePattern()), "%s %s is served by %s, not by the route the stamp list names: a wider pattern would stamp another handler's route", method, path, rctx.RoutePattern())
