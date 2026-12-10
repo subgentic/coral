@@ -135,6 +135,13 @@
       ]
     },
     {
+      "hook": "account-pinned-version",
+      "legacy": "cloud-account-version",
+      "files": [
+        "static/account_pinned.js"
+      ]
+    },
+    {
       "hook": "inbox-frame",
       "legacy": "inbox-frame",
       "files": [
