@@ -83,7 +83,7 @@ func notCheckable(rec UpdaterRecord) string {
 
 func (h *UpdateRelaunchHandler) localOnly(w http.ResponseWriter, r *http.Request) bool {
 	if viaTunnel(r) {
-		writeJSON(w, http.StatusForbidden, map[string]any{"code": "local_only", "error": "this is for this computer's own dashboard and command line"})
+		writeError(w, http.StatusForbidden, "local_only", "this is for this computer's own dashboard and command line")
 		return false
 	}
 	return true
@@ -122,7 +122,7 @@ func (h *UpdateRelaunchHandler) startCheck(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	if rec.Checking { // another program's check holds the updater's lock (the background one, or the command line): a second would only find it busy
-		writeJSON(w, http.StatusConflict, map[string]any{"code": reasonBusy, "error": "a check is already running"})
+		writeErrorWith(w, http.StatusConflict, "a check is already running", map[string]any{"code": reasonBusy})
 		return
 	}
 	h.checkMu.Lock()
@@ -134,7 +134,7 @@ func (h *UpdateRelaunchHandler) startCheck(w http.ResponseWriter, r *http.Reques
 	}
 	if !h.checking.CompareAndSwap(false, true) {
 		h.checkMu.Unlock()
-		writeJSON(w, http.StatusConflict, map[string]any{"code": reasonBusy, "error": "a check is already running"})
+		writeErrorWith(w, http.StatusConflict, "a check is already running", map[string]any{"code": reasonBusy})
 		return
 	}
 	h.lastManual = now

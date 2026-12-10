@@ -413,8 +413,7 @@ func (h *ThemesHandler) SaveTheme(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body map[string]any
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	themeData := map[string]any{
@@ -579,7 +578,7 @@ func (h *ThemesHandler) GenerateTheme(w http.ResponseWriter, r *http.Request) {
 
 	var result map[string]any
 	if err := json.Unmarshal([]byte(raw), &result); err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "Failed to parse LLM response as JSON", "raw": raw})
+		writeErrorWith(w, http.StatusInternalServerError, "Failed to parse LLM response as JSON", map[string]any{"raw": raw})
 		return
 	}
 
