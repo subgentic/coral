@@ -32,7 +32,7 @@ func TestTheOwnerAtTheHubRunsATeamsDailyKnowledgeOnARemoteAndNobodyElseCan(t *te
 	}
 	type call struct{ method, suffix, body string }
 	calls := []call{
-		{"PUT", "", `{"enabled":true}`},
+		{"PUT", "", `{"enabled":true,"cron_expr":"15 4 * * *"}`},
 		{"PUT", "/auto-apply", `{"enabled":true}`},
 		{"POST", "/accept", `{"candidate":"c1"}`},
 		{"POST", "/revert", `{"previous":"p1"}`},

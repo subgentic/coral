@@ -378,7 +378,7 @@ func (h *WorkflowHandler) UpdateWorkflow(w http.ResponseWriter, r *http.Request)
 		if daRaw, ok := raw["default_agent"]; ok {
 			defaultAgent = daRaw
 		}
-		if errMsg := validateSteps(steps, defaultAgent); errMsg != "" {
+		if errMsg := validateStepsKeeping(steps, defaultAgent, knowledgeStepsOf(existing.StepsJSON)); errMsg != "" {
 			errBadRequest(w, errMsg)
 			return
 		}
@@ -772,4 +772,23 @@ func stepFileType(path string) string {
 		return t
 	}
 	return "text/plain; charset=utf-8"
+}
+
+// knowledgeStepsOf is the "knowledge" steps a saved workflow has (step name -> team): the only ones an edit may keep.
+func knowledgeStepsOf(stepsJSON string) map[string]string {
+	var steps []struct {
+		Name string `json:"name"`
+		Type string `json:"type"`
+		Team string `json:"team"`
+	}
+	if json.Unmarshal([]byte(stepsJSON), &steps) != nil {
+		return nil
+	}
+	keep := map[string]string{}
+	for _, st := range steps {
+		if st.Type == "knowledge" {
+			keep[st.Name] = st.Team
+		}
+	}
+	return keep
 }

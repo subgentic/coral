@@ -442,6 +442,9 @@ func (s *Server) SetIndexer(idx routes.Indexer) {
 
 // SetWorkflowRunner injects the workflow runner into the workflow handler for triggering/killing.
 func (s *Server) SetWorkflowRunner(wr *background.WorkflowRunner) {
+	if s.sessHandler != nil {
+		s.sessHandler.SetKnowledgeWorkflowRunner(wr) // the body of a workflow's "knowledge" step (#25602)
+	}
 	if s.workflowHandler != nil {
 		s.workflowHandler.SetWorkflowRunner(wr)
 	}

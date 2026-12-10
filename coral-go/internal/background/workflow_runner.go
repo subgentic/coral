@@ -27,7 +27,8 @@ import (
 // StepDef represents a single step definition parsed from the workflow's steps_json.
 type StepDef struct {
 	Name              string           `json:"name"`
-	Type              string           `json:"type"` // "shell" or "agent"
+	Type              string           `json:"type"`           // "shell", "agent" or "knowledge"
+	Team              string           `json:"team,omitempty"` // a "knowledge" step's team (#25602): the server distills it, no agent starts
 	Command           string           `json:"command,omitempty"`
 	Prompt            string           `json:"prompt,omitempty"`
 	TimeoutS          int              `json:"timeout_s,omitempty"`
@@ -97,6 +98,8 @@ type WorkflowRunner struct {
 	killed map[int64]bool
 	// runTokens: the automation token of each run in progress whose workflow has a board (#21502); it is in a shell step's environment and ends with the run.
 	runTokens map[int64]string
+	// knowledgeRunFn is the body of a "knowledge" step: the daily distilling of one team, run in the server (#25602).
+	knowledgeRunFn func(ctx context.Context, team string) AutoResult
 	// approvalNeeded files the Operator's question again when a run finds a team's workflow is not what was approved (#21505).
 	approvalNeeded func(ctx context.Context, wf *store.Workflow)
 	// running counts runs in progress; at maxRuns a new trigger is refused (#3424, MED-02).
@@ -652,4 +655,11 @@ func (wr *WorkflowRunner) signInPreflightIn(ctx context.Context, steps []StepDef
 		}
 	}
 	return nil
+}
+
+// SetKnowledgeRunFn gives the runner the body of a "knowledge" step.
+func (wr *WorkflowRunner) SetKnowledgeRunFn(fn func(ctx context.Context, team string) AutoResult) {
+	wr.mu.Lock()
+	wr.knowledgeRunFn = fn
+	wr.mu.Unlock()
 }

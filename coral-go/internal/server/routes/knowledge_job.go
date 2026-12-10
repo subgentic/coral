@@ -14,61 +14,59 @@ import (
 
 // The body of a "knowledge" job (#13928): the daily distilling of a team's knowledge, run by the scheduler in the server. No agent is started.
 
-// SetKnowledgeScheduler gives the scheduler the body of a knowledge job, and starts the loop that makes every awake team's job; the loop ends when ctx does (the server's own background context), so it leaves nothing running.
+// SetKnowledgeScheduler gives the scheduler the body of a knowledge job, and starts the one pass that switches off the nightly jobs the server made by itself before #25602; the pass ends with ctx (the server's own
+// background context), so it leaves nothing running. No team gets a job without a person's switch.
 func (h *SessionsHandler) SetKnowledgeScheduler(ctx context.Context, s *background.JobScheduler) {
 	s.SetKnowledgeRunFn(h.runKnowledgeJob)
-	go func() { // every awake team gets its nightly job without anyone switching it on (#23785)
+	go func() {
 		defer safego.Recover("routes/knowledge jobs")
-		wait := func(d time.Duration) bool { // false when ctx ended first
-			t := time.NewTimer(d)
-			defer t.Stop()
-			select {
-			case <-ctx.Done():
-				return false
-			case <-t.C:
-				return true
-			}
-		}
-		if !wait(2 * time.Minute) {
+		t := time.NewTimer(2 * time.Minute)
+		defer t.Stop()
+		select {
+		case <-ctx.Done():
 			return
+		case <-t.C:
 		}
-		for {
-			h.EnsureKnowledgeJobs(ctx)
-			if !wait(6 * time.Hour) {
-				return
-			}
-		}
+		h.SwitchOffAutoKnowledgeJobs(ctx)
 	}()
 }
 
-// EnsureKnowledgeJobs makes the nightly knowledge job of every awake team that has none and never had one made by the server. A job a person deleted is not made again; one they switched off stays off. It returns the teams it made a job for.
-func (h *SessionsHandler) EnsureKnowledgeJobs(ctx context.Context) []string {
-	if h.ss == nil || h.db == nil {
+// SetKnowledgeWorkflowRunner gives the workflow runner the body of a "knowledge" step: the same distilling a knowledge job does.
+func (h *SessionsHandler) SetKnowledgeWorkflowRunner(wr *background.WorkflowRunner) {
+	wr.SetKnowledgeRunFn(h.runKnowledgeTeam)
+}
+
+// SwitchOffAutoKnowledgeJobs is the upgrade step of #25602: a nightly job the server made by itself (the team's mark says so) that nobody edited since (still on, its cron the server's own, its last change its
+// creation) is switched off, never deleted, and the team's settings say why. A job a person made or edited keeps running as it is; a job already off is only un-marked. It returns the teams it switched off.
+func (h *SessionsHandler) SwitchOffAutoKnowledgeJobs(ctx context.Context) []string {
+	if h.db == nil || h.cfg == nil {
 		return nil
 	}
-	names, err := h.ss.GetAwakeBoardNames(ctx)
+	ss := store.NewScheduleStore(h.db)
+	jobs, err := ss.ListScheduledJobs(ctx, false)
 	if err != nil {
 		return nil
 	}
-	var made []string
-	ss := store.NewScheduleStore(h.db)
-	for _, team := range names {
-		if !h.TeamHasKnowledgeToDistill(ctx, team) || background.KnowledgeJobSeeded(h.cfg.CoralDir(), team) {
+	var off []string
+	knowledgeSwitchMu.Lock()
+	defer knowledgeSwitchMu.Unlock()
+	for _, job := range jobs {
+		team := job.TeamName
+		if job.JobType != "knowledge" || !background.ValidKnowledgeTeam(team) || !background.KnowledgeJobSeeded(h.cfg.CoralDir(), team) {
 			continue
 		}
-		knowledgeSwitchMu.Lock()
-		if h.knowledgeJobOf(ctx, team) == nil {
-			nj := background.NewKnowledgeJob(team)
-			if _, err := ss.CreateScheduledJob(ctx, &nj); err == nil {
-				_ = background.MarkKnowledgeJobSeeded(h.cfg.CoralDir(), team)
-				made = append(made, team)
-			}
-		} else {
-			_ = background.MarkKnowledgeJobSeeded(h.cfg.CoralDir(), team)
+		untouched := job.Enabled == 1 && job.UpdatedAt == job.CreatedAt && job.CronExpr == background.NewKnowledgeJob(team).CronExpr
+		if !untouched {
+			_ = background.FinishKnowledgeJobSeed(h.cfg.CoralDir(), team, "") // a person's job now: kept as it is
+			continue
 		}
-		knowledgeSwitchMu.Unlock()
+		if _, err := ss.UpdateScheduledJob(ctx, job.ID, map[string]interface{}{"enabled": 0}); err != nil {
+			continue // tried again at the next start
+		}
+		_ = background.FinishKnowledgeJobSeed(h.cfg.CoralDir(), team, background.KnowledgeJobAutoOffReason)
+		off = append(off, team)
 	}
-	return made
+	return off
 }
 
 // TeamHasKnowledgeToDistill says a team of this computer exists (a saved team with members, or a board with live agents): the check a knowledge job's creation makes.
@@ -77,7 +75,11 @@ func (h *SessionsHandler) TeamHasKnowledgeToDistill(ctx context.Context, name st
 }
 
 func (h *SessionsHandler) runKnowledgeJob(ctx context.Context, job store.ScheduledJob, _ int64) background.AutoResult {
-	team := job.TeamName
+	return h.runKnowledgeTeam(ctx, job.TeamName)
+}
+
+// runKnowledgeTeam distills one team's knowledge: the body of a knowledge job and of a workflow's knowledge step.
+func (h *SessionsHandler) runKnowledgeTeam(ctx context.Context, team string) background.AutoResult {
 	if team == "" || !h.TeamHasKnowledgeToDistill(ctx, team) {
 		return background.AutoResult{State: "failed", Reason: "the team was not found", Code: background.AutoCodeNoTeam}
 	}

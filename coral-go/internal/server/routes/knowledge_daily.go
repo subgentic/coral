@@ -2,9 +2,12 @@ package routes
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -19,7 +22,7 @@ import (
 // The routes of a team's daily knowledge (#13928), under /api/teams/detail/{name}/daily-knowledge (a path of its own: it cannot be taken for an agent named "daily" on the knowledge routes):
 //
 //	GET  .../daily-knowledge                the switch, the last run, the next one and the waiting candidate with a diff against the live files
-//	PUT  .../daily-knowledge                {enabled: bool}: the team's switch. The server builds the job (kind knowledge, this team, the default schedule); nothing else comes from the body
+//	PUT  .../daily-knowledge                {enabled: bool, cron_expr?, timezone?}: the team's switch. Off by default; on takes the cron the team chose and makes a workflow (one knowledge step) and the job that runs it
 //	PUT  .../daily-knowledge/auto-apply     {enabled: bool}: whether a daily update is applied by itself (off by default)
 //	POST .../daily-knowledge/accept         the waiting candidate becomes the live knowledge (the replaced files are kept for one revert)
 //	POST .../daily-knowledge/revert         the last accepted update is taken back
@@ -59,7 +62,7 @@ func (h *SessionsHandler) knowledgeJobOf(ctx context.Context, team string) *stor
 		return nil
 	}
 	for i := range jobs {
-		if jobs[i].JobType == "knowledge" && jobs[i].TeamName == team {
+		if (jobs[i].JobType == "knowledge" || jobs[i].JobType == "workflow") && jobs[i].TeamName == team { // a team's job: the workflow job its switch makes, or the older knowledge job
 			return &jobs[i]
 		}
 	}
@@ -110,6 +113,9 @@ func (h *SessionsHandler) DailyKnowledgeStatus(w http.ResponseWriter, r *http.Re
 			}
 			out["next_run_at"] = sch.Next(time.Now().In(loc)).UTC().Format(time.RFC3339)
 		}
+	}
+	if why := background.KnowledgeJobOffReason(h.cfg.CoralDir(), team); why != "" && out["enabled"] == false {
+		out["job_off_reason"] = why
 	}
 	if why := background.AutoApplyOffReason(h.cfg.CoralDir(), team); why != "" {
 		out["auto_apply_off_reason"] = why
@@ -163,14 +169,82 @@ func strictEnabled(w http.ResponseWriter, r *http.Request) (bool, bool) {
 	return *b.Enabled, true
 }
 
-// SetDailyKnowledge answers PUT .../daily-knowledge: the team's switch. On makes the team's job (or switches it on); off switches it off. A job the scheduler paused stays paused (409): a good run resumes it.
+type switchBody struct {
+	Enabled  *bool  `json:"enabled"`
+	CronExpr string `json:"cron_expr"`
+	Timezone string `json:"timezone"`
+}
+
+// minKnowledgeGap is the shortest gap between two runs a team may choose: each run reads new transcripts and calls the model, so a cron that fires every minute would spend without end.
+const minKnowledgeGap = time.Hour
+
+// knowledgeCronError is why a team's chosen cron is refused ("" when it is fine): it must parse, fire at most once an hour, and name a time zone this computer knows.
+func knowledgeCronError(expr, tz string) string {
+	sch, err := cron.NewParser(cron.Minute | cron.Hour | cron.Dom | cron.Month | cron.Dow).Parse(expr)
+	if err != nil {
+		return "Invalid cron expression: " + expr
+	}
+	if msg := jobTimezoneError(tz); msg != "" {
+		return msg
+	}
+	loc := time.UTC
+	if l, err := time.LoadLocation(tz); err == nil && tz != "" {
+		loc = l
+	}
+	t := time.Date(2026, 1, 1, 0, 0, 0, 0, loc)
+	for i := 0; i < 48; i++ {
+		next := sch.Next(t)
+		if next.IsZero() {
+			break
+		}
+		if after := sch.Next(next); !after.IsZero() && after.Sub(next) < minKnowledgeGap {
+			return "a team's knowledge is distilled at most once an hour: choose a cron that runs less often"
+		}
+		t = next
+	}
+	return ""
+}
+
+// knowledgeWorkflowName is a free workflow name for a team's distilling: letters, digits, "_" and "-" of the team name, a number added when it is taken.
+func knowledgeWorkflowName(ctx context.Context, ws *store.WorkflowStore, team string) string {
+	var b strings.Builder
+	for _, r := range team {
+		if r < 128 && (r == '-' || r == '_' || r >= '0' && r <= '9' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z') {
+			b.WriteRune(r)
+		} else {
+			b.WriteByte('-')
+		}
+	}
+	base := "distill-knowledge-" + b.String()
+	if len(base) > 80 {
+		base = base[:80]
+	}
+	name := base
+	for n := 2; n < 1000; n++ {
+		if wf, _ := ws.GetWorkflowByName(ctx, name); wf == nil {
+			return name
+		}
+		name = fmt.Sprintf("%s-%d", base, n)
+	}
+	return name
+}
+
+// SetDailyKnowledge answers PUT .../daily-knowledge {enabled, cron_expr?, timezone?}: the team's switch. Nothing distills until a person turns it on (#25602). On takes a cron the team chooses (refused when it
+// does not parse, runs more than hourly or names an unknown time zone) and makes a workflow (one knowledge step, shown in Automations with its runs) and the scheduled job that runs it; turning it on again later keeps
+// the cron unless a new one is given. Off switches the job and the workflow off, kept for the next time. A job the scheduler paused stays paused (409): a good run resumes it.
 func (h *SessionsHandler) SetDailyKnowledge(w http.ResponseWriter, r *http.Request) {
 	team, ok := h.knowledgePerson(w, r)
 	if !ok {
 		return
 	}
-	on, ok := strictEnabled(w, r)
-	if !ok {
+	var b switchBody
+	if err := decodeJSONStrict(r, &b); err != nil || b.Enabled == nil {
+		errBadRequest(w, `the body is {"enabled": true, "cron_expr": "30 3 * * *", "timezone": "..."} or {"enabled": false}`)
+		return
+	}
+	on := *b.Enabled
+	if !on && (b.CronExpr != "" || b.Timezone != "") {
+		errBadRequest(w, "a cron and a time zone go with enabled: true")
 		return
 	}
 	ctx := r.Context()
@@ -181,32 +255,97 @@ func (h *SessionsHandler) SetDailyKnowledge(w http.ResponseWriter, r *http.Reque
 	knowledgeSwitchMu.Lock()
 	defer knowledgeSwitchMu.Unlock()
 	ss := store.NewScheduleStore(h.db)
+	ws := store.NewWorkflowStore(h.db)
 	job := h.knowledgeJobOf(ctx, team)
-	switch {
-	case job == nil && !on:
-		// nothing to switch off
-	case job == nil:
-		nj := background.NewKnowledgeJob(team)
-		if _, err := ss.CreateScheduledJob(ctx, &nj); err != nil {
-			errInternalServer(w, "could not make the job")
+	if on {
+		cronExpr, tz := b.CronExpr, b.Timezone
+		if job != nil {
+			if cronExpr == "" {
+				cronExpr = job.CronExpr
+			}
+			if tz == "" {
+				tz = job.Timezone
+			}
+		}
+		if cronExpr == "" {
+			errBadRequest(w, "choose when it runs: 'cron_expr' is required to turn distilling on")
 			return
 		}
-	case on && job.Enabled == 0 && job.PausedReason != "":
-		writePausedKnowledge(w)
-		return
-	default:
-		want := 0
-		if on {
-			want = 1
+		if tz == "" {
+			tz = "UTC"
 		}
-		if job.Enabled != want {
-			if _, err := ss.UpdateScheduledJob(ctx, job.ID, map[string]interface{}{"enabled": want}); err != nil {
+		if msg := knowledgeCronError(cronExpr, tz); msg != "" {
+			errBadRequest(w, msg)
+			return
+		}
+		if job != nil && job.Enabled == 0 && job.PausedReason != "" {
+			writePausedKnowledge(w)
+			return
+		}
+		switch {
+		case job == nil:
+			if err := h.makeKnowledgeWorkflowJob(ctx, ss, ws, team, cronExpr, tz); err != nil {
+				errInternalServer(w, "could not make the job")
+				return
+			}
+		default:
+			fields := map[string]interface{}{"enabled": 1, "cron_expr": cronExpr, "timezone": tz}
+			if _, err := ss.UpdateScheduledJob(ctx, job.ID, fields); err != nil {
+				errInternalServer(w, "could not change the job")
+				return
+			}
+			h.setKnowledgeWorkflowEnabled(ctx, ws, job, 1)
+		}
+		background.ClearKnowledgeJobOffReason(h.cfg.CoralDir(), team)
+	} else if job != nil {
+		if job.Enabled != 0 {
+			if _, err := ss.UpdateScheduledJob(ctx, job.ID, map[string]interface{}{"enabled": 0}); err != nil {
 				errInternalServer(w, "could not change the job")
 				return
 			}
 		}
+		h.setKnowledgeWorkflowEnabled(ctx, ws, job, 0)
 	}
 	h.DailyKnowledgeStatus(w, r)
+}
+
+// makeKnowledgeWorkflowJob makes the workflow of a team's distilling and the scheduled job that runs it; the workflow goes again when the job cannot be made.
+func (h *SessionsHandler) makeKnowledgeWorkflowJob(ctx context.Context, ss *store.ScheduleStore, ws *store.WorkflowStore, team, cronExpr, tz string) error {
+	steps, _ := json.Marshal([]map[string]any{{"name": "distill", "type": "knowledge", "team": team}})
+	wf, err := ws.CreateWorkflow(ctx, &store.Workflow{
+		Name:         knowledgeWorkflowName(ctx, ws, team),
+		Description:  "Distills what the team's agents learned into its knowledge, when something new was said. A new version waits for a person to accept it unless the team turned on automatic updates; the replaced version is kept for a revert.",
+		StepsJSON:    string(steps),
+		MaxDurationS: int(45 * time.Minute / time.Second),
+		Enabled:      1,
+	})
+	if err != nil {
+		return err
+	}
+	job := store.ScheduledJob{
+		Name:         "Distill team knowledge: " + team,
+		Description:  "Runs the workflow " + wf.Name + ": distills what the team's agents learned into its knowledge.",
+		CronExpr:     cronExpr,
+		Timezone:     tz,
+		AgentType:    "claude",
+		JobType:      "workflow",
+		WorkflowID:   &wf.ID,
+		TeamName:     team,
+		Enabled:      1,
+		MaxDurationS: wf.MaxDurationS,
+	}
+	if _, err := ss.CreateScheduledJob(ctx, &job); err != nil {
+		_ = ws.DeleteWorkflow(ctx, wf.ID)
+		return err
+	}
+	return nil
+}
+
+// setKnowledgeWorkflowEnabled switches the workflow behind a team's job on or off (an older knowledge job has none).
+func (h *SessionsHandler) setKnowledgeWorkflowEnabled(ctx context.Context, ws *store.WorkflowStore, job *store.ScheduledJob, enabled int) {
+	if job.JobType == "workflow" && job.WorkflowID != nil {
+		_, _ = ws.UpdateWorkflow(ctx, *job.WorkflowID, map[string]interface{}{"enabled": enabled})
+	}
 }
 
 // SetDailyKnowledgeAutoApply answers PUT .../daily-knowledge/auto-apply.
