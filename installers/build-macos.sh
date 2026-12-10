@@ -46,9 +46,6 @@ BUILD_TAGS="fts5"
 if [ "$CORAL_TIER" = "dev" ]; then
     BUILD_TAGS+=",dev"
     echo "==> Tier: dev (EULA skipped)"
-elif [ "$CORAL_TIER" = "dropboxers" ] || [ "$CORAL_TIER" = "beta" ]; then
-    echo "error: the $CORAL_TIER tier was removed (#15075); use CORAL_TIER=dev or leave it unset for prod" >&2
-    exit 2
 else
     echo "==> Tier: prod (EULA required)"
 fi
