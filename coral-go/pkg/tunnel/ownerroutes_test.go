@@ -258,6 +258,10 @@ func TestTheOwnerTableAgreesWithTheHandWrittenListItReplaced(t *testing.T) {
 			if m == http.MethodGet && (p == "/api/resources" || p == "/api/queues") {
 				continue
 			}
+			// The queue detail reads (task #25576): one queue, the templates, the spend queues and the deploys queue definitions are the owner's alone through the hub, GET only: the old list never had them.
+			if m == http.MethodGet && (strings.HasPrefix(p, "/api/queues/") || strings.HasPrefix(p, "/api/spend-queues") || strings.HasPrefix(p, "/api/merges/queues")) {
+				continue
+			}
 			// The Automations reads (#19570, coral-hub's design §7.3.5) are the owner's alone through the hub: the old list never had them.
 			if m == http.MethodGet && (strings.HasPrefix(p, "/api/scheduled/jobs") || p == "/api/scheduled/runs/recent" || p == "/api/automations/runs" || strings.HasPrefix(p, "/api/workflows")) {
 				continue

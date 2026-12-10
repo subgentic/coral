@@ -144,6 +144,12 @@ func TestTheOwnerRoutesOfTheTableAreTheReviewedSet(t *testing.T) {
 		"GET /api/board/{project}/lifecycle-log":      "owner-only",
 		"GET /api/chief":                              "owner-only", // the recorded Chief, for the Hub's own Chief page (#11470)
 		"GET /api/queues":                             "owner-only", // #24848
+		"GET /api/queues/templates":                   "owner-only", // task #25576
+		"GET /api/queues/{name}":                      "owner-only", // task #25576
+		"GET /api/spend-queues":                       "owner-only", // task #25576
+		"GET /api/spend-queues/{name}":                "owner-only", // task #25576
+		"GET /api/merges/queues":                      "owner-only", // task #25576
+		"GET /api/merges/queues/{id}":                 "owner-only", // task #25576
 		"GET /api/resources":                          "owner-only", // #16140
 		"GET /api/scheduled/jobs":                     "owner-only",
 		"GET /api/scheduled/jobs/{id}":                "owner-only",

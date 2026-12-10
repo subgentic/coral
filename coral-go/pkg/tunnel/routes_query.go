@@ -60,6 +60,7 @@ var routeQueries = map[string]string{
 	"GET /api/operator-asks":                      "board,cursor,goal,limit,paged,state",
 	"GET /api/proposals":                          "cursor,limit,project,state",
 	"GET /api/queues":                             "board,compact,goal,project,type",
+	"GET /api/queues/{}":                          "type=resources|deploys|spend",
 	"GET /api/record-actors":                      "board,kind,ref*,refs",
 	"GET /api/saved":                              "agent,author,conv,kind,limit,q,sort,state,team",
 	"GET /api/scheduled/jobs/{}/runs":             "limit,offset",

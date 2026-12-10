@@ -71,6 +71,8 @@ GET /api/goals redact
 GET /api/goals/metrics redact
 GET /api/health exempt: fixed fields (status, version): no free text
 GET /api/launch-disclosure exempt: the server's own fixed notice text, its id and a seen flag: no free text from a person or an agent
+GET /api/merges/queues redact
+GET /api/merges/queues/{id} redact
 GET /api/needs-you redact
 GET /api/operator-asks redact
 GET /api/people redact
@@ -78,6 +80,8 @@ GET /api/people/me redact
 GET /api/pinned-folders redact
 GET /api/proposals redact
 GET /api/queues redact
+GET /api/queues/templates redact
+GET /api/queues/{name} redact
 GET /api/record-actors redact
 GET /api/resources redact
 GET /api/resources/{name} redact
@@ -139,6 +143,8 @@ GET /api/settings/default-prompts redact
 GET /api/skills redact
 GET /api/skills/search redact
 GET /api/skills/{hex32} redact
+GET /api/spend-queues redact
+GET /api/spend-queues/{name} redact
 GET /api/system/hub-operator redact
 GET /api/system/update redact
 GET /api/tags redact

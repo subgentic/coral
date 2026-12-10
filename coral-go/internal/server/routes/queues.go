@@ -9,6 +9,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/subgentic/coral/internal/board"
+	"github.com/subgentic/coral/internal/cloud"
 )
 
 // Queues, slice 2 (#24836, spec section 9): one read over the two stores that exist, resources and merges, in the shared shape of the queues spec (section 1): a queue is a list of items that move through
@@ -77,6 +78,9 @@ func (h *QueuesHandler) resourceDocs(r *http.Request, withItems bool) []QueueDoc
 		views = append(views, viewStatus(st))
 	}
 	hidePrelude(r, views)
+	if cloud.Tunneled(r) {
+		redactNotes(views) // an item's note and goal title are an agent's free text: through the Hub they leave only after the secret rules (task #25576)
+	}
 	out := make([]QueueDoc, 0, len(views))
 	for _, v := range views {
 		out = append(out, resourceDoc(v, withItems))
