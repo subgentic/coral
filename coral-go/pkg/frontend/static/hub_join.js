@@ -1,3 +1,4 @@
+import { copyText } from './utils.js';
 /* Local human join controls. No remote route or secret persistence. */
 import { isCloud, LOCAL_SERVER, serverFetch } from './server_base.js';
 import { onAccountForgotten } from './local_store.js';
@@ -28,7 +29,7 @@ async function request(path, method = 'GET', body) {
     if (!r.ok) { const e = new Error(data.error === 'too_many_keys' ? 'This computer has eight live keys. Revoke one before creating another.' : data.error === 'too_many_links' ? 'This computer already has eight Hub connections.' : data.error === 'already_linked' ? 'This Hub is already connected.' : data.error === 'link_request_state' || r.status === 404 ? 'This request ended or expired. Ask the Hub to request again.' : method === 'POST' && path === 'link-keys' && r.status === 400 ? 'Use a unique name of 1–40 characters, with no control characters.' : 'Could not complete this action. Try again.'); e.status = r.status; throw e; }
     return data;
 }
-async function copy(text, note) { try { await navigator.clipboard.writeText(text); note.textContent = 'Copied.'; } catch { note.textContent = 'Could not copy. Select and copy the code below.'; } }
+async function copy(text, note) { try { if (!(await copyText(text))) throw new Error('Copy failed'); note.textContent = 'Copied.'; } catch { note.textContent = 'Could not copy. Select and copy the code below.'; } }
 export async function initJoinKeys() {
     const anchor = document.getElementById('net-group-keys') || document.getElementById('net-group-hub'); // under Settings > Advanced (#25097)
     if (!anchor || document.getElementById('hub-join-keys')) return;

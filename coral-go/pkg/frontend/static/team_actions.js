@@ -6,7 +6,7 @@ import { browserLocal } from './safe_storage.js';
 import { redrawLiveList } from './list_hooks.js';
 import { showConfirmModal } from './confirm_dialog.js';
 import { launchBlockedReason } from './hub_access.js';
-import { showToast, escapeHtml } from './utils.js';
+import { copyText, showToast, escapeHtml } from './utils.js';
 import { _passesFilters } from './list_filter_match.js';
 import { killCount } from './agent_actions.js';
 import { whatStaysKill } from './agent_words.js';
@@ -134,7 +134,7 @@ export async function shareAgentTeam(boardName) {
         const action = e.target.dataset?.action;
         if (action === 'close') { close(); return; }
         if (action === 'copy') {
-            navigator.clipboard.writeText(jsonStr).then(() => showToast('Copied to clipboard'));
+            copyText(jsonStr).then(ok => showToast(ok ? 'Copied to clipboard' : 'Could not copy', !ok));
             return;
         }
         if (action === 'download') {

@@ -7,7 +7,7 @@ const { agentLinkHtml } = await importOnce('./agent_link.js'); // an agent's nam
 /* Moved out of render.js as it was (#3795): no behaviour change. */
 import { formatHourMinute } from './format.js';
 import { morphHtml } from './dom_morph.js';
-import { OPERATOR_ID, isOperatorId, escapeHtml, showToast, escapeAttr, getAgentColor, askBadge, externalMessageBadge, replyWithHtml, hubUserBadge, boardSenderName, renderBoardMessageBody, setBoardMentionNames, highlightMentionsIn, boardMessageColorStyle } from './utils.js';
+import { copyText, OPERATOR_ID, isOperatorId, escapeHtml, showToast, escapeAttr, getAgentColor, askBadge, externalMessageBadge, replyWithHtml, hubUserBadge, boardSenderName, renderBoardMessageBody, setBoardMentionNames, highlightMentionsIn, boardMessageColorStyle } from './utils.js';
 import { splitKey, keyLabel, boardFetch, isCloud, LOCAL_SERVER } from './server_base.js';
 
 import { groupTaskQueueRuns, renderTaskQueueRun } from './board_system_lines.js';
@@ -542,9 +542,9 @@ export async function _exportBoardChatSelected() {
     md += `---\n*Exported from Coral*\n`;
 
     try {
-        await navigator.clipboard.writeText(md);
+        if (!(await copyText(md))) throw new Error('Copy failed');
         showToast(`Copied ${selected.length} messages to clipboard`);
-    } catch { /* fallback to download only */ }
+    } catch { showToast('Could not copy; downloading the messages instead', true); }
 
     const blob = new Blob([md], { type: 'text/markdown' });
     const url = URL.createObjectURL(blob);
@@ -653,7 +653,7 @@ function _boardChatReply(id, name) {
 /** Copy link in the dock: the message's own address (the team page's Board tab with the message's number). */
 async function _boardChatCopyLink(id) {
     if (!_activeBoardChat) return;
-    try { await navigator.clipboard.writeText(`${location.origin}${build(keyRoute('team', _activeBoardChat, 'messages', Number(id)))}`); showToast('Link copied'); } catch { showToast('Could not copy the link', true); }
+    try { if (!(await copyText(`${location.origin}${build(keyRoute('team', _activeBoardChat, 'messages', Number(id)))}`))) throw new Error('Copy failed'); showToast('Link copied'); } catch { showToast('Could not copy the link', true); }
 }
 
 onRowActions('.board-chat-messages', { reply: _boardChatReply, link: _boardChatCopyLink, task: (id, el) => openTask(_activeBoardChat, id, el) });

@@ -6,7 +6,7 @@ import { state } from './state.js';
 import { isSignedOut } from './overload.js';
 import { worktreeMode, setWorktreeMode } from './agent_file_api.js';
 import { deriveSessionState } from './render.js';
-import { escapeHtml, escapeAttr, showToast, refusedTooLarge } from './utils.js';
+import { copyText, escapeHtml, escapeAttr, showToast, refusedTooLarge } from './utils.js';
 import { registerActions, textOf } from './actions.js';
 import { initFilesSourcePicker, syncFilesSourceTeam } from './team_artifacts.js';
 import { fileIconHtml } from './file_explorer.js';
@@ -244,9 +244,7 @@ export function updateChangedFileCount(count) {
 }
 
 export function copyFilePath(filepath) {
-    navigator.clipboard.writeText(filepath).then(() => {
-        showToast('Path copied');
-    });
+    copyText(filepath).then(ok => showToast(ok ? 'Path copied' : 'Could not copy the path', !ok));
 }
 
 function getStatusLabel(status) {

@@ -4,7 +4,7 @@ import { responseUpdateError } from './server_base.js';
  * refusal, a failure or an unread CLI leaves a section out. Read-only: a memory file opens on a click, as text. The Info button (the agent row's menu) opens this tab (openInfoTab); there is no dialog any more.
  * Every look takes a generation before its first await and every answer checks it: an answer for an earlier look (another agent, another computer, the tab shown again) writes nothing. */
 import { state } from './state.js';
-import { showToast } from './utils.js';
+import { copyText, showToast } from './utils.js';
 import { setHidden, setText } from './dom_write.js';
 import { serverFetch, currentServer, identityKey, keyLabel, isCloud, isLocalServer, sessionServer, sessionTeamKey, normServer } from './server_base.js';
 import { importOnce } from './import_once.js';
@@ -210,7 +210,7 @@ export function openInfoTab() {
     window.switchAgenticTab?.('info', 'top');
 }
 
-const copy = text => navigator.clipboard.writeText(text).then(() => showToast('Copied to clipboard')).catch(() => showToast('Failed to copy', true));
+const copy = text => copyText(text).then(ok => showToast(ok ? 'Copied to clipboard' : 'Failed to copy', !ok));
 /** The tab's small actions (data-act on a button): Copy command, Copy folder, Copy log path, Open log, and the two Show more / Show all toggles. */
 export function infoAction(el) {
     const act = el.dataset.act, text = id => $(id).textContent;

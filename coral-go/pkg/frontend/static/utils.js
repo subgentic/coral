@@ -79,18 +79,30 @@ export function isOperatorId(id) { return id === 'Operator' || id === 'dashboard
  *  machine falls back to a hidden textarea. Resolves to whether it worked. */
 export async function copyText(text) {
     try {
-        if (window.isSecureContext) {
+        if (window.isSecureContext && typeof navigator.clipboard?.writeText === 'function') {
             await navigator.clipboard.writeText(text);
             return true;
         }
-    } catch { /* fall through to the fallback */ }
+    } catch { /* a refused async clipboard may still allow the copy command */ }
+    const back = document.activeElement, selection = window.getSelection();
+    const ranges = selection ? Array.from({ length: selection.rangeCount }, (_, i) => selection.getRangeAt(i).cloneRange()) : [];
+    const inputSelection = back && typeof back.selectionStart === 'number' ? [back.selectionStart, back.selectionEnd, back.selectionDirection] : null;
     const ta = document.createElement('textarea');
     ta.value = text;
     ta.readOnly = true;
     ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none';
-    document.body.append(ta);
-    ta.select();
-    try { return document.execCommand('copy'); } catch { return false; } finally { ta.remove(); }
+    try {
+        // A native modal makes the rest of the page inert, including a body-level textarea.
+        (back?.closest('dialog[open]') || document.body).append(ta);
+        ta.focus({ preventScroll: true });
+        ta.select();
+        return document.execCommand('copy') === true;
+    } catch { return false; } finally {
+        ta.remove();
+        if (back?.isConnected) back.focus({ preventScroll: true });
+        if (inputSelection) back.setSelectionRange(...inputSelection);
+        if (selection) { selection.removeAllRanges(); for (const range of ranges) selection.addRange(range); }
+    }
 }
 
 
@@ -131,11 +143,7 @@ export function copyBranchName(btn) {
     const chip = btn.closest(".branch-chip, .title-branch");
     const branchText = chip ? chip.querySelector(".branch-text").textContent : "";
     if (!branchText) return;
-    navigator.clipboard.writeText(branchText).then(() => {
-        showToast("Copied branch name");
-    }).catch(() => {
-        showToast("Failed to copy", true);
-    });
+    copyText(branchText).then(ok => showToast(ok ? 'Copied branch name' : 'Failed to copy', !ok));
 }
 
 // The rule for a NEW board or team name (#3534; the server's board.NewNamePattern): letters,
@@ -190,6 +198,5 @@ export function copyFileId(it, toast) {
     if (!id) return Promise.resolve(false);
     const say = (t, bad) => { try { toast?.(t, bad); } catch { /* the toast is a courtesy */ } };
     const failed = () => { say('The file ID could not be copied', true); return false; };
-    if (typeof navigator === 'undefined' || !navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') return Promise.resolve(failed()); // no clipboard is a failed copy, never "copied" (UI Reviewer, #14178)
-    try { return Promise.resolve(navigator.clipboard.writeText(id)).then(() => { say('File ID copied'); return true; }, failed); } catch { return Promise.resolve(failed()); }
+    return copyText(id).then(ok => { if (!ok) return failed(); say('File ID copied'); return true; });
 }

@@ -5,6 +5,7 @@ import { installDom, importUi } from './helpers/jsdom_env.mjs';
 
 const dom = installDom({ mode: 'local' });
 const doc = dom.window.document;
+Object.defineProperty(window, 'isSecureContext', { configurable: true, value: true });
 const { mountOwnerSecret } = await importUi('server_owner_secret');
 
 const SECRET = 'e'.repeat(64);
@@ -52,7 +53,7 @@ const fresh = () => { const h = doc.createElement('div'); doc.body.append(h); re
     let written = null;
     Object.defineProperty(dom.window.navigator, 'clipboard', { value: { writeText: async t => { written = t; } }, configurable: true });
     btn(host, 'Copy').click();
-    await until(() => written, 'the copy');
+    await until(() => /Copied/.test(host.querySelector('[role="status"]').textContent), 'copy feedback');
     assert.equal(written, 'web ' + SECRET);
     assert.match(host.querySelector('[role="status"]').textContent, /Copied/);
     Object.defineProperty(dom.window.navigator, 'clipboard', { value: { writeText: async () => { throw new Error('no'); } }, configurable: true });

@@ -1,3 +1,4 @@
+import { copyText } from './utils.js';
 import { importOnce } from './import_once.js';
 /* Modal management: launch and settings dialogs */
 
@@ -42,11 +43,10 @@ window._hideMobileConnectModal = (...args) => importOnce('./mobile_connect.js').
 // exist before this module loads.)
 const teamRow = el => el.closest('.team-agent-row');
 registerActions({
-    'info-copy': el => {
+    'info-copy': async el => {
         const cmd = textOf(el.dataset.cmd, 8192);
         if (!cmd) return;
-        navigator.clipboard.writeText(cmd);
-        el.textContent = 'Copied';
+        el.textContent = await copyText(cmd) ? 'Copied' : 'Copy failed';
         setTimeout(() => { el.textContent = 'Copy'; }, 1500);
     },
     'preset-pick': el => {

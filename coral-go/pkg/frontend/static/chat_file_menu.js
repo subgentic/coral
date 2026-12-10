@@ -164,7 +164,7 @@ export async function showFileRefMenu(el) {
         else if (btn.dataset.action === "browser") { if (!browserClosed()) openRefInBrowser(ref); }
         else if (btn.dataset.action === "reveal") revealRef(ref);
         else if (btn.dataset.action === "editor") openRefInEditor(ref, editors[btn.dataset.editor]);
-        else if (btn.dataset.action === "copy") artifactRef ? copyText(ref) : window.copyFilePath?.(filepath);
+        else if (btn.dataset.action === "copy") artifactRef ? copyText(ref).then(ok => { if (!ok) showToast('Could not copy', true); }) : window.copyFilePath?.(filepath);
     });
     menu.querySelector("button").focus();
 }

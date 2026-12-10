@@ -1,7 +1,7 @@
 /* Exporting the board: the Export dialog and file, and select-and-export (moved out of message_board.js, #5174; no behaviour change besides where the board's open project, its messages and its redraw come from: the board hands them over once,
  * connectBoard, and the select-mode state lives here). */
 import { importOnce } from './import_once.js';
-import { escapeHtml, escapeAttr, showToast } from './utils.js';
+import { copyText, escapeHtml, escapeAttr, showToast } from './utils.js';
 import { keyLabel, splitKey, sessionTeamKey, boardFetch, isCloud, LOCAL_SERVER } from './server_base.js';
 
 import { attachDialogFocus } from './dialog_focus.js';
@@ -308,11 +308,9 @@ export async function exportSelectedAsMarkdown() {
 
     // Copy to clipboard
     try {
-        await navigator.clipboard.writeText(md);
+        if (!(await copyText(md))) throw new Error('Copy failed');
         showToast(`Copied ${selected.length} messages to clipboard`);
-    } catch {
-        // Fallback: just download
-    }
+    } catch { showToast('Could not copy; downloading the messages instead', true); }
 
     // Also offer download
     const blob = new Blob([md], { type: 'text/markdown' });

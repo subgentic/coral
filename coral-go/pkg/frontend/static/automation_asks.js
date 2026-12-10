@@ -6,7 +6,7 @@ import { importOnce } from './import_once.js';
 import { go } from './nav.js';
 import { loadStyles } from './lazy_styles.js';
 import { shortWhen } from './when_text.js';
-import { showView } from './utils.js';
+import { copyText, showToast, showView } from './utils.js';
 await loadStyles('automation_asks.css');
 const DT = await importOnce('./data_table.js');
 const { parts } = await importOnce('./inbox_row.js');
@@ -169,7 +169,7 @@ function moreMenu(a) {
     toggle.id = 'ask-more-btn'; toggle.setAttribute('aria-label', 'More actions'); toggle.setAttribute('aria-haspopup', 'menu'); toggle.setAttribute('aria-expanded', 'false'); toggle.setAttribute('aria-controls', 'ask-more-menu');
     const menu = t('div', 'menu team-more-menu list-bar-more-menu'); menu.id = 'ask-more-menu'; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', 'More actions'); menu.hidden = true;
     const item = (label, run) => { const b = btn(label, () => { importOnce('./menu_button.js').then(m => m.closeMenus({ restoreFocus: true })).catch(() => {}); run(); }, 'menu-item'); b.setAttribute('role', 'menuitem'); menu.append(b); };
-    item('Copy link to this ask', () => navigator.clipboard?.writeText(`${location.origin}/automations/asks/${encodeURIComponent(a.id)}`).catch(() => {}));
+    item('Copy link to this ask', () => copyText(`${location.origin}/automations/asks/${encodeURIComponent(a.id)}`).then(ok => showToast(ok ? 'Link copied' : 'Could not copy the link', !ok)));
     item('How playbooks take asks', () => go({ view: 'docs', id: 'playbooks' }));
     box.append(toggle, menu);
     return box;

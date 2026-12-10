@@ -6,7 +6,7 @@
  * Download button keeps the original bytes one click away, through Coral Hub too. */
 import { isPhoneLayout } from './phone_layout.js';
 import { markHidden } from './visible_marks.js';
-import { escapeHtml, renderMarkdownStrict, highlightCodeIn, keepFragmentsInside, fileIdOf, versionLineOf, copyFileId } from './utils.js';
+import { copyText, escapeHtml, renderMarkdownStrict, highlightCodeIn, keepFragmentsInside, fileIdOf, versionLineOf, copyFileId } from './utils.js';
 import { serverUrl, artifactPath, isCloud, contextServer, normServer } from './server_base.js';
 import { manifestDownload } from './artifact_address.js';
 
@@ -219,7 +219,7 @@ function _build() {
     d.querySelector('.artifact-viewer-fullscreen-item').addEventListener('click', () => setFullScreen(d, !d.classList.contains('av-fullscreen'), true));
     const more = d.querySelector('.artifact-viewer-more'), menu = d.querySelector('.artifact-viewer-menu');
     more.addEventListener('click', async (e) => { e.stopPropagation(); (await importOnce('./menu_button.js')).toggleMenu(more); });
-    d.querySelector('.artifact-viewer-agent-item').addEventListener('click', () => { const hex = _hex, name = d.querySelector('.artifact-viewer-title')?.firstChild?.textContent || ''; importOnce('./agent_doc_map.js').then(m => navigator.clipboard.writeText(m.agentCopyText('artifact', `Artifact${name ? ` \u201c${name.trim()}\u201d` : ''}: coral://artifacts/${hex}`))).then(() => showToast('Copied: paste it to an agent'), () => showToast('Could not copy', true)); }); // the robot's line (#15063): the viewer's header has no room for one more icon, so it is in the menu
+    d.querySelector('.artifact-viewer-agent-item').addEventListener('click', () => { const hex = _hex, name = d.querySelector('.artifact-viewer-title')?.firstChild?.textContent || ''; importOnce('./agent_doc_map.js').then(m => copyText(m.agentCopyText('artifact', `Artifact${name ? ` \u201c${name.trim()}\u201d` : ''}: coral://artifacts/${hex}`))).then(ok => showToast(ok ? 'Copied: paste it to an agent' : 'Could not copy', !ok), () => showToast('Could not copy', true)); }); // the robot's line (#15063): the viewer's header has no room for one more icon, so it is in the menu
     d.querySelector('.artifact-viewer-copy-id').addEventListener('click', () => { const hex = _hex; importOnce('./artifact_clipboard.js').then(m => m.copyArtifactId(hex)).catch(() => showToast('Could not copy the version ID', true)); });
     menu.addEventListener('click', async () => { (await importOnce('./menu_button.js')).closeMenus(); }); // a choice closes the menu
     // Mark up (#12367, the operator: "I don't see any way to markup the image in the window"): for a picture, the comment composer's drawing tool opens on the file's own image, and Done starts a comment on the file with the marked copy attached; the file itself is not changed
