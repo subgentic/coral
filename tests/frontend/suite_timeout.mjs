@@ -22,5 +22,6 @@ export const MAX_GATE_TIMEOUT_S = 900;
  */
 export const MANUAL_SUITES = {
   'artifact_first_open_probe_browser.test.js': 'first-open diagnostic for task #25608; compare isolated builds explicitly',
+  'artifact_reopen_perf_browser.test.js': 'populated viewer profiling diagnostic (#25508); run explicitly with --only artifact_reopen_perf --timeout 2400',
   'polled_screen_scroll_sweep_browser.test.js': 'a diagnostic: 60 s untouched on each of about 40 polled screens at two widths (over an hour); run it by hand with --only polled_screen_scroll_sweep --timeout 6000 (task #25228)',
 };
