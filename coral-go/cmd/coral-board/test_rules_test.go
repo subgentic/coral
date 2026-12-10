@@ -286,3 +286,47 @@ func TestSubmitBaseComparesOnlyTheTasksOwnCommits(t *testing.T) {
 		t.Fatalf("an unknown --base is refused: %v", p)
 	}
 }
+
+// explicitBase through the real git helper, in a real repository (task #25587: --base refused every commit in the field).
+func TestExplicitBaseThroughTheRealGit(t *testing.T) {
+	dir := t.TempDir()
+	g := func(args ...string) string { return gitRule(t, dir, args...) }
+	g("init", "-q", "-b", "main")
+	for _, f := range []string{"a", "b", "c"} {
+		os.WriteFile(filepath.Join(dir, f), []byte(f), 0o644)
+		g("add", f)
+		g("commit", "-qm", f)
+	}
+	head := g("rev-parse", "HEAD")
+	parent := g("rev-parse", "HEAD~1")
+	g("checkout", "-q", "-b", "side", "HEAD~2")
+	os.WriteFile(filepath.Join(dir, "s"), []byte("s"), 0o644)
+	g("add", "s")
+	g("commit", "-qm", "s")
+	side := g("rev-parse", "HEAD")
+	git := func(args ...string) (string, bool) {
+		out, err := gitutil.Command(context.Background(), dir, args...).Output()
+		return string(out), err == nil
+	}
+	for _, base := range []string{"main~1", parent, parent[:10]} {
+		if got, problem := explicitBase(git, head, base); problem != "" || got != parent {
+			t.Fatalf("--base %s: got %q, problem %q; want %s", base, got, problem, parent)
+		}
+	}
+	if _, problem := explicitBase(git, head, side); !strings.Contains(problem, "not an ancestor") {
+		t.Fatalf("a commit on another branch is refused: %q", problem)
+	}
+	if _, problem := explicitBase(git, head, "0123456789abcdef0123456789abcdef01234567"); !strings.Contains(problem, "not a commit") {
+		t.Fatalf("an unknown sha is refused: %q", problem)
+	}
+	if _, problem := explicitBase(git, head, "--output=/tmp/x"); problem == "" {
+		t.Fatal("a --base that starts with - is refused")
+	}
+}
+
+// origin holds thousands of ci/* branches: scanning them used the whole 60 s of the check's context, and every git after it failed (task #25587).
+func TestBaseRefsStayFewAndNoCIScan(t *testing.T) {
+	if n := len(strings.Fields(baseRefs)); n > 3 || strings.Contains(baseRefs, "/ci") || strings.Contains(baseRefs, "/trial") {
+		t.Fatalf("baseRefs must stay a few fixed branches, got %q", baseRefs)
+	}
+}
