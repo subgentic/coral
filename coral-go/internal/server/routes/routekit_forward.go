@@ -76,3 +76,23 @@ func decodeIDCursor(c string) (int64, bool) { return routekit.DecodeIDCursor(c) 
 func idPageParams(w http.ResponseWriter, r *http.Request, def, max int) (limit int, after int64, ok bool) {
 	return routekit.IDPageParams(w, r, def, max)
 }
+
+func writeErrorWith(w http.ResponseWriter, status int, msg string, extra map[string]any) {
+	routekit.WriteErrorWith(w, status, msg, extra)
+}
+
+func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
+	return routekit.ReadJSON(w, r, v)
+}
+
+func readJSONStrict(w http.ResponseWriter, r *http.Request, v any) bool {
+	return routekit.ReadJSONStrict(w, r, v)
+}
+
+func readJSONLimit(w http.ResponseWriter, r *http.Request, v any, n int64) bool {
+	return routekit.ReadJSONLimit(w, r, v, n)
+}
+
+func readJSONMax(w http.ResponseWriter, r *http.Request, v any, n int64) bool {
+	return routekit.ReadJSONMax(w, r, v, n)
+}

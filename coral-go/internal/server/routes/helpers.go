@@ -192,8 +192,7 @@ func refuseIfDiskLow(w http.ResponseWriter) bool {
 		return false
 	}
 	const msg = "The disk Coral stores its data on is almost full, so this was not saved. Free some space (Settings > Storage and backup shows what Coral uses) and try again."
-	writeJSON(w, http.StatusInsufficientStorage, map[string]any{
-		"error":      msg,
+	writeErrorWith(w, http.StatusInsufficientStorage, msg, map[string]any{
 		"message":    msg, // coral-board prints "message" before the code (serverError)
 		"code":       "disk_low",
 		"free_bytes": free,
@@ -204,5 +203,5 @@ func refuseIfDiskLow(w http.ResponseWriter) bool {
 
 // writeBranchMissing answers a base branch the repository does not have (#6701): 400 with one plain sentence, the field it belongs to and the branches to pick from, no raw git text.
 func writeBranchMissing(w http.ResponseWriter, e *gitutil.BranchMissingError) {
-	writeJSON(w, http.StatusBadRequest, map[string]any{"error": e.Error(), "code": "base_branch_missing", "field": "base_branch", "branches": e.Branches, "default_branch": e.Default})
+	writeErrorWith(w, http.StatusBadRequest, e.Error(), map[string]any{"code": "base_branch_missing", "field": "base_branch", "branches": e.Branches, "default_branch": e.Default})
 }

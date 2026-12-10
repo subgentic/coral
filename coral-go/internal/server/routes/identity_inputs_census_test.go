@@ -141,7 +141,8 @@ func opaqueType(e ast.Expr) string {
 }
 
 // decodedBodies finds every place a handler decodes a request body into a variable: decodeJSON(r,
-// &x), json.NewDecoder(r.Body).Decode(&x), or json.Unmarshal(b, &x) (whose source is not followed).
+// &x) or readJSON(w, r, &x), json.NewDecoder(r.Body).Decode(&x), or json.Unmarshal(b, &x) (whose
+// source is not followed).
 func (src *routesSource) decodedBodies() []decodedBody {
 	var out []decodedBody
 	for file, f := range src.files {
@@ -197,6 +198,10 @@ func (src *routesSource) decodedBodies() []decodedBody {
 				switch c := call.Fun.(type) {
 				case *ast.Ident:
 					fn = c.Name
+					// readJSON(w, r, &x) is decodeJSON(r, &x) that also writes the 400 (#25655)
+					if fn == "readJSON" {
+						fn = "decodeJSON"
+					}
 					bodyRead = fn == "decodeJSON"
 				case *ast.SelectorExpr:
 					fn = c.Sel.Name
