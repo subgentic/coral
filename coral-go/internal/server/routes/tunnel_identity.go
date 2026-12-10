@@ -202,13 +202,11 @@ func tunnelOtherIdentities(r *http.Request, bs *board.Store, project string, val
 			if namesMemberOrRole(v) {
 				slog.Warn("[cloud] Coral Hub write refused: it named an existing member or role", "field", f, "method", r.Method, "path", r.URL.Path)
 				return func(w http.ResponseWriter) {
-					writeJSON(w, http.StatusConflict, map[string]any{"code": "member_identity",
-						"error": "That name is already a member or role on this board: through Coral Hub a write can't be made as an existing member (" + f + ")"})
+					writeError(w, http.StatusConflict, "member_identity", "That name is already a member or role on this board: through Coral Hub a write can't be made as an existing member ("+f+")")
 				}
 			}
 			return func(w http.ResponseWriter) {
-				writeJSON(w, http.StatusForbidden, map[string]any{"code": "hub_identity_required",
-					"error": "Through Coral Hub a board write is made as the Operator (or a chat post as the Coral Hub user); this name is neither (" + f + ")"})
+				writeError(w, http.StatusForbidden, "hub_identity_required", "Through Coral Hub a board write is made as the Operator (or a chat post as the Coral Hub user); this name is neither ("+f+")")
 			}
 		}
 	}
@@ -220,12 +218,11 @@ func tunnelOtherIdentities(r *http.Request, bs *board.Store, project string, val
 func serveAsHubOperator(w http.ResponseWriter, r *http.Request, next http.Handler, bs *board.Store, project string) {
 	user, present, status, msg := tunnelHubUser(r, bs, project)
 	if !present {
-		writeJSON(w, http.StatusForbidden, map[string]any{"code": "hub_user_required",
-			"error": "Acting as the Operator through Coral Hub needs the Coral Hub user (" + tunnel.HubUserHeader + "); this hub does not send it"})
+		writeError(w, http.StatusForbidden, "hub_user_required", "Acting as the Operator through Coral Hub needs the Coral Hub user ("+tunnel.HubUserHeader+"); this hub does not send it")
 		return
 	}
 	if status != 0 {
-		writeJSON(w, status, map[string]any{"error": msg, "code": "hub_user_required"})
+		writeError(w, status, "hub_user_required", msg)
 		return
 	}
 	rec := &statusRecorder{ResponseWriter: w}

@@ -86,13 +86,12 @@ func (h *SystemHandler) PinFolder(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Path string `json:"path"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	p, msg := pinnedPath(body.Path, true)
 	if msg != "" {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": msg, "field": "path"})
+		writeErrorWith(w, http.StatusBadRequest, msg, map[string]any{"field": "path"})
 		return
 	}
 	if err := h.ss.PinFolder(r.Context(), p); err != nil {
@@ -114,13 +113,12 @@ func (h *SystemHandler) UnpinFolder(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Path string `json:"path"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	p, msg := pinnedPath(body.Path, false)
 	if msg != "" {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": msg, "field": "path"})
+		writeErrorWith(w, http.StatusBadRequest, msg, map[string]any{"field": "path"})
 		return
 	}
 	removed, err := h.ss.UnpinFolder(r.Context(), p)
