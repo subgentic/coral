@@ -250,7 +250,7 @@ func (h *SessionsHandler) restartResolve(ctx context.Context, name string, req r
 	if req.Thinking != nil && !agentmodels.ValidThinking(p.agentType, strings.TrimSpace(*req.Thinking)) {
 		msg := errInvalidThinking(p.agentType)
 		return nil, func(w http.ResponseWriter) {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": msg, "field": "thinking"})
+			writeErrorWith(w, http.StatusBadRequest, msg, map[string]any{"field": "thinking"})
 		}
 	}
 

@@ -117,7 +117,7 @@ func (h *SessionsHandler) beginRestart(name string) (end func(), ok bool) {
 }
 
 func refuseRestartBusy(w http.ResponseWriter) {
-	writeJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": "this agent is already being restarted; wait for it to finish", "in_progress": true})
+	writeErrorWith(w, http.StatusConflict, "this agent is already being restarted; wait for it to finish", map[string]any{"ok": false, "in_progress": true})
 }
 
 // defaultAfterTeamSlot runs f once d has passed. A test replaces it for the whole package once, before any test runs (main_test.go); a test about the spacing sets the handler's own afterTeamSlotFn (#6991).
@@ -232,7 +232,7 @@ func (h *SessionsHandler) Attach(w http.ResponseWriter, r *http.Request) {
 
 	// A test or isolated server (its data folder is not ~/.coral) never opens a Terminal on the desktop: an agent that starts one to try the dashboard would put a window in front of the person (#17810).
 	if isolatedDataDir(h.cfg.CoralDir()) && os.Getenv("CORAL_ALLOW_DESKTOP_TERMINAL") != "1" {
-		writeJSON(w, http.StatusConflict, map[string]any{"ok": false, "code": "isolated_server", "error": "This Coral runs on its own data folder (a test or isolated server), so it does not open a Terminal window on the desktop. The agent's terminal is in the dashboard. Set CORAL_ALLOW_DESKTOP_TERMINAL=1 to allow it."})
+		writeErrorWith(w, http.StatusConflict, "This Coral runs on its own data folder (a test or isolated server), so it does not open a Terminal window on the desktop. The agent's terminal is in the dashboard. Set CORAL_ALLOW_DESKTOP_TERMINAL=1 to allow it.", map[string]any{"ok": false, "code": "isolated_server"})
 		return
 	}
 

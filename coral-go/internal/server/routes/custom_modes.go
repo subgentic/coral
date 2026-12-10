@@ -122,7 +122,7 @@ func (h *SystemHandler) PutCustomModes(w http.ResponseWriter, r *http.Request) {
 	clean, err := custommodes.ValidateSet(modes, func() string { return strings.ReplaceAll(uuid.New().String(), "-", "")[:16] })
 	var ce *custommodes.Error
 	if errors.As(err, &ce) {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": ce.Error(), "row": ce.Row, "field": ce.Field, "message": ce.Msg})
+		writeErrorWith(w, http.StatusBadRequest, ce.Error(), map[string]any{"row": ce.Row, "field": ce.Field, "message": ce.Msg})
 		return
 	}
 	if err != nil {

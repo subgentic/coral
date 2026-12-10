@@ -45,6 +45,6 @@ func askAboutHomeFolder(w http.ResponseWriter, r *http.Request, dir string, canA
 	if !canAnswer || confirmed || !dashboardCaller(r) || !isHomeFolder(dir) {
 		return false
 	}
-	writeJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": homeFolderMessage, "code": homeFolderCode, "message": homeFolderMessage, "working_dir": dir})
+	writeErrorWith(w, http.StatusConflict, homeFolderMessage, map[string]any{"ok": false, "code": homeFolderCode, "message": homeFolderMessage, "working_dir": dir})
 	return true
 }

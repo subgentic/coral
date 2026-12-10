@@ -79,7 +79,7 @@ func (h *SessionsHandler) agentUI(w http.ResponseWriter, r *http.Request) {
 			if errors.Is(err, store.ErrUIHTMLLimit) {
 				code = "panel_html_limit"
 			}
-			writeJSON(w, http.StatusConflict, map[string]any{"error": err.Error(), "message": err.Error(), "code": code})
+			writeErrorWith(w, http.StatusConflict, err.Error(), map[string]any{"message": err.Error(), "code": code})
 			return
 		}
 		if err != nil {
@@ -155,7 +155,7 @@ func (h *SessionsHandler) agentUI(w http.ResponseWriter, r *http.Request) {
 	}
 	eventID, err := h.db.AddAgentUIEvent(r.Context(), sid, id, b.Revision, b.Action, string(b.Payload))
 	if errors.Is(err, store.ErrUIStale) {
-		writeJSON(w, 409, map[string]string{"error": err.Error()})
+		errConflict(w, err.Error())
 		return
 	}
 	if err != nil {

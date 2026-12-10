@@ -291,7 +291,7 @@ func (h *SessionsHandler) SleepSession(w http.ResponseWriter, r *http.Request) {
 
 	sess, err := h.ss.GetLiveSession(ctx, sessionID)
 	if err != nil || sess == nil {
-		writeJSON(w, http.StatusNotFound, map[string]any{"ok": false, "error": "Session not found"})
+		writeErrorWith(w, http.StatusNotFound, "Session not found", map[string]any{"ok": false})
 		return
 	}
 
@@ -325,8 +325,7 @@ func (h *SessionsHandler) SleepGone(w http.ResponseWriter, r *http.Request) {
 		SessionIDs []string `json:"session_ids"`
 	}
 	if r.ContentLength != 0 {
-		if err := decodeJSON(r, &body); err != nil {
-			errBadRequest(w, "invalid JSON")
+		if !readJSON(w, r, &body) {
 			return
 		}
 	}
@@ -353,16 +352,16 @@ func (h *SessionsHandler) WakeSession(w http.ResponseWriter, r *http.Request) {
 
 	sess, err := h.ss.GetLiveSession(ctx, sessionID)
 	if err != nil || sess == nil {
-		writeJSON(w, http.StatusNotFound, map[string]any{"ok": false, "error": "Session not found"})
+		writeErrorWith(w, http.StatusNotFound, "Session not found", map[string]any{"ok": false})
 		return
 	}
 	sess = h.startable(ctx, sess) // an ended agent is Archived: Start brings it back (#19696)
 	if sess.IsSleeping != 1 {
-		writeJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": "Session is not sleeping"})
+		writeErrorWith(w, http.StatusConflict, "Session is not sleeping", map[string]any{"ok": false})
 		return
 	}
 	if words := h.spendHeldWords(r, sess); words != "" { // an Orchestrator's wake of an agent whose budget is used up (task #24845); the Operator's own wake is never refused
-		writeJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": words, "code": "budget_used_up"})
+		writeErrorWith(w, http.StatusConflict, words, map[string]any{"ok": false, "code": "budget_used_up"})
 		return
 	}
 
@@ -383,7 +382,7 @@ func (h *SessionsHandler) WakeSession(w http.ResponseWriter, r *http.Request) {
 	if err := h.wakeExistingSession(ctx, sess); err != nil {
 		log.Printf("Failed to wake session %s: %v", sessionID[:8], err)
 		if errors.Is(err, ErrStillInOldTmux) {
-			writeJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": err.Error(), "code": "still_in_old_tmux"})
+			writeErrorWith(w, http.StatusConflict, err.Error(), map[string]any{"ok": false, "code": "still_in_old_tmux"})
 			return
 		}
 		if refuse, ok := cliPathRefusal(viaHub(ctx, r), err); ok { // the setting to fix, not a bare "failed" (#115)
@@ -428,7 +427,7 @@ func (h *SessionsHandler) ArchiveSession(w http.ResponseWriter, r *http.Request)
 
 	sess, err := h.ss.GetLiveSession(ctx, sessionID)
 	if err != nil || sess == nil {
-		writeJSON(w, http.StatusNotFound, map[string]any{"ok": false, "error": "Session not found"})
+		writeErrorWith(w, http.StatusNotFound, "Session not found", map[string]any{"ok": false})
 		return
 	}
 	var ask struct {
@@ -474,7 +473,7 @@ func (h *SessionsHandler) UnarchiveSession(w http.ResponseWriter, r *http.Reques
 
 	sess, err := h.ss.GetLiveSession(ctx, sessionID)
 	if err != nil || sess == nil {
-		writeJSON(w, http.StatusNotFound, map[string]any{"ok": false, "error": "Session not found"})
+		writeErrorWith(w, http.StatusNotFound, "Session not found", map[string]any{"ok": false})
 		return
 	}
 	if err := h.ss.SetSessionArchived(ctx, sessionID, false); err != nil {
@@ -607,5 +606,5 @@ func (h *SessionsHandler) personWakeFailed(ctx context.Context, w http.ResponseW
 	if who == "" {
 		who = "The agent"
 	}
-	writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "code": code, "error": who + " " + startFailureSentence(sess.AgentType, code)})
+	writeErrorWith(w, http.StatusInternalServerError, who+" "+startFailureSentence(sess.AgentType, code), map[string]any{"ok": false, "code": code})
 }

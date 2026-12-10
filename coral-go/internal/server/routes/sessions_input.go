@@ -34,8 +34,7 @@ func (h *SessionsHandler) Send(w http.ResponseWriter, r *http.Request) {
 		AgentType string `json:"agent_type"`
 		SessionID string `json:"session_id"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	if body.Command == "" {
@@ -50,7 +49,7 @@ func (h *SessionsHandler) Send(w http.ResponseWriter, r *http.Request) {
 	// would reach whatever tmux pane has it, sleeping or archived agents included.
 	if _, status, message := h.validateExactLiveTarget(r.Context(), name, body.AgentType, body.SessionID, false); status != 0 {
 		if status == http.StatusServiceUnavailable {
-			writeJSON(w, status, map[string]any{"error": message + " No input was sent.", "code": "agent_metadata_unavailable", "not_sent": true})
+			writeErrorWith(w, status, message+" No input was sent.", map[string]any{"code": "agent_metadata_unavailable", "not_sent": true})
 		} else {
 			writeExactTargetError(w, status, message)
 		}

@@ -97,7 +97,7 @@ func (h *SystemHandler) PutCustomModels(w http.ResponseWriter, r *http.Request) 
 	clean, err := agentmodels.ValidateCustomSet(body.Models)
 	var ce *agentmodels.CustomError
 	if errors.As(err, &ce) {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": ce.Error(), "row": ce.Row, "family": ce.Family, "field": ce.Field, "message": ce.Msg})
+		writeErrorWith(w, http.StatusBadRequest, ce.Error(), map[string]any{"row": ce.Row, "family": ce.Family, "field": ce.Field, "message": ce.Msg})
 		return
 	}
 	rows := make([]store.CustomModel, 0, len(clean))
