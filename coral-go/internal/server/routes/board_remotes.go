@@ -105,7 +105,7 @@ func (h *BoardRemotesHandler) ProxyProjects(w http.ResponseWriter, r *http.Reque
 	}
 	result, code, err := h.proxyGet(r.Context(), server, "/projects")
 	if err != nil {
-		writeJSON(w, code, map[string]string{"error": err.Error()})
+		writeError(w, code, "", err.Error())
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -125,7 +125,7 @@ func (h *BoardRemotesHandler) ProxyMessages(w http.ResponseWriter, r *http.Reque
 	path := fmt.Sprintf("/%s/messages/all?limit=%d", url.PathEscape(project), limit)
 	result, code, err := h.proxyGet(r.Context(), remoteServer, path)
 	if err != nil {
-		writeJSON(w, code, map[string]string{"error": err.Error()})
+		writeError(w, code, "", err.Error())
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -143,7 +143,7 @@ func (h *BoardRemotesHandler) ProxySubscribers(w http.ResponseWriter, r *http.Re
 	path := fmt.Sprintf("/%s/subscribers", url.PathEscape(project))
 	result, code, err := h.proxyGet(r.Context(), remoteServer, path)
 	if err != nil {
-		writeJSON(w, code, map[string]string{"error": err.Error()})
+		writeError(w, code, "", err.Error())
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -162,7 +162,7 @@ func (h *BoardRemotesHandler) ProxyCheckUnread(w http.ResponseWriter, r *http.Re
 	path := fmt.Sprintf("/%s/messages/check?subscriber_id=%s", url.PathEscape(project), url.QueryEscape(r.URL.Query().Get("subscriber_id")))
 	result, code, err := h.proxyGet(r.Context(), remoteServer, path)
 	if err != nil {
-		writeJSON(w, code, map[string]string{"error": err.Error()})
+		writeError(w, code, "", err.Error())
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")

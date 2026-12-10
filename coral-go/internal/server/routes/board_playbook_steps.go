@@ -76,8 +76,7 @@ func (h *BoardHandler) EditPlaybookSteps(w http.ResponseWriter, r *http.Request)
 		At           int    `json:"at"`
 		SubscriberID string `json:"subscriber_id"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	actor, ok := h.plannerActor(w, r, project, body.SubscriberID, stepsWords)

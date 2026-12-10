@@ -377,8 +377,7 @@ func (h *BoardHandler) postMessageCore(w http.ResponseWriter, r *http.Request, p
 	// database and in every agent's terminal (#4602).
 	if len(body.Content) > maxBoardPostContent {
 		msg := fmt.Sprintf("a board post is at most %d KiB (this one is %d KiB): put the long text in an artifact (coral-agent artifact upload) and post its link", maxBoardPostContent>>10, len(body.Content)>>10)
-		writeJSON(w, http.StatusRequestEntityTooLarge, map[string]any{
-			"error":     msg,
+		writeErrorWith(w, http.StatusRequestEntityTooLarge, msg, map[string]any{
 			"message":   msg, // coral-board prints "message" before the code (serverError): the way to fix it, not just "content_too_large"
 			"code":      "content_too_large",
 			"max_bytes": maxBoardPostContent,
@@ -440,8 +439,7 @@ func (h *BoardHandler) postMessageCore(w http.ResponseWriter, r *http.Request, p
 	body.Content = h.retargetSystemReply(r.Context(), project, body.ReplyTo, body.Content) // a reply to Coral's own question never names Coral's sender (#21500)
 	if problems := h.bs.UnknownMentions(r.Context(), project, body.Content); len(problems) > 0 {
 		msg := "not posted: " + strings.Join(problems, "; ") + ". Mention a member of this board (coral-board targets lists them), or take the @ out of the text"
-		writeJSON(w, http.StatusBadRequest, map[string]any{
-			"error":    msg,
+		writeErrorWith(w, http.StatusBadRequest, msg, map[string]any{
 			"message":  msg,
 			"code":     "unknown_mention",
 			"mentions": problems,
@@ -489,7 +487,7 @@ func (h *BoardHandler) postMessageCore(w http.ResponseWriter, r *http.Request, p
 			return nil, false
 		}
 		if _, _, status, msg := h.tunnelChatSender(r, project); status != 0 {
-			writeJSON(w, status, map[string]any{"error": msg, "code": "hub_user_required"})
+			writeError(w, status, "hub_user_required", msg)
 			return nil, false
 		}
 		subscriberID, origin, hubUser = guide.Label, board.OriginHubGuide, guide.Label
@@ -498,7 +496,7 @@ func (h *BoardHandler) postMessageCore(w http.ResponseWriter, r *http.Request, p
 	} else if cloud.Tunneled(r) {
 		user, hubOrigin, status, msg := h.tunnelChatSender(r, project)
 		if status != 0 {
-			writeJSON(w, status, map[string]any{"error": msg, "code": "hub_user_required"})
+			writeError(w, status, "hub_user_required", msg)
 			return nil, false
 		}
 		asksOperator := strings.EqualFold(strings.TrimSpace(subscriberID), operatorIdentity) || strings.EqualFold(strings.TrimSpace(body.As), operatorIdentity)
@@ -1022,7 +1020,7 @@ func (h *BoardHandler) refuseReplyToOperatorAsk(w http.ResponseWriter, r *http.R
 	}
 	for _, to := range asked.Ask.To {
 		if board.IsOperatorName(to) {
-			writeJSON(w, http.StatusForbidden, map[string]string{"code": "owner_only", "error": "through Coral Hub only the account this computer is linked to can answer a question put to the Operator"})
+			writeError(w, http.StatusForbidden, "owner_only", "through Coral Hub only the account this computer is linked to can answer a question put to the Operator")
 			return true
 		}
 	}

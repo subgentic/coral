@@ -294,8 +294,7 @@ func (h *BoardHandler) ApproveProposal(w http.ResponseWriter, r *http.Request) {
 		AssignedTo *string `json:"assigned_to"`
 	}
 	if r.ContentLength != 0 {
-		if err := decodeJSON(r, &edit); err != nil {
-			errBadRequest(w, "invalid JSON")
+		if !readJSON(w, r, &edit) {
 			return
 		}
 	}
@@ -445,8 +444,7 @@ func (h *BoardHandler) RejectProposal(w http.ResponseWriter, r *http.Request) {
 		Reason string `json:"reason"`
 	}
 	if r.ContentLength != 0 {
-		if err := decodeJSON(r, &body); err != nil {
-			errBadRequest(w, "invalid JSON")
+		if !readJSON(w, r, &body) {
 			return
 		}
 	}
