@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/subgentic/coral/internal/timefmt"
 	"strconv"
 	"strings"
 	"time"
@@ -231,7 +232,7 @@ func (s *Store) completedSince(ctx context.Context, project, since string) (int,
 		return 0, err
 	}
 	var stored []string
-	if err := s.reader().SelectContext(ctx, &stored, `SELECT completed_at FROM board_tasks WHERE board_id = ? AND status = 'completed' AND completed_at >= ?`, project, windowBound(from.Add(-time.Second).UTC().Truncate(time.Second).Format(time.RFC3339))); err != nil {
+	if err := s.reader().SelectContext(ctx, &stored, `SELECT completed_at FROM board_tasks WHERE board_id = ? AND status = 'completed' AND completed_at >= ?`, project, windowBound(from.Add(-time.Second).UTC().Truncate(time.Second).UTC().Format(timefmt.Layout))); err != nil {
 		return 0, err
 	}
 	n := 0

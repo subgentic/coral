@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"github.com/subgentic/coral/internal/timefmt"
 	"sort"
 	"strings"
 
@@ -76,7 +77,7 @@ func noteReviewTag(ctx context.Context, tx *sqlx.Tx, boardID, hex string, had, h
 	if len(by) > 0 {
 		sender = by[0]
 	}
-	_, err := tx.ExecContext(ctx, `INSERT INTO artifact_review_sent (board_id, hex, at, sent_by) VALUES (?, ?, ?, ?) ON CONFLICT(board_id, hex) DO UPDATE SET at = excluded.at, sent_by = excluded.sent_by`, boardID, hex, at.UTC().Format(time.RFC3339), sender)
+	_, err := tx.ExecContext(ctx, `INSERT INTO artifact_review_sent (board_id, hex, at, sent_by) VALUES (?, ?, ?, ?) ON CONFLICT(board_id, hex) DO UPDATE SET at = excluded.at, sent_by = excluded.sent_by`, boardID, hex, at.UTC().Format(timefmt.Layout), sender)
 	return err
 }
 
@@ -336,7 +337,7 @@ func (s *Store) DecideArtifactReview(ctx context.Context, boardID, hex, state st
 		}
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO artifact_reviews (board_id, hex, state, at) VALUES (?, ?, ?, ?)
-		ON CONFLICT(board_id, hex) DO UPDATE SET state = excluded.state, at = excluded.at`, boardID, hex, state, now.UTC().Format(time.RFC3339)); err != nil {
+		ON CONFLICT(board_id, hex) DO UPDATE SET state = excluded.state, at = excluded.at`, boardID, hex, state, now.UTC().Format(timefmt.Layout)); err != nil {
 		return ch, nil, err
 	}
 	if err := noteActor(ctx, tx, boardID, ActorArtifactDecision, hex, state, "Operator"); err != nil { // who decided, in the same transaction
@@ -463,7 +464,7 @@ func (s *Store) supersedeArtifactReview(ctx context.Context, boardID, hex string
 		return false, err
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO artifact_reviews (board_id, hex, state, at) VALUES (?, ?, ?, ?)
-		ON CONFLICT(board_id, hex) DO UPDATE SET state = excluded.state, at = excluded.at`, boardID, hex, ReviewSuperseded, now.UTC().Format(time.RFC3339)); err != nil {
+		ON CONFLICT(board_id, hex) DO UPDATE SET state = excluded.state, at = excluded.at`, boardID, hex, ReviewSuperseded, now.UTC().Format(timefmt.Layout)); err != nil {
 		return false, err
 	}
 	if activity {

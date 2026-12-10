@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"github.com/jmoiron/sqlx"
+	"github.com/subgentic/coral/internal/timefmt"
 	"time"
 )
 
@@ -30,7 +31,7 @@ func (s *Store) SetBoardArchived(ctx context.Context, project string, archived b
 			if _, err := tx.ExecContext(ctx, `INSERT INTO board_settings (project, key, value) VALUES (?, ?, 'true')`, project, settingArchived); err != nil {
 				return err
 			}
-			if _, err := tx.ExecContext(ctx, `INSERT INTO board_settings (project, key, value) VALUES (?, ?, ?)`, project, settingArchivedAt, time.Now().UTC().Format(time.RFC3339)); err != nil {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO board_settings (project, key, value) VALUES (?, ?, ?)`, project, settingArchivedAt, time.Now().UTC().Format(timefmt.Layout)); err != nil {
 				return err
 			}
 		}

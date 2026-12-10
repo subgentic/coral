@@ -2,6 +2,7 @@ package board
 
 import (
 	"context"
+	"github.com/subgentic/coral/internal/timefmt"
 	"time"
 )
 
@@ -11,7 +12,7 @@ import (
 // RecordJoinNotice keeps the notice sent about subscriber (messageID, or 0 for none sent).
 func (s *Store) RecordJoinNotice(ctx context.Context, project, subscriber string, messageID int64) error {
 	_, err := s.db.ExecContext(ctx, `INSERT INTO board_join_notices(project,subscriber_id,message_id,created_at) VALUES(?,?,?,?)
-		ON CONFLICT(project,subscriber_id) DO UPDATE SET message_id=excluded.message_id, created_at=excluded.created_at`, project, subscriber, messageID, time.Now().UTC().Format(time.RFC3339))
+		ON CONFLICT(project,subscriber_id) DO UPDATE SET message_id=excluded.message_id, created_at=excluded.created_at`, project, subscriber, messageID, time.Now().UTC().Format(timefmt.Layout))
 	return err
 }
 

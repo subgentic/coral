@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/subgentic/coral/internal/timefmt"
 	"regexp"
 	"slices"
 	"strconv"
@@ -520,7 +521,7 @@ func (s *Store) PutSpendQueue(ctx context.Context, q SpendQueue) (out *SpendQueu
 	if err != nil {
 		return nil, false, err
 	}
-	now := time.Now().UTC().Format(time.RFC3339)
+	now := time.Now().UTC().Format(timefmt.Layout)
 	cur, err := s.GetSpendQueue(ctx, q.Name)
 	if err != nil {
 		return nil, false, err
@@ -627,7 +628,7 @@ func (r *SpendRecord) scan(row interface{ Scan(...any) error }) error {
 // RecordSpendPaid records one paid call of team's agent in the queue at at: amount in unit, what in plain words (never a command line). It counts in every budget of the queue whose scope and unit are its own.
 func (s *Store) RecordSpendPaid(ctx context.Context, queue, team, agent string, amount float64, unit, what, period string, at time.Time) (int64, error) {
 	res, err := s.db.ExecContext(ctx, `INSERT INTO spend_records (queue, budget, kind, period, board, amount, what, at, agent, unit) VALUES (?,'','paid',?,?,?,?,?,?,?)`,
-		queue, period, team, amount, what, at.UTC().Format(time.RFC3339), agent, unit)
+		queue, period, team, amount, what, at.UTC().Format(timefmt.Layout), agent, unit)
 	if err != nil {
 		return 0, err
 	}
@@ -674,7 +675,7 @@ func (s *Store) SpendPaidReports(ctx context.Context, team, agent, since string)
 // RecordSpendTold marks that board was told about the budget in this period; false when it already was (the notice is sent at most once).
 func (s *Store) RecordSpendTold(ctx context.Context, queue, budget, period, board string, used float64) (bool, error) {
 	res, err := s.db.ExecContext(ctx, `INSERT OR IGNORE INTO spend_records (queue, budget, kind, period, board, amount, at) VALUES (?,?,'told',?,?,?,?)`,
-		queue, budget, period, board, used, time.Now().UTC().Format(time.RFC3339))
+		queue, budget, period, board, used, time.Now().UTC().Format(timefmt.Layout))
 	if err != nil {
 		return false, err
 	}
@@ -713,7 +714,7 @@ func (s *Store) SpendRecords(ctx context.Context, queue string, limit int) ([]Sp
 // already was. The first refusal of the period is kept: the view says since when the agent waits.
 func (s *Store) RecordSpendHeld(ctx context.Context, queue, budget, period, team, agent string, taskID int64) (bool, error) {
 	res, err := s.db.ExecContext(ctx, `INSERT OR IGNORE INTO spend_records (queue, budget, kind, period, board, amount, what, at) VALUES (?,?,'held',?,?,?,?,?)`,
-		queue, budget, period, team, float64(taskID), agent, time.Now().UTC().Format(time.RFC3339))
+		queue, budget, period, team, float64(taskID), agent, time.Now().UTC().Format(timefmt.Layout))
 	if err != nil {
 		return false, err
 	}
@@ -733,7 +734,7 @@ func (s *Store) RecordSpendRestored(ctx context.Context, slowed SpendRecord, bac
 
 func (s *Store) recordSwitch(ctx context.Context, kind, queue, budget, period, team, agent, what, model string, at time.Time) (bool, error) {
 	res, err := s.db.ExecContext(ctx, `INSERT OR IGNORE INTO spend_records (queue, budget, kind, period, board, what, at, agent, model) VALUES (?,?,?,?,?,?,?,?,?)`,
-		queue, budget, kind, period, team, what, at.UTC().Format(time.RFC3339), agent, model)
+		queue, budget, kind, period, team, what, at.UTC().Format(timefmt.Layout), agent, model)
 	if err != nil {
 		return false, err
 	}
@@ -763,7 +764,7 @@ func (s *Store) SpendSlowedOf(ctx context.Context, team, agent string) ([]SpendR
 // RecordSpendAsked marks that the Operator is asked about the budget in this period, on board; the record's id is what the question's buttons carry. id is 0 when it already was asked.
 func (s *Store) RecordSpendAsked(ctx context.Context, queue, budget, period, board string, used float64) (int64, error) {
 	res, err := s.db.ExecContext(ctx, `INSERT OR IGNORE INTO spend_records (queue, budget, kind, period, board, amount, what, at) VALUES (?,?,'asked',?,?,?,'',?)`,
-		queue, budget, period, board, used, time.Now().UTC().Format(time.RFC3339))
+		queue, budget, period, board, used, time.Now().UTC().Format(timefmt.Layout))
 	if err != nil {
 		return 0, err
 	}
@@ -801,7 +802,7 @@ func (s *Store) SpendRecord(ctx context.Context, id int64) (*SpendRecord, error)
 // RecordSpendAdded records an amount the Operator added to the budget for one period (who: the Operator).
 func (s *Store) RecordSpendAdded(ctx context.Context, queue, budget, period string, amount float64, who string) error {
 	_, err := s.db.ExecContext(ctx, `INSERT INTO spend_records (queue, budget, kind, period, board, amount, what, at) VALUES (?,?,'added',?,'',?,?,?)`,
-		queue, budget, period, amount, who, time.Now().UTC().Format(time.RFC3339))
+		queue, budget, period, amount, who, time.Now().UTC().Format(timefmt.Layout))
 	return err
 }
 
@@ -834,7 +835,7 @@ func (s *Store) DecideSpendQueue(ctx context.Context, name, hash string, approve
 	if err != nil {
 		return nil, false, err
 	}
-	res, err := s.db.ExecContext(ctx, `UPDATE spend_budgets SET definition = ?, updated_at = ? WHERE id = ? AND definition = ?`, string(def), time.Now().UTC().Format(time.RFC3339), cur.ID, cur.rawDef)
+	res, err := s.db.ExecContext(ctx, `UPDATE spend_budgets SET definition = ?, updated_at = ? WHERE id = ? AND definition = ?`, string(def), time.Now().UTC().Format(timefmt.Layout), cur.ID, cur.rawDef)
 	if err != nil {
 		return nil, false, err
 	}

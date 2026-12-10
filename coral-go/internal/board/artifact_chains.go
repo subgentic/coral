@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"github.com/subgentic/coral/internal/timefmt"
 	"time"
 )
 
@@ -43,7 +44,7 @@ func (s *Store) SetChainNamedFile(ctx context.Context, boardID string, task int6
 		return nil
 	}
 	_, err := s.db.ExecContext(ctx, `INSERT INTO artifact_task_files (board_id, task, name, hex, set_at) VALUES (?, ?, ?, ?, ?)
-		ON CONFLICT(board_id, task, name) DO UPDATE SET hex = excluded.hex, set_at = excluded.set_at`, boardID, task, name, hex, at.UTC().Format(time.RFC3339))
+		ON CONFLICT(board_id, task, name) DO UPDATE SET hex = excluded.hex, set_at = excluded.set_at`, boardID, task, name, hex, at.UTC().Format(timefmt.Layout))
 	return err
 }
 
@@ -107,7 +108,7 @@ func (s *Store) ChainFile(ctx context.Context, boardID string, root int64) strin
 // SetChainFile remembers hex as the chain's latest file for review.
 func (s *Store) SetChainFile(ctx context.Context, boardID string, root int64, hex string, at time.Time) error {
 	_, err := s.db.ExecContext(ctx, `INSERT INTO artifact_task_chains (board_id, root_task, hex, set_at) VALUES (?, ?, ?, ?)
-		ON CONFLICT(board_id, root_task) DO UPDATE SET hex = excluded.hex, set_at = excluded.set_at`, boardID, root, hex, at.UTC().Format(time.RFC3339))
+		ON CONFLICT(board_id, root_task) DO UPDATE SET hex = excluded.hex, set_at = excluded.set_at`, boardID, root, hex, at.UTC().Format(timefmt.Layout))
 	return err
 }
 

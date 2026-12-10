@@ -2,6 +2,7 @@ package board
 
 import (
 	"context"
+	"github.com/subgentic/coral/internal/timefmt"
 	"time"
 )
 
@@ -14,7 +15,7 @@ import (
 func (s *Store) SetTaskRemindAt(ctx context.Context, project string, id int64, at time.Time) error {
 	var v any
 	if !at.IsZero() {
-		v = at.UTC().Format(time.RFC3339)
+		v = at.UTC().Format(timefmt.Layout)
 	}
 	_, err := s.db.ExecContext(ctx, `UPDATE board_tasks SET remind_at = ?, reminded_at = NULL WHERE board_id = ? AND id = ?`, v, project, id)
 	return err
@@ -29,14 +30,14 @@ func (s *Store) DueTaskReminders(ctx context.Context, now time.Time) ([]Task, er
 		WHERE remind_at IS NOT NULL AND reminded_at IS NULL AND remind_at <= ?
 		  AND status IN ('pending', 'in_progress', 'blocked', 'review_pending')
 		  AND NOT `+parkedSQL+` AND NOT `+heldSQL+`
-		ORDER BY remind_at, id`, now.UTC().Format(time.RFC3339))
+		ORDER BY remind_at, id`, now.UTC().Format(timefmt.Layout))
 	return tasks, err
 }
 
 // MarkTaskReminded records that a task's reminder went out; false when another pass already did.
 func (s *Store) MarkTaskReminded(ctx context.Context, project string, id int64, now time.Time) (bool, error) {
 	res, err := s.db.ExecContext(ctx, `UPDATE board_tasks SET reminded_at = ? WHERE board_id = ? AND id = ? AND reminded_at IS NULL`,
-		now.UTC().Format(time.RFC3339), project, id)
+		now.UTC().Format(timefmt.Layout), project, id)
 	if err != nil {
 		return false, err
 	}

@@ -2,6 +2,7 @@ package board
 
 import (
 	"context"
+	"github.com/subgentic/coral/internal/timefmt"
 	"regexp"
 	"strconv"
 	"time"
@@ -38,7 +39,7 @@ func (s *Store) GoalsReadyToClose(ctx context.Context, project string, doneBefor
 		HAVING SUM(CASE WHEN t.status IN ('completed', 'skipped') THEN 0 ELSE 1 END) = 0
 		   AND SUM(CASE WHEN t.status = 'completed' THEN 1 ELSE 0 END) > 0
 		   AND MAX(t.completed_at) <= ?
-		ORDER BY g.id`, project, doneBefore.UTC().Format(time.RFC3339))
+		ORDER BY g.id`, project, doneBefore.UTC().Format(timefmt.Layout))
 	if err != nil {
 		return nil, err
 	}
@@ -75,7 +76,7 @@ func (s *Store) UnownedOpenTasks(ctx context.Context, project string, createdBef
 		WHERE t.board_id = ? AND t.status IN ('pending', 'in_progress', 'blocked') AND t.created_at <= ?
 		  AND (t.goal_id IS NULL OR t.goal_id = 0 OR t.assigned_to IS NULL OR t.assigned_to = '')
 		  AND COALESCE(json_extract(w.data, '$.review_of'), 0) = 0 AND NOT `+heldSQLOf("t")+`
-		ORDER BY t.id`, project, createdBefore.UTC().Format(time.RFC3339))
+		ORDER BY t.id`, project, createdBefore.UTC().Format(timefmt.Layout))
 	if err != nil {
 		return nil, err
 	}

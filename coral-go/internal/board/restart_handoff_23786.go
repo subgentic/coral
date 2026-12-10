@@ -2,6 +2,7 @@ package board
 
 import (
 	"context"
+	"github.com/subgentic/coral/internal/timefmt"
 	"strings"
 	"time"
 )
@@ -107,7 +108,7 @@ func (s *Store) UnansweredCrossTeam(ctx context.Context, project, agent string, 
 		       AND o.external_json IS NOT NULL AND json_extract(o.external_json, '$.direction') = 'outbound'
 		       AND COALESCE(json_extract(o.external_json, '$.target_server_id'), '') = COALESCE(json_extract(m.external_json, '$.server_id'), '')
 		       AND COALESCE(json_extract(o.external_json, '$.target_board'), '') = COALESCE(json_extract(m.external_json, '$.board'), ''))
-		ORDER BY m.id DESC LIMIT ?`, project, since.UTC().Format(time.RFC3339), agent, limit)
+		ORDER BY m.id DESC LIMIT ?`, project, since.UTC().Format(timefmt.Layout), agent, limit)
 	for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
 		out[i], out[j] = out[j], out[i]
 	}

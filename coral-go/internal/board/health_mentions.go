@@ -2,6 +2,7 @@ package board
 
 import (
 	"context"
+	"github.com/subgentic/coral/internal/timefmt"
 	"strings"
 	"time"
 	"unicode"
@@ -28,7 +29,7 @@ func (s *Store) RecentPosts(ctx context.Context, project string, since time.Time
 	}
 	if err := s.reader().SelectContext(ctx, &rows, `SELECT subscriber_id, content, created_at FROM board_messages
 		WHERE project = ? AND created_at > ? AND COALESCE(is_system, 0) = 0 ORDER BY id DESC LIMIT ?`,
-		project, since.UTC().Format(time.RFC3339), maxRecentPosts); err != nil {
+		project, since.UTC().Format(timefmt.Layout), maxRecentPosts); err != nil {
 		return nil, err
 	}
 	out := make([]RecentPost, 0, len(rows))

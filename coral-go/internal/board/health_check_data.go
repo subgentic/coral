@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"github.com/subgentic/coral/internal/timefmt"
 	"regexp"
 	"strings"
 	"time"
@@ -23,7 +24,7 @@ type HealthProgress struct {
 // ProgressSince counts what moved on project since since.
 func (s *Store) ProgressSince(ctx context.Context, project string, since time.Time) (HealthProgress, error) {
 	var p HealthProgress
-	at := since.UTC().Format(time.RFC3339)
+	at := since.UTC().Format(timefmt.Layout)
 	err := s.reader().GetContext(ctx, &p, `SELECT
 		(SELECT COUNT(*) FROM board_tasks t LEFT JOIN task_workflows w ON w.task_id = t.id
 		 WHERE t.board_id = ? AND t.status = 'completed' AND t.completed_at > ? AND COALESCE(json_extract(w.data, '$.review_of'), 0) = 0) AS completed,
@@ -122,7 +123,7 @@ func (s *Store) MentionsOf(ctx context.Context, project, name, title string, sin
 		WHERE project = ? AND created_at > ? AND COALESCE(is_system, 0) = 0 AND subscriber_id != ?
 		  AND subscriber_id NOT IN ('Coral Task Queue', 'Coral Health Monitor', 'Coral')
 		  AND (instr(lower(content), lower('@' || ?)) > 0 OR (? != '' AND instr(lower(content), lower('@' || ?)) > 0))
-		ORDER BY id`, project, since.UTC().Format(time.RFC3339), name, name, title, title)
+		ORDER BY id`, project, since.UTC().Format(timefmt.Layout), name, name, title, title)
 	if err != nil {
 		return nil, err
 	}

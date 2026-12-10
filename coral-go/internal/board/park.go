@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/subgentic/coral/internal/timefmt"
 	"strings"
 	"time"
 )
@@ -71,7 +72,7 @@ func (s *Store) ParkTaskForce(ctx context.Context, project string, id int64, rea
 	limit := s.GetHealthSettings(ctx, project).ParkLimit
 	var end any
 	if !until.IsZero() {
-		end = until.UTC().Format(time.RFC3339)
+		end = until.UTC().Format(timefmt.Layout)
 	}
 	tx, err := s.db.BeginTxx(ctx, nil)
 	if err != nil {

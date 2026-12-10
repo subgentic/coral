@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/subgentic/coral/internal/timefmt"
 	"regexp"
 	"strings"
 	"time"
@@ -700,7 +701,7 @@ type OpenAsk struct {
 // OpenAsks are the unanswered questions of the board asked less than askMaxAge ago, one row per member still owing, oldest first. A member who has left the board is not asked.
 func (s *Store) OpenAsks(ctx context.Context, project string, now time.Time) ([]OpenAsk, error) {
 	var asks []askRow
-	if err := s.reader().SelectContext(ctx, &asks, `SELECT message_id, asker, asked, created_at FROM board_asks WHERE project = ? AND created_at > ? ORDER BY message_id`, project, now.Add(-askMaxAge).UTC().Format(time.RFC3339)); err != nil {
+	if err := s.reader().SelectContext(ctx, &asks, `SELECT message_id, asker, asked, created_at FROM board_asks WHERE project = ? AND created_at > ? ORDER BY message_id`, project, now.Add(-askMaxAge).UTC().Format(timefmt.Layout)); err != nil {
 		return nil, err
 	}
 	if len(asks) == 0 {
@@ -745,7 +746,7 @@ func (s *Store) withAsks(ctx context.Context, project string, msgs []Message, er
 // Operator reads the board without being a member of it until their first post (#11417), and a question to them must show all the same. Each row is one question: Member is the one named.
 func (s *Store) OpenAsksOf(ctx context.Context, project, member string, now time.Time) ([]OpenAsk, error) {
 	var asks []askRow
-	if err := s.reader().SelectContext(ctx, &asks, `SELECT message_id, asker, asked, created_at FROM board_asks WHERE project = ? AND created_at > ? ORDER BY message_id`, project, now.Add(-askMaxAge).UTC().Format(time.RFC3339)); err != nil {
+	if err := s.reader().SelectContext(ctx, &asks, `SELECT message_id, asker, asked, created_at FROM board_asks WHERE project = ? AND created_at > ? ORDER BY message_id`, project, now.Add(-askMaxAge).UTC().Format(timefmt.Layout)); err != nil {
 		return nil, err
 	}
 	if len(asks) == 0 {
@@ -898,7 +899,7 @@ func (s *Store) OpenDuplicateAsk(ctx context.Context, project, asker, content st
 	var asks []askRow
 	if err := s.reader().SelectContext(ctx, &asks, `SELECT a.message_id, a.asker, a.asked, a.created_at FROM board_asks a JOIN board_messages m ON m.project = a.project AND m.id = a.message_id
         WHERE a.project = ? AND a.created_at > ? AND lower(a.asker) = lower(?) AND m.content = ? ORDER BY a.message_id DESC`,
-		project, now.Add(-askMaxAge).UTC().Format(time.RFC3339), asker, content); err != nil {
+		project, now.Add(-askMaxAge).UTC().Format(timefmt.Layout), asker, content); err != nil {
 		return 0, err
 	}
 	if len(asks) == 0 {

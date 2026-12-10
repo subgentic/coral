@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/subgentic/coral/internal/timefmt"
 	"log"
 	"strings"
 	"time"
@@ -256,19 +257,19 @@ const inFlightFor = 2 * time.Minute
 func (s *Store) ReserveLifecycle(ctx context.Context, project, kind, actor, target string, caps *LifecycleCaps) (int64, error) {
 	now := time.Now().UTC()
 	if caps == nil {
-		res, err := s.db.ExecContext(ctx, `INSERT INTO board_lifecycle_log (project, kind, actor, target, status, at) VALUES (?, ?, ?, ?, 'reserved', ?)`, project, kind, actor, target, now.Format(time.RFC3339))
+		res, err := s.db.ExecContext(ctx, `INSERT INTO board_lifecycle_log (project, kind, actor, target, status, at) VALUES (?, ?, ?, ?, 'reserved', ?)`, project, kind, actor, target, now.UTC().Format(timefmt.Layout))
 		if err != nil {
 			return 0, err
 		}
 		return res.LastInsertId()
 	}
-	hourAgo := now.Add(-time.Hour).Format(time.RFC3339)
-	flightAgo := now.Add(-inFlightFor).Format(time.RFC3339)
+	hourAgo := now.Add(-time.Hour).UTC().Format(timefmt.Layout)
+	flightAgo := now.Add(-inFlightFor).UTC().Format(timefmt.Layout)
 	res, err := s.db.ExecContext(ctx, `INSERT INTO board_lifecycle_log (project, kind, actor, target, status, at)
 		SELECT ?, ?, ?, ?, 'reserved', ?
 		WHERE (SELECT COUNT(*) FROM board_lifecycle_log WHERE project = ? AND kind IN ('launch', 'wake', 'restart', 'stop') AND status != 'failed' AND at > ?) < ?
 		  AND ? + (SELECT COUNT(*) FROM board_lifecycle_log WHERE project = ? AND kind IN ('launch', 'wake') AND status = 'reserved' AND at > ?) < ?`,
-		project, kind, actor, target, now.Format(time.RFC3339),
+		project, kind, actor, target, now.UTC().Format(timefmt.Layout),
 		project, hourAgo, caps.MaxPerHour,
 		caps.Live, project, flightAgo, caps.MaxLive)
 	if err != nil {

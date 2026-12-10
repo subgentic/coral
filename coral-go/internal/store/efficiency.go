@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"github.com/subgentic/coral/internal/timefmt"
 	"strings"
 	"sync"
 	"time"
@@ -294,14 +295,7 @@ func (s *SessionStore) readSessionFacts(ctx context.Context, ids []string) (map[
 	return out, nil
 }
 
-func parseSessionTime(v string) (time.Time, bool) {
-	for _, layout := range []string{time.RFC3339Nano, ISOFormat, "2006-01-02T15:04:05", "2006-01-02 15:04:05"} {
-		if t, err := time.Parse(layout, v); err == nil {
-			return t.UTC(), true
-		}
-	}
-	return time.Time{}, false
-}
+func parseSessionTime(v string) (time.Time, bool) { return timefmt.Parse(v) }
 
 // LatestBranches is each session's most recent branch (the one its newest snapshot names), as the By branch read attributes a session's tokens.
 func (s *SessionStore) LatestBranches(ctx context.Context) (map[string]string, error) {

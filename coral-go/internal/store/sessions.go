@@ -3,6 +3,7 @@ package store
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/subgentic/coral/internal/timefmt"
 	"regexp"
 	"strings"
 	"time"
@@ -168,17 +169,9 @@ func extractFirstHeader(text string) string {
 	return strings.TrimSpace(m[1])
 }
 
-var tsFormats = []string{
-	time.RFC3339Nano,
-	"2006-01-02T15:04:05.999999999",
-	"2006-01-02T15:04:05",
-}
-
 func parseTimestamp(ts string) (time.Time, error) {
-	for _, fmt := range tsFormats {
-		if t, err := time.Parse(fmt, ts); err == nil {
-			return t, nil
-		}
+	if t, ok := timefmt.Parse(ts); ok {
+		return t, nil
 	}
 	return time.Time{}, fmt.Errorf("unrecognized timestamp format: %s", ts)
 }
@@ -205,7 +198,7 @@ func computeDuration(firstTS, lastTS *string) *int {
 }
 
 // ISOFormat matches Python's datetime.isoformat() which includes microseconds and uses +00:00 instead of Z for UTC.
-const ISOFormat = "2006-01-02T15:04:05.000000+00:00"
+const ISOFormat = timefmt.Layout
 
 func nowUTC() string {
 	return time.Now().UTC().Format(ISOFormat)

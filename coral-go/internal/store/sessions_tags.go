@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"github.com/subgentic/coral/internal/timefmt"
 	"regexp"
 	"time"
 
@@ -151,7 +152,7 @@ func (s *SessionStore) PinFolder(ctx context.Context, path string) error {
 		`INSERT INTO pinned_folders (path, pinned_at)
 		 SELECT ?, ? WHERE (SELECT COUNT(*) FROM pinned_folders) < ? OR EXISTS (SELECT 1 FROM pinned_folders WHERE path = ?)
 		 ON CONFLICT(path) DO NOTHING`,
-		path, time.Now().UTC().Format(time.RFC3339Nano), MaxPinnedFolders, path)
+		path, time.Now().UTC().Format(timefmt.Layout), MaxPinnedFolders, path)
 	if err != nil {
 		return err
 	}

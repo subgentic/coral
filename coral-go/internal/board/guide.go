@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/subgentic/coral/internal/timefmt"
 	"regexp"
 	"strings"
 	"time"
@@ -278,7 +279,7 @@ func (s *Store) RecordGuideAsk(ctx context.Context, project string, msg *Message
 func (s *Store) GuideAsksOpen(ctx context.Context, project, label, since string, now time.Time, limit int) ([]GuideAsk, error) {
 	var asks []askRow
 	if err := s.reader().SelectContext(ctx, &asks, `SELECT message_id, asker, asked, created_at FROM board_asks WHERE project = ? AND created_at >= ? AND created_at > ? AND instr(asked, ?) > 0 ORDER BY message_id`,
-		project, since, now.Add(-askMaxAge).UTC().Format(time.RFC3339), `"`+label+`"`); err != nil {
+		project, since, now.Add(-askMaxAge).UTC().Format(timefmt.Layout), `"`+label+`"`); err != nil {
 		return nil, err
 	}
 	subs, err := s.subscriberIndex(ctx, project)

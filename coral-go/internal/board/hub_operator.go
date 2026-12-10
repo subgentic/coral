@@ -2,6 +2,7 @@ package board
 
 import (
 	"context"
+	"github.com/subgentic/coral/internal/timefmt"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -117,7 +118,7 @@ func (s *Store) ensureHubOperatorActionsSchema(ctx context.Context) error {
 // RecordHubOperatorAction stores a, keeping the newest hubOperatorActionsKept.
 func (s *Store) RecordHubOperatorAction(ctx context.Context, a HubOperatorAction) error {
 	if a.At == "" {
-		a.At = time.Now().UTC().Format(time.RFC3339)
+		a.At = time.Now().UTC().Format(timefmt.Layout)
 	}
 	if v, ok := ActionViaFrom(ctx); ok && a.ViaLink == "" {
 		a.ViaLink, a.ViaHubUser = v.LinkID, v.HubUser

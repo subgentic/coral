@@ -3,6 +3,7 @@ package board
 import (
 	"context"
 	"errors"
+	"github.com/subgentic/coral/internal/timefmt"
 	"sort"
 	"strings"
 	"time"
@@ -103,13 +104,13 @@ func (s *Store) RecordOperatorTouchOn(ctx context.Context, team, agent, kind, so
 	if len(agent) > 120 {
 		agent = agent[:120]
 	}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO operator_touch (at, kind, team, agent, source, surface) VALUES (?, ?, ?, ?, ?, ?)`, at.UTC().Format(time.RFC3339), kind, team, agent, source, ValidSurface(surface))
+	_, err := s.db.ExecContext(ctx, `INSERT INTO operator_touch (at, kind, team, agent, source, surface) VALUES (?, ?, ?, ?, ?, ?)`, at.UTC().Format(timefmt.Layout), kind, team, agent, source, ValidSurface(surface))
 	return err
 }
 
 // PruneOperatorTouches deletes the touches older than TouchRetention before now and returns how many.
 func (s *Store) PruneOperatorTouches(ctx context.Context, now time.Time) (int64, error) {
-	res, err := s.db.ExecContext(ctx, `DELETE FROM operator_touch WHERE at < ?`, now.UTC().Add(-TouchRetention).Format(time.RFC3339))
+	res, err := s.db.ExecContext(ctx, `DELETE FROM operator_touch WHERE at < ?`, now.UTC().Add(-TouchRetention).UTC().Format(timefmt.Layout))
 	if err != nil {
 		return 0, err
 	}

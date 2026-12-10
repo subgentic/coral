@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"github.com/subgentic/coral/internal/timefmt"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -110,7 +111,7 @@ func (s *Store) ensureWorkersSchema(ctx context.Context) error {
 // RecordTaskWorktree notes that a worktree was made for the task (the worker's own, task-N), for the task.worktree check.
 func (s *Store) RecordTaskWorktree(ctx context.Context, boardID string, taskID int64, name string) error {
 	_, err := s.db.ExecContext(ctx, `INSERT OR REPLACE INTO task_worktree_records (board_id, task_id, name, recorded_at) VALUES (?, ?, ?, ?)`,
-		boardID, taskID, name, time.Now().UTC().Format(time.RFC3339))
+		boardID, taskID, name, time.Now().UTC().Format(timefmt.Layout))
 	return err
 }
 
@@ -264,7 +265,7 @@ func (s *Store) SaveWorker(ctx context.Context, boardID, oldName string, w Worke
 	if msg := CleanWorker(&w); msg != "" {
 		return nil, errors.New(msg)
 	}
-	now := time.Now().UTC().Format(time.RFC3339)
+	now := time.Now().UTC().Format(timefmt.Layout)
 	tx, err := s.db.BeginTxx(ctx, nil)
 	if err != nil {
 		return nil, err
@@ -337,7 +338,7 @@ func (s *Store) DeleteWorker(ctx context.Context, boardID, name string) error {
 // RecordWorkerLaunch notes that the agent named agent on the team (its member name) was launched from the worker, for the task (0 when none).
 func (s *Store) RecordWorkerLaunch(ctx context.Context, boardID, agent, workerName string, taskID int64) error {
 	_, err := s.db.ExecContext(ctx, `INSERT OR REPLACE INTO worker_launches (board_id, session, worker_name, task_id, launched_at) VALUES (?, ?, ?, ?, ?)`,
-		boardID, agent, workerName, taskID, time.Now().UTC().Format(time.RFC3339))
+		boardID, agent, workerName, taskID, time.Now().UTC().Format(timefmt.Layout))
 	return err
 }
 

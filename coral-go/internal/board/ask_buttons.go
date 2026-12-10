@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/jmoiron/sqlx"
+	"github.com/subgentic/coral/internal/timefmt"
 	"regexp"
 	"strconv"
 	"strings"
@@ -216,7 +217,7 @@ func (s *Store) resolveAskButtons(ctx context.Context, project, asker string, no
 			continue
 		}
 		if _, err := s.db.ExecContext(ctx, `UPDATE board_ask_buttons SET state = ? WHERE project = ? AND message_id = ? AND state = ? AND action = ? AND created_at < ?`,
-			ButtonExpired, project, a.MessageID, ButtonPending, ActionWake, now.Add(-WakeButtonLife).UTC().Format(time.RFC3339)); err != nil {
+			ButtonExpired, project, a.MessageID, ButtonPending, ActionWake, now.Add(-WakeButtonLife).UTC().Format(timefmt.Layout)); err != nil {
 			return err
 		}
 	}
@@ -236,7 +237,7 @@ func (s *Store) RecordAskButtons(ctx context.Context, project string, messageID 
 	return s.inTx(ctx, func(tx *sqlx.Tx) error {
 		for i, b := range buttons {
 			if _, err := tx.ExecContext(ctx, `INSERT INTO board_ask_buttons (project, message_id, pos, label, action, arg, state, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-				project, messageID, i+1, b.Label, b.Action, b.Arg, ButtonPending, now.UTC().Format(time.RFC3339)); err != nil {
+				project, messageID, i+1, b.Label, b.Action, b.Arg, ButtonPending, now.UTC().Format(timefmt.Layout)); err != nil {
 				return err
 			}
 		}
@@ -309,14 +310,14 @@ func (s *Store) ClaimAskButton(ctx context.Context, project string, messageID, b
 	}
 	// A claim the page never settled (a closed tab, a crash) is free again after a minute, so it cannot leave a question with no usable button. A reply is never freed: it was posted.
 	if _, err := s.db.ExecContext(ctx, `UPDATE board_ask_buttons SET state = ?, used_at = '' WHERE project = ? AND message_id = ? AND state = ? AND reply_message_id = 0 AND action <> ? AND used_at <> '' AND used_at < ?`,
-		ButtonPending, project, messageID, ButtonUsed, ActionReply, now.Add(-ButtonClaimTTL).UTC().Format(time.RFC3339)); err != nil {
+		ButtonPending, project, messageID, ButtonUsed, ActionReply, now.Add(-ButtonClaimTTL).UTC().Format(timefmt.Layout)); err != nil {
 		return b, err
 	}
 	res, err := s.db.ExecContext(ctx, `UPDATE board_ask_buttons SET state = ?, used_at = ?
 		WHERE project = ? AND message_id = ? AND id = ? AND state = ?
 		AND NOT EXISTS (SELECT 1 FROM board_ask_buttons o WHERE o.project = ? AND o.message_id = ? AND o.state = ? AND NOT (? = ? AND o.action = ?))
 		AND NOT EXISTS (SELECT 1 FROM board_ask_closed c WHERE c.project = ? AND c.message_id = ?)`,
-		ButtonUsed, now.UTC().Format(time.RFC3339), project, messageID, buttonID, ButtonPending, project, messageID, ButtonUsed, b.Action, ActionWake, ActionWake, project, messageID)
+		ButtonUsed, now.UTC().Format(timefmt.Layout), project, messageID, buttonID, ButtonPending, project, messageID, ButtonUsed, b.Action, ActionWake, ActionWake, project, messageID)
 	if err != nil {
 		return b, err
 	}

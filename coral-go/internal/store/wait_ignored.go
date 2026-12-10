@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"github.com/subgentic/coral/internal/timefmt"
 	"time"
 )
 
@@ -12,7 +13,7 @@ func (s *SessionStore) SetWaitIgnored(ctx context.Context, sessionID, requestKey
 	// A Dismiss of the request already ignored leaves a removal as it is; a new request is not removed (#14266).
 	if _, err := s.db.ExecContext(ctx, `INSERT INTO agent_wait_ignored(session_id, request_key, ignored_at) VALUES(?,?,?)
  ON CONFLICT(session_id) DO UPDATE SET removed_at = CASE WHEN agent_wait_ignored.request_key = excluded.request_key THEN agent_wait_ignored.removed_at ELSE NULL END,
-   request_key=excluded.request_key, ignored_at=excluded.ignored_at`, sessionID, requestKey, time.Now().UTC().Format(time.RFC3339)); err != nil {
+   request_key=excluded.request_key, ignored_at=excluded.ignored_at`, sessionID, requestKey, time.Now().UTC().Format(timefmt.Layout)); err != nil {
 		return err
 	}
 	_, err := s.db.ExecContext(ctx, `DELETE FROM agent_wait_ignored WHERE session_id != ? AND session_id NOT IN (SELECT session_id FROM live_sessions WHERE status = 'active')`, sessionID)
@@ -22,7 +23,7 @@ func (s *SessionStore) SetWaitIgnored(ctx context.Context, sessionID, requestKey
 // SetWaitRemoved records that the Operator removed this agent's current request (named by key) from Needs you (#14266): it was ignored already and its evidence never came. It marks the SAME one-row-per-agent
 // record, so the next request (a different key) is neither ignored nor removed. It reports whether the request was ignored (the removal needs a Dismiss first); nothing is written when it was not.
 func (s *SessionStore) SetWaitRemoved(ctx context.Context, sessionID, requestKey string) (bool, error) {
-	res, err := s.db.ExecContext(ctx, `UPDATE agent_wait_ignored SET removed_at = COALESCE(removed_at, ?) WHERE session_id = ? AND request_key = ?`, time.Now().UTC().Format(time.RFC3339), sessionID, requestKey)
+	res, err := s.db.ExecContext(ctx, `UPDATE agent_wait_ignored SET removed_at = COALESCE(removed_at, ?) WHERE session_id = ? AND request_key = ?`, time.Now().UTC().Format(timefmt.Layout), sessionID, requestKey)
 	if err != nil {
 		return false, err
 	}

@@ -5,6 +5,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"github.com/subgentic/coral/internal/timefmt"
 	"log/slog"
 	"time"
 
@@ -303,7 +304,7 @@ func fixDoubleEncodedDetailJSON(ctx context.Context, d *DB) {
 		slog.Warn("[store] repairing double-encoded event details", "error", err)
 		return
 	}
-	if _, err := d.ExecContext(ctx, `INSERT OR IGNORE INTO store_meta (key, value) VALUES (?, ?)`, detailJSONFixupKey, time.Now().UTC().Format(time.RFC3339)); err != nil {
+	if _, err := d.ExecContext(ctx, `INSERT OR IGNORE INTO store_meta (key, value) VALUES (?, ?)`, detailJSONFixupKey, time.Now().UTC().Format(timefmt.Layout)); err != nil {
 		slog.Warn("[store] repairing double-encoded event details: write marker", "error", err)
 	}
 }
@@ -344,7 +345,7 @@ func scrubRemoteURLCredentials(ctx context.Context, d *DB) {
 			n++
 		}
 	}
-	if _, err := d.ExecContext(ctx, `INSERT OR IGNORE INTO store_meta (key, value) VALUES (?, ?)`, remoteURLScrubKey, time.Now().UTC().Format(time.RFC3339)); err != nil {
+	if _, err := d.ExecContext(ctx, `INSERT OR IGNORE INTO store_meta (key, value) VALUES (?, ?)`, remoteURLScrubKey, time.Now().UTC().Format(timefmt.Layout)); err != nil {
 		slog.Warn("[store] removing credentials from stored git remote URLs: write marker", "error", err)
 	}
 	if n > 0 {

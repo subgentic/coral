@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"fmt"
+	"github.com/subgentic/coral/internal/timefmt"
 	"log"
 	"sync"
 	"sync/atomic"
@@ -35,7 +36,7 @@ type CallMetric struct {
 
 func (s *DB) RecordCallMetric(ctx context.Context, m *CallMetric) error {
 	if m.CreatedAt == "" {
-		m.CreatedAt = time.Now().UTC().Format(time.RFC3339Nano)
+		m.CreatedAt = time.Now().UTC().Format(timefmt.Layout)
 	}
 	_, err := s.ExecContext(ctx, `INSERT INTO call_metrics(call_type,operation,agent_name,session_id,team_id,board_name,method,status_code,duration_ms,is_error,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)`, m.CallType, m.Operation, m.AgentName, m.SessionID, m.TeamID, m.BoardName, m.Method, m.StatusCode, m.DurationMs, m.IsError, m.CreatedAt)
 	return err
@@ -89,7 +90,7 @@ func (d *DB) callMetricBuf() *callMetricBuffer {
 // resolved to the live session's display name when the batch is written.
 func (d *DB) EnqueueCallMetric(m *CallMetric) {
 	if m.CreatedAt == "" {
-		m.CreatedAt = time.Now().UTC().Format(time.RFC3339Nano)
+		m.CreatedAt = time.Now().UTC().Format(timefmt.Layout)
 	}
 	b := d.callMetricBuf()
 	b.mu.Lock()
@@ -377,7 +378,7 @@ func (s *DB) CallMetricSummaryUntil(ctx context.Context, since, until time.Time)
 	// mid-hour counts that whole rolled-up hour.
 	rawUntil, hourUntil := "9999", "9999" // no end: after every stamp and hour
 	if !until.IsZero() {
-		rawUntil, hourUntil = until.UTC().Format(time.RFC3339Nano), hourPrefix(until)
+		rawUntil, hourUntil = until.UTC().Format(timefmt.Layout), hourPrefix(until)
 	}
 	var out []CallMetricSummary
 	err := s.Reader().SelectContext(ctx, &out, `SELECT operation, call_type, agent_name, board_name,
@@ -407,7 +408,7 @@ func (s *DB) CallMetricSummaryUntil(ctx context.Context, since, until time.Time)
 		)
 		GROUP BY operation, call_type, agent_name, board_name
 		ORDER BY SUM(calls) DESC`,
-		since.UTC().Format(time.RFC3339Nano), rawUntil, internalMetricOperations[0], internalMetricOperations[1], internalMetricOperations[2],
+		since.UTC().Format(timefmt.Layout), rawUntil, internalMetricOperations[0], internalMetricOperations[1], internalMetricOperations[2],
 		hourPrefix(since), hourUntil, internalMetricOperations[0], internalMetricOperations[1], internalMetricOperations[2])
 	return out, err
 }
@@ -443,7 +444,7 @@ func (s *DB) CallMetricSeries(ctx context.Context, since time.Time, interval, ag
 			FROM call_metrics_hourly h LEFT JOIN live_sessions ls ON ls.session_id = NULLIF(h.session_id, '')
 			WHERE h.hour >= ? AND h.operation NOT IN (?, ?, ?)
 		)`
-	args := []interface{}{since.UTC().Format(time.RFC3339Nano), internalMetricOperations[0], internalMetricOperations[1], internalMetricOperations[2],
+	args := []interface{}{since.UTC().Format(timefmt.Layout), internalMetricOperations[0], internalMetricOperations[1], internalMetricOperations[2],
 		hourPrefix(since), internalMetricOperations[0], internalMetricOperations[1], internalMetricOperations[2]}
 	if agent != "" {
 		query += ` WHERE agent_name = ?`
@@ -477,7 +478,7 @@ func CallMetricsRetentionDays(settings map[string]string) int {
 func (d *DB) PruneCallMetrics(ctx context.Context, cutoff time.Time, batch int) (int64, error) {
 	res, err := d.ExecContext(ctx, `DELETE FROM call_metrics WHERE id IN (
 		SELECT id FROM call_metrics WHERE created_at < ? ORDER BY created_at LIMIT ?)`,
-		cutoff.UTC().Format(time.RFC3339Nano), batch)
+		cutoff.UTC().Format(timefmt.Layout), batch)
 	if err != nil {
 		return 0, err
 	}

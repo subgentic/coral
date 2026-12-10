@@ -3,6 +3,7 @@ package board
 import (
 	"context"
 	"github.com/jmoiron/sqlx"
+	"github.com/subgentic/coral/internal/timefmt"
 	"time"
 )
 
@@ -42,7 +43,7 @@ func (s *Store) ReplaceTeamLinks(ctx context.Context, links []TeamLink, at time.
 		if _, err := tx.ExecContext(ctx, `DELETE FROM cross_team_links`); err != nil {
 			return err
 		}
-		stamp := at.UTC().Format(time.RFC3339)
+		stamp := at.UTC().Format(timefmt.Layout)
 		for _, l := range links {
 			if _, err := tx.ExecContext(ctx,
 				`INSERT OR REPLACE INTO cross_team_links (source_server, source_team, target_team, target_server, source_label, target_label, source_server_label, applied_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,

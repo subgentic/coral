@@ -2,6 +2,7 @@ package board
 
 import (
 	"context"
+	"github.com/subgentic/coral/internal/timefmt"
 	"time"
 
 	"github.com/jmoiron/sqlx"
@@ -24,7 +25,7 @@ func noteSavedTag(ctx context.Context, tx *sqlx.Tx, boardID, hex string, had, ha
 	case had == has:
 		return nil
 	case has:
-		_, err := tx.ExecContext(ctx, `INSERT INTO artifact_saved_at (board_id, hex, at) VALUES (?, ?, ?) ON CONFLICT(board_id, hex) DO UPDATE SET at = excluded.at`, boardID, hex, at.UTC().Format(time.RFC3339))
+		_, err := tx.ExecContext(ctx, `INSERT INTO artifact_saved_at (board_id, hex, at) VALUES (?, ?, ?) ON CONFLICT(board_id, hex) DO UPDATE SET at = excluded.at`, boardID, hex, at.UTC().Format(timefmt.Layout))
 		return err
 	default:
 		_, err := tx.ExecContext(ctx, `DELETE FROM artifact_saved_at WHERE board_id = ? AND hex = ?`, boardID, hex)

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/subgentic/coral/internal/ptr"
+	"github.com/subgentic/coral/internal/timefmt"
 	"sort"
 	"strconv"
 	"strings"
@@ -968,7 +969,7 @@ func (s *Store) idleTasks(ctx context.Context, project string, before time.Time)
 		WHERE board_id = ? AND status = 'in_progress' AND COALESCE(last_activity_at, claimed_at) IS NOT NULL
 		AND NOT `+parkedSQL+`
 		AND COALESCE(last_activity_at, claimed_at) < ?
-		AND (idle_snoozed_until IS NULL OR idle_snoozed_until <= ?)`, project, before.UTC().Format(time.RFC3339), time.Now().UTC().Format(time.RFC3339))
+		AND (idle_snoozed_until IS NULL OR idle_snoozed_until <= ?)`, project, before.UTC().Format(timefmt.Layout), time.Now().UTC().Format(timefmt.Layout))
 	return tasks, err
 }
 
