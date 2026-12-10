@@ -36,8 +36,7 @@ func (h *BoardHandler) Subscribe(w http.ResponseWriter, r *http.Request) {
 		WebhookURL   *string `json:"webhook_url"`
 		ReceiveMode  string  `json:"receive_mode"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	// Webhooks were removed (#3646): a subscription naming one is refused, so nobody thinks it
@@ -56,7 +55,7 @@ func (h *BoardHandler) Subscribe(w http.ResponseWriter, r *http.Request) {
 	if cloud.Tunneled(r) {
 		user, _, status, msg := h.tunnelChatSender(r, project)
 		if status != 0 {
-			writeJSON(w, status, map[string]any{"error": msg, "code": "hub_user_required"})
+			writeError(w, status, "hub_user_required", msg)
 			return
 		}
 		if strings.EqualFold(strings.TrimSpace(body.ReceiveMode), "all") {
@@ -95,7 +94,7 @@ func (h *BoardHandler) Subscribe(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if board.ValidMemberName(n) != nil {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_member_name", "code": "invalid_member_name",
+			writeErrorWith(w, http.StatusBadRequest, "invalid_member_name", map[string]any{"code": "invalid_member_name",
 				"message": "the name " + strconv.Quote(clitext.Clean(n)) + " starts or ends with punctuation: a name must start and end with a letter or a digit (for example \"Security Reviewer 2\", not \"Security Reviewer 2:\")"})
 			return
 		}
@@ -146,8 +145,7 @@ func (h *BoardHandler) Unsubscribe(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		SubscriberID string `json:"subscriber_id"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	attrWho, attrOK := attributedSubject(w, r, body.SubscriberID)
