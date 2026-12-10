@@ -410,3 +410,39 @@ func TestPreCheck(t *testing.T) {
 	assert.Empty(t, e.hub.requests())
 	assert.Equal(t, 0, BootstrapExitCode(BootstrapReady))
 }
+
+// Task #25496: a Heaven Computer's id goes in the bootstrap redeem body as heaven_computer_id, from the options or from CORAL_HEAVEN_COMPUTER_ID, only when it has the shape the Hub accepts
+// (the Hub refuses the whole redeem for a bad value), never in a ticket exchange, and not at all when there is none.
+func TestBootstrapSendsHeavenComputerID(t *testing.T) {
+	const id = "8a2d6f4b-1e3c-4b7a-8d9e-5c0f3a6b2e14"
+	sent := func(t *testing.T, optID, envID, cred string) (map[string]json.RawMessage, BootstrapResult) {
+		t.Helper()
+		e := newBootEnv(t)
+		t.Setenv(HeavenComputerIDEnv, envID)
+		e.opts.HeavenComputerID = optID
+		e.hub.then(e.hub.ok())
+		res := e.run(CredentialSource{Value: []byte(cred)})
+		reqs := e.hub.requests()
+		require.Len(t, reqs, 1)
+		return reqs[0].body, res
+	}
+	body, res := sent(t, id, "", goodCred)
+	require.Equal(t, BootstrapEnrolled, res.Status, res.Detail)
+	require.JSONEq(t, `"`+id+`"`, string(body["heaven_computer_id"]))
+
+	body, res = sent(t, "", id, goodCred)
+	require.Equal(t, BootstrapEnrolled, res.Status, res.Detail)
+	require.JSONEq(t, `"`+id+`"`, string(body["heaven_computer_id"]), "the setup script's variable")
+
+	body, _ = sent(t, "", "", goodCred)
+	require.NotContains(t, body, "heaven_computer_id", "no id: the body is unchanged")
+
+	for _, bad := range []string{"has space", "semi;colon", strings.Repeat("a", 65), "new\nline", "é"} {
+		body, res = sent(t, "", bad, goodCred)
+		require.Equal(t, BootstrapEnrolled, res.Status, "a bad id is left out, the redeem goes on: %q", bad)
+		require.NotContains(t, body, "heaven_computer_id", "%q", bad)
+	}
+
+	body, _ = sent(t, id, "", "cht_0123456789abcdefXYZ")
+	require.NotContains(t, body, "heaven_computer_id", "a ticket exchange carries no Heaven id")
+}

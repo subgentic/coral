@@ -77,9 +77,11 @@ type BootstrapOptions struct {
 	Settings   *store.SessionStore // for the status; nil skips recording it
 	HTTPClient *http.Client        // nil: NewHubHTTPClient()
 	Hostname   string
-	Logger     *slog.Logger
-	Sleep      func(context.Context, time.Duration) bool // nil: a real wait
-	Attempts   int                                       // redeem attempts for retryable answers; 0: 6
+	// HeavenComputerID is this Heaven Computer's id, sent with the redeem when valid (#25496). Empty: read from CORAL_HEAVEN_COMPUTER_ID.
+	HeavenComputerID string
+	Logger           *slog.Logger
+	Sleep            func(context.Context, time.Duration) bool // nil: a real wait
+	Attempts         int                                       // redeem attempts for retryable answers; 0: 6
 	// RecordTerms records the terms version the Hub confirmed (nil:
 	// license.RecordHubTermsAcceptance, the local acceptance marker).
 	RecordTerms func(version string) error
@@ -106,6 +108,9 @@ func (o *BootstrapOptions) fill() {
 	}
 	if o.Attempts <= 0 {
 		o.Attempts = 6
+	}
+	if o.HeavenComputerID == "" {
+		o.HeavenComputerID = os.Getenv(HeavenComputerIDEnv)
 	}
 	if o.RecordTerms == nil {
 		o.RecordTerms = license.RecordHubTermsAcceptance
@@ -225,7 +230,7 @@ func bootstrap(ctx context.Context, o BootstrapOptions, src CredentialSource) Bo
 	var r *Redeemed
 	reached := false // an earlier attempt may have reached the Hub (its answer was lost)
 	for attempt := 1; ; attempt++ {
-		r, err = Redeem(ctx, o.HTTPClient, o.HubURL, cred, proof, o.Hostname, redeemID, devicePK)
+		r, err = Redeem(ctx, o.HTTPClient, o.HubURL, cred, proof, o.Hostname, redeemID, devicePK, o.HeavenComputerID)
 		var later *RetryAfterError
 		if !errors.As(err, &later) || attempt >= o.Attempts {
 			break
