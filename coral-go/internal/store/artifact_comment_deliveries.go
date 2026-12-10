@@ -40,7 +40,7 @@ func (s *SessionStore) RecordCommentDelivery(ctx context.Context, d ArtifactComm
 
 func (s *SessionStore) ListCommentDeliveries(ctx context.Context, artifact string) ([]ArtifactCommentDelivery, error) {
 	out := []ArtifactCommentDelivery{}
-	err := s.reader().SelectContext(ctx, &out, `SELECT * FROM artifact_comment_deliveries WHERE artifact_id = ? ORDER BY comment_id, agent`, artifact)
+	err := s.reader().SelectContext(ctx, &out, `SELECT comment_id, root_id, artifact_id, agent_session, agent, board, message_id, queued, read_at, reason FROM artifact_comment_deliveries WHERE artifact_id = ? ORDER BY comment_id, agent`, artifact)
 	return out, err
 }
 
@@ -49,12 +49,21 @@ func (s *SessionStore) ListCommentDeliveries(ctx context.Context, artifact strin
 func (s *SessionStore) MarkCommentDeliveriesSeen(ctx context.Context, artifact, session string, now time.Time, commentIDs ...int64) error {
 	for from := 0; from < len(commentIDs); from += commentReadChunk {
 		chunk := commentIDs[from:min(from+commentReadChunk, len(commentIDs))]
-		args := []any{now.UTC().Format(ISOFormat), artifact, session}
+		args := []any{artifact, session}
 		for _, id := range chunk {
 			args = append(args, id)
 		}
 		marks := strings.TrimSuffix(strings.Repeat("?,", len(chunk)), ",")
-		if _, err := s.db.ExecContext(ctx, `UPDATE artifact_comment_deliveries SET read_at=? WHERE artifact_id=? AND agent_session=? AND queued=0 AND read_at='' AND agent<>'' AND comment_id IN (`+marks+`)`, args...); err != nil {
+		predicate := `artifact_id=? AND agent_session=? AND queued=0 AND read_at='' AND agent<>'' AND comment_id IN (` + marks + `)`
+		var unread bool
+		if err := s.reader().GetContext(ctx, &unread, `SELECT EXISTS(SELECT 1 FROM artifact_comment_deliveries WHERE `+predicate+`)`, args...); err != nil {
+			return err
+		}
+		if !unread {
+			continue
+		} // A settled or filtered GET must not acquire the WAL writer.
+		args = append([]any{now.UTC().Format(ISOFormat)}, args...)
+		if _, err := s.db.ExecContext(ctx, `UPDATE artifact_comment_deliveries SET read_at=? WHERE `+predicate, args...); err != nil {
 			return err
 		}
 	}
