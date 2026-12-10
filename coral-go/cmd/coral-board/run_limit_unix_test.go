@@ -4,11 +4,8 @@ package main
 
 import (
 	"context"
-	"os"
 	"os/exec"
 	"path/filepath"
-	"strconv"
-	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -19,9 +16,25 @@ func alive(pid int) bool { return syscall.Kill(pid, 0) == nil }
 // TestHeavyRunLocalKillsStuckGroupAtLimit: a run that hangs (a shell waiting on its own sleeping
 // children, as a stuck go test waits) is killed whole at its limit and returns runLimitExit; a
 // process outside the run's group, as another agent's would be, is left alone (#25459).
+// Every process of the run holds the write end of a FIFO open, so a blocking read of the FIFO
+// returns end-of-file exactly when the last of them is gone: no polling and no stopwatch.
 func TestHeavyRunLocalKillsStuckGroupAtLimit(t *testing.T) {
 	dir := t.TempDir()
-	pids := filepath.Join(dir, "pids")
+	fifo := filepath.Join(dir, "alive")
+	if err := syscall.Mkfifo(fifo, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// Open the read end first without blocking, so a writer's open never waits and none is missed,
+	// then make it blocking for the read below.
+	fd, err := syscall.Open(fifo, syscall.O_RDONLY|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer syscall.Close(fd)
+	if err := syscall.SetNonblock(fd, false); err != nil {
+		t.Fatal(err)
+	}
+
 	outsider := exec.Command("sleep", "300")
 	outsider.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	if err := outsider.Start(); err != nil {
@@ -29,32 +42,23 @@ func TestHeavyRunLocalKillsStuckGroupAtLimit(t *testing.T) {
 	}
 	defer func() { _ = outsider.Process.Kill(); _ = outsider.Wait() }()
 
-	cmd := "sleep 300 & echo $! >> '" + pids + "'; sh -c 'echo $$ >> \"" + pids + "\"; sleep 300' & echo $$ >> '" + pids + "'; wait"
-	start := time.Now()
+	cmd := "sleep 300 >'" + fifo + "' & sh -c 'sleep 300' >'" + fifo + "' & wait"
 	code := heavyRunLocal(context.Background(), cmd, nil, 2*time.Second)
-	took := time.Since(start)
 	if code != runLimitExit {
 		t.Fatalf("exit = %d, want %d", code, runLimitExit)
 	}
-	if took > 20*time.Second {
-		t.Fatalf("the run took %s to stop at a 2s limit", took)
-	}
-	data, err := os.ReadFile(pids)
-	if err != nil {
-		t.Fatal(err)
-	}
-	fields := strings.Fields(string(data))
-	if len(fields) != 3 {
-		t.Fatalf("want 3 pids of the run, got %q", fields)
-	}
-	deadline := time.Now().Add(5 * time.Second)
-	for _, f := range fields {
-		pid, _ := strconv.Atoi(f)
-		for alive(pid) && time.Now().Before(deadline) {
-			time.Sleep(20 * time.Millisecond)
+	// End of file: no process of the run still holds the FIFO. A survivor blocks here until the test binary's own timeout.
+	buf := make([]byte, 16)
+	for {
+		n, err := syscall.Read(fd, buf)
+		if err == syscall.EINTR {
+			continue
 		}
-		if alive(pid) {
-			t.Errorf("pid %d of the stuck run is still alive after the limit", pid)
+		if err != nil {
+			t.Fatalf("reading the run's FIFO: %v", err)
+		}
+		if n == 0 {
+			break
 		}
 	}
 	if !alive(outsider.Process.Pid) {
