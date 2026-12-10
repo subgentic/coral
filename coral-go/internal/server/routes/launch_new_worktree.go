@@ -66,7 +66,7 @@ type launchNewWorktree struct {
 // (#12746); git is run only through gitutil.Command (no repository hook or config runs a program of its own).
 func (h *SessionsHandler) placeLaunchOnBranch(w http.ResponseWriter, r *http.Request, workingDir string, nw *launchNewWorktree, checkout string, confirm bool) (string, bool) {
 	refuse := func(field, msg string) (string, bool) {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": msg, "field": field})
+		writeErrorWith(w, http.StatusBadRequest, msg, map[string]any{"field": field})
 		return "", false
 	}
 	if nw != nil && checkout != "" {
@@ -89,14 +89,14 @@ func (h *SessionsHandler) placeLaunchOnBranch(w http.ResponseWriter, r *http.Req
 			if live, err := h.ss.GetAllLiveSessions(ctx); err == nil {
 				for _, s := range live {
 					if samePath(s.WorkingDir, workingDir) {
-						writeJSON(w, http.StatusConflict, map[string]any{"error": s.AgentName + " is running in this folder: switching branch changes the files under it", "field": "checkout_branch", "confirm_checkout": true})
+						writeErrorWith(w, http.StatusConflict, s.AgentName+" is running in this folder: switching branch changes the files under it", map[string]any{"field": "checkout_branch", "confirm_checkout": true})
 						return "", false
 					}
 				}
 			}
 		}
 		if out, err := gitutil.Command(ctx, workingDir, "status", "--porcelain=v1", "--untracked-files=normal").Output(); err == nil && strings.TrimSpace(string(out)) != "" && !confirm {
-			writeJSON(w, http.StatusConflict, map[string]any{"error": "this folder has uncommitted changes: switching branch may carry them along or stop on a conflict", "field": "checkout_branch", "confirm_checkout": true})
+			writeErrorWith(w, http.StatusConflict, "this folder has uncommitted changes: switching branch may carry them along or stop on a conflict", map[string]any{"field": "checkout_branch", "confirm_checkout": true})
 			return "", false
 		}
 		if out, err := gitutil.Command(ctx, workingDir, "checkout", checkout, "--").CombinedOutput(); err != nil {

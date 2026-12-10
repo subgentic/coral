@@ -68,8 +68,7 @@ func (h *SessionsHandler) Launch(w http.ResponseWriter, r *http.Request) {
 		// WorktreeTask starts the worker in its own worktree task-N (#21468: "worker launch --worktree"): the folder and the branch are both called task-N. The one worktree "archive --remove-worktree" may remove.
 		WorktreeTask int64 `json:"worktree_task"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	// A custom permission mode (#15950) is the one other value: "custom:<id>", resolved to its flags when the launch is built. An agent never starts another agent in one (it may not start a less-restricted agent, #4032).
@@ -221,13 +220,13 @@ func (h *SessionsHandler) Launch(w http.ResponseWriter, r *http.Request) {
 	}
 	if msg != "" {
 		attempt.Finish(tracking.OutcomeFailure, tracking.FailWorkdirUnavailable, 0, 1)
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": msg, "field": "working_dir"})
+		writeErrorWith(w, http.StatusBadRequest, msg, map[string]any{"field": "working_dir"})
 		return
 	}
 	taskWorktreeRepo := ""
 	if body.WorktreeTask != 0 {
 		if body.WorktreeTask < 0 || body.NewWorktree != nil || body.CheckoutBranch != "" {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "worktree_task is a task number, and is not asked together with new_worktree or checkout_branch", "field": "worktree_task"})
+			writeErrorWith(w, http.StatusBadRequest, "worktree_task is a task number, and is not asked together with new_worktree or checkout_branch", map[string]any{"field": "worktree_task"})
 			return
 		}
 		taskWorktreeRepo = gitutil.TopLevel(r.Context(), body.WorkingDir)
@@ -306,7 +305,7 @@ func (h *SessionsHandler) Launch(w http.ResponseWriter, r *http.Request) {
 	effectiveModel := h.resolveModelFor(r.Context(), body.AgentType, body.Model, takesSeat)
 	if effectiveModel != "" && !agentmodels.ValidModelValue(effectiveModel) {
 		attempt.Finish(tracking.OutcomeFailure, tracking.FailInvalidModel, 0, 1)
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": errInvalidModel, "field": "model"})
+		writeErrorWith(w, http.StatusBadRequest, errInvalidModel, map[string]any{"field": "model"})
 		return
 	}
 
@@ -314,7 +313,7 @@ func (h *SessionsHandler) Launch(w http.ResponseWriter, r *http.Request) {
 	effectiveThinking, thinkingErr := h.resolveThinkingFor(r.Context(), body.AgentType, body.Thinking, takesSeat)
 	if thinkingErr != "" {
 		attempt.Finish(tracking.OutcomeFailure, tracking.FailInvalidModel, 0, 1)
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": thinkingErr, "field": "thinking"})
+		writeErrorWith(w, http.StatusBadRequest, thinkingErr, map[string]any{"field": "thinking"})
 		return
 	}
 
@@ -338,7 +337,7 @@ func (h *SessionsHandler) Launch(w http.ResponseWriter, r *http.Request) {
 	skillRows, serr := h.resolveSkillIDs(r.Context(), body.Skills)
 	if serr != nil {
 		attempt.Finish(tracking.OutcomeFailure, tracking.FailSkillsInvalid, 0, 1)
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": serr.Error(), "field": "skills"})
+		writeErrorWith(w, http.StatusBadRequest, serr.Error(), map[string]any{"field": "skills"})
 		return
 	}
 	if body.KeepFullAccess {

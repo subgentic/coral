@@ -120,14 +120,13 @@ const launchPrepareFailed = "launch_prepare_failed"
 func (h *SessionsHandler) LaunchTeam(w http.ResponseWriter, r *http.Request) {
 	defer h.kickWS() // the feed shows the change now, not on the next tick
 	var body launchTeamRequest
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	// A team is a handful of agents; a launch-team that names hundreds would start that many CLI processes (an agent token may call
 	// this, #4602). The larger ceiling on live sessions an agent token started is a separate setting.
 	if len(body.Agents) > maxLaunchTeamAgents {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": fmt.Sprintf("a team can have at most %d agents per launch", maxLaunchTeamAgents), "code": "too_many_agents", "max": maxLaunchTeamAgents})
+		writeErrorWith(w, http.StatusBadRequest, fmt.Sprintf("a team can have at most %d agents per launch", maxLaunchTeamAgents), map[string]any{"code": "too_many_agents", "max": maxLaunchTeamAgents})
 		return
 	}
 	if h.refuseAgentLaunchOverLimit(w, r, len(body.Agents)) {
@@ -138,7 +137,7 @@ func (h *SessionsHandler) LaunchTeam(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if msg := checkLaunchWorkers(body.Workers); msg != "" { // the workers are checked before anything is written: a bad one is the person's to fix, not one to leave out
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": msg, "field": "workers", "code": "bad_worker"})
+		writeErrorWith(w, http.StatusBadRequest, msg, map[string]any{"field": "workers", "code": "bad_worker"})
 		return
 	}
 	// Every skill the launch names is checked before anything is written: approved ones only, the same refusal for a pending, removed or unknown one.
@@ -148,7 +147,7 @@ func (h *SessionsHandler) LaunchTeam(w http.ResponseWriter, r *http.Request) {
 			if i > 0 {
 				who = fmt.Sprintf("agent %q", body.Agents[i-1].Name)
 			}
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": who + ": " + serr.Error(), "field": "skills"})
+			writeErrorWith(w, http.StatusBadRequest, who+": "+serr.Error(), map[string]any{"field": "skills"})
 			return
 		}
 	}
@@ -331,7 +330,7 @@ func (h *SessionsHandler) LaunchTeam(w http.ResponseWriter, r *http.Request) {
 		if perr := prepare(ctx, body.BoardName); perr != nil {
 			attempt.Finish(tracking.OutcomeFailure, tracking.FailSpawnFailed, 0, len(body.Agents))
 			h.rollBackTeamLaunch(ctx, body, teamID, worktreePath, branchCreated, boardCreated)
-			writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "code": launchPrepareFailed, "error": perr.Error(), "board": body.BoardName, "rolled_back": true})
+			writeErrorWith(w, http.StatusInternalServerError, perr.Error(), map[string]any{"ok": false, "code": launchPrepareFailed, "board": body.BoardName, "rolled_back": true})
 			return
 		}
 	}
@@ -344,7 +343,7 @@ func (h *SessionsHandler) LaunchTeam(w http.ResponseWriter, r *http.Request) {
 		if serr := seedTeamRoles(ctx, h.bs, body.BoardName, body.Workers, body.RolesOnly, "[launch-team]"); serr != nil {
 			attempt.Finish(tracking.OutcomeFailure, tracking.FailSpawnFailed, 0, len(body.Agents))
 			h.rollBackTeamLaunch(ctx, body, teamID, worktreePath, branchCreated, boardCreated)
-			writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "code": launchPrepareFailed, "error": "the team's workers could not be saved", "board": body.BoardName, "rolled_back": true})
+			writeErrorWith(w, http.StatusInternalServerError, "the team's workers could not be saved", map[string]any{"ok": false, "code": launchPrepareFailed, "board": body.BoardName, "rolled_back": true})
 			return
 		}
 	}
@@ -450,8 +449,7 @@ func (h *SessionsHandler) LaunchTeam(w http.ResponseWriter, r *http.Request) {
 		} else if allConfigurationFailures(categories) {
 			status = http.StatusUnprocessableEntity
 		}
-		writeJSON(w, status, map[string]any{"ok": false, "code": code, "error": teamLaunchFailureMessage(launched),
-			"board": body.BoardName, "agents": launched, "rolled_back": true})
+		writeErrorWith(w, status, teamLaunchFailureMessage(launched), map[string]any{"ok": false, "code": code, "board": body.BoardName, "agents": launched, "rolled_back": true})
 		return
 	}
 	resp := map[string]any{"ok": true, "board": body.BoardName, "board_id": body.BoardName, "board_label": h.boardLabel(body.BoardName), "agents": launched}
