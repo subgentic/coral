@@ -441,6 +441,12 @@ function paintLine(d) {
 }
 /** Open the artifact `hex` (64 lowercase hex). opts: { server, filename, mediaType }. */
 /** The viewer's name when it is cut: a button that opens it whole, only while it is cut or open (#13979). */
+function focusViewerClose(d, gen) {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (gen === _gen && !d.hidden && !d.contains(document.activeElement)) d.querySelector('.artifact-viewer-close').focus({ preventScroll: true });
+    }));
+}
+
 function syncTitleExpand(d) {
     const t = d.querySelector('.artifact-viewer-title'), n = t.querySelector('.artifact-viewer-title-name');
     if (!n) return;
@@ -450,6 +456,24 @@ function syncTitleExpand(d) {
         n.addEventListener('click', () => { if (n.getAttribute('role') === 'button') flip(); });
         n.addEventListener('keydown', e => { if (n.getAttribute('role') === 'button' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); flip(); } });
     }
+    if (!d._titleSizeObserver) {
+        d._titleSizeObserver = new ResizeObserver(() => updateTitleExpand(d));
+        d._titleSizeObserver.observe(t);
+        d._titleSizeObserver.observe(n);
+    }
+    // Re-observing requests delivery after layout, even when new words fit the same box.
+    d._titleSizeObserver.unobserve(n);
+    d._titleSizeObserver.observe(n);
+}
+
+function updateTitleExpand(d) {
+    if (d.hidden) return;
+    if (d._focusCloseGen === _gen) {
+        delete d._focusCloseGen;
+        if (!d.contains(document.activeElement)) d.querySelector('.artifact-viewer-close').focus({ preventScroll: true });
+    }
+    const t = d.querySelector('.artifact-viewer-title'), n = t.querySelector('.artifact-viewer-title-name');
+    if (!n) return;
     // The phone target clips its own text; the heading can fit while the name still overflows.
     const cut = t.classList.contains('is-open') || t.scrollWidth > t.clientWidth + 1 || n.scrollWidth > n.clientWidth + 1;
     if (cut) { n.tabIndex = 0; n.setAttribute('role', 'button'); n.setAttribute('aria-expanded', String(t.classList.contains('is-open'))); n.setAttribute('aria-label', n.textContent); }
@@ -526,7 +550,7 @@ export function openArtifactViewer(hex, opts = {}) {
     // An existing version toolbar keeps its focus during File/Changes or version
     // switches. Only a new opening needs the hidden preparation stage.
     d.classList.toggle('av-opening', prepareOpening); d.classList.remove('av-opening-wait'); d.setAttribute('aria-busy', 'true');
-    const waiting = setTimeout(() => { if (prepareOpening && gen === _gen && !d.hidden) { d.classList.add('av-opening-wait'); d.querySelector('.artifact-viewer-close').focus({ preventScroll: true }); } }, 150);
+    const waiting = setTimeout(() => { if (prepareOpening && gen === _gen && !d.hidden) { d.classList.add('av-opening-wait'); focusViewerClose(d, gen); } }, 150);
     body.replaceChildren(Object.assign(document.createElement('div'), { className: 'inline-preview-loading', textContent: 'Loading...' })); // the title, the version and the review target are the new version's: the old text does not stay under them while the new bytes arrive (#15636)
     setContentPending(d, true);
     if (d._sandboxObserver) d._sandboxObserver.disconnect();
@@ -627,7 +651,7 @@ export function openArtifactViewer(hex, opts = {}) {
         setContentPending(d, false);
         d.classList.remove('av-opening', 'av-opening-wait'); d.removeAttribute('aria-busy');
         syncTitleExpand(d);
-        if (!wasOpen || !d.contains(document.activeElement)) d.querySelector('.artifact-viewer-close').focus({ preventScroll: true });
+        if (!wasOpen || !d.contains(document.activeElement)) focusViewerClose(d, gen);
     });
     return true;
 }
