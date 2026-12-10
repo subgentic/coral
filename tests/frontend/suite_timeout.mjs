@@ -21,5 +21,6 @@ export const MAX_GATE_TIMEOUT_S = 900;
  * screen at two widths, task #25228, is over an hour and held cdp part 3/9 to its job timeout twice on v2.1.35, task #25342). The reason is printed by every run that leaves them out.
  */
 export const MANUAL_SUITES = {
+  'artifact_first_open_probe_browser.test.js': 'first-open diagnostic for task #25608; compare isolated builds explicitly',
   'polled_screen_scroll_sweep_browser.test.js': 'a diagnostic: 60 s untouched on each of about 40 polled screens at two widths (over an hour); run it by hand with --only polled_screen_scroll_sweep --timeout 6000 (task #25228)',
 };
