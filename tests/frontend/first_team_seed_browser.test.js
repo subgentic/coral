@@ -80,7 +80,9 @@ async function freshServer(standIn) {
     preload=(await Page.addScriptToEvaluateOnNewDocument({source:`(() => { const real=window.fetch.bind(window);window.fetch=(u,o)=>{const p=new URL(String(u),location.origin);if(p.pathname==='/api/system/cli-check'&&p.searchParams.get('type')!==${JSON.stringify(provider)}) return Promise.resolve(new Response(JSON.stringify({found:false,supported:false}),{headers:{'Content-Type':'application/json'}}));return real(u,o);};})();`})).identifier;
     await Page.navigate({url:server.base+'/'});
     await waitFor(`location.origin === ${JSON.stringify(server.base)} && document.readyState === 'complete'`,'fresh page loaded',{timeout:15000});
-    await waitFor(`!!document.getElementById('create-form') || !!window.__coralReady`,'fresh login or dashboard',{timeout:15000});
+    // The create form is in the HTML before auth_page.js (a module that first awaits password_rules.js) has enabled #submit and attached its handler: a click before
+    // that does nothing, the page stays on the form and __coralReady never comes (#25463, the CI red; #7367). authReady is set when the script has run.
+    await waitFor(`(!!document.getElementById('create-form') && document.documentElement.dataset.authReady === 'true') || !!window.__coralReady`,'fresh login with its script run, or dashboard',{timeout:15000});
     if(await ev(`!!document.getElementById('create-form')`)) {
     await ev(`(()=>{for(const id of ['password','confirm']){const e=document.getElementById(id);e.value=${JSON.stringify(PASSWORD)};e.dispatchEvent(new Event('input',{bubbles:true}));}document.getElementById('submit').click();return true;})()`);
     }
@@ -96,7 +98,12 @@ async function freshServer(standIn) {
     assert.equal(state.settings.inbox_first_team,'on');assert.match(state.title,/Launch your first team/);assert.equal(state.path,'/inbox/needs');assert.equal(state.cardVisible,true);assert.match(state.providerText,new RegExp(provider==='codex'?'Codex found':'Claude Code found'));
     if(mobile)assert.equal(await ev(`document.querySelector('.nl-phone-title')?.textContent`),'Needs you');
     for(const theme of ['dark','light']) { await require('./helpers/theme').swapTheme(ev,theme); await require('./helpers/wait').nextFrame(ev); await ev(`Promise.allSettled(document.getAnimations().filter(a => a.effect.getComputedTiming().iterations !== Infinity).map(a => a.finished))`); await shot(`${provider}-${width}-${theme}`); }
-   }catch(e){failures.push(provider+' '+width+': '+e.message);console.error(failures.at(-1));}
+   }catch(e){
+    // Where the page was when it failed (#25463): the address, the title, any error the page shows, its first words and the server's last lines.
+    let where='';try{where=JSON.stringify(await ev(`({href:location.href,title:document.title,ready:document.readyState,coralReady:!!window.__coralReady,errors:[...document.querySelectorAll('.err,[role=alert],.error')].map(e=>e.textContent.trim()).filter(Boolean),text:(document.body?.innerText||'').slice(0,300)})`));}catch(pe){where='page not readable: '+pe.message;}
+    let logTail='';try{logTail=fs.readFileSync(server.log,'utf8').split('\n').slice(-25).join('\n');}catch{/* no log */}
+    failures.push(provider+' '+width+': '+e.message);console.error(failures.at(-1)+'\n  page: '+where+'\n  server log tail:\n'+logTail);
+   }
    finally{if(preload)await Page.removeScriptToEvaluateOnNewDocument({identifier:preload});await server.stop();}
   }
  }finally{await client.close();}

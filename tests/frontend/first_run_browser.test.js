@@ -96,7 +96,7 @@ async function freshServer(standIn) {
     // Signed out, then create the password the first-run page asks for, which signs this browser in.
     const signUp = async s => {
         await Page.navigate({ url: s.base + '/' }); await Page.loadEventFired();
-        await waitFor(`!!document.getElementById('create-form')`, 'the "Create a password" page', { timeout: 15000, diag: `document.body.innerText.slice(0, 300)` });
+        await waitFor(`!!document.getElementById('create-form') && document.documentElement.dataset.authReady === 'true'`, 'the "Create a password" page with its script run', { timeout: 15000, diag: `document.body.innerText.slice(0, 300)` }); // a click before auth_page.js has run does nothing (#25463, #7367)
         assert.match(await ev(`document.body.innerText`), /Create a password/, 'a fresh install asks for a password before it shows anything');
         const anon = await ev(`fetch('/api/sessions/live').then(r => r.status)`);
         assert.ok(anon === 401 || anon === 403, `signed out, the agent list is refused (got ${anon})`);
