@@ -8,6 +8,7 @@ import (
 	"runtime"
 
 	"github.com/subgentic/coral/internal/config"
+	"github.com/subgentic/coral/internal/safefs"
 )
 
 // tightenDataPermissions makes Coral's data readable by this user only (#3552, Security's
@@ -28,7 +29,7 @@ func tightenDataPermissions(coralDir string) {
 	}
 	// A data folder reached through a symlink: tighten the real folder (resolved once; no
 	// link below it is followed).
-	if real, err := filepath.EvalSymlinks(coralDir); err == nil {
+	if real, err := safefs.Resolve(coralDir); err == nil {
 		coralDir = real
 	}
 	changed := 0
