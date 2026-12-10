@@ -5,6 +5,7 @@
 import { importOnce } from './import_once.js';
 import { isCloud } from './server_base.js';
 import { loadStyles } from './lazy_styles.js';
+import { isPhoneLayout } from './phone_layout.js';
 await loadStyles('analytics_tabs.css'); // the chart's lines, dots and axis text are styled there
 const { dataTable, tableState, el } = await importOnce('./data_table.js');
 const { rangeFor } = await importOnce('./analytics_limit_waits.js');
@@ -29,6 +30,7 @@ export function serviceLabel(s) {
         case 'mcp': return `MCP: ${rest}`;
         case 'cli': return `${rest} CLI`;
         case 'net': return `Network: ${rest}`;
+        case 'other': return 'Other'; // a name the server cleaned away (task #25514): not "Other: other"
         default: return s ? `Other: ${s}` : 'Other';
     }
 }
@@ -77,7 +79,7 @@ export function outsideCard(m, redraw) {
     card.append(kpis);
     const body = el('div', 'lw-spread oc-body');
     if (m.days.length) {
-        const phone = typeof matchMedia === 'function' && matchMedia('(max-width: 767px)').matches;
+        const phone = isPhoneLayout();
         const pts = m.days.map(d => ({ value: d.calls, label: shortDay(d.day) }));
         const chart = V.lineChart(pts, { fmt: v => String(Math.round(v)), phone, dots: true, texts: m.days.map(d => `${d.day}: ${d.calls} outside calls`), w: 440 });
         const wrap = el('div', 'oc-chart');

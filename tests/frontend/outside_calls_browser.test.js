@@ -3,7 +3,7 @@
 // as days and the team chosen, and the Team select re-reads it; the card says what it does not count; it belongs to the Overview; a refused and a failed read each say so in a sentence; a name is text; a phone
 // does not scroll sideways and shows the rows as "label value" lines. Isolated dev server, at 1280 and 390.
 const assert = require('node:assert/strict');
-const { coralReady } = require('./helpers/wait');
+const { coralReady, waitStable } = require('./helpers/wait');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const fs = require('node:fs');
@@ -29,7 +29,7 @@ const BODY = () => ({
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const run = async (name, fn) => { try { await fn(); console.log('PASS ' + name); } catch (e) { console.log('FAIL ' + name + ': ' + (e && e.message)); process.exitCode = 1; } };
     const text = sel => ev(`document.querySelector(${JSON.stringify(sel)})?.textContent.replace(/\\s+/g, ' ').trim() || ''`);
-    const shot = async name => { const dir = process.env.CORAL_SCREENSHOT_DIR; if (!dir) return; await ev(`document.getElementById('cost-outside-section')?.scrollIntoView({ block: 'start' }); true`); await new Promise(r => setTimeout(r, 400)); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(`${dir}/${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = async name => { const dir = process.env.CORAL_SCREENSHOT_DIR; if (!dir) return; await ev(`document.getElementById('cost-outside-section')?.scrollIntoView({ block: 'start' }); true`); await waitStable(ev, `Math.round(document.getElementById('cost-outside-section')?.getBoundingClientRect().top ?? -1)`, 'the Outside calls card settled at the top for its picture', 200, { timeout: 5000 }); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(`${dir}/${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
     const reqs = () => ev(`window.__oc.reqs.slice()`);
     const setRange = v => ev(`(() => { const s = document.getElementById('cost-time-range'); s.value = ${JSON.stringify(v)}; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
     const setBody = (status, body) => ev(`window.__oc.status = ${status}; window.__oc.body = ${JSON.stringify(body)}; true`);
@@ -66,6 +66,8 @@ const BODY = () => ({
             const services = await ev(`[...document.querySelectorAll('#cost-outside table')[0].querySelectorAll('tbody tr')].map(r => r.textContent.replace(/\\s+/g, ' ').trim())`);
             assert.match(services[0], /GitHub\s*70/); assert.match(services[1], /Git remote\s*30/); assert.match(services[2], /npm registry\s*12/);
             assert.match(services[3], /api\.example\.com\s*5/); assert.match(services[4], /MCP: slack\s*3/);
+            // task #25531: a name the server cleaned (task #25514) reads 'Other', not 'Other: other'; an SSH host with no name reads 'SSH host'
+            assert.deepEqual(await ev(`import((window.__coralStatic || '/static/') + 'analytics_outside_calls.js').then(m => [m.serviceLabel('other'), m.serviceLabel('ssh-host:unknown'), m.serviceLabel('odd-kind')])`), ['Other', 'SSH host', 'Other: odd-kind']);
             const teams = await ev(`[...document.querySelectorAll('#cost-outside table')[1].querySelectorAll('tbody tr')].map(r => r.textContent.replace(/\\s+/g, ' ').trim())`);
             assert.match(teams[0], /alpha\s*100/); assert.match(teams[1], /beta\s*20/);
             assert.deepEqual(await ev(`[...document.querySelectorAll('#cost-outside table')[2].querySelectorAll('thead th')].map(t => t.textContent.replace(/[\\u2195\\u2191\\u2193]/g, '').trim())`), ['Agent', 'Team', 'Most called', 'Calls']);
