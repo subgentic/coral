@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
@@ -342,6 +343,24 @@ func goReaders(m readerMap, changed []string) []string {
 }
 
 // sourceReaderTests are the tests that read page source a commit changed: the Go ones from the map here, the JS ones from source_reads_lint.test.mjs --affected (its own matching). Nothing when the map is missing.
+// goMarkup is what a Go file has to say for a frontend test that walks all Go source (css_unused, css_vars_defined: "coral-go/**") to be able to break on it: a CSS class or a CSS variable.
+var goMarkup = regexp.MustCompile("class=|classList|className|--[a-z]|<[a-z]+[ >]")
+
+// markupSources drops the Go files that name no markup: a change to internal/peercred does not make css_unused or css_vars_defined worth running, though their entries are "coral-go/**" (task #25574). A Go file
+// that cannot be read (deleted) stays: it may have held a class. Every other kind of file stays.
+func markupSources(top string, files []string) []string {
+	var out []string
+	for _, f := range files {
+		if strings.HasSuffix(f, ".go") {
+			if b, err := os.ReadFile(filepath.Join(top, f)); err == nil && !goMarkup.Match(b) {
+				continue
+			}
+		}
+		out = append(out, f)
+	}
+	return out
+}
+
 func sourceReaderTests(top, nodeBin string, changed []string) []string {
 	data, err := os.ReadFile(top + "/tests/frontend/source_readers.json")
 	if err != nil {
@@ -362,6 +381,9 @@ func sourceReaderTests(top, nodeBin string, changed []string) []string {
 	}
 	out := goReaders(m, src)
 	if nodeBin != "" {
+		src = markupSources(top, src)
+	}
+	if nodeBin != "" && len(src) > 0 {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		cmd := exec.CommandContext(ctx, nodeBin, append([]string{top + "/tests/frontend/source_reads_lint.test.mjs", "--affected"}, src...)...)
