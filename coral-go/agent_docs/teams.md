@@ -225,6 +225,18 @@ A `complete` run can be partial. `failed_agents: [{agent, error}]` lists the age
 
 The dashboard follows a run wherever it was started (#3325): leaving the team page's Knowledge tab or the team doesn't lose it. The team's row in the agent list shows "Distilling…" while it runs (a run started in another window, or before a reload, is found the first time the team is shown), and a toast says when the knowledge is ready or the run failed.
 
+**Daily distilling is off until a person turns it on (#25602).** No team gets a nightly job by itself. A person (the one at this computer, or a Hub owner; an agent's token gets 403 `operator_only`) turns it on per team with a cron of their own:
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/teams/detail/{name}/daily-knowledge` | The switch (`enabled`, `cron_expr`, `timezone`, `next_run_at`), the last run, `auto_apply`, and the waiting candidate with a diff. |
+| PUT | `/api/teams/detail/{name}/daily-knowledge` | `{"enabled": true, "cron_expr": "15 4 * * *", "timezone": "UTC"}` turns it on; `{"enabled": false}` turns it off. |
+| PUT | `/api/teams/detail/{name}/daily-knowledge/auto-apply` | `{"enabled": true}`: a daily update is applied by itself. Off by default: a candidate waits for a person to accept it. |
+
+Turning it on makes a workflow named `distill-knowledge-<team>` (one `knowledge` step, which distills the team in the server: no agent starts) and the scheduled job that runs it, so both show in Automations with their runs, and can be edited, paused or deleted there. The cron is required the first time (no default is chosen for the team); it must parse, fire at most once an hour, and name a time zone this computer knows, or the answer is 400. Turning it on again keeps the cron unless a new one is sent. Turning it off switches the job and the workflow off and keeps both. A job the scheduler paused after repeated failures stays paused (409) until a manual run succeeds. A `knowledge` step is never made by any other request: the workflow routes refuse to save a new one, and a workflow a team's agent proposed cannot run one.
+
+After the #25602 upgrade, a nightly job the server had made by itself and nobody edited is switched off (kept, with its settings; `job_off_reason` in the status says why); a job a person made or edited keeps running as it is. The knowledge files stay and are still put in the prompts agents start with.
+
 ## Example: Full team lifecycle
 
 ```bash

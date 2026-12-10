@@ -69,6 +69,7 @@ func TestAWaitingRunOrderIsStalestFirstThroughTheRealLock(t *testing.T) {
 
 func TestARevertTurnsTheTeamsAutoApplyOffWithItsReasonAndTheNextNightDoesNotApply(t *testing.T) {
 	f := newAutoTeam(t, "rev1")
+	require.NoError(t, SetAutoApply(f.dir, "rev1", true)) // a team that turned applying by itself on
 	_, err := WriteKnowledgeFile(f.dir, "rev1", "Lead", "the person's own text")
 	require.NoError(t, err)
 	a := nightlyFor(f, &fakeModel{}, "rev1")
@@ -92,6 +93,7 @@ func TestARevertTurnsTheTeamsAutoApplyOffWithItsReasonAndTheNextNightDoesNotAppl
 
 func TestTheLastSevenVersionsAreKeptSoARevertReachesThePersonsOwnText(t *testing.T) {
 	f := newAutoTeam(t, "ver1")
+	require.NoError(t, SetAutoApply(f.dir, "ver1", true))
 	_, err := WriteKnowledgeFile(f.dir, "ver1", "Lead", "v0 the person's own text")
 	require.NoError(t, err)
 	apply := func(i int) {
@@ -119,6 +121,7 @@ func TestTheLastSevenVersionsAreKeptSoARevertReachesThePersonsOwnText(t *testing
 
 func TestTheOwnTextIsReachableWhenFewerThanSevenUpdatesWereMade(t *testing.T) {
 	f := newAutoTeam(t, "ver2")
+	require.NoError(t, SetAutoApply(f.dir, "ver2", true))
 	_, err := WriteKnowledgeFile(f.dir, "ver2", "Lead", "v0 the person's own text")
 	require.NoError(t, err)
 	for i := 1; i <= 3; i++ {

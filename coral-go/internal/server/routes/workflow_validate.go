@@ -46,6 +46,12 @@ func canonicalizeRepoPath(p string) (string, error) {
 
 // validateSteps validates step definitions per the spec rules.
 func validateSteps(steps []json.RawMessage, defaultAgent json.RawMessage) string {
+	return validateStepsKeeping(steps, defaultAgent, nil)
+}
+
+// validateStepsKeeping is validateSteps for a workflow already saved: a "knowledge" step is accepted only as it already is in keep (step name -> team), so an edit of the workflow's other fields saves, and no request
+// ever makes a new one: only a team's distilling switch does (#25602).
+func validateStepsKeeping(steps []json.RawMessage, defaultAgent json.RawMessage, keep map[string]string) string {
 	stepNames := make(map[string]bool)
 	if agentNamesMCP(defaultAgent) {
 		return "default_agent: " + errMCPNotSupported
@@ -63,6 +69,7 @@ func validateSteps(steps []json.RawMessage, defaultAgent json.RawMessage) string
 			Hooks             json.RawMessage `json:"hooks"`
 			OutputArtifact    string          `json:"output_artifact"`
 			Interactive       bool            `json:"interactive"`
+			Team              string          `json:"team"`
 		}
 		if err := json.Unmarshal(stepRaw, &step); err != nil {
 			return fmt.Sprintf("step %d: invalid JSON", i)
@@ -126,6 +133,10 @@ func validateSteps(steps []json.RawMessage, defaultAgent json.RawMessage) string
 				if msg := background.PrintStepError(agentType); msg != "" {
 					return fmt.Sprintf("step %d: %s", i, msg)
 				}
+			}
+		case "knowledge":
+			if keep == nil || keep[step.Name] != step.Team || step.Team == "" || step.Command != "" || step.Prompt != "" || len(step.Agent) > 0 {
+				return fmt.Sprintf("step %d: a knowledge step is made by a team's distilling switch only", i)
 			}
 		default:
 			return fmt.Sprintf("step %d: type must be 'shell' or 'agent'", i)

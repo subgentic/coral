@@ -70,6 +70,8 @@ func (wr *WorkflowRunner) runStep(ctx context.Context, runID int64, workflow *st
 		stepErr = wr.executeShellStep(ctx, runID, step, sf, workflow.RepoPath, shellEnv, &results[i])
 	case "agent":
 		stepErr = wr.executeAgentStep(ctx, runID, step, sf, workflow.RepoPath, env, defaultAgent, &results[i])
+	case "knowledge":
+		stepErr = wr.executeKnowledgeStep(ctx, workflow, step, sf, &results[i])
 	default:
 		stepErr = fmt.Errorf("unknown step type: %s", step.Type)
 	}
@@ -602,4 +604,36 @@ func mergeAgentConfig(defaultCfg, stepCfg *AgentStepConfig) *AgentStepConfig {
 		merged.Flags = stepCfg.Flags
 	}
 	return &merged
+}
+
+// executeKnowledgeStep distills one team's knowledge in the server (#25602): no agent starts and no shell runs. The step is only ever made by the person's own switch (a team's proposed workflow never has one), and the
+// team must exist when it runs; the words of the result are the step's output.
+func (wr *WorkflowRunner) executeKnowledgeStep(ctx context.Context, workflow *store.Workflow, step StepDef, sf stepFiles, result *StepResult) error {
+	wr.mu.Lock()
+	fn := wr.knowledgeRunFn
+	wr.mu.Unlock()
+	write := func(msg string) {
+		sf.writeNew("stdout.txt", []byte(msg+"\n"))
+		result.OutputTail = msg
+	}
+	if workflow.Team != "" || !ValidKnowledgeTeam(step.Team) {
+		write("a knowledge step needs the person's own workflow and an existing team")
+		return errors.New("a knowledge step needs the person's own workflow and an existing team")
+	}
+	if fn == nil {
+		write("distilling is unavailable")
+		return errors.New("distilling is unavailable")
+	}
+	timeout := step.TimeoutS
+	if timeout <= 0 {
+		timeout = int(knowledgeJobTimeout / time.Second)
+	}
+	stepCtx, cancel := context.WithTimeout(ctx, time.Duration(timeout)*time.Second)
+	defer cancel()
+	res := fn(stepCtx, step.Team)
+	write(res.Reason)
+	if res.State == "failed" {
+		return errors.New(res.Reason)
+	}
+	return nil
 }

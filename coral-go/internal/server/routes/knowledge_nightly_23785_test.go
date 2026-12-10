@@ -14,36 +14,53 @@ import (
 	"github.com/subgentic/coral/internal/store"
 )
 
-// Task #23785: every awake team gets its nightly knowledge job without anyone switching it on; a job a person deleted is not made again, and a team with nobody awake gets none.
-func TestEveryAwakeTeamGetsItsNightlyKnowledgeJobOnceAndADeletedJobStaysDeleted(t *testing.T) {
+// Task #25602: no team gets a nightly knowledge job by itself any more. The one pass at start switches off (never deletes) the jobs the server made before and nobody edited, says why, and leaves a job a person made or
+// edited running as it is; a second pass changes nothing.
+func TestTheUpgradeSwitchesOffAnUntouchedAutoJobAndKeepsAPersonsJob(t *testing.T) {
 	_, h, _, ss := setupSessionsTestServer(t)
 	ctx := context.Background()
 	h.teamStore = store.NewTeamStore(h.db)
-	for _, board := range []string{"night-a", "night-b", "night-asleep"} {
+	sched := store.NewScheduleStore(h.db)
+	dir := h.cfg.CoralDir()
+	for _, board := range []string{"auto-a", "auto-edited", "by-hand", "no-job"} {
 		_, err := h.teamStore.CreateTeam(ctx, &store.Team{Name: board, Status: "running", WorkingDir: t.TempDir()})
 		require.NoError(t, err)
 		b := board
 		require.NoError(t, ss.RegisterLiveSession(ctx, &store.LiveSession{SessionID: "sid-" + board, AgentType: "claude", AgentName: "Dev", WorkingDir: "/tmp/x", BoardName: &b}))
 	}
-	_, err := h.db.ExecContext(ctx, `UPDATE live_sessions SET is_sleeping = 1 WHERE board_name = 'night-asleep'`)
+	// what #23785 left: a job per team the server made (marked), one of them edited since; and one a person made themselves
+	for _, team := range []string{"auto-a", "auto-edited", "by-hand"} {
+		nj := background.NewKnowledgeJob(team)
+		_, err := sched.CreateScheduledJob(ctx, &nj)
+		require.NoError(t, err)
+	}
+	require.NoError(t, background.MarkKnowledgeJobSeeded(dir, "auto-a"))
+	require.NoError(t, background.MarkKnowledgeJobSeeded(dir, "auto-edited"))
+	edited := h.knowledgeJobOf(ctx, "auto-edited")
+	_, err := h.db.ExecContext(ctx, `UPDATE scheduled_jobs SET cron_expr = '5 6 * * *', updated_at = '2099-01-01T00:00:00Z' WHERE id = ?`, edited.ID)
 	require.NoError(t, err)
 
-	made := h.EnsureKnowledgeJobs(ctx)
-	assert.ElementsMatch(t, []string{"night-a", "night-b"}, made)
-	for _, team := range made {
-		job := h.knowledgeJobOf(ctx, team)
-		require.NotNil(t, job, team)
-		assert.Equal(t, 1, job.Enabled)
-		assert.Regexp(t, `^\d+ 3 \* \* \*$`, job.CronExpr, "a quiet hour, a minute of its own per team")
-	}
-	assert.Nil(t, h.knowledgeJobOf(ctx, "night-asleep"), "nobody awake: no job")
+	assert.Nil(t, h.knowledgeJobOf(ctx, "no-job"), "a team nobody switched on has no job")
+	off := h.SwitchOffAutoKnowledgeJobs(ctx)
+	assert.Equal(t, []string{"auto-a"}, off)
+	a := h.knowledgeJobOf(ctx, "auto-a")
+	require.NotNil(t, a, "kept, not deleted")
+	assert.Equal(t, 0, a.Enabled)
+	assert.Equal(t, background.NewKnowledgeJob("auto-a").CronExpr, a.CronExpr, "its settings kept")
+	assert.Equal(t, 1, h.knowledgeJobOf(ctx, "auto-edited").Enabled, "an edited job keeps running")
+	assert.Equal(t, "5 6 * * *", h.knowledgeJobOf(ctx, "auto-edited").CronExpr)
+	assert.Equal(t, 1, h.knowledgeJobOf(ctx, "by-hand").Enabled, "a job a person made keeps running")
+	assert.Equal(t, background.KnowledgeJobAutoOffReason, background.KnowledgeJobOffReason(dir, "auto-a"))
+	assert.Empty(t, background.KnowledgeJobOffReason(dir, "auto-edited"))
+	assert.False(t, background.KnowledgeJobSeeded(dir, "auto-a"), "a person's job from now on")
+	assert.False(t, background.KnowledgeJobSeeded(dir, "auto-edited"))
 
-	assert.Empty(t, h.EnsureKnowledgeJobs(ctx), "a second pass makes nothing")
-	job := h.knowledgeJobOf(ctx, "night-a")
-	require.NoError(t, store.NewScheduleStore(h.db).DeleteScheduledJob(ctx, job.ID))
-	assert.Empty(t, h.EnsureKnowledgeJobs(ctx), "a person deleted it: it is not made again")
-	assert.Nil(t, h.knowledgeJobOf(ctx, "night-a"))
-	assert.True(t, background.AutoApplyOn(h.cfg.CoralDir(), "night-b"))
+	// a person switches it on again later: the next start does not switch it off twice
+	_, err = sched.UpdateScheduledJob(ctx, a.ID, map[string]interface{}{"enabled": 1})
+	require.NoError(t, err)
+	assert.Empty(t, h.SwitchOffAutoKnowledgeJobs(ctx))
+	assert.Equal(t, 1, h.knowledgeJobOf(ctx, "auto-a").Enabled)
+	assert.False(t, background.AutoApplyOn(dir, "auto-a"), "and applying by itself is off")
 }
 
 // Task #23801: a revert through the route turns the team's switch off and the status says why.
@@ -53,6 +70,7 @@ func TestARevertThroughTheRouteTurnsAutoApplyOffAndTheStatusSaysWhy(t *testing.T
 	require.NoError(t, os.MkdirAll(filepath.Join(team, ".previous"), 0o700))
 	require.NoError(t, os.WriteFile(filepath.Join(team, ".previous", "lead.md"), []byte("the person's text"), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(team, "lead.md"), []byte("the night's text"), 0o600))
+	require.NoError(t, background.SetAutoApply(r.dir, "alpha", true))
 	_, out := r.call("GET", dailyBase, "", false)
 	assert.Equal(t, true, out["auto_apply"])
 	assert.Nil(t, out["auto_apply_off_reason"])
