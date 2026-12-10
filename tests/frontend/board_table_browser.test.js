@@ -8,6 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const { removeBoards } = require('./helpers/board_cleanup');
+const { launchStandIn } = require('./helpers/stand_in_agent');
 const BASE = require('./test_base').BASE;
 
 (async () => {
@@ -18,6 +19,8 @@ const BASE = require('./test_base').BASE;
     const tallShot = async (n, width, height, mobile) => { await Emulation.setDeviceMetricsOverride({ width, height, deviceScaleFactor: 1, mobile }); await settle(150); await shot(n); await Emulation.setDeviceMetricsOverride({ width, height: mobile ? 640 : 800, deviceScaleFactor: 1, mobile }); await settle(100); };
     const { settle, coralReady } = require('./helpers/wait').bind(ev);
     const post = async (who, content, extra = {}) => { const r = await api('POST', `/api/board/${B}/messages`, { subscriber_id: who, content, ...extra }); assert.equal(r.status, 200, `${who} posts: ${JSON.stringify(r)}`); return r.body.id || (r.body.message && r.body.message.id); };
+    const httpJson = async (method, p, body, headers = {}) => { const r = await fetch(BASE + p, { method, headers: { 'Content-Type': 'application/json', ...headers }, body: body === undefined ? undefined : JSON.stringify(body) }); return { status: r.status, data: await r.json().catch(() => ({})) }; };
+    let asker = null; // a stand-in agent: only the agent that asked may withdraw its question (task #25483)
     const ROWS = `[...document.querySelectorAll('#mb-messages > .mb-message')].sort((a, b) => a.dataset.messageId - b.dataset.messageId)`; // in the order they were posted: a reply is drawn under its message (#12502), the checks below are about each message
     const HEADS = `${ROWS}.filter(r => !r.classList.contains('mb-thread-reply'))`; // the table's rows: a reply is read inside the message it answers (mock v4)
     const open = async (w, h, mobile, theme, view = 'table', path = `/team/${B}/messages`) => {
@@ -137,6 +140,32 @@ const BASE = require('./test_base').BASE;
         await waitFor(`(() => { const r = document.querySelector('#mb-messages > .mb-message[data-message-id="${liveQ}"]'); return !!r && /nswered/.test(r.querySelector(':scope > .mb-row-toggle .mb-ask-badge').textContent); })()`, 'the Question says it is answered', 25000);
         assert.deepEqual(await badgeOf(liveQ), { head: ['Answered'], chat: ['Question · answered'], open: false }, 'the collapsed row says Answered (mock v4), the chat header Question · answered, without a reload');
         console.log('   ✓');
+        console.log('6c. A Question its asker withdrew says Withdrawn, never Answered (task #25483)');
+        assert.ok(process.env.CORAL_TEST_DATA_DIR, 'isolated runner only');
+        await httpJson('POST', `/api/board/${B}/subscribe`, { subscriber_id: 'Port Asker', job_title: 'Port Asker' });
+        asker = await launchStandIn((method, p, body) => httpJson(method, p, p === '/api/sessions/launch' ? { ...body, board_id: B } : body), { displayName: 'Port Asker' });
+        assert.ok(asker.sid && asker.token, 'a real stand-in agent token: ' + asker.diag);
+        const liveList = await (await fetch(BASE + '/api/sessions/live')).json(), me = (Array.isArray(liveList) ? liveList : liveList.sessions || []).find(x => x.session_id === asker.sid);
+        assert.ok(me, 'the stand-in is live');
+        assert.ok((await httpJson('POST', `/api/board/${B}/subscribe`, { subscriber_id: 'Port Asker', job_title: 'Port Asker', session_name: `${me.agent_type}-${asker.sid}` })).status < 300);
+        const AS = { 'X-Coral-Session-Token': asker.token };
+        const wq = await httpJson('POST', `/api/board/${B}/messages`, { subscriber_id: 'Port Asker', content: '@Operator which port should the preview use?', ask: true }, AS);
+        assert.equal(wq.status, 200, 'the agent asks: ' + JSON.stringify(wq));
+        const withdrawnQ = wq.data.id || (wq.data.message && wq.data.message.id);
+        const wd = await httpJson('POST', `/api/board/${B}/asks/${withdrawnQ}/close`, { withdraw: true, note: 'found it in the docs' }, AS);
+        assert.ok(wd.status === 200 && wd.data.withdrawn === true, 'the asker withdraws it: ' + JSON.stringify(wd));
+        for (const [w, h, mobile] of [[1280, 800, false], [390, 640, true]]) {
+            await open(w, h, mobile, 'dark');
+            await waitFor(`!!document.querySelector('#mb-messages > .mb-message[data-message-id="${withdrawnQ}"]')`, 'the withdrawn question', 15000);
+            await ev(`document.querySelector('#mb-messages > .mb-message[data-message-id="${withdrawnQ}"]').scrollIntoView({ block: 'center' }); true`); await settle(150);
+            await shot(`board-table-withdrawn-${w}-dark`); // before the checks: on the old code this is the before picture
+            assert.deepEqual(await badgeOf(withdrawnQ), { head: ['Withdrawn'], chat: ['Question · withdrawn'], open: false }, `${w}: the withdrawn question says Withdrawn, never Answered`);
+            const look = await ev(`(() => { const b = document.querySelector('#mb-messages > .mb-message[data-message-id="${withdrawnQ}"] > .mb-row-toggle .mb-ask-badge'), a = document.querySelector('#mb-messages > .mb-message[data-message-id="${liveQ}"] > .mb-row-toggle .mb-ask-badge'); return { withdrawn: b.className, color: getComputedStyle(b).color, answered: getComputedStyle(a).color, amber: ${AMBER} }; })()`);
+            assert.ok(/is-withdrawn/.test(look.withdrawn) && !/is-answered/.test(look.withdrawn), `${w}: ` + JSON.stringify(look));
+            assert.ok(look.color !== look.answered && look.color !== look.amber, `${w}: neither the green of an answer nor the amber of an open question: ` + JSON.stringify(look));
+            assert.equal(await badgeOf(liveQ).then(x => x.head[0]), 'Answered', `${w}: the answered question still says Answered`);
+        }
+        console.log('   ✓');
         console.log('7. Copy link is the message\'s own address, and opening it lands on the message');
         const link = await ev(`(() => { let got = ''; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { got = t; } } }); ${ROWS}[0].querySelectorAll('.mb-row-actions button').forEach(b => { if (b.textContent === 'Copy link') b.click(); }); return new Promise(r => setTimeout(() => r(got), 200)); })()`);
         const first = await ev(`${ROWS}[0].dataset.messageId`);
@@ -212,5 +241,5 @@ const BASE = require('./test_base').BASE;
         assert.match(qr.label, /Reply to Operator/, 'the aria-label names Operator: ' + qr.label);
         console.log('   ✓');
         console.log('PASS the Board as a table');
-    } finally { await removeBoards(ev, [B]).catch(() => {}); await client.close(); }
+    } finally { if (asker && asker.stop) await asker.stop().catch(() => {}); await removeBoards(ev, [B]).catch(() => {}); await client.close(); }
 })().catch(err => { console.error(err); process.exit(1); });
