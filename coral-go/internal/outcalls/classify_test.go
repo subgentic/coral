@@ -110,3 +110,47 @@ func TestNoServiceNameCarriesAnArgument(t *testing.T) {
 		}
 	}
 }
+
+func TestServiceNamesAreCappedAndSafe(t *testing.T) {
+	long := strings.Repeat("a", 300)
+	cases := []struct {
+		name, tool, target string
+		want               []string
+	}{
+		{"a long host is cut", "WebFetch", "https://" + long + ".example.com/x", []string{"web:" + strings.Repeat("a", MaxServiceLen-4)}},
+		{"a long mcp server is cut", "mcp__" + long + "__do", "", []string{"mcp:" + strings.Repeat("a", MaxServiceLen-4)}},
+		{"a space in a name makes it other", "mcp__my server__do", "", []string{OtherService}},
+		{"markup in a name makes it other", "mcp__<img src=x>__do", "", []string{OtherService}},
+		{"a quote in a name makes it other", `mcp__a"b__do`, "", []string{OtherService}},
+		{"a newline in a name makes it other", "mcp__a\nb__do", "", []string{OtherService}},
+		{"a non-ASCII letter makes it other", "mcp__café__do", "", []string{OtherService}},
+		{"a control character makes it other", "mcp__a\x00b__do", "", []string{OtherService}},
+		{"a plain name is kept", "mcp__slack__post", "", []string{"mcp:slack"}},
+		{"the safe punctuation is kept", "WebFetch", "https://api-1.example_x.com/p", []string{"web:api-1.example_x.com"}},
+	}
+	for _, c := range cases {
+		r := Tool(c.tool, "", c.target)
+		if !reflect.DeepEqual(r.Services, c.want) {
+			t.Errorf("%s: got %q, want %q", c.name, r.Services, c.want)
+		}
+		for _, s := range r.Services {
+			if len(s) > MaxServiceLen {
+				t.Errorf("%s: %d characters", c.name, len(s))
+			}
+		}
+	}
+}
+
+func TestShellServiceNamesAreCleaned(t *testing.T) {
+	r := classifyShellClean(`curl https://` + strings.Repeat("b", 400) + `.io/x`)
+	for _, s := range r.Services {
+		if len(s) > MaxServiceLen {
+			t.Errorf("%d characters: %q", len(s), s)
+		}
+	}
+	if len(r.Services) == 0 {
+		t.Fatal("no service")
+	}
+}
+
+func classifyShellClean(cmd string) Result { return Tool("Bash", cmd, "") }
