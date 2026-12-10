@@ -397,7 +397,7 @@ export function attachComments(dialog, body, host, opts = {}) {
         if (top && c.fromVersion != null && c.carried !== 'found') main.append(el('p', 'ac-from ac-from-note', groupOf(c) === 'look' ? `From v${c.fromVersion}. The quote is in this version more than once, so it is not pinned to either.` : `On v${c.fromVersion}. Its text is not in this version.`));
         main.append(actions(c, top));
         if (top && !canAsk(c) && sendOffThroughHub(c)) main.append(el('p', 'ac-note ac-send-help ac-send-hub', api.SEND_NOT_THROUGH_HUB)); // a phone through the Hub, switched off there: said, not missing (#19854)
-        if (top && canAsk(c)) { const sp = el('p', 'ac-note ac-ask-status'); fillStatus(sp, c.id); main.append(sp); } // does the agent have it? said at rest, under the comment: the actions row is hidden until hover
+        if (!c.deleted && ((c.deliveries || []).length || (top && canAsk(c)))) { const sp = el('p', 'ac-note ac-ask-status'); fillStatus(sp, c.id); main.append(sp); } // does the agent have it? said at rest, under the comment: the actions row is hidden until hover
         e.append(main);
         return e;
     }

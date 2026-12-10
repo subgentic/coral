@@ -10,6 +10,7 @@ const base = (hex, server) => serverUrl(`/api/artifacts/${hex}/comments`, server
 function normalizeComment(c) {
     const can = c.can || {}, who = c.author || {};
     return {
+        deliveries: Array.isArray(c.deliveries) ? c.deliveries.map(d => ({ agent: String(d.agent || ''), readAt: String(d.read_at || ''), queued: !!d.queued, reason: String(d.reason || '') })) : [],
         picturesNotSaved: !!c.pictures_not_saved,
         atS: typeof c.at_s === 'number' && Number.isFinite(c.at_s) ? c.at_s : null, endS: typeof c.end_s === 'number' && Number.isFinite(c.end_s) ? c.end_s : null,
         id: c.id, parentId: c.parent_id == null ? null : c.parent_id, anchor: c.anchor || { whole: true }, body: String(c.body == null ? '' : c.body),

@@ -123,6 +123,8 @@ func (s *SessionStore) ReserveAskReply(ctx context.Context, commentID int64, age
 		return err
 	}
 	if n, _ := res.RowsAffected(); n == 1 {
+		// Answering this thread is also an observation of the delivered turn.
+		_, _ = s.db.ExecContext(ctx, `UPDATE artifact_comment_deliveries SET read_at=? WHERE root_id=? AND agent_session=? AND queued=0 AND read_at='' AND agent<>''`, now.UTC().Format(ISOFormat), commentID, agentSession)
 		return nil
 	}
 	a, found, err := s.GetArtifactAsk(ctx, commentID, agentSession)
@@ -222,6 +224,9 @@ func (a ArtifactAsk) ReadStamp() string {
 // LinkCommentMessage records that the board message messageID delivered the comment (the thread's root commentID) to the agent session agentSession (#14130).
 func (s *SessionStore) LinkCommentMessage(ctx context.Context, board string, messageID, commentID int64, agentSession string) error {
 	_, err := s.db.ExecContext(ctx, `INSERT OR REPLACE INTO artifact_comment_messages (board, message_id, comment_id, agent_session) VALUES (?, ?, ?, ?)`, board, messageID, commentID, agentSession)
+	if err == nil {
+		_, err = s.db.ExecContext(ctx, `UPDATE artifact_comment_deliveries SET queued=0, message_id=? WHERE root_id=? AND agent_session=? AND queued=1`, messageID, commentID, agentSession)
+	}
 	return err
 }
 
@@ -232,11 +237,16 @@ func (s *SessionStore) MarkCommentMessagesRead(ctx context.Context, board, agent
 	if len(messageIDs) == 0 {
 		return 0, nil
 	}
-	var linked int
-	if err := s.reader().GetContext(ctx, &linked, `SELECT EXISTS(SELECT 1 FROM artifact_comment_messages WHERE board = ? AND agent_session = ?)`, board, agentSession); err != nil {
+	var linked struct {
+		Messages bool `db:"messages"`
+		Receipts bool `db:"receipts"`
+	}
+	if err := s.reader().GetContext(ctx, &linked, `SELECT
+        EXISTS(SELECT 1 FROM artifact_comment_messages WHERE board=? AND agent_session=?) AS messages,
+        EXISTS(SELECT 1 FROM artifact_comment_deliveries WHERE board=? AND agent_session=? AND queued=0 AND read_at='' AND message_id>0) AS receipts`, board, agentSession, board, agentSession); err != nil {
 		return 0, err
 	}
-	if linked == 0 {
+	if !linked.Messages && !linked.Receipts {
 		return 0, nil // nothing was ever delivered to this agent on this board: no write
 	}
 	stamped := 0
@@ -248,6 +258,14 @@ func (s *SessionStore) MarkCommentMessagesRead(ctx context.Context, board, agent
 		args = append(args, stamp, agentSession, board, agentSession)
 		for _, id := range chunk {
 			args = append(args, id)
+		}
+		if linked.Receipts {
+			if _, err := s.db.ExecContext(ctx, `UPDATE artifact_comment_deliveries SET read_at=? WHERE read_at='' AND queued=0 AND board=? AND agent_session=? AND message_id IN (`+marks+`)`, append([]any{stamp, board, agentSession}, args[4:]...)...); err != nil {
+				return stamped, err
+			}
+		}
+		if !linked.Messages {
+			continue
 		}
 		res, err := s.db.ExecContext(ctx, `UPDATE artifact_comment_asks SET read_at = ? WHERE read_at IS NULL AND closed_at IS NULL AND agent_session = ?
  AND comment_id IN (SELECT comment_id FROM artifact_comment_messages WHERE board = ? AND agent_session = ? AND message_id IN (`+marks+`))`, args...)

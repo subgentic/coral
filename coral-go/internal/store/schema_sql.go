@@ -165,6 +165,16 @@ CREATE TABLE IF NOT EXISTS artifact_comments (
 	deleted_at  TEXT,
 	images_json TEXT NOT NULL DEFAULT ''
 );
+-- Per-comment delivery facts survive thread turns, resolution and page reloads.
+CREATE TABLE IF NOT EXISTS artifact_comment_deliveries (
+ comment_id INTEGER NOT NULL, root_id INTEGER NOT NULL, artifact_id TEXT NOT NULL,
+ agent_session TEXT NOT NULL DEFAULT '', agent TEXT NOT NULL DEFAULT '',
+ board TEXT NOT NULL DEFAULT '', message_id INTEGER NOT NULL DEFAULT 0,
+ queued INTEGER NOT NULL DEFAULT 0, read_at TEXT NOT NULL DEFAULT '',
+ reason TEXT NOT NULL DEFAULT '', PRIMARY KEY(comment_id, agent_session)
+);
+CREATE INDEX IF NOT EXISTS idx_comment_delivery_read ON artifact_comment_deliveries(board, agent_session, message_id);
+CREATE INDEX IF NOT EXISTS idx_comment_delivery_artifact ON artifact_comment_deliveries(artifact_id);
 CREATE INDEX IF NOT EXISTS idx_artifact_comments_artifact ON artifact_comments(artifact_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_artifact_comments_parent ON artifact_comments(parent_id);
 -- A reviewer's draft comments on a document (#21189, goal #310): private to the reviewer, on one exact version, held until the reviewer sends them. A table of its own, never artifact_comments, so no read

@@ -122,10 +122,11 @@ func commentRefuse(w http.ResponseWriter, status int, code, msg string) {
 
 // commentView is one comment as the client sees it. Mine and the can* flags are for the UI only (the server decides again on every write).
 type commentView struct {
-	AtS       *float64 `json:"at_s,omitempty"`
-	EndS      *float64 `json:"end_s,omitempty"`
-	QueuedFor string   `json:"queued_for,omitempty"` // the agent whose copy is held because it is busy (#14860): the person is told "Queued for <agent>", not "Sent to"
-	SentTo    string   `json:"sent_to,omitempty"`    // the agent the Operator's comment was sent to on its own (#11420): set only on the answer to the comment's creation
+	Deliveries []store.ArtifactCommentDelivery `json:"deliveries,omitempty"`
+	AtS        *float64                        `json:"at_s,omitempty"`
+	EndS       *float64                        `json:"end_s,omitempty"`
+	QueuedFor  string                          `json:"queued_for,omitempty"` // the agent whose copy is held because it is busy (#14860): the person is told "Queued for <agent>", not "Sent to"
+	SentTo     string                          `json:"sent_to,omitempty"`    // the agent the Operator's comment was sent to on its own (#11420): set only on the answer to the comment's creation
 	// NotDelivered: why the Operator's comment reached no agent when it should have (#15034): the board is paused, the agent asleep, a rate limit, a failure. Set only on the answer to the comment's creation; the comment stands.
 	NotDelivered string         `json:"not_delivered,omitempty"`
 	ID           int64          `json:"id"`
@@ -482,6 +483,17 @@ func (h *SessionsHandler) listArtifactComments(w http.ResponseWriter, r *http.Re
 		commentRefuse(w, http.StatusServiceUnavailable, "redaction_unavailable", "the comments could not be checked for secrets, so none are shown")
 		return
 	}
+	if caller.Kind == commentCallerAgent {
+		visible := map[string][]int64{}
+		for _, c := range out {
+			if !c.Deleted {
+				visible[c.ArtifactID] = append(visible[c.ArtifactID], c.ID)
+			}
+		}
+		for artifact, ids := range visible {
+			_ = h.ss.MarkCommentDeliveriesSeen(r.Context(), artifact, caller.Subject, time.Now(), ids...)
+		}
+	}
 	canCreate, why := commentPolicy(caller, commentCreate, nil, locked, hubWrite)
 	answer := map[string]any{"comments": out, "locked": locked, "you": map[string]any{"kind": caller.Kind, "name": viewerName(caller), "can_comment": canCreate, "reason": why, "can_lock": caller.Kind == commentCallerOwner},
 		"limits": map[string]int{"body": store.MaxArtifactCommentBody, "quote": maxCommentQuote, "comments": store.MaxArtifactComments}}
@@ -796,6 +808,14 @@ func (h *SessionsHandler) createArtifactComment(w http.ResponseWriter, r *http.R
 				view.NotDelivered = noAgentInThreadWords
 			}
 		}
+		if caller.Kind == commentCallerOwner && view.SentTo == "" && view.QueuedFor == "" {
+			reason := view.NotDelivered
+			if reason == "" {
+				reason = "Not sent to an agent"
+			}
+			h.recordReplyDelivery(r.Context(), c, "", "", c.Board, 0, false, reason)
+		}
+		h.attachDeliveries(r.Context(), []*commentView{&view})
 		writeJSON(w, http.StatusCreated, view)
 	}
 }
@@ -1021,6 +1041,12 @@ func (h *SessionsHandler) lockArtifactComments(on bool) http.HandlerFunc {
 // attachAsks fills in the asks of each thread's first comment from the store, so the owner's page can say "already asked" after a reload (#6462). An ask is the agent's name as the board knew it
 // when the ask was made, whether it is still open, and how many replies the agent has made; nothing of the comment text or the message.
 func (h *SessionsHandler) attachAsks(ctx context.Context, views []commentView) {
+	ptrs := make([]*commentView, len(views))
+	for i := range views {
+		ptrs[i] = &views[i]
+	}
+	h.attachDeliveries(ctx, ptrs)
+
 	byArtifact := map[string][]int{}
 	for i := range views {
 		if views[i].ParentID == nil {
@@ -1104,4 +1130,25 @@ func notDeliveredWords(reason string) string {
 		return "two agents sent this file: send it to one of them"
 	}
 	return ""
+}
+
+func (h *SessionsHandler) attachDeliveries(ctx context.Context, views []*commentView) {
+	byArtifact := map[string]map[int64]*commentView{}
+	for _, v := range views {
+		if byArtifact[v.ArtifactID] == nil {
+			byArtifact[v.ArtifactID] = map[int64]*commentView{}
+		}
+		byArtifact[v.ArtifactID][v.ID] = v
+	}
+	for artifact, comments := range byArtifact {
+		rows, err := h.ss.ListCommentDeliveries(ctx, artifact)
+		if err != nil {
+			continue
+		}
+		for _, d := range rows {
+			if v := comments[d.CommentID]; v != nil {
+				v.Deliveries = append(v.Deliveries, d)
+			}
+		}
+	}
 }

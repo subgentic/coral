@@ -428,6 +428,9 @@ func (h *SessionsHandler) sendArtifactComment(w http.ResponseWriter, r *http.Req
 				} else {
 					posted, held, err = h.holdOrPost(r.Context(), &ls, sub, t.Board, t.ID, msg, false)
 				}
+				if held {
+					h.recordReplyDelivery(r.Context(), t, ls.SessionID, title, t.Board, 0, true, "")
+				}
 				if held { // the agent is busy: the message waits on its ask and is posted when it is free (#14860)
 					res.State, res.AskID = "queued", ask.ID
 					askSession[ask.ID] = ls.SessionID
@@ -440,6 +443,9 @@ func (h *SessionsHandler) sendArtifactComment(w http.ResponseWriter, r *http.Req
 					_ = h.ss.CloseArtifactAsk(r.Context(), t.ID, ls.SessionID, time.Now())
 					res.State = "failed"
 					break
+				}
+				if posted != nil {
+					h.recordReplyDelivery(r.Context(), t, ls.SessionID, title, t.Board, posted.ID, false, "")
 				}
 				h.linkCommentMessage(r.Context(), t.Board, posted, t.ID, ls.SessionID)
 				h.operatorPostedTo(t.Board, msg, sub.SubscriberID)
