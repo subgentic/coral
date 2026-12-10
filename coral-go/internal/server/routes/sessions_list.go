@@ -517,7 +517,7 @@ func (h *SessionsHandler) agentRow(trace *phaseTrace, agent AgentInfo, lv liveIn
 	// An agent with no first event that sits at its own input box is ready, not starting and not unstarted: the screen says so (#15952). Read only while one of the two notices would be on.
 	startupReady := false
 	if sid != "" && !lv.sleeping[sid] && !lv.archived[sid] && (notStarted || agentStarting(agent.AgentType, startedEv(latestEv, d.started[sid]), sessionAgeSeconds(lv.createdAt[sid]), false, false, false)) {
-		if startupReady = h.startupReadyState(agent.TmuxSession, agent.AgentType, sid); startupReady {
+		if startupReady = h.startupReadyState(agent.TmuxSession, agent.AgentType, sid, largeList); startupReady {
 			notStarted = false
 		}
 	}

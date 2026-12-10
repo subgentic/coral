@@ -346,7 +346,13 @@ func (c *Client) agentPaneState(ctx context.Context, agentName, agentType, sessi
 	}
 	target, ok := c.captureTarget(agentName + "\x00" + agentType + "\x00" + sessionID)
 	if !ok || target == "" {
-		return paneState{}, false
+		// Not cached under this name: callers name one agent in different ways (the tmux session, the display name), and a miss ran a display-message per call (task #25616: 162 of 316 in a
+		// minute with 40 agents). The shared list finds the agent's pane by its session id without a tmux run.
+		pane, err := c.FindPane(ctx, agentName, agentType, sessionID)
+		if err != nil || pane == nil || pane.SocketPath != c.SocketPath {
+			return paneState{}, false
+		}
+		target = pane.Target
 	}
 	st, ok := c.allPaneStates(ctx)[target]
 	return st, ok

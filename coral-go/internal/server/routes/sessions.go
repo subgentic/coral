@@ -161,6 +161,8 @@ type SessionsHandler struct {
 	loginScreens loginScreens
 	// startupScreens: whether an agent that has sent no event yet waits on a prompt its CLI drew at launch (#4543).
 	startupScreens loginScreens
+	startupWarmWG  sync.WaitGroup // waits for them (tests)
+	startupWarming sync.Map       // the ready-state screen reads under way in the background, by key (task #25616)
 	// hermesSettle is how long a Hermes agent is given after its welcome line before its first message is typed (the tester: give it a few seconds, #11831); a field so a test need not wait.
 	hermesSettle time.Duration
 	// hermesFirstWait is how long a Hermes agent's first message waits for its welcome line before the agent gets a notice instead (#11852).
