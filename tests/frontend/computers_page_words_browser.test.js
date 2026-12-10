@@ -1,5 +1,5 @@
 // The Computers page says what it shows (#12878, coral-hub's beta pass on a real account): (1) a real click on a computer's NAME opens that computer's page; (2) the Hub access choices are explained where they are made: each
-// option carries its line and the chosen one's line is shown under the select; (3) the dot beside the name is the computer's health, and when it is not fine the words say so beside "Online" (not only in the dot's tooltip).
+// option carries its line and the chosen one's line is shown under the select; (3) the dot beside the name is the computer's health, and when it is not fine the words say so beside "Online" (not only in the dot's tooltip); (4) a name wraps between words, never inside one (task #25511).
 // The stubbed two-computer Hub (helpers/hub_world), at 1280 and 390 px.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
@@ -26,6 +26,9 @@ const { coralReady } = require('./helpers/wait');
             const by = n => rows.find(r => r.name === n) || {};
             check(`${tag}: the busy computer's Status says so in words beside Online`, by('Laptop').status === 'Online, Busy (CPU)', JSON.stringify(by('Laptop').status));
             check(`${tag}: a computer with no health reading says only Online`, by('Desktop').status === 'Online', JSON.stringify(by('Desktop').status));
+            // (4) a name wraps between words, never inside one (task #25511: "Deskt op" at 390, the name box kept to its estimated width instead of the cell's): a word split over two lines draws as two boxes
+            const split = await ev(`[...document.querySelectorAll('#servers-tab-body tr.cs-row .cs-name')].flatMap(n => { const t = n.firstChild, out = []; if (!t || t.nodeType !== 3) return out; for (const m of t.data.matchAll(/\\S+/g)) { const r = document.createRange(); r.setStart(t, m.index); r.setEnd(t, m.index + m[0].length); if (r.getClientRects().length > 1) out.push(m[0] + ' (' + Math.round(n.getBoundingClientRect().width) + ' px of a ' + Math.round(n.closest('td').getBoundingClientRect().width) + ' px cell)'); } return out; })`);
+            check(`${tag}: every computer name keeps its words whole`, split.length === 0, JSON.stringify(split));
             if (mobile) check(`${tag}: the phone's list leaves Hub access to the computer's page (the Operator's choice on #20468): no picker, no line in a row`, rows.every(r => r.opts.length === 0 && r.line === ''), JSON.stringify(rows.map(r => [r.name, r.opts.length, r.line])));
             else { // the access choices live in the row at desktop width
                 check(`${tag}: each Hub access choice carries its line`, ['Laptop', 'Desktop'].every(n => by(n).opts.length === 3 && by(n).opts.every(([v, t]) => t.length > 20) && new Set(by(n).opts.map(o => o[1])).size === 3), JSON.stringify(by('Laptop').opts));
