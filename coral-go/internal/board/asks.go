@@ -362,6 +362,9 @@ func (s *Store) answerOf(ctx context.Context, project string, a askRow, member s
 			ORDER BY id LIMIT 200`, project, last, member, a.Asker, title, title, a.MessageID); err != nil {
 			return 0, err
 		}
+		if len(posts) == 0 {
+			return 0, nil // no post to read the names for (a question nobody has posted toward: the common case of a long backlog, task #25541)
+		}
 		names := s.numberedNames(ctx, s.reader(), project)
 		for _, p := range posts {
 			if containsExplicitTag(p.Content, a.Asker, title, names) {
@@ -486,6 +489,11 @@ func (s *Store) askInfo(ctx context.Context, project string, a askRow, subs map[
 }
 
 func (s *Store) ownAskInfo(ctx context.Context, project string, a askRow, subs map[string]Subscriber) (*AskInfo, error) {
+	return s.ownAskInfoPre(ctx, project, a, subs, nil)
+}
+
+// ownAskInfoPre is ownAskInfo with what a list of questions read for all of them at once (pre, nil for none): the answer is the same, without one read per question for each of them (task #25541).
+func (s *Store) ownAskInfoPre(ctx context.Context, project string, a askRow, subs map[string]Subscriber, pre *askPrefetch) (*AskInfo, error) {
 	var to []string
 	_ = json.Unmarshal([]byte(a.Asked), &to)
 	info := &AskInfo{To: to, Open: []string{}}
@@ -493,17 +501,33 @@ func (s *Store) ownAskInfo(ctx context.Context, project string, a askRow, subs m
 		By   string `db:"closed_by"`
 		Note string `db:"note"`
 	}
-	if err := s.reader().GetContext(ctx, &closed, `SELECT closed_by, note FROM board_ask_closed WHERE project = ? AND message_id = ?`, project, a.MessageID); err == nil {
-		info.Closed, info.ClosedBy, info.ClosedNote, info.Answered = true, closed.By, closed.Note, true
-		return info, nil
-	}
-	var after int64
-	if err := s.reader().GetContext(ctx, &after, `SELECT after_id FROM board_ask_reopened WHERE project = ? AND message_id = ?`, project, a.MessageID); err == nil {
-		a.Floor = after // the Operator reopened it: what was answered before then does not count
+	if pre != nil {
+		if c, ok := pre.closed[a.MessageID]; ok {
+			info.Closed, info.ClosedBy, info.ClosedNote, info.Answered = true, c.By, c.Note, true
+			return info, nil
+		}
+		if after, ok := pre.reopened[a.MessageID]; ok {
+			a.Floor = after
+		}
+	} else {
+		if err := s.reader().GetContext(ctx, &closed, `SELECT closed_by, note FROM board_ask_closed WHERE project = ? AND message_id = ?`, project, a.MessageID); err == nil {
+			info.Closed, info.ClosedBy, info.ClosedNote, info.Answered = true, closed.By, closed.Note, true
+			return info, nil
+		}
+		var after int64
+		if err := s.reader().GetContext(ctx, &after, `SELECT after_id FROM board_ask_reopened WHERE project = ? AND message_id = ?`, project, a.MessageID); err == nil {
+			a.Floor = after // the Operator reopened it: what was answered before then does not count
+		}
 	}
 	var last int64
 	for _, m := range to {
-		id, err := s.answerOf(ctx, project, a, m, subs)
+		var id int64
+		var err error
+		if pre != nil {
+			id, err = s.answerOfPre(ctx, project, a, m, subs, pre)
+		} else {
+			id, err = s.answerOf(ctx, project, a, m, subs)
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -514,7 +538,13 @@ func (s *Store) ownAskInfo(ctx context.Context, project string, a askRow, subs m
 		}
 	}
 	if len(info.Open) > 0 && a.Floor == 0 { // an ask the Operator reopened stays open
-		reason, err := s.askClosedBy(ctx, project, a)
+		var reason string
+		var err error
+		if pre != nil && !pre.hasTask[a.MessageID] {
+			reason = "" // the question's message is on no task: nothing can have closed it (askClosedBy would find that out with its first read)
+		} else {
+			reason, err = s.askClosedBy(ctx, project, a)
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -718,6 +748,21 @@ func (s *Store) OpenAsksOf(ctx context.Context, project, member string, now time
 		return nil, err
 	}
 	var out []OpenAsk
+	var named []askRow // the questions that name member: the only ones read further
+	for _, a := range asks {
+		var to []string
+		_ = json.Unmarshal([]byte(a.Asked), &to)
+		for _, m := range to {
+			if strings.EqualFold(m, member) {
+				named = append(named, a)
+				break
+			}
+		}
+	}
+	pre, perr := s.prefetchAsks(ctx, project, named)
+	if perr != nil {
+		return nil, perr
+	}
 	for _, a := range asks {
 		var to []string
 		_ = json.Unmarshal([]byte(a.Asked), &to)
@@ -730,7 +775,13 @@ func (s *Store) OpenAsksOf(ctx context.Context, project, member string, now time
 		if !named {
 			continue
 		}
-		info, err := s.askInfo(ctx, project, a, subs)
+		var info *AskInfo
+		var err error
+		if pre.linked[a.MessageID] { // part of a group of the same question: the group decides, as it always did
+			info, err = s.askInfo(ctx, project, a, subs)
+		} else {
+			info, err = s.ownAskInfoPre(ctx, project, a, subs, pre)
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -738,8 +789,7 @@ func (s *Store) OpenAsksOf(ctx context.Context, project, member string, now time
 			if !strings.EqualFold(m, member) {
 				continue
 			}
-			var content string
-			_ = s.reader().GetContext(ctx, &content, `SELECT content FROM board_messages WHERE project = ? AND id = ?`, project, a.MessageID)
+			content := pre.content[a.MessageID]
 			at, _ := time.Parse(time.RFC3339, a.CreatedAt)
 			out = append(out, OpenAsk{MessageID: a.MessageID, Asker: a.Asker, Member: m, Content: content, At: at})
 		}
@@ -934,4 +984,217 @@ func (s *Store) CloseOpeningAsk(ctx context.Context, project string, goal *Goal)
 		return false, err
 	}
 	return true, nil
+}
+
+// askPrefetch is what OpenAsksOf reads for all its questions at once instead of one read per question: who closed which, which were reopened and from where, which are part of a group (linked), which messages
+// are on a task, and the text of each (task #25541: with 300 questions waiting the page's call took 90 ms, nearly all of it the count of reads).
+type askPrefetch struct {
+	closed   map[int64]struct{ By, Note string }
+	reopened map[int64]int64
+	linked   map[int64]bool // a question that is linked to others, or that others are linked to (its group is read the old way)
+	hasTask  map[int64]bool
+	content  map[int64]string
+	replies  map[int64][]askReply    // by the question: the posts that reply to it
+	posts    map[string]*memberPosts // by member, read when first needed: their posts that could tag an asker
+	names    map[string]bool         // the project's numbered names, read when first needed
+	namesOK  bool
+	minFloor int64 // the lowest id any question's replies count from
+}
+
+type askReply struct {
+	By string
+	ID int64
+}
+
+type memberPosts struct {
+	posts   []memberPost
+	replyTo map[int64][]int64 // by post: what it replies to
+}
+
+type memberPost struct {
+	ID      int64
+	Content string
+	Lower   string // content in ASCII lower case: what SQLite's lower() makes of it
+}
+
+const askPrefetchChunk = 500 // ids to a read, well inside SQLite's limit on parameters
+
+func (s *Store) prefetchAsks(ctx context.Context, project string, asks []askRow) (*askPrefetch, error) {
+	pre := &askPrefetch{replies: map[int64][]askReply{}, posts: map[string]*memberPosts{}, closed: map[int64]struct{ By, Note string }{}, reopened: map[int64]int64{}, linked: map[int64]bool{}, hasTask: map[int64]bool{}, content: map[int64]string{}}
+	ids := make([]int64, 0, len(asks))
+	for _, a := range asks {
+		ids = append(ids, a.MessageID)
+		if pre.minFloor == 0 || a.floor() < pre.minFloor {
+			pre.minFloor = a.floor()
+		}
+	}
+	for lo := 0; lo < len(ids); lo += askPrefetchChunk {
+		chunk := ids[lo:min(lo+askPrefetchChunk, len(ids))]
+		var closed []struct {
+			ID   int64  `db:"message_id"`
+			By   string `db:"closed_by"`
+			Note string `db:"note"`
+		}
+		if err := s.inSelect(ctx, &closed, `SELECT message_id, closed_by, note FROM board_ask_closed WHERE project = ? AND message_id IN (?)`, project, chunk); err != nil {
+			return nil, err
+		}
+		for _, c := range closed {
+			pre.closed[c.ID] = struct{ By, Note string }{c.By, c.Note}
+		}
+		var reopened []struct {
+			ID    int64 `db:"message_id"`
+			After int64 `db:"after_id"`
+		}
+		if err := s.inSelect(ctx, &reopened, `SELECT message_id, after_id FROM board_ask_reopened WHERE project = ? AND message_id IN (?)`, project, chunk); err != nil {
+			return nil, err
+		}
+		for _, r := range reopened {
+			pre.reopened[r.ID] = r.After
+		}
+		var msgs []struct {
+			ID      int64         `db:"id"`
+			TaskID  sql.NullInt64 `db:"task_id"`
+			Content string        `db:"content"`
+		}
+		if err := s.inSelect(ctx, &msgs, `SELECT id, task_id, content FROM board_messages WHERE project = ? AND id IN (?)`, project, chunk); err != nil {
+			return nil, err
+		}
+		for _, m := range msgs {
+			pre.content[m.ID] = m.Content
+			if m.TaskID.Valid {
+				pre.hasTask[m.ID] = true
+			}
+		}
+		var reps []struct {
+			To int64  `db:"reply_to"`
+			By string `db:"subscriber_id"`
+			ID int64  `db:"id"`
+		}
+		if err := s.inSelect(ctx, &reps, `SELECT r.reply_to AS reply_to, m.subscriber_id AS subscriber_id, m.id AS id FROM board_messages m JOIN board_replies r ON r.message_id = m.id
+			WHERE m.project = ? AND r.reply_to IN (?) AND COALESCE(m.is_system, 0) = 0 AND COALESCE(m.no_answer, 0) = 0`, project, chunk); err != nil {
+			return nil, err
+		}
+		for _, r := range reps {
+			pre.replies[r.To] = append(pre.replies[r.To], askReply{By: r.By, ID: r.ID})
+		}
+	}
+	// the groups: a question is linked when it is a member of one or the root of one
+	var links []struct {
+		ID   int64 `db:"message_id"`
+		Root int64 `db:"root"`
+	}
+	if err := s.reader().SelectContext(ctx, &links, `SELECT message_id, root FROM board_ask_links WHERE project = ?`, project); err != nil {
+		return nil, err
+	}
+	for _, l := range links {
+		pre.linked[l.ID], pre.linked[l.Root] = true, true
+	}
+	return pre, nil
+}
+
+// inSelect runs a read with one IN (?) list.
+func (s *Store) inSelect(ctx context.Context, dest any, query, project string, ids []int64) error {
+	q, args, err := sqlx.In(query, project, ids)
+	if err != nil {
+		return err
+	}
+	return s.reader().SelectContext(ctx, dest, s.reader().Rebind(q), args...)
+}
+
+func sqlLower(s string) string {
+	for i := 0; i < len(s); i++ {
+		if c := s[i]; c >= 'A' && c <= 'Z' {
+			b := []byte(s)
+			for j := i; j < len(b); j++ {
+				if b[j] >= 'A' && b[j] <= 'Z' {
+					b[j] += 'a' - 'A'
+				}
+			}
+			return string(b)
+		}
+	}
+	return s
+}
+
+// postsOf are the posts of member that could tag an asker (they hold an "@"), after the lowest id any question counts from, with what each replies to; read once for the list.
+func (s *Store) postsOf(ctx context.Context, project, member string, pre *askPrefetch) (*memberPosts, error) {
+	if mp, ok := pre.posts[member]; ok {
+		return mp, nil
+	}
+	mp := &memberPosts{replyTo: map[int64][]int64{}}
+	var rows []struct {
+		ID      int64  `db:"id"`
+		Content string `db:"content"`
+	}
+	if err := s.reader().SelectContext(ctx, &rows, `SELECT id, content FROM board_messages
+		WHERE project = ? AND id > ? AND subscriber_id = ? AND COALESCE(is_system, 0) = 0 AND COALESCE(no_answer, 0) = 0 AND instr(content, '@') > 0 ORDER BY id`, project, pre.minFloor, member); err != nil {
+		return nil, err
+	}
+	ids := make([]int64, 0, len(rows))
+	for _, r := range rows {
+		mp.posts = append(mp.posts, memberPost{ID: r.ID, Content: r.Content, Lower: sqlLower(r.Content)})
+		ids = append(ids, r.ID)
+	}
+	for lo := 0; lo < len(ids); lo += askPrefetchChunk {
+		var reps []struct {
+			ID int64 `db:"message_id"`
+			To int64 `db:"reply_to"`
+		}
+		q, args, err := sqlx.In(`SELECT message_id, reply_to FROM board_replies WHERE message_id IN (?)`, ids[lo:min(lo+askPrefetchChunk, len(ids))])
+		if err != nil {
+			return nil, err
+		}
+		if err := s.reader().SelectContext(ctx, &reps, s.reader().Rebind(q), args...); err != nil {
+			return nil, err
+		}
+		for _, r := range reps {
+			mp.replyTo[r.ID] = append(mp.replyTo[r.ID], r.To)
+		}
+	}
+	pre.posts[member] = mp
+	return mp, nil
+}
+
+// answerOfPre is answerOf for a list of questions, with the reads made once for all of them (pre): the same answer (the first reply of member after the floor, else the first post of theirs that tags the asker and does
+// not answer another message).
+func (s *Store) answerOfPre(ctx context.Context, project string, a askRow, member string, subs map[string]Subscriber, pre *askPrefetch) (int64, error) {
+	var replied int64
+	for _, r := range pre.replies[a.MessageID] {
+		if r.By == member && r.ID > a.floor() && (replied == 0 || r.ID < replied) {
+			replied = r.ID
+		}
+	}
+	if replied > 0 {
+		return replied, nil
+	}
+	mp, err := s.postsOf(ctx, project, member, pre)
+	if err != nil {
+		return 0, err
+	}
+	title := subs[strings.ToLower(a.Asker)].JobTitle
+	at, titleAt := sqlLower("@"+a.Asker), sqlLower("@"+title)
+	for _, p := range mp.posts {
+		if p.ID <= a.floor() {
+			continue
+		}
+		if !strings.Contains(p.Lower, at) && !(title != "" && strings.Contains(p.Lower, titleAt)) {
+			continue
+		}
+		other := false
+		for _, to := range mp.replyTo[p.ID] {
+			if to != a.MessageID {
+				other = true
+			}
+		}
+		if other {
+			continue
+		}
+		if !pre.namesOK {
+			pre.names, pre.namesOK = s.numberedNames(ctx, s.reader(), project), true
+		}
+		if containsExplicitTag(p.Content, a.Asker, title, pre.names) {
+			return p.ID, nil
+		}
+	}
+	return 0, nil
 }

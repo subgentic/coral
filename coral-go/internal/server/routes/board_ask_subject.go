@@ -44,7 +44,31 @@ func (h *BoardHandler) askSubjects(ctx context.Context, project string, messageI
 	if err != nil {
 		subjects = map[int64]board.AskSubject{}
 	}
-	return subjects, &askSubjectLinks{h: h, project: project, goals: map[int64]string{}, tasks: map[int64]string{}}
+	links := &askSubjectLinks{h: h, project: project, goals: map[int64]string{}, tasks: map[int64]string{}}
+	// the titles of every goal and task the questions are about, in one read each (task #25541; GetTask read a whole task for its title, once for each question)
+	var goalIDs, taskIDs []int64
+	seenG, seenT := map[int64]bool{}, map[int64]bool{}
+	for _, sub := range subjects {
+		if sub.GoalID > 0 && !seenG[sub.GoalID] {
+			seenG[sub.GoalID] = true
+			goalIDs = append(goalIDs, sub.GoalID)
+		}
+		if sub.TaskID > 0 && !seenT[sub.TaskID] {
+			seenT[sub.TaskID] = true
+			taskIDs = append(taskIDs, sub.TaskID)
+		}
+	}
+	if titles, err := h.bs.GoalTitlesOf(ctx, project, goalIDs); err == nil {
+		for _, id := range goalIDs {
+			links.goals[id] = clitext.CleanName(titles[id])
+		}
+	}
+	if titles, err := h.bs.TaskTitlesOf(ctx, project, taskIDs); err == nil {
+		for _, id := range taskIDs {
+			links.tasks[id] = clitext.CleanName(titles[id])
+		}
+	}
+	return subjects, links
 }
 
 func (l *askSubjectLinks) goalTitle(ctx context.Context, id int64) string {
