@@ -752,6 +752,9 @@ b PUT /api/teams/detail/{name}/daily-knowledge/auto-apply
 b GET /api/dropbox/status
 b POST /api/dropbox/connect
 b POST /api/dropbox/disconnect
+b GET /api/share/providers
+b POST /api/share/providers/{id}/connect
+b POST /api/share/providers/{id}/disconnect
 b GET /api/google/status
 b POST /api/google/connect
 b POST /api/google/disconnect

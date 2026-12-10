@@ -612,6 +612,10 @@ func (b *DropboxBackup) stopShareSteps(ctx context.Context, cl *dropbox.Client, 
 	// A sign-in without the sharing scopes cannot have shared it, and cannot read or revoke what an earlier one did: deleting the copy below
 	// ends every link and membership of it all the same, so it goes ahead.
 	// A 400 here will never pass by asking again (#25339): the delete below ends every membership of the copy all the same, so it goes on.
+	// The people were added through the share app (Dropbox refuses that to the App Folder app), so they come off through it when it is connected.
+	if err := b.unshareThroughShareApp(ctx, sh); err != nil {
+		return err
+	}
 	var bad *dropbox.BadRequest
 	if err := cl.UnshareFile(ctx, access, sh.FileID); err != nil && !errors.Is(err, dropbox.ErrMissingScope) && !errors.As(err, &bad) {
 		return err
@@ -934,4 +938,33 @@ func undoCtx(ctx context.Context) context.Context {
 	c, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
 	context.AfterFunc(c, cancel) // released when the time is up; the undo is short
 	return c
+}
+
+// unshareThroughShareApp takes the people off a copy through the share provider's own connection, when there is one (Stop sharing, task #25474).
+// Not connected, no key, another account, a sign-in to redo or a copy it cannot see mean it has nothing to undo: nil, and the sync app's unshare and the delete go on
+// (the delete ends every membership of the copy anyway). Any other failure keeps the share stopping, to try again.
+func (b *DropboxBackup) unshareThroughShareApp(ctx context.Context, sh store.DropboxShare) error {
+	if b.shares == nil {
+		return nil
+	}
+	p, ok := b.shares.Get(defaultShareProvider)
+	if !ok {
+		return nil
+	}
+	u, ok := p.(share.Unsharer)
+	if !ok {
+		return nil
+	}
+	err := u.Unshare(ctx, share.Handle{ID: sh.FileID, Path: sh.Path, Rev: sh.Rev, Hash: sh.Hash, Account: sh.AccountID})
+	var bad *dropbox.BadRequest
+	if errors.As(err, &bad) { // never passes by asking again (#25339): the delete below ends every membership of the copy all the same
+		slog.Warn("[dropbox] the share app's unshare was refused as a bad request; deleting the copy instead", "share", sh.ID, "reason", bad.Detail())
+		return nil
+	}
+	switch {
+	case err == nil, errors.Is(err, share.ErrNotConnected), errors.Is(err, share.ErrUnavailable), errors.Is(err, share.ErrOtherAccount),
+		errors.Is(err, share.ErrSignInAgain), errors.Is(err, share.ErrFileNotFound):
+		return nil
+	}
+	return err
 }

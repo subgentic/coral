@@ -238,6 +238,8 @@ var activityNotAnInboxAction = map[string]string{
 	"POST /api/google/disconnect":                                          "Google sign-in settings (#20022): the Operator's, on this computer only",
 	"POST /api/dropbox/connect":                                            "Dropbox backup settings (#14609): the Operator's, on this computer only",
 	"POST /api/dropbox/disconnect":                                         "Dropbox backup settings (#14609): the Operator's, on this computer only",
+	"POST /api/share/providers/{id}/connect":                               "Share providers (task #25474): the Operator's sign-in, on this computer only",
+	"POST /api/share/providers/{id}/disconnect":                            "Share providers (task #25474): the Operator's, on this computer only",
 	"POST /api/dropbox/switch":                                             "Dropbox backup settings (#14609): the Operator's, on this computer only",
 	"POST /api/dropbox/takeover":                                           "Dropbox backup settings (#14609): the Operator's, on this computer only",
 	"PUT /api/dropbox/filters":                                             "Dropbox backup settings (#14655): the Operator's, on this computer only",

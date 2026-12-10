@@ -3,6 +3,7 @@ package routes
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -345,4 +346,27 @@ func TestASecondProviderIsListedAndConnectedThroughTheSameRoutes(t *testing.T) {
 	rec, out := be.providerCall(http.MethodPost, "/api/share/providers/gdrive/connect", `{}`)
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 	assert.Equal(t, "https://accounts.example.test/auth?x=1", out["authorize_url"])
+}
+
+// Mutant: Stop sharing unshares only through the backup's connection, which Dropbox refuses for an App Folder app, so the people stay on a copy that is not deleted.
+func TestStopSharingTakesThePeopleOffThroughTheShareSignIn(t *testing.T) {
+	be, d := newDropboxShareEnv(t)
+	code, out := be.share(d, `{"name":"x.md","audience":"people","emails":["ana@example.com"],"confirm":true}`)
+	require.Equal(t, http.StatusOK, code, "%v", out)
+	id := fmt.Sprint(out["id"])
+	code, out = be.shareCall(http.MethodPost, "/api/dropbox/share/stop/"+id, `{}`, callerDashCookie)
+	require.Equal(t, http.StatusOK, code, "%v", out)
+	assert.Contains(t, be.bearersOf("/2/sharing/unshare_file"), "Bearer share-access", "the people came off through the share app")
+}
+
+func TestStopSharingWithNoShareSignInStillStopsThroughTheBackup(t *testing.T) {
+	be, d := newDropboxShareEnv(t)
+	code, out := be.share(d, `{"name":"x.md","audience":"public","confirm":true}`)
+	require.Equal(t, http.StatusOK, code, "%v", out)
+	id := fmt.Sprint(out["id"])
+	require.NoError(t, be.h.shareTokens.Disconnect(context.Background(), "dropbox"))
+	code, out = be.shareCall(http.MethodPost, "/api/dropbox/share/stop/"+id, `{}`, callerDashCookie)
+	require.Equal(t, http.StatusOK, code, "%v", out)
+	assert.NotContains(t, be.bearersOf("/2/sharing/unshare_file"), "Bearer share-access", "no share sign-in: nothing goes through it")
+	assert.Empty(t, be.sharedPaths(), "the copy is gone")
 }
