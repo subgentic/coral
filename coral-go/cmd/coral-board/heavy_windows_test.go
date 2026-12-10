@@ -24,7 +24,7 @@ func TestAFailureToMakeTheJobRunsNothingAndReturnsOne(t *testing.T) {
 	marker := filepath.Join(t.TempDir(), "ran")
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	if code := heavyRunLocal(ctx, "echo ran > '"+filepath.ToSlash(marker)+"'", nil); code != 1 {
+	if code := heavyRunLocal(ctx, "echo ran > '"+filepath.ToSlash(marker)+"'", nil, time.Minute); code != 1 {
 		t.Fatalf("exit code %d, want 1", code)
 	}
 	time.Sleep(500 * time.Millisecond) // sleep-ok: the command must not have run in this time either
@@ -41,7 +41,7 @@ func TestALocalHeavyRunRunsTheCommandAsGiven(t *testing.T) {
 	marker := filepath.ToSlash(filepath.Join(t.TempDir(), "got"))
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	if code := heavyRunLocal(ctx, `printf '%s|' \'x 'a\b' "c\\d" \\'e' > '`+marker+`'`, nil); code != 0 {
+	if code := heavyRunLocal(ctx, `printf '%s|' \'x 'a\b' "c\\d" \\'e' > '`+marker+`'`, nil, time.Minute); code != 0 {
 		t.Fatalf("exit code %d, want 0", code)
 	}
 	got, err := os.ReadFile(marker)

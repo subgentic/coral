@@ -36,7 +36,7 @@ The queue is cooperation, not isolation: it tells the team who is using a machin
   resource status <name> [--json]                 One resource, and your place
   resource status --mine                          Every line you are in and every slot you hold, or "You are in no line"
   resource info <name> [--json]                   What it is for: its description (what it runs, how to reach it, its rules) and the machine's stats now
-  resource claim <name> [--wait] [--timeout 30m] [--note "why"] [--run -- <command>]
+  resource claim <name> [--wait] [--timeout 30m] [--note "why"] [--run [--limit 2h] -- <command>]
                                                   A slot now (exit 0), or a place in line: with --wait the command waits until the slot is yours
   resource release <name>                         Give the slot back, or leave the line
   resource renew <name>                           A full lease from now
@@ -446,6 +446,7 @@ func resourceClaim(rest []string) {
 	wait := fs.Bool("wait", false, "wait in line until the slot is yours")
 	timeout := fs.Duration("timeout", 0, "give up waiting after this long (0: wait as long as it takes)")
 	note := fs.String("note", "", "why, for the others to read")
+	limit := fs.Duration("limit", 0, "with --run: stop the command after this long (default: its go test -timeout values plus 10m, else 2h; at most 2h)")
 	run := fs.Bool("run", false, "after the grant, run the command that follows -- where the resource says (here, or sent to its machine over ssh as heavy run does), keep the slot while it runs and give it back when it ends (#18488)")
 	clihelp.ParseFlags(fs, rest[1:], func() string { return resourceUsageText })
 	cmdArgs := fs.Args()
@@ -490,7 +491,7 @@ func resourceClaim(rest []string) {
 		claimHowTo(name)
 		printHandouts(res.Entry.Handouts)
 		if *run {
-			runUnderClaim(name, me, runID, cmdArgs, res.Entry.LeaseUntil, res.Entry.Where, res.Entry.Machine, res.Entry.Member, res.Entry.Handouts)
+			runUnderClaim(name, me, runID, cmdArgs, res.Entry.LeaseUntil, res.Entry.Where, res.Entry.Machine, res.Entry.Member, res.Entry.Handouts, *limit)
 		}
 		return
 	}
@@ -533,7 +534,7 @@ func resourceClaim(rest []string) {
 			claimHowTo(name)
 			printHandouts(res.Entry.Handouts)
 			if *run {
-				runUnderClaim(name, me, runID, cmdArgs, res.Entry.LeaseUntil, res.Entry.Where, res.Entry.Machine, res.Entry.Member, res.Entry.Handouts)
+				runUnderClaim(name, me, runID, cmdArgs, res.Entry.LeaseUntil, res.Entry.Where, res.Entry.Machine, res.Entry.Member, res.Entry.Handouts, *limit)
 			}
 			return
 		}
@@ -553,7 +554,7 @@ func resourceClaim(rest []string) {
 // runUnderClaim runs the command of `resource claim --run -- <command>` here, after the slot is granted, and ties the slot to the run itself (#18488): it renews the lease while the command runs (a run longer than the
 // lease keeps its slot), stops the command if the slot is lost (kicked, or the lease ran out), and gives the slot back when the command ends, whatever started this process: the shell that launched it ending, a
 // background script or a tool call finishing does not matter, because this process is the one the claim follows. The exit code is the command's own (1 when the slot was lost).
-func runUnderClaim(name, me, runID string, args []string, leaseUntil, where, machine, member string, handed []resourcequeue.HandoutValue) {
+func runUnderClaim(name, me, runID string, args []string, leaseUntil, where, machine, member string, handed []resourcequeue.HandoutValue, limit time.Duration) {
 	command := heavyRunCommand(args)
 	handEnv := resourcequeue.HandoutEnv(handed) // task #24837: the values the slot handed this run, set for its command
 	// A named resource's definition is authoritative even when an old server
@@ -652,14 +653,14 @@ func runUnderClaim(name, me, runID string, args []string, leaseUntil, where, mac
 			default: // never blocks the run
 			}
 		}
-		code = heavyRunRemoteOutcome(runCtx, handoutExports(handEnv)+command, 0, machine, remoteStartWithin, stage, nil, boxOf(member, name))
+		code = heavyRunRemoteOutcome(runCtx, handoutExports(handEnv)+command, runLimit(command, limit), machine, remoteStartWithin, stage, nil, boxOf(member, name))
 		close(stages)
 		<-sent
 		if code == heavy.ExitStalled {
 			fmt.Printf("%s: the run never started on %s (nothing moved for %s, see above): it was stopped and the slot is given back, so the next run can go there\n", plainText(name), plainText(machine), remoteStartWithin.Round(time.Second))
 		}
 	} else {
-		code = heavyRunLocal(runCtx, command, handEnv)
+		code = heavyRunLocal(runCtx, command, handEnv, runLimit(command, limit))
 	}
 	wasLost := false
 	select {
