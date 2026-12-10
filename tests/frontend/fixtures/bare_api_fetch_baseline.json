@@ -9,6 +9,10 @@
       "count": 1,
       "reason": "the limit waits are this computer's own record (a local-only route, the card is not drawn through Coral Hub), and the Analytics page has no computer switch"
     },
+    "analytics_outside_calls.js": {
+      "count": 1,
+      "reason": "the outside calls are counted from this computer's own transcripts (a local-only route, the card is hidden through Coral Hub, task #25490), and the Analytics page has no computer switch"
+    },
     "analytics_waste.js": {
       "count": 1,
       "reason": "the waste figures are this computer's own transcripts and usage (a local-only route, the card is not drawn through Coral Hub), and the Analytics page has no computer switch"
