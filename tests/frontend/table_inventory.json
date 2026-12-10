@@ -32,6 +32,12 @@
    "covered_by": "analytics"
   },
   {
+   "file": "analytics_outside_calls.js",
+   "calls": 1,
+   "surface": "Analytics Overview: Outside calls",
+   "covered_by": "analytics"
+  },
+  {
    "file": "analytics_spend.js",
    "calls": 2,
    "surface": "Analytics: Who spends, Task time by agent",

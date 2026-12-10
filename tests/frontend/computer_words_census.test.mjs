@@ -33,6 +33,7 @@ const KEEP = [
     ['waiting_send.js', 'the server did not answer'], // Send these now, moved out of waiting.js (task #23579)
     ['waiting_options.js', 'the server did not answer'], // the list and Dismiss, moved out of waiting.js (task #24022)
     ['editions.js', 'multi-server-hub'],                              // the address of a docs page, not a word on screen
+    ['analytics_info.js', 'an SSH host or an MCP server'],            // an MCP server is a tool server an agent calls, not a linked computer (task #25490's Outside calls card, task #25531)
 ];
 const KEEP_TEMPLATE = ['MCP servers', 'Board Server', 'Lost connection to server', 'build server, test runner'];
 
