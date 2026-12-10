@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/subgentic/coral/internal/querypage"
 	"net/http"
 	"net/url"
 	"sort"
@@ -15,6 +14,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+
+	"github.com/subgentic/coral/internal/querypage"
 
 	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/cloud"
@@ -1213,9 +1214,6 @@ func artifactUploaderLabel(it teamArtifact) string {
 	}
 	return it.Uploader
 }
-
-// artifactIsRead is whether the Operator has read a file, as Needs you says it (inbox_reviews.js isRead): it has the read tag and its thread has no news (replies an agent left since the Operator last opened it).
-func artifactIsRead(it teamArtifact) bool { return artifactIsReadV(it, false) }
 
 // artifactIsReadV is artifactIsRead for the person who is asking, version-aware (#13959): a file whose newer version they have not opened is not read, though the read tag is on it (that tag was set on an earlier version).
 func artifactIsReadV(it teamArtifact, newVersion bool) bool {

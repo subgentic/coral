@@ -2,7 +2,6 @@ package routes
 
 import (
 	"encoding/json"
-	"net/http"
 
 	"github.com/subgentic/coral/internal/agent"
 	"github.com/subgentic/coral/internal/ptr"
@@ -76,11 +75,6 @@ func addPermissionFields(rows []map[string]any, extras map[string]liveExtra) {
 		}
 		row[permissionEffectiveField] = pe
 	}
-}
-
-// dropOwnerOnlyPermissionFields is dropOwnerOnlyCodexFields for these rows' keys, for a request that is not the Operator's.
-func dropOwnerOnlyPermissionFields(r *http.Request, rows []map[string]any) {
-	dropOwnerOnlyCodexFields(r, rows)
 }
 
 func storedFlags(flags *string) []string { return store.UnmarshalFlags(flags) }

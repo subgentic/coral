@@ -94,5 +94,3 @@ func TestAnAgentsLaunchIsRefusedWhileTheTeamsOrchestratorAccessIsOff(t *testing.
 		assert.Equal(t, http.StatusOK, status, "%v", out)
 	})
 }
-
-func toStr(v any) string { s, _ := v.(string); return s }

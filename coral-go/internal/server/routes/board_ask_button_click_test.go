@@ -87,8 +87,6 @@ func (c *clickRig) call(person bool, askID, buttonID int64, verb, body string) (
 	return resp.StatusCode, out
 }
 
-func clickID(n int64) string { b, _ := json.Marshal(n); return string(b) }
-
 func (c *clickRig) messages() []string {
 	resp, err := http.Get(c.base + "/messages/all")
 	require.NoError(c.t, err)

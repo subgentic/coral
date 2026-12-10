@@ -349,11 +349,6 @@ func (m *BoardHealthMonitor) endFinishedWaitEscalations(ctx context.Context, pro
 	}
 }
 
-// isRecipient reports whether sub is the check's recipient.
-func isRecipient(sub *board.Subscriber, recipient *board.Subscriber) bool {
-	return recipient != nil && board.SameIdentity(sub.SubscriberID, recipient.SubscriberID)
-}
-
 // nameIssues is rule 4 (#11729): an awake member whose name starts or ends with punctuation, or that no mention has reached for the window while posts @-addressed a part of its name. It adds them to r
 // and returns how many.
 func (m *BoardHealthMonitor) nameIssues(ctx context.Context, in rosterInputs, r *teamhealth.Roster, awake map[string]bool) int {

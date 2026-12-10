@@ -1,7 +1,6 @@
 package branches
 
 import (
-	"context"
 	"net/url"
 	"regexp"
 	"strings"
@@ -49,13 +48,4 @@ func parseRemote(raw string) (Remote, bool) {
 		return Remote{}, false
 	}
 	return Remote{Host: host, Owner: parts[0], Name: parts[1]}, true
-}
-
-// remoteOf reads the origin's URL of the repository at root from its own config (no network): parsed, or false.
-func (c *Collector) remoteOf(ctx context.Context, root string) (Remote, bool) {
-	out, err := c.run(ctx, root, "config", "--get", "remote.origin.url")
-	if err != nil {
-		return Remote{}, false
-	}
-	return parseRemote(string(out))
 }

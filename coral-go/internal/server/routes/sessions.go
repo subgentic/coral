@@ -338,14 +338,6 @@ func (h *SessionsHandler) getDiffMode(ctx context.Context) string {
 	return setreg.Enum(settings, setreg.GitDiffMode)
 }
 
-// resolveModel returns the effective model for a launch. A non-empty
-// requestModel always wins (after trimming whitespace). Otherwise it falls
-// back to the user's default_model_<agentType> setting. Returns "" if
-// neither is set. Terminal agents never receive a model.
-func (h *SessionsHandler) resolveModel(ctx context.Context, agentType, requestModel string) string {
-	return h.resolveModelFor(ctx, agentType, requestModel, false)
-}
-
 // resolveModelFor is resolveModel for a launch whose role is known (#13899): the Orchestrator of a team falls back to default_orchestrator_model_<type> before the workers' default_model_<type>.
 func (h *SessionsHandler) resolveModelFor(ctx context.Context, agentType, requestModel string, orchestrator bool) string {
 	if agentType == at.Terminal {
@@ -362,13 +354,6 @@ func (h *SessionsHandler) resolveModelFor(ctx context.Context, agentType, reques
 		return ""
 	}
 	return defaultModelForRole(settings, agentType, requestModel, orchestrator)
-}
-
-// defaultModelFromSettings looks up default_model_<agentType> in an already-loaded
-// settings map. Used by LaunchTeam to avoid re-reading settings per agent.
-// Terminal agents never receive a model.
-func defaultModelFromSettings(settings map[string]string, agentType, requestModel string) string {
-	return defaultModelForRole(settings, agentType, requestModel, false)
 }
 
 // teamSeatIndex is the member of a team launch that is the team's Orchestrator seat: the first whose name claims the role, the rule the grant seed uses (#13891). -1 when none does. Only this member starts on

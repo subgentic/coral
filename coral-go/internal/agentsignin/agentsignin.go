@@ -16,7 +16,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
 	"os"
@@ -417,9 +416,6 @@ func Forget(agentType, bin string) {
 		}
 	}
 }
-
-// Describe is "Claude is not signed in" for an agent type, for messages that name the state without an error value.
-func Describe(agentType string) string { return fmt.Sprint(&NotSignedInError{Agent: agentType}) }
 
 // Status is what the last check of an agent CLI found, for the dashboard's one quiet line.
 type Status struct {
