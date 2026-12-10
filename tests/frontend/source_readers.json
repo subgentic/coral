@@ -755,6 +755,10 @@
     "queue_cloud.test.mjs": [
       "coral-go/pkg/frontend/templates/index.html"
     ],
+    "read_gate.test.mjs": [
+      "coral-go/pkg/frontend/static/read_gate.js",
+      "coral-go/pkg/frontend/static/token_usage_ui.js"
+    ],
     "reduced_motion_browser.test.js": [
       "coral-go/pkg/frontend/static/chat_jump_latest.js",
       "coral-go/pkg/frontend/static/css/cost_dashboard.css",
