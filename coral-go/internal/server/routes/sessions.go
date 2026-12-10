@@ -461,7 +461,8 @@ func NewSessionsHandler(db *store.DB, cfg *config.Config, backend ptymanager.Ter
 	}
 	if bs != nil { // a file another team just shared moves the Inbox count now, not at the feed's next 5 s tick (#15645)
 		bs.OnArtifactsChanged(h.kickWS)
-		bs.OnInboxChanged(h.kickWS) // a question, an Operator wait or a proposal: the feed carries the Inbox's new signatures now (task #24634)
+		bs.OnInboxChanged(h.kickWS)    // a question, an Operator wait or a proposal: the feed carries the Inbox's new signatures now (task #24634)
+		bs.OnMessagesChanged(h.kickWS) // a post or a delete: an open Board panel reads its board now, not at the feed's next tick (task #25540)
 	}
 	return h
 }

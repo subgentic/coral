@@ -1,7 +1,7 @@
 /* Agent task bar — CRUD, rendering, drag reorder */
 
 // Load order only (#4996): the imports below with no names are loaded for what the module registers at load, in the order this module imported them before the split (the startup-sequence golden records it).
-import './state.js';
+import { state } from './state.js';
 import './dock_page.js';
 import './dom_morph.js';
 import './dialog_close.js';
@@ -24,8 +24,6 @@ import './tasks_view.js';
 import './task_filters.js';
 import './task_board_context.js';
 import './task_verify_marks.js';
-import { _updateDepTags } from './task_dep_picker.js';
-import './task_reminders.js';
 import { openDockTaskPreview, _boardTaskPollTick, _boardTaskPollTimer, _toggleHideCompleted, _toggleTaskSort, renderBoardTaskList } from './task_list.js';
 import { lazyFns, loadTaskDetail, loadCreateTask } from './lazy_panels.js';
 export { boardTaskFetchHooks, boardTaskPollHooks, loadAgentTasks, loadBoardTasks, renderBoardTaskList, renderTaskList, startBoardTaskPoll, stopBoardTaskPoll } from './task_list.js';
@@ -147,7 +145,7 @@ registerActions({
         const list = depContainer(el) && document.getElementById(el.dataset.container + '-list');
         if (list) { list.style.display = list.style.display === 'none' ? '' : 'none'; el.setAttribute('aria-expanded', String(list.style.display !== 'none')); }
     },
-    'dep-picker-change': el => { if (depContainer(el)) _updateDepTags(el.dataset.container); },
+    'dep-picker-change': el => { if (depContainer(el)) state.depTags?.(el.dataset.container); }, // set by task_dep_picker.js, which the dialog loaded (task #25540: off the start path)
     'dep-tag-remove': el => {
         const box = depContainer(el), id = idOf(el.dataset.taskId);
         if (box && id) box.querySelector(`input[type="checkbox"][value="${id}"]`)?.click();

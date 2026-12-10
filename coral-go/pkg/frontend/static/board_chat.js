@@ -32,6 +32,30 @@ const { dropboxConnected } = await importOnce('./dropbox_connected.js'); // Shar
 
 // ── Board (right-panel tab) ──────────────────────────────────────
 let _boardChatTimer = null;
+// Task #25540 (sprint D6): this Coral's live feed carries each board's message counter (board_msgs_rev), moved by every post and delete. While the feed is up, the
+// panel's 3 s beat reads only when its board's counter moved since its last read, or every FEED_SAFETY_MS as a safety read (an edit or an answered question
+// moves no counter); a counter move reads at once. A board on another computer, a Hub page or a page whose feed is down keeps reading every 3 s as before.
+const FEED_SAFETY_MS = 15000;
+let _boardChatReadRev, _boardChatReadAt = 0;
+function _feedMsgsRev(boardName) {
+    const { server, name } = splitKey(boardName);
+    if (server !== LOCAL_SERVER || isCloud()) return undefined;
+    const ws = state.coralWs, revs = state.boardMsgsRev;
+    if (!ws || ws.readyState !== 1 || !revs || !Object.hasOwn(revs, name)) return undefined;
+    return revs[name];
+}
+// The board's counter the server read under (its X-Coral-Board-Msgs-Rev header, taken before the read): a feed frame that comes late with that number is no news.
+function _noteReadRev(resp) {
+    const h = resp.headers && resp.headers.get('X-Coral-Board-Msgs-Rev');
+    if (h) _boardChatReadRev = Number(h);
+}
+let _boardChatRecheck = false; // a beat or a feed frame came while a read was out: look again when it is back, against the counter that read covered
+function _boardChatTick(boardName) {
+    if (_boardChatInFlight && _boardChatInFlight === _boardChatGen) { _boardChatRecheck = true; return; }
+    const rev = _feedMsgsRev(boardName);
+    if (rev !== undefined && rev === _boardChatReadRev && Date.now() - _boardChatReadAt < FEED_SAFETY_MS) return;
+    _loadBoardPanelChat(boardName);
+}
 let _activeBoardChat = null;
 let _boardChatGen = 0;   // bumped whenever the board chat panel is rebuilt, to drop stale loads
 
@@ -196,8 +220,9 @@ export function showBoardChatTab(boardName, agent = null) {
     _checkBoardPauseState(boardName);
     // Start polling
     if (_boardChatTimer) clearInterval(_boardChatTimer);
+    state.onBoardMsgsRev = () => { if (_boardChatTimer && _activeBoardChat && !document.hidden) _boardChatTick(_activeBoardChat); };
     // Unread counts and notifications keep a slow beat (30 s) while the agent's page is off screen (#3719).
-    _boardChatTimer = pollEvery(() => _loadBoardPanelChat(boardName), 3000, { whenHidden: true, agentView: 30000 });
+    _boardChatTimer = pollEvery(() => _boardChatTick(boardName), 3000, { whenHidden: true, agentView: 30000 });
 }
 
 export function hideBoardChatTab() {
@@ -231,6 +256,7 @@ async function _loadBoardPanelChat(boardName, { full = false } = {}) {
     if (_boardChatInFlight === gen) { _boardChatAgain = true; return; } // one at a time, then once more
     _boardChatInFlight = gen;
     _boardChatAgain = false;
+    _boardChatReadRev = _feedMsgsRev(boardName); _boardChatReadAt = Date.now(); // taken before the read: a post during it moves the counter past this one (task #25540)
     try {
         const loaded = !full && _boardChatLoaded && _boardChatBoard === boardName;
         if (loaded) {
@@ -238,6 +264,7 @@ async function _loadBoardPanelChat(boardName, { full = false } = {}) {
             const afterId = last ? last.id : 0;
             const resp = await boardFetch(boardName, `/messages/all?limit=${_BOARD_CHAT_PAGE}&after_id=${encodeURIComponent(afterId)}&format=dashboard${scopeQuery()}`);
             if (!resp.ok) return;
+            if (!stale()) _noteReadRev(resp);
             const data = await resp.json();
             if (stale()) return;
             const fresh = (Array.isArray(data?.messages) ? data.messages : []).filter(m => m.id > afterId);
@@ -262,6 +289,7 @@ async function _loadBoardPanelChat(boardName, { full = false } = {}) {
         // The latest page (offset=0: no OFFSET scan).
         const resp = await boardFetch(boardName, `/messages/all?limit=${_BOARD_CHAT_PAGE}&offset=0&format=dashboard${scopeQuery()}`);
         if (!resp.ok) return; // a refusal is not an empty board
+        if (!stale()) _noteReadRev(resp);
         const data = await resp.json();
         if (stale()) return;
         const messages = Array.isArray(data.messages) ? data.messages : [];
@@ -281,7 +309,8 @@ async function _loadBoardPanelChat(boardName, { full = false } = {}) {
     } catch { /* ignore */ } finally {
         if (_boardChatInFlight === gen) {
             _boardChatInFlight = 0;
-            if (_boardChatAgain && !stale()) { _boardChatAgain = false; _loadBoardPanelChat(boardName); }
+            if (_boardChatAgain && !stale()) { _boardChatAgain = false; _boardChatRecheck = false; _loadBoardPanelChat(boardName); }
+            else if (_boardChatRecheck && !stale()) { _boardChatRecheck = false; _boardChatTick(boardName); }
         }
     }
 }

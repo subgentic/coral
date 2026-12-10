@@ -10,6 +10,8 @@ import { platform } from './platform/detect.js';
 import { serverFetch, currentServer, isCloud, dropBody } from './server_base.js';
 import { sessionUnreachable, liveViewShown, backoffBlocked, backoffRecord } from './remote_health.js';
 import { pollEvery } from './overload.js';
+import { WAKE_EVENTS } from './poll_backoff.js';
+let _idlePolls = 0, _waking = false; // answers in a row that said nothing changed (task #25540, slowBeatMs below)
 
 let _refreshCaptureHasRun = false;
 
@@ -153,6 +155,7 @@ async function pollCaptureOnce() {
         _gatewayLogged = false;
         _quietPoll400 = 0;
         let data;
+        _idlePolls = unchanged ? _idlePolls + 1 : 0; // task #25540: the slow beat backs off while nothing changes
         if (unchanged) {
             data = last.data;
             _pollStats.notModified++;
@@ -206,6 +209,11 @@ async function pollCaptureOnce() {
 }
 
 let _lastCaptureAt = 0;
+// Task #25540 (sprint D6): the slow beat (Chat view, or a terminal on its socket) asks every 3 s while answers change, and after three answers in a row that
+// say nothing changed (304) every 6 s, then 10 s. A key, a click, the tab or the agent page coming back (poll_backoff.js) and any change in this agent's live
+// feed row (websocket.js: its state, its summary, its files) put it back to 3 s at once.
+const IDLE_CAPTURE_MAX_MS = 10000;
+const slowBeatMs = () => _idlePolls < 3 ? CAPTURE_REFRESH_STREAMING_MS : Math.min(CAPTURE_REFRESH_STREAMING_MS * 2 ** (_idlePolls - 2), IDLE_CAPTURE_MAX_MS);
 let _gatewayLogged = false;
 let _quietPoll400 = 0; // 400s in a row from the first polls of a new session (#290)
 // The last poll answer with its ETag, for the same agent's next poll (#3439).
@@ -220,13 +228,15 @@ export function capturePollStats() { return { ..._pollStats }; }
     // The fast beat is for a terminal that shows the pane (no socket yet). In Chat view the terminal is not
     // shown and has no socket (#3719), so the capture only feeds the side panels and keeps the slow pace.
     const chatView = !!document.getElementById("capture-wrapper")?.classList.contains("chat-mode");
-    if ((isTerminalWsOpen() || chatView) && now - _lastCaptureAt < CAPTURE_REFRESH_STREAMING_MS) return;
+    if ((isTerminalWsOpen() || chatView) && now - _lastCaptureAt < slowBeatMs()) return;
     _lastCaptureAt = now;
     refreshCapture();
 }
 
 export function startCaptureRefresh() {
     stopCaptureRefresh();
+    _idlePolls = 0;
+    if (!_waking) { _waking = true; for (const e of [...WAKE_EVENTS, 'coral:agent-feed-moved']) document.addEventListener(e, () => { _idlePolls = 0; }, true); } // on at the first start, not at load (the startup golden)
     _lastCaptureAt = Date.now();
     refreshCapture();
     state.captureInterval = pollEvery(captureTick, CAPTURE_REFRESH_MS, { machine: () => currentServer(), agentView: true });

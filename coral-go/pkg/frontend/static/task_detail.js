@@ -9,7 +9,7 @@ const { _taskDetailHtml } = await importOnce('./task_detail_html.js'); // lazy m
 import { _agentTaskStatus } from './task_format.js';
 import { closeOnBackdropAndEscape, releaseEscape } from './dialog_close.js';
 import { pathId, serverFetch, currentServer, isCloud, sessionServer, serverUrl } from './server_base.js';
-import { _taskRequiredOutputs } from './task_reminders.js';
+const { _taskRequiredOutputs } = await importOnce('./task_reminders.js'); // not a startup module (task #25540): a retry-safe load
 import { loadAgentTasks } from './task_list.js';
 
 // Tasks created for an agent that is not on a board. Complete is its only action.

@@ -78,6 +78,9 @@ func (s *Store) DeleteMessage(ctx context.Context, project string, messageID int
 	s.unreadCounts.invalidate()
 	s.readSets.invalidate() // a deleted message would stay in a member's cached read set
 	n, _ := result.RowsAffected()
+	if n > 0 {
+		s.NoteMessagesChanged(project) // a deleted message leaves an open Board panel now (task #25540)
+	}
 	return n > 0, nil
 }
 

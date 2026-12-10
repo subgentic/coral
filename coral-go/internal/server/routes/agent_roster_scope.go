@@ -126,6 +126,12 @@ func scopeTickForAgent(tick *wsTick, ownerSessionID string) *wsTick {
 	b, _ := json.Marshal(t.artifactsRev)
 	t.artifactsJSON = string(b)
 	t.inboxRev, t.inboxJSON = nil, "" // the Operator's Needs you lists are not an agent's to watch (task #24634)
+	t.msgsRev = map[string]uint64{}   // its own board's message counter only (task #25540)
+	if n, ok := tick.msgsRev[board]; ok && board != "" {
+		t.msgsRev[board] = n
+	}
+	mb, _ := json.Marshal(t.msgsRev)
+	t.msgsJSON = string(mb)
 	t.sessions = make([]map[string]any, 0, len(tick.sessions))
 	copies := make(map[uintptr]map[string]any)
 	dropped := make(map[uintptr]bool) // another server's rows: an agent's socket carries none of them
