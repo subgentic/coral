@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/subgentic/coral/internal/naming"
+	"github.com/subgentic/coral/internal/sqlmarks"
 )
 
 // What the orchestrator's health check needs to tell the agents apart (#4583).
@@ -51,7 +52,7 @@ func (s *Store) ArchivedSubscribers(ctx context.Context, project string) (map[st
 			args[i] = id
 		}
 		var gone []string
-		if err := s.sessionsDB.SelectContext(ctx, &gone, `SELECT session_id FROM live_sessions WHERE (is_archived = 1 OR (status = 'inactive' AND stopped_at IS NOT NULL)) AND session_id IN (`+placeholders(len(chunk))+`)`, args...); err != nil {
+		if err := s.sessionsDB.SelectContext(ctx, &gone, `SELECT session_id FROM live_sessions WHERE (is_archived = 1 OR (status = 'inactive' AND stopped_at IS NOT NULL)) AND session_id IN (`+sqlmarks.Marks(len(chunk))+`)`, args...); err != nil {
 			return nil, err
 		}
 		for _, id := range gone {
@@ -104,7 +105,7 @@ func (s *Store) asleepSubscribers(ctx context.Context, project string, idle bool
 		if idle {
 			cmp = "="
 		}
-		if err := s.sessionsDB.SelectContext(ctx, &asleep, `SELECT session_id FROM live_sessions WHERE is_sleeping = 1 AND COALESCE(sleep_reason, '') `+cmp+` 'idle' AND session_id IN (`+placeholders(len(chunk))+`)`, args...); err != nil {
+		if err := s.sessionsDB.SelectContext(ctx, &asleep, `SELECT session_id FROM live_sessions WHERE is_sleeping = 1 AND COALESCE(sleep_reason, '') `+cmp+` 'idle' AND session_id IN (`+sqlmarks.Marks(len(chunk))+`)`, args...); err != nil {
 			return nil, err
 		}
 		for _, id := range asleep {
@@ -204,7 +205,7 @@ func (s *Store) directedAt(ctx context.Context, project, member string, mentions
 		}
 		var replies []int64
 		if err := s.reader().SelectContext(ctx, &replies, `SELECT r.message_id FROM board_replies r JOIN board_messages t ON t.id = r.reply_to AND t.project = r.project
-			WHERE r.project = ? AND lower(t.subscriber_id) = lower(?) AND r.message_id IN (`+placeholders(len(chunk))+`)`, args...); err != nil {
+			WHERE r.project = ? AND lower(t.subscriber_id) = lower(?) AND r.message_id IN (`+sqlmarks.Marks(len(chunk))+`)`, args...); err != nil {
 			return nil, err
 		}
 		for _, id := range replies {

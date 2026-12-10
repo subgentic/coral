@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/subgentic/coral/internal/querypage"
+	"github.com/subgentic/coral/internal/sqlmarks"
 )
 
 // The agent events query (#4745): GET /api/sessions/live/{name}/events with type, q, since, until, sort, limit and cursor, answering
@@ -242,7 +243,7 @@ func (s *TaskStore) QueryAgentEvents(ctx context.Context, q *EventQuery) (*Event
 		args = append(args, *q.SessionID)
 	}
 	if len(q.Types) > 0 {
-		where = append(where, "event_type IN ("+strings.TrimSuffix(strings.Repeat("?,", len(q.Types)), ",")+")")
+		where = append(where, "event_type IN ("+sqlmarks.Marks(len(q.Types))+")")
 		for _, t := range q.Types {
 			args = append(args, t)
 		}
@@ -319,7 +320,7 @@ func (s *TaskStore) QueryAgentEvents(ctx context.Context, q *EventQuery) (*Event
 		var full []AgentEvent
 		if err := s.reader().SelectContext(ctx, &full,
 			`SELECT id, agent_name, session_id, event_type, tool_name, summary, detail_json, created_at, duration_ms, ref_id
-			 FROM agent_events WHERE id IN (`+strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")+`)`, ids...); err != nil {
+			 FROM agent_events WHERE id IN (`+sqlmarks.Marks(len(ids))+`)`, ids...); err != nil {
 			return nil, err
 		}
 		byID := make(map[int64]AgentEvent, len(full))

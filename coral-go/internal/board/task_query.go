@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"github.com/jmoiron/sqlx"
+
+	"github.com/subgentic/coral/internal/sqlmarks"
 )
 
 // The task query on GET /api/board/tasks (#4540): filters, sort, paging and a choice of the fields that come back, all in SQL. Every column and expression that reaches the SQL text is a constant from this file;
@@ -492,8 +494,6 @@ type TaskQueryResult struct {
 	Missing []int64
 }
 
-func placeholders(n int) string { return strings.TrimSuffix(strings.Repeat("?,", n), ",") }
-
 // QueryTasks runs q. The statement text is built only from the constants above and "?" placeholders.
 func (s *Store) QueryTasks(ctx context.Context, q *TaskQuery) (*TaskQueryResult, error) {
 	if q.Text != "" {
@@ -589,7 +589,7 @@ func taskQueryWhere(q *TaskQuery, sortExpr string) (join string, where []string,
 		if len(vals) == 0 {
 			return
 		}
-		where = append(where, col+" IN ("+placeholders(len(vals))+")")
+		where = append(where, col+" IN ("+sqlmarks.Marks(len(vals))+")")
 		for _, v := range vals {
 			args = append(args, v)
 		}
@@ -605,7 +605,7 @@ func taskQueryWhere(q *TaskQuery, sortExpr string) (join string, where []string,
 	if len(q.GoalIDs) > 0 || q.NoGoal {
 		var alts []string
 		if len(q.GoalIDs) > 0 {
-			alts = append(alts, "goal_id IN ("+placeholders(len(q.GoalIDs))+")")
+			alts = append(alts, "goal_id IN ("+sqlmarks.Marks(len(q.GoalIDs))+")")
 			for _, id := range q.GoalIDs {
 				args = append(args, id)
 			}
@@ -620,7 +620,7 @@ func taskQueryWhere(q *TaskQuery, sortExpr string) (join string, where []string,
 		args = append(args, q.Release, q.Release)
 	}
 	if len(q.IDs) > 0 {
-		where = append(where, "id IN ("+placeholders(len(q.IDs))+")")
+		where = append(where, "id IN ("+sqlmarks.Marks(len(q.IDs))+")")
 		for _, id := range q.IDs {
 			args = append(args, id)
 		}
@@ -885,7 +885,7 @@ func (s *Store) QueryTaskRowsResult(ctx context.Context, q *TaskQuery) ([]Task, 
 	}
 	var rows []Task
 	err = s.reader().SelectContext(ctx, &rows,
-		`SELECT `+taskColumns+` FROM board_tasks WHERE id IN (`+placeholders(len(ids))+`)`, ids...)
+		`SELECT `+taskColumns+` FROM board_tasks WHERE id IN (`+sqlmarks.Marks(len(ids))+`)`, ids...)
 	if err != nil {
 		return nil, nil, err
 	}

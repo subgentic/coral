@@ -12,6 +12,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/subgentic/coral/internal/sqlmarks"
 )
 
 // QueryTasks, split into its statement, scan, label and verification parts (#4669 part 2, #4599), answers every query as
@@ -262,7 +264,7 @@ func queryTasksBefore4599(s *Store, ctx context.Context, q *TaskQuery) (*TaskQue
 		if len(vals) == 0 {
 			return
 		}
-		where = append(where, col+" IN ("+placeholders(len(vals))+")")
+		where = append(where, col+" IN ("+sqlmarks.Marks(len(vals))+")")
 		for _, v := range vals {
 			args = append(args, v)
 		}

@@ -5,6 +5,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/subgentic/coral/internal/sqlmarks"
 )
 
 // Reads for the Analytics view's efficiency measures (#8915): the usage of a window by session, model and thinking level; the commits agents recorded in it; and each session's latest branch. The
@@ -262,7 +264,7 @@ func (s *SessionStore) readSessionFacts(ctx context.Context, ids []string) (map[
 	const chunk = 400
 	for from := 0; from < len(ids); from += chunk {
 		part := ids[from:min(from+chunk, len(ids))]
-		marks := strings.TrimSuffix(strings.Repeat("?,", len(part)), ",")
+		marks := sqlmarks.Marks(len(part))
 		args := make([]any, len(part))
 		for i, id := range part {
 			args[i] = id

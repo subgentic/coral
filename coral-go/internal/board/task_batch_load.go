@@ -2,7 +2,8 @@ package board
 
 import (
 	"context"
-	"strings"
+
+	"github.com/subgentic/coral/internal/sqlmarks"
 )
 
 // Batched read-side hydration for task lists. hydrateWorkflow and
@@ -25,7 +26,7 @@ func forEachIDChunk(ids []int64, fn func(placeholders string, args []any) error)
 		for i, id := range chunk {
 			args[i] = id
 		}
-		if err := fn(strings.TrimSuffix(strings.Repeat("?,", len(chunk)), ","), args); err != nil {
+		if err := fn(sqlmarks.Marks(len(chunk)), args); err != nil {
 			return err
 		}
 	}
