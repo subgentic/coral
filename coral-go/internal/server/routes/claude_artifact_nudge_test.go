@@ -221,3 +221,61 @@ func TestClaudeArtifactEventIsReminderForTheTokensOwnSessionOnly(t *testing.T) {
 	assert.Equal(t, http.StatusOK, post("alpha", ev(sidA), tokA))
 	assert.Len(t, rig.sent(), 1, "the same file again is not a second reminder")
 }
+
+// The claude-artifacts server's real write tools and the Claude Docs server's new-doc call remind; its reads, comments and edits of an existing doc do not (#25451).
+func TestClaudeArtifactMCPAndClaudeDocsWrites(t *testing.T) {
+	const arts, docs = "mcp__claude-artifacts__", "mcp__claude_ai_Claude_Docs__"
+	creates := map[string]any{"creates_doc": true}
+	for _, tool := range []string{arts + "publish_version", arts + "publish_files", arts + "edit_version", arts + "create_from_type", arts + "publish"} {
+		key, ok := PublishKey(tool, map[string]any{}, "tu1")
+		assert.True(t, ok, tool)
+		assert.Equal(t, "call:tu1", key, "a new artifact is the call itself")
+		key, ok = PublishKey(tool, map[string]any{"slug": "s-1"}, "tu2")
+		assert.True(t, ok, tool)
+		assert.Equal(t, "slug:s-1", key, "a republish or an edit of the same artifact is the same key")
+		_, ok = PublishKey(tool, map[string]any{"failed": true}, "tu3")
+		assert.False(t, ok, tool+" failed")
+		_, ok = PublishKey(tool, map[string]any{}, "")
+		assert.False(t, ok, tool+" names nothing")
+	}
+	for _, tool := range []string{"get_artifact", "read_artifact", "list_artifacts", "list_files", "read_comments", "reply_comment", "delete_artifact", "guide", "describe_capabilities"} {
+		_, ok := PublishKey(arts+tool, map[string]any{"slug": "s-1"}, "tu4")
+		assert.False(t, ok, tool+" is not a publish")
+	}
+
+	key, ok := PublishKey(docs+"batch", creates, "tu5")
+	assert.True(t, ok, "a Claude Docs batch with a container.create is a new doc")
+	assert.Equal(t, "call:tu5", key)
+	_, ok = PublishKey(docs+"batch", map[string]any{}, "tu6")
+	assert.False(t, ok, "a batch of edits to an existing doc is not a publish")
+	_, ok = PublishKey(docs+"batch", map[string]any{"creates_doc": true, "failed": true}, "tu7")
+	assert.False(t, ok, "a failed create")
+	_, ok = PublishKey(docs+"batch", creates, "")
+	assert.False(t, ok, "a call naming nothing")
+	for _, tool := range []string{"create", "update", "delete", "read", "query", "export", "guide"} {
+		_, ok := PublishKey(docs+tool, creates, "tu8")
+		assert.False(t, ok, "Claude Docs "+tool+" works inside a doc or reads: no reminder")
+	}
+	_, ok = PublishKey("mcp__other__batch", creates, "tu9")
+	assert.False(t, ok, "another server's batch")
+}
+
+// The hook-side path: a new-doc event reminds once through remindClaudeArtifact, a read or an edit does not, a republish of one artifact is one reminder.
+func TestClaudeDocsAndPublishVersionRemindOncePerArtifact(t *testing.T) {
+	r := newNudgeRig(t)
+	ctx := context.Background()
+	h := &SessionsHandler{artifactNudge: r.n}
+	o := owner("0001")
+	h.remindClaudeArtifact(ctx, o, "tool_use", "mcp__claude_ai_Claude_Docs__batch", "d0", map[string]any{})
+	h.remindClaudeArtifact(ctx, o, "tool_use", "mcp__claude_ai_Claude_Docs__read", "d1", map[string]any{})
+	assert.Empty(t, r.sent(), "a batch of edits and a read: no reminder")
+	h.remindClaudeArtifact(ctx, o, "tool_use", "mcp__claude_ai_Claude_Docs__batch", "d2", map[string]any{"creates_doc": true})
+	require.Len(t, r.sent(), 1, "a new doc reminds")
+	assert.Equal(t, claudeArtifactNudgeText, r.sent()[0].text)
+	h.remindClaudeArtifact(ctx, o, "tool_use", "mcp__claude-artifacts__publish_version", "p1", map[string]any{"slug": "aaa"})
+	assert.Len(t, r.sent(), 2, "publish_version reminds")
+	h.remindClaudeArtifact(ctx, o, "tool_use", "mcp__claude-artifacts__edit_version", "p2", map[string]any{"slug": "aaa"})
+	assert.Len(t, r.sent(), 2, "an edit of the same artifact is not a second reminder")
+	h.remindClaudeArtifact(ctx, o, "tool_use", "mcp__claude-artifacts__publish_version", "p3", map[string]any{"slug": "bbb"})
+	assert.Len(t, r.sent(), 3, "another artifact is its own reminder")
+}

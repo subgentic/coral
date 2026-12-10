@@ -30,6 +30,10 @@ const claudeArtifactToolName = "Artifact"
 // claudeArtifactMCPPrefix starts the tool names of the claude-artifacts MCP server, which publishes to claude.ai like the Artifact tool does (#18098).
 const claudeArtifactMCPPrefix = "mcp__claude-artifacts__"
 
+// claudeDocsBatchTool is the Claude Docs MCP tool whose call with a container.create makes a new claude.ai doc (#25451); its other tools (create, update, delete, read,
+// query, export) work inside a doc that exists, or are a comment, and publish nothing.
+const claudeDocsBatchTool = "mcp__claude_ai_Claude_Docs__batch"
+
 // ClaudeArtifactNudger types the reminder.
 type ClaudeArtifactNudger struct {
 	ss   *store.SessionStore
@@ -55,23 +59,32 @@ func (n *ClaudeArtifactNudger) enabled(ctx context.Context) bool {
 	return err == nil && settings.Bool(s, settings.NudgeClaudeArtifacts)
 }
 
-// PublishKey is what names the artifact an Artifact tool call published: its page's url (an update), else the file it was made from (a republish of the same
-// file), else the call itself. ok is false when the call is not a publish (read, list, open, delete, pin, unpin, quickstart) or it failed.
+// PublishKey is what names the artifact or doc a tool call published: for the Artifact tool its page's url (an update), else the file it was made from (a republish
+// of the same file), else the call itself; for the claude-artifacts server its slug (a republish or an edit of the same artifact is not a second one), else the call;
+// for the Claude Docs server the call that made a new doc. ok is false when the call is not a publish (read, list, open, delete, pin, unpin, quickstart, a comment, a
+// query, an export, an edit of an existing doc) or it failed.
 func PublishKey(toolName string, detail map[string]any, toolUseID string) (key string, ok bool) {
-	mcp := strings.HasPrefix(toolName, claudeArtifactMCPPrefix)
-	if toolName != claudeArtifactToolName && !mcp {
+	if failed, _ := detail["failed"].(bool); failed {
 		return "", false
 	}
-	if mcp { // a write of the server's: a read or a list publishes nothing; each call is its own publish
+	switch {
+	case toolName == claudeDocsBatchTool: // only a batch that creates a doc: the hook sets creates_doc; a batch of edits publishes nothing
+		if creates, _ := detail["creates_doc"].(bool); creates && toolUseID != "" {
+			return "call:" + toolUseID, true
+		}
+		return "", false
+	case strings.HasPrefix(toolName, claudeArtifactMCPPrefix): // a write of the server's: a read, a list or a comment publishes nothing
 		switch strings.TrimPrefix(toolName, claudeArtifactMCPPrefix) {
-		case "create_from_type", "publish_files", "publish":
-			if failed, _ := detail["failed"].(bool); !failed && toolUseID != "" {
+		case "create_from_type", "publish_files", "publish_version", "edit_version", "publish":
+			if sl, _ := detail["slug"].(string); sl != "" {
+				return "slug:" + sl, true
+			}
+			if toolUseID != "" {
 				return "call:" + toolUseID, true
 			}
 		}
 		return "", false
-	}
-	if failed, _ := detail["failed"].(bool); failed {
+	case toolName != claudeArtifactToolName:
 		return "", false
 	}
 	if action, _ := detail["action"].(string); action != "" && action != "publish" {

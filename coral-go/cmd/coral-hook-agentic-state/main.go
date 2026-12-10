@@ -893,11 +893,31 @@ func makeToolDetail(tool string, inp map[string]any) map[string]any {
 		if u, _ := inp["url"].(string); strings.HasPrefix(u, "https://claude.ai/") && len(u) <= 300 {
 			detail["url"] = u
 		}
+	case claudeDocsBatchTool:
+		// A new claude.ai doc is a batch whose container has a create (#25451); an edit of a doc is not a publish. A flag only: nothing of the doc.
+		if c, _ := inp["container"].(map[string]any); c != nil {
+			if _, creates := c["create"]; creates {
+				detail["creates_doc"] = true
+			}
+		}
 	default:
+		if strings.HasPrefix(tool, claudeArtifactsMCPPrefix) {
+			// The claude-artifacts server's writes name the artifact by its slug (#25451): a republish or an edit of the same artifact is not a second one.
+			if sl, _ := inp["slug"].(string); sl != "" && len(sl) <= 64 {
+				detail["slug"] = sl
+			}
+			return detail
+		}
 		return hooks.AgyToolDetail(tool, inp)
 	}
 	return detail
 }
+
+// claudeDocsBatchTool is the Claude Docs MCP tool that makes a new doc (with a container.create) or edits one; claudeArtifactsMCPPrefix starts the claude-artifacts server's tools.
+const (
+	claudeDocsBatchTool      = "mcp__claude_ai_Claude_Docs__batch"
+	claudeArtifactsMCPPrefix = "mcp__claude-artifacts__"
+)
 
 // responseStringKeys are the short string fields worth keeping from a tool
 // response. Free-text output (stdout, file contents, page bodies) is not.
