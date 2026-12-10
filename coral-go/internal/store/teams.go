@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"github.com/subgentic/coral/internal/timefmt"
 	"time"
 
 	"github.com/jmoiron/sqlx"
@@ -307,7 +308,7 @@ func (s *TeamStore) StopTeam(ctx context.Context, teamID int64) error {
 			return err
 		}
 		if latest.Valid && latest.String >= now {
-			if t, err := time.Parse(ISOFormat, latest.String); err == nil {
+			if t, err := timefmt.ParseErr(latest.String); err == nil {
 				now = t.Add(time.Microsecond).Format(ISOFormat)
 			}
 		}

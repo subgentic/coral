@@ -7,6 +7,7 @@ package routes
 import (
 	"context"
 	"fmt"
+	"github.com/subgentic/coral/internal/timefmt"
 	"log/slog"
 	"strings"
 	"time"
@@ -42,7 +43,7 @@ func heldPastMax(asks []store.ArtifactAsk, now time.Time) bool {
 		if a.QueuedAt == nil {
 			continue
 		}
-		if at, err := time.Parse(store.ISOFormat, *a.QueuedAt); err == nil && !now.Before(at.Add(commentHoldMax)) {
+		if at, err := timefmt.ParseErr(*a.QueuedAt); err == nil && !now.Before(at.Add(commentHoldMax)) {
 			return true
 		}
 	}

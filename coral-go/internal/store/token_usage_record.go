@@ -5,6 +5,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"github.com/subgentic/coral/internal/timefmt"
 	"strings"
 	"time"
 
@@ -161,7 +162,7 @@ func (s *TokenUsageStore) recordUsageOn(ctx context.Context, ex usageExecer, u *
 		if n, _ := result.RowsAffected(); n > 0 {
 			break
 		}
-		next, perr := time.Parse(ISOFormat, u.RecordedAt)
+		next, perr := timefmt.ParseErr(u.RecordedAt)
 		if perr != nil {
 			break
 		}
@@ -187,7 +188,7 @@ const liveCallWindow = 15 * time.Minute
 
 // liveCall reports whether a call recorded at recordedAt (an RFC 3339 time) happened just now.
 func liveCall(recordedAt string) bool {
-	t, err := time.Parse(ISOFormat, recordedAt)
+	t, err := timefmt.ParseErr(recordedAt)
 	if err != nil {
 		if t, err = time.Parse(time.RFC3339Nano, recordedAt); err != nil {
 			return false

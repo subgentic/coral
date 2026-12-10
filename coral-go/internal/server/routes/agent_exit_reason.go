@@ -2,6 +2,7 @@ package routes
 
 import (
 	"context"
+	"github.com/subgentic/coral/internal/timefmt"
 	"regexp"
 	"strings"
 	"time"
@@ -119,7 +120,7 @@ func (h *SessionsHandler) exitPhrase(ls store.LiveSession, reason string, now ti
 	launched := launchedOf(ls)
 	label = "exited, " + reason
 	rapid := false
-	if t, err := time.Parse(store.ISOFormat, launched); err == nil && now.Sub(t) <= exitRapidWindow+exitBurstWindow {
+	if t, err := timefmt.ParseErr(launched); err == nil && now.Sub(t) <= exitRapidWindow+exitBurstWindow {
 		rapid = true
 		if reason == exitNoErrorReason {
 			reason = "its CLI refused to start" // the person can see its output in the terminal; "no error shown" told them there was none

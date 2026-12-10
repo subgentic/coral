@@ -3,6 +3,7 @@ package board
 import (
 	"context"
 	"fmt"
+	"github.com/subgentic/coral/internal/timefmt"
 	"strings"
 )
 
@@ -58,7 +59,7 @@ func (s *Store) ensureGoalsSchema(ctx context.Context) error {
 			updated_at TEXT NOT NULL
 		)`,
 	} {
-		if _, err := s.db.ExecContext(ctx, stmt); err != nil {
+		if _, err := s.db.ExecContext(ctx, goalStamp(stmt)); err != nil {
 			return err
 		}
 	}
@@ -98,7 +99,8 @@ func (s *Store) ensureGoalsSchema(ctx context.Context) error {
 	}
 
 	for _, stmt := range []string{
-		`CREATE TRIGGER IF NOT EXISTS board_goal_record_task_move AFTER UPDATE OF goal_id, board_id ON board_tasks
+		`DROP TRIGGER IF EXISTS board_goal_record_task_move`, // dropped and made again: an older one stamps whole seconds (#25671)
+		`CREATE TRIGGER board_goal_record_task_move AFTER UPDATE OF goal_id, board_id ON board_tasks
             WHEN OLD.goal_id IS NOT NEW.goal_id OR OLD.board_id IS NOT NEW.board_id
             BEGIN
                 INSERT INTO board_goal_task_moves(board_id,goal_id,task_id,moved_at)
@@ -141,7 +143,8 @@ func (s *Store) ensureGoalsSchema(ctx context.Context) error {
             WHEN OLD.goal_id IS NEW.goal_id AND (OLD.status IS NOT NEW.status OR OLD.completed_at IS NOT NEW.completed_at)
             AND (NEW.goal_id IS NOT NULL OR EXISTS(SELECT 1 FROM board_goal_task_moves m WHERE m.board_id=NEW.board_id AND m.task_id=NEW.id))
             BEGIN ` + moved("NEW.board_id") + event("NEW.board_id", "NEW.goal_id", "task_state", "NEW.goal_id IS NOT NULL") + departedEvent("NEW.board_id", "NEW.id", "NEW.goal_id", "task_state") + ` END`,
-		`CREATE TRIGGER IF NOT EXISTS board_goal_departed_board_refresh AFTER UPDATE OF board_id ON board_tasks
+		`DROP TRIGGER IF EXISTS board_goal_departed_board_refresh`,
+		`CREATE TRIGGER board_goal_departed_board_refresh AFTER UPDATE OF board_id ON board_tasks
             WHEN OLD.board_id IS NOT NEW.board_id AND (OLD.goal_id IS NOT NULL OR EXISTS(SELECT 1 FROM board_goal_task_moves m WHERE m.board_id=OLD.board_id AND m.task_id=OLD.id))
             BEGIN ` + moved("OLD.board_id") + event("OLD.board_id", "OLD.goal_id", "task_unlinked", "OLD.goal_id IS NOT NULL") + departedEvent("OLD.board_id", "OLD.id", "OLD.goal_id", "task_unlinked") + ` END`,
 		`DROP TRIGGER IF EXISTS board_tasks_goal_seq_move`,
@@ -152,9 +155,18 @@ func (s *Store) ensureGoalsSchema(ctx context.Context) error {
             WHEN OLD.goal_id IS NOT NULL OR EXISTS(SELECT 1 FROM board_goal_task_moves m WHERE m.board_id=OLD.board_id AND m.task_id=OLD.id)
             BEGIN ` + moved("OLD.board_id") + event("OLD.board_id", "OLD.goal_id", "task_unlinked", "OLD.goal_id IS NOT NULL") + departedEvent("OLD.board_id", "OLD.id", "OLD.goal_id", "task_unlinked") + ` END`,
 	} {
-		if _, err := s.db.ExecContext(ctx, stmt); err != nil {
+		if _, err := s.db.ExecContext(ctx, goalStamp(stmt)); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// goalStamp makes the stamp a goal trigger or statement writes the stored shape (timefmt.SQLNow): a whole-second "...:00Z" next to a task's
+// "...:00.123456Z" sorts after it, so MAX and ORDER BY over the two picked the wrong one within the same second (#25671).
+func goalStamp(sql string) string {
+	return strings.NewReplacer(
+		"strftime('%Y-%m-%dT%H:%M:%SZ', 'now')", timefmt.SQLNow,
+		"strftime('%Y-%m-%dT%H:%M:%SZ','now')", timefmt.SQLNow,
+	).Replace(sql)
 }

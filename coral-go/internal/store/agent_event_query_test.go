@@ -31,8 +31,8 @@ func TestParseEventQuery(t *testing.T) {
 		Sort: []string{"oldest"}, Limit: []string{"200"}})
 	assert.Equal(t, []string{"tool_use", "stop"}, q.Types)
 	assert.Equal(t, "read file", q.Text)
-	assert.Equal(t, "2026-10-18T07:30:00.000000+00:00", q.Since, "the layout the events are stored in")
-	assert.Equal(t, "2026-10-19T00:00:00.000000+00:00", q.Until)
+	assert.Equal(t, "2026-10-18T07:30:00.000000", q.Since, "no suffix: old events end +00:00, new ones Z, and a prefix sorts before both")
+	assert.Equal(t, "2026-10-19T00:00:00.000000", q.Until)
 	assert.True(t, q.Oldest)
 	for name, bad := range map[string]EventQueryParams{
 		"type upper": {Type: []string{"Tool_Use"}}, "type space": {Type: []string{"tool use"}}, "type empty part": {Type: []string{"a,,b"}}, "type sql": {Type: []string{"x' OR 1=1 --"}},

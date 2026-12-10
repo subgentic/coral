@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/subgentic/coral/internal/timefmt"
 	"strings"
 	"time"
 
@@ -392,7 +393,7 @@ func (s *Store) NoteHealthCheckKeys(ctx context.Context, checkID int64, keys []s
 			}
 			fresh = append(fresh, k)
 		case renag > 0:
-			if t, perr := time.Parse(healthTimeFormat, r.SaidAt); perr == nil && now.Sub(t) >= renag {
+			if t, perr := timefmt.ParseErr(r.SaidAt); perr == nil && now.Sub(t) >= renag {
 				if _, err := s.db.ExecContext(ctx, `UPDATE health_check_keys SET said_at = ? WHERE check_id = ? AND key = ?`, at, checkID, k); err != nil {
 					return nil, err
 				}

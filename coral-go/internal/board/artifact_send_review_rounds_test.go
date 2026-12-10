@@ -2,6 +2,7 @@ package board
 
 import (
 	"context"
+	"github.com/subgentic/coral/internal/timefmt"
 	"strings"
 	"testing"
 	"time"
@@ -33,7 +34,7 @@ func TestAFileSentForReviewKeepsSavedLeavesAWaitingFileAloneAndRespectsTheFiveTa
 	assert.Equal(t, "approved", was)
 	first, ok := sentAt()
 	require.True(t, ok)
-	assert.Equal(t, t1.Format(time.RFC3339), first)
+	assert.Equal(t, timefmt.Format(t1), first)
 
 	// sent again while it waits: nothing changes, not the tags, the marks or the time
 	require.NoError(t, s.SetArtifactTags(ctx, "team", hex, []string{"for review", "internal", "read", "saved"})) // the Operator opened it meanwhile
@@ -66,7 +67,7 @@ func TestAFileSentForReviewKeepsSavedLeavesAWaitingFileAloneAndRespectsTheFiveTa
 	require.NoError(t, err)
 	assert.Contains(t, got, "for review")
 	at, _ = sentAt()
-	assert.Equal(t, t2.Format(time.RFC3339), at, "a new send after the tag was off is a new time")
+	assert.Equal(t, timefmt.Format(t2), at, "a new send after the tag was off is a new time")
 
 	// five tags: a file with five others takes no sixth; one whose old round frees room does
 	require.NoError(t, s.SetArtifactTags(ctx, "team", hex, []string{"a", "b", "c", "d", "e"}))

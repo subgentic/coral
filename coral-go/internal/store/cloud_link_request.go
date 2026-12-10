@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/jmoiron/sqlx"
+	"github.com/subgentic/coral/internal/timefmt"
 	"github.com/subgentic/coral/pkg/hubowner"
 	"math/big"
 	"strings"
@@ -63,8 +64,8 @@ type LinkRequest struct {
 const linkRequestCols = `request_id, hub_origin, cap_asked, cap_given, state, tries, created_at, expires_at`
 
 func (r *LinkRequest) parse() {
-	r.CreatedAt, _ = time.Parse(ISOFormat, r.CreatedS)
-	r.ExpiresAt, _ = time.Parse(ISOFormat, r.ExpiresS)
+	r.CreatedAt, _ = timefmt.ParseErr(r.CreatedS)
+	r.ExpiresAt, _ = timefmt.ParseErr(r.ExpiresS)
 }
 
 func lrTime(t time.Time) string { return t.UTC().Format(ISOFormat) }

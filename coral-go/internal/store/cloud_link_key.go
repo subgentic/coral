@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"github.com/subgentic/coral/internal/timefmt"
 	"strings"
 	"time"
 	"unicode"
@@ -46,8 +47,8 @@ type linkKeyRow struct {
 }
 
 func (r linkKeyRow) view() LinkKey {
-	c, _ := time.Parse(ISOFormat, r.Created)
-	u, _ := time.Parse(ISOFormat, r.LastUsed)
+	c, _ := timefmt.ParseErr(r.Created)
+	u, _ := timefmt.ParseErr(r.LastUsed)
 	return LinkKey{ID: r.ID, Name: r.Name, CreatedAt: c, LastUsedAt: u}
 }
 

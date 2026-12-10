@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"github.com/subgentic/coral/internal/timefmt"
 	"sort"
 	"strconv"
 	"time"
@@ -82,7 +83,7 @@ func (s *SessionStore) WaitingComments(ctx context.Context, now time.Time, maxAg
 	newest := map[string]int{} // thread + agent -> index in out
 	var out []WaitingComment
 	for _, r := range rows {
-		since, err := time.Parse(ISOFormat, r.AskedAt)
+		since, err := timefmt.ParseErr(r.AskedAt)
 		if err != nil {
 			continue
 		}

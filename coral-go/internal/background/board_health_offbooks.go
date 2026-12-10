@@ -3,6 +3,7 @@ package background
 import (
 	"context"
 	"fmt"
+	"github.com/subgentic/coral/internal/timefmt"
 	"regexp"
 	"strconv"
 	"strings"
@@ -151,7 +152,7 @@ func (m *BoardHealthMonitor) offBooksItems(ctx context.Context, project, orch st
 			ids = append(ids, offBooksShown{id: p.ID, needle: "Board: " + p.Detail})
 			continue
 		}
-		at, _ := time.Parse("2006-01-02T15:04:05.000Z", p.At)
+		at, _ := timefmt.ParseErr(p.At)
 		if p.Kind == board.OffBooksOperatorWait { // an agent's post that waits on the Operator: what to do is to have it put the question in their Needs you
 			items = append(items, teamhealth.Item{Rank: 2, Agent: teamhealth.Name(p.Agent), Problem: p.Detail,
 				Evidence: "Posted " + teamhealth.Age(now.Sub(at)) + " ago", Suggest: "its author was told; if it still waits: a question goes with coral-board post --ask \"@Operator ...\"; a report or file goes with coral-agent artifact review <link> --question \"...\" (or artifact upload <file> --tag \"for review\" --question \"...\")"})
