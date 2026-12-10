@@ -1,11 +1,10 @@
 /* Moved out of modals.js as it was (#4684): The AI team wizard, the team-agent dialog, and the Launch dialog's team form: its agents, templates and Launch Team. No behaviour change. */
 import { importOnce } from './import_once.js';
 import { isSignedOut } from './overload.js';
-import { isPhoneLayout } from './phone_layout.js';
 import { scrollBehavior } from './motion.js';
 const { openWhere, useNewFolder, teamWhereMode, isTeamBase, drawRecentFolders, renderWhere, wireWhere } = await importOnce('./team_folder_choice.js');
 const { checkTeamProviders, templateMemberProvider } = await importOnce('./team_provider.js');
-import { showToast, escapeHtml, escapeAttr, boardNameProblem, OPERATOR_ID } from './utils.js';
+import { showToast, escapeHtml, escapeAttr, boardNameProblem } from './utils.js';
 import { loadLiveSessions } from './api.js';
 import { state } from './state.js';
 import { recordRecentDir, pruneMissingRecents } from './browser.js';
@@ -13,9 +12,8 @@ import { onBuilt } from './lazy_dom.js';
 import { teamForm, showTeamWorktree, showTeamDescribe, syncSuggestionExists, trustTicked, resetFolderTrust, scheduleFolderTrust } from './team_form.js';
 import { agentNameForm } from './agent_form.js';
 const { cliPathButton } = await importOnce('./prerequisites.js');
-import { serverFetch, boardFetch, identityKey, LOCAL_SERVER, isHub } from './server_base.js';
+import { serverFetch, LOCAL_SERVER, isHub } from './server_base.js';
 const { launch } = await importOnce('./launch_state.js');
-const { goalWrite } = await importOnce('./goal_write.js');
 const { _acfServer, _effectiveServer, _settingsFor } = await importOnce('./launch_models.js');
 const { customModeById, defaultPermissionMode, trackPermissionPick, _getPermissionFlagsForAgentMode, _normalizePermFlagsForAgent, _updatePermModeDescription, _hasPermFlag, modeOffered, permissionDescription } = await importOnce('./permission_flags.js');
 const { _findPersona, _getSavedTeamTemplates, _upsertSavedTeamTemplates } = await importOnce('./persona_store.js');
@@ -27,7 +25,7 @@ const { modelName, levelName } = await importOnce('./model_labels.js');
 const { launchedMode } = await importOnce('./preset_enforcement.js');
 const { chosenTemplateLabel, BUILTIN_TEAM_TEMPLATES, DEFAULT_TEAM_MEMBERS, DEFAULT_TEAM_KEY, GENERATED_TEAM_KEY, _renderTeamTemplateSelector, _syncTemplateMenu, markTeamTemplate, resetTeamTemplatePicker } = await importOnce('./team_templates_ui.js');
 const { showTeamStep, currentTeamStep, TEAM_STEPS } = await importOnce('./team_steps.js');
-const { mountTeamLaunchSettings, readTeamLaunchSettings, applyTeamBoardSettings, setTeamLaunchMode, teamWorkerCount } = await importOnce('./team_launch_settings.js');
+const { mountTeamLaunchSettings, readTeamLaunchSettings, setTeamLaunchMode, teamWorkerCount } = await importOnce('./team_launch_settings.js');
 const { offerCreateFolder, syncSuggestionLine, usesSuggestion, tildeFolder } = await importOnce('./folder_suggestion.js');
 onBuilt('launch-modal', modal => { const slot = modal.querySelector('#team-where-slot'); if (slot && !slot.firstChild) renderWhere(slot); wireWhere(modal); }); // step 1's folder choice: two choices, not a path field (team_folder_choice.js)
 
@@ -36,6 +34,8 @@ const _modeLabel = v => [...(document.getElementById('team-permission-mode')?.op
 
 // A member counts as the Orchestrator when its role is exactly the word, in any case and with spaces round it: the server reads it the same way (#7407).
 const isOrchestrator = name => String(name || '').trim().toLowerCase() === 'orchestrator';
+const { createTeamLaunchCompletion } = await importOnce('./team_launch_completion.js');
+const { _openLaunchedTeam } = createTeamLaunchCompletion({ isOrchestrator });
 const teamRows = () => [...document.querySelectorAll('#team-agents-list .team-agent-row')];
 const rowRole = row => ((row.dataset.acfId ? getAgentConfig(row.dataset.acfId).name : '') || '').trim();
 const hasOrchestrator = () => teamRows().some(r => isOrchestrator(rowRole(r)));
@@ -1218,84 +1218,6 @@ async function launchTeam() {
         teamLaunchPending = false;
         if (launchBtn) { launchBtn.disabled = false; launchBtn.textContent = 'Launch team'; launchBtn.removeAttribute('aria-busy'); }
     }
-}
-/** A first task's title: its first sentence (up to 80 characters), else its first 60 characters cut at a word with an ellipsis; the whole text is the body (#10279, Beta #10325). */
-function firstTaskTitle(text) {
-    const flat = String(text || '').trim().replace(/\s+/g, ' ');
-    const sentence = /^.*?[.!?](?=\s|$)/.exec(flat);
-    if (sentence && sentence[0].length <= 80) return sentence[0];
-    if (flat.length <= 80) return flat;
-    const cut = flat.slice(0, 60), at = cut.lastIndexOf(' ');
-    return (at > 30 ? cut.slice(0, at) : cut).replace(/[\s.,;:!?-]+$/, '') + '\u2026';
-}
-
-/** The first task as a task of the team, assigned to its lead (titled by its first sentence, the whole text the body), and, when asked, the team's goal with the task under it. A refusal is said in a toast and the board line still goes (#10007, #10279). */
-async function addFirstTask(key, lead, goal, saveGoal = false) {
-    const title = firstTaskTitle(goal);
-    const makeGoal = async (required = false) => { // the first task is also the team's goal, and the task is listed under it (#10279)
-        try {
-            const g = await goalWrite(key, 'goal_create', 0, '/goals', 'POST', { title, ...(goal !== title ? { outcome: goal } : {}), subscriber_id: OPERATOR_ID }); // previewed first when the Hub asks for it (#13503)
-            if (!g.ok) throw new Error(String(g.status));
-            const id = Number((await g.json()).id) || null;
-            if (id) showToast(required ? "This team requires a goal for every task, so your first task was saved as its goal: it is on the Goals tab." : "Your first task is saved as the team's goal: it is on the Goals tab."); // the Goals 1 that appears says where it came from (#10532); made though the switch was off, it says why (task #23419)
-            return id;
-        } catch { showToast('The team started, but its goal was not saved. Add it on the Goals tab.', true); return null; }
-    };
-    let goalId = saveGoal ? await makeGoal() : null;
-    const send = async () => boardFetch(key, '/tasks', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title, body: goal, assigned_to: lead, created_by: 'Operator', ...(goalId ? { goal_id: goalId } : {}) }),
-    });
-    try {
-        let r = await send();
-        if (r.status === 400 && !goalId && await r.clone().json().then(j => j && j.code === 'goal_required', () => false)) {
-            // The team requires a goal for every task (a planning-approval choice sets that) and the person did not ask to save this one as the goal: the goal is made after all, so the task is accepted (#20019)
-            goalId = await makeGoal(true);
-            if (goalId) r = await send();
-        }
-        if (!r.ok) throw new Error(String(r.status));
-    } catch { showToast('The team started, but the first task was not added to its Tasks tab.', true); }
-}
-/** Open the launched team, and post the goal to its lead: the agent named Orchestrator, else the first member. The goal that could not be sent is left in the message box of the team page's Messages tab with a toast, to send again without launching the team twice. */
-async function _openLaunchedTeam(server, boardName, goal, agents, seen, boardSettings = null, saveGoal = false, { fromInbox = false, label = '' } = {}) {
-    const key = identityKey(server, boardName);
-    const lead = (agents.find(a => isOrchestrator(a.name)) || agents[0]).name;
-    const content = goal ? `@${lead} ${goal}` : '';
-    let sent = !goal;
-    try {
-        await seen; // on a remote, until the hub lists the team (or the wait runs out: the post and the open are still tried)
-        const unsaved = await applyTeamBoardSettings(key, boardSettings); // Require a goal, the health check's rules and the messaging switches, held until the board existed (#7407)
-        if (unsaved) showToast(unsaved, true, undefined, { action: { label: 'Open Team settings', onClick: () => window.showTeamWorkingModeWorkspace?.(key) } });
-        if (goal) {
-            await addFirstTask(key, lead, goal, saveGoal); // the request is work on the Tasks tab as well as a line on the board (#10007)
-            const r = await boardFetch(key, '/messages', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ subscriber_id: OPERATOR_ID, as: 'Operator', content }),
-            });
-            sent = r.ok;
-        }
-    } catch { sent = false; }
-    // Launched from the Inbox with its first task sent: the person stays where they started, and the team's questions and reviews arrive there; the team itself is one press away (task #23419, walk 7 L7).
-    if (fromInbox && sent) {
-        showToast(`${label || boardName} started. Its questions and reviews come here, to Needs you.`, false, undefined, { action: { label: 'Open team', onClick: () => importOnce('./team_page.js').then(m => m.openTeamPage(key, { tab: 'needs' })) } });
-        return;
-    }
-    try {
-        await loadLiveSessions();
-        const { openTeamPage } = await importOnce('./team_page.js');
-        await openTeamPage(key, { tab: sent ? 'needs' : 'messages' }); // sent: the Inbox, where the first approval arrives; failed: the Board, where the message box has the unsent text
-    } catch { /* the toast and the row are still there */ }
-    const input = document.getElementById('mb-post-input');
-    if (!sent) {
-        if (input && !input.value) { input.value = content; input.dispatchEvent(new Event('input', { bubbles: true })); }
-        showToast('The team started, but the first task was not sent. It is in the message box: press Send to try again.', true);
-    }
-    // Sent: the page opens on Needs you, where the Board's input is hidden — focus the heading (#16732). Failed: the Board tab is showing and the message box has the unsent text — focus the input so the person can re-send. A touch screen always gets the heading, whose focus does not raise the on-screen keyboard over a page nobody has looked at yet (#10281, #10067).
-    const isPhone = window.matchMedia?.('(pointer: coarse)').matches || isPhoneLayout(); // the phone layout counts as a phone whether or not the browser says coarse (#10589)
-    const heading = document.getElementById('team-page-title');
-    (sent || isPhone ? heading : input || heading)?.focus({ preventScroll: sent || isPhone });
 }
 window.launchTeam = launchTeam;
 
