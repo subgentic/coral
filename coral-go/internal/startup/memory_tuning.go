@@ -10,13 +10,13 @@ import (
 // The server's memory settings (task #25561, from the idle-memory measurement #25560). A server that is idle holds about 50 MB live in a heap the runtime lets grow to twice that (GOGC=100) and
 // gives back slowly, and nothing capped it. Two settings, for the server process only (Start runs in coral, the tray and launch-coral; the CLIs and hooks never call it):
 //   - GOGC 50: the next collection comes at 1.5x the live heap, not 2x. More collections, each small.
-//   - a soft memory limit of 256 MiB: near it the runtime collects harder and returns freed memory to the OS at once, instead of keeping it. It is a target, not a wall: over it the runtime
+//   - a soft memory limit of 512 MiB: near it the runtime collects harder and returns freed memory to the OS at once, instead of keeping it. It is a target, not a wall: over it the runtime
 //     keeps going, and caps the time it spends collecting (about half of the CPU), so a heap that really is larger than the limit is slower, never stopped.
 //
 // The environment wins: GOGC and GOMEMLIMIT set to anything (an operator tuning, or a test) leave that setting as the runtime read it.
 const (
 	serverGCPercent       = 50
-	serverMemoryLimitByte = 256 << 20
+	serverMemoryLimitByte = 512 << 20
 )
 
 // applyMemoryTuning sets the two for this process unless the environment names them; setGC and setLimit are debug.SetGCPercent and debug.SetMemoryLimit (variables of the call so a test can see
