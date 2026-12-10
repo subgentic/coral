@@ -28,12 +28,12 @@ export const machineInventoryPending = () => isCloud() && !state.serversKnown &&
 export const LINK_A_COMPUTER = 'Link a computer to see usage';
 export const OWNER_ONLY_LINE = 'Analytics is visible to the owner of this computer.'; // a share grantee (View) through the Hub: the computer answers 403 owner_only (coral-hub #259186)
 /** One Analytics read: this computer's own route off a Hub's page, the chosen computer's through /api/remote/<id>/ in cloud, never the same origin there and never with no computer chosen (the read is refused, not sent). */
+/** One read of a computer through the Hub by id. token-usage reads are searches to the tunnel (two at once for one person): they wait their turn in that computer's gate and a connector 429 is waited out once (task #25528); every Analytics read of /api/token-usage goes through here so they share the gate (task #25536). */
+export const readFrom = (id, path, init) => gatedPath(path) ? gateRead(id, () => serverFetch(id, path, init)) : serverFetch(id, path, init);
 export const readNow = (path, init) => {
     if (!isCloud()) return fetch(path, init);
     if (noComputerInCloud()) return Promise.reject(new Error(LINK_A_COMPUTER));
-    const id = machineNow();
-    // token-usage reads are searches to the tunnel (two at once for one person): the Overview's four wait their turn and a connector 429 is waited out once (task #25528)
-    return gatedPath(path) ? gateRead(id, () => serverFetch(id, path, init)) : serverFetch(id, path, init);
+    return readFrom(machineNow(), path, init);
 };
 
 /** When a linked computer was last seen, as the Hub reports it ('' for this computer or when unknown). */

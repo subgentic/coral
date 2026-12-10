@@ -5,11 +5,11 @@ import { responseUpdateError } from './server_base.js';
  * never a zero; one never read has no figures and says so. The total is the sum of the rows shown: every figure is a whole number or a cost rounded the way it is shown, so what is added is what is read. The Overview's
  * own cards stay this computer's. Lazy: cost_dashboard.js imports it. Everything is built with the DOM and textContent: a computer's name is written by its owner. */
 import { state } from './state.js';
-import { serverFetch, isCloud } from './server_base.js';
+import { isCloud } from './server_base.js';
 import { formatLastSeen } from './server_status.js';
 import { browserLocal } from './safe_storage.js';
 import { importOnce } from './import_once.js';
-const { machineChoices, machineLabel, machineOnline, machineNow, pickMachine } = await importOnce('./analytics_machine.js');
+const { machineChoices, machineLabel, machineOnline, machineNow, pickMachine, readFrom } = await importOnce('./analytics_machine.js');
 const { dataTable, tableState, el } = await importOnce('./data_table.js');
 
 const STORE_KEY = 'coral-by-computer';
@@ -89,7 +89,7 @@ export async function showByComputer(host, sinceParam, period) {
     const wasReading = reading;
     reading = Promise.all(computers.map(async c => {
         try {
-            const r = await serverFetch(c.id, '/api/token-usage/summary' + query, { cache: 'no-store' });
+            const r = await readFrom(c.id, '/api/token-usage/summary' + query, { cache: 'no-store' });
             const update = await responseUpdateError(r, c.id); if (update) updates.push(update.message);
             const figs = r.ok ? figuresOf(await r.json()) : null;
             if (figs) { remember(c.id, period, figs, Date.now()); fresh.add(c.id); }
