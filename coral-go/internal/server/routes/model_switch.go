@@ -190,8 +190,7 @@ type modelSwitchRequest struct {
 func (h *SessionsHandler) SwitchModel(w http.ResponseWriter, r *http.Request) {
 	name := chi.URLParam(r, "name")
 	var body modelSwitchRequest
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	if !humanInputCaller(r) {
@@ -224,11 +223,11 @@ func (h *SessionsHandler) SwitchModel(w http.ResponseWriter, r *http.Request) {
 	if body.Model != nil {
 		model = strings.TrimSpace(*body.Model)
 		if model == "" || !agentmodels.ValidModelValue(model) {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": errInvalidModel, "field": "model"})
+			writeErrorWith(w, http.StatusBadRequest, errInvalidModel, map[string]any{"field": "model"})
 			return
 		}
 		if err := validateAgentModel(agentType, model); err != nil {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error(), "field": "model"})
+			writeErrorWith(w, http.StatusBadRequest, err.Error(), map[string]any{"field": "model"})
 			return
 		}
 	}
@@ -236,7 +235,7 @@ func (h *SessionsHandler) SwitchModel(w http.ResponseWriter, r *http.Request) {
 	if body.Thinking != nil {
 		level = strings.TrimSpace(*body.Thinking)
 		if !agentmodels.ValidThinking(agentType, level) {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": errInvalidThinking(agentType), "field": "thinking"})
+			writeErrorWith(w, http.StatusBadRequest, errInvalidThinking(agentType), map[string]any{"field": "thinking"})
 			return
 		}
 	}

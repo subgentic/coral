@@ -167,7 +167,7 @@ func (h *SessionsHandler) refreshFilesInner(w http.ResponseWriter, r *http.Reque
 	handlerBegan := time.Now()
 	workdir := h.refreshWorkdir(agentCtx(r), name, sessionID)
 	if workdir == "" {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "Could not determine working directory", "files": []any{}})
+		writeErrorWith(w, http.StatusBadRequest, "Could not determine working directory", map[string]any{"files": []any{}})
 		return
 	}
 	follow := followOn(agentCtx(r))

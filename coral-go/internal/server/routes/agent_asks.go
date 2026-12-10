@@ -70,7 +70,7 @@ func (h *AgentAsksHandler) UploadImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if ask == nil || !sessionIDLike.MatchString(ask.SessionID) {
-		writeJSON(w, http.StatusConflict, map[string]string{"error": "not_open", "message": "That question is already answered or was replaced."})
+		writeErrorWith(w, http.StatusConflict, "not_open", map[string]any{"message": "That question is already answered or was replaced."})
 		return
 	}
 	scope := "agent-ask:" + strconv.FormatInt(id, 10)
@@ -94,7 +94,7 @@ func (h *AgentAsksHandler) UploadImage(w http.ResponseWriter, r *http.Request) {
 func (h *AgentAsksHandler) Create(w http.ResponseWriter, r *http.Request) {
 	owner, ok := VerifiedSession(r.Context())
 	if !ok {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "session_token_required", "message": "A question comes from an agent's own Coral tools: run coral-agent ask inside the agent."})
+		writeErrorWith(w, http.StatusUnauthorized, "session_token_required", map[string]any{"message": "A question comes from an agent's own Coral tools: run coral-agent ask inside the agent."})
 		return
 	}
 	var body struct {
@@ -102,8 +102,7 @@ func (h *AgentAsksHandler) Create(w http.ResponseWriter, r *http.Request) {
 		Options []string `json:"options"`
 		Open    string   `json:"open"` // a page of Coral from the fixed list (internal/askpage), "" for none (#18768)
 	}
-	if err := decodeJSONMax(w, r, &body, 64<<10); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSONMax(w, r, &body, 64<<10) {
 		return
 	}
 	text, _ := operatorAskText(body.Text)
@@ -149,8 +148,7 @@ func (h *AgentAsksHandler) Answer(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Answer string `json:"answer"`
 	}
-	if err := decodeJSONMax(w, r, &body, 64<<10); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSONMax(w, r, &body, 64<<10) {
 		return
 	}
 	answer := strings.TrimSpace(body.Answer)
@@ -164,7 +162,7 @@ func (h *AgentAsksHandler) Answer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if ask == nil {
-		writeJSON(w, http.StatusConflict, map[string]string{"error": "not_open", "message": "That question is already answered or was replaced."})
+		writeErrorWith(w, http.StatusConflict, "not_open", map[string]any{"message": "That question is already answered or was replaced."})
 		return
 	}
 	// The question is claimed BEFORE the text is typed (#18667): two answers at once (a double click, a button and Send, a second tab) used to both see it open and type the answer into the agent twice. Whoever closes it
@@ -175,14 +173,14 @@ func (h *AgentAsksHandler) Answer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !claimed {
-		writeJSON(w, http.StatusConflict, map[string]string{"error": "not_open", "message": "That question is already answered or was replaced."})
+		writeErrorWith(w, http.StatusConflict, "not_open", map[string]any{"message": "That question is already answered or was replaced."})
 		return
 	}
 	agentType, sessionID := logparse.ParseSessionName(ask.SessionName)
 	text := typedAgentAskAnswer(ask.Text, answer)
 	if err := h.deliver(r.Context(), h.term, ask.SessionName, agentType, sessionID, text, "operator answer"); err != nil {
 		_ = h.ss.ReopenAgentAsk(context.WithoutCancel(r.Context()), id)
-		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "not_delivered", "message": "The agent is not running, so the answer was not sent. Wake it, then answer again."})
+		writeErrorWith(w, http.StatusBadGateway, "not_delivered", map[string]any{"message": "The agent is not running, so the answer was not sent. Wake it, then answer again."})
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
@@ -204,8 +202,7 @@ func (h *AgentAsksHandler) Dismiss(w http.ResponseWriter, r *http.Request) {
 		AnsweredInChat bool `json:"answered_in_chat"`
 	}
 	if r.ContentLength != 0 {
-		if err := decodeJSONMax(w, r, &body, 1<<10); err != nil {
-			errBadRequest(w, "invalid JSON")
+		if !readJSONMax(w, r, &body, 1<<10) {
 			return
 		}
 	}
@@ -216,7 +213,7 @@ func (h *AgentAsksHandler) Dismiss(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if !back {
-			writeJSON(w, http.StatusConflict, map[string]string{"error": "not_dismissed", "message": "That question was not dismissed, or the agent has asked something newer since."})
+			writeErrorWith(w, http.StatusConflict, "not_dismissed", map[string]any{"message": "That question was not dismissed, or the agent has asked something newer since."})
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
@@ -228,11 +225,11 @@ func (h *AgentAsksHandler) Dismiss(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if ask == nil {
-		writeJSON(w, http.StatusConflict, map[string]string{"error": "not_open", "message": "That question is already answered or was replaced."})
+		writeErrorWith(w, http.StatusConflict, "not_open", map[string]any{"message": "That question is already answered or was replaced."})
 		return
 	}
 	if claimed, err := h.ss.DismissAgentAsk(r.Context(), id, time.Now()); err != nil || !claimed {
-		writeJSON(w, http.StatusConflict, map[string]string{"error": "not_open", "message": "That question is already answered or was replaced."})
+		writeErrorWith(w, http.StatusConflict, "not_open", map[string]any{"message": "That question is already answered or was replaced."})
 		return
 	}
 	if body.AnsweredInChat {

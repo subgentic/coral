@@ -22,8 +22,7 @@ func (h *SessionsHandler) SetDisplayName(w http.ResponseWriter, r *http.Request)
 		DisplayName string `json:"display_name"`
 		SessionID   string `json:"session_id"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	if body.SessionID == "" || body.DisplayName == "" {
@@ -57,8 +56,7 @@ func (h *SessionsHandler) SetInstructions(w http.ResponseWriter, r *http.Request
 		Images       map[string][]string `json:"images"` // the instructions' pictures (#20750): {"instructions": [hex]}
 		ImagesDraft  string              `json:"images_draft"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	if body.SessionID == "" {
@@ -113,8 +111,7 @@ func (h *SessionsHandler) SetIcon(w http.ResponseWriter, r *http.Request) {
 		SessionID string `json:"session_id"`
 		Icon      string `json:"icon"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	if body.SessionID == "" {
@@ -142,8 +139,7 @@ func (h *SessionsHandler) SetNameColor(w http.ResponseWriter, r *http.Request) {
 		SessionID string `json:"session_id"`
 		Color     string `json:"color"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	if body.SessionID == "" {
@@ -179,8 +175,7 @@ func (h *SessionsHandler) UpdateContextWindow(w http.ResponseWriter, r *http.Req
 		SessionID string `json:"session_id"`
 		Model     string `json:"model"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	// Only the agent's own SessionStart hook reports its model (#3495).
