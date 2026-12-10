@@ -136,7 +136,7 @@ func closeFlakeProblems(title, body, message string, artifactNames []string) []s
 
 // submitTestProblems is what a submit still owes: the listed affected suites recorded, a --stress 10 run for a new or changed browser suite, and a flake task for a raised timeout or added retry.
 // dir is the folder the git and node commands run in; taskText reads the task's title and body, and is only called when a raised timeout needs it.
-func submitTestProblems(dir, head, note string, taskText func() string, artifactNames []string) []string {
+func submitTestProblems(dir, head, baseFlag, note string, taskText func() string, artifactNames []string) []string {
 	if head == "" {
 		return nil
 	}
@@ -152,6 +152,13 @@ func submitTestProblems(dir, head, note string, taskText func() string, artifact
 	}
 	top = strings.TrimSpace(top)
 	base := nearestBase(git, head)
+	if baseFlag != "" {
+		b, problem := explicitBase(git, head, baseFlag)
+		if problem != "" {
+			return []string{problem}
+		}
+		base = b
+	}
 	if base == "" {
 		return nil // no base to compare with: nothing to read
 	}
@@ -200,7 +207,7 @@ func submitTestProblems(dir, head, note string, taskText func() string, artifact
 }
 
 // baseRefs are the branches a commit can be based on: main, and the release and trial branches a candidate is cut from.
-const baseRefs = "refs/remotes/origin/release refs/remotes/origin/devops"
+const baseRefs = "refs/remotes/origin/release refs/remotes/origin/devops refs/remotes/origin/trial refs/remotes/origin/ci"
 
 // nearestBase is the merge-base of head with the branch it is closest to (task #25343): a commit on a release or trial branch is compared with that branch's fork point, not with
 // main's, which is older and put every commit between them into the diff (hundreds of suites for a two-file change). "" when none of the branches shares history with head.
@@ -229,6 +236,20 @@ func nearestBase(git func(args ...string) (string, bool), head string) string {
 		}
 	}
 	return best
+}
+
+// explicitBase resolves --base (task #25584): the commit the submit is built on, so a one-file fix on top of a trial chain is compared with that chain and not with main's 258 files.
+// It must be an ancestor of head, else a "base" could hide the changes under it.
+func explicitBase(git func(args ...string) (string, bool), head, base string) (string, string) {
+	out, ok := git("rev-parse", "--verify", "--quiet", base+"^{commit}")
+	if !ok {
+		return "", "--base " + base + " is not a commit here"
+	}
+	sha := strings.TrimSpace(out)
+	if _, ok := git("merge-base", "--is-ancestor", sha, head); !ok {
+		return "", "--base " + base + " is not an ancestor of the commit you submit: name the commit your change is built on"
+	}
+	return sha, ""
 }
 
 // skipLine is the one line a skipped rule adds to the note: the reason and how many problems it overrode, never the list (a list of suites went past the 64 KiB message limit on task #25329).

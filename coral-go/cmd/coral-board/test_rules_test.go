@@ -85,27 +85,27 @@ func TestSubmitProblemsReadTheCommit(t *testing.T) {
 	gitRule(t, dir, "add", "-A")
 	gitRule(t, dir, "commit", "-qm", "work")
 	head := gitRule(t, dir, "rev-parse", "HEAD")
-	p := submitTestProblems(dir, head, "go test ok", func() string { return "Fix a thing" }, nil)
+	p := submitTestProblems(dir, head, "", "go test ok", func() string { return "Fix a thing" }, nil)
 	if len(p) != 1 || !strings.Contains(p[0], "--stress 10") {
 		t.Fatalf("a changed browser suite with no stress run: %v", p)
 	}
-	if p = submitTestProblems(dir, head, "--stress 10 passed", func() string { return "Fix a thing" }, nil); len(p) != 0 {
+	if p = submitTestProblems(dir, head, "", "--stress 10 passed", func() string { return "Fix a thing" }, nil); len(p) != 0 {
 		t.Fatalf("stress recorded, no timeout raise in the diff: %v", p)
 	}
 	os.WriteFile(filepath.Join(dir, "tests/frontend/old_browser.test.js"), []byte("a\nconst waitTimeout = 20000;\n"), 0o644)
 	gitRule(t, dir, "add", "-A")
 	gitRule(t, dir, "commit", "-qm", "raise")
 	head = gitRule(t, dir, "rev-parse", "HEAD")
-	p = submitTestProblems(dir, head, "--stress 10 passed", func() string { return "Fix a thing" }, nil)
+	p = submitTestProblems(dir, head, "", "--stress 10 passed", func() string { return "Fix a thing" }, nil)
 	if len(p) != 1 || !strings.Contains(p[0], "flake") {
 		t.Fatalf("a raised timeout on a task that does not say flake: %v", p)
 	}
 	flake := func() string { return "Flaky inbox suite" }
-	p = submitTestProblems(dir, head, "--stress 10 passed", flake, nil)
+	p = submitTestProblems(dir, head, "", "--stress 10 passed", flake, nil)
 	if len(p) != 2 || !strings.Contains(p[0], "raises a timeout or adds a retry: state the cause") {
 		t.Fatalf("a flake task raising a timeout still owes the cause and the first failure: %v", p)
 	}
-	if p = submitTestProblems(dir, head, "--stress 10 passed. Cause: the poll raced the render in the suite", flake, []string{"First failure output"}); len(p) != 0 {
+	if p = submitTestProblems(dir, head, "", "--stress 10 passed. Cause: the poll raced the render in the suite", flake, []string{"First failure output"}); len(p) != 0 {
 		t.Fatalf("cause and first failure given: %v", p)
 	}
 }
@@ -125,12 +125,12 @@ func TestSubmitNeedsTheSourceReaderTestsNamed(t *testing.T) {
 	gitRule(t, dir, "commit", "-qm", "work")
 	head := gitRule(t, dir, "rev-parse", "HEAD")
 	none := func() string { return "" }
-	p := submitTestProblems(dir, head, "go test ok", none, nil)
+	p := submitTestProblems(dir, head, "", "go test ok", none, nil)
 	if len(p) != 2 || !strings.Contains(p[0], "source_readers.json") {
 		t.Fatalf("the two Go tests that name nav.js (one by folder) must be named: %v", p)
 	}
 	t.Log("refused-submit line: " + p[0])
-	if p = submitTestProblems(dir, head, "ok nav_test.go all_test.go", none, nil); len(p) != 0 {
+	if p = submitTestProblems(dir, head, "", "ok nav_test.go all_test.go", none, nil); len(p) != 0 {
 		t.Fatalf("named: %v", p)
 	}
 }
@@ -215,18 +215,74 @@ func TestSubmitGoOnlyChangeWithoutMarkupIsNotAPageSourceChange(t *testing.T) {
 		return gitRule(t, dir, "rev-parse", "HEAD")
 	}
 	head := change("coral-go/internal/peercred/a.go", "package x\n\nfunc F() int { return 1 }\n")
-	if p := submitTestProblems(dir, head, "go test ok", none, nil); len(p) != 0 {
+	if p := submitTestProblems(dir, head, "", "go test ok", none, nil); len(p) != 0 {
 		t.Fatalf("a Go-only change that names no markup must pass the check: %v", p)
 	}
 	head = change("coral-go/internal/server/page.go", "package x\n\nconst row = `<div class=\"row\">`\n")
-	if p := submitTestProblems(dir, head, "go test ok", none, nil); len(p) != 1 || !strings.Contains(p[0], "css_unused.test.mjs") {
+	if p := submitTestProblems(dir, head, "", "go test ok", none, nil); len(p) != 1 || !strings.Contains(p[0], "css_unused.test.mjs") {
 		t.Fatalf("a Go file that writes a class is still a page-source change: %v", p)
 	}
 	head = change("coral-go/pkg/frontend/static/nav.js", "export const a = 1;\n")
-	if p := submitTestProblems(dir, head, "go test ok", none, nil); len(p) != 1 || !strings.Contains(p[0], "css_unused.test.mjs") {
+	if p := submitTestProblems(dir, head, "", "go test ok", none, nil); len(p) != 1 || !strings.Contains(p[0], "css_unused.test.mjs") {
 		t.Fatalf("a page file is still refused: %v", p)
 	}
-	if p := submitTestProblems(dir, head, "ok css_unused.test.mjs", none, nil); len(p) != 0 {
+	if p := submitTestProblems(dir, head, "", "ok css_unused.test.mjs", none, nil); len(p) != 0 {
 		t.Fatalf("named: %v", p)
+	}
+}
+
+// A fix built on a release trial chain is compared with the chain, not with main (task #25584): --base names the commit it is built on, and must be an ancestor of the submit.
+func TestSubmitBaseComparesOnlyTheTasksOwnCommits(t *testing.T) {
+	if node() == "" {
+		t.Skip("no node")
+	}
+	dir := t.TempDir()
+	gitRule(t, dir, "init", "-q", "-b", "main")
+	os.MkdirAll(filepath.Join(dir, "tests/frontend"), 0o755)
+	os.MkdirAll(filepath.Join(dir, "coral-go/internal/peercred"), 0o755)
+	os.MkdirAll(filepath.Join(dir, "coral-go/pkg/frontend/static"), 0o755)
+	os.WriteFile(filepath.Join(dir, "tests/frontend/source_readers.json"), []byte(`{"go":{},"node":{}}`), 0o644)
+	os.WriteFile(filepath.Join(dir, "tests/frontend/source_reads_lint.test.mjs"), []byte("if (process.argv.includes('--affected')) console.log('css_unused.test.mjs');\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "coral-go/internal/peercred/a_test.go"), []byte("package x\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "coral-go/pkg/frontend/static/nav.js"), []byte("export const a = 0;\n"), 0o644)
+	gitRule(t, dir, "add", "-A")
+	gitRule(t, dir, "commit", "-qm", "main")
+	gitRule(t, dir, "update-ref", "refs/remotes/origin/main", "HEAD")
+	// the trial chain: other approved picks, one of them a page file; its branch is not one the check knows
+	gitRule(t, dir, "checkout", "-qb", "chain")
+	os.WriteFile(filepath.Join(dir, "coral-go/pkg/frontend/static/nav.js"), []byte("export const a = 1;\n"), 0o644)
+	gitRule(t, dir, "commit", "-qam", "other pick")
+	chain := gitRule(t, dir, "rev-parse", "HEAD")
+	none := func() string { return "" }
+	commit := func(file, text string) string {
+		os.WriteFile(filepath.Join(dir, file), []byte(text), 0o644)
+		gitRule(t, dir, "commit", "-qam", "mine")
+		return gitRule(t, dir, "rev-parse", "HEAD")
+	}
+	fix := commit("coral-go/internal/peercred/a_test.go", "package x\n\nfunc TestA() {}\n")
+	if p := submitTestProblems(dir, fix, "", "go test ok", none, nil); len(p) == 0 {
+		t.Fatal("without --base the chain's page file is compared with main's (the problem this task fixes)")
+	}
+	if p := submitTestProblems(dir, fix, chain, "go test ok", none, nil); len(p) != 0 {
+		t.Fatalf("a one-file fix on top of the chain must pass with --base: %v", p)
+	}
+	page := commit("coral-go/pkg/frontend/static/nav.js", "export const a = 2;\n")
+	if p := submitTestProblems(dir, page, chain, "go test ok", none, nil); len(p) != 1 || !strings.Contains(p[0], "css_unused.test.mjs") {
+		t.Fatalf("a page change on the same chain is still refused: %v", p)
+	}
+	if p := submitTestProblems(dir, page, chain, "ok css_unused.test.mjs", none, nil); len(p) != 0 {
+		t.Fatalf("named: %v", p)
+	}
+	// a base that is not under the commit cannot hide the changes below it
+	gitRule(t, dir, "checkout", "-q", "main")
+	os.WriteFile(filepath.Join(dir, "other"), []byte("x"), 0o644)
+	gitRule(t, dir, "add", "-A")
+	gitRule(t, dir, "commit", "-qm", "elsewhere")
+	other := gitRule(t, dir, "rev-parse", "HEAD")
+	if p := submitTestProblems(dir, page, other, "go test ok", none, nil); len(p) != 1 || !strings.Contains(p[0], "not an ancestor") {
+		t.Fatalf("a --base that is not an ancestor is refused: %v", p)
+	}
+	if p := submitTestProblems(dir, page, "nosuchref", "go test ok", none, nil); len(p) != 1 || !strings.Contains(p[0], "not a commit") {
+		t.Fatalf("an unknown --base is refused: %v", p)
 	}
 }
