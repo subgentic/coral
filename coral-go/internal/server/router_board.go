@@ -264,7 +264,7 @@ func (s *Server) registerBoardAPI(r *chi.Mux, boardHandler *routes.BoardHandler,
 
 	// These work without an open board, so they stay outside the board group (#4924): team
 	// availability self-guards on a nil board store, and session artifacts come from the artifact store.
-	r.Get("/api/board/{project}/status", sessHandler.TeamAvailability)
+	r.With(routes.ReadScope).Get("/api/board/{project}/status", sessHandler.TeamAvailability)
 	r.Get("/api/session-artifacts", boardHandler.ListSessionArtifacts)
 	r.Get("/api/team-artifacts", boardHandler.ListAllTeamArtifacts) // every team's artifacts in one list (Goal #62), the owner's
 }
@@ -289,14 +289,14 @@ func (s *Server) registerBoardMessageRoutes(r chi.Router, boardHandler *routes.B
 	// them to agents only (Security's INFO 4 on S3).
 	r.Get("/api/thread", boardHandler.Thread)                                                                  // #14440: the story of one goal or task, owner only
 	r.Get("/api/threads", boardHandler.Threads)                                                                // #14440: one summary per task for the list pages, owner only
-	r.Get("/api/activity", boardHandler.ListActivity)                                                          // the Activity record of what the Operator did in Needs you (#12069): the Operator's alone, local, never through the Hub (not in the tunnel table)
+	r.With(routes.ReadScope).Get("/api/activity", boardHandler.ListActivity)                                   // the Activity record of what the Operator did in Needs you (#12069): the Operator's alone, local, never through the Hub (not in the tunnel table)
 	r.Get("/api/away", boardHandler.Away)                                                                      // what happened since a time, as counts: the Needs you line "While you were away" (#17537)
 	r.Get("/api/needs-you", boardHandler.NeedsYou)                                                             // what waits for the Operator, in one read, for the Hub's phone push (#11596): the owner's alone
 	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/asks/{messageID}/close", boardHandler.CloseAsk) // close a question answered elsewhere (ask close, #11417)
 	r.Post("/api/board/{project}/asks/{messageID}/buttons/{buttonID}/claim", boardHandler.ClaimAskButton)      // the Operator's click on a button an agent declared on a question: claims it once, answers with the stored action (#11643)
 	r.Post("/api/board/{project}/asks/{messageID}/buttons/{buttonID}/settle", boardHandler.SettleAskButton)    // the page ran an open or wake action: done closes the question, failed gives the button back
 	r.Get("/api/board/{project}/messages/all", boardHandler.ListAllMessages)
-	r.Get("/api/board/{project}/messages/search", boardHandler.SearchMessages)
+	r.With(routes.ReadScope).Get("/api/board/{project}/messages/search", boardHandler.SearchMessages)
 	r.Get("/api/board/{project}/search", boardHandler.SearchBoardWork) // the dashboard's search of tasks and goals: the one coral-board search makes (#19237)
 	r.Post("/api/board/{project}/messages/mark-read", boardHandler.MarkRead)
 	r.Get("/api/board/{project}/messages/check", boardHandler.CheckUnread)
@@ -338,7 +338,7 @@ func (s *Server) registerBoardMessageRoutes(r chi.Router, boardHandler *routes.B
 
 func (s *Server) registerBoardTaskRoutes(r chi.Router, boardHandler *routes.BoardHandler) {
 	// Board tasks (global)
-	r.Get("/api/board/tasks", boardHandler.ListAllTasks)
+	r.With(routes.ReadScope).Get("/api/board/tasks", boardHandler.ListAllTasks)
 	// Board tasks (per-project)
 	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/tasks", boardHandler.CreateTask)
 	r.Get("/api/board/{project}/working-mode", boardHandler.GetWorkingMode)
@@ -353,7 +353,7 @@ func (s *Server) registerBoardTaskRoutes(r chi.Router, boardHandler *routes.Boar
 	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/working-mode/presets", boardHandler.SaveWorkflowPreset)
 	r.With(routes.RefuseSignInLink).Put("/api/board/{project}/working-mode/presets/{presetID}", boardHandler.SaveWorkflowPreset)
 	r.Post("/api/board/{project}/working-mode/presets/{presetID}/reset", boardHandler.ResetWorkflowPreset)
-	r.Get("/api/board/{project}/tasks", boardHandler.ListTasks)
+	r.With(routes.ReadScope).Get("/api/board/{project}/tasks", boardHandler.ListTasks)
 	r.Get("/api/board/{project}/spend", spendHandler(s).Spend) // the Analytics view: tokens, commits on main, tool calls and task times (#7525); never through the Hub
 	// the Analytics view's tokens per commit and task time, grouped (#8915); never through Coral Hub
 	efficiencyHandler, tasksAnalyticsHandler := routes.NewEfficiencyHandler(s.db, s.boardStore), routes.NewTasksAnalyticsHandler(s.db, s.boardStore)
@@ -371,7 +371,7 @@ func (s *Server) registerBoardTaskRoutes(r chi.Router, boardHandler *routes.Boar
 	r.Post("/api/board/{project}/field-images", boardHandler.UploadFieldImage) // the Operator's picture for a task, chat or instruction field (#20731)
 	r.Post("/api/field-images", boardHandler.UploadPersonFieldImage)           // the same for a field with no team (#20731)
 	r.Get("/api/goals", boardHandler.ListAllGoals)                             // every board's goals (#7260), the Operator's; /api/goals/metrics is the Jobs metrics
-	r.Get("/api/board/{project}/goals", boardHandler.ListGoals)
+	r.With(routes.ReadScope).Get("/api/board/{project}/goals", boardHandler.ListGoals)
 	r.Get("/api/board/{project}/goals/{goalID}", boardHandler.GetGoal)
 	r.With(routes.RefuseSignInLink).Patch("/api/board/{project}/goals/{goalID}", boardHandler.UpdateGoal)
 	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/goals/{goalID}/close", boardHandler.CloseGoal)

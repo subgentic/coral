@@ -241,7 +241,7 @@ func (s *Store) confirmedMention(ctx context.Context, project, subscriberID, job
 		patterns := mentionLikePatterns(subscriberID, jobTitle)
 		idxArgs := append(append([]interface{}{}, args...), tokens, from)
 		query := "SELECT m.id, m.content FROM board_messages m WHERE " + where + " AND " + mentionIndexClause("m.") + order
-		id, err := s.confirmFrom(ctx, s.hot().cachedStmt(ctx, s.reader(), query), query, idxArgs, patterns, subscriberID, jobTitle, numbered)
+		id, err := s.confirmFrom(ctx, s.hot().cachedStmt(ctx, s.reader().DB, query), query, idxArgs, patterns, subscriberID, jobTitle, numbered)
 		if err == nil {
 			s.mentionIndexAnswers.Add(1)
 			return id, nil

@@ -164,7 +164,7 @@ func TestCachedStatementsAreBounded(t *testing.T) {
 	s := testStore(t)
 	h := s.stmts
 	for i := 0; i < maxCachedStmts+5; i++ {
-		st := h.cachedStmt(context.Background(), s.reader(), fmt.Sprintf("SELECT %d", i))
+		st := h.cachedStmt(context.Background(), s.reader().DB, fmt.Sprintf("SELECT %d", i))
 		if i < maxCachedStmts {
 			assert.NotNil(t, st, "shape %d", i)
 		} else {
@@ -172,9 +172,9 @@ func TestCachedStatementsAreBounded(t *testing.T) {
 		}
 	}
 	assert.Len(t, h.cached, maxCachedStmts)
-	assert.Nil(t, h.cachedStmt(context.Background(), s.reader(), "SELECT broken syntax FROM"), "a query that cannot be prepared runs unprepared")
+	assert.Nil(t, h.cachedStmt(context.Background(), s.reader().DB, "SELECT broken syntax FROM"), "a query that cannot be prepared runs unprepared")
 	var nilStmts *hotStmts
-	assert.Nil(t, nilStmts.cachedStmt(context.Background(), s.reader(), "SELECT 1"))
+	assert.Nil(t, nilStmts.cachedStmt(context.Background(), s.reader().DB, "SELECT 1"))
 }
 
 // ReadMessages runs its candidate query through the prepared statement: with that statement closed under it the

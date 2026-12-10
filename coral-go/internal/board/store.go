@@ -36,6 +36,7 @@ type Store struct {
 	lastRead                atomic.Int64                // when the board was last read (unix nanoseconds): the index check waits until nobody is reading (#13310)
 	db                      *sqlx.DB
 	readDB                  *sqlx.DB
+	scopeSlots              chan struct{}                       // the read scopes holding a transaction (read_scope.go, #25663); nil: no separate reader pool
 	sessionsDB              *sqlx.DB                            // optional reference to the main sessions DB for cross-DB queries
 	artifactCounter         atomic.Pointer[TaskArtifactCounter] // the exact artifact counts of a board's tasks (#8591), set by the server; none: the workflow's own
 	completionCheckRunner   CompletionCheckRunner
@@ -67,17 +68,17 @@ func isInMemoryPath(dbPath string) bool {
 	return dbPath == ":memory:" || strings.HasPrefix(dbPath, "file::memory:") || strings.Contains(dbPath, "mode=memory")
 }
 
-func (s *Store) reader() *sqlx.DB {
+func (s *Store) reader() readQ {
 	s.lastRead.Store(time.Now().UnixNano()) // the board is being read: the one-time index check waits for a quiet moment (message_fts.go, #13310)
 	if s.readDB != nil {
-		return s.readDB
+		return readQ{DB: s.readDB, s: s} // read through the request's read scope when it has one (read_scope.go, #25663)
 	}
-	return s.db
+	return readQ{DB: s.db, s: s}
 }
 
 // Reader returns the read-only connection pool for the board database.
 func (s *Store) Reader() *sqlx.DB {
-	return s.reader()
+	return s.reader().DB
 }
 
 // Writer returns the board database's single writing connection: no write runs beside a statement on it. The integrity check confirms a
@@ -178,7 +179,7 @@ func newStore(dbPath, key string, schemaDone bool) (*Store, error) {
 
 	if isInMemoryPath(dbPath) {
 		s.readDB = db
-		s.stmts = prepareHotStmts(context.Background(), s.reader())
+		s.stmts = prepareHotStmts(context.Background(), s.reader().DB)
 		s.stmts.prepareWriter(context.Background(), s.db)
 		s.applyMessageSearchIndexSetting()
 		return s, nil
@@ -196,7 +197,8 @@ func newStore(dbPath, key string, schemaDone bool) (*Store, error) {
 	readDB.SetMaxOpenConns(4)
 	readDB.SetMaxIdleConns(4)
 	s.readDB = readDB
-	s.stmts = prepareHotStmts(context.Background(), s.reader())
+	s.scopeSlots = make(chan struct{}, readScopeSlots) // one fewer than the reader connections (read_scope.go)
+	s.stmts = prepareHotStmts(context.Background(), s.reader().DB)
 	s.stmts.prepareWriter(context.Background(), s.db)
 	s.applyMessageSearchIndexSetting()
 	return s, nil
