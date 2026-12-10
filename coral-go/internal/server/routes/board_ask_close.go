@@ -57,7 +57,7 @@ func (h *BoardHandler) CloseAsk(w http.ResponseWriter, r *http.Request) {
 	}
 	note := strings.TrimSpace(clitext.Clean(body.Note))
 	if body.Withdraw && !body.Undo {
-		note = withdrawnNote(actor, note)
+		note = board.WithdrawnNote(actor, note)
 	}
 	if note == "" && !body.Undo {
 		errBadRequest(w, "a note is required: say where it was answered")
@@ -120,15 +120,6 @@ func (h *BoardHandler) CloseAsk(w http.ResponseWriter, r *http.Request) {
 		recordHubOwnerAction(r.Context(), h.bs, *hubOwner, r.Method, r.URL.Path, project, http.StatusOK)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "closed_by": actor, "withdrawn": body.Withdraw})
-}
-
-// withdrawnNote is the note a withdrawn question carries: who took it back, and why when they said.
-func withdrawnNote(actor, reason string) string {
-	note := "withdrawn by " + actor
-	if reason != "" {
-		note += ": " + reason
-	}
-	return note
 }
 
 // mayWithdrawAsk: only the agent that asked, or the board's orchestrator (#13147). The Operator is not one: a question is the Operator's to answer or ignore, and a withdraw is the asker taking it back.
