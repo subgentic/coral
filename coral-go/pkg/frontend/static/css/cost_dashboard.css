@@ -463,12 +463,12 @@
  * Coral): Cost by team, Limit waits and Waste are one fixed height, and what can be long inside them (the legend, the per-agent tables) scrolls in the card; a card header keeps the room of the switch
  * (Running total, Each hour) that arrives with the data. In rem with a floor, so larger text scrolls in the card rather than being cut. */
 .cost-overview-row > .cost-section > .an-ch { min-height: calc(var(--toolbar-control-h) + 2px); }
-#cost-team-section, #cost-limit-waits-section, #cost-waste-section, #cost-outside-section { height: max(460px, 28.75rem); }
-#cost-series-overview, #cost-limit-waits, #cost-waste, #cost-outside { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; margin: 0; }
+#cost-team-section, #cost-limit-waits-section, #cost-waste-section { height: max(460px, 28.75rem); }
+#cost-series-overview, #cost-limit-waits, #cost-waste { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; margin: 0; }
 #cost-series-overview > .viz-ov { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
 #cost-series-overview > .viz-ov > .viz-chart { flex: none; }
-#cost-limit-waits > .lw-card, #cost-waste > .lw-card, #cost-outside > .lw-card { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
-#cost-limit-waits > .lw-card > :last-child, #cost-waste > .lw-card > :last-child, #cost-outside > .lw-card > :last-child { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+#cost-limit-waits > .lw-card, #cost-waste > .lw-card { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
+#cost-limit-waits > .lw-card > :last-child, #cost-waste > .lw-card > :last-child { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
 @media (max-width: 767px), (pointer: coarse) { .cost-overview-row > .cost-section > .an-ch { min-height: 46px; } } /* the switch's buttons are 44 px on a phone */
 /* The page header grew 44 px when the first read answered: the left block took the width of "Change against ..." and the live indicator, and the controls wrapped to a second row. The left block now takes the room the
  * controls leave and its range line wraps inside it, with a second line kept for what arrives (the shift the live walk #24333 saw at 1280, task #24339). */
@@ -582,3 +582,4 @@
 .viz-legend-row .viz-legend-value { color: var(--text-primary); font-weight: var(--fw-title); }
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) { .viz-card-an > .an-ch { flex-wrap: wrap; } .viz-card-an .an-ch-r { width: 100%; justify-content: flex-end; } .viz-card-an .an-ch-r .viz-tools .btn-seg > .btn { min-height: 44px; } .viz-card-an .viz-ctl:has(.viz-multi) { display: none; } .viz-card-an .viz-measure { display: block; } }
  /* the two teams on one line at 390, as the mock */
+#cost-outside-section .lw-sec { display: none; } /* the Outside calls tab's own title and Info button say it already (task #25552) */
