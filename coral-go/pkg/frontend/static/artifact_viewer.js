@@ -168,12 +168,12 @@ function _build() {
         <div class="artifact-viewer-header">
             <div class="artifact-viewer-titlewrap"><h2 id="artifact-viewer-title" class="artifact-viewer-title"></h2></div>
             <span class="artifact-viewer-chips"></span>
-            <span class="artifact-viewer-actions"><button type="button" class="btn artifact-viewer-edit" hidden>Edit text</button><button type="button" class="btn artifact-viewer-markup" hidden>Mark up</button></span>
+            <span class="artifact-viewer-actions"><button type="button" class="btn artifact-viewer-markup" hidden>Mark up</button></span><button type="button" class="btn artifact-viewer-edit" hidden>Edit</button>
             <button type="button" class="btn btn-icon artifact-viewer-fullscreen" aria-label="Full screen" aria-pressed="false" title="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></button>
             <span class="artifact-viewer-morewrap">
                 <button type="button" class="btn btn-icon artifact-viewer-more" aria-haspopup="menu" aria-expanded="false" aria-controls="artifact-viewer-menu" aria-label="More actions" title="More actions">\u22ef</button>
                 <div class="menu artifact-viewer-menu" id="artifact-viewer-menu" role="menu" aria-label="More actions" hidden>
-                    <button type="button" class="menu-item artifact-viewer-edit-item" role="menuitem" hidden>Edit text</button>
+                    <button type="button" class="menu-item artifact-viewer-edit-item" role="menuitem" hidden>Edit</button>
                     <button type="button" class="menu-item artifact-viewer-markup-item" role="menuitem" hidden>Mark up</button>
                     <button type="button" class="menu-item artifact-viewer-copyid-item" role="menuitem" title="The id that stays the same across versions" hidden>Copy file ID</button>
                     <button type="button" class="menu-item artifact-viewer-copy-id" role="menuitem" title="The id of this version only">Copy version ID</button>
@@ -203,6 +203,7 @@ function _build() {
     d.querySelector('.artifact-viewer-titlewrap').append(_details.button);
     d.querySelector('.artifact-viewer-actions').before(_fileNavigation.row);
     d.querySelector('.artifact-viewer-fullscreen').after(d.querySelector('.artifact-viewer-sharewrap')); // the header reads: review buttons, zoom, fit, Share, ⋯ | × (task #24683, the Operator: the menu goes right of Share); ⋯ stays where the markup has it, before the close
+    d.querySelector('.artifact-viewer-sharewrap').before(d.querySelector('.artifact-viewer-edit')); // Edit sits right before Share (task #25475, the Operator): zoom, fit, Edit, Share, ⋯ | ×
     _meta = document.createElement('div'); _meta.className = 'artifact-viewer-meta'; _from = document.createElement('span'); _from.className = 'artifact-viewer-from'; _from.hidden = true; _lineEl = document.createElement('p'); _lineEl.className = 'artifact-viewer-versionline'; _lineEl.hidden = true; _meta.append(_from, _lineEl, _fileNavigation.helpWrap);
      // Details is a button in the header row, beside ⋯: where a person looks to close it (#12725) header row (#12223)
     // the HTML preview's banner is said once; after that a "Sandboxed" chip in the header says it, and a tap shows or hides the banner (#12224)
@@ -291,7 +292,7 @@ function _build() {
     const phone = matchMedia('(max-width: 768px)'), dock = () => {
         const q = x => d.querySelector(x), foot = q('.artifact-viewer-foot'), actions = q('.artifact-viewer-actions'), chips = q('.artifact-viewer-chips');
         const approve = q('.artifact-review-approve'), changes = q('.artifact-review-changes'), toggle = q('.ac-toggle');
-        if (phone.matches) { foot.prepend(...[changes, approve].filter(Boolean)); if (toggle) q('.artifact-viewer-header').insertBefore(toggle, q('.artifact-viewer-sharewrap') || q('.artifact-viewer-morewrap')); } // Comments before Share: Share and ⋯ stay side by side (task #24683)
+        if (phone.matches) { foot.prepend(...[changes, approve].filter(Boolean)); if (toggle) q('.artifact-viewer-header').insertBefore(toggle, q('.artifact-viewer-edit')); } // Comments before Edit and Share: Edit stays right of Comments and left of Share, Share and ⋯ side by side (tasks #24683, #25475)
         else { if (toggle) actions.prepend(toggle); actions.append(...[changes, approve].filter(Boolean)); }
     };
     dock(); phone.addEventListener('change', dock); d.addEventListener('av-review-layout', dock);
@@ -385,7 +386,7 @@ async function startMarkdownEdit(d) {
     } catch (error) {
         if (gen !== _gen || error.name === 'AbortError') return;
         const note = document.createElement('p'); note.className = 'field-error'; note.setAttribute('role', 'alert'); note.textContent = error.message || 'The editor could not be opened.'; d.querySelector('.artifact-viewer-body').prepend(note);
-    } finally { if (gen === _gen) { _editOpening = false; d.querySelector('.artifact-edit-send-action').disabled = !!_editSend || _sendOpening; d.querySelectorAll('.artifact-viewer-edit,.artifact-viewer-edit-item').forEach(b => { b.disabled = false; }); button.textContent = 'Edit text'; } }
+    } finally { if (gen === _gen) { _editOpening = false; d.querySelector('.artifact-edit-send-action').disabled = !!_editSend || _sendOpening; d.querySelectorAll('.artifact-viewer-edit,.artifact-viewer-edit-item').forEach(b => { b.disabled = false; }); button.textContent = 'Edit'; } }
 }
 
 function captureBoard(opts) {
@@ -492,7 +493,7 @@ export function openArtifactViewer(hex, opts = {}) {
     _fileNavigation(opts);
     _barLine = null; // before the bar is opened below: it may draw at once and tell the version it shows, and that line must survive the rest of this open
     _sendCapability = null; const sendButton = d.querySelector('.artifact-edit-send-action'); sendButton.hidden = true; sendButton.disabled = false; const sendNote = d.querySelector('.artifact-edit-send-note'); sendNote.hidden = !opts.editSaved; sendNote.textContent = opts.editSaved ? 'Saved as a new version. Nothing was sent to an agent automatically.' : '';
-    _editCapability = null; const editButton = d.querySelector('.artifact-viewer-edit'); editButton.hidden = true; d.querySelector('.artifact-viewer-edit-item').hidden = true; d.querySelector('.artifact-viewer-edit-item').disabled = false; editButton.disabled = false; editButton.textContent = 'Edit text';
+    _editCapability = null; const editButton = d.querySelector('.artifact-viewer-edit'); editButton.hidden = true; d.querySelector('.artifact-viewer-edit-item').hidden = true; d.querySelector('.artifact-viewer-edit-item').disabled = false; editButton.disabled = false; editButton.textContent = 'Edit';
     _layoutType = null;
     setFullScreen(d, false);
     d.querySelector('.artifact-viewer-fullscreen').disabled = true;
