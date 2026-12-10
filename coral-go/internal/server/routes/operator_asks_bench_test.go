@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -97,24 +96,7 @@ func TestOperatorAsksSeedAnswerIsPinned(t *testing.T) {
 	}
 }
 
-// operatorAsksBudget is the most one read of the seed may take in a test (a guard, far above the measured time so a slow computer does not trip it; the benchmark is the number).
-const operatorAsksBudget = 25 * time.Millisecond
-
-func TestOperatorAsksSeedStaysInItsBudget(t *testing.T) {
-	h := operatorAsksSeed(t)
-	operatorAsksGet(t, h, "/api/operator-asks") // warm
-	best := time.Hour
-	for i := 0; i < 5; i++ {
-		t0 := time.Now()
-		operatorAsksGet(t, h, "/api/operator-asks")
-		if d := time.Since(t0); d < best {
-			best = d
-		}
-	}
-	t.Logf("best of 5: %s", best)
-	require.Less(t, best, operatorAsksBudget, "GET /api/operator-asks on the 300-question seed")
-}
-
+// The time of one read of the seed is the benchmark below (go test -bench OperatorAsksSeed); a test never asserts it, since a wall-clock limit fails on a busy computer.
 func BenchmarkOperatorAsksSeed(b *testing.B) {
 	h := operatorAsksSeed(b)
 	b.ResetTimer()
