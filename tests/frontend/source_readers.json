@@ -473,6 +473,9 @@
       "coral-go/pkg/frontend/static/artifact_viewer.js",
       "coral-go/pkg/frontend/static/guide/getting-started.md"
     ],
+    "has_flags_pin.test.mjs": [
+      "coral-go/pkg/frontend/static/has_flags.js"
+    ],
     "hover_none_lint.test.js": [
       "coral-go/pkg/frontend/static/css/**"
     ],

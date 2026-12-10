@@ -179,7 +179,7 @@ function focusKey(el, parent) {
     const out = [];
     for (let e = el; e && e !== parent; e = e.parentElement) {
         let k = e.tagName + (e.id ? '#' + e.id : '');
-        for (const a of e.attributes) if (a.name.startsWith('data-')) k += `[${a.name}=${a.value}]`;
+        for (const a of e.attributes) if (a.name.startsWith('data-') && a.name !== 'data-kids' && a.name !== 'data-deep') k += `[${a.name}=${a.value}]`;
         out.push(k);
     }
     return out.join('<');

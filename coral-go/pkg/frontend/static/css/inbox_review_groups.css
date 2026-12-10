@@ -18,7 +18,7 @@
 
 /* A tablet's Needs you (#15259, walk 13): the chips wrap onto their own line under the title and search instead of running off the right edge cut mid-chip. */
 /* A wider window has the robot on this row too (#18802): the search keeps its 200 px and the chips wrap inside their own box before the search gives way. */
-@media (min-width: 1000px) { .inbox-folder-toolbar .list-bar-search-row.gt-toolbar:has(> .agent-copy) { column-gap: 4px; } .inbox-folder-toolbar .list-bar-search-row.gt-toolbar:has(> .agent-copy) > .list-bar-search-wrap { min-width: 200px; } .inbox-folder-toolbar .list-bar-search-row.gt-toolbar:has(> .agent-copy) > .team-tb-pills { flex: 0 1 auto; min-width: 0; flex-wrap: wrap; } }
+@media (min-width: 1000px) { .inbox-folder-toolbar .list-bar-search-row.gt-toolbar[data-kids~="k-agent-copy"] { column-gap: 4px; } .inbox-folder-toolbar .list-bar-search-row.gt-toolbar[data-kids~="k-agent-copy"] > .list-bar-search-wrap { min-width: 200px; } .inbox-folder-toolbar .list-bar-search-row.gt-toolbar[data-kids~="k-agent-copy"] > .team-tb-pills { flex: 0 1 auto; min-width: 0; flex-wrap: wrap; } }
 @media (min-width: 768px) and (max-width: 999px) {
     .inbox-folder-toolbar .list-bar-search-row.gt-toolbar { flex-wrap: wrap; }
     .inbox-folder-toolbar .list-bar-search-row.gt-toolbar > .team-tb-pills { flex: 0 1 auto; min-width: 0; flex-wrap: wrap; overflow: visible; } /* the chips go to their own line only when they do not fit beside the search (#15366: at 900 px a row that fits stays one line) */
@@ -27,8 +27,8 @@
 /* Walk 15 M4 (#15259): the Filters panel opens over the list on a computer, it does not push the list down. The filter line sits under the toolbar. */
 .inbox-filter-note { display: flex; align-items: center; gap: 8px; margin: 0 0 var(--space-md); }
 @media (min-width: 768px) {
-    .inbox-folder-toolbar:has(#inbox-needs-team) { position: relative; }
-    .inbox-folder-toolbar:has(#inbox-needs-team) .inbox-filter-pop { position: absolute; top: 100%; right: 0; z-index: 5; width: min(34rem, 100%); box-sizing: border-box; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius-md, 6px); box-shadow: var(--shadow-md); }
+    .inbox-folder-toolbar[data-deep~="d-inbox-needs-team"] { position: relative; }
+    .inbox-folder-toolbar[data-deep~="d-inbox-needs-team"] .inbox-filter-pop { position: absolute; top: 100%; right: 0; z-index: 5; width: min(34rem, 100%); box-sizing: border-box; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius-md, 6px); box-shadow: var(--shadow-md); }
 }
 /* Ticking a row does not move the list (#15339, walk 23 H3): the Needs toolbar keeps one line's height, and while rows are selected the bar takes that whole line (the filters, chips and sort wait behind it) instead of wrapping under them and pushing the rows down. */
 #group-table-view { --tb-bar-h: 40px; }
@@ -53,13 +53,13 @@
 #group-table-view .gt-toolbar.tb-low { flex-wrap: wrap; }
 #group-table-view .gt-toolbar.tb-low > .team-tb-selection { order: 100; flex: 1 1 100%; min-height: var(--tb-bar-h); flex-wrap: nowrap; overflow-x: auto; }
 #group-table-view .gt-toolbar.tb-low > .list-bar-count { display: none; }
-@media (min-width: 768px) { #group-table-view .inbox-folder-toolbar:not(:has(.team-toolbar-selecting)) { padding-bottom: calc(var(--tb-bar-h) + 10px); } } /* the actions line (--tb-bar-h, the row's 8 px gap and 2 px from the toggle's box: 50 px at the 40 px bar, #16792) is kept while nothing is selected, so ticking a row moves no row (#15339, #16792, #16967) */
+@media (min-width: 768px) { #group-table-view .inbox-folder-toolbar:not([data-deep~="d-team-toolbar-selecting"]) { padding-bottom: calc(var(--tb-bar-h) + 10px); } } /* the actions line (--tb-bar-h, the row's 8 px gap and 2 px from the toggle's box: 50 px at the 40 px bar, #16792) is kept while nothing is selected, so ticking a row moves no row (#15339, #16792, #16967) */
 /* #15540: icon and star share a line at the row's top on a computer; a phone card keeps its star at the end of the button row (#15658) */
 @media (min-width: 768px) {
     :is(#group-table-view, .team-needs-list) .inbox-needs-results  .inbox-review-star-anchor { position: static; }
     :is(#group-table-view, .team-needs-list) .inbox-needs-results  .inbox-kind-row .inbox-review-item > .inbox-review-star { inset: 4px auto auto auto; inset-inline-end: 8px; }
 }
-@media (max-width: 767px) { #group-table-view .list-bar-bar:has(> .tb-low) { top: calc(-1 * var(--sel-up, 0px) - var(--space-2xl)); } } /* the bar sticks (data_table.css) with its head, search and filters scrolled off above: only the actions line stays at the top of the screen (#15632; --sel-up is that line's offset in the bar, set by mountSelection) */
+@media (max-width: 767px) { #group-table-view .list-bar-bar[data-kids~="k-tb-low"] { top: calc(-1 * var(--sel-up, 0px) - var(--space-2xl)); } } /* the bar sticks (data_table.css) with its head, search and filters scrolled off above: only the actions line stays at the top of the screen (#15632; --sel-up is that line's offset in the bar, set by mountSelection) */
 @media (max-width: 767px) { #group-table-view .gt-toolbar.tb-low > :not(.btn-icon, .inbox-folder-head, .list-bar-count, .team-tb-selection) { display: revert; } #group-table-view .gt-toolbar.tb-low > .btn-icon { display: inline-flex; } #group-table-view .gt-toolbar.tb-low > .inbox-folder-head { display: flex; } } /* the phone's selecting row keeps its head, search and icons (#15540) */
 
 .inbox-pills { display: inline-flex; flex-wrap: wrap; gap: 4px 6px; margin-inline-start: 8px; vertical-align: middle; } /* the goal and task pills of a review (#16576) */
@@ -84,16 +84,16 @@
 /* An opened question (#16680): its points and choices each on a line of their own (the words carry the breaks), and a line of words no wider than about 90 characters. */
 .inbox-ask-words, .inbox-agent-ask > .inbox-ask-whole { display: block; white-space: pre-line; max-width: 90ch; }
 /* Needs you's header in two rows (#17450, N2): row one is the title, the count and More; row two is the search, the strip and the Filters icon. The strip wraps inside its own row, so it is never cut. */
-.inbox-folder-toolbar .list-bar-search-row.gt-toolbar:has(> .needs-more) { flex-wrap: wrap; row-gap: 8px; }
-.inbox-folder-toolbar .list-bar-search-row.gt-toolbar:has(> .needs-more) > .inbox-folder-head { order: 0; flex: 1 1 calc(100% - 5rem); max-width: none; }
-.inbox-folder-toolbar .list-bar-search-row.gt-toolbar:has(> .needs-more) > .needs-more { order: 1; flex: none; margin-left: auto; }
+.inbox-folder-toolbar .list-bar-search-row.gt-toolbar[data-kids~="k-needs-more"] { flex-wrap: wrap; row-gap: 8px; }
+.inbox-folder-toolbar .list-bar-search-row.gt-toolbar[data-kids~="k-needs-more"] > .inbox-folder-head { order: 0; flex: 1 1 calc(100% - 5rem); max-width: none; }
+.inbox-folder-toolbar .list-bar-search-row.gt-toolbar[data-kids~="k-needs-more"] > .needs-more { order: 1; flex: none; margin-left: auto; }
 .needs-tools { display: inline-flex; align-items: center; gap: var(--space-md); flex: none; } /* the robot and the expand-all icon, one group (#22056) */
 .needs-tools > .btn { margin: 0; }
 .needs-tools[hidden] { display: none; } /* Waiting on you has no robot and no Collapse all (task #22678) */
-.inbox-folder-toolbar .list-bar-search-row.gt-toolbar:has(> .needs-more) > :not(.inbox-folder-head, .needs-more) { order: 2; }
-.inbox-folder-toolbar .list-bar-search-row.gt-toolbar:has(> .needs-more) > .team-tb-pills { flex: 0 1 auto; min-width: 0; flex-wrap: wrap; overflow: visible; }
-@media (max-width: 639px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) { #group-table-view[data-group^="hub-inbox"] .inbox-folder-toolbar .list-bar-search-row.gt-toolbar:has(> .needs-more):has(> .inbox-folder-head) > .inbox-folder-head { flex: 1 1 calc(100% - 5rem); } } /* the phone rule above gives the title the whole row: keep More beside it */
-@media (min-width: 768px) { #group-table-view .inbox-folder-toolbar:has(.needs-more):not(:has(.team-toolbar-selecting)) { padding-bottom: calc(var(--tb-bar-h) + 16px); } } /* the selection bar is row three, under the title row and the search row (#15540): its room is kept while nothing is ticked, so the list does not move (#15339) */
+.inbox-folder-toolbar .list-bar-search-row.gt-toolbar[data-kids~="k-needs-more"] > :not(.inbox-folder-head, .needs-more) { order: 2; }
+.inbox-folder-toolbar .list-bar-search-row.gt-toolbar[data-kids~="k-needs-more"] > .team-tb-pills { flex: 0 1 auto; min-width: 0; flex-wrap: wrap; overflow: visible; }
+@media (max-width: 639px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) { #group-table-view[data-group^="hub-inbox"] .inbox-folder-toolbar .list-bar-search-row.gt-toolbar[data-kids~="k-needs-more"][data-kids~="k-inbox-folder-head"] > .inbox-folder-head { flex: 1 1 calc(100% - 5rem); } } /* the phone rule above gives the title the whole row: keep More beside it */
+@media (min-width: 768px) { #group-table-view .inbox-folder-toolbar[data-deep~="d-needs-more"]:not([data-deep~="d-team-toolbar-selecting"]) { padding-bottom: calc(var(--tb-bar-h) + 16px); } } /* the selection bar is row three, under the title row and the search row (#15540): its room is kept while nothing is ticked, so the list does not move (#15339) */
 
 .inbox-age { color: var(--text-muted); white-space: nowrap; } .inbox-age-late { color: var(--warning-text); display: inline-flex; align-items: center; gap: 4px; } .inbox-age-flag { font-size: var(--fs-xl); } /* the wait (#17451, N7): grey and short; past the limit an amber triangle goes with it */.inbox-answers-with-more { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 

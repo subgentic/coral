@@ -58,25 +58,25 @@
 .ia-table.ir-table .artifact-goal-head .ir-name-cell { flex-wrap: wrap; padding-block: 8px; }
 .ia-table .artifact-goal-caption { flex: 1 0 100%; padding-left: 28px; box-sizing: border-box; }
 
-.list-bar-search-row.gt-toolbar.page-header:has(> .artifact-table-controls) { align-items: center; margin-bottom: 0; }
+.list-bar-search-row.gt-toolbar.page-header[data-kids~="k-artifact-table-controls"] { align-items: center; margin-bottom: 0; }
 /* The Operator's comment on task #22620 (over mock v4): the star right after the checkbox, before the file's icon and name, in the head row and grouped too (a goal head keeps its own tracks, which have no star). */
 .ia-table.ir-table :is(.ir-trow, .ir-head) :is(.ir-sel, [data-col=sel]) { order: -2; }
 .ia-table.ir-table :is(.ir-trow, .ir-head) [data-col=star] { order: -1; }
 .ia-table.ir-table .ir-trow .ir-team { justify-self: start; max-width: 100%; } /* starts under its header; ends in its track, not over the uploader (#23675) */
 /* A computer: the title, the search, Group by, then Filters at the far right, on one line (inbox mock v4 and the Operator's comment, task #22620); page_header.css puts the search on a row of its own. */
 @media (min-width: 768px) {
- #group-table-view .list-bar-search-row.gt-toolbar.page-header:has(> .artifact-table-controls) { flex-wrap: nowrap; }
- #group-table-view .list-bar-search-row.gt-toolbar.page-header:has(> .artifact-table-controls)::before { display: none; }
- #group-table-view .list-bar-search-row.gt-toolbar.page-header:has(> .artifact-table-controls) > .inbox-folder-head { order: 1; flex: none; }
- #group-table-view .list-bar-search-row.gt-toolbar.page-header:has(> .artifact-table-controls) > .list-bar-search-wrap { order: 2; flex: 0 1 15rem; }
- #group-table-view .list-bar-search-row.gt-toolbar.page-header:has(> .artifact-table-controls) > .artifact-table-controls { order: 3; flex: none; margin: 0; } /* right after the search (the mock) */
- #group-table-view .list-bar-search-row.gt-toolbar.page-header:has(> .artifact-table-controls) > .list-bar-toggle { order: 4; margin-left: auto; }
- #group-table-view .list-bar-search-row.gt-toolbar.page-header:has(> .artifact-table-controls) > .page-header-actions { order: 5; margin-left: 0; } /* the page's actions (none today) after Filters: their auto margin would split the row */
- #group-table-view .list-bar-search-row.gt-toolbar.page-header:has(> .artifact-table-controls) > .page-header-actions:empty { display: none; } /* and an empty one keeps no gap */
+ #group-table-view .list-bar-search-row.gt-toolbar.page-header[data-kids~="k-artifact-table-controls"] { flex-wrap: nowrap; }
+ #group-table-view .list-bar-search-row.gt-toolbar.page-header[data-kids~="k-artifact-table-controls"]::before { display: none; }
+ #group-table-view .list-bar-search-row.gt-toolbar.page-header[data-kids~="k-artifact-table-controls"] > .inbox-folder-head { order: 1; flex: none; }
+ #group-table-view .list-bar-search-row.gt-toolbar.page-header[data-kids~="k-artifact-table-controls"] > .list-bar-search-wrap { order: 2; flex: 0 1 15rem; }
+ #group-table-view .list-bar-search-row.gt-toolbar.page-header[data-kids~="k-artifact-table-controls"] > .artifact-table-controls { order: 3; flex: none; margin: 0; } /* right after the search (the mock) */
+ #group-table-view .list-bar-search-row.gt-toolbar.page-header[data-kids~="k-artifact-table-controls"] > .list-bar-toggle { order: 4; margin-left: auto; }
+ #group-table-view .list-bar-search-row.gt-toolbar.page-header[data-kids~="k-artifact-table-controls"] > .page-header-actions { order: 5; margin-left: 0; } /* the page's actions (none today) after Filters: their auto margin would split the row */
+ #group-table-view .list-bar-search-row.gt-toolbar.page-header[data-kids~="k-artifact-table-controls"] > .page-header-actions:empty { display: none; } /* and an empty one keeps no gap */
 }
-@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) { .list-bar-search-row:has(> .artifact-table-controls) > .list-bar-toggle { display: none; } } /* a phone's bar is Sort and Group only (the mock) */
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) { .list-bar-search-row[data-kids~="k-artifact-table-controls"] > .list-bar-toggle { display: none; } } /* a phone's bar is Sort and Group only (the mock) */
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
- .list-bar-search-row.gt-toolbar.page-header:has(> .artifact-table-controls) { justify-content: space-between; gap: 4px; flex-wrap: nowrap; }
+ .list-bar-search-row.gt-toolbar.page-header[data-kids~="k-artifact-table-controls"] { justify-content: space-between; gap: 4px; flex-wrap: nowrap; }
  .list-bar-search-row > .artifact-table-controls { padding: 0; gap: 4px; min-width: 0; flex: 1 1 auto; }
  .list-bar-search-row > .artifact-table-controls .btn { min-height: 44px; padding-inline: 6px; }
 }
@@ -85,7 +85,7 @@
 
 .list-bar-search-row.gt-toolbar.page-header > .artifact-table-controls { order: 7; flex: none; }
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
- .list-bar-search-row.gt-toolbar.page-header:has(> .artifact-table-controls)::before { display: none; }
+ .list-bar-search-row.gt-toolbar.page-header[data-kids~="k-artifact-table-controls"]::before { display: none; }
  .list-bar-search-row.gt-toolbar.page-header > .artifact-table-controls { order: 5; flex: 1 1 auto; }
 }
 
@@ -93,8 +93,8 @@
 .ia-table.ir-table [data-col=goal] .ir-link { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Artifacts replaces its controls with selection; it needs no empty second action row. */
-#group-table-view .inbox-folder-toolbar:has(.artifact-table-controls) { padding-bottom: 8px; }
-#group-table-view .list-bar-search-row.gt-toolbar.page-header:has(> .artifact-table-controls).team-toolbar-selecting { min-height: var(--artifact-toolbar-height, 44px); }
+#group-table-view .inbox-folder-toolbar[data-deep~="d-artifact-table-controls"] { padding-bottom: 8px; }
+#group-table-view .list-bar-search-row.gt-toolbar.page-header[data-kids~="k-artifact-table-controls"].team-toolbar-selecting { min-height: var(--artifact-toolbar-height, 44px); }
 
 .artifact-fact-strip .ir-context { min-width: 0; overflow: hidden; }
 .artifact-fact-strip .ir-link { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -115,12 +115,12 @@
 /* Team page, Artifacts tab (mock v4): [search] [All | For review | Saved] ... [Group by] [Upload file]; the count is read, not drawn. */
 @media (min-width: 768px) { #team-panel-artifacts .list-bar-search-row > .share-drop-add { order: 9; margin-left: 0; } #team-panel-artifacts .list-bar-search-row .list-bar-count { display: none; } }
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
- #team-panel-artifacts .list-bar-search-row:has(> .artifact-table-controls) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-inline: 0; }
- #team-panel-artifacts .list-bar-search-row:has(> .artifact-table-controls) > .list-bar-count { display: none; }
- #team-panel-artifacts .list-bar-search-row:has(> .artifact-table-controls) > .list-bar-search-wrap { display: none; } /* mock v4's phone row is Sort, Group, Upload: the search opens from More (Search and filters) */
- #team-panel-artifacts .list-bar-search-row.ta-search-open:has(> .artifact-table-controls) > .list-bar-search-wrap, #team-panel-artifacts .list-bar-search-row:has(> .artifact-table-controls):has(.list-bar-search-wrap input:not(:placeholder-shown)) > .list-bar-search-wrap { display: block; order: 0; flex: 1 1 100%; }
+ #team-panel-artifacts .list-bar-search-row[data-kids~="k-artifact-table-controls"] { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-inline: 0; }
+ #team-panel-artifacts .list-bar-search-row[data-kids~="k-artifact-table-controls"] > .list-bar-count { display: none; }
+ #team-panel-artifacts .list-bar-search-row[data-kids~="k-artifact-table-controls"] > .list-bar-search-wrap { display: none; } /* mock v4's phone row is Sort, Group, Upload: the search opens from More (Search and filters) */
+ #team-panel-artifacts .list-bar-search-row.ta-search-open[data-kids~="k-artifact-table-controls"] > .list-bar-search-wrap, #team-panel-artifacts .list-bar-search-row[data-kids~="k-artifact-table-controls"]:has(.list-bar-search-wrap input:not(:placeholder-shown)) > .list-bar-search-wrap { display: block; order: 0; flex: 1 1 100%; }
  #team-panel-artifacts .list-bar-search-row > .list-bar-more { order: 2; flex: none; }
- #team-panel-artifacts .list-bar-search-row:not(.ta-search-open):has(> .artifact-table-controls) { flex-wrap: nowrap; gap: 8px; } /* Sort, Group, More, Upload stay on one line (mock v4), 8 px apart, each 44 px high */
+ #team-panel-artifacts .list-bar-search-row:not(.ta-search-open)[data-kids~="k-artifact-table-controls"] { flex-wrap: nowrap; gap: 8px; } /* Sort, Group, More, Upload stay on one line (mock v4), 8 px apart, each 44 px high */
  #team-panel-artifacts .list-bar-search-row:not(.ta-search-open) > .list-bar-more { min-width: 44px; }
  #team-panel-artifacts .list-bar-search-row > .artifact-table-controls .btn { padding-inline: 4px; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* a wider Upload or text takes its room from the labels (an ellipsis), never from the gap beside More */
  #team-panel-artifacts .list-bar-search-row .share-drop-add { order: 3; flex: none; min-height: 44px; margin-left: auto; }
