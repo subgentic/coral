@@ -7,6 +7,7 @@ import (
 	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/hubdropbox"
 	"github.com/subgentic/coral/internal/secrets"
+	"github.com/subgentic/coral/internal/server/routes/routekit"
 )
 
 // NewHubDropbox builds the Hub-called Dropbox routes' state from the real stores (#16109). The board store's private mark and tag reads are the gate right before the bytes go; without the store nothing is sent.
@@ -17,7 +18,7 @@ func (h *CloudHandler) NewHubDropbox(coralDir string, bs *board.Store) *HubDropb
 		CoralDir: coralDir,
 		On: func(ctx context.Context) (bool, error) {
 			// A team's computer never shares through the Hub in v1 (coral-hub's Security, #211076): refused here, before prepare, on every route. A record that cannot be read counts as a team's.
-			if machineIsTeam(ctx, hubOwnerRecord) {
+			if machineIsTeam(ctx, routekit.HubOwnerRecord) {
 				return false, nil
 			}
 			s, err := h.ss.GetSettings(ctx)

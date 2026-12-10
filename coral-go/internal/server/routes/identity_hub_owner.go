@@ -20,9 +20,6 @@ import (
 // ProcessStart is when this process started (the routes package's initialisation, which runs first): a stamp made before it is refused, so one captured before a restart is dead after it.
 var ProcessStart = time.Now()
 
-// callerHubOwner is an API-key request that carries a verified owner stamp: the hub's signed-in person.
-const callerHubOwner = "hub_owner"
-
 // hubOwnerStamps holds what the remote needs to verify stamps: the data folder the secrets are in and the time this process started. Each hub link's verifier (with its replay table) is kept while its
 // secret stays the same; a rotated secret makes a new one (#21213: one secret per hub, so two hubs on one Coral both work).
 type hubOwnerStamps struct {

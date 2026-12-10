@@ -100,10 +100,10 @@ func TestOnlyACallThroughTheHubWritesAHubUpdateRow(t *testing.T) {
 	rec := &activityRows{}
 	e.h.Activity = rec.record
 	e.h.hubActivity(context.Background(), localIdentity, board.ActHubUpdateCheck, "", "")
-	e.h.hubActivity(context.Background(), callerIdentity{owner: true, pseudo: "auto"}, board.ActHubUpdateRelaunch, "1.4.131", "1.4.130")
+	e.h.hubActivity(context.Background(), callerIdentity{Owner: true, Pseudo: "auto"}, board.ActHubUpdateRelaunch, "1.4.131", "1.4.130")
 	assert.Empty(t, rec.all())
 	e.h.Activity = nil
-	e.h.hubActivity(context.Background(), callerIdentity{owner: true, pseudo: ownerA}, board.ActHubUpdateCheck, "", "") // no hook: nothing, no panic
+	e.h.hubActivity(context.Background(), callerIdentity{Owner: true, Pseudo: ownerA}, board.ActHubUpdateCheck, "", "") // no hook: nothing, no panic
 }
 
 // Security's INFO a on #13340: the installed version in the note, and the version column, are only what the status reply would show (a plain x.y.z); anything else from the updater's record is left out.
@@ -111,7 +111,7 @@ func TestTheHubUpdateRowCarriesOnlyAPlainVersion(t *testing.T) {
 	e := newRelaunchEnv(t)
 	rec := &activityRows{}
 	e.h.Activity = rec.record
-	id := callerIdentity{owner: true, pseudo: ownerA}
+	id := callerIdentity{Owner: true, Pseudo: ownerA}
 	e.h.hubActivity(context.Background(), id, board.ActHubUpdateRelaunch, "1.4.131", "1.4.130")
 	e.h.hubActivity(context.Background(), id, board.ActHubUpdateRelaunch, "1.4.131", "1.4.130-beta\x1b[31m; rm -rf /")
 	e.h.hubActivity(context.Background(), id, board.ActHubUpdateRelaunch, "v9.9.9 http://evil.example/x", "1.4.130")
@@ -126,7 +126,7 @@ func TestTheHubUpdateRowCarriesOnlyAPlainVersion(t *testing.T) {
 }
 
 // #13370 (the #13340 review's SHOULDs): the two lines a test did not pin.
-func hubUpdateCaller() callerIdentity { return callerIdentity{owner: true, pseudo: "hub-user-a"} }
+func hubUpdateCaller() callerIdentity { return callerIdentity{Owner: true, Pseudo: "hub-user-a"} }
 
 // (a) the row is written with a context that outlives the request: the Hub user who closes the page at once must not lose the record of what they had the computer do.
 func TestTheHubUpdateRowIsWrittenAfterTheClientLeavesNotWithTheRequestContext(t *testing.T) {

@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/subgentic/coral/internal/cloud"
+	"github.com/subgentic/coral/internal/server/routes/routekit"
 	"github.com/subgentic/coral/pkg/tunnel"
 )
 
@@ -29,9 +30,9 @@ const (
 
 func withRecord(t *testing.T, kind, org string, err error) {
 	t.Helper()
-	old := hubOwnerRecord
-	hubOwnerRecord = func(context.Context) (string, string, error) { return kind, org, err }
-	t.Cleanup(func() { hubOwnerRecord = old })
+	old := routekit.HubOwnerRecord
+	routekit.HubOwnerRecord = func(context.Context) (string, string, error) { return kind, org, err }
+	t.Cleanup(func() { routekit.HubOwnerRecord = old })
 }
 
 // teamStamp is the connector's stamp for a team request, as headers.
@@ -144,9 +145,9 @@ func TestTeamHeadersWithoutTheConnectorStampMakeNoOwner(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/api/artifacts", nil)
 	req.Header = teamStamp(teamOrgA, "admin", teamUIDA, teamUser)
 	req.Header.Del(tunnel.ViaHeader)
-	assert.False(t, hubOwnerRequest(req).owner)
+	assert.False(t, hubOwnerRequest(req).Owner)
 	req.Header.Set(tunnel.ViaHeader, "forged")
-	assert.False(t, hubOwnerRequest(req).owner)
+	assert.False(t, hubOwnerRequest(req).Owner)
 }
 
 // The personal truth table is what it was: the marker, the hub user and the enrolled label decide, and a team stamp on a personal machine is ignored.
@@ -175,7 +176,7 @@ func TestPersonalMachineIgnoresTheTeamStamp(t *testing.T) {
 		allowed, _ := ownerRouteCall(t, tc.hdr)
 		assert.Equal(t, tc.want, allowed, tc.name)
 		// With no source wired at all, the same.
-		hubOwnerRecord = nil
+		routekit.HubOwnerRecord = nil
 		allowed, _ = ownerRouteCall(t, tc.hdr)
 		assert.Equal(t, tc.want, allowed, tc.name+" (no record source)")
 	}
@@ -185,13 +186,13 @@ func TestPersonalMachineIgnoresTheTeamStamp(t *testing.T) {
 func TestEveryOwnerRouteRefusesATeamMachineWithNoOrganisationOrAnotherOne(t *testing.T) {
 	resetOwnerState(t)
 	withLabel(t, "", nil)
-	require.NotEmpty(t, ownerRefusals)
+	require.NotEmpty(t, routekit.OwnerRefusals)
 	for _, record := range []struct {
 		name, kind, org string
 		err             error
 	}{{"no organisation", "team", "", nil}, {"unreadable", "", "", errors.New("db")}, {"another organisation", "team", teamOrgB, nil}} {
 		withRecord(t, record.kind, record.org, record.err)
-		for key := range ownerRefusals {
+		for key := range routekit.OwnerRefusals {
 			method, pattern, _ := strings.Cut(key, " ")
 			path := strings.NewReplacer("{hex64}", strings.Repeat("a", 64), "{id}", "1", "{project}", "team").Replace(pattern)
 			req := httptest.NewRequest(method, path, nil)
@@ -203,7 +204,7 @@ func TestEveryOwnerRouteRefusesATeamMachineWithNoOrganisationOrAnotherOne(t *tes
 	}
 	// And with the right organisation every one of them lets the stamped owner in.
 	withRecord(t, "team", teamOrgA, nil)
-	for key := range ownerRefusals {
+	for key := range routekit.OwnerRefusals {
 		method, pattern, _ := strings.Cut(key, " ")
 		path := strings.NewReplacer("{hex64}", strings.Repeat("a", 64), "{id}", "1", "{project}", "team").Replace(pattern)
 		req := httptest.NewRequest(method, path, nil)
@@ -243,7 +244,7 @@ func TestTeamMachineOnTheUpdateRoutes(t *testing.T) {
 		withRecord(t, tc.kind, tc.org, tc.err)
 		req := httptest.NewRequest(http.MethodGet, tunnel.UpdateStatusPath, nil)
 		req.Header = tc.hdr
-		assert.Equal(t, tc.want, hubOwnerRequest(req).owner, tc.name)
+		assert.Equal(t, tc.want, hubOwnerRequest(req).Owner, tc.name)
 	}
 }
 
@@ -255,26 +256,26 @@ func TestTeamIdentityCarriesTheRecordedOrganisationAndTheStampedPerson(t *testin
 	req := httptest.NewRequest(http.MethodGet, "/api/artifacts", nil)
 	req.Header = teamStamp(teamOrgA, "admin", teamUIDB, teamUser)
 	id := hubOwnerRequest(req)
-	require.True(t, id.owner)
-	assert.True(t, id.team)
-	assert.Equal(t, teamOrgA, id.org)
-	assert.Equal(t, teamUIDB, id.hubUserID)
-	assert.Equal(t, teamUser, id.pseudo)
-	assert.False(t, id.local)
+	require.True(t, id.Owner)
+	assert.True(t, id.Team)
+	assert.Equal(t, teamOrgA, id.Org)
+	assert.Equal(t, teamUIDB, id.HubUserID)
+	assert.Equal(t, teamUser, id.Pseudo)
+	assert.False(t, id.Local)
 
 	withRecord(t, "personal", "", nil)
 	withLabel(t, ownerLabel, nil)
 	id = hubOwnerRequest(httptest.NewRequest(http.MethodGet, "/api/artifacts", nil))
-	assert.False(t, id.owner, "no stamp, no owner")
+	assert.False(t, id.Owner, "no stamp, no owner")
 	req = httptest.NewRequest(http.MethodGet, "/api/artifacts", nil)
 	for k, v := range ownerHeaders(ownerLabel) {
 		req.Header.Set(k, v)
 	}
 	id = hubOwnerRequest(req)
-	assert.True(t, id.owner)
-	assert.False(t, id.team)
-	assert.Empty(t, id.org)
-	assert.Empty(t, id.hubUserID)
+	assert.True(t, id.Owner)
+	assert.False(t, id.Team)
+	assert.Empty(t, id.Org)
+	assert.Empty(t, id.HubUserID)
 }
 
 // A team's machine has no person to confirm: nothing is "missing", Confirm owner answers 409, an armed adoption records nothing from the personal marker, and the status says "team" without the
@@ -282,8 +283,8 @@ func TestTeamIdentityCarriesTheRecordedOrganisationAndTheStampedPerson(t *testin
 func TestTeamMachineOffersNoOwnerConfirmation(t *testing.T) {
 	e := newOwnerLabelEnv(t)
 	e.store.kind, e.store.org = "team", teamOrgA
-	hubOwnerRecord = e.store.OwnerRecord
-	t.Cleanup(func() { hubOwnerRecord = nil })
+	routekit.HubOwnerRecord = e.store.OwnerRecord
+	t.Cleanup(func() { routekit.HubOwnerRecord = nil })
 
 	missing, known := e.h.ownerLabelState(context.Background())
 	assert.False(t, missing, "an empty label is nothing missing on a team's machine")
@@ -298,7 +299,7 @@ func TestTeamMachineOffersNoOwnerConfirmation(t *testing.T) {
 	assert.Contains(t, rec.Body.String(), `"label_missing":false`)
 
 	// Even armed (a second path to the same function), the personal marker with a valid user adopts nothing.
-	_, ok, _ := armOwnerAdoption(ownerNow(), "")
+	_, ok, _ := armOwnerAdoption(routekit.OwnerNow(), "")
 	require.True(t, ok)
 	// The personal marker, and a complete team stamp (which the owner check passes: the adoption's own guard is what stops it recording the person as the owner).
 	for name, hdr := range map[string]http.Header{
@@ -311,12 +312,12 @@ func TestTeamMachineOffersNoOwnerConfirmation(t *testing.T) {
 		}(),
 		"a complete team stamp": teamStamp(teamOrgA, "admin", teamUIDA, ownerLabel),
 	} {
-		_, ok, _ = armOwnerAdoption(ownerNow(), "")
+		_, ok, _ = armOwnerAdoption(routekit.OwnerNow(), "")
 		require.True(t, ok, name)
 		req := httptest.NewRequest(http.MethodGet, "/api/custom-models", nil)
 		req.Header = hdr
-		assert.False(t, adoptOwnerFromRequest(req), name)
-		assert.False(t, ownerLabelMissingFor(req), name)
+		assert.False(t, routekit.AdoptOwnerFromRequest(req), name)
+		assert.False(t, routekit.OwnerLabelMissingFor(req), name)
 	}
 	assert.Empty(t, e.store.adopted)
 	assert.Empty(t, e.store.label)
@@ -333,17 +334,17 @@ func TestTeamMachineOffersNoOwnerConfirmation(t *testing.T) {
 func TestUnreadableRecordAdoptsNothing(t *testing.T) {
 	e := newOwnerLabelEnv(t)
 	e.store.recErr = errors.New("db")
-	hubOwnerRecord = e.store.OwnerRecord
-	t.Cleanup(func() { hubOwnerRecord = nil })
+	routekit.HubOwnerRecord = e.store.OwnerRecord
+	t.Cleanup(func() { routekit.HubOwnerRecord = nil })
 	_, known := e.h.ownerLabelState(context.Background())
 	assert.False(t, known)
-	_, ok, _ := armOwnerAdoption(ownerNow(), "")
+	_, ok, _ := armOwnerAdoption(routekit.OwnerNow(), "")
 	require.True(t, ok)
 	req := httptest.NewRequest(http.MethodGet, "/api/custom-models", nil)
 	for k, v := range ownerHeaders(ownerLabel) {
 		req.Header.Set(k, v)
 	}
-	assert.False(t, adoptOwnerFromRequest(req))
+	assert.False(t, routekit.AdoptOwnerFromRequest(req))
 	assert.Empty(t, e.store.adopted)
 }
 

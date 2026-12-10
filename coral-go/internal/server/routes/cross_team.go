@@ -138,7 +138,7 @@ func (h *BoardHandler) GetBoardSettings(w http.ResponseWriter, r *http.Request) 
 	if cloud.Tunneled(r) {
 		w.Header().Set("Cache-Control", "no-store") // the owner's reply holds the health setup (#5307)
 	}
-	if cloud.Tunneled(r) && !hubOwnerRequest(r).owner {
+	if cloud.Tunneled(r) && !hubOwnerRequest(r).Owner {
 		// The health check's configuration (its recipient, its default reviewers) is the
 		// local dashboard's: Coral Hub's view of the settings leaves it out (Security's #4176
 		// rule 17, on step 2), except for this computer's owner (#5307), who sets it through the hub.
@@ -244,7 +244,7 @@ func (h *BoardHandler) UpdateBoardSettings(w http.ResponseWriter, r *http.Reques
 			// the organisation: hubOwnerRequest) may set them through the settings route, as through the four switch routes, under the same local lock, the same rate limit, a record naming the hub user and a
 			// notice on the board. The table's owner route has refused everyone else already; it is checked again here because these settings decide what Coral types into every agent.
 			hubID = hubOwnerRequest(r)
-			if !hubID.owner {
+			if !hubID.Owner {
 				writeJSON(w, http.StatusForbidden, map[string]string{"code": "owner_only", "error": "only the owner of this computer can change cross-team settings through Coral Hub"})
 				return
 			}
@@ -825,7 +825,7 @@ func (h *BoardHandler) recordHubSettings(w http.ResponseWriter, r *http.Request,
 		edits = append(edits, board.HubSettingsEdit{Field: "cross_team_servers", Old: strings.Join(before.CrossTeamServers, ","), New: strings.Join(after.CrossTeamServers, ",")})
 	}
 	ctx := context.WithoutCancel(r.Context())
-	if err := h.bs.RecordHubSettingsChange(ctx, project, id.pseudo, id.hubUserID, r.Method, r.URL.Path, hubOperatorUser(r) == "", switches, edits); err != nil {
+	if err := h.bs.RecordHubSettingsChange(ctx, project, id.Pseudo, id.HubUserID, r.Method, r.URL.Path, hubOperatorUser(r) == "", switches, edits); err != nil {
 		slog.Warn("[cloud] Coral Hub's change of cross-team settings was not recorded and is undone", "board", project, "error", err)
 		undo := board.BoardSettingsUpdate{}
 		if u.CrossTeamMessaging != nil {
@@ -859,7 +859,7 @@ func (h *BoardHandler) recordHubSettings(w http.ResponseWriter, r *http.Request,
 	}
 	notices := []string{}
 	for _, c := range switches {
-		notices = append(notices, textHubSwitchNotice(id.pseudo, c.Key == board.SwitchFiles, c.New, true))
+		notices = append(notices, textHubSwitchNotice(id.Pseudo, c.Key == board.SwitchFiles, c.New, true))
 	}
 	for _, e := range edits {
 		what := "the servers it accepts messages from"
@@ -871,7 +871,7 @@ func (h *BoardHandler) recordHubSettings(w http.ResponseWriter, r *http.Request,
 		case "goal_requests":
 			what = "whether other teams may ask it to create a task for a goal"
 		}
-		notices = append(notices, textHubSettingsNotice(id.pseudo, what))
+		notices = append(notices, textHubSettingsNotice(id.Pseudo, what))
 	}
 	for _, n := range notices {
 		if _, err := h.bs.PostHubNotice(ctx, project, n); err != nil {
@@ -881,7 +881,7 @@ func (h *BoardHandler) recordHubSettings(w http.ResponseWriter, r *http.Request,
 	if len(notices) > 0 && h.notifyFn != nil {
 		h.notifyFn(project)
 	}
-	slog.Info("[cloud] Coral Hub's owner changed cross-team settings", "board", project, "switches", len(switches), "edits", len(edits), "hub_user", id.pseudo)
+	slog.Info("[cloud] Coral Hub's owner changed cross-team settings", "board", project, "switches", len(switches), "edits", len(edits), "hub_user", id.Pseudo)
 	return true
 }
 

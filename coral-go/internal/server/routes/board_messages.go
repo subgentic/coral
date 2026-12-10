@@ -1006,7 +1006,7 @@ func (h *BoardHandler) listMessagesPaged(w http.ResponseWriter, r *http.Request,
 // answering the Operator is the owner's alone. It reports whether it refused. A plain post, a reply to any other message and a request from this computer are not touched. The message is read only for a
 // request that could be refused.
 func (h *BoardHandler) refuseReplyToOperatorAsk(w http.ResponseWriter, r *http.Request, project string, replyTo int64) bool {
-	if replyTo <= 0 || !cloud.Tunneled(r) || hubOwnerRequest(r).owner {
+	if replyTo <= 0 || !cloud.Tunneled(r) || hubOwnerRequest(r).Owner {
 		return false
 	}
 	asked, err := h.bs.GetMessageByID(r.Context(), project, replyTo)

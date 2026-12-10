@@ -109,11 +109,11 @@ func (h *SessionsHandler) artifactCommentCaller(r *http.Request) (c commentCalle
 			return commentCaller{}, http.StatusForbidden, "forged_tunnel_stamp"
 		}
 		if ownerCommentRequest(r) {
-			if id := hubOwnerRequest(r); id.owner && id.team {
+			if id := hubOwnerRequest(r); id.Owner && id.Team {
 				// A team's machine (#7061): the owner is several people, so the author is the stamped person, not the machine's one owner identity: the organisation (the record's, which the stamp matched) and
 				// the person's stable id in it are the identity, and the label they are shown by is the display name. The same person in two organisations is two identities.
-				return commentCaller{Kind: commentCallerOwner, Issuer: commentTeamIssuer(id.org), Subject: id.hubUserID, Name: cleanCommentName(id.pseudo), ViaHub: true, TeamOwner: id.teamOwner}, 0, ""
-			} else if id.owner {
+				return commentCaller{Kind: commentCallerOwner, Issuer: commentTeamIssuer(id.Org), Subject: id.HubUserID, Name: cleanCommentName(id.Pseudo), ViaHub: true, TeamOwner: id.TeamOwner}, 0, ""
+			} else if id.Owner {
 				// The Hub's owner, by every check of hubOwnerRequest (the stamp, the owner marker, the enrolled label), on an owner write route: the owner's own identity, the server's (ownerIdentity), never the
 				// stamped hub user: that is used for the check only (#7052).
 				issuer, subject, name := h.ownerIdentity(r)

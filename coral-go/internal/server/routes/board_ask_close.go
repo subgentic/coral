@@ -46,7 +46,7 @@ func (h *BoardHandler) CloseAsk(w http.ResponseWriter, r *http.Request) {
 	// and a guide were answered owner_only); the authentic connector stamp and the owner check are asked again so this reads on its own. Only this route takes it: nothing else treats the owner's label as the Operator.
 	var hubOwner *callerIdentity
 	if a := callerActor(r); a.Kind == ActorHub && !strings.EqualFold(a.Name, "Operator") && cloud.TunneledAuthentic(r) {
-		if oid := hubOwnerRequest(r); oid.owner {
+		if oid := hubOwnerRequest(r); oid.Owner {
 			hubOwner = &oid
 			actor, verified = "Operator", true
 		}

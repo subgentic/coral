@@ -46,12 +46,12 @@ func activityMetaFor(r *http.Request, title, note string) board.ActivityMeta {
 // the label itself: not an email, not a name), and "hub:unknown" for a request that is not an authentic owner's.
 func activityActor(id callerIdentity) string {
 	switch {
-	case id.local:
+	case id.Local:
 		return "local"
-	case id.owner && id.hubUserID != "":
-		return "hub:" + id.hubUserID
-	case id.owner && id.pseudo != "":
-		sum := sha256.Sum256([]byte(id.pseudo))
+	case id.Owner && id.HubUserID != "":
+		return "hub:" + id.HubUserID
+	case id.Owner && id.Pseudo != "":
+		sum := sha256.Sum256([]byte(id.Pseudo))
 		return "hub:" + hex.EncodeToString(sum[:6])
 	}
 	return "hub:unknown"
@@ -196,10 +196,10 @@ func (h *BoardHandler) ListActivity(w http.ResponseWriter, r *http.Request) {
 	scoped := ""
 	var ownerRows *board.ActivityFilter
 	if cloud.Tunneled(r) || r.Header.Get(tunnel.ViaHeader) != "" {
-		if id := hubOwnerRequest(r); id.team {
+		if id := hubOwnerRequest(r); id.Team {
 			scoped = activityActor(id)
 			f.Actor = scoped
-		} else if id.owner {
+		} else if id.Owner {
 			// A personal computer (#21435): the Hub reads the owner's rows alone: the person at the computer, the Hub's owner (the self-hosted Hub's stamp, and this account's own label), and the owner's agent
 			// files. Not hub:unknown and not any other hub:<x>: the Hub refused the whole page for those, and they are not the owner's to read.
 			ownerRows = &board.ActivityFilter{Actors: []string{"local", "hub:owner", activityActor(id)}, ActorPrefixes: []string{"agent:"}}

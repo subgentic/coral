@@ -16,6 +16,7 @@ import (
 	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/cliauth"
 	"github.com/subgentic/coral/internal/cloud"
+	"github.com/subgentic/coral/internal/server/routes/routekit"
 	"github.com/subgentic/coral/internal/store"
 	"github.com/subgentic/coral/pkg/tunnel"
 )
@@ -26,21 +27,19 @@ import (
 // request whose claimed identity doesn't match is logged and counted, never refused.
 // The report (GET /api/system/identity-report) says what strict mode would break.
 
-// Caller types counted by the observer.
+// Caller types counted by the observer: the kinds live in routekit (task #25654), where the caller checks read them.
 const (
-	callerAgentToken    = "agent_token"     // an agent tool with a valid session token
-	callerAgentBadToken = "agent_bad_token" // an unknown or revoked token
-	callerAgentNoToken  = "agent_no_token"  // coral-board / coral-agent / a hook, no token
-	callerDashCookie    = "dashboard_cookie"
-	callerDashNoCookie  = "dashboard_no_cookie" // this computer's browser, no session cookie
-	callerHub           = "coral_hub"           // through the Coral Hub tunnel
-	// callerKeyLink is a self-hosted Hub's request key carried through its key link's in-process tunnel (#21220): the tunnel's rules and the link's cap, as callerHub, but never the person
-	// (humanInputCaller is false): typing into a terminal, answering a prompt and the person-only routes wait for the link's own owner stamp (#21261).
-	callerKeyLink       = "coral_hub_key_link"
-	callerAPIKey        = "api_key"
-	callerLocalOther    = "local_other" // curl, scripts, the CLI without a token
-	callerCLISigned     = "cli_signed"  // a command-line signature (#3418): the local Operator
-	callerOpen          = "open"        // the liveness check and the command line's hello
+	callerAgentToken    = routekit.CallerAgentToken
+	callerAgentBadToken = routekit.CallerAgentBadToken
+	callerAgentNoToken  = routekit.CallerAgentNoToken
+	callerDashCookie    = routekit.CallerDashCookie
+	callerDashNoCookie  = routekit.CallerDashNoCookie
+	callerHub           = routekit.CallerHub
+	callerKeyLink       = routekit.CallerKeyLink
+	callerAPIKey        = routekit.CallerAPIKey
+	callerLocalOther    = routekit.CallerLocalOther
+	callerCLISigned     = routekit.CallerCLISigned
+	callerOpen          = routekit.CallerOpen
 	mismatchCrossBoard  = "cross_board"
 	mismatchImpersonate = "impersonation"
 	mismatchOperator    = "operator"
@@ -66,14 +65,6 @@ type IdentityMismatch struct {
 	Claimed  string `json:"claimed"`
 	Field    string `json:"field"`
 	Request  string `json:"request"`
-}
-
-type verifiedSessionKey struct{}
-
-// VerifiedSession is the agent session a request's token belongs to, if any.
-func VerifiedSession(ctx context.Context) (*store.SessionTokenOwner, bool) {
-	o, ok := ctx.Value(verifiedSessionKey{}).(*store.SessionTokenOwner)
-	return o, ok
 }
 
 // IdentityObserver counts callers and logs identity mismatches.
@@ -524,61 +515,6 @@ func (o *IdentityObserver) refuseDetail(w http.ResponseWriter, status int, code,
 	o.refused[code]++
 	o.mu.Unlock()
 	writeJSON(w, status, map[string]any{"error": msg, "code": code, "detail": detail})
-}
-
-// callerKindKey holds a token-less request's caller type (classify) in its context.
-type callerKindKey struct{}
-
-// humanInputCaller reports whether a request that types into an agent comes from
-// a person: the dashboard (signed in, or this computer's browser), Coral Hub (its
-// tunnel admits input only at Interact) or the operator's signed command line.
-// An agent's token or tool, an API key or any other caller is automation, and its
-// input goes through the automated-input gate (#3431). Unclassified (no observer
-// in the chain) counts as automation: the gate then types at once unless a
-// prompt is open.
-func humanInputCaller(r *http.Request) bool {
-	if r.Header.Get(store.SessionTokenHeader) != "" {
-		return false
-	}
-	if _, ok := r.Context().Value(verifiedSessionKey{}).(*store.SessionTokenOwner); ok {
-		return false
-	}
-	switch kind, _ := r.Context().Value(callerKindKey{}).(string); kind {
-	case callerDashCookie, callerDashNoCookie:
-		return true
-	case callerHub:
-		// Only the connector's own per-process stamp: any process can send an
-		// X-Coral-Via-Tunnel header (Backend's #3431 review).
-		return cloud.TunneledAuthentic(r)
-	case callerHubOwner:
-		// An API-key request with a genuine owner stamp (identity_hub_owner.go): the hub's signed-in person.
-		return true
-	case callerCLISigned:
-		// Only a signature the middleware checked: any process can send the
-		// header. Unchecked (strict mode off), the CLI's input is gated like a
-		// script's, which still types at once while no prompt is open.
-		return cliauth.Verified(r)
-	}
-	return false
-}
-
-// operatorOrKeyCaller reports whether the request is the Operator's: a person (humanInputCaller), or the server's own
-// API key, which is how a hub reaches a registered server (pkg/hubproxy sends "Authorization: Bearer <key>" and nothing of the browser) and which the identity
-// layer already treats as the Operator (actorFor). The identity middleware refuses a key that is not valid before any handler runs, so a token-less request of
-// the api_key kind has one. An agent's session token is never the Operator, whatever else the request carries. Used where a person's own data is at stake and the
-// hub must be able to act for them (the saved messages, #4551); input to an agent keeps the stricter humanInputCaller.
-func operatorOrKeyCaller(r *http.Request) bool {
-	if humanInputCaller(r) {
-		return true
-	}
-	if r.Header.Get(store.SessionTokenHeader) != "" {
-		return false
-	}
-	if _, ok := r.Context().Value(verifiedSessionKey{}).(*store.SessionTokenOwner); ok {
-		return false
-	}
-	kind, _ := r.Context().Value(callerKindKey{}).(string)
-	return kind == callerAPIKey
 }
 
 // classify names the caller of a request that carries no session token.

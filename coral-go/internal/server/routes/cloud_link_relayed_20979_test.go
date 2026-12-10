@@ -13,6 +13,7 @@ import (
 
 	"github.com/subgentic/coral/internal/cloud"
 	"github.com/subgentic/coral/internal/devicekey"
+	"github.com/subgentic/coral/internal/server/routes/routekit"
 	"github.com/subgentic/coral/internal/store"
 	"github.com/subgentic/coral/pkg/tunnel"
 )
@@ -63,10 +64,10 @@ func rlBase(kind devicekey.Kind) rlCall {
 
 func (c rlCall) run(t *testing.T) (*httptest.ResponseRecorder, bool) {
 	t.Helper()
-	oldSigner, oldLabel := relayedSignerMode, hubOwnerLabel
+	oldSigner, oldLabel := relayedSignerMode, routekit.HubOwnerLabel
 	relayedSignerMode = func(context.Context, string) (string, bool, bool) { return c.mode, c.owner, c.found }
-	hubOwnerLabel = func(context.Context) (string, error) { return rlOwner, nil }
-	t.Cleanup(func() { relayedSignerMode, hubOwnerLabel = oldSigner, oldLabel })
+	routekit.HubOwnerLabel = func(context.Context) (string, error) { return rlOwner, nil }
+	t.Cleanup(func() { relayedSignerMode, routekit.HubOwnerLabel = oldSigner, oldLabel })
 	read := c.body
 	if c.body2 != "" {
 		read = c.body2
@@ -168,10 +169,10 @@ func TestOnlyTheOwnerCheckInsideRelayedLinkRefusesANonOwnerHubPerson(t *testing.
 }
 
 func TestRelayedLinkIsShutWhileTheGateIsShut(t *testing.T) {
-	old, oldLabel := relayedSignerMode, hubOwnerLabel
+	old, oldLabel := relayedSignerMode, routekit.HubOwnerLabel
 	relayedSignerMode = func(context.Context, string) (string, bool, bool) { return "interact", true, true }
-	hubOwnerLabel = func(context.Context) (string, error) { return rlOwner, nil }
-	t.Cleanup(func() { relayedSignerMode, hubOwnerLabel = old, oldLabel })
+	routekit.HubOwnerLabel = func(context.Context) (string, error) { return rlOwner, nil }
+	t.Cleanup(func() { relayedSignerMode, routekit.HubOwnerLabel = old, oldLabel })
 	for _, k := range rlKinds {
 		c := rlBase(k)
 		r := httptest.NewRequest(c.method, c.target, strings.NewReader(c.body))

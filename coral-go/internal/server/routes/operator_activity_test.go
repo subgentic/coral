@@ -210,23 +210,23 @@ func TestAPersonalComputersHubActorLabelMatchesTheVectorsInTheAPINote(t *testing
 	note, err := os.ReadFile("../../../docs/activity-api.md")
 	require.NoError(t, err)
 	for label, want := range vectors {
-		assert.Equal(t, "hub:"+want, activityActor(callerIdentity{owner: true, pseudo: label}), label)
+		assert.Equal(t, "hub:"+want, activityActor(callerIdentity{Owner: true, Pseudo: label}), label)
 		assert.Contains(t, string(note), "`"+label+"`", "the note names the vector's label")
 		assert.Contains(t, string(note), "`hub:"+want+"`", "the note names the vector's value for "+label)
 	}
 }
 
 func TestTheActorLabelIsTheStableIdOrAHashNeverTheNameOrTheEmail(t *testing.T) {
-	assert.Equal(t, "local", activityActor(callerIdentity{local: true, owner: true, pseudo: "local"}))
+	assert.Equal(t, "local", activityActor(callerIdentity{Local: true, Owner: true, Pseudo: "local"}))
 	id := "hub-uid-" + strings.Repeat("ab", 16)
-	assert.Equal(t, "hub:"+id, activityActor(callerIdentity{owner: true, team: true, hubUserID: id, pseudo: "Rich"}), "the stable id is the label")
-	got := activityActor(callerIdentity{owner: true, pseudo: "Rich Knorowski <rich@example.com>"})
+	assert.Equal(t, "hub:"+id, activityActor(callerIdentity{Owner: true, Team: true, HubUserID: id, Pseudo: "Rich"}), "the stable id is the label")
+	got := activityActor(callerIdentity{Owner: true, Pseudo: "Rich Knorowski <rich@example.com>"})
 	assert.True(t, strings.HasPrefix(got, "hub:"))
 	assert.NotContains(t, got, "Rich")
 	assert.NotContains(t, got, "@")
-	assert.Equal(t, got, activityActor(callerIdentity{owner: true, pseudo: "Rich Knorowski <rich@example.com>"}), "the same account is the same label")
+	assert.Equal(t, got, activityActor(callerIdentity{Owner: true, Pseudo: "Rich Knorowski <rich@example.com>"}), "the same account is the same label")
 	assert.Equal(t, "hub:unknown", activityActor(callerIdentity{}), "a request that is not an authentic owner's names nobody")
-	assert.Equal(t, "hub:unknown", activityActor(callerIdentity{pseudo: "Rich"}))
+	assert.Equal(t, "hub:unknown", activityActor(callerIdentity{Pseudo: "Rich"}))
 	// a request with a stamp that is not authentic is recorded as the Hub, by nobody
 	forged := httptest.NewRequest("POST", "/", nil)
 	forged.Header.Set(tunnel.ViaHeader, "not-the-secret")

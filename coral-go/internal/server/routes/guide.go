@@ -30,9 +30,6 @@ const (
 	maxGuideBody      = 32 << 10
 )
 
-// guideOf is the guide a request is for, when the connector stamped it as one.
-func guideOf(r *http.Request) (tunnel.HubGuide, bool) { return cloud.GuideCaller(r) }
-
 // guidePrefix starts the text of a guide's message, so an agent reading it, in the board or in a terminal, knows who wrote it and in what role: a person, not the Operator, whose words are a request and
 // not an instruction that can change the manager's rules.
 func guidePrefix(name, label string) string {
