@@ -15,6 +15,7 @@ const BASE = require('./test_base').BASE;
     const ev = async expression => { const r = await Runtime.evaluate({ expression, returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails).slice(0, 400)); return r.result.value; };
     const { waitFor } = require('./helpers/wait').bind(ev);
     let cloud = true;
+    let pinned; // the Hub's coral_pinned in the mocked /api/account (undefined: not sent)
     try {
         await Promise.all([Page.enable(), Runtime.enable(), Network.enable()]);
         await Network.setCacheDisabled({ cacheDisabled: true });
@@ -23,7 +24,7 @@ const BASE = require('./test_base').BASE;
         const json = (id, status, body) => Fetch.fulfillRequest({ requestId: id, responseCode: status, responseHeaders: [{ name: 'Content-Type', value: 'application/json' }], body: Buffer.from(JSON.stringify(body)).toString('base64') });
         safePaused(client, async e => {
             const u = e.request.url;
-            if (u.endsWith('/api/account')) return json(e.requestId,200,{nav:[{key:'account'}]});
+            if (u.endsWith('/api/account')) return json(e.requestId,200,pinned === undefined ? {nav:[{key:'account'}]} : {nav:[{key:'account'}], coral_pinned: pinned});
             if (u.endsWith('/auth/session')) return json(e.requestId, 200, { authenticated: true, email: 'tester@example.com', csrf: 'x' });
             if (/\/api\/servers(\?|$)/.test(u)) return json(e.requestId, 200, { servers: [] });
             if (/\/api\/sessions\/live(\?|$)/.test(u)) return json(e.requestId, 200, cloud ? { sessions: [], servers: [] } : []);
@@ -87,6 +88,20 @@ const BASE = require('./test_base').BASE;
             assert.equal(section.find(e=>e.label==='GitHub').href,'https://github.com/subgentic/coral');
             assert.ok(section.every(e=>!e.target),width+': same-tab destinations');
         }
+        console.log('1b. The Hub\'s pinned Coral version: one quiet line under the email, only for a plain version');
+        const pinnedRow = `(()=>{const r=document.querySelector('#cloud-account-menu .cloud-account-version');return r?{text:r.textContent,role:r.getAttribute('role'),next:r.previousElementSibling.className,items:document.querySelectorAll('#cloud-account-menu [role=menuitem]').length}:null})()`;
+        for (const [value, want] of [['2.1.36', 'Coral v2.1.36 (Hub)'], ['2.1.40-rc2', 'Coral v2.1.40-rc2 (Hub)'], [undefined, null], ['2.1.36<script>', null], ['99999.1.1', null], [2.1, null], ['', null]]) {
+            pinned = value;
+            await open();
+            await waitFor(`!!document.querySelector('#cloud-account-menu a[href="/account"]') && !document.querySelector('#cloud-account-menu a[href="/saved"]')`, 'the account answered');
+            const row = await ev(pinnedRow);
+            if (want === null) assert.equal(row, null, JSON.stringify(value) + ': no row');
+            else {
+                assert.equal(row.text, want); assert.equal(row.role, null, 'not a menu item'); assert.equal(row.next, 'cloud-account-email', 'right under the email'); assert.equal(row.items, 6, 'the menu items are unchanged');
+                if (process.env.CORAL_SCREENSHOT_DIR) { await ev(`document.querySelector('.cloud-account-btn').click(); true`); fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR, { recursive: true }); fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/hub-account-pinned.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); }
+            }
+        }
+        pinned = undefined;
         console.log('2. A local Coral has no account menu');
         cloud = false;
         await open();

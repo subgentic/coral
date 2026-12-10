@@ -200,21 +200,19 @@ export function installCloudFetch() {
     };
 }
 
-const signOut = signOutThisBrowser; // drafts, pending messages, recent folders, stars and panel requests go before the session does (#3681, #4164)
 
 const navLink = ([text, href]) => h('a', { className: 'menu-item overflow-menu-item', role: 'menuitem', href, text });
 
 function buildAccountMenu(email) {
     // The desktop account menu is the phone drawer's list (#14764, #14718): Settings, Account, Docs, Computers, GitHub, Sign out, in that order, and nothing else. Account is the Hub's own page on this origin (a plain link, same tab); the Hub's other pages
     // (Saved for later, Usage, Billing, Team...) are reached from Account. Until the account answers (and for an older Hub, or a failed read) Account is the default entry.
-    const accountEntry = navLink(ACCOUNT_NAV.account);
     const button = (text, run) => h('button', { type: 'button', className: 'menu-item overflow-menu-item', role: 'menuitem', text, onclick: run });
-    const signOutBtn = button('Sign out', signOut);
-    const github = h('a', { className: 'menu-item overflow-menu-item', role: 'menuitem', href: 'https://github.com/subgentic/coral', text: 'GitHub' });
+    const signOutBtn = button('Sign out', signOutThisBrowser); // drafts, pending messages, recent folders, stars and panel requests go before the session does (#3681, #4164)
+    const github = navLink(['GitHub', 'https://github.com/subgentic/coral']);
     const menu = h('div', { className: 'menu cloud-account-menu', id: 'cloud-account-menu', 'data-coral-hook': 'account-menu', hidden: true, role: 'menu' },
         h('div', { className: 'cloud-account-email', text: email, title: email }),
         button('Settings', () => { setOpen(false); window.showSettingsModal?.(); }),
-        accountEntry,
+        navLink(ACCOUNT_NAV.account),
         button('Docs', () => { setOpen(false); window.switchNavTab?.('docs'); }),
         button('Computers', () => { setOpen(false); importOnce('./servers.js', 'the computer list').then(m => m.showServersModal(), () => {}); }),
         github, signOutBtn,
@@ -242,7 +240,8 @@ function buildAccountMenu(email) {
     // A Hub that sends no `nav` (an older one, or a failed read) keeps Saved for later. There is no Usage link: Analytics is the sidebar's page and reads the linked computers (#19569).
     const saved = navLink(ACCOUNT_NAV.saved); signOutBtn.before(saved);
     readAccount().then(d => {
-        const entries = accountNavEntries(d && d.nav);
+        if (d?.coral_pinned) importOnce('./account_pinned.js').then(m => m.showPinned(menu, d), () => {}); // one quiet line under the email (task #25573)
+        const entries = accountNavEntries(d?.nav);
         if (entries) { saved.remove(); signOutBtn.before(...entries.filter(e => e !== ACCOUNT_NAV.account).map(navLink)); return; }
     });
     return h('div', { className: 'cloud-account-wrapper' }, btn, menu);
