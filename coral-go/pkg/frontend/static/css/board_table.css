@@ -55,7 +55,7 @@
 /* The open message: the whole text in an 80-character column; the head's snippet gives way to it. */
 .mb-table .mb-message:not(.mb-open) > :not(.mb-row-toggle):not(.mb-message-header) { display: none; }
 .mb-row-status .is-answered { border: 0; color: var(--success-text); background: color-mix(in srgb, var(--success-text) 14%, transparent); }
-.mb-row-status .mb-ask-badge.mb-external-badge.is-withdrawn { border: 0; color: var(--text-secondary); background: var(--bg-tertiary); } /* taken back, not answered: neither the amber of an open question nor the green of an answer (task #25483) */
+.mb-row-status .mb-ask-badge.mb-external-badge.is-withdrawn { border: 0; color: var(--text-secondary); background: var(--bg-tertiary); } /* taken back, not answered (task #25483) */
 .mb-table .mb-message.mb-open > :not(.mb-row-toggle):not(.mb-message-header) { margin-inline: 3.0625rem 0.875rem; max-width: 80ch; }
 .mb-table .mb-message.mb-open > .mb-message-body { padding: 0.5rem 0.75rem; border: 1px solid var(--border); border-radius: var(--radius-md); } /* the rest of the message in a box under its title (mock v4) */
 .mb-table .mb-message.mb-open > .mb-message-body > p:first-child:not(:only-child) { display: none; }
