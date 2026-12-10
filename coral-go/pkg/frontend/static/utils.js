@@ -100,8 +100,8 @@ export async function copyText(text) {
     } catch { return false; } finally {
         ta.remove();
         if (back?.isConnected) back.focus({ preventScroll: true });
-        if (inputSelection) back.setSelectionRange(...inputSelection);
         if (selection) { selection.removeAllRanges(); for (const range of ranges) selection.addRange(range); }
+        if (inputSelection) back.setSelectionRange(...inputSelection);
     }
 }
 
