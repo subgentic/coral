@@ -21,8 +21,7 @@ func (h *SessionsHandler) SetTeamHomeFolder(w http.ResponseWriter, r *http.Reque
 	var body struct {
 		WorkingDir string `json:"working_dir"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	team, err := h.teamStore.GetTeam(r.Context(), chi.URLParam(r, "name"))
@@ -32,7 +31,7 @@ func (h *SessionsHandler) SetTeamHomeFolder(w http.ResponseWriter, r *http.Reque
 	}
 	dir, msg := validTeamHomeFolder(h.cfg.CoralDir(), team, body.WorkingDir)
 	if msg != "" {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": msg, "field": "working_dir"})
+		writeErrorWith(w, http.StatusBadRequest, msg, map[string]any{"field": "working_dir"})
 		return
 	}
 	if err := h.teamStore.UpdateTeamWorkingDir(r.Context(), team.ID, dir); err != nil {
