@@ -222,5 +222,7 @@ func (s *Store) ReleaseLapsedParks(ctx context.Context, project string) (int, er
 			requeued += int(n)
 		}
 	}
-	return requeued, tx.Commit()
+	err = tx.Commit()
+	s.scopeWrote(ctx) // a read scope's snapshot is from before these releases (read_scope.go)
+	return requeued, err
 }

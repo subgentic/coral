@@ -246,6 +246,7 @@ func (s *Store) indexMentionChunk(ctx context.Context, limit int) (int, error) {
 	if err := tx.Commit(); err != nil {
 		return 0, err
 	}
+	s.scopeWrote(ctx) // a read scope's snapshot is from before these index rows (read_scope.go)
 	s.mentionIndexedTo.Store(rows[len(rows)-1].ID)
 	return len(rows), nil
 }
