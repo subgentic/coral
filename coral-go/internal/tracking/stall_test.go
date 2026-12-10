@@ -70,6 +70,10 @@ func TestStalledSendsNothingWhenTheDashboardLoadsOrFailsInTime(t *testing.T) {
 	for _, step := range []string{EventFunnelDashboardLoaded, EventFunnelDashboardLoadFailed} {
 		c, _ := newFunnelTracking(t)
 		fastStall(t)
+		// The step arrives 40 ms in. A 150 ms delay raced it on a loaded runner (a goroutine
+		// started over 110 ms late, #25668); the watch returns as soon as the step is
+		// reported, so a long delay keeps the test fast and takes the race out.
+		stallDelay = 10 * time.Second
 		consentKnown.Store(true)
 		HoldFunnelStep(EventFunnelDashboardOpen, OpenBrowser)
 		go func() {
