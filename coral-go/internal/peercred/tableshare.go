@@ -70,4 +70,6 @@ func (s *tableShare) ownerFromTable(client, server netip.AddrPort, accepted time
 }
 
 // errHiddenCached is errHidden without a read: the table was hidden hiddenStreak times in a row, a moment ago.
+// It is never an allow: ownerFromTable returns uid -1 with it, and the caller (ownerIsMe on darwin) treats it exactly as errHidden,
+// sending the connection to the libproc check of this user's own processes, which is what decides. Nothing may map it to "same user".
 var errHiddenCached = fmt.Errorf("%w: the table was hidden from this process on the last reads", ErrLayout)
