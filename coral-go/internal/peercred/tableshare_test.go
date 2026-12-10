@@ -3,6 +3,8 @@ package peercred
 import (
 	"encoding/binary"
 	"net/netip"
+	"os"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -105,8 +107,9 @@ func TestAHiddenTableIsNotReadAgainForAWhileAndAVisibleOneEndsThat(t *testing.T)
 		require.ErrorIs(t, err, errHidden)
 	}
 	n := f.reads.Load()
-	_, err := f.ownerFromTable(shA, shSrv, time.Time{}, parseLE)
+	uid0, err := f.ownerFromTable(shA, shSrv, time.Time{}, parseLE)
 	require.ErrorIs(t, err, errHiddenCached)
+	assert.Equal(t, -1, uid0, "errHiddenCached carries no owner: it is never an allow")
 	assert.Equal(t, n, f.reads.Load(), "a table hidden three times in a row is not read for a few seconds")
 	f.advance(hiddenFor + time.Second)
 	f.setTable(rows(conn(shA, 501)...))
@@ -146,4 +149,13 @@ func TestConcurrentOwnerChecksAgree(t *testing.T) { // run under -race
 		}(i)
 	}
 	wg.Wait()
+}
+
+// errHiddenCached is never an allow: the darwin owner check sends it to the libproc check, as it does errHidden, and to nothing else.
+func TestACachedHiddenTableGoesToTheLibprocCheckAndIsNeverAnAllow(t *testing.T) {
+	src, err := os.ReadFile("peercred_darwin.go")
+	require.NoError(t, err)
+	want := "if errors.Is(err, errHidden) || errors.Is(err, errHiddenCached) {\n\t\treturn ownedByMyProcess(client, server)\n\t}"
+	assert.Contains(t, string(src), want, "ownerIsMe must send errHiddenCached to ownedByMyProcess, the same as errHidden")
+	assert.Equal(t, 1, strings.Count(string(src), "errHiddenCached"), "errHiddenCached must not be handled anywhere else in the darwin owner check")
 }
