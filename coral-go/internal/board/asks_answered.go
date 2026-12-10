@@ -4,6 +4,8 @@ import (
 	"context"
 	"strings"
 	"time"
+
+	"github.com/subgentic/coral/internal/sqlmarks"
 )
 
 // AnsweredAsk is a question put to a member that the member answered and whose asker has done nothing on the board since (#19916): the Inbox's "Waiting on an agent" tab lists it.
@@ -62,7 +64,7 @@ func (s *Store) AnsweredAsksOf(ctx context.Context, project, member string, now 
 		ID      int64  `db:"id"`
 		Content string `db:"content"`
 	}
-	if err := s.reader().SelectContext(ctx, &questions, `SELECT id, content FROM board_messages WHERE project = ? AND id IN (`+placeholders(len(rows))+`)`, ids...); err != nil {
+	if err := s.reader().SelectContext(ctx, &questions, `SELECT id, content FROM board_messages WHERE project = ? AND id IN (`+sqlmarks.Marks(len(rows))+`)`, ids...); err != nil {
 		return nil, err
 	}
 	text := make(map[int64]string, len(questions))

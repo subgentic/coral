@@ -3,7 +3,8 @@ package store
 import (
 	"context"
 	"strconv"
-	"strings"
+
+	"github.com/subgentic/coral/internal/sqlmarks"
 )
 
 // ToolCallBucket is the number of tool calls one session made in one hour or day.
@@ -31,7 +32,7 @@ func (d *DB) ToolCallBuckets(ctx context.Context, sessionIDs []string, since, un
 		args = append(args, since, until)
 		var rows []ToolCallBucket
 		q := `SELECT session_id, substr(created_at, 1, ` + strconv.Itoa(bucketLen) + `) AS bucket, COUNT(*) AS n FROM agent_events
-			WHERE session_id IN (` + strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",") + `) AND event_type = 'tool_use' AND created_at >= ? AND created_at < ?
+			WHERE session_id IN (` + sqlmarks.Marks(len(ids)) + `) AND event_type = 'tool_use' AND created_at >= ? AND created_at < ?
 			GROUP BY session_id, bucket`
 		if err := d.Reader().SelectContext(ctx, &rows, q, args...); err != nil {
 			return nil, err

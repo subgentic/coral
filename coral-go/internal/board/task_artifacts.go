@@ -2,7 +2,8 @@ package board
 
 import (
 	"context"
-	"strings"
+
+	"github.com/subgentic/coral/internal/sqlmarks"
 )
 
 // An artifact an agent uploads is linked to the task it is working on (#7739). The link itself is kept on the upload's record (internal/server/routes), where an upload's other facts are; these
@@ -41,7 +42,7 @@ func (s *Store) TaskTitles(ctx context.Context, project string, ids []int64) (ma
 		ID    int64  `db:"id"`
 		Title string `db:"title"`
 	}
-	q := `SELECT id, title FROM board_tasks WHERE board_id = ? AND id IN (` + strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",") + `)`
+	q := `SELECT id, title FROM board_tasks WHERE board_id = ? AND id IN (` + sqlmarks.Marks(len(ids)) + `)`
 	if err := s.reader().SelectContext(ctx, &rows, q, args...); err != nil {
 		return nil, err
 	}
@@ -74,7 +75,7 @@ func (s *Store) TaskGoals(ctx context.Context, project string, ids []int64) (map
 		Title string `db:"title"`
 	}
 	q := `SELECT t.id, t.goal_id, g.title FROM board_tasks t JOIN board_goals g ON g.board_id = t.board_id AND g.id = t.goal_id
-		WHERE t.board_id = ? AND t.id IN (` + strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",") + `)`
+		WHERE t.board_id = ? AND t.id IN (` + sqlmarks.Marks(len(ids)) + `)`
 	if err := s.reader().SelectContext(ctx, &rows, q, args...); err != nil {
 		return nil, err
 	}

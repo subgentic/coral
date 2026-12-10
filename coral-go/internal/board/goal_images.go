@@ -2,7 +2,8 @@ package board
 
 import (
 	"context"
-	"strings"
+
+	"github.com/subgentic/coral/internal/sqlmarks"
 )
 
 // Pictures on a goal (#11650, goal #184): the Operator's description of a goal can carry up to MaxGoalImages pictures, each an artifact of the goal's team (the route stores it and checks its type); the goal keeps their ids,
@@ -72,7 +73,7 @@ func (s *Store) fillGoalImages(ctx context.Context, goals []Goal) error {
 		GoalID  int64  `db:"goal_id"`
 		GoalImage
 	}
-	if err := s.reader().SelectContext(ctx, &rows, `SELECT board_id, goal_id, hex, name, content_type FROM board_goal_images WHERE goal_id IN (`+strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")+`) ORDER BY board_id, goal_id, pos`, ids...); err != nil {
+	if err := s.reader().SelectContext(ctx, &rows, `SELECT board_id, goal_id, hex, name, content_type FROM board_goal_images WHERE goal_id IN (`+sqlmarks.Marks(len(ids))+`) ORDER BY board_id, goal_id, pos`, ids...); err != nil {
 		return err
 	}
 	type key struct {

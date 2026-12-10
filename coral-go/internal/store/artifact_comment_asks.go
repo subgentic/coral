@@ -4,9 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"strings"
 	"sync"
 	"time"
+
+	"github.com/subgentic/coral/internal/sqlmarks"
 )
 
 // Send to agent (#6357): the owner asks one agent into one comment's thread, and the agent may reply only into a thread it was asked into.
@@ -253,7 +254,7 @@ func (s *SessionStore) MarkCommentMessagesRead(ctx context.Context, board, agent
 	stamp := now.UTC().Format(ISOFormat)
 	for from := 0; from < len(messageIDs); from += commentReadChunk {
 		chunk := messageIDs[from:min(from+commentReadChunk, len(messageIDs))]
-		marks := strings.TrimSuffix(strings.Repeat("?,", len(chunk)), ",")
+		marks := sqlmarks.Marks(len(chunk))
 		args := make([]any, 0, len(chunk)+5)
 		args = append(args, stamp, agentSession, board, agentSession)
 		for _, id := range chunk {

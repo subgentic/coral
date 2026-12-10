@@ -7,6 +7,8 @@ import (
 	"context"
 	"errors"
 	"strings"
+
+	"github.com/subgentic/coral/internal/sqlmarks"
 )
 
 // AnalyticsTaskQuery is one read: the tasks worked on in [Since, Until) (a task is in the range by its finish, else its claim; one with neither is always in), of Board when named, narrowed by the column filters,
@@ -120,13 +122,13 @@ func (s *Store) AnalyticsTasks(ctx context.Context, q AnalyticsTaskQuery) (*Anal
 	baseWhere := strings.Join(base, " AND ")
 	where, whereArgs := baseWhere, append([]any(nil), args...)
 	if len(q.AssignedTo) > 0 {
-		where += " AND COALESCE(assigned_to, '') IN (" + placeholders(len(q.AssignedTo)) + ")"
+		where += " AND COALESCE(assigned_to, '') IN (" + sqlmarks.Marks(len(q.AssignedTo)) + ")"
 		for _, v := range q.AssignedTo {
 			whereArgs = append(whereArgs, v)
 		}
 	}
 	if len(q.Priorities) > 0 {
-		where += " AND COALESCE(NULLIF(priority, ''), 'medium') IN (" + placeholders(len(q.Priorities)) + ")"
+		where += " AND COALESCE(NULLIF(priority, ''), 'medium') IN (" + sqlmarks.Marks(len(q.Priorities)) + ")"
 		for _, v := range q.Priorities {
 			whereArgs = append(whereArgs, v)
 		}

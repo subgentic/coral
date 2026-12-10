@@ -9,6 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"github.com/subgentic/coral/internal/sqlmarks"
 )
 
 // Recent runs as pages (#13183): every run of every job and every workflow as one newest-first list the computer cuts itself, 50 a request, with the search and the filters applied BEFORE the cut and the
@@ -185,10 +187,9 @@ func (s *ScheduleStore) RunsPageRows(ctx context.Context, keys []RunKey) (map[in
 		}
 	}
 	jobs, wfs := map[int64]ScheduledRun{}, map[int64]WorkflowRun{}
-	marks := func(n int) string { return strings.TrimSuffix(strings.Repeat("?,", n), ",") }
 	if len(jobIDs) > 0 {
 		var rs []ScheduledRun
-		if err := s.db.SelectContext(ctx, &rs, `SELECT r.*, `+runJobNameSQL+` as job_name FROM scheduled_runs r JOIN scheduled_jobs j ON j.id = r.job_id WHERE r.id IN (`+marks(len(jobIDs))+`)`, jobIDs...); err != nil {
+		if err := s.db.SelectContext(ctx, &rs, `SELECT r.*, `+runJobNameSQL+` as job_name FROM scheduled_runs r JOIN scheduled_jobs j ON j.id = r.job_id WHERE r.id IN (`+sqlmarks.Marks(len(jobIDs))+`)`, jobIDs...); err != nil {
 			return nil, nil, err
 		}
 		for _, r := range rs {
@@ -197,7 +198,7 @@ func (s *ScheduleStore) RunsPageRows(ctx context.Context, keys []RunKey) (map[in
 	}
 	if len(wfIDs) > 0 {
 		var rs []WorkflowRun
-		if err := s.db.SelectContext(ctx, &rs, `SELECT r.*, w.name as workflow_name FROM workflow_runs r JOIN workflows w ON w.id = r.workflow_id WHERE r.id IN (`+marks(len(wfIDs))+`)`, wfIDs...); err != nil {
+		if err := s.db.SelectContext(ctx, &rs, `SELECT r.*, w.name as workflow_name FROM workflow_runs r JOIN workflows w ON w.id = r.workflow_id WHERE r.id IN (`+sqlmarks.Marks(len(wfIDs))+`)`, wfIDs...); err != nil {
 			return nil, nil, err
 		}
 		for _, r := range rs {

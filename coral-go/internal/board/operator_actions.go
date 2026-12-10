@@ -15,6 +15,8 @@ import (
 	"unicode"
 
 	"github.com/jmoiron/sqlx"
+
+	"github.com/subgentic/coral/internal/sqlmarks"
 )
 
 // The Activity record (#12064, #12069): one row each time the Operator acts on something in Needs you. It is a record for the Operator, NOT a tamper-proof audit trail: any program that runs as the
@@ -562,7 +564,7 @@ func activityActorsClause(f ActivityFilter) (string, []any) {
 	var parts []string
 	var args []any
 	if len(f.Actors) > 0 {
-		parts = append(parts, `actor IN (`+strings.TrimSuffix(strings.Repeat("?,", len(f.Actors)), ",")+`)`)
+		parts = append(parts, `actor IN (`+sqlmarks.Marks(len(f.Actors))+`)`)
 		for _, a := range f.Actors {
 			args = append(args, a)
 		}

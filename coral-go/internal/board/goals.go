@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/subgentic/coral/internal/clitext"
+	"github.com/subgentic/coral/internal/sqlmarks"
 )
 
 // Goals on the board (#7087, from #7078's note and coral-hub's revision): an outcome a board's tasks work toward. A goal is its own row, not a kind of task, so no reader of board_tasks changes
@@ -513,7 +514,7 @@ func (s *Store) CloseGoalBy(ctx context.Context, board string, id int64, reason,
 	if _, err := tx.ExecContext(ctx, `UPDATE board_intakes SET closed_at = ?, updated_at = ? WHERE board_id = ? AND goal_id = ? AND state = ? AND closed_at = ''`, now, now, board, id, IntakeStarted); err != nil {
 		return nil, 0, err
 	}
-	marks := strings.TrimSuffix(strings.Repeat("?,", len(openTaskStatuses)), ",")
+	marks := sqlmarks.Marks(len(openTaskStatuses))
 	args := []any{board, id}
 	for _, st := range openTaskStatuses {
 		args = append(args, st)
@@ -628,7 +629,7 @@ func (s *Store) GoalsOfSessions(ctx context.Context, sessionIDs []string) (map[s
 	for start := 0; start < len(sessionIDs); start += 400 {
 		end := min(start+400, len(sessionIDs))
 		chunk := sessionIDs[start:end]
-		marks := strings.TrimSuffix(strings.Repeat("?,", len(chunk)), ",")
+		marks := sqlmarks.Marks(len(chunk))
 		args := make([]any, len(chunk))
 		for i, id := range chunk {
 			args[i] = id
@@ -675,7 +676,7 @@ func (s *Store) FillGoalTitles(ctx context.Context, tasks []Task) error {
 	for start := 0; start < len(list); start += 400 {
 		end := min(start+400, len(list))
 		chunk := list[start:end]
-		marks := strings.TrimSuffix(strings.Repeat("?,", len(chunk)), ",")
+		marks := sqlmarks.Marks(len(chunk))
 		args := make([]any, len(chunk))
 		for i, id := range chunk {
 			args[i] = id

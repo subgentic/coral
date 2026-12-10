@@ -5,6 +5,8 @@ import (
 	"strings"
 
 	"github.com/jmoiron/sqlx"
+
+	"github.com/subgentic/coral/internal/sqlmarks"
 )
 
 // UpsertFTS updates the FTS5 index for a session.
@@ -51,7 +53,7 @@ func (s *SessionStore) UpsertFTSBatch(ctx context.Context, items []FTSItem) erro
 			for i, it := range chunk {
 				ids[i] = it.SessionID
 			}
-			if _, err := tx.ExecContext(ctx, "DELETE FROM session_fts WHERE session_id IN ("+strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")+")", ids...); err != nil {
+			if _, err := tx.ExecContext(ctx, "DELETE FROM session_fts WHERE session_id IN ("+sqlmarks.Marks(len(ids))+")", ids...); err != nil {
 				return err
 			}
 			for _, it := range chunk {

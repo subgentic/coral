@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/subgentic/coral/internal/sqlmarks"
 )
 
 // A team's planning limits and the Operator's approval of what is added to it (#11389). Three board settings, all off by default so a team that never sets them is unchanged:
@@ -292,7 +294,7 @@ func (s *Store) ListProposalsPage(ctx context.Context, project string, afterID i
 		args = append(args, project)
 	}
 	if len(states) > 0 {
-		where += ` AND state IN (` + strings.TrimSuffix(strings.Repeat("?,", len(states)), ",") + `)`
+		where += ` AND state IN (` + sqlmarks.Marks(len(states)) + `)`
 		for _, st := range states {
 			args = append(args, st)
 		}

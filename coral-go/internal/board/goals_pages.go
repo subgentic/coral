@@ -10,6 +10,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/subgentic/coral/internal/sqlmarks"
 )
 
 // GoalListQuery selects goals. States empty means every goal that is not closed (proposed, active, blocked); a state name selects exactly those named. Limit is the task list's: 0 is its default (50),
@@ -129,7 +131,7 @@ func (s *Store) GoalPage(ctx context.Context, board string, q GoalListQuery) (*G
 
 // noGoalOpenTasks counts the board's open tasks that link to no goal: one count over idx_board_tasks_board_status.
 func (s *Store) noGoalOpenTasks(ctx context.Context, board string) (int, error) {
-	marks := strings.TrimSuffix(strings.Repeat("?,", len(openTaskStatuses)), ",")
+	marks := sqlmarks.Marks(len(openTaskStatuses))
 	args := []any{board}
 	for _, st := range openTaskStatuses {
 		args = append(args, st)
@@ -194,7 +196,7 @@ func (s *Store) AllGoalsPage(ctx context.Context, q AllGoalsQuery) (*GoalPage, e
 	}
 	where := `state IN (` + strings.Join(marks, ",") + `)`
 	if len(q.Boards) > 0 {
-		where += ` AND board_id IN (` + placeholders(len(q.Boards)) + `)`
+		where += ` AND board_id IN (` + sqlmarks.Marks(len(q.Boards)) + `)`
 		for _, b := range q.Boards {
 			args = append(args, b)
 		}
@@ -252,7 +254,7 @@ func (s *Store) AllGoalsPage(ctx context.Context, q AllGoalsQuery) (*GoalPage, e
 func (s *Store) allGoalsStateCounts(ctx context.Context, q AllGoalsQuery) (map[string]int, error) {
 	where, args := "1=1", []any{}
 	if len(q.Boards) > 0 {
-		where += ` AND board_id IN (` + placeholders(len(q.Boards)) + `)`
+		where += ` AND board_id IN (` + sqlmarks.Marks(len(q.Boards)) + `)`
 		for _, b := range q.Boards {
 			args = append(args, b)
 		}

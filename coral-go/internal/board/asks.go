@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/jmoiron/sqlx"
+
+	"github.com/subgentic/coral/internal/sqlmarks"
 )
 
 // broadcastTagRE finds the tags that name everyone (@all and its spellings).
@@ -406,7 +408,7 @@ func (s *Store) fillAsks(ctx context.Context, project string, msgs []Message) er
 	for _, m := range msgs {
 		ids = append(ids, m.ID)
 	}
-	in := placeholders(len(msgs))
+	in := sqlmarks.Marks(len(msgs))
 	var asks []askRow
 	if err := s.reader().SelectContext(ctx, &asks, `SELECT message_id, asker, asked, created_at FROM board_asks WHERE project = ? AND message_id IN (`+in+`)`, ids...); err != nil {
 		return err
