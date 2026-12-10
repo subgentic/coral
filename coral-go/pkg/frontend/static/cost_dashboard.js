@@ -470,7 +470,7 @@ async function _readCostDashboard({ force = false } = {}) {
     syncEfficiency(sig); // Tokens per commit and Task time: the comparison on Coral Hub's page too (coral-hub #261001)
     importOnce('./analytics_limit_waits.js').then(m => m.showLimitWaits(document.getElementById('cost-limit-waits'), sig)).catch(e => console.error('[cost-dashboard] limit waits:', e)); // the Limit waits card (#21020)
     importOnce('./analytics_waste.js').then(m => m.showWaste(document.getElementById('cost-waste'), sig)).catch(e => console.error('[cost-dashboard] waste:', e)); // the Waste card (#21127)
-    if (state.analyticsView === 'outside-calls') showOutside(sig); // the Outside calls tab follows the range; no other view reads it (task #25552)
+    if (state.analyticsView === 'outside-calls') showOutside(sig); // the External API calls tab follows the range; no other view reads it (task #25552)
     importOnce('./analytics_servers.js').then(m => m.showByComputer(document.getElementById('cost-by-computer'), sinceParam + (_team() ? `${sinceParam ? '&' : '?'}team=${encodeURIComponent(_team())}` : ''), sig)).catch(e => console.error('[cost-dashboard] by computer:', e)); // this computer and each linked one (#16017): its own read, its own errors
     if (!isCloud()) showSpend(document.getElementById('cost-spend'), sig, document.getElementById('cost-task-time'), force); // tokens per commit and task time, one team (#7526, #7530): its own read, its own errors; Coral Hub's page has the comparison only (the spend route is not the Hub's)
 
@@ -776,7 +776,7 @@ async function _refreshOverview() {
     series.drawOverviewPanel(host, { phone: isPhoneLayout() });
 }
 
-const showOutside = sig => importOnce('./analytics_outside_calls.js').then(m => m.showOutsideCalls(document.getElementById('cost-outside'), sig)).catch(e => console.error('[cost-dashboard] outside calls:', e)); // loaded when its tab opens (task #25552)
+const showOutside = sig => importOnce('./analytics_outside_calls.js').then(m => m.showOutsideCalls(document.getElementById('cost-outside'), sig)).catch(e => console.error('[cost-dashboard] external API calls:', e)); // loaded when its tab opens (task #25552)
 const TAB_VIEWS = new Set(['usage', 'tasks', 'operator', 'inbox-' + 'chat', 'comm', 'resource-queue']);
 async function openTab(key, force = false) {
     const host = document.getElementById(`cost-${key}`);

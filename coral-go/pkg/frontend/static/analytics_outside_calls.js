@@ -1,4 +1,4 @@
-/* The Cost page's Outside calls card (task #25490, the design note of task #25454): how often agents called a service outside this computer (GitHub, a Git remote, a package registry, a website, an SSH host,
+/* The Cost page's External API calls card (task #25490, the design note of task #25454): how often agents called a service outside this computer (GitHub, a Git remote, a package registry, a website, an SSH host,
  * an MCP server), counted from the agent transcripts Coral already reads. It reads GET /api/analytics/outside-calls (service, agent, team and day counts only: never a command, an address or an argument; the
  * Operator's alone, this computer only: through Coral Hub the card is not drawn). It counts CALLS, not requests, and a build that fetches inside its own process is not seen, so the figures are a floor and the card says so.
  * Laid out as the Waste card is: the range is the page's own, the Team select narrows it. Built with the DOM and textContent: a name is written by its owner. */
@@ -72,32 +72,32 @@ function table(label, columns, rows, rowKey, st, empty, extra) {
 /** The card for a model: the header (its info icon says what is counted), the figures, calls per day, and the tables by service, team and agent. */
 export function outsideCard(m, redraw) {
     const card = el('div', 'lw-card'), head = el('div', 'an-ch');
-    head.append(I.titled('h3', 'lw-sec', 'Outside calls'));
+    head.append(I.titled('h3', 'lw-sec', 'External API calls'));
     card.append(head);
     const kpis = el('div', 'lw-kpis');
-    kpis.append(kpi(m.totals.outside, 'outside calls'), kpi(m.services.length, 'services'), kpi(m.agents.length, 'agents'));
+    kpis.append(kpi(m.totals.outside, 'external API calls'), kpi(m.services.length, 'services'), kpi(m.agents.length, 'agents'));
     card.append(kpis);
     const body = el('div', 'lw-spread oc-body');
     if (m.days.length) {
         const phone = isPhoneLayout();
         const pts = m.days.map(d => ({ value: d.calls, label: shortDay(d.day) }));
-        const chart = V.lineChart(pts, { fmt: v => String(Math.round(v)), phone, dots: true, texts: m.days.map(d => `${d.day}: ${d.calls} outside calls`), w: 440 });
+        const chart = V.lineChart(pts, { fmt: v => String(Math.round(v)), phone, dots: true, texts: m.days.map(d => `${d.day}: ${d.calls} external API calls`), w: 440 });
         const wrap = el('div', 'oc-chart');
         wrap.setAttribute('role', 'img');
-        wrap.setAttribute('aria-label', `Outside calls per day: ${m.days.map(d => `${d.day} ${d.calls}`).join(', ')}`);
+        wrap.setAttribute('aria-label', `External API calls per day: ${m.days.map(d => `${d.day} ${d.calls}`).join(', ')}`);
         wrap.append(el('h4', 'lw-sub', 'Calls per day'), chart);
         body.append(wrap);
     }
-    body.append(el('h4', 'lw-sub', 'By service'), table('Outside calls by service', [
+    body.append(el('h4', 'lw-sub', 'By service'), table('External API calls by service', [
         { key: 'service', label: 'Service', primary: true, cell: r => serviceLabel(r.service) },
         { key: 'calls', label: 'Calls', cell: r => String(r.calls), align: 'end' },
     ], m.services.slice(0, state.shown), r => r.service, state.tables.service, 'No agent called an outside service in this range.',
     m.services.length > state.shown ? { footer: { text: `Showing ${state.shown} of ${m.services.length} services`, more: { label: 'Show more', run: () => { state.shown += OUTSIDE_PAGE; if (redraw) redraw(); } } } } : null));
-    body.append(el('h4', 'lw-sub', 'By team'), table('Outside calls by team', [
+    body.append(el('h4', 'lw-sub', 'By team'), table('External API calls by team', [
         { key: 'team', label: 'Team', primary: true, cell: r => r.team || 'No team' },
         { key: 'calls', label: 'Calls', cell: r => String(r.calls), align: 'end' },
     ], m.teams.slice(0, state.shown), r => r.team, state.tables.team, 'No team called an outside service in this range.'));
-    body.append(el('h4', 'lw-sub', 'By agent'), table('Outside calls by agent', [
+    body.append(el('h4', 'lw-sub', 'By agent'), table('External API calls by agent', [
         { key: 'agent', label: 'Agent', primary: true, field: 'agent' },
         { key: 'team', label: 'Team', cell: r => r.team || 'No team' },
         { key: 'top', label: 'Most called', cell: r => (r.top ? serviceLabel(r.top) : '') },
@@ -114,11 +114,11 @@ export function outsideCard(m, redraw) {
     return card;
 }
 
-/** Reads the range's outside calls and draws the card into host. A later call supersedes an earlier one that has not answered. */
+/** Reads the range's external API calls and draws the card into host. A later call supersedes an earlier one that has not answered. */
 export async function showOutsideCalls(host, period) {
     const section = host && host.closest('.cost-section');
     if (!host) return;
-    if (isCloud()) { if (section) section.hidden = false; say(host, 'Outside calls are the record of one computer. Open Analytics on that computer to see them.', 'status'); return; } // this computer's own record: not through Coral Hub; the tab says so (task #25552)
+    if (isCloud()) { if (section) section.hidden = false; say(host, 'External API calls are the record of one computer. Open Analytics on that computer to see them.', 'status'); return; } // this computer's own record: not through Coral Hub; the tab says so (task #25552)
     if (section) section.hidden = false;
     const sel = document.getElementById('cost-team');
     const team = sel ? sel.value : '';
@@ -127,11 +127,11 @@ export async function showOutsideCalls(host, period) {
     try {
         const resp = await fetch(`/api/analytics/outside-calls?${await rangeFor(period)}${team ? `&team=${encodeURIComponent(team)}` : ''}`);
         if (mine !== state.seq) return;
-        if (resp.status === 403) { say(host, 'The outside calls are for the person at this computer only.', 'status'); return; }
+        if (resp.status === 403) { say(host, 'The external API calls are for the person at this computer only.', 'status'); return; }
         data = resp.ok ? outsideModel(await resp.json().catch(() => null)) : null;
     } catch { data = null; }
     if (mine !== state.seq) return;
-    if (!data) { say(host, 'The outside calls could not be read. Refresh to try again.', 'status'); return; }
+    if (!data) { say(host, 'The external API calls could not be read. Refresh to try again.', 'status'); return; }
     const key = `${period}|${team}`;
     if (key !== state.key) { state.key = key; state.shown = OUTSIDE_PAGE; }
     const draw = () => host.replaceChildren(outsideCard(data, draw));

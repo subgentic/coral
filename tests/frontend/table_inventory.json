@@ -34,7 +34,7 @@
   {
    "file": "analytics_outside_calls.js",
    "calls": 1,
-   "surface": "Analytics Overview: Outside calls",
+   "surface": "Analytics Overview: External API calls",
    "covered_by": "analytics"
   },
   {
