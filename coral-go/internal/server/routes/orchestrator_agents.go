@@ -75,8 +75,7 @@ func (h *SessionsHandler) OrchestratorGrant(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	var body orchGrantBody
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	cur, err := h.bs.GetOrchGrant(r.Context(), project)
@@ -178,7 +177,7 @@ func orchRefusal(w http.ResponseWriter, status int, code, msg string) {
 		httputil.WriteActionLimitBody(w, 0, map[string]string{"error": msg, "message": msg, "code": code})
 		return
 	}
-	writeJSON(w, status, map[string]string{"error": msg, "message": msg, "code": code})
+	writeErrorWith(w, status, msg, map[string]any{"message": msg, "code": code})
 }
 
 // orchSeat is who the request is as the board's orchestrator, re-resolved from the records on every request: the verified token's session must be the session the Operator named, its live row must be on
