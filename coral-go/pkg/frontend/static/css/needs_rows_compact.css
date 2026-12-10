@@ -199,8 +199,8 @@
 }
 :root :is(#group-table-view, .team-needs-list) .inbox-needs-results tr.inbox-card-tr > td[data-key="cli"] > .inbox-meta-dir::before { content: '·'; margin-inline: 6px; } /* "Claude · folder": the dot has its space on both sides, in a flex cell too (#19941) */
 /* Needs you's two tabs (#19904): Waiting on you, Waiting on an agent: underline tabs over the search row; only the first counts toward the badges. */
-:root .inbox-folder-toolbar .list-bar-search-row.gt-toolbar:has(> .needs-more) > .inbox-needs-tabs { display: flex; gap: 20px; order: 0; flex: 1 1 calc(100% - 5rem); min-width: 0; margin: 0; border-bottom: 1px solid var(--border); }
-:root .inbox-folder-toolbar .list-bar-search-row.gt-toolbar:has(> .needs-more):has(> .inbox-needs-tabs) > .inbox-folder-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* the tabs are the heading: it stays for a screen reader */
+:root .inbox-folder-toolbar .list-bar-search-row.gt-toolbar[data-kids~="k-needs-more"] > .inbox-needs-tabs { display: flex; gap: 20px; order: 0; flex: 1 1 calc(100% - 5rem); min-width: 0; margin: 0; border-bottom: 1px solid var(--border); }
+:root .inbox-folder-toolbar .list-bar-search-row.gt-toolbar[data-kids~="k-needs-more"][data-kids~="k-inbox-needs-tabs"] > .inbox-folder-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* the tabs are the heading: it stays for a screen reader */
 :root .inbox-folder-toolbar .inbox-needs-tab { display: inline-flex; align-items: center; gap: 8px; padding: 8px 2px 9px; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--text-muted); font: inherit; font-size: var(--fs-md); font-weight: var(--fw-medium); cursor: pointer; }
 :root .inbox-folder-toolbar .inbox-needs-tab.is-on { color: var(--text-primary); border-bottom-color: var(--accent); }
 :root .inbox-folder-toolbar .inbox-needs-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-sm); }
@@ -211,14 +211,14 @@
 :root :is(#group-table-view, .team-needs-list) .inbox-needs-results :is(tr.inbox-card-tr, th.inbox-group-flex, .inbox-kind-row) .inbox-wait-state.inbox-wait-archived { color: var(--error-text); background: rgba(var(--error-rgb), 0.12); border-color: rgba(var(--error-rgb), 0.30); }
 :root .inbox-folder-toolbar .inbox-needs-tab-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warning); }
 @media (max-width: 767px) { /* a phone: the tabs sit right under the search, More beside them, the words not broken */
-  :root .inbox-folder-toolbar .list-bar-search-row.gt-toolbar:has(> .needs-more):has(> .inbox-folder-head) > .inbox-needs-tabs { order: 0; flex: 1 1 100%; gap: 14px; }
-  :root .inbox-folder-toolbar .list-bar-search-row.gt-toolbar:has(> .needs-more):has(> .inbox-needs-tabs) > .needs-more { order: 3; } /* the tabs have the top line to themselves; More joins Kind, the filters and Select under them, as the mock draws it (#19904) */
+  :root .inbox-folder-toolbar .list-bar-search-row.gt-toolbar[data-kids~="k-needs-more"][data-kids~="k-inbox-folder-head"] > .inbox-needs-tabs { order: 0; flex: 1 1 100%; gap: 14px; }
+  :root .inbox-folder-toolbar .list-bar-search-row.gt-toolbar[data-kids~="k-needs-more"][data-kids~="k-inbox-needs-tabs"] > .needs-more { order: 3; } /* the tabs have the top line to themselves; More joins Kind, the filters and Select under them, as the mock draws it (#19904) */
   :root .inbox-folder-toolbar .inbox-needs-tab { font-size: var(--fs-sm); min-width: 0; max-width: 100%; text-align: left; } /* at 200% text a tab's words wrap inside the screen, never past it */
   :root .inbox-folder-toolbar .inbox-needs-tabs { flex-wrap: wrap; row-gap: 0; }
 }
-:root .inbox-folder-toolbar .list-bar-search-row.gt-toolbar.gt-toolbar:has(> .needs-more):has(> .inbox-needs-tabs) > .inbox-folder-head { position: absolute; display: block; width: 1px; height: 1px; flex: none; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-:root .inbox-folder-toolbar .list-bar-search-row.gt-toolbar:has(> .needs-more):has(> .inbox-needs-tabs) > .inbox-folder-head > .session-group-count { display: none; }
-:root #group-table-view[data-group^="hub-inbox"] .inbox-folder-toolbar .list-bar-search-row.gt-toolbar:has(> .needs-more):has(> .inbox-needs-tabs) > .inbox-folder-head { position: absolute; display: block; width: 1px; height: 1px; flex: none; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* the phone rule gives the heading a whole line: the tabs are the heading, so it is out of the flow */
+:root .inbox-folder-toolbar .list-bar-search-row.gt-toolbar.gt-toolbar[data-kids~="k-needs-more"][data-kids~="k-inbox-needs-tabs"] > .inbox-folder-head { position: absolute; display: block; width: 1px; height: 1px; flex: none; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+:root .inbox-folder-toolbar .list-bar-search-row.gt-toolbar[data-kids~="k-needs-more"][data-kids~="k-inbox-needs-tabs"] > .inbox-folder-head > .session-group-count { display: none; }
+:root #group-table-view[data-group^="hub-inbox"] .inbox-folder-toolbar .list-bar-search-row.gt-toolbar[data-kids~="k-needs-more"][data-kids~="k-inbox-needs-tabs"] > .inbox-folder-head { position: absolute; display: block; width: 1px; height: 1px; flex: none; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* the phone rule gives the heading a whole line: the tabs are the heading, so it is out of the flow */
 @media (pointer: coarse) { :root .inbox-folder-toolbar .inbox-needs-tab { min-height: 44px; } } /* a touch target: 44 px high, the underline still sits on the tab bar's rule */
 @media (max-width: 767px) { :root :is(#group-table-view, .team-needs-list) .inbox-needs-results :is(tr.inbox-card-tr, .inbox-kind-row) .inbox-wait-line { grid-column: 1 / -1; } } /* a phone card: the whole sentence, across the card, never one cut line */
 /* the approved mock's rows (#19898 v3): the kind chips, the Operator's words in a box, a tinted row with a coloured edge for an asleep or an archived agent, its sentence in a box */
@@ -267,9 +267,9 @@
 :root #group-table-view[data-group="hub-inbox:needs"]:has(.inbox-needs-tab.is-on:last-of-type) .empty-state:has(> .empty-state-line + .empty-state-hint + .empty-state-hint > .btn)::after { background: var(--accent); }
 :root #group-table-view[data-group="hub-inbox:needs"]:has(.inbox-needs-tab.is-on:last-of-type) .empty-state:has(> .empty-state-line + .empty-state-hint + .empty-state-hint > .btn) { --empty-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='8' r='5.6'/%3E%3Cpath d='M8 4.9V8l2.1 1.3'/%3E%3C/svg%3E"); }
 @media (min-width: 768px) {
-  :root #group-table-view .inbox-folder-toolbar:has(.inbox-needs-tabs) { padding-bottom: 0; } /* no empty room is kept under the filters: the count line sits right under them as in the mock (#19904) */
-  :root #group-table-view .inbox-folder-toolbar .list-bar-search-row.gt-toolbar:has(> .inbox-needs-tabs) { position: relative; }
-  :root #group-table-view .inbox-folder-toolbar .list-bar-search-row.gt-toolbar.tb-low:has(> .inbox-needs-tabs) > .team-tb-selection { position: absolute; inset-inline: 0; top: 100%; margin-top: 6px; z-index: 25; } /* a ticked row's bulk bar lies over the count line instead of taking room of its own, so ticking moves no row (#15339) */
+  :root #group-table-view .inbox-folder-toolbar[data-deep~="d-inbox-needs-tabs"] { padding-bottom: 0; } /* no empty room is kept under the filters: the count line sits right under them as in the mock (#19904) */
+  :root #group-table-view .inbox-folder-toolbar .list-bar-search-row.gt-toolbar[data-kids~="k-inbox-needs-tabs"] { position: relative; }
+  :root #group-table-view .inbox-folder-toolbar .list-bar-search-row.gt-toolbar.tb-low[data-kids~="k-inbox-needs-tabs"] > .team-tb-selection { position: absolute; inset-inline: 0; top: 100%; margin-top: 6px; z-index: 25; } /* a ticked row's bulk bar lies over the count line instead of taking room of its own, so ticking moves no row (#15339) */
 }
 :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-agent-status .inbox-st-short { display: none; }
 @media (max-width: 639px) {

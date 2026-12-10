@@ -75,9 +75,9 @@ async function session(noMorph) {
                 const list = (document.getElementById('live-sessions-list') || document.getElementById('mobile-session-list'));
                 const r = await import((window.__coralStatic || '/static/') + 'render.js');
                 const fresh = document.createElement('div'); fresh.innerHTML = r.lastLiveListHtml();
-                const strip = h => h.replace(/\\s(?:active|list-row-current)(?=["\\s])/g, '').replace(/ aria-current="true"/g, '');
+                const flags = h => h.replace(/ data-(?:kids|deep)="[^"]*"/g, ''); const strip = h => h.replace(/\\s(?:active|list-row-current)(?=["\\s])/g, '').replace(/ aria-current="true"/g, '');
                 return {
-                    equalsFresh: ${ignoreActive} ? strip(list.innerHTML) === strip(fresh.innerHTML) : list.innerHTML === fresh.innerHTML,
+                    equalsFresh: ${ignoreActive} ? strip(flags(list.innerHTML)) === strip(flags(fresh.innerHTML)) : flags(list.innerHTML) === flags(fresh.innerHTML),
                     visible: [...list.querySelectorAll('.session-group-item')].filter(e => e.offsetParent).map(e => e.dataset.sessionId),
                     active: list.querySelector('.session-group-item.active')?.dataset.sessionId || null,
                     // Filled only at phone width (syncMobileAgentList); compared in the phone steps below.

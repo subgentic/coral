@@ -56,7 +56,7 @@
    The pills become one compact select on the same line when the line is narrow (a container query on the row), and a phone wraps the line at most once with 44 px hit areas. */
 .team-panel .list-bar-search-row { flex-wrap: nowrap; align-items: center; gap: var(--toolbar-gap); container-type: inline-size; }
 .team-panel .list-bar-search-wrap { flex: 1 1 12em; min-width: 8em; }
-.team-panel .list-bar-search-row:has(.team-tb-pills) .list-bar-search-wrap { flex: 1 1 8em; max-width: 14em; }
+.team-panel .list-bar-search-row[data-deep~="d-team-tb-pills"] .list-bar-search-wrap { flex: 1 1 8em; max-width: 14em; }
 .team-panel .list-bar-search { min-height: var(--toolbar-control-h); }
 .team-panel .list-bar-search-row .team-tb-pills { flex: 0 0 auto; min-width: auto; overflow: visible; } /* the pills keep their size: the field gives way first, and below 54 rem the select takes their place */
 .team-panel .team-tb-chip { flex: none; min-height: var(--toolbar-control-h); white-space: nowrap; }
@@ -71,10 +71,10 @@
 .team-panel .team-toolbar-selecting > :is(.team-tb-pills, .team-tb-select, .team-tb-filter, .team-tb-chip, .team-tb-chips, .team-tb-action, .list-bar-toggle, .list-bar-more, .list-bar-count) { display: none !important; }
 .team-panel .team-tb-selection { flex: 1 1 auto; display: flex; align-items: center; gap: var(--toolbar-gap); min-width: 0; }
 @container (max-width: 54rem) { .team-panel .team-tb-pills { display: none; } .team-panel .team-tb-select { display: block; } }
-@container (max-width: 62rem) { .team-panel .list-bar-search-row:has(.team-tb-pills-many) .team-tb-pills { display: none; } .team-panel .list-bar-search-row:has(.team-tb-pills-many) .team-tb-select { display: block; } } /* seven pills and their counts take about 42 rem: with the search, the Filters icon and the action they need 62 (#9861) */
+@container (max-width: 62rem) { .team-panel .list-bar-search-row[data-deep~="d-team-tb-pills-many"] .team-tb-pills { display: none; } .team-panel .list-bar-search-row[data-deep~="d-team-tb-pills-many"] .team-tb-select { display: block; } } /* seven pills and their counts take about 42 rem: with the search, the Filters icon and the action they need 62 (#9861) */
 @media (max-width: 760px) {
     .team-panel .list-bar-search-row { flex-wrap: wrap; }
-    .team-panel .list-bar-search-wrap, .team-panel .list-bar-search-row:has(.team-tb-pills) .list-bar-search-wrap { flex: 1 1 8em; max-width: none; }
+    .team-panel .list-bar-search-wrap, .team-panel .list-bar-search-row[data-deep~="d-team-tb-pills"] .list-bar-search-wrap { flex: 1 1 8em; max-width: none; }
     .team-panel .team-tb-chip, .team-panel .goals-chip.team-tb-chip { min-height: var(--control-touch-height, 44px); } /* the second: a chip in the Tasks table page (.goals-table-page .goals-chip, below) was 32 px on a phone (#8244) */
     .team-panel .list-bar-search, .team-panel .team-tb-select, .team-panel .team-tb-action, .team-panel .list-bar-toggle, .team-panel .list-bar-more-btn { min-height: var(--control-touch-height, 44px); }
     .team-panel .list-bar-toggle, .team-panel .list-bar-more-btn { min-width: var(--control-touch-height, 44px); }
