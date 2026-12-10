@@ -157,3 +157,32 @@ func TestListPanesSnapshotStaysFresh(t *testing.T) {
 	defer c.paneStatesMu.Unlock()
 	assert.NotSame(t, first, c.snap, "past paneStateTTL the list is taken again")
 }
+
+// Task #25616: callers name one agent in different ways (the display name, the tmux session), and a name the pane-target cache had not seen ran a display-message per call for the shell pid and the
+// session name. The shared list finds the pane by its session id: no tmux run besides the list.
+func TestAnAgentNamedAnotherWayStillGetsItsPidAndSessionNameFromTheSharedList(t *testing.T) {
+	c, sibling := newSiblingOnly(t)
+	ctx := context.Background()
+	wantPID, err := c.DisplayForAgent(ctx, sibling, "claude", siblingSID, "#{pane_pid}") // by the session's name: the truth
+	require.NoError(t, err)
+	c.forgetPaneStates()
+	c.captureTargetsMu.Lock()
+	c.captureTargets = map[string]string{} // nothing cached under any name
+	c.captureTargetsMu.Unlock()
+
+	var mu sync.Mutex
+	var cmds []string
+	runObserver = func(args []string) { mu.Lock(); cmds = append(cmds, args[0]); mu.Unlock() }
+	t.Cleanup(func() { runObserver = nil })
+
+	const displayName = "A Display Name"
+	st, ok := c.agentPaneState(ctx, displayName, "claude", siblingSID)
+	require.True(t, ok, "found by its session id under a name the cache never saw")
+	assert.Equal(t, strings.TrimSpace(wantPID), strconv.Itoa(st.pid))
+	assert.Equal(t, sibling, c.recordKey(ctx, displayName, "claude", siblingSID), "the session's own name, from the list")
+	mu.Lock()
+	defer mu.Unlock()
+	for _, cmd := range cmds {
+		assert.NotEqual(t, "display-message", cmd, "no per-agent display-message: %v", cmds)
+	}
+}
