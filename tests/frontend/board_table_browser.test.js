@@ -165,6 +165,7 @@ const BASE = require('./test_base').BASE;
             assert.ok(look.color === look.quiet && look.color !== look.amber && look.bg !== look.answeredBg, `${w}: quiet words, neither the green of an answer nor the amber of an open question: ` + JSON.stringify(look));
             assert.equal(await badgeOf(liveQ).then(x => x.head[0]), 'Answered', `${w}: the answered question still says Answered`);
         }
+        await open(1280, 800, false, 'dark'); // the steps below start from the desktop board
         console.log('   ✓');
         console.log('7. Copy link is the message\'s own address, and opening it lands on the message');
         const link = await ev(`(() => { let got = ''; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { got = t; } } }); ${ROWS}[0].querySelectorAll('.mb-row-actions button').forEach(b => { if (b.textContent === 'Copy link') b.click(); }); return new Promise(r => setTimeout(() => r(got), 200)); })()`);
