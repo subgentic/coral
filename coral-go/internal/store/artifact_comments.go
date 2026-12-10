@@ -242,11 +242,24 @@ func (s *SessionStore) EditArtifactCommentImages(ctx context.Context, artifactID
 
 // DeleteArtifactComment turns a live comment into a tombstone (its text is erased, its replies stay); ok is false when there is no such live comment.
 func (s *SessionStore) DeleteArtifactComment(ctx context.Context, artifactID string, id int64) (bool, error) {
-	res, err := s.db.ExecContext(ctx, "UPDATE artifact_comments SET body = '', anchor_json = '', images_json = '', deleted_at = ? WHERE id = ? AND artifact_id = ? AND deleted_at IS NULL", nowStamp(), id, artifactID)
+	tx, err := s.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, "UPDATE artifact_comments SET body = '', anchor_json = '', images_json = '', deleted_at = ? WHERE id = ? AND artifact_id = ? AND deleted_at IS NULL", nowStamp(), id, artifactID)
 	if err != nil {
 		return false, err
 	}
 	n, _ := res.RowsAffected()
+	if n > 0 {
+		if _, err := tx.ExecContext(ctx, "DELETE FROM artifact_comment_deliveries WHERE artifact_id=? AND comment_id=?", artifactID, id); err != nil {
+			return false, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return false, err
+	}
 	return n > 0, nil
 }
 
@@ -268,6 +281,9 @@ func (s *SessionStore) SetArtifactCommentResolved(ctx context.Context, artifactI
 
 // DeleteArtifactComments removes every comment of an artifact (the artifact itself was deleted, #3553) and its lock; it returns how many rows went.
 func (s *SessionStore) DeleteArtifactComments(ctx context.Context, artifactID string) (int64, error) {
+	if _, err := s.db.ExecContext(ctx, "DELETE FROM artifact_comment_deliveries WHERE artifact_id=?", artifactID); err != nil {
+		return 0, err
+	}
 	res, err := s.db.ExecContext(ctx, "DELETE FROM artifact_comments WHERE artifact_id = ?", artifactID)
 	if err != nil {
 		return 0, err
