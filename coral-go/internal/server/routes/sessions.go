@@ -21,7 +21,6 @@ import (
 	"github.com/subgentic/coral/internal/background"
 	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/config"
-	"github.com/subgentic/coral/internal/httputil"
 	"github.com/subgentic/coral/internal/jsonl"
 	"github.com/subgentic/coral/internal/logparse"
 	"github.com/subgentic/coral/internal/machinehealth"
@@ -752,10 +751,6 @@ func (h *SessionsHandler) findLogPath(agentType, sessionID string) string {
 	}
 	return naming.LogFile(h.cfg.LogDir, agentType, sessionID)
 }
-
-// writeJSON is a package-local alias for httputil.WriteJSON.
-// Kept as a short name since it's called 220+ times across route handlers.
-var writeJSON = httputil.WriteJSON
 
 // generateUUID is a new session's id (random; tests that compare two runs give both the same ids).
 func (h *SessionsHandler) uuid() string {
