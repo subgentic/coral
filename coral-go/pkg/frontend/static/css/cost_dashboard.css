@@ -583,4 +583,4 @@
 .viz-legend-row .viz-legend-value { color: var(--text-primary); font-weight: var(--fw-title); }
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) { .viz-card-an > .an-ch { flex-wrap: wrap; } .viz-card-an .an-ch-r { width: 100%; justify-content: flex-end; } .viz-card-an .an-ch-r .viz-tools .btn-seg > .btn { min-height: 44px; } .viz-card-an .viz-ctl:has(.viz-multi) { display: none; } .viz-card-an .viz-measure { display: block; } }
  /* the two teams on one line at 390, as the mock */
-#cost-outside-section .lw-sec { display: none; } /* the Outside calls tab's own title and Info button say it already (task #25552) */
+#cost-outside-section .lw-sec { display: none; } /* the External API calls tab's own title and Info button say it already (task #25552) */

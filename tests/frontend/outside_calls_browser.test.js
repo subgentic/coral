@@ -1,4 +1,4 @@
-// The Cost page's Outside calls card (task #25490, the design note of task #25454): under the Waste row on the Overview, how often agents called a service outside this computer, by day, service, team and agent.
+// The Cost page's External API calls card (task #25490, the design note of task #25454): under the Waste row on the Overview, how often agents called a service outside this computer, by day, service, team and agent.
 // The read is stubbed (GET /api/analytics/outside-calls: service, agent, team and day counts only). Pinned: the card's words and figures; the service names read as words; the request asks for the page's range
 // as days and the team chosen, and the Team select re-reads it; the card says what it does not count; it belongs to the Overview; a refused and a failed read each say so in a sentence; a name is text; a phone
 // does not scroll sideways and shows the rows as "label value" lines. Isolated dev server, at 1280 and 390.
@@ -48,22 +48,22 @@ const BODY = () => ({
         await waitFor(`!!document.querySelector('#cost-limit-waits-section') && document.getElementById('cost-dashboard-view')?.dataset.view === 'overview'`, 'the Overview', 15000);
         await waitFor(`!!document.querySelector('#cost-waste .lw-card, #cost-waste .empty-state, #cost-waste [role="status"]')`, 'the Waste card, read in the same pass as the cards of the Overview', 15000);
         await run('the Overview and the other tabs do not read or draw the card (task #25552)', async () => {
-            assert.deepEqual(await reqs(), [], 'the Overview asked for the outside calls');
+            assert.deepEqual(await reqs(), [], 'the Overview asked for the external API calls');
             assert.equal(await ev(`!!document.querySelector('#cost-outside .lw-card')`), false);
             assert.equal(await ev(`document.getElementById('cost-outside-section').closest('[data-cview="overview"]')`), null, 'the section is not in the Overview');
             assert.equal(await ev(`document.getElementById('cost-outside-section').getClientRects().length`), 0, 'it is not on screen with the Overview');
         });
         await ev(`document.querySelector('#cost-nav-list [data-view="outside-calls"]').click(); true`);
-        await waitFor(`!!document.querySelector('#cost-outside .lw-card')`, 'the Outside calls card on its tab', 15000);
+        await waitFor(`!!document.querySelector('#cost-outside .lw-card')`, 'the External API calls card on its tab', 15000);
 
         await shot('outside-calls-1280');
         await run('the card has its title, the three figures and the chart', async () => {
-            assert.equal(await text('#cost-outside .lw-sec'), 'Outside calls');
-            assert.deepEqual(await ev(`[...document.querySelectorAll('#cost-outside .lw-kpi')].map(k => [k.querySelector('b').textContent, k.querySelector('span').textContent])`), [['120', 'outside calls'], ['5', 'services'], ['4', 'agents']]);
+            assert.equal(await text('#cost-outside .lw-sec'), 'External API calls');
+            assert.deepEqual(await ev(`[...document.querySelectorAll('#cost-outside .lw-kpi')].map(k => [k.querySelector('b').textContent, k.querySelector('span').textContent])`), [['120', 'external API calls'], ['5', 'services'], ['4', 'agents']]);
             assert.ok(await ev(`!!document.querySelector('#cost-outside .oc-chart svg')`), 'calls per day is drawn');
             assert.match(await ev(`document.querySelector('#cost-outside .oc-chart').getAttribute('aria-label')`), /2026-12-09 55/);
-            assert.equal(await ev(`document.querySelector('#cost-outside .lw-sec .ainfo-btn[data-info="Outside calls"]')?.getAttribute('aria-label')`), 'About Outside calls');
-            await ev(`document.querySelector('#cost-outside .ainfo-btn[data-info="Outside calls"]').click(); true`);
+            assert.equal(await ev(`document.querySelector('#cost-outside .lw-sec .ainfo-btn[data-info="External API calls"]')?.getAttribute('aria-label')`), 'About External API calls');
+            await ev(`document.querySelector('#cost-outside .ainfo-btn[data-info="External API calls"]').click(); true`);
             await waitFor(`!!document.querySelector('.ainfo-modal')`, 'the info modal', 4000);
             assert.match(await text('.ainfo-modal .ainfo-body'), /nothing is sent anywhere and no command, address or argument is kept/);
             await ev(`document.querySelector('.ainfo-modal .ainfo-x').click(); true`);
@@ -91,10 +91,10 @@ const BODY = () => ({
             assert.match(note, /1 sessions had no readable transcript/);
             assert.match(note, /calls, not requests/);
         });
-        await run('it is the Outside calls tab of Analytics and only there', async () => {
+        await run('it is the External API calls tab of Analytics and only there', async () => {
             assert.equal(await ev(`document.getElementById('cost-outside-section').dataset.cview`), 'outside-calls');
             assert.equal(await ev(`document.getElementById('cost-dashboard-view').dataset.view`), 'outside-calls');
-            assert.equal(await text('#cost-view-title'), 'Outside calls');
+            assert.equal(await text('#cost-view-title'), 'External API calls');
             assert.ok(await ev(`document.getElementById('cost-outside-section').getClientRects().length > 0`));
             assert.equal(await ev(`document.querySelectorAll('#cost-nav-list [data-view="outside-calls"]').length`), 1);
         });
@@ -125,8 +125,8 @@ const BODY = () => ({
         await run('a phone does not scroll sideways and shows each row as "label value" lines', async () => {
             await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
             await ev(`window.switchNavTab('tokens'); true`);
-            await ev(`(() => { const b = [...document.querySelectorAll('.sidebar-pane[data-pane="tokens"] li .row-btn')].find(x => x.textContent.trim() === 'Outside calls'); if (b) b.click(); return true; })()`);
-            await waitFor(`document.getElementById('cost-page').getClientRects().length > 0`, 'the Outside calls tab as a phone screen', 8000);
+            await ev(`(() => { const b = [...document.querySelectorAll('.sidebar-pane[data-pane="tokens"] li .row-btn')].find(x => x.textContent.trim() === 'External API calls'); if (b) b.click(); return true; })()`);
+            await waitFor(`document.getElementById('cost-page').getClientRects().length > 0`, 'the External API calls tab as a phone screen', 8000);
             await reload();
             await waitFor(`!!document.querySelector('#cost-outside .lw-card')`, 'the card on a phone', 15000);
             assert.ok(await ev(`document.getElementById('cost-outside-section').getClientRects().length > 0`));
