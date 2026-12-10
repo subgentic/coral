@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/subgentic/coral/internal/gitutil"
 )
@@ -345,12 +346,12 @@ func TestSubmitRunsTheTestGuardsOnAChangedGoTest(t *testing.T) {
 	defer func() { runTestguard = old }()
 	var ran int
 	var verdict = true
-	runTestguard = func(top string) (string, bool) {
+	runTestguard = func(top string) (string, guardResult) {
 		ran++
 		if verdict {
-			return "", true
+			return "", guardPassed
 		}
-		return "FAIL TestNoNewSleepElapsedAssertOrRetryLoopInGoTests: a.go:3 time.Sleep", false
+		return "FAIL TestNoNewSleepElapsedAssertOrRetryLoopInGoTests: a.go:3 time.Sleep", guardFailed
 	}
 	none := func() string { return "" }
 
@@ -381,5 +382,47 @@ func TestSubmitRunsTheTestGuardsOnAChangedGoTest(t *testing.T) {
 	ran = 0
 	if p := submitTestProblems(dir, gitRule(t, dir, "rev-parse", "HEAD~1"), "", "ok", none, nil); ran != 0 {
 		t.Fatalf("the guards must not judge files that are not the submitted commit: %v ran %d", p, ran)
+	}
+}
+
+func TestTheTestGuardsSayCouldNotRunWhenTheMachineIsAtFaultNotTheChange(t *testing.T) {
+	dir := t.TempDir()
+	os.MkdirAll(filepath.Join(dir, "coral-go"), 0o755)
+	// go is not on PATH
+	out, res := runTestguardWith("go-that-does-not-exist-25597", time.Minute, dir)
+	if res != guardCouldNotRun || !strings.Contains(out, "not found on PATH") {
+		t.Fatalf("a missing go: result %d, %q", res, out)
+	}
+	// the time limit fires: a stand-in go that sleeps
+	fake := filepath.Join(dir, "slowgo")
+	os.WriteFile(fake, []byte("#!/bin/sh\nexec sleep 30\n"), 0o755)
+	out, res = runTestguardWith(fake, 300*time.Millisecond, dir)
+	if res != guardCouldNotRun || !strings.Contains(out, "did not finish within") {
+		t.Fatalf("a timeout: result %d, %q", res, out)
+	}
+	// a go that runs and fails is the change's fault
+	failing := filepath.Join(dir, "failgo")
+	os.WriteFile(failing, []byte("#!/bin/sh\necho FAIL something\nexit 1\n"), 0o755)
+	if out, res = runTestguardWith(failing, time.Minute, dir); res != guardFailed || !strings.Contains(out, "FAIL something") {
+		t.Fatalf("a failing guard: result %d, %q", res, out)
+	}
+	// and the submit check words the two differently
+	old := runTestguard
+	defer func() { runTestguard = old }()
+	runTestguard = func(string) (string, guardResult) { return "it did not finish within 5m0s", guardCouldNotRun }
+	gitRule(t, dir, "init", "-q", "-b", "main")
+	os.MkdirAll(filepath.Join(dir, "coral-go/internal/testguard"), 0o755)
+	os.WriteFile(filepath.Join(dir, "coral-go/internal/testguard/g.go"), []byte("package testguard\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "coral-go/a_test.go"), []byte("package x\n"), 0o644)
+	gitRule(t, dir, "add", "-A")
+	gitRule(t, dir, "commit", "-qm", "c")
+	head := gitRule(t, dir, "rev-parse", "HEAD")
+	git := func(args ...string) (string, bool) {
+		o, err := exec.Command("git", append([]string{"-C", dir}, args...)...).Output()
+		return string(o), err == nil
+	}
+	msg := testguardProblem(dir, head, []string{"coral-go/a_test.go"}, git)
+	if !strings.Contains(msg, "could not run the test guards: it did not finish") || strings.Contains(msg, "refuses this change") || !strings.Contains(msg, "do not edit a test") {
+		t.Fatalf("a timeout is worded as could-not-run, never as a refusal: %q", msg)
 	}
 }

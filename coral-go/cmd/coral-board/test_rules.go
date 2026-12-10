@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
@@ -214,21 +215,48 @@ func submitTestProblems(dir, head, baseFlag, note string, taskText func() string
 	return problems
 }
 
-// runTestguard runs the repository's test guards (go test ./internal/testguard) in the coral-go module at top and returns the last lines of its output when it fails. A variable so a test can stand in for the real run (about 20 s).
-var runTestguard = func(top string) (string, bool) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+// guardResult is what a run of the test guards came to: they passed, they failed (the change is at fault), or they could not run (the machine is: no go on PATH, a timeout).
+type guardResult int
+
+const (
+	guardPassed guardResult = iota
+	guardFailed
+	guardCouldNotRun
+)
+
+// guardTimeout bounds one run of the test guards (about 20 s on a quiet machine).
+const guardTimeout = 5 * time.Minute
+
+// runTestguard runs the repository's test guards (go test ./internal/testguard) in the coral-go module at top. The output is the last lines of what the guards said when they failed, or the reason they could not run.
+// A variable so a test can stand in for the real run.
+var runTestguard = func(top string) (string, guardResult) { return runTestguardWith("go", guardTimeout, top) }
+
+// runTestguardWith is runTestguard with the go binary and the time limit named, so a test can show the two cases that are not the change's fault.
+func runTestguardWith(goBin string, limit time.Duration, top string) (string, guardResult) {
+	bin, err := exec.LookPath(goBin)
+	if err != nil {
+		return "go was not found on PATH (" + err.Error() + ")", guardCouldNotRun
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "go", "test", "-count=1", "./internal/testguard")
+	cmd := exec.CommandContext(ctx, bin, "test", "-count=1", "./internal/testguard")
 	cmd.Dir = filepath.Join(top, "coral-go")
 	out, err := cmd.CombinedOutput()
 	if err == nil {
-		return "", true
+		return "", guardPassed
+	}
+	if ctx.Err() != nil {
+		return "it did not finish within " + limit.String(), guardCouldNotRun
+	}
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) {
+		return "go could not be started: " + err.Error(), guardCouldNotRun
 	}
 	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
 	if len(lines) > 12 {
 		lines = lines[len(lines)-12:]
 	}
-	return strings.Join(lines, "\n"), false
+	return strings.Join(lines, "\n"), guardFailed
 }
 
 // testguardProblem is what the Go test guards (internal/testguard: no new sleep poll, elapsed-time assert or retry loop in a Go test, and the others) say about a change to a Go test (task #25591):
@@ -251,8 +279,12 @@ func testguardProblem(top, head string, changed []string, git func(args ...strin
 	if cur, ok := git("rev-parse", "HEAD"); !ok || strings.TrimSpace(cur) != head {
 		return "" // the files on disk are not the commit: the guards would judge something else
 	}
-	if out, ok := runTestguard(top); !ok {
+	out, res := runTestguard(top)
+	switch res {
+	case guardFailed:
 		return "go test ./internal/testguard refuses this change (fix the test; do not add to the baseline):\n" + out
+	case guardCouldNotRun:
+		return "could not run the test guards: " + out + ". This is the machine, not the change: do not edit a test for it. Fix it (put go on PATH, or run from a quieter machine) and submit again; the Operator or orchestrator can override with --skip-test-rules."
 	}
 	return ""
 }
