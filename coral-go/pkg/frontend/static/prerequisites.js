@@ -46,7 +46,7 @@ export function cliPathButton(type, onClosed, stillBlocked = () => false) {
     return b;
 }
 function renderCLI(element, text, recheck, {pending = false, command = '', url = '', note = '', pathType = ''} = {}) {
-    element.replaceChildren(); element.style.display = '';
+    element._cliDraw = null; element.replaceChildren(); element.style.display = '';
     element.setAttribute('role','status'); element.setAttribute('aria-live','polite');
     const label = document.createElement('span'); label.textContent = text; element.append(label);
     // The vendor's own install page first (it does not assume Node and npm); the one-line command is the shortcut for a person who has them.
@@ -74,19 +74,23 @@ export async function checkAgentCLI(type, element, {force = false, command = '',
     // Multi-server hub: the CLI must exist on the server the agent will run on.
     server = normServer(server);
     const cacheKey = server === 'local' ? type : `${server}|${type}`;
-    const controller = start(element);
+    const controller = start(element); element._cliDraw = null; // a refused banner still loading its line is not drawn over this check
     if (type === 'terminal') { element.style.display = 'none'; blocksLaunch(element, false); return; }
     const recheck = () => checkAgentCLI(type, element, {force:true,command,url,note,server});
-    const show = data => {
+    const show = data => { element._cliDraw = null;
         document.dispatchEvent(new CustomEvent('cli-checked', { detail: { type, found: data.found === true, refused: typeof data.refused === 'string' && data.refused ? String(data.install_note || '') : '' } })); // the agent tiles follow it (launch_agent_pick.js, #10161)
         if (data.found && (data.status === 'probe_failed' || data.status === 'timeout')) {
             renderCLI(element, `${type} CLI found, but version check ${data.status === 'timeout' ? 'timed out' : 'failed'}.`, recheck); blocksLaunch(element, false); return;
         }
         if (data.found) { element.style.display = 'none'; blocksLaunch(element, false); return; }
         // Found, and a launch would refuse it (an agent works in its folder, #12053): not plainly installed, and installing it again would not fix it; the note says why and the setting to use.
-        if (data.refused && typeof data.install_note === 'string') { blocksLaunch(element, true); renderCLI(element, `${type} CLI found but not used.`, recheck, {pathType: type});
-            const box = document.createElement('div'); box.className = 'cli-refused-why'; element.insertBefore(box, element.querySelector('.cli-actions, button')); // the same short line and Why? as the list of CLIs (#12364); the server's whole sentence if the helper cannot load
-            Promise.all([importOnce('./cli_missing_list.js'), importOnce('./lazy_styles.js')]).then(async ([m, ls]) => { await ls.loadStyles('provider_cards.css'); box.append(...m.refusedBlock(data.install_note, {})); }).catch(() => { box.textContent = String(data.install_note); });
+        // The same short line and Why? as the list of CLIs (#12364); the server's whole sentence if the helper cannot load. Drawn in one go when the line is ready: drawing the
+        // status first and the line a tick later showed a banner with no line on every re-check (a late settings or server sync re-checks from the cache, task #25518); the
+        // banner on screen stays until then, and any later draw of this element (Checking…, another answer) wins.
+        if (data.refused && typeof data.install_note === 'string') { blocksLaunch(element, true);
+            const drawn = element._cliDraw = {}, draw = parts => { if (element._cliDraw !== drawn) return; renderCLI(element, `${type} CLI found but not used.`, recheck, {pathType: type});
+                const box = document.createElement('div'); box.className = 'cli-refused-why'; box.append(...parts); element.insertBefore(box, element.querySelector('.cli-actions, button')); };
+            Promise.all([importOnce('./cli_missing_list.js'), importOnce('./lazy_styles.js')]).then(async ([m, ls]) => { await ls.loadStyles('provider_cards.css'); draw(m.refusedBlock(data.install_note, {})); }).catch(() => draw([String(data.install_note)]));
             return; }
         // A configured path that cannot be run (#4354): say so, not that the CLI is missing (it is never swapped for the one on PATH).
         if (data.configured && data.message) { renderCLI(element, `${type}: ${data.message}`, recheck, {pathType: type}); blocksLaunch(element, true); return; }
