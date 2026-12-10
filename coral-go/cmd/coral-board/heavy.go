@@ -214,7 +214,7 @@ retry:
 	var code int
 	var outcome heavy.Outcome
 	if remote {
-		code = heavyRunRemoteOutcome(runCtx, handoutExports(resourcequeue.HandoutEnv(res.Entry.Handouts))+command, *timeout, where, 0, nil, &outcome, boxOf(res.Entry.Member, *pool))
+		code = heavyRunRemoteOutcome(runCtx, handoutExports(resourcequeue.HandoutEnv(res.Entry.Handouts))+command, runLimit(command, *timeout), where, 0, nil, &outcome, boxOf(res.Entry.Member, *pool))
 		if outcome.SetupFault != "" && res.Entry.Member != "" && attempt == 0 && ctx.Err() == nil {
 			// The box failed before the command could start (Security's MUST 8: a command that started is never tried again). Close the box for 15 minutes, give the slot back, and ask the pool once more;
 			// the pool never gives the closed box, and if no other box can take it the claim waits in the pool's line, never on a heavier queue or this Mac.
@@ -231,7 +231,7 @@ retry:
 			_, _, _ = resourceCall("POST", "/"+*pool+"/unhealthy", map[string]any{"subscriber_id": me})
 		}
 	} else {
-		code = heavyRunLocal(runCtx, command, resourcequeue.HandoutEnv(res.Entry.Handouts))
+		code = heavyRunLocal(runCtx, command, resourcequeue.HandoutEnv(res.Entry.Handouts), runLimit(command, *timeout))
 	}
 	wasLost := false
 	select {
@@ -278,8 +278,11 @@ func heavyRenewEvery(lease time.Duration) time.Duration {
 }
 
 // heavyRunLocal runs the command here, in this folder, with this environment: the pool gave this machine.
-func heavyRunLocal(ctx context.Context, command string, env map[string]string) int {
-	c, done, _, err := shellscript.Command(ctx, heavyShell(), command) // Windows: as a script file, so Git's sh runs the command as given (#640)
+// At limit its whole process group is killed (never another process) and it returns runLimitExit (#25459).
+func heavyRunLocal(ctx context.Context, command string, env map[string]string, limit time.Duration) int {
+	runCtx, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
+	c, done, _, err := shellscript.Command(runCtx, heavyShell(), command) // Windows: as a script file, so Git's sh runs the command as given (#640)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "[heavy] could not run the command: "+err.Error())
 		return 1
@@ -291,6 +294,7 @@ func heavyRunLocal(ctx context.Context, command string, env map[string]string) i
 	afterStart, closeJob := heavyOwnGroup(c)
 	defer closeJob() // its own process group, killed whole when the run is stopped: the shell dying alone would leave the command running
 	c.Stdin, c.Stdout, c.Stderr = os.Stdin, os.Stdout, os.Stderr
+	c.WaitDelay = 10 * time.Second // after the kill, Wait returns even if something outside the group holds the output open
 	err = c.Start()
 	if err == nil {
 		if aerr := afterStart(); aerr != nil { // not in its job: it must not run loose
@@ -300,6 +304,10 @@ func heavyRunLocal(ctx context.Context, command string, env map[string]string) i
 			return 1
 		}
 		err = c.Wait()
+	}
+	if runCtx.Err() == context.DeadlineExceeded && ctx.Err() == nil {
+		fmt.Printf("[coral] the run passed its limit of %s: its process group was killed and its slot is given back (exit %d)\n", limit, runLimitExit)
+		return runLimitExit
 	}
 	if err != nil {
 		if ee, ok := err.(*exec.ExitError); ok {

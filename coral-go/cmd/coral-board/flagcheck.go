@@ -58,7 +58,7 @@ func checkKnownFlags(args []string) error {
 	case "queue":
 		spec = jsonOnly
 	case "resource":
-		spec = clihelp.FlagSpec{Bools: []string{"--json", "--wait", "--here", "--remote", "--dry-run", "--run", "--usual", "--mine"}, Values: []string{"--timeout", "--note", "--slots", "--machine", "--lease", "--allow", "--match", "--pool", "--description", "--facts", "--weight", "--needs", "--prelude", "--since", "--handout", "--cleanup"}, Positional: 12}
+		spec = clihelp.FlagSpec{Bools: []string{"--json", "--wait", "--here", "--remote", "--dry-run", "--run", "--usual", "--mine"}, Values: []string{"--timeout", "--note", "--slots", "--machine", "--lease", "--allow", "--match", "--pool", "--description", "--facts", "--weight", "--needs", "--prelude", "--since", "--handout", "--cleanup", "--limit"}, Positional: 12}
 		if slices.Contains(rest, "--") {
 			spec.Positional = -1 // claim --run -- <command>: everything after -- is the command (#18488)
 		}

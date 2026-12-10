@@ -16,7 +16,8 @@ import (
 )
 
 const (
-	posixSpawnSetsid = 0x0400 // POSIX_SPAWN_SETSID
+	posixSpawnSetsid         = 0x0400 // POSIX_SPAWN_SETSID
+	posixSpawnCloexecDefault = 0x4000 // POSIX_SPAWN_CLOEXEC_DEFAULT: the child gets only the files its file actions give it
 )
 
 var (
@@ -95,10 +96,14 @@ func Spawn(path string, argv []string, o Options) (int, error) {
 	if r := setDisclaim(unsafe.Pointer(&attr), 1); r != 0 {
 		return 0, fmt.Errorf("procspawn: disclaim: %w", syscall.Errno(r))
 	}
+	// Only stdin, stdout and stderr go to the child (#25459): os.Pipe on macOS is pipe() then a separate close-on-exec, and this call does not
+	// take Go's ForkLock, so without this a pipe another goroutine was making went to the child; a tmux server kept it open and that read never ended.
+	flags := int16(posixSpawnCloexecDefault)
 	if o.Setsid {
-		if r := attrSetFlags(unsafe.Pointer(&attr), posixSpawnSetsid); r != 0 {
-			return 0, syscall.Errno(r)
-		}
+		flags |= posixSpawnSetsid
+	}
+	if r := attrSetFlags(unsafe.Pointer(&attr), flags); r != 0 {
+		return 0, syscall.Errno(r)
 	}
 	for fd, f := range []*os.File{o.Stdin, o.Stdout, o.Stderr} {
 		var r int32
