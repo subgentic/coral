@@ -14,17 +14,20 @@ assert.match(done, /mb-ask-badge is-answered/);
 assert.match(done, />Question · answered<\/span>$/);
 assert.match(done, /each member it asks has replied, or it was closed/);
 
-// Task #25483: a question the asker took back (ask withdraw) is closed and owed by nobody, but it was not answered: it says Withdrawn, never Answered, in the row head and in the open message.
-const withdrawn = { ask: { to: ['Operator'], open: [], answered: false, closed: true, withdrawn: true, closed_by: 'Lead', closed_note: 'withdrawn by Lead' } };
+// Task #25483: a question the asker took back (ask withdraw) is closed and owed by nobody, but it was not answered: it says Withdrawn, never Answered, in the row head and in the open message;
+// its title is the server's note, and it is no mb-ask-badge, so neither the open question's amber nor the answered mark applies.
+const withdrawn = { ask: { to: ['Operator'], open: [], answered: false, closed: true, withdrawn: true, closed_by: 'Lead', closed_note: 'withdrawn by Lead: found it' } };
 const wLong = askBadge(withdrawn), wShort = askBadge(withdrawn, true);
-assert.match(wLong, /mb-ask-badge is-withdrawn"/);
+for (const b of [wLong, wShort]) {
+    assert.match(b, /class="chip chip-tag mb-external-badge is-withdrawn"/);
+    assert.match(b, /title="withdrawn by Lead: found it"/);
+    assert.ok(!/answered|mb-ask-badge/i.test(b), 'a withdrawn question never reads answered: ' + b);
+}
 assert.match(wLong, />Question · withdrawn<\/span>$/);
 assert.match(wShort, />Withdrawn<\/span>$/);
-assert.match(wLong, /title="Withdrawn: nobody owes an answer"/);
-for (const b of [wLong, wShort]) { assert.ok(!/answered/i.test(b), 'a withdrawn question never reads answered: ' + b); }
 assert.match(askBadge({ ask: { to: ['Operator'], open: [], answered: true, closed: true, closed_by: 'Operator', closed_note: 'answered in chat' } }, true), /is-answered" title="[^"]*">Answered<\/span>$/, 'closed as answered elsewhere still reads Answered');
-const hostileBy = askBadge({ ask: { open: [], withdrawn: true, closed_by: '"><img src=x>' } });
-assert.ok(!hostileBy.includes('<img'), 'the closer is escaped: ' + hostileBy);
+const hostileNote = askBadge({ ask: { open: [], withdrawn: true, closed_note: 'withdrawn by "><img src=x>' } });
+assert.ok(!hostileNote.includes('<img'), 'the note is escaped: ' + hostileNote);
 
 assert.equal(askBadge({ content: 'a plain message' }), '', 'a plain message has no badge');
 assert.equal(askBadge(null), '');
