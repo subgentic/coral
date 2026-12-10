@@ -206,6 +206,9 @@ func TestClassify(t *testing.T) {
 		"/api/board/p/messages/search":               classSearch, // scans up to 200,000 messages through the redactor (#4745)
 		"/api/token-usage":                           classSearch,
 		"/api/token-usage/by-team":                   classSearch,
+		"/api/token-usage/summary":                   classSearch,
+		"/api/token-usage/timeseries":                classSearch,
+		"/api/token-usage/by-branch":                 classSearch,
 		"/api/board/p/messages":                      classGeneral,
 		"/api/sessions/live":                         classGeneral,
 		"/api/board/p/waits":                         classGeneral,
@@ -289,4 +292,13 @@ func TestHubDeadlineStartsAfterTheBodyIsSent(t *testing.T) {
 	assert.Contains(t, se.Error(), "took too long")
 	assert.Less(t, time.Since(start), 3*time.Second)
 	assert.Equal(t, int32(1), stalled.Load())
+}
+
+// The Analytics Overview reads four token-usage routes at once; they are searches here, and one person may run two at once (task #25528). The dashboard's read gate (static/read_gate.js,
+// GATE_LIMIT) keeps to that number: if either of these changes, the gate's limit must change with it.
+func TestOverviewReadsAreSearchesAndAPersonMayRunTwo(t *testing.T) {
+	for _, p := range []string{"/api/token-usage/summary", "/api/token-usage/timeseries", "/api/token-usage/by-team", "/api/token-usage/by-branch"} {
+		assert.Equal(t, classSearch, classify(KindHTTP, p, "since=2026-12-01"), p)
+	}
+	assert.Equal(t, 2, HubLimits{}.userCap(poolSearch), "the per-person cap for searches that static/read_gate.js GATE_LIMIT stays inside")
 }

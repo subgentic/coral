@@ -3,6 +3,8 @@
  * a change is announced with one event so the open views read again. */
 import { state } from './state.js';
 import { isCloud, serverFetch } from './server_base.js';
+import { importOnce } from './import_once.js';
+const { gateRead, gatedPath } = await importOnce('./read_gate.js'); // a lazy module loads the others it needs through importOnce, so a failed load is retried
 
 const chosenNow = () => state.machineChosen || 'all'; // kept on the shared state so the Chats source (on the start path) can follow it; 'all' is the default: a page that can merge computers reads them all, any other page reads the first on its list (#20207)
 export const MACHINE_EVENT = 'analytics-machine-change';
@@ -26,7 +28,13 @@ export const machineInventoryPending = () => isCloud() && !state.serversKnown &&
 export const LINK_A_COMPUTER = 'Link a computer to see usage';
 export const OWNER_ONLY_LINE = 'Analytics is visible to the owner of this computer.'; // a share grantee (View) through the Hub: the computer answers 403 owner_only (coral-hub #259186)
 /** One Analytics read: this computer's own route off a Hub's page, the chosen computer's through /api/remote/<id>/ in cloud, never the same origin there and never with no computer chosen (the read is refused, not sent). */
-export const readNow = (path, init) => !isCloud() ? fetch(path, init) : noComputerInCloud() ? Promise.reject(new Error(LINK_A_COMPUTER)) : serverFetch(machineNow(), path, init);
+export const readNow = (path, init) => {
+    if (!isCloud()) return fetch(path, init);
+    if (noComputerInCloud()) return Promise.reject(new Error(LINK_A_COMPUTER));
+    const id = machineNow();
+    // token-usage reads are searches to the tunnel (two at once for one person): the Overview's four wait their turn and a connector 429 is waited out once (task #25528)
+    return gatedPath(path) ? gateRead(id, () => serverFetch(id, path, init)) : serverFetch(id, path, init);
+};
 
 /** When a linked computer was last seen, as the Hub reports it ('' for this computer or when unknown). */
 export const machineSeen = id => (state.servers || []).find(s => s && s.id === id)?.last_seen || '';
