@@ -110,7 +110,7 @@
 .dt-last-run .dt-reason { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--table-tertiary-color); }
 .dt-title-cell { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .dt-title-snippet { flex: 1 1 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-secondary); font-size: var(--table-secondary-size, 0.85em); } /* a search hit's line of the chat, under the title: the title cell wraps it onto its own line (#10137, #10262: at 1280 it had no width beside the title and was 0 by 0) */
-.dt-title-cell:has(> .dt-title-snippet), .dt-one-line .dt-title-cell:has(> .dt-title-snippet) { flex-wrap: wrap; row-gap: 2px; }
+.dt-title-cell[data-kids~="k-dt-title-snippet"], .dt-one-line .dt-title-cell[data-kids~="k-dt-title-snippet"] { flex-wrap: wrap; row-gap: 2px; }
 .dt-title-cell > .dt-title-snippet { order: 9; }
 .dt-id { flex: none; font-size: var(--table-tertiary-size); font-weight: var(--table-tertiary-weight); color: var(--table-tertiary-color); font-variant-numeric: tabular-nums; }
 .dt-tag { white-space: nowrap; border: 1px solid var(--table-outer); color: var(--table-secondary-color); } /* a tag is one line: a server called build-west was build- / west at 390 (#8220) */
@@ -203,8 +203,8 @@
 
 .dt-note { max-width: 100%; box-sizing: border-box; white-space: normal; overflow-wrap: anywhere; font-size: var(--table-tertiary-size); font-weight: var(--table-tertiary-weight); }
 .dt-warning { border-color: var(--table-warning); color: var(--table-primary-color); }
-.dt-row:has(.dt-subtitle) td { height: var(--table-row-description-h); }
-.dt-box.dt-folded .dt-row:has(.dt-subtitle) td { height: auto; }
+.dt-row[data-deep~="d-dt-subtitle"] td { height: var(--table-row-description-h); }
+.dt-box.dt-folded .dt-row[data-deep~="d-dt-subtitle"] td { height: auto; }
 .dt-box.dt-folded .dt-primary { display: block; min-height: var(--table-touch); min-width: var(--table-touch); line-height: var(--lh-label); } /* a block, not a flex box: text-overflow does nothing on a flex box, so a long name was cut off mid-letter instead of ending in an ellipsis (#8149); the line height and the minimum width keep it a 44 px target, also for a short name such as "#31" (the run table's row button was 43 px wide, #8171) */
 
 
@@ -238,11 +238,11 @@
 
 /* Folded rows with secondary actions reserve the same metadata height for rows without an action. */
 .dt-box.dt-folded button.dt-quiet { min-height: var(--table-quiet-control-h); margin: 0; }
-.dt-box.dt-folded:has(button.dt-quiet) td.dt-line-2 { min-height: var(--table-quiet-control-h); align-content: center; }
+.dt-box.dt-folded[data-deep~="d-button-dt-quiet"] td.dt-line-2 { min-height: var(--table-quiet-control-h); align-content: center; }
 @media (pointer: coarse) {
     .dt-table td[data-key="who"] .dt-link { min-width: var(--control-touch-height, 44px); min-height: var(--control-touch-height, 44px); }
     .dt-box.dt-folded button.dt-quiet { min-height: var(--table-touch); }
-    .dt-box.dt-folded:has(button.dt-quiet) td.dt-line-2 { min-height: var(--table-touch); }
+    .dt-box.dt-folded[data-deep~="d-button-dt-quiet"] td.dt-line-2 { min-height: var(--table-touch); }
 }
 
 /* Column widths (#7949): a handle on each header's right edge, the bar that resets them, and the box scrolling sideways when the widths are wider than it */
@@ -278,8 +278,8 @@
 .dt-box.dt-compact.dt-fold-column.dt-folded td.dt-line-1 { height: var(--table-fold-line-h); overflow: visible; display: flex; align-items: center; min-width: 0; }
 .dt-box.dt-compact.dt-fold-column.dt-folded td.dt-line-1.dt-end { justify-content: flex-end; }
 /* A compact row lets the name's 44 px hit area hang 10 px over its 24 px line. A row that also holds an action button (a .btn: Run, Mark done, Rename) gives the name line its whole 44 px instead, so no two controls overlap, at any text size (#8541). */
-.dt-box.dt-compact.dt-fold-column.dt-folded .dt-row:has(.btn) td.dt-line-1 { height: var(--table-touch); }
-.dt-box.dt-compact.dt-fold-column.dt-folded .dt-row:has(.btn) .dt-primary { margin-block: 0; }
+.dt-box.dt-compact.dt-fold-column.dt-folded .dt-row[data-deep~="d-btn"] td.dt-line-1 { height: var(--table-touch); }
+.dt-box.dt-compact.dt-fold-column.dt-folded .dt-row[data-deep~="d-btn"] .dt-primary { margin-block: 0; }
 /* What a cell's flex line holds may shrink with it (a wrapper div would otherwise keep its content's width and push the name off the screen, #8541); the buttons keep their 44 px minimum. */
 .dt-box.dt-compact.dt-fold-column.dt-folded td.dt-line-1 > :not(.dt-primary):not(.dt-link) { min-width: 0; max-width: 100%; }
 /* A name with its description under it stacks: the description is not a second flex item squeezing the name to ellipsis at a large text size (#8541) */
@@ -487,16 +487,16 @@ button.dt-mail-lead:focus-visible { outline: 2px solid var(--accent); outline-of
     .dt-row:is(:hover, :has(:focus-visible)) .dt-hover-action, .dt-hover-action:focus-visible { opacity: 1; }
 }
 /* The team after a phone row's title (#9654): tertiary, never shrunk by the title's room (it is cut only past 70 percent of the line). */
-.dt-mail-line:has(> .dt-mail-team) > .dt-mail-title { flex-shrink: 100; min-width: 4ch; } /* the agent's name gives way before the team: the computer ends the team, and it tells two same-named teams apart (#9664) */
+.dt-mail-line[data-kids~="k-dt-mail-team"] > .dt-mail-title { flex-shrink: 100; min-width: 4ch; } /* the agent's name gives way before the team: the computer ends the team, and it tells two same-named teams apart (#9664) */
 .dt-mail-team { flex: 0 0 auto; max-width: 70%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--table-tertiary-color); font-weight: var(--fw-regular); }
-@container dt (max-width: 20rem) { .dt-mail-line:has(> .dt-mail-team) { flex-wrap: wrap; } .dt-mail-line:has(> .dt-mail-team) > .dt-mail-title { max-width: 100%; flex-shrink: 1; } .dt-mail-team { flex: 1 0 100%; max-width: 100%; white-space: normal; overflow-wrap: anywhere; } } /* at large text the team has its own line and wraps whole instead of being cut (#9664) */
+@container dt (max-width: 20rem) { .dt-mail-line[data-kids~="k-dt-mail-team"] { flex-wrap: wrap; } .dt-mail-line[data-kids~="k-dt-mail-team"] > .dt-mail-title { max-width: 100%; flex-shrink: 1; } .dt-mail-team { flex: 1 0 100%; max-width: 100%; white-space: normal; overflow-wrap: anywhere; } } /* at large text the team has its own line and wraps whole instead of being cut (#9664) */
 /* At large text (a 390 px phone at 200% is about 12 rem wide) the mail row's title and first words do not share a line: the title, then the words under it, each cut by its own ellipsis; the time keeps its space (#9646). */
 @container dt (max-width: 20rem) {
-    .dt-mail-line:not(:has(> .dt-mail-team)) { flex-direction: column; gap: 2px; position: relative; } /* a line with a team wraps instead (below): its team has its own line */
-    .dt-mail-line:not(:has(> .dt-mail-team)) > .dt-mail-title { max-width: 100%; }
-    .dt-mail-line:not(:has(> .dt-mail-team)) > .dt-mail-snippet { flex: none; }
-    .dt-mail-line:not(:has(> .dt-mail-team)) > .dt-mail-live { position: absolute; top: 0.45em; right: 0; } /* a live chat's dot stays on the title's line: as a third flex item in the column it fell below the row (#9804) */
-    .dt-mail-line:not(:has(> .dt-mail-team)):has(> .dt-mail-live) > .dt-mail-title { max-width: calc(100% - 1rem); }
+    .dt-mail-line:not([data-kids~="k-dt-mail-team"]) { flex-direction: column; gap: 2px; position: relative; } /* a line with a team wraps instead (below): its team has its own line */
+    .dt-mail-line:not([data-kids~="k-dt-mail-team"]) > .dt-mail-title { max-width: 100%; }
+    .dt-mail-line:not([data-kids~="k-dt-mail-team"]) > .dt-mail-snippet { flex: none; }
+    .dt-mail-line:not([data-kids~="k-dt-mail-team"]) > .dt-mail-live { position: absolute; top: 0.45em; right: 0; } /* a live chat's dot stays on the title's line: as a third flex item in the column it fell below the row (#9804) */
+    .dt-mail-line:not([data-kids~="k-dt-mail-team"])[data-kids~="k-dt-mail-live"] > .dt-mail-title { max-width: calc(100% - 1rem); }
 }
 
 /* A row not opened since it changed (#9687; UI/UX): an 8 px accent dot and the name at 600 (a read name is 500); the snippet and the time do not change with it. A desktop row shows the dot before the name, named for a screen reader. */
@@ -520,12 +520,12 @@ button.dt-mail-lead:focus-visible { outline: 2px solid var(--accent); outline-of
 .inbox-actions-hover { position: relative; }
 .inbox-actions-hover > .inbox-review-actions { opacity: 0; }
 .inbox-actions-hover > .inbox-row-when { position: absolute; inset: 0 0 0 auto; display: flex; align-items: center; color: var(--text-muted); pointer-events: none; white-space: nowrap; }
-.dt-row:is(:hover, :has(:focus-visible), [aria-current="true"]) .inbox-actions-hover > .inbox-review-actions, .inbox-actions-hover:has([aria-expanded="true"]) > .inbox-review-actions { opacity: 1; }
-.dt-row:is(:hover, :has(:focus-visible), [aria-current="true"]) .inbox-actions-hover > .inbox-row-when, .inbox-actions-hover:has([aria-expanded="true"]) > .inbox-row-when { opacity: 0; }
+.dt-row:is(:hover, :has(:focus-visible), [aria-current="true"]) .inbox-actions-hover > .inbox-review-actions, .inbox-actions-hover[data-deep~="d-aria-expanded-true"] > .inbox-review-actions { opacity: 1; }
+.dt-row:is(:hover, :has(:focus-visible), [aria-current="true"]) .inbox-actions-hover > .inbox-row-when, .inbox-actions-hover[data-deep~="d-aria-expanded-true"] > .inbox-row-when { opacity: 0; }
 
 /* A Needs you row in three lines (#11719, the operator's Gmail comment; the mockup needs_row_three_lines): the top line is who it is from and the file's name, and at the right how long it has waited (or the buttons, at hover); the two lines under it say why it needs you, cut with an ellipsis. Team, Goal and the task link are not on the row (they are in the opened file and in the filters). */
-.inbox-needs-results tr:has(.inbox-review-item) > td { vertical-align: top; padding-block: 8px; height: auto; }
-@media (min-width: 768px) { .inbox-needs-results tr:has(.inbox-review-item) > td:has(.inbox-review-actions) { vertical-align: middle; } } /* #13586: a row's actions are centred on the row, not hung from its top line (here, not in needs_actions.css: a table rule belongs in data_table.css, data_table_census) */
+.inbox-needs-results tr[data-deep~="d-inbox-review-item"] > td { vertical-align: top; padding-block: 8px; height: auto; }
+@media (min-width: 768px) { .inbox-needs-results tr[data-deep~="d-inbox-review-item"] > td:has(.inbox-review-actions) { vertical-align: middle; } } /* #13586: a row's actions are centred on the row, not hung from its top line (here, not in needs_actions.css: a table rule belongs in data_table.css, data_table_census) */
 .inbox-review-item { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
 .inbox-review-from { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--fw-strong); }
 .inbox-review-from::after { content: " \00b7"; font-weight: var(--fw-regular); color: var(--text-muted); }
@@ -536,9 +536,9 @@ button.dt-mail-lead:focus-visible { outline: 2px solid var(--accent); outline-of
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) { .inbox-ask-subject-link { min-height: var(--control-touch-height); min-width: var(--control-touch-height); justify-content: center; } }
 .inbox-needs-results .dt-row.dt-read .inbox-review-from { font-weight: var(--fw-regular); }
 @media (max-width: 480px) {
-    .inbox-needs-results .dt-row:has(.inbox-review-item > .inbox-review-from) > [data-key=waiting] { order: 4; flex: 1 1 100%; align-self: auto; text-align: start; line-height: var(--lh-label); } /* a narrow phone's review row (#13144, the Operator: give the file name room): "waiting N min" goes under the file name and the line under it, so the name has the whole first line beside the sender; the row may be one line taller. Permission rows and questions (no sender span) keep theirs on the right. */
+    .inbox-needs-results .dt-row[data-deep~="d-inbox-review-item-inbox-review-from"][data-deep~="d-inbox-review-item-inbox-review-from"] > [data-key=waiting] { order: 4; flex: 1 1 100%; align-self: auto; text-align: start; line-height: var(--lh-label); } /* a narrow phone's review row (#13144, the Operator: give the file name room): "waiting N min" goes under the file name and the line under it, so the name has the whole first line beside the sender; the row may be one line taller. Permission rows and questions (no sender span) keep theirs on the right. */
 }
-@media (max-width: 760px) { .inbox-needs-results .dt-row:has(.inbox-review-item.inbox-agent-first) > [data-key=waiting] { order: 4; flex: 1 1 100%; align-self: auto; height: 0; padding: 0; overflow: hidden; line-height: 0; } } /* a review or question row on a phone (#13795, title first) says its wait inside the item cell (.inbox-review-wait): this Waiting cell stays in the row's flow at zero size, so the actions cell and the three dots keep their place; a proposal row is not one of them and keeps its own */
+@media (max-width: 760px) { .inbox-needs-results .dt-row[data-deep~="d-inbox-review-item-inbox-agent-first"][data-deep~="d-inbox-review-item-inbox-agent-first"] > [data-key=waiting] { order: 4; flex: 1 1 100%; align-self: auto; height: 0; padding: 0; overflow: hidden; line-height: 0; } } /* a review or question row on a phone (#13795, title first) says its wait inside the item cell (.inbox-review-wait): this Waiting cell stays in the row's flow at zero size, so the actions cell and the three dots keep their place; a proposal row is not one of them and keeps its own */
 /* The phone's cell is narrow: the line wraps so "2 earlier versions" is not cut off (#11776). */
 .dt-folded .inbox-kind-row .inbox-review-item > .inbox-review-name { min-width: 0; } /* a narrow row (a phone, an item cell about 130 px wide): the file name's 44 px minimum width, the sender, the gaps and the kind icon no longer fit on one line, so the name wrapped to a line of its own and the row grew; with no minimum the name takes what is left and is cut with an ellipsis, as it was with no icon (#13144, measured: the row is 77 px with or without the icon) */
 .dt-folded .inbox-review-item { flex-wrap: wrap; }
@@ -571,14 +571,14 @@ button.dt-mail-lead:focus-visible { outline: 2px solid var(--accent); outline-of
 @media (max-width: 760px) { /* the starred Needs you row on a phone (#9922) */
     #group-table-view:has(.inbox-needs-results), .inbox-needs-results tr[data-key] { touch-action: pan-y; } /* the page keeps its vertical pans on a Needs you row, a horizontal drag is the swipe's (welcome_swipe.js, #11642) */
     .inbox-needs-results .dt-td:has(> .inbox-review-actions) { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* a phone's Needs you row has no buttons (#11671): tap opens, a long press selects, a swipe ignores, and the bar acts on the selection; the row's own buttons stay in the page for a screen reader and the keyboard, and show while one has the focus */
-    .inbox-needs-results tr:has(.inbox-kind-icon:is([data-kind=review], [data-kind=ask])) .dt-td:has(> .inbox-review-actions.inbox-slots) { position: static; width: auto; height: auto; margin: 0; padding: 16px 0 0; overflow: visible; /* clears the star's 44 px target, which reaches below a short card's text */ clip-path: none; white-space: normal; flex: 1 0 100%; order: 10; } /* a phone's card has its buttons at rest, as the approved phone mock draws them (#14627; it was none, #11671): the main action first and widest, the rest beside it, 44 px high */
-    .inbox-needs-results tr:has(.inbox-kind-icon:is([data-kind=review], [data-kind=ask])) .inbox-review-actions.inbox-slots { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .inbox-needs-results tr:has(.inbox-kind-icon:is([data-kind=review], [data-kind=ask])) .inbox-review-actions.inbox-slots > .inbox-main-action { order: -1; } /* Approve (Answer, Open) first, as the mock has it */
-    .inbox-needs-results tr:has(.inbox-kind-icon:is([data-kind=review], [data-kind=ask])) .inbox-review-actions.inbox-slots > .btn:not(.btn-icon):not(.dt-star) { flex: 1 1 5rem; min-width: 0; min-height: var(--control-touch-height, 44px); height: auto; white-space: normal; overflow-wrap: anywhere; } /* a button that does not fit wraps to its own line (large text) rather than running off the card */
+    .inbox-needs-results tr[data-deep~="d-inbox-kind-icon-is-data-kind-review-data-kind-ask"][data-deep~="d-inbox-kind-icon-is-data-kind-review-data-kind-ask"] .dt-td:has(> .inbox-review-actions.inbox-slots) { position: static; width: auto; height: auto; margin: 0; padding: 16px 0 0; overflow: visible; /* clears the star's 44 px target, which reaches below a short card's text */ clip-path: none; white-space: normal; flex: 1 0 100%; order: 10; } /* a phone's card has its buttons at rest, as the approved phone mock draws them (#14627; it was none, #11671): the main action first and widest, the rest beside it, 44 px high */
+    .inbox-needs-results tr[data-deep~="d-inbox-kind-icon-is-data-kind-review-data-kind-ask"][data-deep~="d-inbox-kind-icon-is-data-kind-review-data-kind-ask"] .inbox-review-actions.inbox-slots { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .inbox-needs-results tr[data-deep~="d-inbox-kind-icon-is-data-kind-review-data-kind-ask"][data-deep~="d-inbox-kind-icon-is-data-kind-review-data-kind-ask"] .inbox-review-actions.inbox-slots > .inbox-main-action { order: -1; } /* Approve (Answer, Open) first, as the mock has it */
+    .inbox-needs-results tr[data-deep~="d-inbox-kind-icon-is-data-kind-review-data-kind-ask"][data-deep~="d-inbox-kind-icon-is-data-kind-review-data-kind-ask"] .inbox-review-actions.inbox-slots > .btn:not(.btn-icon):not(.dt-star) { flex: 1 1 5rem; min-width: 0; min-height: var(--control-touch-height, 44px); height: auto; white-space: normal; overflow-wrap: anywhere; } /* a button that does not fit wraps to its own line (large text) rather than running off the card */
     .inbox-needs-results .dt-td:has(> .inbox-review-actions > .dt-star-on) { position: static; width: auto; height: auto; overflow: visible; clip-path: none; } /* (:has() cannot nest: the starred row's cell is shown again) */
-    .inbox-needs-results .inbox-review-actions:has(> .dt-star-on) > :not(.dt-star) { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); } /* a starred row keeps its star glyph (#9922) and hides the rest the same way */
+    .inbox-needs-results .inbox-review-actions[data-kids~="k-dt-star-on"] > :not(.dt-star) { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); } /* a starred row keeps its star glyph (#9922) and hides the rest the same way */
     .inbox-needs-results .dt-td:has(> .inbox-review-actions:focus-within), .inbox-needs-results .dt-td:has(.inbox-row-more-toggle[aria-expanded="true"]) { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
-    .inbox-needs-results .inbox-review-actions:focus-within > :not(.dt-star), .inbox-needs-results .inbox-review-actions:has(.inbox-row-more-toggle[aria-expanded="true"]) > :not(.dt-star) { position: relative; width: auto; height: auto; overflow: visible; clip-path: none; } /* relative, not static: the three dots' wrapper is the anchor of its menu, and a static one sent the menu to the main stage and scrolled the page sideways (#12383) */
+    .inbox-needs-results .inbox-review-actions:focus-within > :not(.dt-star), .inbox-needs-results .inbox-review-actions[data-deep~="d-inbox-row-more-toggle-aria-expanded-true"][data-deep~="d-inbox-row-more-toggle-aria-expanded-true"] > :not(.dt-star) { position: relative; width: auto; height: auto; overflow: visible; clip-path: none; } /* relative, not static: the three dots' wrapper is the anchor of its menu, and a static one sent the menu to the main stage and scrolled the page sideways (#12383) */
     .inbox-needs-results .dt-row { -webkit-touch-callout: none; user-select: none; } /* the long press selects the row: not the browser's text selection or menu */
     .inbox-review-actions .btn:not(.btn-icon):not(.dt-star) { padding-inline: 6px; } /* Approve and Changes (and the star and the three dots) fit the Actions column at 360 px, leaving the name its line (#11414) */
 }
@@ -593,13 +593,13 @@ button.dt-mail-lead:focus-visible { outline: 2px solid var(--accent); outline-of
 .inbox-answered { color: var(--text-secondary); }
 .inbox-only-reject { color: var(--text-secondary); font-size: .85em; flex: 1 1 100%; min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; } /* the whole sentence wraps inside its row, however narrow the Actions column or the phone (#14661: it ran off the right edge on one line) */ /* a request that can only be rejected (#11399): said in words, on its own line under the No */
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) { .inbox-answers .inbox-answer { flex: 1 1 auto; display: block; white-space: normal; overflow: hidden; overflow-wrap: break-word; text-align: start; height: auto; min-height: var(--control-touch-height, 44px); min-width: var(--control-touch-height, 44px); } } /* a phone: a choice wraps at its words (all of it, up to the 500-character preview), the button grows with it (#14574: an inbox-only person has to read option 1; was one line with an ellipsis, #13688) */
-.dt-mail-cell:has(> .inbox-answers) { flex-wrap: wrap; }
+.dt-mail-cell[data-kids~="k-inbox-answers"] { flex-wrap: wrap; }
 .dt-mail-cell > .inbox-answers { flex: 1 1 100%; padding: 0 12px 8px 56px; } /* under the mail line, in line with its text */
 .dt-mail-cell > .inbox-answers:empty { display: none; }
-.dt-mail-cell:has(> .dt-mail-extra) { flex-wrap: wrap; }
+.dt-mail-cell[data-kids~="k-dt-mail-extra"] { flex-wrap: wrap; }
 .dt-mail-cell > .dt-mail-extra { flex: 1 1 100%; min-width: 0; padding: 0 12px 8px 56px; } /* under the mail line, in line with its text (#14637) */
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) { .dt-mail-cell > .dt-mail-extra { padding-left: 0; padding-right: 0; } }
-@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) { .inbox-answers .inbox-dismiss, .inbox-answers:not(:has(.inbox-answer)) { display: none; } } /* a phone's Needs you row stays one line: the Dismiss is on the agent's card there (#11352) */
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) { .inbox-answers .inbox-dismiss, .inbox-answers:not([data-deep~="d-inbox-answer"]) { display: none; } } /* a phone's Needs you row stays one line: the Dismiss is on the agent's card there (#11352) */
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) { .dt-mail-cell > .inbox-answers { padding-left: 0; padding-right: 0; } } /* a phone's choices have no indent (#10874) */ /* no choices read (yet): no padded empty line under the row, which made it 64 px, not the one line of 56 */
 
 /* The team of a chat's agent, in a table of chats when two or more teams exist (#10134): a dot in the team's colour (the person's pick, else neutral) and its name. */
@@ -624,7 +624,7 @@ button.dt-mail-lead:focus-visible { outline: 2px solid var(--accent); outline-of
 .inbox-kind-column { position: absolute; inset: 0 auto 0 0; width: 3rem; display: flex; align-items: center; justify-content: center; pointer-events: none; }
 .dt-box.dt-folded .inbox-kind-row { padding-left: 3.5rem; }
 .dt-box.dt-folded .inbox-kind-column { justify-content: flex-start; align-items: flex-start; padding: 10px 0 0 16px; box-sizing: border-box; } /* one spot for the icon in every row, top left, not centred on rows of different heights (#13911) */
-@media (max-width: 760px) { .inbox-needs-results .dt-row:has(.inbox-agent-first) > td:not([data-key=agent]):not([data-key=waiting]):not([data-key=review]):not(.dt-check) { display: none; } } /* the select box's own cell stays for the row's select mode (#17128: Select showed no checkbox on a phone); what a row holds up is moved onto the description's lines, so its own cell is empty */ /* the old row's chips (the CLI, the folder, the team) are not part of a phone's two lines */
+@media (max-width: 760px) { .inbox-needs-results .dt-row[data-deep~="d-inbox-agent-first"] > td:not([data-key=agent]):not([data-key=waiting]):not([data-key=review]):not(.dt-check) { display: none; } } /* the select box's own cell stays for the row's select mode (#17128: Select showed no checkbox on a phone); what a row holds up is moved onto the description's lines, so its own cell is empty */ /* the old row's chips (the CLI, the folder, the team) are not part of a phone's two lines */
 .dt-box.dt-folded .inbox-kind-row > td[data-key="agent"] { padding-left: 0; }
 .dt-box.dt-folded.dt-selecting .inbox-kind-row > td.dt-check { position: absolute; inset: 0 auto auto 0; width: 3.5rem; height: var(--table-touch, 44px); display: flex; align-items: center; justify-content: center; padding: 0; z-index: 1; } /* select mode (#17128): the row's checkbox takes the kind icon's place, top left, as a mail row's avatar becomes its tick: the row keeps its width */
 .dt-box.dt-folded.dt-selecting .inbox-kind-row .inbox-kind-column { visibility: hidden; }
@@ -644,7 +644,7 @@ button.dt-mail-lead:focus-visible { outline: 2px solid var(--accent); outline-of
     .inbox-needs-results .dt-box.dt-folded .inbox-kind-row > td:has(> .inbox-review-actions) { flex: 1 1 auto; }
 }
 /* Choices keep the full row width (#10874); only title/excerpt share the icon gutter. */
-.dt-box.dt-mail-on tr.dt-mailed:has(.dt-mail-kind) { padding-left: 0; }
+.dt-box.dt-mail-on tr.dt-mailed[data-deep~="d-dt-mail-kind"] { padding-left: 0; }
 .dt-box.dt-mail-on tr.dt-mailed > td.dt-mail-kind { display: grid; grid-template-columns: 3rem minmax(0, 1fr) auto; }
 .dt-mail-kind > .dt-mail-lead { position: static; width: 3rem; grid-column: 1; grid-row: 1; }
 .dt-mail-kind > .dt-mail-open { grid-column: 2; grid-row: 1; }
@@ -708,7 +708,7 @@ button.dt-mail-lead:focus-visible { outline: 2px solid var(--accent); outline-of
 
 /* A destructive-to-attention action explains its effect before a click or tap. */
 .inbox-remove-wait-help { flex-basis: 100%; min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; font-size: var(--fs-sm); }
-.inbox-answers:has(.inbox-remove-wait-help) { width: 280px; white-space: normal; }
+.inbox-answers[data-deep~="d-inbox-remove-wait-help"] { width: 280px; white-space: normal; }
 .dt-mail-menu .menu-item-with-help { display: block; white-space: normal; text-align: left; min-height: var(--control-touch-height, 44px); }
 
 /* Activity uses the same nested goal/task headings as Needs you (#14443). */
@@ -722,28 +722,28 @@ button.dt-mail-lead:focus-visible { outline: 2px solid var(--accent); outline-of
 .dt-story-row > td { padding: 0; }
 .dt-mail-head { display: flex; align-items: baseline; gap: 6px; min-width: 0; max-width: 100%; }
 .dt-mail-computer { flex: none; max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* the computer chip on a mail row's title line (#14623): its size and colour are the shared chip's */
-.inbox-needs-results tr:has(.inbox-only-reject) > td { padding-block: 8px; } /* a row whose note wraps (#14661): its buttons do not touch the row's borders */
+.inbox-needs-results tr[data-deep~="d-inbox-only-reject"] > td { padding-block: 8px; } /* a row whose note wraps (#14661): its buttons do not touch the row's borders */
 @media (max-width: 767px) { .inbox-answers .inbox-only-reject { box-sizing: border-box; padding-inline: 20px 12px; } } /* a phone's note lines up with the button above it (20 px in) and keeps 12 px from the right edge (#14661) */
 
 /* The rest of the approved phone mock (#14683, ccdb36ff): the three dots at the card's top right, the version a pill on the title's line, the star a quiet mark on the top line (taking it off is in the dots). */
 @media (max-width: 760px) {
-    .inbox-needs-results tr.dt-row:has(.inbox-kind-icon:is([data-kind=review], [data-kind=ask])) { position: relative; }
-    .inbox-needs-results tr:has(.inbox-kind-icon:is([data-kind=review], [data-kind=ask])) .inbox-review-actions.inbox-slots > .inbox-row-more { position: absolute !important; top: 4px; right: 4px; } /* !important: an open menu's wrapper is made relative by data_table.css, which would drop the dots back into the button row */
-    .inbox-needs-results tr:has(.inbox-kind-icon:is([data-kind=review], [data-kind=ask])) .inbox-review-item.inbox-agent-first { grid-template-areas: "from chip wait" "name name name" "more more more"; grid-template-columns: minmax(3rem, 1fr) fit-content(min(9rem, 24%)) max-content; }
-    .inbox-needs-results tr:has(.inbox-kind-icon:is([data-kind=review], [data-kind=ask])) .inbox-review-item.inbox-agent-first:has(> .inbox-pills) { grid-template-areas: "from chip wait" "name name name" "pills pills pills" "more more more"; } /* a card with goal and task pills: they are a line of their own under the title (#16576) */
-    .inbox-needs-results tr:has(.inbox-kind-icon:is([data-kind=review], [data-kind=ask])) .inbox-review-item.inbox-agent-first:has(.inbox-computer-chip) { grid-template-columns: minmax(2.5rem, 1fr) fit-content(min(9rem, 24%)) max-content; } /* with a computer chip the asker gives up half a rem so the time stays clear of the dots at 320 px and 200% text */
-        .inbox-needs-results tr:has(.inbox-kind-icon:is([data-kind=review], [data-kind=ask])) .inbox-review-star-anchor { position: static; } /* the card (the row) is the star's frame */
-    .inbox-needs-results tr:has(.inbox-kind-icon:is([data-kind=review], [data-kind=ask])) .inbox-review-item.inbox-agent-first > .inbox-review-star { position: absolute; inset: auto 12px 12px auto; width: 44px; height: 44px; margin: 0; } /* a starred card: the 44 px star button at the end of the button row */
-    .inbox-needs-results tr:has(.inbox-kind-icon:is([data-kind=review], [data-kind=ask])):has(.inbox-review-star) .dt-td:has(> .inbox-review-actions.inbox-slots) { padding-inline-end: 56px; }
-    .inbox-needs-results tr:has(.inbox-kind-icon:is([data-kind=review], [data-kind=ask])) .inbox-review-item.inbox-review-star-anchor > .inbox-review-name:not(.inbox-ask-name) { width: auto; max-width: 100%; margin-inline-end: 0; }
-    .inbox-needs-results tr:has(.inbox-kind-icon:is([data-kind=review], [data-kind=ask])) .inbox-review-item.inbox-agent-first:has(> .inbox-review-tags .inbox-review-version) { grid-template-areas: "from chip wait" "name name pill" "more more more"; } /* only a card with a version has the pill beside the title */
-    .inbox-needs-results tr:has(.inbox-kind-icon:is([data-kind=review], [data-kind=ask])) .inbox-review-item.inbox-agent-first:not(:has(> .inbox-review-tags .inbox-review-version)) > .inbox-review-name:not(.inbox-ask-name):not(.inbox-whole-name) { margin-inline-end: 44px; } /* the title stops short of the dots' 44 px target (a card with a version pill has the pill there, which is no control) */
-    .inbox-needs-results tr:has(.inbox-kind-icon:is([data-kind=review], [data-kind=ask])) .inbox-review-item.inbox-agent-first > :is(.inbox-ask-name, .inbox-whole-name)::before { content: ""; float: inline-end; width: 44px; height: 20px; } /* a question's first line wraps around the dots; the lines below keep the whole width */
-    .inbox-needs-results tr:has(.inbox-kind-icon:is([data-kind=review], [data-kind=ask])) .inbox-review-item.inbox-agent-first > .inbox-review-wait { margin-inline-end: 46px; } /* the time stops short of the dots */
-    .inbox-needs-results tr:has(.inbox-kind-icon:is([data-kind=review], [data-kind=ask])) .inbox-review-item.inbox-agent-first > .inbox-review-tags { display: contents; } /* its chip and its version pill are grid items of the card: the chip on the top line, the pill on the title's line */
-    .inbox-needs-results tr:has(.inbox-kind-icon:is([data-kind=review], [data-kind=ask])) .inbox-review-item.inbox-agent-first .inbox-computer-chip { grid-area: chip; align-self: baseline; }
-    .inbox-needs-results tr:has(.inbox-kind-icon:is([data-kind=review], [data-kind=ask])) .inbox-review-item.inbox-agent-first .inbox-review-version { grid-area: pill; align-self: baseline; margin-inline-end: 48px; } /* the pill stops short of the dots' corner */
-    .inbox-needs-results tr:has(.inbox-kind-icon:is([data-kind=review], [data-kind=ask])) .inbox-review-version { border: 1px solid var(--border); border-radius: 999px; padding: 0 7px; font-size: var(--fs-sm); line-height: 18px; color: var(--text-secondary); }
+    .inbox-needs-results tr.dt-row[data-deep~="d-inbox-kind-icon-is-data-kind-review-data-kind-ask"][data-deep~="d-inbox-kind-icon-is-data-kind-review-data-kind-ask"] { position: relative; }
+    .inbox-needs-results tr[data-deep~="d-inbox-kind-icon-is-data-kind-review-data-kind-ask"][data-deep~="d-inbox-kind-icon-is-data-kind-review-data-kind-ask"] .inbox-review-actions.inbox-slots > .inbox-row-more { position: absolute !important; top: 4px; right: 4px; } /* !important: an open menu's wrapper is made relative by data_table.css, which would drop the dots back into the button row */
+    .inbox-needs-results tr[data-deep~="d-inbox-kind-icon-is-data-kind-review-data-kind-ask"][data-deep~="d-inbox-kind-icon-is-data-kind-review-data-kind-ask"] .inbox-review-item.inbox-agent-first { grid-template-areas: "from chip wait" "name name name" "more more more"; grid-template-columns: minmax(3rem, 1fr) fit-content(min(9rem, 24%)) max-content; }
+    .inbox-needs-results tr[data-deep~="d-inbox-kind-icon-is-data-kind-review-data-kind-ask"][data-deep~="d-inbox-kind-icon-is-data-kind-review-data-kind-ask"] .inbox-review-item.inbox-agent-first[data-kids~="k-inbox-pills"] { grid-template-areas: "from chip wait" "name name name" "pills pills pills" "more more more"; } /* a card with goal and task pills: they are a line of their own under the title (#16576) */
+    .inbox-needs-results tr[data-deep~="d-inbox-kind-icon-is-data-kind-review-data-kind-ask"][data-deep~="d-inbox-kind-icon-is-data-kind-review-data-kind-ask"] .inbox-review-item.inbox-agent-first[data-deep~="d-inbox-computer-chip"] { grid-template-columns: minmax(2.5rem, 1fr) fit-content(min(9rem, 24%)) max-content; } /* with a computer chip the asker gives up half a rem so the time stays clear of the dots at 320 px and 200% text */
+        .inbox-needs-results tr[data-deep~="d-inbox-kind-icon-is-data-kind-review-data-kind-ask"][data-deep~="d-inbox-kind-icon-is-data-kind-review-data-kind-ask"] .inbox-review-star-anchor { position: static; } /* the card (the row) is the star's frame */
+    .inbox-needs-results tr[data-deep~="d-inbox-kind-icon-is-data-kind-review-data-kind-ask"][data-deep~="d-inbox-kind-icon-is-data-kind-review-data-kind-ask"] .inbox-review-item.inbox-agent-first > .inbox-review-star { position: absolute; inset: auto 12px 12px auto; width: 44px; height: 44px; margin: 0; } /* a starred card: the 44 px star button at the end of the button row */
+    .inbox-needs-results tr[data-deep~="d-inbox-kind-icon-is-data-kind-review-data-kind-ask"][data-deep~="d-inbox-kind-icon-is-data-kind-review-data-kind-ask"][data-deep~="d-inbox-review-star"] .dt-td:has(> .inbox-review-actions.inbox-slots) { padding-inline-end: 56px; }
+    .inbox-needs-results tr[data-deep~="d-inbox-kind-icon-is-data-kind-review-data-kind-ask"][data-deep~="d-inbox-kind-icon-is-data-kind-review-data-kind-ask"] .inbox-review-item.inbox-review-star-anchor > .inbox-review-name:not(.inbox-ask-name) { width: auto; max-width: 100%; margin-inline-end: 0; }
+    .inbox-needs-results tr[data-deep~="d-inbox-kind-icon-is-data-kind-review-data-kind-ask"][data-deep~="d-inbox-kind-icon-is-data-kind-review-data-kind-ask"] .inbox-review-item.inbox-agent-first[data-kids~="k-inbox-review-tags-inbox-review-version"][data-kids~="k-inbox-review-tags-inbox-review-version"] { grid-template-areas: "from chip wait" "name name pill" "more more more"; } /* only a card with a version has the pill beside the title */
+    .inbox-needs-results tr[data-deep~="d-inbox-kind-icon-is-data-kind-review-data-kind-ask"][data-deep~="d-inbox-kind-icon-is-data-kind-review-data-kind-ask"] .inbox-review-item.inbox-agent-first:not([data-kids~="k-inbox-review-tags-inbox-review-version"][data-kids~="k-inbox-review-tags-inbox-review-version"]) > .inbox-review-name:not(.inbox-ask-name):not(.inbox-whole-name) { margin-inline-end: 44px; } /* the title stops short of the dots' 44 px target (a card with a version pill has the pill there, which is no control) */
+    .inbox-needs-results tr[data-deep~="d-inbox-kind-icon-is-data-kind-review-data-kind-ask"][data-deep~="d-inbox-kind-icon-is-data-kind-review-data-kind-ask"] .inbox-review-item.inbox-agent-first > :is(.inbox-ask-name, .inbox-whole-name)::before { content: ""; float: inline-end; width: 44px; height: 20px; } /* a question's first line wraps around the dots; the lines below keep the whole width */
+    .inbox-needs-results tr[data-deep~="d-inbox-kind-icon-is-data-kind-review-data-kind-ask"][data-deep~="d-inbox-kind-icon-is-data-kind-review-data-kind-ask"] .inbox-review-item.inbox-agent-first > .inbox-review-wait { margin-inline-end: 46px; } /* the time stops short of the dots */
+    .inbox-needs-results tr[data-deep~="d-inbox-kind-icon-is-data-kind-review-data-kind-ask"][data-deep~="d-inbox-kind-icon-is-data-kind-review-data-kind-ask"] .inbox-review-item.inbox-agent-first > .inbox-review-tags { display: contents; } /* its chip and its version pill are grid items of the card: the chip on the top line, the pill on the title's line */
+    .inbox-needs-results tr[data-deep~="d-inbox-kind-icon-is-data-kind-review-data-kind-ask"][data-deep~="d-inbox-kind-icon-is-data-kind-review-data-kind-ask"] .inbox-review-item.inbox-agent-first .inbox-computer-chip { grid-area: chip; align-self: baseline; }
+    .inbox-needs-results tr[data-deep~="d-inbox-kind-icon-is-data-kind-review-data-kind-ask"][data-deep~="d-inbox-kind-icon-is-data-kind-review-data-kind-ask"] .inbox-review-item.inbox-agent-first .inbox-review-version { grid-area: pill; align-self: baseline; margin-inline-end: 48px; } /* the pill stops short of the dots' corner */
+    .inbox-needs-results tr[data-deep~="d-inbox-kind-icon-is-data-kind-review-data-kind-ask"][data-deep~="d-inbox-kind-icon-is-data-kind-review-data-kind-ask"] .inbox-review-version { border: 1px solid var(--border); border-radius: 999px; padding: 0 7px; font-size: var(--fs-sm); line-height: 18px; color: var(--text-secondary); }
 }
 .dt-box.dt-fold-always.dt-folded .dt-check { display: block; flex: none; width: var(--table-touch, 44px); } /* a card list on a computer keeps its select boxes (#15162): a mouse has no long press */
 .dt-box.dt-fold-column.dt-folded td.dt-line-3 { order: 4; flex: 1 1 100%; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; padding-top: 8px; } /* the row's buttons along its bottom (#15120, the Operator's bottom-row layout): after both lines */

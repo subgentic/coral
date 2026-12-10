@@ -1,13 +1,13 @@
 /* Phone goal cards shared by Team and Inbox (#15833). Loaded with Goals, outside start CSS. */
-.dt-box .dt-mail-cell:has(> .dt-mail-open[data-goal-id]) .dt-mail-open.dt-primary { flex-direction: column; align-items: stretch; justify-content: center; gap: 2px; text-align: start; }
-.dt-mail-cell:has(> .dt-mail-open[data-goal-id]) .dt-mail-open::before { content: none; }
-.dt-mail-cell:has(> .dt-mail-open[data-goal-id]) .dt-mail-text { flex: none; }
-.dt-mail-cell:has(> .dt-mail-open[data-goal-id]) .dt-mail-line { display: block; }
-.dt-mail-cell:has(> .dt-mail-open[data-goal-id]) .dt-mail-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; max-width: 100%; overflow: hidden; white-space: normal; overflow-wrap: anywhere; text-align: start; }
-.dt-mail-cell:has(> .dt-mail-open[data-goal-id]) .dt-mail-side { align-items: flex-start; text-align: start; }
-.dt-mail-cell:has(> .dt-mail-open[data-goal-id]) .dt-mail-time { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; font-size: var(--fs-md); color: var(--text-secondary); }
-.dt-mail-cell:has(> .dt-mail-open[data-goal-id]) .dt-mail-avatar:not(.dt-mail-tick) { width: 40px; height: 40px; color: var(--text-secondary); background: none !important; }
-.dt-box.dt-mail-on tr.dt-mailed .dt-mail-cell:has(> .dt-mail-open[data-goal-id]) .dt-mail-open.dt-primary { padding-block: 8px; }
+.dt-box .dt-mail-cell[data-kids~="k-dt-mail-open-data-goal-id"][data-kids~="k-dt-mail-open-data-goal-id"] .dt-mail-open.dt-primary { flex-direction: column; align-items: stretch; justify-content: center; gap: 2px; text-align: start; }
+.dt-mail-cell[data-kids~="k-dt-mail-open-data-goal-id"][data-kids~="k-dt-mail-open-data-goal-id"] .dt-mail-open::before { content: none; }
+.dt-mail-cell[data-kids~="k-dt-mail-open-data-goal-id"][data-kids~="k-dt-mail-open-data-goal-id"] .dt-mail-text { flex: none; }
+.dt-mail-cell[data-kids~="k-dt-mail-open-data-goal-id"][data-kids~="k-dt-mail-open-data-goal-id"] .dt-mail-line { display: block; }
+.dt-mail-cell[data-kids~="k-dt-mail-open-data-goal-id"][data-kids~="k-dt-mail-open-data-goal-id"] .dt-mail-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; max-width: 100%; overflow: hidden; white-space: normal; overflow-wrap: anywhere; text-align: start; }
+.dt-mail-cell[data-kids~="k-dt-mail-open-data-goal-id"][data-kids~="k-dt-mail-open-data-goal-id"] .dt-mail-side { align-items: flex-start; text-align: start; }
+.dt-mail-cell[data-kids~="k-dt-mail-open-data-goal-id"][data-kids~="k-dt-mail-open-data-goal-id"] .dt-mail-time { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; font-size: var(--fs-md); color: var(--text-secondary); }
+.dt-mail-cell[data-kids~="k-dt-mail-open-data-goal-id"][data-kids~="k-dt-mail-open-data-goal-id"] .dt-mail-avatar:not(.dt-mail-tick) { width: 40px; height: 40px; color: var(--text-secondary); background: none !important; }
+.dt-box.dt-mail-on tr.dt-mailed .dt-mail-cell[data-kids~="k-dt-mail-open-data-goal-id"][data-kids~="k-dt-mail-open-data-goal-id"] .dt-mail-open.dt-primary { padding-block: 8px; }
 
 /* In phone selection mode, a tap anywhere in the card reaches its row toggle (#20309). */
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
@@ -19,7 +19,7 @@
 @media (max-width: 767px), (pointer: coarse) { .dt-chat-flags .dt-mail-more-toggle { width: var(--table-touch); min-height: var(--table-touch); } }
 /* a team row's line beside its name at a mouse, one row of the shared density (#21915) */
 .dt-title-cell > .dt-team-line { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-secondary); font-size: var(--table-secondary-size, 0.85em); }
-.dt-title-cell:has(> .dt-team-line) > .dt-primary { flex: 0 0 auto; width: auto; max-width: 60%; }
+.dt-title-cell[data-kids~="k-dt-team-line"] > .dt-primary { flex: 0 0 auto; width: auto; max-width: 60%; }
 /* the Archived teams heading is a button that shuts and opens the group, drawn as the other headings with a chevron (#21915) */
 .teams-table .dt-group-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; cursor: pointer; }
 .teams-table .dt-group-toggle::before { content: "\25B8"; color: var(--text-secondary); }

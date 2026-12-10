@@ -6,10 +6,10 @@
 :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-group-flex.inbox-group-flex .inbox-wait-archived { --st-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='2.6' width='12' height='3' rx='.9'/%3E%3Cpath d='M3.2 5.6v7a1 1 0 0 0 1 1h7.6a1 1 0 0 0 1-1v-7M6.4 8.6h3.2'/%3E%3C/svg%3E"); }
 @media (max-width: 760px) {
     :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-group-right { flex: 1 1 100%; margin-left: 0; justify-content: space-between; }
-    .inbox-needs-results .inbox-review-item.inbox-agent-first:has(> .inbox-sent-back) > .inbox-holds-inline { grid-area: auto; grid-column: 1 / -1; } /* the chip has the extra line: the blockers line is the one under it, not over it (beta walk, #20145) */
+    .inbox-needs-results .inbox-review-item.inbox-agent-first[data-kids~="k-inbox-sent-back"] > .inbox-holds-inline { grid-area: auto; grid-column: 1 / -1; } /* the chip has the extra line: the blockers line is the one under it, not over it (beta walk, #20145) */
     .inbox-needs-results .inbox-review-item.inbox-agent-first > .inbox-closes-goal { grid-column: 1 / -1; justify-self: start; width: fit-content; max-width: 100%; }
 }
 /* Grouped, the row has no state line of its own: it is tinted with the rail of its agent's state (mock v3: is-rail-asleep, is-rail-archived) */
-:root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-kind-row:has(> * .inbox-review-item[data-wait-state="asleep"]) { background: rgba(var(--warning-rgb), .06); box-shadow: inset 3px 0 0 var(--warning); }
-:root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-kind-row:has(> * .inbox-review-item[data-wait-state="archived"]) { background: rgba(var(--error-rgb), .06); box-shadow: inset 3px 0 0 var(--error); }
+:root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-kind-row[data-kids~="k-inbox-review-item-data-wait-state-asleep"][data-kids~="k-inbox-review-item-data-wait-state-asleep"] { background: rgba(var(--warning-rgb), .06); box-shadow: inset 3px 0 0 var(--warning); }
+:root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-kind-row[data-kids~="k-inbox-review-item-data-wait-state-archived"][data-kids~="k-inbox-review-item-data-wait-state-archived"] { background: rgba(var(--error-rgb), .06); box-shadow: inset 3px 0 0 var(--error); }
 :root :is(#group-table-view, .team-needs-list) .inbox-needs-results .inbox-group-flex .inbox-group-meta { font-size: var(--fs-sm); font-weight: var(--fw-regular); } /* the count line keeps its own small size and weight under the larger name */
