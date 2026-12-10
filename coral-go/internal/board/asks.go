@@ -39,6 +39,9 @@ type AskInfo struct {
 	Closed     bool   `json:"closed,omitempty"`
 	ClosedBy   string `json:"closed_by,omitempty"`
 	ClosedNote string `json:"closed_note,omitempty"`
+	// Withdrawn: the closing was the asker (or the board's orchestrator) taking the question back (ask withdraw, #13147): closed, nobody owes an answer, and it was NOT answered (task #25483:
+	// the board's badge said Answered). Answered is false on a withdrawn question.
+	Withdrawn bool `json:"withdrawn,omitempty"`
 	// AnsweredVia: the answer is the reply to (or the closing of) this linked ask of the same question (post --same-as, #17738).
 	AnsweredVia int64 `json:"answered_via,omitempty"`
 	// Answer: the post that answered it, when one did (not a question closed by hand or by Coral): who and its first line (#25366).
@@ -451,7 +454,7 @@ func (s *Store) fillAsks(ctx context.Context, project string, msgs []Message) er
 // askInfo is a question's state: its own, and for a linked one (#17738) answered or closed when any ask of its group is.
 func (s *Store) askInfo(ctx context.Context, project string, a askRow, subs map[string]Subscriber) (*AskInfo, error) {
 	info, err := s.ownAskInfo(ctx, project, a, subs)
-	if err != nil || info.Answered {
+	if err != nil || info.Answered || info.Closed {
 		return info, err
 	}
 	group, err := s.AskGroupOf(ctx, project, a.MessageID)
@@ -476,9 +479,9 @@ func (s *Store) askInfo(ctx context.Context, project string, a askRow, subs map[
 		if err != nil {
 			return nil, err
 		}
-		if other.Answered {
-			info.Answered, info.Open, info.AnsweredVia = true, []string{}, g.ID
-			info.Closed, info.ClosedBy, info.ClosedNote = other.Closed, other.ClosedBy, other.ClosedNote
+		if other.Answered || other.Closed {
+			info.Answered, info.Open, info.AnsweredVia = other.Answered, []string{}, g.ID
+			info.Closed, info.ClosedBy, info.ClosedNote, info.Withdrawn = other.Closed, other.ClosedBy, other.ClosedNote, other.Withdrawn
 			return info, nil
 		}
 	}
@@ -494,7 +497,9 @@ func (s *Store) ownAskInfo(ctx context.Context, project string, a askRow, subs m
 		Note string `db:"note"`
 	}
 	if err := s.reader().GetContext(ctx, &closed, `SELECT closed_by, note FROM board_ask_closed WHERE project = ? AND message_id = ?`, project, a.MessageID); err == nil {
-		info.Closed, info.ClosedBy, info.ClosedNote, info.Answered = true, closed.By, closed.Note, true
+		info.Closed, info.ClosedBy, info.ClosedNote = true, closed.By, closed.Note
+		info.Withdrawn = IsWithdrawnNote(closed.By, closed.Note)
+		info.Answered = !info.Withdrawn // a question taken back was not answered (task #25483)
 		return info, nil
 	}
 	var after int64
@@ -749,6 +754,21 @@ func (s *Store) OpenAsksOf(ctx context.Context, project, member string, now time
 
 // ErrAskUnknown: no question of the board has that message id.
 var ErrAskUnknown = errors.New("no question of this board has that message id")
+
+// WithdrawnNote is the close note of a withdrawn question (ask withdraw, #13147): who took it back, and why when they said. The server writes it from the verified caller, never from the body.
+func WithdrawnNote(by, reason string) string {
+	note := "withdrawn by " + by
+	if reason != "" {
+		note += ": " + reason
+	}
+	return note
+}
+
+// IsWithdrawnNote is whether a closing (by, note) is a withdraw: the note WithdrawnNote wrote for that same closer. Closings written before task #25483 carry the same note, so they read as withdrawn too.
+func IsWithdrawnNote(by, note string) bool {
+	head := "withdrawn by " + by
+	return by != "" && (note == head || strings.HasPrefix(note, head+": "))
+}
 
 // MaxAskCloseNote is the most of a close note kept.
 const MaxAskCloseNote = 300

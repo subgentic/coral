@@ -41,6 +41,10 @@ export function replyWithHtml(m) {
 export function askBadge(m, short = false) { // short: a table head's word, Answered (mock v4)
     const ask = m && m.ask;
     if (!ask || typeof ask !== 'object') return '';
+    if (ask.withdrawn === true) { // taken back by the asker (ask withdraw): closed, never answered (task #25483); Needs you drops it the same way
+        const by = typeof ask.closed_by === 'string' && ask.closed_by.trim() ? ` by ${ask.closed_by.trim()}` : '';
+        return `<span class="chip chip-tag mb-external-badge mb-ask-badge is-withdrawn" title="${escapeAttr(`Withdrawn${by}: nobody owes an answer`)}">${short ? 'Withdrawn' : 'Question \u00b7 withdrawn'}</span>`;
+    }
     const open = Array.isArray(ask.open) ? ask.open.map(String) : [];
     const done = ask.answered === true || open.length === 0;
     const title = done ? 'Answered: each member it asks has replied, or it was closed' : `A question: waiting on ${open.join(', ')}`;
