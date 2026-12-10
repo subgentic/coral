@@ -351,7 +351,7 @@ func (h *SessionsHandler) uploadAgentArtifact(w http.ResponseWriter, r *http.Req
 				plan, perr, chainJoined = nil, nil, nil
 			} else if cur != "" && !autoChain && plan.same == nil && cur != name && r.Header.Get("X-Artifact-Rename") != "1" {
 				plan.unlock()
-				writeJSON(w, http.StatusBadRequest, map[string]any{"error": nameDiffersSentence(plan.id, cur, name), "code": "name_differs", "file_id": plan.id, "current_name": cur})
+				writeErrorWith(w, http.StatusBadRequest, nameDiffersSentence(plan.id, cur, name), map[string]any{"code": "name_differs", "file_id": plan.id, "current_name": cur})
 				return
 			}
 		}

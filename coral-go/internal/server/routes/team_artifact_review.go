@@ -106,8 +106,7 @@ func (h *BoardHandler) ReviewArtifact(w http.ResponseWriter, r *http.Request) {
 			Revision  *int64 `json:"revision"`
 		} `json:"send_drafts"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	if body.SendDrafts != nil && body.Decision != "approve" && body.Decision != "changes" {

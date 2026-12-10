@@ -154,7 +154,7 @@ func (h *SessionsHandler) artifactVersions(w http.ResponseWriter, r *http.Reques
 		// The owner reads every team: bytes that two teams hold in two series are two answers, and the first is a guess. Say so, and name the teams so the caller can ask for one.
 		if in && isOwnerSeriesRead(r) {
 			if boards := boardsHoldingSeries(coralDir, digest); len(boards) > 1 {
-				writeJSON(w, http.StatusConflict, map[string]any{"error": "more than one team holds these bytes in a series: ask for one with ?board=", "code": "ambiguous_series", "boards": boards})
+				writeErrorWith(w, http.StatusConflict, "more than one team holds these bytes in a series: ask for one with ?board=", map[string]any{"code": "ambiguous_series", "boards": boards})
 				return
 			}
 		}
