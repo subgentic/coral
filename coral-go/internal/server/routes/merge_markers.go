@@ -26,8 +26,7 @@ func (h *MergesHandler) MarkStage(w http.ResponseWriter, r *http.Request) {
 		Commit string `json:"commit"`
 		Ref    string `json:"ref"`
 	}
-	if err := decodeJSONMax(w, r, &b, 4096); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSONMax(w, r, &b, 4096) {
 		return
 	}
 	var name string

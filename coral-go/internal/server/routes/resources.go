@@ -307,8 +307,7 @@ type agentBody struct {
 // agent reads the body and the verified name of the caller.
 func (h *ResourcesHandler) agent(w http.ResponseWriter, r *http.Request) (agentBody, string, bool) {
 	var body agentBody
-	if err := decodeJSONMax(w, r, &body, 4096); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSONMax(w, r, &body, 4096) {
 		return body, "", false
 	}
 	who, ok := attributedTo(w, r, body.SubscriberID)
@@ -509,8 +508,7 @@ func (h *ResourcesHandler) Define(w http.ResponseWriter, r *http.Request) {
 		Handouts    []resourcequeue.Handout `json:"handouts"` // task #24837: left out keeps the old ones
 		Cleanup     string                  `json:"cleanup"`  // task #24838: the Operator's line runs when a slot goes back; an Orchestrator's is a proposal; "none" clears it
 	}
-	if err := decodeJSONMax(w, r, &body, 8192); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSONMax(w, r, &body, 8192) {
 		return
 	}
 	name := chi.URLParam(r, "name")
@@ -799,8 +797,7 @@ func (h *ResourcesHandler) ApproveCleanup(w http.ResponseWriter, r *http.Request
 	var body struct {
 		Text string `json:"text"`
 	}
-	if err := decodeJSONMax(w, r, &body, 4096); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSONMax(w, r, &body, 4096) {
 		return
 	}
 	if err := h.M.Queue().ApproveCleanup(chi.URLParam(r, "name"), body.Text); err != nil {
