@@ -75,7 +75,7 @@ func BodyLimit(next http.Handler) http.Handler {
 		}
 		limit := bodyLimitFor(r)
 		if r.ContentLength > limit {
-			writeJSON(w, http.StatusRequestEntityTooLarge, map[string]any{"error": "the request body is too large", "code": "body_too_large", "limit": limit})
+			writeErrorWith(w, http.StatusRequestEntityTooLarge, "the request body is too large", map[string]any{"code": "body_too_large", "limit": limit})
 			return
 		}
 		lb := &limitedBody{ReadCloser: http.MaxBytesReader(w, r.Body, limit)}

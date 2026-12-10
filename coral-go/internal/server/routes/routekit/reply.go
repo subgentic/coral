@@ -33,6 +33,19 @@ func WriteError(w http.ResponseWriter, status int, code, msg string) {
 	WriteJSON(w, status, map[string]string{"error": msg, "code": code})
 }
 
+// WriteErrorWith answers status with {"error": msg} plus the extra fields beside it, for the
+// replies that carry more than the envelope (a "message", a list of blocked tasks, a code that
+// is sent even when empty). The bytes are the ones the hand-built map wrote: json sorts map keys,
+// and a string value encodes the same in a map[string]string and a map[string]any (#25655).
+func WriteErrorWith(w http.ResponseWriter, status int, msg string, extra map[string]any) {
+	m := make(map[string]any, len(extra)+1)
+	for k, v := range extra {
+		m[k] = v
+	}
+	m["error"] = msg
+	WriteJSON(w, status, m)
+}
+
 func ErrBadRequest(w http.ResponseWriter, msg string) { WriteError(w, http.StatusBadRequest, "", msg) }
 
 // ErrTaskStore answers a failed task operation: 404 "Task not found" when there is no such task (the database's own "sql: no rows in result set", or the
