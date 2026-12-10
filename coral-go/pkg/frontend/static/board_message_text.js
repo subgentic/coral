@@ -37,18 +37,14 @@ export function replyWithHtml(m) {
     return `<div class="mb-reply-with">${m2 ? 'Reply with: <code>' + escapeHtml(m2[1]) + '</code>' : escapeHtml(line)}</div>`;
 }
 
-/** A question (post --ask, #7794): a small "Question" mark on the message, "answered" once each member it asks has answered; the title says who it still waits on. Words, not colour alone. */
-export function askBadge(m, short = false) { // short: a table head's word, Answered (mock v4)
+/** A question (post --ask, #7794): Question, then answered, or withdrawn by its asker (task #25483); the title says who it waits on. */
+export function askBadge(m, short = false) {
     const ask = m && m.ask;
     if (!ask || typeof ask !== 'object') return '';
-    if (ask.withdrawn === true) { // taken back by the asker (ask withdraw): closed, never answered (task #25483); Needs you drops it the same way
-        const by = typeof ask.closed_by === 'string' && ask.closed_by.trim() ? ` by ${ask.closed_by.trim()}` : '';
-        return `<span class="chip chip-tag mb-external-badge mb-ask-badge is-withdrawn" title="${escapeAttr(`Withdrawn${by}: nobody owes an answer`)}">${short ? 'Withdrawn' : 'Question \u00b7 withdrawn'}</span>`;
-    }
-    const open = Array.isArray(ask.open) ? ask.open.map(String) : [];
-    const done = ask.answered === true || open.length === 0;
-    const title = done ? 'Answered: each member it asks has replied, or it was closed' : `A question: waiting on ${open.join(', ')}`;
-    return `<span class="chip chip-tag mb-external-badge mb-ask-badge${done ? ' is-answered' : ''}" title="${escapeAttr(title)}">${done && short ? 'Answered' : `Question${done ? ' \u00b7 answered' : ''}`}</span>`;
+    const open = Array.isArray(ask.open) ? ask.open.map(String) : [], w = ask.withdrawn === true;
+    const done = w || ask.answered === true || !open.length, word = w ? 'withdrawn' : 'answered';
+    const title = w ? 'Withdrawn: nobody owes an answer' : done ? 'Answered: each member it asks has replied, or it was closed' : `A question: waiting on ${open.join(', ')}`;
+    return `<span class="chip chip-tag mb-external-badge mb-ask-badge${done ? ' is-' + word : ''}" title="${escapeAttr(title)}">${done && short ? title.split(':')[0] : `Question${done ? ' \u00b7 ' + word : ''}`}</span>`;
 }
 
 /** A board chat message a Coral Hub user sent through the Hub (#3377). origin is set by the
