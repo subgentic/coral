@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"fmt"
+	"github.com/subgentic/coral/internal/timefmt"
 	"time"
 )
 
@@ -156,7 +157,7 @@ func (d *DB) rollupTokenUsageHour(ctx context.Context, hour, from, to string) (i
 	defer tx.Rollback()
 	// While this row exists the per-session rollup's delete trigger is off: its sums already
 	// count these rows, and a rebuild per deleted row would only cost time.
-	if _, err := tx.ExecContext(ctx, `INSERT INTO token_usage_pruning VALUES (?)`, time.Now().UTC().Format(time.RFC3339)); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO token_usage_pruning VALUES (?)`, time.Now().UTC().Format(timefmt.Layout)); err != nil {
 		return 0, err
 	}
 	if _, err := tx.ExecContext(ctx, rollupTokenUsageHourSQL, hour, from, to); err != nil {

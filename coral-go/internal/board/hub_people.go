@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/subgentic/coral/internal/timefmt"
 	"sort"
 	"strings"
 	"sync"
@@ -281,7 +282,7 @@ func (s *Store) SetHubPersonName(ctx context.Context, linkID, hubUser, name, set
 	}
 	_, err := s.db.ExecContext(ctx, `INSERT INTO hub_people (link_id, hub_user, name, updated_at, set_by) VALUES (?, ?, ?, ?, ?)
 		ON CONFLICT (link_id, hub_user) DO UPDATE SET name = excluded.name, updated_at = excluded.updated_at, set_by = excluded.set_by`,
-		linkID, hubUser, name, time.Now().UTC().Format(time.RFC3339), setBy)
+		linkID, hubUser, name, time.Now().UTC().Format(timefmt.Layout), setBy)
 	return err
 }
 
@@ -353,7 +354,7 @@ func (s *Store) HubPeopleAll(ctx context.Context, todayStart string) ([]HubPerso
 
 // HubPersonByKey finds the pair behind a person key among HubPeopleAll; ok is false when none has that key.
 func (s *Store) HubPersonByKey(ctx context.Context, key string) (HubPerson, bool, error) {
-	ps, err := s.HubPeopleAll(ctx, time.Now().UTC().Format(time.RFC3339))
+	ps, err := s.HubPeopleAll(ctx, time.Now().UTC().Format(timefmt.Layout))
 	if err != nil {
 		return HubPerson{}, false, err
 	}

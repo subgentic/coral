@@ -6,6 +6,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"github.com/subgentic/coral/internal/timefmt"
 	"time"
 )
 
@@ -59,7 +60,7 @@ func (s *SessionStore) SaveGdocShare(ctx context.Context, g GdocShare, now time.
 	}
 	_, err := s.db.ExecContext(ctx, `INSERT INTO gdoc_shares (key, doc_id, digest, name, state, doc_revision, conflict_doc_id, created_at, synced_at) VALUES (?, ?, ?, ?, 'live', ?, ?, ?, ?)
 		ON CONFLICT(key) DO UPDATE SET doc_id = excluded.doc_id, digest = excluded.digest, name = excluded.name, doc_revision = excluded.doc_revision, conflict_doc_id = excluded.conflict_doc_id, synced_at = excluded.synced_at`,
-		g.Key, g.DocID, g.Digest, g.Name, g.DocRevision, g.ConflictDoc, now.UTC().Format(time.RFC3339), g.SyncedAt)
+		g.Key, g.DocID, g.Digest, g.Name, g.DocRevision, g.ConflictDoc, now.UTC().Format(timefmt.Layout), g.SyncedAt)
 	return err
 }
 

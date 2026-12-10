@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/subgentic/coral/internal/timefmt"
 	"os"
 	"path/filepath"
 	"sort"
@@ -392,7 +393,7 @@ func trackReturnVisitSync(gen uint64) {
 }
 
 func nowUTC() string {
-	return time.Now().UTC().Format(time.RFC3339Nano)
+	return timefmt.Now()
 }
 
 // ── Telemetry disclosure ─────────────────────────────────────────────────

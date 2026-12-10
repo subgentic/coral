@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/jmoiron/sqlx"
+	"github.com/subgentic/coral/internal/timefmt"
 	"strings"
 	"time"
 )
@@ -77,7 +78,7 @@ func (s *Store) SetSwitchByHub(ctx context.Context, project, key string, on bool
 		return c, false, err
 	}
 	old := raw.Valid && raw.String == "true"
-	at := time.Now().UTC().Format(time.RFC3339)
+	at := time.Now().UTC().Format(timefmt.Layout)
 	via, _ := ActionViaFrom(ctx)
 	markActionRecorded(ctx)
 	if _, err := tx.ExecContext(ctx,
@@ -121,7 +122,7 @@ func insertSwitchLog(ctx context.Context, x switchExec, c SwitchChange) error {
 // NoteSwitchChangeLocal records a change of a switch made on this computer, so "last changed by" never names a hub user after the owner here changed it again. A best-effort record
 // after the change: nothing depends on it.
 func (s *Store) NoteSwitchChangeLocal(ctx context.Context, project, key string, old, new bool) error {
-	return insertSwitchLog(ctx, s.db, SwitchChange{Project: project, Key: key, Old: old, New: new, Via: SwitchViaLocal, At: time.Now().UTC().Format(time.RFC3339)})
+	return insertSwitchLog(ctx, s.db, SwitchChange{Project: project, Key: key, Old: old, New: new, Via: SwitchViaLocal, At: time.Now().UTC().Format(timefmt.Layout)})
 }
 
 // LastSwitchChanges is the newest recorded change of each switch of a board, by key (a switch never changed is absent).
@@ -153,7 +154,7 @@ type HubSettingsEdit struct{ Field, Old, New string }
 // The caller has checked who is asking.
 func (s *Store) RecordHubSettingsChange(ctx context.Context, project, hubUser, hubUserID, method, path string, recordAction bool, switches []SwitchChange, edits []HubSettingsEdit) error {
 	return s.inTx(ctx, func(tx *sqlx.Tx) error {
-		at := time.Now().UTC().Format(time.RFC3339)
+		at := time.Now().UTC().Format(timefmt.Layout)
 		if recordAction { // not when the identity guard admitted the request as the Hub's Operator: it records that row itself, and one use of the Operator identity is one row
 			via, _ := ActionViaFrom(ctx)
 			if _, err := tx.ExecContext(ctx, `INSERT INTO hub_operator_actions (at, hub_user, hub_user_id, via_link, via_hub_user, method, path, project, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,

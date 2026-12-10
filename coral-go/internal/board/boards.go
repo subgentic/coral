@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/subgentic/coral/internal/timefmt"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -195,7 +196,7 @@ func (s *Store) BoardsLabelled(ctx context.Context, label string) ([]Board, erro
 // it hasn't subscribed its agents yet. An older empty row (a launch that failed) still never
 // makes a name taken.
 func (s *Store) BoardsLabelledForLaunch(ctx context.Context, label string) ([]Board, error) {
-	since := time.Now().UTC().Add(-10 * time.Minute).Format(time.RFC3339)
+	since := time.Now().UTC().Add(-10 * time.Minute).UTC().Format(timefmt.Layout)
 	var out []Board
 	err := s.db.SelectContext(ctx, &out, `SELECT b.id, b.label, b.created_at, b.created_by, b.board_uid FROM boards b WHERE b.label = ?
 		AND (b.created_at >= ?

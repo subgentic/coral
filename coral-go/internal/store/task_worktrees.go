@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"github.com/subgentic/coral/internal/timefmt"
 	"time"
 )
 
@@ -22,7 +23,7 @@ type TaskWorktree struct {
 func (s *SessionStore) SetTaskWorktree(ctx context.Context, w TaskWorktree) error {
 	_, err := s.db.ExecContext(ctx,
 		`INSERT OR REPLACE INTO task_worktrees (session_id, task_id, name, path, repo, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
-		w.SessionID, w.TaskID, w.Name, w.Path, w.Repo, time.Now().UTC().Format(time.RFC3339))
+		w.SessionID, w.TaskID, w.Name, w.Path, w.Repo, time.Now().UTC().Format(timefmt.Layout))
 	return err
 }
 

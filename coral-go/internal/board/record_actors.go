@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	"github.com/subgentic/coral/internal/timefmt"
 	"strings"
 	"time"
 )
@@ -85,7 +86,7 @@ func noteActorID(ctx context.Context, ex actorExec, boardID, kind, ref, detail, 
 		return 0, nil
 	}
 	res, err := ex.ExecContext(ctx, `INSERT INTO record_actors (board_id, kind, ref, detail, at, via_link, via_hub_user, local) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		boardID, kind, ref, detail, time.Now().UTC().Format(time.RFC3339Nano), link, user, local)
+		boardID, kind, ref, detail, time.Now().UTC().Format(timefmt.Layout), link, user, local)
 	if err != nil {
 		return 0, err
 	}

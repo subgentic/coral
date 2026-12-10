@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"github.com/subgentic/coral/internal/timefmt"
 	"time"
 )
 
@@ -36,16 +37,11 @@ type cloudEnrollmentRow struct {
 func enrollAAD(hubURL string) string { return "cloud-enrollment:" + hubURL }
 
 func parseTime(s string) time.Time {
-	t, _ := time.Parse(time.RFC3339Nano, s)
+	t, _ := timefmt.Parse(s)
 	return t
 }
 
-func formatTime(t time.Time) string {
-	if t.IsZero() {
-		return ""
-	}
-	return t.UTC().Format(time.RFC3339Nano)
-}
+func formatTime(t time.Time) string { return timefmt.Format(t) }
 
 // GetEnrollment returns the stored enrollment state for hubURL, or nil if none (or
 // it was for another hub). A device code that can't be unsealed reads as none.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"github.com/subgentic/coral/internal/timefmt"
 	"strings"
 	"time"
 
@@ -243,7 +244,7 @@ func (s *Store) AnsweredWaiterSince(ctx context.Context, project, author, waiter
 		  AND ((? > 0 AND m.task_id = ?)
 		       OR EXISTS (SELECT 1 FROM board_replies r JOIN board_messages w ON w.id = r.reply_to AND w.project = r.project
 		                  WHERE r.project = m.project AND r.message_id = m.id AND lower(w.subscriber_id) = lower(?)))`,
-		project, author, since.UTC().Format(time.RFC3339), taskID, taskID, waiter)
+		project, author, since.UTC().Format(timefmt.Layout), taskID, taskID, waiter)
 	return n > 0, err
 }
 

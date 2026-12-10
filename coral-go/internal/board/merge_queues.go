@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/subgentic/coral/internal/timefmt"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -169,7 +170,7 @@ func (s *Store) CreateMergeQueue(ctx context.Context, q MergeQueue) (*MergeQueue
 	if err != nil {
 		return nil, err
 	}
-	now := time.Now().UTC().Format(time.RFC3339)
+	now := time.Now().UTC().Format(timefmt.Layout)
 	res, err := s.db.ExecContext(ctx, `INSERT INTO merge_queues (name, repo, branch, teams, movers, definition, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)`,
 		q.Name, q.Repo, q.Branch, string(teams), string(movers), string(def), q.CreatedBy, now, now)
 	if err != nil {
@@ -248,7 +249,7 @@ func (s *Store) UpdateMergeQueue(ctx context.Context, id int64, p MergeQueuePatc
 		return nil, err
 	}
 	if _, err := s.db.ExecContext(ctx, `UPDATE merge_queues SET name=?, repo=?, branch=?, teams=?, movers=?, definition=?, updated_at=? WHERE id=?`,
-		q.Name, q.Repo, q.Branch, string(teams), string(movers), string(def), time.Now().UTC().Format(time.RFC3339), id); err != nil {
+		q.Name, q.Repo, q.Branch, string(teams), string(movers), string(def), time.Now().UTC().Format(timefmt.Layout), id); err != nil {
 		return nil, err
 	}
 	return s.GetMergeQueue(ctx, id)

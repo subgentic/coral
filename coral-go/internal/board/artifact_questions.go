@@ -2,6 +2,7 @@ package board
 
 import (
 	"context"
+	"github.com/subgentic/coral/internal/timefmt"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -56,7 +57,7 @@ func (s *Store) ensureArtifactQuestionsSchema(ctx context.Context) error {
 func (s *Store) SetArtifactQuestion(ctx context.Context, boardID, hex, question, session string, at time.Time) (bool, error) {
 	if _, err := s.db.ExecContext(ctx, `INSERT INTO artifact_questions (board_id, hex, question, session_id, asked_at) VALUES (?, ?, ?, ?, ?)
 		ON CONFLICT(board_id, hex) DO UPDATE SET question = excluded.question, asked_at = excluded.asked_at WHERE artifact_questions.session_id = excluded.session_id`,
-		boardID, hex, question, session, at.UTC().Format(time.RFC3339)); err != nil {
+		boardID, hex, question, session, at.UTC().Format(timefmt.Layout)); err != nil {
 		return false, err
 	}
 	s.NoteArtifactsChanged(boardID)
@@ -91,7 +92,7 @@ const OperatorQuestionSession = "operator"
 func (s *Store) SetArtifactQuestionByOperator(ctx context.Context, boardID, hex, question string, at time.Time) error {
 	_, err := s.db.ExecContext(ctx, `INSERT INTO artifact_questions (board_id, hex, question, session_id, asked_at) VALUES (?, ?, ?, ?, ?)
 		ON CONFLICT(board_id, hex) DO UPDATE SET question = excluded.question, session_id = excluded.session_id, asked_at = excluded.asked_at`,
-		boardID, hex, question, OperatorQuestionSession, at.UTC().Format(time.RFC3339))
+		boardID, hex, question, OperatorQuestionSession, at.UTC().Format(timefmt.Layout))
 	if err == nil {
 		s.NoteArtifactsChanged(boardID) // the question is on the row of the list (#13522: the kept list is built again when the revision moves)
 	}

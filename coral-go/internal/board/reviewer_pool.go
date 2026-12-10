@@ -3,6 +3,7 @@ package board
 import (
 	"context"
 	"fmt"
+	"github.com/subgentic/coral/internal/timefmt"
 	"log/slog"
 	"time"
 )
@@ -74,10 +75,6 @@ func (s *Store) pickFromReviewerPool(ctx context.Context, project string, pool, 
 
 // parseStamp reads a stored created_at as a time (RFC 3339 or SQLite's "2006-01-02 15:04:05", with or without fractions); a stamp that is neither is the zero time, which sorts first: given longest ago (#17749, as a string "9" sorted after "10").
 func parseStamp(v string) time.Time {
-	for _, layout := range []string{time.RFC3339Nano, "2006-01-02 15:04:05.999999999", "2006-01-02T15:04:05.999999999", "2006-01-02 15:04:05"} {
-		if t, err := time.Parse(layout, v); err == nil {
-			return t
-		}
-	}
-	return time.Time{}
+	t, _ := timefmt.Parse(v)
+	return t
 }

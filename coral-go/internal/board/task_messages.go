@@ -2,6 +2,7 @@ package board
 
 import (
 	"context"
+	"github.com/subgentic/coral/internal/timefmt"
 	"sort"
 	"time"
 )
@@ -189,11 +190,4 @@ func (s *Store) TaskMessageCounts(ctx context.Context, project, since, until str
 }
 
 // parseBoardTime reads a time the board stored, in any of the shapes it stores them in.
-func parseBoardTime(s string) (time.Time, bool) {
-	for _, layout := range []string{time.RFC3339Nano, "2006-01-02 15:04:05.999999999Z07:00", "2006-01-02T15:04:05", "2006-01-02 15:04:05"} {
-		if t, err := time.Parse(layout, s); err == nil {
-			return t.UTC(), true
-		}
-	}
-	return time.Time{}, false
-}
+func parseBoardTime(s string) (time.Time, bool) { return timefmt.Parse(s) }

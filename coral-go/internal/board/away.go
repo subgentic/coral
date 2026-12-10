@@ -2,6 +2,7 @@ package board
 
 import (
 	"context"
+	"github.com/subgentic/coral/internal/timefmt"
 	"time"
 )
 
@@ -23,7 +24,7 @@ type Away struct {
 // AwayCounts counts the tasks completed and the goals closed as done, on every board, at or after since. A review task (one made for a reviewer) is not a finished piece of work and is left out.
 func (s *Store) AwayCounts(ctx context.Context, since time.Time) (Away, error) {
 	a := Away{Tasks: []AwayItem{}, Goals: []AwayItem{}}
-	at := since.UTC().Format(time.RFC3339)
+	at := since.UTC().Format(timefmt.Layout)
 	if err := s.reader().GetContext(ctx, &a.TasksDone, `SELECT COUNT(*) FROM board_tasks t LEFT JOIN task_workflows w ON w.task_id = t.id
 		WHERE t.status = 'completed' AND t.completed_at >= ? AND COALESCE(json_extract(w.data, '$.review_of'), 0) = 0`, at); err != nil {
 		return a, err

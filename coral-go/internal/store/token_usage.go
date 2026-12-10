@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"github.com/subgentic/coral/internal/timefmt"
 	"time"
 )
 
@@ -363,14 +364,7 @@ func (s *TokenUsageStore) contextResetsFor(ctx context.Context, sessionIDs []str
 }
 
 // parseUsageStamp reads the stamp forms the usage rows carry ("...Z", with fractions, "+00:00", or a space instead of the T); ok is false for any other.
-func parseUsageStamp(v string) (time.Time, bool) {
-	for _, layout := range []string{time.RFC3339Nano, "2006-01-02 15:04:05", "2006-01-02T15:04:05"} {
-		if t, err := time.Parse(layout, v); err == nil {
-			return t, true
-		}
-	}
-	return time.Time{}, false
-}
+func parseUsageStamp(v string) (time.Time, bool) { return timefmt.Parse(v) }
 
 // tokenUsageNow stamps a usage report that has no timestamp of its own (a var for tests).
 var tokenUsageNow = NowUTC

@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"github.com/subgentic/coral/internal/timefmt"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -69,7 +70,7 @@ func goalLinksKey(requestID, server, boardID string) string {
 func rfc3339UTC(s string) string {
 	for _, layout := range []string{time.RFC3339Nano, "2006-01-02 15:04:05", "2006-01-02T15:04:05"} {
 		if t, err := time.Parse(layout, s); err == nil {
-			return t.UTC().Format(time.RFC3339)
+			return t.UTC().Format(timefmt.Layout)
 		}
 	}
 	return s

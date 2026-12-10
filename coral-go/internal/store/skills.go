@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"github.com/subgentic/coral/internal/timefmt"
 	"regexp"
 	"strings"
 	"time"
@@ -118,7 +119,7 @@ func skillID() string {
 	return hex.EncodeToString(b[:])
 }
 
-func now() string { return time.Now().UTC().Format(time.RFC3339) }
+func now() string { return time.Now().UTC().Format(timefmt.Layout) }
 
 // AddSkill records one version of a skill. An Operator's skill is approved at once; an agent's waits for the Operator, and an agent cannot publish scripts in v1. The same name and digest again
 // returns the row that is there. Caps: 500 skills on a computer, 5 waiting per agent, 20 waiting in all.
@@ -419,7 +420,7 @@ func (s *SessionStore) LogSkillAccess(ctx context.Context, event, skillID, diges
 		if _, err := tx.ExecContext(ctx, `INSERT INTO skills_log (at, event, skill_id, digest, actor_kind, actor, detail) VALUES (?, ?, ?, ?, ?, ?, ?)`, now(), event, skillID, digest, actorKind, actor, detail); err != nil {
 			return err
 		}
-		cutoff := time.Now().UTC().AddDate(0, 0, -skillsLogDays).Format(time.RFC3339)
+		cutoff := time.Now().UTC().AddDate(0, 0, -skillsLogDays).UTC().Format(timefmt.Layout)
 		// only the agents' search, list and get rows are trimmed: the decisions (publish, approve, reject, remove, acknowledgements) stay, and the Activity record keeps the Operator's for a year (#12129)
 		_, err := tx.ExecContext(ctx, `DELETE FROM skills_log WHERE event IN ('search', 'list', 'get') AND (at < ? OR id <= (SELECT MAX(id) FROM skills_log WHERE event IN ('search', 'list', 'get')) - ?)`, cutoff, skillsLogRows)
 		return err
@@ -542,7 +543,7 @@ func (s *SessionStore) RecordSkillLoad(ctx context.Context, sessionID string, r 
 		if _, err := tx.ExecContext(ctx, `DELETE FROM skills_loaded WHERE session_id = ? AND skill_id NOT IN (SELECT skill_id FROM skills_loaded WHERE session_id = ? ORDER BY last_at DESC, rowid DESC LIMIT ?)`, sessionID, sessionID, skillsLoadedPerSession); err != nil {
 			return err
 		}
-		_, err := tx.ExecContext(ctx, `DELETE FROM skills_loaded WHERE last_at < ?`, time.Now().UTC().AddDate(0, 0, -skillsLogDays).Format(time.RFC3339))
+		_, err := tx.ExecContext(ctx, `DELETE FROM skills_loaded WHERE last_at < ?`, time.Now().UTC().AddDate(0, 0, -skillsLogDays).UTC().Format(timefmt.Layout))
 		return err
 	})
 }

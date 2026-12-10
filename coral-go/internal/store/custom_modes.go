@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"github.com/subgentic/coral/internal/timefmt"
 	"time"
 )
 
@@ -57,7 +58,7 @@ func (s *SessionStore) ReplaceCustomModes(ctx context.Context, modes []CustomMod
 			return err
 		}
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO custom_modes_log (at, modes, bypass) VALUES (?, ?, ?)`, time.Now().UTC().Format(time.RFC3339), len(modes), bypass); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO custom_modes_log (at, modes, bypass) VALUES (?, ?, ?)`, time.Now().UTC().Format(timefmt.Layout), len(modes), bypass); err != nil {
 		return err
 	}
 	return tx.Commit()

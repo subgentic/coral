@@ -8,6 +8,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"github.com/subgentic/coral/internal/timefmt"
 	"strings"
 	"time"
 )
@@ -189,7 +190,7 @@ const MaxShareContacts = 100
 
 // RememberShareContacts records the addresses a share to people was made to (already checked, lower-cased), newest first kept, at most MaxShareContacts per account.
 func (o *DropboxOutbox) RememberShareContacts(ctx context.Context, account string, emails []string, now time.Time) error {
-	at := now.UTC().Format(time.RFC3339)
+	at := now.UTC().Format(timefmt.Layout)
 	for _, e := range emails {
 		if _, err := o.db.ExecContext(ctx, `INSERT INTO dropbox_share_contacts (account_id, email, used_at) VALUES (?, ?, ?)
 			ON CONFLICT(account_id, email) DO UPDATE SET used_at = excluded.used_at`, account, e, at); err != nil {
