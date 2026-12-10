@@ -199,6 +199,7 @@ func (rs *RunningServer) Close() {
 // server runs in a background goroutine; callers should wait on ctx.Done()
 // then call RunningServer.Shutdown().
 func Start(ctx context.Context, cfg *config.Config, opts Options) (*RunningServer, error) {
+	logMemory := tuneServerMemory() // GOGC 50 and a 256 MiB soft limit for the server process, unless the environment names them (task #25561)
 	// The secret detector (#3808): coral, the tray and launch-coral all serve Coral Hub and
 	// write coral.log from this process, so none of them runs without it.
 	if err := secrets.Init(); err != nil {
@@ -232,6 +233,7 @@ func Start(ctx context.Context, cfg *config.Config, opts Options) (*RunningServe
 		}
 	}
 	logStartup(opts)
+	logMemory()
 	if err := prepareDataDirs(cfg, coralDir); err != nil {
 		return nil, err
 	}
