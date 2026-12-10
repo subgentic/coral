@@ -324,8 +324,8 @@ func remoteErr(w http.ResponseWriter, err error) {
 	case errors.Is(err, store.ErrInvalidRemoteID):
 		errBadRequest(w, err.Error())
 	case errors.Is(err, store.ErrKeyUnreadable):
-		writeJSON(w, http.StatusConflict, map[string]string{
-			"error": "stored remote keys cannot be decrypted; re-enter the API key", "status": store.RemoteStatusKeyUnreadable})
+		writeErrorWith(w, http.StatusConflict, "stored remote keys cannot be decrypted; re-enter the API key", map[string]any{
+			"status": store.RemoteStatusKeyUnreadable})
 	default:
 		slog.Error("remote servers request failed", "error", err.Error())
 		errInternalServer(w, "internal error")
@@ -377,7 +377,7 @@ func (h *RemoteServersHandler) Add(w http.ResponseWriter, r *http.Request) {
 	}
 	health := CheckRemoteHealth(r.Context(), norm, *req.APIKey, allowPrivate, h.healthTimeout)
 	if health.Status != store.RemoteStatusOnline {
-		writeJSON(w, http.StatusBadGateway, map[string]string{"error": health.Err, "status": health.Status})
+		writeErrorWith(w, http.StatusBadGateway, health.Err, map[string]any{"status": health.Status})
 		return
 	}
 	srv, err := h.store.Add(r.Context(), req.ID, label, norm, *req.APIKey, allowPrivate)
@@ -455,7 +455,7 @@ func (h *RemoteServersHandler) Update(w http.ResponseWriter, r *http.Request) {
 		}
 		health := CheckRemoteHealth(r.Context(), norm, key, allowPrivate, h.healthTimeout)
 		if health.Status != store.RemoteStatusOnline {
-			writeJSON(w, http.StatusBadGateway, map[string]string{"error": health.Err, "status": health.Status})
+			writeErrorWith(w, http.StatusBadGateway, health.Err, map[string]any{"status": health.Status})
 			return
 		}
 	}
