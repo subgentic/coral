@@ -1,4 +1,5 @@
 const { liveServer: liveOf, buildServersTable } = await importOnce('./server_table.js');
+const { signedDevicesEl, forgetSignedDevices, signedSortValue, SIGNED_LABEL } = await importOnce('./signed_devices.js'); // the computer's trusted-device switch, on the row and the page (task #25487)
 const { startCell } = await importOnce('./computer_start.js'); // New agent, New team, New terminal on a computer's page (#20388; not in the list rows, #20747)
 /* Servers settings view (multi-server hub).
  *
@@ -169,9 +170,10 @@ function serversTable(local, remotes) {
             { key: 'agents', label: 'Agents', width: '5rem', dropAt: 28, tone: 'tertiary', align: 'end', sort: 'number', sortValue: s => serverAgentCount(live(s)), cell: s => { const n = serverAgentCount(live(s)); return n ? String(n) : ''; } }, // the count alone under its header, nothing at zero (UI/UX #9679)
             { key: 'needs', label: 'Waiting', width: '6rem', align: 'end', sort: 'number', firstDir: 'desc', sortValue: needsCount, cell: s => { const n = needsCount(s); if (!n) return ''; const e = DT.el('span', 'servers-needs', String(n)); e.title = `${n} agent${n === 1 ? '' : 's'} waiting for you`; return e; } },
             { key: 'seen', label: 'Last seen', width: '6rem', dropAt: 62, tone: 'tertiary', sort: 'date', firstDir: 'desc', sortValue: s => seenValue(s, live(s)), cell: s => seenWords(s, live(s)) },
+            { key: 'signed', label: SIGNED_LABEL, width: '7.5rem', sort: 'number', firstDir: 'desc', sortValue: s => signedSortValue(isLocal(s) ? 'local' : s.id), cell: s => signedDevicesEl(isLocal(s) ? 'local' : s.id, isLocal(s) || isOnline(s, live(s))) }, // this computer's row and a remote's, the same cell as a Hub-linked one (task #25487): never dropped, the one place this computer's state shows here
             { key: 'version', label: 'Version', width: '7.5rem', dropAt: 62, tone: 'tertiary', sort: true, sortValue: s => versionWords(s, live(s)), cell: s => versionWords(s, live(s)) || '\u2014' },
         ],
-        open: s => { if (!isLocal(s)) { _open = s.id; _confirmDelete = null; _focusNext = 'back'; render(); } },
+        open: s => { if (!isLocal(s)) { _open = s.id; forgetSignedDevices(s.id); _confirmDelete = null; _focusNext = 'back'; render(); } },
     }, { rowId: s => `server-row-${isLocal(s) ? 'local' : s.id}` });
 }
 
@@ -250,6 +252,7 @@ function pageHtml(s) {
             ${factHtml('URL', escHtml(s.url || ''))}
             ${factHtml('Coral', `${escHtml(version ? `Coral ${version}` : 'Not known yet')}${s.transport === 'ssh' && version && state.localVersion && compareVersions(version, state.localVersion) !== 0 ? escHtml(` (this hub runs ${state.localVersion})`) : ''}${badge ? ' ' + badge : ''}`)}
             ${factHtml('Agents', escHtml(agentsText(agents)))}
+            ${factHtml(SIGNED_LABEL, '<span data-signed-host></span>')}
             ${factHtml('Last seen', escHtml(contact))}
         </dl>
         <p class="item-meta" data-hub-join-guidance>${escHtml(joinGuidance(state.hub))}</p>
@@ -383,6 +386,7 @@ function render() {
             ${_loadError ? `<div class="servers-form-error" role="alert">${escHtml(_loadError)}</div>` : ''}
             ${body}`;
     fillWarnings(m);
+    const signedHost = m.querySelector('[data-signed-host]'); if (signedHost && page) signedHost.replaceWith(signedDevicesEl(page.id, isOnline(page, liveOf(page)))); // On, Off or Unavailable (task #25487)
     const startHost = m.querySelector('[data-start-host]'); if (startHost && page) startHost.append(startCell(page.id, page.label || page.id, DT.el)); // the page's own starts, as the row's (mock #20111)
     const slot = m.querySelector('#servers-table-slot');
     if (slot) slot.replaceWith(serversTable(local, remotes));
@@ -439,7 +443,7 @@ async function onClick(e) {
         _ssh = { mode: 'manage', server: { id: s.id, label: s.label }, action: action.slice(4) };
         return render();
     }
-    if (action === 'open') { _open = id; _confirmDelete = null; _focusNext = 'back'; return render(); }
+    if (action === 'open') { _open = id; forgetSignedDevices(id); _confirmDelete = null; _focusNext = 'back'; return render(); }
     if (action === 'back') { const was = _open; _open = null; _editing = null; _confirmDelete = null; _formError = ''; _urlError = ''; _draft = null; _focusNext = was || 'row'; return render(); }
     if (action === 'add') { closeSsh(); _ssh = { mode: 'choose' }; return render(); } // Add computer asks how the computer is reached first (task #25318); "Connect by address and key" opens the form below
     if (action === 'add-address') { closeSsh(); _editing = ''; _formError = ''; _urlError = ''; _draft = null; return render(); }

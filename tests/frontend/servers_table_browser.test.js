@@ -152,10 +152,10 @@ const contrast = (a, b) => {
         await ev(`(async () => { T.state.liveSessions = ${JSON.stringify(SESSIONS)}; (await import((window.__coralStatic || '/static/') + 'cloud_server_view.js')).serverView.render(); return true; })()`); // the live list reaches the page after its first draw: draw again with it (Needs you reads it)
         let t = await table();
         assert.equal(t.role, 'table'); assert.equal(t.label, 'Your computers');
-        assert.deepEqual(t.heads.map(h => h.text), ['Name', 'Status', 'Agents', 'Waiting', 'Last seen', 'Coral', 'Hub access']);
+        assert.deepEqual(t.heads.map(h => h.text), ['Name', 'Status', 'Agents', 'Waiting', 'Last seen', 'Coral', 'Trusted device required', 'Hub access']);
         assert.ok(t.heads.every(h => h.scope === 'col' && h.button), 'every sortable header is a button in a column header');
         assert.equal(t.actionsHead, null, 'no Actions column: Rename and Revoke are on the machine\'s page');
-        assert.deepEqual(t.heads.map(h => h.sort), ['ascending', 'none', 'none', 'none', 'none', 'none', 'none'], 'sorted by name, ascending, to start with');
+        assert.deepEqual(t.heads.map(h => h.sort), ['ascending', 'none', 'none', 'none', 'none', 'none', 'none', 'none'], 'sorted by name, ascending, to start with');
         assert.deepEqual(t.names, ['Box Four', 'Box One', 'Box Three', 'box two'].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())), 'by name, case ignored');
         const m1 = t.rows.find(r => r.id === 'server-row-m1');
         assert.equal(m1.status, 'Online'); assert.equal(m1.version.replace(/\s+/g, ' ').trim(), '1.4.10 Update required'); assert.equal(m1.agents, '7');
@@ -174,7 +174,7 @@ const contrast = (a, b) => {
         console.log('2. Sorting: each header sorts, a second press reverses, aria-sort follows, versions compare as numbers');
         await sortBy('version');
         t = await table();
-        assert.deepEqual(t.heads.map(h => h.sort), ['none', 'none', 'none', 'none', 'none', 'ascending', 'none']);
+        assert.deepEqual(t.heads.map(h => h.sort), ['none', 'none', 'none', 'none', 'none', 'ascending', 'none', 'none']);
         assert.deepEqual(t.names, ['Box Four', 'box two', 'Box One', 'Box Three'], '(none), 1.4.9, 1.4.10, 1.5.0: 1.4.10 is after 1.4.9');
         await sortBy('version');
         assert.deepEqual((await table()).names, ['Box Three', 'Box One', 'box two', 'Box Four']);
@@ -190,10 +190,10 @@ const contrast = (a, b) => {
         t = await table(); assert.equal(t.heads[1].sort, 'ascending');
         assert.equal(t.rows[0].status, 'Offline', 'ascending: offline first');
         await sortBy('access');
-        t = await table(); assert.equal(t.heads[6].sort, 'descending');
+        t = await table(); assert.equal(t.heads[7].sort, 'descending');
         assert.deepEqual(t.names[0], 'Box Three', 'the most access first (following a computer that allows Launch)');
         await sortBy('name');
-        assert.deepEqual((await table()).heads.map(h => h.sort), ['ascending', 'none', 'none', 'none', 'none', 'none', 'none']);
+        assert.deepEqual((await table()).heads.map(h => h.sort), ['ascending', 'none', 'none', 'none', 'none', 'none', 'none', 'none']);
         // The keyboard: a header is a button; Enter and Space press it, and focus stays on it.
         await ev(`document.querySelector('#servers-view .cs-sort[data-key="agents"]').focus(); true`);
         await client.Input.dispatchKeyEvent({ type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' });
