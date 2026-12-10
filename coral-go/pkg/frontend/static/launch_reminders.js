@@ -8,6 +8,7 @@ import { loadStyles } from './lazy_styles.js';
 const { INTERVALS, scheduleWords } = await importOnce('./chief_checks_model.js');
 const { KINDS, DAYS } = await importOnce('./agent_reminders.js');
 const { cronWords } = await importOnce('./job_words.js');
+const { cronField } = await importOnce('./reminder_cron_field.js'); // Custom (cron), one of KINDS (task #25612)
 await loadStyles('launch_reminders.css').catch(() => {});
 
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
@@ -86,26 +87,28 @@ export function mountLaunchReminders(host, { who = () => 'this agent', onChange 
         const text = el('textarea'); text.rows = 3; text.maxLength = 1000; text.required = true; text.value = target.text || ''; field('Instruction', text);
         const kind = el('select'); for (const [v, t] of KINDS) kind.append(Object.assign(el('option', '', t), { value: v })); kind.value = target.kind || 'daily'; field('Schedule', kind);
         const every = el('select'); for (const [v, t] of INTERVALS) every.append(Object.assign(el('option', '', t), { value: String(v) })); every.value = String(target.every_minutes || 15); field('Repeat every', every);
-        const [d0, t0] = target.kind === 'weekly' ? String(target.at || '').split(' ') : ['Mon', target.kind === 'once' ? '' : target.at || ''];
+        const [d0, t0] = target.kind === 'weekly' ? String(target.at || '').split(' ') : ['Mon', target.kind === 'once' || target.kind === 'cron' ? '' : target.at || ''];
         const day = el('select'); for (const [v, t] of DAYS) day.append(Object.assign(el('option', '', t), { value: v })); day.value = d0 || 'Mon'; field('Day', day);
         const when = el('input'); const whenLabel = field('Time', when).parentElement;
+        let save = null; const cron = cronField({ value: target.kind === 'cron' ? target.at || '' : '', onRead: ok => { if (save) save.disabled = !ok; } }); form.append(cron.box); // a template's line opens filled
         let wasOnce = null;
         const sync = () => {
-            const k = kind.value, isOnce = k === 'once'; every.parentElement.hidden = k !== 'every'; day.parentElement.hidden = k !== 'weekly'; whenLabel.hidden = k === 'every';
+            const k = kind.value, isOnce = k === 'once'; every.parentElement.hidden = k !== 'every'; day.parentElement.hidden = k !== 'weekly'; whenLabel.hidden = k === 'every' || k === 'cron'; cron.show(k === 'cron');
             when.type = isOnce ? 'datetime-local' : 'time'; whenLabel.firstChild.textContent = isOnce ? 'Date and time' : 'Time';
             if (isOnce !== wasOnce) when.value = wasOnce === null ? (target.kind === 'once' ? String(target.at || '').slice(0, 16) : (t0 || '').slice(0, 5)) : ''; // a time and a date are not the same value: switching between them starts empty
             wasOnce = isOnce;
         };
-        kind.addEventListener('change', sync); sync();
+        kind.addEventListener('change', () => { sync(); if (kind.value === 'cron') cron.input.focus(); });
         form.append(el('p', 'chief-check-hint', `${target.kind === 'once' ? 'Date and time are' : 'Time is'} in ${zoneName()}, this computer's. The reminder wakes ${who()} and stays open until it marks it done.`));
         const error = el('p', 'chief-check-error'); error.setAttribute('role', 'alert'); error.hidden = true;
-        const acts = el('div', 'chief-check-actions'), save = el('button', 'btn btn-primary', 'Save reminder'); save.type = 'submit';
-        acts.append(save, button('Cancel', () => close())); form.append(error, acts);
+        const acts = el('div', 'chief-check-actions'); save = el('button', 'btn btn-primary', 'Save reminder'); save.type = 'submit';
+        acts.append(save, button('Cancel', () => close())); form.append(error, acts); sync();
         form.addEventListener('submit', ev => {
             ev.preventDefault(); if (!form.reportValidity()) return;
             const k = kind.value, body = { text: text.value.trim(), kind: k };
             if (!body.text) { error.hidden = false; error.textContent = 'Say what to remind it of.'; return; }
             if (k === 'every') body.every_minutes = Number(every.value);
+            else if (k === 'cron') { const line = cron.read(); if (!line) { cron.input.focus(); return; } body.at = line; }
             else { if (!when.value) { error.hidden = false; error.textContent = 'Choose when.'; return; } body.at = (k === 'weekly' ? `${day.value} ` : '') + when.value.slice(0, 16); }
             if (target.text) { Object.assign(target, body, { changed: !!target.source }); if (k !== 'every') delete target.every_minutes; else delete target.at; } else items.push(body);
             say.textContent = target.text ? 'Reminder saved.' : 'Reminder added.'; close();
