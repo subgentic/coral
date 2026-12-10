@@ -121,7 +121,7 @@
 }
 /* Mark up (#12367): a button beside Comments on a computer, an item of the ⋯ menu on a phone, for a picture */
 @media (min-width: 769px) { .artifact-viewer-markup-item, .artifact-viewer-edit-item { display: none; } }
-@media (max-width: 768px) { .artifact-viewer-markup { display: none; } }
+@media (max-width: 768px) { .artifact-viewer-markup, .artifact-viewer-header > .artifact-viewer-edit { display: none; } } /* a phone: Edit (left of Share on a desktop, task #25475) folds into the ⋯ menu like Full screen, so the close button stays in the name row */
 
 /* Full screen means the available embedding viewport; no browser fullscreen permission
    is needed in the Hub's frame. Only this lazy viewer stylesheet carries the rules. */
