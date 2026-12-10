@@ -1,189 +1,22 @@
 package routes
 
 import (
-	"context"
-	"database/sql"
-	"encoding/json"
 	"errors"
-	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/diskguard"
 	"github.com/subgentic/coral/internal/gitutil"
-	"io"
 	"io/fs"
 	"log/slog"
 	"net/http"
 	"net/url"
 	"os"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
-
-	"github.com/go-chi/chi/v5"
 
 	"github.com/subgentic/coral/internal/ptr"
 	"github.com/subgentic/coral/internal/safefs"
 	setreg "github.com/subgentic/coral/internal/settings"
 )
-
-// urlParam extracts a chi URL parameter and percent-decodes it.
-// chi uses RawPath when set, so characters like ' and ! that
-// encodeURIComponent leaves alone arrive still-escaped; this
-// ensures the handler always sees the decoded value.
-func urlParam(r *http.Request, key string) string {
-	v := chi.URLParam(r, key)
-	if decoded, err := url.PathUnescape(v); err == nil {
-		return decoded
-	}
-	return v
-}
-
-// routedPath is the path chi routes r on: the raw path when the request has one (chi's own rule), else the decoded one. The route lookups the gates make
-// before routing must use it: urlParam decodes a parameter after chi has matched it, so "/api/sessions/live/a%2Fb/display-name" runs the handler of
-// "/api/sessions/live/{name}/display-name" with the name "a/b", while the decoded path has an extra segment and matches no route (#4964).
-func routedPath(r *http.Request) string {
-	if r.URL.RawPath != "" {
-		return r.URL.RawPath
-	}
-	return r.URL.Path
-}
-
-// boardRoute splits /api/board/{project}/{tail} the way chi and urlParam read it: on the routed path (an encoded slash stays inside the project),
-// then the project decoded. The tail is left as routed, so a comparison with a literal ("messages") means what the router means by it. ok is false
-// for a path that is not under /api/board/ (#4977).
-func boardRoute(r *http.Request) (project, tail string, ok bool) {
-	rest, ok := strings.CutPrefix(routedPath(r), "/api/board/")
-	if !ok {
-		return "", "", false
-	}
-	project, tail, _ = strings.Cut(rest, "/")
-	if d, err := url.PathUnescape(project); err == nil {
-		project = d
-	}
-	return project, tail, true
-}
-
-// decodeJSON decodes JSON from the request body into v. Every body is already capped by BodyLimit (body_limit.go); a handler that takes less than that says so with decodeJSONLimit or
-// decodeJSONMax, which differ only in how the cut shows: a read of at most n bytes (the rest is never read, a longer document fails to decode), or MaxBytesReader (the reader errors with
-// *http.MaxBytesError and the server closes the connection after the reply).
-func decodeJSON(r *http.Request, v any) error {
-	return json.NewDecoder(r.Body).Decode(v)
-}
-
-// decodeJSONStrict is decodeJSON that refuses a field the target does not have: its error reads `json: unknown field "name"` (#7239).
-func decodeJSONStrict(r *http.Request, v any) error {
-	dec := json.NewDecoder(r.Body)
-	dec.DisallowUnknownFields()
-	return dec.Decode(v)
-}
-
-// decodeJSONLimit is decodeJSON on the first n bytes of the body.
-func decodeJSONLimit(r *http.Request, v any, n int64) error {
-	return json.NewDecoder(io.LimitReader(r.Body, n)).Decode(v)
-}
-
-// decodeJSONMax is decodeJSON on a body capped at n by http.MaxBytesReader.
-func decodeJSONMax(w http.ResponseWriter, r *http.Request, v any, n int64) error {
-	return json.NewDecoder(http.MaxBytesReader(w, r.Body, n)).Decode(v)
-}
-
-// refuseUnreadableBody answers a request whose body could not be read to the end (the connection was cut): 400 body_unreadable; a body over its limit is the size's own answer (413 body_too_large). A cut body is never put back
-// and handed on: what is left of it would be read by a later layer or a handler as if it were the whole request (#7204).
-func refuseUnreadableBody(w http.ResponseWriter) {
-	writeError(w, http.StatusBadRequest, "body_unreadable", "the request body could not be read")
-}
-
-// writeError answers status with the error envelope every route uses: {"error": msg}, and "code" next to it when the client is meant to match on it (#5262). The err* helpers below are
-// this with the status in their name. Extra fields (a limit, the field at fault) are not part of the envelope: such a reply is written with writeJSON.
-func writeError(w http.ResponseWriter, status int, code, msg string) {
-	if code == "" {
-		writeJSON(w, status, map[string]string{"error": msg})
-		return
-	}
-	writeJSON(w, status, map[string]string{"error": msg, "code": code})
-}
-
-func errBadRequest(w http.ResponseWriter, msg string) { writeError(w, http.StatusBadRequest, "", msg) }
-
-// errTaskStore answers a failed task operation: 404 "Task not found" when there is no such task (the database's own "sql: no rows in result set", or the
-// "task #N is not on this board" of the merge queue), else 400 with the error's words.
-func errTaskStore(w http.ResponseWriter, err error) {
-	var notAssignee *board.NotAssigneeError
-	if errors.As(err, &notAssignee) {
-		errForbidden(w, err.Error()) // a permission refusal, like cancel's, not a malformed request (#298)
-		return
-	}
-	if errors.Is(err, sql.ErrNoRows) || taskNotOnBoard(err) {
-		errNotFound(w, "Task not found")
-		return
-	}
-	errBadRequest(w, err.Error())
-}
-
-// taskNotOnBoard is the merge queue's "task #N is not on this board" (a reviewer who is not on the board has "<name> is not on this board", which is not this).
-func taskNotOnBoard(err error) bool {
-	msg := err.Error()
-	return strings.HasPrefix(msg, "task #") && strings.Contains(msg, " is not on this board")
-}
-
-// errTaskGone is errTaskStore for the routes whose store can also fail on another lookup (a reviewer who is not a subscriber): only the explicit
-// "task #N is not on this board" is a 404.
-func errTaskGone(w http.ResponseWriter, err error) {
-	if taskNotOnBoard(err) {
-		errNotFound(w, "Task not found")
-		return
-	}
-	errBadRequest(w, err.Error())
-}
-
-func errNotFound(w http.ResponseWriter, msg string) { writeError(w, http.StatusNotFound, "", msg) }
-
-func errInternalServer(w http.ResponseWriter, msg string) {
-	writeError(w, http.StatusInternalServerError, "", msg)
-}
-
-func errForbidden(w http.ResponseWriter, msg string) { writeError(w, http.StatusForbidden, "", msg) }
-
-func errPayloadTooLarge(w http.ResponseWriter, msg string) {
-	writeError(w, http.StatusRequestEntityTooLarge, "", msg)
-}
-
-func errConflict(w http.ResponseWriter, msg string) { writeError(w, http.StatusConflict, "", msg) }
-
-func queryInt(r *http.Request, key string, fallback int) int {
-	v := r.URL.Query().Get(key)
-	if v == "" {
-		return fallback
-	}
-	n, err := strconv.Atoi(v)
-	if err != nil {
-		return fallback
-	}
-	return n
-}
-
-// clampLimit bounds a list size a caller asked for (#3620, hub audit H3): a missing, junk, zero or
-// negative value is the route's default (a negative SQLite LIMIT means no limit at all), and
-// anything above the route's maximum is the maximum. Every list route a viewer can call, locally
-// or through Coral Hub, goes through it.
-func clampLimit(n, def, max int) int {
-	if n < 1 {
-		return def
-	}
-	if n > max {
-		return max
-	}
-	return n
-}
-
-// clampOffset keeps a list offset at zero or above (a negative OFFSET is an SQLite error or, for
-// some queries, a full scan).
-func clampOffset(n int) int {
-	if n < 0 {
-		return 0
-	}
-	return n
-}
 
 func nilIf(cond bool, s string) any {
 	if cond || s == "" {
@@ -367,27 +200,6 @@ func refuseIfDiskLow(w http.ResponseWriter) bool {
 		"not_sent":   true,
 	})
 	return true
-}
-
-// getByID answers GET of one row named by a numeric URL parameter, the way GetView, GetWorkflow and
-// GetWorkflowRun each did: 400 with badID when the parameter is not a number, 500 for a store
-// failure, 404 with missing when the store has no such row, else the row as JSON.
-func getByID[T any](w http.ResponseWriter, r *http.Request, param, badID, missing string, get func(ctx context.Context, id int64) (*T, error)) {
-	id, err := strconv.ParseInt(chi.URLParam(r, param), 10, 64)
-	if err != nil {
-		errBadRequest(w, badID)
-		return
-	}
-	row, err := get(r.Context(), id)
-	if err != nil {
-		errInternalServer(w, err.Error())
-		return
-	}
-	if row == nil {
-		errNotFound(w, missing)
-		return
-	}
-	writeJSON(w, http.StatusOK, row)
 }
 
 // writeBranchMissing answers a base branch the repository does not have (#6701): 400 with one plain sentence, the field it belongs to and the branches to pick from, no raw git text.
