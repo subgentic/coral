@@ -1411,7 +1411,7 @@ function savedListSpec(where = '') {
         const wrap = DT.el('div', 'saved-files-wrap saved-ledger-wrap'), host = DT.el('div', 'saved-ledger-host');
         if (!entries.length && !loadingMore && allEntries.length) { const card = DT.el('div', 'empty-state'); card.append(DT.el('p', 'empty-state-line', kindEmpty.line), DT.el('p', 'empty-state-hint', kindEmpty.hint)); wrap.append(card); } // Files with only messages saved (or Messages with only files): the list is drawn, so it says so itself (task #23300: it was blank)
         wrap.append(host); appendReviewPaging(wrap, true);
-        if (entries.length) importOnce('./saved_ledger.js').then(m => m.fillSavedLedger(host, entries.map(savedLedgerRow), { phone: isPhoneLayout() })).catch(e => console.error('saved list', e));
+        if (entries.length) importOnce('./saved_ledger.js').then(m => m.fillSavedLedger(host, entries.map(savedLedgerRow), { phone: isPhoneLayout() })).catch(e => { console.error('saved list', e); document.getElementById('group-table-view')?.removeAttribute('data-drawn'); }); // a failed fill leaves no signature: the next refresh fills again (task #25658)
         return wrap; } };
 }
 /** A saved file's or message's facts and actions for the Saved page's row (saved_ledger.js, #22108). */

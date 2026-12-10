@@ -1,0 +1,42 @@
+/* The list base (task #25658, clean-up slice 6): the pieces every row list had to write for itself, on top of the Inbox's rows (inbox_row.js). A lazy module: nothing here is on the start path.
+ *   stableList(host, key, make)  one list element per (host, key) that survives a redraw: the same node comes back, so focus, scroll and the listeners stay on it
+ *   patchRows(list, items, o)    rows reused by key: a row whose facts (o.sig) did not change keeps its node; the rest are built (o.build) and the list is put in order
+ *   unchanged(host, sig, rows)   the one "nothing changed, skip" guard: true only when the same signature is on the host AND its rows are really there (a signature kept after a failed build skipped redraws for good)
+ *   markDrawn(host, sig)         say what was drawn, once every row is built
+ *   stateNode(kind, text, o)    the one empty / loading / error line, with an optional hint and an error's Retry button
+ * Row text is text, never markup. */
+import { importOnce } from './import_once.js';
+const { rowList, swapRows } = await importOnce('./inbox_row.js');
+
+const lists = new WeakMap();
+export function stableList(host, key, make = () => rowList()) {
+    let byKey = lists.get(host); if (!byKey) lists.set(host, byKey = new Map());
+    let list = byKey.get(key);
+    if (!list) byKey.set(key, list = make());
+    return list;
+}
+
+export function patchRows(list, items, { key, sig = () => '', build }) {
+    const have = new Map([...list.querySelectorAll(':scope > .ir-row')].map(r => [r.dataset.rowKey, r]));
+    let changed = have.size !== items.length;
+    const nodes = items.map((item, i) => {
+        const k = String(key(item)), s = String(sig(item)), old = have.get(k);
+        if (old && old.dataset.irSig === s) { if (list.children[i] !== old) changed = true; return old; }
+        const row = build(item); row.dataset.irSig = s; changed = true; return row;
+    });
+    if (changed) swapRows(list, nodes);
+    return changed;
+}
+
+export function unchanged(host, sig, rows = '.ir-row') { return host.dataset.listSig === sig && !!host.querySelector(rows); }
+export function markDrawn(host, sig) { host.dataset.listSig = sig; }
+
+export function stateNode(kind, text, { hint = '', retry = null } = {}) {
+    const box = document.createElement('div');
+    box.className = kind === 'loading' ? 'loading-indicator' : 'empty-state';
+    if (kind === 'error') box.setAttribute('role', 'alert');
+    const line = document.createElement('p'); line.className = 'empty-state-line'; line.textContent = text; box.append(line);
+    if (hint) { const h = document.createElement('p'); h.className = 'empty-state-hint'; h.textContent = hint; box.append(h); }
+    if (retry) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-small'; b.textContent = 'Retry'; b.addEventListener('click', retry); box.append(b); }
+    return box;
+}

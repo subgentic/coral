@@ -1,0 +1,52 @@
+// The list base (task #25658, clean-up slice 6): a list element that survives a redraw, rows reused by key, the "nothing changed" guard that also needs the rows to be there, and the one empty/loading/error line.
+// list_base.js is driven on its own in the page, with rows built by the Inbox's rowOf. 1280 px.
+const assert = require('node:assert/strict');
+const { connect } = require('./agent_view_harness');
+const BASE = require('./test_base').BASE;
+const { coralReady } = require('./helpers/wait');
+
+(async () => {
+    const { client, Page, Emulation, ev, PRELOAD, install } = await connect();
+    const S = `(window.__coralStatic || '/static/')`;
+    const problems = [];
+    const check = (ok, msg) => { if (!ok) problems.push(msg); };
+    try {
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Emulation.setDeviceMetricsOverride({ width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+        await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'settings');
+        const r = await ev(`(async () => {
+            const LB = await import(${S} + 'list_base.js'), IR = await import(${S} + 'inbox_row.js');
+            const host = document.createElement('div'); document.body.append(host);
+            const out = {}, builds = [];
+            const build = it => { builds.push(it.k); return IR.rowOf({ kind: 'team', kindLabel: 'Team', key: it.k, title: it.t, name: it.t, context: [], badges: [], data: {} }).row; };
+            const o = { key: it => it.k, sig: it => it.t, build };
+            const a = LB.stableList(host, 'one'), b = LB.stableList(host, 'one'), c = LB.stableList(host, 'two');
+            out.sameList = a === b && a !== c;
+            host.append(a);
+            out.first = LB.patchRows(a, [{ k: 'x', t: 'X' }, { k: 'y', t: 'Y' }], o);
+            const nodeX = a.querySelector('[data-row-key="x"]'), nodeY = a.querySelector('[data-row-key="y"]');
+            builds.length = 0;
+            out.second = LB.patchRows(a, [{ k: 'x', t: 'X' }, { k: 'y', t: 'Y2' }, { k: 'z', t: 'Z' }], o);
+            out.keptX = a.querySelector('[data-row-key="x"]') === nodeX; out.rebuiltY = a.querySelector('[data-row-key="y"]') !== nodeY; out.builtOnly = builds.join(',');
+            out.order = [...a.querySelectorAll('.ir-row')].map(r => r.dataset.rowKey).join(',');
+            builds.length = 0;
+            out.third = LB.patchRows(a, [{ k: 'x', t: 'X' }, { k: 'y', t: 'Y2' }, { k: 'z', t: 'Z' }], o); out.thirdBuilds = builds.length;
+            out.swapped = LB.patchRows(a, [{ k: 'z', t: 'Z' }, { k: 'x', t: 'X' }, { k: 'y', t: 'Y2' }], o); out.swappedOrder = [...a.querySelectorAll('.ir-row')].map(r => r.dataset.rowKey).join(',');
+            LB.markDrawn(host, 's1'); out.guardWithRows = LB.unchanged(host, 's1'); out.guardOtherSig = LB.unchanged(host, 's2');
+            a.replaceChildren(); out.guardNoRows = LB.unchanged(host, 's1');
+            let retried = 0;
+            out.empty = LB.stateNode('empty', 'Nothing here.', { hint: 'Add one.' }).textContent;
+            out.loading = LB.stateNode('loading', 'Reading…').className;
+            const e = LB.stateNode('error', 'Could not read.', { retry: () => retried++ }); e.querySelector('button').click(); out.error = e.getAttribute('role') + ':' + retried;
+            return out; })()`);
+        check(r.sameList, `one list element per host and key: ${JSON.stringify(r)}`);
+        check(r.first === true && r.second === true && r.third === false, `the guard says changed, changed, then nothing changed: ${JSON.stringify(r)}`);
+        check(r.keptX && r.rebuiltY && r.builtOnly === 'y,z', `a row whose facts did not change keeps its node; the changed and new ones are built: ${JSON.stringify(r)}`);
+        check(r.order === 'x,y,z' && r.thirdBuilds === 0, `the rows are in the items' order and a same pass builds nothing: ${JSON.stringify(r)}`);
+        check(r.swapped === true && r.swappedOrder === 'z,x,y', `a reorder is a change and is put in order: ${JSON.stringify(r)}`);
+        check(r.guardWithRows && !r.guardOtherSig && !r.guardNoRows, `unchanged() needs the same signature AND the rows there: ${JSON.stringify(r)}`);
+        check(r.empty === 'Nothing here.Add one.' && r.loading === 'loading-indicator' && r.error === 'alert:1', `empty, loading and error lines: ${JSON.stringify(r)}`);
+    } finally { await client.close(); }
+    if (problems.length) { console.error('FAIL\n  ' + problems.join('\n  ')); process.exit(1); }
+    console.log('list_base_browser: ok');
+})().catch(e => { console.error(e); process.exit(1); });
