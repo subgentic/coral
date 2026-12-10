@@ -38,7 +38,7 @@ func (s *Store) GetTask(ctx context.Context, project string, taskID int64) (*Tas
 func (s *Store) getTaskByID(ctx context.Context, project string, taskID int64) (*Task, error) {
 	var t Task
 	err := s.reader().GetContext(ctx, &t,
-		"SELECT id, revision, (SELECT COALESCE(MAX(version),1) FROM task_versions WHERE task_id=board_tasks.id) AS version, board_id, title, body, status, priority, created_by, assigned_to, completed_by, completion_message, created_at, claimed_at, completed_at, session_id, cost_usd, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, parked_reason, parked_until, remind_at, goal_id, "+heldSQL+" AS goal_held, "+updatedAtSQL+" AS updated_at FROM board_tasks WHERE id = ? AND board_id = ?", taskID, project)
+		"SELECT id, revision, (SELECT COALESCE(MAX(version),1) FROM task_versions WHERE task_id=board_tasks.id) AS version, "+taskColumnsAfterRevision+" FROM board_tasks WHERE id = ? AND board_id = ?", taskID, project)
 	if err != nil {
 		return nil, err
 	}
@@ -297,7 +297,7 @@ func (s *Store) ListTasksCapped(ctx context.Context, project string, max int) (t
 	if _, err = s.ReleaseLapsedParks(ctx, project); err != nil { // a park whose end passed: one task in progress per owner before the list says so (#11659)
 		return nil, false, err
 	}
-	q := `SELECT id, revision, board_id, title, body, status, priority, created_by, assigned_to, completed_by, completion_message, created_at, claimed_at, completed_at, session_id, cost_usd, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, parked_reason, parked_until, remind_at, goal_id, ` + heldSQL + ` AS goal_held, ` + updatedAtSQL + ` AS updated_at FROM board_tasks WHERE board_id = ?
+	q := `SELECT ` + taskColumns + ` FROM board_tasks WHERE board_id = ?
 		 ORDER BY CASE priority WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 END, id ASC`
 	args := []any{project}
 	if max > 0 {
@@ -314,7 +314,7 @@ func (s *Store) ListTasksCapped(ctx context.Context, project string, max int) (t
 		// in the same order as before.
 		more = true
 		tasks = tasks[:0]
-		q = `SELECT id, revision, board_id, title, body, status, priority, created_by, assigned_to, completed_by, completion_message, created_at, claimed_at, completed_at, session_id, cost_usd, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, parked_reason, parked_until, remind_at, goal_id, ` + heldSQL + ` AS goal_held, ` + updatedAtSQL + ` AS updated_at FROM board_tasks WHERE board_id = ?
+		q = `SELECT ` + taskColumns + ` FROM board_tasks WHERE board_id = ?
 		 ORDER BY CASE WHEN ` + doneTaskStatusSQL + ` THEN 1 ELSE 0 END ASC,
 		          CASE WHEN ` + doneTaskStatusSQL + ` THEN 0 ELSE CASE priority WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 END END ASC,
 		          CASE WHEN ` + doneTaskStatusSQL + ` THEN -id ELSE id END ASC LIMIT ?`
@@ -365,7 +365,7 @@ func (s *Store) CountOpenTasksCreatedBy(ctx context.Context, project, createdBy 
 func (s *Store) ListOpenTasks(ctx context.Context, project string) ([]Task, error) {
 	var tasks []Task
 	err := s.reader().SelectContext(ctx, &tasks,
-		`SELECT id, revision, board_id, title, body, status, priority, created_by, assigned_to, completed_by, completion_message, created_at, claimed_at, completed_at, session_id, cost_usd, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, parked_reason, parked_until, remind_at, goal_id, `+updatedAtSQL+` AS updated_at FROM board_tasks
+		`SELECT `+taskColumnsNoHeld+` FROM board_tasks
 		 WHERE board_id = ? AND status IN ('pending', 'in_progress', 'blocked', 'draft')
 		 ORDER BY CASE priority WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 END, id ASC`,
 		project)
@@ -518,7 +518,7 @@ func (s *Store) ListAllTasks(ctx context.Context, limit int) ([]Task, error) {
 	}
 	var tasks []Task
 	err := s.reader().SelectContext(ctx, &tasks,
-		`SELECT id, revision, board_id, title, body, status, priority, created_by, assigned_to, completed_by, completion_message, created_at, claimed_at, completed_at, session_id, cost_usd, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, parked_reason, parked_until, remind_at, goal_id, `+updatedAtSQL+` AS updated_at FROM board_tasks
+		`SELECT `+taskColumnsNoHeld+` FROM board_tasks
 		 ORDER BY created_at DESC, id DESC LIMIT ?`, limit)
 	if err != nil {
 		return nil, err
@@ -680,7 +680,7 @@ func (s *Store) FindIdleSubscriber(ctx context.Context, project string, skip fun
 func (s *Store) ActiveTaskForSubscriber(ctx context.Context, project, subscriberID string) *Task {
 	var task Task
 	err := s.reader().GetContext(ctx, &task,
-		`SELECT id, revision, board_id, title, body, status, priority, created_by, assigned_to, completed_by, completion_message, created_at, claimed_at, completed_at, session_id, cost_usd, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, goal_id
+		`SELECT `+taskColumnsGoal+`
 		 FROM board_tasks WHERE board_id = ? AND assigned_to = ? AND status = 'in_progress'
 		 ORDER BY claimed_at DESC, id DESC LIMIT 1`, project, subscriberID)
 	if err != nil {
@@ -700,7 +700,7 @@ func (s *Store) NextPendingTaskForSubscriber(ctx context.Context, project, subsc
 	var task Task
 	// Check assigned tasks first
 	err := s.db.GetContext(ctx, &task,
-		`SELECT id, revision, board_id, title, body, status, priority, created_by, assigned_to, completed_by, completion_message, created_at, claimed_at, completed_at, session_id, cost_usd, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, goal_id
+		`SELECT `+taskColumnsGoal+`
 		 FROM board_tasks WHERE board_id = ? AND status = 'pending' AND assigned_to = ? AND NOT `+parkedSQL+` AND NOT `+heldSQL+`
 		 ORDER BY `+priorityOrder+` LIMIT 1`, project, subscriberID)
 	if err == nil {
@@ -708,7 +708,7 @@ func (s *Store) NextPendingTaskForSubscriber(ctx context.Context, project, subsc
 	}
 	// Then unassigned
 	err = s.db.GetContext(ctx, &task,
-		`SELECT id, revision, board_id, title, body, status, priority, created_by, assigned_to, completed_by, completion_message, created_at, claimed_at, completed_at, session_id, cost_usd, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, goal_id
+		`SELECT `+taskColumnsGoal+`
 		 FROM board_tasks WHERE board_id = ? AND status = 'pending' AND (assigned_to IS NULL OR assigned_to = '') AND NOT `+parkedSQL+` AND NOT `+heldSQL+`
 		 ORDER BY `+priorityOrder+` LIMIT 1`, project)
 	if err == nil {
@@ -964,10 +964,7 @@ func (s *Store) TouchTask(ctx context.Context, project string, taskID int64) err
 // supplied time. Older databases use claimed_at until activity is recorded.
 func (s *Store) idleTasks(ctx context.Context, project string, before time.Time) ([]Task, error) {
 	var tasks []Task
-	err := s.reader().SelectContext(ctx, &tasks, `SELECT id, revision, board_id, title, body, status, priority,
-		created_by, assigned_to, completed_by, completion_message, created_at, claimed_at,
-		completed_at, session_id, cost_usd, input_tokens, output_tokens, cache_read_tokens,
-		cache_write_tokens FROM board_tasks
+	err := s.reader().SelectContext(ctx, &tasks, `SELECT `+taskColumnsCore+` FROM board_tasks
 		WHERE board_id = ? AND status = 'in_progress' AND COALESCE(last_activity_at, claimed_at) IS NOT NULL
 		AND NOT `+parkedSQL+`
 		AND COALESCE(last_activity_at, claimed_at) < ?
