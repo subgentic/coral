@@ -22,4 +22,9 @@ test_('every name has_flags.js sets is read by a rule (the list only goes down)'
     for (const k of KIDS) assert.ok(used.kids.has(k), `KIDS lists "${k}" and no css rule reads it`);
     for (const d of DEEP) assert.ok(used.deep.has(d), `DEEP lists "${d}" and no css rule reads it`);
 });
+test_('has_flags.js leaves an editor that owns its DOM alone and ignores its own attributes (v2.1.38 loop, task #25593)', () => {
+    assert.match(src, /const FOREIGN = '[^']*\.amd-pm[^']*\[contenteditable\]/, 'the Markdown viewer\'s ProseMirror and any contenteditable must be skipped');
+    assert.match(src, /const OWN = new Set\(\['data-kids', 'data-deep'\]\)/, 'a write of its own two attributes must not flag again');
+    for (const where of ['flagElement', 'attach', 'scan']) assert.ok(new RegExp(where + '[^\\n]*\\n?[^\\n]*foreign\\(').test(src), where + ' must check foreign()');
+});
 function test_(name, fn) { fn(); console.log('ok -', name); }

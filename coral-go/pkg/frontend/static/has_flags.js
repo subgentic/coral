@@ -141,7 +141,13 @@ export const FAMILIES = [
  }
 ];
 const put = (el, name, words) => { const v = words.join(' '); if (v) { if (el.getAttribute(name) !== v) el.setAttribute(name, v); } else if (el.hasAttribute(name)) el.removeAttribute(name); };
+// An editor that owns its DOM (the Markdown viewer's live editing on ProseMirror, any contenteditable) must not get attributes written into it: it sees them as a change, puts its DOM back, and this
+// observer wrote them again, without end (v2.1.38, task #25593). Nothing it holds is a list row or a bar.
+const FOREIGN = '.amd-pm, [contenteditable]';
+const foreign = el => !!el.closest(FOREIGN);
+const OWN = new Set(['data-kids', 'data-deep']); // what this module writes: never a reason to flag again
 export function flagElement(fam, el) {
+    if (foreign(el)) return;
     const kids = [], deep = [];
     for (const f of FAMILIES) {
         if (f !== fam && !el.matches(f.at)) continue; // an element in two families gets both families' names
@@ -157,7 +163,9 @@ function watchRoot(fam, root) {
     new MutationObserver(records => {
         const seen = new Set();
         for (const r of records) {
+            if (r.type === 'attributes' && OWN.has(r.attributeName)) continue;
             const t = r.target.nodeType === 1 ? r.target : r.target.parentElement;
+            if (t && foreign(t)) continue;
             for (let a = t && t.closest(fam.at); a && !seen.has(a); a = a.parentElement && a.parentElement.closest(fam.at)) { seen.add(a); flagElement(fam, a); }
             if (r.type === 'childList') for (const n of r.addedNodes) flagTree(fam, n);
         }
@@ -165,11 +173,12 @@ function watchRoot(fam, root) {
 }
 /** Several families can match one element: each has its own names, and an element's two attributes are the union of what its families set. */
 function attach(fam, el) {
+    if (foreign(el)) return;
     flagElement(fam, el);
     const root = fam.roots ? el.closest(fam.roots) || el.closest("main") || document.body : el; // a page outside the listed roots (Activity) is watched from its main
     if (root) watchRoot(fam, root);
 }
-const scan = n => { if (n.nodeType !== 1) return; for (const fam of FAMILIES) { if (n.matches(fam.at)) attach(fam, n); for (const el of n.querySelectorAll(fam.at)) attach(fam, el); } };
+const scan = n => { if (n.nodeType !== 1 || foreign(n)) return; for (const fam of FAMILIES) { if (n.matches(fam.at)) attach(fam, n); for (const el of n.querySelectorAll(fam.at)) attach(fam, el); } };
 /** Flags nodes now, for a caller that draws rows and then focuses or measures them in the same task (the observers flag in a microtask). */
 export const flagNow = n => { if (typeof MutationObserver !== "undefined") scan(n); };
 if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') {
