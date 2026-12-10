@@ -124,11 +124,41 @@ With the default `ACCESS=website`, you can also open `https://my-coral.heaven.de
 
 ---
 
+## Option C: Computers that Coral Hub creates (token link)
+
+This mode is for a Coral Hub that creates Heaven Computers for you. You do not paste anything: the Hub passes the script and its settings when it creates the Computer, and the Computer links itself. Nothing is typed or signed in to on the Computer. The new Computer then waits in Coral Hub until you approve it there with one click (an unapproved link ends after 24 hours).
+
+The Hub starts the script with these settings:
+
+| Setting | Value |
+|---|---|
+| `HUB_CONNECT=token` | Link with a one-time token instead of a code you approve. |
+| `CORAL_LINK_TOKEN` | The token (`chb_…`), as a Heaven boot variable. Single use and short-lived; the Hub makes one per Computer. |
+| `CORAL_VERSION` | A pinned release, such as `2.1.36`. `latest` is refused. |
+| `CORAL_SHA256_AMD64`, `CORAL_SHA256_ARM64` | The SHA-256 of that release's Linux files. The one for the Computer's processor is required. |
+| `HUB_URL` | Your Hub's address, when it is not `app.coralhub.dev`. |
+| `HEAVEN_COMPUTER_ID` | Optional: the Computer's id at Heaven. Coral sends it with the token, beside the Computer's name, so the Hub can compare both with the Computer it created. |
+
+What the script does differently in this mode:
+
+- **The token never leaves memory.** The script takes `CORAL_LINK_TOKEN` out of its environment first, so nothing it starts inherits it. It writes the token to `/run/coral/bootstrap.d/credential` (a tmpfs folder only Coral's user can open). Coral removes that file as it reads it, trades the token once at the Hub, and stores only its normal Hub link. The token is never printed, logged, put on a command line or given to the Coral service's environment.
+- **The checksum comes from the Hub, not from the download.** The release file is fetched over HTTPS only (redirects included) and must match the `CORAL_SHA256_…` value the Hub passed. `SHA256SUMS.txt` is not fetched. On a mismatch the script stops before anything is unpacked or installed.
+- **No web address and no password.** `ACCESS=hub` is the default and the only value accepted: Coral listens on `127.0.0.1` only, in Hub-only mode. Before it finishes, the script checks that Coral has exactly one listener (`127.0.0.1:8420`) and that the Computer listens on nothing beyond itself that it did not listen on before setup; it stops with `FAILED` otherwise and prints both lists in `/heaven/setup.log`.
+- **The Terms are confirmed by the Hub.** The script records no acceptance. Coral starts only if the Hub confirms that you accepted the Terms for exactly this Coral version when you created the Computer.
+
+When the script ends well, its last lines say that the Hub took the token and that the Computer waits for your approval in the Hub.
+
+If the link fails, Coral is not running and the script's last line says why, with Coral's exit code: `2` the token was refused, expired or already used; `3` the Hub did not confirm the Terms for this version; `4` the Hub could not be reached. The token is used up either way: create a new Computer from the Hub.
+
+`HUB_MODE` (default `launch`) and `AGENT_SUDO` (default `no`) work as in Option B.
+
+---
+
 ## Agent sudo and other settings
 
 `AGENT_SUDO=no` is the default: Coral's systemd unit sets `NoNewPrivileges=true`, so agents running inside Coral cannot use Heaven's passwordless `sudo`. Only set `AGENT_SUDO=yes` if you intentionally want agents on that Computer to have root access.
 
-All supported settings (`ACCEPT_TERMS`, `CORAL_VERSION`, `CORAL_PORT`, `ACCESS`, `WEB_PORT`, `HEAVEN_GATEWAY`, `HUB_MODE`, `HUB_CONNECT`, `HUB_URL`, `AGENT_SUDO`) are documented at the top of `installers/setup_heaven.sh`.
+All supported settings (`ACCEPT_TERMS`, `CORAL_VERSION`, `CORAL_PORT`, `ACCESS`, `WEB_PORT`, `HEAVEN_GATEWAY`, `HUB_MODE`, `HUB_CONNECT`, `HUB_URL`, `AGENT_SUDO`, and for Option C `CORAL_SHA256_AMD64`, `CORAL_SHA256_ARM64`, `CORAL_LINK_TOKEN`, `HEAVEN_COMPUTER_ID`) are documented at the top of `installers/setup_heaven.sh`.
 
 ## If something goes wrong
 

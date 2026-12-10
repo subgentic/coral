@@ -64,6 +64,14 @@ type Redeemed struct {
 // or cht_ (Coder ticket).
 var credentialRe = regexp.MustCompile(`^ch[bt]_[A-Za-z0-9_-]{16,}$`)
 
+// HeavenComputerIDEnv names the variable the Heaven setup script (installers/setup_heaven.sh) gives the Coral service when it knows the Computer's id.
+const HeavenComputerIDEnv = "CORAL_HEAVEN_COMPUTER_ID"
+
+var heavenComputerIDRe = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
+
+// ValidHeavenComputerID reports whether s is a Heaven Computer id in the shape Coral Hub accepts on a redeem.
+func ValidHeavenComputerID(s string) bool { return heavenComputerIDRe.MatchString(s) }
+
 // ParseCredential trims a credential read from a file and checks its shape,
 // so whatever was read is never echoed or sent if it is not one.
 func ParseCredential(raw []byte) (string, error) {
@@ -137,7 +145,9 @@ var ErrHubRequest = errors.New("the Coral Hub rejected the request as malformed 
 // configured origin; the identity is refused unless the Hub names exactly that
 // origin, mode view, and accepted exactly this binary's terms version.
 // redeemID is the attempt series' id (bootstrap credentials).
-func Redeem(ctx context.Context, hc *http.Client, hubURL, credential string, proof []byte, hostname, redeemID, devicePK string) (*Redeemed, error) {
+// heavenComputerID is the Heaven Computer's id (task #25496): sent with a bootstrap redeem only, and only when it has the one shape the Hub accepts, because the Hub refuses the
+// whole redeem for a bad value. Not a secret, and not proof of anything: the Hub only compares it with the Computer it created.
+func Redeem(ctx context.Context, hc *http.Client, hubURL, credential string, proof []byte, hostname, redeemID, devicePK, heavenComputerID string) (*Redeemed, error) {
 	body := map[string]any{"eula_version": terms.EULAVersion}
 	if h := cleanInfo(hostname, 64); h != "" {
 		body["hostname"] = h
@@ -151,6 +161,9 @@ func Redeem(ctx context.Context, hc *http.Client, hubURL, credential string, pro
 		}
 		if len(proof) > 0 {
 			body["proof"] = json.RawMessage(proof) // unchanged, never logged
+		}
+		if ValidHeavenComputerID(heavenComputerID) {
+			body["heaven_computer_id"] = heavenComputerID
 		}
 	} else if len(proof) > 0 {
 		return nil, errors.New("a proof file goes only with a bootstrap credential (chb_)")
