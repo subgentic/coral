@@ -632,6 +632,11 @@ func (s *Server) registerCloud(r *chi.Mux) {
 	r.Get("/api/dropbox/status", s.cloudHandler.DropboxStatus)
 	r.Post("/api/dropbox/connect", s.cloudHandler.DropboxConnect)
 	r.Post("/api/dropbox/disconnect", s.cloudHandler.DropboxDisconnect)
+	// Share providers (task #25474): the sealed per-provider sign-in store is attached BEFORE the backup is made below (it registers the providers); the three routes are the Operator's, on this computer only, never on the Hub.
+	s.cloudHandler.SetShareConnections(store.NewShareConnectionStore(s.db, store.NewRemoteServerStore(s.db, s.cfg.CoralDir())))
+	r.Get("/api/share/providers", s.cloudHandler.ShareProviders)
+	r.Post("/api/share/providers/{id}/connect", s.cloudHandler.ShareProviderConnect)
+	r.Post("/api/share/providers/{id}/disconnect", s.cloudHandler.ShareProviderDisconnect)
 	s.cloudHandler.SetGoogle(store.NewGoogleStore(s.db, store.NewRemoteServerStore(s.db, s.cfg.CoralDir()))) // the Google sign-in for Google Doc share (#20022): the Operator's only, never on the Hub
 	routes.WireGdocGoogle(s.cloudHandler)                                                                    // the sealed sign-in is the token source of Google Doc share (#20212)
 	r.Get("/api/google/status", s.cloudHandler.GoogleStatus)

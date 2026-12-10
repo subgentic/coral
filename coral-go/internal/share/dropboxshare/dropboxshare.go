@@ -199,6 +199,44 @@ func (p *Provider) ShareByEmail(ctx context.Context, h share.Handle, emails []st
 	return nil
 }
 
+// Unshare removes every member from the copy through the share app, the one connection Dropbox lets do it (the App Folder app's attempt is refused).
+// Nothing to undo (not connected, no key, another account, a copy that is gone) is reported as that, for the caller to go on.
+func (p *Provider) Unshare(ctx context.Context, h share.Handle) error {
+	if p.Key() == "" {
+		return share.ErrUnavailable
+	}
+	refresh, account, err := p.Tokens.RefreshToken(ctx, ProviderID)
+	if err != nil {
+		if errors.Is(err, store.ErrNoShareConnection) {
+			return share.ErrNotConnected
+		}
+		return err
+	}
+	if h.Account != "" && h.Account != account {
+		return share.ErrOtherAccount
+	}
+	cl := p.Client(p.Key())
+	access, err := cl.Refresh(ctx, refresh)
+	if err != nil {
+		if errors.Is(err, dropbox.ErrInvalidGrant) {
+			_ = p.Tokens.SetState(ctx, ProviderID, store.ShareStateReconnect)
+			return share.ErrSignInAgain
+		}
+		return err
+	}
+	id, err := p.locate(ctx, cl, access, h)
+	if err != nil {
+		return err
+	}
+	if err := cl.UnshareFile(ctx, access, id); err != nil {
+		if errors.Is(err, dropbox.ErrMissingScope) {
+			return share.ErrSignInAgain
+		}
+		return err
+	}
+	return nil
+}
+
 // locate finds the uploaded copy as the share app sees it and returns its file id, after checking it is the uploaded file.
 func (p *Provider) locate(ctx context.Context, cl *dropbox.Client, access string, h share.Handle) (string, error) {
 	if !strings.HasPrefix(h.ID, "id:") {

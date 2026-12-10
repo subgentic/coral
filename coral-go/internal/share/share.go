@@ -65,6 +65,12 @@ type Handle struct {
 	Account string
 }
 
+// Unsharer is the optional step a provider that adds people also has: take every person off the copy again (Stop sharing). A provider that cannot
+// add people never needs it. ErrNotConnected, ErrUnavailable, ErrOtherAccount and ErrFileNotFound mean there is nothing for it to undo.
+type Unsharer interface {
+	Unshare(ctx context.Context, h Handle) error
+}
+
 // LinkSettings is what a link is made with.
 type LinkSettings struct {
 	Audience string // one of Capabilities.LinkAudiences

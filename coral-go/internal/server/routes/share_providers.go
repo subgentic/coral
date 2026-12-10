@@ -37,6 +37,7 @@ func shareAppKey() string {
 // registerShareProviders makes the registry with every provider this build has. Called once, by NewDropboxBackup, after the sign-in store is set.
 func (h *CloudHandler) registerShareProviders(b *DropboxBackup) {
 	h.shares = share.NewRegistry()
+	b.shares = h.shares
 	if h.shareTokens == nil || h.dbx == nil {
 		return
 	}

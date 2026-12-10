@@ -15,6 +15,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/subgentic/coral/internal/share"
 	"io"
 	"log/slog"
 	"os"
@@ -65,6 +66,7 @@ type DropboxBackup struct {
 	d        *dropboxRoutes
 	outbox   *store.DropboxOutbox
 	coralDir string
+	shares   *share.Registry // the share providers (registerShareProviders); Stop sharing asks the Dropbox one to take the people off (task #25474)
 
 	private    func(ctx context.Context, ids []string) (map[string]bool, error)            // the private marks; nil reads none (tests set it)
 	references func(ctx context.Context) (map[string]bool, error)                          // stage 6b: the digests a running task or an open session names (SetReferences); unset frees nothing

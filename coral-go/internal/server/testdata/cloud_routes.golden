@@ -303,6 +303,7 @@ GET /api/sessions/{sessionID}/status view
 GET /api/settings never
 GET /api/settings/default-prompts view
 GET /api/settings/prompt-inspection launch
+GET /api/share/providers never
 GET /api/skills view
 GET /api/skills/search view
 GET /api/skills/{id} view
@@ -664,6 +665,8 @@ POST /api/sessions/live/{sessionID}/sleep launch
 POST /api/sessions/live/{sessionID}/unarchive interact
 POST /api/sessions/live/{sessionID}/wake launch
 POST /api/sessions/record-agents interact
+POST /api/share/providers/{id}/connect never
+POST /api/share/providers/{id}/disconnect never
 POST /api/skills never
 POST /api/skills/{id}/approve never
 POST /api/skills/{id}/reject never
