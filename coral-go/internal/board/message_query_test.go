@@ -30,8 +30,8 @@ func TestParseMessageQuery(t *testing.T) {
 	assert.Equal(t, "hello 100%_", q.Text)
 	assert.Equal(t, []string{"backend dev", "qa"}, q.From)
 	assert.Equal(t, "backend dev", q.Mentions)
-	assert.Equal(t, "2026-10-18T07:30:00Z", q.Since)
-	assert.Equal(t, "2026-10-19T00:00:00Z", q.Until)
+	assert.Equal(t, "2026-10-18T07:30:00.000000", q.Since, "a bound has no suffix: it sorts before every stored shape of that instant")
+	assert.Equal(t, "2026-10-19T00:00:00.000000", q.Until)
 	assert.True(t, q.Oldest)
 	assert.Equal(t, 200, q.Limit)
 	for name, bad := range map[string]MessageQueryParams{

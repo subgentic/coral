@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/subgentic/coral/internal/timefmt"
 	"log/slog"
 	"os"
 	"strconv"
@@ -23,7 +24,7 @@ import (
 // parseTimestamp parses a timestamp string, trying store.ISOFormat (with microseconds) first,
 // then falling back to time.RFC3339 for backwards compatibility.
 func parseTimestamp(s string) (time.Time, error) {
-	if t, err := time.Parse(store.ISOFormat, s); err == nil {
+	if t, err := timefmt.ParseErr(s); err == nil {
 		return t, nil
 	}
 	return time.Parse(time.RFC3339, s)
@@ -755,8 +756,8 @@ func (s *JobScheduler) exitedBeforeStarting(ctx context.Context, runID int64, jo
 	if s.hasEvents == nil || !reportsEvents(job.AgentType) {
 		return false
 	}
-	started, err1 := time.Parse(store.ISOFormat, startedISO)
-	now, err2 := time.Parse(store.ISOFormat, nowISO)
+	started, err1 := timefmt.ParseErr(startedISO)
+	now, err2 := timefmt.ParseErr(nowISO)
 	if err1 != nil || err2 != nil || now.Sub(started) > agentExitedEarlyWindow {
 		return false
 	}

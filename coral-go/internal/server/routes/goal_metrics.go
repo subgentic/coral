@@ -3,6 +3,7 @@ package routes
 import (
 	"context"
 	"fmt"
+	"github.com/subgentic/coral/internal/timefmt"
 	"net/http"
 	"strconv"
 	"time"
@@ -99,7 +100,7 @@ func goalAlerts(m store.GoalMetrics, st *background.GoalGeneratorStatus, now tim
 		alerts = append(alerts, "claude CLI was not found; goals fall back to the first prompt.")
 	}
 	if st.Enabled && st.LastPoll != "" {
-		if last, err := time.Parse(store.ISOFormat, st.LastPoll); err == nil && now.Sub(last) > goalAlertPollStale {
+		if last, err := timefmt.ParseErr(st.LastPoll); err == nil && now.Sub(last) > goalAlertPollStale {
 			alerts = append(alerts, fmt.Sprintf("Generator last polled %s ago; it may be stuck.", now.Sub(last).Round(time.Second)))
 		}
 	}

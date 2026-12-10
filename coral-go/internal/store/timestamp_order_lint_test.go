@@ -38,16 +38,7 @@ type nanoWriter struct {
 // nanoWriters: file (under internal/) -> what it writes.
 var nanoWriters = map[string]nanoWriter{
 	"server/routes/display_activity_hint.go": {calls: 1, why: "response-only display lease timestamp, parsed by Date.parse; never stored or ordered as text"},
-	"store/artifact_comments.go":             {calls: 1, tables: []string{"artifact_comments"}}, // created_at, edited_at, resolved_at, deleted_at (listed by id)
-	"store/saved_messages.go":                {calls: 2, tables: []string{"saved_messages"}},    // created_at, done_at (listed by id)
-	"store/sessions_tags.go":                 {calls: 1, tables: []string{"pinned_folders"}},    // pinned_at (listed by rowid)
-	"store/ui_requests.go":                   {calls: 3, tables: []string{"agent_ui_requests"}}, // created_at, updated_at (only a retention cutoff compares them)
-	"store/call_metrics.go":                  {calls: 6, tables: []string{"call_metrics"}},      // created_at (hour-prefix ranges, a prune cutoff, the summary's and the series' window start, and the summary's end for a custom range)
-	"store/cloud_enrollment.go":              {calls: 1, tables: []string{"cloud_enrollment"}},  // parsed to time.Time, never compared as text
-	"board/record_actors.go":                 {calls: 1, tables: []string{"record_actors"}},     // at (read back with its row, listed by id; never ordered or compared as text)
-	"board/task_steps.go":                    {calls: 2, tables: []string{"task_steps"}},        // at (a step and an edit step; listed by id and parsed with time.Parse, never ordered or compared as text)
 	"server/routes/human_input_views.go":     {calls: 1, why: "a live human_input frame's time, sent to dashboards and parsed there; never stored or ordered as text (the stored row's own time is board/record_actors.go)"},
-	"tracking/milestones.go":                 {calls: 1, why: "a JSON file, parsed"},
 	"tracking/funnel.go":                     {calls: 1, why: "a JSON file, parsed: a held funnel step keeps its own time in the milestones file, read back with time.Parse, never ordered as text"},
 	"server/routes/token_usage.go":           {calls: 1, why: "a response field, not stored"},
 	"background/health_held.go":              {calls: 1, why: "part of an episode id, not compared"},
@@ -61,16 +52,9 @@ var nanoWriters = map[string]nanoWriter{
 }
 
 // nanoTables and their time columns that hold such text.
-var nanoColumns = map[string][]string{
-	"artifact_comments": {"created_at", "edited_at", "resolved_at", "deleted_at"},
-	"saved_messages":    {"created_at", "done_at"},
-	"pinned_folders":    {"pinned_at"},
-	"agent_ui_requests": {"created_at", "updated_at"},
-	"call_metrics":      {"created_at"},
-	"cloud_enrollment":  {"expires_at", "next_start_at"},
-	"record_actors":     {"at"},
-	"task_steps":        {"at"},
-}
+// nanoColumns: no table is filled by RFC3339Nano text any more (#25671: new writes use timefmt.Layout, fixed width). The rows an older release wrote, with a trimmed fraction, are put in
+// that shape by background.TimeRewrite (comments, saved messages, steps, actors) or age out (call metrics).
+var nanoColumns = map[string][]string{}
 
 // nanoOrderAllowed: SQL that does order by one of these columns and why that is all right. Keyed by file and a distinctive piece of the SQL.
 var nanoOrderAllowed = map[string]string{

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"github.com/subgentic/coral/internal/timefmt"
 	"sync"
 	"time"
 
@@ -64,7 +65,7 @@ func (a ArtifactAsk) open(now time.Time) bool {
 	if a.ClosedAt != nil {
 		return false
 	}
-	exp, err := time.Parse(ISOFormat, a.ExpiresAt)
+	exp, err := timefmt.ParseErr(a.ExpiresAt)
 	return err == nil && now.Before(exp)
 }
 

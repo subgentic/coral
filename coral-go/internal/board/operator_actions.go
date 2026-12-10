@@ -8,7 +8,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"github.com/subgentic/coral/internal/timefmt"
 	"log/slog"
 	"strconv"
 	"strings"
@@ -39,8 +38,8 @@ const (
 	activityAskCap = MaxReviewQuestionRunes
 	// ActivityMaxLimit is the most rows one read returns (a larger limit is cut to it); the answer says whether more exist.
 	ActivityMaxLimit = 200
-	// activityTimeFormat is a row's time: UTC with milliseconds, fixed width, so it sorts as text and a merge of several computers' records can order by (time, id).
-	activityTimeFormat = timefmt.Layout
+	// activityTimeFormat is a row's time (kept in milliseconds, not timefmt.Layout: Coral Hub reads it with the same layout and merges computers' records on it; #25671): UTC with milliseconds, fixed width, so it sorts as text and a merge of several computers' records can order by (time, id).
+	activityTimeFormat = "2006-01-02T15:04:05.000Z"
 )
 
 // The actions that are recorded.

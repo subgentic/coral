@@ -2,6 +2,7 @@ package background
 
 import (
 	"context"
+	"github.com/subgentic/coral/internal/timefmt"
 	"log/slog"
 	"strings"
 	"time"
@@ -251,7 +252,7 @@ func (r *SessionReconciler) killOrphans(ctx context.Context, agents []AgentInfo)
 			continue
 		}
 		if stoppedAt != "" {
-			t, err := time.Parse(store.ISOFormat, stoppedAt)
+			t, err := timefmt.ParseErr(stoppedAt)
 			if err != nil {
 				continue // unknown timestamp format — leave it alone
 			}
@@ -288,9 +289,9 @@ func (r *SessionReconciler) checkExited(ctx context.Context, ls store.LiveSessio
 		return
 	}
 	// The grace runs from the last launch line Coral typed: a wake reuses its row, so created_at is long past and a wake's shell would be taken for an exit (#18988).
-	launched, lerr := time.Parse(store.ISOFormat, ls.CreatedAt)
+	launched, lerr := timefmt.ParseErr(ls.CreatedAt)
 	if ls.LaunchedAt != nil {
-		if t, err := time.Parse(store.ISOFormat, *ls.LaunchedAt); err == nil && (lerr != nil || t.After(launched)) {
+		if t, err := timefmt.ParseErr(*ls.LaunchedAt); err == nil && (lerr != nil || t.After(launched)) {
 			launched, lerr = t, nil
 		}
 	}
@@ -344,9 +345,9 @@ func (r *SessionReconciler) cliMissing(ctx context.Context, ls store.LiveSession
 		return false
 	}
 	// When Coral last typed the launch line: launched_at, which a wake stamps because it reuses the row; a launch, restart or resume makes a new row, whose created_at is that moment.
-	launched, err := time.Parse(store.ISOFormat, ptr.Value(ls.LaunchedAt))
+	launched, err := timefmt.ParseErr(ptr.Value(ls.LaunchedAt))
 	if err != nil {
-		launched, err = time.Parse(store.ISOFormat, ls.CreatedAt)
+		launched, err = timefmt.ParseErr(ls.CreatedAt)
 	}
 	if err != nil || r.now().Sub(launched) > missingCLIWindow {
 		return false
@@ -382,9 +383,9 @@ func (r *SessionReconciler) hermesGatewayRefused(ctx context.Context, ls store.L
 	if ls.AgentType != at.Hermes || !ok {
 		return false
 	}
-	launched, err := time.Parse(store.ISOFormat, ptr.Value(ls.LaunchedAt))
+	launched, err := timefmt.ParseErr(ptr.Value(ls.LaunchedAt))
 	if err != nil {
-		launched, err = time.Parse(store.ISOFormat, ls.CreatedAt)
+		launched, err = timefmt.ParseErr(ls.CreatedAt)
 	}
 	if err != nil || r.now().Sub(launched) > hermesRefusalWindow {
 		return false

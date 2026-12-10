@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/subgentic/coral/internal/timefmt"
 	"log/slog"
 	"os"
 	"regexp"
@@ -754,7 +755,7 @@ func (g *GoalGenerator) latestGoal(ctx context.Context, sessionID string) (goal,
 			basis = d.Basis
 		}
 	}
-	at, _ = time.Parse(store.ISOFormat, ev.CreatedAt)
+	at, _ = timefmt.ParseErr(ev.CreatedAt)
 	return ev.Summary, GoalSource(ev.DetailJSON), basis, at
 }
 

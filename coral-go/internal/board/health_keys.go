@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/subgentic/coral/internal/timefmt"
 	"sort"
 	"strconv"
 	"strings"
@@ -277,7 +276,7 @@ func (s *Store) HealthSettingsLog(ctx context.Context, project string, since tim
 		New   string `db:"new_value"`
 	}
 	if err := s.reader().SelectContext(ctx, &rows, `SELECT id, at, actor, field, old_value, new_value FROM board_settings_log WHERE board_id = ? AND kind = ? AND field LIKE 'health.%' AND at >= ? ORDER BY id DESC LIMIT 200`,
-		project, LogEdit, since.UTC().Format(timefmt.Layout)); err != nil {
+		project, LogEdit, since.UTC().Format(healthTimeFormat)); err != nil {
 		return nil, err
 	}
 	out := make([]LogEntry, 0, len(rows))

@@ -23,7 +23,7 @@ func TestApproveReplacesForReviewAndRecordsTheTime(t *testing.T) {
 	assert.Equal(t, []string{"approved", "final"}, tags, "for review and read go, approved comes: the row leaves Needs you, other tags stay")
 	rv, err := s.ArtifactReviews(ctx, "alpha")
 	require.NoError(t, err)
-	assert.Equal(t, ArtifactReview{State: ReviewApproved, At: "2026-10-30T10:42:00Z"}, rv[obj])
+	assert.Equal(t, ArtifactReview{State: ReviewApproved, At: "2026-10-30T10:42:00.000000Z"}, rv[obj])
 
 	ch, tags, err = s.DecideArtifactReview(ctx, "alpha", obj, ReviewApproved, at.Add(time.Hour))
 	require.NoError(t, err)
