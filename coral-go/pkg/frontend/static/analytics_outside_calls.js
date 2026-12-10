@@ -25,7 +25,7 @@ export function serviceLabel(s) {
         case 'registry': return `${rest} registry`;
         case 'host': return rest === 'unknown' ? 'A website (address not shown)' : rest;
         case 'web': return `Web page: ${rest}`;
-        case 'ssh-host': return rest === '?' ? 'SSH host' : `SSH: ${rest}`;
+        case 'ssh-host': return (rest === '?' || rest === 'unknown') ? 'SSH host' : `SSH: ${rest}`;
         case 'mcp': return `MCP: ${rest}`;
         case 'cli': return `${rest} CLI`;
         case 'net': return `Network: ${rest}`;
