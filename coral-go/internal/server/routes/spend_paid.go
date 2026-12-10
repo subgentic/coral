@@ -180,9 +180,8 @@ func (h *SpendQueuesHandler) RecordPaid(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 	if body.Ask && full != nil {
-		writeJSON(w, http.StatusConflict, map[string]any{"ok": false, "code": "no_room", "queue": q.Name, "budget": full.Name,
-			"error": fmt.Sprintf("no room: %q (%s) has used %s of %s %s, and this call is %s. Nothing was recorded. It starts again %s, or the Operator adds to it.",
-				clitext.Clean(full.Name), clitext.Clean(q.Name), spendAmount(full.Used, full.Unit), spendFigure(full.Amount+full.Added, full.Unit), full.Period.Word, spendFigure(body.Amount, body.Unit), startsAgain(full.Per))})
+		writeErrorWith(w, http.StatusConflict, fmt.Sprintf("no room: %q (%s) has used %s of %s %s, and this call is %s. Nothing was recorded. It starts again %s, or the Operator adds to it.",
+			clitext.Clean(full.Name), clitext.Clean(q.Name), spendAmount(full.Used, full.Unit), spendFigure(full.Amount+full.Added, full.Unit), full.Period.Word, spendFigure(body.Amount, body.Unit), startsAgain(full.Per)), map[string]any{"ok": false, "code": "no_room", "queue": q.Name, "budget": full.Name})
 		return
 	}
 	id, err := h.B.RecordSpendPaid(r.Context(), q.Name, team, agent, body.Amount, body.Unit, what, "", h.now())

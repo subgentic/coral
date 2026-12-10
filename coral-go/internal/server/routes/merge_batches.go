@@ -151,8 +151,7 @@ func (h *MergesHandler) StartBatch(w http.ResponseWriter, r *http.Request) {
 		Release string  `json:"release"`
 		Branch  *string `json:"branch"` // the release's branch, named by the caller; "" clears it
 	}
-	if err := decodeJSONMax(w, r, &b, 4096); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSONMax(w, r, &b, 4096) {
 		return
 	}
 	out, err := h.bs.StartMergeBatch(r.Context(), rc.q.ID, rc.who, b.Run, b.Release)
@@ -185,8 +184,7 @@ func (h *MergesHandler) AddToBatch(w http.ResponseWriter, r *http.Request) {
 		Tasks []int64 `json:"tasks"`
 		Base  string  `json:"base"`
 	}
-	if err := decodeJSONMax(w, r, &b, 8192); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSONMax(w, r, &b, 8192) {
 		return
 	}
 	if err := h.tasksOnCovered(r.Context(), rc, b.Tasks); err != nil {
@@ -220,8 +218,7 @@ func (h *MergesHandler) EditBatch(w http.ResponseWriter, r *http.Request) {
 		Release *string `json:"release"` // the release the batch is planned for; "" clears it
 		Branch  *string `json:"branch"`  // the release's branch: stored once for the release, every batch of it reads it; "" clears it
 	}
-	if err := decodeJSONMax(w, r, &b, 8192); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSONMax(w, r, &b, 8192) {
 		return
 	}
 	var out *board.MergeBatch
@@ -276,8 +273,7 @@ func (h *MergesHandler) SendBack(w http.ResponseWriter, r *http.Request) {
 		Task   int64  `json:"task"`
 		Reason string `json:"reason"`
 	}
-	if err := decodeJSONMax(w, r, &b, 4096); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSONMax(w, r, &b, 4096) {
 		return
 	}
 	if err := h.tasksOnCovered(r.Context(), rc, []int64{b.Task}); err != nil {
@@ -302,8 +298,7 @@ func (h *MergesHandler) Order(w http.ResponseWriter, r *http.Request) {
 	var b struct {
 		Tasks []int64 `json:"tasks"`
 	}
-	if err := decodeJSONMax(w, r, &b, 8192); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSONMax(w, r, &b, 8192) {
 		return
 	}
 	if err := h.tasksOnCovered(r.Context(), rc, b.Tasks); err != nil {
