@@ -167,5 +167,8 @@ func (s *Store) ensureSchema(ctx context.Context) error {
 	if err := s.ensureMentionIndexSchema(ctx); err != nil {
 		log.Printf("[board] mention index: %v", err)
 	}
+	if err := s.ensureTaskChangeSeqSchema(ctx); err != nil { // after every table it watches; the board status read keeps a board's tasks until it moves (#25662)
+		return err
+	}
 	return nil
 }
