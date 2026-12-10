@@ -328,6 +328,7 @@
 1	registered_server_view.js	factHtml('Coral', `${escHtml(version ? `Coral ${version}` : 'Not known yet')}${s.transport === 'ssh' && versio
 1	registered_server_view.js	factHtml('Last seen', escHtml(contact))
 1	registered_server_view.js	factHtml('URL', escHtml(s.url || ''))
+1	registered_server_view.js	factHtml(SIGNED_LABEL, '<span data-signed-host></span>')
 1	registered_server_view.js	formHtml()
 1	registered_server_view.js	label
 1	registered_server_view.js	m.cls

@@ -39,6 +39,7 @@ const { syncServersBar, serverVisible, serversFiltered } = await importOnce('./s
 const { computerStart } = await importOnce('./computer_start.js'); // New agent, New team, New terminal on a computer's page (#20388; not in the list rows, #20747)
 const DT = await importOnce('./data_table.js'); // the one table (#7903)
 const { agentCopyBeside } = await importOnce('./agent_copy_button.js'); // the robot beside the Computers page's title (#15152)
+const { signedDevicesEl, forgetSignedDevices, signedSortValue, SIGNED_LABEL } = await importOnce('./signed_devices.js'); // the computer's trusted-device switch, on the row and the page (task #25487)
 
 // The Servers tab (#3070) hosts this list; there is no separate dialog.
 let host = null;
@@ -182,7 +183,7 @@ function sortValue(s, key) {
 
 
 /** A machine's page opens in place of the list; Back (or the machine going away) returns to the list with the keyboard on that machine's row. */
-function openPage(id, inAddress) { disclosureReads.delete(id); openId = id; moreOpen = null; focusNext = 'page'; if (!inAddress) note({ view: 'servers', id }); render(); } // a click puts the machine in the address; a deep link or Back already has it
+function openPage(id, inAddress) { disclosureReads.delete(id); forgetSignedDevices(id); openId = id; moreOpen = null; focusNext = 'page'; if (!inAddress) note({ view: 'servers', id }); render(); } // a click puts the machine in the address; a deep link or Back already has it
 function closePage(inAddress) { const was = openId; if (!inAddress) note({ view: 'servers' }); openId = null; renaming = null; confirming = null; moreOpen = null; focusNext = 'row'; backTo = was; render(); }
 let backTo = null;
 
@@ -326,6 +327,7 @@ function machinePage(s) {
             ...fact('Coral', h('span', { text: version || '—' }), upd ? ' ' : null, upd),
             ...fact('Agents', String(serverAgentCount(live))),
             ...(n ? fact('Needs you', h('span', { className: 'cs-needs', text: String(n) })) : []),
+            ...fact(SIGNED_LABEL, signedDevicesEl(s.id, online)), // On, Off or Unavailable, never a guess (task #25487)
             ...fact('Last seen', seenWords(s)), // the list column's word, online or not: one word for one fact (#9798, UI/UX)
             ...fact('Hub access', accessPicker(s, isBusy, helpId))),
         detailCell(s, live, online, isBusy, helpId),
@@ -360,6 +362,7 @@ function serversTable(shown) {
             { key: 'needs', foldLabel: true, label: 'Waiting', line: 2, width: '5.5rem', align: 'end', sort: 'number', firstDir: 'desc', sortValue: needsCount, cell: cellOf.needs },
             { key: 'seen', foldLabel: true, label: 'Last seen', line: 2, width: '6rem', tone: 'tertiary', sort: 'number', firstDir: 'desc', sortValue: seenValue, cell: s => (onPhone() ? '' : cellOf.seen(s)) },
             { key: 'version', foldLabel: true, label: 'Coral', line: 2, sort: (a, b) => cmpVersion(sortValue(a, 'version'), sortValue(b, 'version')), cell: cellOf.version },
+            { key: 'signed', foldLabel: true, label: SIGNED_LABEL, line: 2, width: '7.5rem', sort: 'number', firstDir: 'desc', sortValue: s => signedSortValue(s.id), cell: s => signedDevicesEl(s.id, s.online === true) }, // the same cell as this computer's and a remote's row (task #25487)
             { key: 'access', foldLabel: true, label: 'Hub access', line: 2, sort: 'number', firstDir: 'desc', sortValue: s => sortValue(s, 'access'), cell: s => (onPhone() ? '' : cellOf.access(s)) },
         ],
         // The names the deep links, the focus keep and the suites read: the table keeps its own classes, these are hooks only (no rule in any stylesheet); they are put back whenever a sort draws the rows again.
