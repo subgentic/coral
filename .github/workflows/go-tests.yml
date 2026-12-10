@@ -130,4 +130,19 @@ jobs:
           set -euo pipefail
           export TMPDIR=/tmp/gt
           mkdir -p "$TMPDIR"
-          go test -count=1 -p 4 -timeout 25m -tags relaunchfixture ./internal/server/routes ./internal/config ./internal/testguard ./internal/safefs ./cmd/coral
+          # internal/server/routes is the slow one (943 s run whole, task #25458): it runs in parts like the shards above, in a process
+          # of its own per part, beside the small packages. The guard fails the job if the package ran unsplit.
+          go test -count=1 -p 4 -timeout 25m -tags relaunchfixture ./internal/config ./internal/testguard ./internal/safefs ./cmd/coral &
+          small=$!
+          SHARD_TIMEOUT=25m sh tools/test_pkg_sharded.sh ./internal/server/routes "$(nproc)" -tags relaunchfixture > "$TMPDIR/routes-parts.log" 2>&1 &
+          routes=$! # no pipe here: the wait below must see the script's own exit code
+          rc=0
+          wait "$small" || rc=1
+          wait "$routes" || rc=1
+          cat "$TMPDIR/routes-parts.log"
+          parts=$(sed -n 's/^[0-9]* tests in \([0-9]*\) shards .*/\1/p' "$TMPDIR/routes-parts.log" | tail -n 1)
+          if [ "${parts:-0}" -lt 2 ]; then
+            echo "::error::internal/server/routes ran in ${parts:-0} parts: it must run through tools/test_pkg_sharded.sh in at least 2 (task #25458)"
+            rc=1
+          fi
+          exit "$rc"
