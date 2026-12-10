@@ -24,16 +24,18 @@ type routesSource struct {
 func parseRoutesSource(t *testing.T) *routesSource {
 	t.Helper()
 	fset := token.NewFileSet()
-	pkgs, err := parser.ParseDir(fset, ".", nil, 0)
+	names, err := serverTreeGoFiles() // the whole internal/server tree, not only this folder (#25456)
 	require.NoError(t, err)
-	pkg := pkgs["routes"]
-	require.NotNil(t, pkg)
 	files := map[string]*ast.File{}
-	for name, f := range pkg.Files {
-		if !strings.HasSuffix(name, "_test.go") {
-			files[name] = f
+	for _, name := range names {
+		if strings.HasSuffix(name, "_test.go") {
+			continue
 		}
+		f, perr := parser.ParseFile(fset, name, nil, 0)
+		require.NoError(t, perr, name)
+		files[name] = f
 	}
+	require.Contains(t, files, "dropbox.go", "the tree source was read")
 	return newRoutesSource(fset, files)
 }
 

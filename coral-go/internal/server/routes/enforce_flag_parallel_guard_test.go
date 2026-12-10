@@ -2,7 +2,6 @@ package routes
 
 import (
 	"os"
-	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
@@ -97,7 +96,7 @@ func parallelEnforceFlagOffenders(files map[string]string) []string {
 }
 
 func TestNoParallelTopLevelTestSetsTheEnforceFlag(t *testing.T) {
-	paths, err := filepath.Glob("*_test.go")
+	paths, err := serverTreeTestFiles()
 	require.NoError(t, err)
 	files := map[string]string{}
 	for _, f := range paths {

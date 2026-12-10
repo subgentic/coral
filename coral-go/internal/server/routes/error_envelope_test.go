@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -64,7 +63,7 @@ var (
 )
 
 func TestRoutesUseTheEnvelopeAndBodyHelpers(t *testing.T) {
-	files, err := filepath.Glob("*.go")
+	files, err := serverTreeGoFiles()
 	require.NoError(t, err)
 	var literals, decoders []string
 	counts := map[string]int{}

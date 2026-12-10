@@ -183,7 +183,7 @@ func disagreeOn(wd string, dirs []string, cmd string) string {
 // riskTestStrings: every string literal in this package's test files that call shellRisk (the commands of
 // TestShellRisk, TestShellWriteRisk and the rest, and their fragments).
 func riskTestStrings(t testing.TB) []string {
-	files, err := filepath.Glob("*_test.go")
+	files, err := serverTreeTestFiles()
 	if err != nil {
 		t.Fatal(err)
 	}

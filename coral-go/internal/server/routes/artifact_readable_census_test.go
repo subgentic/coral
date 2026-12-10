@@ -4,7 +4,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
@@ -31,7 +30,7 @@ var artifactReadableCallers = map[string]struct {
 }
 
 func TestEveryCallerOfArtifactReadableIsReviewed(t *testing.T) {
-	files, err := filepath.Glob("*.go")
+	files, err := serverTreeGoFiles()
 	require.NoError(t, err)
 	got := map[string]int{}
 	for _, f := range files {

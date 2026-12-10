@@ -4,7 +4,6 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
@@ -14,7 +13,7 @@ import (
 // never with filepath.EvalSymlinks directly: on Windows EvalSymlinks doesn't follow junctions,
 // so a junction inside a repository could lead a containment check outside it.
 func TestRoutesNeverCallEvalSymlinks(t *testing.T) {
-	files, err := filepath.Glob("*.go")
+	files, err := serverTreeGoFiles()
 	if err != nil {
 		t.Fatal(err)
 	}

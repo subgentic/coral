@@ -4,7 +4,6 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -16,7 +15,7 @@ import (
 // agent, and nothing the agent started reads the terminal). Text goes through ptymanager.DeliverAutomated, which asks the terminal itself whether text may go. A function here that types
 // an automated key fails this census until it asks the gate in the same function.
 func TestEveryAutomatedKeyAsksTheGateFirst(t *testing.T) {
-	files, err := filepath.Glob("*.go")
+	files, err := serverTreeGoFiles()
 	require.NoError(t, err)
 	gates := map[string]bool{"automatedInputBlocked": true, "noticeWouldHold": true}
 	var missing []string
