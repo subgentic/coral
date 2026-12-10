@@ -23,15 +23,10 @@ import (
 	"sync"
 	"time"
 
+	"github.com/subgentic/coral/internal/config"
 	"github.com/subgentic/coral/internal/dropbox"
 	"github.com/subgentic/coral/internal/store"
 )
-
-// DropboxDefaultAppKey is Coral's own Dropbox app key, so a person can connect with no setup (#24003, the Operator, 2026-12-03; it undoes #15641's "no built-in key"
-// and keeps #15638's own key in Settings as the fallback). The release workflow sets it by -ldflags -X from the DROPBOX_APP_KEY repo secret; the source carries none.
-// Empty in a build without it (a fork, a pull request, a local or dev build): such a build needs the person's own key (the "no key" states below).
-// The key is a public client id (PKCE), not a secret, but it is never logged. The order in use: CORAL_DROPBOX_APP_KEY, then the key saved in Settings, then this.
-var DropboxDefaultAppKey = ""
 
 // appKeyShape is what a Dropbox app key looks like: letters and digits (Dropbox makes them 15 characters long; a little room is left either side).
 var appKeyShape = regexp.MustCompile(`^[A-Za-z0-9]{12,20}$`)
@@ -87,8 +82,8 @@ func (d *dropboxRoutes) keySource(ctx context.Context) (string, string) {
 	if k := d.savedAppKey(ctx); k != "" { // unreadable counts as none
 		return "own", k
 	}
-	if DropboxDefaultAppKey != "" {
-		return "coral", DropboxDefaultAppKey
+	if config.DropboxDefaultAppKey != "" {
+		return "coral", config.DropboxDefaultAppKey
 	}
 	return "", ""
 }
@@ -136,7 +131,7 @@ func (h *CloudHandler) DropboxStatus(w http.ResponseWriter, r *http.Request) {
 	out := map[string]any{
 		"app_key_set": d.appKey() != "", "connected": c.Connected, "account_id": c.AccountID, "state": c.State,
 		"app_key": d.savedAppKey(r.Context()), "app_key_from_env": os.Getenv("CORAL_DROPBOX_APP_KEY") != "", // the saved key (a public client id) fills Settings' field; the environment's is not shown
-		"key_source": keySourceName, "builtin_key": DropboxDefaultAppKey != "", // which key is in use: "coral", "own", "env" or "" (never a value for coral or env)
+		"key_source": keySourceName, "builtin_key": config.DropboxDefaultAppKey != "", // which key is in use: "coral", "own", "env" or "" (never a value for coral or env)
 		"paused_no_key":  c.Connected && d.appKey() == "", // signed in (with the key an earlier build shipped) and no key now: the backup is paused, not broken (#15641)
 		"signin_pending": d.flows.Pending(), "looks_like_copy": c.Connected && d.looksLikeCopy(r.Context()),
 	}
@@ -496,7 +491,7 @@ func (h *CloudHandler) DropboxSetAppKey(w http.ResponseWriter, r *http.Request) 
 	if c.Connected {
 		if !in.Confirm {
 			again := "connect again with the new key"
-			if key == "" && DropboxDefaultAppKey != "" {
+			if key == "" && config.DropboxDefaultAppKey != "" {
 				again = "connect again with Coral's app" // the sign-in made with the person's own key does not work with Coral's: it is not refreshed with the other id, the person reconnects
 			}
 			writeError(w, http.StatusConflict, "confirm_disconnect", "A Dropbox sign-in belongs to the app it was made with. Changing the app key disconnects "+c.AccountID+": "+again+". Files already in Dropbox stay there.")

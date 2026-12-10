@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/subgentic/coral/internal/config"
 	"github.com/subgentic/coral/internal/dropbox"
 	"github.com/subgentic/coral/internal/store"
 	"github.com/subgentic/coral/internal/store/storetest"
@@ -80,12 +81,12 @@ func TestTheAppKeyOrderIsEnvironmentThenSavedThenNone(t *testing.T) {
 
 const keyCoral = "coral" + "BUILT" + "in0987" // the build's own key, joined at run time (#15707)
 
-// withBuiltinKey stamps DropboxDefaultAppKey as the release workflow does, for one test.
+// withBuiltinKey stamps config.DropboxDefaultAppKey as the release workflow does, for one test.
 func withBuiltinKey(t *testing.T) {
 	t.Helper()
-	old := DropboxDefaultAppKey
-	DropboxDefaultAppKey = keyCoral
-	t.Cleanup(func() { DropboxDefaultAppKey = old })
+	old := config.DropboxDefaultAppKey
+	config.DropboxDefaultAppKey = keyCoral
+	t.Cleanup(func() { config.DropboxDefaultAppKey = old })
 }
 
 // #24003: Coral's own key is back. Order: the environment's, then the person's own saved key, then the build's, then none. The status names the source and
