@@ -110,7 +110,7 @@
 .asks-list.dt-row-modes.dt-mode-normal:not(.dt-mail-on) .dt-row > td[data-key="tasks"] { margin-left: calc(1.25rem + 8px); color: var(--text-primary); }
 .asks-list.dt-row-modes.dt-mode-normal:not(.dt-mail-on) .dt-row > :is(td[data-key="tasks"], td[data-key="rules"]) { order: 4; }
 .asks-list.dt-row-modes.dt-mode-normal:not(.dt-mail-on) .dt-row > td[data-key="tasks"]:not(:has(.ask-progress)) { display: none; }
-.asks-list.dt-row-modes.dt-mode-normal:not(.dt-mail-on) .dt-row:not(:has(td[data-key="tasks"] .ask-progress)) > td[data-key="rules"] { margin-left: calc(1.25rem + 8px); }
+.asks-list.dt-row-modes.dt-mode-normal:not(.dt-mail-on) .dt-row:not([data-deep~="d-td-data-key-tasks-ask-progress"][data-deep~="d-td-data-key-tasks-ask-progress"]) > td[data-key="rules"] { margin-left: calc(1.25rem + 8px); }
 .asks-list.dt-mode-normal .ask-none-word { display: none; }
 .asks-list:not(.dt-mode-normal) :is(.ask-goal-line, .ask-word), .asks-list:not(.dt-mode-normal) .ask-team-cell .dt-avatars { display: none; }
 .ask-tasks-list.dt-row-modes.dt-mode-normal:not(.dt-mail-on) .dt-row > .ir-native-title > .dt-subtitle { flex-basis: auto; margin-left: 8px; color: var(--text-secondary); }
