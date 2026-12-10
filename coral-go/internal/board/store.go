@@ -26,6 +26,7 @@ import (
 // Store provides message board operations with its own SQLite database.
 type Store struct {
 	artifactsRevision       artifactRevisions
+	messagesRevision        messageRevisions            // board_msgs_rev on the live feed (task #25540, message_revisions.go)
 	people                  peopleKey                   // the install's secret for person keys (hub_people.go)
 	inboxMoved              atomic.Pointer[func()]      // told after a write a person's Needs you shows at once (a question, an Operator wait, a proposal; inbox_signature.go)
 	settingsMu              sync.Mutex                  // the settings changes waiting to be told to a team's Orchestrator (settings_notice.go)

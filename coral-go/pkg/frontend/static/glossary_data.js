@@ -7,11 +7,14 @@ export const glossaryWritable = server => !isCloud() && (!server || server === '
 export const glossaryAllowed = server => personalInboxAllowed(server || 'local');
 const keyOf = (server, board) => JSON.stringify([server || 'local', board]);
 export function glossaryPath(server, board, tail = '') { return serverUrl(`/api/board/${encodeURIComponent(board)}/glossary${tail}`, server); }
+// How long a board's words are used without asking again (task #25540: was 5 s, and an idle agent page asked every few seconds). A change made on this page
+// clears it at once (writeGlossary); one made elsewhere shows within this, and the read after it is a conditional one (ETag).
+const GLOSSARY_FRESH_MS = 30000;
 export async function readGlossary(server, board, fresh = false) {
     if (!board || !glossaryAllowed(server)) return [];
     const current = generation, key = keyOf(server, board), old = cache.get(key);
     if (old?.pending) return old.pending;
-    if (!fresh && old && Date.now() - old.at < 5000) return old.words;
+    if (!fresh && old && Date.now() - old.at < GLOSSARY_FRESH_MS) return old.words;
     const entry = old || { words: [], at: 0, etag: '' }; cache.set(key, entry);
     entry.pending = (async () => {
         const r = await fetch(glossaryPath(server, board), { headers: entry.etag ? { 'If-None-Match': entry.etag } : {} });

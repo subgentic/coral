@@ -123,6 +123,7 @@ func (s *Store) insertMessage(ctx context.Context, project, subscriberID, conten
 	if err != nil {
 		return nil, err
 	}
+	s.NoteMessagesChanged(project) // the live feed's board_msgs_rev: an open Board panel reads now (task #25540)
 	id, _ := result.LastInsertId()
 	msg := &Message{ID: id, Project: project, SubscriberID: subscriberID, Content: content, CreatedAt: now, Origin: originVal, HubUser: hubUserVal, ViaLink: viaLink, ViaHubUser: viaUser, IsSystem: system, TaskID: taskID}
 	if targetGroupID != nil {

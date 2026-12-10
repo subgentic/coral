@@ -639,6 +639,8 @@ func (s *Store) PostCrossTeamMessage(ctx context.Context, p CrossTeamPost) (inbo
 	if err := tx.Commit(); err != nil {
 		return nil, nil, err
 	}
+	s.NoteMessagesChanged(in.TargetBoard) // both boards' Board panels read now (task #25540)
+	s.NoteMessagesChanged(out.Board)
 	inbound = &Message{ID: inID, Project: in.TargetBoard, SubscriberID: from, Content: inContent, CreatedAt: now, JobTitle: from, External: inJSON}
 	outbound = &Message{ID: outID, Project: out.Board, SubscriberID: out.Sender, Content: mirrorContent, CreatedAt: now, External: outJSON}
 	return inbound, outbound, nil
@@ -724,6 +726,7 @@ func (s *Store) PostRelayedCrossTeamMessage(ctx context.Context, p CrossTeamPost
 	if err := tx.Commit(); err != nil {
 		return nil, false, err
 	}
+	s.NoteMessagesChanged(in.TargetBoard) // task #25540
 	return &Message{ID: id, Project: in.TargetBoard, SubscriberID: from, Content: content, CreatedAt: now, JobTitle: from, External: inJSON}, false, nil
 }
 
@@ -753,6 +756,7 @@ func (s *Store) PostRelayMirror(ctx context.Context, o MessageOrigin, content st
 	if err != nil {
 		return nil, err
 	}
+	s.NoteMessagesChanged(o.Board) // task #25540
 	return &Message{ID: id, Project: o.Board, SubscriberID: o.Sender, Content: content, CreatedAt: now, External: raw}, nil
 }
 

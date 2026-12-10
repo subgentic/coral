@@ -6,7 +6,7 @@ import { closeOnBackdropAndEscape, releaseEscape } from './dialog_close.js';
 import { boardFetch, serverFetch, sessionServer } from './server_base.js';
 import { ensureBuilt } from './lazy_dom.js';
 import { _getBoardProject, _isSoloAgent, agentTaskAssignee } from './task_board_context.js';
-import { _renderDepPicker, _getSelectedDeps } from './task_dep_picker.js';
+const { _renderDepPicker, _getSelectedDeps } = await importOnce('./task_dep_picker.js'); // not a startup module (task #25540): a retry-safe load
 import { showToast } from './utils.js';
 import { addPendingMessage } from './live_chat.js';
 import { loadBoardTasks, loadAgentTasks } from './task_list.js';

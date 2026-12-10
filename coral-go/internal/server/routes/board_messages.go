@@ -758,6 +758,12 @@ func (h *BoardHandler) ListAllMessages(w http.ResponseWriter, r *http.Request) {
 	}
 
 	project := urlParam(r, "project")
+	if r.URL.Query().Get("format") == "dashboard" {
+		// The board joins the live feed's board_msgs_rev, and the reply carries its counter taken BEFORE the read (task #25540). A counter moves only after its
+		// post is committed, so the reply holds at least what this number says: the Board panel keeps it as what it has read, and a feed frame that arrives late
+		// with the same number asks for no second read.
+		w.Header().Set("X-Coral-Board-Msgs-Rev", strconv.FormatUint(h.bs.MessagesRevision(project), 10))
+	}
 	limit := clampLimit(queryInt(r, "limit", 200), 200, 500)
 	// ?task_id=N: the replies to that task (#5463), oldest first, always inside the board of the URL.
 	// A task_id the query parser dropped (a semicolon) is refused too, never read as "no filter".
