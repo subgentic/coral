@@ -94,6 +94,9 @@ const BASE = require('./test_base').BASE;
             pinned = value;
             await open();
             await waitFor(`!!document.querySelector('#cloud-account-menu a[href="/account"]') && !document.querySelector('#cloud-account-menu a[href="/saved"]')`, 'the account answered');
+            // the line is drawn by a lazy module after the account answers: wait for it (drawn), or for the module to have been asked for (a value that is there but not a version: nothing is drawn)
+            if (want !== null) await waitFor(`!!document.querySelector('#cloud-account-menu .cloud-account-version')`, 'the pinned version line');
+            else if (value) await waitFor(`performance.getEntriesByType('resource').some(e => /account_pinned\\.js/.test(e.name))`, 'the pinned module asked for');
             const row = await ev(pinnedRow);
             if (want === null) assert.equal(row, null, JSON.stringify(value) + ': no row');
             else {
