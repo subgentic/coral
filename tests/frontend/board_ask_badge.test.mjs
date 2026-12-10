@@ -20,7 +20,7 @@ const wLong = askBadge(withdrawn), wShort = askBadge(withdrawn, true);
 assert.match(wLong, /mb-ask-badge is-withdrawn"/);
 assert.match(wLong, />Question · withdrawn<\/span>$/);
 assert.match(wShort, />Withdrawn<\/span>$/);
-assert.match(wLong, /title="Withdrawn by Lead: nobody owes an answer"/);
+assert.match(wLong, /title="Withdrawn: nobody owes an answer"/);
 for (const b of [wLong, wShort]) { assert.ok(!/answered/i.test(b), 'a withdrawn question never reads answered: ' + b); }
 assert.match(askBadge({ ask: { to: ['Operator'], open: [], answered: true, closed: true, closed_by: 'Operator', closed_note: 'answered in chat' } }, true), /is-answered" title="[^"]*">Answered<\/span>$/, 'closed as answered elsewhere still reads Answered');
 const hostileBy = askBadge({ ask: { open: [], withdrawn: true, closed_by: '"><img src=x>' } });
