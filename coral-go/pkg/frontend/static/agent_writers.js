@@ -3,6 +3,18 @@
 import { serverFetch, normServer } from './server_base.js';
 const sessions = new Map();
 const keyOf = (session, server) => JSON.stringify([normServer(server), session]);
+// The sessions where someone other than this computer's own person ('local') has written (task #25446): until then one writer at most has
+// typed, no byline can show, and nothing is read (selecting an agent fetched GET /api/people and GET /api/record-actors every time).
+const others = new Set();
+export function noteWriter(session, server, person) {
+    if (!session || !person || person === 'local') return false;
+    const key = keyOf(session, server);
+    if (others.has(key)) return false;
+    if (others.size >= 256) others.delete(others.values().next().value);
+    others.add(key);
+    return true;
+}
+export const writersNeeded = (session, server) => others.has(keyOf(session, server));
 export function hasMultipleWriters(session, server) {
     return (sessions.get(keyOf(session, server))?.people.size || 0) > 1;
 }

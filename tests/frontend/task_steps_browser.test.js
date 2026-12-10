@@ -42,6 +42,7 @@ const NAMES = [[...MAYA, 'Maya Chen', 'self'], [...JONAS, 'Jonas Weber', 'self']
     };
     try {
         await Promise.all([Page.enable(), Runtime.enable()]);
+        await Emulation.setTimezoneOverride({ timezoneId: 'UTC' }); // the fixture's times are today's in UTC: the page must read them in UTC whatever the machine's zone (task #25446: under TZ=America/Los_Angeles it showed 'Dec 10 01:12')
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await coralReady();
         launchAcked = await quietLaunchNotice(Page, ev, BASE + '/');

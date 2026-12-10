@@ -35,8 +35,10 @@ function layoutsFor(terminal) {
 }
 
 export async function decorateInput(terminal, marker, input, server, session) {
-    const [{ bylineHtml, personOf, loadPeople }, { hasMultipleWriters, loadWriters }] = await Promise.all([importOnce('./people.js'), importOnce('./agent_writers.js')]);
-    await Promise.all([loadPeople(false, server), loadWriters(session, server, true), loadStyles('chat_people.css')]);
+    const [{ bylineHtml, personOf, loadPeople }, { hasMultipleWriters, loadWriters, noteWriter, writersNeeded }] = await Promise.all([importOnce('./people.js'), importOnce('./agent_writers.js')]);
+    noteWriter(session, server, input.person);
+    // Read only once someone other than this computer's own person typed here (task #25446); the marks drawn before then paint when the writers arrive (coral:agent-writers).
+    if (writersNeeded(session, server)) await Promise.all([loadPeople(false, server), loadWriters(session, server, true), loadStyles('chat_people.css')]);
     if (!marker || marker.isDisposed) return;
     const decoration = terminal.registerDecoration({ marker, width: terminal.cols, layer: 'top' });
     if (!decoration) { marker.dispose(); return; }
