@@ -148,7 +148,7 @@ func (h *RemoteServersHandler) updateSSH(w http.ResponseWriter, r *http.Request,
 		health := CheckTargetHealth(r.Context(), t, h.healthTimeout)
 		t.Close()
 		if health.Status != store.RemoteStatusOnline {
-			writeJSON(w, http.StatusBadGateway, map[string]string{"error": health.Err, "status": health.Status})
+			writeErrorWith(w, http.StatusBadGateway, health.Err, map[string]any{"status": health.Status})
 			return
 		}
 		upd.APIKey = req.APIKey
