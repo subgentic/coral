@@ -118,7 +118,7 @@ export function outsideCard(m, redraw) {
 export async function showOutsideCalls(host, period) {
     const section = host && host.closest('.cost-section');
     if (!host) return;
-    if (isCloud()) { if (section) section.hidden = true; return; } // this computer's own record: not through Coral Hub
+    if (isCloud()) { if (section) section.hidden = false; say(host, 'Outside calls are the record of one computer. Open Analytics on that computer to see them.', 'status'); return; } // this computer's own record: not through Coral Hub; the tab says so (task #25552)
     if (section) section.hidden = false;
     const sel = document.getElementById('cost-team');
     const team = sel ? sel.value : '';

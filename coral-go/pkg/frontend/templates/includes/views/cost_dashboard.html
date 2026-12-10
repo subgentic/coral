@@ -90,9 +90,6 @@
         <section class="an-card cost-section" id="cost-limit-waits-section" aria-label="Limit waits"><div id="cost-limit-waits"></div></section><!-- how often an agent was stopped by a vendor limit and how it went on (#21020) -->
         <section class="an-card cost-section" id="cost-waste-section" aria-label="Waste"><div id="cost-waste"></div></section><!-- the waste line per agent: re-read share, cache expiries, idle compactions (#21127) -->
     </div>
-    <div class="an-row cost-overview-row" data-cview="overview">
-        <section class="an-card cost-section" id="cost-outside-section" aria-label="Outside calls"><div id="cost-outside"></div></section><!-- how often agents called a service outside this computer, from the transcripts (task #25490) -->
-    </div>
     <p class="empty-state empty-state-tight cost-counts-note" id="cost-counts-note" data-cview="overview" data-empty="1" hidden></p><!-- a range with nothing counted says what is counted, so the zeros are not bare (#10521) -->
 
     <!-- By computer (#16017): this computer and each linked one, side by side; empty (and hidden) when no computer is linked -->
@@ -108,6 +105,7 @@
     <section class="cost-section" id="cost-operator-section" data-cview="operator" aria-label="Operator interaction"><div id="cost-operator"></div></section>
     <section class="cost-section" id="cost-inbox-chat-section" data-cview="inbox-chat" aria-label="Inbox vs chat"><div id="cost-inbox-chat"></div></section>
     <section class="cost-section" id="cost-resource-queue-section" data-cview="resource-queue" aria-label="Resource queue"><div id="cost-resource-queue"></div></section>
+    <section class="an-card cost-section" id="cost-outside-section" data-cview="outside-calls" aria-label="Outside calls"><div id="cost-outside"></div></section><!-- how often agents called a service outside this computer, from the transcripts (task #25490, on its own tab: task #25552) -->
     <section class="cost-section" id="cost-comm-section" data-cview="comm" aria-label="Team communication"><div id="cost-comm"></div></section>
 
     <section class="cost-section" id="cost-spend-section" data-cview="per-commit" aria-labelledby="cost-spend-title">

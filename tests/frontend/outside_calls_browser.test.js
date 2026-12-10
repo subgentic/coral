@@ -29,7 +29,7 @@ const BODY = () => ({
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const run = async (name, fn) => { try { await fn(); console.log('PASS ' + name); } catch (e) { console.log('FAIL ' + name + ': ' + (e && e.message)); process.exitCode = 1; } };
     const text = sel => ev(`document.querySelector(${JSON.stringify(sel)})?.textContent.replace(/\\s+/g, ' ').trim() || ''`);
-    const shot = async name => { const dir = process.env.CORAL_SCREENSHOT_DIR; if (!dir) return; await ev(`document.getElementById('cost-outside-section')?.scrollIntoView({ block: 'start' }); true`); await waitStable(ev, `Math.round(document.getElementById('cost-outside-section')?.getBoundingClientRect().top ?? -1)`, 'the Outside calls card settled at the top for its picture', 200, { timeout: 5000 }); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(`${dir}/${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = async name => { const dir = process.env.CORAL_SCREENSHOT_DIR; if (!dir) return; await ev(`document.getElementById('cost-dashboard-view')?.scrollIntoView({ block: 'start' }); true`); await waitStable(ev, `Math.round(document.getElementById('cost-dashboard-view')?.getBoundingClientRect().top ?? -1)`, 'the Outside calls card settled at the top for its picture', 200, { timeout: 5000 }); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(`${dir}/${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
     const reqs = () => ev(`window.__oc.reqs.slice()`);
     const setRange = v => ev(`(() => { const s = document.getElementById('cost-time-range'); s.value = ${JSON.stringify(v)}; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
     const setBody = (status, body) => ev(`window.__oc.status = ${status}; window.__oc.body = ${JSON.stringify(body)}; true`);
@@ -45,7 +45,16 @@ const BODY = () => ({
                 return R(u, o); };
             return true; })()`);
         await ev(`window.switchNavTab('tokens'); true`);
-        await waitFor(`!!document.querySelector('#cost-outside .lw-card')`, 'the Outside calls card on the Overview', 15000);
+        await waitFor(`!!document.querySelector('#cost-limit-waits-section') && document.getElementById('cost-dashboard-view')?.dataset.view === 'overview'`, 'the Overview', 15000);
+        await waitFor(`!!document.querySelector('#cost-waste .lw-card, #cost-waste .empty-state, #cost-waste [role="status"]')`, 'the Waste card, read in the same pass as the cards of the Overview', 15000);
+        await run('the Overview and the other tabs do not read or draw the card (task #25552)', async () => {
+            assert.deepEqual(await reqs(), [], 'the Overview asked for the outside calls');
+            assert.equal(await ev(`!!document.querySelector('#cost-outside .lw-card')`), false);
+            assert.equal(await ev(`document.getElementById('cost-outside-section').closest('[data-cview="overview"]')`), null, 'the section is not in the Overview');
+            assert.equal(await ev(`document.getElementById('cost-outside-section').getClientRects().length`), 0, 'it is not on screen with the Overview');
+        });
+        await ev(`document.querySelector('#cost-nav-list [data-view="outside-calls"]').click(); true`);
+        await waitFor(`!!document.querySelector('#cost-outside .lw-card')`, 'the Outside calls card on its tab', 15000);
 
         await shot('outside-calls-1280');
         await run('the card has its title, the three figures and the chart', async () => {
@@ -82,10 +91,12 @@ const BODY = () => ({
             assert.match(note, /1 sessions had no readable transcript/);
             assert.match(note, /calls, not requests/);
         });
-        await run('it sits under the Waste row, on the Overview', async () => {
-            assert.ok(await ev(`(() => { const a = document.getElementById('cost-waste-section'), b = document.getElementById('cost-outside-section'); return !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING); })()`));
-            assert.equal(await ev(`document.getElementById('cost-outside-section').closest('[data-cview]')?.dataset.cview`), 'overview');
+        await run('it is the Outside calls tab of Analytics and only there', async () => {
+            assert.equal(await ev(`document.getElementById('cost-outside-section').dataset.cview`), 'outside-calls');
+            assert.equal(await ev(`document.getElementById('cost-dashboard-view').dataset.view`), 'outside-calls');
+            assert.equal(await text('#cost-view-title'), 'Outside calls');
             assert.ok(await ev(`document.getElementById('cost-outside-section').getClientRects().length > 0`));
+            assert.equal(await ev(`document.querySelectorAll('#cost-nav-list [data-view="outside-calls"]').length`), 1);
         });
         await run('the request asks for the page\'s range as days and the team chosen; the Team select re-reads it', async () => {
             await setRange('month'); await waitFor(`window.__oc.reqs.some(q => q.includes('days=30'))`, 'a read for 30 days', 6000);
@@ -114,8 +125,8 @@ const BODY = () => ({
         await run('a phone does not scroll sideways and shows each row as "label value" lines', async () => {
             await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
             await ev(`window.switchNavTab('tokens'); true`);
-            await ev(`(() => { const b = [...document.querySelectorAll('.sidebar-pane[data-pane="tokens"] li .row-btn')].find(x => x.textContent.trim() === 'Overview'); if (b) b.click(); return true; })()`);
-            await waitFor(`document.getElementById('cost-page').getClientRects().length > 0`, 'the Overview as a phone screen', 8000);
+            await ev(`(() => { const b = [...document.querySelectorAll('.sidebar-pane[data-pane="tokens"] li .row-btn')].find(x => x.textContent.trim() === 'Outside calls'); if (b) b.click(); return true; })()`);
+            await waitFor(`document.getElementById('cost-page').getClientRects().length > 0`, 'the Outside calls tab as a phone screen', 8000);
             await reload();
             await waitFor(`!!document.querySelector('#cost-outside .lw-card')`, 'the card on a phone', 15000);
             assert.ok(await ev(`document.getElementById('cost-outside-section').getClientRects().length > 0`));
