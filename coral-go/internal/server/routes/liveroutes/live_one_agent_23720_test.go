@@ -1,4 +1,4 @@
-package routes
+package liveroutes
 
 import (
 	"context"
@@ -18,7 +18,7 @@ import (
 // no chat, no other agent. The team link (every agent, the board's posts) stays shut.
 
 // oneAgentHandler is the handler as shipped: the team gate (live.Open) shut and the one-agent scope open.
-func oneAgentHandler(t *testing.T, h *BoardHandler) *LiveHandler {
+func oneAgentHandler(t *testing.T, h *liveBoard) *LiveHandler {
 	t.Helper()
 	require.False(t, live.Open, "the team gate is shut")
 	require.True(t, live.OpenOneAgent, "the one-agent scope is open")
@@ -40,7 +40,7 @@ func oneAgentRoute(t *testing.T, method, tail string) liveCall {
 }
 
 func TestAOneAgentLinkShowsThatAgentAloneAndNoPosts(t *testing.T) {
-	_, h := setupBoardTestServer(t)
+	h := newLiveBoard(t)
 	ctx := context.Background()
 	_, err := h.bs.Subscribe(ctx, "team", "Backend Dev", "backend", "sess-be", nil, "all")
 	require.NoError(t, err)
@@ -91,7 +91,7 @@ func TestAOneAgentLinkShowsThatAgentAloneAndNoPosts(t *testing.T) {
 }
 
 func TestTheTeamLinkStaysShutWhileOnlyTheOneAgentScopeIsOpen(t *testing.T) {
-	_, h := setupBoardTestServer(t)
+	h := newLiveBoard(t)
 	ctx := context.Background()
 	_, err := h.bs.Subscribe(ctx, "team", "Backend Dev", "backend", "sess-be", nil, "all")
 	require.NoError(t, err)
@@ -118,7 +118,7 @@ func TestTheTeamLinkStaysShutWhileOnlyTheOneAgentScopeIsOpen(t *testing.T) {
 }
 
 func TestAWrongOrUnknownAgentKeyIsRefused(t *testing.T) {
-	_, h := setupBoardTestServer(t)
+	h := newLiveBoard(t)
 	ctx := context.Background()
 	_, err := h.bs.Subscribe(ctx, "team", "Backend Dev", "backend", "sess-be", nil, "all")
 	require.NoError(t, err)
@@ -146,7 +146,7 @@ func TestAWrongOrUnknownAgentKeyIsRefused(t *testing.T) {
 
 // With the gate as shipped the ticker works for a one-agent link: it tells the Hub the link is live (the confirm), through the Hub link the link names; and a team link made some other way sends nothing.
 func TestTheTickerPushesAOneAgentLinkUnderTheShippedGate(t *testing.T) {
-	_, h := setupBoardTestServer(t)
+	h := newLiveBoard(t)
 	h.coralDir = t.TempDir()
 	ctx := context.Background()
 	_, err := h.bs.Subscribe(ctx, "team", "Backend Dev", "backend", "sess-be", nil, "all")
@@ -179,7 +179,7 @@ func TestTheTickerPushesAOneAgentLinkUnderTheShippedGate(t *testing.T) {
 
 // v2.1.25 red (settings suites): the list tells the dashboard whether a team link can be made, so the team's Settings shows no Coral Live section while only the one-agent scope is open (it has no screen for it yet).
 func TestTheLinkListSaysWhetherATeamLinkCanBeMade(t *testing.T) {
-	_, h := setupBoardTestServer(t)
+	h := newLiveBoard(t)
 	list := oneAgentRoute(t, "GET", "/api/live/links")
 	_, oneOnly := list.do(oneAgentHandler(t, h), "", livePerson)
 	assert.Equal(t, false, oneOnly["team_open"], "only the one-agent scope is open")

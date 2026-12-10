@@ -473,15 +473,7 @@ func (s *Server) registerBoardTaskRoutes(r chi.Router, boardHandler *routes.Boar
 		}
 		return out
 	})
-	r.With(routes.RefuseSignInLink).Get("/api/live/links", liveHandler.ListLinks)
-	r.With(routes.RefuseSignInLink).Post("/api/live/links", liveHandler.CreateLink)
-	r.With(routes.RefuseSignInLink).Put("/api/live/links/{id}/views", liveHandler.SetViews)
-	r.With(routes.RefuseSignInLink).Get("/api/live/links/{id}/preview", liveHandler.Preview)
-	r.With(routes.RefuseSignInLink).Post("/api/live/links/{id}/go-live", liveHandler.GoLive)
-	r.With(routes.RefuseSignInLink).Post("/api/live/links/{id}/reconfirm", liveHandler.Reconfirm)
-	r.With(routes.RefuseSignInLink).Post("/api/live/links/{id}/pause", liveHandler.Pause)
-	r.With(routes.RefuseSignInLink).Post("/api/live/links/{id}/resume", liveHandler.Resume)
-	r.With(routes.RefuseSignInLink).Post("/api/live/links/{id}/stop", liveHandler.Stop)
+	liveHandler.Register(r.With(routes.RefuseSignInLink))
 	r.Get("/api/board/{project}/health/checks", boardHandler.ListHealthChecksRoute)                                              // a team's custom health checks (#20176)
 	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/health/checks", boardHandler.AddHealthCheckRoute)                 // pending until the Operator approves its record
 	r.With(routes.RefuseSignInLink).Put("/api/board/{project}/health/checks/{name}", boardHandler.ChangeHealthCheckRoute)        // any change is pending again, live tokens end
