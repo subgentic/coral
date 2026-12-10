@@ -226,8 +226,8 @@ func (h *BoardHandler) SaveArtifactEdit(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if latest.Digest != expected {
-		writeJSON(w, http.StatusConflict, map[string]any{
-			"error": "a newer version of this file was saved since you opened it", "code": "stale_version", "latest_digest": latest.Digest, "latest_version": latest.N, "version": latest.N, "series_id": plan.id,
+		writeErrorWith(w, http.StatusConflict, "a newer version of this file was saved since you opened it", map[string]any{
+			"code": "stale_version", "latest_digest": latest.Digest, "latest_version": latest.N, "version": latest.N, "series_id": plan.id,
 		})
 		return
 	}

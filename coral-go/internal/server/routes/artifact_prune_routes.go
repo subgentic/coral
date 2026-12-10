@@ -39,8 +39,7 @@ func (h *SessionsHandler) pruneArtifactsRoute(w http.ResponseWriter, r *http.Req
 		DryRun           *bool    `json:"dry_run"`
 		Shrink           bool     `json:"shrink"`
 	}
-	if err := decodeJSONLimit(r, &body, 4096); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSONLimit(w, r, &body, 4096) {
 		return
 	}
 	o := pruneOptions{OlderThan: time.Duration(body.OlderThanSeconds) * time.Second, Kinds: map[string]bool{}, DryRun: body.DryRun == nil || *body.DryRun, Shrink: body.Shrink}
