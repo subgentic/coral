@@ -99,11 +99,11 @@ func (h *BoardHandler) PostHubNotice(w http.ResponseWriter, r *http.Request) {
 	// else, the dashboard and the Operator through Coral Hub included, is refused, so a
 	// "Coral Hub" notice can never come from a person.
 	if !isAuthenticHubNotice(r) {
-		writeJSON(w, http.StatusForbidden, map[string]any{"ok": false, "error": "hub_notice_only", "message": "only Coral Hub posts notices here"})
+		writeErrorWith(w, http.StatusForbidden, "hub_notice_only", map[string]any{"ok": false, "message": "only Coral Hub posts notices here"})
 		return
 	}
 	if r.Header.Get(tunnel.HubUserHeader) != "" {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "ambiguous_origin", "message": "a notice comes from Coral Hub, never a Coral Hub user"})
+		writeErrorWith(w, http.StatusBadRequest, "ambiguous_origin", map[string]any{"ok": false, "message": "a notice comes from Coral Hub, never a Coral Hub user"})
 		return
 	}
 	project := urlParam(r, "project")
@@ -113,16 +113,16 @@ func (h *BoardHandler) PostHubNotice(w http.ResponseWriter, r *http.Request) {
 		Peer string `json:"peer"`
 	}
 	if err := decodeJSON(r, &body); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "bad_request", "message": "invalid JSON"})
+		writeErrorWith(w, http.StatusBadRequest, "bad_request", map[string]any{"ok": false, "message": "invalid JSON"})
 		return
 	}
 	if !relayAddressRe.MatchString(body.Peer) {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "bad_request", "message": "peer must be <server>/<team>"})
+		writeErrorWith(w, http.StatusBadRequest, "bad_request", map[string]any{"ok": false, "message": "peer must be <server>/<team>"})
 		return
 	}
 	text, ok := hubNoticeText(body.Kind, body.Role, body.Peer)
 	if !ok {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "bad_request", "message": "kind must be created or revoked, role source or target"})
+		writeErrorWith(w, http.StatusBadRequest, "bad_request", map[string]any{"ok": false, "message": "kind must be created or revoked, role source or target"})
 		return
 	}
 	ctx := r.Context()
@@ -130,7 +130,7 @@ func (h *BoardHandler) PostHubNotice(w http.ResponseWriter, r *http.Request) {
 		errInternalServer(w, err.Error())
 		return
 	} else if !exists {
-		writeJSON(w, http.StatusNotFound, map[string]any{"ok": false, "error": "not_found"})
+		writeErrorWith(w, http.StatusNotFound, "not_found", map[string]any{"ok": false})
 		return
 	}
 	now := time.Now()
