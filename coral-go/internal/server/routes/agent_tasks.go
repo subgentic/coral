@@ -132,8 +132,7 @@ type agentTaskRequest struct {
 
 func decodeAgentTaskRequest(w http.ResponseWriter, r *http.Request) (agentTaskRequest, bool) {
 	var body agentTaskRequest
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return body, false
 	}
 	return body, true
@@ -218,7 +217,7 @@ func (h *SessionsHandler) ClaimAgentTaskForAgent(w http.ResponseWriter, r *http.
 				errInternalServer(w, lookupErr.Error())
 				return
 			}
-			writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error(), "blocked_tasks": blocked})
+			writeErrorWith(w, http.StatusBadRequest, err.Error(), map[string]any{"blocked_tasks": blocked})
 		}
 		return
 	}
@@ -228,7 +227,7 @@ func (h *SessionsHandler) ClaimAgentTaskForAgent(w http.ResponseWriter, r *http.
 			errInternalServer(w, err.Error())
 			return
 		}
-		writeJSON(w, http.StatusNotFound, map[string]any{"error": "No available tasks", "blocked_tasks": blocked})
+		writeErrorWith(w, http.StatusNotFound, "No available tasks", map[string]any{"blocked_tasks": blocked})
 		return
 	}
 	writeJSON(w, http.StatusOK, viewAgentTask(task))
@@ -380,8 +379,7 @@ func (h *SessionsHandler) UpdateAgentTaskForAgent(w http.ResponseWriter, r *http
 		Priority  *string         `json:"priority"`
 		BlockedBy json.RawMessage `json:"blocked_by"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	task, ok := h.personalTaskForRequest(w, r, body.SessionID)

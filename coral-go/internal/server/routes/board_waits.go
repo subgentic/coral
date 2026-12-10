@@ -26,8 +26,7 @@ func (h *BoardHandler) RegisterWait(w http.ResponseWriter, r *http.Request) {
 		Reason       string `json:"reason"`
 		Timeout      string `json:"timeout,omitempty"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	attrWho, attrOK := attributedTo(w, r, body.SubscriberID)
@@ -70,7 +69,7 @@ func (h *BoardHandler) RegisterWait(w http.ResponseWriter, r *http.Request) {
 		d, err := time.ParseDuration(body.Timeout)
 		if err != nil || d <= 0 {
 			msg := "timeout must be a duration such as 30m or 2h"
-			writeJSON(w, http.StatusBadRequest, map[string]any{"error": msg, "message": msg, "code": "invalid_timeout", "not_saved": true})
+			writeErrorWith(w, http.StatusBadRequest, msg, map[string]any{"message": msg, "code": "invalid_timeout", "not_saved": true})
 			return
 		}
 		timeout = d
@@ -88,7 +87,7 @@ func (h *BoardHandler) RegisterWait(w http.ResponseWriter, r *http.Request) {
 	}
 	if errors.Is(err, board.ErrTooManyWaits) {
 		msg := err.Error()
-		writeJSON(w, http.StatusConflict, map[string]any{"error": msg, "message": msg, "code": "too_many_waits", "max": board.MaxActiveWaitsPerSubscriber, "not_saved": true})
+		writeErrorWith(w, http.StatusConflict, msg, map[string]any{"message": msg, "code": "too_many_waits", "max": board.MaxActiveWaitsPerSubscriber, "not_saved": true})
 		return
 	}
 	if err != nil {

@@ -27,8 +27,7 @@ func (h *BoardHandler) UpdateTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var edit taskEdit
-	if err := decodeJSON(r, &edit); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &edit) {
 		return
 	}
 	attrWho, attrOK := attributedTo(w, r, edit.SubscriberID)
@@ -251,8 +250,7 @@ func (h *BoardHandler) AmendTask(w http.ResponseWriter, r *http.Request) {
 		Images       map[string][]string    `json:"images,omitempty"` // the Operator's pictures by field: description, instructions, reason (#20731)
 		ImagesDraft  string                 `json:"images_draft,omitempty"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	attrWho, attrOK := attributedTo(w, r, body.SubscriberID)
@@ -323,8 +321,7 @@ func (h *BoardHandler) ReassignTask(w http.ResponseWriter, r *http.Request) {
 		Force        bool   `json:"force,omitempty"` // assign past the team's limit of waiting tasks (#14862)
 		Later        bool   `json:"later,omitempty"` // backlog (#21701): for later, no wake, no nudge, ignored by the health check until claimed or promoted
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	attrWho, attrOK := attributedTo(w, r, body.SubscriberID)

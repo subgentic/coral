@@ -27,8 +27,7 @@ func (h *BoardHandler) SetReviewSettings(w http.ResponseWriter, r *http.Request)
 		ReviewsOnly *bool     `json:"reviews_only"`
 		ReviewAreas *[]string `json:"review_areas"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	if body.ReviewsOnly == nil && body.ReviewAreas == nil {

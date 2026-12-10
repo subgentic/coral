@@ -25,8 +25,7 @@ func (h *BoardHandler) ClaimTask(w http.ResponseWriter, r *http.Request) {
 		SubscriberID string `json:"subscriber_id"`
 		TaskID       int64  `json:"task_id,omitempty"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	attrWho, attrOK := attributedTo(w, r, body.SubscriberID)
@@ -41,7 +40,7 @@ func (h *BoardHandler) ClaimTask(w http.ResponseWriter, r *http.Request) {
 	if h.spendClaim != nil { // a spend budget that is used up holds new work (task #24845): the claim is refused, or passes over a held goal's tasks
 		next, refusal := h.spendClaim(r.Context(), project, body.SubscriberID, body.TaskID)
 		if refusal != nil {
-			writeJSON(w, http.StatusConflict, map[string]any{"error": refusal.Words, "code": "budget_used_up", "queue": refusal.Queue, "budget": refusal.Budget})
+			writeErrorWith(w, http.StatusConflict, refusal.Words, map[string]any{"code": "budget_used_up", "queue": refusal.Queue, "budget": refusal.Budget})
 			return
 		}
 		body.TaskID = next
@@ -59,7 +58,7 @@ func (h *BoardHandler) ClaimTask(w http.ResponseWriter, r *http.Request) {
 				errInternalServer(w, lookupErr.Error())
 				return
 			}
-			writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error(), "blocked_tasks": blocked})
+			writeErrorWith(w, http.StatusBadRequest, err.Error(), map[string]any{"blocked_tasks": blocked})
 		}
 		return
 	}
@@ -69,7 +68,7 @@ func (h *BoardHandler) ClaimTask(w http.ResponseWriter, r *http.Request) {
 			errInternalServer(w, err.Error())
 			return
 		}
-		writeJSON(w, http.StatusNotFound, map[string]any{"error": "no available tasks", "blocked_tasks": blocked})
+		writeErrorWith(w, http.StatusNotFound, "no available tasks", map[string]any{"blocked_tasks": blocked})
 		return
 	}
 	h.endOwnWaits(r.Context(), project, body.SubscriberID) // it has work in hand: a wait it parked on is over (#7765)
@@ -106,8 +105,7 @@ func (h *BoardHandler) CompleteTaskByID(w http.ResponseWriter, r *http.Request) 
 		Images            map[string][]string  `json:"images,omitempty"` // the Operator's pictures by field: completion_message (#20731)
 		ImagesDraft       string               `json:"images_draft,omitempty"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	attrWho, attrOK := attributedTo(w, r, body.SubscriberID)
@@ -240,8 +238,7 @@ func (h *BoardHandler) CancelTaskByID(w http.ResponseWriter, r *http.Request) {
 		SubscriberID string  `json:"subscriber_id"`
 		Message      *string `json:"message"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	attrWho, attrOK := attributedTo(w, r, body.SubscriberID)

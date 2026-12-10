@@ -228,8 +228,7 @@ func (h *BoardHandler) ActiveTask(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		SubscriberID string `json:"subscriber_id"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	attrWho, attrOK := attributedTo(w, r, body.SubscriberID)

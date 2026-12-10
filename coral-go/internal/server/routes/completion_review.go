@@ -307,8 +307,7 @@ func (h *BoardHandler) ReleaseCompletionReview(w http.ResponseWriter, r *http.Re
 		SubscriberID string `json:"subscriber_id"`
 		Reason       string `json:"reason"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	attrWho, attrOK := attributedTo(w, r, body.SubscriberID)
