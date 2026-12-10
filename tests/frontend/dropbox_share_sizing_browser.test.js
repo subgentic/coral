@@ -2,6 +2,7 @@
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const { coralReady, framesJs } = require('./helpers/wait');
+const { PROVIDERS_STUB } = require('./helpers/share_providers_stub');
 const BASE = require('./test_base').BASE;
 (async () => {
  const {client,Page,Emulation,ev,waitFor,PRELOAD,install}=await connect();
@@ -10,7 +11,7 @@ const BASE = require('./test_base').BASE;
   await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
   for(const width of [1440,1024,768,390,320]) for(const theme of ['dark','light']) for(const size of [16,32]) {
    await Emulation.setDeviceMetricsOverride({width,height:1200,deviceScaleFactor:1,mobile:width<700});
-   await Page.navigate({url:BASE+'/'});await Page.loadEventFired();await install();await coralReady(ev);
+   await Page.navigate({url:BASE+'/'});await Page.loadEventFired();await install();await coralReady(ev); await ev(PROVIDERS_STUB);
    await ev(`(async()=>{ document.documentElement.dataset.theme='${theme}';document.documentElement.style.fontSize='${size}px'; document.documentElement.classList.toggle('light-theme','${theme}'==='light'); const original=window.fetch; window.fetch=(u,o)=>new URL(String(u),location.origin).pathname.startsWith('/api/dropbox/share/')?Promise.resolve(new Response(JSON.stringify({connected:true,name:'release-plan.md',size:2048,version:1,shares:[],secret:false,can_expire:true}),{status:200,headers:{'Content-Type':'application/json'}})):original(u,o); const m=await import((window.__coralStatic||'/static/')+'dropbox_share.js');await m.openShareDialog({hex:'a'.repeat(64),filename:'release-plan.md'});return true;})()`);
    await waitFor(`!!document.querySelector('#dropbox-share-emails')`,'share form');
    await ev(`document.fonts.ready.then(()=>true)`);await ev(framesJs(2));

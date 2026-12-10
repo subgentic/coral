@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { connect } = require('./agent_view_harness');
 const { coralReady } = require('./helpers/wait');
+const { PROVIDERS_STUB } = require('./helpers/share_providers_stub');
 const { BASE } = require('./test_base');
 (async () => {
  const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
@@ -12,7 +13,7 @@ const { BASE } = require('./test_base');
   await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
   for (const width of [1280, 390]) for (const theme of ['dark', 'light']) {
    await Emulation.setDeviceMetricsOverride({ width, height: 900, deviceScaleFactor: 1, mobile: width === 390 });
-   await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
+   await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev); await ev(PROVIDERS_STUB);
    await ev(`document.documentElement.setAttribute('data-theme', '${theme}'); window.__sent = []; window.__secret = false;
     const inner = window.fetch;
     window.fetch = (u,o) => {

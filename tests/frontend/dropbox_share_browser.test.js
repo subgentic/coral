@@ -9,6 +9,7 @@ const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { H3, STUB } = require('./helpers/artifact_versions_stub');
 const { coralReady } = require('./helpers/wait');
+const { PROVIDERS_STUB } = require('./helpers/share_providers_stub');
 const S = `(window.__coralStatic || '/static/')`;
 const LINK = 'https://www.dropbox.com/scl/fi/abc/release-plan.md?rlkey=k&dl=0';
 
@@ -23,7 +24,7 @@ const LINK = 'https://www.dropbox.com/scl/fi/abc/release-plan.md?rlkey=k&dl=0';
             const tag = `${w}px`;
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
-            await coralReady(ev);
+            await coralReady(ev); await ev(PROVIDERS_STUB);
             if (process.env.CORAL_SHOT_THEME === 'light') await ev(`document.documentElement.setAttribute('data-theme', 'light'); true`); // light-theme screenshots (#16170); the default run is the dark theme
             await ev(STUB);
             await ev(`(() => { const inner = window.fetch; window.__shareCalls = [];

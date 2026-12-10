@@ -159,6 +159,7 @@ func (h *CloudHandler) NewDropboxBackup(ob *store.DropboxOutbox) *DropboxBackup 
 	dropboxBackupsMu.Lock()
 	dropboxBackups[filepath.Clean(b.coralDir)] = b
 	dropboxBackupsMu.Unlock()
+	h.registerShareProviders(b) // the share providers (task #25474): the first uploads through this backup
 	return b
 }
 

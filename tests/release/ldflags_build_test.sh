@@ -29,7 +29,7 @@ flags_of() {
       DevBase) out="$out -X $w=$BASE" ;;
       DevCommit) out="$out -X $w=ldtest0" ;;
       DevDirty) out="$out -X $w=-ldtest" ;;
-      DropboxDefaultAppKey) out="$out -X $w=$DBX" ;;
+      DropboxDefaultAppKey|DropboxShareAppKey) out="$out -X $w=$DBX" ;;
       # this function runs in a command substitution: a variable set here is lost with its subshell, so the failure is a file the end of the script reads
       *) echo "FAIL: $f: -X $w sets an unknown variable" >&2; : > "$work/unknown-variable" ;;
     esac
@@ -62,6 +62,9 @@ check() {
 check .github/workflows/release.yml key
 # the Dropbox app key (#15065) must be stamped on every release build: Linux, Windows, macOS arm64 and macOS amd64
 [ "$(grep -c 'config.DropboxDefaultAppKey' "$root/.github/workflows/release.yml")" = 4 ] && echo "ok: release.yml stamps DropboxDefaultAppKey at its 4 build sites" || { echo "FAIL: release.yml does not stamp DropboxDefaultAppKey at exactly 4 build sites"; fail=1; }
+# the share app's key (task #25474, the second Dropbox app used only for sharing by email) is stamped at the same 4 sites, from its own secret
+[ "$(grep -c 'config.DropboxShareAppKey' "$root/.github/workflows/release.yml")" = 4 ] && echo "ok: release.yml stamps DropboxShareAppKey at its 4 build sites" || { echo "FAIL: release.yml does not stamp DropboxShareAppKey at exactly 4 build sites"; fail=1; }
+[ "$(grep -c 'secrets.DROPBOX_SHARE_APP_KEY' "$root/.github/workflows/release.yml")" = 4 ] && echo "ok: release.yml reads DROPBOX_SHARE_APP_KEY at its 4 build sites" || { echo "FAIL: release.yml does not read DROPBOX_SHARE_APP_KEY at exactly 4 build sites"; fail=1; }
 check .github/workflows/linux-runner-dryrun.yml nokey
 check installers/build-macos.sh key
 check installers/build-linux.sh nokey

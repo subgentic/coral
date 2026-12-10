@@ -157,6 +157,7 @@ type chatShareRequest struct {
 	IDs      []int64  `json:"ids"`
 	Hash     string   `json:"hash"` // the preview's SHA-256: the page shared must be the one previewed
 	Name     string   `json:"name"`
+	Provider string   `json:"provider"` // which share provider (internal/share); "" is the default one
 	Audience string   `json:"audience"`
 	Emails   []string `json:"emails"`
 	Expire   bool     `json:"expire"`
@@ -261,6 +262,12 @@ func (h *CloudHandler) DropboxShareChat(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	ctx := r.Context()
+	// Which way of sharing, and, for people by email, that its own sign-in is connected: asked before anything is uploaded (task #25474).
+	prov, _, rerr := h.shareProviderFor(ctx, in.Provider, in.Audience == store.DropboxSharePeople)
+	if rerr != nil {
+		writeShareRefusal(w, rerr.code, rerr.body)
+		return
+	}
 	project := chi.URLParam(r, "project")
 	page, code, msg := b.chatPageFor(ctx, project, in.IDs)
 	if code != http.StatusOK {
@@ -295,7 +302,7 @@ func (h *CloudHandler) DropboxShareChat(w http.ResponseWriter, r *http.Request) 
 		expires = b.clock().Add(shareExpiry).UTC().Truncate(time.Second)
 	}
 	src := shareSource{data: page.text, name: name, ext: ".md", team: project, version: 1}
-	res, code, refusal := b.share(ctx, cl, access, account, store.DropboxShareChat, "", src, name, in.Audience, emails, expires)
+	res, code, refusal := b.share(ctx, prov, cl, access, account, store.DropboxShareChat, "", src, name, in.Audience, emails, expires)
 	if refusal != nil {
 		writeShareRefusal(w, code, refusal)
 		return
