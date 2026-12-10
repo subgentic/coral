@@ -412,17 +412,17 @@ summary.sidebar-kebab-btn::-webkit-details-marker { display: none; }
 
 .session-name-row > .btn:is([data-mode="wake"], [data-mode="sleep"]) { display: none; flex: none; } /* a sleeping agent's Wake and Sleep show at a hover or the keyboard: the name keeps its room (#10062, #15819) */
 .session-group-item:hover .session-name-row > .btn:is([data-mode="wake"], [data-mode="sleep"]), .session-group-item:focus-within .session-name-row > .btn:is([data-mode="wake"], [data-mode="sleep"]) { display: inline-flex; }
-.session-group-item:hover .session-name-row:has(> .btn[data-mode="wake"]) > .chip, .session-group-item:focus-within .session-name-row:has(> .btn[data-mode="wake"]) > .chip { display: none; }
+.session-group-item:hover .session-name-row[data-kids~="k-btn-data-mode-wake"][data-kids~="k-btn-data-mode-wake"] > .chip, .session-group-item:focus-within .session-name-row[data-kids~="k-btn-data-mode-wake"][data-kids~="k-btn-data-mode-wake"] > .chip { display: none; }
 /* An ended agent (#15777): the Ended chip is its one word (no moon); Restart, Wake and Sleep take the chip's place at a hover (beside it at the keyboard). A touch screen keeps the chip, which restarts on a tap; the menu has the rest */
 .session-dot.ended { visibility: hidden; }
-.session-name-row:has(> .btn[data-mode="restart"]) > .btn[data-mode="wake"], .session-name-row:has(> .btn[data-mode="restart"]) > .btn[data-mode="sleep"], .session-name-row > .btn[data-mode="restart"] { display: none; flex: none; }
+.session-name-row[data-kids~="k-btn-data-mode-restart"][data-kids~="k-btn-data-mode-restart"] > .btn[data-mode="wake"], .session-name-row[data-kids~="k-btn-data-mode-restart"][data-kids~="k-btn-data-mode-restart"] > .btn[data-mode="sleep"], .session-name-row > .btn[data-mode="restart"] { display: none; flex: none; }
 .session-group-item:hover .session-name-row > .btn[data-mode="restart"], .session-group-item:focus-within .session-name-row > .btn[data-mode="restart"],
-.session-group-item:hover .session-name-row:has(> .btn[data-mode="restart"]) > .btn[data-mode="wake"], .session-group-item:focus-within .session-name-row:has(> .btn[data-mode="restart"]) > .btn[data-mode="wake"],
-.session-group-item:hover .session-name-row:has(> .btn[data-mode="restart"]) > .btn[data-mode="sleep"], .session-group-item:focus-within .session-name-row:has(> .btn[data-mode="restart"]) > .btn[data-mode="sleep"] { display: inline-flex; }
-.session-group-item:hover .session-name-row:has(> .btn[data-mode="restart"]) > .terminal-gone-chip { display: none; } /* a hover swaps the chip for the actions; the keyboard keeps the chip (it is a focusable button: hiding it would drop the focus) */
-.session-name-row:has(> .btn[data-mode="restart"]) > .btn { margin: 0; padding: 0 6px; min-height: 0; line-height: 1rem; } /* three actions share the row with the name: tight buttons keep the name its room */
-@media (pointer: coarse) { .session-name-row:has(> .btn[data-mode="restart"]) > .btn { display: none; } }
-@media (pointer: coarse) { .session-name-row > .btn[data-mode="wake"] { display: inline-flex; } .session-name-row:has(> .btn[data-mode="wake"]) > .chip { display: none; } } /* a touch screen has no hover: Wake is the row's word */
+.session-group-item:hover .session-name-row[data-kids~="k-btn-data-mode-restart"][data-kids~="k-btn-data-mode-restart"] > .btn[data-mode="wake"], .session-group-item:focus-within .session-name-row[data-kids~="k-btn-data-mode-restart"][data-kids~="k-btn-data-mode-restart"] > .btn[data-mode="wake"],
+.session-group-item:hover .session-name-row[data-kids~="k-btn-data-mode-restart"][data-kids~="k-btn-data-mode-restart"] > .btn[data-mode="sleep"], .session-group-item:focus-within .session-name-row[data-kids~="k-btn-data-mode-restart"][data-kids~="k-btn-data-mode-restart"] > .btn[data-mode="sleep"] { display: inline-flex; }
+.session-group-item:hover .session-name-row[data-kids~="k-btn-data-mode-restart"][data-kids~="k-btn-data-mode-restart"] > .terminal-gone-chip { display: none; } /* a hover swaps the chip for the actions; the keyboard keeps the chip (it is a focusable button: hiding it would drop the focus) */
+.session-name-row[data-kids~="k-btn-data-mode-restart"][data-kids~="k-btn-data-mode-restart"] > .btn { margin: 0; padding: 0 6px; min-height: 0; line-height: 1rem; } /* three actions share the row with the name: tight buttons keep the name its room */
+@media (pointer: coarse) { .session-name-row[data-kids~="k-btn-data-mode-restart"][data-kids~="k-btn-data-mode-restart"] > .btn { display: none; } }
+@media (pointer: coarse) { .session-name-row > .btn[data-mode="wake"] { display: inline-flex; } .session-name-row[data-kids~="k-btn-data-mode-wake"][data-kids~="k-btn-data-mode-wake"] > .chip { display: none; } } /* a touch screen has no hover: Wake is the row's word */
 .session-list .sleeping-summary-row {
     font-size: var(--fs-base);
     color: var(--text-muted);
@@ -1741,8 +1741,8 @@ button.server-update-badge { background: transparent; font: inherit; cursor: poi
 /* A held-message chip (Message held) wraps under the name in a narrow row as Needs input does: in one nowrap row the name was squeezed to "H." beside it at 200% text (the look pass, #9804). */
 .session-info:has(.session-name-row .session-held-chip) { container-type: inline-size; }
 @container (max-width: 14rem) {
-    .session-name-row:has(.session-held-chip) { flex-wrap: wrap; height: auto; } /* the row grows to hold the wrapped chip, as the Needs input rows do */
-    .session-name-row:has(.session-held-chip) .session-label { flex: 1 1 calc(100% - 40px); }
+    .session-name-row[data-deep~="d-session-held-chip"] { flex-wrap: wrap; height: auto; } /* the row grows to hold the wrapped chip, as the Needs input rows do */
+    .session-name-row[data-deep~="d-session-held-chip"] .session-label { flex: 1 1 calc(100% - 40px); }
     .session-name-row .session-held-chip { order: 2; margin-left: var(--row-dot-block, 16px); }
 }
 

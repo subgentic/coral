@@ -14,7 +14,7 @@
 .session-group-item[data-state="usage_limit"] .session-name-row { flex-wrap: wrap; height: auto; padding-right: var(--space-2xl); }
 #mobile-session-list .session-group-item[data-state="usage_limit"] .session-status-line { display: block; position: static; width: auto; height: auto; overflow: visible; clip-path: none; color: var(--warning-text); }
 #mobile-session-list .usage-limit-line { display: none; } /* a phone says it in its one amber line */
-#live-sessions-list .session-group-item[data-state="usage_limit"]:has(.session-model) .usage-limit-vendor { display: none; } /* line 3 names the vendor: the tag would cut the name (task #22910) */
+#live-sessions-list .session-group-item[data-state="usage_limit"][data-deep~="d-session-model"] .usage-limit-vendor { display: none; } /* line 3 names the vendor: the tag would cut the name (task #22910) */
 @media (forced-colors: active) { .session-dot.usage-limit { outline: 2px solid CanvasText; } }
 .session-list li.usage-limit-summary { display: flex; gap: var(--space-md); align-items: flex-start; }
 .session-group-item[data-state="usage_limit"] .session-info { overflow: visible; }
