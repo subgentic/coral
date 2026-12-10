@@ -412,7 +412,7 @@ func (h *SessionsHandler) CancelHeld(w http.ResponseWriter, r *http.Request) {
 		case errHeldNotYours:
 			status = http.StatusForbidden
 		}
-		writeJSON(w, status, map[string]any{"error": e.text, "code": e.code})
+		writeErrorWith(w, status, e.text, map[string]any{"code": e.code})
 	default:
 		errInternalServer(w, err.Error())
 	}

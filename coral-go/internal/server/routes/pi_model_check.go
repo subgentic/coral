@@ -85,5 +85,5 @@ func (h *SessionsHandler) checkAgentModel(ctx context.Context, agentType, model 
 
 // writeModelRefused answers a modelRefusedError: 400, the sentence, code unknown_pi_model and field model.
 func writeModelRefused(w http.ResponseWriter, err *modelRefusedError) {
-	writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.msg, "code": "unknown_pi_model", "field": "model"})
+	writeErrorWith(w, http.StatusBadRequest, err.msg, map[string]any{"code": "unknown_pi_model", "field": "model"})
 }

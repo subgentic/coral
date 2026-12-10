@@ -652,8 +652,7 @@ func (h *SessionsHandler) wsTerminalAdmit(w http.ResponseWriter, r *http.Request
 	// The terminal stream is the Operator's (#4512, Security's #4508 H2): an agent's session token reads and types
 	// into no terminal through it, whatever the identity middleware did before. No agent tool opens it.
 	if _, agent := VerifiedSession(r.Context()); agent {
-		writeJSON(w, http.StatusForbidden, map[string]string{"error": "forbidden_for_agent",
-			"message": "An agent can't read or type into a terminal through the terminal stream: that is for the Operator (the dashboard)"})
+		writeErrorWith(w, http.StatusForbidden, "forbidden_for_agent", map[string]any{"message": "An agent can't read or type into a terminal through the terminal stream: that is for the Operator (the dashboard)"})
 		return "", "", "", false
 	}
 	name = chi.URLParam(r, "name")
