@@ -20,6 +20,7 @@ export const VIEWS = [
     { key: 'per-commit', label: 'Tokens per commit', icon: 'commit', section: 'Work', question: 'What did each commit cost?' },
     { key: 'task-time', label: 'Task time', icon: 'hourglass_top', section: 'Work', question: 'How long do tasks take?' },
     { key: 'tasks', label: 'Tasks', icon: 'task_alt', section: 'Work', question: 'How many tasks is each agent completing?' }, // #17206: tasks completed, by agent, team, agent type or model
+    { key: 'outside-calls', label: 'Outside calls', icon: 'public', section: 'Work', question: 'Which services outside this computer do agents call?' }, // task #25552: the card of task #25490, on its own tab and nowhere else
     { key: 'calls', label: 'Tool and API calls', icon: 'api', question: 'Which calls does the work make?', advanced: true }, // Coral's own routes and tools, not what a person asks of spend: under Advanced (#10521)
     { key: 'provider', label: 'By provider', under: 'overview', hidden: true },
     { key: 'model', label: 'By model', under: 'overview', hidden: true },
