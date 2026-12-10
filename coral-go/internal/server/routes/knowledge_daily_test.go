@@ -65,45 +65,94 @@ func (r *dailyRig) call(method, path, body string, agent bool) (int, map[string]
 
 const dailyBase = "/api/teams/detail/alpha/daily-knowledge"
 
-func TestTheDailySwitchMakesAndSwitchesTheTeamsOneJob(t *testing.T) {
+const dailyOn = `{"enabled":true,"cron_expr":"15 4 * * *","timezone":"UTC"}`
+
+// Task #25602: nothing distills until a person turns it on with a cron of their own; on makes a workflow (one knowledge step) and the job that runs it, off switches both off.
+func TestTheDailySwitchMakesAndSwitchesTheTeamsWorkflowAndJob(t *testing.T) {
 	r := newDailyRig(t)
+	ctx := context.Background()
 	code, out := r.call("GET", dailyBase, "", false)
 	require.Equal(t, http.StatusOK, code)
 	assert.Equal(t, false, out["enabled"])
 	assert.Equal(t, false, out["job"])
-	assert.Equal(t, true, out["auto_apply"], "applying by itself is on until a team turns it off (#23785)")
+	assert.Equal(t, false, out["auto_apply"], "a candidate waits for a person until a team turns applying on (#25602)")
+	jobs, _ := store.NewScheduleStore(r.h.db).ListScheduledJobs(ctx, false)
+	assert.Empty(t, jobs, "a team nobody switched on has no job")
+	wfs, _ := store.NewWorkflowStore(r.h.db).ListWorkflows(ctx)
+	for _, wf := range wfs {
+		assert.NotContains(t, wf.Name, "distill-knowledge", "and no workflow")
+	}
+
 	code, out = r.call("PUT", dailyBase, `{"enabled":true}`, false)
+	assert.Equal(t, http.StatusBadRequest, code, "the team chooses when: no cron, no job")
+	assert.Contains(t, out["error"], "cron_expr")
+
+	code, out = r.call("PUT", dailyBase, dailyOn, false)
 	require.Equal(t, http.StatusOK, code, out)
 	assert.Equal(t, true, out["enabled"])
-	assert.Equal(t, true, out["job"])
-	assert.Regexp(t, ` 3 \* \* \*$`, out["cron_expr"])
+	assert.Equal(t, "15 4 * * *", out["cron_expr"], "the team's own cron")
 	assert.NotEmpty(t, out["next_run_at"])
 	jobID := out["job_id"]
+	jobs, _ = store.NewScheduleStore(r.h.db).ListScheduledJobs(ctx, false)
+	require.Len(t, jobs, 1)
+	assert.Equal(t, "workflow", jobs[0].JobType)
+	assert.Equal(t, "alpha", jobs[0].TeamName)
+	require.NotNil(t, jobs[0].WorkflowID)
+	wf, err := store.NewWorkflowStore(r.h.db).GetWorkflow(ctx, *jobs[0].WorkflowID)
+	require.NoError(t, err)
+	require.NotNil(t, wf)
+	assert.Equal(t, 1, wf.Enabled)
+	assert.JSONEq(t, `[{"name":"distill","type":"knowledge","team":"alpha"}]`, wf.StepsJSON)
+
 	code, out = r.call("PUT", dailyBase, `{"enabled":false}`, false)
 	require.Equal(t, http.StatusOK, code)
 	assert.Equal(t, false, out["enabled"])
-	assert.Equal(t, jobID, out["job_id"], "the same job")
+	assert.Equal(t, jobID, out["job_id"], "the same job, kept")
+	wf, _ = store.NewWorkflowStore(r.h.db).GetWorkflow(ctx, *jobs[0].WorkflowID)
+	assert.Equal(t, 0, wf.Enabled, "the workflow is off with it")
+
 	code, out = r.call("PUT", dailyBase, `{"enabled":true}`, false)
-	require.Equal(t, http.StatusOK, code)
+	require.Equal(t, http.StatusOK, code, out)
 	assert.Equal(t, true, out["enabled"])
 	assert.Equal(t, jobID, out["job_id"], "switched on again, not made twice")
-	jobs, err := store.NewScheduleStore(r.h.db).ListScheduledJobs(context.Background(), false)
-	require.NoError(t, err)
+	assert.Equal(t, "15 4 * * *", out["cron_expr"], "the cron it had")
+	wf, _ = store.NewWorkflowStore(r.h.db).GetWorkflow(ctx, *jobs[0].WorkflowID)
+	assert.Equal(t, 1, wf.Enabled)
+	code, out = r.call("PUT", dailyBase, `{"enabled":true,"cron_expr":"0 2 * * 1"}`, false)
+	require.Equal(t, http.StatusOK, code, out)
+	assert.Equal(t, "0 2 * * 1", out["cron_expr"], "a new cron replaces it")
+	jobs, _ = store.NewScheduleStore(r.h.db).ListScheduledJobs(ctx, false)
 	assert.Len(t, jobs, 1)
-	assert.Equal(t, "knowledge", jobs[0].JobType)
-	assert.Equal(t, "alpha", jobs[0].TeamName)
+}
+
+func TestTheDailySwitchRefusesACronThatDoesNotParseRunsTooOftenOrHasAnUnknownZone(t *testing.T) {
+	r := newDailyRig(t)
+	for name, body := range map[string]string{
+		"not a cron":      `{"enabled":true,"cron_expr":"every night"}`,
+		"every minute":    `{"enabled":true,"cron_expr":"* * * * *"}`,
+		"twice an hour":   `{"enabled":true,"cron_expr":"0,30 * * * *"}`,
+		"an unknown zone": `{"enabled":true,"cron_expr":"15 4 * * *","timezone":"Mars/Base"}`,
+		"a cron when off": `{"enabled":false,"cron_expr":"15 4 * * *"}`,
+	} {
+		code, out := r.call("PUT", dailyBase, body, false)
+		assert.Equal(t, http.StatusBadRequest, code, "%s: %v", name, out)
+	}
+	jobs, _ := store.NewScheduleStore(r.h.db).ListScheduledJobs(context.Background(), false)
+	assert.Empty(t, jobs, "nothing was made")
+	code, _ := r.call("PUT", dailyBase, `{"enabled":true,"cron_expr":"0 * * * *"}`, false)
+	assert.Equal(t, http.StatusOK, code, "once an hour is allowed")
 }
 
 func TestTheDailySwitchTakesEnabledAndNothingElse(t *testing.T) {
 	r := newDailyRig(t)
 	for name, body := range map[string]string{
-		"a schedule":  `{"enabled":true,"cron_expr":"* * * * *"}`,
-		"a prompt":    `{"enabled":true,"prompt":"x"}`,
-		"a team name": `{"enabled":true,"team_name":"other"}`,
-		"a model":     `{"enabled":true,"model":"claude-opus-5-5"}`,
-		"no body":     ``,
-		"not a bool":  `{"enabled":"yes"}`,
-		"missing":     `{}`,
+		"an agent type": `{"enabled":true,"cron_expr":"15 4 * * *","agent_type":"codex"}`,
+		"a prompt":      `{"enabled":true,"prompt":"x"}`,
+		"a team name":   `{"enabled":true,"team_name":"other"}`,
+		"a model":       `{"enabled":true,"model":"claude-opus-5-5"}`,
+		"no body":       ``,
+		"not a bool":    `{"enabled":"yes"}`,
+		"missing":       `{}`,
 	} {
 		code, out := r.call("PUT", dailyBase, body, false)
 		assert.Equal(t, http.StatusBadRequest, code, "%s: %v", name, out)
@@ -117,7 +166,7 @@ func TestTheDailySwitchTakesEnabledAndNothingElse(t *testing.T) {
 func TestAnAgentCannotChangeATeamsDailyKnowledge(t *testing.T) {
 	r := newDailyRig(t)
 	for _, c := range [][3]string{
-		{"PUT", dailyBase, `{"enabled":true}`}, {"PUT", dailyBase + "/auto-apply", `{"enabled":true}`},
+		{"PUT", dailyBase, dailyOn}, {"PUT", dailyBase + "/auto-apply", `{"enabled":true}`},
 		{"POST", dailyBase + "/accept", `{"candidate":"x"}`}, {"POST", dailyBase + "/revert", `{"previous":"x"}`},
 	} {
 		code, out := r.call(c[0], c[1], c[2], true)
@@ -126,7 +175,7 @@ func TestAnAgentCannotChangeATeamsDailyKnowledge(t *testing.T) {
 	}
 	jobs, _ := store.NewScheduleStore(r.h.db).ListScheduledJobs(context.Background(), false)
 	assert.Empty(t, jobs)
-	assert.True(t, readFlag(t, r, "auto_apply"), "an agent did not change the default")
+	assert.False(t, readFlag(t, r, "auto_apply"), "an agent did not change the default")
 	// and it can read the status, as it can read the knowledge
 	code, _ := r.call("GET", dailyBase, "", true)
 	assert.Equal(t, http.StatusOK, code)
@@ -141,11 +190,11 @@ func readFlag(t *testing.T, r *dailyRig, key string) bool {
 
 func TestAJobTheSchedulerPausedIsNotSwitchedOnBySwitch(t *testing.T) {
 	r := newDailyRig(t)
-	_, out := r.call("PUT", dailyBase, `{"enabled":true}`, false)
+	_, out := r.call("PUT", dailyBase, dailyOn, false)
 	id := int64(out["job_id"].(float64))
 	_, err := store.NewScheduleStore(r.h.db).UpdateScheduledJob(context.Background(), id, map[string]interface{}{"enabled": 0, "paused_reason": "Paused after 3 failed runs in a row: distilling failed"})
 	require.NoError(t, err)
-	code, out := r.call("PUT", dailyBase, `{"enabled":true}`, false)
+	code, out := r.call("PUT", dailyBase, dailyOn, false)
 	assert.Equal(t, http.StatusConflict, code)
 	assert.Equal(t, "paused_needs_run", out["code"])
 	_, st := r.call("GET", dailyBase, "", false)
@@ -238,17 +287,17 @@ func TestTheWaitingCandidateShowsItsDiffAndAcceptAndRevertAreAPersonsDecisions(t
 	assert.Equal(t, "nothing_to_revert", out["code"])
 }
 
-func TestTheApplyAutomaticallySwitchIsOnByDefaultAndIsAPersonsToChange(t *testing.T) {
+func TestTheApplyAutomaticallySwitchIsOffByDefaultAndIsAPersonsToChange(t *testing.T) {
 	r := newDailyRig(t)
-	assert.True(t, readFlag(t, r, "auto_apply"), "on by default since #23785")
-	code, _ := r.call("PUT", dailyBase+"/auto-apply", `{"enabled":false,"x":1}`, false)
+	assert.False(t, readFlag(t, r, "auto_apply"), "off by default again (#25602)")
+	code, _ := r.call("PUT", dailyBase+"/auto-apply", `{"enabled":true,"x":1}`, false)
 	assert.Equal(t, http.StatusBadRequest, code)
-	code, out := r.call("PUT", dailyBase+"/auto-apply", `{"enabled":false}`, false)
+	code, out := r.call("PUT", dailyBase+"/auto-apply", `{"enabled":true}`, false)
 	require.Equal(t, http.StatusOK, code, out)
-	assert.Equal(t, false, out["auto_apply"])
-	code, out = r.call("PUT", dailyBase+"/auto-apply", `{"enabled":true}`, false)
-	require.Equal(t, http.StatusOK, code)
 	assert.Equal(t, true, out["auto_apply"])
+	code, out = r.call("PUT", dailyBase+"/auto-apply", `{"enabled":false}`, false)
+	require.Equal(t, http.StatusOK, code)
+	assert.Equal(t, false, out["auto_apply"])
 }
 
 // A person's save of an agent's knowledge file is marked, so a daily run leaves that file alone.

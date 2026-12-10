@@ -20,6 +20,7 @@ func nightlyFor(f *knowledgeTeamFixture, m *fakeModel, team string) *AutoKnowled
 
 func TestTheNightlyRunReplacesAStaleFileAndARestartReadsIt(t *testing.T) {
 	f := newAutoTeam(t, "night1")
+	require.NoError(t, SetAutoApply(f.dir, "night1", true)) // a team that turned applying by itself on
 	_, err := WriteKnowledgeFile(f.dir, "night1", "Lead", "Lead's notes of 2026-10-17: v1.4.74, Lead Developer is active")
 	require.NoError(t, err)
 	res := nightlyFor(f, &fakeModel{okf: "---\ntype: agent\n---\n# notes\nv2.1.24 is the release; Backend Dev is active."}, "night1").Run(f.ctx, "night1")
@@ -34,12 +35,12 @@ func TestTheNightlyRunReplacesAStaleFileAndARestartReadsIt(t *testing.T) {
 	assert.Contains(t, liveFile(f, "lead.md"), "v1.4.74")
 }
 
-func TestAutoApplyIsOnUntilATeamSwitchesItOffAndTheSeedMarkSurvivesTheSwitch(t *testing.T) {
+func TestAutoApplyIsOffUntilATeamSwitchesItOnAndTheSeedMarkSurvivesTheSwitch(t *testing.T) {
 	dir := t.TempDir()
-	assert.True(t, AutoApplyOn(dir, "t1"), "the default")
+	assert.False(t, AutoApplyOn(dir, "t1"), "the default (#25602)")
 	require.NoError(t, MarkKnowledgeJobSeeded(dir, "t1"))
-	require.NoError(t, SetAutoApply(dir, "t1", false))
-	assert.False(t, AutoApplyOn(dir, "t1"), "a team's own choice is kept")
+	require.NoError(t, SetAutoApply(dir, "t1", true))
+	assert.True(t, AutoApplyOn(dir, "t1"), "a team's own choice is kept")
 	assert.True(t, KnowledgeJobSeeded(dir, "t1"), "switching apply off does not make the job be seeded again")
 }
 
