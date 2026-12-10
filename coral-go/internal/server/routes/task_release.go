@@ -25,8 +25,7 @@ func (h *BoardHandler) ReleaseTaskByID(w http.ResponseWriter, r *http.Request) {
 		SubscriberID string `json:"subscriber_id"`
 		KeepAssigned bool   `json:"keep_assigned"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	who, ok := attributedTo(w, r, body.SubscriberID)

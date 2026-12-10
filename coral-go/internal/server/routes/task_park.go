@@ -113,8 +113,7 @@ func (h *BoardHandler) ParkTask(w http.ResponseWriter, r *http.Request) {
 		Force  bool   `json:"force"`  // park past the team's limit (#15362)
 		AskID  int64  `json:"ask_id"` // the open question to the Operator that a park waiting on the Operator carries (#11660)
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	if len(body.Reason) > 500 {
@@ -131,11 +130,11 @@ func (h *BoardHandler) ParkTask(w http.ResponseWriter, r *http.Request) {
 	// A park is for a wait outside the team (#11660, the Operator's rule): the Operator, another team. Waiting on a reviewer is a hand-in for review, which frees the slot; work that is not for now goes back
 	// to the queue. A park that waits on the Operator carries the question that asks them, so it is in their Inbox.
 	if h.parkNamesReviewer(r.Context(), project, reason) {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"code": "park_reviewer", "error": parkReviewerText(taskID)})
+		writeError(w, http.StatusBadRequest, "park_reviewer", parkReviewerText(taskID))
 		return
 	}
 	if parkWaitsOnOperator(reason) && !h.parkCarriesOperatorAsk(r.Context(), project, body.AskID) {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"code": "park_needs_ask", "error": "a park that waits on the Operator needs a question in their Inbox: post it with coral-board post --ask \"@Operator ...\" and park with --ask <that message's id>"})
+		writeError(w, http.StatusBadRequest, "park_needs_ask", "a park that waits on the Operator needs a question in their Inbox: post it with coral-board post --ask \"@Operator ...\" and park with --ask <that message's id>")
 		return
 	}
 	var until time.Time
@@ -159,7 +158,7 @@ func (h *BoardHandler) ParkTask(w http.ResponseWriter, r *http.Request) {
 		errBadRequest(w, err.Error())
 		return
 	case errors.As(err, new(*board.ErrParkCap)):
-		writeJSON(w, http.StatusConflict, map[string]string{"code": "park_cap", "error": err.Error()})
+		writeError(w, http.StatusConflict, "park_cap", err.Error())
 		return
 	case err != nil:
 		errInternalServer(w, err.Error())

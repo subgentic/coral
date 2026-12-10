@@ -297,7 +297,7 @@ func (h *SessionsHandler) draftWriteFailed(w http.ResponseWriter, err error, rev
 	case errors.Is(err, store.ErrNoDraft):
 		errNotFound(w, "no such draft")
 	case errors.Is(err, store.ErrStaleRevision):
-		writeJSON(w, http.StatusConflict, map[string]any{"error": "the drafts changed since you read them: reload them", "code": "stale_revision", "revision": rev})
+		writeErrorWith(w, http.StatusConflict, "the drafts changed since you read them: reload them", map[string]any{"code": "stale_revision", "revision": rev})
 	default:
 		slog.Warn("[review drafts] write failed", "error", err)
 		errInternalServer(w, "could not keep the draft")
