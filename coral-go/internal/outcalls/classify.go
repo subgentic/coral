@@ -33,6 +33,52 @@ type Result struct {
 
 // Tool classifies one tool call. tool is the agent's tool name; command is the shell command for a shell tool; target is the address of a web fetch.
 func Tool(tool, command, target string) Result {
+	r := tool1(tool, command, target)
+	r.Services = cleanServices(r.Services)
+	return r
+}
+
+// MaxServiceLen is the longest service name kept; a name comes from an agent's log, which anything can write to.
+const MaxServiceLen = 100
+
+// OtherService is what a name with a character outside the safe set (ASCII letters and digits and . - _ : /), or no name at all, becomes.
+const OtherService = "other"
+
+// cleanServices caps each name at MaxServiceLen and replaces one with an unsafe character by OtherService; the result is sorted and unique.
+func cleanServices(in []string) []string {
+	if len(in) == 0 {
+		return in
+	}
+	seen := map[string]bool{}
+	out := make([]string, 0, len(in))
+	for _, s := range in {
+		s = cleanService(s)
+		if !seen[s] {
+			seen[s] = true
+			out = append(out, s)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+func cleanService(s string) string {
+	if s == "" {
+		return OtherService
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '.' || c == '-' || c == '_' || c == ':' || c == '/') {
+			return OtherService
+		}
+	}
+	if len(s) > MaxServiceLen {
+		s = s[:MaxServiceLen]
+	}
+	return s
+}
+
+func tool1(tool, command, target string) Result {
 	switch {
 	case tool == "Bash" || tool == "exec_command" || tool == "shell":
 		return classifyShell(command)
@@ -474,7 +520,7 @@ func classifySeg(seg string, depth int) []item {
 				return []item{{kOutside, "ssh-host:" + strings.ToLower(m[1])}}
 			}
 		}
-		return []item{{kOutside, "ssh-host:?"}}
+		return []item{{kOutside, "ssh-host:unknown"}}
 	case "docker", "podman":
 		sub := ""
 		if len(a) > 0 {
