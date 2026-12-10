@@ -174,8 +174,7 @@ func (h *SessionsHandler) SetMemberSearchAccess(w http.ResponseWriter, r *http.R
 		Level   string `json:"level"`
 		Confirm string `json:"confirm"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	level := strings.ToLower(strings.TrimSpace(body.Level))
