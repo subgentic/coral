@@ -24,8 +24,7 @@ import "net/http"
 func callerSession(w http.ResponseWriter, r *http.Request, claimed string, operatorOK bool, tokenless func(sessionID string) bool) (string, bool) {
 	if owner, ok := VerifiedSession(r.Context()); ok {
 		if claimed != "" && claimed != owner.SessionID {
-			writeJSON(w, http.StatusForbidden, map[string]string{"error": "identity_mismatch",
-				"message": "An agent can act only for its own session"})
+			writeErrorWith(w, http.StatusForbidden, "identity_mismatch", map[string]any{"message": "An agent can act only for its own session"})
 			return "", false
 		}
 		return owner.SessionID, true
@@ -36,7 +35,6 @@ func callerSession(w http.ResponseWriter, r *http.Request, claimed string, opera
 	if tokenless != nil && claimed != "" && tokenless(claimed) {
 		return claimed, true
 	}
-	writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "session_token_required",
-		"message": "This comes from the agent's own Coral tools, with its session token. Restart the agent from Coral if it predates session tokens."})
+	writeErrorWith(w, http.StatusUnauthorized, "session_token_required", map[string]any{"message": "This comes from the agent's own Coral tools, with its session token. Restart the agent from Coral if it predates session tokens."})
 	return "", false
 }
