@@ -10,7 +10,9 @@ const BASE=require('./test_base').BASE;
  const shot=async name=>{if(!process.env.CORAL_SCREENSHOT_DIR)return;fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true});fs.writeFileSync(path.join(process.env.CORAL_SCREENSHOT_DIR,name+'.png'),Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));};
  const click=async selector=>{
   await ev(`(()=>{const e=document.querySelector(${JSON.stringify(selector)}),r=e.getBoundingClientRect();if(!e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)))e.scrollIntoView({block:'nearest',inline:'nearest'});})()`);
-  await waitStable(ev,`(()=>{const e=document.querySelector(${JSON.stringify(selector)}),r=e.getBoundingClientRect();return{x:r.x,y:r.y,w:r.width,h:r.height,disabled:!!e.disabled};})()`,'stable enabled '+selector,40,{timeout:5000,accept:r=>!r.disabled&&r.w>0&&r.h>0});
+  // Menus temporarily hide the notices column. Geometry alone can settle while
+  // visibility is still hidden, before the close-menu handler and slide-in finish.
+  await waitStable(ev,`(()=>{const e=document.querySelector(${JSON.stringify(selector)}),r=e.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;return{x:r.x,y:r.y,w:r.width,h:r.height,disabled:!!e.disabled,visible:getComputedStyle(e).visibility==='visible',hit:e.contains(document.elementFromPoint(x,y)),entering:e.closest('.toast')?.getAnimations().some(a=>a.animationName==='slideIn'&&a.playState!=='finished')||false};})()`,'actionable '+selector,40,{timeout:5000,accept:r=>!r.disabled&&r.w>0&&r.h>0&&r.visible&&r.hit&&!r.entering});
   const p=await ev(`(()=>{const e=document.querySelector(${JSON.stringify(selector)}),r=e.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;if(!e.contains(document.elementFromPoint(x,y)))throw Error('Covered '+${JSON.stringify(selector)});return{x,y};})()`);
   await client.Input.dispatchMouseEvent({type:'mousePressed',...p,button:'left',clickCount:1});await client.Input.dispatchMouseEvent({type:'mouseReleased',...p,button:'left',clickCount:1});
  };
