@@ -204,18 +204,19 @@ export function installCloudFetch() {
 const navLink = ([text, href]) => h('a', { className: 'menu-item overflow-menu-item', role: 'menuitem', href, text });
 
 function buildAccountMenu(email) {
-    // The desktop account menu is the phone drawer's list (#14764, #14718): Settings, Account, Docs, Computers, GitHub, Sign out, in that order, and nothing else. Account is the Hub's own page on this origin (a plain link, same tab); the Hub's other pages
+    // The desktop account menu is the phone drawer's list (#14764, #14718): Settings, Account, Docs, Computers, GitHub, Join our Discord, Sign out, in that order, and nothing else. Account is the Hub's own page on this origin (a plain link, same tab); the Hub's other pages
     // (Saved for later, Usage, Billing, Team...) are reached from Account. Until the account answers (and for an older Hub, or a failed read) Account is the default entry.
     const button = (text, run) => h('button', { type: 'button', className: 'menu-item overflow-menu-item', role: 'menuitem', text, onclick: run });
     const signOutBtn = button('Sign out', signOutThisBrowser); // drafts, pending messages, recent folders, stars and panel requests go before the session does (#3681, #4164)
     const github = navLink(['GitHub', 'https://github.com/subgentic/coral']);
+    const discord = navLink(['Join our Discord', 'https://discord.gg/qhfgY57AZn']);
     const menu = h('div', { className: 'menu cloud-account-menu', id: 'cloud-account-menu', 'data-coral-hook': 'account-menu', hidden: true, role: 'menu' },
         h('div', { className: 'cloud-account-email', text: email, title: email }),
         button('Settings', () => { setOpen(false); window.showSettingsModal?.(); }),
         navLink(ACCOUNT_NAV.account),
         button('Docs', () => { setOpen(false); window.switchNavTab?.('docs'); }),
         button('Computers', () => { setOpen(false); importOnce('./servers.js', 'the computer list').then(m => m.showServersModal(), () => {}); }),
-        github, signOutBtn,
+        github, discord, signOutBtn,
     );
     const items = () => [...menu.querySelectorAll('[role="menuitem"]')];
     const setOpen = (open, focus = true) => {
@@ -236,7 +237,7 @@ function buildAccountMenu(email) {
         e.preventDefault(); list[to].focus();
     });
     btn.addEventListener('keydown', e => { if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && menu.hidden) { e.preventDefault(); setOpen(true); } });
-    // What the Hub says this account may use: one read of /api/account for the page (account_info.js). The six above are always there; the Hub's `nav` entries it still sends (other than Account, which is one of the six) go between GitHub and Sign out (#14764).
+    // What the Hub says this account may use: one read of /api/account for the page (account_info.js). The seven above are always there; the Hub's `nav` entries it still sends (other than Account, which is one of the six) go between Join our Discord and Sign out (#14764).
     // A Hub that sends no `nav` (an older one, or a failed read) keeps Saved for later. There is no Usage link: Analytics is the sidebar's page and reads the linked computers (#19569).
     const saved = navLink(ACCOUNT_NAV.saved); signOutBtn.before(saved);
     readAccount().then(d => {
