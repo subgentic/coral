@@ -2,6 +2,7 @@ package board
 
 import (
 	"context"
+	"github.com/subgentic/coral/internal/timefmt"
 	"strconv"
 	"time"
 )
@@ -95,7 +96,7 @@ func (s *Store) LatestMessageID(ctx context.Context, project string) (int64, err
 func (s *Store) HadTaskInProgress(ctx context.Context, project, member string, at time.Time, grace time.Duration) (bool, error) {
 	var n int
 	err := s.reader().GetContext(ctx, &n, `SELECT COUNT(*) FROM board_tasks WHERE board_id = ? AND assigned_to = ? AND claimed_at IS NOT NULL AND claimed_at <= ?
-		AND (completed_at IS NULL OR completed_at >= ?)`, project, member, at.UTC().Format(time.RFC3339), at.Add(-grace).UTC().Format(time.RFC3339))
+		AND (completed_at IS NULL OR completed_at >= ?)`, project, member, at.UTC().Format(timefmt.Layout), at.Add(-grace).UTC().Format(timefmt.Layout))
 	return n > 0, err
 }
 

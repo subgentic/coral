@@ -470,6 +470,13 @@ func startMaintenanceServices(ctx context.Context, db *store.DB, cfg *config.Con
 	if bs := srv.BoardStore(); bs != nil {
 		optimizeTargets["messageboard.db"] = bs
 	}
+	// Old rows of the mixed-shape time columns, put in the stored shape in small batches (#25671).
+	rewriteTargets := map[string]background.TimeRewriter{"sessions.db": db}
+	if bs := srv.BoardStore(); bs != nil {
+		rewriteTargets["messageboard.db"] = bs
+	}
+	timeRewrite := background.NewTimeRewrite(rewriteTargets)
+	safeGo(ctx, "time_rewrite", func() { timeRewrite.Run(ctx) })
 	dbOptimize := background.NewDBOptimize(optimizeTargets)
 	safeGo(ctx, "db_optimize", func() { dbOptimize.Run(ctx) })
 	// PRAGMA quick_check on both databases, once, a minute after start (#4157): damage is

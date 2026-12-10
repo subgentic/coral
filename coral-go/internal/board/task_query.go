@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/subgentic/coral/internal/timefmt"
 	"log/slog"
 	"slices"
 	"sort"
@@ -194,7 +195,7 @@ func parseSince(name string, vals []string) (string, error) {
 	if perr != nil {
 		return "", taskQueryErr("%s must be an RFC 3339 time, for example 2026-10-18T00:00:00Z", name)
 	}
-	return t.UTC().Format(time.RFC3339), nil
+	return t.UTC().Format(timefmt.Layout), nil
 }
 
 // ParseTaskQuery validates the raw parameters. Any unknown field, status, priority, sort or filter value is an error that

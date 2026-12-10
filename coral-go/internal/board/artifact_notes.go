@@ -2,6 +2,7 @@ package board
 
 import (
 	"context"
+	"github.com/subgentic/coral/internal/timefmt"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -40,7 +41,7 @@ func (s *Store) ensureArtifactNotesSchema(ctx context.Context) error {
 func (s *Store) SetArtifactNote(ctx context.Context, hex, note, session string, at time.Time) error {
 	_, err := s.db.ExecContext(ctx, `INSERT INTO artifact_notes (hex, note, session_id, noted_at) VALUES (?, ?, ?, ?)
 		ON CONFLICT(hex) DO UPDATE SET note = excluded.note, noted_at = excluded.noted_at WHERE artifact_notes.session_id = excluded.session_id`,
-		hex, note, session, at.UTC().Format(time.RFC3339))
+		hex, note, session, at.UTC().Format(timefmt.Layout))
 	return err
 }
 

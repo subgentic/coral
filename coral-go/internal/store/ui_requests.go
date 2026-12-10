@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"github.com/subgentic/coral/internal/timefmt"
 	"strings"
 	"time"
 )
@@ -65,9 +66,9 @@ func (d *DB) BeginUIRequest(ctx context.Context, sessionID, requestID, request, 
 	defer tx.Rollback()
 
 	now := time.Now().UTC()
-	stamp := now.Format(time.RFC3339Nano)
+	stamp := now.UTC().Format(timefmt.Layout)
 	// Bounded housekeeping so the table cannot grow without limit.
-	if _, err := tx.ExecContext(ctx, `DELETE FROM agent_ui_requests WHERE created_at < ?`, now.Add(-uiRequestRetention).Format(time.RFC3339Nano)); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM agent_ui_requests WHERE created_at < ?`, now.Add(-uiRequestRetention).UTC().Format(timefmt.Layout)); err != nil {
 		return nil, 0, err
 	}
 	var row UIRequest
@@ -123,6 +124,6 @@ func (d *DB) FinishUIRequest(ctx context.Context, sessionID, requestID string, s
 		}
 	}
 	_, err := d.ExecContext(ctx, `UPDATE agent_ui_requests SET status=?, error=?, updated_at=? WHERE session_id=? AND request_id=?`,
-		status, msg, time.Now().UTC().Format(time.RFC3339Nano), sessionID, requestID)
+		status, msg, time.Now().UTC().Format(timefmt.Layout), sessionID, requestID)
 	return err
 }

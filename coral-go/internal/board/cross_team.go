@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/jmoiron/sqlx"
+	"github.com/subgentic/coral/internal/timefmt"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -184,7 +185,7 @@ func (s *Store) SetBoardPausedBy(ctx context.Context, project string, paused boo
 					return err
 				}
 			}
-			if _, err := tx.ExecContext(ctx, `INSERT INTO board_settings (project, key, value) VALUES (?, ?, ?)`, project, settingPausedAt, time.Now().UTC().Format(time.RFC3339)); err != nil {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO board_settings (project, key, value) VALUES (?, ?, ?)`, project, settingPausedAt, time.Now().UTC().Format(timefmt.Layout)); err != nil {
 				return err
 			}
 		}
@@ -718,7 +719,7 @@ func (s *Store) PostRelayedCrossTeamMessage(ctx context.Context, p CrossTeamPost
 	}
 	// De-duplication only has to outlast Coral Hub's retries: ids older than 30 days go.
 	if _, err := tx.ExecContext(ctx, `DELETE FROM board_relayed_messages WHERE created_at < ?`,
-		time.Now().UTC().Add(-relayDedupKeep).Format(time.RFC3339)); err != nil {
+		time.Now().UTC().Add(-relayDedupKeep).UTC().Format(timefmt.Layout)); err != nil {
 		return nil, false, err
 	}
 	if err := tx.Commit(); err != nil {

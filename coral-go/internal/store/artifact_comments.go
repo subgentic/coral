@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"github.com/subgentic/coral/internal/timefmt"
 	"math"
 	"sort"
 	"strings"
@@ -62,7 +63,7 @@ const MaxArtifactCommentImages = 2 << 10
 
 const artifactCommentCols = "id, artifact_id, board, parent_id, anchor_json, body, author_issuer, author_subject, author_name, author_kind, created_at, edited_at, resolved_by_issuer, resolved_by_subject, resolved_at, deleted_at, images_json, at_s, end_s"
 
-func nowStamp() string { return time.Now().UTC().Format(time.RFC3339Nano) }
+func nowStamp() string { return time.Now().UTC().Format(timefmt.Layout) }
 
 // CreateArtifactComment adds a comment, or a reply when c.ParentID is set. The id, the time and the cleared state are the store's; the caller decides the author and the board.
 func (s *SessionStore) CreateArtifactComment(ctx context.Context, c ArtifactComment) (ArtifactComment, error) {
@@ -345,7 +346,7 @@ func (s *SessionStore) ArtifactCommentsLockScope(ctx context.Context, artifactID
 // CountArtifactCommentsBy is how many comments one author identity (issuer, subject) wrote since a time, on any artifact: Coral's own ceiling for a guide, whatever the Hub's rate caps say.
 func (s *SessionStore) CountArtifactCommentsBy(ctx context.Context, issuer, subject string, since time.Time) (int, error) {
 	var n int
-	err := s.db.GetContext(ctx, &n, `SELECT COUNT(*) FROM artifact_comments WHERE author_issuer = ? AND author_subject = ? AND created_at >= ?`, issuer, subject, since.UTC().Format(time.RFC3339))
+	err := s.db.GetContext(ctx, &n, `SELECT COUNT(*) FROM artifact_comments WHERE author_issuer = ? AND author_subject = ? AND created_at >= ?`, issuer, subject, since.UTC().Format(timefmt.Layout))
 	return n, err
 }
 

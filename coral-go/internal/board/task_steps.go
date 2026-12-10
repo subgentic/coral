@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"github.com/subgentic/coral/internal/timefmt"
 	"sort"
 	"strconv"
 	"strings"
@@ -86,7 +87,7 @@ func utf8Start(b byte) bool { return b&0xC0 != 0x80 }
 // noteStep records one step of a task and, when its actor is a person, who (noteActor). A failure is returned so the change it belongs to is rolled back with it: a step never says something that did not happen.
 func noteStep(ctx context.Context, ex stepExec, boardID string, taskID int64, kind, actor, detail, note string) error {
 	res, err := ex.ExecContext(ctx, `INSERT INTO task_steps (board_id, task_id, kind, actor, detail, note, at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		boardID, taskID, kind, strings.TrimSpace(actor), detail, clipNote(note), time.Now().UTC().Format(time.RFC3339Nano))
+		boardID, taskID, kind, strings.TrimSpace(actor), detail, clipNote(note), time.Now().UTC().Format(timefmt.Layout))
 	if err != nil {
 		return err
 	}
@@ -104,7 +105,7 @@ func noteEditStep(ctx context.Context, ex stepExec, boardID string, taskID int64
 		return nil
 	}
 	_, err := ex.ExecContext(ctx, `INSERT INTO task_steps (board_id, task_id, kind, actor, detail, note, at) VALUES (?, ?, ?, ?, ?, '', ?)`,
-		boardID, taskID, StepEdited, strings.TrimSpace(editor), strconv.Itoa(version), time.Now().UTC().Format(time.RFC3339Nano))
+		boardID, taskID, StepEdited, strings.TrimSpace(editor), strconv.Itoa(version), time.Now().UTC().Format(timefmt.Layout))
 	return err
 }
 

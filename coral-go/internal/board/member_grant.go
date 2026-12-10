@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/subgentic/coral/internal/timefmt"
 	"regexp"
 	"strings"
 	"sync"
@@ -316,7 +317,7 @@ func (s *Store) CreateMemberGrant(ctx context.Context, in NewMemberGrant) (*Memb
 	sum := sha256.Sum256(MemberGrantDigest(in))
 	g := MemberGrant{GrantID: "mg-" + hex.EncodeToString(idb), LinkID: in.LinkID, HubUser: in.HubUser, Level: in.Level, ScopeKind: in.ScopeKind, ScopeID: in.ScopeID, BoardID: in.BoardID,
 		FlagArtifacts: in.FlagArtifacts, FlagFiles: in.FlagFiles, PinnedFolder: in.PinnedFolder, Label: label, SignedBy: in.SignedBy,
-		CreatedAt: now.Format(time.RFC3339), ExpiresAt: now.Add(time.Duration(days) * 24 * time.Hour).Format(time.RFC3339), ViaHub: in.ViaHub}
+		CreatedAt: now.UTC().Format(timefmt.Layout), ExpiresAt: now.Add(time.Duration(days) * 24 * time.Hour).UTC().Format(timefmt.Layout), ViaHub: in.ViaHub}
 	tx, err := s.db.BeginTxx(ctx, nil)
 	if err != nil {
 		return nil, err
@@ -352,7 +353,7 @@ func (s *Store) CreateMemberGrant(ctx context.Context, in NewMemberGrant) (*Memb
 		if n >= MemberRelayedLivePerLink {
 			return nil, memberErr("this Hub link already holds as many people with access as Coral allows through a Hub: end some at this computer first")
 		}
-		if err := tx.GetContext(ctx, &n, `SELECT COUNT(*) FROM member_grant WHERE via_hub = 1 AND link_id = ? AND created_at >= ?`, in.LinkID, now.Add(-time.Hour).Format(time.RFC3339)); err != nil {
+		if err := tx.GetContext(ctx, &n, `SELECT COUNT(*) FROM member_grant WHERE via_hub = 1 AND link_id = ? AND created_at >= ?`, in.LinkID, now.Add(-time.Hour).UTC().Format(timefmt.Layout)); err != nil {
 			return nil, err
 		}
 		if n >= MemberRelayedPerLinkPerHour {
@@ -401,7 +402,7 @@ func memberAudit(ctx context.Context, tx execer, event string, g MemberGrant) er
 func (s *Store) MemberGrantLive(ctx context.Context, linkID, hubUser, scopeKind, scopeID string, now time.Time) (*MemberGrant, error) {
 	var g MemberGrant
 	err := s.db.GetContext(ctx, &g, `SELECT `+memberGrantCols+` FROM member_grant
-		WHERE link_id = ? AND hub_user = ? AND scope_kind = ? AND scope_id = ? AND revoked_at IS NULL AND expires_at > ? ORDER BY created_at DESC, rowid LIMIT 1`, linkID, hubUser, scopeKind, scopeID, now.UTC().Format(time.RFC3339))
+		WHERE link_id = ? AND hub_user = ? AND scope_kind = ? AND scope_id = ? AND revoked_at IS NULL AND expires_at > ? ORDER BY created_at DESC, rowid LIMIT 1`, linkID, hubUser, scopeKind, scopeID, now.UTC().Format(timefmt.Layout))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNoMemberGrant
 	}
@@ -416,7 +417,7 @@ func (s *Store) MemberGrantLive(ctx context.Context, linkID, hubUser, scopeKind,
 func (s *Store) MemberGrantsOfPerson(ctx context.Context, linkID, hubUser string, now time.Time) (live []MemberGrant, ever bool, err error) {
 	live = []MemberGrant{}
 	if err = s.db.SelectContext(ctx, &live, `SELECT `+memberGrantCols+` FROM member_grant WHERE link_id = ? AND hub_user = ? AND revoked_at IS NULL AND expires_at > ? ORDER BY created_at DESC, rowid`,
-		linkID, hubUser, now.UTC().Format(time.RFC3339)); err != nil {
+		linkID, hubUser, now.UTC().Format(timefmt.Layout)); err != nil {
 		return nil, false, err
 	}
 	if len(live) > 0 {
@@ -433,7 +434,7 @@ func (s *Store) MemberGrantsOfPerson(ctx context.Context, linkID, hubUser string
 func (s *Store) ListMemberGrants(ctx context.Context, board string, now time.Time) ([]MemberGrant, error) {
 	out := []MemberGrant{}
 	q := `SELECT ` + memberGrantCols + ` FROM member_grant WHERE revoked_at IS NULL AND expires_at > ?`
-	args := []any{now.UTC().Format(time.RFC3339)}
+	args := []any{now.UTC().Format(timefmt.Layout)}
 	if board != "" {
 		q += ` AND board_id = ?`
 		args = append(args, board)
@@ -467,7 +468,7 @@ func (s *Store) RevokeMemberGrantBy(ctx context.Context, grantID string, now tim
 	}
 	defer tx.Rollback()
 	var g MemberGrant
-	ts := now.UTC().Format(time.RFC3339)
+	ts := now.UTC().Format(timefmt.Layout)
 	err = tx.GetContext(ctx, &g, `SELECT `+memberGrantCols+` FROM member_grant WHERE grant_id = ? AND revoked_at IS NULL AND expires_at > ?`, grantID, ts)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNoMemberGrant
@@ -488,7 +489,7 @@ func (s *Store) RevokeMemberGrantBy(ctx context.Context, grantID string, now tim
 // RevokeMemberGrantsOfLink ends every live grant that came through a link (the link was removed or its Hub revoked): a grant never outlives the link it names.
 func (s *Store) RevokeMemberGrantsOfLink(ctx context.Context, linkID string, now time.Time) (int, error) {
 	gs := []MemberGrant{}
-	ts := now.UTC().Format(time.RFC3339)
+	ts := now.UTC().Format(timefmt.Layout)
 	if err := s.db.SelectContext(ctx, &gs, `SELECT `+memberGrantCols+` FROM member_grant WHERE link_id = ? AND revoked_at IS NULL AND expires_at > ?`, linkID, ts); err != nil {
 		return 0, err
 	}
@@ -507,10 +508,10 @@ func (s *Store) RevokeMemberGrantsOfLink(ctx context.Context, linkID string, now
 func (s *Store) MemberGrantNotices(ctx context.Context, since, now time.Time, liveOnly bool, limit int) ([]MemberGrant, error) {
 	out := []MemberGrant{}
 	q := `SELECT ` + memberGrantCols + ` FROM member_grant WHERE created_at >= ?`
-	args := []any{since.UTC().Format(time.RFC3339)}
+	args := []any{since.UTC().Format(timefmt.Layout)}
 	if liveOnly {
 		q += ` AND revoked_at IS NULL AND expires_at > ?`
-		args = append(args, now.UTC().Format(time.RFC3339))
+		args = append(args, now.UTC().Format(timefmt.Layout))
 	}
 	args = append(args, limit)
 	err := s.db.SelectContext(ctx, &out, q+` ORDER BY created_at DESC, rowid DESC LIMIT ?`, args...)
@@ -536,14 +537,14 @@ func (s *Store) MemberGrantByID(ctx context.Context, grantID string) (*MemberGra
 // CountLiveGrantsSignedBy is how many live grants an owner device signed (#20899).
 func (s *Store) CountLiveGrantsSignedBy(ctx context.Context, kid string, now time.Time) (int, error) {
 	var n int
-	err := s.db.GetContext(ctx, &n, `SELECT COUNT(*) FROM member_grant WHERE signed_by = ? AND revoked_at IS NULL AND expires_at > ?`, kid, now.UTC().Format(time.RFC3339))
+	err := s.db.GetContext(ctx, &n, `SELECT COUNT(*) FROM member_grant WHERE signed_by = ? AND revoked_at IS NULL AND expires_at > ?`, kid, now.UTC().Format(timefmt.Layout))
 	return n, err
 }
 
 // RevokeMemberGrantsSignedBy ends every live grant an owner device signed, as its removal does when the person asks for it (#20899). It returns how many it ended.
 func (s *Store) RevokeMemberGrantsSignedBy(ctx context.Context, kid string, now time.Time) (int, error) {
 	gs := []MemberGrant{}
-	if err := s.db.SelectContext(ctx, &gs, `SELECT `+memberGrantCols+` FROM member_grant WHERE signed_by = ? AND revoked_at IS NULL AND expires_at > ?`, kid, now.UTC().Format(time.RFC3339)); err != nil {
+	if err := s.db.SelectContext(ctx, &gs, `SELECT `+memberGrantCols+` FROM member_grant WHERE signed_by = ? AND revoked_at IS NULL AND expires_at > ?`, kid, now.UTC().Format(timefmt.Layout)); err != nil {
 		return 0, err
 	}
 	n := 0
@@ -591,6 +592,6 @@ type MemberGrantUse struct {
 // MemberGrantFirstUses lists the first uses recorded at or after since, newest first.
 func (s *Store) MemberGrantFirstUses(ctx context.Context, since time.Time) ([]MemberGrantUse, error) {
 	out := []MemberGrantUse{}
-	err := s.db.SelectContext(ctx, &out, `SELECT at, grant_id, link_id, hub_user, level, scope_kind, scope_id FROM member_grant_audit WHERE event = 'first_use' AND at >= ? ORDER BY id DESC`, since.UTC().Format(time.RFC3339))
+	err := s.db.SelectContext(ctx, &out, `SELECT at, grant_id, link_id, hub_user, level, scope_kind, scope_id FROM member_grant_audit WHERE event = 'first_use' AND at >= ? ORDER BY id DESC`, since.UTC().Format(timefmt.Layout))
 	return out, err
 }

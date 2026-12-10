@@ -2,6 +2,7 @@ package board
 
 import (
 	"context"
+	"github.com/subgentic/coral/internal/timefmt"
 	"strings"
 	"time"
 
@@ -49,7 +50,7 @@ func (s *Store) AnsweredAsksOf(ctx context.Context, project, member string, now 
 		              WHERE r2.project = a.project AND r2.reply_to = a.message_id AND lower(m2.subscriber_id) = lower(?) AND COALESCE(m2.is_system, 0) = 0)
 		  AND NOT EXISTS (SELECT 1 FROM board_messages x WHERE x.project = a.project AND x.id > m.id AND lower(x.subscriber_id) = lower(a.asker) AND COALESCE(x.is_system, 0) = 0)
 		ORDER BY m.id LIMIT ?`,
-		project, now.Add(-askMaxAge).UTC().Format(time.RFC3339), member, member, member, member, limit); err != nil {
+		project, now.Add(-askMaxAge).UTC().Format(timefmt.Layout), member, member, member, member, limit); err != nil {
 		return nil, err
 	}
 	if len(rows) == 0 {

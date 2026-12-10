@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/subgentic/coral/internal/timefmt"
 	"strings"
 	"time"
 
@@ -257,7 +258,7 @@ func (s *Store) CreateProposal(ctx context.Context, in ProposalInput) (*Proposal
 	}
 	now := time.Now().UTC()
 	res, err := s.execEnsuringBoard(ctx, in.Board, `INSERT INTO board_proposals (board_id, kind, title, norm_title, payload, proposer, goal_proposal_id, state, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`,
-		in.Board, in.Kind, title, normTitle(title), string(in.Payload), in.Proposer, in.GoalProposalID, now.Format(time.RFC3339), now.Add(ProposalTTL).Format(time.RFC3339))
+		in.Board, in.Kind, title, normTitle(title), string(in.Payload), in.Proposer, in.GoalProposalID, now.UTC().Format(timefmt.Layout), now.Add(ProposalTTL).UTC().Format(timefmt.Layout))
 	if err != nil {
 		return nil, false, err
 	}
@@ -319,7 +320,7 @@ func (s *Store) ListProposalsPage(ctx context.Context, project string, afterID i
 
 // ExpireProposals marks every pending proposal past its time as expired and returns them (the handler tells each proposer once). They are kept: the Operator sees them as expired.
 func (s *Store) ExpireProposals(ctx context.Context, now time.Time) ([]Proposal, error) {
-	cut := now.UTC().Format(time.RFC3339)
+	cut := now.UTC().Format(timefmt.Layout)
 	var due []Proposal
 	if err := s.db.SelectContext(ctx, &due, `SELECT id, board_id, kind, title, payload, proposer, goal_proposal_id, state, reason, created_at, expires_at, decided_at, created_ref, notified, claimed_at, claim_title FROM board_proposals WHERE state = 'pending' AND expires_at <= ?`, cut); err != nil {
 		return nil, err
@@ -340,7 +341,7 @@ func (s *Store) ExpireProposals(ctx context.Context, now time.Time) ([]Proposal,
 
 // ClaimProposal takes a pending proposal for approval, once: the one caller that gets it makes the goal or task. Another Approve, or a Reject, then sees it is not pending.
 func (s *Store) ClaimProposal(ctx context.Context, project string, id int64, madeTitle string) (*Proposal, error) {
-	now := time.Now().UTC().Format(time.RFC3339)
+	now := time.Now().UTC().Format(timefmt.Layout)
 	res, err := s.db.ExecContext(ctx, `UPDATE board_proposals SET state = 'approving', claimed_at = ?, claim_title = ? WHERE board_id = ? AND id = ? AND state = 'pending' AND expires_at > ?`, now, madeTitle, project, id, now)
 	if err != nil {
 		return nil, err
@@ -443,7 +444,7 @@ const ProposalClaimTimeout = 5 * time.Minute
 // StuckProposals are the proposals claimed more than ProposalClaimTimeout before now and never finished.
 func (s *Store) StuckProposals(ctx context.Context, now time.Time) ([]Proposal, error) {
 	var out []Proposal
-	err := s.db.SelectContext(ctx, &out, `SELECT `+proposalCols+` FROM board_proposals WHERE state = 'approving' AND claimed_at IS NOT NULL AND claimed_at <= ?`, now.Add(-ProposalClaimTimeout).UTC().Format(time.RFC3339))
+	err := s.db.SelectContext(ctx, &out, `SELECT `+proposalCols+` FROM board_proposals WHERE state = 'approving' AND claimed_at IS NOT NULL AND claimed_at <= ?`, now.Add(-ProposalClaimTimeout).UTC().Format(timefmt.Layout))
 	return out, err
 }
 

@@ -6,6 +6,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"github.com/subgentic/coral/internal/timefmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -275,7 +276,7 @@ func UseDatabasePrepared(db *sqlx.DB) *Store {
 func (s *Store) RecoverTaskReadiness(ctx context.Context) error { return s.recoverTaskReadiness(ctx) }
 
 func nowUTC() string {
-	return time.Now().UTC().Format(time.RFC3339)
+	return timefmt.Now()
 }
 
 // ── Subscribers ──────────────────────────────────────────────────────

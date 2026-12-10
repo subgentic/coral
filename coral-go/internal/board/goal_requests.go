@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/subgentic/coral/internal/timefmt"
 	"regexp"
 	"strings"
 	"sync/atomic"
@@ -220,7 +221,7 @@ func goalRequestNow() time.Time {
 
 // expireGoalRequests marks the requests older than the TTL that nobody answered, on both sides, as expired.
 func (s *Store) expireGoalRequests(ctx context.Context, q sqlExecer) error {
-	cutoff := goalRequestNow().UTC().Add(-GoalRequestTTL).Format(time.RFC3339)
+	cutoff := goalRequestNow().UTC().Add(-GoalRequestTTL).UTC().Format(timefmt.Layout)
 	now := nowUTC()
 	if _, err := q.ExecContext(ctx, `UPDATE board_goal_requests_in SET status = 'expired', answered_at = ? WHERE status = 'pending' AND created_at < ?`, now, cutoff); err != nil {
 		return err

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/subgentic/coral/internal/timefmt"
 	"strings"
 	"time"
 
@@ -131,7 +132,7 @@ func messageTime(name string, vals []string) (string, error) {
 	if perr != nil {
 		return "", messageQueryErr("%s must be an RFC 3339 time, for example 2026-10-18T00:00:00Z", name)
 	}
-	return t.UTC().Format(time.RFC3339), nil
+	return t.UTC().Format(timefmt.Layout), nil
 }
 
 // ParseMessageQuery validates the raw parameters; the error names what was wrong.

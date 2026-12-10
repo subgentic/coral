@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"github.com/subgentic/coral/internal/timefmt"
 	"time"
 )
 
@@ -114,7 +115,7 @@ func (s *SessionStore) SaveMessage(ctx context.Context, m SavedMessage) (SavedMe
 		`INSERT INTO saved_messages (kind, ref, msg_key, agent_type, title, snippet, said_at, created_at, team, author)
 		 SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM saved_messages) < ? OR EXISTS (SELECT 1 FROM saved_messages WHERE kind = ? AND ref = ? AND msg_key = ?)
 		 ON CONFLICT(kind, ref, msg_key) DO NOTHING`,
-		m.Kind, m.Ref, m.Key, m.AgentType, m.Title, m.Snippet, m.SaidAt, time.Now().UTC().Format(time.RFC3339Nano), m.Team, author,
+		m.Kind, m.Ref, m.Key, m.AgentType, m.Title, m.Snippet, m.SaidAt, time.Now().UTC().Format(timefmt.Layout), m.Team, author,
 		MaxSavedMessages, m.Kind, m.Ref, m.Key)
 	if err != nil {
 		return SavedMessage{}, err
@@ -133,7 +134,7 @@ func (s *SessionStore) SaveMessage(ctx context.Context, m SavedMessage) (SavedMe
 func (s *SessionStore) SetSavedDone(ctx context.Context, id int64, done bool) (SavedMessage, bool, error) {
 	var at any
 	if done {
-		at = time.Now().UTC().Format(time.RFC3339Nano)
+		at = time.Now().UTC().Format(timefmt.Layout)
 	}
 	res, err := s.db.ExecContext(ctx, "UPDATE saved_messages SET done_at = ? WHERE id = ?", at, id)
 	if err != nil {

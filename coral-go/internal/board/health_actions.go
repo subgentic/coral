@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"github.com/subgentic/coral/internal/timefmt"
 	"strings"
 	"time"
 )
@@ -85,7 +86,7 @@ CREATE TABLE IF NOT EXISTS health_goal_size (
 	return nil
 }
 
-const healthTimeFormat = "2006-01-02T15:04:05.000Z"
+const healthTimeFormat = timefmt.Layout
 
 // TakeHealthAction records an action of rule on target at now if the limits allow it, in one
 // transaction. It returns "" when the action may go ahead, else why it may not.

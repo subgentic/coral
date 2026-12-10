@@ -2,6 +2,7 @@ package board
 
 import (
 	"context"
+	"github.com/subgentic/coral/internal/timefmt"
 	"regexp"
 	"strconv"
 	"time"
@@ -49,7 +50,7 @@ func (s *Store) TaskPostTimes(ctx context.Context, project, subscriberID string,
 		At      string `db:"created_at"`
 	}
 	if err := s.reader().SelectContext(ctx, &rows, `SELECT content, created_at FROM board_messages WHERE project = ? AND subscriber_id = ? AND created_at >= ? AND COALESCE(is_system, 0) = 0
-		AND content LIKE ? ORDER BY id LIMIT 500`, project, subscriberID, since.UTC().Format(time.RFC3339), "%#"+strconv.FormatInt(taskID, 10)+"%"); err != nil {
+		AND content LIKE ? ORDER BY id LIMIT 500`, project, subscriberID, since.UTC().Format(timefmt.Layout), "%#"+strconv.FormatInt(taskID, 10)+"%"); err != nil {
 		return nil, err
 	}
 	re := regexp.MustCompile(`#` + strconv.FormatInt(taskID, 10) + `\b`)

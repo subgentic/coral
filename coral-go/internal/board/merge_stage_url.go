@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"github.com/subgentic/coral/internal/timefmt"
 	"net/url"
 	"strings"
 	"time"
@@ -143,7 +144,7 @@ func (s *Store) DecideMergeQueueURL(ctx context.Context, id int64, u, state, by 
 	if !found {
 		return nil, ErrURLNotInQueue
 	}
-	kept := []MergeURLDecision{{URL: u, State: state, By: by, At: time.Now().UTC().Format(time.RFC3339)}}
+	kept := []MergeURLDecision{{URL: u, State: state, By: by, At: time.Now().UTC().Format(timefmt.Layout)}}
 	for _, x := range d.URLDecisions {
 		if x.URL != u {
 			kept = append(kept, x)
@@ -154,7 +155,7 @@ func (s *Store) DecideMergeQueueURL(ctx context.Context, id int64, u, state, by 
 	if err != nil {
 		return nil, err
 	}
-	if _, err := s.db.ExecContext(ctx, `UPDATE merge_queues SET definition=?, updated_at=? WHERE id=?`, string(def), time.Now().UTC().Format(time.RFC3339), id); err != nil {
+	if _, err := s.db.ExecContext(ctx, `UPDATE merge_queues SET definition=?, updated_at=? WHERE id=?`, string(def), time.Now().UTC().Format(timefmt.Layout), id); err != nil {
 		return nil, err
 	}
 	return s.GetMergeQueue(ctx, id)

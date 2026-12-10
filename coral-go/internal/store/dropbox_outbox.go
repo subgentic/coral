@@ -9,6 +9,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"github.com/subgentic/coral/internal/timefmt"
 	"time"
 )
 
@@ -76,7 +77,7 @@ func NewDropboxOutbox(db *DB) *DropboxOutbox { return &DropboxOutbox{db: db} }
 
 // ts is a time as the outbox stores and compares it: RFC 3339 to the second, fixed width, so text order is time order (RFC3339Nano drops
 // trailing zeros and would not compare as text).
-func ts(t time.Time) string { return t.UTC().Format(time.RFC3339) }
+func ts(t time.Time) string { return t.UTC().Format(timefmt.Layout) }
 
 // Enqueue queues r unless its path already has a row, and reports whether it added one.
 func (o *DropboxOutbox) Enqueue(ctx context.Context, r DropboxOutboxRow) (bool, error) {

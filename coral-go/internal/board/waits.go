@@ -3,6 +3,7 @@ package board
 import (
 	"context"
 	"fmt"
+	"github.com/subgentic/coral/internal/timefmt"
 	"sort"
 	"strconv"
 	"strings"
@@ -187,8 +188,8 @@ func (s *Store) RegisterWait(ctx context.Context, project, subscriberID, session
 		timeout = DefaultWaitTimeout
 	}
 	now := time.Now().UTC()
-	nowStr := now.Format(time.RFC3339)
-	expiresStr := now.Add(timeout).Format(time.RFC3339)
+	nowStr := now.UTC().Format(timefmt.Layout)
+	expiresStr := now.Add(timeout).UTC().Format(timefmt.Layout)
 
 	tx, err := s.db.BeginTxx(ctx, nil)
 	if err != nil {

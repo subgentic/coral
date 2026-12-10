@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"github.com/subgentic/coral/internal/timefmt"
 	"time"
 )
 
@@ -50,7 +51,7 @@ func (s *Store) ensureArtifactKindsSchema(ctx context.Context) error {
 func (s *Store) SetArtifactKind(ctx context.Context, boardID, hex, kind, session string, at time.Time) (string, error) {
 	if kind != "" && kind != KindFile {
 		if _, err := s.db.ExecContext(ctx, `INSERT OR IGNORE INTO artifact_kinds (board_id, hex, kind, session_id, set_at) VALUES (?, ?, ?, ?, ?)`,
-			boardID, hex, kind, session, at.UTC().Format(time.RFC3339)); err != nil {
+			boardID, hex, kind, session, at.UTC().Format(timefmt.Layout)); err != nil {
 			return "", err
 		}
 		s.NoteArtifactsChanged(boardID)
