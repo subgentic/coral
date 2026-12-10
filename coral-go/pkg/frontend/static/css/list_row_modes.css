@@ -24,19 +24,19 @@
 .ir-list-modes .ir-row.ir-mode-row .ir-mode-namecell > .ir-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ir-list-modes .ir-row.ir-mode-row .ir-mode-namecell > .ir-ver { flex: none; white-space: nowrap; }
 }
-:root[data-row-size=compact] .ir-list-modes .ir-row.ir-mode-row .ir-choices:not(:has(input,textarea,select)) {
+:root[data-row-size=compact] .ir-list-modes .ir-row.ir-mode-row .ir-choices:not(:is([data-deep~="d-input"],[data-deep~="d-textarea"],[data-deep~="d-select"])) {
     display: flex; position: absolute; top: 50%; right: 12px; transform: translateY(-50%);
     max-width: 55%; flex-wrap: nowrap; visibility: hidden; background: var(--ir-surface); z-index: 3;
 }
-:root[data-row-size=compact] .ir-list-modes .ir-row.ir-mode-row:is(:hover,:focus-within) .ir-choices:not(:has(input,textarea,select)) { visibility: visible; }
-:root[data-row-size=compact] .ir-list-modes .ir-row.ir-mode-row .ir-choices:has(input,textarea,select),
+:root[data-row-size=compact] .ir-list-modes .ir-row.ir-mode-row:is(:hover,:focus-within) .ir-choices:not(:is([data-deep~="d-input"],[data-deep~="d-textarea"],[data-deep~="d-select"])) { visibility: visible; }
+:root[data-row-size=compact] .ir-list-modes .ir-row.ir-mode-row .ir-choices:is([data-deep~="d-input"],[data-deep~="d-textarea"],[data-deep~="d-select"]),
 :root[data-row-size=compact] .ir-list-modes .ir-row.ir-mode-row .ir-body:has(:is(button,input,textarea,select)) { display: flex; grid-column: 3 / -1; grid-row: 2; flex-wrap: wrap; }
 @media (hover: none) {
-    :root[data-row-size=compact] .ir-list-modes .ir-row.ir-mode-row .ir-choices:not(:has(input,textarea,select)) { visibility: visible; }
+    :root[data-row-size=compact] .ir-list-modes .ir-row.ir-mode-row .ir-choices:not(:is([data-deep~="d-input"],[data-deep~="d-textarea"],[data-deep~="d-select"])) { visibility: visible; }
 }
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
     .ir-list-modes .ir-mode-namecell > .ir-name { padding-block: 14px; margin-block: -14px; }
-    :root[data-row-size=compact] .ir-list-modes .ir-row.ir-mode-row .ir-choices:not(:has(input,textarea,select)) { position: static; transform: none; max-width: 100%; visibility: visible; }
+    :root[data-row-size=compact] .ir-list-modes .ir-row.ir-mode-row .ir-choices:not(:is([data-deep~="d-input"],[data-deep~="d-textarea"],[data-deep~="d-select"])) { position: static; transform: none; max-width: 100%; visibility: visible; }
 }
 
 .ir-list-modes .ir-mode-details > .ir-quote-line { flex: 1 1 100%; }
