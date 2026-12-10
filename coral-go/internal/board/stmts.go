@@ -147,16 +147,16 @@ func (h *hotStmts) close() error {
 }
 
 // getHot runs query through st when it was prepared, otherwise on db.
-func getHot(ctx context.Context, st *sqlx.Stmt, db *sqlx.DB, dest any, query string, args ...any) error {
-	if st != nil {
+func getHot(ctx context.Context, st *sqlx.Stmt, db readQ, dest any, query string, args ...any) error {
+	if st != nil && db.s.scopeTx(ctx) == nil { // in a read scope the query goes through its transaction (read_scope.go)
 		return st.GetContext(ctx, dest, args...)
 	}
 	return db.GetContext(ctx, dest, query, args...)
 }
 
 // selectHot is getHot for a query that returns rows.
-func selectHot(ctx context.Context, st *sqlx.Stmt, db *sqlx.DB, dest any, query string, args ...any) error {
-	if st != nil {
+func selectHot(ctx context.Context, st *sqlx.Stmt, db readQ, dest any, query string, args ...any) error {
+	if st != nil && db.s.scopeTx(ctx) == nil { // in a read scope the query goes through its transaction (read_scope.go)
 		return st.SelectContext(ctx, dest, args...)
 	}
 	return db.SelectContext(ctx, dest, query, args...)
@@ -171,8 +171,8 @@ func (s *Store) hot() *hotStmts {
 }
 
 // queryxHot is selectHot for a query read row by row.
-func queryxHot(ctx context.Context, st *sqlx.Stmt, db *sqlx.DB, query string, args ...any) (*sqlx.Rows, error) {
-	if st != nil {
+func queryxHot(ctx context.Context, st *sqlx.Stmt, db readQ, query string, args ...any) (*sqlx.Rows, error) {
+	if st != nil && db.s.scopeTx(ctx) == nil {
 		return st.QueryxContext(ctx, args...)
 	}
 	return db.QueryxContext(ctx, query, args...)
