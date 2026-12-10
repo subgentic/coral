@@ -63,6 +63,30 @@ func (l *loginScreens) read(key, stamp string, now time.Time, fn func() (bool, s
 	return on, why
 }
 
+// fresh returns the reading for key when read would reuse it (the same test, with ttl in place of loginScreenTTL, and without taking a new one), and whether there was one.
+func (l *loginScreens) fresh(key, stamp string, now time.Time, ttl time.Duration) (bool, string, bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	r, ok := l.m[key]
+	if !ok {
+		return false, "", false
+	}
+	age := now.Sub(r.at)
+	changed := l.stampDecides && stamp != "" && r.stamp != stamp
+	if !changed && (age < ttl || (stamp != "" && r.confirmed && r.stamp == stamp && age < loginScreenStampMax)) {
+		return r.on, r.why, true
+	}
+	return false, "", false
+}
+
+// last returns the newest reading kept for key, however old, and whether there is one.
+func (l *loginScreens) last(key string) (bool, bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	r, ok := l.m[key]
+	return r.on, ok
+}
+
 // readNoting is read, and says whether it took a new reading that differs from the one kept before it under key: what was
 // built from the old reading (the shared /ws/coral list, task #24768) is out of date.
 func (l *loginScreens) readNoting(key, stamp string, now time.Time, fn func() (bool, string)) (bool, string, bool) {

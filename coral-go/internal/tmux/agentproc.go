@@ -400,6 +400,11 @@ func (c *Client) AgentNoticeVerdict(ctx context.Context, agentName, agentType, s
 // "solo-agent", its session is "claude-<id>"). Asking by the sender's name never found the record, so every notice for such an agent read "not recorded" for good (#137855). The sender's name is the key only when the
 // session's own cannot be read.
 func (c *Client) recordKey(ctx context.Context, agentName, agentType, sessionID string) string {
+	if sessionID != "" { // the shared pane list has the session's own name: no tmux run (task #25616: one display-message per notice before)
+		if pane, err := c.FindPane(ctx, agentName, agentType, sessionID); err == nil && pane != nil && strings.TrimSpace(pane.SessionName) != "" {
+			return strings.TrimSpace(pane.SessionName)
+		}
+	}
 	if out, err := c.DisplayForAgent(ctx, agentName, agentType, sessionID, "#{session_name}"); err == nil {
 		if s := strings.TrimSpace(out); s != "" {
 			return s
