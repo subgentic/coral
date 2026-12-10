@@ -257,8 +257,7 @@ func (h *SessionsHandler) UpdateTask(w http.ResponseWriter, r *http.Request) {
 		Images      map[string][]string `json:"images"` // the body's pictures (#20800): {"body": [hex]}
 		ImagesDraft string              `json:"images_draft"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	project := taskPicturesProject(owned.AgentName, owned.SessionID)
@@ -447,8 +446,7 @@ func (h *SessionsHandler) CreateEvent(w http.ResponseWriter, r *http.Request) {
 		// PermissionMode is the Claude CLI's current permission mode, from its hook payload (live_permission_mode.go)
 		PermissionMode string `json:"permission_mode"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	if body.EventType == "" || body.Summary == "" {
@@ -467,8 +465,7 @@ func (h *SessionsHandler) CreateEvent(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case hasToken:
 		if body.SessionID != "" && body.SessionID != owner.SessionID {
-			writeJSON(w, http.StatusForbidden, map[string]string{"error": "identity_mismatch",
-				"message": "An agent can post events only for its own session"})
+			writeErrorWith(w, http.StatusForbidden, "identity_mismatch", map[string]any{"message": "An agent can post events only for its own session"})
 			return
 		}
 		body.SessionID = owner.SessionID
@@ -480,8 +477,7 @@ func (h *SessionsHandler) CreateEvent(w http.ResponseWriter, r *http.Request) {
 			slog.Warn("agent events refused: no session token (restart the agent from Coral to restore its status)",
 				"session", name, "session_id", body.SessionID, "event_type", body.EventType, "tool", r.UserAgent())
 		}
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "session_token_required",
-			"message": "Agent events come from the agent's own hooks, with its session token. Restart the agent from Coral if it predates session tokens."})
+		writeErrorWith(w, http.StatusUnauthorized, "session_token_required", map[string]any{"message": "Agent events come from the agent's own hooks, with its session token. Restart the agent from Coral if it predates session tokens."})
 		return
 	}
 	if !postableEventTypes[body.EventType] {
@@ -750,8 +746,7 @@ func (h *SessionsHandler) RecordTokenUsage(w http.ResponseWriter, r *http.Reques
 		// since it may differ from the model that produced these tokens.
 		Model string `json:"model"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	// Only the agent's own hook reports its usage (#3495): the token decides the

@@ -99,8 +99,7 @@ func (h *BoardHandler) CreateTask(w http.ResponseWriter, r *http.Request) {
 		ImagesDraft    string              `json:"images_draft,omitempty"`     // the draft id the pictures were uploaded with
 		TargetRelease  string              `json:"target_release,omitempty"`   // the release the task is planned for (#25154): a planner's, never a self task's
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	if body.Title == "" {
@@ -191,7 +190,7 @@ func (h *BoardHandler) CreateTask(w http.ResponseWriter, r *http.Request) {
 		}
 		if open >= maxOpenTasksPerAgent {
 			msg := fmt.Sprintf("an agent can have at most %d open tasks it created on a board (it has %d): complete or cancel some first", maxOpenTasksPerAgent, open)
-			writeJSON(w, http.StatusConflict, map[string]any{"error": msg, "message": msg, "code": "too_many_open_tasks", "max": maxOpenTasksPerAgent, "not_saved": true})
+			writeErrorWith(w, http.StatusConflict, msg, map[string]any{"message": msg, "code": "too_many_open_tasks", "max": maxOpenTasksPerAgent, "not_saved": true})
 			return
 		}
 	}
@@ -382,7 +381,7 @@ func refuseTextTooLarge(w http.ResponseWriter, code, what string, got, max int) 
 		return false
 	}
 	msg := fmt.Sprintf("%s is at most %d bytes (this one is %d): shorten it; long text belongs in an artifact (coral-agent artifact upload) with its link in the text", what, max, got)
-	writeJSON(w, http.StatusRequestEntityTooLarge, map[string]any{"error": msg, "message": msg, "code": code, "max_bytes": max, "not_saved": true})
+	writeErrorWith(w, http.StatusRequestEntityTooLarge, msg, map[string]any{"message": msg, "code": code, "max_bytes": max, "not_saved": true})
 	return true
 }
 
@@ -412,7 +411,7 @@ func (h *BoardHandler) selfTaskChecks(w http.ResponseWriter, r *http.Request, pr
 		return nil, true
 	}
 	if goalID == nil || *goalID <= 0 {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "a self task needs a goal (--goal N): say what it serves", "code": "goal_required", "not_saved": true})
+		writeErrorWith(w, http.StatusBadRequest, "a self task needs a goal (--goal N): say what it serves", map[string]any{"code": "goal_required", "not_saved": true})
 		return nil, true
 	}
 	if board.IsOperatorName(createdBy) {
@@ -447,7 +446,7 @@ func (h *BoardHandler) selfTaskLimits(w http.ResponseWriter, r *http.Request, pr
 	}
 	if len(open) >= maxOpenSelfTasks {
 		msg := fmt.Sprintf("an agent can have at most %d open tasks it made for itself on a board (it has %d): complete or cancel some first", maxOpenSelfTasks, len(open))
-		writeJSON(w, http.StatusConflict, map[string]any{"error": msg, "message": msg, "code": "too_many_self_tasks", "max": maxOpenSelfTasks, "not_saved": true})
+		writeErrorWith(w, http.StatusConflict, msg, map[string]any{"message": msg, "code": "too_many_self_tasks", "max": maxOpenSelfTasks, "not_saved": true})
 		return nil, true
 	}
 	return nil, false
