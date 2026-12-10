@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/subgentic/coral/internal/sqlmarks"
 )
 
 // Linked asks (#17738, walk 80 F3: one question shown four times). Several agents can need the same answer; `post --ask --same-as N` links a new question to an earlier open one. The first ask's id is the
@@ -52,7 +54,7 @@ func (s *Store) AskKeysOf(ctx context.Context, project string, ids []int64) (map
 		MessageID int64 `db:"message_id"`
 		Root      int64 `db:"root"`
 	}
-	if err := s.reader().SelectContext(ctx, &rows, `SELECT message_id, root FROM board_ask_links WHERE project = ? AND message_id IN (`+placeholders(len(ids))+`)`, args...); err != nil {
+	if err := s.reader().SelectContext(ctx, &rows, `SELECT message_id, root FROM board_ask_links WHERE project = ? AND message_id IN (`+sqlmarks.Marks(len(ids))+`)`, args...); err != nil {
 		return nil, err
 	}
 	for _, r := range rows {

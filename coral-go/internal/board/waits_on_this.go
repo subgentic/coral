@@ -4,6 +4,8 @@ import (
 	"context"
 	"sort"
 	"strings"
+
+	"github.com/subgentic/coral/internal/sqlmarks"
 )
 
 // WaitsOnThis is what waits on an Inbox item (#11455, for the Needs you rows of #11442): the number of open tasks held up, the one that matters most (its title), the goal it would close, and the highest
@@ -46,7 +48,7 @@ func chunkInts(ids []int64, f func(marks string, args []any) error) error {
 		for _, id := range ids[start:end] {
 			args = append(args, id)
 		}
-		if err := f(strings.TrimSuffix(strings.Repeat("?,", len(args)), ","), args); err != nil {
+		if err := f(sqlmarks.Marks(len(args)), args); err != nil {
 			return err
 		}
 	}
@@ -60,7 +62,7 @@ func chunkStrings(ss []string, f func(marks string, args []any) error) error {
 		for _, v := range ss[start:end] {
 			args = append(args, v)
 		}
-		if err := f(strings.TrimSuffix(strings.Repeat("?,", len(args)), ","), args); err != nil {
+		if err := f(sqlmarks.Marks(len(args)), args); err != nil {
 			return err
 		}
 	}

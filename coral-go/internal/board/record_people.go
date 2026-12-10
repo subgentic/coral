@@ -3,7 +3,8 @@ package board
 import (
 	"context"
 	"strconv"
-	"strings"
+
+	"github.com/subgentic/coral/internal/sqlmarks"
 )
 
 // Who made a record, for the lists the Inbox draws (task #25367, slice (c) of who-sent-what, #25340). A task, goal or file row says who created it and who acted on it last, as opaque keys (PersonKey, PersonLocal),
@@ -39,7 +40,7 @@ func (s *Store) ActorsOfMany(ctx context.Context, boards, kinds, refs []string) 
 			User   *string `db:"via_hub_user"`
 			Local  int     `db:"local"`
 		}
-		q := `SELECT board_id, kind, ref, detail, at, via_link, via_hub_user, local FROM record_actors WHERE kind IN (` + marks(len(kinds)) + `) AND ref IN (` + marks(len(chunk)) + `) ORDER BY id`
+		q := `SELECT board_id, kind, ref, detail, at, via_link, via_hub_user, local FROM record_actors WHERE kind IN (` + sqlmarks.Marks(len(kinds)) + `) AND ref IN (` + sqlmarks.Marks(len(chunk)) + `) ORDER BY id`
 		if err := s.reader().SelectContext(ctx, &rows, q, args...); err != nil {
 			return nil, err
 		}
@@ -76,8 +77,6 @@ func (s *Store) ActorsOfMany(ctx context.Context, boards, kinds, refs []string) 
 
 // ActorKey is the key of ActorsOfMany's map.
 func ActorKey(board, kind, ref string) string { return board + "\x00" + kind + "\x00" + ref }
-
-func marks(n int) string { return strings.TrimSuffix(strings.Repeat("?,", n), ",") }
 
 // lastPerson is the newest maker among the given lists (each oldest first) by time, and the verb of what they did. verbOf names one record's act.
 func lastPerson(lists [][]RecordActor, verbOf func(RecordActor) string) (person, verb string) {

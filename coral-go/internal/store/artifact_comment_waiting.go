@@ -4,8 +4,9 @@ import (
 	"context"
 	"sort"
 	"strconv"
-	"strings"
 	"time"
+
+	"github.com/subgentic/coral/internal/sqlmarks"
 )
 
 // WaitingComment is a comment of the Operator's that was put to one agent (the comment's ask) and that the agent has not answered (#19916): no reply of an agent in the comment's thread since the ask, and the ask not ended.
@@ -67,7 +68,7 @@ func (s *SessionStore) WaitingComments(ctx context.Context, now time.Time, maxAg
 			ParentID  int64  `db:"parent_id"`
 			CreatedAt string `db:"created_at"`
 		}
-		if err := s.reader().SelectContext(ctx, &part, `SELECT parent_id, created_at FROM artifact_comments WHERE author_kind = 'agent' AND deleted_at IS NULL AND parent_id IN (`+strings.TrimSuffix(strings.Repeat("?,", end-start), ",")+`)`, ids[start:end]...); err != nil {
+		if err := s.reader().SelectContext(ctx, &part, `SELECT parent_id, created_at FROM artifact_comments WHERE author_kind = 'agent' AND deleted_at IS NULL AND parent_id IN (`+sqlmarks.Marks(end-start)+`)`, ids[start:end]...); err != nil {
 			return nil, err
 		}
 		replies = append(replies, part...)

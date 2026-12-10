@@ -8,6 +8,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/subgentic/coral/internal/sqlmarks"
 )
 
 // Comments on an artifact (#5176, phase 1: comments and permissions; sending a comment to an agent is phase 2 and adds its own table keyed by the comment id).
@@ -134,7 +136,7 @@ func (s *SessionStore) ListArtifactComments(ctx context.Context, artifactID, sta
 		if len(boards) == 0 {
 			return []ArtifactComment{}, nil
 		}
-		q += " AND board IN (" + strings.TrimSuffix(strings.Repeat("?,", len(boards)), ",") + ")"
+		q += " AND board IN (" + sqlmarks.Marks(len(boards)) + ")"
 		for _, b := range boards {
 			args = append(args, b)
 		}

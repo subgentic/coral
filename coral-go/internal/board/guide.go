@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/subgentic/coral/internal/clitext"
+	"github.com/subgentic/coral/internal/sqlmarks"
 )
 
 // The guide role's board half (#11457): a guide is a person the Operator invited to one board through Coral Hub. Their messages are stored as their own origin, under their hub label, with the roster's name
@@ -244,7 +245,7 @@ func (s *Store) PrivateArtifacts(ctx context.Context, ids []string) (map[string]
 			args[i] = id
 		}
 		var found []string
-		if err := s.reader().SelectContext(ctx, &found, `SELECT artifact_id FROM artifact_private WHERE artifact_id IN (`+strings.TrimSuffix(strings.Repeat("?,", len(chunk)), ",")+`)`, args...); err != nil {
+		if err := s.reader().SelectContext(ctx, &found, `SELECT artifact_id FROM artifact_private WHERE artifact_id IN (`+sqlmarks.Marks(len(chunk))+`)`, args...); err != nil {
 			return nil, err
 		}
 		for _, id := range found {

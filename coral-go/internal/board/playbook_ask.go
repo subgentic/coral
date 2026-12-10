@@ -12,6 +12,7 @@ import (
 
 	"github.com/subgentic/coral/internal/clitext"
 	"github.com/subgentic/coral/internal/safego"
+	"github.com/subgentic/coral/internal/sqlmarks"
 )
 
 // #25148 (design #25133 section 7): ask: operator.approve on task.complete, and on goal.all_tasks_done do goal.close.
@@ -145,7 +146,7 @@ func (s *Store) closeGoalWhenAllDone(ctx context.Context, project string, goalID
 	if !rules.CloseOnDone {
 		return
 	}
-	marks := strings.TrimSuffix(strings.Repeat("?,", len(openTaskStatuses)), ",")
+	marks := sqlmarks.Marks(len(openTaskStatuses))
 	args := []any{project, goalID}
 	for _, st := range openTaskStatuses {
 		args = append(args, st)

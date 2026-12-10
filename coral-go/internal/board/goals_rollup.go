@@ -2,6 +2,8 @@ package board
 
 import (
 	"context"
+
+	"github.com/subgentic/coral/internal/sqlmarks"
 )
 
 // goalRollupsByID is goalRollups for goals of different boards: one grouped read over the tasks linked to the page's goals, on the (board_id, goal_id, status) index (idx_board_tasks_goal_status leads with the board:
@@ -52,7 +54,7 @@ func goalRollupsStatement(goals []Goal) (string, []any) {
 	for _, g := range goals {
 		args = append(args, g.ID)
 	}
-	return `SELECT goal_id, status, COUNT(*) AS n FROM board_tasks WHERE board_id IN (` + placeholders(len(boards)) + `) AND goal_id IN (` + placeholders(len(goals)) + `) GROUP BY goal_id, status`, args
+	return `SELECT goal_id, status, COUNT(*) AS n FROM board_tasks WHERE board_id IN (` + sqlmarks.Marks(len(boards)) + `) AND goal_id IN (` + sqlmarks.Marks(len(goals)) + `) GROUP BY goal_id, status`, args
 }
 
 // fillTaskActivity makes each goal's UpdatedAt the newer of its own edit and the newest change to any task linked to it (made, claimed, finished, worked on or edited: updatedAtSQL), so
@@ -68,7 +70,7 @@ func (s *Store) fillTaskActivity(ctx context.Context, goals []Goal) error {
 		GoalID int64  `db:"goal_id"`
 		Newest string `db:"newest"`
 	}
-	if err := s.reader().SelectContext(ctx, &rows, `SELECT goal_id, MAX(`+updatedAtSQL+`) AS newest FROM board_tasks WHERE board_id IN (`+placeholders(boards)+`) AND goal_id IN (`+placeholders(len(goals))+`) GROUP BY goal_id`, args...); err != nil {
+	if err := s.reader().SelectContext(ctx, &rows, `SELECT goal_id, MAX(`+updatedAtSQL+`) AS newest FROM board_tasks WHERE board_id IN (`+sqlmarks.Marks(boards)+`) AND goal_id IN (`+sqlmarks.Marks(len(goals))+`) GROUP BY goal_id`, args...); err != nil {
 		return err
 	}
 	newest := make(map[int64]string, len(rows))

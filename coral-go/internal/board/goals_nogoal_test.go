@@ -8,6 +8,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/subgentic/coral/internal/sqlmarks"
 )
 
 // #7292: GoalPage carries no_goal_open, how many of the board's open tasks serve no goal.
@@ -95,7 +97,7 @@ func TestGoalPageNoGoalOpenIsOnEveryPage(t *testing.T) {
 // One indexed count: the plan walks idx_board_tasks_board_status, with no table scan and no sort.
 func TestNoGoalOpenCountUsesAnIndex(t *testing.T) {
 	s := testStore(t)
-	marks := strings.TrimSuffix(strings.Repeat("?,", len(openTaskStatuses)), ",")
+	marks := sqlmarks.Marks(len(openTaskStatuses))
 	args := []any{"team"}
 	for _, st := range openTaskStatuses {
 		args = append(args, st)
