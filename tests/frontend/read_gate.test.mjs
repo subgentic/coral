@@ -53,3 +53,16 @@ for (const p of ['/api/analytics/waste', '/api/token-usage-other', '/api/session
     assert.ok(other >= 1, 'another computer is not queued behind m6');
 }
 console.log('PASS the Overview stays inside the tunnel\'s two searches at once and waits out a hub_busy once');
+
+// Task #25536: every Analytics read of /api/token-usage goes through readFrom/readNow (analytics_machine.js), so they share one gate per computer. A reader that calls serverFetch on a token-usage route itself would
+// count against the tunnel's cap of two without waiting its turn. (token_usage_ui.js reads one session's or team's own figures, one at a time, off the Analytics page.)
+{
+    const { readdirSync, readFileSync } = await import('node:fs');
+    const dir = new URL('../../coral-go/pkg/frontend/static/', import.meta.url);
+    const bad = [];
+    for (const f of readdirSync(dir).filter(n => n.endsWith('.js') && n !== 'token_usage_ui.js')) {
+        readFileSync(new URL(f, dir), 'utf8').split('\n').forEach((line, i) => { if (/\bserverFetch\([^)]*\/api\/token-usage/.test(line) && !/^\s*(\/\/|\*|\/\*)/.test(line)) bad.push(`${f}:${i + 1}`); });
+    }
+    assert.deepEqual(bad, [], 'a token-usage read that bypasses the gate: use readFrom from analytics_machine.js');
+    console.log('PASS every Analytics token-usage read goes through the gate');
+}

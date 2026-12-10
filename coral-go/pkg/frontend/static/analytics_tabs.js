@@ -18,7 +18,7 @@ const V = await importOnce('./analytics_viz.js'); // a lazy module loads the oth
 const D = await importOnce('./analytics_tabs_data.js');
 const P = await importOnce('./analytics_period.js'); // the page bar's one Period and Team (task #24395): no tab has its own
 const I = await importOnce('./analytics_info.js'); // the info icons and their one modal (task #24410)
-const { machineChoices, machineLabel, machineNow, machineOnline, pickMachine, noComputerInCloud, machineInventoryPending, LINK_A_COMPUTER, OWNER_ONLY_LINE, MACHINE_EVENT } = await importOnce('./analytics_machine.js'); // which computer these tabs read (#15730)
+const { machineChoices, machineLabel, machineNow, machineOnline, pickMachine, noComputerInCloud, machineInventoryPending, LINK_A_COMPUTER, OWNER_ONLY_LINE, MACHINE_EVENT, readFrom } = await importOnce('./analytics_machine.js'); // which computer these tabs read (#15730)
 const T = await importOnce('./analytics_tasks.js'); // the Tasks view (#17206)
 const Q = await importOnce('./analytics_queue.js'); // the Resource queue view (#13671) // not in the start's stylesheet: it arrives before the page is drawn (#10706)
 const { el } = V;
@@ -92,7 +92,7 @@ async function load(key) {
         if (key === 'usage') {
             const u = usageSpan(), since = new Date(Date.parse(u.anchor + 'T00:00:00Z') - (2 * u.rows - 1) * u.step * 86400000).toISOString(), until = new Date(Date.parse(u.anchor + 'T00:00:00Z') + u.step * 86400000).toISOString();
             if (!machineOnline(server)) { m.status = 'offline'; m.data = null; draw(key); return; }
-            const r = await serverFetch(server, `/api/token-usage/timeseries?since=${encodeURIComponent(since)}${u.custom ? `&until=${encodeURIComponent(until)}` : ''}&interval=${u.step === 7 ? '1w' : '1d'}&group_by=${encodeURIComponent(m.group)}${pageTeam() ? `&team=${encodeURIComponent(pageTeam())}` : ''}`); // the range's days and as many before (the change), a row a day or, past 92 days, a week
+            const r = await readFrom(server, `/api/token-usage/timeseries?since=${encodeURIComponent(since)}${u.custom ? `&until=${encodeURIComponent(until)}` : ''}&interval=${u.step === 7 ? '1w' : '1d'}&group_by=${encodeURIComponent(m.group)}${pageTeam() ? `&team=${encodeURIComponent(pageTeam())}` : ''}`); // the range's days and as many before (the change), a row a day or, past 92 days, a week
             if (seq !== m.seq) return;
             if (!r.ok) throw await responseUpdateError(r, server) || new Error(String(r.status));
             m.data = (await r.json()).buckets || []; m.span = u; m.status = 'ok'; m.day = -1; m.turns = null;
@@ -251,7 +251,7 @@ async function loadTurns(agent, day) {
     const m = tabs.usage, server = machineNow();
     m.turns = { agent, day, rows: null }; draw('usage');
     try {
-        const r = await serverFetch(server, `/api/token-usage/turns?agent=${encodeURIComponent(agent)}&since=${encodeURIComponent(day + 'T00:00:00.000Z')}&until=${encodeURIComponent(new Date(Date.parse(day + 'T00:00:00Z') + 86400000).toISOString())}&order=cost&limit=8`);
+        const r = await readFrom(server, `/api/token-usage/turns?agent=${encodeURIComponent(agent)}&since=${encodeURIComponent(day + 'T00:00:00.000Z')}&until=${encodeURIComponent(new Date(Date.parse(day + 'T00:00:00Z') + 86400000).toISOString())}&order=cost&limit=8`);
         if (!r.ok) throw await responseUpdateError(r, server) || new Error(String(r.status));
         const rows = (await r.json()).turns || [];
         if (m.turns && m.turns.agent === agent && m.turns.day === day) m.turns.rows = rows;
