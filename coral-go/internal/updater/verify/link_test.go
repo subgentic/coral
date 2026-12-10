@@ -76,9 +76,8 @@ func TestOnlyNamedWorkflowsRequestAnIDTokenWithWriteAccess(t *testing.T) {
 		"promote.yml": "signs the promote manifest, on the protected promote branch, run by hand (the certificate the updater trusts for a promotion)",
 	}
 	others := map[string]string{
-		"docs.yml":                "deploys GitHub Pages: the Pages action asks for the token to authenticate the deployment",
-		"release-cache-warm.yml":  "the build provenance attestation of the cache payload manifest",
-		"sigstore-cert-probe.yml": "manual, read-only, signs a dummy file to check that certificates are issued as expected",
+		"docs.yml":               "deploys GitHub Pages: the Pages action asks for the token to authenticate the deployment",
+		"release-cache-warm.yml": "the build provenance attestation of the cache payload manifest",
 	}
 	dir := filepath.Join("..", "..", "..", "..", ".github", "workflows")
 	entries, err := os.ReadDir(dir)
