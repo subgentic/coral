@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"github.com/jmoiron/sqlx"
 	"log"
 	"strings"
 )
@@ -107,74 +108,72 @@ func listFactDerivationOf() string {
 // derivation is not this code's (a first open, an upgrade, a changed expression), a trigger is missing (a database a binary without them wrote to, or a manual edit of the schema) or a row has no facts yet. Every other open
 // costs three small reads. All in one transaction, so no write lands between the check and the triggers being in place.
 func (s *Store) ensureWorkflowListFacts(ctx context.Context) error {
-	tx, err := s.db.BeginTxx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS board_derivations (name TEXT PRIMARY KEY, version TEXT NOT NULL) WITHOUT ROWID`); err != nil {
-		return err
-	}
-	cols := append([]struct{ name, def, none string }{{"lst_state", "INTEGER NOT NULL DEFAULT 0", "0"}}, listFactCols...)
-	for _, c := range cols {
-		var n int
-		if err := tx.GetContext(ctx, &n, `SELECT COUNT(*) FROM pragma_table_info('task_workflows') WHERE name = ?`, c.name); err != nil {
+	return s.inTx(ctx, func(tx *sqlx.Tx) error {
+		if _, err := tx.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS board_derivations (name TEXT PRIMARY KEY, version TEXT NOT NULL) WITHOUT ROWID`); err != nil {
 			return err
 		}
-		if n == 0 {
-			if _, err := tx.ExecContext(ctx, `ALTER TABLE task_workflows ADD COLUMN `+c.name+` `+c.def); err != nil {
+		cols := append([]struct{ name, def, none string }{{"lst_state", "INTEGER NOT NULL DEFAULT 0", "0"}}, listFactCols...)
+		for _, c := range cols {
+			var n int
+			if err := tx.GetContext(ctx, &n, `SELECT COUNT(*) FROM pragma_table_info('task_workflows') WHERE name = ?`, c.name); err != nil {
+				return err
+			}
+			if n == 0 {
+				if _, err := tx.ExecContext(ctx, `ALTER TABLE task_workflows ADD COLUMN `+c.name+` `+c.def); err != nil {
+					return err
+				}
+			}
+		}
+		var stored string
+		if err := tx.GetContext(ctx, &stored, `SELECT COALESCE((SELECT version FROM board_derivations WHERE name = 'task_workflows_list_facts'), '')`); err != nil {
+			return err
+		}
+		var triggers, fresh int
+		if err := tx.GetContext(ctx, &triggers, `SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name IN (`+listFactTriggerNames+`)`); err != nil {
+			return err
+		}
+		if err := tx.GetContext(ctx, &fresh, `SELECT COUNT(*) FROM task_workflows WHERE lst_state = 0`); err != nil {
+			return err
+		}
+		if stored != listFactDerivation || triggers != len(listFactTriggerSQL()) || fresh > 0 {
+			if fresh > 0 {
+				if _, err := tx.ExecContext(ctx, `UPDATE task_workflows SET `+listFactAssign("data")+` WHERE lst_state = 0`); err != nil {
+					return err
+				}
+			}
+			res, err := tx.ExecContext(ctx, `UPDATE task_workflows SET `+listFactAssign("data")+` WHERE `+listFactDiffers())
+			if err != nil {
+				return err
+			}
+			if n, _ := res.RowsAffected(); n > 0 {
+				log.Printf("board: re-derived the task list facts of %d task workflow(s): they did not match the stored documents", n)
+			}
+		}
+		// the follow-ups of a task are the rows with its id here: a partial index of the few follow-ups, so task detail does not walk every workflow (#9560)
+		if _, err := tx.ExecContext(ctx, `CREATE INDEX IF NOT EXISTS idx_task_workflows_parent ON task_workflows(lst_parent) WHERE lst_parent > 0`); err != nil {
+			return err
+		}
+		if stored != listFactDerivation {
+			// CREATE TRIGGER IF NOT EXISTS keeps a trigger of the same name whatever its body: after a changed derivation the old triggers would derive every later write by the old expressions for good
+			for _, name := range []string{"task_workflows_lst_ai", "task_workflows_lst_au"} {
+				if _, err := tx.ExecContext(ctx, `DROP TRIGGER IF EXISTS `+name); err != nil {
+					return err
+				}
+			}
+		}
+		for _, q := range listFactTriggerSQL() {
+			if _, err := tx.ExecContext(ctx, q); err != nil {
 				return err
 			}
 		}
-	}
-	var stored string
-	if err := tx.GetContext(ctx, &stored, `SELECT COALESCE((SELECT version FROM board_derivations WHERE name = 'task_workflows_list_facts'), '')`); err != nil {
-		return err
-	}
-	var triggers, fresh int
-	if err := tx.GetContext(ctx, &triggers, `SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name IN (`+listFactTriggerNames+`)`); err != nil {
-		return err
-	}
-	if err := tx.GetContext(ctx, &fresh, `SELECT COUNT(*) FROM task_workflows WHERE lst_state = 0`); err != nil {
-		return err
-	}
-	if stored != listFactDerivation || triggers != len(listFactTriggerSQL()) || fresh > 0 {
-		if fresh > 0 {
-			if _, err := tx.ExecContext(ctx, `UPDATE task_workflows SET `+listFactAssign("data")+` WHERE lst_state = 0`); err != nil {
+		if stored != listFactDerivation {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO board_derivations (name, version) VALUES ('task_workflows_list_facts', ?) ON CONFLICT (name) DO UPDATE SET version = excluded.version`, listFactDerivation); err != nil {
 				return err
 			}
 		}
-		res, err := tx.ExecContext(ctx, `UPDATE task_workflows SET `+listFactAssign("data")+` WHERE `+listFactDiffers())
-		if err != nil {
-			return err
-		}
-		if n, _ := res.RowsAffected(); n > 0 {
-			log.Printf("board: re-derived the task list facts of %d task workflow(s): they did not match the stored documents", n)
-		}
-	}
-	// the follow-ups of a task are the rows with its id here: a partial index of the few follow-ups, so task detail does not walk every workflow (#9560)
-	if _, err := tx.ExecContext(ctx, `CREATE INDEX IF NOT EXISTS idx_task_workflows_parent ON task_workflows(lst_parent) WHERE lst_parent > 0`); err != nil {
-		return err
-	}
-	if stored != listFactDerivation {
-		// CREATE TRIGGER IF NOT EXISTS keeps a trigger of the same name whatever its body: after a changed derivation the old triggers would derive every later write by the old expressions for good
-		for _, name := range []string{"task_workflows_lst_ai", "task_workflows_lst_au"} {
-			if _, err := tx.ExecContext(ctx, `DROP TRIGGER IF EXISTS `+name); err != nil {
-				return err
-			}
-		}
-	}
-	for _, q := range listFactTriggerSQL() {
-		if _, err := tx.ExecContext(ctx, q); err != nil {
-			return err
-		}
-	}
-	if stored != listFactDerivation {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO board_derivations (name, version) VALUES ('task_workflows_list_facts', ?) ON CONFLICT (name) DO UPDATE SET version = excluded.version`, listFactDerivation); err != nil {
-			return err
-		}
-	}
-	return tx.Commit()
+
+		return nil
+	})
 }
 
 // artRefs is the expression of lst_art_refs over a document d: exactly what the team artifacts read takes from a workflow (the completion's artifacts, and the review's submitter, time and artifacts), empty for a

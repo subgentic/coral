@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/jmoiron/sqlx"
 	"regexp"
 	"strings"
 )
@@ -390,23 +391,21 @@ func (s *Store) OrderMergeTasks(ctx context.Context, queueID int64, taskIDs []in
 			return err
 		}
 	}
-	tx, err := s.db.BeginTxx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	// the others keep their relative order, behind the named ones
-	if _, err := tx.ExecContext(ctx, `UPDATE merge_entries SET position = position + ? WHERE queue_id = ? AND position > 0`, len(taskIDs), queueID); err != nil {
-		return err
-	}
-	now := nowUTC()
-	for i, t := range taskIDs {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO merge_entries (queue_id, task_id, board_id, position, added_by, added_at) VALUES (?, ?, ?, ?, ?, ?)
-			ON CONFLICT (queue_id, task_id) DO UPDATE SET position = excluded.position`, queueID, t, boards[i], i+1, who, now); err != nil {
+	return s.inTx(ctx, func(tx *sqlx.Tx) error {
+		// the others keep their relative order, behind the named ones
+		if _, err := tx.ExecContext(ctx, `UPDATE merge_entries SET position = position + ? WHERE queue_id = ? AND position > 0`, len(taskIDs), queueID); err != nil {
 			return err
 		}
-	}
-	return tx.Commit()
+		now := nowUTC()
+		for i, t := range taskIDs {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO merge_entries (queue_id, task_id, board_id, position, added_by, added_at) VALUES (?, ?, ?, ?, ?, ?)
+				ON CONFLICT (queue_id, task_id) DO UPDATE SET position = excluded.position`, queueID, t, boards[i], i+1, who, now); err != nil {
+				return err
+			}
+		}
+
+		return nil
+	})
 }
 
 // MergeEntriesOf lists what the record holds about a queue's tasks, with the batch number of each.

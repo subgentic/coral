@@ -395,40 +395,39 @@ func (s *Store) rekeyUnusableBoards(ctx context.Context) error {
 }
 
 func (s *Store) rekeyBoard(ctx context.Context, old string) error {
-	tx, err := s.db.BeginTxx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	var id string
-	for attempt := 0; ; attempt++ {
-		if attempt == 8 {
-			return fmt.Errorf("could not allocate a board id")
+	return s.inTx(ctx, func(tx *sqlx.Tx) error {
+		var err error
+		var id string
+		for attempt := 0; ; attempt++ {
+			if attempt == 8 {
+				return fmt.Errorf("could not allocate a board id")
+			}
+			if id, err = newBoardID(); err != nil {
+				return err
+			}
+			var taken int
+			if err := tx.GetContext(ctx, &taken, `SELECT (SELECT COUNT(*) FROM boards WHERE id = ?1 OR label = ?1) +
+				(SELECT COUNT(*) FROM board_rekeys WHERE old_id = ?1 OR new_id = ?1)`, id); err != nil {
+				return err
+			}
+			if taken == 0 {
+				break
+			}
 		}
-		if id, err = newBoardID(); err != nil {
+		for _, tc := range boardKeyColumns {
+			if _, err := tx.ExecContext(ctx, `UPDATE `+tc[0]+` SET `+tc[1]+` = ? WHERE `+tc[1]+` = ?`, id, old); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE boards SET id = ? WHERE id = ?`, id, old); err != nil {
 			return err
 		}
-		var taken int
-		if err := tx.GetContext(ctx, &taken, `SELECT (SELECT COUNT(*) FROM boards WHERE id = ?1 OR label = ?1) +
-			(SELECT COUNT(*) FROM board_rekeys WHERE old_id = ?1 OR new_id = ?1)`, id); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO board_rekeys (old_id, new_id, rekeyed_at) VALUES (?, ?, ?)`, old, id, nowUTC()); err != nil {
 			return err
 		}
-		if taken == 0 {
-			break
-		}
-	}
-	for _, tc := range boardKeyColumns {
-		if _, err := tx.ExecContext(ctx, `UPDATE `+tc[0]+` SET `+tc[1]+` = ? WHERE `+tc[1]+` = ?`, id, old); err != nil {
-			return err
-		}
-	}
-	if _, err := tx.ExecContext(ctx, `UPDATE boards SET id = ? WHERE id = ?`, id, old); err != nil {
-		return err
-	}
-	if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO board_rekeys (old_id, new_id, rekeyed_at) VALUES (?, ?, ?)`, old, id, nowUTC()); err != nil {
-		return err
-	}
-	return tx.Commit()
+
+		return nil
+	})
 }
 
 // backupBeforeRekey copies messageboard.db next to itself once (messageboard.db.pre-rekey,
