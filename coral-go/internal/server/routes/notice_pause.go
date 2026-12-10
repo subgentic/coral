@@ -29,8 +29,7 @@ func (h *SessionsHandler) PauseNotices(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body pauseNoticesRequest
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	sessionID, ok := h.noticeTarget(w, r, body)
@@ -59,8 +58,7 @@ func (h *SessionsHandler) ResumeNotices(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	var body pauseNoticesRequest
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	sessionID, ok := h.noticeTarget(w, r, body)

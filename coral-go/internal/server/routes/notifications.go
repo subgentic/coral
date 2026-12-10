@@ -218,8 +218,7 @@ func (h *NotificationHandler) Create(w http.ResponseWriter, r *http.Request) {
 		Level   string            `json:"level"`
 		Link    *NotificationLink `json:"link,omitempty"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	if body.Message == "" && body.Title == "" {
