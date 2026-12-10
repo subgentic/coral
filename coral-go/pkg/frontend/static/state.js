@@ -34,6 +34,7 @@ export function saveSessionDraft(key, text) {
 export const state = {
     currentSession: null,       // { type: "live"|"history", name: string, agent_type?: string, session_id?: string }
     coralWs: null,             // WebSocket for coral updates
+    boardMsgsRev: null,        // each board's message counter from this Coral's live feed (task #25540, board_chat.js); onBoardMsgsRev is told when it moves
     captureInterval: null,      // interval ID for auto-refreshing capture
     // Task #24634: whether a Needs you list read at `at` is still current. review_counts.js replaces it once the live feed carries the Inbox's change signatures
     // (inboxRev, the latest from websocket.js, and onInboxRev, told of each), with inboxFailed for a read that failed; until then, and from an older Coral, each

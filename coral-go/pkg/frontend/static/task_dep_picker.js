@@ -1,6 +1,9 @@
 /* The dependency picker in the create and edit task dialogs (moved out of tasks.js, #4996; no behaviour change). */
 import { state } from './state.js';
 import { escapeHtml, escapeAttr } from './utils.js';
+// tasks.js's dep-picker-change action calls this (task #25540 took this module off the start path:
+// only a dialog that drew the picker has loaded it). Either copy of the module may set it.
+state.depTags = id => _updateDepTags(id);
 
 export function _renderDepPicker(containerId, selectedIds = [], excludeTaskId = null, rows = state.currentBoardTasks) {
     const container = document.getElementById(containerId);

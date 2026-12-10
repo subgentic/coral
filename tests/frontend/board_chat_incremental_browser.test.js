@@ -6,6 +6,8 @@
 //   - a steady poll is one after_id request by the newest id shown, and its reply holds nothing;
 //   - a message posted meanwhile comes back in the next poll's reply, alone, and shows once;
 //   - showing the panel again for the same board (another agent of the team) loads no page.
+// Task #25540: with the live feed connected, the panel reads its board when the feed says the board's message counter moved (or every 15 s as a safety
+// read), not every 3 s. The quiet reads here are asked for by moving that counter in the page, as a feed frame does, so each one comes on cue.
 'use strict';
 
 const CDP = require('./helpers/cdp');
@@ -54,6 +56,10 @@ const check = (label, ok, detail) => { results.push(!!ok); console.log(`[${ok ? 
         console.log(`  (timed out waiting for ${what})`);
         return false;
     };
+    // A feed frame for this board whose message counter moved (a delete elsewhere, say), so the panel reads what follows its newest message. The value is
+    // negative, which the server never sends, so it never matches the counter the panel last read, nor one a real post makes next.
+    let nudges = 0;
+    const nudge = () => ev(`import(${S} + 'state.js').then(({ state }) => { state.boardMsgsRev = { ...(state.boardMsgsRev || {}), [${JSON.stringify(board)}]: ${-1 - nudges++} }; state.onBoardMsgsRev?.(); return true; })`);
     const kind = r => r.q.has('after_id') ? 'after' : r.q.get('limit') === '1' ? 'count' : 'page';
 
     try {
@@ -83,7 +89,8 @@ const check = (label, ok, detail) => { results.push(!!ok); console.log(`[${ok ? 
         check('with the board’s three messages', reqs[0].body?.messages?.length === 3 && Number.isInteger(newest));
 
         // ── A steady poll ──────────────────────────────────────────────────
-        await until(() => reqs.length >= 3 && settled(), 'two polls');
+        await nudge(); await until(() => reqs.length >= 2 && settled(), 'a poll');
+        await nudge(); await until(() => reqs.length >= 3 && settled(), 'two polls');
         const quiet = reqs.slice(1);
         check('each poll is one after_id request', quiet.length >= 2 && quiet.every(r => kind(r) === 'after'), JSON.stringify(quiet.map(kind)));
         check('by the newest id shown', quiet.every(r => r.q.get('after_id') === String(newest)), JSON.stringify(quiet.map(r => r.q.get('after_id'))));
@@ -107,7 +114,7 @@ const check = (label, ok, detail) => { results.push(!!ok); console.log(`[${ok ? 
         const keptTags = await ev(`[...document.querySelectorAll('#board-panel-msgs .mb-message')].map(n => n.__kept || null)`);
         check('the earlier messages are the same nodes after the new one arrives (not rebuilt)', JSON.stringify(keptTags) === JSON.stringify([null, 'm0', 'm1', 'm2']), JSON.stringify(keptTags));
         const newer = brought.body.messages[0].id;
-        await until(() => reqs.some(r => r.q.get('after_id') === String(newer) && r.body), 'a poll after it');
+        await nudge(); await until(() => reqs.some(r => r.q.get('after_id') === String(newer) && r.body), 'a poll after it');
         check('the next poll starts after it', reqs.some(r => r.q.get('after_id') === String(newer)));
 
         // ── The same board again (another agent of the team) ──────────────

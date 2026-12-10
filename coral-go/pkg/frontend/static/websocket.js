@@ -373,6 +373,7 @@ function _pushFeedNotifications(data) {
 }
 
 /** The agent being viewed: its header, status, branch, model and sleeping view follow the feed. */
+let _viewedRowSig = ''; // the open agent's last feed row, serialized (task #25540)
 function _syncViewedSession(data) {
     // Update status/summary/branch if we're viewing a live session
     if (state.currentSession && state.currentSession.type === "live") {
@@ -388,6 +389,9 @@ function _syncViewedSession(data) {
             s = data.sessions.find(s => s.name === state.currentSession.name && sessionServer(s) === curSrv);
         }
         if (s) {
+            // Task #25540: the open agent's row moved (its state, summary, files, a wait): the capture poll's slow beat goes back to 3 s (capture.js).
+            const sig = JSON.stringify({ ...s, staleness_seconds: 0, display_activity_hint_at: 0 }); // not the clocks: they move on every frame
+            if (sig !== _viewedRowSig) { if (_viewedRowSig) document.dispatchEvent(new CustomEvent('coral:agent-feed-moved')); _viewedRowSig = sig; }
             // Keep state in sync with backend (handles restarts
             // where session_id or name may change).
             // Only update session_id if we matched by session_id (not
@@ -464,6 +468,7 @@ function _syncViewedSession(data) {
 
 export function handleCoralMessage(data) {
     if (data.inbox_rev) { state.inboxRev = data.inbox_rev; state.onInboxRev?.(); } // the Needs you lists' signatures, all of them (task #24634, review_counts.js)
+    if (data.board_msgs_rev) { state.boardMsgsRev = data.board_msgs_rev; state.onBoardMsgsRev?.(); } // each board's message counter: an open Board panel reads when its board's moved (task #25540, board_chat.js)
     publishArtifactsRev(data.artifacts_rev, data.type === 'coral_update');
     // This machine's health (#3444, #3446): before a diff is merged into a full update below.
     applyMachineHealth(data);

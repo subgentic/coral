@@ -297,6 +297,7 @@ type coralFeed struct {
 	prevRunsJSON      string
 	prevArtifactsJSON string
 	prevInboxJSON     string
+	prevMsgsJSON      string // the board message counters it last sent (task #25540)
 	// the for-review events (#15996): on for a Hub's feed; the counter this connection has been told up to, and what the frame being built carries
 	reviewOn        bool
 	reviewSeq       int64
@@ -336,6 +337,9 @@ func (f *coralFeed) frame(tick *wsTick, pending []Notification, healthDelta map[
 		}
 		if len(tick.inboxRev) > 0 {
 			msg["inbox_rev"] = tick.inboxRev
+		}
+		if len(tick.msgsRev) > 0 {
+			msg["board_msgs_rev"] = tick.msgsRev
 		}
 		if healthNow != nil {
 			msg["machine_health"] = healthDelta
@@ -386,6 +390,7 @@ func (f *coralFeed) frame(tick *wsTick, pending []Notification, healthDelta map[
 	runsChanged := tick.runsJSON != f.prevRunsJSON
 	artifactsChanged := tick.artifactsJSON != f.prevArtifactsJSON
 	inboxChanged := tick.inboxJSON != f.prevInboxJSON
+	msgsChanged := tick.msgsJSON != f.prevMsgsJSON
 	reviewEvents, reviewGap := f.reviewEvents, f.reviewGap
 	if len(reviewEvents) > forReviewEventsPerFrame {
 		reviewEvents, reviewGap = reviewEvents[:forReviewEventsPerFrame], true
@@ -394,7 +399,7 @@ func (f *coralFeed) frame(tick *wsTick, pending []Notification, healthDelta map[
 	goalsChanged := tick.goalsJSON != f.prevGoalsJSON
 	hasNotifications := len(pending) > 0
 	healthChanged := len(healthDelta) > 0
-	if len(changed) > 0 || len(removed) > 0 || len(removedRemote) > 0 || serversChanged || runsChanged || goalsChanged || artifactsChanged || inboxChanged || reviewChanged || hasNotifications || healthChanged {
+	if len(changed) > 0 || len(removed) > 0 || len(removedRemote) > 0 || serversChanged || runsChanged || goalsChanged || artifactsChanged || inboxChanged || msgsChanged || reviewChanged || hasNotifications || healthChanged {
 		payload := map[string]any{"type": "coral_diff"}
 		if len(reviewEvents) > 0 { // artifact id and tagged only (#15996)
 			payload["for_review_events"] = reviewEvents
@@ -407,6 +412,9 @@ func (f *coralFeed) frame(tick *wsTick, pending []Notification, healthDelta map[
 		}
 		if inboxChanged && len(tick.inboxRev) > 0 {
 			payload["inbox_rev"] = tick.inboxRev
+		}
+		if msgsChanged && len(tick.msgsRev) > 0 {
+			payload["board_msgs_rev"] = tick.msgsRev
 		}
 		if healthChanged {
 			payload["machine_health"] = healthDelta
@@ -472,6 +480,7 @@ func (f *coralFeed) sent(kind coralFrame, tick *wsTick, healthDelta map[string]a
 	f.prevRunsJSON = tick.runsJSON
 	f.prevArtifactsJSON = tick.artifactsJSON
 	f.prevInboxJSON = tick.inboxJSON
+	f.prevMsgsJSON = tick.msgsJSON
 	if f.reviewOn { // told everything up to the counter the frame was built at (a gap says the rest was missed)
 		f.reviewSeq = f.reviewNow
 	}

@@ -42,7 +42,11 @@ func (s *Store) PostChiefCheckMessage(ctx context.Context, project string, trigg
 	if err != nil {
 		return 0, err
 	}
-	return id, tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	s.NoteMessagesChanged(project) // task #25540
+	return id, nil
 }
 
 type ChiefDeliveryKey struct {

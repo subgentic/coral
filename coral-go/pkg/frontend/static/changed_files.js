@@ -15,6 +15,7 @@ import { storeKey, readStars, writeStars } from './local_store.js';
 import { importOnce } from './import_once.js';
 import { morphHtml } from './dom_morph.js';
 import { serverFetch, serverForSession, sessionServer, currentServer, isCloud, dropBody } from './server_base.js';
+import { WAKE_EVENTS } from './poll_backoff.js';
 
 let _currentFiles = [];
 const _keyOf = s => s ? `${sessionServer(s)}|${s.name || ''}|${s.session_id || ''}` : ''; // the same key as session_header_updates.js whereKey
@@ -200,11 +201,16 @@ async function followRead(quiet = false) {
 // when it moved (#10485: the panel said 0 files changed for 8 s after a file was changed outside the agent). It stops by itself when the panel is not showing, the tab is hidden or the agent is not live.
 const watchMs = () => Number(window.__coralFilesWatchMs) || 4000; // tests seed window.__coralFilesWatchMs before the panel shows
 let _watch = null;
+// Task #25540 (sprint D6): after three reads in a row that found the same list, the watch reads every other beat (8 s, not 4 s); a key, a click, the tab or
+// the agent page coming back, or a change in this agent's live feed row, puts it back to every beat at once.
+let _filesIdle = 0, _filesSkip = 0, _filesWaking = false;
 function watchFiles() {
     if (_watch) return;
+    if (!_filesWaking) { _filesWaking = true; for (const e of [...WAKE_EVENTS, 'coral:agent-feed-moved']) document.addEventListener(e, () => { _filesIdle = 0; _filesSkip = 0; }, true); } // on at the first watch, not at load (the startup golden)
     _watch = setInterval(() => { // interval-ok: only while the Files panel shows for a live agent in a visible tab; it clears itself otherwise
         const cur = state.currentSession;
         if (!cur || cur.type !== 'live' || document.hidden || isSignedOut() || !filesPanelShowing()) { clearInterval(_watch); _watch = null; _refreshBlock = null; return; } // a signed-out page makes no /api request (#12444)
+        if (_filesIdle >= 3 && ++_filesSkip % 2) return;
         followRead(true);
     }, watchMs());
 }
@@ -455,7 +461,8 @@ export async function refreshChangedFiles(quiet = false, auto = false) { // quie
             if (_keyOf(state.currentSession) !== mine) { if (btn) btn.classList.remove('refreshing'); return; } // the answer is for an agent that is no longer open
             const wasPaused = JSON.stringify(pausedNow()), wasTotal = _totalChanged, wasTimedOut = timedOutNow();
             readPause(data, mine);
-            if (quiet && JSON.stringify(data.files || []) === JSON.stringify(_currentFiles) && JSON.stringify(data.worktree || null) === JSON.stringify(_worktree) && wasPaused === JSON.stringify(pausedNow()) && wasTotal === _totalChanged && wasTimedOut === timedOutNow()) return;
+            if (quiet && JSON.stringify(data.files || []) === JSON.stringify(_currentFiles) && JSON.stringify(data.worktree || null) === JSON.stringify(_worktree) && wasPaused === JSON.stringify(pausedNow()) && wasTotal === _totalChanged && wasTimedOut === timedOutNow()) { _filesIdle++; return; }
+            _filesIdle = 0;
             _currentFiles = data.files || [];
             _worktree = data.worktree && typeof data.worktree === 'object' ? data.worktree : null; paintWhere();
             _notGit = data.is_git === false;
