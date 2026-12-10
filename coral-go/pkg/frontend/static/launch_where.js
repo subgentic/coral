@@ -97,6 +97,8 @@ async function read(p, mine) {
     const type = kindType(p.kind);
     let cli = null;
     if (type) { try { cli = await ask(server, '/api/system/cli-check', { type, signin: '1' }); } catch { cli = null; } }
+    const refused = cli && cli.found === false && typeof cli.refused === 'string' && cli.refused; // found and not used (an agent works in its folder, #12053): its own words, as the banner under the provider says them (task #25524)
+    if (refused) { try { cli.refusedWords = (await importOnce('./cli_refused_words.js')).refusedWords(cli.install_note); } catch { cli.refusedWords = null; } }
     if (p.seq !== mine) return;
     const others = cli && cli.found === false && cli.supported !== false ? await installedOthers(server, p.kind, type) : []; // a way out: the agents that computer has (#596)
     if (p.seq !== mine) return;
@@ -270,6 +272,14 @@ function checkItems(p, where, cli, type, checks, others = []) {
     if (type && cli) {
         const name = type.charAt(0).toUpperCase() + type.slice(1);
         if (cli.supported === false) items.push({ tone: 'fail', title: `${name} is not offered on ${here}`, detail: cli.message || '' });
+        else if (cli.found === false && typeof cli.refused === 'string' && cli.refused) { // found, and a launch refuses it where it is: not 'not installed', which installing again would not fix (task #25524)
+            const local = isLocalServer(_effectiveServer(launch.server)) && !isCloud(), w = cli.refusedWords || { kind: 'other' }, at = w.path || 'It';
+            const fixes = others.map(t => ({ label: `Use ${TYPE_NAMES[t]}`, run: () => pickType(p.kind, t) }));
+            if (local) fixes.push({ label: 'Settings > Providers', run: () => openProviders(p) });
+            const line = w.kind === 'agent' ? `${at} is inside ${w.agent}'s working folder (${w.folder}).` : w.kind === 'temp' ? `${at} is in a temporary folder.` : w.kind === 'data' ? `${at} is in Coral's data folder.` : `${at} is in a folder a launch refuses.`;
+            items.push({ tone: 'fail', title: `${name} is found but not used on ${here}`, fixes, detail: `${line} ${w.kind === 'agent' ? `Archive ${w.agent} or restart it in a project folder, ` : 'Install it somewhere else, '}${local ? 'or set the CLI\'s path in Settings > Providers, ' : ''}then check again.`,
+                why: w.kind === 'agent' ? `archive ${w.agent} or restart it in a project folder${local ? `, or set the path of ${name} in Settings > Providers` : ''}` : `install ${name} somewhere else${local ? ', or set its path in Settings > Providers' : ''}` });
+        }
         else if (cli.found === false) { // the way out (#596): an agent that computer has, or the CLI's path in Settings > Providers
             const local = isLocalServer(_effectiveServer(launch.server)) && !isCloud();
             const fixes = others.map(t => ({ label: `Use ${TYPE_NAMES[t]}`, run: () => pickType(p.kind, t) }));
