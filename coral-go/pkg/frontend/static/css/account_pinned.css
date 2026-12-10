@@ -1,0 +1,3 @@
+/* The Hub's pinned Coral version under the email in the account menu (task #25573; account_pinned.js) */
+.cloud-account-email:has(+ .cloud-account-version) { border-bottom: 0; margin-bottom: 0; padding-bottom: 2px; } /* the version line sits under the email and carries the rule */
+.cloud-account-version { padding: 0 10px 8px; font-size: var(--fs-sm, 12px); opacity: .6; border-bottom: 1px solid var(--border, var(--fx-navy-line)); margin-bottom: 4px; }
