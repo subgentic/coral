@@ -506,7 +506,7 @@ func (o *IdentityObserver) refuse(w http.ResponseWriter, status int, code, msg s
 	o.mu.Lock()
 	o.refused[code]++
 	o.mu.Unlock()
-	writeJSON(w, status, map[string]any{"error": msg, "code": code})
+	writeErrorWith(w, status, msg, map[string]any{"code": code})
 }
 
 // refuseDetail is refuse with a short detail code (#95: other_user or unattributed).
@@ -514,7 +514,7 @@ func (o *IdentityObserver) refuseDetail(w http.ResponseWriter, status int, code,
 	o.mu.Lock()
 	o.refused[code]++
 	o.mu.Unlock()
-	writeJSON(w, status, map[string]any{"error": msg, "code": code, "detail": detail})
+	writeErrorWith(w, status, msg, map[string]any{"code": code, "detail": detail})
 }
 
 // classify names the caller of a request that carries no session token.
