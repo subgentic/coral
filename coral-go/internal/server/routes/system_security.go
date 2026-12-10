@@ -60,8 +60,7 @@ func (h *SystemHandler) DatabaseSecurityStatus(w http.ResponseWriter, r *http.Re
 // password/key and takes effect after a successful restart/unlock.
 func (h *SystemHandler) SetDatabaseSecurity(w http.ResponseWriter, r *http.Request) {
 	var raw map[string]json.RawMessage
-	if err := decodeJSON(r, &raw); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &raw) {
 		return
 	}
 	for key := range raw {
@@ -80,15 +79,13 @@ func (h *SystemHandler) SetDatabaseSecurity(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	if mode != "disabled" && !dbcrypt.FeatureAvailable() {
-		writeJSON(w, http.StatusNotImplemented, map[string]any{
-			"error":      "experimental database encryption is not included in this standard build",
+		writeErrorWith(w, http.StatusNotImplemented, "experimental database encryption is not included in this standard build", map[string]any{
 			"error_code": "encryption_unavailable",
 		})
 		return
 	}
 	if effective := dbcrypt.EffectiveMode(); effective != "disabled" && mode != effective {
-		writeJSON(w, http.StatusConflict, map[string]any{
-			"error":      "changing encryption mode requires the explicit offline migration command",
+		writeErrorWith(w, http.StatusConflict, "changing encryption mode requires the explicit offline migration command", map[string]any{
 			"error_code": "migration_required",
 		})
 		return
@@ -99,8 +96,7 @@ func (h *SystemHandler) SetDatabaseSecurity(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	if !dbcrypt.FeatureAvailable() && current.DatabaseEncryption != "" && current.DatabaseEncryption != "disabled" {
-		writeJSON(w, http.StatusConflict, map[string]any{
-			"error":      "saved encryption settings require an encryption-enabled build; refusing to replace them",
+		writeErrorWith(w, http.StatusConflict, "saved encryption settings require an encryption-enabled build; refusing to replace them", map[string]any{
 			"error_code": "encryption_unavailable",
 		})
 		return
