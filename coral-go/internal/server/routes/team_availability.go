@@ -96,9 +96,9 @@ type boardStatusSnapshot struct {
 	sessions          []store.LiveSession
 	subs              []board.Subscriber
 	bySession         map[string]board.Subscriber // a subscriber by its session name
-	tasks             []board.Task                // the board's open tasks
-	reviews           []board.Task                // the tasks in a review, with their workflows (the health report's open-review lines)
-	underReview       map[int64]string            // task id -> assignee, for tasks waiting on their completion review
+	tasks             []board.Task                // the board's open tasks (shared: read only)
+	reviews           []board.Task                // the tasks in a review, with their workflows (the health report's open-review lines; shared: read only)
+	underReview       map[int64]string            // task id -> assignee, for tasks waiting on their completion review (shared: read only)
 	live              map[string]bool             // session ids with a live terminal
 	events            map[string][]store.AgentEvent
 	waitsBySubscriber map[string]*board.RegisteredWait
@@ -224,16 +224,13 @@ func (h *SessionsHandler) loadBoardStatus(r *http.Request, trace *phaseTrace, na
 	if includeActivity && !activityAuthorized(snap.subs, activityCaller) {
 		return nil, &statusError{forbidden: true, msg: "activity context requires an active Orchestrator or Operator subscription"}
 	}
-	// Only open tasks matter here; see ListOpenTasks for why not ListTasks.
-	if snap.tasks, err = h.bs.ListOpenTaskStates(ctx, name); err != nil {
+	// Only open tasks matter here; see ListOpenTasks for why not ListTasks. They are kept until a task changes (#25662): every open sidebar polls this, and reloading
+	// and sorting the whole open set on each call was the server's largest source of memory churn under load. Shared with other calls: read only.
+	tasks, err := h.bs.BoardTaskStates(ctx, name)
+	if err != nil {
 		return nil, internal(err)
 	}
-	if snap.reviews, err = h.bs.ListReviewStates(ctx, name); err != nil {
-		return nil, internal(err)
-	}
-	if snap.underReview, err = h.bs.TasksUnderReview(ctx, name); err != nil {
-		return nil, internal(err)
-	}
+	snap.tasks, snap.reviews, snap.underReview = tasks.Open, tasks.Reviews, tasks.UnderReview
 	trace.endPool("db_board_snapshot", h.db, "subscribers", len(snap.subs), "tasks", len(snap.tasks))
 	trace.begin("terminal_discovery")
 	runtime, err := h.discoverAgents(r)
