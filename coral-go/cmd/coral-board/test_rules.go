@@ -151,13 +151,16 @@ func submitTestProblems(dir, head, baseFlag, note string, taskText func() string
 		return nil
 	}
 	top = strings.TrimSpace(top)
-	base := nearestBase(git, head)
+	var base string
 	if baseFlag != "" {
+		// resolved first, and the branch scan skipped: origin holds thousands of ci/* branches, and the scan used the whole 60 s of the context, so every git after it failed (task #25587)
 		b, problem := explicitBase(git, head, baseFlag)
 		if problem != "" {
 			return []string{problem}
 		}
 		base = b
+	} else {
+		base = nearestBase(git, head)
 	}
 	if base == "" {
 		return nil // no base to compare with: nothing to read
@@ -207,7 +210,7 @@ func submitTestProblems(dir, head, baseFlag, note string, taskText func() string
 }
 
 // baseRefs are the branches a commit can be based on: main, and the release and trial branches a candidate is cut from.
-const baseRefs = "refs/remotes/origin/release refs/remotes/origin/devops refs/remotes/origin/trial refs/remotes/origin/ci"
+const baseRefs = "refs/remotes/origin/release refs/remotes/origin/devops"
 
 // nearestBase is the merge-base of head with the branch it is closest to (task #25343): a commit on a release or trial branch is compared with that branch's fork point, not with
 // main's, which is older and put every commit between them into the diff (hundreds of suites for a two-file change). "" when none of the branches shares history with head.
@@ -241,6 +244,9 @@ func nearestBase(git func(args ...string) (string, bool), head string) string {
 // explicitBase resolves --base (task #25584): the commit the submit is built on, so a one-file fix on top of a trial chain is compared with that chain and not with main's 258 files.
 // It must be an ancestor of head, else a "base" could hide the changes under it.
 func explicitBase(git func(args ...string) (string, bool), head, base string) (string, string) {
+	if strings.HasPrefix(base, "-") {
+		return "", "--base " + base + " is not a commit: a name that starts with - is refused"
+	}
 	out, ok := git("rev-parse", "--verify", "--quiet", base+"^{commit}")
 	if !ok {
 		return "", "--base " + base + " is not a commit here"
