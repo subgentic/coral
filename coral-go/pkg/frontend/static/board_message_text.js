@@ -37,14 +37,15 @@ export function replyWithHtml(m) {
     return `<div class="mb-reply-with">${m2 ? 'Reply with: <code>' + escapeHtml(m2[1]) + '</code>' : escapeHtml(line)}</div>`;
 }
 
-/** A question (post --ask, #7794): Question, then answered, or withdrawn by its asker (task #25483); the title says who it waits on. */
-export function askBadge(m, short = false) {
+/** A question (post --ask, #7794): a small "Question" mark on the message, "answered" once each member it asks has answered; the title says who it still waits on. Words, not colour alone.
+ *  Withdrawn by its asker (task #25483): closed but never answered, so it says withdrawn, its title is the server's note, and it is no mb-ask-badge (neither the open amber nor the answered mark). */
+export function askBadge(m, short = false) { // short: a table head's word, Answered (mock v4)
     const ask = m && m.ask;
     if (!ask || typeof ask !== 'object') return '';
     const open = Array.isArray(ask.open) ? ask.open.map(String) : [], w = ask.withdrawn === true;
-    const done = w || ask.answered === true || !open.length, word = w ? 'withdrawn' : 'answered';
-    const title = w ? 'Withdrawn: nobody owes an answer' : done ? 'Answered: each member it asks has replied, or it was closed' : `A question: waiting on ${open.join(', ')}`;
-    return `<span class="chip chip-tag mb-external-badge mb-ask-badge${done ? ' is-' + word : ''}" title="${escapeAttr(title)}">${done && short ? title.split(':')[0] : `Question${done ? ' \u00b7 ' + word : ''}`}</span>`;
+    const done = ask.answered === true || open.length === 0, word = w ? 'withdrawn' : 'answered';
+    const title = w ? ask.closed_note || word : done ? 'Answered: each member it asks has replied, or it was closed' : `A question: waiting on ${open.join(', ')}`;
+    return `<span class="chip chip-tag mb-external-badge ${w ? 'is-withdrawn' : 'mb-ask-badge' + (done ? ' is-answered' : '')}" title="${escapeAttr(title)}">${done && short ? (w ? 'Withdrawn' : 'Answered') : `Question${done ? ' \u00b7 ' + word : ''}`}</span>`;
 }
 
 /** A board chat message a Coral Hub user sent through the Hub (#3377). origin is set by the
