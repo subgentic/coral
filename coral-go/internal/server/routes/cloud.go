@@ -178,10 +178,10 @@ func (h *CloudHandler) Rekey(w http.ResponseWriter, r *http.Request) {
 	switch ks.State {
 	case "refused":
 	case "unreadable": // an I/O or access error, not a refusal of the key: no re-key (#3698)
-		writeJSON(w, http.StatusConflict, map[string]any{"error": store.ErrKeyNotRefused.Error() + ": " + ks.Message, "code": "key_unreadable", "state": ks.State})
+		writeErrorWith(w, http.StatusConflict, store.ErrKeyNotRefused.Error()+": "+ks.Message, map[string]any{"code": "key_unreadable", "state": ks.State})
 		return
 	default:
-		writeJSON(w, http.StatusConflict, map[string]any{"error": store.ErrRekeyNotNeeded.Error(), "code": "rekey_not_needed", "state": ks.State})
+		writeErrorWith(w, http.StatusConflict, store.ErrRekeyNotNeeded.Error(), map[string]any{"code": "rekey_not_needed", "state": ks.State})
 		return
 	}
 	if m := h.manager(); m != nil {
@@ -266,10 +266,7 @@ func (h *CloudHandler) refuseCloud(w http.ResponseWriter, r *http.Request, allow
 	if allow&allowDashboard != 0 {
 		// The Settings screen shows this as is, with a copy button for the command
 		// (#3285): connecting is for someone at this computer, never a remote browser.
-		writeJSON(w, http.StatusForbidden, map[string]string{
-			"error": "Connecting happens on the computer running Coral. Open Coral on that computer and choose Connect.",
-			"code":  "local_dashboard_required",
-		})
+		writeError(w, http.StatusForbidden, "local_dashboard_required", "Connecting happens on the computer running Coral. Open Coral on that computer and choose Connect.")
 	} else {
 		errForbidden(w, "Only `coral cloud connect`, run as the user Coral runs as on this computer, can do this")
 	}

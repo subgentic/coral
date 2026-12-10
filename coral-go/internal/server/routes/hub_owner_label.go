@@ -174,19 +174,19 @@ func (h *CloudHandler) ArmOwnerLabel(w http.ResponseWriter, r *http.Request) {
 		errInternalServer(w, "the owner record could not be read")
 		return
 	case h.ownerIsTeam(r.Context()):
-		writeJSON(w, http.StatusConflict, map[string]string{"code": "team_machine", "error": "this computer belongs to a Coral Hub organisation: its owners are the organisation's, and there is no person to confirm"})
+		writeError(w, http.StatusConflict, "team_machine", "this computer belongs to a Coral Hub organisation: its owners are the organisation's, and there is no person to confirm")
 		return
 	case !missing:
-		writeJSON(w, http.StatusConflict, map[string]string{"code": "owner_label_set", "error": "this computer already has an owner recorded, or is not linked to Coral Hub"})
+		writeError(w, http.StatusConflict, "owner_label_set", "this computer already has an owner recorded, or is not linked to Coral Hub")
 		return
 	case !h.connectedToEnrolledHub():
-		writeJSON(w, http.StatusConflict, map[string]string{"code": "hub_not_connected", "error": "Coral Hub is not connected to the hub this computer was linked to"})
+		writeError(w, http.StatusConflict, "hub_not_connected", "Coral Hub is not connected to the hub this computer was linked to")
 		return
 	}
 	if _, _, several := ownerCandidate(routekit.OwnerNow()); several {
 		wait := int(ownerSeveralClearsIn(routekit.OwnerNow())/time.Second) + 1
 		w.Header().Set("Retry-After", strconv.Itoa(wait))
-		writeJSON(w, http.StatusConflict, map[string]any{"code": "several_hub_users", "error": textSeveralHubUsers, "retry_after": wait})
+		writeErrorWith(w, http.StatusConflict, textSeveralHubUsers, map[string]any{"code": "several_hub_users", "retry_after": wait})
 		return
 	}
 	until, ok, retry := armOwnerAdoption(routekit.OwnerNow(), "")
@@ -237,10 +237,10 @@ func (h *CloudHandler) armAddedLinkOwner(w http.ResponseWriter, r *http.Request,
 		errNotFound(w, "No Hub added at that address")
 		return
 	case link.OwnerUser != "":
-		writeJSON(w, http.StatusConflict, map[string]string{"code": "owner_label_set", "error": "this Hub link already has an owner recorded"})
+		writeError(w, http.StatusConflict, "owner_label_set", "this Hub link already has an owner recorded")
 		return
 	case link.State == store.LinkStateRemoving:
-		writeJSON(w, http.StatusConflict, map[string]string{"code": "link_removing", "error": "this Hub link is being removed"})
+		writeError(w, http.StatusConflict, "link_removing", "this Hub link is being removed")
 		return
 	}
 	until, ok, retry := armOwnerAdoption(routekit.OwnerNow(), link.LinkID)
