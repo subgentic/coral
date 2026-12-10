@@ -4,6 +4,8 @@
  * Laid out as the Waste card is: the range is the page's own, the Team select narrows it. Built with the DOM and textContent: a name is written by its owner. */
 import { importOnce } from './import_once.js';
 import { isCloud } from './server_base.js';
+import { loadStyles } from './lazy_styles.js';
+await loadStyles('analytics_tabs.css'); // the chart's lines, dots and axis text are styled there
 const { dataTable, tableState, el } = await importOnce('./data_table.js');
 const { rangeFor } = await importOnce('./analytics_limit_waits.js');
 const I = await importOnce('./analytics_info.js');
@@ -77,7 +79,7 @@ export function outsideCard(m, redraw) {
     if (m.days.length) {
         const phone = typeof matchMedia === 'function' && matchMedia('(max-width: 767px)').matches;
         const pts = m.days.map(d => ({ value: d.calls, label: shortDay(d.day) }));
-        const chart = V.lineChart(pts, { phone, dots: true, texts: m.days.map(d => `${d.day}: ${d.calls} outside calls`), w: 440 });
+        const chart = V.lineChart(pts, { fmt: v => String(Math.round(v)), phone, dots: true, texts: m.days.map(d => `${d.day}: ${d.calls} outside calls`), w: 440 });
         const wrap = el('div', 'oc-chart');
         wrap.setAttribute('role', 'img');
         wrap.setAttribute('aria-label', `Outside calls per day: ${m.days.map(d => `${d.day} ${d.calls}`).join(', ')}`);

@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const { coralReady } = require('./helpers/wait');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
+const fs = require('node:fs');
 
 const BODY = () => ({
     days_asked: 7, team: '', generated_at: new Date().toISOString(), bucket: 'day',
@@ -28,6 +29,7 @@ const BODY = () => ({
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const run = async (name, fn) => { try { await fn(); console.log('PASS ' + name); } catch (e) { console.log('FAIL ' + name + ': ' + (e && e.message)); process.exitCode = 1; } };
     const text = sel => ev(`document.querySelector(${JSON.stringify(sel)})?.textContent.replace(/\\s+/g, ' ').trim() || ''`);
+    const shot = async name => { const dir = process.env.CORAL_SCREENSHOT_DIR; if (!dir) return; await ev(`document.getElementById('cost-outside-section')?.scrollIntoView({ block: 'start' }); true`); await new Promise(r => setTimeout(r, 400)); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(`${dir}/${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
     const reqs = () => ev(`window.__oc.reqs.slice()`);
     const setRange = v => ev(`(() => { const s = document.getElementById('cost-time-range'); s.value = ${JSON.stringify(v)}; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
     const setBody = (status, body) => ev(`window.__oc.status = ${status}; window.__oc.body = ${JSON.stringify(body)}; true`);
@@ -45,6 +47,7 @@ const BODY = () => ({
         await ev(`window.switchNavTab('tokens'); true`);
         await waitFor(`!!document.querySelector('#cost-outside .lw-card')`, 'the Outside calls card on the Overview', 15000);
 
+        await shot('outside-calls-1280');
         await run('the card has its title, the three figures and the chart', async () => {
             assert.equal(await text('#cost-outside .lw-sec'), 'Outside calls');
             assert.deepEqual(await ev(`[...document.querySelectorAll('#cost-outside .lw-kpi')].map(k => [k.querySelector('b').textContent, k.querySelector('span').textContent])`), [['120', 'outside calls'], ['5', 'services'], ['4', 'agents']]);
@@ -119,6 +122,7 @@ const BODY = () => ({
             assert.ok(await ev(`(() => { const s = document.querySelector('#cost-outside .oc-chart svg').getBoundingClientRect(); return s.width > 0 && s.right <= innerWidth; })()`), 'the chart fits');
             const labels = await ev(`[...document.querySelectorAll('#cost-outside table')[2].querySelector('tbody tr').children].filter(td => !td.classList.contains('dt-tone-primary')).map(td => getComputedStyle(td, '::before').content.replace(/"/g, ''))`);
             assert.deepEqual(labels, ['Team', 'Most called', 'Calls'], JSON.stringify(labels));
+            await shot('outside-calls-390');
         });
     } finally { await client.close(); }
 })().catch(e => { console.error('FAIL', e); process.exit(1); });
