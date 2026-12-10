@@ -3,6 +3,7 @@
 import io
 import json
 import os
+import re
 import sys
 import unittest
 import zipfile
@@ -499,7 +500,18 @@ class T(unittest.TestCase):
         cfg = gate_check.load_config(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".github", "gate.json"))
         for n in ("go-tests", "go-race", "cdp-gate"):
             self.assertIn(n, cfg["always"], "dropping a heavy gate from gate.json needs the owner: the known-red input is the way to accept a red suite (#8643)")
-        self.assertEqual(cfg.get("cdp_parts"), 10, "the cdp-gate matrix has ten parts")
+
+    def test_gate_json_cdp_parts_is_the_number_of_matrix_entries_in_cdp_gate_yml(self):
+        """cdp_parts is what the accepted-red path compares parts_reported with (one results.json per matrix entry) and the minimum of matrix jobs in a full run: it
+        drifted to 10 while the matrix grew to 13 and then 16 (task #25550). It must equal the entries of the cdp job's matrix."""
+        import gate_check
+        root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+        cfg = gate_check.load_config(os.path.join(root, ".github", "gate.json"))
+        text = open(os.path.join(root, ".github", "workflows", "cdp-gate.yml")).read()
+        matrix = text.split("        include:\n", 1)[1].split("    steps:", 1)[0]
+        entries = re.findall(r'^\s+- \{ name: "', matrix, re.M)
+        self.assertGreater(len(entries), 4)
+        self.assertEqual(cfg.get("cdp_parts"), len(entries), "gate.json cdp_parts must equal the matrix entries of cdp-gate.yml (a change to gate.json needs the code owners)")
 
     def test_main_rejects_a_bad_argument_before_any_request(self):
         for argv in (["x"], ["x", "a/b", "c" * 40], ["x", "a/b", "c" * 40, "bad actor;rm"], ["x", "a b", "c" * 40, "ok"], ["x", "a/b", "zz", "ok"]):
