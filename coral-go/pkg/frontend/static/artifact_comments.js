@@ -501,36 +501,32 @@ export function attachComments(dialog, body, host, opts = {}) {
     });
     // A hidden panel is out of reach at every width; an open sheet also removes the document behind it from Tab and screen readers.
     const footEl = dialog.querySelector('.artifact-viewer-foot'); // the viewer's footer (Approve, Request changes, Close): a phone's sheet ends above it, never over it (#15165)
-    let footFrame = 0;
+    const needsFootRoom = () => phone.matches && sheet() && panel.classList.contains('ac-sheet-open');
+    const writeFootRoom = bottom => {
+        if (panel.style.bottom !== bottom) panel.style.bottom = bottom;
+        const foot = bottom || '0px';
+        if (panel.style.getPropertyValue('--ac-foot') !== foot) panel.style.setProperty('--ac-foot', foot);
+    };
+    const measureFootRoom = () => {
+        if (!needsFootRoom()) { writeFootRoom(''); return; }
+        const box = (panel.offsetParent || dialog).getBoundingClientRect();
+        const footTop = footEl?.getClientRects().length ? footEl.getBoundingClientRect().top : Infinity;
+        const reviewTop = !reviewBar.hidden && reviewBar.getClientRects().length ? reviewBar.getBoundingClientRect().top : Infinity;
+        writeFootRoom(`${Math.max(0, Math.round(box.bottom - Math.min(box.bottom, footTop, reviewTop)))}px`);
+    };
+    // Resize delivery runs after layout and before paint. A later animation frame
+    // could move the sheet between a pointer's geometry read and its click.
+    const footObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(measureFootRoom) : null;
+    if (footEl) footObserver?.observe(footEl);
+    footObserver?.observe(reviewBar);
+    footObserver?.observe(host);
     const footRoom = () => {
-        // Desktop and closed sheets reserve no room: do not flush page-wide styles
-        // just to compute geometry that this branch will discard.
-        const needsRoom = () => phone.matches && sheet() && panel.classList.contains('ac-sheet-open');
-        const write = bottom => {
-            if (panel.style.bottom !== bottom) panel.style.bottom = bottom;
-            const foot = bottom || '0px';
-            if (panel.style.getPropertyValue('--ac-foot') !== foot) panel.style.setProperty('--ac-foot', foot);
-        };
-        if (!needsRoom()) {
-            if (footFrame) cancelAnimationFrame(footFrame);
-            footFrame = 0;
-            write('');
-            return;
-        }
-        if (footFrame) return;
-        footFrame = requestAnimationFrame(() => {
-            footFrame = 0;
-            if (!needsRoom()) { write(''); return; }
-            // paint, sheet and review updates can all arrive in one turn. Read
-            // their final geometry together, then write the sheet's room once.
-            const box = (panel.offsetParent || dialog).getBoundingClientRect();
-            const footTop = footEl?.getClientRects().length ? footEl.getBoundingClientRect().top : Infinity;
-            const reviewTop = !reviewBar.hidden && reviewBar.getClientRects().length ? reviewBar.getBoundingClientRect().top : Infinity;
-            write(`${Math.max(0, Math.round(box.bottom - Math.min(box.bottom, footTop, reviewTop)))}px`);
-        });
+        if (!needsFootRoom()) { writeFootRoom(''); return; }
+        if (!footObserver) { measureFootRoom(); return; }
+        footObserver.unobserve(host);
+        footObserver.observe(host);
     };
 
-    if (footEl && typeof ResizeObserver === 'function') new ResizeObserver(footRoom).observe(footEl); if (typeof ResizeObserver === 'function') new ResizeObserver(footRoom).observe(reviewBar); // the Send comments bar is between the file and the footer: the sheet ends above it too (task #23425) // the review buttons arrive after the viewer opens
     function syncInert() {
         footRoom();
         const open = panel.classList.contains('ac-sheet-open');
