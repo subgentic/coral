@@ -159,8 +159,7 @@ func (h *SessionsHandler) TeamCommit(w http.ResponseWriter, r *http.Request) {
 		Message           string `json:"message"`
 		IncludeSecretLike bool   `json:"include_secret_like"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	msg := strings.TrimSpace(strings.ReplaceAll(body.Message, "\x00", ""))
@@ -265,5 +264,5 @@ func commitFailed(w http.ResponseWriter, why string, out []byte) {
 	if len(text) > maxCommitOutput {
 		text = text[:maxCommitOutput] + "…"
 	}
-	writeJSON(w, http.StatusConflict, map[string]any{"error": why + ".", "code": "commit_failed", "output": text})
+	writeErrorWith(w, http.StatusConflict, why+".", map[string]any{"code": "commit_failed", "output": text})
 }
