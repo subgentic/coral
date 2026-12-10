@@ -1,9 +1,12 @@
 // Dashboard-only bylines. Person keys come from the server, never from message text.
 import { importOnce } from './import_once.js';
 let personUI, writerUI;
+// Whether a byline can show: the people and the writers are read only once someone other than this computer's own person wrote in the agent (task #25446).
 async function ready(server, session) {
     [personUI, writerUI] = await Promise.all([importOnce('./people.js'), importOnce('./agent_writers.js')]);
+    if (!writerUI.writersNeeded(session, server)) return false;
     await Promise.all([personUI.loadPeople(false, server), writerUI.loadWriters(session, server, true), loadStyles('chat_people.css')]);
+    return true;
 }
 import { loadStyles } from './lazy_styles.js';
 
@@ -20,8 +23,10 @@ function paintBubble(el) {
 }
 export async function decorateBubble(el, key, server, session) {
     bubbles.set(el, { key, server, session });
-    await ready(server, session);
-    if (el.isConnected) paintBubble(el);
+    const first = (await importOnce('./agent_writers.js')).noteWriter(session, server, key);
+    if (!await ready(server, session)) return;
+    if (first) repaint(); // the bubbles and the composer drawn before it now know there is someone else
+    else if (el.isConnected) paintBubble(el);
 }
 function paintAs(el) {
     const { server, session } = composers.get(el), slot = el.querySelector('.agent-send-as');
@@ -41,8 +46,7 @@ function paintAs(el) {
 }
 export async function paintComposer(toolbar, server, session) {
     composers.set(toolbar, { server, session });
-    await ready(server, session);
-    if (toolbar.isConnected) paintAs(toolbar);
+    if (await ready(server, session) && toolbar.isConnected) paintAs(toolbar);
 }
 
 function repaint() {

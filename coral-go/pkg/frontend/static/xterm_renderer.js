@@ -966,7 +966,7 @@ export function connectTerminalWs(name, agentType, sessionId, server) {
             const id = String(data.id);
             _humanInputMarkers.get(id)?.dispose();
             _humanInputMarkers.delete(id);
-            importOnce('./agent_writers.js').then(m => m.loadWriters(sessionId, srv, true)).catch(() => {});
+            importOnce('./agent_writers.js').then(m => { if (m.writersNeeded(sessionId, srv)) m.loadWriters(sessionId, srv, true); }).catch(() => {});
         } else if (data.type === "terminal_closed") {
             _paneClosed = true;
             _setDisconnectedBadge(false);
