@@ -160,9 +160,9 @@ const BASE = require('./test_base').BASE;
             await ev(`document.querySelector('#mb-messages > .mb-message[data-message-id="${withdrawnQ}"]').scrollIntoView({ block: 'center' }); true`); await settle(150);
             await shot(`board-table-withdrawn-${w}-dark`); // before the checks: on the old code this is the before picture
             assert.deepEqual(await badgeOf(withdrawnQ), { head: ['Withdrawn'], chat: ['Question · withdrawn'], open: false }, `${w}: the withdrawn question says Withdrawn, never Answered`);
-            const look = await ev(`(() => { const b = document.querySelector('#mb-messages > .mb-message[data-message-id="${withdrawnQ}"] > .mb-row-toggle .mb-ask-badge'), a = document.querySelector('#mb-messages > .mb-message[data-message-id="${liveQ}"] > .mb-row-toggle .mb-ask-badge'); return { withdrawn: b.className, color: getComputedStyle(b).color, answered: getComputedStyle(a).color, amber: ${AMBER} }; })()`);
+            const look = await ev(`(() => { const st = id => document.querySelector('#mb-messages > .mb-message[data-message-id="' + id + '"] > .mb-row-toggle .mb-row-status .mb-ask-badge'), b = st(${withdrawnQ}), a = st(${liveQ}), probe = document.createElement('i'); probe.style.color = 'var(--text-secondary)'; document.body.appendChild(probe); const quiet = getComputedStyle(probe).color; probe.remove(); return { withdrawn: b.className, color: getComputedStyle(b).color, bg: getComputedStyle(b).backgroundColor, answeredBg: getComputedStyle(a).backgroundColor, quiet, amber: ${AMBER} }; })()`);
             assert.ok(/is-withdrawn/.test(look.withdrawn) && !/is-answered/.test(look.withdrawn), `${w}: ` + JSON.stringify(look));
-            assert.ok(look.color !== look.answered && look.color !== look.amber, `${w}: neither the green of an answer nor the amber of an open question: ` + JSON.stringify(look));
+            assert.ok(look.color === look.quiet && look.color !== look.amber && look.bg !== look.answeredBg, `${w}: quiet words, neither the green of an answer nor the amber of an open question: ` + JSON.stringify(look));
             assert.equal(await badgeOf(liveQ).then(x => x.head[0]), 'Answered', `${w}: the answered question still says Answered`);
         }
         console.log('   ✓');
