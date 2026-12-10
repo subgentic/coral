@@ -185,3 +185,48 @@ func TestNearestBaseIsTheClosestBranchForkPoint(t *testing.T) {
 		t.Fatalf("a commit that does not exist has no base: %q", got)
 	}
 }
+
+// A Go-only change that names no markup is not a page-source change (task #25574): css_unused and css_vars_defined list "coral-go/**", and a change to internal/peercred made the submit refuse.
+func TestSubmitGoOnlyChangeWithoutMarkupIsNotAPageSourceChange(t *testing.T) {
+	if node() == "" {
+		t.Skip("no node")
+	}
+	dir := t.TempDir()
+	gitRule(t, dir, "init", "-q", "-b", "main")
+	os.MkdirAll(filepath.Join(dir, "tests/frontend"), 0o755)
+	os.MkdirAll(filepath.Join(dir, "coral-go/internal/peercred"), 0o755)
+	os.MkdirAll(filepath.Join(dir, "coral-go/internal/server"), 0o755)
+	os.MkdirAll(filepath.Join(dir, "coral-go/pkg/frontend/static"), 0o755)
+	os.WriteFile(filepath.Join(dir, "tests/frontend/source_readers.json"), []byte(`{"go":{},"node":{}}`), 0o644)
+	// a stand-in for the lint's --affected: every file it is given is read by css_unused.test.mjs, as "coral-go/**" does
+	os.WriteFile(filepath.Join(dir, "tests/frontend/source_reads_lint.test.mjs"), []byte("if (process.argv.includes('--affected')) console.log('css_unused.test.mjs');\n"), 0o644)
+	for _, f := range []string{"coral-go/internal/peercred/a.go", "coral-go/internal/server/page.go", "coral-go/pkg/frontend/static/nav.js"} {
+		os.WriteFile(filepath.Join(dir, f), []byte("package x\n"), 0o644)
+	}
+	gitRule(t, dir, "add", "-A")
+	gitRule(t, dir, "commit", "-qm", "base")
+	none := func() string { return "" }
+	change := func(file, text string) string {
+		gitRule(t, dir, "checkout", "-q", "main")
+		gitRule(t, dir, "checkout", "-qB", "work")
+		os.WriteFile(filepath.Join(dir, file), []byte(text), 0o644)
+		gitRule(t, dir, "add", "-A")
+		gitRule(t, dir, "commit", "-qm", "work")
+		return gitRule(t, dir, "rev-parse", "HEAD")
+	}
+	head := change("coral-go/internal/peercred/a.go", "package x\n\nfunc F() int { return 1 }\n")
+	if p := submitTestProblems(dir, head, "go test ok", none, nil); len(p) != 0 {
+		t.Fatalf("a Go-only change that names no markup must pass the check: %v", p)
+	}
+	head = change("coral-go/internal/server/page.go", "package x\n\nconst row = `<div class=\"row\">`\n")
+	if p := submitTestProblems(dir, head, "go test ok", none, nil); len(p) != 1 || !strings.Contains(p[0], "css_unused.test.mjs") {
+		t.Fatalf("a Go file that writes a class is still a page-source change: %v", p)
+	}
+	head = change("coral-go/pkg/frontend/static/nav.js", "export const a = 1;\n")
+	if p := submitTestProblems(dir, head, "go test ok", none, nil); len(p) != 1 || !strings.Contains(p[0], "css_unused.test.mjs") {
+		t.Fatalf("a page file is still refused: %v", p)
+	}
+	if p := submitTestProblems(dir, head, "ok css_unused.test.mjs", none, nil); len(p) != 0 {
+		t.Fatalf("named: %v", p)
+	}
+}
