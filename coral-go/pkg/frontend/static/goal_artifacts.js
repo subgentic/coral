@@ -4,7 +4,7 @@
  * are built with textContent. Lazy: the goal view imports this module. */
 import { boardFetch, isCloud, pathId, splitKey } from './server_base.js';
 import { whenText } from './when_text.js';
-import { showToast } from './utils.js';
+import { copyText, showToast } from './utils.js';
 import { importOnce } from './import_once.js';
 const Decisions = await importOnce('./goal_decisions.js');
 const { el } = await importOnce('./dom_el.js');
@@ -39,7 +39,7 @@ export function openArtifactInPane(item, { team, host, opener, onClose, backLabe
     if (link && !noHubLink) {
         if (link.preview) actions.push({ label: 'Open', primary: true, run: () => importOnce('./artifact_viewer.js').then(m => (link.hex ? m.openArtifactViewer(link.hex, { server: link.server, board: splitKey(team).name, filename: name, mediaType: item.media_type, ...files }) : window.open(link.url, '_blank', 'noopener,noreferrer'))) });
         else actions.push({ label: 'Open link', primary: true, href: link.url });
-        actions.push({ label: 'Copy link', run: () => { navigator.clipboard?.writeText(link.hex ? `coral://artifacts/${link.hex}` : new URL(link.url, location.href).href).then(() => showToast('Link copied'), () => showToast('The link could not be copied', true)); } });
+        actions.push({ label: 'Copy link', run: () => { copyText(link.hex ? `coral://artifacts/${link.hex}` : new URL(link.url, location.href).href).then(ok => showToast(ok ? 'Link copied' : 'The link could not be copied', !ok)); } });
     }
     host.dataset.goalArtifactKey = itemKey(item);
     for (const row of host.closest('.goal-split')?.querySelectorAll('.goal-artifacts-list .ir-row[data-key]') || []) { if (row.dataset.key === itemKey(item)) row.setAttribute('aria-current', 'true'); else row.removeAttribute('aria-current'); }

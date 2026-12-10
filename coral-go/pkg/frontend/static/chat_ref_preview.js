@@ -5,7 +5,7 @@ import { loadStyles } from './lazy_styles.js';
 import { boardFetch, boardTeamKey, pathId, splitKey } from './server_base.js';
 import { isPhoneLayout } from './phone_layout.js';
 import { whenText } from './when_text.js';
-import { copyText } from './utils.js';
+import { copyText, showToast } from './utils.js';
 import { onAccountForgotten } from './local_store.js';
 const { statusWord } = await importOnce('./backlog_word.js');
 await loadStyles('chat_ref_preview.css');
@@ -74,7 +74,7 @@ function render(data, notes, a) {
     const footer = el('div', 'ref-preview-footer'), stamp = whenText(data.updated_at || data.updatedAt || data.completed_at), rounds = data.workflow?.review_rounds || [], reviewers = rounds.at(-1)?.reviewers || [], approved = reviewers.filter(r => r.state === 'approved').length;
     footer.append(el('span', 'ref-preview-muted', goal && !sheet ? 'Esc closes, focus stays on the link' : [stamp && `${data.status === 'completed' ? 'Done ' : sheet ? 'Changed ' : ''}${stamp}`, reviewers.length ? `${sheet ? 'review ' : ''}${approved} of ${reviewers.length} approved` : data.verification?.state?.toUpperCase() === 'VERIFIED' ? 'approved' : ''].filter(Boolean).join(' · ')));
     const actions = el('div', 'ref-preview-buttons');
-    if (!goal && data.status !== 'completed') actions.append(button('ref-preview-copy', 'Copy link', async () => { await copyText(linkTo(a)); }));
+    if (!goal && data.status !== 'completed') actions.append(button('ref-preview-copy', 'Copy link', async () => { const ok = await copyText(linkTo(a)); showToast(ok ? 'Link copied' : 'Could not copy the link', !ok); }));
     const open = button('btn-primary ref-preview-open', goal ? 'Open goal' : 'Open task', () => navigate(a)); if (sheet) actions.prepend(open); else actions.append(open); footer.append(actions); card.append(footer); place();
 }
 async function show(a) {

@@ -1,5 +1,5 @@
 // A file's stable id and version line in the viewer (#14145, #14178): the header and Details say the line of the version SHOWN, a version switch and a save-style reopen replace it (a v2 is never labelled v3), Copy file ID copies the id
-// alone and reports failure when there is no clipboard or the copy is refused, and a file with no valid id shows nothing. Stubbed server (artifact_versions_stub: three versions, each row with its own line). 1280 and 390 px.
+// alone and reports failure when neither clipboard path works, and a file with no valid id shows nothing. Stubbed server (artifact_versions_stub: three versions, each row with its own line). 1280 and 390 px.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
@@ -52,10 +52,10 @@ const { coralReady } = require('./helpers/wait');
             await waitFor(`document.querySelector('#artifact-viewer .artifact-viewer-versionline')?.textContent === ${JSON.stringify(headOf(1))}`, `${at}: v1's own line, not the v3 line the opts carried`, 6000);
             await closeViewer();
 
-            console.log(`${at}: Copy file ID copies the id alone; no clipboard and a refused copy are failures`);
+            console.log(`${at}: Copy file ID copies the id alone; both clipboard paths refused are failures`);
             await open(H3, { fileId: FILE, versionLine: lineOf(3) });
             await waitFor(`document.querySelector('#artifact-viewer .artifact-viewer-versionline')?.textContent === ${JSON.stringify(headOf(3))}`, `${at}: the line, for the menu item`, 6000);
-            await ev(`window.__copied = []; Object.defineProperty(navigator, 'clipboard', { value: { writeText: t => { window.__copied.push(t); return Promise.resolve(); } }, configurable: true }); true`);
+            await ev(`window.__copied = []; document.execCommand = () => false; Object.defineProperty(navigator, 'clipboard', { value: { writeText: t => { window.__copied.push(t); return Promise.resolve(); } }, configurable: true }); true`);
             await copyClick();
             await waitFor(`window.__copied.length === 1`, `${at}: copied`, 3000);
             assert.deepEqual(await ev(`window.__copied`), [FILE], `${at}: the id alone`);

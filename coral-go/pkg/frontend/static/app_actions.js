@@ -19,7 +19,7 @@ import { activateCustomView } from './custom_views.js';
 import { popoutRetry } from './popout.js';
 import { setLiveViewMode, showTerminalView, showChatView } from './live_chat.js';
 import { switchAgenticTab } from './agentic_state.js';
-import { copyBranchName } from './utils.js';
+import { copyText, copyBranchName } from './utils.js';
 import { showFolderTagDropdown, addFolderTag, removeFolderTag, createAndAddFolderTag } from './folder_tags.js';
 import { pinFolder, unpinFolder, showOpenFolderModal, hideOpenFolderModal, submitOpenFolder } from './pinned_folders.js';
 import { checkForUpdates, dismissUpdateToast } from './update_check.js';
@@ -128,7 +128,7 @@ registerActions({
     'm-launch-session': el => { window.launchSession(); },
     'm-launch-team': el => { window.launchTeam(); },
     'm-mobile-connect-backdrop': (el, event) => { if (event.target === el) window._hideMobileConnectModal(); },
-    'm-mobile-connect-copy': el => { const u = document.getElementById('mobile-connect-url'); if (!u) return; navigator.clipboard.writeText(u.textContent); el.textContent = 'Copied'; setTimeout(() => { el.textContent = 'Copy'; }, 1500); },
+    'm-mobile-connect-copy': async el => { const u = document.getElementById('mobile-connect-url'); if (!u) return; el.textContent = await copyText(u.textContent) ? 'Copied' : 'Copy failed'; setTimeout(() => { el.textContent = 'Copy'; }, 1500); },
     'm-on-agent-board-change': el => { window._onAgentBoardChange(); },
     'm-on-launch-server-change': el => { window._onLaunchServerChange(el.value); },
     'm-open-folder-backdrop': (el, event) => { if (event.target === el) window.hideOpenFolderModal(); },

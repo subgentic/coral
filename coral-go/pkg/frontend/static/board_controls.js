@@ -1,7 +1,7 @@
 /* The board's pause, sleep, per-message delete and copy-link controls (moved out of message_board.js, #8399; no behaviour change). */
 import { importOnce, loadedModule } from './import_once.js';
 import { build, keyRoute } from './routes.js';
-import { showToast } from './utils.js';
+import { copyText, showToast } from './utils.js';
 import { boardFetch, pathId, teamFetch } from './server_base.js';
 import { bs } from './board_state.js';
 import { state } from './state.js';
@@ -13,7 +13,7 @@ let isSleeping = false;
 export async function copyMessageLink(id) {
     if (!bs.currentProject) return;
     const url = `${location.origin}${build(keyRoute('team', bs.currentProject, 'messages', Number(id)))}`;
-    try { await navigator.clipboard.writeText(url); showToast('Link copied'); } catch { showToast('Could not copy the link', true); }
+    try { if (!(await copyText(url))) throw new Error('Copy failed'); showToast('Link copied'); } catch { showToast('Could not copy the link', true); }
 }
 
 export async function loadPausedState(project, say = true) {

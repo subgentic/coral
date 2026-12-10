@@ -1,3 +1,4 @@
+import { copyText } from './utils.js';
 /* Get an agent ready (#18752): the Inbox's "Get set up" row and the New agent / New team buttons open this when none of Claude, Codex or Antigravity is installed. Its own file: the start does not carry it.
  * "Ready" is what the launch form already asks the server (GET /api/system/cli-check): that agent's CLI is found. The install lines are the ones Coral shows on a missing CLI. */
 import { importOnce } from './import_once.js';
@@ -80,7 +81,7 @@ const onWindows = () => /^Win/i.test((navigator.userAgentData?.platform || navig
 // A tool's install command and its Copy button: the Set up dialog's step 1, and each line of installList.
 function commandAndCopy(info, win) {
     const cmd = (win && info.winCmd) || info.cmd || '', code = el('code', null, cmd), copy = el('button', 'btn', 'Copy'); copy.type = 'button';
-    copy.onclick = () => { navigator.clipboard?.writeText(cmd).then(() => { copy.textContent = 'Copied'; }).catch(() => {}); };
+    copy.onclick = () => { copyText(cmd).then(ok => { copy.textContent = ok ? 'Copied' : 'Copy failed'; }); };
     return [code, copy];
 }
 

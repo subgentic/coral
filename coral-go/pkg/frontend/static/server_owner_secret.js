@@ -1,3 +1,4 @@
+import { copyText } from './utils.js';
 /* Approve, Request changes and the change-request send through the hub for a computer added by URL (#11378). The hub makes a secret for the computer; the PERSON takes it to that computer and runs
  * `coral hub-owner-secret` there (a human act at the computer: nothing on it can be told to do it over the network). This panel asks first, because a new line stops the old stamps until the computer has
  * it, then shows the line once. Everything from the hub is set as text. */
@@ -28,7 +29,7 @@ export function mountOwnerSecret(host, { id, label = id, onClose = () => {}, onC
     }
 
     async function copy(input, say) {
-        try { await navigator.clipboard.writeText(input.value); say.textContent = 'Copied.'; } catch { input.type = 'text'; input.select(); say.textContent = 'Select the line and copy it.'; } // a hidden field cannot be copied from by hand: shown for the fallback
+        try { if (!(await copyText(input.value))) throw new Error('Copy failed'); say.textContent = 'Copied.'; } catch { input.type = 'text'; input.select(); say.textContent = 'Select the line and copy it.'; } // a hidden field cannot be copied from by hand: shown for the fallback
     }
 
     function button(text, cls, fn, disabled = false) {

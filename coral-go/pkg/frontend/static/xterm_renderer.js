@@ -7,7 +7,7 @@ import { state } from './state.js';
 import { importOnce } from './import_once.js';
 import { markRestarting, currentIsRestarting, showRestartingOverlay, hideSessionOverlay } from './session_overlay.js';
 import { isInteractiveOwner, claimOwnership, ownershipSessionId } from './ownership.js';
-import { dbg, showToast } from './utils.js';
+import { dbg, showToast, copyText } from './utils.js';
 import { normServer, serverWsBase, sessionServer, serverFetch } from './server_base.js';
 import { hubBlocksKeystrokes, applyHubReadOnlyFrame } from './hub_access.js';
 import { feedRetryDelay } from './feed_pacing.js';
@@ -467,25 +467,6 @@ function clipboardHasImage(data) {
 // platform's own keys are unchanged (Cmd+C/V on a Mac; Ctrl+Shift+C/V and Shift+Insert keep working everywhere).
 let _ctrlVAt = 0; // when Ctrl+V was pressed: the paste event that follows came from it (not Shift+Insert or a menu)
 
-/** Copies text to the clipboard: the async clipboard where the page may use it, else a hidden text box and the copy command
- *  (an http page on another computer has no async clipboard). */
-function copyText(text) {
-    const viaCommand = () => {
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        ta.setAttribute('readonly', '');
-        ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
-        const back = document.activeElement;
-        document.body.appendChild(ta);
-        ta.select();
-        try { document.execCommand('copy'); } catch { /* nothing more to try */ }
-        ta.remove();
-        if (back && back.focus) back.focus();
-    };
-    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).catch(viaCommand);
-    else viaCommand();
-}
-
 /** Windows' Ctrl+C and Ctrl+V in the terminal (see above). Returns false when the key is taken here. */
 function windowsTerminalKey(ev) {
     if (!ev.ctrlKey || ev.shiftKey || ev.altKey || ev.metaKey || !isWindows()) return true;
@@ -493,7 +474,7 @@ function windowsTerminalKey(ev) {
     if (k === 'c' && terminal && terminal.hasSelection()) {
         if (ev.type === 'keydown') {
             ev.preventDefault();
-            copyText(terminal.getSelection());
+            copyText(terminal.getSelection()).then(ok => { if (!ok) showToast('Could not copy', true); });
             terminal.clearSelection();
         }
         return false;

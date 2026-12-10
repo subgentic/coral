@@ -1,3 +1,4 @@
+import { importOnce } from './import_once.js';
 /* Share via Dropbox (#14944, design v3, mock v4 approved by the Operator on #197874): the dialog the file's More actions menu opens (and, for a
  * board chat, the chat's own menu). It asks every time who can open the copy: Specific people (by email, the default), People in your team (only
  * on a Dropbox team account) or Anyone with the link; everything is view only. Nothing is shared before the press; a link needs its own box
@@ -412,7 +413,7 @@ function shared(f, res, a) {
         f.body.append(link);
         const exp = res.expires_at ? new Date(res.expires_at) : null;
         f.body.append(mk('p', 'dropbox-share-who', `${a === 'team' ? 'Anyone in your Dropbox team who has this link' : 'Anyone with this link'} can view and download this file. ${exp && !Number.isNaN(exp.getTime()) ? 'It expires on ' + exp.toLocaleDateString() + '.' : 'It does not expire.'}`));
-        acts.push(primary('Copy link', async () => { try { await navigator.clipboard.writeText(res.link); sayIt(f.say, ''); let ok = f.body.querySelector('.dropbox-share-copied'); if (!ok) { ok = mk('p', 'settings-hint dropbox-share-copied'); ok.setAttribute('role', 'status'); f.body.append(ok); } ok.textContent = ''; ok.textContent = 'Copied.'; } catch { link.select(); sayIt(f.say, 'Copy it from the box above.'); } }));
+        acts.push(primary('Copy link', async () => { try { if (!(await (await importOnce('./utils.js')).copyText(res.link))) throw new Error('Copy failed'); sayIt(f.say, ''); let ok = f.body.querySelector('.dropbox-share-copied'); if (!ok) { ok = mk('p', 'settings-hint dropbox-share-copied'); ok.setAttribute('role', 'status'); f.body.append(ok); } ok.textContent = ''; ok.textContent = 'Copied.'; } catch { link.select(); sayIt(f.say, 'Copy it from the box above.'); } }));
         if (typeof navigator.share === 'function') acts.push(btn('Share…', 'btn', () => { navigator.share({ url: res.link }).catch(() => {}); }));
         const open = mk('a', 'btn', 'Open in Dropbox'); open.href = res.link; open.target = '_blank'; open.rel = 'noopener noreferrer'; open.setAttribute('aria-label', 'Open in Dropbox (opens a new tab)'); open.title = 'Opens a new tab'; acts.push(open); // it says it opens a new tab (SHOULD 4)
     } else {
