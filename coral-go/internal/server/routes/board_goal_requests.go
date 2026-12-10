@@ -87,8 +87,7 @@ func (h *BoardHandler) PostGoalRequest(w http.ResponseWriter, r *http.Request) {
 		GoalID       int64  `json:"goal_id"`
 		Ask          string `json:"ask"`
 	}
-	if err := decodeJSONStrict(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSONStrict(w, r, &body) {
 		return
 	}
 	body.FromBoard = strings.TrimSpace(body.FromBoard)
@@ -246,8 +245,7 @@ func (h *BoardHandler) AcceptGoalRequest(w http.ResponseWriter, r *http.Request)
 		Priority     string `json:"priority"`
 		AssignedTo   string `json:"assigned_to"`
 	}
-	if err := decodeJSONStrict(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSONStrict(w, r, &body) {
 		return
 	}
 	if strings.TrimSpace(body.Title) == "" {
@@ -292,8 +290,7 @@ func (h *BoardHandler) DeclineGoalRequest(w http.ResponseWriter, r *http.Request
 		SubscriberID string `json:"subscriber_id"`
 		Reason       string `json:"reason"`
 	}
-	if err := decodeJSONStrict(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSONStrict(w, r, &body) {
 		return
 	}
 	actor, ok := h.goalActor(w, r, project, body.SubscriberID)

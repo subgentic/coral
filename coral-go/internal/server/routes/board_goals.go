@@ -143,8 +143,7 @@ func (h *BoardHandler) CreateGoal(w http.ResponseWriter, r *http.Request) {
 		// Images are the pictures the Operator just uploaded for this team's goal (#11650), at most 4: the Operator's alone.
 		Images []string `json:"images"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	if refuseNewBoardName(w, r, h.bs, project) {
@@ -595,8 +594,7 @@ func (h *BoardHandler) CloseGoal(w http.ResponseWriter, r *http.Request) {
 		Result       string `json:"result"`    // #21811: the coral://artifacts link of the goal's finished result, already sent to Needs you by the CLI
 		NoResult     string `json:"no_result"` // #21811: why there is no result file
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	actor, ok := h.goalActor(w, r, project, body.SubscriberID)
@@ -648,8 +646,7 @@ func (h *BoardHandler) SetTaskGoal(w http.ResponseWriter, r *http.Request) {
 		GoalID       json.RawMessage `json:"goal_id"`
 		SubscriberID string          `json:"subscriber_id"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	if len(body.GoalID) == 0 {
