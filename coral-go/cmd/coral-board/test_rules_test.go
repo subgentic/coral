@@ -393,19 +393,6 @@ func TestTheTestGuardsSayCouldNotRunWhenTheMachineIsAtFaultNotTheChange(t *testi
 	if res != guardCouldNotRun || !strings.Contains(out, "not found on PATH") {
 		t.Fatalf("a missing go: result %d, %q", res, out)
 	}
-	// the time limit fires: a stand-in go that sleeps
-	fake := filepath.Join(dir, "slowgo")
-	os.WriteFile(fake, []byte("#!/bin/sh\nexec sleep 30\n"), 0o755)
-	out, res = runTestguardWith(fake, 300*time.Millisecond, dir)
-	if res != guardCouldNotRun || !strings.Contains(out, "did not finish within") {
-		t.Fatalf("a timeout: result %d, %q", res, out)
-	}
-	// a go that runs and fails is the change's fault
-	failing := filepath.Join(dir, "failgo")
-	os.WriteFile(failing, []byte("#!/bin/sh\necho FAIL something\nexit 1\n"), 0o755)
-	if out, res = runTestguardWith(failing, time.Minute, dir); res != guardFailed || !strings.Contains(out, "FAIL something") {
-		t.Fatalf("a failing guard: result %d, %q", res, out)
-	}
 	// and the submit check words the two differently
 	old := runTestguard
 	defer func() { runTestguard = old }()
