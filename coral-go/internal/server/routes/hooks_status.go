@@ -174,14 +174,12 @@ func (h *SessionsHandler) RefreshHooks(w http.ResponseWriter, r *http.Request) {
 		Force bool `json:"force"`
 	}
 	if r.ContentLength != 0 {
-		if err := decodeJSON(r, &body); err != nil {
-			errBadRequest(w, "invalid JSON")
+		if !readJSON(w, r, &body) {
 			return
 		}
 	}
 	if _, running := h.hooksRefreshing.LoadOrStore(sessionID, struct{}{}); running {
-		writeJSON(w, http.StatusConflict, map[string]any{"ok": false, "code": "refreshing",
-			"error": "this agent is already being resumed on the current hooks"})
+		writeErrorWith(w, http.StatusConflict, "this agent is already being resumed on the current hooks", map[string]any{"ok": false, "code": "refreshing"})
 		return
 	}
 	defer h.hooksRefreshing.Delete(sessionID)
@@ -191,20 +189,19 @@ func (h *SessionsHandler) RefreshHooks(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	ls, err := h.ss.GetLiveSession(ctx, sessionID)
 	if err != nil || ls == nil {
-		writeJSON(w, http.StatusNotFound, map[string]any{"ok": false, "error": "Session not found"})
+		writeErrorWith(w, http.StatusNotFound, "Session not found", map[string]any{"ok": false})
 		return
 	}
 	if ls.AgentType != at.Claude && !h.hooksUnreachable(ctx, sessionID) {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "only Claude agents have a hook set to update"})
+		writeErrorWith(w, http.StatusBadRequest, "only Claude agents have a hook set to update", map[string]any{"ok": false})
 		return
 	}
 	if ls.IsSleeping == 1 {
-		writeJSON(w, http.StatusConflict, map[string]any{"ok": false, "code": "sleeping", "error": "the agent is asleep: waking it loads the current hooks"})
+		writeErrorWith(w, http.StatusConflict, "the agent is asleep: waking it loads the current hooks", map[string]any{"ok": false, "code": "sleeping"})
 		return
 	}
 	if st := h.deriveSingleSessionState(ctx, sessionID, 0); (st.InTurn || st.NeedsInput) && !body.Force {
-		writeJSON(w, http.StatusConflict, map[string]any{"ok": false, "code": "busy",
-			"error": "the agent is in a turn or waiting on a prompt: resume it when it is idle, or confirm to stop its turn"})
+		writeErrorWith(w, http.StatusConflict, "the agent is in a turn or waiting on a prompt: resume it when it is idle, or confirm to stop its turn", map[string]any{"ok": false, "code": "busy"})
 		return
 	}
 	// Sleep, with Coral's reason: a crash before the wake leaves it for the next start's
@@ -225,7 +222,7 @@ func (h *SessionsHandler) RefreshHooks(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := h.wakeExistingSession(ctx, slept); err != nil {
 		slog.Warn("hooks update: waking the agent", "session_id", sessionID, "error", err)
-		writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": "the agent was stopped but could not be started again: wake it from the list"})
+		writeErrorWith(w, http.StatusInternalServerError, "the agent was stopped but could not be started again: wake it from the list", map[string]any{"ok": false})
 		return
 	}
 	h.sendAutoWakeNotice(ctx, *slept) // its board hears that its last turn may not have finished
