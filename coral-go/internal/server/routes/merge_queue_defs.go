@@ -10,6 +10,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/subgentic/coral/internal/board"
+	"github.com/subgentic/coral/internal/cloud"
 	"github.com/subgentic/coral/internal/gitutil"
 )
 
@@ -106,7 +107,18 @@ func (h *MergesHandler) ListQueues(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "", "could not read the merge queues")
 		return
 	}
+	if cloud.Tunneled(r) {
+		for i := range qs {
+			qs[i] = withoutLocalFolder(qs[i])
+		}
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"queues": qs})
+}
+
+// withoutLocalFolder is a merge queue as a Hub reader may see it: the repository folder is a path on this computer, the Operator's own to read here (task #25576).
+func withoutLocalFolder(q board.MergeQueue) board.MergeQueue {
+	q.Repo = ""
+	return q
 }
 
 // ShowQueue answers GET /api/merges/queues/{id}.
@@ -130,6 +142,10 @@ func (h *MergesHandler) ShowQueue(w http.ResponseWriter, r *http.Request) {
 	if q == nil {
 		errNotFound(w, "no such merge queue")
 		return
+	}
+	if cloud.Tunneled(r) {
+		c := withoutLocalFolder(*q)
+		q = &c
 	}
 	writeJSON(w, http.StatusOK, q)
 }
