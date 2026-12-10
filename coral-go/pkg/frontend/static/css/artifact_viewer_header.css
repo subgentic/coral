@@ -231,7 +231,7 @@
    prepared frame, so it cannot defer controls/focus until the next paint. */
 .artifact-viewer button, .artifact-viewer a { transition-property: background-color, border-color, color, box-shadow; }
 /* Review toolbar (#24132): filename/Details, decisions, More, zoom, Full screen, Share, Close. */
-.artifact-viewer-fullscreen svg, .artifact-viewer-close svg, .artifact-viewer-details svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.artifact-viewer-fullscreen svg, .artifact-viewer-edit svg, .artifact-viewer-close svg, .artifact-viewer-details svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .artifact-viewer .artifact-viewer-fullscreen[aria-pressed="true"] { background: transparent; border-color: var(--border); color: var(--accent); font-weight: var(--fw-medium); }
 .artifact-viewer-closewrap { display: inline-flex; align-items: center; flex: none; padding-inline-start: 12px; margin-inline-start: 4px; border-inline-start: 1px solid var(--border); }
 .artifact-viewer-foot:not(:has(> :not([hidden]))) { display: none; }
