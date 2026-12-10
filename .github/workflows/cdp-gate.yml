@@ -1,7 +1,7 @@
 name: cdp-gate
 # The full CDP set (tests/frontend/run_cdp_suites.mjs) on GitHub-hosted runners, so a release gate doesn't
-# depend on one machine (#4383: epoch dropped three gates on 2026-10-17). Nine parts of the default-mode suites
-# (--part K/9, each suite in exactly one part, on the default terminal backend, the built-in terminal), the sequences, the strict phase, the prod-tier phase (--prod-tier, #15407: the strict suites on a build without the dev tag) and the tmux phase (--tmux, #6064: the suites that drive tmux itself and a cross-check set) run as separate jobs; each
+# depend on one machine (#4383: epoch dropped three gates on 2026-10-17). Twelve parts of the default-mode suites
+# (--part K/12, each suite in exactly one part, on the default terminal backend, the built-in terminal), the sequences, the strict phase, the prod-tier phase (--prod-tier, #15407: the strict suites on a build without the dev tag) and the tmux phase (--tmux, #6064: the suites that drive tmux itself and a cross-check set) run as separate jobs; each
 # uploads its results.json and Coral logs, and one summary job is the check. Same rules as the epoch gate: one
 # retry per suite, and a suite that passes only on its retry (FLAKY) fails its part (runner exit 3).
 #
@@ -57,15 +57,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: "part 1/9", args: "--part 1/9" }
-          - { name: "part 2/9", args: "--part 2/9" }
-          - { name: "part 3/9", args: "--part 3/9" }
-          - { name: "part 4/9", args: "--part 4/9" }
-          - { name: "part 5/9", args: "--part 5/9" }
-          - { name: "part 6/9", args: "--part 6/9" }
-          - { name: "part 7/9", args: "--part 7/9" }
-          - { name: "part 8/9", args: "--part 8/9" }
-          - { name: "part 9/9", args: "--part 9/9" }
+          - { name: "part 1/12", args: "--part 1/12" }
+          - { name: "part 2/12", args: "--part 2/12" }
+          - { name: "part 3/12", args: "--part 3/12" }
+          - { name: "part 4/12", args: "--part 4/12" }
+          - { name: "part 5/12", args: "--part 5/12" }
+          - { name: "part 6/12", args: "--part 6/12" }
+          - { name: "part 7/12", args: "--part 7/12" }
+          - { name: "part 8/12", args: "--part 8/12" }
+          - { name: "part 9/12", args: "--part 9/12" }
+          - { name: "part 10/12", args: "--part 10/12" }
+          - { name: "part 11/12", args: "--part 11/12" }
+          - { name: "part 12/12", args: "--part 12/12" }
           - { name: "sequences", args: "--sequences" }
           - { name: "strict", args: "--strict" }
           - { name: "tmux", args: "--tmux" }
@@ -233,8 +236,22 @@ jobs:
                   if block is not None:
                       if not line.strip() or line.startswith('results:'): block = None
                       elif len(block) < 6: block.append(line)
-          green = os.environ['PARTS_RESULT'] == 'success' and os.environ['STRIPPED_RESULT'] in ('success', 'skipped') and bool(rows) and not (failed or flaky or ends)  # no results read is not green
+          # Part balance (task #25460): the parts are cut by the recorded time of each suite (tests/frontend/suite_durations.json), so their suite times should be close. Each default-mode part's
+          # suite time (every attempt's seconds, setup not counted) is printed, and a part over 1.3 times the average fails the gate: refresh suite_durations.json
+          # (node tests/frontend/update_suite_durations.mjs <results.json of the parts>) from this run's cdp-<n>-a1/results.json. DEFAULT_PARTS is the number of "part K/N" entries at the top of the matrix.
+          DEFAULT_PARTS = 12
+          times = {}
+          for d in dirs:
+              m = re.fullmatch(r'parts/cdp-(\d+)-a\d+', d)
+              f = os.path.join(d, 'results.json')
+              if m and int(m.group(1)) < DEFAULT_PARTS and os.path.exists(f):
+                  times[int(m.group(1)) + 1] = sum(float(a.get('secs') or 0) for r in json.load(open(f)) for a in (r.get('attempts') or [{'secs': r.get('secs')}]))
+          avg = sum(times.values()) / len(times) if times else 0
+          over = sorted(k for k, t in times.items() if avg > 0 and t > 1.3 * avg)
+          green = os.environ['PARTS_RESULT'] == 'success' and os.environ['STRIPPED_RESULT'] in ('success', 'skipped') and bool(rows) and not (failed or flaky or ends or over)  # no results read is not green
           lines = [("green: " if green else "NOT green: ") + f"{passed}/{len(rows)} suites passed" + (f", {len(flaky)} FLAKY" if flaky else "") + (f", {len(failed)} FAILED" if failed else "") + (f", {len(ends)} end-check failure(s)" if ends else "") + f"; parts: {os.environ['PARTS_RESULT']}"]
+          if times: lines.append("part suite times (s): " + " ".join(f"{k}:{t:.0f}" for k, t in sorted(times.items())) + f"; average {avg:.0f}, longest {max(times.values()):.0f} ({max(times.values()) / avg:.2f}x)" if avg else "part suite times: none read")
+          if over: lines.append("UNBALANCED (a part over 1.3x the average suite time; refresh tests/frontend/suite_durations.json from this run's results): part " + ", part ".join(map(str, over)))
           if flaky: lines.append("FLAKY (passed only on a second try, which fails the gate; a flake task is filed from flakes.json): " + ", ".join(flaky))
           if failed: lines.append("FAILED: " + ", ".join(failed))
           # Each flaky or failed suite's first failing line, from its first failing attempt (results.json keeps a

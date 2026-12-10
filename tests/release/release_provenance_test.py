@@ -452,6 +452,37 @@ class T(unittest.TestCase):
         self.assertEqual(rc, 1, out)
         self.assertIn("8 parts reported, 9 expected", out)
 
+    def test_the_summary_prints_part_times_and_fails_a_part_over_one_point_three_times_the_average(self):
+        """Task #25460: the workflow's inline summary reads each default part's suite seconds from results.json; twelve even parts are green, one at 3x the others is UNBALANCED."""
+        import shutil
+        import subprocess
+        import tempfile
+        here = os.path.dirname(os.path.abspath(__file__))
+        wf = open(os.path.join(here, "..", "..", ".github", "workflows", "cdp-gate.yml")).read()
+        start = wf.index("python3 - <<'PY'\n", wf.index("\n  summary:")) + len("python3 - <<'PY'\n")
+        code = "\n".join(l[10:] for l in wf[start:wf.index("          PY\n", start)].splitlines())
+
+        def run_step(secs):
+            with tempfile.TemporaryDirectory(prefix="cdp-bal-") as d:
+                shutil.copytree(os.path.join(here, "..", "ci"), os.path.join(d, "tests", "ci"))
+                for n, t in enumerate(secs):
+                    pd = os.path.join(d, "parts", f"cdp-{n}-a1")
+                    os.makedirs(pd)
+                    open(os.path.join(pd, "run.log"), "w").write("log\n")
+                    open(os.path.join(pd, "results.json"), "w").write(json.dumps([{"test": f"s{n}.test.mjs", "status": "pass", "secs": str(t), "attempts": [{"status": "pass", "secs": str(t)}]}]))
+                env = dict(os.environ, PARTS_RESULT="success", STRIPPED_RESULT="success", GITHUB_OUTPUT=os.path.join(d, "out"), GITHUB_STEP_SUMMARY=os.path.join(d, "sum"),
+                           GITHUB_SHA=GATED, GITHUB_EVENT_NAME="push", GITHUB_RUN_ID="3", GITHUB_RUN_ATTEMPT="1")
+                r = subprocess.run([sys.executable, "-I", "-c", code], cwd=d, env=env, capture_output=True, text=True, check=False)
+                return r.returncode, r.stdout
+        rc, out = run_step([1200] * 12)
+        self.assertEqual(rc, 0, out)
+        self.assertIn("part suite times (s): 1:1200", out)
+        self.assertNotIn("UNBALANCED", out)
+        rc, out = run_step([1200] * 11 + [3600])
+        self.assertEqual(rc, 1, out)
+        self.assertIn("UNBALANCED", out)
+        self.assertIn("part 12", out)
+
     def test_only_cdp_gate_can_carry_a_waiver(self):
         """A red go-tests with a valid-looking summary of its own run and a matching trailer is still refused: the waiver is judged for cdp-gate alone."""
         runs = [run("go-tests", GATED, conclusion="failure", rid=5), run("go-race", GATED, rid=2), run("cdp-gate", GATED, rid=3)]
