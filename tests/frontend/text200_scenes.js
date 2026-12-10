@@ -68,7 +68,9 @@ const { removeBoards } = require('./helpers/board_cleanup');
                     }
                     const clipped = r.clipped.filter(c => !/team-artifacts-caption|sr-only/.test(c)); // visually hidden text (a table caption, screen-reader-only spans)
                     if (clipped.length) problems.push(`${name}: clipped ${clipped.slice(0, 3).join('; ')}`);
-                    if (r.nSmall) problems.push(`${name}: smaller than 44 px ${r.small.slice(0, 4).join('; ')}`);
+                    if (r.nSmall) { // name every visible table's state with the button, so a red that comes and goes says which part was late (task #25675)
+                        const dt = await ev(`[...document.querySelectorAll('.dt-box')].filter(b => b.getClientRects().length).map(b => (b.closest('[id]')?.id || '?') + ':' + (b.classList.contains('dt-folded') ? 'folded' : 'unfolded') + ' box ' + b.clientWidth + ' table ' + Math.round(b.querySelector('.dt-table')?.getBoundingClientRect().width || 0) + ' rem ' + getComputedStyle(document.documentElement).fontSize + ' fonts ' + document.fonts.status + ' rows ' + b.querySelectorAll('tbody tr').length).join(' | ')`).catch(() => '');
+                        problems.push(`${name}: smaller than 44 px ${r.small.slice(0, 4).join('; ')} [tables: ${dt}]`); }
                     const grow = grew;
                     if (grow.length) problems.push(`${name}: text that did not grow with the root font ${[...new Set(grow)].slice(0, 5).join('; ')}`);
                 }
