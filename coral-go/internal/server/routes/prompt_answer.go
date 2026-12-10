@@ -1008,7 +1008,7 @@ func (h *SessionsHandler) AnswerPrompt(w http.ResponseWriter, r *http.Request) {
 	// validated session's own id, the one every watcher locks on, so a request can never take a different key for the same prompt (a name is not one: the target is validated by its session id above).
 	unlock, locked := h.lockAgentWithin(r.Context(), target.SessionID, answerLockWait)
 	if !locked { // a stuck close or pick holds the agent: said at once with nothing sent, never held until the connector in front of a Hub gives up (#23706)
-		writeJSON(w, http.StatusConflict, map[string]any{"error": "Coral is still busy with this agent's prompt. Try the answer again in a moment.", "code": "answer_busy", "not_sent": true})
+		writeErrorWith(w, http.StatusConflict, "Coral is still busy with this agent's prompt. Try the answer again in a moment.", map[string]any{"code": "answer_busy", "not_sent": true})
 		return
 	}
 	defer unlock()
