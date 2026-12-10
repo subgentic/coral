@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"sort"
 	"strings"
+	"unicode"
 
 	"github.com/subgentic/coral/internal/artifactjson"
 	"github.com/subgentic/coral/internal/clitext"
@@ -198,7 +199,7 @@ func mergeOutputs(manifest, outputs []map[string]any) ([]map[string]any, error) 
 func nameKey(s string) string { return outputname.Key(s) }
 
 // completeHelp is the ready-to-run completion of a task that asks for required outputs: the command with each name exactly as the task has it, the value the caller gave for it (also under
-// a near name), or a commit placeholder (this folder's HEAD when there is one). wrong lists the given names the task does not ask for. extra is the rest of the command (--message ...).
+// a near name), or a placeholder: this folder's HEAD for a commit output (<sha> when there is none), text:<name> for any other (task #25482). wrong lists the given names the task does not ask for. extra is the rest of the command (--message ...).
 func completeHelp(taskID int64, required []string, given map[string]string, extra string) (cmd string, wrong []string) {
 	byKey := map[string]string{}
 	var givenNames []string
@@ -233,7 +234,11 @@ func completeHelp(taskID int64, required []string, given map[string]string, extr
 		head = sha[:12]
 	}
 	for _, i := range missing {
-		values[i] = "commit:" + head
+		if isCommitOutput(required[i]) {
+			values[i] = "commit:" + head
+		} else {
+			values[i] = "text:<" + required[i] + ">"
+		}
 	}
 	parts := []string{"coral-board task complete", fmt.Sprint(taskID)}
 	for i, r := range required {
@@ -243,6 +248,19 @@ func completeHelp(taskID int64, required []string, given map[string]string, extr
 		parts = append(parts, extra)
 	}
 	return strings.Join(parts, " "), wrong
+}
+
+// commitWords are the words that make an output name a commit (task #25482): "Fix commit", "head SHA", "fix branch". A branch output takes a commit too: its tip is recorded.
+var commitWords = map[string]bool{"commit": true, "commits": true, "sha": true, "hash": true, "revision": true, "rev": true, "branch": true, "head": true}
+
+// isCommitOutput says whether the ready command fills name with this folder's commit; any other output gets a text placeholder in its own name, since a commit hash there is wrong.
+func isCommitOutput(name string) bool {
+	for _, w := range strings.FieldsFunc(nameKey(name), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
+		if commitWords[w] {
+			return true
+		}
+	}
+	return false
 }
 
 // shellQuote quotes s for the shell an agent on this computer pastes the ready command into: PowerShell on Windows, a POSIX shell (bash, zsh) elsewhere (task #25039, QA Engineer 2's review of

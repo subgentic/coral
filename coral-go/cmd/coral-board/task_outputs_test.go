@@ -399,3 +399,22 @@ func TestTaskListNamesAnOpenTasksRequiredOutputsExactly(t *testing.T) {
 	assert.NotContains(t, out, "#5:")
 	assert.NotContains(t, captureStdout(t, func() { printTaskList(tasks[2:], false) }), "Required outputs")
 }
+
+// Task #25482 (the Windows team's QA on v2.1.35): the ready command gave every missing output this folder's HEAD, so a text output such as "test report" showed a commit hash. Only an output
+// named as a commit, revision or branch gets the commit; any other gets a placeholder in its own name.
+func TestTheReadyCommandGivesACommitOnlyToACommitOutput(t *testing.T) {
+	stubGit(t, map[string]string{"HEAD": strings.Repeat("c0ffee", 7)[:40]}, "")
+	cmd, _ := completeHelp(7, []string{"Fix commit", "test report"}, nil, "")
+	assert.Equal(t, `coral-board task complete 7 --output 'Fix commit=commit:c0ffeec0ffee' --output 'test report=text:<test report>'`, cmd)
+
+	for _, name := range []string{"commit", "Fix-Commit.txt", "head SHA", "revision", "rev", "the hash", "fix branch", "feat/x branch with tests", "HEAD"} {
+		assert.True(t, isCommitOutput(name), name)
+	}
+	for _, name := range []string{"test report", "summary", "screenshot", "shadow notes", "committee notes", "prevision", "headline", "Change log"} {
+		assert.False(t, isCommitOutput(name), name)
+	}
+
+	cmd, _ = completeHelp(7, []string{"it's a report"}, nil, "")
+	assert.Equal(t, `coral-board task complete 7 --output `+shellQuote("it's a report=text:<it's a report>"), cmd, "a text placeholder keeps the PowerShell-safe quoting of task #25039")
+	assert.Equal(t, `'it''s a report=text:<it''s a report>'`, shellQuoteFor("windows", "it's a report=text:<it's a report>"))
+}
