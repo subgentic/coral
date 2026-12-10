@@ -191,12 +191,12 @@ func (h *SessionsHandler) launchBoardWith(w http.ResponseWriter, r *http.Request
 	if boardID != "" {
 		b, err := h.bs.GetBoard(ctx, boardID)
 		if err != nil {
-			writeJSON(w, http.StatusNotFound, map[string]string{"error": "board_not_found", "code": "board_not_found", "message": "No board has that id"})
+			writeErrorWith(w, http.StatusNotFound, "board_not_found", map[string]any{"code": "board_not_found", "message": "No board has that id"})
 			return "", false, false
 		}
 		// A launch is how an agent is given a team, and a team decides whose artifacts an agent reads (#5577): an agent may put a new agent only onto a team its own owner owns.
 		if !mayLaunchOnto(r, b.ID) {
-			writeJSON(w, http.StatusForbidden, map[string]string{"error": "forbidden_for_agent", "code": "forbidden_for_agent", "message": "An agent can start agents only on teams of its own owner"})
+			writeErrorWith(w, http.StatusForbidden, "forbidden_for_agent", map[string]any{"code": "forbidden_for_agent", "message": "An agent can start agents only on teams of its own owner"})
 			return "", false, false
 		}
 		// An agent's launch seats the new agent on the board with its own token, so it must be the agent's own board (#11013): the owner test above is true of every board on a one-operator Coral, which let an
@@ -204,11 +204,11 @@ func (h *SessionsHandler) launchBoardWith(w http.ResponseWriter, r *http.Request
 		if sid, isAgent := agentSessionOf(r); isAgent {
 			own, oerr := sessionLaunchedOnBoard(ctx, h.ss, sid, b.ID)
 			if oerr != nil {
-				writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "identity_unavailable", "code": "identity_unavailable", "message": "Coral couldn't check which board this agent belongs to just now; try again"})
+				writeErrorWith(w, http.StatusServiceUnavailable, "identity_unavailable", map[string]any{"code": "identity_unavailable", "message": "Coral couldn't check which board this agent belongs to just now; try again"})
 				return "", false, false
 			}
 			if !own {
-				writeJSON(w, http.StatusForbidden, map[string]string{"error": "forbidden_for_agent", "code": "forbidden_for_agent", "message": "An agent can start agents only on its own team's board, not another team's or the Operator's"})
+				writeErrorWith(w, http.StatusForbidden, "forbidden_for_agent", map[string]any{"code": "forbidden_for_agent", "message": "An agent can start agents only on its own team's board, not another team's or the Operator's"})
 				return "", false, false
 			}
 		}
@@ -238,26 +238,26 @@ func (h *SessionsHandler) launchBoardWith(w http.ResponseWriter, r *http.Request
 	// uses it: the Operator's choice (Security's #3536 review). An agent's token is refused
 	// with strict local auth, and recorded otherwise.
 	if len(existing) > 0 && newBoard && h.agentOperatorGate != nil && h.agentOperatorGate(r, "POST /api/sessions/launch new_board") {
-		writeJSON(w, http.StatusForbidden, map[string]string{"error": "forbidden_for_agent", "code": "forbidden_for_agent",
+		writeErrorWith(w, http.StatusForbidden, "forbidden_for_agent", map[string]any{"code": "forbidden_for_agent",
 			"message": "An agent can't start another board with a name that's taken: that is for the Operator. Join it with board_id, or pick a new name"})
 		return "", false, false
 	}
 	// Relabelling another team is the Operator's choice, like a second board with the name (#19724).
 	if len(existing) > 0 && renameOld && h.agentOperatorGate != nil && h.agentOperatorGate(r, "POST /api/sessions/launch rename_old_board") {
-		writeJSON(w, http.StatusForbidden, map[string]string{"error": "forbidden_for_agent", "code": "forbidden_for_agent",
+		writeErrorWith(w, http.StatusForbidden, "forbidden_for_agent", map[string]any{"code": "forbidden_for_agent",
 			"message": "An agent can't rename another team to free its name: that is for the Operator. Ask the Operator, or pick a new name"})
 		return "", false, false
 	}
 	if len(existing) == 1 && renameOld && !newBoard {
 		old := existing[0]
 		if n := h.liveAgentsOn(ctx, old.ID, h.liveSessionNames(ctx)); n > 0 {
-			writeJSON(w, http.StatusConflict, map[string]any{"error": "board_has_running_agents", "code": "board_has_running_agents", "board_id": old.ID, "live_agents": n,
+			writeErrorWith(w, http.StatusConflict, "board_has_running_agents", map[string]any{"code": "board_has_running_agents", "board_id": old.ID, "live_agents": n,
 				"message": "The team \"" + boardName + "\" has " + strconv.Itoa(n) + " running agent(s), so it is not renamed under them: stop them first, or use another name"})
 			return "", false, false
 		}
 		dated := boardName + "-" + time.Now().Format("2006-01-02")
 		if problem := h.bs.LabelProblem(dated); problem != "" {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_board_name", "code": "invalid_board_name", "message": problem})
+			writeErrorWith(w, http.StatusBadRequest, "invalid_board_name", map[string]any{"code": "invalid_board_name", "message": problem})
 			return "", false, false
 		}
 		// The free label is picked and taken in one statement, so two renames at once cannot share a dated name; the running check is repeated after it, and an agent that started in between puts the name back (#19744).
@@ -272,7 +272,7 @@ func (h *SessionsHandler) launchBoardWith(w http.ResponseWriter, r *http.Request
 			if err := h.bs.RenameBoard(ctx, old.ID, old.Label); err != nil {
 				log.Printf("[launch] could not put the name %q back on %s: %v", old.Label, old.ID, err)
 			}
-			writeJSON(w, http.StatusConflict, map[string]any{"error": "board_has_running_agents", "code": "board_has_running_agents", "board_id": old.ID, "live_agents": n,
+			writeErrorWith(w, http.StatusConflict, "board_has_running_agents", map[string]any{"code": "board_has_running_agents", "board_id": old.ID, "live_agents": n,
 				"message": "An agent started on the team \"" + boardName + "\" while it was being renamed, so it was not: stop it first, or use another name"})
 			return "", false, false
 		}
@@ -299,13 +299,13 @@ func (h *SessionsHandler) launchBoardWith(w http.ResponseWriter, r *http.Request
 		return "", false, false
 	}
 	if problem := h.bs.LabelProblem(boardName); problem != "" {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_board_name", "code": "invalid_board_name", "message": problem})
+		writeErrorWith(w, http.StatusBadRequest, "invalid_board_name", map[string]any{"code": "invalid_board_name", "message": problem})
 		return "", false, false
 	}
 	// A board made by an agent is its owner's, never the machine owner's by default; one a hub user launched through Coral Hub is that user's (#5577).
 	owner, ok := launchOwner(r)
 	if !ok {
-		writeJSON(w, http.StatusForbidden, map[string]string{"error": "forbidden_for_agent", "code": "forbidden_for_agent", "message": "This agent's team could not be established"})
+		writeErrorWith(w, http.StatusForbidden, "forbidden_for_agent", map[string]any{"code": "forbidden_for_agent", "message": "This agent's team could not be established"})
 		return "", false, false
 	}
 	b, err := h.bs.CreateBoard(ctx, boardName, owner.creator())
