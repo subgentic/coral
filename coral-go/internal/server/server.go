@@ -374,7 +374,13 @@ func (s *Server) StartLive(ctx context.Context) {
 		r, err := m.Live(ctx, via, path, body)
 		return r.Body, err
 	}
-	safego.Go("live_pusher", func() { s.liveHandler.Run(ctx, send, time.Second) })
+	// Tracked by Close (a pusher left running wrote live_links.json into a data folder a test was removing; it ends with ctx or with Close, whichever comes first).
+	s.goBackground(func(bg context.Context) {
+		run, stop := context.WithCancel(ctx)
+		defer stop()
+		defer context.AfterFunc(bg, stop)()
+		s.liveHandler.Run(run, send, time.Second)
+	})
 }
 
 // SetScheduler injects the job scheduler into the tasks handler for launching/killing.
