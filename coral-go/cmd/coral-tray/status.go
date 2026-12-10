@@ -52,10 +52,10 @@ func (t *trayStatus) applyLocked() {
 			item.Hide()
 		}
 	}
+	tooltip.Set(statusTooltip(t.state))
 	switch t.state {
 	case stateRestarting:
 		t.reasonItem.SetTitle(statusTitle("Restarting after a crash: ", t.reason))
-		systray.SetTooltip("Coral — restarting")
 		show(t.reasonItem, true)
 		show(t.logItem, true)
 		show(t.retr, false)
@@ -65,14 +65,24 @@ func (t *trayStatus) applyLocked() {
 			prefix = "Stopped: "
 		}
 		t.reasonItem.SetTitle(statusTitle(prefix, t.reason))
-		systray.SetTooltip("Coral — Error")
 		show(t.reasonItem, true)
 		show(t.logItem, true)
 		show(t.retr, true)
 	default:
-		systray.SetTooltip("Coral Dashboard")
 		show(t.reasonItem, false)
 		show(t.logItem, false)
 		show(t.retr, false)
+	}
+}
+
+// statusTooltip is the tray tooltip for a server state; trayTooltip sets it only when it changes.
+func statusTooltip(st serverState) string {
+	switch st {
+	case stateRestarting:
+		return "Coral — restarting"
+	case stateFailed, stateStopped:
+		return "Coral — Error"
+	default:
+		return "Coral Dashboard"
 	}
 }

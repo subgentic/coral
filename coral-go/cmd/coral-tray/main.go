@@ -442,7 +442,7 @@ func runForeground(host string, port int, noBrowser, debugMode bool, backendType
 	systray.Run(func() {
 		systray.SetTemplateIcon(iconData, iconData)
 		systray.SetTitle("")
-		systray.SetTooltip("Coral Dashboard")
+		tooltip.Set("Coral Dashboard")
 
 		// Set activation policy to Accessory (not Prohibited from LSUIElement).
 		// This raises Jetsam priority so macOS is less likely to kill us under
