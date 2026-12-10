@@ -47,6 +47,19 @@ export function createAsk({ st, panel, render, announce, refresh, ownHex, upload
     }
     /** The line under a comment that says where an agent has it (#14129): Sent to A, then Read by A (with the time the server saw its own read call return the comment), then A replied; at rest, and again as soon as a send answers (#12112: it kept saying "Not sent to an agent yet" beside "Asked just now"). Each name as written, a button to the agent's chat (#12168). */
     const fillStatus = (p, id) => {
+        const comment = st.data?.comments.find(c => c.id === id);
+        if (comment?.deliveries?.length) {
+            p.replaceChildren();
+            comment.deliveries.forEach((d, i) => {
+                if (i) p.append('; ');
+                if (!d.agent) { p.append(d.reason === 'Not sent to an agent' ? d.reason : `Not delivered: ${d.reason}`); return; }
+                const who = d.agent === 'the agent that uploaded this file' ? document.createTextNode(d.agent) : agentLink(d.agent, { board: boardTeamKey(st.server, st.board) });
+                p.append(d.readAt ? 'Read by ' : d.queued ? 'Queued for ' : 'Sent to ', who);
+                if (d.readAt) { const time = document.createElement('span'); time.textContent = `, ${ago(d.readAt)}`; time.title = d.readAt; p.append(time); }
+                else if (d.queued) p.append(", delivers when it's free");
+            });
+            return;
+        }
         const rows = [...statusNow(id)]; p.replaceChildren();
         if (!rows.length && (st.noTeamSent?.has(id) || (c => !!c && c.mine && c.parentId == null && c.body.startsWith('Changes requested: '))(st.data?.comments.find(x => x.id === id)))) { p.textContent = 'Sent to the agent that uploaded this file'; return; } // typed into its session when the comment was written (#18105): the thread agrees with the toast; so does a Request changes comment (#18701), which the decision itself delivered: it has no ask of its own to read
         if (rows.length === 1 && rows[0][0] === askUi.NO_TEAM_AGENT) { p.textContent = 'Sent to the agent that uploaded this file'; return; } // asked from the sheet: no board, so no ask to read or reply to
@@ -140,7 +153,7 @@ export function createAsk({ st, panel, render, announce, refresh, ownHex, upload
             const batch = await sendCommentQueue(k.queue, {
                 isCurrent: () => current(k),
                 send: (c, bundle) => api.sendComment(c.artifactId, k.context.server, c.id, agents, k.now, bundle),
-                record: (c, results) => { if (k.queue.length > 1) { const live = results.filter(r => r.state === 'sent' || r.state === 'queued' || r.state === 'already_asked'); if (live.length) { tally.total++; for (const r of live) tally.agents.add(r.agent); } } for (const r of results) if (r.state === 'sent' || r.state === 'queued' || r.state === 'already_asked') { names.set(r.agent.toLowerCase(), r.agent); askedOf(c.id).set(r.agent.toLowerCase(), (r.state === 'sent' || r.state === 'queued') ? 'Asked just now' : 'Already asked'); } },
+                record: (c, results) => { const saved = st.data?.comments.find(x => x.id === c.id); if (saved?.deliveries?.length) for (const r of results) if (r.state === 'sent' || r.state === 'queued') { saved.deliveries = saved.deliveries.filter(d => d.agent); if (!saved.deliveries.some(d => d.agent === r.agent)) saved.deliveries.push({ agent: r.agent, queued: r.state === 'queued', readAt: '', reason: '' }); } if (k.queue.length > 1) { const live = results.filter(r => r.state === 'sent' || r.state === 'queued' || r.state === 'already_asked'); if (live.length) { tally.total++; for (const r of live) tally.agents.add(r.agent); } } for (const r of results) if (r.state === 'sent' || r.state === 'queued' || r.state === 'already_asked') { names.set(r.agent.toLowerCase(), r.agent); askedOf(c.id).set(r.agent.toLowerCase(), (r.state === 'sent' || r.state === 'queued') ? 'Asked just now' : 'Already asked'); } },
             });
             if (batch.cancelled) return;
             res = batch.response; sentThreads = batch.sentThreads;
