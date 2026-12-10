@@ -217,13 +217,16 @@
 }
 .artifact-viewer-aka { font-weight: var(--fw-regular); color: var(--text-secondary); } /* the names the file had in its other versions, beside its own (task #23400) */
 
-/* Prepare content and capabilities together. Fast opens never paint a loader;
-   after 150 ms a quiet frame replaces the wait, then the prepared document paints once. */
+/* Fast opens skip the loader. Slow reads name the file while metadata loads independently. */
 .artifact-viewer.av-opening { visibility: hidden; }
 .artifact-viewer.av-opening.av-opening-wait { visibility: visible; }
 .artifact-viewer.av-opening .artifact-viewer-content > * { visibility: hidden; }
 .artifact-viewer.av-opening .artifact-viewer-content { position: relative; }
-.artifact-viewer.av-opening.av-opening-wait .artifact-viewer-content::after { content: ''; position: absolute; inset: 80px 24px auto; height: 5rem; border-radius: var(--radius-sm); background: var(--bg-tertiary); }
+.artifact-viewer-opening-status { display: none; }
+.artifact-viewer.av-opening.av-opening-wait .artifact-viewer-opening-status { display: block; visibility: visible; position: absolute; inset: 80px 24px auto; color: var(--text-secondary); }
+.artifact-viewer.av-opening.av-opening-wait .artifact-viewer-title { visibility: visible; }
+.artifact-viewer-metadata-status { padding: var(--space-xs) var(--space-md); flex-shrink: 0; display: flex; flex-wrap: wrap; gap: var(--space-sm); color: var(--text-secondary); font-size: var(--fs-sm); }
+.artifact-viewer-metadata-status:empty { display: none; }
 
 .artifact-viewer.av-opening.av-opening-wait .artifact-viewer-foot, .artifact-viewer.av-opening.av-opening-wait .artifact-viewer-close { visibility: visible; }
 .artifact-viewer.av-opening .artifact-viewer-foot > :not(.artifact-viewer-close) { visibility: hidden; }

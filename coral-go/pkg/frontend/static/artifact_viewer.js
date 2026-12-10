@@ -165,6 +165,7 @@ function _build() {
     d.setAttribute('aria-labelledby', 'artifact-viewer-title');
     d.hidden = true;
     d.innerHTML = `<div class="modal-content dlg-flow artifact-viewer-content">
+        <div class="artifact-viewer-opening-status" role="status">Loading…</div>
         <div class="artifact-viewer-header">
             <div class="artifact-viewer-titlewrap"><h2 id="artifact-viewer-title" class="artifact-viewer-title"></h2></div>
             <span class="artifact-viewer-chips"></span>
@@ -190,6 +191,7 @@ function _build() {
         <p class="artifact-viewer-source" role="note" hidden></p>
         <div class="artifact-viewer-readers" hidden></div>
         <p class="artifact-edit-send-note" role="status" hidden></p>
+        <div class="artifact-viewer-metadata-status" aria-live="polite"></div>
         <div class="artifact-viewer-main"><div class="artifact-viewer-body"></div></div>
         <div class="modal-actions modal-footer artifact-viewer-foot"><button type="button" class="btn btn-primary artifact-edit-send-action" hidden>Send to agent</button></div>
     </div>`;
@@ -519,16 +521,6 @@ export function openArtifactViewer(hex, opts = {}) {
     // Through Coral Hub a link can't navigate to /api/remote/...: the bytes are fetched and saved (artifact_download.js).
     dl.onclick = isCloud() ? (e) => { e.preventDefault(); if (dl.getAttribute('aria-disabled') === 'true') return; downloadArtifact(url, sanitizeDownloadName(opts.filename || 'artifact')).catch(err => { title.textContent = err.message; }); } : null;
     const body = d.querySelector('.artifact-viewer-body');
-    const openSignal = _abort.signal, loadedFrames = new WeakSet();
-    const frameLoaded = event => { if (event.target.tagName === 'IFRAME') loadedFrames.add(event.target); };
-    body.addEventListener('load', frameLoaded, true); body.addEventListener('error', frameLoaded, true);
-    const stopFrameTracking = () => { body.removeEventListener('load', frameLoaded, true); body.removeEventListener('error', frameLoaded, true); };
-    openSignal.addEventListener('abort', stopFrameTracking, { once: true });
-    const waitForFrame = frame => loadedFrames.has(frame) ? Promise.resolve() : new Promise(resolve => {
-        const done = () => { frame.removeEventListener('load', done); frame.removeEventListener('error', done); openSignal.removeEventListener('abort', done); resolve(); };
-        frame.addEventListener('load', done, { once: true }); frame.addEventListener('error', done, { once: true }); openSignal.addEventListener('abort', done, { once: true });
-        if (openSignal.aborted) done();
-    });
     const wasOpen = !d.hidden, prepareOpening = !wasOpen;
     if (!wasOpen || !opts.switched) d.dataset.holdInboxRead = '1';
     // An existing version toolbar keeps its focus during File/Changes or version
@@ -582,7 +574,6 @@ export function openArtifactViewer(hex, opts = {}) {
     // Focus moves once the prepared document and toolbar are visible.
 
     const scrollBack = _restore; _restore = null; // the scroll of the document we came Back to
-    const editReady = [];
     let textShown = false; // the strict text view drew it: comments can point into it. Anything else (a frame, a picture, a PDF, a table, a video, a download) takes whole-document comments (#11444).
     const contentReady = Promise.resolve(renderArtifact(body, `coral://artifacts/${hex}`, { server: opts.server, board: opts.board, sourceNamed: opts.sourceNamed, filename: opts.filename, mediaType: opts.mediaType, scripts: true, quietLoading: true }, {
         signal: _abort.signal,
@@ -594,7 +585,7 @@ export function openArtifactViewer(hex, opts = {}) {
             setFullScreen(d, browserLocal.get('coral-artifact-fullscreen:' + _layoutType) === 'true');
             d.querySelector('.artifact-viewer-fullscreen').disabled = false;
         },
-        renderContent: (el, content, path, server) => { textShown = true; renderArtifactText(el, content, path, server); editReady.push(_comments.docRendered(content, true)); if (/\.(?:md|markdown|mdown)$/i.test(path || '')) { editReady.push(offerMarkdownEdit(d, hex, opts, gen), offerEditSend(d, hex, opts, gen)); } },
+        renderContent: (el, content, path, server) => { textShown = true; renderArtifactText(el, content, path, server); Promise.resolve(_comments.docRendered(content, true)).catch(() => {}); if (/\.(?:md|markdown|mdown)$/i.test(path || '')) { Promise.allSettled([offerMarkdownEdit(d, hex, opts, gen), offerEditSend(d, hex, opts, gen)]); } },
         resetContent: () => { textShown = false; _comments.docWhole(); },
         openEntry: (entry) => {
             const m = /^coral:\/\/artifacts\/([a-f0-9]{64})$/i.exec(entry.uri || '');
@@ -616,8 +607,22 @@ export function openArtifactViewer(hex, opts = {}) {
             dl.onclick = isCloud() ? (e) => { e.preventDefault(); if (dl.getAttribute('aria-disabled') === 'true') return; downloadArtifact(target.url, sanitizeDownloadName(target.name)).catch(err => { title.textContent = err.message; }); } : null;
         },
     })).then(async () => { if (gen !== _gen) return; syncSandbox(d, body); syncScripts(d, body); d.classList.toggle('is-image', !!body.querySelector('.image-panes')); d._markUp.picture(!!body.querySelector('.image-panes')); if (!textShown) await _comments.docWhole(); if (gen !== _gen) return; if (scrollBack != null) bodyScroller(d).scrollTop = scrollBack; }).catch(() => {}); // the content is on screen (or could not be drawn): Approve and the opened count go on (#15636) // a picture opens taller (css), not as a strip of its own height
-    Promise.allSettled([commentsReady, versionsReady, reviewReady, sharingReady, readersReady, contentReady.then(async () => { await Promise.allSettled(editReady); await Promise.allSettled([...body.querySelectorAll('img')].map(img => img.decode?.())); await Promise.allSettled([...body.querySelectorAll('iframe[srcdoc]')].map(waitForFrame)); })]).then(() => {
-        clearTimeout(waiting); stopFrameTracking(); openSignal.removeEventListener('abort', stopFrameTracking);
+    // Metadata may arrive after the document. Its requests must not hold the file blank.
+    const metadataStatus = d.querySelector('.artifact-viewer-metadata-status');
+    metadataStatus.replaceChildren();
+    for (const [label, ready] of [['Comments', commentsReady], ['Versions', versionsReady], ['Review', reviewReady], ['Sharing', sharingReady], ['Readers', readersReady]]) {
+        const status = document.createElement('span'); status.textContent = `${label}: Loading…`; metadataStatus.append(status);
+        Promise.resolve(ready).catch(() => {}).finally(() => { if (gen === _gen) status.remove(); });
+    }
+    contentReady.then(() => {
+        if (gen !== _gen || d.hidden) return;
+        const error = body.querySelector('.inline-preview-error');
+        if (error) {
+            const retry = document.createElement('button'); retry.type = 'button'; retry.className = 'btn'; retry.textContent = 'Retry';
+            retry.addEventListener('click', () => { if (gen === _gen && !d.hidden) openArtifactViewer(hex, opts); });
+            error.append(' ', retry);
+        }
+        clearTimeout(waiting);
         if (gen !== _gen || d.hidden) return;
         setContentPending(d, false);
         d.classList.remove('av-opening', 'av-opening-wait'); d.removeAttribute('aria-busy');
