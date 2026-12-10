@@ -173,27 +173,25 @@ func (s *Store) ensureWorkflowApprovedFlag(ctx context.Context) error {
 	if err := s.db.GetContext(ctx, &done, `SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'idx_task_workflows_approved'`); err != nil || done > 0 {
 		return err
 	}
-	tx, err := s.db.BeginTxx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	var n int
-	if err := tx.GetContext(ctx, &n, `SELECT COUNT(*) FROM pragma_table_info('task_workflows') WHERE name = 'has_approved'`); err != nil {
-		return err
-	}
-	if n == 0 {
-		if _, err := tx.ExecContext(ctx, `ALTER TABLE task_workflows ADD COLUMN has_approved INTEGER NOT NULL DEFAULT 0`); err != nil {
+	return s.inTx(ctx, func(tx *sqlx.Tx) error {
+		var n int
+		if err := tx.GetContext(ctx, &n, `SELECT COUNT(*) FROM pragma_table_info('task_workflows') WHERE name = 'has_approved'`); err != nil {
 			return err
 		}
-	}
-	if _, err := tx.ExecContext(ctx, `UPDATE task_workflows SET has_approved = 1 WHERE has_approved = 0 AND data LIKE '%`+approvedMark+`%'`); err != nil {
-		return err
-	}
-	if _, err := tx.ExecContext(ctx, `CREATE INDEX IF NOT EXISTS idx_task_workflows_approved ON task_workflows(task_id) WHERE has_approved = 1`); err != nil {
-		return err
-	}
-	return tx.Commit()
+		if n == 0 {
+			if _, err := tx.ExecContext(ctx, `ALTER TABLE task_workflows ADD COLUMN has_approved INTEGER NOT NULL DEFAULT 0`); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE task_workflows SET has_approved = 1 WHERE has_approved = 0 AND data LIKE '%`+approvedMark+`%'`); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `CREATE INDEX IF NOT EXISTS idx_task_workflows_approved ON task_workflows(task_id) WHERE has_approved = 1`); err != nil {
+			return err
+		}
+
+		return nil
+	})
 }
 
 // The efficiency read (#9288) needs four facts of every completed task's workflow in its window: whether it is a review task (review_of), the original author, when the work was handed in (the completion review's
@@ -278,22 +276,20 @@ func resolveCompletedTask(ctx context.Context, tx *sqlx.Tx, id int64) error {
 // Repair tasks left blocked by older versions that resolved readiness only in
 // an asynchronous callback. Keep drafts and unmet conditions unchanged.
 func (s *Store) recoverTaskReadiness(ctx context.Context) error {
-	tx, err := s.db.BeginTxx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if err := rewireRetryDependents(ctx, tx); err != nil {
-		return err
-	}
-	var ids []int64
-	if err := tx.SelectContext(ctx, &ids, "SELECT id FROM board_tasks WHERE status = 'blocked'"); err != nil {
-		return err
-	}
-	if err := resolveReadyTasks(ctx, tx, ids); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return s.inTx(ctx, func(tx *sqlx.Tx) error {
+		if err := rewireRetryDependents(ctx, tx); err != nil {
+			return err
+		}
+		var ids []int64
+		if err := tx.SelectContext(ctx, &ids, "SELECT id FROM board_tasks WHERE status = 'blocked'"); err != nil {
+			return err
+		}
+		if err := resolveReadyTasks(ctx, tx, ids); err != nil {
+			return err
+		}
+
+		return nil
+	})
 }
 
 // rewireRetryDependents makes retry_of actionable: unstarted tasks that still
@@ -374,15 +370,13 @@ func rewireRetryDependents(ctx context.Context, tx *sqlx.Tx) error {
 
 // RewireRetryDependents repairs unstarted dependents after a retry is created.
 func (s *Store) RewireRetryDependents(ctx context.Context) error {
-	tx, err := s.db.BeginTxx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if err := rewireRetryDependents(ctx, tx); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return s.inTx(ctx, func(tx *sqlx.Tx) error {
+		if err := rewireRetryDependents(ctx, tx); err != nil {
+			return err
+		}
+
+		return nil
+	})
 }
 
 func loadWorkflow(ctx context.Context, db sqlx.QueryerContext, id int64) (TaskWorkflow, error) {
@@ -944,26 +938,24 @@ func validateArtifactRows(artifacts []TaskArtifact, revisions bool) ([]string, e
 
 // RecordAmendIdentity records how the name behind amendment revision of task id was backed.
 func (s *Store) RecordAmendIdentity(ctx context.Context, project string, id int64, revision int, identity string) error {
-	tx, err := s.db.BeginTxx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	var n int
-	if err := tx.GetContext(ctx, &n, `SELECT COUNT(*) FROM board_tasks WHERE id = ? AND board_id = ?`, id, project); err != nil || n == 0 {
-		return err
-	}
-	w, err := loadWorkflow(ctx, tx, id)
-	if err != nil {
-		return err
-	}
-	if w.AmendIdentity == nil {
-		w.AmendIdentity = map[string]string{}
-	}
-	w.AmendIdentity[fmt.Sprint(revision)] = identity
-	// #13566: not a writer of what the team's artifact list reads (lst_art_refs: the task's artifacts and the completion review's submitter, time and artifacts, and the columns of a task that has artifacts): the amendment's identity: not artifacts
-	if err := saveWorkflow(ctx, tx, id, w); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return s.inTx(ctx, func(tx *sqlx.Tx) error {
+		var n int
+		if err := tx.GetContext(ctx, &n, `SELECT COUNT(*) FROM board_tasks WHERE id = ? AND board_id = ?`, id, project); err != nil || n == 0 {
+			return err
+		}
+		w, err := loadWorkflow(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if w.AmendIdentity == nil {
+			w.AmendIdentity = map[string]string{}
+		}
+		w.AmendIdentity[fmt.Sprint(revision)] = identity
+		// #13566: not a writer of what the team's artifact list reads (lst_art_refs: the task's artifacts and the completion review's submitter, time and artifacts, and the columns of a task that has artifacts): the amendment's identity: not artifacts
+		if err := saveWorkflow(ctx, tx, id, w); err != nil {
+			return err
+		}
+
+		return nil
+	})
 }

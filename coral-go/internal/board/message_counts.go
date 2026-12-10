@@ -3,6 +3,7 @@ package board
 import (
 	"context"
 	"fmt"
+	"github.com/jmoiron/sqlx"
 	"log"
 )
 
@@ -30,35 +31,33 @@ END;
 // ensureMessageCounts creates the table and its triggers and makes the counts right: built from the messages when the table is new, recounted and repaired (and logged) when it
 // exists and differs. One write transaction, so no message can land between the recount and the triggers being in place.
 func (s *Store) ensureMessageCounts(ctx context.Context) error {
-	tx, err := s.db.BeginTxx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	var existed int
-	if err := tx.GetContext(ctx, &existed, `SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'board_message_counts'`); err != nil {
-		return err
-	}
-	if _, err := tx.ExecContext(ctx, messageCountsSQL); err != nil {
-		return fmt.Errorf("create board message counts: %w", err)
-	}
-	var wrong int
-	if err := tx.GetContext(ctx, &wrong, `SELECT COUNT(*) FROM (
-		SELECT m.project FROM (SELECT project, COUNT(*) AS n FROM board_messages GROUP BY project) m LEFT JOIN board_message_counts c ON c.project = m.project WHERE c.n IS NOT m.n
-		UNION ALL
-		SELECT c.project FROM board_message_counts c WHERE NOT EXISTS (SELECT 1 FROM board_messages WHERE project = c.project))`); err != nil {
-		return err
-	}
-	if wrong > 0 {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM board_message_counts`); err != nil {
+	return s.inTx(ctx, func(tx *sqlx.Tx) error {
+		var existed int
+		if err := tx.GetContext(ctx, &existed, `SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'board_message_counts'`); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO board_message_counts (project, n) SELECT project, COUNT(*) FROM board_messages GROUP BY project`); err != nil {
+		if _, err := tx.ExecContext(ctx, messageCountsSQL); err != nil {
+			return fmt.Errorf("create board message counts: %w", err)
+		}
+		var wrong int
+		if err := tx.GetContext(ctx, &wrong, `SELECT COUNT(*) FROM (
+			SELECT m.project FROM (SELECT project, COUNT(*) AS n FROM board_messages GROUP BY project) m LEFT JOIN board_message_counts c ON c.project = m.project WHERE c.n IS NOT m.n
+			UNION ALL
+			SELECT c.project FROM board_message_counts c WHERE NOT EXISTS (SELECT 1 FROM board_messages WHERE project = c.project))`); err != nil {
 			return err
 		}
-		if existed > 0 {
-			log.Printf("board: repaired the message counts of %d board(s): they did not match the messages", wrong)
+		if wrong > 0 {
+			if _, err := tx.ExecContext(ctx, `DELETE FROM board_message_counts`); err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(ctx, `INSERT INTO board_message_counts (project, n) SELECT project, COUNT(*) FROM board_messages GROUP BY project`); err != nil {
+				return err
+			}
+			if existed > 0 {
+				log.Printf("board: repaired the message counts of %d board(s): they did not match the messages", wrong)
+			}
 		}
-	}
-	return tx.Commit()
+
+		return nil
+	})
 }

@@ -3,6 +3,7 @@ package board
 import (
 	"context"
 	"fmt"
+	"github.com/jmoiron/sqlx"
 	"log"
 	"strings"
 )
@@ -154,30 +155,28 @@ func (s *Store) migrateTasksCheckConstraint(ctx context.Context) error {
 		return err
 	}
 	defer s.db.ExecContext(ctx, fmt.Sprintf("PRAGMA foreign_keys=%d", foreignKeys))
-	tx, err := s.db.BeginTxx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	var sequence int64
-	if err := tx.GetContext(ctx, &sequence, "SELECT COALESCE(MAX(seq),0) FROM sqlite_sequence WHERE name='board_tasks'"); err != nil {
-		return err
-	}
-	schema = strings.Replace(schema, "board_tasks", "board_tasks_new", 1)
-	schema = strings.Replace(schema, "'skipped'", "'skipped', 'review_pending'", 1)
-	if !strings.Contains(schema, "'blocked'") {
-		schema = strings.Replace(schema, "'skipped'", "'skipped', 'blocked'", 1)
-	}
-	if !strings.Contains(schema, "'draft'") {
-		schema = strings.Replace(schema, "'skipped'", "'skipped', 'draft'", 1)
-	}
-	for _, statement := range append([]string{schema, "INSERT INTO board_tasks_new SELECT * FROM board_tasks", "DROP TABLE board_tasks", "ALTER TABLE board_tasks_new RENAME TO board_tasks"}, objects...) {
-		if _, err := tx.ExecContext(ctx, statement); err != nil {
-			return fmt.Errorf("migrate task review status: %w", err)
+	return s.inTx(ctx, func(tx *sqlx.Tx) error {
+		var sequence int64
+		if err := tx.GetContext(ctx, &sequence, "SELECT COALESCE(MAX(seq),0) FROM sqlite_sequence WHERE name='board_tasks'"); err != nil {
+			return err
 		}
-	}
-	if _, err := tx.ExecContext(ctx, "UPDATE sqlite_sequence SET seq=MAX(seq,?) WHERE name='board_tasks'", sequence); err != nil {
-		return err
-	}
-	return tx.Commit()
+		schema = strings.Replace(schema, "board_tasks", "board_tasks_new", 1)
+		schema = strings.Replace(schema, "'skipped'", "'skipped', 'review_pending'", 1)
+		if !strings.Contains(schema, "'blocked'") {
+			schema = strings.Replace(schema, "'skipped'", "'skipped', 'blocked'", 1)
+		}
+		if !strings.Contains(schema, "'draft'") {
+			schema = strings.Replace(schema, "'skipped'", "'skipped', 'draft'", 1)
+		}
+		for _, statement := range append([]string{schema, "INSERT INTO board_tasks_new SELECT * FROM board_tasks", "DROP TABLE board_tasks", "ALTER TABLE board_tasks_new RENAME TO board_tasks"}, objects...) {
+			if _, err := tx.ExecContext(ctx, statement); err != nil {
+				return fmt.Errorf("migrate task review status: %w", err)
+			}
+		}
+		if _, err := tx.ExecContext(ctx, "UPDATE sqlite_sequence SET seq=MAX(seq,?) WHERE name='board_tasks'", sequence); err != nil {
+			return err
+		}
+
+		return nil
+	})
 }

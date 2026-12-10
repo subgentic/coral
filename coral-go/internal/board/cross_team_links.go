@@ -2,6 +2,7 @@ package board
 
 import (
 	"context"
+	"github.com/jmoiron/sqlx"
 	"time"
 )
 
@@ -37,23 +38,21 @@ func (s *Store) ensureTeamLinksSchema(ctx context.Context) error {
 // ReplaceTeamLinks makes links the whole stored list, in one transaction. It is kept FOR THE PANEL: the door never reads it (the in-memory table the connector's snapshots fill decides, with its
 // own clock, so a stored row can never make a link fresh after a restart; #5572, Security's condition 3).
 func (s *Store) ReplaceTeamLinks(ctx context.Context, links []TeamLink, at time.Time) error {
-	tx, err := s.db.BeginTxx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `DELETE FROM cross_team_links`); err != nil {
-		return err
-	}
-	stamp := at.UTC().Format(time.RFC3339)
-	for _, l := range links {
-		if _, err := tx.ExecContext(ctx,
-			`INSERT OR REPLACE INTO cross_team_links (source_server, source_team, target_team, target_server, source_label, target_label, source_server_label, applied_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-			l.SourceServer, l.SourceTeam, l.TargetTeam, l.TargetServer, l.SourceLabel, l.TargetLabel, l.SourceServerLabel, stamp); err != nil {
+	return s.inTx(ctx, func(tx *sqlx.Tx) error {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM cross_team_links`); err != nil {
 			return err
 		}
-	}
-	return tx.Commit()
+		stamp := at.UTC().Format(time.RFC3339)
+		for _, l := range links {
+			if _, err := tx.ExecContext(ctx,
+				`INSERT OR REPLACE INTO cross_team_links (source_server, source_team, target_team, target_server, source_label, target_label, source_server_label, applied_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+				l.SourceServer, l.SourceTeam, l.TargetTeam, l.TargetServer, l.SourceLabel, l.TargetLabel, l.SourceServerLabel, stamp); err != nil {
+				return err
+			}
+		}
+
+		return nil
+	})
 }
 
 // TeamLinksFrom lists the stored links whose source is the team here: what it may message elsewhere, for display only.

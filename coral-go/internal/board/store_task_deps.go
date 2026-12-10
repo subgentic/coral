@@ -138,22 +138,20 @@ func (s *Store) AddTaskDependencies(ctx context.Context, project string, taskID 
 	}
 
 	// Replace dependencies and their conditions atomically.
-	tx, err := s.db.BeginTxx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	// A claim may have raced the validation before this transaction.
-	if err := checkDependenciesChangeable(ctx, tx, project, taskID); err != nil {
-		return err
-	}
-	if err := validateTaskCycles(ctx, tx, taskID, deps); err != nil {
-		return err
-	}
-	if err := replaceTaskDependencies(ctx, tx, project, taskID, deps); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return s.inTx(ctx, func(tx *sqlx.Tx) error {
+		// A claim may have raced the validation before this transaction.
+		if err := checkDependenciesChangeable(ctx, tx, project, taskID); err != nil {
+			return err
+		}
+		if err := validateTaskCycles(ctx, tx, taskID, deps); err != nil {
+			return err
+		}
+		if err := replaceTaskDependencies(ctx, tx, project, taskID, deps); err != nil {
+			return err
+		}
+
+		return nil
+	})
 }
 
 // checkDependenciesChangeable refuses a task that has started (or finished): its dependencies are fixed by then.

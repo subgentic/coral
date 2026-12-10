@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/jmoiron/sqlx"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -532,44 +533,42 @@ func (s *Store) CloseGoalBy(ctx context.Context, board string, id int64, reason,
 // SetTaskGoal links a task to a goal of its own board, or unlinks it (goalID nil). A goal of another board, an unknown one and a closed one are refused (the first two as not found). The
 // checks and the link are one transaction, so a goal closed at the same moment is not linked to.
 func (s *Store) SetTaskGoal(ctx context.Context, board string, taskID int64, goalID *int64) error {
-	tx, err := s.db.BeginTxx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	var exists int
-	if err := tx.GetContext(ctx, &exists, `SELECT COUNT(*) FROM board_tasks WHERE id = ? AND board_id = ?`, taskID, board); err != nil {
-		return err
-	}
-	if exists == 0 {
-		return ErrGoalTaskNotFound
-	}
-	if goalID != nil {
-		if err := s.checkGoalForTask(ctx, tx, board, *goalID); err != nil {
+	return s.inTx(ctx, func(tx *sqlx.Tx) error {
+		var exists int
+		if err := tx.GetContext(ctx, &exists, `SELECT COUNT(*) FROM board_tasks WHERE id = ? AND board_id = ?`, taskID, board); err != nil {
 			return err
 		}
-		var underWay int
-		if err := tx.GetContext(ctx, &underWay, `SELECT COUNT(*) FROM board_tasks t JOIN board_goals g ON g.id = ? AND g.board_id = t.board_id
-			WHERE t.id = ? AND t.board_id = ? AND g.state = 'proposed' AND t.status IN ('in_progress', 'review_pending') AND COALESCE(t.goal_id, 0) != g.id`, *goalID, taskID, board); err != nil {
+		if exists == 0 {
+			return ErrGoalTaskNotFound
+		}
+		if goalID != nil {
+			if err := s.checkGoalForTask(ctx, tx, board, *goalID); err != nil {
+				return err
+			}
+			var underWay int
+			if err := tx.GetContext(ctx, &underWay, `SELECT COUNT(*) FROM board_tasks t JOIN board_goals g ON g.id = ? AND g.board_id = t.board_id
+				WHERE t.id = ? AND t.board_id = ? AND g.state = 'proposed' AND t.status IN ('in_progress', 'review_pending') AND COALESCE(t.goal_id, 0) != g.id`, *goalID, taskID, board); err != nil {
+				return err
+			}
+			if underWay > 0 {
+				return ErrGoalTaskUnderWay
+			}
+		} else if on, err := s.requiresGoal(ctx, tx, board); err != nil {
+			return err
+		} else if on {
+			return ErrGoalRequired // a board that requires a goal never moves a task to none (#7116)
+		}
+		if goalID != nil {
+			if _, err := reopenTaskGoal(ctx, tx, board, *goalID); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE board_tasks SET goal_id = ? WHERE id = ? AND board_id = ?`, goalID, taskID, board); err != nil {
 			return err
 		}
-		if underWay > 0 {
-			return ErrGoalTaskUnderWay
-		}
-	} else if on, err := s.requiresGoal(ctx, tx, board); err != nil {
-		return err
-	} else if on {
-		return ErrGoalRequired // a board that requires a goal never moves a task to none (#7116)
-	}
-	if goalID != nil {
-		if _, err := reopenTaskGoal(ctx, tx, board, *goalID); err != nil {
-			return err
-		}
-	}
-	if _, err := tx.ExecContext(ctx, `UPDATE board_tasks SET goal_id = ? WHERE id = ? AND board_id = ?`, goalID, taskID, board); err != nil {
-		return err
-	}
-	return tx.Commit()
+
+		return nil
+	})
 }
 
 // checkGoalForTask is nil when a task of this board may be linked to goal id: it is on the board. Closed goals reopen after the task link is validated.

@@ -314,15 +314,13 @@ func firstWords(q string) string {
 }
 
 func (s *Store) indexMessageRange(ctx context.Context, after, upTo int64) error {
-	tx, err := s.db.BeginTxx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if err := indexRangeTx(ctx, tx, after, upTo); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return s.inTx(ctx, func(tx *sqlx.Tx) error {
+		if err := indexRangeTx(ctx, tx, after, upTo); err != nil {
+			return err
+		}
+
+		return nil
+	})
 }
 
 // messageOddSQL are the two counts the triggers keep: messages with a NUL byte (LIKE stops reading a text at it) and messages with U+0130
