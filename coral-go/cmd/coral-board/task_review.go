@@ -56,6 +56,7 @@ func cmdTaskReview(st *boardState, args []string, action string) {
 	reviewers := fs.Int("reviewers", 0, "How many reviewers the review wants, 1 or 2 (submit-review)")
 	head := fs.String("head", "", "The commit you submit (submit-review; default: HEAD of the folder you run it in: a linked worktree is accepted, a detached HEAD included, but the shared checkout and main are refused, so pass --head <sha> or --branch <name> there). A resubmit of the commit a reviewer rejected is refused")
 	branch := fs.String("branch", "", "The branch you submit, when --head is not given (submit-review): its tip is the commit; use it from the shared checkout, where this folder's HEAD is refused")
+	base := fs.String("base", "", "The commit your change is built on, an ancestor of --head (submit-review): the test rules compare only the commits above it, e.g. a fix on a release trial chain")
 	noTests := fs.String("no-tests", "", "Why the note carries no test result, e.g. a docs-only change (submit-review)")
 	skipRules := fs.String("skip-test-rules", "", skipFlagHelp)
 	clihelp.ParseFlags(fs, args[1:], func() string { return commandUsage(os.Args[1], os.Args[2:]) })
@@ -71,6 +72,10 @@ func cmdTaskReview(st *boardState, args []string, action string) {
 	body := map[string]any{"subscriber_id": resolveSubscriberID(), "reason": *reason, "message": *message, "outcome": *outcome}
 	if action != "submit-review" && *noTests != "" {
 		fmt.Fprintln(os.Stderr, "--no-tests belongs to submit-review")
+		os.Exit(2) // usage
+	}
+	if action != "submit-review" && *base != "" {
+		fmt.Fprintln(os.Stderr, "--base belongs to submit-review")
 		os.Exit(2) // usage
 	}
 	if action != "submit-review" && (*areas != "" || *reviewers != 0) {
@@ -104,7 +109,7 @@ func cmdTaskReview(st *boardState, args []string, action string) {
 		if h != "" {
 			body["head"] = h
 			text := func() string { title, tbody, _ := taskTextOf(st.Project, id); return title + "\n" + tbody }
-			if line := refuseTestProblems("submit-review", submitTestProblems("", h, *message+"\n"+*reason, text, manifestNames(*manifest)), *skipRules); line != "" {
+			if line := refuseTestProblems("submit-review", submitTestProblems("", h, strings.TrimSpace(*base), *message+"\n"+*reason, text, manifestNames(*manifest)), *skipRules); line != "" {
 				body["message"] = *message + "\n" + line
 			}
 		}
