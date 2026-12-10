@@ -314,7 +314,7 @@ func (h *BoardHandler) allowEditSlot(a Actor) bool {
 // included), never through Coral Hub.
 func (h *BoardHandler) requireListOwner(w http.ResponseWriter, r *http.Request) bool {
 	if cloud.Tunneled(r) {
-		writeJSON(w, http.StatusForbidden, map[string]string{"code": "local_only", "error": "who may message a board is read and changed on this computer only, not through Coral Hub"})
+		writeError(w, http.StatusForbidden, "local_only", "who may message a board is read and changed on this computer only, not through Coral Hub")
 		return false
 	}
 	allowed := !agentCaller(r) && !(isAgentTool(r) && !cliauth.Verified(r))
