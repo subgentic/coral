@@ -198,7 +198,7 @@ func (lh *LiveHandler) chatAvailable(a live.AgentRow) bool {
 }
 
 func liveErr(w http.ResponseWriter, status int, code string) {
-	writeJSON(w, status, map[string]string{"error": code})
+	writeError(w, status, "", code)
 }
 
 // guard is the common front of every route: gate, then not through the Hub, then a person. It reports true when the request may go on.
