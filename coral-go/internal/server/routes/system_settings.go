@@ -78,8 +78,7 @@ const AutoSaveHeader = "X-Coral-Auto-Save"
 
 func (h *SystemHandler) PutSettings(w http.ResponseWriter, r *http.Request) {
 	var body map[string]any
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	// Every check comes before anything is saved, in this order: the first one a request fails is its answer.
