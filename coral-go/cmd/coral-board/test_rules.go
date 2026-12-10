@@ -199,6 +199,11 @@ func submitTestProblems(dir, head, baseFlag, note string, taskText func() string
 		}
 	}
 	if names, ok := git("diff", "--name-only", base, head); ok {
+		if p := testguardProblem(top, head, strings.Fields(names), git); p != "" {
+			problems = append(problems, p)
+		}
+	}
+	if names, ok := git("diff", "--name-only", base, head); ok {
 		changed := strings.Fields(names)
 		for _, t := range sourceReaderTests(top, node(), changed) {
 			if !suiteRecorded(note, t) {
@@ -207,6 +212,49 @@ func submitTestProblems(dir, head, baseFlag, note string, taskText func() string
 		}
 	}
 	return problems
+}
+
+// runTestguard runs the repository's test guards (go test ./internal/testguard) in the coral-go module at top and returns the last lines of its output when it fails. A variable so a test can stand in for the real run (about 20 s).
+var runTestguard = func(top string) (string, bool) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "go", "test", "-count=1", "./internal/testguard")
+	cmd.Dir = filepath.Join(top, "coral-go")
+	out, err := cmd.CombinedOutput()
+	if err == nil {
+		return "", true
+	}
+	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
+	if len(lines) > 12 {
+		lines = lines[len(lines)-12:]
+	}
+	return strings.Join(lines, "\n"), false
+}
+
+// testguardProblem is what the Go test guards (internal/testguard: no new sleep poll, elapsed-time assert or retry loop in a Go test, and the others) say about a change to a Go test (task #25591):
+// they used to run only at the release fail-fast, and v2.1.38 lost an hour to a test that passed review and failed there. It runs when the diff changes a coral-go *_test.go or the guard itself, and
+// the folder is the commit being submitted (the guards read the files on disk); "" when it passes or does not apply.
+func testguardProblem(top, head string, changed []string, git func(args ...string) (string, bool)) string {
+	touches := false
+	for _, n := range changed {
+		if strings.HasPrefix(n, "coral-go/") && (strings.HasSuffix(n, "_test.go") || strings.HasPrefix(n, "coral-go/internal/testguard/")) {
+			touches = true
+			break
+		}
+	}
+	if !touches {
+		return ""
+	}
+	if _, err := os.Stat(filepath.Join(top, "coral-go", "internal", "testguard")); err != nil {
+		return ""
+	}
+	if cur, ok := git("rev-parse", "HEAD"); !ok || strings.TrimSpace(cur) != head {
+		return "" // the files on disk are not the commit: the guards would judge something else
+	}
+	if out, ok := runTestguard(top); !ok {
+		return "go test ./internal/testguard refuses this change (fix the test; do not add to the baseline):\n" + out
+	}
+	return ""
 }
 
 // baseRefs are the branches a commit can be based on: main, and the release and trial branches a candidate is cut from.
