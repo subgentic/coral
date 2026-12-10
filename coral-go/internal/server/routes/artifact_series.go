@@ -652,8 +652,8 @@ func staleSentence(sb staleBase) string {
 
 // staleBaseRefusal answers an upload whose base is stale: 409 with the newest version and one sentence, no text of any file (#13792). Nothing is stored.
 func staleBaseRefusal(w http.ResponseWriter, plan *seriesPlan, sb staleBase) {
-	writeJSON(w, http.StatusConflict, map[string]any{
-		"error": staleSentence(sb), "code": "stale_base", "latest_digest": sb.newest.Digest, "latest_version": sb.newest.N, "latest_by_person": sb.newestByMan,
+	writeErrorWith(w, http.StatusConflict, staleSentence(sb), map[string]any{
+		"code": "stale_base", "latest_digest": sb.newest.Digest, "latest_version": sb.newest.N, "latest_by_person": sb.newestByMan,
 		"uri": "coral://artifacts/" + sb.newest.Digest, "series_id": plan.id,
 	})
 }

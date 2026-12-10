@@ -117,7 +117,7 @@ func (h *SessionsHandler) RegisterArtifactComments(r chi.Router) {
 }
 
 func commentRefuse(w http.ResponseWriter, status int, code, msg string) {
-	writeJSON(w, status, map[string]string{"error": msg, "code": code})
+	writeErrorWith(w, status, msg, map[string]any{"code": code})
 }
 
 // commentView is one comment as the client sees it. Mine and the can* flags are for the UI only (the server decides again on every write).

@@ -356,8 +356,7 @@ func (h *BoardHandler) ShareOperatorArtifacts(w http.ResponseWriter, r *http.Req
 		Digests   []string `json:"digests"`
 		GoalID    int64    `json:"goal_id"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
-		errBadRequest(w, "invalid JSON")
+	if !readJSON(w, r, &body) {
 		return
 	}
 	if h.isPaused(project) {

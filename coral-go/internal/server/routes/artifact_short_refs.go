@@ -135,7 +135,7 @@ func (h *BoardHandler) refuseShortArtifactRefs(w http.ResponseWriter, r *http.Re
 		*text = out
 		return false
 	}
-	writeJSON(w, http.StatusBadRequest, map[string]any{"error": problem.message, "message": problem.message, "code": problem.code, "not_sent": true})
+	writeErrorWith(w, http.StatusBadRequest, problem.message, map[string]any{"message": problem.message, "code": problem.code, "not_sent": true})
 	return true
 }
 
