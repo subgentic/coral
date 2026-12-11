@@ -37,7 +37,8 @@ const TEAM = `qa-dead-${Date.now() % 100000}`;
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await S.run('local: Add note and Edit are there (so the Hub check below is not dead)', async () => {
             await open();
-            assert.deepEqual(await bar(), ['Add note', 'Distill knowledge']);
+            await waitFor(`!!document.querySelector('.kn-daily-open')`, 'the Daily distil button (it comes in once its code is loaded)', 8000);
+            assert.deepEqual(await bar(), ['Daily distil', 'Add note', 'Distill knowledge']);
             assert.ok((await openEntry()).includes('Edit'), 'an agent note has Edit');
         });
         await S.run('Hub: no Add note and no Edit; Distill knowledge stays', async () => {
@@ -52,7 +53,7 @@ const TEAM = `qa-dead-${Date.now() % 100000}`;
             });
             await open(true);
             assert.equal(await ev(`JSON.parse(document.getElementById('coral-boot').textContent).mode`), 'cloud', 'the page believes it is on the Hub');
-            assert.deepEqual(await bar(), ['Distill knowledge']);
+            assert.deepEqual(await bar(), ['Distill knowledge'], 'no Daily distil through the Hub either: its read and write are the person\'s alone, so the page draws no switch there (task #25680)');
             assert.ok(!(await openEntry()).includes('Edit'), 'no Edit on a note through the Hub');
         });
         await removeBoards(ev, [TEAM]); S.finish();
