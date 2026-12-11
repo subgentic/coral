@@ -47,8 +47,8 @@ const { pathToFileURL } = require('node:url');
     assert.deepEqual(m.chips(m.EMPTY), []);
     const f = { ...m.EMPTY, q: 'x', kind: 'pdf', origin: 'unlisted', by: 'Dev', kept: true, from: '2026-10-01', to: '2026-10-02' };
     assert.deepEqual(m.chips(f).map(c => c.key), ['q', 'kind', 'origin', 'by', 'kept', 'dates']);
-    assert.deepEqual(m.chips(f).map(c => c.label), ['Search: x', 'Type: PDF', 'Origin: Unlisted', 'By: Dev', 'Kept', '2026-10-01 to 2026-10-02']);
-    assert.deepEqual(m.chips({ ...m.EMPTY, from: '2026-10-01' }).map(c => c.label), ['From 2026-10-01']);
+    assert.deepEqual(m.chips(f).map(c => c.label), ['Search: x', 'Type: PDF', 'Origin: Unlisted', 'By: Dev', 'Kept', 'Date: Thu 1 Oct to Fri 2 Oct'], 'the date chip has the Calendar\'s words (task #25813)');
+    assert.deepEqual(m.chips({ ...m.EMPTY, from: '2026-10-01' }).map(c => c.label), ['Date: from Thu 1 Oct']);
     assert.deepEqual(m.without(f, 'dates'), { ...f, from: '', to: '' }); assert.equal(m.without(f, 'kept').kept, false); assert.equal(m.without(f, 'kind').kind, '');
     assert.equal(m.isFiltered(m.EMPTY), false); assert.equal(m.isFiltered({ ...m.EMPTY, sort: 'name' }), false, 'the sort alone does not narrow the list'); assert.equal(m.isFiltered(f), true);
 

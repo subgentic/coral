@@ -64,7 +64,7 @@ const WORLD = `(() => {
                 const t = m.controls.map(c => c.text), g = m.controls.find(c => /^Group/.test(c.text)), f = m.controls.find(c => /list-bar-toggle/.test(c.cls)), s = m.controls.find(c => c.text === 'search');
                 check(m.title && s && m.title.b <= s.t + 1 && Math.abs(m.title.l - s.l) <= 2, `${at}the title is on row 1; the search, Group by and Filters are on row 2 under it, from the title's left edge (task #23103)`, JSON.stringify([m.title, s]));
                 check(g && g.text === 'Group by: None', `${at}the toolbar says "Group by: None" (MUST 3)`, JSON.stringify(t));
-                check(s && g && f && s.r <= g.l && g.l - s.r <= 16 && g.r <= f.l && f.l - g.r <= 24 && Math.abs(g.t - s.t) <= 4 && Math.abs(f.t - s.t) <= 12 && m.controls.at(-1) === f, `${at}search, Group by, then Filters, in that order on row 2, together at the left (MUST 3, task #23103)`, JSON.stringify(m.controls.map(c => [c.text, c.l, c.r]).concat([['row', m.row && m.row.r]])));
+                check(s && g && f && s.r <= g.l && g.l - s.r <= 16 && g.r <= f.l && f.l - g.r <= 24 && Math.abs(g.t - s.t) <= 4 && Math.abs(f.t - s.t) <= 12 && m.controls.at(-1)?.text === 'Calendar' && m.controls.at(-2) === f, `${at}search, Group by, then Filters and the Calendar right after it (calendar mock v2, task #25813), in that order on row 2, together at the left (MUST 3, task #23103)`, JSON.stringify(m.controls.map(c => [c.text, c.l, c.r]).concat([['row', m.row && m.row.r]])));
                 await shot('artifacts-mock-v4-' + label.replace(/ /g, '-'));
                 await ev(`[...document.querySelectorAll('#group-table-view .artifact-table-controls button')].find(b => /^Group by/.test(b.textContent)).click(); true`);
                 await waitFor(`!!document.querySelector('#group-table-view .ia-table.ir-has-fold .artifact-goal-head') && /Group by: Goal/.test(document.querySelector('#group-table-view .artifact-table-controls').textContent)`, `${at}grouped by goal`, 8000);
@@ -79,7 +79,7 @@ const WORLD = `(() => {
                 check(gq.title && gq.team && gq.title[0] <= gq.team[0] && gq.title[1] >= gq.nameHead - 2, `${at}grouped, a goal head's title is in the name column with its team under it`, JSON.stringify([gq.title, gq.team, gq.nameHead]));
             } else {
                 const t = m.controls.map(c => c.text);
-                check(t.length === 2 && /^Sort: /.test(t[0]) && t[1] === 'Group: None', `${at}the toolbar is Sort and Group only (MUST 4)`, JSON.stringify(t));
+                check(t.length === 3 && /^Sort: /.test(t[0]) && t[1] === 'Group: None' && t[2] === 'Calendar', `${at}the toolbar is Sort and Group, and the Calendar icon (MUST 4; calendar mock v2, task #25813)`, JSON.stringify(t));
                 check(!m.select && !m.toggle, `${at}no Select button and no filter icon on a phone (MUST 4)`, JSON.stringify([m.select, m.toggle]));
             }
             await shot('artifacts-mock-v4-' + label.replace(/ /g, '-') + (mobile ? '' : '-grouped'));

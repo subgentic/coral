@@ -5,6 +5,7 @@ import { serverFilter } from './inbox_servers.js';
 
 import { defineFilters, localMidnight } from './filter_model.js';
 import { importOnce } from './import_once.js';
+import { dateChip } from './cal_days.js';
 const { taskPhrase } = await importOnce('./task_label.js');
 const { normalizeTag } = await importOnce('./artifact_tag_rules.js'); // lazy: its failure is retried
 
@@ -41,7 +42,7 @@ const FIELDS = {
     tag: { type: 'custom', empty: '', clean: v => normalizeTag(v), filtered: v => !!v, chip: v => `Tag: ${v}` }, // one of the team's tags (the route takes several; the menu offers one), #8594
     task: numberField('Task', 'task'),
     goal: numberField('Goal', 'goal'),
-    dates: { type: 'range', from: 'from', to: 'to', chip: (a, b) => (a && b ? `${a} to ${b}` : a ? `From ${a}` : `Until ${b}`) },
+    dates: { type: 'range', from: 'from', to: 'to', chip: dateChip }, // one chip in the Calendar's words, "Date: Tue 8 Dec" (task #25813)
     sort: { type: 'order', values: SORTS, default: 'newest' },
     group: { type: 'order', values: ['', ...GROUPS], default: '' }, // how the list is read (heads by task or goal), not what is in it: never a filter or a chip, kept with the rest
 };

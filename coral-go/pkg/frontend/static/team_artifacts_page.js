@@ -1,7 +1,7 @@
 const { artifactFooterShare } = await importOnce('./artifact_sharing.js');
 const { artifactThumbnail, thumbnailPath } = await importOnce('./artifact_thumbnail.js');
 import { artifactRevision, artifactsUnchanged, onArtifactsRev } from './artifacts_feed.js';
-import { serverColumns, serverOf, serverLabel, multipleServers, readInboxArtifacts, inboxArtifactsUnchanged } from './inbox_servers.js';
+import { serverColumns, serverOf, serverLabel, multipleServers, readInboxArtifacts, readInboxArtifactDays, inboxArtifactsUnchanged } from './inbox_servers.js';
 import { teamLabel } from './server_status.js';
 import { state } from './state.js';
 import { isPhoneLayout } from './phone_layout.js';
@@ -35,6 +35,7 @@ const Toolbar = await importOnce('./team_toolbar.js');
 const { el } = DT; // lazy modules load the others they need through importOnce, so a failed load is retried
 const { openDetailPane, closeDetailPane, detailKey } = await importOnce('./detail_pane.js');
 const { buildBar } = await importOnce('./team_artifact_bar.js');
+const CB = await importOnce('./calendar_button.js'); // the Calendar beside Filters (task #25813)
 const { loadFilters, saveFilters, toParams, isFiltered, noteChoices, forgetChoices, TAG_KEY, EMPTY, INBOX } = await importOnce('./team_artifact_filters.js');
 const { loadPanelOpen, savePanelOpen, buildMoreMenu } = await importOnce('./list_bar.js');
 const { isOwnerLabelRefusal, OWNER_LABEL_TEXT } = await importOnce('./owner_label.js');
@@ -265,7 +266,29 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
 
     /** What the filters are remembered under: the board, or for an agent the board and the agent (the key the old agent tab used). */
     const filterKey = () => (model.scope ? `${model.project}::agent::${model.scope.session}` : goalId ? `${model.project}::goal::${goalId}` : model.project);
+    // ── the Calendar (task #25813): the team's Artifacts tab and the Inbox's Artifacts folder; not an agent's list or a goal's page ──
+    let cal = null, calBar = null;
+    const notDates = f => { const p = { ...toParams(f) }; delete p.since; delete p.until; delete p[SORT_PARAM]; return JSON.stringify(p); }; // what the dots follow: the search and the filters, not the date or the order
+    function readDays(month, tz) {
+        const p = { ...toParams(model.filters) }; delete p.since; delete p.until; delete p[SORT_PARAM];
+        const q = new URLSearchParams({ ...p, versions: 'newest', calendar: month, tz }); // one count per file, as the list has one row per file
+        if (inbox) { q.delete('team'); return readInboxArtifactDays(q, model.filters); }
+        return boardFetch(model.project, `/artifacts?${q}`).then(r => (r.ok ? r.json() : { days: {} }));
+    }
+    function attachCalendar() {
+        if (calBar === bar) return;
+        cal?.dispose(); cal = null; calBar = bar;
+        if (!bar || model.scope || goalId || typeof bar.set !== 'function' || !bar.node) return;
+        const host = () => { const v = document.getElementById('group-table-view'); return v?.querySelector(':scope > .vl-panel') || v; };
+        cal = CB.attachCalendar(bar, { key: inbox ? 'inbox-artifacts' : 'team-artifacts', noun: 'file',
+            range: () => CB.rangeOf(model.filters),
+            pick: r => { const next = { ...model.filters, from: r?.from || '', to: r?.to || '' }; bar.set(next); setFilters(next); },
+            read: readDays,
+            container: () => (inbox ? host() : root?.querySelector('.team-artifacts-body')), after: () => bar.node,
+            focusList: () => { const b = root?.querySelector('[data-artifact-id] .dt-primary, .ir-row[data-key], tr[data-key] button, [data-artifact-id]'); if (b) { b.focus(); return true; } return false; } });
+    }
     function setFilters(next) {
+        if (cal && notDates(next) !== notDates(model.filters)) queueMicrotask(() => cal?.refresh());
         if (next.sort !== model.filters.sort) artifactState.sort = tableSortOf(next.sort);
         model.filters = next;
         F.save(filterKey(), next);
@@ -289,6 +312,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
         const title = el('span', 'sr-only', inbox ? 'Artifacts of every team' : model.scope ? `Artifacts of ${model.scope.name}` : `Artifacts of ${keyLabel(model.project)}`); // the tab names the list: no label beside the search (UI/UX, #7622);
         if (plain) { const node = el('div', 'team-artifacts-plain-head'); node.append(title, buildMoreMenu('ta-plain', more, 'artifact')); bar = { node, names() {}, set() {}, setOpen() {} }; }
         else bar.setHeader(title, []);
+        attachCalendar();
     }
 
     // Background reads leave a paged list steady. An explicit save/send refreshes the first page so its newly saved version is current.
@@ -454,12 +478,14 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
         ensureBar();
         const a = document.activeElement;
         const held = a && body.contains(a) && !bar.node.contains(a) ? (a.dataset.artifactId || (a.classList.contains('dt-more') ? '#load-more' : a.classList.contains('team-artifacts-retry') ? '#retry' : '')) : '';
-        for (const c of [...body.children]) if (c !== bar.node && !(rowsFor() && (model.items.length || artifactState.selected.size) && c.classList.contains('inbox-artifacts-table'))) c.remove();
+        for (const c of [...body.children]) if (c !== bar.node && !c.classList.contains('cal-panel') && !(rowsFor() && (model.items.length || artifactState.selected.size) && c.classList.contains('inbox-artifacts-table'))) c.remove();
         if (!external && bar.node.parentElement !== body) body.prepend(bar.node);
         const counting = !model.error && !model.loading && model.items.length > 0; // the count is not a line above the table: a screen reader hears it (sr-only), and "Showing 100 of 163" is under the table with Load more (#7729)
         const status = el('p', counting ? 'sr-only team-count-line' : `goals-note team-count-line${model.error ? ' team-artifacts-error' : !model.loading && !model.items.length ? ' empty-state-line' : ''}`, statusLine());
         status.setAttribute('role', model.error ? 'alert' : 'status');
         body.append(status);
+        if (cal && CB.rangeOf(model.filters) && !model.error && !model.loading && model.loaded && !model.items.length) { status.className = 'sr-only team-count-line'; body.append(cal.emptyNote()); } // the Calendar's empty day: one quiet line with Clear the date
+        cal?.sync(); // the month stays right under the bar, beside the list
         if (inbox && !model.error && (model.partial || (model.versionless && model.versionless.length))) body.append(partialLine());
         if (!model.error && !model.loading && !model.items.length && !F.isFiltered(model.filters) && !model.scope) status.append(el('span', 'empty-state-hint', 'An agent shares a file when it finishes a task with one; you can ask an agent to share a file as an artifact.')); // inside the line's own element: one block, the family's gap
         if (!model.error && !model.loading && !model.items.length && !F.isFiltered(model.filters) && !model.scope) hooks.emptyExtra?.(status); // a goal's empty list says where the team's other files are (#15244)
@@ -719,6 +745,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
         external = true; bar = b;
         if (project !== model.key) initModel(project, null, project);
         barKey = model.key;
+        attachCalendar();
     }
     /** The For review pill of the Inbox folder's toolbar: All and For review with the team tags' count, or nothing while no file carries it. */
     function reviewPills() {
@@ -765,7 +792,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
         if (root && root.isConnected && root.getClientRects().length) loadArtifacts({ keep: true });
     }
 
-    return { destroy, listChanged, loadArtifacts, showArtifacts, useBar, reviewPills, setFilters: next => setFilters(next), filters: () => model.filters, teams: () => model.teams, names: () => [...new Set(model.items.flatMap(i => [i.produced_by, i.sent_by]).filter(n => typeof n === 'string' && n))].sort().slice(0, 50) };
+    return { destroy, listChanged, loadArtifacts, showArtifacts, useBar, reviewPills, syncCalendar: () => cal?.sync(), setFilters: next => setFilters(next), filters: () => model.filters, teams: () => model.teams, names: () => [...new Set(model.items.flatMap(i => [i.produced_by, i.sent_by]).filter(n => typeof n === 'string' && n))].sort().slice(0, 50) };
 }
 
 const teamList = createArtifactsList(); // the team page's and the agent tab's: one at a time on screen

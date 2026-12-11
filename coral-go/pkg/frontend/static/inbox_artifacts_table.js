@@ -37,7 +37,7 @@ function normalLine(r,item){
 export function artifactsTable(cfg) {
     const st = cfg.state, phone = isPhoneLayout() || narrowList(), keyOf = cfg.rowKey || Item.itemKey;
     if (st.ctx !== cfg.selectable.contextKey) { st.selected.clear(); st.rowCache.clear(); st.ctx = cfg.selectable.contextKey; }
-    cfg.controlsHost?.querySelector('.inbox-folder-head')?.classList.toggle('sr-only',phone);
+    cfg.controlsHost?.querySelector('.inbox-folder-head')?.classList.toggle('sr-only',isPhoneLayout()); // the phone's app bar says the title; a narrow list on a wide screen (beside the Calendar's month, task #25813) keeps its title
     cfg.rows.forEach(item => st.rowCache.set(keyOf(item), item));
     let v = views.get(st);
     if (!v) { v = { el: el('div', 'inbox-artifacts-table'), list: rowList({label:'Artifacts',select:true,star:true,table:!phone,cls:'ia-table'}), folds:new Map() }; v.el.append(v.list);v.list.addEventListener('ir-escape',()=>v.selection?.clear());wirePress(v);views.set(st,v); }
