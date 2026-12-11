@@ -316,6 +316,10 @@ export function showKnowledge(host, team, h = {}) {
         host.replaceChildren(page);
     }
     root = host.firstChild;
+    if (root.dataset.dailyTeam !== team) { // the daily switch (task #25680): the person's alone, so a Hub view has none
+        root.querySelector('.kn-daily')?.remove(); root.dataset.dailyTeam = team;
+        if (!isCloud()) importOnce('./knowledge_daily_switch.js').then(m => { if (root.dataset.dailyTeam === team) root.querySelector('.team-knowledge-body').before(m.dailySwitchRow(team, say)); }).catch(() => {});
+    }
     draw();
     refreshDistill(team).then(draw, () => {});
     return load();
