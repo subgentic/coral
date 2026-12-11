@@ -1,3 +1,4 @@
+// cdp-manual: a probe that measures and asserts nothing; set SCALE_PROBE=1 and run it with --only scale_probe
 // The dashboard at 10, 50 and 150 agents (#5149): load, idle CPU, long tasks, what a feed update costs, and the heap after a simulated 30 minutes. Opt-in (it measures, it does not
 // assert; perf_budgets_browser and heap_growth_browser hold the lines):
 //   SCALE_PROBE=1 SCALE_OUT=/tmp/x.json [SCALE_SIZES=10,50,150] [SCALE_THROTTLE=4] [SCALE_SOAK_SECS=120] node run_cdp_suites.mjs --only scale_probe --shards 1 --retries 0

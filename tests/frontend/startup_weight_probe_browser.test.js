@@ -1,3 +1,4 @@
+// cdp-manual: a probe that measures and asserts nothing; set PERF_PROBE=1 and run it with --only startup_weight_probe
 // What the dashboard loads and runs at startup (#5364), opt-in: it measures, it does not assert (the lazy modules' own suites and bundle_startup_requests_browser hold the lines).
 //   PERF_PROBE=1 PERF_THROTTLE=4 RUNS=5 PERF_OUT=/tmp/x.json node run_cdp_suites.mjs --only startup_weight_probe --shards 1 --retries 0
 // Bundled (the default): the bytes of every script and stylesheet the page fetched (decoded and transferred), the request count, and per run the time to the first agent list drawn, the main thread's script

@@ -1,3 +1,4 @@
+// cdp-manual: populated viewer profiling diagnostic (#25508); run it with --only artifact_reopen_perf --timeout 2400
 // Populated file-viewer reopen profile (#25508). Run explicitly through the CDP runner.
 // Fixture background intervals and WebSocket deliveries pause only during the measurement;
 // viewer one-shot timers, fetches, observers, animation frames and rendering remain active.

@@ -1,3 +1,4 @@
+// cdp-manual: first-open diagnostic for task #25608; compare isolated builds, run it with --only artifact_first_open_probe
 // First-open diagnostic for #25608; real bytes and requests on the isolated runner.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const CDP=require('./helpers/cdp'),{coralReady,waitFor,framesJs}=require('./helpers/wait');
