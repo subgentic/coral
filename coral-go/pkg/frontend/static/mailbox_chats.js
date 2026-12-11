@@ -181,6 +181,19 @@ async function readPage(page, folder, q, extra) {
     if (q && rows.some(s => s.snippet)) await prepareSnippets();
     return { rows, total: replies.reduce((sum, d) => sum + (Number(d.total) || d.sessions.length), 0), indexing: replies.some(d => d.indexing) };
 }
+/** The Calendar's dots (task #25813): how many chats each day of `month` holds in this folder under its search and filters, the dates left out, from every computer the folder reads (one request
+ *  each, calendar=YYYY-MM&tz, task #25812). A computer that does not answer, or an older Coral that sends a list instead, adds nothing. */
+export async function readChatDays(key, q, extra, month, tz) {
+    const folder = chatFolder(key); if (!folder) return { days: {} };
+    const { server: selected, from, to, tz: _tz, ...query } = extra;
+    const p = new URLSearchParams({ ...query, ...folder.params, calendar: month, tz });
+    if (q) p.set('q', q);
+    const sources = inboxSources().filter(server => (!selected || server === selected) && (!p.has('tag_ids') || server === 'local'));
+    const replies = await Promise.allSettled(sources.map(async server => { const r = await serverFetch(server, `/api/sessions/history?${p}`); return r.ok ? r.json() : null; }));
+    const days = {};
+    for (const r of replies) for (const [d, n] of Object.entries((r.status === 'fulfilled' && r.value && r.value.days) || {})) days[d] = (days[d] || 0) + (Number(n) || 0);
+    return { days };
+}
 const byNewest = rows => rows.sort((a, b) => stampOf(b).localeCompare(stampOf(a)));
 const STALE_MS = 20000; // a kept list older than this is read again at the next draw
 const REFRESH_PAGES = 4; // a list read again keeps up to this many of its pages (200 chats), the rest load as the person scrolls

@@ -1,10 +1,11 @@
 import { serverFilter } from './inbox_servers.js';
 /* The Inbox chat folders' search and Filters (#8603, UI/UX #8589 section 9): what they are, how they are kept in the browser per folder, and how they become the history route's parameters (GET
- * /api/sessions/history: source_types, agent_name, tag_ids, date_from, date_to and q; the folder's own rule, Archived or Starred or a CLI, stays and wins). Pure (no DOM; it imports the model and the browser
+ * /api/sessions/history: source_types, agent_name, tag_ids, from, to, tz and q; the folder's own rule, Archived or Starred or a CLI, stays and wins). Pure (no DOM; it imports the model and the browser
  * store) so it is tested on its own; inbox_toolbar.js draws the controls on the shared list bar. Only fields the chats' data already carries: a history row has no team, and the route has no order of its own
  * (newest first), so there is no Team or Sort here. */
 import { defineFilters } from './filter_model.js';
 import { browserLocal } from './safe_storage.js';
+import { dateChip, browserZone } from './cal_days.js';
 
 export const CLIS = [['claude', 'Claude'], ['codex', 'Codex'], ['agy', 'Antigravity'], ['pi', 'Pi'], ['opencode', 'OpenCode'], ['hermes', 'Hermes']];
 const CLI_LABEL = Object.fromEntries(CLIS);
@@ -19,7 +20,7 @@ const model = defineFilters({
     cli: { type: 'choice', values: CLIS.map(c => c[0]), chip: v => `CLI: ${CLI_LABEL[v]}` },
     agent: { type: 'text', max: 80, chip: v => `Agent: ${v}` },
     tagId: { type: 'custom', empty: '', clean: v => (/^[1-9]\d{0,11}$/.test(String(v)) ? String(v) : ''), filtered: v => !!v, chip: v => `Tag: ${tagNames.get(v) || 'Tag'}`, clear: f => ({ ...f, tagId: '' }) }, // the key is tagId: the icon scanner reads a quoted lower-case word that is an icon's name as an icon
-    dates: { type: 'range', from: 'from', to: 'to', chip: (a, b) => (a && b ? `Dates: ${a} to ${b}` : a ? `From ${a}` : `Until ${b}`) },
+    dates: { type: 'range', from: 'from', to: 'to', chip: dateChip }, // "Date: Tue 8 Dec", the Calendar's words (task #25813): the From and To fields and the calendar are one filter
 });
 export const { EMPTY, clean, isFiltered, isQuery, chips, without } = model;
 
@@ -43,6 +44,7 @@ export function toParams(key, f) {
     if (has.has('cli') && c.cli) p.source_types = c.cli;
     if (has.has('agent') && c.agent) p.agent_name = c.agent;
     if (has.has('tagId') && c.tagId) p.tag_ids = c.tagId;
-    if (has.has('dates')) { if (c.from) p.date_from = c.from; if (c.to) p.date_to = c.to; }
+    // the days of this browser's time zone (task #25812's from/to/tz), the days the Calendar's dots count: date_from/date_to were days of UTC, so a day's list and its dot did not agree
+    if (has.has('dates') && (c.from || c.to)) { if (c.from) p.from = c.from; if (c.to) p.to = c.to; p.tz = browserZone(); }
     return p;
 }

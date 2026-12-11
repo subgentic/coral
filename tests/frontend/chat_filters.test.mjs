@@ -13,12 +13,13 @@ assert.deepEqual(CF.fieldsFor('chats-cli-claude'), ['agent', 'tagId', 'dates'], 
 assert.deepEqual(CF.fieldsFor('chats-tag-7'), ['cli', 'agent', 'dates'], 'a tag folder has no tag field');
 assert.deepEqual(CF.fieldsFor('chats-group'), ['dates'], 'a board history has dates only');
 
+const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; // task #25813: the dates are days of the browser's zone (from, to, tz), the days the Calendar counts
 const all = { ...CF.EMPTY, cli: 'codex', agent: 'Frontend Dev', tagId: '7', from: '2026-10-01', to: '2026-10-20' };
-assert.deepEqual(CF.toParams('chats', all), { source_types: 'codex', agent_name: 'Frontend Dev', tag_ids: '7', date_from: '2026-10-01', date_to: '2026-10-20' });
+assert.deepEqual(CF.toParams('chats', all), { source_types: 'codex', agent_name: 'Frontend Dev', tag_ids: '7', from: '2026-10-01', to: '2026-10-20', tz: TZ });
 assert.deepEqual(CF.toParams('chats', CF.EMPTY), {}, 'nothing set sends nothing');
-assert.deepEqual(CF.toParams('chats-cli-claude', all), { agent_name: 'Frontend Dev', tag_ids: '7', date_from: '2026-10-01', date_to: '2026-10-20' }, 'the folder\'s own CLI is not asked again');
-assert.deepEqual(CF.toParams('chats-tag-7', all), { source_types: 'codex', agent_name: 'Frontend Dev', date_from: '2026-10-01', date_to: '2026-10-20' }, 'nor its own tag');
-assert.deepEqual(CF.toParams('chats-group', all), { date_from: '2026-10-01', date_to: '2026-10-20' }, 'a board history takes the dates and nothing else');
+assert.deepEqual(CF.toParams('chats-cli-claude', all), { agent_name: 'Frontend Dev', tag_ids: '7', from: '2026-10-01', to: '2026-10-20', tz: TZ }, 'the folder\'s own CLI is not asked again');
+assert.deepEqual(CF.toParams('chats-tag-7', all), { source_types: 'codex', agent_name: 'Frontend Dev', from: '2026-10-01', to: '2026-10-20', tz: TZ }, 'nor its own tag');
+assert.deepEqual(CF.toParams('chats-group', all), { from: '2026-10-01', to: '2026-10-20', tz: TZ }, 'a board history takes the dates and nothing else');
 assert.deepEqual(CF.toParams('chats', { ...CF.EMPTY, q: 'words' }), {}, 'the search is the caller\'s own, not a parameter here');
 
 assert.deepEqual(CF.clean({ cli: 'vim', agent: 5, tagId: 'x', from: 'soon', to: '2026-13-45' }), CF.EMPTY, 'what is not valid is dropped');
@@ -26,10 +27,11 @@ assert.equal(CF.clean({ tagId: '12' }).tagId, '12'); assert.equal(CF.clean({ tag
 assert.deepEqual(CF.clean({ from: '2026-10-20', to: '2026-10-01' }), { ...CF.EMPTY, from: '2026-10-01', to: '2026-10-20' }, 'a reversed range is put the right way round');
 
 CF.setTagNames(new Map([['7', 'Release']]));
-assert.deepEqual(CF.chips({ ...CF.EMPTY, q: 'x', cli: 'agy', agent: 'QA', tagId: '7', from: '2026-10-01', to: '2026-10-20' }).map(c => c.label), ['CLI: Antigravity', 'Agent: QA', 'Tag: Release', 'Dates: 2026-10-01 to 2026-10-20']);
+assert.deepEqual(CF.chips({ ...CF.EMPTY, q: 'x', cli: 'agy', agent: 'QA', tagId: '7', from: '2026-10-01', to: '2026-10-20' }).map(c => c.label), ['CLI: Antigravity', 'Agent: QA', 'Tag: Release', 'Date: Thu 1 Oct to Tue 20 Oct'], 'the date chip has the Calendar\'s words (task #25813)');
 assert.deepEqual(CF.chips({ ...CF.EMPTY, q: 'x' }), [], 'the search box shows the words: no chip of them (#10484)');
-assert.deepEqual(CF.chips({ ...CF.EMPTY, from: '2026-10-01' }).map(c => c.label), ['From 2026-10-01']);
-assert.deepEqual(CF.chips({ ...CF.EMPTY, to: '2026-10-20' }).map(c => c.label), ['Until 2026-10-20']);
+assert.deepEqual(CF.chips({ ...CF.EMPTY, from: '2026-10-01' }).map(c => c.label), ['Date: from Thu 1 Oct']);
+assert.deepEqual(CF.chips({ ...CF.EMPTY, from: '2026-12-08', to: '2026-12-08' }).map(c => c.label), ['Date: Tue 8 Dec'], 'one day is one date');
+assert.deepEqual(CF.chips({ ...CF.EMPTY, to: '2026-10-20' }).map(c => c.label), ['Date: until Tue 20 Oct']);
 assert.deepEqual(CF.chips({ ...CF.EMPTY, tagId: '99' }).map(c => c.label), ['Tag: Tag'], 'a tag it does not know reads Tag');
 assert.ok(CF.CLIS.some(c => c[0] === 'hermes' && c[1] === 'Hermes'), 'Hermes is in the Inbox\'s CLI list (#12169)');
 assert.ok(CF.CLIS.some(c => c[0] === 'opencode' && c[1] === 'OpenCode'), 'and so is OpenCode, which had been left out too');

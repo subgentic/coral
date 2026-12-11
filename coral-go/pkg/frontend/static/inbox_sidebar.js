@@ -97,6 +97,7 @@ const IT = await importOnce('./inbox_toolbar.js'); // the folders' toolbar on th
 const { agentCopyButton, copyForAgent } = await importOnce('./agent_copy_button.js');
 const NF = await importOnce('./needs_filters.js'); // the Needs you folder's search, pills and Filters (#8604)
 const CF = await importOnce('./chat_filters.js'); // the chat folders' Filters (#8603)
+const CB = await importOnce('./calendar_button.js'); // the lists' Calendar button (task #25813); its month loads on the first open
 let AC = null, activityLoading = null, activityLoadError = false; // Activity's ledger and styles wait until its folder opens
 function ensureActivity() {
     if (AC || activityLoading || activityLoadError) return;
@@ -1037,8 +1038,18 @@ async function readGoals() {
 }
 
 // ── Chats ────────────────────────────────────────────────────────────────
-const chatFilters = new Map(), chatBars = new Map(); // folder key -> its filters, its toolbar
+const chatFilters = new Map(), chatBars = new Map(), chatCals = new Map(); // folder key -> its filters, its toolbar, its Calendar
+const tableHost = () => { const h = $('group-table-view'); return h?.querySelector(':scope > .vl-panel') || h; }; // where the Calendar's month goes beside the list (a phone's panel holds the page)
+const notDates = f => JSON.stringify({ ...f, from: '', to: '' }); // what the Calendar's dots follow: the search and filters, not the date itself
+/** The first row of the list takes the keyboard (the Calendar's Enter: "picks the day and moves to the first row of the list"). */
+const focusFirstRow = () => { const b = $('group-table-view')?.querySelector('.dt-primary, .ir-row, .nl-row'); if (b) { b.focus({ preventScroll: false }); return true; } return false; };
 const chatFiltersOf = key => { if (!chatFilters.has(key)) chatFilters.set(key, { ...CF.loadFilters(key), q: queries[key] || '' }); return chatFilters.get(key); };
+/** A chat folder read to the end with nothing on the picked days: the Calendar's one quiet line with Clear the date, not the folder's own empty words (the mock's empty day, task #25813). */
+function chatDayEmpty(key, spec) {
+    const cal = chatCals.get(key);
+    if (!spec || !cal || !CB.rangeOf(chatFiltersOf(key)) || spec.rows.length || spec.count !== 0) return spec;
+    return { ...spec, empty: undefined, node: () => cal.emptyNote() };
+}
 /** A chat folder's toolbar (#8603): the search and the Filters icon beside it (CLI, Agent, Tag, Dates: the fields the folder does not already decide), the chips below; one bar per folder, kept. */
 function inboxChatsToolbar(key) {
     if (!chatBars.has(key)) {
@@ -1047,14 +1058,24 @@ function inboxChatsToolbar(key) {
         if (has.has('agent')) fields.push({ type: 'text', key: 'agent', id: 'inbox-chats-agent', className: 'list-bar-by', label: 'Agent', max: 80, placeholder: 'Agent name' });
         if (has.has('tagId')) fields.push({ type: 'select', key: 'tagId', id: 'inbox-chats-tag', label: 'Tag', values: [], labels: {}, any: 'Any tag' });
         if (has.has('dates')) fields.push({ type: 'date', key: 'from', id: 'inbox-chats-from', label: 'From' }, { type: 'date', key: 'to', id: 'inbox-chats-to', label: 'To' });
-        chatBars.set(key, IT.folderToolbar({ idp: 'inbox-chats', noun: 'chat', searchLabel: CH.searchWords(key), fields, commitOnEnter: nativeInbox(), model: { EMPTY: CF.EMPTY, clean: CF.clean, chips: CF.chips, isFiltered: CF.isFiltered, without: CF.without } }, next => {
+        const changed = next => {
+            const dotsMoved = notDates(next) !== notDates(chatFiltersOf(key));
             chatFilters.set(key, next); CF.saveFilters(key, next);
+            if (dotsMoved) chatCals.get(key)?.refresh();
             queries[key] = next.q;
             const input = $('inbox-search'); if (input && group === key) input.value = next.q; // the sidebar's box shows the same words
             if (nativeInbox()) CH.resetChatLists(key); // a search sent on Enter is one read of each online computer, even for words read before (a list kept from then would answer it with no request)
             renderInboxNav(true);
-        }));
+        };
+        const tb = IT.folderToolbar({ idp: 'inbox-chats', noun: 'chat', searchLabel: CH.searchWords(key), fields, commitOnEnter: nativeInbox(), model: { EMPTY: CF.EMPTY, clean: CF.clean, chips: CF.chips, isFiltered: CF.isFiltered, without: CF.without } }, changed);
+        chatBars.set(key, tb);
+        if (has.has('dates')) chatCals.set(key, CB.attachCalendar(tb.bar, { key: `inbox-chats:${key}`, noun: 'chat',
+            range: () => CB.rangeOf(chatFiltersOf(key)),
+            pick: r => { const next = CF.clean({ ...chatFiltersOf(key), from: r?.from || '', to: r?.to || '' }); tb.bar.set(next); changed(next); },
+            read: (month, tz) => CH.readChatDays(key, chatFiltersOf(key).q, { ...CF.toParams(key, chatFiltersOf(key)), ...(multipleServers() && chatFiltersOf(key).server ? { server: chatFiltersOf(key).server } : {}) }, month, tz),
+            container: tableHost, after: () => tb.bar.node, focusList: focusFirstRow }));
     }
+    queueMicrotask(() => chatCals.get(key)?.sync()); // once the table under the bar is drawn: the month goes back beside it
     const tags = CH.chatTags();
     CF.setTagNames(new Map(tags.map(t => [String(t.id), t.name])));
     const filters = chatFiltersOf(key);
@@ -1892,8 +1913,8 @@ registerGroupSource('hub-inbox', {
                 } };
         }
         if (CH.CHAT_KEY.test(key)) {
-            return CH.chatsSpec(key, { clearSearch: () => { chatFilters.set(key, { ...chatFiltersOf(key), q: '' }); queries[key] = ''; const input = $('inbox-search'); if (input && group === key) input.value = ''; if (nativeInbox()) CH.resetChatLists(key); renderInboxNav(true); }, selection: bar => Toolbar.mountSelection($('group-table-view')?.querySelector('.gt-toolbar'), bar), query: chatFiltersOf(key).q, params: CF.toParams(key, chatFiltersOf(key)), server: chatFiltersOf(key).server, redraw: () => refreshGroupTable('hub-inbox'), nav: () => renderInboxNav(true), open: openChat,
-                after: () => { CH.loadChatCounts(() => renderInboxNav(true)); refreshGroupTable('hub-inbox'); } });
+            return chatDayEmpty(key, CH.chatsSpec(key, { clearSearch: () => { chatFilters.set(key, { ...chatFiltersOf(key), q: '' }); queries[key] = ''; const input = $('inbox-search'); if (input && group === key) input.value = ''; if (nativeInbox()) CH.resetChatLists(key); renderInboxNav(true); }, selection: bar => Toolbar.mountSelection($('group-table-view')?.querySelector('.gt-toolbar'), bar), query: chatFiltersOf(key).q, params: CF.toParams(key, chatFiltersOf(key)), server: chatFiltersOf(key).server, redraw: () => refreshGroupTable('hub-inbox'), nav: () => renderInboxNav(true), open: openChat,
+                after: () => { CH.loadChatCounts(() => renderInboxNav(true)); refreshGroupTable('hub-inbox'); } }));
         }
         if (key === 'goals') {
             const rows = goalRows();
