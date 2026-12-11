@@ -68,3 +68,24 @@ console.log('PASS the affected-suites finder lists what a reworded string breaks
   const jsDiff = goDiff.replaceAll('.go', '.js');
   assert.ok(removedTokens(jsDiff).tokens.has('success'), 'a .js file keeps every token: the rule is for Go only');
 }
+{
+  // task #25838: a removed JS method call is no CSS selector. ".append(" with a "{" later on the line (subject({ ... })) read as the class "append" and listed 557 suites
+  const callDiff = `--- a/coral-go/pkg/frontend/static/goal_decisions.js
++++ b/coral-go/pkg/frontend/static/goal_decisions.js
+@@ -1,3 +1,1 @@
+-                group.append(...taskRows(st.tasks, subject({ goalTitle: g.title, files: st.items })));
+-    const box = el('div', 'goal-decision-gone'); box.id = 'goal-decision-old-id';
+-.goal-decision-stale .ir-row:hover, .goal-decision-old[data-x="y"] > p { color: red; }
++                group.hidden = !expanded;
+`;
+  const got = removedTokens(callDiff).tokens;
+  for (const word of ['append', 'taskRows', 'subject']) assert.ok(!got.has(word), `a removed call ".${word}(" is not a selector token`);
+  for (const t of ['goal-decision-gone', 'goal-decision-old-id', 'goal-decision-stale', 'goal-decision-old']) assert.ok(got.has(t), `a distinctive class, id or selector still counts: ${t}`);
+  const suites = new Map([['tests/frontend/a_browser.test.js', 'el.append(x); arr.push(y)'], ['tests/frontend/b_browser.test.js', "await page.$('#goal-decision-old-id')"]]);
+  assert.deepEqual([...affected(removedTokens(callDiff), suites).keys()], ['tests/frontend/b_browser.test.js'], 'only the suite that names the removed id is listed, not every suite that calls append');
+  assert.deepEqual(tokensOf('.cni-note, .cni-only-reject .cni-answer:hover { color: red }').sort(), ['cni-answer', 'cni-note', 'cni-only-reject'], 'a CSS rule line still yields its classes');
+  assert.ok(tokensOf("const to = row.querySelector(`tr[data-key=\"${k}\"] .dt-primary, .sl-row .ir-name`); if (to) {").includes('dt-primary'), 'a class in a querySelector string still counts');
+  assert.ok(!tokensOf("load('goal_ledger_rows.js', { fresh: true })").includes('ledger_rows'), 'a file name in a string is no class');
+  assert.deepEqual(tokensOf('.goal-row:not(.is-folded) > .goal-head:has(.ir-side) { gap: 4px }').sort(), ['goal-head', 'goal-row', 'ir-side', 'is-folded'], 'a selector with :not() or :has() still yields its classes');
+}
+console.log('ok affected_suites (method calls are not selectors, task #25838)');

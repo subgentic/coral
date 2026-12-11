@@ -20,10 +20,13 @@ const SKIP = new Set(['button', 'dialog', 'hidden', 'true', 'false', 'object', '
 
 export function tokensOf(line) {
     const out = new Set();
-    for (const m of line.matchAll(/'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"|`((?:[^`\\]|\\.)*)`/g)) out.add(m[1] ?? m[2] ?? m[3]);
+    for (const m of line.matchAll(/'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"|`((?:[^`\\]|\\.)*)`/g)) {
+        const s = m[1] ?? m[2] ?? m[3]; out.add(s);
+        for (const c of s.matchAll(/(?:^|[\s,>+~(\]])\.([a-z][\w-]{4,})/gi)) out.add(c[1]); // a class in a selector string ('button, .dt-primary'), not a file name (task #25838)
+    }
     for (const m of line.matchAll(/\b(?:class|id|aria-label|title|placeholder)="([^"]*)"/g)) { out.add(m[1]); if (m[0].startsWith('class')) for (const c of m[1].split(/\s+/)) out.add(c); }
     for (const m of line.matchAll(/>([^<>{}$]{2,})</g)) out.add(m[1].trim());
-    for (const m of line.matchAll(/\.([a-z][\w-]{4,})\b(?=[^;]*\{)/gi)) out.add(m[1]); // css selectors
+    for (const m of line.matchAll(/\.([a-z][\w-]{4,})\b(?=(?:[\w\s.#>+~,*="'\[\])-]|:[\w-]+(?:\([^(){};]*\))?)*\{)/gi)) out.add(m[1]); // css selectors: only selector text up to the "{", so a JS call (".append(...subject({") is no class (task #25838)
     return [...out].map(t => t.replace(/\\(.)/g, '$1').trim()).filter(t => t.length >= MIN && /[A-Za-z]/.test(t) && !SKIP.has(t.toLowerCase()) && !/^\$\{/.test(t));
 }
 
