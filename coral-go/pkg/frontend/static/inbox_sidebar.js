@@ -1073,6 +1073,7 @@ function chatDayEmpty(key, spec) {
 function inboxChatsToolbar(key) {
     if (!chatBars.has(key)) {
         const has = new Set(CF.fieldsFor(key)), fields = [];
+        const withCal = has.has('dates') && key !== 'chats-group'; // the Calendar is on the four lists the mock draws (Chats, Activity, the two Artifacts), not on Teams: Teams keeps its Dates in Filters (task #25870)
         if (has.has('cli')) fields.push({ type: 'select', key: 'cli', id: 'inbox-chats-cli', label: 'CLI', values: CF.CLIS.map(c => c[0]), labels: Object.fromEntries(CF.CLIS), any: 'Any CLI' });
         if (has.has('agent')) fields.push({ type: 'text', key: 'agent', id: 'inbox-chats-agent', className: 'list-bar-by', label: 'Agent', max: 80, placeholder: 'Agent name' });
         if (has.has('tagId')) fields.push({ type: 'select', key: 'tagId', id: 'inbox-chats-tag', label: 'Tag', values: [], labels: {}, any: 'Any tag' });
@@ -1086,9 +1087,9 @@ function inboxChatsToolbar(key) {
             if (nativeInbox()) CH.resetChatLists(key); // a search sent on Enter is one read of each online computer, even for words read before (a list kept from then would answer it with no request)
             renderInboxNav(true);
         };
-        const tb = IT.folderToolbar({ idp: 'inbox-chats', noun: 'chat', searchLabel: CH.searchWords(key), fields, commitOnEnter: nativeInbox(), model: { EMPTY: CF.EMPTY, clean: CF.clean, chips: has.has('dates') ? f => CF.chips(f).filter(c => c.key !== 'dates') : CF.chips, isFiltered: CF.isFiltered, without: CF.without } }, changed); // with a Calendar the date is its line under the bar, with Clear (task #25870)
+        const tb = IT.folderToolbar({ idp: 'inbox-chats', noun: 'chat', searchLabel: CH.searchWords(key), fields, commitOnEnter: nativeInbox(), model: { EMPTY: CF.EMPTY, clean: CF.clean, chips: withCal ? f => CF.chips(f).filter(c => c.key !== 'dates') : CF.chips, isFiltered: CF.isFiltered, without: CF.without } }, changed); // with a Calendar the date is its line under the bar, with Clear (task #25870)
         chatBars.set(key, tb);
-        if (has.has('dates')) chatCals.set(key, CB.attachCalendar(tb.bar, { key: `inbox-chats:${key}`, noun: 'chat',
+        if (withCal) chatCals.set(key, CB.attachCalendar(tb.bar, { key: `inbox-chats:${key}`, noun: 'chat',
             range: () => CB.rangeOf(chatFiltersOf(key)),
             pick: r => { const next = CF.clean({ ...chatFiltersOf(key), from: r?.from || '', to: r?.to || '' }); tb.bar.set(next); changed(next); },
             read: (month, tz) => CH.readChatDays(key, chatFiltersOf(key).q, { ...CF.toParams(key, chatFiltersOf(key)), ...(multipleServers() && chatFiltersOf(key).server ? { server: chatFiltersOf(key).server } : {}) }, month, tz),
