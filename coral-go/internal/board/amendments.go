@@ -37,7 +37,7 @@ func (s *Store) AmendTask(ctx context.Context, project string, taskID int64, act
 		return nil, fmt.Errorf("amendment changes are required")
 	}
 	for key := range changes {
-		if key != "body" && key != "workflow_instructions" && key != "completion_gates" {
+		if key != "body" && key != "workflow_instructions" && key != "completion_gates" && key != "after_review" {
 			return nil, fmt.Errorf("amendment field %q is unsupported in v1; dependencies, outputs, owner, and working mode use existing mechanisms", key)
 		}
 	}
@@ -50,6 +50,19 @@ func (s *Store) AmendTask(ctx context.Context, project string, taskID int64, act
 		if instructions, ok := value.(string); !ok || len(instructions) > 4096 {
 			return nil, fmt.Errorf("workflow_instructions must be a string of at most 4096 bytes")
 		}
+	}
+	afterReview, amendAfterReview := "", false
+	if value, ok := changes["after_review"]; ok { // continue or done (#25916)
+		v, isString := value.(string)
+		if !isString {
+			return nil, fmt.Errorf("after_review must be continue or done")
+		}
+		var err error
+		if afterReview, err = NormalizeAfterReview(v); err != nil {
+			return nil, err
+		}
+		amendAfterReview = true
+		changes["after_review"] = afterReviewWord(afterReview)
 	}
 	var amendedGates []CompletionGate
 	if value, ok := changes["completion_gates"]; ok {
@@ -96,11 +109,15 @@ func (s *Store) AmendTask(ctx context.Context, project string, taskID int64, act
 	if previousGates == nil {
 		previousGates = []CompletionGate{}
 	}
-	previous := map[string]interface{}{"title": row.Title, "body": "", "revision": row.Revision, "completion_gates": previousGates}
+	previous := map[string]interface{}{"title": row.Title, "body": "", "revision": row.Revision, "completion_gates": previousGates, "after_review": afterReviewWord(workflow.AfterReview)}
 	if row.Body != nil {
 		previous["body"] = *row.Body
 	}
-	effective := map[string]interface{}{"title": row.Title, "body": previous["body"], "revision": row.Revision + 1, "completion_gates": previousGates}
+	effective := map[string]interface{}{"title": row.Title, "body": previous["body"], "revision": row.Revision + 1, "completion_gates": previousGates, "after_review": previous["after_review"]}
+	if amendAfterReview {
+		effective["after_review"] = afterReviewWord(afterReview)
+		workflow.AfterReview = afterReview
+	}
 	if value, ok := changes["body"]; ok {
 		effective["body"] = value
 	}
@@ -142,6 +159,14 @@ func (s *Store) AmendTask(ctx context.Context, project string, taskID int64, act
 	}
 	s.NoteArtifactsChanged(project) // what the team's artifact list shows of this task changed (#13522: the kept list is built again when the revision moves)
 	return s.getTaskByID(ctx, project, taskID)
+}
+
+// afterReviewWord is how an amendment's snapshots show TaskWorkflow.AfterReview: continue or done.
+func afterReviewWord(v string) string {
+	if v == AfterReviewContinue {
+		return v
+	}
+	return "done"
 }
 
 func (s *Store) loadTaskAmendments(ctx context.Context, taskID int64) ([]TaskAmendment, error) {

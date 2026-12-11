@@ -253,6 +253,7 @@ func cmdTaskReviewFlow(st *boardState, args []string, action string) {
 	var out struct {
 		Completed bool   `json:"completed"`
 		Rejected  bool   `json:"rejected"`
+		Continued bool   `json:"continued"`
 		Note      string `json:"note"`
 		Reviews   []struct {
 			ID         int64   `json:"id"`
@@ -272,6 +273,8 @@ func cmdTaskReviewFlow(st *boardState, args []string, action string) {
 		}
 	case out.Completed:
 		fmt.Printf("Task #%d approved by every reviewer: completed.\n", id)
+	case out.Continued:
+		fmt.Printf("Task #%d approved by every reviewer: it continues after review, back with its author in progress.\n", id)
 	case out.Rejected:
 		fmt.Printf("Task #%d rejected: back to its author.\n", id)
 	default:
