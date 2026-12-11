@@ -3,7 +3,8 @@
  * click the last day, or press Today, This week, This month: the list is cut to those days (opts.pick), the dots follow the list's other filters (opts.read, one request per month).
  * Keyboard (the mock's section 6): arrows move a day or a week (the grid turns to the next month at its edge), Shift and arrows stretch the pick, PageUp/PageDown the month, Home today, Enter picks and goes
  * to the list's first row, Esc closes the calendar (the date stays). The grid is one Tab stop; a day is heard as "Tuesday 8 December, 7 chats". */
-import * as D from './cal_days.js';
+import { importOnce } from './import_once.js';
+const D = await importOnce('./cal_days.js');
 
 let seq = 0;
 const WEEK = [['Mon', 'M'], ['Tue', 'T'], ['Wed', 'W'], ['Thu', 'T'], ['Fri', 'F'], ['Sat', 'S'], ['Sun', 'S']];

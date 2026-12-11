@@ -5,7 +5,8 @@ import { serverFilter } from './inbox_servers.js';
  * (newest first), so there is no Team or Sort here. */
 import { defineFilters } from './filter_model.js';
 import { browserLocal } from './safe_storage.js';
-import { dateChip, browserZone } from './cal_days.js';
+import { importOnce } from './import_once.js';
+const { dateChip, browserZone } = await importOnce('./cal_days.js');
 
 export const CLIS = [['claude', 'Claude'], ['codex', 'Codex'], ['agy', 'Antigravity'], ['pi', 'Pi'], ['opencode', 'OpenCode'], ['hermes', 'Hermes']];
 const CLI_LABEL = Object.fromEntries(CLIS);

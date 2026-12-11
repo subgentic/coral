@@ -8,7 +8,7 @@
  *   cal.refresh()  the list's other filters changed: the month's dots are read again */
 import { importOnce } from './import_once.js';
 import { browserLocal } from './safe_storage.js';
-import { dateChip } from './cal_days.js';
+const { dateChip } = await importOnce('./cal_days.js');
 const { loadStyles } = await importOnce('./lazy_styles.js');
 await loadStyles('calendar_filter.css');
 
