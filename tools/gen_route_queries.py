@@ -29,6 +29,9 @@ FILE_PARAMS = {'filepath', 'dir', 'path', 'worktree_path', 'working_directory', 
 # against this table (coral-hub internal/e2e TestChromeUIPass records them). Add here, with the reason, never
 # loosen the table any other way.
 EXTRA = {
+    # The queue list kept these from when every handler's List pooled its reads (QueuesHandler.List reads only type). Since task #25656 the scan types
+    # each Register method's handler by its receiver, so they would drop; kept so the tunnel table does not change in a route move. Whether to drop them is its own task.
+    'GET /api/queues': {'board', 'compact', 'goal', 'project'},
     # The Analytics reads the Hub owner has (coral-hub #261001): router_board.go registers them on a handler made in the same line (routes.NewEfficiencyHandler(...).Efficiency), which the registration scan above does not follow.
     # What each handler reads: efficiency metric, group_by, range and team; inbox-vs-chat days and team; tasks range, group_by, reviews (a plain flag) and team (#21111: the Cost page's Team select);
     # and each from and to, the Analytics page's Custom range (task #24395, parseAnalyticsWindow).
@@ -101,8 +104,6 @@ DROP = {
     'GET /api/token-usage': {'team_id'},
     # The poll's event count; coral-hub's capacity tool drops it in the same release.
     'GET /api/sessions/live/{}/poll': {'events_limit'},
-    # One queue through the Hub (task #25576): the handler reads only type; id and project come from the scan of the shared list helpers (the merge queue's {id} path name, the board filters) and mean nothing here.
-    'GET /api/queues/{}': {'id', 'project'},
 }
 
 # Parameters that accept only exact values. The spec token becomes name=a|b. The hub's machine feed connects with feed=hub
@@ -139,9 +140,8 @@ ENUM = {
     'GET /api/system/cli-check': {'type': ['claude', 'agy', 'antigravity', 'gemini', 'codex', 'pi', 'opencode', 'hermes'], 'source': ['cli_recheck']},
 }
 
-# routes/routekit holds the shared paging and parameter helpers since task #25654 (idPageParams forwards to routekit.IDPageParams, which reads limit and cursor):
-# scan it too, or a regeneration drops those routes' paging parameters and the Hub strips them.
-src = {f: open(f, encoding='utf-8').read() for f in glob.glob(ROOT + '/routes/*.go') + glob.glob(ROOT + '/routes/routekit/*.go') if not f.endswith('_test.go')}
+# routes/routekit holds the shared paging helpers since task #25654, and since task #25656 the handlers live in packages under routes/: scan them all.
+src = {f: open(f, encoding='utf-8').read() for f in glob.glob(ROOT + '/routes/**/*.go', recursive=True) if not f.endswith('_test.go')}
 B = {}
 for f, s in src.items():
     for p in re.split(r'\n(?=func )', s):
@@ -185,10 +185,21 @@ sv = '\n'.join(open(f, encoding='utf-8').read() for f in sorted(glob.glob(ROOT +
 # parameters (#3279).
 htype = {v: t for v, t in re.findall(r'(?:\bs\.)?(\w+)\s*:?=\s*routes\.New(\w+)\(', sv)}
 rows = {}
-for m in reg.finditer(sv):
-    meth, route, h = m.groups()
+# Since task #25656 the handler packages under routes/ register their own routes in a Register method (r.Get("/api/token-usage", h.ListUsage)):
+# there the handler variable is the method's receiver, so its type is the receiver's, not whatever an "h :=" in server/*.go names.
+regs = [(m.groups(), None) for m in reg.finditer(sv)]
+for f in sorted(glob.glob(ROOT + '/routes/*/*.go')):
+    if f.endswith('_test.go'):
+        continue
+    for p in re.split(r'\n(?=func )', open(f, encoding='utf-8').read()):
+        rm = re.match(r'func \((\w+) \*?(\w+)\) ', p)
+        regs += [(m.groups(), (rm.group(1), rm.group(2)) if rm else None) for m in reg.finditer(p)]
+for (meth, route, h), recv in regs:
     name = h.split('.')[-1]
-    want = htype.get(h.split('.')[-2]) if '.' in h else None
+    if recv:
+        want = recv[1] if '.' in h and h.split('.')[-2] == recv[0] else None
+    else:
+        want = htype.get(h.split('.')[-2]) if '.' in h else None
     ps = set()
     for (rt, fn), b in B.items():
         if fn == name and rt and (want is None or rt == want):
