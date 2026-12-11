@@ -1,4 +1,4 @@
-package routes
+package uiroutes
 
 import (
 	"encoding/base64"

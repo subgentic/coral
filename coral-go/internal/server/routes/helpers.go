@@ -48,15 +48,6 @@ func promptOverrides(settings map[string]string) map[string]string {
 	}
 }
 
-// emptyIfNil returns s unchanged when non-nil, or an empty slice of the same
-// type when nil. This ensures JSON encodes as [] instead of null.
-func emptyIfNil[T any](s []T) []T {
-	if s == nil {
-		return []T{}
-	}
-	return s
-}
-
 // isPathWithinDir checks that fullPath is within workdir after resolving symlinks.
 // Returns true if the path is safe, false if it escapes the working directory.
 // For READS only: a path that doesn't exist yet counts as inside without looking at where its

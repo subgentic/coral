@@ -1032,22 +1032,11 @@ func (s *Server) registerSystem(r *chi.Mux, h *routeHandlers) {
 	// database for operator-managed cleanup and are never loaded by startup.
 
 	// Themes
-	r.Get("/api/themes", themeHandler.ListThemes)
-	r.Get("/api/themes/variables", themeHandler.GetThemeVariables)
-	r.Get("/api/themes/{name}", themeHandler.GetTheme)
-	r.With(routes.RefuseSignInLink).Put("/api/themes/{name}", themeHandler.SaveTheme)
-	r.Delete("/api/themes/{name}", themeHandler.DeleteTheme)
-	r.With(routes.RefuseSignInLink).Post("/api/themes/import", themeHandler.ImportTheme)
-	r.With(routes.RefuseSignInLink).Post("/api/themes/generate", themeHandler.GenerateTheme)
+	themeHandler.Register(r)
 
 	// Templates
 	tmplHandler := routes.NewTemplatesHandler()
-	r.Get("/api/templates/agents", tmplHandler.ListAgentCategories)
-	r.Get("/api/templates/agents/{category}", tmplHandler.ListAgentsInCategory)
-	r.Get("/api/templates/agents/{category}/{name}", tmplHandler.GetAgentTemplate)
-	r.Get("/api/templates/commands", tmplHandler.ListCommandCategories)
-	r.Get("/api/templates/commands/{category}", tmplHandler.ListCommandsInCategory)
-	r.Get("/api/templates/commands/{category}/{name}", tmplHandler.GetCommandTemplate)
+	tmplHandler.Register(r)
 
 	// Uploads
 	r.Post("/api/upload", routes.UploadFile)
@@ -1058,11 +1047,7 @@ func (s *Server) registerSystem(r *chi.Mux, h *routeHandlers) {
 
 	// Custom views
 	viewsHandler := routes.NewViewsHandler(s.db)
-	r.Get("/api/views", viewsHandler.ListViews)
-	r.With(routes.RefuseSignInLink).Post("/api/views", viewsHandler.CreateView)
-	r.Get("/api/views/{id}", viewsHandler.GetView)
-	r.With(routes.RefuseSignInLink).Put("/api/views/{id}", viewsHandler.UpdateView)
-	r.Delete("/api/views/{id}", viewsHandler.DeleteView)
+	viewsHandler.Register(r)
 
 	// Remote server registry (multi-server hub). Hub-local, never proxied.
 	// Only registered in hub mode (--hub or CORAL_HUB=1); otherwise these

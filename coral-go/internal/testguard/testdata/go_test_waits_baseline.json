@@ -923,9 +923,6 @@
   "coral-go/internal/server/routes/team_availability_conditional_test.go": {
     "sleep": 1
   },
-  "coral-go/internal/server/routes/templates_bounds_test.go": {
-    "sleep": 1
-  },
   "coral-go/internal/server/routes/tmux_run_tag_helpers_test.go": {
     "sleep": 1
   },
@@ -934,6 +931,9 @@
   },
   "coral-go/internal/server/routes/turn_end_handoff_test.go": {
     "sleep": 5
+  },
+  "coral-go/internal/server/routes/uiroutes/templates_bounds_test.go": {
+    "sleep": 1
   },
   "coral-go/internal/server/routes/update_check_offline_test.go": {
     "elapsed": 2

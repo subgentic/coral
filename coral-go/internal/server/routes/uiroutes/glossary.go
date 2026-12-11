@@ -1,7 +1,9 @@
-package routes
+package uiroutes
 
 import (
 	"errors"
+	"github.com/go-chi/chi/v5"
+	"github.com/subgentic/coral/internal/server/routes/routekit"
 	"net/http"
 	"strconv"
 	"strings"
@@ -30,8 +32,8 @@ type glossaryBody struct {
 
 // glossaryWho is who is asking: the Operator, or an agent that holds a name on the board. Anything else (a claimed caller) may read but not write.
 func glossaryWho(r *http.Request) (who string, operator, canWrite bool) {
-	a := callerActor(r)
-	if a.IsOperator() || humanInputCaller(r) { // a person: the dashboard, the signed command line, or the Hub's verified owner (on an owner route the Hub owner is not the Operator by name)
+	a := routekit.CallerActor(r)
+	if a.IsOperator() || routekit.HumanInputCaller(r) { // a person: the dashboard, the signed command line, or the Hub's verified owner (on an owner route the Hub owner is not the Operator by name)
 		return "Operator", true, true
 	}
 	if name, ok := a.Member(); ok {
@@ -41,21 +43,21 @@ func glossaryWho(r *http.Request) (who string, operator, canWrite bool) {
 }
 
 func (h *GlossaryHandler) board(w http.ResponseWriter, r *http.Request) (string, bool) {
-	project := urlParam(r, "project")
+	project := routekit.URLParam(r, "project")
 	if ok, err := h.bs.BoardExists(r.Context(), project); err != nil {
-		errInternalServer(w, err.Error())
+		routekit.ErrInternalServer(w, err.Error())
 		return "", false
 	} else if !ok {
-		errNotFound(w, "no such board")
+		routekit.ErrNotFound(w, "no such board")
 		return "", false
 	}
 	return project, true
 }
 
 func glossaryID(w http.ResponseWriter, r *http.Request) (int64, bool) {
-	id, err := strconv.ParseInt(urlParam(r, "id"), 10, 64)
+	id, err := strconv.ParseInt(routekit.URLParam(r, "id"), 10, 64)
 	if err != nil || id == 0 {
-		errNotFound(w, "no such word")
+		routekit.ErrNotFound(w, "no such word")
 		return 0, false
 	}
 	return id, true
@@ -66,25 +68,25 @@ func glossaryFailure(w http.ResponseWriter, err error) {
 	var ex *board.GlossaryExistsError
 	switch {
 	case errors.As(err, &ex):
-		writeErrorWith(w, http.StatusConflict, "\""+ex.Word.Term+"\" is already in the glossary", map[string]any{"code": "already_in_glossary", "existing": ex.Word})
+		routekit.WriteErrorWith(w, http.StatusConflict, "\""+ex.Word.Term+"\" is already in the glossary", map[string]any{"code": "already_in_glossary", "existing": ex.Word})
 	case errors.Is(err, board.ErrGlossaryInvalid):
-		errBadRequest(w, strings.TrimPrefix(err.Error(), board.ErrGlossaryInvalid.Error()+": "))
+		routekit.ErrBadRequest(w, strings.TrimPrefix(err.Error(), board.ErrGlossaryInvalid.Error()+": "))
 	case errors.Is(err, board.ErrGlossaryMissing):
-		errNotFound(w, "no such word")
+		routekit.ErrNotFound(w, "no such word")
 	case errors.Is(err, board.ErrGlossaryBuiltIn):
-		writeError(w, http.StatusForbidden, "built_in", "a word built into Coral cannot be changed")
+		routekit.WriteError(w, http.StatusForbidden, "built_in", "a word built into Coral cannot be changed")
 	case errors.Is(err, board.ErrGlossaryLocked):
-		writeError(w, http.StatusForbidden, "operator_edited", "the Operator has edited this word: ask them to change it")
+		routekit.WriteError(w, http.StatusForbidden, "operator_edited", "the Operator has edited this word: ask them to change it")
 	case errors.Is(err, board.ErrGlossaryFull):
-		writeError(w, http.StatusConflict, "glossary_full", "the glossary holds the most words it may; the Operator removes some first")
+		routekit.WriteError(w, http.StatusConflict, "glossary_full", "the glossary holds the most words it may; the Operator removes some first")
 	default:
-		errInternalServer(w, "could not store the glossary")
+		routekit.ErrInternalServer(w, "could not store the glossary")
 	}
 }
 
 // List answers GET /api/board/{project}/glossary: every word, and the marks the page reads text with (one cached read: its ETag changes when a word does).
 func (h *GlossaryHandler) List(w http.ResponseWriter, r *http.Request) {
-	if refuseNonOwner(w, r) {
+	if routekit.RefuseNonOwner(w, r) {
 		return
 	}
 	project, ok := h.board(w, r)
@@ -93,7 +95,7 @@ func (h *GlossaryHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 	words, err := h.bs.GlossaryWords(r.Context(), project)
 	if err != nil {
-		errInternalServer(w, "could not read the glossary")
+		routekit.ErrInternalServer(w, "could not read the glossary")
 		return
 	}
 	marks, version := board.GlossaryMarks(words)
@@ -104,12 +106,12 @@ func (h *GlossaryHandler) List(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNotModified)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"project": project, "version": version, "words": words, "marks": marks})
+	routekit.WriteJSON(w, http.StatusOK, map[string]any{"project": project, "version": version, "words": words, "marks": marks})
 }
 
 // Show answers GET /api/board/{project}/glossary/{id}.
 func (h *GlossaryHandler) Show(w http.ResponseWriter, r *http.Request) {
-	if refuseNonOwner(w, r) {
+	if routekit.RefuseNonOwner(w, r) {
 		return
 	}
 	project, ok := h.board(w, r)
@@ -122,19 +124,19 @@ func (h *GlossaryHandler) Show(w http.ResponseWriter, r *http.Request) {
 	}
 	word, err := h.bs.GlossaryWord(r.Context(), project, id)
 	if err != nil {
-		errInternalServer(w, "could not read the glossary")
+		routekit.ErrInternalServer(w, "could not read the glossary")
 		return
 	}
 	if word == nil {
-		errNotFound(w, "no such word")
+		routekit.ErrNotFound(w, "no such word")
 		return
 	}
-	writeJSON(w, http.StatusOK, word)
+	routekit.WriteJSON(w, http.StatusOK, word)
 }
 
 // Add answers POST /api/board/{project}/glossary: live at once, marked new when an agent added it.
 func (h *GlossaryHandler) Add(w http.ResponseWriter, r *http.Request) {
-	if refuseNonOwner(w, r) {
+	if routekit.RefuseNonOwner(w, r) {
 		return
 	}
 	project, ok := h.board(w, r)
@@ -143,11 +145,11 @@ func (h *GlossaryHandler) Add(w http.ResponseWriter, r *http.Request) {
 	}
 	who, operator, can := glossaryWho(r)
 	if !can {
-		writeError(w, http.StatusForbidden, "member_only", "only the Operator or an agent of this board adds a word")
+		routekit.WriteError(w, http.StatusForbidden, "member_only", "only the Operator or an agent of this board adds a word")
 		return
 	}
 	var b glossaryBody
-	if !readJSONMax(w, r, &b, 16384) {
+	if !routekit.ReadJSONMax(w, r, &b, 16384) {
 		return
 	}
 	in := board.GlossaryWord{}
@@ -174,12 +176,12 @@ func (h *GlossaryHandler) Add(w http.ResponseWriter, r *http.Request) {
 		glossaryFailure(w, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, word)
+	routekit.WriteJSON(w, http.StatusCreated, word)
 }
 
 // Edit answers PUT /api/board/{project}/glossary/{id}: what the body names changes, the rest stays. An agent only until the Operator has edited the word.
 func (h *GlossaryHandler) Edit(w http.ResponseWriter, r *http.Request) {
-	if refuseNonOwner(w, r) {
+	if routekit.RefuseNonOwner(w, r) {
 		return
 	}
 	project, ok := h.board(w, r)
@@ -188,7 +190,7 @@ func (h *GlossaryHandler) Edit(w http.ResponseWriter, r *http.Request) {
 	}
 	who, operator, can := glossaryWho(r)
 	if !can {
-		writeError(w, http.StatusForbidden, "member_only", "only the Operator or an agent of this board changes a word")
+		routekit.WriteError(w, http.StatusForbidden, "member_only", "only the Operator or an agent of this board changes a word")
 		return
 	}
 	id, ok := glossaryID(w, r)
@@ -196,7 +198,7 @@ func (h *GlossaryHandler) Edit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var b glossaryBody
-	if !readJSONMax(w, r, &b, 16384) {
+	if !routekit.ReadJSONMax(w, r, &b, 16384) {
 		return
 	}
 	word, err := h.bs.EditGlossaryWord(r.Context(), project, id, board.GlossaryPatch{Term: b.Term, Meaning: b.Meaning, Note: b.Note, Example: b.Example, Aliases: b.Aliases, MatchCase: b.MatchCase}, who, operator)
@@ -204,13 +206,13 @@ func (h *GlossaryHandler) Edit(w http.ResponseWriter, r *http.Request) {
 		glossaryFailure(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, word)
+	routekit.WriteJSON(w, http.StatusOK, word)
 }
 
 // operatorOnly refuses anyone but the Operator: agents cannot remove a word.
 func glossaryOperatorOnly(w http.ResponseWriter, r *http.Request, what string) bool {
 	if _, operator, _ := glossaryWho(r); !operator {
-		writeError(w, http.StatusForbidden, "operator_only", "only the Operator "+what)
+		routekit.WriteError(w, http.StatusForbidden, "operator_only", "only the Operator "+what)
 		return false
 	}
 	return true
@@ -218,7 +220,7 @@ func glossaryOperatorOnly(w http.ResponseWriter, r *http.Request, what string) b
 
 // Remove answers DELETE /api/board/{project}/glossary/{id}: the Operator's alone. Posts and tasks do not change.
 func (h *GlossaryHandler) Remove(w http.ResponseWriter, r *http.Request) {
-	if refuseNonOwner(w, r) {
+	if routekit.RefuseNonOwner(w, r) {
 		return
 	}
 	if !glossaryOperatorOnly(w, r, "removes a word") {
@@ -236,12 +238,12 @@ func (h *GlossaryHandler) Remove(w http.ResponseWriter, r *http.Request) {
 		glossaryFailure(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"removed": true})
+	routekit.WriteJSON(w, http.StatusOK, map[string]any{"removed": true})
 }
 
 // Seen answers POST /api/board/{project}/glossary/{id}/seen: the Operator opened a new word. It is not an edit.
 func (h *GlossaryHandler) Seen(w http.ResponseWriter, r *http.Request) {
-	if refuseNonOwner(w, r) {
+	if routekit.RefuseNonOwner(w, r) {
 		return
 	}
 	if !glossaryOperatorOnly(w, r, "marks a word seen") {
@@ -256,19 +258,19 @@ func (h *GlossaryHandler) Seen(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if id < 0 {
-		writeJSON(w, http.StatusOK, map[string]any{"seen": true})
+		routekit.WriteJSON(w, http.StatusOK, map[string]any{"seen": true})
 		return
 	}
 	if err := h.bs.MarkGlossaryWordSeen(r.Context(), project, id); err != nil {
-		errInternalServer(w, "could not store the glossary")
+		routekit.ErrInternalServer(w, "could not store the glossary")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"seen": true})
+	routekit.WriteJSON(w, http.StatusOK, map[string]any{"seen": true})
 }
 
 // Ask answers POST /api/board/{project}/glossary/ask {term, message_id}: the Operator selected a word in a post and pressed "What does this mean?". One post asks the agent that wrote it to add the word. Coral writes no meaning.
 func (h *GlossaryHandler) Ask(w http.ResponseWriter, r *http.Request) {
-	if refuseNonOwner(w, r) {
+	if routekit.RefuseNonOwner(w, r) {
 		return
 	}
 	if !glossaryOperatorOnly(w, r, "asks what a word means") {
@@ -282,34 +284,46 @@ func (h *GlossaryHandler) Ask(w http.ResponseWriter, r *http.Request) {
 		Term      string `json:"term"`
 		MessageID int64  `json:"message_id"`
 	}
-	if !readJSONMax(w, r, &b, 4096) {
+	if !routekit.ReadJSONMax(w, r, &b, 4096) {
 		return
 	}
 	term := strings.TrimSpace(b.Term)
 	if term == "" || len([]rune(term)) > board.GlossaryTermMax || strings.ContainsAny(term, "\n\r\x00") {
-		errBadRequest(w, "term: the selected word, up to 40 characters on one line")
+		routekit.ErrBadRequest(w, "term: the selected word, up to 40 characters on one line")
 		return
 	}
 	msg, err := h.bs.GetMessageByID(r.Context(), project, b.MessageID)
 	if err != nil || msg == nil {
-		errNotFound(w, "no such post on this board")
+		routekit.ErrNotFound(w, "no such post on this board")
 		return
 	}
 	if msg.JobTitle == "" || msg.SubscriberID == "" || msg.JobTitle == "Unknown" {
-		errBadRequest(w, "that post has no agent to ask")
+		routekit.ErrBadRequest(w, "that post has no agent to ask")
 		return
 	}
-	n := &BoardHandler{bs: h.bs}
+	n := hooks.Notices(h.bs)
 	at := msg.CreatedAt
 	if t, err := time.Parse(time.RFC3339, msg.CreatedAt); err == nil {
 		at = t.Local().Format("15:04")
 	}
 	// the agent's name is a live mention the caller knows; the selected word and the time are quoted text, defused
-	text := "@" + msg.JobTitle + ": the Operator asks what " + strconv.Quote(n.noticeText(r.Context(), project, term)) + " means in your post of " + n.noticeText(r.Context(), project, at) + ". Add it to the glossary: coral-board glossary add " + strconv.Quote(n.noticeText(r.Context(), project, term)) + " --meaning \"…\""
-	posted, err := n.postNotice(r.Context(), project, text, "Coral Glossary")
+	text := "@" + msg.JobTitle + ": the Operator asks what " + strconv.Quote(n.NoticeText(r.Context(), project, term)) + " means in your post of " + n.NoticeText(r.Context(), project, at) + ". Add it to the glossary: coral-board glossary add " + strconv.Quote(n.NoticeText(r.Context(), project, term)) + " --meaning \"…\""
+	posted, err := n.PostNotice(r.Context(), project, text, "Coral Glossary")
 	if err != nil {
-		errInternalServer(w, "could not post the question")
+		routekit.ErrInternalServer(w, "could not post the question")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"asked": msg.JobTitle, "message_id": posted.ID})
+	routekit.WriteJSON(w, http.StatusOK, map[string]any{"asked": msg.JobTitle, "message_id": posted.ID})
+}
+
+// Register mounts the glossary's routes on r (#24907): a team's words and their meanings; reads and adds for the board's agents, the Operator removes; owner only through
+// the Hub. "What does this mean?" is the Operator asking the author of a post to add a word.
+func (h *GlossaryHandler) Register(r chi.Router) {
+	r.Get("/api/board/{project}/glossary", h.List)
+	r.With(routekit.RefuseSignInLink).Post("/api/board/{project}/glossary", h.Add)
+	r.With(routekit.RefuseSignInLink).Post("/api/board/{project}/glossary/ask", h.Ask)
+	r.Get("/api/board/{project}/glossary/{id}", h.Show)
+	r.With(routekit.RefuseSignInLink).Put("/api/board/{project}/glossary/{id}", h.Edit)
+	r.Delete("/api/board/{project}/glossary/{id}", h.Remove)
+	r.Post("/api/board/{project}/glossary/{id}/seen", h.Seen)
 }

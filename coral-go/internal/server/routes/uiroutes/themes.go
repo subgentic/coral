@@ -1,10 +1,11 @@
-package routes
+package uiroutes
 
 import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"github.com/subgentic/coral/internal/server/routes/routekit"
 	"io"
 	"log"
 	"net/http"
@@ -347,7 +348,7 @@ func (h *ThemesHandler) ListThemes(w http.ResponseWriter, r *http.Request) {
 	h.ensureDir()
 	entries, err := os.ReadDir(h.themesDir)
 	if err != nil {
-		writeJSON(w, http.StatusOK, map[string]any{"themes": []any{}})
+		routekit.WriteJSON(w, http.StatusOK, map[string]any{"themes": []any{}})
 		return
 	}
 
@@ -377,7 +378,7 @@ func (h *ThemesHandler) ListThemes(w http.ResponseWriter, r *http.Request) {
 		themes = append(themes, themeInfo{Name: name, Description: t.Description, Base: t.Base})
 	}
 	sort.Slice(themes, func(i, j int) bool { return themes[i].Name < themes[j].Name })
-	writeJSON(w, http.StatusOK, map[string]any{"themes": emptyIfNil(themes)})
+	routekit.WriteJSON(w, http.StatusOK, map[string]any{"themes": routekit.EmptyIfNil(themes)})
 }
 
 // GetTheme returns a specific theme.
@@ -386,20 +387,20 @@ func (h *ThemesHandler) GetTheme(w http.ResponseWriter, r *http.Request) {
 	name := chi.URLParam(r, "name")
 	path := h.safePath(name)
 	if path == "" {
-		errBadRequest(w, "Invalid theme name")
+		routekit.ErrBadRequest(w, "Invalid theme name")
 		return
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
-		errNotFound(w, "Theme not found")
+		routekit.ErrNotFound(w, "Theme not found")
 		return
 	}
 	var theme map[string]any
 	if json.Unmarshal(data, &theme) != nil {
-		errInternalServer(w, "Invalid theme file")
+		routekit.ErrInternalServer(w, "Invalid theme file")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"name": name, "theme": theme})
+	routekit.WriteJSON(w, http.StatusOK, map[string]any{"name": name, "theme": theme})
 }
 
 // SaveTheme saves or updates a theme.
@@ -409,11 +410,11 @@ func (h *ThemesHandler) SaveTheme(w http.ResponseWriter, r *http.Request) {
 	name := chi.URLParam(r, "name")
 	path := h.safePath(name)
 	if path == "" {
-		errBadRequest(w, "Invalid theme name")
+		routekit.ErrBadRequest(w, "Invalid theme name")
 		return
 	}
 	var body map[string]any
-	if !readJSON(w, r, &body) {
+	if !routekit.ReadJSON(w, r, &body) {
 		return
 	}
 	themeData := map[string]any{
@@ -423,10 +424,10 @@ func (h *ThemesHandler) SaveTheme(w http.ResponseWriter, r *http.Request) {
 	}
 	data, _ := json.MarshalIndent(themeData, "", "  ")
 	if err := os.WriteFile(path, data, 0o600); err != nil {
-		errInternalServer(w, err.Error())
+		routekit.ErrInternalServer(w, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "name": name})
+	routekit.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "name": name})
 }
 
 // DeleteTheme deletes a theme.
@@ -437,7 +438,7 @@ func (h *ThemesHandler) DeleteTheme(w http.ResponseWriter, r *http.Request) {
 	if path != "" {
 		os.Remove(path)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+	routekit.WriteJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
 // ImportTheme imports a theme from an uploaded JSON file.
@@ -445,24 +446,24 @@ func (h *ThemesHandler) DeleteTheme(w http.ResponseWriter, r *http.Request) {
 func (h *ThemesHandler) ImportTheme(w http.ResponseWriter, r *http.Request) {
 	h.ensureDir()
 	if err := r.ParseMultipartForm(10 << 20); err != nil { // 10 MB in memory, the rest on disk; a cut or malformed body stores nothing
-		errBadRequest(w, "The upload could not be read: it was cut off or is not a form upload")
+		routekit.ErrBadRequest(w, "The upload could not be read: it was cut off or is not a form upload")
 		return
 	}
 	file, header, err := r.FormFile("file")
 	if err != nil {
-		errBadRequest(w, "file required")
+		routekit.ErrBadRequest(w, "file required")
 		return
 	}
 	defer file.Close()
 
 	data, err := io.ReadAll(file)
 	if err != nil {
-		errBadRequest(w, "The upload could not be read: it was cut off or is not a form upload")
+		routekit.ErrBadRequest(w, "The upload could not be read: it was cut off or is not a form upload")
 		return
 	}
 	var parsed map[string]any
 	if json.Unmarshal(data, &parsed) != nil {
-		errBadRequest(w, "Invalid JSON file")
+		routekit.ErrBadRequest(w, "Invalid JSON file")
 		return
 	}
 
@@ -472,7 +473,7 @@ func (h *ThemesHandler) ImportTheme(w http.ResponseWriter, r *http.Request) {
 	}
 	safe := strings.TrimSpace(safeNameRE.ReplaceAllString(name, ""))
 	if safe == "" || safefs.CheckName(safe) != nil {
-		errBadRequest(w, "Could not determine theme name")
+		routekit.ErrBadRequest(w, "Could not determine theme name")
 		return
 	}
 
@@ -483,7 +484,7 @@ func (h *ThemesHandler) ImportTheme(w http.ResponseWriter, r *http.Request) {
 	}
 	out, err := json.MarshalIndent(themeData, "", "  ")
 	if err != nil {
-		errBadRequest(w, "Failed to encode theme")
+		routekit.ErrBadRequest(w, "Failed to encode theme")
 		return
 	}
 	if err := os.WriteFile(filepath.Join(h.themesDir, safe+".json"), out, 0o600); err != nil {
@@ -491,14 +492,14 @@ func (h *ThemesHandler) ImportTheme(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "name": safe})
+	routekit.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "name": safe})
 }
 
 // GetThemeVariables returns the theme variable definitions.
 // GET /api/themes/variables
 func (h *ThemesHandler) GetThemeVariables(w http.ResponseWriter, r *http.Request) {
 	// Matches Python THEME_VARIABLES dict
-	writeJSON(w, http.StatusOK, map[string]any{"groups": themeVariableGroups})
+	routekit.WriteJSON(w, http.StatusOK, map[string]any{"groups": themeVariableGroups})
 }
 
 // GenerateTheme uses an LLM to generate theme colors from a text description.
@@ -509,8 +510,8 @@ func (h *ThemesHandler) GenerateTheme(w http.ResponseWriter, r *http.Request) {
 		Base        string `json:"base"`
 		AgentType   string `json:"agent_type"`
 	}
-	if err := decodeJSON(r, &body); err != nil || strings.TrimSpace(body.Description) == "" {
-		errBadRequest(w, "Description is required")
+	if err := routekit.DecodeJSON(r, &body); err != nil || strings.TrimSpace(body.Description) == "" {
+		routekit.ErrBadRequest(w, "Description is required")
 		return
 	}
 	if body.Base == "" {
@@ -523,19 +524,19 @@ func (h *ThemesHandler) GenerateTheme(w http.ResponseWriter, r *http.Request) {
 	if h.ss != nil {
 		var serr error
 		if settings, serr = h.ss.GetSettingsForCLI(r.Context()); serr != nil {
-			writeError(w, http.StatusServiceUnavailable, "", "Coral's settings could not be read; try again")
+			routekit.WriteError(w, http.StatusServiceUnavailable, "", "Coral's settings could not be read; try again")
 			return
 		}
 	}
 	cliPath, cliArgs, cliAgent := resolveThemeCLIAgent(settings, body.AgentType)
 	if cliPath == "" {
-		errInternalServer(w, "No LLM CLI found — install Claude Code (npm install -g @anthropic-ai/claude-code) or Antigravity CLI (agy)")
+		routekit.ErrInternalServer(w, "No LLM CLI found — install Claude Code (npm install -g @anthropic-ai/claude-code) or Antigravity CLI (agy)")
 		return
 	}
 	// A signed-out Claude (or Codex) is not started: its sign-in flow would hold the login (#5469).
 	var refused *agentsignin.NotSignedInError
 	if err := agentsignin.RequireFresh(r.Context(), cliAgent, cliPath); errors.As(err, &refused) {
-		writeError(w, http.StatusConflict, refused.Code(), refused.Error())
+		routekit.WriteError(w, http.StatusConflict, refused.Code(), refused.Error())
 		return
 	}
 
@@ -559,7 +560,7 @@ func (h *ThemesHandler) GenerateTheme(w http.ResponseWriter, r *http.Request) {
 	executil.NoCwdSearch(cmd)                     // Windows: a claude.cmd shim looks for node in the current folder first, so a repository's node.exe would run
 	output, err := cmd.Output()
 	if err != nil {
-		errInternalServer(w, "Claude CLI failed: "+err.Error())
+		routekit.ErrInternalServer(w, "Claude CLI failed: "+err.Error())
 		return
 	}
 
@@ -578,7 +579,7 @@ func (h *ThemesHandler) GenerateTheme(w http.ResponseWriter, r *http.Request) {
 
 	var result map[string]any
 	if err := json.Unmarshal([]byte(raw), &result); err != nil {
-		writeErrorWith(w, http.StatusInternalServerError, "Failed to parse LLM response as JSON", map[string]any{"raw": raw})
+		routekit.WriteErrorWith(w, http.StatusInternalServerError, "Failed to parse LLM response as JSON", map[string]any{"raw": raw})
 		return
 	}
 
@@ -592,7 +593,7 @@ func (h *ThemesHandler) GenerateTheme(w http.ResponseWriter, r *http.Request) {
 	}
 
 	name, _ := result["name"].(string)
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "variables": variables, "name": name})
+	routekit.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "variables": variables, "name": name})
 }
 
 // resolveThemeCLI finds an available LLM CLI for theme generation.
@@ -725,4 +726,15 @@ var themeVariableGroups = map[string]map[string]string{
 		"--mb-code-bg":   "Code block background",
 		"--board-msg-bg": "Board panel message background",
 	},
+}
+
+// Register mounts the themes' routes on r: the list, the variables, one theme and its save and removal, import and generate; a write's text refuses a sign-in link.
+func (h *ThemesHandler) Register(r chi.Router) {
+	r.Get("/api/themes", h.ListThemes)
+	r.Get("/api/themes/variables", h.GetThemeVariables)
+	r.Get("/api/themes/{name}", h.GetTheme)
+	r.With(routekit.RefuseSignInLink).Put("/api/themes/{name}", h.SaveTheme)
+	r.Delete("/api/themes/{name}", h.DeleteTheme)
+	r.With(routekit.RefuseSignInLink).Post("/api/themes/import", h.ImportTheme)
+	r.With(routekit.RefuseSignInLink).Post("/api/themes/generate", h.GenerateTheme)
 }
