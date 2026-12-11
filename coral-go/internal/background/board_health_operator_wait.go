@@ -62,6 +62,9 @@ func (m *BoardHealthMonitor) noteOperatorWaits(ctx context.Context, project, orc
 		if msg.Ask != nil && askedTheOperator(msg.Ask) {
 			continue
 		}
+		if msg.TaskID != nil && m.store.OperatorAskOpenOnTask(ctx, project, msg.SubscriberID, *msg.TaskID, now) {
+			continue // a status post on a task whose owner's question to the Operator is already in their Needs you (task #25914)
+		}
 		if tags == nil {
 			tags, _ = m.store.ArtifactTags(ctx, project)
 		}

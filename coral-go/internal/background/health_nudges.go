@@ -213,6 +213,12 @@ func (h *HealthNudges) runProject(ctx context.Context, project string, bySession
 			onOperator[w.SubscriberID] = true
 		}
 	}
+	asked, _ := h.store.OperatorAskTasks(ctx, project, h.now()) // a task whose owner has a question to the Operator open in their Needs you waits on the Operator: no stall alert (task #25914)
+	for _, t := range tasks {
+		if t.AssignedTo != nil && asked[t.ID][strings.ToLower(*t.AssignedTo)] {
+			taskWaits[t.ID] = true
+		}
+	}
 	r := &healthRun{h: h, project: project, hs: hs, now: h.now(), taskWaits: taskWaits}
 	for _, sub := range subs {
 		a, live := bySession[sub.SessionName]
