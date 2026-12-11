@@ -38,6 +38,17 @@ const { coralReady } = require('./helpers/wait');
             out.empty = LB.stateNode('empty', 'Nothing here.', { hint: 'Add one.' }).textContent;
             out.loading = LB.stateNode('loading', 'Reading…').className;
             const e = LB.stateNode('error', 'Could not read.', { retry: () => retried++ }); e.querySelector('button').click(); out.error = e.getAttribute('role') + ':' + retried;
+            // a reused row runs the NEW item's callbacks (the review of task #25658): same signature, fresh objects, a click reaches the latest one
+            const calls = [];
+            const modelOf = it => ({ kind: 'team', kindLabel: 'Team', key: it.k, title: it.t, name: it.t, context: [], badges: [], data: {}, open: { run: () => calls.push(it.tag) }, star: { on: false, run: () => calls.push('star:' + it.tag) } });
+            const o2 = { key: it => it.k, sig: it => it.t, build: it => IR.rowOf(modelOf(it)).row, model: modelOf };
+            const l2 = LB.stableList(host, 'cb'); host.append(l2);
+            LB.patchRows(l2, [{ k: 'p', t: 'P', tag: 'old' }], o2);
+            const nodeP = l2.querySelector('[data-row-key="p"]');
+            out.cbChanged = LB.patchRows(l2, [{ k: 'p', t: 'P', tag: 'new' }], o2);
+            out.cbKept = l2.querySelector('[data-row-key="p"]') === nodeP;
+            nodeP.querySelector('.ir-name').click(); nodeP.querySelector('[data-ir-ctl=star]')?.click();
+            out.calls = calls.join(',');
             return out; })()`);
         check(r.sameList, `one list element per host and key: ${JSON.stringify(r)}`);
         check(r.first === true && r.second === true && r.third === false, `the guard says changed, changed, then nothing changed: ${JSON.stringify(r)}`);
@@ -45,6 +56,7 @@ const { coralReady } = require('./helpers/wait');
         check(r.order === 'x,y,z' && r.thirdBuilds === 0, `the rows are in the items' order and a same pass builds nothing: ${JSON.stringify(r)}`);
         check(r.swapped === true && r.swappedOrder === 'z,x,y', `a reorder is a change and is put in order: ${JSON.stringify(r)}`);
         check(r.guardWithRows && !r.guardOtherSig && !r.guardNoRows, `unchanged() needs the same signature AND the rows there: ${JSON.stringify(r)}`);
+        check(r.cbKept && r.cbChanged === false && r.calls.startsWith('new') && !r.calls.includes('old'), `a reused row keeps its node but its click runs the new item's callback: ${JSON.stringify(r)}`);
         check(r.empty === 'Nothing here.Add one.' && r.loading === 'loading-indicator' && r.error === 'alert:1', `empty, loading and error lines: ${JSON.stringify(r)}`);
     } finally { await client.close(); }
     if (problems.length) { console.error('FAIL\n  ' + problems.join('\n  ')); process.exit(1); }
