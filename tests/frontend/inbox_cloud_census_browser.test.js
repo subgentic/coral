@@ -11,7 +11,7 @@ const { connect } = require('./agent_view_harness');
 const { setupHubWorld, BASE } = require('./helpers/hub_world');
 
 // The routes the Chats and Board tabs already call through the Hub (plan section 3: "already sent by the Chats tab"); the history route's keys are listed as the plan lists them.
-const HISTORY_KEYS = ['type', 'source_types', 'date_from', 'date_to', 'q', 'page', 'page_size', 'fts_mode'];
+const HISTORY_KEYS = ['type', 'source_types', 'date_from', 'date_to', 'from', 'to', 'tz', 'calendar', 'q', 'page', 'page_size', 'fts_mode']; // from/to/tz: the dates as days of the browser's zone, calendar: the Calendar's month of dots (tasks #25812, #25813)
 // What the plan adds (section 3, rows 1 to 6).
 const ADDED_ROUTE = '/api/sessions/history/counts';
 // Goals and Artifacts (#11071), plus the owner-only Activity folder (#20394): explicit folder opens read these View routes with their bounded query keys. Activity is forbidden before its folder click below; the census itself opens every folder.
@@ -113,9 +113,9 @@ const norm = p => p.replace(/^\/api\/remote\/[^/]+/, '').replace(/\/sessions\/hi
             for (const k of folders) { m.chatsSpec(k, ctx()); await window.__quiet(); }
             // the Filters (chat_filters.js toParams): CLI, Agent, dates; Tags is left out of the cloud Inbox
             m.chatsSpec('chats', ctx({ agent_name: 'Review agent' })); await window.__quiet();
-            m.chatsSpec('chats', ctx({ date_from: '2026-10-01', date_to: '2026-10-27' })); await window.__quiet();
+            m.chatsSpec('chats', ctx({ from: '2026-10-01', to: '2026-10-27', tz: 'Europe/Paris' })); await window.__quiet();
             m.chatsSpec('chats', ctx({ source_types: 'claude' })); await window.__quiet();
-            m.chatsSpec('chats-starred', ctx({ agent_name: 'Docs agent', date_from: '2026-10-01' })); await window.__quiet();
+            m.chatsSpec('chats-starred', ctx({ agent_name: 'Docs agent', from: '2026-10-01', tz: 'Europe/Paris' })); await window.__quiet();
             // typing in the search box: the Inbox asks for the list again with the text as typed, key by key (a person types about every 100 ms; the marks bound what the typing sent)
             window.__census.push({ m: 'MARK', p: 'typing-module', keys: [] });
             for (let i = 1; i <= 'needle'.length; i++) { m.chatsSpec('chats', ctx({}, 'needle'.slice(0, i))); await new Promise(r => setTimeout(r, 30)); }

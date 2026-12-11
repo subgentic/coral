@@ -1,0 +1,72 @@
+/* The Calendar filter of a list (task #25813, the Operator's mock v2 on goal #415): the bar's Calendar button, the month beside the list (above it on a phone), the empty day's line. Loaded with the
+ * first list that has the button (calendar_button.js), never at start. */
+
+/* the button, beside Filters: an icon and the word; the word goes on a narrow screen, as Filters' does; a blue mark says a date is on while the calendar is shut */
+.list-bar-calendar { position: relative; display: inline-flex; align-items: center; gap: 4px; padding: 0 6px; margin: 0; flex: none; }
+.list-bar-calendar.active { border-color: rgba(var(--accent-rgb), 0.6); background: rgba(var(--accent-rgb), 0.14); color: var(--text-primary); }
+.list-bar-calendar-text { font-size: var(--fs-sm); white-space: nowrap; }
+.list-bar-calendar-mark { position: absolute; top: 2px; right: 2px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+@media (max-width: 999px) { .list-bar-calendar-text { display: none; } .list-bar-calendar { gap: 0; padding: 0; } }
+/* the Inbox's bar orders its row by flex order (inbox_bar.css: Filters 4 from 768 px, 9 below, the rest 2): the Calendar takes Filters' order, so it stays right after it, as the mock draws it */
+:is(#group-table-view#group-table-view[data-group^="hub-inbox"], .team-needs-list) .inbox-folder-toolbar :is(.list-bar-search-row.gt-toolbar, .nl-toolbar-actions) > .list-bar-calendar.list-bar-calendar { order: 9; margin: 0; }
+@media (min-width: 768px) { :is(#group-table-view#group-table-view[data-group^="hub-inbox"], .team-needs-list) .inbox-folder-toolbar :is(.list-bar-search-row.gt-toolbar, .nl-toolbar-actions) > .list-bar-calendar.list-bar-calendar { order: 4; } }
+.list-bar-calendar-line { display: none; }
+.list-bar-calendar-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 10px; font: inherit; font-size: var(--fs-base); color: var(--text-primary); background: rgba(var(--accent-rgb), 0.12);
+    border: 1px solid rgba(var(--accent-rgb), 0.6); border-radius: 999px; cursor: pointer; }
+.list-bar-calendar-chip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 760px) { .list-bar-calendar-line:not([hidden]) { display: flex; align-items: center; gap: 10px; margin: 6px 0 2px; } }
+
+/* the month beside the list: a column of its own at the left, the list's own nodes in the column after it; one column on a phone, the month first */
+.cal-split { display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); column-gap: var(--space-lg); align-items: start; }
+.cal-split > :not(.cal-panel) { grid-column: 2; min-width: 0; }
+.cal-split > .cal-panel { grid-column: 1; grid-row: auto / span 40; position: sticky; top: 0; }
+.cal-split > .list-bar-bar { grid-column: 1 / -1; } /* a bar in the same box stays the full width above both */
+@media (max-width: 760px) {
+    .cal-split { display: block; }
+    .cal-split > .cal-panel { position: static; margin-bottom: var(--space-md); }
+}
+
+.cal-panel { box-sizing: border-box; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-secondary); padding: 12px; color: var(--text-primary); }
+.cal-head { display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 8px; margin-bottom: 10px; }
+.cal-head .btn-icon { width: 32px; height: 32px; border: 1px solid var(--border); border-radius: var(--radius-md); font-size: var(--fs-lg); line-height: 1; }
+.cal-title { margin: 0; font-size: var(--fs-lg); font-weight: var(--fw-strong); white-space: nowrap; grid-column: 2; padding: 0 6px; }
+.cal-head .cal-prev { grid-column: 1; grid-row: 1; }
+.cal-head .cal-title { grid-column: 2; grid-row: 1; }
+.cal-head .cal-next { grid-column: 3; grid-row: 1; justify-self: start; }
+.cal-head .cal-close { grid-column: 4; grid-row: 1; }
+
+.cal-weekdays { display: grid; grid-template-columns: repeat(7, 1fr); margin-bottom: 4px; }
+.cal-weekday { text-align: center; font-size: var(--fs-sm); font-weight: var(--fw-strong); letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--text-muted); }
+.cal-weekday-short { display: none; }
+@media (max-width: 760px) { .cal-weekday-long { display: none; } .cal-weekday-short { display: inline; } }
+
+.cal-grid { display: grid; gap: 4px; }
+.cal-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.cal-cell { display: flex; }
+.cal-day { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; min-height: 50px; padding: 6px 0 4px; border: 1px solid transparent; border-radius: var(--radius-md);
+    background: none; color: var(--text-primary); font: inherit; font-weight: var(--fw-strong); cursor: pointer; }
+.cal-day:hover { background: var(--bg-hover); }
+.cal-day:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.cal-num { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; font-size: var(--fs-md); }
+.cal-day.is-empty, .cal-day.is-out { color: var(--text-muted); font-weight: var(--fw-regular); }
+.cal-day.is-today .cal-num { box-shadow: inset 0 0 0 2px var(--accent); }
+.cal-day.in-range { background: rgba(var(--accent-rgb), 0.14); }
+.cal-day.is-picked { border-color: rgba(var(--accent-rgb), 0.7); background: rgba(var(--accent-rgb), 0.14); }
+.cal-day.is-picked .cal-num { background: var(--accent); color: #fff; box-shadow: none; }
+.cal-marks { display: inline-flex; align-items: center; gap: 3px; min-height: 12px; }
+.cal-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.cal-more { font-size: 0.6875rem; font-weight: var(--fw-strong); color: var(--text-secondary); }
+.cal-count { display: inline-block; padding: 0 5px; border-radius: 8px; background: var(--bg-tertiary); font-size: 0.6875rem; font-weight: var(--fw-strong); line-height: 1.5; color: var(--text-primary); }
+
+.cal-quick { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 10px; }
+.cal-quick > .cal-quick-btn { flex: none; margin: 0; border-radius: 999px; }
+.cal-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; padding-top: 10px; border-top: 1px solid var(--border); font-size: var(--fs-sm); color: var(--text-secondary); }
+.cal-legend-item { display: inline-flex; align-items: center; gap: 6px; }
+.cal-legend-count { flex-basis: 100%; }
+
+/* nothing on the picked days: one quiet line, and Clear the date */
+.cal-empty { margin: 0; padding: 18px 12px; border: 1px dashed var(--border); border-radius: var(--radius-md); text-align: center; color: var(--text-secondary); }
+.cal-empty-clear { background: none; border: 0; padding: 0 2px; font: inherit; font-weight: var(--fw-strong); color: var(--accent); cursor: pointer; }
+.cal-empty-clear:hover { text-decoration: underline; }
+
+@media (pointer: coarse) { .cal-head .btn-icon, .cal-quick > .cal-quick-btn { min-height: 44px; min-width: 44px; } .cal-day { min-height: 48px; } }
