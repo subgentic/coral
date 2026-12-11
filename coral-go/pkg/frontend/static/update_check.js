@@ -118,9 +118,9 @@ export function showSecurityWarning(message) {
     showWarningToast("security-warning-toast", "Security warning", message);
 }
 
-/** Damage the server's integrity check found in a database (#4157): what to do, as text. */
+/** A Windows Firewall rule broader than Coral needs (#97). Dismissed, it stays away while the server says the same: it came back on every page (task #25803). */
 export function showFirewallWarning(message) {
-    showWarningToast("firewall-warning-toast", "Windows Firewall", message);
+    if (browserLocal.get("coral-firewall-dismissed") !== message) showWarningToast("firewall-warning-toast", "Windows Firewall", message, null, () => browserLocal.set("coral-firewall-dismissed", message));
 }
 
 /** The ids showed this database may be a copy of another Coral's (#12591): Coral runs as usual, and this warning offers "This is my data folder", which adopts the folder in place. adopt() resolves when it did. */
@@ -132,38 +132,18 @@ export function showDatabaseWarning(message) {
     showWarningToast("database-warning-toast", "Database damage", message);
 }
 
-function showWarningToast(id, heading, message, action) {
+function showWarningToast(id, heading, message, action, dismissed) {
     if (!message || document.getElementById(id)) return;
     const toast = document.createElement("div");
     toast.id = id;
     toast.className = "notice notice-warn notice-float notice-flush update-toast security-warning-toast";
-    const body = document.createElement("div");
-    body.className = "update-toast-body";
-    const header = document.createElement("div");
-    header.className = "update-toast-header";
-    const title = document.createElement("span");
-    title.className = "update-toast-title";
-    title.textContent = heading;
-    const close = document.createElement("button");
-    close.className = "update-toast-close";
-    close.type = "button";
-    close.title = "Dismiss";
-    close.setAttribute("aria-label", `Dismiss: ${heading}`); // the × alone is read as "times"
-    close.textContent = "\u00d7";
-    close.addEventListener("click", () => toast.remove());
-    const more = document.createElement("button");
-    more.type = "button";
-    more.className = "update-toast-more";
-    more.setAttribute("aria-expanded", "false");
-    more.setAttribute("aria-label", "Show details");
-    more.title = "Show details";
-    more.innerHTML = '<span class="material-icons" aria-hidden="true">expand_more</span>';
+    // The message is the server's: it goes in as text, below.
+    toast.innerHTML = `<div class="update-toast-body"><div class="update-toast-header"><span class="update-toast-title">${escapeHtml(heading)}</span><button type="button" class="update-toast-more" aria-expanded="false" aria-label="Show details" title="Show details"><span class="material-icons" aria-hidden="true">expand_more</span></button><button type="button" class="update-toast-close" title="Dismiss" aria-label="Dismiss: ${escapeAttr(heading)}">\u00d7</button></div><p class="security-warning-text"></p></div>`; // the × alone is read as "times"
+    const body = toast.firstChild;
+    body.lastChild.textContent = message;
+    const [more, close] = body.querySelectorAll("button");
+    close.addEventListener("click", () => { toast.remove(); dismissed?.(); });
     more.addEventListener("click", () => toggleNotice(more));
-    header.append(title, more, close);
-    const text = document.createElement("p");
-    text.className = "security-warning-text";
-    text.textContent = message;
-    body.append(header, text);
     if (action) { // one button that answers the warning: it goes when the answer worked, and says so when it did not
         const btn = document.createElement("button");
         btn.type = "button";
@@ -180,7 +160,6 @@ function showWarningToast(id, heading, message, action) {
         });
         body.append(btn, fail);
     }
-    toast.append(body);
     warningStack().appendChild(toast);
     announceNotice(`${heading}: ${message}`, true); // the warning and its details, once, assertively, from the notices' own region: the buttons inside it are not read with it (#6213)
 }
