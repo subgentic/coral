@@ -130,6 +130,7 @@ func (m *BoardHealthMonitor) scan(ctx context.Context) {
 	_, _ = m.store.CloseAsksOfFinishedTasks(ctx) // questions about a finished task leave Needs you (#18714)
 	for _, p := range projects {
 		m.noticeLimitHits(ctx, p.Project, bySession, tick)
+		m.endWaitsOfEndedSessions(ctx, p.Project, bySession) // before the check reads the waits (task #25913)
 		m.checkProject(ctx, p.Project, bySession, tick)
 		m.sweepProject(ctx, p.Project, bySession, tick) // the stale-task sweep, on its own period (#14863)
 	}
