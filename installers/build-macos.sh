@@ -40,6 +40,10 @@ if [ -n "${CORAL_POSTHOG_KEY:-}" ]; then
 else
     echo "==> No CORAL_POSTHOG_KEY: this build sends no usage analytics"
 fi
+# The Dropbox app key CI stamps from a secret (release.yml; #15065): a local build gets it the same way when DROPBOX_APP_KEY is set, and has none otherwise. It only picks the app a person connects with, no metrics.
+if [ -n "${DROPBOX_APP_KEY:-}" ]; then
+    LDFLAGS="$LDFLAGS -X github.com/subgentic/coral/internal/config.DropboxDefaultAppKey=$DROPBOX_APP_KEY"
+fi
 
 # Build tags — select tier via CORAL_TIER env var
 BUILD_TAGS="fts5"
