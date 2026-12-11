@@ -65,7 +65,7 @@ export function teamsNode(teams, ctx = {}) {
     if (show !== 'archived') for (const t of teams.filter(t => !t.archived)) refreshNeeds?.(t.key);
     const live = teams.filter(t => !t.archived), gone = teams.filter(t => t.archived), wrap = document.createElement('div'); wrap.className = 'tl-wrap';
     // one list element per folder, kept across draws; a team whose facts did not change keeps its row (list_base.js, task #25658)
-    const list = (teams, key, label) => { const l = LB.stableList(listHost, key, () => { const e = modeRows.rowList({ star: true, cls: 'tl-list', label }); e.dataset.list = key; return e; }); const sig = teams.map(teamSig).join('|'); if (!LB.unchanged(l, sig)) { LB.patchRows(l, teams, { key: x => x.key, sig: teamSig, build: teamRow, model: teamModel }); LB.markDrawn(l, sig); } return l; };
+    const list = (teams, key, label) => { const l = LB.stableList(listHost, key, () => { const e = modeRows.rowList({ star: true, cls: 'tl-list', label }); e.dataset.list = key; return e; }); const sig = teams.map(teamSig).join('|'); const o = { key: x => x.key, model: teamModel }; if (!LB.unchanged(l, sig)) { LB.patchRows(l, teams, { ...o, sig: teamSig, build: teamRow }); LB.markDrawn(l, sig); } else LB.rebindRows(l, teams, o); return l; }; // a skipped redraw still hands the kept rows this draw's teams, so a click runs their callbacks
     if (show !== 'archived' && live.length) wrap.append(list(live, 'teams', 'Teams'));
     if (show !== 'active' && gone.length) {
         const head = document.createElement('div'); head.className = 'tl-section';
