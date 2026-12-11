@@ -521,6 +521,8 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
             Toolbar.adopt(toolbarRow, pills ? { pills } : {});
         }
         toolbarRow?.querySelector(':scope > .cal-sort')?.remove();
+        toolbarRow?.classList.toggle('ta-cal-mode', !!CR); // the phone row hides the search as it does beside the table's controls (calendar_filter.css), unless words are in it (Fable on 07f6aae004)
+        toolbarRow?.classList.toggle('ta-cal-q', !!CR && !!toolbarRow.querySelector('.list-bar-search-wrap input')?.value);
         if (CR) { // the day list has no column heads to sort by: the mock's "Sort: Newest" pill in the bar, and not the table's own controls (task #25870)
             toolbarRow?.querySelector(':scope > .artifact-table-controls')?.remove();
             const oldest = model.filters.sort === 'oldest';

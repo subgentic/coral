@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { setTheme } = require('./helpers/contrast');
+const { floatProbe, searchClearProbe } = require('./helpers/calendar_layout');
 
 const DAYS = { '2026-12-01': 3, '2026-12-02': 2, '2026-12-04': 12, '2026-12-07': 1, '2026-12-08': 5, '2026-12-09': 2, '2026-12-10': 2 };
 const TITLES = ['Approve the refund fix?', 'Login page mock, version 2', 'Which plan names on the pricing page?', 'May I delete the old exports?', 'Install guide draft'];
@@ -72,12 +73,15 @@ const CLOCK = `(() => { const R = Date, off = new R(2026, 11, 10, 12, 0, 0).getT
             check(`${label}: Tue 8 (5 items) has three dots and +2, heard as "Tuesday 8 December, 5 items"`, c.eight === 3 && c.more8 === '+2' && c.label8 === 'Tuesday 8 December, 5 items', JSON.stringify(c));
             check(`${label}: an empty day is quiet; the legend says items and has the count line`, c.six && /one dot = one item/.test(c.legend) && /ten or more/.test(c.legend), JSON.stringify(c));
             check(`${label}: nothing is wider than the screen`, c.over <= 0, String(c.over));
+            if (!mobile) { const fl = await ev(floatProbe('.inbox-folder-toolbar .list-bar-calendar')); check(`${label}: open, the floating month is right under the Calendar button, beside it, and all in the window (Fable on 07f6aae004)`, fl.rightUnder && fl.besideBtn && fl.inView && fl.cut <= 1, JSON.stringify(fl)); }
+            { const sc = await ev(searchClearProbe('.inbox-folder-toolbar .list-bar-calendar', '.inbox-folder-toolbar')); check(`${label}: the Calendar button and the search box do not overlap, and the search is more than a stub`, sc.apart && sc.wide, JSON.stringify(sc)); }
             await shot(`calendar-activity-open-${w}-${theme}`);
 
             await press('2026-12-08');
             await waitFor(`(window.__act || []).some(p => p.from === '2026-12-08' && p.to === '2026-12-08' && p.tz === 'Europe/Paris' && !p.calendar)`, 'a read of the day', 6000); await settle(400);
             check(`${label}: picking Tue 8 reads the record for that day (from, to, tz on /api/activity) and shows its 5 rows`, (await rowsNow()) === 5, String(await rowsNow()));
             check(`${label}: the date is one chip, "Date: Tue 8 Dec"`, (await chipText()) === 'Date: Tue 8 Dec', await chipText());
+            if (!mobile) { const fl = await ev(floatProbe('.inbox-folder-toolbar .list-bar-calendar')); check(`${label}: with a day picked, the floating month is right under the Calendar button, beside it, and all in the window (Fable on 07f6aae004)`, fl.rightUnder && fl.besideBtn && fl.inView && fl.cut <= 1, JSON.stringify(fl)); }
             check(`${label}: the dots follow team and action, not the date: no new month read`, (await reads()).filter(p => p.calendar).length === 1);
             // the count with a date on: the day's actions of the record's whole count, "5 of 27" (the mock's "5 of 148"; review of task #25813)
             await waitFor(`(document.querySelector('#group-table-view .inbox-folder-head .session-group-count')?.textContent || '') === '5 of 27'`, 'the count "5 of 27"', 6000).catch(() => {});

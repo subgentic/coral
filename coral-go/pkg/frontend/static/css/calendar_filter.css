@@ -93,3 +93,8 @@
 .cal-empty-clear:hover { text-decoration: underline; }
 
 @media (pointer: coarse) { .cal-head .btn-icon, .cal-quick > .cal-quick-btn { min-height: 44px; min-width: 44px; } .cal-day { min-height: 48px; } }
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) { /* Team Artifacts' phone row in Calendar mode: as beside the table's controls, the search is not squeezed beside the Calendar; it shows on a line of its own once words are in it (task #25870) */
+ #team-panel-artifacts .list-bar-search-row.ta-cal-mode:not(.ta-cal-q) > .list-bar-search-wrap { display: none; }
+ #team-panel-artifacts .list-bar-search-row.ta-cal-mode.ta-cal-q { flex-wrap: wrap; }
+ #team-panel-artifacts .list-bar-search-row.ta-cal-mode.ta-cal-q > .list-bar-search-wrap { order: 0; flex: 1 1 100%; }
+}
