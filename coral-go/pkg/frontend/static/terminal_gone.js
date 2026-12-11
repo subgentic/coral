@@ -29,9 +29,10 @@ const keyOf = s => `${sessionServer(s)}|${s.session_id}`;
 }
 
 /** Coral put this agent to sleep because its terminal session no longer exists (#3344): the
- *  server says so (sleep_reason). An archived agent is just archived. */
+ *  server says so (sleep_reason). An archived agent is just archived. A plain terminal never sleeps (#25710): asleep for any reason (an install that filed it under
+ *  sleeping before) its shell is gone, so it is a gone terminal too, with Restart and Remove, and never folded into "N sleeping agents". */
 export function isGoneAsleep(s) {
-    return !!s && !!s.sleeping && !s.archived && s.sleep_reason === 'terminal_gone';
+    return !!s && !!s.sleeping && !s.archived && (s.sleep_reason === 'terminal_gone' || s.agent_type === 'terminal');
 }
 
 /** Record that this agent's terminal is gone and show it on its row and header. */
@@ -67,7 +68,7 @@ export function terminalGoneChip(s) {
     if (!ended && !failed && !isTerminalGone(s)) return '';
     loadStyles('sidebar_status.css').then(showMarks); // the mark's rules load with the first mark, not at start (#15975)
     const word = failed ? 'Failed to start' : ended ? 'Ended' : 'Terminal gone';
-    const title = failed ? "Its CLI is missing or can't be run. Click to restart once that is fixed." : ended ? "Its program exited; Restart starts it again" : "This agent's terminal is gone. Click to restart it.";
+    const title = failed ? "Its CLI is missing or can't be run. Click to restart once that is fixed." : ended ? "Its program exited; Restart starts it again" : s.agent_type === 'terminal' ? 'This terminal is gone. Click to open a fresh shell in its folder.' : "This agent's terminal is gone. Click to restart it.";
     return `<button type="button" class="terminal-gone-chip" data-state="${failed || !s.sleeping ? 'failed' : 'sleeping'}" title="${escapeAttr(title)}"`
         + `${ended || failed ? ` aria-label="${escapeAttr(word)}. Restart"` : ''} data-name="${escapeAttr(s.name)}" data-agent-type="${escapeAttr(s.agent_type || '')}" data-session-id="${escapeAttr(s.session_id)}" hidden>${word}</button>`;
 }

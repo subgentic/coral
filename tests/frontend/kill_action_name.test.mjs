@@ -19,6 +19,7 @@ for (const f of fs.readdirSync(STATIC).filter(n => n.endsWith('.js'))) {
         const label = body.replace(/<[^>]*>/g, ' ').replace(/\$\{[^}]*\}/g, ' ').replace(/\s+/g, ' ').trim();
         const idle = /\$\{_mk\d+\}/.test(m[1]); // the sleeping and archived menus keep theirs in a constant (the live menu's item is written out)
         if (idle) { idleItems++; if (!(m[1].includes('_mk2') ? /(^|\s)Stop agent$/ : /(^|\s)Remove Agent$/).test(label)) bad.push(`${f}: a sleeping or archived agent's menu item is labelled "${label.slice(-40)}", not Remove Agent`); }
+        else if (/data-mode="remove"/.test(m[0]) && label === 'Remove') { /* a gone plain terminal's row button (#25710): nothing runs, it is only taken off the list */ }
         else if (!/(^|\s)Stop [Aa]gent$/.test(label)) bad.push(`${f}: an agent-kill menu item is labelled "${label.slice(-40)}", not Stop agent`); // menus are sentence case since #15286: 'Stop agent' is the same name
     }
 }

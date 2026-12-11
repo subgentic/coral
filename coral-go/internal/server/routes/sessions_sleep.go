@@ -87,9 +87,12 @@ func (h *SessionsHandler) sleepTeam(ctx context.Context, boardName string) (int,
 		boardPaused = true
 	}
 
-	// Kill tmux sessions for agents on this board
+	// Kill tmux sessions for agents on this board (not a plain terminal's: it is never put to sleep, #25710)
 	killed := 0
 	for _, ls := range boardSessions {
+		if ls.AgentType == "terminal" {
+			continue
+		}
 		err := h.terminal.KillSessionOnly(ctx, ls.AgentName, ls.AgentType, ls.SessionID)
 		if err == nil {
 			killed++
@@ -294,6 +297,10 @@ func (h *SessionsHandler) SleepSession(w http.ResponseWriter, r *http.Request) {
 		writeErrorWith(w, http.StatusNotFound, "Session not found", map[string]any{"ok": false})
 		return
 	}
+	if sess.AgentType == "terminal" { // a plain terminal has no conversation to resume, so it is never put to sleep (#25710): it is closed, or removed once its shell is gone
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "code": "terminal_no_sleep", "error": terminalNoSleepWords})
+		return
+	}
 
 	if sess.IsArchived == 1 { // Archived -> Sleep -> Sleeping (#19673): the session is already ended, only the flag goes
 		if err := h.ss.SetSessionArchived(ctx, sessionID, false); err != nil {
@@ -315,6 +322,9 @@ func (h *SessionsHandler) SleepSession(w http.ResponseWriter, r *http.Request) {
 	noteActivity(r, board.ActAgentSleep, "agent", sess.AgentName, "", "", "") // only a sleep that happened is a row: the failures above answer 200 too (#16972)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "sleeping": true})
 }
+
+// terminalNoSleepWords is the answer to a Sleep of a plain terminal (#25710).
+const terminalNoSleepWords = "A terminal is not put to sleep: close it, or remove it when its shell is gone"
 
 // SleepGone files agents whose terminal is gone, or whose CLI ended (#15068), under plain sleeping (#13171): "Sleep all terminal-gone" of the sidebar. They are asleep already, so nothing is stopped and nothing is killed: the reason
 // "terminal_gone" is cleared, their resume info stays, and a later wake resumes them like any sleeper. The body may name the agents ({"session_ids": [...]}, the ones the person sees); without it every such agent moves.
@@ -494,7 +504,7 @@ func (h *SessionsHandler) SleepAll(w http.ResponseWriter, r *http.Request) {
 
 	var active []store.LiveSession
 	for _, ls := range allLive {
-		if ls.IsSleeping != 1 {
+		if ls.IsSleeping != 1 && ls.AgentType != "terminal" { // a plain terminal is never put to sleep (#25710): its shell is left as it is
 			active = append(active, ls)
 		}
 	}

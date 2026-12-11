@@ -29,7 +29,9 @@ export const ACCEPTED_START_CSS = 106343;
 // Task #24827 adds +11 gz on top: the trap's visibility test falls back to the box test where Element.checkVisibility is missing (Safari before 17.4).
 // Task #25365: Orchestrator approved 2026-12-09 09:06Z, +417 gz for chat/composer and synchronous terminal attribution/cancellation hooks against dfe79de3ad (394935 -> 395352), startup CSS unchanged. Remove once main carries it.
 // Task #25631: Orchestrator approved 2026-12-10 20:41Z, +133 gz for the Hub phone drawer's 'Join our Discord' row (nav_tabs.js) against 64b7069e9c (395340 -> 395473), startup CSS unchanged. Remove once main carries it.
-export const ACCEPTED_START_APP = 395473;
+// Task #25710: Orchestrator approved 2026-12-11 02:25Z (the Operator's own ask), +155 gz: a plain terminal never sleeps (its gone row offers Restart and Remove, no Wake or Sleep, on the row,
+// its menu and its page); re-measured on the v2.1.39 trial 46e790cd82 on top of #25631 (Orchestrator 2026-12-11 04:08Z): 393554 -> 393735 (+181); start CSS stays net zero. Remove once main carries it.
+export const ACCEPTED_START_APP = 393735;
 
 export function compare(base, head, acceptedCss = 0, acceptedApp = 0) {
     const grew = head.app > Math.max(base.app, acceptedApp) || head.css > Math.max(base.css, acceptedCss);

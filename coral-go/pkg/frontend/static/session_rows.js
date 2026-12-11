@@ -131,10 +131,10 @@ function _rowMenuContent(s, sid) {
                 ${SVGO.o1}${_mk2}`;
     const _awakeMenu = `
             ${wasStopped(s) ? `<button class="menu-item overflow-menu-item" data-on-click="agent-continue" data-session-id="${escapeAttr(sid)}" data-server="${escapeAttr(sessionServer(s))}" title="Send continue to resume this conversation">Continue</button>` : ''}
-            <button class="menu-item overflow-menu-item" data-on-click="agent-sleep" data-name="${escapeAttr(s.name)}" data-agent-type="${escapeAttr(s.agent_type)}" data-session-id="${escapeAttr(sid)}" data-mode="sleep">
+            ${s.agent_type === 'terminal' ? '' : `<button class="menu-item overflow-menu-item" data-on-click="agent-sleep" data-name="${escapeAttr(s.name)}" data-agent-type="${escapeAttr(s.agent_type)}" data-session-id="${escapeAttr(sid)}" data-mode="sleep">
                 ${SVGO.o0}<path d="M12 3a6 6 0 1 0 0 10 5 5 0 0 1 0-10z"/></svg>
                 Sleep
-            </button>
+            </button>`}
             <a class="menu-item overflow-menu-item overflow-menu-open-window" href="/agent/${escapeAttr(sid)}" target="_blank" rel="noopener noreferrer" aria-label="Open agent tab" data-on-click="kebab-close">
                 ${SVGO.o0}<path d="M9 2h5v5"/><path d="M14 2L7 9"/><path d="M12 9v4a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h4"/></svg>
                 Open agent tab
@@ -152,17 +152,17 @@ function _rowMenuContent(s, sid) {
                 ${SVGO.o0}<path d="M3.5 2v4h4"/><path d="M3.5 6A5.5 5.5 0 1 1 2.5 8"/></svg>
                 Restart with changes…
             </button>
-            <div class="overflow-menu-note" role="note">Restart starts a new conversation. Sleep and Wake keep the old one.</div>
+            ${s.agent_type === 'terminal' ? '' : '<div class="overflow-menu-note" role="note">Restart starts a new conversation. Sleep and Wake keep the old one.</div>'}
             <button class="menu-item overflow-menu-item" type="button" data-on-click="team-menu-more" aria-expanded="false" aria-controls="agent-more-${escapeAttr(sid)}">More</button>
             <div id="agent-more-${escapeAttr(sid)}" class="team-menu-more" role="group" aria-label="More for ${escapeAttr(s.display_name || s.name)}" hidden>
             <button class="menu-item overflow-menu-item" data-local-only data-on-click="agent-attach" data-name="${escapeAttr(s.name)}" data-agent-type="${escapeAttr(s.agent_type)}" data-session-id="${escapeAttr(sid)}">
                 ${SVGO.o0}<polyline points="4,4 8,8 4,12"/><line x1="9" y1="12" x2="13" y2="12"/></svg>
                 Attach
             </button>
-            <button class="menu-item overflow-menu-item" data-on-click="agent-auto-sleep" data-name="${escapeAttr(s.name)}" data-agent-type="${escapeAttr(s.agent_type)}" data-session-id="${escapeAttr(sid)}" data-mode="${escapeAttr(s.auto_sleep_off ? 'on' : 'off')}">
+            ${s.agent_type === 'terminal' ? '' : `<button class="menu-item overflow-menu-item" data-on-click="agent-auto-sleep" data-name="${escapeAttr(s.name)}" data-agent-type="${escapeAttr(s.agent_type)}" data-session-id="${escapeAttr(sid)}" data-mode="${escapeAttr(s.auto_sleep_off ? 'on' : 'off')}">
                 ${SVGO.o0}<path d="M12 3a6 6 0 1 0 0 10 5 5 0 0 1 0-10z"/><path d="M3 3l10 10"/></svg>
                 ${s.auto_sleep_off ? 'Allow auto-sleep' : "Don't auto-sleep"}
-            </button>
+            </button>`}
 ${['codex', 'claude', 'agy'].includes(s.agent_type) && typeof s.keep_full_access === 'boolean' ? (() => { const k = keepMenuItem(s); return `            <button class="menu-item overflow-menu-item" data-on-click="agent-keep-full-access" data-name="${escapeAttr(s.name)}" data-agent-type="${escapeAttr(s.agent_type)}" data-session-id="${escapeAttr(sid)}" data-mode="${escapeAttr(k.mode)}">
                 ${SVGO.o0}<path d="M8 2l5 2v4c0 3-2 5-5 6-3-1-5-3-5-6V4z"/></svg>
                 ${escapeHtml(k.label)}
@@ -212,7 +212,7 @@ ${['codex', 'claude', 'agy'].includes(s.agent_type) && typeof s.keep_full_access
             <hr class="overflow-menu-divider overflow-menu-divider-danger">
             <button class="menu-item menu-item-danger overflow-menu-item overflow-menu-danger" data-on-click="agent-kill" data-name="${escapeAttr(s.name)}" data-agent-type="${escapeAttr(s.agent_type)}" data-session-id="${escapeAttr(sid)}">
                 ${SVGO.o1}${_mk1}`;
-    return s.archived ? _archivedMenu : (s.sleeping ? _sleepingMenu : _awakeMenu);
+    return s.archived ? _archivedMenu : (s.sleeping && s.agent_type !== 'terminal' ? _sleepingMenu : _awakeMenu); // a gone plain terminal (#25710) has a terminal's menu: Restart (a fresh shell in its folder), never Sleep or Wake
 }
 
 export function _renderSessionItem(s, groupName, isCompact, collapsed, teamDefaultDir) {
@@ -239,10 +239,13 @@ export function _renderSessionItem(s, groupName, isCompact, collapsed, teamDefau
     // Terminal-gone sleepers already have their restart chip. A sleeping agent is a row like any other (#10062): its one quiet chip says Sleeping (when no other chip owns the row; titled when Coral stopped it), and Wake is on the row at a hover or the keyboard, named for the agent
     
     // An ended agent (its CLI exited, #15777) has one word, Ended (no moon, no Sleeping pill); at a hover it offers Restart, Wake and Sleep in the chip's place
-    const restartBtn = isExitedAsleep(s) && !isStaleSession(s) ? ` <button type="button" class="btn btn-quiet btn-small" data-on-click="agent-restart-same" data-name="${escapeAttr(s.name)}" data-agent-type="${escapeAttr(s.agent_type)}" data-session-id="${escapeAttr(s.session_id || '')}" data-mode="restart" title="Its program exited; Restart starts it again" aria-label="Restart ${escapeAttr(resolveSessionIdentity(s))}">Restart</button>` : '';
-    const wakeBtn = s.sleeping && !s.archived && !isStaleSession(s) ? ` <button type="button" class="btn btn-quiet btn-small" data-on-click="agent-sleep" data-name="${escapeAttr(s.name)}" data-agent-type="${escapeAttr(s.agent_type)}" data-session-id="${escapeAttr(s.session_id || '')}" data-mode="wake" aria-label="Wake ${escapeAttr(resolveSessionIdentity(s))}">Wake</button>` : '';
+    // A plain terminal whose shell is gone (#25710) has Restart (a fresh shell in its folder) and Remove in the chip's place at a hover, never Wake or Sleep: the same one-line swap as Ended, so the row keeps its height.
+    const goneTerminal = isGoneAsleep(s) && s.agent_type === 'terminal';
+    const restartBtn = (isExitedAsleep(s) || goneTerminal) && !isStaleSession(s) ? ` <button type="button" class="btn btn-quiet btn-small" data-on-click="agent-restart-same" data-name="${escapeAttr(s.name)}" data-agent-type="${escapeAttr(s.agent_type)}" data-session-id="${escapeAttr(s.session_id || '')}" data-mode="restart" title="Its program exited; Restart starts it again" aria-label="Restart ${escapeAttr(resolveSessionIdentity(s))}">Restart</button>` : '';
+    const removeBtn = goneTerminal && !isStaleSession(s) ? ` <button type="button" class="btn btn-quiet btn-small" data-on-click="agent-kill" data-name="${escapeAttr(s.name)}" data-agent-type="${escapeAttr(s.agent_type)}" data-session-id="${escapeAttr(s.session_id || '')}" data-mode="remove" aria-label="Remove ${escapeAttr(resolveSessionIdentity(s))}">Remove</button>` : '';
+    const wakeBtn = s.sleeping && !s.archived && !goneTerminal && !isStaleSession(s) ? ` <button type="button" class="btn btn-quiet btn-small" data-on-click="agent-sleep" data-name="${escapeAttr(s.name)}" data-agent-type="${escapeAttr(s.agent_type)}" data-session-id="${escapeAttr(s.session_id || '')}" data-mode="wake" aria-label="Wake ${escapeAttr(resolveSessionIdentity(s))}">Wake</button>` : '';
     // A terminal-gone or ended (#15068) agent is asleep already: Sleep files it under sleeping (no "Terminal gone" chip; a later Wake resumes it like any sleeper, #13171)
-    const sleepBtn = (isGoneAsleep(s) || isExitedAsleep(s)) && !isStaleSession(s) ? ` <button type="button" class="btn btn-quiet btn-small" data-on-click="agent-sleep" data-name="${escapeAttr(s.name)}" data-agent-type="${escapeAttr(s.agent_type)}" data-session-id="${escapeAttr(s.session_id || '')}" data-mode="sleep" aria-label="Put ${escapeAttr(resolveSessionIdentity(s))} to sleep">Sleep</button>` : '';
+    const sleepBtn = (isGoneAsleep(s) || isExitedAsleep(s)) && !goneTerminal && !isStaleSession(s) ? ` <button type="button" class="btn btn-quiet btn-small" data-on-click="agent-sleep" data-name="${escapeAttr(s.name)}" data-agent-type="${escapeAttr(s.agent_type)}" data-session-id="${escapeAttr(s.session_id || '')}" data-mode="sleep" aria-label="Put ${escapeAttr(resolveSessionIdentity(s))} to sleep">Sleep</button>` : '';
     const ctxHigh = s.context_pct !== null && s.context_pct !== undefined && s.context_pct >= 80;
     const isTerminal = s.agent_type === "terminal";
     const sid = s.session_id || ""; // raw: every use below escapes it (it was escaped here too, and a second time at each use: an id with a quote or an ampersand reached the click handlers as "&#39;")
@@ -304,7 +307,7 @@ export function _renderSessionItem(s, groupName, isCompact, collapsed, teamDefau
                 <span class="session-label list-row-title${nameTail ? ' session-label-split' : ''}"><span class="session-label-name${s.agent_type === 'terminal' ? ' is-terminal' : ''}"${agentNameColor(s) ? ` style="--agent-name-color:${agentNameColor(s)}"` : ''}>${nameTail ? `<span class="sln-head">${escapeHtml(nameHead)}</span><span class="sln-tail">${escapeHtml(nameTail)}</span>` : escapeHtml(displayLabel)}</span>${nameTail ? `<span class="session-label-tags">${reminderTag}${typeTag}${dirChip}</span>` : `${reminderTag}${typeTag}${dirChip}`}</span>${autoAcceptChip(s)}${terminalGoneChip(s)}${hooksMissingChip(s)}${piHooksChip(s)}
                 <span class="session-name-spacer"></span>
                 <span class="session-time" aria-hidden="true">${escapeHtml(_shortAgo(s.staleness_seconds))}</span>
-                ${stale ? '' : heldChip + restartBtn + wakeBtn + sleepBtn}
+                ${stale ? '' : heldChip + restartBtn + wakeBtn + sleepBtn + removeBtn}
                 ${stale ? '' : kebabMenu}
             </div>
             ${stateInfo.key === 'usage_limit' ? `<div class="usage-limit-line">${stale ? '' : waitingBadge}<span class="usage-limit-detail">${escapeHtml(loadedModule('./usage_limit.js')?.usageLimitDetail(s) || '')}</span></div>` : ''}
