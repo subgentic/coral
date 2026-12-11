@@ -72,11 +72,7 @@ func (s *Server) registerSpendQueues(r chi.Router) *routes.SpendQueuesHandler {
 			}
 		},
 	}
-	r.Get("/api/spend-queues", h.List)
-	r.Get("/api/spend-queues/{name}", h.Show)
-	r.Put("/api/spend-queues/{name}", h.Put)
-	r.Delete("/api/spend-queues/{name}", h.Delete)
-	r.Post("/api/spend-queues/{name}/spend", h.RecordPaid) // a paid call (task #24846): the agent's own, by its token
+	h.Register(r) // a paid call (task #24846) is the agent's own, by its token
 	s.goBackground(func(ctx context.Context) { h.Run(ctx, time.Minute) })
 	return h
 }

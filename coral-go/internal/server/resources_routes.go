@@ -147,26 +147,9 @@ func (s *Server) registerResources(r chi.Router, sess *routes.SessionsHandler) {
 		h.ToolCalls = sess.ToolCallsInFlight // an agent's hand claim is tied to the tool call it is made in (#13718)
 		h.AgentPID = s.sessionPID
 	}
-	r.Get("/api/resources", h.List)
+	h.Register(r)
 	qh := &routes.QueuesHandler{R: h, B: s.boardStore, M: mergesHandler(s), Spend: s.spendQueues} // the one read over resources and merges (#24836), apply/check from a definition (task #24849), and the spend queues (task #24844)
-	r.Get("/api/queues", qh.List)
-	r.Get("/api/queues/templates", qh.Templates)
-	r.Put("/api/queues/{name}", qh.Apply)
-	r.Get("/api/queues/{name}", qh.Show)
-	r.Get("/api/resource-spread", h.Spread)
-	r.Get("/api/resources/{name}", h.Get)
-	r.Post("/api/resources/{name}/claim", h.Claim)
-	r.Post("/api/resources/{name}/release", h.Release)
-	r.Post("/api/resources/{name}/cleanup/approve", h.ApproveCleanup)
-	r.Post("/api/resources/{name}/cleanup/deny", h.DenyCleanup)
-	r.Post("/api/resources/{name}/clean", h.Clean)
-	r.Post("/api/resources/{name}/renew", h.Renew)
-	r.Post("/api/resources/{name}/unhealthy", h.Unhealthy)
-	r.Post("/api/resources/{name}/prelude", h.Prelude)
-	r.Put("/api/resources/{name}", h.Define)
-	r.Delete("/api/resources/{name}", h.Remove)
-	r.Post("/api/resources/entries/{id}/move", h.Move)
-	r.Delete("/api/resources/entries/{id}", h.Cancel)
+	qh.Register(r)
 }
 
 // agentStillOnABoard is the queue's "is this agent alive": it still has an active subscription on some board. An agent that was removed (or the Operator's name) loses its place; a database error keeps it, because
