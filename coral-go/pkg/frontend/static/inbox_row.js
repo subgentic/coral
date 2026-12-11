@@ -303,6 +303,9 @@ function choicesOf(c) {
 /** The model a row was built from. */
 export function modelOf(row) { return models.get(row)?.m; }
 
+/** A reused row takes a fresh model: the list's listeners read the model at click time, so its actions, open and star run the new facts' callbacks, not the ones from when the row was built (task #25658). */
+export function rebind(row, m) { const rec = models.get(row); if (rec) rec.m = m; }
+
 /** The container a goal head folds (role=group, rowgroup with o.table); label: the goal's words. */
 export function groupBody(id, open, label = '', o = {}) { const g = make('div', 'ir-group'); g.id = id; g.setAttribute('role', o.table ? 'rowgroup' : 'group'); if (label) g.setAttribute('aria-label', label); g.hidden = !open; return g; }
 /** Fold or unfold a goal head: aria-expanded, its button's words, the group's hidden. No redraw. */
