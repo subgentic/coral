@@ -79,7 +79,7 @@ func TestWindowsGetsTheVendorsPowerShellLineAndNoUnixAdvice(t *testing.T) {
 			}
 		}
 	}
-	for _, typ := range []string{at.Claude, at.Codex, at.Pi} {
+	for _, typ := range []string{at.Codex, at.Pi} { // Claude has its own Windows line (task #25804, TestClaudeOnWindowsGetsTheNativeInstallerWithNpmSecond)
 		assert.Equal(t, cliInfoFor("darwin", typ), cliInfoFor("windows", typ), typ+": the npm lines are the same on Windows")
 	}
 	raw, err := os.ReadFile(filepath.Join("..", "..", "pkg", "frontend", "static", "cli_check.js"))
@@ -205,4 +205,23 @@ func TestNotFoundModalShowsTheOfficialPageAndNote(t *testing.T) {
 	assert.Contains(t, body, "info.note")
 	assert.Contains(t, body, `rel="noopener noreferrer"`)
 	assert.Contains(t, body, "escapeHtml(info.note)")
+}
+
+// Task #25804 (Windows CLI walk #24731): a new Windows account has no Node, so npm was a dead end. Claude Code's setup page (https://code.claude.com/docs/en/setup, read 2026-12-11) gives Windows
+// its own native installer for PowerShell; npm stays, second, in the note. macOS and Linux keep their line.
+func TestClaudeOnWindowsGetsTheNativeInstallerWithNpmSecond(t *testing.T) {
+	const ps = "irm https://claude.ai/install.ps1 | iex"
+	win, mac := cliInfoFor("windows", at.Claude), cliInfoFor("darwin", at.Claude)
+	require.NotNil(t, win)
+	assert.Equal(t, ps, win.InstallCommand)
+	assert.Contains(t, win.InstallNote, "PowerShell")
+	assert.Contains(t, win.InstallNote, "npm install -g @anthropic-ai/claude-code", "npm is still offered, second")
+	assert.Equal(t, "https://code.claude.com/docs/en/overview", win.InstallURL)
+	assert.Equal(t, "npm install -g @anthropic-ai/claude-code", mac.InstallCommand)
+	assert.Empty(t, mac.InstallNote)
+	raw, err := os.ReadFile(filepath.Join("..", "..", "pkg", "frontend", "static", "cli_check.js"))
+	require.NoError(t, err)
+	js := string(raw)
+	assert.Contains(t, js, "winCmd: '"+ps+"'", "the dashboard's table has Claude's Windows command")
+	assert.Contains(t, js, "winNote: '"+win.InstallNote+"'", "and its note, word for word")
 }

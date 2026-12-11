@@ -29,7 +29,7 @@ const button = (text, cls, run) => { const b = el('button', cls, text); b.type =
 /** Ask (once a page, or again with recheck) and draw: the panel in place of the cards when nothing is installed, the cards when something is. This computer's own Coral only: through a Hub the page is about other computers. */
 export function syncInstallPanel(recheck = false) {
     if (isCloud()) return Promise.resolve();
-    if (!wired) { wired = true; window.addEventListener('focus', () => { if (got?.kind === 'none' || got?.kind === 'signin') syncInstallPanel(true); }); /* installed in a terminal: seen on coming back */ window.addEventListener('click', toPanel, true); }
+    if (!wired) { wired = true; const again = () => { if (got?.kind === 'none' || got?.kind === 'signin') syncInstallPanel(true); }; window.addEventListener('focus', again); window.addEventListener('coral:cli-path-saved', again); /* installed in a terminal: seen on coming back; a path saved in Settings: at once (task #25804) */ window.addEventListener('click', toPanel, true); }
     if (got && !recheck) { place(); return Promise.resolve(); }
     asking ||= installed(recheck).then(async d => { got = d; if (d.kind !== 'some') await loadStyles('agents_install.css'); place(); }).finally(() => { asking = null; });
     return asking;
@@ -47,9 +47,9 @@ async function installed(recheck) {
         const out = there.filter((type, i) => signed[i] && signed[i].signed_in === false);
         return out.length === there.length ? { kind: 'signin', types: out } : { kind: 'some' };
     }
-    const commands = {}, urls = {};
-    answers.forEach((d, i) => { const type = ROWS[i][0]; if (typeof d.install_command === 'string' && d.install_command) commands[type] = d.install_command; if (typeof d.install_url === 'string' && d.install_url) urls[type] = d.install_url; });
-    return { kind: 'none', commands, urls };
+    const commands = {}, urls = {}, installNotes = {};
+    answers.forEach((d, i) => { const type = ROWS[i][0]; if (typeof d.install_command === 'string' && d.install_command) { commands[type] = d.install_command; if (typeof d.install_note === 'string' && d.install_note) installNotes[type] = d.install_note; } if (typeof d.install_url === 'string' && d.install_url) urls[type] = d.install_url; });
+    return { kind: 'none', commands, urls, installNotes };
 }
 
 /** A launcher clicked while nothing can run (task #24420): the Agents page with the panel, its title focused, in place of the wizard. On the window's capture, so it comes before the page's click handlers. */
@@ -119,15 +119,16 @@ function providerRow([type, name, program, command, url]) {
     toggle.setAttribute('aria-expanded', 'false'); toggle.setAttribute('aria-controls', id);
     const steps = el('div', 'agents-install-steps'); steps.id = id; steps.hidden = true;
     const fill = () => { // drawn on opening, with the server's own command and page when it gave them
-        const cmd = got?.commands?.[type] || command, page = got?.urls?.[type] || url;
+        const cmd = got?.commands?.[type] || command, page = got?.urls?.[type] || url, said = got?.installNotes?.[type] || '';
         const line = el('div', 'agents-install-command'), copyBtn = button('Copy', 'btn btn-small', async () => { const ok = await copyText(cmd); copyBtn.textContent = ok ? 'Copied' : 'Copy failed'; setTimeout(() => { copyBtn.textContent = 'Copy'; }, 2000); });
         copyBtn.setAttribute('aria-label', `Copy the ${name} install command`);
         line.append(el('code', '', cmd), copyBtn);
         const then = el('p'); then.append('2. Run ', el('code', '', program), ' once and sign in.');
-        const src = el('a', 'agents-install-source', 'Other ways to install'); src.href = page; src.target = '_blank'; src.rel = 'noopener noreferrer';
+        // The official install page first, the command second (the Operator on the Windows CLI walk, task #25804: "all cards should point to the actual cli sites first")
+        const src = el('a', 'agents-install-source', `${name} install page`); src.href = page; src.target = '_blank'; src.rel = 'noopener noreferrer';
         const ext = el('span', 'material-icons', 'open_in_new'); ext.setAttribute('aria-hidden', 'true'); src.append(ext);
-        const alternatives = el('p'); alternatives.append(cmd.startsWith('npm ') ? 'No npm? ' : '', src);
-        steps.replaceChildren(el('p', '', '1. In a terminal, run'), line, ...(cmd.startsWith('npm ') ? [el('p', '', 'npm needs Node.js installed.')] : []), alternatives, then);
+        const first = el('p'); first.append('1. Install it from the official ', src);
+        steps.replaceChildren(first, el('p', '', 'Or run this in a terminal:'), line, ...(said ? [el('p', '', said)] : cmd.startsWith('npm ') ? [el('p', '', 'npm needs Node.js installed.')] : []), then);
     };
     row.append(toggle, steps);
     return row;

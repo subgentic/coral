@@ -12,14 +12,30 @@ await loadStyles('provider_signin.css');
 export const SIGNIN_TYPES = ['claude', 'codex'];
 const NAMES = { claude: 'Claude Code', codex: 'Codex' }; // the first-team card's names
 
-/** true signed in, false signed out (the CLI said so), undefined when it could not be asked or did not answer. */
+/** true signed in, false signed out (the CLI said so), undefined when it could not be asked or did not answer. Signed in, the sign-in terminal this page opened for it is closed. */
 export async function askSignedIn(server, type, recheck = false) {
     if (!SIGNIN_TYPES.includes(type)) return undefined;
     try {
         const r = await serverFetch(server, `/api/system/cli-check?type=${encodeURIComponent(type)}&signin=1${recheck ? '&source=cli_recheck' : ''}`, { cache: 'no-store' });
         const d = r.ok ? await r.json() : null;
-        return d && d.found === true && typeof d.signed_in === 'boolean' ? d.signed_in : undefined;
+        const v = d && d.found === true && typeof d.signed_in === 'boolean' ? d.signed_in : undefined;
+        if (v === true) closeSigninTerminal(type);
+        return v;
     } catch { return undefined; }
+}
+
+// The sign-in terminal this page opened, per CLI: { server, name, id }.
+const opened = {};
+/** Keeps the terminal a sign-in reply (POST /api/system/cli-signin?terminal=1) says it opened, so it can be closed once the CLI is signed in. */
+export function rememberSigninTerminal(server, type, reply) {
+    if (reply && reply.started && reply.session_name && reply.session_id) opened[type] = { server, name: reply.session_name, id: reply.session_id };
+}
+/** The CLI is signed in: its sign-in terminal has done its job and leaves the Agents list (task #25804, the Windows walk #24731: "Claude Code sign-in" stayed there after a successful sign-in). Once. */
+export function closeSigninTerminal(type) {
+    const t = opened[type];
+    if (!t) return;
+    delete opened[type];
+    serverFetch(t.server, `/api/sessions/live/${encodeURIComponent(t.name)}/kill`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ agent_type: 'terminal', session_id: t.id }) }).catch(() => {});
 }
 
 /** The signed-out notice: the first-team card's words, Sign in to <name> (this computer's own Coral only) and Check again. onAnswer(signedIn) runs after each Check again. */
@@ -40,6 +56,7 @@ export function signinNotice({ server, type, onAnswer }) {
                 const r = await serverFetch(server, `/api/system/cli-signin?type=${encodeURIComponent(type)}&terminal=1`, { method: 'POST', cache: 'no-store' });
                 const j = await r.json().catch(() => ({}));
                 status.textContent = j.started || j.reason === 'too_soon' ? 'Finish signing in in the terminal, then press Check again.' : (j.message || 'Could not open the sign-in.');
+                rememberSigninTerminal(server, type, j);
                 if (j.started && j.session_name) importOnce('./sessions.js').then(m => m.selectLiveSession(j.session_name, 'terminal', j.session_id, server)).catch(() => {});
             } catch { status.textContent = 'Could not open the sign-in.'; }
             go.disabled = false;

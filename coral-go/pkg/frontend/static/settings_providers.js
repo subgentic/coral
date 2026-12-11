@@ -70,3 +70,16 @@ export async function initProviderCards(root = document) {
     await loadStyles('settings_providers.css');
     await Promise.all([...host.querySelectorAll('.prov-card[data-provider]')].map(async card => drawCard(card, card.dataset.provider, await probe(card.dataset.provider))));
 }
+
+/** A CLI path was saved (task #25804, the Windows walk's E3): ask again at once, so the card, its "Set up" line and the Advanced row's "CLI found" follow the path, not the answer from when the dialog opened.
+ *  An installed answer here is the person's own doing, so it may change an open setup card (drawCard alone never does). */
+export async function recheckProviderCard(type) {
+    const card = document.getElementById(`settings-provider-${type}`);
+    if (!card) return;
+    const res = await probe(type);
+    if (res.found === null || !card.isConnected) return;
+    const note = card.querySelector(`#settings-provider-advanced-${type} > summary .sv-fold-note`);
+    if (note) note.textContent = ` · CLI ${res.found ? 'found' : 'not found'}`;
+    if (res.found) { card.querySelector('.prov-card-setup')?.remove(); card.dataset.state = 'installed'; }
+    drawCard(card, type, res);
+}
