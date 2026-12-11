@@ -13,6 +13,7 @@ import { compactFigure, compactDuration, formatCost, noDataWords, costDigits } f
 import { importOnce } from './import_once.js';
 import { isPhoneLayout } from './phone_layout.js';
 import { loadStyles } from './lazy_styles.js';
+import { debounce } from './debounce.js';
 await loadStyles('cost_dashboard.css'); // the page's rules are not in the start's stylesheet: they arrive before the page is drawn or shown (#10706)
 const { dataTable, tableState, link: dtLink, chip, tag, avatar } = await importOnce('./data_table.js'); // the shared table (#7743)
 importOnce('./data_table_text_size.js').catch(() => {}); // the tables' text-size watcher (task #25626) is in this tab's group, so the first visit asks for no file of its own (task #25650)
@@ -791,8 +792,7 @@ document.addEventListener('cost-view-change', e => {
     if (e.detail !== 'overview') _setCompare(''); // the comparison is the Overview's: no other view says it
     if (SERIES_VIEWS[e.detail]) _refreshSeries(e.detail); else if (e.detail === 'overview') _refreshOverview();
 });
-let _resizeTimer = null;
-window.addEventListener('resize', () => { clearTimeout(_resizeTimer); _resizeTimer = setTimeout(() => { for (const [name, d] of Object.entries(_drawn)) if (d.container.isConnected && d.phone !== isPhoneLayout()) _drawTable(d.container, name, d.columns, d.rows, d.empty, d.extra); if (_callsPhone !== null && _callsPhone !== isPhoneLayout()) _refreshCostDashboard(); const v = _currentView(); if (SERIES_VIEWS[v] && document.getElementById(`cost-series-${v}`)?.firstChild) _drawSeries(v); }, 150); });
+window.addEventListener('resize', debounce(() => { for (const [name, d] of Object.entries(_drawn)) if (d.container.isConnected && d.phone !== isPhoneLayout()) _drawTable(d.container, name, d.columns, d.rows, d.empty, d.extra); if (_callsPhone !== null && _callsPhone !== isPhoneLayout()) _refreshCostDashboard(); const v = _currentView(); if (SERIES_VIEWS[v] && document.getElementById(`cost-series-${v}`)?.firstChild) _drawSeries(v); }, 150));
 
 let _callsPhone = null; // the calls table's layout when it was drawn: crossing the phone breakpoint reads it again (#9051)
 const _drawn = {}; // table -> the arguments it was drawn with and whether it was drawn for a phone: crossing the phone breakpoint draws it again (#9051)

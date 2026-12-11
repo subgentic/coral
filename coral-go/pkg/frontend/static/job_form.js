@@ -9,6 +9,7 @@ import { cronWords, atWords, localZone, zoneNote, RUNS_WHILE_OPEN, runsWords } f
 import { importOnce } from './import_once.js';
 import { joinBrowse, FOLDER_ON_THIS_COMPUTER } from './dir_row.js';
 import { plural } from './format.js';
+import { debounce } from './debounce.js';
 const { DAYS, MINUTE_STEPS, HOUR_STEPS, composeCron, parseCron } = await importOnce('./cron_picker.js'); // this form loads on first use (#10218), and so do the pieces only it uses
 const { limitSeconds, limitParts } = await importOnce('./time_limit.js');
 const { stripKeys } = await importOnce('./segmented.js'); // the arrows move the choice in the Type and When strips
@@ -26,7 +27,7 @@ let repoOffer = '';      // the server refused the folder for a missing reposito
 const BIG_FOLDER = 5000; // files above which the first commit's box starts unticked (#17211)
 let repoCapped = false; // the folder holds more files than a first commit takes (#17211)
 let repoFiles = null;    // how many files and folders the chosen folder holds, when it is not yet a job's folder (is-git says so, #17150): the first commit's choice names it
-let folderSeq = 0, folderTimer = 0; // the newest folder check wins; a typed path is checked a moment after the last key
+let folderSeq = 0; // the newest folder check wins; a typed path is checked a moment after the last key
 let noWorkflows = false;  // the workflow list came back empty: the form says so and offers to make one
 
 const DEFAULT_CRON = '0 9 * * *'; // a new job runs every day at 09:00 until the person says otherwise (#10276): the time a first job is most often wanted, not every hour
@@ -344,7 +345,7 @@ async function checkFolder() {
     view.error('repo_path', folderWords(why, dir));
     view.refresh();
 }
-const checkFolderSoon = () => { clearTimeout(folderTimer); folderTimer = setTimeout(checkFolder, 400); };
+const checkFolderSoon = debounce(() => checkFolder(), 400);
 
 /** Make the folder a repository with one first commit, once the person has agreed (#10276); then the job is created, with nothing else changed (#10783). The first commit is empty unless the person ticks the box: a run works in a worktree of that commit, so an empty one starts without the folder's files (#17150). */
 function makeRepo() {
@@ -421,7 +422,7 @@ function jobView() {
         form: { submit: 'Create job', submitId: 'job-modal-submit', cancel: 'Cancel', barHost: footer, onSubmit: submitJob, onCancel: () => { promptPictures?.clear(); hideJobModal(); } },
     });
     const repoInput = document.getElementById('job-modal-repo');
-    repoInput?.addEventListener('input', checkFolderSoon); repoInput?.addEventListener('change', () => { clearTimeout(folderTimer); checkFolder(); }); // typed or picked with Browse (#17150)
+    repoInput?.addEventListener('input', checkFolderSoon); repoInput?.addEventListener('change', () => { checkFolderSoon.cancel(); checkFolder(); }); // typed or picked with Browse (#17150)
     document.getElementById('job-modal-no-worktree')?.addEventListener('change', checkFolder);
     joinBrowse('job-modal-repo', 'btn-browse-job'); // Browse at the input's right, as New agent has it (#10276)
     return view;

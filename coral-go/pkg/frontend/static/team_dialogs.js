@@ -13,6 +13,7 @@ import { teamForm, showTeamWorktree, showTeamDescribe, syncSuggestionExists, tru
 import { agentNameForm } from './agent_form.js';
 const { cliPathButton } = await importOnce('./prerequisites.js');
 import { serverFetch, LOCAL_SERVER, isHub } from './server_base.js';
+import { debounce } from './debounce.js';
 const { launch } = await importOnce('./launch_state.js');
 const { _acfServer, _effectiveServer, _settingsFor } = await importOnce('./launch_models.js');
 const { customModeById, defaultPermissionMode, trackPermissionPick, _getPermissionFlagsForAgentMode, _normalizePermFlagsForAgent, _updatePermModeDescription, _hasPermFlag, modeOffered, permissionDescription } = await importOnce('./permission_flags.js');
@@ -582,8 +583,8 @@ async function _initTeamForm() {
     // Show worktree option when directory is a git repo (checked on the target server)
     if (dirInput && !dirInput.dataset.gitWired) {
         dirInput.dataset.gitWired = '1';
-        let _gitCheckTimer;
-        dirInput.addEventListener('input', () => { delete dirInput.dataset.createNew; const nl = document.getElementById('launch-team-dir-new'); if (nl) nl.hidden = true; clearTimeout(_gitCheckTimer); _gitCheckTimer = setTimeout(() => { _checkTeamGitDir(); _checkNewTeamFolder(); }, 500); }); // the line goes the moment the field changes and comes back when the folder is checked
+        const gitCheckSoon = debounce(() => { _checkTeamGitDir(); _checkNewTeamFolder(); }, 500);
+        dirInput.addEventListener('input', () => { delete dirInput.dataset.createNew; const nl = document.getElementById('launch-team-dir-new'); if (nl) nl.hidden = true; gitCheckSoon(); }); // the line goes the moment the field changes and comes back when the folder is checked
         dirInput.addEventListener('change', () => { _checkTeamGitDir(); _checkNewTeamFolder(); });
         dirInput.addEventListener('input', _syncSharedFolderLine); dirInput.addEventListener('change', _syncSharedFolderLine);
     }

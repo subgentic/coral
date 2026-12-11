@@ -4,9 +4,10 @@ import { escapeHtml, showToast } from './utils.js';
 import { serverFetch, sessionServer } from './server_base.js';
 import { fetchFileList, fuzzyFilter } from './file_mention.js';
 import { openFilePreview, openFileEdit, refreshChangedFiles } from './changed_files.js';
+import { debounce } from './debounce.js';
 
 let _searchTimeout = null;
-let _renderTimer = null;
+const _renderSoon = debounce((matches, query) => _renderSearchDropdown(matches, query), 30);
 
 
 
@@ -21,8 +22,7 @@ async function searchRepoFiles(query) {
 
     const files = await fetchFileList();
     const matches = fuzzyFilter(files, query);
-    clearTimeout(_renderTimer);
-    _renderTimer = setTimeout(() => _renderSearchDropdown(matches, query), 30);
+    _renderSoon(matches, query);
 }
 
 function _renderSearchDropdown(files, query) {

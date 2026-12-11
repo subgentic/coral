@@ -25,6 +25,7 @@ import { restoreAgenticTabs } from './agentic_state.js';
 import { initPreviewPane } from './preview_pane.js';
 import { syncPaneWidth } from './capture.js';
 import { fitTerminal } from './xterm_renderer.js';
+import { debounce } from './debounce.js';
 
 // What was typed and where people worked, kept in this browser (local_store.js, #3681): owned by the
 // signed-in Coral Hub account (none locally), aged out at start and daily in a tab left open.
@@ -187,10 +188,9 @@ export function wireWindowEvents() {
     }
 
     // Sync tmux pane width on window resize and panel drag
-    let resizeDebounce;
+    const syncPaneWidthSoon = debounce(() => syncPaneWidth(), 300);
     window.addEventListener("resize", () => {
-        clearTimeout(resizeDebounce);
-        resizeDebounce = setTimeout(syncPaneWidth, 300);
+        syncPaneWidthSoon();
         fitTerminal();
     });
     // Re-sync after sidebar/task-bar drag ends (the panels change available width)
