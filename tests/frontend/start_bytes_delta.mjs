@@ -31,7 +31,9 @@ export const ACCEPTED_START_CSS = 106343;
 // Task #25631: Orchestrator approved 2026-12-10 20:41Z, +133 gz for the Hub phone drawer's 'Join our Discord' row (nav_tabs.js) against 64b7069e9c (395340 -> 395473), startup CSS unchanged. Remove once main carries it.
 // Task #25710: Orchestrator approved 2026-12-11 02:25Z (the Operator's own ask), +155 gz: a plain terminal never sleeps (its gone row offers Restart and Remove, no Wake or Sleep, on the row,
 // its menu and its page); re-measured on the v2.1.39 trial 46e790cd82 on top of #25631 (Orchestrator 2026-12-11 04:08Z): 393554 -> 393735 (+181); start CSS stays net zero. Remove once main carries it.
-export const ACCEPTED_START_APP = 393735;
+// Task #25749: Orchestrator approved 2026-12-11 04:20Z (message #327267), +75 gz: the command box is measured on a hidden clone beside it, never collapsed (the collapse let WebKit leave the newest output
+// under a tall box), against 87a3581845 (395339 -> 395414); start CSS unchanged. Re-measured on the v2.1.39 trial on top of #25710: 393735 -> 393779 (+44, DevOps Release Prep 04:45Z, go1.26.11). Remove once main carries it.
+export const ACCEPTED_START_APP = 393779;
 
 export function compare(base, head, acceptedCss = 0, acceptedApp = 0) {
     const grew = head.app > Math.max(base.app, acceptedApp) || head.css > Math.max(base.css, acceptedCss);
