@@ -61,9 +61,30 @@ export function attachCalendar(bar, opts) {
         if (!panel) return; // shut, the month stays in the box, hidden: the button's aria-controls names it, and a list drawn again under it must not drop it
         const lead = opts.after?.(); // the bar, where it is in the same box: the month goes under it, the bar spans both columns
         if (lead && lead.parentNode === c) { if (lead.nextSibling !== panel.node) lead.after(panel.node); } else if (c.firstChild !== panel.node) c.prepend(panel.node);
+        float();
     };
+    // a desktop: the month floats under the button (under the date line when one shows), over the list; a phone keeps it above the rows
+    const wide = matchMedia('(min-width: 768px)');
+    const float = () => {
+        if (!panel) return;
+        const on = open && wide.matches; panel.node.classList.toggle('cal-floating', on);
+        if (!on) { panel.node.style.top = panel.node.style.left = panel.node.style.maxHeight = ''; return; }
+        const b = btn.getBoundingClientRect(), under = line.hidden ? b.bottom : Math.max(b.bottom, line.getBoundingClientRect().bottom);
+        const w = panel.node.offsetWidth, top = Math.round(under + 6);
+        let left = b.left; if (left + w > innerWidth - 16) left = b.right - w; left = Math.max(16, Math.min(left, innerWidth - w - 16));
+        panel.node.style.top = top + 'px'; panel.node.style.left = Math.round(left) + 'px'; panel.node.style.maxHeight = Math.max(200, innerHeight - top - 16) + 'px';
+    };
+    let floatFrame = 0;
+    const refloat = () => { if (!open || !panel || floatFrame) return; floatFrame = requestAnimationFrame(() => { floatFrame = 0; float(); }); };
+    // a click outside the floating month, its button and its date line puts it away (Esc and its × do too)
+    const outside = e => {
+        if (!open || !panel || !wide.matches) return;
+        const t = e.target; if (!(t instanceof Node) || panel.node.contains(t) || btn.contains(t) || line.contains(t) || !t.isConnected) return;
+        setOpen(false);
+    };
+    addEventListener('resize', refloat); addEventListener('scroll', refloat, true); wide.addEventListener('change', refloat); document.addEventListener('pointerdown', outside, true);
     // every pick (a day, the chip, Clear) goes to the list's own filter, and the button, the date line and the month say it at once, before the list is drawn again
-    const pickNow = r => { opts.pick(r); words(); panel?.sync(); };
+    const pickNow = r => { opts.pick(r); words(); panel?.sync(); refloat(); };
     const words = () => {
         const r = opts.range(), on = !!r;
         line.hidden = !on; row.classList.toggle('cal-date-on', on); lineText.textContent = on ? dateChip(r.from, r.to) : ''; lineChip.setAttribute('aria-label', `Remove filter: ${lineText.textContent}`);
@@ -118,6 +139,6 @@ export function attachCalendar(bar, opts) {
         refresh() { panel?.refresh(); },
         /** The one quiet line of a list that has nothing on the picked days, with Clear the date (the mock's empty day). */
         emptyNote: () => emptyNote({ ...opts, pick: pickNow }),
-        dispose() { document.removeEventListener('keydown', back, true); panel?.dispose(); btn.remove(); line.remove(); },
+        dispose() { document.removeEventListener('keydown', back, true); removeEventListener('resize', refloat); removeEventListener('scroll', refloat, true); wide.removeEventListener('change', refloat); document.removeEventListener('pointerdown', outside, true); cancelAnimationFrame(floatFrame); panel?.dispose(); btn.remove(); line.remove(); },
     };
 }
