@@ -12,7 +12,7 @@ const HEX = 'e'.repeat(64);
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const S = `(window.__coralStatic || '/static/')`;
-    const shot = async name => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const sleep = ms => new Promise(r => setTimeout(r, ms)); // sleep-ok: the poll is on a timer: a stretch with no change is the thing measured
     const STUB = `(() => {
         const real = window.fetch; window.__versionGets = 0; window.__versions = []; window.__gets = 0; window.__hold = null; window.__byBoard = null;

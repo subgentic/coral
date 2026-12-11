@@ -13,7 +13,7 @@ const { coralReady } = require('./helpers/wait');
     const B = 'pic-icon-' + Date.now().toString(36);
     const problems = [], check = (ok, what) => { if (!ok) problems.push(what); };
     const api = (m, p, body) => ev(`fetch(${JSON.stringify(p)}, { method: ${JSON.stringify(m)}, headers: { 'Content-Type': 'application/json' }, body: ${body === undefined ? 'undefined' : JSON.stringify(JSON.stringify(body))} }).then(r => r.status)`);
-    const shot = async name => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     // The picture control of the board page's composer: what it shows, its name, its box, and the text's and Send's boxes.
     const measure = () => ev(`(() => { const form = document.querySelector('.mb-post-form'), add = form.querySelector('.ac-add-image'), ta = document.getElementById('mb-post-input'), send = form.querySelector('.mb-post-send-btn');
         const box = e => { const r = e.getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), b: Math.round(r.bottom), w: Math.round(r.width), h: Math.round(r.height) }; };

@@ -45,7 +45,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
         check(d.fileName&&d.question&&d.metadata&&d.goalLink, 'file names, question titles, metadata and goal team links remain readable: '+JSON.stringify(d));
         check(d.newMarks>=4, 'unread records carry New marks');
         check(!d.inlineDecisions, 'file decisions are in the viewer');
-        const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; require('node:fs').mkdirSync(d, { recursive: true }); require('node:fs').writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+        const shot = require('./helpers/browser_shot')(Page);
         // the shared row shows a team only on a flat row, or under a goal of another team (spec 3); these rows sit under their own team's goal, so the right column is checked with Group by None
         await setNeedsToggle(ev, waitFor, false);
         await waitFor(`!document.querySelector('${T} .nl-group-head')`, 'a flat list');

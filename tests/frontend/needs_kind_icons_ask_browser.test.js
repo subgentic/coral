@@ -14,7 +14,7 @@ const WANT = { 'Which hub': [{ svg: 'M7 11V6.5' }, 'Question'], 'Ship batch': [{
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const failures = [], T = '#group-table-view', team = 'nki-' + Date.now().toString(36);
     const check = require('./helpers/browser_check')(failures);
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const icon = needle => ev(`(() => { const tr = [...document.querySelectorAll('${T} .nl-row')].find(r => r.textContent.includes(${JSON.stringify(needle)})); const i = tr && tr.querySelector(':scope > .ir-kind'); if (!i) return null;
         const g = i.querySelector('.material-icons, .inbox-kind-icon'), svg = i.querySelector('svg'), mark = g || svg || i, b = mark.getBoundingClientRect(), gcs = g && getComputedStyle(g);
         return { cls: i.className, glyph: g ? (g.textContent || getComputedStyle(g, '::before').content.replace(/"/g, '').replace(/^none$/, '')) : null, /* its own text, or the glyph its CSS draws from data-kind (needs_filters.js kindIcon) */ paths: svg ? [...svg.querySelectorAll('path')].map(p => p.getAttribute('d')).join(' ') : '', label: i.getAttribute('aria-label'), role: i.getAttribute('role'), innerName: g ? g.getAttribute('aria-label') : null,

@@ -12,7 +12,7 @@ const BASE = require('./test_base').BASE;
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const { settle, coralReady } = require('./helpers/wait').bind(ev);
     const problems = [];
-    const shot = async name => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const STUB = `window.__cliFound = false; const real = window.fetch; window.fetch = (u, o = {}) => { const p = new URL(String(u), location.href); if (p.pathname === '/api/system/cli-check') return Promise.resolve(new Response(JSON.stringify(p.searchParams.get('type') !== 'claude' ? { status: 'unknown' } : window.__cliFound ? { found: true, version: '1', status: 'available' } : { found: false, status: 'missing', agent_type: p.searchParams.get('type') }), { status: 200, headers: { 'Content-Type': 'application/json' } })); return real(u, o); }; true`;
     const setPath = scope => ev(`(() => { const b = [...document.querySelectorAll(${JSON.stringify(scope)} + ' .cli-set-path')].find(e => e.getClientRects().length); if (!b) return null; const r = b.getBoundingClientRect(); return { h: Math.round(r.height), name: b.getAttribute('aria-label') }; })()`);
     const press = async (scope, why) => { await ev(`[...document.querySelectorAll(${JSON.stringify(scope)} + ' .cli-set-path')].find(e => e.getClientRects().length).click(); true`); await waitFor(`(m => !!m && getComputedStyle(m).display !== 'none')(document.getElementById('settings-modal'))`, `${why}: Settings opens`, 8000); await settle(500); };

@@ -13,7 +13,7 @@ const { axName } = require('./helpers/ax_tree');
     const settle = () => new Promise(r => setTimeout(r, 300)); // sleep-ok: the header redraws
     const FOLDER = '/work/coral-project';
     const base = o => Object.assign({ name: 'coral-go', display_name: '', agent_type: 'claude', summary: 'Ship the release plan', model: 'claude-opus-5-5', branch: 'feat/long-branch-name', repo_name: 'coral', working_directory: FOLDER, status: 'idle', server: 'local' }, o);
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; require('node:fs').mkdirSync(d, { recursive: true }); require('node:fs').writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const act = () => ev(`(() => { const e = document.activeElement; return e ? { tag: e.tagName, id: e.id || '', cls: String(e.className || '').slice(0, 40), label: (e.getAttribute('aria-label') || e.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 40), inHeader: !!e.closest('.terminal-header'), inDetails: !!e.closest('#agent-phone-details') } : null; })()`);
     const tip = () => ev(`getComputedStyle(document.querySelector('#live-session-view .terminal-header'), '::after').content`);
     try {

@@ -17,7 +17,7 @@ const LONG = 'worktree-agent-a1b2c3d4e5f60718/feature/calm-the-dashboard-remove-
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const { Input } = client;
-    const shot = async name => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const S = `(window.__coralStatic || '/static/')`;
     const settle = () => ev(framesJs(2));
     const geo = () => ev(`(() => { const h = document.querySelector('#live-session-view .terminal-header'), hr = h.getBoundingClientRect(), cs = getComputedStyle(h);

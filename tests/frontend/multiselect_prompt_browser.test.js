@@ -17,7 +17,7 @@ const LABELS = ['Feels like a slideshow', "Doesn't show the game", 'Tone/story i
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install, select, firstPage } = await connect();
-    const shot = async name => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
 
     // The stand-in terminal: the chat reply carries its screen; /answer-prompt toggles a box (unless it is told to ignore
     // the key, as a terminal that did not take it) or takes Submit, and records every body it was sent.

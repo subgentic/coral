@@ -35,7 +35,7 @@ const STUB = `(() => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect(); const failures = [];
     const check = require('./helpers/browser_check')(failures);
     const T = '#group-table-view .needs-ledger', S = `(window.__coralStatic || '/static/')`;
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const rowOf = re => `[...document.querySelectorAll('${T} .nl-row')].find(r => ${re}.test(r.textContent))`;
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });

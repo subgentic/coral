@@ -13,7 +13,7 @@ const TEAM = `qa-agents200-${Date.now() % 100000}`;
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const { settle, coralReady } = require('./helpers/wait').bind(ev);
     const S = scenarios();
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; require('node:fs').mkdirSync(d, { recursive: true }); require('node:fs').writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const table = () => ev(`(() => { const box = document.querySelector('[role=tabpanel]:not([hidden]) .agents-rows'); const rows = [...box.querySelectorAll('.ir-row')];
         const shown = e => !!e && e.getClientRects().length > 0;
         return { sideways: box.scrollWidth > box.clientWidth + 1 || document.documentElement.scrollWidth > innerWidth, header: shown(box.querySelector('[role=columnheader]')), status: rows.map(r => { const c = r.querySelector('.chip'); return c && shown(c) && c.getBoundingClientRect().right <= innerWidth + 0.5 ? c.textContent.trim() : ''; }), actions: rows.map(r => { const a = r.querySelector('.ir-actions'); return !!a; }), dots: rows.map(r => { const d = r.querySelector('.ir-agent-dot'); return d && { shown: shown(d), hidden: d.getAttribute('aria-hidden') }; }), rows: rows.length }; })()`);

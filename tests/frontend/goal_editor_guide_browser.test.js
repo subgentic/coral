@@ -15,7 +15,7 @@ const STUB = `(() => { const R = window.fetch; const json = (b, s = 200) => Prom
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const problems = [];
     const check = (label, cond, detail) => { if (!cond) problems.push(`${label}${detail !== undefined ? ': ' + detail : ''}`); };
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; require('node:fs').mkdirSync(d, { recursive: true }); require('node:fs').writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const set = (id, v) => ev(`(() => { const e = document.getElementById('${id}'); e.focus(); e.value = ${JSON.stringify(v)}; e.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
     const checks = () => ev(`Object.fromEntries([...document.querySelectorAll('.goal-check')].map(c => [c.dataset.check, [c.className.replace('goal-check goal-check-', ''), c.querySelector('b').textContent]]))`);
     const chips = () => ev(`[...document.querySelectorAll('.goal-done-sign')].map(c => c.textContent)`);
