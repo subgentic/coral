@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/subgentic/coral/internal/clierr"
+	"github.com/subgentic/coral/internal/clihttp"
 	"github.com/subgentic/coral/internal/clitext"
 	"github.com/subgentic/coral/internal/hooks"
 	"github.com/subgentic/coral/internal/mediatype"
@@ -84,9 +85,9 @@ func uploadArtifactFile(path, q, task, what string) (uri, mediaType string, err 
 		req.Header.Set("X-Artifact-Media-Type", mt)
 	}
 	wait := clierr.Timeout(5 * time.Minute)
-	resp, derr := (&http.Client{Timeout: wait}).Do(req)
+	resp, derr := clihttp.Do(serverURL, req, wait)
 	if derr != nil {
-		return "", "", clierr.CannotReach(redactedServerURL(), derr, wait)
+		return "", "", derr
 	}
 	defer resp.Body.Close()
 	clierr.NoteStatus(resp.StatusCode)

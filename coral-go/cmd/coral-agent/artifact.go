@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/subgentic/coral/internal/clierr"
+	"github.com/subgentic/coral/internal/clihttp"
 	"github.com/subgentic/coral/internal/clitext"
 	"github.com/subgentic/coral/internal/hooks"
 	"github.com/subgentic/coral/internal/mediatype"
@@ -355,9 +356,9 @@ func uploadArtifactBody(serverURL string, content io.Reader, name, mediaType, si
 		req.Header.Set("X-Artifact-Task", task)
 	}
 	wait := clierr.Timeout(5 * time.Minute) // http.DefaultClient has no timeout: an upload to a server that stopped answering waited for ever
-	resp, err := (&http.Client{Timeout: wait}).Do(req)
+	resp, err := clihttp.Do(serverURL, req, wait)
 	if err != nil {
-		return clierr.CannotReach(hooks.RedactedURL(serverURL), err, wait)
+		return err
 	}
 	defer resp.Body.Close()
 	clierr.NoteStatus(resp.StatusCode)
@@ -486,16 +487,15 @@ func replyToCommentFlagged(serverURL, ref, commentID, text string, needsYou bool
 	if needsYou {
 		fields["needs_you"] = true
 	}
-	payload, _ := json.Marshal(fields)
-	req, err := http.NewRequest(http.MethodPost, serverURL+"/api/artifacts/"+id+"/comments/"+commentID+"/reply", bytes.NewReader(payload))
+	// clihttp.NewRequest sets the "Content-Type" header to "application/json" when there is a body, as this function did by hand.
+	req, err := clihttp.NewRequest(http.MethodPost, serverURL+"/api/artifacts/"+id+"/comments/"+commentID+"/reply", fields)
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Content-Type", "application/json")
 	wait := clierr.Timeout(time.Minute)
-	resp, err := (&http.Client{Timeout: wait}).Do(req)
+	resp, err := clihttp.Do(serverURL, req, wait)
 	if err != nil {
-		return clierr.CannotReach(hooks.RedactedURL(serverURL), err, wait)
+		return err
 	}
 	defer resp.Body.Close()
 	clierr.NoteStatus(resp.StatusCode)
@@ -609,16 +609,15 @@ func sendForReview(serverURL, ref, question, sid string, stdout io.Writer) error
 	if err != nil {
 		return err
 	}
-	payload, _ := json.Marshal(map[string]string{"question": question})
-	req, err := http.NewRequest(http.MethodPost, serverURL+"/api/agent/artifacts/"+id+"/review?session_id="+url.QueryEscape(sid), bytes.NewReader(payload))
+	// clihttp.NewRequest sets the "Content-Type" header to "application/json" when there is a body, as this function did by hand.
+	req, err := clihttp.NewRequest(http.MethodPost, serverURL+"/api/agent/artifacts/"+id+"/review?session_id="+url.QueryEscape(sid), map[string]string{"question": question})
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Content-Type", "application/json")
 	wait := clierr.Timeout(time.Minute)
-	resp, err := (&http.Client{Timeout: wait}).Do(req)
+	resp, err := clihttp.Do(serverURL, req, wait)
 	if err != nil {
-		return clierr.CannotReach(hooks.RedactedURL(serverURL), err, wait)
+		return err
 	}
 	defer resp.Body.Close()
 	clierr.NoteStatus(resp.StatusCode)
