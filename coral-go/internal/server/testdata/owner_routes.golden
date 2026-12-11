@@ -155,6 +155,7 @@ POST /api/dropbox/prepare interact owner-only-hub
 POST /api/dropbox/push interact owner-only-hub
 POST /api/dropbox/shared interact owner-only-hub
 POST /api/hub-auto-accept launch owner-only-hub
+POST /api/live/links/{id}/stop interact owner-only
 POST /api/saved interact owner-only
 POST /api/scheduled/runs/{runID}/seen interact owner-sees
 POST /api/scheduled/validate-cron view owner-only

@@ -583,7 +583,7 @@ POST /api/live/links/{id}/go-live never
 POST /api/live/links/{id}/pause never
 POST /api/live/links/{id}/reconfirm never
 POST /api/live/links/{id}/resume never
-POST /api/live/links/{id}/stop never
+POST /api/live/links/{id}/stop interact
 POST /api/member-grants never
 POST /api/merges/queues never
 POST /api/merges/queues/{id}/batches never

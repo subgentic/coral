@@ -116,6 +116,9 @@ func TestEveryLiveRouteRefusesAnAgentTheHubAndAScript(t *testing.T) {
 
 func TestLiveRoutesNeverGoThroughTheHub(t *testing.T) {
 	for _, c := range liveRoutes() {
+		if c.method == "POST" && strings.HasSuffix(c.path, "/stop") {
+			continue // the one Live action a phone may take (task #25887), tested in live_stop_phone_test.go
+		}
 		assert.Equal(t, tunnel.TierNever, tunnel.Classify(c.method, c.path, ""), c.method+" "+c.path)
 	}
 }

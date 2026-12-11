@@ -84,6 +84,7 @@ POST /api/dropbox/prepare recorded
 POST /api/dropbox/push recorded
 POST /api/dropbox/shared recorded
 POST /api/hub-auto-accept recorded
+POST /api/live/links/{id}/stop recorded
 POST /api/pinned-folders recorded
 POST /api/saved recorded
 POST /api/scheduled/runs/{runID}/seen recorded

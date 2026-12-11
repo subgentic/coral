@@ -466,7 +466,11 @@ func (lh *LiveHandler) Resume(w http.ResponseWriter, r *http.Request) {
 }
 
 func (lh *LiveHandler) simple(w http.ResponseWriter, r *http.Request, do func(m *live.Manager, id string) (live.Link, error)) {
-	m, ok := lh.guard(w, r)
+	lh.simpleWith(w, r, lh.guard, do)
+}
+
+func (lh *LiveHandler) simpleWith(w http.ResponseWriter, r *http.Request, guard func(http.ResponseWriter, *http.Request) (*live.Manager, bool), do func(m *live.Manager, id string) (live.Link, error)) {
+	m, ok := guard(w, r)
 	if !ok {
 		return
 	}
@@ -493,9 +497,37 @@ func (lh *LiveHandler) Pause(w http.ResponseWriter, r *http.Request) {
 	lh.simple(w, r, func(m *live.Manager, id string) (live.Link, error) { return m.Pause(id) })
 }
 
-// Stop: POST /api/live/links/{id}/stop {}: local, at once, and it wins.
+// Stop: POST /api/live/links/{id}/stop {}: at once, and it wins. The one Live action a phone may take (#25887): through Coral Hub only the account this computer is linked to (the table's owner row
+// refuses everyone else); every other Live action stays on this computer.
 func (lh *LiveHandler) Stop(w http.ResponseWriter, r *http.Request) {
-	lh.simple(w, r, func(m *live.Manager, id string) (live.Link, error) { return m.Stop(id) })
+	lh.simpleWith(w, r, lh.guardStop, func(m *live.Manager, id string) (live.Link, error) { return m.Stop(id) })
+}
+
+// guardStop is guard for Stop: a request from this computer goes the usual way; one through the Hub must be the connector's own stamped request from the owner of this computer's link.
+func (lh *LiveHandler) guardStop(w http.ResponseWriter, r *http.Request) (*live.Manager, bool) {
+	if !cloud.Tunneled(r) {
+		return lh.guard(w, r)
+	}
+	if !lh.open && !lh.oneAgent {
+		liveErr(w, http.StatusNotFound, "live_closed")
+		return nil, false
+	}
+	if !cloud.TunneledAuthentic(r) || routekit.RefuseNonOwner(w, r) {
+		if !cloud.TunneledAuthentic(r) {
+			liveErr(w, http.StatusForbidden, "operator_only")
+		}
+		return nil, false
+	}
+	if !routekit.HubOwnerRequest(r).Owner || !routekit.HumanInputCaller(r) { // fail closed: the owner stamp, checked by the same code as every owner route
+		liveErr(w, http.StatusForbidden, "owner_only")
+		return nil, false
+	}
+	m, err := lh.manager()
+	if err != nil {
+		liveErr(w, http.StatusInternalServerError, "internal")
+		return nil, false
+	}
+	return m, true
 }
 
 // Register mounts the Coral Live routes on r (the server gives it the router with its sign-in-link refusal).
