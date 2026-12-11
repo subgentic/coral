@@ -117,7 +117,13 @@ func (m *BoardHealthMonitor) buildRoster(ctx context.Context, in rosterInputs) (
 			r.Counts[teamhealth.StateOffline]++
 		default:
 			awake[sub.SubscriberID] = true
-			if w, ok := waitOf[sub.SubscriberID]; ok {
+			w, held := waitOf[sub.SubscriberID]
+			if held && w.WaitType != board.WaitOperator && m.store.WaitAbandoned(w.ID, board.AbandonedWaitGrace) {
+				// the coral-board wait that registered it is gone (killed, or its session ended) and an awake agent is not parked: the record would say "waited 40+ min on you" until it ran out (task #25913)
+				_ = m.store.CancelActiveWait(ctx, in.project, sub.SubscriberID)
+				held = false
+			}
+			if held {
 				r.Counts[teamhealth.StateWaiting]++
 				at, _ := time.Parse(time.RFC3339, w.CreatedAt)
 				target := resolveWait(w, in.subs, taskByID)

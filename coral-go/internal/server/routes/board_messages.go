@@ -596,6 +596,15 @@ func (h *BoardHandler) postMessageCore(w http.ResponseWriter, r *http.Request, p
 		taskOwner = reply.recipients[0] // the task's assignee (#21704)
 	}
 	h.goBG(func() { h.resolveMessageWaitsOnTask(project, subscriberID, body.Content, "", taskOwner) })
+	// A reply to a message is for that message's author, with or without a tag: the author's wait for an answer ends on it (task #25913: "Reviewer has waited 40+ min on you" stayed after two replies to its message).
+	if body.ReplyTo > 0 && !board.NoAnswerFrom(r.Context()) {
+		replyTo := body.ReplyTo
+		h.goBG(func() {
+			if asked, err := h.bs.GetMessageByID(context.Background(), project, replyTo); err == nil && asked != nil && asked.SubscriberID != "" && asked.SubscriberID != subscriberID {
+				h.resolveMessageWaitsOnTask(project, subscriberID, body.Content, asked.SubscriberID, asked.SubscriberID)
+			}
+		})
+	}
 
 	return msg, true
 }
