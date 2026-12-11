@@ -58,6 +58,13 @@ const { coralReady } = require('./helpers/wait');
             out.tlKept = w2.querySelector('.ir-row') === r1;
             r1.querySelector('.ir-name').click(); r1.querySelector('[data-ir-ctl=star]')?.click();
             out.tcalls = tcalls.join(',');
+            // a kept row's time is the words of now, not of its first draw (task #25757): the same team drawn two hours later says "2h ago"
+            const realNow = Date.now, at = new Date(realNow() - 30e3).toISOString(), tm = { ...mk('time'), key: 'zz-time', name: 'ZZ Time', stamp: at };
+            const t1 = TL.teamsNode([tm], {}); document.body.append(t1);
+            out.timeFirst = t1.querySelector('.ir-time')?.textContent;
+            const sigFirst = TL.teamsSignature([tm]);
+            Date.now = () => realNow() + 2 * 3600e3;
+            try { const t2 = TL.teamsNode([tm], {}); out.timeLater = t2.querySelector('.ir-time')?.textContent; out.folderSigMoved = TL.teamsSignature([tm]) !== sigFirst; } finally { Date.now = realNow; }
             return out; })()`);
         check(r.sameList, `one list element per host and key: ${JSON.stringify(r)}`);
         check(r.first === true && r.second === true && r.third === false, `the guard says changed, changed, then nothing changed: ${JSON.stringify(r)}`);
@@ -67,6 +74,7 @@ const { coralReady } = require('./helpers/wait');
         check(r.guardWithRows && !r.guardOtherSig && !r.guardNoRows, `unchanged() needs the same signature AND the rows there: ${JSON.stringify(r)}`);
         check(r.cbKept && r.cbChanged === false && r.calls.startsWith('new') && !r.calls.includes('old'), `a reused row keeps its node but its click runs the new item's callback: ${JSON.stringify(r)}`);
         check(r.tlKept && r.tcalls.startsWith('open:new') && !r.tcalls.includes('old'), `teamsNode with an unchanged signature keeps the row and a click runs the new draw's callbacks: ${JSON.stringify([r.tlKept, r.tcalls])}`);
+        check(r.timeFirst === 'now' && r.timeLater === '2h ago' && r.folderSigMoved, `a kept Teams row's time says the words of now, and the folder's signature moves with them: ${JSON.stringify([r.timeFirst, r.timeLater, r.folderSigMoved])}`);
         check(r.empty === 'Nothing here.Add one.' && r.loading === 'loading-indicator' && r.error === 'alert:1', `empty, loading and error lines: ${JSON.stringify(r)}`);
     } finally { await client.close(); }
     if (problems.length) { console.error('FAIL\n  ' + problems.join('\n  ')); process.exit(1); }
