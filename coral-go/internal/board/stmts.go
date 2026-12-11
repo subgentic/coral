@@ -148,15 +148,27 @@ func (h *hotStmts) close() error {
 
 // getHot runs query through st when it was prepared, otherwise on db.
 func getHot(ctx context.Context, st *sqlx.Stmt, db readQ, dest any, query string, args ...any) error {
-	if st != nil && db.s.scopeTx(ctx) == nil { // in a read scope the query goes through its transaction (read_scope.go)
+	if st = hotIn(ctx, st, db); st != nil {
 		return st.GetContext(ctx, dest, args...)
 	}
 	return db.GetContext(ctx, dest, query, args...)
 }
 
+// hotIn is the prepared statement st as the query should run it: in a read scope, st bound to the scope's transaction (#25708), which reuses the statement
+// already prepared on that connection rather than parsing the query again; otherwise st itself. Nil when there is no prepared statement.
+func hotIn(ctx context.Context, st *sqlx.Stmt, db readQ) *sqlx.Stmt {
+	if st == nil {
+		return nil
+	}
+	if tx := db.s.scopeTx(ctx); tx != nil {
+		return tx.StmtxContext(ctx, st)
+	}
+	return st
+}
+
 // selectHot is getHot for a query that returns rows.
 func selectHot(ctx context.Context, st *sqlx.Stmt, db readQ, dest any, query string, args ...any) error {
-	if st != nil && db.s.scopeTx(ctx) == nil { // in a read scope the query goes through its transaction (read_scope.go)
+	if st = hotIn(ctx, st, db); st != nil {
 		return st.SelectContext(ctx, dest, args...)
 	}
 	return db.SelectContext(ctx, dest, query, args...)
@@ -172,7 +184,7 @@ func (s *Store) hot() *hotStmts {
 
 // queryxHot is selectHot for a query read row by row.
 func queryxHot(ctx context.Context, st *sqlx.Stmt, db readQ, query string, args ...any) (*sqlx.Rows, error) {
-	if st != nil && db.s.scopeTx(ctx) == nil {
+	if st = hotIn(ctx, st, db); st != nil {
 		return st.QueryxContext(ctx, args...)
 	}
 	return db.QueryxContext(ctx, query, args...)
