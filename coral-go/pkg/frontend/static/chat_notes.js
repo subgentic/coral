@@ -250,7 +250,7 @@ function floatAt(node, a, dx) {
 function hideTips() { if (ask) ask.hidden = true; if (hint) hint.hidden = true; ensureChips(); if (bar) bar.hidden = true; }
 function make(cls) { const e = el('div', cls); e.hidden = true; document.body.append(e); return e; }
 function showTip(s) {
-    if (!styled) return; // measured before its stylesheet is in, the tip is as wide as the window and was put at left -8 (task #25711); check() runs again once it is in
+    if (!styled) return; // measured before its stylesheet is in, the tip is as wide as the window and was put at left -8 (task #25711); it runs the check again once it is in
     ensureChips();
     if (s.bad) {
         last = null;
