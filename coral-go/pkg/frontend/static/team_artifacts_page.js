@@ -12,7 +12,7 @@ import { isPhoneLayout } from './phone_layout.js';
 import { boardFetch, serverFetch, serverUrl, isCloud, splitKey, keyLabel, isBoardAnswer, isBoardAnswerPending, onBoardLabelsChanged, LOCAL_SERVER } from './server_base.js';
 import { whenText } from './when_text.js';
 import { pollEvery } from './overload.js';
-import { importOnce } from './import_once.js';
+import { importOnce, loadedModule } from './import_once.js';
 const { numbered } = await importOnce('./goal_task_words.js');
 const { fileContext } = await importOnce('./artifact_file_context.js');
 import { nameSpan } from './agent_live.js';
@@ -300,7 +300,8 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
             pick: r => { const next = { ...model.filters, from: r?.from || '', to: r?.to || '' }; bar.set(next); setFilters(next); },
             read: readDays,
             container: () => (inbox ? host() : root?.querySelector('.team-artifacts-body')), after: () => bar.node,
-            focusList: () => { const b = root?.querySelector('[data-artifact-id] .dt-primary, .ir-row[data-key], tr[data-key] button, [data-artifact-id]'); if (b) { b.focus(); return true; } return false; } });
+            toggled: () => draw(), // open, the rows are the mock's day list (task #25870)
+            focusList: () => { const b = root?.querySelector('.cal-row, [data-artifact-id] .dt-primary, .ir-row[data-key], tr[data-key] button, [data-artifact-id]'); if (b) { b.focus(); return true; } return false; } });
     }
     function setFilters(next) {
         if (cal && notDates(next) !== notDates(model.filters)) queueMicrotask(() => cal?.refresh());
@@ -323,7 +324,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
         const stripFiles = () => model.items.map(it => ({ it, link: linkOf(it) })).filter(x => x.link?.preview).map(x => ({ url: x.link.url, name: readableName(x.it) }));
         const more = !inbox && !model.scope ? () => [...(isPhoneLayout() ? [{ label: 'Search and filters', run: () => { const row = bar?.node.querySelector('.list-bar-search-row'); row?.classList.add('ta-search-open'); bar?.setOpen(true); row?.querySelector('input[type=search]')?.focus(); } }] : []), ...baseMore, ...(folder ? folder.folderActions(model.project, { hasMore: () => model.hasMore, files: stripFiles }) : [])] : baseMore; // Copy path and Download all moved here from the strip above the table (mock v4)
         if (model.scope && !plain && !external) baseMore.push({ label: 'Upload a file', run: () => root?._share?.choose() }); // the same action as the + beside the search (#13584)
-        if (!plain) { bar = buildBar(setFilters, { pinGoal: !!goalId, page: true, personal: !!model.scope, more, moreNoun: 'artifact', hooks: { onPanel: open => savePanelOpen(panel, filterKey(), open) } }); bar.setOpen(loadPanelOpen(panel, filterKey())); }
+        if (!plain) { bar = buildBar(setFilters, { pinGoal: !!goalId, page: true, personal: !!model.scope, calendar: !model.scope && !goalId, more, moreNoun: 'artifact', hooks: { onPanel: open => savePanelOpen(panel, filterKey(), open) } }); bar.setOpen(loadPanelOpen(panel, filterKey())); }
         const title = el('span', 'sr-only', inbox ? 'Artifacts of every team' : model.scope ? `Artifacts of ${model.scope.name}` : `Artifacts of ${keyLabel(model.project)}`); // the tab names the list: no label beside the search (UI/UX, #7622);
         if (plain) { const node = el('div', 'team-artifacts-plain-head'); node.append(title, buildMoreMenu('ta-plain', more, 'artifact')); bar = { node, names() {}, set() {}, setOpen() {} }; }
         else bar.setHeader(title, []);
@@ -493,7 +494,10 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
         ensureBar();
         const a = document.activeElement;
         const held = a && body.contains(a) && !bar.node.contains(a) ? (a.dataset.artifactId || (a.classList.contains('dt-more') ? '#load-more' : a.classList.contains('team-artifacts-retry') ? '#retry' : '')) : '';
-        for (const c of [...body.children]) if (c !== bar.node && !c.classList.contains('cal-panel') && !(rowsFor() && (model.items.length || artifactState.selected.size) && c.classList.contains('inbox-artifacts-table'))) c.remove();
+        // Calendar mode (the Calendar open, or a date on): the mock's day list, a heading per day and rows of the file, who uploaded it, its version and the time (task #25870); the table until its module is in
+        const calMode = !!(cal && (cal.isOpen() || CB.rangeOf(model.filters))), CR = calMode ? loadedModule('./cal_rows.js') : null;
+        if (calMode && !CR) importOnce('./cal_rows.js').then(() => draw(), () => {});
+        for (const c of [...body.children]) if (c !== bar.node && !c.classList.contains('cal-panel') && !(!CR && rowsFor() && (model.items.length || artifactState.selected.size) && c.classList.contains('inbox-artifacts-table'))) c.remove(); // the day list replaces the kept table
         if (!external && bar.node.parentElement !== body) body.prepend(bar.node);
         const counting = !model.error && !model.loading && model.items.length > 0; // the count is not a line above the table: a screen reader hears it (sr-only), and "Showing 100 of 163" is under the table with Load more (#7729)
         const status = el('p', counting ? 'sr-only team-count-line' : `goals-note team-count-line${model.error ? ' team-artifacts-error' : !model.loading && !model.items.length ? ' empty-state-line' : ''}`, statusLine());
@@ -516,7 +520,12 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
             const pills = reviewPills();
             Toolbar.adopt(toolbarRow, pills ? { pills } : {});
         }
-        if (model.items.length || artifactState.selected.size) {
+        if (CR && model.items.length) {
+            body.append(CR.dayList(model.items, { noun: 'file', label: `Artifacts, ${model.items.length}, by day`, key: itemKey, when: item => item.created_at || item.updated_at, title: readableName,
+                who: item => item.produced_by || item.sent_by || '', fact: item => `version ${item.version || 1}`,
+                open: (item, b) => (hooks.openFile ? hooks.openFile(item, b, model.items) : openArtifact(item, b)) }));
+            if (model.hasMore) body.append(btn('btn btn-small dt-more', 'Load more', () => { if (!model.loadingMore) loadArtifacts({ append: true }); }));
+        } else if (model.items.length || artifactState.selected.size) {
             const by = !model.scope && !rowsFor() ? model.filters.group : ''; // the team's list read by task or goal: a head per group, its files together (an agent's list is not grouped)
             const shown = by ? orderByGroup(model.items, by) : model.items;
             const phoneTeam = !inbox && !model.scope && matchMedia('(max-width: 760px)').matches; // a team's own list on a phone: the shared phone form (#12230)

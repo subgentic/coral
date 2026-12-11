@@ -1,7 +1,8 @@
 // Task #25813 (the Operator's calendar mock v2 on goal #415, its "Inbox > Done" and "Activity" frames): the Inbox's Activity record (the one list both frames draw, GET /api/activity) has the Calendar button
 // beside Filters. The month's dots are one calendar=YYYY-MM&tz read with the team and action filters (the server counts by those alone; task #25812), a number from ten. A day cuts the record to it: from, to and
 // tz on the read (the pages are of that day, not the newest 200 hidden in the browser), and the chip reads "Date: Tue 8 Dec". The Filters panel's From and To are the same filter. Enter moves to the first row; a day
-// with nothing says so with Clear the date. Today is Thursday 10 December 2026 in Europe/Paris; the record is stood in (its requests are recorded). 1280 and 390, light and dark.
+// with nothing says so with Clear the date. Today is Thursday 10 December 2026 in Europe/Paris; the record is stood in (its requests are recorded). 1280 and 390, light and dark. Task #25870: while the
+// Calendar is open or a date is on, the record is the mock's day list (cal_rows.js): a heading per day with its count, rows of what, who asked, the decision as a word and the time of day.
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
@@ -9,10 +10,10 @@ const { setTheme } = require('./helpers/contrast');
 
 const DAYS = { '2026-12-01': 3, '2026-12-02': 2, '2026-12-04': 12, '2026-12-07': 1, '2026-12-08': 5, '2026-12-09': 2, '2026-12-10': 2 };
 const TITLES = ['Approve the refund fix?', 'Login page mock, version 2', 'Which plan names on the pricing page?', 'May I delete the old exports?', 'Install guide draft'];
-const ACTIONS = ['approve', 'changes', 'answer', 'deny', 'approve'];
+const ACTIONS = ['approve', 'changes', 'answer', 'deny', 'approve'], WHO = ['Lead Developer', 'Frontend Dev', 'Researcher', 'QA Engineer', 'Docs Writer'];
 let id = 0;
 const ROWS = Object.entries(DAYS).flatMap(([day, n]) => Array.from({ length: n }, (_, i) => ({ id: ++id, at: `${day}T${String(8 + (i % 12)).padStart(2, '0')}:${String(5 + i).padStart(2, '0')}:00+01:00`, team: 'billing-team',
-    action: ACTIONS[i % 5], item_kind: 'question', item_id: String(100 + id), title: TITLES[i % 5], note: '', source: 'dashboard' }))).sort((a, b) => b.at.localeCompare(a.at));
+    action: ACTIONS[i % 5], item_kind: 'question', item_id: String(100 + id), title: TITLES[i % 5], asker: WHO[i % 5], note: '', source: 'dashboard' }))).sort((a, b) => b.at.localeCompare(a.at));
 const CLOCK = `(() => { const R = Date, off = new R(2026, 11, 10, 12, 0, 0).getTime() - R.now();
     class D extends R { constructor(...a) { if (a.length) super(...a); else super(R.now() + off); } static now() { return R.now() + off; } }
     window.Date = D; })();`;
@@ -28,7 +29,7 @@ const CLOCK = `(() => { const R = Date, off = new R(2026, 11, 10, 12, 0, 0).getT
     const chipText = () => ev(`[...document.querySelectorAll('.inbox-folder-toolbar :is(.list-bar-chip-text, .list-bar-calendar-chip-text)')].filter(e => e.getClientRects().length).map(e => e.textContent).join('|')`);
     const btn = `document.querySelector('.inbox-folder-toolbar .list-bar-calendar')`;
     const day = d => `document.querySelector('.cal-panel [data-day="${d}"]')`;
-    const rowsNow = () => ev(`document.querySelectorAll('#group-table-view .al-row:not(.al-group-head):not(.al-subgroup-head)').length`);
+    const rowsNow = () => ev(`document.querySelectorAll('#group-table-view :is(.cal-row, .al-row:not(.al-group-head):not(.al-subgroup-head))').length`); // the day list's rows in Calendar mode, the ledger's otherwise
     const key = k => ev(`(() => { const t = document.activeElement; t.dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(k)}, bubbles: true, cancelable: true })); return true; })()`);
     const press = async d => { await ev(`(() => { const b = ${day(d)}, r = b.getBoundingClientRect(), o = { bubbles: true, button: 0, clientX: r.left + 5, clientY: r.top + 5, pointerId: 1 }; b.dispatchEvent(new PointerEvent('pointerdown', o)); document.dispatchEvent(new PointerEvent('pointerup', o)); return true; })()`); await settle(400); };
     try {
@@ -82,11 +83,16 @@ const CLOCK = `(() => { const R = Date, off = new R(2026, 11, 10, 12, 0, 0).getT
             await waitFor(`(document.querySelector('#group-table-view .inbox-folder-head .session-group-count')?.textContent || '') === '5 of 27'`, 'the count "5 of 27"', 6000).catch(() => {});
             const countNow = await ev(`document.querySelector('#group-table-view .inbox-folder-head .session-group-count')?.textContent || ''`);
             check(`${label}: with a day on, the count reads "5 of 27" (the day's actions of the whole record, one count=1 read with no day)`, countNow === '5 of 27' && (await reads()).some(p => p.count === '1' && !p.from && !p.to), countNow + ' ' + JSON.stringify((await reads()).filter(p => p.count)));
-            if (w === 1280) { // beside the month the rows are title, agent, status and time, as the mock: the team gives its room, and a title is whole (review of task #25813: 'May I delete the ol…'); the mock too ends a longer one with an ellipsis
-                const t = await ev(`(() => { const rows = [...document.querySelectorAll('#group-table-view .al-row')]; const names = rows.map(r => r.querySelector('.ir-title > .ir-name, .ir-title')).filter(Boolean);
-                    return { cut: names.filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.textContent), team: rows.filter(r => { const tm = r.querySelector(':scope > .ir-side > .ir-team'); return tm && tm.getClientRects().length; }).length, n: rows.length }; })()`);
-                check(`${label}: beside the month a title of up to 29 letters is whole ('May I delete the old exports?') and no team column takes its room`, t.n === 5 && !t.cut.some(x => x.length <= 29) && t.team === 0, JSON.stringify(t));
-            }
+            // the mock's Inbox Done rows (task #25870): "Tuesday, 8 December" with "5 items", then what, who asked, the decision as a word and the time of day, 24-hour; titles whole
+            const dl = await ev(`(() => { const shown = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none';
+                const heads = [...document.querySelectorAll('#group-table-view .cal-day-head')].map(h => [h.querySelector('.cal-day-name').textContent, h.querySelector('.cal-day-count').textContent]);
+                const rows = [...document.querySelectorAll('#group-table-view .cal-row')].map(b => { const q = c => b.querySelector(c); return { title: q('.cal-row-title').textContent, cut: q('.cal-row-title').scrollWidth > q('.cal-row-title').clientWidth + 1,
+                    who: shown(q('.cal-row-who')) ? q('.cal-row-who').textContent : '', fact: shown(q('.cal-row-fact')) ? q('.cal-row-fact').textContent : '', sub: shown(q('.cal-row-sub')) ? q('.cal-row-sub').textContent : '', time: q('.cal-row-time').textContent }; });
+                return { heads, rows }; })()`);
+            const facts = r => r.who && r.fact ? `${r.who} · ${r.fact}` : r.sub, byTitle = Object.fromEntries(dl.rows.map(r => [r.title, r]));
+            check(`${label}: one heading, "Tuesday, 8 December" with "5 items"`, JSON.stringify(dl.heads) === JSON.stringify([['Tuesday, 8 December', '5 items']]), JSON.stringify(dl.heads));
+            check(`${label}: each row: the title whole, who asked and the decision as a word ("Lead Developer · Approved"), and the time of day, 24-hour ("08:05")`, dl.rows.length === 5 && dl.rows.every(r => !r.cut && / · /.test(facts(r) || '') && /^\d\d:\d\d$/.test(r.time))
+                && facts(byTitle['Approve the refund fix?'] || {}) === 'Lead Developer · Approved' && byTitle['Approve the refund fix?'].time === '08:05' && facts(byTitle['May I delete the old exports?'] || {}) === 'QA Engineer · Denied', JSON.stringify(dl.rows));
             await shot(`calendar-activity-day-${w}-${theme}`);
 
             // the Filters panel's From and To are the same filter
@@ -102,8 +108,8 @@ const CLOCK = `(() => { const R = Date, off = new R(2026, 11, 10, 12, 0, 0).getT
             // keyboard: Enter on a day picks it and moves to the first row
             await ev(`${day('2026-12-09')}.focus(); true`); await key('Enter');
             await waitFor(`(window.__act || []).some(p => p.from === '2026-12-09' && !p.calendar)`, 'a read of Wed 9', 6000);
-            await waitFor(`!!document.activeElement && !!document.activeElement.closest('#group-table-view .al-row')`, 'the first row has the keyboard', 4000).catch(() => {});
-            check(`${label}: Enter picks Wed 9 and the first row has the keyboard`, await ev(`!!document.activeElement?.closest('#group-table-view .al-row')`), await ev(`document.activeElement?.className || ''`));
+            await waitFor(`!!document.activeElement && !!document.activeElement.closest('#group-table-view .cal-row')`, 'the first row has the keyboard', 4000).catch(() => {});
+            check(`${label}: Enter picks Wed 9 and the first row has the keyboard`, await ev(`!!document.activeElement?.closest('#group-table-view .cal-row')`), await ev(`document.activeElement?.className || ''`));
 
             // an empty day
             await press('2026-12-06');
@@ -112,7 +118,7 @@ const CLOCK = `(() => { const R = Date, off = new R(2026, 11, 10, 12, 0, 0).getT
             check(`${label}: a day with nothing says "No items on this day. Clear the date"`, e === 'No items on this day. Clear the date', e);
             await shot(`calendar-activity-empty-${w}-${theme}`);
             await ev(`document.querySelector('#group-table-view .cal-empty-clear').click(); true`);
-            await waitFor(`!document.querySelector('#group-table-view .cal-empty') && document.querySelectorAll('#group-table-view .al-row').length > 3`, 'the whole record back', 6000); await settle(300);
+            await waitFor(`!document.querySelector('#group-table-view .cal-empty') && document.querySelectorAll('#group-table-view .cal-row').length > 3`, 'the whole record back, by day (the Calendar is still open)', 6000); await settle(300);
             check(`${label}: Clear the date brings the whole record back, no chip`, (await rowsNow()) === all && (await chipText()) === '', JSON.stringify([await rowsNow(), all, await chipText()]));
         }
     } catch (e) { failures.push('threw: ' + (e && e.stack || e)); console.log('threw:', e); }

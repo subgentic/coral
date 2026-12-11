@@ -46,6 +46,8 @@ export function inboxBarSpec() {
 }
 
 /** onChange(filters) is called with the new, clean filters when the person changes anything (typing after a short pause). personal: the bar of one agent's Artifacts tab. */
-export function buildBar(onChange, { personal = false, page = false, teams = false, pinGoal = false, more = null, moreNoun = '', hooks = {} } = {}) {
-    return buildListBar({ ...specFor(personal, page, teams, pinGoal), ...(more ? { more, moreNoun } : {}) }, onChange, hooks); // more: the list's other actions behind the More icon (#7686)
+export function buildBar(onChange, { personal = false, page = false, teams = false, pinGoal = false, calendar = false, more = null, moreNoun = '', hooks = {} } = {}) {
+    const spec = specFor(personal, page, teams, pinGoal);
+    if (calendar) { const chips = spec.model.chips; spec.model = { ...spec.model, chips: f => chips(f).filter(c => c.key !== 'dates') }; } // a list with a Calendar: the date is its line under the bar, with Clear (task #25870)
+    return buildListBar({ ...spec, ...(more ? { more, moreNoun } : {}) }, onChange, hooks); // more: the list's other actions behind the More icon (#7686)
 }
