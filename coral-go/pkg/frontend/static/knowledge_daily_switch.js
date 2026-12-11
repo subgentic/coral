@@ -12,7 +12,7 @@ const path = n => `/api/teams/detail/${encodeURIComponent(n)}/daily-knowledge`;
 
 /** The row for `team`. `say(text)` reports a save or a failure on the tab's status line. Returns the node (it fills in once the switch is read). */
 export function dailySwitchRow(team, say = () => {}) {
-    const box = el('div', 'kn-daily'); box.hidden = true;
+    const box = el('div', 'kn-daily'); box.hidden = true; // the page shows it when the toolbar's Daily distil button opens it
     let st = null, editing = false; // editing: the cron field is open (turning it on, or changing the time of one that is on); it is its own state, not the switch's
     const sw = el('input'); sw.type = 'checkbox'; sw.id = 'kn-daily-switch'; sw.setAttribute('role', 'switch'); sw.className = 'kn-daily-switch';
     const label = el('label', 'kn-daily-label', 'Distil team knowledge'); label.htmlFor = sw.id;
@@ -50,7 +50,7 @@ export function dailySwitchRow(team, say = () => {}) {
     const read = async () => {
         try { const r = await teamFetch(team, path); if (r.ok) st = await r.json(); } catch { /* the row keeps what it had */ }
         if (!st) return;
-        box.hidden = false; draw();
+        draw();
     };
     sw.addEventListener('change', () => {
         if (!sw.checked) { if (st?.enabled) return put({ enabled: false }); editing = false; return draw(); }
