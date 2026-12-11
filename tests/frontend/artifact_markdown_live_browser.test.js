@@ -34,7 +34,7 @@ const hexOf = data => String(data.digest || data.hex || data.id || '').replace(/
             await waitFor(`document.querySelector('.av-current')?.getAttribute('aria-label')?.startsWith('Version: v${version} of ')`,'version header ready before Edit',8000);
         }
     };
-    const { spawnSync } = require('./helpers/child_process'); const os = require('node:os');
+    const { lineDiff } = require('./helpers/line_diff');
     const REPO = path.resolve(__dirname, '..', '..'), REPORT = process.env.CORAL_LIVE_REPORT_DIR; if (REPORT) fs.mkdirSync(REPORT, { recursive: true });
     // rawKeyDown: no char event, as a real keyboard's keydown that the editor handles makes no keypress
     const key = async (k, code, vk, extra = {}) => { await client.Input.dispatchKeyEvent({ type: 'rawKeyDown', key: k, code, windowsVirtualKeyCode: vk, ...extra }); await client.Input.dispatchKeyEvent({ type: 'keyUp', key: k, code, windowsVirtualKeyCode: vk }); };
@@ -125,8 +125,7 @@ const hexOf = data => String(data.digest || data.hex || data.id || '').replace(/
             await shotTo(`live-real-${name.replace('.md', '')}`);
             await nativeClick('.amd-save'); await waitFor(`!document.querySelector('.amd-editor') && !!document.querySelector('.artifact-viewer-version')`, 'saved ' + name, 10000);
             const sv = await savedText(hex); assert.equal(sv.versions, 2, name); const after = Buffer.from(await bytes(sv.hex)).toString();
-            const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mdlive-')); fs.writeFileSync(path.join(tmp, 'before'), body); fs.writeFileSync(path.join(tmp, 'after'), after);
-            const diff = spawnSync('diff', ['-U1', 'before', 'after'], { cwd: tmp, encoding: 'utf8' }).stdout.replace(/^--- before.*\n\+\+\+ after.*\n/, `--- ${rel} (before)\n+++ ${rel} (saved by Live)\n`);
+            const diff = lineDiff(body, after, `${rel} (before)`, `${rel} (saved by Live)`);
             const hunks = (diff.match(/^@@/gm) || []).length; assert.ok(edits > 0 && hunks >= 1 && hunks <= edits, `${name}: ${hunks} hunks for ${edits} edits`);
             const lines = body.split('\n'), keep = after.split('\n').filter(l => lines.includes(l)).length;
             report.push({ rel, bytes: body.length, edits, hunks, linesUnchanged: `${keep}/${lines.length}`, stats });
