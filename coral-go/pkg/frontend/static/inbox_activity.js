@@ -5,7 +5,7 @@ import { plural } from './format.js';
  * computer; a dashboard that links other computers reads each online one on its own and merges them, #15380). A row says what was done, to what, in which team, when and from where; a file's row opens THAT version in the viewer with its comments and its other versions
  * (the digest the record kept), a goal's row opens the goal. Everything shown is text (textContent, never HTML), and an item's title is words an agent wrote. The record is chained: when its check finds it was changed
  * outside Coral the page says so above the table, and it never says more than the check does. Lazy: inbox_sidebar.js imports it. */
-import { importOnce } from './import_once.js';
+import { importOnce, loadedModule } from './import_once.js';
 import { requestJson } from './request_json.js';
 import { teamLabel } from './server_status.js';
 import { serverFetch, identityKey, LOCAL_SERVER, splitKey, decisionNeedsPerson, serverUrl } from './server_base.js';
@@ -77,6 +77,9 @@ export const keyOf = r => r.server && r.server !== LOCAL_SERVER ? `${r.server}/$
 let onChange = () => {};
 /** The days the list is cut to (the Calendar, From and To; task #25813): sent with each read as from, to and tz, so the pages are of those days and not the newest 200 hidden in the browser. A change bumps daysSeq: a read still out for the old days is dropped and asked again. */
 let days = null, daysKey = 'null', daysSeq = 0;
+/** Whether the Calendar is open (inbox_sidebar.js tells): open, or with days on, the rows are the mock's day list (cal_rows.js, task #25870). */
+let calOpen = false;
+export function setCalendarOpen(on) { calOpen = !!on; }
 const zone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; } };
 const addDayParams = q => { if (!days) return q; if (days.from) q.set('from', days.from); if (days.to) q.set('to', days.to); q.set('tz', zone()); return q; };
 /** The record was read to its end without a failure or a refusal: an empty list is an empty answer. */
@@ -281,13 +284,15 @@ export function spec(f, open, { grouped = false, byTask = true, tasks, taskSigna
     const opens = r => (r.item_kind === 'job_run' && !!jobRunParts(r.item_id)) || (r.item_kind === 'file') || (r.item_kind === 'setting' && r.action === 'setting_change') || (r.item_kind === 'agent' && r.item_id && r.action !== 'agents_record') || (['goal', 'question', 'task', 'message', 'workflow_run'].includes(r.item_kind) && /^\d+$/.test(r.item_id)) || (r.item_kind === 'chat' && !!r.item_id);
     const readFailures = unread.filter(u => u.why === 'could not be read' || u.update);
     const partialTitle = readFailures.length ? `Activity from ${readFailures.length} computer${readFailures.length === 1 ? ` (${serverLabel(readFailures[0].id)})` : 's'} could not be read.` : 'Partial multi-computer view';
+    const calMode = calOpen || !!days, CR = calMode ? loadedModule('./cal_rows.js') : null; // Calendar mode: the day list once its module is in (it loads on the first use; the ledger until then)
+    if (calMode && !CR) importOnce('./cal_rows.js').then(() => onChange(), () => {});
     const narrowed = AF.isFiltered(f), onlyNotes = !narrowed && f.important === true && shown().length > 0; // the view is Important (the default, not a filter the person set) and every row read is a delivery note (#19219)
     return { title: 'Activity', noun: ['action', 'actions'], count: countWords(list.length, f), rows: list,
         // An incomplete read is not an empty record: keep its notice even without rows.
         // All failures still use the existing error; all refusals keep their missing-computer notice.
         empty: loaded && !loading && !failed && missingComputers().length ? null : { line: !loaded || loading ? 'Reading the record…' : failed ? (denied ? 'Only the account this computer is linked to can see the Activity record.' : unread.some(u => u.update) ? missingWords(missingComputers(), shownComputers()) : 'The record could not be read.') : narrowed ? 'No action matches the search and filters.' : onlyNotes ? 'Nothing important yet.' : 'Nothing yet.',
             hint: loaded && !failed && onlyNotes ? 'Delivery notes, like words sent to an agent, are under Everything.' : loaded && !failed && !narrowed ? 'Each time you approve, ask for changes, deny, ignore or answer something in Needs you, a line is added here.' : undefined },
-        signature: JSON.stringify([list.map(keyOf), check, loaded, failed, denied, more, missingComputers(), multipleServers(), grouped, grouped ? taskSignature : '', days ? [whole, wholeKey] : '']),
+        signature: JSON.stringify([list.map(keyOf), check, loaded, failed, denied, more, missingComputers(), multipleServers(), grouped, grouped ? taskSignature : '', days ? [whole, wholeKey] : '', !!CR]),
         node: () => {
             const wrap = DT.el('div', 'activity-folder');
             const words = checkWords(check);
@@ -346,7 +351,9 @@ export function spec(f, open, { grouped = false, byTask = true, tasks, taskSigna
             };
             const teamWords = r => { const w = teamOf(r), srv = ` \u00b7 ${serverLabel(r.server || LOCAL_SERVER)}`; return multipleServers() && !w.endsWith(srv) ? w + srv : w; }; // with several computers read, the computer is named beside the team (#15730), once: teamOf already carries it when the labels name their computers (#21571)
             const ordered = grouped ? Threads.arrangeActivityRows(list) : list;
-            wrap.append(Ledger.ledger(ordered, { label: `Activity, ${list.length}`, listHost: activityLists, parts, opens, openRow, moreFor, teamNode: (r, words) => teamLabelLink(r.team, { full: words, cls: 'al-team' }), thumbUrl: (path, r) => serverUrl(path, r.server || LOCAL_SERVER), openGoal: r => open.goal({ ...r, item_id: String(r.goal_id) }), openTask: open.taskOf ? r => open.taskOf(r) : null, hideGoal: grouped, hideTask: grouped && byTask, teamWords, fromWords: r => AF.agentOf(r) ? `from ${M(AF.agentOf(r))}` : '', openAgent: open.agent ? name => open.agent({ item_id: ((appState.liveSessions || []).find(x => x.display_name === name || x.name === name) || {}).name || name }) : null, agentName: r => { const n = String(r.item_id || ''), live = n && (appState.liveSessions || []).find(x => x.name === n), t = r.title && r.title !== 'Trust dialog' ? r.title : ''; return M((live && live.display_name) || t || n); }, /* the agent's name now, else the name an older row kept, else the session; markHidden writes out hidden characters */ doneFrom: fromCell, keyOf }, { groupFor, byTask }));
+            const lx = { label: `Activity, ${list.length}`, listHost: activityLists, parts, opens, openRow, moreFor, teamNode: (r, words) => teamLabelLink(r.team, { full: words, cls: 'al-team' }), thumbUrl: (path, r) => serverUrl(path, r.server || LOCAL_SERVER), openGoal: r => open.goal({ ...r, item_id: String(r.goal_id) }), openTask: open.taskOf ? r => open.taskOf(r) : null, hideGoal: grouped, hideTask: grouped && byTask, teamWords, fromWords: r => AF.agentOf(r) ? `from ${M(AF.agentOf(r))}` : '', openAgent: open.agent ? name => open.agent({ item_id: ((appState.liveSessions || []).find(x => x.display_name === name || x.name === name) || {}).name || name }) : null, agentName: r => { const n = String(r.item_id || ''), live = n && (appState.liveSessions || []).find(x => x.name === n), t = r.title && r.title !== 'Trust dialog' ? r.title : ''; return M((live && live.display_name) || t || n); }, /* the agent's name now, else the name an older row kept, else the session; markHidden writes out hidden characters */ doneFrom: fromCell, keyOf };
+            wrap.append(CR ? CR.dayList(list, { noun: 'item', label: `Activity, ${list.length}, by day`, key: keyOf, when: r => r.at, open: r => openRow(r), ...Ledger.dayFacts(lx) }) // the mock's rows: what, who, the decision, the time of day (task #25870)
+                : Ledger.ledger(ordered, lx, { groupFor, byTask }));
             const gaps = loaded ? missingWords(missingComputers(), shownComputers()) : '';
             if (gaps) { // the mock's "Partial multi-computer view" notice: the same icon, heading and sentence as the record check (#19924)
                 const n = DT.el('div', 'activity-check activity-check-partial'), tile = DT.el('span', 'activity-check-tile material-icons'), text = DT.el('div', 'activity-check-text');

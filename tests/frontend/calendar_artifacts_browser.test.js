@@ -1,7 +1,8 @@
 // Task #25813 (the Operator's calendar mock v2 on goal #415, its "Team Artifacts" frames): a team's Artifacts tab and the Inbox's Artifacts folder have the Calendar button beside Filters. The dots are one
 // calendar=YYYY-MM&tz read of the list's route (GET /api/board/{team}/artifacts, GET /api/team-artifacts; task #25812) with the search and filters, one per file (versions=newest). A day cuts the list to it
 // (the From and To filter: since and until at the day's edges in the browser's zone) and the chip reads "Date: Tue 8 Dec". An empty day says "No files on this day. Clear the date". Today is Thursday
-// 10 December 2026 in Europe/Paris; the routes are stood in (their requests are recorded). 1280 and 390, light and dark.
+// 10 December 2026 in Europe/Paris; the routes are stood in (their requests are recorded). 1280 and 390, light and dark. Task #25870: while the Calendar is open or a date is on, the list is the mock's
+// day list (cal_rows.js): a heading per day with its count, rows of the file, who uploaded it, its version and the time of day; a team's tab counts "6 of 26" beside the search.
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
@@ -13,7 +14,7 @@ const WHO = ['Lead Developer', 'Frontend Dev', 'QA Engineer', 'Docs Writer'];
 let n = 0;
 const FILES = Object.entries(DAYS).flatMap(([day, k]) => Array.from({ length: k }, (_, i) => { const id = String(++n).padStart(64, '0'); return { id, name: NAMES[(n + i) % 7], media_type: 'text/markdown', size: 1000 + n,
     created_at: new Date(`${day}T${String(9 + i).padStart(2, '0')}:${String(10 + i * 5).padStart(2, '0')}:00+01:00`).toISOString(), source: 'task', uri: 'coral://artifacts/' + id, available: true, inline: false,
-    reference_count: 1, board_id: 'cal-team', team: 'cal-team', uploader: WHO[i % 4] }; })).sort((a, b) => b.created_at.localeCompare(a.created_at));
+    reference_count: 1, board_id: 'cal-team', team: 'cal-team', uploader: WHO[i % 4], produced_by: WHO[i % 4], version: (i % 3) + 1 }; })).sort((a, b) => b.created_at.localeCompare(a.created_at));
 const CLOCK = `(() => { const R = Date, off = new R(2026, 11, 10, 12, 0, 0).getTime() - R.now();
     class D extends R { constructor(...a) { if (a.length) super(...a); else super(R.now() + off); } static now() { return R.now() + off; } }
     window.Date = D; })();`;
@@ -34,7 +35,7 @@ const PLACES = [
         for (const place of PLACES) for (const [w, h, mobile] of [[1280, 820, false], [390, 900, true]]) for (const theme of ['dark', 'light']) {
             const label = `${place.name} ${w} ${theme}`, R = place.root, tag = `${place.root === '#group-table-view' ? 'inbox' : 'team'}-${w}-${theme}`;
             const btn = `document.querySelector('${R} .list-bar-calendar')`, day = d => `document.querySelector('.cal-panel [data-day="${d}"]')`;
-            const rowsNow = () => ev(`document.querySelectorAll('${R} .inbox-artifacts-table :is(.ir-row[data-key], tr[data-key])').length`);
+            const rowsNow = () => ev(`document.querySelectorAll('${R} :is(.cal-row, .inbox-artifacts-table :is(.ir-row[data-key], tr[data-key]))').length`); // the day list's rows in Calendar mode, the table's otherwise
             const chipText = () => ev(`[...document.querySelectorAll('${R} :is(.list-bar-chip-text, .list-bar-calendar-chip-text), #group-table-view .inbox-folder-toolbar :is(.list-bar-chip-text, .list-bar-calendar-chip-text)')].filter(e => e.getClientRects().length).map(e => e.textContent).filter((t, i, a) => a.indexOf(t) === i).join('|')`);
             const reads = () => ev(`window.__art || []`);
             const press = async d => { await ev(`(() => { const b = ${day(d)}, r = b.getBoundingClientRect(), o = { bubbles: true, button: 0, clientX: r.left + 5, clientY: r.top + 5, pointerId: 1 }; b.dispatchEvent(new PointerEvent('pointerdown', o)); document.dispatchEvent(new PointerEvent('pointerup', o)); return true; })()`); await settle(400); };
@@ -80,6 +81,17 @@ const PLACES = [
             check(`${label}: picking Tue 8 reads the list from that day's local midnight to the next`, new Date(last.since).toISOString() === new Date('2026-12-08T00:00:00+01:00').toISOString() && new Date(last.until).toISOString() === new Date('2026-12-09T00:00:00+01:00').toISOString(), JSON.stringify(last));
             check(`${label}: the list is that day's 6 files and the chip says "Date: Tue 8 Dec"`, (await rowsNow()) === 6 && (await chipText()).split('|').includes('Date: Tue 8 Dec'), JSON.stringify([await rowsNow(), await chipText()]));
             check(`${label}: the dots do not follow the date: no new month read`, (await reads()).filter(p => p.calendar).length === 1);
+            // the mock's Team Artifacts rows (task #25870): "Tuesday, 8 December" with "6 files", then the file, who uploaded it, its version and the time of day; the names whole
+            const dl = await ev(`(() => { const shown = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none';
+                const heads = [...document.querySelectorAll('${R} .cal-day-head')].map(h => [h.querySelector('.cal-day-name').textContent, h.querySelector('.cal-day-count').textContent]);
+                const rows = [...document.querySelectorAll('${R} .cal-row')].map(b => { const q = c => b.querySelector(c); return { title: q('.cal-row-title').textContent, cut: q('.cal-row-title').scrollWidth > q('.cal-row-title').clientWidth + 1,
+                    who: shown(q('.cal-row-who')) ? q('.cal-row-who').textContent : '', fact: shown(q('.cal-row-fact')) ? q('.cal-row-fact').textContent : '', sub: shown(q('.cal-row-sub')) ? q('.cal-row-sub').textContent : '', time: q('.cal-row-time').textContent }; });
+                const n = document.querySelector('${R} .list-bar-count'); return { heads, rows, count: n && n.getClientRects().length ? n.textContent : '', countWhy: n ? [n.textContent, n.hidden, getComputedStyle(n).display] : 'none' }; })()`);
+            const facts = r => r.who && r.fact ? `${r.who} · ${r.fact}` : r.sub;
+            check(`${label}: one heading, "Tuesday, 8 December" with "6 files"`, JSON.stringify(dl.heads) === JSON.stringify([['Tuesday, 8 December', '6 files']]), JSON.stringify(dl.heads));
+            check(`${label}: each row: the file's name whole, who uploaded it and its version ("Lead Developer · version 1"), and the time of day ("09:10")`, dl.rows.length === 6 && dl.rows.every(r => !r.cut && /^[A-Z][a-zA-Z ]+ · version \d$/.test(facts(r) || '') && /^\d\d:\d\d$/.test(r.time))
+                && dl.rows.some(r => facts(r) === 'Lead Developer · version 1' && r.time === '09:10'), JSON.stringify(dl.rows));
+            if (place.root !== '#group-table-view' && !mobile) check(`${label}: the team's tab counts "6 of 26" beside the search`, dl.count === '6 of 26', JSON.stringify([dl.count, dl.countWhy]));
             await shot(`calendar-artifacts-day-${tag}`);
 
             await press('2026-12-05');
@@ -88,8 +100,11 @@ const PLACES = [
             check(`${label}: an empty day says "No files on this day. Clear the date"`, e === 'No files on this day. Clear the date', e);
             await shot(`calendar-artifacts-empty-${tag}`);
             await ev(`document.querySelector('${R} .cal-empty-clear').click(); true`);
-            await waitFor(`!document.querySelector('${R} .cal-empty') && document.querySelectorAll('${R} .inbox-artifacts-table :is(.ir-row[data-key], tr[data-key])').length > 5`, `${label}: the whole list back`, 6000); await settle(300);
+            await waitFor(`!document.querySelector('${R} .cal-empty') && document.querySelectorAll('${R} .cal-row').length > 5`, `${label}: the whole list back, by day (the Calendar is still open)`, 6000); await settle(300);
             check(`${label}: Clear the date brings every file back, no date chip`, (await rowsNow()) === all && !/Date:/.test(await chipText()), JSON.stringify([await rowsNow(), all, await chipText()]));
+            await ev(`${btn}.click(); true`); // closed with no date on: the list's own table again
+            await waitFor(`!document.querySelector('${R} .cal-row') && document.querySelectorAll('${R} .inbox-artifacts-table :is(.ir-row[data-key], tr[data-key])').length > 5`, `${label}: the table again`, 6000).catch(() => {});
+            check(`${label}: closed with no date on, the list is its own table again`, await ev(`!document.querySelector('${R} .cal-row') && document.querySelectorAll('${R} .inbox-artifacts-table :is(.ir-row[data-key], tr[data-key])').length > 5`));
         }
     } catch (e) { failures.push(`threw: ${e && e.stack || e}`); console.log(e); }
     console.log(failures.length ? `FAIL ${failures.length}:\n  ${failures.join('\n  ')}` : 'PASS calendar on Team Artifacts and the Inbox Artifacts');

@@ -66,7 +66,7 @@ export function attachCalendar(bar, opts) {
     const pickNow = r => { opts.pick(r); words(); panel?.sync(); };
     const words = () => {
         const r = opts.range(), on = !!r;
-        line.hidden = !on; lineText.textContent = on ? dateChip(r.from, r.to) : ''; lineChip.setAttribute('aria-label', `Remove filter: ${lineText.textContent}`);
+        line.hidden = !on; row.classList.toggle('cal-date-on', on); lineText.textContent = on ? dateChip(r.from, r.to) : ''; lineChip.setAttribute('aria-label', `Remove filter: ${lineText.textContent}`);
         mark.hidden = !on || open;
         btn.classList.toggle('active', open);
         const name = on && !open ? 'Calendar, a date is on' : 'Calendar';

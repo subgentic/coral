@@ -68,6 +68,16 @@ function statusOf(r, p) {
 const goalSeg = (r, x) => ({ goal: { named: true, id: Number(r.goal_id), title: r.goal_title || '', run: x.openGoal ? () => x.openGoal(r) : undefined } });
 const taskSeg = (r, x) => ({ task: { id: Number(r.task_id), title: r.task_title || '', team: r.team, run: x.openTask ? () => x.openTask(r) : undefined } });
 
+/** A record as a line of the Calendar's day list (cal_rows.js, task #25870; the mock's Inbox Done rows): its title, who (the agent who asked, else the one the row names) and the decision as a plain word
+ *  ("Approved", not the pill's "✓ Approved"). `x` is the folder's toRow context. */
+export function dayFacts(x) {
+    const word = r => statusOf(r, x.parts(r)).text.replace(/^[✓×↺]\s*/, '');
+    return {
+        title: r => toRow(r, x).title,
+        who: r => { const from = (x.fromWords(r) || '').replace(/^from /, ''); if (from) return from; const a = toRow(r, x).agent; return a?.name || a?.node?.textContent || ''; },
+        fact: word,
+    };
+}
 /** One record's row model. `x`: the folder's { parts(r), opens(r), openRow(r), moreFor(r), fromWords(r), agentName?(r), openGoal?, openTask?, openAgent?, keyOf(r), versions };
  *  `at`: { depth, links: 'all'|'task'|'none', goalTeam } where the row sits (spec section 8). */
 export function toRow(r, x, at = { depth: 0, links: 'all' }) {

@@ -2,7 +2,8 @@
 // dots for its chats and "+N" beyond, today a ring, the picked day filled, empty days quiet. A day, a drag, Shift and arrows, or Today / This week / This month cut the list to those days (from, to and tz on the
 // history read, task #25812) and the date is a chip "Date: Tue 8 Dec". Closing the calendar keeps the date (the button has a mark). Keyboard as the mock's section 6. A day with nothing says so in one line with
 // Clear the date. The month's code loads on the first open; the open calendar is remembered per list. Today is Thursday 10 December 2026 and the browser is in Europe/Paris; GET /api/sessions/history and its
-// counts are stood in (the requests are recorded). 1280 and 390, light and dark.
+// counts are stood in (the requests are recorded). 1280 and 390, light and dark. Task #25870: while the Calendar is open or a date is on, the list is the mock's day list (cal_rows.js): a heading per day
+// with its count, rows of title, agent, team and the time of day; the date is a line under the bar, the chip and Clear, at every width.
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
@@ -10,8 +11,8 @@ const { setTheme } = require('./helpers/contrast');
 
 const DAYS = { '2026-12-01': 3, '2026-12-02': 2, '2026-12-03': 2, '2026-12-04': 5, '2026-12-05': 1, '2026-12-07': 3, '2026-12-08': 7, '2026-12-09': 4, '2026-12-10': 2 };
 const TITLES = ['Export times out over 500 lines', 'Login page blank in Safari', 'Rewrite the install guide', 'Competitor pricing table', 'Add index on invoice_lines', 'Glossary: first 20 words', 'Refund rounding bug'];
-const WHO = ['Lead Developer', 'QA Engineer', 'Docs Writer', 'Researcher'];
-const ROWS = Object.entries(DAYS).flatMap(([day, n]) => Array.from({ length: n }, (_, i) => ({ session_id: `s-${day}-${i}`, source_type: 'claude', agent_name: WHO[i % 4], display_name: WHO[i % 4], summary: TITLES[i % 7], title: TITLES[i % 7],
+const WHO = ['Lead Developer', 'QA Engineer', 'Docs Writer', 'Researcher'], TEAMS = ['billing-team', 'billing-team', 'docs-team', 'research'];
+const ROWS = Object.entries(DAYS).flatMap(([day, n]) => Array.from({ length: n }, (_, i) => ({ session_id: `s-${day}-${i}`, source_type: 'claude', agent_name: WHO[i % 4], display_name: WHO[i % 4], board_name: TEAMS[i % 4], summary: TITLES[i % 7], title: TITLES[i % 7],
     last_timestamp: `${day}T${String(8 + i).padStart(2, '0')}:${String(10 + i * 7).padStart(2, '0')}:00+01:00`, duration_sec: 600, starred: false, archived: false, active: false, tags: [] }))).sort((a, b) => b.last_timestamp.localeCompare(a.last_timestamp));
 const COUNTS = { all: ROWS.length, group: 0, notes: 0, starred: 0, active: 0, archived: 0, by_agent_type: { claude: ROWS.length }, tags: [] };
 // today is 10 December 2026, noon in the browser's zone: every new Date() and Date.now() of the page is moved there
@@ -81,14 +82,11 @@ const CLOCK = `(() => { const R = Date, off = new R(2026, 11, 10, 12, 0, 0).getT
             check(`${label}: Sat 5 has one dot`, d5.dots === 1 && !d5.more, JSON.stringify(d5));
             check(`${label}: Sun 6 is empty and quiet, 30 November is outside the month`, /is-empty/.test(d6.cls) && d6.dots === 0 && /is-out/.test(d30.cls), JSON.stringify([d6, d30]));
             check(`${label}: today (Thu 10) has the ring and aria-current=date`, /is-today/.test(d10.cls) && d10.cur === 'date', JSON.stringify(d10));
-            const lay = await ev(`(() => { const p = document.querySelector('.cal-panel').getBoundingClientRect(), l = document.querySelector('#group-table-view .dt-primary').closest('table, .data-table, .dt-wrap').getBoundingClientRect(), bar = document.querySelector('.inbox-folder-toolbar').getBoundingClientRect();
+            const lay = await ev(`(() => { const p = document.querySelector('.cal-panel').getBoundingClientRect(), l = document.querySelector('#group-table-view .cal-days').getBoundingClientRect(), bar = document.querySelector('.inbox-folder-toolbar').getBoundingClientRect();
                 return { beside: p.right <= l.left + 1 && Math.abs(p.top - l.top) < 60, above: p.bottom <= l.top + 1, under: p.top >= bar.bottom - 1, w: Math.round(p.width) }; })()`);
             check(`${label}: the month is ${mobile ? 'above the list' : 'beside the list, at its left'}, under the bar`, (mobile ? lay.above : lay.beside) && lay.under, JSON.stringify(lay));
-            if (w === 1280) { // the rows kept from the closed list (task #25794's row reuse) are drawn again for the narrower columns: each agent cell has the header's drop point and shows (task #25813 rebase)
-                const k = await ev(`(() => { const th = document.querySelector('#group-table-view .dt-table thead th[data-key="agent"]'), cells = [...document.querySelectorAll('#group-table-view .dt-table tbody td[data-key="agent"]')];
-                    return { th: th && th.getAttribute('data-drop-at'), n: cells.length, same: cells.filter(c => c.getAttribute('data-drop-at') === th?.getAttribute('data-drop-at')).length, shown: cells.filter(c => c.getClientRects().length && getComputedStyle(c).display !== 'none').length }; })()`);
-                check(`${label}: with the month open, every kept chat row has the agent column of the open layout and shows its agent`, k.th === '28' && k.n >= 20 && k.same === k.n && k.shown === k.n, JSON.stringify(k));
-            }
+            const heads = await ev(`[...document.querySelectorAll('#group-table-view .cal-day-head')].slice(0, 3).map(h => h.querySelector('.cal-day-name').textContent + ' | ' + h.querySelector('.cal-day-count').textContent)`);
+            check(`${label}: open with nothing picked, the list is the mock's day list: Today, Yesterday, then "Tuesday, 8 December", each with its count`, JSON.stringify(heads) === JSON.stringify(['Today | 2 chats', 'Yesterday | 4 chats', 'Tuesday, 8 December | 7 chats']), JSON.stringify(heads));
             await shot(`calendar-chats-open-${w}-${theme}`);
 
             // a day: the list is that day
@@ -99,17 +97,28 @@ const CLOCK = `(() => { const R = Date, off = new R(2026, 11, 10, 12, 0, 0).getT
             check(`${label}: the date is a chip "Date: Tue 8 Dec"`, /Date: Tue 8 Dec/.test(await chipText()), await chipText());
             const p8 = await cell('2026-12-08');
             check(`${label}: Tue 8 is the picked day`, /is-picked/.test(p8.cls) && p8.sel === 'true', JSON.stringify(p8));
-            await waitFor(`document.querySelectorAll('#group-table-view button.dt-primary').length === 7`, 'the seven chats of Tue 8', 6000);
-            check(`${label}: the list shows the seven chats of that day`, (await ev(`document.querySelectorAll('#group-table-view button.dt-primary').length`)) === 7);
+            await waitFor(`document.querySelectorAll('#group-table-view .cal-row').length === 7`, 'the seven chats of Tue 8', 6000);
+            check(`${label}: the list shows the seven chats of that day`, (await ev(`document.querySelectorAll('#group-table-view .cal-row').length`)) === 7);
             // the count with a date on: the day's chats of the folder's own total, "7 of 35" (the mock's "7 of 212"; review of task #25813)
             await waitFor(`(document.querySelector('#group-table-view .inbox-folder-head .session-group-count')?.textContent || '') === '7 of ${ROWS.length}'`, 'the count "7 of N"', 6000).catch(() => {});
             const countNow = await ev(`document.querySelector('#group-table-view .inbox-folder-head .session-group-count')?.textContent || ''`);
             check(`${label}: with a day on, the count reads "7 of ${ROWS.length}" (the folder's own total)`, countNow === `7 of ${ROWS.length}`, countNow);
-            if (w === 1280) { // beside the month a row keeps its agent, as the mock does (review of task #25813: every row lost its agent name with the month open)
-                const a = await ev(`(() => { const cells = [...document.querySelectorAll('#group-table-view .dt-table tbody td[data-key="agent"]')]; return { n: cells.length, shown: cells.filter(c => c.getClientRects().length && getComputedStyle(c).display !== 'none' && c.textContent.trim()).length,
-                    over: [...document.querySelectorAll('#group-table-view .dt-table')].some(t => t.scrollWidth > t.parentElement.clientWidth + 1) }; })()`);
-                check(`${label}: with the month open every row still shows its agent, and the table fits beside it`, a.n === 7 && a.shown === 7 && !a.over, JSON.stringify(a));
-            }
+            // the day's rows as the mock draws them: "TUESDAY, 8 DECEMBER" and "7 chats", then title, agent, team and the time of day, whole (task #25870)
+            const dl = await ev(`(() => { const heads = [...document.querySelectorAll('#group-table-view .cal-day-head')].map(h => [h.querySelector('.cal-day-name').textContent, h.querySelector('.cal-day-count').textContent]);
+                const shown = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none';
+                const rows = [...document.querySelectorAll('#group-table-view .cal-row')].map(b => { const q = s => b.querySelector(s); return { title: q('.cal-row-title').textContent, cut: q('.cal-row-title').scrollWidth > q('.cal-row-title').clientWidth + 1,
+                    who: shown(q('.cal-row-who')) ? q('.cal-row-who').textContent : '', team: shown(q('.cal-row-fact')) ? q('.cal-row-fact').textContent : '', sub: shown(q('.cal-row-sub')) ? q('.cal-row-sub').textContent : '', time: q('.cal-row-time').textContent }; });
+                return { heads, rows, over: document.documentElement.scrollWidth - innerWidth }; })()`);
+            const r0 = dl.rows[0] || {};
+            check(`${label}: one heading, "Tuesday, 8 December" with "7 chats"`, JSON.stringify(dl.heads) === JSON.stringify([['Tuesday, 8 December', '7 chats']]), JSON.stringify(dl.heads));
+            check(`${label}: rows read the time of day, 24-hour (the newest 14:52 first, the oldest 08:10 last)`, r0.time === '14:52' && dl.rows[6]?.time === '08:10' && dl.rows.every(r => /^\d\d:\d\d$/.test(r.time)), JSON.stringify(dl.rows.map(r => r.time)));
+            const facts = r => r.who && r.team ? `${r.who} · ${r.team}` : r.sub; // one line (a wide list: four columns) or two (beside the month, or a phone: "agent · team" under the title)
+            check(`${label}: each row shows its agent and its team, and no title is cut`, dl.rows.every(r => / · /.test(facts(r) || '') && !r.cut) && facts(r0) === 'Docs Writer · docs-team', JSON.stringify(dl.rows));
+            check(`${label}: nothing is wider than the screen`, dl.over <= 0, String(dl.over));
+            const ln = await ev(`(() => { const l = document.querySelector('.list-bar-calendar-line'), c = l?.querySelector('.list-bar-calendar-clear'), bar = document.querySelector('.inbox-folder-toolbar .list-bar-search-row');
+                return { line: !!l && !l.hidden && l.getClientRects().length > 0, clear: !!c && c.getClientRects().length > 0 && c.textContent, under: !!l && !!bar && l.getBoundingClientRect().top >= bar.getBoundingClientRect().bottom - 1,
+                    rowChip: [...document.querySelectorAll('.inbox-folder-toolbar .list-bar-chip-text')].filter(e => e.getClientRects().length && /^Date:/.test(e.textContent)).length }; })()`);
+            check(`${label}: the date is a line of its own under the bar, the chip and the word Clear, and the bar's row has no second Date chip`, ln.line && ln.clear === 'Clear' && ln.under && ln.rowChip === 0, JSON.stringify(ln));
             await shot(`calendar-chats-day-${w}-${theme}`);
 
             // the keyboard: one Tab stop; arrows a day or a week; Home today; PageDown the next month; Shift and arrows stretch; Enter picks and goes to the first row; Esc back and closed
@@ -125,13 +134,14 @@ const CLOCK = `(() => { const R = Date, off = new R(2026, 11, 10, 12, 0, 0).getT
             for (let i = 0; i < 6; i++) await key('ArrowRight', true);
             await waitFor(`(window.__hist || []).some(p => p.from === '2026-12-07' && p.to === '2026-12-13')`, 'a read of the week Mon 7 to Sun 13', 6000); await settle(300);
             check(`${label}: Shift and → stretch the pick from Mon 7 to Sun 13, sent once the keys rest`, /Date: Mon 7 Dec to Sun 13 Dec/.test(await chipText()) && /in-range/.test((await cell('2026-12-10')).cls), await chipText());
-            await ev(`${day('2026-12-08')}.focus(); true`); await key('Enter'); await waitFor(`document.activeElement?.matches('#group-table-view .dt-primary')`, 'the first row with the keyboard', 4000).catch(() => {});
-            check(`${label}: Enter picks Tue 8 and the first row of the list takes the keyboard`, /Date: Tue 8 Dec/.test(await chipText()) && /dt-primary/.test(await ev(`document.activeElement.className`)), await ev(`document.activeElement.className`));
+            await ev(`${day('2026-12-08')}.focus(); true`); await key('Enter'); await waitFor(`document.activeElement?.matches('#group-table-view .cal-row')`, 'the first row with the keyboard', 4000).catch(() => {});
+            check(`${label}: Enter picks Tue 8 and the first row of the list takes the keyboard`, /Date: Tue 8 Dec/.test(await chipText()) && /cal-row/.test(await ev(`document.activeElement.className`)), await ev(`document.activeElement.className`));
             await key('Escape'); await settle(100);
             check(`${label}: Esc from the list goes back to the day in the grid`, /^2026-12-/.test(await focused()), await focused());
             await key('Escape'); await settle(200);
             const closed = await ev(`({ hidden: document.querySelector('.cal-panel').hidden, focus: document.activeElement === ${btn}, name: ${btn}.getAttribute('aria-label'), mark: !${btn}.querySelector('.list-bar-calendar-mark').hidden, chip: [...document.querySelectorAll('.inbox-folder-toolbar :is(.list-bar-chip-text, .list-bar-calendar-chip-text)')].filter(e => e.getClientRects().length).map(e => e.textContent).join('|') })`);
             check(`${label}: Esc in the grid closes the calendar, the button has the keyboard, the date stays and the button says so with its mark`, closed.hidden && closed.focus && /Date: Tue 8 Dec/.test(closed.chip) && closed.mark && /a date is on/.test(closed.name), JSON.stringify(closed));
+            check(`${label}: closed with the date still on, the list stays the day's seven rows (the mock's \"closed, date on\")`, (await ev(`document.querySelectorAll('#group-table-view .cal-row').length`)) === 7);
             await shot(`calendar-chats-closed-${w}-${theme}`);
 
             // Today / This week / This month
@@ -148,9 +158,14 @@ const CLOCK = `(() => { const R = Date, off = new R(2026, 11, 10, 12, 0, 0).getT
             check(`${label}: an empty day says "No chats on this day. Clear the date"`, empty === 'No chats on this day. Clear the date', empty);
             await shot(`calendar-chats-empty-${w}-${theme}`);
             await ev(`document.querySelector('.cal-empty-clear').click(); true`);
-            await waitFor(`document.querySelectorAll('#group-table-view button.dt-primary').length >= 20`, 'the whole list again', 6000);
+            await waitFor(`document.querySelectorAll('#group-table-view .cal-row').length === ${ROWS.length}`, 'the whole list again, by day (the Calendar is still open)', 6000);
             check(`${label}: Clear the date brings the whole list back (the folder's kept rows), no chip, nothing picked`, !/Date:/.test(await chipText()) && !(await ev(`!!document.querySelector('.cal-panel .is-picked')`)), await chipText());
 
+            // closed with no date on: the list's own table again, as the mock's "closed, nothing picked" (only the button is new); then open again for the next visit
+            await ev(`${btn}.click(); true`);
+            await waitFor(`document.querySelectorAll('#group-table-view button.dt-primary').length >= 20 && !document.querySelector('#group-table-view .cal-row')`, 'the table again', 6000).catch(() => {});
+            check(`${label}: closed with no date on, the list is its own table again (no day list)`, (await ev(`document.querySelectorAll('#group-table-view button.dt-primary').length >= 20 && !document.querySelector('#group-table-view .cal-row')`)));
+            await ev(`${btn}.click(); true`); await waitFor(`!!document.querySelector('.cal-panel:not([hidden])')`, 'the month again', 4000);
             // remembered: the calendar left open is open again after a reload
             await Page.reload({}); await Page.loadEventFired(); await install(); await coralReady('startup', 'liveList', 'settings');
             await ev(`window.switchNavTab('hub-inbox'); true`);

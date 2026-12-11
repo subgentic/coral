@@ -14,7 +14,6 @@
 .list-bar-calendar-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 10px; font: inherit; font-size: var(--fs-base); color: var(--text-primary); background: rgba(var(--accent-rgb), 0.12);
     border: 1px solid rgba(var(--accent-rgb), 0.6); border-radius: var(--radius-xl); cursor: pointer; }
 .list-bar-calendar-chip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 760px) { .list-bar-calendar-line:not([hidden]) { display: flex; align-items: center; gap: 10px; margin: 6px 0 2px; } }
 
 /* the month beside the list: a column of its own at the left, the list's own nodes in the column after it; one column on a phone, the month first */
 .cal-split { display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); column-gap: var(--space-lg); align-items: start; }
@@ -64,8 +63,35 @@
 .cal-legend-item { display: inline-flex; align-items: center; gap: 6px; }
 .cal-legend-count { flex-basis: 100%; }
 
-/* Activity beside the month: the mock's rows are title, agent, status and time; the team gives its room to the title (task #25813) */
-.cal-split .al-row > .ir-side > .ir-team { display: none; }
+/* a list in Calendar mode (cal_rows.js, task #25870): the mock's day list. A heading per day with its count, then rows of title, who, one fact and the time of day; in a narrow list the title and
+   the time are the first line and "who · fact" the second */
+.cal-days { container: caldays / inline-size; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; background: var(--bg-secondary); }
+.cal-day-group + .cal-day-group { border-top: 1px solid var(--border); }
+.cal-day-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-md); margin: 0; padding: 8px 12px; border-bottom: 1px solid var(--border);
+    font-size: var(--fs-sm); font-weight: var(--fw-strong); letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--text-secondary); }
+.cal-day-count { text-transform: none; letter-spacing: normal; font-weight: var(--fw-regular); color: var(--text-muted); white-space: nowrap; }
+.cal-day-rows { list-style: none; margin: 0; padding: 0; }
+.cal-day-rows > li + li { border-top: 1px solid var(--border); }
+.cal-row { display: grid; grid-template-columns: minmax(0, 1fr) 8.5rem 7.5rem 3rem; column-gap: 12px; align-items: center; width: 100%; padding: 9px 12px; margin: 0; border: 0; border-radius: 0;
+    background: none; color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; }
+.cal-row:hover { background: var(--bg-hover); }
+.cal-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.cal-row-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-base); font-weight: var(--fw-strong); }
+.cal-row :is(.cal-row-who, .cal-row-fact, .cal-row-time) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--text-muted); }
+.cal-row-fact, .cal-row-time { text-align: right; }
+.cal-row-sub { display: none; }
+@container caldays (max-width: 40rem) { /* beside the month in a page with a sidebar the list is about 30 rem: two lines keep the titles whole */
+    .cal-row { grid-template-columns: minmax(0, 1fr) auto; align-items: start; row-gap: 2px; }
+    .cal-row-title { white-space: normal; }
+    .cal-row :is(.cal-row-who, .cal-row-fact) { display: none; }
+    .cal-row-time { grid-column: 2; grid-row: 1; }
+    .cal-row-sub { display: block; grid-column: 1 / -1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--text-muted); }
+}
+/* the wide bar's date: on a line of its own under the search, the chip and Clear, as the mock draws it (the bar's own Date chip gives way to it) */
+.list-bar-calendar-line:not([hidden]) { display: flex; align-items: center; gap: 10px; margin: 6px 0 2px; }
+.list-bar-calendar-line > .list-bar-calendar-clear { font-size: var(--fs-sm); }
+/* a team's Artifacts tab hides its count (the tab says it): with a date on it reads "6 of 26" beside the search, as the mock counts (task #25870) */
+@media (min-width: 768px) { #team-panel-artifacts .list-bar-search-row.cal-date-on.cal-date-on > .list-bar-count { display: inline; } }
 
 /* nothing on the picked days: one quiet line, and Clear the date */
 .cal-empty { margin: 0; padding: 18px 12px; border: 1px dashed var(--border); border-radius: var(--radius-md); text-align: center; color: var(--text-secondary); }

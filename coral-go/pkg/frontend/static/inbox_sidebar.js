@@ -990,12 +990,13 @@ function inboxActivityToolbar() {
                 { type: 'select', key: 'action', id: 'inbox-activity-action', label: 'Action', values: AF.ACTIONS, labels: AF.ACTION_LABEL, any: 'Any action' },
                 { type: 'date', key: 'from', id: 'inbox-activity-from', label: 'From' }, { type: 'date', key: 'to', id: 'inbox-activity-to', label: 'To' }, // the Calendar's days (task #25813)
             ],
-            model: { EMPTY: AF.EMPTY, clean: AF.clean, chips: AF.chips, isFiltered: AF.isFiltered, without: AF.without },
+            model: { EMPTY: AF.EMPTY, clean: AF.clean, chips: f => AF.chips(f).filter(c => c.key !== 'dates'), isFiltered: AF.isFiltered, without: AF.without }, // the date is the Calendar's line under the bar, with Clear (task #25870)
         }, activityChanged);
         activityCal = CB.attachCalendar(activityBar.bar, { key: 'inbox-activity', noun: 'item',
             range: () => CB.rangeOf(activityFilters),
             pick: r => { const next = AF.clean({ ...activityFilters, from: r?.from || '', to: r?.to || '' }); activityBar.bar.set(next); activityChanged(next); },
             read: (month, tz) => AC.readDays(month, tz, activityFilters),
+            toggled: on => { AC?.setCalendarOpen(on); if (group === 'activity') renderInboxNav(true); }, // open, the rows are the mock's day list (task #25870)
             container: tableHost, after: () => activityBar.bar.node, focusList: focusFirstRow });
     }
     queueMicrotask(() => { if (group === 'activity') activityCal?.sync(); }); // once the table under the bar is drawn: the month goes back beside it
@@ -1060,7 +1061,7 @@ const chatFilters = new Map(), chatBars = new Map(), chatCals = new Map(); // fo
 const tableHost = () => { const h = $('group-table-view'); return h?.querySelector(':scope > .vl-panel') || h; }; // where the Calendar's month goes beside the list (a phone's panel holds the page)
 const notDates = f => JSON.stringify({ ...f, from: '', to: '' }); // what the Calendar's dots follow: the search and filters, not the date itself
 /** The first row of the list takes the keyboard (the Calendar's Enter: "picks the day and moves to the first row of the list"). */
-const focusFirstRow = () => { const b = $('group-table-view')?.querySelector('.dt-primary, .ir-row, .nl-row'); if (b) { b.focus({ preventScroll: false }); return true; } return false; };
+const focusFirstRow = () => { const b = $('group-table-view')?.querySelector('.cal-row, .dt-primary, .ir-row, .nl-row'); if (b) { b.focus({ preventScroll: false }); return true; } return false; };
 const chatFiltersOf = key => { if (!chatFilters.has(key)) chatFilters.set(key, { ...CF.loadFilters(key), q: queries[key] || '' }); return chatFilters.get(key); };
 /** A chat folder read to the end with nothing on the picked days: the Calendar's one quiet line with Clear the date, not the folder's own empty words (the mock's empty day, task #25813). */
 function chatDayEmpty(key, spec) {
@@ -1085,13 +1086,13 @@ function inboxChatsToolbar(key) {
             if (nativeInbox()) CH.resetChatLists(key); // a search sent on Enter is one read of each online computer, even for words read before (a list kept from then would answer it with no request)
             renderInboxNav(true);
         };
-        const tb = IT.folderToolbar({ idp: 'inbox-chats', noun: 'chat', searchLabel: CH.searchWords(key), fields, commitOnEnter: nativeInbox(), model: { EMPTY: CF.EMPTY, clean: CF.clean, chips: CF.chips, isFiltered: CF.isFiltered, without: CF.without } }, changed);
+        const tb = IT.folderToolbar({ idp: 'inbox-chats', noun: 'chat', searchLabel: CH.searchWords(key), fields, commitOnEnter: nativeInbox(), model: { EMPTY: CF.EMPTY, clean: CF.clean, chips: has.has('dates') ? f => CF.chips(f).filter(c => c.key !== 'dates') : CF.chips, isFiltered: CF.isFiltered, without: CF.without } }, changed); // with a Calendar the date is its line under the bar, with Clear (task #25870)
         chatBars.set(key, tb);
         if (has.has('dates')) chatCals.set(key, CB.attachCalendar(tb.bar, { key: `inbox-chats:${key}`, noun: 'chat',
             range: () => CB.rangeOf(chatFiltersOf(key)),
             pick: r => { const next = CF.clean({ ...chatFiltersOf(key), from: r?.from || '', to: r?.to || '' }); tb.bar.set(next); changed(next); },
             read: (month, tz) => CH.readChatDays(key, chatFiltersOf(key).q, { ...CF.toParams(key, chatFiltersOf(key)), ...(multipleServers() && chatFiltersOf(key).server ? { server: chatFiltersOf(key).server } : {}) }, month, tz),
-            toggled: on => { CH.setCalendarOpen(key, on); if (group === key) renderInboxNav(true); }, // beside the month the table keeps the mock's columns at narrower widths
+            toggled: on => { CH.setCalendarOpen(key, on); if (group === key) renderInboxNav(true); }, // open, the rows are the mock's day list (task #25870)
             container: tableHost, after: () => tb.bar.node, focusList: focusFirstRow }));
     }
     queueMicrotask(() => chatCals.get(key)?.sync()); // once the table under the bar is drawn: the month goes back beside it
