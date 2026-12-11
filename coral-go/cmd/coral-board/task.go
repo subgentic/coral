@@ -199,7 +199,7 @@ Subcommands:
   unpark <id>                      Bring a parked task back
   wait-on <id> (--member NAME | --condition TEXT) --reason TEXT | --clear   Say your task waits on a member or a condition (the owner): no no-activity nudges for it, and that member's health line says
                                    how long you have waited; it clears when they post on it (post --task N) or with --clear. A wait on another task is --blocked-by
-  amend <id> --revision N --reason "..." [--body "..." --workflow-instructions "..." --completion-gates JSON (experimental, disabled by default; "[]" clears)]
+  amend <id> --revision N --reason "..." [--body "..." | --body-file FILE --workflow-instructions "..." --completion-gates JSON (experimental, disabled by default; "[]" clears)]
 
 Workflow options for add:
   --workflow "name" --stage "Build" --outputs "build,test_report"  (can be repeated; duplicates dropped, bad values refused before sending)

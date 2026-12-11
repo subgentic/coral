@@ -63,6 +63,7 @@ func TestTask1670_StoreCompareAndSwapStaleRevision(t *testing.T) {
 	_, err = s.AmendTask(ctx, "team", task.ID, "Orchestrator", 1, "Stale change", map[string]interface{}{"body": "Body stale"})
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "has revision 2; reread task detail before amending")
+	require.Contains(t, err.Error(), "pass --revision 2 (the current revision, not the next one)", "task #25915: the error says which number to pass")
 
 	// Verify amendments history is append-only and unmodified by failed attempt
 	detail, err := s.GetTask(ctx, "team", task.ID)

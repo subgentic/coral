@@ -82,7 +82,7 @@ func (s *Store) AmendTask(ctx context.Context, project string, taskID int64, act
 		return nil, fmt.Errorf("task #%d cannot be amended (status: %s)", taskID, row.Status)
 	}
 	if row.Revision != baseRevision {
-		return nil, fmt.Errorf("task #%d has revision %d; reread task detail before amending", taskID, row.Revision)
+		return nil, fmt.Errorf("task #%d has revision %d; reread task detail before amending, then pass --revision %d (the current revision, not the next one)", taskID, row.Revision, row.Revision)
 	}
 	workflow, err := loadWorkflow(ctx, tx, taskID)
 	if err != nil {

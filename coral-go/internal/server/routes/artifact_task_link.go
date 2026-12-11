@@ -72,6 +72,31 @@ func (h *SessionsHandler) artifactTaskLink(ctx context.Context, r *http.Request)
 	if err != nil {
 		return 0, "", ""
 	}
+	// --goal N (task #25915): the file is for that goal, so it never lands on an open task of another goal (an upload with --goal 24 said "Attached to task #469", an unrelated task). Of the open tasks, only one that is on goal N
+	// is a link; none of them is: linked to no task, and the goal N still groups it (uploadGoalFor). A goal that is not a number is refused there.
+	if asked := strings.TrimPrefix(strings.TrimSpace(r.URL.Query().Get("goal")), "#"); asked != "" {
+		if gid, perr := strconv.ParseInt(asked, 10, 64); perr == nil && gid > 0 {
+			var onGoal []int64
+			if goals, gerr := h.bs.TaskGoals(ctx, sub.Project, ids); gerr == nil {
+				for _, id := range ids {
+					if goals[id].ID == gid {
+						onGoal = append(onGoal, id)
+					}
+				}
+			}
+			switch len(onGoal) {
+			case 1:
+				return onGoal[0], "", ""
+			case 0:
+				if len(ids) > 0 {
+					return taskLinkNone, "", "your open task is not on goal " + asked + ", so this upload is linked to no task; it is on the goal. Name a task with --task N to link one"
+				}
+				return 0, "", ""
+			default:
+				return taskLinkNone, "", "you have more than one open task on goal " + asked + ", so this upload is linked to none: name the task with --task N"
+			}
+		}
+	}
 	if len(ids) > 1 {
 		slog.Warn("[artifacts] a member has more than one open task: the upload is linked to none", "board", sub.Project, "member", sub.SubscriberID, "tasks", ids)
 		return 0, "", "you have more than one open task, so this upload is linked to none: name the task with --task N" // said in the reply, never a silent miss

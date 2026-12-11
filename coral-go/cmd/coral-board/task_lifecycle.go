@@ -334,7 +334,7 @@ func cmdTaskReassign(st *boardState, args []string) {
 
 func cmdTaskAmend(st *boardState, args []string) {
 	if len(args) < 1 {
-		fmt.Fprintln(os.Stderr, `Usage: coral-board task amend <id> --revision N --reason "..." [--body "..."]`)
+		fmt.Fprintln(os.Stderr, `Usage: coral-board task amend <id> --revision N --reason "..." [--body "..." | --body-file FILE]`)
 		clierr.Exit1()
 	}
 	taskID, err := strconv.ParseInt(args[0], 10, 64)
@@ -346,10 +346,18 @@ func cmdTaskAmend(st *boardState, args []string) {
 	revision := fs.Int("revision", 0, "Expected current task revision")
 	reason := fs.String("reason", "", "Why this amendment is authoritative")
 	bodyText := fs.String("body", "", "Replacement task body")
+	bodyFile := fs.String("body-file", "", "Read the replacement task body from this file (- reads standard input)")
 	instructions := fs.String("workflow-instructions", "", "Replacement task-specific instructions")
 	completionGates := fs.String("completion-gates", "", "Replacement completion gates JSON (experimental and disabled by default)")
 	clihelp.ParseFlags(fs, args[1:], func() string { return commandUsage(os.Args[1], os.Args[2:]) })
 	*bodyText = flagText(*bodyText, "task body")
+	if *bodyFile != "" {
+		if *bodyText != "" {
+			fmt.Fprintln(os.Stderr, "give --body or --body-file, not both")
+			clierr.Exit1()
+		}
+		*bodyText = bodyFromFile(*bodyFile)
+	}
 	if *revision <= 0 || strings.TrimSpace(*reason) == "" {
 		fmt.Fprintln(os.Stderr, "--revision and --reason are required")
 		clierr.Exit1()
@@ -370,7 +378,7 @@ func cmdTaskAmend(st *boardState, args []string) {
 		changes["completion_gates"] = gates
 	}
 	if len(changes) == 0 {
-		fmt.Fprintln(os.Stderr, "at least --body or --workflow-instructions is required")
+		fmt.Fprintln(os.Stderr, "at least --body (or --body-file) or --workflow-instructions is required")
 		clierr.Exit1()
 	}
 	data, status, err := apiCallRaw("PATCH", fmt.Sprintf("/%s/tasks/%d/amend", url.PathEscape(st.Project), taskID), map[string]any{"subscriber_id": resolveSubscriberID(), "base_revision": *revision, "reason": *reason, "changes": changes})
@@ -433,4 +441,34 @@ func taskOutputsAdvice(st *boardState, taskID int64, given map[string]string, ex
 		return ""
 	}
 	return outputsAdvice(taskID, required, given, extra)
+}
+
+// maxBodyFileBytes caps a --body-file: a task body is text for an agent to read, not a data file.
+const maxBodyFileBytes = 1 << 20
+
+// bodyFromFile is --body-file's text: the file's contents (- is standard input). An unreadable, empty or oversized file is said in plain words and stops the command; nothing is sent.
+func bodyFromFile(path string) string {
+	if path == "-" {
+		return stdinTextOrExit("task body")
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Cannot read --body-file %s: %v\n", path, err)
+		clierr.Exit1()
+	}
+	defer f.Close()
+	b, err := io.ReadAll(io.LimitReader(f, maxBodyFileBytes+1))
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Cannot read --body-file %s: %v\n", path, err)
+		clierr.Exit1()
+	}
+	if len(b) > maxBodyFileBytes {
+		fmt.Fprintf(os.Stderr, "--body-file %s is over %d bytes: a task body is text to read, not a data file\n", path, maxBodyFileBytes)
+		clierr.Exit1()
+	}
+	if strings.TrimSpace(string(b)) == "" {
+		fmt.Fprintf(os.Stderr, "--body-file %s is empty\n", path)
+		clierr.Exit1()
+	}
+	return string(b)
 }
