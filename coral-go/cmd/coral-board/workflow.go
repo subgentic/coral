@@ -1,12 +1,11 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"github.com/subgentic/coral/internal/clierr"
+	"github.com/subgentic/coral/internal/clihttp"
 	"github.com/subgentic/coral/internal/clitext"
-	"io"
 	"net/http"
 	"net/url"
 	"os"
@@ -17,23 +16,15 @@ import (
 // workflowAPICall performs an HTTP request against /api/workflows (not /api/board).
 func workflowAPICall(method, path string, body any) ([]byte, int, error) {
 	refuseSignInLinkInBody(body)
-	var bodyReader io.Reader
-	if body != nil {
-		data, _ := json.Marshal(body)
-		bodyReader = bytes.NewReader(data)
-	}
-	req, err := http.NewRequest(method, serverURL+"/api/workflows"+path, bodyReader)
+	// clihttp.NewRequest sets the "Content-Type" header to "application/json" when there is a body, as this function did by hand.
+	req, err := clihttp.NewRequest(method, serverURL+"/api/workflows"+path, body)
 	if err != nil {
 		return nil, 0, err
 	}
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
 	wait := clierr.Timeout(10 * time.Second)
-	client := &http.Client{Timeout: wait}
-	resp, err := client.Do(req)
+	resp, err := clihttp.Do(serverURL, req, wait)
 	if err != nil {
-		return nil, 0, clierr.CannotReach(redactedServerURL(), err, wait)
+		return nil, 0, err
 	}
 	defer resp.Body.Close()
 	clierr.NoteStatus(resp.StatusCode)

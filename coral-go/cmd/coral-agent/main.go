@@ -11,11 +11,7 @@
 package main
 
 import (
-	"bytes"
-	"encoding/json"
 	"fmt"
-	"io"
-	"net/http"
 	"os"
 	"strconv"
 	"strings"
@@ -23,6 +19,7 @@ import (
 
 	"github.com/subgentic/coral/internal/cliauth"
 	"github.com/subgentic/coral/internal/clierr"
+	"github.com/subgentic/coral/internal/clihttp"
 	"github.com/subgentic/coral/internal/clitext"
 	"github.com/subgentic/coral/internal/config"
 	"github.com/subgentic/coral/internal/hooks"
@@ -172,25 +169,16 @@ func apiCall(method, path string, body any, timeout time.Duration) ([]byte, int,
 	if err := refuseSignInLinkInBody(body); err != nil { // nothing other people read carries a sign-in link
 		return nil, 0, err
 	}
-	var bodyReader io.Reader
-	if body != nil {
-		data, _ := json.Marshal(body)
-		bodyReader = bytes.NewReader(data)
-	}
-
-	req, err := http.NewRequest(method, serverURL+path, bodyReader)
+	// clihttp.NewRequest sets the "Content-Type" header to "application/json" when there is a body, as this function did by hand.
+	req, err := clihttp.NewRequest(method, serverURL+path, body)
 	if err != nil {
 		return nil, 0, err
 	}
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
 
 	timeout = clierr.Timeout(timeout) // CORAL_TIMEOUT, when set, replaces the command's own
-	client := &http.Client{Timeout: timeout}
-	resp, err := client.Do(req)
+	resp, err := clihttp.Do(serverURL, req, timeout)
 	if err != nil {
-		return nil, 0, clierr.CannotReach(hooks.RedactedURL(serverURL), err, timeout)
+		return nil, 0, err
 	}
 	defer resp.Body.Close()
 	clierr.NoteStatus(resp.StatusCode)

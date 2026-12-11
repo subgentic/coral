@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/subgentic/coral/internal/clierr"
+	"github.com/subgentic/coral/internal/clihttp"
 	"github.com/subgentic/coral/internal/clitext"
 	"net/http"
 	"net/url"
@@ -211,7 +212,7 @@ func registerWait(w waitArgs, subscriberID, sessionName string) {
 // makes the 30 s long-poll return at once: it exits instead of spinning against the server with no delay (#3589).
 func blockUntilResolved(project, subscriberID string) {
 	fmt.Println("\nBlocking until wait resolves...")
-	pollClient := &http.Client{Timeout: 65 * time.Second}
+	pollClient := clihttp.Client(65 * time.Second)
 	for {
 		req, err := http.NewRequest("GET", fmt.Sprintf("%s/api/board/%s/waits/poll?subscriber_id=%s&timeout=30", serverURL, url.PathEscape(project), url.QueryEscape(subscriberID)), nil)
 		if err != nil {

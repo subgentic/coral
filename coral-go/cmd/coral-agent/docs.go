@@ -5,14 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"github.com/subgentic/coral/internal/clierr"
+	"github.com/subgentic/coral/internal/clihttp"
 	"github.com/subgentic/coral/internal/clitext"
 	"io"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
-
-	"github.com/subgentic/coral/internal/hooks"
 )
 
 const docsUsageText = `Usage: coral-agent docs [topic|all]
@@ -76,9 +75,9 @@ func docsGet(path string) ([]byte, error) {
 		return nil, err
 	}
 	wait := clierr.Timeout(15 * time.Second)
-	resp, err := (&http.Client{Timeout: wait}).Do(req)
+	resp, err := clihttp.Do(serverURL, req, wait)
 	if err != nil {
-		return nil, clierr.CannotReach(hooks.RedactedURL(serverURL), err, wait)
+		return nil, err
 	}
 	defer resp.Body.Close()
 	b, _ := clitext.ReadReply(resp.Body, rawOutput)

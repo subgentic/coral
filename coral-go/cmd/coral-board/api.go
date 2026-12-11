@@ -1,15 +1,14 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"github.com/subgentic/coral/internal/clierr"
+	"github.com/subgentic/coral/internal/clihttp"
 	"github.com/subgentic/coral/internal/clitext"
 	"github.com/subgentic/coral/internal/config"
 	"github.com/subgentic/coral/internal/hooks"
-	"io"
 	"net"
 	"net/http"
 	"net/url"
@@ -30,25 +29,16 @@ func endpointFromEnv(explicitURL, host, port string) string {
 
 func apiCall(method, path string, body any) (map[string]any, int, error) {
 	refuseSignInLinkInBody(body) // nothing members read carries a sign-in link
-	var bodyReader io.Reader
-	if body != nil {
-		data, _ := json.Marshal(body)
-		bodyReader = bytes.NewReader(data)
-	}
-
-	req, err := http.NewRequest(method, serverURL+"/api/board"+path, bodyReader)
+	// clihttp.NewRequest sets the "Content-Type" header to "application/json" when there is a body, as this function did by hand.
+	req, err := clihttp.NewRequest(method, serverURL+"/api/board"+path, body)
 	if err != nil {
 		return nil, 0, err
 	}
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
 
 	wait := clierr.Timeout(10 * time.Second)
-	client := &http.Client{Timeout: wait}
-	resp, err := client.Do(req)
+	resp, err := clihttp.Do(serverURL, req, wait)
 	if err != nil {
-		return nil, 0, clierr.CannotReach(redactedServerURL(), err, wait)
+		return nil, 0, err
 	}
 	defer resp.Body.Close()
 	clierr.NoteStatus(resp.StatusCode)
@@ -122,7 +112,7 @@ var boardPaused bool
 func getBoard(path string) ([]byte, error) {
 	client, wait := boardClient, clierr.Timeout(10*time.Second)
 	if client == nil {
-		client = &http.Client{Timeout: wait}
+		client = clihttp.Client(wait)
 	} else {
 		wait = client.Timeout
 	}
@@ -157,23 +147,15 @@ func apiCallRawTimeout(method, path string, body any, timeout time.Duration) ([]
 func apiCallRawAt(prefix, method, path string, body any, timeout time.Duration) ([]byte, int, error) {
 	refuseSignInLinkInBody(body)      // nothing members read carries a sign-in link
 	timeout = clierr.Timeout(timeout) // CORAL_TIMEOUT, when set, replaces the command's own
-	client := &http.Client{Timeout: timeout}
+	client := clihttp.Client(timeout)
 	var lastErr error
 	for i, endpoint := range requestURLs(serverURL + prefix + path) {
 		if i > 0 && !retryLoopbackTransport(method, lastErr) {
 			break
 		}
-		var bodyReader io.Reader
-		if body != nil {
-			data, _ := json.Marshal(body)
-			bodyReader = bytes.NewReader(data)
-		}
-		req, err := http.NewRequest(method, endpoint, bodyReader)
+		req, err := clihttp.NewRequest(method, endpoint, body)
 		if err != nil {
 			return nil, 0, err
-		}
-		if body != nil {
-			req.Header.Set("Content-Type", "application/json")
 		}
 		resp, err := client.Do(req)
 		if err != nil {

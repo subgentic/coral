@@ -12,8 +12,8 @@ import (
 	"time"
 
 	"github.com/subgentic/coral/internal/clierr"
+	"github.com/subgentic/coral/internal/clihttp"
 	"github.com/subgentic/coral/internal/clitext"
-	"github.com/subgentic/coral/internal/hooks"
 )
 
 // "coral-agent artifact comments <link>" (#11420): the threads on an artifact this agent uploaded (or was asked into), read-only, so an agent that was not sent a comment can catch up on what the Operator and
@@ -71,9 +71,9 @@ func listArtifactComments(serverURL, ref string, stdout io.Writer) error {
 		return err
 	}
 	wait := clierr.Timeout(time.Minute)
-	resp, err := (&http.Client{Timeout: wait}).Do(req)
+	resp, err := clihttp.Do(serverURL, req, wait)
 	if err != nil {
-		return clierr.CannotReach(hooks.RedactedURL(serverURL), err, wait)
+		return err
 	}
 	defer resp.Body.Close()
 	clierr.NoteStatus(resp.StatusCode)
