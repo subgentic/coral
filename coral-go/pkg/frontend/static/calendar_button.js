@@ -9,6 +9,7 @@
  *   cal.refresh()  the list's other filters changed: the month's dots are read again */
 import { importOnce } from './import_once.js';
 import { browserLocal } from './safe_storage.js';
+import { DESKTOP_QUERY } from './phone_layout.js';
 const { dateChip } = await importOnce('./cal_days.js');
 const { loadStyles } = await importOnce('./lazy_styles.js');
 await loadStyles('calendar_filter.css');
@@ -64,7 +65,8 @@ export function attachCalendar(bar, opts) {
         float();
     };
     // a desktop: the month floats under the button (under the date line when one shows), over the list; a phone keeps it above the rows
-    const wide = matchMedia('(min-width: 768px)');
+    const win = typeof window !== 'undefined' && typeof window.addEventListener === 'function' ? window : null; // a page; a test's bare document has no window
+    const wide = typeof globalThis.matchMedia === 'function' ? globalThis.matchMedia(DESKTOP_QUERY) : { matches: false, addEventListener() {}, removeEventListener() {} };
     const float = () => {
         if (!panel) return;
         const on = open && wide.matches; panel.node.classList.toggle('cal-floating', on);
@@ -75,14 +77,14 @@ export function attachCalendar(bar, opts) {
         panel.node.style.top = top + 'px'; panel.node.style.left = Math.round(left) + 'px'; panel.node.style.maxHeight = Math.max(200, innerHeight - top - 16) + 'px';
     };
     let floatFrame = 0;
-    const refloat = () => { if (!open || !panel || floatFrame) return; floatFrame = requestAnimationFrame(() => { floatFrame = 0; float(); }); };
+    const refloat = () => { if (!open || !panel || floatFrame || !win) return; floatFrame = requestAnimationFrame(() => { floatFrame = 0; float(); }); };
     // a click outside the floating month, its button and its date line puts it away (Esc and its × do too)
     const outside = e => {
         if (!open || !panel || !wide.matches) return;
         const t = e.target; if (!(t instanceof Node) || panel.node.contains(t) || btn.contains(t) || line.contains(t) || !t.isConnected) return;
         setOpen(false);
     };
-    addEventListener('resize', refloat); addEventListener('scroll', refloat, true); wide.addEventListener('change', refloat); document.addEventListener('pointerdown', outside, true);
+    win?.addEventListener('resize', refloat); win?.addEventListener('scroll', refloat, true); wide.addEventListener('change', refloat); document.addEventListener('pointerdown', outside, true);
     // every pick (a day, the chip, Clear) goes to the list's own filter, and the button, the date line and the month say it at once, before the list is drawn again
     const pickNow = r => { opts.pick(r); words(); panel?.sync(); refloat(); };
     const words = () => {
@@ -139,6 +141,6 @@ export function attachCalendar(bar, opts) {
         refresh() { panel?.refresh(); },
         /** The one quiet line of a list that has nothing on the picked days, with Clear the date (the mock's empty day). */
         emptyNote: () => emptyNote({ ...opts, pick: pickNow }),
-        dispose() { document.removeEventListener('keydown', back, true); removeEventListener('resize', refloat); removeEventListener('scroll', refloat, true); wide.removeEventListener('change', refloat); document.removeEventListener('pointerdown', outside, true); cancelAnimationFrame(floatFrame); panel?.dispose(); btn.remove(); line.remove(); },
+        dispose() { document.removeEventListener('keydown', back, true); win?.removeEventListener('resize', refloat); win?.removeEventListener('scroll', refloat, true); wide.removeEventListener('change', refloat); document.removeEventListener('pointerdown', outside, true); if (floatFrame) cancelAnimationFrame(floatFrame); panel?.dispose(); btn.remove(); line.remove(); },
     };
 }
