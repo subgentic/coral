@@ -52,6 +52,7 @@ func cmdTaskAdd(st *boardState, args []string) {
 	fs.Var(&reviewers, "reviewers", "Who reviews it, comma separated, can be repeated (\"Security Reviewer,QA Engineer\"): Coral delegates the review to them when the task is submitted (used when the orchestrator or the Operator adds the task)")
 	fs.Var(&notify, "notify", "Members told when the task completes or is approved, comma separated, can be repeated (\"DevOps,QA Engineer\"): they get the same notice with the head SHA, not only its creator")
 	completionGates := fs.String("completion-gates", "", "JSON completion gates (experimental and disabled by default)")
+	afterReview := fs.String("after-review", "", "What an approval does: done (the default) completes the task; continue gives it back to its owner, in progress, with the approval recorded, for steps planned after review (a push, a stack)")
 	remindAt := fs.String("remind-at", "", "A one-time reminder to the assignee (or the orchestrator) at that time: \"2026-10-19 21:58\", 21:58, 2026-10-19, 30m, 2h or 3d")
 	targetRelease := fs.String("target-release", "", "Plan the task for a release: v2.1.33, or next for the release whose batch is open (Operator or orchestrator)")
 	parent := fs.Int64("parent", 0, "Parent task ID")
@@ -104,6 +105,11 @@ func cmdTaskAdd(st *boardState, args []string) {
 			fmt.Fprintf(os.Stderr, "Error: %v. Nothing was created.\n", err)
 			os.Exit(2)
 		}
+	}
+	afterReviewValue, errAfterReview := afterReviewFlag(*afterReview)
+	if errAfterReview != nil {
+		fmt.Fprintf(os.Stderr, "Error: --after-review is continue or done. Nothing was created.\n")
+		os.Exit(2)
 	}
 	var gates any
 	if *completionGates != "" {
@@ -188,6 +194,9 @@ func cmdTaskAdd(st *boardState, args []string) {
 	}
 	if len(notifyNames) > 0 {
 		workflowBody["notify"] = notifyNames
+	}
+	if afterReviewValue != "" {
+		workflowBody["after_review"] = afterReviewValue
 	}
 	if *goalProposal > 0 {
 		reqBody["goal_proposal_id"] = *goalProposal

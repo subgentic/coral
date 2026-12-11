@@ -42,6 +42,8 @@ type ReviewRound struct {
 	// so the resubmission path is the one a rejection uses.
 	SentBackBy   string `json:"sent_back_by,omitempty"`
 	SentBackNote string `json:"sent_back_note,omitempty"`
+	// Continued: the round was approved and the task, made to continue after review, went back to its author in progress instead of completing (#25916).
+	Continued bool `json:"continued,omitempty"`
 	// Revision counts the patches that joined this round after it opened (the burst rule, #5689): an approval must name the revision the
 	// reviewer read, so a join never lets an approval cover a row the approver did not read.
 	Revision int `json:"revision,omitempty"`
@@ -440,6 +442,7 @@ type ReviewVerdict struct {
 	Task         *Task  // the task under review
 	ReviewTask   *Task  // the reviewer's review task, now completed
 	Complete     bool   // every reviewer approved: complete Task (as the orchestrator)
+	Continued    bool   // every reviewer approved and the task continues after review (AfterReviewContinue): it is back with Author, in progress, not completed
 	Rejected     bool   // sent back to its author
 	Author       string // the original author
 	Orchestrator string
@@ -569,6 +572,12 @@ func (s *Store) reviewVerdictAt(ctx context.Context, project string, id int64, a
 	if err := noteStep(ctx, tx, project, id, stepKind, actor, "", note); err != nil { // the verdict as a step of the task's history (#25366)
 		return nil, err
 	}
+	if approve && v.Complete && w.AfterReview == AfterReviewContinue && w.OriginalAuthor != "" { // approval means continue, not done (#25916)
+		if err := continueAfterApproval(ctx, tx, project, id, &w, round); err != nil {
+			return nil, err
+		}
+		v.Complete, v.Continued = false, true
+	}
 	if approve && v.Complete { // a playbook rule at require: an approval that would complete the task with too few reviewers is refused (#24790)
 		if err := s.requireRules(ctx, tx, project, id, w, "", "approve", actor); err != nil {
 			return nil, err
@@ -686,6 +695,41 @@ func concludeRound(ctx context.Context, tx *sqlx.Tx, project string, id int64, w
 	for _, r := range round.Reviewers {
 		v.Approvers = append(v.Approvers, r.Reviewer)
 	}
+	return nil
+}
+
+// AfterReviewContinue is TaskWorkflow.AfterReview for a task whose approval gives it back to its author instead of completing it (#25916).
+const AfterReviewContinue = "continue"
+
+// NormalizeAfterReview checks an --after-review value: "continue", or "done" (and "") for the default, completing on approval, stored as "".
+func NormalizeAfterReview(v string) (string, error) {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "", "done":
+		return "", nil
+	case AfterReviewContinue:
+		return AfterReviewContinue, nil
+	}
+	return "", fmt.Errorf("after_review must be continue or done (got %q)", clipHead(v))
+}
+
+// continueAfterApproval gives an approved task back to its author, in progress, instead of completing it (#25916: a task planned as work, review, then push). The round stays approved
+// (its approvers and the patches they approved are kept, so the merge queue still lands only those), the candidate is cleared so the author can complete the task or submit again,
+// and AfterReview is used up: a later approval completes it.
+func continueAfterApproval(ctx context.Context, tx *sqlx.Tx, project string, id int64, w *TaskWorkflow, round *ReviewRound) error {
+	now := nowUTC()
+	res, err := tx.ExecContext(ctx, "UPDATE board_tasks SET status='in_progress', assigned_to=?, "+keepWorkBeforeSQL+", claimed_at=?, edited_at=? WHERE id=? AND board_id=? AND status='review_pending'",
+		append(append([]any{w.OriginalAuthor}, keepWorkArgs(submittedAtOf(w.CompletionReview))...), now, now, id, project)...)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n != 1 {
+		return fmt.Errorf("task #%d is no longer in review", id)
+	}
+	if err := noteStep(ctx, tx, project, id, StepReopened, "Coral", "", "approved: it continues after review, back with "+w.OriginalAuthor); err != nil {
+		return err
+	}
+	round.Continued = true
+	w.CompletionReview, w.AfterReview = nil, ""
 	return nil
 }
 
