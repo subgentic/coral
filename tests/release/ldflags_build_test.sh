@@ -68,6 +68,12 @@ check .github/workflows/release.yml key
 check .github/workflows/linux-runner-dryrun.yml nokey
 check installers/build-macos.sh key
 check installers/build-linux.sh nokey
+# a local build sends no metrics unless asked (#25672, #5184): every installer line that stamps the PostHog key is the opt-in one (CORAL_POSTHOG_KEY), and the Linux and Windows scripts stamp none
+if grep -n 'config.PostHogKey' "$root"/installers/build-*.sh | grep -v 'CORAL_POSTHOG_KEY' | grep -q .; then echo "FAIL: an installer script stamps the PostHog key without the CORAL_POSTHOG_KEY opt-in"; fail=1; else echo "ok: installer scripts stamp the PostHog key only from CORAL_POSTHOG_KEY"; fi
+# the Dropbox key (#15065) is stamped by a local build the way CI does, only when DROPBOX_APP_KEY is set
+for f in installers/build-macos.sh installers/build-linux.sh; do
+  if grep -q 'config.DropboxDefaultAppKey=\$DROPBOX_APP_KEY' "$root/$f" && grep -q 'if \[ -n "\${DROPBOX_APP_KEY:-}" \]' "$root/$f"; then echo "ok: $f: stamps DropboxDefaultAppKey from DROPBOX_APP_KEY when set"; else echo "FAIL: $f: no DropboxDefaultAppKey stamp from DROPBOX_APP_KEY"; fail=1; fi
+done
 check tools/build_windows.ps1 nokey
 if grep -q 'config.DevBase' "$root/coral-go/Makefile"; then
   flags=$(flags_of "$root/coral-go/Makefile"); build "$flags" "$work/coral-make"
