@@ -25,7 +25,7 @@ let _shown = null;
 
 export function updateHeaderContext(s) {
     _shown = s || null;
-    importOnce('./agent_reminders_entry.js').then(m => m.syncRemindersEntry(_shown)).catch(() => {});
+    importOnce('./agent_bar_entries.js').then(m => m.sync(_shown)).catch(() => {}); // Reminders and Live (task #25884)
     const box = document.getElementById('terminal-header-context');
     if (!box) return;
     const { team, server } = headerContext(s);

@@ -82,3 +82,12 @@
 
 
 .coral-live .coral-live-between{justify-content:space-between}
+/* One agent's live row in Needs you (task #25884, the approved mock): chip, what is live, a badge, Review and Stop. */
+.coral-live .coral-live-nrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 12px;background:var(--bg-secondary);border-bottom:1px solid var(--border-color);font-size:var(--fs-md)}
+.coral-live .coral-live-nrow .coral-live-badge{white-space:nowrap}
+.coral-live .coral-live-nmain{flex:1;min-width:12rem}
+.coral-live .coral-live-nmain .coral-live-muted{font-size:var(--fs-md)}
+.coral-live .coral-live-chip{color:var(--error);background:color-mix(in srgb,var(--error) 14%,transparent);border:1px solid color-mix(in srgb,var(--error) 55%,transparent)}
+.coral-live .coral-live-chip-paused{color:var(--warning-text);background:color-mix(in srgb,var(--warning) 14%,transparent);border-color:color-mix(in srgb,var(--warning) 55%,transparent)}
+.coral-live .coral-live-nrow button.coral-live-danger{border-color:var(--error);color:var(--error)}
+.coral-live .coral-live-nrow p:empty{display:none}

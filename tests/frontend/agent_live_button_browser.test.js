@@ -1,0 +1,298 @@
+// Task #25884: the one-agent Coral Live button and page, built from the Operator-approved mock of task #25840 with Security's conditions (board message #328108).
+// Every state at 1280 and 390, against a FAKE server answered in the page (never the real Hub, ~/.coral or :8420): the header's Go live / Live / Stop sharing / Live paused, the page as it opens
+// (link made, the Hub's list read, kept names offered), the preview and the box, Go live, a person added and confirmed, Pause and confirm again, Stop with no confirm, the Needs you row, the Hub
+// down or refusing (never looks live), the list changing on the Hub before Go live, a Hub that cannot make the link (paste step), not at this computer, no Hub connection, and emails as text only.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const { connect } = require('./agent_view_harness');
+const { coralReady } = require('./helpers/wait');
+const { setTheme } = require('./helpers/contrast');
+const BASE = require('./test_base').BASE;
+
+const FAKE = `(() => {
+    const H = window.__lh = { links: [], viewers: [], kept: ['ana@example.com'], calls: [], hub: true, hubDown: false, createRefuse: '', seq: 0 };
+    const now = () => new Date().toISOString();
+    const linkView = l => ({ ...l, agents: [{ key: 'Lead Developer', role: 'Lead Developer', status: 'working', chat: false, in_view: true, draft_chat: false }],
+        viewers: (l.state === 'live' || l.state === 'paused') ? (H.hubDown ? { count: 0, read: false } : { count: H.viewers.length, read: true }) : undefined });
+    const vv = () => ({ viewers: H.viewers, count: H.viewers.length, max: 25, kept: H.kept.filter(e => !H.viewers.some(v => v.email === e)), kept_where: "On this computer, in Coral's data folder (live_kept_viewers.json)." });
+    const json = (b, status = 200) => Promise.resolve(new Response(JSON.stringify(b), { status, headers: { 'Content-Type': 'application/json' } }));
+    const err = (status, error) => json({ error }, status);
+    const prev = window.fetch;
+    window.fetch = (u, o = {}) => {
+        const url = new URL(String(u), location.origin); const raw = url.pathname; const at = raw.indexOf('/api/live/'); const p = at > 0 ? raw.slice(at) : raw; const m = (o.method || 'GET').toUpperCase();
+        if (!p.startsWith('/api/live/') && p !== '/api/cloud/links') return prev(u, o);
+        const body = o.body ? JSON.parse(o.body) : null;
+        const far = at > 0 || url.origin !== location.origin; H.calls.push(m + ' ' + p); if (far) (H.remote = H.remote || []).push(m + ' ' + url.origin + raw);
+        if (far && H.hubMissing) return err(404, 'not_found');
+        if (p === '/api/live/links/stop-targets') return far ? json({ links: H.links.filter(l => l.state === 'live' || l.state === 'paused').map(l => ({ id: l.id, team: l.team, agent_key: l.draft.agent_key, state: l.state })) }) : err(404, 'not_found');
+        if (p === '/api/cloud/links') return json({ links: H.hub ? [{ link_id: 'lnk-0123abcd', state: 'active', label: 'Coral Hub (app.coralhub.dev)' }] : [] });
+        if (p === '/api/live/links' && m === 'GET') return json({ links: H.links.map(linkView), team_open: false });
+        if (p === '/api/live/links' && m === 'POST') {
+            H.created = body;
+            if (H.createRefuse && !body.hub_link) return err(H.createRefuse === 'try_later' ? 503 : 409, H.createRefuse); // the server makes the id; only that create is refused
+            const l = { id: 'lv' + (++H.seq), team: body.team, hub: body.hub_link || 'srv-' + H.seq, state: 'draft', paused_reason: '', created_by: 'Operator', expires_in: 'none', delay_s: 30, period_days: 7,
+                draft: { agent_key: body.agent_key, chat_key: '', period_days: 7, expires_in: 'none', delay_s: 30 }, via: { id: 'lnk-0123abcd', name: 'Coral Hub (app.coralhub.dev)', active: true } };
+            H.links.push(l); return json(linkView(l));
+        }
+        const mm = p.match(/^\\/api\\/live\\/links\\/([^/]+)(\\/.*)?$/); const l = mm && H.links.find(x => x.id === mm[1]); const tail = mm?.[2] || '';
+        if (!l) return err(404, 'not_found');
+        if (tail === '/views') { H.views = body; l.draft.period_days = body.period_days; return json(linkView(l)); }
+        if (tail === '/viewers' && m === 'GET') return H.hubDown ? err(502, 'hub_unavailable') : json(vv());
+        if (tail === '/viewers' && m === 'POST') {
+            if (H.hubDown) return err(502, 'hub_unavailable');
+            const e = String(body.email).trim().toLowerCase(); if (!/^[^@\\s]+@[^@\\s]+$/.test(e)) return err(400, 'bad_viewer');
+            H.viewers.push({ id: 'v' + (++H.seq), email: e, added_by: 'computer' }); return json(vv());
+        }
+        const rm = tail.match(/^\\/viewers\\/([^/]+)\\/remove$/); if (rm) { H.viewers = H.viewers.filter(v => v.id !== decodeURIComponent(rm[1])); return json(vv()); }
+        if (tail === '/preview') return json({ hash: 'h-' + H.seq, frame: { v: 1, seq: 1, agents: [{ role: 'Lead Developer', status: 'working', task: 'Export times out over 500 lines' }], posts: [] } });
+        if (tail === '/go-live' || tail === '/resume' || tail === '/reconfirm') {
+            H[tail.slice(1)] = body;
+            if (H.hubDown) return err(502, 'hub_unavailable');
+            const t = new Date(Date.now() - 1000).toISOString();
+            Object.assign(l, { state: 'live', paused_reason: '', live_since: l.live_since || t, confirmed_at: t, reconfirm_due: new Date(Date.now() + 6 * 86400000).toISOString(), last_viewed_age_s: 120 });
+            return json(linkView(l));
+        }
+        if (tail === '/pause') { Object.assign(l, { state: 'paused', paused_reason: 'owner' }); return json(linkView(l)); }
+        if (tail === '/stop') { Object.assign(l, { state: 'stopped' }); return json(linkView(l)); }
+        return err(404, 'not_found');
+    };
+})()`;
+
+(async () => {
+    const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
+    const shots = process.env.CORAL_SCREENSHOT_DIR;
+    const shot = async name => { if (!shots) return; fs.mkdirSync(shots, { recursive: true }); fs.writeFileSync(`${shots}/${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png', captureBeyondViewport: false })).data, 'base64')); };
+    const text = sel => ev(`(() => { const n = document.querySelector(${JSON.stringify(sel)}); return n ? n.textContent.replace(/\\s+/g, ' ').trim() : null; })()`);
+    const click = async sel => { await waitFor(`!!document.querySelector(${JSON.stringify(sel)}) && !document.querySelector(${JSON.stringify(sel)}).disabled`, `enabled ${sel}`); await ev(`document.querySelector(${JSON.stringify(sel)}).click(); true`); };
+    const fill = (sel, v) => ev(`(() => { const i = document.querySelector(${JSON.stringify(sel)}); i.value = ${JSON.stringify(v)}; i.dispatchEvent(new Event('input')); return true; })()`);
+    const noEmailOutsidePage = async label => {
+        const out = await ev(`(() => { const page = document.querySelector('dialog.alp'); const outside = [...document.body.querySelectorAll('*')].filter(n => !page || !page.contains(n)).filter(n => n.children.length === 0 && /@example\\.com/.test(n.textContent)); const attrs = [...document.querySelectorAll('[title],[aria-label]')].filter(n => /@example\.com/.test((n.title || '') + (n.getAttribute('aria-label') || ''))); return { outside: outside.map(n => n.textContent), attrs: attrs.length, title: /@/.test(document.title) }; })()`);
+        assert.deepEqual(out, { outside: [], attrs: 0, title: false }, `${label}: no email outside the Live page, in a title or an aria-label`);
+    };
+    try {
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        for (const width of [1280, 390]) {
+            const theme = width === 1280 ? 'dark' : 'light';
+            const tag = `${width}-${theme}`;
+            await Emulation.setDeviceMetricsOverride({ width, height: 900, deviceScaleFactor: 1, mobile: false });
+            await Page.navigate({ url: BASE }); await Page.loadEventFired(); await install(); await coralReady(ev);
+            await setTheme(ev, theme);
+            await ev(FAKE);
+            await ev(`(async () => {
+                const root = window.__coralStatic || '/static/';
+                window.__rs = (await import(root + 'state.js')).state;
+                window.__rh = await import(root + 'header_context.js');
+                window.__le = await import(root + 'agent_live_entry.js');
+                const agent = window.__m.add('Lead Developer', 'LD', 2, { session_id: 'live-sid', board_project: 'billing-team', board_subscriber_id: 'Lead Developer' });
+                window.__rs.liveSessions = [window.__m.entry(agent)];
+                await window.selectLiveSession('Lead Developer', 'claude', 'live-sid', 'local');
+                window.toggleAgenticPanel?.(false);
+                window.__rh.updateHeaderContext(window.__rs.currentSession);
+            })()`);
+
+            // 1. The header, not live: "Go live" with an empty ring, in view without opening a menu.
+            await waitFor(`!!document.querySelector('#agent-live-slot .agent-live-go')`, 'Go live in the header');
+            assert.equal(await text('#agent-live-slot'), 'Go live');
+            assert.equal(await ev(`!!document.querySelector('#agent-live-slot .agent-live-dot-off')`), true, 'empty ring while off');
+            const box = await ev(`(() => { const r = document.querySelector('.agent-live-go').getBoundingClientRect(); return { w: r.width, h: r.height, right: r.right, top: !!document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('.agent-live-go') }; })()`);
+            assert.ok(box.w > 0 && box.right <= width && box.top, `${tag}: Go live is visible and reachable: ${JSON.stringify(box)}`);
+            if (width === 390) assert.ok(box.h >= 44, `${tag}: a 44px target on a phone`);
+            await shot(`live-1-header-off-${tag}`);
+
+            // 2. The page as it opens: the link is made here (a Coral-made id, scoped to this agent), the Hub's list is read, the kept name is offered with its own Add, nothing is ticked.
+            await ev(`window.__lh.viewers = [{ id: 'v-m', email: 'maya@example.com', added_by: 'owner' }, { id: 'v-j', email: 'jonas@example.com', added_by: 'owner' }]; true`);
+            await click('.agent-live-go');
+            await waitFor(`document.querySelectorAll('dialog.alp .alp-vrow').length === 3`, 'two viewers and one kept name');
+            const created = await ev(`window.__lh.created`);
+            assert.equal(created.hub_link, undefined, 'no id sent: the server makes it and creates the link on the Hub (task #25891)');
+            assert.deepEqual([created.team, created.agent_key], ['billing-team', 'Lead Developer'], 'scoped to this one agent');
+            assert.ok((await ev(`window.__lh.calls`)).includes('GET /api/live/links/lv1/viewers'), 'the list is read from the Hub on open');
+            assert.equal(await text('dialog.alp .alp-title'), 'Share a live view of this agent');
+            assert.equal(await text('.alp-vrow-kept .alp-em'), 'ana@example.com', 'a name kept after Stop is offered in the same step');
+            assert.match(await text('.alp-kept-where'), /kept on this computer, in Coral's data folder \(live_kept_viewers\.json\)/, 'says where kept names are stored');
+            assert.equal(await ev(`window.__lh.viewers.some(v => v.email === 'ana@example.com')`), false, 'the kept name is not shared until added');
+            assert.deepEqual(await ev(`[...document.querySelectorAll('.alp-period option')].map(o => o.textContent)`), ['7 days', '3 days', '1 day'], '"Ask me again" starts at 7 days, which is the top; no never');
+            assert.equal(await ev(`document.querySelector('.alp-read').disabled && document.querySelector('.alp-go').disabled`), true, 'box and Go live are off before the preview is read');
+            assert.match(await text('.alp-pv'), /Load preview/);
+            await noEmailOutsidePage(`${tag} open`);
+            await shot(`live-2-open-${tag}`);
+
+            // 3. The preview is what the frame holds: role, status and task title, no chat, no terminal, no posts. Then the box.
+            await click('.alp-load');
+            await waitFor(`!!document.querySelector('.alp-pub .alp-pubtask')`, 'preview drawn');
+            assert.deepEqual(await ev(`[...document.querySelectorAll('.alp-pub b, .alp-pub .alp-pub-mute, .alp-pub .alp-av, .alp-pubtask')].map(n => n.textContent)`), ['billing-team', 'Live · read only', 'LD', 'Lead Developer', 'Working', 'Current taskExport times out over 500 lines', 'Nothing else is on this page.'], 'preview shows role, status and task title only');
+            assert.equal(await ev(`/chat|terminal|post/i.test(document.querySelector('.alp-pub').textContent)`), false, 'no chat, terminal or posts in the preview');
+            assert.equal(await text('.alp-chk span'), 'I read the preview. Share it with the 2 people named above.');
+            await click('.alp-read');
+            await waitFor(`!document.querySelector('.alp-go').disabled`, 'Go live on after the box');
+            await shot(`live-3-ready-${tag}`);
+
+            // 4. The Hub's list changed elsewhere before Go live: the new list is shown and the box asked again; nothing goes live.
+            await ev(`window.__lh.viewers.push({ id: 'v-x', email: 'other@example.com', added_by: 'owner' }); true`);
+            await click('.alp-go');
+            await waitFor(`/changed on Coral Hub/.test(document.querySelector('.alp-error')?.textContent || '')`, 'list change caught');
+            assert.equal(await ev(`window.__lh['go-live']`), undefined, 'no go-live sent');
+            assert.equal(await ev(`document.querySelector('.alp-read').checked`), false, 'box unticked');
+            assert.equal(await text('.alp-chk span'), 'I read the preview. Share it with the 3 people named above.');
+            await ev(`[...document.querySelectorAll('dialog.alp .alp-vrow')].find(r => r.textContent.includes('other@'))?.querySelector('.alp-x').click(); true`);
+            await waitFor(`document.querySelectorAll('dialog.alp .alp-vrow:not(.alp-vrow-kept)').length === 2`, 'other removed');
+
+            // 5. The Hub down at Go live: refused, the page and the header never look live.
+            await ev(`window.__lh.hubDown = true; true`);
+            await click('.alp-read'); await click('.alp-go');
+            await waitFor(`/did not answer/.test(document.querySelector('.alp-error')?.textContent || '')`, 'hub down said');
+            assert.equal(await ev(`!!document.querySelector('.alp-card') || /Live view/.test(document.querySelector('.alp-title').textContent)`), false, 'no live state while the Hub is down');
+            assert.equal(await ev(`!!document.querySelector('#agent-live-slot .agent-live-chip')`), false, 'header not live');
+            await shot(`live-5-hub-down-${tag}`);
+            await ev(`window.__lh.hubDown = false; window.__lh.links.forEach(l => { l.state = 'draft'; }); true`);
+            await ev(`document.querySelector('dialog.alp').close(); true`);
+            await click('.agent-live-go');
+            await waitFor(`!!document.querySelector('.alp-load')`, 'reopened');
+            await click('.alp-load'); await waitFor(`!!document.querySelector('.alp-pubtask')`, 'preview again');
+
+            // 6. Go live: the hash of the preview read, read:true; the page and header show live.
+            await click('.alp-read'); await click('.alp-go');
+            await waitFor(`!!document.querySelector('.alp-card .alp-stop')`, 'live card');
+            const gl = await ev(`window.__lh['go-live']`);
+            assert.ok(/^h-\d+$/.test(gl.hash) && gl.read === true && Object.keys(gl).length === 2, `go-live sends the preview's hash and read:true: ${JSON.stringify(gl)}`);
+            assert.equal(await text('dialog.alp .alp-title'), 'Live view of this agent');
+            assert.match(await text('.alp-card'), /Live since .+ todayStarted by you at this computer.*Coral asks you again in 6 days\. Last watched 2 minutes ago, as the Hub reports\./);
+            assert.deepEqual(await ev(`[...document.querySelectorAll('.alp-card .alp-acts button')].map(b => b.textContent)`), ['Stop sharing now', 'Pause'], 'Stop and Pause (no copy link until the Hub page exists)');
+            assert.deepEqual(await ev(`[...document.querySelectorAll('.alp-vrow .alp-watched')].map(n => n.textContent)`), ['named last time'], 'no per-person watch time: the Hub rows carry none');
+            await waitFor(`!!document.querySelector('#agent-live-slot .agent-live-chip') && /Stop sharing/.test(document.querySelector('#agent-live-slot').textContent)`, 'header Live + Stop sharing');
+            await shot(`live-6-live-page-${tag}`);
+
+            // 7. A person added while live can watch at once (the Hub holds nobody back): the row says "added since last confirm" and Confirm, which reads the Hub's list again first, records the check.
+            await fill('.alp-who .alp-addrow .alp-inp', 'Sam@Example.com');
+            await click('.alp-add');
+            await waitFor(`!!document.querySelector('.alp-vrow-new')`, 'new person row');
+            assert.equal(await text('.alp-vrow-new .alp-chip-amb'), 'added since last confirm');
+            assert.equal(await text('.alp-notice'), 'Sam can watch now. Confirm to record that you checked. Confirm 3 viewers');
+            await shot(`live-7-added-${tag}`);
+            const before = await ev(`window.__lh.calls.length`);
+            await click('.alp-confirm');
+            await waitFor(`!document.querySelector('.alp-notice')`, 'confirmed');
+            const after = await ev(`window.__lh.calls.slice(${before})`);
+            assert.ok(after.indexOf('GET /api/live/links/lv1/viewers') > -1 && after.indexOf('GET /api/live/links/lv1/viewers') < after.indexOf('POST /api/live/links/lv1/reconfirm'), `the list is read before Confirm: ${after}`);
+
+            // 8. The Needs you row: stays while live, says how many people, never an email.
+            await ev(`document.querySelector('dialog.alp').close(); true`);
+            await noEmailOutsidePage(`${tag} live`);
+            await ev(`(async () => { const root = window.__coralStatic || '/static/'; window.switchNavTab('hub-inbox'); await (await import(root + 'inbox_sidebar.js')).openInboxGroup('needs'); await (await import(root + 'live_needs.js')).refreshLiveAttention(); })()`);
+            const R = '#group-table-view .coral-live-nrow';
+            await waitFor(`!!document.querySelector('${R}')`, 'the row in Needs you');
+            assert.deepEqual(await ev(`[...document.querySelector('${R}').children].map(n => n.textContent)`).then(a => a.slice(0, 1).concat(a.slice(2, 5))), ['Live', 'Stays here while live', 'Review', 'Stop sharing now']);
+            assert.equal(await text(`${R} .coral-live-nmain b`), 'Lead Developer is live for 3 people');
+            assert.match(await text(`${R} .coral-live-nmain .coral-live-muted`), /^Since .+ · started by you · last watched 2 minutes ago · 3 people can watch$/);
+            assert.equal(await ev(`/@/.test(document.querySelector('${R}').textContent)`), false, 'no email in the Needs you row');
+            assert.equal(await ev(`!!document.querySelector('${R} [data-dismiss], ${R} .dismiss')`), false, 'cannot be dismissed');
+            await noEmailOutsidePage(`${tag} needs you`);
+            await shot(`live-8-needs-you-${tag}`);
+            await ev(`window.switchNavTab('agents'); true`);
+            await ev(`(async () => { await window.selectLiveSession('Lead Developer', 'claude', 'live-sid', 'local'); window.__rh.updateHeaderContext(window.__rs.currentSession); })()`);
+            await waitFor(`!!document.querySelector('#agent-live-slot .agent-live-chip')`, 'back on the agent');
+            await shot(`live-8b-header-live-${tag}`);
+
+            // 9. Pause, then the paused page: confirm again reads the preview, ticks the box and resumes with the hash.
+            await click('#agent-live-slot .agent-live-chip');
+            await click('.alp-pause');
+            await waitFor(`!!document.querySelector('.alp-card-warn')`, 'paused card');
+            await waitFor(`/Live paused/.test(document.querySelector('#agent-live-slot').textContent)`, 'header paused');
+            await shot(`live-9-paused-${tag}`);
+            await ev(`document.querySelector('dialog.alp').close(); true`);
+            await shot(`live-9b-header-paused-${tag}`);
+            await click('#agent-live-slot .agent-live-review');
+            await waitFor(`!!document.querySelector('.alp-card-warn .alp-read-confirm')`, 'Review opens the paused page');
+            await click('.alp-read-confirm');
+            await waitFor(`!!document.querySelector('.alp-resume')`, 'box for resume');
+            assert.match(await text('.alp-chk span'), /^I read the preview\. Go on sharing it with the 3 people named above for 7 more days\.$/);
+            await click('.alp-read'); await click('.alp-resume');
+            await waitFor(`!!document.querySelector('.alp-card:not(.alp-card-warn)')`, 'live again');
+            assert.equal((await ev(`window.__lh.resume`)).hash.startsWith('h-'), true);
+            await ev(`document.querySelector('dialog.alp').close(); true`);
+
+            // 10. Stop from the header: no confirm, at once; the header is back to Go live and says what happened.
+            await waitFor(`!!document.querySelector('#agent-live-slot .agent-live-stop')`, 'stop in header');
+            await ev(`window.__confirmed = 0; window.confirm = () => { window.__confirmed++; return true; }; true`);
+            await click('#agent-live-slot .agent-live-stop');
+            await waitFor(`!!document.querySelector('#agent-live-slot .agent-live-go') && /Sharing stopped at/.test(document.getElementById('agent-live-note')?.textContent || '')`, 'stopped');
+            assert.equal(await ev(`window.__confirmed + document.querySelectorAll('dialog[open]').length`), 0, 'no are-you-sure');
+            assert.match(await text('#agent-live-note'), /^Sharing stopped at .+\. The page is closed for all 3 viewers\. What a viewer already saw cannot be taken back\.$/);
+            await shot(`live-10-stopped-${tag}`);
+
+            // 11. The next Go live makes a new link and offers the names kept after Stop again, never re-sharing them silently.
+            await ev(`window.__lh.kept = window.__lh.viewers.map(v => v.email); window.__lh.viewers = []; true`);
+            await click('.agent-live-go');
+            await waitFor(`document.querySelectorAll('.alp-vrow-kept').length === 3`, 'kept offered');
+            assert.deepEqual(await ev(`(() => { const ls = window.__lh.links; return [ls.length > 1, new Set(ls.map(l => l.hub)).size === ls.length, 'hub_link' in window.__lh.created]; })()`), [true, true, false], 'a new link (and Hub id) after Stop');
+            assert.equal(await ev(`window.__lh.viewers.length`), 0, 'nobody shared again by itself');
+            assert.equal(await text('.alp-chk span'), 'I read the preview. Share it with the 0 people named above.');
+            await click('.alp-vrow-kept .alp-kept-add');
+            await waitFor(`document.querySelectorAll('.alp-vrow-kept').length === 2 && document.querySelectorAll('.alp-vrow:not(.alp-vrow-kept)').length === 1`, 'one added back by the person');
+
+            // 12. Emails are text only: markup in an email from the Hub is shown as text, never parsed.
+            await ev(`window.__lh.viewers.push({ id: 'v-h', email: '<img src=x onerror=window.__pwned=1>@example.com', added_by: 'owner' }); true`);
+            await ev(`document.querySelector('dialog.alp').close(); true`);
+            await click('.agent-live-go');
+            await waitFor(`[...document.querySelectorAll('.alp-em')].some(n => n.textContent.startsWith('<img'))`, 'markup as text');
+            assert.equal(await ev(`!!document.querySelector('dialog.alp img') || !!window.__pwned`), false, 'no element made from an email');
+            await ev(`document.querySelector('dialog.alp').close(); window.__lh.links.forEach(l => { l.state = 'stopped'; }); true`);
+
+            // 13. A Hub that is busy: it says so, nothing is made, and no paste step. A Hub that cannot make the link (create_unavailable): the paste-a-link-id step, with the pointer to the opt-in.
+            await ev(`window.__lh.createRefuse = 'try_later'; true`);
+            await click('.agent-live-go');
+            await waitFor(`/could not make the change just now/.test(document.querySelector('dialog.alp')?.textContent || '')`, 'try later said');
+            assert.equal(await ev(`!!document.querySelector('#alp-hub-link') || !!document.querySelector('.alp-card')`), false, 'busy Hub: no paste step, never live');
+            await ev(`document.querySelector('dialog.alp').close(); true`);
+            await ev(`window.__lh.createRefuse = 'create_unavailable'; true`);
+            await click('.agent-live-go');
+            await waitFor(`!!document.querySelector('#alp-hub-link')`, 'paste step');
+            assert.match(await text('.alp-linkstep small'), /turn on "the computer may manage viewers", make the link, then paste its id here/);
+            await fill('#alp-hub-link', 'not-an-id');
+            assert.equal(await ev(`document.querySelector('.alp-linkstep .btn').disabled`), true, 'only a link id is taken');
+            await ev(`window.__lh.createRefuse = ''; true`);
+            await fill('#alp-hub-link', '0F8FAD5B-D9CB-469F-A165-70867728950E');
+            await click('.alp-linkstep .btn');
+            await waitFor(`!document.querySelector('#alp-hub-link') && !!document.querySelector('.alp-who')`, 'pasted link used');
+            assert.equal((await ev(`window.__lh.created`)).hub_link, '0f8fad5b-d9cb-469f-a165-70867728950e');
+            await shot(`live-13-paste-${tag}`);
+            await ev(`document.querySelector('dialog.alp').close(); window.__lh.links.forEach(l => { l.state = 'stopped'; }); true`);
+
+            // 14. No Hub connection: Go live off, and the line says why with Connect.
+            await ev(`window.__lh.hub = false; window.__le.syncLiveEntry(window.__rs.currentSession); true`);
+            await waitFor(`document.querySelector('.agent-live-go')?.disabled === true && /needs this computer connected to Coral Hub/.test(document.getElementById('agent-live-note')?.textContent || '')`, 'no hub');
+            assert.equal(await text('#agent-live-note'), 'Go live needs this computer connected to Coral Hub. Connect');
+            await shot(`live-14-no-hub-${tag}`);
+
+            // 15. Not at this computer (an agent shown through Coral Hub or from another server): Go live off with the reason; nothing local is read.
+            await ev(`window.__lh.hub = true; window.__lh.calls = []; window.__le.syncLiveEntry({ ...window.__rs.currentSession, server: 'https://other.example:8420' }); true`);
+            await waitFor(`/works only at the computer this agent runs on/.test(document.getElementById('agent-live-note')?.textContent || '')`, 'not local');
+            assert.equal(await ev(`document.querySelector('.agent-live-go').disabled`), true);
+            assert.deepEqual(await ev(`window.__lh.calls`), ['GET /api/live/links/stop-targets'], 'from another computer only the narrow stop-targets read');
+            await shot(`live-15-not-local-${tag}`);
+
+            // 16. Live there, opened from a phone or another computer through Coral Hub: Live and Stop only (task #25887's Stop, task #25896's read). Go live, the page and the viewers stay at that computer.
+            await ev(`window.__lh.links[window.__lh.links.length - 1].state = 'live'; window.__lh.calls = []; window.__lh.remote = []; window.__le.syncLiveEntry({ ...window.__rs.currentSession, server: 'https://other.example:8420' }); true`);
+            await waitFor(`!!document.querySelector('#agent-live-slot .agent-live-stop') && /^Live/.test(document.querySelector('#agent-live-slot .agent-live-chip')?.textContent || '')`, 'remote Live + Stop');
+            assert.equal(await ev(`document.querySelector('#agent-live-slot .agent-live-chip').tagName`), 'SPAN', 'the Live mark opens nothing from there');
+            assert.equal(await ev(`!!document.querySelector('#agent-live-slot .agent-live-go, #agent-live-slot .agent-live-review')`), false, 'no Go live or Review from there');
+            await shot(`live-16-remote-stop-${tag}`);
+            await click('#agent-live-slot .agent-live-stop');
+            await waitFor(`!!document.querySelector('#agent-live-slot .agent-live-go') && /Sharing stopped at/.test(document.getElementById('agent-live-note')?.textContent || '')`, 'stopped from the phone');
+            const remote = await ev(`window.__lh.remote`);
+            assert.ok(remote.some(c => /^POST \S+\/api\/remote\/https%3A%2F%2Fother\.example%3A8420\/api\/live\/links\/lv\d+\/stop$/.test(c)), `Stop went to that computer, through the Hub's proxy: ${remote}`);
+            assert.deepEqual(await ev(`window.__lh.calls.filter(c => !/stop-targets$/.test(c))`).then(a => a.map(c => c.replace(/lv\d+/, 'ID'))), ['POST /api/live/links/ID/stop'], 'nothing but the read and Stop through the Hub');
+            assert.equal(await ev(`window.__confirmed`), 0, 'no are-you-sure from a phone either');
+
+            // 17. The Hub has not opened the rows yet: its missing-route 404 for both the read and Stop is a plain state, said as such, not an error.
+            await ev(`window.__lh.links[window.__lh.links.length - 1].state = 'live'; window.__lh.hubMissing = true; window.__le.syncLiveEntry({ ...window.__rs.currentSession, server: 'https://other.example:8420' }); true`);
+            await waitFor(`/Stop is not available through the Hub yet\./.test(document.getElementById('agent-live-note')?.textContent || '')`, 'missing-route said');
+            assert.equal(await text('#agent-live-note'), 'Go live works only at the computer this agent runs on. Stop is not available through the Hub yet.');
+            assert.deepEqual(await ev(`[document.querySelector('.agent-live-go').disabled, !!document.querySelector('#agent-live-slot .agent-live-stop'), document.getElementById('agent-live-note').className, !!document.querySelector('dialog.alp')]`), [true, false, 'agent-live-note agent-live-why', false], 'Go live off, no Stop, a plain line (not an error), no page');
+            await shot(`live-17-hub-missing-${tag}`);
+            await ev(`window.__lh.hubMissing = false; true`);
+            console.log(`agent_live_button ${tag}: ok`);
+        }
+        console.log('agent_live_button_browser: ok (17 states at 1280 and 390)');
+    } finally { await client.close(); }
+})().catch(e => { console.error(e); process.exit(1); });
