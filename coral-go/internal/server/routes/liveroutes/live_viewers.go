@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -526,4 +527,31 @@ func createFail(w http.ResponseWriter, err error) {
 		return
 	}
 	liveFail(w, err)
+}
+
+// SetLinkStopper wires the call that tells the Hub a link is stopped (task #25947).
+func (lh *LiveHandler) SetLinkStopper(c live.LinkStopper) { lh.linkStopper = c }
+
+// tellHubStopped tells the Hub a one-agent link was stopped here (from this computer or from a phone): one call per Stop, after the link is stopped locally. The Hub revokes the link for good, so the next Go live
+// makes a new one. Best effort: whatever the Hub answers (an older Hub, the opt-in off, a cap, an audit failure, no answer) the link IS stopped here and the reply to the person does not change; only the reason word is
+// logged. A team link (no agent) and a link with no Hub link or Hub connection of its own are not told.
+func (lh *LiveHandler) tellHubStopped(ctx context.Context, l live.Link) {
+	if lh.linkStopper == nil || l.Views.AgentKey == "" || l.HubLink == "" || l.Via == "" {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), hubTimeout)
+	defer cancel()
+	err := lh.linkStopper.StopLink(ctx, l.Via, l.HubLink)
+	var rl *live.RateLimited
+	switch {
+	case err == nil:
+	case errors.Is(err, live.ErrStopUnavailable):
+		slog.Info("[live] the Hub does not take a stop; the link is stopped here", "reason", "stop_unavailable")
+	case errors.As(err, &rl):
+		slog.Warn("[live] the Hub's limit held back a stop; the link is stopped here", "reason", "rate_limited")
+	case errors.Is(err, live.ErrTryLater):
+		slog.Warn("[live] the Hub could not record a stop; the link is stopped here", "reason", "try_later")
+	default:
+		slog.Warn("[live] the Hub did not answer a stop; the link is stopped here", "reason", "hub_down")
+	}
 }

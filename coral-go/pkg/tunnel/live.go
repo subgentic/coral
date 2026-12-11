@@ -28,6 +28,8 @@ const (
 	LiveViewersRemovePath = "/live/v1/viewers/remove"
 	// The computer makes its own link on the Hub (task #25891): {id, team}. The Hub's cap on the body is 1 KiB.
 	LiveLinksCreatePath = "/live/v1/links/create"
+	// The computer tells the Hub a link is stopped (task #25947): {"link":"<id>"}. It revokes the link for good; a repeat answers the same. Same opt-in, floor and caps as create.
+	LiveLinksStopPath = "/live/v1/links/stop"
 
 	LiveMaxFrame   = 64 << 10
 	LiveMaxConfirm = 256
@@ -49,7 +51,7 @@ func liveCap(path string) int {
 		return LiveMaxPaused
 	case LiveViewersPath, LiveViewersAddPath, LiveViewersRemovePath:
 		return LiveMaxViewers
-	case LiveLinksCreatePath:
+	case LiveLinksCreatePath, LiveLinksStopPath:
 		return LiveMaxCreate
 	}
 	return 0

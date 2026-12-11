@@ -446,6 +446,7 @@ func (s *Server) registerBoardTaskRoutes(r chi.Router, boardHandler *routes.Boar
 	s.liveHandler = liveHandler
 	liveHandler.SetViewerHub(live.TunnelViewerHub{Send: s.liveSendStatus})
 	liveHandler.SetLinkCreator(live.TunnelViewerHub{Send: s.liveSendStatus})
+	liveHandler.SetLinkStopper(live.TunnelViewerHub{Send: s.liveSendStatus})
 	liveHandler.SetHubLinks(func(ctx context.Context) []routes.HubLinkInfo {
 		ls, err := store.NewCloudStore(s.db, nil).ListLinks(ctx)
 		if err != nil {

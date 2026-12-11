@@ -51,6 +51,7 @@ type LiveHandler struct {
 	// viewerHub is the Hub's list of a one-agent link's named viewers (task #25883); keptSt remembers the names on this computer.
 	viewerHub   live.ViewerHub
 	linkCreator live.LinkCreator // makes a link on the Hub (task #25891)
+	linkStopper live.LinkStopper // tells the Hub a link is stopped (task #25947)
 	keptMu      sync.Mutex
 	keptSt      *keptStore
 	cacheMu     sync.Mutex
@@ -584,7 +585,13 @@ func (lh *LiveHandler) Pause(w http.ResponseWriter, r *http.Request) {
 // refuses everyone else); every other Live action stays on this computer.
 func (lh *LiveHandler) Stop(w http.ResponseWriter, r *http.Request) {
 	if !cloud.Tunneled(r) {
-		lh.simpleWith(w, r, lh.guardStop, func(m *live.Manager, id string) (live.Link, error) { return m.Stop(id) })
+		lh.simpleWith(w, r, lh.guardStop, func(m *live.Manager, id string) (live.Link, error) {
+			l, err := m.Stop(id)
+			if err == nil {
+				lh.tellHubStopped(r.Context(), l)
+			}
+			return l, err
+		})
 		return
 	}
 	// through the Hub the answer is exactly {"outcome":"stopped"} (a repeat Stop the same): the Hub takes nothing more, and the link's views, agents and Hub link stay on this computer
@@ -597,10 +604,12 @@ func (lh *LiveHandler) Stop(w http.ResponseWriter, r *http.Request) {
 		liveErr(w, http.StatusBadRequest, "bad_views")
 		return
 	}
-	if _, err := m.Stop(chi.URLParam(r, "id")); err != nil {
+	l, err := m.Stop(chi.URLParam(r, "id"))
+	if err != nil {
 		liveFail(w, err)
 		return
 	}
+	lh.tellHubStopped(r.Context(), l)
 	routekit.WriteJSON(w, http.StatusOK, map[string]string{"outcome": "stopped"})
 }
 

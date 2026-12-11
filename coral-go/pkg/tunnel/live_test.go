@@ -95,6 +95,7 @@ func TestTheLiveKindIsTheOnlyNewConnectorOpenedKindAndTheCapsAreClosed(t *testin
 		assert.Equal(t, 512, k.pathCap(vp), vp)
 	}
 	assert.Equal(t, 1<<10, k.pathCap(LiveLinksCreatePath), "the link create takes a body of 1 KiB at most")
+	assert.Equal(t, 1<<10, k.pathCap(LiveLinksStopPath), "the link stop takes a body of 1 KiB at most (task #25947)")
 	assert.Equal(t, 64<<10, k.pathCap(LiveFramePath))
 	assert.Equal(t, 256, k.pathCap(LivePausedPath))
 	assert.Equal(t, 256, k.pathCap(LiveConfirmPath))

@@ -369,6 +369,9 @@ func decodeViewers(raw []byte) (viewersReply, error) {
 // PathLinksCreate is the Hub's call that makes a link for this computer (tunnel.LiveLinksCreatePath).
 const PathLinksCreate = "/live/v1/links/create"
 
+// PathLinksStop is the Hub's call that revokes a link for good when the computer stops it (tunnel.LiveLinksStopPath, task #25947).
+const PathLinksStop = "/live/v1/links/stop"
+
 // MaxTeamName is the longest team name the Hub takes on a create.
 const MaxTeamName = 100
 
@@ -453,6 +456,68 @@ func (h TunnelViewerHub) CreateLink(ctx context.Context, via, id, team string) e
 			return ErrHubDown // Live is off on the Hub
 		}
 		return ErrTryLater // nothing was made
+	case rep.Status == http.StatusOK && isOKBody(rep.Body):
+		return nil
+	}
+	return ErrHubDown
+}
+
+// LinkStopper tells the Hub a link was stopped here.
+type LinkStopper interface {
+	StopLink(ctx context.Context, via, id string) error
+}
+
+type stopBody struct {
+	Link string `json:"link"`
+}
+
+// ErrStopUnavailable: the Hub did not take the stop (an older Hub, the opt-in off, below the version floor, or no live capability: all the same bytes). The link is stopped here anyway; nothing is sent again.
+var ErrStopUnavailable = errors.New("stop_unavailable")
+
+// StopLink tells the Hub link id is stopped: it revokes it for good, and a repeat answers the same 200 {"ok":true}. 404 not_live (or no live capability) is ErrStopUnavailable; 429 is *RateLimited; 503 is ErrTryLater;
+// anything but exactly 200 {"ok":true} is ErrHubDown. One call at a time per link, like every call of a link.
+func (h TunnelViewerHub) StopLink(ctx context.Context, via, id string) error {
+	if h.Send == nil {
+		return ErrHubDown
+	}
+	if !hubLinkRE.MatchString(id) {
+		return ErrStopUnavailable
+	}
+	b, err := json.Marshal(stopBody{Link: id})
+	if err != nil || len(b) > MaxRequestBytes {
+		return ErrStopUnavailable
+	}
+	release, err := lockLink(ctx, id)
+	if err != nil {
+		return err
+	}
+	defer release()
+	rep, err := h.Send(ctx, via, PathLinksStop, b)
+	if errors.Is(err, tunnel.ErrLiveUnsupported) {
+		return ErrStopUnavailable
+	}
+	if err != nil {
+		return ErrHubDown
+	}
+	switch {
+	case rep.Status == http.StatusNotFound && isNotLive(rep.Body):
+		return ErrStopUnavailable
+	case rep.Status == http.StatusNotFound:
+		return ErrStopUnavailable // the unknown-path 404 of an older Hub
+	case rep.Status == http.StatusTooManyRequests:
+		d := time.Duration(rep.WaitS) * time.Second
+		if d < time.Second {
+			d = time.Second
+		}
+		if d > 24*time.Hour {
+			d = 24 * time.Hour
+		}
+		return &RateLimited{After: d}
+	case rep.Status == http.StatusServiceUnavailable:
+		if isRateLimitedWord(rep.Body) {
+			return ErrHubDown
+		}
+		return ErrTryLater
 	case rep.Status == http.StatusOK && isOKBody(rep.Body):
 		return nil
 	}
