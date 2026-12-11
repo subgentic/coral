@@ -33,6 +33,7 @@ type joinEntry struct {
 
 // joinSites is "file<TAB>function" -> its joins, by file relative to coral-go.
 var joinSites = map[string]joinEntry{
+	"internal/server/routes/liveroutes/live_viewers.go\tLiveHandler.kept":                    {1, joinOwn, "Coral's own data folder (lh.coralDir()) plus the constant file name live_kept_viewers.json: nothing from a request, a viewer or the Hub reaches the path (task #25939)"},
 	"cmd/coral-agent/artifact.go\tfetchCoralGuide":                                           {1, joinOwn, "the folder is the fresh os.MkdirTemp(coral-guide-) the function just made and the name is the constant getting-started.md: nothing from a caller or a reply reaches the path"},
 	"internal/codexplugins/plugins.go\tDiscover":                                             {2, joinContained, "the plugin and marketplace names each pass safeComponent (one plain folder name: no separator, never . or ..) before the relative path plugins/cache/<marketplace>/<plugin> is made, the version is a name from the rooted listing of that folder, and every read and listing goes through the Codex home Root, which refuses a link out of it"},
 	"internal/playbook/playbook.go\tLoad":                                                    {1, joinFixed, "fn is a name from os.ReadDir of the playbooks folder (one element, no separator), joined only with that folder; links and non-regular files are refused before any read"},

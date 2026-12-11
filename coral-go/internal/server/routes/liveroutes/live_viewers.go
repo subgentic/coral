@@ -8,13 +8,14 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/subgentic/coral/internal/fsreplace"
+	"github.com/subgentic/coral/internal/httputil"
 	"github.com/subgentic/coral/internal/live"
 	"github.com/subgentic/coral/internal/server/routes/routekit"
 )
@@ -109,7 +110,7 @@ func writeAtomic(path string, b []byte) {
 	if err := f.Close(); err != nil {
 		return
 	}
-	if err := os.Rename(tmp, path); err != nil {
+	if err := fsreplace.Rename(tmp, path); err != nil {
 		return
 	}
 	ok = true
@@ -227,8 +228,8 @@ func viewerFail(w http.ResponseWriter, err error) {
 	var rl *live.RateLimited
 	switch {
 	case errors.As(err, &rl):
-		w.Header().Set("Retry-After", strconv.Itoa(rl.Minutes()*60))
-		routekit.WriteErrorWith(w, http.StatusTooManyRequests, "try_again", map[string]any{"wait_min": rl.Minutes()})
+		// A per-action limit (the Hub's cap on adds): marked, so the dashboard shows the words and does not pause its pollers as it does for an overloaded server (task #25939).
+		httputil.WriteActionLimitBody(w, rl.Minutes()*60, map[string]any{"error": "try_again", "wait_min": rl.Minutes()})
 	case errors.Is(err, live.ErrCreateUnavailable):
 		// A plain state, not a fault: this Hub does not make links for the computer; the person pastes the link id from the Hub as before.
 		routekit.WriteErrorWith(w, http.StatusConflict, "create_unavailable", map[string]any{"message": createUnavailableText})

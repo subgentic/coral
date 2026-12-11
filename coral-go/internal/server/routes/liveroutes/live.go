@@ -360,13 +360,22 @@ func (lh *LiveHandler) countAll(ctx context.Context, links []live.Link) []*viewe
 		wg.Add(1)
 		sem <- struct{}{}
 		go func() {
-			defer safego.Recover("liveroutes/countAll") // a panic in one count leaves that link without a number; it does not take the server down
-			defer func() { <-sem; wg.Done() }()
-			counts[i] = lh.countFor(ctx, l)
+			defer safego.Recover("liveroutes/countAll")
+			// The count runs in a function that recovers its own panic and then RETURNS, so the release below happens after the panic was recovered and counted. (With wg.Done in a defer of this goroutine it ran
+			// first, wg.Wait returned, and a reader of safego.Panics() right after countAll saw the old number: the flake of TestAPanicInOneViewerCountIsRecoveredAndTheOthersAreKept, task #25939.)
+			counts[i] = lh.countOne(ctx, l)
+			<-sem
+			wg.Done()
 		}()
 	}
 	wg.Wait()
 	return counts
+}
+
+// countOne is one link's viewer count; a panic in it is recovered here (the link has no number) and it returns normally.
+func (lh *LiveHandler) countOne(ctx context.Context, l live.Link) (c *viewerCount) {
+	defer safego.Recover("liveroutes/countAll") // a panic in one count leaves that link without a number; it does not take the server down
+	return lh.countFor(ctx, l)
 }
 
 // countParallel is how many Hub calls ListLinks has in flight at once to count viewers.

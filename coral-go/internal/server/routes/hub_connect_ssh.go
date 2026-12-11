@@ -167,7 +167,7 @@ func (pr *Provisioner) ConnectCheck(w http.ResponseWriter, r *http.Request) {
 	key := strings.TrimSpace(req.Key)
 	readIt := key == "" // no key pasted: this hub reads it from that computer over SSH, once the host key is trusted (task #25919)
 	if !readIt && !validConnectKey(key) {
-		errBadRequest(w, "that API key is not valid: paste it from Settings > Remote access on that computer")
+		errBadRequest(w, "that API key is not valid: paste it from Settings > Coral Hub and remote access on that computer")
 		return
 	}
 	p.mu.Lock()
