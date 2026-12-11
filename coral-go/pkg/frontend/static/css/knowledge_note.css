@@ -33,3 +33,4 @@
 .kn-daily-edit { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
 .kn-daily-edit[hidden], .kn-daily [hidden] { display: none; }
 .kn-daily .chief-check-field { display: flex; align-items: center; gap: 8px; }
+.kn-daily-foot { display: flex; align-items: center; gap: 12px; }
