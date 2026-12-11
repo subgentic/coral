@@ -2,7 +2,11 @@ package liveroutes
 
 import (
 	"context"
+	"encoding/json"
+	"github.com/go-chi/chi/v5"
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -78,7 +82,8 @@ func TestTheOwnersPhoneCanStopALinkAndNobodyElseCan(t *testing.T) {
 
 	code, out = stop.do(lh, "", asHub("owner", phoneOwner))
 	require.Equal(t, http.StatusOK, code, "%v", out)
-	assert.Equal(t, "stopped", out["state"])
+	assert.Equal(t, "stopped", out["outcome"])
+	assert.Len(t, out, 1, "the Hub gets only the outcome")
 
 	// every other Live action is still refused to the owner's phone
 	for _, c := range liveRoutes() {
@@ -96,4 +101,89 @@ func TestTheOwnersPhoneCanStopALinkAndNobodyElseCan(t *testing.T) {
 	// a request from an agent is still refused
 	code, _ = stop.do(lh, "", func(r *http.Request) { livePerson(r); r.Header.Set(store.SessionTokenHeader, "some-agent-token") })
 	assert.Equal(t, http.StatusForbidden, code)
+}
+
+func stopTargetsCall() liveCall {
+	return liveCall{"GET", "/api/live/links/stop-targets", "", "", func(l *LiveHandler) http.HandlerFunc { return l.StopTargets }}
+}
+
+// The phone's list of what it can Stop: the owner's one-agent links, four fields each, nothing else; and Stop answers the Hub exactly {"outcome":"stopped"}, again on a repeat.
+func TestStopTargetsListsTheOwnersOneAgentLinksAndNothingMore(t *testing.T) {
+	routekittest.WithOwnerLabel(t, phoneOwner)
+	h := newLiveBoard(t)
+	lh := oneAgentHandler(t, h)
+	_, err := h.bs.Subscribe(context.Background(), "team", "Backend Dev", "backend", "sess-be", nil, "all")
+	require.NoError(t, err)
+	assert.Equal(t, tunnel.TierView, tunnel.Classify("GET", "/api/live/links/stop-targets", ""))
+	_, mode := tunnel.OwnerRoute("GET", "/api/live/links/stop-targets")
+	assert.Equal(t, tunnel.OwnerRefuse, mode)
+	assert.Equal(t, tunnel.TierNever, tunnel.Classify("GET", "/api/live/links", ""), "the full list stays on this computer")
+
+	code, out := oneAgentRoute(t, "POST", "/api/live/links").do(lh, `{"hub_link":"`+liveHub+`","team":"team","agent_key":"Backend Dev"}`, livePerson)
+	require.Equal(t, http.StatusOK, code, "%v", out)
+	id := out["id"].(string)
+
+	call := stopTargetsCall()
+	// the refusals: a grantee, another account, no role, a forged stamp, an agent
+	for name, mod := range map[string]func(*http.Request){
+		"a grantee":              asHub("grantee", "hub-user-9999ffff"),
+		"another account's mark": asHub("owner", "hub-user-9999ffff"),
+		"no role":                asHub("", phoneOwner),
+		"a forged stamp": func(r *http.Request) {
+			asHub("owner", phoneOwner)(r)
+			r.Header.Set(tunnel.ViaHeader, "not-the-secret")
+		},
+		"an agent": func(r *http.Request) {
+			asHub("owner", phoneOwner)(r)
+			r.Header.Set(store.SessionTokenHeader, "some-agent-token")
+		},
+	} {
+		code, out = call.do(lh, "", mod)
+		assert.Equal(t, http.StatusForbidden, code, name)
+		assert.Nil(t, out["links"], name)
+	}
+
+	// the owner gets id, team, agent_key and state, and no other field
+	req := httptest.NewRequest("GET", call.path, nil)
+	asHub("owner", phoneOwner)(req)
+	rec := httptest.NewRecorder()
+	lh.StopTargets(rec, req)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	var got struct {
+		Links []map[string]any `json:"links"`
+	}
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &got))
+	require.Len(t, got.Links, 1)
+	assert.Equal(t, map[string]any{"id": id, "team": "team", "agent_key": "Backend Dev", "state": "draft"}, got.Links[0])
+	var top map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &top))
+	assert.Len(t, top, 1, "only the list")
+
+	// Stop through the Hub: exactly {"outcome":"stopped"}, and the same again
+	stop := oneAgentRoute(t, "POST", "/stop")
+	stop.id = id
+	for i := 0; i < 2; i++ {
+		req := httptest.NewRequest("POST", "/api/live/links/"+id+"/stop", strings.NewReader(`{}`))
+		rctx := chi.NewRouteContext()
+		rctx.URLParams.Add("id", id)
+		req = req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
+		asHub("owner", phoneOwner)(req)
+		rec := httptest.NewRecorder()
+		lh.Stop(rec, req)
+		assert.Equal(t, http.StatusOK, rec.Code)
+		assert.JSONEq(t, `{"outcome":"stopped"}`, rec.Body.String())
+	}
+	// an unknown id is a 404
+	req = httptest.NewRequest("POST", "/api/live/links/nope/stop", strings.NewReader(`{}`))
+	rctx := chi.NewRouteContext()
+	rctx.URLParams.Add("id", "nope")
+	req = req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
+	asHub("owner", phoneOwner)(req)
+	rec = httptest.NewRecorder()
+	lh.Stop(rec, req)
+	assert.Equal(t, http.StatusNotFound, rec.Code)
+	// on this computer a Stop still answers the whole link
+	code, out = stop.do(lh, "", livePerson)
+	assert.Equal(t, http.StatusOK, code)
+	assert.Equal(t, "stopped", out["state"])
 }

@@ -221,6 +221,7 @@ GET /api/launch-disclosure view
 GET /api/launch/check launch
 GET /api/launch/where launch
 GET /api/live/links never
+GET /api/live/links/stop-targets view
 GET /api/live/links/{id}/preview never
 GET /api/member-grants never
 GET /api/merges never

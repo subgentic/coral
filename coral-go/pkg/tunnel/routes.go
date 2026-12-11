@@ -309,6 +309,8 @@ var routeTable = cat(
 	owner(OwnerRefuse, rules(http.MethodPost, TierInteract, "/api/artifacts/{hex64}/review-drafts")),
 	// Coral Live (#25887): the one Live action a phone may take, Stop (Security's condition 2 on #25883). The owner's alone; go live, pause, confirm, resume, the views and the viewer names stay on this computer.
 	owner(OwnerRefuse, rules(http.MethodPost, TierInteract, "/api/live/links/{id}/stop")),
+	// the phone's list of which one-agent links it can Stop (#25896): id, team, agent_key and state only; the full link list stays on this computer.
+	owner(OwnerRefuse, rules(http.MethodGet, TierView, "/api/live/links/stop-targets")),
 	owner(OwnerRefuse, rules(http.MethodPatch, TierInteract, "/api/artifacts/{hex64}/review-drafts/{id}")),
 	owner(OwnerRefuse, rules(http.MethodDelete, TierInteract, "/api/artifacts/{hex64}/review-drafts/{id}")),
 	// Send comments (#21194): hands the owner's own words (redacted, quoted as data) to an agent as ONE message, so it is agent input: Launch, as a comment's send is, and the OWNER's alone.

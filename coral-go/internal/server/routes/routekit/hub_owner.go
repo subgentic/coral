@@ -159,6 +159,7 @@ var OwnerRefusals = map[string]string{
 	tunnel.OwnerRouteKey("POST", "/api/artifacts/{hex64}/comments/{id}/send"):                       TextCommentsOwnerOnly,
 	tunnel.OwnerRouteKey("POST", "/api/artifacts/{hex64}/comment-images"):                           TextCommentsOwnerOnly,
 	tunnel.OwnerRouteKey("POST", "/api/live/links/{id}/stop"):                                       TextLiveStopOwnerOnly,
+	tunnel.OwnerRouteKey("GET", "/api/live/links/stop-targets"):                                     TextLiveStopOwnerOnly,
 	tunnel.OwnerRouteKey("GET", "/api/artifacts/{hex64}/review-drafts"):                             DraftsOwnerOnly,
 	tunnel.OwnerRouteKey("POST", "/api/artifacts/{hex64}/review-drafts"):                            DraftsOwnerOnly,
 	tunnel.OwnerRouteKey("PATCH", "/api/artifacts/{hex64}/review-drafts/{id}"):                      DraftsOwnerOnly,

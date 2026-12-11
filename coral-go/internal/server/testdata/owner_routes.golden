@@ -61,6 +61,7 @@ GET /api/device-keys/link launch owner-only
 GET /api/device-keys/list launch owner-only
 GET /api/goals view owner-sees
 GET /api/launch-disclosure view owner-only
+GET /api/live/links/stop-targets view owner-only
 GET /api/merges/queues view owner-only
 GET /api/merges/queues/{id} view owner-only
 GET /api/needs-you view owner-only

@@ -160,7 +160,8 @@ func TestHubSweepNoHomeInAnyViewRoute(t *testing.T) {
 		"/api/board-seats/foreign": true, "/api/board/{project}/goal-requests": true, "/api/board/{project}/groups": true, "/api/board/{project}/groups/{groupID}/members": true, "/api/board/{project}/messages/check": true, "/api/board/{project}/peek": true, "/api/board/{project}/queue": true, "/api/board/{project}/reminder": true, "/api/board/{project}/waits": true, "/api/board/{project}/waits/poll": true, "/api/resources/{name}": true, "/api/search-access/log": true, "/api/sessions/live/{name}/waiting": true, "/api/sessions/live/{sessionID}/agent-candidate": true, "/api/sessions/resolve": true, "/api/tasks/runs": true, "/api/tasks/runs/{runID}": true, "/api/teams/detail/{name}/uncommitted": true, "/api/waiting-on-agent": true,
 		"/api/queues":           true,                                                                                                                                                       // summary counts only; the sweep must prove non-owner refusal before the owner read (#24877)
 		"/api/queues/templates": true, "/api/queues/{name}": true, "/api/spend-queues": true, "/api/spend-queues/{name}": true, "/api/merges/queues": true, "/api/merges/queues/{id}": true, // the queue detail reads are the owner's alone through the hub (task #25576)
-		"/api/resources": true} // the resource queue's list is the owner's alone through the hub, notes redacted (#16140)
+		"/api/live/links/stop-targets": true, // which one-agent Live links a phone can Stop: the owner's alone, four fields each (#25896)
+		"/api/resources":               true} // the resource queue's list is the owner's alone through the hub, notes redacted (#16140)
 
 	golden, err := os.ReadFile("testdata/cloud_routes.golden")
 	require.NoError(t, err)

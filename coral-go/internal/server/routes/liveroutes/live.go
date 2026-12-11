@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -500,7 +501,57 @@ func (lh *LiveHandler) Pause(w http.ResponseWriter, r *http.Request) {
 // Stop: POST /api/live/links/{id}/stop {}: at once, and it wins. The one Live action a phone may take (#25887): through Coral Hub only the account this computer is linked to (the table's owner row
 // refuses everyone else); every other Live action stays on this computer.
 func (lh *LiveHandler) Stop(w http.ResponseWriter, r *http.Request) {
-	lh.simpleWith(w, r, lh.guardStop, func(m *live.Manager, id string) (live.Link, error) { return m.Stop(id) })
+	if !cloud.Tunneled(r) {
+		lh.simpleWith(w, r, lh.guardStop, func(m *live.Manager, id string) (live.Link, error) { return m.Stop(id) })
+		return
+	}
+	// through the Hub the answer is exactly {"outcome":"stopped"} (a repeat Stop the same): the Hub takes nothing more, and the link's views, agents and Hub link stay on this computer
+	m, ok := lh.guardStop(w, r)
+	if !ok {
+		return
+	}
+	var empty struct{}
+	if err := routekit.DecodeJSONStrict(r, &empty); err != nil && !errors.Is(err, io.EOF) {
+		liveErr(w, http.StatusBadRequest, "bad_views")
+		return
+	}
+	if _, err := m.Stop(chi.URLParam(r, "id")); err != nil {
+		liveFail(w, err)
+		return
+	}
+	routekit.WriteJSON(w, http.StatusOK, map[string]string{"outcome": "stopped"})
+}
+
+// maxStopTargets is the most links StopTargets lists.
+const maxStopTargets = 100
+
+type stopTarget struct {
+	ID       string     `json:"id"`
+	Team     string     `json:"team"`
+	AgentKey string     `json:"agent_key"`
+	State    live.State `json:"state"`
+}
+
+// StopTargets: GET /api/live/links/stop-targets -> {"links":[{id,team,agent_key,state}]}: the owner's one-agent links a phone can Stop (#25896), in id order, at most 100. Nothing else about a link is in it: no viewer,
+// no address, no Hub link. The same owner checks as Stop.
+func (lh *LiveHandler) StopTargets(w http.ResponseWriter, r *http.Request) {
+	m, ok := lh.guardStop(w, r)
+	if !ok {
+		return
+	}
+	_ = m.Tick(r.Context())
+	out := []stopTarget{}
+	for _, l := range m.List() {
+		if l.Views.AgentKey == "" {
+			continue
+		}
+		out = append(out, stopTarget{ID: l.ID, Team: l.Team, AgentKey: l.Views.AgentKey, State: l.State})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	if len(out) > maxStopTargets {
+		out = out[:maxStopTargets]
+	}
+	routekit.WriteJSON(w, http.StatusOK, map[string]any{"links": out})
 }
 
 // guardStop is guard for Stop: a request from this computer goes the usual way; one through the Hub must be the connector's own stamped request from the owner of this computer's link.
@@ -534,6 +585,7 @@ func (lh *LiveHandler) guardStop(w http.ResponseWriter, r *http.Request) (*live.
 func (lh *LiveHandler) Register(r chi.Router) {
 	r.Get("/api/live/links", lh.ListLinks)
 	r.Post("/api/live/links", lh.CreateLink)
+	r.Get("/api/live/links/stop-targets", lh.StopTargets)
 	r.Put("/api/live/links/{id}/views", lh.SetViews)
 	r.Get("/api/live/links/{id}/preview", lh.Preview)
 	r.Post("/api/live/links/{id}/go-live", lh.GoLive)

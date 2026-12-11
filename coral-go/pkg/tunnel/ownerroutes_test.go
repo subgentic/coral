@@ -96,7 +96,7 @@ func TestTheOwnerTableAgreesWithTheHandWrittenListItReplaced(t *testing.T) {
 				continue
 			}
 			// A phone's Stop of a Coral Live link (#25887) is new: the old list never had it.
-			if m == http.MethodPost && strings.HasPrefix(p, "/api/live/links/") && strings.HasSuffix(p, "/stop") {
+			if p == "/api/live/links/stop-targets" || m == http.MethodPost && strings.HasPrefix(p, "/api/live/links/") && strings.HasSuffix(p, "/stop") {
 				continue
 			}
 			// The team glossary through the Hub (#24907) is new: the old list never had it.
