@@ -801,6 +801,7 @@ b GET /api/relayed-grant-notices
 b POST /api/relayed-grant-notices/{id}/revoke
 b GET /api/cloud/devices/{kid}/signed-grants
 b GET /api/live/links
+b GET /api/live/links/stop-targets
 b POST /api/live/links
 b PUT /api/live/links/{id}/views
 b GET /api/live/links/{id}/preview
@@ -809,6 +810,9 @@ b POST /api/live/links/{id}/reconfirm
 b POST /api/live/links/{id}/pause
 b POST /api/live/links/{id}/resume
 b POST /api/live/links/{id}/stop
+b GET /api/live/links/{id}/viewers
+b POST /api/live/links/{id}/viewers
+b POST /api/live/links/{id}/viewers/{vid}/remove
 
 a GET /api/board/{project}/workers
 a GET /api/board/{project}/workers/{name}

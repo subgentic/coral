@@ -17,6 +17,7 @@ var pairRecordedRoutes = routes.PairRecorded{
 	"POST /api/hub-auto-accept":         true,
 	"PUT /api/custom-models":            true,
 	"PUT /api/custom-modes":             true,
+	"POST /api/live/links/{id}/stop":    true, // a phone's Stop of a Live link (#25887); the row keeps the stamp, never the link id
 
 	// Batch 2 (#20369): artifacts, Dropbox, the upload, saved messages and pinned folders.
 	"DELETE /api/artifacts/{id}":                      true,

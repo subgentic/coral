@@ -61,6 +61,7 @@ GET /api/device-keys/link launch owner-only
 GET /api/device-keys/list launch owner-only
 GET /api/goals view owner-sees
 GET /api/launch-disclosure view owner-only
+GET /api/live/links/stop-targets view owner-only
 GET /api/merges/queues view owner-only
 GET /api/merges/queues/{id} view owner-only
 GET /api/needs-you view owner-only
@@ -155,6 +156,7 @@ POST /api/dropbox/prepare interact owner-only-hub
 POST /api/dropbox/push interact owner-only-hub
 POST /api/dropbox/shared interact owner-only-hub
 POST /api/hub-auto-accept launch owner-only-hub
+POST /api/live/links/{id}/stop interact owner-only
 POST /api/saved interact owner-only
 POST /api/scheduled/runs/{runID}/seen interact owner-sees
 POST /api/scheduled/validate-cron view owner-only

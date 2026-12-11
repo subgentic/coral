@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -46,6 +47,11 @@ type LiveHandler struct {
 	sessions live.SessionLookup
 	chatRead live.ChatReader
 	// activeCache keeps the set of active Hub links for linkActiveTTL: the pusher asks twice per link every second and each ask was a store read.
+	// viewerHub is the Hub's list of a one-agent link's named viewers (task #25883); keptSt remembers the names on this computer.
+	viewerHub   live.ViewerHub
+	linkCreator live.LinkCreator // makes a link on the Hub (task #25891)
+	keptMu      sync.Mutex
+	keptSt      *keptStore
 	cacheMu     sync.Mutex
 	cacheAt     time.Time
 	cacheActive map[string]bool
@@ -251,6 +257,10 @@ func liveFail(w http.ResponseWriter, err error) {
 		liveErr(w, http.StatusBadRequest, "not_read")
 	case errors.Is(err, live.ErrBadViews):
 		liveErr(w, http.StatusBadRequest, "bad_views")
+	case errors.Is(err, live.ErrHubDown):
+		liveErr(w, http.StatusBadGateway, "hub_unavailable")
+	case errors.Is(err, live.ErrHubRevoked):
+		liveErr(w, http.StatusConflict, "link_stopped")
 	default:
 		liveErr(w, http.StatusInternalServerError, "internal")
 	}
@@ -295,6 +305,8 @@ type liveLinkView struct {
 	ChatOffWhy   string          `json:"chat_off_why,omitempty"`
 	Draft        liveDraftView   `json:"draft"`
 	Via          liveVia         `json:"via"`
+	// Viewers is "N people can watch" for a one-agent link that is live or paused, read from the Hub when the answer was made; Read false means the Hub did not say.
+	Viewers *viewerCount `json:"viewers,omitempty"`
 }
 
 func tp(t time.Time) *time.Time {
@@ -344,7 +356,9 @@ func (lh *LiveHandler) ListLinks(w http.ResponseWriter, r *http.Request) {
 	_ = m.Tick(r.Context())
 	out := []liveLinkView{}
 	for _, l := range m.List() {
-		out = append(out, lh.view(r.Context(), m, l))
+		v := lh.view(r.Context(), m, l)
+		v.Viewers = lh.countFor(r.Context(), l)
+		out = append(out, v)
 	}
 	routekit.WriteJSON(w, http.StatusOK, map[string]any{"links": out, "team_open": lh.open}) // team_open: whether a team link can be made (the Settings section is for those; a one-agent link has no screen yet)
 }
@@ -377,6 +391,16 @@ func (lh *LiveHandler) CreateLink(w http.ResponseWriter, r *http.Request) {
 	}
 	var l live.Link
 	var err error
+	if strings.TrimSpace(body.HubLink) == "" && strings.TrimSpace(body.AgentKey) != "" {
+		// No pasted link id: Coral makes the link on the Hub itself (task #25891). A Hub that does not (older, opt-in off, below the version floor) answers create_unavailable and the page asks for the pasted id as before.
+		l, err = lh.createOnHub(r.Context(), m, body.Team, via, body.AgentKey)
+		if err != nil {
+			createFail(w, err)
+			return
+		}
+		routekit.WriteJSON(w, http.StatusOK, lh.view(r.Context(), m, l))
+		return
+	}
 	if strings.TrimSpace(body.AgentKey) != "" { // a blank key is no scope: it is the team link, which is shut while only the one-agent scope is open (403)
 		l, err = m.CreateScoped(r.Context(), body.HubLink, body.Team, "Operator", via, body.AgentKey)
 	} else {
@@ -438,12 +462,20 @@ func (lh *LiveHandler) GoLive(w http.ResponseWriter, r *http.Request) {
 		liveErr(w, http.StatusBadRequest, "bad_views")
 		return
 	}
+	vc, ok := lh.readViewersBefore(w, r, m) // the Hub's list, fresh: a Hub that is down or refusing means this does not go live
+	if !ok {
+		return
+	}
 	l, err := m.GoLive(r.Context(), chi.URLParam(r, "id"), b.Hash, b.Read)
 	if err != nil {
 		liveFail(w, err)
 		return
 	}
-	routekit.WriteJSON(w, http.StatusOK, lh.view(r.Context(), m, l))
+	v := lh.view(r.Context(), m, l)
+	if vc != nil {
+		v.Viewers = vc
+	}
+	routekit.WriteJSON(w, http.StatusOK, v)
 }
 
 // Resume: POST /api/live/links/{id}/resume {hash}: a person's confirm after a pause.
@@ -457,16 +489,28 @@ func (lh *LiveHandler) Resume(w http.ResponseWriter, r *http.Request) {
 		liveErr(w, http.StatusBadRequest, "bad_views")
 		return
 	}
+	vc, ok := lh.readViewersBefore(w, r, m)
+	if !ok {
+		return
+	}
 	l, err := m.Resume(r.Context(), chi.URLParam(r, "id"), b.Hash)
 	if err != nil {
 		liveFail(w, err)
 		return
 	}
-	routekit.WriteJSON(w, http.StatusOK, lh.view(r.Context(), m, l))
+	v := lh.view(r.Context(), m, l)
+	if vc != nil {
+		v.Viewers = vc
+	}
+	routekit.WriteJSON(w, http.StatusOK, v)
 }
 
 func (lh *LiveHandler) simple(w http.ResponseWriter, r *http.Request, do func(m *live.Manager, id string) (live.Link, error)) {
-	m, ok := lh.guard(w, r)
+	lh.simpleWith(w, r, lh.guard, do)
+}
+
+func (lh *LiveHandler) simpleWith(w http.ResponseWriter, r *http.Request, guard func(http.ResponseWriter, *http.Request) (*live.Manager, bool), do func(m *live.Manager, id string) (live.Link, error)) {
+	m, ok := guard(w, r)
 	if !ok {
 		return
 	}
@@ -485,7 +529,14 @@ func (lh *LiveHandler) simple(w http.ResponseWriter, r *http.Request, do func(m 
 
 // Reconfirm: POST /api/live/links/{id}/reconfirm {}.
 func (lh *LiveHandler) Reconfirm(w http.ResponseWriter, r *http.Request) {
-	lh.simple(w, r, func(m *live.Manager, id string) (live.Link, error) { return m.Reconfirm(id) })
+	lh.simple(w, r, func(m *live.Manager, id string) (live.Link, error) {
+		if l, err := m.Get(id); err == nil && l.Views.AgentKey != "" { // a confirm reads the Hub's list again first
+			if _, err := lh.hubList(r.Context(), l); err != nil && !errors.Is(err, live.ErrViewersUnsupported) {
+				return live.Link{}, err
+			}
+		}
+		return m.Reconfirm(id)
+	})
 }
 
 // Pause: POST /api/live/links/{id}/pause {}.
@@ -493,15 +544,94 @@ func (lh *LiveHandler) Pause(w http.ResponseWriter, r *http.Request) {
 	lh.simple(w, r, func(m *live.Manager, id string) (live.Link, error) { return m.Pause(id) })
 }
 
-// Stop: POST /api/live/links/{id}/stop {}: local, at once, and it wins.
+// Stop: POST /api/live/links/{id}/stop {}: at once, and it wins. The one Live action a phone may take (#25887): through Coral Hub only the account this computer is linked to (the table's owner row
+// refuses everyone else); every other Live action stays on this computer.
 func (lh *LiveHandler) Stop(w http.ResponseWriter, r *http.Request) {
-	lh.simple(w, r, func(m *live.Manager, id string) (live.Link, error) { return m.Stop(id) })
+	if !cloud.Tunneled(r) {
+		lh.simpleWith(w, r, lh.guardStop, func(m *live.Manager, id string) (live.Link, error) { return m.Stop(id) })
+		return
+	}
+	// through the Hub the answer is exactly {"outcome":"stopped"} (a repeat Stop the same): the Hub takes nothing more, and the link's views, agents and Hub link stay on this computer
+	m, ok := lh.guardStop(w, r)
+	if !ok {
+		return
+	}
+	var empty struct{}
+	if err := routekit.DecodeJSONStrict(r, &empty); err != nil && !errors.Is(err, io.EOF) {
+		liveErr(w, http.StatusBadRequest, "bad_views")
+		return
+	}
+	if _, err := m.Stop(chi.URLParam(r, "id")); err != nil {
+		liveFail(w, err)
+		return
+	}
+	routekit.WriteJSON(w, http.StatusOK, map[string]string{"outcome": "stopped"})
+}
+
+// maxStopTargets is the most links StopTargets lists.
+const maxStopTargets = 100
+
+type stopTarget struct {
+	ID       string     `json:"id"`
+	Team     string     `json:"team"`
+	AgentKey string     `json:"agent_key"`
+	State    live.State `json:"state"`
+}
+
+// StopTargets: GET /api/live/links/stop-targets -> {"links":[{id,team,agent_key,state}]}: the owner's one-agent links a phone can Stop (#25896), in id order, at most 100. Nothing else about a link is in it: no viewer,
+// no address, no Hub link. The same owner checks as Stop.
+func (lh *LiveHandler) StopTargets(w http.ResponseWriter, r *http.Request) {
+	m, ok := lh.guardStop(w, r)
+	if !ok {
+		return
+	}
+	_ = m.Tick(r.Context())
+	out := []stopTarget{}
+	for _, l := range m.List() {
+		if l.Views.AgentKey == "" {
+			continue
+		}
+		out = append(out, stopTarget{ID: l.ID, Team: l.Team, AgentKey: l.Views.AgentKey, State: l.State})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	if len(out) > maxStopTargets {
+		out = out[:maxStopTargets]
+	}
+	routekit.WriteJSON(w, http.StatusOK, map[string]any{"links": out})
+}
+
+// guardStop is guard for Stop: a request from this computer goes the usual way; one through the Hub must be the connector's own stamped request from the owner of this computer's link.
+func (lh *LiveHandler) guardStop(w http.ResponseWriter, r *http.Request) (*live.Manager, bool) {
+	if !cloud.Tunneled(r) {
+		return lh.guard(w, r)
+	}
+	if !lh.open && !lh.oneAgent {
+		liveErr(w, http.StatusNotFound, "live_closed")
+		return nil, false
+	}
+	if !cloud.TunneledAuthentic(r) || routekit.RefuseNonOwner(w, r) {
+		if !cloud.TunneledAuthentic(r) {
+			liveErr(w, http.StatusForbidden, "operator_only")
+		}
+		return nil, false
+	}
+	if !routekit.HubOwnerRequest(r).Owner || !routekit.HumanInputCaller(r) { // fail closed: the owner stamp, checked by the same code as every owner route
+		liveErr(w, http.StatusForbidden, "owner_only")
+		return nil, false
+	}
+	m, err := lh.manager()
+	if err != nil {
+		liveErr(w, http.StatusInternalServerError, "internal")
+		return nil, false
+	}
+	return m, true
 }
 
 // Register mounts the Coral Live routes on r (the server gives it the router with its sign-in-link refusal).
 func (lh *LiveHandler) Register(r chi.Router) {
 	r.Get("/api/live/links", lh.ListLinks)
 	r.Post("/api/live/links", lh.CreateLink)
+	r.Get("/api/live/links/stop-targets", lh.StopTargets)
 	r.Put("/api/live/links/{id}/views", lh.SetViews)
 	r.Get("/api/live/links/{id}/preview", lh.Preview)
 	r.Post("/api/live/links/{id}/go-live", lh.GoLive)
@@ -509,4 +639,7 @@ func (lh *LiveHandler) Register(r chi.Router) {
 	r.Post("/api/live/links/{id}/pause", lh.Pause)
 	r.Post("/api/live/links/{id}/resume", lh.Resume)
 	r.Post("/api/live/links/{id}/stop", lh.Stop)
+	r.Get("/api/live/links/{id}/viewers", lh.ListViewers)
+	r.Post("/api/live/links/{id}/viewers", lh.AddViewer)
+	r.Post("/api/live/links/{id}/viewers/{vid}/remove", lh.RemoveViewer)
 }

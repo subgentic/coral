@@ -158,6 +158,8 @@ var OwnerRefusals = map[string]string{
 	tunnel.OwnerRouteKey("DELETE", "/api/artifacts/{hex64}/comments/lock"):                          TextCommentsOwnerOnly,
 	tunnel.OwnerRouteKey("POST", "/api/artifacts/{hex64}/comments/{id}/send"):                       TextCommentsOwnerOnly,
 	tunnel.OwnerRouteKey("POST", "/api/artifacts/{hex64}/comment-images"):                           TextCommentsOwnerOnly,
+	tunnel.OwnerRouteKey("POST", "/api/live/links/{id}/stop"):                                       TextLiveStopOwnerOnly,
+	tunnel.OwnerRouteKey("GET", "/api/live/links/stop-targets"):                                     TextLiveStopOwnerOnly,
 	tunnel.OwnerRouteKey("GET", "/api/artifacts/{hex64}/review-drafts"):                             DraftsOwnerOnly,
 	tunnel.OwnerRouteKey("POST", "/api/artifacts/{hex64}/review-drafts"):                            DraftsOwnerOnly,
 	tunnel.OwnerRouteKey("PATCH", "/api/artifacts/{hex64}/review-drafts/{id}"):                      DraftsOwnerOnly,
@@ -278,6 +280,9 @@ const TextHubSwitchOwnerOnly = "Only the Coral Hub account this computer is link
 const TextHubAutoAcceptOwnerOnly = "through Coral Hub only the account this computer is linked to can turn Coral Hub auto-accept on or off; on this computer use Settings > Coral Hub and remote access"
 
 const TextHubDropboxOwnerOnly = "through Coral Hub only the account this computer is linked to can share a file to Dropbox (#16109)"
+
+// TextLiveStopOwnerOnly refuses a non-owner a phone Stop of a Coral Live link (#25887).
+const TextLiveStopOwnerOnly = "through Coral Hub only the account this computer is linked to can stop a Live link"
 
 const DraftsOwnerOnly = "through Coral Hub only the account this computer is linked to can keep review drafts (#21189)"
 

@@ -62,6 +62,16 @@ var (
 	ErrBadAgent        = errors.New("bad_agent") // the agent key of a one-agent link is not an agent of that team that can be shown (unknown, archived, or no key)
 )
 
+// MaxOneAgentPeriod is the longest "Ask me again" of a one-agent link: 7 days, and there is no "never" (Security, task #25883). It is also the default.
+const MaxOneAgentPeriod = 7
+
+func defaultPeriod(agentKey string) int {
+	if agentKey != "" {
+		return MaxOneAgentPeriod
+	}
+	return MaxPeriod
+}
+
 // Views is the draft the owner edits. It changes nothing that is pushed (MUST A) until a new go-live names the hash of what was previewed.
 type Views struct {
 	// AgentKey scopes the link to ONE agent (task #23720): the frame is a roster of that agent alone, with its status, role and current task title, no board posts, no chat, no other agent. "" is the whole team.
@@ -283,6 +293,28 @@ func (m *Manager) CreateScoped(ctx context.Context, hubLink, team, by, via, agen
 	return m.create(hubLink, team, by, via, agentKey)
 }
 
+// CreateScopedNew makes a draft scoped to ONE agent with a new Hub link id that Coral makes: everything is checked first (so the Hub makes nothing for a draft that would be refused), then mint
+// makes the link on the Hub under the new id, and only when it says yes the draft is made. A mint error leaves nothing here.
+func (m *Manager) CreateScopedNew(ctx context.Context, team, by, via, agentKey string, mint func(ctx context.Context, id string) error) (Link, error) {
+	if strings.TrimSpace(agentKey) == "" || strings.TrimSpace(team) == "" {
+		return Link{}, ErrBadAgent
+	}
+	if err := m.checkAgent(ctx, team, agentKey); err != nil {
+		return Link{}, err
+	}
+	if m.cfg.LinkActive == nil || !m.cfg.LinkActive(via) {
+		return Link{}, ErrBadVia
+	}
+	id := NewHubLinkID()
+	if id == "" {
+		return Link{}, ErrBadHubLink
+	}
+	if err := mint(ctx, id); err != nil {
+		return Link{}, err
+	}
+	return m.create(id, team, by, via, agentKey)
+}
+
 // checkAgent says whether key names a team agent that can be shown: it has a key, and is not archived or gone.
 func (m *Manager) checkAgent(ctx context.Context, team, key string) error {
 	rows, err := m.cfg.Source(team).Agents(ctx)
@@ -318,7 +350,7 @@ func (m *Manager) create(hubLink, team, by, via, agentKey string) (Link, error) 
 	}
 	now := m.cfg.Clock.Now()
 	l := &Link{ID: m.cfg.NewID(), HubLink: hubLink, Team: team, CreatedBy: by, State: StateDraft, CreatedAt: now, Computer: m.cfg.Computer, Via: via,
-		Views: Views{AgentKey: agentKey, PeriodDays: MaxPeriod, ExpiresIn: "none", DelayS: 30}}
+		Views: Views{AgentKey: agentKey, PeriodDays: defaultPeriod(agentKey), ExpiresIn: "none", DelayS: 30}}
 	m.links[l.ID] = l
 	m.order = append(m.order, l.ID)
 	return *l, m.saveLocked()
@@ -327,9 +359,9 @@ func (m *Manager) create(hubLink, team, by, via, agentKey string) (Link, error) 
 // SetViews replaces the draft. Any change voids a preview (the hash changes) and nothing is pushed differently until a new go-live (MUST A).
 func (m *Manager) SetViews(ctx context.Context, id string, v Views) (Link, error) {
 	if v.PeriodDays == 0 {
-		v.PeriodDays = MaxPeriod
+		v.PeriodDays = defaultPeriod(v.AgentKey)
 	}
-	if v.PeriodDays < 1 || v.PeriodDays > MaxPeriod {
+	if v.PeriodDays < 1 || v.PeriodDays > MaxPeriod || (v.AgentKey != "" && v.PeriodDays > MaxOneAgentPeriod) {
 		return Link{}, ErrBadPeriod
 	}
 	switch v.ExpiresIn {

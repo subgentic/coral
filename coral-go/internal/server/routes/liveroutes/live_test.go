@@ -116,6 +116,9 @@ func TestEveryLiveRouteRefusesAnAgentTheHubAndAScript(t *testing.T) {
 
 func TestLiveRoutesNeverGoThroughTheHub(t *testing.T) {
 	for _, c := range liveRoutes() {
+		if c.method == "POST" && strings.HasSuffix(c.path, "/stop") {
+			continue // the one Live action a phone may take (task #25887), tested in live_stop_phone_test.go
+		}
 		assert.Equal(t, tunnel.TierNever, tunnel.Classify(c.method, c.path, ""), c.method+" "+c.path)
 	}
 }
@@ -387,4 +390,19 @@ func TestTheLiveTickerDoesNothingWhileTheGateIsShutAndPushesWhenOpen(t *testing.
 	case <-time.After(5 * time.Second):
 		t.Fatal("the open ticker sent nothing")
 	}
+}
+
+// doVid is do with the {vid} URL parameter set.
+func (c liveCall) doVid(lh *LiveHandler, vid string) (int, map[string]any) {
+	req := httptest.NewRequest(c.method, c.path, bytes.NewReader([]byte(`{}`)))
+	rctx := chi.NewRouteContext()
+	rctx.URLParams.Add("id", c.id)
+	rctx.URLParams.Add("vid", vid)
+	req = req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
+	livePerson(req)
+	rec := httptest.NewRecorder()
+	c.fn(lh)(rec, req)
+	var out map[string]any
+	_ = json.Unmarshal(rec.Body.Bytes(), &out)
+	return rec.Code, out
 }
