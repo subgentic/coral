@@ -426,10 +426,9 @@ func runForeground(host string, port int, noBrowser, debugMode bool, backendType
 	}
 	// The window this start opens is followed until it has run: one that dies starting is started again, then said (#25923).
 	startup := &startupWindow{reopen: showWindow, notify: notifyTray, sleep: time.Sleep}
-	windowExited = startup.exited
+	windowStarted, windowExited = startup.started, startup.exited
 	showWindowAtStart := func() bool {
-		startup.opened()
-		opened := showWindow()
+		opened := startup.open(showWindow)
 		afterWindowShown(opened, raiseAfterUpdate, func() bool {
 			return raiseOnce(raiseCoralAppNow, 10, 500*time.Millisecond, time.Sleep)
 		})
@@ -844,10 +843,11 @@ func appForDataDir(args []string, dataDir string) bool {
 	return false
 }
 
-// updateRelaunchAt is when the updater started the app this tray runs from, zero when this start is not an update's relaunch; windowExited is told how each native window ended (the
-// start's window is followed, #25923). Both are set once by runForeground before any window opens.
+// updateRelaunchAt is when the updater started the app this tray runs from, zero when this start is not an update's relaunch; windowStarted is told the pid of each native window
+// launched and windowExited how each ended (the start's own window is followed, #25923, #25932). All are set once by runForeground before any window opens.
 var (
 	updateRelaunchAt time.Time
+	windowStarted    func(pid int)
 	windowExited     func(windowExit)
 )
 
@@ -888,6 +888,9 @@ func launchCoralApp(url string, mint func() (string, error)) error {
 	coralAppProcess = cmd.Process
 	started := time.Now()
 	log.Printf("[window] coral-app started pid=%d%s", cmd.Process.Pid, sinceUpdateText(updateRelaunchAt, started))
+	if f := windowStarted; f != nil {
+		f(cmd.Process.Pid)
+	}
 
 	// Reap the process in background and clear the reference when it exits. The window is recorded as open until the person closes it (windowmark, #5827).
 	go func() {
