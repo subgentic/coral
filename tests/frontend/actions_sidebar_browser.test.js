@@ -67,7 +67,8 @@ const { removeBoards, removeTeams } = require('./helpers/board_cleanup');
         // The menu is the ⋮ button's next sibling (toggleSidebarKebab shows it with display: block).
         const opened = await ev(`(() => { const m = ${row}.querySelector('[data-on-click="kebab-toggle"]').nextElementSibling; return !!m && m.classList.contains('sidebar-kebab-menu') && m.style.display === 'block'; })()`);
         check('the ⋮ button opens the agent\'s menu', opened);
-        check('Sleep is the first item of the agent\'s menu (#16371, the Operator\'s #15819: Sleep is the one thing done often)', await ev(`(() => { const m = ${row}.querySelector('[data-on-click="kebab-toggle"]').nextElementSibling; const first = m.querySelector('.overflow-menu-item'); return !!first && first.dataset.onClick === 'agent-sleep' && first.textContent.trim() === 'Sleep'; })()`));
+        // This suite's agent is a plain terminal, which is never put to sleep (#25710): its menu has no Sleep. Sleep first in an agent's menu (#16371) is agent_row_menu_order's check.
+        check('a plain terminal\'s menu has no Sleep (#25710)', await ev(`(() => { const m = ${row}.querySelector('[data-on-click="kebab-toggle"]').nextElementSibling; return !!m.querySelector('.overflow-menu-item') && !m.querySelector('[data-on-click="agent-sleep"]'); })()`));
         // The menu passes the agent's name as the list has it (s.name), its type and its id.
         const liveName = await ev(`import(${MOD} + 'state.js').then(({ state }) => (state.liveSessions.find(s => s.session_id === ${JSON.stringify(agent.session_id)}) || {}).name)`);
         const want = [liveName, 'terminal', agent.session_id];
@@ -80,7 +81,8 @@ const { removeBoards, removeTeams } = require('./helpers/board_cleanup');
         check('each agent menu item calls its function with the agent\'s name, type and id', ok, JSON.stringify(calls));
         const menuClosed = await ev(`(() => { const m = ${row}.querySelector('[data-on-click="kebab-toggle"]').nextElementSibling; return m.style.display === 'none'; })()`);
         check('a menu item closes the menu', menuClosed);
-        const sleep = await ev(`(() => { window.__calls.length = 0; const el = ${agentItem('agent-sleep')}; if (!el) return 'missing'; el.click(); const good = window.__calls.slice();
+        // The Sleep/Wake wiring, on an item like an agent's (the terminal's menu has none): it passes its mode, and a mode or type outside the pattern does nothing.
+        const sleep = await ev(`(() => { window.__calls.length = 0; const el = document.createElement('button'); Object.assign(el.dataset, { onClick: 'agent-sleep', mode: 'sleep', name: 'Sidebar QA', agentType: 'claude', sessionId: ${JSON.stringify(agent.session_id)} }); el.className = 'menu-item overflow-menu-item'; document.body.appendChild(el); el.click(); el.remove(); const good = window.__calls.slice();
             window.__calls.length = 0; const bad = el.cloneNode(true); bad.dataset.mode = 'kill'; document.body.appendChild(bad); bad.click(); bad.remove();
             const t = el.cloneNode(true); t.dataset.agentType = 'a b'; document.body.appendChild(t); t.click(); t.remove();
             return { good, bad: window.__calls.slice() }; })()`);

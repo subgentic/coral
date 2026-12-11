@@ -611,7 +611,7 @@ func (s *SessionStore) SetBoardSleeping(ctx context.Context, boardName string, s
 	if sleeping {
 		val = 1
 	}
-	query := "UPDATE live_sessions SET is_sleeping = ? WHERE board_name = ?"
+	query := "UPDATE live_sessions SET is_sleeping = ? WHERE board_name = ? AND agent_type != 'terminal'" // a plain terminal is never put to sleep (#25710)
 	if !sleeping {
 		query = "UPDATE live_sessions SET is_sleeping = ?, is_archived = 0 WHERE board_name = ?"
 	}
@@ -663,7 +663,7 @@ const SleepReasonHooksUpdate = "hooks_update"
 // SleepTerminalGone files agents whose terminal is gone, or whose CLI ended (#15068), under plain sleeping (#13171): their rows stay asleep, with their resume info, and the reason "terminal_gone" is cleared, so the dashboard says "Sleeping"
 // and not "Terminal gone", and a later wake resumes them like any sleeper. sessionIDs names the agents to move (an id that is not a terminal-gone sleeper is left as it is); none names every one. It reports how many moved.
 func (s *SessionStore) SleepTerminalGone(ctx context.Context, sessionIDs []string) (int, error) {
-	query := "UPDATE live_sessions SET sleep_reason = NULL WHERE status = 'active' AND is_sleeping = 1 AND is_archived = 0 AND sleep_reason IN (?, ?)"
+	query := "UPDATE live_sessions SET sleep_reason = NULL WHERE status = 'active' AND is_sleeping = 1 AND is_archived = 0 AND agent_type != 'terminal' AND sleep_reason IN (?, ?)" // a gone plain terminal stays a gone terminal (#25710)
 	args := []any{SleepReasonTerminalGone, SleepReasonAgentExited}
 	if sessionIDs != nil {
 		if len(sessionIDs) == 0 {

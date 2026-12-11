@@ -48,7 +48,7 @@ export function applySleepingView(sleeping, { manageInput = true, archived } = {
     // Asleep because its terminal session is gone (#3344): say that, not "sleeping".
     const cur = state.currentSession;
     const row = cur && (state.liveSessions || []).find(s => s.session_id === cur.session_id);
-    const gone = sleeping && !archived && !!row && row.sleep_reason === 'terminal_gone';
+    const gone = sleeping && !archived && !!row && (row.sleep_reason === 'terminal_gone' || row.agent_type === 'terminal'); // a plain terminal never sleeps (#25710): asleep means its shell is gone
     const text = document.getElementById('sleeping-composer-text');
     // Its CLI exited (#6058): said once, with the agent's name, and "before answering" when a message of the person's is still waiting.
     const ended = sleeping && !archived && !gone && !!row && row.sleep_reason === 'agent_exited';
@@ -61,7 +61,7 @@ export function applySleepingView(sleeping, { manageInput = true, archived } = {
     const hint = document.getElementById('sleeping-composer-hint');
     if (hint) hint.hidden = !ended; // its words are in the template
     if (text) {
-        const next = archived ? 'This agent is archived' : failedStart ? `${who} ${startFailedSentence(row)}` : gone ? "This agent's terminal is gone" : ended ? endedText : 'This agent is sleeping';
+        const next = archived ? 'This agent is archived' : failedStart ? `${who} ${startFailedSentence(row)}` : gone ? (row.agent_type === 'terminal' ? 'This terminal is gone' : "This agent's terminal is gone") : ended ? endedText : 'This agent is sleeping';
         if (text.textContent !== next) text.textContent = next; // a status line: written only when it changes, so it is announced once
     }
     // What it asked before Coral restarted (#10368): its CLI is gone, so the words, with Restart (below) and Dismiss; written only when they change, so a status is announced once.
@@ -162,7 +162,7 @@ document.addEventListener('click', (e) => {
     if (!btn) return;
     if (btn.dataset.action === 'wake') wakeCurrent(btn);
     else if (btn.dataset.action === 'unarchive') unarchiveCurrent(btn);
-    else if (btn.dataset.action === 'restart') window.restartSession();
+    else if (btn.dataset.action === 'restart') window.restartSession(); // a gone plain terminal restarts as a fresh shell in its folder (restart_flow.js, #25710)
     else if (btn.dataset.action === 'dismiss-asked') {
         const cur = state.currentSession, row = cur && (state.liveSessions || []).find(x => x.session_id === cur.session_id);
         if (row) dismissAsked(row);
