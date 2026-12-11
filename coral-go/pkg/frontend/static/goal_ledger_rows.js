@@ -60,16 +60,22 @@ function hooks(row, taskId) {
     return row;
 }
 
-/** Nodes for a goal's tasks (depth 1) each followed by its files and questions (depth 2). opts: { team, goalTitle, files, questions, ...subject options }. */
-export function taskRows(tasks, { team, goalTitle, files, questions, held = false, modes, ...opts }) {
-    const nodes = [];
+/** A goal's rows as items for the list base's patchRows (task #25793): each task (depth 1) followed by its files and questions (depth 2), then the files and questions of the goal itself, not of a task (depth 1).
+ * An item is { m: the row model, taskId: a task's id or undefined }; groupRow draws one. opts: { team, goalTitle, files, questions, held, ...subject options }. */
+export function groupItems(tasks, looseFiles, looseAsks, { team, goalTitle, files, questions, held = false, modes, ...opts }) {
+    const items = [];
     for (const t of [...tasks].sort((a, b) => Number(taskDone(a)) - Number(taskDone(b)))) {
-        const node = hooks(rowOf(taskModel(t, { team, goalTitle, held }), { modes }).row, t.id); nodes.push(node); importOnce('./glossary.js').then(async g => { const { glossaryContext } = await importOnce('./glossary_data.js'); const sp = glossaryContext(team); return g.decorateGlossary(node, { server: sp.server, board: sp.name }, { selector: '.ir-name' }); }).catch(() => {});
+        items.push({ m: taskModel(t, { team, goalTitle, held }), taskId: t.id });
         const mine = a => Number(a.task_id) === Number(t.id);
-        for (const m of subjectModels(files.filter(mine), questions.filter(mine), { team, ...opts })) nodes.push(hooks(rowOf(m, { modes }).row));
+        for (const m of subjectModels(files.filter(mine), questions.filter(mine), { team, ...opts })) items.push({ m });
     }
-    return nodes;
+    for (const m of subjectModels(looseFiles, looseAsks, { team, ...opts, depth: 1 })) items.push({ m });
+    return items;
 }
 
-/** Nodes for the files and questions that belong to the goal itself, not to a task (depth 1). */
-export const subjectRows = (files, questions, opts) => subjectModels(files, questions, { ...opts, depth: 1 }).map(m => hooks(rowOf(m, { modes: opts.modes }).row));
+/** One item of groupItems drawn: the shared row with the old hooks, and a task's name read for glossary words. */
+export function groupRow({ m, taskId }, { team, modes }) {
+    const node = hooks(rowOf(m, { modes }).row, taskId);
+    if (taskId != null) importOnce('./glossary.js').then(async g => { const { glossaryContext } = await importOnce('./glossary_data.js'); const sp = glossaryContext(team); return g.decorateGlossary(node, { server: sp.server, board: sp.name }, { selector: '.ir-name' }); }).catch(() => {});
+    return node;
+}

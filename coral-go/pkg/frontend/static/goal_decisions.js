@@ -12,7 +12,7 @@ import { allTasksOf, stateWord, stateTone } from './goal_words.js';
 const { operatorAsks, onOperatorAsksChanged } = await importOnce('./operator_asks.js');
 const { el } = await importOnce('./dom_el.js');
 const { moreMenu } = await importOnce('./more_menu.js');
-const { taskRows, subjectRows, taskModel } = await importOnce('./goal_ledger_rows.js');
+const { groupItems, groupRow, taskModel } = await importOnce('./goal_ledger_rows.js');
 const Backlog = await importOnce('./goal_backlog.js');
 const { rowList, rowOf, swapRows, groupBody, setFold, rowHeader } = await importOnce('./inbox_row.js');
 const LB = await importOnce('./list_base.js'); // the flat view's rows reused by key (task #25755, clean-up slice 6)
@@ -152,6 +152,7 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
         const teamModel = { text: safe(teamOf(g)), run: () => openTeam(g) };
         const asksOf = () => [...(st.answered || []), ...questions(g).filter(a => !(st.answered || []).some(b => b.id === a.id && b.board === a.board))];
         const subject = a => ({ team, stateOf: decisionState, openFile: (x, opener, files) => openFile(g, x, opener, files), openQuestion, dismissQuestion, fileContext: x => decisionFiles(st.items, x, team), ...a });
+        const group = groupBody(groupId, folds.get(key), `Goal ${g.id}: ${safe(g.title)}`); group.classList.add('goal-decision-body'); // kept across paints: its rows are patched by key (task #25793)
         function paint() {
             const expanded = folds.get(key), stateLabel = safe(stateWord({ ...g, blockedOn: g.blockedOn || g.blocked_on })), asks = asksOf(), c = counts(st.items);
             const pending = asks.filter(a => !a.answered).length, waits = [pending ? `${pending} ${pending === 1 ? 'question' : 'questions'}` : '', ''].filter(Boolean).join(' · ');
@@ -173,14 +174,15 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
             head.querySelector('.ir-id')?.classList.add('goal-decision-id'); head.querySelector('.ir-team')?.querySelector('a, button')?.classList.add('goal-decision-team'); head.querySelector('.ir-prog')?.classList.add('goal-decision-task-progress');
             const ctx = head.querySelector('.ir-context'); ctx?.classList.add('gl-goal-meta'); ctx?.querySelector('strong')?.classList.add('gl-waits');
             card.classList.toggle('is-collapsed', !expanded);
-            const group = groupBody(groupId, expanded, `Goal ${g.id}: ${safe(g.title)}`); group.classList.add('goal-decision-body');
+            group.hidden = !expanded;
 
             const nodes = [head, group];
             {
                 if (backlog && isPhoneLayout()) { const go = button('btn btn-primary goals-start goal-start-inline', 'Start goal', start); head.querySelector(':scope > .ir-side')?.append(go); } // a phone has no hover bar: the button sits in the open goal's own row, 36 px as the mock draws it (task #23898)
-                group.append(...taskRows(st.tasks, subject({ goalTitle: g.title, files: st.items, questions: asks, held: backlog, modes })));
                 const taskIds = new Set(st.tasks.map(t => Number(t.id))), looseFiles = st.items.filter(a => !taskIds.has(Number(a.task_id))), looseAsks = asks.filter(a => !taskIds.has(Number(a.task_id)));
-                group.append(...subjectRows(looseFiles, looseAsks, subject({ modes })));
+                const items = groupItems(st.tasks, looseFiles, looseAsks, subject({ goalTitle: g.title, files: st.items, questions: asks, held: backlog, modes }));
+                LB.patchRows(group, items, { key: it => it.m.key, sig: it => LB.rowSig(it.m, { modes }), build: it => groupRow(it, { team, modes }), model: it => it.m }); // a goal's load paints this again: a row whose facts did not change keeps its node, its callbacks the new ones
+                for (const n of [...group.children]) if (!n.classList.contains('ir-row')) n.remove(); // the notes and buttons below the rows are drawn fresh each paint, as before
                 if (st.error) { const e = el('p', 'goal-decision-error', st.error); e.setAttribute('role', 'alert'); e.append(button('btn btn-small', 'Retry', () => load(false, true))); group.append(e); }
                 if (!st.loaded) group.append(el('p', 'goal-decision-note', st.error ? 'Decisions are unavailable.' : 'Loading…'));
                 else if (!st.tasks.length && !st.items.length && !asks.length) group.append(el('p', 'goal-decision-note', teamPage ? 'No tasks, review documents or questions on this goal.' : 'No tasks yet'));
