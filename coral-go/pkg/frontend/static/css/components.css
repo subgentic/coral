@@ -1156,7 +1156,7 @@ dialog.modal-content:not([open]) { display: none; }
     pointer-events: none;
 }
 #warning-toasts:has(.security-warning-toast) { margin-bottom: 10px; }
-body:has(.modal[style*="flex"], dialog[open]) #warning-toasts { display: none; } /* a dialog is in front: the warnings wait behind it, not over its fields (the firewall warning covered Settings' CLI path, task #25803) */
+body[data-deep~="d-modal-open"]:not(._) #warning-toasts { display: none; } /* a dialog is in front: the warnings wait behind it, not over its fields (the firewall warning covered Settings' CLI path, task #25803) */
 #notices:not(:has(.toast, .update-toast, .notification-toast)) { display: none; } /* the question's "needs your answer" toast is one: with it alone in the column the column was hidden, and nobody saw it (#10251) */ /* nothing to show: no empty "Notifications" region either */
 #warning-toasts > .security-warning-toast { position: static; min-width: 0; animation: none; }
 /* The update notice is a child of the column too: on a desktop it stays fixed at the top right, as it was. Every notice in it takes clicks. */

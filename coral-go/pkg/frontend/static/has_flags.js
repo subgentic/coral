@@ -161,6 +161,7 @@ export const FAMILIES = [
   "deep": {
    "d-model-menu": ".model-chip-menu:not([hidden])",
    "d-viewer-or-dialog": "#artifact-viewer:not([hidden]), dialog[open]",
+   "d-modal-open": ".modal[style*=\"flex\"], dialog[open]",
    "d-password-modal": "#set-password-modal",
    "d-editions-modal": "#editions-modal:not([style*=\"display: none\"])",
    "d-tmux-blocks": "#launch-modal[style*=\"flex\"] :is(#launch-tmux-slot, #team-tmux-slot)[data-blocks-launch]",
