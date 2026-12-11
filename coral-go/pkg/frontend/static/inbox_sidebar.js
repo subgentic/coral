@@ -1243,7 +1243,7 @@ let openingReadRedrawHeld = false;
 // all in (at most half a second) the table keeps its first draw and is drawn once when they are. Later opens have the rows already.
 let firstReadsHold = null, firstNeedsShown = false;
 function holdFirstNeedsDraw(reads) {
-    if (firstNeedsShown || group !== 'needs' || !reads.length) return;
+    if (firstNeedsShown || group !== 'needs' || !reads.length || isCloud()) return; // not on the Hub: its computers answer a round trip apart (their proposals last), and holding the draw for them put the first paint 240 ms later (639 -> 883 ms) and let a second wave of reads in before it (task #25780)
     firstNeedsShown = true;
     const hold = firstReadsHold = { deferred: false }, release = () => { if (firstReadsHold !== hold) return; firstReadsHold = null; if (hold.deferred) renderInboxNav(true); };
     Promise.allSettled(reads).then(release); setTimeout(release, 500);
