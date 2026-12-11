@@ -8,7 +8,7 @@ const { coralReady } = require('./helpers/wait');
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const failures = [];
-    const check = (ok, what) => { if (!ok) failures.push(what); };
+    const check = require('./helpers/browser_check')(failures);
     const AGENTS = {
         'wt-a': { sid: 'wt-sid-a', branch: 'feat/a', commit_short: null, working_directory: '/work/coral-a', git_state: { is_worktree: true, base_branch: 'main', ahead: 1, behind: 0, dirty: 0 } },
         'wt-b': { sid: 'wt-sid-b', branch: 'HEAD', commit_short: 'abc1234', working_directory: '/work/coral-b', git_state: { is_worktree: true, base_branch: 'main', ahead: 0, behind: 0, dirty: 0 } },

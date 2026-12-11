@@ -10,7 +10,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const failures = [], team = 'alerts-' + Date.now().toString(36), T = '#group-table-view', S = `(window.__coralStatic || '/static/')`;
-    const check = (ok, what) => { if (!ok) failures.push(what); };
+    const check = require('./helpers/browser_check')(failures);
     const shot = require('./helpers/browser_shot')(Page);
     const STUB = `(() => { const perm = () => localStorage.getItem('__perm') || 'default'; class N { constructor() {} close() {} static get permission() { return perm(); } static async requestPermission() { localStorage.setItem('__perm', 'granted'); return 'granted'; } } window.Notification = N; })();`;
     const link = () => ev(`(() => { const p = document.querySelector('${T} .inbox-alerts-link'); return p ? { text: p.textContent.replace(/\\s+/g, ' ').trim(), button: !!p.querySelector('button'), shown: p.getClientRects().length > 0, inside: !!p.closest('${T}') } : null; })()`);

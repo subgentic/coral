@@ -14,7 +14,7 @@ const QUESTION = 'Tag the release once the gate is green?';
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const stamp = Date.now().toString(36), A = 'agent-tab-a-' + stamp, B = 'agent-tab-b-' + stamp, failures = [];
-    const check = (ok, what) => { if (!ok) failures.push(what); };
+    const check = require('./helpers/browser_check')(failures);
     const V = '#group-table-view';
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD + `localStorage.removeItem('coral-inbox-agent-state');localStorage.removeItem('coral-inbox-agent-group');localStorage.removeItem('coral-inbox-needs-filters');localStorage.setItem('coral-inbox-needs-tab','agent');` });

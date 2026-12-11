@@ -12,7 +12,7 @@ const sceneShots = require('./helpers/scene_shots');
     const shot = sceneShots(Page, 'viewer-approved');
     const B = 'appr-' + Date.now().toString(36);
     const failures = [];
-    const check = (ok, what) => { if (!ok) failures.push(what); };
+    const check = require('./helpers/browser_check')(failures);
     const api = (method, path, body, headers) => ev(`fetch(${JSON.stringify(path)}, { method: ${JSON.stringify(method)}, headers: ${JSON.stringify(headers || { 'Content-Type': 'application/json' })}, body: ${body === undefined ? 'undefined' : typeof body === 'string' ? JSON.stringify(body) : JSON.stringify(JSON.stringify(body))} }).then(async r => ({ status: r.status, body: await r.json().catch(() => ({})) }))`);
     const T = '#group-table-view', S = `(window.__coralStatic || '/static/')`;
     let sid = null, sname = null;
