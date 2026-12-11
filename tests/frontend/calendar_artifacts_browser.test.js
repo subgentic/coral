@@ -79,6 +79,8 @@ const PLACES = [
                 check(`${label}: with a day picked (the list narrow beside the month) the folder's title "Artifacts" and its count stay on screen`, !h.sr && h.h > 10 && /^Artifacts6 shown of 26/.test(h.text), JSON.stringify(h)); }
             const last = (await reads()).filter(p => !p.calendar && p.since).slice(-1)[0]; // the list's read: a review-count read (/api/team-artifacts, waiting=1) can come after it
             check(`${label}: picking Tue 8 reads the list from that day's local midnight to the next`, new Date(last.since).toISOString() === new Date('2026-12-08T00:00:00+01:00').toISOString() && new Date(last.until).toISOString() === new Date('2026-12-09T00:00:00+01:00').toISOString(), JSON.stringify(last));
+            const rowDate = await ev(`[...document.querySelectorAll('${R} .list-bar-chip-text, #group-table-view .inbox-folder-toolbar .list-bar-chip-text')].filter(e => e.getClientRects().length && /^Date:/.test(e.textContent)).length`);
+            check(`${label}: the date is only on its line under the bar, not a chip in the bar's row too (task #25870, mock v2)`, rowDate === 0, String(rowDate));
             check(`${label}: the list is that day's 6 files and the chip says "Date: Tue 8 Dec"`, (await rowsNow()) === 6 && (await chipText()).split('|').includes('Date: Tue 8 Dec'), JSON.stringify([await rowsNow(), await chipText()]));
             check(`${label}: the dots do not follow the date: no new month read`, (await reads()).filter(p => p.calendar).length === 1);
             // the mock's Team Artifacts rows (task #25870): "Tuesday, 8 December" with "6 files", then the file, who uploaded it, its version and the time of day; the names whole

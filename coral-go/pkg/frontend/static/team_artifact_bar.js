@@ -42,7 +42,7 @@ const specFor = (personal, page = false, teams = false, pinGoal = false) => {
 /** The Inbox's Artifacts folder's bar spec for the folder toolbar (inbox_toolbar.js): the team list's fields with the Team field first, on the Inbox's filters; the toolbar adds the shared parts. */
 export function inboxBarSpec() {
     const { idp, noun, sorts, fields, model } = specFor(false, true, true);
-    return { idp, noun, searchLabel: 'Search artifacts', sorts, fields, model };
+    return { idp, noun, searchLabel: 'Search artifacts', sorts, fields, model: { ...model, chips: f => model.chips(f).filter(c => c.key !== 'dates') } }; // the folder has a Calendar: the date is its line under the bar, with Clear (task #25870)
 }
 
 /** onChange(filters) is called with the new, clean filters when the person changes anything (typing after a short pause). personal: the bar of one agent's Artifacts tab. */
