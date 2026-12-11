@@ -10,6 +10,7 @@ const { decisionOf } = await importOnce('./operator_activity_filters.js');
 const { fileKindOf } = await importOnce('./file_kind.js');
 const { artifactTypeTone } = await importOnce('./artifact_icon_kind.js');
 const { swapRows, groupBody } = await importOnce('./inbox_row.js');
+const LB = await importOnce('./list_base.js'); // the day lists kept across draws, rows reused by key (task #25755, clean-up slice 6)
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 /** The kind a row's icon shows: the item it was about, a permission or a skill by its action. */
@@ -154,14 +155,18 @@ export function ledger(rows, x, { groupFor = null, now = Date.now(), byTask = tr
     if (!groupFor) { // days: the view's heading with its count above its own list of rows
         const box = el('div', 'al-days'), counts = new Map();
         for (const r of rows) { const h = dayWords(r.at, now); counts.set(h, (counts.get(h) || 0) + 1); }
-        let list = null, nodes = [], last = null;
-        const flush = () => { if (list) swapRows(list, nodes); };
-        for (const r of rows) {
-            const head = dayWords(r.at, now);
-            if (head !== last) { flush(); last = head; nodes = []; const h = el('h3', 'al-date-head'); h.append(el('span', '', head), el('span', 'al-day-count', String(counts.get(head)))); if (!box.children.length && zoneWords(now)) h.append(el('span', 'al-zone', zoneWords(now))); list = modeRows.rowList({ tag: 'div', label: `${x.label || 'Activity'}, ${head}`, cls: 'al-list' }); box.append(h, list); }
-            nodes.push(build(toRow(r, x)));
+        const days = [], seen = new Map();
+        for (const r of rows) { const head = dayWords(r.at, now); if (days.at(-1)?.head !== head) { const n = (seen.get(head) || 0) + 1; seen.set(head, n); days.push({ head, key: `day:${head}:${n}`, models: [] }); } days.at(-1).models.push(toRow(r, x)); }
+        for (const d of days) {
+            const h = el('h3', 'al-date-head'); h.append(el('span', '', d.head), el('span', 'al-day-count', String(counts.get(d.head)))); if (!box.children.length && zoneWords(now)) h.append(el('span', 'al-zone', zoneWords(now)));
+            const label = `${x.label || 'Activity'}, ${d.head}`, make = () => modeRows.rowList({ tag: 'div', label, cls: 'al-list' });
+            let list;
+            if (x.listHost) { // the folder's own draws (x.listHost): each day's list is kept and a record whose drawn facts did not change keeps its row, its callbacks the new ones
+                list = LB.stableList(x.listHost, d.key, make); list.setAttribute('aria-label', label);
+                LB.patchRows(list, d.models, { key: m => m.key, sig: m => LB.rowSig(m, opts), build, model: m => m });
+            } else { list = make(); swapRows(list, d.models.map(build)); }
+            box.append(h, list);
         }
-        flush();
         return box;
     }
     const goalKey = r => (r.goal_id ? `${goalTeamOf(r)}|${r.goal_id}` : 'none'); // a goal is its team's
