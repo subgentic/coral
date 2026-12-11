@@ -223,6 +223,7 @@ GET /api/launch/where launch
 GET /api/live/links never
 GET /api/live/links/stop-targets view
 GET /api/live/links/{id}/preview never
+GET /api/live/links/{id}/viewers never
 GET /api/member-grants never
 GET /api/merges never
 GET /api/merges/queues view
@@ -585,6 +586,8 @@ POST /api/live/links/{id}/pause never
 POST /api/live/links/{id}/reconfirm never
 POST /api/live/links/{id}/resume never
 POST /api/live/links/{id}/stop interact
+POST /api/live/links/{id}/viewers never
+POST /api/live/links/{id}/viewers/{vid}/remove never
 POST /api/member-grants never
 POST /api/merges/queues never
 POST /api/merges/queues/{id}/batches never
