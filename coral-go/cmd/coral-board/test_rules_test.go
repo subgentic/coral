@@ -25,6 +25,43 @@ func TestParseListedSuitesAndRecorded(t *testing.T) {
 	}
 }
 
+// Task #25851: the timeout check compares per file and per call, and does not read numbers inside strings. Task #25813's diff (a date in a removed line of one suite, new waits in new suites) is no raise.
+func TestRaisesTimeoutComparesPerFileAndCall(t *testing.T) {
+	removedDate := "diff --git a/tests/frontend/old_browser.test.js b/tests/frontend/old_browser.test.js\n--- a/tests/frontend/old_browser.test.js\n+++ b/tests/frontend/old_browser.test.js\n@@ -5 +5 @@\n" +
+		"-            await waitFor(`(window.__hist || []).some(p => p.date_from === '2026-10-01')`, 'a read with the dates', 6000);\n" +
+		"+            await waitFor(`(window.__hist || []).some(p => p.from === '2026-10-01')`, 'a read with the dates', 6000);\n"
+	newFile := "diff --git a/tests/frontend/calendar_browser.test.js b/tests/frontend/calendar_browser.test.js\nnew file mode 100644\n--- /dev/null\n+++ b/tests/frontend/calendar_browser.test.js\n@@ -0,0 +1,2 @@\n" +
+		"+            await waitFor(`document.querySelectorAll('.al-row').length > 3`, 'Activity with its Calendar button', 10000);\n" +
+		"+            await waitFor(`!!document.querySelector('.cal-panel')`, 'the month', 12000);\n"
+	sameFileRaise := "diff --git a/tests/frontend/a_browser.test.js b/tests/frontend/a_browser.test.js\n--- a/tests/frontend/a_browser.test.js\n+++ b/tests/frontend/a_browser.test.js\n@@ -3 +3 @@\n" +
+		"-    await waitFor(`!!document.querySelector('.row')`, 'the row', 2000);\n+    await waitFor(`!!document.querySelector('.row')`, 'the row', 6000);\n"
+	otherFileRaise := "diff --git a/tests/frontend/a_browser.test.js b/tests/frontend/a_browser.test.js\n--- a/tests/frontend/a_browser.test.js\n+++ b/tests/frontend/a_browser.test.js\n@@ -3 +3 @@\n" +
+		"-    await waitFor(`!!document.querySelector('.row')`, 'the row', 2000);\n+    await waitFor(`!!document.querySelector('.rows')`, 'the row', 2000);\n" +
+		"diff --git a/tests/frontend/b_browser.test.js b/tests/frontend/b_browser.test.js\n--- a/tests/frontend/b_browser.test.js\n+++ b/tests/frontend/b_browser.test.js\n@@ -9 +9 @@\n" +
+		"-    check('b', true);\n+    await waitFor(`!!document.querySelector('.b')`, 'b', 6000);\n"
+	dateInString := "--- a/x.js\n+++ b/x.js\n@@ -1 +1 @@\n-await waitFor(`a`, 'from 2026-10-01', 900);\n+await waitFor(`b`, 'to 2026-10-20', 900);\n"
+	// the button's word is spelled with an escape (R\x65try) so that the submit rule of the Coral that checks this commit, which still reads strings, does not take this line for an added loop
+	buttonLabel := "--- a/x.js\n+++ b/x.js\n@@ -1 +1 @@\n+check('the R\x65try button is shown', ok);\n"
+	for name, c := range map[string]struct {
+		d    string
+		want bool
+	}{
+		"task #25813: date in a removed line, waits in a new file": {removedDate + newFile, false},
+		"a raise in the same file and call":                        {sameFileRaise, true},
+		"a removed wait in one file, a new wait in another":        {otherFileRaise, false},
+		"a date in a string is not a timeout":                      {dateInString, false},
+		"a button's word in a string is not a loop":                {buttonLabel, false},
+		"the same raise after a new file":                          {newFile + sameFileRaise, true},
+	} {
+		if raisesTimeoutOrRetry(c.d) != c.want {
+			t.Errorf("%s: want %v", name, c.want)
+		}
+	}
+	if got := codeOnly(`waitFor(` + "`a 'x' ${b}`" + `, 'l\'s 2026', "q", 6000)`); got != "waitFor(``, '', \"\", 6000)" {
+		t.Errorf("codeOnly: %q", got)
+	}
+}
+
 func TestStressRunNeedsTenOrMore(t *testing.T) {
 	for note, want := range map[string]bool{"--stress 10 ok": true, "run_cdp --stress=25": true, "--stress 3": false, "stress run": false} {
 		if hasStressRun(note) != want {

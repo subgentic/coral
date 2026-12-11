@@ -70,36 +70,78 @@ var (
 	retryWord     = regexp.MustCompile(`(?i)\b(retries|retry\w*|attempts)\b`)
 )
 
-// raisesTimeoutOrRetry is whether a `git diff -U0` text raises a timeout (a changed line whose timeout number is larger than the removed one) or adds a retry.
-func raisesTimeoutOrRetry(diff string) bool {
-	oldMax := map[string]int{}
-	var plus []string
-	oldRetry := false
-	for _, line := range strings.Split(diff, "\n") {
-		if strings.HasPrefix(line, "+++") || strings.HasPrefix(line, "---") || len(line) == 0 {
-			continue
-		}
-		switch line[0] {
-		case '-':
-			if m := timeoutNumber.FindStringSubmatch(line); m != nil {
-				n, _ := strconv.Atoi(m[2])
-				if n > oldMax[strings.ToLower(m[1])] {
-					oldMax[strings.ToLower(m[1])] = n
-				}
-			}
-			oldRetry = oldRetry || retryWord.MatchString(line)
-		case '+':
-			plus = append(plus, line)
+// codeOnly is a diff line without its string literals ('...', "...", `...`; one left open runs to the end of the line): a date, a selector or a label inside quotes is not a timeout or a retry (task #25851).
+func codeOnly(line string) string {
+	var b strings.Builder
+	var quote rune
+	escaped := false
+	for _, r := range line {
+		switch {
+		case quote == 0 && (r == '\'' || r == '"' || r == '`'):
+			quote = r
+			b.WriteRune(r)
+		case quote == 0:
+			b.WriteRune(r)
+		case escaped:
+			escaped = false
+		case r == '\\':
+			escaped = true
+		case r == quote:
+			quote = 0
+			b.WriteRune(r)
 		}
 	}
-	for _, line := range plus {
-		if m := timeoutNumber.FindStringSubmatch(line); m != nil {
+	return b.String()
+}
+
+// raisesTimeoutOrRetry is whether a `git diff -U0` text raises a timeout or adds a retry. It compares per file and per call (task #25851): a changed line raises a timeout when the same
+// call or name (waitFor, timeout, ...) in the same file had a smaller number on a removed line, so a new file has no old timeout to raise; numbers inside string literals (a date) are not read.
+// A retry is added when an added line says retry, retries or attempts and no removed line of that file did.
+func raisesTimeoutOrRetry(diff string) bool {
+	type key struct{ file, name string }
+	oldMax := map[key]int{}
+	oldRetry := map[string]bool{}
+	type added struct{ file, code string }
+	var plus []added
+	file := ""
+	for _, line := range strings.Split(diff, "\n") {
+		if strings.HasPrefix(line, "diff --git ") {
+			file = ""
+			continue
+		}
+		if strings.HasPrefix(line, "--- ") {
+			continue
+		}
+		if strings.HasPrefix(line, "+++ ") {
+			file = strings.TrimPrefix(strings.TrimPrefix(line, "+++ "), "b/")
+			continue
+		}
+		if len(line) == 0 {
+			continue
+		}
+		code := codeOnly(line[1:])
+		switch line[0] {
+		case '-':
+			if m := timeoutNumber.FindStringSubmatch(code); m != nil {
+				n, _ := strconv.Atoi(m[2])
+				k := key{file, strings.ToLower(m[1])}
+				if n > oldMax[k] {
+					oldMax[k] = n
+				}
+			}
+			oldRetry[file] = oldRetry[file] || retryWord.MatchString(code)
+		case '+':
+			plus = append(plus, added{file, code})
+		}
+	}
+	for _, a := range plus {
+		if m := timeoutNumber.FindStringSubmatch(a.code); m != nil {
 			n, _ := strconv.Atoi(m[2])
-			if old, ok := oldMax[strings.ToLower(m[1])]; ok && n > old {
+			if old, ok := oldMax[key{a.file, strings.ToLower(m[1])}]; ok && n > old {
 				return true
 			}
 		}
-		if retryWord.MatchString(line) && !oldRetry {
+		if retryWord.MatchString(a.code) && !oldRetry[a.file] {
 			return true
 		}
 	}
