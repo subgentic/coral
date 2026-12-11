@@ -25,3 +25,11 @@
 @media (max-width: 767px) { .knowledge-rows .ir-side > :is(.ir-agent, [data-ir-own]) { flex: 0 1 auto; min-width: 0; overflow: hidden; } .knowledge-rows .ir-side .knowledge-from { max-width: 100%; } } /* at 200% text Kind, From and Updated outgrow a phone's line: From gives way (its name ends in an ellipsis) */
 
 .knowledge-rows.ir-table .ir-side > .ir-agent { justify-self: start; } /* From starts at its header for team, hand and agent entries alike */
+
+/* The daily distilling switch row (task #25680) */
+.kn-daily { margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-lg); display: flex; flex-direction: column; gap: 8px; }
+.kn-daily-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.kn-daily-label { font-weight: var(--fw-strong); }
+.kn-daily-edit { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+.kn-daily-edit[hidden], .kn-daily [hidden] { display: none; }
+.kn-daily .chief-check-field { display: flex; align-items: center; gap: 8px; }
