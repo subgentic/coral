@@ -48,6 +48,7 @@ var operatorOnlyRoutes = map[string]string{
 	"POST /api/live/links/{id}/stop":                 "stop a Coral Live link",
 	"GET /api/live/links/{id}/viewers":               "read who can watch a Coral Live link",
 	"POST /api/live/links/{id}/viewers":              "name a person who can watch a Coral Live link",
+	"POST /api/live/links/{id}/viewers/forget":       "forget a remembered name of a Coral Live link",
 	"POST /api/live/links/{id}/viewers/{vid}/remove": "remove a person who can watch a Coral Live link",
 	"DELETE /api/board/{project}/glossary/{id}":      "remove a word of a team's glossary (#24907)",
 	"POST /api/board/{project}/glossary/{id}/seen":   "mark a new glossary word seen (#24907)",

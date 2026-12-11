@@ -78,7 +78,73 @@ func (k *keptStore) set(key string, emails []string) {
 	if err != nil {
 		return
 	}
-	_ = os.WriteFile(k.path, b, 0o600)
+	writeAtomic(k.path, b)
+}
+
+// writeAtomic puts b at path through a temp file in the same folder and a rename, 0600 all the way, so a crash or a second Coral never leaves half a file; a failure leaves the old file as it was.
+func writeAtomic(path string, b []byte) {
+	f, err := os.CreateTemp(filepath.Dir(path), ".live_kept_*.tmp")
+	if err != nil {
+		return
+	}
+	tmp := f.Name()
+	ok := false
+	defer func() {
+		if !ok {
+			_ = os.Remove(tmp)
+		}
+	}()
+	if err := f.Chmod(0o600); err != nil {
+		_ = f.Close()
+		return
+	}
+	if _, err := f.Write(b); err != nil {
+		_ = f.Close()
+		return
+	}
+	if err := f.Sync(); err != nil {
+		_ = f.Close()
+		return
+	}
+	if err := f.Close(); err != nil {
+		return
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		return
+	}
+	ok = true
+}
+
+// forget drops one email from key's kept names; it reports whether it was there.
+func (k *keptStore) forget(key, email string) bool {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	all := k.load()
+	var rest []string
+	found := false
+	for _, e := range all[key] {
+		if e == email {
+			found = true
+			continue
+		}
+		rest = append(rest, e)
+	}
+	if !found {
+		return false
+	}
+	if len(rest) == 0 {
+		delete(all, key)
+	} else {
+		all[key] = rest
+	}
+	if k.path == "" {
+		k.mem = all
+		return true
+	}
+	if b, err := json.Marshal(all); err == nil {
+		writeAtomic(k.path, b)
+	}
+	return true
 }
 
 func (lh *LiveHandler) kept() *keptStore {
@@ -299,6 +365,38 @@ func (lh *LiveHandler) AddViewer(w http.ResponseWriter, r *http.Request) {
 	vs = append(vs, v)
 	lh.remember(l, vs)
 	routekit.WriteJSON(w, http.StatusOK, lh.viewersView(l, vs))
+}
+
+// ForgetViewer: POST /api/live/links/{id}/viewers/forget {email}: drop a name this computer remembers that is not on the Hub's list (Remove only reaches names the Hub has). It makes no Hub call.
+func (lh *LiveHandler) ForgetViewer(w http.ResponseWriter, r *http.Request) {
+	m, ok := lh.guard(w, r)
+	if !ok {
+		return
+	}
+	l, err := lh.viewerLink(m, r)
+	if err != nil {
+		viewerFail(w, err)
+		return
+	}
+	var body struct {
+		Email string `json:"email"`
+	}
+	if err := routekit.DecodeJSONStrict(r, &body); err != nil {
+		viewerFail(w, live.ErrBadViewer)
+		return
+	}
+	email, err := live.NormalizeEmail(body.Email)
+	if err != nil {
+		viewerFail(w, err)
+		return
+	}
+	ks := lh.kept()
+	ks.forget(keptKey(l), email)
+	kept := ks.get(keptKey(l))
+	if kept == nil {
+		kept = []string{}
+	}
+	routekit.WriteJSON(w, http.StatusOK, map[string]any{"kept": kept, "kept_where": keptWhere})
 }
 
 // RemoveViewer: POST /api/live/links/{id}/viewers/{vid}/remove.

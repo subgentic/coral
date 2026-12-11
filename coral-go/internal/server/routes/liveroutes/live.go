@@ -347,6 +347,29 @@ func (lh *LiveHandler) view(ctx context.Context, m *live.Manager, l live.Link) l
 	return v
 }
 
+// countAll counts the viewers of every live or paused one-agent link in links, countParallel Hub calls at a time (each is up to hubTimeout), so a slow Hub does not make the list take links x 8 s. The answers keep the order of links.
+func (lh *LiveHandler) countAll(ctx context.Context, links []live.Link) []*viewerCount {
+	counts := make([]*viewerCount, len(links))
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, countParallel)
+	for i, l := range links {
+		if l.Views.AgentKey == "" || (l.State != live.StateLive && l.State != live.StatePaused) {
+			continue
+		}
+		wg.Add(1)
+		sem <- struct{}{}
+		go func() {
+			defer func() { <-sem; wg.Done() }()
+			counts[i] = lh.countFor(ctx, l)
+		}()
+	}
+	wg.Wait()
+	return counts
+}
+
+// countParallel is how many Hub calls ListLinks has in flight at once to count viewers.
+const countParallel = 4
+
 // ListLinks: GET /api/live/links -> {"links":[...]}. It also applies the clock, so a link past its grace shows paused.
 func (lh *LiveHandler) ListLinks(w http.ResponseWriter, r *http.Request) {
 	m, ok := lh.guard(w, r)
@@ -354,10 +377,12 @@ func (lh *LiveHandler) ListLinks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = m.Tick(r.Context())
+	links := m.List()
+	counts := lh.countAll(r.Context(), links)
 	out := []liveLinkView{}
-	for _, l := range m.List() {
+	for i, l := range links {
 		v := lh.view(r.Context(), m, l)
-		v.Viewers = lh.countFor(r.Context(), l)
+		v.Viewers = counts[i]
 		out = append(out, v)
 	}
 	routekit.WriteJSON(w, http.StatusOK, map[string]any{"links": out, "team_open": lh.open}) // team_open: whether a team link can be made (the Settings section is for those; a one-agent link has no screen yet)
@@ -641,5 +666,6 @@ func (lh *LiveHandler) Register(r chi.Router) {
 	r.Post("/api/live/links/{id}/stop", lh.Stop)
 	r.Get("/api/live/links/{id}/viewers", lh.ListViewers)
 	r.Post("/api/live/links/{id}/viewers", lh.AddViewer)
+	r.Post("/api/live/links/{id}/viewers/forget", lh.ForgetViewer)
 	r.Post("/api/live/links/{id}/viewers/{vid}/remove", lh.RemoveViewer)
 }

@@ -19,6 +19,7 @@ import (
 	"github.com/subgentic/coral/internal/cloud"
 	"github.com/subgentic/coral/internal/live"
 	"github.com/subgentic/coral/internal/server/routes/routekit"
+	"github.com/subgentic/coral/internal/store"
 	"github.com/subgentic/coral/pkg/tunnel"
 )
 
@@ -979,4 +980,128 @@ func TestTheHubsListShapeIsIdEmailAddedByAndTheCap(t *testing.T) {
 	sc.answer(409, `{"error":"conflict"}`, 0)
 	_, err = h.Add(ctx, "lnk", liveHub, "c@example.com")
 	assert.ErrorIs(t, err, live.ErrBadViewer)
+}
+
+// Task #25890 (a): a remembered name that is not on the Hub can be forgotten from the page; the Hub is not called.
+func TestAKeptNameThatIsNotOnTheHubCanBeForgotten(t *testing.T) {
+	hub := newFakeHub()
+	lh, id, hash := draftOneAgent(t, hub)
+	code, _ := addViewer(lh, id, "ann@example.com")
+	require.Equal(t, http.StatusOK, code)
+	code, _ = addViewer(lh, id, "bob@example.com")
+	require.Equal(t, http.StatusOK, code)
+	code, out := goLiveCall(lh, id, hash)
+	require.Equal(t, http.StatusOK, code, "%v", out)
+	// the Hub loses both (a new link after Stop): they are kept here, offered, on no list
+	hub.mu.Lock()
+	hub.viewers = nil
+	reads := hub.reads
+	hub.mu.Unlock()
+	forget := viewerCall("POST", "/viewers/forget", id, func(l *LiveHandler) http.HandlerFunc { return l.ForgetViewer })
+	code, out = forget.do(lh, `{"email":" Ann@Example.com "}`, livePerson)
+	require.Equal(t, http.StatusOK, code, "%v", out)
+	assert.Equal(t, []any{"bob@example.com"}, out["kept"])
+	hub.mu.Lock()
+	assert.Equal(t, reads, hub.reads, "forgetting a kept name asks the Hub for nothing")
+	hub.mu.Unlock()
+	b, err := os.ReadFile(filepath.Join(lh.coralDir(), keptFile))
+	require.NoError(t, err)
+	assert.NotContains(t, string(b), "ann@example.com")
+	assert.Contains(t, string(b), "bob@example.com")
+	// forgetting the last one empties it; forgetting again is fine; a bad address and an unknown key are refused
+	code, out = forget.do(lh, `{"email":"bob@example.com"}`, livePerson)
+	require.Equal(t, http.StatusOK, code)
+	assert.Equal(t, []any{}, out["kept"])
+	code, _ = forget.do(lh, `{"email":"bob@example.com"}`, livePerson)
+	assert.Equal(t, http.StatusOK, code)
+	code, out = forget.do(lh, `{"email":"nope"}`, livePerson)
+	assert.Equal(t, http.StatusBadRequest, code)
+	assert.Equal(t, "bad_viewer", out["error"])
+	code, _ = forget.do(lh, `{"email":"a@example.com","x":1}`, livePerson)
+	assert.Equal(t, http.StatusBadRequest, code)
+	// the Hub's own names are not touched, and an agent is refused
+	code, _ = forget.do(lh, `{"email":"a@example.com"}`, func(r *http.Request) { livePerson(r); r.Header.Set(store.SessionTokenHeader, "some-agent-token") })
+	assert.Equal(t, http.StatusForbidden, code)
+}
+
+// Task #25890 (c): the kept file is written through a temp file and a rename, 0600, with nothing left behind.
+func TestTheKeptFileIsWrittenAtomicallyAndOwnerOnly(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, keptFile)
+	ks := &keptStore{path: p}
+	ks.set("k", []string{"ann@example.com"})
+	ks.set("k", []string{"ann@example.com", "bob@example.com"})
+	st, err := os.Stat(p)
+	require.NoError(t, err)
+	assert.Equal(t, os.FileMode(0o600), st.Mode().Perm())
+	ents, err := os.ReadDir(dir)
+	require.NoError(t, err)
+	require.Len(t, ents, 1, "no temp file is left in the folder")
+	assert.Equal(t, keptFile, ents[0].Name())
+	assert.Equal(t, []string{"ann@example.com", "bob@example.com"}, ks.get("k"))
+	// a write that cannot happen (the folder is gone) changes nothing and leaves nothing
+	require.NoError(t, os.RemoveAll(dir))
+	ks.set("k", []string{"cy@example.com"})
+	_, err = os.Stat(p)
+	assert.True(t, os.IsNotExist(err))
+}
+
+// slowCounts is a Hub whose list calls overlap, so the most in flight at once can be read.
+type slowCounts struct {
+	mu        sync.Mutex
+	live      int
+	most      int
+	release   chan struct{}
+	entered   chan struct{}
+	remaining int
+}
+
+func (s *slowCounts) List(_ context.Context, _, _ string) ([]live.Viewer, error) {
+	s.mu.Lock()
+	s.live++
+	if s.live > s.most {
+		s.most = s.live
+	}
+	s.mu.Unlock()
+	s.entered <- struct{}{}
+	<-s.release
+	s.mu.Lock()
+	s.live--
+	s.mu.Unlock()
+	return []live.Viewer{{ID: "a", Email: "a@example.com", AddedBy: "owner"}}, nil
+}
+func (s *slowCounts) Add(context.Context, string, string, string) (live.Viewer, error) {
+	return live.Viewer{}, live.ErrHubDown
+}
+func (s *slowCounts) Remove(context.Context, string, string, string) error { return live.ErrHubDown }
+
+// Task #25890 (b): the viewer counts of many live links are read a few at a time, not one after another and not all at once.
+func TestTheViewerCountsOfManyLinksAreReadInParallelWithABound(t *testing.T) {
+	sc := &slowCounts{release: make(chan struct{}), entered: make(chan struct{}, 32)}
+	h := newLiveBoard(t)
+	lh := oneAgentHandler(t, h)
+	lh.SetViewerHub(sc)
+	var links []live.Link
+	for i := 0; i < 10; i++ {
+		links = append(links, live.Link{ID: fmt.Sprintf("l%d", i), State: live.StateLive, Via: "lnk", HubLink: liveHub, Views: live.Views{AgentKey: "Backend Dev"}})
+	}
+	links = append(links, live.Link{ID: "draft", State: live.StateDraft, Views: live.Views{AgentKey: "Backend Dev"}}, live.Link{ID: "team", State: live.StateLive})
+	done := make(chan []*viewerCount)
+	go func() { done <- lh.countAll(context.Background(), links) }()
+	for i := 0; i < countParallel; i++ {
+		<-sc.entered // the bound's worth of calls are on the Hub together
+	}
+	sc.mu.Lock()
+	assert.Equal(t, countParallel, sc.live, "a small bound of calls in flight at once")
+	sc.mu.Unlock()
+	close(sc.release)
+	counts := <-done
+	assert.Equal(t, countParallel, sc.most)
+	require.Len(t, counts, 12)
+	for i := 0; i < 10; i++ {
+		require.NotNil(t, counts[i])
+		assert.Equal(t, 1, counts[i].Count)
+	}
+	assert.Nil(t, counts[10], "a draft has no count")
+	assert.Nil(t, counts[11], "a team link has no count")
 }

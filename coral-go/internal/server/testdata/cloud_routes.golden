@@ -587,6 +587,7 @@ POST /api/live/links/{id}/reconfirm never
 POST /api/live/links/{id}/resume never
 POST /api/live/links/{id}/stop interact
 POST /api/live/links/{id}/viewers never
+POST /api/live/links/{id}/viewers/forget never
 POST /api/live/links/{id}/viewers/{vid}/remove never
 POST /api/member-grants never
 POST /api/merges/queues never
