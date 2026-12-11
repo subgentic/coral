@@ -516,3 +516,5 @@ node board_glossary_decorate.test.mjs
 node has_flags_pin.test.mjs
 
 node line_diff.test.js
+node page_has_census.test.mjs
+node chat_append_cost.test.mjs

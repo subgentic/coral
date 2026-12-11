@@ -913,7 +913,7 @@ summary.sidebar-kebab-btn::-webkit-details-marker { display: none; }
 .live-pills-stack > * { pointer-events: none; max-width: min(100%, 640px); box-sizing: border-box; }
 .live-pills-stack > [hidden] { display: none; }
 /* One notice at a time: while the server is unreachable the agent's "waiting for input" is only its last known state, so the unreachable pill has the slot. */
-.live-pills-stack:has(> .server-unreachable-banner:not([hidden])) > .waiting-banner { display: none; }
+.live-pills-stack[data-kids~="k-unreachable"]:not(._) > .waiting-banner { display: none; }
 /* On the Terminal tab the agent's waiting state is on the screen itself, and the pill sat on top of the terminal's first lines: it shows over the chat only (#5895). The unreachable pill stays. */
 #capture-wrapper:not(.chat-mode) .waiting-banner { display: none; }
 /* Over the chat the pill repeated the card that is in the chat (a permission, a question, the startup prompt, a sign-in): one message, the card (#5895). It shows only while no card is on screen. */
@@ -1752,7 +1752,7 @@ button.server-update-badge { background: transparent; font: inherit; cursor: poi
 .agent-phone-details { display: none; }
 .agent-phone-details.disclosure > summary { display: none; }
 .agent-bar-more { display: none; } /* offered up to 1100 px while there are details, and on a phone (below) */
-@media (min-width: 640px) { .terminal-header:has(#agent-phone-details[hidden]) .agent-bar-more { display: none !important; } } /* a computer's header offers it only while there is something behind it; a phone's also holds Search and the panel (mobile.css) */
+@media (min-width: 640px) { .terminal-header[data-deep~="d-phone-details-hidden"]:not(#_) .agent-bar-more { display: none !important; } } /* a computer's header offers it only while there is something behind it; a phone's also holds Search and the panel (mobile.css) */
 .live-pills-stack > .selection-pause-badge { position: static; opacity: 0.9; } /* under the header with the other pills, not over its branch name */
 .agent-phone-details .facts { padding-bottom: var(--space-md); }
 .agent-phone-details .facts dd { overflow-wrap: anywhere; }

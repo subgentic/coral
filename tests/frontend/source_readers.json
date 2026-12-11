@@ -724,6 +724,9 @@
       "coral-go/pkg/frontend/static/terminal_backend.js",
       "coral-go/pkg/frontend/static/update_settings.js"
     ],
+    "page_has_census.test.mjs": [
+      "coral-go/pkg/frontend/static/css/**"
+    ],
     "pane_census.test.mjs": [
       "coral-go/pkg/frontend/**"
     ],
