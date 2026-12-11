@@ -4,6 +4,7 @@
 import { chatHasOlder, loadMoreHistory } from './live_chat.js';
 import { revealRolledGroup } from './chat_content.js';
 import { platform } from './platform/detect.js';
+import { debounce } from './debounce.js';
 
 const MAX_MATCHES = 2000;
 const MAX_OLDER_PAGES = 100;
@@ -12,7 +13,6 @@ let bar = null;
 let ranges = [];
 let current = -1;
 let observer = null;
-let refreshTimer = null;
 let loadingOlder = false;
 let noticeResizeObserver = null;
 
@@ -181,10 +181,7 @@ async function loadAllOlder() {
     input.focus();
     input.select();
     if (!observer) {
-        observer = new MutationObserver(() => {
-            clearTimeout(refreshTimer);
-            refreshTimer = setTimeout(() => runSearch(false), 250);
-        });
+        observer = new MutationObserver(debounce(() => runSearch(false), 250));
     }
     observer.disconnect(); // the box that is on screen now, not the one that was
     observer.observe(container(), { childList: true, subtree: true, characterData: true });

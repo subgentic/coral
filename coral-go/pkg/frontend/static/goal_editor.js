@@ -9,6 +9,7 @@ import { toDrivers, createBody, errorOf } from './goals_adapter.js';
 import { importOnce } from './import_once.js';
 import * as W from './goal_words.js';
 import { PHONE_QUERY } from './phone_layout.js';
+import { debounce } from './debounce.js';
 const { assess, EXAMPLES, TASKS_MAX } = await importOnce('./goal_guide.js'); // lazy: its failure is retried
 const { createFieldPictures, savedWords } = await importOnce('./field_pictures.js');
 const { renderGoalText } = await importOnce('./goal_text.js'); // the Preview and the goal's page draw the words the same way
@@ -152,7 +153,7 @@ export function openGoalEditor(opts = {}) {
     previewCard.append(pvTitle, el('p', 'goal-guide-note', 'See how this reads on its page before you create it.'), pvOpen);
     const rail = el('aside', 'goal-rail'); rail.setAttribute('aria-label', 'Guide'); rail.append(guide, examples, previewCard);
     const ICON = { ok: 'check_circle', warn: 'warning', todo: 'info' };
-    let summaryTimer = null;
+    const summarySoon = debounce(text => { gSummary.textContent = text; }, 600);
     const refresh = () => {
         const a = assess({ title: t.value, outcome: desc.value, doneWhen: d.value });
         gChecks.replaceChildren(...a.checks.map(c => { const li = el('li', `goal-check goal-check-${c.state}`), i = el('span', 'material-icons', ICON[c.state]); i.setAttribute('aria-hidden', 'true'); const body = el('div'); body.append(el('b', null, c.title), el('small', null, c.why)); li.append(i, body); li.dataset.check = c.id; return li; }));
@@ -160,7 +161,7 @@ export function openGoalEditor(opts = {}) {
         const share = a.size.steps ? Math.min(a.size.steps / TASKS_MAX, 1) : 0;
         fill.style.width = `${Math.round(share * 100)}%`; meter.dataset.state = a.size.state; gSizeWords.textContent = a.size.words;
         meter.setAttribute('role', 'img'); meter.setAttribute('aria-label', a.size.words);
-        clearTimeout(summaryTimer); summaryTimer = setTimeout(() => { gSummary.textContent = a.summary; }, 600);
+        summarySoon(a.summary);
         gSummary.dataset.looks = String(a.looks);
     };
     for (const f of [t, desc, d]) f.addEventListener('input', refresh);
@@ -269,7 +270,7 @@ export function openGoalEditor(opts = {}) {
             if (opts.onCreated) await opts.onCreated(project, told, backlog);
         } catch (ex) { err.textContent = `The goal was not created: ${W.errorWords(ex && ex.code, ex && ex.message)}`; go.disabled = false; sync(); }
     });
-    dlg.addEventListener('close', () => { clearTimeout(summaryTimer); for (const u of previewUrls) URL.revokeObjectURL(u); if (tray) tray.destroy(); dlg.remove(); if (opts.onClose) opts.onClose(); });
+    dlg.addEventListener('close', () => { summarySoon.cancel(); for (const u of previewUrls) URL.revokeObjectURL(u); if (tray) tray.destroy(); dlg.remove(); if (opts.onClose) opts.onClose(); });
     dlg.showModal(); t.focus();
     return dlg;
 }

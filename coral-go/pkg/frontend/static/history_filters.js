@@ -7,6 +7,7 @@ import { loadAllTags } from './tags.js';
 import { escapeHtml } from './utils.js';
 import { loadChatSearch } from './lazy_panels.js';
 import { setChatsGroupBy, syncGroupByButtons } from './history_list.js';
+import { debounce } from './debounce.js';
 
 let filterGeneration = 0;
 
@@ -145,18 +146,14 @@ export function wireHistoryFilters() {
     // Search bar with debounce
     const searchInput = document.getElementById('history-search');
     if (searchInput) {
-        let debounceTimer;
-        searchInput.addEventListener('input', () => {
-            clearTimeout(debounceTimer);
-            debounceTimer = setTimeout(() => {
-                filterState.q = searchInput.value.trim();
-                setHistoryPage(1);
-                const ftsModeRow = document.getElementById('hf-fts-mode-row');
-                if (ftsModeRow)
-                    ftsModeRow.style.display = filterState.q ? '' : 'none';
-                loadHistoryFiltered();
-            }, 300);
-        });
+        searchInput.addEventListener('input', debounce(() => {
+            filterState.q = searchInput.value.trim();
+            setHistoryPage(1);
+            const ftsModeRow = document.getElementById('hf-fts-mode-row');
+            if (ftsModeRow)
+                ftsModeRow.style.display = filterState.q ? '' : 'none';
+            loadHistoryFiltered();
+        }, 300));
     }
 
     // Group by (Display options): the list's groups are the days, or the agents

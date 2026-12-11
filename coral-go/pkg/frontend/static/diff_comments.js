@@ -8,6 +8,7 @@ import { loadStyles } from './lazy_styles.js';
 import { contextServer, isCloud } from './server_base.js';
 import { state } from './state.js';
 import { el } from './dom_el.js';
+import { debounce } from './debounce.js';
 const { attachComments } = await importOnce('./artifact_comments.js');
 await loadStyles('diff-comments.css');
 
@@ -144,8 +145,7 @@ export async function attachDiffComments(slot, file, view, texts, base = '', fie
         const r = window.getSelection().getRangeAt(0).getBoundingClientRect(), at = slot.getBoundingClientRect();
         btn.style.top = `${Math.max(0, r.bottom - at.top + slot.scrollTop + 4)}px`; btn.style.left = `${Math.min(Math.max(0, r.left - at.left), Math.max(0, at.width - 96))}px`;
     };
-    let timer = 0;
-    const soon = () => { clearTimeout(timer); timer = setTimeout(place, 60); };
+    const soon = debounce(() => place(), 60);
     slot.addEventListener('mouseup', soon); slot.addEventListener('keyup', soon); slot.addEventListener('touchend', soon);
     btn.addEventListener('mousedown', e => e.preventDefault()); // pressing it must not clear the selection it is about
     btn.addEventListener('click', () => { if (!anchor) return; show(true); comments.composeOn(anchor); btn.hidden = true; window.getSelection().removeAllRanges(); });
@@ -172,7 +172,7 @@ export async function attachDiffComments(slot, file, view, texts, base = '', fie
     });
     slot.prepend(lineButton);
     paint(); placeIcon();
-    const handle = { place: placeIcon, destroy() { clearTimeout(timer); slot.removeEventListener('mouseup', soon); slot.removeEventListener('keyup', soon); slot.removeEventListener('touchend', soon); comments.close(); lineButton.remove(); box.remove(); btn.remove(); icon.remove(); mounted.delete(slot); } };
+    const handle = { place: placeIcon, destroy() { soon.cancel(); slot.removeEventListener('mouseup', soon); slot.removeEventListener('keyup', soon); slot.removeEventListener('touchend', soon); comments.close(); lineButton.remove(); box.remove(); btn.remove(); icon.remove(); mounted.delete(slot); } };
     mounted.set(slot, handle);
 }
 
