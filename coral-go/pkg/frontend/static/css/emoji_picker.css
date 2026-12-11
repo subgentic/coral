@@ -1,0 +1,69 @@
+/* ── Emoji Picker ──────────────────────────────────────────── */
+
+.emoji-picker {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 320px;
+    max-height: 400px;
+    background: var(--bg-primary);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-ml);
+    box-shadow: 0 8px 32px rgba(var(--black-rgb), 0.4);
+    z-index: 10000;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.emoji-picker-header {
+    display: flex;
+    gap: 6px;
+    padding: 10px;
+    border-bottom: 1px solid var(--border);
+}
+
+.emoji-picker-search { flex: 1; }
+
+.emoji-picker-clear {
+    padding: 4px 10px;
+    background: none;
+    border: 1px solid var(--control-border);
+    border-radius: var(--radius-md);
+    color: var(--text-muted);
+    font-size: var(--fs-sm);
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.emoji-picker-clear:hover {
+    color: var(--error);
+    border-color: var(--error);
+}
+
+.emoji-picker-grid {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px;
+}
+
+.emoji-picker-category {
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-strong);
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: var(--ls-caps);
+    padding: 6px 4px 2px;
+}
+
+.emoji-picker-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    padding-bottom: 4px;
+}
+
+/* A quiet .btn-icon (#9332); the emoji is larger than an icon. */
+.emoji-picker-btn { font-size: var(--fs-2xl); }
+
