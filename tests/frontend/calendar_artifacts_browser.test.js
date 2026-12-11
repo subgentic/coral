@@ -8,7 +8,7 @@ const BASE = require('./test_base').BASE;
 const { setTheme } = require('./helpers/contrast');
 
 const DAYS = { '2026-12-01': 3, '2026-12-02': 7, '2026-12-03': 3, '2026-12-07': 3, '2026-12-08': 6, '2026-12-09': 2, '2026-12-10': 2 };
-const NAMES = ['export-timeout-report.md', 'login-mock.html', 'refund-test-log.txt', 'invoice-table.png', 'release-notes-2.4.md', 'pricing.csv', 'diagram.svg'];
+const NAMES = ['export-summary.md', 'login-mock.html', 'refund-test-log.txt', 'invoice-table.png', 'release-notes-2.4.md', 'pricing.csv', 'diagram.svg'];
 const WHO = ['Lead Developer', 'Frontend Dev', 'QA Engineer', 'Docs Writer'];
 let n = 0;
 const FILES = Object.entries(DAYS).flatMap(([day, k]) => Array.from({ length: k }, (_, i) => { const id = String(++n).padStart(64, '0'); return { id, name: NAMES[(n + i) % 7], media_type: 'text/markdown', size: 1000 + n,
