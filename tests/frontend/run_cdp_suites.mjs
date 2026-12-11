@@ -990,6 +990,11 @@ const ALLOWED_SETTING_ROWS = {
   'theme_configurator_light_browser.test.js': ['custom_theme'], // it saves a theme and applies it: the setting row is first written there
   'needs_one_number_browser.test.js': ['inbox_welcome_done'], // it puts the welcome tile away (Got it, and the bulk Dismiss) and the first save of that setting makes the row; the runner puts the value back
   'activity_dismiss_names_browser.test.js': ['inbox_welcome_done'], // it dismisses a Getting started item through the real settings PUT; the first save makes the row and the runner puts the value back (#18620)
+  'goal_closed_count_with_row_browser.test.js': ['inbox_goal_closed'], // the Inbox switch 'Goals an agent closed' (off by default, task #25682): the suite turns it on (or checks it) through the real settings PUT; the first save makes the row and the runner puts the value back
+  'goal_done_result_row_browser.test.js': ['inbox_goal_closed'], // the Inbox switch 'Goals an agent closed' (off by default, task #25682): the suite turns it on (or checks it) through the real settings PUT; the first save makes the row and the runner puts the value back
+  'goal_closed_row_browser.test.js': ['inbox_goal_closed'], // the Inbox switch 'Goals an agent closed' (off by default, task #25682): the suite turns it on (or checks it) through the real settings PUT; the first save makes the row and the runner puts the value back
+  'team_remove_cleanup_browser.test.js': ['inbox_goal_closed'], // the Inbox switch 'Goals an agent closed' (off by default, task #25682): the suite turns it on (or checks it) through the real settings PUT; the first save makes the row and the runner puts the value back
+  'inbox_goal_closed_setting_browser.test.js': ['inbox_goal_closed'], // the Inbox switch 'Goals an agent closed' (off by default, task #25682): the suite turns it on (or checks it) through the real settings PUT; the first save makes the row and the runner puts the value back
   'chief_setup_browser.test.js': ['chief_actions', 'chief_avatar', 'chief_avatar_letter', 'chief_fronts', 'chief_name', 'chief_page', 'chief_session', 'chief_team'],
 };
 const allowedSettingLeak = (test, l) => { const m = /^setting (\S+) added /.exec(l); return !!m && (ALLOWED_SETTING_ROWS[test] || []).includes(m[1]); };

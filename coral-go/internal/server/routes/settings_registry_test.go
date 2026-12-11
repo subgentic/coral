@@ -56,6 +56,7 @@ var settingRows = map[string]struct{ good, bad string }{
 	"inbox_kind_decided":          {`"off"`, `"nope"`},
 	"inbox_kind_digest":           {`"off"`, `"nope"`},
 	"inbox_away":                  {`"off"`, `"nope"`},
+	"inbox_goal_closed":           {`"on"`, `"nope"`},
 	"refuse_pattern_kill":         {`"off"`, `"nope"`},
 	"auto_resume_at_limit_reset":  {`"true"`, `"nope"`},
 	"update_auto_install":         {`"off"`, `"nope"`},
