@@ -90,7 +90,7 @@ const BASE = require('./test_base').BASE;
             assert.ok(section.every(e=>!e.target),width+': same-tab destinations');
         }
         console.log('1b. The Hub\'s pinned Coral version: one quiet line under the email, only for a plain version');
-        const pinnedRow = `(()=>{const r=document.querySelector('#cloud-account-menu .cloud-account-version');return r?{text:r.textContent,role:r.getAttribute('role'),next:r.previousElementSibling.className,items:document.querySelectorAll('#cloud-account-menu [role=menuitem]').length}:null})()`;
+        const pinnedRow = `(()=>{const r=document.querySelector('#cloud-account-menu .cloud-account-version');return r?{text:r.textContent,role:r.getAttribute('role'),next:r.previousElementSibling.className,items:[...document.querySelectorAll('#cloud-account-menu [role=menuitem]')].map(e => e.textContent.trim())}:null})()`;
         for (const [value, want] of [['2.1.36', 'Coral v2.1.36 (Hub)'], ['2.1.40-rc2', 'Coral v2.1.40-rc2 (Hub)'], [undefined, null], ['2.1.36<script>', null], ['99999.1.1', null], [2.1, null], ['', null]]) {
             pinned = value;
             await open();
@@ -101,7 +101,7 @@ const BASE = require('./test_base').BASE;
             const row = await ev(pinnedRow);
             if (want === null) assert.equal(row, null, JSON.stringify(value) + ': no row');
             else {
-                assert.equal(row.text, want); assert.equal(row.role, null, 'not a menu item'); assert.equal(row.next, 'cloud-account-email', 'right under the email'); assert.equal(row.items, 6, 'the menu items are unchanged');
+                assert.equal(row.text, want); assert.equal(row.role, null, 'not a menu item'); assert.equal(row.next, 'cloud-account-email', 'right under the email'); assert.deepEqual(row.items, ['Settings', 'Account', 'Docs', 'Computers', 'GitHub', 'Join our Discord', 'Sign out'], 'the menu items are the seven, in order (Join our Discord is the one added in task #25631)');
                 if (process.env.CORAL_SCREENSHOT_DIR) { await ev(`document.querySelector('.cloud-account-btn').click(); true`); fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR, { recursive: true }); fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/hub-account-pinned.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); }
             }
         }
