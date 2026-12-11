@@ -24,6 +24,7 @@ type SessionListParams struct {
 	SourceTypes    []string
 	DateFrom       string
 	DateTo         string
+	After, Before  string // the calendar's days as UTC time text (calday.Window): last_timestamp >= After and < Before ("" is open); task #25812
 	MinDurationSec *int
 	MaxDurationSec *int
 	AgentName      string
@@ -144,6 +145,12 @@ func sessionListQuery(params SessionListParams) sessionListSQL {
 		// "< date~" is every timestamp that begins with a date up to date_to (a session ending at 23:59:59.5 is not after "T23:59:59").
 		where("si.last_timestamp < ?", params.DateTo+"~")
 	}
+	if params.After != "" {
+		where("si.last_timestamp >= ?", params.After)
+	}
+	if params.Before != "" {
+		where("si.last_timestamp < ?", params.Before)
+	}
 	if params.MinDurationSec != nil {
 		where("(julianday(si.last_timestamp) - julianday(si.first_timestamp)) * 86400 >= ?", *params.MinDurationSec)
 	}
@@ -251,6 +258,40 @@ func (s *SessionStore) pageSessions(ctx context.Context, q sessionListSQL, param
 		rows = append(rows, part...)
 	}
 	return nameTotal + textTotal, rows, nil
+}
+
+// SessionDayCounts is how many sessions the list's filters match on each day, one GROUP BY of dayExpr (a SQL expression of last_timestamp
+// with its arguments, calday.Month.SQLDay) over the same query the list reads (task #25812). The filters are the list's, so a day's count is
+// what that day's list holds; with a search the chats found by name and by text are two disjoint parts, added.
+func (s *SessionStore) SessionDayCounts(ctx context.Context, params SessionListParams, dayExpr string, dayArgs []any) (map[string]int, error) {
+	if params.FTSMode == "" {
+		params.FTSMode = "or"
+	}
+	q := sessionListQuery(params)
+	days := map[string]int{}
+	parts := []sessionListSQL{q}
+	if q.names != nil {
+		parts = append(parts, *q.names)
+	}
+	for _, part := range parts {
+		sqlText, args, err := sqlx.In(fmt.Sprintf("SELECT %s AS d, COUNT(*) AS n FROM %s%s GROUP BY d", dayExpr, part.from, part.where), append(append([]any{}, dayArgs...), part.args...)...)
+		if err != nil {
+			return nil, err
+		}
+		var rows []struct {
+			D *string `db:"d"`
+			N int     `db:"n"`
+		}
+		if err := s.reader().SelectContext(ctx, &rows, sqlText, args...); err != nil {
+			return nil, err
+		}
+		for _, r := range rows {
+			if r.D != nil {
+				days[*r.D] += r.N
+			}
+		}
+	}
+	return days, nil
 }
 
 func (s *SessionStore) countSessions(ctx context.Context, q sessionListSQL) (int, error) {

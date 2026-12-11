@@ -203,6 +203,9 @@ func (s *Store) ensureOperatorActionsSchema(ctx context.Context) error {
 	)`); err != nil {
 		return err
 	}
+	if _, err := s.db.ExecContext(ctx, `CREATE INDEX IF NOT EXISTS idx_operator_actions_at ON operator_actions(at)`); err != nil { // the calendar's month reads (task #25812): the list's order, and a day range, by time
+		return err
+	}
 	if _, err := s.db.ExecContext(ctx, `CREATE INDEX IF NOT EXISTS idx_operator_actions_team ON operator_actions(team, id)`); err != nil {
 		return err
 	}
@@ -538,6 +541,7 @@ type ActivityFilter struct {
 	ActorPrefixes []string
 	BeforeID      int64  // rows older than this id (the next page)
 	BeforeAt      string // with BeforeID: rows older than this (time, id), the cursor a merge of several computers' records pages by
+	After, Before string // the calendar's days as UTC time text (calday.Window): at >= After and at < Before ("" is open); task #25812
 	Limit         int
 	GoalID        int64 // only the rows about this goal (0: any); a row from before the columns has none and is never matched (#14421)
 	TaskID        int64 // only the rows about this task (0: any)
@@ -584,10 +588,9 @@ func (s *Store) CountActivityWhere(ctx context.Context, f ActivityFilter) (int, 
 	return n, err
 }
 
-// ActivityPage is ListActivity and whether more rows exist past the page (it reads one more than the limit). The limit is at most ActivityMaxLimit and 50 when not given; the order is (time, id) newest
-// first, and a cursor (BeforeAt with BeforeID) pages by that pair.
-func (s *Store) ActivityPage(ctx context.Context, f ActivityFilter) ([]OperatorAction, bool, error) {
-	q := `SELECT id, at, actor, action, item_kind, item_id, version, team, source, hint, surface, title, note, asker, ask, command, command_cut, goal_id, task_id FROM operator_actions WHERE 1 = 1`
+// activityWhere is the filter's conditions (each starts with AND, after a WHERE 1 = 1), with their arguments: the list and the calendar's per-day counts read the same rows.
+func activityWhere(f ActivityFilter) (string, []any) {
+	var q string
 	var args []any
 	if f.Team != "" {
 		q += ` AND team = ?`
@@ -613,6 +616,43 @@ func (s *Store) ActivityPage(ctx context.Context, f ActivityFilter) ([]OperatorA
 		q += ` AND task_id = ?`
 		args = append(args, f.TaskID)
 	}
+	if f.After != "" {
+		q += ` AND at >= ?`
+		args = append(args, f.After)
+	}
+	if f.Before != "" {
+		q += ` AND at < ?`
+		args = append(args, f.Before)
+	}
+	return q, args
+}
+
+// ActivityDayCounts is how many rows the filter matches on each day: one GROUP BY of dayExpr (a SQL expression of at with its arguments,
+// calday.Month.SQLDay) over the rows the list reads, the filter's After and Before holding it to the month (task #25812).
+func (s *Store) ActivityDayCounts(ctx context.Context, f ActivityFilter, dayExpr string, dayArgs []any) (map[string]int, error) {
+	where, args := activityWhere(f)
+	var rows []struct {
+		D *string `db:"d"`
+		N int     `db:"n"`
+	}
+	q := `SELECT ` + dayExpr + ` AS d, COUNT(*) AS n FROM operator_actions WHERE 1 = 1` + where + ` GROUP BY d`
+	if err := s.reader().SelectContext(ctx, &rows, q, append(append([]any{}, dayArgs...), args...)...); err != nil {
+		return nil, err
+	}
+	days := map[string]int{}
+	for _, r := range rows {
+		if r.D != nil {
+			days[*r.D] = r.N
+		}
+	}
+	return days, nil
+}
+
+// ActivityPage is ListActivity and whether more rows exist past the page (it reads one more than the limit). The limit is at most ActivityMaxLimit and 50 when not given; the order is (time, id) newest
+// first, and a cursor (BeforeAt with BeforeID) pages by that pair.
+func (s *Store) ActivityPage(ctx context.Context, f ActivityFilter) ([]OperatorAction, bool, error) {
+	where, args := activityWhere(f)
+	q := `SELECT id, at, actor, action, item_kind, item_id, version, team, source, hint, surface, title, note, asker, ask, command, command_cut, goal_id, task_id FROM operator_actions WHERE 1 = 1` + where
 	switch {
 	case f.BeforeID > 0 && f.BeforeAt != "":
 		q += ` AND (at < ? OR (at = ? AND id < ?))`
