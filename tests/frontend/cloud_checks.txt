@@ -92,6 +92,7 @@ node image_composer.test.mjs
 node css_unused.test.mjs
 node forced_colors_census.test.mjs
 node data_table_census.test.mjs
+node data_table_reuse_census.test.mjs
 node data_table_compare.test.mjs
 node inbox_a11y.test.mjs
 node tasks_view_census.test.mjs

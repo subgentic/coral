@@ -324,6 +324,7 @@
       "coral-go/pkg/frontend/static/computer_update_error.js"
     ],
     "computer_words_census.test.mjs": [
+      "coral-go/pkg/frontend/static/analytics_info.js",
       "coral-go/pkg/frontend/static/capture.js",
       "coral-go/pkg/frontend/static/cloud_connect.js",
       "coral-go/pkg/frontend/static/editions.js",
@@ -385,6 +386,9 @@
       "coral-go/pkg/frontend/static/css/data_table_goals.css",
       "coral-go/pkg/frontend/static/css/data_table_modes.css",
       "coral-go/pkg/frontend/static/data_table.js"
+    ],
+    "data_table_reuse_census.test.mjs": [
+      "coral-go/pkg/frontend/static/**"
     ],
     "data_table_scan.test.mjs": [
       "coral-go/pkg/frontend/static/cloud_server_view.js",
