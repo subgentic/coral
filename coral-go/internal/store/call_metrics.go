@@ -478,7 +478,7 @@ func CallMetricsRetentionDays(settings map[string]string) int {
 func (d *DB) PruneCallMetrics(ctx context.Context, cutoff time.Time, batch int) (int64, error) {
 	res, err := d.ExecContext(ctx, `DELETE FROM call_metrics WHERE id IN (
 		SELECT id FROM call_metrics WHERE created_at < ? ORDER BY created_at LIMIT ?)`,
-		cutoff.UTC().Format(timefmt.Layout), batch)
+		timefmt.Bound(cutoff), batch) // a suffix-less bound: rows still in an older shape (trimmed nanoseconds) at the cutoff stay, as before
 	if err != nil {
 		return 0, err
 	}
