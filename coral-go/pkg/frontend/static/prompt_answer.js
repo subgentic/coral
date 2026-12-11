@@ -29,7 +29,11 @@ export async function sendPromptAnswer(card, n, label, action, text) {
         if (!resp.ok) {
             if (resp.status === 409 && answeredElsewhere(session.session_id)) { controls.forEach(c => { c.disabled = false; }); return false; } // another device answered it first: said under the box, not an error (#10301)
             const { text, code } = await responseError(resp, sessionServer(session), "Could not send the answer. Use the terminal.");
-            reportSendError(session, text, code); // under the composer (#3218)
+            if (code === 'only_reject') { // the request can only be rejected: the card says so in its own note, never the message box (task #25811)
+                announcePrompt(text);
+                const container = document.getElementById("live-history-messages");
+                if (container) syncNeedsInputCard(container, session);
+            } else reportSendError(session, text, code); // under the composer (#3218)
             controls.forEach(c => { c.disabled = false; });
             giveFocusBack(hadFocus);
             return false;

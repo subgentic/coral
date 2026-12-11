@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	at "github.com/subgentic/coral/internal/agenttypes"
 	"github.com/subgentic/coral/internal/ptymanager"
 
 	"github.com/subgentic/coral/internal/cloud"
@@ -36,6 +37,9 @@ var (
 	personHoldMax = 30 * time.Minute
 	// personStartMax is how long a message held for an agent that is still starting waits for its input box (#25116). Past it the sender is told "not ready", as before, only later.
 	personStartMax = newHoldDuration(2 * time.Minute)
+	// staleBoxAfter is how long an agent's signals may say a box is open while its screen shows its input box and no prompt: past it the signal is stale (one left standing, such as a permission
+	// notification that came after the turn ended) and a person's message is typed (#25811). Shorter, a box its hook announced before drawing it could take the message.
+	staleBoxAfter = newHoldDuration(5 * time.Second)
 	// personHoldMaxPerAgent and personHoldMaxTotal bound what can wait.
 	personHoldMaxPerAgent = 8
 	personHoldMaxTotal    = 64
@@ -94,9 +98,24 @@ func personKey(name, sessionID string) string {
 }
 
 // blockedOnBox reports whether the agent's own signals say it waits on a box that asks the person. No signal (ok false) is not a box.
+// A signal that has stood for staleBoxAfter with the agent's input box on its screen and no prompt is not a box (#25811).
 func (h *SessionsHandler) blockedOnBox(ctx context.Context, name, agentType, sessionID string) bool {
 	st, ok := h.gateState(ctx, name, agentType, sessionID)
-	return ok && st.State == ptymanager.StateBlocked
+	if !ok || st.State != ptymanager.StateBlocked {
+		return false
+	}
+	return st.Since.IsZero() || time.Since(st.Since) < staleBoxAfter.Load() || !h.noBoxOnScreen(ctx, name, agentType, sessionID)
+}
+
+// noBoxOnScreen reports whether the agent's screen shows its input box and no prompt: a box that asks the person replaces the input box, so a signal that says one is open while the screen shows the
+// input box is one left standing (#25811). Claude's only: its boxes always take the input box's place, while another CLI's signals keep their authority over what its screen shows (#7974). A screen that
+// cannot be read is no proof that the box is gone.
+func (h *SessionsHandler) noBoxOnScreen(ctx context.Context, name, agentType, sessionID string) bool {
+	if agentType != at.Claude {
+		return false
+	}
+	screen, ok := h.humanScreen(ctx, name, agentType, sessionID)
+	return ok && ptymanager.InputBoxOnScreen(screen) && !h.promptOnScreen(ctx, name, agentType, sessionID, "")
 }
 
 // promptOnScreen is the last look at the screen before a HELD person's message is released (#14357, Security's INFO on #14345): a prompt that opened while it waited means it waits again, whatever the
@@ -283,7 +302,7 @@ func (h *SessionsHandler) releaseOne(m *personHeld) error {
 	ctx, cancel := context.WithTimeout(context.Background(), personHoldMax)
 	defer cancel()
 	p := &h.holds
-	var clearSince time.Time
+	var clearSince, noBoxSince time.Time
 	startBy := holdNow().Add(personStartMax.Load())
 	for {
 		p.mu.Lock()
@@ -316,6 +335,15 @@ func (h *SessionsHandler) releaseOne(m *personHeld) error {
 		}
 		st, ok := h.gateState(ctx, m.name, m.agentType, m.sessionID)
 		prompt := h.promptOnScreen(ctx, m.name, m.agentType, m.sessionID, m.text) // the last look at the screen (#14357)
+		stale := false                                                            // the signals say a box is open, but the screen has shown the input box and no prompt for staleBoxAfter: the signal was left standing (#25811)
+		if ok && st.State == ptymanager.StateBlocked && !prompt && h.noBoxOnScreen(ctx, m.name, m.agentType, m.sessionID) {
+			if noBoxSince.IsZero() {
+				noBoxSince = time.Now()
+			}
+			stale = time.Since(noBoxSince) >= staleBoxAfter.Load()
+		} else {
+			noBoxSince = time.Time{}
+		}
 		switch {
 		case ok && st.State == ptymanager.StateGone, !h.sessionStillLive(ctx, m.sessionID):
 			return ptymanager.ErrTerminalGone // the session ended while the message waited
@@ -325,7 +353,7 @@ func (h *SessionsHandler) releaseOne(m *personHeld) error {
 			} else if holdNow().Sub(clearSince) >= personHoldSettle.Load() {
 				return h.typeHeld(m)
 			}
-		case !ok, st.State == ptymanager.StateBlocked, prompt:
+		case !ok, st.State == ptymanager.StateBlocked && !stale, prompt:
 			// A box (the first, or the next one in a row): the wait starts again. A state that cannot be read now (the signals were there when the message was held) is no evidence
 			// that the box is gone: it waits, until personHoldMax.
 			clearSince = time.Time{}

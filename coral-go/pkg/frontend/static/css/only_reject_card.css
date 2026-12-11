@@ -1,0 +1,14 @@
+/* A request that can only be rejected (only_reject_card.js, task #25811): a calm warning box for the note, wrapped whole; Reject and Open terminal together. */
+.cni-only-reject .cni-note {
+    margin: 0 0 10px;
+    padding: 8px 10px;
+    border: 1px solid rgba(var(--warning-rgb), 0.35);
+    border-radius: var(--radius-md);
+    background: rgba(var(--warning-rgb), 0.1); /* amber, the house warning tint (agent_reminders.css): calm, not the red of an error */
+    color: var(--text-primary);
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.cni-only-reject .cni-foot { flex-wrap: wrap; gap: 8px; }
+.cni-only-reject .cni-foot .btn { min-height: 32px; }
+@media (max-width: 767px), (pointer: coarse) { .cni-only-reject .cni-foot .btn { min-height: var(--control-touch-height, 44px); } }
