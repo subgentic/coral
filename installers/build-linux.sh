@@ -42,10 +42,16 @@ OVERLAY="$(go run ./tools/strip-static)" # the dashboard ships minified (#6208):
 # The script changes folder later (to the dist folder), so the cleanup runs from the module folder, where `go run` finds go.mod: it used to print "go.mod file not found" and leave the folder.
 trap '(cd "$GO_DIR" && go run ./tools/strip-static -clean "$OVERLAY")' EXIT
 
+# The same stamps as release.yml, minus the secrets: the version, and the Dropbox app key when DROPBOX_APP_KEY is set (#15065). No PostHogKey: a local build sends no usage analytics (#5184).
+LDFLAGS="-s -w -X github.com/subgentic/coral/internal/config.Version=$VERSION"
+if [ -n "${DROPBOX_APP_KEY:-}" ]; then
+    LDFLAGS="$LDFLAGS -X github.com/subgentic/coral/internal/config.DropboxDefaultAppKey=$DROPBOX_APP_KEY"
+fi
+
 for cmd in coral launch-coral coral-board coral-agent coral-hook-agentic-state coral-hook-message-check coral-hook-session-start coral-hook-task-sync coral-update; do
     echo "==> Compiling $cmd"
     GOOS=linux GOARCH="$ARCH" CGO_ENABLED=0 go build -trimpath -overlay "$OVERLAY" -tags "$BUILD_TAGS" \
-        -ldflags="-s -w -X github.com/subgentic/coral/internal/config.Version=$VERSION" \
+        -ldflags="$LDFLAGS" \
         -o "$BUILD_DIR/$cmd" "./cmd/$cmd/"
 done
 
