@@ -27,7 +27,7 @@ export function updateHeaderContext(s) {
     _shown = s || null;
     loadedModule('./phone_teams.js')?.syncPhoneTeamHeader(s);
     loadedModule('./desktop_teams.js')?.syncHeader(s);
-    importOnce('./agent_reminders_entry.js').then(m => m.syncRemindersEntry(_shown)).catch(() => {});
+    importOnce('./agent_bar_entries.js').then(m => m.sync(_shown)).catch(() => {}); // Reminders and Live (task #25884)
     const box = document.getElementById('terminal-header-context');
     if (!box) return;
     const { team, server } = headerContext(s);

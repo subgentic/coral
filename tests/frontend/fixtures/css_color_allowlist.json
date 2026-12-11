@@ -1,6 +1,7 @@
 {
  "about": "Bare colours the stylesheets, scripts and templates still have (css_color_census.test.mjs, #5375): file::value -> uses. The counts only go down.",
  "reasons": {
+  "css/agent_live_page.css": "the one-agent Live preview draws the Hub viewer page in its own fixed light look in both themes, as the approved mock does (task #25884); the rest of the page uses tokens",
   "board_export_render.js": "the exported board is a standalone HTML file: it has no page tokens, its own palette is inline",
   "file_icons.js": "file type icon colours are data (the brand colour of each language) and the folder glyph's grey, not theme colours",
   "board_accents.js": "the default of a board's colour picker (the accent's value, a user choice is stored as a hex)",
@@ -16,6 +17,12 @@
   "reef.js": "Approved Reef v3 aquarium artwork and keeper colour choices, fixed illustration palette in both themes; UI controls use shared theme tokens."
  },
  "css": {
+  "css/agent_live_page.css::#1f2328": 2,
+  "css/agent_live_page.css::#59636e": 2,
+  "css/agent_live_page.css::#c9cdd3": 2,
+  "css/agent_live_page.css::#e2e4e8": 2,
+  "css/agent_live_page.css::#f4f5f7": 1,
+  "css/agent_live_page.css::#fff": 1,
   "css/agentic.css::#0009": 1,
   "css/agentic.css::#b45309": 1,
   "css/agentic.css::#fff": 1,

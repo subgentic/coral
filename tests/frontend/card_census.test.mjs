@@ -18,6 +18,7 @@ export const CARDS = {
     'goal-decision-card': 'none', // approved review-set ledger; its header, context and file rows carry the padding (#21846)
     'workers-card': 'regular',        // the team page's approved workers (#21467)
     'coral-live-card': 'regular', // local Live controls and persistent attention (#21030)
+    'alp-card': 'regular', // one agent's Live state on its Live page: live since, Stop and Pause (task #25884)
     'computer-card': 'regular',       // why a computer cannot be read, with the next step (#20207)
     'inbox-saved-card': 'none',       // the Saved folder's files and messages (#19833)
     'launch-computer-card': 'regular', // a computer to launch on, in the Hub's Which computer? step (#15014)
