@@ -39,8 +39,8 @@ async function httpJson(method, p, body, headers = {}) {
         assert.ok((await httpJson('POST', `/api/board/${B}/subscribe`, { subscriber_id: 'Idle Page QA', job_title: 'Tester', session_name: `${row.agent_type}-${standIn.sid}` })).status < 300, 'subscribed');
         for (let i = 0; i < 5; i++) await httpJson('POST', `/api/board/${B}/messages`, { subscriber_id: 'Idle Page QA', content: `Idle page post ${i}` });
         await Page.enable(); await Network.enable(); await Performance.enable();
-        const reqs = []; let counting = false;
-        Network.requestWillBeSent(e => { if (counting && /^https?:/.test(e.request.url)) reqs.push(e.request.url); });
+        const reqs = []; let counting = false, chatReads = 0, chatPolling; const chatTwice = new Promise(r => { chatPolling = r; });
+        Network.requestWillBeSent(e => { if (/\/chat\?/.test(e.request.url) && ++chatReads >= 2) chatPolling(); if (counting && /^https?:/.test(e.request.url)) reqs.push(e.request.url); });
         Network.webSocketCreated(e => { if (counting) reqs.push('ws ' + e.url); });
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
         await Page.addScriptToEvaluateOnNewDocument({ source: `localStorage.removeItem('coral-live-view-mode');` });
@@ -49,7 +49,9 @@ async function httpJson(method, p, body, headers = {}) {
             const loaded = Page.loadEventFired(); await Page.navigate({ url: BASE + '/' }); await loaded; await coralReady();
             await waitFor(`!!document.querySelector('.session-group-item[data-session-id="${standIn.sid}"]')`, 'the agent in the list', { timeout: 15000 });
             await ev(`document.querySelector('.session-group-item[data-session-id="${standIn.sid}"]').click(); true`);
-            await waitFor(`performance.getEntriesByType('resource').filter(r => /\\/chat\\?/.test(r.name)).length >= 2`, 'the chat poll running', { timeout: 20000 });
+            // the chat poll's reads, from CDP Network: the page's resource timing buffer holds 250 entries and a page that loads more stops recording
+            // there, so a poll that runs showed one /chat? entry (CI, task #25870: n 250, chat 1)
+            let limit; await Promise.race([chatTwice, new Promise((_, no) => { limit = setTimeout(() => no(new Error(`timed out after 20000ms waiting for the chat poll running: ${chatReads} /chat? reads since the load`)), 20000); })]).finally(() => clearTimeout(limit));
             await new Promise(r => setTimeout(r, Number(process.env.IDLE_SETTLE_S || 30) * 1000)); // sleep-ok: the page's start passes (the auto-wake look runs about 35 s after load) end before the idle window opens
         }
         const metric = async () => Object.fromEntries((await Performance.getMetrics()).metrics.map(m => [m.name, m.value]));
