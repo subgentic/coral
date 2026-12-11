@@ -67,7 +67,8 @@ export function firstTeamParts() {
     if (!host) {
         host = el('div', 'first-team-content');
         actions = el('div', 'inbox-review-actions inbox-welcome-actions');
-        window.addEventListener('focus', () => { if (host.isConnected && (view.kind === 'none' || view.kind === 'signin')) refresh(true); });
+        const again = () => { if (host.isConnected && (view.kind === 'none' || view.kind === 'signin')) refresh(true); };
+        window.addEventListener('focus', again); window.addEventListener('coral:cli-path-saved', again); // a path saved in Settings is checked again at once, not left "not found" until a reload (task #25804)
         draw(); refresh();
     }
     return { body: host, actions };
@@ -165,11 +166,11 @@ function drawChoice() {
             const row = el('div', 'first-team-command'); row.append(el('code', '', command), button('Copy', 'btn btn-small', async e => { const b = e.currentTarget; const ok = await copyText(command); b.textContent = ok ? 'Copied' : 'Copy failed'; setTimeout(() => { b.textContent = 'Copy'; }, 2000); }));
             row.lastChild.setAttribute('aria-label', `Copy the ${name} install command`);
             const then = el('p'); then.append('2. Run ', el('code', '', program), ' once and sign in.');
-            const alternatives = el('p', 'first-team-note'), link = el('a', '', 'Other ways to install');
+            const link = el('a', '', `${name} install page`), said = view.installNotes?.[type] || '';
             const page = view.urls?.[type] || (type === 'claude' ? 'https://code.claude.com/docs/en/overview' : 'https://github.com/openai/codex');
             link.href = page; link.target = '_blank'; link.rel = 'noopener noreferrer';
-            alternatives.append(command.startsWith('npm ') ? 'No npm? ' : '', link);
-            box.append(el('h3', '', name), el('p', '', '1. In a terminal, run'), row, ...(command.startsWith('npm ') ? [el('p', 'first-team-note', 'npm needs Node.js installed.')] : []), alternatives, then);
+            const first = el('p'); first.append('1. Install it from the official ', link); // the official page first, the command second (the Operator, task #25804)
+            box.append(el('h3', '', name), first, el('p', '', 'Or run this in a terminal:'), row, ...(said ? [el('p', 'first-team-note', said)] : command.startsWith('npm ') ? [el('p', 'first-team-note', 'npm needs Node.js installed.')] : []), then);
             host.append(box);
         }
         const settings = button('Settings > Providers', 'cni-link', () => importOnce('./setup_agent.js').then(() => window.showSettingsModal?.('providers')));
@@ -199,6 +200,7 @@ async function signIn(type) {
     } catch { /* said below */ }
     if (!reply.started && reply.reason !== 'too_soon') { view = { ...view, error: reply.message || reply.error || 'Could not open the sign-in.' }; draw(); return; }
     view = { kind: 'signin', type, note: 'Finish signing in in the terminal. Your team launches when you are done.' }; draw();
+    importOnce('./provider_signin.js').then(m => m.rememberSigninTerminal(LOCAL_SERVER, type, reply)).catch(() => {});
     const until = Date.now() + 10 * 60 * 1000;
     let asking = false;
     poll = setInterval(async () => { // interval-ok: while the person signs in in the terminal beside it, for ten minutes at most, then it stops
@@ -207,7 +209,7 @@ async function signIn(type) {
         asking = true;
         const s = await check(type, true, false);
         asking = false;
-        if (s && s.signed_in === true && view.kind !== 'launching') { clearInterval(poll); launch(type); }
+        if (s && s.signed_in === true && view.kind !== 'launching') { clearInterval(poll); importOnce('./provider_signin.js').then(m => m.closeSigninTerminal(type)).catch(() => {}); launch(type); } // its terminal is done (task #25804)
     }, 3000);
     if (reply.session_name) importOnce('./sessions.js').then(m => m.selectLiveSession(reply.session_name, 'terminal', reply.session_id, LOCAL_SERVER)).catch(() => {});
 }

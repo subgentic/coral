@@ -57,6 +57,13 @@ const (
 	agyWindowsInstallNote    = "Run this in PowerShell. The installer puts agy.exe in %LOCALAPPDATA%\\agy\\bin. Coral looks there too, so it finds agy either way. To run agy in a terminal of your own, open a new terminal after the install so it picks up the PATH change."
 )
 
+// Claude Code on Windows (task #25804, the Windows CLI walk #24731): a new account has no Node, so the npm line was a dead end. Claude Code's setup page (code.claude.com/docs/en/setup) gives Windows a
+// native installer for PowerShell (it puts claude.exe in %USERPROFILE%\.local\bin, which windowsCommonDirs searches); npm, which needs Node.js 22 or later, is still offered, second, in the note.
+const (
+	claudeWindowsInstallCommand = "irm https://claude.ai/install.ps1 | iex"
+	claudeWindowsInstallNote    = "Run this in PowerShell. Or, with Node.js 22 or later: npm install -g @anthropic-ai/claude-code"
+)
+
 // agentCLIs maps agent types to their required CLI tools and install instructions (for macOS and Linux; GetCLIInfo gives the Windows line of agy on Windows).
 var agentCLIs = map[string]CLIInfo{
 	at.Claude:      {Binary: "claude", InstallCommand: "npm install -g @anthropic-ai/claude-code", InstallURL: "https://code.claude.com/docs/en/overview"},
@@ -87,7 +94,7 @@ func GetCLIInfo(agentType string) *CLIInfo { return cliInfoFor(runtime.GOOS, age
 // Coral the builder read agy's Windows command and refused it).
 func CLIInfoOn(goos, agentType string) *CLIInfo { return cliInfoFor(goos, agentType) }
 
-// cliInfoFor is GetCLIInfo for the OS goos: agy (and the types that run it) has its own command and note on Windows, with no bash, export or ~/.local in them.
+// cliInfoFor is GetCLIInfo for the OS goos: agy (and the types that run it) and Claude have their own command and note on Windows, with no bash, export or ~/.local in them.
 func cliInfoFor(goos, agentType string) *CLIInfo {
 	info, ok := agentCLIs[agentType]
 	if !ok {
@@ -95,6 +102,9 @@ func cliInfoFor(goos, agentType string) *CLIInfo {
 	}
 	if goos == "windows" && info.Binary == "agy" {
 		info.InstallCommand, info.InstallNote = agyWindowsInstallCommand, agyWindowsInstallNote
+	}
+	if goos == "windows" && info.Binary == "claude" {
+		info.InstallCommand, info.InstallNote = claudeWindowsInstallCommand, claudeWindowsInstallNote
 	}
 	if goos == "windows" && info.Binary == "hermes" {
 		// The line above is bash's; Hermes has a separate Windows installer that has not been tried with Coral (#11715): no command is offered, and the note says where to look.

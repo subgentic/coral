@@ -12,7 +12,8 @@ const AGY_WIN_NOTE = 'Run this in PowerShell. The installer puts agy.exe in %LOC
 const AGY = { name: 'agy', label: 'Antigravity', cmd: 'curl -fsSL https://antigravity.google/cli/install.sh | bash', url: 'https://antigravity.google', note: AGY_NOTE,
     winCmd: 'irm https://antigravity.google/cli/install.ps1 | iex', winNote: AGY_WIN_NOTE };
 export const CLI_INSTALL_INSTRUCTIONS = {
-    claude: { name: 'claude', label: 'Claude Code', cmd: 'npm install -g @anthropic-ai/claude-code', url: 'https://code.claude.com/docs/en/overview' },
+    claude: { name: 'claude', label: 'Claude Code', cmd: 'npm install -g @anthropic-ai/claude-code', url: 'https://code.claude.com/docs/en/overview',
+        winCmd: 'irm https://claude.ai/install.ps1 | iex', winNote: 'Run this in PowerShell. Or, with Node.js 22 or later: npm install -g @anthropic-ai/claude-code' }, // Windows (task #25804): the native installer first, npm second
     agy: AGY,
     antigravity: AGY,
     gemini: AGY,
