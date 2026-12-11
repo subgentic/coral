@@ -49,7 +49,11 @@ const { removeBoards } = require('./helpers/board_cleanup');
     await remove();
     await waitFor(`document.body.textContent.includes('This request has changed. Check the current request.')`,'stale row explains current request changed');
     assert.equal(await ev('window.__removeCalls.length'),0,field+': stale captured row sends no removal');
-    await ev(`window.__retained[${JSON.stringify(field)}]=${JSON.stringify(old)};true`);
+    // the Remove button keeps the request it was drawn with: a redraw while the field was changed leaves it holding the changed value, and a click on it is refused as 'This request has
+    // changed' and sends nothing. Put the row back the way the page itself is told of a change (a new row, then the Inbox draws), so the button is drawn from the restored request before
+    // the next click, not left for the app's next poll (frontier, task #25898).
+    await ev(`import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m=>{window.T.state.liveSessions=window.T.state.liveSessions.map(r=>r.session_id==='retained-agent-id'?{...r,[${JSON.stringify(field)}]:${JSON.stringify(old)}}:r);window.__retained=window.T.state.liveSessions.find(r=>r.session_id==='retained-agent-id');m.updateInboxTab();return true;})`);
+    await waitFor(`!!document.querySelector('.inbox-remove-wait')`,'direct Remove action drawn from the restored request');
    }
    for(const status of [403,409]){await ev(`window.__removeStatus=${status};true`);await remove(status===409);await waitFor(`window.__removeCalls.length===${status===403?1:2}`,'refused removal sent');await waitFor(`document.body.textContent.includes('${status===403?'Only the owner may remove it':'Dismiss it first'}')`,'server refusal wording');assert.equal(await count(),2,'refusal retains count');assert.equal(await ev(`!!document.querySelector('#group-table-view .nl-row[data-needs-key="local:retained-agent-id"]')`),true,'refusal retains row');}
    await ev(`window.__removeStatus=403;window.__removeOwnerOnly=true;true`);await remove();
