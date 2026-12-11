@@ -18,6 +18,7 @@ import (
 	"github.com/subgentic/coral/internal/querypage"
 
 	"github.com/subgentic/coral/internal/board"
+	"github.com/subgentic/coral/internal/calday"
 	"github.com/subgentic/coral/internal/cloud"
 	"github.com/subgentic/coral/internal/secrets"
 	"github.com/subgentic/coral/pkg/redact"
@@ -29,10 +30,10 @@ import (
 // (so % and _ are ordinary characters), the rest are enum words, names compared for equality, and times.
 
 var teamArtifactParamNames = map[string]bool{"limit": true, "offset": true, "session_id": true,
-	"q": true, "kind": true, "origin": true, "by": true, "board": true, "kept": true, "starred": true, "task": true, "goal": true, "tag": true, "since": true, "until": true, "sort": true, "cursor": true, "versions": true, "read": true, "facets": true, "muted": true, "waiting": true, "starred_first": true, "digest": true}
+	"q": true, "kind": true, "origin": true, "by": true, "board": true, "kept": true, "starred": true, "task": true, "goal": true, "tag": true, "since": true, "until": true, "sort": true, "cursor": true, "versions": true, "read": true, "facets": true, "muted": true, "waiting": true, "starred_first": true, "digest": true, "from": true, "to": true, "tz": true, "calendar": true}
 
 // teamArtifactQueryParams are the parameters that make the reply a query (the others are the list's original ones).
-var teamArtifactQueryParams = []string{"q", "kind", "origin", "by", "board", "kept", "starred", "task", "goal", "tag", "since", "until", "sort", "cursor", "versions", "read", "facets", "muted", "waiting", "starred_first", "digest"}
+var teamArtifactQueryParams = []string{"q", "kind", "origin", "by", "board", "kept", "starred", "task", "goal", "tag", "since", "until", "sort", "cursor", "versions", "read", "facets", "muted", "waiting", "starred_first", "digest", "from", "to", "calendar"}
 
 var (
 	teamArtifactKinds   = []string{"image", "pdf", "text", "other"}
@@ -73,6 +74,7 @@ type teamArtifactQuery struct {
 	goal         int64           // 0: any; a goal's number: only what the tasks that work toward it hold (#8579)
 	task         int64           // 0: any; a task's number: only what is attached to or linked to that task (#7739, the task page's Artifacts)
 	since        *time.Time
+	month        *calday.Month // calendar=YYYY-MM (task #25812): the reply is the files' per-day counts of that month, under every other filter; since and until hold the month
 	until        *time.Time
 	sortName     string
 	crossTeam    bool // the owner-only cross-team list (GET /api/team-artifacts): the one list that carries the star-following fields (#13910)
@@ -345,6 +347,28 @@ func parseTeamArtifactQuery(vals url.Values) (*teamArtifactQuery, error) {
 	}
 	if q.until, err = taTime("until", vals["until"]); err != nil {
 		return nil, err
+	}
+	// The calendar filter (task #25812): from and to are inclusive days in the person's zone (tz); they are since and until, cut at the day's edges, so a list asked
+	// for a day holds what the month's count for that day says. A month (calendar) holds the window and the reply counts its days.
+	cm, cw, cerr := calday.Parse(vals)
+	if cerr != nil {
+		return nil, taErr("%s", cerr.Error())
+	}
+	if cm != nil || cw != nil {
+		if q.since != nil || q.until != nil {
+			return nil, taErr("from, to and calendar are days: not with since or until")
+		}
+		if cm != nil {
+			q.month, cw = cm, &cm.Window
+		}
+		if cw.HasAfter() {
+			t := cw.After
+			q.since = &t
+		}
+		if cw.HasBefore() {
+			t := cw.Before
+			q.until = &t
+		}
 	}
 	if v, ok, serr := taSingle("sort", vals["sort"]); serr != nil {
 		return nil, serr
@@ -822,6 +846,7 @@ type teamArtifactSelection struct {
 	tags         map[string]int                  // the tag words of the whole list, with their counts (the Tag filter's choices)
 	starredTotal int                             // starred_first: the starred series the filters matched, before paging (#13910)
 	facets       map[string][]artifactFacetValue // facets=: the distinct values of the matching set (#13172), nil when none were asked for
+	days         map[string]int                  // calendar=: the files each day of the month holds; nothing else is set
 }
 
 // selectTeamArtifacts filters, sorts and pages items (the collected, merged list) by q: the one rule behind a team's list and the cross-team list.
@@ -898,7 +923,7 @@ func (h *BoardHandler) selectTeamArtifacts(r *http.Request, items []teamArtifact
 	// A list with no text match, kind filter, name-like sort, facets or collapse (the Operator's walk of the for-review tag, a page after a page) keeps the matching rows as positions in items: a copy of every matching row, for every page of a
 	// big board, was 20,000 rows allocated 400 times (#13614: the walk at the 50 cap). Only the page's own rows are copied out below. Facets (#13172) need the matching set (and a set per facet) as rows: they take the copying path.
 	pinMode := q.crossTeam && (q.starredFirst || (q.starred != nil && *q.starred)) // a pinned list shows each starred series once, at its newest version (#13910)
-	fast := !q.needsEnrichment() && !q.collapse && !pinMode && len(q.facets) == 0
+	fast := !q.needsEnrichment() && !q.collapse && !pinMode && len(q.facets) == 0 && q.month == nil
 	var set []teamArtifact
 	var idx []int
 	enriched := false
@@ -952,6 +977,19 @@ func (h *BoardHandler) selectTeamArtifacts(r *http.Request, items []teamArtifact
 			kept = append(kept, it)
 		}
 		set = kept
+	}
+	if q.month != nil { // the calendar: the day of each file the list would hold, the time its row shows
+		days := map[string]int{}
+		for _, it := range set {
+			when := it.CreatedAt
+			if it.ReviewSentAt != "" {
+				when = it.ReviewSentAt
+			}
+			if t, ok := parseArtifactTime(when); ok && q.month.Contains(t) {
+				days[q.month.DayOf(t)]++
+			}
+		}
+		return &teamArtifactSelection{days: days}, nil
 	}
 	n := len(set)
 	if fast {
@@ -1104,6 +1142,10 @@ func (h *BoardHandler) queryTeamArtifacts(w http.ResponseWriter, r *http.Request
 	sel, err := h.selectTeamArtifacts(r, items, limit, offset, q)
 	if err != nil {
 		errInternalServer(w, "could not list artifacts")
+		return
+	}
+	if sel.days != nil {
+		writeArtifactDays(w, r, q, sel, truncated)
 		return
 	}
 	h.addWaitsOnThis(r, project, sel.page)
@@ -1380,4 +1422,13 @@ func artifactTypeWord(mediaType, name string) string {
 		return "Text"
 	}
 	return "File"
+}
+
+// writeArtifactDays answers calendar=YYYY-MM: {"calendar", "tz", "days": {"2026-12-08": 6}, "truncated"}, only the days with files (task #25812).
+func writeArtifactDays(w http.ResponseWriter, r *http.Request, q *teamArtifactQuery, sel *teamArtifactSelection, truncated bool) {
+	tz := r.URL.Query().Get("tz")
+	if tz == "" {
+		tz = "UTC"
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"calendar": q.month.Name, "tz": tz, "days": sel.days, "truncated": truncated})
 }

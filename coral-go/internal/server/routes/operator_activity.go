@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/subgentic/coral/internal/board"
+	"github.com/subgentic/coral/internal/calday"
 	"github.com/subgentic/coral/internal/cloud"
 	"github.com/subgentic/coral/pkg/tunnel"
 )
@@ -228,6 +229,29 @@ func (h *BoardHandler) ListActivity(w http.ResponseWriter, r *http.Request) {
 				f.TaskID = n
 			}
 		}
+	}
+	month, window, cerr := calday.Parse(q) // the calendar filter (task #25812): from, to and tz cut the list to days; calendar and tz answer a month's per-day counts
+	if cerr != nil {
+		errBadRequest(w, cerr.Error())
+		return
+	}
+	if window != nil {
+		f.After, f.Before = window.AfterStamp(), window.BeforeStamp()
+	}
+	if month != nil {
+		f.After, f.Before = month.AfterStamp(), month.BeforeStamp()
+		expr, dayArgs := month.SQLDay("at")
+		days, err := h.bs.ActivityDayCounts(r.Context(), f, expr, dayArgs)
+		if err != nil {
+			errInternalServer(w, "could not read the record")
+			return
+		}
+		tz := q.Get("tz")
+		if tz == "" {
+			tz = "UTC"
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"calendar": month.Name, "tz": tz, "days": days})
+		return
 	}
 	if v := q.Get("before"); v != "" {
 		n, err := strconv.ParseInt(v, 10, 64)

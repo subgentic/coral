@@ -16,6 +16,7 @@ import (
 
 	"github.com/subgentic/coral/internal/agent"
 	"github.com/subgentic/coral/internal/board"
+	"github.com/subgentic/coral/internal/calday"
 	"github.com/subgentic/coral/internal/config"
 	"github.com/subgentic/coral/internal/jsonl"
 	"github.com/subgentic/coral/internal/naming"
@@ -65,6 +66,19 @@ func (h *HistoryHandler) ListSessions(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	params, chatType := parseHistoryListQuery(q)
 	page, pageSize := params.Page, params.PageSize
+	month, window, ok := calendarWindow(w, q)
+	if !ok {
+		return
+	}
+	if month != nil { // calendar=YYYY-MM: how many chats each day of that month holds, under the list's own filters (task #25812)
+		h.listChatDays(w, r, params, chatType, month)
+		return
+	}
+	var win *calday.Window
+	if window != nil {
+		win = window
+		params.After, params.Before = window.AfterStamp(), window.BeforeStamp()
+	}
 
 	// ── Agent sessions ──
 	agentSessions := make([]map[string]any, 0)
@@ -122,6 +136,9 @@ func (h *HistoryHandler) ListSessions(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			routekit.ErrInternalServer(w, "could not read chat flags")
 			return
+		}
+		if win != nil {
+			boardSessions = boardRowsInWindow(boardSessions, *win)
 		}
 	}
 
@@ -254,7 +271,7 @@ func optionalInt(v string) *int {
 // historyFiltered reports whether any filter is active (used for the cold-start fast path).
 func historyFiltered(params store.SessionListParams) bool {
 	return params.Search != "" || len(params.TagIDs) > 0 ||
-		len(params.SourceTypes) > 0 || params.DateFrom != "" || params.DateTo != "" ||
+		len(params.SourceTypes) > 0 || params.DateFrom != "" || params.DateTo != "" || params.After != "" || params.Before != "" ||
 		params.MinDurationSec != nil || params.MaxDurationSec != nil ||
 		params.AgentName != "" || params.Starred || params.Archived || params.Active || params.WithNotes
 }

@@ -51,11 +51,11 @@ EXTRA = {
     'POST /api/hub-auto-accept': {'allow'},
     # The Team Artifacts list's query (#4572): parseTeamArtifactQuery reads these from a url.Values it is handed, not from the request,
     # which the scan above does not follow. Search, filters, sort and cursor paging on the existing route.
-    'GET /api/board/{}/artifacts': {'q', 'kind', 'origin', 'by', 'board', 'kept', 'starred', 'task', 'goal', 'tag', 'since', 'until', 'sort', 'cursor', 'versions', 'read', 'facets', 'muted', 'waiting'},
+    'GET /api/board/{}/artifacts': {'q', 'kind', 'origin', 'by', 'board', 'kept', 'starred', 'task', 'goal', 'tag', 'since', 'until', 'sort', 'cursor', 'versions', 'read', 'facets', 'muted', 'waiting', 'from', 'to', 'calendar'},
     # The version bar's team (#13999): artifactVersions reads board (the team whose series of the bytes is meant) in a registration the scan above does not follow (RegisterAgentArtifacts).
     'GET /api/artifacts/{}/versions': {'board'},
     # The cross-team artifact list (Goal #62): ListAllTeamArtifacts hands the team route's query parser a url.Values it parsed itself, plus team, limit and offset, which the scan above does not follow.
-    'GET /api/team-artifacts': {'team', 'q', 'kind', 'origin', 'by', 'board', 'kept', 'starred', 'starred_first', 'digest', 'task', 'goal', 'tag', 'since', 'until', 'sort', 'cursor', 'limit', 'offset', 'versions', 'read', 'facets', 'muted', 'waiting'},
+    'GET /api/team-artifacts': {'team', 'q', 'kind', 'origin', 'by', 'board', 'kept', 'starred', 'starred_first', 'digest', 'task', 'goal', 'tag', 'since', 'until', 'sort', 'cursor', 'limit', 'offset', 'versions', 'read', 'facets', 'muted', 'waiting', 'from', 'to', 'calendar', 'tz'},
     # The board message search (#4745): SearchMessages reads these from a url.Values it parsed itself (a mistyped query string is refused,
     # not dropped), which the scan above does not follow.
     'GET /api/board/{}/messages/search': {'q', 'from', 'mentions', 'since', 'until', 'sort', 'limit', 'cursor', 'for_subscriber'},
@@ -87,6 +87,9 @@ EXTRA = {
     'GET /api/artifacts/{goal}/comments': {'state', 'board'},
     # A diff file's thread (#20255, coral-hub's #256214): the owner's read of diff:<team>:<session>:<16 hex> through the Hub, its own shape ({diff}): board and state only, never series.
     'GET /api/artifacts/{diff}/comments': {'state', 'board'},
+    # The calendar filter (task #25812; the two artifact routes above carry it too): calday.Parse(r.URL.Query()) reads from, to, calendar and tz from the whole query, which the scan does not follow; each list that has a calendar reads them.
+    'GET /api/activity': {'from', 'to', 'calendar', 'tz'},
+    'GET /api/sessions/history': {'from', 'to', 'calendar', 'tz'},
 }
 
 # Parameters a handler reads that Coral Hub never sends, refused through the tunnel (#3942, agreed with coral-hub):

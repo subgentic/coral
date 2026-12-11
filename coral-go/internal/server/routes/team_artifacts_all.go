@@ -191,6 +191,20 @@ func (h *BoardHandler) ListAllTeamArtifacts(w http.ResponseWriter, r *http.Reque
 		errInternalServer(w, "could not list artifacts")
 		return
 	}
+	if sel.days != nil {
+		resp := map[string]any{"calendar": tq.month.Name, "tz": r.URL.Query().Get("tz"), "days": sel.days, "truncated": truncated || cut}
+		if resp["tz"] == "" {
+			resp["tz"] = "UTC"
+		}
+		if len(failedBoards) > 0 {
+			resp["partial"], resp["failed_boards"] = true, failedBoards
+		}
+		if countable {
+			h.countCache.put(countKey, builtAt, resp)
+		}
+		writeJSON(w, http.StatusOK, resp)
+		return
+	}
 	h.addWaitsOnThis(r, "", sel.page) // each row names its own board
 	h.attachSeriesVersions(sel.page, "")
 	h.attachOpenedVersions(r, sel.page)
