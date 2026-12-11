@@ -192,19 +192,6 @@ export const FAMILIES = [
   }
  },
  {
-  "name": "F6",
-  "at": ".capture-wrapper",
-  "roots": null,
-  "attrs": [
-   "class",
-   "hidden"
-  ],
-  "kids": {},
-  "deep": {
-   "d-jump-latest": ".chat-jump-latest-btn:not([hidden])"
-  }
- },
- {
   "name": "F7",
   "at": "#group-table-view",
   "roots": null,

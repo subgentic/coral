@@ -1,10 +1,10 @@
 
 /* A visible jump button gets its own lane, clear of message text (#16739). */
-.capture-wrapper.chat-mode[data-deep~="d-jump-latest"]:not(._) .live-history-center { margin-bottom: 56px; }
+.capture-wrapper.chat-mode .live-history-center.jump-latest:not(._) { margin-bottom: 56px; }
 /* A chat too short to read (200% text beside an open side panel, its box on three rows) has no room for the jump: drawn 12 px above the box it went
    up over the agent's header and its Reminders (#23886). Measured on the chat's area (its header included, so in rem: it grows with the text), which its parent sizes, so hiding the jump cannot bring it back. */
 .capture-wrapper.chat-mode { container: chatarea / size; }
-@container chatarea (max-height: 10rem) { .chat-jump-latest { display: none; } .capture-wrapper.chat-mode[data-deep~="d-jump-latest"]:not(._) .live-history-center { margin-bottom: 0; } }
+@container chatarea (max-height: 10rem) { .chat-jump-latest { display: none; } .capture-wrapper.chat-mode .live-history-center.jump-latest:not(._) { margin-bottom: 0; } }
 .chat-team-instructions { text-align: left; }
 .chat-team-instructions summary { cursor: pointer; }
 .chat-team-instructions pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }

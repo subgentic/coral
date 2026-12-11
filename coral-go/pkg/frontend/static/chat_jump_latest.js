@@ -31,7 +31,7 @@ export function syncJumpToLatest() {
     const dist = container.scrollHeight - container.scrollTop - container.clientHeight;
     const atBottom = dist < JUMP_AT_BOTTOM_PX;
     if (atBottom && _jumpUnseen) setJumpUnseen(0);
-    p.btn.hidden = atBottom || !(dist > container.clientHeight || _jumpUnseen > 0);
+    container.classList.toggle('jump-latest', !(p.btn.hidden = atBottom || !(dist > container.clientHeight || _jumpUnseen))); // a class, not a has_flags name: a data-deep change re-styles all the turns under it (task #25762)
 }
 
 function setJumpUnseen(n) {
@@ -40,9 +40,7 @@ function setJumpUnseen(n) {
     if (!p) return;
     const words = n ? `${n} new message${n === 1 ? '' : 's'}` : '';
     p.dot.hidden = !n; // a dot, no number: the count is in the name and the live region (the operator's restyle)
-    const name = n ? `Jump to latest, ${words}` : 'Jump to latest';
-    p.btn.setAttribute('aria-label', name);
-    p.btn.title = name;
+    p.btn.title = p.btn.ariaLabel = n ? `Jump to latest, ${words}` : 'Jump to latest';
     if (p.status.textContent !== words) p.status.textContent = words; // announced politely when the count changes
 }
 
@@ -62,7 +60,7 @@ function jumpToLatest() {
     // scroll stop short of the new bottom: once it stops (or after a second) it is finished at once. If you scroll away from the
     // bottom meanwhile, it lets go; and it watches for that second only, so nothing is left to pull the view down later.
     const pin = () => { container.scrollTop = container.scrollHeight; state.autoScroll = true; syncJumpToLatest(); };
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) pin();
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) pin();
     else {
         container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
         const t0 = performance.now();
@@ -84,8 +82,7 @@ function jumpToLatest() {
     }
     // Focus: the chat input on a desktop, to type next; on a touch screen the messages (the input would open the keyboard).
     const input = document.getElementById('command-input');
-    const touch = window.matchMedia?.('(pointer: coarse)').matches;
-    if (!touch && input && !input.disabled && input.getClientRects().length) input.focus({ preventScroll: true });
+    if (!matchMedia('(pointer: coarse)').matches && input && !input.disabled && input.getClientRects().length) input.focus({ preventScroll: true });
     else container.focus({ preventScroll: true });
 }
 
@@ -106,6 +103,6 @@ async function openTerminalFromCard() {
 
 // A prompt card's Open terminal (#3645), and the jump to the latest message (#4511).
 registerActions({
-    'terminal-view-open': () => openTerminalFromCard(),
-    'chat-jump-latest': () => jumpToLatest(),
+    'terminal-view-open': openTerminalFromCard,
+    'chat-jump-latest': jumpToLatest,
 });
