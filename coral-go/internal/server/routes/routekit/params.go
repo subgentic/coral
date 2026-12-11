@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -95,3 +96,17 @@ func ParseID(s string) (int64, error) {
 	}
 	return strconv.ParseInt(s, 10, 64)
 }
+
+func ParseBoundedInt(raw string, def, min, max int) (int, bool) {
+	if raw == "" {
+		return def, true
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil || n < min || n > max {
+		return 0, false
+	}
+	return n, true
+}
+
+// CommentBoardRe is a board (team) name as a comment, an analytics read or a thread names it.
+var CommentBoardRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$`)

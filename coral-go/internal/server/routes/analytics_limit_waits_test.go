@@ -33,8 +33,8 @@ func newLWRig(t *testing.T) *lwRig {
 	require.NoError(t, err)
 	t.Cleanup(func() { st.Close() })
 	h := NewLimitWaitsHandler(st)
-	h.now = func() time.Time { return lwNow }
-	h.loc = time.UTC
+	h.SetClock(func() time.Time { return lwNow })
+	h.SetLocation(time.UTC)
 	return &lwRig{t: t, h: h, s: st}
 }
 
@@ -121,7 +121,7 @@ func TestTheLimitWaitsDayIsThisComputersDay(t *testing.T) {
 	resetOwnerState(t)
 	withLabel(t, ownerLabel, nil)
 	r := newLWRig(t)
-	r.h.loc = time.FixedZone("east", 2*3600)                                                                    // 12:00 UTC is 14:00 on the 24th there
+	r.h.SetLocation(time.FixedZone("east", 2*3600))                                                             // 12:00 UTC is 14:00 on the 24th there
 	r.wait("Lead Developer", "alpha", time.Date(2026, 11, 23, 23, 30, 0, 0, time.UTC), limitwaits.EndedAtReset) // 01:30 on the 24th there
 	code, out := r.get(q("days", "1"), person)
 	require.Equal(t, http.StatusOK, code, "%v", out)

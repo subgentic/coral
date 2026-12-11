@@ -55,8 +55,8 @@ func TestOutsideCallsAreCountedPerServiceAgentTeamAndDayAndKeepNoArguments(t *te
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "proj", other+".jsonl"), []byte(use("2026-12-10T05:00:00.000Z", "Bash", `{"command":"npm install"}`)+"\n"), 0o644))
 
 	h := NewTokenUsageHandler(db)
-	h.wasteTTL = 0
-	h.now = func() time.Time { return now }
+	h.SetWasteTTL(0)
+	h.SetClock(func() time.Time { return now })
 	var raw string
 	get := func(query string, mod func(*http.Request) *http.Request) (int, map[string]any) {
 		req := httptest.NewRequest(http.MethodGet, "/api/analytics/outside-calls"+query, nil)
