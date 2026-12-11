@@ -84,6 +84,11 @@ const CLOCK = `(() => { const R = Date, off = new R(2026, 11, 10, 12, 0, 0).getT
             const lay = await ev(`(() => { const p = document.querySelector('.cal-panel').getBoundingClientRect(), l = document.querySelector('#group-table-view .dt-primary').closest('table, .data-table, .dt-wrap').getBoundingClientRect(), bar = document.querySelector('.inbox-folder-toolbar').getBoundingClientRect();
                 return { beside: p.right <= l.left + 1 && Math.abs(p.top - l.top) < 60, above: p.bottom <= l.top + 1, under: p.top >= bar.bottom - 1, w: Math.round(p.width) }; })()`);
             check(`${label}: the month is ${mobile ? 'above the list' : 'beside the list, at its left'}, under the bar`, (mobile ? lay.above : lay.beside) && lay.under, JSON.stringify(lay));
+            if (w === 1280) { // the rows kept from the closed list (task #25794's row reuse) are drawn again for the narrower columns: each agent cell has the header's drop point and shows (task #25813 rebase)
+                const k = await ev(`(() => { const th = document.querySelector('#group-table-view .dt-table thead th[data-key="agent"]'), cells = [...document.querySelectorAll('#group-table-view .dt-table tbody td[data-key="agent"]')];
+                    return { th: th && th.getAttribute('data-drop-at'), n: cells.length, same: cells.filter(c => c.getAttribute('data-drop-at') === th?.getAttribute('data-drop-at')).length, shown: cells.filter(c => c.getClientRects().length && getComputedStyle(c).display !== 'none').length }; })()`);
+                check(`${label}: with the month open, every kept chat row has the agent column of the open layout and shows its agent`, k.th === '28' && k.n >= 20 && k.same === k.n && k.shown === k.n, JSON.stringify(k));
+            }
             await shot(`calendar-chats-open-${w}-${theme}`);
 
             // a day: the list is that day
