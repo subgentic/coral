@@ -14,7 +14,7 @@ const YES = "(()=>{const m=document.getElementById('confirm-modal');if(m&&getCom
     const failures = [];
     const team = 'one-' + Date.now().toString(36);
     const check = (ok, what) => { if (!ok) failures.push(what); };
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const T = '#group-table-view';
     const S = `(window.__coralStatic || '/static/')`;
     const hex = n => n.toString(16).padStart(64, '0');

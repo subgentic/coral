@@ -48,7 +48,7 @@ const spec = (i) => {
     const watchdog = setTimeout(() => { console.error(`board_table_seeded: its own time (${OWN_BUDGET_MS / 1000} s) ran out: its board is deleted and the run stops`); cleanUp().then(() => process.exit(1)); }, OWN_BUDGET_MS);
     for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { cleanUp().then(() => process.exit(130)); });
     const S = `(window.__coralStatic || '/static/')`;
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const api = (m, p, body) => ev(`fetch(${JSON.stringify(p)}, { method: ${JSON.stringify(m)}, headers: { 'Content-Type': 'application/json' }, body: ${JSON.stringify(JSON.stringify(body))} }).then(r => r.status)`);
     const metrics = async () => { await HeapProfiler.collectGarbage(); await HeapProfiler.collectGarbage(); const m = Object.fromEntries((await Performance.getMetrics()).metrics.map(x => [x.name, x.value])); return { heap: m.JSHeapUsedSize / 1048576, nodes: m.Nodes }; };
     const log = (...a) => { console.log(...a); if (process.env.WALK_LOG) fs.appendFileSync(process.env.WALK_LOG, a.join(' ') + '\n'); };

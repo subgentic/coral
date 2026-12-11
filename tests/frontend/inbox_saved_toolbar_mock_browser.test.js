@@ -17,7 +17,7 @@ const ITEMS = [
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const rows = () => ev(`[...document.querySelectorAll('#group-table-view .sl-row .ir-name')].filter(b => b.getClientRects().length).length`);
     const bar = () => ev(`(() => { const row = document.querySelector('#group-table-view .inbox-folder-toolbar .list-bar-search-row'); if (!row) return null; const rr = row.getBoundingClientRect(); const vis = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
         const name = e => e.matches('input') ? 'search' : (e.innerText || '').replace(/\\s+/g, ' ').replace([...e.querySelectorAll('.material-icons')].map(i => i.textContent).join(''), '').trim() || e.getAttribute('aria-label') || '';
