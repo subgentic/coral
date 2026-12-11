@@ -1,7 +1,7 @@
 /* The schedule pickers' two halves (Automations #4): `composeCron` turns a picker's state (every N minutes or hours, daily at a time, weekly on days at a time) into the cron expression the server takes, `parseCron` reads
  * one back into a picker's state (null: only the Advanced cron box can say it). Pure, so a test round-trips them. */
+import { pad2 } from './format.js';
 export const DAYS = [[1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu'], [5, 'Fri'], [6, 'Sat'], [0, 'Sun']]; // the week as a person reads it; the number is cron's day of week
-const pad2 = n => String(n).padStart(2, '0');
 // Only steps that divide the hour or the day are offered: cron's */7 hours means 00, 07, 14, 21 and then 00 again, three hours later, so "every 7 hours" would lie. (The Advanced box can still say it.)
 export const MINUTE_STEPS = [1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30];
 export const HOUR_STEPS = [1, 2, 3, 4, 6, 8, 12];
