@@ -1,3 +1,4 @@
+// cdp-manual: a probe that measures and asserts nothing; set COMMENTS_PROBE=1 and run it with --only comments_scale_probe (#5255)
 // Artifact comments at the cap (#5255): 500 comments on a 1 MB Markdown file and on a 5,000-line code file, desktop and a 390 px phone. Opt-in (it measures, it does not assert;
 // comments_scale_browser holds the line the fix draws):
 //   COMMENTS_PROBE=1 COMMENTS_OUT=/tmp/x.json [COMMENTS_THROTTLE=4] node run_cdp_suites.mjs --only comments_scale_probe --shards 1 --retries 0

@@ -101,7 +101,7 @@ import { fileURLToPath } from 'node:url';
 import { classifySuites, problems } from './suites.mjs';
 import { durationsFile, loadDurations, orderLongestFirst, partsByDuration } from './suite_order.mjs';
 import { failingOutput } from './failing_output.mjs';
-import { suiteTimeoutS, MANUAL_SUITES } from './suite_timeout.mjs';
+import { suiteTimeoutS } from './suite_timeout.mjs';
 import { shardDirName } from './shard_dir.mjs';
 import { pruneOldRunFolders, stripOldRunFolders, liveRunFolders, KEEP_RUNS, KEEP_HOURS, BINARY_HOURS } from './helpers/run_folders.mjs';
 import { localShardDefault } from './helpers/local_shards.mjs';
@@ -692,10 +692,10 @@ for (const t of TMUX_SUITES) if (!suites.cdp.includes(t)) { console.error(`TMUX_
 // Longest first, from the durations of a previous run (suite_durations.json; update_suite_durations.mjs writes it): shards take the next
 // suite from one queue, and a long suite left to the end of an alphabetical queue would leave the other shards idle (#3916).
 const suiteDurations = loadDurations(durationsFile(here));
-let tests = sequencesOnly ? [] : (strictOnly ? (prodTier ? [...STRICT_SUITES, ...PROD_TIER_EXTRA].filter(f => !(f in PROD_TIER_SKIPPED)) : STRICT_SUITES) : tmuxOnly ? TMUX_SUITES : [...suites.cdp, ...suites.server].filter(f => MAIN_BACKEND !== 'default' || !TMUX_ONLY_SUITES.includes(f)))
-  .filter(f => !(f in GATE_SKIPPED)).filter(f => !(f in MANUAL_SUITES) || (only && only.split(',').some(o => f.includes(o)))).filter(f => !only || only.split(',').some(o => f.includes(o))).sort();
+let tests = sequencesOnly ? [] : (strictOnly ? (prodTier ? [...STRICT_SUITES, ...PROD_TIER_EXTRA].filter(f => !(f in PROD_TIER_SKIPPED)) : STRICT_SUITES) : tmuxOnly ? TMUX_SUITES : [...suites.cdp, ...suites.server, ...(only ? Object.keys(suites.manual) : [])].filter(f => MAIN_BACKEND !== 'default' || !TMUX_ONLY_SUITES.includes(f)))
+  .filter(f => !(f in GATE_SKIPPED)).filter(f => !only || only.split(',').some(o => f.includes(o))).sort();
 for (const [n, why] of Object.entries(GATE_SKIPPED)) console.log(`skipped everywhere: ${n}: ${why}`);
-for (const [n, why] of Object.entries(MANUAL_SUITES)) if (!tests.includes(n)) console.log(`manual suite, not in this run: ${n}: ${why}`);
+for (const [n, why] of Object.entries(suites.manual)) if (!tests.includes(n)) console.log(`manual suite, not in this run: ${n}: ${why}`);
 // Suites known to fail on Windows only (windows_known_reds.json, each with its reason) are left out there; every entry must still be a CDP suite.
 const windowsReds = JSON.parse(fs.readFileSync(path.join(here, 'windows_known_reds.json'), 'utf8'));
 delete windowsReds._about;

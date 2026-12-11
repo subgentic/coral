@@ -1,3 +1,4 @@
+// cdp-manual: a probe that measures and asserts nothing; set PERF_PROBE=1 and run it with --only perf_probe (#4985)
 // The dashboard's speed probe (#4985), opt-in: it measures, it does not assert (perf_budgets_browser holds the lines). Run it on an isolated server, at a CPU slowdown that
 // stands for a slow machine, and compare two trees:
 //   PERF_PROBE=1 PERF_THROTTLE=4 PERF_OUT=/tmp/x.json node run_cdp_suites.mjs --only perf_probe --shards 1 --retries 0

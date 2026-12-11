@@ -2,6 +2,8 @@
 // It says so in its first lines, `// cdp-timeout: 300`, in seconds; the limit is the larger of that and --timeout, never lower than what the run asked for.
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { classifySuites } from './suites.mjs';
 
 const HEADER = /^\/\/ cdp-timeout: (\d+)\b/m;
 
@@ -13,13 +15,8 @@ export function suiteTimeoutS(dir, file, defaultS) {
   return m ? Math.max(defaultS, Number(m[1])) : defaultS;
 }
 
-/** The longest limit a suite in a gate part may ask for (s). A part has one job timeout (50 min) for ~270 suites, so a suite that asks for more is not a gate suite: it is in MANUAL_SUITES (task #25342). */
+/** The longest limit a suite in a gate part may ask for (s). A part has one job timeout (50 min) for ~270 suites, so a suite that asks for more is not a gate suite: it is marked `// cdp-manual:` (suites.mjs, tasks #25342, #25765). */
 export const MAX_GATE_TIMEOUT_S = 900;
 
-/**
- * Suites that run only when a person names them (`--only <name>`), never in the default run or a CI part: diagnostics that take far longer than a part can give (the 60 s idle sweep of every polled
- * screen at two widths, task #25228, is over an hour and held cdp part 3/9 to its job timeout twice on v2.1.35, task #25342). The reason is printed by every run that leaves them out.
- */
-export const MANUAL_SUITES = {
-  'polled_screen_scroll_sweep_browser.test.js': 'a diagnostic: 60 s untouched on each of about 40 polled screens at two widths (over an hour); run it by hand with --only polled_screen_scroll_sweep --timeout 6000 (task #25228)',
-};
+/** The suites marked `// cdp-manual: <why>` ({file: reason}): they run only when a person names them with --only, never in a default run or a CI part (suites.mjs reads the marker, task #25765). */
+export const MANUAL_SUITES = classifySuites(path.dirname(fileURLToPath(import.meta.url))).manual;
