@@ -3,6 +3,7 @@ package jsonl
 import (
 	"bufio"
 	"encoding/json"
+	"github.com/subgentic/coral/internal/config"
 	"os"
 	"path/filepath"
 	"sort"
@@ -244,10 +245,7 @@ func resolvePiTranscript(sessionID string) string {
 		return ""
 	}
 	home, _ := os.UserHomeDir()
-	dataDir := os.Getenv("CORAL_DATA_DIR")
-	if dataDir == "" {
-		dataDir = filepath.Join(home, ".coral")
-	}
+	dataDir := config.ResolveCoralDir("") // CORAL_DATA_DIR, CORAL_DIR, else ~/.coral (#25670)
 	dir := filepath.Join(dataDir, "pi-sessions", sessionID)
 	if fi, err := os.Lstat(filepath.Dir(dir)); err == nil && !fi.IsDir() { // pi-sessions itself is Coral's folder, never a link
 		return ""

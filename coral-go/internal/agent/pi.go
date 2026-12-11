@@ -3,6 +3,7 @@ package agent
 import (
 	"bufio"
 	"encoding/json"
+	"github.com/subgentic/coral/internal/config"
 	"github.com/subgentic/coral/internal/logsafe"
 	"log/slog"
 	"os"
@@ -21,14 +22,7 @@ func (a *PiAgent) SupportsResume() bool { return true }
 // HistoryBasePath is where Coral keeps the sessions of the Pi agents it launched: <data dir>/pi-sessions/<Coral session id>/ (Pi runs with --session-dir there, pi.go LaunchCommand). A Pi started by hand
 // keeps its sessions in ~/.pi/agent/sessions and is not Coral's to list (#11092).
 func (a *PiAgent) HistoryBasePath() string {
-	if v := os.Getenv("CORAL_DATA_DIR"); v != "" {
-		return filepath.Join(v, "pi-sessions")
-	}
-	home, _ := os.UserHomeDir()
-	if home == "" {
-		return ""
-	}
-	return filepath.Join(home, ".coral", "pi-sessions")
+	return filepath.Join(config.ResolveCoralDir(""), "pi-sessions") // CORAL_DATA_DIR, CORAL_DIR, else ~/.coral (#25670)
 }
 
 func (a *PiAgent) HistoryGlobPattern() string { return "*/*.jsonl" }
@@ -209,11 +203,7 @@ func (a *PiAgent) LaunchCommand(params LaunchParams) (string, error) {
 	// On resume, point to the old session dir and use --continue.
 	coralDir := params.CoralDir
 	if coralDir == "" {
-		if v := os.Getenv("CORAL_DATA_DIR"); v != "" {
-			coralDir = v
-		} else if home, err := os.UserHomeDir(); err == nil {
-			coralDir = filepath.Join(home, ".coral")
-		}
+		coralDir = config.ResolveCoralDir("") // CORAL_DATA_DIR, CORAL_DIR, else ~/.coral (#25670)
 	}
 	// A resume id from the request is joined into the session-dir path, so it must be a
 	// canonical session id; an invalid one is ignored, starting a fresh session rather than

@@ -55,3 +55,19 @@ func TestWindowsAgentGetsNoDefaultCurrentDirectoryInExePath(t *testing.T) {
 	require.Contains(t, out, "ENV-END", "the agent printed its environment: %q", out)
 	assert.Contains(t, out, "ENV:NoDefaultCurrentDirectoryInExePath=1")
 }
+
+// #25670: the PowerShell module cache goes under the data folder CORAL_DIR names when CORAL_DATA_DIR is not set.
+func TestPlatformAgentEnvHonoursCoralDir(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("CORAL_DATA_DIR", "")
+	t.Setenv("CORAL_DIR", dir)
+	t.Setenv("PSModuleAnalysisCachePath", "")
+	t.Setenv("LOCALAPPDATA", "")
+	found := false
+	for _, kv := range platformAgentEnv() {
+		if strings.Contains(kv, dir) {
+			found = true
+		}
+	}
+	assert.True(t, found, "the cache path is under %s", dir)
+}

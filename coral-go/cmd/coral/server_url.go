@@ -8,7 +8,7 @@ import (
 	"github.com/subgentic/coral/internal/config"
 )
 
-// runningServerURL is where a command reaches this computer's Coral (#235). --url, CORAL_URL and CORAL_PORT say so when given;
+// runningServerURL is where a command reaches this computer's Coral (#235). --url, CORAL_URL, CORAL_HOST and CORAL_PORT say so when given;
 // otherwise the address the server for the data folder (--home, else CORAL_DATA_DIR or ~/.coral) recorded in its lock file, so a
 // Coral started on another port is found; and only then base, the platform's default port.
 func runningServerURL(fs *flag.FlagSet, base, home string) string {
@@ -25,7 +25,7 @@ func runningServerURL(fs *flag.FlagSet, base, home string) string {
 func resolveServerURL(fs *flag.FlagSet, base, home string) (string, error) {
 	given := false
 	fs.Visit(func(f *flag.Flag) { given = given || f.Name == "url" })
-	if given || os.Getenv("CORAL_URL") != "" || os.Getenv("CORAL_PORT") != "" {
+	if _, fromEnv := config.EnvServer(); given || fromEnv { // CORAL_URL, CORAL_HOST or CORAL_PORT: base (hooks.CoralBase) is already that address (#25670)
 		return base, nil
 	}
 	addr, err := config.ResolveRecorded(config.ResolveCoralDir(home))
