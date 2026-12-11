@@ -16,7 +16,7 @@ const OTHER = 'cd'.repeat(32);
 (async () => {
     const { client, Page, Runtime, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const S = `(window.__coralStatic || '/static/')`;
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     // the text of the file's own frame: found in the frame tree, read in an isolated world (the frame is an opaque origin: the page cannot reach it, the debugger can)
     // (Chrome puts an opaque-origin frame in a process of its own: the host's frame is a target of its own, and the file's frame is inside it. The plain preview's frame is a target (about:srcdoc) under the page.)
     const evalIn = async (sessionId, frameId) => {

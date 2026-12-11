@@ -11,7 +11,7 @@ const fs = require('node:fs');
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const failures = [];
     const check = (ok, what) => { if (!ok) failures.push(what); };
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const S = `(window.__coralStatic || '/static/')`;
     const TEAM_DIR = '/srv/teams/checkout', REMOTE_DEFAULT = '/home/remote/work';
     try {

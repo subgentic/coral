@@ -9,7 +9,7 @@ const { coralReady } = require('./helpers/wait');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Page.addScriptToEvaluateOnNewDocument({ source: `window.__qaSeed = [{ name: 'dm-a', prefix: 'A', n: 2, sleeping: false, board_project: 'dm-team', session_id: 'dm-a-id' }, { name: 'dm-b', prefix: 'B', n: 2, sleeping: false, board_project: 'dm-team', session_id: 'dm-b-id' }];` });

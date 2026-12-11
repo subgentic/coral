@@ -10,7 +10,7 @@ const { coralReady } = require('./helpers/wait');
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const problems = [], check = (ok, what) => { if (!ok) problems.push(what); };
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const measure = () => ev(`(() => {
         const strip = s => { const g = document.querySelector(s); if (!g) return null; const gb = g.getBoundingClientRect(), cs = getComputedStyle(g), kids = [...g.querySelectorAll(':scope > .btn')];
             const tops = [...new Set(kids.map(b => Math.round(b.getBoundingClientRect().top)))];

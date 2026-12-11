@@ -10,7 +10,7 @@ const MD = '# Report title\n\nSome **bold** text.\n\n## A second heading\n\n- on
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     // the folder row's input and Browse: one row, Browse at the right
     const row = (input, button) => ev(`(() => { const i = document.getElementById(${JSON.stringify(input)}), b = document.getElementById(${JSON.stringify(button)}); if (!i || !b || !i.getClientRects().length) return null; const a = i.getBoundingClientRect(), c = b.getBoundingClientRect(); return { sameRow: Math.abs(a.top + a.height / 2 - (c.top + c.height / 2)) < 6, right: c.left >= a.right - 1, text: b.textContent.trim() }; })()`);
     try {

@@ -15,7 +15,7 @@ const MENU = (extra = {}) => ({ question: 'Pick a color:', title: 'Pick a color'
     const { Input } = client;
     const failures = [];
     const check = (ok, what) => { if (!ok) failures.push(what); };
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Emulation.setFocusEmulationEnabled({ enabled: true });
         for (const [w, h, mobile] of [[1280, 900, false], [390, 844, true]]) {

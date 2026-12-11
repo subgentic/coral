@@ -27,7 +27,7 @@ const WORLD = `(() => {
     const { settle } = W.bind(ev), coralReady = W.coralReady;
     const problems = [];
     const check = (ok, what, detail) => { if (!ok) problems.push(what + (detail === undefined ? '' : ' ' + detail)); };
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [label, w, h, mobile, theme] of [['1280 dark', 1280, 800, false, 'dark'], ['1280 light', 1280, 800, false, 'light'], ['390 dark', 390, 844, true, 'dark'], ['390 light', 390, 844, true, 'light']]) {

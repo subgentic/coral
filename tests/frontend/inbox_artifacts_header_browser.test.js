@@ -28,7 +28,7 @@ const WORLD = `(() => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const problems = [];
     const check = (ok, what) => { if (!ok) problems.push(what); };
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const measure = () => ev(`(() => { const r = e => { const b = e.getBoundingClientRect(); return { l: Math.round(b.left), r: Math.round(b.right), t: Math.round(b.top), b: Math.round(b.bottom), cy: Math.round((b.top + b.bottom) / 2) }; };
         const view = document.getElementById('group-table-view'), row = view.querySelector('.list-bar-search-row'), q = s => row && row.querySelector(s);
         const h2 = q('#group-table-title'), cnt = q('.session-group-count'), search = q('.list-bar-search-wrap, .list-bar-search'), filt = q('.list-bar-toggle, .list-bar-more');

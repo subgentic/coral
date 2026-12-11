@@ -13,7 +13,7 @@ const row = (n, o) => Object.assign({ name: 'ag-' + n, session_id: uid(n), agent
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const found = [];
     const check = (ok, msg) => { if (!ok) found.push(msg); };
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const show = async sessions => { await ev(`(async () => { T.state.liveSessions = ${JSON.stringify(sessions)}; T.render.renderLiveSessions(T.state.liveSessions); return true; })()`); await new Promise(r => setTimeout(r, 300)); /* sleep-ok: the list is drawn */ };
     const list = () => ev(`(() => ({ order: [...document.querySelectorAll('#live-sessions-list .session-group-item')].map(li => ({ name: li.querySelector('.session-label-name')?.textContent.trim(), asleep: li.classList.contains('sleeping'), chip: [...li.querySelectorAll('.chip')].map(c => c.textContent.trim()), mark: li.querySelector('.session-dot')?.getAttribute('aria-label'), wake: (() => { const b = li.querySelector('.session-name-row > .btn[data-mode="wake"]'); return b ? { name: b.getAttribute('aria-label'), display: getComputedStyle(b).display } : null; })() })), summary: [...document.querySelectorAll('#live-sessions-list .sleeping-summary-row')].map(e => e.textContent.replace(/\\s+/g, ' ').trim()) }))()`);
     try {
