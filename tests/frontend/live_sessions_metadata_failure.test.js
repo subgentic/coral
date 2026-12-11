@@ -62,7 +62,8 @@ const html = '<!doctype html><html><body><section data-section="live-sessions"><
             const row=before.rows.find(x=>x.id===id);
             assert.ok(row,id+' row rendered');assert.ok(row.text.includes(name));assert.ok(row.team.includes('coral-task-workflows'));
         }
-        await ev(`window.savedState=s.liveSessions;window.savedHtml=document.getElementById('live-sessions-list').innerHTML;metadataUnavailable=true`);
+        // has_flags.js stamps data-kids/data-deep on the drawn rows when it loads (a lazy import, after the first draw) or in a microtask after a draw: not a redraw, but it changes innerHTML. Take the markup only once it has run on these rows.
+        await ev(`(async()=>{await import((window.__coralStatic||'/static/')+'has_flags.js');await new Promise(r=>setTimeout(r,0));window.savedState=s.liveSessions;window.savedHtml=document.getElementById('live-sessions-list').innerHTML;metadataUnavailable=true;})()`);
         for(let i=0;i<3;i++)assert.equal(await ev('load()'),false);
         assert.deepEqual(await ev('inspect()'),before,'503 must preserve names, identities, team groups and count');
         assert.equal(await ev(`s.liveSessions===savedState && document.getElementById('live-sessions-list').innerHTML===savedHtml`),true,'failed snapshots must not replace known state or markup');
