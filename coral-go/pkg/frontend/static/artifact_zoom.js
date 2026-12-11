@@ -16,10 +16,12 @@ export function attachArtifactZoom(dialog) {
         if (!current) return;
         const { frame, viewport, stage } = current, scale = zoomPercent / 100;
         viewport.style.overflow = zoomPercent === 100 ? 'hidden' : 'auto';
-        const w = viewport.offsetWidth, h = viewport.offsetHeight;
-        frame.style.width = `${w}px`; frame.style.height = `${h}px`;
-        frame.style.transform = `scale(${scale})`;
-        stage.style.width = `${w * scale}px`; stage.style.height = `${h * scale}px`;
+        // At 100% the frame and stage follow the viewport in CSS, in the same layout: sized from the ResizeObserver they kept the old height until its callback, so a row drawn above the
+        // frame (the Allow scripts row, after the trust check) left the frame 48-60 px past the dialog's body for that moment (task #25899). Zoomed, they are sized from the measured viewport.
+        const w = viewport.offsetWidth, h = viewport.offsetHeight, fit = zoomPercent === 100;
+        frame.style.width = fit ? '100%' : `${w}px`; frame.style.height = fit ? '100%' : `${h}px`;
+        frame.style.transform = fit ? '' : `scale(${scale})`;
+        stage.style.width = fit ? '100%' : `${w * scale}px`; stage.style.height = fit ? '100%' : `${h * scale}px`;
         reset.textContent = `${zoomPercent}%`; reset.setAttribute('aria-label', `Preview zoom ${zoomPercent}%. Reset to 100%`); minus.disabled = zoomPercent <= 50; plus.disabled = zoomPercent >= 300;
     }
     function set(value) {

@@ -85,8 +85,18 @@ const SHORT = '<!doctype html><html><body><p id="last-line">Just one line</p></b
             await ev(`document.querySelector('#artifact-viewer .artifact-viewer-close').click()`);
 
             console.log(`${tag}: a short document does not make the dialog a strip`);
+            // The banner was seen on the first open, so the Allow scripts button gets a row of its own above the frame, drawn when the trust check answers (after the frame). The frame must fit
+            // the body at that moment too, not one ResizeObserver callback later: read in a MutationObserver, before any rendering step (task #25899: CI saw the frame 48-60 px past the body).
+            await ev(`(() => { const d = document.getElementById('artifact-viewer'); window.__fitSamples = []; window.__fitMo?.disconnect();
+                window.__fitMo = new MutationObserver(() => { if (!d.querySelector('.artifact-scripts-offer')) return; const g = ${geometry}; if (g) window.__fitSamples.push(g); });
+                window.__fitMo.observe(d, { childList: true, subtree: true }); return true; })()`);
             await ev(`import(${S}+'artifact_viewer.js').then(m => m.openArtifactViewer(${JSON.stringify(SHORT_HEX)}, { filename: 'one.html', mediaType: 'text/html' }))`);
-            { const until = Date.now() + 8000; while (!(await inFrame(`!!document.getElementById('last-line')`))) { if (Date.now() > until) throw new Error('timed out waiting for the short document'); await new Promise(r => setTimeout(r, 50)); } }
+            // Its own words, not #last-line: the long document has that id too, and its frame can still be attached for a moment after its dialog closes
+            { const until = Date.now() + 8000; while (!(await inFrame(`document.body.textContent.includes('Just one line')`))) { if (Date.now() > until) throw new Error('timed out waiting for the short document'); await new Promise(r => setTimeout(r, 50)); } }
+            await waitFor(`!!document.querySelector('#artifact-viewer .artifact-scripts-offer')`, 'the Allow scripts row');
+            await require('./helpers/wait').nextFrame(ev);
+            const samples = await ev(`(() => { window.__fitMo.disconnect(); window.__fitMo = null; return window.__fitSamples; })()`);
+            assert.ok(samples.length > 0 && samples.every(s => Math.abs(s.bodyB - s.frameB) <= 2), `${tag}: when the Allow scripts row arrives the frame still ends at the body's bottom: ${JSON.stringify(samples)}`);
             g = await ev(geometry);
             assert.ok(Math.abs(g.bodyB - g.frameB) <= 2 && g.frameH >= 240, `${tag}: a short document's frame still fills its body: ${JSON.stringify(g)}`);
             await ev(`document.querySelector('#artifact-viewer .artifact-viewer-close').click()`);
