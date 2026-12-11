@@ -19,7 +19,7 @@ func TestNoNotificationOrPushBuilderReadsAPersonsPendingSends(t *testing.T) {
 	allowed := map[string]string{
 		"internal/server/routes/pending_sends.go":      "the list itself",
 		"internal/server/routes/sessions_list.go":      "the live row's field",
-		"internal/server/routes/sessions.go":           "the handler's field",
+		"internal/server/routes/sessions_parts.go":     "the handler's field",
 		"internal/server/routes/human_send_hold.go":    "records a message once it is typed; the held list",
 		"internal/server/routes/agent_roster_scope.go": "nulls them for an agent's token",
 	}
