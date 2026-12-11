@@ -64,6 +64,9 @@
 .cal-legend-item { display: inline-flex; align-items: center; gap: 6px; }
 .cal-legend-count { flex-basis: 100%; }
 
+/* Activity beside the month: the mock's rows are title, agent, status and time; the team gives its room to the title (task #25813) */
+.cal-split .al-row > .ir-side > .ir-team { display: none; }
+
 /* nothing on the picked days: one quiet line, and Clear the date */
 .cal-empty { margin: 0; padding: 18px 12px; border: 1px dashed var(--border); border-radius: var(--radius-md); text-align: center; color: var(--text-secondary); }
 .cal-empty-clear { background: none; border: 0; padding: 0 2px; font: inherit; font-weight: var(--fw-strong); color: var(--accent); cursor: pointer; }

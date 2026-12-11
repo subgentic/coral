@@ -24,7 +24,7 @@ const CLOCK = `(() => { const R = Date, off = new R(2026, 11, 10, 12, 0, 0).getT
     const check = (label, ok, detail) => { if (!ok) failures.push(label); console.log(`[${ok ? 'PASS' : 'FAIL'}] ${label}${detail !== undefined && !ok ? ' - ' + detail : ''}`); };
     const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
     const reads = () => ev(`window.__act || []`);
-    const lastList = async () => (await reads()).filter(p => !p.calendar).slice(-1)[0] || null;
+    const lastList = async () => (await reads()).filter(p => !p.calendar && !p.count).slice(-1)[0] || null;
     const chipText = () => ev(`[...document.querySelectorAll('.inbox-folder-toolbar :is(.list-bar-chip-text, .list-bar-calendar-chip-text)')].filter(e => e.getClientRects().length).map(e => e.textContent).join('|')`);
     const btn = `document.querySelector('.inbox-folder-toolbar .list-bar-calendar')`;
     const day = d => `document.querySelector('.cal-panel [data-day="${d}"]')`;
@@ -46,6 +46,7 @@ const CLOCK = `(() => { const R = Date, off = new R(2026, 11, 10, 12, 0, 0).getT
                 window.fetch = (u, o) => { const url = new URL(String(u), location.href), json = b => Promise.resolve(new Response(JSON.stringify(b), { status: 200, headers: { 'Content-Type': 'application/json' } }));
                     if (url.pathname === '/api/activity') { const p = Object.fromEntries(url.searchParams); window.__act.push(p);
                         if (p.calendar) return json({ calendar: p.calendar, tz: p.tz, days: p.calendar === '2026-12' ? days : {} });
+                        if (p.count) return json({ count: rows.filter(r => (!p.from || dayOf(r) >= p.from) && (!p.to || dayOf(r) <= p.to) && (!p.action || r.action === p.action)).length });
                         const list = rows.filter(r => (!p.from || dayOf(r) >= p.from) && (!p.to || dayOf(r) <= p.to) && (!p.action || r.action === p.action));
                         return json({ actions: list, check: { intact: true, rows: list.length } }); }
                     return R(u, o); };
@@ -77,6 +78,15 @@ const CLOCK = `(() => { const R = Date, off = new R(2026, 11, 10, 12, 0, 0).getT
             check(`${label}: picking Tue 8 reads the record for that day (from, to, tz on /api/activity) and shows its 5 rows`, (await rowsNow()) === 5, String(await rowsNow()));
             check(`${label}: the date is one chip, "Date: Tue 8 Dec"`, (await chipText()) === 'Date: Tue 8 Dec', await chipText());
             check(`${label}: the dots follow team and action, not the date: no new month read`, (await reads()).filter(p => p.calendar).length === 1);
+            // the count with a date on: the day's actions of the record's whole count, "5 of 27" (the mock's "5 of 148"; review of task #25813)
+            await waitFor(`(document.querySelector('#group-table-view .inbox-folder-head .session-group-count')?.textContent || '') === '5 of 27'`, 'the count "5 of 27"', 6000).catch(() => {});
+            const countNow = await ev(`document.querySelector('#group-table-view .inbox-folder-head .session-group-count')?.textContent || ''`);
+            check(`${label}: with a day on, the count reads "5 of 27" (the day's actions of the whole record, one count=1 read with no day)`, countNow === '5 of 27' && (await reads()).some(p => p.count === '1' && !p.from && !p.to), countNow + ' ' + JSON.stringify((await reads()).filter(p => p.count)));
+            if (w === 1280) { // beside the month the rows are title, agent, status and time, as the mock: the team gives its room, and a title is whole (review of task #25813: 'May I delete the ol…'); the mock too ends a longer one with an ellipsis
+                const t = await ev(`(() => { const rows = [...document.querySelectorAll('#group-table-view .al-row')]; const names = rows.map(r => r.querySelector('.ir-title > .ir-name, .ir-title')).filter(Boolean);
+                    return { cut: names.filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.textContent), team: rows.filter(r => { const tm = r.querySelector(':scope > .ir-side > .ir-team'); return tm && tm.getClientRects().length; }).length, n: rows.length }; })()`);
+                check(`${label}: beside the month a title of up to 29 letters is whole ('May I delete the old exports?') and no team column takes its room`, t.n === 5 && !t.cut.some(x => x.length <= 29) && t.team === 0, JSON.stringify(t));
+            }
             await shot(`calendar-activity-day-${w}-${theme}`);
 
             // the Filters panel's From and To are the same filter
