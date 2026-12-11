@@ -1,12 +1,12 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"github.com/subgentic/coral/internal/clierr"
+	"github.com/subgentic/coral/internal/clihttp"
 	"github.com/subgentic/coral/internal/clitext"
 	"net/http"
 	"os"
@@ -60,13 +60,12 @@ func runCheck(args []string) error {
 	if len(*summary) > 2048 {
 		return usageError{"summary is at most 2 KiB"}
 	}
-	body, _ := json.Marshal(map[string]any{"state": *state, "summary": *summary, "task_id": *task, "ask_id": *ask, "brief_id": *brief})
-	req, err := http.NewRequest(http.MethodPost, serverURL+"/api/chief/triggers/"+strconv.FormatInt(id, 10)+"/state", bytes.NewReader(body))
+	// clihttp.NewRequest sets the "Content-Type" header to "application/json" when there is a body, as this function did by hand.
+	req, err := clihttp.NewRequest(http.MethodPost, serverURL+"/api/chief/triggers/"+strconv.FormatInt(id, 10)+"/state", map[string]any{"state": *state, "summary": *summary, "task_id": *task, "ask_id": *ask, "brief_id": *brief})
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Content-Type", "application/json")
-	resp, err := (&http.Client{Timeout: clierr.Timeout(time.Minute)}).Do(req)
+	resp, err := clihttp.Client(clierr.Timeout(time.Minute)).Do(req)
 	if err != nil {
 		return errors.New("could not reach Coral to update this trigger")
 	}

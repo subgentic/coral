@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"github.com/subgentic/coral/internal/clihttp"
 	"github.com/subgentic/coral/internal/clitext"
 	"net/http"
 	"net/url"
@@ -145,9 +146,9 @@ func waitingCall(method, u string, body any, into any) {
 		req.Header.Set("Content-Type", "application/json")
 	}
 	wait := clierr.Timeout(40 * time.Second) // a send waits for the agent's own sends to finish
-	resp, err := (&http.Client{Timeout: wait}).Do(req)
+	resp, err := clihttp.Do(serverURL, req, wait)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, clierr.CannotReach(redactedServerURL(), err, wait))
+		fmt.Fprintln(os.Stderr, err)
 		clierr.Exit1()
 	}
 	defer resp.Body.Close()

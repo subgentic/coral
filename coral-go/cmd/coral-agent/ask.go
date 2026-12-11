@@ -1,8 +1,6 @@
 package main
 
 import (
-	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -12,8 +10,8 @@ import (
 
 	"github.com/subgentic/coral/internal/askpage"
 	"github.com/subgentic/coral/internal/clierr"
+	"github.com/subgentic/coral/internal/clihttp"
 	"github.com/subgentic/coral/internal/clitext"
-	"github.com/subgentic/coral/internal/hooks"
 )
 
 var askUsageText = `Usage: coral-agent ask "<question>" [--option LABEL]... (up to 3) [--open PAGE]
@@ -45,16 +43,15 @@ func cmdAsk(args []string, out io.Writer) error {
 	if err := refuseSignInLinkIn("a question", o.Positional[0]); err != nil {
 		return err
 	}
-	data, _ := json.Marshal(map[string]any{"text": o.Positional[0], "options": o.All["option"], "open": page})
-	req, err := http.NewRequest(http.MethodPost, serverURL+"/api/agent-asks", bytes.NewReader(data))
+	// clihttp.NewRequest sets the "Content-Type" header to "application/json" when there is a body, as this function did by hand.
+	req, err := clihttp.NewRequest(http.MethodPost, serverURL+"/api/agent-asks", map[string]any{"text": o.Positional[0], "options": o.All["option"], "open": page})
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Content-Type", "application/json")
 	wait := clierr.Timeout(10 * time.Second)
-	resp, err := (&http.Client{Timeout: wait}).Do(req)
+	resp, err := clihttp.Do(serverURL, req, wait)
 	if err != nil {
-		return clierr.CannotReach(hooks.RedactedURL(serverURL), err, wait)
+		return err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {

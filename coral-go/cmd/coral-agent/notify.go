@@ -1,19 +1,16 @@
 package main
 
 import (
-	"bytes"
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"github.com/subgentic/coral/internal/clierr"
+	"github.com/subgentic/coral/internal/clihttp"
 	"github.com/subgentic/coral/internal/clitext"
 	"io"
 	"net/http"
 	"strings"
 	"time"
-
-	"github.com/subgentic/coral/internal/hooks"
 )
 
 const notifyUsageText = `Usage: coral-agent notify --title "Title" [--message "text"] [--level info|success|warning|error] [--alert]
@@ -48,16 +45,15 @@ func cmdNotify(args []string, out io.Writer) error {
 	if *alert {
 		body["type"] = "alert"
 	}
-	data, _ := json.Marshal(body)
-	req, err := http.NewRequest(http.MethodPost, serverURL+"/api/notifications", bytes.NewReader(data))
+	// clihttp.NewRequest sets the "Content-Type" header to "application/json" when there is a body, as this function did by hand.
+	req, err := clihttp.NewRequest(http.MethodPost, serverURL+"/api/notifications", body)
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Content-Type", "application/json")
 	wait := clierr.Timeout(10 * time.Second)
-	resp, err := (&http.Client{Timeout: wait}).Do(req)
+	resp, err := clihttp.Do(serverURL, req, wait)
 	if err != nil {
-		return clierr.CannotReach(hooks.RedactedURL(serverURL), err, wait)
+		return err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
