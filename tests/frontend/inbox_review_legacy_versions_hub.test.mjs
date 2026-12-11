@@ -92,9 +92,10 @@ const longOut = await actions.approveRow('@m1/dev', { ...latest(8, 7), name: lon
 assert.deepEqual(longOut.earlier, { settled: 0, failed: 1, reason: 'The file name exceeds Coral Hub’s 200-byte search limit; earlier versions could not be checked.' });
 assert.equal(requests.slice(longReadStart).some(r => new URLSearchParams(r.query).get('versions') === 'all'), false, 'an over-limit filename is never truncated or queried');
 assert.ok(files.get(hex(7)).tags.includes('for review'), 'an over-limit name does not mark any earlier version settled');
+document.querySelectorAll('.toast').forEach(t => t.remove());
 actions.sayApproved(longName, longOut);
 await reviews.refreshReviews(true); // settle the approval's background refresh before asserting zero reads for invalid input
-assert.ok([...document.querySelectorAll('.toast')].some(t => t.textContent.includes('200-byte search limit') && t.textContent.includes('may remain in Needs you')), 'the successful approval still explains the incomplete earlier-version settlement');
+assert.ok(![...document.querySelectorAll('.toast')].some(t => /200-byte search limit|remain in Needs you/.test(t.textContent)) && [...document.querySelectorAll('.toast')].some(t => t.textContent.startsWith('Approved ')), 'the approval says the usual words; earlier versions it could not check are left as they are, unsaid (task #25886)');
 
 for (const [label, changes] of [
     ['q control', { name: 'Plan\u0001.md' }],
@@ -116,14 +117,17 @@ const refused = await actions.approveRow(refusedRow.team, refusedRow);
 assert.deepEqual(refused.earlier, { settled: 0, failed: 1, reason: "Earlier versions aren't available through Coral Hub." });
 assert.ok(decisions.some(d => d.id === hex(6) && d.decision === 'approve'), 'a refused lookup does not block the approved current version');
 assert.ok(files.get(hex(5)).tags.includes('for review'), 'a refused expansion does not mark an earlier version settled');
+document.querySelectorAll('.toast').forEach(t => t.remove());
 actions.sayApproved('Plan.md', refused);
-assert.ok([...document.querySelectorAll('.toast')].some(t => t.textContent.includes("Earlier versions aren't available through Coral Hub") && t.textContent.includes('remain in Needs you')), 'the refusal is explained to the Operator');
+assert.ok([...document.querySelectorAll('.toast')].some(t => t.textContent.includes('Approved Plan.md.')), 'the approval says the usual words');
+assert.ok(![...document.querySelectorAll('.toast')].some(t => /Earlier versions|remain in Needs you/.test(t.textContent)), 'a refused read of earlier versions is not shown to the Operator (task #25886)');
 
 const deniedRow = latest(9, 7);
 const denied = await actions.denyRow(deniedRow.team, deniedRow, 'Needs changes');
 assert.deepEqual(denied.earlier, { settled: 0, failed: 1, reason: "Earlier versions aren't available through Coral Hub." });
 assert.ok(decisions.some(d => d.id === hex(9) && d.decision === 'deny'), 'a refused lookup does not block the denied current version');
 assert.ok(files.get(hex(7)).tags.includes('for review'), 'denying after a refused lookup leaves earlier versions tagged');
+document.querySelectorAll('.toast').forEach(t => t.remove());
 actions.sayDenied('Plan.md', denied);
-assert.ok([...document.querySelectorAll('.toast')].some(t => t.textContent.includes('Denied Plan.md') && t.textContent.includes('may remain in Needs you')), 'deny says it succeeded and clearly warns that earlier versions may remain');
-console.log('inbox_review_legacy_versions_hub: approval settles earlier versions through the Hub; refused expansion stays visible with a clear warning');
+assert.ok([...document.querySelectorAll('.toast')].some(t => t.textContent.includes('Denied Plan.md')) && ![...document.querySelectorAll('.toast')].some(t => /Earlier versions|remain in Needs you/.test(t.textContent)), 'deny says it succeeded and nothing of the earlier versions it could not read (task #25886)');
+console.log('inbox_review_legacy_versions_hub: approval settles earlier versions through the Hub; a refused expansion leaves earlier versions in Needs you (the decision says nothing of them)');

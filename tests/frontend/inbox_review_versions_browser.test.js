@@ -110,11 +110,12 @@ const YES = "(()=>{const m=document.getElementById('confirm-modal');if(m&&getCom
             rows = await rowsOf();
             check(rows.length === 5 && !rows.some(r => /design\.md\s*version [1234]/.test(r.text)), at + 'after a fresh read no version of design.md is back: ' + JSON.stringify(rows.map(r => r.text.slice(0, 50))));
 
-            // one of the writes fails: the newest is approved, the person is told, and that version stays (it is the newest left)
+            // one of the writes fails: the newest is approved with the usual words (nothing said of the earlier version, task #25886), and that version stays (it is the newest left)
             await ev(`(() => { const st = window.__rv; for (const a of st.items) if (a.name === 'design.md' && a.session_id === 's1') a.tags = ['for review', 'internal']; st.calls = []; st.failTags = '${hex(2)}'; return import(${S} + 'inbox_reviews.js').then(m => m.refreshReviews(true)).then(() => true); })()`);
             await waitFor(`document.querySelectorAll('${T} .nl-row').length === 6`, at + 'the versions are back for the second case', 10000);
             await openDesign(4); await ev(`window.__rv.calls = []; true`); /* opening a file marks it read: not part of the approve */ await ev(`document.querySelector('.artifact-review-approve').click(); ${YES}`);
-            await waitFor(`/could not be cleared/.test(document.body.innerText)`, at + 'the person is told an earlier version could not be cleared', 10000).catch(() => {});
+            await waitFor(`[...document.querySelectorAll('.toast')].some(t => /^Approved/.test(t.textContent.trim()))`, at + 'the approve toast', 10000);
+            check(!(await ev(`[...document.querySelectorAll('.toast')].some(t => t.classList.contains('error') || /could not be cleared|remain in Needs you/.test(t.textContent))`)), at + 'an earlier version that could not be cleared is not said (task #25886)');
             await ev(`import(${S} + 'inbox_reviews.js').then(m => m.refreshReviews(true)).then(() => true)`); await ev(`new Promise(r => setTimeout(r, 600))`); // sleep-ok: the list is read again
             rows = await rowsOf();
             check(rows.some(r => /design\.md\s*version 2/.test(r.text)) && !rows.some(newest), at + 'the version that could not be cleared stays as a row and the approved one is gone: ' + JSON.stringify(rows.map(r => r.text.slice(0, 40))));
