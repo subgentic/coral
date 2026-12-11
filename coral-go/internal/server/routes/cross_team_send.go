@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/subgentic/coral/internal/timefmt"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -410,7 +411,7 @@ func (h *BoardHandler) relayDelivered(w http.ResponseWriter, ctx context.Context
 	}
 	if prepared != nil && len(prepared.atts) > 0 {
 		// The shared rows only now: the hub has the files and the message.
-		h.recordSharedAttachments(prepared.atts, project, server, team, b.SubscriberID, mirror.ID, time.Now().UTC().Format(time.RFC3339))
+		h.recordSharedAttachments(prepared.atts, project, server, team, b.SubscriberID, mirror.ID, time.Now().UTC().Format(timefmt.Layout))
 		var ids []string
 		for _, a := range prepared.atts {
 			ids = append(ids, "coral://artifacts/"+a.ID)

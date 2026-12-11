@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/subgentic/coral/internal/timefmt"
 	"log/slog"
 	"net/http"
 	"regexp"
@@ -133,7 +134,7 @@ func (h *BoardHandler) makeTask(ctx context.Context, project string, c taskCreat
 		if err := h.bs.SetTaskRemindAt(ctx, project, task.ID, c.RemindAt); err != nil {
 			return task, err
 		}
-		at := c.RemindAt.UTC().Format(time.RFC3339)
+		at := c.RemindAt.UTC().Format(timefmt.Layout)
 		task.RemindAt = &at
 	}
 	if c.Later {

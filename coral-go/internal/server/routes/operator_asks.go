@@ -3,6 +3,7 @@ package routes
 import (
 	"encoding/base64"
 	"encoding/json"
+	"github.com/subgentic/coral/internal/timefmt"
 	"net/http"
 	"sort"
 	"strconv"
@@ -141,7 +142,7 @@ func (h *BoardHandler) OperatorAsks(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			text, cut := operatorAskText(a.Content)
-			rows = append(rows, operatorAskRow{Board: p.Project, BoardLabel: clitext.CleanName(p.BoardLabel), Kind: "ask", ID: a.MessageID, Asker: clitext.CleanName(a.Asker), Text: text, Cut: cut, At: a.At.UTC().Format(time.RFC3339), Buttons: withButtons[a.MessageID],
+			rows = append(rows, operatorAskRow{Board: p.Project, BoardLabel: clitext.CleanName(p.BoardLabel), Kind: "ask", ID: a.MessageID, Asker: clitext.CleanName(a.Asker), Text: text, Cut: cut, At: a.At.UTC().Format(timefmt.Layout), Buttons: withButtons[a.MessageID],
 				GoalID: subjects[a.MessageID].GoalID, TaskID: subjects[a.MessageID].TaskID, GoalTitle: links.goalTitle(ctx, subjects[a.MessageID].GoalID), TaskTitle: links.taskTitle(ctx, subjects[a.MessageID].TaskID), MayNoLongerApply: subjects[a.MessageID].MayNoLongerApply, TaskInReview: subjects[a.MessageID].TaskInReview, Key: keys[a.MessageID]})
 		}
 		markSuperseded(rows, boardStart)
@@ -339,12 +340,12 @@ func (h *BoardHandler) answeredOperatorAsks(w http.ResponseWriter, r *http.Reque
 	rows := make([]operatorAskRow, 0, len(answered))
 	for _, a := range answered {
 		text, cut := operatorAskText(a.Content)
-		row := operatorAskRow{Board: boardID, BoardLabel: label, Kind: "ask", ID: a.MessageID, Asker: clitext.CleanName(a.Asker), Text: text, Cut: cut, At: a.At.UTC().Format(time.RFC3339),
+		row := operatorAskRow{Board: boardID, BoardLabel: label, Kind: "ask", ID: a.MessageID, Asker: clitext.CleanName(a.Asker), Text: text, Cut: cut, At: a.At.UTC().Format(timefmt.Layout),
 			GoalID: a.GoalID, TaskID: a.TaskID, GoalTitle: links.goalTitle(ctx, a.GoalID), TaskTitle: links.taskTitle(ctx, a.TaskID), MayNoLongerApply: subjects[a.MessageID].MayNoLongerApply,
 			SessionID: sessions[strings.ToLower(a.Asker)]}
 		if a.AnswerText != "" {
 			row.AnswerText, _ = operatorAskText(a.AnswerText)
-			row.AnsweredAt = a.AnsweredAt.UTC().Format(time.RFC3339)
+			row.AnsweredAt = a.AnsweredAt.UTC().Format(timefmt.Layout)
 		}
 		rows = append(rows, row)
 	}

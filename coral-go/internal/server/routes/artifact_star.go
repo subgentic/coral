@@ -3,6 +3,7 @@ package routes
 import (
 	"context"
 	"database/sql"
+	"github.com/subgentic/coral/internal/timefmt"
 	"net/http"
 	"time"
 
@@ -64,7 +65,7 @@ func (h *SessionsHandler) starArtifactRoute(w http.ResponseWriter, r *http.Reque
 
 // star records the person's star of a digest (idempotent): the owner key's in artifact_stars, as always, another person's in artifact_person_stars.
 func (h *SessionsHandler) star(ctx context.Context, person, id string) (sql.Result, error) {
-	now := time.Now().UTC().Format(time.RFC3339)
+	now := time.Now().UTC().Format(timefmt.Layout)
 	if person == ownerPersonKey {
 		return h.db.ExecContext(ctx, "INSERT INTO artifact_stars (hex, starred_at) VALUES (?, ?) ON CONFLICT(hex) DO NOTHING", id, now)
 	}

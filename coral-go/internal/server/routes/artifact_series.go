@@ -11,6 +11,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"github.com/subgentic/coral/internal/timefmt"
 	"io"
 	"net/http"
 	"os"
@@ -517,7 +518,7 @@ func planNewVersion(coralDir, ref, callerBoard, newDigest string, callerSession 
 		next = p.rows[len(p.rows)-1].N + 1
 	}
 	p.stamp = seriesStamp{ID: p.id, Version: next, Previous: prev, DocID: seriesDocID(coralDir, p)}
-	p.created = time.Now().UTC().Format(time.RFC3339)
+	p.created = time.Now().UTC().Format(timefmt.Layout)
 	return p, nil
 }
 
