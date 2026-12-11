@@ -23,7 +23,10 @@ type screenTerm struct {
 	mu     sync.Mutex
 	screen string
 	err    error
+	reads  int // how many times the screen was read: a waiting message reads it on each look, so a test knows it has looked again without sleeping (task #25858)
 }
+
+func (s *screenTerm) looks() int { s.mu.Lock(); defer s.mu.Unlock(); return s.reads }
 
 func (s *screenTerm) set(screen string, err error) {
 	s.mu.Lock()
@@ -33,6 +36,7 @@ func (s *screenTerm) set(screen string, err error) {
 func (s *screenTerm) AgentScreen(context.Context, string, string, string) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.reads++
 	return s.screen, s.err
 }
 

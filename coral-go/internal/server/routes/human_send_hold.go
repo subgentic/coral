@@ -104,7 +104,7 @@ func (h *SessionsHandler) blockedOnBox(ctx context.Context, name, agentType, ses
 	if !ok || st.State != ptymanager.StateBlocked {
 		return false
 	}
-	return st.Since.IsZero() || time.Since(st.Since) < staleBoxAfter.Load() || !h.noBoxOnScreen(ctx, name, agentType, sessionID)
+	return st.Since.IsZero() || holdNow().Sub(st.Since) < staleBoxAfter.Load() || !h.noBoxOnScreen(ctx, name, agentType, sessionID)
 }
 
 // noBoxOnScreen reports whether the agent's screen shows its input box and no prompt: a box that asks the person replaces the input box, so a signal that says one is open while the screen shows the
@@ -338,9 +338,9 @@ func (h *SessionsHandler) releaseOne(m *personHeld) error {
 		stale := false                                                            // the signals say a box is open, but the screen has shown the input box and no prompt for staleBoxAfter: the signal was left standing (#25811)
 		if ok && st.State == ptymanager.StateBlocked && !prompt && h.noBoxOnScreen(ctx, m.name, m.agentType, m.sessionID) {
 			if noBoxSince.IsZero() {
-				noBoxSince = time.Now()
+				noBoxSince = holdNow()
 			}
-			stale = time.Since(noBoxSince) >= staleBoxAfter.Load()
+			stale = holdNow().Sub(noBoxSince) >= staleBoxAfter.Load()
 		} else {
 			noBoxSince = time.Time{}
 		}
@@ -450,7 +450,7 @@ func (h *SessionsHandler) CancelHeld(w http.ResponseWriter, r *http.Request) {
 // -race detector sees no race between the two (#7448).
 type holdDuration struct{ ns atomic.Int64 }
 
-// personHoldNow is the clock the settle time is measured on: nil is the wall clock. A test sets its own so that "the next box opens inside the settle time" is a statement about the order of events,
+// personHoldNow is the clock the settle time and staleBoxAfter are measured on: nil is the wall clock. A test sets its own so that "the next box opens inside the settle time" is a statement about the order of events,
 // not about how fast a loaded machine runs between two calls (task #24871).
 var personHoldNow atomic.Pointer[func() time.Time]
 
