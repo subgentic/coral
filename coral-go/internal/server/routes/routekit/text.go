@@ -119,3 +119,11 @@ func NoteLine(s string, max int) string {
 	}
 	return s
 }
+
+// Deref is the string a pointer holds, or "" for nil.
+func Deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}

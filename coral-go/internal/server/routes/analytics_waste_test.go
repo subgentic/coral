@@ -51,8 +51,8 @@ func TestTheWasteLineIsPerAgentFromUsageAndTheTranscript(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "proj", lead+".jsonl"), []byte(strings.Join(tr, "\n")+"\n"), 0o644))
 
 	h := NewTokenUsageHandler(db)
-	h.wasteTTL = 0 // these tests change the data between reads; the cache has its own test (spend_cache_test.go)
-	h.now = func() time.Time { return now }
+	h.SetWasteTTL(0) // these tests change the data between reads; the cache has its own test (spend_cache_test.go)
+	h.SetClock(func() time.Time { return now })
 	get := func(query string, mod func(*http.Request) *http.Request) (int, map[string]any) {
 		req := httptest.NewRequest(http.MethodGet, "/api/analytics/waste"+query, nil)
 		if mod != nil {
@@ -130,8 +130,8 @@ func TestTheWasteAnswerIsKeptForAMinute(t *testing.T) {
 	}
 	add("s1", 100)
 	h := NewTokenUsageHandler(db)
-	require.Equal(t, wasteCacheTTL, h.wasteTTL, "an answer is kept for a minute unless a test turns it off")
-	h.now = func() time.Time { return now }
+	require.Equal(t, wasteCacheTTL, h.WasteTTL(), "an answer is kept for a minute unless a test turns it off")
+	h.SetClock(func() time.Time { return now })
 	read := func(query string) string {
 		rec := httptest.NewRecorder()
 		h.Waste(rec, person(httptest.NewRequest(http.MethodGet, "/api/analytics/waste"+query, nil)))
@@ -142,6 +142,6 @@ func TestTheWasteAnswerIsKeptForAMinute(t *testing.T) {
 	add("s2", 900)
 	assert.Equal(t, first, read("?days=7"), "the second read inside the minute is the first answer")
 	assert.NotEqual(t, first, read("?days=3"), "another range is its own answer")
-	h.wasteTTL = 0
+	h.SetWasteTTL(0)
 	assert.NotEqual(t, first, read("?days=7"), "with no cache the new usage shows")
 }

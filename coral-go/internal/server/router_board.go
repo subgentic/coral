@@ -354,17 +354,17 @@ func (s *Server) registerBoardTaskRoutes(r chi.Router, boardHandler *routes.Boar
 	r.With(routes.RefuseSignInLink).Put("/api/board/{project}/working-mode/presets/{presetID}", boardHandler.SaveWorkflowPreset)
 	r.Post("/api/board/{project}/working-mode/presets/{presetID}/reset", boardHandler.ResetWorkflowPreset)
 	r.Get("/api/board/{project}/tasks", boardHandler.ListTasks)
-	r.Get("/api/board/{project}/spend", spendHandler(s).Spend) // the Analytics view: tokens, commits on main, tool calls and task times (#7525); never through the Hub
+	spendHandler(s).Register(r) // the Analytics view (#7525)
 	// the Analytics view's tokens per commit and task time, grouped (#8915); never through Coral Hub
 	efficiencyHandler, tasksAnalyticsHandler := routes.NewEfficiencyHandler(s.db, s.boardStore), routes.NewTasksAnalyticsHandler(s.db, s.boardStore)
 	efficiencyHandler.SetAnswerTTL(routes.AnalyticsAnswerTTL) // the reads take over a second cold; the page asks again every 15 s from each open tab (task #24529)
 	tasksAnalyticsHandler.SetAnswerTTL(routes.AnalyticsAnswerTTL)
-	r.Get("/api/analytics/efficiency", efficiencyHandler.Efficiency)
-	r.Get("/api/analytics/tasks", tasksAnalyticsHandler.Tasks) // tasks completed by agent, team, model or provider (#17206): counts and names only, this computer only
+	efficiencyHandler.Register(r)
+	tasksAnalyticsHandler.Register(r) // tasks completed by agent, team, model or provider (#17206)
 	// the Analytics tabs Operator interaction and Team communication (#11222): counts from the board, the Hub owner only
 	activityHandler := routes.NewActivityHandler(s.boardStore)
-	r.Get("/api/analytics/activity", activityHandler.Activity)
-	r.Get("/api/analytics/inbox-vs-chat", routes.NewInboxVsChatHandler(s.boardStore, store.NewSessionStore(s.db)).Read) // the Operator's Inbox-versus-chat counts (#12158): counts only, theirs alone, this computer only
+	activityHandler.Register(r)
+	routes.NewInboxVsChatHandler(s.boardStore, store.NewSessionStore(s.db)).Register(r) // the Operator's Inbox-versus-chat counts (#12158)
 	// Goals (#7087): board text, written by the Operator or an orchestrator, readable like tasks.
 	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/goals", boardHandler.CreateGoal)
 	r.Post("/api/board/{project}/goal-images", boardHandler.UploadGoalImage)   // the Operator's picture for a new goal's description (#11650)

@@ -14,7 +14,6 @@ import (
 	"regexp"
 	"slices"
 	"sort"
-	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -153,17 +152,6 @@ func artifactPageLimit(raw string) (int, bool) {
 		return 0, false
 	}
 	return min(n, maxTeamArtifactLimit), true
-}
-
-func parseBoundedInt(raw string, def, min, max int) (int, bool) {
-	if raw == "" {
-		return def, true
-	}
-	n, err := strconv.Atoi(raw)
-	if err != nil || n < min || n > max {
-		return 0, false
-	}
-	return n, true
 }
 
 // ListTeamArtifacts lists artifacts referenced by the selected team's task

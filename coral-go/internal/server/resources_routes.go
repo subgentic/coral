@@ -22,7 +22,7 @@ import (
 // the Mac would be forgotten) and never a server that does not start (upgrades must not break Coral).
 func (s *Server) registerResources(r chi.Router, sess *routes.SessionsHandler) {
 	rq := routes.NewResourceQueueAnalyticsHandler(nil, s.boardStore)
-	r.Get("/api/analytics/resource-queue", rq.Read) // how much the queue is used and whether it helps (#13671): numbers only, the Operator's alone, this computer only; there with no queue too (it says so)
+	rq.Register(r) // how much the queue is used and whether it helps (#13671); there with no queue too (it says so)
 	if s.boardStore == nil {
 		// The Operator-only routes the identity guard enforces stay mounted without a board (it refuses to start on a guarded route the router does not serve): they answer 503, like the board's own routes.
 		off := func(w http.ResponseWriter, _ *http.Request) {
