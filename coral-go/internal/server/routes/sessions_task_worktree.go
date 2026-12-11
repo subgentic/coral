@@ -12,6 +12,7 @@ import (
 
 	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/gitutil"
+	"github.com/subgentic/coral/internal/server/routes/routekit"
 	"github.com/subgentic/coral/internal/store"
 )
 
@@ -91,12 +92,7 @@ func (h *SessionsHandler) removeTaskWorktree(ctx context.Context, sess *store.Li
 	return worktreeAnswer{State: "removed", Name: tw.Name}
 }
 
-func plural(n int, one, many string) string {
-	if n == 1 {
-		return one
-	}
-	return many
-}
+func plural(n int, one, many string) string { return routekit.Plural(n, one, many) }
 
 // recordWorktreeKept writes the Activity row for a worktree that was asked to go and was kept, so a kept folder is never a surprise: one row, the worker as the item, the reason as the note. agent is the Orchestrator that asked, "" for the person.
 func (h *SessionsHandler) recordWorktreeKept(r *http.Request, sess *store.LiveSession, ans worktreeAnswer, agent string) {

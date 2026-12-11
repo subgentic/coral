@@ -90,3 +90,11 @@ func stripInvisible(s string) string {
 	}
 	return string(out)
 }
+
+// Plural is one when n is 1, else many.
+func Plural(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
+}
