@@ -438,9 +438,10 @@ func (m *BoardHealthMonitor) taskWaitLines(ctx context.Context, in rosterInputs,
 	if stalledAfter <= 0 {
 		return n
 	}
+	askedOperator, _ := m.store.OperatorAskTasks(ctx, in.project, in.now) // an owner whose question to the Operator is open in their Needs you waits on them: not stalled (task #25914)
 	stalledAgents := map[string]bool{}
 	for _, t := range in.tasks {
-		if t.Status != "in_progress" || t.AssignedTo == nil || waiting[t.ID] || expired[t.ID] {
+		if t.Status != "in_progress" || t.AssignedTo == nil || waiting[t.ID] || expired[t.ID] || askedOperator[t.ID][strings.ToLower(*t.AssignedTo)] {
 			continue
 		}
 		var sub *board.Subscriber

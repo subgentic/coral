@@ -295,7 +295,7 @@ func (h *BoardHandler) PostMessage(w http.ResponseWriter, r *http.Request) {
 			if notLinked {
 				out["not_linked"] = fmt.Sprintf("The question was posted, but it is not linked to #%d: it stays a question of its own, so answer it (or ask the Operator to) separately.", body.SameAs)
 			}
-			if notInNeedsYou(msg, humanInputCaller(r)) {
+			if notInNeedsYou(msg, humanInputCaller(r)) && !(answer != nil && h.bs.OperatorAskOpenOnTask(r.Context(), project, msg.SubscriberID, answer.taskID, time.Now())) { // not told when its own question about this task is already in Needs you (task #25914)
 				out["not_in_needs_you"] = notInNeedsYouNote // said at once: a post that waits on the Operator without --ask is not in their Needs you (#15304)
 			}
 			if body.Ask && !body.DryRun {
