@@ -16,7 +16,7 @@ const GEO = `(() => { const m = document.querySelector('.team-settings-modal'), 
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const { settle, coralReady } = require('./helpers/wait').bind(ev);
     const problems = [];
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [w, h, mobile, theme] of [[1440, 900, false, 'dark'], [1440, 900, false, 'light'], [390, 844, true, 'dark'], [390, 844, true, 'light']]) {

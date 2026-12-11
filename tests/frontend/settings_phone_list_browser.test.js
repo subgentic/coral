@@ -9,7 +9,7 @@ const { coralReady } = require('./helpers/wait');
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const problems = [];
-    const shot = async name => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const vis = sel => `(() => { const e = document.querySelector(${JSON.stringify(sel)}); return !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden'; })()`;
     const state = () => ev(`(() => { const m = document.getElementById('settings-modal'), v = e => !!e && e.getClientRects().length > 0, tabs = [...m.querySelectorAll('.settings-tab')].filter(v);
         return { screen: m.dataset.screen || '', tabs: tabs.length, minH: tabs.length ? Math.round(Math.min(...tabs.map(t => t.getBoundingClientRect().height))) : 0, select: v(m.querySelector('.settings-group-pick select')), pane: v(m.querySelector('.settings-pane:not([hidden])')), back: v(m.querySelector('.settings-back')),

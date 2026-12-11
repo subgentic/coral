@@ -10,7 +10,7 @@ const { coralReady } = require('./helpers/wait');
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const t = T(ev, waitFor);
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const state = () => ev(`(() => { const box = document.getElementById('team-goal'), go = document.getElementById('launch-team-go');
         return { value: box ? box.value : null, placeholder: box ? box.placeholder : null, disabled: go ? go.disabled : null, goShown: !!go && go.getClientRects().length > 0, link: !!document.querySelector('.team-teach-link'), reason: (document.getElementById('team-recap') || {}).textContent || '' }; })()`);
     try {

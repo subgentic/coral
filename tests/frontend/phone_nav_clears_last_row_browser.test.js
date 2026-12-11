@@ -8,7 +8,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     // scroll every scrollable ancestor of `sel`'s last visible match to its end, then report how far its bottom is above the bar's top (negative: under the bar)
     const clearance = (sel) => ev(`(async () => {
         const items = [...document.querySelectorAll(${JSON.stringify(sel)})].filter(e => e.getClientRects().length); const last = items[items.length - 1]; if (!last) return { none: true };

@@ -16,7 +16,7 @@ const CARD = { claude: 'Claude', codex: 'Codex' }, FULL = { claude: 'Claude Code
     const problems = [];
     const check = (ok, what) => assert.ok(ok, what);
     const S = `(window.__coralStatic || '/static/')`;
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     // A fresh page with one provider installed, signed in or not; every other CLI missing. Settings writes are answered here, not saved.
     const load = async (w, h, mobile, type, signedIn) => {
         await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });

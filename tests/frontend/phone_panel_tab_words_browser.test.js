@@ -22,7 +22,7 @@ const BASE = require('./test_base').BASE;
         console.log('PASS phone panel tabs: ' + tabs.length + ' tabs, each with its word (' + tabs.map(t => t.word).join(', ') + ')');
         // Task #23363: the open tab said its name twice ('Info Info'): its word showed and the phone rule added its aria-label after it. Each tab says its name once, in both themes; the
         // icons-alone strip (no words) still names the open tab (#7063).
-        const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; require('node:fs').mkdirSync(d, { recursive: true }); require('node:fs').writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+        const shot = require('./helpers/browser_shot')(Page);
         const says = `(() => { const row = document.querySelector('#agentic-state .agentic-state-tabs'); return [...row.querySelectorAll('.agentic-tab')].filter(t => t.getBoundingClientRect().width > 0).map(t => { const w = t.querySelector('.agentic-tab-word'); const word = w && getComputedStyle(w).display !== 'none' ? w.textContent.trim() : ''; const a = getComputedStyle(t, '::after').content; const after = a && a !== 'none' && a !== 'normal' ? t.getAttribute('aria-label') : ''; return { id: t.id, active: t.classList.contains('active'), shown: [word, after].filter(Boolean) }; }); })()`;
         for (const theme of ['light', 'dark']) {
             await ev(`localStorage.setItem('coral-theme', '${theme}'); document.documentElement.setAttribute('data-theme', '${theme}'); document.getElementById('agentic-tab-info').click(); true`);

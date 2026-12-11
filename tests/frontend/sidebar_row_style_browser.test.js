@@ -12,7 +12,7 @@ const SESSIONS = Array.from({ length: 4 }, (_, i) => { const n = i + 1; return {
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const sleep = ms => new Promise(r => setTimeout(r, ms));
     const failures = [];
     try {

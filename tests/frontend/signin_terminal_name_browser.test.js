@@ -15,7 +15,7 @@ const WANT = { claude: 'Claude Code sign-in', codex: 'Codex sign-in' };
     const check = (ok, what) => { if (!ok) problems.push(what); };
     const S = `(window.__coralStatic || '/static/')`;
     const putPaths = paths => ev(`fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(${JSON.stringify(paths)}) }).then(r => r.ok)`);
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     let saved = null;
     try {
         await Page.enable();

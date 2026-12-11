@@ -19,7 +19,7 @@ const FAKE = `(() => {
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const sleep = ms => new Promise(r => setTimeout(r, ms));
     const recheck = () => ev(`import((window.__coralStatic || '/static/') + 'local_auth_banner.js').then(m => m.checkLocalAuthBanner()).then(() => true)`);
     const bar = () => ev(`(() => { const b = document.getElementById('local-auth-banner'); if (!b) return null; const btn = b.querySelector('button:not([hidden])'), r = b.getBoundingClientRect(); return { shown: !b.hidden && b.checkVisibility({ checkVisibilityCSS: true }), text: b.querySelector('.local-auth-banner-text').innerText.replace(/\\s+/g, ' ').trim(), role: b.getAttribute('role'), buttons: [...b.querySelectorAll('button, [role=button], a')].filter(e => e.getClientRects().length).map(e => e.textContent.trim()), btnH: btn ? Math.round(btn.getBoundingClientRect().height) : 0, right: Math.round(r.right), vw: innerWidth }; })()`);

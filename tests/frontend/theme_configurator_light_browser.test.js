@@ -11,7 +11,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
     const guard = await require('./helpers/settings_guard').guardSettings(); // Load > Light is kept as the saved theme now (#13760): the settings are put back in the finally
     const failures = [], S = `(window.__coralStatic || '/static/')`, NAME = 'zz-light-' + Date.now().toString(36);
     const check = (ok, what) => { if (!ok) failures.push(what); };
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const open = () => ev(`window.showThemeConfigurator(); true`); // the entry point a person's click reaches
     const val = v => ev(`(document.querySelector('#theme-configurator-modal .theme-color-text[data-var="${v}"]') || {}).value || ''`);
     try {

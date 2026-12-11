@@ -31,7 +31,7 @@ const STUB = `(() => { window.__skillSearches = []; window.__skillAttach = []; w
     const shown = n => `(() => { const d = document.querySelector('.skill-mention-dropdown'); return !!d && getComputedStyle(d).display !== 'none' && d.querySelectorAll('.skill-mention-item').length === ${n}; })()`;
     const closed = () => waitFor(`(() => { const d = document.querySelector('.skill-mention-dropdown'); return !d || getComputedStyle(d).display === 'none'; })()`, 'the skills menu to close', 3000);
     const value = () => ev(`document.getElementById('command-input').value`);
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; require('node:fs').mkdirSync(d, { recursive: true }); require('node:fs').writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const problems = [];
     const check = (label, cond, detail) => { if (!cond) problems.push(`${label}${detail !== undefined ? ': ' + detail : ''}`); };
     try {

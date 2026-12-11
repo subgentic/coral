@@ -14,7 +14,7 @@ const KEYWORD = 'zephyr';
     const { settle, coralReady } = require('./helpers/wait').bind(ev);
     const S = scenarios();
     const panel = `[role=tabpanel][id^=team-panel-]:not([hidden])`;
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; require('node:fs').mkdirSync(d, { recursive: true }); require('node:fs').writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const rows = () => ev(`[...document.querySelectorAll('${panel} .ir-row[data-task-id]')].map(b => b.textContent.replace(/\\s+/g, ' ').trim())`);
     const chips = () => ev(`window.__tp.chips(/Show tasks/i)`);
     try {

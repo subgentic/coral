@@ -9,7 +9,7 @@ const TEAM = `header-${Date.now() % 100000}`;
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const { settle } = require('./helpers/wait').bind(ev), { coralReady } = require('./helpers/wait');
     const failures = [];
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; require('node:fs').mkdirSync(d, { recursive: true }); require('node:fs').writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const measure = (host, nav, title, action) => ev(`(() => {
         const bar = document.querySelector(${JSON.stringify(host)}), n = bar?.querySelector(${JSON.stringify(nav)}), t = bar?.querySelector(${JSON.stringify(title)}), a = ${action ? `bar?.querySelector(${JSON.stringify(action)})` : 'null'};
         if (!bar || !n || !t || !bar.getClientRects().length) return null;

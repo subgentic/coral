@@ -10,7 +10,7 @@ const { coralReady } = require('./helpers/wait');
     const failures = [];
     const check = (ok, what) => { if (!ok) failures.push(what); };
     const S = `(window.__coralStatic || '/static/')`, TEAM = 'xt11718';
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; require('node:fs').mkdirSync(d, { recursive: true }); require('node:fs').writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [w, h, mobile] of [[1440, 900, false], [390, 844, true]]) {

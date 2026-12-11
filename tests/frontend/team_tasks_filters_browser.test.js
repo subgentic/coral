@@ -15,7 +15,7 @@ const G1 = 'Explore goals with two teams', G2 = 'Plan the release notes';
     const { settle, coralReady } = require('./helpers/wait').bind(ev);
     const S = scenarios();
     const panel = `[role=tabpanel][id^=team-panel-]:not([hidden])`; // the team page's open tab, not the goal screen's own Tasks | Artifacts panel inside a hidden one (#8914)
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; require('node:fs').mkdirSync(d, { recursive: true }); require('node:fs').writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const rows = () => ev(`[...document.querySelectorAll('${panel} .ir-row[data-task-id]')].map(b => b.textContent.replace(/\\s+/g, ' ').trim())`);
     const chips = () => ev(`[...document.querySelectorAll('${panel} .team-tb-chip:not(.team-tb-chip-more)')].map(b => b.textContent.replace(/\\s+/g, ' ').trim())`);
     const pick = async (id, value) => { await ev(`(() => { const s = document.getElementById(${JSON.stringify(id)}); s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`); await settle(500); };
