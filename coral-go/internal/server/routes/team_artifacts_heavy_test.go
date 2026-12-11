@@ -139,7 +139,6 @@ func TestHeavyUserCountAfterAWriteTiming(t *testing.T) {
 	warm := timeHeavy(t, srv, q)
 	h.bs.NoteArtifactsChanged("coral-go-team") // an upload moved the revision
 	afterWrite := timeHeavy(t, srv, q)
-	time.Sleep(time.Second) // the refresh, if it runs behind the answer, finishes
 	t.Logf("count: cold %v warm %v after a write %v", cold.Round(time.Millisecond), warm.Round(time.Millisecond), afterWrite.Round(time.Millisecond))
 }
 

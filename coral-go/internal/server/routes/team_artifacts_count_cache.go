@@ -32,9 +32,10 @@ type allCountEntry struct {
 }
 
 type allCountCache struct {
-	mu       sync.Mutex
-	entries  []*allCountEntry              // newest first
-	building map[allCountKey]chan struct{} // the asks being built now, by key without the revision
+	mu                        sync.Mutex
+	entries                   []*allCountEntry              // newest first
+	building                  map[allCountKey]chan struct{} // the asks being built now, by key without the revision
+	refreshWait, headersAfter time.Duration                 // a test's own waits; 0 is the constants
 }
 
 // countKeyFor is the key of a request that asks for the count alone (one row, the first page), or false: a page of rows, a cursor or an offset is never kept.
@@ -50,8 +51,26 @@ func countKeyFor(r *http.Request, rev uint64, query string, limit, offset int, c
 // nothing was ever kept (the first ask after a start) the asks that arrive together share one build instead of each walking.
 const allCountStaleMax = 2 * time.Minute
 
-// allCountRefreshWait is how long an ask that has a stale answer waits for the refresh before it hands the stale one out: a write shows at once on a small tree, and no tick waits on a walk.
-var allCountRefreshWait = 100 * time.Millisecond
+// allCountRefreshWait is how long an ask that has a stale answer waits for the refresh before it hands the stale one out: a write shows at once on a small tree, and no tick waits on a walk. allListHeadersAfter is
+// how long a build of the list may run before its status and headers are sent. A test sets the cache's own refreshWait and headersAfter instead.
+const (
+	allCountRefreshWait = 100 * time.Millisecond
+	allListHeadersAfter = time.Second
+)
+
+func (c *allCountCache) refreshAfter() time.Duration {
+	if c.refreshWait > 0 {
+		return c.refreshWait
+	}
+	return allCountRefreshWait
+}
+
+func (c *allCountCache) headersWait() time.Duration {
+	if c.headersAfter > 0 {
+		return c.headersAfter
+	}
+	return allListHeadersAfter
+}
 
 // lastKey is the key without the revision: what the latest kept answer is looked up by.
 func (k allCountKey) lastKey() allCountKey { k.rev = 0; return k }

@@ -17,6 +17,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/subgentic/coral/internal/board"
+	"github.com/subgentic/coral/internal/safego"
 )
 
 type allTeamArtifactsResponse struct {
@@ -419,9 +420,7 @@ func TestAllTeamArtifactsCountNeverWaitsOnTheWalkOnceAnswered(t *testing.T) {
 	}
 	t.Cleanup(func() { teamItemsBuildHook = old })
 	drop := func() { h.itemsCache.mu.Lock(); h.itemsCache.entries = nil; h.itemsCache.mu.Unlock() }
-	oldWait := allCountRefreshWait
-	allCountRefreshWait = 50 * time.Millisecond
-	t.Cleanup(func() { allCountRefreshWait = oldWait })
+	h.countCache.refreshWait = 50 * time.Millisecond
 
 	first := getAllTeamArtifacts(t, srv, "?limit=1", http.StatusOK)
 	require.Equal(t, 4, first.Total)
@@ -439,7 +438,6 @@ func TestAllTeamArtifactsCountNeverWaitsOnTheWalkOnceAnswered(t *testing.T) {
 	hold := make(chan struct{})
 	gate = hold
 	gateMu.Unlock()
-	start := time.Now()
 	var wg sync.WaitGroup
 	totals := make([]int, 5)
 	for i := range totals {
@@ -449,8 +447,7 @@ func TestAllTeamArtifactsCountNeverWaitsOnTheWalkOnceAnswered(t *testing.T) {
 			totals[i] = getAllTeamArtifacts(t, srv, "?limit=1", http.StatusOK).Total
 		}()
 	}
-	wg.Wait()
-	require.Less(t, time.Since(start), 2*time.Second, "no ask waited on the held walk")
+	wg.Wait() // returns only because no ask waited for the held walk
 	for _, n := range totals {
 		assert.Equal(t, 4, n, "the stale answer is handed out while the refresh builds")
 	}
@@ -482,27 +479,63 @@ func TestAllTeamArtifactsCountNeverWaitsOnTheWalkOnceAnswered(t *testing.T) {
 	assert.LessOrEqual(t, builds.Load()-before, int64(2), "five asks at once on a cold cache are one walk of the two teams, not five")
 }
 
-// #25824: a list whose build is slow sends its status and headers within allListHeadersAfter and the body when it is done: the Hub's first-byte budget is met by a slow tree, and the body is the same JSON.
+// #25824: a list whose build is slow sends its status and headers before the walk is done and the body when it is: the Hub's first-byte budget is met by a slow tree, and the body is the same JSON.
 func TestAllTeamArtifactsSlowWalkSendsHeadersFirst(t *testing.T) {
 	srv, h := allTeamArtifactsServer(t)
 	twoTeamsFourResults(t, h)
+	h.countCache.headersAfter = 20 * time.Millisecond
+	hold := make(chan struct{})
 	old := teamItemsBuildHook
-	teamItemsBuildHook = func() { time.Sleep(200 * time.Millisecond) } // each team's build is slow
+	teamItemsBuildHook = func() { <-hold } // the walk is held until the test lets it go
 	t.Cleanup(func() { teamItemsBuildHook = old })
-	oldAfter := allListHeadersAfter
-	allListHeadersAfter = 50 * time.Millisecond
-	t.Cleanup(func() { allListHeadersAfter = oldAfter })
 
-	start := time.Now()
-	resp, err := http.Get(srv.URL + "/api/team-artifacts?limit=2")
+	resp, err := http.Get(srv.URL + "/api/team-artifacts?limit=2") // returns when the headers arrive: the walk is still held
 	require.NoError(t, err)
 	t.Cleanup(func() { resp.Body.Close() })
-	headersAt := time.Since(start)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	assert.Less(t, headersAt, 300*time.Millisecond, "the headers come before the walk is done")
+	require.Equal(t, http.StatusOK, resp.StatusCode, "the status came while the walk was held")
+	close(hold)
 	var got allTeamArtifactsResponse
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&got))
-	assert.Greater(t, time.Since(start), 350*time.Millisecond, "the body waited for the walk")
-	assert.Equal(t, 4, got.Total, "and is the list")
+	assert.Equal(t, 4, got.Total, "the body followed and is the list")
 	assert.Len(t, got.Artifacts, 2)
+}
+
+// #25824 (Security): a panic in the walk is recovered: the ask that built it is answered with an error, the leader is finished, and the next ask answers. A stale count is handed out without its rows.
+func TestAllTeamArtifactsCountSurvivesAPanicInTheWalk(t *testing.T) {
+	srv, h := allTeamArtifactsServer(t)
+	twoTeamsFourResults(t, h)
+	var boom atomic.Bool
+	old := teamItemsBuildHook
+	teamItemsBuildHook = func() {
+		if boom.Load() {
+			panic("an odd artifact row")
+		}
+	}
+	t.Cleanup(func() { teamItemsBuildHook = old })
+	h.countCache.refreshWait = 50 * time.Millisecond
+	drop := func() { h.itemsCache.mu.Lock(); h.itemsCache.entries = nil; h.itemsCache.mu.Unlock() }
+	panics := safego.Panics()
+
+	// Nothing kept and the walk panics: that ask is an error, and the next one (the walk fine again) is answered, not left waiting on a leader that never finished.
+	boom.Store(true)
+	getAllTeamArtifacts(t, srv, "?limit=1", http.StatusInternalServerError)
+	boom.Store(false)
+	done := make(chan allTeamArtifactsResponse, 1)
+	go func() { done <- getAllTeamArtifacts(t, srv, "?limit=1", http.StatusOK) }()
+	got := <-done // a leader that never finished would hang here (the test's own timeout fails it)
+	require.Equal(t, 4, got.Total)
+	require.NotEmpty(t, got.Artifacts, "a fresh answer has its rows")
+
+	// A stale answer whose refresh panics: the old count is handed out, without rows, and a later ask refreshes again.
+	completeWithArtifacts(t, h, "alpha", "A three", []board.TaskArtifact{{Name: "alpha-3.md", Content: "text of alpha-3.md"}})
+	drop()
+	boom.Store(true)
+	stale := getAllTeamArtifacts(t, srv, "?limit=1", http.StatusOK)
+	assert.Equal(t, 4, stale.Total, "the old count")
+	assert.Empty(t, stale.Artifacts, "a stale answer carries no row: a file hidden or deleted since must not show")
+	boom.Store(false)
+	require.Eventually(t, func() bool {
+		return getAllTeamArtifacts(t, srv, "?limit=1", http.StatusOK).Total == 5
+	}, 5*time.Second, 20*time.Millisecond, "the refresh that panicked did not stop later ones")
+	assert.Greater(t, safego.Panics(), panics, "the panics were recovered by safego")
 }

@@ -19,6 +19,7 @@ import (
 	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/querypage"
 	"github.com/subgentic/coral/internal/safefs"
+	"github.com/subgentic/coral/internal/safego"
 )
 
 // noTeamLabel is the Team column's word for the files of agents that belong to no team (#10312).
@@ -32,9 +33,6 @@ const maxTeamArtifactTeams = 50
 
 // maxTeamArtifactTeamFilter bounds the team names one request may give.
 const maxTeamArtifactTeamFilter = 50
-
-// allListHeadersAfter is how long a build of the list may run before its status and headers are sent (#25824).
-var allListHeadersAfter = time.Second
 
 var allTeamArtifactParamNames = func() map[string]bool {
 	m := map[string]bool{"team": true}
@@ -228,8 +226,14 @@ func (h *BoardHandler) ListAllTeamArtifacts(w http.ResponseWriter, r *http.Reque
 			msg  string
 		}
 		ch := make(chan result, 1)
-		go func() { resp, msg := build(r); ch <- result{resp, msg} }()
-		timer := time.NewTimer(allListHeadersAfter)
+		go func() {
+			defer safego.Recover("team artifacts build")
+			res := result{msg: "could not list artifacts"} // what a panic in the build answers
+			defer func() { ch <- res }()                   // sent however the build ends, so the request below never waits for good
+			resp, msg := build(r)
+			res = result{resp, msg}
+		}()
+		timer := time.NewTimer(h.countCache.headersWait())
 		defer timer.Stop()
 		var res result
 		select {
@@ -271,27 +275,33 @@ func (h *BoardHandler) ListAllTeamArtifacts(w http.ResponseWriter, r *http.Reque
 			if leader { // one refresh, on a request the client's hang-up does not cancel
 				bg := r.Clone(context.WithoutCancel(r.Context()))
 				go func() {
-					defer h.countCache.finish(countKey)
+					defer safego.Recover("team artifacts count refresh")
+					defer h.countCache.finish(countKey) // runs before Recover, so a panic still ends the refresh and later asks build again
 					startedAt := h.itemsCache.clock()
 					if fresh, msg := build(bg); msg == "" {
 						h.countCache.put(countKey, startedAt, fresh)
 					}
 				}()
 			}
-			timer := time.NewTimer(allCountRefreshWait) // a refresh that is quick (a small tree) is the answer; one that is not never holds the tick
+			waitedOut := true                                   // the answer is the stale one unless the refresh finished in time
+			timer := time.NewTimer(h.countCache.refreshAfter()) // a refresh that is quick (a small tree) is the answer; one that is not never holds the tick
 			select {
 			case <-done:
 				if again, st := h.countCache.get(countKey, h.itemsCache.clock()); st != countNone {
-					resp = again
+					resp, waitedOut = again, st != countFresh
 				}
 			case <-timer.C:
 			case <-r.Context().Done():
 			}
 			timer.Stop()
+			if state == countStale && resp != nil && waitedOut {
+				resp = withoutRows(resp)
+			}
 			writeJSON(w, http.StatusOK, resp)
 			return
 		}
 		if leader {
+			defer h.countCache.finish(countKey) // however this ends: the asks waiting on the build are let go (finish is safe to call twice)
 			resp, msg := built(build)
 			if msg == "" {
 				h.countCache.put(countKey, builtAt, resp)
@@ -406,5 +416,15 @@ func (h *BoardHandler) noTeamUploaders(ctx context.Context, id string) []string 
 		}
 	}
 	sort.Strings(out)
+	return out
+}
+
+// withoutRows is a stale count answer without its rows: the counts, the teams and the revision are what the dashboard's tick reads, and a file hidden or deleted since must not show as a first row (#25824).
+func withoutRows(resp map[string]any) map[string]any {
+	out := make(map[string]any, len(resp))
+	for k, v := range resp {
+		out[k] = v
+	}
+	out["artifacts"] = []teamArtifact{}
 	return out
 }
