@@ -1,5 +1,43 @@
 # Release Notes
 
+## v2.1.40 — Calendar filter, Windows Firewall notice, and smoother lists
+
+Task numbers in brackets. Built on v2.1.39. A prerelease until the Operator approves it.
+
+### Changes
+
+#### What you will notice first
+
+- **A Calendar on Chats, Activity and the Artifacts lists** (#25812, #25813, #25870): pick a day or a range from a floating month under its button, and the list shows that day's rows with "N of M" counts and a date line with Clear at every width. On Artifacts it sits beside the Sort: Newest pill; on a phone it is a square button. It is not offered on the Teams folder.
+- **Windows Firewall notice** (#25803, #25865): the notice names only this install's program and only the off-loopback rule, a dismissal sticks, and it never shows over a dialog.
+- **Needs you**: Approve and Deny on a long yes/no question keep every word in the row (#25872).
+- **Stale permission signals no longer hold a person's message**, and an only-reject card keeps its note and shows Reject beside Open terminal (#25811).
+- **Goal close-out**: the driver of a goal that an ask started is told the close command when the last task completes (#25819).
+- **Team artifacts' count never waits on the full walk** once answered, and a slow list sends its headers within 1 s (#25824).
+- **Lists keep unchanged rows across a repaint**: Inbox Tasks and Chats, and the Goals page's grouped view (#25793; slice 6c and 6d).
+
+#### Other
+
+- Windows CLI setup: the official install page is shown first, the native Claude installer is used on Windows, the saved CLI path is rechecked, and the sign-in terminal closes (#25804).
+- HTML preview zoom: at 100% the frame follows the viewport in CSS, so the Allow scripts row never leaves it past the body (#25899).
+- `coral-board task complete --artifacts` says it takes a file, accepts `-` for stdin and refuses the JSON itself with what to pass (#25873).
+- A long chat inserts its turns from the end (#25535); Jump to latest is named with `setAttribute` again (#25860).
+
+### Under the hood
+
+- The per-row record of a reused row is kept under a symbol, not a string-keyed property of the `<tr>` (#25864).
+- The Calendar adds no index on `operator_actions`, which is cut at 50,000 rows, and the schema golden is unchanged. The static budget is raised for the Calendar (#25813).
+- Browser suites share their screenshot and failure checks, and the submit check's timeout rule compares per file and per call (#25851).
+
+### Test and gate fixes in this release
+
+- Fixed: the stale-box tests use a test clock instead of `time.Sleep` (#25858); `activity_ledger` pins its clock to midday (#25837); `agent_page_idle_requests` reads the chat poll from CDP Network (#25870); `live_sessions_metadata_failure` takes its markup after `has_flags.js` has stamped the rows (#25927); `affected_suites` no longer reads a JS method call as a CSS selector (#25838); and the Calendar goldens and `start_bytes_delta` follow the new rows (#25871, #25864).
+
+### Known issues
+
+- Downgrading to v2.1.38 is not clean (the stored times are in one format since v2.1.39, #25671); stay on v2.1.40 or restore the data folder from before the upgrade.
+- Share by email does nothing until `DROPBOX_SHARE_APP_KEY` is set. Share to Google is experimental and off by default.
+
 ## v2.1.39 — Faster starts, one stored time format, Knowledge distil switch, and a tidier code base
 
 Task numbers in brackets. Built on v2.1.38. A prerelease until the Operator approves it.
