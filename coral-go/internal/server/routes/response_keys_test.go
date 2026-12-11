@@ -138,7 +138,7 @@ func TestHistoryListAndCountsSendTheKeysTheFrontendReads(t *testing.T) {
 	t.Cleanup(func() { bs.Close() })
 	h := NewHistoryHandler(db, &config.Config{}, bs)
 	first, last := "2026-10-25T19:00:00Z", "2026-10-25T20:00:00Z"
-	require.NoError(t, h.ss.UpsertSessionIndex(ctx, &store.SessionIndex{SessionID: "chat-keys", SourceType: "codex", SourceFile: "/fixture/chat", FirstTimestamp: &first, LastTimestamp: &last, MessageCount: 4, DisplaySummary: "a summary", FirstUserMessage: "hello", AgentName: "agent", DisplayName: "Dev"}))
+	require.NoError(t, store.NewSessionStore(db).UpsertSessionIndex(ctx, &store.SessionIndex{SessionID: "chat-keys", SourceType: "codex", SourceFile: "/fixture/chat", FirstTimestamp: &first, LastTimestamp: &last, MessageCount: 4, DisplaySummary: "a summary", FirstUserMessage: "hello", AgentName: "agent", DisplayName: "Dev"}))
 	_, err = bs.Subscribe(ctx, "keys-board", "Dev", "Dev", "", nil, "")
 	require.NoError(t, err)
 	_, err = bs.PostMessage(ctx, "keys-board", "Dev", "a group chat message", nil)

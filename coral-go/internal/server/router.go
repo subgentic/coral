@@ -966,23 +966,7 @@ func (s *Server) registerSystem(r *chi.Mux, h *routeHandlers) {
 	r.Delete("/api/saved/{id}", sysHandler.SavedDelete)
 
 	// History
-	r.Get("/api/sessions/history", histHandler.ListSessions)
-	r.Get("/api/sessions/history/search", histHandler.SearchChats)
-	r.Get("/api/sessions/history/counts", histHandler.ChatCounts)
-	r.Get("/api/history-import", histHandler.HistoryImportStatus)
-	r.Post("/api/history-import", histHandler.ImportEarlierChats)
-	r.Patch("/api/sessions/history/{sessionID}/flags", histHandler.SetChatFlags)
-	r.Get("/api/sessions/history/{sessionID}", histHandler.GetSessionDetail)
-	r.Get("/api/sessions/history/{sessionID}/agent-notes", histHandler.GetSessionAgentNotes)
-	r.Get("/api/sessions/history/{sessionID}/notes", histHandler.GetSessionNotes)
-	r.With(routes.RefuseSignInLink).Put("/api/sessions/history/{sessionID}/notes", histHandler.SaveSessionNotes)
-	r.Post("/api/sessions/history/{sessionID}/resummarize", histHandler.Resummarize)
-	r.Get("/api/sessions/history/{sessionID}/tags", histHandler.GetSessionTags)
-	r.Get("/api/sessions/history/{sessionID}/git", histHandler.GetSessionGit)
-	r.Get("/api/sessions/history/{sessionID}/events", histHandler.GetSessionEvents)
-	r.Get("/api/sessions/history/{sessionID}/tasks", histHandler.GetSessionTasks)
-	r.Get("/api/sessions/history/{sessionID}/files", histHandler.GetSessionFiles)
-	r.Get("/api/sessions/history/{sessionID}/resume-info", histHandler.GetResumeInfo)
+	histHandler.Register(r) // History: the past chats, their search, detail and notes, and the import of earlier chats
 
 	// Scheduled jobs
 	s.chiefChecks.Register(r)

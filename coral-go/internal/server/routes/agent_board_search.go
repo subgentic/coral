@@ -12,6 +12,7 @@ import (
 
 	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/naming"
+	"github.com/subgentic/coral/internal/server/routes/chatkit"
 	"github.com/subgentic/coral/internal/store"
 )
 
@@ -399,7 +400,7 @@ func (h *SessionsHandler) searchChatHits(r *http.Request, sessionID string, vals
 		p.until = t
 	}
 	if !named || len(parseSources(vals)) > 1 {
-		p.budget, p.mixed = historyBudgetMixed, true
+		p.budget, p.mixed = chatkit.HistoryBudgetMixed, true
 	}
 	matches, sessions, _, partial, refused := h.historyMatches(r, sessionID, p, who, requested)
 	if refused != nil {

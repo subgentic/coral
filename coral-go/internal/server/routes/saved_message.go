@@ -2,11 +2,12 @@ package routes
 
 import (
 	"context"
-	"github.com/subgentic/coral/internal/board"
 	"net/http"
 	"sort"
 	"strconv"
+	"time"
 
+	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/store"
 	"github.com/subgentic/coral/internal/transcriptlink"
 	"github.com/subgentic/coral/pkg/redact"
@@ -30,6 +31,9 @@ const (
 )
 
 // SetSavedSources injects how the sources of the bookmarks are read: a board's message by id, an agent's message by session id and key.
+// savedCheckBudget is how long all of the Saved list's checks may take together: the bookmarks not reached are listed unmarked (#5820).
+var savedCheckBudget = 1500 * time.Millisecond
+
 func (h *SystemHandler) SetSavedSources(board func(ctx context.Context, project string, id int64) (string, bool, error), agent func(ctx context.Context, sessionID, agentType, key string) (string, bool, bool)) {
 	h.savedBoardText, h.savedAgentText = board, agent
 }
