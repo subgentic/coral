@@ -16,10 +16,11 @@ const { joinGuidance } = await importOnce('./hub_join_words.js');
 import { sessionServer } from './server_base.js';
 import { needsYou } from './asked_before_restart.js';
 import { showToast } from './utils.js';
+import { escapeHtml } from './html_escape.js';
 import { HUB_FEATURES_OFF } from './server_status.js';
 import { mountSettingsView } from './settings_view.js'; // the add and edit form (a startup module)
 import {
-    statusMeta, escHtml, describeServerError, formatLastSeen, isValidServerId,
+    statusMeta, describeServerError, formatLastSeen, isValidServerId,
     serverVersion, serverAgentCount, updateBadgeHtml, belowMinimumText, compareVersions,
 } from './server_status.js';
 import { syncServersBar, serverVisible, serversFiltered } from './server_search.js'; // this module is in the startup graph (app.js imports it), so its search box is imported directly
@@ -85,7 +86,7 @@ async function readBody(resp) {
 
 function statusPill(status) {
     const m = statusMeta(status);
-    return `<span class="server-status server-${m.cls}" title="${escHtml(m.hint)}"><span class="server-dot" aria-hidden="true"></span>${escHtml(m.label)}</span>`;
+    return `<span class="server-status server-${m.cls}" title="${escapeHtml(m.hint)}"><span class="server-dot" aria-hidden="true"></span>${escapeHtml(m.label)}</span>`;
 }
 
 /** The server's warning for a registered server (a plain-http URL at an address that is not this computer: the API key crosses the network
@@ -93,7 +94,7 @@ function statusPill(status) {
 function warningHtml(s, cls = '') {
     if (!s || !String(s.warning || '').trim()) return '';
     // only a place for the words, by the server's id: fillWarnings writes them as text once the markup is in the page
-    return `<div class="servers-row-warn ${cls}" data-warning-for="${escHtml(s.id)}"><span class="material-icons" aria-hidden="true">warning</span><span><b>Warning:</b> <span class="servers-warn-text"></span></span></div>`;
+    return `<div class="servers-row-warn ${cls}" data-warning-for="${escapeHtml(s.id)}"><span class="material-icons" aria-hidden="true">warning</span><span><b>Warning:</b> <span class="servers-warn-text"></span></span></div>`;
 }
 /** The server's warning words, as text (textContent), into each place warningHtml left: never parsed as markup. */
 function fillWarnings(root) {
@@ -186,7 +187,7 @@ export function howWords(s) {
 
 /** A fact of the server's page: a label (13/500) and its value (13/400). */
 function factHtml(label, value) {
-    return value ? `<div class="servers-fact"><dt>${escHtml(label)}</dt><dd>${value}</dd></div>` : '';
+    return value ? `<div class="servers-fact"><dt>${escapeHtml(label)}</dt><dd>${value}</dd></div>` : '';
 }
 
 /** The Upgrade control of a computer set up over SSH (#12233): "Upgrade to v<this hub's>" when it runs an older Coral, "Downgrade to v..." when it runs a newer one (the page then asks to allow it), "Up to date" when
@@ -194,14 +195,14 @@ function factHtml(label, value) {
 function upgradeControl(s, remoteVersion, busy) {
     const hub = state.localVersion, order = compareVersions(remoteVersion, hub);
     if (order === 0) return '<span class="servers-uptodate" role="note">Up to date</span>';
-    const label = order === null ? 'Upgrade' : `${order > 0 ? 'Downgrade' : 'Upgrade'} to v${escHtml(hub)}`;
-    return `<button type="button" class="btn${order < 0 ? ' btn-primary' : ''}" data-action="ssh-upgrade" data-id="${escHtml(s.id)}"${busy ? ' disabled' : ''}>${label}</button>`;
+    const label = order === null ? 'Upgrade' : `${order > 0 ? 'Downgrade' : 'Upgrade'} to v${escapeHtml(hub)}`;
+    return `<button type="button" class="btn${order < 0 ? ' btn-primary' : ''}" data-action="ssh-upgrade" data-id="${escapeHtml(s.id)}"${busy ? ' disabled' : ''}>${label}</button>`;
 }
 /** Start Coral (#15998) for a computer set up over SSH that does not answer: the hub starts the release installed there, with its kept data folder, backend and port. Not shown while it answers or for a status that
  *  says it does (a key it cannot read, a refused host). */
 function startControl(s, status, busy) {
     if (status !== 'unreachable' && status !== 'offline') return '';
-    return `<button type="button" class="btn btn-primary" data-action="ssh-start" data-id="${escHtml(s.id)}"${busy ? ' disabled' : ''}>Start Coral</button>`;
+    return `<button type="button" class="btn btn-primary" data-action="ssh-start" data-id="${escapeHtml(s.id)}"${busy ? ' disabled' : ''}>Start Coral</button>`;
 }
 const RECONNECT_HINT = "Checks the computer now and restarts the hub's connection to it.";
 
@@ -221,43 +222,43 @@ function pageHtml(s) {
         : s.status === 'unreachable' ? (/^remote /.test(s.last_error || '') ? s.last_error : 'Is Coral running on that computer? Check the URL.') : ''; // the hub's own reason when Test named one (the sentences start with "remote ": refused, no such host, private address, TLS, timed out) reads better than a guess; a raw error stays behind Details
     const raw = s.last_error && s.last_error !== act ? s.last_error : '';
     const attention = act
-        ? `<div class="servers-row-error" role="status"><span class="servers-row-hint">${escHtml(act)}</span>${raw ? ` <details class="servers-row-detail"><summary>Details</summary>${escHtml(raw)}</details>` : ''}</div>`
-        : raw ? `<div class="servers-row-error" role="status">${escHtml(raw)}</div>` : '';
+        ? `<div class="servers-row-error" role="status"><span class="servers-row-hint">${escapeHtml(act)}</span>${raw ? ` <details class="servers-row-detail"><summary>Details</summary>${escapeHtml(raw)}</details>` : ''}</div>`
+        : raw ? `<div class="servers-row-error" role="status">${escapeHtml(raw)}</div>` : '';
     // An online server's status is live from the feed; 'last contact' (refreshed about once a minute) is shown only once it is not online (#3152).
     const contact = status !== 'online' ? formatLastSeen(s.last_seen) : '';
     const plan = _plans.get(s.id), running = !!plan && plan.phase === 'running';
-    const setup = plan && planWord(s) ? `<div class="servers-row-hint servers-setup-state" role="status"><span>${escHtml(planWord(s))}.</span> <button type="button" class="btn" data-action="ssh-resume" data-id="${escHtml(s.id)}">${running ? 'Show progress' : 'Show result'}</button>${running ? '' : ` <button type="button" class="btn" data-action="ssh-dismiss" data-id="${escHtml(s.id)}">Dismiss</button>`}</div>` : '';
+    const setup = plan && planWord(s) ? `<div class="servers-row-hint servers-setup-state" role="status"><span>${escapeHtml(planWord(s))}.</span> <button type="button" class="btn" data-action="ssh-resume" data-id="${escapeHtml(s.id)}">${running ? 'Show progress' : 'Show result'}</button>${running ? '' : ` <button type="button" class="btn" data-action="ssh-dismiss" data-id="${escapeHtml(s.id)}">Dismiss</button>`}</div>` : '';
     const bar = confirming
         ? `<button type="button" class="btn" data-action="delete-cancel">Cancel</button>
-           <button type="button" class="btn btn-danger" data-action="delete-confirm" data-id="${escHtml(s.id)}">Confirm remove</button>`
-        : `<button type="button" class="btn" data-action="test" data-id="${escHtml(s.id)}"${busy ? ' disabled' : ''}${busy && _busyVerb === 'test' ? ' aria-busy="true"' : ''}>${busy && _busyVerb === 'test' ? 'Testing...' : 'Test'}</button>
-           <button type="button" class="btn" data-action="reconnect" data-id="${escHtml(s.id)}" aria-describedby="reconnect-hint-${escHtml(s.id)}" title="${escHtml(RECONNECT_HINT)}"${busy ? ' disabled' : ''}${busy && _busyVerb === 'reconnect' ? ' aria-busy="true"' : ''}>${busy && _busyVerb === 'reconnect' ? 'Reconnecting...' : 'Reconnect'}</button>
-           <span class="sr-only" id="reconnect-hint-${escHtml(s.id)}">${escHtml(RECONNECT_HINT)}</span>
-           <button type="button" class="btn" data-action="edit" data-id="${escHtml(s.id)}"${busy ? ' disabled' : ''}>Edit</button>
+           <button type="button" class="btn btn-danger" data-action="delete-confirm" data-id="${escapeHtml(s.id)}">Confirm remove</button>`
+        : `<button type="button" class="btn" data-action="test" data-id="${escapeHtml(s.id)}"${busy ? ' disabled' : ''}${busy && _busyVerb === 'test' ? ' aria-busy="true"' : ''}>${busy && _busyVerb === 'test' ? 'Testing...' : 'Test'}</button>
+           <button type="button" class="btn" data-action="reconnect" data-id="${escapeHtml(s.id)}" aria-describedby="reconnect-hint-${escapeHtml(s.id)}" title="${escapeHtml(RECONNECT_HINT)}"${busy ? ' disabled' : ''}${busy && _busyVerb === 'reconnect' ? ' aria-busy="true"' : ''}>${busy && _busyVerb === 'reconnect' ? 'Reconnecting...' : 'Reconnect'}</button>
+           <span class="sr-only" id="reconnect-hint-${escapeHtml(s.id)}">${escapeHtml(RECONNECT_HINT)}</span>
+           <button type="button" class="btn" data-action="edit" data-id="${escapeHtml(s.id)}"${busy ? ' disabled' : ''}>Edit</button>
            ${s.transport === 'ssh' && !s.ssh_connected && !running ? `${startControl(s, status, busy)}${upgradeControl(s, version, busy)}
-           ${s.owner_stamp ? '' : `<button type="button" class="btn" data-action="ssh-approvals" data-id="${escHtml(s.id)}"${busy ? ' disabled' : ''}>Set up approvals</button>`}
-           <button type="button" class="btn" data-action="ssh-stop" data-id="${escHtml(s.id)}"${busy ? ' disabled' : ''}>Stop Coral</button>
-           <button type="button" class="btn btn-danger" data-action="ssh-remove" data-id="${escHtml(s.id)}"${busy ? ' disabled' : ''}>Uninstall</button>` : ''}
-           ${s.transport !== 'ssh' ? `<button type="button" class="btn" data-action="owner-secret" data-id="${escHtml(s.id)}"${busy ? ' disabled' : ''}>${s.owner_stamp ? 'Change the Approve secret' : 'Approve through this hub'}</button>` : ''}
-           <button type="button" class="btn btn-danger servers-remove" data-action="delete" data-id="${escHtml(s.id)}"${busy ? ' disabled' : ''}>${s.ssh_connected ? 'Remove from this list' : 'Remove'}</button>`;
+           ${s.owner_stamp ? '' : `<button type="button" class="btn" data-action="ssh-approvals" data-id="${escapeHtml(s.id)}"${busy ? ' disabled' : ''}>Set up approvals</button>`}
+           <button type="button" class="btn" data-action="ssh-stop" data-id="${escapeHtml(s.id)}"${busy ? ' disabled' : ''}>Stop Coral</button>
+           <button type="button" class="btn btn-danger" data-action="ssh-remove" data-id="${escapeHtml(s.id)}"${busy ? ' disabled' : ''}>Uninstall</button>` : ''}
+           ${s.transport !== 'ssh' ? `<button type="button" class="btn" data-action="owner-secret" data-id="${escapeHtml(s.id)}"${busy ? ' disabled' : ''}>${s.owner_stamp ? 'Change the Approve secret' : 'Approve through this hub'}</button>` : ''}
+           <button type="button" class="btn btn-danger servers-remove" data-action="delete" data-id="${escapeHtml(s.id)}"${busy ? ' disabled' : ''}>${s.ssh_connected ? 'Remove from this list' : 'Remove'}</button>`;
     // A computer this hub connected to where Coral already ran (task #25318): nothing here runs Coral's own install there, and removing it leaves Coral running.
-    const connectedNote = s.ssh_connected ? `<p class="item-meta servers-connected-note">${escHtml(`This hub did not install Coral there, so it does not offer Upgrade, Start or Stop. Remove from this list leaves Coral running on ${s.label || s.id}.`)}</p>` : '';
-    return `<section class="servers-page" id="server-row-${escHtml(s.id)}" tabindex="-1" data-id="${escHtml(s.id)}" aria-labelledby="servers-page-name">
+    const connectedNote = s.ssh_connected ? `<p class="item-meta servers-connected-note">${escapeHtml(`This hub did not install Coral there, so it does not offer Upgrade, Start or Stop. Remove from this list leaves Coral running on ${s.label || s.id}.`)}</p>` : '';
+    return `<section class="servers-page" id="server-row-${escapeHtml(s.id)}" tabindex="-1" data-id="${escapeHtml(s.id)}" aria-labelledby="servers-page-name">
         <div class="phone-title-row"><button type="button" class="back-link" id="servers-back" data-action="back"><span>&larr; Computers</span></button>
-        <h3 class="servers-page-name" id="servers-page-name">${escHtml(s.label || s.id)} <span class="servers-id">${escHtml(s.id)}</span>${s.allow_private ? ' <span class="chip chip-tag servers-tag" title="Private network addresses are allowed for this computer">private network</span>' : ''}</h3></div>
+        <h3 class="servers-page-name" id="servers-page-name">${escapeHtml(s.label || s.id)} <span class="servers-id">${escapeHtml(s.id)}</span>${s.allow_private ? ' <span class="chip chip-tag servers-tag" title="Private network addresses are allowed for this computer">private network</span>' : ''}</h3></div>
         <p class="item-meta">${statusPill(status)}</p>
-        <div class="servers-page-start" data-start-host="${escHtml(s.id)}"></div>
+        <div class="servers-page-start" data-start-host="${escapeHtml(s.id)}"></div>
         <dl class="facts servers-facts">
-            ${s.transport === 'ssh' ? factHtml('How', escHtml(howWords(s))) : ''}
-            ${factHtml('URL', escHtml(s.url || ''))}
-            ${factHtml('Coral', `${escHtml(version ? `Coral ${version}` : 'Not known yet')}${s.transport === 'ssh' && version && state.localVersion && compareVersions(version, state.localVersion) !== 0 ? escHtml(` (this hub runs ${state.localVersion})`) : ''}${badge ? ' ' + badge : ''}`)}
-            ${factHtml('Agents', escHtml(agentsText(agents)))}
+            ${s.transport === 'ssh' ? factHtml('How', escapeHtml(howWords(s))) : ''}
+            ${factHtml('URL', escapeHtml(s.url || ''))}
+            ${factHtml('Coral', `${escapeHtml(version ? `Coral ${version}` : 'Not known yet')}${s.transport === 'ssh' && version && state.localVersion && compareVersions(version, state.localVersion) !== 0 ? escapeHtml(` (this hub runs ${state.localVersion})`) : ''}${badge ? ' ' + badge : ''}`)}
+            ${factHtml('Agents', escapeHtml(agentsText(agents)))}
             ${factHtml(SIGNED_LABEL, '<span data-signed-host></span>')}
-            ${factHtml('Last seen', escHtml(contact))}
+            ${factHtml('Last seen', escapeHtml(contact))}
         </dl>
-        <p class="item-meta" data-hub-join-guidance>${escHtml(joinGuidance(state.hub))}</p>
+        <p class="item-meta" data-hub-join-guidance>${escapeHtml(joinGuidance(state.hub))}</p>
         ${warningHtml(s)}
-        ${below ? `<div class="servers-row-hint server-below-minimum">${escHtml(below)}</div>` : ''}
+        ${below ? `<div class="servers-row-hint server-below-minimum">${escapeHtml(below)}</div>` : ''}
         ${attention}
         ${setup}
         ${connectedNote}
@@ -268,7 +269,7 @@ function pageHtml(s) {
 function formHtml() {
     const adding = _editing === '';
     const cur = { ...(adding ? {} : (_servers.find(s => s.id === _editing) || {})), ...(_draft || {}) };
-    const title = adding ? 'Add computer' : `Edit ${escHtml(cur.label || cur.id || '')}`;
+    const title = adding ? 'Add computer' : `Edit ${escapeHtml(cur.label || cur.id || '')}`;
     return `<div class="servers-form" id="servers-form">
         <h4>${title}</h4>
         ${adding ? '' : warningHtml(_servers.find(x => x.id === _editing))}
@@ -377,13 +378,13 @@ function render() {
     const table = '<div id="servers-table-slot"></div>'; // the data_table goes in once the markup is set
     const back = '<div class="phone-title-row"><button type="button" class="back-link" id="servers-back" data-action="back"><span>&larr; Computers</span></button></div>';
     const body = _open && page
-        ? (_editing === _open ? `<section class="servers-page" id="server-row-${escHtml(_open)}" tabindex="-1" data-id="${escHtml(_open)}">${back}${formHtml()}</section>` : pageHtml(page))
+        ? (_editing === _open ? `<section class="servers-page" id="server-row-${escapeHtml(_open)}" tabindex="-1" data-id="${escapeHtml(_open)}">${back}${formHtml()}</section>` : pageHtml(page))
         : `${many && _editing === null ? topBar : ''}
             ${table}
             ${!remotes.length && !_loadError ? `<p class="empty-state empty-state-tight">${serversFiltered() ? 'No computers match this search.' : 'No other computers connected yet. Add one to see its agents here.'}</p>` : ''}
             ${_editing !== null ? formHtml() : many ? '' : '<div class="servers-form-actions"><button type="button" class="btn btn-primary" data-action="add">Add computer</button></div>'}`;
     m.innerHTML = `${_open && page ? '' : '<div class="servers-intro"><p class="servers-intro-line">Computers whose agents and teams appear in this hub.</p><details class="servers-intro-more"><summary>About API keys</summary><p>The hub stores each computer\'s API key (encrypted); a key grants full control of that computer.</p></details></div>'}
-            ${_loadError ? `<div class="servers-form-error" role="alert">${escHtml(_loadError)}</div>` : ''}
+            ${_loadError ? `<div class="servers-form-error" role="alert">${escapeHtml(_loadError)}</div>` : ''}
             ${body}`;
     fillWarnings(m);
     const signedHost = m.querySelector('[data-signed-host]'); if (signedHost && page) signedHost.replaceWith(signedDevicesEl(page.id, isOnline(page, liveOf(page)))); // On, Off or Unavailable (task #25487)

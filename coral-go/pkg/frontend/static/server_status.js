@@ -6,7 +6,7 @@
  * remote is registered, so a standalone Coral renders exactly as before. */
 
 import { state } from './state.js';
-import { MORE_DOTS_SVG } from './html_escape.js';
+import { MORE_DOTS_SVG, escapeHtml } from './html_escape.js';
 import { LOCAL_SERVER, normServer, isHub, keyLabel, splitKey, isCloud, personalInboxAllowed } from './server_base.js';
 import { launchBlockReason } from './launch_server.js';
 import { OUTCOME_UNKNOWN_LINE, isOutcomeUnknown } from './outcome_unknown.js';
@@ -29,9 +29,7 @@ export function statusMeta(status) {
     return STATUS_META[status] || STATUS_META.unknown;
 }
 
-export function escHtml(v) {
-    return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-}
+// The HTML escaper is escapeHtml (html_escape.js); the copy that was here did the same "replace" of & < > " ' (task #25660).
 
 /** Registered remotes from the live-list `servers` summary (never includes local). */
 export function remoteServers() {
@@ -112,8 +110,8 @@ export function updateNotice(e) {
 export function updateBadgeHtml(e) {
     const n = updateNotice(e);
     if (!n) return '';
-    return `<a class="chip server-update-badge server-update-${n.level}" href="${escHtml(RELEASES_URL)}" target="_blank" rel="noopener noreferrer"`
-        + ` title="${escHtml(n.text)}" aria-label="${escHtml(n.text)}">${escHtml(n.label)}</a>`;
+    return `<a class="chip server-update-badge server-update-${n.level}" href="${escapeHtml(RELEASES_URL)}" target="_blank" rel="noopener noreferrer"`
+        + ` title="${escapeHtml(n.text)}" aria-label="${escapeHtml(n.text)}">${escapeHtml(n.label)}</a>`;
 }
 
 /** The Coral version a servers entry reports: coral_version from the Cloud Hub,
@@ -150,9 +148,9 @@ export function serverBadgeHtml(id, extraClass) {
     if (!showServerLabels()) return '';
     const e = serverEntry(id);
     const m = statusMeta(e.status);
-    return `<span class="chip chip-tag server-badge server-${m.cls}${extraClass ? ' ' + extraClass : ''}" data-server="${escHtml(e.id)}" title="${escHtml(serverHoverText(e.id))}">`
-        + `<span class="server-dot" aria-hidden="true"></span>${escHtml(e.label || e.id)}`
-        + `<span class="sr-only"> (${escHtml(m.label)})</span></span>`;
+    return `<span class="chip chip-tag server-badge server-${m.cls}${extraClass ? ' ' + extraClass : ''}" data-server="${escapeHtml(e.id)}" title="${escapeHtml(serverHoverText(e.id))}">`
+        + `<span class="server-dot" aria-hidden="true"></span>${escapeHtml(e.label || e.id)}`
+        + `<span class="sr-only"> (${escapeHtml(m.label)})</span></span>`;
 }
 
 // ── Agent list servers UI (#3085): short names, the search-row server button
@@ -229,14 +227,14 @@ export function serverDetailsHtml(e) {
         !local && e.status !== 'online' && e.last_error ? ['Error', e.last_error] : null,
     ].filter(Boolean);
     const dd = ([k, v, fullText]) => (fullText && fullText !== v
-        ? `<dd class="server-version" tabindex="0" title="${escHtml(fullText)}" aria-label="${escHtml(`${k} ${v}, full build ${fullText}`)}">${escHtml(v)}</dd>`
-        : `<dd>${escHtml(v)}</dd>`);
+        ? `<dd class="server-version" tabindex="0" title="${escapeHtml(fullText)}" aria-label="${escapeHtml(`${k} ${v}, full build ${fullText}`)}">${escapeHtml(v)}</dd>`
+        : `<dd>${escapeHtml(v)}</dd>`);
     const notice = local ? null : updateNotice(e);
     const latestText = notice && notice.level === 'available' ? (/^Update available: (.+)$/.exec(notice.text) || [])[1] || '' : '';
-    return `<dl class="server-details-list">${rows.map(r => `<dt>${escHtml(r[0])}</dt>${dd(r)}`).join('')}</dl>`
-        + (notice ? `<p class="server-details-update">${notice.level === 'available' && latestText ? `<span>Update to <strong>${escHtml(latestText)}</strong></span>` : `<span>${escHtml(notice.text)}</span>`} ${updateBadgeHtml(e)}</p>` : '')
-        + (!local && belowMinimumText(e) ? `<p class="server-details-update server-below-minimum">${escHtml(belowMinimumText(e))}</p>` : '')
-        + (!local && e.status !== 'online' ? `<p class="server-details-hint">${escHtml(m.hint)}</p>` : '');
+    return `<dl class="server-details-list">${rows.map(r => `<dt>${escapeHtml(r[0])}</dt>${dd(r)}`).join('')}</dl>`
+        + (notice ? `<p class="server-details-update">${notice.level === 'available' && latestText ? `<span>Update to <strong>${escapeHtml(latestText)}</strong></span>` : `<span>${escapeHtml(notice.text)}</span>`} ${updateBadgeHtml(e)}</p>` : '')
+        + (!local && belowMinimumText(e) ? `<p class="server-details-update server-below-minimum">${escapeHtml(belowMinimumText(e))}</p>` : '')
+        + (!local && e.status !== 'online' ? `<p class="server-details-hint">${escapeHtml(m.hint)}</p>` : '');
 }
 
 /** One row at the top of a server's menu: New agent, New team, and Open in Servers (a text link when the row is narrow); Open folder is a fourth button on the hub's own machine only (a pinned folder lives
@@ -248,13 +246,13 @@ function serverLaunchActionsHtml(e) {
     const blocked = launchBlockReason(id, isHub(), state.servers);
     const actions = [['agent', 'New agent'], ['team', 'New team']];
     if (local) actions.push(['folder', 'Open folder']);
-    const btn = ([kind, label]) => `<button type="button" class="btn${kind === 'agent' ? ' btn-primary' : ''} server-launch-btn" data-server-launch="${escHtml(kind)}" data-server-id="${escHtml(e.id)}"`
-        + (blocked ? ` disabled aria-disabled="true" title="${escHtml(blocked)}"` : '') + `>${label}</button>`;
-    return `<div class="server-launch-actions" role="group" aria-label="${escHtml(`Launch on ${e.label || e.id}`)}">`
+    const btn = ([kind, label]) => `<button type="button" class="btn${kind === 'agent' ? ' btn-primary' : ''} server-launch-btn" data-server-launch="${escapeHtml(kind)}" data-server-id="${escapeHtml(e.id)}"`
+        + (blocked ? ` disabled aria-disabled="true" title="${escapeHtml(blocked)}"` : '') + `>${label}</button>`;
+    return `<div class="server-launch-actions" role="group" aria-label="${escapeHtml(`Launch on ${e.label || e.id}`)}">`
         + actions.map(btn).join('')
-        + `<button type="button" class="server-open-btn" data-server-open="${escHtml(e.id)}">Open in Computers</button>`
+        + `<button type="button" class="server-open-btn" data-server-open="${escapeHtml(e.id)}">Open in Computers</button>`
         + `</div>`
-        + (blocked ? `<p class="server-launch-note">${escHtml(blocked)}</p>` : '')
+        + (blocked ? `<p class="server-launch-note">${escapeHtml(blocked)}</p>` : '')
         + (!local && !blocked ? `<p class="server-launch-hint">To use a folder, choose it when you launch an agent.</p>` : '');
 }
 
@@ -271,17 +269,17 @@ export function serverGroupHeaderHtml(e, count, collapsed, detailsOpen = false) 
     // The outermost level of the list, flush left: the icon and name first. No chevron (#3507 v4):
     // the row itself collapses, and aria-expanded says so.
     // An offline server is dimmed (no colored dot), and its state is in the tooltip and the label.
-    return `<li class="server-group-header server-${m.cls}${off ? ' is-down' : ''}" data-server-group="${escHtml(e.id)}">`
-        + `<button type="button" class="server-group-toggle" data-server-toggle="${escHtml(e.id)}" aria-expanded="${collapsed ? 'false' : 'true'}"`
-        + ` title="${escHtml(`${e.label || e.id}: ${m.label}`)}"`
-        + ` aria-label="${escHtml(`Computer ${e.label || e.id}: ${m.label}, ${count} agents`)}">`
-        + SERVER_ICON + `<span class="server-group-name">${escHtml(name)}</span>`
+    return `<li class="server-group-header server-${m.cls}${off ? ' is-down' : ''}" data-server-group="${escapeHtml(e.id)}">`
+        + `<button type="button" class="server-group-toggle" data-server-toggle="${escapeHtml(e.id)}" aria-expanded="${collapsed ? 'false' : 'true'}"`
+        + ` title="${escapeHtml(`${e.label || e.id}: ${m.label}`)}"`
+        + ` aria-label="${escapeHtml(`Computer ${e.label || e.id}: ${m.label}, ${count} agents`)}">`
+        + SERVER_ICON + `<span class="server-group-name">${escapeHtml(name)}</span>`
         + `<span class="session-group-count">${count}</span>`
-        + (off ? `<span class="server-group-state">${escHtml(m.label.toLowerCase())}</span>` : '')
+        + (off ? `<span class="server-group-state">${escapeHtml(m.label.toLowerCase())}</span>` : '')
         + ((n => n ? `<span class="server-update-marker server-update-${n.level}">${n.level === 'required' ? 'Update required' : 'Update'}</span>` : '')(normServer(e.id) === LOCAL_SERVER ? null : updateNotice(e)))
         + `</button>`
-        + `<details class="server-group-more sidebar-kebab-wrapper group-kebab" data-server-details="${escHtml(e.id)}"${detailsOpen ? ' open' : ''}>`
-        + `<summary class="btn btn-quiet btn-icon btn-xs server-group-more-btn sidebar-kebab-btn group-kebab-btn" aria-label="${escHtml(`Details for ${e.label || e.id}`)}" title="${escHtml(serverHoverText(e.id))}">${MORE_DOTS_SVG}</summary>`
+        + `<details class="server-group-more sidebar-kebab-wrapper group-kebab" data-server-details="${escapeHtml(e.id)}"${detailsOpen ? ' open' : ''}>`
+        + `<summary class="btn btn-quiet btn-icon btn-xs server-group-more-btn sidebar-kebab-btn group-kebab-btn" aria-label="${escapeHtml(`Details for ${e.label || e.id}`)}" title="${escapeHtml(serverHoverText(e.id))}">${MORE_DOTS_SVG}</summary>`
         + `<div class="server-switcher-panel">${serverLaunchActionsHtml(e)}${serverDetailsHtml(e)}</div></details>`
         + `</li>`;
 }
@@ -295,12 +293,12 @@ export function serverStripHtml() {
         const down = e.status !== 'online' && e.id !== LOCAL_SERVER;
         // A button: its details (status, version, last contact) are in the Servers
         // tab it opens, so they reach touch and keyboard users, not only a hover title.
-        return `<li class="server-strip-item server-${m.cls}" data-server="${escHtml(e.id)}" title="${escHtml(serverHoverText(e.id))}">`
-            + `<button type="button" class="server-strip-btn" data-server-open="${escHtml(e.id)}"`
-            + ` aria-label="${escHtml(`${e.label || e.id}: ${m.label}. Open in Computers`)}">`
+        return `<li class="server-strip-item server-${m.cls}" data-server="${escapeHtml(e.id)}" title="${escapeHtml(serverHoverText(e.id))}">`
+            + `<button type="button" class="server-strip-btn" data-server-open="${escapeHtml(e.id)}"`
+            + ` aria-label="${escapeHtml(`${e.label || e.id}: ${m.label}. Open in Computers`)}">`
             + `<span class="server-dot" aria-hidden="true"></span>`
-            + `<span class="server-strip-name">${escHtml(e.label || e.id)}</span>`
-            + (down ? `<span class="server-strip-state">${escHtml(m.label)}</span>` : '')
+            + `<span class="server-strip-name">${escapeHtml(e.label || e.id)}</span>`
+            + (down ? `<span class="server-strip-state">${escapeHtml(m.label)}</span>` : '')
             + `</button>`
             + (e.id === LOCAL_SERVER ? '' : updateBadgeHtml(e))
             + `</li>`;
