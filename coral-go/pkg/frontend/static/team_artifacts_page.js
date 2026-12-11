@@ -520,6 +520,14 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
             const pills = reviewPills();
             Toolbar.adopt(toolbarRow, pills ? { pills } : {});
         }
+        toolbarRow?.querySelector(':scope > .cal-sort')?.remove();
+        if (CR) { // the day list has no column heads to sort by: the mock's "Sort: Newest" pill in the bar, and not the table's own controls (task #25870)
+            toolbarRow?.querySelector(':scope > .artifact-table-controls')?.remove();
+            const oldest = model.filters.sort === 'oldest';
+            const sortPill = btn('btn btn-small toolbar-toggle cal-sort', `Sort: ${oldest ? 'Oldest' : 'Newest'}`, () => { const next = { ...model.filters, sort: oldest ? 'newest' : 'oldest' }; bar.set(next); setFilters(next); });
+            sortPill.setAttribute('aria-label', `Sort: ${oldest ? 'oldest' : 'newest'} first. Press for ${oldest ? 'newest' : 'oldest'} first`);
+            if (cal?.button.parentNode === toolbarRow) cal.button.after(sortPill); else toolbarRow?.append(sortPill); // beside the Calendar, as the mock draws it
+        }
         if (CR && model.items.length) {
             body.append(CR.dayList(model.items, { noun: 'file', label: `Artifacts, ${model.items.length}, by day`, key: itemKey, when: item => item.created_at || item.updated_at, title: readableName,
                 who: item => item.produced_by || item.sent_by || '', fact: item => `version ${item.version || 1}`,
