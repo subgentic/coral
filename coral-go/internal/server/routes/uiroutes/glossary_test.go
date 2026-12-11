@@ -1,4 +1,4 @@
-package routes
+package uiroutes
 
 import (
 	"bytes"
@@ -16,6 +16,8 @@ import (
 
 	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/board/boardtest"
+	"github.com/subgentic/coral/internal/server/routes/routekit"
+	"github.com/subgentic/coral/internal/server/routes/routekit/routekittest"
 )
 
 type glossaryRig struct {
@@ -52,9 +54,9 @@ func (g *glossaryRig) do(as, method, path string, body any, hdr ...string) (int,
 	req := httptest.NewRequest(method, path, &buf)
 	switch {
 	case as == "operator":
-		req = withActor(req, Actor{Kind: ActorOperator, Name: "Operator"})
+		req = routekittest.WithActor(req, routekit.Actor{Kind: routekit.ActorOperator, Name: "Operator"})
 	case as != "":
-		req = withActor(req, Actor{Kind: ActorToken, Name: as, Session: as})
+		req = routekittest.WithActor(req, routekit.Actor{Kind: routekit.ActorToken, Name: as, Session: as})
 	}
 	for i := 0; i+1 < len(hdr); i += 2 {
 		req.Header.Set(hdr[i], hdr[i+1])

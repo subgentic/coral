@@ -205,6 +205,11 @@ func (src *routesSource) decodedBodies() []decodedBody {
 					bodyRead = fn == "decodeJSON"
 				case *ast.SelectorExpr:
 					fn = c.Sel.Name
+					// routekit.DecodeJSON / routekit.ReadJSON in a handler moved to an area package
+					if pkg, ok := c.X.(*ast.Ident); ok && pkg.Name == "routekit" && (fn == "DecodeJSON" || fn == "ReadJSON") {
+						fn, bodyRead = "decodeJSON", true
+						break
+					}
 					if fn == "Decode" {
 						if inner, ok := c.X.(*ast.CallExpr); ok && len(inner.Args) > 0 && isRequestBodyRead(inner.Args[0]) {
 							bodyRead = true
@@ -292,7 +297,7 @@ var opaqueRequestDecodes = map[string]string{
 	"schedule.go UpdateJob":                  "reads only job fields (agent_type, base_branch, cron_expr, enabled, paused_reason, repo_path, timezone); PUT /api/scheduled/jobs/{jobID} is Operator-only",
 	"system_settings.go PutSettings":         "the body is a map of Coral's setting names to values, none an identity; PUT /api/settings is Operator-only",
 	"system_security.go SetDatabaseSecurity": "reads only mode; PUT /api/system/database-security is Operator-only",
-	"themes.go SaveTheme":                    "reads only base, description and variables",
+	"uiroutes/themes.go SaveTheme":           "reads only base, description and variables",
 	"workflow.go UpdateWorkflow":             "reads only workflow fields (name, steps, default_agent, repo_path, base_branch, max_duration_s); PUT /api/workflows/{workflowID} is Operator-only",
 }
 

@@ -1,10 +1,11 @@
-package routes
+package uiroutes
 
 import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/subgentic/coral/internal/server/routes/routekit"
 	"io"
 	"log/slog"
 	"net/http"
@@ -50,7 +51,7 @@ func templateSegments(w http.ResponseWriter, r *http.Request, withName bool) (ca
 		name = chi.URLParam(r, "name")
 	}
 	if !validTemplateSegment(category) || (withName && !validTemplateSegment(name)) {
-		writeError(w, http.StatusBadRequest, "bad_template_name", "a template category or name has only letters, digits, '.', '_' and '-' (at most 100)")
+		routekit.WriteError(w, http.StatusBadRequest, "bad_template_name", "a template category or name has only letters, digits, '.', '_' and '-' (at most 100)")
 		return "", "", false
 	}
 	return category, name, true
@@ -218,14 +219,14 @@ func (h *TemplatesHandler) known(kind, category, filename string) error {
 // usual error shape when the listing itself couldn't be read.
 func refuseUnknown(w http.ResponseWriter, err error, empty map[string]interface{}) {
 	if errors.Is(err, errTemplateUnknown) {
-		writeError(w, http.StatusNotFound, "template_not_found", err.Error())
+		routekit.WriteError(w, http.StatusNotFound, "template_not_found", err.Error())
 		return
 	}
 	out := map[string]interface{}{"error": err.Error()}
 	for k, v := range empty {
 		out[k] = v
 	}
-	writeJSON(w, http.StatusOK, out)
+	routekit.WriteJSON(w, http.StatusOK, out)
 }
 
 func (h *TemplatesHandler) fetch(url string) (interface{}, int, error) {
@@ -398,13 +399,13 @@ func (h *TemplatesHandler) GetCommandTemplate(w http.ResponseWriter, r *http.Req
 func (h *TemplatesHandler) listCategories(w http.ResponseWriter, kind string) {
 	data, err := h.githubFetch("cli-tool/components/" + kind)
 	if err != nil {
-		writeJSON(w, http.StatusOK, map[string]interface{}{
+		routekit.WriteJSON(w, http.StatusOK, map[string]interface{}{
 			"error":      err.Error(),
 			"categories": []interface{}{},
 		})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]interface{}{"categories": emptyIfNil(extractDirItems(data, "dir"))})
+	routekit.WriteJSON(w, http.StatusOK, map[string]interface{}{"categories": routekit.EmptyIfNil(extractDirItems(data, "dir"))})
 }
 
 // listInCategory answers the templates of one category of a kind, under the kind's own key.
@@ -419,14 +420,14 @@ func (h *TemplatesHandler) listInCategory(w http.ResponseWriter, r *http.Request
 	}
 	data, err := h.githubFetch(fmt.Sprintf("cli-tool/components/%s/%s", kind, category))
 	if err != nil {
-		writeJSON(w, http.StatusOK, map[string]interface{}{
+		routekit.WriteJSON(w, http.StatusOK, map[string]interface{}{
 			"error": err.Error(),
 			kind:    []interface{}{},
 		})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]interface{}{
-		kind:       emptyIfNil(extractFileItems(data)),
+	routekit.WriteJSON(w, http.StatusOK, map[string]interface{}{
+		kind:       routekit.EmptyIfNil(extractFileItems(data)),
 		"category": category,
 	})
 }
@@ -450,13 +451,13 @@ func (h *TemplatesHandler) getTemplate(w http.ResponseWriter, r *http.Request, k
 	data, err := h.githubFetch(fmt.Sprintf("cli-tool/components/%s/%s/%s", kind, category, filename))
 	if err != nil {
 		slog.Warn("template fetch failed", "kind", kind, "category", category, "name", filename, "error", err) // the cause is logged, not sent: it can carry a URL or a token's error text
-		writeError(w, http.StatusBadGateway, "template_fetch_failed", "the template could not be fetched from GitHub")
+		routekit.WriteError(w, http.StatusBadGateway, "template_fetch_failed", "the template could not be fetched from GitHub")
 		return
 	}
 
 	dataMap, ok := data.(map[string]interface{})
 	if !ok {
-		writeError(w, http.StatusBadGateway, "template_bad_response", "unexpected response format")
+		routekit.WriteError(w, http.StatusBadGateway, "template_bad_response", "unexpected response format")
 		return
 	}
 
@@ -467,7 +468,7 @@ func (h *TemplatesHandler) getTemplate(w http.ResponseWriter, r *http.Request, k
 	reply["description"] = metaOrDefault(meta, "description", "")
 	reply["body"] = body
 	reply["category"] = category
-	writeJSON(w, http.StatusOK, reply)
+	routekit.WriteJSON(w, http.StatusOK, reply)
 }
 
 func metaOrDefault(meta map[string]string, key, fallback string) string {
@@ -475,4 +476,14 @@ func metaOrDefault(meta map[string]string, key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+// Register mounts the templates' routes on r: the agent and command templates, by category and by name.
+func (h *TemplatesHandler) Register(r chi.Router) {
+	r.Get("/api/templates/agents", h.ListAgentCategories)
+	r.Get("/api/templates/agents/{category}", h.ListAgentsInCategory)
+	r.Get("/api/templates/agents/{category}/{name}", h.GetAgentTemplate)
+	r.Get("/api/templates/commands", h.ListCommandCategories)
+	r.Get("/api/templates/commands/{category}", h.ListCommandsInCategory)
+	r.Get("/api/templates/commands/{category}/{name}", h.GetCommandTemplate)
 }
