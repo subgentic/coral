@@ -28,7 +28,7 @@ const { rowHeader } = await importOnce('./inbox_row.js'); // an entry is a row o
 const { isPhoneLayout } = await importOnce('./phone_layout.js');
 let sortBy = { key: 'updated', dir: 'desc' }; // newest first, as mock v4's Updated ↓
 
-const model = { team: '', data: null, refused: false, failed: '', loading: false, search: '', source: '' };
+const model = { daily: null, dailyOpen: false, team: '', data: null, refused: false, failed: '', loading: false, search: '', source: '' };
 let root = null, hooks = {};
 const say = (t) => { const s = root && root.querySelector('.team-knowledge-status'); if (s) { s.textContent = ''; s.textContent = t; } };
 const btn = (cls, text, onClick) => { const b = el('button', cls, text); b.type = 'button'; if (onClick) b.addEventListener('click', onClick); return b; };
@@ -223,7 +223,14 @@ function draw() {
     // The one toolbar line (#7717): the search field and Distill knowledge at the right (no count line: the table is the count).
     const bar = Toolbar.build({ id: 'team-knowledge-search', label: 'Search knowledge', placeholder: 'Search knowledge', value: model.search, onSearch: text => { model.search = text; draw(); }, action: d });
     const add = btn('btn btn-small team-add-note', 'Add note', () => addNote(add)); add.classList.add('team-tb-action'); d.before(add); add.hidden = isCloud(); // through the Hub a note is not written (the route is never in the tunnel, #19630); Add note first, Distill knowledge at the far right (#17485)
+    const phone = isPhoneLayout();
+    let dd = null;
+    if (model.daily) { // Daily distil: the switch's row opens under the toolbar, shut until asked for, so the first row sits where every tab's does
+        dd = btn('btn btn-small team-tb-action kn-daily-open', 'Daily distil', () => { model.dailyOpen = !model.dailyOpen; draw(); (model.dailyOpen ? model.daily.querySelector('.kn-daily-switch') : body.querySelector('.kn-daily-open'))?.focus(); });
+        dd.setAttribute('aria-expanded', model.dailyOpen); dd.setAttribute('aria-label', 'Daily distil settings'); if (!phone) bar.querySelector('.list-bar-search-wrap').after(dd); // a phone's one toolbar line is Add note and Distill: its button goes under it
+    }
     body.append(bar);
+    if (model.daily) { model.daily.hidden = !model.dailyOpen; bar.after(model.daily); if (phone) bar.after(dd); }
     bar.querySelector('.list-bar-search-wrap').after(sourceMenu(everything)); // All sources: the team, by hand or one agent (mock v4); Distill takes the agent it picks
     // A run in progress says how long it has gone and what it is doing; a failed one keeps its error here (#15272).
     const job = distillJob(model.team), pr = job.progress || {};
@@ -317,9 +324,9 @@ export function showKnowledge(host, team, h = {}) {
         host.replaceChildren(page);
     }
     root = host.firstChild;
-    if (root.dataset.dailyTeam !== team) { // the daily switch (task #25680): the person's alone, so a Hub view has none
-        root.querySelector('.kn-daily')?.remove(); root.dataset.dailyTeam = team;
-        if (!isCloud()) importOnce('./knowledge_daily_switch.js').then(m => { if (root.dataset.dailyTeam === team) root.querySelector('.team-knowledge-body').before(m.dailySwitchRow(team, say)); }).catch(() => {});
+    if (root.dataset.dailyTeam !== team) { // the daily switch (task #25680): the person's alone, so a Hub view has none; a toolbar button opens its row under the toolbar (task #25818)
+        model.daily = null; model.dailyOpen = false; root.dataset.dailyTeam = team;
+        if (!isCloud()) importOnce('./knowledge_daily_switch.js').then(m => { if (root.dataset.dailyTeam === team) { model.daily = m.dailySwitchRow(team, say); draw(); } }).catch(() => {});
     }
     draw();
     refreshDistill(team).then(draw, () => {});
