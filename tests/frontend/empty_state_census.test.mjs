@@ -16,6 +16,8 @@ const NOT_AN_EMPTY_STATE = new Map([
     ['empty-launch', 'the welcome page launch cards (cards, not an empty line)'], ['empty-launch-arrow', 'the same card'], ['empty-launch-copy', 'the same card'], ['empty-launch-icon', 'the same card'], ['empty-launch-list', 'the same cards'],
     ['empty-welcome', 'the phone Home (a title, a sentence and the launch cards)'], ['empty-plain', 'the desktop list line that the phone Home replaces'],
     ['hub-connect-empty', 'the connect-a-computer card of Coral Hub: a button and a sentence inside the agent list'],
+    ['is-empty', 'a Calendar day that holds nothing (task #25813): the day button\'s quiet state, not an empty-state box'],
+    ['cal-empty', 'the Calendar\'s empty-day line inside a list (task #25813): one dashed line with a Clear link, as the approved mock v2 draws it'], ['cal-empty-clear', 'its Clear link: a button'],
     ['empty-notes', 'a notes panel state name, not an empty-state box'], ['empty-send-nudge', 'a composer nudge, not an empty-state box'],
 ]);
 const OLD = ['ac-empty', 'board-chat-empty', 'board-task-empty', 'cost-empty', 'dep-picker-empty', 'dt-empty', 'dt-empty-line', 'dt-empty-hint', 'event-empty', 'file-empty', 'goals-empty', 'ibx-empty', 'ibx-thread-none',
