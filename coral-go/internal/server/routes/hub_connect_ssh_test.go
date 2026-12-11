@@ -208,7 +208,8 @@ func TestConnectSSHRefusals(t *testing.T) {
 	pe.do("POST", "/api/servers/provision/"+id+"/connect", nil)
 	code, _ := pe.do("POST", "/api/servers/provision/"+id+"/run", map[string]any{})
 	assert.Equal(t, http.StatusBadRequest, code, "a connect never runs the set-up steps")
-	for name, key := range map[string]string{"empty": "", "a space": "a b", "a newline": "ab\ncd", "too long": strings.Repeat("k", 300)} {
+	// (an empty key is no longer refused: the hub reads the key itself, task #25919)
+	for name, key := range map[string]string{"a space": "a b", "a newline": "ab\ncd", "too long": strings.Repeat("k", 300)} {
 		code, v := pe.do("POST", "/api/servers/connect-ssh/"+id+"/check", map[string]any{"key": key})
 		assert.Equal(t, http.StatusBadRequest, code, "%s: %v", name, v)
 	}

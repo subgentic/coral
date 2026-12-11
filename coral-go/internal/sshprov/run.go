@@ -99,6 +99,10 @@ const (
 	// CmdCreateLinkKey runs the Coral of version arg 0's `coral cloud keys create <name>` (#21220): it makes this hub's request key on the far computer, the key alone on stdout, shown once. Arg 1 is the key's
 	// name (letters, digits, space, . _ -). The key is kept only in the hub's sealed remote-server record; it is never logged.
 	CmdCreateLinkKey
+	// CmdReadRunningKey prints the API key of the Coral that answers on port arg 0, for a Connect to a Coral that is already running (task #25919). It runs that listening process's own `coral api-key --home <its home>`
+	// when the process is this user's and its program and home pass the checks (readRunningKey), else the first of a fixed list of places a Coral lives. The key is on stdout only, at most 300 bytes; no other text is
+	// printed. Exit 11: no Coral program was found; 12: one was found and printed no key (it has not started once, or the key is not there); 13: the same, and nothing listens on that port.
+	CmdReadRunningKey
 )
 
 // ourCoralPids lists, one per line, the PIDs of this user's processes that run a Coral from the install folder: the program is the first word of the command line and is exactly <install>/<version>/root/coral (the version folder is one name that does not start with a dot, so "." and ".." are not one, #16041).
@@ -184,7 +188,35 @@ var sha256Re = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 var relPathRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}(/[A-Za-z0-9][A-Za-z0-9._-]{0,63}){0,3}$`)
 
+// readRunningKey is CmdReadRunningKey's text (task #25919). Every value that comes from the far side (the port holder's command line, its program, its --home) is checked against a fixed pattern first and is only ever
+// used inside double quotes as one word: no eval, no unquoted expansion, no shell on far-side text. The program is `coral api-key`, which only reads a file: it never makes a key, a folder or a database.
+const readRunningKey = "p=%[1]s; u=$(id -u); K=; N=0; h=; r=; " +
+	// the listener on the port, by lsof, else ss: a pid of digits only, and only this user's own process
+	"pid=$(lsof -nP -iTCP:$p -sTCP:LISTEN -t 2>/dev/null | head -1); " +
+	"if [ -z \"$pid\" ]; then pid=$(ss -ltnpH \"sport = :$p\" 2>/dev/null | sed -n 's/.*pid=\\([0-9]*\\).*/\\1/p' | head -1); fi; " +
+	"case \"$pid\" in \"\"|*[!0-9]*) pid=;; esac; [ -n \"$pid\" ] && N=1; " +
+	"if [ -n \"$pid\" ] && [ \"$(ps -o uid= -p \"$pid\" 2>/dev/null | tr -d ' ')\" = \"$u\" ]; then " +
+	"a=$(ps -p \"$pid\" -o args= 2>/dev/null); " +
+	"r=$(printf '%%s\\n' \"$a\" | awk '{print $1}'); " +
+	"h=$(printf '%%s\\n' \"$a\" | awk '{for (i = 2; i <= NF; i++) { if ($i == \"--home\" && i < NF) { print $(i + 1); exit } if (index($i, \"--home=\") == 1) { print substr($i, 8); exit } }}'); " +
+	// the process's program: an absolute path whose last name is exactly coral, plain characters, a regular file (no link) this user owns and runs, and that nobody else can write
+	"case \"$r\" in /*/coral) ;; *) r=;; esac; case \"$r\" in *..*|*[!A-Za-z0-9_./-]*) r=;; esac; " +
+	"if [ -n \"$r\" ]; then if [ -f \"$r\" ] && [ ! -L \"$r\" ] && [ -x \"$r\" ] && [ -O \"$r\" ] && [ -z \"$(find \"$r\" -maxdepth 0 \\( -perm -020 -o -perm -002 \\) 2>/dev/null)\" ]; then :; else r=; fi; fi; " +
+	// its home: absolute, plain characters, a folder (no link) this user owns that nobody else can write, with a sessions.db in it; anything else means the default
+	"case \"$h\" in /*) ;; *) h=;; esac; case \"$h\" in *..*|*[!A-Za-z0-9_./-]*) h=;; esac; " +
+	"if [ -n \"$h\" ]; then if [ -d \"$h\" ] && [ ! -L \"$h\" ] && [ -O \"$h\" ] && [ -f \"$h/sessions.db\" ] && [ -z \"$(find \"$h\" -maxdepth 0 \\( -perm -020 -o -perm -002 \\) 2>/dev/null)\" ]; then :; else h=; fi; fi; " +
+	"else r=; h=; fi; " +
+	// try one program: print its key (300 bytes at most) and stop when it printed one
+	"try() { [ -n \"$1\" ] && [ -x \"$1\" ] || return 0; K=1; if [ -n \"$h\" ]; then k=$(\"$1\" api-key --home \"$h\" 2>/dev/null | head -c 300); else k=$(\"$1\" api-key 2>/dev/null | head -c 300); fi; " +
+	"if [ -n \"$k\" ]; then printf %%s \"$k\"; exit 0; fi; }; " +
+	"try \"$r\"; " +
+	"c=$(command -v coral 2>/dev/null); case \"$c\" in /*/coral) case \"$c\" in *..*|*[!A-Za-z0-9_./-]*) c=;; esac;; *) c=;; esac; try \"$c\"; " +
+	"for c in /Applications/Coral.app/Contents/MacOS/coral \"$HOME/Applications/Coral.app/Contents/MacOS/coral\" /opt/homebrew/bin/coral /usr/local/bin/coral \"$HOME/.local/bin/coral\"; do try \"$c\"; done; " +
+	"for d in \"$HOME/" + InstallDir + "\"/[0-9]*; do if [ -d \"$d\" ] && [ ! -L \"$d\" ] && [ -f \"$d/root/coral\" ] && [ ! -L \"$d/root/coral\" ]; then try \"$d/root/coral\"; fi; done; " +
+	"if [ -z \"$K\" ]; then exit 11; fi; if [ \"$N\" = 1 ]; then exit 12; fi; exit 13"
+
 var specs = map[Command]spec{
+	CmdReadRunningKey: {template: readRunningKey, args: []*regexp.Regexp{portArgRe}, timeout: 30 * time.Second},
 	CmdUname:          {template: "uname -sm"},
 	CmdHasTmux:        {template: "command -v tmux >/dev/null 2>&1"},
 	CmdHasSystemdUser: {template: "systemctl --user show-environment >/dev/null 2>&1"},

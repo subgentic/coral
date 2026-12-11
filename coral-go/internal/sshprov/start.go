@@ -498,3 +498,49 @@ func (r Runner) CreateLinkKey(ctx context.Context, t Target, version, name strin
 	}
 	return key, nil
 }
+
+// The reasons a read of a running Coral's API key can fail (task #25919): a closed list, so the page can say why in its own words and no text from the far computer ever reaches it.
+const (
+	KeyNoCoralFound  = "no_coral_found"    // no Coral program was found on that computer
+	KeyNotRunning    = "not_running_there" // a program was found, but nothing listens on that port
+	KeyNoKeyYet      = "no_key_yet"        // Coral runs there but printed no key (it has not made one, or this user cannot read it)
+	KeyBadOutput     = "bad_output"        // it printed something that is not an API key
+	KeySSHFailed     = "ssh_failed"        // the SSH command itself did not run
+	KeyUnsupportedOS = "unsupported_os"    // a Windows computer: the key is pasted
+)
+
+// KeyReadError is a read of the key that did not give one. Reason is one of the Key* words; the error text never carries anything the far side printed.
+type KeyReadError struct{ Reason string }
+
+func (e *KeyReadError) Error() string { return "sshprov: could not read the API key: " + e.Reason }
+
+// ReadRunningKey reads the API key of the Coral that answers on port over SSH (CmdReadRunningKey), for a Connect to a Coral that is already running. The key is returned to the caller and is in no log, argv or
+// error here; anything that is not a key of the expected shape is a KeyBadOutput. A host key that is not trusted stops it (ErrHostKey, ErrHostKeyChanged) before anything runs.
+func (r Runner) ReadRunningKey(ctx context.Context, t Target, port int) (string, error) {
+	if t.OS == OSWindows {
+		return "", &KeyReadError{Reason: KeyUnsupportedOS}
+	}
+	res, err := r.Run(ctx, t, CmdReadRunningKey, strconv.Itoa(port))
+	if err != nil {
+		if errors.Is(err, ErrHostKey) || errors.Is(err, ErrHostKeyChanged) || errors.Is(err, ErrNotAllowed) {
+			return "", err
+		}
+		return "", &KeyReadError{Reason: KeySSHFailed}
+	}
+	switch res.ExitCode {
+	case 0:
+	case 11:
+		return "", &KeyReadError{Reason: KeyNoCoralFound}
+	case 12:
+		return "", &KeyReadError{Reason: KeyNoKeyYet}
+	case 13:
+		return "", &KeyReadError{Reason: KeyNotRunning}
+	default:
+		return "", &KeyReadError{Reason: KeySSHFailed}
+	}
+	key := strings.TrimSpace(res.Stdout)
+	if !apiKeyRe.MatchString(key) {
+		return "", &KeyReadError{Reason: KeyBadOutput}
+	}
+	return key, nil
+}

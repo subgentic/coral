@@ -126,6 +126,7 @@ type provisionPlan struct {
 	connectInstance string
 	// checkFailure is why the last check or save of a connect failed (hub_connect_ssh.go's reasons); existingLabel and existingHow name the row it matched for "already".
 	checkFailure, existingLabel, existingHow string
+	keyReadReason                            string // with checkFailure connectKeyUnreadable: one of sshprov's Key* words (never text from the far computer), so the page says why the key is asked for (task #25919)
 }
 
 const (
@@ -193,6 +194,9 @@ func (p *provisionPlan) view() map[string]any {
 		v["checked"] = p.checked
 		if p.checkFailure != "" {
 			v["check_failure"] = p.checkFailure
+		}
+		if p.checkFailure == connectKeyUnreadable && p.keyReadReason != "" {
+			v["key_read_reason"] = p.keyReadReason
 		}
 		if p.existingLabel != "" {
 			v["existing_label"], v["existing_how"] = p.existingLabel, p.existingHow
@@ -277,6 +281,8 @@ type Provisioner struct {
 	checkHealth func(ctx context.Context, rs *store.RemoteServer, key string) RemoteHealth
 	// connectProbe asks a Coral that already runs there, through the stream, for a connect's check (hub_connect_ssh.go); a variable for tests.
 	connectProbe func(ctx context.Context, rs *store.RemoteServer, key string) connectProbe
+	// readKey reads the API key of the Coral that already runs on a port over SSH, for a connect that was not given one (task #25919); a variable for tests.
+	readKey func(ctx context.Context, t sshprov.Target, port int) (string, error)
 	// installOwner puts the secret this hub signs the computer's owner stamps with on the computer (#11378), by the far Coral's own command, the secret on stdin; a variable for tests.
 	installOwner       func(ctx context.Context, p *provisionPlan, secret string) error
 	version            string                  // the release this hub runs and the only one it installs (config.Version; a test sets its own)
@@ -330,6 +336,9 @@ func NewProvisioner(s *store.RemoteServerStore) *Provisioner {
 	pr.startRemote = pr.realStartRemote
 	pr.checkHealth = pr.realCheckHealth
 	pr.connectProbe = realConnectProbe
+	pr.readKey = func(ctx context.Context, t sshprov.Target, port int) (string, error) {
+		return pr.runner.ReadRunningKey(ctx, t, port)
+	}
 	pr.eula = hubEULAState
 	pr.installOwner = func(ctx context.Context, p *provisionPlan, secret string) error {
 		return pr.runner.InstallOwnerSecret(ctx, p.Target, pr.ownerFolder(p), p.ServerID, secret, HubLinkID(), hubDisplayName())

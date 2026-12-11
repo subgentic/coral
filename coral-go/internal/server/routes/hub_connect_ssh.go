@@ -37,6 +37,8 @@ const (
 	connectTooOld      = "too_old"      // a Coral older than v2.0.9: its /api/health has no instance id
 	connectAlready     = "already"      // that Coral (its key) is already in this hub's list
 	connectSSH         = "ssh"          // SSH itself failed during the check
+	// connectKeyUnreadable: no key was pasted and this hub could not read it from that computer (task #25919); the view says why in key_read_reason and the page shows the paste field.
+	connectKeyUnreadable = "key_unreadable"
 )
 
 // phaseChecked is a connect whose check passed: it waits for the person to press Connect (save).
@@ -163,8 +165,9 @@ func (pr *Provisioner) ConnectCheck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	key := strings.TrimSpace(req.Key)
-	if !validConnectKey(key) {
-		errBadRequest(w, "paste that computer's API key (coral api-key there)")
+	readIt := key == "" // no key pasted: this hub reads it from that computer over SSH, once the host key is trusted (task #25919)
+	if !readIt && !validConnectKey(key) {
+		errBadRequest(w, "that API key is not valid: paste it from Settings > Remote access on that computer")
 		return
 	}
 	p.mu.Lock()
@@ -188,7 +191,7 @@ func (pr *Provisioner) ConnectCheck(w http.ResponseWriter, r *http.Request) {
 		errConflict(w, "this connect is not ready to check, or a check is in progress")
 		return
 	}
-	p.checked, p.connectKey, p.connectInstance, p.checkFailure, p.existingLabel, p.existingHow = false, "", "", "", "", ""
+	p.checked, p.connectKey, p.connectInstance, p.checkFailure, p.existingLabel, p.existingHow, p.keyReadReason = false, "", "", "", "", "", ""
 	p.mu.Unlock()
 	for _, k := range keys {
 		if err := sshprov.Trust(pr.known(), k); err != nil {
@@ -213,6 +216,23 @@ func (pr *Provisioner) ConnectCheck(w http.ResponseWriter, r *http.Request) {
 		p.mu.Unlock()
 		p.setStep("check", stepFailed, "")
 		writeJSON(w, http.StatusOK, p.view())
+	}
+	if readIt {
+		read, err := pr.readKey(ctx, p.Target, p.portOrDefault())
+		if err != nil {
+			reason := sshprov.KeySSHFailed
+			var ke *sshprov.KeyReadError
+			if errors.As(err, &ke) {
+				reason = ke.Reason
+			}
+			slog.Info("[connect-ssh] could not read the API key over SSH", "plan", p.ID, "reason", reason) // the reason word only, never anything the far computer printed
+			p.mu.Lock()
+			p.keyReadReason = reason
+			p.mu.Unlock()
+			failed(connectKeyUnreadable)
+			return
+		}
+		key = read
 	}
 	if other, err := pr.store.FindByKey(ctx, key); err != nil {
 		failed(connectNoCoral)

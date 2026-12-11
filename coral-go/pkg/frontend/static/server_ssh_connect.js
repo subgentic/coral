@@ -1,7 +1,7 @@
 /* Add computer's choice, and Connect to a running Coral over SSH (task #25318, the Operator's approved mock).
  *
  * The choice: connect to a Coral that already runs there over SSH (new), set Coral up there over SSH (server_ssh_setup.js), or connect by its address and key (the form of registered_server_view.js).
- * Connect: the person names the SSH host, the port Coral listens on there and that Coral's API key. The hub reaches it through `ssh -W` to that computer's loopback, the way it reaches a computer it set
+ * Connect: the person names the SSH host and the port Coral listens on there. The hub reads that Coral's API key itself over SSH (task #25919) and the paste field only appears when it could not, with the reason. The hub reaches it through `ssh -W` to that computer's loopback, the way it reaches a computer it set
  * up, and installs, upgrades and restarts nothing (internal/server/routes/hub_connect_ssh.go). The steps are the setup flow's plan and host-key step, then a check (SSH reached, Coral answers on the
  * port and takes the key, its version) and the press that saves it. A different version is a warning, never a stop. Each failure says what happened in plain words, with a next step.
  * Everything from the hub, and through it from the far Coral (its version), is set as text, never as markup. The key the person pasted is sent to the hub only, and is not kept on the page once
@@ -87,13 +87,25 @@ export function mountAddChooser(host, { onPick = () => {} } = {}) {
     return { unmount() { host.replaceChildren(); } };
 }
 
+/** Why the hub could not read the API key over SSH (the hub's closed list of words), as the paste step says it (task #25919). */
+export function keyReadWhy(reason, port) {
+    switch (reason) {
+    case 'no_coral_found': return 'it found no Coral program there';
+    case 'not_running_there': return `Coral is not running on port ${port} there`;
+    case 'no_key_yet': return 'Coral there has not made an API key yet';
+    case 'bad_output': return 'what it printed there was not an API key';
+    case 'unsupported_os': return 'this hub cannot read it on a Windows computer';
+    }
+    return 'the command did not run over SSH';
+}
+
 /** What each failure says, and which next steps it offers (the mock's section 4). who: the computer as the person named it; port; version: what that Coral answered. */
 export function failureWords(kind, { who, port, version, existingLabel, existingHow, error } = {}) {
     const how = { address: 'by address', 'ssh-setup': 'set up over SSH', 'ssh-connected': 'connected over SSH' }[existingHow] || '';
     switch (kind) {
     case 'ssh': return { title: 'SSH refused', text: `This hub could not sign in to ${who} over SSH${error ? `: ${error}` : '.'}`, help: `Check that ssh ${who} works in a terminal on this computer, and that your SSH key is unlocked (ssh-add).`, next: ['retry', 'edit-host'] };
     case 'no_coral': return { title: 'No Coral on that port', text: `SSH reached ${who}, but nothing answers on port ${port} there.`, help: 'Coral may be stopped, or use another port. Start Coral there, or check its port (it shows it on start). If it does not run Coral at all, set it up instead.', next: ['retry', 'setup', 'edit-port'] };
-    case 'key_rejected': return { title: 'Key rejected', text: `Coral on ${who} answered, but did not accept that key.`, help: 'Copy the key again there (coral api-key). If several Corals run on that computer, check you have the port of the one the key belongs to.', next: ['new-key'] };
+    case 'key_rejected': return { title: 'Key rejected', text: `Coral on ${who} answered, but did not accept that key.`, help: 'Paste the key from Settings > Remote access there. If several Corals run on that computer, check you have the port of the one the key belongs to.', next: ['new-key'] };
     case 'too_old': return { title: 'Too old to connect', text: version ? `${who} runs Coral ${version}, too old to connect to a hub this way.` : `${who} runs a Coral too old to connect to a hub this way.`, help: 'Update Coral on that computer and try again. Or let this hub set it up: Set up over SSH installs its own up-to-date Coral beside it.', next: ['retry', 'setup'] };
     case 'already': return { title: 'Already in your list', text: `This Coral is already in your list as ${existingLabel || 'another computer'}${how ? ` (${how})` : ''}.`, help: 'The same computer is not added twice. Remove the old row first if you want to reach it over SSH instead.', next: existingLabel ? ['open'] : [] };
     case 'key_changed': return { title: 'The host key changed', text: `${who} shows a different host key from the one saved here.`, help: 'If you expected it (the computer was rebuilt), forget the saved key and confirm the new one. If not, stop.', next: ['forget', 'stop'] };
@@ -106,7 +118,7 @@ export function failureWords(kind, { who, port, version, existingLabel, existing
  * onOpen(label) for "Open <computer>". Returns { unmount }.
  */
 export function mountSshConnect(host, { onClose = () => {}, onChanged = () => {}, onPick = () => {}, onOpen = () => {} } = {}) {
-    const st = { step: 'loading', hosts: [], plan: null, error: '', busy: false, keysOk: false, failure: null, focus: '', dead: false, form: { picked: '', host: '', port: DEFAULT_PORT, key: '', label: '' } };
+    const st = { step: 'loading', hosts: [], plan: null, error: '', busy: false, keysOk: false, failure: null, focus: '', dead: false, form: { picked: '', host: '', port: DEFAULT_PORT, key: '', label: '' }, keyWhy: '' };
 
     const who = () => st.form.picked || st.form.host.trim().replace(/:22$/, '');
     const reached = () => String((st.plan && st.plan.target) || '').replace(/:22$/, '') || who(); // the check names the account SSH signed in as (chris@build-box), as the mock does
@@ -120,6 +132,8 @@ export function mountSshConnect(host, { onClose = () => {}, onChanged = () => {}
         if (p && p.phase !== 'done') { try { await api('DELETE', `/api/servers/provision/${encodeURIComponent(p.plan)}`); } catch { /* it expires */ } }
     }
     async function leave() { await dropPlan(); stop(); onClose(); }
+    /** The fallback: the hub could not read the key (or the key it read was not accepted), so the person pastes it. */
+    function toPaste(focus = 'ssh-connect-key') { st.step = 'paste'; st.failure = null; st.error = ''; st.busy = false; st.form.key = ''; st.focus = focus; draw(); }
     function toForm(focus) { st.step = 'form'; st.failure = null; st.error = ''; st.busy = false; st.focus = focus || ''; draw(); }
     function fail(kind, extra = {}) { st.step = 'failed'; st.busy = false; st.failure = { kind, ...extra }; draw(); }
 
@@ -137,7 +151,6 @@ export function mountSshConnect(host, { onClose = () => {}, onChanged = () => {}
         if (!f.picked && !typed) { st.error = 'Choose a host from your SSH config, or type user@host.'; st.focus = 'ssh-connect-host'; return draw(); }
         const bad = portProblem(f.port);
         if (bad) { st.error = bad; st.focus = 'ssh-connect-port'; return draw(); }
-        if (!f.key.trim()) { st.error = 'Paste that computer\'s API key.'; st.focus = 'ssh-connect-key'; return draw(); }
         st.busy = true; st.error = ''; draw();
         await dropPlan();
         const body = { kind: 'connect', port: Number(f.port.trim() || DEFAULT_PORT) };
@@ -163,13 +176,15 @@ export function mountSshConnect(host, { onClose = () => {}, onChanged = () => {}
 
     async function check(acceptKeys) {
         st.step = 'checking'; st.busy = true; draw();
-        const body = { key: st.form.key.trim() };
+        const body = {};
+        if (st.form.key.trim()) body.key = st.form.key.trim(); // only a pasted key (the fallback) is sent: otherwise the hub reads it itself
         if (acceptKeys) { body.accept_keys = true; body.key_fingerprints = (st.plan.host_keys || []).map(k => k.fingerprint); }
         const r = await api('POST', `/api/servers/connect-ssh/${encodeURIComponent(st.plan.plan)}/check`, body);
         if (st.dead) return;
         if (!r.ok) return fail('other', { error: sayError(r, 'The check did not finish.') });
         st.plan = r.data;
         if (st.plan.phase === 'failed') return fail(st.plan.key_changed ? 'key_changed' : 'ssh', { error: st.plan.error || '' });
+        if (st.plan.check_failure === 'key_unreadable') { st.keyWhy = st.plan.key_read_reason || ''; return toPaste(); }
         if (st.plan.check_failure) return fail(st.plan.check_failure, { version: st.plan.remote_version || '', existingLabel: st.plan.existing_label || '', existingHow: st.plan.existing_how || '' });
         st.step = 'checked'; st.busy = false; draw();
     }
@@ -240,14 +255,11 @@ export function mountSshConnect(host, { onClose = () => {}, onChanged = () => {}
         portIn.addEventListener('input', () => { f.port = portIn.value; });
         const portHelp = el('p', 'ssh-help ssh-wide', 'The port Coral listens on there. 8420 unless it was started with another.'); portHelp.id = 'ssh-connect-port-help';
         form.append(...field('ssh-connect-port', 'Coral\'s port on that computer', portIn), portHelp);
-        const keyIn = el('input', 'field ssh-input'); keyIn.type = 'password'; keyIn.value = f.key; keyIn.placeholder = 'Paste the key';
-        keyIn.autocomplete = 'off'; keyIn.spellcheck = false; keyIn.maxLength = 256; keyIn.setAttribute('aria-describedby', 'ssh-connect-key-help');
-        keyIn.addEventListener('input', () => { f.key = keyIn.value; });
-        const keyHelp = el('p', 'ssh-help'); keyHelp.id = 'ssh-connect-key-help';
-        const wide = el('span', 'ssh-wide'); wide.append('On that computer, run ', el('code', '', 'coral api-key'), ', or open its Settings > API key. The key gives this hub full control of that Coral. It is sent only inside SSH and is kept encrypted here.');
-        const narrow = el('span', 'ssh-narrow'); narrow.append('There, run ', el('code', '', 'coral api-key'), ' or open Settings > API key. Full control; sent only inside SSH.');
-        keyHelp.append(wide, narrow);
-        form.append(...field('ssh-connect-key', 'That computer\'s API key', keyIn), keyHelp);
+        const readNote = el('p', 'ssh-help ssh-connect-readnote'); readNote.id = 'ssh-connect-read-note';
+        const wideNote = el('span', 'ssh-wide'); wideNote.append('Coral will read that computer\'s API key over SSH, the way you reach it. The key gives this hub full control of that Coral. It is kept encrypted here and is never shown.');
+        const narrowNote = el('span', 'ssh-narrow'); narrowNote.append('Reads its API key over SSH. Full control; kept encrypted here.');
+        readNote.append(wideNote, narrowNote);
+        form.append(readNote);
         const lab = el('input', 'field ssh-input ssh-connect-short'); lab.type = 'text'; lab.value = f.label; lab.maxLength = 64; lab.placeholder = name() || 'build-box';
         lab.addEventListener('input', () => { f.label = lab.value; });
         form.append(...field('ssh-connect-label', 'Display name (optional)', lab));
@@ -296,6 +308,38 @@ export function mountSshConnect(host, { onClose = () => {}, onChanged = () => {}
         return ul;
     }
 
+    function drawPaste(root) {
+        root.append(el('h4', '', `Connect to ${name()}`));
+        const msg = st.keyWhy
+            ? `Coral couldn't read the API key on that computer: ${keyReadWhy(st.keyWhy, port())}. Paste it from Settings > Remote access there.`
+            : 'Paste that computer\'s API key from Settings > Remote access there.';
+        const note = el('p', 'ssh-connect-fail-text', msg); note.id = 'ssh-connect-paste-why';
+        note.setAttribute('role', 'status');
+        root.append(note);
+        const form = el('form', 'ssh-form ssh-connect-form');
+        form.noValidate = true;
+        form.addEventListener('submit', e => { e.preventDefault(); pasted(); });
+        const keyIn = el('input', 'field ssh-input'); keyIn.type = 'password'; keyIn.value = st.form.key; keyIn.placeholder = 'Paste the key';
+        keyIn.autocomplete = 'off'; keyIn.spellcheck = false; keyIn.maxLength = 256; keyIn.setAttribute('aria-describedby', 'ssh-connect-key-help ssh-connect-paste-why');
+        keyIn.addEventListener('input', () => { st.form.key = keyIn.value; });
+        const keyHelp = el('p', 'ssh-help'); keyHelp.id = 'ssh-connect-key-help';
+        const wide = el('span', 'ssh-wide'); wide.append('Or run ', el('code', '', 'coral api-key'), ' there. The key gives this hub full control of that Coral. It is sent only inside SSH and is kept encrypted here.');
+        const narrow = el('span', 'ssh-narrow'); narrow.append('Or run ', el('code', '', 'coral api-key'), ' there. Full control; sent only inside SSH.');
+        keyHelp.append(wide, narrow);
+        const err = errorLine(); if (err) root.append(err);
+        form.append(...field('ssh-connect-key', 'That computer\'s API key', keyIn), keyHelp);
+        const bar = el('div', 'ssh-connect-actions');
+        const go = el('button', 'btn btn-primary', st.busy ? 'Checking...' : 'Check with this key'); go.type = 'submit'; go.disabled = st.busy;
+        bar.append(go, button('Try reading it again', '', () => { st.form.key = ''; check(false); }, st.busy), button('Back to the form', 'btn-link', async () => { await dropPlan(); toForm(); }));
+        form.append(bar);
+        root.append(form);
+    }
+
+    function pasted() {
+        if (!st.form.key.trim()) { st.error = 'Paste that computer\'s API key.'; st.focus = 'ssh-connect-key'; return draw(); }
+        return check(false);
+    }
+
     function drawChecking(root) {
         root.append(el('h4', '', `Connect to ${name()}`));
         const sshDone = st.plan && (st.plan.phase === 'connected' || st.plan.phase === 'running' || st.plan.phase === 'trusting' || (st.plan.steps || []).some(s => s.name === 'connect' && s.state === 'ok'));
@@ -315,7 +359,7 @@ export function mountSshConnect(host, { onClose = () => {}, onChanged = () => {}
         const differs = !!p.version_differs;
         root.append(checkList([
             ['ok', ['SSH reached ', el('strong', '', reached())]],
-            ['ok', [`Coral answers on port ${port()} and accepts the key`]],
+            ['ok', [st.form.key.trim() ? `Coral answers on port ${port()} and accepts the key` : `Read the API key over SSH. Coral answers on port ${port()} and accepts it`]],
             differs ? ['warn', ['It runs ', el('strong', '', `Coral ${p.remote_version}`), `. This hub runs ${p.hub_version}.`]] : ['ok', [`It runs Coral ${p.remote_version}, the same as this hub.`]],
         ]));
         if (differs) {
@@ -345,7 +389,7 @@ export function mountSshConnect(host, { onClose = () => {}, onChanged = () => {}
             'edit-host': () => button('Edit the host', 'btn-link', () => toForm(st.form.picked ? 'ssh-connect-picked' : 'ssh-connect-host')),
             setup: () => button('Set up over SSH instead', '', async () => { await dropPlan(); stop(); onPick('setup'); }),
             'edit-port': () => button('Change the port', 'btn-link', () => toForm('ssh-connect-port')),
-            'new-key': () => button('Paste a new key', 'btn-primary', () => { st.form.key = ''; toForm('ssh-connect-key'); }),
+            'new-key': () => button('Paste the key', 'btn-primary', () => { st.keyWhy = ''; toPaste(); }),
             open: () => button(`Open ${f.existingLabel}`, 'btn-primary', async () => { await dropPlan(); stop(); onOpen(f.existingLabel); }),
             forget: () => button('Forget the saved key', '', forgetKey, st.busy),
             stop: () => button('Stop', 'btn-link', async () => { await dropPlan(); toForm(); }),
@@ -364,6 +408,7 @@ export function mountSshConnect(host, { onClose = () => {}, onChanged = () => {}
         if (st.step === 'loading') { root.append(el('h4', '', 'Connect to a running Coral over SSH'), el('p', 'ssh-help', 'Loading...')); }
         else if (st.step === 'form') drawForm(root);
         else if (st.step === 'keys') drawKeys(root);
+        else if (st.step === 'paste') drawPaste(root);
         else if (st.step === 'checking') drawChecking(root);
         else if (st.step === 'checked') drawChecked(root);
         else drawFailed(root);
