@@ -48,15 +48,16 @@ function stack(agents) {
     return w;
 }
 
-function teamRow(t) {
+function teamModel(t) {
     const f = facts(t), asleep = !t.archived && f.agents.length > 0 && !f.awake.length;
     const open = isPhoneLayout() ? [] : [{ label: 'Open team', primary: true, run: () => t.open() }]; // a phone's ⋯ starts with the row's own Open
     const actions = [...open, t.archived ? { label: 'Restore', run: () => window.toggleTeamSleep?.(t.key, 'restore') } : { label: asleep ? 'Wake' : 'Sleep', run: () => window.toggleTeamSleep?.(t.key, asleep ? 'wake' : 'sleep') }];
     const more = t.archived ? [] : t.actions.filter(a => a.label !== 'Open team' && a.label !== 'Sleep team').map(a => ({ ...a, description: a.help })); // an archived team's two actions are both on its hover (a phone's ⋯ lists them); a hint is said under the item's name
-    return modeRows.rowOf({ kind: 'team', kindLabel: 'Team', icon: 'team', key: t.key, cls: `tl-row ${TONE[f.tone]}`, title: t.name, name: t.name, done: t.archived, open: { run: () => t.open(), label: `Open team ${t.name}` },
+    return { kind: 'team', kindLabel: 'Team', icon: 'team', key: t.key, cls: `tl-row ${TONE[f.tone]}`, title: t.name, name: t.name, done: t.archived, open: { run: () => t.open(), label: `Open team ${t.name}` },
         badges: t.host ? [{ text: t.host }] : [], context: [f.line], star: { on: !!t.starred, run: () => t.star(!t.starred) }, agent: f.agents.length ? { name: f.agents[0].display_name || f.agents[0].name, node: stack(f.agents) } : undefined,
-        status: f.status ? { text: f.status[0], tone: f.status[1] } : undefined, time: t.stamp ? { at: t.stamp } : undefined, actions, more, data: { team: t.key } }).row;
+        status: f.status ? { text: f.status[0], tone: f.status[1] } : undefined, time: t.stamp ? { at: t.stamp } : undefined, actions, more, data: { team: t.key } };
 }
+const teamRow = t => modeRows.rowOf(teamModel(t)).row;
 
 /** The folder's lists: the teams the pills pick, the archived ones in their own list under their heading. */
 export function teamsNode(teams, ctx = {}) {
@@ -64,7 +65,7 @@ export function teamsNode(teams, ctx = {}) {
     if (show !== 'archived') for (const t of teams.filter(t => !t.archived)) refreshNeeds?.(t.key);
     const live = teams.filter(t => !t.archived), gone = teams.filter(t => t.archived), wrap = document.createElement('div'); wrap.className = 'tl-wrap';
     // one list element per folder, kept across draws; a team whose facts did not change keeps its row (list_base.js, task #25658)
-    const list = (teams, key, label) => { const l = LB.stableList(listHost, key, () => { const e = modeRows.rowList({ star: true, cls: 'tl-list', label }); e.dataset.list = key; return e; }); const sig = teams.map(teamSig).join('|'); if (!LB.unchanged(l, sig)) { LB.patchRows(l, teams, { key: x => x.key, sig: teamSig, build: teamRow }); LB.markDrawn(l, sig); } return l; };
+    const list = (teams, key, label) => { const l = LB.stableList(listHost, key, () => { const e = modeRows.rowList({ star: true, cls: 'tl-list', label }); e.dataset.list = key; return e; }); const sig = teams.map(teamSig).join('|'); if (!LB.unchanged(l, sig)) { LB.patchRows(l, teams, { key: x => x.key, sig: teamSig, build: teamRow, model: teamModel }); LB.markDrawn(l, sig); } return l; };
     if (show !== 'archived' && live.length) wrap.append(list(live, 'teams', 'Teams'));
     if (show !== 'active' && gone.length) {
         const head = document.createElement('div'); head.className = 'tl-section';
