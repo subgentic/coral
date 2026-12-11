@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -59,6 +60,22 @@ func newIntakeEnvAsIs(t *testing.T) *intakeEnv {
 	require.NoError(t, os.MkdirAll(pbDir, 0o700))
 	require.NoError(t, os.WriteFile(filepath.Join(pbDir, "feature.yaml"), []byte(strings.ReplaceAll(intakeFeature, "%DIR%", work)), 0o600))
 	return &intakeEnv{srv: srv, ts: ts, work: work, key: srv.keyStore.Key()}
+}
+
+// newIntakeEnvOfAgents is newIntakeEnv with a team of agents (claude) in place of plain terminals: a plain terminal is never put to sleep (#25710), so the close-out tests, which check that the team sleeps, need agents.
+func newIntakeEnvOfAgents(t *testing.T) *intakeEnv {
+	t.Helper()
+	bin := t.TempDir() // a stand-in "claude": a shell script that is only a shell on the pty, like the terminals these tests used, so no agent CLI (and no live model) ever runs
+	if runtime.GOOS == "windows" {
+		require.NoError(t, os.WriteFile(filepath.Join(bin, "claude.cmd"), []byte("@echo off\r\ncmd /k\r\n"), 0o755))
+	} else {
+		require.NoError(t, os.WriteFile(filepath.Join(bin, "claude"), []byte("#!/bin/sh\nexec bash\n"), 0o755))
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	e := newIntakeEnv(t)
+	pb := strings.ReplaceAll(strings.ReplaceAll(intakeFeature, "agent_type: terminal", "agent_type: claude"), "%DIR%", e.work)
+	require.NoError(t, os.WriteFile(filepath.Join(e.srv.cfg.CoralDir(), "playbooks", "feature.yaml"), []byte(pb), 0o600))
+	return e
 }
 
 func (e *intakeEnv) post(t *testing.T, body string, set func(*http.Request)) (int, map[string]any) {
@@ -498,7 +515,7 @@ func TestIntakeStartsAnyBuiltInOrSavedTemplateAndRefusesAnUnknownOne(t *testing.
 
 // Slice 1c (#24682): when the goal an ask started closes, the summary goes to Needs you, the signed callback to the callback_url (retried with backoff), and the team sleeps; each step once.
 func TestIntakeCloseOutSendsTheSummaryTheCallbackAndPutsTheTeamToSleep(t *testing.T) {
-	e := newIntakeEnv(t)
+	e := newIntakeEnvOfAgents(t)
 	ctx := context.Background()
 	var calls atomic.Int32
 	var gotBody, gotSig, gotTS atomic.Value
@@ -648,7 +665,7 @@ func TestIntakeRefusesACallbackAddressItWouldNeverCall(t *testing.T) {
 }
 
 func TestIntakeAGoalClosedWithNoCallbackStillGetsItsSummaryAndSleep(t *testing.T) {
-	e := newIntakeEnv(t)
+	e := newIntakeEnvOfAgents(t)
 	ctx := context.Background()
 	code, out := e.post(t, `{"source":"linear","id":"NC-1","title":"No callback","labels":["agent-ready"]}`, e.withKey)
 	require.Equal(t, http.StatusCreated, code, out)
