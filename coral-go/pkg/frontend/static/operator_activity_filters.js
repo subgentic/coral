@@ -3,6 +3,7 @@
  * here is one the rows already carry. */
 import { defineFilters, localMidnight, text } from './filter_model.js';
 import { browserLocal } from './safe_storage.js';
+import { dateChip, addDays } from './cal_days.js';
 
 /** What the record holds, in the words the folder says, and the order the Action filter lists them. */
 export const ACTION_LABEL = {
@@ -73,7 +74,7 @@ const model = defineFilters({
     kind: { type: 'custom', empty: [], clean: v => kindsOf(v), filtered: v => kindsOf(v).length > 0, chip: v => { const ks = kindsOf(v); return ks.length === 1 ? `Kind: ${KIND_LABEL[ks[0]]}` : `Kind: ${ks.length} kinds`; }, clear: f => ({ ...f, kind: [] }) }, // the kinds are a section of the Filters panel (task #22621, the Orchestrator's ruling on mock v4), so a kind that is on is a chip and counts on the Filters icon like any other filter
     decision: { type: 'choice', values: DECISIONS, chip: v => `Decision: ${DECISION_LABEL[v]}` },
     action: { type: 'choice', values: ACTIONS, chip: v => `Action: ${ACTION_LABEL[v]}` },
-    from: { type: 'day', chip: v => `Since ${v}` },
+    dates: { type: 'range', from: 'from', to: 'to', chip: dateChip }, // From and To, one chip in the Calendar's words, "Date: Tue 8 Dec" (task #25813): the calendar and the fields are one filter
     sort: { type: 'order', values: SORTS, default: 'newest' },
 });
 export const { EMPTY, clean, isFiltered, isQuery, chips, without } = model;
@@ -112,6 +113,7 @@ export function matches(r, f, teamOf = x => x.team || '') {
     if (c.team && r.team !== c.team) return false;
     if (c.server && (r.server || 'local') !== c.server) return false;
     if (c.from && stamp(r) < Date.parse(localMidnight(c.from))) return false;
+    if (c.to && stamp(r) >= Date.parse(localMidnight(addDays(c.to, 1)))) return false; // To is the whole day
     return true;
 }
 

@@ -102,7 +102,7 @@ let AC = null, activityLoading = null, activityLoadError = false; // Activity's 
 function ensureActivity() {
     if (AC || activityLoading || activityLoadError) return;
     activityLoading = importOnce('./inbox_activity.js').then(m => {
-        AC = m;
+        AC = m; m.setDays(CB.rangeOf(activityFilters)); // the kept From/To (the Calendar's days) are in the first read
         if (group === 'activity') { m.refresh(() => renderInboxNav(true)); renderInboxNav(true); }
     }).catch(() => { activityLoading = null; activityLoadError = true; if (group === 'activity') renderInboxNav(true); });
 }
@@ -960,6 +960,21 @@ function inboxGoalsToolbar() {
     return { node, signature: JSON.stringify([goalFilters, teams, drivers, counts, rows.length]) };
 }
 /** The Activity folder's toolbar (#12070): the search, Filters (Team, Action, Since) and the order, on the shared list bar. The Computer field is offered only where a Hub-served dashboard reads several computers' records (#15730). */
+let activityCal = null; // the Activity folder's Calendar (task #25813)
+const notDays = f => JSON.stringify([f.team || '', f.action || '']); // what the Activity dots follow: the server counts by team and action only
+function activityChanged(next) {
+    const dotsMoved = notDays(next) !== notDays(activityFilters);
+    activityFilters = next; AF.saveFilters(next);
+    if (dotsMoved) activityCal?.refresh();
+    if (AC && AC.setDays(CB.rangeOf(next))) AC.refresh(() => renderInboxNav(true)); // other days: the record is read again for them
+    const input = $('inbox-search'); if (input && group === 'activity') input.value = next.q; // the sidebar's box shows the same words
+    renderInboxNav(true);
+}
+/** An Activity read to the end with nothing on the picked days: the Calendar's quiet line with Clear the date (the mock's empty day, task #25813). */
+function activityDayEmpty(spec) {
+    if (!spec || !activityCal || !CB.rangeOf(activityFilters) || spec.rows.length || !AC.readOk()) return spec;
+    return { ...spec, empty: undefined, node: () => activityCal.emptyNote() };
+}
 function inboxActivityToolbar() {
     if (!AC) { ensureActivity(); return { node: DT.el('div'), signature: 'activity-loading' }; }
     if (!activityBar) {
@@ -972,15 +987,17 @@ function inboxActivityToolbar() {
                 { type: 'select', key: 'goal', id: 'inbox-activity-goal', label: 'Goal', values: [], labels: {}, any: 'Any goal' },
                 { type: 'select', key: 'decision', id: 'inbox-activity-decision', label: 'Decision', values: AF.DECISIONS, labels: AF.DECISION_LABEL, any: 'Any decision' },
                 { type: 'select', key: 'action', id: 'inbox-activity-action', label: 'Action', values: AF.ACTIONS, labels: AF.ACTION_LABEL, any: 'Any action' },
-                { type: 'date', key: 'from', id: 'inbox-activity-from', label: 'Since' },
+                { type: 'date', key: 'from', id: 'inbox-activity-from', label: 'From' }, { type: 'date', key: 'to', id: 'inbox-activity-to', label: 'To' }, // the Calendar's days (task #25813)
             ],
             model: { EMPTY: AF.EMPTY, clean: AF.clean, chips: AF.chips, isFiltered: AF.isFiltered, without: AF.without },
-        }, next => {
-            activityFilters = next; AF.saveFilters(next);
-            const input = $('inbox-search'); if (input && group === 'activity') input.value = next.q; // the sidebar's box shows the same words
-            renderInboxNav(true);
-        });
+        }, activityChanged);
+        activityCal = CB.attachCalendar(activityBar.bar, { key: 'inbox-activity', noun: 'item',
+            range: () => CB.rangeOf(activityFilters),
+            pick: r => { const next = AF.clean({ ...activityFilters, from: r?.from || '', to: r?.to || '' }); activityBar.bar.set(next); activityChanged(next); },
+            read: (month, tz) => AC.readDays(month, tz, activityFilters),
+            container: tableHost, after: () => activityBar.bar.node, focusList: focusFirstRow });
     }
+    queueMicrotask(() => { if (group === 'activity') activityCal?.sync(); }); // once the table under the bar is drawn: the month goes back beside it
     const teams = AC.teams();
     AF.setTeamNames(new Map(teams.map(t => [t, teamLabel(t)])));
     AF.setServerNames(new Map(serverChoices().map(id => [id, pagingServerLabel(id)])));
@@ -1938,7 +1955,7 @@ registerGroupSource('hub-inbox', {
         }
         if (key === 'artifacts') return IA.artifactsSpec();
         if (key === 'activity' && !AC) return loadingActivity();
-        if (key === 'activity') return AC.spec(activityFilters, { file: (r, current = () => true) => ['approve', 'changes', 'deny'].includes(r.action) ? importOnce('./activity_file_dialog.js').then(m => current() && m.openFileDecision(r, { openFile: (r => importOnce('./artifact_viewer.js').then(m => current() && m.openArtifactViewer(r.version || r.item_id, { server: splitKey(r.team).server, filename: r.title || 'file', board: splitKey(r.team).name }))) })) : (r => importOnce('./artifact_viewer.js').then(m => current() && m.openArtifactViewer(r.version || r.item_id, { server: splitKey(r.team).server, filename: r.title || 'file', board: splitKey(r.team).name })))(r), viewer: r => importOnce('./artifact_viewer.js').then(m => m.openArtifactViewer(r.version || r.item_id, { server: splitKey(r.team).server, filename: r.title || 'file', board: splitKey(r.team).name })), board: x => go(keyRoute('team', x.team, 'messages', Number(x.item_id))), taskOf: x => openItemRoute('tasks', x.team, Number(x.task_id), `${x.team}#${x.task_id}`), goal: r => go({ ...folderRoute, id: r.team, item: Number(r.item_id) }), question: r => (r.action === 'answer' || r.action === 'dismiss') ? importOnce('./activity_dialog.js').then(m => m.openThread(r, { openBoard: x => go(keyRoute('team', x.team, 'messages', Number(x.item_id))), openTask: x => openItemRoute('tasks', x.team, Number(x.task_id), `${x.team}#${x.task_id}`) })) : go(keyRoute('team', r.team, 'messages', Number(r.item_id))), task: r => openItemRoute('tasks', r.team, Number(r.item_id), `${r.team}#${r.item_id}`), agent: r => { const live = (state.liveSessions || []).find(s => s.name === r.item_id || s.session_id === r.item_id); if (live) openInAgents(live); else showToast('This agent is no longer available.'); }, message: async r => { if (r.action.startsWith('saved_')) { await saved.loadSaved(); const id = `${LOCAL_SERVER}:${r.item_id}`; if (saved.findSavedItem(id)) openSavedPage(id); else showToast('This saved message is no longer available.'); } else go(keyRoute('team', r.team, 'messages', Number(r.item_id))); }, chat: r => openChat({ session_id: r.item_id, server: LOCAL_SERVER, ...(r.item_id.startsWith('board:') ? { type: 'group', title: r.item_id.slice(6) } : {}) }), job: (r, target) => go(runRoute({ kind: 'job', parentId: target.jobId, runId: target.runId })), workflow: async r => { try { const { requestJson } = await importOnce('./request_json.js'); const run = await requestJson('GET', `/api/workflows/runs/${Number(r.item_id)}`); const id = Number(run.workflow_id); if (!Number.isSafeInteger(id) || id < 1) throw new Error('This workflow run has no available workflow.'); go({ view: 'automations', folder: 'workflows', id, run: Number(r.item_id) }); } catch (e) { showToast(e.message || 'This workflow run is no longer available.'); } } }, { grouped: activityGroupMode !== 'none', byTask: activityGroupMode === 'task', tasks: taskHeads, taskSignature: JSON.stringify([activityGroupMode, taskOpenState, [...storyOpenState]]) });
+        if (key === 'activity') return activityDayEmpty(AC.spec(activityFilters, { file: (r, current = () => true) => ['approve', 'changes', 'deny'].includes(r.action) ? importOnce('./activity_file_dialog.js').then(m => current() && m.openFileDecision(r, { openFile: (r => importOnce('./artifact_viewer.js').then(m => current() && m.openArtifactViewer(r.version || r.item_id, { server: splitKey(r.team).server, filename: r.title || 'file', board: splitKey(r.team).name }))) })) : (r => importOnce('./artifact_viewer.js').then(m => current() && m.openArtifactViewer(r.version || r.item_id, { server: splitKey(r.team).server, filename: r.title || 'file', board: splitKey(r.team).name })))(r), viewer: r => importOnce('./artifact_viewer.js').then(m => m.openArtifactViewer(r.version || r.item_id, { server: splitKey(r.team).server, filename: r.title || 'file', board: splitKey(r.team).name })), board: x => go(keyRoute('team', x.team, 'messages', Number(x.item_id))), taskOf: x => openItemRoute('tasks', x.team, Number(x.task_id), `${x.team}#${x.task_id}`), goal: r => go({ ...folderRoute, id: r.team, item: Number(r.item_id) }), question: r => (r.action === 'answer' || r.action === 'dismiss') ? importOnce('./activity_dialog.js').then(m => m.openThread(r, { openBoard: x => go(keyRoute('team', x.team, 'messages', Number(x.item_id))), openTask: x => openItemRoute('tasks', x.team, Number(x.task_id), `${x.team}#${x.task_id}`) })) : go(keyRoute('team', r.team, 'messages', Number(r.item_id))), task: r => openItemRoute('tasks', r.team, Number(r.item_id), `${r.team}#${r.item_id}`), agent: r => { const live = (state.liveSessions || []).find(s => s.name === r.item_id || s.session_id === r.item_id); if (live) openInAgents(live); else showToast('This agent is no longer available.'); }, message: async r => { if (r.action.startsWith('saved_')) { await saved.loadSaved(); const id = `${LOCAL_SERVER}:${r.item_id}`; if (saved.findSavedItem(id)) openSavedPage(id); else showToast('This saved message is no longer available.'); } else go(keyRoute('team', r.team, 'messages', Number(r.item_id))); }, chat: r => openChat({ session_id: r.item_id, server: LOCAL_SERVER, ...(r.item_id.startsWith('board:') ? { type: 'group', title: r.item_id.slice(6) } : {}) }), job: (r, target) => go(runRoute({ kind: 'job', parentId: target.jobId, runId: target.runId })), workflow: async r => { try { const { requestJson } = await importOnce('./request_json.js'); const run = await requestJson('GET', `/api/workflows/runs/${Number(r.item_id)}`); const id = Number(run.workflow_id); if (!Number.isSafeInteger(id) || id < 1) throw new Error('This workflow run has no available workflow.'); go({ view: 'automations', folder: 'workflows', id, run: Number(r.item_id) }); } catch (e) { showToast(e.message || 'This workflow run is no longer available.'); } } }, { grouped: activityGroupMode !== 'none', byTask: activityGroupMode === 'task', tasks: taskHeads, taskSignature: JSON.stringify([activityGroupMode, taskOpenState, [...storyOpenState]]) }));
         if (key === 'saved') return savedListSpec();
         return null;
     },
