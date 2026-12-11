@@ -12,6 +12,7 @@ import { importOnce } from './import_once.js';
 import { state } from './state.js';
 import { loadStyles } from './lazy_styles.js';
 import { isPhoneLayout, isPhoneBar } from './phone_layout.js';
+let flags = null; importOnce('./has_flags.js').then(m => { flags = m; }).catch(() => {}); // the field shows by a has_flags name: flag it before the focus (task #25535)
 const [{ parts, rowTime }, AT, LB] = await Promise.all([importOnce('./inbox_row.js'), importOnce('./archived_teams.js'), importOnce('./list_base.js'), loadStyles('teams_list.css')]);
 
 let show = 'all';
@@ -103,7 +104,7 @@ let find = null;
 export function findButton() {
     if (!find) {
         find = document.createElement('button'); find.type = 'button'; find.className = 'btn btn-small tl-find'; find.textContent = 'Search'; find.setAttribute('aria-label', 'Search teams');
-        find.addEventListener('click', () => { searchOpen = !searchOpen; headOf()?.toggleAttribute('data-search', searchOpen); find.setAttribute('aria-expanded', String(searchOpen)); if (searchOpen) document.querySelector('#top-phone-bar .phone-bar-search')?.focus(); });
+        find.addEventListener('click', () => { searchOpen = !searchOpen; const head = headOf(); head?.toggleAttribute('data-search', searchOpen); if (head) flags?.flagUp(head); find.setAttribute('aria-expanded', String(searchOpen)); if (searchOpen) document.querySelector('#top-phone-bar .phone-bar-search')?.focus(); });
     }
     find.setAttribute('aria-expanded', String(searchOpen));
     return find;

@@ -1174,7 +1174,7 @@ dialog.modal-content:not([open]) { display: none; }
 #toast-host > .toast.has-action { animation: slideIn 0.3s ease; }
 /* A toast over a window with its own buttons (#13979, Hub beta): the file viewer's and a dialog's Close and Approve are at the bottom right, where the toasts are, and Approve's toast hid Close for its three seconds. While one is open the column moves to the bottom left, where those footers are empty. A phone has its own place (below). */
 @media (min-width: 768px) and (pointer: fine) {
-    body:has(#artifact-viewer:not([hidden]), dialog[open]) #notices { right: auto; left: 20px; align-items: flex-start; }
+    body[data-deep~="d-viewer-or-dialog"]:not(#_) #notices { right: auto; left: 20px; align-items: flex-start; }
 }
 /* A short desktop window (150% zoom on a 1280 x 800 laptop, walk 60, #17300): the column sits under the header and tabs, not at the bottom over the message box. */
 @media (min-width: 768px) and (max-height: 600px) and (pointer: fine) {
@@ -2933,7 +2933,7 @@ button.auto-accept-header-off:focus-visible { outline: 2px solid var(--accent); 
 .connection-bar { flex: none; flex-wrap: wrap; gap: 8px 12px; } /* the feed is gone (#10296): a strip in the flow, its sentence wraps */
 .local-auth-banner { flex: none; } /* where it sits: what it looks like is the one notice's (.notice, layout.css) */ /* #4291 */
 .local-auth-banner[hidden] { display: none; }
-body:has(#set-password-modal) .local-auth-banner, body:has(#editions-modal:not([style*="display: none"])) .local-auth-banner { display: none; } /* the password dialog is the answer to it: the strip is not left behind the dialog on a first launch (#11336) */
+body[data-deep~="d-password-modal"]:not(#_) .local-auth-banner, body[data-deep~="d-editions-modal"]:not(#_) .local-auth-banner { display: none; } /* the password dialog is the answer to it: the strip is not left behind the dialog on a first launch (#11336) */
 .local-auth-banner .material-icons { flex: none; color: var(--error); font-size: var(--fs-2xl); }
 .local-auth-banner.notice-warn .material-icons { color: var(--warning); } /* no password, sign-in on: amber, not red (#10061) */
 .local-auth-banner-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
@@ -3436,7 +3436,7 @@ a.ibx-open, a.ibx-open:visited { color: var(--link-text); }
 .launch-cli-slot .acf-cli-warning .cli-actions { order: 1; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px 8px; margin-left: auto; } /* Check again and Set path (#10013): one group at the right end of the line, wrapping together */
 .launch-cli-slot .acf-cli-warning .cli-actions .btn { margin: 0; }
 /* The dialog says it once: the app-wide banner steps aside while the dialog has the line (#6046). */
-body:has(#launch-modal[style*="flex"] :is(#launch-tmux-slot, #team-tmux-slot)[data-blocks-launch]) #tmux-missing-banner { display: none; }
+body[data-deep~="d-tmux-blocks"]:not(#_):not(#_):not(._) #tmux-missing-banner { display: none; }
 #launch-tmux-slot code, #team-tmux-slot code { color: var(--text-primary); overflow-wrap: anywhere; }
 #launch-tmux-slot .btn, #team-tmux-slot .btn { margin: 8px 0 0; }
 
@@ -3876,7 +3876,7 @@ dialog.team-link-dialog::backdrop { background: rgba(var(--black-rgb), 0.5); }
 .account-line { display: flex !important; flex-wrap: wrap; align-items: baseline; gap: 0 12px; } .account-name { flex: 0 0 5em; font-size: var(--fs-md); color: var(--text-primary); } .account-line .settings-hint { flex: 1 1 12em; min-width: 0; } /* Settings > Security > Accounts (#11320): a line per provider, its name and its answer; the answer drops under the name when 12 em is not left beside it (a narrow screen, large text) */
 
 /* The amber no-password banner is one line on a phone (#11336, Mobile Beta Tester: a quarter of the screen until Dismiss was found): its first words, Set a password and Dismiss; the rest of its sentence stays for a screen reader */
-@media (max-width: 767px) { .local-auth-banner [data-auth-state="nopw"] .local-auth-more { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; } .local-auth-banner:has([data-auth-state="nopw"]:not([hidden])) { flex-wrap: wrap; align-items: center; } .local-auth-banner:has([data-auth-state="nopw"]:not([hidden])) > .material-icons { display: none; } .local-auth-banner:has([data-auth-state="nopw"]:not([hidden])) > .btn { flex: none; margin: 0; } .local-auth-banner:has([data-auth-state="nopw"]:not([hidden])) .local-auth-banner-text { flex: 1 1 8em; } }
+@media (max-width: 767px) { .local-auth-banner [data-auth-state="nopw"] .local-auth-more { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; } .local-auth-banner[data-deep~="d-auth-nopw"]:not(._) { flex-wrap: wrap; align-items: center; } .local-auth-banner[data-deep~="d-auth-nopw"]:not(._) > .material-icons { display: none; } .local-auth-banner[data-deep~="d-auth-nopw"]:not(._) > .btn { flex: none; margin: 0; } .local-auth-banner[data-deep~="d-auth-nopw"]:not(._) .local-auth-banner-text { flex: 1 1 8em; } }
 
 /* One close icon and one delete icon (#11564, the operator's one action set): a close or delete control is drawn from the Material ligature here, not typed as × or ✕ (three different glyphs at three weights). The button keeps its own size and colour; the glyph follows its font-size. Written as a pseudo-element so the markup carries no text and no extra bytes at start. */
 .ic-close::before, .ic-delete::before { font-size: 1.25em; } /* the glyph follows the button's own size (the shared icon rule is in fonts.css) */

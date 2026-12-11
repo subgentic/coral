@@ -138,7 +138,160 @@ export const FAMILIES = [
    "d-session-held-chip": ".session-held-chip",
    "d-session-model": ".session-model"
   }
- }
+ },
+ {
+  "name": "F4",
+  "at": "body",
+  "roots": null,
+  "attrs": [
+   "class",
+   "id",
+   "hidden",
+   "style",
+   "open",
+   "data-phone-item",
+   "data-group",
+   "data-search",
+   "data-blocks-launch"
+  ],
+  "kids": {
+   "k-alerts-offer": ".alerts-offer-banner",
+   "k-usage-offer": ".usage-offer-banner"
+  },
+  "deep": {
+   "d-model-menu": ".model-chip-menu:not([hidden])",
+   "d-viewer-or-dialog": "#artifact-viewer:not([hidden]), dialog[open]",
+   "d-password-modal": "#set-password-modal",
+   "d-editions-modal": "#editions-modal:not([style*=\"display: none\"])",
+   "d-tmux-blocks": "#launch-modal[style*=\"flex\"] :is(#launch-tmux-slot, #team-tmux-slot)[data-blocks-launch]",
+   "d-live-session": "#live-session-view:not([style*=\"display:none\"]):not([style*=\"display: none\"])",
+   "d-inbox-item": "#inbox-view[data-phone-item]",
+   "d-empty-launch": "#mobile-agent-list .empty-launch",
+   "d-queue-folder": "#group-table-view[data-group=\"automations:queue\"]",
+   "d-nav-off": "#scheduler-view[data-phone-item]:not([style*=\"display: none\"]), #workflows-view[data-phone-item]:not([style*=\"display: none\"]), #docs-view[data-phone-item]:not([style*=\"display: none\"]), #cost-dashboard-view[data-phone-item]:not([style*=\"display: none\"]), #servers-view[data-phone-item]:not([style*=\"display: none\"])",
+   "d-fab-off": "#scheduler-view[data-phone-item]:not([style*=\"display: none\"]), #workflows-view[data-phone-item]:not([style*=\"display: none\"])",
+   "d-any-item": ":is(#inbox-view, #scheduler-view, #workflows-view, #docs-view, #cost-dashboard-view, #servers-view)[data-phone-item]:not([style*=\"display: none\"])",
+   "d-needs-ledger": ".needs-ledger",
+   "d-ledger-tools": ".needs-ledger.nl-tools-open",
+   "d-preview-full": ".preview-pane.preview-phone-full",
+   "d-tl-find": "#group-table-view .tl-find",
+   "d-tl-search": ".tl-phone-head[data-search]"
+  }
+ },
+ {
+  "name": "F5",
+  "at": ".main-content",
+  "roots": null,
+  "attrs": [
+   "class",
+   "hidden"
+  ],
+  "kids": {},
+  "deep": {
+   "d-main-strip": ":scope > .leftover-tmux-banner:not([hidden]), :scope > .update-strip:not([hidden])"
+  }
+ },
+ {
+  "name": "F6",
+  "at": ".capture-wrapper",
+  "roots": null,
+  "attrs": [
+   "class",
+   "hidden"
+  ],
+  "kids": {},
+  "deep": {
+   "d-jump-latest": ".chat-jump-latest-btn:not([hidden])"
+  }
+ },
+ {
+  "name": "F7",
+  "at": "#group-table-view",
+  "roots": null,
+  "attrs": [
+   "class"
+  ],
+  "kids": {
+   "k-gt-empty": ".empty-state"
+  },
+  "deep": {
+   "d-gt-ledger": ".needs-ledger",
+   "d-gt-ledger-rest": ".needs-ledger:not(.nl-tools-open)"
+  }
+ },
+  {
+   "name": "F8",
+   "at": ".local-auth-banner",
+   "roots": null,
+   "attrs": [
+    "hidden",
+    "data-auth-state"
+   ],
+   "kids": {},
+   "deep": {
+    "d-auth-nopw": "[data-auth-state=\"nopw\"]:not([hidden])"
+   }
+  },
+  {
+   "name": "F9",
+   "at": ".sidebar-search",
+   "roots": null,
+   "attrs": [
+    "hidden"
+   ],
+   "kids": {},
+   "deep": {
+    "d-search-clear": ".sidebar-search-clear:not([hidden])"
+   }
+  },
+  {
+   "name": "F10",
+   "at": ".terminal-header",
+   "roots": null,
+   "attrs": [
+    "hidden"
+   ],
+   "kids": {},
+   "deep": {
+    "d-phone-details-hidden": "#agent-phone-details[hidden]"
+   }
+  },
+  {
+   "name": "F11",
+   "at": ".live-pills-stack",
+   "roots": null,
+   "attrs": [
+    "hidden"
+   ],
+   "kids": {
+    "k-unreachable": ".server-unreachable-banner:not([hidden])"
+   },
+   "deep": {}
+  },
+  {
+   "name": "F12",
+   "at": ".command-editor",
+   "roots": null,
+   "attrs": [
+    "class"
+   ],
+   "kids": {
+    "k-attach-btn": ".attach-image-btn"
+   },
+   "deep": {}
+  },
+  {
+   "name": "F13",
+   "at": ".chat-bubble.assistant",
+   "roots": "#live-history-messages, #history-messages, .chat-messages",
+   "attrs": [
+    "class"
+   ],
+   "kids": {
+    "k-msg-time": ".message-time"
+   },
+   "deep": {}
+  }
 ];
 const put = (el, name, words) => { const v = words.join(' '); if (v) { if (el.getAttribute(name) !== v) el.setAttribute(name, v); } else if (el.hasAttribute(name)) el.removeAttribute(name); };
 // An editor that owns its DOM (the Markdown viewer's live editing on ProseMirror, any contenteditable) must not get attributes written into it: it sees them as a change, puts its DOM back, and this
@@ -157,19 +310,23 @@ export function flagElement(fam, el) {
     put(el, 'data-kids', kids); put(el, 'data-deep', deep);
 }
 const flagTree = (fam, n) => { if (n.nodeType !== 1) return; if (n.matches(fam.at)) flagElement(fam, n); for (const el of n.querySelectorAll(fam.at)) flagElement(fam, el); };
+// The last compound of each selector, or null when a name can change with no element of it added or removed (:empty, sibling and position rules).
+const keysOf = fam => { const all = [...Object.values(fam.kids), ...Object.values(fam.deep)]; if (all.some(s => /:empty|:nth|:first|:last|:only|:has|[~+]/.test(s))) return null; return all.flatMap(s => { const o = []; let d = 0, cur = ''; for (const c of s + ',') { if (c === '(' || c === '[') d++; else if (c === ')' || c === ']') d--; if (!d && c === ',') { o.push(cur.trim()); cur = ''; } else if (!d && (c === ' ' || c === '>')) cur = ''; else cur += c; } return o.filter(Boolean); }); };
 const watched = new Map();
 function watchRoot(fam, root) {
     const w = watched.get(fam) || watched.set(fam, new WeakSet()).get(fam); if (w.has(root)) return; w.add(root);
+    const keys = keysOf(fam);
     new MutationObserver(records => {
         const seen = new Set();
         for (const r of records) {
             if (r.type === 'attributes' && OWN.has(r.attributeName)) continue;
+            if (keys && r.type === 'childList' && ![...r.addedNodes, ...r.removedNodes].some(n => n.nodeType === 1 && keys.some(k => n.matches(k) || n.querySelector(k)))) continue; // older chat turns cannot change body's names: skip them (task #25535)
             const t = r.target.nodeType === 1 ? r.target : r.target.parentElement;
             if (t && foreign(t)) continue;
             for (let a = t && t.closest(fam.at); a && !seen.has(a); a = a.parentElement && a.parentElement.closest(fam.at)) { seen.add(a); flagElement(fam, a); }
             if (r.type === 'childList') for (const n of r.addedNodes) flagTree(fam, n);
         }
-    }).observe(root, { childList: true, subtree: true, attributes: true });
+    }).observe(root, fam.attrs ? { childList: true, subtree: true, attributes: true, attributeFilter: fam.attrs } : { childList: true, subtree: true, attributes: true }); // a page-level family (body) hears only the attributes its selectors read (task #25535)
 }
 /** Several families can match one element: each has its own names, and an element's two attributes are the union of what its families set. */
 function attach(fam, el) {
@@ -181,6 +338,8 @@ function attach(fam, el) {
 const scan = n => { if (n.nodeType !== 1 || foreign(n)) return; for (const fam of FAMILIES) { if (n.matches(fam.at)) attach(fam, n); for (const el of n.querySelectorAll(fam.at)) attach(fam, el); } };
 /** Flags nodes now, for a caller that draws rows and then focuses or measures them in the same task (the observers flag in a microtask). */
 export const flagNow = n => { if (typeof MutationObserver !== "undefined") scan(n); };
+/** Re-flags the elements above n now, for a caller that changes n and then focuses something those names show (the observers flag in a microtask). */
+export const flagUp = n => { for (const f of FAMILIES) for (let a = n.closest(f.at); a; a = a.parentElement && a.parentElement.closest(f.at)) flagElement(f, a); };
 if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') {
     new MutationObserver(records => { for (const r of records) for (const n of r.addedNodes) scan(n); }).observe(document.documentElement, { childList: true, subtree: true });
     scan(document.documentElement);

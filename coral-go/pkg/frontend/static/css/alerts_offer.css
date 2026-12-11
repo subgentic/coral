@@ -17,8 +17,8 @@
 
 /* The layout is a flex child: a bottom margin reserves the offer without moving
    its top. Existing phone-navigation padding remains independent. */
-body:has(> .alerts-offer-banner) .layout { margin-bottom: var(--alerts-offer-height, 45px); }
-body:has(> .alerts-offer-banner) :is(.phone-fab, .phone-fab-menu) { margin-bottom: var(--alerts-offer-height, 45px); }
+body[data-kids~="k-alerts-offer"] .layout { margin-bottom: var(--alerts-offer-height, 45px); }
+body[data-kids~="k-alerts-offer"] :is(.phone-fab, .phone-fab-menu) { margin-bottom: var(--alerts-offer-height, 45px); }
 @media (max-width: 600px) {
-    body.phone-nav-on:not(.keyboard-open):not(.popout-mode):has(> .alerts-offer-banner) .layout { margin-bottom: calc(var(--alerts-offer-height, 45px) + var(--phone-bar-h) + env(safe-area-inset-bottom, 0px)); }
+    body.phone-nav-on:not(.keyboard-open):not(.popout-mode)[data-kids~="k-alerts-offer"] .layout { margin-bottom: calc(var(--alerts-offer-height, 45px) + var(--phone-bar-h) + env(safe-area-inset-bottom, 0px)); }
 }

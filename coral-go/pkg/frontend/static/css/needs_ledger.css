@@ -259,12 +259,12 @@
     .nl-phone-chip-key { color: var(--text-secondary); }
 }
 @media(max-width:767px) {
-    body[data-nav-tab=hub-inbox]:has(.needs-ledger) #top-phone-bar .phone-bar-search-row,
-    body[data-nav-tab=hub-inbox]:has(.needs-ledger) #top-phone-bar .phone-bar-search,
-    body[data-nav-tab=hub-inbox]:has(.needs-ledger) #top-phone-bar .phone-account-btn { display: none; }
-    body[data-nav-tab=hub-inbox]:has(.needs-ledger) #top-phone-bar { display: flex; flex-wrap: nowrap; }
-    body[data-nav-tab=hub-inbox]:has(.needs-ledger) #top-phone-bar .phone-bar-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-    body[data-nav-tab=hub-inbox]:has(.needs-ledger) .nl-phone-summary {
+    body[data-nav-tab=hub-inbox][data-deep~="d-needs-ledger"] #top-phone-bar .phone-bar-search-row,
+    body[data-nav-tab=hub-inbox][data-deep~="d-needs-ledger"] #top-phone-bar .phone-bar-search,
+    body[data-nav-tab=hub-inbox][data-deep~="d-needs-ledger"] #top-phone-bar .phone-account-btn { display: none; }
+    body[data-nav-tab=hub-inbox][data-deep~="d-needs-ledger"] #top-phone-bar { display: flex; flex-wrap: nowrap; }
+    body[data-nav-tab=hub-inbox][data-deep~="d-needs-ledger"] #top-phone-bar .phone-bar-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    body[data-nav-tab=hub-inbox][data-deep~="d-needs-ledger"] .nl-phone-summary {
         display: flex;
         align-items: center;
         flex-wrap: wrap;
@@ -277,19 +277,19 @@
     .nl-phone-select { margin-left: auto; }
     .nl-phone-select.btn { color: var(--link-text); } /* mock v4: the header's Select is blue text, a button that acts like a link */
     /* tools closed, the tab strip stays: switching between Waiting on you and Waiting on an agent never needs the filters (#19904, Codex Designer on task #23162) */
-    #group-table-view:has(.needs-ledger:not(.nl-tools-open)) .needs-ledger-toolbar > :not(.list-bar-search-row, .skip-link),
-    #group-table-view:has(.needs-ledger:not(.nl-tools-open)) .needs-ledger-toolbar > .list-bar-search-row > :not(.inbox-needs-tabs, .inbox-folder-head),
+    #group-table-view[data-deep~="d-gt-ledger-rest"]:not(._) .needs-ledger-toolbar > :not(.list-bar-search-row, .skip-link),
+    #group-table-view[data-deep~="d-gt-ledger-rest"]:not(._) .needs-ledger-toolbar > .list-bar-search-row > :not(.inbox-needs-tabs, .inbox-folder-head),
     /* and at rest with nothing waiting: the empty list that replaces "Loading review files" keeps the same strip, so the page does not drop by the bar's height (task #23531); a filtered one keeps its whole bar */
-    #group-table-view:has(> .empty-state) .needs-ledger-toolbar:not(.nl-filtered) > :not(.list-bar-search-row, .skip-link),
-    #group-table-view:has(> .empty-state) .needs-ledger-toolbar:not(.nl-filtered) > .list-bar-search-row > :not(.inbox-needs-tabs, .inbox-folder-head) { display: none !important; }
+    #group-table-view[data-kids~="k-gt-empty"] .needs-ledger-toolbar:not(.nl-filtered) > :not(.list-bar-search-row, .skip-link),
+    #group-table-view[data-kids~="k-gt-empty"] .needs-ledger-toolbar:not(.nl-filtered) > .list-bar-search-row > :not(.inbox-needs-tabs, .inbox-folder-head) { display: none !important; }
     #group-table-view .needs-ledger-toolbar > .list-bar-search-row > .inbox-needs-tabs { padding-top: 4px; } /* its tabs' top in the slot every Inbox view's phone row has (inbox_bar_same_slots: 133, not 129) */
-    body[data-nav-tab=hub-inbox]:has(.needs-ledger.nl-tools-open) #top-phone-bar .phone-bar-search-row { display: block; }
+    body[data-nav-tab=hub-inbox][data-deep~="d-ledger-tools"]:not(._) #top-phone-bar .phone-bar-search-row { display: block; }
     .needs-ledger:not(.nl-has-selection) .nl-summary { display: none; }
 }
 
 .nl-phone-title { font-size: var(--fs-xl); color: var(--text-primary); }
 .nl-summary > .nl-check-hit { align-self: center; margin-top: 0; }
-#group-table-view:has(.needs-ledger) .inbox-filter-hidden { padding-left: 14px; }
+#group-table-view[data-deep~="d-gt-ledger"] .inbox-filter-hidden { padding-left: 14px; }
 @media(max-width:767px) {
     .nl-has-selection .nl-summary {
         position: sticky;
@@ -305,13 +305,13 @@
     .needs-ledger.nl-has-selection .nl-summary .btn { padding-inline: 6px; }
 }
 @media(max-width:767px) {
-    body[data-nav-tab=hub-inbox]:has(.needs-ledger.nl-tools-open) #top-phone-bar { flex-wrap: wrap; }
-    body[data-nav-tab=hub-inbox]:has(.needs-ledger.nl-tools-open) #top-phone-bar .phone-bar-search { display: block; order: 10; flex: 1 0 100%; }
+    body[data-nav-tab=hub-inbox][data-deep~="d-ledger-tools"]:not(._) #top-phone-bar { flex-wrap: wrap; }
+    body[data-nav-tab=hub-inbox][data-deep~="d-ledger-tools"]:not(._) #top-phone-bar .phone-bar-search { display: block; order: 10; flex: 1 0 100%; }
     /* the magnifier (task #22717) is the ledger's search: at the right end of the header, it opens the field in the summary's place; the tools no longer add a search row */
-    body[data-nav-tab=hub-inbox]:has(.needs-ledger) #top-phone-bar .phone-bar-find { order: 5; }
-    body[data-nav-tab=hub-inbox]:has(.needs-ledger) #top-phone-bar[data-find]:not([data-search-open]) .phone-bar-search { display: none; }
-    body[data-nav-tab=hub-inbox]:has(.needs-ledger) #top-phone-bar[data-search-open] .phone-bar-search { display: block; order: 4; flex: 1 1 0; min-width: 0; margin: 0; }
-    body[data-nav-tab=hub-inbox]:has(.needs-ledger) #top-phone-bar[data-search-open] .nl-phone-summary { display: none; }
+    body[data-nav-tab=hub-inbox][data-deep~="d-needs-ledger"] #top-phone-bar .phone-bar-find { order: 5; }
+    body[data-nav-tab=hub-inbox][data-deep~="d-needs-ledger"] #top-phone-bar[data-find]:not([data-search-open]) .phone-bar-search { display: none; }
+    body[data-nav-tab=hub-inbox][data-deep~="d-needs-ledger"] #top-phone-bar[data-search-open] .phone-bar-search { display: block; order: 4; flex: 1 1 0; min-width: 0; margin: 0; }
+    body[data-nav-tab=hub-inbox][data-deep~="d-needs-ledger"] #top-phone-bar[data-search-open] .nl-phone-summary { display: none; }
 }
 @media(pointer:coarse) {
     .nl-check-hit { width:44px; min-width:44px; min-height:44px; flex-basis:44px; justify-content:flex-start; align-items:flex-start; }
