@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/subgentic/coral/internal/timefmt"
 	"net/http"
 	"strings"
 	"time"
@@ -179,7 +180,7 @@ func (h *BoardHandler) proposeGuideGoal(w http.ResponseWriter, r *http.Request, 
 	if !guideBoardOK(w, project, g) {
 		return
 	}
-	n, err := h.bs.CountProposalsSince(r.Context(), project, g.Label, time.Now().UTC().Add(-24*time.Hour).Format(time.RFC3339))
+	n, err := h.bs.CountProposalsSince(r.Context(), project, g.Label, time.Now().UTC().Add(-24*time.Hour).UTC().Format(timefmt.Layout))
 	if guideOverLimit(w, n, err, guideProposalsPerDay, fmt.Sprintf("a guide may propose at most %d goals a day on a team: wait, or ask the Operator", guideProposalsPerDay)) {
 		return
 	}
@@ -277,7 +278,7 @@ func (h *BoardHandler) FileClash(w http.ResponseWriter, r *http.Request) {
 		errBadRequest(w, board.ErrClashNoTarget.Error())
 		return
 	}
-	n, cerr := h.bs.CountClashesBy(r.Context(), project, by, time.Now().UTC().Add(-time.Hour).Format(time.RFC3339))
+	n, cerr := h.bs.CountClashesBy(r.Context(), project, by, time.Now().UTC().Add(-time.Hour).UTC().Format(timefmt.Layout))
 	if guideOverLimit(w, n, cerr, board.MaxClashesPerAgentHour, fmt.Sprintf("an agent may file at most %d clashes an hour: the Operator has the open ones to decide", board.MaxClashesPerAgentHour)) {
 		return
 	}

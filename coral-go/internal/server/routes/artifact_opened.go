@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"github.com/subgentic/coral/internal/timefmt"
 	"net/http"
 	"time"
 
@@ -33,7 +34,7 @@ func (h *SessionsHandler) openedArtifactRoute(w http.ResponseWriter, r *http.Req
 		// A first upload is no series until its second version stamps it (#20200): the open is kept by the digest, as version 1, and counts for the series it becomes (openedWithPending).
 		if b, one := soleBoardOfSeriesless(dir, id); one {
 			if _, err := h.db.ExecContext(r.Context(), `INSERT INTO artifact_series_opened (person, board_id, series_id, version, opened_at) VALUES (?, ?, ?, 1, ?) ON CONFLICT(person, board_id, series_id) DO NOTHING`,
-				openedPersonKey(r), b, id, time.Now().UTC().Format(time.RFC3339)); err != nil {
+				openedPersonKey(r), b, id, time.Now().UTC().Format(timefmt.Layout)); err != nil {
 				errInternalServer(w, "could not record the opened version")
 				return
 			}
@@ -64,7 +65,7 @@ func (h *SessionsHandler) openedArtifactRoute(w http.ResponseWriter, r *http.Req
 	person := openedPersonKey(r)
 	if _, err := h.db.ExecContext(r.Context(), `INSERT INTO artifact_series_opened (person, board_id, series_id, version, opened_at) VALUES (?, ?, ?, ?, ?)
 		ON CONFLICT(person, board_id, series_id) DO UPDATE SET version = MAX(version, excluded.version), opened_at = CASE WHEN excluded.version > version THEN excluded.opened_at ELSE opened_at END`,
-		person, board, sid, n, time.Now().UTC().Format(time.RFC3339)); err != nil {
+		person, board, sid, n, time.Now().UTC().Format(timefmt.Layout)); err != nil {
 		errInternalServer(w, "could not record the opened version")
 		return
 	}

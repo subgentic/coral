@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"github.com/subgentic/coral/internal/timefmt"
 	"net/http"
 	"time"
 )
@@ -26,7 +27,7 @@ func (h *BoardHandler) setBoardIdentity(w http.ResponseWriter, r *http.Request, 
 	}
 	w.Header().Set(BoardIDHeader, b.ID)
 	if t, err := time.Parse(time.RFC3339, b.CreatedAt); err == nil {
-		w.Header().Set(BoardCreatedAtHeader, t.UTC().Format(time.RFC3339))
+		w.Header().Set(BoardCreatedAtHeader, t.UTC().Format(timefmt.Layout))
 	}
 }
 

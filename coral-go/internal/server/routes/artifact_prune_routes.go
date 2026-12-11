@@ -3,6 +3,7 @@ package routes
 import (
 	"context"
 	"errors"
+	"github.com/subgentic/coral/internal/timefmt"
 	"log/slog"
 	"net/http"
 	"sort"
@@ -101,7 +102,7 @@ func (h *SessionsHandler) keepArtifactRoute(w http.ResponseWriter, r *http.Reque
 			errNotFound(w, "artifact not found")
 			return
 		}
-		_, err = h.db.ExecContext(r.Context(), "INSERT INTO artifact_keep (hex, kept_at) VALUES (?, ?) ON CONFLICT(hex) DO NOTHING", id, time.Now().UTC().Format(time.RFC3339))
+		_, err = h.db.ExecContext(r.Context(), "INSERT INTO artifact_keep (hex, kept_at) VALUES (?, ?) ON CONFLICT(hex) DO NOTHING", id, time.Now().UTC().Format(timefmt.Layout))
 	}
 	if err != nil {
 		errInternalServer(w, "could not update the keep mark")
