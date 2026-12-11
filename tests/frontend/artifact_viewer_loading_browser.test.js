@@ -24,6 +24,18 @@ const {STUB,HEX}=require('./helpers/comments_scale'),{BASE}=require('./test_base
    await shot('error-'+width);
    if(retry){await ev(`[...document.querySelectorAll('.inline-preview-error button')].find(b=>b.textContent==='Retry').click();true`);await waitFor(`document.querySelector('.artifact-viewer-markdown h1')?.textContent==='Ready after retry'&&!document.querySelector('#artifact-viewer').hasAttribute('aria-busy')`,'retry renders document');assert.equal(await ev(`window.__fileReads`),2,'one retry, no duplicate reads');}
   }
+  // A local HTML frame may never notify its host; opening still has a deadline.
+  for (const width of [1280,390]) {
+   await Emulation.setDeviceMetricsOverride({width,height:844,deviceScaleFactor:1,mobile:width===390});
+   await Page.navigate({url:BASE});await Page.loadEventFired();await install();await coralReady(ev);
+   await ev(STUB({filename:'no-frame-event.html',content:'<h1>Frame with no event</h1>',mediaType:'text/html',comments:[],draftsSupported:false}));
+   await ev(`(()=>{const create=document.createElement.bind(document);window.__frameWaitStarted=performance.now();window.__suppressedFrameEvents=0;document.createElement=(name,...args)=>{const node=create(name,...args);if(String(name).toLowerCase()==='iframe'){const add=node.addEventListener.bind(node);node.addEventListener=(type,...rest)=>{if(type==='load'||type==='error'){window.__suppressedFrameEvents++;return;}return add(type,...rest);};}return node;};return true;})()`);
+   await ev(`import((window.__coralStatic||'/static/')+'artifact_viewer.js').then(m=>m.openArtifactViewer('${HEX}',{filename:'no-frame-event.html',mediaType:'text/html'}));true`);
+   await waitFor(`!!document.querySelector('.artifact-viewer-body iframe[srcdoc]')&&!document.querySelector('#artifact-viewer').hasAttribute('aria-busy')`,'HTML shown despite missing frame events',4000);
+   const shown=await ev(`(()=>{const d=document.querySelector('#artifact-viewer'),f=d.querySelector('iframe[srcdoc]');return{events:window.__suppressedFrameEvents,elapsed:performance.now()-window.__frameWaitStarted,visible:getComputedStyle(f).visibility==='visible'&&!d.classList.contains('av-opening'),source:f.srcdoc};})()`);
+   assert.ok(shown.events>=2,'load and error callbacks were suppressed');assert.ok(shown.elapsed>=900&&shown.elapsed<4000,JSON.stringify(shown));assert.ok(shown.visible,JSON.stringify(shown));assert.match(shown.source,/Frame with no event/);
+   await shot('html-no-frame-event-'+width);
+  }
   // A stalled metadata request must not hide a successfully loaded document.
   await ev(`import((window.__coralStatic||'/static/')+'artifact_viewer.js').then(m=>m.closeArtifactViewer({confirmed:true}));true`);
   await ev(STUB({filename:'first-open.md',content:'# Body before metadata',mediaType:'text/markdown',comments:[],draftsSupported:false}));

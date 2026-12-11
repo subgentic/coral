@@ -158,7 +158,13 @@ function _renderSandboxed(body, { url, content, name, isStale }) {
         : 'HTML preview: scripts, forms and external resources are disabled.'; // no 'Download the file for the original': a phone cannot act on it (the v2.1.31 phone walk M6, task #25096)
     if (!url) note.dataset.preview = 'file'; // a stored file: where scripts are offered, drawOffer says so in these words' place
     const frame = document.createElement('iframe');
-    const ready = !url && new Promise(resolve => { frame.addEventListener('load', resolve, { once: true }); frame.addEventListener('error', resolve, { once: true }); });
+    // A local frame normally settles on load, but a missing browser event must
+    // not leave the viewer's prepared content hidden indefinitely.
+    const ready = !url && new Promise(resolve => {
+        const done = () => { clearTimeout(timer); frame.removeEventListener('load', done); frame.removeEventListener('error', done); resolve(); };
+        const timer = setTimeout(done, 1000);
+        frame.addEventListener('load', done, { once: true }); frame.addEventListener('error', done, { once: true });
+    });
     frame.setAttribute('aria-label', `Preview of ${name || 'artifact'}`); // the frame's name for a screen reader; a title would show as a tooltip over the content (a ghost tooltip)
     lockFrame(frame); // empty sandbox + csp: no scripts, same-origin privilege, forms, popups, downloads or navigation
     wrapper.append(note);
