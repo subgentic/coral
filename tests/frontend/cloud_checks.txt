@@ -519,3 +519,4 @@ node line_diff.test.js
 node page_has_census.test.mjs
 node chat_append_cost.test.mjs
 node chat_restyle_guard.test.mjs
+node team_launch_failures_cli_button.test.js
