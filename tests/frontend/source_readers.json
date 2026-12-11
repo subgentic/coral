@@ -286,6 +286,11 @@
       "coral-go/pkg/frontend/static/chat_filters.js",
       "coral-go/pkg/frontend/static/css/components.css"
     ],
+    "chat_restyle_guard.test.mjs": [
+      "coral-go/pkg/frontend/static/chat_jump_latest.js",
+      "coral-go/pkg/frontend/static/css/chat_team_instructions.css",
+      "coral-go/pkg/frontend/static/has_flags.js"
+    ],
     "chip_census.test.mjs": [
       "coral-go/pkg/frontend/static/css/**"
     ],
