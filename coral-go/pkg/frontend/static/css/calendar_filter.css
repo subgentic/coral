@@ -72,18 +72,16 @@
 .cal-day-count { text-transform: none; letter-spacing: normal; font-weight: var(--fw-regular); color: var(--text-muted); white-space: nowrap; }
 .cal-day-rows { list-style: none; margin: 0; padding: 0; }
 .cal-day-rows > li + li { border-top: 1px solid var(--border); }
-.cal-row { display: grid; grid-template-columns: minmax(0, 1fr) 8.5rem 7.5rem 3rem; column-gap: 12px; align-items: center; width: 100%; padding: 9px 12px; margin: 0; border: 0; border-radius: 0;
-    background: none; color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; }
-.cal-row:hover { background: var(--bg-hover); }
-.cal-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.cal-row { display: grid; grid-template-columns: minmax(0, 1fr) 8.5rem 7.5rem 3rem; column-gap: 12px; align-items: center; width: 100%; padding: 9px 12px; margin: 0; border: 0;
+    color: var(--text-primary); font: inherit; text-align: left; } /* .list-row (layout.css) gives the height, radius, hover and focus ring */
 .cal-row-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-base); font-weight: var(--fw-strong); }
-.cal-row :is(.cal-row-who, .cal-row-fact, .cal-row-time) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--text-muted); }
-.cal-row-fact, .cal-row-time { text-align: right; }
+.cal-row :is(.cal-row-who, .cal-row-note, .cal-row-time) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--text-muted); }
+.cal-row-note, .cal-row-time { text-align: right; }
 .cal-row-sub { display: none; }
 @container caldays (max-width: 40rem) { /* beside the month in a page with a sidebar the list is about 30 rem: two lines keep the titles whole */
     .cal-row { grid-template-columns: minmax(0, 1fr) auto; align-items: start; row-gap: 2px; }
     .cal-row-title { white-space: normal; }
-    .cal-row :is(.cal-row-who, .cal-row-fact) { display: none; }
+    .cal-row :is(.cal-row-who, .cal-row-note) { display: none; }
     .cal-row-time { grid-column: 2; grid-row: 1; }
     .cal-row-sub { display: block; grid-column: 1 / -1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--text-muted); }
 }

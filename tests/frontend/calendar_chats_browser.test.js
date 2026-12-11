@@ -107,7 +107,7 @@ const CLOCK = `(() => { const R = Date, off = new R(2026, 11, 10, 12, 0, 0).getT
             const dl = await ev(`(() => { const heads = [...document.querySelectorAll('#group-table-view .cal-day-head')].map(h => [h.querySelector('.cal-day-name').textContent, h.querySelector('.cal-day-count').textContent]);
                 const shown = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none';
                 const rows = [...document.querySelectorAll('#group-table-view .cal-row')].map(b => { const q = s => b.querySelector(s); return { title: q('.cal-row-title').textContent, cut: q('.cal-row-title').scrollWidth > q('.cal-row-title').clientWidth + 1,
-                    who: shown(q('.cal-row-who')) ? q('.cal-row-who').textContent : '', team: shown(q('.cal-row-fact')) ? q('.cal-row-fact').textContent : '', sub: shown(q('.cal-row-sub')) ? q('.cal-row-sub').textContent : '', time: q('.cal-row-time').textContent }; });
+                    who: shown(q('.cal-row-who')) ? q('.cal-row-who').textContent : '', team: shown(q('.cal-row-note')) ? q('.cal-row-note').textContent : '', sub: shown(q('.cal-row-sub')) ? q('.cal-row-sub').textContent : '', time: q('.cal-row-time').textContent }; });
                 return { heads, rows, over: document.documentElement.scrollWidth - innerWidth }; })()`);
             const r0 = dl.rows[0] || {};
             check(`${label}: one heading, "Tuesday, 8 December" with "7 chats"`, JSON.stringify(dl.heads) === JSON.stringify([['Tuesday, 8 December', '7 chats']]), JSON.stringify(dl.heads));
