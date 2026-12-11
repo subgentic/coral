@@ -349,6 +349,7 @@ func cmdTaskAmend(st *boardState, args []string) {
 	bodyFile := fs.String("body-file", "", "Read the replacement task body from this file (- reads standard input)")
 	instructions := fs.String("workflow-instructions", "", "Replacement task-specific instructions")
 	completionGates := fs.String("completion-gates", "", "Replacement completion gates JSON (experimental and disabled by default)")
+	afterReview := fs.String("after-review", "", "What an approval does: continue (back to the owner, in progress) or done (completes it, the default)")
 	clihelp.ParseFlags(fs, args[1:], func() string { return commandUsage(os.Args[1], os.Args[2:]) })
 	*bodyText = flagText(*bodyText, "task body")
 	if *bodyFile != "" {
@@ -377,8 +378,15 @@ func cmdTaskAmend(st *boardState, args []string) {
 		}
 		changes["completion_gates"] = gates
 	}
+	if *afterReview != "" {
+		if _, err := afterReviewFlag(*afterReview); err != nil {
+			fmt.Fprintln(os.Stderr, "--after-review is continue or done")
+			clierr.Exit1()
+		}
+		changes["after_review"] = strings.ToLower(strings.TrimSpace(*afterReview))
+	}
 	if len(changes) == 0 {
-		fmt.Fprintln(os.Stderr, "at least --body (or --body-file) or --workflow-instructions is required")
+		fmt.Fprintln(os.Stderr, "at least --body (or --body-file), --workflow-instructions or --after-review is required")
 		clierr.Exit1()
 	}
 	data, status, err := apiCallRaw("PATCH", fmt.Sprintf("/%s/tasks/%d/amend", url.PathEscape(st.Project), taskID), map[string]any{"subscriber_id": resolveSubscriberID(), "base_revision": *revision, "reason": *reason, "changes": changes})
@@ -393,6 +401,17 @@ func cmdTaskAmend(st *boardState, args []string) {
 	var task map[string]any
 	_ = json.Unmarshal(data, &task)
 	fmt.Printf("Amended Task #%d to revision %.0f: %s\n", taskID, task["revision"], task["title"])
+}
+
+// afterReviewFlag reads --after-review: "continue", or "" for done (the default, completing on approval) (#25916).
+func afterReviewFlag(v string) (string, error) {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "", "done":
+		return "", nil
+	case "continue":
+		return "continue", nil
+	}
+	return "", fmt.Errorf("--after-review is continue or done")
 }
 
 // cmdTaskRelease puts "not now" work back in the queue instead of parking it (#11660): unassigned, or with --keep still the caller's to claim again.

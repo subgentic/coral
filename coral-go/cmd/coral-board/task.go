@@ -199,7 +199,7 @@ Subcommands:
   unpark <id>                      Bring a parked task back
   wait-on <id> (--member NAME | --condition TEXT) --reason TEXT | --clear   Say your task waits on a member or a condition (the owner): no no-activity nudges for it, and that member's health line says
                                    how long you have waited; it clears when they post on it (post --task N) or with --clear. A wait on another task is --blocked-by
-  amend <id> --revision N --reason "..." [--body "..." | --body-file FILE --workflow-instructions "..." --completion-gates JSON (experimental, disabled by default; "[]" clears)]
+  amend <id> --revision N --reason "..." [--body "..." | --body-file FILE --workflow-instructions "..." --after-review continue|done --completion-gates JSON (experimental, disabled by default; "[]" clears)]
 
 Workflow options for add:
   --workflow "name" --stage "Build" --outputs "build,test_report"  (can be repeated; duplicates dropped, bad values refused before sending)
@@ -207,6 +207,8 @@ Workflow options for add:
   --reviewers "Security Reviewer,QA Engineer"  (can be repeated; duplicates dropped, bad values refused before sending)
   --workflow-instructions "project-specific guidance" --parent <id> --retry-of <id>
   --notify "DevOps,QA Engineer"   (can be repeated; they are told when it completes or is approved, with the head SHA)
+  --after-review continue   (when every reviewer approves, the task goes back to its owner in progress, approval recorded, for steps
+                            planned after review such as a push; the owner then completes it. Once only. done, the default, completes it)
   --completion-gates '[{"type":"report","artifact":"report"}]'  (EXPERIMENTAL, disabled by default: the server rejects new gate declarations unless it enables the feature; existing gates are inactive)
 Conditions: success (default), failure, termination. Completed results are immutable.`
 

@@ -101,6 +101,9 @@ type TaskWorkflow struct {
 	Reviewers []string `json:"reviewers,omitempty"`
 	// Notify names members who get the completion notice too (task add --notify, #17739): the one who merges the work, say, when the creator is someone else. At most maxNotify, each a clean label.
 	Notify []string `json:"notify,omitempty"`
+	// AfterReview is what an approval does (task add/amend --after-review, #25916): "" completes the task, as always; AfterReviewContinue gives it back to its author, in progress,
+	// with the approval recorded, for the steps planned after review (a push, a stack). Used once: the approval that continues it clears it, so a later review completes it.
+	AfterReview string `json:"after_review,omitempty"`
 	// How the creator's and each amendment's names were backed (#4175, Security's caveat on
 	// #4176 rule 13): "token" (an agent token whose session holds that name on this board),
 	// "operator" (the Operator, with no agent token) or "claimed" (only the name the request

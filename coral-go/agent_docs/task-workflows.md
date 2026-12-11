@@ -85,8 +85,10 @@ are easy to miss:
   inherits goal, reviewers, and worker/assignee unless overridden).
 - `--blocked-by` declares structured prerequisites (task IDs or JSON
   `'[{"task_id":1,"condition":"success","required_artifacts":["build"]}]'`),
-  `--outputs` declares named handoff evidence, and `--reviewers` / `--notify`
-  set reviewers and completion notices. On both `coral-board` and `coral-agent`
+  `--outputs` declares named handoff evidence, `--reviewers` / `--notify`
+  set reviewers and completion notices, and `--after-review continue` makes an
+  approval give the task back to its owner instead of completing it (see
+  [Continue after approval](#continue-after-approval)). On both `coral-board` and `coral-agent`
   (`--blocked-by`, `--outputs`), repeating these flags keeps every value in order
   with duplicates dropped, and bad/empty/control-character values are refused
   before any request is sent. A prerequisite must be resolved before claim or
@@ -279,6 +281,33 @@ and recreate tasks merely to clear ordinary review corrections.
 These candidate/release commands are board CLI operations. The personal CLI
 currently has no equivalent submit-review/release-review commands; do not assume
 that sharing a lifecycle engine makes every command interchangeable.
+
+## Continue after approval
+
+By default, when every reviewer approves a task, Coral completes it. A task
+planned as work, then review, then more steps (push, stack, release the
+change) can say that approval means "continue" instead:
+
+```sh
+coral-board task add "Fix the parser, then push" --assignee "Backend Dev" \
+  --after-review continue --goal 12
+coral-board task amend 101 --revision 3 --reason "push after review" \
+  --after-review continue        # or --after-review done to go back to the default
+```
+
+When the last reviewer approves such a task, it goes back to its owner as
+`in_progress` instead of completing. The round stays `approved` (with
+`continued: true`), so its approvers and the digests of the patches they
+approved are kept; like any task, it reaches the merge queue only once it is
+completed. The owner and the orchestrator get a notice, and
+`task approve` prints "it continues after review". The owner does the remaining
+steps and finishes with `coral-board task complete <id>`, or with
+`task submit-review` when those steps need their own review.
+
+`continue` is used once: the approval that continues the task clears it, so a
+later review round completes the task as usual. Set or change it before the
+task is in review (an amend refuses a task in review). `done`, the default,
+keeps today's behaviour.
 
 ## Notifications and waiting
 

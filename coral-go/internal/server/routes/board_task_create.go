@@ -205,6 +205,12 @@ func (h *BoardHandler) CreateTask(w http.ResponseWriter, r *http.Request) {
 	// How the creator's name is backed: the server's to say, whatever the request sent (#4175).
 	clearReviewFields(&body.Workflow)
 	body.Workflow.Notify = board.CleanNotify(body.Workflow.Notify)
+	afterReview, err := board.NormalizeAfterReview(body.Workflow.AfterReview) // continue or done (#25916)
+	if err != nil {
+		writeErrorWith(w, http.StatusBadRequest, err.Error(), map[string]any{"code": "bad_after_review", "not_saved": true})
+		return
+	}
+	body.Workflow.AfterReview = afterReview
 	body.Workflow.CreatedIdentity = h.claimIdentity(r, project, createdBy)
 	body.Workflow.AmendIdentity = nil
 	opts := &board.CreateTaskOpts{Draft: body.Draft, Workflow: body.Workflow, GoalID: body.GoalID}
