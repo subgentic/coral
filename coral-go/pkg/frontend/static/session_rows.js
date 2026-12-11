@@ -152,7 +152,7 @@ function _rowMenuContent(s, sid) {
                 ${SVGO.o0}<path d="M3.5 2v4h4"/><path d="M3.5 6A5.5 5.5 0 1 1 2.5 8"/></svg>
                 Restart with changes…
             </button>
-            ${s.agent_type === 'terminal' ? '' : '<div class="overflow-menu-note" role="note">Restart starts a new conversation. Sleep and Wake keep the old one.</div>'}
+            <div class="overflow-menu-note" role="note">Restart starts a new conversation. Sleep and Wake keep the old one.</div>
             <button class="menu-item overflow-menu-item" type="button" data-on-click="team-menu-more" aria-expanded="false" aria-controls="agent-more-${escapeAttr(sid)}">More</button>
             <div id="agent-more-${escapeAttr(sid)}" class="team-menu-more" role="group" aria-label="More for ${escapeAttr(s.display_name || s.name)}" hidden>
             <button class="menu-item overflow-menu-item" data-local-only data-on-click="agent-attach" data-name="${escapeAttr(s.name)}" data-agent-type="${escapeAttr(s.agent_type)}" data-session-id="${escapeAttr(sid)}">
@@ -368,7 +368,7 @@ export function _renderAgentListWithSubgroups(agents, teamDefaultDir, isCompact,
     }
 
     // Several agents gone or ended: one row files them all under sleeping (#13171, #15068); it names how many, and each is a row above with its own Sleep
-    const goneAgents = awake.filter(s => (isGoneAsleep(s) || isExitedAsleep(s)) && !isStaleSession(s));
+    const goneAgents = awake.filter(s => (isGoneAsleep(s) || isExitedAsleep(s)) && s.agent_type !== 'terminal' && !isStaleSession(s)); // a gone plain terminal is never put to sleep (#25710): not in this bulk Sleep
     if (goneAgents.length >= 2) {
         const label = `Sleep ${goneAgents.length} ${goneAgents.some(isExitedAsleep) ? 'ended' : 'terminal-gone'} agents`, goneName = `${label} in ${keyLabel(groupName)}`, goneIds = goneAgents.map(s => s.session_id).join(',');
         html += `<li class="sleeping-summary-row sleep-gone-row"><button type="button" class="row-btn" data-on-click="agent-sleep-gone" data-ids="${escapeAttr(goneIds)}" aria-label="${escapeAttr(goneName)}"><span class="sleeping-summary-label">${escapeAttr(label)}</span></button></li>`;

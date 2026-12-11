@@ -20,6 +20,8 @@ const GONE = 'term-gone-id', OLD = 'term-old-id';
             m.add('awake-above', 'A', 3, { sleeping: false });
             m.add('term-gone', 'Terminal 4', 0, { sleeping: true, agent_type: 'terminal', sleep_reason: 'terminal_gone', display_name: 'Terminal 4' });
             m.add('term-old', 'Terminal 5', 0, { sleeping: true, agent_type: 'terminal', display_name: 'Terminal 5' }); // filed under plain sleeping by an older Coral
+            m.add('pair-a', 'Terminal 6', 0, { sleeping: true, agent_type: 'terminal', sleep_reason: 'terminal_gone', board_project: 'pair', display_name: 'Terminal 6' }); // two gone terminals in one team: no bulk Sleep for them
+            m.add('pair-b', 'Terminal 7', 0, { sleeping: true, agent_type: 'terminal', sleep_reason: 'terminal_gone', board_project: 'pair', display_name: 'Terminal 7' });
             m.add('awake-below', 'B', 3, { sleeping: false });
             m.add('awake-last', 'C', 3, { sleeping: false });
             T.state.liveSessions = Object.values(m.agents).map(a => m.entry(a));
@@ -44,14 +46,16 @@ const GONE = 'term-gone-id', OLD = 'term-old-id';
             const tip = await ev(`${row(GONE)}.querySelector('.terminal-gone-chip').title`);
             assert.equal(tip, 'This terminal is gone. Click to open a fresh shell in its folder.', `${width}: the chip says what a click does`);
         }
-        console.log('   ✓ a gone terminal (and one an older Coral filed under sleeping) shows Terminal gone with Restart and Remove, no Wake or Sleep, at 1280 and 390');
+        await waitFor(`!!document.querySelector('.session-group-item[data-session-id="pair-a-id"]') && !!document.querySelector('.session-group-item[data-session-id="pair-b-id"]')`, 'the two gone terminals of one team are drawn', 5000);
+        assert.equal(await ev(`document.querySelectorAll('[data-on-click="agent-sleep-gone"]').length`), 0, 'two gone terminals in one team get no "Sleep N terminal-gone agents" action');
+        console.log('   ✓ a gone terminal (and one an older Coral filed under sleeping) shows Terminal gone with Restart and Remove, no Wake or Sleep, at 1280 and 390; two in one team get no bulk Sleep');
 
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
         await Emulation.setTouchEmulationEnabled({ enabled: false });
         await redraw();
-        // Each row's top against the list's own top, and its height: a row that grows on the hover moves every row below it; the page settling after the 390 pass (the whole
-        // list sliding a couple of pixels) is not a row moving.
-        const rects = () => ev(`(() => { const top = document.querySelector('#live-sessions-list').getBoundingClientRect().top; return [...document.querySelectorAll('#live-sessions-list .session-group-item')].map(li => { const r = li.getBoundingClientRect(); return li.dataset.sessionId + ':' + Math.round((r.top - top) * 10) / 10 + ':' + Math.round(r.height * 10) / 10; }).join('|'); })()`);
+        // Each row's top against the first row's, and its height: a row that grows on the hover moves every row below it; the page settling after the 390 pass, or a team's
+        // header above the first row finishing its own draw (the whole list sliding a few pixels), is not a row moving.
+        const rects = () => ev(`(() => { const rows = [...document.querySelectorAll('#live-sessions-list .session-group-item')], top = rows[0].getBoundingClientRect().top; return rows.map(li => { const r = li.getBoundingClientRect(); return li.dataset.sessionId + ':' + Math.round((r.top - top) * 10) / 10 + ':' + Math.round(r.height * 10) / 10; }).join('|'); })()`);
         await waitFor(`(() => { const a = [...document.querySelectorAll('#live-sessions-list .session-group-item')].map(li => li.getBoundingClientRect().height).join(); const same = window.__settle === a; window.__settle = a; return same; })()`, 'the rows settle at 1280 (two equal reads)', 4000);
         const rest = await rects();
         const box = await ev(`(() => { const r = ${row(GONE)}.getBoundingClientRect(); return { x: r.left + r.width / 3, y: r.top + r.height / 2 }; })()`);
