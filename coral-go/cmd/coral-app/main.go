@@ -125,6 +125,7 @@ func main() {
 	log.Println("[WEBVIEW] installing Edit menu")
 	installEditMenu()
 	installViewMenu() // View: Actual Size, Zoom In, Zoom Out for the dashboard's Text size (the Mac window zooms)
+	installAppMenus() // the Mac's App menu (Hide Cmd+H, Quit Cmd+Q) and Window menu (Minimize Cmd+M, Close Cmd+W), task #25902
 	log.Println("[WEBVIEW] Edit menu dispatched")
 
 	// DevTools give script access to the signed-in dashboard: only a dev build opens them, whatever --debug or CORAL_DEBUG
