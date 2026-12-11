@@ -16,6 +16,7 @@ const { coralReady } = require('./helpers/wait');
     const countIs = n => waitFor(`import(${S} + 'inbox_tab.js').then(m => m.inboxCountsNow().needs === ${n})`, `the count is ${n}`, 15000).catch(() => {}); // the rows come from the goals read, the count from the counts read: wait for the count, then assert it (#17540)
     const rowTitles = () => ev(`[...document.querySelectorAll('#group-table-view .nl-title')].map(e => e.textContent)`);
     try {
+        { const r = await fetch(BASE + '/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ inbox_goal_closed: 'true' }) }); assert.ok(r.ok, 'Goals an agent closed is switched on for this test: ' + r.status); } // off by default (task #25682); these rows are what the test is about
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
