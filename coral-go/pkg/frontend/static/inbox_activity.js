@@ -94,6 +94,31 @@ export async function readDays(month, tz, f = {}) {
     return { days: out };
 }
 
+/** With a date on, the count reads "5 of 148" (the mock v2, task #25813): 148 is the record's count without the date, under the team and action filters (count=1, each computer summed; an older Coral that has no
+ *  count adds none, and when none answers the count stays the plain one). Read once per team and action, and again when the list is read again. */
+let whole = null, wholeKey = '', wholeAsked = '';
+async function readWhole(f, key) {
+    const sources = sourcesNow();
+    const params = team => { const q = new URLSearchParams({ count: '1' }); if (team) q.set('team', team); if (f.action) q.set('action', f.action); return q; };
+    let sum = 0, any = false;
+    const add = d => { if (d && typeof d.count === 'number') { sum += d.count; any = true; } };
+    try {
+        if (!sources) add(await requestJson('GET', `/api/activity?${params(f.team)}`));
+        else {
+            const team = f.team ? splitKey(f.team) : null;
+            await Promise.allSettled(sources.filter(s => !team || (team.server || LOCAL_SERVER) === s).map(async s => { const r = await serverFetch(s === LOCAL_SERVER ? undefined : s, `/api/activity?${params(team && team.name)}`); if (r.ok) add(await r.json()); }));
+        }
+    } catch { /* no count: the plain one */ }
+    if (wholeAsked !== key) return;
+    whole = any ? sum : null; wholeKey = key; onChange();
+}
+const countWords = (n, f) => {
+    if (!days) return plural(n, 'action');
+    const key = JSON.stringify([f.team || '', f.action || '', loaded && !loading ? rows.length : -1]);
+    if (wholeAsked !== key) { wholeAsked = key; readWhole(f, key); }
+    return wholeKey === key && whole != null ? `${n} of ${whole}` : plural(n, 'action');
+};
+
 /** The row as the one rule says it (#14423): verb, object, detail. */
 const M = v => markHidden(v, { strict: true }); // what an agent wrote is written out where it is drawn, once, here: every branch of the rows below reads these (#18275)
 export const partsOf = r => { const p = activityParts(r, itemWords); return { ...p, on: M(p.on), detail: M(p.detail), about: M(aboutWords(r)) }; };
@@ -257,12 +282,12 @@ export function spec(f, open, { grouped = false, byTask = true, tasks, taskSigna
     const readFailures = unread.filter(u => u.why === 'could not be read' || u.update);
     const partialTitle = readFailures.length ? `Activity from ${readFailures.length} computer${readFailures.length === 1 ? ` (${serverLabel(readFailures[0].id)})` : 's'} could not be read.` : 'Partial multi-computer view';
     const narrowed = AF.isFiltered(f), onlyNotes = !narrowed && f.important === true && shown().length > 0; // the view is Important (the default, not a filter the person set) and every row read is a delivery note (#19219)
-    return { title: 'Activity', noun: ['action', 'actions'], count: plural(list.length, 'action'), rows: list,
+    return { title: 'Activity', noun: ['action', 'actions'], count: countWords(list.length, f), rows: list,
         // An incomplete read is not an empty record: keep its notice even without rows.
         // All failures still use the existing error; all refusals keep their missing-computer notice.
         empty: loaded && !loading && !failed && missingComputers().length ? null : { line: !loaded || loading ? 'Reading the record…' : failed ? (denied ? 'Only the account this computer is linked to can see the Activity record.' : unread.some(u => u.update) ? missingWords(missingComputers(), shownComputers()) : 'The record could not be read.') : narrowed ? 'No action matches the search and filters.' : onlyNotes ? 'Nothing important yet.' : 'Nothing yet.',
             hint: loaded && !failed && onlyNotes ? 'Delivery notes, like words sent to an agent, are under Everything.' : loaded && !failed && !narrowed ? 'Each time you approve, ask for changes, deny, ignore or answer something in Needs you, a line is added here.' : undefined },
-        signature: JSON.stringify([list.map(keyOf), check, loaded, failed, denied, more, missingComputers(), multipleServers(), grouped, grouped ? taskSignature : '']),
+        signature: JSON.stringify([list.map(keyOf), check, loaded, failed, denied, more, missingComputers(), multipleServers(), grouped, grouped ? taskSignature : '', days ? [whole, wholeKey] : '']),
         node: () => {
             const wrap = DT.el('div', 'activity-folder');
             const words = checkWords(check);
