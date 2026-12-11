@@ -48,18 +48,20 @@ func TestUNCRefusedBeforeAnyStat(t *testing.T) {
 	assert.True(t, ok)
 }
 
-// #3671 (#3669 finding 4): a theme or a workflow can't be named after a Windows device ("nul.json"
-// is the NUL device there), or end in a dot or a space.
-func TestDeviceNamesRefusedForThemesAndWorkflows(t *testing.T) {
-	cfg := &config.Config{}
-	cfg.UseCoralDir(t.TempDir())
-	th := NewThemesHandler(cfg)
-	for _, n := range []string{"CON", "nul", "Com1", "LPT9", "aux "} {
-		assert.Empty(t, th.safePath(n), n)
+// A local drive in the extended-length form is named for what it is, not called a network path (#278 row 14); a real device or UNC form still is one.
+func TestExtendedDrivePathIsNotCalledANetworkPath(t *testing.T) {
+	ext := string([]byte{92, 92, 63, 92}) + `D:\project\x`
+	msg := launchDirError(ext)
+	assert.Contains(t, msg, "extended-length path")
+	assert.NotContains(t, msg, "network")
+	assert.Contains(t, msg, `such as D:\project\x`)
+	for _, p := range uncForms {
+		assert.Contains(t, launchDirError(p), "a network path can't be a working folder", p)
 	}
-	assert.NotEmpty(t, th.safePath("console"))
-	assert.NotEmpty(t, th.safePath("my theme"))
+}
 
+// The workflows half of the device names test; the themes half is in uiroutes (task #25656).
+func TestDeviceNamesRefusedForWorkflows(t *testing.T) {
 	db, err := storetest.Open(t, t.TempDir()+"/wf.db")
 	if err != nil {
 		t.Fatal(err)
@@ -77,16 +79,4 @@ func TestDeviceNamesRefusedForThemesAndWorkflows(t *testing.T) {
 		assert.Contains(t, rec.Body.String(), "invalid characters", n)
 	}
 	assert.Less(t, create("console").Code, 300, "a name that only starts like a device is fine")
-}
-
-// A local drive in the extended-length form is named for what it is, not called a network path (#278 row 14); a real device or UNC form still is one.
-func TestExtendedDrivePathIsNotCalledANetworkPath(t *testing.T) {
-	ext := string([]byte{92, 92, 63, 92}) + `D:\project\x`
-	msg := launchDirError(ext)
-	assert.Contains(t, msg, "extended-length path")
-	assert.NotContains(t, msg, "network")
-	assert.Contains(t, msg, `such as D:\project\x`)
-	for _, p := range uncForms {
-		assert.Contains(t, launchDirError(p), "a network path can't be a working folder", p)
-	}
 }

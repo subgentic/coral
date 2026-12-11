@@ -113,3 +113,12 @@ func GetByID[T any](w http.ResponseWriter, r *http.Request, param, badID, missin
 	}
 	WriteJSON(w, http.StatusOK, row)
 }
+
+// EmptyIfNil returns s unchanged when non-nil, or an empty slice of the same
+// type when nil. This ensures JSON encodes as [] instead of null.
+func EmptyIfNil[T any](s []T) []T {
+	if s == nil {
+		return []T{}
+	}
+	return s
+}

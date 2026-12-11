@@ -1,6 +1,7 @@
-package routes
+package uiroutes
 
 import (
+	"github.com/subgentic/coral/internal/server/routes/routekit"
 	"net/http"
 	"strconv"
 	"strings"
@@ -24,16 +25,16 @@ func NewViewsHandler(db *store.DB) *ViewsHandler {
 func (h *ViewsHandler) ListViews(w http.ResponseWriter, r *http.Request) {
 	views, err := h.vs.ListViews(r.Context())
 	if err != nil {
-		errInternalServer(w, err.Error())
+		routekit.ErrInternalServer(w, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, emptyIfNil(views))
+	routekit.WriteJSON(w, http.StatusOK, routekit.EmptyIfNil(views))
 }
 
 // GetView returns a single view.
 // GET /api/views/{id}
 func (h *ViewsHandler) GetView(w http.ResponseWriter, r *http.Request) {
-	getByID(w, r, "id", "invalid id", "view not found", h.vs.GetView)
+	routekit.GetByID(w, r, "id", "invalid id", "view not found", h.vs.GetView)
 }
 
 // viewWriteAllowed admits only the positively identified local dashboard (loopback peer, localhost Host, same-origin
@@ -45,12 +46,12 @@ func (h *ViewsHandler) GetView(w http.ResponseWriter, r *http.Request) {
 // and a view not written in the dashboard (created_via "api") needs a click before it runs. A per-install dashboard
 // token would close the forged-header gap and is a possible later hardening. It writes the 403/400 itself.
 func viewWriteAllowed(w http.ResponseWriter, r *http.Request, needJSON bool) bool {
-	if !localDashboard(r) {
-		errForbidden(w, "Custom views can only be changed from the Coral dashboard on this computer")
+	if !hooks.LocalDashboard(r) {
+		routekit.ErrForbidden(w, "Custom views can only be changed from the Coral dashboard on this computer")
 		return false
 	}
 	if needJSON && !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
-		errBadRequest(w, "Content-Type must be application/json")
+		routekit.ErrBadRequest(w, "Content-Type must be application/json")
 		return false
 	}
 	return true
@@ -59,7 +60,7 @@ func viewWriteAllowed(w http.ResponseWriter, r *http.Request, needJSON bool) boo
 // viewProvenance is "ui" for a write that carried dashboard evidence. Writes without it are refused above, so this is
 // belt and braces: the stored marker never claims more than was proven.
 func viewProvenance(r *http.Request) string {
-	if localDashboard(r) {
+	if hooks.LocalDashboard(r) {
 		return "ui"
 	}
 	return "api"
@@ -78,11 +79,11 @@ func (h *ViewsHandler) CreateView(w http.ResponseWriter, r *http.Request) {
 		TabOrder int    `json:"tab_order"`
 		Scope    string `json:"scope"`
 	}
-	if !readJSON(w, r, &body) {
+	if !routekit.ReadJSON(w, r, &body) {
 		return
 	}
 	if body.Name == "" {
-		errBadRequest(w, "name is required")
+		routekit.ErrBadRequest(w, "name is required")
 		return
 	}
 	if body.Scope == "" {
@@ -99,17 +100,17 @@ func (h *ViewsHandler) CreateView(w http.ResponseWriter, r *http.Request) {
 	}
 	id, err := h.vs.CreateView(r.Context(), view)
 	if err != nil {
-		errInternalServer(w, err.Error())
+		routekit.ErrInternalServer(w, err.Error())
 		return
 	}
 	// Answer with the stored record, so created_at/updated_at (set by the store)
 	// are the real ones.
 	stored, err := h.vs.GetView(r.Context(), id)
 	if err != nil || stored == nil {
-		errInternalServer(w, "view was created but could not be read back")
+		routekit.ErrInternalServer(w, "view was created but could not be read back")
 		return
 	}
-	writeJSON(w, http.StatusCreated, stored)
+	routekit.WriteJSON(w, http.StatusCreated, stored)
 }
 
 // UpdateView updates an existing view.
@@ -120,7 +121,7 @@ func (h *ViewsHandler) UpdateView(w http.ResponseWriter, r *http.Request) {
 	}
 	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil {
-		errBadRequest(w, "invalid id")
+		routekit.ErrBadRequest(w, "invalid id")
 		return
 	}
 	var body struct {
@@ -130,7 +131,7 @@ func (h *ViewsHandler) UpdateView(w http.ResponseWriter, r *http.Request) {
 		TabOrder int    `json:"tab_order"`
 		Scope    string `json:"scope"`
 	}
-	if !readJSON(w, r, &body) {
+	if !routekit.ReadJSON(w, r, &body) {
 		return
 	}
 	if body.Scope == "" {
@@ -146,19 +147,19 @@ func (h *ViewsHandler) UpdateView(w http.ResponseWriter, r *http.Request) {
 		CreatedVia: viewProvenance(r),
 	}
 	if err := h.vs.UpdateView(r.Context(), id, view); err != nil {
-		errInternalServer(w, err.Error())
+		routekit.ErrInternalServer(w, err.Error())
 		return
 	}
 	stored, err := h.vs.GetView(r.Context(), id)
 	if err != nil {
-		errInternalServer(w, err.Error())
+		routekit.ErrInternalServer(w, err.Error())
 		return
 	}
 	if stored == nil {
-		errNotFound(w, "view not found")
+		routekit.ErrNotFound(w, "view not found")
 		return
 	}
-	writeJSON(w, http.StatusOK, stored)
+	routekit.WriteJSON(w, http.StatusOK, stored)
 }
 
 // DeleteView deletes a view.
@@ -169,12 +170,21 @@ func (h *ViewsHandler) DeleteView(w http.ResponseWriter, r *http.Request) {
 	}
 	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil {
-		errBadRequest(w, "invalid id")
+		routekit.ErrBadRequest(w, "invalid id")
 		return
 	}
 	if err := h.vs.DeleteView(r.Context(), id); err != nil {
-		errInternalServer(w, err.Error())
+		routekit.ErrInternalServer(w, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"ok": "true"})
+	routekit.WriteJSON(w, http.StatusOK, map[string]string{"ok": "true"})
+}
+
+// Register mounts the custom views' routes on r; a write's text refuses a sign-in link.
+func (h *ViewsHandler) Register(r chi.Router) {
+	r.Get("/api/views", h.ListViews)
+	r.With(routekit.RefuseSignInLink).Post("/api/views", h.CreateView)
+	r.Get("/api/views/{id}", h.GetView)
+	r.With(routekit.RefuseSignInLink).Put("/api/views/{id}", h.UpdateView)
+	r.Delete("/api/views/{id}", h.DeleteView)
 }
