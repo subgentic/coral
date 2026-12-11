@@ -76,3 +76,13 @@ func TestAgentTaskAddMergesARepeatedValue(t *testing.T) {
 		assert.Empty(t, creates(), "%q: nothing is created", args)
 	}
 }
+
+// #25873: task complete --artifacts takes a file or "-"; the JSON itself is told what to pass.
+func TestAgentTaskCompleteArtifactsRefusesTheJSONItself(t *testing.T) {
+	srv, creates := taskAddServer(t)
+	code, _, stderr := runAgent(t, srv.URL, "task", "complete", "3", "--artifacts", `[{"name":"a","content":"x"}]`)
+	assert.NotEqual(t, 0, code)
+	assert.Contains(t, stderr, "takes a file path, or - for stdin, not the JSON itself")
+	assert.NotContains(t, stderr, "cannot find")
+	assert.Empty(t, creates())
+}

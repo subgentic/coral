@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/subgentic/coral/internal/artifactjson"
 	"github.com/subgentic/coral/internal/gitutil"
 )
 
@@ -433,7 +434,7 @@ func manifestNames(path string) []string {
 	if path == "" {
 		return nil
 	}
-	data, err := os.ReadFile(path)
+	data, err := artifactjson.Read(path)
 	if err != nil {
 		return nil
 	}

@@ -15,6 +15,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/subgentic/coral/internal/artifactjson"
 )
 
 // Task #25025 (the Windows team's local-model findings, coral://artifacts/c570747960f2…): a worker needed 4 to 5 tries to complete a task with a required output. --output builds the
@@ -417,4 +418,41 @@ func TestTheReadyCommandGivesACommitOnlyToACommitOutput(t *testing.T) {
 	cmd, _ = completeHelp(7, []string{"it's a report"}, nil, "")
 	assert.Equal(t, `coral-board task complete 7 --output `+shellQuote("it's a report=text:<it's a report>"), cmd, "a text placeholder keeps the PowerShell-safe quoting of task #25039")
 	assert.Equal(t, `'it''s a report=text:<it''s a report>'`, shellQuoteFor("windows", "it's a report=text:<it's a report>"))
+}
+
+// #25873: --artifacts takes a file, "-" for stdin; the JSON itself is told what to pass instead.
+func TestTaskCompleteArtifactsTakesStdinAndRefusesTheJSONItself(t *testing.T) {
+	isolateBoardEnv(t)
+	t.Setenv("CORAL_SUBSCRIBER_ID", "Lead")
+	saveState(&boardState{Project: "invoice", JobTitle: "Lead"})
+	var mu sync.Mutex
+	var body map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		if r.URL.Path == "/api/board/invoice/tasks/3/complete" {
+			require.NoError(t, json.NewDecoder(r.Body).Decode(&body))
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(`{"id":3,"title":"T"}`))
+	}))
+	defer srv.Close()
+	serverURL = srv.URL
+	before := os.Args
+	defer func() { os.Args = before; artifactjson.SetStdin(os.Stdin) }()
+
+	artifactjson.SetStdin(strings.NewReader(`[{"name":"notes","content":"hi"}]`))
+	os.Args = []string{"coral-board", "task", "complete", "3", "--artifacts", "-", "--message", "done"}
+	out := captureStdout(t, cmdTask)
+	assert.Contains(t, out, "Finished Task #3")
+	mu.Lock()
+	rows, _ := body["artifacts"].([]any)
+	mu.Unlock()
+	require.Len(t, rows, 1, "%v", body)
+	assert.Equal(t, "notes", rows[0].(map[string]any)["name"])
+
+	_, err := readArtifactsManifest(`[{"name":"notes"}]`)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "not the JSON itself")
+	assert.NotContains(t, err.Error(), "cannot find")
 }

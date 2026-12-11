@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/subgentic/coral/internal/artifactjson"
 	"github.com/subgentic/coral/internal/clierr"
 	"github.com/subgentic/coral/internal/clihelp"
 	"github.com/subgentic/coral/internal/fsreplace"
@@ -50,7 +51,7 @@ func cmdTaskReview(st *boardState, args []string, action string) {
 	message := fs.String("message", "", "Candidate completion message")
 	revision := fs.Int("revision", 0, "Expected task revision after amendments (submit-review)")
 	outcome := fs.String("outcome", "success", "Proposed outcome: success or failed")
-	manifest := fs.String("artifacts", "", "Candidate artifact manifest")
+	manifest := fs.String("artifacts", "", "Candidate artifact manifest: "+artifactjson.FlagHelp)
 	candidateRevision := fs.String("candidate-revision", "", "Exact source/build revision represented by candidate evidence")
 	areas := fs.String("areas", "", "The review's areas, comma-separated (submit-review): who may take it from the review pool")
 	reviewers := fs.Int("reviewers", 0, "How many reviewers the review wants, 1 or 2 (submit-review)")

@@ -9,9 +9,47 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"sort"
 	"strings"
+	"sync"
 )
+
+var (
+	stdinMu   sync.Mutex
+	stdin     io.Reader = os.Stdin
+	stdinRead bool
+	stdinData []byte
+	stdinErr  error
+)
+
+// SetStdin replaces what "-" reads and forgets what was read (tests).
+func SetStdin(r io.Reader) {
+	stdinMu.Lock()
+	defer stdinMu.Unlock()
+	stdin, stdinRead, stdinData, stdinErr = r, false, nil, nil
+}
+
+// FlagHelp is the --artifacts help: it takes a file, not the JSON.
+const FlagHelp = `Path of a JSON manifest file, or - to read it from stdin (not the JSON itself); e.g. --artifacts manifest.json, where the file holds [{"name":"report","uri":"coral://artifacts/<digest>"}]`
+
+// Read returns the manifest bytes: the file at path, or stdin for "-" (read once, so a later call sees the same bytes). A value that starts with { or [ is the JSON itself, which is
+// refused with what to pass instead of a file-open error.
+func Read(path string) ([]byte, error) {
+	if path == "-" {
+		stdinMu.Lock()
+		defer stdinMu.Unlock()
+		if !stdinRead {
+			stdinData, stdinErr = io.ReadAll(io.LimitReader(stdin, 8<<20))
+			stdinRead = true
+		}
+		return stdinData, stdinErr
+	}
+	if t := strings.TrimSpace(path); strings.HasPrefix(t, "{") || strings.HasPrefix(t, "[") {
+		return nil, errors.New("--artifacts takes a file path, or - for stdin, not the JSON itself: write the JSON to a file (manifest.json) and pass --artifacts manifest.json, or pipe it with --artifacts -")
+	}
+	return os.ReadFile(path)
+}
 
 // meant is a field name a manifest often has by mistake, and the field Coral reads.
 var meant = map[string]string{

@@ -159,7 +159,7 @@ func outputRows(taskID int64, specs []string) ([]map[string]any, error) {
 
 // readArtifactsManifest reads an --artifacts file leniently (artifactjson): its error names the file, the artifact and the field.
 func readArtifactsManifest(path string) ([]map[string]any, error) {
-	data, err := os.ReadFile(path)
+	data, err := artifactjson.Read(path)
 	if err != nil {
 		return nil, err
 	}

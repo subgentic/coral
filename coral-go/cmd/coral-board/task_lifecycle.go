@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/subgentic/coral/internal/artifactjson"
 	"github.com/subgentic/coral/internal/clierr"
 	"github.com/subgentic/coral/internal/clihelp"
 	"github.com/subgentic/coral/internal/clitext"
@@ -109,7 +110,7 @@ func cmdTaskComplete(st *boardState, args []string) {
 	fs := flag.NewFlagSet("task-complete", flag.ContinueOnError)
 	message := fs.String("message", "", "Completion message")
 	outcome := fs.String("outcome", "success", "success or failed")
-	artifactsFile := fs.String("artifacts", "", "JSON file containing named artifacts (name, uri or content, revision, digest); a single object is a list of one")
+	artifactsFile := fs.String("artifacts", "", "Manifest of named artifacts (name, uri or content, revision, digest; a single object is a list of one). "+artifactjson.FlagHelp)
 	var outputs outputFlag
 	fs.Var(&outputs, "output", `A required output, repeatable: "<name>=commit:<sha or branch>", "<name>=file:<path>" (uploaded) or "<name>=text:<words>"`)
 	expectedRevision := fs.Int("revision", 0, "Expected task revision after amendments")

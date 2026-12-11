@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"github.com/subgentic/coral/internal/artifactjson"
 	"github.com/subgentic/coral/internal/clierr"
 	"github.com/subgentic/coral/internal/clihelp"
 	"net/http"
@@ -34,7 +35,7 @@ func cmdTaskQueueVerb(st *boardState, args []string, action string) {
 		clierr.Exit1()
 	}
 	fs := flag.NewFlagSet(action, flag.ContinueOnError)
-	manifest := fs.String("artifacts", "", "Manifest of the patch rows to add (attach)")
+	manifest := fs.String("artifacts", "", "Manifest of the patch rows to add (attach): "+artifactjson.FlagHelp)
 	note := fs.String("note", "", "Why (send-back)")
 	var digests, commits listFlag
 	fs.Var(&digests, "digest", "Digest of a patch that landed: 64 hex characters, with or without the sha256: prefix (mark-landed; repeat)")
@@ -48,7 +49,7 @@ func cmdTaskQueueVerb(st *boardState, args []string, action string) {
 			fmt.Fprintln(os.Stderr, "--artifacts manifest.json is required")
 			os.Exit(2) // usage
 		}
-		data, err := os.ReadFile(*manifest)
+		data, err := artifactjson.Read(*manifest)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			clierr.Exit1()

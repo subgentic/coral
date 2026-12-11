@@ -1,6 +1,9 @@
 package artifactjson
 
 import (
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -84,4 +87,30 @@ func TestAnObjectThatIsNeitherAnArtifactNorTheWrapperNamesTheShapes(t *testing.T
 	_, err := Parse([]byte(`{"artifacts":[],"task_id":7}`))
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), `keys artifacts, task_id`, "the error names the keys it found")
+}
+
+func TestReadTakesAFileOrStdinAndRefusesTheJSONItself(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "m.json")
+	require.NoError(t, os.WriteFile(file, []byte(`[{"name":"a"}]`), 0600))
+	got, err := Read(file)
+	require.NoError(t, err)
+	assert.Equal(t, `[{"name":"a"}]`, string(got))
+
+	SetStdin(strings.NewReader(`[{"name":"b"}]`))
+	defer SetStdin(os.Stdin)
+	first, err := Read("-")
+	require.NoError(t, err)
+	again, err := Read("-")
+	require.NoError(t, err)
+	assert.Equal(t, `[{"name":"b"}]`, string(first))
+	assert.Equal(t, string(first), string(again), "stdin is read once: a second look sees the same bytes")
+
+	for _, v := range []string{`{"name":"a"}`, ` [{"name":"a"}]`} {
+		_, err = Read(v)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "takes a file path, or - for stdin, not the JSON itself")
+		assert.NotContains(t, err.Error(), "cannot find")
+	}
+	_, err = Read(filepath.Join(t.TempDir(), "none.json"))
+	assert.True(t, os.IsNotExist(err), "a plain missing file keeps its open error")
 }

@@ -333,7 +333,7 @@ func cmdTaskFinish(args []string, verb string) {
 	fs := flag.NewFlagSet("task-"+verb, flag.ContinueOnError)
 	message := fs.String(flagName, "", flagHelp)
 	outcome := fs.String("outcome", "success", "success or failed")
-	artifactsFile := fs.String("artifacts", "", "JSON artifact manifest")
+	artifactsFile := fs.String("artifacts", "", "JSON artifact manifest. "+artifactjson.FlagHelp)
 	candidateRevision := fs.String("candidate-revision", "", "Exact source/build revision represented by completion evidence")
 	clihelp.ParseFlags(fs, args[1:], func() string { return commandUsage(os.Args[1], os.Args[2:]) })
 
@@ -344,7 +344,7 @@ func cmdTaskFinish(args []string, verb string) {
 			body["candidate_revision"] = *candidateRevision
 		}
 		if *artifactsFile != "" {
-			data, err := os.ReadFile(*artifactsFile)
+			data, err := artifactjson.Read(*artifactsFile)
 			if err != nil {
 				fmt.Fprintln(os.Stderr, err)
 				clierr.Exit1()
