@@ -64,8 +64,8 @@ const COUNTS = { all: 2, group: 1, notes: 0, starred: 1, active: 0, archived: 1,
             await setField('inbox-chats-tag', '7'); await waitFor(`(window.__hist || []).some(p => p.tag_ids === '7')`, 'a read with the tag', 6000);
             check(`${label}: a Tag filter is tag_ids, with the earlier filters kept`, (await lastRead()).tag_ids === '7' && (await lastRead()).source_types === 'codex' && /Tag: Release/.test(await chipText()), await chipText());
             await setField('inbox-chats-from', '2026-10-01'); await setField('inbox-chats-to', '2026-10-20');
-            await waitFor(`(window.__hist || []).some(p => p.date_from === '2026-10-01' && p.date_to === '2026-10-20')`, 'a read with the dates', 6000);
-            check(`${label}: the dates are date_from and date_to and one chip`, /Dates: 2026-10-01 to 2026-10-20/.test(await chipText()), await chipText());
+            await waitFor(`(window.__hist || []).some(p => p.from === '2026-10-01' && p.to === '2026-10-20' && !!p.tz)`, 'a read with the dates', 6000);
+            check(`${label}: the dates are from, to and the browser's tz (days of its zone, task #25813) and one chip in the Calendar's words`, /Date: Thu 1 Oct to Tue 20 Oct/.test(await chipText()) && !(await lastRead()).date_from, await chipText());
             await setField('inbox-chats-agent', 'Frontend Dev', 'input'); await waitFor(`(window.__hist || []).some(p => p.agent_name === 'Frontend Dev')`, 'a read with the agent', 6000);
             check(`${label}: an Agent filter is agent_name`, (await lastRead()).agent_name === 'Frontend Dev');
             check(`${label}: the filters are kept in the browser for the folder`, /codex/.test(await ev(`localStorage.getItem('coral-inbox-chats-filters:chats') || ''`)));
@@ -82,8 +82,8 @@ const COUNTS = { all: 2, group: 1, notes: 0, starred: 1, active: 0, archived: 1,
             check(`${label}: Teams has the dates only`, (await labels()) === 'From|To', await labels());
             const bg = await ev(`(() => { const q = document.querySelector('.inbox-folder-toolbar .list-bar-search-row input[type=search]'); return q && { name: q.getAttribute('aria-label'), placeholder: q.getAttribute('placeholder') || '' }; })()`);
             check(`${label}: the Teams search box names teams, not chats (#12664)`, bg && bg.name === 'Search teams' && !/chats/i.test(bg.placeholder), JSON.stringify(bg));
-            await setField('inbox-chats-from', '2026-10-05'); await waitFor(`(window.__hist || []).some(p => p.type === 'group' && p.date_from === '2026-10-05')`, 'a board read with the date', 6000);
-            check(`${label}: its date is date_from beside type=group`, (await lastRead()).type === 'group' && (await lastRead()).date_from === '2026-10-05', JSON.stringify(await lastRead()));
+            await setField('inbox-chats-from', '2026-10-05'); await waitFor(`(window.__hist || []).some(p => p.type === 'group' && p.from === '2026-10-05')`, 'a board read with the date', 6000);
+            check(`${label}: its date is from (with tz) beside type=group`, (await lastRead()).type === 'group' && (await lastRead()).from === '2026-10-05' && !!(await lastRead()).tz, JSON.stringify(await lastRead()));
             await openFolder('chats', mobile, 'All chats'); await panel();
             check(`${label}: coming back to All chats, its filters are still on`, /CLI: Codex/.test(await chipText()) && /Tag: Release/.test(await chipText()), await chipText());
             await ev(`[...document.querySelectorAll('.inbox-folder-toolbar .list-bar-chip-all')].forEach(b => b.click()); true`); await settle(500);
