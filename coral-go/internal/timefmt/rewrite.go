@@ -21,6 +21,13 @@ type DB interface {
 // UPDATE <tbl> SET <col> = old WHERE rowid = <rowid>.
 const RewriteLogTable = "timestamp_rewrite_log"
 
+// DoneTable records each column Rewrite has walked to the end (tbl, col, at, unreadable). A finished column is not walked
+// again on a later start: its unreadable values stay as they are and are not counted again (#25702).
+const DoneTable = "timestamp_rewrite_done"
+
+// LogKeep is how long RewriteLogTable keeps a row; older rows are deleted at the end of a pass (#25702).
+const LogKeep = 30 * 24 * time.Hour
+
 // Result counts what one Rewrite pass did.
 type Result struct {
 	Rewritten  int // values changed to the stored shape
@@ -54,16 +61,28 @@ func Rewrite(ctx context.Context, db DB, cols []Column, batch int, pause time.Du
 			continue
 		}
 		if !created {
-			if _, err := db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS `+RewriteLogTable+` (tbl TEXT NOT NULL, col TEXT NOT NULL, row_id INTEGER NOT NULL, old TEXT NOT NULL, at TEXT NOT NULL)`); err != nil {
-				return res, err
+			for _, q := range []string{
+				`CREATE TABLE IF NOT EXISTS ` + RewriteLogTable + ` (tbl TEXT NOT NULL, col TEXT NOT NULL, row_id INTEGER NOT NULL, old TEXT NOT NULL, at TEXT NOT NULL)`,
+				`CREATE TABLE IF NOT EXISTS ` + DoneTable + ` (tbl TEXT NOT NULL, col TEXT NOT NULL, at TEXT NOT NULL, unreadable INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (tbl, col))`,
+			} {
+				if _, err := db.ExecContext(ctx, q); err != nil {
+					return res, err
+				}
 			}
 			created = true
 		}
+		if done, err := isDone(ctx, db, c); err != nil {
+			return res, err
+		} else if done {
+			continue
+		}
+		var colUnreadable int
 		last := int64(-1 << 62)
 		for ctx.Err() == nil {
 			n, next, r, err := rewriteBatch(ctx, db, c, last, batch)
 			res.Rewritten += r.Rewritten
 			res.Unreadable += r.Unreadable
+			colUnreadable += r.Unreadable
 			if err != nil {
 				return res, err
 			}
@@ -79,8 +98,26 @@ func Rewrite(ctx context.Context, db DB, cols []Column, batch int, pause time.Du
 		if err := ctx.Err(); err != nil {
 			return res, err
 		}
+		if _, err := db.ExecContext(ctx, `INSERT OR REPLACE INTO `+DoneTable+` (tbl, col, at, unreadable) VALUES (?, ?, ?, ?)`, c.Table, c.Column, Now(), colUnreadable); err != nil {
+			return res, err
+		}
+	}
+	if created {
+		if _, err := db.ExecContext(ctx, `DELETE FROM `+RewriteLogTable+` WHERE at < ?`, Format(time.Now().Add(-LogKeep))); err != nil {
+			return res, err
+		}
 	}
 	return res, nil
+}
+
+func isDone(ctx context.Context, db DB, c Column) (bool, error) {
+	rows, err := db.QueryContext(ctx, `SELECT 1 FROM `+DoneTable+` WHERE tbl = ? AND col = ?`, c.Table, c.Column)
+	if err != nil {
+		return false, err
+	}
+	defer rows.Close()
+	found := rows.Next()
+	return found, rows.Err()
 }
 
 func hasColumn(ctx context.Context, db DB, c Column) (bool, error) {
