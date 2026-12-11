@@ -40,7 +40,7 @@ function setJumpUnseen(n) {
     if (!p) return;
     const words = n ? `${n} new message${n === 1 ? '' : 's'}` : '';
     p.dot.hidden = !n; // a dot, no number: the count is in the name and the live region (the operator's restyle)
-    p.btn.title = p.btn.ariaLabel = n ? `Jump to latest, ${words}` : 'Jump to latest';
+    p.btn.setAttribute('aria-label', p.btn.title = n ? `Jump to latest, ${words}` : 'Jump to latest'); // the attribute, not .ariaLabel: Firefox before 119 has no ariaLabel (task #25860)
     if (p.status.textContent !== words) p.status.textContent = words; // announced politely when the count changes
 }
 
