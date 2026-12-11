@@ -8,7 +8,7 @@ const { coralReady } = require('./helpers/wait');
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const failures = [];
-    const check = (ok, what) => { if (!ok) failures.push(what); };
+    const check = require('./helpers/browser_check')(failures);
     const lit = () => ev(`[...document.querySelectorAll('.top-nav-tab[aria-current], .top-nav-tab.active')].map(b => b.id)`);
     const slots = () => ev(`[...document.querySelectorAll('.phone-nav-slot.active, .phone-nav-slot[aria-current]')].map(b => b.dataset.phoneNav)`);
     try {

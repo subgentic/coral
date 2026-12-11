@@ -11,7 +11,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const failures = [], T = '#group-table-view .needs-ledger', team = 'npr-' + Date.now().toString(36);
-    const check = (ok, what) => { if (!ok) failures.push(what); };
+    const check = require('./helpers/browser_check')(failures);
     const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
     const geo = needle => ev(`(() => { const tr = [...document.querySelectorAll('${T} .nl-row')].find(r => r.textContent.includes(${JSON.stringify(needle)})); if (!tr) return null; const vis = e => !!e && e.getClientRects().length > 0 && e.getBoundingClientRect().width > 1, r = e => e.getBoundingClientRect();
         const file = tr.classList.contains('nl-file'), title = tr.querySelector('.nl-title'), name = file ? title.querySelector('.nl-file-open') : title, own = file ? [...name.childNodes].find(n => n.nodeType === 3) : name, meta = file ? null : tr.querySelector('.nl-body > .nl-meta, .nl-body > .ir-mode-details > .nl-meta'), who = file ? tr.querySelector('.nl-side .ir-agent') : meta && meta.querySelector('.agent-link, a, button, span'), waits = [...tr.querySelectorAll('.nl-when')].filter(vis), wait = waits[0], icon = tr.querySelector(':scope > .ir-kind');

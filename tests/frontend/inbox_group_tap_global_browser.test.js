@@ -13,7 +13,7 @@ const { quietLaunchNotice, restoreLaunchNotice } = require('./helpers/launch_not
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const team = 'group-tap-' + Date.now().toString(36);
     const failures = [];
-    const check = (ok, what) => { if (!ok) failures.push(what); };
+    const check = require('./helpers/browser_check')(failures);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Page.addScriptToEvaluateOnNewDocument({ source: "localStorage.removeItem('coral-inbox-group-review-goal');localStorage.removeItem('coral-inbox-group-mode'); localStorage.removeItem('coral-inbox-task-open');" });
         for (const [w, h, mobile] of [[1280, 900, false], [390, 844, true]]) {

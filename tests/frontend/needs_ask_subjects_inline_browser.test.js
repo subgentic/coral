@@ -10,7 +10,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const failures = [];
-    const check = (ok, what) => { if (!ok) failures.push(what); };
+    const check = require('./helpers/browser_check')(failures);
     const T = '#group-table-view', S = `(window.__coralStatic || '/static/')`;
     try {
         await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: 1, y: 1 });
