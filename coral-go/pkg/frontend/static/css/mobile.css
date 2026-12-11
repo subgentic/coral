@@ -467,7 +467,7 @@
     }
 
     /* One side-panel toggle on a phone, the agent bar's, while an agent is on screen (#7063); every other page keeps the top bar's */
-    body:has(#live-session-view:not([style*="display:none"]):not([style*="display: none"])) #panel-toggle-btn {
+    body[data-deep~="d-live-session"]:not(#_):not(._) #panel-toggle-btn {
         display: none !important;
     }
 
@@ -1247,7 +1247,7 @@
 @media (max-width: 767px) {
     .live-view-toggle-btn, .terminal-header-actions .terminal-header-btn, .terminal-header-actions .terminal-header-btn.terminal-fit-width-btn, .terminal-header-actions .terminal-header-btn.terminal-copy-screen-btn, #terminal-open-window-link, #popout-panel-toggle-btn { min-width: var(--control-touch-height, 44px); min-height: var(--control-touch-height, 44px); justify-content: center; }
     .attach-image-btn { right: 2px; top: 0; }
-    .command-editor:has(> .attach-image-btn) textarea { padding-right: 50px !important; }
+    .command-editor[data-kids~="k-attach-btn"] textarea { padding-right: 50px !important; }
 }
 
 /* The on-screen keyboard is open in the Terminal view (#6694): the terminal needs the rows more than the banner, the chips and the status bar; the key bar and a one-line message box stay. keyboard_open.js sets kb-open. */
@@ -1448,8 +1448,8 @@
     body.phone-nav-on #inbox-view:not([data-phone-item]):has(> #inbox-frame) { padding-bottom: calc(var(--phone-bar-h) + env(safe-area-inset-bottom, 0px)); }
     /* The same for the Hub's other framed pages (#13328): Tasks and Saved are an .inbox-frame inside #group-table-view (#13104's selector matched only the Inbox frame, a direct child of #inbox-view), and Artifacts is a frame in #artifacts-view: no New button over them, so no 96 px above the bar. */
     body.phone-nav-on #group-table-view:has(.inbox-frame), body.phone-nav-on #artifacts-view:has(> .inbox-frame) { padding-bottom: calc(var(--phone-bar-h) + env(safe-area-inset-bottom, 0px)); }
-    body:has(#inbox-view[data-phone-item]) .phone-nav { display: none; } /* a task or a message opened in the Inbox is a page of its own: the nav goes while it is open */
-    body.agent-home-active:has(#mobile-agent-list .empty-launch) .phone-fab { display: none; } /* an empty page has its own New agent button */
+    body[data-deep~="d-inbox-item"]:not(#_) .phone-nav { display: none; } /* a task or a message opened in the Inbox is a page of its own: the nav goes while it is open */
+    body.agent-home-active[data-deep~="d-empty-launch"]:not(#_) .phone-fab { display: none; } /* an empty page has its own New agent button */
     body.agent-home-active .phone-fab-menu:not([hidden]), body[data-phone-fab="automations"] .phone-fab-menu:not([hidden]) { position: fixed; right: 16px; bottom: calc(var(--phone-bar-h) + 88px + env(safe-area-inset-bottom, 0px)); z-index: 42; display: flex; flex-direction: column; min-width: 180px; }
 }
 
@@ -1480,9 +1480,9 @@
     body[data-hub-state="disconnected"] .phone-bar .phone-account-btn::after { background: var(--warning); }
 }
 @media (max-width: 600px) {
-    body[data-phone-fab="automations"]:has(#group-table-view[data-group="automations:queue"]) .phone-fab { display: none; } /* the Queue folder has nothing to create: no + there (#13651) */
+    body[data-phone-fab="automations"][data-deep~="d-queue-folder"]:not(#_) .phone-fab { display: none; } /* the Queue folder has nothing to create: no + there (#13651) */
     body[data-phone-fab="automations"] .automations-create, body[data-phone-fab="automations"] .automations-act { display: none; } /* the + at the bottom right makes a job or a workflow: the toolbar's create buttons are not drawn (#11239 slice A) */
-    body:has(#scheduler-view[data-phone-item]:not([style*="display: none"])) .phone-nav, body:has(#scheduler-view[data-phone-item]:not([style*="display: none"])) .phone-fab, body:has(#workflows-view[data-phone-item]:not([style*="display: none"])) .phone-nav, body:has(#workflows-view[data-phone-item]:not([style*="display: none"])) .phone-fab, body:has(#docs-view[data-phone-item]:not([style*="display: none"])) .phone-nav, body:has(#cost-dashboard-view[data-phone-item]:not([style*="display: none"])) .phone-nav, body:has(#servers-view[data-phone-item]:not([style*="display: none"])) .phone-nav { display: none; } /* a job or a workflow opened is a page of its own (a drill-down): no nav and no + over its footer */
+    body[data-deep~="d-nav-off"]:not(#_):not(._) .phone-nav, body[data-deep~="d-fab-off"]:not(#_):not(._) .phone-fab { display: none; } /* a job or a workflow opened is a page of its own (a drill-down): no nav and no + over its footer */
 }
 
 /* The Home list's per-row and per-team ⋯ is a 44 px button on a phone (#11281), not a 24 px box with a hidden hit area: the rows are 44 px high already */
@@ -1492,7 +1492,7 @@
 }
 
 @media (max-width: 600px) {
-    body:has(:is(#inbox-view, #scheduler-view, #workflows-view, #docs-view, #cost-dashboard-view, #servers-view)[data-phone-item]:not([style*="display: none"])) header.top-bar { display: none; } /* an item opened is a drill-down: its own bar (the arrow and the title) replaces the page's pill (#11239 slice B) */
+    body[data-deep~="d-any-item"]:not(#_):not(._) header.top-bar { display: none; } /* an item opened is a drill-down: its own bar (the arrow and the title) replaces the page's pill (#11239 slice B) */
 }
 
 @media (max-width: 639px) {

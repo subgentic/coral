@@ -57,10 +57,10 @@
 /* Add image (#6088, moved by #6347): an icon in the top-right corner of the text box, the card's one extra control, where the eye ends the first line, not at the left of the text; the box makes room for it on the right. 32 px with a mouse, 44 px on a touch screen. */
 .attach-image-btn { position: absolute; right: 6px; top: 8px; z-index: 1; } /* a quiet dense .btn-icon (#9332), placed in the box's corner */
 .attach-image-btn .material-icons { font-size: var(--fs-2xl); }
-.command-editor:has(> .attach-image-btn) textarea { padding-right: 44px !important; }
+.command-editor[data-kids~="k-attach-btn"] textarea { padding-right: 44px !important; }
 @media (pointer: coarse) {
     .attach-image-btn { right: 2px; top: 0; }
-    .command-editor:has(> .attach-image-btn) textarea { padding-right: 50px !important; }
+    .command-editor[data-kids~="k-attach-btn"] textarea { padding-right: 50px !important; }
 }
 /* Not offered while the agent sleeps, and dimmed when the hub or the popout says the terminal is not for typing (as the Send buttons are). */
 #command-pane.agent-sleeping .attach-image-btn { display: none; }

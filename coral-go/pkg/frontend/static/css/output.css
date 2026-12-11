@@ -145,7 +145,7 @@ body.panel-dragging .preview-pane {
     .preview-pane.preview-phone-full .preview-tab { max-width: 100%; box-sizing: border-box; }
     .preview-pane.preview-phone-full .preview-tab-name { min-width: 0; }
     .preview-pane.preview-phone-full .preview-tab-close { min-width: 44px; min-height: 44px; }
-    body:has(.preview-pane.preview-phone-full) .agentic-state.mobile-panel-overlay { z-index: 90; }
+    body[data-deep~="d-preview-full"]:not(._) .agentic-state.mobile-panel-overlay { z-index: 90; }
 }
 
 .preview-tabs {

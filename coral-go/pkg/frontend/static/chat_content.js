@@ -61,8 +61,8 @@ export function lastContent(container) {
 }
 
 export function appendContent(container, el) {
-    const firstChrome = Array.from(container.children).find(c => c.matches(TRAILING_CHROME));
-    container.insertBefore(el, firstChrome || null);
+    const last = lastContent(container); // from the end: a scan from the top was O(turns) per insert (task #25535)
+    container.insertBefore(el, last ? last.nextElementSibling : container.firstElementChild);
 }
 
 // newGroup starts a group of its own even when the last element is one (a caller that wants its step apart from the run before it).
