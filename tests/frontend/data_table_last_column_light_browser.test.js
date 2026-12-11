@@ -24,7 +24,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
     const handle = key => ev(`(() => { const r = document.querySelector('#dt-host th[data-key="${key}"] .dt-resize').getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; })()`);
     const mouse = (type, x, y) => client.Input.dispatchMouseEvent({ type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
     const drag = async (key, dx) => { const h = await handle(key); await mouse('mouseMoved', h.x, h.y); await mouse('mousePressed', h.x, h.y); for (let i = 1; i <= 6; i++) await mouse('mouseMoved', h.x + Math.round(dx * i / 6), h.y); await mouse('mouseReleased', h.x + dx, h.y); await new Promise(r => setTimeout(r, 250)); }; // sleep-ok: the table lays out
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     // the focus ring of the focused element: where it is drawn (the box grown by the outline's offset and width) against the header cell that clips it, and its colour against the header's background
     const ring = sel => ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; e.focus(); const cs = getComputedStyle(e), r = e.getBoundingClientRect(), th = e.closest('th').getBoundingClientRect();
         const grow = (parseFloat(cs.outlineOffset) || 0) + (parseFloat(cs.outlineWidth) || 0);

@@ -29,7 +29,7 @@ const HEX = crypto.createHash('sha256').update(TODO_HTML).digest('hex');
 (async () => {
     const { client, Page, Runtime, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const S = `(window.__coralStatic || '/static/')`;
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const sleep = ms => new Promise(r => setTimeout(r, ms));
     const evalIn = async (sessionId, frameId, expr) => {
         const { executionContextId } = await client.send('Page.createIsolatedWorld', { frameId, worldName: 'probe-' + Date.now() }, sessionId);

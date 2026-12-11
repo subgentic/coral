@@ -8,7 +8,7 @@ const { coralReady } = require('./helpers/wait');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const state = () => ev(`(() => { const o = {}; for (const h of document.querySelectorAll('#docs-nav-list .sgroup-header')) { const k = h.dataset.group; o[k] = { expanded: h.querySelector('.group-chevron').getAttribute('aria-expanded'), rows: 0 }; } let cur = null; for (const li of document.querySelectorAll('#docs-nav-list > li')) { if (li.classList.contains('sgroup-header')) cur = li.dataset.group; else if (cur && li.querySelector('[data-doc]')) o[cur].rows++; } return o; })()`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
