@@ -36,7 +36,7 @@ const FILES = `(() => {
 (async () => {
     const { client, Page, ev, waitFor, PRELOAD, install } = await connect();
     const { waitStable } = require('./helpers/wait').bind(ev);
-    const shot = async name => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const open = async theme => {
         await ev(`document.documentElement.setAttribute('data-theme', ${JSON.stringify(theme)}); (async () => { const pp = await import((window.__coralStatic || '/static/') + 'preview_pane.js'); pp.openPreviewTab('src/main.go', 1, { mode: 'diff', diff: true }); return true; })()`);
         await waitFor(`!!document.querySelector('#preview-pane .cm-editor') && document.querySelectorAll('#preview-pane .cm-changedLine').length === 2`, `the ${theme} diff`, 8000);

@@ -12,7 +12,7 @@ const { coralReady } = require('./helpers/wait');
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const board = 'goal-head-' + Date.now().toString(36);
     const api = (method, url, body) => ev(`fetch(${JSON.stringify(url)}, {method:${JSON.stringify(method)},headers:{'Content-Type':'application/json'},body:${JSON.stringify(JSON.stringify(body))}}).then(async r => ({status:r.status,body:await r.json()}))`);
-    const shot = async name => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const load = async (url, fs16, theme) => { await Page.navigate({ url: BASE + url }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings'); await ev(`document.documentElement.style.fontSize = '${fs16}px'; document.documentElement.setAttribute('data-theme', '${theme}'); true`); };
     const M = '#inbox-page';
     const read = () => ev(`(() => { const acts = document.querySelector('${M} .goal-head-actions'), vis = e => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden', r = e => e.getBoundingClientRect();

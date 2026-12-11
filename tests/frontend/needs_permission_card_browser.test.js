@@ -12,7 +12,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const failures = [], T = '#group-table-view .needs-ledger', S = `(window.__coralStatic || '/static/')`;
     const check = require('./helpers/browser_check')(failures);
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const AGENT = { name: 'be', session_id: '00000001-0000-4000-8000-000000000001', agent_type: 'claude', server: 'local', status: 'idle', display_name: 'Backend Dev', working_directory: '/repo/be', waiting_for_input: true, waiting_kind: 'permission', waiting_summary: 'Do you trust the files in this folder?', waiting_since: new Date(Date.now() - 120000).toISOString() };
     const TRUST = { title: 'Do you trust the files in this folder?', question: 'Do you trust the files in this folder?\nOnly continue for a folder you made or got from someone you trust.', target: '/home/me/Coral/team-a', unnumbered: true, ask_id: 'ask1', options: [{ n: 1, label: 'Yes, I trust this folder', action: 'select' }, { n: 2, label: 'No, exit', action: 'select' }] };
     const setCard = po => ev(`window.__card = ${JSON.stringify(po)}; window.__reads = 0; window.__posts = []; true`);

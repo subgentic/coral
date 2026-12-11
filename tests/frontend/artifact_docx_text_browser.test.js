@@ -40,7 +40,7 @@ const ARCHIVE = zip([['notes/readme.txt', 'Plain notes for the plan.'], ['notes/
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
-    const shot = async name => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const problems = [], check = (ok, what) => { if (!ok) problems.push(what); };
     let sid = null, name = null;
     // What a host shows: the text block (its paragraphs, whether anything in it is an element other than a <p>), the card, and where they sit.

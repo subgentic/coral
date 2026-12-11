@@ -14,7 +14,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
     const team = 'nc-' + Date.now().toString(36);
     const problems = [];
     const check = (label, cond, detail) => { if (!cond) problems.push(`${label}${detail !== undefined ? ': ' + detail : ''}`); };
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; require('node:fs').mkdirSync(d, { recursive: true }); require('node:fs').writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [w, h, scenario] of [[1280, 900, 'read'], [1800, 1000, 'read'], [1280, 900, 'mixed'], [1800, 1000, 'mixed']]) {

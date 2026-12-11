@@ -11,7 +11,7 @@ const { framesJs } = require('./helpers/wait');
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const found = [];
     let measured = 0;
-    const shot = async name => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const base = o => Object.assign({ name: 'coral-go', display_name: '', agent_type: 'claude', summary: 'Review diff', model: 'claude-opus-5-5', effort: 'high', branch: 'main', repo_name: 'coral', working_directory: '/work/coral-project', context_pct: 10, working: false, waiting_for_input: false, not_started: false, stuck: false, sleeping: true, awaiting_user: false, done: false, board_project: 'sleepy-team', board_unread: 0, staleness_seconds: 3600 }, o);
     // One team with an awake orchestrator and six sleeping workers: more than three asleep fold into the summary row; three of them came back asleep after a restart.
     const ROWS = [

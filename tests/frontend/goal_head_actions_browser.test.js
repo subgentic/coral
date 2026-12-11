@@ -12,7 +12,7 @@ const { coralReady } = require('./helpers/wait');
     const board = 'goal-head-' + Date.now().toString(36);
     const TITLE = 'A goal with a title long enough to wrap onto a second line on a phone';
     const api = (method, url, body) => ev(`fetch(${JSON.stringify(url)}, {method:${JSON.stringify(method)},headers:{'Content-Type':'application/json'},body:${JSON.stringify(JSON.stringify(body))}}).then(async r => ({status:r.status,body:await r.json()}))`);
-    const shot = async name => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const load = async url => { await Page.navigate({ url: BASE + url }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings'); };
     const probe = mount => ev(`(() => {
         const root = document.querySelector(${JSON.stringify(mount)}), head = root && root.querySelector('.goal-back-row'), q = s => head && head.querySelector(s);

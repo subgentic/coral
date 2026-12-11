@@ -42,7 +42,7 @@ const problems = [];
             assert.ok(await ev(`!!(${rowOf(words)})`), `${who}: its row is listed`);
             assert.ok(await ev(`!!(${rowOf(words)}).querySelector('.ir-more')`),who+': Dismiss is reached through More');
         }
-        const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; require('node:fs').mkdirSync(d, { recursive: true }); require('node:fs').writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+        const shot = require('./helpers/browser_shot')(Page);
         const toasts = () => ev(`[...document.querySelectorAll('#toast-host .toast')].map(t => { const m = t.querySelector('.toast-message'), lh = parseFloat(getComputedStyle(m).lineHeight) || 20; return { text: m.textContent, action: (t.querySelector('.toast-action') || {}).textContent || '', lines: Math.round(m.getBoundingClientRect().height / lh) }; })`);
         const ids = (id, remove) => remove ? { session_id: id, agent_type: 'claude', remove: true } : { session_id: id, agent_type: 'claude' };
         // an input prompt: one press takes it out of Needs you, the count drops, and it stays out when the list is drawn again

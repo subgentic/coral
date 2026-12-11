@@ -13,7 +13,7 @@ const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwA
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const S = `(window.__coralStatic || '/static/')`;
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; require('node:fs').mkdirSync(d, { recursive: true }); require('node:fs').writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const STUB = `(() => {
         const real = window.fetch; window.__up = []; window.__posts = []; window.__cs = []; window.__next = 1; window.__n = 0; window.__slow = false; window.__fail = false; window.__release = null; window.__origReads = 0; window.__changes = [];
         const png = Uint8Array.from(atob(${JSON.stringify(PNG)}), c => c.charCodeAt(0));

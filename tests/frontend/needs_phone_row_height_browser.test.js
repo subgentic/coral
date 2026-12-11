@@ -12,7 +12,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const failures = [], team = 'rowh-' + Date.now().toString(36), T = '#group-table-view .needs-ledger', S = `(window.__coralStatic || '/static/')`;
     const check = require('./helpers/browser_check')(failures);
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const w of [390, 412]) for (const theme of ['light', 'dark']) {

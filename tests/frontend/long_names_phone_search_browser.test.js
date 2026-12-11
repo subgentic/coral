@@ -10,7 +10,7 @@ const { coralReady } = require('./helpers/wait');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
-    const shot = async name => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const sleep = ms => new Promise(r => setTimeout(r, ms)); // sleep-ok: layout settles over frames after a viewport change; there is no completion event
     const NAMES = ['release-engineering-coordinator-4-9', 'release-engineering-coordinator-4-7', 'backend-platform-reliability-engineer-4-1', 'backend-platform-reliability-engineer-4-2', 'qa', 'frontend-accessibility-reviewer-4-3', 'Frontend Dev Teams UI', 'Security Reviewer Windows', 'Data Science & Dashboarding', 'Supercalifragilisticexpialidocious'];
     const PLAIN = ['Supercalifragilisticexpialidocious', 'Data Science & Dashboarding']; // no word of 10 characters or fewer ends them: the plain end ellipsis

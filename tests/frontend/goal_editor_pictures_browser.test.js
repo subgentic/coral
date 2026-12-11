@@ -18,7 +18,7 @@ const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwA
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const problems = [];
     const check = (label, cond, detail) => { if (!cond) problems.push(`${label}${detail !== undefined ? ': ' + detail : ''}`); };
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; require('node:fs').mkdirSync(d, { recursive: true }); require('node:fs').writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const file = (name) => `new File([Uint8Array.from(atob('${PNG}'), c => c.charCodeAt(0))], '${name}', { type: 'image/png' })`;
     const thumbs = () => ev(`[...document.querySelectorAll('.goal-editor .ac-thumb')].map(t => ({ ready: !t.classList.contains('ac-thumb-uploading') && !t.classList.contains('ac-thumb-failed'), w: Math.round(t.getBoundingClientRect().width), markup: !!t.querySelector('.ac-thumb-markup:not([hidden])'), remove: !!t.querySelector('.ac-thumb-remove') }))`);
     const label = () => ev(`document.getElementById('goal-picbox-label').textContent`);

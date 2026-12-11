@@ -15,7 +15,7 @@ const LINK_X = { link_id: 'lnk-0000000d', hub_origin: 'https://h.example.com/<b>
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const S = `(window.__coralStatic || '/static/')`;
-    const shot = async name => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const text = sel => ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); return e ? e.textContent.replace(/\\s+/g, ' ').trim() : null; })()`);
     const set = async (st, links) => { await ev(`(async () => { window.__st = ${JSON.stringify(st)}; window.__links = ${JSON.stringify(links)}; const p = document.getElementById('settings-cloud')._cloudPanel; p.linksAt = 0; await window.__cc.loadCloudStatus(); await p.loadLinks(); return true; })()`); };
     const rows = () => ev(`[...document.querySelectorAll('#settings-cloud-links .settings-cloud-link-name')].map(n => n.textContent)`);
