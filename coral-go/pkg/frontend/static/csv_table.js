@@ -4,6 +4,7 @@
  * nothing is exported to one. At most 5,000 records are drawn (the status says "of" how many there are) and at most 2 MB of text is read, so a huge file cannot freeze the page. */
 import { importOnce } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
+import { debounce } from './debounce.js';
 const { parseDelimited, delimiterFor, numberOf, columnIsNumeric, MAX_ROWS, MAX_COLS, MAX_CHARS } = await importOnce('./csv_parse.js'); // lazy: its failure is retried
 const DT = await importOnce('./data_table.js'); // the one table (#7743)
 await loadStyles('csv_table.css');
@@ -89,8 +90,7 @@ export function renderCsvTable(body, content, opts = {}) {
     }
     tableBtn.addEventListener('click', () => show('table'));
     rawBtn.addEventListener('click', () => show('raw'));
-    let timer = 0;
-    filter.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => { q = filter.value.trim().toLowerCase(); draw(); }, 120); });
+    filter.addEventListener('input', debounce(() => { q = filter.value.trim().toLowerCase(); draw(); }, 120));
     draw(); show('table');
     return { view, get mode() { return mode; } };
 }

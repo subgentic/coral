@@ -9,6 +9,7 @@ import { isCloud, nativeSaved, sessionServer, normServer, splitKey, serverFetch,
 import { dockKind, onDockPage } from './dock_page.js';
 import { scopeOf, withScope, ALL } from './saved_scope.js';
 import { setInboxCount } from './inbox_tab.js'; // the count on the Inbox's Saved tab
+import { debounce } from './debounce.js';
 
 // The bookmark is an inline SVG (the shape the Team Artifacts' Keep button uses), filled when saved: the Material Icons subset has no bookmark.
 const BOOKMARK_SVG = '<svg class="bm" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2.5h8v11L8 10.5l-4 3z"/></svg>';
@@ -161,7 +162,6 @@ document.addEventListener('keydown', (e) => {
 });
 
 // The Inbox's Saved folder shows how many are open; refreshed at start and whenever the list changes.
-let countTimer = 0;
 export const setSavedCount = n => setInboxCount('saved', n);
 /** The number on the dock's Saved tab: the open items of the page's own scope (an agent or a team), where the Inbox's Saved folder counts everything. */
 export function setScopedCount(n) {
@@ -186,20 +186,17 @@ let countScopeKey = ''; // the scope the count on screen is of
 const openOf = (servers, scope) => Promise.all(servers.map(id => serverFetch(id, '/api/saved' + withScope('?limit=0', scope)).then(r => (r.ok ? r.json() : null)).then(d => (d && d.open) || 0).catch(() => 0))).then(c => c.reduce((a, b) => a + b, 0));
 /** The scope's kind on the body: the right sidebar has a Saved tab only for an agent's or a team's page (the CSS follows it), the Inbox's Saved list is everything's. */
 function syncScopeAttr() { const k = currentScope().kind; if (document.body.getAttribute('data-saved-scope') !== k) document.body.setAttribute('data-saved-scope', k); }
-function refreshSavedCount() {
-    clearTimeout(countTimer);
-    countTimer = setTimeout(async () => {
-        if (isCloud()) return;
-        // The top bar's number is everything, on every page (#4905): this server's open items and every online registered server's, in hub mode (a server that does not answer counts none).
-        const everywhere = [LOCAL_SERVER, ...(state.hub ? (state.servers || []).filter(s => s && s.id && s.id !== LOCAL_SERVER && s.status === 'online').map(s => s.id) : [])];
-        // The dock's Saved tab counts the page's own scope (an agent or a team), on the server it belongs to (#4792).
-        const scope = currentScope();
-        countScopeKey = scope.key;
-        const [all, own] = await Promise.all([openOf(everywhere, ALL), scope.kind === 'all' ? Promise.resolve(0) : openOf([scope.server], scope)]);
-        setSavedCount(all);
-        setScopedCount(scope.kind === 'all' ? all : own); // (everything's scope has no Saved tab in the dock; its count is the same number)
-    }, 50);
-}
+const refreshSavedCount = debounce(async () => {
+    if (isCloud()) return;
+    // The top bar's number is everything, on every page (#4905): this server's open items and every online registered server's, in hub mode (a server that does not answer counts none).
+    const everywhere = [LOCAL_SERVER, ...(state.hub ? (state.servers || []).filter(s => s && s.id && s.id !== LOCAL_SERVER && s.status === 'online').map(s => s.id) : [])];
+    // The dock's Saved tab counts the page's own scope (an agent or a team), on the server it belongs to (#4792).
+    const scope = currentScope();
+    countScopeKey = scope.key;
+    const [all, own] = await Promise.all([openOf(everywhere, ALL), scope.kind === 'all' ? Promise.resolve(0) : openOf([scope.server], scope)]);
+    setSavedCount(all);
+    setScopedCount(scope.kind === 'all' ? all : own); // (everything's scope has no Saved tab in the dock; its count is the same number)
+}, 50);
 document.addEventListener('coral:saved-changed', refreshSavedCount);
 document.addEventListener('coral:route-changed', () => { syncScopeAttr(); if (currentScope().key !== countScopeKey) refreshSavedCount(); }); // another agent or team on screen: its own count
 onDockPage(syncScopeAttr); // another kind of page: the sidebar's Saved tab and the sidebar itself follow the scope

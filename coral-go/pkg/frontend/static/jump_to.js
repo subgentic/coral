@@ -10,8 +10,9 @@ import { menuMove } from './menu_keys.js';
 import { importOnce } from './import_once.js';
 import { searchAllChats, showShortcuts } from './shortcuts.js';
 import { sessionServer, serverFetch, sessionTeamKey, keyLabel, isCloud } from './server_base.js';
+import { debounce } from './debounce.js';
 
-let matches = [], current = -1, timer = 0, seq = 0, mode = 'jump', goals = [];
+let matches = [], current = -1, seq = 0, mode = 'jump', goals = [];
 const $ = id => document.getElementById(id);
 const label = s => s.display_name || s.name || 'Agent';
 const here = () => state.selectedTeam || (state.currentSession && sessionTeamKey(state.currentSession)) || ''; // the team the person is in: its page, or its agent's
@@ -71,7 +72,7 @@ export function openJumpTo(as = 'jump') {
     mode = as;
     if (!modal.dataset.wired) {
         modal.dataset.wired = '1';
-        input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(search, 150); });
+        input.addEventListener('input', debounce(() => search(), 150));
         $('jump-list').addEventListener('mousedown', e => e.preventDefault()); // the box keeps the focus
         $('jump-list').addEventListener('click', e => choose([...$('jump-list').children].indexOf(e.target.closest('li'))));
         input.addEventListener('keydown', e => {
