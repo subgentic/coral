@@ -6,6 +6,7 @@ package routes
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -31,6 +32,9 @@ const maxTeamArtifactTeams = 50
 
 // maxTeamArtifactTeamFilter bounds the team names one request may give.
 const maxTeamArtifactTeamFilter = 50
+
+// allListHeadersAfter is how long a build of the list may run before its status and headers are sent (#25824).
+var allListHeadersAfter = time.Second
 
 var allTeamArtifactParamNames = func() map[string]bool {
 	m := map[string]bool{"team": true}
@@ -112,119 +116,195 @@ func (h *BoardHandler) ListAllTeamArtifacts(w http.ResponseWriter, r *http.Reque
 	artifactsRev := h.bs.ArtifactsRevision("") // read BEFORE the data: a write during the build leaves the kept answer older than the next token
 	countKey, countable := countKeyFor(r, artifactsRev, vals.Encode(), limit, offset, vals.Get("cursor") != "")
 	builtAt := h.itemsCache.clock()
-	if countable {
-		if resp, ok := h.countCache.get(countKey, builtAt); ok {
+	build := func(r *http.Request) (map[string]any, string) {
+		projects, err := h.bs.ListProjects(r.Context())
+		if err != nil {
+			return nil, "could not list artifacts"
+		}
+		wanted := map[string]bool{}
+		for _, t := range teams {
+			wanted[t] = true
+		}
+		var items, pool []teamArtifact // pool: rows of the teams not asked for, kept only for the team facet
+		var refs []teamArtifactTeamRef
+		truncated, cut := false, false
+		var failedBoards []string
+		walked := 0
+		for _, p := range projects {
+			label := p.BoardLabel
+			if label == "" {
+				label = p.Project
+			}
+			unwanted := len(teams) > 0 && !wanted[p.Project] && !wanted[label]
+			if unwanted && !(tq != nil && hasFacet(tq.facets, "team")) {
+				continue
+			}
+			if walked == maxTeamArtifactTeams {
+				cut = true
+				break
+			}
+			walked++
+			rows, scanCut, err := h.projectArtifactItems(r, p.Project, "")
+			if err != nil {
+				failedBoards = append(failedBoards, p.Project)
+				continue
+			}
+			truncated = truncated || scanCut
+			for i := range rows {
+				rows[i].BoardID, rows[i].Team = p.Project, label
+			}
+			if unwanted { // read only so the team facet can offer it (facets=team): it is no part of the list, its count or its refs
+				pool = append(pool, rows...)
+				continue
+			}
+			if len(rows) > 0 {
+				refs = append(refs, teamArtifactTeamRef{BoardID: p.Project, Team: label, All: filesOrVersions(tq, rows)})
+			}
+			items = append(items, rows...)
+		}
+		// The files of agents that belong to no team (their own Artifacts tab lists them, GET /api/session-artifacts) are one more "team" of this list, so the Inbox does not say 0 artifacts for a pasted
+		// screenshot that the agent's tab shows (#10312). Each file is listed once: one a team's list already holds is not repeated.
+		if len(teams) == 0 || wanted[noTeamLabel] || wanted["No team"] || wanted[noTeamBoardID] { // the no-team files are asked for by their label or by the key they are kept under (#13910: a client that walks by board id)
+			if rows := h.standaloneUploadItems(r, items, projects); len(rows) > 0 {
+				for i := range rows {
+					rows[i].Team, rows[i].BoardID = noTeamLabel, noTeamBoardID // the board key a file for review is kept under (#13527): the Inbox reads the row as a review of that key
+				}
+				refs = append(refs, teamArtifactTeamRef{BoardID: noTeamBoardID, Team: noTeamLabel, All: filesOrVersions(tq, rows)})
+				items = append(items, rows...)
+			}
+		}
+		// The key of a file names its team, so the files of the whole list are the files of each team's rows added up: the count is what the refs already hold, not a second collapse of every row (#20396).
+		all := 0
+		for _, ref := range refs {
+			all += ref.All
+		}
+		// with versions=newest the unfiltered count is files, as the total and the team route's own all are (#11700, #13151)
+		tq.crossTeam = true
+		if len(pool) > 0 { // facets=team with a team asked for: the rows of the other teams join the pass, the asked-for teams stay the list (the team= filter), and the team facet leaves that filter out (#13378)
+			items = append(items, pool...)
+			tq.teams = teams
+		}
+		sel, err := h.selectTeamArtifacts(r, items, limit, offset, tq)
+		if err != nil {
+			return nil, "could not list artifacts"
+		}
+		h.addWaitsOnThis(r, "", sel.page) // each row names its own board
+		h.attachSeriesVersions(sel.page, "")
+		h.attachOpenedVersions(r, sel.page)
+		if refs == nil {
+			refs = []teamArtifactTeamRef{}
+		}
+		anchor := ""
+		if len(projects) > 0 {
+			anchor = projects[0].Project
+		}
+		resp := map[string]any{"artifacts_board": anchor,
+			"artifacts_rev": artifactsRev,
+			"artifacts":     sel.page, "limit": limit, "offset": sel.start, "has_more": sel.hasMore, "truncated": truncated || cut,
+			"total": sel.total, "all": all, "teams": refs,
+		}
+		if tq.starredFirst {
+			resp["starred_total"] = sel.starredTotal
+		}
+		if len(failedBoards) > 0 { // a team whose rows could not be read: the list says so and carries the others (#13910), never a quietly short list
+			resp["partial"], resp["failed_boards"] = true, failedBoards
+		}
+		if sel.next != "" {
+			resp["next_cursor"] = sel.next
+		}
+		if len(sel.tags) > 0 {
+			resp["tag_counts"] = sel.tags
+		}
+		if sel.facets != nil {
+			resp["facets"] = sel.facets
+		}
+		return resp, ""
+	}
+	// built runs build and answers with it. A walk that takes longer than allListHeadersAfter sends the status and headers first (a body that is JSON from its first byte on, so the Hub's first-byte budget is
+	// met by a slow tree) and the body when it is done.
+	built := func(build func(*http.Request) (map[string]any, string)) (map[string]any, string) {
+		type result struct {
+			resp map[string]any
+			msg  string
+		}
+		ch := make(chan result, 1)
+		go func() { resp, msg := build(r); ch <- result{resp, msg} }()
+		timer := time.NewTimer(allListHeadersAfter)
+		defer timer.Stop()
+		var res result
+		select {
+		case res = <-ch:
+			if res.msg != "" {
+				errInternalServer(w, res.msg)
+			} else {
+				writeJSON(w, http.StatusOK, res.resp)
+			}
+			return res.resp, res.msg
+		case <-timer.C:
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		if f, ok := w.(http.Flusher); ok {
+			f.Flush()
+		}
+		res = <-ch
+		if res.msg != "" { // the status is sent: the body says what went wrong
+			res.resp = map[string]any{"error": res.msg}
+		}
+		_ = json.NewEncoder(w).Encode(res.resp)
+		return res.resp, res.msg
+	}
+	if !countable {
+		built(build)
+		return
+	}
+	// A count-only ask is answered from what was kept whenever there is something (#25824): a fresh answer as it is, a stale one while a single background build makes the next. Only the very first ask of a
+	// key walks, and the asks that arrive together share that walk.
+	for {
+		resp, state := h.countCache.get(countKey, builtAt)
+		if state == countFresh {
 			writeJSON(w, http.StatusOK, resp)
 			return
 		}
-	}
-	projects, err := h.bs.ListProjects(r.Context())
-	if err != nil {
-		errInternalServer(w, "could not list artifacts")
-		return
-	}
-	wanted := map[string]bool{}
-	for _, t := range teams {
-		wanted[t] = true
-	}
-	var items, pool []teamArtifact // pool: rows of the teams not asked for, kept only for the team facet
-	var refs []teamArtifactTeamRef
-	truncated, cut := false, false
-	var failedBoards []string
-	walked := 0
-	for _, p := range projects {
-		label := p.BoardLabel
-		if label == "" {
-			label = p.Project
-		}
-		unwanted := len(teams) > 0 && !wanted[p.Project] && !wanted[label]
-		if unwanted && !(tq != nil && hasFacet(tq.facets, "team")) {
-			continue
-		}
-		if walked == maxTeamArtifactTeams {
-			cut = true
-			break
-		}
-		walked++
-		rows, scanCut, err := h.projectArtifactItems(r, p.Project, "")
-		if err != nil {
-			failedBoards = append(failedBoards, p.Project)
-			continue
-		}
-		truncated = truncated || scanCut
-		for i := range rows {
-			rows[i].BoardID, rows[i].Team = p.Project, label
-		}
-		if unwanted { // read only so the team facet can offer it (facets=team): it is no part of the list, its count or its refs
-			pool = append(pool, rows...)
-			continue
-		}
-		if len(rows) > 0 {
-			refs = append(refs, teamArtifactTeamRef{BoardID: p.Project, Team: label, All: filesOrVersions(tq, rows)})
-		}
-		items = append(items, rows...)
-	}
-	// The files of agents that belong to no team (their own Artifacts tab lists them, GET /api/session-artifacts) are one more "team" of this list, so the Inbox does not say 0 artifacts for a pasted
-	// screenshot that the agent's tab shows (#10312). Each file is listed once: one a team's list already holds is not repeated.
-	if len(teams) == 0 || wanted[noTeamLabel] || wanted["No team"] || wanted[noTeamBoardID] { // the no-team files are asked for by their label or by the key they are kept under (#13910: a client that walks by board id)
-		if rows := h.standaloneUploadItems(r, items, projects); len(rows) > 0 {
-			for i := range rows {
-				rows[i].Team, rows[i].BoardID = noTeamLabel, noTeamBoardID // the board key a file for review is kept under (#13527): the Inbox reads the row as a review of that key
+		leader, done := h.countCache.begin(countKey)
+		if state == countStale {
+			if leader { // one refresh, on a request the client's hang-up does not cancel
+				bg := r.Clone(context.WithoutCancel(r.Context()))
+				go func() {
+					defer h.countCache.finish(countKey)
+					startedAt := h.itemsCache.clock()
+					if fresh, msg := build(bg); msg == "" {
+						h.countCache.put(countKey, startedAt, fresh)
+					}
+				}()
 			}
-			refs = append(refs, teamArtifactTeamRef{BoardID: noTeamBoardID, Team: noTeamLabel, All: filesOrVersions(tq, rows)})
-			items = append(items, rows...)
+			timer := time.NewTimer(allCountRefreshWait) // a refresh that is quick (a small tree) is the answer; one that is not never holds the tick
+			select {
+			case <-done:
+				if again, st := h.countCache.get(countKey, h.itemsCache.clock()); st != countNone {
+					resp = again
+				}
+			case <-timer.C:
+			case <-r.Context().Done():
+			}
+			timer.Stop()
+			writeJSON(w, http.StatusOK, resp)
+			return
+		}
+		if leader {
+			resp, msg := built(build)
+			if msg == "" {
+				h.countCache.put(countKey, builtAt, resp)
+			}
+			h.countCache.finish(countKey)
+			return
+		}
+		select { // another ask is building the first answer: share it
+		case <-done:
+		case <-r.Context().Done():
+			return
 		}
 	}
-	// The key of a file names its team, so the files of the whole list are the files of each team's rows added up: the count is what the refs already hold, not a second collapse of every row (#20396).
-	all := 0
-	for _, ref := range refs {
-		all += ref.All
-	}
-	// with versions=newest the unfiltered count is files, as the total and the team route's own all are (#11700, #13151)
-	tq.crossTeam = true
-	if len(pool) > 0 { // facets=team with a team asked for: the rows of the other teams join the pass, the asked-for teams stay the list (the team= filter), and the team facet leaves that filter out (#13378)
-		items = append(items, pool...)
-		tq.teams = teams
-	}
-	sel, err := h.selectTeamArtifacts(r, items, limit, offset, tq)
-	if err != nil {
-		errInternalServer(w, "could not list artifacts")
-		return
-	}
-	h.addWaitsOnThis(r, "", sel.page) // each row names its own board
-	h.attachSeriesVersions(sel.page, "")
-	h.attachOpenedVersions(r, sel.page)
-	if refs == nil {
-		refs = []teamArtifactTeamRef{}
-	}
-	anchor := ""
-	if len(projects) > 0 {
-		anchor = projects[0].Project
-	}
-	resp := map[string]any{"artifacts_board": anchor,
-		"artifacts_rev": artifactsRev,
-		"artifacts":     sel.page, "limit": limit, "offset": sel.start, "has_more": sel.hasMore, "truncated": truncated || cut,
-		"total": sel.total, "all": all, "teams": refs,
-	}
-	if tq.starredFirst {
-		resp["starred_total"] = sel.starredTotal
-	}
-	if len(failedBoards) > 0 { // a team whose rows could not be read: the list says so and carries the others (#13910), never a quietly short list
-		resp["partial"], resp["failed_boards"] = true, failedBoards
-	}
-	if sel.next != "" {
-		resp["next_cursor"] = sel.next
-	}
-	if len(sel.tags) > 0 {
-		resp["tag_counts"] = sel.tags
-	}
-	if sel.facets != nil {
-		resp["facets"] = sel.facets
-	}
-	if countable {
-		h.countCache.put(countKey, builtAt, resp)
-	}
-	writeJSON(w, http.StatusOK, resp)
 }
 
 // standaloneUploadItems are the uploaded files of the sessions that have an upload folder, belong to no team and whose files no row in have lists: the agents without a team. At most maxStandaloneUploadSessions folders are read, the newest first (a folder's own modification time).
