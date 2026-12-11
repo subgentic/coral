@@ -186,14 +186,13 @@ var wildcardRe = regexp.MustCompile(`^(0\.0\.0\.0|::|\[::\]|:[0-9]+|:%d|:%s|0\.0
 // bind that must go through widenForRemote.
 func TestEveryWildcardAddressAndHostWriteIsCensused(t *testing.T) {
 	allowed := map[string]string{
-		"cmd/coral-board/api.go:endpointFromEnv":            "compares CORAL_HOST: a wildcard means dial 127.0.0.1",
 		"internal/agent/agent.go:CoralEnv":                  "compares: an agent dials a real interface, never a wildcard",
 		"internal/agentenv/agentenv.go:UseServerEnv":        "compares: the host an agent dials",
 		"internal/auth/middleware.go:SetListenHosts":        "compares: Host headers naming a wildcard are refused",
 		"internal/background/git_poller.go:lookupPR":        `not an address: the "::" in a cache key`,
 		"internal/config/hosts.go:IsWildcardHost":           "compares",
 		"internal/hooks/identity.go:configuredHosts":        "compares CORAL_HOST: a wildcard is not a place to dial",
-		"internal/hooks/hooks.go:CoralBase":                 "compares CORAL_HOST (#13695, C7): a wildcard address is not dialable, so a hook dials 127.0.0.1 instead",
+		"internal/config/server_env.go:ServerEndpoint":      "compares CORAL_HOST (#13695, C7): a wildcard address is not dialable, so the CLIs and hooks dial 127.0.0.1 instead (one lookup for all of them since task #25670)",
 		"internal/outcalls/classify.go:(package level)":     "compares: localHosts marks a log's call to this computer as local, never a bind (#25490)",
 		"internal/startup/startup_listen.go:widenForRemote": "the one place a wildcard host is set: only when remote access is on and no host was asked for",
 	}
