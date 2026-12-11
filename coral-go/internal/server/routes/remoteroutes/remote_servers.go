@@ -1,4 +1,4 @@
-package routes
+package remoteroutes
 
 import (
 	"context"
@@ -15,8 +15,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/go-chi/chi/v5"
+
 	"github.com/subgentic/coral/internal/config"
 	"github.com/subgentic/coral/internal/httputil"
+	"github.com/subgentic/coral/internal/server/routes/routekit"
 	"github.com/subgentic/coral/internal/store"
 	"github.com/subgentic/coral/pkg/hubowner"
 	proxy "github.com/subgentic/coral/pkg/hubproxy"
@@ -39,13 +42,17 @@ type RemoteServersHandler struct {
 	// A second Hub's join with a request key (#21220, hub_key_join.go): the joins waiting for their person, and how a key is made over SSH.
 	joins  keyJoins
 	sshKey SSHLinkKeyMaker
+
+	// hubLinkID is this hub's link id (routes.HubLinkID), read at each use.
+	hubLinkID func() string
 }
 
-// NewRemoteServersHandler creates the handler. The store holds the encrypted keys.
-func NewRemoteServersHandler(db *store.DB, cfg *config.Config) *RemoteServersHandler {
+// NewRemoteServersHandler creates the handler. The store holds the encrypted keys; hubLinkID gives this hub's link id.
+func NewRemoteServersHandler(db *store.DB, cfg *config.Config, hubLinkID func() string) *RemoteServersHandler {
 	return &RemoteServersHandler{
 		store:         store.NewRemoteServerStore(db, cfg.CoralDir()),
 		healthTimeout: 10 * time.Second,
+		hubLinkID:     hubLinkID,
 	}
 }
 
@@ -308,27 +315,27 @@ func localServerEntry() map[string]any {
 func decodeRemoteReq(w http.ResponseWriter, r *http.Request) (remoteServerRequest, bool) {
 	var req remoteServerRequest
 	r.Body = http.MaxBytesReader(w, r.Body, 64*1024)
-	if err := decodeJSON(r, &req); err != nil {
-		errBadRequest(w, "invalid request body")
+	if err := routekit.DecodeJSON(r, &req); err != nil {
+		routekit.ErrBadRequest(w, "invalid request body")
 		return req, false
 	}
 	return req, true
 }
 
-func remoteErr(w http.ResponseWriter, err error) {
+func RemoteErr(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, store.ErrRemoteNotFound):
-		errNotFound(w, "computer not found")
+		routekit.ErrNotFound(w, "computer not found")
 	case errors.Is(err, store.ErrRemoteExists):
-		errConflict(w, "server id already exists")
+		routekit.ErrConflict(w, "server id already exists")
 	case errors.Is(err, store.ErrInvalidRemoteID):
-		errBadRequest(w, err.Error())
+		routekit.ErrBadRequest(w, err.Error())
 	case errors.Is(err, store.ErrKeyUnreadable):
-		writeErrorWith(w, http.StatusConflict, "stored remote keys cannot be decrypted; re-enter the API key", map[string]any{
+		routekit.WriteErrorWith(w, http.StatusConflict, "stored remote keys cannot be decrypted; re-enter the API key", map[string]any{
 			"status": store.RemoteStatusKeyUnreadable})
 	default:
 		slog.Error("remote servers request failed", "error", err.Error())
-		errInternalServer(w, "internal error")
+		routekit.ErrInternalServer(w, "internal error")
 	}
 }
 
@@ -336,7 +343,7 @@ func remoteErr(w http.ResponseWriter, err error) {
 func (h *RemoteServersHandler) List(w http.ResponseWriter, r *http.Request) {
 	servers, err := h.store.List(r.Context())
 	if err != nil {
-		remoteErr(w, err)
+		RemoteErr(w, err)
 		return
 	}
 	out := make([]any, 0, len(servers)+1)
@@ -344,7 +351,7 @@ func (h *RemoteServersHandler) List(w http.ResponseWriter, r *http.Request) {
 	for i := range servers {
 		out = append(out, viewRemote(&servers[i]))
 	}
-	writeJSON(w, http.StatusOK, out)
+	routekit.WriteJSON(w, http.StatusOK, out)
 }
 
 // Add handles POST /api/servers.
@@ -354,11 +361,11 @@ func (h *RemoteServersHandler) Add(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := store.ValidateRemoteID(req.ID); err != nil {
-		errBadRequest(w, err.Error())
+		routekit.ErrBadRequest(w, err.Error())
 		return
 	}
 	if req.URL == nil || req.APIKey == nil || strings.TrimSpace(*req.APIKey) == "" {
-		errBadRequest(w, "url and api_key are required")
+		routekit.ErrBadRequest(w, "url and api_key are required")
 		return
 	}
 	label := req.ID
@@ -368,34 +375,34 @@ func (h *RemoteServersHandler) Add(w http.ResponseWriter, r *http.Request) {
 	allowPrivate := req.AllowPrivate != nil && *req.AllowPrivate
 	norm, err := validateNewRemoteURL(*req.URL, allowPrivate)
 	if err != nil {
-		errBadRequest(w, err.Error())
+		routekit.ErrBadRequest(w, err.Error())
 		return
 	}
 	if _, err := h.store.Get(r.Context(), req.ID); err == nil {
-		remoteErr(w, store.ErrRemoteExists)
+		RemoteErr(w, store.ErrRemoteExists)
 		return
 	}
 	health := CheckRemoteHealth(r.Context(), norm, *req.APIKey, allowPrivate, h.healthTimeout)
 	if health.Status != store.RemoteStatusOnline {
-		writeErrorWith(w, http.StatusBadGateway, health.Err, map[string]any{"status": health.Status})
+		routekit.WriteErrorWith(w, http.StatusBadGateway, health.Err, map[string]any{"status": health.Status})
 		return
 	}
 	srv, err := h.store.Add(r.Context(), req.ID, label, norm, *req.APIKey, allowPrivate)
 	if err != nil {
-		remoteErr(w, err)
+		RemoteErr(w, err)
 		return
 	}
 	h.store.SetStatus(r.Context(), srv.ID, store.RemoteStatusOnline, "")
 	srv, _ = h.store.Get(r.Context(), srv.ID)
-	writeJSON(w, http.StatusCreated, viewRemote(srv))
+	routekit.WriteJSON(w, http.StatusCreated, viewRemote(srv))
 }
 
 // Update handles PATCH /api/servers/{id}.
 func (h *RemoteServersHandler) Update(w http.ResponseWriter, r *http.Request) {
-	id := urlParam(r, "id")
+	id := routekit.URLParam(r, "id")
 	cur, err := h.store.Get(r.Context(), id)
 	if err != nil {
-		remoteErr(w, err)
+		RemoteErr(w, err)
 		return
 	}
 	req, ok := decodeRemoteReq(w, r)
@@ -410,14 +417,14 @@ func (h *RemoteServersHandler) Update(w http.ResponseWriter, r *http.Request) {
 	if req.Label != nil {
 		l := strings.TrimSpace(*req.Label)
 		if l == "" {
-			errBadRequest(w, "label must not be empty")
+			routekit.ErrBadRequest(w, "label must not be empty")
 			return
 		}
 		upd.Label = &l
 	}
 	if req.APIKey != nil {
 		if strings.TrimSpace(*req.APIKey) == "" {
-			errBadRequest(w, "api_key must not be empty")
+			routekit.ErrBadRequest(w, "api_key must not be empty")
 			return
 		}
 		upd.APIKey = req.APIKey
@@ -438,7 +445,7 @@ func (h *RemoteServersHandler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 	norm, err := validate(newURL, allowPrivate)
 	if err != nil {
-		errBadRequest(w, err.Error())
+		routekit.ErrBadRequest(w, err.Error())
 		return
 	}
 	if req.URL != nil {
@@ -450,18 +457,18 @@ func (h *RemoteServersHandler) Update(w http.ResponseWriter, r *http.Request) {
 		if req.APIKey != nil {
 			key = *req.APIKey
 		} else if key, err = h.store.DecryptedKey(r.Context(), id); err != nil {
-			remoteErr(w, err)
+			RemoteErr(w, err)
 			return
 		}
 		health := CheckRemoteHealth(r.Context(), norm, key, allowPrivate, h.healthTimeout)
 		if health.Status != store.RemoteStatusOnline {
-			writeErrorWith(w, http.StatusBadGateway, health.Err, map[string]any{"status": health.Status})
+			routekit.WriteErrorWith(w, http.StatusBadGateway, health.Err, map[string]any{"status": health.Status})
 			return
 		}
 	}
 	srv, err := h.store.Update(r.Context(), id, upd)
 	if err != nil {
-		remoteErr(w, err)
+		RemoteErr(w, err)
 		return
 	}
 	if req.URL != nil || req.APIKey != nil {
@@ -469,20 +476,20 @@ func (h *RemoteServersHandler) Update(w http.ResponseWriter, r *http.Request) {
 		h.tellStatus(id, store.RemoteStatusOnline)
 		srv, _ = h.store.Get(r.Context(), id)
 	}
-	writeJSON(w, http.StatusOK, viewRemote(srv))
+	routekit.WriteJSON(w, http.StatusOK, viewRemote(srv))
 }
 
 // Delete handles DELETE /api/servers/{id}.
 func (h *RemoteServersHandler) Delete(w http.ResponseWriter, r *http.Request) {
-	id := urlParam(r, "id")
+	id := routekit.URLParam(r, "id")
 	if err := h.store.Delete(r.Context(), id); err != nil {
-		remoteErr(w, err)
+		RemoteErr(w, err)
 		return
 	}
 	if h.onDelete != nil {
 		h.onDelete(id)
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
+	routekit.WriteJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
 }
 
 // Test handles POST /api/servers/{id}/test and records the outcome.
@@ -494,10 +501,10 @@ func (h *RemoteServersHandler) Test(w http.ResponseWriter, r *http.Request) { h.
 func (h *RemoteServersHandler) Reconnect(w http.ResponseWriter, r *http.Request) { h.probe(w, r, true) }
 
 func (h *RemoteServersHandler) probe(w http.ResponseWriter, r *http.Request, reconnect bool) {
-	id := urlParam(r, "id")
+	id := routekit.URLParam(r, "id")
 	cur, err := h.store.Get(r.Context(), id)
 	if err != nil {
-		remoteErr(w, err)
+		RemoteErr(w, err)
 		return
 	}
 	key, err := h.store.DecryptedKey(r.Context(), id)
@@ -505,10 +512,10 @@ func (h *RemoteServersHandler) probe(w http.ResponseWriter, r *http.Request, rec
 		if errors.Is(err, store.ErrKeyUnreadable) {
 			h.store.SetStatus(r.Context(), id, store.RemoteStatusKeyUnreadable, "stored key cannot be decrypted")
 			srv, _ := h.store.Get(r.Context(), id)
-			writeJSON(w, http.StatusOK, srv)
+			routekit.WriteJSON(w, http.StatusOK, srv)
 			return
 		}
-		remoteErr(w, err)
+		RemoteErr(w, err)
 		return
 	}
 	var health RemoteHealth
@@ -525,7 +532,7 @@ func (h *RemoteServersHandler) probe(w http.ResponseWriter, r *http.Request, rec
 	}
 	h.tellStatus(id, health.Status)
 	srv, _ := h.store.Get(r.Context(), id)
-	writeJSON(w, http.StatusOK, viewRemote(srv))
+	routekit.WriteJSON(w, http.StatusOK, viewRemote(srv))
 }
 
 // SetOnDelete sets who hears a deleted server's id.
@@ -548,29 +555,29 @@ func (h *RemoteServersHandler) tellStatus(id, status string) {
 // alone (humanInputCaller: not an API key, not an agent) and calling it again makes a new secret, which stops the old stamps until the computer has the new line. A computer set up over SSH gets its secret
 // from the setup and has no use for this.
 func (h *RemoteServersHandler) OwnerSecret(w http.ResponseWriter, r *http.Request) {
-	if !humanInputCaller(r) {
-		writeError(w, http.StatusForbidden, "operator_only", "only a person at the dashboard can set up Approve through this hub")
+	if !routekit.HumanInputCaller(r) {
+		routekit.WriteError(w, http.StatusForbidden, "operator_only", "only a person at the dashboard can set up Approve through this hub")
 		return
 	}
-	id := urlParam(r, "id")
+	id := routekit.URLParam(r, "id")
 	cur, err := h.store.Get(r.Context(), id)
 	if err != nil {
-		remoteErr(w, err)
+		RemoteErr(w, err)
 		return
 	}
 	if cur.Transport != store.RemoteTransportHTTP {
-		errConflict(w, "this computer was set up over SSH: its secret was installed by the setup")
+		routekit.ErrConflict(w, "this computer was set up over SSH: its secret was installed by the setup")
 		return
 	}
 	secret, err := hubowner.NewSecret()
 	if err != nil {
-		errInternalServer(w, "internal error")
+		routekit.ErrInternalServer(w, "internal error")
 		return
 	}
 	// The line names this hub too when the computer keeps one secret per hub (#21213), so this hub's never replaces another's there. An older Coral, or one this hub cannot ask now, takes the two-part
 	// line it always did (a third part would be refused there).
 	line := id + " " + secret
-	if hub := HubLinkID(); hub != "" {
+	if hub := h.hubLinkID(); hub != "" {
 		if key, kerr := h.store.DecryptedKey(r.Context(), id); kerr == nil {
 			if health := CheckRemoteHealth(r.Context(), cur.URL, key, cur.AllowPrivate, h.healthTimeout); health.OwnerLinks >= hubowner.LinksVersion {
 				line += " " + hub
@@ -578,14 +585,29 @@ func (h *RemoteServersHandler) OwnerSecret(w http.ResponseWriter, r *http.Reques
 		}
 	}
 	if err := h.store.SetOwnerSecret(r.Context(), id, secret); err != nil {
-		remoteErr(w, err)
+		RemoteErr(w, err)
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, map[string]string{
+	routekit.WriteJSON(w, http.StatusOK, map[string]string{
 		"remote_id":  id,
 		"setup_line": line,
 		"command":    "coral hub-owner-secret",
 		"notice":     "Shown once. Run the command at that computer and paste the line when it asks. Until then this hub's decisions for it are refused.",
 	})
+}
+
+// Register mounts the hub-local server registry on r: the list and its edits, the owner secret, a second Hub's join (#21220) and Reconnect.
+// The server sets the SSH key maker (SetSSHLinkKeyMaker) before the join is used.
+func (h *RemoteServersHandler) Register(r chi.Router) {
+	r.Get("/api/servers", h.List)
+	r.Post("/api/servers", h.Add)
+	r.Patch("/api/servers/{id}", h.Update)
+	r.Delete("/api/servers/{id}", h.Delete)
+	r.Post("/api/servers/{id}/test", h.Test)
+	r.Post("/api/servers/{id}/owner-secret", h.OwnerSecret)
+	r.Post("/api/servers/join", h.JoinStart)
+	r.Get("/api/servers/join/{join}", h.JoinStatus)
+	r.Post("/api/servers/join/{join}/code", h.JoinCode)
+	r.Post("/api/servers/{id}/reconnect", h.Reconnect)
 }
