@@ -75,6 +75,24 @@ let cursors = {}, moreBy = {}, checks = {}, unread = []; // unread: [{ id, why }
 /** A row's own key: ids are only unique on their computer. */
 export const keyOf = r => r.server && r.server !== LOCAL_SERVER ? `${r.server}/${r.id}` : String(r.id);
 let onChange = () => {};
+/** The days the list is cut to (the Calendar, From and To; task #25813): sent with each read as from, to and tz, so the pages are of those days and not the newest 200 hidden in the browser. A change bumps daysSeq: a read still out for the old days is dropped and asked again. */
+let days = null, daysKey = 'null', daysSeq = 0;
+const zone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; } };
+const addDayParams = q => { if (!days) return q; if (days.from) q.set('from', days.from); if (days.to) q.set('to', days.to); q.set('tz', zone()); return q; };
+/** The record was read to its end without a failure or a refusal: an empty list is an empty answer. */
+export const readOk = () => loaded && !loading && !failed && !denied;
+/** The list's days ({ from, to } or null); true when they changed, and the record is to be read again. */
+export function setDays(r) { const next = r && (r.from || r.to) ? { from: r.from || '', to: r.to || '' } : null, k = JSON.stringify(next); if (k === daysKey) return false; days = next; daysKey = k; daysSeq++; return true; }
+/** The Calendar's dots for a month: each computer's count of actions per day of the browser's zone (calendar=YYYY-MM&tz), summed, as { days }. The server cuts by team and action only: the other filters are the browser's. */
+export async function readDays(month, tz, f = {}) {
+    const sources = sourcesNow(), out = {};
+    const params = team => { const q = new URLSearchParams({ calendar: month, tz }); if (team) q.set('team', team); if (f.action) q.set('action', f.action); return q; };
+    const add = d => { for (const [k, n] of Object.entries((d && d.days) || {})) out[k] = (out[k] || 0) + (Number(n) || 0); };
+    if (!sources) { add(await requestJson('GET', `/api/activity?${params(f.team)}`)); return { days: out }; }
+    const team = f.team ? splitKey(f.team) : null;
+    await Promise.allSettled(sources.filter(s => !team || (team.server || LOCAL_SERVER) === s).map(async s => { const r = await serverFetch(s === LOCAL_SERVER ? undefined : s, `/api/activity?${params(team && team.name)}`); if (r.ok) add(await r.json()); }));
+    return { days: out };
+}
 
 /** The row as the one rule says it (#14423): verb, object, detail. */
 const M = v => markHidden(v, { strict: true }); // what an agent wrote is written out where it is drawn, once, here: every branch of the rows below reads these (#18275)
@@ -128,7 +146,7 @@ function keepReading(need) {
 export function refresh(done, { next = false } = {}) {
     if (done) onChange = done;
     if (loading) return loading;
-    const need = next ? shown().length : 0; // a page that adds no visible row (all hidden 'Sent words' rows) reads on (#18545)
+    const need = next ? shown().length : 0, seq = daysSeq; // a page that adds no visible row (all hidden 'Sent words' rows) reads on (#18545)
     const sources = sourcesNow();
     if (sources) { // a computer that left the list takes what was read from it along (#15404)
         const live = new Set(sources), gone = id => !live.has(id);
@@ -136,11 +154,12 @@ export function refresh(done, { next = false } = {}) {
         for (const m of [cursors, moreBy, checks]) for (const id of Object.keys(m)) if (gone(id)) delete m[id];
     }
     if (!sources) { // this computer alone
-        const q = new URLSearchParams({ limit: String(PAGE) });
+        const q = addDayParams(new URLSearchParams({ limit: String(PAGE) }));
         if (next) addCursor(q, cursors[LOCAL_SERVER]);
         loading = (async () => {
             try {
                 const d = await requestJson('GET', `/api/activity?${q}`);
+                if (seq !== daysSeq) return; // the days changed while it was out: read again (finally)
                 const got = Array.isArray(d.actions) ? d.actions : [];
                 rows = next ? [...rows, ...got.filter(g => !rows.some(r => r.id === g.id))] : got;
                 if (!next) { check = d.check || null; cursors = {}; }
@@ -151,13 +170,13 @@ export function refresh(done, { next = false } = {}) {
                 await P.loadPeople(false); // the names are known when the rows draw (task #25389)
             } catch (e) { failed = true; denied = e && e.status === 403; } // 403: through Coral Hub the record is the owner's alone
             loaded = true;
-        })().finally(() => { loading = null; onChange(); keepReading(need); });
+        })().finally(() => { loading = null; if (seq !== daysSeq) { refresh(); return; } onChange(); keepReading(need); });
         return loading;
     }
     const targets = next ? sources.filter(id => moreBy[id]) : sources;
     loading = (async () => {
         const settled = await Promise.allSettled(targets.map(async server => {
-            const q = new URLSearchParams({ limit: String(PAGE) });
+            const q = addDayParams(new URLSearchParams({ limit: String(PAGE) }));
             if (next) addCursor(q, cursors[server]);
             const r = await serverFetch(server === LOCAL_SERVER ? undefined : server, `/api/activity?${q}`);
             if (r.status === 403) return { server, denied: true };
@@ -166,6 +185,7 @@ export function refresh(done, { next = false } = {}) {
             const got = (Array.isArray(d.actions) ? d.actions : []).filter(a => a && Number.isSafeInteger(a.id)).map(a => ({ ...a, server, team: identityKey(server, a.team) }));
             return { server, got, check: d.check || null, more: got.length === PAGE, cursor: got.length ? cursorFrom(d, got) : null };
         }));
+        if (seq !== daysSeq) return;
         const answered = settled.filter(x => x.status === 'fulfilled' && !x.value.denied).map(x => x.value);
         const deniedAll = settled.length > 0 && settled.every(x => x.status === 'fulfilled' && x.value.denied);
         if (!next) { rows = []; cursors = {}; moreBy = {}; checks = {}; }
@@ -185,7 +205,7 @@ export function refresh(done, { next = false } = {}) {
         denied = deniedAll;
         await Promise.all([...new Set(rows.map(r => r.server))].map(sv => P.loadPeople(false, sv && sv !== LOCAL_SERVER ? sv : undefined))); // the names are known when the rows draw (task #25389)
         loaded = true;
-    })().finally(() => { loading = null; onChange(); keepReading(need); });
+    })().finally(() => { loading = null; if (seq !== daysSeq) { refresh(); return; } onChange(); keepReading(need); });
     return loading;
 }
 
