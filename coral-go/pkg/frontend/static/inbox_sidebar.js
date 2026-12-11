@@ -1073,7 +1073,7 @@ function chatDayEmpty(key, spec) {
 function inboxChatsToolbar(key) {
     if (!chatBars.has(key)) {
         const has = new Set(CF.fieldsFor(key)), fields = [];
-        const withCal = has.has('dates') && key !== 'chats-group'; // the Calendar is on the four lists the mock draws (Chats, Activity, the two Artifacts), not on Teams: Teams keeps its Dates in Filters (task #25870)
+        const withCal = has.has('dates') && key !== BOARDS_FOLDER; // the Calendar is on the four lists the mock draws (Chats, Activity, the two Artifacts), not on Teams: Teams keeps its Dates in Filters (task #25870)
         if (has.has('cli')) fields.push({ type: 'select', key: 'cli', id: 'inbox-chats-cli', label: 'CLI', values: CF.CLIS.map(c => c[0]), labels: Object.fromEntries(CF.CLIS), any: 'Any CLI' });
         if (has.has('agent')) fields.push({ type: 'text', key: 'agent', id: 'inbox-chats-agent', className: 'list-bar-by', label: 'Agent', max: 80, placeholder: 'Agent name' });
         if (has.has('tagId')) fields.push({ type: 'select', key: 'tagId', id: 'inbox-chats-tag', label: 'Tag', values: [], labels: {}, any: 'Any tag' });
