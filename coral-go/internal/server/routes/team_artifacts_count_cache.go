@@ -32,8 +32,10 @@ type allCountEntry struct {
 }
 
 type allCountCache struct {
-	mu      sync.Mutex
-	entries []*allCountEntry // newest first
+	mu                        sync.Mutex
+	entries                   []*allCountEntry              // newest first
+	building                  map[allCountKey]chan struct{} // the asks being built now, by key without the revision
+	refreshWait, headersAfter time.Duration                 // a test's own waits; 0 is the constants
 }
 
 // countKeyFor is the key of a request that asks for the count alone (one row, the first page), or false: a page of rows, a cursor or an offset is never kept.
@@ -44,20 +46,60 @@ func countKeyFor(r *http.Request, rev uint64, query string, limit, offset int, c
 	return allCountKey{rev: rev, query: query, person: openedPersonKey(r), owner: ownerSeesPrivateMarks(r), key: operatorOrKeyCaller(r), tunneled: cloud.Tunneled(r)}, true
 }
 
-func (c *allCountCache) get(k allCountKey, now time.Time) (map[string]any, bool) {
+// The count never waits on the walk once it has been answered (#25824): the Hub's first-byte budget is 15 s and the dashboard asks every tick, so a revision that moved (an upload, a tag) must not send the next tick
+// into a full walk of every team and upload folder. An answer older than its revision or TTL is still handed out (up to allCountStaleMax old) while ONE refresh builds the new one in the background; and when
+// nothing was ever kept (the first ask after a start) the asks that arrive together share one build instead of each walking.
+const allCountStaleMax = 2 * time.Minute
+
+// allCountRefreshWait is how long an ask that has a stale answer waits for the refresh before it hands the stale one out: a write shows at once on a small tree, and no tick waits on a walk. allListHeadersAfter is
+// how long a build of the list may run before its status and headers are sent. A test sets the cache's own refreshWait and headersAfter instead.
+const (
+	allCountRefreshWait = 100 * time.Millisecond
+	allListHeadersAfter = time.Second
+)
+
+func (c *allCountCache) refreshAfter() time.Duration {
+	if c.refreshWait > 0 {
+		return c.refreshWait
+	}
+	return allCountRefreshWait
+}
+
+func (c *allCountCache) headersWait() time.Duration {
+	if c.headersAfter > 0 {
+		return c.headersAfter
+	}
+	return allListHeadersAfter
+}
+
+// lastKey is the key without the revision: what the latest kept answer is looked up by.
+func (k allCountKey) lastKey() allCountKey { k.rev = 0; return k }
+
+type countState int
+
+const (
+	countNone  countState = iota // nothing kept for this ask
+	countFresh                   // this revision, within allCountTTL
+	countStale                   // an older revision or past the TTL, within allCountStaleMax
+)
+
+func (c *allCountCache) get(k allCountKey, now time.Time) (map[string]any, countState) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	for i, e := range c.entries {
-		if e.key != k {
+	for _, e := range c.entries { // newest first
+		if e.key.lastKey() != k.lastKey() {
 			continue
 		}
-		if now.Sub(e.at) > allCountTTL {
-			c.entries = append(c.entries[:i], c.entries[i+1:]...)
-			return nil, false
+		age := now.Sub(e.at)
+		switch {
+		case e.key == k && age <= allCountTTL:
+			return e.resp, countFresh
+		case age <= allCountStaleMax:
+			return e.resp, countStale
 		}
-		return e.resp, true
+		return nil, countNone
 	}
-	return nil, false
+	return nil, countNone
 }
 
 func (c *allCountCache) put(k allCountKey, at time.Time, resp map[string]any) {
@@ -65,12 +107,36 @@ func (c *allCountCache) put(k allCountKey, at time.Time, resp map[string]any) {
 	defer c.mu.Unlock()
 	kept := c.entries[:0:0]
 	for _, e := range c.entries {
-		if e.key != k && e.key.rev == k.rev { // an older revision's answers are never asked again
+		if e.key.lastKey() != k.lastKey() { // the new answer replaces the older one of the same ask
 			kept = append(kept, e)
 		}
 	}
 	c.entries = append([]*allCountEntry{{key: k, at: at, resp: resp}}, kept...)
 	if len(c.entries) > allCountEntries {
 		c.entries = c.entries[:allCountEntries]
+	}
+}
+
+// begin says whether the caller builds the answer for k (the leader) or another build of it is running: done closes when that build has finished. The leader must call finish.
+func (c *allCountCache) begin(k allCountKey) (leader bool, done <-chan struct{}) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if ch, ok := c.building[k.lastKey()]; ok {
+		return false, ch
+	}
+	if c.building == nil {
+		c.building = map[allCountKey]chan struct{}{}
+	}
+	ch := make(chan struct{})
+	c.building[k.lastKey()] = ch
+	return true, ch
+}
+
+func (c *allCountCache) finish(k allCountKey) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if ch, ok := c.building[k.lastKey()]; ok {
+		delete(c.building, k.lastKey())
+		close(ch)
 	}
 }

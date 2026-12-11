@@ -125,3 +125,46 @@ func TestSortedByKeyIsTheStableKeyOfSort(t *testing.T) {
 		require.Equal(t, want, sortedByKey(append([]teamArtifact(nil), rows...), name), name)
 	}
 }
+
+// #25824: the count the dashboard asks every tick, cold and then after a write moved the revision (what each tick used to walk again).
+func TestHeavyUserCountAfterAWriteTiming(t *testing.T) {
+	if os.Getenv("CORAL_PERF") == "" {
+		t.Skip("set CORAL_PERF=1 for the count timing (#25824)")
+	}
+	srv, h, coralDir := heavyServer(t)
+	seedHeavyUser(t, h, coralDir)
+	seedWideUser(t, h, coralDir)
+	q := heavyQueries["waiting-on-you"]
+	cold := timeHeavy(t, srv, q)
+	warm := timeHeavy(t, srv, q)
+	h.bs.NoteArtifactsChanged("coral-go-team") // an upload moved the revision
+	afterWrite := timeHeavy(t, srv, q)
+	t.Logf("count: cold %v warm %v after a write %v", cold.Round(time.Millisecond), warm.Round(time.Millisecond), afterWrite.Round(time.Millisecond))
+}
+
+// seedWideUser adds what the walk is bounded by: 50 teams of 4 agents with 200 uploads each (40,000) and 200 more chats on no team with 50 uploads each (10,000), on top of seedHeavyUser.
+func seedWideUser(t *testing.T, h *BoardHandler, coralDir string) {
+	t.Helper()
+	write := func(sid string, n int) {
+		dir := uploadsDir(coralDir, sid)
+		require.NoError(t, os.MkdirAll(dir, 0o755))
+		for u := range n {
+			sum := sha256.Sum256([]byte(fmt.Sprintf("wide-%s-%d", sid, u)))
+			id := hex.EncodeToString(sum[:])
+			rec, _ := json.Marshal(agentUploadRecord{agentArtifactMeta: agentArtifactMeta{Name: fmt.Sprintf("file-%d.md", u), MediaType: "text/markdown", Size: 10, Digest: "sha256:" + id}, CreatedAt: fmt.Sprintf("2026-10-09T10:%02d:%02dZ", u%60, u/60)})
+			require.NoError(t, os.WriteFile(filepath.Join(dir, id+".json"), rec, 0o644))
+		}
+	}
+	for tm := range 50 {
+		team := fmt.Sprintf("wide-team-%02d", tm)
+		for a := range 4 {
+			sid := fmt.Sprintf("%08x-%04x-4000-8000-%012x", 70000+tm, a, a)
+			_, err := h.bs.Subscribe(context.Background(), team, fmt.Sprintf("Agent %d", a), fmt.Sprintf("Agent %d", a), "claude-"+sid, nil, "all")
+			require.NoError(t, err)
+			write(sid, 200)
+		}
+	}
+	for c := range 200 {
+		write(fmt.Sprintf("%08x-feed-4000-8000-%012x", c, c), 50)
+	}
+}
