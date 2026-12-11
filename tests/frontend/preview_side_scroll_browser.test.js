@@ -14,7 +14,7 @@ const HTML = '<h1>Tall page</h1>' + Array.from({ length: 80 }, (_, i) => `<p>Par
     const problems = [];
     const check = (ok, msg) => { if (!ok) problems.push(msg); };
     const S = `(window.__coralStatic || '/static/')`;
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const wheel = (x, y, dy, dx = 0) => client.Input.dispatchMouseEvent({ type: 'mouseWheel', x, y, deltaX: dx, deltaY: dy });
     const key = async (k, code, text) => { await client.Input.dispatchKeyEvent({ type: 'keyDown', key: k, code, text, windowsVirtualKeyCode: k === 'PageDown' ? 34 : 32 }); await client.Input.dispatchKeyEvent({ type: 'keyUp', key: k, code, windowsVirtualKeyCode: k === 'PageDown' ? 34 : 32 }); };
     try {

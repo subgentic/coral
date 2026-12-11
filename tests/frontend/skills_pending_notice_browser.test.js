@@ -24,7 +24,7 @@ const STUB = `(() => { const R = window.fetch; const json = (b, s = 200) => Prom
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const problems = [];
     const check = (label, cond, detail) => { if (!cond) problems.push(`${label}${detail !== undefined ? ': ' + detail : ''}`); };
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; require('node:fs').mkdirSync(d, { recursive: true }); require('node:fs').writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const measure = sel => ev(`(() => { const n = document.querySelector(${JSON.stringify(sel)}); if (!n) return null; const nb = n.getBoundingClientRect(), kids = [...n.children].filter(k => k.getClientRects().length).map(k => { const b = k.getBoundingClientRect(); return { tag: k.tagName, t: Math.round(b.top), b: Math.round(b.bottom), l: Math.round(b.left), r: Math.round(b.right), w: Math.round(b.width) }; });
         const panel = document.getElementById('skills-view').getBoundingClientRect(); return { box: { t: Math.round(nb.top), b: Math.round(nb.bottom), l: Math.round(nb.left), r: Math.round(nb.right), w: Math.round(nb.width), h: Math.round(nb.height) }, panelRight: Math.round(panel.right), vw: innerWidth, kids, sx: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()`);
     try {

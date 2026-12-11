@@ -20,7 +20,7 @@ const SERVERS = [
     const guard = await require('./helpers/settings_guard').guardSettings();
     const problems = [];
     const check = (label, cond, detail) => { if (!cond) problems.push(`${label}${detail !== undefined ? ': ' + detail : ''}`); };
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; require('node:fs').mkdirSync(d, { recursive: true }); require('node:fs').writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const scene = (show) => ev(`(() => { T.state.hub = true; T.state.cloud = true; T.state.servers = ${JSON.stringify(SERVERS)}; T.state.liveSessions = []; window.__m.agents = {};
         T.state.settings = { ...(T.state.settings || {}), show_session_server: ${show ? "'True'" : "'False'"} };
         for (const [s, team] of [['m1', 'team-m1'], ['m2', ${JSON.stringify(LONG_TEAM)}], ['m3', 'team-m3']]) window.__m.add('t-' + s, 'T', 3, { sleeping: false, server: s, board_project: team });

@@ -10,7 +10,7 @@ const { coralReady } = require('./helpers/wait');
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const problems = [], check = (label, cond, detail) => { if (!cond) problems.push(`${label}${detail !== undefined ? ': ' + detail : ''}`); };
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const itemsJs = `(() => { const vis = e => e.getClientRects().length > 0; const chevron = [...document.querySelectorAll('#command-toolbar [data-on-click="cmd-send-menu"], .mobile-send-options-btn')].find(vis); if (!chevron) return null; chevron.click();
         const menu = [...chevron.parentElement.querySelectorAll('.send-btn-menu')].find(m => getComputedStyle(m).display !== 'none'); return menu ? [...menu.querySelectorAll('.send-menu-item')].filter(vis).map(i => i.textContent.replace(/\\s+/g, ' ').trim()) : []; })()`;
     try {

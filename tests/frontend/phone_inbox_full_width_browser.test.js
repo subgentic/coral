@@ -9,7 +9,7 @@ const { coralReady } = require('./helpers/wait');
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const { Fetch, Network } = client;
-    const shot = async name => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const measure = () => ev(`(() => { const r = e => { if (!e) return null; const b = e.getBoundingClientRect(); return { left: Math.round(b.left), width: Math.round(b.width), shown: e.getClientRects().length > 0 }; };
         const content = ['#inbox-frame', '#group-table-view', '#mobile-inbox-list', '.sidebar-pane[data-pane="hub-inbox"]', '#inbox-page'].map(q => document.querySelector(q)).find(e => e && e.getClientRects().length > 0 && e.getBoundingClientRect().width > 0) || null; const view = content;
         const narrow = [...document.querySelectorAll('.sidebar, #sidebar, .sidebar-pane')].filter(e => e.getClientRects().length > 0 && e.getBoundingClientRect().width > 0 && e.getBoundingClientRect().width < 200).map(e => (e.id || e.className) + ':' + Math.round(e.getBoundingClientRect().width));

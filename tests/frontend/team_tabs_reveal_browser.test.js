@@ -10,7 +10,7 @@ const TEAM = `qa-strip-${Date.now() % 100000}`;
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const { settle, coralReady } = require('./helpers/wait').bind(ev);
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; require('node:fs').mkdirSync(d, { recursive: true }); require('node:fs').writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const strip = () => ev(`(() => { const s = document.getElementById('team-tabs'), sr = s.getBoundingClientRect(); const tabs = [...s.querySelectorAll('[role=tab]')].filter(t => t.getClientRects().length).map(t => { const r = t.getBoundingClientRect(); return { name: t.textContent.trim(), sel: t.getAttribute('aria-selected') === 'true', cutLeft: r.left < sr.left - 1 && r.right > sr.left + 1, whole: r.left >= sr.left - 1 && r.right <= sr.right + 1 }; });
         return { scrollLeft: Math.round(s.scrollLeft), cut: tabs.filter(t => t.cutLeft).map(t => t.name), sel: tabs.filter(t => t.sel).map(t => t.name + (t.whole ? '' : ' (not whole)')), n: tabs.length }; })()`);
     try {

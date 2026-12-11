@@ -25,7 +25,7 @@ const STUB = `(() => { window.__menuAsks = []; window.__skillAttach = []; const 
     const key = async k => { const code = { ArrowDown: 40, Enter: 13 }[k]; await Input.dispatchKeyEvent({ type: 'rawKeyDown', key: k, code: k, windowsVirtualKeyCode: code }); await Input.dispatchKeyEvent({ type: 'keyUp', key: k, code: k, windowsVirtualKeyCode: code }); };
     const rows = () => ev(`(() => { const d = document.querySelector('.skill-mention-dropdown'); if (!d || getComputedStyle(d).display === 'none') return null; return [...d.querySelectorAll('.skill-mention-item')].map(n => ({ name: (n.querySelector('.skill-name') || {}).textContent, source: (n.querySelector('.skill-source') || {}).textContent || '', w: Math.round(n.getBoundingClientRect().width), sw: n.scrollWidth })); })()`);
     const shown = n => `(() => { const d = document.querySelector('.skill-mention-dropdown'); return !!d && getComputedStyle(d).display !== 'none' && d.querySelectorAll('.skill-mention-item').length === ${n}; })()`;
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; require('node:fs').mkdirSync(d, { recursive: true }); require('node:fs').writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const problems = [];
     const check = (label, cond, detail) => { if (!cond) problems.push(`${label}${detail !== undefined ? ': ' + detail : ''}`); };
     try {

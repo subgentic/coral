@@ -17,7 +17,7 @@ const TABS = [['Goals', { pills: true, filters: false, action: 'New goal' }], ['
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const { settle, coralReady } = require('./helpers/wait').bind(ev);
     const S = scenarios();
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; require('node:fs').mkdirSync(d, { recursive: true }); require('node:fs').writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const probe = () => ev(`(() => { const p = document.querySelector('[role=tabpanel]:not([hidden])'); const vis = e => !!(e && window.__na.vis(e) && e.getBoundingClientRect().height > 0);
         const row = [...p.querySelectorAll('.list-bar-search-row')].find(vis); if (!row) return null; const pr = p.getBoundingClientRect(); const r = e => e.getBoundingClientRect(); const mid = e => (r(e).top + r(e).bottom) / 2;
         const search = row.querySelector('input.list-bar-search'), pills = row.querySelector('.team-tb-pills'), select = row.querySelector('.team-tb-select'), menu = row.querySelector('.team-tb-filter'), tog = row.querySelector('.list-bar-toggle'), more = row.querySelector('.list-bar-more-btn'), acts = [...row.querySelectorAll('.team-tb-action')], act = acts[acts.length - 1]; // the tab's action is the last one: Knowledge has Add note before Distill knowledge (#17485)

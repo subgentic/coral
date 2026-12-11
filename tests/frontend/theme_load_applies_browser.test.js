@@ -13,7 +13,7 @@ const fs = require('node:fs');
     const guard = await require('./helpers/settings_guard').guardSettings();
     const failures = [], S = `(window.__coralStatic || '/static/')`, A = 'zz-load-a-' + Date.now().toString(36), B = 'zz-load-b-' + Date.now().toString(36);
     const check = (ok, what) => { if (!ok) failures.push(what); };
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const api = (m, p, body) => ev(`fetch(${JSON.stringify(p)}, { method: ${JSON.stringify(m)}, headers: { 'Content-Type': 'application/json' }, body: ${body ? JSON.stringify(JSON.stringify(body)) : 'undefined'} }).then(async r => ({ status: r.status, body: await r.json().catch(() => ({})) }))`);
     const count = async () => ((await api('GET', '/api/themes')).body.themes || []).length;
     const load = async () => { await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev); await ev(`(() => { if (window.__slowPut) return true; window.__slowPut = true; const R = window.fetch.bind(window); window.fetch = (u, o = {}) => { const p = R(u, o); return (String(u) === '/api/settings' && String((o && o.method) || 'GET').toUpperCase() === 'PUT') ? p.then(r => new Promise(res => setTimeout(() => res(r), 400))) : p; }; return true; })()`); };

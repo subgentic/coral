@@ -11,7 +11,7 @@ const BASE = require('./test_base').BASE;
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const { settle, coralReady } = require('./helpers/wait').bind(ev);
     const t = T(ev, waitFor);
-    const shot = async name => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const launchState = () => ev(`(() => { const d = window.__nt.dlg(${N.team}); const b = window.__nt.buttons(d).find(x => ${N.launch}.test(x.name)); const line = window.__na.text(document.getElementById('team-recap')); const go = document.getElementById('launch-team-go'); return { disabled: !!b && b.disabled, line, described: go.getAttribute('aria-describedby') }; })()`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });

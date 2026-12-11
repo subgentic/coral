@@ -55,7 +55,7 @@ const HUB = `(() => {
     const { settle, coralReady } = require('./helpers/wait').bind(ev);
     const results = [];
     const check = (label, cond, detail) => { results.push(!!cond); console.log(`[${cond ? 'PASS' : 'FAIL'}] ${label}${detail !== undefined ? ' — ' + detail : ''}`); };
-    const shot = async name => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const body = `document.getElementById('servers-tab-body')`;
     const btn = label => `[...${body}.querySelectorAll('button')].find(b => b.textContent.trim() === ${JSON.stringify(label)})`;
     const click = async (sel, what) => { await waitFor(`!!(${sel})`, what, 8000); await ev(`(${sel}).click(); true`); await settle(150); };

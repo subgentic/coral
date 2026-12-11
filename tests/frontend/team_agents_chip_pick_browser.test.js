@@ -10,7 +10,7 @@ const BASE = require('./test_base').BASE;
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const { settle, coralReady } = require('./helpers/wait').bind(ev), team = 'agents-pick-' + Date.now().toString(36);
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const axName = async sel => { const { root } = await client.DOM.getDocument({ depth: 0 }); const { nodeId } = await client.DOM.querySelector({ nodeId: root.nodeId, selector: sel }); const { nodes } = await client.Accessibility.getPartialAXTree({ nodeId, fetchRelatives: false }); return nodes[0] && nodes[0].name ? nodes[0].name.value : null; }; // what a screen reader hears (task #22729)
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
