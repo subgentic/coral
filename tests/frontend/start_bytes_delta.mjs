@@ -28,7 +28,9 @@ export const ACCEPTED_START_CSS = 106343;
 // Task #24814 adds +3 gz on top: the list by status's failed import still marks the live list ready (the same two-line cause as #24810's readiness fix).
 // Task #24827 adds +11 gz on top: the trap's visibility test falls back to the box test where Element.checkVisibility is missing (Safari before 17.4).
 // Task #25365: Orchestrator approved 2026-12-09 09:06Z, +417 gz for chat/composer and synchronous terminal attribution/cancellation hooks against dfe79de3ad (394935 -> 395352), startup CSS unchanged. Remove once main carries it.
-export const ACCEPTED_START_APP = 395352;
+// Task #25710: Orchestrator approved 2026-12-11 02:25Z (the Operator's own ask), +155 gz: a plain terminal never sleeps (its gone row offers Restart and Remove, no Wake or Sleep, on the row,
+// its menu and its page), measured with go1.26.11 against 64b7069e9c (395352 -> 395507); start CSS stays net zero. Remove once main carries it.
+export const ACCEPTED_START_APP = 395507;
 
 export function compare(base, head, acceptedCss = 0, acceptedApp = 0) {
     const grew = head.app > Math.max(base.app, acceptedApp) || head.css > Math.max(base.css, acceptedCss);

@@ -20,6 +20,7 @@ export function restartSession() {
         showToast("No live session selected", true);
         return;
     }
+    if (state.currentSession.agent_type === 'terminal' && state.currentSession.sleeping) return restartSameSettings(); // a gone plain terminal (#25710): a fresh shell in its folder, no settings to choose
     showRestartModal();
 }
 
