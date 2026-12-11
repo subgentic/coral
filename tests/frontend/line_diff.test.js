@@ -1,0 +1,12 @@
+const assert = require('node:assert/strict');
+const { lineDiff } = require('./helpers/line_diff');
+assert.equal(lineDiff('same\n', 'same\n', 'a', 'b'), '');
+assert.equal(lineDiff('', 'new\n', 'a', 'b'), '--- a\n+++ b\n@@ -0,0 +1,1 @@\n+new\n');
+assert.equal(lineDiff('old\n', '', 'a', 'b'), '--- a\n+++ b\n@@ -1,1 +0,0 @@\n-old\n');
+const diff = lineDiff('a\nb\nc\nd\ne\nf\ng\n', 'a\nB\nc\nd\ne\nF\ng\n', 'a', 'b');
+assert.equal((diff.match(/^@@/gm) || []).length, 2);
+assert.match(diff, /-b\n\+B/);
+assert.match(diff, /-f\n\+F/);
+assert.match(lineDiff('last', 'last\n', 'a', 'b'), /No newline at end of file/);
+assert.match(lineDiff('a\r\n', 'a\n', 'a', 'b'), /-a\r\n\+a\n/);
+console.log('line_diff: replacements, separate hunks, empty files, CRLF and final newline pass');
