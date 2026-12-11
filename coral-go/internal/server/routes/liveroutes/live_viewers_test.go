@@ -18,6 +18,7 @@ import (
 
 	"github.com/subgentic/coral/internal/cloud"
 	"github.com/subgentic/coral/internal/live"
+	"github.com/subgentic/coral/internal/safego"
 	"github.com/subgentic/coral/internal/server/routes/routekit"
 	"github.com/subgentic/coral/internal/store"
 	"github.com/subgentic/coral/pkg/tunnel"
@@ -1104,4 +1105,32 @@ func TestTheViewerCountsOfManyLinksAreReadInParallelWithABound(t *testing.T) {
 	}
 	assert.Nil(t, counts[10], "a draft has no count")
 	assert.Nil(t, counts[11], "a team link has no count")
+}
+
+// A panic while counting one link's viewers is recovered: that link has no count, the others do, the list still answers.
+type panicCounts struct{ slowCounts }
+
+func (p *panicCounts) List(ctx context.Context, via, link string) ([]live.Viewer, error) {
+	if link == "boom" {
+		panic("a Hub list went wrong")
+	}
+	return []live.Viewer{{ID: "a", Email: "a@example.com", AddedBy: "owner"}}, nil
+}
+
+func TestAPanicInOneViewerCountIsRecoveredAndTheOthersAreKept(t *testing.T) {
+	h := newLiveBoard(t)
+	lh := oneAgentHandler(t, h)
+	lh.SetViewerHub(&panicCounts{})
+	links := []live.Link{
+		{ID: "a", State: live.StateLive, Via: "lnk", HubLink: liveHub, Views: live.Views{AgentKey: "Backend Dev"}},
+		{ID: "b", State: live.StateLive, Via: "lnk", HubLink: "boom", Views: live.Views{AgentKey: "Backend Dev"}},
+		{ID: "c", State: live.StateLive, Via: "lnk", HubLink: liveHub, Views: live.Views{AgentKey: "Backend Dev"}},
+	}
+	before := safego.Panics()
+	counts := lh.countAll(context.Background(), links)
+	require.Len(t, counts, 3)
+	assert.NotNil(t, counts[0])
+	assert.Nil(t, counts[1], "the link whose count panicked has no number")
+	assert.NotNil(t, counts[2])
+	assert.Equal(t, before+1, safego.Panics())
 }

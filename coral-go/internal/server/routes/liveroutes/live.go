@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"github.com/subgentic/coral/internal/safego"
 	"io"
 	"net/http"
 	"path/filepath"
@@ -359,6 +360,7 @@ func (lh *LiveHandler) countAll(ctx context.Context, links []live.Link) []*viewe
 		wg.Add(1)
 		sem <- struct{}{}
 		go func() {
+			defer safego.Recover("liveroutes/countAll") // a panic in one count leaves that link without a number; it does not take the server down
 			defer func() { <-sem; wg.Done() }()
 			counts[i] = lh.countFor(ctx, l)
 		}()
