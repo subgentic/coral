@@ -84,18 +84,18 @@ func TestOnlyTheKeyPackageNamesTheKeyFile(t *testing.T) {
 // coral-hub Security on #19689 (3): nothing copies the data folder, so nothing copies device-computer.key. A guard for the future: a source file that copies or archives a tree (archive/zip, archive/tar, os.CopyFS, a walk) AND names Coral's data folder must be on the list below, each checked by hand to walk only a sub-folder, fix permissions, or archive something that is not the data folder. A new one fails here until someone reads it and either excludes the key or adds it to the list. (Checked on 2026-11-18: no support bundle, export or whole-folder backup exists; the database backups, `VACUUM INTO` of one named database file and `coral db compact`'s backup of sessions.db, copy one database each.)
 func TestNothingThatCopiesTheDataFolderCanTakeTheKeyFile(t *testing.T) {
 	allowed := map[string]string{
-		"internal/background/workflow_runner.go":        "removes workflow run folders",
-		"internal/background/token_poller.go":           "walks the Pi sessions sub-folder",
-		"internal/config/datadir_secure_windows.go":     "fixes permissions",
-		"internal/server/data_perms.go":                 "fixes permissions of named sub-trees",
-		"internal/server/routes/artifacts_store.go":     "walks the artifacts sub-folder",
-		"internal/server/routes/artifact_prune_scan.go": "walks the artifacts sub-folder",
-		"internal/server/routes/skills_publish.go":      "walks a skill's own folder",
-		"internal/updater/apply/linux.go":               "walks the unpacked update",
-		"internal/agent/pi.go":                          "reads the Pi sessions sub-folder",
-		"internal/jsonl/parse_pi.go":                    "reads the Pi sessions sub-folder",
-		"internal/sshprov/install.go":                   "archives Coral's binaries to install them elsewhere",
-		"internal/sshprov/windows.go":                   "reads the verified release ZIP on the hub and names the data folder only in its upgrade arguments and its keep-the-data remove; it copies no folder of the install (TestTheWindowsInstallNeverCopiesTheDataFolder in internal/sshprov)",
+		"internal/background/workflow_runner.go":                "removes workflow run folders",
+		"internal/background/token_poller.go":                   "walks the Pi sessions sub-folder",
+		"internal/config/datadir_secure_windows.go":             "fixes permissions",
+		"internal/server/data_perms.go":                         "fixes permissions of named sub-trees",
+		"internal/server/routes/artifacts_store.go":             "walks the artifacts sub-folder",
+		"internal/server/routes/artifact_prune_scan.go":         "walks the artifacts sub-folder",
+		"internal/server/routes/skillsroutes/skills_publish.go": "walks a skill's own folder",
+		"internal/updater/apply/linux.go":                       "walks the unpacked update",
+		"internal/agent/pi.go":                                  "reads the Pi sessions sub-folder",
+		"internal/jsonl/parse_pi.go":                            "reads the Pi sessions sub-folder",
+		"internal/sshprov/install.go":                           "archives Coral's binaries to install them elsewhere",
+		"internal/sshprov/windows.go":                           "reads the verified release ZIP on the hub and names the data folder only in its upgrade arguments and its keep-the-data remove; it copies no folder of the install (TestTheWindowsInstallNeverCopiesTheDataFolder in internal/sshprov)",
 	}
 	copier := regexp.MustCompile(`archive/(zip|tar)|os\.CopyFS|filepath\.Walk(Dir)?\(|fs\.WalkDir\(`)
 	names := regexp.MustCompile(`CoralDir\(\)|CORAL_DATA_DIR|dataDir|DataDir`)

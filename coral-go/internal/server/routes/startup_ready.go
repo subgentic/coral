@@ -46,8 +46,8 @@ func (h *SessionsHandler) startupReadyState(name, agentType, sessionID string, w
 		if _, busy := h.startupWarming.LoadOrStore(key, struct{}{}); !busy {
 			h.startupWarmWG.Add(1)
 			go func() {
-				defer h.startupWarmWG.Done()
 				defer safego.Recover("server/routes/startup_ready:warm")
+				defer h.startupWarmWG.Done()
 				defer h.startupWarming.Delete(key)
 				h.startupScreens.read(key, stamp, time.Now(), read)
 			}()

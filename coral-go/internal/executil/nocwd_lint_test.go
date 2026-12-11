@@ -27,7 +27,7 @@ var agentCLIStarts = []string{
 	"background/workflow_hooks.go",
 	"server/routes/system_cli_check.go",
 	"server/routes/system_team_import.go",
-	"server/routes/themes.go",
+	"server/routes/uiroutes/themes.go",
 }
 
 func TestEveryAgentCLIStartDisablesTheCurrentFolderSearch(t *testing.T) {
