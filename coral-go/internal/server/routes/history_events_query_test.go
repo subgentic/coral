@@ -43,7 +43,7 @@ func setupHistoryEventsServer(t *testing.T) *histEventsServer {
 	r.Get("/api/sessions/history/{sessionID}/events", h.GetSessionEvents)
 	server := httptest.NewServer(r)
 	t.Cleanup(server.Close)
-	return &histEventsServer{url: server.URL, db: db, ts: h.ts}
+	return &histEventsServer{url: server.URL, db: db, ts: store.NewTaskStore(db)}
 }
 
 func (s *histEventsServer) get(t *testing.T, sid, query string, tunneled bool) (int, []byte) {

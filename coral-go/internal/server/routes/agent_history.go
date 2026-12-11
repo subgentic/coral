@@ -3,10 +3,6 @@ package routes
 import (
 	"context"
 	"fmt"
-	"github.com/subgentic/coral/internal/agent"
-	at "github.com/subgentic/coral/internal/agenttypes"
-	"github.com/subgentic/coral/internal/secrets"
-	"github.com/subgentic/coral/pkg/redact"
 	"net/http"
 	"net/url"
 	"os"
@@ -19,8 +15,13 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/subgentic/coral/internal/agent"
+	at "github.com/subgentic/coral/internal/agenttypes"
 	"github.com/subgentic/coral/internal/jsonl"
+	"github.com/subgentic/coral/internal/secrets"
+	"github.com/subgentic/coral/internal/server/routes/chatkit"
 	"github.com/subgentic/coral/internal/store"
+	"github.com/subgentic/coral/pkg/redact"
 )
 
 // AgentHistoryMatch represents a single matching turn found in session history.
@@ -201,13 +202,13 @@ func (h *SessionsHandler) historyMatches(r *http.Request, sessionID string, p hi
 		budget = h.historyBudget
 	}
 	if budget <= 0 {
-		budget = historyBudgetNamed
+		budget = chatkit.HistoryBudgetNamed
 	}
 	// past stopAt no further session is started; the one being read has the file grace more
 	stopAt := time.Now().Add(budget)
-	grace := historyFileGrace
+	grace := chatkit.HistoryFileGrace
 	if p.mixed {
-		grace = historyFileGraceMixed
+		grace = chatkit.HistoryFileGraceMixed
 	}
 	ctx, cancel := context.WithDeadline(r.Context(), stopAt.Add(grace))
 	defer cancel()
@@ -342,7 +343,7 @@ func (h *SessionsHandler) fillHistoryExcerpts(ctx context.Context, sessions []st
 		}
 	}
 	// not under the search's deadline, which may have passed: these turns were already found
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), historyBudgetNamed)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), chatkit.HistoryBudgetNamed)
 	defer cancel()
 	for _, item := range sessions {
 		turns := want[item.SessionID]
@@ -729,11 +730,6 @@ func (h *SessionsHandler) loadSessionMessages(ctx context.Context, item store.Se
 	return messages, "", nil
 }
 
-func fileExists(path string) bool {
-	info, err := os.Stat(path)
-	return err == nil && !info.IsDir()
-}
-
 func parseRoles(raw string) map[string]bool {
 	m := make(map[string]bool)
 	for _, r := range strings.Split(raw, ",") {
@@ -747,98 +743,6 @@ func parseRoles(raw string) map[string]bool {
 		m["assistant"] = true
 	}
 	return m
-}
-
-func parseSearchQuery(raw string) (phrases []string, terms []string) {
-	raw = strings.TrimSpace(raw)
-	if raw == "" {
-		return nil, nil
-	}
-
-	inQuote := false
-	var current strings.Builder
-	for i := 0; i < len(raw); i++ {
-		ch := raw[i]
-		if ch == '"' {
-			if inQuote {
-				str := strings.TrimSpace(current.String())
-				if str != "" {
-					phrases = append(phrases, strings.ToLower(str))
-				}
-				current.Reset()
-				inQuote = false
-			} else {
-				str := strings.TrimSpace(current.String())
-				if str != "" {
-					for _, t := range strings.Fields(str) {
-						terms = append(terms, strings.ToLower(t))
-					}
-				}
-				current.Reset()
-				inQuote = true
-			}
-		} else {
-			current.WriteByte(ch)
-		}
-	}
-	remaining := strings.TrimSpace(current.String())
-	if remaining != "" {
-		if inQuote {
-			phrases = append(phrases, strings.ToLower(remaining))
-		} else {
-			for _, t := range strings.Fields(remaining) {
-				terms = append(terms, strings.ToLower(t))
-			}
-		}
-	}
-	return phrases, terms
-}
-
-func extractSearchableMessageText(msg map[string]any) string {
-	var parts []string
-
-	if text, ok := msg["text"].(string); ok && strings.TrimSpace(text) != "" {
-		parts = append(parts, strings.TrimSpace(text))
-	}
-	if content, ok := msg["content"].(string); ok && strings.TrimSpace(content) != "" {
-		c := strings.TrimSpace(content)
-		if len(parts) == 0 || parts[0] != c {
-			parts = append(parts, c)
-		}
-	}
-
-	// Tool uses
-	if rawToolUses, ok := msg["tool_uses"]; ok {
-		switch tuList := rawToolUses.(type) {
-		case []map[string]any:
-			for _, tu := range tuList {
-				appendToolUseText(&parts, tu)
-			}
-		case []any:
-			for _, item := range tuList {
-				if tu, ok := item.(map[string]any); ok {
-					appendToolUseText(&parts, tu)
-				}
-			}
-		}
-	}
-
-	return strings.Join(parts, " ")
-}
-
-func appendToolUseText(parts *[]string, tu map[string]any) {
-	if desc, ok := tu["description"].(string); ok && strings.TrimSpace(desc) != "" {
-		*parts = append(*parts, strings.TrimSpace(desc))
-	}
-	if cmd, ok := tu["command"].(string); ok && strings.TrimSpace(cmd) != "" {
-		*parts = append(*parts, strings.TrimSpace(cmd))
-	}
-	if is, ok := tu["input_summary"].(string); ok && strings.TrimSpace(is) != "" {
-		*parts = append(*parts, strings.TrimSpace(is))
-	}
-	if name, ok := tu["name"].(string); ok && strings.TrimSpace(name) != "" {
-		*parts = append(*parts, strings.TrimSpace(name))
-	}
 }
 
 func extractFullMessageContent(msg map[string]any) string {
@@ -856,36 +760,6 @@ func extractFullMessageContent(msg map[string]any) string {
 		return strings.Join(parts, "\n")
 	}
 	return extractSearchableMessageText(msg)
-}
-
-func matchMessage(text string, phrases, terms []string) (bool, [][]int, []string) {
-	textLower := strings.ToLower(text)
-	var matchedOffsets [][]int
-	var matchedTerms []string
-
-	for _, p := range phrases {
-		idx := strings.Index(textLower, p)
-		if idx == -1 {
-			return false, nil, nil
-		}
-		matchedOffsets = append(matchedOffsets, []int{idx, idx + len(p)})
-		matchedTerms = append(matchedTerms, p)
-	}
-
-	for _, t := range terms {
-		idx := strings.Index(textLower, t)
-		if idx == -1 {
-			return false, nil, nil
-		}
-		matchedOffsets = append(matchedOffsets, []int{idx, idx + len(t)})
-		matchedTerms = append(matchedTerms, t)
-	}
-
-	sort.Slice(matchedOffsets, func(i, j int) bool {
-		return matchedOffsets[i][0] < matchedOffsets[j][0]
-	})
-
-	return true, matchedOffsets, matchedTerms
 }
 
 // excerptRedactBound is how many bytes either side of the match are redacted before the window is taken: a window is a few hundred characters, so a secret that straddles the ends of this region is
@@ -965,13 +839,6 @@ func makeBoundedExcerpt(text string, matchOffset int, maxChars int) string {
 		snippet = snippet + "..."
 	}
 	return snippet
-}
-
-func cleanWhitespace(s string) string {
-	s = strings.ReplaceAll(s, "\r\n", " ")
-	s = strings.ReplaceAll(s, "\r", " ")
-	s = strings.ReplaceAll(s, "\n", " ")
-	return strings.Join(strings.Fields(s), " ")
 }
 
 func parseFlexibleTimestamp(ts string) (time.Time, error) {
