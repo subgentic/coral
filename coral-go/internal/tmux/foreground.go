@@ -120,6 +120,33 @@ func (c *Client) ShellTree(ctx context.Context, agentName, agentType, sessionID 
 	return ShellTreeOf(pid), nil
 }
 
+// PaneAgeOf is how long ago the pane's shell process was started (ps lstart), the age of the pane for the unknown-shell settle window (#25906): a respawned pane or a reused session name has a new shell, so
+// its age is the new one's. ok is false when the table has no start time for the pid.
+func PaneAgeOf(pid int) (time.Duration, bool) {
+	procs, err := readProcTable()
+	if err != nil {
+		return 0, false
+	}
+	e, found := procs.byPID[pid]
+	if !found || e.start == "" {
+		return 0, false
+	}
+	t, err := time.ParseInLocation("Mon Jan _2 15:04:05 2006", e.start, time.Local)
+	if err != nil {
+		return 0, false
+	}
+	return time.Since(t), true
+}
+
+// PaneAge is PaneAgeOf for an agent's pane.
+func (c *Client) PaneAge(ctx context.Context, agentName, agentType, sessionID string) (time.Duration, bool) {
+	pid, err := c.agentShellPID(ctx, agentName, agentType, sessionID)
+	if err != nil {
+		return 0, false
+	}
+	return PaneAgeOf(pid)
+}
+
 // treeName is a process's name as the log line draws it (#12222, Security): the base name only (on macOS ps gives the executable's full path, which can hold the person's folders), at most 24 characters,
 // with control characters, braces, parentheses and spaces dropped so the line cannot be made to look like something else.
 func treeName(comm string) string {

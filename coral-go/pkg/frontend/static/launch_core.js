@@ -175,6 +175,8 @@ export async function _launchOn(server, path, payload, agentType, { dirInput = n
 /** The dialog for a team launch in which some or all members failed: each member's error, and a button to Settings (CLI paths).
  *  failed: the members' {name, error} entries; started: how many started; openSettings: what the button runs. */
 export function showTeamLaunchFailures(failed, started, openSettings) {
+    // The CLI-paths button is for a failure a path can fix (a CLI not found); a terminal Coral typed nothing into is not one (#25906).
+    const cliFailure = failed.some(a => /not found|no such file|not recognized|\bCLI\b|executable/i.test(String(a.error || '')));
     const failList = failed.map(a => `<li><strong>${escapeHtml(a.name)}</strong>: ${escapeHtml(a.error)}</li>`).join('');
     const modal = document.createElement('div');
     modal.className = 'modal';
@@ -185,7 +187,7 @@ export function showTeamLaunchFailures(failed, started, openSettings) {
             <p style="color:var(--text-secondary);font-size:var(--fs-md);margin:8px 0">${started} launched successfully, ${failed.length} failed:</p>
             <ul style="color:var(--error);font-size:var(--fs-md);line-height:var(--lh-body);margin:8px 0 16px;padding-left:20px">${failList}</ul>
             <div class="modal-actions">
-                <button class="btn" data-action="settings">Set CLI paths</button>
+                ${cliFailure ? '<button class="btn" data-action="settings">Set CLI paths</button>' : ''}
                 <button class="btn btn-primary" data-action="close">OK</button>
             </div>
         </div>
