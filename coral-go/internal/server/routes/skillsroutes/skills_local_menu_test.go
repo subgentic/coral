@@ -1,4 +1,4 @@
-package routes
+package skillsroutes
 
 import (
 	"context"

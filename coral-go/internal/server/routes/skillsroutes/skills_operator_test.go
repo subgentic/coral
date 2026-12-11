@@ -1,4 +1,4 @@
-package routes
+package skillsroutes
 
 import (
 	"context"
@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/subgentic/coral/internal/server/routes/routekit"
 	"github.com/subgentic/coral/internal/skills"
 	"github.com/subgentic/coral/internal/store"
 )
@@ -18,11 +19,11 @@ func (e *skillsEnv) call(method, path, body, who string) (int, map[string]any) {
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
 	switch who {
 	case "agent":
-		req = req.WithContext(context.WithValue(req.Context(), verifiedSessionKey{}, &store.SessionTokenOwner{SessionID: "sid-a", SessionName: "claude-a"}))
+		req = req.WithContext(context.WithValue(req.Context(), routekit.VerifiedSessionKey{}, &store.SessionTokenOwner{SessionID: "sid-a", SessionName: "claude-a"}))
 	case "operator":
-		req = req.WithContext(context.WithValue(req.Context(), callerKindKey{}, callerDashCookie))
+		req = req.WithContext(context.WithValue(req.Context(), routekit.CallerKindKey{}, routekit.CallerDashCookie))
 	case "key":
-		req = req.WithContext(context.WithValue(req.Context(), callerKindKey{}, callerAPIKey))
+		req = req.WithContext(context.WithValue(req.Context(), routekit.CallerKindKey{}, routekit.CallerAPIKey))
 	}
 	rec := httptest.NewRecorder()
 	e.router.ServeHTTP(rec, req)

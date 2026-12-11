@@ -1,4 +1,4 @@
-package routes
+package skillsroutes
 
 import (
 	"net/http"
@@ -7,6 +7,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/subgentic/coral/internal/cloud"
+	"github.com/subgentic/coral/internal/server/routes/routekit"
 	"github.com/subgentic/coral/internal/store"
 )
 
@@ -19,11 +20,11 @@ const maxMenuSkills = 20
 // personOnlySkills refuses everyone but the person: at this computer's dashboard, or the computer's OWNER through Coral Hub (#19430, the Operator's yes for 2.1.0). An agent's token, a script's key, a Hub guest and
 // a Hub request without the owner stamp get a 403. Through the Hub the owner stamp is the tunnel table's (owner-only routes, pkg/tunnel/routes.go): refuseNonOwner asks that one table, as the artifacts routes do.
 func personOnlySkills(w http.ResponseWriter, r *http.Request, what string) bool {
-	if cloud.Tunneled(r) && refuseNonOwner(w, r) {
+	if cloud.Tunneled(r) && routekit.RefuseNonOwner(w, r) {
 		return false
 	}
-	if !humanInputCaller(r) {
-		writeError(w, http.StatusForbidden, "owner_only", "only the person at this computer can "+what)
+	if !routekit.HumanInputCaller(r) {
+		routekit.WriteError(w, http.StatusForbidden, "owner_only", "only the person at this computer can "+what)
 		return false
 	}
 	return true
@@ -36,21 +37,21 @@ func (h *SkillsHandler) SearchSkillsMenu(w http.ResponseWriter, r *http.Request)
 	}
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	if len(q) > 500 {
-		errBadRequest(w, "the search is too long")
+		routekit.ErrBadRequest(w, "the search is too long")
 		return
 	}
 	var rows []store.SkillRow
 	if q == "" {
 		all, err := h.ss.ListApprovedSkills(r.Context())
 		if err != nil {
-			errInternalServer(w, "could not list the skills")
+			routekit.ErrInternalServer(w, "could not list the skills")
 			return
 		}
 		rows = all
 	} else {
 		hits, err := h.ss.SearchSkills(r.Context(), q, maxMenuSkills)
 		if err != nil {
-			errInternalServer(w, "could not search the skills")
+			routekit.ErrInternalServer(w, "could not search the skills")
 			return
 		}
 		for _, x := range hits {
@@ -100,12 +101,12 @@ func (h *SkillsHandler) SearchSkillsMenu(w http.ResponseWriter, r *http.Request)
 		out = append(out, x)
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, map[string]any{"skills": out})
+	routekit.WriteJSON(w, http.StatusOK, map[string]any{"skills": out})
 }
 
 // skillUseLine is the fixed line the message carries: the skill's name cleaned to one plain line and its id, which is the only thing the agent runs.
 func skillUseLine(name, id string) string {
-	return "Use the skill " + noteLine(name, 64) + " (coral-agent skills get --id " + id + ")."
+	return "Use the skill " + routekit.NoteLine(name, 64) + " (coral-agent skills get --id " + id + ")."
 }
 
 // AttachSkillToLive: POST /api/sessions/live/{name}/skills?session_id=...  {"skill_id": "..."}. Attaches the approved skill's newest approved version to that running agent, pinned as at a launch (so `coral-agent skills list` shows
@@ -117,8 +118,8 @@ func (h *SkillsHandler) AttachSkillToLive(w http.ResponseWriter, r *http.Request
 	var body struct {
 		SkillID string `json:"skill_id"`
 	}
-	if err := decodeJSON(r, &body); err != nil || !validSkillID(body.SkillID) {
-		errBadRequest(w, "skill_id is the 32-character id of a skill")
+	if err := routekit.DecodeJSON(r, &body); err != nil || !ValidSkillID(body.SkillID) {
+		routekit.ErrBadRequest(w, "skill_id is the 32-character id of a skill")
 		return
 	}
 	sessionID := r.URL.Query().Get("session_id")
@@ -129,16 +130,16 @@ func (h *SkillsHandler) AttachSkillToLive(w http.ResponseWriter, r *http.Request
 	}
 	live, err := h.ss.GetLiveSession(r.Context(), sessionID)
 	if sessionID == "" || err != nil || live == nil || live.IsArchived == 1 {
-		errNotFound(w, "agent not found")
+		routekit.ErrNotFound(w, "agent not found")
 		return
 	}
 	if name := chi.URLParam(r, "name"); !strings.EqualFold(name, live.AgentType+"-"+live.SessionID) { // the name in the path is the agent the session_id belongs to, never another one (Security's SHOULD on #12676)
-		errBadRequest(w, "the agent name in the path does not belong to that session_id")
+		routekit.ErrBadRequest(w, "the agent name in the path does not belong to that session_id")
 		return
 	}
 	row, err := h.ss.GetApprovedSkill(r.Context(), body.SkillID)
 	if err != nil {
-		writeError(w, http.StatusConflict, "skill_not_approved", "that skill is not an approved skill")
+		routekit.WriteError(w, http.StatusConflict, "skill_not_approved", "that skill is not an approved skill")
 		return
 	}
 	newest := *row // the skill's current approved version: the one the menu offers
@@ -159,12 +160,12 @@ func (h *SkillsHandler) AttachSkillToLive(w http.ResponseWriter, r *http.Request
 	}
 	if !already {
 		if err := h.ss.ReplaceAttachedSkill(r.Context(), live.SessionID, newest); err != nil {
-			errInternalServer(w, "could not attach the skill")
+			routekit.ErrInternalServer(w, "could not attach the skill")
 			return
 		}
 		_ = h.ss.LogSkillAccess(r.Context(), "attach", newest.ID, newest.Digest, store.PublisherOperator, "operator", "session="+live.SessionID)
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "attached": true, "already": already, "line": skillUseLine(newest.Name, newest.ID),
+	routekit.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "attached": true, "already": already, "line": skillUseLine(newest.Name, newest.ID),
 		"skill": map[string]any{"id": newest.ID, "name": newest.Name, "version": newest.Version}})
 }

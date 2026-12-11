@@ -1,4 +1,4 @@
-package routes
+package skillsroutes
 
 import (
 	"bufio"
@@ -12,6 +12,7 @@ import (
 	"sync/atomic"
 
 	"github.com/subgentic/coral/internal/secfile"
+	"github.com/subgentic/coral/internal/server/routes/routekit"
 )
 
 // #16015: the $ menu also lists the skills the person has in their own folders and the ones in the agent's working folder, each marked with where it comes from. It reads names and descriptions only:
@@ -75,7 +76,7 @@ func localSkills(base string, roots []string, source string, room int, match fun
 				continue
 			}
 			seen[name] = true
-			sum := skillSummary{Name: name, Description: noteLine(desc, localDescMax), Source: source}
+			sum := skillSummary{Name: name, Description: routekit.NoteLine(desc, localDescMax), Source: source}
 			if match == nil || match(sum) {
 				out = append(out, sum)
 			}

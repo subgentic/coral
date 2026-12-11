@@ -326,51 +326,51 @@ const (
 )
 
 var queryIdentityReads = map[string]string{
-	"board_messages.go subscriber_id":      queryBoard,
-	"board_goals_backlog.go as":            "GET .../goals?as=: the agent a local, tokenless CLI says it is, only to keep the backlog out of ITS default list (task #23898); an agent token is read from the token, not from this, and a wrong name can only hide or show backlog goals the Operator and Orchestrator may read anyway",
-	"reef_feed.go from":                    "GET /api/board/{project}/reef?from=: the start of the window as a time (RFC 3339), not a person; an Operator-only route, never an agent token or Coral Hub (task #22935)",
-	"skills_attach_live.go session_id":     queryLookup, // POST live/{name}/skills?session_id=: names the running agent the Operator attaches a skill to; an Operator-only route (an agent token, a key and Coral Hub get 403), and the session must be the one the {name} in the path names (#12676)
-	"agent_mcp.go session_id":              queryLookup, // GET live/{name}/mcp-servers?session_id=: names the session whose CLI configuration is listed; an Operator-only route, never an agent token or Coral Hub (#9769)
-	"agent_skills_loaded.go session_id":    queryLookup, // GET live/{name}/loaded-skills?session_id=: names the session whose loaded skills are listed; an Operator-only route, never an agent token or Coral Hub (#9769)
-	"sessions_waiting.go session_id":       queryLookup, // GET live/{name}/waiting?session_id=: names the exact session to list (validateExactLiveTarget); an Operator-only route (#7554)
-	"shared_images.go session_id":          queryLookup, // DELETE /api/shared-images/{id}?session_id=: the agent whose pasted image it is; the Operator calls it (#5284)
-	"operator_artifacts.go session_id":     queryLookup, // POST /api/board/{project}/operator-artifacts?session_id=: names the agent the Operator's file is for; checked against the board's own subscribers, an Operator-only route, never an agent token or a Hub grantee (#11376)
-	"chat_search.go session_id":            queryLookup, // GET /api/sessions/history/search?session_id=: narrows the search to one indexed chat (a filter key, #17912); without it the same route searches every indexed chat, so it widens nothing and says nothing about who is calling
-	"analytics_task_costs.go assigned_to":  "GET /api/analytics/task-costs?assigned_to=: a filter on the names the page lists (like /api/board/tasks?assigned_to=), not an acting identity: a read of the owner's own Analytics, owner-only through the Hub (task #24529)",
-	"board_subscribers.go subscriber_id":   queryBoard,
-	"board_task_create.go subscriber_id":   queryBoard,
-	"board_waits.go subscriber_id":         queryBoard,
-	"board_subscribers.go target":          queryTarget,
-	"board_reminders.go subscriber_id":     queryTarget, // GET /api/board/{project}/reminder?subscriber_id=: whose reminder the Operator reads (#6329); an agent's token is refused on the route
-	"board_remotes.go subscriber_id":       queryBoard,
-	"cross_team_send.go subscriber_id":     queryBoard,
-	"cross_team_send.go session_name":      queryBoardSession,
-	"token_usage.go session_id":            queryLookup,
-	"team_availability.go subscriber_id":   queryBoard,
-	"call_metrics.go subscriber_id":        queryMetrics,
-	"call_metrics.go session_id":           queryMetrics,
-	"agent_tasks.go session_id":            queryAgent,
-	"agent_ui.go session_id":               queryAgent,
-	"artifacts.go session_id":              queryAgent,
-	"artifact_agent_review.go session_id":  queryAgent,
-	"sessions_tasks.go session_id":         queryAgent,
-	"agent_history.go session_id":          queryLookup,
-	"agent_ui_request.go session_id":       queryLookup,
-	"helpers.go session_id":                queryLookup,
-	"sessions_chat.go session_id":          queryLookup,
-	"sessions_memory.go session_id":        queryLookup, // GET live/{name}/memory[/{id}]?session_id=: the agent whose files are listed; the Operator's route, an agent's token is refused (#7454)
-	"sessions_attachment.go session_id":    queryLookup,
-	"sessions_files.go session_id":         queryLookup,
-	"branches.go session_id":               queryLookup, // GET live/{name}/branches?session_id=: names the agent whose repository is shown; a bounded caller must name a live session of that agent (requireAgentSession), an agent token one of its own team (agentMayReadAgent)
-	"subagents.go session_id":              queryLookup,
-	"team_artifacts.go session_id":         queryLookup,
-	"websocket.go session_id":              queryLookup,
-	"sessions_changes.go session_id":       queryLookup,
-	"sessions_files_content.go session_id": queryLookup,
-	"share_file_artifact.go session_id":    queryLookup,
-	"sessions_files_resolve.go session_id": queryLookup,
-	"sessions_files_search.go session_id":  queryLookup,
-	"agent_session_scope.go session_id":    queryLookup, // the session a live route is about: checked against the token's own session, lineage and board (#5013)
+	"board_messages.go subscriber_id":               queryBoard,
+	"board_goals_backlog.go as":                     "GET .../goals?as=: the agent a local, tokenless CLI says it is, only to keep the backlog out of ITS default list (task #23898); an agent token is read from the token, not from this, and a wrong name can only hide or show backlog goals the Operator and Orchestrator may read anyway",
+	"reef_feed.go from":                             "GET /api/board/{project}/reef?from=: the start of the window as a time (RFC 3339), not a person; an Operator-only route, never an agent token or Coral Hub (task #22935)",
+	"skillsroutes/skills_attach_live.go session_id": queryLookup, // POST live/{name}/skills?session_id=: names the running agent the Operator attaches a skill to; an Operator-only route (an agent token, a key and Coral Hub get 403), and the session must be the one the {name} in the path names (#12676)
+	"agent_mcp.go session_id":                       queryLookup, // GET live/{name}/mcp-servers?session_id=: names the session whose CLI configuration is listed; an Operator-only route, never an agent token or Coral Hub (#9769)
+	"agent_skills_loaded.go session_id":             queryLookup, // GET live/{name}/loaded-skills?session_id=: names the session whose loaded skills are listed; an Operator-only route, never an agent token or Coral Hub (#9769)
+	"sessions_waiting.go session_id":                queryLookup, // GET live/{name}/waiting?session_id=: names the exact session to list (validateExactLiveTarget); an Operator-only route (#7554)
+	"shared_images.go session_id":                   queryLookup, // DELETE /api/shared-images/{id}?session_id=: the agent whose pasted image it is; the Operator calls it (#5284)
+	"operator_artifacts.go session_id":              queryLookup, // POST /api/board/{project}/operator-artifacts?session_id=: names the agent the Operator's file is for; checked against the board's own subscribers, an Operator-only route, never an agent token or a Hub grantee (#11376)
+	"chat_search.go session_id":                     queryLookup, // GET /api/sessions/history/search?session_id=: narrows the search to one indexed chat (a filter key, #17912); without it the same route searches every indexed chat, so it widens nothing and says nothing about who is calling
+	"analytics_task_costs.go assigned_to":           "GET /api/analytics/task-costs?assigned_to=: a filter on the names the page lists (like /api/board/tasks?assigned_to=), not an acting identity: a read of the owner's own Analytics, owner-only through the Hub (task #24529)",
+	"board_subscribers.go subscriber_id":            queryBoard,
+	"board_task_create.go subscriber_id":            queryBoard,
+	"board_waits.go subscriber_id":                  queryBoard,
+	"board_subscribers.go target":                   queryTarget,
+	"board_reminders.go subscriber_id":              queryTarget, // GET /api/board/{project}/reminder?subscriber_id=: whose reminder the Operator reads (#6329); an agent's token is refused on the route
+	"board_remotes.go subscriber_id":                queryBoard,
+	"cross_team_send.go subscriber_id":              queryBoard,
+	"cross_team_send.go session_name":               queryBoardSession,
+	"token_usage.go session_id":                     queryLookup,
+	"team_availability.go subscriber_id":            queryBoard,
+	"call_metrics.go subscriber_id":                 queryMetrics,
+	"call_metrics.go session_id":                    queryMetrics,
+	"agent_tasks.go session_id":                     queryAgent,
+	"agent_ui.go session_id":                        queryAgent,
+	"artifacts.go session_id":                       queryAgent,
+	"artifact_agent_review.go session_id":           queryAgent,
+	"sessions_tasks.go session_id":                  queryAgent,
+	"agent_history.go session_id":                   queryLookup,
+	"agent_ui_request.go session_id":                queryLookup,
+	"helpers.go session_id":                         queryLookup,
+	"sessions_chat.go session_id":                   queryLookup,
+	"sessions_memory.go session_id":                 queryLookup, // GET live/{name}/memory[/{id}]?session_id=: the agent whose files are listed; the Operator's route, an agent's token is refused (#7454)
+	"sessions_attachment.go session_id":             queryLookup,
+	"sessions_files.go session_id":                  queryLookup,
+	"branches.go session_id":                        queryLookup, // GET live/{name}/branches?session_id=: names the agent whose repository is shown; a bounded caller must name a live session of that agent (requireAgentSession), an agent token one of its own team (agentMayReadAgent)
+	"subagents.go session_id":                       queryLookup,
+	"team_artifacts.go session_id":                  queryLookup,
+	"websocket.go session_id":                       queryLookup,
+	"sessions_changes.go session_id":                queryLookup,
+	"sessions_files_content.go session_id":          queryLookup,
+	"share_file_artifact.go session_id":             queryLookup,
+	"sessions_files_resolve.go session_id":          queryLookup,
+	"sessions_files_search.go session_id":           queryLookup,
+	"agent_session_scope.go session_id":             queryLookup, // the session a live route is about: checked against the token's own session, lineage and board (#5013)
 }
 
 // identityQueryReads finds where the source reads one of the identity keys from the query string:

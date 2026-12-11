@@ -1,4 +1,4 @@
-package routes
+package skillsroutes
 
 import (
 	"archive/zip"
@@ -21,6 +21,7 @@ import (
 
 	"github.com/subgentic/coral/internal/config"
 	"github.com/subgentic/coral/internal/linktest"
+	"github.com/subgentic/coral/internal/server/routes/routekit"
 	"github.com/subgentic/coral/internal/skills"
 	"github.com/subgentic/coral/internal/store"
 	"github.com/subgentic/coral/internal/store/storetest"
@@ -97,9 +98,9 @@ func (e *skillsEnv) get(path, who string) (int, map[string]any) {
 	req := httptest.NewRequest("GET", path, nil)
 	switch who {
 	case "agent":
-		req = req.WithContext(context.WithValue(req.Context(), verifiedSessionKey{}, &store.SessionTokenOwner{SessionID: "sid-a", SessionName: "claude-a"}))
+		req = req.WithContext(context.WithValue(req.Context(), routekit.VerifiedSessionKey{}, &store.SessionTokenOwner{SessionID: "sid-a", SessionName: "claude-a"}))
 	case "operator":
-		req = req.WithContext(context.WithValue(req.Context(), callerKindKey{}, callerDashCookie))
+		req = req.WithContext(context.WithValue(req.Context(), routekit.CallerKindKey{}, routekit.CallerDashCookie))
 	}
 	rec := httptest.NewRecorder()
 	e.router.ServeHTTP(rec, req)
@@ -278,7 +279,7 @@ func TestTheRateLimitIsPerSessionNotPerName(t *testing.T) {
 	e := newSkillsEnv(t)
 	as := func(sid string) int {
 		req := httptest.NewRequest("GET", "/api/agent/skills", nil)
-		req = req.WithContext(context.WithValue(req.Context(), verifiedSessionKey{}, &store.SessionTokenOwner{SessionID: sid, SessionName: "claude-" + sid}))
+		req = req.WithContext(context.WithValue(req.Context(), routekit.VerifiedSessionKey{}, &store.SessionTokenOwner{SessionID: sid, SessionName: "claude-" + sid}))
 		rec := httptest.NewRecorder()
 		e.router.ServeHTTP(rec, req)
 		return rec.Code
