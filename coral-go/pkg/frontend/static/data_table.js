@@ -485,7 +485,8 @@ export function dataTable(cfg) {
         if (held) thead.querySelector(`.dt-sort[data-key="${CSS.escape(held)}"]`)?.focus({ preventScroll: true });
     }
 
-    function cellOf(c, r, tr) {
+    function cellOf(c, rec) {
+        const { r, tr } = rec;
         const td = el('td', `dt-td dt-tone-${c.tone || (c.primary ? 'primary' : 'secondary')}${c.numeric || c.align === 'end' ? ' dt-end' : ''}${c.nowrap === false ? ' dt-wrap' : ''}`);
         if (c.width === 'grow') td.classList.add('dt-grow');
         if (c.lineGrow) td.classList.add('dt-line-grow'); // a second line that takes its whole line in a folded row, without being the table's elastic column (#11943)
@@ -501,7 +502,7 @@ export function dataTable(cfg) {
         if (c.foldFirst) td.classList.add('dt-fold-first');
         if (st.sort && st.sort.key === c.key) td.classList.add('dt-fold-key'); // folded 'labeled': the figure the rows are sorted by is the one stronger line (#7738)
         if (c.narrowHide) td.classList.add('dt-narrow-hide'); // folded 'labeled': this figure follows the name, ahead of the other "label value" lines
-        let v = c.cell ? c.cell(r, ctx, { open: () => (cfg.open ? cfg.open(r, tr) : undefined), hasOpen: !!cfg.open }) : (c.field != null ? r[c.field] : ''); // a cell's third argument: { open(), hasOpen } is the row's own open, for a button in the cell that opens what the row opens
+        let v = c.cell ? c.cell(r, ctx, rec) : (c.field != null ? r[c.field] : ''); // third argument: the row's record { r, cfg, open(), hasOpen }, pointed at the latest draw of a kept row (task #25794)
         if (typeof v === 'string' && c.primary) v = primaryButton(v, `Open ${v}`);
         if (v instanceof Node) td.append(v); else td.textContent = v ?? '';
         if (c.title) { const t = c.title(r); if (t) td.title = t; } // the full name or id on hover
@@ -524,6 +525,8 @@ export function dataTable(cfg) {
     let _dups = null; const dupTitles = () => { if (!_dups) { const seen = new Set(); _dups = new Set(); for (const r of rows) { const t = cfg.mail(r).title; if (seen.has(t)) _dups.add(t); seen.add(t); } } return _dups; };
     function drawBody() {
         _dups = null;
+        const now = { eligible, box, sync: syncSelection }; // what a kept row's listeners call: this draw's, not the draw that built the row (task #25794)
+        const D = cfg.reuse && (loadedModule('./data_table_reuse.js') || void importOnce('./data_table_reuse.js').catch(() => {}))?.begin(st, cfg, columns, sel, eligible, tbody, keyOf, mailOn());
         tbody.replaceChildren();
         const list = sortedRows();
         const cols = columns.length + (sel ? 1 : 0);
@@ -543,18 +546,21 @@ export function dataTable(cfg) {
                 }
                 if (g && g.open === false) return; // a shut group shows its heading only
             }
-            const k = keyOf(r), tr = el('tr', 'dt-row'); tr.setAttribute('role', 'row'); tr.dataset.key = k;
+            const k = keyOf(r);
+            if (D?.keep(k, r, i, list, now)) return;
+            const tr = el('tr', 'dt-row'), rec = tr.rec = { r, i, list, cfg, tr, live: now, hasOpen: !!cfg.open, open: () => rec.cfg.open?.(rec.r, tr) }; tr.setAttribute('role', 'row'); tr.dataset.key = k;
             if (cfg.unread && cfg.unread(r)) tr.classList.add('dt-unread'); // a desktop row the person has not opened since it changed (#9687)
             if (cfg.quiet && cfg.quiet(r)) tr.classList.add('dt-quiet'); // a row that is not a finding (usage whose level was not recorded): quieter than the rest
             if (sel) {
                 const td = el('td', 'dt-check'); td.setAttribute('role', 'cell');
                 const cb = el('input', 'check'); cb.type = 'checkbox'; cb.setAttribute('aria-label', `Select ${nameOf(r)}`); cb.dataset.idx = i; cb.disabled = !eligible(r); if (cb.disabled) cb.hidden = true;
                 cb.addEventListener('click', (e) => {
+                    const { r, i, list, live } = rec, eligible = live.eligible;
                     if (!eligible(r)) return;
                     const on = cb.checked;
                     if (e.shiftKey && st.anchor != null && st.anchor !== i) { const [a, b] = st.anchor < i ? [st.anchor, i] : [i, st.anchor]; for (let j = a; j <= b; j++) if (eligible(list[j])) (on ? st.selected.add(keyOf(list[j])) : st.selected.delete(keyOf(list[j]))); }
                     else (on ? st.selected.add(k) : st.selected.delete(k));
-                    st.anchor = i; syncSelection();
+                    st.anchor = i; live.sync();
                 });
                 td.append(cb.hidden ? cb : checkHit(cb)); tr.append(td);
             }
@@ -563,7 +569,7 @@ export function dataTable(cfg) {
                 const pick = sel && eligible(r) ? () => { const cb = tr.querySelector('.dt-check input'); if (!cb) return; if (!st.select) { st.select = true; st.mailSelect = true; syncSelectMode(); } cb.dispatchEvent(new MouseEvent('click', { bubbles: true })); } : null;
                 if (cfg.rowModes) tr.dataset.rowState = m.state || '';
                 tr.classList.add('dt-mailed'); tr.append(mailCell(m, nameOf(r), !!cfg.open, pick, showTeam, gap));
-            } else for (const c of columns) tr.append(cellOf(c, r, tr));
+            } else for (const c of columns) tr.append(cellOf(c, rec));
             if (sel && sel.longPress && eligible(r)) { // a touch screen: pressing a row and holding it selects it, and a tap adds more (#11671); the tap that ends the press is not a tap on the row
                 let timer = 0, from = null;
                 const stop = () => { clearTimeout(timer); timer = 0; from = null; };
@@ -579,8 +585,8 @@ export function dataTable(cfg) {
                 tr.classList.add('dt-row-open');
                 tr.addEventListener('click', (e) => {
                     if (e.target.closest(INTERACTIVE)) return;
-                    if (sel && box.classList.contains('dt-folded') && st.select) { const cb = tr.querySelector('.dt-check input'); if (cb) cb.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: e.shiftKey })); return; } // a click event on a checkbox toggles it itself
-                    cfg.open(r, tr);
+                    if (sel && rec.live.box.classList.contains('dt-folded') && st.select) { const cb = tr.querySelector('.dt-check input'); if (cb) cb.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: e.shiftKey })); return; } // a click event on a checkbox toggles it itself
+                    rec.open();
                 });
             }
             if (cfg.current != null && cfg.current === k) tr.setAttribute('aria-current', 'true');
@@ -593,6 +599,7 @@ export function dataTable(cfg) {
         applyWidths();
         syncSelection(true);
         modeView?.draw();
+        D?.end(box);
     }
 
     function syncSelection(quiet) {
