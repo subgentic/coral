@@ -613,6 +613,9 @@
     "sleep": 3,
     "elapsed": 1
   },
+  "coral-go/internal/server/routes/analyticsroutes/spend_cache_test.go": {
+    "sleep": 1
+  },
   "coral-go/internal/server/routes/approval_feed_refresh_test.go": {
     "elapsed": 3
   },
@@ -883,9 +886,6 @@
     "sleep": 2
   },
   "coral-go/internal/server/routes/slow_request_test.go": {
-    "sleep": 1
-  },
-  "coral-go/internal/server/routes/spend_cache_test.go": {
     "sleep": 1
   },
   "coral-go/internal/server/routes/switch_caches_test.go": {

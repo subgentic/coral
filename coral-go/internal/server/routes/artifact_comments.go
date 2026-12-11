@@ -11,7 +11,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -24,6 +23,7 @@ import (
 	"github.com/subgentic/coral/internal/cloud"
 	"github.com/subgentic/coral/internal/httputil"
 	"github.com/subgentic/coral/internal/secrets"
+	"github.com/subgentic/coral/internal/server/routes/routekit"
 	setreg "github.com/subgentic/coral/internal/settings"
 	"github.com/subgentic/coral/internal/store"
 	"github.com/subgentic/coral/pkg/tunnel"
@@ -43,7 +43,7 @@ const (
 )
 
 var (
-	commentBoardRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$`)
+	commentBoardRe = routekit.CommentBoardRe
 	// A text-like artifact: what the viewer shows as text. Only these take a comment pointing into the text; anything else (images, PDFs, archives, binaries) takes comments on the whole document (#11444).
 	commentTextTypes = []string{"text/", "application/json", "application/xml", "application/yaml", "application/x-yaml", "application/javascript", "application/x-sh", "application/toml", "application/csv", "image/svg+xml"}
 	commentTextExts  = map[string]bool{".md": true, ".markdown": true, ".txt": true, ".json": true, ".yaml": true, ".yml": true, ".toml": true, ".csv": true, ".log": true, ".go": true, ".js": true, ".ts": true,
@@ -115,10 +115,6 @@ func (h *SessionsHandler) RegisterArtifactComments(r chi.Router) {
 	r.Post("/api/artifacts/{id}/comments/{cid}/reopen", h.resolveArtifactComment(false))
 	r.Put("/api/artifacts/{id}/comments/lock", h.lockArtifactComments(true))
 	r.Delete("/api/artifacts/{id}/comments/lock", h.lockArtifactComments(false))
-}
-
-func commentRefuse(w http.ResponseWriter, status int, code, msg string) {
-	writeErrorWith(w, status, msg, map[string]any{"code": code})
 }
 
 // commentView is one comment as the client sees it. Mine and the can* flags are for the UI only (the server decides again on every write).

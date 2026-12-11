@@ -14,7 +14,7 @@ import (
 // tracked, never a server that does not start (upgrades must not break Coral).
 func (s *Server) registerLimitWaits(r chi.Router) {
 	h := routes.NewLimitWaitsHandler(nil)
-	r.Get("/api/analytics/limit-waits", h.Read) // the cost page's Limit waits card: names and counts only, the Operator's alone (through Coral Hub the owner's)
+	h.Register(r) // the cost page's Limit waits card
 	st, err := limitwaits.Open(filepath.Join(s.cfg.CoralDir(), "limit_waits.db"))
 	if err != nil {
 		slog.Warn("the limit waits are not recorded", "error", err)

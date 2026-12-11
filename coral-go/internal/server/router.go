@@ -466,8 +466,7 @@ func (s *Server) registerSessions(r *chi.Mux, h *routeHandlers) {
 	s.goalMetrics = routes.NewGoalMetricsHandler(s.db)
 	r.Get("/api/goals/metrics", s.goalMetrics.Metrics)
 	callMetrics := routes.NewCallMetricsHandler(s.db)
-	r.Post("/api/call-metrics", callMetrics.Record)
-	r.Get("/api/call-metrics/summary", callMetrics.Summary)
+	callMetrics.Register(r)
 	r.With(hubTarget).Post("/api/sessions/live/{name}/keys", sessHandler.Keys)
 	r.Post("/api/sessions/live/{name}/resize", sessHandler.Resize)
 	r.With(hubTarget).Post("/api/sessions/live/{name}/kill", sessHandler.Kill)
@@ -890,9 +889,7 @@ func (s *Server) registerSystem(r *chi.Mux, h *routeHandlers) {
 		}
 		return s.boardHandler.InboxOpenedCounts(r)
 	})
-	r.Post("/api/tracking/event", trackHandler.TrackEvent)
-	r.Get("/api/system/telemetry", trackHandler.TelemetryDisclosure)
-	r.Post("/api/system/telemetry/acknowledge", trackHandler.AcknowledgeTelemetryDisclosure)
+	trackHandler.Register(r)
 	r.Get("/api/system/update-check", sysHandler.UpdateCheck)
 	r.Get("/api/system/cli-check", sysHandler.CLICheck)
 	r.Post("/api/system/cli-signin", sysHandler.CLISignIn)
@@ -944,16 +941,7 @@ func (s *Server) registerSystem(r *chi.Mux, h *routeHandlers) {
 	// Token usage
 	tokenHandler := routes.NewTokenUsageHandler(s.db)
 	tokenHandler.SetBoardStore(s.boardStore) // the by-team rows carry the team's label (#10936)
-	r.Get("/api/token-usage", tokenHandler.ListUsage)
-	r.Get("/api/token-usage/summary", tokenHandler.UsageSummary)
-	r.Get("/api/token-usage/session/{sessionID}/turns", tokenHandler.SessionTurns)
-	r.Get("/api/token-usage/timeseries", tokenHandler.UsageTimeSeries)
-	r.Get("/api/token-usage/turns", tokenHandler.UsageTurns)
-	r.Get("/api/token-usage/by-team", tokenHandler.UsageSummaryByBoard)
-	r.Get("/api/token-usage/by-branch", tokenHandler.UsageSummaryByBranch)
-	r.Get("/api/analytics/task-costs", tokenHandler.AnalyticsTaskCosts) // the cost page's By task and By goal tables: one page of the range's tasks, sorted and filtered here (#24405)
-	r.Get("/api/analytics/waste", tokenHandler.Waste)                   // the cost page's Waste card (#21057): names and counts only, the Operator's alone, this computer only
-	r.Get("/api/analytics/outside-calls", tokenHandler.OutsideCalls)    // the cost page's Outside calls card (task #25490): service, agent, team and day counts from the transcripts, the Operator's alone, this computer only
+	tokenHandler.Register(r)                 // token usage and the cost page's task costs, Waste and Outside calls cards
 
 	// Tags
 	r.Get("/api/tags", sysHandler.ListTags)

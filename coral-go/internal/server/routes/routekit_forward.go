@@ -104,3 +104,17 @@ func noteLine(s string, max int) string { return routekit.NoteLine(s, max) }
 func hasSignInLink(text string) bool { return routekit.HasSignInLink(text) }
 
 func emptyIfNil[T any](s []T) []T { return routekit.EmptyIfNil(s) }
+
+func operatorOnlyRead(w http.ResponseWriter, r *http.Request) bool {
+	return routekit.OperatorOnlyRead(w, r)
+}
+
+func commentRefuse(w http.ResponseWriter, status int, code, msg string) {
+	routekit.Refuse(w, status, code, msg)
+}
+
+func parseBoundedInt(raw string, def, min, max int) (int, bool) {
+	return routekit.ParseBoundedInt(raw, def, min, max)
+}
+
+func deref(s *string) string { return routekit.Deref(s) }

@@ -67,7 +67,7 @@ GET /api/board/{project}/review-size | (*BoardHandler).GetReviewSizeSetting-fm
 GET /api/board/{project}/search | (*BoardHandler).SearchBoardWork-fm
 GET /api/board/{project}/settings | (*BoardHandler).GetBoardSettings-fm
 GET /api/board/{project}/settings/log | (*BoardHandler).GetCrossTeamLog-fm
-GET /api/board/{project}/spend | (*SpendHandler).Spend-fm
+GET /api/board/{project}/spend | github.com/subgentic/coral/internal/server/routes/analyticsroutes.(*SpendHandler).Spend-fm
 GET /api/board/{project}/status | (*SessionsHandler).TeamAvailability-fm
 GET /api/board/{project}/subscribers | (*BoardHandler).ListSubscribers-fm
 GET /api/board/{project}/tasks | (*BoardHandler).ListTasks-fm
