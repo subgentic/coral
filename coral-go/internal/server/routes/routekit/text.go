@@ -98,3 +98,24 @@ func Plural(n int, one, many string) string {
 	}
 	return many
 }
+
+// NoteLine is text from a skill's author as one clean line: control and invisible characters out, spaces folded, an @ written (at) so it cannot mention anyone, a backtick and a quote turned into
+// plain apostrophes so it cannot close the frame it sits in, cut at max characters.
+func NoteLine(s string, max int) string {
+	s = strings.Map(func(r rune) rune {
+		switch {
+		case r == '\n' || r == '\r' || r == '\t':
+			return ' '
+		case r < 0x20 || r == 0x7f || (r >= 0x80 && r < 0xa0) || unicode.In(r, unicode.Cf, unicode.Zl, unicode.Zp):
+			return -1
+		case r == '`' || r == '"':
+			return '\''
+		}
+		return r
+	}, s)
+	s = strings.ReplaceAll(strings.Join(strings.Fields(s), " "), "@", "(at)")
+	if utf8.RuneCountInString(s) > max {
+		s = string([]rune(s)[:max]) + "…"
+	}
+	return s
+}

@@ -1,8 +1,8 @@
-package routes
+package routekit
 
 import "net/http"
 
-// callerSession binds a request on a route an agent calls to the caller's session
+// CallerSession binds a request on a route an agent calls to the caller's session
 // (#3495, Security's sweep #3493; the rule of #3481 part 1 for the events route):
 //   - with a verified session token, the token decides the session: a claimed
 //     session_id naming another one is 403 identity_mismatch, and an empty one is
@@ -21,20 +21,20 @@ import "net/http"
 // (claude, codex, agy, pi) needs its own token in every mode.
 //
 // Coral's agent tools (coral-agent, coral-board, the hooks) always send the token.
-func callerSession(w http.ResponseWriter, r *http.Request, claimed string, operatorOK bool, tokenless func(sessionID string) bool) (string, bool) {
+func CallerSession(w http.ResponseWriter, r *http.Request, claimed string, operatorOK bool, tokenless func(sessionID string) bool) (string, bool) {
 	if owner, ok := VerifiedSession(r.Context()); ok {
 		if claimed != "" && claimed != owner.SessionID {
-			writeErrorWith(w, http.StatusForbidden, "identity_mismatch", map[string]any{"message": "An agent can act only for its own session"})
+			WriteErrorWith(w, http.StatusForbidden, "identity_mismatch", map[string]any{"message": "An agent can act only for its own session"})
 			return "", false
 		}
 		return owner.SessionID, true
 	}
-	if operatorOK && humanInputCaller(r) {
+	if operatorOK && HumanInputCaller(r) {
 		return claimed, true
 	}
 	if tokenless != nil && claimed != "" && tokenless(claimed) {
 		return claimed, true
 	}
-	writeErrorWith(w, http.StatusUnauthorized, "session_token_required", map[string]any{"message": "This comes from the agent's own Coral tools, with its session token. Restart the agent from Coral if it predates session tokens."})
+	WriteErrorWith(w, http.StatusUnauthorized, "session_token_required", map[string]any{"message": "This comes from the agent's own Coral tools, with its session token. Restart the agent from Coral if it predates session tokens."})
 	return "", false
 }

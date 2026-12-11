@@ -98,3 +98,7 @@ func readJSONMax(w http.ResponseWriter, r *http.Request, v any, n int64) bool {
 }
 
 func cleanSavedField(s string) string { return routekit.CleanSavedField(s) }
+
+func noteLine(s string, max int) string { return routekit.NoteLine(s, max) }
+
+func hasSignInLink(text string) bool { return routekit.HasSignInLink(text) }

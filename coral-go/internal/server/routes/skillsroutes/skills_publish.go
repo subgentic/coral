@@ -1,4 +1,4 @@
-package routes
+package skillsroutes
 
 import (
 	"archive/zip"
@@ -8,7 +8,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"github.com/subgentic/coral/internal/httputil"
 	"io"
 	"net/http"
 	"os"
@@ -17,8 +16,10 @@ import (
 	"time"
 
 	"github.com/subgentic/coral/internal/board"
+	"github.com/subgentic/coral/internal/httputil"
 	"github.com/subgentic/coral/internal/safefs"
 	"github.com/subgentic/coral/internal/secrets"
+	"github.com/subgentic/coral/internal/server/routes/routekit"
 	"github.com/subgentic/coral/internal/skills"
 	"github.com/subgentic/coral/internal/store"
 )
@@ -90,41 +91,41 @@ func readPublished(w http.ResponseWriter, r *http.Request, allowMD bool) (data [
 	r.Body = http.MaxBytesReader(w, r.Body, maxPublishBody)
 	raw, err := io.ReadAll(r.Body)
 	if err != nil {
-		writeError(w, http.StatusRequestEntityTooLarge, "skill_too_large", "a skill is a zip of at most 5 MiB")
+		routekit.WriteError(w, http.StatusRequestEntityTooLarge, "skill_too_large", "a skill is a zip of at most 5 MiB")
 		return nil, req, false
 	}
 	if json.Unmarshal(raw, &req) != nil || (req.Zip == "" && !(allowMD && req.SkillMD != "")) || (req.Zip != "" && req.SkillMD != "") {
 		if allowMD {
-			errBadRequest(w, `send {"zip_base64": "<the zip>"} or {"skill_md_base64": "<a SKILL.md>"}`)
+			routekit.ErrBadRequest(w, `send {"zip_base64": "<the zip>"} or {"skill_md_base64": "<a SKILL.md>"}`)
 		} else {
-			errBadRequest(w, `send {"zip_base64": "<the zip>"}`)
+			routekit.ErrBadRequest(w, `send {"zip_base64": "<the zip>"}`)
 		}
 		return nil, req, false
 	}
 	if req.Zip == "" { // one SKILL.md: wrapped as a one-file zip, then every check of a zip applies
 		md, derr := base64.StdEncoding.DecodeString(req.SkillMD)
 		if derr != nil || len(md) == 0 {
-			errBadRequest(w, "skill_md_base64 must be the SKILL.md, in base64")
+			routekit.ErrBadRequest(w, "skill_md_base64 must be the SKILL.md, in base64")
 			return nil, req, false
 		}
 		if len(md) > skills.MaxZipBytes {
-			writeError(w, http.StatusRequestEntityTooLarge, "skill_too_large", "a skill is at most 5 MiB")
+			routekit.WriteError(w, http.StatusRequestEntityTooLarge, "skill_too_large", "a skill is at most 5 MiB")
 			return nil, req, false
 		}
 		wrapped, werr := zipOfSkillMD(md)
 		if werr != nil {
-			errInternalServer(w, "could not read the file")
+			routekit.ErrInternalServer(w, "could not read the file")
 			return nil, req, false
 		}
 		return wrapped, req, true
 	}
 	data, err = base64.StdEncoding.DecodeString(req.Zip)
 	if err != nil || len(data) == 0 {
-		errBadRequest(w, "zip_base64 must be the zip, in base64")
+		routekit.ErrBadRequest(w, "zip_base64 must be the zip, in base64")
 		return nil, req, false
 	}
 	if len(data) > skills.MaxZipBytes {
-		writeError(w, http.StatusRequestEntityTooLarge, "skill_too_large", "a skill is a zip of at most 5 MiB")
+		routekit.WriteError(w, http.StatusRequestEntityTooLarge, "skill_too_large", "a skill is a zip of at most 5 MiB")
 		return nil, req, false
 	}
 	return data, req, true
@@ -229,7 +230,7 @@ func fileWithSignInLink(sk *skills.Skill) string {
 	}
 	sort.Strings(paths)
 	for _, p := range paths {
-		if hasSignInLink(string(sk.Content[p])) {
+		if routekit.HasSignInLink(string(sk.Content[p])) {
 			return p
 		}
 	}
@@ -240,40 +241,40 @@ func fileWithSignInLink(sk *skills.Skill) string {
 func (h *SkillsHandler) publish(w http.ResponseWriter, r *http.Request, data []byte, in store.AddSkillInput, acknowledgeSecret bool) (row *store.SkillRow, secretAcked string, ok bool) {
 	sk, err := skills.Parse(data)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_skill", strings.TrimPrefix(err.Error(), skills.ErrInvalid.Error()+": "))
+		routekit.WriteError(w, http.StatusBadRequest, "invalid_skill", strings.TrimPrefix(err.Error(), skills.ErrInvalid.Error()+": "))
 		return nil, "", false
 	}
 	// The names of Coral's own example skills are Coral's (#12463): an agent's skill under one would sit beside the example and read as it.
 	if in.Kind == store.PublisherAgent && skills.IsStarterName(sk.Name) {
-		writeError(w, http.StatusConflict, "reserved_name", "that name belongs to an example skill that ships with Coral: publish under another name")
+		routekit.WriteError(w, http.StatusConflict, "reserved_name", "that name belongs to an example skill that ships with Coral: publish under another name")
 		return nil, "", false
 	}
 	// A skill's text is stored, shown and read by agents: a file that carries a sign-in link (login_token=) is refused whoever publishes it, naming the file, before a byte is kept (the sign-in link census).
 	if f := fileWithSignInLink(sk); f != "" {
-		writeError(w, http.StatusBadRequest, "sign_in_link", "a file holds a sign-in link: remove it from "+skillFileName(f)+" and publish again")
+		routekit.WriteError(w, http.StatusBadRequest, "sign_in_link", "a file holds a sign-in link: remove it from "+skillFileName(f)+" and publish again")
 		return nil, "", false
 	}
 	// Everything is checked for secrets before a byte is kept; the reply names the file, never the secret. An agent's skill with one is refused. The Operator's own is warned once: the same publish with
 	// acknowledge_secret goes in and the acknowledgement is logged, so a key is never approved into every agent without being told.
 	secretFile, rerr := heldSecret(sk)
 	if rerr != nil {
-		writeError(w, http.StatusServiceUnavailable, "cannot_check", "the skill could not be checked for secrets: try again")
+		routekit.WriteError(w, http.StatusServiceUnavailable, "cannot_check", "the skill could not be checked for secrets: try again")
 		return nil, "", false
 	}
 	if secretFile != "" {
 		if in.Kind == store.PublisherAgent {
-			writeError(w, http.StatusUnprocessableEntity, "holds_secret", "a file holds what looks like a key, token or password: remove it from "+skillFileName(secretFile)+" and publish again")
+			routekit.WriteError(w, http.StatusUnprocessableEntity, "holds_secret", "a file holds what looks like a key, token or password: remove it from "+skillFileName(secretFile)+" and publish again")
 			return nil, "", false
 		}
 		if !acknowledgeSecret {
-			writeError(w, http.StatusConflict, "holds_secret", skillFileName(secretFile)+" holds what looks like a key, token or password, and every agent that has this skill would read it.")
+			routekit.WriteError(w, http.StatusConflict, "holds_secret", skillFileName(secretFile)+" holds what looks like a key, token or password, and every agent that has this skill would read it.")
 			return nil, "", false
 		}
 	}
 	in.Skill, in.Digest = sk, sk.Digest
 	created, err := h.saveSkillZip(sk.Digest, data)
 	if err != nil {
-		errInternalServer(w, "could not keep the skill")
+		routekit.ErrInternalServer(w, "could not keep the skill")
 		return nil, "", false
 	}
 	added, _, err := h.ss.AddSkill(r.Context(), in)
@@ -283,17 +284,17 @@ func (h *SkillsHandler) publish(w http.ResponseWriter, r *http.Request, data []b
 		}
 		switch {
 		case errors.Is(err, store.ErrAgentScripts):
-			writeError(w, http.StatusUnprocessableEntity, "agent_files", "an agent's skill may hold only SKILL.md and document or data files (.md .txt .json .yaml .yml .csv .toml)")
+			routekit.WriteError(w, http.StatusUnprocessableEntity, "agent_files", "an agent's skill may hold only SKILL.md and document or data files (.md .txt .json .yaml .yml .csv .toml)")
 		case errors.Is(err, store.ErrNeedScriptsAck):
-			writeError(w, http.StatusConflict, "scripts_not_acknowledged", "this skill has scripts or files that cannot be shown as text: review them and confirm")
+			routekit.WriteError(w, http.StatusConflict, "scripts_not_acknowledged", "this skill has scripts or files that cannot be shown as text: review them and confirm")
 		case errors.Is(err, store.ErrPendingCap):
-			writeError(w, http.StatusConflict, "too_many_pending", "too many skills are waiting for the Operator: wait for a decision")
+			routekit.WriteError(w, http.StatusConflict, "too_many_pending", "too many skills are waiting for the Operator: wait for a decision")
 		case errors.Is(err, store.ErrSkillRefusedBefore):
-			writeError(w, http.StatusConflict, "refused_before", "the Operator already rejected or removed this skill")
+			routekit.WriteError(w, http.StatusConflict, "refused_before", "the Operator already rejected or removed this skill")
 		case errors.Is(err, store.ErrTooManySkills):
-			writeError(w, http.StatusConflict, "too_many_skills", "the Skills Store is full")
+			routekit.WriteError(w, http.StatusConflict, "too_many_skills", "the Skills Store is full")
 		default:
-			errInternalServer(w, "could not record the skill")
+			routekit.ErrInternalServer(w, "could not record the skill")
 		}
 		return nil, "", false
 	}
@@ -301,7 +302,7 @@ func (h *SkillsHandler) publish(w http.ResponseWriter, r *http.Request, data []b
 		_ = h.ss.LogSkillAccess(r.Context(), "secret_acknowledged", added.ID, added.Digest, store.PublisherOperator, "operator", secretFile)
 		secretAcked = secretFile
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"id": added.ID, "name": added.Name, "version": added.Version, "status": added.Status, "digest": added.Digest})
+	routekit.WriteJSON(w, http.StatusOK, map[string]any{"id": added.ID, "name": added.Name, "version": added.Version, "status": added.Status, "digest": added.Digest})
 	return added, secretAcked, true
 }
 
@@ -312,8 +313,8 @@ func (h *SkillsHandler) PublishSkillAgent(w http.ResponseWriter, r *http.Request
 	if !ok {
 		return
 	}
-	if _, isAgent := VerifiedSession(r.Context()); !isAgent {
-		errForbidden(w, "an agent publishes with its own session token")
+	if _, isAgent := routekit.VerifiedSession(r.Context()); !isAgent {
+		routekit.ErrForbidden(w, "an agent publishes with its own session token")
 		return
 	}
 	if !h.allowPublish(sid) {
@@ -339,8 +340,8 @@ func (h *SkillsHandler) PublishSkillAgent(w http.ResponseWriter, r *http.Request
 // PublishSkillOperator: POST /api/skills {"zip_base64": ..., "scripts_acked": ...}. Only a person at the dashboard. The Operator's own skill is approved at once; one with scripts or files that cannot be shown
 // as text needs scripts_acked (the second click), the only way scripts get into the store in v1.
 func (h *SkillsHandler) PublishSkillOperator(w http.ResponseWriter, r *http.Request) {
-	if !humanInputCaller(r) {
-		writeError(w, http.StatusForbidden, "operator_only", "only a person at the dashboard publishes a skill")
+	if !routekit.HumanInputCaller(r) {
+		routekit.WriteError(w, http.StatusForbidden, "operator_only", "only a person at the dashboard publishes a skill")
 		return
 	}
 	data, req, ok := readPublished(w, r, true) // the Operator may import a lone SKILL.md too (#12678)

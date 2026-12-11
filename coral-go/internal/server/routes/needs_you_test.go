@@ -482,7 +482,7 @@ func TestNeedsYouListsTheSkillsWaitingForApproval(t *testing.T) {
 	e := newSkillsEnv(t)
 	pend, _ := e.publish(map[string]string{"SKILL.md": skillMD}, store.PublisherAgent)
 	e.publish(map[string]string{"SKILL.md": scriptedMD}, store.PublisherOperator) // approved at once: not waiting
-	h.SetNeedsYouSkills(e.h.NeedsYouItems)
+	h.SetNeedsYouSkills(SkillsNeedsYouItems(e.ss))
 	code, out := readNeedsYou(t, h, "", asPerson)
 	require.Equal(t, http.StatusOK, code, out)
 	assert.EqualValues(t, 1, out["count"])
