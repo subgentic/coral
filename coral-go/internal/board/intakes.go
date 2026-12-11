@@ -200,6 +200,14 @@ func (s *Store) GetIntake(ctx context.Context, id string) (*Intake, error) {
 	return &in, err
 }
 
+// GoalHasOpenIntake is whether an ask that started this goal is still running (state started, its goal not yet closed): the goal's close-out is then the point of the team, and the goal's driver is told
+// the close command when the last task completes (task #25819).
+func (s *Store) GoalHasOpenIntake(ctx context.Context, boardID string, goalID int64) (bool, error) {
+	var n int
+	err := s.reader().GetContext(ctx, &n, `SELECT COUNT(*) FROM board_intakes WHERE board_id = ? AND goal_id = ? AND state = ? AND closed_at = ''`, boardID, goalID, IntakeStarted)
+	return n > 0, err
+}
+
 // FinishIntake records the team and goal an ask started.
 func (s *Store) FinishIntake(ctx context.Context, id, boardID string, goalID int64) error {
 	_, err := s.db.ExecContext(ctx, `UPDATE board_intakes SET board_id = ?, goal_id = ?, state = ?, updated_at = ? WHERE id = ?`, boardID, goalID, IntakeStarted, nowUTC(), id)

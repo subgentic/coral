@@ -147,3 +147,41 @@ func TestGoalDoneNudgeFollowsTeamAction(t *testing.T) {
 		})
 	}
 }
+
+// Task #25819 (the Windows report: in 1 of 3 whole-team runs the Orchestrator never closed the goal): the goal an ask started is told its close command when the
+// last task completes, whatever the team's saved choice is ("nothing" by default) and even with no quiet period, once for that all-done state, to the driver and never to the Operator.
+func TestTheGoalAnAskStartedIsToldTheCloseCommandOnce(t *testing.T) {
+	n := newNudgeHarness(t, "")
+	ctx := context.Background()
+	const devSID = "11111111-0000-4000-8000-000000000031"
+	n.agent("Dev", devSID)
+	n.h.SetGoalDoneQuiet(func(context.Context) time.Duration { return 0 }) // no quiet period: a plain goal is told nothing
+	run := func(title string, intake bool) int64 {
+		g, err := n.bs.CreateGoal(ctx, "team", board.GoalInput{Title: title, Driver: "Dev", CreatedBy: "Dev"})
+		require.NoError(t, err)
+		if intake {
+			in, err := n.bs.ReserveIntake(ctx, board.Intake{Source: "api", ExtID: title, Title: title})
+			require.NoError(t, err)
+			require.NoError(t, n.bs.FinishIntake(ctx, in.ID, "team", g.ID))
+		}
+		tk, err := n.bs.CreateTaskWithOpts(ctx, "team", "step", "", "medium", "Dev", &board.CreateTaskOpts{GoalID: &g.ID})
+		require.NoError(t, err)
+		_, err = n.bs.ClaimTask(ctx, "team", "Dev", tk.ID)
+		require.NoError(t, err)
+		_, err = n.bs.CompleteTask(ctx, "team", tk.ID, "Dev", nil)
+		require.NoError(t, err)
+		return g.ID
+	}
+	plain, asked := run("plain goal", false), run("asked goal", true)
+	n.now = time.Now().UTC()
+	n.run(time.Minute)
+	got := n.sentTo("Dev")
+	require.Len(t, got, 1, "only the goal an ask started is told")
+	assert.Equal(t, "Dev: "+goalDoneNudgeText(asked, board.GoalDoneClose), got[0])
+	assert.Contains(t, got[0], fmt.Sprintf("coral-board goal close %d --reason", asked))
+	assert.Contains(t, got[0], "--no-result", "with the no-result form too")
+	assert.NotContains(t, got[0], "Operator", "never a question to the Operator")
+	assert.NotContains(t, got[0], fmt.Sprint(plain), "the plain goal is not named")
+	n.run(40 * time.Minute) // however long it stays all done
+	assert.Len(t, n.sentTo("Dev"), 1, "once")
+}

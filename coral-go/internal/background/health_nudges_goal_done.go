@@ -43,9 +43,6 @@ func (h *HealthNudges) nudgeGoalDone(ctx context.Context, project string, bySess
 	now := h.now()
 	window := h.quiet(ctx)
 	agentAction := hs.GoalDoneAction == board.GoalDoneClose || hs.GoalDoneAction == board.GoalDoneAsk
-	if window <= 0 && !agentAction {
-		return // no quiet period: a goal that looks done is the Operator's at once, and there is no time to tell a driver
-	}
 	page, err := h.store.GoalPage(ctx, project, board.GoalListQuery{States: []string{board.GoalActive}, Limit: 100})
 	if err != nil || len(page.Goals) == 0 {
 		return
@@ -61,8 +58,17 @@ func (h *HealthNudges) nudgeGoalDone(ctx context.Context, project string, bySess
 		if g.State != board.GoalActive || g.Rollup.Total == 0 || g.Rollup.Done != g.Rollup.Total || g.LooksDoneAt == nil {
 			continue
 		}
+		// A goal an ask started (an intake: a team made to do one piece of work and report it) is closed by its driver whatever the team's saved choice says, and not only inside the quiet window: the close
+		// is the step that sends the report, and a driver that missed it left the ask open (task #25819, Windows report: 1 of 3 whole-team runs). The text is the same fixed template, with the close command.
+		action, act := hs.GoalDoneAction, agentAction
+		if open, _ := h.store.GoalHasOpenIntake(ctx, project, g.ID); open {
+			action, act = board.GoalDoneClose, true
+		}
+		if !act && window <= 0 {
+			continue // no quiet period: a goal that looks done is the Operator's at once, and there is no time to tell a driver
+		}
 		doneAt, err := time.Parse(time.RFC3339Nano, *g.LooksDoneAt)
-		if err != nil || (!agentAction && now.Sub(doneAt) >= window) || now.Before(doneAt.Add(-time.Minute)) {
+		if err != nil || (!act && now.Sub(doneAt) >= window) || now.Before(doneAt.Add(-time.Minute)) {
 			continue
 		}
 		key := fmt.Sprintf("%d|%d", g.ID, g.Rollup.Total)
@@ -96,7 +102,7 @@ func (h *HealthNudges) nudgeGoalDone(ctx context.Context, project string, bySess
 		if !r.take(ctx, ruleGoalDoneNudge, who, time.Minute) {
 			continue
 		}
-		if sendUnlessBlocked(ctx, h.limit, h.deliver, a, fmt.Sprintf("health-goal-done:%s:%d", project, g.ID), goalDoneNudgeText(g.ID, hs.GoalDoneAction)) != nil {
+		if sendUnlessBlocked(ctx, h.limit, h.deliver, a, fmt.Sprintf("health-goal-done:%s:%d", project, g.ID), goalDoneNudgeText(g.ID, action)) != nil {
 			continue
 		}
 		_ = h.store.RecordHealthAction(ctx, project, ruleGoalDoneNudge+"-goal", key, now)
