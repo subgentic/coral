@@ -71,7 +71,7 @@ func TestDefaultTeamMembersAreGenericNotCodingSpecific(t *testing.T) {
 func TestChoosingATemplateSetsTheLaunchFormsWorkingMode(t *testing.T) {
 	dialogs := frontendSource(t, "team_dialogs.js")
 	require.Contains(t, dialogs, "setTeamLaunchMode(tmpl.mode || tmpl.working_mode?.mode || 'none', tmpl.working_mode)", "loading a template applies the mode it names, or None: a Coding Team picked first does not leave Task queue on another template")
-	require.Contains(t, dialogs, "applyTeamBoardSettings, setTeamLaunchMode, teamWorkerCount }", "and the dialog imports the setter")
+	require.Contains(t, dialogs, "setTeamLaunchMode, teamWorkerCount } = await importOnce('./team_launch_settings.js')", "and the dialog imports the setter (lazily since slice 7, task #25659)")
 
 	settings := frontendSource(t, "team_launch_settings.js")
 	require.Contains(t, settings, "export function setTeamLaunchMode(mode, wm)")
