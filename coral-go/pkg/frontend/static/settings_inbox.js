@@ -13,6 +13,9 @@ export const INBOX_KINDS = [
     { kind: 'digest', key: 'inbox_kind_digest', id: 'settings-inbox-digest', label: 'Daily digest', help: 'What landed, is blocked and waits for you.' },
 ];
 
+/** Switches that are off unless the person turned them on (task #25682: the goals an agent closed). */
+const INBOX_OFF_BY_DEFAULT = [{ key: 'inbox_goal_closed', id: 'settings-inbox-goal-closed' }];
+
 const teamsHost = () => document.getElementById('settings-inbox-teams');
 
 /** The included teams as saved: "all" (or nothing saved) is every team; a list is those teams. */
@@ -82,6 +85,7 @@ export function fillInboxSettings(s) {
         const box = document.getElementById(k.id);
         if (box) box.checked = settingBool(s[k.key] || undefined, true);
     }
+    for (const k of INBOX_OFF_BY_DEFAULT) { const box = document.getElementById(k.id); if (box) box.checked = settingBool(s[k.key] || undefined, false); }
     const t = document.getElementById('settings-inbox-digest-time');
     if (t) t.value = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(s.inbox_digest_time || '')) ? s.inbox_digest_time : '09:00';
     drawInboxTeams(s.inbox_included_teams);
@@ -92,6 +96,10 @@ export function fillInboxSettings(s) {
 export function readInboxSettings(saved) {
     const out = {};
     for (const k of INBOX_KINDS) out[k.key] = document.getElementById(k.id)?.checked ?? settingBool(saved?.[k.key] || undefined, true);
+    for (const k of INBOX_OFF_BY_DEFAULT) { // sent only when it is on or was saved before: saving some other row never writes a row for a switch the person never touched
+        const on = document.getElementById(k.id)?.checked ?? settingBool(saved?.[k.key] || undefined, false);
+        if (on || saved?.[k.key] !== undefined) out[k.key] = on;
+    }
     const t = document.getElementById('settings-inbox-digest-time');
     out.inbox_digest_time = t ? t.value.trim() || '09:00' : (saved?.inbox_digest_time || '09:00');
     out.inbox_included_teams = readIncludedTeams(saved?.inbox_included_teams);

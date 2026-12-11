@@ -23,6 +23,7 @@ const { coralReady } = require('./helpers/wait');
     const setTheme = t => ev(`document.documentElement.setAttribute('data-theme', ${JSON.stringify(t)}); true`);
     const boards = [];
     try {
+        { const r = await fetch(BASE + '/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ inbox_goal_closed: 'true' }) }); assert.ok(r.ok, 'Goals an agent closed is switched on for this test: ' + r.status); } // off by default (task #25682); these rows are what the test is about
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
         await load('/');
