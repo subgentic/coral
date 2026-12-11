@@ -35,7 +35,7 @@ const TEAM = `qa-daily-${Date.now() % 100000}`;
     };
     const type = v => ev(`(() => { const e = document.querySelector('.kn-daily .remind-cron-input'); e.focus(); e.value = ${JSON.stringify(v)}; e.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
     const row = () => ev(`(() => { const r = document.querySelector('.kn-daily'); const sw = r.querySelector('.kn-daily-switch'); const save = r.querySelector('.kn-daily-save'); const link = r.querySelector('.kn-daily-link');
-        return { on: sw.checked, line: r.querySelector('.kn-daily-line').textContent, editShown: !r.querySelector('.kn-daily-edit').hidden, save: save.textContent, saveDisabled: save.disabled, link: link.hidden ? '' : link.getAttribute('href'),
+        return { change: !r.querySelector('.kn-daily-change').hidden, on: sw.checked, line: r.querySelector('.kn-daily-line').textContent, editShown: !r.querySelector('.kn-daily-edit').hidden, save: save.textContent, saveDisabled: save.disabled, link: link.hidden ? '' : link.getAttribute('href'),
             words: r.querySelector('.remind-cron-words')?.textContent || '', error: r.querySelector('.remind-cron-error')?.hidden === false ? r.querySelector('.remind-cron-error').textContent : '', role: sw.getAttribute('role'), label: r.querySelector('label.kn-daily-label').textContent }; })()`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
@@ -57,13 +57,21 @@ const TEAM = `qa-daily-${Date.now() % 100000}`;
             await ev(`document.querySelector('.kn-daily-save').click(); true`);
             await waitFor(`window.__puts.length === 1 && !!document.querySelector('.kn-daily-link:not([hidden])')`, 'the saved row', 8000);
             const put = await ev(`window.__puts[0]`); assert.equal(put.enabled, true); assert.equal(put.cron_expr, '0 4 * * *'); assert.ok(put.timezone, 'a time zone goes with it');
-            const d = await row(); assert.ok(d.on && /^On · next/.test(d.line) && d.save === 'Save', JSON.stringify(d)); assert.equal(d.link, '/automations/jobs/job-7');
+            const d = await row(); assert.ok(d.on && /^On · next/.test(d.line) && !d.editShown && d.change, 'enabled: the editor is closed, the switch stays, Change time is offered ' + JSON.stringify(d)); assert.equal(d.link, '/automations/jobs/job-7');
             await shot('daily-1280-on');
+        });
+        await S.run('Change time reopens the field with the saved line; Save sends it and closes the field again', async () => {
+            await ev(`document.querySelector('.kn-daily-change').click(); true`); await settle(150);
+            let d = await row(); assert.ok(d.editShown && d.on && d.save === 'Save' && !d.change, JSON.stringify(d));
+            assert.equal(await ev(`document.querySelector('.kn-daily .remind-cron-input').value`), '0 4 * * *');
+            await type('15 5 * * *'); await ev(`document.querySelector('.kn-daily-save').click(); true`);
+            await waitFor(`window.__puts.length === 2 && document.querySelector('.kn-daily-edit').hidden`, 'the second save', 8000);
+            assert.equal((await ev(`window.__puts[1]`)).cron_expr, '15 5 * * *'); d = await row(); assert.ok(d.on && !d.editShown && d.change, JSON.stringify(d));
         });
         await S.run('the switch turns it off with one PUT and the row says Off again', async () => {
             await ev(`document.querySelector('.kn-daily-switch').click(); true`);
-            await waitFor(`window.__puts.length === 2`, 'the off PUT', 8000);
-            assert.deepEqual(await ev(`window.__puts[1]`), { enabled: false });
+            await waitFor(`window.__puts.length === 3`, 'the off PUT', 8000);
+            assert.deepEqual(await ev(`window.__puts[2]`), { enabled: false });
             await waitFor(`/^Off\\./.test(document.querySelector('.kn-daily-line').textContent)`, 'Off again', 8000);
             assert.equal((await row()).on, false);
         });
