@@ -1,13 +1,13 @@
 /* The Jobs screens' words (#6515, #6521): a schedule, a next run, a last result and a time limit as a person says them, not as the scheduler stores them. Pure functions (node-tested). A schedule these do not
  * know how to say is shown as it is, never guessed. */
 
-const pad = (n) => String(n).padStart(2, '0');
+import { pad2 } from './format.js';
 /** A time of day in the person's own clock, in every place a job's time is said (#10961, #10978: the job form's time field shows 09:00 AM where their locale is 12 h, and the words said 09:00): 12 h with AM or PM where the locale uses it, 24 h with two digits where it does not. */
 export function clock(h, m, locale) {
     try {
         const h12 = new Intl.DateTimeFormat(locale, { hour: 'numeric' }).resolvedOptions().hour12;
         return new Date(2000, 0, 1, +h, +m).toLocaleTimeString(locale, { hour: h12 ? 'numeric' : '2-digit', minute: '2-digit' });
-    } catch { return `${pad(h)}:${pad(m)}`; }
+    } catch { return `${pad2(h)}:${pad2(m)}`; }
 }
 const DAYS = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
 
@@ -34,7 +34,7 @@ export function cronWords(expr) {
     let m = /^\*\/(\d+)$/.exec(min);
     if (m && hour === '*' && dom === '*' && mon === '*' && dow === '*') return `Every ${m[1]} minutes`;
     m = /^\*\/(\d+)$/.exec(hour);
-    if (m && num(min) && dom === '*' && mon === '*' && dow === '*') return `Every ${m[1]} hours${min === '0' ? '' : ` at :${pad(min)}`}`;
+    if (m && num(min) && dom === '*' && mon === '*' && dow === '*') return `Every ${m[1]} hours${min === '0' ? '' : ` at :${pad2(min)}`}`;
     if (num(min) && num(hour) && dom === '*' && mon === '*') {
         const at = clock(hour, min);
         if (dow === '*') return `Every day at ${at}`;

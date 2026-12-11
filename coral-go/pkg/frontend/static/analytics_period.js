@@ -3,6 +3,7 @@
  * RFC 3339 times with the person's offset, so the server names days in their zone. A stored value that is no longer valid falls back to Last 30 days. Pure apart from browserLocal: a node test pins it
  * (analytics_period.test.mjs). Lazy: cost_dashboard.js and the tabs load it with the page. */
 import { browserLocal } from './safe_storage.js';
+import { pad2 } from './format.js';
 
 export const PERIODS = [['day', 'Last 24 hours'], ['week', 'Last 7 days'], ['fortnight', 'Last 14 days'], ['month', 'Last 30 days'], ['quarter', 'Last 90 days'], ['custom', 'Custom range']];
 const DAYS = { day: 1, week: 7, fortnight: 14, month: 30, quarter: 90 };
@@ -11,10 +12,9 @@ export const TEAM_KEY = 'coral-analytics-team';
 export const MAX_DAYS = 366; // the server takes a year and a day (analytics_window.go)
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DAY_MS = 86400000;
-const pad = n => String(n).padStart(2, '0');
 
 /** A local day as "2026-12-04". */
-export const localDay = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+export const localDay = (d = new Date()) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 const parts = s => s.split('-').map(Number);
 /** The local midnight that starts a day ("2026-12-04"), in ms. */
 export const dayStart = s => { const [y, m, d] = parts(s); return new Date(y, m - 1, d).getTime(); };
@@ -82,7 +82,7 @@ export const periodLabel = (p = period(), today = localDay()) => (p.key === 'cus
 /** A time with the person's own offset ("2026-12-04T00:00:00-08:00"): the server names days in from's zone. */
 export function localStamp(ms) {
     const d = new Date(ms), off = -d.getTimezoneOffset(), sign = off < 0 ? '-' : '+', a = Math.abs(off);
-    return `${localDay(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}${sign}${pad(Math.floor(a / 60))}:${pad(a % 60)}`;
+    return `${localDay(d)}T${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}${sign}${pad2(Math.floor(a / 60))}:${pad2(a % 60)}`;
 }
 
 /** What a period reads: from and to in ms (to exclusive; a preset ends at the next whole minute, so a minute's reads are the same), how many days, the hours up to now, the chart's step and the words. */

@@ -66,6 +66,9 @@ const _dtf = (key, opts) => _formatters[key] || (_formatters[key] = new Intl.Dat
 const _fmt = (key, opts, d) => (isNaN(d) ? 'Invalid Date' : _dtf(key, opts).format(d));
 
 /** A Date as the local hour and minute (hh:mm). */
+/** A whole number as two digits (5 becomes 05), for a clock or a date. The one copy of what analytics_period.js, job_words.js and cron_picker.js each wrote (task #25774). */
+export const pad2 = n => String(n).padStart(2, '0');
+
 export function formatHourMinute(d) { return _fmt('hm', { hour: '2-digit', minute: '2-digit' }, d); }
 
 /** A Date as the locale's month, day, hour and minute (the task detail's dates). */
