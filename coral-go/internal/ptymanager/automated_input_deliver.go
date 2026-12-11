@@ -154,7 +154,17 @@ func (in AutomatedInput) look(ctx context.Context) verdict {
 		return verdict{boxShown: true}
 	}
 	agentType, sessionID := in.identity()
-	screen, err := r.AgentScreen(ctx, in.Name, agentType, sessionID)
+	stamp := "" // the log's stamp, when this look may reuse the last screens (a person's Send now and a launch's wait for its box always read the pane)
+	if !in.force && !in.RequireInputBox {
+		stamp = lookStamp(agentType, sessionID)
+	}
+	var screen string
+	var err error
+	if shot, plainOK, _ := lookShotFor(in.Name, stamp, gate.now()); plainOK {
+		screen = shot.plain
+	} else if screen, err = r.AgentScreen(ctx, in.Name, agentType, sessionID); err == nil && strings.TrimSpace(screenText(screen)) != "" {
+		noteLookShot(in.Name, stamp, gate.now(), false, screen)
+	}
 	if err != nil || strings.TrimSpace(screenText(screen)) == "" {
 		if in.force {
 			return verdict{boxShown: true} // a person chose to send: only a prompt or a draft that is seen stops it
@@ -171,7 +181,7 @@ func (in AutomatedInput) look(ctx context.Context) verdict {
 		v.blind = !InputBoxKnown(agentType)
 		return v // a readable screen with no box Coral recognises: the text goes (the harness queues it)
 	}
-	if emptyBox(box, in.styledSuggestionOnly(ctx, agentType, sessionID)) {
+	if emptyBox(box, in.styledSuggestionOnlyAt(ctx, agentType, sessionID, stamp)) {
 		gate.forgetTyped(in.Name) // the box is empty: whatever Coral typed was taken, and it is not Coral's leftover any more
 		return v
 	}
@@ -228,8 +238,19 @@ func ownBox(box string, memo typedMemo, now time.Time) bool {
 
 // styledSuggestionOnly: Claude's faint prompt suggestion is an empty box (#3468); read from the styled screen when the terminal has one.
 func (in AutomatedInput) styledSuggestionOnly(ctx context.Context, agentType, sessionID string) bool {
+	return in.styledSuggestionOnlyAt(ctx, agentType, sessionID, "")
+}
+
+// styledSuggestionOnlyAt is styledSuggestionOnly that may reuse the styled screen read for the same log stamp (look's; "" reads the pane).
+func (in AutomatedInput) styledSuggestionOnlyAt(ctx context.Context, agentType, sessionID, stamp string) bool {
 	if ss, ok := in.Term.(StyledScreenReader); ok {
-		if styled, err := ss.AgentScreenStyled(ctx, in.Name, agentType, sessionID); err == nil {
+		styled, err := "", error(nil)
+		if shot, _, styledOK := lookShotFor(in.Name, stamp, gate.now()); styledOK {
+			styled = shot.styled
+		} else if styled, err = ss.AgentScreenStyled(ctx, in.Name, agentType, sessionID); err == nil {
+			noteLookShot(in.Name, stamp, gate.now(), true, styled)
+		}
+		if err == nil {
 			return suggestionOnly(styled) || (agentType == "hermes" && hermesPlaceholderBox(styled)) // Hermes's hint in any language, by its styling (#11967)
 		}
 	}

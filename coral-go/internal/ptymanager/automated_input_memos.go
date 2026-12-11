@@ -74,6 +74,7 @@ func forgetSession(name string, processEnded bool) {
 	gate.mu.Lock()
 	delete(gate.lastTyped, name)
 	gate.mu.Unlock()
+	forgetLookShot(name)
 	skipped.Lock()
 	delete(skipped.m, name)
 	skipped.Unlock()
