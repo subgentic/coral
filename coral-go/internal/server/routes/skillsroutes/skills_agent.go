@@ -1,4 +1,4 @@
-package routes
+package skillsroutes
 
 import (
 	"context"
@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"github.com/subgentic/coral/internal/httputil"
 	"io"
 	"net/http"
 	"os"
@@ -20,7 +19,9 @@ import (
 
 	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/config"
+	"github.com/subgentic/coral/internal/httputil"
 	"github.com/subgentic/coral/internal/secfile"
+	"github.com/subgentic/coral/internal/server/routes/routekit"
 	"github.com/subgentic/coral/internal/skills"
 	"github.com/subgentic/coral/internal/store"
 )
@@ -40,6 +41,9 @@ type SkillsHandler struct {
 	nowFunc   func() time.Time
 }
 
+// SetHome sets where the person's home folder is, for the $ menu's own skills (#16015); a test gives its own, never the real one.
+func (h *SkillsHandler) SetHome(home func() (string, error)) { h.home = home }
+
 // SetActivity gives the handler the Activity record, where the Operator's decisions are kept a year (#12129).
 func (h *SkillsHandler) SetActivity(bs *board.Store) {
 	if bs != nil {
@@ -52,7 +56,7 @@ func (h *SkillsHandler) record(r *http.Request, action string, row *store.SkillR
 	if h.activity == nil || row == nil {
 		return
 	}
-	_ = h.activity(context.WithoutCancel(r.Context()), activityMetaFor(r, row.Name+" version "+strconv.Itoa(row.Version), note), action, board.ItemSkill, row.ID, row.Digest, row.PublisherTeam)
+	_ = h.activity(context.WithoutCancel(r.Context()), hooks.ActivityMetaFor(r, row.Name+" version "+strconv.Itoa(row.Version), note), action, board.ItemSkill, row.ID, row.Digest, row.PublisherTeam)
 }
 
 // NewSkillsHandler returns the Skills Store's agent routes.
@@ -94,7 +98,7 @@ func (h *SkillsHandler) who(w http.ResponseWriter, r *http.Request) (kind, name 
 		return "", "", false
 	}
 	kind, name = store.PublisherOperator, "operator"
-	if _, isAgent := VerifiedSession(r.Context()); isAgent {
+	if _, isAgent := routekit.VerifiedSession(r.Context()); isAgent {
 		kind, name = store.PublisherAgent, sid
 		bucket = "agent:" + sid // the limit is per session, not per name: two agents with one name have a bucket each
 		if names, err := h.ss.GetAgentNames(r.Context(), []string{sid}); err == nil {
@@ -135,12 +139,12 @@ func (h *SkillsHandler) SearchSkills(w http.ResponseWriter, r *http.Request) {
 	}
 	q := r.URL.Query().Get("q")
 	if len(q) > 500 {
-		errBadRequest(w, "the search is too long")
+		routekit.ErrBadRequest(w, "the search is too long")
 		return
 	}
 	hits, err := h.ss.SearchSkills(r.Context(), q, 10)
 	if err != nil {
-		errInternalServer(w, "could not search the skills")
+		routekit.ErrInternalServer(w, "could not search the skills")
 		return
 	}
 	out := make([]skillSummary, 0, len(hits))
@@ -149,7 +153,7 @@ func (h *SkillsHandler) SearchSkills(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = h.ss.LogSkillAccess(r.Context(), "search", "", "", kind, name, fmt.Sprintf("hits=%d", len(out)))
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, map[string]any{"skills": out})
+	routekit.WriteJSON(w, http.StatusOK, map[string]any{"skills": out})
 }
 
 // ListSkills: GET /api/agent/skills. An agent gets the skills attached to it, each pinned to the version it was launched with, and a newer approved version as an update to offer (never swapped in under it);
@@ -168,10 +172,10 @@ func (h *SkillsHandler) ListSkills(w http.ResponseWriter, r *http.Request) {
 		} `json:"update_available,omitempty"`
 	}
 	out := []attachedLine{}
-	if so, isAgent := VerifiedSession(r.Context()); isAgent {
+	if so, isAgent := routekit.VerifiedSession(r.Context()); isAgent {
 		attached, err := h.ss.AttachedSkills(r.Context(), so.SessionID)
 		if err != nil {
-			errInternalServer(w, "could not list the skills")
+			routekit.ErrInternalServer(w, "could not list the skills")
 			return
 		}
 		for _, a := range attached {
@@ -190,7 +194,7 @@ func (h *SkillsHandler) ListSkills(w http.ResponseWriter, r *http.Request) {
 	} else {
 		rows, err := h.ss.ListApprovedSkills(r.Context())
 		if err != nil {
-			errInternalServer(w, "could not list the skills")
+			routekit.ErrInternalServer(w, "could not list the skills")
 			return
 		}
 		for _, x := range rows {
@@ -199,7 +203,7 @@ func (h *SkillsHandler) ListSkills(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = h.ss.LogSkillAccess(r.Context(), "list", "", "", kind, name, fmt.Sprintf("count=%d", len(out)))
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, map[string]any{"skills": out})
+	routekit.WriteJSON(w, http.StatusOK, map[string]any{"skills": out})
 }
 
 // skillObjectPath is where a skill's zip is kept: in the Skills Store's own folder, which no artifact route lists or serves, so a pending skill is seen by nobody but the Operator (through the store's
@@ -254,26 +258,26 @@ func (h *SkillsHandler) GetSkill(w http.ResponseWriter, r *http.Request) {
 	}
 	id := chi.URLParam(r, "id")
 	if len(id) != 32 || strings.Trim(id, "0123456789abcdef") != "" {
-		errNotFound(w, "no such skill")
+		routekit.ErrNotFound(w, "no such skill")
 		return
 	}
 	row, err := h.ss.GetApprovedSkill(r.Context(), id)
 	switch {
 	case errors.Is(err, store.ErrSkillRemoved):
-		writeError(w, http.StatusGone, "skill_removed", "this skill was removed by the Operator")
+		routekit.WriteError(w, http.StatusGone, "skill_removed", "this skill was removed by the Operator")
 		return
 	case err != nil:
-		errNotFound(w, "no such skill")
+		routekit.ErrNotFound(w, "no such skill")
 		return
 	}
 	data, err := h.readSkillZip(row.Digest)
 	if err != nil {
-		errNotFound(w, "no such skill")
+		routekit.ErrNotFound(w, "no such skill")
 		return
 	}
 	sk, err := skills.Parse(data)
 	if err != nil {
-		errNotFound(w, "no such skill")
+		routekit.ErrNotFound(w, "no such skill")
 		return
 	}
 	detail := "skill"
@@ -285,7 +289,7 @@ func (h *SkillsHandler) GetSkill(w http.ResponseWriter, r *http.Request) {
 		}
 		_ = h.ss.LogSkillAccess(r.Context(), "get", row.ID, row.Digest, kind, name, "all")
 		h.noteLoad(r, *row)
-		writeJSON(w, http.StatusOK, map[string]any{"frame": skillFrame(row), "skill": summaryOf(*row), "digest": row.Digest, "files": sk.Files, "contents": contents})
+		routekit.WriteJSON(w, http.StatusOK, map[string]any{"frame": skillFrame(row), "skill": summaryOf(*row), "digest": row.Digest, "files": sk.Files, "contents": contents})
 		return
 	}
 	if p := r.URL.Query().Get("file"); p != "" {
@@ -293,27 +297,44 @@ func (h *SkillsHandler) GetSkill(w http.ResponseWriter, r *http.Request) {
 		if !found {
 			for _, f := range sk.Files {
 				if f.Path == p && f.Kind == skills.KindNotReviewable {
-					writeError(w, http.StatusUnprocessableEntity, "not_reviewable", "that file cannot be shown as text and is not served")
+					routekit.WriteError(w, http.StatusUnprocessableEntity, "not_reviewable", "that file cannot be shown as text and is not served")
 					return
 				}
 			}
-			errNotFound(w, "no such file in the skill")
+			routekit.ErrNotFound(w, "no such file in the skill")
 			return
 		}
 		detail = "file"
 		_ = h.ss.LogSkillAccess(r.Context(), "get", row.ID, row.Digest, kind, name, detail)
 		h.noteLoad(r, *row)
-		writeJSON(w, http.StatusOK, map[string]any{"frame": skillFrame(row), "path": p, "content": string(content)})
+		routekit.WriteJSON(w, http.StatusOK, map[string]any{"frame": skillFrame(row), "path": p, "content": string(content)})
 		return
 	}
 	_ = h.ss.LogSkillAccess(r.Context(), "get", row.ID, row.Digest, kind, name, detail)
 	h.noteLoad(r, *row)
-	writeJSON(w, http.StatusOK, map[string]any{"frame": skillFrame(row), "skill": summaryOf(*row), "digest": row.Digest, "skill_md": string(sk.Content["SKILL.md"]), "files": sk.Files})
+	routekit.WriteJSON(w, http.StatusOK, map[string]any{"frame": skillFrame(row), "skill": summaryOf(*row), "digest": row.Digest, "skill_md": string(sk.Content["SKILL.md"]), "files": sk.Files})
 }
 
 // noteLoad records that the agent behind this request read row (#13208): only an agent's own read counts (the Operator's reading in the page is not an agent loading a skill), best effort, never a failed read.
 func (h *SkillsHandler) noteLoad(r *http.Request, row store.SkillRow) {
-	if owner, ok := VerifiedSession(r.Context()); ok {
+	if owner, ok := routekit.VerifiedSession(r.Context()); ok {
 		_ = h.ss.RecordSkillLoad(context.WithoutCancel(r.Context()), owner.SessionID, row)
 	}
+}
+
+// Register mounts the Skills Store's routes on r: an agent's search, list, publish and get of approved skills (#12021); the Operator's list, publish, approval view and decisions (#12022), where only a
+// person decides; the $skill menu, the Operator only and never through the Hub, and attaching an approved skill to a running agent with the line for the message (#12676).
+func (h *SkillsHandler) Register(r chi.Router) {
+	r.Get("/api/agent/skills", h.ListSkills)
+	r.Get("/api/agent/skills/search", h.SearchSkills)
+	r.Post("/api/agent/skills", h.PublishSkillAgent)
+	r.Get("/api/agent/skills/{id}", h.GetSkill)
+	r.Get("/api/skills", h.ListSkillsOperator)
+	r.Post("/api/skills", h.PublishSkillOperator)
+	r.Get("/api/skills/search", h.SearchSkillsMenu)
+	r.Post("/api/sessions/live/{name}/skills", h.AttachSkillToLive)
+	r.Get("/api/skills/{id}", h.GetSkillOperator)
+	r.Post("/api/skills/{id}/approve", h.ApproveSkill)
+	r.Post("/api/skills/{id}/reject", h.RejectSkill)
+	r.Delete("/api/skills/{id}", h.RemoveSkill)
 }

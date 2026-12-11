@@ -1,11 +1,12 @@
-package routes
+package skillsroutes
 
 import (
-	"github.com/subgentic/coral/internal/cloud"
 	"net/http"
 	"strings"
 	"unicode/utf8"
 
+	"github.com/subgentic/coral/internal/cloud"
+	"github.com/subgentic/coral/internal/server/routes/routekit"
 	"github.com/subgentic/coral/internal/skills"
 )
 
@@ -34,14 +35,14 @@ func cutBytes(s string, n int) (string, bool) {
 
 // hubSkillRow is one skill row as the Hub gets it. The description is redacted first and cut after, so a cut can never leave the start of a secret behind.
 func hubSkillRow(v skillRowView) map[string]any {
-	desc, ok := redactComment(v.Description)
+	desc, ok := hooks.RedactComment(v.Description)
 	if !ok {
 		desc = "" // the redactor is unavailable: no free text goes out
 	}
 	if r := []rune(desc); len(r) > hubSkillDescMax {
 		desc = string(r[:hubSkillDescMax])
 	}
-	name, ok := redactComment(v.Name)
+	name, ok := hooks.RedactComment(v.Name)
 	if !ok {
 		name = "" // the redactor is unavailable: no free text goes out
 	}
@@ -74,7 +75,7 @@ func hubSkillPage(v skillRowView, sk *skills.Skill) map[string]any {
 		}
 	}
 	out["files"] = files
-	text, ok := redactComment(strings.ToValidUTF8(string(sk.Content[mdPath]), "�"))
+	text, ok := hooks.RedactComment(strings.ToValidUTF8(string(sk.Content[mdPath]), "�"))
 	if !ok {
 		out[hubSkillRedactFails] = true // the redactor is unavailable: the text is not sent
 		return out
@@ -86,5 +87,5 @@ func hubSkillPage(v skillRowView, sk *skills.Skill) map[string]any {
 
 // refuseSkillReadUnlessOwner is the first line of both reads: through the Hub only the owner (the table's one rule, as for the skills menu); on this computer nothing here applies.
 func refuseSkillReadUnlessOwner(w http.ResponseWriter, r *http.Request) bool {
-	return cloud.Tunneled(r) && refuseNonOwner(w, r)
+	return cloud.Tunneled(r) && routekit.RefuseNonOwner(w, r)
 }

@@ -133,3 +133,8 @@ func SetHubLinkAdopt(cs interface {
 }
 
 func selfHostedDocumentOwner(r *http.Request) bool { return routekit.SelfHostedDocumentOwner(r) }
+
+// callerSession is routekit.CallerSession (task #25656), kept as the name the identity route bindings census reads as a route bound to its token.
+func callerSession(w http.ResponseWriter, r *http.Request, claimed string, operatorOK bool, tokenless func(sessionID string) bool) (string, bool) {
+	return routekit.CallerSession(w, r, claimed, operatorOK, tokenless)
+}
