@@ -6,6 +6,7 @@
  *   dayList(items, { noun, plural, when(item) -> ms | Date | ISO, title(item), who(item), fact(item), open(item, row), key(item), label })
  *   -> the list's node: a <section> per day, each row a button that opens the item (its click, Enter and Space); the first row takes the keyboard when the Calendar hands it on */
 import { importOnce } from './import_once.js';
+import { tipIf } from './data_table.js';
 const { dayKey } = await importOnce('./cal_days.js');
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -17,8 +18,8 @@ const dateOf = v => { const d = v instanceof Date ? v : new Date(typeof v === 'n
 /** A day's heading words: Today, Yesterday, else "Tuesday, 8 December" (the year too when it is not this year's). */
 export function dayWords(day, now = new Date()) {
     const [y, m, d] = day.split('-').map(Number), at = new Date(y, m - 1, d, 12);
-    const today = dayKey(now), yesterday = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 12));
-    if (day === today) return 'Today';
+    const todayKey = dayKey(now), yesterday = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 12));
+    if (day === todayKey) return 'Today';
     if (day === yesterday) return 'Yesterday';
     return `${WEEKDAYS[at.getDay()]}, ${d} ${MONTHS[m - 1]}${y === now.getFullYear() ? '' : ` ${y}`}`;
 }
@@ -40,11 +41,11 @@ export function dayList(items, opts) {
         head.append(el('span', 'cal-day-name', words), el('span', 'cal-day-count', count));
         const ul = el('ul', 'cal-day-rows'); ul.setAttribute('aria-label', `${words}, ${count}`);
         for (const [it, at] of rows) {
-            const li = el('li'), b = el('button', 'cal-row'); b.type = 'button';
+            const li = el('li'), b = el('button', 'cal-row list-row'); b.type = 'button';
             const key = opts.key?.(it); if (key != null) b.dataset.key = String(key);
             const title = String(opts.title(it) || ''), who = String(opts.who?.(it) || ''), fact = String(opts.fact?.(it) || '');
-            const t = el('span', 'cal-row-title', title); t.title = title;
-            const w = el('span', 'cal-row-who', who), f = el('span', 'cal-row-fact', fact);
+            const t = el('span', 'cal-row-title', title); tipIf(t, title, () => t.scrollWidth > t.clientWidth); // whole on hover only while cut (#11566)
+            const w = el('span', 'cal-row-who', who), f = el('span', 'cal-row-note', fact);
             const time = el('time', 'cal-row-time', at ? timeWords(at) : ''); if (at) time.dateTime = at.toISOString();
             const sub = el('span', 'cal-row-sub', [who, fact].filter(Boolean).join(' · ')); sub.setAttribute('aria-hidden', 'true'); // the phone's second line: the same words as the two cells
             b.append(t, w, f, time, sub);
