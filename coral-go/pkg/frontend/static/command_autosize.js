@@ -46,6 +46,18 @@ function fitPlaceholder(input) {
     }
 }
 
+/** The height the box's text needs (rest: the height it has with no height of its own), read on a hidden copy beside it. Collapsing the box itself to be measured made the chat
+ *  taller for the moment, and WebKit (the Mac app), with no scroll anchoring, kept the chat's scroll clamped: every key left the newest lines under a tall box (#25749). */
+function textHeight(input, rest) {
+    const r = input.cloneNode(); // its id, class and rows: the same rules, so the same padding, border, font and wrapping
+    r.style.cssText = `position:absolute;visibility:hidden;width:${input.offsetWidth}px;${rest ? "" : "height:0"}`; // rest: the height its CSS gives it
+    r.value = input.value;
+    input.after(r);
+    const h = rest ? r.offsetHeight : r.scrollHeight + borderY(input);
+    r.remove();
+    return h;
+}
+
 /** The box's top and bottom border, which a border-box height holds and scrollHeight does not. */
 const borderY = (input) => { const cs = getComputedStyle(input); return (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0); };
 
@@ -59,20 +71,14 @@ export function autosizeCommandInput() {
     const before = input.offsetHeight, chat = document.getElementById("capture-wrapper")?.classList.contains("chat-mode") && document.getElementById("live-history-messages");
     chat && importOnce('./keep_gap.js'); // the chat is pushed up as the box grows, so the text above it stays above it (#15401)
     if (!desktopComposer.matches || !input.offsetParent) {
-        input.style.height = "";
-        fitPlaceholder(input);
         // A phone's box is three lines tall and grows with the text to the CSS cap (about five lines), then scrolls (#10281); with no text it keeps its three lines.
-        if (input.offsetParent && !desktopComposer.matches) {
-            input.style.height = "0px";
-            const need = input.scrollHeight + borderY(input);
-            input.style.height = "";
-            if (need > input.offsetHeight + 0.5) input.style.height = `${need}px`;
-        }
+        // Both heights are read on the copy, so the box is set once and never drops to its three lines to be measured (#25749).
+        const need = input.offsetParent && !desktopComposer.matches ? textHeight(input) : 0;
+        input.style.height = need && need > textHeight(input, true) + 0.5 ? `${need}px` : "";
+        fitPlaceholder(input);
         return;
     }
-    // Collapse first so scrollHeight measures the text, not the old height
-    input.style.height = "0px";
-    input.style.height = (input.scrollHeight + borderY(input)) + "px"; // scrollHeight leaves out the border a border-box height includes: without it the box was 2 px short of its text
+    input.style.height = textHeight(input) + "px"; // with the border a border-box height includes: without it the box was 2 px short of its text
     if (input.offsetHeight === before) return;
     if (!chat) fitTerminal(); // the terminal area changed size; refit xterm to it
 }
