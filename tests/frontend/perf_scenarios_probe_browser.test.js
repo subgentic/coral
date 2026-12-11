@@ -1,3 +1,4 @@
+// cdp-manual: a probe that measures and asserts nothing; set PERF_PROBE=1 and run it with --only perf_scenarios_probe (#5329)
 // The dashboard's four everyday waits at scale (#5329), opt-in: it measures, it does not assert. 50 mock agents in 5 teams, a real board with 2,000 messages on the isolated server, a team artifacts
 // list of 300 (stubbed), Chat view. Each scenario runs 10 times and the median is reported (wall ms to the settled view, and the main thread's CPU: task, script, layout, style ms):
 //   firstPaint  navigation to the first agent list drawn (and the browser's first contentful paint)

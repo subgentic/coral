@@ -13,6 +13,16 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const c = classifySuites(here);
 assert.deepEqual(problems(c), [], problems(c).join('\n'));
 assert.ok(c.cdp.length > 0 && c.node.includes('suite_census.test.mjs'));
+// A suite marked `// cdp-manual:` is in no list a full run is built from (task #25765), and every file with the marker is in `manual`.
+for (const f of fs.readdirSync(here).filter(n => /\.test\.(js|mjs)$/.test(n) && !n.startsWith('._'))) {
+  const marked = /^\/\/ cdp-manual: .+$/m.test(fs.readFileSync(path.join(here, f), 'utf8').split('\n').slice(0, 40).join('\n'));
+  if (marked) {
+    assert.ok(f in c.manual, `${f} is marked manual but classifySuites does not list it in manual`);
+    assert.ok(!c.cdp.includes(f) && !c.server.includes(f) && !c.node.includes(f), `${f} is marked manual but a full run would select it`);
+  } else assert.ok(!(f in c.manual), `${f} is in manual without the marker`);
+}
+assert.ok(Object.keys(c.manual).length >= 1 && 'polled_screen_scroll_sweep_browser.test.js' in c.manual, 'the sweep stays manual');
+assert.deepEqual(Object.keys(c.manual).filter(f => !fs.existsSync(path.join(here, f))), [], 'manual names a file that is not there');
 
 // A fake folder: each kind of problem is reported.
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'suite-census-'));
@@ -26,13 +36,16 @@ try {
   write('both_browser.test.js');
   write('orphan.test.js', '// no runner');
   write('agent_task_cli.test.js');
+  write('probe_browser.test.js', '// the probe\n// cdp-manual: run it by hand with --only probe\n');
+  write('late_browser.test.js', Array(45).fill('//').join('\n') + '\n// cdp-manual: too late to count\n');
   write('helper.js', '// not a suite');
   write('._x.test.js', 'AppleDouble bytes'); // a Mac tarball's metadata file: not a suite, changes nothing
   write('._y_browser.test.js', 'AppleDouble bytes');
   const f = classifySuites(tmp);
   assert.deepEqual(f.node, ['plain.test.js']);
-  assert.deepEqual(f.cdp, ['imports.test.js', 'named_browser.test.mjs']);
-  assert.equal(f.cdpByName, 1);
+  assert.deepEqual(f.cdp, ['imports.test.js', 'late_browser.test.js', 'named_browser.test.mjs']);
+  assert.deepEqual(f.manual, { 'probe_browser.test.js': 'run it by hand with --only probe' });
+  assert.equal(f.cdpByName, 2);
   assert.deepEqual(f.server, ['agent_task_cli.test.js']);
   assert.deepEqual(f.unclassified, ['orphan.test.js']);
   assert.deepEqual(f.conflicts, ['both_browser.test.js (cdp + node)']);

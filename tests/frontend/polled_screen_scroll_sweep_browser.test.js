@@ -1,3 +1,4 @@
+// cdp-manual: a diagnostic: 60 s untouched on each of about 40 polled screens at two widths (over an hour); run it by hand with --only polled_screen_scroll_sweep and a long limit (task #25228)
 // cdp-timeout: 6000
 // #25228: diagnostic sweep. Each populated screen is left untouched for 60s at both widths.
 const fs = require('node:fs');

@@ -8,6 +8,10 @@
 //          without Chrome. Listed by name in SERVER_SUITES below.
 //   node   npm run test:cloud: plain node, no server. Listed by name in cloud_checks.txt (run by run_cloud_checks.mjs).
 //
+// A suite that only runs when a person names it carries `// cdp-manual: <why, and the command to run it>` in its first 40 lines (a marker in the suite, not a list of names, task #25765). classifySuites
+// puts it in `manual` ({file: reason}) and leaves it out of `cdp` and `server`, so every full run built from those lists (the gate parts, a fail-fast, a split) skips it; run_cdp_suites.mjs adds the manual
+// suites back only when --only names them.
+//
 // classifySuites reports the files that match no runner (unclassified), more than one (conflicts), and
 // names listed in cloud_checks.txt or SERVER_SUITES with no such file (missing). run_cdp_suites.mjs refuses to
 // run, and suite_census.test.mjs (part of test:cloud) fails, while any of them is non-empty.
@@ -17,6 +21,7 @@ import path from 'node:path';
 export const SERVER_SUITES = ['agent_task_cli.test.js'];
 
 const TEST_FILE = /\.test\.(js|mjs)$/;
+const MANUAL_MARKER = /^\/\/ cdp-manual: (.+)$/m;
 const BROWSER_NAME = /_browser\.test\.(js|mjs)$/;
 
 // nodeSuites returns the files test:cloud runs ("node <file>" lines of cloud_checks.txt).
@@ -25,12 +30,20 @@ export function nodeSuites(dir) {
   return [...text.matchAll(/^\s*node\s+(\S+\.test\.(?:js|mjs))\s*$/gm)].map(m => m[1]);
 }
 
+/** The reason a suite file marks itself manual (`// cdp-manual: ...` in its first 40 lines), or '' when it does not. */
+export function manualReason(dir, file) {
+  let head = '';
+  try { head = fs.readFileSync(path.join(dir, file), 'utf8').split('\n').slice(0, 40).join('\n'); } catch { return ''; }
+  const m = MANUAL_MARKER.exec(head);
+  return m ? m[1].trim() : '';
+}
+
 export function classifySuites(dir) {
   // macOS AppleDouble files (._x.test.js, from a Mac tarball or a copy to a non-HFS disk) are metadata, not suites.
   const files = fs.readdirSync(dir).filter(f => !f.startsWith('._') && TEST_FILE.test(f)).sort();
   const node = new Set(nodeSuites(dir));
   const server = new Set(SERVER_SUITES);
-  const out = { cdp: [], cdpByName: 0, server: [], node: [], unclassified: [], conflicts: [], missing: [] };
+  const out = { cdp: [], cdpByName: 0, server: [], node: [], manual: {}, unclassified: [], conflicts: [], missing: [] };
   for (const f of files) {
     const kinds = [];
     if (BROWSER_NAME.test(f) || /chrome-remote-interface|require\('\.\/helpers\/cdp'\)/.test(fs.readFileSync(path.join(dir, f), 'utf8'))) kinds.push('cdp');
@@ -38,6 +51,7 @@ export function classifySuites(dir) {
     if (node.has(f)) kinds.push('node');
     if (kinds.length === 0) out.unclassified.push(f);
     else if (kinds.length > 1) out.conflicts.push(`${f} (${kinds.join(' + ')})`);
+    else if ((kinds[0] === 'cdp' || kinds[0] === 'server') && manualReason(dir, f)) out.manual[f] = manualReason(dir, f);
     else {
       out[kinds[0]].push(f);
       if (kinds[0] === 'cdp' && BROWSER_NAME.test(f)) out.cdpByName++;
