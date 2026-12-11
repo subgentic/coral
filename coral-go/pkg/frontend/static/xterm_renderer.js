@@ -796,6 +796,10 @@ export function createTerminal(containerEl) {
         }
         if (isTerminalToggleKey(ev)) return false; // Ctrl+` is the page's, from the terminal too: it is not typed to the agent, and the page's own handler takes it (shortcuts.js, #10749)
         if (isMacTabKey(ev)) return false; // Cmd+1-9 on a Mac are the page's top tab keys, from the terminal too: not sent to the agent (task #23277)
+        if (ev.key === 'Enter' && ev.shiftKey && !ev.altKey && !ev.metaKey && /^(claude|codex|gemini)$/.test(_connectedAgentType)) { // xterm sends Enter's CR for Shift+Enter, so the agent submitted: it gets Ctrl+J, the new-line key of each of these CLIs; a plain terminal keeps the CR (task #25904)
+            if (ev.type === 'keydown') { ev.preventDefault(); terminal.input('\n', true); }
+            return false;
+        }
         return windowsTerminalKey(ev);
     });
 
