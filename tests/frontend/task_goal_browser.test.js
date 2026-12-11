@@ -37,7 +37,7 @@ const { coralReady } = require('./helpers/wait');
         console.log('2. Create Task: the Goal select lists the open goals; the task is made under the chosen one');
         await ev(`document.querySelector('#board-task-bar .btn-create-task').click(); true`);
         await waitFor(`!!document.getElementById('create-task-modal') && getComputedStyle(document.getElementById('create-task-modal')).display !== 'none' && !document.getElementById('create-task-goal').closest('.sv-row').hidden`, 'the dialog with its Goal select', 8000);
-        assert.deepEqual(await ev(`[...document.getElementById('create-task-goal').options].map(o => o.textContent)`), ['No goal', 'Fix the flaky suites', 'Ship the new installer']); // newest activity first, as the Goals view lists them
+        assert.deepEqual(await ev(`[...document.getElementById('create-task-goal').options].map(o => o.textContent)`), ['No goal', 'Ship the new installer', 'Fix the flaky suites']); // newest activity first, as the Goals view lists them: a goal's activity counts its tasks' (fillTaskActivity), and the installer's task was made after both goals, so it is newest. (This once read the other way only because every stamp was a whole second and the three writes tied; #25671 made them sub-second.)
         await ev(`document.getElementById('create-task-title').value = 'Stabilise CI'; document.getElementById('create-task-goal').value = '${g2}'; document.getElementById('create-task-submit').click(); true`);
         await waitFor(`!document.getElementById('create-task-modal') || getComputedStyle(document.getElementById('create-task-modal')).display === 'none'`, 'the dialog to close', 8000);
         const made = (await api('GET', `/api/board/${B}/tasks?limit=50`)).json;
