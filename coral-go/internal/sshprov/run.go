@@ -207,7 +207,16 @@ const readRunningKey = "p=%[1]s; u=$(id -u); K=; N=0; h=; r=; " +
 	"if [ -n \"$h\" ]; then if [ -d \"$h\" ] && [ ! -L \"$h\" ] && [ -O \"$h\" ] && [ -f \"$h/sessions.db\" ] && [ -z \"$(find \"$h\" -maxdepth 0 \\( -perm -020 -o -perm -002 \\) 2>/dev/null)\" ]; then :; else h=; fi; fi; " +
 	"else r=; h=; fi; " +
 	// try one program: print its key (300 bytes at most) and stop when it printed one
-	"try() { [ -n \"$1\" ] && [ -x \"$1\" ] || return 0; K=1; if [ -n \"$h\" ]; then k=$(\"$1\" api-key --home \"$h\" 2>/dev/null | head -c 300); else k=$(\"$1\" api-key 2>/dev/null | head -c 300); fi; " +
+	// ck vets one candidate program before it is run (the PATH one and the fixed list): follow its links to the real file (Homebrew's is a link), then it must be plain characters, a regular executable file owned by this user or root that
+	// nobody else can write, in folders (the link's and the target's) that nobody else can write. F is the real path to run. Anything else is skipped, not run.
+	"ck() { F=$1; n=0; while [ -L \"$F\" ] && [ $n -lt 8 ]; do t=$(readlink \"$F\" 2>/dev/null); case \"$t\" in /*) F=$t;; *) F=${F%%/*}/$t;; esac; n=$((n+1)); done; " +
+	"case \"$F\" in /*) ;; *) return 1;; esac; case \"$F\" in *[!A-Za-z0-9_./-]*) return 1;; esac; " +
+	"d=$(cd -P \"${F%%/*}\" 2>/dev/null && pwd -P) || return 1; F=\"$d/${F##*/}\"; case \"$F\" in *..*|*[!A-Za-z0-9_./-]*) return 1;; esac; " +
+	"[ ! -L \"$F\" ] && [ -f \"$F\" ] && [ -x \"$F\" ] || return 1; " +
+	"[ -z \"$(find \"$F\" -maxdepth 0 \\( -perm -020 -o -perm -002 \\) 2>/dev/null)\" ] || return 1; " +
+	"[ -n \"$(find \"$F\" -maxdepth 0 \\( -user \"$u\" -o -user 0 \\) 2>/dev/null)\" ] || return 1; " +
+	"for x in \"${1%%/*}\" \"$d\"; do [ -d \"$x\" ] && [ -z \"$(find \"$x\" -maxdepth 0 \\( -perm -020 -o -perm -002 \\) 2>/dev/null)\" ] || return 1; done; }; " +
+	"try() { [ -n \"$1\" ] && ck \"$1\" || return 0; K=1; if [ -n \"$h\" ]; then k=$(\"$F\" api-key --home \"$h\" 2>/dev/null | head -c 300); else k=$(\"$F\" api-key 2>/dev/null | head -c 300); fi; " +
 	"if [ -n \"$k\" ]; then printf %%s \"$k\"; exit 0; fi; }; " +
 	"try \"$r\"; " +
 	"c=$(command -v coral 2>/dev/null); case \"$c\" in /*/coral) case \"$c\" in *..*|*[!A-Za-z0-9_./-]*) c=;; esac;; *) c=;; esac; try \"$c\"; " +

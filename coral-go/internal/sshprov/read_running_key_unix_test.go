@@ -319,3 +319,125 @@ func TestAFailedSSHOrAnUntrustedHostKeyIsNotAKeyFailure(t *testing.T) {
 		t.Fatalf("an untrusted host key: %v", err)
 	}
 }
+
+// Task #25928: a program on the PATH or in the fixed list is run only after the same checks as the listener's program: a regular file (links followed to the real one), owned by this user or root, that nobody else can
+// write, in folders nobody else can write. A coral that fails is skipped, not run; the next place is tried.
+func TestAFixedListOrPathProgramThatOthersCanWriteIsSkippedAndAHomebrewLinkToAGoodTargetIsRun(t *testing.T) {
+	marker := func(tag string) string {
+		return "#!/bin/sh\ntouch \"$HOME/ran-" + tag + "\"\nif [ \"$1\" = api-key ]; then cat \"$HOME/.coral/api_key\" 2>/dev/null; exit 0; fi\n"
+	}
+	put := func(k *keyRig, path, tag string, mode os.FileMode) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(marker(tag)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(path, mode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ran := func(k *keyRig, tag string) bool {
+		_, err := os.Stat(filepath.Join(k.home, "ran-"+tag))
+		return err == nil
+	}
+	// a real Coral at a fixed place on this computer would be run before the planted ones and answer for them: "ran nothing" and "no coral found" cannot be shown then, but "an unsafe one is never run" still is
+	installed := false
+	for _, p := range []string{"/Applications/Coral.app/Contents/MacOS/coral", "/opt/homebrew/bin/coral", "/usr/local/bin/coral"} {
+		if _, err := os.Stat(p); err == nil {
+			installed = true
+		}
+	}
+	noCoral := func(err error) {
+		t.Helper()
+		if !installed {
+			wantReason(t, err, KeyNoCoralFound)
+		}
+	}
+	local := func(k *keyRig) string { return filepath.Join(k.home, ".local", "bin", "coral") }
+	app := func(k *keyRig) string {
+		return filepath.Join(k.home, "Applications", "Coral.app", "Contents", "MacOS", "coral")
+	}
+
+	// a world-writable coral in the fixed list is skipped; the good one after it is run
+	k := newKeyRig(t)
+	k.writeKey(filepath.Join(k.home, ".coral"), runKey)
+	put(k, app(k), "bad", 0o777)
+	put(k, local(k), "good", 0o755)
+	if got, err := k.read(); err != nil || got != runKey {
+		t.Fatalf("with a good one after the bad: %q, %v", got, err)
+	}
+	if ran(k, "bad") || (!installed && !ran(k, "good")) {
+		t.Fatalf("bad ran=%v good ran=%v", ran(k, "bad"), ran(k, "good"))
+	}
+
+	// a group-writable one too, and a program in a world-writable folder
+	k = newKeyRig(t)
+	k.writeKey(filepath.Join(k.home, ".coral"), runKey)
+	put(k, app(k), "group", 0o775)
+	put(k, local(k), "folder", 0o755)
+	if err := os.Chmod(filepath.Dir(local(k)), 0o777); err != nil {
+		t.Fatal(err)
+	}
+	_, err := k.read()
+	if ran(k, "group") || ran(k, "folder") {
+		t.Fatalf("an unsafe program was run: group=%v folder=%v", ran(k, "group"), ran(k, "folder"))
+	}
+	noCoral(err)
+
+	// a link whose target is a good file in a good folder is run (Homebrew's /opt/homebrew/bin/coral is a link into its Cellar), by its real path
+	k = newKeyRig(t)
+	k.writeKey(filepath.Join(k.home, ".coral"), runKey)
+	target := filepath.Join(k.home, "Cellar", "coral", "1.0", "bin", "coral")
+	put(k, target, "target", 0o755)
+	if err := os.MkdirAll(filepath.Dir(local(k)), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("../../Cellar/coral/1.0/bin/coral", local(k)); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := k.read(); err != nil || got != runKey || (!installed && !ran(k, "target")) {
+		t.Fatalf("a link to a good target: %q, %v, ran=%v", got, err, ran(k, "target"))
+	}
+
+	// a link to a world-writable target, and a link to a target in a world-writable folder, are not run
+	k = newKeyRig(t)
+	k.writeKey(filepath.Join(k.home, ".coral"), runKey)
+	target = filepath.Join(k.home, "Cellar", "coral", "1.0", "bin", "coral")
+	put(k, target, "target", 0o777)
+	if err := os.MkdirAll(filepath.Dir(local(k)), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, local(k)); err != nil {
+		t.Fatal(err)
+	}
+	_, err = k.read()
+	if ran(k, "target") {
+		t.Fatal("a link to a world-writable program was run")
+	}
+	noCoral(err)
+	if err := os.Chmod(target, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(filepath.Dir(target), 0o777); err != nil {
+		t.Fatal(err)
+	}
+	_, err = k.read()
+	if ran(k, "target") {
+		t.Fatal("a link to a program in a world-writable folder was run")
+	}
+	noCoral(err)
+
+	// a link whose target is not a file (a folder, or nothing) is skipped
+	k = newKeyRig(t)
+	k.writeKey(filepath.Join(k.home, ".coral"), runKey)
+	if err := os.MkdirAll(filepath.Dir(local(k)), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(k.home, "nowhere"), local(k)); err != nil {
+		t.Fatal(err)
+	}
+	_, err = k.read()
+	noCoral(err)
+}
