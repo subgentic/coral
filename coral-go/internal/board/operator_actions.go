@@ -203,9 +203,6 @@ func (s *Store) ensureOperatorActionsSchema(ctx context.Context) error {
 	)`); err != nil {
 		return err
 	}
-	if _, err := s.db.ExecContext(ctx, `CREATE INDEX IF NOT EXISTS idx_operator_actions_at ON operator_actions(at)`); err != nil { // the calendar's month reads (task #25812): the list's order, and a day range, by time
-		return err
-	}
 	if _, err := s.db.ExecContext(ctx, `CREATE INDEX IF NOT EXISTS idx_operator_actions_team ON operator_actions(team, id)`); err != nil {
 		return err
 	}
