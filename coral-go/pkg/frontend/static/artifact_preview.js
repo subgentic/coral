@@ -158,6 +158,7 @@ function _renderSandboxed(body, { url, content, name, isStale }) {
         : 'HTML preview: scripts, forms and external resources are disabled.'; // no 'Download the file for the original': a phone cannot act on it (the v2.1.31 phone walk M6, task #25096)
     if (!url) note.dataset.preview = 'file'; // a stored file: where scripts are offered, drawOffer says so in these words' place
     const frame = document.createElement('iframe');
+    const ready = !url && new Promise(resolve => { frame.addEventListener('load', resolve, { once: true }); frame.addEventListener('error', resolve, { once: true }); });
     frame.setAttribute('aria-label', `Preview of ${name || 'artifact'}`); // the frame's name for a screen reader; a title would show as a tooltip over the content (a ghost tooltip)
     lockFrame(frame); // empty sandbox + csp: no scripts, same-origin privilege, forms, popups, downloads or navigation
     wrapper.append(note);
@@ -177,6 +178,7 @@ function _renderSandboxed(body, { url, content, name, isStale }) {
     }
     wrapper.append(frame);
     body.replaceChildren(wrapper);
+    return ready;
 }
 
 /** The preview of an HTML file with the person's choice about scripts (#14730): trusted (this exact version) runs them in the host frame; otherwise the plain preview gets the "Run scripts…" offer.
@@ -298,7 +300,7 @@ async function _renderArtifactInto(body, uri, options, ctx, source, kind) {
             try { content = await _readText(resp, artifactPreviewBytes(), ctx.signal); } catch (e) { if (!e.binary) throw e; if (!ctx.isStale()) { _renderFallback(body, { filename, type: declaredType || type, size, url: bytesURL, reason: BINARY_TEXT }); _docxText(body, opened, [type, declaredType], filenameHints, source, ctx); } return; }
             if (ctx.isStale()) return;
             if (isHTML) {
-                _renderSandboxed(body, { content, name: filename, isStale: ctx.isStale });
+                await _renderSandboxed(body, { content, name: filename, isStale: ctx.isStale });
                 rendered = true;
                 // Scripts: where the host passes options.scripts (the single-artifact viewer, the goal page's file pane: task #25096), for a stored file, on a computer that is not the Hub (#14730: its host header is not live there yet).
                 if (options.scripts && opened && !isCloud() && !ctx.isStale()) await _scriptsFor(body, { hex: opened[1], content, name: filename, server: source.server, board: options.board || '', ctx });

@@ -551,7 +551,9 @@ export function openArtifactViewer(hex, opts = {}) {
     // An existing version toolbar keeps its focus during File/Changes or version
     // switches. Only a new opening needs the hidden preparation stage.
     d.classList.toggle('av-opening', prepareOpening); d.classList.remove('av-opening-wait'); d.setAttribute('aria-busy', 'true');
-    const waiting = setTimeout(() => { if (prepareOpening && gen === _gen && !d.hidden) { d.classList.add('av-opening-wait'); focusViewerClose(d, gen); } }, 150);
+    let toolbarPrepared;
+    const toolbarReady = new Promise(resolve => { toolbarPrepared = resolve; });
+    const waiting = setTimeout(() => { toolbarPrepared(); if (prepareOpening && gen === _gen && !d.hidden) { d.classList.add('av-opening-wait'); focusViewerClose(d, gen); } }, 150);
     body.replaceChildren(Object.assign(document.createElement('div'), { className: 'inline-preview-loading', textContent: 'Loading...' })); // the title, the version and the review target are the new version's: the old text does not stay under them while the new bytes arrive (#15636)
     setContentPending(d, true);
     if (d._sandboxObserver) d._sandboxObserver.disconnect();
@@ -568,6 +570,9 @@ export function openArtifactViewer(hex, opts = {}) {
     const commentsReady = _comments.open(hex, opts.server, opts.board, true, /^(text\/|image\/)/.test(layoutType(opts) || '')); // true: the comments of earlier versions of a series too (the server answers the plain list for an artifact in none)
     const versionsReady = _versions.open(hex, opts.server, { switched: !!opts.switched, board: opts.board || '' });
     const reviewReady = _review.open(hex, opts);
+    // Use the opening's existing 150 ms preparation window to settle toolbar
+    // controls before revealing fast content. Slow metadata never holds the file.
+    Promise.allSettled([commentsReady, versionsReady, reviewReady, sharingReady]).then(toolbarPrepared);
     // "Who can read this", for the Operator (the owner through Coral Hub): drawn only when the machine answers it; anyone else sees nothing.
     _details.clear();
     paintSnapshot(d, opts.createdAt);
@@ -647,7 +652,8 @@ export function openArtifactViewer(hex, opts = {}) {
         if (gen === _gen && progress.isConnected && !d.hidden) progress.textContent = 'Loading file details.';
     }));
     Promise.allSettled(metadataReady).then(() => { if (gen === _gen) progress.remove(); });
-    contentReady.then(() => {
+    contentReady.then(async () => {
+        if (prepareOpening) await toolbarReady;
         if (gen !== _gen || d.hidden) return;
         const error = body.querySelector('.inline-preview-error');
         if (error) {
