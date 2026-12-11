@@ -25,8 +25,12 @@ var routekitIdentitySetters = map[string]bool{
 
 const routekitImportPath = "github.com/subgentic/coral/internal/server/routes/routekit"
 
+// routekitTestImportPath is the one door an area package's tests have to who is calling (routekittest.WithActor): test files only.
+const routekitTestImportPath = routekitImportPath + "/routekittest"
+
 // Only routes (and routekit itself) may name routekit's identity setters; every other package in internal/server,
 // tests included, reads who is calling through the checks (HumanInputCaller, CallerActor, …) and never sets it.
+// An area package's test may set the caller through routekittest, which no file but a _test.go file may import.
 func TestOnlyRoutesNamesRoutekitsIdentitySetters(t *testing.T) {
 	root, err := filepath.Abs("..") // internal/server
 	if err != nil {
@@ -45,10 +49,23 @@ func TestOnlyRoutesNamesRoutekitsIdentitySetters(t *testing.T) {
 			}
 			return nil
 		}
-		if !strings.HasSuffix(path, ".go") || filepath.Dir(path) == here {
+		if !strings.HasSuffix(path, ".go") {
 			return nil
 		}
-		f, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.SkipObjectResolution)
+		f, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.ImportsOnly)
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(root, path)
+		for _, im := range f.Imports {
+			if p, _ := strconv.Unquote(im.Path.Value); p == routekitTestImportPath && !strings.HasSuffix(path, "_test.go") {
+				found = append(found, filepath.ToSlash(rel)+": imports routekittest outside a test")
+			}
+		}
+		if filepath.Dir(path) == here {
+			return nil
+		}
+		f, err = parser.ParseFile(token.NewFileSet(), path, nil, parser.SkipObjectResolution)
 		if err != nil {
 			return err
 		}
@@ -64,7 +81,6 @@ func TestOnlyRoutesNamesRoutekitsIdentitySetters(t *testing.T) {
 		if name == "" {
 			return nil
 		}
-		rel, _ := filepath.Rel(root, path)
 		ast.Inspect(f, func(n ast.Node) bool {
 			if sel, ok := n.(*ast.SelectorExpr); ok {
 				if id, ok := sel.X.(*ast.Ident); ok && id.Name == name && routekitIdentitySetters[sel.Sel.Name] {

@@ -1,0 +1,852 @@
+package queueroutes
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+	"unicode"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/subgentic/coral/internal/board"
+	"github.com/subgentic/coral/internal/cloud"
+	"github.com/subgentic/coral/internal/resources"
+	"github.com/subgentic/coral/internal/server/routes/routekit"
+	"github.com/subgentic/coral/pkg/resourcequeue"
+	"github.com/subgentic/coral/pkg/tunnel"
+)
+
+// The resource queue (#13613, goal #225): resources with slots that agents claim, wait for and release. One server's; the ids may carry a server later (hub-wide).
+//
+//	GET    /api/resources                       every resource: slots, holders, the line in order
+//	GET    /api/resources/{name}                one
+//	POST   /api/resources/{name}/claim          {subscriber_id, note}   a slot, or a place in line
+//	POST   /api/resources/{name}/release        {subscriber_id}         give it up, or leave the line
+//	POST   /api/resources/{name}/renew          {subscriber_id, stage?} a full lease from now; stage: how far a remote run got before its command started (#23727)
+//	PUT    /api/resources/{name}                {slots, machine, max_lease_seconds, allowed}   define or change (the Operator or an Orchestrator)
+//	DELETE /api/resources/{name}                                                                remove (the Operator or an Orchestrator)
+//	POST   /api/resources/entries/{id}/move     {how: first|up|down}    reorder the line (the Operator or an Orchestrator)
+//	DELETE /api/resources/entries/{id}                                  kick a holder or drop an entry (the Operator or an Orchestrator)
+//
+// A claim is ranked by the claimer's own task (internal/resources), and the claimer is the verified caller, not what the body says (attributedTo).
+type ResourcesHandler struct {
+	M     *resources.Manager
+	Board *board.Store
+	Watch *resources.Watcher // a holder stuck at a prompt or idle (#13705); may be nil
+	Hook  *resources.Hook    // the shell hook, swept with every call (#13645); may be nil
+	// ToolCalls are the tool_use ids of the calls the session has in flight (the one running coral-board resource claim is among them; tools run in parallel); none when not known: a claim then keeps its lease (#13718); nil: hand claims are not tied to a call.
+	ToolCalls func(sessionID string) []string
+	// Stats samples each resource's machine (#17560); nil shows no stats.
+	Stats *resources.StatsBoard
+	// AgentPID is the process of the agent itself (its session's), 0 when not known: a shell that IS the agent (a simple command a shell ran directly leaves the agent as the claim's parent) says nothing about the job, so such a claim follows its call alone (#13718).
+	AgentPID func(sessionName string) int
+	// Wake tells an agent with an open `coral-board wait` that its run ended (task #24452); nil: nobody is told. It sends one private line and returns whether it was sent.
+	Wake func(ctx context.Context, agent, text string) bool
+}
+
+type entryView struct {
+	ID        int64                        `json:"id"`
+	Agent     string                       `json:"agent"`
+	Task      int                          `json:"task,omitempty"`
+	Project   string                       `json:"project,omitempty"` // the task's board (#13704)
+	GoalID    int64                        `json:"goal_id,omitempty"` // the task's goal, read from the board with the list (#13704)
+	GoalTitle string                       `json:"goal_title,omitempty"`
+	Priority  int                          `json:"priority"`
+	Note      string                       `json:"note,omitempty"`
+	Enqueued  string                       `json:"enqueued_at"`
+	Granted   string                       `json:"granted_at,omitempty"`
+	Lease     string                       `json:"lease_until,omitempty"`
+	Pinned    bool                         `json:"pinned,omitempty"`
+	Place     int                          `json:"place,omitempty"`
+	Stuck     string                       `json:"stuck,omitempty"`     // "prompt" or "idle" once the holder has been told of (#13705)
+	StuckMin  int                          `json:"stuck_min,omitempty"` // how long, in minutes
+	IdleMin   *int                         `json:"idle_min,omitempty"`  // #14079: minutes with nothing running under the claim (0 is shown too); absent: working, or not a claim Coral can look at
+	Member    string                       `json:"member,omitempty"`    // a pool's hold: the member it was granted (#13719)
+	Machine   string                       `json:"machine,omitempty"`   // and that member's machine, for people to read
+	Where     string                       `json:"where,omitempty"`     // here or remote, of the resource that was granted (the member's for a pool): what heavy run decides by (#14354)
+	Stage     string                       `json:"stage,omitempty"`     // #23727: a run sent to another machine that has not started its command yet: how far it got
+	StageMin  *int                         `json:"stage_min,omitempty"` // and for how many minutes
+	Skipped   string                       `json:"skipped,omitempty"`   // task #24441: why this waiter cannot be granted a slot now (away, or nothing it needs is free to it)
+	Slot      int                          `json:"slot,omitempty"`      // task #24837: which slot of the box the hold is, the one its handouts are cut for
+	Handouts  []resourcequeue.HandoutValue `json:"handouts,omitempty"`  // and what it was handed: a port range, a folder, a name
+}
+
+type dirtyView struct {
+	Slot   int    `json:"slot"`
+	Failed bool   `json:"failed,omitempty"`
+	Why    string `json:"why,omitempty"`
+}
+
+type resourceView struct {
+	Prelude    string `json:"prelude,omitempty"`     // #24199: the box's setup line, the Operator's text; shown to the Operator at this computer only (#24213)
+	HasPrelude bool   `json:"has_prelude,omitempty"` // what everyone else sees: that the box has one
+	// Cleanup (task #24838) is the line that runs when a slot goes back, and CleanupProposed an Orchestrator's text waiting for the Operator: shell text, so like the prelude only the Operator at this computer reads
+	// it; the others see that there is one. Dirty are the slots closed because their cleanup is running or failed.
+	Cleanup         string      `json:"cleanup,omitempty"`
+	CleanupProposed string      `json:"cleanup_proposed,omitempty"`
+	HasCleanup      bool        `json:"has_cleanup,omitempty"`
+	HasProposal     bool        `json:"has_cleanup_proposal,omitempty"`
+	Dirty           []dirtyView `json:"dirty,omitempty"`
+	Name            string      `json:"name"`
+	Slots           int         `json:"slots"`
+	Machine         string      `json:"machine,omitempty"`
+	Where           string      `json:"where,omitempty"` // here or remote; empty says nothing (#14354)
+	MaxLease        int         `json:"max_lease_seconds"`
+	Members         []string    `json:"members,omitempty"` // a pool: its members, in the order they are tried
+	Allowed         []string    `json:"allowed,omitempty"`
+	Match           []string    `json:"match,omitempty"`
+	// Description is the resource's own how-to (#17560); Stats the machine as it is now (a minute old at most). Plain text: the page and the CLI escape it.
+	Description string                  `json:"description,omitempty"`
+	Facts       map[string]string       `json:"facts,omitempty"` // #17586: what the box can run (os, go, cores ...), its weight when work is spread, and what a pool's commands need of a member
+	Weight      int                     `json:"weight,omitempty"`
+	Needs       []string                `json:"needs,omitempty"`
+	Handouts    []resourcequeue.Handout `json:"handouts,omitempty"` // task #24837: what each slot hands its holder
+	Stats       *resources.Stats        `json:"stats,omitempty"`
+	Holders     []entryView             `json:"holders"`
+	Queue       []entryView             `json:"queue"`
+}
+
+func viewEntry(e resourcequeue.Entry, place int) entryView {
+	v := entryView{ID: e.ID, Agent: e.Agent, Task: e.Task, Project: e.Project, Priority: e.Priority, Note: e.Note, Enqueued: e.Enqueued.UTC().Format(time.RFC3339), Member: e.Member, Pinned: e.Pin > 0, Place: place, Skipped: e.Skipped, Slot: e.Slot, Handouts: e.Handouts}
+	if !e.Granted.IsZero() {
+		v.Granted = e.Granted.UTC().Format(time.RFC3339)
+		v.Lease = e.Lease.UTC().Format(time.RFC3339)
+	}
+	if e.Stage != "" && !e.StageAt.IsZero() {
+		m := int(time.Since(e.StageAt) / time.Minute)
+		v.Stage, v.StageMin = e.Stage, &m
+	}
+	return v
+}
+
+func viewStatus(st resourcequeue.Status) resourceView {
+	lease := st.Resource.MaxLease
+	if lease <= 0 {
+		lease = resourcequeue.DefaultLease
+	}
+	var dirty []dirtyView
+	for _, d := range st.Resource.Dirty {
+		dirty = append(dirty, dirtyView{Slot: d.Slot, Failed: d.Failed, Why: d.Why})
+	}
+	v := resourceView{Cleanup: st.Resource.Cleanup, CleanupProposed: st.Resource.CleanupProposed, Dirty: dirty, Prelude: st.Resource.Prelude, Name: st.Resource.Key, Slots: st.Resource.Slots, Machine: st.Resource.Machine, Where: st.Resource.Where, MaxLease: int(lease / time.Second), Members: st.Resource.Members, Allowed: st.Resource.Allowed, Match: st.Resource.Match, Description: st.Resource.Description, Facts: st.Resource.Facts, Weight: st.Resource.Weight, Needs: st.Resource.Needs, Handouts: st.Resource.Handouts, Holders: []entryView{}, Queue: []entryView{}}
+	for _, e := range st.Holders {
+		v.Holders = append(v.Holders, viewEntry(e, 0))
+	}
+	for _, e := range st.Queue {
+		v.Queue = append(v.Queue, viewEntry(e, e.Place)) // the place in the one line (task #24441), not the row's index
+	}
+	return v
+}
+
+func (h *ResourcesHandler) fail(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, resourcequeue.ErrNoResource), errors.Is(err, resourcequeue.ErrNoEntry):
+		routekit.WriteError(w, http.StatusNotFound, "not_found", err.Error())
+	case errors.Is(err, resourcequeue.ErrNotAllowed):
+		routekit.WriteError(w, http.StatusForbidden, "not_allowed", err.Error())
+	case errors.Is(err, resourcequeue.ErrWrongTarget):
+		routekit.WriteError(w, http.StatusConflict, "wrong_resource_target", err.Error())
+	case errors.Is(err, resourcequeue.ErrQueueFull):
+		routekit.WriteError(w, http.StatusConflict, "queue_full", err.Error())
+	case errors.Is(err, resourcequeue.ErrNotHolder):
+		routekit.WriteError(w, http.StatusConflict, "not_holder", err.Error())
+	case errors.Is(err, resourcequeue.ErrInPool):
+		routekit.WriteError(w, http.StatusConflict, "in_pool", err.Error())
+	case errors.Is(err, resourcequeue.ErrBadResource), errors.Is(err, resourcequeue.ErrBadMatch), errors.Is(err, resourcequeue.ErrBadHandout), errors.Is(err, resourcequeue.ErrBadCleanup), errors.Is(err, resourcequeue.ErrNoProposal), errors.Is(err, resourcequeue.ErrBadFacts), errors.Is(err, resourcequeue.ErrBadPrelude), errors.Is(err, resourcequeue.ErrBadNeeds), errors.Is(err, resourcequeue.ErrBadWeight):
+		routekit.ErrBadRequest(w, err.Error())
+	case errors.Is(err, resourcequeue.ErrNoCapable):
+		routekit.WriteError(w, http.StatusConflict, "no_capable_member", err.Error())
+	default:
+		routekit.ErrInternalServer(w, err.Error())
+	}
+}
+
+// reap keeps the line honest on every call: leases that ran out end and agents that are gone are dropped before the answer is made.
+func (h *ResourcesHandler) reap() {
+	_, _ = h.M.Queue().Reap()
+	h.Hook.Sweep() // the hook's claims that should end (a nil Hook does nothing)
+}
+
+// List answers GET /api/resources.
+func (h *ResourcesHandler) List(w http.ResponseWriter, r *http.Request) {
+	if routekit.RefuseNonOwner(w, r) { // through Coral Hub the computer owner's alone: the queue spans every team here (#16140, Security on #16030)
+		return
+	}
+	h.reap()
+	out := []resourceView{}
+	for _, st := range h.M.Queue().All() {
+		out = append(out, viewStatus(st))
+	}
+	hidePrelude(r, out)
+	h.addGoals(r.Context(), out)
+	h.addStuck(out)
+	h.addMachines(out)
+	h.addStats(out)
+	if cloud.Tunneled(r) {
+		redactNotes(out) // an agent's note is free text: through the Hub it leaves only after the secret rules, and without the note when they cannot run
+	}
+	routekit.WriteJSON(w, http.StatusOK, map[string]any{"resources": out})
+}
+
+// redactNotes puts every note and goal title of the list through redactComment (the secret scanner plus the Hub's keyword rules). Text the redactor cannot check is dropped, never sent as it was (#16140; a goal's title is free text too, #16247).
+func redactNotes(views []resourceView) {
+	clean := func(text string) string {
+		if text == "" {
+			return ""
+		}
+		if red, ok := hooks.RedactComment(text); ok {
+			return red
+		}
+		return ""
+	}
+	fix := func(e *entryView) {
+		e.Note = clean(e.Note)
+		e.GoalTitle = clean(e.GoalTitle)
+	}
+	for i := range views {
+		for j := range views[i].Holders {
+			fix(&views[i].Holders[j])
+		}
+		for j := range views[i].Queue {
+			fix(&views[i].Queue[j])
+		}
+	}
+}
+
+// addGoals gives each entry whose task has a goal that goal's id and title (#13704, the Queue folder links it): one lookup per board for every task on it, never one per row. A board that cannot be read leaves its entries without a goal: the line itself is unaffected.
+func (h *ResourcesHandler) addGoals(ctx context.Context, views []resourceView) {
+	if h.Board == nil {
+		return
+	}
+	ids := map[string][]int64{}
+	seen := map[string]bool{}
+	each := func(f func(*entryView)) {
+		for i := range views {
+			for j := range views[i].Holders {
+				f(&views[i].Holders[j])
+			}
+			for j := range views[i].Queue {
+				f(&views[i].Queue[j])
+			}
+		}
+	}
+	each(func(e *entryView) {
+		k := e.Project + "#" + strconv.Itoa(e.Task)
+		if e.Project != "" && e.Task > 0 && !seen[k] {
+			seen[k] = true
+			ids[e.Project] = append(ids[e.Project], int64(e.Task))
+		}
+	})
+	goals := map[string]map[int64]board.TaskGoalRef{}
+	for project, list := range ids {
+		if g, err := h.Board.TaskGoals(ctx, project, list); err == nil {
+			goals[project] = g
+		}
+	}
+	each(func(e *entryView) {
+		if g, ok := goals[e.Project][int64(e.Task)]; ok && e.Project != "" {
+			e.GoalID, e.GoalTitle = g.ID, g.Title
+		}
+	})
+}
+
+// addStuck marks the holders the watcher has told the Orchestrator of (#13705): the Queue folder shows them as Stuck.
+func (h *ResourcesHandler) addStuck(views []resourceView) {
+	for i := range views {
+		for j := range views[i].Holders {
+			e := &views[i].Holders[j]
+			if d, ok := h.Hook.IdleFor(views[i].Name, e.Agent); ok {
+				m := int(d / time.Minute)
+				e.IdleMin = &m
+			}
+			if h.Watch == nil {
+				continue
+			}
+			if info, ok := h.Watch.Stuck(e.ID); ok {
+				e.Stuck, e.StuckMin = info.Kind, int(info.Age/time.Minute)
+			}
+		}
+	}
+}
+
+// Get answers GET /api/resources/{name}.
+func (h *ResourcesHandler) Get(w http.ResponseWriter, r *http.Request) {
+	if routekit.RefuseNonOwner(w, r) { // the owner's alone through Coral Hub (#20257)
+		return
+	}
+	h.reap()
+	st, err := h.M.Queue().Status(chi.URLParam(r, "name"))
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	one := []resourceView{viewStatus(st)}
+	hidePrelude(r, one)
+	h.addStuck(one)
+	h.addMachines(one) // a pool's holds say which machine they are on here too (#13751)
+	h.addStats(one)
+	routekit.WriteJSON(w, http.StatusOK, one[0])
+}
+
+type agentBody struct {
+	SubscriberID string  `json:"subscriber_id"`
+	Note         string  `json:"note"`
+	KeepPlace    bool    `json:"keep_place,omitempty"` // release: a wait that ended without a turn (the CLI's --timeout): the place in line is kept for a grace, not dropped (#13706)
+	PollEntry    int64   `json:"poll_entry,omitempty"` // a claim --wait looking again: the entry its first claim queued. If that entry is gone (released, kicked), the answer is "cancelled", not a new place in line (#20345)
+	RunID        string  `json:"run_id,omitempty"`     // a claim --run: its own id, so two runs of one agent on one resource share its entry and each gives back only its share (#21790)
+	RunPID       int     `json:"run_pid,omitempty"`    // a claim --run: the coral-board process that runs the command; believed only from this computer, so a killed run frees its share (#21800)
+	ParentPID    int     `json:"parent_pid,omitempty"` // a claim by an agent: the shell that ran coral-board (a job in the background keeps the slot while it runs, #13718)
+	ExitCode     *int    `json:"exit_code,omitempty"`  // release of a claim --run: how the run ended, so an agent waiting on it is told (#24452)
+	Stage        *string `json:"stage,omitempty"`      // renew: how far a claim --run sent to another machine got before its command started ("" clears it, #23727)
+}
+
+// agent reads the body and the verified name of the caller.
+func (h *ResourcesHandler) agent(w http.ResponseWriter, r *http.Request) (agentBody, string, bool) {
+	var body agentBody
+	if !routekit.ReadJSONMax(w, r, &body, 4096) {
+		return body, "", false
+	}
+	who, ok := hooks.AttributedTo(w, r, body.SubscriberID)
+	if !ok {
+		return body, "", false
+	}
+	who = strings.TrimSpace(who)
+	if who == "" {
+		routekit.ErrBadRequest(w, "subscriber_id required")
+		return body, "", false
+	}
+	return body, who, true
+}
+
+// Claim answers POST /api/resources/{name}/claim: 200 with granted true, or 202 with the place in line.
+func (h *ResourcesHandler) Claim(w http.ResponseWriter, r *http.Request) {
+	body, who, ok := h.agent(w, r)
+	if !ok {
+		return
+	}
+	h.reap()
+	name := chi.URLParam(r, "name")
+	if body.PollEntry > 0 && !h.M.Queue().HasEntry(name, who, body.PollEntry) {
+		routekit.WriteError(w, http.StatusGone, "cancelled", "your place in line for "+cleanText(name, 80)+" was cancelled (released or removed): nothing was claimed")
+		return
+	}
+	runPID := localRunPID(r, body.RunPID)
+	res, err := h.M.ClaimRun(resources.WithSession(r.Context(), routekit.CallerActor(r).Session), name, who, cleanText(body.Note, 200), cleanText(body.RunID, 64), runPID)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	if owner, ok := routekit.VerifiedSession(r.Context()); !ok || owner == nil {
+		slog.Info("[resource] a claim with no verified session keeps its lease", "agent", who, "resource", name)
+	} else if h.Hook != nil && h.ToolCalls != nil { // an agent's claim belongs to the tool call it is made in (#13718)
+		var agentPID int
+		if h.AgentPID != nil {
+			agentPID = h.AgentPID(owner.SessionName)
+		}
+		calls := h.ToolCalls(owner.SessionID)
+		slog.Info("[resource] a claim by an agent is tied to its tool call", "agent", who, "resource", name, "calls_known", len(calls), "shell_given", body.ParentPID > 1, "session", owner.SessionID)
+		h.Hook.BindHand(owner.SessionID, who, name, calls, body.ParentPID, agentPID) // the hook believes the shell only when it is below the agent
+	}
+	code := http.StatusOK
+	if !res.Granted {
+		code = http.StatusAccepted
+	}
+	ev := viewEntry(res.Entry, res.Place)
+	granted := ev.Member // a pool's grant is on its member; any other is on the resource itself
+	if granted == "" {
+		granted = res.Entry.Resource
+	}
+	if ms, err := h.M.Queue().Status(granted); err == nil {
+		ev.Machine = ms.Resource.Machine // the grant says which machine it is on: a pool member's, or the resource's own (#14262: a claim for the mini named no machine, and heavy run took it for the Mac; #14354: heavy run builds the ssh alias from it)
+		ev.Where = ms.Resource.Where     // and whether that is here or remote
+	}
+	out := map[string]any{"granted": res.Granted, "place": res.Place, "entry": ev}
+	var all []resourcequeue.Status
+	if !res.Granted {
+		all = h.M.Queue().All()
+	}
+	if steer := resources.Steer(all, name, res.Granted, res.Entry.Via); steer != "" { // a wait on a plain Mac resource while a pool box is free (#24197)
+		out["steer"] = steer
+	}
+	routekit.WriteJSON(w, code, out)
+}
+
+// Release answers POST /api/resources/{name}/release.
+func (h *ResourcesHandler) Release(w http.ResponseWriter, r *http.Request) {
+	body, who, ok := h.agent(w, r)
+	if !ok {
+		return
+	}
+	h.reap()
+	runID := cleanText(body.RunID, 64)
+	release := func(key, agent string) error { return h.M.Queue().ReleaseRun(key, agent, runID) }
+	if body.KeepPlace {
+		release = func(key, agent string) error { return h.M.Queue().Leave(key, agent, resourcequeue.DefaultAwayGrace) }
+	}
+	name := chi.URLParam(r, "name")
+	_, queued := h.M.Queue().WaitingFor(name, who) // a queued place that this release cancels is said so, and a wait still polling for it stops (#20345)
+	if err := release(name, who); err != nil {
+		h.fail(w, err)
+		return
+	}
+	if runID != "" && !queued && !body.KeepPlace && h.Wake != nil {
+		h.Wake(r.Context(), who, FinishedRunText(name, body.ExitCode)) // an agent that parked on `coral-board wait` for its run is woken with the result; one that is not parked is not interrupted
+	}
+	routekit.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "left_line": queued && !body.KeepPlace})
+}
+
+// Unhealthy answers POST /api/resources/{name}/unhealthy (the pool's name): the caller's run on the box it holds failed before its command started, so the pool gives that box no new claim for 15 minutes
+// (task #24198). Only the holder of that box's slot may say so, and only for that box; the time is the queue's own, never the caller's.
+func (h *ResourcesHandler) Unhealthy(w http.ResponseWriter, r *http.Request) {
+	_, who, ok := h.agent(w, r)
+	if !ok {
+		return
+	}
+	h.reap()
+	member, err := h.M.Queue().MarkUnhealthy(chi.URLParam(r, "name"), who, resourcequeue.MaxUnhealthy)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	slog.Warn("[resource] a box failed its setup and is closed to new pool claims", "pool", chi.URLParam(r, "name"), "box", member, "minutes", int(resourcequeue.MaxUnhealthy/time.Minute))
+	routekit.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "box": member, "minutes": int(resourcequeue.MaxUnhealthy / time.Minute)})
+}
+
+// Renew answers POST /api/resources/{name}/renew.
+func (h *ResourcesHandler) Renew(w http.ResponseWriter, r *http.Request) {
+	body, who, ok := h.agent(w, r)
+	if !ok {
+		return
+	}
+	h.reap() // a lease that ran out is over: it cannot be renewed
+	e, err := h.M.Queue().Renew(chi.URLParam(r, "name"), who)
+	if err == nil && body.Stage != nil { // a run's stage rides on its renew (#23727)
+		err = h.M.Queue().SetStage(chi.URLParam(r, "name"), who, *body.Stage)
+	}
+	if errors.Is(err, resourcequeue.ErrNotHolder) {
+		// Say why and when the hold ended (#22131): a run stopped for a lost slot was told only "kicked, or its lease ran out".
+		body := map[string]any{"error": err.Error(), "code": "not_holder"}
+		if end, ok := h.M.Queue().LastEnd(chi.URLParam(r, "name"), who); ok {
+			body["ended"], body["ended_why"], body["ended_at"] = end.Kind, end.Why, end.At.UTC().Format(time.RFC3339)
+		}
+		routekit.WriteJSON(w, http.StatusConflict, body)
+		return
+	}
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	routekit.WriteJSON(w, http.StatusOK, map[string]any{"entry": viewEntry(e, 0)})
+}
+
+// manager is who may define, remove and reorder: the Operator, or an agent whose own session is a registered Orchestrator by its launch record (can_peek), looked up by the verified session. Never by the name
+// or job title an agent gave when it joined: that is caller-supplied (Security, #13613).
+func (h *ResourcesHandler) manager(w http.ResponseWriter, r *http.Request) bool {
+	actor := routekit.CallerActor(r)
+	if actor.IsOperator() {
+		return true
+	}
+	if actor.Kind == routekit.ActorToken && actor.Session != "" && h.Board != nil {
+		if is, err := h.Board.SessionIsRegisteredOrchestrator(r.Context(), actor.Session); err == nil && is {
+			return true
+		}
+	}
+	routekit.WriteError(w, http.StatusForbidden, "manager_only", "only the Operator or an Orchestrator can define, remove or reorder resources")
+	return false
+}
+
+// resourceNameRe is a resource's name: letters, digits, dot, dash and underscore. Nothing else is ever printed into an agent's terminal.
+var resourceNameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
+
+// cleanText drops control characters, trims and cuts to n runes: free text others will read.
+func cleanText(s string, n int) string {
+	var b strings.Builder
+	for _, r := range s {
+		if unicode.IsControl(r) {
+			continue
+		}
+		b.WriteRune(r)
+	}
+	out := strings.TrimSpace(b.String())
+	if rs := []rune(out); len(rs) > n {
+		out = string(rs[:n])
+	}
+	return out
+}
+
+// Define answers PUT /api/resources/{name}.
+func (h *ResourcesHandler) Define(w http.ResponseWriter, r *http.Request) {
+	if !h.manager(w, r) {
+		return
+	}
+	if r.URL.Query().Get("check") == "1" { // may this caller define? Answers yes and defines nothing (resource setup asks before it reads a box, #17894)
+		if !resourceNameRe.MatchString(chi.URLParam(r, "name")) { // the same name check a definition gets, so setup stops before any box is read (#18222)
+			routekit.ErrBadRequest(w, "name: letters, digits, dot, dash and underscore, up to 64")
+			return
+		}
+		routekit.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "may_define": true})
+		return
+	}
+	var body struct {
+		Slots     int      `json:"slots"`
+		Machine   string   `json:"machine"`
+		Where     string   `json:"where"` // here or remote (#14354)
+		MaxLeaseS int      `json:"max_lease_seconds"`
+		Allowed   []string `json:"allowed"`
+		Match     []string `json:"match"`
+		Members   []string `json:"members"` // a pool (#13719)
+		// Description is the how-to (#17560): required for a resource that is new, and kept when a redefine leaves it out.
+		Description string                  `json:"description"`
+		Facts       map[string]string       `json:"facts"`    // #17586
+		Weight      int                     `json:"weight"`   // its share when work is spread (0: 1)
+		Needs       []string                `json:"needs"`    // a pool: what a command it claims needs of the member that runs it
+		Prelude     string                  `json:"prelude"`  // #24199: the box's setup line; "none" clears it
+		Handouts    []resourcequeue.Handout `json:"handouts"` // task #24837: left out keeps the old ones
+		Cleanup     string                  `json:"cleanup"`  // task #24838: the Operator's line runs when a slot goes back; an Orchestrator's is a proposal; "none" clears it
+	}
+	if !routekit.ReadJSONMax(w, r, &body, 8192) {
+		return
+	}
+	name := chi.URLParam(r, "name")
+	if !resourceNameRe.MatchString(name) || (len(body.Members) == 0 && body.Slots < 1) || body.Slots > 100 || len(body.Members) > resourcequeue.MaxMembers || body.MaxLeaseS < 0 || body.MaxLeaseS > 24*3600 || len(body.Allowed) > 100 {
+		routekit.ErrBadRequest(w, "name: letters, digits, dot, dash and underscore, up to 64; slots 1 to 100 (none for a pool, which lists up to 8 members); a lease up to a day; at most 100 allowed agents")
+		return
+	}
+	if body.Where != "" && body.Where != resourcequeue.WhereHere && body.Where != resourcequeue.WhereRemote {
+		routekit.ErrBadRequest(w, "where: here (runs on the machine this Coral is on) or remote (runs on another one, through the Operator's ssh alias for it), or leave it out")
+		return
+	}
+	allowed := make([]string, 0, len(body.Allowed))
+	for _, a := range body.Allowed {
+		if a = cleanText(a, 128); a != "" {
+			allowed = append(allowed, a)
+		}
+	}
+	// `runner` in the facts (a box that may be sent runs by the shell hook by itself) and the box's `prelude` (shell text its runs start with) are the Operator's alone, at this computer: never an Orchestrator,
+	// never a request that came through the Hub (Security's MUSTs on steps 1 and 4, tasks #24198 and #24199). An Orchestrator who redefines the box keeps the values it has; asking to change one is refused.
+	old, _ := h.M.Queue().Status(name)
+	operatorHere := func() bool { return operatorAtThisComputer(r) }
+	if body.Facts[resourcequeue.RunnerFact] != old.Resource.Facts[resourcequeue.RunnerFact] && !operatorHere() {
+		if _, left := body.Facts[resourcequeue.RunnerFact]; left || old.Resource.Facts[resourcequeue.RunnerFact] == "" {
+			routekit.WriteError(w, http.StatusForbidden, "runner_operator_only", "the runner fact says a box may be sent runs by Coral by itself: only the Operator, at this computer, can set or change it")
+			return
+		}
+		if len(body.Facts) > 0 { // facts given without it replace the list: it is kept as it is (no facts at all keeps the whole old list, runner too)
+			body.Facts[resourcequeue.RunnerFact] = old.Resource.Facts[resourcequeue.RunnerFact]
+		}
+	}
+	if body.Prelude != "" && body.Prelude != old.Resource.Prelude && !operatorHere() {
+		routekit.WriteError(w, http.StatusForbidden, "prelude_operator_only", "a box's prelude is shell text its runs start with: only the Operator, at this computer, can set or change it")
+		return
+	}
+	cleanup, propose := body.Cleanup, ""
+	if cleanup != "" && cleanup != old.Resource.Cleanup && !operatorHere() { // an Orchestrator's cleanup is only a proposal: nothing runs until the Operator approves exactly this text (Needs you)
+		cleanup, propose = "", body.Cleanup
+	}
+	desc := cleanDescription(body.Description)
+	if _, missing := h.M.Queue().Status(name); missing != nil && desc == "" {
+		routekit.ErrBadRequest(w, "description: a new resource needs one: what it runs, how to reach it (such as ssh epoch) and its rules, in a few lines of plain text (--description)")
+		return
+	}
+	if err := h.M.Queue().Define(resourcequeue.Resource{Cleanup: cleanup, Prelude: body.Prelude, Description: desc, Key: name, Slots: body.Slots, Members: cleanMembers(body.Members), Machine: cleanText(body.Machine, 128), Where: body.Where, MaxLease: time.Duration(body.MaxLeaseS) * time.Second, Allowed: allowed, Match: body.Match, Facts: body.Facts, Weight: body.Weight, Needs: body.Needs, Handouts: body.Handouts}); err != nil {
+		h.fail(w, err)
+		return
+	}
+	if propose != "" {
+		if err := h.M.Queue().ProposeCleanup(name, propose); err != nil {
+			h.fail(w, err)
+			return
+		}
+	}
+	st, _ := h.M.Queue().Status(name)
+	one := []resourceView{viewStatus(st)}
+	hidePrelude(r, one)
+	routekit.WriteJSON(w, http.StatusOK, one[0])
+}
+
+// Spread answers GET /api/resources/spread?since=4h (task #24213): the spread report, names and counts only, from the queue's history and its state now. The computer owner's alone, like the list.
+func (h *ResourcesHandler) Spread(w http.ResponseWriter, r *http.Request) {
+	if routekit.RefuseNonOwner(w, r) {
+		return
+	}
+	since := 4 * time.Hour
+	if v := r.URL.Query().Get("since"); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil || d <= 0 || d > resources.HistoryDays*24*time.Hour {
+			routekit.ErrBadRequest(w, "since is a length of time such as 4h, at most the record's length")
+			return
+		}
+		since = d
+	}
+	hist := h.M.History()
+	if hist == nil {
+		routekit.WriteError(w, http.StatusServiceUnavailable, "no_history", "the queue's own record is not open on this computer")
+		return
+	}
+	h.reap()
+	hist.Flush()
+	now := time.Now().UTC()
+	evs, err := hist.Events(now.Add(-since), now.Add(time.Minute))
+	if err != nil {
+		routekit.ErrInternalServer(w, "the read failed")
+		return
+	}
+	rep := resources.BuildSpread(evs, h.M.Queue().All(), now.Add(-since), now)
+	rep.Dropped = hist.Dropped()
+	routekit.WriteJSON(w, http.StatusOK, rep)
+}
+
+// operatorAtThisComputer is the Operator's own request here: not an Orchestrator, not an agent, not a request through the Hub.
+func operatorAtThisComputer(r *http.Request) bool {
+	a := routekit.CallerActor(r)
+	return a.Kind == routekit.ActorOperator && a.IsOperator() && r.Header.Get(tunnel.ViaHeader) == ""
+}
+
+// hidePrelude keeps a box's setup line (shell text) out of every view but the Operator's own: the others see only that there is one (task #24213, QA 2's SHOULD on #24199). The run that needs it asks for it with Prelude.
+func hidePrelude(r *http.Request, views []resourceView) {
+	if operatorAtThisComputer(r) {
+		return
+	}
+	for i := range views {
+		if views[i].Prelude != "" {
+			views[i].HasPrelude, views[i].Prelude = true, ""
+		}
+		if views[i].Cleanup != "" {
+			views[i].HasCleanup, views[i].Cleanup = true, ""
+		}
+		if views[i].CleanupProposed != "" {
+			views[i].HasProposal, views[i].CleanupProposed = true, ""
+		}
+	}
+}
+
+// Prelude answers POST /api/resources/{name}/prelude: the box's setup line, to the agent that holds a slot on that box right now (it is what its run starts with) and to nobody else.
+func (h *ResourcesHandler) Prelude(w http.ResponseWriter, r *http.Request) {
+	_, who, ok := h.agent(w, r)
+	if !ok {
+		return
+	}
+	name := chi.URLParam(r, "name")
+	for _, st := range h.M.Queue().All() {
+		for _, e := range st.Holders {
+			box := e.Member
+			if box == "" {
+				box = st.Resource.Key
+			}
+			if box == name && e.Agent == who {
+				b, err := h.M.Queue().Status(name)
+				if err != nil {
+					h.fail(w, err)
+					return
+				}
+				routekit.WriteJSON(w, http.StatusOK, map[string]string{"prelude": b.Resource.Prelude})
+				return
+			}
+		}
+	}
+	routekit.WriteError(w, http.StatusForbidden, "not_holder", "only an agent holding a slot on that box is told its setup line")
+}
+
+// Remove answers DELETE /api/resources/{name}.
+func (h *ResourcesHandler) Remove(w http.ResponseWriter, r *http.Request) {
+	if !h.manager(w, r) {
+		return
+	}
+	if err := h.M.Queue().Remove(chi.URLParam(r, "name")); err != nil {
+		h.fail(w, err)
+		return
+	}
+	routekit.WriteJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func entryID(w http.ResponseWriter, r *http.Request) (int64, bool) {
+	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || id < 1 {
+		routekit.ErrBadRequest(w, "entry id")
+		return 0, false
+	}
+	return id, true
+}
+
+// Move answers POST /api/resources/entries/{id}/move.
+func (h *ResourcesHandler) Move(w http.ResponseWriter, r *http.Request) {
+	if !h.manager(w, r) {
+		return
+	}
+	id, ok := entryID(w, r)
+	if !ok {
+		return
+	}
+	var body struct {
+		How string `json:"how"`
+	}
+	if err := routekit.DecodeJSONMax(w, r, &body, 1024); err != nil || (body.How != "first" && body.How != "up" && body.How != "down") {
+		routekit.ErrBadRequest(w, `how is "first", "up" or "down"`)
+		return
+	}
+	if err := h.M.Queue().Move(id, body.How); err != nil {
+		h.fail(w, err)
+		return
+	}
+	routekit.WriteJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+// Cancel answers DELETE /api/resources/entries/{id}.
+func (h *ResourcesHandler) Cancel(w http.ResponseWriter, r *http.Request) {
+	if !h.manager(w, r) {
+		return
+	}
+	id, ok := entryID(w, r)
+	if !ok {
+		return
+	}
+	if err := h.M.Queue().Cancel(id); err != nil {
+		h.fail(w, err)
+		return
+	}
+	routekit.WriteJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+// cleanMembers are the member names of a pool; a name that cannot be a resource becomes one that cannot exist, so the queue refuses the pool.
+func cleanMembers(in []string) []string {
+	var out []string
+	for _, m := range in {
+		if resourceNameRe.MatchString(m) {
+			out = append(out, m)
+		} else {
+			out = append(out, "?")
+		}
+	}
+	return out
+}
+
+// addMachines gives each hold of a pool the machine of the member it got (#13719).
+func (h *ResourcesHandler) addMachines(views []resourceView) {
+	machine := map[string]string{}
+	for _, st := range h.M.Queue().All() {
+		machine[st.Resource.Key] = st.Resource.Machine
+	}
+	for i := range views {
+		for j := range views[i].Holders {
+			if e := &views[i].Holders[j]; e.Member != "" {
+				e.Machine = machine[e.Member]
+			}
+		}
+	}
+}
+
+// cleanDescription keeps a resource's how-to as plain text: control characters dropped (a line break stays), at most 6 lines and 600 characters.
+func cleanDescription(s string) string {
+	var b strings.Builder
+	for _, r := range strings.ReplaceAll(strings.ReplaceAll(s, "\r\n", "\n"), "\r", "\n") {
+		if r == '\n' || (!unicode.IsControl(r) && r != '\u2028' && r != '\u2029') {
+			b.WriteRune(r)
+		}
+	}
+	lines := strings.Split(strings.TrimSpace(b.String()), "\n")
+	if len(lines) > 6 {
+		lines = lines[:6]
+	}
+	out := strings.TrimSpace(strings.Join(lines, "\n"))
+	if rs := []rune(out); len(rs) > 600 {
+		out = string(rs[:600])
+	}
+	return out
+}
+
+// addStats gives each plain resource the stats of its machine (a pool has none of its own: its members do).
+func (h *ResourcesHandler) addStats(views []resourceView) {
+	if h.Stats == nil {
+		return
+	}
+	for i := range views {
+		if len(views[i].Members) == 0 {
+			views[i].Stats = h.Stats.Get(views[i].Machine, views[i].Where)
+		}
+	}
+}
+
+// localRunPID is a claim's run_pid only when it can be a process of this computer: from loopback and not carried by the Hub's tunnel (#21803: a tunnelled claim's pid is the remote machine's).
+func localRunPID(r *http.Request, pid int) int {
+	if r.Header.Get(tunnel.ViaHeader) != "" || !hooks.FromLoopback(r) {
+		return 0
+	}
+	return pid
+}
+
+// FinishedRunText is the one line an agent waiting on its run is woken with (task #24452).
+func FinishedRunText(resource string, exit *int) string {
+	how := "ended"
+	if exit != nil {
+		how = fmt.Sprintf("ended with exit %d", *exit) // no parentheses: PowerShell reads (...) in a typed line as a command to run (TestTypedNoticeCensus on Windows, task #24972)
+	}
+	return "[Coral] Your run on " + board.TypedLabel(resource) + " " + how + ". Read its output."
+}
+
+// ApproveCleanup answers POST /api/resources/{name}/cleanup/approve {"text"}: the Operator's yes to an Orchestrator's proposed cleanup line, for exactly that text (a changed proposal is pending again). The
+// Operator at this computer only; never an agent, never a request through the Hub.
+func (h *ResourcesHandler) ApproveCleanup(w http.ResponseWriter, r *http.Request) {
+	if !operatorAtThisComputer(r) {
+		routekit.WriteError(w, http.StatusForbidden, "cleanup_operator_only", "a cleanup is shell text that Coral runs: only the Operator, at this computer, can approve it")
+		return
+	}
+	var body struct {
+		Text string `json:"text"`
+	}
+	if !routekit.ReadJSONMax(w, r, &body, 4096) {
+		return
+	}
+	if err := h.M.Queue().ApproveCleanup(chi.URLParam(r, "name"), body.Text); err != nil {
+		h.fail(w, err)
+		return
+	}
+	routekit.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// DenyCleanup answers POST /api/resources/{name}/cleanup/deny: the Operator drops the waiting proposal.
+func (h *ResourcesHandler) DenyCleanup(w http.ResponseWriter, r *http.Request) {
+	if !operatorAtThisComputer(r) {
+		routekit.WriteError(w, http.StatusForbidden, "cleanup_operator_only", "only the Operator, at this computer, can decide a cleanup proposal")
+		return
+	}
+	if err := h.M.Queue().DenyCleanup(chi.URLParam(r, "name")); err != nil {
+		h.fail(w, err)
+		return
+	}
+	routekit.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// Clean answers POST /api/resources/{name}/clean: run the cleanup of the slots still closed again (after a failure). It runs only the line the Operator approved, so anyone who may see the queue may ask.
+func (h *ResourcesHandler) Clean(w http.ResponseWriter, r *http.Request) {
+	name := chi.URLParam(r, "name")
+	if _, err := h.M.Queue().Status(name); err != nil {
+		h.fail(w, err)
+		return
+	}
+	routekit.WriteJSON(w, http.StatusOK, map[string]int{"started": h.M.Clean(name)})
+}
+
+// Register mounts the resource queue's routes on r (#13613): the list, the spread, each resource and its entries.
+func (h *ResourcesHandler) Register(r chi.Router) {
+	r.Get("/api/resources", h.List)
+	r.Get("/api/resource-spread", h.Spread)
+	r.Get("/api/resources/{name}", h.Get)
+	r.Post("/api/resources/{name}/claim", h.Claim)
+	r.Post("/api/resources/{name}/release", h.Release)
+	r.Post("/api/resources/{name}/cleanup/approve", h.ApproveCleanup)
+	r.Post("/api/resources/{name}/cleanup/deny", h.DenyCleanup)
+	r.Post("/api/resources/{name}/clean", h.Clean)
+	r.Post("/api/resources/{name}/renew", h.Renew)
+	r.Post("/api/resources/{name}/unhealthy", h.Unhealthy)
+	r.Post("/api/resources/{name}/prelude", h.Prelude)
+	r.Put("/api/resources/{name}", h.Define)
+	r.Delete("/api/resources/{name}", h.Remove)
+	r.Post("/api/resources/entries/{id}/move", h.Move)
+	r.Delete("/api/resources/entries/{id}", h.Cancel)
+}

@@ -426,20 +426,7 @@ func (s *Server) registerBoardTaskRoutes(r chi.Router, boardHandler *routes.Boar
 	r.With(routes.RefuseSignInLink).Put("/api/board/{project}/glossary/{id}", glossary.Edit)
 	r.Delete("/api/board/{project}/glossary/{id}", glossary.Remove)
 	r.Post("/api/board/{project}/glossary/{id}/seen", glossary.Seen)
-	r.Get("/api/merges", mergesHandler(s).Merges)                // the Merges view: a Coral-wide merge queue and its approved tasks joined to git (#24502); owner only, never through the Hub
-	r.Get("/api/merges/queues", mergesHandler(s).ListQueues)     // the queue definitions (#24505): reads for every agent
-	r.Get("/api/merges/queues/{id}", mergesHandler(s).ShowQueue) //
-	r.Post("/api/merges/queues", mergesHandler(s).CreateQueue)   // create and edit: the Operator or a registered Orchestrator
-	r.Patch("/api/merges/queues/{id}", mergesHandler(s).EditQueue)
-	r.Post("/api/merges/queues/{id}/batches", mergesHandler(s).StartBatch)           // the durable batch record (#24581): the Operator, an Orchestrator of a covered team, or a named mover
-	r.Post("/api/merges/queues/{id}/batches/{n}/tasks", mergesHandler(s).AddToBatch) //
-	r.Patch("/api/merges/queues/{id}/batches/{n}", mergesHandler(s).EditBatch)       //
-	r.Post("/api/merges/queues/{id}/send-back", mergesHandler(s).SendBack)           //
-	r.Post("/api/merges/queues/{id}/markers", mergesHandler(s).MarkStage)
-	r.Post("/api/merges/queues/{id}/holds", mergesHandler(s).HoldItem) // a mover holds one item with a reason (#24842)
-	r.Delete("/api/merges/queues/{id}/holds/{task}", mergesHandler(s).ReleaseItem)
-	r.Post("/api/merges/queues/{id}/oks", mergesHandler(s).AskStageOK) // a mover asks for the Operator's OK of a batch at a stage: one question in Needs you
-	r.Post("/api/merges/queues/{id}/order", mergesHandler(s).Order)    //
+	mergesHandler(s).Register(r) // the Merges view: a Coral-wide merge queue and its approved tasks joined to git (#24502), owner only and never through the Hub; the queue definitions (#24505), reads for every agent, create and edit the Operator's or a registered Orchestrator's; the durable batch record (#24581), holds (#24842), a stage's OK and the order
 	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/tasks/{taskID}/cancel", boardHandler.CancelTaskByID)
 	r.With(routes.RefuseSignInLink).Patch("/api/board/{project}/tasks/{taskID}", boardHandler.UpdateTask)
 	r.With(routes.RefuseSignInLink).Patch("/api/board/{project}/tasks/{taskID}/amend", boardHandler.AmendTask)

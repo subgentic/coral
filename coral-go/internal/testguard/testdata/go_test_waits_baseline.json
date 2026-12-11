@@ -821,6 +821,12 @@
   "coral-go/internal/server/routes/qa_worktrees_repo_stall_test.go": {
     "elapsed": 1
   },
+  "coral-go/internal/server/routes/queueroutes/resources_cleanup_24838_test.go": {
+    "sleep": 1
+  },
+  "coral-go/internal/server/routes/queueroutes/resources_test.go": {
+    "sleep": 1
+  },
   "coral-go/internal/server/routes/relaunch_keeps_place_test.go": {
     "sleep": 2
   },
@@ -839,12 +845,6 @@
   },
   "coral-go/internal/server/routes/remove_wait_test.go": {
     "sleep": 3
-  },
-  "coral-go/internal/server/routes/resources_cleanup_24838_test.go": {
-    "sleep": 1
-  },
-  "coral-go/internal/server/routes/resources_test.go": {
-    "sleep": 1
   },
   "coral-go/internal/server/routes/restart_board_test.go": {
     "retry": 1
