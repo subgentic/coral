@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	at "github.com/subgentic/coral/internal/agenttypes"
@@ -22,6 +23,8 @@ type BoardNotifier struct {
 	boardStore   *board.Store
 	runtime      AgentRuntime
 	interval     time.Duration
+	spread       atomic.Int64                                     // nanoseconds the next full pass spreads its nudges over (set once, by Run; task #25617)
+	spreadWait   func(ctx context.Context, d time.Duration) error // waits d between two nudges of a spread pass; a test's stand-in records instead
 	logger       *slog.Logger
 	discoverFn   func(ctx context.Context) ([]AgentInfo, error)
 	holdFn       func(sessionName string) bool // whether this agent's nudge is held a moment so a context compaction goes in first (#15066); nil: none is
@@ -223,6 +226,7 @@ func (n *BoardNotifier) watchResets() (stop func()) {
 // Run starts the notification loop.
 func (n *BoardNotifier) Run(ctx context.Context) error {
 	defer n.watchResets()()
+	n.spread.Store(int64(firstPassSpread))
 	ticker := time.NewTicker(n.interval)
 	defer ticker.Stop()
 	for {
@@ -322,8 +326,10 @@ func (n *BoardNotifier) runPassWith(ctx context.Context, boards map[string]bool,
 	seen := n.discAt
 	n.discMu.Unlock()
 	pass := &notifyPass{batch: batch, cached: cached, seenAt: seen}
+	gap := n.spreadGap(boards, onBoards, pass, names)
 
 	liveSessions := make(map[string]bool)
+	spreadStarted := false
 	for _, a := range agents {
 		if a.SessionID == "" {
 			n.logger.Debug("skipping agent with no session ID", "agent", a.AgentName)
@@ -337,6 +343,14 @@ func (n *BoardNotifier) runPassWith(ctx context.Context, boards map[string]bool,
 		liveSessions[sessName] = true
 		if onBoards != nil && !onBoards[sessName] {
 			continue
+		}
+		if gap > 0 && pass.hasUnread(sessName) {
+			if spreadStarted {
+				if err := n.waitBetweenNudges(ctx, gap); err != nil {
+					return err
+				}
+			}
+			spreadStarted = true
 		}
 		n.nudgeAgent(ctx, pass, a, sessName)
 	}
@@ -794,5 +808,53 @@ func (n *BoardNotifier) wakeAutoAsleep(ctx context.Context, boards map[string]bo
 		if n.autoWakeFn(ctx, need.SessionID) {
 			n.NotifyBoard(need.Project) // the agent is up: the next pass nudges it
 		}
+	}
+}
+
+// firstPassSpread is how long the first timer pass after the server starts spreads its nudges over: every agent with something unread would otherwise be looked at in one burst while the server is also
+// answering its first lists (task #25617: 40 agents, a second of tmux runs at once). Later passes are not spread.
+const firstPassSpread = 10 * time.Second
+
+// hasUnread reports whether the pass's batch says sessName has something to nudge about (true when the batch failed: each agent is looked up then).
+func (p *notifyPass) hasUnread(sessName string) bool {
+	if p.batch == nil {
+		return true
+	}
+	b, ok := p.batch[sessName]
+	return ok && b.Sub != nil && b.Unread > 0
+}
+
+// spreadGap takes the pending spread (once, and only for a full timer pass) and returns the wait between two nudges: the spread divided by how many agents have something unread.
+func (n *BoardNotifier) spreadGap(boards, onBoards map[string]bool, pass *notifyPass, names []string) time.Duration {
+	if boards != nil || onBoards != nil {
+		return 0
+	}
+	total := time.Duration(n.spread.Swap(0))
+	if total <= 0 {
+		return 0
+	}
+	count := 0
+	for _, sn := range names {
+		if pass.hasUnread(sn) {
+			count++
+		}
+	}
+	if count < 2 {
+		return 0
+	}
+	return total / time.Duration(count)
+}
+
+func (n *BoardNotifier) waitBetweenNudges(ctx context.Context, d time.Duration) error {
+	if n.spreadWait != nil {
+		return n.spreadWait(ctx, d)
+	}
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-t.C:
+		return nil
 	}
 }
