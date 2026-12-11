@@ -3,7 +3,8 @@
  * here is one the rows already carry. */
 import { defineFilters, localMidnight, text } from './filter_model.js';
 import { browserLocal } from './safe_storage.js';
-import { dateChip, addDays } from './cal_days.js';
+import { importOnce } from './import_once.js';
+const { dateChip, addDays } = await importOnce('./cal_days.js');
 
 /** What the record holds, in the words the folder says, and the order the Action filter lists them. */
 export const ACTION_LABEL = {

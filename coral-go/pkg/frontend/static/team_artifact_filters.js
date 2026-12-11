@@ -5,7 +5,7 @@ import { serverFilter } from './inbox_servers.js';
 
 import { defineFilters, localMidnight } from './filter_model.js';
 import { importOnce } from './import_once.js';
-import { dateChip } from './cal_days.js';
+const { dateChip } = await importOnce('./cal_days.js');
 const { taskPhrase } = await importOnce('./task_label.js');
 const { normalizeTag } = await importOnce('./artifact_tag_rules.js'); // lazy: its failure is retried
 

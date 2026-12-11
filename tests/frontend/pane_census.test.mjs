@@ -29,6 +29,7 @@ export const NOT_A_PANE = {
     'team-runs-panel': 'the bordered group of Run settings fields inside New team step 2 (the approved mock v5): an inset of fields in a form, with no header band, body or pinned footer',
     'eff-panel': 'the Analytics efficiency section\'s frame; its figures are the eff-cards inside it',
     'ibx-panel': 'an inset inside an Inbox folder page, drawn from the --ibx-inset-* tokens',
+    'cal-panel': 'the month of a list\'s Calendar (task #25813, the approved mock v2): a bordered card beside the list, with no header band, body or pinned footer',
     'list-bar-sheet': 'a sheet or popover opened from the list bar\'s button (the menus slice)',
     'list-display-panel': 'a popover opened from a button (the menus slice)',
     'server-switcher-panel': 'a popover opened from the server switcher (the menus slice)',

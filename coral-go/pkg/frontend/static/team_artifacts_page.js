@@ -1,7 +1,8 @@
 const { artifactFooterShare } = await importOnce('./artifact_sharing.js');
 const { artifactThumbnail, thumbnailPath } = await importOnce('./artifact_thumbnail.js');
 import { artifactRevision, artifactsUnchanged, onArtifactsRev } from './artifacts_feed.js';
-import { serverColumns, serverOf, serverLabel, multipleServers, readInboxArtifacts, readInboxArtifactDays, inboxArtifactsUnchanged } from './inbox_servers.js';
+import { serverColumns, serverOf, serverLabel, multipleServers, readInboxArtifacts, inboxArtifactsUnchanged, inboxSources, ownerOnlyAt } from './inbox_servers.js';
+import { fetchSkewed } from './query_skew.js';
 import { teamLabel } from './server_status.js';
 import { state } from './state.js';
 import { isPhoneLayout } from './phone_layout.js';
@@ -36,6 +37,20 @@ const { el } = DT; // lazy modules load the others they need through importOnce,
 const { openDetailPane, closeDetailPane, detailKey } = await importOnce('./detail_pane.js');
 const { buildBar } = await importOnce('./team_artifact_bar.js');
 const CB = await importOnce('./calendar_button.js'); // the Calendar beside Filters (task #25813)
+
+/** The Calendar's dots for the Inbox's Artifacts (task #25813): each computer's files per day of a month (the same query with calendar and tz, without the page), summed as { days }. A computer that does not answer adds none. */
+async function readInboxArtifactDays(params, filters = {}) {
+    const team = filters.team ? splitKey(filters.team) : null, days = {};
+    const sources = inboxSources().filter(id => (!multipleServers() || !filters.server || filters.server === id) && (!team || team.server === id) && !ownerOnlyAt(id));
+    await Promise.allSettled(sources.map(async server => {
+        const query = new URLSearchParams(params); if (team) query.set('team', team.name);
+        const { response } = await fetchSkewed(server, '/api/team-artifacts', query);
+        if (!response.ok) return;
+        const d = await response.json();
+        for (const [k, n] of Object.entries((d && d.days) || {})) days[k] = (days[k] || 0) + (Number(n) || 0);
+    }));
+    return { days };
+}
 const { loadFilters, saveFilters, toParams, isFiltered, noteChoices, forgetChoices, TAG_KEY, EMPTY, INBOX } = await importOnce('./team_artifact_filters.js');
 const { loadPanelOpen, savePanelOpen, buildMoreMenu } = await importOnce('./list_bar.js');
 const { isOwnerLabelRefusal, OWNER_LABEL_TEXT } = await importOnce('./owner_label.js');
