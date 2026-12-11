@@ -90,7 +90,6 @@
   "maxFirstCommitFiles",
   "maxHistoryMatches",
   "mcpEnvSource",
-  "net.DefaultResolver",
   "noticeRetryEvery",
   "noticeRetryFor",
   "openDesktopTerminal",

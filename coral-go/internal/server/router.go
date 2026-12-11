@@ -1081,17 +1081,9 @@ func (s *Server) registerSystem(r *chi.Mux, h *routeHandlers) {
 	// paths do not exist and the server behaves as a standalone Coral.
 	if s.cfg.HubMode {
 		rsHandler := routes.NewRemoteServersHandler(s.db, s.cfg)
-		r.Get("/api/servers", rsHandler.List)
-		r.Post("/api/servers", rsHandler.Add)
-		r.Patch("/api/servers/{id}", rsHandler.Update)
-		r.Delete("/api/servers/{id}", rsHandler.Delete)
-		r.Post("/api/servers/{id}/test", rsHandler.Test)
-		r.Post("/api/servers/{id}/owner-secret", rsHandler.OwnerSecret)
-		// Join a computer with its request key, as a second Hub (#21220): start, the person's answer there, the code.
+		// The list and its edits, the owner secret, Reconnect, and a second Hub's join with a computer's request key (#21220): start, the person's answer there, the code.
 		rsHandler.SetSSHLinkKeyMaker(routes.SSHCreateLinkKey)
-		r.Post("/api/servers/join", rsHandler.JoinStart)
-		r.Get("/api/servers/join/{join}", rsHandler.JoinStatus)
-		r.Post("/api/servers/join/{join}/code", rsHandler.JoinCode)
+		rsHandler.Register(r)
 		// Set a Coral server up on another computer over SSH (#11370): hub mode only, the Operator's.
 		prov := routes.NewProvisioner(rsHandler.Store())
 		prov.SetUploadDir(filepath.Join(s.cfg.CoralDir(), "provision-uploads")) // an uploaded package is held here until its run ends (#15691)
@@ -1107,7 +1099,6 @@ func (s *Server) registerSystem(r *chi.Mux, h *routeHandlers) {
 		// Connect to a Coral already running on another computer, over SSH (task #25318): the plan and host-key step above, then the check and the save.
 		r.With(routes.RefuseSignInLink).Post("/api/servers/connect-ssh/{plan}/check", prov.ConnectCheck)
 		r.With(routes.RefuseSignInLink).Post("/api/servers/connect-ssh/{plan}/save", prov.ConnectSave)
-		r.Post("/api/servers/{id}/reconnect", rsHandler.Reconnect)
 		remoteResolver := routes.NewRemoteResolver(rsHandler.Store())
 		if id, err := hubowner.HubID(s.cfg.CoralDir()); err == nil {
 			routes.SetHubLinkID(id) // sent beside each owner stamp, so a computer two hubs reach checks this hub's against its own secret (#21213)

@@ -1,4 +1,4 @@
-package routes
+package remoteroutes
 
 import (
 	"bytes"
@@ -18,6 +18,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/subgentic/coral/internal/httputil"
+	"github.com/subgentic/coral/internal/server/routes/routekit"
 	"github.com/subgentic/coral/internal/sshprov"
 	"github.com/subgentic/coral/internal/store"
 	"github.com/subgentic/coral/pkg/hubowner"
@@ -118,7 +119,7 @@ type SSHLinkKeyMaker func(ctx context.Context, sshTarget, name string) (string, 
 
 // SSHCreateLinkKey is the SSHLinkKeyMaker of the owner's own SSH access.
 func SSHCreateLinkKey(ctx context.Context, sshTarget, name string) (string, error) {
-	t, err := sshTargetOf(sshTarget)
+	t, err := SSHTargetOf(sshTarget)
 	if err != nil {
 		return "", err
 	}
@@ -153,7 +154,7 @@ func keyNameFor(hub string) string {
 var sshSecretish = regexp.MustCompile(`lrk_[0-9A-Za-z_]*|[0-9a-fA-F]{16,}`)
 
 func sshFailureText(err error) string {
-	s := sshSecretish.ReplaceAllString(cleanSavedField(err.Error()), "[hidden]")
+	s := sshSecretish.ReplaceAllString(routekit.CleanSavedField(err.Error()), "[hidden]")
 	if len(s) > 200 {
 		s = s[:200] + "..."
 	}
@@ -182,8 +183,8 @@ func thisHubOrigin(r *http.Request) string {
 
 // joinPerson refuses a caller that is not the person at this hub (an agent's token, a script with the API key).
 func joinPerson(w http.ResponseWriter, r *http.Request) bool {
-	if !humanInputCaller(r) {
-		errForbidden(w, "Only the person at this hub can join a computer")
+	if !routekit.HumanInputCaller(r) {
+		routekit.ErrForbidden(w, "Only the person at this hub can join a computer")
 		return false
 	}
 	return true
@@ -222,7 +223,7 @@ func remoteCall(ctx context.Context, t proxy.HTTPTarget, method, path string, bo
 func remoteSaid(code int, out map[string]any) string {
 	for _, k := range []string{"error", "detail"} {
 		if s, ok := out[k].(string); ok && strings.TrimSpace(s) != "" {
-			return "The computer said: " + sshSecretish.ReplaceAllString(cleanSavedField(s), "[hidden]") // a computer that echoes the pasted key back does not put it on this screen (#21221 INFO)
+			return "The computer said: " + sshSecretish.ReplaceAllString(routekit.CleanSavedField(s), "[hidden]") // a computer that echoes the pasted key back does not put it on this screen (#21221 INFO)
 		}
 	}
 	return "The computer answered " + http.StatusText(code)
@@ -235,17 +236,17 @@ func joinErr(w http.ResponseWriter, err error) { joinErrNote(w, err, "") }
 func joinErrNote(w http.ResponseWriter, err error, note string) {
 	switch {
 	case errors.Is(err, proxy.ErrLinkKeyPlainHTTP):
-		errBadRequest(w, proxy.ErrLinkKeyPlainHTTP.Error()+note)
+		routekit.ErrBadRequest(w, proxy.ErrLinkKeyPlainHTTP.Error()+note)
 	case errors.Is(err, proxy.ErrBlocked):
-		errBadRequest(w, "That address is on a private network: tick Allow a private address to join it."+note)
+		routekit.ErrBadRequest(w, "That address is on a private network: tick Allow a private address to join it."+note)
 	default:
-		writeError(w, http.StatusBadGateway, "unreachable", "Could not reach the computer."+note)
+		routekit.WriteError(w, http.StatusBadGateway, "unreachable", "Could not reach the computer."+note)
 	}
 }
 
 // JoinStart handles POST /api/servers/join.
 func (h *RemoteServersHandler) JoinStart(w http.ResponseWriter, r *http.Request) {
-	if !joinPerson(w, r) || !requireJSON(w, r) {
+	if !joinPerson(w, r) || !routekit.RequireJSON(w, r) {
 		return
 	}
 	var body struct {
@@ -258,29 +259,29 @@ func (h *RemoteServersHandler) JoinStart(w http.ResponseWriter, r *http.Request)
 		Key          string `json:"key"`
 		SSHTarget    string `json:"ssh_target"`
 	}
-	if err := decodeJSONLimit(r, &body, 8192); err != nil {
-		errBadRequest(w, "send {id, url, cap, and key or ssh_target}")
+	if err := routekit.DecodeJSONLimit(r, &body, 8192); err != nil {
+		routekit.ErrBadRequest(w, "send {id, url, cap, and key or ssh_target}")
 		return
 	}
 	if err := store.ValidateRemoteID(body.ID); err != nil {
-		errBadRequest(w, err.Error())
+		routekit.ErrBadRequest(w, err.Error())
 		return
 	}
 	if body.Cap != "view" && body.Cap != "interact" && body.Cap != "launch" {
-		errBadRequest(w, "cap must be view, interact or launch")
+		routekit.ErrBadRequest(w, "cap must be view, interact or launch")
 		return
 	}
 	norm, err := validateRemoteURL(body.URL, body.AllowPrivate)
 	if err != nil {
-		errBadRequest(w, err.Error())
+		routekit.ErrBadRequest(w, err.Error())
 		return
 	}
 	if !proxy.KeySafeURL(norm) {
-		errBadRequest(w, proxy.ErrLinkKeyPlainHTTP.Error())
+		routekit.ErrBadRequest(w, proxy.ErrLinkKeyPlainHTTP.Error())
 		return
 	}
 	if _, err := h.store.Get(r.Context(), body.ID); err == nil {
-		remoteErr(w, store.ErrRemoteExists)
+		RemoteErr(w, store.ErrRemoteExists)
 		return
 	}
 	hub := strings.TrimSpace(body.Hub)
@@ -291,25 +292,25 @@ func (h *RemoteServersHandler) JoinStart(w http.ResponseWriter, r *http.Request)
 	made := "" // a key this hub made over SSH: named as unused if the join fails after it
 	switch {
 	case key != "" && body.SSHTarget != "":
-		errBadRequest(w, "send a key or an ssh_target, not both")
+		routekit.ErrBadRequest(w, "send a key or an ssh_target, not both")
 		return
 	case key == "" && body.SSHTarget == "":
-		errBadRequest(w, "send the computer's request key, or the SSH target to make one with")
+		routekit.ErrBadRequest(w, "send the computer's request key, or the SSH target to make one with")
 		return
 	case key == "":
 		if h.sshKey == nil {
-			errBadRequest(w, "this hub cannot make a key over SSH")
+			routekit.ErrBadRequest(w, "this hub cannot make a key over SSH")
 			return
 		}
 		if key, err = h.sshKey(r.Context(), body.SSHTarget, keyNameFor(hub)); err != nil {
 			slog.Warn("hub: could not make a request key over SSH", "server", body.ID, "error", sshFailureText(err))
-			writeError(w, http.StatusBadGateway, "ssh_key_failed", "Could not make a request key on that computer over SSH: "+sshFailureText(err))
+			routekit.WriteError(w, http.StatusBadGateway, "ssh_key_failed", "Could not make a request key on that computer over SSH: "+sshFailureText(err))
 			return
 		}
 		made = key
 	}
 	if !proxy.IsLinkKey(key) {
-		errBadRequest(w, "that is not a request key (it starts with lrk_): make one at the computer with coral cloud keys create")
+		routekit.ErrBadRequest(w, "that is not a request key (it starts with lrk_): make one at the computer with coral cloud keys create")
 		return
 	}
 	label := strings.TrimSpace(body.Label)
@@ -322,7 +323,7 @@ func (h *RemoteServersHandler) JoinStart(w http.ResponseWriter, r *http.Request)
 		orphan = orphanedKeyNote(made)
 	}
 	ask := map[string]string{"hub": hub, "cap": body.Cap}
-	if id := HubLinkID(); hubowner.ValidHubID(id) {
+	if id := h.hubLinkID(); hubowner.ValidHubID(id) {
 		ask["hub_id"] = id // which hub this is, so the computer binds this key link's owner stamps to this hub's own secret only (#21261); an older computer ignores the field
 	}
 	code, out, err := remoteCall(r.Context(), t, http.MethodPost, "/api/cloud/link-requests", ask, nil)
@@ -333,7 +334,7 @@ func (h *RemoteServersHandler) JoinStart(w http.ResponseWriter, r *http.Request)
 	reqID, _ := out["request_id"].(string)
 	secret, _ := out["poll_secret"].(string)
 	if code != http.StatusOK || reqID == "" || secret == "" {
-		writeError(w, http.StatusBadGateway, "join_refused", remoteSaid(code, out)+"."+orphan)
+		routekit.WriteError(w, http.StatusBadGateway, "join_refused", remoteSaid(code, out)+"."+orphan)
 		return
 	}
 	id, ok := h.joins.put(&keyJoin{serverID: body.ID, label: label, url: norm, allowPrivate: body.AllowPrivate, key: key, requestID: reqID, secret: secret, expires: time.Now().Add(keyJoinTTL)})
@@ -342,7 +343,7 @@ func (h *RemoteServersHandler) JoinStart(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	slog.Info("hub: asked a computer to join", "server", body.ID, "join", id)
-	writeJSON(w, http.StatusOK, map[string]string{"join": id, "state": "pending"})
+	routekit.WriteJSON(w, http.StatusOK, map[string]string{"join": id, "state": "pending"})
 }
 
 // JoinStatus handles GET /api/servers/join/{join}: whether the computer's person has answered.
@@ -352,43 +353,43 @@ func (h *RemoteServersHandler) JoinStatus(w http.ResponseWriter, r *http.Request
 	}
 	kj := h.joins.get(chi.URLParam(r, "join"))
 	if kj == nil {
-		errNotFound(w, "No such join (it may have expired: start again)")
+		routekit.ErrNotFound(w, "No such join (it may have expired: start again)")
 		return
 	}
 	t := proxy.HTTPTarget{URL: kj.url, APIKey: kj.key, AllowPrivate: kj.allowPrivate}
-	code, out, err := remoteCall(r.Context(), t, http.MethodGet, "/api/cloud/link-requests/"+kj.requestID, nil, map[string]string{linkRequestSecretHeader: kj.secret})
+	code, out, err := remoteCall(r.Context(), t, http.MethodGet, "/api/cloud/link-requests/"+kj.requestID, nil, map[string]string{routekit.LinkRequestSecretHeader: kj.secret})
 	if err != nil {
 		joinErr(w, err)
 		return
 	}
 	st, _ := out["state"].(string)
 	if code != http.StatusOK || st == "" {
-		writeError(w, http.StatusBadGateway, "join_refused", remoteSaid(code, out))
+		routekit.WriteError(w, http.StatusBadGateway, "join_refused", remoteSaid(code, out))
 		return
 	}
-	reply := map[string]string{"state": cleanSavedField(st)}
+	reply := map[string]string{"state": routekit.CleanSavedField(st)}
 	if c, _ := out["cap"].(string); joinCapOK(c) {
 		reply["cap"] = c // what the person allowed, shown before the code is typed (#21221)
 	}
-	writeJSON(w, http.StatusOK, reply)
+	routekit.WriteJSON(w, http.StatusOK, reply)
 }
 
 // JoinCode handles POST /api/servers/join/{join}/code {code}: finishes the join as a key link at the computer, then registers it here with the key.
 func (h *RemoteServersHandler) JoinCode(w http.ResponseWriter, r *http.Request) {
-	if !joinPerson(w, r) || !requireJSON(w, r) {
+	if !joinPerson(w, r) || !routekit.RequireJSON(w, r) {
 		return
 	}
 	jid := chi.URLParam(r, "join")
 	kj := h.joins.get(jid)
 	if kj == nil {
-		errNotFound(w, "No such join (it may have expired: start again)")
+		routekit.ErrNotFound(w, "No such join (it may have expired: start again)")
 		return
 	}
 	var body struct {
 		Code string `json:"code"`
 	}
-	if err := decodeJSONLimit(r, &body, 1024); err != nil || !eightDigits.MatchString(strings.TrimSpace(body.Code)) {
-		errBadRequest(w, "send {code}: the 8 digits the computer shows")
+	if err := routekit.DecodeJSONLimit(r, &body, 1024); err != nil || !eightDigits.MatchString(strings.TrimSpace(body.Code)) {
+		routekit.ErrBadRequest(w, "send {code}: the 8 digits the computer shows")
 		return
 	}
 	t := proxy.HTTPTarget{URL: kj.url, APIKey: kj.key, AllowPrivate: kj.allowPrivate}
@@ -400,20 +401,20 @@ func (h *RemoteServersHandler) JoinCode(w http.ResponseWriter, r *http.Request) 
 	}
 	if linked, _ := out["linked"].(bool); code != http.StatusOK || !linked {
 		if c, _ := out["code"].(string); code == http.StatusForbidden && c == "wrong_code" && !h.joins.wrongCode(jid) {
-			writeError(w, http.StatusGone, "too_many_codes", "That was the last wrong code this hub sends for this join: start the join again")
+			routekit.WriteError(w, http.StatusGone, "too_many_codes", "That was the last wrong code this hub sends for this join: start the join again")
 			return
 		}
 		status := http.StatusBadGateway
 		if code == http.StatusForbidden || code == http.StatusConflict || code == http.StatusGone {
 			status = code // a wrong code, a request that is not waiting: the person can act on it
 		}
-		writeError(w, status, "join_refused", remoteSaid(code, out))
+		routekit.WriteError(w, status, "join_refused", remoteSaid(code, out))
 		return
 	}
 	h.joins.drop(jid)
 	srv, err := h.store.AddLinkKey(r.Context(), kj.serverID, kj.label, kj.url, kj.key, kj.allowPrivate)
 	if err != nil {
-		remoteErr(w, err)
+		RemoteErr(w, err)
 		return
 	}
 	h.store.SetStatus(r.Context(), srv.ID, store.RemoteStatusUnknown, "")
@@ -426,7 +427,7 @@ func (h *RemoteServersHandler) JoinCode(w http.ResponseWriter, r *http.Request) 
 	if !joinCapOK(given) {
 		given = ""
 	}
-	writeJSON(w, http.StatusCreated, struct {
+	routekit.WriteJSON(w, http.StatusCreated, struct {
 		remoteServerView
 		Cap string `json:"cap,omitempty"` // the level the person gave on that computer (#21221)
 	}{viewRemote(srv), given})

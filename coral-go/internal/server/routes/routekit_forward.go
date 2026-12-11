@@ -96,3 +96,5 @@ func readJSONLimit(w http.ResponseWriter, r *http.Request, v any, n int64) bool 
 func readJSONMax(w http.ResponseWriter, r *http.Request, v any, n int64) bool {
 	return routekit.ReadJSONMax(w, r, v, n)
 }
+
+func cleanSavedField(s string) string { return routekit.CleanSavedField(s) }

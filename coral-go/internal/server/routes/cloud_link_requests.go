@@ -12,6 +12,7 @@ import (
 	"github.com/subgentic/coral/internal/cloud"
 	"github.com/subgentic/coral/internal/devicekey"
 	"github.com/subgentic/coral/internal/httputil"
+	"github.com/subgentic/coral/internal/server/routes/routekit"
 	"github.com/subgentic/coral/internal/store"
 	"github.com/subgentic/coral/pkg/hubowner"
 )
@@ -27,7 +28,7 @@ import (
 //	POST /api/cloud/link-requests/{id}/finish  {poll_secret, code} -> {enrollment}   takes no address: only the origin that was allowed
 //	                                           {poll_secret, code, link: "key"} -> {linked, cap}   a request key's own Hub, as a key link (#21220)
 
-const linkRequestSecretHeader = "X-Link-Request-Secret"
+const linkRequestSecretHeader = routekit.LinkRequestSecretHeader
 
 // linkRequestCaller is who may make, poll and finish a request: the person at this computer (the dashboard or the signed command line). Or a self-hosted Hub's own request key, for these three calls.
 func (h *CloudHandler) linkRequestCaller(w http.ResponseWriter, r *http.Request) (cred string, refused bool) {
