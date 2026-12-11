@@ -1,6 +1,7 @@
 /* The rows a table keeps between draws (task #25794): lazy, loaded by data_table.js the first time a table with cfg.reuse is drawn; a draw before it is in builds every row, as every table does.
  *   cfg.reuse = { sig(row) -> string | null, env }: a row whose signature (the caller's, with the columns, the sort, the unread, quiet and open marks) is the one it was drawn with keeps its node, its cells and its detail row; null: always drawn again.
  *   The caller's cells read their row and the draw's callbacks through the cell's third argument (row.r, row.cfg.reuse.env, row.open()), which the table points at the latest draw (the record `rec` of each row), so a click on a kept row runs this draw's callbacks. */
+const RK = Symbol.for('dtrec'); // the row's record is under a symbol: a row returned by value from the page (CDP returnByValue) must not carry a deep string-keyed property (task #25864)
 const kept = new WeakMap(); // the table state -> key -> { tr, dr, sig, rec }
 
 export function begin(st, cfg, columns, sel, eligible, tbody, keyOf, phone) {
@@ -21,7 +22,7 @@ export function begin(st, cfg, columns, sel, eligible, tbody, keyOf, phone) {
         },
         end(box) {
             rows.clear(); // the rows of this draw are the ones kept: a row that is gone is forgotten
-            for (const tr of tbody.children) if (sigs.has(tr.dataset.key) && tr.rec) rows.set(tr.dataset.key, { tr, sig: sigs.get(tr.dataset.key), rec: tr.rec });
+            for (const tr of tbody.children) if (sigs.has(tr.dataset.key) && tr[RK]) rows.set(tr.dataset.key, { tr, sig: sigs.get(tr.dataset.key), rec: tr[RK] });
             if (back) queueMicrotask(() => { if (box.isConnected) back.focus({ preventScroll: true }); }); // moving a node takes its focus; the caller puts the box on the page at once
         },
     };

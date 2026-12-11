@@ -548,7 +548,7 @@ export function dataTable(cfg) {
             }
             const k = keyOf(r);
             if (D?.keep(k, r, i, list, now)) return;
-            const tr = el('tr', 'dt-row'), rec = tr.rec = { r, i, list, cfg, tr, live: now, hasOpen: !!cfg.open, open: () => rec.cfg.open?.(rec.r, tr) }; tr.setAttribute('role', 'row'); tr.dataset.key = k;
+            const tr = el('tr', 'dt-row'), rec = tr[Symbol.for('dtrec')] = { r, i, list, cfg, tr, live: now, hasOpen: !!cfg.open, open: () => rec.cfg.open?.(rec.r, tr) }; tr.setAttribute('role', 'row'); tr.dataset.key = k;
             if (cfg.unread && cfg.unread(r)) tr.classList.add('dt-unread'); // a desktop row the person has not opened since it changed (#9687)
             if (cfg.quiet && cfg.quiet(r)) tr.classList.add('dt-quiet'); // a row that is not a finding (usage whose level was not recorded): quieter than the rest
             if (sel) {
