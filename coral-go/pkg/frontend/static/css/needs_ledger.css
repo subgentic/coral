@@ -55,6 +55,7 @@
     overflow-wrap: anywhere;
     max-width: 900px; /* the row's width up to the side column, at most 900 px (Operator, rc8, task #22385; was 68ch, ~700 px) */
 }
+.nl-question-capped { max-height: 12lh; overflow-y: auto; overscroll-behavior: contain; } /* a long yes/no question: every word, about 12 lines, scrolled in its row (task #25872) */
 
 .nl-command {
     display: block;

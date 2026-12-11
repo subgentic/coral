@@ -47,8 +47,8 @@ const { removeBoards } = require('./helpers/board_cleanup');
         await new Promise(r => setTimeout(r, 600)); // sleep-ok: the list's first paint and the kind icons settle
         await ev(framesJs(10));
         const text = await ev(`document.querySelector('${T}').innerText`);
-        const yn = await ev(`(() => { const rows = [...document.querySelectorAll('${T} .nl-row')]; const has = re => rows.filter(r => re.test(r.textContent) && r.querySelector('.inbox-deny-action')).length; return { short: has(/Tag v2\\.1\\.1/), long: has(/Ship it\\? x{50}/), longRow: rows.filter(r => /Ship it\\? x{50}/.test(r.textContent)).length }; })()`);
-        check(yn.short === 1 && yn.longRow >= 1 && yn.long === 0, `Approve/Deny on a short Yes/No ask only; a 600-character ask the row cuts keeps Reply and the dialog: ${JSON.stringify(yn)}`);
+        const yn = await ev(`(() => { const rows = [...document.querySelectorAll('${T} .nl-row')]; const has = re => rows.filter(r => re.test(r.textContent) && r.querySelector('.inbox-deny-action')).length; return { short: has(/Tag v2\\.1\\.1/), long: has(/Ship it\\? x{600}/), longRow: rows.filter(r => /Ship it\\? x{50}/.test(r.textContent)).length }; })()`);
+        check(yn.short === 1 && yn.longRow >= 1 && yn.long === 1, `Approve/Deny on a Yes/No ask of any length, its row saying every word (task #25872; a question the server cut keeps only Answer: inbox_yesno_long): ${JSON.stringify(yn)}`);
         check(/version 3/.test(text) && /2 new comments/.test(text), `the change badges are in the rows (the ledger says 'version 3' beside the name, #22094): ${text.slice(0, 200)}`);
         for (const theme of ['dark', 'light']) {
             await ev(`document.documentElement.setAttribute('data-theme', '${theme}'); true`); await ev(framesJs(10));
