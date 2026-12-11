@@ -6,6 +6,7 @@ package routes
 
 import (
 	"context"
+	"github.com/subgentic/coral/internal/timefmt"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -46,7 +47,7 @@ func (h *CloudHandler) adoptOwner(ctx context.Context, user string) bool {
 	if err != nil || sid == "" {
 		return false
 	}
-	ok, err := h.ownerLabels.AdoptOwnerUser(ctx, sid, user, routekit.OwnerNow().UTC().Format(time.RFC3339))
+	ok, err := h.ownerLabels.AdoptOwnerUser(ctx, sid, user, routekit.OwnerNow().UTC().Format(timefmt.Layout))
 	if err != nil || !ok {
 		return false
 	}

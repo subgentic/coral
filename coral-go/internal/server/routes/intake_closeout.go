@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/subgentic/coral/internal/timefmt"
 	"log/slog"
 	"net/http"
 	"time"
@@ -47,7 +48,7 @@ func (c *IntakeCloseout) Run(ctx context.Context) {
 // Pass does every close-out step that is due.
 func (c *IntakeCloseout) Pass(ctx context.Context) {
 	now := c.now().UTC()
-	due, err := c.bs.PendingCloseouts(ctx, now.Format(time.RFC3339))
+	due, err := c.bs.PendingCloseouts(ctx, now.UTC().Format(timefmt.Layout))
 	if err != nil {
 		slog.Warn("[intake] the close-outs could not be listed", "error", err)
 		return
@@ -146,7 +147,7 @@ func (c *IntakeCloseout) callback(ctx context.Context, in board.Intake, s *board
 		c.bs.PostIntakeNote(ctx, in.BoardID, fmt.Sprintf("[Coral] The callback of intake %s failed %d times and is given up: %s.", in.ID, callbackMaxTries, board.DefuseMentions(reason, names)))
 	default:
 		wait := callbackBackoff[min(in.CallbackAttempts, len(callbackBackoff)-1)]
-		_ = c.bs.RecordCallbackAttempt(ctx, in.ID, "retry", now.Add(wait).Format(time.RFC3339), clitext.Clean(err.Error()))
+		_ = c.bs.RecordCallbackAttempt(ctx, in.ID, "retry", now.Add(wait).UTC().Format(timefmt.Layout), clitext.Clean(err.Error()))
 	}
 }
 

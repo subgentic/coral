@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/subgentic/coral/internal/timefmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -111,7 +112,7 @@ func TestParkIsTheOrchestratorsOrTheOperatorsAndTheReasonIsCleaned(t *testing.T)
 	until := time.Now().Add(2 * time.Hour).UTC().Format(time.RFC3339)
 	code, task = call(http.MethodPost, stuck.ID, `{"reason":"waiting on another team","until":"`+until+`"}`, nil)
 	require.Equal(t, http.StatusOK, code)
-	assert.Equal(t, until, *task.ParkedUntil)
+	assert.Equal(t, timefmt.Format(parseUntil(t, until)), *task.ParkedUntil)
 	assert.True(t, parked(stuck.ID))
 	code, _ = call(http.MethodDelete, stuck.ID, ``, nil)
 	assert.Equal(t, http.StatusOK, code)
@@ -200,12 +201,20 @@ func TestCreateTaskTakesARemindAtTime(t *testing.T) {
 	code, task := post(at)
 	require.Equal(t, http.StatusCreated, code)
 	require.NotNil(t, task.RemindAt)
-	assert.Equal(t, at, *task.RemindAt)
+	assert.Equal(t, timefmt.Format(parseUntil(t, at)), *task.RemindAt)
 	stored, err := h.bs.GetTask(ctx, "team", task.ID)
 	require.NoError(t, err)
-	assert.Equal(t, at, *stored.RemindAt)
+	assert.Equal(t, timefmt.Format(parseUntil(t, at)), *stored.RemindAt)
 	for _, bad := range []string{"2020-01-01T00:00:00Z", time.Now().AddDate(0, 0, 91).UTC().Format(time.RFC3339), "21:58"} {
 		code, _ := post(bad)
 		assert.Equal(t, http.StatusBadRequest, code, bad)
 	}
+}
+
+// parseUntil reads a time the request carried; the board answers with the one stored shape (#25671).
+func parseUntil(t *testing.T, s string) time.Time {
+	t.Helper()
+	v, err := time.Parse(time.RFC3339, s)
+	require.NoError(t, err)
+	return v
 }

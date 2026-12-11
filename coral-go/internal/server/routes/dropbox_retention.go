@@ -9,6 +9,7 @@ package routes
 import (
 	"context"
 	"errors"
+	"github.com/subgentic/coral/internal/timefmt"
 	"log/slog"
 	"strings"
 	"time"
@@ -127,7 +128,7 @@ func (b *DropboxBackup) Retain(ctx context.Context) {
 		return
 	}
 	b.lastRetain = now
-	_ = b.d.store.SetRetentionPass(ctx, now.UTC().Format(time.RFC3339))
+	_ = b.d.store.SetRetentionPass(ctx, now.UTC().Format(timefmt.Layout))
 	_, _ = b.outbox.StampAccount(ctx, c.AccountID)
 
 	deleted, bytes := 0, int64(0)

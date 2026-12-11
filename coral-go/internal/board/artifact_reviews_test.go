@@ -30,7 +30,7 @@ func TestApproveReplacesForReviewAndRecordsTheTime(t *testing.T) {
 	assert.False(t, ch.Changed, "a second approve does nothing")
 	assert.Equal(t, []string{"approved", "final"}, tags)
 	rv, _ = s.ArtifactReviews(ctx, "alpha")
-	assert.Equal(t, "2026-10-30T10:42:00Z", rv[obj].At, "and keeps the first time")
+	assert.Equal(t, "2026-10-30T10:42:00.000000Z", rv[obj].At, "and keeps the first time")
 }
 
 func TestAnObjectNotWaitingForReviewIsRefused(t *testing.T) {
