@@ -66,7 +66,7 @@ func (d *DB) initAgentTaskEngine(ctx context.Context, schemaDone bool) error {
 	}
 	// Persist default instructions for historical tasks too.
 	data, _ := json.Marshal(board.TaskWorkflow{Instructions: board.DefaultTaskWorkflowInstructions})
-	if _, err = d.ExecContext(ctx, "INSERT OR IGNORE INTO task_workflows(task_id,data) SELECT id,? FROM board_tasks", string(data)); err != nil {
+	if _, err = d.ExecContext(ctx, "INSERT OR IGNORE INTO task_workflows(task_id,data,eff_state) SELECT id,?,1 FROM board_tasks", string(data)); err != nil {
 		return err
 	}
 	return engine.RecoverTaskReadiness(ctx)
