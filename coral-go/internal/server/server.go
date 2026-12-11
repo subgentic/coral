@@ -361,19 +361,22 @@ func (s *Server) StartLinkRemovalRetry(ctx context.Context) {
 	}
 }
 
+// liveSend sends one live request through the tunnel of the Hub link via and no other. The pusher and the named-viewer calls (task #25883) both use it.
+func (s *Server) liveSend(ctx context.Context, via, path string, body []byte) ([]byte, error) {
+	m := s.cloudMgr.Load()
+	if m == nil {
+		return nil, cloud.ErrNotLinked
+	}
+	r, err := m.Live(ctx, via, path, body)
+	return r.Body, err
+}
+
 // StartLive runs Coral Live's pusher once a second until ctx ends, sending through the tunnel of the Hub link each live link names (never another). While the gate (live.Open, a const) is shut it does nothing.
 func (s *Server) StartLive(ctx context.Context) {
 	if s.liveHandler == nil {
 		return
 	}
-	send := func(ctx context.Context, via, path string, body []byte) ([]byte, error) {
-		m := s.cloudMgr.Load()
-		if m == nil {
-			return nil, cloud.ErrNotLinked
-		}
-		r, err := m.Live(ctx, via, path, body)
-		return r.Body, err
-	}
+	send := s.liveSend
 	// Tracked by Close (a pusher left running wrote live_links.json into a data folder a test was removing; it ends with ctx or with Close, whichever comes first).
 	s.goBackground(func(bg context.Context) {
 		run, stop := context.WithCancel(ctx)

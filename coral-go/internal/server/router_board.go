@@ -4,6 +4,7 @@ import (
 	"context"
 	"github.com/go-chi/chi/v5"
 	"github.com/subgentic/coral/internal/board"
+	"github.com/subgentic/coral/internal/live"
 	"log"
 	"net/http"
 	"time"
@@ -443,6 +444,7 @@ func (s *Server) registerBoardTaskRoutes(r chi.Router, boardHandler *routes.Boar
 	// Coral Live (#21047): the person's own controls at this computer, never through the Hub; every one answers 404 live_closed while the gate is shut.
 	liveHandler := routes.NewLiveHandler(boardHandler)
 	s.liveHandler = liveHandler
+	liveHandler.SetViewerHub(live.TunnelViewerHub{Send: s.liveSend})
 	liveHandler.SetHubLinks(func(ctx context.Context) []routes.HubLinkInfo {
 		ls, err := store.NewCloudStore(s.db, nil).ListLinks(ctx)
 		if err != nil {

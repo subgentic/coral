@@ -22,11 +22,18 @@ const (
 	LiveFramePath   = "/live/v1/frame"
 	LiveConfirmPath = "/live/v1/confirm"
 	LivePausedPath  = "/live/v1/paused"
+	// The named viewers of a one-agent link live on the Hub (task #25883): list them, add one, remove one. The Hub answers with a closed JSON shape (live.DecodeViewers); a request body is at most LiveMaxViewers.
+	LiveViewersPath       = "/live/v1/viewers"
+	LiveViewersAddPath    = "/live/v1/viewers/add"
+	LiveViewersRemovePath = "/live/v1/viewers/remove"
 
 	LiveMaxFrame   = 64 << 10
 	LiveMaxConfirm = 256
 	LiveMaxPaused  = 256
 	LiveMaxReply   = 1 << 10
+	LiveMaxViewers = 512
+	// LiveMaxViewersReply is the largest reply the live stream carries: a list of 25 named viewers. The reply to a frame, a confirm or a paused message is still decoded within LiveMaxReply by the caller.
+	LiveMaxViewersReply = 8 << 10
 )
 
 func liveCap(path string) int {
@@ -37,6 +44,8 @@ func liveCap(path string) int {
 		return LiveMaxConfirm
 	case LivePausedPath:
 		return LiveMaxPaused
+	case LiveViewersPath, LiveViewersAddPath, LiveViewersRemovePath:
+		return LiveMaxViewers
 	}
 	return 0
 }
@@ -45,7 +54,7 @@ func liveCap(path string) int {
 const liveTimeout = 10 * time.Second
 
 var liveKind = &inboundKind{
-	kind: KindLive, capability: CapabilityLive, pathCap: liveCap, maxReply: LiveMaxReply, timeout: liveTimeout,
+	kind: KindLive, capability: CapabilityLive, pathCap: liveCap, maxReply: LiveMaxViewersReply, timeout: liveTimeout,
 	busy:   []byte(`{"error":"rate_limited"}`),
 	failed: []byte(`{"error":"bad_frame"}`),
 }

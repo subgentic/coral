@@ -468,6 +468,7 @@ func TestIdentityQueryReadsAreClassified(t *testing.T) {
 // names a thing the request is about (a member named in a path is a target, as the group member
 // to remove). A new one, such as {subscriberID}, fails here until it is classified.
 var knownPathParams = map[string]string{
+	"vid":          "a viewer of one Coral Live link, by the Hub's viewer id (checked against live.ValidViewerID): a target; the route is local only and a person alone (#25883)",
 	"task":         "a task number in a Deploys queue hold (the queue id comes first in the path): a target, on a route only the Operator, an Orchestrator or the named mover can call",
 	"n":            "a batch number inside a merge queue (the queue id comes first in the path): a target, on routes only the Operator or an Orchestrator can call",
 	"doc":          "an edit made in Dropbox, by its document id (32 hex, checked): a target; only the Operator on this computer decides it (refuseCloud), and only for the account connected now (#14714)",

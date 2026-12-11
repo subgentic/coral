@@ -183,6 +183,8 @@ var activityNotAnInboxAction = map[string]string{
 	"POST /api/live/links/{id}/pause":                                      "Coral Live's own controls at this computer: the person's, behind a shut gate, not an Inbox action (the Needs-you row is a later slice)",
 	"POST /api/live/links/{id}/resume":                                     "Coral Live's own controls at this computer: the person's, behind a shut gate, not an Inbox action (the Needs-you row is a later slice)",
 	"POST /api/live/links/{id}/stop":                                       "Coral Live's own controls at this computer: the person's, behind a shut gate, not an Inbox action (the Needs-you row is a later slice)",
+	"POST /api/live/links/{id}/viewers":                                    "Coral Live's own controls at this computer: the person's, behind a shut gate, not an Inbox action (the Needs-you row is a later slice)",
+	"POST /api/live/links/{id}/viewers/{vid}/remove":                       "Coral Live's own controls at this computer: the person's, behind a shut gate, not an Inbox action (the Needs-you row is a later slice)",
 	"PUT /api/board/{project}/health/settings":                             "a team's own settings and plumbing (members, modes, links, relays), not an Inbox action",
 	"PUT /api/board/{project}/review-size":                                 "a team's own settings and plumbing (members, modes, links, relays), not an Inbox action",
 	"POST /api/board/{project}/tasks/{taskID}/review-size/split":           "a team's own settings and plumbing (members, modes, links, relays), not an Inbox action",

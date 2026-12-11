@@ -49,6 +49,7 @@ func TestAOneAgentLinkShowsThatAgentAloneAndNoPosts(t *testing.T) {
 	_, err = h.bs.PostMessage(ctx, "team", "QA Engineer", "a public board post about the release", nil)
 	require.NoError(t, err)
 	lh := oneAgentHandler(t, h)
+	lh.SetViewerHub(newFakeHub())
 
 	code, out := oneAgentRoute(t, "POST", "/api/live/links").do(lh, `{"hub_link":"`+liveHub+`","team":"team","agent_key":"Backend Dev"}`, livePerson)
 	require.Equal(t, http.StatusOK, code, "%v", out)

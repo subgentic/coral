@@ -46,6 +46,10 @@ type LiveHandler struct {
 	sessions live.SessionLookup
 	chatRead live.ChatReader
 	// activeCache keeps the set of active Hub links for linkActiveTTL: the pusher asks twice per link every second and each ask was a store read.
+	// viewerHub is the Hub's list of a one-agent link's named viewers (task #25883); keptSt remembers the names on this computer.
+	viewerHub   live.ViewerHub
+	keptMu      sync.Mutex
+	keptSt      *keptStore
 	cacheMu     sync.Mutex
 	cacheAt     time.Time
 	cacheActive map[string]bool
@@ -251,6 +255,10 @@ func liveFail(w http.ResponseWriter, err error) {
 		liveErr(w, http.StatusBadRequest, "not_read")
 	case errors.Is(err, live.ErrBadViews):
 		liveErr(w, http.StatusBadRequest, "bad_views")
+	case errors.Is(err, live.ErrHubDown):
+		liveErr(w, http.StatusBadGateway, "hub_unavailable")
+	case errors.Is(err, live.ErrHubRevoked):
+		liveErr(w, http.StatusConflict, "link_stopped")
 	default:
 		liveErr(w, http.StatusInternalServerError, "internal")
 	}
@@ -295,6 +303,8 @@ type liveLinkView struct {
 	ChatOffWhy   string          `json:"chat_off_why,omitempty"`
 	Draft        liveDraftView   `json:"draft"`
 	Via          liveVia         `json:"via"`
+	// Viewers is "N people can watch" for a one-agent link that is live or paused, read from the Hub when the answer was made; Read false means the Hub did not say.
+	Viewers *viewerCount `json:"viewers,omitempty"`
 }
 
 func tp(t time.Time) *time.Time {
@@ -344,7 +354,9 @@ func (lh *LiveHandler) ListLinks(w http.ResponseWriter, r *http.Request) {
 	_ = m.Tick(r.Context())
 	out := []liveLinkView{}
 	for _, l := range m.List() {
-		out = append(out, lh.view(r.Context(), m, l))
+		v := lh.view(r.Context(), m, l)
+		v.Viewers = lh.countFor(r.Context(), l)
+		out = append(out, v)
 	}
 	routekit.WriteJSON(w, http.StatusOK, map[string]any{"links": out, "team_open": lh.open}) // team_open: whether a team link can be made (the Settings section is for those; a one-agent link has no screen yet)
 }
@@ -438,12 +450,20 @@ func (lh *LiveHandler) GoLive(w http.ResponseWriter, r *http.Request) {
 		liveErr(w, http.StatusBadRequest, "bad_views")
 		return
 	}
+	vc, ok := lh.readViewersBefore(w, r, m) // the Hub's list, fresh: a Hub that is down or refusing means this does not go live
+	if !ok {
+		return
+	}
 	l, err := m.GoLive(r.Context(), chi.URLParam(r, "id"), b.Hash, b.Read)
 	if err != nil {
 		liveFail(w, err)
 		return
 	}
-	routekit.WriteJSON(w, http.StatusOK, lh.view(r.Context(), m, l))
+	v := lh.view(r.Context(), m, l)
+	if vc != nil {
+		v.Viewers = vc
+	}
+	routekit.WriteJSON(w, http.StatusOK, v)
 }
 
 // Resume: POST /api/live/links/{id}/resume {hash}: a person's confirm after a pause.
@@ -457,12 +477,20 @@ func (lh *LiveHandler) Resume(w http.ResponseWriter, r *http.Request) {
 		liveErr(w, http.StatusBadRequest, "bad_views")
 		return
 	}
+	vc, ok := lh.readViewersBefore(w, r, m)
+	if !ok {
+		return
+	}
 	l, err := m.Resume(r.Context(), chi.URLParam(r, "id"), b.Hash)
 	if err != nil {
 		liveFail(w, err)
 		return
 	}
-	routekit.WriteJSON(w, http.StatusOK, lh.view(r.Context(), m, l))
+	v := lh.view(r.Context(), m, l)
+	if vc != nil {
+		v.Viewers = vc
+	}
+	routekit.WriteJSON(w, http.StatusOK, v)
 }
 
 func (lh *LiveHandler) simple(w http.ResponseWriter, r *http.Request, do func(m *live.Manager, id string) (live.Link, error)) {
@@ -485,7 +513,14 @@ func (lh *LiveHandler) simple(w http.ResponseWriter, r *http.Request, do func(m 
 
 // Reconfirm: POST /api/live/links/{id}/reconfirm {}.
 func (lh *LiveHandler) Reconfirm(w http.ResponseWriter, r *http.Request) {
-	lh.simple(w, r, func(m *live.Manager, id string) (live.Link, error) { return m.Reconfirm(id) })
+	lh.simple(w, r, func(m *live.Manager, id string) (live.Link, error) {
+		if l, err := m.Get(id); err == nil && l.Views.AgentKey != "" { // a confirm reads the Hub's list again first
+			if _, err := lh.hubList(r.Context(), l); err != nil && !errors.Is(err, live.ErrViewersUnsupported) {
+				return live.Link{}, err
+			}
+		}
+		return m.Reconfirm(id)
+	})
 }
 
 // Pause: POST /api/live/links/{id}/pause {}.
@@ -509,4 +544,7 @@ func (lh *LiveHandler) Register(r chi.Router) {
 	r.Post("/api/live/links/{id}/pause", lh.Pause)
 	r.Post("/api/live/links/{id}/resume", lh.Resume)
 	r.Post("/api/live/links/{id}/stop", lh.Stop)
+	r.Get("/api/live/links/{id}/viewers", lh.ListViewers)
+	r.Post("/api/live/links/{id}/viewers", lh.AddViewer)
+	r.Post("/api/live/links/{id}/viewers/{vid}/remove", lh.RemoveViewer)
 }

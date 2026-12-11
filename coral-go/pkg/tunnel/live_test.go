@@ -90,7 +90,10 @@ func TestTheLiveKindIsTheOnlyNewConnectorOpenedKindAndTheCapsAreClosed(t *testin
 	k := inboundKindFor(KindLive)
 	require.NotNil(t, k)
 	assert.Equal(t, "live_push/1", k.capability)
-	assert.Equal(t, 1<<10, k.maxReply)
+	assert.Equal(t, 8<<10, k.maxReply, "room for a list of 25 named viewers; a frame reply is still decoded within 1 KiB by the caller")
+	for _, vp := range []string{LiveViewersPath, LiveViewersAddPath, LiveViewersRemovePath} {
+		assert.Equal(t, 512, k.pathCap(vp), vp)
+	}
 	assert.Equal(t, 64<<10, k.pathCap(LiveFramePath))
 	assert.Equal(t, 256, k.pathCap(LivePausedPath))
 	assert.Equal(t, 256, k.pathCap(LiveConfirmPath))

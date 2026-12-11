@@ -1,0 +1,397 @@
+package liveroutes
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"os"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/subgentic/coral/internal/live"
+	"github.com/subgentic/coral/internal/server/routes/routekit"
+)
+
+// The named viewers of a one-agent link (task #25883). Every route here is the person's alone at this computer: refused through the Hub and for a sign-in link (guard), like go-live. The list lives on the Hub; it is read
+// on every page open and before every go-live and confirm, and what the Hub answers is what is shown. An email is personal data: it is returned only to this page, and never reaches a log, a board post, a Needs you row or telemetry.
+
+// SetViewerHub gives the handler the Hub's viewer calls. Unset, a one-agent link cannot go live or be confirmed: its viewers cannot be read.
+func (lh *LiveHandler) SetViewerHub(h live.ViewerHub) { lh.viewerHub = h }
+
+// hubTimeout bounds one Hub call, so a Hub that does not answer holds a page for seconds, not for ever.
+const hubTimeout = 8 * time.Second
+
+// keptFile is where the named people are remembered after Stop: on this computer, in Coral's data folder. The next go-live offers them again, in the same step as the preview, and shares with none of them until the person adds them.
+const keptFile = "live_kept_viewers.json"
+
+// keptWhere is how the page says where the kept names are stored.
+const keptWhere = "On this computer, in Coral's data folder (live_kept_viewers.json)."
+
+type keptStore struct {
+	mu   sync.Mutex
+	path string
+	mem  map[string][]string
+}
+
+func (k *keptStore) load() map[string][]string {
+	out := map[string][]string{}
+	if k.path == "" {
+		for key, v := range k.mem {
+			out[key] = v
+		}
+		return out
+	}
+	if b, err := os.ReadFile(k.path); err == nil {
+		_ = json.Unmarshal(b, &out)
+	}
+	return out
+}
+
+func (k *keptStore) get(key string) []string {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return k.load()[key]
+}
+
+// set remembers emails for key (the last list the Hub gave, or what the person has added); an empty list forgets the key.
+func (k *keptStore) set(key string, emails []string) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	all := k.load()
+	if len(emails) == 0 {
+		delete(all, key)
+	} else {
+		all[key] = emails
+	}
+	if k.path == "" {
+		k.mem = all
+		return
+	}
+	b, err := json.Marshal(all)
+	if err != nil {
+		return
+	}
+	_ = os.WriteFile(k.path, b, 0o600)
+}
+
+func (lh *LiveHandler) kept() *keptStore {
+	lh.keptMu.Lock()
+	defer lh.keptMu.Unlock()
+	if lh.keptSt == nil {
+		p := ""
+		if d := lh.coralDir(); d != "" {
+			p = filepath.Join(d, keptFile)
+		}
+		lh.keptSt = &keptStore{path: p}
+	}
+	return lh.keptSt
+}
+
+func keptKey(l live.Link) string { return l.Team + "\x00" + l.Views.AgentKey }
+
+type viewerRow struct {
+	ID           string  `json:"id"`
+	Email        string  `json:"email"`
+	AddedAt      string  `json:"added_at"`
+	LastViewedAt *string `json:"last_viewed_at"`
+}
+
+type viewersView struct {
+	Viewers   []viewerRow `json:"viewers"`
+	Count     int         `json:"count"`
+	Max       int         `json:"max"`
+	Kept      []string    `json:"kept"`       // remembered from before, not on the Hub's list now: offered, never shared without the person adding them
+	KeptWhere string      `json:"kept_where"` // where they are stored
+	// Unsupported: this Hub has no named-viewer handler (Message says so); nothing else about the link changes.
+	Unsupported bool   `json:"unsupported,omitempty"`
+	Message     string `json:"message,omitempty"`
+}
+
+func (lh *LiveHandler) viewersView(l live.Link, vs []live.Viewer) viewersView {
+	rows := make([]viewerRow, 0, len(vs))
+	on := map[string]bool{}
+	emails := make([]string, 0, len(vs))
+	for _, v := range vs {
+		rows = append(rows, viewerRow(v))
+		on[v.Email] = true
+		emails = append(emails, v.Email)
+	}
+	ks := lh.kept()
+	prev := ks.get(keptKey(l))
+	offered := []string{}
+	for _, e := range prev {
+		if !on[e] {
+			offered = append(offered, e)
+		}
+	}
+	return viewersView{Viewers: rows, Count: len(rows), Max: live.MaxViewers, Kept: offered, KeptWhere: keptWhere}
+}
+
+// remember keeps who is on the Hub's list now (and those offered and not yet added), so they are there after a Stop.
+func (lh *LiveHandler) remember(l live.Link, vs []live.Viewer) {
+	ks := lh.kept()
+	seen := map[string]bool{}
+	var all []string
+	for _, v := range vs {
+		if !seen[v.Email] {
+			seen[v.Email] = true
+			all = append(all, v.Email)
+		}
+	}
+	for _, e := range ks.get(keptKey(l)) {
+		if !seen[e] {
+			seen[e] = true
+			all = append(all, e)
+		}
+	}
+	sort.Strings(all)
+	if len(all) > live.MaxViewers*2 {
+		all = all[:live.MaxViewers*2]
+	}
+	ks.set(keptKey(l), all)
+}
+
+func viewerFail(w http.ResponseWriter, err error) {
+	var rl *live.RateLimited
+	switch {
+	case errors.As(err, &rl):
+		w.Header().Set("Retry-After", strconv.Itoa(rl.Minutes()*60))
+		routekit.WriteErrorWith(w, http.StatusTooManyRequests, "try_again", map[string]any{"wait_min": rl.Minutes()})
+	case errors.Is(err, live.ErrViewersOff):
+		// A plain state, not a fault: the owner has not turned on "the computer may manage viewers" for this link on the Hub.
+		routekit.WriteErrorWith(w, http.StatusConflict, "viewers_off", map[string]any{"message": unsupportedText})
+	case errors.Is(err, live.ErrBadViewer):
+		liveErr(w, http.StatusBadRequest, "bad_viewer")
+	case errors.Is(err, live.ErrHubRevoked):
+		liveErr(w, http.StatusConflict, "link_stopped")
+	case errors.Is(err, live.ErrNotFound):
+		liveErr(w, http.StatusNotFound, "not_found")
+	case errors.Is(err, live.ErrBadAgent):
+		liveErr(w, http.StatusBadRequest, "bad_agent")
+	default:
+		liveErr(w, http.StatusBadGateway, "hub_unavailable")
+	}
+}
+
+// unsupportedText is all the page says when the Hub has no named-viewer handler or the owner has not turned the opt-in on (the Hub answers both as an unknown route).
+const unsupportedText = "To name viewers, turn on 'the computer may manage viewers' for this link on the Hub (needs a current Hub)"
+
+// passesThrough: the Hub answers the route keeps as they are (everything else is one plain "Hub unavailable").
+func passesThrough(err error) bool {
+	var rl *live.RateLimited
+	return errors.Is(err, live.ErrHubRevoked) || errors.Is(err, live.ErrBadViewer) || errors.Is(err, live.ErrViewersOff) || errors.Is(err, live.ErrViewersUnsupported) || errors.As(err, &rl)
+}
+
+// hubList reads the Hub's list of this link's viewers now. A Hub that is not wired, down or answering outside the shape is ErrHubDown.
+func (lh *LiveHandler) hubList(ctx context.Context, l live.Link) ([]live.Viewer, error) {
+	if lh.viewerHub == nil {
+		return nil, live.ErrHubDown
+	}
+	ctx, cancel := context.WithTimeout(ctx, hubTimeout)
+	defer cancel()
+	vs, err := lh.viewerHub.List(ctx, l.Via, l.HubLink)
+	if err != nil {
+		if errors.Is(err, live.ErrHubRevoked) || errors.Is(err, live.ErrBadViewer) || errors.Is(err, live.ErrViewersUnsupported) {
+			return nil, err
+		}
+		return nil, live.ErrHubDown
+	}
+	return vs, nil
+}
+
+// viewerLink finds the one-agent link of a viewers route.
+func (lh *LiveHandler) viewerLink(m *live.Manager, r *http.Request) (live.Link, error) {
+	l, err := m.Get(chi.URLParam(r, "id"))
+	if err != nil {
+		return live.Link{}, err
+	}
+	if l.Views.AgentKey == "" {
+		return live.Link{}, live.ErrNotFound // a team link has no named viewers
+	}
+	return l, nil
+}
+
+// ListViewers: GET /api/live/links/{id}/viewers -> the Hub's list as it is now, and the names kept here from before.
+func (lh *LiveHandler) ListViewers(w http.ResponseWriter, r *http.Request) {
+	m, ok := lh.guard(w, r)
+	if !ok {
+		return
+	}
+	l, err := lh.viewerLink(m, r)
+	if err != nil {
+		viewerFail(w, err)
+		return
+	}
+	vs, err := lh.hubList(r.Context(), l)
+	if errors.Is(err, live.ErrViewersUnsupported) {
+		routekit.WriteJSON(w, http.StatusOK, viewersView{Viewers: []viewerRow{}, Kept: []string{}, Max: live.MaxViewers, Unsupported: true, Message: unsupportedText})
+		return
+	}
+	if err != nil {
+		viewerFail(w, err)
+		return
+	}
+	lh.remember(l, vs)
+	routekit.WriteJSON(w, http.StatusOK, lh.viewersView(l, vs))
+}
+
+// AddViewer: POST /api/live/links/{id}/viewers {email}. The list is read fresh first, so 25 is the Hub's count and not a stale one.
+func (lh *LiveHandler) AddViewer(w http.ResponseWriter, r *http.Request) {
+	m, ok := lh.guard(w, r)
+	if !ok {
+		return
+	}
+	l, err := lh.viewerLink(m, r)
+	if err != nil {
+		viewerFail(w, err)
+		return
+	}
+	var body struct {
+		Email string `json:"email"`
+	}
+	if err := routekit.DecodeJSONStrict(r, &body); err != nil {
+		viewerFail(w, live.ErrBadViewer)
+		return
+	}
+	email, err := live.NormalizeEmail(body.Email)
+	if err != nil {
+		viewerFail(w, err)
+		return
+	}
+	vs, err := lh.hubList(r.Context(), l)
+	if err != nil {
+		viewerFail(w, err)
+		return
+	}
+	for _, v := range vs {
+		if v.Email == email {
+			lh.remember(l, vs)
+			routekit.WriteJSON(w, http.StatusOK, lh.viewersView(l, vs)) // already named: nothing to add
+			return
+		}
+	}
+	if len(vs) >= live.MaxViewers {
+		viewerFail(w, live.ErrBadViewer)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), hubTimeout)
+	defer cancel()
+	v, err := lh.viewerHub.Add(ctx, l.Via, l.HubLink, email)
+	if err != nil {
+		if !passesThrough(err) {
+			err = live.ErrHubDown
+		}
+		viewerFail(w, err)
+		return
+	}
+	vs = append(vs, v)
+	lh.remember(l, vs)
+	routekit.WriteJSON(w, http.StatusOK, lh.viewersView(l, vs))
+}
+
+// RemoveViewer: POST /api/live/links/{id}/viewers/{vid}/remove.
+func (lh *LiveHandler) RemoveViewer(w http.ResponseWriter, r *http.Request) {
+	m, ok := lh.guard(w, r)
+	if !ok {
+		return
+	}
+	l, err := lh.viewerLink(m, r)
+	if err != nil {
+		viewerFail(w, err)
+		return
+	}
+	vid := chi.URLParam(r, "vid")
+	if !live.ValidViewerID(vid) {
+		viewerFail(w, live.ErrBadViewer)
+		return
+	}
+	var empty struct{}
+	if err := routekit.DecodeJSONStrict(r, &empty); err != nil && !strings.Contains(err.Error(), "EOF") {
+		viewerFail(w, live.ErrBadViewer)
+		return
+	}
+	if lh.viewerHub == nil {
+		viewerFail(w, live.ErrHubDown)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), hubTimeout)
+	defer cancel()
+	if err := lh.viewerHub.Remove(ctx, l.Via, l.HubLink, vid); err != nil {
+		if !passesThrough(err) {
+			err = live.ErrHubDown
+		}
+		viewerFail(w, err)
+		return
+	}
+	vs, err := lh.hubList(r.Context(), l)
+	if err != nil {
+		viewerFail(w, err)
+		return
+	}
+	// A person removing someone also forgets them here: the kept list is what the person last wanted.
+	now := map[string]bool{}
+	for _, v := range vs {
+		now[v.Email] = true
+	}
+	ks := lh.kept()
+	var keep []string
+	for _, e := range ks.get(keptKey(l)) {
+		if now[e] {
+			keep = append(keep, e)
+		}
+	}
+	ks.set(keptKey(l), keep)
+	routekit.WriteJSON(w, http.StatusOK, lh.viewersView(l, vs))
+}
+
+// readViewersBefore is the fresh read of a one-agent link's viewers that go-live, resume and re-confirm start with: a Hub that is down or refuses means the call is refused and the link does not look live. A team link has
+// none. It returns what the Hub said, so the answer can say "N people can watch".
+func (lh *LiveHandler) readViewersBefore(w http.ResponseWriter, r *http.Request, m *live.Manager) (vc *viewerCount, ok bool) {
+	l, err := m.Get(chi.URLParam(r, "id"))
+	if err != nil {
+		liveFail(w, err)
+		return nil, false
+	}
+	if l.Views.AgentKey == "" {
+		return nil, true
+	}
+	vs, err := lh.hubList(r.Context(), l)
+	if errors.Is(err, live.ErrViewersUnsupported) {
+		return &viewerCount{Unsupported: true}, true // an older Hub: go live works as before, with no named-viewer step
+	}
+	if err != nil {
+		viewerFail(w, err)
+		return nil, false
+	}
+	lh.remember(l, vs)
+	return &viewerCount{Count: len(vs), Read: true}, true
+}
+
+// viewerCount is the "N people can watch" of a one-agent link that is live or paused, read from the Hub now. Read false: the Hub did not say, and the page must not show a number.
+type viewerCount struct {
+	Count int  `json:"count"`
+	Read  bool `json:"read"`
+	// Unsupported: no named-viewer handler, or the opt-in is off on the Hub; the page shows unsupportedText and nothing else changes.
+	Unsupported bool `json:"unsupported,omitempty"`
+}
+
+func (lh *LiveHandler) countFor(ctx context.Context, l live.Link) *viewerCount {
+	if l.Views.AgentKey == "" || (l.State != live.StateLive && l.State != live.StatePaused) {
+		return nil
+	}
+	vs, err := lh.hubList(ctx, l)
+	if errors.Is(err, live.ErrViewersUnsupported) {
+		return &viewerCount{Unsupported: true}
+	}
+	if err != nil {
+		return &viewerCount{}
+	}
+	return &viewerCount{Count: len(vs), Read: true}
+}
