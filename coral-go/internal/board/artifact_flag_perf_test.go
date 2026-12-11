@@ -118,6 +118,10 @@ func TestAnOlderDatabaseGetsTheFlagBackfilledOnOpen(t *testing.T) {
 	// make it the old shape: no index, no column
 	_, err = s.db.ExecContext(ctx, `DROP INDEX idx_task_workflows_artifacts`)
 	require.NoError(t, err)
+	for _, tr := range []string{"task_workflows_artifacts_ai", "task_workflows_artifacts_au"} {
+		_, err = s.db.ExecContext(ctx, `DROP TRIGGER `+tr)
+		require.NoError(t, err)
+	}
 	_, err = s.db.ExecContext(ctx, `ALTER TABLE task_workflows DROP COLUMN has_artifacts`)
 	require.NoError(t, err)
 	require.NoError(t, s.Close())
@@ -145,12 +149,14 @@ func TestARowWrittenWithoutTheFlagIsFlaggedOnTheNextOpen(t *testing.T) {
 	flaggedID := completeWith(t, s, ctx, "Dev", "saved by this version", true)
 	oldID := completeWith(t, s, ctx, "Dev", "saved by the older version", true)
 	completeWith(t, s, ctx, "Dev", "no artifacts", false)
-	// the older Coral wrote this result and knows no flag: the column's default, 0
+	// the older Coral wrote this result and knows no flag: it updates data only and the column keeps 0; a trigger flags it at once
 	_, err = s.db.ExecContext(ctx, `UPDATE task_workflows SET has_artifacts = 0 WHERE task_id = ?`, oldID)
+	require.NoError(t, err)
+	_, err = s.db.ExecContext(ctx, `UPDATE task_workflows SET data = data WHERE task_id = ?`, oldID)
 	require.NoError(t, err)
 	before, _, err := s.ListTeamArtifactTasksQuery(ctx, TeamArtifactQuery{Project: "team", Limit: MaxTeamArtifactTaskScan})
 	require.NoError(t, err)
-	require.Len(t, before, 1, "unflagged: missing from the list until the next open")
+	require.Len(t, before, 2, "the trigger flagged the older writer's row when it wrote the data")
 	require.NoError(t, s.Close())
 
 	s, err = NewStoreWithKey(path, "")

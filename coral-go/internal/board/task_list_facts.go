@@ -128,6 +128,10 @@ func (s *Store) ensureWorkflowListFacts(ctx context.Context) error {
 		if err := tx.GetContext(ctx, &stored, `SELECT COALESCE((SELECT version FROM board_derivations WHERE name = 'task_workflows_list_facts'), '')`); err != nil {
 			return err
 		}
+		// the rows with no facts yet are a partial index: any writer of any version keeps it, so the check below is one index probe, not a read of every row's document (#25669)
+		if _, err := tx.ExecContext(ctx, `CREATE INDEX IF NOT EXISTS idx_task_workflows_lst_pending ON task_workflows(task_id) WHERE lst_state = 0`); err != nil {
+			return err
+		}
 		var triggers, fresh int
 		if err := tx.GetContext(ctx, &triggers, `SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name IN (`+listFactTriggerNames+`)`); err != nil {
 			return err
