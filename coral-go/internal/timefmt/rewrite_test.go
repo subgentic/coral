@@ -82,8 +82,8 @@ func TestRewriteChangesOnlyWhatIsNotStoredAndKeepsTheOldText(t *testing.T) {
 
 	// A second pass changes nothing and logs nothing more: a repeat start is a no-op.
 	res, err = Rewrite(context.Background(), db, cols, 2, 0)
-	if err != nil || res.Rewritten != 0 || res.Unreadable != 1 {
-		t.Fatalf("second pass %+v, %v", res, err)
+	if err != nil || res.Rewritten != 0 || res.Unreadable != 0 {
+		t.Fatalf("second pass %+v, %v; a finished column is not walked again, so the unreadable value is not counted again", res, err)
 	}
 	if n := len(column(t, db, `SELECT old FROM `+RewriteLogTable)); n != 5 {
 		t.Fatalf("log grew to %d rows", n)
@@ -127,5 +127,60 @@ func TestRewriteLeavesARowAloneWhenItChangedSinceTheRead(t *testing.T) {
 	}
 	if got := column(t, db, `SELECT at FROM events`); got[0] != "2026-12-10T14:25:07.000000Z" {
 		t.Fatalf("%v", got)
+	}
+}
+
+func TestAFinishedColumnIsNotWalkedAgainButACutShortOneIs(t *testing.T) {
+	db := openRewriteDB(t)
+	cols := []Column{{"events", "at"}}
+	if _, err := db.Exec(`INSERT INTO events (id, at, note) VALUES (1, 'not a time', 'x')`); err != nil {
+		t.Fatal(err)
+	}
+	// A pass cut short by its context leaves no marker.
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, _ = Rewrite(ctx, db, cols, 2, 0)
+	if n := len(column(t, db, `SELECT name FROM sqlite_master WHERE name='`+DoneTable+`'`)); n != 0 {
+		t.Fatal("a cancelled pass left a done table")
+	}
+	res, err := Rewrite(context.Background(), db, cols, 2, 0)
+	if err != nil || res.Unreadable != 1 {
+		t.Fatalf("first full pass %+v, %v", res, err)
+	}
+	if got := column(t, db, `SELECT unreadable FROM `+DoneTable+` WHERE tbl='events' AND col='at'`); len(got) != 1 || got[0] != "1" {
+		t.Fatalf("done marker %v", got)
+	}
+	// Later starts do not walk it: an old-shape row that appears now is left (readers accept it), and nothing is counted.
+	if _, err := db.Exec(`INSERT INTO events (id, at, note) VALUES (2, '2026-12-10T14:25:00Z', 'x')`); err != nil {
+		t.Fatal(err)
+	}
+	res, err = Rewrite(context.Background(), db, cols, 2, 0)
+	if err != nil || res != (Result{}) {
+		t.Fatalf("later pass %+v, %v", res, err)
+	}
+	if got := column(t, db, `SELECT at FROM events WHERE id = 2`); got[0] != "2026-12-10T14:25:00Z" {
+		t.Fatalf("a finished column was walked again: %v", got)
+	}
+}
+
+func TestRewriteLogRowsOlderThanThirtyDaysArePruned(t *testing.T) {
+	db := openRewriteDB(t)
+	cols := []Column{{"events", "at"}}
+	if _, err := Rewrite(context.Background(), db, cols, 2, 0); err != nil { // creates the log
+		t.Fatal(err)
+	}
+	old := Format(time.Now().Add(-LogKeep - time.Hour))
+	fresh := Format(time.Now().Add(-LogKeep + time.Hour))
+	for i, at := range []string{old, fresh} {
+		if _, err := db.Exec(`INSERT INTO `+RewriteLogTable+` (tbl, col, row_id, old, at) VALUES ('events', 'at', ?, 'x', ?)`, i+1, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := Rewrite(context.Background(), db, cols, 2, 0); err != nil {
+		t.Fatal(err)
+	}
+	got := column(t, db, `SELECT at FROM `+RewriteLogTable)
+	if len(got) != 1 || got[0] != fresh {
+		t.Fatalf("log after the prune: %v; want only the recent row", got)
 	}
 }
