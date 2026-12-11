@@ -111,3 +111,60 @@ func TakeRaise(dataDir string, now time.Time, maxAge time.Duration) bool {
 	_ = os.Remove(path)
 	return now.Sub(fi.ModTime()) <= maxAge
 }
+
+// UpdateRelaunchFileName is the name of the record that the updater relaunched Coral (#25923), written when it starts the new app: "quiet" when the window was not open (the relaunch
+// passed --no-browser), "window" when it was. The tray that starts from that relaunch takes it once: after a quiet relaunch it says that Coral is running in the tray, so the person is never
+// left with nothing visible; after either it logs how long after the relaunch its window started. A tray that does not know the record (an older version a rollback started) leaves it, and
+// the next tray takes it only while it is fresh.
+const UpdateRelaunchFileName = "update_relaunch"
+
+// UpdateRelaunch is what the record says: whether the relaunch was quiet, and how long ago the updater started the app.
+type UpdateRelaunch struct {
+	Quiet bool
+	Age   time.Duration
+}
+
+// NoteUpdateRelaunch records that the updater is starting the new app now, quiet or with the window. Created without following a link, as Set does.
+func NoteUpdateRelaunch(dataDir string, quiet bool) {
+	if dataDir == "" {
+		return
+	}
+	f, err := secfile.OpenNoFollow(filepath.Join(dataDir, UpdateRelaunchFileName), os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+	if err != nil {
+		return
+	}
+	word := "window"
+	if quiet {
+		word = "quiet"
+	}
+	_, _ = f.WriteString(word)
+	_ = f.Close()
+}
+
+// TakeUpdateRelaunch reports whether this start is an update's relaunch and what the record says, and removes the record either way: once, never again. A record older than maxAge is a
+// leftover of an update that never came up, not of this start, and says no. A link, a folder or a record with anything else in it is not a record.
+func TakeUpdateRelaunch(dataDir string, now time.Time, maxAge time.Duration) (UpdateRelaunch, bool) {
+	if dataDir == "" {
+		return UpdateRelaunch{}, false
+	}
+	path := filepath.Join(dataDir, UpdateRelaunchFileName)
+	fi, err := os.Lstat(path)
+	if err != nil || !fi.Mode().IsRegular() {
+		return UpdateRelaunch{}, false
+	}
+	var word string
+	if fi.Size() <= 16 {
+		if b, err := os.ReadFile(path); err == nil {
+			word = string(b)
+		}
+	}
+	_ = os.Remove(path)
+	age := now.Sub(fi.ModTime())
+	if age > maxAge || (word != "quiet" && word != "window") {
+		return UpdateRelaunch{}, false
+	}
+	if age < 0 {
+		age = 0
+	}
+	return UpdateRelaunch{Quiet: word == "quiet", Age: age}, true
+}

@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/assert"
 )
 
 func TestStartHeartbeatWritesAtOnceAndRemovesTheFileOnCancel(t *testing.T) {
@@ -89,7 +91,7 @@ func TestStartWindowAtLaunchDecisionTable(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			shown := make(chan struct{}, 1)
 			asked := false
-			startWindowAtLaunch(tc.noBrowser, tc.loginItem, true, func() bool { asked = true; return tc.running }, func() bool { shown <- struct{}{}; return true }, func(string) {})
+			startWindowAtLaunch(tc.noBrowser, tc.loginItem, true, false, func() bool { asked = true; return tc.running }, func() bool { shown <- struct{}{}; return true }, func(string) {})
 			select {
 			case <-shown:
 				if !tc.wantShown {
@@ -135,4 +137,39 @@ func TestSetupTrayLogWritesTheLogAndHandsTheFileToRedirect(t *testing.T) {
 		t.Errorf("tray.log mode = %v, want 0600", fi.Mode().Perm())
 	}
 	_ = fmt.Sprint
+}
+
+// #25923: an update that relaunched the tray in the background (the window was closed) is said once, while the server runs, with the same sentence as a window that could not open; any other
+// background start stays silent, and a start that opens the window needs no notice.
+func TestAQuietUpdateRelaunchSaysOnceThatCoralIsRunning(t *testing.T) {
+	log.SetOutput(&strings.Builder{})
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	for _, tc := range []struct {
+		name                                  string
+		noBrowser, loginItem, afterQuiet, run bool
+		want                                  []string
+	}{
+		{"update relaunch in the background, server running", true, false, true, true, []string{noticeWindowNotOpened}},
+		{"update relaunch, server not running (its own notice)", true, false, true, false, nil},
+		{"--no-browser not from an update", true, false, false, true, nil},
+		{"login item", false, true, false, true, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var said []string
+			shown := false
+			startWindowAtLaunch(tc.noBrowser, tc.loginItem, true, tc.afterQuiet, func() bool { return tc.run }, func() bool { shown = true; return true }, func(m string) { said = append(said, m) })
+			assert.Equal(t, tc.want, said)
+			assert.False(t, shown, "a background start opens no window")
+		})
+	}
+	// A start that opens the window says nothing, even right after an update.
+	var said []string
+	opened := make(chan struct{}, 1)
+	startWindowAtLaunch(false, false, true, true, func() bool { return true }, func() bool { opened <- struct{}{}; return true }, func(m string) { said = append(said, m) })
+	select {
+	case <-opened:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the window did not open")
+	}
+	assert.Empty(t, said)
 }

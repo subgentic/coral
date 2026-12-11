@@ -251,9 +251,11 @@ func (m *Mac) CanRestart(string) string {
 
 func (m *Mac) Start(ctx context.Context, install string) error {
 	// The relaunch reopens what the person had (#5827): the window, if it was open when the update began; the tray alone stays in the background (--no-browser), with no window
-	// popping up. The window opens when the app is opened again.
+	// popping up, and says once that Coral is running (#25923). The window opens when the app is opened again.
 	args := []string{install}
-	if !windowmark.Present(m.DataDir) {
+	quiet := !windowmark.Present(m.DataDir)
+	windowmark.NoteUpdateRelaunch(m.DataDir, quiet) // the new tray takes it once: a quiet relaunch is said, and the window's start is timed (#25923)
+	if quiet {
 		args = append(args, "--args", "--no-browser")
 	}
 	_, err := m.Run.Run(ctx, open, args...)

@@ -383,10 +383,14 @@ func TestMacRelaunchOpensTheWindowOnlyIfItWasOpen(t *testing.T) {
 	windowmark.Set(m.DataDir)
 	require.NoError(t, m.Start(context.Background(), install))
 	assert.Equal(t, []string{"/usr/bin/open " + install}, fr.cmds, "the window was open: no --no-browser, the app opens it")
+	r, ok := windowmark.TakeUpdateRelaunch(m.DataDir, time.Now(), time.Minute)
+	assert.True(t, ok && !r.Quiet, "the window comes back: the record says so, no notice is due (#25923)")
 	windowmark.Clear(m.DataDir)
 	fr.cmds = nil
 	require.NoError(t, m.Start(context.Background(), install))
 	assert.Equal(t, []string{"/usr/bin/open " + install + " --args --no-browser"}, fr.cmds, "the tray alone: stays in the background")
+	r, ok = windowmark.TakeUpdateRelaunch(m.DataDir, time.Now(), time.Minute)
+	assert.True(t, ok && r.Quiet, "a background relaunch says so, and the new tray says once that Coral is running (#25923)")
 	m.DataDir = ""
 	fr.cmds = nil
 	require.NoError(t, m.Start(context.Background(), install))

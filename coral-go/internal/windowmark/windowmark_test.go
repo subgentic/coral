@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -47,4 +48,40 @@ func TestSetNeverWritesThroughALink(t *testing.T) {
 			assert.False(t, Present(dir), "a link is no mark, and Set did not turn it into one")
 		}
 	})
+}
+
+// #25923: an update's relaunch is taken once by the tray it starts, with whether it was quiet and how long ago; a leftover, a link, a folder or other content says nothing.
+func TestTheUpdateRelaunchRecordIsTakenOnceAndOnlyWhileFresh(t *testing.T) {
+	dir := t.TempDir()
+	_, ok := TakeUpdateRelaunch(dir, time.Now(), time.Minute)
+	assert.False(t, ok, "no record")
+	_, ok = TakeUpdateRelaunch("", time.Now(), time.Minute)
+	assert.False(t, ok, "no data folder")
+
+	NoteUpdateRelaunch(dir, true)
+	r, ok := TakeUpdateRelaunch(dir, time.Now().Add(3*time.Second), time.Minute)
+	require.True(t, ok)
+	assert.True(t, r.Quiet)
+	assert.InDelta(t, 3, r.Age.Seconds(), 1, "how long ago the updater started the app")
+	_, ok = TakeUpdateRelaunch(dir, time.Now(), time.Minute)
+	assert.False(t, ok, "taken: never twice")
+
+	NoteUpdateRelaunch(dir, false)
+	r, ok = TakeUpdateRelaunch(dir, time.Now(), time.Minute)
+	require.True(t, ok)
+	assert.False(t, r.Quiet, "the window was open")
+
+	NoteUpdateRelaunch(dir, true)
+	_, ok = TakeUpdateRelaunch(dir, time.Now().Add(2*time.Minute), time.Minute)
+	assert.False(t, ok, "older than maxAge: a leftover of an update that never came up")
+	_, err := os.Lstat(filepath.Join(dir, UpdateRelaunchFileName))
+	assert.True(t, os.IsNotExist(err), "a stale record is removed too")
+
+	require.NoError(t, os.WriteFile(filepath.Join(dir, UpdateRelaunchFileName), []byte("other"), 0o600))
+	_, ok = TakeUpdateRelaunch(dir, time.Now(), time.Minute)
+	assert.False(t, ok, "anything but quiet or window is not a record")
+
+	require.NoError(t, os.Mkdir(filepath.Join(dir, UpdateRelaunchFileName), 0o700))
+	_, ok = TakeUpdateRelaunch(dir, time.Now(), time.Minute)
+	assert.False(t, ok, "a folder is not a record")
 }
