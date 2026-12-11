@@ -140,3 +140,4 @@
 .ask-tasks-list:not(.dt-mode-normal) .dt-detail { display: none; }
 .ask-tasks-list:not(.dt-mode-normal) .ask-evidence { flex-wrap: nowrap; overflow: hidden; }
 .ask-tasks-list:not(.dt-mode-normal) td[data-key="task"] .dt-primary { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (pointer: coarse) { #cost-waste .dt-box:not(.dt-folded) .dt-primary { display: inline-flex; align-items: center; min-height: var(--table-touch); } } /* a half card at 1280 keeps its columns (foldAt 22), so on a phone in landscape at large text the agent's name is still a touch target, 44 px, not the 36 px of a text line (task #25699) */
