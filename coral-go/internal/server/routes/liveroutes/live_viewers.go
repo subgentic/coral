@@ -97,10 +97,9 @@ func (lh *LiveHandler) kept() *keptStore {
 func keptKey(l live.Link) string { return l.Team + "\x00" + l.Views.AgentKey }
 
 type viewerRow struct {
-	ID           string  `json:"id"`
-	Email        string  `json:"email"`
-	AddedAt      string  `json:"added_at"`
-	LastViewedAt *string `json:"last_viewed_at"`
+	ID      string `json:"id"`
+	Email   string `json:"email"`
+	AddedBy string `json:"added_by"` // "owner" or "computer"
 }
 
 type viewersView struct {

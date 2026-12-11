@@ -379,7 +379,7 @@ func (s *Server) liveSendStatus(ctx context.Context, via, path string, body []by
 		return live.StatusReply{}, cloud.ErrNotLinked
 	}
 	r, err := m.Live(ctx, via, path, body)
-	return live.StatusReply{Status: r.Status, Body: r.Body, RetryAfterS: r.RetryAfter}, err
+	return live.StatusReply{Status: r.Status, Body: r.Body, WaitS: r.RetryAfter}, err
 }
 
 // StartLive runs Coral Live's pusher once a second until ctx ends, sending through the tunnel of the Hub link each live link names (never another). While the gate (live.Open, a const) is shut it does nothing.

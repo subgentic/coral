@@ -72,7 +72,7 @@ func (f *fakeHub) Add(_ context.Context, _, _, email string) (live.Viewer, error
 		return live.Viewer{}, live.ErrBadViewer
 	}
 	f.seq++
-	v := live.Viewer{ID: fmt.Sprintf("v%d", f.seq), Email: email, AddedAt: "2026-12-11T10:00:00Z"}
+	v := live.Viewer{ID: fmt.Sprintf("v%d", f.seq), Email: email, AddedBy: "owner"}
 	f.viewers = append(f.viewers, v)
 	return v, nil
 }
@@ -146,7 +146,7 @@ func TestViewersAreReadFromTheHubAndEmailsAreLowerCased(t *testing.T) {
 
 	// A name added elsewhere (another sign-in on the Hub) is seen: the page reads the Hub's list, not a copy.
 	hub.mu.Lock()
-	hub.viewers = append(hub.viewers, live.Viewer{ID: "elsewhere", Email: "bob@example.com", AddedAt: "x"})
+	hub.viewers = append(hub.viewers, live.Viewer{ID: "elsewhere", Email: "bob@example.com", AddedBy: "owner"})
 	hub.mu.Unlock()
 	before := hub.reads
 	code, out = viewerCall("GET", "/viewers", id, func(l *LiveHandler) http.HandlerFunc { return l.ListViewers }).do(lh, "", livePerson)
@@ -268,7 +268,7 @@ func TestGoLiveReadsTheHubAndAHubThatIsDownOrRefusingNeverLooksLive(t *testing.T
 
 	hub.mu.Lock()
 	hub.down = false
-	hub.viewers = []live.Viewer{{ID: "v1", Email: "ann@example.com", AddedAt: "x"}, {ID: "v2", Email: "bob@example.com", AddedAt: "x"}}
+	hub.viewers = []live.Viewer{{ID: "v1", Email: "ann@example.com", AddedBy: "owner"}, {ID: "v2", Email: "bob@example.com", AddedBy: "owner"}}
 	hub.mu.Unlock()
 	code, out = goLiveCall(lh, id, hash)
 	require.Equal(t, http.StatusOK, code, "%v", out)
@@ -414,7 +414,7 @@ func TestTheAgentRestartingWhileLiveKeepsTheLinkLiveAndTheFrameOneAgent(t *testi
 func TestTheTunnelViewerHubSendsTheThreePathsAndDecodesStrictly(t *testing.T) {
 	type sent struct{ via, path, body string }
 	var got []sent
-	reply := `{"viewers":[{"id":"v1","email":"ann@example.com","added_at":"2026-12-11T10:00:00Z","last_viewed_at":null}]}`
+	reply := `{"viewers":[{"id":"v1","email":"ann@example.com","added_by":"owner"}]}`
 	h := live.TunnelViewerHub{Send: func(_ context.Context, via, path string, body []byte) (live.StatusReply, error) {
 		got = append(got, sent{via, path, string(body)})
 		return live.StatusReply{Status: 200, Body: []byte(reply)}, nil
@@ -424,7 +424,15 @@ func TestTheTunnelViewerHubSendsTheThreePathsAndDecodesStrictly(t *testing.T) {
 	require.Len(t, vs, 1)
 	assert.Equal(t, sent{"lnk", tunnel.LiveViewersPath, `{"link":"` + liveHub + `"}`}, got[0])
 
-	reply = `{"viewer":{"id":"v2","email":"bob@example.com","added_at":"x","last_viewed_at":"y"}}`
+	reply = `{"viewers":[{"id":"v2","email":"bob@example.com","added_by":"owner"}]}`
+	h.Send = func(c context.Context, via, path string, body []byte) (live.StatusReply, error) {
+		if path == tunnel.LiveViewersAddPath {
+			got = append(got, sent{via, path, string(body)})
+			return live.StatusReply{Status: 200, Body: []byte(`{"ok":true}`)}, nil
+		}
+		got = append(got, sent{via, path, string(body)})
+		return live.StatusReply{Status: 200, Body: []byte(reply)}, nil
+	}
 	v, err := h.Add(context.Background(), "lnk", liveHub, " Bob@Example.com ")
 	require.NoError(t, err)
 	assert.Equal(t, "v2", v.ID)
@@ -433,14 +441,14 @@ func TestTheTunnelViewerHubSendsTheThreePathsAndDecodesStrictly(t *testing.T) {
 
 	reply = `{"ok":true}`
 	require.NoError(t, h.Remove(context.Background(), "lnk", liveHub, "v2"))
-	assert.Equal(t, tunnel.LiveViewersRemovePath, got[2].path)
+	assert.Equal(t, tunnel.LiveViewersRemovePath, got[len(got)-1].path)
 
 	// outside the shape is a Hub that is down: an unknown key, a second value, a bad email, too many
 	many := make([]string, 26)
 	for i := range many {
-		many[i] = fmt.Sprintf(`{"id":"v%d","email":"p%d@example.com","added_at":"x","last_viewed_at":null}`, i, i)
+		many[i] = fmt.Sprintf(`{"id":"v%d","email":"p%d@example.com","added_by":"owner"}`, i, i)
 	}
-	for _, bad := range []string{`{"viewers":[],"extra":1}`, `{"viewers":[]} {"viewers":[]}`, `{"viewers":[{"id":"v1","email":"NOT AN EMAIL","added_at":"x","last_viewed_at":null}]}`, `{"viewers":[` + strings.Join(many, ",") + `]}`, `not json`, ``} {
+	for _, bad := range []string{`{"viewers":[],"extra":1}`, `{"viewers":[]} {"viewers":[]}`, `{"viewers":[{"id":"v1","email":"NOT AN EMAIL","added_by":"owner"}]}`, `{"viewers":[` + strings.Join(many, ",") + `]}`, `not json`, ``} {
 		reply = bad
 		_, err = h.List(context.Background(), "lnk", liveHub)
 		assert.ErrorIs(t, err, live.ErrHubDown, bad)
@@ -554,7 +562,7 @@ func TestAnOlderHubWithNoViewersHandlerKeepsGoLiveWorkingAsBefore(t *testing.T) 
 	assert.Equal(t, "hub_unavailable", out["error"])
 }
 
-// scripted is a Hub that answers every call with one status, body and Retry-After, and counts the calls it was sent.
+// scripted is a Hub that answers every call with one status, body and wait header, and counts the calls it was sent.
 type scripted struct {
 	mu      sync.Mutex
 	st      live.StatusReply
@@ -589,9 +597,9 @@ func (s *scripted) send(_ context.Context, _, _ string, _ []byte) (live.StatusRe
 
 func (s *scripted) hub() live.TunnelViewerHub { return live.TunnelViewerHub{Send: s.send} }
 
-func (s *scripted) answer(status int, body string, retryAfter int) {
+func (s *scripted) answer(status int, body string, waitS int) {
 	s.mu.Lock()
-	s.st, s.err = live.StatusReply{Status: status, Body: []byte(body), RetryAfterS: retryAfter}, nil
+	s.st, s.err = live.StatusReply{Status: status, Body: []byte(body), WaitS: waitS}, nil
 	s.mu.Unlock()
 }
 
@@ -877,7 +885,7 @@ func TestTheTunnelCreateCallAnswersByStatus(t *testing.T) {
 	var path string
 	cap := live.TunnelViewerHub{Send: func(_ context.Context, _, p string, b []byte) (live.StatusReply, error) {
 		path, sent = p, b
-		return live.StatusReply{Status: 200, Body: []byte(`{}`)}, nil
+		return live.StatusReply{Status: 200, Body: []byte(`{"ok":true}`)}, nil
 	}}
 	require.NoError(t, cap.CreateLink(ctx, "lnk", id, "My team"))
 	assert.Equal(t, tunnel.LiveLinksCreatePath, path)
@@ -911,5 +919,64 @@ func TestTheTunnelCreateCallAnswersByStatus(t *testing.T) {
 	}
 	assert.ErrorIs(t, h.CreateLink(ctx, "lnk", "not-a-uuid", "t"), live.ErrCreateUnavailable)
 	assert.Equal(t, n, sc.calls, "a call the Hub would refuse is not made")
-	assert.NoError(t, func() error { sc.answer(200, `{}`, 0); return h.CreateLink(ctx, "lnk", id, strings.Repeat("é", 100)) }(), "100 characters is the limit, counted as characters")
+	assert.NoError(t, func() error {
+		sc.answer(200, `{"ok":true}`, 0)
+		return h.CreateLink(ctx, "lnk", id, strings.Repeat("é", 100))
+	}(), "100 characters is the limit, counted as characters")
+}
+
+// A change that took answers exactly 200 {"ok":true}: a 201, or a 200 with another body, is a Hub we cannot read.
+func TestAChangeOrCreateThatIsNotExactlyA200OkIsAFailure(t *testing.T) {
+	ctx := context.Background()
+	id := live.NewHubLinkID()
+	for _, c := range []struct {
+		status int
+		body   string
+	}{
+		{201, `{"ok":true}`},
+		{202, `{"ok":true}`},
+		{200, `{}`},
+		{200, `{"ok":false}`},
+		{200, `{"ok":true,"x":1}`},
+		{200, `{"viewer":{"id":"v1","email":"a@example.com","added_by":"owner"}}`},
+		{200, ``},
+	} {
+		sc := &scripted{}
+		sc.answer(c.status, c.body, 0)
+		h := sc.hub()
+		_, err := h.Add(ctx, "lnk", liveHub, "a@example.com")
+		assert.ErrorIs(t, err, live.ErrHubDown, "add %d %s", c.status, c.body)
+		assert.ErrorIs(t, h.Remove(ctx, "lnk", liveHub, "v1"), live.ErrHubDown, "remove %d %s", c.status, c.body)
+		assert.ErrorIs(t, h.CreateLink(ctx, "lnk", id, "Team"), live.ErrHubDown, "create %d %s", c.status, c.body)
+	}
+	sc := &scripted{}
+	sc.answer(200, `{"ok":true}`, 0)
+	h := sc.hub()
+	assert.NoError(t, h.Remove(ctx, "lnk", liveHub, "v1"))
+	assert.NoError(t, h.CreateLink(ctx, "lnk", id, "Team"))
+}
+
+// The Hub's list shape: id, email and added_by (owner or computer), oldest first, and the cap.
+func TestTheHubsListShapeIsIdEmailAddedByAndTheCap(t *testing.T) {
+	sc := &scripted{}
+	h := sc.hub()
+	ctx := context.Background()
+	sc.answer(200, `{"viewers":[{"id":"a","email":"ann@example.com","added_by":"owner"},{"id":"b","email":"bob@example.com","added_by":"computer"}],"cap":25}`, 0)
+	vs, err := h.List(ctx, "lnk", liveHub)
+	require.NoError(t, err)
+	require.Len(t, vs, 2)
+	assert.Equal(t, "computer", vs[1].AddedBy)
+	for _, bad := range []string{
+		`{"viewers":[{"id":"a","email":"ann@example.com","added_by":"someone"}],"cap":25}`,
+		`{"viewers":[{"id":"a","email":"ann@example.com","added_by":"owner","added_at":"x"}],"cap":25}`,
+		`{"viewers":[],"cap":0}`,
+	} {
+		sc.answer(200, bad, 0)
+		_, err := h.List(ctx, "lnk", liveHub)
+		assert.ErrorIs(t, err, live.ErrHubDown, bad)
+	}
+	// a 409 conflict on an add is the one plain refusal
+	sc.answer(409, `{"error":"conflict"}`, 0)
+	_, err = h.Add(ctx, "lnk", liveHub, "c@example.com")
+	assert.ErrorIs(t, err, live.ErrBadViewer)
 }

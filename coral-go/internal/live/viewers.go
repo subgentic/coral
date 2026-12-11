@@ -60,10 +60,9 @@ func (e *RateLimited) Minutes() int {
 
 // Viewer is one named person, as the Hub reports them.
 type Viewer struct {
-	ID           string  `json:"id"`
-	Email        string  `json:"email"`
-	AddedAt      string  `json:"added_at"`
-	LastViewedAt *string `json:"last_viewed_at"`
+	ID      string `json:"id"`
+	Email   string `json:"email"`
+	AddedBy string `json:"added_by"` // "owner" or "computer"
 }
 
 // ViewerHub is the Hub's list of one link's viewers.
@@ -97,9 +96,9 @@ func ValidViewerID(id string) bool { return viewerIDRE.MatchString(id) }
 
 // StatusReply is the Hub's answer to one live call, with its HTTP status and Retry-After (seconds, 0 when none).
 type StatusReply struct {
-	Status      int
-	Body        []byte
-	RetryAfterS int
+	Status int
+	Body   []byte
+	WaitS  int
 }
 
 // StatusTransport is Transport with the status: the Hub's own answers to the viewer calls are told by their status (404 not_live, 429, 503), not by a word in the body.
@@ -170,7 +169,7 @@ func (h TunnelViewerHub) call(ctx context.Context, via, path, link string, body 
 	case rep.Status == http.StatusNotFound && isNotLive(rep.Body):
 		return viewersReply{}, ErrViewersUnsupported // an older Hub, the opt-in off, or below the version floor: all the same bytes
 	case rep.Status == http.StatusTooManyRequests:
-		d := time.Duration(rep.RetryAfterS) * time.Second
+		d := time.Duration(rep.WaitS) * time.Second
 		if d < time.Second {
 			d = time.Second
 		}
@@ -185,6 +184,12 @@ func (h TunnelViewerHub) call(ctx context.Context, via, path, link string, body 
 		return viewersReply{}, ErrHubDown // Live is off on the Hub (its 503 rate_limited), or a read failed
 	case rep.Status == http.StatusConflict || rep.Status == http.StatusBadRequest || rep.Status == http.StatusUnprocessableEntity:
 		return viewersReply{}, ErrBadViewer // the one plain refusal (a revoked name, a full list, a bad address)
+	case change:
+		// a change that took answers exactly 200 {"ok":true}: a 201 or any other body is not that
+		if rep.Status != http.StatusOK || !isOKBody(rep.Body) {
+			return viewersReply{}, ErrHubDown
+		}
+		return viewersReply{OK: true}, nil
 	case rep.Status < 200 || rep.Status > 299:
 		return viewersReply{}, ErrHubDown
 	}
@@ -254,10 +259,33 @@ func (h TunnelViewerHub) Add(ctx context.Context, via, hubLink, email string) (V
 	if r.Error != "" {
 		return Viewer{}, replyError(r)
 	}
-	if r.Viewer == nil {
+	if !r.OK {
 		return Viewer{}, ErrHubDown
 	}
-	return *r.Viewer, nil
+	// the Hub's answer to an add is only {"ok":true}: read the list for the viewer it made
+	vs, err := h.List(ctx, via, hubLink)
+	if err != nil {
+		return Viewer{}, err
+	}
+	for _, v := range vs {
+		if v.Email == e {
+			return v, nil
+		}
+	}
+	return Viewer{}, ErrHubDown
+}
+
+// isOKBody is exactly {"ok":true} (white space around it allowed, nothing else).
+func isOKBody(raw []byte) bool {
+	var r struct {
+		OK bool `json:"ok"`
+	}
+	d := json.NewDecoder(bytes.NewReader(raw))
+	d.DisallowUnknownFields()
+	if d.Decode(&r) != nil || !r.OK || d.More() {
+		return false
+	}
+	return len(bytes.TrimSpace(raw)) == len(`{"ok":true}`) || bytes.Count(raw, []byte(`"ok"`)) == 1
 }
 
 func (h TunnelViewerHub) Remove(ctx context.Context, via, hubLink, viewerID string) error {
@@ -297,7 +325,7 @@ func replyError(r viewersReply) error {
 
 type viewersReply struct {
 	Viewers []Viewer `json:"viewers"`
-	Viewer  *Viewer  `json:"viewer"`
+	Cap     *int     `json:"cap"`
 	OK      bool     `json:"ok"`
 	Error   string   `json:"error"`
 }
@@ -318,7 +346,7 @@ func decodeViewers(raw []byte) (viewersReply, error) {
 		return viewersReply{}, ErrHubDown
 	}
 	check := func(v Viewer) bool {
-		if !ValidViewerID(v.ID) || len(v.AddedAt) > 40 || (v.LastViewedAt != nil && len(*v.LastViewedAt) > 40) {
+		if !ValidViewerID(v.ID) || (v.AddedBy != "owner" && v.AddedBy != "computer") {
 			return false
 		}
 		e, err := NormalizeEmail(v.Email)
@@ -329,7 +357,7 @@ func decodeViewers(raw []byte) (viewersReply, error) {
 			return viewersReply{}, ErrHubDown
 		}
 	}
-	if r.Viewer != nil && !check(*r.Viewer) {
+	if r.Cap != nil && (*r.Cap < 1 || *r.Cap > 100) {
 		return viewersReply{}, ErrHubDown
 	}
 	if len(r.Error) > 32 {
@@ -412,7 +440,7 @@ func (h TunnelViewerHub) CreateLink(ctx context.Context, via, id, team string) e
 	case rep.Status == http.StatusNotFound && isNotLive(rep.Body):
 		return ErrCreateUnavailable
 	case rep.Status == http.StatusTooManyRequests:
-		d := time.Duration(rep.RetryAfterS) * time.Second
+		d := time.Duration(rep.WaitS) * time.Second
 		if d < time.Second {
 			d = time.Second
 		}
@@ -425,7 +453,7 @@ func (h TunnelViewerHub) CreateLink(ctx context.Context, via, id, team string) e
 			return ErrHubDown // Live is off on the Hub
 		}
 		return ErrTryLater // nothing was made
-	case rep.Status >= 200 && rep.Status <= 299:
+	case rep.Status == http.StatusOK && isOKBody(rep.Body):
 		return nil
 	}
 	return ErrHubDown
