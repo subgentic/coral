@@ -19,11 +19,11 @@ export function stableList(host, key, make = () => rowList()) {
 }
 
 export function patchRows(list, items, { key, sig = () => '', build, model }) {
-    const have = new Map([...list.querySelectorAll(':scope > .ir-row')].map(r => [r.dataset.rowKey, r]));
+    const rows = [...list.querySelectorAll(':scope > .ir-row')], have = new Map(rows.map(r => [r.dataset.rowKey, r]));
     let changed = have.size !== items.length;
     const nodes = items.map((item, i) => {
         const k = String(key(item)), s = String(sig(item)), old = have.get(k);
-        if (old && old.dataset.irSig === s) { if (model) rebind(old, model(item)); if (list.children[i] !== old) changed = true; return old; }
+        if (old && old.dataset.irSig === s) { if (model) rebind(old, model(item)); if (rows[i] !== old) changed = true; return old; } // rows[i], not children[i]: a list with a column head (ir-head) first is not changed by it
         const row = build(item); row.dataset.irSig = s; changed = true; return row;
     });
     if (changed) swapRows(list, nodes);
