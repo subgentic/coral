@@ -454,6 +454,7 @@
 .lw-say { margin: 0; }
 /* the Waste table on a phone (the approved stage-2 mock, #21127): each line's label at the left edge and its value at the right, the agent's name in a labeled line too */
 
+@media (pointer: coarse) { #cost-waste .dt-box:not(.dt-folded) .dt-primary { display: inline-flex; align-items: center; min-height: var(--table-touch); } } /* a half card at 1280 keeps its columns (foldAt 22), so on a phone in landscape at large text the agent's name is still a touch target, 44 px, not the 36 px of a text line (task #25699) */
 .cost-export-choices { display: grid; gap: 8px; margin: 12px 0; }
 .modal-content label.cost-export-choice { display: flex; flex-direction: row; align-items: center; gap: 8px; margin: 0; text-align: left; cursor: pointer; }
 .modal-content label.cost-export-choice input[type="radio"] { flex: none; width: auto; margin: 0; }
