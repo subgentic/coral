@@ -24,9 +24,9 @@ var firewallRecheck = []time.Duration{time.Minute, 10 * time.Minute, time.Hour}
 // Public profile (#97, audit G4A): in the log, and on the dashboard through firewall.Warning. It looks once now and again after a minute,
 // ten minutes and an hour, logging only when the finding changes, and it stops when ctx (the server's) ends, so a shutdown leaves no
 // goroutine behind. It only reads: a rule is changed by the person, in an administrator PowerShell, with the command in the warning.
-func startFirewallCheck(ctx context.Context) {
+func startFirewallCheck(ctx context.Context, loopbackOnly bool) {
 	defer safego.Recover("startup/firewall_check")
-	if runtime.GOOS != "windows" {
+	if !firewallCheckApplies(runtime.GOOS, loopbackOnly) {
 		return
 	}
 	// The dashboard test suites (a dev build with CORAL_TEST_HOOKS=1) must not depend on the rules of the machine they run on: a broad rule made by an earlier
@@ -35,6 +35,12 @@ func startFirewallCheck(ctx context.Context) {
 		return
 	}
 	runFirewallChecks(ctx, os.Executable, firewallRecheck)
+}
+
+// firewallCheckApplies: Windows only, and only for a server other computers can reach. While Coral listens on this computer only, a
+// rule for its program lets nobody in, so there is nothing to warn about (task #25803: a new user saw the notice on a loopback server).
+func firewallCheckApplies(goos string, loopbackOnly bool) bool {
+	return goos == "windows" && !loopbackOnly
 }
 
 // runFirewallChecks looks now and after each wait, until ctx ends.

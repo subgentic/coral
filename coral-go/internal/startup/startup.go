@@ -323,7 +323,7 @@ func Start(ctx context.Context, cfg *config.Config, opts Options) (*RunningServe
 	// context.Background().
 	fwCtx, fwCancel := context.WithCancel(ctx)
 	stopFirewall = fwCancel
-	safego.Go("startup/firewall_check", func() { startFirewallCheck(fwCtx) }) // Windows: warn about a firewall rule broader than Coral needs (read-only, #97)
+	safego.Go("startup/firewall_check", func() { startFirewallCheck(fwCtx, config.IsLoopbackHost(cfg.Host)) }) // Windows: warn about a firewall rule broader than Coral needs (read-only, #97)
 	if tlsConfig != nil {
 		for i := range lns {
 			lns[i] = newSniffListener(lns[i], tlsConfig)

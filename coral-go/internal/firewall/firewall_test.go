@@ -9,7 +9,7 @@ import (
 )
 
 const (
-	publicAll   = `v2.10|Action=Allow|Active=TRUE|Dir=In|Protocol=6|Profile=Public|App=C:\program files (x86)\coral\coral-tray.exe|Name=coral-tray|Desc=coral-tray|Defer=User|`
+	publicAll   = `v2.10|Action=Allow|Active=TRUE|Dir=In|Protocol=6|Profile=Public|App=C:\program files\coral\coral-tray.exe|Name=coral-tray|Desc=coral-tray|Defer=User|`
 	privateAll  = `v2.10|Action=Allow|Active=TRUE|Dir=In|Protocol=6|Profile=Private|App=C:\Program Files\Coral\coral.exe|Name=coral|`
 	privatePort = `v2.10|Action=Allow|Active=TRUE|Dir=In|Protocol=6|Profile=Private|LPort=8420|App=C:\Program Files\Coral\coral.exe|Name=coral 8420|`
 	publicPort  = `v2.10|Action=Allow|Active=TRUE|Dir=In|Protocol=6|Profile=Public|LPort=8420|App=C:\Program Files\Coral\coral.exe|Name=coral p|`
@@ -34,7 +34,7 @@ func TestParseRuleReadsTheFieldsCoralLooksAt(t *testing.T) {
 	assert.True(t, r.Allow && r.Active && r.Inbound)
 	assert.Equal(t, []string{"Public"}, r.Profiles)
 	assert.Empty(t, r.LPorts)
-	assert.Equal(t, `C:\program files (x86)\coral\coral-tray.exe`, r.App)
+	assert.Equal(t, `C:\program files\coral\coral-tray.exe`, r.App)
 	assert.Equal(t, []string{"8420"}, rule(t, "a", anyProfile).LPorts, "the v2.10 port field")
 
 	for _, bad := range []string{"", "garbage", "v1.0", "no-version|Action=Allow"} {
@@ -110,6 +110,16 @@ func TestACoralBuildBesideTheRunningExecutableCounts(t *testing.T) {
 	assert.Len(t, Assess([]Rule{dev}, `D:\software\coral\coral-go\coral.exe`), 1, "a coral*.exe in the running executable's folder")
 	assert.Empty(t, Assess([]Rule{dev}, `C:\elsewhere\coral.exe`), "a coral*.exe in another folder is not Coral's")
 	assert.Empty(t, Assess([]Rule{dev}, ""))
+}
+
+// Task #25803 (walk #24731): a firewall rule is about one program file, so a rule for a copy of Coral in another folder (another user's
+// install or dev build on a shared computer, an old install) does not let anyone reach this one. It is not this Coral's to warn about.
+func TestARuleForACoralProgramInAnotherFolderIsNotAFinding(t *testing.T) {
+	theirs := rule(t, "a", `v2.10|Action=Allow|Active=TRUE|Dir=In|Protocol=6|Profile=Public|App=D:\software\coral\coral-go\coral.exe|Name=coral|`)
+	tray := rule(t, "b", `v2.10|Action=Allow|Active=TRUE|Dir=In|Protocol=6|Profile=Public|App=C:\Program Files (x86)\Coral\coral-tray.exe|Name=coral-tray|`)
+	assert.Empty(t, Assess([]Rule{theirs, tray}, `D:\coral-link-runs\coralwalk\w24731\app\coral.exe`))
+	mine := rule(t, "c", `v2.10|Action=Allow|Active=TRUE|Dir=In|Protocol=6|Profile=Public|App=d:\Coral-Link-Runs\coralwalk\w24731\app\coral-tray.exe|Name=coral-tray|`)
+	assert.Len(t, Assess([]Rule{theirs, mine}, `D:\coral-link-runs\coralwalk\w24731\app\coral.exe`), 1, "a Coral program beside this one, whatever the case of its path")
 }
 
 func TestFixNamesTheRuleExactlyAndMessageListsEachRule(t *testing.T) {

@@ -23,6 +23,7 @@ const DATABASE = 'The sessions database is damaged (page 12 is corrupt). Stop Co
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
             await waitFor(`!!document.getElementById('agent-search-input')`, 'the page', 15000);
             if (fs) await ev(`document.documentElement.style.fontSize = ${JSON.stringify(fs)}; true`);
+            await ev(`localStorage.removeItem('coral-firewall-dismissed'); true`); // the × below remembers the firewall warning (task #25803): each case starts with none dismissed
             await ev(`(async () => { const m = await import((window.__coralStatic || '/static/') + 'update_check.js'); m.showSecurityWarning(${JSON.stringify(SECURITY)}); m.showFirewallWarning(${JSON.stringify(FIREWALL)}); m.showDatabaseWarning(${JSON.stringify(DATABASE)}); return true; })()`);
             await waitFor(`document.querySelectorAll('.security-warning-toast').length === 3`, 'three warnings');
             const m = await ev(`(() => { const r = [...document.querySelectorAll('.security-warning-toast')].map(t => { const b = t.getBoundingClientRect(); const c = t.querySelector('.update-toast-close'); const cb = c.getBoundingClientRect(); const txt = t.querySelector('.security-warning-text');
@@ -76,5 +77,5 @@ const DATABASE = 'The sessions database is damaged (page 12 is corrupt). Stop Co
         assert.ok(!/hooks/.test(row.text), 'plain words, not the word hooks');
         assert.ok(row.right <= row.vw + 1, 'the row fits a phone width');
         console.log('   ✓');
-    } finally { await Emulation.setEmulatedMedia({ features: [] }).catch(() => {}); await Emulation.clearDeviceMetricsOverride().catch(() => {}); await client.close(); }
+    } finally { await ev(`localStorage.removeItem('coral-firewall-dismissed'); true`).catch(() => {}); await Emulation.setEmulatedMedia({ features: [] }).catch(() => {}); await Emulation.clearDeviceMetricsOverride().catch(() => {}); await client.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

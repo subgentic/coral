@@ -13,7 +13,7 @@ package firewall
 
 import (
 	"fmt"
-	"path/filepath"
+	"path"
 	"strings"
 	"sync"
 
@@ -74,24 +74,23 @@ type Finding struct {
 	Why  string // "on the Public profile, for every port"
 }
 
-// coralPrograms are the executables of Coral's that listen or may be started to: the rule is about the program, wherever it is installed.
+// coralPrograms are the executables of Coral's that listen or may be started to.
 var coralPrograms = map[string]bool{"coral.exe": true, "coral-tray.exe": true, "coral-app.exe": true, "launch-coral.exe": true}
 
-// namesCoral reports whether app is one of Coral's programs: by name, or any coral*.exe beside the running executable exe (a
-// renamed or dev build such as coral-fix-ready.exe).
+// namesCoral reports whether app is one of this Coral's programs: one of coralPrograms, or any coral*.exe (a renamed or dev build such as
+// coral-fix-ready.exe), in the running executable exe's own folder. A rule is about one program file, so a rule for a copy of Coral in
+// another folder (another user's install or dev build on a shared computer, an old install) lets nobody reach this one (task #25803).
 func namesCoral(app, exe string) bool {
-	if app == "" {
+	if app == "" || exe == "" {
 		return false
 	}
-	base := strings.ToLower(filepath.Base(strings.ReplaceAll(app, `\`, "/")))
-	if coralPrograms[base] {
-		return true
+	split := func(p string) (string, string) {
+		p = strings.ToLower(path.Clean(strings.ReplaceAll(p, `\`, "/")))
+		return path.Dir(p), path.Base(p)
 	}
-	if exe != "" && strings.HasPrefix(base, "coral") && strings.HasSuffix(base, ".exe") {
-		dir := strings.ToLower(filepath.Dir(strings.ReplaceAll(app, `\`, "/")))
-		return dir == strings.ToLower(filepath.Dir(strings.ReplaceAll(exe, `\`, "/")))
-	}
-	return false
+	dir, base := split(app)
+	exeDir, _ := split(exe)
+	return dir == exeDir && (coralPrograms[base] || strings.HasPrefix(base, "coral") && strings.HasSuffix(base, ".exe"))
 }
 
 func (r Rule) onPublic() bool {

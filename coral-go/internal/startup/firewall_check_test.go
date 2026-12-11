@@ -152,3 +152,12 @@ func TestCheckFirewallSaysNothingWhenTheRulesAreNarrowAndKeepsGoingOnAReadError(
 	assert.Contains(t, out.String(), "could not read the Windows Firewall rules")
 	assert.Empty(t, firewall.Warning(), "an unreadable store is not a finding")
 }
+
+// Task #25803 (walk #24731): a server that listens on this computer only is reached by nobody through the firewall, so a rule for its
+// program is nothing to warn about, and the check does not run. Only Windows has the check at all.
+func TestTheFirewallCheckRunsOnlyForAWindowsServerOthersCanReach(t *testing.T) {
+	assert.False(t, firewallCheckApplies("windows", true), "loopback only: no notice")
+	assert.True(t, firewallCheckApplies("windows", false), "listening on the network")
+	assert.False(t, firewallCheckApplies("darwin", false))
+	assert.False(t, firewallCheckApplies("linux", false))
+}
