@@ -49,6 +49,15 @@ const { coralReady } = require('./helpers/wait');
             out.cbKept = l2.querySelector('[data-row-key="p"]') === nodeP;
             nodeP.querySelector('.ir-name').click(); nodeP.querySelector('[data-ir-ctl=star]')?.click();
             out.calls = calls.join(',');
+            // the production path (teamsNode): the second draw has the same display signature, so patchRows is skipped, and a click still runs the SECOND draw's callbacks
+            const TL = await import(${S} + 'teams_list.js'), tcalls = [];
+            const mk = tag => ({ key: 'zz-team', name: 'ZZ Team', archived: false, starred: false, stamp: '', host: '', actions: [], open: () => tcalls.push('open:' + tag), star: () => tcalls.push('star:' + tag) });
+            const w1 = TL.teamsNode([mk('old')], {}); document.body.append(w1);
+            const r1 = w1.querySelector('.ir-row');
+            const w2 = TL.teamsNode([mk('new')], {});
+            out.tlKept = w2.querySelector('.ir-row') === r1;
+            r1.querySelector('.ir-name').click(); r1.querySelector('[data-ir-ctl=star]')?.click();
+            out.tcalls = tcalls.join(',');
             return out; })()`);
         check(r.sameList, `one list element per host and key: ${JSON.stringify(r)}`);
         check(r.first === true && r.second === true && r.third === false, `the guard says changed, changed, then nothing changed: ${JSON.stringify(r)}`);
@@ -57,6 +66,7 @@ const { coralReady } = require('./helpers/wait');
         check(r.swapped === true && r.swappedOrder === 'z,x,y', `a reorder is a change and is put in order: ${JSON.stringify(r)}`);
         check(r.guardWithRows && !r.guardOtherSig && !r.guardNoRows, `unchanged() needs the same signature AND the rows there: ${JSON.stringify(r)}`);
         check(r.cbKept && r.cbChanged === false && r.calls.startsWith('new') && !r.calls.includes('old'), `a reused row keeps its node but its click runs the new item's callback: ${JSON.stringify(r)}`);
+        check(r.tlKept && r.tcalls.startsWith('open:new') && !r.tcalls.includes('old'), `teamsNode with an unchanged signature keeps the row and a click runs the new draw's callbacks: ${JSON.stringify([r.tlKept, r.tcalls])}`);
         check(r.empty === 'Nothing here.Add one.' && r.loading === 'loading-indicator' && r.error === 'alert:1', `empty, loading and error lines: ${JSON.stringify(r)}`);
     } finally { await client.close(); }
     if (problems.length) { console.error('FAIL\n  ' + problems.join('\n  ')); process.exit(1); }
