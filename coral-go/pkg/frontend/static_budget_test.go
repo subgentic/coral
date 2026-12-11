@@ -59,7 +59,8 @@ const (
 	// task #25130: the Markdown Live editor (vendored ProseMirror, 217,022 bytes, loaded only when Live is picked, plus artifact_markdown_pm.js, artifact_markdown_pm_md.js and their styles) brings the measured
 	// tree to 9,261,649 bytes (200,273 over); plus 64 KiB rounded to KiB under the standing policy. Startup JS/CSS caps are unchanged.
 	// task #25461: has_flags.js (9,982 bytes, lazy) and the data-kids/data-deep attribute selectors that replace 319 :has() rules bring the measured tree to 9,400,613 bytes (1,317 over); plus 64 KiB rounded to KiB under the standing policy. Startup JS/CSS caps are unchanged. Picked onto v2.1.38 after v2.1.37 raised the budget to 9,470,976, which already covers it, so that value stays.
-	staticBudget = 9_470_976
+	// task #25813: the Calendar on Chats, Activity and Artifacts (calendar_panel.js and calendar_button.js lazy, the month's styles, the day reads) on the v2.1.40 trial bring the measured tree to 9,475,040 bytes (4,064 over); plus 64 KiB under the standing policy. Startup JS/CSS caps are unchanged.
+	staticBudget = 9_540_608
 	// fileBudget is the most one embedded file may hold (the CodeMirror bundle, the largest, is ~1 MB).
 	fileBudget = 1536 << 10
 	// budgetWarnRoom is the room under which the test warns, and budgetPolicyRoom the room a raise leaves.
