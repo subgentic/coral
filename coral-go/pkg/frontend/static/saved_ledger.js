@@ -7,7 +7,7 @@ const modeRows = withRowModes(['name','status','team','agent','updated','star'])
 import { importOnce } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
 await loadStyles('saved_ledger.css'); // the count line and the kind switch
-const { swapRows } = await importOnce('./inbox_row.js');
+const LB = await importOnce('./list_base.js'); // rows reused by key (task #25755, clean-up slice 6)
 const { artifactTypeTone } = await importOnce('./artifact_icon_kind.js');
 
 /** A file's kind (the glyph): a picture, a web page, a table, code, else a document. */
@@ -39,10 +39,11 @@ export function toRow(r) {
     };
 }
 
-/** Fill host with the rows, in the order given; a redraw swaps the rows of the list already there (focus and scroll kept, spec section 4.1). */
+/** Fill host with the rows, in the order given; a redraw keeps the row of each item whose drawn facts did not change (its callbacks the new ones) and swaps in the rest (focus and scroll kept, spec section 4.1). */
 export function fillSavedLedger(host, rows, x) {
     let list = host.querySelector(':scope > .saved-ledger');
     if (!list) { list = modeRows.rowList({ tag: 'div', label: `Saved, ${rows.length}`, star: true, cls: 'saved-ledger' }); host.replaceChildren(list); }
     else list.setAttribute('aria-label', `Saved, ${rows.length}`);
-    swapRows(list, rows.map(r => modeRows.rowOf(toRow(r), x.phone != null ? { phone: x.phone } : {}).row));
+    const o = x.phone != null ? { phone: x.phone } : {};
+    LB.patchRows(list, rows.map(toRow), { key: m => m.key, sig: m => LB.rowSig(m, o), build: m => modeRows.rowOf(m, o).row, model: m => m });
 }
