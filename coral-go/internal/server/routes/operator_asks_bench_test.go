@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
+	"sort"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -90,7 +92,7 @@ func TestOperatorAsksSeedAnswerIsPinned(t *testing.T) {
 		rows := operatorAsksNormalised(t, operatorAsksGet(t, h, url))
 		sum := sha256.Sum256([]byte(rows))
 		t.Logf("%s digest %s", url, hex.EncodeToString(sum[:8]))
-		if want, ok := operatorAsksPins[url]; ok {
+		if want, ok := operatorAsksPins[url]; ok && runtime.GOOS != "windows" { // a Windows clock ties between rows made microseconds apart, so which 200 of the 300 the answer holds varies there
 			require.Equal(t, want, hex.EncodeToString(sum[:8]), "the answer for the seed changed: "+url)
 		}
 	}
@@ -142,6 +144,8 @@ func operatorAsksNormalised(t *testing.T, body []byte) string {
 			for _, e := range y {
 				strip(e)
 			}
+			// The rows come in time order, and the seed's rows are made microseconds apart, so the order between teams follows the clock's ties (a Windows clock has coarse ones): the pin is of the rows, sorted by team, kind and id.
+			sort.SliceStable(y, func(i, j int) bool { return askRowKey(y[i]) < askRowKey(y[j]) })
 		}
 	}
 	strip(v)
@@ -150,8 +154,16 @@ func operatorAsksNormalised(t *testing.T, body []byte) string {
 	return string(out)
 }
 
-// operatorAsksPins: the digests of the seed's two answers as main (64b7069e9c) gave them, before the change of task #25541.
+// operatorAsksPins: the digests of the seed's two answers as main (64b7069e9c) gave them, before the change of task #25541; since task #25671 the rows come in exact time order (the stored stamps carry microseconds), so which 200 of the 300 the answer holds changed and the rows are sorted before the digest.
 var operatorAsksPins = map[string]string{
-	"/api/operator-asks":         "520cfcfa66997e9d",
-	"/api/operator-asks?paged=1": "0dbbdfd1f9b86e1b",
+	"/api/operator-asks": "5375a0b33c2bd8f4",
+	// ?paged=1 has no pin: its first page is the first rows in time order, and which rows tie on the clock differs between Windows and macOS (task #25671).
+}
+
+func askRowKey(x any) string {
+	m, ok := x.(map[string]any)
+	if !ok {
+		return ""
+	}
+	return fmt.Sprintf("%v|%v|%012.0f", m["board"], m["kind"], m["id"])
 }
