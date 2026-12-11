@@ -15,7 +15,7 @@ const SHORT = 'fix/header';
     const { Input } = client;
     const results = [];
     const check = (label, cond, detail) => { results.push(!!cond); console.log(`[${cond ? 'PASS' : 'FAIL'}] ${label}${detail !== undefined ? ' — ' + detail : ''}`); };
-    const shot = async name => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const sleep = ms => new Promise(r => setTimeout(r, ms)); // sleep-ok: a layout settle after a resize or a theme change
     const theme = name => ev(`(async () => { const m = await import((window.__coralStatic || '/static/') + 'settings_core.js'); m.clearCustomThemeVars && m.clearCustomThemeVars(); m.applyTheme(${JSON.stringify(name)}); return true; })()`);
     const move = async (x, y) => { await Input.dispatchMouseEvent({ type: 'mouseMoved', x, y }); await sleep(120); }; // sleep-ok: the :hover state after a pointer move

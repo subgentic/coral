@@ -11,7 +11,7 @@ const { connect } = require('./agent_view_harness');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
-    const shot = async name => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const base = o => Object.assign({ name: 'coral-go', display_name: '', agent_type: 'claude', summary: 'Review diff', model: 'claude-opus-5-5', branch: 'main', repo_name: 'coral', working_directory: '/work/coral-project', context_pct: 10, working: false, waiting_for_input: false, not_started: false, stuck: false, sleeping: false, awaiting_user: false, done: false, board_project: 'indent-team', board_unread: 0 }, o);
     const ROWS = [
         base({ session_id: 'h1', display_name: 'Orchestrator', board_unread: 2, staleness_seconds: 360, skipped_send: { why: 'a prompt is open', what: 'nudge' } }),

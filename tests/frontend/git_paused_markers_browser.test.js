@@ -27,7 +27,7 @@ const { coralReady } = require('./helpers/wait');
         assert.match(pausedBadge.title, /Refresh or Turn on live updates/, `with where to turn it on: ${pausedBadge.title}`);
         assert.ok(badges.some(b => /^2 changed$/.test(b.text) && !/paused/.test(b.cls)), `and the other folder is as it was: ${JSON.stringify(badges)}`);
         // the agent header and the terminal header (task #23179, the Operator: "I don't want any of that info up there"): only repo : branch, no worktree tag, no ahead/behind, no uncommitted count, no paused marker; that is in the status panel and Files. 1280 and 390, both themes
-        const shot = async name => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+        const shot = require('./helpers/browser_shot')(Page);
         for (const [w, mobile] of [[1280, false], [390, true]]) for (const theme of ['dark', 'light']) {
             const tag = `${w}-${theme}`;
             await Emulation.setDeviceMetricsOverride({ width: w, height: 900, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });

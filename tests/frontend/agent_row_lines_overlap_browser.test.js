@@ -11,7 +11,7 @@ const { framesJs } = require('./helpers/wait');
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const found = [];
-    const shot = async name => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const base = o => Object.assign({ name: 'coral-go', display_name: '', agent_type: 'claude', summary: 'Review diff', model: 'claude-opus-4-6', effort: 'high', branch: 'main', repo_name: 'coral', working_directory: '/work/coral-project', context_pct: 10, working: true, waiting_for_input: false, not_started: false, stuck: false, sleeping: false, awaiting_user: false, done: false, board_project: 'Dash-devbox-team', board_unread: 0, staleness_seconds: 30 }, o);
     const HELD = { why: 'a prompt is open', what: 'nudge' };
     const ROWS = [

@@ -38,7 +38,7 @@ const ROOT = '/work/demo/projects/queue-service';
         await ev(`window.__m.add('dock-a', 'A', 3, { sleeping: false, session_id: 'dock-a-id' }); true`);
         await waitFor(`(window.__qaState.liveSessions || []).some(s => s.name === 'dock-a')`, 'the agent', 10000);
         await ev(`window.selectLiveSession('dock-a', 'claude', 'dock-a-id', 'local'); true`);
-        const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; require('node:fs').mkdirSync(d, { recursive: true }); require('node:fs').writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+        const shot = require('./helpers/browser_shot')(Page);
         const openTab = async tab => {
             await ev(`(() => { const d = document.getElementById('agentic-state'); if (d.getBoundingClientRect().width < 50 || d.classList.contains('collapsed')) { const b = document.getElementById('panel-toggle-btn') || document.getElementById('popout-panel-toggle-btn'); if (b) b.click(); } window.switchAgenticTab(${JSON.stringify(tab)}, 'top'); return true; })()`);
         };

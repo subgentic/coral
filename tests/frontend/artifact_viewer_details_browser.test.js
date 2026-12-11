@@ -12,7 +12,7 @@ const HEX = 'd'.repeat(64);
     const ev = async expression => { const r = await Runtime.evaluate({ expression, returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails)); return r.result.value; };
     const { waitFor, coralReady } = require('./helpers/wait').bind(ev);
     const S = `(window.__coralStatic||'/static/')`;
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; require('node:fs').mkdirSync(d, { recursive: true }); require('node:fs').writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     try {
         await Promise.all([Page.enable(), Runtime.enable()]);
         for (const [w, h, mobile] of [[1440, 900, false], [390, 844, true]]) {

@@ -13,7 +13,7 @@ const { coralReady } = require('./helpers/wait');
     const problems = [];
     const sleep = ms => new Promise(r => setTimeout(r, ms)); // sleep-ok: a key's answer and the redraw after it
     const key = async (k, code, text) => { const base = { key: k, code: k === 'Tab' ? 'Tab' : k, windowsVirtualKeyCode: code }; await Input.dispatchKeyEvent({ type: 'keyDown', ...base, ...(text ? { text } : {}) }); await Input.dispatchKeyEvent({ type: 'keyUp', ...base }); await sleep(60); }; // sleep-ok: the answer, the announcement and the redraw come a moment after the key
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Emulation.setFocusEmulationEnabled({ enabled: true });
         for (const [w, h, mobile] of [[1280, 900, false], [390, 844, true]]) {

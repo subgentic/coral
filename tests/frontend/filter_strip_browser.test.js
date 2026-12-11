@@ -10,7 +10,7 @@ const BOARD = 'filter-strip-' + Date.now().toString(36);
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const problems = [];
     const check = (ok, what) => { if (!ok) problems.push(what); };
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; require('node:fs').mkdirSync(d, { recursive: true }); require('node:fs').writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [label, w, theme, zoom, mobile] of [['1440 dark', 1440, 'dark', ''], ['1440 light', 1440, 'light', ''], ['1440 200% text', 2600, 'dark', '200%'], ['390 touch dark', 390, 'dark', '', true], ['390 touch light', 390, 'light', '', true]]) {

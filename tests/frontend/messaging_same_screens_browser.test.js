@@ -10,7 +10,7 @@ const { coralReady } = require('./helpers/wait');
     const failures = [];
     const check = require('./helpers/browser_check')(failures);
     const S = `(window.__coralStatic || '/static/')`, TEAM = 'xt11788';
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; require('node:fs').mkdirSync(d, { recursive: true }); require('node:fs').writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     // what a screen says about the two switches: their labels, whether each is on, their help lines, and the line about this computer
     const read = host => ev(`(() => { const h = document.querySelector(${JSON.stringify(host)}), sw = k => h.querySelector('[name="' + k + '"]'), words = k => { const i = sw(k); if (!i) return null; return { label: ((document.getElementById(i.getAttribute('aria-labelledby') || '') || {}).textContent || '').trim(), on: i.checked, help: ((i.getAttribute('aria-describedby') || '').split(' ').map(id => (document.getElementById(id) || {}).textContent || '').join(' ')).replace(/\\\\s+/g, ' ').trim() }; };
         const line = h.querySelector('.xt-reach-here'); return { m: words('cross_team_messaging'), f: words('cross_team_artifacts'), here: line ? line.textContent.replace(/\\\\s+/g, ' ').trim() : null, text: h.textContent }; })()`);

@@ -9,7 +9,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const Input = client.Input;
     const problems = []; const check = (ok, what) => { if (!ok) problems.push(what); };
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; require('node:fs').mkdirSync(d, { recursive: true }); require('node:fs').writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [label, w, h, theme, zoom, mobile] of [['1440 dark', 1440, 900, 'dark', ''], ['1440 light', 1440, 900, 'light', ''], ['1440 200% text', 1440, 700, 'dark', '200%'], ['390 touch dark', 390, 640, 'dark', '', true], ['390 touch light', 390, 640, 'light', '', true]]) {

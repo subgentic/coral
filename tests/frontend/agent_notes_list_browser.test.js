@@ -9,7 +9,7 @@ const { coralReady } = require('./helpers/wait');
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const S = `(window.__coralStatic || '/static/')`;
     const cards = () => ev(`[...document.querySelectorAll('#note-md-rendered .note-card:not(.note-card-editing)')].map(c => ({ time: c.querySelector('.note-card-time').textContent, title: c.querySelector('.note-card-time').title, text: c.querySelector('.note-card-body').textContent.trim() }))`);
-    const shot = async name => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const count = () => ev(`document.getElementById('note-bar-count').textContent`);
     try {
         await Page.enable();

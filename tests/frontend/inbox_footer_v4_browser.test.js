@@ -12,7 +12,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
     const team = 'hover-' + Date.now().toString(36);
     const check = require('./helpers/browser_check')(failures);
     const T = '#group-table-view';
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; require('node:fs').mkdirSync(d, { recursive: true }); require('node:fs').writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const S = `(window.__coralStatic || '/static/')`;
     const checkFooterOrder = async label => {
         const rows = await ev(`(() => [...document.querySelectorAll('${T} .inbox-v4-footer')].map(f=>{const bs=[...f.querySelectorAll('button')].filter(b=>b.getClientRects().length&&getComputedStyle(b).visibility!=='hidden'),more=bs.find(b=>b.matches('.inbox-row-more-toggle'));return {types:bs.map(b=>b.matches('.inbox-bookmark')?'Save':b.matches('.inbox-review-star')?'Star':b.matches('.inbox-row-more-toggle')?'More':b.textContent.trim()),rightmost:!more||bs.every(b=>b===more||b.getBoundingClientRect().right<=more.getBoundingClientRect().left+1),hasMore:!!more};}))()`);
