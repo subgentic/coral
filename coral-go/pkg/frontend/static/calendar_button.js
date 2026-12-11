@@ -4,6 +4,7 @@
  *
  *   const cal = attachCalendar(bar, { key, noun, plural, range: () => ({ from, to }) | null, pick: range => ..., read: (month, tz) => Promise<{ days }>, container: () => the list's box,
  *                                     after: () => the bar's node when it is in that box, focusList: () => the first row takes the focus })
+ *   opts.toggled(open)  optional: the month was shown or put away (a list that lays its columns out for the narrower width beside it draws again)
  *   cal.sync()     after the owner drew its list: the button's mark, the panel's picked days, the panel put back beside the list
  *   cal.refresh()  the list's other filters changed: the month's dots are read again */
 import { importOnce } from './import_once.js';
@@ -57,7 +58,7 @@ export function attachCalendar(bar, opts) {
         if (box && box !== c) box.classList.remove('cal-split');
         box = c; if (!c) return;
         c.classList.toggle('cal-split', open && !!panel);
-        if (!panel || !open) return;
+        if (!panel) return; // shut, the month stays in the box, hidden: the button's aria-controls names it, and a list drawn again under it must not drop it
         const lead = opts.after?.(); // the bar, where it is in the same box: the month goes under it, the bar spans both columns
         if (lead && lead.parentNode === c) { if (lead.nextSibling !== panel.node) lead.after(panel.node); } else if (c.firstChild !== panel.node) c.prepend(panel.node);
     };
@@ -92,8 +93,8 @@ export function attachCalendar(bar, opts) {
         open = next;
         if (remember) { if (open) browserLocal.set(openKey(opts.key), '1'); else browserLocal.remove(openKey(opts.key)); }
         words();
-        if (open) { const p = await load(); if (!open) return; place(); p.show(); if (focusGrid) p.focusDay(); }
-        else if (panel) { panel.hide(); place(); if (focusButton) btn.focus(); }
+        if (open) { const p = await load(); if (!open) return; place(); p.show(); opts.toggled?.(true); if (focusGrid) p.focusDay(); }
+        else if (panel) { panel.hide(); place(); opts.toggled?.(false); if (focusButton) btn.focus(); }
     }
     btn.addEventListener('click', () => setOpen(!open, { focusGrid: !open }));
     // the list's rows: Esc goes back to the day in the grid (the mock's keyboard: "Esc from the list back to the day in the grid")

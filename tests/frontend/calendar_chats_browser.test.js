@@ -96,6 +96,15 @@ const CLOCK = `(() => { const R = Date, off = new R(2026, 11, 10, 12, 0, 0).getT
             check(`${label}: Tue 8 is the picked day`, /is-picked/.test(p8.cls) && p8.sel === 'true', JSON.stringify(p8));
             await waitFor(`document.querySelectorAll('#group-table-view button.dt-primary').length === 7`, 'the seven chats of Tue 8', 6000);
             check(`${label}: the list shows the seven chats of that day`, (await ev(`document.querySelectorAll('#group-table-view button.dt-primary').length`)) === 7);
+            // the count with a date on: the day's chats of the folder's own total, "7 of 35" (the mock's "7 of 212"; review of task #25813)
+            await waitFor(`(document.querySelector('#group-table-view .inbox-folder-head .session-group-count')?.textContent || '') === '7 of ${ROWS.length}'`, 'the count "7 of N"', 6000).catch(() => {});
+            const countNow = await ev(`document.querySelector('#group-table-view .inbox-folder-head .session-group-count')?.textContent || ''`);
+            check(`${label}: with a day on, the count reads "7 of ${ROWS.length}" (the folder's own total)`, countNow === `7 of ${ROWS.length}`, countNow);
+            if (w === 1280) { // beside the month a row keeps its agent, as the mock does (review of task #25813: every row lost its agent name with the month open)
+                const a = await ev(`(() => { const cells = [...document.querySelectorAll('#group-table-view .dt-table tbody td[data-key="agent"]')]; return { n: cells.length, shown: cells.filter(c => c.getClientRects().length && getComputedStyle(c).display !== 'none' && c.textContent.trim()).length,
+                    over: [...document.querySelectorAll('#group-table-view .dt-table')].some(t => t.scrollWidth > t.parentElement.clientWidth + 1) }; })()`);
+                check(`${label}: with the month open every row still shows its agent, and the table fits beside it`, a.n === 7 && a.shown === 7 && !a.over, JSON.stringify(a));
+            }
             await shot(`calendar-chats-day-${w}-${theme}`);
 
             // the keyboard: one Tab stop; arrows a day or a week; Home today; PageDown the next month; Shift and arrows stretch; Enter picks and goes to the first row; Esc back and closed

@@ -62,6 +62,18 @@ func TestActivityCalendarCountsAreTheDaysLists(t *testing.T) {
 		}
 		assert.Equal(t, 3, sum, tz)
 	}
+	// count=1 (task #25813): the number of actions the list holds, under its team and action filters, and the days when from and to are given; the Calendar's "5 of 148"
+	require.NoError(t, bs.RecordActivity(ctx, board.ActivityMeta{Actor: "local", Source: "local"}, board.ActDeny, "permission", "9", "", "other"))
+	code, n := get("count=1")
+	require.Equal(t, 200, code, n)
+	assert.Equal(t, float64(4), n["count"], "every action")
+	assert.Nil(t, n["actions"], "a count, not the rows")
+	code, n = get("count=1&team=team")
+	require.Equal(t, 200, code, n)
+	assert.Equal(t, float64(3), n["count"], "the team's")
+	code, n = get("count=1&from=2020-01-01&to=2020-01-31&tz=UTC")
+	require.Equal(t, 200, code, n)
+	assert.Equal(t, float64(0), n["count"], "nothing on those days")
 	code, cal := get("calendar=2020-01")
 	require.Equal(t, 200, code)
 	assert.Empty(t, cal["days"], "a month with nothing has no days")

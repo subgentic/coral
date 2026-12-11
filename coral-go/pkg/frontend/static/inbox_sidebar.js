@@ -1064,7 +1064,7 @@ const chatFiltersOf = key => { if (!chatFilters.has(key)) chatFilters.set(key, {
 /** A chat folder read to the end with nothing on the picked days: the Calendar's one quiet line with Clear the date, not the folder's own empty words (the mock's empty day, task #25813). */
 function chatDayEmpty(key, spec) {
     const cal = chatCals.get(key);
-    if (!spec || !cal || !CB.rangeOf(chatFiltersOf(key)) || spec.rows.length || spec.count !== 0) return spec;
+    if (!spec || !cal || !CB.rangeOf(chatFiltersOf(key)) || spec.rows.length || Number.parseInt(spec.count, 10) !== 0) return spec; // the count is 0, or "0 of 212" with a date on
     return { ...spec, empty: undefined, node: () => cal.emptyNote() };
 }
 /** A chat folder's toolbar (#8603): the search and the Filters icon beside it (CLI, Agent, Tag, Dates: the fields the folder does not already decide), the chips below; one bar per folder, kept. */
@@ -1090,6 +1090,7 @@ function inboxChatsToolbar(key) {
             range: () => CB.rangeOf(chatFiltersOf(key)),
             pick: r => { const next = CF.clean({ ...chatFiltersOf(key), from: r?.from || '', to: r?.to || '' }); tb.bar.set(next); changed(next); },
             read: (month, tz) => CH.readChatDays(key, chatFiltersOf(key).q, { ...CF.toParams(key, chatFiltersOf(key)), ...(multipleServers() && chatFiltersOf(key).server ? { server: chatFiltersOf(key).server } : {}) }, month, tz),
+            toggled: on => { CH.setCalendarOpen(key, on); if (group === key) renderInboxNav(true); }, // beside the month the table keeps the mock's columns at narrower widths
             container: tableHost, after: () => tb.bar.node, focusList: focusFirstRow }));
     }
     queueMicrotask(() => chatCals.get(key)?.sync()); // once the table under the bar is drawn: the month goes back beside it
