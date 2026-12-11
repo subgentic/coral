@@ -14,6 +14,7 @@ import { registerUnsavedWork } from './update_banner.js';
 const { drawPublisherTrust } = await importOnce('./codex_publisher_trust.js');
 
 const { drawPictureTray } = await importOnce('./picture_tray.js');
+const { drawOnlyReject } = await importOnce('./only_reject_card.js');
 const bySession = new Map(); // session_id -> { list: [{ path, filename, artifact, previewUrl }], uploading: n }
 const slot = sid => { let s = bySession.get(sid); if (!s) { s = { list: [], uploading: 0 }; bySession.set(sid, s); } return s; };
 
@@ -50,6 +51,7 @@ function unreadableCard(card, sid) {
 export function drawCardImages(card, sid) {
     drawPublisherTrust(card, promptOptionsBySession.get(sid)?.po);
     unreadableCard(card, sid);
+    drawOnlyReject(card, pendingToolBySession.get(sid), promptOptionsBySession.get(sid)); // Reject and Open terminal together, the note in a calm box (task #25811)
     checkAgain(card, sid);
     const s = slot(sid);
     for (const form of card.querySelectorAll('.cni-text-form')) {
