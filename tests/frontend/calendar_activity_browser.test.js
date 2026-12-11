@@ -73,7 +73,7 @@ const CLOCK = `(() => { const R = Date, off = new R(2026, 11, 10, 12, 0, 0).getT
             check(`${label}: Tue 8 (5 items) has three dots and +2, heard as "Tuesday 8 December, 5 items"`, c.eight === 3 && c.more8 === '+2' && c.label8 === 'Tuesday 8 December, 5 items', JSON.stringify(c));
             check(`${label}: an empty day is quiet; the legend says items and has the count line`, c.six && /one dot = one item/.test(c.legend) && /ten or more/.test(c.legend), JSON.stringify(c));
             check(`${label}: nothing is wider than the screen`, c.over <= 0, String(c.over));
-            if (!mobile) { const fl = await ev(floatProbe('.inbox-folder-toolbar .list-bar-calendar')); check(`${label}: open, the floating month is right under the Calendar button, beside it, and all in the window (Fable on 07f6aae004)`, fl.rightUnder && fl.besideBtn && fl.inView && fl.cut <= 1, JSON.stringify(fl)); }
+            if (!mobile) { const fl = await ev(floatProbe('.inbox-folder-toolbar .list-bar-calendar')); check(`${label}: open, the floating month is over the left sidebar, its width, level with the Calendar button, and all in the window (the Operator on side-by-side v4)`, fl.spot === 'sidebar' && fl.ok && fl.inView && fl.cut <= 1, JSON.stringify(fl)); }
             { const sc = await ev(searchClearProbe('.inbox-folder-toolbar .list-bar-calendar', '.inbox-folder-toolbar')); check(`${label}: the Calendar button and the search box do not overlap, and the search is more than a stub`, sc.apart && sc.wide, JSON.stringify(sc)); }
             await shot(`calendar-activity-open-${w}-${theme}`);
 
@@ -81,7 +81,7 @@ const CLOCK = `(() => { const R = Date, off = new R(2026, 11, 10, 12, 0, 0).getT
             await waitFor(`(window.__act || []).some(p => p.from === '2026-12-08' && p.to === '2026-12-08' && p.tz === 'Europe/Paris' && !p.calendar)`, 'a read of the day', 6000); await settle(400);
             check(`${label}: picking Tue 8 reads the record for that day (from, to, tz on /api/activity) and shows its 5 rows`, (await rowsNow()) === 5, String(await rowsNow()));
             check(`${label}: the date is one chip, "Date: Tue 8 Dec"`, (await chipText()) === 'Date: Tue 8 Dec', await chipText());
-            if (!mobile) { const fl = await ev(floatProbe('.inbox-folder-toolbar .list-bar-calendar')); check(`${label}: with a day picked, the floating month is right under the Calendar button, beside it, and all in the window (Fable on 07f6aae004)`, fl.rightUnder && fl.besideBtn && fl.inView && fl.cut <= 1, JSON.stringify(fl)); }
+            if (!mobile) { const fl = await ev(floatProbe('.inbox-folder-toolbar .list-bar-calendar')); check(`${label}: with a day picked, the floating month is over the left sidebar, its width, level with the Calendar button, and all in the window (the Operator on side-by-side v4)`, fl.spot === 'sidebar' && fl.ok && fl.inView && fl.cut <= 1, JSON.stringify(fl)); }
             check(`${label}: the dots follow team and action, not the date: no new month read`, (await reads()).filter(p => p.calendar).length === 1);
             // the count with a date on: the day's actions of the record's whole count, "5 of 27" (the mock's "5 of 148"; review of task #25813)
             await waitFor(`(document.querySelector('#group-table-view .inbox-folder-head .session-group-count')?.textContent || '') === '5 of 27'`, 'the count "5 of 27"', 6000).catch(() => {});

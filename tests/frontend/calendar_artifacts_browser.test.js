@@ -104,7 +104,7 @@ const PLACES = [
             check(`${label}: each row: the file's name whole, who uploaded it and its version ("Lead Developer · version 1"), and the time of day ("09:10")`, dl.rows.length === 6 && dl.rows.every(r => !r.cut && /^[A-Z][a-zA-Z ]+ · version \d$/.test(facts(r) || '') && /^\d\d:\d\d$/.test(r.time))
                 && dl.rows.some(r => facts(r) === 'Lead Developer · version 1' && r.time === '09:10'), JSON.stringify(dl.rows));
             if (place.root !== '#group-table-view' && !mobile) check(`${label}: the team's tab counts "6 of 26" beside the search`, dl.count === '6 of 26', JSON.stringify([dl.count, dl.countWhy]));
-            if (!mobile && !(await ev(`document.querySelector('.cal-panel')?.hidden !== false`))) { const fl = await ev(floatProbe(`${R} .list-bar-calendar`)); check(`${label}: with a day picked, the floating month is right under the Calendar button, beside it, and all in the window (Fable on 07f6aae004)`, fl.rightUnder && fl.besideBtn && fl.inView && fl.cut <= 1, JSON.stringify(fl)); }
+            if (!mobile && !(await ev(`document.querySelector('.cal-panel')?.hidden !== false`))) { const fl = await ev(floatProbe(`${R} .list-bar-calendar`)); check(`${label}: with a day picked, the floating month is over the left sidebar, its width, level with the Calendar button, and all in the window (the Operator on side-by-side v4)`, fl.spot === 'sidebar' && fl.ok && fl.inView && fl.cut <= 1, JSON.stringify(fl)); }
             { const sc = await ev(searchClearProbe(`${R} .list-bar-calendar`, R)); check(`${label}: the Calendar button and the search box do not overlap, and the search is more than a stub (Fable on 07f6aae004)`, sc.apart && sc.wide, JSON.stringify(sc)); }
             await shot(`calendar-artifacts-day-${tag}`);
 

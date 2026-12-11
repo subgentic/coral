@@ -67,17 +67,25 @@ export function attachCalendar(bar, opts) {
     // a desktop: the month floats under the button (under the date line when one shows), over the list; a phone keeps it above the rows
     const win = typeof window !== 'undefined' && typeof window.addEventListener === 'function' ? window : null; // a page; a test's bare document has no window
     const wide = typeof globalThis.matchMedia === 'function' ? globalThis.matchMedia(DESKTOP_QUERY) : { matches: false, addEventListener() {}, removeEventListener() {} };
+    // a desktop: the month floats over the left sidebar (the Inbox's folders, a team page's team list), its width, level with the Calendar's row, so the
+    // list stays in view (the Operator on the side-by-side v4); with the sidebar shut or too narrow, under the button. A phone: in the list's box (place()).
     const float = () => {
         if (!panel) return;
-        const on = open && wide.matches; panel.node.classList.toggle('cal-floating', on);
-        if (!on) { panel.node.style.top = panel.node.style.left = panel.node.style.maxHeight = ''; return; }
-        const b = btn.getBoundingClientRect(), under = line.hidden ? b.bottom : Math.max(b.bottom, line.getBoundingClientRect().bottom);
-        const w = panel.node.offsetWidth, top = Math.round(under + 6);
-        let left = b.left; if (left + w > innerWidth - 16) left = b.right - w; left = Math.max(16, Math.min(left, innerWidth - w - 16));
-        panel.node.style.top = top + 'px'; panel.node.style.left = Math.round(left) + 'px'; panel.node.style.maxHeight = Math.max(200, innerHeight - top - 16) + 'px';
+        const on = open && wide.matches, s = panel.node.style; panel.node.classList.toggle('cal-floating', on);
+        if (!on) { s.top = s.left = s.maxHeight = s.width = ''; return; }
+        const b = btn.getBoundingClientRect();
+        const side = [...document.querySelectorAll('aside.sidebar')].map(e => e.getBoundingClientRect()).find(r => r.width >= 260 && r.height > 0 && r.left >= 0 && r.right <= b.left);
+        let top, left;
+        if (side) { s.width = Math.round(side.width - 16) + 'px'; top = Math.round(Math.max(side.top + 8, b.top)); left = Math.round(side.left + 8); }
+        else {
+            s.width = '';
+            const under = line.hidden ? b.bottom : Math.max(b.bottom, line.getBoundingClientRect().bottom), w = panel.node.offsetWidth;
+            top = Math.round(under + 6); left = b.left; if (left + w > innerWidth - 16) left = b.right - w; left = Math.round(Math.max(16, Math.min(left, innerWidth - w - 16)));
+        }
+        s.top = top + 'px'; s.left = left + 'px'; s.maxHeight = Math.max(200, innerHeight - top - 8) + 'px';
         // an ancestor with a transform or a filter (Activity's pane) is the fixed panel's box, not the window: move it by what it landed off by
-        const r = panel.node.getBoundingClientRect(), dx = Math.round(left - r.left), dy = top - Math.round(r.top);
-        if (dx || dy) { panel.node.style.left = Math.round(left) + dx + 'px'; panel.node.style.top = top + dy + 'px'; }
+        const r = panel.node.getBoundingClientRect(), dx = left - Math.round(r.left), dy = top - Math.round(r.top);
+        if (dx || dy) { s.left = left + dx + 'px'; s.top = top + dy + 'px'; }
     };
     let floatFrame = 0;
     const refloat = () => { if (!open || !panel || floatFrame || !win) return; floatFrame = requestAnimationFrame(() => { floatFrame = 0; float(); }); };
@@ -88,6 +96,8 @@ export function attachCalendar(bar, opts) {
         setOpen(false);
     };
     win?.addEventListener('resize', refloat); win?.addEventListener('scroll', refloat, true); wide.addEventListener('change', refloat); document.addEventListener('pointerdown', outside, true);
+    // the sidebar shut or opened (its rail button) moves the month's spot without a window resize
+    const sideWatch = win && typeof ResizeObserver === 'function' ? new ResizeObserver(refloat) : null; document.querySelectorAll('aside.sidebar').forEach(e => sideWatch?.observe(e));
     // every pick (a day, the chip, Clear) goes to the list's own filter, and the button, the date line and the month say it at once, before the list is drawn again
     const pickNow = r => { opts.pick(r); words(); panel?.sync(); refloat(); };
     const words = () => {
@@ -144,6 +154,6 @@ export function attachCalendar(bar, opts) {
         refresh() { panel?.refresh(); },
         /** The one quiet line of a list that has nothing on the picked days, with Clear the date (the mock's empty day). */
         emptyNote: () => emptyNote({ ...opts, pick: pickNow }),
-        dispose() { document.removeEventListener('keydown', back, true); win?.removeEventListener('resize', refloat); win?.removeEventListener('scroll', refloat, true); wide.removeEventListener('change', refloat); document.removeEventListener('pointerdown', outside, true); if (floatFrame) cancelAnimationFrame(floatFrame); panel?.dispose(); btn.remove(); line.remove(); },
+        dispose() { document.removeEventListener('keydown', back, true); win?.removeEventListener('resize', refloat); win?.removeEventListener('scroll', refloat, true); wide.removeEventListener('change', refloat); document.removeEventListener('pointerdown', outside, true); if (floatFrame) cancelAnimationFrame(floatFrame); sideWatch?.disconnect(); panel?.dispose(); btn.remove(); line.remove(); },
     };
 }

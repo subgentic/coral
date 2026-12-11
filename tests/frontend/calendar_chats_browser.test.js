@@ -85,11 +85,25 @@ const CLOCK = `(() => { const R = Date, off = new R(2026, 11, 10, 12, 0, 0).getT
             check(`${label}: today (Thu 10) has the ring and aria-current=date`, /is-today/.test(d10.cls) && d10.cur === 'date', JSON.stringify(d10));
             const lay = await ev(`(() => { const n = document.querySelector('.cal-panel'), p = n.getBoundingClientRect(), l = document.querySelector('#group-table-view .cal-days').getBoundingClientRect(), bar = document.querySelector('.inbox-folder-toolbar').getBoundingClientRect();
                 const btn = document.querySelector('.inbox-folder-toolbar .list-bar-calendar').getBoundingClientRect(), line = document.querySelector('.inbox-folder-toolbar .list-bar-calendar-line:not([hidden])')?.getBoundingClientRect();
-                return { fixed: getComputedStyle(n).position === 'fixed', over: p.left < l.right && p.right > l.left && p.top < l.bottom, listW: Math.round(l.width), barW: Math.round(bar.width), underBtn: p.top >= btn.bottom, underLine: !line || p.top >= line.bottom, above: p.bottom <= l.top + 1, under: p.top >= bar.bottom - 1, w: Math.round(p.width), inView: p.left >= 0 && p.right <= innerWidth }; })()`);
+                return { fixed: getComputedStyle(n).position === 'fixed', over: p.left < l.right && p.right > l.left && p.top < l.bottom, clear: p.right <= l.left + 1, listW: Math.round(l.width), barW: Math.round(bar.width), underBtn: p.top >= btn.bottom, underLine: !line || p.top >= line.bottom, above: p.bottom <= l.top + 1, under: p.top >= bar.bottom - 1, w: Math.round(p.width), inView: p.left >= 0 && p.right <= innerWidth }; })()`);
             // a phone: the month above the rows; a desktop: a panel floating under the button and the date line, over the list, which keeps the bar's full width (the Operator on the side-by-side v2, task #25870)
-            check(`${label}: the month is ${mobile ? 'above the list, under the bar' : 'a floating panel under the Calendar button and the date line, over a list as wide as the bar'}`, mobile ? lay.above && lay.under : lay.fixed && lay.over && lay.underBtn && lay.underLine && lay.inView && lay.listW >= lay.barW - 40, JSON.stringify(lay));
+            check(`${label}: the month is ${mobile ? 'above the list, under the bar' : 'a floating panel beside the list, not over it, and the list as wide as the bar (the Operator on side-by-side v4: it covered too much)'}`, mobile ? lay.above && lay.under : lay.fixed && lay.clear && lay.inView && lay.listW >= lay.barW - 40, JSON.stringify(lay));
             const bsz = await ev(`(() => { const r = document.querySelector('.inbox-folder-toolbar .list-bar-calendar').getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height) }; })()`);
             if (mobile) check(`${label}: the Calendar button is a square 44 px icon button, not a sliver (the Operator on the side-by-side v2)`, bsz.w >= 44 && Math.abs(bsz.w - bsz.h) <= 2, JSON.stringify(bsz));
+            if (!mobile && theme === 'dark') { // the month's spot at 820 wide, and with the sidebar shut (task #25882)
+                await Emulation.setDeviceMetricsOverride({ width: 820, height: 820, deviceScaleFactor: 1, mobile: false }); await settle(400);
+                const f820 = await ev(floatProbe('.inbox-folder-toolbar .list-bar-calendar'));
+                check(`${label}: at 820 wide the month is over the left sidebar, or under its button when the sidebar is too narrow; all in the window`, f820.ok && f820.inView && f820.cut <= 1, JSON.stringify(f820));
+                await shot(`calendar-chats-open-820-${theme}`);
+                await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile: false }); await settle(300);
+                await ev(`window.toggleSidebarRail(); true`); await settle(500);
+                const shut = await ev(floatProbe('.inbox-folder-toolbar .list-bar-calendar'));
+                check(`${label}: with the sidebar shut, the month opens right under the Calendar button, beside it, all in the window`, shut.spot === 'button' && shut.ok && shut.inView && shut.cut <= 1, JSON.stringify(shut));
+                await shot(`calendar-chats-open-railshut-${w}-${theme}`);
+                await ev(`window.toggleSidebarRail(); true`); await settle(500);
+                const back = await ev(floatProbe('.inbox-folder-toolbar .list-bar-calendar'));
+                check(`${label}: the sidebar open again, the month is back over it`, back.spot === 'sidebar' && back.ok, JSON.stringify(back));
+            }
             if (!mobile) { // a click outside the floating month puts it away; the button opens it again
                 const shut = await ev(`(() => { const t = document.querySelector('#group-table-view .cal-day-head') || document.body; t.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); const b = document.querySelector('.inbox-folder-toolbar .list-bar-calendar'); return { hidden: document.querySelector('.cal-panel').hidden, expanded: b.getAttribute('aria-expanded') }; })()`);
                 check(`${label}: a click outside the floating month puts it away`, shut.hidden && shut.expanded === 'false', JSON.stringify(shut));
@@ -129,7 +143,7 @@ const CLOCK = `(() => { const R = Date, off = new R(2026, 11, 10, 12, 0, 0).getT
                 return { line: !!l && !l.hidden && l.getClientRects().length > 0, clear: !!c && c.getClientRects().length > 0 && c.textContent, under: !!l && !!bar && l.getBoundingClientRect().top >= bar.getBoundingClientRect().bottom - 1,
                     rowChip: [...document.querySelectorAll('.inbox-folder-toolbar .list-bar-chip-text')].filter(e => e.getClientRects().length && /^Date:/.test(e.textContent)).length }; })()`);
             check(`${label}: the date is a line of its own under the bar, the chip and the word Clear, and the bar's row has no second Date chip`, ln.line && ln.clear === 'Clear' && ln.under && ln.rowChip === 0, JSON.stringify(ln));
-            if (!mobile && !(await ev(`document.querySelector('.cal-panel')?.hidden !== false`))) { const fl = await ev(floatProbe('.inbox-folder-toolbar .list-bar-calendar')); check(`${label}: with a day picked, the floating month is right under the Calendar button, beside it, and all in the window (Fable on 07f6aae004)`, fl.rightUnder && fl.besideBtn && fl.inView && fl.cut <= 1, JSON.stringify(fl)); }
+            if (!mobile && !(await ev(`document.querySelector('.cal-panel')?.hidden !== false`))) { const fl = await ev(floatProbe('.inbox-folder-toolbar .list-bar-calendar')); check(`${label}: with a day picked, the floating month is over the left sidebar, its width, level with the Calendar button, and all in the window (the Operator on side-by-side v4)`, fl.spot === 'sidebar' && fl.ok && fl.inView && fl.cut <= 1, JSON.stringify(fl)); }
             { const sc = await ev(searchClearProbe('.inbox-folder-toolbar .list-bar-calendar', '.inbox-folder-toolbar')); check(`${label}: the Calendar button and the search box do not overlap, and the search is more than a stub (Fable on 07f6aae004)`, sc.apart && sc.wide, JSON.stringify(sc)); }
             await shot(`calendar-chats-day-${w}-${theme}`);
 
