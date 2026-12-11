@@ -155,7 +155,7 @@ The **Inbox** lists **Needs you** (agents waiting for you), **Tasks**, **Goals**
 
 **Codex's "Approaching rate limits" notice** can be answered from its Needs you row, on your own dashboard (not through Coral Hub): the row shows all three choices. **Switch to <model>** and **Keep current model (never show again)** ask once more first (*Switch this agent to <model>? It changes the model the agent runs with.* and *This stops the reminder for good.*), with **Never show again** as the confirming button for the second; **Keep current model** needs no confirmation. If the notice has changed by the time you answer, Coral types nothing (409 `rate_limit_changed`).
 
-**Approving or denying a file through Coral Hub** also settles the file's earlier versions, as it does on this computer. If Coral cannot clear some of the earlier versions, your decision still goes through and Coral says how many earlier versions could not be cleared and that they may remain in Needs you.
+**Approving or denying a file through Coral Hub** also settles the file's earlier versions, as it does on this computer. If Coral cannot clear some of the earlier versions, your decision still goes through, and those versions stay in Needs you until you decide on them.
 
 **Group by** is in the **Filters** panel of **Needs you** and of **Activity**, with three choices: **None** (the default: the list as it was), **Goal** (one heading per goal, with a task's items as plain rows under it) and **Goal and task** (a heading per task inside its goal). Coral keeps the choice in this browser. A browser that had the old *Group by goal* box on starts on **Goal and task**.
 

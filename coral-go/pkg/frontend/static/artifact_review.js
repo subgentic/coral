@@ -145,12 +145,8 @@ const begin = () => { const h = { table: null }; document.dispatchEvent(new Cust
 const finish = h => document.dispatchEvent(new CustomEvent('coral:action-result', { detail: h }));
 const settled = (row, h) => importOnce('./inbox_reviews.js').then(m => { m.settleReview(row); return m.refreshReviews(true); }).catch(() => {}).then(() => finish(h));
 const fromWords = out => (out.delivered && out.asleep ? `${out.to || 'The agent'} is asleep: it will see this when it wakes.` : out.delivered ? `${out.to || 'The agent'} was told.` : out.reason === 'no_uploader' ? 'No agent is recorded for it, so nobody was told.' : '');
-const earlierFailure = out => {
-    const info = out?.earlier;
-    if (!info?.failed) return '';
-    if (info.reason === "Earlier versions aren't available through Coral Hub.") return " Earlier versions aren't available through Coral Hub; they may remain in Needs you.";
-    return ` ${info.failed} earlier version${info.failed === 1 ? '' : 's'} could not be cleared; ${info.failed === 1 ? 'it may remain' : 'they may remain'} in Needs you.`;
-};
+/** Earlier versions a decision could not read or clear are left as they are, unsaid: the decision stands, the next decision or a reload settles them (Operator via coral-hub, task #25886: "it's confusing"). A console line keeps a trace. Returns no words. */
+const quietEarlier = out => { if (out?.earlier?.failed) console.debug('review: earlier versions left as they are:', out.earlier.reason || `${out.earlier.failed} not cleared`); return ''; };
 
 /** Deny a review row (#11552): a final no, the agent is told it was declined, with the reason if there is one. Resolves the server's answer. */
 /** What a row action does to the file's other versions (#11937): a row stands for the whole file (the newest, with the older ones as "earlier versions"), so the action goes to every version, not only the newest: otherwise the version
@@ -178,18 +174,18 @@ export async function unsaveRow(team, row) { const h = begin(); const out = awai
 /** A Needs you row's notice, one at a time (#22175): the next takes the place of the one before it (needs_toast.js, lazy). */
 const sayOne = (words, opts) => importOnce('./needs_toast.js').then(m => m.needsToast(words, false, undefined, opts), () => showToast(words, false, undefined, opts));
 export function saySaved(team, row, out) {
-    const words = `Saved for later: ${shown(row.name)}.${earlierFailure(out)}`;
+    const words = `Saved for later: ${shown(row.name)}.${quietEarlier(out)}`;
     sayOne(words, { action: { label: 'Undo', onClick: () => unsaveRow(team, row).then(() => announceNotice(`${shown(row.name)} is back in Needs you.`)).catch(e => showToast(e.message)) } });
     announceNotice(`${words} Undo is in the notice.`);
 }
 
 /** Say what an Dismiss did: a toast with Undo (30 s, the notices' rule for a toast with an action) and the same words read out politely. */
 export function sayIgnored(team, row, out) {
-    const words = `Dismissed: ${shown(row.name)}.${earlierFailure(out)}`;
+    const words = `Dismissed: ${shown(row.name)}.${quietEarlier(out)}`;
     sayOne(words, { action: { label: 'Undo', onClick: () => unignoreRow(team, row).then(() => announceNotice(`${shown(row.name)} is back in Needs you.`)).catch(e => showToast(e.message)) } });
     announceNotice(`${words} Undo is in the notice.`);
 }
-export function sayDenied(name, out) { showToast(savedWords(out, `Denied ${shown(name)}. ${fromWords(out)}${earlierFailure(out)}`.trim()), !!out.pictures_not_saved); }
+export function sayDenied(name, out) { showToast(savedWords(out, `Denied ${shown(name)}. ${fromWords(out)}${quietEarlier(out)}`.trim()), !!out.pictures_not_saved); }
 
 /** The Deny dialog: "Deny this?" with an optional reason (500 characters); the agent is told it was declined. Red text, never a red fill. onDone runs after the deny went through. */
 export function openDenyDialog(team, row, onDone, { refuse = false } = {}) { // refuse: the viewer's Refuse button (#15284): the same final no, worded as a plan's refusal, and the toast says Sent to <agent>
@@ -248,9 +244,8 @@ export function openApproveNoteDialog(team, row, onDone) {
 export function sayApproved(rawName, out) {
     if (out.pictures_not_saved) { showToast(savedWords(out, ''), true); return; }
     const name = shown(rawName);
-    if (out.earlier && out.earlier.failed && out.earlier.reason) showToast(`Approved ${name}, but ${out.earlier.reason} Earlier versions may remain in Needs you.`, true);
-    else if (out.earlier && out.earlier.failed) showToast(`Approved ${name}, but ${out.earlier.failed} earlier version${out.earlier.failed === 1 ? '' : 's'} could not be cleared: ${out.earlier.failed === 1 ? 'it' : 'they'} stay${out.earlier.failed === 1 ? 's' : ''} in Needs you.`, true);
-    else if (out.delivered && out.asleep) showToast(`Approved. ${out.to || 'The agent'} is asleep: it will see this when it wakes.`);
+    quietEarlier(out);
+    if (out.delivered && out.asleep) showToast(`Approved. ${out.to || 'The agent'} is asleep: it will see this when it wakes.`);
     else if (out.delivered) showToast(`Approved. ${out.to || 'The agent'} was told.`); // a delivery with no recorded name says 'The agent' (#18778)
     else if (out.reason === 'no_uploader') showToast(`Approved ${name}. No agent is recorded for it, so nobody was told.`);
     else showToast(`Approved ${name}.`);
