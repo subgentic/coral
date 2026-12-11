@@ -9,7 +9,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const failures = [];
     const stamp = Date.now().toString(36), t1 = 'resource-queue-and-machines-working-group-' + stamp, t2 = 'windows-study-and-installer-handoff-team-' + stamp, t3 = 'rf3-' + stamp;
-    const check = (ok, what) => { if (!ok) failures.push(what); };
+    const check = require('./helpers/browser_check')(failures);
     const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
     const T = '#group-table-view';
     // On the ledger (#22094) a file row is an article.nl-row: the file's name is its title button, and who sent it is the row library's avatar at its right (.ir-agent, titled with the name and labelled "Open <name>"; task #22474)

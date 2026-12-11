@@ -12,7 +12,7 @@ const { connect } = require('./agent_view_harness');
 (async () => {
     const { client, Emulation, ev, waitFor, PRELOAD, install, select, clearReqs, reqs, Page } = await connect();
     const failures = [];
-    const check = (ok, what) => { if (!ok) failures.push(what); };
+    const check = require('./helpers/browser_check')(failures);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [w, h, mobile] of [[1280, 900, false], [390, 844, true]]) {

@@ -9,7 +9,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const failures = [], MOD = `(window.__coralStatic || '/static/')`, KEY = 'coral-dt-widths:RulesFixture';
-    const check = (ok, what) => { if (!ok) failures.push(what); };
+    const check = require('./helpers/browser_check')(failures);
     const mount = (longName, kept) => ev(`(async () => { const DT = await import(${MOD} + 'data_table.js'); document.getElementById('dt-host')?.remove(); localStorage.removeItem(${JSON.stringify(KEY)});
         ${kept ? `localStorage.setItem(${JSON.stringify(KEY)}, JSON.stringify(${JSON.stringify(kept)}));` : ''}
         const host = document.createElement('div'); host.id = 'dt-host'; host.style.cssText = 'position:fixed;top:60px;left:20px;right:20px;bottom:20px;overflow:auto;background:var(--bg-primary);z-index:9999'; document.body.append(host);

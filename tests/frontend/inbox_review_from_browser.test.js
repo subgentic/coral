@@ -10,7 +10,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const failures = [];
     const stamp = Date.now().toString(36), t1 = 'rf1-' + stamp, t2 = 'rf2-' + stamp;
-    const check = (ok, what) => { if (!ok) failures.push(what); };
+    const check = require('./helpers/browser_check')(failures);
     const shot = require('./helpers/browser_shot')(Page);
     const T = '#group-table-view';
     // On the ledger (#22094) a file row is an article.nl-row: the file's name is its title button, and who sent it is the row library's avatar at its right (.ir-agent, titled with the name and labelled "Open <name>"; task #22474)

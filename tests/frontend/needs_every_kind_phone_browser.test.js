@@ -14,7 +14,7 @@ const { guardSettings } = require('./helpers/settings_guard');
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const guard = await guardSettings();
     const failures = [], T = '#group-table-view', team = 'ek' + Date.now().toString(36), S = `(window.__coralStatic || '/static/')`;
-    const check = (ok, what) => { if (!ok) failures.push(what); };
+    const check = require('./helpers/browser_check')(failures);
     const api = async (method, path, body) => ev(`fetch('/api/board/${team}${path}', { method: '${method}', headers: { 'Content-Type': 'application/json' }, body: ${body ? JSON.stringify(JSON.stringify(body)) : 'undefined'} }).then(async r => ({ status: r.status, json: await r.json().catch(() => ({})) }))`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Page.addScriptToEvaluateOnNewDocument({ source: `localStorage.setItem('coral-inbox-group-mode', 'none'); localStorage.setItem('coral-inbox-group-review-goal', 'false');` }); // Group by None: one flat list, no folded goal groups

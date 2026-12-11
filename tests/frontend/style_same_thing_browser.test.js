@@ -37,7 +37,7 @@ const WORLD = `(() => {
     const shot = async name => { if (!dir) return; fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(`${dir}/${tag}-${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
     const themed = async (name, w) => { for (const t of ['dark', 'light']) { await ev(`document.documentElement.setAttribute('data-theme', '${t}'); true`); await settle(600); await shot(`${name}-${w}-${t}`); } };
     const failures = [];
-    const check = (ok, what) => { if (!ok) failures.push(what); };
+    const check = require('./helpers/browser_check')(failures);
     const visible = sel => `[...document.querySelectorAll(${JSON.stringify(sel)})].filter(e => e.getClientRects().length)`;
     const pill = text => ev(`(() => { const c = ${visible('.chip')}.find(e => e.textContent.trim() === ${JSON.stringify(text)}); return c ? { blue: c.classList.contains('ir-tone-blue'), ir: [...c.classList].some(k => k.startsWith('ir-tone-')) } : null; })()`);
     try {
