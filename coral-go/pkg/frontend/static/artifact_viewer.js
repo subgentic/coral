@@ -193,7 +193,7 @@ function _build() {
         <p class="artifact-viewer-source" role="note" hidden></p>
         <div class="artifact-viewer-readers" hidden></div>
         <p class="artifact-edit-send-note" role="status" hidden></p>
-        <div class="artifact-viewer-metadata-status" aria-live="polite"></div>
+        <div class="artifact-viewer-metadata-status"></div>
         <div class="artifact-viewer-main"><div class="artifact-viewer-body"></div></div>
         <div class="modal-actions modal-footer artifact-viewer-foot"><button type="button" class="btn btn-primary artifact-edit-send-action" hidden>Send to agent</button></div>
     </div>`;
@@ -637,10 +637,18 @@ export function openArtifactViewer(hex, opts = {}) {
     // Metadata may arrive after the document. Its requests must not hold the file blank.
     const metadataStatus = d.querySelector('.artifact-viewer-metadata-status');
     metadataStatus.replaceChildren();
+    const progress = document.createElement('span'); progress.className = 'sr-only'; progress.setAttribute('aria-live', 'polite'); metadataStatus.append(progress);
+    const metadataReady = [];
     for (const [label, ready] of [['Comments', commentsReady], ['Versions', versionsReady], ['Review', reviewReady], ['Sharing', sharingReady], ['Readers', readersReady]]) {
         const status = document.createElement('span'); status.textContent = `${label}: Loading…`; metadataStatus.append(status);
-        Promise.resolve(ready).catch(() => {}).finally(() => { if (gen === _gen) status.remove(); });
+        metadataReady.push(Promise.resolve(ready).catch(() => {}).finally(() => { if (gen === _gen) status.remove(); }));
     }
+    // Individual visual labels settle independently; one live message avoids
+    // announcing every combination of those labels as five requests finish.
+    contentReady.finally(() => requestAnimationFrame(() => {
+        if (gen === _gen && progress.isConnected && !d.hidden) progress.textContent = 'Loading file details.';
+    }));
+    Promise.allSettled(metadataReady).then(() => { if (gen === _gen) progress.remove(); });
     contentReady.then(() => {
         if (gen !== _gen || d.hidden) return;
         const error = body.querySelector('.inline-preview-error');
