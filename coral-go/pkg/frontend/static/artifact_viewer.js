@@ -193,8 +193,8 @@ function _build() {
         <p class="artifact-viewer-source" role="note" hidden></p>
         <div class="artifact-viewer-readers" hidden></div>
         <p class="artifact-edit-send-note" role="status" hidden></p>
-        <div class="artifact-viewer-metadata-status"></div>
         <div class="artifact-viewer-main"><div class="artifact-viewer-body"></div></div>
+        <div class="artifact-viewer-metadata-status"></div>
         <div class="modal-actions modal-footer artifact-viewer-foot"><button type="button" class="btn btn-primary artifact-edit-send-action" hidden>Send to agent</button></div>
     </div>`;
     _fileNavigation = attachFileNavigation(d, openArtifactViewer);
