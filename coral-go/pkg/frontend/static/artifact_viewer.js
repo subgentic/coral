@@ -445,9 +445,7 @@ function paintLine(d) {
 /** Open the artifact `hex` (64 lowercase hex). opts: { server, filename, mediaType }. */
 /** The viewer's name when it is cut: a button that opens it whole, only while it is cut or open (#13979). */
 function focusViewerClose(d, gen) {
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-        if (gen === _gen && !d.hidden && !d.contains(document.activeElement)) d.querySelector('.artifact-viewer-close').focus({ preventScroll: true });
-    }));
+    if (gen === _gen && !d.hidden && !d.contains(document.activeElement)) d.querySelector('.artifact-viewer-close').focus({ preventScroll: true });
 }
 
 function syncTitleExpand(d) {
