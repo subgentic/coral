@@ -176,22 +176,22 @@
 1	controls.js	macroButtons
 1	controls.js	modeButtons
 1	controls.js	navButtons
-4	cost_dashboard.js	H
-2	cost_dashboard.js	PAD.left
-2	cost_dashboard.js	PAD.left + plotW
-1	cost_dashboard.js	PAD.left + plotW / 2
-4	cost_dashboard.js	W
-1	cost_dashboard.js	areaPoints.join(' ')
+4	cost_charts.js	H
+2	cost_charts.js	PAD.left
+2	cost_charts.js	PAD.left + plotW
+1	cost_charts.js	PAD.left + plotW / 2
+4	cost_charts.js	W
+1	cost_charts.js	areaPoints.join(' ')
 1	cost_dashboard.js	checked
-1	cost_dashboard.js	color
-1	cost_dashboard.js	formatBucketLabel(buckets[0].bucket)
-1	cost_dashboard.js	formatBucketLabel(buckets[Math.floor(n / 2)].bucket)
-1	cost_dashboard.js	formatBucketLabel(buckets[n - 1].bucket)
-1	cost_dashboard.js	levels.map(l => `<line class="cost-chart-grid" x1="${PAD.left}" y1="${l.y.toFixed(1)}" x2="${PAD.left + plotW}
-1	cost_dashboard.js	levels.map(l => `<text class="spend-label" x="${PAD.left - 8}" y="${(l.y + 4).toFixed(1)}" text-anchor="end">$
-2	cost_dashboard.js	points.join(' ')
-1	cost_dashboard.js	points[points.length - 1].split(',')[0]
-1	cost_dashboard.js	points[points.length - 1].split(',')[1]
+1	cost_charts.js	color
+1	cost_charts.js	formatBucketLabel(buckets[0].bucket)
+1	cost_charts.js	formatBucketLabel(buckets[Math.floor(n / 2)].bucket)
+1	cost_charts.js	formatBucketLabel(buckets[n - 1].bucket)
+1	cost_charts.js	levels.map(l => `<line class="cost-chart-grid" x1="${PAD.left}" y1="${l.y.toFixed(1)}" x2="${PAD.left + plotW}
+1	cost_charts.js	levels.map(l => `<text class="spend-label" x="${PAD.left - 8}" y="${(l.y + 4).toFixed(1)}" text-anchor="end">$
+2	cost_charts.js	points.join(' ')
+1	cost_charts.js	points[points.length - 1].split(',')[0]
+1	cost_charts.js	points[points.length - 1].split(',')[1]
 1	editions.js	ASK_MODES.map(([value, name, text]) => `<label class="editions-ask-opt"><input type="radio" name="editions-mod
 1	editions.js	switchRow({ label: 'Allow Hub auto-accept', labelClass: 'editions-auto-accept', attrs: ' data-cloud="allow-aut
 1	event_row.js	durationChip(ev)
