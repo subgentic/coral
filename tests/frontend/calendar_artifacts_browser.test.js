@@ -50,7 +50,7 @@ const PLACES = [
                     const list = p === '/api/team-artifacts' || (p.startsWith('/api/board/') && p.endsWith('/artifacts'));
                     if (list) { window.__art.push({ route: p, ...q });
                         if (q.calendar) return json({ calendar: q.calendar, tz: q.tz, days: q.calendar === '2026-12' ? days : {}, truncated: false });
-                        const keep = files.filter(f => (!q.since || f.created_at >= new Date(q.since).toISOString()) && (!q.until || f.created_at < new Date(q.until).toISOString()));
+                        const keep = files.filter(f => (!q.since || f.created_at >= new Date(q.since).toISOString()) && (!q.until || f.created_at < new Date(q.until).toISOString())); if (q.sort === 'oldest') keep.reverse(); // the server's order (files are newest first)
                         return json({ project: 'cal-team', artifacts: keep, limit: 100, offset: 0, has_more: false, truncated: false, total: keep.length, all: files.length, teams: [{ board_id: 'cal-team', team: 'cal-team', all: files.length }] }); }
                     if (p.startsWith('/api/teams/detail/')) return json({ working_dir: '/work/cal-team', name: 'cal-team', board_name: 'cal-team', agents: [] });
                     if (p === '/api/system/artifact-store/kept') return json({ kept: [] });
@@ -82,6 +82,15 @@ const PLACES = [
             const rowDate = await ev(`[...document.querySelectorAll('${R} .list-bar-chip-text, #group-table-view .inbox-folder-toolbar .list-bar-chip-text')].filter(e => e.getClientRects().length && /^Date:/.test(e.textContent)).length`);
             check(`${label}: the date is only on its line under the bar, not a chip in the bar's row too (task #25870, mock v2)`, rowDate === 0, String(rowDate));
             check(`${label}: the list is that day's 6 files and the chip says "Date: Tue 8 Dec"`, (await rowsNow()) === 6 && (await chipText()).split('|').includes('Date: Tue 8 Dec'), JSON.stringify([await rowsNow(), await chipText()]));
+            const pill = () => ev(`(() => { const b = [...document.querySelectorAll('${R} .cal-sort, #group-table-view .inbox-folder-toolbar .cal-sort')].filter(e => e.getClientRects().length); return { n: b.length, text: b[0]?.textContent || '', table: document.querySelectorAll('${R} .artifact-table-controls, #group-table-view .inbox-folder-toolbar .artifact-table-controls').length }; })()`);
+            const p0 = await pill();
+            check(`${label}: the bar has the mock's "Sort: Newest" (the day list has no column heads) and not the table's own controls`, p0.n === 1 && p0.text === 'Sort: Newest' && p0.table === 0, JSON.stringify(p0));
+            await ev(`[...document.querySelectorAll('${R} .cal-sort, #group-table-view .inbox-folder-toolbar .cal-sort')].find(e => e.getClientRects().length).click(); true`);
+            await waitFor(`(window.__art || []).some(p => !p.calendar && p.since && p.sort === 'oldest')`, `${label}: a read oldest first`, 6000); await settle(400);
+            const p1 = await pill(), firstOld = await ev(`document.querySelector('${R} .cal-row .cal-row-time, #group-table-view .cal-row .cal-row-time')?.textContent || ''`);
+            check(`${label}: Sort reads the day oldest first and says so`, p1.text === 'Sort: Oldest' && firstOld === '09:10', JSON.stringify([p1, firstOld]));
+            await ev(`[...document.querySelectorAll('${R} .cal-sort, #group-table-view .inbox-folder-toolbar .cal-sort')].find(e => e.getClientRects().length).click(); true`);
+            await waitFor(`(window.__art || []).slice(-3).some(p => !p.calendar && p.since && p.sort === 'newest')`, `${label}: newest first again`, 6000); await settle(400);
             check(`${label}: the dots do not follow the date: no new month read`, (await reads()).filter(p => p.calendar).length === 1);
             // the mock's Team Artifacts rows (task #25870): "Tuesday, 8 December" with "6 files", then the file, who uploaded it, its version and the time of day; the names whole
             const dl = await ev(`(() => { const shown = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none';
