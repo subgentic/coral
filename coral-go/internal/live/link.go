@@ -293,6 +293,28 @@ func (m *Manager) CreateScoped(ctx context.Context, hubLink, team, by, via, agen
 	return m.create(hubLink, team, by, via, agentKey)
 }
 
+// CreateScopedNew makes a draft scoped to ONE agent with a new Hub link id that Coral makes: everything is checked first (so the Hub makes nothing for a draft that would be refused), then mint
+// makes the link on the Hub under the new id, and only when it says yes the draft is made. A mint error leaves nothing here.
+func (m *Manager) CreateScopedNew(ctx context.Context, team, by, via, agentKey string, mint func(ctx context.Context, id string) error) (Link, error) {
+	if strings.TrimSpace(agentKey) == "" || strings.TrimSpace(team) == "" {
+		return Link{}, ErrBadAgent
+	}
+	if err := m.checkAgent(ctx, team, agentKey); err != nil {
+		return Link{}, err
+	}
+	if m.cfg.LinkActive == nil || !m.cfg.LinkActive(via) {
+		return Link{}, ErrBadVia
+	}
+	id := NewHubLinkID()
+	if id == "" {
+		return Link{}, ErrBadHubLink
+	}
+	if err := mint(ctx, id); err != nil {
+		return Link{}, err
+	}
+	return m.create(id, team, by, via, agentKey)
+}
+
 // checkAgent says whether key names a team agent that can be shown: it has a key, and is not archived or gone.
 func (m *Manager) checkAgent(ctx context.Context, team, key string) error {
 	rows, err := m.cfg.Source(team).Agents(ctx)

@@ -164,6 +164,12 @@ func viewerFail(w http.ResponseWriter, err error) {
 	case errors.As(err, &rl):
 		w.Header().Set("Retry-After", strconv.Itoa(rl.Minutes()*60))
 		routekit.WriteErrorWith(w, http.StatusTooManyRequests, "try_again", map[string]any{"wait_min": rl.Minutes()})
+	case errors.Is(err, live.ErrCreateUnavailable):
+		// A plain state, not a fault: this Hub does not make links for the computer; the person pastes the link id from the Hub as before.
+		routekit.WriteErrorWith(w, http.StatusConflict, "create_unavailable", map[string]any{"message": createUnavailableText})
+	case errors.Is(err, live.ErrTryLater):
+		// The Hub's audit write failed and nothing changed: the step stays usable.
+		routekit.WriteErrorWith(w, http.StatusServiceUnavailable, "try_later", map[string]any{"message": "Try again later."})
 	case errors.Is(err, live.ErrViewersOff):
 		// A plain state, not a fault: the owner has not turned on "the computer may manage viewers" for this link on the Hub.
 		routekit.WriteErrorWith(w, http.StatusConflict, "viewers_off", map[string]any{"message": unsupportedText})
@@ -186,7 +192,7 @@ const unsupportedText = "To name viewers, turn on 'the computer may manage viewe
 // passesThrough: the Hub answers the route keeps as they are (everything else is one plain "Hub unavailable").
 func passesThrough(err error) bool {
 	var rl *live.RateLimited
-	return errors.Is(err, live.ErrHubRevoked) || errors.Is(err, live.ErrBadViewer) || errors.Is(err, live.ErrViewersOff) || errors.Is(err, live.ErrViewersUnsupported) || errors.As(err, &rl)
+	return errors.Is(err, live.ErrHubRevoked) || errors.Is(err, live.ErrBadViewer) || errors.Is(err, live.ErrViewersOff) || errors.Is(err, live.ErrViewersUnsupported) || errors.Is(err, live.ErrTryLater) || errors.As(err, &rl)
 }
 
 // hubList reads the Hub's list of this link's viewers now. A Hub that is not wired, down or answering outside the shape is ErrHubDown.
@@ -394,4 +400,32 @@ func (lh *LiveHandler) countFor(ctx context.Context, l live.Link) *viewerCount {
 		return &viewerCount{}
 	}
 	return &viewerCount{Count: len(vs), Read: true}
+}
+
+// createUnavailableText is what the page says when the Hub does not make links for this computer.
+const createUnavailableText = "Paste the link id from the Hub"
+
+// SetLinkCreator wires the call that makes a link on the Hub.
+func (lh *LiveHandler) SetLinkCreator(c live.LinkCreator) { lh.linkCreator = c }
+
+// createOnHub makes a one-agent draft whose Hub link Coral made, new each time.
+func (lh *LiveHandler) createOnHub(ctx context.Context, m *live.Manager, team, via, agentKey string) (live.Link, error) {
+	if lh.linkCreator == nil {
+		return live.Link{}, live.ErrCreateUnavailable
+	}
+	return m.CreateScopedNew(ctx, team, "Operator", via, agentKey, func(ctx context.Context, id string) error {
+		ctx, cancel := context.WithTimeout(ctx, hubTimeout)
+		defer cancel()
+		return lh.linkCreator.CreateLink(ctx, via, id, team)
+	})
+}
+
+// createFail answers the errors of a create: the Hub's own states by the viewer words, the rest as any Live error.
+func createFail(w http.ResponseWriter, err error) {
+	var rl *live.RateLimited
+	if errors.Is(err, live.ErrCreateUnavailable) || errors.Is(err, live.ErrTryLater) || errors.Is(err, live.ErrHubDown) || errors.As(err, &rl) {
+		viewerFail(w, err)
+		return
+	}
+	liveFail(w, err)
 }

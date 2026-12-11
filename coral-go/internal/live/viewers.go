@@ -3,14 +3,20 @@ package live
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
+	"net/http"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/subgentic/coral/pkg/tunnel"
 )
 
 // The named viewers of a one-agent link (task #25883, Security's conditions on the one-agent Live button). The list lives on the Hub, set by the person who owns the link: this computer reads it on every
@@ -34,6 +40,8 @@ var (
 	ErrViewersOff = errors.New("viewers_off")
 	// ErrViewersUnsupported: this Hub has no named-viewer handler (an older Hub). The Hub answers "opt-in off" the same way (an unknown route), so the two are one state: Go live works as it did before, with no named-viewer step.
 	ErrViewersUnsupported = ErrViewersOff
+	// ErrTryLater: the Hub's 503 on a change: its audit write failed and nothing was changed. The step stays usable; the person is told to try again later.
+	ErrTryLater = errors.New("try_later")
 )
 
 // RateLimited is the Hub's 429: too many adds (10 an hour for this computer, 30 a day for the account). After is the Hub's Retry-After, at least a second and at most a day.
@@ -87,23 +95,126 @@ func NormalizeEmail(s string) (string, error) {
 // ValidViewerID reports whether id has the shape of a Hub viewer id.
 func ValidViewerID(id string) bool { return viewerIDRE.MatchString(id) }
 
-// TunnelViewerHub sends the three calls through Send, the transport of the Hub link a live link names.
-type TunnelViewerHub struct{ Send Transport }
+// StatusReply is the Hub's answer to one live call, with its HTTP status and Retry-After (seconds, 0 when none).
+type StatusReply struct {
+	Status      int
+	Body        []byte
+	RetryAfterS int
+}
 
-func (h TunnelViewerHub) call(ctx context.Context, via, path string, body any) (viewersReply, error) {
+// StatusTransport is Transport with the status: the Hub's own answers to the viewer calls are told by their status (404 not_live, 429, 503), not by a word in the body.
+type StatusTransport func(ctx context.Context, via, path string, body []byte) (StatusReply, error)
+
+// TunnelViewerHub sends the three calls through Send, the transport of the Hub link a live link names. A Hub that does not advertise live (tunnel.ErrLiveUnsupported) is never sent to: the named-viewer
+// step is skipped (ErrViewersUnsupported). The calls of one link go one at a time (the Hub takes one in flight per link).
+type TunnelViewerHub struct{ Send StatusTransport }
+
+// linkLocks serialises the calls of one link: the Hub answers one call in flight per link, so the rest wait their turn (or their context).
+var linkLocks = struct {
+	sync.Mutex
+	m map[string]*linkLock
+}{m: map[string]*linkLock{}}
+
+type linkLock struct {
+	ch   chan struct{}
+	refs int
+}
+
+func lockLink(ctx context.Context, link string) (release func(), err error) {
+	linkLocks.Lock()
+	l := linkLocks.m[link]
+	if l == nil {
+		l = &linkLock{ch: make(chan struct{}, 1)}
+		linkLocks.m[link] = l
+	}
+	l.refs++
+	linkLocks.Unlock()
+	done := func() {
+		linkLocks.Lock()
+		l.refs--
+		if l.refs == 0 {
+			delete(linkLocks.m, link)
+		}
+		linkLocks.Unlock()
+	}
+	select {
+	case l.ch <- struct{}{}:
+		return func() { <-l.ch; done() }, nil
+	case <-ctx.Done():
+		done()
+		return nil, ErrHubDown
+	}
+}
+
+func (h TunnelViewerHub) call(ctx context.Context, via, path, link string, body any, change bool) (viewersReply, error) {
 	if h.Send == nil {
 		return viewersReply{}, ErrHubDown
 	}
 	b, err := json.Marshal(body)
+	if err != nil || len(b) > MaxRequestBytes {
+		return viewersReply{}, ErrHubDown
+	}
+	release, err := lockLink(ctx, link)
+	if err != nil {
+		return viewersReply{}, err
+	}
+	defer release()
+	rep, err := h.Send(ctx, via, path, b)
+	if errors.Is(err, tunnel.ErrLiveUnsupported) {
+		return viewersReply{}, ErrViewersUnsupported // this Hub does not take live: nothing was sent
+	}
 	if err != nil {
 		return viewersReply{}, ErrHubDown
 	}
-	raw, err := h.Send(ctx, via, path, b)
-	if err != nil {
+	switch {
+	case rep.Status == http.StatusNotFound && isNotLive(rep.Body):
+		return viewersReply{}, ErrViewersUnsupported // an older Hub, the opt-in off, or below the version floor: all the same bytes
+	case rep.Status == http.StatusTooManyRequests:
+		d := time.Duration(rep.RetryAfterS) * time.Second
+		if d < time.Second {
+			d = time.Second
+		}
+		if d > 24*time.Hour {
+			d = 24 * time.Hour
+		}
+		return viewersReply{}, &RateLimited{After: d}
+	case rep.Status == http.StatusServiceUnavailable:
+		if change && !isRateLimitedWord(rep.Body) {
+			return viewersReply{}, ErrTryLater // the audit write failed: nothing changed
+		}
+		return viewersReply{}, ErrHubDown // Live is off on the Hub (its 503 rate_limited), or a read failed
+	case rep.Status == http.StatusConflict || rep.Status == http.StatusBadRequest || rep.Status == http.StatusUnprocessableEntity:
+		return viewersReply{}, ErrBadViewer // the one plain refusal (a revoked name, a full list, a bad address)
+	case rep.Status < 200 || rep.Status > 299:
 		return viewersReply{}, ErrHubDown
 	}
-	return decodeViewers(raw)
+	return decodeViewers(rep.Body)
 }
+
+// isNotLive reports whether body is exactly the Hub's {"outcome":"not_live"}.
+func isNotLive(body []byte) bool {
+	var v struct {
+		Outcome string `json:"outcome"`
+	}
+	dec := json.NewDecoder(bytes.NewReader(body))
+	dec.DisallowUnknownFields()
+	if dec.Decode(&v) != nil {
+		return false
+	}
+	_, err := dec.Token()
+	return err == io.EOF && v.Outcome == "not_live"
+}
+
+// isRateLimitedWord reports whether body is the Hub's {"error":"rate_limited"} (what its 503 says while Live is off).
+func isRateLimitedWord(body []byte) bool {
+	var v struct {
+		Error string `json:"error"`
+	}
+	return json.Unmarshal(body, &v) == nil && v.Error == "rate_limited"
+}
+
+// MaxRequestBytes is the Hub's body cap on a viewer call.
+const MaxRequestBytes = 1 << 10
 
 type linkBody struct {
 	Link string `json:"link"`
@@ -118,7 +229,7 @@ type removeBody struct {
 }
 
 func (h TunnelViewerHub) List(ctx context.Context, via, hubLink string) ([]Viewer, error) {
-	r, err := h.call(ctx, via, PathViewers, linkBody{hubLink})
+	r, err := h.call(ctx, via, PathViewers, hubLink, linkBody{hubLink}, false)
 	if err != nil {
 		return nil, err
 	}
@@ -136,7 +247,7 @@ func (h TunnelViewerHub) Add(ctx context.Context, via, hubLink, email string) (V
 	if err != nil {
 		return Viewer{}, err
 	}
-	r, err := h.call(ctx, via, PathViewersAdd, addBody{hubLink, e})
+	r, err := h.call(ctx, via, PathViewersAdd, hubLink, addBody{hubLink, e}, true)
 	if err != nil {
 		return Viewer{}, err
 	}
@@ -153,7 +264,7 @@ func (h TunnelViewerHub) Remove(ctx context.Context, via, hubLink, viewerID stri
 	if !ValidViewerID(viewerID) {
 		return ErrBadViewer
 	}
-	r, err := h.call(ctx, via, PathViewersRemove, removeBody{hubLink, viewerID})
+	r, err := h.call(ctx, via, PathViewersRemove, hubLink, removeBody{hubLink, viewerID}, true)
 	if err != nil {
 		return err
 	}
@@ -173,23 +284,11 @@ const (
 	PathViewersRemove = "/live/v1/viewers/remove"
 )
 
-// replyError turns the Hub's closed error word into ours: a stopped link is its own answer (the owner must make a new link), every other refusal is the one plain refusal.
+// replyError turns the Hub's closed error word on a 200 into ours: a stopped link is its own answer (the owner must make a new link), every other word is the one plain refusal or a Hub we cannot read.
 func replyError(r viewersReply) error {
 	switch r.Error {
 	case "revoked":
 		return ErrHubRevoked
-	case "off", "not_found":
-		// not_found is the Hub's unknown route: the opt-in is off (a link it does not know is answered by the link id check before this).
-		return ErrViewersOff
-	case "rate_limited":
-		d := time.Duration(r.WaitS) * time.Second
-		if d < time.Second {
-			d = time.Second
-		}
-		if d > 24*time.Hour {
-			d = 24 * time.Hour
-		}
-		return &RateLimited{After: d}
 	case "refused", "limit":
 		return ErrBadViewer
 	}
@@ -201,8 +300,6 @@ type viewersReply struct {
 	Viewer  *Viewer  `json:"viewer"`
 	OK      bool     `json:"ok"`
 	Error   string   `json:"error"`
-	// WaitS is the Hub's Retry-After in seconds, sent with error "rate_limited".
-	WaitS int `json:"wait_s,omitempty"`
 }
 
 // decodeViewers reads the Hub's answer strictly: one JSON object, no unknown key, at most MaxViewers viewers, every field the shape it must be. Anything else is ErrHubDown, so a Hub that answers
@@ -239,4 +336,97 @@ func decodeViewers(raw []byte) (viewersReply, error) {
 		return viewersReply{}, ErrHubDown
 	}
 	return r, nil
+}
+
+// PathLinksCreate is the Hub's call that makes a link for this computer (tunnel.LiveLinksCreatePath).
+const PathLinksCreate = "/live/v1/links/create"
+
+// MaxTeamName is the longest team name the Hub takes on a create.
+const MaxTeamName = 100
+
+// LinkCreator makes a link on the Hub for this computer: the id is a canonical UUID Coral made, team is plain text.
+type LinkCreator interface {
+	CreateLink(ctx context.Context, via, id, team string) error
+}
+
+type createBody struct {
+	ID   string `json:"id"`
+	Team string `json:"team"`
+}
+
+// ValidTeamName reports whether team may be sent to the Hub as a link's team: 1 to 100 characters of plain text (no control character).
+func ValidTeamName(team string) bool {
+	n := utf8.RuneCountInString(team)
+	if n < 1 || n > MaxTeamName || !utf8.ValidString(team) || strings.TrimSpace(team) == "" {
+		return false
+	}
+	for _, r := range team {
+		if unicode.IsControl(r) {
+			return false
+		}
+	}
+	return true
+}
+
+// NewHubLinkID makes a canonical (version 4, lower case) UUID for a new Hub link. Every create has a new one: a stopped link's id is never used again.
+func NewHubLinkID() string {
+	var b [16]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return ""
+	}
+	b[6] = b[6]&0x0f | 0x40
+	b[8] = b[8]&0x3f | 0x80
+	h := hex.EncodeToString(b[:])
+	return h[0:8] + "-" + h[8:12] + "-" + h[12:16] + "-" + h[16:20] + "-" + h[20:]
+}
+
+// ErrCreateUnavailable: this Hub does not make links for the computer (an older Hub, the opt-in off, below the version floor, an id collision, or no live capability): the person pastes the link id as before.
+var ErrCreateUnavailable = errors.New("create_unavailable")
+
+// CreateLink asks the Hub to make link id for team. 404 not_live and a Hub with no live capability are ErrCreateUnavailable (fall back to a pasted link id); 429 is *RateLimited; 503 is ErrTryLater; anything
+// else that is not a 2xx is ErrHubDown. One create at a time per computer.
+func (h TunnelViewerHub) CreateLink(ctx context.Context, via, id, team string) error {
+	if h.Send == nil {
+		return ErrHubDown
+	}
+	if !hubLinkRE.MatchString(id) || !ValidTeamName(team) {
+		return ErrCreateUnavailable
+	}
+	b, err := json.Marshal(createBody{ID: id, Team: team})
+	if err != nil || len(b) > MaxRequestBytes {
+		return ErrCreateUnavailable
+	}
+	release, err := lockLink(ctx, "\x00create")
+	if err != nil {
+		return err
+	}
+	defer release()
+	rep, err := h.Send(ctx, via, PathLinksCreate, b)
+	if errors.Is(err, tunnel.ErrLiveUnsupported) {
+		return ErrCreateUnavailable
+	}
+	if err != nil {
+		return ErrHubDown
+	}
+	switch {
+	case rep.Status == http.StatusNotFound && isNotLive(rep.Body):
+		return ErrCreateUnavailable
+	case rep.Status == http.StatusTooManyRequests:
+		d := time.Duration(rep.RetryAfterS) * time.Second
+		if d < time.Second {
+			d = time.Second
+		}
+		if d > 24*time.Hour {
+			d = 24 * time.Hour
+		}
+		return &RateLimited{After: d}
+	case rep.Status == http.StatusServiceUnavailable:
+		if isRateLimitedWord(rep.Body) {
+			return ErrHubDown // Live is off on the Hub
+		}
+		return ErrTryLater // nothing was made
+	case rep.Status >= 200 && rep.Status <= 299:
+		return nil
+	}
+	return ErrHubDown
 }

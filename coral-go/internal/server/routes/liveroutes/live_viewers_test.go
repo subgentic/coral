@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -31,6 +32,7 @@ type fakeHub struct {
 	revoked     bool          // add says the link was stopped
 	refuse      bool          // add says refused
 	unsupported bool          // an older Hub: no viewers handler at all
+	later       bool          // add says 503: the audit write failed and nothing changed
 	off         bool          // the owner has not turned on "the computer may manage viewers": add and remove are an unknown route
 	limited     time.Duration // add says 429 and how long to wait
 	reads       int
@@ -58,6 +60,8 @@ func (f *fakeHub) Add(_ context.Context, _, _, email string) (live.Viewer, error
 	switch {
 	case f.down:
 		return live.Viewer{}, live.ErrHubDown
+	case f.later:
+		return live.Viewer{}, live.ErrTryLater
 	case f.off:
 		return live.Viewer{}, live.ErrViewersOff
 	case f.limited > 0:
@@ -411,9 +415,9 @@ func TestTheTunnelViewerHubSendsTheThreePathsAndDecodesStrictly(t *testing.T) {
 	type sent struct{ via, path, body string }
 	var got []sent
 	reply := `{"viewers":[{"id":"v1","email":"ann@example.com","added_at":"2026-12-11T10:00:00Z","last_viewed_at":null}]}`
-	h := live.TunnelViewerHub{Send: func(_ context.Context, via, path string, body []byte) ([]byte, error) {
+	h := live.TunnelViewerHub{Send: func(_ context.Context, via, path string, body []byte) (live.StatusReply, error) {
 		got = append(got, sent{via, path, string(body)})
-		return []byte(reply), nil
+		return live.StatusReply{Status: 200, Body: []byte(reply)}, nil
 	}}
 	vs, err := h.List(context.Background(), "lnk", liveHub)
 	require.NoError(t, err)
@@ -449,7 +453,9 @@ func TestTheTunnelViewerHubSendsTheThreePathsAndDecodesStrictly(t *testing.T) {
 	assert.ErrorIs(t, err, live.ErrBadViewer)
 
 	// a transport error, or a bad address, never reaches the Hub's reply path
-	down := live.TunnelViewerHub{Send: func(context.Context, string, string, []byte) ([]byte, error) { return nil, cloud.ErrNotLinked }}
+	down := live.TunnelViewerHub{Send: func(context.Context, string, string, []byte) (live.StatusReply, error) {
+		return live.StatusReply{}, cloud.ErrNotLinked
+	}}
 	_, err = down.List(context.Background(), "lnk", liveHub)
 	assert.ErrorIs(t, err, live.ErrHubDown)
 	n := len(got)
@@ -548,47 +554,189 @@ func TestAnOlderHubWithNoViewersHandlerKeepsGoLiveWorkingAsBefore(t *testing.T) 
 	assert.Equal(t, "hub_unavailable", out["error"])
 }
 
-func TestOnlyTheHubsUnknownRouteAnswerIsAnOlderHub(t *testing.T) {
-	reply := ""
-	h := live.TunnelViewerHub{Send: func(context.Context, string, string, []byte) ([]byte, error) { return []byte(reply), nil }}
-	reply = `{"error":"not_found"}`
-	_, err := h.List(context.Background(), "lnk", liveHub)
-	assert.ErrorIs(t, err, live.ErrViewersUnsupported)
-	// down, not linked, garbled, a second value, another word: all refuse, never an older Hub
-	for _, bad := range []string{`not json`, ``, `{"viewers":[],"extra":1}`, `{"error":"bad_frame"}`, `{"error":"boom"}`, `{"viewers":null}`} {
-		reply = bad
-		_, err = h.List(context.Background(), "lnk", liveHub)
-		assert.ErrorIs(t, err, live.ErrHubDown, bad)
-	}
-	down := live.TunnelViewerHub{Send: func(context.Context, string, string, []byte) ([]byte, error) { return nil, cloud.ErrNotLinked }}
-	_, err = down.List(context.Background(), "lnk", liveHub)
-	assert.ErrorIs(t, err, live.ErrHubDown)
-	timeout := live.TunnelViewerHub{Send: func(context.Context, string, string, []byte) ([]byte, error) { return nil, context.DeadlineExceeded }}
-	_, err = timeout.List(context.Background(), "lnk", liveHub)
-	assert.ErrorIs(t, err, live.ErrHubDown)
+// scripted is a Hub that answers every call with one status, body and Retry-After, and counts the calls it was sent.
+type scripted struct {
+	mu      sync.Mutex
+	st      live.StatusReply
+	err     error
+	calls   int
+	live    int           // calls in flight now
+	most    int           // most calls in flight at once
+	hold    chan struct{} // when set, a call waits here after it is counted
+	entered chan struct{} // when set, each call announces itself here
 }
 
-func TestTheTunnelViewerHubTurnsTheHubsOffAndRateLimitWords(t *testing.T) {
-	reply := ""
-	h := live.TunnelViewerHub{Send: func(context.Context, string, string, []byte) ([]byte, error) { return []byte(reply), nil }}
-	reply = `{"error":"off"}`
-	_, err := h.Add(context.Background(), "lnk", liveHub, "c@example.com")
-	assert.ErrorIs(t, err, live.ErrViewersOff)
-	reply = `{"error":"not_found"}`
-	assert.ErrorIs(t, h.Remove(context.Background(), "lnk", liveHub, "v1"), live.ErrViewersOff)
-	reply = `{"error":"rate_limited","wait_s":600}`
+func (s *scripted) send(_ context.Context, _, _ string, _ []byte) (live.StatusReply, error) {
+	s.mu.Lock()
+	s.calls++
+	s.live++
+	if s.live > s.most {
+		s.most = s.live
+	}
+	st, err, hold, entered := s.st, s.err, s.hold, s.entered
+	s.mu.Unlock()
+	if entered != nil {
+		entered <- struct{}{}
+	}
+	if hold != nil {
+		<-hold
+	}
+	s.mu.Lock()
+	s.live--
+	s.mu.Unlock()
+	return st, err
+}
+
+func (s *scripted) hub() live.TunnelViewerHub { return live.TunnelViewerHub{Send: s.send} }
+
+func (s *scripted) answer(status int, body string, retryAfter int) {
+	s.mu.Lock()
+	s.st, s.err = live.StatusReply{Status: status, Body: []byte(body), RetryAfterS: retryAfter}, nil
+	s.mu.Unlock()
+}
+
+func TestTheDeployedHubsUnknownPathAnswerIsAnOlderHubAndNothingElseIs(t *testing.T) {
+	sc := &scripted{}
+	h := sc.hub()
+	ctx := context.Background()
+	// 404 {"outcome":"not_live"}: an older Hub, the opt-in off, or below the version floor: the named-viewer step is skipped
+	sc.answer(404, `{"outcome":"not_live"}`, 0)
+	_, err := h.List(ctx, "lnk", liveHub)
+	assert.ErrorIs(t, err, live.ErrViewersUnsupported)
+	_, err = h.Add(ctx, "lnk", liveHub, "c@example.com")
+	assert.ErrorIs(t, err, live.ErrViewersUnsupported)
+	assert.ErrorIs(t, h.Remove(ctx, "lnk", liveHub, "v1"), live.ErrViewersUnsupported)
+	// anything else refuses and never looks like an older Hub
+	for name, c := range map[string]struct {
+		st   int
+		body string
+	}{
+		"a 404 that is not the not_live word": {404, `{"outcome":"other"}`},
+		"a 404 with an extra key":             {404, `{"outcome":"not_live","x":1}`},
+		"a 404 with no body":                  {404, ``},
+		"the 200 of an old shape: bad_frame":  {200, `{"error":"bad_frame"}`},
+		"a 200 with another word":             {200, `{"error":"boom"}`},
+		"a garbled 200":                       {200, `not json`},
+		"an empty 200":                        {200, ``},
+		"an unknown key":                      {200, `{"viewers":[],"extra":1}`},
+		"null viewers":                        {200, `{"viewers":null}`},
+		"Live is off on the Hub (its 503)":    {503, `{"error":"rate_limited"}`},
+		"a 500":                               {500, `{}`},
+		"a redirect":                          {302, ``},
+	} {
+		sc.answer(c.st, c.body, 5)
+		_, err = h.List(ctx, "lnk", liveHub)
+		assert.ErrorIs(t, err, live.ErrHubDown, name)
+	}
+	for name, e := range map[string]error{"not linked": cloud.ErrNotLinked, "a deadline": context.DeadlineExceeded} {
+		sc.mu.Lock()
+		sc.err = e
+		sc.mu.Unlock()
+		_, err = h.List(ctx, "lnk", liveHub)
+		assert.ErrorIs(t, err, live.ErrHubDown, name)
+	}
+}
+
+func TestAHubWithoutTheLiveCapabilityIsNeverSentAViewerCall(t *testing.T) {
+	// the tunnel refuses before it sends when the Hub did not advertise live: that is an older Hub for the viewer step, and nothing leaves
+	sc := &scripted{err: tunnel.ErrLiveUnsupported}
+	h := sc.hub()
+	_, err := h.List(context.Background(), "lnk", liveHub)
+	assert.ErrorIs(t, err, live.ErrViewersUnsupported)
 	_, err = h.Add(context.Background(), "lnk", liveHub, "c@example.com")
+	assert.ErrorIs(t, err, live.ErrViewersUnsupported)
+}
+
+func TestTheHubsRateLimitAndAuditFailureAreTheirOwnAnswers(t *testing.T) {
+	sc := &scripted{}
+	h := sc.hub()
+	ctx := context.Background()
 	var rl *live.RateLimited
+	sc.answer(429, ``, 600)
+	_, err := h.Add(ctx, "lnk", liveHub, "c@example.com")
 	require.ErrorAs(t, err, &rl)
 	assert.Equal(t, 10, rl.Minutes())
-	reply = `{"error":"rate_limited","wait_s":999999999}`
-	_, err = h.Add(context.Background(), "lnk", liveHub, "c@example.com")
+	err = h.Remove(ctx, "lnk", liveHub, "v1") // 60 removals an hour: a 429 on a removal too
+	require.ErrorAs(t, err, &rl)
+	sc.answer(429, ``, 999999999)
+	_, err = h.Add(ctx, "lnk", liveHub, "c@example.com")
 	require.ErrorAs(t, err, &rl)
 	assert.Equal(t, 24*60, rl.Minutes(), "a day at most")
-	reply = `{"error":"rate_limited"}`
-	_, err = h.Add(context.Background(), "lnk", liveHub, "c@example.com")
+	sc.answer(429, ``, 0)
+	_, err = h.Add(ctx, "lnk", liveHub, "c@example.com")
 	require.ErrorAs(t, err, &rl)
 	assert.Equal(t, 1, rl.Minutes())
+	// 503 on a change that is not Live-off: the audit write failed and nothing changed
+	sc.answer(503, `{"error":"audit"}`, 0)
+	_, err = h.Add(ctx, "lnk", liveHub, "c@example.com")
+	assert.ErrorIs(t, err, live.ErrTryLater)
+	assert.ErrorIs(t, h.Remove(ctx, "lnk", liveHub, "v1"), live.ErrTryLater)
+	// but a read that gets a 503 is a Hub that is down, and a change that gets Live-off's 503 is too
+	_, err = h.List(ctx, "lnk", liveHub)
+	assert.ErrorIs(t, err, live.ErrHubDown)
+	sc.answer(503, `{"error":"rate_limited"}`, 5)
+	_, err = h.Add(ctx, "lnk", liveHub, "c@example.com")
+	assert.ErrorIs(t, err, live.ErrHubDown)
+	// 409: a revoked name
+	sc.answer(409, `{}`, 0)
+	_, err = h.Add(ctx, "lnk", liveHub, "c@example.com")
+	assert.ErrorIs(t, err, live.ErrBadViewer)
+}
+
+func TestTheCallsOfOneLinkGoOneAtATimeAndAnotherLinkIsNotHeldUp(t *testing.T) {
+	sc := &scripted{hold: make(chan struct{}), entered: make(chan struct{}, 16)}
+	sc.answer(200, `{"viewers":[]}`, 0)
+	h := sc.hub()
+	var wg sync.WaitGroup
+	for i := 0; i < 6; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, err := h.List(context.Background(), "lnk", liveHub)
+			assert.NoError(t, err)
+		}()
+	}
+	<-sc.entered // the first call is on the Hub and held there
+	runtime.Gosched()
+	sc.mu.Lock()
+	inFlight := sc.live
+	sc.mu.Unlock()
+	assert.Equal(t, 1, inFlight, "the Hub takes one call in flight per link: the rest queue")
+	close(sc.hold)
+	wg.Wait()
+	assert.Equal(t, 6, sc.calls)
+	assert.Equal(t, 1, sc.most)
+	// a call that waits for the link and is given up on is a Hub that did not answer
+	slow := &scripted{hold: make(chan struct{}), entered: make(chan struct{}, 4)}
+	slow.answer(200, `{"viewers":[]}`, 0)
+	hs := slow.hub()
+	done := make(chan struct{})
+	go func() { defer close(done); _, _ = hs.List(context.Background(), "lnk", liveHub+"2") }()
+	<-slow.entered
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err := hs.List(ctx, "lnk", liveHub+"2")
+	assert.ErrorIs(t, err, live.ErrHubDown)
+	close(slow.hold)
+	<-done
+}
+
+func TestAnAuditFailureOnTheHubSaysTryAgainLaterAndTheStepStaysUsable(t *testing.T) {
+	hub := newFakeHub()
+	lh, id, _ := draftOneAgent(t, hub)
+	hub.mu.Lock()
+	hub.later = true
+	hub.mu.Unlock()
+	code, out := addViewer(lh, id, "ann@example.com")
+	assert.Equal(t, http.StatusServiceUnavailable, code)
+	assert.Equal(t, "try_later", out["error"])
+	assert.Equal(t, "Try again later.", out["message"])
+	assert.NotEqual(t, "hub_unavailable", out["error"])
+	hub.mu.Lock()
+	hub.later = false
+	hub.mu.Unlock()
+	code, out = addViewer(lh, id, "ann@example.com")
+	assert.Equal(t, http.StatusOK, code, "the same step works once the Hub does: %v", out)
 }
 
 func TestNoEmailReachesALogOrAnErrorText(t *testing.T) {
@@ -603,4 +751,165 @@ func TestNoEmailReachesALogOrAnErrorText(t *testing.T) {
 	_, out = addViewer(lh, id, secret)
 	raw, _ = json.Marshal(out)
 	assert.NotContains(t, string(raw), secret)
+}
+
+// fakeCreator is the Hub's link create with the ways it answers.
+type fakeCreator struct {
+	mu    sync.Mutex
+	err   error
+	made  []string
+	teams []string
+}
+
+func (f *fakeCreator) CreateLink(_ context.Context, _, id, team string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.err != nil {
+		return f.err
+	}
+	f.made = append(f.made, id)
+	f.teams = append(f.teams, team)
+	return nil
+}
+
+func newCreateRig(t *testing.T) (*LiveHandler, liveCall) {
+	t.Helper()
+	h := newLiveBoard(t)
+	h.coralDir = t.TempDir()
+	_, err := h.bs.Subscribe(context.Background(), "team", "Backend Dev", "backend", "sess-be", nil, "all")
+	require.NoError(t, err)
+	lh := oneAgentHandler(t, h)
+	return lh, oneAgentRoute(t, "POST", "/api/live/links")
+}
+
+const createBody = `{"team":"team","agent_key":"Backend Dev"}`
+
+func TestTheComputerMakesItsOwnLinkOnTheHubAndEachCreateHasANewId(t *testing.T) {
+	lh, create := newCreateRig(t)
+	fc := &fakeCreator{}
+	lh.SetLinkCreator(fc)
+	code, out := create.do(lh, createBody, livePerson)
+	require.Equal(t, http.StatusOK, code, "%v", out)
+	assert.Equal(t, "draft", out["state"], "the link lands in preview, one agent")
+	require.Len(t, fc.made, 1)
+	assert.Regexp(t, `^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`, fc.made[0], "a canonical lower-case UUID")
+	assert.Equal(t, []string{"team"}, fc.teams)
+	// the draft's Hub link is the id Coral made
+	m, err := lh.manager()
+	require.NoError(t, err)
+	l, err := m.Get(out["id"].(string))
+	require.NoError(t, err)
+	assert.Equal(t, fc.made[0], l.HubLink)
+	// Stop, then a new create: a new id, never the stopped one
+	_, err = m.Stop(l.ID)
+	require.NoError(t, err)
+	code, out = create.do(lh, createBody, livePerson)
+	require.Equal(t, http.StatusOK, code, "%v", out)
+	require.Len(t, fc.made, 2)
+	assert.NotEqual(t, fc.made[0], fc.made[1])
+}
+
+func TestAHubThatDoesNotMakeLinksFallsBackToThePastedLinkId(t *testing.T) {
+	lh, create := newCreateRig(t)
+	fc := &fakeCreator{err: live.ErrCreateUnavailable}
+	lh.SetLinkCreator(fc)
+	code, out := create.do(lh, createBody, livePerson)
+	assert.Equal(t, http.StatusConflict, code)
+	assert.Equal(t, "create_unavailable", out["error"])
+	assert.Equal(t, "Paste the link id from the Hub", out["message"])
+	m, err := lh.manager()
+	require.NoError(t, err)
+	assert.Empty(t, m.List(), "nothing was made here")
+	// the pasted id works as before
+	code, out = create.do(lh, `{"hub_link":"`+liveHub+`","team":"team","agent_key":"Backend Dev"}`, livePerson)
+	require.Equal(t, http.StatusOK, code, "%v", out)
+	assert.Empty(t, fc.made, "a pasted id makes nothing on the Hub")
+	// no creator wired at all is the same state
+	lh2, create2 := newCreateRig(t)
+	code, out = create2.do(lh2, createBody, livePerson)
+	assert.Equal(t, http.StatusConflict, code)
+	assert.Equal(t, "create_unavailable", out["error"])
+}
+
+func TestALinkCreateThatTheHubRateLimitsOrCannotRecordMakesNothing(t *testing.T) {
+	lh, create := newCreateRig(t)
+	fc := &fakeCreator{err: &live.RateLimited{After: 90 * time.Second}}
+	lh.SetLinkCreator(fc)
+	code, out := create.do(lh, createBody, livePerson)
+	assert.Equal(t, http.StatusTooManyRequests, code)
+	assert.Equal(t, "try_again", out["error"])
+	assert.EqualValues(t, 2, out["wait_min"])
+	fc.mu.Lock()
+	fc.err = live.ErrTryLater
+	fc.mu.Unlock()
+	code, out = create.do(lh, createBody, livePerson)
+	assert.Equal(t, http.StatusServiceUnavailable, code)
+	assert.Equal(t, "try_later", out["error"])
+	fc.mu.Lock()
+	fc.err = live.ErrHubDown
+	fc.mu.Unlock()
+	code, out = create.do(lh, createBody, livePerson)
+	assert.Equal(t, http.StatusBadGateway, code)
+	assert.Equal(t, "hub_unavailable", out["error"])
+	m, err := lh.manager()
+	require.NoError(t, err)
+	assert.Empty(t, m.List(), "a Hub that made nothing leaves no draft")
+}
+
+func TestNothingIsMadeOnTheHubForADraftThatWouldBeRefused(t *testing.T) {
+	lh, create := newCreateRig(t)
+	fc := &fakeCreator{}
+	lh.SetLinkCreator(fc)
+	code, _ := create.do(lh, `{"team":"team","agent_key":"No Such Agent"}`, livePerson)
+	assert.Equal(t, http.StatusBadRequest, code)
+	code, _ = create.do(lh, `{"team":"nope","agent_key":"Backend Dev"}`, livePerson)
+	assert.Equal(t, http.StatusBadRequest, code)
+	assert.Empty(t, fc.made, "the Hub is asked only after every local check")
+}
+
+func TestTheTunnelCreateCallAnswersByStatus(t *testing.T) {
+	sc := &scripted{}
+	h := sc.hub()
+	ctx := context.Background()
+	id := live.NewHubLinkID()
+	require.Regexp(t, `^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`, id)
+	var sent []byte
+	var path string
+	cap := live.TunnelViewerHub{Send: func(_ context.Context, _, p string, b []byte) (live.StatusReply, error) {
+		path, sent = p, b
+		return live.StatusReply{Status: 200, Body: []byte(`{}`)}, nil
+	}}
+	require.NoError(t, cap.CreateLink(ctx, "lnk", id, "My team"))
+	assert.Equal(t, tunnel.LiveLinksCreatePath, path)
+	assert.JSONEq(t, `{"id":"`+id+`","team":"My team"}`, string(sent), "the id and the team, nothing else")
+	assert.LessOrEqual(t, len(sent), 1<<10)
+
+	sc.answer(404, `{"outcome":"not_live"}`, 0)
+	assert.ErrorIs(t, h.CreateLink(ctx, "lnk", id, "t"), live.ErrCreateUnavailable)
+	sc.answer(429, ``, 600)
+	var rl *live.RateLimited
+	require.ErrorAs(t, h.CreateLink(ctx, "lnk", id, "t"), &rl)
+	assert.Equal(t, 10, rl.Minutes())
+	sc.answer(503, `{"error":"audit"}`, 0)
+	assert.ErrorIs(t, h.CreateLink(ctx, "lnk", id, "t"), live.ErrTryLater)
+	sc.answer(503, `{"error":"rate_limited"}`, 5)
+	assert.ErrorIs(t, h.CreateLink(ctx, "lnk", id, "t"), live.ErrHubDown)
+	sc.answer(500, `{}`, 0)
+	assert.ErrorIs(t, h.CreateLink(ctx, "lnk", id, "t"), live.ErrHubDown)
+	sc.mu.Lock()
+	sc.err = tunnel.ErrLiveUnsupported
+	n := sc.calls
+	sc.mu.Unlock()
+	assert.ErrorIs(t, h.CreateLink(ctx, "lnk", id, "t"), live.ErrCreateUnavailable)
+	// a team that the Hub would refuse (empty, over 100 characters, a control character) is never sent
+	sc.mu.Lock()
+	sc.err = nil
+	n = sc.calls
+	sc.mu.Unlock()
+	for _, bad := range []string{"", "   ", strings.Repeat("x", 101), "a\nb"} {
+		assert.ErrorIs(t, h.CreateLink(ctx, "lnk", id, bad), live.ErrCreateUnavailable, bad)
+	}
+	assert.ErrorIs(t, h.CreateLink(ctx, "lnk", "not-a-uuid", "t"), live.ErrCreateUnavailable)
+	assert.Equal(t, n, sc.calls, "a call the Hub would refuse is not made")
+	assert.NoError(t, func() error { sc.answer(200, `{}`, 0); return h.CreateLink(ctx, "lnk", id, strings.Repeat("é", 100)) }(), "100 characters is the limit, counted as characters")
 }

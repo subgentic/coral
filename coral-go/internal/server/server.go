@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"github.com/subgentic/coral/internal/cloud"
 	"github.com/subgentic/coral/internal/limitwaits"
+	"github.com/subgentic/coral/internal/live"
 	"github.com/subgentic/coral/internal/opencode"
 	"github.com/subgentic/coral/internal/operatortouch"
 	"github.com/subgentic/coral/internal/resources"
@@ -369,6 +370,16 @@ func (s *Server) liveSend(ctx context.Context, via, path string, body []byte) ([
 	}
 	r, err := m.Live(ctx, via, path, body)
 	return r.Body, err
+}
+
+// liveSendStatus is liveSend with the Hub's status and Retry-After, for the named-viewer calls, which tell the Hub's answers by status (404 not_live, 429, 503).
+func (s *Server) liveSendStatus(ctx context.Context, via, path string, body []byte) (live.StatusReply, error) {
+	m := s.cloudMgr.Load()
+	if m == nil {
+		return live.StatusReply{}, cloud.ErrNotLinked
+	}
+	r, err := m.Live(ctx, via, path, body)
+	return live.StatusReply{Status: r.Status, Body: r.Body, RetryAfterS: r.RetryAfter}, err
 }
 
 // StartLive runs Coral Live's pusher once a second until ctx ends, sending through the tunnel of the Hub link each live link names (never another). While the gate (live.Open, a const) is shut it does nothing.

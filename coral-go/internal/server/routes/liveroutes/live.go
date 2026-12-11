@@ -48,6 +48,7 @@ type LiveHandler struct {
 	// activeCache keeps the set of active Hub links for linkActiveTTL: the pusher asks twice per link every second and each ask was a store read.
 	// viewerHub is the Hub's list of a one-agent link's named viewers (task #25883); keptSt remembers the names on this computer.
 	viewerHub   live.ViewerHub
+	linkCreator live.LinkCreator // makes a link on the Hub (task #25891)
 	keptMu      sync.Mutex
 	keptSt      *keptStore
 	cacheMu     sync.Mutex
@@ -389,6 +390,16 @@ func (lh *LiveHandler) CreateLink(w http.ResponseWriter, r *http.Request) {
 	}
 	var l live.Link
 	var err error
+	if strings.TrimSpace(body.HubLink) == "" && strings.TrimSpace(body.AgentKey) != "" {
+		// No pasted link id: Coral makes the link on the Hub itself (task #25891). A Hub that does not (older, opt-in off, below the version floor) answers create_unavailable and the page asks for the pasted id as before.
+		l, err = lh.createOnHub(r.Context(), m, body.Team, via, body.AgentKey)
+		if err != nil {
+			createFail(w, err)
+			return
+		}
+		routekit.WriteJSON(w, http.StatusOK, lh.view(r.Context(), m, l))
+		return
+	}
 	if strings.TrimSpace(body.AgentKey) != "" { // a blank key is no scope: it is the team link, which is shut while only the one-agent scope is open (403)
 		l, err = m.CreateScoped(r.Context(), body.HubLink, body.Team, "Operator", via, body.AgentKey)
 	} else {

@@ -26,12 +26,15 @@ const (
 	LiveViewersPath       = "/live/v1/viewers"
 	LiveViewersAddPath    = "/live/v1/viewers/add"
 	LiveViewersRemovePath = "/live/v1/viewers/remove"
+	// The computer makes its own link on the Hub (task #25891): {id, team}. The Hub's cap on the body is 1 KiB.
+	LiveLinksCreatePath = "/live/v1/links/create"
 
 	LiveMaxFrame   = 64 << 10
 	LiveMaxConfirm = 256
 	LiveMaxPaused  = 256
 	LiveMaxReply   = 1 << 10
 	LiveMaxViewers = 512
+	LiveMaxCreate  = 1 << 10
 	// LiveMaxViewersReply is the largest reply the live stream carries: a list of 25 named viewers. The reply to a frame, a confirm or a paused message is still decoded within LiveMaxReply by the caller.
 	LiveMaxViewersReply = 8 << 10
 )
@@ -46,6 +49,8 @@ func liveCap(path string) int {
 		return LiveMaxPaused
 	case LiveViewersPath, LiveViewersAddPath, LiveViewersRemovePath:
 		return LiveMaxViewers
+	case LiveLinksCreatePath:
+		return LiveMaxCreate
 	}
 	return 0
 }
