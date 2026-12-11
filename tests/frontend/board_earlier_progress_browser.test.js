@@ -22,7 +22,7 @@ const B = 'earlier-progress-' + Date.now().toString(36), TOTAL = 600, HOLD_MS = 
     const { Page, Runtime, Emulation, Fetch } = client;
     const ev = async expression => { const r = await Runtime.evaluate({ expression, returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails).slice(0, 500)); return r.result.value; };
     const { waitFor, coralReady } = require('./helpers/wait').bind(ev);
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const problems = [], check = (ok, what) => { if (!ok) problems.push(what); };
     let launchAcked = false;
     try {

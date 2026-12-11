@@ -13,7 +13,7 @@ const BOARD = 'kb-up-' + Date.now().toString(36);
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const problems = [];
     const check = (ok, msg) => { if (!ok) problems.push(msg); };
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const post = (p, b) => ev(`fetch('/api/board/${BOARD}' + ${JSON.stringify(p)}, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(${JSON.stringify(b)}) }).then(r => r.status)`);
     const list = () => ev(`(() => { const l = document.getElementById('mb-messages'); return { top: l.scrollTop, ch: l.clientHeight, sh: l.scrollHeight, atEnd: l.scrollHeight - l.scrollTop - l.clientHeight <= 4, rows: l.querySelectorAll('.mb-message').length }; })()`);
     try {

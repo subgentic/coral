@@ -11,7 +11,7 @@ const { coralReady } = require('./helpers/wait');
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const S = `(window.__coralStatic || '/static/')`;
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     // what a person sees on the header: each visible control, in left-to-right, top-to-bottom order, with its row
     const BAR = `(() => { const h = document.querySelector('.artifact-viewer-header'); const out = []; const walk = e => { for (const k of e.children) { if (!k.getClientRects().length || getComputedStyle(k).visibility === 'hidden') continue; if (k.matches('.artifact-viewer-chips,.artifact-viewer-actions,.artifact-viewer-morewrap,.av-bar,.artifact-file-navigation')) { walk(k); continue; } const r = k.getBoundingClientRect(); if (!r.width) continue; out.push({ w: (k.getAttribute('aria-label') || k.textContent || k.className).trim().replace(/\\s+/g, ' ').slice(0, 24), row: Math.round((r.top + r.height / 2) / 20), x: Math.round(r.left), right: Math.round(r.right) }); } }; walk(h); const hr = h.getBoundingClientRect(); return { h: Math.round(hr.height), over: out.filter(i => i.right > hr.right + 1).map(i => i.w), items: out }; })()`;
     const open = async (name, type, hex) => {

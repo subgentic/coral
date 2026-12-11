@@ -37,7 +37,7 @@ const { coralReady, nextFrame } = require('./helpers/wait');
             const gx = Math.max(0, x.left - s.right, s.left - x.right), gy = Math.max(0, x.top - s.bottom, s.top - x.bottom); return { gapX: Math.round(gx), gapY: Math.round(gy), sendH: Math.round(s.height), dismissH: Math.round(x.height), sameRow: x.top < s.bottom && s.top < x.bottom }; })()`);
         assert.ok(gap.sendH >= 44 && gap.dismissH >= 44, 'Send reply and Dismiss are both 44 px targets: ' + JSON.stringify(gap));
         assert.ok((gap.sameRow ? gap.gapX : gap.gapY) >= 8, 'Dismiss is at least 8 px from Send reply (a tap on Send cannot land on it): ' + JSON.stringify(gap));
-        const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+        const shot = require('./helpers/browser_shot')(Page);
         for (const theme of ['dark', 'light']) { await ev(`document.documentElement.setAttribute('data-theme', '${theme}'); true`); await nextFrame(ev); await nextFrame(ev); await shot(`ask-390x360-keyboard-${theme}`); } // the shots #16754 owed: 390 x 360, keyboard open, scrolled to the end of the question
         await ev(`document.querySelector('dialog.inbox-ask-dialog[open] .inbox-ask-send').click(); true`);
         await waitFor(`window.__replies.length > 0`, 'a tap on Send reply sends the reply');

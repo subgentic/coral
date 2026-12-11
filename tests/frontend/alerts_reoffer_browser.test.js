@@ -11,7 +11,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const failures = [], S = `(window.__coralStatic || '/static/')`;
     const check = (ok, what) => { if (!ok) failures.push(what); };
-    const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
+    const shot = require('./helpers/browser_shot')(Page);
     const STUB = `(() => { const perm = () => localStorage.getItem('__perm') || 'default'; class N { constructor() {} close() {} static get permission() { return perm(); } static async requestPermission() { localStorage.setItem('__perm', 'granted'); return 'granted'; } } window.Notification = N; })();`;
     const agent = minutes => ({ name: 'be', session_id: '00000001-0000-4000-8000-000000000001', agent_type: 'claude', server: 'local', status: 'idle', display_name: 'Backend Dev', working_directory: '/repo/be', waiting_for_input: true, waiting_kind: 'permission', waiting_summary: 'Wants to run: go test ./...', waiting_since: new Date(Date.now() - minutes * 60000).toISOString() });
     const banner = () => ev(`!!document.getElementById('alerts-offer-banner') && document.getElementById('alerts-offer-banner').getClientRects().length > 0`);
