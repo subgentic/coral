@@ -21,7 +21,9 @@ const file = (id, n, at, action = 'approve') => ({ id, at, action, item_kind: 'f
 const opened = [], goals = [], tasks = [];
 const x = { label: 'Activity', parts: r => ({ did: r.action === 'approve' ? 'Approved' : r.action === 'changes' ? 'Asked for changes' : 'Answered', on: r.title, detail: r.note || '', about: '' }), opens: () => true, openRow: r => opened.push(r), openLabel: r => r.title,
     fromWords: r => r.asker ? `from ${r.asker}` : '', keyOf: r => String(r.id), openGoal: r => goals.push(r.goal_id), openTask: r => tasks.push(r.task_id) };
-const now = Date.now(), ago = ms => new Date(now - ms).toISOString();
+// Midday today, local time: the rows are seconds old and expect "Today", and a real clock inside the first minute after local midnight put the 60 s old row under "Yesterday" (task #25837).
+const noon = new Date(); noon.setHours(12, 0, 0, 0);
+const now = noon.getTime(), ago = ms => new Date(now - ms).toISOString();
 const text = n => n?.textContent.replace(/\s+/g, ' ').trim();
 document.body.append(document.createElement('main'));
 const mount = n => { document.querySelector('main').replaceChildren(n); return n; };
