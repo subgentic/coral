@@ -139,7 +139,9 @@ ENUM = {
     'GET /api/system/cli-check': {'type': ['claude', 'agy', 'antigravity', 'gemini', 'codex', 'pi', 'opencode', 'hermes'], 'source': ['cli_recheck']},
 }
 
-src = {f: open(f, encoding='utf-8').read() for f in glob.glob(ROOT + '/routes/*.go') if not f.endswith('_test.go')}
+# routes/routekit holds the shared paging and parameter helpers since task #25654 (idPageParams forwards to routekit.IDPageParams, which reads limit and cursor):
+# scan it too, or a regeneration drops those routes' paging parameters and the Hub strips them.
+src = {f: open(f, encoding='utf-8').read() for f in glob.glob(ROOT + '/routes/*.go') + glob.glob(ROOT + '/routes/routekit/*.go') if not f.endswith('_test.go')}
 B = {}
 for f, s in src.items():
     for p in re.split(r'\n(?=func )', s):
