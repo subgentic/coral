@@ -190,7 +190,7 @@ var relPathRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}(/[A-Za-z0-9
 
 // readRunningKey is CmdReadRunningKey's text (task #25919). Every value that comes from the far side (the port holder's command line, its program, its --home) is checked against a fixed pattern first and is only ever
 // used inside double quotes as one word: no eval, no unquoted expansion, no shell on far-side text. The program is `coral api-key`, which only reads a file: it never makes a key, a folder or a database.
-const readRunningKey = "p=%[1]s; u=$(id -u); K=; N=0; h=; r=; " +
+const readRunningKeyText = "p=%[1]s; u=$(id -u); K=; N=0; h=; r=; " +
 	// the listener on the port, by lsof, else ss: a pid of digits only, and only this user's own process
 	"pid=$(lsof -nP -iTCP:$p -sTCP:LISTEN -t 2>/dev/null | head -1); " +
 	"if [ -z \"$pid\" ]; then pid=$(ss -ltnpH \"sport = :$p\" 2>/dev/null | sed -n 's/.*pid=\\([0-9]*\\).*/\\1/p' | head -1); fi; " +
@@ -220,9 +220,19 @@ const readRunningKey = "p=%[1]s; u=$(id -u); K=; N=0; h=; r=; " +
 	"if [ -n \"$k\" ]; then printf %%s \"$k\"; exit 0; fi; }; " +
 	"try \"$r\"; " +
 	"c=$(command -v coral 2>/dev/null); case \"$c\" in /*/coral) case \"$c\" in *..*|*[!A-Za-z0-9_./-]*) c=;; esac;; *) c=;; esac; try \"$c\"; " +
-	"for c in /Applications/Coral.app/Contents/MacOS/coral \"$HOME/Applications/Coral.app/Contents/MacOS/coral\" /opt/homebrew/bin/coral /usr/local/bin/coral \"$HOME/.local/bin/coral\"; do try \"$c\"; done; " +
+	"for c in @FIXED@; do try \"$c\"; done; " +
 	"for d in \"$HOME/" + InstallDir + "\"/[0-9]*; do if [ -d \"$d\" ] && [ ! -L \"$d\" ] && [ -f \"$d/root/coral\" ] && [ ! -L \"$d/root/coral\" ]; then try \"$d/root/coral\"; fi; done; " +
 	"if [ -z \"$K\" ]; then exit 11; fi; if [ \"$N\" = 1 ]; then exit 12; fi; exit 13"
+
+// fixedCoralPlaces is the fixed list of places a Coral lives, as shell words (the command's only list; a test swaps it through readRunningKeyWith, so the result never depends on what this computer has installed).
+const fixedCoralPlaces = "/Applications/Coral.app/Contents/MacOS/coral \"$HOME/Applications/Coral.app/Contents/MacOS/coral\" /opt/homebrew/bin/coral /usr/local/bin/coral \"$HOME/.local/bin/coral\""
+
+// readRunningKeyWith is the read command's text with a given list of places (the real one is fixedCoralPlaces).
+func readRunningKeyWith(places string) string {
+	return strings.Replace(readRunningKeyText, "@FIXED@", places, 1)
+}
+
+var readRunningKey = readRunningKeyWith(fixedCoralPlaces)
 
 var specs = map[Command]spec{
 	CmdReadRunningKey: {template: readRunningKey, args: []*regexp.Regexp{portArgRe}, timeout: 30 * time.Second},

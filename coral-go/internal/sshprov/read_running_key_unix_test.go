@@ -41,6 +41,12 @@ type keyRig struct {
 func newKeyRig(t *testing.T) *keyRig {
 	t.Helper()
 	home := t.TempDir()
+	// the fixed list is swapped for places under this rig's own home (the system places stand in as $HOME/system/...), so what this computer has installed never answers for a test
+	saved := specs[CmdReadRunningKey]
+	swapped := saved
+	swapped.template = readRunningKeyWith("\"$HOME/system/Applications/Coral.app/Contents/MacOS/coral\" \"$HOME/Applications/Coral.app/Contents/MacOS/coral\" \"$HOME/system/opt/homebrew/bin/coral\" \"$HOME/system/usr/local/bin/coral\" \"$HOME/.local/bin/coral\"")
+	specs[CmdReadRunningKey] = swapped
+	t.Cleanup(func() { specs[CmdReadRunningKey] = saved })
 	bin := filepath.Join(t.TempDir(), "bin")
 	if err := os.MkdirAll(bin, 0o755); err != nil {
 		t.Fatal(err)
@@ -126,16 +132,8 @@ func TestTheKeyIsReadFromACoralOnThePathOrInAKnownPlace(t *testing.T) {
 
 func TestNoCoralOrNoKeyOrNothingListeningEachHasItsOwnReason(t *testing.T) {
 	k := newKeyRig(t)
-	installed := false
-	for _, p := range []string{"/Applications/Coral.app/Contents/MacOS/coral", "/opt/homebrew/bin/coral", "/usr/local/bin/coral"} {
-		if _, err := os.Stat(p); err == nil {
-			installed = true // this computer has a Coral of its own at a place the command looks: "none found" cannot be shown here
-		}
-	}
-	if !installed {
-		_, err := k.read()
-		wantReason(t, err, KeyNoCoralFound)
-	}
+	_, err0 := k.read()
+	wantReason(t, err0, KeyNoCoralFound)
 
 	// a program but no key yet, and nothing listens on the port
 	k = newKeyRig(t)
@@ -342,18 +340,9 @@ func TestAFixedListOrPathProgramThatOthersCanWriteIsSkippedAndAHomebrewLinkToAGo
 		_, err := os.Stat(filepath.Join(k.home, "ran-"+tag))
 		return err == nil
 	}
-	// a real Coral at a fixed place on this computer would be run before the planted ones and answer for them: "ran nothing" and "no coral found" cannot be shown then, but "an unsafe one is never run" still is
-	installed := false
-	for _, p := range []string{"/Applications/Coral.app/Contents/MacOS/coral", "/opt/homebrew/bin/coral", "/usr/local/bin/coral"} {
-		if _, err := os.Stat(p); err == nil {
-			installed = true
-		}
-	}
 	noCoral := func(err error) {
 		t.Helper()
-		if !installed {
-			wantReason(t, err, KeyNoCoralFound)
-		}
+		wantReason(t, err, KeyNoCoralFound)
 	}
 	local := func(k *keyRig) string { return filepath.Join(k.home, ".local", "bin", "coral") }
 	app := func(k *keyRig) string {
@@ -368,7 +357,7 @@ func TestAFixedListOrPathProgramThatOthersCanWriteIsSkippedAndAHomebrewLinkToAGo
 	if got, err := k.read(); err != nil || got != runKey {
 		t.Fatalf("with a good one after the bad: %q, %v", got, err)
 	}
-	if ran(k, "bad") || (!installed && !ran(k, "good")) {
+	if ran(k, "bad") || !ran(k, "good") {
 		t.Fatalf("bad ran=%v good ran=%v", ran(k, "bad"), ran(k, "good"))
 	}
 
@@ -397,7 +386,7 @@ func TestAFixedListOrPathProgramThatOthersCanWriteIsSkippedAndAHomebrewLinkToAGo
 	if err := os.Symlink("../../Cellar/coral/1.0/bin/coral", local(k)); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := k.read(); err != nil || got != runKey || (!installed && !ran(k, "target")) {
+	if got, err := k.read(); err != nil || got != runKey || !ran(k, "target") {
 		t.Fatalf("a link to a good target: %q, %v, ran=%v", got, err, ran(k, "target"))
 	}
 
@@ -440,4 +429,16 @@ func TestAFixedListOrPathProgramThatOthersCanWriteIsSkippedAndAHomebrewLinkToAGo
 	}
 	_, err = k.read()
 	noCoral(err)
+}
+
+// The swapped list in these tests is the real one with other prefixes: the real list's entries are all in the command text a real Runner sends.
+func TestTheRealFixedListIsWhatTheCommandCarries(t *testing.T) {
+	for _, p := range []string{"/Applications/Coral.app/Contents/MacOS/coral", "/opt/homebrew/bin/coral", "/usr/local/bin/coral", "$HOME/.local/bin/coral"} {
+		if !strings.Contains(readRunningKey, p) {
+			t.Errorf("the command's fixed list lacks %s", p)
+		}
+	}
+	if strings.Contains(readRunningKey, "@FIXED@") {
+		t.Error("the list placeholder was left in the command")
+	}
 }
