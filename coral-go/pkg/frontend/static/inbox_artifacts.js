@@ -94,7 +94,8 @@ export function artifactsToolbar(redraw) {
         PH.pageHeader(node.querySelector('.list-bar-search-row'), { idp: 'inbox-artifacts' }); // the title and count are row 1 and the search row 2, the order the other list pages have (drawn again at each draw of the bar)
         return node;
     };
-    if (redraw) onCount = () => { paint(); redraw(); }; // the list tells the folder when it has read (its count, its teams, its names)
+    if (redraw) onCount = () => { paint(); redraw(); };
+    queueMicrotask(() => list.syncCalendar()); // once the folder under the bar is drawn: the Calendar's month goes back beside it (task #25813) // the list tells the folder when it has read (its count, its teams, its names)
     // The signature does not name the filters: the list reads and draws its own rows when they change (setFilters). With them in it, the first Inbox redraw after a search (a count, a save) saw a
     // new signature and built the folder page again, which dropped its loaded second page, its scroll place and the focused Open button (task #25430).
     return { node: paint(), signature: 'artifacts-bar' };

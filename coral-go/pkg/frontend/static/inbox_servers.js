@@ -34,6 +34,19 @@ export const artifactsOwnerOnlyEverywhere = () => { const sources = inboxSources
  *  One computer failing does not fail the folder (#12672): every computer is read on its own (allSettled), the ones that answered are shown, and the answer names the ones that did not (`failed`) so the page can
  *  say so once, with a Retry. `answered` and `expected` say how many computers the headline count is a sum of (a computer that refused owner_only is not expected to answer); `versionless` names the computers that
  *  answered without the versions=newest key (an older Coral), whose `all` counts every version of a file, not files. When nobody could be read it throws; with no computer to ask it says why, never an empty list. */
+/** The Calendar's dots for the Inbox's Artifacts (task #25813): each computer's files per day of a month (the same query with calendar and tz, without the page), summed as { days }. A computer that does not answer adds none. */
+export async function readInboxArtifactDays(params, filters = {}) {
+    const team = filters.team ? splitKey(filters.team) : null, days = {};
+    const sources = inboxSources().filter(id => (!multipleServers() || !filters.server || filters.server === id) && (!team || team.server === id) && !ownerOnly.has(id));
+    await Promise.allSettled(sources.map(async server => {
+        const query = new URLSearchParams(params); if (team) query.set('team', team.name);
+        const { response } = await fetchSkewed(server, '/api/team-artifacts', query);
+        if (!response.ok) return;
+        const d = await response.json();
+        for (const [k, n] of Object.entries((d && d.days) || {})) days[k] = (days[k] || 0) + (Number(n) || 0);
+    }));
+    return { days };
+}
 export async function readInboxArtifacts(params, filters = {}, signal) {
     let cursors = {};
     try {
