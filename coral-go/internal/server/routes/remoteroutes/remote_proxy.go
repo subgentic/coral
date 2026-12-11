@@ -1,4 +1,4 @@
-package routes
+package remoteroutes
 
 import (
 	"net/http"
@@ -15,11 +15,11 @@ import (
 // resolver maps a server id to its URL and decrypted key (see proxy.Resolver);
 // if it also implements proxy.StatusReporter, proxy failures update the
 // server's status. The route must be registered behind the hub's normal auth
-// middleware.
-func MountRemoteProxy(r chi.Router, resolver proxy.Resolver) http.Handler {
+// middleware. wrap is routes' proxyContext.
+func MountRemoteProxy(r chi.Router, resolver proxy.Resolver, wrap func(*http.Request) *http.Request) http.Handler {
 	h := proxy.New(resolver)
 	r.Handle("/api/remote/{server}/*", http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		req = proxyContext(req) // the person signed in at THIS hub may have the decisions that need a person signed (#11378); the widened routes only for a real sign-in session (#13694, #13725)
+		req = wrap(req) // the person signed in at THIS hub may have the decisions that need a person signed (#11378); the widened routes only for a real sign-in session (#13694, #13725)
 		h.ServeHTTP(w, req)
 	}))
 	return h

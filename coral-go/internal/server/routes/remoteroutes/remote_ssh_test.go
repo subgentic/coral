@@ -1,4 +1,4 @@
-package routes
+package remoteroutes
 
 import (
 	"context"
@@ -18,6 +18,8 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/subgentic/coral/internal/server/routes/routekit"
 	"github.com/subgentic/coral/internal/store"
 	"github.com/subgentic/coral/pkg/hubowner"
 	proxy "github.com/subgentic/coral/pkg/hubproxy"
@@ -176,7 +178,7 @@ func TestOwnerSecretRouteIsAPersonsAndShowsTheLineOnce(t *testing.T) {
 
 	asPerson := func(id string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest("POST", "/api/servers/"+id+"/owner-secret", nil)
-		req = req.WithContext(context.WithValue(req.Context(), callerKindKey{}, callerDashCookie))
+		req = req.WithContext(context.WithValue(req.Context(), routekit.CallerKindKey{}, routekit.CallerDashCookie))
 		w := httptest.NewRecorder()
 		e.router.ServeHTTP(w, req)
 		return w
@@ -227,9 +229,8 @@ func TestOwnerSecretRouteIsAPersonsAndShowsTheLineOnce(t *testing.T) {
 // #21213: the setup line names this hub (a third part) when the computer says it keeps one secret per hub; to an older Coral, which would refuse a third part, it is the two-part line it always was.
 func TestOwnerSecretLineNamesTheHubOnlyForACoralThatKeepsOnePerHub(t *testing.T) {
 	hub := strings.Repeat("c", 32)
-	SetHubLinkID(hub)
-	t.Cleanup(func() { SetHubLinkID("") })
 	e := newRSEnv(t)
+	e.hubID = hub
 	e.router.(*chi.Mux).Post("/api/servers/{id}/owner-secret", e.h.OwnerSecret)
 	ctx := context.Background()
 	health := func(links int) string {
@@ -238,7 +239,7 @@ func TestOwnerSecretLineNamesTheHubOnlyForACoralThatKeepsOnePerHub(t *testing.T)
 			if links > 0 {
 				body["hub_owner_links"] = links
 			}
-			writeJSON(w, http.StatusOK, body)
+			routekit.WriteJSON(w, http.StatusOK, body)
 		}))
 		t.Cleanup(srv.Close)
 		return srv.URL
@@ -249,7 +250,7 @@ func TestOwnerSecretLineNamesTheHubOnlyForACoralThatKeepsOnePerHub(t *testing.T)
 	require.NoError(t, err)
 	line := func(id string) []string {
 		req := httptest.NewRequest("POST", "/api/servers/"+id+"/owner-secret", nil)
-		req = req.WithContext(context.WithValue(req.Context(), callerKindKey{}, callerDashCookie))
+		req = req.WithContext(context.WithValue(req.Context(), routekit.CallerKindKey{}, routekit.CallerDashCookie))
 		w := httptest.NewRecorder()
 		e.router.ServeHTTP(w, req)
 		require.Equal(t, 200, w.Code, w.Body.String())

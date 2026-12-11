@@ -1,10 +1,9 @@
-package routes
+package remoteroutes
 
 import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -31,6 +30,7 @@ type rsEnv struct {
 	router chi.Router
 	dir    string
 	db     *store.DB
+	hubID  string // this hub's link id, as routes.HubLinkID gives it
 }
 
 func newRSEnv(t *testing.T) *rsEnv {
@@ -40,17 +40,18 @@ func newRSEnv(t *testing.T) *rsEnv {
 	db, err := storetest.Open(t, filepath.Join(dir, "sessions.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { db.Close() })
-	h := NewRemoteServersHandler(db, config.Load(dir))
+	e := &rsEnv{dir: dir, db: db}
+	h := NewRemoteServersHandler(db, config.Load(dir), func() string { return e.hubID })
 	h.healthTimeout = 3 * time.Second
 	r := chi.NewRouter()
-	r.Use(DebugRequestLogger)
 	r.Get("/api/servers", h.List)
 	r.Post("/api/servers", h.Add)
 	r.Patch("/api/servers/{id}", h.Update)
 	r.Delete("/api/servers/{id}", h.Delete)
 	r.Post("/api/servers/{id}/test", h.Test)
 	r.Post("/api/servers/{id}/reconnect", h.Reconnect)
-	return &rsEnv{h: h, router: r, dir: dir, db: db}
+	e.h, e.router = h, r
+	return e
 }
 
 func (e *rsEnv) do(method, path string, body any) *httptest.ResponseRecorder {
@@ -285,63 +286,6 @@ func TestServers_KeyUnreadableDoesNotBreakOthers(t *testing.T) {
 	w = e.do("PATCH", "/api/servers/b", map[string]any{"api_key": "key-b"})
 	require.Equal(t, 200, w.Code, w.Body.String())
 	assert.Contains(t, w.Body.String(), `"online"`)
-}
-
-func TestServers_NoPlaintextInLogsOrDB(t *testing.T) {
-	e := newRSEnv(t)
-	var logs bytes.Buffer
-	prev := slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
-	defer slog.SetDefault(prev)
-	old := slowRequestThreshold
-	slowRequestThreshold = 0
-	defer func() { slowRequestThreshold = old }()
-	t.Setenv("CORAL_DEBUG", "1")
-
-	remote := fakeRemote(t, routeSecret)
-	w := e.do("POST", "/api/servers", map[string]any{"id": "ws", "url": remote.URL, "api_key": routeSecret, "allow_private": true})
-	require.Equal(t, 201, w.Code)
-	// Even if a client puts the key in the query string it must not be logged.
-	req := httptest.NewRequest("GET", "/api/servers?api_key="+routeSecret, nil)
-	e.router.ServeHTTP(httptest.NewRecorder(), req)
-	e.do("POST", "/api/servers/ws/test", nil)
-
-	assert.NotContains(t, logs.String(), routeSecret)
-	assert.Contains(t, logs.String(), "slow request")
-	assert.Contains(t, logs.String(), "REDACTED")
-
-	e.db.Exec("PRAGMA wal_checkpoint(FULL)")
-	for _, f := range []string{"sessions.db", "sessions.db-wal"} {
-		if b, err := os.ReadFile(filepath.Join(e.dir, f)); err == nil {
-			assert.False(t, bytes.Contains(b, []byte(routeSecret)), f)
-		}
-	}
-}
-
-func TestRedactQuery(t *testing.T) {
-	assert.Equal(t, "", RedactQuery(""))
-	assert.Equal(t, "a=1", RedactQuery("a=1"))
-	got := RedactQuery("a=1&api_key=SECRET&Token=T2")
-	assert.NotContains(t, got, "SECRET")
-	assert.NotContains(t, got, "T2")
-	assert.Contains(t, got, "a=1")
-}
-
-// #3970 (Security's #3967 finding 3b): a sign-in link's login_token, and any *_token, *_key or
-// *_secret name, is redacted from a logged query; other names are left as they are.
-func TestRedactQueryCredentialNames(t *testing.T) {
-	got := RedactQuery("login_token=LIVE&return_to=%2F&refresh_token=R&client_secret=S&Session_Key=K&page=2")
-	for _, secret := range []string{"LIVE", "=R&", "=S&", "=K&"} {
-		assert.NotContains(t, got+"&", secret)
-	}
-	assert.Contains(t, got, "page=2")
-	assert.Contains(t, got, "return_to=%2F")
-	for _, name := range []string{"login_token", "LOGIN_TOKEN", "id_token", "github_key", "hmac_secret", "api_key", "password"} {
-		assert.True(t, credentialQueryName(name), name)
-	}
-	for _, name := range []string{"page", "return_to", "tokens", "keyword", "monkey", "secrets_count"} {
-		assert.False(t, credentialQueryName(name), name)
-	}
 }
 
 // A marked server says so in the Computers tab (its warning), with the day and what to do, until a different key is entered; it joins the

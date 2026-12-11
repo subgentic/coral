@@ -831,11 +831,11 @@
   "coral-go/internal/server/routes/reminder_cancellation_test.go": {
     "sleep": 1
   },
-  "coral-go/internal/server/routes/remote_servers_test.go": {
-    "sleep": 1
-  },
   "coral-go/internal/server/routes/remote_status_sync_test.go": {
     "elapsed": 1
+  },
+  "coral-go/internal/server/routes/remoteroutes/remote_servers_test.go": {
+    "sleep": 1
   },
   "coral-go/internal/server/routes/remove_wait_test.go": {
     "sleep": 3

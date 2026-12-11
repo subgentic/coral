@@ -1,4 +1,4 @@
-package routes
+package remoteroutes
 
 import (
 	"context"
@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/subgentic/coral/internal/server/routes/routekit"
 	"github.com/subgentic/coral/internal/sshprov"
 	"github.com/subgentic/coral/internal/store"
 	proxy "github.com/subgentic/coral/pkg/hubproxy"
@@ -22,7 +23,7 @@ import (
 // ssh -W stream to the remote's own loopback (sshprov.StreamTarget): no URL, no listening port on this computer.
 
 // sshTargetOf reads a stored ssh_target.
-func sshTargetOf(stored string) (sshprov.Target, error) {
+func SSHTargetOf(stored string) (sshprov.Target, error) {
 	if strings.Contains(stored, "@") {
 		return sshprov.ParseTarget(stored)
 	}
@@ -30,8 +31,8 @@ func sshTargetOf(stored string) (sshprov.Target, error) {
 }
 
 // newSSHTarget is the stream target of an ssh server row, with key as its Bearer.
-func newSSHTarget(rs *store.RemoteServer, key string) (*sshprov.StreamTarget, error) {
-	t, err := sshTargetOf(rs.SSHTarget)
+func NewSSHTarget(rs *store.RemoteServer, key string) (*sshprov.StreamTarget, error) {
+	t, err := SSHTargetOf(rs.SSHTarget)
 	if err != nil {
 		return nil, err
 	}
@@ -58,7 +59,7 @@ func (c *sshStreams) get(rs *store.RemoteServer, key, ownerSecret string) (proxy
 	if e, ok := c.m[rs.ID]; ok && e.sig == sig {
 		return e.t, nil
 	}
-	t, err := newSSHTarget(rs, key)
+	t, err := NewSSHTarget(rs, key)
 	if err != nil {
 		return nil, err
 	}
@@ -123,39 +124,39 @@ func CheckTargetHealth(ctx context.Context, t proxy.Target, timeout time.Duratio
 // so an ssh server can never be turned into a direct one.
 func (h *RemoteServersHandler) updateSSH(w http.ResponseWriter, r *http.Request, cur *store.RemoteServer, req remoteServerRequest) {
 	if req.URL != nil || req.AllowPrivate != nil {
-		errBadRequest(w, "this server is reached over SSH: it has no URL or private-network setting")
+		routekit.ErrBadRequest(w, "this server is reached over SSH: it has no URL or private-network setting")
 		return
 	}
 	upd := store.RemoteServerUpdate{}
 	if req.Label != nil {
 		l := strings.TrimSpace(*req.Label)
 		if l == "" {
-			errBadRequest(w, "label must not be empty")
+			routekit.ErrBadRequest(w, "label must not be empty")
 			return
 		}
 		upd.Label = &l
 	}
 	if req.APIKey != nil {
 		if strings.TrimSpace(*req.APIKey) == "" {
-			errBadRequest(w, "api_key must not be empty")
+			routekit.ErrBadRequest(w, "api_key must not be empty")
 			return
 		}
-		t, err := newSSHTarget(cur, *req.APIKey)
+		t, err := NewSSHTarget(cur, *req.APIKey)
 		if err != nil {
-			errBadRequest(w, "this server's SSH target is not valid")
+			routekit.ErrBadRequest(w, "this server's SSH target is not valid")
 			return
 		}
 		health := CheckTargetHealth(r.Context(), t, h.healthTimeout)
 		t.Close()
 		if health.Status != store.RemoteStatusOnline {
-			writeErrorWith(w, http.StatusBadGateway, health.Err, map[string]any{"status": health.Status})
+			routekit.WriteErrorWith(w, http.StatusBadGateway, health.Err, map[string]any{"status": health.Status})
 			return
 		}
 		upd.APIKey = req.APIKey
 	}
 	srv, err := h.store.Update(r.Context(), cur.ID, upd)
 	if err != nil {
-		remoteErr(w, err)
+		RemoteErr(w, err)
 		return
 	}
 	if req.APIKey != nil {
@@ -163,12 +164,12 @@ func (h *RemoteServersHandler) updateSSH(w http.ResponseWriter, r *http.Request,
 		h.tellStatus(cur.ID, store.RemoteStatusOnline)
 		srv, _ = h.store.Get(r.Context(), cur.ID)
 	}
-	writeJSON(w, http.StatusOK, viewRemote(srv))
+	routekit.WriteJSON(w, http.StatusOK, viewRemote(srv))
 }
 
 // testSSH is the health probe of an ssh server (POST /api/servers/{id}/test).
 func (h *RemoteServersHandler) testSSH(ctx context.Context, cur *store.RemoteServer, key string) RemoteHealth {
-	t, err := newSSHTarget(cur, key)
+	t, err := NewSSHTarget(cur, key)
 	if err != nil {
 		return RemoteHealth{Status: store.RemoteStatusUnreachable, Err: "this server's SSH target is not valid"}
 	}
