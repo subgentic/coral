@@ -2,6 +2,7 @@ package agent
 
 import (
 	"fmt"
+	"github.com/subgentic/coral/internal/config"
 	"os"
 	"path/filepath"
 	"strings"
@@ -118,13 +119,7 @@ func hermesDataDir(params LaunchParams) string {
 	if params.CoralDir != "" {
 		return params.CoralDir
 	}
-	if v := os.Getenv("CORAL_DATA_DIR"); v != "" {
-		return v
-	}
-	if home, err := os.UserHomeDir(); err == nil {
-		return filepath.Join(home, ".coral")
-	}
-	return ""
+	return config.ResolveCoralDir("") // CORAL_DATA_DIR, CORAL_DIR, else ~/.coral (#25670)
 }
 
 // hermesPreparedMarker is the file in a team's home that says its runtime has been prepared.

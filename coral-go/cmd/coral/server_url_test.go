@@ -21,6 +21,7 @@ import (
 func TestTheCommandsDefaultIsTheServersPort(t *testing.T) {
 	t.Setenv("CORAL_URL", "")
 	t.Setenv("CORAL_PORT", "")
+	t.Setenv("CORAL_HOST", "") // an agent shell sets it
 	t.Setenv("CORAL_DATA_DIR", t.TempDir())
 	server := config.Load()
 	assert.Equal(t, "http://localhost:"+strconv.Itoa(server.Port), defaultCoralURL())
@@ -33,6 +34,7 @@ func TestTheCommandsDefaultIsTheServersPort(t *testing.T) {
 func TestTheCommandsFindTheRunningServerOfTheirDataFolder(t *testing.T) {
 	t.Setenv("CORAL_URL", "")
 	t.Setenv("CORAL_PORT", "")
+	t.Setenv("CORAL_HOST", "")
 	dir := t.TempDir()
 	t.Setenv("CORAL_DATA_DIR", dir)
 	// The default a command falls back to, here a scratch Coral: the real default port is never asked.
@@ -111,4 +113,16 @@ func closedLoopbackURL(t *testing.T) string {
 	u := srv.URL
 	srv.Close()
 	return u
+}
+
+// #25670: CORAL_HOST names the server too, like CORAL_URL and CORAL_PORT: the commands do not go looking for a record when it is set.
+func TestTheCommandsHonourCoralHostLikeTheOtherCommands(t *testing.T) {
+	t.Setenv("CORAL_URL", "")
+	t.Setenv("CORAL_PORT", "")
+	t.Setenv("CORAL_HOST", "10.1.2.3")
+	t.Setenv("CORAL_DATA_DIR", t.TempDir())
+	fs := flag.NewFlagSet("t", flag.ContinueOnError)
+	got, err := resolveServerURL(fs, "http://10.1.2.3:"+strconv.Itoa(config.DefaultPort), "")
+	require.NoError(t, err)
+	assert.Equal(t, "http://10.1.2.3:"+strconv.Itoa(config.DefaultPort), got)
 }

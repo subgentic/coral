@@ -20,25 +20,12 @@ import (
 	"time"
 )
 
-// endpointFromEnv resolves the client endpoint without allowing a legacy port
-// variable to overwrite an explicit URL. CORAL_HOST/CORAL_PORT are only the
-// fallback for launch environments that do not provide CORAL_URL.
+// endpointFromEnv is config.ServerEndpoint (the rule every command and hook shares, #25670), with this platform's default address when nothing says.
 func endpointFromEnv(explicitURL, host, port string) string {
-	if explicitURL = strings.TrimRight(strings.TrimSpace(explicitURL), "/"); explicitURL != "" {
-		return explicitURL
+	if u, ok := config.ServerEndpoint(explicitURL, host, port); ok {
+		return u
 	}
-	host = strings.TrimSpace(host)
-	if host == "" {
-		host = "localhost"
-	} else if host == "0.0.0.0" || host == "::" {
-		// Wildcard bind addresses are not dialable client endpoints.
-		host = "127.0.0.1"
-	}
-	port = strings.TrimSpace(port)
-	if port == "" {
-		port = strconv.Itoa(config.DefaultPort) // 8450 on Windows, 8420 elsewhere
-	}
-	return "http://" + net.JoinHostPort(host, port)
+	return "http://" + net.JoinHostPort("localhost", strconv.Itoa(config.DefaultPort))
 }
 
 func apiCall(method, path string, body any) (map[string]any, int, error) {

@@ -3,8 +3,8 @@
 package ptymanager
 
 import (
+	"github.com/subgentic/coral/internal/config"
 	"os"
-	"path/filepath"
 
 	"github.com/subgentic/coral/internal/executil"
 )
@@ -15,11 +15,6 @@ import (
 // PSModuleAnalysisCachePath keeps PowerShell 5.1's module cache out of the agent's work folder (#21605).
 func platformAgentEnv() []string {
 	env := []string{executil.NoCwdSearchEnv}
-	dataDir := os.Getenv("CORAL_DATA_DIR")
-	if dataDir == "" {
-		if home, err := os.UserHomeDir(); err == nil {
-			dataDir = filepath.Join(home, ".coral")
-		}
-	}
+	dataDir := config.ResolveCoralDir("") // CORAL_DATA_DIR, CORAL_DIR, else ~/.coral (#25670)
 	return append(env, psModuleCacheEnv(os.Environ(), dataDir)...)
 }
