@@ -520,12 +520,9 @@ export function attachComments(dialog, body, host, opts = {}) {
     if (footEl) footObserver?.observe(footEl);
     footObserver?.observe(reviewBar);
     footObserver?.observe(host);
-    const footRoom = () => {
-        if (!needsFootRoom()) { writeFootRoom(''); return; }
-        if (!footObserver) { measureFootRoom(); return; }
-        footObserver.unobserve(host);
-        footObserver.observe(host);
-    };
+    // A caller can expose the draft bar and immediately interact with it. Establish
+    // the phone sheet's clearance in that turn; resize delivery may be too late.
+    const footRoom = measureFootRoom;
 
     function syncInert() {
         footRoom();
