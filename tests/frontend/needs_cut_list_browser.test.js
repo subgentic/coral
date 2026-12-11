@@ -10,7 +10,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const failures = [], team = 'cut-' + Date.now().toString(36), T = '#group-table-view', S = `(window.__coralStatic || '/static/')`;
-    const check = (ok, what) => { if (!ok) failures.push(what); };
+    const check = require('./helpers/browser_check')(failures);
     const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
     const words = () => ev(`(() => { const t = document.querySelector('${T}').textContent.replace(/\\s+/g, ' '); return { incomplete: /incomplete (review )?list/i.test(t), cut: [...document.querySelectorAll('${T} .inbox-cut-short, ${T} .inbox-review-more')].map(e => ([...e.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('') || e.textContent).trim()).filter(t => /^Showing/.test(t)) }; })()`);
     const open = async (w, mobile, truncated, itemCount = 51) => {

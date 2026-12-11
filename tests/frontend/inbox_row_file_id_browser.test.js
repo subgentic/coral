@@ -13,7 +13,7 @@ const NASTY = `version 3 of rel\u202eease-plan.md (file ${FILE})`; // the name i
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const failures = [];
-    const check = (ok, what) => { if (!ok) failures.push(what); };
+    const check = require('./helpers/browser_check')(failures);
     const T = '#group-table-view';
     const S = `(window.__coralStatic || '/static/')`;
     try {

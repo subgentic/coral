@@ -17,7 +17,7 @@ const BASE = require('./test_base').BASE;
     const cards = () => ev(`[...document.querySelectorAll(${JSON.stringify(R + ' .launch-rem-card')})].map(c => ({ when: c.querySelector('.launch-rem-top strong').textContent, text: c.querySelector('.launch-rem-text').textContent, from: c.querySelector('.launch-rem-from').textContent, chip: c.querySelector('.launch-rem-chip, .launch-rem-by').textContent }))`);
     const count = () => ev(`document.querySelector('.settings-tab[data-section="reminders"] .launch-rem-count')?.textContent || ''`);
     const failures = [];
-    const check = (ok, what) => { if (!ok) failures.push(what); };
+    const check = require('./helpers/browser_check')(failures);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });

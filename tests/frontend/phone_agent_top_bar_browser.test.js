@@ -8,7 +8,7 @@ const LONG = { name: 'senior-frontend-developer-two-with-a-very-long-name', team
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const failures = [], report = [];
-    const check = (ok, what) => { if (!ok) failures.push(what); };
+    const check = require('./helpers/browser_check')(failures);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const w of [360, 390, 430]) for (const theme of ['dark', 'light']) for (const [name, team] of [['Orchestrator', 'coral-go-team'], [LONG.name, LONG.team]]) {

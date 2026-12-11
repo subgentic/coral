@@ -13,7 +13,7 @@ const YES = "(()=>{const m=document.getElementById('confirm-modal');if(m&&getCom
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const failures = [];
     const team = 'ver-' + Date.now().toString(36), team2 = team + 'b';
-    const check = (ok, what) => { if (!ok) failures.push(what); };
+    const check = require('./helpers/browser_check')(failures);
     const shot = require('./helpers/browser_shot')(Page);
     const T = '#group-table-view';
     const S = `(window.__coralStatic || '/static/')`;

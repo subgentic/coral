@@ -34,7 +34,7 @@ const WORLD = `(() => {
     const dir = process.env.CORAL_SCREENSHOT_DIR, tag = process.env.SHOT_TAG || 'new';
     const shot = async name => { if (!dir) return; fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(`${dir}/${tag}-${name}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
     const failures = [];
-    const check = (ok, what) => { if (!ok) failures.push(what); };
+    const check = require('./helpers/browser_check')(failures);
     // every row that says New: where its visible New is, against the title's text and the status pill
     const measure = `(() => { const vis = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).clipPath !== 'inset(50%)' && getComputedStyle(e).visibility !== 'hidden'; /* a visually-hidden (clipped) box is not seen */ const R = e => { const r = e.getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), b: Math.round(r.bottom) }; };
         const textRight = n => { const g = document.createRange(); g.selectNodeContents(n); const rs = [...g.getClientRects()]; return rs.length ? Math.round(Math.max(...rs.filter(x => x.width).map(x => x.right))) : null; };

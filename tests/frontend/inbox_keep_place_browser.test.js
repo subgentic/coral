@@ -11,7 +11,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const failures = [];
     const team = 'place-' + Date.now().toString(36);
-    const check = (ok, what) => { if (!ok) failures.push(what); };
+    const check = require('./helpers/browser_check')(failures);
     const T = '#group-table-view';
     const S = `(window.__coralStatic || '/static/')`;
     const N = 40;
