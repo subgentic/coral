@@ -49,21 +49,30 @@ func handOver(pid int, ask func(pid int) error) bool {
 	return ask(pid) == nil
 }
 
-// windowEarlyExit: a window that ends sooner than this after it started was not closed by the person: it died starting (#25923: after an update the new window ended within a second,
-// before its own first log line, and Coral was left with nothing visible).
+// windowEarlyExit: a window that fails sooner than this after it started died starting (#25923: after an update the new window ended within a second, before its own first log line,
+// and Coral was left with nothing visible).
 const windowEarlyExit = 5 * time.Second
+
+// windowSeenAfter: a window that ends cleanly (code 0) sooner than this was not closed by the person, who cannot see and close it that fast; one that ends cleanly later was (#25932).
+const windowSeenAfter = time.Second
 
 // windowExit is how a native window process ended.
 type windowExit struct {
+	Pid     int    // its process
 	Code    int    // its exit code, -1 when it did not run to an exit
 	Signal  string // the signal that ended it, "" when none did
 	RanFor  time.Duration
 	Current bool // the tray had not let go of it: not ended by the tray for an update or Quit
 }
 
-// early is a window the tray did not end that died within windowEarlyExit of its start, other than one whose Terms were declined (that one says so itself).
+// early is a window the tray did not end that died within windowEarlyExit of its start, other than one whose Terms were declined (that one says so itself) and one the person
+// closed: a clean exit (code 0, no signal) after windowSeenAfter is a close, and a window the person closed is never started again (#25932).
 func (e windowExit) early() bool {
-	return e.Current && e.RanFor < windowEarlyExit && e.Code != windowmark.AppExitTermsDeclined
+	if !e.Current || e.RanFor >= windowEarlyExit || e.Code == windowmark.AppExitTermsDeclined {
+		return false
+	}
+	closed := e.Code == 0 && e.Signal == "" && e.RanFor >= windowSeenAfter
+	return !closed
 }
 
 // trackWindow records that the native window process is open (windowmark) and, when it exits, clears the record if it was the person who closed it: isCurrent says the tray has
@@ -72,7 +81,7 @@ func (e windowExit) early() bool {
 func trackWindow(dataDir string, cmd *exec.Cmd, started time.Time, now func() time.Time, isCurrent func() bool) windowExit {
 	windowmark.Set(dataDir)
 	_ = cmd.Wait()
-	e := windowExit{Code: -1, RanFor: now().Sub(started), Current: isCurrent()}
+	e := windowExit{Pid: cmd.Process.Pid, Code: -1, RanFor: now().Sub(started), Current: isCurrent()}
 	if ps := cmd.ProcessState; ps != nil {
 		e.Code = ps.ExitCode()
 		if ws, ok := ps.Sys().(syscall.WaitStatus); ok && ws.Signaled() {
@@ -127,44 +136,61 @@ func afterWindowShown(opened bool, taken bool, raise func() bool) bool {
 }
 
 // startupWindow follows the window a start opened until it has run (#25923): one that dies starting is started again (afterStartupWindowExit), and when it keeps dying the tray says that
-// Coral is running in the tray, so the person is never left with nothing visible. Later windows (opened from the menu or by opening the app again) are the person's and are not followed.
+// Coral is running in the tray, so the person is never left with nothing visible. Only the native window process the start itself launched is followed (#25932): not a window that was
+// already open and only brought forward, not the browser, and not a later window opened from the menu or by opening the app again (those are the person's).
 type startupWindow struct {
-	mu      sync.Mutex
-	active  bool
-	attempt int
-	reopen  func() bool
-	notify  func(string)
-	sleep   func(time.Duration)
+	mu       sync.Mutex
+	claiming int // open calls in progress: a window process started meanwhile is the start's
+	pid      int // the start's window process, 0 when none is followed
+	attempt  int
+	reopen   func() bool
+	notify   func(string)
+	sleep    func(time.Duration)
 }
 
-// opened marks that the start's window was opened.
-func (w *startupWindow) opened() {
+// open shows the window with show as the start's window and says whether it showed: the native process show launched (started) is followed, and nothing is when show failed or
+// launched none.
+func (w *startupWindow) open(show func() bool) bool {
 	w.mu.Lock()
-	w.active = true
+	w.claiming++
+	w.pid = 0
+	w.mu.Unlock()
+	ok := show()
+	w.mu.Lock()
+	w.claiming--
+	if !ok {
+		w.pid = 0
+	}
+	w.mu.Unlock()
+	return ok
+}
+
+// started is told the pid of every native window process the tray launches.
+func (w *startupWindow) started(pid int) {
+	w.mu.Lock()
+	if w.claiming > 0 {
+		w.pid = pid
+	}
 	w.mu.Unlock()
 }
 
-// exited is called with how a native window ended.
+// exited is called with how a native window ended; only the start's own window is acted on.
 func (w *startupWindow) exited(e windowExit) {
 	w.mu.Lock()
-	if !w.active {
+	if w.pid == 0 || e.Pid != w.pid {
 		w.mu.Unlock()
 		return
 	}
+	w.pid = 0
 	wait, retry, notice := afterStartupWindowExit(e, w.attempt)
 	if retry {
 		w.attempt++
-	} else {
-		w.active = false
 	}
 	w.mu.Unlock()
 	switch {
 	case retry:
 		w.sleep(wait)
-		if !w.reopen() {
-			w.mu.Lock()
-			w.active = false
-			w.mu.Unlock()
+		if !w.open(w.reopen) {
 			w.notify(noticeWindowNotOpened)
 		}
 	case notice:

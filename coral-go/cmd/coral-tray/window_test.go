@@ -84,6 +84,7 @@ func TestAWindowThatDiesStartingKeepsTheRecordAndSaysHowItEnded(t *testing.T) {
 	e := trackWindow(dir, cmd, time.Now(), time.Now, func() bool { return true })
 	assert.True(t, e.early(), "died starting: %+v", e)
 	assert.Equal(t, "killed", e.Signal, "the signal that ended it is logged")
+	assert.Equal(t, cmd.Process.Pid, e.Pid, "its pid, so only the start's own window is followed")
 	assert.True(t, windowmark.Present(dir), "the person did not close it: the next update's relaunch still opens the window")
 
 	cmd = exec.Command("sh", "-c", "exit 3")
@@ -92,44 +93,130 @@ func TestAWindowThatDiesStartingKeepsTheRecordAndSaysHowItEnded(t *testing.T) {
 	assert.False(t, e.early(), "Terms declined is its own answer, not a window that died")
 }
 
+// fakeWindows stands in for showWindow: each show launches a native window with a new pid and tells w, unless it only brings an open window forward or opens the browser.
+type fakeWindows struct {
+	w       *startupWindow
+	pid     int
+	shows   int
+	launch  bool
+	showsOK bool
+}
+
+func (f *fakeWindows) show() bool {
+	f.shows++
+	if f.launch {
+		f.pid++
+		f.w.started(f.pid)
+	}
+	return f.showsOK
+}
+
+func newFollowed(said *[]string, waits *[]time.Duration) (*startupWindow, *fakeWindows) {
+	w := &startupWindow{notify: func(m string) { *said = append(*said, m) }, sleep: func(d time.Duration) { *waits = append(*waits, d) }}
+	f := &fakeWindows{w: w, pid: 100, launch: true, showsOK: true}
+	w.reopen = f.show
+	return w, f
+}
+
+func died(pid int) windowExit {
+	return windowExit{Pid: pid, Code: -1, Signal: "killed", RanFor: 20 * time.Millisecond, Current: true}
+}
+
 func TestTheStartsWindowIsStartedAgainTwiceThenSaid(t *testing.T) {
-	early := windowExit{Code: -1, Signal: "killed", RanFor: 20 * time.Millisecond, Current: true}
-	ran := windowExit{Code: 0, RanFor: time.Minute, Current: true}
-	byTray := windowExit{Code: 0, RanFor: 20 * time.Millisecond, Current: false}
 	var waits []time.Duration
 	var said []string
-	reopens := 0
-	w := &startupWindow{reopen: func() bool { reopens++; return true }, notify: func(m string) { said = append(said, m) }, sleep: func(d time.Duration) { waits = append(waits, d) }}
+	w, f := newFollowed(&said, &waits)
 
-	w.exited(early)
-	assert.Zero(t, reopens, "not the start's window: not followed")
-	w.opened()
-	w.exited(early)
-	w.exited(early)
+	w.exited(died(101))
+	assert.Zero(t, f.shows, "no start's window yet: not followed")
+	require.True(t, w.open(f.show))
+	w.exited(died(101))
+	w.exited(died(102))
 	assert.Equal(t, []time.Duration{2 * time.Second, 5 * time.Second}, waits)
-	assert.Equal(t, 2, reopens)
+	assert.Equal(t, 3, f.shows, "the start's window and two more tries")
 	assert.Empty(t, said)
-	w.exited(early)
+	w.exited(died(103))
 	assert.Equal(t, []string{noticeWindowNotOpened}, said, "still dying: Coral is running in the tray, said once")
-	w.exited(early)
-	assert.Equal(t, 2, reopens, "done following")
+	w.exited(died(103))
+	w.exited(died(104))
+	assert.Equal(t, 3, f.shows, "done following")
 	assert.Len(t, said, 1)
 
+	ran := windowExit{Code: 0, RanFor: time.Minute, Current: true}
+	byTray := windowExit{Code: 0, RanFor: 20 * time.Millisecond, Current: false}
 	for _, e := range []windowExit{ran, byTray} {
-		reopens, said = 0, nil
-		w := &startupWindow{reopen: func() bool { reopens++; return true }, notify: func(m string) { said = append(said, m) }, sleep: func(time.Duration) {}}
-		w.opened()
+		said, waits = nil, nil
+		w, f := newFollowed(&said, &waits)
+		require.True(t, w.open(f.show))
+		e.Pid = 101
 		w.exited(e)
-		assert.Zero(t, reopens, "%+v: a window that ran, or one the tray ended, is not started again", e)
+		assert.Equal(t, 1, f.shows, "%+v: a window that ran, or one the tray ended, is not started again", e)
 		assert.Empty(t, said)
 	}
 
 	// A retry that cannot open a window says so at once.
-	said = nil
-	w = &startupWindow{reopen: func() bool { return false }, notify: func(m string) { said = append(said, m) }, sleep: func(time.Duration) {}}
-	w.opened()
-	w.exited(early)
+	said, waits = nil, nil
+	w, f = newFollowed(&said, &waits)
+	require.True(t, w.open(f.show))
+	f.showsOK = false
+	w.exited(died(101))
 	assert.Equal(t, []string{noticeWindowNotOpened}, said)
+}
+
+// Only the native window the start itself launched is followed (#25932): not the browser, not a window that was only brought forward, not a start that failed, and never a later
+// window from the menu.
+func TestOnlyTheStartsOwnWindowProcessIsFollowed(t *testing.T) {
+	cases := map[string]func(f *fakeWindows){
+		"the browser opened instead":         func(f *fakeWindows) { f.launch = false },
+		"an open window was brought forward": func(f *fakeWindows) { f.launch = false },
+		"the window did not open":            func(f *fakeWindows) { f.showsOK = false },
+		"a process started but show said no": func(f *fakeWindows) { f.launch, f.showsOK = true, false },
+	}
+	for name, set := range cases {
+		t.Run(name, func(t *testing.T) {
+			var said []string
+			var waits []time.Duration
+			w, f := newFollowed(&said, &waits)
+			set(f)
+			w.open(f.show)
+			// Later the person opens a window from the menu (not through open) and closes or loses it within 5 s.
+			f.launch, f.showsOK = true, true
+			f.show()
+			w.exited(died(f.pid))
+			assert.Equal(t, 2, f.shows, "the menu's window is not started again")
+			assert.Empty(t, said)
+			assert.Empty(t, waits)
+		})
+	}
+
+	var said []string
+	var waits []time.Duration
+	w, f := newFollowed(&said, &waits)
+	require.True(t, w.open(f.show))
+	f.show() // a window from the menu while the start's is open
+	w.exited(died(f.pid))
+	assert.Equal(t, 2, f.shows, "another pid than the start's: not followed")
+	w.exited(died(101))
+	assert.Equal(t, 3, f.shows, "the start's own window still is")
+}
+
+// A window the person closed is never started again, however soon (#25932); one that ended cleanly too fast for anyone to close it did not run.
+func TestAWindowThePersonClosedIsNotStartedAgain(t *testing.T) {
+	closed := windowExit{Code: 0, RanFor: 2 * time.Second, Current: true}
+	assert.False(t, closed.early(), "a clean exit after a second is the person closing it")
+	assert.True(t, windowExit{Code: 0, RanFor: 20 * time.Millisecond, Current: true}.early(), "a clean exit within a second is no close")
+	assert.True(t, windowExit{Code: 1, RanFor: 2 * time.Second, Current: true}.early())
+	assert.True(t, windowExit{Code: -1, Signal: "killed", RanFor: 2 * time.Second, Current: true}.early())
+	assert.False(t, windowExit{Code: 1, RanFor: windowEarlyExit, Current: true}.early(), "ran its time")
+
+	var said []string
+	var waits []time.Duration
+	w, f := newFollowed(&said, &waits)
+	require.True(t, w.open(f.show))
+	closed.Pid = 101
+	w.exited(closed)
+	assert.Equal(t, 1, f.shows)
+	assert.Empty(t, said)
 }
 
 func TestTheLogSaysHowSoonAfterTheUpdate(t *testing.T) {
