@@ -191,6 +191,9 @@ func (h *BoardHandler) PollWait(w http.ResponseWriter, r *http.Request) {
 			errInternalServer(w, err.Error())
 			return
 		}
+		if wait != nil {
+			h.bs.NoteWaitPoll(wait.ID) // this long-poll is what holds the wait: when none comes any more, the waiting process is gone (task #25913)
+		}
 		if wait == nil {
 			writeJSON(w, http.StatusOK, map[string]any{"status": "resolved"})
 			return

@@ -230,6 +230,7 @@ func (s *Store) RegisterWait(ctx context.Context, project, subscriberID, session
 		return nil, err
 	}
 	s.waitChanges.signal()
+	s.NoteWaitPoll(id)
 
 	return &RegisteredWait{
 		ID:           id,

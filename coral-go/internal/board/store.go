@@ -53,6 +53,7 @@ type Store struct {
 	mentionIndexAnswers     atomic.Int64 // queries the mention index answered (tests check it is used)
 	mentionIndexedTo        atomic.Int64 // the mention index's watermark, -1 until read (see mention_index.go)
 	waitChanges             waitSignal
+	waitPolled              sync.Map       // wait id -> when its process was last seen (registered or polled): a wait nothing holds any more is abandoned (waits_abandoned.go, task #25913)
 	waitDispatchMu          sync.Mutex     // protects timeout claims/cursor and short wait mutations
 	waitTimeoutClaims       map[int64]bool // under waitDispatchMu: claimed until callback/receipt completes
 	waitTimeoutCursor       int64          // under waitDispatchMu: failed old targets cannot starve later waits
