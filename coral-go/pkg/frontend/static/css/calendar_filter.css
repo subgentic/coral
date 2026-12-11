@@ -6,7 +6,8 @@
 .list-bar-calendar.active { border-color: rgba(var(--accent-rgb), 0.6); background: rgba(var(--accent-rgb), 0.14); color: var(--text-primary); }
 .list-bar-calendar-text { font-size: var(--fs-sm); white-space: nowrap; }
 .list-bar-calendar-mark { position: absolute; top: 2px; right: 2px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
-@media (max-width: 999px) { .list-bar-calendar-text { display: none; } .list-bar-calendar { gap: 0; padding: 0; } }
+@media (max-width: 999px) { .list-bar-calendar-text { display: none; } .list-bar-calendar { gap: 0; padding: 0; justify-content: center; min-width: var(--control-height, 36px); } }
+@media (max-width: 767px), (pointer: coarse) { .list-bar-calendar { min-width: var(--control-touch-height, 44px); } } /* a square icon button, as the mock draws it, not a sliver beside Filters */
 /* the Inbox's bar orders its row by flex order (inbox_bar.css: Filters 4 from 768 px, 9 below, the rest 2): the Calendar takes Filters' order, so it stays right after it, as the mock draws it */
 :is(#group-table-view#group-table-view[data-group^="hub-inbox"], .team-needs-list) .inbox-folder-toolbar :is(.list-bar-search-row.gt-toolbar, .nl-toolbar-actions) > .list-bar-calendar.list-bar-calendar { order: 9; margin: 0; }
 @media (min-width: 768px) { :is(#group-table-view#group-table-view[data-group^="hub-inbox"], .team-needs-list) .inbox-folder-toolbar :is(.list-bar-search-row.gt-toolbar, .nl-toolbar-actions) > .list-bar-calendar.list-bar-calendar { order: 4; } }
@@ -15,15 +16,10 @@
     border: 1px solid rgba(var(--accent-rgb), 0.6); border-radius: var(--radius-xl); cursor: pointer; }
 .list-bar-calendar-chip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* the month beside the list: a column of its own at the left, the list's own nodes in the column after it; one column on a phone, the month first */
-.cal-split { display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); column-gap: var(--space-lg); align-items: start; }
-.cal-split > :not(.cal-panel) { grid-column: 2; min-width: 0; }
-.cal-split > .cal-panel { grid-column: 1; grid-row: auto / span 40; position: sticky; top: 0; }
-.cal-split > .list-bar-bar { grid-column: 1 / -1; } /* a bar in the same box stays the full width above both */
-@media (max-width: 760px) {
-    .cal-split { display: block; }
-    .cal-split > .cal-panel { position: static; margin-bottom: var(--space-md); }
-}
+/* the month: on a phone first in the list's box, above the rows; on a desktop a panel that floats under the Calendar button, over the list, which keeps its full width (the Operator on the
+ * side-by-side v2, task #25870: "a floating modal instead of squishing the table"). calendar_button.js sets its top, left and max-height from the button. */
+.cal-split > .cal-panel { margin-bottom: var(--space-md); }
+.cal-panel.cal-floating { position: fixed; z-index: 30; width: min(400px, calc(100vw - 32px)); margin: 0; overflow-y: auto; box-shadow: var(--shadow-lg); }
 
 .cal-panel { box-sizing: border-box; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-secondary); padding: 12px; color: var(--text-primary); }
 .cal-head { display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 8px; margin-bottom: 10px; }
