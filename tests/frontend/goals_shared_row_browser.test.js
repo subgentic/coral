@@ -94,6 +94,15 @@ const TEXT_BOUNDS = `(scope => [...document.querySelectorAll(scope + ' .ir-row .
             await shot(`goals-flat-tasks-${w}-light`);
             await pickGoalView(ev, waitFor, 'nested');
             await waitFor(`document.querySelectorAll('${T} .ir-goal').length >= 2 && !document.querySelector('${T} .goal-decision-flat:not([hidden])')`, `${at}back to Nested`, 8000);
+            if (!mobile) { // a repaint with the same facts keeps an open goal's task rows (task #25793, the list base): each open goal reads its tasks again and paints its card once more
+                const reads = `window.__taskReads || 0`, open = `${T} .goal-decision-card .ir-group:not([hidden]) > .ir-row`;
+                await waitFor(`document.querySelectorAll('${open}').length >= 4 && (window.__taskReadsDone || 0) >= ${reads}`, `${at}both open goals draw their tasks`, 8000); await ev(framesJs(2));
+                const before = await ev(reads);
+                await ev(`(() => { window.__groupRows = [...document.querySelectorAll('${open}')]; window.__groupRows.forEach(r => { r.__kept = 1; }); document.dispatchEvent(new Event('coral:reviews-changed')); return true; })()`);
+                await waitFor(`${reads} >= ${before} + 2 && (window.__taskReadsDone || 0) >= ${reads}`, `${at}the open goals read their tasks again and the reads came back`, 8000); await ev(framesJs(4)); // then the paint that would rebuild the rows has run
+                const kept = await ev(`(() => { const now = [...document.querySelectorAll('${open}')]; return { n: now.length, was: window.__groupRows.length, kept: now.every(r => r.__kept === 1), heads: document.querySelectorAll('${T} .goal-decision-head').length, reads: window.__taskReads }; })()`);
+                assert.ok(kept.n === kept.was && kept.kept, `${at}a Nested repaint with the same facts keeps every task row of an open goal: ${JSON.stringify(kept)}`);
+            }
             console.log(`ok ${w}`);
         }
         console.log('PASS compact Goals v5 columns, Done when, inherited team and row expansion; unchanged Flat tasks grammar');
