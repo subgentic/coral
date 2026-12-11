@@ -1,5 +1,50 @@
 # Release Notes
 
+## v2.1.38 — What agents reach out to, Live and Raw Markdown editing, withdrawn questions, smaller code
+
+Task numbers in brackets. Built on v2.1.37. A prerelease until the Operator approves it.
+
+### Changes
+
+#### What you will notice first
+
+- **Outside calls on the Analytics cost page** (#25490, #25514): Coral counts what agents reach out to from their logs and shows it on the cost page, with whole-number axis labels. Service names are capped at 100 characters and only safe ones are kept.
+- **Markdown edit has two modes, Live and Raw** (#25475): the Edit button sits left of Share.
+- **A withdrawn question reads Withdrawn**, never Answered (#25483): the badge shows quiet words in the row status and the server's note as its title.
+- **Share by email through a second Dropbox app** (#25474): share providers are wired into the real server and unshare goes through the share app.
+
+#### Other
+
+- Analytics Overview through a Hub: token-usage reads share one gate, keep to two at once and wait out a connector 429 once (#25528, #25536).
+- Computers: Hub list names wrap between words, never mid-word (#25511).
+- Launch Setup: a CLI that is found but not used says so, and never "not installed" (#25524).
+- Chat notes: a selection across two replies shows nothing (#25473).
+- The Heaven setup script links to the Hub by a one-time token, takes only a plain https `HUB_URL` and quotes it in the service file (#25496, #25506).
+- Runs stop at their limit, and the tmux a run spawns gets only its three files (#25459).
+- The tray sets its menu-bar tooltip only when the text changes (#25452).
+- The artifact reminder fires for `claude-artifacts` publish and edit and for a new Claude Docs doc (#25451).
+- `coral-board`: the ready completion command gives a commit only to a commit output (#25482).
+- Copy toasts, the input selection after a document range and the clipboard fallback behave the same across the dashboard; taskless agents are covered across idle and waiting states.
+
+### Under the hood
+
+- The Dropbox app key variable moved from routes to `internal/config`, with the release workflow's four `-X` lines (#25456). The routes census and lint tests now read the whole `internal/server` tree.
+- Dead code removed: 35 functions nothing calls, the beta and dropboxers branches of the installers and the download script, two unused workflows, `internal/releasediff`, `cmd/coral-shadow-report` and `tools/build_macos.sh` (#25457).
+- The Inbox lists' `:has()` rules read attributes that `has_flags.js` keeps current, and the static budget is raised for it (#25461).
+- A smaller start path: CSS a later rule always overrides is dropped and `copyFileId` leaves the start path (#25544); the Tokens tab and `data_table_text_size.js` join the cost dashboard's lazy group (#25543, #25650).
+- Data tables judge their fold again when the root text size changes, and the watcher is in before the first draw (#25626, #25675). The Waste card's agent name is a 44 px target on a phone at large text (#25699).
+
+### Test and gate fixes in this release
+
+- `cdp-gate` runs twelve parts cut by fresh suite times with a guard on part balance (#25460); `gate.json` `cdp_parts` matches the matrix and a test fails when it drifts (#25550).
+- The `run_limit` test waits on a FIFO instead of a sleep poll (#25580); `has_flags` leaves Markdown live editing alone (#25593); the listener census allows `0.0.0.0` for compare only (#25619); `artifact_markdown_modes` checks Edit against the next shown control (#25625).
+- `test:cloud` census reds from the outside calls card are cleared (#25531); `internal/server/routes` runs in parts in the `relaunchfixture` job (#25458).
+
+### Known issues
+
+- Share by email (#25474) does nothing until `DROPBOX_SHARE_APP_KEY` is set.
+- Share to Google is still experimental and off by default.
+
 ## v2.1.37 — Who did it on every record, shown in the Inbox, files and terminal
 
 Task numbers in brackets. Built on v2.1.36. A prerelease until the Operator approves it.
