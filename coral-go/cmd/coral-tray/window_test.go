@@ -63,7 +63,10 @@ func TestTheWindowIsRecordedOpenUntilThePersonClosesIt(t *testing.T) {
 		cmd := exec.Command("sleep", "0.3")
 		require.NoError(t, cmd.Start())
 		done := make(chan struct{})
-		go func() { trackWindow(dir, cmd, func() bool { return current }); close(done) }()
+		go func() {
+			trackWindow(dir, cmd, time.Now().Add(-time.Minute), time.Now, func() bool { return current })
+			close(done)
+		}()
 		require.Eventually(t, func() bool { return windowmark.Present(dir) }, 2*time.Second, 10*time.Millisecond, "recorded open while it runs")
 		<-done
 	}
@@ -71,4 +74,66 @@ func TestTheWindowIsRecordedOpenUntilThePersonClosesIt(t *testing.T) {
 	assert.False(t, windowmark.Present(dir), "closed by the person: not recorded")
 	run(false) // the tray let go of it first (killCoralApp)
 	assert.True(t, windowmark.Present(dir), "ended by the tray: recorded, so an update's relaunch opens the window")
+}
+
+// #25923: a window that dies starting (well inside windowEarlyExit, not ended by the tray) was not closed by the person: the record stays, and how it ended is handed back.
+func TestAWindowThatDiesStartingKeepsTheRecordAndSaysHowItEnded(t *testing.T) {
+	dir := t.TempDir()
+	cmd := exec.Command("sh", "-c", "kill -9 $$")
+	require.NoError(t, cmd.Start())
+	e := trackWindow(dir, cmd, time.Now(), time.Now, func() bool { return true })
+	assert.True(t, e.early(), "died starting: %+v", e)
+	assert.Equal(t, "killed", e.Signal, "the signal that ended it is logged")
+	assert.True(t, windowmark.Present(dir), "the person did not close it: the next update's relaunch still opens the window")
+
+	cmd = exec.Command("sh", "-c", "exit 3")
+	require.NoError(t, cmd.Start())
+	e = trackWindow(dir, cmd, time.Now(), time.Now, func() bool { return true })
+	assert.False(t, e.early(), "Terms declined is its own answer, not a window that died")
+}
+
+func TestTheStartsWindowIsStartedAgainTwiceThenSaid(t *testing.T) {
+	early := windowExit{Code: -1, Signal: "killed", RanFor: 20 * time.Millisecond, Current: true}
+	ran := windowExit{Code: 0, RanFor: time.Minute, Current: true}
+	byTray := windowExit{Code: 0, RanFor: 20 * time.Millisecond, Current: false}
+	var waits []time.Duration
+	var said []string
+	reopens := 0
+	w := &startupWindow{reopen: func() bool { reopens++; return true }, notify: func(m string) { said = append(said, m) }, sleep: func(d time.Duration) { waits = append(waits, d) }}
+
+	w.exited(early)
+	assert.Zero(t, reopens, "not the start's window: not followed")
+	w.opened()
+	w.exited(early)
+	w.exited(early)
+	assert.Equal(t, []time.Duration{2 * time.Second, 5 * time.Second}, waits)
+	assert.Equal(t, 2, reopens)
+	assert.Empty(t, said)
+	w.exited(early)
+	assert.Equal(t, []string{noticeWindowNotOpened}, said, "still dying: Coral is running in the tray, said once")
+	w.exited(early)
+	assert.Equal(t, 2, reopens, "done following")
+	assert.Len(t, said, 1)
+
+	for _, e := range []windowExit{ran, byTray} {
+		reopens, said = 0, nil
+		w := &startupWindow{reopen: func() bool { reopens++; return true }, notify: func(m string) { said = append(said, m) }, sleep: func(time.Duration) {}}
+		w.opened()
+		w.exited(e)
+		assert.Zero(t, reopens, "%+v: a window that ran, or one the tray ended, is not started again", e)
+		assert.Empty(t, said)
+	}
+
+	// A retry that cannot open a window says so at once.
+	said = nil
+	w = &startupWindow{reopen: func() bool { return false }, notify: func(m string) { said = append(said, m) }, sleep: func(time.Duration) {}}
+	w.opened()
+	w.exited(early)
+	assert.Equal(t, []string{noticeWindowNotOpened}, said)
+}
+
+func TestTheLogSaysHowSoonAfterTheUpdate(t *testing.T) {
+	at := time.Date(2026, 12, 11, 12, 53, 16, 0, time.UTC)
+	assert.Equal(t, "", sinceUpdateText(time.Time{}, at))
+	assert.Equal(t, ", 3.1s after the updater started the app", sinceUpdateText(at, at.Add(3100*time.Millisecond)))
 }

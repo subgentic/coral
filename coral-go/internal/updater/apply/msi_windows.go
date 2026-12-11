@@ -462,7 +462,9 @@ func trayEnv(environ []string) []string {
 // opens only if it was open when the update began.
 func (w *WindowsMSI) Start(ctx context.Context, install string) error {
 	args := []string{}
-	if !windowmark.Present(w.DataDir) {
+	quiet := !windowmark.Present(w.DataDir)
+	windowmark.NoteUpdateRelaunch(w.DataDir, quiet) // the new tray takes it once: a quiet relaunch is said, and the window's start is timed (#25923)
+	if quiet {
 		args = append(args, "--no-browser")
 	}
 	cmd := exec.Command(filepath.Join(install, "coral-tray.exe"), args...)

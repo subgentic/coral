@@ -284,11 +284,16 @@ func startHeartbeat(ctx context.Context, dataDir string) {
 
 // startWindowAtLaunch opens the Coral window once, when a start that somebody asked for finds the server running (see opensWindowAtStart); a start nobody asked for stays in the background, and a server that is not running gets no window.
 // showWindow says whether a window (the native one, or the dashboard in the browser) opened; when none did, notify says so in one short sentence, so the person is not left with a tray icon and nothing else.
-func startWindowAtLaunch(noBrowser, loginItem, shownBefore bool, running func() bool, showWindow func() bool, notify func(string)) {
+// afterQuietUpdate is that an update relaunched this tray in the background (windowmark.TakeUpdateRelaunch says quiet, #25923): the person did not see the window close and come back, so the tray says once
+// that Coral is running in the tray, when the server runs (a server that does not run has its own notice).
+func startWindowAtLaunch(noBrowser, loginItem, shownBefore, afterQuietUpdate bool, running func() bool, showWindow func() bool, notify func(string)) {
 	switch {
 	case !opensWindowAtStart(noBrowser, loginItem, shownBefore):
-		log.Printf("[STARTUP] staying in the background (no-browser=%v, login item=%v, window shown before=%v): the window opens when the app is opened again", noBrowser, loginItem, shownBefore)
+		log.Printf("[STARTUP] staying in the background (no-browser=%v, login item=%v, window shown before=%v, after an update=%v): the window opens when the app is opened again", noBrowser, loginItem, shownBefore, afterQuietUpdate)
 		tracking.HoldFunnelStep(tracking.EventFunnelDashboardOpen, tracking.OpenBackgroundStart)
+		if afterQuietUpdate && running() {
+			notify(noticeWindowNotOpened)
+		}
 	case running():
 		go func() {
 			defer safego.Recover("coral-tray/main:298")
@@ -412,7 +417,18 @@ func runForeground(host string, port int, noBrowser, debugMode bool, backendType
 	notifyTray := func(msg string) { _ = beeep.Notify("Coral", msg, "") }
 	// The window of the start that follows an update the person clicked is brought forward once (#15772): the record is taken at every start, so it is never used twice.
 	raiseAfterUpdate := windowmark.TakeRaise(dataDir, time.Now(), raiseAfterUpdateMaxAge)
+	// An update's relaunch is taken once at every start (#25923): a quiet one (the window was closed) is said, and the log times the window from when the updater started the app.
+	relaunch, afterUpdate := windowmark.TakeUpdateRelaunch(dataDir, time.Now(), raiseAfterUpdateMaxAge)
+	quietAfterUpdate := afterUpdate && relaunch.Quiet
+	if afterUpdate {
+		updateRelaunchAt = time.Now().Add(-relaunch.Age)
+		log.Printf("[STARTUP] relaunched by an update %.1fs ago (window was open=%v)", relaunch.Age.Seconds(), !relaunch.Quiet)
+	}
+	// The window this start opens is followed until it has run: one that dies starting is started again, then said (#25923).
+	startup := &startupWindow{reopen: showWindow, notify: notifyTray, sleep: time.Sleep}
+	windowExited = startup.exited
 	showWindowAtStart := func() bool {
+		startup.opened()
 		opened := showWindow()
 		afterWindowShown(opened, raiseAfterUpdate, func() bool {
 			return raiseOnce(raiseCoralAppNow, 10, 500*time.Millisecond, time.Sleep)
@@ -427,7 +443,7 @@ func runForeground(host string, port int, noBrowser, debugMode bool, backendType
 			}
 		}()
 	})
-	startWindowAtLaunch(noBrowser, loginItemLaunch(), windowmark.EverShown(dataDir), status.running, showWindowAtStart, notifyTray)
+	startWindowAtLaunch(noBrowser, loginItemLaunch(), windowmark.EverShown(dataDir), quietAfterUpdate, status.running, showWindowAtStart, notifyTray)
 
 	// Check for updates in background
 	go func() {
@@ -828,6 +844,13 @@ func appForDataDir(args []string, dataDir string) bool {
 	return false
 }
 
+// updateRelaunchAt is when the updater started the app this tray runs from, zero when this start is not an update's relaunch; windowExited is told how each native window ended (the
+// start's window is followed, #25923). Both are set once by runForeground before any window opens.
+var (
+	updateRelaunchAt time.Time
+	windowExited     func(windowExit)
+)
+
 // coralAppDataDir is the server's data folder, passed to coral-app so it can ask this
 // Coral for a new sign-in link when its session ends (#3394).
 var coralAppDataDir string
@@ -863,24 +886,30 @@ func launchCoralApp(url string, mint func() (string, error)) error {
 		return err
 	}
 	coralAppProcess = cmd.Process
+	started := time.Now()
+	log.Printf("[window] coral-app started pid=%d%s", cmd.Process.Pid, sinceUpdateText(updateRelaunchAt, started))
 
 	// Reap the process in background and clear the reference when it exits. The window is recorded as open until the person closes it (windowmark, #5827).
 	go func() {
 		defer safego.Recover("coral-tray/main:693")
-		code := trackWindow(coralAppDataDir, cmd, func() bool {
+		e := trackWindow(coralAppDataDir, cmd, started, time.Now, func() bool {
 			coralAppMu.Lock()
 			defer coralAppMu.Unlock()
 			return coralAppProcess == cmd.Process
 		})
-		if code == windowmark.AppExitTermsDeclined { // the window showed the Terms and they were declined: the tray and the server keep running, so say so
+		// How it ended, so a window that dies starting can be told apart (#25923): its code or signal, how long it ran and, after an update, how soon after the app was replaced.
+		log.Printf("[window] coral-app exited code=%d signal=%q after %.1fs (ended by the tray=%v, died starting=%v)%s", e.Code, e.Signal, e.RanFor.Seconds(), !e.Current, e.early(), sinceUpdateText(updateRelaunchAt, time.Now()))
+		if e.Code == windowmark.AppExitTermsDeclined { // the window showed the Terms and they were declined: the tray and the server keep running, so say so
 			_ = beeep.Notify("Coral", noticeTermsDeclined, "")
 		}
 		coralAppMu.Lock()
 		if coralAppProcess == cmd.Process {
 			coralAppProcess = nil
-			log.Println("coral-app process exited")
 		}
 		coralAppMu.Unlock()
+		if f := windowExited; f != nil {
+			f(e)
+		}
 	}()
 
 	return nil
