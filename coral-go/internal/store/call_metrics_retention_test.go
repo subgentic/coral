@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"github.com/subgentic/coral/internal/timefmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -16,7 +17,7 @@ func insertMetrics(t *testing.T, db *DB, n int, at time.Time) {
 	t.Helper()
 	_, err := db.Exec(`WITH RECURSIVE c(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM c WHERE i < ?)
 		INSERT INTO call_metrics(call_type, operation, method, created_at) SELECT 'api', '/api/x', 'GET', ? FROM c`,
-		n, at.UTC().Format(time.RFC3339Nano))
+		n, timefmt.Format(at))
 	require.NoError(t, err)
 }
 
