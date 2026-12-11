@@ -15,6 +15,7 @@ const { moreMenu } = await importOnce('./more_menu.js');
 const { taskRows, subjectRows, taskModel } = await importOnce('./goal_ledger_rows.js');
 const Backlog = await importOnce('./goal_backlog.js');
 const { rowList, rowOf, swapRows, groupBody, setFold, rowHeader } = await importOnce('./inbox_row.js');
+const LB = await importOnce('./list_base.js'); // the flat view's rows reused by key (task #25755, clean-up slice 6)
 const DT = await importOnce('./data_table.js');
 const { chip } = DT;
 const { isPhoneLayout, PHONE_QUERY } = await importOnce('./phone_layout.js');
@@ -124,9 +125,10 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
         rows.sort((x, y) => (x.t ? RANK[x.t.status] ?? 4 : -1) - (y.t ? RANK[y.t.status] ?? 4 : -1) || at(y.t || y.c.g) - at(x.t || x.c.g));
         const goalOnly = rows.filter(r => !r.t).length;
         summary.firstChild.textContent = `${rows.length - goalOnly} ${rows.length - goalOnly === 1 ? 'task' : 'tasks'}`; summary.lastChild.textContent = ' · flat list: every row shows its team and goal';
-        const loading = cards.some(c => c.st.busy || !c.st.loaded && !c.st.error), nodes = rows.map(({ t, c }) => { const row = rowOf(t ? c.flatModel(t) : c.goalModel(), { modes }).row; const sp = splitKey(c.g.board_id); importOnce('./glossary.js').then(m => m.decorateGlossary(row, { server: sp.server, board: sp.name }, { selector: '.ir-name,.ir-context' })).catch(() => {}); return row; });
-        if (!nodes.length) nodes.push(el('p', 'goal-decision-note', loading ? 'Loading…' : 'No tasks on these goals.'));
-        swapRows(flatList, nodes);
+        const loading = cards.some(c => c.st.busy || !c.st.loaded && !c.st.error), items = rows.map(({ t, c }) => ({ m: t ? c.flatModel(t) : c.goalModel(), c }));
+        const build = ({ m, c }) => { const row = rowOf(m, { modes }).row; const sp = splitKey(c.g.board_id); importOnce('./glossary.js').then(g => g.decorateGlossary(row, { server: sp.server, board: sp.name }, { selector: '.ir-name,.ir-context' })).catch(() => {}); return row; };
+        if (!items.length) { swapRows(flatList, [el('p', 'goal-decision-note', loading ? 'Loading…' : 'No tasks on these goals.')]); return; }
+        LB.patchRows(flatList, items, { key: it => it.m.key, sig: it => LB.rowSig(it.m, { modes }), build, model: it => it.m }); // a goal's load paints this again: a row whose facts did not change keeps its node, its callbacks the new ones
     };
     function section(o) {
         const head = Backlog.sectionHead(o);
