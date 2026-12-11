@@ -75,6 +75,9 @@ export function attachCalendar(bar, opts) {
         const w = panel.node.offsetWidth, top = Math.round(under + 6);
         let left = b.left; if (left + w > innerWidth - 16) left = b.right - w; left = Math.max(16, Math.min(left, innerWidth - w - 16));
         panel.node.style.top = top + 'px'; panel.node.style.left = Math.round(left) + 'px'; panel.node.style.maxHeight = Math.max(200, innerHeight - top - 16) + 'px';
+        // an ancestor with a transform or a filter (Activity's pane) is the fixed panel's box, not the window: move it by what it landed off by
+        const r = panel.node.getBoundingClientRect(), dx = Math.round(left - r.left), dy = top - Math.round(r.top);
+        if (dx || dy) { panel.node.style.left = Math.round(left) + dx + 'px'; panel.node.style.top = top + dy + 'px'; }
     };
     let floatFrame = 0;
     const refloat = () => { if (!open || !panel || floatFrame || !win) return; floatFrame = requestAnimationFrame(() => { floatFrame = 0; float(); }); };
@@ -136,7 +139,7 @@ export function attachCalendar(bar, opts) {
         isOpen: () => open,
         setOpen,
         /** After the owner drew: the button where the bar put its controls again, the mark, and the panel beside the list with the days the filter holds. */
-        sync() { if (misplaced() || line.previousElementSibling !== row) putButton(); words(); place(); if (open && panel) panel.sync(); },
+        sync() { if (misplaced() || line.previousElementSibling !== row) putButton(); words(); place(); if (open && panel) panel.sync(); refloat(); }, // the list drew: the bar may have moved under the month
         /** The list's other filters changed: the dots follow them. */
         refresh() { panel?.refresh(); },
         /** The one quiet line of a list that has nothing on the picked days, with Clear the date (the mock's empty day). */

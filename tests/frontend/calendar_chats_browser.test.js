@@ -8,6 +8,7 @@ const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { setTheme } = require('./helpers/contrast');
+const { floatProbe, searchClearProbe } = require('./helpers/calendar_layout');
 
 const DAYS = { '2026-12-01': 3, '2026-12-02': 2, '2026-12-03': 2, '2026-12-04': 5, '2026-12-05': 1, '2026-12-07': 3, '2026-12-08': 7, '2026-12-09': 4, '2026-12-10': 2 };
 const TITLES = ['Export times out over 500 lines', 'Login page blank in Safari', 'Rewrite the install guide', 'Competitor pricing table', 'Add index on invoice_lines', 'Glossary: first 20 words', 'Refund rounding bug'];
@@ -128,6 +129,8 @@ const CLOCK = `(() => { const R = Date, off = new R(2026, 11, 10, 12, 0, 0).getT
                 return { line: !!l && !l.hidden && l.getClientRects().length > 0, clear: !!c && c.getClientRects().length > 0 && c.textContent, under: !!l && !!bar && l.getBoundingClientRect().top >= bar.getBoundingClientRect().bottom - 1,
                     rowChip: [...document.querySelectorAll('.inbox-folder-toolbar .list-bar-chip-text')].filter(e => e.getClientRects().length && /^Date:/.test(e.textContent)).length }; })()`);
             check(`${label}: the date is a line of its own under the bar, the chip and the word Clear, and the bar's row has no second Date chip`, ln.line && ln.clear === 'Clear' && ln.under && ln.rowChip === 0, JSON.stringify(ln));
+            if (!mobile && !(await ev(`document.querySelector('.cal-panel')?.hidden !== false`))) { const fl = await ev(floatProbe('.inbox-folder-toolbar .list-bar-calendar')); check(`${label}: with a day picked, the floating month is right under the Calendar button, beside it, and all in the window (Fable on 07f6aae004)`, fl.rightUnder && fl.besideBtn && fl.inView && fl.cut <= 1, JSON.stringify(fl)); }
+            { const sc = await ev(searchClearProbe('.inbox-folder-toolbar .list-bar-calendar', '.inbox-folder-toolbar')); check(`${label}: the Calendar button and the search box do not overlap, and the search is more than a stub (Fable on 07f6aae004)`, sc.apart && sc.wide, JSON.stringify(sc)); }
             await shot(`calendar-chats-day-${w}-${theme}`);
 
             // the keyboard: one Tab stop; arrows a day or a week; Home today; PageDown the next month; Shift and arrows stretch; Enter picks and goes to the first row; Esc back and closed

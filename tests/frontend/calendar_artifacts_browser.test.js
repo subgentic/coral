@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { setTheme } = require('./helpers/contrast');
+const { floatProbe, searchClearProbe } = require('./helpers/calendar_layout');
 
 const DAYS = { '2026-12-01': 3, '2026-12-02': 7, '2026-12-03': 3, '2026-12-07': 3, '2026-12-08': 6, '2026-12-09': 2, '2026-12-10': 2 };
 const NAMES = ['export-summary.md', 'login-mock.html', 'refund-test-log.txt', 'invoice-table.png', 'release-notes-2.4.md', 'pricing.csv', 'diagram.svg'];
@@ -103,6 +104,8 @@ const PLACES = [
             check(`${label}: each row: the file's name whole, who uploaded it and its version ("Lead Developer · version 1"), and the time of day ("09:10")`, dl.rows.length === 6 && dl.rows.every(r => !r.cut && /^[A-Z][a-zA-Z ]+ · version \d$/.test(facts(r) || '') && /^\d\d:\d\d$/.test(r.time))
                 && dl.rows.some(r => facts(r) === 'Lead Developer · version 1' && r.time === '09:10'), JSON.stringify(dl.rows));
             if (place.root !== '#group-table-view' && !mobile) check(`${label}: the team's tab counts "6 of 26" beside the search`, dl.count === '6 of 26', JSON.stringify([dl.count, dl.countWhy]));
+            if (!mobile && !(await ev(`document.querySelector('.cal-panel')?.hidden !== false`))) { const fl = await ev(floatProbe(`${R} .list-bar-calendar`)); check(`${label}: with a day picked, the floating month is right under the Calendar button, beside it, and all in the window (Fable on 07f6aae004)`, fl.rightUnder && fl.besideBtn && fl.inView && fl.cut <= 1, JSON.stringify(fl)); }
+            { const sc = await ev(searchClearProbe(`${R} .list-bar-calendar`, R)); check(`${label}: the Calendar button and the search box do not overlap, and the search is more than a stub (Fable on 07f6aae004)`, sc.apart && sc.wide, JSON.stringify(sc)); }
             await shot(`calendar-artifacts-day-${tag}`);
 
             await press('2026-12-05');
