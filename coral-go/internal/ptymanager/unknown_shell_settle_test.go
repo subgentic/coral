@@ -121,3 +121,6 @@ func TestAYoungPaneWaitsOutASlowStartupShellButAnOldPaneDoesNot(t *testing.T) {
 	t.Cleanup(SetFreshPaneSettle(time.Minute, 300*time.Millisecond))
 	assert.Equal(t, "-zsh", SettledUnknownShell(t.Context(), stays, "claude-x", "", ""), "a shell that stays through the longer window is still refused")
 }
+
+// #25906: the tmux terminal told no pane age, so a tmux pane never got the fresh-pane window of #24359 and a new team's Orchestrator was refused. A compile-time check: it is a PaneAgeChecker.
+var _ PaneAgeChecker = (*TmuxSessionTerminal)(nil)

@@ -85,6 +85,11 @@ func programIs(p, binary string) bool {
 	return base == strings.ToLower(binary)
 }
 
+// AgentPaneAge implements PaneAgeChecker for tmux: the age of the pane's shell process (#25906: without it a tmux pane never got the fresh-pane settle window of #24359).
+func (t *TmuxSessionTerminal) AgentPaneAge(ctx context.Context, name, agentType, sessionID string) (time.Duration, bool) {
+	return t.client.PaneAge(ctx, name, agentType, sessionID)
+}
+
 // AgentShellIdle implements ShellIdleChecker for tmux.
 func (t *TmuxSessionTerminal) AgentShellIdle(ctx context.Context, name, agentType, sessionID string) (bool, string, bool) {
 	idle, shell, err := t.client.AgentShellIdle(ctx, name, agentType, sessionID)
