@@ -8,6 +8,8 @@ import (
 	"github.com/jmoiron/sqlx"
 	"strconv"
 	"strings"
+	"sync"
+	"time"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
@@ -297,12 +299,66 @@ func (s *Store) GetGoal(ctx context.Context, board string, id int64) (*Goal, err
 }
 
 // ListGoals is the first page of a board's goals (GoalPage without a cursor), for a caller that wants the goals and not the paging.
+//
+// The same list asked again within goalListTTL, while the board's goals change counter (the one that moves on every goal write and every task change that touches a goal) has not moved, is answered from the
+// last read: the health checks, the goals prompt and the handoff ask for it for every team every few seconds (task #25617: 86 reads in the first minute of a 40-agent Coral, 2.5 ms each). The caller gets its own
+// copy of the slice; the goals are read-only to every caller.
 func (s *Store) ListGoals(ctx context.Context, board string, q GoalListQuery) ([]Goal, error) {
+	key := board + "\x00" + goalStatesKey(q.States) + "\x00" + strconv.Itoa(q.Limit) + "\x00" + q.Cursor
+	var seq int64
+	if err := s.reader().GetContext(ctx, &seq, `SELECT COALESCE((SELECT seq FROM board_goal_meta WHERE board_id = ?), 0)`, board); err == nil {
+		if goals, ok := s.goalLists.get(key, seq, s.goalLists.clock()); ok {
+			return goals, nil
+		}
+	}
 	page, err := s.GoalPage(ctx, board, q)
 	if err != nil {
 		return nil, err
 	}
-	return page.Goals, nil
+	s.goalLists.put(key, page.Seq, s.goalLists.clock(), page.Goals)
+	return append([]Goal(nil), page.Goals...), nil
+}
+
+// goalListTTL is how long a list answers a repeat read when nothing has moved the board's goals counter.
+const goalListTTL = 2 * time.Second
+
+type goalListEntry struct {
+	seq   int64
+	at    time.Time
+	goals []Goal
+}
+
+// goalListCache keeps the last list of each (board, filter) read; small, since the filters in use are few.
+type goalListCache struct {
+	mu  sync.Mutex
+	m   map[string]goalListEntry
+	now func() time.Time // a test's clock; nil is the real one
+}
+
+func (c *goalListCache) clock() time.Time {
+	if c.now != nil {
+		return c.now()
+	}
+	return time.Now()
+}
+
+func (c *goalListCache) get(key string, seq int64, now time.Time) ([]Goal, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	e, ok := c.m[key]
+	if !ok || e.seq != seq || now.Sub(e.at) >= goalListTTL || now.Before(e.at) {
+		return nil, false
+	}
+	return append([]Goal(nil), e.goals...), true
+}
+
+func (c *goalListCache) put(key string, seq int64, now time.Time, goals []Goal) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.m == nil || len(c.m) > 256 {
+		c.m = map[string]goalListEntry{}
+	}
+	c.m[key] = goalListEntry{seq: seq, at: now, goals: append([]Goal(nil), goals...)}
 }
 
 func validGoalState(st string) bool {

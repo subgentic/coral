@@ -41,6 +41,7 @@ type Store struct {
 	completionCheckRunner   CompletionCheckRunner
 	completionChecksEnabled bool
 	unreadCounts            unreadCountCache
+	goalLists               goalListCache   // the last ListGoals read of each filter (goals.go)
 	deleted                 deletedBoards   // boards deleted since the server started (#12995)
 	numbered                numberedCache   // each board's numbered agent names (#4598)
 	taskStates              taskStatesCache // each board's task states until a task changes (task_change_seq.go, #25662)
