@@ -373,6 +373,18 @@
       "type": "index"
     },
     {
+      "name": "idx_task_workflows_eff_pending",
+      "sql": "CREATE INDEX idx_task_workflows_eff_pending ON task_workflows(task_id) WHERE eff_state = 0",
+      "tbl_name": "task_workflows",
+      "type": "index"
+    },
+    {
+      "name": "idx_task_workflows_lst_pending",
+      "sql": "CREATE INDEX idx_task_workflows_lst_pending ON task_workflows(task_id) WHERE lst_state = 0",
+      "tbl_name": "task_workflows",
+      "type": "index"
+    },
+    {
       "name": "idx_task_workflows_parent",
       "sql": "CREATE INDEX idx_task_workflows_parent ON task_workflows(lst_parent) WHERE lst_parent \u003e 0",
       "tbl_name": "task_workflows",
@@ -1528,6 +1540,18 @@
       "name": "task_initial_version",
       "sql": "CREATE TRIGGER task_initial_version AFTER INSERT ON board_tasks BEGIN\n INSERT INTO task_versions VALUES(NEW.id,1,NEW.created_by,NEW.created_at,json_object('title',NEW.title,'body',COALESCE(NEW.body,''),'priority',NEW.priority,'instructions',NEW.initial_instructions),'{}'); END",
       "tbl_name": "board_tasks",
+      "type": "trigger"
+    },
+    {
+      "name": "task_workflows_artifacts_ai",
+      "sql": "CREATE TRIGGER task_workflows_artifacts_ai AFTER INSERT ON task_workflows WHEN NEW.has_artifacts = 0 AND instr(NEW.data, '\"artifacts\":[') \u003e 0 BEGIN UPDATE task_workflows SET has_artifacts = 1 WHERE task_id = NEW.task_id; END",
+      "tbl_name": "task_workflows",
+      "type": "trigger"
+    },
+    {
+      "name": "task_workflows_artifacts_au",
+      "sql": "CREATE TRIGGER task_workflows_artifacts_au AFTER UPDATE OF data ON task_workflows WHEN NEW.has_artifacts = 0 AND instr(NEW.data, '\"artifacts\":[') \u003e 0 BEGIN UPDATE task_workflows SET has_artifacts = 1 WHERE task_id = NEW.task_id; END",
+      "tbl_name": "task_workflows",
       "type": "trigger"
     },
     {
@@ -12820,7 +12844,7 @@
           "name": "idx_task_workflows_approved",
           "origin": "c",
           "partial": 1,
-          "seq": 1,
+          "seq": 2,
           "unique": 0
         },
         {
@@ -12845,7 +12869,57 @@
           "name": "idx_task_workflows_artifacts",
           "origin": "c",
           "partial": 1,
-          "seq": 2,
+          "seq": 4,
+          "unique": 0
+        },
+        {
+          "columns": [
+            {
+              "cid": 0,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "task_id",
+              "seqno": 0
+            },
+            {
+              "cid": -1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 0,
+              "name": null,
+              "seqno": 1
+            }
+          ],
+          "name": "idx_task_workflows_eff_pending",
+          "origin": "c",
+          "partial": 1,
+          "seq": 3,
+          "unique": 0
+        },
+        {
+          "columns": [
+            {
+              "cid": 0,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "task_id",
+              "seqno": 0
+            },
+            {
+              "cid": -1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 0,
+              "name": null,
+              "seqno": 1
+            }
+          ],
+          "name": "idx_task_workflows_lst_pending",
+          "origin": "c",
+          "partial": 1,
+          "seq": 1,
           "unique": 0
         },
         {

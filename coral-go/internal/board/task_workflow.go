@@ -153,8 +153,22 @@ func (s *Store) ensureWorkflowArtifactFlag(ctx context.Context) error {
 			return err
 		}
 	}
-	if _, err := s.db.ExecContext(ctx, `UPDATE task_workflows SET has_artifacts = 1 WHERE has_artifacts = 0 AND data LIKE '%`+artifactsMark+`%'`); err != nil {
+	// The pass over every blob runs when the triggers below are not there yet: a first open by this code, or a database without them. With them in place any writer of any version (a rollback to a Coral
+	// before this one, say) leaves the flag right inside SQLite, so the pass is not needed again (#25669; it cost 113 ms of every start on a 837 MB board).
+	var triggers int
+	if err := s.db.GetContext(ctx, &triggers, `SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name IN ('task_workflows_artifacts_ai', 'task_workflows_artifacts_au')`); err != nil {
 		return err
+	}
+	if triggers < 2 {
+		if _, err := s.db.ExecContext(ctx, `UPDATE task_workflows SET has_artifacts = 1 WHERE has_artifacts = 0 AND data LIKE '%`+artifactsMark+`%'`); err != nil {
+			return err
+		}
+		// the same text saveWorkflow looks for (strings.Contains), as a trigger: a row stored with artifacts in its document and the flag off gets the flag
+		for _, t := range []struct{ name, event string }{{"task_workflows_artifacts_ai", "AFTER INSERT ON task_workflows"}, {"task_workflows_artifacts_au", "AFTER UPDATE OF data ON task_workflows"}} {
+			if _, err := s.db.ExecContext(ctx, `CREATE TRIGGER IF NOT EXISTS `+t.name+` `+t.event+` WHEN NEW.has_artifacts = 0 AND instr(NEW.data, '`+artifactsMark+`') > 0 BEGIN UPDATE task_workflows SET has_artifacts = 1 WHERE task_id = NEW.task_id; END`); err != nil {
+				return err
+			}
+		}
 	}
 	_, err := s.db.ExecContext(ctx, `CREATE INDEX IF NOT EXISTS idx_task_workflows_artifacts ON task_workflows(task_id) WHERE has_artifacts = 1`)
 	return err
@@ -211,6 +225,10 @@ func (s *Store) ensureWorkflowEfficiencyFacts(ctx context.Context) error {
 				return err
 			}
 		}
+	}
+	// the rows not derived yet are a partial index, kept by any writer of any version: the pass below touches only them instead of reading every document at every open (#25669)
+	if _, err := s.db.ExecContext(ctx, `CREATE INDEX IF NOT EXISTS idx_task_workflows_eff_pending ON task_workflows(task_id) WHERE eff_state = 0`); err != nil {
+		return err
 	}
 	_, err := s.db.ExecContext(ctx, `UPDATE task_workflows SET
 		eff_state = CASE WHEN data = '' THEN 3 WHEN NOT json_valid(data) THEN 2 ELSE 1 END,
