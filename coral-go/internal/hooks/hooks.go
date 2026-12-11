@@ -11,42 +11,20 @@ import (
 	"github.com/subgentic/coral/internal/executil"
 	"github.com/subgentic/coral/internal/tmux"
 	"io"
-	"net"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
-	"strconv"
 	"strings"
 	"time"
 )
 
 var tmuxUUIDRe = regexp.MustCompile(`^[a-z]+-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$`)
 
-// CoralBase returns the Coral API base URL from environment.
-func CoralBase() string {
-	if u := os.Getenv("CORAL_URL"); u != "" {
-		return strings.TrimRight(u, "/")
-	}
-	port := strings.TrimSpace(os.Getenv("CORAL_PORT"))
-	host := strings.TrimSpace(os.Getenv("CORAL_HOST"))
-	if host != "" { // coral-board honours CORAL_HOST/CORAL_PORT the same way (#13695, C7); a wildcard bind address is not dialable
-		if host == "0.0.0.0" || host == "::" {
-			host = "127.0.0.1"
-		}
-		if port == "" {
-			port = strconv.Itoa(config.DefaultPort)
-		}
-		return "http://" + net.JoinHostPort(host, port)
-	}
-	if port == "" {
-		// Nothing says where Coral is: the address the running server recorded in its lock file, else the platform's own default (8450 on Windows,
-		// 8420 elsewhere): 8420 on Windows sent a command typed in a plain terminal to the wrong port, where this platform's Coral never listens (#235).
-		return config.LocalServerURL()
-	}
-	return "http://localhost:" + port
-}
+// CoralBase returns the Coral API base URL: config.ClientServerURL, the one lookup every command and hook shares (#25670). It reads "CORAL_URL", else "CORAL_HOST" and "CORAL_PORT"
+// (a base is "http://" plus host and port, "http://localhost:" plus the port when only that is set), else the running server's record; the rule is config.ServerEndpoint.
+func CoralBase() string { return config.ClientServerURL() }
 
 // ResolveSessionID gets the Coral session ID, in order of preference, from
 // the CORAL_SESSION_NAME env var Coral exports into every agent, the tmux

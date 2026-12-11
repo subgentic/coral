@@ -2,6 +2,7 @@ package background
 
 import (
 	"context"
+	"github.com/subgentic/coral/internal/config"
 	"github.com/subgentic/coral/internal/logsafe"
 	"io"
 	"log/slog"
@@ -643,10 +644,7 @@ func resolvePiSessionPath(sessionID string) string {
 	home, _ := os.UserHomeDir()
 
 	// Strategy 1: Check Coral-managed pi-sessions dir
-	coralDir := os.Getenv("CORAL_DATA_DIR")
-	if coralDir == "" {
-		coralDir = filepath.Join(home, ".coral")
-	}
+	coralDir := config.ResolveCoralDir("") // CORAL_DATA_DIR, CORAL_DIR, else ~/.coral (#25670)
 	piSessionDir := filepath.Join(coralDir, "pi-sessions", sessionID)
 	if matches, err := filepath.Glob(filepath.Join(piSessionDir, "*.jsonl")); err == nil && len(matches) > 0 {
 		return matches[0]

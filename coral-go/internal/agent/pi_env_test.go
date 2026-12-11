@@ -4,6 +4,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -84,6 +85,14 @@ func TestPiExtensionEnvListIsGeneratedFromTheHookSources(t *testing.T) {
 				return true
 			})
 		}
+	}
+	// The server address is read by config.EnvServer (internal/config/server_env.go), the one lookup the hooks and the agent tools share (#25670): its three names count as read by the hooks,
+	// and the source must still read them.
+	serverEnv, err := os.ReadFile("../config/server_env.go")
+	require.NoError(t, err)
+	for _, n := range []string{"CORAL_URL", "CORAL_HOST", "CORAL_PORT"} {
+		require.Contains(t, string(serverEnv), `os.Getenv("`+n+`")`, "config.EnvServer reads %s", n)
+		found[n] = true
 	}
 	want := map[string]bool{}
 	for n := range found {
