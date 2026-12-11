@@ -1,6 +1,7 @@
 /* The list base (task #25658, clean-up slice 6): the pieces every row list had to write for itself, on top of the Inbox's rows (inbox_row.js). A lazy module: nothing here is on the start path.
  *   stableList(host, key, make)  one list element per (host, key) that survives a redraw: the same node comes back, so focus, scroll and the listeners stay on it
  *   patchRows(list, items, o)    rows reused by key: a row whose facts (o.sig) did not change keeps its node, and takes the new item's model (o.model) so its callbacks are the new ones; the rest are built (o.build) and the list is put in order
+ *   rebindRows(list, items, o)   the rows a skipped redraw keeps take the new items' models (o.key, o.model)
  *   unchanged(host, sig, rows)   the one "nothing changed, skip" guard: true only when the same signature is on the host AND its rows are really there (a signature kept after a failed build skipped redraws for good)
  *   markDrawn(host, sig)         say what was drawn, once every row is built
  *   stateNode(kind, text, o)    the one empty / loading / error line, with an optional hint and an error's Retry button
@@ -26,6 +27,12 @@ export function patchRows(list, items, { key, sig = () => '', build, model }) {
     });
     if (changed) swapRows(list, nodes);
     return changed;
+}
+
+/** The rows kept as they are still take the new items' models (the same keys, the signature unchanged): what a redraw that skips patchRows does so a click never runs a callback of the last draw. */
+export function rebindRows(list, items, { key, model }) {
+    const have = new Map([...list.querySelectorAll(':scope > .ir-row')].map(r => [r.dataset.rowKey, r]));
+    for (const item of items) { const row = have.get(String(key(item))); if (row) rebind(row, model(item)); }
 }
 
 export function unchanged(host, sig, rows = '.ir-row') { return host.dataset.listSig === sig && !!host.querySelector(rows); }
