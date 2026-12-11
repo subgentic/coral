@@ -237,17 +237,20 @@ export function syncNotes(container, sess) {
     paintMarks(notes); paintChips(notes); noteWords(notes.length > 0); paintSent();
 }
 const sync = () => syncNotes(null, null);
+let styled = false;
 
 /* ---- asking ---- */
 function anchor(r) { const rs = r.getClientRects(); const x = rs.length ? rs[rs.length - 1] : r.getBoundingClientRect(); return { right: x.right, bottom: x.bottom, top: x.top, left: x.left }; }
 function floatAt(node, a, dx) {
     node.hidden = false; const w = node.offsetWidth, h = node.offsetHeight;
     let top = a.bottom + 8; if (top + h > innerHeight - 8) top = Math.max(8, a.top - h - 8);
-    node.style.left = Math.min(Math.max(8, a.right + dx), innerWidth - w - 8) + 'px'; node.style.top = top + 'px';
+    if (document.documentElement.classList.contains('native-macos')) { const bar = document.querySelector('.top-bar'); if (bar) top = Math.max(top, bar.getBoundingClientRect().bottom + 4); } // the Mac app draws its window buttons over the top bar: a tip clamped to the window's top-left sat under them (task #25711)
+    node.style.left = Math.max(8, Math.min(a.right + dx, innerWidth - w - 8)) + 'px'; node.style.top = top + 'px';
 }
 function hideTips() { if (ask) ask.hidden = true; if (hint) hint.hidden = true; ensureChips(); if (bar) bar.hidden = true; }
 function make(cls) { const e = el('div', cls); e.hidden = true; document.body.append(e); return e; }
 function showTip(s) {
+    if (!styled) return; // measured before its stylesheet is in, the tip is as wide as the window and was put at left -8 (task #25711); check() runs again once it is in
     ensureChips();
     if (s.bad) {
         last = null;
@@ -320,6 +323,6 @@ if (chatNow) {
     let raf = 0; new MutationObserver(() => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; sync(); }); }).observe(chatNow, { childList: true, subtree: true });
 }
 addEventListener('resize', () => { if (pending) placePop(); else hideTips(); });
-loadStyles('chat_notes.css').then(() => sync());
+loadStyles('chat_notes.css').then(() => { styled = true; sync(); check(); });
 sync();
 setTimeout(check, 0); // the selection that loaded this module is read now
