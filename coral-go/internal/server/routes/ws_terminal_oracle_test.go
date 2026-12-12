@@ -291,7 +291,7 @@ func wstRun(t *testing.T, s *wstServer, c wstCase, prefix string) string {
 		}
 		return wstFrame(typ, data), true
 	}
-	// The opening: up to the hello and, with a pane size, the first size report.
+	// The opening ends at hello; initial size and replay precede it (#26183).
 	var opening []string
 	for {
 		f, ok := read()
@@ -300,11 +300,7 @@ func wstRun(t *testing.T, s *wstServer, c wstCase, prefix string) string {
 		}
 		opening = append(opening, f)
 		if strings.Contains(f, `"terminal_hello"`) {
-			if c.sizer && !c.sizeErr {
-				if f2, ok := read(); ok {
-					opening = append(opening, f2)
-				}
-			}
+
 			break
 		}
 	}
@@ -570,13 +566,7 @@ func (h *SessionsHandler) wsTerminalBefore4713(w http.ResponseWriter, r *http.Re
 		copy(seed[len(clearPrefix):], replay)
 		return wsWrite(ctx, conn, websocket.MessageBinary, seed) == nil
 	}
-	sendReplay()
 	var resyncs resyncBudget
-
-	// This server answers every terminal_input that carries an id (#3276): the client then
-	// settles a send on the answer instead of on a quiet window. Sent after the replay seed,
-	// which clients expect first.
-	wsWriteJSON(ctx, conn, map[string]any{"type": "terminal_hello", "input_acks": true})
 
 	// The pane's real size (#3422): sent now and whenever it changes, whoever changed it
 	// (another dashboard, a phone, a tmux attach). A viewer that does not set the size
@@ -607,6 +597,10 @@ func (h *SessionsHandler) wsTerminalBefore4713(w http.ResponseWriter, r *http.Re
 		wsWriteJSON(ctx, conn, frame)
 	}
 	sendSize(0, true)
+	// #26183: initial dimensions precede cursor-addressed replay.
+	sendReplay()
+	wsWriteJSON(ctx, conn, map[string]any{"type": "terminal_hello", "input_acks": true})
+
 	var sizeTick <-chan time.Time
 	if sizer != nil {
 		t := time.NewTicker(terminalSizeEvery)
