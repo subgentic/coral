@@ -2,9 +2,9 @@
  * goal_filters.js, so it is tested on its own; inbox_toolbar.js draws the controls on the shared list bar and inbox_sidebar.js asks the rows. The rows are the ones GET /api/activity sends, so every field
  * here is one the rows already carry. */
 import { defineFilters, localMidnight, text } from './filter_model.js';
-import { loadedModule } from './import_once.js';
-const dateChip = (a, b) => loadedModule('./cal_days.js')?.dateChip(a, b) ?? `Date: ${[a, b].filter(Boolean).join(' to ')}`; // as chat_filters.js's (task #25881)
 import { browserLocal } from './safe_storage.js';
+import { importOnce } from './import_once.js';
+const { dateChip, addDays } = await importOnce('./cal_days.js');
 
 /** What the record holds, in the words the folder says, and the order the Action filter lists them. */
 export const ACTION_LABEL = {
@@ -114,7 +114,7 @@ export function matches(r, f, teamOf = x => x.team || '') {
     if (c.team && r.team !== c.team) return false;
     if (c.server && (r.server || 'local') !== c.server) return false;
     if (c.from && stamp(r) < Date.parse(localMidnight(c.from))) return false;
-    if (c.to && stamp(r) >= Date.parse(localMidnight(c.to, 1))) return false; // To is the whole day
+    if (c.to && stamp(r) >= Date.parse(localMidnight(addDays(c.to, 1)))) return false; // To is the whole day
     return true;
 }
 

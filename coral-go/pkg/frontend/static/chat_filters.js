@@ -4,12 +4,9 @@ import { serverFilter } from './inbox_servers.js';
  * store) so it is tested on its own; inbox_toolbar.js draws the controls on the shared list bar. Only fields the chats' data already carries: a history row has no team, and the route has no order of its own
  * (newest first), so there is no Team or Sort here. */
 import { defineFilters } from './filter_model.js';
-import { loadedModule } from './import_once.js';
 import { browserLocal } from './safe_storage.js';
-/** A date filter as the Calendar's range, or null; the chip in the Calendar's words once cal_days.js is in (it loads with the lists' Calendar, not at start: task #25881). */
-export const dateRange = f => f && (f.from || f.to) ? { from: f.from || '', to: f.to || '' } : null;
-export const dateChip = (a, b) => loadedModule('./cal_days.js')?.dateChip(a, b) ?? `Date: ${[a, b].filter(Boolean).join(' to ')}`;
-const browserZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; } }; // cal_days.js's
+import { importOnce } from './import_once.js';
+const { dateChip, browserZone } = await importOnce('./cal_days.js');
 
 export const CLIS = [['claude', 'Claude'], ['codex', 'Codex'], ['agy', 'Antigravity'], ['pi', 'Pi'], ['opencode', 'OpenCode'], ['hermes', 'Hermes']];
 const CLI_LABEL = Object.fromEntries(CLIS);

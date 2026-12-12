@@ -97,14 +97,12 @@ const IT = await importOnce('./inbox_toolbar.js'); // the folders' toolbar on th
 const { agentCopyButton, copyForAgent } = await importOnce('./agent_copy_button.js');
 const NF = await importOnce('./needs_filters.js'); // the Needs you folder's search, pills and Filters (#8604)
 const CF = await importOnce('./chat_filters.js'); // the chat folders' Filters (#8603)
-let CB = null, calDone = false, calLoad = null; // the lists' Calendar (task #25813): loaded with the first list toolbar, not at start (task #25881); failed, the lists draw without it
-const calRange = CF.dateRange;
-const ensureCalendar = () => calLoad ||= importOnce('./calendar_button.js').then(m => { CB = m; }, () => {}).finally(() => { calDone = true; });
+const CB = await importOnce('./calendar_button.js'); // the lists' Calendar button (task #25813); its month loads on the first open
 let AC = null, activityLoading = null, activityLoadError = false; // Activity's ledger and styles wait until its folder opens
 function ensureActivity() {
     if (AC || activityLoading || activityLoadError) return;
-    activityLoading = Promise.all([importOnce('./inbox_activity.js'), ensureCalendar()]).then(([m]) => {
-        AC = m; m.setDays(calRange(activityFilters)); // the kept From/To (the Calendar's days) are in the first read
+    activityLoading = importOnce('./inbox_activity.js').then(m => {
+        AC = m; m.setDays(CB.rangeOf(activityFilters)); // the kept From/To (the Calendar's days) are in the first read
         if (group === 'activity') { m.refresh(() => renderInboxNav(true)); renderInboxNav(true); }
     }).catch(() => { activityLoading = null; activityLoadError = true; if (group === 'activity') renderInboxNav(true); });
 }
@@ -969,13 +967,13 @@ function activityChanged(next) {
     const dotsMoved = notDays(next) !== notDays(activityFilters);
     activityFilters = next; AF.saveFilters(next);
     if (dotsMoved) activityCal?.refresh();
-    if (AC && AC.setDays(calRange(next))) AC.refresh(() => renderInboxNav(true)); // other days: the record is read again for them
+    if (AC && AC.setDays(CB.rangeOf(next))) AC.refresh(() => renderInboxNav(true)); // other days: the record is read again for them
     const input = $('inbox-search'); if (input && group === 'activity') input.value = next.q; // the sidebar's box shows the same words
     renderInboxNav(true);
 }
 /** An Activity read to the end with nothing on the picked days: the Calendar's quiet line with Clear the date (the mock's empty day, task #25813). */
 function activityDayEmpty(spec) {
-    if (!spec || !activityCal || !calRange(activityFilters) || spec.rows.length || !AC.readOk()) return spec;
+    if (!spec || !activityCal || !CB.rangeOf(activityFilters) || spec.rows.length || !AC.readOk()) return spec;
     return { ...spec, empty: undefined, node: () => activityCal.emptyNote() };
 }
 function inboxActivityToolbar() {
@@ -994,8 +992,8 @@ function inboxActivityToolbar() {
             ],
             model: { EMPTY: AF.EMPTY, clean: AF.clean, chips: f => AF.chips(f).filter(c => c.key !== 'dates'), isFiltered: AF.isFiltered, without: AF.without }, // the date is the Calendar's line under the bar, with Clear (task #25870)
         }, activityChanged);
-        activityCal = CB?.attachCalendar(activityBar.bar, { key: 'inbox-activity', noun: 'item',
-            range: () => calRange(activityFilters),
+        activityCal = CB.attachCalendar(activityBar.bar, { key: 'inbox-activity', noun: 'item',
+            range: () => CB.rangeOf(activityFilters),
             pick: r => { const next = AF.clean({ ...activityFilters, from: r?.from || '', to: r?.to || '' }); activityBar.bar.set(next); activityChanged(next); },
             read: (month, tz) => AC.readDays(month, tz, activityFilters),
             toggled: on => { AC?.setCalendarOpen(on); if (group === 'activity') renderInboxNav(true); }, // open, the rows are the mock's day list (task #25870)
@@ -1068,15 +1066,14 @@ const chatFiltersOf = key => { if (!chatFilters.has(key)) chatFilters.set(key, {
 /** A chat folder read to the end with nothing on the picked days: the Calendar's one quiet line with Clear the date, not the folder's own empty words (the mock's empty day, task #25813). */
 function chatDayEmpty(key, spec) {
     const cal = chatCals.get(key);
-    if (!spec || !cal || !calRange(chatFiltersOf(key)) || spec.rows.length || Number.parseInt(spec.count, 10) !== 0) return spec; // the count is 0, or "0 of 212" with a date on
+    if (!spec || !cal || !CB.rangeOf(chatFiltersOf(key)) || spec.rows.length || Number.parseInt(spec.count, 10) !== 0) return spec; // the count is 0, or "0 of 212" with a date on
     return { ...spec, empty: undefined, node: () => cal.emptyNote() };
 }
 /** A chat folder's toolbar (#8603): the search and the Filters icon beside it (CLI, Agent, Tag, Dates: the fields the folder does not already decide), the chips below; one bar per folder, kept. */
 function inboxChatsToolbar(key) {
-    if (!calDone) { ensureCalendar().then(() => group === key && renderInboxNav(true)); return { node: DT.el('div'), signature: 'calendar-loading' }; }
     if (!chatBars.has(key)) {
         const has = new Set(CF.fieldsFor(key)), fields = [];
-        const withCal = !!CB && has.has('dates') && key !== BOARDS_FOLDER; // the Calendar is on the four lists the mock draws (Chats, Activity, the two Artifacts), not on Teams: Teams keeps its Dates in Filters (task #25870)
+        const withCal = has.has('dates') && key !== BOARDS_FOLDER; // the Calendar is on the four lists the mock draws (Chats, Activity, the two Artifacts), not on Teams: Teams keeps its Dates in Filters (task #25870)
         if (has.has('cli')) fields.push({ type: 'select', key: 'cli', id: 'inbox-chats-cli', label: 'CLI', values: CF.CLIS.map(c => c[0]), labels: Object.fromEntries(CF.CLIS), any: 'Any CLI' });
         if (has.has('agent')) fields.push({ type: 'text', key: 'agent', id: 'inbox-chats-agent', className: 'list-bar-by', label: 'Agent', max: 80, placeholder: 'Agent name' });
         if (has.has('tagId')) fields.push({ type: 'select', key: 'tagId', id: 'inbox-chats-tag', label: 'Tag', values: [], labels: {}, any: 'Any tag' });
@@ -1093,7 +1090,7 @@ function inboxChatsToolbar(key) {
         const tb = IT.folderToolbar({ idp: 'inbox-chats', noun: 'chat', searchLabel: CH.searchWords(key), fields, commitOnEnter: nativeInbox(), model: { EMPTY: CF.EMPTY, clean: CF.clean, chips: withCal ? f => CF.chips(f).filter(c => c.key !== 'dates') : CF.chips, isFiltered: CF.isFiltered, without: CF.without } }, changed); // with a Calendar the date is its line under the bar, with Clear (task #25870)
         chatBars.set(key, tb);
         if (withCal) chatCals.set(key, CB.attachCalendar(tb.bar, { key: `inbox-chats:${key}`, noun: 'chat',
-            range: () => calRange(chatFiltersOf(key)),
+            range: () => CB.rangeOf(chatFiltersOf(key)),
             pick: r => { const next = CF.clean({ ...chatFiltersOf(key), from: r?.from || '', to: r?.to || '' }); tb.bar.set(next); changed(next); },
             read: (month, tz) => CH.readChatDays(key, chatFiltersOf(key).q, { ...CF.toParams(key, chatFiltersOf(key)), ...(multipleServers() && chatFiltersOf(key).server ? { server: chatFiltersOf(key).server } : {}) }, month, tz),
             toggled: on => { CH.setCalendarOpen(key, on); if (group === key) renderInboxNav(true); }, // open, the rows are the mock's day list (task #25870)
