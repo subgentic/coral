@@ -125,11 +125,12 @@ func parseStoreCap(v string) (int64, bool) {
 func (h *SessionsHandler) getArtifactStore(w http.ResponseWriter, r *http.Request) {
 	coralDir := h.cfg.CoralDir()
 	b, n, max := storeFor(coralDir).size()
-	tb, tn, sb, sn := diffStoreSizes(coralDir)
+	tb, tn, sb, sn := cachedDiffStoreSizes(coralDir)
 	out := map[string]any{
 		"bytes": b, "objects": n, "max_bytes": max,
-		"task_diffs":    map[string]int64{"bytes": tb, "files": tn},
-		"session_diffs": map[string]int64{"bytes": sb, "files": sn},
+		"diffs_measured": false,
+		"task_diffs":     map[string]int64{"bytes": tb, "files": tn},
+		"session_diffs":  map[string]int64{"bytes": sb, "files": sn},
 	}
 	// The limit Coral raised by itself at startup (RaiseArtifactStoreLimitIfOver), while it is still the saved limit.
 	if h.ss != nil {
@@ -139,11 +140,43 @@ func (h *SessionsHandler) getArtifactStore(w http.ResponseWriter, r *http.Reques
 			}
 		}
 	}
-	out["received"] = h.receivedStatus(isOperatorRequest(r)) // #4441: the total received from other Corals and boards, its cap and the one-time notice; the digests of the unlisted files only for the Operator (#4489)
+	out["received"] = map[string]any{"unknown": true, "max_bytes": h.receivedArtifactsMaxBytes()} // #4441: the total received from other Corals and boards, its cap and the one-time notice; the digests of the unlisted files only for the Operator (#4489)
+	out["detail"] = h.withRetention(r.Context(), map[string]any{})
 	// ?detail=1 (#3554): by age, by board, kept and retention, for Settings > Storage and backup.
 	if r.URL.Query().Get("detail") == "1" {
 		if detail, err := h.storageDetail(r.Context()); err == nil {
+			out["diffs_measured"] = true
 			out["detail"] = detail
+			for _, k := range []string{"task_diffs", "session_diffs", "received"} {
+				if v, ok := detail[k]; ok {
+					out[k] = v
+				}
+			}
+			if !isOperatorRequest(r) {
+				if rec, ok := out["received"].(map[string]any); ok {
+					copyRec := make(map[string]any, len(rec))
+					for k, v := range rec {
+						copyRec[k] = v
+					}
+					if u, ok := rec["unlisted"].(map[string]any); ok {
+						copyU := make(map[string]any, len(u))
+						for k, v := range u {
+							if k != "items" {
+								copyU[k] = v
+							}
+						}
+						copyRec["unlisted"] = copyU
+					}
+					out["received"] = copyRec
+					copyDetail := make(map[string]any, len(detail))
+					for k, v := range detail {
+						if k != "received" {
+							copyDetail[k] = v
+						}
+					}
+					out["detail"] = copyDetail
+				}
+			}
 		} else {
 			out["detail_error"] = "could not read the store's details"
 		}
@@ -157,6 +190,16 @@ var diffSizes struct {
 	at     time.Time
 	tb, tn int64
 	sb, sn int64
+}
+
+// Settings reads only already-counted diff totals. A deep recount refreshes them.
+func cachedDiffStoreSizes(dir string) (tb, tn, sb, sn int64) {
+	diffSizes.Lock()
+	defer diffSizes.Unlock()
+	if diffSizes.dir == dir {
+		return diffSizes.tb, diffSizes.tn, diffSizes.sb, diffSizes.sn
+	}
+	return
 }
 
 // diffStoreSizes walks artifacts/tasks and artifacts/sessions (regular files only, no links

@@ -47,7 +47,7 @@ func TestUnlistedReceivedDigestsAreTheOperatorsOnly(t *testing.T) {
 		return u
 	}
 
-	code, body := get("/api/system/artifact-store", map[string]string{testDashboardHeader: "1"})
+	code, body := get("/api/system/artifact-store?detail=1", map[string]string{testDashboardHeader: "1"})
 	require.Equal(t, http.StatusOK, code)
 	u := unlisted(body)
 	assert.EqualValues(t, 1, u["count"])
@@ -56,7 +56,7 @@ func TestUnlistedReceivedDigestsAreTheOperatorsOnly(t *testing.T) {
 	assert.Equal(t, digest, items[0].(map[string]any)["id"])
 
 	for name, hdr := range map[string]map[string]string{"an agent's token": {testAgentHeader: "s1"}, "a script": {}, "Coral Hub (the tunnel)": {tunnel.ViaHeader: "x"}} {
-		code, body := get("/api/system/artifact-store", hdr)
+		code, body := get("/api/system/artifact-store?detail=1", hdr)
 		if code != http.StatusOK { // a caller the identity layer turns away at the door sees nothing either
 			assert.NotContains(t, body, "received", name)
 			continue

@@ -8,6 +8,8 @@ const { isExample } = await importOnce('./job_words.js'); // lazy like this file
 
 // ── Artifact store (#3553) ─────────────────────────────────────────────
 const GIB = 1024 ** 3;
+let storeLoad = null, recountLoad = null, recountController = null;
+document.addEventListener('coral:settings-closed', () => { recountController?.abort(); recountController = null; });
 function _gib(n) {
     n = Number(n) || 0;
     if (n >= GIB / 10) return `${(n / GIB).toFixed(1)} GiB`;
@@ -18,7 +20,12 @@ function _gib(n) {
 
 /** Settings: the artifact store's size and the saved diffs' sizes, as separate lines, next to the
  *  store limit (which counts the artifacts only). This computer's dashboard only. */
-export async function loadArtifactStoreSize({ fresh = false } = {}) {
+export function loadArtifactStoreSize(opts = {}) {
+    if (storeLoad) return storeLoad;
+    storeLoad = readArtifactStoreSize(opts).finally(() => { storeLoad = null; });
+    return storeLoad;
+}
+async function readArtifactStoreSize({ fresh = false } = {}) {
     let fileCount = null; // the file counts the breakdown shows (the limit lines say only how much space)
     const out = document.getElementById('settings-artifact-store-size');
     const input = document.getElementById('settings-artifact-store-max');
@@ -57,9 +64,10 @@ export async function loadArtifactStoreSize({ fresh = false } = {}) {
         const artNode = document.createElement('span');
         artNode.textContent = art;
         if (atLimit) artNode.dataset.state = 'warn';
-        const rest = [`Diffs: ${_gib((d.task_diffs?.bytes || 0) + (d.session_diffs?.bytes || 0))} in ${plural((d.task_diffs?.files || 0) + (d.session_diffs?.files || 0), 'file', 'files', { localized: true })}`];
+        const rest = d.diffs_measured === false ? ['Use Recount storage to measure saved diffs.'] : [`Diffs: ${_gib((d.task_diffs?.bytes || 0) + (d.session_diffs?.bytes || 0))} in ${plural((d.task_diffs?.files || 0) + (d.session_diffs?.files || 0), 'file', 'files', { localized: true })}`];
         out.replaceChildren(artNode, ...rest.flatMap(l => [document.createElement('br'), l]));
         showReceivedCap(d.received);
+        fillStorageDetail(d.detail || {}, fileCount);
     } catch {
         if (fresh) {
             for (const i of [input, rin]) if (i) { i.value = ''; delete i.dataset.loaded; } // nothing typed meanwhile is kept: the field is off and saves nothing
@@ -67,8 +75,11 @@ export async function loadArtifactStoreSize({ fresh = false } = {}) {
             if (rout) rout.textContent = "Couldn't read the received files' size, so their limit is not shown.";
         } else out.textContent = "Couldn't read the store's size.";
     }
-    loadStorageDetail(fileCount);
-    importOnce('./received_cap_notice.js').then(m => m.checkReceivedCap({ inSettings: true })).catch(() => {}); // remembered once at 80%; the line says it, no toast over this dialog (#4441)
+    const outDetail = document.getElementById('settings-storage-detail');
+    if (outDetail && !document.getElementById('settings-storage-recount')) {
+        const button = document.createElement('button'); button.id = 'settings-storage-recount'; button.type = 'button'; button.className = 'btn btn-small'; button.textContent = 'Recount storage';
+        button.addEventListener('click', () => loadStorageDetail()); outDetail.before(button);
+    }
 }
 
 // ── Terminal logs of ended agents (#4447) ─────────────────────────────
@@ -191,19 +202,37 @@ function _lines(el, lines) {
 }
 
 /** The store's breakdown (by age, by board, kept) and automatic cleanup's state. */
-async function loadStorageDetail(fileCount = null) {
+async function loadStorageDetail() {
+    if (recountLoad) return recountLoad;
+    const controller = new AbortController(); recountController = controller;
+    const button = document.getElementById('settings-storage-recount'); if (button) { button.disabled = true; button.textContent = 'Recounting…'; }
+    recountLoad = (async () => {
+        try {
+            const response = await fetch('/api/system/artifact-store?detail=1', { signal: controller.signal });
+            if (!response.ok) throw new Error('Could not recount storage');
+            const data = await response.json();
+            if (!controller.signal.aborted) {
+                const counts = { artifacts: Number(data.objects) || 0, taskDiffs: Number(data.task_diffs?.files) || 0, sessionDiffs: Number(data.session_diffs?.files) || 0 };
+                fillStorageDetail(data.detail || {}, counts); showReceivedCap(data.received);
+                const size = document.getElementById('settings-artifact-store-size');
+                if (size?.firstChild) size.replaceChildren(size.firstChild, document.createElement('br'), `Diffs: ${_gib((data.task_diffs?.bytes || 0) + (data.session_diffs?.bytes || 0))} in ${plural(counts.taskDiffs + counts.sessionDiffs, 'file', 'files', { localized: true })}`);
+            }
+        } catch (e) { if (!controller.signal.aborted) showToast(e.message, true); }
+        finally { if (button) { button.disabled = false; button.textContent = 'Recount storage'; } if (recountController === controller) recountController = null; recountLoad = null; }
+    })();
+    return recountLoad;
+}
+function fillStorageDetail(d, fileCount = null) {
     const out = document.getElementById('settings-storage-detail');
     const days = document.getElementById('settings-prune-days');
     const kind = document.getElementById('settings-prune-kind');
     const on = document.getElementById('settings-retention-enabled');
     if (!out || !days || !on) return;
     try {
-        const d = (await requestJson('GET', '/api/system/artifact-store?detail=1')).detail;
-        if (!d) throw new Error('no detail');
         const age = (k) => ['<1d', '1-7d', '7-30d', '>30d'].map(b => `${b} ${_gib(d.by_age?.[k]?.[b]?.bytes || 0)}`).join(' · ');
         const lines = [];
-        if (fileCount) lines.push(`Files: ${fileCount.artifacts.toLocaleString()} artifacts, ${(fileCount.taskDiffs + fileCount.sessionDiffs).toLocaleString()} saved diffs`);
-        lines.push(
+        if (fileCount && d.by_age) lines.push(`Files: ${fileCount.artifacts.toLocaleString()} artifacts, ${(fileCount.taskDiffs + fileCount.sessionDiffs).toLocaleString()} saved diffs`);
+        if (d.by_age) lines.push(
             `Artifacts by age: ${age('objects')}`,
             `Task diffs by age: ${age('task_diffs')}`,
         );
@@ -365,6 +394,7 @@ export function wireStorageActions() {
 /** Settings: what other teams and Corals have sent this computer, against the limit on it (#4441). One status line says the total, how full it is (from
  *  80% on, with what to do), that new files are refused at the limit (in the warning colour), and how many received files no board lists. */
 function receivedLine(r) {
+    if (r.unknown) return { line: 'Use Recount storage to measure received files.', atLimit: false };
     let line = _gib(r.bytes);
     let full = false, atLimit = false;
     if (r.max_bytes > 0) {

@@ -101,7 +101,7 @@ func TestReceivedStatusAndNotice(t *testing.T) {
 	rig := newArtifactRig(t)
 	ctx := context.Background()
 	getReceived := func() map[string]any {
-		req, err := http.NewRequest(http.MethodGet, rig.srv.URL+"/api/system/artifact-store", nil)
+		req, err := http.NewRequest(http.MethodGet, rig.srv.URL+"/api/system/artifact-store?detail=1", nil)
 		require.NoError(t, err)
 		req.Header.Set(testDashboardHeader, "1")
 		resp, err := http.DefaultClient.Do(req)

@@ -116,6 +116,10 @@
     "live_needs.js": {
       "count": 1,
       "reason": "Local human-only Stop from Needs you; answeredLocally refuses cloud before fetch. Never tunneled."
+    },
+    "settings_storage.js": {
+      "count": 1,
+      "reason": "Settings storage recount is this computer only; artifact-store is not exposed through the tunnel. Direct fetch carries the AbortSignal so closing Settings cancels its explicit recount."
     }
   }
 }
