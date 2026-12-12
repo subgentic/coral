@@ -10,6 +10,7 @@ import (
 	"database/sql"
 	"errors"
 	"github.com/subgentic/coral/internal/timefmt"
+	"strings"
 	"time"
 )
 
@@ -400,3 +401,38 @@ func (o *DropboxOutbox) MarkSecret(ctx context.Context, id int64) error {
 
 // DB is the database (for a caller that reads the outbox alongside other tables).
 func (o *DropboxOutbox) DB() *DB { return o.db }
+
+// StoredPaths is where the account keeps each artifact's bytes in Dropbox (task #26181, the link an agent may send the Operator): per digest the path
+// of its newest version file that is there now (done, or edited in Dropbox), in the account's ledger. A digest with none (queued, private, removed,
+// retained out, gone, another account's) is absent. Only version files: never an item_data sidecar.
+func (o *DropboxOutbox) StoredPaths(ctx context.Context, accountID string, digests []string) (map[string]string, error) {
+	out := map[string]string{}
+	if accountID == "" {
+		return out, nil
+	}
+	const chunk = 400 // under SQLite's bound-parameter limit with the other arguments
+	for len(digests) > 0 {
+		part := digests
+		if len(part) > chunk {
+			part = part[:chunk]
+		}
+		digests = digests[len(part):]
+		args := []any{accountID, DropboxKindVersion, DropboxOutboxDoneS, DropboxOutboxEdited}
+		marks := make([]string, len(part))
+		for i, d := range part {
+			marks[i], args = "?", append(args, d)
+		}
+		var rows []struct {
+			Digest string `db:"digest"`
+			Path   string `db:"path"`
+		}
+		if err := o.db.SelectContext(ctx, &rows, `SELECT digest, path FROM dropbox_outbox WHERE account_id = ? AND kind = ? AND state IN (?, ?) AND path LIKE '/v1/%'
+			AND digest IN (`+strings.Join(marks, ",")+`) ORDER BY id`, args...); err != nil {
+			return nil, err
+		}
+		for _, r := range rows {
+			out[r.Digest] = r.Path // the newest row last
+		}
+	}
+	return out, nil
+}

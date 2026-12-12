@@ -26,7 +26,9 @@ const artifactUsageText = `Usage: coral-agent artifact upload <file | - | --cora
        coral-agent artifact download <coral://artifacts/digest | file id | file id@version> [--output FILE] [--force]
        coral-agent artifact reply <coral://artifacts/digest | coral://goals/team/number | coral://diffs/team/session/hash> <comment-id> <text | ->
        coral-agent artifact comments <coral://artifacts/digest | coral://goals/team/number | coral://diffs/team/session/hash>
-Run coral-agent artifact upload --help, artifact review --help, artifact download --help, artifact reply --help or artifact comments --help for one of them.`
+       coral-agent artifact info <coral://artifacts/digest | file id | file id@version>
+       coral-agent artifact list [--team TEAM] [--limit N]
+Run coral-agent artifact upload --help, artifact review --help, artifact download --help, artifact reply --help, artifact comments --help, artifact info --help or artifact list --help for one of them.`
 
 const artifactUploadUsageText = `Usage: coral-agent artifact upload <file | - | --coral-guide> [--name NAME] [--media-type TYPE] [--new-version-of <file id>[@version]] [--rename] [--task N | --no-task] [--tag WORD]... [--question TEXT] [--kind done|release|decided] [--note TEXT] [--no-review]
 
@@ -129,6 +131,10 @@ func artifactUsage(rest []string) string {
 			return artifactReplyUsageText
 		case "comments":
 			return artifactCommentsUsageText
+		case "info":
+			return artifactInfoUsageText
+		case "list":
+			return artifactListUsageText
 		}
 	}
 	return artifactUsageText
@@ -145,6 +151,14 @@ func cmdArtifact(args []string) {
 	}
 	if len(args) >= 1 && args[0] == "review" {
 		cmdArtifactReview(args[1:])
+		return
+	}
+	if len(args) >= 1 && args[0] == "info" {
+		cmdArtifactInfo(args[1:])
+		return
+	}
+	if len(args) >= 1 && args[0] == "list" {
+		cmdArtifactList(args[1:])
 		return
 	}
 	if len(args) >= 1 && args[0] == "download" {

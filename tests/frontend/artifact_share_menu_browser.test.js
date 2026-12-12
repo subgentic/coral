@@ -67,7 +67,7 @@ const BASE = require('./test_base').BASE;
    await ev(`document.querySelector('.artifact-viewer-close').click();window.__gdoc=true;true`);await open('local');
    await waitFor(`!document.querySelector('.artifact-viewer-gdoc-share').hidden`,'Google Docs offered when flag on');
    assert.equal(await ev(`document.querySelectorAll('.artifact-viewer-sharewrap .artifact-viewer-gdoc-share').length`),1,'one Google Docs option');
-   assert.deepEqual(await ev(`[...document.querySelectorAll('#artifact-viewer-share-menu .menu-item')].map(e=>e.dataset.share)`),['dropbox','google','finder'],'Google Docs immediately follows Dropbox; Finder is last');
+   assert.deepEqual(await ev(`[...document.querySelectorAll('#artifact-viewer-share-menu .menu-item')].map(e=>e.dataset.share)`),['dropbox','google','finder','dropbox-open'],'Google Docs immediately follows Dropbox; Finder, then Open in Dropbox (task #26181, hidden here: the file is not in Dropbox)');
    await ev(`document.querySelector('.artifact-viewer-close').click();window.__shareAllowed=false;true`);await open('local');
    await waitFor(`document.querySelector('.artifact-viewer-sharewrap').hidden`,'non-Operator has no Share');
    await ev(`document.querySelector('.artifact-viewer-close').click();window.__shareAllowed=true;true`);
