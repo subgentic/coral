@@ -26,11 +26,12 @@ import (
 // board, and at most teamhealth.MaxCheck bytes (Security's #4176 rule 3). Agent text appears
 // only through teamhealth.ShownText (rule 2).
 type BoardHealthMonitor struct {
-	store     *board.Store
-	interval  time.Duration
-	idleAfter time.Duration // idle with nothing assigned this long: an item
-	logger    *slog.Logger
-	now       func() time.Time
+	transcriptReader *jsonl.SessionReader
+	store            *board.Store
+	interval         time.Duration
+	idleAfter        time.Duration // idle with nothing assigned this long: an item
+	logger           *slog.Logger
+	now              func() time.Time
 
 	discover func(ctx context.Context) ([]AgentInfo, error)
 	signal   func(ctx context.Context, sessionID string) (agentSignal, bool)
@@ -64,12 +65,12 @@ type BoardHealthMonitor struct {
 	offShown    map[string][]offBooksShown                                                      // per board: the off-the-books occurrences the check composed last, said once it is delivered (board_health_offbooks.go)
 }
 
-func NewBoardHealthMonitor(store *board.Store, interval time.Duration) *BoardHealthMonitor {
+func NewBoardHealthMonitor(store *board.Store, interval time.Duration, shared ...*jsonl.SessionReader) *BoardHealthMonitor {
 	if interval <= 0 {
 		interval = 10 * time.Minute
 	}
-	reader := jsonl.NewSessionReader()
-	return &BoardHealthMonitor{store: store, interval: interval, idleAfter: 30 * time.Minute, logger: slog.Default(), now: time.Now, lastMessage: reader.LastMessage, lastCheck: map[string]time.Time{}, lastSweep: map[string]time.Time{}, lastEval: map[string]time.Time{}, lastPrint: map[string]map[string]bool{}}
+	reader := jsonl.NewSessionReader(shared...)
+	return &BoardHealthMonitor{transcriptReader: reader, store: store, interval: interval, idleAfter: 30 * time.Minute, logger: slog.Default(), now: time.Now, lastMessage: reader.LastMessage, lastCheck: map[string]time.Time{}, lastSweep: map[string]time.Time{}, lastEval: map[string]time.Time{}, lastPrint: map[string]map[string]bool{}}
 }
 
 // SetAgents gives the check its view of the agents (hook events, discovery) and the gate to type
@@ -78,7 +79,7 @@ func (m *BoardHealthMonitor) SetAgents(ts *store.TaskStore, rt AgentRuntime, dis
 	m.discover = discover
 	m.signal = hookSignal(ts)
 	m.limit = screenLimit(rt)
-	m.claudeLimit = claudeTranscriptLimit(jsonl.NewSessionReader())
+	m.claudeLimit = claudeTranscriptLimit(jsonl.NewSessionReader(m.transcriptReader))
 	m.refused = screenModelRefused(rt)
 	m.deliver = func(ctx context.Context, a AgentInfo, _ string, text string) error {
 		_, err := deliverAutomated(ctx, rt, m.logger, naming.SessionName(a.AgentType, a.SessionID), a.AgentType, a.SessionID, typedHealth(text), "health check", false, false) // what reaches a terminal is the typed form (goal #7)

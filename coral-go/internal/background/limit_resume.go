@@ -76,11 +76,11 @@ func NewLimitResumer(interval time.Duration) *LimitResumer {
 }
 
 // SetAgents wires the resumer to the agents: rt for screens and typing, discover for who is running, ts for who works, enabled for the setting.
-func (r *LimitResumer) SetAgents(ts *store.TaskStore, rt AgentRuntime, discover func(context.Context) ([]AgentInfo, error), enabled func(context.Context) bool) {
+func (r *LimitResumer) SetAgents(ts *store.TaskStore, rt AgentRuntime, discover func(context.Context) ([]AgentInfo, error), enabled func(context.Context) bool, shared ...*jsonl.SessionReader) {
 	r.discover = discover
 	r.enabled = enabled
 	screen := screenLimit(rt)
-	reader := jsonl.NewSessionReader()
+	reader := jsonl.NewSessionReader(shared...)
 	r.limitAt = func(ctx context.Context, a AgentInfo, now time.Time) (time.Time, bool) {
 		switch a.AgentType {
 		case at.Claude, "":

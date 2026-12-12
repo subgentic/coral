@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/subgentic/coral/internal/cloud"
+	"github.com/subgentic/coral/internal/jsonl"
 	"github.com/subgentic/coral/internal/limitwaits"
 	"github.com/subgentic/coral/internal/live"
 	"github.com/subgentic/coral/internal/opencode"
@@ -1305,4 +1306,12 @@ func testHooksBoot() template.JS {
 		return template.JS(`{"mode":"local","testHooks":true}`)
 	}
 	return ""
+}
+
+// TranscriptReader is the server-owned incremental reader shared by its background services.
+func (s *Server) TranscriptReader() *jsonl.SessionReader {
+	if s.sessHandler == nil {
+		return nil
+	}
+	return s.sessHandler.SessionReader()
 }

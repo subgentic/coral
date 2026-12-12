@@ -289,11 +289,11 @@ type GoalGenerator struct {
 }
 
 // NewGoalGenerator creates a GoalGenerator that polls every interval.
-func NewGoalGenerator(ss *store.SessionStore, ts *store.TaskStore, interval time.Duration) *GoalGenerator {
+func NewGoalGenerator(ss *store.SessionStore, ts *store.TaskStore, interval time.Duration, shared ...*jsonl.SessionReader) *GoalGenerator {
 	return &GoalGenerator{
 		sessionStore: ss,
 		taskStore:    ts,
-		reader:       jsonl.NewSessionReader(),
+		reader:       jsonl.NewSessionReader(shared...),
 		interval:     interval,
 		logger:       slog.Default().With("service", "goal_generator"),
 		now:          time.Now,
