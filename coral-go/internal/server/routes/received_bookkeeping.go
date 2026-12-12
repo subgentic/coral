@@ -7,7 +7,7 @@ import (
 )
 
 // Receipt metadata is measured once in the background, then maintained
-// by successful receipt writes and object removals. Reads never walk the disk.
+// by successful receipt writes and removals. Reads never walk the disk.
 type receivedCount struct {
 	bytes   int64
 	present bool
@@ -28,50 +28,49 @@ func (s *artifactStore) noteReceived(id string, n int64) {
 	if s.receivedEntries == nil {
 		s.receivedEntries = map[string]receivedCount{}
 	}
-	entry, known := s.receivedEntries[id]
+	entry := s.receivedEntries[id]
 	if entry.present {
 		return
 	}
-	if !known {
-		entry.bytes = n
-	}
+	entry.bytes = n
 	entry.present = true
 	s.receivedEntries[id] = entry
 	s.receivedBytes += entry.bytes
 	s.receivedObjects++
 }
 
-func (s *artifactStore) removedObject(id string, n int64) {
-	s.removed(n)
+// Object residency does not change receipt ownership (Dropbox offload retains receipts).
+func (s *artifactStore) removedObject(_ string, n int64)  { s.removed(n) }
+func (s *artifactStore) restoredObject(_ string, n int64) { s.added(n) }
+
+// refreshReceived reconciles only the changed digest after receipt removal. Plain
+// GETs never invoke this metadata read. Holding mu serializes it with receipt notes.
+func (s *artifactStore) refreshReceived(id string) {
+	if !objectNameRe.MatchString(id) {
+		return
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if !s.receivedReady {
-		if s.receivedUpdated == nil {
-			s.receivedUpdated = map[string]bool{}
-		}
-		s.receivedUpdated[id] = false
+	var next receivedCount
+	receivedUsageScan(context.Background(), filepath.Dir(filepath.Dir(s.dir)), s.now(), func(_ string, n int64) { next = receivedCount{n, true} }, id)
+	if s.receivedEntries == nil {
+		s.receivedEntries = map[string]receivedCount{}
 	}
-	if entry := s.receivedEntries[id]; entry.present {
-		s.receivedBytes -= entry.bytes
+	old := s.receivedEntries[id]
+	if old.present {
+		s.receivedBytes -= old.bytes
 		s.receivedObjects--
-		entry.present = false
-		s.receivedEntries[id] = entry
 	}
-}
-
-func (s *artifactStore) restoredObject(id string, n int64) {
-	s.added(n)
-	s.mu.Lock()
-	_, received := s.receivedEntries[id]
+	s.receivedEntries[id] = next
+	if next.present {
+		s.receivedBytes += next.bytes
+		s.receivedObjects++
+	}
 	if !s.receivedReady {
 		if s.receivedUpdated == nil {
 			s.receivedUpdated = map[string]bool{}
 		}
-		s.receivedUpdated[id] = true
-	}
-	s.mu.Unlock()
-	if received {
-		s.noteReceived(id, n)
+		s.receivedUpdated[id] = next.present
 	}
 }
 
