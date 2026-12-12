@@ -47,7 +47,7 @@ async function addFirstTask(key, lead, goal, saveGoal = false) {
     } catch { showToast('The team started, but the first task was not added to its Tasks tab.', true); }
 }
 /** Open the launched team, and post the goal to its lead: the agent named Orchestrator, else the first member. The goal that could not be sent is left in the message box of the team page's Messages tab with a toast, to send again without launching the team twice. */
-async function _openLaunchedTeam(server, boardName, goal, agents, seen, boardSettings = null, saveGoal = false, { fromInbox = false, label = '' } = {}) {
+async function _openLaunchedTeam(server, boardName, goal, agents, seen, boardSettings = null, saveGoal = false, { fromInbox = false, label = '', launched = [], defaultType = '' } = {}) {
     const key = identityKey(server, boardName);
     const lead = (agents.find(a => isOrchestrator(a.name)) || agents[0]).name;
     const content = goal ? `@${lead} ${goal}` : '';
@@ -70,6 +70,20 @@ async function _openLaunchedTeam(server, boardName, goal, agents, seen, boardSet
     if (fromInbox && sent) {
         showToast(`${label || boardName} started. Its questions and reviews come here, to Needs you.`, false, undefined, { action: { label: 'Open team', onClick: () => importOnce('./team_page.js').then(m => m.openTeamPage(key, { tab: 'needs' })) } });
         return;
+    }
+    // The goal went to the lead (task #26026, the Operator): the person lands in the Orchestrator's own page, as after launching one agent, with the message box focused on a desktop; its starting state shows if its session is not up yet.
+    // The first member when there is no Orchestrator. A goal that could not be sent keeps the team page's Messages tab, where the unsent text waits.
+    const entry = sent ? (launched.find(a => a && !a.error && a.session_name && isOrchestrator(a.name)) || launched.find(a => a && !a.error && a.session_name)) : null;
+    if (entry) {
+        try {
+            await loadLiveSessions();
+            const type = (agents.find(a => a.name === entry.name) || {}).agent_type || defaultType;
+            const { selectLiveSession } = await importOnce('./sessions.js');
+            await selectLiveSession(entry.session_name, type, entry.session_id, server);
+            const box = document.getElementById('command-input'), phone = window.matchMedia?.('(pointer: coarse)').matches || isPhoneLayout();
+            if (!phone && box && box.getClientRects().length > 0) box.focus();
+            return;
+        } catch { /* the team page opens below, as before */ }
     }
     try {
         await loadLiveSessions();
