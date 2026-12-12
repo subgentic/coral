@@ -10,7 +10,6 @@ import { serverUrl, isCloud, artifactPath, boardTeamKey } from './server_base.js
 import { isSvg, svgDataUrl } from './image_source.js';
 import { wireDownloads } from './artifact_download.js';
 import { lockFrame, sandboxedDoc } from './sandbox_frame.js';
-import { placeFrame } from './zoom_frame.js';
 import { visibleName } from './artifact_names.js';
 const { kindWord } = await importOnce('./artifact_kinds.js');
 const { responseFilename: contentDispositionName } = await importOnce('./content_disposition.js'); // Content-Disposition describes the stored file; the artifact label may be extensionless or entirely different. Keep it independent of the UI title.
@@ -149,6 +148,17 @@ function _renderManifest(body, manifest, filename, ctx, server) {
     });
 }
 
+/** Where an HTML preview's frame is put (task #26132). In the single-artifact viewer the frame goes into the zoom box (artifact_zoom.js) before it is connected: moving a connected frame there
+ * dropped its document and loaded it again, so the plain preview's frame was made twice (a moment with none) and the scripts host frame loaded twice. Elsewhere (the detail pane) it is
+ * appended as it was. Returns the element that now holds the frame in the wrapper. */
+function placeFrame(wrapper, frame, host = wrapper) {
+    if (!host.closest('#artifact-viewer .artifact-viewer-body')) { wrapper.append(frame); return frame; }
+    const viewport = document.createElement('div'), stage = document.createElement('div');
+    viewport.className = 'artifact-zoom-viewport'; stage.className = 'artifact-zoom-stage';
+    stage.append(frame); viewport.append(stage); wrapper.append(viewport);
+    return viewport;
+}
+
 function _renderSandboxed(body, { url, content, name, isStale }) {
     const wrapper = document.createElement('div');
     wrapper.className = 'artifact-linked-preview';
@@ -210,7 +220,7 @@ async function _scriptsFor(body, { hex, content, name, server, board, ctx }) {
         if (ctx.isStale()) return;
         const redrawn = () => body.dispatchEvent(new CustomEvent('coral-preview-redrawn', { bubbles: true })); // the viewer's "Sandboxed" chip follows the banner that is there now
         scripts.drawScripted(wrapper, {
-            html: content, name, hex,
+            html: content, name, hex, place: placeFrame,
             turnOff: async () => {
                 scripts.forgetStore(hex); // scripts off: what the file kept goes with them (task #23407)
                 const state = await scripts.writeTrust(hex, server, false);

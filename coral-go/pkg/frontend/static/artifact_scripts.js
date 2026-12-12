@@ -9,7 +9,6 @@
 import { serverFetch } from './server_base.js';
 import { isPhoneLayout } from './phone_layout.js';
 import { browserLocal } from './safe_storage.js';
-import { placeFrame } from './zoom_frame.js';
 
 const HOST_URL = '/static/artifact_host.html';
 const MAX_HEIGHT = 20000;
@@ -204,7 +203,7 @@ const ON_WORDS = `Scripts are on for this version of the file. ${SCRIPT_LIMITS} 
 let hold = null;
 const OFF_WORDS = 'Scripts are off for this file.'; // the plain preview's own words while the question is open (drawOffer)
 const SHORT_WORDS = 'Scripts are on for this version, within Coral\u2019s limits. ';
-export function drawScripted(wrapper, { html, name, hex, turnOff, line }) {
+export function drawScripted(wrapper, { html, name, hex, turnOff, line, place = (w, f) => w.append(f) }) {
     const h = hold && Date.now() - hold.at < 15000 ? hold : null; hold = null;
     const short = !h || h.folded; // the whole words once, right after the press; a redraw of a version already allowed (a send-back, a new status, a reopen) is the one line (task #25098, the v2.1.31 phone walk L4: six lines after a send-back)
     const strip = bar('artifact-scripts-bar', short ? SHORT_WORDS : `${ON_WORDS} `);
@@ -227,7 +226,7 @@ export function drawScripted(wrapper, { html, name, hex, turnOff, line }) {
     });
     wrapper.replaceChildren(strip);
     if (line) wrapper.append(bar('artifact-scripts-line', line));
-    placeFrame(wrapper, frame); // in its zoom box before it loads: moved there later, the host frame loaded twice (task #26132)
+    place(wrapper, frame); // artifact_preview.js placeFrame: in its zoom box before it loads: moved there later, the host frame loaded twice (task #26132)
     if (h && h.top != null) { // one press allows (task #24409): what stood there (the notice line or the offer row) is the height the bar keeps, so the page does not move under the pointer
         const shorten = () => { if (strip.classList.contains('artifact-scripts-bar-short')) return; strip.firstChild.nodeValue = SHORT_WORDS; strip.title = ON_WORDS; strip.setAttribute('aria-description', ON_WORDS); strip.classList.add('artifact-scripts-bar-short'); };
         const lowered = () => h.top - frame.getBoundingClientRect().top; // the frame's place on screen before the press, less where it is now (the header's Scripts on chip counts too)
