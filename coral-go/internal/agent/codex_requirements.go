@@ -20,7 +20,6 @@ import (
 	"github.com/pelletier/go-toml/v2"
 
 	"github.com/subgentic/coral/internal/executil"
-
 	"github.com/subgentic/coral/internal/logsafe"
 )
 
@@ -111,7 +110,7 @@ func CodexFullAccessOffHere() bool {
 	}
 	off, source := CodexFullAccessDisallowed()
 	if off && !codexPolicyCache.off {
-		slog.Info("Codex's Full access is turned off on this computer: Codex agents that would get it start as Approve for me", "source", source)
+		slog.Info("Codex's Full access is turned off on this computer: Codex agents that would get it start as Approve for me", "source", logsafe.Path(source))
 	}
 	codexPolicyCache.off, codexPolicyCache.at = off, time.Now()
 	return off
@@ -206,7 +205,17 @@ func codexPolicyReadFailed(path string, err error) {
 	if errors.Is(err, fs.ErrNotExist) {
 		return
 	}
-	slog.Warn("could not read a Codex requirements source: it is left out, and Codex launches as before", "path", logsafe.Path(path), "error", err)
+	slog.Warn("could not read a Codex requirements source: it is left out, and Codex launches as before", "path", logsafe.Path(path), "error", codexErrorKind(err))
+}
+
+// codexErrorKind is a read error without the path an fs error repeats ("open /Users/name/...: permission denied" is "permission denied"): the log names the path once, through logsafe
+// (Security INFO, task #26198).
+func codexErrorKind(err error) error {
+	var pe *fs.PathError
+	if errors.As(err, &pe) {
+		return pe.Err
+	}
+	return err
 }
 
 // codexCloudRequirementFragments are the requirement TOMLs in a cached cloud config bundle: signed_payload.bundle.requirements_toml.enterprise_managed[].contents.

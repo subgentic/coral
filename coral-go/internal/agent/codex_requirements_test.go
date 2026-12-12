@@ -1,7 +1,9 @@
 package agent
 
 import (
+	"bytes"
 	"encoding/base64"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -223,4 +225,35 @@ func TestCodexRequirementsSourceIsReadAtMostOneMiB(t *testing.T) {
 	assert.Equal(t, small, src)
 	_, err := readCodexSource(big)
 	assert.ErrorIs(t, err, errCodexSourceTooBig)
+}
+
+// Security INFO from task #26197 (task #26198): a source Coral cannot read is logged with its path as logsafe shows it (home as "~", the user's name hidden) and only the error's kind,
+// never the fs error's own text, which repeats the raw path.
+func TestCodexPolicyReadFailureKeepsTheRawPathOutOfTheLog(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("file modes do not stop this reader here")
+	}
+	home := filepath.Join(t.TempDir(), "fd6person")
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", "")
+	require.NoError(t, os.MkdirAll(filepath.Join(home, ".codex"), 0o700))
+	p := writeFile(t, filepath.Join(home, ".codex"), "cloud-config-bundle-cache.json", "{}")
+	require.NoError(t, os.Chmod(p, 0o000))
+	t.Cleanup(func() { _ = os.Chmod(p, 0o644) })
+	codexPolicyFiles(t, nil, nil)
+	codexHomeDir = func() string { return filepath.Join(home, ".codex") }
+
+	var buf bytes.Buffer
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+	got, _ := CodexFullAccessDisallowed()
+	require.False(t, got)
+
+	out := buf.String()
+	require.Contains(t, out, "could not read a Codex requirements source", "the unreadable cache is logged")
+	assert.NotContains(t, out, home, "the raw path is not logged")
+	assert.NotContains(t, out, "fd6person", "nor the user's name")
+	assert.Contains(t, out, "path=~/.codex/cloud-config-bundle-cache.json")
+	assert.Contains(t, out, "permission denied", "the error's kind is kept")
 }
