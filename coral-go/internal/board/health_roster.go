@@ -277,14 +277,21 @@ func (s *Store) AutoAsleepNeeds(ctx context.Context, boards map[string]bool) ([]
 			continue
 		}
 		tasks, _ := s.ListTasks(ctx, project)
+		var members []string
+		for _, sub := range subs {
+			if auto[sub.SubscriberID] && sub.SessionName != "" {
+				members = append(members, sub.SubscriberID)
+			}
+		}
+		tagged, err := s.autoAsleepTagged(ctx, project, members) // one scan of the board for all of them, none while it has not moved (task #26151)
+		if err != nil {
+			tagged = nil
+		}
 		for _, sub := range subs {
 			if !auto[sub.SubscriberID] || sub.SessionName == "" {
 				continue
 			}
-			need := false
-			if tags, err := s.UnreadTags(ctx, project, sub.SubscriberID); err == nil && tags.Total > 0 { // a message that mentions this agent by name or title, a question to it or a reply to its post: not a broadcast that names no one
-				need = true
-			}
+			need := tagged[sub.SubscriberID] // a message that mentions this agent by name or title, a question to it or a reply to its post: not a broadcast that names no one
 			for _, t := range tasks {
 				if t.Status == "pending" && !t.GoalHeld && t.AssignedTo != nil && SameIdentity(*t.AssignedTo, sub.SubscriberID) {
 					need = true
