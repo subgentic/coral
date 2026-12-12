@@ -20,6 +20,8 @@ import (
 	"github.com/pelletier/go-toml/v2"
 
 	"github.com/subgentic/coral/internal/executil"
+
+	"github.com/subgentic/coral/internal/logsafe"
 )
 
 // Full access turned off on a computer (task #26137). An administrator can forbid Codex's Full Access with requirements: a requirements.toml that leaves danger-full-access out of
@@ -151,7 +153,7 @@ func CodexFullAccessDisallowed() (bool, string) {
 		}
 		data, err := base64.StdEncoding.DecodeString(b64)
 		if err != nil {
-			slog.Warn("could not read Codex's managed requirements", "path", path, "error", err)
+			slog.Warn("could not read Codex's managed requirements", "path", logsafe.Path(path), "error", err)
 			continue
 		}
 		if codexRequirementsForbidFullAccess(path, data) {
@@ -204,7 +206,7 @@ func codexPolicyReadFailed(path string, err error) {
 	if errors.Is(err, fs.ErrNotExist) {
 		return
 	}
-	slog.Warn("could not read a Codex requirements source: it is left out, and Codex launches as before", "path", path, "error", err)
+	slog.Warn("could not read a Codex requirements source: it is left out, and Codex launches as before", "path", logsafe.Path(path), "error", err)
 }
 
 // codexCloudRequirementFragments are the requirement TOMLs in a cached cloud config bundle: signed_payload.bundle.requirements_toml.enterprise_managed[].contents.
@@ -221,7 +223,7 @@ func codexCloudRequirementFragments(path string, data []byte) []string {
 		} `json:"signed_payload"`
 	}
 	if err := json.Unmarshal(data, &file); err != nil {
-		slog.Warn("could not read Codex's cached cloud requirements", "path", path, "error", err)
+		slog.Warn("could not read Codex's cached cloud requirements", "path", logsafe.Path(path), "error", err)
 		return nil
 	}
 	var out []string
@@ -243,11 +245,11 @@ func codexRequirementsForbidFullAccess(path string, data []byte) bool {
 	}
 	var raw map[string]any
 	if err := toml.Unmarshal(data, &raw); err != nil {
-		slog.Warn("could not read a Codex requirements file", "path", path, "error", err)
+		slog.Warn("could not read a Codex requirements file", "path", logsafe.Path(path), "error", err)
 		return false
 	}
 	if err := toml.Unmarshal(data, &req); err != nil {
-		slog.Warn("could not read a Codex requirements file", "path", path, "error", err)
+		slog.Warn("could not read a Codex requirements file", "path", logsafe.Path(path), "error", err)
 		return false
 	}
 	if req.Sandboxes != nil && !slices.Contains(*req.Sandboxes, "danger-full-access") {
