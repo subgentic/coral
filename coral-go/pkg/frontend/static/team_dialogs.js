@@ -864,6 +864,17 @@ const _modelBox = row => _eo(row.dataset.acfId)?.querySelector('.acf-model-selec
 function showTeamRuns(w, o) {
     for (const [id, on] of [['team-set-workers-model', w], ['team-set-orch-model', o]]) { const r = _eo(id)?.closest('.team-ra-row'); if (r) r.hidden = !on; }
     const panel = _eo('team-runs-panel'); if (panel) panel.hidden = !(w || o);
+    if (panel && !_runsWatched.has(panel)) { _runsWatched.add(panel); panel.addEventListener('toggle', () => { if (panel.open) _refillUnkept(); }); }
+}
+const _runsWatched = new WeakSet();
+/** Run settings opened: a row whose list was still refreshing when it loaded asks the server again, its choices kept (task #26075). */
+function _refillUnkept() {
+    for (const kind of ['worker', 'orch']) {
+        const p = _eo(_RUNS[kind].provider), m = _eo(_RUNS[kind].model), t = _eo(_RUNS[kind].thinking);
+        if (!p || p.closest('.team-ra-row')?.hidden) continue;
+        const types = _rowTypes(kind, p.value), from = types.length === 1 ? types[0] : p.value;
+        if (![from, ...types].every(x => _lists.has(x))) _fillRunLists(kind, p.value, { model: m?.value, thinking: t?.value }, true);
+    }
 }
 /** The Orchestrator rows that follow the Orchestrators row: the ones not set by hand. */
 function _applyOrchMode(rows = _kindRows('orch')) {
@@ -884,7 +895,8 @@ async function _listFor(provider) {
         const d = await (await importOnce('./model_picker.js')).modelListFor(_effectiveServer(launch.server), provider); // the member form's own list, refreshed as it is (task #26036)
         if (!d || !Array.isArray(d.models)) return { models: [], levels: [] };
         const v = { models: d.models.filter(m => m && m.value && !/^default( \(recommended\))?$/i.test(m.display_name || m.value)), levels: Array.isArray(d.thinking) ? d.thinking : [] };
-        _lists.set(provider, v); return v;
+        if (!d.refreshing) _lists.set(provider, v); // a list the server is still refreshing is asked for again next time (task #26075)
+        return v;
     } catch { return { models: [], levels: [] }; }
 }
 /** What the members hold now, per kind: the team's provider, Everyone's model and thinking and the team's Mode for the workers; the Orchestrators' own where they have one. */
