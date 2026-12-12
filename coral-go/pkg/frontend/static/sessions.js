@@ -173,10 +173,10 @@ function _syncBoardTab(agentData, srv) {
     if (agentData && agentData.board_project) {
         if (boardTab) boardTab.style.display = '';
         showBoardChatTab(identityKey(srv, agentData.board_project), { subscriber: agentData.board_subscriber_id, orchestrator: !!agentData.board_is_orchestrator, name: agentData.display_name || agentData.board_job_title || agentData.board_subscriber_id });
-        // Auto-switch to Board tab if no persisted preference
+        // The Board is the default tab of an agent on a team (#26027): shown when the person has not chosen another one, and not remembered as their choice
         const savedTab = browserLocal.get('coral-agentic-tab-top');
         if (!savedTab || savedTab === 'board') {
-            switchAgenticTab('board', 'top');
+            switchAgenticTab('board', 'top', { auto: !savedTab });
         }
     } else {
         if (boardTab) boardTab.style.display = 'none';
@@ -185,6 +185,8 @@ function _syncBoardTab(agentData, srv) {
         const savedTab = browserLocal.get('coral-agentic-tab-top');
         if (savedTab === 'board') {
             switchAgenticTab('files', 'top');
+        } else if (!savedTab && document.getElementById('agentic-panel-board')?.classList.contains('active')) {
+            switchAgenticTab('files', 'top', { auto: true }); // the Board was only the previous agent's default
         }
     }
 }

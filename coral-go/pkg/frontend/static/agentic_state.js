@@ -83,7 +83,8 @@ function renderLiveActivityChart() {
     renderActivityChart(document.getElementById('live-activity-chart'), state.currentAgentEvents || [], FILTER_GROUPS);
 }
 
-export function switchAgenticTab(tabName, blockId) {
+/** auto: the page chose this tab as its default (nobody clicked it): it is shown but not remembered, so a default never counts as the person's choice (#26027). */
+export function switchAgenticTab(tabName, blockId, { auto = false } = {}) {
     document.dispatchEvent(new CustomEvent('coral:agentic-tab')); // the agent row's ⋯ card closes when another part of the agent page opens (#11284)
     if (dockKind() === 'agent') tabName = openableTab(tabName); // a hidden tab opens the first visible tab, or the empty state (only the agent page's tabs can be hidden)
     // Scope tab/panel switching to the containing block
@@ -105,7 +106,7 @@ export function switchAgenticTab(tabName, blockId) {
     if (activePanel) activePanel.classList.add('active');
 
     // Persist tab choice per block
-    if (blockId && tabName !== 'no-tabs') {
+    if (blockId && tabName !== 'no-tabs' && !auto) {
         browserLocal.set(dockKey(`coral-agentic-tab-${blockId}`), tabName);
     }
 
@@ -169,7 +170,7 @@ function showPageTab(kind) {
     if (isCloud() && nativeSaved() && (kind === 'chats' || kind === 'other')) return; // the Hub's Saved list is read only when the person opens its dock tab
     const remembered = rememberedTab(kind);
     const tab = [remembered, DEFAULT_TAB[kind]].find(t => t && tabShown(document.getElementById(`agentic-tab-${t}`))) || DEFAULT_TAB[kind];
-    switchAgenticTab(tab, 'top');
+    switchAgenticTab(tab, 'top', { auto: !remembered });
 }
 onDockPage(showPageTab);
 

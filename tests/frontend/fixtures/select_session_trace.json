@@ -4,37 +4,37 @@
   "awake agent, chat view": [
    {
     "step": "select a1",
-    "sha256": "3a1838151ef964836b8849fa37b41a1796f338e25bb9da0130ce0d7cd5dfa9b7"
+    "sha256": "d0c00709c7b28f3285a24bc5fc04954e08befa042edffcfc7ae23e919bea4c14"
    }
   ],
   "awake agent, terminal view": [
    {
     "step": "select a1",
-    "sha256": "a5751a039de47afe4958bb4e32c42eefef3c9beda5a0d28454eb6b42bfd2b877"
+    "sha256": "90f3282c96265df53f86e20377c48f229815dda27f1c6bc106cf0565daefd7d1"
    }
   ],
   "sleeping agent": [
    {
     "step": "select s1",
-    "sha256": "4669f1026f72df9772c909ee80ea64b18ef4d69567e684ce829259686d4195a5"
+    "sha256": "2b34abe5f5d94f8be1160efb6a399ba117b45f2854278a1045f7eafa448bbbcf"
    }
   ],
   "archived agent": [
    {
     "step": "select r1",
-    "sha256": "7efa253ce06e5a2e464df712ae2c6f83a0cd23635f95d9c4e794a109af2345ff"
+    "sha256": "75e4d159b0e5a80f1c0262be6ab36ed3022e0a39c301517e61b9ef9bf66964b2"
    }
   ],
   "terminal-type agent": [
    {
     "step": "select t1",
-    "sha256": "90ad19d735ea4424e1543609e53b966f919e91e5eec055573a22db4c109bf2ad"
+    "sha256": "feb1e58b070ae929b2eab19af8aae6102d14727ff8dd4ad95c93bbfb11d8fa88"
    }
   ],
   "board agent, no saved tab": [
    {
     "step": "select b1",
-    "sha256": "723be3e8f97e8543a960e22fdf021346743669739039391852203bc2d049c6bc"
+    "sha256": "d72084f7695ad2ac17bc1de36e7811b4e24bb8fcc6d3bd6547458230590e3a1d"
    }
   ],
   "board agent, saved tab files": [
@@ -52,37 +52,37 @@
   "switching with a draft": [
    {
     "step": "select a1",
-    "sha256": "3a1838151ef964836b8849fa37b41a1796f338e25bb9da0130ce0d7cd5dfa9b7"
+    "sha256": "d0c00709c7b28f3285a24bc5fc04954e08befa042edffcfc7ae23e919bea4c14"
    },
    {
     "step": "type a draft",
-    "sha256": "63765b7647718d1c46043935ebc2b9e91de9def4ce58144df991b41d77f4d635"
+    "sha256": "af69cc8180c1d74da4165402a85254465b7da75188bf19c9563c56b4b4fb3196"
    },
    {
     "step": "select a2",
-    "sha256": "e3dfec3df6a9c8646f47ea700abbc9d60abba37b32b4d4fe911ae8f049ea495e"
+    "sha256": "97f495553670d10d07a18611b60402aada1b9e2ecec36dd15e4660d24a20750d"
    },
    {
     "step": "back to a1",
-    "sha256": "fcab63325385e6bda4574c33495248172ed109420adbcb051ecf9ce20b9f86ef"
+    "sha256": "d96c889e41670c07f04e4f1840f1803c5208649386df13c5c06b776d5c805d41"
    }
   ],
   "remote agent on a hub": [
    {
     "step": "select x1",
-    "sha256": "ae65814b0c7e0a91b089058cdf5f0500f817f27403723e67475883456944e83e"
+    "sha256": "8ea9943fb2e5b2751ac95b96d10195895bf213ddd114e7bdf9b9273501d9f4ab"
    }
   ],
   "selection by id only": [
    {
     "step": "select a1 without a server",
-    "sha256": "fcd623325cbb4f10814ece7b17455d7abea7e7192e0ebc9e313e88a3c704086a"
+    "sha256": "6fcba484ece5b0dd3ad3ed1f8fb53e0aac09d6edd1b89975b97dcf4a8e7d83e6"
    }
   ],
   "leaving a team view that agrees": [
    {
     "step": "select a1",
-    "sha256": "3a1838151ef964836b8849fa37b41a1796f338e25bb9da0130ce0d7cd5dfa9b7"
+    "sha256": "d0c00709c7b28f3285a24bc5fc04954e08befa042edffcfc7ae23e919bea4c14"
    }
   ],
   "leaving a team view that declines": [
@@ -94,7 +94,7 @@
   "three quick switches": [
    {
     "step": "select a1, a2, a3 without waiting",
-    "sha256": "245e9111baddd18c65757d4901c16bddf5aa01c25719f10899e4c7ac2ad3ab1e"
+    "sha256": "5ea0b7a9f0309f45b451c2573a84dc8c7360c212bff608e414a95930ef86a612"
    }
   ]
  },
@@ -115,7 +115,7 @@
    "select t1 | session t1/local | header t1 / t1 | composer {\"placeholder\":\"Type a command in t1\",\"value\":\"\",\"disabled\":false} | path /agents | tab agentic-tab-files | sockets /ws/terminal/t1 | fetches GET /api/agent/ui?session_id ; GET /api/saved?agent&limit ; GET /api/saved?limit ; GET /api/sessions/live/t1/files?session_id&worktree ; GET /api/sessions/live/t1/notes?session_id ; GET /api/sessions/live/t1/poll?agent_type&session_id ; GET /api/sessions/live/t1/subagents?session_id ; GET /api/token-usage?session_id ; GET /api/views ; POST /api/sessions/live/t1/resize"
   ],
   "board agent, no saved tab": [
-   "select b1 | session b1/local | header b1 / b1 | composer {\"placeholder\":\"Message b1, @ to mention a file, or paste an image\",\"value\":\"\",\"disabled\":false} | path /agents | tab agentic-tab-files | sockets  | fetches GET /api/agent/ui?session_id ; GET /api/board/team-a/messages/all?format&limit&offset ; GET /api/board/team-a/paused ; GET /api/board/team-a/subscribers ; GET /api/board/team-a/tasks?limit ; GET /api/reminders ; GET /api/saved?agent&limit ; GET /api/saved?limit ; GET /api/sessions/live/b1/chat?after&agent_type&limit&offset&session_id&trim&working_directory ; GET /api/sessions/live/b1/files?session_id&worktree ; GET /api/sessions/live/b1/notes?session_id ; GET /api/sessions/live/b1/poll?agent_type&session_id ; GET /api/sessions/live/b1/subagents?session_id ; GET /api/token-usage?session_id ; GET /api/views"
+   "select b1 | session b1/local | header b1 / b1 | composer {\"placeholder\":\"Message b1, @ to mention a file, or paste an image\",\"value\":\"\",\"disabled\":false} | path /agents | tab agentic-tab-board | sockets  | fetches GET /api/agent/ui?session_id ; GET /api/board/team-a/messages/all?format&limit&offset ; GET /api/board/team-a/paused ; GET /api/board/team-a/subscribers ; GET /api/board/team-a/tasks?limit ; GET /api/reminders ; GET /api/saved?agent&limit ; GET /api/saved?limit ; GET /api/sessions/live/b1/chat?after&agent_type&limit&offset&session_id&trim&working_directory ; GET /api/sessions/live/b1/files?session_id&worktree ; GET /api/sessions/live/b1/notes?session_id ; GET /api/sessions/live/b1/poll?agent_type&session_id ; GET /api/sessions/live/b1/subagents?session_id ; GET /api/token-usage?session_id ; GET /api/views"
   ],
   "board agent, saved tab files": [
    "select b1 | session b1/local | header b1 / b1 | composer {\"placeholder\":\"Message b1, @ to mention a file, or paste an image\",\"value\":\"\",\"disabled\":false} | path /agents | tab agentic-tab-files | sockets  | fetches GET /api/agent/ui?session_id ; GET /api/board/team-a/messages/all?format&limit&offset ; GET /api/board/team-a/paused ; GET /api/board/team-a/subscribers ; GET /api/board/team-a/tasks?limit ; GET /api/reminders ; GET /api/saved?agent&limit ; GET /api/saved?limit ; GET /api/sessions/live/b1/chat?after&agent_type&limit&offset&session_id&trim&working_directory ; GET /api/sessions/live/b1/files?session_id&worktree ; GET /api/sessions/live/b1/notes?session_id ; GET /api/sessions/live/b1/poll?agent_type&session_id ; GET /api/sessions/live/b1/subagents?session_id ; GET /api/token-usage?session_id ; GET /api/views"
@@ -126,7 +126,7 @@
   "switching with a draft": [
    "select a1 | session a1/local | header a1 / a1 | composer {\"placeholder\":\"Message a1, @ to mention a file, or paste an image\",\"value\":\"\",\"disabled\":false} | path /agents | tab agentic-tab-files | sockets  | fetches GET /api/agent/ui?session_id ; GET /api/reminders ; GET /api/saved?agent&limit ; GET /api/saved?limit ; GET /api/sessions/live/a1/chat?after&agent_type&limit&offset&session_id&trim&working_directory ; GET /api/sessions/live/a1/files?session_id&worktree ; GET /api/sessions/live/a1/notes?session_id ; GET /api/sessions/live/a1/poll?agent_type&session_id ; GET /api/sessions/live/a1/subagents?session_id ; GET /api/token-usage?session_id ; GET /api/views",
    "type a draft | session a1/local | header a1 / a1 | composer {\"placeholder\":\"Message a1, @ to mention a file, or paste an image\",\"value\":\"half a thought\",\"disabled\":false} | path /agents | tab agentic-tab-files | sockets  | fetches GET /api/sessions/live/a1/chat?after&agent_type&session_id&working_directory",
-   "select a2 | session a2/local | header a2 / a2 | composer {\"placeholder\":\"Message a2, @ to mention a file, or paste an image\",\"value\":\"\",\"disabled\":false} | path /agents | tab agentic-tab-files | sockets  | fetches GET /api/agent/ui?session_id ; GET /api/board/team-a/messages/all?format&limit&offset ; GET /api/board/team-a/paused ; GET /api/board/team-a/subscribers ; GET /api/board/team-a/tasks?limit ; GET /api/reminders ; GET /api/saved?agent&limit ; GET /api/saved?limit ; GET /api/sessions/live/a2/chat?after&agent_type&limit&offset&session_id&trim&working_directory ; GET /api/sessions/live/a2/files?session_id&worktree ; GET /api/sessions/live/a2/notes?session_id ; GET /api/sessions/live/a2/poll?agent_type&session_id ; GET /api/sessions/live/a2/subagents?session_id ; GET /api/token-usage?session_id ; GET /api/views",
+   "select a2 | session a2/local | header a2 / a2 | composer {\"placeholder\":\"Message a2, @ to mention a file, or paste an image\",\"value\":\"\",\"disabled\":false} | path /agents | tab agentic-tab-board | sockets  | fetches GET /api/agent/ui?session_id ; GET /api/board/team-a/messages/all?format&limit&offset ; GET /api/board/team-a/paused ; GET /api/board/team-a/subscribers ; GET /api/board/team-a/tasks?limit ; GET /api/reminders ; GET /api/saved?agent&limit ; GET /api/saved?limit ; GET /api/sessions/live/a2/chat?after&agent_type&limit&offset&session_id&trim&working_directory ; GET /api/sessions/live/a2/files?session_id&worktree ; GET /api/sessions/live/a2/notes?session_id ; GET /api/sessions/live/a2/poll?agent_type&session_id ; GET /api/sessions/live/a2/subagents?session_id ; GET /api/token-usage?session_id ; GET /api/views",
    "back to a1 | session a1/local | header a1 / a1 | composer {\"placeholder\":\"Message a1, @ to mention a file, or paste an image\",\"value\":\"half a thought\",\"disabled\":false} | path /agents | tab agentic-tab-files | sockets  | fetches GET /api/agent/ui?session_id ; GET /api/reminders ; GET /api/saved?agent&limit ; GET /api/saved?limit ; GET /api/sessions/live/a1/chat?after&agent_type&session_id&working_directory ; GET /api/sessions/live/a1/files?session_id&worktree ; GET /api/sessions/live/a1/notes?session_id ; GET /api/sessions/live/a1/poll?agent_type&session_id ; GET /api/sessions/live/a1/subagents?session_id ; GET /api/token-usage?session_id ; GET /api/views"
   ],
   "remote agent on a hub": [
