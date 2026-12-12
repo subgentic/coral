@@ -116,7 +116,7 @@ function _updateTeamAgentSummary(row) {
     const summaryText = parts.map(p => p[0]).join(', ');
     row.querySelector('.team-agent-edit-btn')?.setAttribute('aria-label', `Edit ${name}`); // the summary is its description (aria-describedby)
     const del = row.querySelector('.team-agent-delete-btn'); // Remove beside Edit (task #26025): the Orchestrator has none, as Remove in the Edit dialog has none
-    if (del) { del.setAttribute('aria-label', `Remove ${name}`); del.hidden = isOrchestrator(rowRole(row)); }
+    if (del) { del.setAttribute('aria-label', `Remove ${name}`); del.classList.toggle('team-agent-delete-off', isOrchestrator(rowRole(row))); }
 }
 
 /** The things that follow the list of members: each row's summary, the badge on the one that gets the first task, the Orchestrator's own limits, the buttons of the ends, the line above the list, and the gate. */
