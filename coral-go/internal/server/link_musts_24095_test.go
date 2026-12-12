@@ -27,6 +27,12 @@ func (g *linkRig) setOrigin(origin string) {
 // MUST 1: the origin rule holds for all four kinds with the local switch OFF (it is off by default). An owner-marked key a Hub could plant (no proof, bootstrap) signs none of them.
 func TestAKeyThatCouldBePlantedSignsNoRelayedJoinKindWithTheSwitchOff(t *testing.T) {
 	for _, origin := range []string{store.DeviceOriginNoProof, store.DeviceOriginBootstrap} {
+		t.Run(origin, func(t *testing.T) { noPlantedKeySigns(t, origin) }) // each in its own test: the open gate is held by one test at a time
+	}
+}
+
+func noPlantedKeySigns(t *testing.T, origin string) {
+	{
 		g := newLinkRig(t, true)
 		g.setOrigin(origin)
 		id := g.pending(t, "interact")
