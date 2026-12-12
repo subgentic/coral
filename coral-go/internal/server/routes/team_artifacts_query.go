@@ -1150,6 +1150,7 @@ func (h *BoardHandler) queryTeamArtifacts(w http.ResponseWriter, r *http.Request
 	}
 	h.addWaitsOnThis(r, project, sel.page)
 	h.attachSeriesVersions(sel.page, project)
+	h.attachDropboxURLs(r, sel.page)
 	resp := map[string]any{
 		"artifacts_rev": artifactsRev,
 		"project":       project, "artifacts": sel.page, "limit": limit, "offset": sel.start,

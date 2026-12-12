@@ -198,6 +198,7 @@ func (h *BoardHandler) ListAllTeamArtifacts(w http.ResponseWriter, r *http.Reque
 		}
 		h.addWaitsOnThis(r, "", sel.page) // each row names its own board
 		h.attachSeriesVersions(sel.page, "")
+		h.attachDropboxURLs(r, sel.page)
 		h.attachOpenedVersions(r, sel.page)
 		if refs == nil {
 			refs = []teamArtifactTeamRef{}
