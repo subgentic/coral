@@ -38,6 +38,9 @@ const { H3, STUB } = require('./helpers/artifact_versions_stub');
         const g = await ev(`fetch('/api/board/${B}/goals', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscriber_id: 'Operator', title: 'A todo app', outcome: 'o', done_when: 'd' }) }).then(r => r.json())`);
         await api('PATCH', `/api/board/${B}/goals/${g.id}`, { subscriber_id: 'Operator', state: 'active' });
         await api('POST', `/api/board/${B}/tasks`, { title: 'Build it', body: 'x', created_by: 'orch', priority: 'medium', goal_id: g.id, assigned_to: 'orch' });
+        // The Inbox's Group and Tasks chips are drawn only when Needs you has a row. The task above does not make one at once (a background pass does, later: DIAG under load showed /api/needs-you with count 0 and an empty-state Inbox without chips, task #26104), so the test asks the Operator a question itself and waits until the server lists it.
+        assert.ok((await ev(`fetch('/api/board/${B}/messages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscriber_id: 'orch', content: '@Operator which colour should the todo app use?', ask: true }) }).then(r => r.status)`)) < 300, 'the question to the Operator is posted');
+        await waitFor(`fetch('/api/needs-you').then(r => r.json()).then(d => (d.count || 0) > 0)`, 'Needs you lists the question', 15000);
         // The drawer as a busy Coral draws it: chats of two CLIs, so the Inbox lists "By CLI" with a row each (a lettered badge, not a Material icon).
         // An empty test server has none, and a shard's server has them only after other suites made some: that was the flake (task #25281).
         const cliCounts = await Page.addScriptToEvaluateOnNewDocument({ source: `(() => { const real = window.fetch; window.fetch = function (input, init) { const p = real.apply(this, arguments); if (!String(input && input.url || input).includes('/api/sessions/history/counts')) return p; return p.then(r => r.clone().json().then(d => new Response(JSON.stringify({ ...d, by_agent_type: { ...(d.by_agent_type || {}), claude: 3, codex: 2 } }), { status: r.status, headers: r.headers })).catch(() => r)); }; })();` });
@@ -68,8 +71,8 @@ const { H3, STUB } = require('./helpers/artifact_versions_stub');
         await ev(`localStorage.setItem('coral-inbox-group-mode', 'goal'); true`);
         await load();
         await ev(`window.switchNavTab('hub-inbox'); import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
-        await waitFor(`[...document.querySelectorAll('.nl-phone-chip')].some(c => c.getClientRects().length)`, 'the Inbox phone chips', 15000);
-        const inboxWords = await ev(`[...document.querySelectorAll('.nl-phone-chip')].filter(c => c.getClientRects().length).map(c => c.textContent.replace(/\\s+/g, ' ').trim())`);
+        // Needs you is selected until it is the one showing, and the chip is read in the same in-page step. switchNavTab('hub-inbox') opens the Inbox on the group it last had (Saved, under load) AFTER the one selectInboxTab call above had run, so a single call left the Saved list on screen and no Group chip (task #26104: DIAG showed group-table-view with "Sort: Newest saved").
+        const inboxWords = await ev(`import(${S} + 'inbox_tab.js').then(m => new Promise(res => { const t0 = Date.now(); let last = 0; const read = () => [...document.querySelectorAll('.nl-phone-chip')].filter(c => c.getClientRects().length).map(c => c.textContent.replace(/\\s+/g, ' ').trim()); const tick = () => { const w = read(); if (w.some(x => /^Group/.test(x)) || Date.now() - t0 > 15000) return res(w); if (Date.now() - last > 400) { last = Date.now(); m.selectInboxTab('needs'); } setTimeout(tick, 50); }; tick(); }))`);
         await bothThemes('chips-inbox-390');
         await ev(`window.openTeamPage(${JSON.stringify(B)}, { tab: 'needs' }); true`);
         await waitFor(`[...document.querySelectorAll('.team-needs-list .nl-visible-group button, #team-panel-needs .nl-visible-group button')].some(b => b.getClientRects().length)`, 'the team page Group control', 15000);
