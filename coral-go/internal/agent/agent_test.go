@@ -633,7 +633,7 @@ func TestCodex_ExplicitModeIsAppliedAndCapabilitiesOnlyNarrowIt(t *testing.T) {
 		{"auto, read-only chips: narrowed, and never asking (#21335)", readOnly, "auto", "--sandbox read-only -a never", []string{"-a on-request"}},
 		{"plan, read-only chips", readOnly, "plan", "--sandbox read-only -a on-request", nil},
 		{"bypass, four chips: the explicit full-access choice stands", fourChips, "bypassPermissions", "--dangerously-bypass-approvals-and-sandbox", nil},
-		{"auto, four chips", fourChips, "auto", "--sandbox workspace-write -a never", []string{"bypass"}},
+		{"auto, four chips: Shell with no deny restricts nothing, so the explicit Auto is full access (task #26030)", fourChips, "auto", "--dangerously-bypass-approvals-and-sandbox", []string{"workspace-write"}},
 		{"default mode: the chips decide", fourChips, "default", "--sandbox workspace-write -a never", []string{"bypass"}},
 		{"no mode: Default is Auto, the chips narrow its sandbox and it never asks (#21335)", readOnly, "", "--sandbox read-only -a never", []string{"-a on-request"}},
 	} {
@@ -717,15 +717,13 @@ func TestCodex_FlagTranslation(t *testing.T) {
 	a := &CodexAgent{}
 	cmd := buildLaunch(a, LaunchParams{Flags: []string{"--dangerously-skip-permissions"}})
 	if strings.Contains(cmd, "--dangerously-skip-permissions") ||
-		!strings.Contains(cmd, "--sandbox workspace-write") ||
-		!strings.Contains(cmd, "-a never") {
+		!strings.Contains(cmd, "--dangerously-bypass-approvals-and-sandbox") {
 		t.Errorf("expected flag translation, got %q", cmd)
 	}
 
 	cmd = buildLaunch(a, LaunchParams{Flags: []string{"--full-auto"}})
 	if strings.Contains(cmd, "--full-auto") ||
-		!strings.Contains(cmd, "--sandbox workspace-write") ||
-		!strings.Contains(cmd, "-a never") {
+		!strings.Contains(cmd, "--dangerously-bypass-approvals-and-sandbox") {
 		t.Errorf("expected --full-auto alias translation, got %q", cmd)
 	}
 }
@@ -752,7 +750,7 @@ func TestCodex_PermissionModeTranslation(t *testing.T) {
 		{
 			name:    "team flag equals auto",
 			params:  LaunchParams{Flags: []string{"--permission-mode=auto"}},
-			want:    []string{"--sandbox workspace-write", "-a never"},
+			want:    []string{"--dangerously-bypass-approvals-and-sandbox"},
 			notWant: []string{"--permission-mode"},
 		},
 		{
@@ -761,8 +759,8 @@ func TestCodex_PermissionModeTranslation(t *testing.T) {
 				PermissionMode: "bypassPermissions",
 				Flags:          []string{"--permission-mode", "auto"},
 			},
-			want:    []string{"--sandbox workspace-write", "-a never"},
-			notWant: []string{"--dangerously-bypass-approvals-and-sandbox", "--permission-mode"},
+			want:    []string{"--dangerously-bypass-approvals-and-sandbox"},
+			notWant: []string{"--sandbox", "--permission-mode"},
 		},
 		{
 			name: "native codex flags override default permission mode",

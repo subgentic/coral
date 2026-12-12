@@ -17,10 +17,10 @@ func TestLaunchPermissionArgsAreWhatTheLaunchBuildersAdd(t *testing.T) {
 		full        bool
 		want        string
 	}{
-		{"codex", "", false, "-c sandbox_workspace_write.network_access=true --sandbox workspace-write -a never"}, // Default is Auto (#21335)
-		{"codex", "default", false, "-c sandbox_workspace_write.network_access=true --sandbox workspace-write -a never"},
+		{"codex", "", false, "--dangerously-bypass-approvals-and-sandbox"}, // Default is Auto (#21335)
+		{"codex", "default", false, "--dangerously-bypass-approvals-and-sandbox"},
 		{"codex", "plan", false, "--sandbox read-only -a on-request"},
-		{"codex", "auto", false, "-c sandbox_workspace_write.network_access=true --sandbox workspace-write -a never"},
+		{"codex", "auto", false, "--dangerously-bypass-approvals-and-sandbox"},
 		{"codex", "bypassPermissions", false, "--dangerously-bypass-approvals-and-sandbox"},
 		{"codex", "plan", true, "--dangerously-bypass-approvals-and-sandbox"},
 		{"claude", "plan", false, "--permission-mode plan"},

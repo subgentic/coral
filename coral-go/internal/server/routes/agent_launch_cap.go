@@ -26,8 +26,8 @@ import (
 const (
 	rankAsks   = 0 // asks for everything: Default, Plan
 	rankEdits  = 1 // edits without asking: Accept edits, agy accept-edits, Codex's workspace-write on request
-	rankJudged = 2 // judged or sandboxed: Claude Auto with its allow rules, Codex workspace-write that never asks
-	rankOpen   = 3 // nothing asks and nothing is sandboxed: Bypass, Hermes --yolo, agy's yolo, a type that never asks (Pi, opencode), Keep Full access
+	rankJudged = 2 // judged or sandboxed: Claude Auto with its allow rules, Codex workspace-write that never asks (what chips narrow its Auto or Default to)
+	rankOpen   = 3 // nothing asks and nothing is sandboxed: Bypass, Codex's Auto and Default, Hermes --yolo, agy's yolo, a type that never asks (Pi, opencode), Keep Full access
 )
 
 // Codes of an agent launch refused by the cap. The first two are the codes the old guards used, kept so a client that knew them still reads them.
@@ -53,7 +53,7 @@ func modeRank(agentType, mode string) int {
 		case "bypassPermissions":
 			return rankOpen
 		case "auto", "dontAsk", "", "default":
-			return rankJudged // --sandbox workspace-write -a never; Default is Auto for Codex (the Operator's decision, #21335), so it ranks as Auto: an agent cannot start a Default Codex a Plan agent could not start as Auto
+			return rankOpen // --dangerously-bypass-approvals-and-sandbox: Codex's Auto is full access (the Operator's decision, task #26030), and Default is Auto for Codex (#21335): an agent cannot start a Default or Auto Codex that a Judged agent could not start as Bypass
 		case "plan":
 			return rankAsks // --sandbox read-only
 		default: // acceptEdits: --sandbox workspace-write -a on-request
@@ -161,6 +161,9 @@ func effectiveRank(agentType, mode string, caps *agent.Capabilities, keepFull bo
 		if cr == rankAsks {
 			return rankAsks
 		}
+		if p := agent.TranslateToCodexPermissions(caps); p != nil && p.FullAuto && (mode == "auto" || mode == "dontAsk") {
+			return rankOpen // Shell with no deny restricts nothing, so an explicit Auto stays full access (task #26030; a Default with chips decides its own sandbox, #6422)
+		}
 		return rankJudged
 	} else if ok {
 		switch mode {
@@ -192,7 +195,7 @@ func modeForRank(agentType string, max int) (string, bool) {
 	var ladder []cand
 	switch {
 	case agentType == at.Codex:
-		ladder = []cand{{"plan", rankAsks}, {"acceptEdits", rankEdits}, {"auto", rankJudged}, {"bypassPermissions", rankOpen}}
+		ladder = []cand{{"plan", rankAsks}, {"acceptEdits", rankEdits}, {"bypassPermissions", rankOpen}, {"auto", rankOpen}} // the strongest name at a rank is the last, so Auto (the safer name) is what an open caller gets; Codex's Auto is full access (task #26030): no mode of its own is Judged
 	case agentType == at.Hermes:
 		ladder = []cand{{"default", rankAsks}, {"bypassPermissions", rankOpen}}
 	case isAgyType(agentType):

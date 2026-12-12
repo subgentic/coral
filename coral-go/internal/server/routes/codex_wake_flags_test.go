@@ -27,11 +27,11 @@ func TestWakeOfACodexAgentNeverTypesTheSandboxFlagsTwice(t *testing.T) {
 		stored     []string
 		want       string
 	}{
-		{"auto, the expanded flags stored by a restart", "auto", []string{"--sandbox", "workspace-write", "-a", "never"}, "--sandbox workspace-write -a never"},
-		{"dontAsk, the same", "dontAsk", []string{"--sandbox", "workspace-write", "-a", "never"}, "--sandbox workspace-write -a never"},
+		{"auto, the expanded flags stored by a restart", "auto", []string{"--sandbox", "workspace-write", "-a", "never"}, "--dangerously-bypass-approvals-and-sandbox"}, // an earlier Coral's stored pair gives way to Auto's full access
+		{"dontAsk, the same", "dontAsk", []string{"--sandbox", "workspace-write", "-a", "never"}, "--dangerously-bypass-approvals-and-sandbox"},
 		{"acceptEdits, stored", "acceptEdits", []string{"--sandbox", "workspace-write", "-a", "on-request"}, "--sandbox workspace-write -a on-request"},
 		{"plan, stored", "plan", []string{"--sandbox", "read-only", "-a", "on-request"}, "--sandbox read-only -a on-request"},
-		{"auto, nothing stored in the flags", "auto", nil, "--sandbox workspace-write -a never"},
+		{"auto, nothing stored in the flags", "auto", nil, "--dangerously-bypass-approvals-and-sandbox"}, // Codex's Auto is full access (task #26030)
 		{"plan, a model flag stored", "plan", []string{"--model", "gpt-5-codex", "--sandbox", "read-only", "-a", "on-request"}, "--sandbox read-only -a on-request"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -48,8 +48,13 @@ func TestWakeOfACodexAgentNeverTypesTheSandboxFlagsTwice(t *testing.T) {
 			cmds := term.sentCommands()
 			require.NotEmpty(t, cmds, "the agent's start command was typed")
 			cmd := cmds[len(cmds)-1]
-			assert.Equal(t, 1, strings.Count(cmd, " --sandbox "), "one --sandbox: %s", flagsOnly(cmd))
-			assert.Equal(t, 1, strings.Count(cmd, " -a "), "one -a: %s", flagsOnly(cmd))
+			if strings.Contains(tc.want, "--sandbox") {
+				assert.Equal(t, 1, strings.Count(cmd, " --sandbox "), "one --sandbox: %s", flagsOnly(cmd))
+				assert.Equal(t, 1, strings.Count(cmd, " -a "), "one -a: %s", flagsOnly(cmd))
+			} else {
+				assert.Equal(t, 0, strings.Count(cmd, " --sandbox "), "no sandbox flag: %s", flagsOnly(cmd))
+				assert.Equal(t, 0, strings.Count(cmd, " -a "), "no approval flag: %s", flagsOnly(cmd))
+			}
 			assert.Contains(t, cmd, tc.want)
 		})
 	}
@@ -97,7 +102,7 @@ func TestWakeOfACodexAgentWithNoSavedSessionStartsANewOne(t *testing.T) {
 			} else {
 				assert.NotContains(t, cmd, " resume ", "a new agent, not a resume of nothing")
 			}
-			assert.Contains(t, cmd, "--sandbox workspace-write -a never", "the permission mode is kept either way")
+			assert.Contains(t, cmd, "--dangerously-bypass-approvals-and-sandbox", "the permission mode is kept either way: Auto is full access (task #26030)")
 		})
 	}
 }

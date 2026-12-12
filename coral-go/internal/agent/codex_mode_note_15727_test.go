@@ -21,7 +21,7 @@ func TestCodexModeNoteSaysWhyTheFlagsAreNotTheModes(t *testing.T) {
 		{"Plan, no capabilities", nil, "plan", false, ""},
 		{"Default, no capabilities: Auto's own flags, nothing narrows them (#21335)", nil, "default", false, ""},
 		{"Bypass narrowed by Shell with limits", narrow, "bypassPermissions", false, "narrow this mode to workspace writes, asks first"},
-		{"Auto with Shell with limits: the limits no longer make it ask, so nothing differs from the mode (#21335)", narrow, "auto", false, ""},
+		{"Auto (full access) narrowed by Shell with limits to workspace writes that never ask (task #26030)", narrow, "auto", false, "narrow this mode to workspace writes, never asks"},
 		{"Auto narrowed to read-only by file_read", readOnly, "auto", false, "narrow this mode to read-only"},
 		{"Plan with Shell with limits stays Plan", narrow, "plan", false, ""},
 		{"Bypass with Shell, no limits stands", wide, "bypassPermissions", false, ""},

@@ -145,6 +145,10 @@ func TestCodexWithFullCapabilitiesStaysInItsSandbox(t *testing.T) {
 				}
 				code, out, cmd := teamOf(t, rig, at.Codex, fmt.Sprintf("cx-%s-%v", mode, withCaps), m, nil)
 				require.Equal(t, http.StatusOK, code, out)
+				if mode == "" || mode == "auto" || (mode == "default" && !withCaps) {
+					assert.Contains(t, cmd, "--dangerously-bypass-approvals-and-sandbox", "a member with no mode, a Default with no chips and an Auto are Auto, and Codex's Auto is full access (task #26030)")
+					return
+				}
 				for _, bad := range []string{"--dangerously-bypass-approvals-and-sandbox", "danger-full-access", "--yolo"} {
 					assert.NotContains(t, cmd, bad, "Codex never leaves its sandbox without Bypass or Keep Full access")
 				}

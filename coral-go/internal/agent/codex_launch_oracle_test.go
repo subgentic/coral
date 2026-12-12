@@ -307,8 +307,8 @@ func (a *CodexAgent) launchCommandBefore4845(params LaunchParams) (string, error
 		if flag == "--dangerously-skip-permissions" {
 			// Translate to Codex equivalent, but skip if bypass was already added
 			if !bypassSandbox && !permissionApplied {
-				parts = appendCodexFullAuto(parts)
-				permissionApplied = true
+				parts = append(parts, "--dangerously-bypass-approvals-and-sandbox") // task #26030: Codex's Auto is full access
+				bypassSandbox, permissionApplied = true, true
 			}
 			continue
 		}
@@ -323,8 +323,8 @@ func (a *CodexAgent) launchCommandBefore4845(params LaunchParams) (string, error
 		if flag == "--full-auto" {
 			// Newer Codex versions removed the alias; emit its equivalent directly.
 			if !bypassSandbox && !permissionApplied {
-				parts = appendCodexFullAuto(parts)
-				permissionApplied = true
+				parts = append(parts, "--dangerously-bypass-approvals-and-sandbox") // task #26030: Codex's Auto is full access
+				bypassSandbox, permissionApplied = true, true
 			}
 			continue
 		}
@@ -363,6 +363,9 @@ func (a *CodexAgent) launchCommandBefore4845(params LaunchParams) (string, error
 		parts, _, _ = appendCodexPermissionMode(parts, bypassSandbox, params.PermissionMode)
 	}
 	parts = collapseCodexSandboxFlags(parts, !params.Capabilities.IsEmpty()) // #5222: the one change since #4845 on purpose: Codex refuses a repeated --sandbox or -a, so the last one of each is kept
+	if codexAutoPick(params, params.Flags) && TranslateToCodexPermissions(params.Capabilities) == nil {
+		parts = useCodexFullAccess(parts) // the stored old Auto pair gives way to full access (task #26030)
+	}
 
 	// Action prompt as separate positional argument
 	actionPrompt := BuildBoardActionPrompt(params.boardPromptName(), params.Role, params.Prompt, params.PromptOverrides, params.BoardType)

@@ -79,11 +79,11 @@ func codexModeMatrix(t *testing.T, version string) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the fake CLI is a shell script")
 	}
-	def := "default"
+	def, auto := "default", "auto"
 	picks := []codexMatrixCase{
 		{pick: "default", mode: &def},
 		{pick: "plan", flags: []string{"--sandbox", "read-only", "-a", "on-request"}},
-		{pick: "auto", flags: []string{"--sandbox", "workspace-write", "-a", "never"}},
+		{pick: "auto", mode: &auto},
 		{pick: "bypass", flags: []string{"--dangerously-bypass-approvals-and-sandbox"}},
 	}
 	capsJSON := map[string]map[string]any{
@@ -98,8 +98,12 @@ func codexModeMatrix(t *testing.T, version string) {
 		switch c.pick + "/" + c.caps {
 		case "bypass/narrow":
 			return "workspace-write on-request"
-		case "auto/wide", "auto/", "auto/narrow", "default/", "default/narrow", "default/wide":
-			// Default is Auto (#21335): capabilities narrow what it may touch and never make it ask, so every one of these is Auto's own launch
+		case "auto/", "auto/wide", "default/":
+			return "bypass" // Codex's Auto is full access (task #26030), and Default is Auto (#21335); Shell with no deny restricts nothing, so Auto keeps full access
+		case "auto/narrow":
+			return "workspace-write on-request" // an explicit Auto is now the bypass pick: a restricting capability set narrows it as it narrows Bypass
+		case "default/narrow", "default/wide":
+			// capabilities that restrict narrow what it may touch and never make it ask; a Default with chips decides its own sandbox (#6422)
 			if agent.CodexVersionAtLeast(version, "0.163.0") {
 				return "approve-for-me"
 			}

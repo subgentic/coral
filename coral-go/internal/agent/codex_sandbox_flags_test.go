@@ -17,13 +17,13 @@ func TestCodexLaunchNeverRepeatsSandboxOrApproval(t *testing.T) {
 		assert.NoError(t, err)
 		return cmd
 	}
-	// The same pair twice (stored by a restart, added again by a wake): once.
-	cmd := build(LaunchParams{Flags: []string{"--sandbox", "workspace-write", "-a", "never", "--sandbox", "workspace-write", "-a", "never"}})
+	// The same pair twice (stored by a restart, added again by a wake): once. (Auto's old pair, workspace-write and never, is full access now: task #26030.)
+	cmd := build(LaunchParams{Flags: []string{"--sandbox", "workspace-write", "-a", "on-request", "--sandbox", "workspace-write", "-a", "on-request"}})
 	assert.Equal(t, 1, count(cmd, "--sandbox"), cmd)
 	assert.Equal(t, 1, count(cmd, "-a"), cmd)
 	// The newer wins: a later value replaces an earlier one.
-	cmd = build(LaunchParams{Flags: []string{"--sandbox", "read-only", "-a", "on-request", "--sandbox", "workspace-write", "-a", "never"}})
-	assert.Contains(t, cmd, "--sandbox workspace-write -a never")
+	cmd = build(LaunchParams{Flags: []string{"--sandbox", "read-only", "-a", "never", "--sandbox", "workspace-write", "-a", "on-request"}})
+	assert.Contains(t, cmd, "--sandbox workspace-write -a on-request")
 	assert.NotContains(t, cmd, "read-only")
 	// Capabilities and a flag for the same thing: one.
 	cmd = build(LaunchParams{Capabilities: &Capabilities{Allow: []string{"file_read"}}, Flags: []string{"--sandbox", "workspace-write"}})
@@ -93,11 +93,11 @@ func TestCodexLaunchCollapsesEverySpellingOfTheSandboxAndApproval(t *testing.T) 
 		assert.NotContains(t, cmd, "danger-full-access", name)
 	}
 	// With no preset the later one wins, in whatever spelling.
-	cmd := build(LaunchParams{Flags: []string{"--sandbox", "read-only", "-s", "workspace-write", "-a", "on-request", "--ask-for-approval=never"}})
+	cmd := build(LaunchParams{Flags: []string{"--sandbox", "read-only", "-s", "workspace-write", "-a", "never", "--ask-for-approval=on-request"}})
 	assert.Equal(t, 1, sandboxes(cmd), cmd)
 	assert.Equal(t, 1, approvals(cmd), cmd)
 	assert.Contains(t, cmd, "-s workspace-write")
-	assert.Contains(t, cmd, "--ask-for-approval=never")
+	assert.Contains(t, cmd, "--ask-for-approval=on-request")
 	assert.NotContains(t, cmd, "read-only")
 	// A flag with no value is passed as it is, and the prompt is never read as flags.
 	cmd = build(LaunchParams{Flags: []string{"-s", "-a=never"}, Prompt: "-s danger-full-access"})

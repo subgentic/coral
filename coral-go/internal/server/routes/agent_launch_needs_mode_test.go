@@ -76,8 +76,8 @@ func TestAnAgentsCodexLaunchOnABoardNeedsAMode(t *testing.T) {
 	// the Operator's launch with no mode: Auto, as before
 	rec, cmd := launch(false, onBoard(nil))
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
-	assert.Contains(t, cmd, "--sandbox workspace-write -a never")
-	assert.Contains(t, cmd, "sandbox_workspace_write.network_access=true")
+	assert.Contains(t, cmd, "--dangerously-bypass-approvals-and-sandbox", "Codex's Auto is full access (task #26030)")
+	assert.NotContains(t, cmd, "--sandbox ")
 
 	// an agent's launch with no mode, on a board: refused, with the reason and what to do, and nothing started
 	sentBefore := func() int { rig.term.mu.Lock(); defer rig.term.mu.Unlock(); return len(rig.term.sent) }()
@@ -105,7 +105,7 @@ func TestAnAgentsCodexLaunchOnABoardNeedsAMode(t *testing.T) {
 	// and the Operator's own "default" is Auto's launch (#21335: Default for Codex is Auto, so it reaches Coral); the cap above still refuses it to an agent that is not Auto itself
 	rec, cmd = launch(false, onBoard(nil))
 	assert.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
-	assert.Contains(t, cmd, "network_access=true")
+	assert.Contains(t, cmd, "--dangerously-bypass-approvals-and-sandbox")
 	require.NoError(t, rig.ss.SetSetting(ctx, "default_permission_mode", ""))
 
 	// another type with no mode is not refused (Claude's agent launch asks, and reaches Coral through hooks)

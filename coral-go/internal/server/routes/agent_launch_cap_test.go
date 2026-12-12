@@ -24,7 +24,7 @@ func TestTheRankOfEachTypesModesIsWhatItCanDoWithoutAsking(t *testing.T) {
 		want      int
 	}{
 		{"claude", "default", rankAsks}, {"claude", "plan", rankAsks}, {"claude", "acceptEdits", rankEdits}, {"claude", "auto", rankJudged}, {"claude", "dontAsk", rankJudged}, {"claude", "bypassPermissions", rankOpen},
-		{"codex", "plan", rankAsks}, {"codex", "default", rankJudged} /* #21335: Default is Auto for Codex */, {"codex", "acceptEdits", rankEdits}, {"codex", "auto", rankJudged}, {"codex", "bypassPermissions", rankOpen},
+		{"codex", "plan", rankAsks}, {"codex", "default", rankOpen} /* #21335: Default is Auto for Codex, and task #26030: Codex's Auto is full access */, {"codex", "acceptEdits", rankEdits}, {"codex", "auto", rankOpen}, {"codex", "dontAsk", rankOpen}, {"codex", "bypassPermissions", rankOpen},
 		{"agy", "default", rankAsks}, {"agy", "acceptEdits", rankEdits}, {"agy", "auto", rankJudged} /* #14741: agy has its own --mode auto */, {"agy", "bypassPermissions", rankOpen},
 		{"gemini", "acceptEdits", rankEdits}, {"antigravity", "bypassPermissions", rankOpen},
 		{"hermes", "default", rankAsks}, {"hermes", "auto", rankAsks}, {"hermes", "bypassPermissions", rankOpen},
@@ -38,6 +38,8 @@ func TestTheRankOfEachTypesModesIsWhatItCanDoWithoutAsking(t *testing.T) {
 	assert.Equal(t, rankEdits, effectiveRank("agy", "bypassPermissions", &agent.Capabilities{Allow: []string{"file_read", "file_write", "shell:coral-board *"}}, false), "an explicit bypass narrowed by capabilities is the narrower one (#14085)")
 	assert.Equal(t, rankJudged, effectiveRank("codex", "", fullCaps, false), "Codex with full capabilities stays in its sandbox")
 	assert.Less(t, effectiveRank("codex", "", fullCaps, false), rankOpen)
+	assert.Equal(t, rankOpen, effectiveRank("codex", "auto", fullCaps, false), "an explicit Auto is full access, and Shell with no deny restricts nothing (task #26030)")
+	assert.Equal(t, rankJudged, effectiveRank("codex", "auto", &agent.Capabilities{Allow: []string{"file_read", "file_write", "shell:coral-board *"}}, false), "a narrow list narrows Codex's Auto to its sandbox")
 	assert.Equal(t, rankOpen, effectiveRank("claude", "default", nil, true), "Keep Full access")
 }
 
@@ -111,14 +113,14 @@ func TestAnAutoOrchestratorCannotStartAnAgyMemberWithFullCapabilities(t *testing
 }
 
 func TestAHermesOrCodexOrchestratorNeverRaisesAMemberAboveItsOwnTypesSetting(t *testing.T) {
-	// Codex in Auto (2) starts Claude members in Auto, not Bypass
+	// Codex in Auto is full access (task #26030): it has nothing asking, so it may start Claude members in Bypass, as a Bypass Codex does
 	grant, refusal := capAgentLaunchFor(authOf(modeRank("codex", "auto"), nil), agentLaunchAsk{AgentType: "claude", DefaultMode: "bypassPermissions"})
 	require.Nil(t, refusal)
-	assert.Equal(t, "auto", grant.Mode)
-	// Codex at its default is Auto now (#21335), so it starts Claude members in Auto; one in Accept edits (edits) starts them at Accept edits
+	assert.Equal(t, "bypassPermissions", grant.Mode)
+	// Codex at its default is Auto now (#21335), so the same; one in Accept edits (edits) starts them at Accept edits
 	grant, refusal = capAgentLaunchFor(authOf(modeRank("codex", "default"), nil), agentLaunchAsk{AgentType: "claude", DefaultMode: "bypassPermissions"})
 	require.Nil(t, refusal)
-	assert.Equal(t, "auto", grant.Mode)
+	assert.Equal(t, "bypassPermissions", grant.Mode)
 	grant, refusal = capAgentLaunchFor(authOf(modeRank("codex", "acceptEdits"), nil), agentLaunchAsk{AgentType: "claude", DefaultMode: "auto"})
 	require.Nil(t, refusal)
 	assert.Equal(t, "acceptEdits", grant.Mode)
@@ -149,9 +151,12 @@ func TestACodexThatWouldHaveToAskFirstIsRefusedOnABoardAsBefore(t *testing.T) {
 	require.NotNil(t, refusal)
 	assert.Equal(t, agentLaunchNeedsModeCode, refusal.Code, "the old code and words: a Codex that asks first cannot reach Coral from its sandbox (#7552)")
 	assert.Equal(t, agentLaunchNeedsModeMessage, refusal.Message)
-	grant, refusal := capAgentLaunchFor(authOf(rankJudged, fullCaps), agentLaunchAsk{AgentType: "codex", OnBoard: true, DefaultMode: "auto"})
+	grant, refusal := capAgentLaunchFor(authOf(rankOpen, fullCaps), agentLaunchAsk{AgentType: "codex", OnBoard: true, DefaultMode: "auto"})
 	require.Nil(t, refusal)
-	assert.Equal(t, "auto", grant.Mode)
+	assert.Equal(t, "auto", grant.Mode, "Codex's Auto is full access (task #26030): a caller that has nothing asking starts it")
+	grant, refusal = capAgentLaunchFor(authOf(rankJudged, fullCaps), agentLaunchAsk{AgentType: "codex", OnBoard: true, DefaultMode: "auto"})
+	require.Nil(t, refusal)
+	assert.Equal(t, "acceptEdits", grant.Mode, "a judged caller cannot hand out Codex's full-access Auto: it gets the strongest mode below it")
 }
 
 func TestCapabilitiesAreCappedTheSameWay(t *testing.T) {

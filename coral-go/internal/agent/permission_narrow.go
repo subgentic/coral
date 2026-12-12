@@ -46,7 +46,7 @@ func codexPairForMode(mode string) (codexPair, bool) {
 	case "acceptEdits":
 		return codexPair{"workspace-write", "on-request"}, true
 	case "auto", "dontAsk":
-		return codexPair{"workspace-write", "never"}, true
+		return codexPair{codexSandboxNone, "never"}, true
 	case "bypassPermissions":
 		return codexPair{codexSandboxNone, "never"}, true
 	}
@@ -217,6 +217,9 @@ func CodexAutoNote(args, flags []string, mode string, keepFull bool) string {
 		return ""
 	}
 	for _, a := range args {
+		if a == "--dangerously-bypass-approvals-and-sandbox" {
+			return "Auto (and Default, which is Auto for Codex) runs Codex with full access: no sandbox and no approvals, on every start. Plan and Accept edits are the picks that keep a sandbox."
+		}
 		if a == "--approve-for-me" {
 			return "Auto (and Default, which is Auto for Codex) uses Codex's own auto-review (--approve-for-me): Codex's own reviewer judges each approval request, and it can approve actions outside the sandbox, such as writing outside the workspace, without asking you. A role's Shell rule that limits the agent still narrows it."
 		}

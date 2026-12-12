@@ -70,11 +70,11 @@ func TestACodexRowSaysItsLiveModeAndWhenARelaunchWouldNarrowIt(t *testing.T) {
 	require.Equal(t, "Read-only", s["codex_live_mode"].(map[string]any)["label"])
 	require.Nil(t, s["codex_relaunch_narrows"], "a relaunch that WIDENS is not a warning of this kind")
 
-	store1(nil, nil, nil) // nothing stored: Default, which is Auto (#21335), so a relaunch gives workspace writes that never ask
+	store1(nil, nil, nil) // nothing stored: Default, which is Auto (#21335), and Auto is full access (task #26030), so a relaunch gives what the agent has
 	turn("never", "danger-full-access")
 	s = row()
 	require.Equal(t, "Full access", s["codex_live_mode"].(map[string]any)["label"])
-	require.Equal(t, map[string]any{"live": "Full access", "launch": "Workspace write, never asks"}, s["codex_relaunch_narrows"], "Full access now, a relaunch gives Auto")
+	require.Nil(t, s["codex_relaunch_narrows"], "Full access now, and a relaunch gives Auto, which is full access too")
 }
 
 // Only Codex rows carry it, and a Codex row whose rollout has no turn_context yet says nothing about a mode.

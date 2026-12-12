@@ -65,9 +65,9 @@ func TestACodexLaunchRunsAndRecordsWhatThePickSaid(t *testing.T) {
 		stored  string
 		bypass  bool
 	}{
-		"Default (Auto's own flags, #21335)": {body: map[string]any{"permission_mode": "default"}, sandbox: "workspace-write never", stored: "default"},
-		"nothing chosen (the saved Auto)":    {body: map[string]any{}, sandbox: "workspace-write never", stored: "auto"},
-		"Auto":                               {body: map[string]any{"flags": []string{"--sandbox", "workspace-write", "-a", "never"}}, sandbox: "workspace-write never", stored: "auto"},
+		"Default (Auto's own flags, #21335)": {body: map[string]any{"permission_mode": "default"}, stored: "default", bypass: true},
+		"nothing chosen (the saved Auto)":    {body: map[string]any{}, stored: "auto", bypass: true},
+		"Auto":                               {body: map[string]any{"flags": []string{"--sandbox", "workspace-write", "-a", "never"}}, stored: "auto", bypass: true}, // an Auto saved by an earlier Coral: full access now (task #26030)
 		"Plan":                               {body: map[string]any{"flags": []string{"--sandbox", "read-only", "-a", "on-request"}}, sandbox: "read-only on-request", stored: "plan"},
 		"Bypass":                             {body: map[string]any{"flags": []string{"--dangerously-bypass-approvals-and-sandbox"}}, stored: "bypassPermissions", bypass: true},
 		"an old saved Accept edits":          {body: map[string]any{"flags": []string{"--sandbox", "workspace-write", "-a", "on-request"}}, sandbox: "workspace-write on-request", stored: "default"},

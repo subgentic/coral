@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -348,8 +349,12 @@ func (a *CodexAgent) LaunchCommand(params LaunchParams) (string, error) {
 	}
 	parts = collapseCodexSandboxFlags(parts, presetApplied)
 	parts = codexCoralSandboxNetwork(parts, params)
-	if codexAutoPick(params, userFlags) && codexHasFeature(version, codexApproveForMeMin) {
-		parts = useCodexAutoReview(parts)
+	if codexAutoPick(params, userFlags) {
+		if TranslateToCodexPermissions(params.Capabilities) == nil {
+			parts = useCodexFullAccess(parts) // stored flags that are the old Auto pair (workspace-write, never) give way to Auto's full access (task #26030)
+		} else if codexHasFeature(version, codexApproveForMeMin) {
+			parts = useCodexAutoReview(parts) // capabilities narrowed the pick to a sandbox: Codex's own review judges what would have asked (#15780)
+		}
 	}
 	if arg := codexActionPrompt(files, params); arg != "" {
 		raw = append(raw, arg)
@@ -483,9 +488,28 @@ func codexAutoPick(params LaunchParams, userFlags []string) bool {
 	return sandbox == "workspace-write" && approval == "never"
 }
 
-// useCodexAutoReview swaps the workspace-write sandbox and never-ask approval flags for --approve-for-me, which means the same sandbox with approval requests routed to the auto-review. Nothing
-// changes when the pair is anything else (a role's Shell rule narrowed it: it asks, or reads only), or a -c config set it.
+// useCodexFullAccess swaps the workspace-write sandbox and never-ask approval flags, the pair earlier Coral versions stored for Auto, for the bypass switch: Codex's Auto is full access (the Operator's decision,
+// task #26030). Nothing changes when the pair is anything else (a role's Shell rule narrowed it: it asks, or reads only), or a -c config set it.
+func useCodexFullAccess(parts []string) []string {
+	out := swapCodexAutoPair(parts, "--dangerously-bypass-approvals-and-sandbox")
+	// no sandbox is left to open the network of: the switch the pair had would only be noise beside the bypass flag
+	kept := make([]string, 0, len(out))
+	for i := 0; i < len(out); i++ {
+		if (out[i] == "-c" || out[i] == "--config") && i+1 < len(out) && out[i+1] == "sandbox_workspace_write.network_access=true" && slices.Contains(out, "--dangerously-bypass-approvals-and-sandbox") {
+			i++
+			continue
+		}
+		kept = append(kept, out[i])
+	}
+	return kept
+}
+
+// useCodexAutoReview swaps the same pair for --approve-for-me: the same sandbox, with approval requests routed to Codex's auto-review.
 func useCodexAutoReview(parts []string) []string {
+	return swapCodexAutoPair(parts, "--approve-for-me")
+}
+
+func swapCodexAutoPair(parts []string, flag string) []string {
 	sandboxAt, approvalAt := -1, -1
 	for i := 0; i < len(parts); i++ {
 		if parts[i] == "--" {
@@ -520,7 +544,7 @@ func useCodexAutoReview(parts []string) []string {
 	for i := 0; i < len(parts); i++ {
 		switch i {
 		case sandboxAt:
-			out = append(out, "--approve-for-me")
+			out = append(out, flag)
 			i += lenOfCodexPermFlag(parts, i) - 1
 		case approvalAt:
 			i += lenOfCodexPermFlag(parts, i) - 1
@@ -630,7 +654,7 @@ func codexCapabilityFlags(parts []string, caps *Capabilities, mode string) (out 
 			pair = codexPair{codexSandboxNone, "never"} // Shell with no deny restricts nothing: against an explicit mode it is the widest set, so the mode stands as chosen
 		}
 		pair = narrowCodexPair(m, pair)
-	} else if unattended { // the Default pick is Auto (#21335)
+	} else if unattended { // the Default pick is Auto (#21335); with capabilities the chips decide its sandbox (#6422: no sandbox is never read from chips; only the explicit Auto, Don't ask and Bypass picks leave it, task #26030)
 		if perms.FullAuto {
 			pair = codexPair{"workspace-write", "never"}
 		}
@@ -685,8 +709,8 @@ func codexUserFlags(parts, flags []string, bypass, applied bool) ([]string, bool
 		case flag == "--dangerously-skip-permissions", flag == "--full-auto":
 			// Codex's equivalent (newer Codex versions removed the --full-auto alias), unless a permission is set.
 			if !bypass && !applied {
-				parts = appendCodexFullAuto(parts)
-				applied = true
+				parts = append(parts, "--dangerously-bypass-approvals-and-sandbox")
+				bypass, applied = true, true
 			}
 		case flag == "--dangerously-bypass-approvals-and-sandbox":
 			if !bypass && !applied {
@@ -826,7 +850,8 @@ func appendCodexPermissionMode(parts []string, bypassSandbox bool, mode string) 
 		// The Default pick is Coral's Auto pick for Codex (the Operator's decision, #21335): workspace writes, nothing asks a person (Codex's own review where it has it, codexAutoPick). Only an explicit Plan or Accept
 		// edits asks, and only an explicit Bypass or Full access leaves the sandbox.
 		if !bypassSandbox {
-			parts = appendCodexFullAuto(parts)
+			parts = append(parts, "--dangerously-bypass-approvals-and-sandbox")
+			bypassSandbox = true
 		}
 		return parts, bypassSandbox, true
 	case "bypassPermissions":
@@ -837,7 +862,8 @@ func appendCodexPermissionMode(parts []string, bypassSandbox bool, mode string) 
 		return parts, bypassSandbox, true
 	case "auto", "dontAsk":
 		if !bypassSandbox {
-			parts = appendCodexFullAuto(parts)
+			parts = append(parts, "--dangerously-bypass-approvals-and-sandbox")
+			bypassSandbox = true
 		}
 		return parts, bypassSandbox, true
 	case "acceptEdits":

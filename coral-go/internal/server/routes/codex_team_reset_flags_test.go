@@ -20,7 +20,7 @@ func TestTeamResetKeepsAMembersRawCodexPermissionFlag(t *testing.T) {
 		flags []string
 		want  string
 	}{
-		{"--full-auto", []string{"--full-auto"}, "--sandbox workspace-write -a never"},
+		{"--full-auto", []string{"--full-auto"}, "--dangerously-bypass-approvals-and-sandbox"},
 		{"the bypass flag", []string{"--dangerously-bypass-approvals-and-sandbox"}, "--dangerously-bypass-approvals-and-sandbox"},
 		{"--permission-mode acceptEdits", []string{"--permission-mode", "acceptEdits"}, "--sandbox workspace-write -a on-request"},
 		{"--permission-mode=plan", []string{"--permission-mode=plan"}, "--sandbox read-only -a on-request"},

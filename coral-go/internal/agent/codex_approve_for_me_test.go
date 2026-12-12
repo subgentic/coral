@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// #15780: Codex's Auto is its own auto-review (--approve-for-me) on a Codex that has it, and today's pair on one that does not.
+// #15780 made Codex's Auto its own auto-review (--approve-for-me); task #26030 (the Operator) made it full access. Only a pick that capabilities narrowed to a sandbox still gets the review.
 func codexAutoLaunch(t *testing.T, version string, params LaunchParams) string {
 	t.Helper()
 	old := CodexVersionProbe
@@ -22,7 +22,7 @@ func codexAutoLaunch(t *testing.T, version string, params LaunchParams) string {
 	return cmd
 }
 
-func TestCodexAutoIsTheAutoReviewOnACodexThatHasIt(t *testing.T) {
+func TestCodexAutoIsFullAccessAndOnlyANarrowedPickKeepsTheAutoReview(t *testing.T) {
 	autoFlags := []string{"--sandbox", "workspace-write", "-a", "never"}
 	for _, c := range []struct {
 		name   string
@@ -42,20 +42,28 @@ func TestCodexAutoIsTheAutoReviewOnACodexThatHasIt(t *testing.T) {
 		{"Default with coral-hub's narrow shell list (#21335)", LaunchParams{PermissionMode: "default", Capabilities: &Capabilities{Allow: []string{"file_read", "file_write", "web_access", "shell:npm *", "shell:npx *", "shell:coral-board *"}}}},
 		{"Auto narrowed by a role's Shell rule", LaunchParams{PermissionMode: "auto", Capabilities: &Capabilities{Allow: []string{"shell"}, Deny: []string{"git_write"}}}},
 	} {
-		cmd := codexAutoLaunch(t, "0.163.0", c.params)
+		if c.params.Capabilities == nil { // task #26030 (the Operator): Codex's Auto is full access, so no review stands in and no sandbox is left to review for
+			for _, v := range []string{"0.100.1", "0.162.9", "0.163.0", "0.166.0", "", "unreadable"} {
+				cmd := codexAutoLaunch(t, v, c.params)
+				assert.Contains(t, cmd, "--dangerously-bypass-approvals-and-sandbox", c.name+" "+v)
+				assert.NotContains(t, cmd, "--approve-for-me", c.name+" "+v)
+				assert.NotContains(t, cmd, "--sandbox", c.name+" "+v+": nothing else sets a sandbox")
+				assert.Equal(t, 1, strings.Count(cmd, "--dangerously-bypass-approvals-and-sandbox"), c.name+" "+v)
+			}
+			continue
+		}
+		cmd := codexAutoLaunch(t, "0.163.0", c.params) // capabilities narrowed the pick to a sandbox: Codex's own review still judges what would have asked
 		assert.Contains(t, cmd, "--approve-for-me", c.name)
 		assert.NotContains(t, cmd, "--sandbox", c.name+": --approve-for-me carries the sandbox")
+		assert.NotContains(t, cmd, "--dangerously-bypass-approvals-and-sandbox", c.name+": a role's chips never leave the sandbox (#6422)")
 		assert.NotContains(t, cmd, " never", c.name+": and the approval policy")
-		if c.params.Capabilities == nil { // a capabilities preset keeps its own network policy unless the agent is on a board (TestCodexBoardMemberWithShellChipsReachesCoral)
-			assert.Contains(t, cmd, "network_access=true", c.name+": Coral's own calls still reach it")
-		}
 		assert.Equal(t, 1, strings.Count(cmd, "--approve-for-me"), c.name)
 		for _, v := range []string{"0.162.9", "0.162.0", "0.100.1"} { // a version READ as older keeps today's pair
 			old := codexAutoLaunch(t, v, c.params)
 			assert.NotContains(t, old, "--approve-for-me", c.name+": Codex "+v+" keeps today's pair")
 			assert.Contains(t, old, "--sandbox workspace-write -a never", c.name+" "+v)
 		}
-		for _, v := range []string{"0.163.0", "0.166.0", "", "unreadable"} { // #16007 (the Operator): a version that cannot be read is the newest, so Auto is Codex's own auto-review
+		for _, v := range []string{"0.163.0", "0.166.0", "", "unreadable"} { // #16007 (the Operator): a version that cannot be read is the newest
 			cur := codexAutoLaunch(t, v, c.params)
 			assert.Contains(t, cur, "--approve-for-me", c.name+": Codex "+v)
 			assert.NotContains(t, cur, "--sandbox", c.name+" "+v)
@@ -91,6 +99,7 @@ func TestCodexAutoNoteSaysWhichAutoRuns(t *testing.T) {
 	assert.Empty(t, CodexAutoNote([]string{"--sandbox", "workspace-write", "-a", "on-request"}, nil, "auto", false), "narrowed: CodexModeNote speaks")
 	assert.Empty(t, CodexAutoNote([]string{"--sandbox", "read-only", "-a", "on-request"}, nil, "plan", false))
 	assert.Empty(t, CodexAutoNote([]string{"--dangerously-bypass-approvals-and-sandbox"}, nil, "auto", true))
+	assert.Contains(t, CodexAutoNote([]string{"--dangerously-bypass-approvals-and-sandbox"}, nil, "auto", false), "full access", "task #26030: Auto says what it is")
 }
 
 // #21335: Default is Auto, so a person's Accept edits (a choice to be asked) must not be recorded as Default: it stays Accept edits through a restart, a wake and a resurrect, and launches on-request.
@@ -100,4 +109,20 @@ func TestCodexAcceptEditsIsRecordedAsAcceptEditsAndNeverRunsAuto(t *testing.T) {
 	assert.Contains(t, cmd, "--sandbox workspace-write -a on-request")
 	assert.NotContains(t, cmd, "--approve-for-me")
 	assert.NotContains(t, cmd, " -a never")
+}
+
+// task #26030 (the Codex walk, task #25966): in Auto a Codex could not dial Coral on 127.0.0.1 ("operation not permitted") and every board call and every git commit asked for an approval. Auto
+// is full access now: its launch carries no sandbox flag and no approval flag at all, so loopback calls and writes to the repo's git config are not blocked, on every start.
+func TestCodexAutoLaunchCarriesNoSandboxOrApprovalFlag(t *testing.T) {
+	for _, p := range []LaunchParams{
+		{PermissionMode: "auto"}, {PermissionMode: "dontAsk"}, {}, {PermissionMode: "default"},
+		{PermissionMode: "auto", ResumeSessionID: "99999999-2222-3333-4444-555555555555"},        // a wake or a restart
+		{PermissionMode: "auto", Flags: []string{"--sandbox", "workspace-write", "-a", "never"}}, // what an earlier Coral stored for Auto
+	} {
+		cmd := codexAutoLaunch(t, "0.170.0", p)
+		for _, bad := range []string{" --sandbox", " -s ", " -a ", "--ask-for-approval", "--full-auto", "--approve-for-me", "sandbox_workspace_write"} {
+			assert.NotContains(t, cmd, bad, "%+v", p)
+		}
+		assert.Equal(t, 1, strings.Count(cmd, "--dangerously-bypass-approvals-and-sandbox"), "%+v", p)
+	}
 }

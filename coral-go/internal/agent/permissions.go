@@ -396,7 +396,7 @@ func PermissionFlagsForAgent(agentType, mode string) []string {
 		case "acceptEdits":
 			return []string{"--sandbox", "workspace-write", "-a", "on-request"}
 		case "auto", "dontAsk":
-			return []string{"--sandbox", "workspace-write", "-a", "never"}
+			return []string{"--dangerously-bypass-approvals-and-sandbox"} // Codex's Auto is full access (the Operator's decision, task #26030)
 		default:
 			return []string{"--sandbox", "workspace-write", "-a", "on-request"}
 		}

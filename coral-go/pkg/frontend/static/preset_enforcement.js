@@ -29,7 +29,7 @@ export function codexEnforced(caps) {
  * @returns {{ narrowed: boolean, text?: string, warn?: boolean }} narrowed: the capabilities made it narrower than the mode (or decided it), and `text` says what it is in plain words; otherwise the mode's own name is the
  *   answer. warn: nothing is sandboxed or asked (Bypass Permissions, or Antigravity skipping prompts).
  */
-const CODEX_MODE = { default: ['workspace-write', 'never'], plan: ['read-only', 'on-request'], acceptEdits: ['workspace-write', 'on-request'], auto: ['workspace-write', 'never'], dontAsk: ['workspace-write', 'never'], bypassPermissions: ['none', 'never'] };
+const CODEX_MODE = { default: ['workspace-write', 'never'], plan: ['read-only', 'on-request'], acceptEdits: ['workspace-write', 'on-request'], auto: ['none', 'never'], dontAsk: ['none', 'never'], bypassPermissions: ['none', 'never'] };
 // What Sandboxed means for Codex now: its workspace sandbox has the network on (Security's #7483)
 const SANDBOXED = 'Sandboxed: can change files in its folder and use the network';
 const SANDBOXED_ASKS = 'Sandboxed, asks first: can change files in its folder, no network'; // on-request members get no network switch (Security's #7503): decided by the sandbox and approval pair
@@ -121,7 +121,7 @@ export function presetEnforcement(agentType, caps, permMode) {
         } else {
             text = `Codex keeps only a sandbox and an approval mode: ${CODEX_SANDBOX[m.sandbox === 'workspace-write' && m.approval === 'never' ? 'workspace-write-never' : m.sandbox]}, and ${CODEX_APPROVAL[m.approval]}${m.search ? '; web search on' : ''}.`;
         }
-        const networkOn = m ? m.sandbox === 'workspace-write' && m.approval === 'never' : ['auto', 'dontAsk'].includes(permMode);
+        const networkOn = m ? m.sandbox === 'workspace-write' && m.approval === 'never' : false; // Auto and Don't ask are full access (task #26030): no sandbox is left to turn the network off in
         if (networkOn && m && !m.search) text += ' Leaving out Web Access does not turn the network off.';
         text += ' Deny entries and shell patterns are not enforced (a Deny entry only changes the mode).';
         if (['', 'default', 'auto'].includes(permMode || '') && (allow.has('shell') || [...allow].some(a => a.startsWith('shell:')))) text += ' Shell: Codex runs these without asking; the list does not stop other commands. Pick Accept edits or Plan to be asked.'; // Default is Auto for Codex (#21335): the Shell list is a sandbox choice, not an approval gate (#21358)
