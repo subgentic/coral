@@ -523,3 +523,4 @@ node chat_restyle_guard.test.mjs
 node team_launch_failures_cli_button.test.js
 node team_remote_folder.test.mjs
 node composer_unapproved_send.test.mjs
+node second_hub_join_private.test.mjs

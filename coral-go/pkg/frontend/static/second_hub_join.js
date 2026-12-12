@@ -62,6 +62,8 @@ export function mountSecondHubJoin({ taken = [], onClose = () => {}, opener = nu
         let url = null, key = null;
         if (way === 'ssh') { url = el('input'); url.type = 'url'; url.autocomplete = 'off'; url.value = draft.url || ''; url.placeholder = 'https://studio.example.com:8420'; f.append(field(`${uid}-url`, 'Coral address', url, 'Where this Hub reaches that Coral: scheme, host and port only.')); }
         else { key = el('input'); key.type = 'password'; key.autocomplete = 'new-password'; key.spellcheck = false; f.append(field(`${uid}-key`, 'Key', key, 'Paste the key shown once on that Coral. Write-only: never shown again here.')); }
+        const priv = el('input'); priv.type = 'checkbox'; priv.checked = !!draft.allowPrivate; priv.id = `${uid}-private`; // a computer on your own network (10.x, 192.168.x, a tailnet 100.x) is refused unless this is ticked (task #25981); off for the public internet
+        const pl = el('label', 'shj-choice'), pt = el('span', 'shj-choice-text'); pl.htmlFor = priv.id; pt.append(el('strong', '', 'Allow a private network address'), el('span', 'shj-help', 'Tick it for a computer on your LAN, your tailnet or this machine that you trust. Leave it off for a computer on the public internet.')); pl.append(priv, pt); f.append(pl);
         const label = el('input'); label.type = 'text'; label.value = draft.label || ''; label.placeholder = 'Studio';
         const lw = field(`${uid}-label`, 'Display name', label, way === 'ssh' ? 'Shown in this Hub\'s computer list.' : ''); lw.firstChild.append(el('span', 'shj-optional', 'optional')); f.append(lw);
         const lv = el('fieldset', 'shj-levels'); lv.append(el('legend', '', 'Access to ask for'));
@@ -70,7 +72,7 @@ export function mountSecondHubJoin({ taken = [], onClose = () => {}, opener = nu
             const t = el('span', 'shj-choice-text'); t.append(el('strong', '', name), el('span', 'shj-help', text)); l.append(r, t); lv.append(l);
         }
         lv.append(el('p', 'shj-help', 'You ask; the person at that computer chooses what to allow.')); f.append(lv);
-        const readDraft = () => ({ address: addr.value.trim(), url: url ? url.value.trim() : draft.url, label: label.value.trim() });
+        const readDraft = () => ({ address: addr.value.trim(), url: url ? url.value.trim() : draft.url, label: label.value.trim(), allowPrivate: priv.checked });
         const error = el('p', 'shj-error', err); error.setAttribute('role', 'alert'); error.hidden = !err;
         const go = el('button', 'btn btn-primary', 'Ask to connect'); go.type = 'submit';
         f.append(error, foot(button('Cancel', () => end(false), 'btn btn-quiet'), go), button('Advanced: add by URL and key', () => end('advanced'), 'btn btn-quiet shj-advanced'));
@@ -82,6 +84,7 @@ export function mountSecondHubJoin({ taken = [], onClose = () => {}, opener = nu
             if (way === 'ssh' && !draft.url) return bad('Enter the Coral address this Hub reaches.');
             if (way === 'key' && !key.value.trim()) return bad('Paste the key made on that Coral.');
             const body = { id: joinIdFor(draft.label, address, taken), label: draft.label || undefined, url: address, cap: level };
+            if (draft.allowPrivate) body.allow_private = true;
             if (way === 'ssh') body.ssh_target = draft.address; else body.key = key.value.trim();
             if (key) key.value = ''; // the key leaves the page now
             go.disabled = true; go.textContent = 'Asking…';
