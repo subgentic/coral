@@ -89,6 +89,9 @@ const ACTIONS = ['file_review','file_version','file_comment','file_reply','appro
             await clickRow(103);
             await waitFor(`document.getElementById('settings-modal')?.getClientRects().length > 0 && document.getElementById('settings-cli-path-claude')?.getClientRects().length > 0 && document.activeElement?.id === 'settings-cli-path-claude'`,width+' settings record opens the changed CLI path',8000).catch(async e=>{console.error(await ev(`JSON.stringify({open:document.getElementById('settings-modal')?.style.display,focused:document.activeElement?.id,row:document.getElementById('settings-cli-path-claude')?.closest('.sv-row')?.outerHTML.slice(0,1500),toasts:[...document.querySelectorAll('.toast')].map(t=>t.textContent)})`));throw e;});
             await ev(`document.getElementById('settings-cancel-btn').click();true`);
+            // Closing Settings gives its history entries back with a Back (settings_history.js, overlay_hold.js), which lands a moment later: the next width's navigate made before it was aborted by it
+            // (net::ERR_ABORTED, the page left on /inbox/activity and no load event: 3 of 30 under load, task #26103). The next page waits for that Back to land.
+            await waitFor(`document.getElementById('settings-modal')?.style.display !== 'flex' && !history.state?.coralOverlay`,width+' Settings closed and its history entries given back');
             console.log('PASS '+width+': all16 file action kinds, exact version, unknown ids and settings through full-row clicks');
         }
     } finally { await client.close(); }
