@@ -34,13 +34,12 @@ export function attachArtifactZoom(dialog) {
     reset.addEventListener('click', () => set(100)); plus.addEventListener('click', () => set(zoomPercent + 25));
     const sync = () => {
         if (current && !body.contains(current.frame)) { resize?.disconnect(); current = null; zoomPercent = 100; }
-        const frame = body.querySelector('.artifact-linked-preview > iframe');
-        if (frame && (frame.hasAttribute('srcdoc') || frame.getAttribute('src') === '/static/artifact_host.html')) {
-            const viewport = document.createElement('div'), stage = document.createElement('div');
-            viewport.className = 'artifact-zoom-viewport'; stage.className = 'artifact-zoom-stage';
-            frame.before(viewport); viewport.append(stage); stage.append(frame);
-            current = { frame, viewport, stage }; zoomPercent = 100;
-            resize = new ResizeObserver(paint); resize.observe(viewport); paint();
+        // The renderers put the frame in its zoom box before it loads (zoom_frame.js, task #26132): it is adopted here, never moved (moving a connected frame loads its document again)
+        const stage = body.querySelector('.artifact-linked-preview > .artifact-zoom-viewport > .artifact-zoom-stage'), frame = stage?.querySelector(':scope > iframe');
+        if (frame && frame !== current?.frame && (frame.hasAttribute('srcdoc') || frame.getAttribute('src') === '/static/artifact_host.html')) {
+            resize?.disconnect();
+            current = { frame, viewport: stage.parentElement, stage }; zoomPercent = 100;
+            resize = new ResizeObserver(paint); resize.observe(current.viewport); paint();
         }
         group.hidden = !current; dialog.classList.toggle('has-preview-zoom', !!current);
     };

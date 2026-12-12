@@ -10,6 +10,7 @@ import { serverUrl, isCloud, artifactPath, boardTeamKey } from './server_base.js
 import { isSvg, svgDataUrl } from './image_source.js';
 import { wireDownloads } from './artifact_download.js';
 import { lockFrame, sandboxedDoc } from './sandbox_frame.js';
+import { placeFrame } from './zoom_frame.js';
 import { visibleName } from './artifact_names.js';
 const { kindWord } = await importOnce('./artifact_kinds.js');
 const { responseFilename: contentDispositionName } = await importOnce('./content_disposition.js'); // Content-Disposition describes the stored file; the artifact label may be extensionless or entirely different. Keep it independent of the UI title.
@@ -182,7 +183,7 @@ function _renderSandboxed(body, { url, content, name, isStale }) {
     } else {
         frame.srcdoc = sandboxedDoc(content);
     }
-    wrapper.append(frame);
+    if (url) wrapper.append(frame); else placeFrame(wrapper, frame, body); // a stored file's frame is zoomable: put in its zoom box before it loads, never moved after (task #26132)
     body.replaceChildren(wrapper);
     return ready;
 }
