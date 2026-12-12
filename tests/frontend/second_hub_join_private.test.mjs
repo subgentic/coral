@@ -22,7 +22,7 @@ async function ask(tickIt) {
     assert.ok(box, 'the form has the private-address choice');
     assert.equal(box.checked, false, 'off by default');
     assert.match(dlg.textContent, /Allow a private network address/);
-    assert.match(dlg.textContent, /LAN, your tailnet or this machine that you trust/);
+    assert.match(dlg.textContent, /LAN, your tailnet or this computer that you trust/);
     const inputs = [...dlg.querySelectorAll('form input')];
     fill(inputs.find(i => i.type === 'text'), 'me@nas.local'); // the SSH address
     fill(inputs.find(i => i.type === 'url'), 'http://192.168.1.20:8420');
