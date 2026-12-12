@@ -96,9 +96,10 @@ func cmdHeavy() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()
 
-	runID := newRunID() // this heavy run's own (#25008): another run of the same agent can share the entry, and this run's end gives back only its own share
+	runID := newRunID()               // this heavy run's own (#25008): another run of the same agent can share the entry, and this run's end gives back only its own share
+	logPath, stopLog := "", func() {} // the run's log (task #26109), started once the pool has granted a box
 	release := func() {
-		_, _, _ = resourceCall("POST", "/"+*pool+"/release", map[string]any{"subscriber_id": me, "run_id": runID})
+		_, _, _ = resourceCall("POST", "/"+*pool+"/release", map[string]any{"subscriber_id": me, "run_id": runID, "log": logPath})
 	}
 	var res struct {
 		Granted bool `json:"granted"`
@@ -184,7 +185,14 @@ retry:
 	if box == "" {
 		box = *pool
 	}
+	if logPath == "" {
+		logPath, stopLog = startRunLog(runID)
+		defer func() { stopLog() }()
+	}
 	printRanOn(box, me)
+	if logPath != "" {
+		fmt.Println("[coral] the full output of this run is kept in " + logPath)
+	}
 	fmt.Printf("[heavy] %s: running on %s (%s)\n", *pool, plainText(where), how)
 	// the slot is a lease: a run longer than it renews it while it runs (or the next agent is given the machine under it), and a run that has lost the slot is stopped
 	runCtx, cancelRun := context.WithCancel(ctx)
@@ -243,6 +251,7 @@ retry:
 	code = heavyFinalCode(code, wasLost)
 	release()
 	fmt.Printf("[heavy] %s given back (exit %d)\n", *pool, code)
+	stopLog()
 	if code != 0 {
 		exitFn(code)
 	}

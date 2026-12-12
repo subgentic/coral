@@ -594,7 +594,12 @@ func runUnderClaim(name, me, runID string, args []string, leaseUntil, where, mac
 	if box == "" {
 		box = name
 	}
+	logPath, stopLog := startRunLog(runID)
+	defer stopLog()
 	printRanOn(box, me)
+	if logPath != "" {
+		fmt.Println("[coral] the full output of this run is kept in " + logPath)
+	}
 	if remote {
 		fmt.Printf("%s: running on %s (over ssh)\n", plainText(name), plainText(machine))
 	}
@@ -675,7 +680,7 @@ func runUnderClaim(name, me, runID string, args []string, leaseUntil, where, mac
 	code = heavyFinalCode(code, wasLost)
 	cancelRun() // the run is over: stop the renewer and wait for a renew already sent, so none lands after the release (it did on a slow Windows runner)
 	<-renewed
-	_, _, _ = resourceCall("POST", "/"+name+"/release", map[string]any{"subscriber_id": me, "run_id": runID, "exit_code": code}) // the exit code goes with it: an agent parked on its run is woken with it (#24452)
+	_, _, _ = resourceCall("POST", "/"+name+"/release", map[string]any{"subscriber_id": me, "run_id": runID, "exit_code": code, "log": logPath}) // the exit code goes with it: an agent parked on its run is woken with it (#24452), and the log's path
 	fmt.Printf("%s given back (exit %d)\n", plainText(name), code)
 	switch {
 	case wasLost:
@@ -685,6 +690,7 @@ func runUnderClaim(name, me, runID string, args []string, leaseUntil, where, mac
 	case remote && code == heavy.ExitStalled:
 		notQueued("the run never started on " + plainText(machine))
 	}
+	stopLog() // the tee ends before the process does
 	if code != 0 {
 		exitFn(code)
 	}

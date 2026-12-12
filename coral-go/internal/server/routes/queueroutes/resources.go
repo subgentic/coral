@@ -303,6 +303,7 @@ type agentBody struct {
 	RunPID       int     `json:"run_pid,omitempty"`    // a claim --run: the coral-board process that runs the command; believed only from this computer, so a killed run frees its share (#21800)
 	ParentPID    int     `json:"parent_pid,omitempty"` // a claim by an agent: the shell that ran coral-board (a job in the background keeps the slot while it runs, #13718)
 	ExitCode     *int    `json:"exit_code,omitempty"`  // release of a claim --run: how the run ended, so an agent waiting on it is told (#24452)
+	Log          string  `json:"log,omitempty"`        // release of a claim --run: the path of the run's full-output log on the caller's computer, which the "ended" notice names (task #26109)
 	Stage        *string `json:"stage,omitempty"`      // renew: how far a claim --run sent to another machine got before its command started ("" clears it, #23727)
 }
 
@@ -396,7 +397,7 @@ func (h *ResourcesHandler) Release(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if runID != "" && !queued && !body.KeepPlace && h.Wake != nil {
-		h.Wake(r.Context(), who, FinishedRunText(name, body.ExitCode)) // an agent that parked on `coral-board wait` for its run is woken with the result; one that is not parked is not interrupted
+		h.Wake(r.Context(), who, FinishedRunTextLog(name, body.ExitCode, runLogFrom(r, body.Log))) // an agent that parked on `coral-board wait` for its run is woken with the result; one that is not parked is not interrupted
 	}
 	routekit.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "left_line": queued && !body.KeepPlace})
 }
@@ -782,9 +783,34 @@ func localRunPID(r *http.Request, pid int) int {
 
 // FinishedRunText is the one line an agent waiting on its run is woken with (task #24452).
 func FinishedRunText(resource string, exit *int) string {
+	return FinishedRunTextLog(resource, exit, "")
+}
+
+// runLogFrom is the log path a release names, when it can be believed and typed back safely: from this computer only (a path told through the Hub is another machine's), absolute, plain
+// characters only (the notice is typed into a terminal: no quote, parenthesis, backtick, dollar or control character), at most 300 of them. Anything else: "", and the notice leaves the path out.
+func runLogFrom(r *http.Request, p string) string {
+	if p == "" || len(p) > 300 || r.Header.Get(tunnel.ViaHeader) != "" || !hooks.FromLoopback(r) {
+		return ""
+	}
+	if !strings.HasPrefix(p, "/") && !(len(p) > 2 && p[1] == ':' && (p[2] == '\\' || p[2] == '/')) {
+		return ""
+	}
+	for _, c := range p {
+		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || strings.ContainsRune("/\\:._-+@ ", c)) {
+			return ""
+		}
+	}
+	return p
+}
+
+// FinishedRunTextLog is FinishedRunText with the path of the run's full-output log, when the caller kept one: a filter after --run cannot cut what the log holds.
+func FinishedRunTextLog(resource string, exit *int, log string) string {
 	how := "ended"
 	if exit != nil {
 		how = fmt.Sprintf("ended with exit %d", *exit) // no parentheses: PowerShell reads (...) in a typed line as a command to run (TestTypedNoticeCensus on Windows, task #24972)
+	}
+	if log != "" {
+		return "[Coral] Your run on " + board.TypedLabel(resource) + " " + how + ". Its full output is in " + log + ". Read its output."
 	}
 	return "[Coral] Your run on " + board.TypedLabel(resource) + " " + how + ". Read its output."
 }
