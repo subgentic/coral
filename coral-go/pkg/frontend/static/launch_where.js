@@ -86,7 +86,7 @@ async function read(p, mine) {
     drawComputer(p);
     const server = _effectiveServer(launch.server), dir = p.input.value.trim();
     if (!dir) { p.host.hidden = true; p.host.replaceChildren(); p.blockers = []; announce(p); return; }
-    p.host.hidden = false;
+    if (p.kind !== 'team') p.host.hidden = false; // New team shows its check only when something needs the person (task #24302): while it reads (a sign-in ask takes seconds) the box stays as it was, not an empty box (task #26114)
     let where;
     try { where = await ask(server, '/api/launch/where', { path: dir }); } catch { if (p.seq === mine) draw(p, null, [], null, '', null); return; }
     if (p.seq !== mine) return;
