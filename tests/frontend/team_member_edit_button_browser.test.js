@@ -27,13 +27,13 @@ const { coralReady } = require('./helpers/wait');
             const start = await roles();
             assert.deepEqual(start.slice(0, 3), ['Orchestrator', 'Lead', 'Reviewer'], `${w}: the default team`);
             // one button per row, named Edit <name>, no chevron, no menu, 44 px
-            const rows = await ev(`[...document.querySelectorAll('#team-agents-list .team-agent-row')].map(r => { const bs = [...r.querySelectorAll('button')].filter(b => b.getClientRects().length); const role = r.querySelector('.team-agent-role-name').textContent; const rb = bs[0] && bs[0].getBoundingClientRect(), rr = r.getBoundingClientRect(); return { role, n: bs.length, name: bs[0] && (bs[0].getAttribute('aria-label') || bs[0].textContent), text: bs[0] && bs[0].textContent.trim(), h: rb && Math.round(rb.height), w: rb && Math.round(rb.width), atEnd: rb && rr.right - rb.right < 24, chev: !!r.querySelector('.team-agent-chev'), menu: !!r.querySelector('.team-agent-menu-btn, [role=menu], [data-dir]') }; })`);
+            const rows = await ev(`[...document.querySelectorAll('#team-agents-list .team-agent-row')].map(r => { const bs = [...r.querySelectorAll('button')].filter(b => b.getClientRects().length); const role = r.querySelector('.team-agent-role-name').textContent; const last = bs[bs.length - 1], rb = last && last.getBoundingClientRect(), rr = r.getBoundingClientRect(); return { role, n: bs.length, del: !!r.querySelector('.team-agent-delete-btn:not([hidden])'), name: bs[0] && (bs[0].getAttribute('aria-label') || bs[0].textContent), text: bs[0] && bs[0].textContent.trim(), h: rb && Math.round(rb.height), w: rb && Math.round(rb.width), atEnd: rb && rr.right - rb.right < 24, chev: !!r.querySelector('.team-agent-chev'), menu: !!r.querySelector('.team-agent-menu-btn, [role=menu], [data-dir]') }; })`);
             for (const r of rows) {
-                assert.equal(r.n, 1, `${w}: ${r.role} has exactly one button`);
+                assert.equal(r.n, r.role === 'Orchestrator' ? 1 : 2, `${w}: ${r.role} has Edit, and Remove beside it (not on the Orchestrator, task #26025)`);
                 assert.equal(r.name, `Edit ${r.role}`, `${w}: its name`);
                 assert.equal(r.text, 'Edit', `${w}: it says Edit`);
                 assert.ok(!r.chev && !r.menu, `${w}: ${r.role} has no chevron and no menu`);
-                assert.ok(r.atEnd, `${w}: ${r.role}: Edit is at the row's end`);
+                assert.ok(r.atEnd, `${w}: ${r.role}: the last button is at the row's end`);
                 if (mobile) assert.ok(r.h >= 44 && r.w >= 44, `${w}: Edit is 44 px: ${r.w}x${r.h}`);
             }
             // Alt+ArrowDown moves the focused row down and says so; Alt+ArrowUp moves it back; the order is the form's (the list)

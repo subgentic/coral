@@ -132,8 +132,8 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
         });
         await S.run('step 2: each row has one Edit button (no menu, no Move buttons); Edit member holds Remove from team, and the Orchestrator has none (#10836)', async () => {
             const roles = await ev(`window.__nt.roles(window.__nt.dlg(${N.team}))`);
-            const info = await ev(`window.__nt.rows(window.__nt.dlg(${N.team})).map(b => ({ n: [...b.closest('.team-agent-row').querySelectorAll('button')].filter(window.__na.vis).length, popup: b.getAttribute('aria-haspopup') }))`);
-            assert.ok(info.every(i => i.n === 1 && !i.popup), `one button each: ${JSON.stringify(info)}`);
+            const info = await ev(`window.__nt.rows(window.__nt.dlg(${N.team})).map(b => ({ n: [...b.closest('.team-agent-row').querySelectorAll('button')].filter(window.__na.vis).length, popup: b.getAttribute('aria-haspopup'), orch: window.__na.name(b) === 'Edit Orchestrator' }))`);
+            assert.ok(info.every(i => i.n === (i.orch ? 1 : 2) && !i.popup), `Edit, and Remove beside it but not on the Orchestrator (task #26025): ${JSON.stringify(info)}`);
             const removeShown = async role => { await ev(`window.__nt.rows(window.__nt.dlg(${N.team})).find(b => window.__na.name(b) === 'Edit ' + ${JSON.stringify(role)}).click(); true`); await settle(400); const shown = await ev(`(() => { const b = document.getElementById('launch-agent-remove'); return b.getClientRects().length > 0 && getComputedStyle(b).visibility !== 'hidden'; })()`); await ev(`document.getElementById('launch-agent-cancel').click(); true`); await settle(300); return shown; };
             assert.equal(await removeShown(roles[0]), false, 'the Orchestrator cannot be removed');
             assert.equal(await removeShown(roles[roles.length - 1]), true, 'the last member has Remove from team in Edit member');
