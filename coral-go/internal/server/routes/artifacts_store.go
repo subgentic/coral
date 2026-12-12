@@ -123,9 +123,13 @@ func parseStoreCap(v string) (int64, bool) {
 // artifacts/sessions), which the cap doesn't cover (#3553; Settings shows them). Not in the
 // tunnel table: this computer only.
 func (h *SessionsHandler) getArtifactStore(w http.ResponseWriter, r *http.Request) {
+	h.getArtifactStoreUsing(w, r, &diffSizes)
+}
+
+func (h *SessionsHandler) getArtifactStoreUsing(w http.ResponseWriter, r *http.Request, diffs *diffSizeCache) {
 	coralDir := h.cfg.CoralDir()
 	b, n, max := storeFor(coralDir).size()
-	tb, tn, sb, sn := cachedDiffStoreSizes(coralDir)
+	tb, tn, sb, sn := diffs.cached(coralDir)
 	out := map[string]any{
 		"bytes": b, "objects": n, "max_bytes": max,
 		"diffs_measured": false,
@@ -162,7 +166,9 @@ func (h *SessionsHandler) getArtifactStore(w http.ResponseWriter, r *http.Reques
 	writeJSON(w, http.StatusOK, out)
 }
 
-var diffSizes struct {
+var diffSizes diffSizeCache
+
+type diffSizeCache struct {
 	sync.Mutex
 	dir    string
 	at     time.Time
@@ -172,10 +178,14 @@ var diffSizes struct {
 
 // Settings reads only already-counted diff totals. A deep recount refreshes them.
 func cachedDiffStoreSizes(dir string) (tb, tn, sb, sn int64) {
-	diffSizes.Lock()
-	defer diffSizes.Unlock()
-	if diffSizes.dir == dir {
-		return diffSizes.tb, diffSizes.tn, diffSizes.sb, diffSizes.sn
+	return diffSizes.cached(dir)
+}
+
+func (d *diffSizeCache) cached(dir string) (tb, tn, sb, sn int64) {
+	d.Lock()
+	defer d.Unlock()
+	if d.dir == dir {
+		return d.tb, d.tn, d.sb, d.sn
 	}
 	return
 }
