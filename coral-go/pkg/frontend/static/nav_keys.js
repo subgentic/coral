@@ -60,7 +60,7 @@ export function searchAllChats() {
 export function moveAgent(by) {
     const rows = [...document.querySelectorAll('.session-group-item[data-session-id]')].filter(r => r.getClientRects().length && r.dataset.name);
     const at = rows.findIndex(r => r.getAttribute('aria-current') === 'true'), to = rows[(at + by + rows.length) % rows.length] || null;
-    if (to) window.selectLiveSession(to.dataset.name, to.dataset.agentType, to.dataset.sessionId, to.dataset.server || '', { pointer: false }); // the keyboard stays where it is: the next press moves on (a message box would keep the arrows)
+    if (to) window.selectLiveSession(to.dataset.name, to.dataset.agentType, to.dataset.sessionId, to.dataset.server || '', { focusChat: true }); // the keyboard goes to its message box (task #25989); the next press moves on from the empty box too (shortcuts.js)
 }
 export function moveTeam(by) {
     const teams = [...new Set((state.liveSessions || []).map(s => sessionTeamKey(s)).filter(Boolean))];
