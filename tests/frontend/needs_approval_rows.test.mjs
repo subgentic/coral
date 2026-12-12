@@ -76,3 +76,18 @@ test('the rows are put back when the list is redrawn in its holder, and only its
     holder.remove(); other.remove();
     N.readOutcome('questions', 'w-1', true);
 });
+
+test('a computer\'s row stays while its refused read is read again and the new answer\'s code is still being read (task #26018)', async () => {
+    state.hub = true; state.servers = [{ id: 'r-1', label: 'Reread box', status: 'online' }];
+    N.readOutcome('questions', 'r-1', false, refused('operator_only'));
+    await settle();
+    assert.equal(R.approvalRows().length, 1, 'the row is there');
+    // the read runs again (the phone Inbox reads more often) and the refusal is a new Response whose body is not read yet
+    let release; const slow = new Response('{}', { status: 403 });
+    slow.clone = () => ({ json: () => new Promise(r => { release = () => r({ code: 'operator_only' }); }) });
+    N.readOutcome('questions', 'r-1', false, slow);
+    assert.equal(R.approvalRows().length, 1, 'no moment without the row while the new code is read');
+    release(); await new Promise(r => setTimeout(r, 30));
+    assert.equal(R.approvalRows().length, 1, 'and still there after it is read');
+    N.readOutcome('questions', 'r-1', true);
+});

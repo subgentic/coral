@@ -6,6 +6,8 @@ import { el } from './dom_el.js';
 import { readGaps } from './needs_incomplete.js';
 
 const codes = new WeakMap(); // a refused Response -> its code ('' when it has none or it is not a code), once read
+const known = new Map(); // a computer -> the last code it gave: kept while the next refusal's body is read, so a read that runs again does not take its row away for a moment (task #26018)
+const note = (source, res) => { if (res && !codes.has(res)) { codes.set(res, ''); codeOf(res).then(c => { const was = known.get(source); codes.set(res, c); known.set(source, c); if (c || was) redraw(); }); } return (res && codes.get(res)) || known.get(source) || ''; };
 
 /** The code a refused body gives (operator_only, owner_only, ...), or '' when it has none or it is not a code. */
 export async function codeOf(response) {
@@ -21,8 +23,7 @@ export const labelOf = id => (state.servers || []).find(s => s.id === id)?.label
 export function refusedNote(gaps, clean, redraw) {
     const named = gaps.map(g => {
         const res = g.res && typeof g.res.clone === 'function' ? g.res : null;
-        if (res && !codes.has(res)) { codes.set(res, ''); codeOf(res).then(c => { if (c) { codes.set(res, c); redraw(); } }); }
-        return { source: clean(labelOf(g.source)), code: res ? codes.get(res) : '' };
+        return { source: clean(labelOf(g.source)), code: note(g.source, res) };
     });
     const names = [...new Set(named.map(g => g.source + (g.code ? ` (${g.code})` : '')))];
     const unsigned = [...new Set(named.filter(g => g.code === 'operator_only').map(g => g.source))];
@@ -39,8 +40,7 @@ function unapprovedComputers(gaps) {
     for (const g of gaps) {
         if (!g.refused || g.source === 'local') continue;
         const res = g.res && typeof g.res.clone === 'function' ? g.res : null;
-        if (res && !codes.has(res)) { codes.set(res, ''); codeOf(res).then(c => { if (c) { codes.set(res, c); redraw(); } }); }
-        if (res && codes.get(res) === 'operator_only') named.set(g.source, clean(labelOf(g.source)));
+        if (note(g.source, res) === 'operator_only') named.set(g.source, clean(labelOf(g.source)));
     }
     return [...named].map(([source, label]) => ({ source, label }));
 }
