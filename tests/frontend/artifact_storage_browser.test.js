@@ -41,6 +41,9 @@ const check = (label, ok, detail) => { results.push(!!ok); console.log(`[${ok ? 
 
         // Settings: the store by age, and Prune/Shrink check first.
         await ev(`window.showSettingsModal(); true`);
+        // the breakdown is read on Recount storage since task #26033 (opening Settings reads only the bookkeeping totals)
+        await until(`!!document.getElementById('settings-storage-recount')`, 'the Recount storage button');
+        await ev(`document.getElementById('settings-storage-recount').click(); true`);
         await until(`/by age: /i.test((document.getElementById('settings-storage-detail') || {}).textContent || '')`, 'the breakdown'); // the text says "Artifacts by age:": this wait looked for "By age: ", never matched, and cost its whole timeout every run
         const detail = await ev(`document.getElementById('settings-storage-detail').textContent`);
         check('Settings shows the store by age', /Artifacts by age: <1d /.test(detail) && /Task diffs by age: /.test(detail), JSON.stringify(detail));

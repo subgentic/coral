@@ -102,6 +102,10 @@ const check = (label, ok, detail) => { results.push(!!ok); console.log(`[${ok ? 
         // Settings: the store's size, the diffs on their own lines, the limit.
         await ev(`window.showSettingsModal(); true`);
         await until(`/ of 20\\.0 GiB/.test((document.getElementById('settings-artifact-store-size') || {}).textContent || '')`, 'the size lines');
+        // the diffs are measured on Recount storage since task #26033 (opening Settings reads only the bookkeeping totals)
+        await until(`!!document.getElementById('settings-storage-recount')`, 'the Recount storage button');
+        await ev(`document.getElementById('settings-storage-recount').click(); true`);
+        await until(`/Diffs: /.test((document.getElementById('settings-artifact-store-size') || {}).textContent || '')`, 'the diffs line after Recount storage');
         const sizes = await ev(`({ text: document.getElementById('settings-artifact-store-size').innerText, limit: document.getElementById('settings-artifact-store-max').value })`);
         check('Settings shows the artifacts against the limit (the 20 GiB default), and the diffs',
             /^.* of 20\.0 GiB/m.test(sizes.text) && /Diffs: .* in \d+ files?/.test(sizes.text) && sizes.limit === '20', JSON.stringify(sizes));

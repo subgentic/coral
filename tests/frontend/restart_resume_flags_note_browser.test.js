@@ -27,13 +27,13 @@ const BASE = require('./test_base').BASE;
         await waitFor(`document.getElementById('restart-flags').hidden`, 'the line goes with the settings step', 4000);
         console.log('   ok Restart: ' + r.slice(0, 120));
 
-        // Resume: a Codex chat; Default plus a mode, then the saved default.
-        await ev(`(() => { const m = document.getElementById('resume-modal'); m.dataset.agentType = 'codex'; const s = document.getElementById('resume-mode'); s.replaceChildren(...[['', 'Saved default'], ['bypassPermissions', 'Bypass permissions'], ['default', 'Default']].map(([v, t]) => new Option(t, v))); document.getElementById('resume-mode-row').hidden = false; return true; })()`);
+        // Resume: a Codex chat; Bypass, then Plan, then the saved default.
+        await ev(`(() => { const m = document.getElementById('resume-modal'); m.dataset.agentType = 'codex'; const s = document.getElementById('resume-mode'); s.replaceChildren(...[['', 'Saved default'], ['bypassPermissions', 'Bypass permissions'], ['plan', 'Plan']].map(([v, t]) => new Option(t, v))); document.getElementById('resume-mode-row').hidden = false; return true; })()`);
         const pick = v => ev(`(() => { const s = document.getElementById('resume-mode'); s.value = ${JSON.stringify(v)}; window.syncResumeModeNote(); return true; })()`);
         await pick('bypassPermissions');
         await waitFor(`(document.getElementById('resume-flags').textContent || '').includes('Adds')`, 'the flags for Bypass', 8000);
         const b = await ev(`document.getElementById('resume-flags').textContent`); // the modal is not opened here: its text, not its box
-        await pick('default');
+        await pick('plan'); // not Default: Codex's Default is full access since task #26030, the same flags as Bypass
         await waitFor(`(document.getElementById('resume-flags').textContent || '') !== ${JSON.stringify(b)} && !document.getElementById('resume-flags').hidden`, 'the line follows the pick', 8000);
         await pick('');
         await waitFor(`document.getElementById('resume-flags').hidden`, 'the saved default has no line', 4000);
