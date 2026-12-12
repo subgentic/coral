@@ -64,23 +64,27 @@ function teamKeysOnServer(sessions, boardKeys, server) {
 }
 const teams = () => (isCloud() ? teamKeysOnServer(state.liveSessions, boards.keys, machineNow()) : spendTeamKeys(state.liveSessions, false, boards.keys)).sort((a, b) => teamLabel(a).localeCompare(teamLabel(b)));
 const pageTeam = () => document.getElementById('cost-team')?.value || ''; // the page bar's Team select (#21111): "" is every team
-/** The team an All-teams Operator interaction or Team communication shows (task #26177; the Operator's v2.1.43 photo: All teams showed an empty team that sorts first). The Operator's own actions by
- *  team in the period (GET /api/analytics/inbox-vs-chat, the Operator's, counts only; most first), else the team with the most agents on the list; null when neither says (the caller keeps its old pick). */
-let busyMemo = { sig: '', at: 0, p: null }; // one answer a period, computer and team list for a minute: every later open and refresh draws at once, as before (analytics_tabs: a late draw must not land on a newer one)
-function busiestTeam(list) {
-    const sig = [P.periodSig(), machineNow(), ...list].join('|');
-    if (busyMemo.sig !== sig || Date.now() - busyMemo.at > 60000) busyMemo = { sig, at: Date.now(), p: readBusiest(list) };
-    return busyMemo.p;
+/** The team an All-teams Operator interaction or Team communication shows (task #26177; the Operator's v2.1.43 photo: All teams showed an empty team that sorts first): the team the Operator
+ *  stepped into most in the period (GET /api/analytics/inbox-vs-chat, the Operator's own counts), else the team with the most agents on the list, else the old pick. The tab never waits for that read
+ *  (task #26203: on the Hub a second open during the wait drew "No team has a board yet" and the team was never read): it draws with what it knows and moves when the read names another team. */
+let touchMemo = { sig: '', at: 0, p: null, v: undefined }; // the touches read, one a period, computer and team list for a minute
+function touchedSig(list) { return [P.periodSig(), machineNow(), ...list].join('|'); }
+function touchedTeam(list) {
+    const sig = touchedSig(list);
+    if (touchMemo.sig !== sig || Date.now() - touchMemo.at > 60000) { const memo = touchMemo = { sig, at: Date.now(), p: null, v: undefined }; memo.p = readTouched(list).then(v => (memo.v = v)); }
+    return touchMemo.p;
 }
-async function readBusiest(list) {
+async function readTouched(list) {
     const server = machineNow(), on = k => normServer(splitKey(k).server) === normServer(server);
-    if (!list.length) return null;
-    if (!noComputerInCloud() && machineOnline(server)) {
-        try {
-            const r = await serverFetch(server, `/api/analytics/inbox-vs-chat?${daysParam()}`);
-            if (r.ok) for (const t of (await r.json()).counts?.teams || []) { const key = (t.inbox || 0) + (t.chat || 0) > 0 && list.find(k => on(k) && splitKey(k).name === t.team); if (key) return { key, why: 'touched' }; }
-        } catch { /* the agents below say instead */ }
-    }
+    if (!list.length || noComputerInCloud() || !machineOnline(server)) return null;
+    try {
+        const r = await serverFetch(server, `/api/analytics/inbox-vs-chat?${daysParam()}`);
+        if (r.ok) for (const t of (await r.json()).counts?.teams || []) { const key = (t.inbox || 0) + (t.chat || 0) > 0 && list.find(k => on(k) && splitKey(k).name === t.team); if (key) return key; }
+    } catch { /* the agents say instead */ }
+    return null;
+}
+function busiestNow(list) { // what is known without waiting: a touches read already in, else the team with the most agents
+    if (touchMemo.sig === touchedSig(list) && touchMemo.v) return { key: touchMemo.v, why: 'touched' };
     const n = new Map();
     for (const s of state.liveSessions || []) { const key = sessionTeamKey(s); if (list.includes(key)) n.set(key, (n.get(key) || 0) + 1); }
     const [best] = [...n].sort((a, b) => b[1] - a[1] || teamLabel(a[0]).localeCompare(teamLabel(b[0])));
@@ -92,16 +96,19 @@ const todayUTC = () => new Date().toISOString().slice(0, 10);
 export async function showTab(key, host, force = false) {
     if (!tabs[key]) return;
     hosts[key] = host;
-    const m = tabs[key], turn = m.showSeq = (m.showSeq || 0) + 1; // a later open of this tab wins over one still reading
+    const m = tabs[key];
     if (key === IVC) await readBoards(); // every team unless one is chosen
     else if (key !== 'usage' && key !== RQ) {
         await readBoards();
         const list = teams(), saved = isCloud() ? '' : browserLocal.get(TEAM_KEY) || '';
         if (pageTeam() && list.includes(pageTeam())) { m.team = pageTeam(); m.why = ''; } // a tab of one team: the page bar's team
         else { // All teams (task #26177): the team the Operator touched most in the period, else the one with the most agents; never the first by name when it is empty and another is not
-            const busy = await busiestTeam(list);
-            if (turn !== m.showSeq) return;
+            const busy = busiestNow(list);
             m.team = busy ? busy.key : list.includes(m.team) ? m.team : (list.includes(saved) ? saved : (list[0] || '')); m.why = busy ? busy.why : '';
+            if (m.why !== 'touched') touchedTeam(list).then(hit => { // the read moves the tab when it names another team, if All teams is still picked and the team still listed
+                if (!hit || hit === m.team || pageTeam() || hosts[key] !== host || !teams().includes(hit)) return;
+                m.team = hit; m.why = 'touched'; m.sig = P.periodSig() + '|' + pageTeam(); draw(key); load(key);
+            });
         }
     }
     m.sig = P.periodSig() + '|' + pageTeam(); // what the read was for: another period or team reads again

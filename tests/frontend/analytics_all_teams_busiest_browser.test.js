@@ -38,6 +38,7 @@ const { coralReady } = require('./helpers/wait');
         for (const [key, tile] of [['operator', /Operator board posts\s*([0-9]+)/], ['comm', null]]) {
             await open(key);
             await waitFor(`/is one team's/.test(document.querySelector('#cost-${key} .atab-team-note')?.textContent || '')`, key + ': the one-team note', 10000);
+            await waitFor(`/stepped into most/.test(document.querySelector('#cost-${key} .atab-team-note')?.textContent || '')`, key + ': the touches read is in', 5000).catch(() => {}); // the tab draws at once and moves when the read names the team (task #26203); the checks below say what it settled on
             if (tile) await waitFor(`/Operator board posts\\s*[0-9]/.test(document.getElementById('cost-${key}').textContent.replace(/\\s+/g, ' '))`, key + ': its numbers', 10000);
             await shot('analytics-all-teams-' + key); // before the checks: the shot shows what the tab drew, also when a check fails
             const note = await text(`#cost-${key} .atab-team-note`);
