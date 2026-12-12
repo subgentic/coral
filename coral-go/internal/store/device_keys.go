@@ -525,3 +525,16 @@ func (s *SessionStore) WasRemoved(ctx context.Context, kid string) (bool, error)
 	}
 	return reason.String == DeviceRemoved, err
 }
+
+// Relay signatures between computers (#21890, slice 4): a verified relay's nonce is kept in the same persisted table as the device-key nonces (it survives a restart: MUST D), under its own pool, one share per sending computer
+// (its signing key's fingerprint) so one chatty or hostile computer cannot use the room of another or of the owner's device keys. A full pool refuses the new relay and never drops a live nonce.
+const (
+	RelayNonceSenderShare = 200
+	RelayNoncePoolShare   = 1000
+)
+
+// RecordRelayNonce is RecordNonce for a relay: counted under the "relay:" pool and the sender's own share.
+func (s *SessionStore) RecordRelayNonce(ctx context.Context, nonce, senderSigFP string, now time.Time, window time.Duration) error {
+	pool := "relay:"
+	return s.recordNonce(ctx, nonce, pool+senderSigFP, pool, RelayNonceSenderShare, RelayNoncePoolShare, now, window)
+}
