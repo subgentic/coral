@@ -88,10 +88,12 @@ func (h *CloudHandler) TunnelLink(w http.ResponseWriter, r *http.Request) {
 	}
 	out := struct {
 		Link     string `json:"link"`
-		Computer string `json:"computer,omitempty"` // this computer's own key id, for the Hub's signer to say which pinned computer it signs for (#21331); left out when there is no key yet, never empty
+		SigFP    string `json:"computer_sig_fp,omitempty"` // fingerprint of this computer's Ed25519 signing key (#21890); left out when there is none, never empty
+		Computer string `json:"computer,omitempty"`        // this computer's own key id, for the Hub's signer to say which pinned computer it signs for (#21331); left out when there is no key yet, never empty
 	}{Link: v.LinkID}
 	if m := h.manager(); m != nil {
 		out.Computer = m.ComputerID()
+		out.SigFP = m.ComputerSigFP()
 	}
 	writeJSON(w, http.StatusOK, out)
 }

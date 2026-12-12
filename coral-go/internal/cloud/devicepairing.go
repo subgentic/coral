@@ -64,6 +64,14 @@ func (m *Manager) ComputerID() string {
 	return m.o.ComputerKey.Computer()
 }
 
+// ComputerSigFP is the fingerprint of this computer's Ed25519 signing key (#21890, 43-character base64url SHA-256 of the public key); empty when there is no signing key. A hash of a public key, never the key.
+func (m *Manager) ComputerSigFP() string {
+	if m.o.ComputerSignKey == nil {
+		return ""
+	}
+	return m.o.ComputerSignKey.Fingerprint()
+}
+
 // PairingSecretHeld reports whether a live secret is held (tests and the start of a pairing; it says nothing of the value).
 func (m *Manager) PairingSecretHeld() bool {
 	m.pair.mu.Lock()

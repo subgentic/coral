@@ -55,6 +55,16 @@ func TestTheLinkReadAlsoNamesThisComputersOwnKey(t *testing.T) {
 	assert.Regexp(t, regexp.MustCompile(`^[A-Za-z0-9_-]{43}$`), out["computer"])
 	assert.NotContains(t, raw, string(key.Pub()), "only the id, never the key")
 
+	// #21890: with a signing key too, its fingerprint (never the key) is named beside the computer id
+	sk, err := devicekey.LoadOrCreateComputerSignKey(t.TempDir())
+	require.NoError(t, err)
+	r.srv.SetCloud(cloud.New(cloud.Options{HubURL: "https://hub.example.invalid", Store: cs, ComputerKey: key, ComputerSignKey: sk, Logger: slog.New(slog.DiscardHandler)}))
+	code, out, raw = read(owner)
+	require.Equal(t, 200, code, raw)
+	assert.Equal(t, map[string]string{"link": lk.LinkID, "computer": key.Computer(), "computer_sig_fp": sk.Fingerprint()}, out)
+	assert.NotEqual(t, out["computer"], out["computer_sig_fp"])
+	assert.NotContains(t, raw, string(sk.Pub()), "only the fingerprint, never the key")
+
 	// not the owner, not through the Hub: refused, and the id is in no refusal
 	for who, hdr := range map[string]map[string]string{
 		"a grantee":       {tunnel.ViaHeader: cloud.ViaSecret(), tunnel.HubUserHeader: "hub-user-9999ffff", tunnel.LinkHeader: lk.LinkID},
