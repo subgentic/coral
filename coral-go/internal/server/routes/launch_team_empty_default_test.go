@@ -38,7 +38,7 @@ func TestATeamMemberWithNothingChosenSendsNoAutoFlags(t *testing.T) {
 
 				cmd := lastSentCommand(rig.term)
 				require.Contains(t, cmd, fake, "the member's CLI was typed")
-				for _, bad := range []string{"--full-auto", "--dangerously-bypass-approvals-and-sandbox", "--dangerously-skip-permissions", "bypassPermissions", "danger-full-access"} {
+				for _, bad := range []string{"--full-auto", "--dangerously-skip-permissions", "bypassPermissions", "danger-full-access"} { // Codex's Auto is the bypass flag (task #26030)
 					assert.False(t, strings.Contains(cmd, bad), "%s: must not send %q: %s", cli, bad, cmd)
 				}
 				switch {
@@ -48,7 +48,7 @@ func TestATeamMemberWithNothingChosenSendsNoAutoFlags(t *testing.T) {
 					assert.Contains(t, cmd, "--permission-mode default")
 					assert.NotContains(t, cmd, "--permission-mode auto")
 				default: // Codex: nothing chosen and an explicit Default are both Auto (#21335), inside its sandbox
-					assert.Contains(t, cmd, "--sandbox workspace-write -a never", "Codex stays in its sandbox")
+					assert.Contains(t, cmd, "--dangerously-bypass-approvals-and-sandbox", "Codex's Auto is full access (task #26030)")
 				}
 			})
 		}

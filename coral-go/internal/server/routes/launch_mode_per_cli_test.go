@@ -58,10 +58,10 @@ func TestALaunchRecordsOnlyAModeItsCLIHas(t *testing.T) {
 			"auto": {"auto", "--permission-mode auto"}, "bypassPermissions": {"bypassPermissions", "--permission-mode bypassPermissions"}, "dontAsk": {"dontAsk", "--permission-mode dontAsk"},
 		},
 		at.Codex: {
-			"default": {"default", "-c sandbox_workspace_write.network_access=true --sandbox workspace-write -a never"}, "plan": {"plan", "--sandbox read-only -a on-request"}, // Default is Auto for Codex (#21335)
+			"default": {"default", "--dangerously-bypass-approvals-and-sandbox"}, "plan": {"plan", "--sandbox read-only -a on-request"}, // Default is Auto for Codex (#21335)
 			"acceptEdits": {"acceptEdits", "--sandbox workspace-write -a on-request"}, // a saved Accept edits is a choice to be asked: it is recorded as Accept edits and runs workspace writes that ask, never Auto (#21335)
-			"auto":        {"auto", "-c sandbox_workspace_write.network_access=true --sandbox workspace-write -a never"}, "bypassPermissions": {"bypassPermissions", "--dangerously-bypass-approvals-and-sandbox"},
-			"dontAsk": {"dontAsk", "-c sandbox_workspace_write.network_access=true --sandbox workspace-write -a never"},
+			"auto":        {"auto", "--dangerously-bypass-approvals-and-sandbox"}, "bypassPermissions": {"bypassPermissions", "--dangerously-bypass-approvals-and-sandbox"},
+			"dontAsk": {"dontAsk", "--dangerously-bypass-approvals-and-sandbox"},
 		},
 		at.Agy: { // Antigravity: its Auto is agy's own --mode auto, only for an agy whose --help lists it (this stub lists nothing, so the command has no flag and it asks), never the skip flag it was before #14741; Don't ask is still Plan
 			"default": {"default", ""}, "plan": {"plan", "--mode plan"}, "acceptEdits": {"acceptEdits", "--mode accept-edits"},

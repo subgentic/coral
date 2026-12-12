@@ -43,6 +43,7 @@ type LaunchParams struct {
 	Hooks             map[string]interface{} // per-agent hooks to merge into settings (Claude-native) or fire via runner (Antigravity/Codex)
 	CLIPath           string                 // custom path to agent binary (empty = default from PATH)
 	PermissionMode    string                 // --permission-mode value (empty or "default" means omit the flag)
+	CustomModeFlags   bool                   // the flags are a custom permission mode's (#15950): the person's own sandbox and approval pair, never read as Auto (task #26030)
 	KeepFullAccess    bool                   // the Operator's "Keep Full access when this agent restarts" for a Codex agent (#14061): every launch is the bypass switch alone, whatever the capabilities, the mode and the stored flags say
 	PermissionPreview bool                   // LaunchPermissionArgs (#15719): only the permission arguments are wanted, so nothing is run to build the line (no CLI is asked its version)
 	CoralDir          string                 // path to coral data directory (~/.coral) for CA cert location

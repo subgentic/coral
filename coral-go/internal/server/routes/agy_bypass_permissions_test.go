@@ -421,7 +421,7 @@ func TestPermissionModeFromFlags_TableTest_NeverWidens(t *testing.T) {
 			expectedMode: "auto",
 			agyFlags:     nil,
 			claudeFlags:  []string{"--permission-mode", "auto"},
-			codexFlags:   []string{"--sandbox", "workspace-write", "-a", "never"},
+			codexFlags:   []string{"--dangerously-bypass-approvals-and-sandbox"},
 		},
 		{
 			name:         "yolo alias",
@@ -485,7 +485,7 @@ func TestPermissionModeFromFlags_TableTest_NeverWidens(t *testing.T) {
 			expectedMode: "dontAsk",
 			agyFlags:     []string{"--mode", "plan"}, // Don't ask is Plan for agy, as the launch types it (#14772)
 			claudeFlags:  []string{"--permission-mode", "dontAsk"},
-			codexFlags:   []string{"--sandbox", "workspace-write", "-a", "never"},
+			codexFlags:   []string{"--dangerously-bypass-approvals-and-sandbox"},
 		},
 		{
 			name:         "permission-mode auto",
@@ -493,7 +493,7 @@ func TestPermissionModeFromFlags_TableTest_NeverWidens(t *testing.T) {
 			expectedMode: "auto",
 			agyFlags:     nil,
 			claudeFlags:  []string{"--permission-mode", "auto"},
-			codexFlags:   []string{"--sandbox", "workspace-write", "-a", "never"},
+			codexFlags:   []string{"--dangerously-bypass-approvals-and-sandbox"},
 		},
 		{
 			name:         "permission-mode weird (unknown string)",
@@ -567,10 +567,13 @@ func TestPermissionModeFromFlags_TableTest_NeverWidens(t *testing.T) {
 			for _, agType := range []string{at.Agy, at.Gemini, "antigravity", at.Codex, at.Claude} {
 				flags := agent.PermissionFlagsForAgent(agType, mode)
 				if tc.expectedMode != "bypassPermissions" {
+					codexFull := agType == at.Codex && (mode == "auto" || mode == "dontAsk") // Codex's Auto is full access (task #26030)
 					assert.NotContains(t, flags, "--dangerously-skip-permissions",
 						"flags for %s under non-bypass mode %q must never bypass permissions", agType, mode)
-					assert.NotContains(t, flags, "--dangerously-bypass-approvals-and-sandbox",
-						"flags for %s under non-bypass mode %q must never bypass sandbox/approvals", agType, mode)
+					if !codexFull {
+						assert.NotContains(t, flags, "--dangerously-bypass-approvals-and-sandbox",
+							"flags for %s under non-bypass mode %q must never bypass sandbox/approvals", agType, mode)
+					}
 				}
 			}
 		})

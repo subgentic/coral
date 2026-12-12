@@ -100,19 +100,14 @@ func TestAClaudeLaunchWithNoChosenPermissionModeStartsInAuto(t *testing.T) {
 	require.NoError(t, rig.ss.SetSetting(ctx, agent.CLIPathSettingKey(at.Codex), fakeClaude))
 	cmd, stored = launch(map[string]any{"agent_type": at.Codex})
 	assert.Equal(t, "auto", stored)
-	assert.Contains(t, cmd, "--sandbox workspace-write -a never")
-	assert.Contains(t, cmd, "sandbox_workspace_write.network_access=true")
-	assert.NotContains(t, cmd, "dangerously-bypass")
+	assert.Contains(t, cmd, "--dangerously-bypass-approvals-and-sandbox", "Codex's Auto is full access (task #26030)")
+	assert.NotContains(t, cmd, "--sandbox ")
 	for _, saved := range []string{"bypassPermissions", "default", "plan"} {
 		require.NoError(t, rig.ss.SetSetting(ctx, "default_permission_mode", saved))
 		cmd, stored = launch(map[string]any{"agent_type": at.Codex})
 		assert.Equal(t, saved, stored)
-		if saved == "default" { // Default is Auto for Codex (#21335)
-			assert.Contains(t, cmd, "sandbox_workspace_write.network_access=true")
-		} else {
-			assert.NotContains(t, cmd, "sandbox_workspace_write.network_access=true")
-		}
-		if saved == "bypassPermissions" {
+		assert.NotContains(t, cmd, "sandbox_workspace_write.network_access=true", "no sandbox is left to open the network of")
+		if saved == "bypassPermissions" || saved == "default" { // Default is Auto for Codex (#21335), and Auto is full access
 			assert.Contains(t, cmd, "--dangerously-bypass-approvals-and-sandbox")
 		}
 		if saved == "plan" {

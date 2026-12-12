@@ -184,6 +184,7 @@ func (h *SessionsHandler) resolveCustomMode(ctx context.Context, agentType strin
 	p.PermissionMode = "default"
 	if extra != nil {
 		p.Flags = append(append([]string{}, p.Flags...), extra...)
+		p.CustomModeFlags = true
 	}
 	return note
 }

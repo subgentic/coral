@@ -443,7 +443,7 @@ const codexApproveForMeMin = "0.163.0"
 // codexAutoPick reports whether the launch is Codex's Auto pick, the one --approve-for-me stands in for: the Auto mode, or the flags the dashboard turns Auto into (--sandbox workspace-write -a never,
 // --full-auto). The same pair set only by an agent's capabilities (Shell with no deny, on a Default pick) is not: that agent was set up to run unattended, and nobody reviews for it.
 func codexAutoPick(params LaunchParams, userFlags []string) bool {
-	if params.KeepFullAccess {
+	if params.KeepFullAccess || params.CustomModeFlags {
 		return false
 	}
 	defaultPick := false
