@@ -124,8 +124,12 @@ type firstPromptCache struct {
 	prompt       string
 }
 
-// NewSessionReader creates a new JSONL session reader.
-func NewSessionReader() *SessionReader {
+// NewSessionReader creates a reader, or reuses the supplied server-owned reader.
+// Sharing is explicit so independent servers and tests never share transcript state.
+func NewSessionReader(shared ...*SessionReader) *SessionReader {
+	if len(shared) > 0 && shared[0] != nil {
+		return shared[0]
+	}
 	return &SessionReader{
 		cache:        make(map[string]*sessionCache),
 		firstPrompts: make(map[string]*firstPromptCache),

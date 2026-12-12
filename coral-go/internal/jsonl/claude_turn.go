@@ -68,24 +68,7 @@ func (r *SessionReader) scanClaudeTranscript(sessionID, workingDir string) claud
 		c.claudeState.apiErr = ClaudeAPIError{}
 		c.claudeState.permMode, c.claudeState.permAt = "", time.Time{}
 	}
-	consume := func(line []byte) {
-		if v := claudeLineVersion(line); v != "" {
-			c.claudeState.version = v
-		}
-		if m, e := claudeLineModelEffort(line); m != "" {
-			c.claudeState.model = m
-			c.claudeState.effort = e // the level of the same turn: "" when it recorded none, so a stale one is not shown (#4969)
-			c.claudeState.turnAt = claudeLineTime(line)
-		}
-		if t := claudeLineMainAssistantTime(line); !t.IsZero() {
-			c.claudeState.assistantAt = t
-		}
-		if m := claudeLinePermissionMode(line); m != "" {
-			c.claudeState.permMode, c.claudeState.permAt = m, claudeLineTime(line)
-		}
-		updateClaudeTurnState(&c.claudeState, line)
-		updateClaudeAPIError(&c.claudeState.apiErr, line)
-	}
+	consume := func(line []byte) { updateClaudeTranscriptState(&c.claudeState, line) }
 	// Every field is the newest value in the file, so a transcript not read before is read from its end, in longer and longer
 	// tails, until the turn end, the version and the model each have a value (a model comes from an assistant record, so the API
 	// error, the latest user or assistant record's, is the file's too): the same state as the whole file gives, without decoding
@@ -320,4 +303,24 @@ func claudeMessageText(raw json.RawMessage) string {
 		}
 	}
 	return b.String()
+}
+
+// Malformed optional fields must not suppress otherwise valid metadata.
+func updateClaudeTranscriptLegacy(state *claudeTurnCache, line []byte) {
+	if v := claudeLineVersion(line); v != "" {
+		state.version = v
+	}
+	if m, e := claudeLineModelEffort(line); m != "" {
+		state.model = m
+		state.effort = e // the level of the same turn: "" when it recorded none, so a stale one is not shown (#4969)
+		state.turnAt = claudeLineTime(line)
+	}
+	if t := claudeLineMainAssistantTime(line); !t.IsZero() {
+		state.assistantAt = t
+	}
+	if m := claudeLinePermissionMode(line); m != "" {
+		state.permMode, state.permAt = m, claudeLineTime(line)
+	}
+	updateClaudeTurnState(state, line)
+	updateClaudeAPIError(&state.apiErr, line)
 }

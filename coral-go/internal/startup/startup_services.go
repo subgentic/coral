@@ -230,7 +230,7 @@ func startIndexingServices(ctx context.Context, cfg *config.Config, srv *server.
 	gitguard.Init(cfg.CoralDir()) // the folders paused for being slow to read, kept across restarts (#13079)
 	gitPoller := background.NewGitPoller(gitStore, agentRT, time.Duration(cfg.GitPollerIntervalS)*time.Second)
 	gitPoller.SetLandingWatch(landingWatch)
-	gitPoller.SetCurrentDirFn(background.NewCurrentDirReader(jsonl.NewSessionReader().CurrentDirectory)) // the branch, commit and changed files are those of the worktree an agent has moved to (#11704)
+	gitPoller.SetCurrentDirFn(background.NewCurrentDirReader(jsonl.NewSessionReader(srv.TranscriptReader()).CurrentDirectory)) // the branch, commit and changed files are those of the worktree an agent has moved to (#11704)
 	// the Branches tab's worktree snapshot: the poller reads it, the route serves it (goal #11)
 	branchesCollector := branches.New()
 	gitPoller.SetBranches(branchesCollector)
@@ -277,7 +277,7 @@ func startScheduler(ctx context.Context, cfg *config.Config, srv *server.Server,
 		got, err := taskStore.SessionsWithAnyEvent(ctx, []string{sessionID})
 		return err != nil || got[sessionID] // a read that fails never judges a run
 	})
-	resultReader := jsonl.NewSessionReader()
+	resultReader := jsonl.NewSessionReader(srv.TranscriptReader())
 	scheduler.SetResultReader(runResultReader(resultReader, secrets.Redactor()))
 	scheduler.SetAgentWaiting(background.AgentWaitingFromEvents(taskStore)) // a run that runs out of time at a prompt says so (#14772)
 	scheduler.SetSessionTurn(taskStore.SessionTurn)                         // a scheduled prompt run finishes on its agent's accepted turn end (#7090)
@@ -330,7 +330,7 @@ func startBoardServices(ctx context.Context, cfg *config.Config, srv *server.Ser
 	boardSettings, _ := sessStore.GetSettings(ctx)
 	if boardHealthMonitorEnabled(boardSettings) {
 		// Every 5 minutes; each team's own interval (10 by default) decides when its check goes.
-		healthMonitor := background.NewBoardHealthMonitor(srv.BoardStore(), 5*time.Minute)
+		healthMonitor := background.NewBoardHealthMonitor(srv.BoardStore(), 5*time.Minute, srv.TranscriptReader())
 		healthMonitor.SetAgents(taskStore, agentRT, discoverFn)
 		healthMonitor.SetLandingWatch(landingWatch)
 		healthMonitor.SetResourceQueue(srv.ResourceQueue()) // a wait in the mac-heavy line is a queue wait, not a wait on the agent ahead (#13707)
@@ -357,7 +357,7 @@ func startBoardServices(ctx context.Context, cfg *config.Config, srv *server.Ser
 	limitResumer.SetAgents(taskStore, agentRT, discoverFn, func(ctx context.Context) bool {
 		st, err := sessStore.GetSettings(ctx)
 		return err == nil && background.AutoResumeAtLimitResetEnabled(st)
-	})
+	}, srv.TranscriptReader())
 	safeGo(ctx, "limit_resume", func() { limitResumer.Run(ctx) })
 
 	// The agents' limit waits are counted for the cost page (#21020), whether or not Coral resumes at the reset: each wait, and how it ended (at the reset, early, or neither).
@@ -373,7 +373,7 @@ func startBoardServices(ctx context.Context, cfg *config.Config, srv *server.Ser
 				}
 			}
 			return teams
-		})
+		}, srv.TranscriptReader())
 		safeGo(ctx, "limit_counter", func() { limitCounter.Run(ctx) })
 	}
 
@@ -425,7 +425,7 @@ func startAgentServices(ctx context.Context, db *store.DB, srv *server.Server, a
 
 	// Goal generator — keeps a short, current goal line for every live agent
 	// from its transcript (auto_goals setting, on unless "false")
-	goalGenerator := background.NewGoalGenerator(sessStore, taskStore, 30*time.Second)
+	goalGenerator := background.NewGoalGenerator(sessStore, taskStore, 30*time.Second, srv.TranscriptReader())
 	goalGenerator.SetMetricsStore(store.NewGoalMetricsStore(db))
 	safeGo(ctx, "goal_generator", func() { goalGenerator.Run(ctx) })
 	srv.SetGoalGenerator(goalGenerator)

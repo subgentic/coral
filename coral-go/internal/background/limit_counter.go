@@ -71,16 +71,16 @@ func NewLimitCounter(interval time.Duration, store limitWaitSink) *LimitCounter 
 }
 
 // SetAgents wires the counter to the agents (rt for the screens, discover for who is running) and to the teams.
-func (c *LimitCounter) SetAgents(rt AgentRuntime, discover func(context.Context) ([]AgentInfo, error), teamOf func(context.Context) map[string]string) {
+func (c *LimitCounter) SetAgents(rt AgentRuntime, discover func(context.Context) ([]AgentInfo, error), teamOf func(context.Context) map[string]string, shared ...*jsonl.SessionReader) {
 	c.discover = discover
 	c.teamOf = teamOf
-	c.state = limitStateReader(rt)
+	c.state = limitStateReader(rt, shared...)
 }
 
 // limitStateReader reads whether an agent is stopped by a usage limit and when it resets, from the same sources as the live row's usage_limit mark.
-func limitStateReader(rt AgentRuntime) func(ctx context.Context, a AgentInfo, now time.Time) (time.Time, bool) {
+func limitStateReader(rt AgentRuntime, shared ...*jsonl.SessionReader) func(ctx context.Context, a AgentInfo, now time.Time) (time.Time, bool) {
 	screen := screenLimit(rt)
-	reader := jsonl.NewSessionReader()
+	reader := jsonl.NewSessionReader(shared...)
 	return func(ctx context.Context, a AgentInfo, now time.Time) (time.Time, bool) {
 		switch a.AgentType {
 		case at.Claude, "":
