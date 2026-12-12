@@ -1,5 +1,43 @@
 # Release Notes
 
+## v2.1.44 — Usage-limit card in chat, clear launch-folder refusals, lighter Inbox lists
+
+Task numbers in brackets. Built on v2.1.43. A prerelease until the Operator approves it.
+
+### Changes
+
+#### What you will notice first
+
+- **Claude's usage-limit menu is a card in chat**: its choices are buttons, the credits ask comes first, and Not now sends Esc (#26131).
+- **A launch folder macOS keeps Coral out of is refused with a reason**: an agent started in Desktop, Documents, Downloads or iCloud before you let Coral see them used to die at once ("Operation not permitted"). The launch now stops and tells you to open Privacy & Security in macOS System Settings, turn Coral on under Files & Folders (or Full Disk Access), and try again. Typing a finished launch command again says to use Restart or Retry (#26133, #26145, #26194).
+- **Codex on a computer that forbids Full access starts as Approve for me**: Coral reads the same requirements files Codex does (administrator, managed preferences, a business plan's cached requirements), so the agent no longer stops on every command. A remote Codex row keeps its own computer's note (#26137, #26166).
+- **Needs you dates a request that has no start time**: a permission, question or plan with no waiting time (from Coral Hub on a phone) sorts and shows by when this browser first saw it, instead of sinking below days-old files (#26175).
+- **The HTML preview opens once**: the frame goes into its zoom box before it loads, so a preview is no longer built twice (#26132).
+- **Sidebar rows stay put when hover controls appear** (#26136).
+- **New team shows no empty setup-check box** while it reads the folder (#26114).
+
+#### Lighter and faster
+
+- **Team artifacts list and Inbox facets**: rows are no longer copied for each request (288 MB to 108 MB per Inbox request on 22,000 artifacts), an unchanged poll reuses the page it built, and at most two builds run at once (#26142, #26161).
+- **Auto-sleep scans each board's mentions once**, and not at all while the board has not moved (#26151).
+- **Transcripts**: the agy session id is cached by path, size and time, and unchanged Codex rollouts with no messages are skipped (#26152).
+
+### Under the hood
+
+- **Device keys (#21890), off by default**: each computer gets its own Ed25519 signing key and owner certificate; relayed cross-computer messages are signed and checked in shadow mode (counted, never refused), with relay grants, computer revokes and a replay cache. A new Require signed relays switch at this computer (off by default) accepts only signed relays when on.
+- A relayed message body is capped, and a relayed message body with extra bytes after the JSON is now refused as invalid JSON.
+- Codex requirements files are read at most 1 MiB each (#26166).
+
+### Test and gate fixes in this release
+
+- `phone_polish_walk31` seeds its question and waits for the review header (#26104). `activity_file_open` waits for Settings' Back (#26103). Routes tests pass the launch-folder reader, OS and Codex probe in instead of setting package variables. `inbox_waiting_since` asserts the first-seen time (#26175). The start-page size budget is raised for the usage-limit card and the Codex note (+170 bytes gzipped). The join, logged-path and terminal-send censuses list the new Codex requirements reader and the usage-limit menu, and its warnings log paths through logsafe.
+
+### Known issues
+
+- Downgrading to v2.1.38 is not clean (the stored times are in one format since v2.1.39, #25671); stay on v2.1.44 or restore the data folder from before the upgrade.
+- Share by email does nothing until `DROPBOX_SHARE_APP_KEY` is set. Share to Google is experimental and off by default.
+- On a phone through Coral Hub, a request's time is when the browser first saw it until the Hub sends `waiting_since`.
+
 ## v2.1.43 — Lighter on CPU and memory, and full logs for resource runs
 
 Task numbers in brackets. Built on v2.1.42. A prerelease until the Operator approves it.
