@@ -36,7 +36,7 @@ func TestARestartWithAPickedModeRestartsInIt(t *testing.T) {
 		{"claude bypass to default", "claude", str("bypassPermissions"), nil, str("default"), "default", "--permission-mode default", "dangerously-skip-permissions"},
 		{"claude default to bypass", "claude", str("default"), nil, str("bypassPermissions"), "bypassPermissions", "--permission-mode bypassPermissions", ""},
 		{"claude bypass by flag only to default", "claude", nil, []string{"--dangerously-skip-permissions"}, str("default"), "default", "--permission-mode default", "dangerously-skip-permissions"},
-		{"codex bypass to default", "codex", str("bypassPermissions"), []string{"--dangerously-bypass-approvals-and-sandbox"}, str("default"), "default", "", "dangerously-bypass-approvals-and-sandbox"},
+		{"codex bypass to plan", "codex", str("bypassPermissions"), []string{"--dangerously-bypass-approvals-and-sandbox"}, str("plan"), "plan", "--sandbox read-only", "dangerously-bypass-approvals-and-sandbox"}, // Codex's Default is full access now (task #26030), so Plan is the pick that leaves it
 		{"codex default to bypass", "codex", str("default"), nil, str("bypassPermissions"), "bypassPermissions", "--dangerously-bypass-approvals-and-sandbox", ""},
 		{"claude no pick keeps the stored bypass", "claude", str("bypassPermissions"), nil, nil, "bypassPermissions", "--permission-mode bypassPermissions", ""},
 		{"claude an empty pick is no pick", "claude", str("bypassPermissions"), nil, str(""), "bypassPermissions", "--permission-mode bypassPermissions", ""},

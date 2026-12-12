@@ -182,6 +182,7 @@ func (h *SessionsHandler) launchSession(ctx context.Context, spec launchSpec) (_
 		launchMode, launchParams.PermissionMode = "default", "default"
 		if extra != nil {
 			launchParams.Flags = append(append([]string{}, launchParams.Flags...), extra...)
+			launchParams.CustomModeFlags = true // the person's own sandbox pair: never read as Auto (task #26030)
 		} else {
 			recordedMode = "default"
 		}

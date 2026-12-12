@@ -48,7 +48,7 @@ func TestAnUnsetSavedDefaultMeansTheShippedDefaultAndASavedDefaultWinsEverywhere
 			fake := stubScript(t, filepath.Join(t.TempDir(), "mock-"+cli), "#!/bin/sh\nexit 0\n")
 			ctx := context.Background()
 			require.NoError(t, rig.ss.SetSetting(ctx, agent.CLIPathSettingKey(cli), fake))
-			shipped := map[string]string{at.Claude: "--permission-mode auto", at.Codex: "--sandbox workspace-write -a never"}[cli]
+			shipped := map[string]string{at.Claude: "--permission-mode auto", at.Codex: "--dangerously-bypass-approvals-and-sandbox"}[cli]
 			single := func(board string) string {
 				b, _ := json.Marshal(map[string]any{"agent_type": cli, "working_dir": rig.workdir, "board_name": board, "new_board": true})
 				rec := httptest.NewRecorder()
@@ -299,7 +299,7 @@ func TestATeamMemberThatNamesNoModeIsSpawnedWithEachTypesMapping(t *testing.T) {
 		wantStore string
 	}{
 		{at.Claude, []string{"--permission-mode auto"}, []string{"bypassPermissions", "skip-permissions"}, "auto"},
-		{at.Codex, []string{"--sandbox workspace-write -a never"}, []string{"--dangerously-bypass-approvals-and-sandbox", "danger-full-access"}, "auto"},
+		{at.Codex, []string{"--dangerously-bypass-approvals-and-sandbox"}, []string{"--sandbox", "danger-full-access"}, "auto"}, // Codex's Auto is full access (task #26030)
 		{at.Hermes, []string{"--yolo"}, nil, "bypassPermissions"},
 		{at.Agy, nil, []string{"--dangerously-skip-permissions", "--yolo"}, "auto"}, // #14741: Auto; this stub CLI lists no --mode auto, so its line has no mode flag (it asks) and never a skip flag
 	} {
@@ -339,7 +339,7 @@ func TestATeamMemberThatNamesNoModeIsSpawnedWithEachTypesMapping(t *testing.T) {
 // A caller the Operator keeps in Full access (Keep Full access, #14061) reads as rank 3 whatever its stored mode says, so its member may be started in Bypass; a caller without the choice and with a lower
 // mode may not (Security's INFO on #14336).
 func TestAKeepFullAccessCallerMayStartABypassMember(t *testing.T) {
-	mode := "default"
+	mode := "acceptEdits" // Codex's Default is full access now (task #26030), so a caller that asks is the one below Bypass
 	ls := &store.LiveSession{SessionID: "s", AgentType: at.Codex, PermissionMode: &mode}
 	kept := authorityFromRow(ls, true)
 	assert.Equal(t, rankOpen, kept.Rank)
@@ -365,7 +365,8 @@ func TestClaudeLikeIsOnlyTheTypesWithClaudesModes(t *testing.T) {
 	// a Don't ask Claude with a bare shell allow runs commands unasked: open. The others are ranked by their own mode, never by a Claude allow list.
 	assert.Equal(t, rankOpen, effectiveRank(at.Claude, "dontAsk", shell, false))
 	assert.Equal(t, rankAsks, effectiveRank(at.Hermes, "dontAsk", shell, false), "Hermes has no Don't ask: it asks")
-	assert.NotEqual(t, rankOpen, effectiveRank(at.Codex, "dontAsk", shell, false), "Codex's Don't ask stays in its sandbox")
+	assert.Equal(t, rankOpen, effectiveRank(at.Codex, "dontAsk", shell, false), "Codex's Don't ask is full access (task #26030)")
+	assert.NotEqual(t, rankOpen, effectiveRank(at.Codex, "dontAsk", &agent.Capabilities{Allow: []string{"file_read", "file_write"}}, false), "a capability set that restricts narrows it to the sandbox")
 	assert.Equal(t, rankAsks, effectiveRank(at.Agy, "dontAsk", &agent.Capabilities{Allow: []string{"file_read"}}, false), "agy has no Don't ask flag")
 	// and as a CALLER a Hermes row in dontAsk is ranked by Hermes's own table (asks), not lowered or raised by the Claude rule
 	mode := "dontAsk"
