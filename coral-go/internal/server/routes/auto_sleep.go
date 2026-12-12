@@ -277,12 +277,12 @@ func (h *SessionsHandler) parkedInWait(ctx context.Context, project, member stri
 }
 
 func (h *SessionsHandler) claimedTaskOf(ctx context.Context, project, member string) bool {
-	tasks, err := h.bs.ListTasks(ctx, project)
+	tasks, err := h.bs.OwnedOpenTasks(ctx, project)
 	if err != nil {
 		return true
 	}
 	for _, t := range tasks {
-		if t.AssignedTo != nil && board.SameIdentity(*t.AssignedTo, member) && (t.Status == "in_progress" || t.Status == "review" || t.Status == "pending" && !t.GoalHeld) {
+		if board.SameIdentity(t.AssignedTo, member) && (t.Status == "in_progress" || t.Status == "review" || t.Status == "pending" && !t.GoalHeld) {
 			return true
 		}
 	}

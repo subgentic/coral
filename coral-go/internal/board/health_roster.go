@@ -276,7 +276,7 @@ func (s *Store) AutoAsleepNeeds(ctx context.Context, boards map[string]bool) ([]
 		if err != nil {
 			continue
 		}
-		tasks, _ := s.ListTasks(ctx, project)
+		tasks, _ := s.OwnedOpenTasks(ctx, project)
 		for _, sub := range subs {
 			if !auto[sub.SubscriberID] || sub.SessionName == "" {
 				continue
@@ -286,7 +286,7 @@ func (s *Store) AutoAsleepNeeds(ctx context.Context, boards map[string]bool) ([]
 				need = true
 			}
 			for _, t := range tasks {
-				if t.Status == "pending" && !t.GoalHeld && t.AssignedTo != nil && SameIdentity(*t.AssignedTo, sub.SubscriberID) {
+				if t.Status == "pending" && !t.GoalHeld && SameIdentity(t.AssignedTo, sub.SubscriberID) {
 					need = true
 				}
 			}
