@@ -649,3 +649,30 @@ func TestHub_OwnerStampCapabilityNeedsBothHalves(t *testing.T) {
 	}, 3*time.Second, 10*time.Millisecond, "the stamp of each computer: both halves only")
 	assert.Equal(t, want, got)
 }
+
+// Task #26166: a remote Codex row's codex_full_access_off (the "Approve for me" note) is the remote computer's own answer: the hub carries it as the remote sent it and never computes it
+// with this computer's probe, so a Full access policy here neither adds the note to a remote row nor takes it from one.
+func TestHub_RemoteRowKeepsItsOwnFullAccessOffNote(t *testing.T) {
+	off := sess("with-note", "a-1")
+	off["agent_type"] = "codex"
+	off["codex_full_access_off"] = map[string]any{"key": "Mode: ", "text": "Approve for me", "policy": true}
+	plain := sess("no-note", "a-2")
+	plain["agent_type"] = "codex"
+	plain["codex_full_access_off"] = nil
+	a := newFakeRemote(t, off, plain)
+	a.noFeed = true
+	reg := newFakeRegistry()
+	reg.put("a", a.URL)
+	h := fastHub(reg)
+	startHub(t, h)
+	require.Eventually(t, func() bool { return len(h.Snapshot().Sessions) == 2 }, 3*time.Second, 20*time.Millisecond)
+	for _, s := range h.Snapshot().Sessions {
+		note, has := s["codex_full_access_off"]
+		require.True(t, has, s["name"])
+		if s["name"] == "with-note" {
+			assert.Equal(t, "Approve for me", note.(map[string]any)["text"])
+		} else {
+			assert.Nil(t, note)
+		}
+	}
+}
