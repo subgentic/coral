@@ -71,7 +71,12 @@ func TestPTYQuietLaunchStartsTheAgentWithoutItsLineOnScreen(t *testing.T) {
 	_, err = os.Stat(tokenFile)
 	assert.True(t, os.IsNotExist(err), "the shell removed the token file")
 	gone, _ := filepath.Glob(filepath.Join(dir, "coral-command-*.sh"))
-	assert.Empty(t, gone, "the script removed itself")
+	assert.LessOrEqual(t, len(gone), 1)
+	for _, f := range gone {
+		b, _ := os.ReadFile(f)
+		assert.Contains(t, string(b), "already started this agent", "what is left of the script is its note (task #26133)")
+		assert.NotContains(t, string(b), "CORAL_QUIET_MARKER_LONG_NAME", "the command is gone from it")
+	}
 }
 
 func TestPTYQuietLaunchScriptIsKeptWhenAskedAndHoldsNoTokenValue(t *testing.T) {

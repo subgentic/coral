@@ -14,10 +14,20 @@ const InlineLimit = 900
 
 // ShellScript writes command to a private script (mode 0700, in the per-user temp folder, named
 // coral-command-<digits>.sh, which Sweep recognises) and returns the short command that sources it:
-// ". '<path>'". The script removes itself before running the command; the caller runs cleanup when
+// ". '<path>'". The script swaps itself for a one-line note (SpentNote) before running the command, so the command is gone from disk and a second sourcing explains itself; the caller runs cleanup when
 // the delivery fails, so a script that was never sourced does not stay behind.
 func ShellScript(command string) (invocation string, cleanup func(), err error) {
 	return shellScript(command, false)
+}
+
+// SpentNote is what a script says when it is sourced a second time, after it has run: a person's up-arrow and Enter, once the agent has exited, ran the same line again and met
+// ".: no such file or directory" (a new Mac, task #26133). The note says what happened and what to do; the command itself is gone from the file.
+const SpentNote = "Coral already started this agent from that line, and the line can only run once. Use Restart (or Retry) on the agent in Coral."
+
+// spentLine is the first line of a script: it swaps the file for SpentNote (a new file moved over it, so the shell reading this very script keeps reading its own, unchanged copy) and
+// falls back to removing the file when it cannot.
+func spentLine(path string) string {
+	return "{ printf 'echo %s\\n' " + Quote(Quote(SpentNote)) + " > " + Quote(path+".spent") + " && mv -f -- " + Quote(path+".spent") + " " + Quote(path) + "; } 2>/dev/null || rm -f -- " + Quote(path+".spent") + " " + Quote(path)
 }
 
 // ClearScreen is what a quiet launch script prints first: erase the screen and the scrollback (ESC[3J: tmux and a terminal emulator drop their history, and the PTY backend's replay buffer
@@ -73,7 +83,7 @@ func shellScript(command string, keep bool) (invocation string, cleanup func(), 
 	}
 	content := "#!/bin/sh\n"
 	if !keep {
-		content += "rm -f -- " + Quote(path) + "\n"
+		content += spentLine(path) + "\n"
 	}
 	content += command + "\n"
 	if _, err := file.WriteString(content); err != nil {

@@ -39,9 +39,19 @@ func TestShellScriptHandoff(t *testing.T) {
 	got, err := os.ReadFile(out)
 	require.NoError(t, err)
 	assert.Equal(t, "ran", string(got))
+	spent, err := os.ReadFile(scripts[0])
+	require.NoError(t, err)
+	assert.NotContains(t, string(spent), command, "the command is gone from the file")
+	assert.Contains(t, string(spent), SpentNote, "the file says it has run")
+	// a second sourcing (an up-arrow and Enter after the agent exited) explains itself and runs nothing (task #26133)
+	again, err := exec.Command("sh", "-c", inv).CombinedOutput()
+	require.NoError(t, err)
+	assert.Equal(t, SpentNote+"\n", string(again))
+	left0, _ := filepath.Glob(filepath.Join(dir, "coral-command-*"))
+	assert.Equal(t, []string{scripts[0]}, left0, "no temporary file stays beside it")
+	cleanup() // removes the note
 	_, err = os.Stat(scripts[0])
-	assert.True(t, os.IsNotExist(err), "the script removed itself")
-	cleanup() // already gone: harmless
+	assert.True(t, os.IsNotExist(err))
 
 	// One that was never sourced is removed by the cleanup.
 	_, cleanup, err = ShellScript("true")
