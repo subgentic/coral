@@ -9,7 +9,7 @@ const { connect } = require('./agent_view_harness');
 const { install: installNT, N, T, openNewTeam, stubModels } = require('./helpers/new_team');
 const { fillFirstTask } = require('./helpers/first_task');
 const BASE = require('./test_base').BASE;
-const { removeBoards } = require('./helpers/board_cleanup');
+const { removeBoards, removeTeams } = require('./helpers/board_cleanup');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
@@ -32,6 +32,9 @@ const { removeBoards } = require('./helpers/board_cleanup');
             await t.click('button', N.next); await t.step(3); await fillFirstTask(ev); await t.click('button', N.launch);
             await waitFor(`window.__launchBody`, `${w}: the launch request`, 8000);
             made.push(await ev(`window.__launchBody.board_name`));
+            // the board is keyed by the id the launch answers with (b-...), not its name: keep both, so the finally removes what the launch made
+            await waitFor(`!!(window.__launchResult && window.__launchResult.board_id)`, `${w}: the launch answer`, 15000).catch(() => {});
+            made.push(await ev(`window.__launchResult && window.__launchResult.board_id`));
             // the page is the Orchestrator's own: its session is the one selected, the Agents tab's chat is showing, not the team page
             try {
                 await waitFor(`(async () => { const m = await import((window.__coralStatic || '/static/') + 'state.js'); const s = m.state.currentSession; const r = window.__launchResult, o = r && (r.agents || []).find(a => a.name === 'Orchestrator'); return !!s && s.type === 'live' && !!o && s.name === o.session_name; })()`, `${w}: the Orchestrator is the selected agent`, 30000);
@@ -41,7 +44,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
             else assert.notEqual(await ev(`document.activeElement && document.activeElement.id`), 'command-input', `${w}: a phone does not raise the keyboard`);
         }
     } finally {
-        try { await removeBoards(ev, made); } catch (e) {}
+        try { await removeTeams(ev, made); await removeBoards(ev, made); } catch (e) {} // the teams launch-team made, their agents, then their boards (#5343)
         for (const d of dirs) { try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) {} }
         try { await client.close(); } catch (e) {}
     }
