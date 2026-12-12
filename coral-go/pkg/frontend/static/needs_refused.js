@@ -2,6 +2,8 @@
  * the setup that fixes it. A refusal never means an older Coral: only a version answer (409) says to update. */
 
 import { state } from './state.js';
+import { el } from './dom_el.js';
+import { readGaps } from './needs_incomplete.js';
 
 const codes = new WeakMap(); // a refused Response -> its code ('' when it has none or it is not a code), once read
 
@@ -26,4 +28,49 @@ export function refusedNote(gaps, clean, redraw) {
     const unsigned = [...new Set(named.filter(g => g.code === 'operator_only').map(g => g.source))];
     const setup = unsigned.length ? ` Set up Approve through the hub for ${unsigned.join(', ')}: in Settings > Computers, open it and press Approve through this hub (Set up approvals for a computer added over SSH).` : '';
     return ` Refused by ${names.join(', ')}.${setup}`;
+}
+
+const clean = t => String(t).replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '');
+const redraw = () => document.dispatchEvent(new CustomEvent('coral:reviews-changed', { detail: { countsUnchanged: true } }));
+
+/** The computers whose items this hub could not read because it is not approved there: a read refused with operator_only (the hub could not sign for the person). A grantee's owner_only is not one. */
+function unapprovedComputers(gaps) {
+    const named = new Map();
+    for (const g of gaps) {
+        if (!g.refused || g.source === 'local') continue;
+        const res = g.res && typeof g.res.clone === 'function' ? g.res : null;
+        if (res && !codes.has(res)) { codes.set(res, ''); codeOf(res).then(c => { if (c) { codes.set(res, c); redraw(); } }); }
+        if (res && codes.get(res) === 'operator_only') named.set(g.source, clean(labelOf(g.source)));
+    }
+    return [...named].map(([source, label]) => ({ source, label }));
+}
+
+/** One plain row per such computer (task #25971): never a silent gap. */
+export function approvalRows() {
+    return unapprovedComputers(readGaps()).map(({ source, label }) => {
+        const row = el('div', 'goals-note needs-approval-row');
+        row.dataset.server = source;
+        row.setAttribute('role', 'status');
+        const text = el('span', null, `${label}: its items are hidden until this hub is approved there. Approve this hub on ${label} to see them. In Settings > Computers, open ${label} and press Approve through this hub (Set up approvals for a computer added over SSH). `);
+        const open = el('button', 'btn btn-quiet btn-small', 'Open Settings');
+        open.type = 'button';
+        open.addEventListener('click', () => window.showSettingsModal?.());
+        row.append(text, open);
+        return row;
+    });
+}
+
+/** Keeps the rows in the Needs you list that is drawn now. This module loads only once a computer refused a read, so the Inbox's own start code carries none of this: the list is redrawn by the Inbox, and the rows go back in after. */
+function sync() {
+    const host = document.querySelector('.inbox-needs-results');
+    if (!host) return;
+    const rows = approvalRows(), have = [...host.querySelectorAll(':scope > .needs-approval-row')];
+    if (rows.length === have.length && rows.every((r, i) => r.dataset.server === have[i].dataset.server && r.textContent === have[i].textContent)) return;
+    for (const n of have) n.remove();
+    host.prepend(...rows);
+}
+if (typeof document !== 'undefined' && document.body) {
+    new MutationObserver(sync).observe(document.body, { childList: true, subtree: true });
+    document.addEventListener('coral:reviews-changed', sync);
+    sync();
 }
