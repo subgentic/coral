@@ -30,7 +30,7 @@ func sizeFrame(cols, rows int) func(map[string]any) bool {
 	}
 }
 
-// #3422: the socket reports the pane's real size after terminal_hello, answers a resize with the
+// #3422: the socket reports the pane's real size before replay and terminal_hello, answers a resize with the
 // size the pane now has, and reports a resize made elsewhere (another client, tmux itself), so a
 // viewer that does not set the size can render at the pane's.
 func TestWSTerminal_ReportsThePaneSize(t *testing.T) {
@@ -46,7 +46,7 @@ func TestWSTerminal_ReportsThePaneSize(t *testing.T) {
 		return m["type"] == "terminal_size"
 	})
 	require.NotNil(t, first, "a terminal_size frame on open")
-	assert.Equal(t, []string{"terminal_hello", "terminal_size"}, order, "hello first (clients expect it), then the size")
+	assert.Equal(t, []string{"terminal_size"}, order, "size first, before the renderer consumes replay")
 	cols, rows := tmuxPaneSize(t, client.SocketPath, tmuxName)
 	assert.EqualValues(t, cols, first["cols"], "the pane's real width")
 	assert.EqualValues(t, rows, first["rows"], "the pane's real height")

@@ -56,9 +56,9 @@ func TestWSTerminal_InputWithAnIDIsAcknowledged(t *testing.T) {
 	conn, ctx, cancel := dialTerminalWS(t, server, tmuxName)
 	defer cancel()
 
-	hello := readWSFrame(t, ctx, conn, 5*time.Second, func(m map[string]any) bool { return true })
+	hello := readWSFrame(t, ctx, conn, 5*time.Second, frameType("terminal_hello"))
 	require.NotNil(t, hello, "a first text frame")
-	assert.Equal(t, "terminal_hello", hello["type"], "the first text frame announces acks: %v", hello)
+	assert.Equal(t, "terminal_hello", hello["type"], "the hello frame announces acks: %v", hello)
 	assert.Equal(t, true, hello["input_acks"])
 
 	sendTerminalJSON(t, ctx, conn, map[string]any{"type": "terminal_input", "data": "echo ACKED_$((40+2))", "id": 7})
