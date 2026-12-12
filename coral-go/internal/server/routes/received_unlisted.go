@@ -106,6 +106,7 @@ func (h *SessionsHandler) deleteUnlistedReceived(ctx context.Context, id string,
 	for _, path := range paths {
 		_ = os.Remove(path)
 	}
+	storeFor(dir).refreshReceived(id)
 	if err != nil {
 		return 0, false, "could not delete it"
 	}

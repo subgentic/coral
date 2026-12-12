@@ -115,7 +115,7 @@ func (h *BoardHandler) sweepPending(dir string) {
 		// An expired receipt stays: it is the memory of a stored file no board lists, which counts toward the received-files cap and which the
 		// Operator can delete in Settings (#4441). Only a record that is unreadable, or whose object is gone, is removed.
 		if !ok || !objectHereOrOffloaded(h.coralDir, p.Rec.ID) { // an object kept only in Dropbox is not gone (stage 6b, Security's 3e)
-			_ = os.Remove(path)
+			h.removePendingReceipt(path)
 		}
 	}
 }
@@ -158,7 +158,7 @@ func (h *BoardHandler) promotePending(target, src, relayID string, inboundID int
 		p.Rec.MessageID = inboundID
 		if first, have := h.crossTeamRecord("received", target, p.Rec.ID); have {
 			h.noteAlsoReceived(first, p.Rec)
-			_ = os.Remove(path)
+			h.removePendingReceipt(path)
 			files = append(files, listed{p.Arrived, p.Rec}) // stored here already, and it came with this message too
 			continue
 		}
@@ -166,7 +166,7 @@ func (h *BoardHandler) promotePending(target, src, relayID string, inboundID int
 			slog.Warn("cross-team artifact: could not record the received row", "board", target, "id", p.Rec.ID, "error", err)
 			continue
 		}
-		_ = os.Remove(path)
+		h.removePendingReceipt(path)
 		files = append(files, listed{p.Arrived, p.Rec})
 	}
 	// The message's own envelope lists them, in the order they arrived (the sender pushes them in the order it attached them), so the dashboard can show each (#5506).
@@ -248,4 +248,17 @@ func (h *BoardHandler) noteAlsoReceived(first, later crossTeamArtifactRecord) {
 	if h.bs != nil {
 		h.bs.NoteArtifactsChanged(first.Board) // the row shows where else the file came from (#13522: the kept list is built again when the revision moves)
 	}
+}
+
+// The filename retains the digest even when a corrupt record cannot be decoded.
+func (h *BoardHandler) removePendingReceipt(path string) {
+	if os.Remove(path) != nil {
+		return
+	}
+	name := filepath.Base(path)
+	if len(name) < 69 {
+		return
+	}
+	id := name[len(name)-69 : len(name)-5]
+	storeFor(h.coralDir).refreshReceived(id)
 }

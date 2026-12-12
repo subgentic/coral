@@ -41,14 +41,18 @@ const receivedUnlistedItems = 50
 // (#4440: a file's receipt waits for its message, and one whose message never comes stays stored and unlisted), so the cap covers both. The
 // unlisted ones, oldest first, are those with no received row anywhere, no agent's upload of the same bytes, and only expired pending
 // receipts; they are what the Operator may delete in Settings. A record that does not parse, whose name is not its id, or whose object is
-// gone counts for nothing (as every reader treats it).
+// gone counts for nothing for pending receipts. Listed rows count by receipt, including objects kept in Dropbox.
 func receivedUsage(coralDir string, now time.Time) (bytes int64, objects int, ids map[string]bool, unlisted []receivedObject) {
 	return receivedUsageContext(context.Background(), coralDir, now)
 }
 func receivedUsageContext(ctx context.Context, coralDir string, now time.Time) (bytes int64, objects int, ids map[string]bool, unlisted []receivedObject) {
 	return receivedUsageScan(ctx, coralDir, now, nil)
 }
-func receivedUsageScan(ctx context.Context, coralDir string, now time.Time, note func(string, int64)) (bytes int64, objects int, ids map[string]bool, unlisted []receivedObject) {
+func receivedUsageScan(ctx context.Context, coralDir string, now time.Time, note func(string, int64), onlyID ...string) (bytes int64, objects int, ids map[string]bool, unlisted []receivedObject) {
+	filter := ""
+	if len(onlyID) > 0 {
+		filter = onlyID[0]
+	}
 	ids = map[string]bool{}
 	if coralDir == "" {
 		return 0, 0, ids, nil
@@ -72,6 +76,9 @@ func receivedUsageScan(ctx context.Context, coralDir string, now time.Time, note
 				return
 			}
 			name := f.Name()
+			if filter != "" && name != filter+".json" {
+				continue
+			}
 			if f.IsDir() || len(name) != 64+len(".json") || name[64:] != ".json" || managedArtifactID("coral://artifacts/"+name[:64]) != name[:64] {
 				continue
 			}
@@ -102,7 +109,7 @@ func receivedUsageScan(ctx context.Context, coralDir string, now time.Time, note
 		expired bool
 	}
 	pend := map[string]*waiting{}
-	for _, path := range pendingRecordPathsContext(ctx, coralDir, "") {
+	for _, path := range pendingRecordPathsContext(ctx, coralDir, filter) {
 		if ctx.Err() != nil {
 			return
 		}
@@ -110,7 +117,7 @@ func receivedUsageScan(ctx context.Context, coralDir string, now time.Time, note
 		if !ok || managedArtifactID("coral://artifacts/"+p.Rec.ID) != p.Rec.ID || p.Rec.Size < 0 {
 			continue
 		}
-		if st, err := os.Lstat(filepath.Join(coralDir, "artifacts", "objects", p.Rec.ID)); err != nil || !st.Mode().IsRegular() {
+		if !objectHereOrOffloaded(coralDir, p.Rec.ID) {
 			continue
 		}
 		at, err := time.Parse(time.RFC3339, p.Rec.At)

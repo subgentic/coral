@@ -95,6 +95,7 @@ func deleteArtifactFilesLocked(coralDir, id string) (freed int64, records int, f
 			}
 		}
 	}
+	storeFor(coralDir).refreshReceived(id)
 	return freed, records, true, nil
 }
 
