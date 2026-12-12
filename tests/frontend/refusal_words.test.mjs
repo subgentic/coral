@@ -37,6 +37,14 @@ for (const body of [{ code: 'owner_only', error: 'This Hub is not approved to re
 }
 const e3 = await refusedError(json({ code: 'owner_only', error: 'Only the person who linked it can remove it.' }, 403));
 assert.equal(e3.message, 'Only the person who linked it can remove it.'); assert.equal(e3.code, 'owner_only');
+// task #26065: a remote server's sentence is shown at most 300 characters long, cut with an ellipsis (a long one, or one of emoji, is not split mid-character)
+const long = 'Refused: ' + 'word '.repeat(200);
+const cut = plainReason({ error: long }, 403);
+assert.ok([...cut].length <= 300 && cut.endsWith('\u2026') && long.startsWith(cut.slice(0, -1).trimEnd()), JSON.stringify(cut.length));
+const wide = plainReason({ message: '\u{1F600}'.repeat(400) }, 403);
+assert.ok([...wide].length <= 300 && wide.endsWith('\u2026') && !/[\uD800-\uDBFF]\u2026$/.test(wide), wide.length);
+assert.equal(plainReason({ error: 'x'.repeat(300) }, 403), 'x'.repeat(300), 'exactly 300 stays whole');
+assert.ok((await refusedError(json({ code: 'owner_only', error: long }, 403))).message.length <= 300);
 const e2 = await refusedError(new Response('<html>', { status: 502 }));
 assert.equal(e2.message, 'Not done (HTTP 502).'); assert.equal(e2.code, undefined);
 console.log('refusal_words: ok');
