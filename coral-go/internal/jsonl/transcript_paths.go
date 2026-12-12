@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/subgentic/coral/internal/agent"
@@ -626,7 +627,67 @@ func agyTranscriptCoralSessionID(path string) string {
 	return ""
 }
 
+// agyIDCache keeps what agyFileCoralSessionID found in each transcript, by path, size and mtime (task #26152): every pass over the live agy sessions opened each file,
+// scanned 25 lines and decoded each into a map. A changed file (size or mtime) is read again; an answer of "" is kept too, until the file changes.
+var agyIDCache agyIDCacheT
+
+// agyIDReads counts the files read for the answer, so that a test can see a cache hit.
+var agyIDReads atomic.Int64
+
+// agyIDCacheMax bounds the transcripts remembered.
+const agyIDCacheMax = 4096
+
+type agyIDEntry struct {
+	size    int64
+	modTime time.Time
+	id      string
+}
+
+type agyIDCacheT struct {
+	mu sync.Mutex
+	m  map[string]agyIDEntry
+}
+
+func (c *agyIDCacheT) reset() {
+	c.mu.Lock()
+	c.m = nil
+	c.mu.Unlock()
+}
+
+func (c *agyIDCacheT) get(path string, info os.FileInfo) (string, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	e, ok := c.m[path]
+	if !ok || e.size != info.Size() || !e.modTime.Equal(info.ModTime()) {
+		return "", false
+	}
+	return e.id, true
+}
+
+func (c *agyIDCacheT) put(path string, info os.FileInfo, id string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.m == nil || len(c.m) >= agyIDCacheMax {
+		c.m = map[string]agyIDEntry{} // emptied whole at the bound: the next pass fills it again from the files that are still live
+	}
+	c.m[path] = agyIDEntry{size: info.Size(), modTime: info.ModTime(), id: id}
+}
+
 func agyFileCoralSessionID(path string) string {
+	info, err := os.Stat(path)
+	if err != nil {
+		return ""
+	}
+	if id, ok := agyIDCache.get(path, info); ok {
+		return id
+	}
+	id := agyFileCoralSessionIDUncached(path)
+	agyIDCache.put(path, info, id)
+	return id
+}
+
+func agyFileCoralSessionIDUncached(path string) string {
+	agyIDReads.Add(1)
 	f, err := os.Open(path)
 	if err != nil {
 		return ""
@@ -634,19 +695,23 @@ func agyFileCoralSessionID(path string) string {
 	defer f.Close()
 
 	scanner := bufio.NewScanner(f)
-	scanner.Buffer(make([]byte, 1024*1024), 1024*1024)
+	scanner.Buffer(make([]byte, 64*1024), 1024*1024)
 	lineCount := 0
 	for scanner.Scan() {
 		lineCount++
 		if lineCount > 25 {
 			break
 		}
-		line := strings.TrimSpace(scanner.Text())
-		if line == "" {
+		line := bytes.TrimSpace(scanner.Bytes())
+		if len(line) == 0 {
+			continue
+		}
+		// A row that does not hold the marker text cannot give an id: it is not decoded.
+		if !bytes.Contains(line, []byte(at.CoralSessionMarkerPrefix)) {
 			continue
 		}
 		var entry map[string]any
-		if err := json.Unmarshal([]byte(line), &entry); err != nil {
+		if err := json.Unmarshal(line, &entry); err != nil {
 			continue
 		}
 		if sessionID := agent.ExtractCoralSessionID(entry); sessionID != "" {
