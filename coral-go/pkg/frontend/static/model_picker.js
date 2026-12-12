@@ -178,6 +178,20 @@ function applyAnswer(container, agentType, got) {
     return !!got.data.refreshing;
 }
 
+/** A provider's list as the member form ends up with it (task #26036: New team's Run settings offered Codex only "Default model" while member Edit listed nine): the server's answer, asked again while it
+ *  says it is refreshing (its first answer is then a short builtin list), cached as the form caches it. Null when the server gives none. */
+export async function modelListFor(server, agentType) {
+    let data = null;
+    for (let i = 0; i <= POLL_MAX; i++) {
+        try { const r = await serverFetch(server, `/api/agents/models?type=${encodeURIComponent(agentType)}`); data = r.ok ? await r.json().catch(() => null) : null; } catch { data = null; }
+        if (!data || !Array.isArray(data.models)) return readModelsCache(server, agentType) || null;
+        if (data.models.length) writeModelsCache(server, agentType, data);
+        if (!data.refreshing) break;
+        await new Promise(r => setTimeout(r, POLL_MS));
+    }
+    return data;
+}
+
 /** Load the list for the form's current agent type: the cached one at once, then the server's, polling while it says it is refreshing. */
 export async function loadModelPicker(container, agentType, { keepCurrent = false } = {}) {
     const { wrap, input, select } = parts(container);
