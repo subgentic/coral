@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/subgentic/coral/internal/background"
+	"github.com/subgentic/coral/internal/devicekey"
 	"github.com/subgentic/coral/internal/proxy"
 	"github.com/subgentic/coral/internal/ptymanager"
 	"github.com/subgentic/coral/internal/server/routes"
@@ -56,6 +57,13 @@ func (s *Server) configureBoardHandlers(h *routeHandlers) (*routes.BoardHandler,
 	boardHandler.SetTerminal(s.terminal)
 	boardHandler.SetHubOperatorAllowed(func(r *http.Request) bool {
 		return s.cloudHandler != nil && s.cloudHandler.HubOperatorAllowed(r)
+	})
+	boardHandler.SetRelayObserver(func(ctx context.Context, in devicekey.RelayIn) error { // shadow check of a relayed message's computer signature (#21890): counts, refuses nothing
+		m := s.cloudMgr.Load()
+		if m == nil {
+			return nil
+		}
+		return m.ObserveRelay(ctx, store.NewSessionStore(s.db), in)
 	})
 	boardHandler.SetArchivedSessionLookup(routes.ArchivedSessionLookup(store.NewSessionStore(s.db)))
 	boardHandler.SetLiveSessionLookup(routes.LiveSessionLookup(store.NewSessionStore(s.db)))

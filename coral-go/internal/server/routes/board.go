@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/subgentic/coral/internal/board"
+	"github.com/subgentic/coral/internal/devicekey"
 	"github.com/subgentic/coral/internal/ptymanager"
 	"github.com/subgentic/coral/internal/safego"
 )
@@ -32,6 +33,7 @@ func taskClaimNudge(taskID int64, outputs []string) string {
 type BoardHandler struct {
 	spendButtons SpendButtonFunc // the spend queues' question buttons (task #24845)
 	bs           *board.Store
+	relayObserve func(ctx context.Context, in devicekey.RelayIn) error // the shadow check of a relayed message's computer signature (#21890); nil: none
 	terminal     ptymanager.SessionTerminal
 	mu           sync.RWMutex
 	paused       map[string]bool                                                       // in-memory set of paused project names
