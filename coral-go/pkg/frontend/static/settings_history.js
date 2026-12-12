@@ -23,11 +23,14 @@ export function opened() {
     }
     if (entries.length || !open()) return;
     entries.push(pushOverlay(() => { entries.length = 0; window.hideSettingsModal?.(true); }));
-    document.addEventListener('coral:settings-closed', () => {
-        const ids = entries.splice(0), hold = loadedModule('./overlay_hold.js');
-        if (hold) hold.popOverlays(ids); else for (const id of ids.reverse()) popOverlay(id);
-    }, { once: true });
 }
+
+// Closed by itself: its entries go. One listener for every open, not one per open (task #26000: 80 agent switches with Settings opened every fourth grew the page's listeners).
+document.addEventListener('coral:settings-closed', () => {
+    const ids = entries.splice(0), hold = loadedModule('./overlay_hold.js');
+    if (!ids.length) return;
+    if (hold) hold.popOverlays(ids); else for (const id of ids.reverse()) popOverlay(id);
+});
 
 /** The person picked another section: Back shows `was` again (its tab clicked, without a new entry). */
 function picked(was) {
