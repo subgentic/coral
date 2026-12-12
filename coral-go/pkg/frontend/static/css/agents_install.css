@@ -5,6 +5,7 @@ body.no-provider .welcome-launch-list, body.no-provider .welcome-header p, body.
 .agents-install-copy { flex: 1 1 14rem; min-width: 0; }
 .agents-install h2 { margin: 0 0 4px; font-size: var(--fs-lg); color: var(--text-primary); }
 .agents-install-line { margin: 0 0 12px; font-size: var(--fs-md); line-height: var(--lh-ui); color: var(--text-secondary); }
+.agents-install-need { margin: 0 0 8px; font-size: var(--fs-md); line-height: var(--lh-ui); color: var(--text-primary); font-weight: var(--fw-strong); } /* what New team needs (task #25988), above the panel's own line */
 .agents-install-list { margin: 0 0 12px; border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; }
 .agents-install-row + .agents-install-row { border-top: 1px solid var(--border); }
 .agents-install-toggle { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 10px 12px; border: 0; background: none; color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; }
