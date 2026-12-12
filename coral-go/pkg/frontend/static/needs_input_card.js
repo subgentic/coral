@@ -7,7 +7,7 @@ import { markHidden } from './visible_marks.js';
 import { askWords } from './session_state.js';
 import { state } from './state.js';
 import { claudeSignedIn, askSigninSoon, isLocalClaude, isLocalAgent, setClaudeSignedIn } from './signin_line.js';
-import { importOnce } from './import_once.js';
+import { importOnce, loadedModule } from './import_once.js';
 import { PICKER_ACCEPT } from './image_attach.js';
 import { registerActions } from './actions.js';
 
@@ -89,7 +89,7 @@ function needsInputInfoOf(session) {
         // The event says it is a question ("Wants to know: ...", or the tool's own name): the card is headed Question, not Permission needed (#10195).
         return { kind: /^(Wants to know:|Has a question for you$)/.test(summary) || (screen && screen.kind === "question") ? "question" : "permission", tool: pt, screen, summary };
     }
-    if (readsPromptsFromScreen(session) && screen && screen.options.length) return { kind: pt ? "permission" : "prompt", tool: pt, screen };
+    if ((readsPromptsFromScreen(session) || screen?.po?.usage_limit) && screen && screen.options.length) return { kind: pt ? "permission" : "prompt", tool: pt, screen };
     if (key === "check_terminal") {
         // A new Claude agent that has not started: when the server says Claude is not signed in (#5838's check after the first launch), the card says that, not the generic "startup prompt" (#5852).
         // Only for a session on THIS computer: claude_signed_in is this computer's Claude, and an agent on another server (or seen through Coral Hub) must not send the person to the wrong terminal.
@@ -158,6 +158,7 @@ function checkOptionButtonHtml(o, desc, fullLabel) {
 
 // The phone's bottom bar (mobile.css, the same query): there the standing permission (the CLI's "Yes, and don't ask again", "allow all ... this session") is not one of the bar's buttons but a quiet 44 px text
 // button in the card above it, so a permanent allow costs a deliberate reach (UI/UX's call on #9562, #9583). Same words as the CLI's option; a desktop card is unchanged.
+const ULC = './usage_limit_card.js';
 const BAR_QUERY = '(max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px)';
 const phoneBar = () => typeof matchMedia === 'function' && matchMedia(BAR_QUERY).matches;
 
@@ -295,6 +296,8 @@ function needsInputHtml(info, session) {
     if (info.kind === "login") return loginCardHtml(info, name, kicker);
 
     const controls = info.readOnly ? { body: "", foot: "" } : answerControlsHtml(info, descriptions, fullLabels); // where the person may not act (a View machine, a read-only Hub) no answer is drawn: it would only fail
+    const ulc = screen.po?.usage_limit && (loadedModule(ULC) || void importOnce(ULC).then(refreshNeedsInputCard, () => {})); // the usage-limit menu's heading and Not now, lazy (task #26131)
+    if (ulc) ({ kicker, question, context } = ulc.parts(screen.po.usage_limit, question, escapeHtml, controls, info.readOnly));
     const hint = info.readOnly ? `<span class="cni-hint">${escapeHtml(info.readOnly)}</span>` : !onScreen && info.kind !== "startup" ? `<span class="cni-hint">Answer in the terminal</span>` : "";
     // A dialog with a heading (Codex's "Hooks need review", #306): the heading is the card's heading, its text a line under it,
     // instead of the two run together as one line.
@@ -467,7 +470,7 @@ export function syncNeedsInputCard(container, session) {
         unwatchCardInView();
         return;
     }
-    const key = JSON.stringify(info) + (phoneBar() ? '|bar' : ''); // the form of the answers follows the window's width
+    const key = JSON.stringify(info) + (phoneBar() ? '|bar' : '') + (loadedModule(ULC) ? '|u' : ''); // the form of the answers follows the window's width; the usage-limit menu's lazy heading draws it again once it is in
     const shape = JSON.stringify(info, (k, v) => (k === "checked" ? undefined : v)); // the card but for its boxes' marks
     promptLive();
     if (!el) {

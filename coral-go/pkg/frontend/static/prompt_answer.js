@@ -6,6 +6,7 @@ import { responseError } from './server_status.js';
 import { reportSendError, noteHooksAnswered } from './terminal_gone.js';
 import { announcePrompt, promptOptionsBySession, setPrompt, syncNeedsInputCard } from './needs_input_card.js';
 import { noteOwnAnswer, answeredElsewhere } from './held_sends.js';
+import { showConfirmModal } from "./confirm_dialog.js";
 
 // Answering: the server re-reads the terminal and sends the digit (plus the
 // typed text for a text option) only if that option is still on screen with
@@ -13,6 +14,8 @@ import { noteOwnAnswer, answeredElsewhere } from './held_sends.js';
 export async function sendPromptAnswer(card, n, label, action, text) {
     const session = state.currentSession;
     if (!session || session.type !== "live") return false;
+    if (action === "select" && promptOptionsBySession.get(session.session_id)?.options.find(o => o.n === n)?.role === "credits" // Claude's usage-limit menu: switching to usage credits spends money, so it asks first (task #26131)
+        && !await new Promise(done => showConfirmModal("Use paid credits?", "This uses paid credits. Claude switches to usage credits and carries on.", () => done(true), () => done(false), { label: "Use credits", danger: true }))) return false;
     const controls = card ? Array.from(card.querySelectorAll(".cni-answer, .cni-text-form button, .cni-text-form input:not(.cni-attach-input)")) : [];
     // A disabled control loses focus: remember which one had it, and put it back (a toggle keeps it) or, when the card goes with the answer, move it to the message box (#5252).
     const hadFocus = card && card.contains(document.activeElement) ? document.activeElement : null;
@@ -22,8 +25,8 @@ export async function sendPromptAnswer(card, n, label, action, text) {
         const resp = await serverFetch(sessionServer(session), `/api/sessions/live/${encodeURIComponent(session.name)}/answer-prompt`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(action === "submit"
-                ? { session_id: session.session_id, agent_type: session.agent_type || "", submit: true }
+            body: JSON.stringify(action === "submit" || action === "cancel"
+                ? { session_id: session.session_id, agent_type: session.agent_type || "", [action]: true }
                 : { session_id: session.session_id, agent_type: session.agent_type || "", n, label, text: text || "" }),
         });
         if (!resp.ok) {

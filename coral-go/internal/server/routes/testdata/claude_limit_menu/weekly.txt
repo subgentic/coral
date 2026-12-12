@@ -1,0 +1,17 @@
+╭─── Claude Code v2.1.350 ─────────────────────────────────────────────────────╮
+│                                                                              │
+│   Welcome back!                                                              │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+❯ finish the migration and run the tests
+
+  You've hit your weekly limit · resets Dec 16 at 6pm (America/Los_Angeles)
+
+  What do you want to do?
+
+  ❯ 1. Stop and wait for limit to reset
+    2. Wait here, then continue automatically at Dec 16, 6:00pm
+    3. Switch to usage credits
+
+  enter to confirm · esc to cancel

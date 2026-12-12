@@ -53,6 +53,8 @@ type promptOption struct {
 	// opencode card's own answers). Empty where nothing but the label is known (a screen's other options): optionIsReject then falls back to the label (#11407).
 	Kind    string `json:"kind,omitempty"`
 	Wrapped bool   `json:"wrapped,omitempty"`
+	// Role: what an option of Claude's usage-limit menu does, from its own words: "stop" (stop and wait for the reset), "wait" (wait here and continue by itself) or "credits" (switch to paid usage credits). Empty on every other screen (task #26131).
+	Role string `json:"role,omitempty"`
 	// Checked: the box of a multi-select option ("[✔]"); the label is what follows the box (#5232).
 	Checked bool `json:"checked,omitempty"`
 }
@@ -96,6 +98,8 @@ type promptScreen struct {
 	rateLimitModel string          // the model the screen's structure names when it is exactly that notice (markRateLimit); the offer is decided per caller
 	// TrustCut: the folder path ran past the lines Coral joins, so TrustFolder is only its start (#14586); never sent.
 	TrustCut bool `json:"-"`
+	// UsageLimit: Claude Code's usage-limit menu ("You've hit your weekly limit ... What do you want to do?"), read by structure (prompt_usage_limit.go, task #26131); nil on every other screen.
+	UsageLimit *usageLimitMenu `json:"usage_limit,omitempty"`
 	// BrowserMenu: Claude's "Claude wants to use your browser" menu, read by structure (prompt_browser.go, #14151): a row may take its "Not now" only.
 	BrowserMenu bool `json:"browser_menu,omitempty"`
 	// Multi: every option has a box (a multi-select question, #5232): a digit toggles the box and nothing is
@@ -203,6 +207,9 @@ func parsePromptScreenFor(agentType, capture string) (promptScreen, bool) {
 		target = permreview.Of(s.command).Shown // the whole block between the rules, not its last three lines (#14173)
 	}
 	s = cleanPromptScreen(s)
+	if agentType == at.Claude {
+		markUsageLimitMenu(&s, capture)
+	}
 	s.AskID = askID(s)
 	if s.context != "" || s.command != "" {
 		s.Target = target
@@ -984,6 +991,7 @@ func (h *SessionsHandler) AnswerPrompt(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		SessionID      string `json:"session_id"`
 		AgentType      string `json:"agent_type"`
+		Cancel         bool   `json:"cancel"` // Esc on Claude's usage-limit menu, only while that menu is still the screen (task #26131); no n or label
 		N              int    `json:"n"`
 		Label          string `json:"label"`
 		Text           string `json:"text"`             // the typed answer, for a "text" option
@@ -993,7 +1001,7 @@ func (h *SessionsHandler) AnswerPrompt(w http.ResponseWriter, r *http.Request) {
 		TrustFolder    string `json:"trust_folder"`     // a row's Yes for the folder-trust menu names the folder it drew: the screen must still name it, and Coral may trust it (#14110); empty: the chat's own answer
 		From           string `json:"from"`             // "needs_you": pressed on a Needs you item (#21256): only the person, and only a one-time choice (needsYouPress)
 	}
-	if err := decodeJSON(r, &body); err != nil || !body.Submit && (body.N < 1 || body.N > 9 || strings.TrimSpace(body.Label) == "") {
+	if err := decodeJSON(r, &body); err != nil || !body.Submit && !body.Cancel && (body.N < 1 || body.N > 9 || strings.TrimSpace(body.Label) == "") {
 		errBadRequest(w, "n (1-9) and label are required")
 		return
 	}
@@ -1031,13 +1039,25 @@ func (h *SessionsHandler) AnswerPrompt(w http.ResponseWriter, r *http.Request) {
 	}
 	// An agent that reports its prompts through hooks is answered only while its hooks say a request may be open (or a tool is pending): the same condition
 	// that offers the card (addNeedsInput). A screen that looks like a menu after the agent has stopped is not one (#5254).
+	var screen promptScreen
+	var ok, captured bool
 	if body.SessionID != "" && !readsPromptsFromScreen(body.AgentType) {
 		if _, pending := h.pending.get(body.SessionID, time.Now()); !pending && !h.hints.mayBeOpen(body.SessionID) {
-			writeError(w, http.StatusConflict, "", "The prompt is no longer open. Check the terminal.")
-			return
+			// Claude's usage-limit menu sends no hook: it is answered while it is the screen (found by its structure, task #26131), and nothing else is
+			if screen, ok = h.capturePromptScreen(r.Context(), name, body.AgentType, body.SessionID); !ok || screen.UsageLimit == nil {
+				writeError(w, http.StatusConflict, "", "The prompt is no longer open. Check the terminal.")
+				return
+			}
+			captured = true
 		}
 	}
-	screen, ok := h.capturePromptScreen(r.Context(), name, body.AgentType, body.SessionID)
+	if !captured {
+		screen, ok = h.capturePromptScreen(r.Context(), name, body.AgentType, body.SessionID)
+	}
+	if body.Cancel {
+		h.cancelUsageLimitMenu(w, r, name, body.AgentType, body.SessionID, screen, ok)
+		return
+	}
 	if body.Submit {
 		h.submitMulti(w, r, name, body.AgentType, body.SessionID, screen, ok)
 		return
