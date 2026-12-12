@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"io"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -126,7 +127,7 @@ var codexPolicyCache struct {
 // (logged): Coral does not guess a policy it cannot see, and the launch stays as it was.
 func CodexFullAccessDisallowed() (bool, string) {
 	for _, path := range codexSystemRequirementFiles() {
-		data, err := os.ReadFile(path)
+		data, err := readCodexSource(path)
 		if err != nil {
 			codexPolicyReadFailed(path, err)
 			continue
@@ -163,7 +164,7 @@ func CodexFullAccessDisallowed() (bool, string) {
 		caches = append(caches, more...)
 	}
 	for _, path := range caches {
-		data, err := os.ReadFile(path)
+		data, err := readCodexSource(path)
 		if err != nil {
 			codexPolicyReadFailed(path, err)
 			continue
@@ -175,6 +176,28 @@ func CodexFullAccessDisallowed() (bool, string) {
 		}
 	}
 	return false, ""
+}
+
+// codexSourceMaxBytes caps what is read from one requirements source: a real requirements file is a few hundred bytes, so a huge one (a mistake, a link to a device or log) is not read whole.
+const codexSourceMaxBytes = 1 << 20
+
+var errCodexSourceTooBig = errors.New("larger than 1 MiB")
+
+// readCodexSource reads one requirements source, at most codexSourceMaxBytes; a larger file is an error (the source is left out, as an unreadable one is), never a cut-off TOML that could read as a policy.
+func readCodexSource(path string) ([]byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, codexSourceMaxBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > codexSourceMaxBytes {
+		return nil, errCodexSourceTooBig
+	}
+	return data, nil
 }
 
 func codexPolicyReadFailed(path string, err error) {

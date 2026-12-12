@@ -207,3 +207,20 @@ func TestCodexPolicyLaunchLeavesAPromptThatLooksLikeTheFlag(t *testing.T) {
 	cmd := codexPolicyLaunch(t, true, "0.177.1", LaunchParams{PermissionMode: "plan", Prompt: "--dangerously-bypass-approvals-and-sandbox"})
 	assert.NotContains(t, cmd, "--approve-for-me", "the prompt after -- is the prompt, not a flag")
 }
+
+// Security INFO on task #26137: one requirements source is read at most 1 MiB; a larger file is left out like an unreadable one, never read whole or cut into a different policy.
+func TestCodexRequirementsSourceIsReadAtMostOneMiB(t *testing.T) {
+	dir := t.TempDir()
+	forbid := "allowed_sandbox_modes = [\"read-only\"]\n"
+	small := writeFile(t, dir, "small.toml", forbid+"# "+strings.Repeat("x", 512<<10)+"\n")
+	big := writeFile(t, dir, "big.toml", forbid+"# "+strings.Repeat("x", codexSourceMaxBytes)+"\n")
+	codexPolicyFiles(t, []string{big}, nil)
+	off, _ := CodexFullAccessDisallowed()
+	assert.False(t, off, "a source over 1 MiB is left out")
+	codexPolicyFiles(t, []string{small}, nil)
+	off, src := CodexFullAccessDisallowed()
+	assert.True(t, off, "a source under the cap is read")
+	assert.Equal(t, small, src)
+	_, err := readCodexSource(big)
+	assert.ErrorIs(t, err, errCodexSourceTooBig)
+}
