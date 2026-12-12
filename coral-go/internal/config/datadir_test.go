@@ -49,3 +49,22 @@ func TestLooksLikeCoralDataDir(t *testing.T) {
 	ok, _ := looksLikeCoralDataDir(filepath.Join(t.TempDir(), "missing"))
 	assert.False(t, ok, "a folder that cannot be read is not judged Coral's")
 }
+
+// A folder that never held Coral's data (empty, or only what the installer and a first start write before any database) is told apart
+// from one that did: the first is tightened quietly, the second keeps the warning.
+func TestHeldNoData(t *testing.T) {
+	empty := t.TempDir()
+	assert.True(t, heldNoData(empty), "empty")
+	fresh := t.TempDir()
+	for _, n := range []string{".eula-accepted", "Tray.log", "coral-server.lock"} {
+		require.NoError(t, os.WriteFile(filepath.Join(fresh, n), []byte("x"), 0o600))
+	}
+	assert.True(t, heldNoData(fresh), "only the installer's marker and a first start's lock and logs")
+	for _, n := range []string{"sessions.db", "messageboard.db-wal", "api-key", "cli-token", "session_tokens", ".db_key", "artifacts", "main.go"} {
+		d := t.TempDir()
+		require.NoError(t, os.WriteFile(filepath.Join(d, ".eula-accepted"), []byte("x"), 0o600))
+		require.NoError(t, os.WriteFile(filepath.Join(d, n), []byte("x"), 0o600))
+		assert.False(t, heldNoData(d), n)
+	}
+	assert.False(t, heldNoData(filepath.Join(t.TempDir(), "missing")), "a folder that cannot be read is data")
+}
