@@ -657,6 +657,10 @@ b POST /api/cloud/relay-grants/{id}/keep
 b POST /api/cloud/relay-grants/{id}/revoke
 b DELETE /api/cloud/relay-grants/{id}
 b POST /api/cloud/computer-revokes
+b GET /api/cloud/computer-certificate
+b POST /api/cloud/computer-certificate
+b DELETE /api/cloud/computer-certificate
+b PUT /api/cloud/relay-require-signed
 b GET /api/cloud/pair-browser
 b POST /api/cloud/pair-browser
 b DELETE /api/cloud/pair-browser

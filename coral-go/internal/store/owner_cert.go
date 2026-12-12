@@ -93,9 +93,9 @@ func (s *SessionStore) dropKeeps(ctx context.Context) error {
 	return err
 }
 
-// ClearOwnerCerts forgets everything: the anchor, the epochs and every certified browser, the denied ones too. It is for a new account's enrollment, never for a removal.
+// ClearOwnerCerts forgets everything: the anchor, the epochs and every certified browser, the denied ones too, and with them what the old owner signed (this computer's own certificate, the relay grants and the revoke records). It is for a new account's enrollment, never for a removal.
 func (s *SessionStore) ClearOwnerCerts(ctx context.Context) error {
-	for _, q := range []string{`DELETE FROM owner_anchor`, `DELETE FROM owner_epochs`, `DELETE FROM certified_devices`} {
+	for _, q := range []string{`DELETE FROM owner_anchor`, `DELETE FROM owner_epochs`, `DELETE FROM certified_devices`, `DELETE FROM own_computer_cert`, `DELETE FROM relay_grants`, `DELETE FROM computer_revokes`} {
 		if _, err := s.db.ExecContext(ctx, q); err != nil {
 			return err
 		}

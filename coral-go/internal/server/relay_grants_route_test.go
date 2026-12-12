@@ -2,7 +2,14 @@ package server
 
 import (
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/asn1"
+	"encoding/base64"
 	"encoding/json"
+	"math/big"
 	"testing"
 	"time"
 
@@ -10,6 +17,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/subgentic/coral/internal/cloud"
+	"github.com/subgentic/coral/internal/devicekey"
 	"github.com/subgentic/coral/internal/store"
 	"github.com/subgentic/coral/pkg/tunnel"
 )
@@ -91,4 +99,150 @@ func TestABadGrantOrRevokeRecordIsRefusedAndStoresNothing(t *testing.T) {
 	assert.Empty(t, rows)
 	rec := call(router, "POST", "/api/cloud/relay-grants/abc/keep", "", local)
 	assert.Equal(t, 400, rec.Code)
+}
+
+// anchorRig is an owner anchor passkey this computer has learned, and what it takes to make the statements it signs.
+type anchorRig struct {
+	t    *testing.T
+	priv *ecdsa.PrivateKey
+	kid  string
+}
+
+func newAnchorRig(t *testing.T, ss *store.SessionStore) *anchorRig {
+	t.Helper()
+	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
+	e, err := priv.ECDH()
+	require.NoError(t, err)
+	pk := e.PublicKey().Bytes()
+	_, err = ss.SetOwnerAnchor(context.Background(), pk, "cred", false, time.Now())
+	require.NoError(t, err)
+	return &anchorRig{t: t, priv: priv, kid: store.AnchorKID(pk)}
+}
+
+// assertion signs a challenge the way the owner's passkey does for the Hub's origin.
+func (a *anchorRig) assertion(ch []byte, key *ecdsa.PrivateKey) (ad, cd, sig string) {
+	a.t.Helper()
+	enc := base64.RawURLEncoding
+	rp := sha256.Sum256([]byte("app.coralhub.dev"))
+	adb := append(append([]byte{}, rp[:]...), 0x05, 0, 0, 0, 1)
+	cdb, err := json.Marshal(map[string]any{"type": "webauthn.get", "challenge": enc.EncodeToString(ch), "origin": "https://app.coralhub.dev"})
+	require.NoError(a.t, err)
+	cdh := sha256.Sum256(cdb)
+	h := sha256.Sum256(append(append([]byte{}, adb...), cdh[:]...))
+	if key == nil {
+		key = a.priv
+	}
+	r, s, err := ecdsa.Sign(rand.Reader, key, h[:])
+	require.NoError(a.t, err)
+	der, err := asn1.Marshal(struct{ R, S *big.Int }{r, s})
+	require.NoError(a.t, err)
+	return enc.EncodeToString(adb), enc.EncodeToString(cdb), enc.EncodeToString(der)
+}
+
+func (a *anchorRig) wire(m map[string]any) string {
+	b, err := json.Marshal(m)
+	require.NoError(a.t, err)
+	return base64.RawURLEncoding.EncodeToString(b)
+}
+
+func (a *anchorRig) grant(g devicekey.RelayGrant, key *ecdsa.PrivateKey) string {
+	ad, cd, sig := a.assertion(devicekey.RelayGrantChallenge(g), key)
+	return a.wire(map[string]any{"granting_owner_kid": g.GrantingOwnerKID, "grantee_computer_sig_fp": g.GranteeSigFP, "grantee_hub_id": g.GranteeHubID, "grantee_server_id": g.GranteeServerID,
+		"kinds": g.Kinds, "boards": g.Boards, "not_before": g.NotBefore, "not_after": g.NotAfter, "epoch": g.Epoch, "authenticator_data": ad, "client_data_json": cd, "signature": sig})
+}
+
+func TestASignedGrantFromTheOwnersAnchorIsStoredWaitingAndOnlyKeepMakesItLive(t *testing.T) {
+	d := newDKRig(t)
+	ctx := context.Background()
+	a := newAnchorRig(t, d.ss)
+	local := map[string]string{"Content-Type": "application/json"}
+	router := d.r.srv.Router()
+	sum := sha256.Sum256([]byte("a computer"))
+	fp := base64.RawURLEncoding.EncodeToString(sum[:])
+	now := time.Now()
+	g := devicekey.RelayGrant{GrantingOwnerKID: a.kid, GranteeSigFP: fp, GranteeHubID: "https://app.coralhub.dev", GranteeServerID: "peer-1", Kinds: devicekey.KindMessage, Boards: []string{"beta"},
+		NotBefore: now.Unix() - 60, NotAfter: now.Unix() + 86400, Epoch: 1}
+
+	other, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
+	rec := call(router, "POST", "/api/cloud/relay-grants", jsonText(t, map[string]string{"grant": a.grant(g, other)}), local)
+	assert.Equal(t, 403, rec.Code, "a grant signed by a key that is not this computer's owner anchor is refused: "+rec.Body.String())
+	rows, _ := d.ss.ListRelayGrants(ctx)
+	assert.Empty(t, rows)
+
+	rec = call(router, "POST", "/api/cloud/relay-grants", jsonText(t, map[string]string{"grant": a.grant(g, nil)}), local)
+	require.Equal(t, 200, rec.Code, rec.Body.String())
+	rows, err = d.ss.ListRelayGrants(ctx)
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	assert.Zero(t, rows[0].KeptAt, "it waits: nothing is live before Keep")
+	live, _ := d.ss.RelayGrantRows(ctx, fp, now)
+	assert.Empty(t, live)
+
+	rec = call(router, "POST", "/api/cloud/relay-grants/"+itoa(rows[0].ID)+"/keep", "", local)
+	require.Equal(t, 200, rec.Code, rec.Body.String())
+	live, _ = d.ss.RelayGrantRows(ctx, fp, now)
+	assert.Len(t, live, 1)
+}
+
+func TestASignedRevokeRecordFromTheOwnersAnchorIsStored(t *testing.T) {
+	d := newDKRig(t)
+	a := newAnchorRig(t, d.ss)
+	local := map[string]string{"Content-Type": "application/json"}
+	sum := sha256.Sum256([]byte("revoked computer"))
+	fp := base64.RawURLEncoding.EncodeToString(sum[:])
+	r := devicekey.ComputerRevoke{OwnerKID: a.kid, ComputerSigFP: fp, Epoch: 1, IssuedAt: time.Now().Unix()}
+	ad, cd, sig := a.assertion(devicekey.ComputerRevokeChallenge(r), nil)
+	rec := call(d.r.srv.Router(), "POST", "/api/cloud/computer-revokes", jsonText(t, map[string]string{"revoke": a.wire(map[string]any{"owner_kid": r.OwnerKID, "computer_sig_fp": r.ComputerSigFP, "epoch": r.Epoch, "issued_at": r.IssuedAt,
+		"authenticator_data": ad, "client_data_json": cd, "signature": sig})}), local)
+	require.Equal(t, 200, rec.Code, rec.Body.String())
+	gone, err := d.ss.ComputerRevoked(context.Background(), a.kid, fp)
+	require.NoError(t, err)
+	assert.True(t, gone)
+}
+
+func TestTheRequireSignedSwitchIsOffUntilThePersonTurnsItOnAndNeverSetByTheSettingsRoute(t *testing.T) {
+	d := newDKRig(t)
+	local := map[string]string{"Content-Type": "application/json"}
+	router := d.r.srv.Router()
+	rec := call(router, "GET", "/api/cloud/relay-grants", "", local)
+	require.Equal(t, 200, rec.Code, rec.Body.String())
+	assert.Contains(t, rec.Body.String(), `"require_signed":false`)
+	rec = call(router, "PUT", "/api/cloud/relay-require-signed", `{}`, local)
+	assert.Equal(t, 400, rec.Code, "require is required")
+	rec = call(router, "PUT", "/api/cloud/relay-require-signed", `{"require":true}`, local)
+	require.Equal(t, 200, rec.Code, rec.Body.String())
+	assert.Contains(t, rec.Body.String(), `"require_signed":true`)
+	rec = call(router, "PUT", "/api/settings", `{"relay_require_signed":"false"}`, local)
+	assert.Equal(t, 400, rec.Code, "the generic settings route refuses the key")
+	rec = call(router, "PUT", "/api/cloud/relay-require-signed", `{"require":false}`, local)
+	require.Equal(t, 200, rec.Code, rec.Body.String())
+	assert.Contains(t, rec.Body.String(), `"require_signed":false`)
+}
+
+func TestOwnCertificateRoutesRefuseAGarbageCertificateAndAHubCaller(t *testing.T) {
+	d := newDKRig(t)
+	local := map[string]string{"Content-Type": "application/json"}
+	router := d.r.srv.Router()
+	rec := call(router, "GET", "/api/cloud/computer-certificate", "", local)
+	require.Equal(t, 200, rec.Code, rec.Body.String())
+	assert.Contains(t, rec.Body.String(), `"held":false`)
+	rec = call(router, "POST", "/api/cloud/computer-certificate", `{"cert":"garbage"}`, local)
+	assert.GreaterOrEqual(t, rec.Code, 400)
+	assert.Less(t, rec.Code, 500)
+	_, has, err := d.ss.OwnComputerCertRow(context.Background())
+	require.NoError(t, err)
+	assert.False(t, has)
+	hub := map[string]string{tunnel.ViaHeader: cloud.ViaSecret(), "Content-Type": "application/json"}
+	for _, c := range [][2]string{{"GET", "/api/cloud/computer-certificate"}, {"POST", "/api/cloud/computer-certificate"}, {"DELETE", "/api/cloud/computer-certificate"}, {"PUT", "/api/cloud/relay-require-signed"}} {
+		assert.Equal(t, 403, call(router, c[0], c[1], `{"cert":"x","require":true}`, hub).Code, c[0]+" "+c[1]+": a Hub request is refused")
+	}
+}
+
+func jsonText(t *testing.T, v any) string {
+	t.Helper()
+	b, err := json.Marshal(v)
+	require.NoError(t, err)
+	return string(b)
 }
