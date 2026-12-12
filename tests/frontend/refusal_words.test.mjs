@@ -10,7 +10,7 @@ assert.equal(isCode('operator_only'), true);
 assert.equal(isCode('forbidden'), false, 'a lone word is a sentence');
 assert.equal(isCode('The computer refused it.'), false);
 for (const code of ['operator_only', 'owner_only', 'hub_owner_stamp_refused']) {
-    for (const body of [{ code }, { error: code }, { code, error: 'only the Operator can read what is waiting' }]) {
+    for (const body of [{ code }, { error: code }, { code, message: code }, { code, error: 'HTTP 403' }, { code, message: 'HTTP 403 Forbidden', error: code }]) { // (b) a code alone, (c) a raw code or HTTP status as the message: the code's words
         const t = plainReason(body, 403);
         assert.ok(t.includes(' ') && !t.includes(code), `${code}: plain words, not the code (${t})`);
     }
@@ -29,8 +29,14 @@ await assert.rejects(api.readDrafts('a'.repeat(64), 'local', ''), e => { assert.
 const jr = await importUi('json_requests');
 await assert.rejects(jr.requestJson('POST', '/api/x', {}), e => { assert.ok(!/hub_owner_stamp_refused/.test(e.message), e.message); return true; });
 // Needs you's ask buttons throw refusedError(resp): the plain words, the code on .code; a body that is not JSON gets the general words
-const e1 = await refusedError(json({ code: 'operator_only', error: 'only the Operator can read it' }, 403));
+const e1 = await refusedError(json({ code: 'operator_only' }, 403));
 assert.ok(!/operator_only/.test(e1.message) && /not approved/.test(e1.message) && e1.code === 'operator_only', e1.message);
+// (a) task #26042: a code with the server's own sentence shows the sentence, which says more than the code's words; the code stays on .code
+for (const body of [{ code: 'owner_only', error: 'This Hub is not approved to read comments on this computer.' }, { code: 'operator_only', message: 'This Hub is not approved to read comments on this computer.', error: 'operator_only' }, { error: 'owner_only', message: 'This Hub is not approved to read comments on this computer.' }]) {
+    assert.equal(plainReason(body, 403), 'This Hub is not approved to read comments on this computer.', JSON.stringify(body));
+}
+const e3 = await refusedError(json({ code: 'owner_only', error: 'Only the person who linked it can remove it.' }, 403));
+assert.equal(e3.message, 'Only the person who linked it can remove it.'); assert.equal(e3.code, 'owner_only');
 const e2 = await refusedError(new Response('<html>', { status: 502 }));
 assert.equal(e2.message, 'Not done (HTTP 502).'); assert.equal(e2.code, undefined);
 console.log('refusal_words: ok');
