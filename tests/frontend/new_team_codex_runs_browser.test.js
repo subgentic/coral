@@ -14,6 +14,7 @@ const BASE = require('./test_base').BASE;
     const t = T(ev, waitFor), mem = M(ev, waitFor);
     const problems = [], check = (ok, what) => { if (!ok) problems.push(what); };
     const pick = (id, v) => ev(`(() => { const m = document.getElementById(${JSON.stringify(id)}); if (!m || ![...m.options].some(o => o.value === ${JSON.stringify(v)})) return false; m.value = ${JSON.stringify(v)}; m.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+    // Codex's Auto is full access since task #26030 (was its workspace sandbox)
     // what a row's select offers, as a person sees it: its field shown or not, and each option's value, words and tip
     const offer = id => ev(`(() => { const s = document.getElementById(${JSON.stringify(id)}); if (!s) return null; const f = s.closest('.team-ra-field'); return { shown: !!f && !f.hidden && s.getClientRects().length > 0, options: [...s.options].filter(o => !o.hidden && !o.disabled).map(o => ({ value: o.value, text: o.textContent.trim(), title: o.title })) }; })()`);
     const openRow = async role => { await ev(`(() => { const b = window.__nt.rows(window.__nt.dlg(${N.team})).find(x => window.__na.name(x) === 'Edit ' + ${JSON.stringify(role)}); b.click(); return true; })()`); await waitFor(`!!window.__nt.dlg(${N.member})`, `the Edit member dialog for ${role}`, 5000); };
@@ -50,7 +51,7 @@ const BASE = require('./test_base').BASE;
             check(!modes.includes('dontAsk'), `${row} > Mode does not offer Don't ask, which Codex has not: ${JSON.stringify(modes)}`);
             for (const m of ['default', 'plan', 'acceptEdits', 'auto', 'bypassPermissions']) check(modes.includes(m), `${row} > Mode offers ${m}, as New agent does for Codex: ${JSON.stringify(modes)}`);
             const auto = (mode?.options || []).find(o => o.value === 'auto');
-            check(/Workspace sandbox/i.test(auto?.title || '') && !/safety checks on Claude/i.test(auto?.title || ''), `${row} > Mode says Codex's own words for Auto: ${JSON.stringify(auto)}`);
+            check(/Full access: no sandbox and no approvals/i.test(auto?.title || '') && !/safety checks on Claude/i.test(auto?.title || ''), `${row} > Mode says Codex's own words for Auto: ${JSON.stringify(auto)}`);
             check(!!thinking && thinking.shown, `${row} has a Thinking choice: ${JSON.stringify(thinking)}`);
             const levels = (thinking?.options || []).map(o => o.text);
             check(levels.includes('Minimal') && levels.includes('Extra high') && !levels.includes('Max'), `${row} > Thinking offers Codex's levels (Minimal to Extra high, no Max): ${JSON.stringify(levels)}`);
