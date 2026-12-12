@@ -39,7 +39,9 @@ func (g StoreRelayGrants) RelayGrantsFor(ctx context.Context, senderSigFP string
 
 // StoreRevoked is the ComputerRevokedFunc over the store's revoke list.
 func StoreRevoked(s RelayStoreReader) ComputerRevokedFunc {
-	return func(ctx context.Context, ownerKID, sigFP string) (bool, error) { return s.ComputerRevoked(ctx, ownerKID, sigFP) }
+	return func(ctx context.Context, ownerKID, sigFP string) (bool, error) {
+		return s.ComputerRevoked(ctx, ownerKID, sigFP)
+	}
 }
 
 // RelayGrantRowOf is the row to store for a verified grant (pending until the person keeps it).
