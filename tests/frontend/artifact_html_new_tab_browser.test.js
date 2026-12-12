@@ -56,13 +56,15 @@ const APP = '<!doctype html><html><head><meta charset="utf-8"><title>Tide app</t
         check(live2.button && live2.ran === 'yes' && live2.origin === 'null', `with scripts on it runs, in an opaque origin: ${JSON.stringify(live2)}`);
         // Download: the browser starts a download and saves the file
         await client.Browser.setDownloadBehavior({ behavior: 'allowAndName', downloadPath: dl, eventsEnabled: true });
-        let began = null; client.Browser.downloadWillBegin(e => { began = e; });
+        fs.writeFileSync(path.join(dl, 'stray.crdownload'), 'Cr24 a stray file of the browser\'s own (task #26009: a .crdownload on 12-03, a .crx on 12-12), not the download this suite started'); // the folder is the browser's: the suite reads only the file its own download names
+        let began = null, done = null; client.Browser.downloadWillBegin(e => { if (/tide-app\.html$/.test(e.suggestedFilename || '')) began = e; }); client.Browser.downloadProgress(e => { if (began && e.guid === began.guid && e.state === 'completed') done = e; });
         await ev(`document.querySelector('#artifact-viewer .artifact-viewer-more').getAttribute('aria-expanded') === 'true' || document.querySelector('#artifact-viewer .artifact-viewer-more').click(); true`);
         await ev(`document.querySelector('#artifact-viewer .artifact-viewer-download').click(); true`);
         await waitFor('true', 'tick'); for (let i = 0; i < 80 && !began; i++) await new Promise(r => setTimeout(r, 100));
         check(!!began, 'Download starts a download in the browser');
-        for (let i = 0; i < 50 && !fs.readdirSync(dl).length; i++) await new Promise(r => setTimeout(r, 100));
-        const saved = fs.readdirSync(dl).map(n => fs.readFileSync(path.join(dl, n), 'utf8'));
+        for (let i = 0; i < 100 && !done; i++) await new Promise(r => setTimeout(r, 100));
+        check(!!done, 'the download completes');
+        const saved = began && done && fs.existsSync(path.join(dl, began.guid)) ? [fs.readFileSync(path.join(dl, began.guid), 'utf8')] : []; // allowAndName saves it under its guid
         check(saved.length === 1 && saved[0] === APP, `the downloaded file is the app's bytes: ${JSON.stringify(saved).slice(0, 120)}; began ${began && began.suggestedFilename}`);
         check(!began || /tide-app\.html$/.test(began.suggestedFilename || ''), `saved under its own name: ${began && began.suggestedFilename}`);
         await trust(false);
