@@ -64,6 +64,22 @@ function teamKeysOnServer(sessions, boardKeys, server) {
 }
 const teams = () => (isCloud() ? teamKeysOnServer(state.liveSessions, boards.keys, machineNow()) : spendTeamKeys(state.liveSessions, false, boards.keys)).sort((a, b) => teamLabel(a).localeCompare(teamLabel(b)));
 const pageTeam = () => document.getElementById('cost-team')?.value || ''; // the page bar's Team select (#21111): "" is every team
+/** The team an All-teams Operator interaction or Team communication shows (task #26177; the Operator's v2.1.43 photo: All teams showed an empty team that sorts first). The Operator's own actions by
+ *  team in the period (GET /api/analytics/inbox-vs-chat, the Operator's, counts only; most first), else the team with the most agents on the list; null when neither says (the caller keeps its old pick). */
+async function busiestTeam(list) {
+    const server = machineNow(), on = k => normServer(splitKey(k).server) === normServer(server);
+    if (!list.length) return null;
+    if (!noComputerInCloud() && machineOnline(server)) {
+        try {
+            const r = await serverFetch(server, `/api/analytics/inbox-vs-chat?${daysParam()}`);
+            if (r.ok) for (const t of (await r.json()).counts?.teams || []) { const key = (t.inbox || 0) + (t.chat || 0) > 0 && list.find(k => on(k) && splitKey(k).name === t.team); if (key) return { key, why: 'touched' }; }
+        } catch { /* the agents below say instead */ }
+    }
+    const n = new Map();
+    for (const s of state.liveSessions || []) { const key = sessionTeamKey(s); if (list.includes(key)) n.set(key, (n.get(key) || 0) + 1); }
+    const [best] = [...n].sort((a, b) => b[1] - a[1] || teamLabel(a[0]).localeCompare(teamLabel(b[0])));
+    return best ? { key: best[0], why: 'agents' } : null;
+}
 const todayUTC = () => new Date().toISOString().slice(0, 10);
 
 /** Opens one of the three tabs: draws what it has and reads again. `host` is the tab's section. */
@@ -75,7 +91,11 @@ export async function showTab(key, host, force = false) {
     else if (key !== 'usage' && key !== RQ) {
         await readBoards();
         const list = teams(), saved = isCloud() ? '' : browserLocal.get(TEAM_KEY) || '';
-        m.team = pageTeam() && list.includes(pageTeam()) ? pageTeam() : list.includes(m.team) ? m.team : (list.includes(saved) ? saved : (list[0] || '')); // a tab of one team: the page bar's team, else the last one shown here
+        if (pageTeam() && list.includes(pageTeam())) { m.team = pageTeam(); m.why = ''; } // a tab of one team: the page bar's team
+        else { // All teams (task #26177): the team the Operator touched most in the period, else the one with the most agents; never the first by name when it is empty and another is not
+            const busy = await busiestTeam(list);
+            m.team = busy ? busy.key : list.includes(m.team) ? m.team : (list.includes(saved) ? saved : (list[0] || '')); m.why = busy ? busy.why : '';
+        }
     }
     m.sig = P.periodSig() + '|' + pageTeam(); // what the read was for: another period or team reads again
     draw(key);
@@ -168,7 +188,7 @@ function draw(key) {
     const m = tabs[key], root = el('div', 'atab' + (phone() ? ' atab-phone' : ''));
     const bar = isCloud() && m.status === 'guest' ? null : filterBar(key); // a grantee through the Hub has nothing to filter: one line
     if (bar) root.append(bar);
-    if ((key === 'operator' || key === 'comm') && m.team && !pageTeam() && m.status !== 'noteam') root.append(say(`${key === 'operator' ? 'Operator interaction' : 'Team communication'} is one team's: showing ${teamLabel(m.team)}. Choose a team above to see another.`, 'atab-say atab-team-note')); // All teams in the page bar: this tab still reads one team
+    if ((key === 'operator' || key === 'comm') && m.team && !pageTeam() && m.status !== 'noteam') root.append(say(`${key === 'operator' ? 'Operator interaction' : 'Team communication'} is one team's: showing ${teamLabel(m.team)}${m.why === 'touched' ? ', the team you stepped into most in this period' : m.why === 'agents' ? ', the team with the most agents' : ''}. Choose a team above to see another.`, 'atab-say atab-team-note')); // All teams in the page bar: this tab still reads one team
     if (m.status === 'nocomputer') root.append(say(machineInventoryPending() ? 'Loading computers…' : LINK_A_COMPUTER));
     else if (m.status === 'offline') root.append(say(`${machineLabel(machineNow())} is offline, so its numbers cannot be read.`));
     else if (m.status === 'refused') root.append(say(`${machineLabel(machineNow())} would not give these numbers. It may be an older Coral that needs an update, or you may only be a guest there.`));
