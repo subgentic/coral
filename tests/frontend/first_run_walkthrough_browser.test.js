@@ -225,8 +225,9 @@ setInterval(() => {}, 1 << 30);
         assert.ok(told.includes('coral-board task claim') || /unread messages? on the message board/.test(told), `${tag}: the Orchestrator's CLI was never told about the first task (it got ${JSON.stringify(await gotText(s))}; the server's lines about nudges and typed input: ${JSON.stringify(fs.readFileSync(s.log, 'utf8').split('\n').filter(l => /nudge|automated input|not typed|available|Task #|retry/i.test(l)).slice(-12).map(l => l.slice(0, 260)))})`);
         const tasks = await ev(`fetch('/api/board/' + encodeURIComponent(${JSON.stringify(orch.board)}) + '/tasks').then(r => r.json()).then(l => (Array.isArray(l) ? l : l.tasks || []).map(t => ({ title: String(t.title || ''), assigned_to: t.assigned_to })))`);
         assert.ok(tasks.some(t => t.title.includes(GOAL) && /orchestrator/i.test(String(t.assigned_to || ''))), `${tag}: the Tasks tab has the first task, assigned to the Orchestrator (${JSON.stringify(tasks).slice(0, 300)})`);
-        assert.match(await ev(`location.pathname`), /^\/team\//, `${tag}: after Launch Team the person is on the team's page`);
-        console.log(`   ✓ ${tag}: Launch Team starts all ${members} agents, opens the team, and the first task is on its board with the Orchestrator told`);
+        const open = await (async () => { for (const until = Date.now() + 20000; Date.now() < until; await sleep(100)) { const r = await ev(`(async () => { const m = await import((window.__coralStatic || '/static/') + 'state.js'); const c = m.state.currentSession; const l = await fetch('/api/sessions/live').then(r => r.json()).then(l => Array.isArray(l) ? l : l.sessions || []); const x = c && l.find(y => y.name === c.name || y.session_name === c.name); return x ? { orch: !!x.board_is_orchestrator, board: x.board_project } : null; })()`); if (r) return r; } return null; })();
+        assert.ok(open && open.orch && open.board === orch.board, `${tag}: after Launch Team the person is in the Orchestrator's own page (task #26026): ${JSON.stringify(open)}`);
+        console.log(`   ✓ ${tag}: Launch Team starts all ${members} agents, opens the Orchestrator, and the first task is on its board with the Orchestrator told`);
         return s;
     };
 
