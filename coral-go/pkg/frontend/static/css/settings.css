@@ -70,6 +70,8 @@
 #settings-modal .settings-nav-label:first-child { margin-top: 4px; }
 #settings-modal .settings-inbox-block { margin-top: 20px; }
 #settings-modal .settings-inbox-block h5 { font: var(--dlg-section); }
+#settings-modal :is(#settings-dropbox-title, #settings-google-title) { margin: 0 0 4px; font-size: var(--fs-lg); font-weight: var(--fw-strong); } /* Storage and backup's Dropbox and Google block titles, on the type scale; here, not in dropbox.css, which loads after the pane is first shown and left them at the browser's h5 meanwhile (task #26045) */
+#settings-modal :is(#settings-dropbox-key, #settings-dropbox-key-row) { font-size: var(--fs-base); } /* the app key form's steps in the page's 13 px, not the browser's 16 px list text, before dropbox.css (its spacing) arrives (#15638, task #26045) */
 
 @media (max-width: 767px) {
     #settings-modal .settings-tab-name[data-sub] { display: flex; flex-direction: column; align-items: flex-start; }

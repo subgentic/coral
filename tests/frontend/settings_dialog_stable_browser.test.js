@@ -14,6 +14,7 @@ const SCALE = new Set(['16/700', '17/700', '14/600', '14/400', '13/500', '13/400
     const report = process.env.CDP_FULL === '1';
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await client.Network.enable(); await client.Network.setBlockedURLs({ urls: ['*/css/dropbox.css*'] }); // Storage and backup's own sheet loads after its pane is first shown; on a loaded batch it came after the census below, which read the Dropbox title at the browser's h5 (task #26045). Blocked, it never comes: what the census reads must be on the scale without it
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false }); await Emulation.setTouchEmulationEnabled({ enabled: false });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
         await coralReady(ev);
@@ -55,6 +56,10 @@ const SCALE = new Set(['16/700', '17/700', '14/600', '14/400', '13/500', '13/400
         const first = rects[tabs[0]];
         assert.deepEqual(first.dialog.slice(2), [960, 720], 'the dialog is 960 x 720 on a 1280 x 900 window');
         for (const id of tabs) assert.deepEqual(rects[id], first, `${id}: the dialog, its header, tab list and footer are where they are on every other tab`);
+        // the Glossary pane's own lines (Loading glossary…, Read only here) are bare paragraphs drawn while it reads: the census caught one on a loaded batch only when it was still reading (task #26045). One is drawn here the same way, so its size is read every run
+        await waitFor(`!!document.querySelector('link[href*="css/glossary.css"]')?.sheet`, 'the Glossary pane\'s sheet has loaded', 10000);
+        const glossLine = await ev(`(() => { const host = document.getElementById('settings-glossary'); if (!host) return 'no glossary pane'; const p = document.createElement('p'); p.textContent = 'Loading glossary…'; host.prepend(p); const cs = getComputedStyle(p), k = parseFloat(cs.fontSize) + '/' + cs.fontWeight; p.remove(); return k; })()`);
+        assert.ok(SCALE.has(glossLine), 'the Glossary pane\'s loading line is on the scale: ' + glossLine);
         assert.equal(Object.keys(bad).length, 0, 'texts outside the scale (family size/weight): ' + Object.entries(bad).map(([k, v]) => `${k} x${v.length} ${v[0]}`).join('; '));
         // round 2 (UI/UX's #7405 notes): the rows are finished
         const rows2 = {};
