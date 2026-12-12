@@ -12,7 +12,6 @@ import { applySleepingView } from './sleeping_view.js';
 import { loadModals } from './lazy_panels.js';
 import { relaunchNarrowing } from './codex_mode.js';
 import { launchFlags } from './launch_flags.js';
-import { pollEvery } from './overload.js';
 import { _getXtermModule } from './control_runtime.js';
 
 export function restartSession() {
@@ -108,30 +107,8 @@ export function hideRestartModal() {
     document.getElementById("restart-modal").style.display = "none";
 }
 
-// Polls until the replacement session is live, then ends its restart (the overlay goes if that agent is on screen) and runs onLive; ~30 s at most.
-function watchRestarted(xtermMod, name, sessionId, agentType, onLive) {
-    let pollCount = 0;
-    const pollInterval = pollEvery(async () => {
-        pollCount++;
-        try {
-            // The detail route needs the exact target, agent_type with session_id; without it the
-            // answer is 400 and the terminal never reattached after a restart (#3469).
-            const liveResp = await serverFetch(currentServer(), `/api/sessions/live/${encodeURIComponent(name)}?session_id=${encodeURIComponent(sessionId)}&agent_type=${encodeURIComponent(agentType || '')}`);
-            if (liveResp.ok) {
-                clearInterval(pollInterval);
-                xtermMod.setRestarting(false, sessionId);
-                onLive();
-                return;
-            }
-        } catch (_) { /* ignore fetch errors during poll */ }
-        if (pollCount >= 15) {
-            // Timeout after ~30s: the overlay goes and the Operator is told
-            clearInterval(pollInterval);
-            xtermMod.setRestarting(false, sessionId);
-            showToast("Restart timed out — session may not have started", true);
-        }
-    }, 2000, { whenHidden: true }); // follows a Restart the user just asked for
-}
+// Checks until the replacement session is live, then ends its restart and runs onLive (restart_poll.js, loaded when a restart is under way).
+async function watchRestarted(...args) { (await importOnce('./restart_poll.js')).watchRestarted(...args); }
 
 /** The words typed to the agent being replaced are not for its replacement (#10297): the box and the saved draft are emptied before the new session takes the old one's place. */
 function forgetDraft(session, oldId, newId) {

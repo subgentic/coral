@@ -526,3 +526,4 @@ node team_remote_folder.test.mjs
 node composer_unapproved_send.test.mjs
 node second_hub_join_private.test.mjs
 node refusal_words.test.mjs
+node restart_watch.test.mjs
