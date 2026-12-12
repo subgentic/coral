@@ -166,7 +166,7 @@ func (b *DropboxBackup) undoEdit(ctx context.Context, digest string) (int, strin
 	if len(recordsOfDigest(b.coralDir, digest)) == 0 { // no other record uses these bytes: they go (as a delete's do), under the digest lock
 		obj := filepath.Join(b.coralDir, "artifacts", "objects", digest)
 		if st, err := os.Lstat(obj); err == nil && st.Mode().IsRegular() && os.Remove(obj) == nil {
-			storeFor(b.coralDir).removed(st.Size())
+			storeFor(b.coralDir).removedObject(digest, st.Size())
 		}
 		_ = os.Remove(obj + ".json")
 	}

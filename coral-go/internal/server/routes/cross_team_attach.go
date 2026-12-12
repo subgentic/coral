@@ -314,6 +314,11 @@ func (h *BoardHandler) boardRecordDir(kind, board string) string {
 // provenance stands, and a later one never rewrites where the file came from.
 func (h *BoardHandler) writeCrossTeamRecord(kind string, rec crossTeamArtifactRecord) (errOut error) {
 	defer func() {
+		if errOut == nil && kind == "received" {
+			if stored, ok := h.crossTeamRecord(kind, rec.Board, rec.ID); ok {
+				storeFor(h.coralDir).noteReceived(stored.ID, stored.Size)
+			}
+		}
 		if errOut == nil && h.bs != nil {
 			h.bs.NoteArtifactsChanged(rec.Board)
 		}

@@ -78,7 +78,11 @@ func (h *BoardHandler) writePendingReceipt(src, relayID string, rec crossTeamArt
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	return fsreplace.Rename(tmp.Name(), filepath.Join(dir, pendingKey(src, relayID)+"-"+rec.ID+".json"))
+	if err := fsreplace.Rename(tmp.Name(), filepath.Join(dir, pendingKey(src, relayID)+"-"+rec.ID+".json")); err != nil {
+		return err
+	}
+	storeFor(h.coralDir).noteReceived(rec.ID, rec.Size)
+	return nil
 }
 
 // readPending reads one pending record; ok is false for anything that is not a well-formed one.

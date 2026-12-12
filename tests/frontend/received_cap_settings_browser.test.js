@@ -87,18 +87,27 @@ const GIB = 1024 ** 3;
         // showSettingsModal finishes opening after its requests answer, which can land after a hide: hide again on every poll until it stays closed.
         await waitFor(`(window.hideSettingsModal(), getComputedStyle(document.getElementById('settings-modal')).display === 'none')`, 'Settings to close', 6000);
 
+        console.log('2b. A cold background count retries cheaply and still gives its notice');
+        await ev(`window.hideSettingsModal(); window.__puts.length = 0; window.__status = { ...window.__status, unknown: true, notice: false }; true`);
+        await ev(`import(${MOD} + 'received_cap_notice.js').then(m => m.checkReceivedCap()).then(() => true)`);
+        assert.equal(await ev(`window.__puts.length`), 0, 'an unfinished count is not acknowledged');
+        await ev(`window.__status = { ...window.__status, unknown: false, notice: true }; true`);
+        await waitFor(`window.__puts.some(b => 'received_cap_notice_ack' in b)`, 'the background count notice', 8000);
+        await ev(`window.__puts.length = 0; document.querySelectorAll('.toast').forEach(t => t.remove()); true`);
+
         console.log('3. The notice at 80%: a toast when Settings is closed, none on top of the dialog, shown once');
         await ev(`document.querySelectorAll('.toast').forEach(t => t.remove()); true`); // the saves above left their own
         const TOAST = /Other teams’ files: 1\.7 GiB of 2\.0 GiB\. New files are refused above this limit\. Raise it in Settings > Storage and cleanup\./;
         // With Settings open the line says it: remembered, no toast.
-        await ev(`window.__puts.length = 0; window.__status = { ...window.__status, bytes: ${Math.round(1.7 * GIB)}, notice: true }; window.showSettingsModal('cleanup'); true`);
+        await ev(`window.__puts.length = 0; window.__status = { ...window.__status, bytes: ${Math.round(1.7 * GIB)}, unknown: true, notice: true }; window.showSettingsModal('cleanup'); true`);
         await waitFor(`/ GiB| B/.test(document.getElementById('settings-received-size').textContent)`, 'Settings open', 8000);
         await waitFor(`window.__puts.some(b => 'received_cap_notice_ack' in b)`, 'the notice remembered while Settings is open', 8000);
+        assert.match(await ev(`document.getElementById('settings-received-size').textContent`), /^At least 1\.7 GiB/, 'a partial count above the warning threshold stays visible');
         await sleep(400); // sleep-ok: shows that no toast follows (no condition to wait for)
         assert.ok(!TOAST.test(await ev(`document.body.innerText`)), 'no toast over the dialog it points to');
         // With Settings closed it is a toast, once.
         await waitFor(`(window.hideSettingsModal(), getComputedStyle(document.getElementById('settings-modal')).display === 'none')`, 'Settings to close', 6000);
-        await ev(`window.__puts.length = 0; window.__status = { ...window.__status, notice: true }; true`);
+        await ev(`window.__puts.length = 0; window.__status = { ...window.__status, unknown: false, notice: true }; true`);
         await ev(`import(${MOD} + 'received_cap_notice.js').then(m => m.checkReceivedCap()).then(() => true)`);
         await waitFor(`/New files are refused above this limit/.test(document.body.innerText)`, 'the notice', 8000);
         assert.deepEqual(await ev(`window.__puts`), [{ received_cap_notice_ack: String(2 * GIB) }], 'it is remembered by the cap it was shown for');

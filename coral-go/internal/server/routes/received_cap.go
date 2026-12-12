@@ -46,6 +46,9 @@ func receivedUsage(coralDir string, now time.Time) (bytes int64, objects int, id
 	return receivedUsageContext(context.Background(), coralDir, now)
 }
 func receivedUsageContext(ctx context.Context, coralDir string, now time.Time) (bytes int64, objects int, ids map[string]bool, unlisted []receivedObject) {
+	return receivedUsageScan(ctx, coralDir, now, nil)
+}
+func receivedUsageScan(ctx context.Context, coralDir string, now time.Time, note func(string, int64)) (bytes int64, objects int, ids map[string]bool, unlisted []receivedObject) {
 	ids = map[string]bool{}
 	if coralDir == "" {
 		return 0, 0, ids, nil
@@ -86,6 +89,9 @@ func receivedUsageContext(ctx context.Context, coralDir string, now time.Time) (
 			if !ids[rec.ID] {
 				ids[rec.ID] = true
 				bytes += rec.Size
+				if note != nil {
+					note(rec.ID, rec.Size)
+				}
 				objects++
 			}
 		}
@@ -117,8 +123,14 @@ func receivedUsageContext(ctx context.Context, coralDir string, now time.Time) (
 		if !ids[p.Rec.ID] {
 			ids[p.Rec.ID] = true
 			bytes += p.Rec.Size
+			if note != nil {
+				note(p.Rec.ID, p.Rec.Size)
+			}
 			objects++
 		}
+	}
+	if note != nil {
+		return bytes, objects, ids, nil
 	}
 	for id, w := range pend {
 		if ctx.Err() != nil {
@@ -256,12 +268,7 @@ func (h *SessionsHandler) receivedStatusContext(ctx context.Context, withItems b
 	dir := h.cfg.CoralDir()
 	used, objects, _, unlisted := receivedUsageContext(ctx, dir, time.Now())
 	max := h.receivedArtifactsMaxBytes()
-	notice := false
-	if max > 0 && used*receivedNoticeDenominator >= max*receivedNoticeNumerator && h.ss != nil {
-		if s, err := h.ss.GetSettings(ctx); err == nil && setreg.Raw(s, ReceivedCapNoticeAckSetting) != strconv.FormatInt(max, 10) {
-			notice = true
-		}
-	}
+	notice := h.receivedNotice(ctx, used, max)
 	var unlistedBytes int64
 	for _, u := range unlisted {
 		unlistedBytes += u.Size
@@ -275,4 +282,13 @@ func (h *SessionsHandler) receivedStatusContext(ctx context.Context, withItems b
 	}
 	return map[string]any{"bytes": used, "objects": objects, "max_bytes": max, "default_bytes": defaultReceivedMaxBytes, "notice": notice,
 		"unlisted": map[string]any{"count": len(unlisted), "bytes": unlistedBytes, "items": items}}
+}
+
+func (h *SessionsHandler) receivedNotice(ctx context.Context, used, max int64) bool {
+	if max > 0 && used*receivedNoticeDenominator >= max*receivedNoticeNumerator && h.ss != nil {
+		if s, err := h.ss.GetSettings(ctx); err == nil && setreg.Raw(s, ReceivedCapNoticeAckSetting) != strconv.FormatInt(max, 10) {
+			return true
+		}
+	}
+	return false
 }
