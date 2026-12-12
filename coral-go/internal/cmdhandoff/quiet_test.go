@@ -37,7 +37,7 @@ func TestQuietShellScriptIsShortPrivateClearsFirstAndRemovesItself(t *testing.T)
 	body, err := os.ReadFile(scripts[0])
 	require.NoError(t, err)
 	text := string(body)
-	rm := strings.Index(text, "rm -f -- ")
+	rm := strings.Index(text, "mv -f -- ")
 	clear := strings.Index(text, ClearScreen)
 	run := strings.Index(text, command)
 	assert.True(t, rm >= 0 && rm < clear && clear < run, "removes itself, then erases the screen, then runs the command:\n%s", text)
@@ -51,9 +51,10 @@ func TestQuietShellScriptIsShortPrivateClearsFirstAndRemovesItself(t *testing.T)
 	got, err := os.ReadFile(out)
 	require.NoError(t, err)
 	assert.Equal(t, "ran", string(got))
-	_, err = os.Stat(scripts[0])
-	assert.True(t, os.IsNotExist(err), "the script removed itself")
-	cleanup() // already gone: harmless
+	spent, err := os.ReadFile(scripts[0])
+	require.NoError(t, err)
+	assert.NotContains(t, string(spent), command, "the script swapped itself for a note")
+	cleanup() // removes the note
 
 	// two launches never share a name
 	_, c1, err := QuietShellScript("true")
@@ -79,7 +80,7 @@ func TestQuietShellScriptIsKeptWhenAskedForDebugging(t *testing.T) {
 	scripts, _ := filepath.Glob(filepath.Join(dir, "coral-command-*.sh"))
 	require.Len(t, scripts, 1, "kept after it ran")
 	body, _ := os.ReadFile(scripts[0])
-	assert.NotContains(t, string(body), "rm -f --")
+	assert.NotContains(t, string(body), "mv -f --")
 	assert.Contains(t, string(body), "true")
 	// the plain handoff is not affected by the switch
 	_, c2, err := ShellScript("true")
@@ -91,6 +92,6 @@ func TestQuietShellScriptIsKeptWhenAskedForDebugging(t *testing.T) {
 			continue
 		}
 		b, _ := os.ReadFile(p)
-		assert.Contains(t, string(b), "rm -f --", "ShellScript always removes itself")
+		assert.Contains(t, string(b), "mv -f --", "ShellScript always swaps itself for the note")
 	}
 }

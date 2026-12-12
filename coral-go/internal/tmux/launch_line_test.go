@@ -43,7 +43,11 @@ func TestLaunchLineIsSubmittedWhenTheContextEndsAfterTheTyping(t *testing.T) {
 	require.NoError(t, c.SendKeysToTarget(ctx, terminalinput.Unclassified, "launch-cancel:0.0", longLaunch(marker)), "the typed line is submitted whatever happened to the request")
 
 	require.Eventually(t, func() bool { _, err := os.Stat(marker); return err == nil }, 5*time.Second, 50*time.Millisecond, "the launch command ran")
-	assert.Empty(t, tempHandoffs(t), "the script removed itself")
+	for _, f := range tempHandoffs(t) {
+		b, _ := os.ReadFile(f)
+		assert.Contains(t, string(b), "already started this agent", "what is left of the script is its note (task #26133)")
+		assert.NotContains(t, string(b), marker, "the command is gone from it")
+	}
 	// Text typed afterwards is its own line.
 	require.NoError(t, c.SendKeysToTarget(context.Background(), terminalinput.Unclassified, "launch-cancel:0.0", "echo AFTER_$((20+22))"))
 	require.Eventually(t, func() bool { return strings.Contains(paneText(t, c, "launch-cancel:0.0"), "AFTER_42") }, 5*time.Second, 50*time.Millisecond)
