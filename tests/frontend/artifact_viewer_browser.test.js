@@ -192,6 +192,7 @@ const MD = [
         check('Close hides it', await ev(`document.querySelector('#artifact-viewer').hidden`), 'still open');
 
         console.log('Back or Forward closes the viewer (the page under it changes; Lead, with #3532)');
+        for (let i = 0; i < 50 && (await ev('!!(history.state && history.state.coralOverlay)')); i++) await new Promise(r => setTimeout(r, 20)); // sleep-ok: Close gives the viewer's entry back with an async Back (task #25903); copied before it lands, the entry below would still be the viewer's
         await ev(`history.pushState(history.state, '', location.href); true`); // an entry to go Back from, same page
         await ev(`document.querySelector('#qa-3540 img.board-artifact-image').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }))`);
         for (let i = 0; i < 50 && !(await ev(`!document.querySelector('#artifact-viewer').hidden`)); i++) await new Promise(r => setTimeout(r, 20));
