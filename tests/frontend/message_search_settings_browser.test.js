@@ -44,7 +44,8 @@ const MIB = 1024 ** 2;
         }
         console.log(`${++n}. an unreadable status says so`);
         await ev(`window.__down = true; true`);
-        assert.equal((await line()).text, "Couldn't read the search index.");
+        await line(); // reopening Settings keeps the last line until the read ends; the failed read's words come after the refusal words are loaded (task #26010), so wait for them
+        await waitFor(`document.getElementById('settings-message-search-status').textContent === "Couldn't read the search index."`, "the unreadable status's words", 6000);
         console.log('PASS');
     } catch (e) {
         console.error(e && e.stack || e);
