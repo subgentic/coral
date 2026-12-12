@@ -211,6 +211,7 @@ function postBody(c, key, btn) {
 async function save(c, key, body) {
     const r = await serverFetch(c.server, '/api/saved', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const out = await r.json().catch(() => ({}));
+    if (r.status === 409) throw (await importOnce('./saved_full.js')).fullError(); // a full list: one plain line, the same from Coral and through the Hub (task #25967)
     if (!r.ok) throw new Error(out.error || `HTTP ${r.status}`);
     if (!validSavedItem(out)) throw new Error('the server sent a bookmark this dashboard cannot use');
     (await setFor(c)).items.set(key, out);
@@ -235,7 +236,7 @@ document.addEventListener('click', async (e) => {
             entry.items.delete(key);
             paint(btn, false);
             showToast('Removed from saved.', false, 6000, { action: { label: 'Undo', onClick: async () => {
-                try { await save(c, key, body); syncSavedButtons(btn.closest('#live-history-messages, #history-messages, #mb-messages')); document.dispatchEvent(new CustomEvent('coral:saved-changed')); } catch (err) { showToast(`Could not save the message again: ${err.message}`, true); }
+                try { await save(c, key, body); syncSavedButtons(btn.closest('#live-history-messages, #history-messages, #mb-messages')); document.dispatchEvent(new CustomEvent('coral:saved-changed')); } catch (err) { showToast(err.plain || `Could not save the message again: ${err.message}`, true); }
             } } });
         } else {
             await save(c, key, body);
@@ -244,7 +245,7 @@ document.addEventListener('click', async (e) => {
         }
         document.dispatchEvent(new CustomEvent('coral:saved-changed'));
     } catch (err) {
-        showToast(`${have ? 'Could not take the message off the list' : 'Could not save the message'}: ${err.message}`, true);
+        showToast(err.plain || `${have ? 'Could not take the message off the list' : 'Could not save the message'}: ${err.message}`, true);
     } finally {
         btn.disabled = false;
         btn.focus({ preventScroll: true });

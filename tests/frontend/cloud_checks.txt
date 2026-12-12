@@ -130,6 +130,7 @@ node artifact_markdown_pm.test.js
 node board_filters.test.js
 node saved_filters.test.js
 node saved_scope.test.js
+node saved_full.test.mjs
 node server_filters.test.js
 node diff_mode_cloud.test.js
 node cli_check_cloud.test.js

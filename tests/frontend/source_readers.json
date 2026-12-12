@@ -601,6 +601,7 @@
     ],
     "live_sessions_metadata_failure.test.js": [
       "coral-go/pkg/frontend/static/api.js",
+      "coral-go/pkg/frontend/static/has_flags.js",
       "coral-go/pkg/frontend/static/import_once.js",
       "coral-go/pkg/frontend/static/state.js",
       "coral-go/pkg/frontend/static/status_groups.js"
@@ -792,6 +793,10 @@
     "review_tile_color.test.mjs": [
       "coral-go/pkg/frontend/static/css/activity_ledger.css",
       "coral-go/pkg/frontend/static/css/needs_rows_compact.css"
+    ],
+    "saved_full.test.mjs": [
+      "coral-go/pkg/frontend/static/saved_full.js",
+      "coral-go/pkg/frontend/static/saved_marks.js"
     ],
     "selected_style.test.mjs": [
       "coral-go/pkg/frontend/static/css/components.css"
