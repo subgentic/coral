@@ -19,6 +19,7 @@ func (s *artifactStore) noteReceived(id string, n int64) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.receivedVersion++
 	if !s.receivedReady {
 		if s.receivedUpdated == nil {
 			s.receivedUpdated = map[string]bool{}
@@ -43,34 +44,63 @@ func (s *artifactStore) noteReceived(id string, n int64) {
 func (s *artifactStore) removedObject(_ string, n int64)  { s.removed(n) }
 func (s *artifactStore) restoredObject(_ string, n int64) { s.added(n) }
 
-// refreshReceived reconciles only the changed digest after receipt removal. Plain
-// GETs never invoke this metadata read. Holding mu serializes it with receipt notes.
-func (s *artifactStore) refreshReceived(id string) {
-	if !objectNameRe.MatchString(id) {
+// refreshReceived reconciles changed receipts; counter reads never wait on disk.
+func (s *artifactStore) refreshReceived(id string) { s.refreshReceivedIDs(map[string]bool{id: true}) }
+
+func (s *artifactStore) refreshReceivedIDs(ids map[string]bool) {
+	s.refreshReceivedUsing(ids, func(keys []string) map[string]receivedCount {
+		measured := map[string]receivedCount{}
+		receivedUsageScan(context.Background(), filepath.Dir(filepath.Dir(s.dir)), s.now(), func(id string, n int64) { measured[id] = receivedCount{n, true} }, keys...)
+		return measured
+	})
+}
+
+func (s *artifactStore) refreshReceivedUsing(ids map[string]bool, measure func([]string) map[string]receivedCount) {
+	var keys []string
+	for id := range ids {
+		if objectNameRe.MatchString(id) {
+			keys = append(keys, id)
+		}
+	}
+	if len(keys) == 0 {
 		return
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	var next receivedCount
-	receivedUsageScan(context.Background(), filepath.Dir(filepath.Dir(s.dir)), s.now(), func(_ string, n int64) { next = receivedCount{n, true} }, id)
-	if s.receivedEntries == nil {
-		s.receivedEntries = map[string]receivedCount{}
-	}
-	old := s.receivedEntries[id]
-	if old.present {
-		s.receivedBytes -= old.bytes
-		s.receivedObjects--
-	}
-	s.receivedEntries[id] = next
-	if next.present {
-		s.receivedBytes += next.bytes
-		s.receivedObjects++
-	}
-	if !s.receivedReady {
-		if s.receivedUpdated == nil {
-			s.receivedUpdated = map[string]bool{}
+	s.receivedRefreshMu.Lock()
+	defer s.receivedRefreshMu.Unlock()
+	for {
+		s.mu.Lock()
+		version := s.receivedVersion
+		s.mu.Unlock()
+		measured := measure(keys)
+		s.mu.Lock()
+		if s.receivedVersion != version {
+			s.mu.Unlock()
+			continue
 		}
-		s.receivedUpdated[id] = next.present
+		if s.receivedEntries == nil {
+			s.receivedEntries = map[string]receivedCount{}
+		}
+		for _, id := range keys {
+			old, next := s.receivedEntries[id], measured[id]
+			if old.present {
+				s.receivedBytes -= old.bytes
+				s.receivedObjects--
+			}
+			s.receivedEntries[id] = next
+			if next.present {
+				s.receivedBytes += next.bytes
+				s.receivedObjects++
+			}
+			if !s.receivedReady {
+				if s.receivedUpdated == nil {
+					s.receivedUpdated = map[string]bool{}
+				}
+				s.receivedUpdated[id] = next.present
+			}
+		}
+		s.receivedVersion++
+		s.mu.Unlock()
+		return
 	}
 }
 
@@ -126,5 +156,6 @@ func (s *artifactStore) startReceivedMeasurementUsing(measure func(context.Conte
 			}
 		}
 		s.receivedEntries, s.receivedReady, s.receivedUpdated = measured, true, nil
+		s.receivedVersion++
 	}()
 }
