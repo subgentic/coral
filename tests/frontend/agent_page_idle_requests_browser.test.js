@@ -40,7 +40,8 @@ async function httpJson(method, p, body, headers = {}) {
         for (let i = 0; i < 5; i++) await httpJson('POST', `/api/board/${B}/messages`, { subscriber_id: 'Idle Page QA', content: `Idle page post ${i}` });
         await Page.enable(); await Network.enable(); await Performance.enable();
         const reqs = []; let counting = false, chatReads = 0, chatPolling; const chatTwice = new Promise(r => { chatPolling = r; });
-        Network.requestWillBeSent(e => { if (/\/chat\?/.test(e.request.url) && ++chatReads >= 2) chatPolling(); if (counting && /^https?:/.test(e.request.url)) reqs.push(e.request.url); });
+        const calendarFiles = []; // task #25881: a page with no Calendar never asks for its files (the button, its day words, its styles)
+        Network.requestWillBeSent(e => { if (/\/chat\?/.test(e.request.url) && ++chatReads >= 2) chatPolling(); if (counting && /^https?:/.test(e.request.url)) reqs.push(e.request.url); if (/\/(calendar_button\.js|cal_days\.js|calendar_filter\.css)(\?|$)/.test(e.request.url)) calendarFiles.push(e.request.url.replace(BASE, '')); });
         Network.webSocketCreated(e => { if (counting) reqs.push('ws ' + e.url); });
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
         await Page.addScriptToEvaluateOnNewDocument({ source: `localStorage.removeItem('coral-live-view-mode');` });
@@ -70,6 +71,7 @@ async function httpJson(method, p, body, headers = {}) {
         if (process.env.IDLE_OUT) require('node:fs').writeFileSync(process.env.IDLE_OUT, JSON.stringify(out, null, 1));
         for (const cpu of [1, 4]) assert.ok(out[cpu].perMin <= MAX_PER_MIN, `an idle agent page at CPU x${cpu} makes ${out[cpu].perMin} requests a minute, over ${MAX_PER_MIN}: ${JSON.stringify(out[cpu].top.slice(0, 6))}`);
         assert.ok(parseFloat(out[1].cpuShare) <= MAX_CPU, `an idle agent page keeps the main thread ${out[1].cpuShare} busy at CPU x1, over ${MAX_CPU}%`);
+        assert.deepEqual(calendarFiles, [], 'the agent page has no Calendar: its files load on the first list that draws one (task #25881)');
         console.log('PASS agent_page_idle_requests');
     } catch (e) {
         console.error(e); process.exitCode = 1;
