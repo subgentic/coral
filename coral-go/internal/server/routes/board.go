@@ -34,6 +34,7 @@ type BoardHandler struct {
 	spendButtons SpendButtonFunc // the spend queues' question buttons (task #24845)
 	bs           *board.Store
 	relayObserve func(ctx context.Context, in devicekey.RelayIn) error // the shadow check of a relayed message's computer signature (#21890); nil: none
+	relayEnforce func(ctx context.Context) bool                        // whether relayed messages must carry a valid computer signature right now (#21890 slice 6b); nil: never
 	terminal     ptymanager.SessionTerminal
 	mu           sync.RWMutex
 	paused       map[string]bool                                                       // in-memory set of paused project names

@@ -65,14 +65,33 @@ func relayInFromRaw(raw []byte, hdr http.Header, src, target, messageID string) 
 	}, true
 }
 
-// observeRelay is the shadow count of one admitted relay. It never fails the relay.
-func (h *BoardHandler) observeRelay(ctx context.Context, r *http.Request, raw []byte, src, target, messageID string) {
+// SetRelayEnforce installs the question "must relayed messages be signed right now": the person's switch AND a stored own certificate still in date, read on every relay. nil (the default) never enforces.
+func (h *BoardHandler) SetRelayEnforce(fn func(ctx context.Context) bool) { h.relayEnforce = fn }
+
+// relayEnforcing is whether this relay must be signed.
+func (h *BoardHandler) relayEnforcing(ctx context.Context) bool {
+	return h.relayEnforce != nil && h.relayEnforce(ctx)
+}
+
+// checkRelay is the computer-signature check of one admitted relay. It always counts the verdict. When enforce is false the verdict is for the counters and the log only and the result is nil; when true, an unsigned, unparsable
+// or badly signed relay returns the error and the caller refuses it with the uniform answer.
+func (h *BoardHandler) checkRelay(ctx context.Context, r *http.Request, raw []byte, src, target, messageID string, enforce bool) error {
 	if h.relayObserve == nil {
-		return
+		if enforce {
+			return devicekey.ErrRelayUnsigned
+		}
+		return nil
 	}
 	in, ok := relayInFromRaw(raw, r.Header, src, target, messageID)
 	if !ok {
-		return
+		if enforce {
+			return devicekey.ErrBadForm
+		}
+		return nil
 	}
-	_ = h.relayObserve(ctx, in)
+	err := h.relayObserve(ctx, in)
+	if !enforce {
+		return nil
+	}
+	return err
 }
