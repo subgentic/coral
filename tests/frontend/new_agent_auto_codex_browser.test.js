@@ -23,14 +23,14 @@ const BASE = require('./test_base').BASE;
         await click('button', N.next); await waitFor(`/Step 2 of 3/.test(window.__na.dialog().textContent)`, 'step 2', 4000);
         await click('button', N.next); await waitFor(`/Step 3 of 3/.test(window.__na.dialog().textContent)`, 'step 3', 4000);
         await waitFor(`!document.getElementById('launch-agent-pick').hidden && getComputedStyle(document.getElementById('launch-agent-pick')).display !== 'none'`, 'the Provider group (shown when the CLI probes are in, up to 1.5 s after the step opens)', 8000); // #8001
-        await S.run('Codex with Auto: the line says workspace sandbox with the network on', async () => {
+        await S.run('Codex with Auto: the line says full access', async () => {
             await tab('Agent'); await radio(N.provider, /^Codex$/i);
             await tab('Permissions'); await radio(N.mode, /^Auto$/i);
-            assert.equal(await line(), 'Workspace sandbox, with the network on so it can reach Coral.');
+            assert.equal(await line(), 'Full access: no sandbox and no approvals, so it can reach Coral and run git.');
         });
         await S.run('Codex with Default says what Auto says: Default is Auto for Codex (#21335)', async () => {
             await radio(N.mode, /^Default$/i);
-            assert.equal(await line(), 'Workspace sandbox, with the network on so it can reach Coral.');
+            assert.equal(await line(), 'Full access: no sandbox and no approvals, so it can reach Coral and run git.');
         });
         await S.run('another mode of Codex has its own line, and the size does not change', async () => {
             const before = await size();

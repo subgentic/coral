@@ -58,7 +58,7 @@ export function permissionDescription(type, value) {
 export const CODEX_NETWORK_MODES = ['auto', 'dontAsk']; // not Default: an explicit Default sends no flags (#10362), so Codex runs its own default, which asks
 export const CODEX_AUTO_DESCRIPTION = 'Full access: no sandbox and no approvals, so it can reach Coral and run git.'; // the Operator's decision, task #26030
 const CODEX_ACCEPT_EDITS_DESCRIPTION = 'Workspace sandbox that asks before it acts (the network is Coral\'s, as in Auto).'; // #21335: the one Codex mode that still asks
-const CODEX_DEFAULT_DESCRIPTION = 'Full access, as Auto: no sandbox and no approvals.'; // Default is Auto for Codex (the Operator, #21335); before it sent no flags, so its sandbox had no network and its board calls stalled (#10362, #10381)
+const CODEX_DEFAULT_DESCRIPTION = CODEX_AUTO_DESCRIPTION; // Default is Auto for Codex (the Operator, #21335); before it sent no flags, so its sandbox had no network and its board calls stalled (#10362, #10381)
 
 // The modes in which an agent's launch of a worker is refused: agent.SkipsPermissionPrompts keeps only Default as asking (Plan too, for the CLIs other than Claude, #5894)
 const WORKERS_REFUSED = { plan: 'Claude agents cannot start workers in this mode.' };
