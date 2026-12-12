@@ -26,7 +26,7 @@ export async function requestJson(method, url, body) {
                 if (update) throw update;
             }
         }
-        const error = new Error((data && typeof data.error === 'string' && data.error) || `HTTP ${resp.status}`);
+        const error = new Error((await importOnce('./refusal_words.js')).plainReason(data, resp.status, `HTTP ${resp.status}`));
         error.status = resp.status;
         error.data = data || {};
         throw error;

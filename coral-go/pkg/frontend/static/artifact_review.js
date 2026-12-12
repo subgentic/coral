@@ -73,7 +73,7 @@ async function decide(team, row, decision, reason, note, quiet = false, words = 
     const body = await r.json().catch(() => ({}));
     if (!r.ok) {
         if (reviewDrafts.reviewRefused(body.code)) browserSession.remove(key);
-        const error = new Error(body.message || body.error || `Could not save the review (HTTP ${r.status}).`); error.status = r.status; error.code = body.code; throw error;
+        const { plainReason } = await importOnce('./refusal_words.js'); const error = new Error(plainReason(body, r.status, `Could not save the review (HTTP ${r.status}).`)); error.status = r.status; error.code = body.code; throw error;
     }
     if (payload.send_drafts) {
         // A replay is the stored send answer, rather than the first decision's wrapper.

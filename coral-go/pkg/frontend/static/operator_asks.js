@@ -169,9 +169,8 @@ export const yesNoButtons = a => {
 const buttonUrl = (a, b, verb) => `/api/board/${encodeURIComponent(a.board)}/asks/${encodeURIComponent(a.id)}/buttons/${encodeURIComponent(b.id)}/${verb}`;
 async function buttonCall(a, b, verb, body) {
     const resp = await serverFetch(a.server, buttonUrl(a, b, verb), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
-    let data = null; try { data = await resp.json(); } catch { /* no body */ }
-    if (!resp.ok) throw Object.assign(new Error((data && (data.message || data.error)) || `Not done (HTTP ${resp.status}).`), { code: data && (data.code || data.error) });
-    return data || {};
+    if (!resp.ok) throw await (await importOnce('./refusal_words.js')).refusedError(resp);
+    return await resp.json().catch(() => null) || {}; // no body: {}
 }
 /** Claim the button: the server answers with its stored action, argument and label. */
 export const claimButton = (a, b) => buttonCall(a, b, 'claim');

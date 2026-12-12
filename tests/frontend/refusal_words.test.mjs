@@ -1,0 +1,37 @@
+// Task #26010: a refused request never shows a raw code. refusal_words.js gives a code it knows its plain sentence, a code it does not know the general words, and keeps a sentence the server wrote.
+// The callers (review drafts, review save, Needs you asks, ask dismissal, the JSON request helper) use it for the text of the error they throw. Run: node refusal_words.test.mjs
+import assert from 'node:assert/strict';
+import { installDom, importUi } from './helpers/jsdom_env.mjs';
+
+installDom({ mode: 'local' });
+const { plainReason, isCode, refusedError } = await importUi('refusal_words');
+
+assert.equal(isCode('operator_only'), true);
+assert.equal(isCode('forbidden'), false, 'a lone word is a sentence');
+assert.equal(isCode('The computer refused it.'), false);
+for (const code of ['operator_only', 'owner_only', 'hub_owner_stamp_refused']) {
+    for (const body of [{ code }, { error: code }, { code, error: 'only the Operator can read what is waiting' }]) {
+        const t = plainReason(body, 403);
+        assert.ok(t.includes(' ') && !t.includes(code), `${code}: plain words, not the code (${t})`);
+    }
+}
+assert.equal(plainReason({ error: 'some_new_code' }, 409), 'Not done (HTTP 409).', 'an unknown code gets the general words');
+assert.equal(plainReason({ code: 'some_new_code' }, 500, 'Could not save (HTTP 500).'), 'Could not save (HTTP 500).');
+assert.equal(plainReason({ error: 'Name is taken.' }, 409), 'Name is taken.', "the server's own sentence stays");
+assert.equal(plainReason({ message: 'Try later.', error: 'busy_now' }, 503), 'Try later.');
+assert.equal(plainReason(null, 502), 'Not done (HTTP 502).');
+
+// the callers: each throws the plain words for a refusal that came as a code
+const json = (d, status) => new Response(JSON.stringify(d), { status, headers: { 'Content-Type': 'application/json' } });
+globalThis.fetch = async () => json({ error: 'hub_owner_stamp_refused' }, 403);
+const api = await importUi('artifact_review_drafts_api');
+await assert.rejects(api.readDrafts('a'.repeat(64), 'local', ''), e => { assert.ok(!/hub_owner_stamp_refused/.test(e.message) && /out of date/.test(e.message), e.message); assert.equal(e.code, 'hub_owner_stamp_refused'); return true; });
+const jr = await importUi('json_requests');
+await assert.rejects(jr.requestJson('POST', '/api/x', {}), e => { assert.ok(!/hub_owner_stamp_refused/.test(e.message), e.message); return true; });
+// Needs you's ask buttons throw refusedError(resp): the plain words, the code on .code; a body that is not JSON gets the general words
+const e1 = await refusedError(json({ code: 'operator_only', error: 'only the Operator can read it' }, 403));
+assert.ok(!/operator_only/.test(e1.message) && /not approved/.test(e1.message) && e1.code === 'operator_only', e1.message);
+const e2 = await refusedError(new Response('<html>', { status: 502 }));
+assert.equal(e2.message, 'Not done (HTTP 502).'); assert.equal(e2.code, undefined);
+console.log('refusal_words: ok');
+process.exit(0);

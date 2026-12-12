@@ -1,6 +1,7 @@
 /* Private document review drafts (#21185/#21189). These routes never fall back to
  * published comments: an unavailable draft/send route must keep the draft private. */
 import { serverUrl } from './server_base.js';
+import { importOnce } from './import_once.js';
 
 const base = (hex, server) => serverUrl(`/api/artifacts/${hex}/review-drafts`, server);
 const query = board => board ? `?board=${encodeURIComponent(board)}` : '';
@@ -9,7 +10,8 @@ async function request(url, method = 'GET', body) {
     let data;
     try { data = await response.json(); } catch { throw new Error('The computer did not confirm this review action. Your drafts may still be saved; check before retrying.'); }
     if (!response.ok) {
-        const error = new Error(data.message || data.error || `Review action failed (HTTP ${response.status}).`);
+        const { plainReason } = await importOnce('./refusal_words.js');
+        const error = new Error(plainReason(data, response.status, `Review action failed (HTTP ${response.status}).`));
         error.status = response.status; error.code = data.code || data.error; error.revision = data.revision;
         throw error;
     }

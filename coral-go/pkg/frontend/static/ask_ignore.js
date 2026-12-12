@@ -5,6 +5,7 @@ import { showToast, announceNotice } from './notifications.js';
 import { refreshOperatorAsks, forgetAsk } from './operator_asks.js';
 import { markHidden } from './visible_marks.js';
 import { serverFetch } from './server_base.js';
+import { importOnce } from './import_once.js';
 
 const NOTE = 'Dismissed by the operator';
 
@@ -12,14 +13,16 @@ async function close(a, body) {
     if (a.kind === 'agent') { // a single agent's question (#18668): its own route; the agent is told it was dismissed
         const r = await serverFetch(a.server, `/api/agent-asks/${encodeURIComponent(a.id)}/dismiss`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body.undo ? { undo: true } : body.answered ? { answered_in_chat: true } : {}) });
         if (r.ok) return;
-        let why = ''; try { const b = await r.json(); why = b.message || b.error || ''; } catch { /* not JSON */ }
-        throw new Error(why || `Could not save (HTTP ${r.status}).`);
+        let b = null; try { b = await r.json(); } catch { /* not JSON */ }
+        const { plainReason } = await importOnce('./refusal_words.js');
+        throw new Error(plainReason(b, r.status, `Could not save (HTTP ${r.status}).`));
     }
     const { answered: _answeredInChat, ...teamBody } = body; // a team's question has no "answered in chat": its close body stays {note} / {undo}, as before #19355 (#19396)
     const r = await serverFetch(a.server, `/api/board/${encodeURIComponent(a.board)}/asks/${encodeURIComponent(a.id)}/close`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(teamBody) });
     if (r.ok) return;
-    let why = '', code = ''; try { const b = await r.json(); why = b.message || b.error || ''; code = b.code || b.error || ''; } catch { /* not JSON */ }
-    throw Object.assign(new Error(why || `Could not save (HTTP ${r.status}).`), { code });
+    let b = null, code = ''; try { b = await r.json(); code = b.code || b.error || ''; } catch { /* not JSON */ }
+    const { plainReason } = await importOnce('./refusal_words.js');
+    throw Object.assign(new Error(plainReason(b, r.status, `Could not save (HTTP ${r.status}).`)), { code });
 }
 
 /** Close the question quietly. `who` is the asker as it is drawn (hidden characters written out). Resolves when the route answered; rejects with its words. */
