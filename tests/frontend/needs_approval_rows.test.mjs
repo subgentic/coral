@@ -40,7 +40,7 @@ test('an approved computer lists its items and has no row; a computer with nothi
     assert.deepEqual(R.approvalRows(), [], 'no gaps at all, no rows');
 });
 test('the row\'s button opens the steps and a computer\'s label is cleaned', async () => {
-    state.servers = [{ id: 'o-1', label: 'Odd‮ box', status: 'online' }];
+    state.servers = [{ id: 'o-1', label: 'Odd\u202e box', status: 'online' }];
     N.readOutcome('questions', 'o-1', false, refused('operator_only'));
     await settle();
     let opened = 0;
