@@ -24,7 +24,7 @@ const { coralReady } = require('./helpers/wait');
             const start = await roles();
             assert.deepEqual(start.slice(0, 3), ['Orchestrator', 'Lead', 'Reviewer'], `${w}: the default team`);
             // the icon is there, beside Edit, as tall as Edit, inside the row; the Orchestrator has none
-            const geo = await ev(`[...document.querySelectorAll('#team-agents-list .team-agent-row')].map(r => { const e = r.querySelector('.team-agent-edit-btn').getBoundingClientRect(), d = r.querySelector('.team-agent-delete-btn'), db = d.getBoundingClientRect(), rr = r.getBoundingClientRect(); return { role: r.querySelector('.team-agent-role-name').textContent, shown: d.getClientRects().length > 0, label: d.getAttribute('aria-label'), glyph: d.textContent.trim(), eh: Math.round(e.height), dh: Math.round(db.height), dw: Math.round(db.width), beside: db.left >= e.right - 1 && Math.abs((db.top + db.height / 2) - (e.top + e.height / 2)) < 2, inside: db.right <= rr.right + 0.5 && e.left >= rr.left, over: document.documentElement.scrollWidth > innerWidth }; })`);
+            const geo = await ev(`[...document.querySelectorAll('#team-agents-list .team-agent-row')].map(r => { const e = r.querySelector('.team-agent-edit-btn').getBoundingClientRect(), d = r.querySelector('.team-agent-delete-btn'), db = d.getBoundingClientRect(), rr = r.getBoundingClientRect(); return { role: r.querySelector('.team-agent-role-name').textContent, shown: d.getClientRects().length > 0 && getComputedStyle(d).visibility !== 'hidden', label: d.getAttribute('aria-label'), glyph: d.textContent.trim(), eh: Math.round(e.height), dh: Math.round(db.height), dw: Math.round(db.width), beside: db.left >= e.right - 1 && Math.abs((db.top + db.height / 2) - (e.top + e.height / 2)) < 2, inside: db.right <= rr.right + 0.5 && e.left >= rr.left, over: document.documentElement.scrollWidth > innerWidth }; })`);
             for (const g of geo) {
                 assert.equal(g.over, false, `${w}: no sideways scroll`);
                 if (g.role === 'Orchestrator') { assert.equal(g.shown, false, `${w}: the Orchestrator has no Remove`); continue; }
@@ -56,7 +56,7 @@ const { coralReady } = require('./helpers/wait');
             assert.equal(after.length, before.length - 1, `${w}: the last row is gone`);
             assert.equal(await ev(`document.activeElement.getAttribute('aria-label')`), `Edit ${after.slice(-1)[0]}`, `${w}: the focus is on the row before it`);
             // a rename to Orchestrator-less names keeps Remove hidden only on the Orchestrator row: the gate still needs one
-            assert.equal(await ev(`document.querySelector('#team-agents-list .team-agent-row[data-orchestrator="1"] .team-agent-delete-btn').getClientRects().length`), 0, `${w}: the Orchestrator row still has none`);
+            assert.equal(await ev(`getComputedStyle(document.querySelector('#team-agents-list .team-agent-row[data-orchestrator="1"] .team-agent-delete-btn')).visibility`), 'hidden', `${w}: the Orchestrator row still has none (its place is kept so the Edit buttons line up)`);
             await ev(`window.hideLaunchModal(); true`);
         }
     } finally { try { await guard.restore(); } catch (e) {} try { await client.close(); } catch (e) {} }
