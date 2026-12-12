@@ -66,7 +66,13 @@ const teams = () => (isCloud() ? teamKeysOnServer(state.liveSessions, boards.key
 const pageTeam = () => document.getElementById('cost-team')?.value || ''; // the page bar's Team select (#21111): "" is every team
 /** The team an All-teams Operator interaction or Team communication shows (task #26177; the Operator's v2.1.43 photo: All teams showed an empty team that sorts first). The Operator's own actions by
  *  team in the period (GET /api/analytics/inbox-vs-chat, the Operator's, counts only; most first), else the team with the most agents on the list; null when neither says (the caller keeps its old pick). */
-async function busiestTeam(list) {
+let busyMemo = { sig: '', at: 0, p: null }; // one answer a period, computer and team list for a minute: every later open and refresh draws at once, as before (analytics_tabs: a late draw must not land on a newer one)
+function busiestTeam(list) {
+    const sig = [P.periodSig(), machineNow(), ...list].join('|');
+    if (busyMemo.sig !== sig || Date.now() - busyMemo.at > 60000) busyMemo = { sig, at: Date.now(), p: readBusiest(list) };
+    return busyMemo.p;
+}
+async function readBusiest(list) {
     const server = machineNow(), on = k => normServer(splitKey(k).server) === normServer(server);
     if (!list.length) return null;
     if (!noComputerInCloud() && machineOnline(server)) {
@@ -86,7 +92,7 @@ const todayUTC = () => new Date().toISOString().slice(0, 10);
 export async function showTab(key, host, force = false) {
     if (!tabs[key]) return;
     hosts[key] = host;
-    const m = tabs[key];
+    const m = tabs[key], turn = m.showSeq = (m.showSeq || 0) + 1; // a later open of this tab wins over one still reading
     if (key === IVC) await readBoards(); // every team unless one is chosen
     else if (key !== 'usage' && key !== RQ) {
         await readBoards();
@@ -94,6 +100,7 @@ export async function showTab(key, host, force = false) {
         if (pageTeam() && list.includes(pageTeam())) { m.team = pageTeam(); m.why = ''; } // a tab of one team: the page bar's team
         else { // All teams (task #26177): the team the Operator touched most in the period, else the one with the most agents; never the first by name when it is empty and another is not
             const busy = await busiestTeam(list);
+            if (turn !== m.showSeq) return;
             m.team = busy ? busy.key : list.includes(m.team) ? m.team : (list.includes(saved) ? saved : (list[0] || '')); m.why = busy ? busy.why : '';
         }
     }
