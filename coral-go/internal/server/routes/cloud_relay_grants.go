@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strconv"
@@ -50,8 +51,10 @@ type relayGrantsState struct {
 	Grants []relayGrantRow `json:"grants"`
 	Counts *relayCountsOut `json:"counts,omitempty"` // what relays arrived, signed or not
 	// RequireSigned is the person's switch: off (the default) counts and accepts unsigned relays; on, a relay needs a computer signature.
-	RequireSigned bool       `json:"require_signed"`
-	OwnCert       ownCertOut `json:"own_certificate"`
+	RequireSigned bool `json:"require_signed"`
+	// Enforcing is whether it is being applied now: the switch is on AND this computer's own certificate is still in date. On with a lapsed certificate it is false (relays are not all refused) until a new one is stored.
+	Enforcing bool       `json:"enforcing"`
+	OwnCert   ownCertOut `json:"own_certificate"`
 }
 
 func (h *CloudHandler) relayHuman(w http.ResponseWriter, r *http.Request) bool {
@@ -112,6 +115,7 @@ func (h *CloudHandler) relayGrantsState(r *http.Request) (relayGrantsState, erro
 	}
 	if st, err := h.ss.GetSettings(ctx); err == nil {
 		out.RequireSigned = RelayRequireSigned(st)
+		out.Enforcing = RelayEnforcing(ctx, h.ss, now)
 	}
 	if oc, err := h.ownCertState(r); err == nil {
 		out.OwnCert = oc
@@ -349,8 +353,8 @@ func (h *CloudHandler) OwnComputerCertSet(w http.ResponseWriter, r *http.Request
 		return
 	}
 	// It must be THIS computer's: its own signing key and its own X25519 id, never another computer's certificate.
-	if own := m.ComputerSigFP(); own == "" || c.ComputerSigFP() != own || c.ComputerFP != v.Computer {
-		deviceReply(w, devicekey.ErrCertNotAllowed)
+	if err := devicekey.CheckOwnCert(c, m.ComputerSigFP(), v.Computer); err != nil {
+		deviceReply(w, err)
 		return
 	}
 	if err := h.ss.SetOwnComputerCert(r.Context(), store.OwnComputerCert{Cert: body.Cert, OwnerKID: c.OwnerKID, SigFP: c.ComputerSigFP(), Epoch: c.Epoch, NotAfter: c.NotAfter}, now); err != nil {
@@ -385,10 +389,37 @@ func (h *CloudHandler) SetRelayRequireSigned(w http.ResponseWriter, r *http.Requ
 		errBadRequest(w, "require is required")
 		return
 	}
+	// Never a lock-out: it cannot be turned on while this computer holds no certificate of its own that is still in date (as hub_require_trusted_device is refused with no trusted device). Turning it off is always allowed.
+	if *body.Require {
+		if oc, has, err := h.ss.OwnComputerCertRow(r.Context()); err != nil {
+			errInternalServer(w, "Could not read this computer's certificate")
+			return
+		} else if !has || !OwnCertInDate(oc, time.Now()) {
+			writeError(w, http.StatusConflict, "needs_certificate", "Store this computer's certificate first: with none in date, turning this on would refuse every relay")
+			return
+		}
+	}
 	if err := h.ss.SetSetting(r.Context(), RelayRequireSignedSetting, strconv.FormatBool(*body.Require)); err != nil {
 		errInternalServer(w, "Could not save the setting")
 		return
 	}
 	slogCert("require signed relays changed", "on", *body.Require)
 	h.writeRelayGrants(w, r)
+}
+
+// OwnCertInDate is whether the stored own certificate is still valid at now. Enforcement of required signed relays acts only while it is (checked on each relay): once it has lapsed the person is told in the state and the
+// relays are not all refused.
+func OwnCertInDate(c store.OwnComputerCert, now time.Time) bool {
+	return c.Cert != "" && now.Unix() < c.NotAfter
+}
+
+// RelayEnforcing is whether relayed messages must be signed at this moment: the person's switch is on and this computer's own certificate is stored and still in date. It is read on every relay, so a certificate that has
+// lapsed (or been forgotten) ends enforcement at once instead of refusing every relay with no way for the person to send a signed one either.
+func RelayEnforcing(ctx context.Context, ss *store.SessionStore, now time.Time) bool {
+	st, err := ss.GetSettings(ctx)
+	if err != nil || !RelayRequireSigned(st) {
+		return false
+	}
+	oc, has, err := ss.OwnComputerCertRow(ctx)
+	return err == nil && has && OwnCertInDate(oc, now)
 }

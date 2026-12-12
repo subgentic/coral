@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/subgentic/coral/internal/devicekey"
 	"io"
 	"log/slog"
 	"math"
@@ -726,6 +727,12 @@ func (h *BoardHandler) postRelayedExternalMessage(w http.ResponseWriter, r *http
 		return
 	}
 	ctx := r.Context()
+	// Required signed relays (#21890 slice 6b, the person's switch): what the signature does not cover is not acted on. The sender's own claim of its board's cross-team id and its team label are unsigned, so they are dropped
+	// here, before the door and everything after it reads them; the hop count is unsigned too but only bounded (above) and never grants anything. session_name is signed and never used.
+	enforce := h.relayEnforcing(ctx)
+	if enforce {
+		body.FromCrossTeamID, body.FromBoardLabel = "", ""
+	}
 	// The sender's rate token FIRST and for every path, keyed on the source and what it says it is, before anything about the target is looked up: a 429 that only an existing team could
 	// earn would be the probe the uniform refusal removes (Security's condition 9, #5572). A refused send costs a token as an accepted one does.
 	if ok, wait := h.relayRateAllow(src, body.FromBoard, body.SubscriberID, target); !ok {
@@ -771,7 +778,11 @@ func (h *BoardHandler) postRelayedExternalMessage(w http.ResponseWriter, r *http
 		// Shadow (#5508): what the list would have refused, counted, not acted on.
 		h.noteDoor(ctx, target, board.LogWouldRefuse, sender)
 	}
-	h.observeRelay(ctx, r, raw, src, target, body.Relay.MessageID) // shadow: counted, never refused
+	if err := h.checkRelay(ctx, r, raw, src, target, body.Relay.MessageID, enforce); err != nil { // counted always; refused only when the person turned the switch on
+		slog.Warn("[cloud] relayed cross-team message refused: not signed by its computer", "source_server", src, "board", target, "code", devicekey.RelayCode(err))
+		writeRelayedRefused(w)
+		return
+	}
 	role := crossTeamSenderRole
 	if body.SubscriberID == crossTeamOperatorID {
 		role = crossTeamOperatorID

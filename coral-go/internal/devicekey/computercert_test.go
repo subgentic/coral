@@ -365,3 +365,16 @@ func TestTheHubIDHasOneSpelling(t *testing.T) {
 		assert.Equal(t, want, devicekey.NormalizeHubID(in), in)
 	}
 }
+
+func TestAValidCertificateForAnotherComputerIsNotStoredAsOurOwn(t *testing.T) {
+	o := newOCRig(t, newSigner(t))
+	mine, other := o.newSignKey(), o.newSignKey()
+	c, err := o.verifyCert(o.computerCert(other, ccOptsT{}), t0)
+	require.NoError(t, err, "the certificate itself is valid")
+	err = devicekey.CheckOwnCert(c, mine.Fingerprint(), fp("B"))
+	require.Error(t, err)
+	assert.Equal(t, "cert_not_allowed", devicekey.RelayCode(err))
+	assert.ErrorIs(t, devicekey.CheckOwnCert(c, other.Fingerprint(), fp("C")), devicekey.ErrCertNotAllowed, "another computer's X25519 id is refused too")
+	assert.ErrorIs(t, devicekey.CheckOwnCert(c, "", fp("B")), devicekey.ErrCertNotAllowed, "no key of our own: nothing is ours")
+	assert.NoError(t, devicekey.CheckOwnCert(c, other.Fingerprint(), fp("B")))
+}

@@ -517,3 +517,12 @@ func (v *Verifier) VerifyComputerRevoke(ctx context.Context, header string, now 
 	}
 	return r, nil
 }
+
+// CheckOwnCert is the rule for storing a certificate as THIS computer's own (#21890 slice 6b): it must be for this computer's own signing key and its own X25519 id. A valid certificate for another computer is
+// refused with cert_not_allowed, whoever's anchor signed it.
+func CheckOwnCert(c ComputerCert, ownSigFP, ownComputerFP string) error {
+	if ownSigFP == "" || c.ComputerSigFP() != ownSigFP || c.ComputerFP != ownComputerFP {
+		return ErrCertNotAllowed
+	}
+	return nil
+}
