@@ -59,9 +59,47 @@ func TestHubOwnerSecretReadsStdinOnlyAndStrictly(t *testing.T) {
 	assert.NotContains(t, out.String(), secret)
 }
 
-func TestHubOwnerSecretIsNotInTheHelp(t *testing.T) {
+func TestHubOwnerSecretIsInTheHelp(t *testing.T) { // task #25984: a new user turning on Approve through this hub is told to run it, so `coral help` lists it
+	var found bool
 	for _, c := range commands() {
-		assert.NotEqual(t, "hub-owner-secret", c.name)
+		found = found || c.name == "hub-owner-secret"
+	}
+	assert.True(t, found, "coral help lists hub-owner-secret")
+	var out, errb bytes.Buffer
+	code, handled := helpRequest([]string{"help"}, &out, &errb)
+	require.True(t, handled)
+	assert.Equal(t, 0, code)
+	assert.Contains(t, out.String(), "hub-owner-secret")
+	out.Reset()
+	code, handled = helpRequest([]string{"help", "hub-owner-secret"}, &out, &errb)
+	require.True(t, handled)
+	assert.Equal(t, 0, code)
+	assert.Contains(t, out.String(), "coral hub-owner-secret")
+}
+
+// Task #25984: the hub's setup line piped in (echo "<line>" | coral hub-owner-secret) installs the same as pasting it at a terminal; the JSON form still works.
+func TestHubOwnerSecretTakesTheSetupLineOnPipedStdin(t *testing.T) {
+	noAgentEnv(t)
+	var got []written
+	write := func(d, r, s string) error { got = append(got, written{d, r, s}); return nil }
+	secret := strings.Repeat("ef", 32)
+	var out, errb bytes.Buffer
+
+	require.Equal(t, 0, runOwnerSecret3(nil, strings.NewReader("web "+secret+"\n"), &out, &errb, write, noTerminal), errb.String())
+	require.Len(t, got, 1)
+	assert.Equal(t, "web", got[0].remote)
+	assert.Equal(t, secret, got[0].secret)
+	assert.NotContains(t, out.String()+errb.String(), secret, "the secret is never echoed")
+
+	for name, in := range map[string]string{
+		"one word":    "web",
+		"three words": "web " + secret + " extra",
+		"two lines":   "web " + secret + "\nweb2 " + secret,
+		"too long":    "web " + strings.Repeat("a", 2000),
+	} {
+		got = nil
+		assert.Equal(t, 2, runOwnerSecret3(nil, strings.NewReader(in), &out, &errb, write, noTerminal), name)
+		assert.Empty(t, got, name+": a bad line reached the writer")
 	}
 }
 

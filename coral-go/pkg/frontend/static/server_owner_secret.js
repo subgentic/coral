@@ -54,12 +54,16 @@ export function mountOwnerSecret(host, { id, label = id, onClose = () => {}, onC
             bar.append(button('Cancel', '', finish), button(busy ? 'Working...' : 'Make the line', 'btn-primary', make, busy));
             root.append(bar);
         } else {
-            root.append(el('p', 'ssh-help', `Paste it at ${label} now: run this command there and paste the line when it asks. It is not shown again.`));
-            const cmd = el('code', 'ssh-key-fp', 'coral hub-owner-secret'); root.append(cmd);
+            root.append(el('p', 'ssh-help', `Paste it at ${label} now. The line is not shown again.`));
+            const steps = el('ol', 'owner-secret-steps');
+            const run = el('li'); run.append('Run ', el('code', 'ssh-key-fp', 'coral hub-owner-secret'), ' there.');
+            steps.append(el('li', '', `Open a terminal at ${label}.`), run, el('li', '', 'Paste the line below when it asks, then press Enter.'));
+            root.append(steps);
             const l = el('label', 'ssh-label', 'The line to paste'); l.htmlFor = 'owner-secret-line';
             const inp = el('input', 'field ssh-input'); inp.id = 'owner-secret-line'; inp.type = 'password'; inp.readOnly = true; inp.autocomplete = 'off'; inp.value = line; inp.spellcheck = false;
             const say = el('span', 'ssh-help'); say.setAttribute('role', 'status');
             root.append(l, inp, say);
+            root.append(el('p', 'ssh-note owner-secret-left', `Until you paste it at ${label}, Approve through this hub stays refused for it.`));
             const bar = el('div', 'servers-form-actions');
             const show = button('Show', '', () => { const hidden = inp.type === 'password'; inp.type = hidden ? 'text' : 'password'; show.textContent = hidden ? 'Hide' : 'Show'; show.setAttribute('aria-pressed', String(hidden)); });
             show.setAttribute('aria-pressed', 'false');

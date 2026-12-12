@@ -27,7 +27,7 @@ func TestHelpListsTheCommandsFirst(t *testing.T) {
 		assert.Contains(t, s, "--port N")
 		assert.Contains(t, s, "coral --help-all")
 		assert.NotContains(t, s, "agent-priority", "%v: not every server flag", args)
-		assert.Less(t, len(bytes.Split(out.Bytes(), []byte("\n"))), 32, "%v: short", args)
+		assert.Less(t, len(bytes.Split(out.Bytes(), []byte("\n"))), 34, "%v: short", args)
 		assert.Empty(t, errb.String())
 	}
 }

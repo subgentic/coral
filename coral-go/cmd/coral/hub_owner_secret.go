@@ -17,8 +17,7 @@ import (
 
 // runHubOwnerSecret is `coral hub-owner-secret [--home DIR]` (#11378, gap A): the human act that installs the secret a self-hosted hub signs its owner stamps with. It is run by the hub's SSH session
 // when it sets this computer up, or by a person at this computer's own command line; no HTTP route can do it, whatever key it is called with. The id the hub knows this computer by and the secret are JSON on
-// STDIN, {"remote", "secret"} at most 1 KiB, no other field, never argv; at a terminal it asks for the hub's setup line instead (not echoed). It writes <data folder>/hub_owner_secret (0600) and replaces an earlier one: that is how the secret is rotated. It is not in the
-// command list.
+// STDIN, {"remote", "secret"} at most 1 KiB, no other field, never argv; at a terminal it asks for the hub's setup line instead (not echoed). It writes <data folder>/hub_owner_secret (0600) and replaces an earlier one: that is how the secret is rotated. It is in `coral help` (task #25984).
 func runHubOwnerSecret(args []string, stdin io.Reader, stdout, stderr io.Writer, write func(dir string, l hubowner.Link) error) int {
 	return runHubOwnerSecretWith(args, stdin, stdout, stderr, write, hiddenLine)
 }
@@ -72,24 +71,15 @@ func runHubOwnerSecretWith(args []string, stdin io.Reader, stdout, stderr io.Wri
 		return 0
 	}
 	// hub and name are the installing hub's link id and its name (#21213): a hub that sends them keeps its own secret here beside other hubs'; without them it is an older hub's single secret.
-	var in struct {
-		Remote string `json:"remote"`
-		Secret string `json:"secret"`
-		Hub    string `json:"hub"`
-		Name   string `json:"name"`
-	}
+	var in setupInput
 	if line, tty, err := ask("Paste the setup line the hub showed (it is not shown as you type): ", stderr); err != nil {
 		fmt.Fprintln(stderr, "coral hub-owner-secret: could not read the setup line")
 		return 2
 	} else if tty {
-		f := strings.Fields(line)
-		if len(f) < 2 || len(f) > 3 || len(f) == 3 && !hubowner.ValidHubID(f[2]) || len(line) > 1024 {
+		var ok bool
+		if in, ok = parseSetupLine(line); !ok {
 			fmt.Fprintln(stderr, "coral hub-owner-secret: the setup line is the computer's name and the secret (and the hub's id, from a newer hub), with spaces between")
 			return 2
-		}
-		in.Remote, in.Secret = f[0], f[1]
-		if len(f) == 3 {
-			in.Hub = f[2]
 		}
 	} else {
 		data, err := io.ReadAll(io.LimitReader(stdin, 1025))
@@ -97,11 +87,19 @@ func runHubOwnerSecretWith(args []string, stdin io.Reader, stdout, stderr io.Wri
 			fmt.Fprintln(stderr, "coral hub-owner-secret: stdin is missing or too long")
 			return 2
 		}
-		dec := json.NewDecoder(strings.NewReader(string(data)))
-		dec.DisallowUnknownFields()
-		if err := dec.Decode(&in); err != nil || dec.More() {
-			fmt.Fprintln(stderr, "coral hub-owner-secret: stdin is not {remote, secret, hub, name}")
-			return 2
+		if trimmed := strings.TrimSpace(string(data)); !strings.HasPrefix(trimmed, "{") { // the setup line itself, piped in (task #25984): the same line a terminal takes
+			var ok bool
+			if in, ok = parseSetupLine(trimmed); !ok {
+				fmt.Fprintln(stderr, "coral hub-owner-secret: stdin is neither the hub's setup line nor {remote, secret, hub, name}")
+				return 2
+			}
+		} else {
+			dec := json.NewDecoder(strings.NewReader(string(data)))
+			dec.DisallowUnknownFields()
+			if err := dec.Decode(&in); err != nil || dec.More() {
+				fmt.Fprintln(stderr, "coral hub-owner-secret: stdin is not {remote, secret, hub, name}")
+				return 2
+			}
 		}
 	}
 	if in.Hub != "" && !hubowner.ValidHubID(in.Hub) {
@@ -145,4 +143,26 @@ func listHubOwnerLinks(dir string, stdout, stderr io.Writer) int {
 // installHubOwnerLink is the writer the command uses: the link goes beside other hubs' (hubowner.Install).
 func installHubOwnerLink(dir string, l hubowner.Link) error {
 	return hubowner.Install(dir, l, time.Now())
+}
+
+// setupInput is what the command installs: the JSON on stdin, or the hub's setup line.
+type setupInput struct {
+	Remote string `json:"remote"`
+	Secret string `json:"secret"`
+	Hub    string `json:"hub"`
+	Name   string `json:"name"`
+}
+
+// parseSetupLine reads the hub's setup line, "<computer> <secret> [<hub id>]" on one line of at most 1 KiB, as a terminal prompt or piped stdin gives it.
+func parseSetupLine(line string) (setupInput, bool) {
+	var in setupInput
+	f := strings.Fields(line)
+	if strings.ContainsAny(strings.TrimSpace(line), "\r\n") || len(f) < 2 || len(f) > 3 || len(f) == 3 && !hubowner.ValidHubID(f[2]) || len(line) > 1024 {
+		return in, false
+	}
+	in.Remote, in.Secret = f[0], f[1]
+	if len(f) == 3 {
+		in.Hub = f[2]
+	}
+	return in, true
 }

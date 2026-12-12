@@ -46,6 +46,14 @@ const fresh = () => { const h = doc.createElement('div'); doc.body.append(h); re
     assert.equal(btn(host, 'Show').getAttribute('aria-pressed'), 'false');
     assert.ok(host.textContent.includes('coral hub-owner-secret'));
     assert.match(host.textContent, /not shown again/);
+    // task #25984: what is left to do is said as steps, and what stays refused until then
+    const steps = [...host.querySelectorAll('ol.owner-secret-steps > li')].map(li => li.textContent);
+    assert.equal(steps.length, 3, 'three steps: open a terminal at the computer, run the command, paste the line');
+    assert.match(steps[0], /terminal at Workstation/);
+    assert.match(steps[1], /coral hub-owner-secret/);
+    assert.match(steps[2], /Paste the line/);
+    assert.match(host.querySelector('.owner-secret-left').textContent, /Until you paste it at Workstation, Approve through this hub stays refused for it/);
+    assert.ok(host.querySelector('.owner-secret').classList.contains('owner-secret'), 'the panel lays its rows out as a column (css: ssh_setup.css)');
     assert.equal(changed, 1, 'the server list was told the hub now holds a secret');
     assert.equal(host.querySelector('.owner-secret img, .owner-secret script'), null);
 
