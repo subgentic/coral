@@ -291,11 +291,11 @@ function _reviewGeneratedTeam() {
     _populateGeneratedTeamDraft(team);
 }
 
-/** The sample's three members: the one Orchestrator a team needs (Next is blocked without a member named exactly Orchestrator, #10658) and two names no template uses, so a draft is told apart from the template it replaced (#10517). */
+/** The sample's three members, on the team's provider (no agent_type of their own: task #26035, they were Claude on a computer with only Codex signed in): the one Orchestrator a team needs (Next is blocked without a member named exactly Orchestrator, #10658) and two names no template uses, so a draft is told apart from the template it replaced (#10517). */
 const SAMPLE_AGENTS = [
-            { name: 'Orchestrator', prompt: 'You are the orchestrator. Break down the task, assign work to the team via the message board, and track progress.', capabilities: { allow: ['file_read', 'file_write', 'shell', 'git_write', 'agent_spawn', 'web_access'], deny: [] }, agent_type: 'claude', model: '' },
-            { name: 'Sample Builder', prompt: 'You are a developer. Implement features, write code, and fix bugs. Wait for instructions from the Orchestrator.', capabilities: { allow: ['file_read', 'file_write', 'shell'], deny: [] }, agent_type: 'claude', model: '' },
-            { name: 'Sample Reviewer', prompt: 'You are a QA engineer. Review code, write tests, and verify work. Wait for instructions from the Orchestrator.', capabilities: { allow: ['file_read', 'file_write', 'shell'], deny: [] }, agent_type: 'claude', model: '' },
+            { name: 'Orchestrator', prompt: 'You are the orchestrator. Break down the task, assign work to the team via the message board, and track progress.', capabilities: { allow: ['file_read', 'file_write', 'shell', 'git_write', 'agent_spawn', 'web_access'], deny: [] }, model: '' },
+            { name: 'Sample Builder', prompt: 'You are a developer. Implement features, write code, and fix bugs. Wait for instructions from the Orchestrator.', capabilities: { allow: ['file_read', 'file_write', 'shell'], deny: [] }, model: '' },
+            { name: 'Sample Reviewer', prompt: 'You are a QA engineer. Review code, write tests, and verify work. Wait for instructions from the Orchestrator.', capabilities: { allow: ['file_read', 'file_write', 'shell'], deny: [] }, model: '' },
 ];
 
 let _samplePreviewed = false; // the sample has said what it will add; the next press does it

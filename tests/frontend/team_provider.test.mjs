@@ -15,4 +15,13 @@ assert.equal(result.type, 'codex'); assert.equal(calls.length, 7); assert.ok(cal
 const failed = await checkTeamProviders('local', async () => { throw Error('offline'); });
 assert.equal(failed.type, ''); assert.equal(failed.unknown, true);
 assert.equal(selectTeamProvider({ codex: { found: true, refused: 'unsafe' } }), '');
-console.log('team_provider: installed default, fallback, aliases, all CLIs, target server and unknown checks pass');
+// task #26035: a signed-in CLI before one the CLI says is signed out; a sign-in nobody could ask (undefined) is not signed out; signed out is still better than none
+assert.equal(selectTeamProvider({ claude: { found: true, signed_in: false }, codex: { found: true, signed_in: true } }), 'codex');
+assert.equal(selectTeamProvider({ claude: { found: true, signed_in: false }, codex: { found: true, signed_in: true } }, 'claude'), 'codex');
+assert.equal(selectTeamProvider({ claude: { found: true }, codex: { found: true, signed_in: true } }), 'claude');
+assert.equal(selectTeamProvider({ claude: { found: true, signed_in: false }, codex: { found: false } }), 'claude');
+assert.equal(templateMemberProvider({ agent_type: 'claude' }, { checks: { claude: { found: true, signed_in: false }, codex: { found: true, signed_in: true } }, type: 'codex' }).agent_type, 'codex');
+const asked = [];
+await checkTeamProviders('local', async (server, url) => { asked.push(new URL(url, 'http://test').searchParams.get('signin')); return { ok: true, json: async () => ({ found: false }) }; });
+assert.deepEqual(asked, ['1', '1', null, null, null, null, null], 'Claude and Codex are asked whether they are signed in; the others cannot be');
+console.log('team_provider: signed in first, installed default, fallback, aliases, all CLIs, target server and unknown checks pass');

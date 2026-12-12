@@ -628,6 +628,7 @@ async function _initTeamForm() {
     // The installed tools are checked after the dialog is filled in (task #24035): a template picked, a member added or a type or Mode set meanwhile is kept.
     // Only a type nobody changed moves to the installed one, and the members that follow the team's type go with it.
     const modeEl = document.getElementById('team-permission-mode'), typeAtOpen = typeSelect?.value, modeAtOpen = modeEl?.value;
+    const boardsLoaded = _loadExistingTeamBoards(); // the board names load beside the provider check, not after it: the sign-in ask takes a second or more (task #26035), and the name's "exists" hint must not wait for it
     const providers = await checkTeamProviders(_effectiveServer(launch.server), serverFetch, s.default_agent_type);
     if (providerGeneration !== _teamProviderGeneration) return;
     _teamProviders = providers;
@@ -637,8 +638,8 @@ async function _initTeamForm() {
     if (!providers.type && providers.unknown) showToast('Could not check installed providers. Check the connection and try again.', true);
     _showNoCli(!providers.type && !providers.unknown, _effectiveServer(launch.server), s.default_agent_type, providerGeneration); // none installed: the tools and their install commands, here (task #23974)
 
-    // Fetch existing boards for uniqueness validation
-    await _loadExistingTeamBoards();
+    // Existing boards, for uniqueness validation (started above)
+    await boardsLoaded;
 
     // The template picker says what is in Members: the default team when it was filled in, nothing chosen otherwise (#9906)
     // An AI-generated team fills Members and marks the picker itself, before this async step resumes: the reset must not take its mark away (#9911).
