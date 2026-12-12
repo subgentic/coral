@@ -50,8 +50,7 @@ func warnWritableTools(dir string) {
 	}
 	agent.SetToolsFolderWriters(dir, who)
 	if len(who) > 0 {
-		log.Printf("[tools] WARNING: the tools folder %s can be changed by %s, not only by an administrator: "+
-			"a program running as that account could replace the hooks every agent runs. Install Coral with the "+
-			"installer (Program Files) to keep them where only an administrator can change them.", logsafe.Path(dir), strings.Join(who, ", "))
+		log.Printf("[tools] WARNING: the tools folder %s can be changed by %s, not only by an administrator, and your agents run the tools in it. "+
+			"To fix it, use the installer (Program Files), or move this folder somewhere only you can write.", logsafe.Path(dir), strings.Join(who, ", "))
 	}
 }

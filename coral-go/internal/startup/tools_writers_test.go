@@ -6,6 +6,7 @@ import (
 	"log"
 	"os"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -30,6 +31,10 @@ func TestStartupWarnsAboutAWritableToolsFolder(t *testing.T) {
 
 	warnWritableTools(dir)
 	assert.Contains(t, buf.String(), "[tools] WARNING: the tools folder "+logsafe.Path(dir)+" can be changed by", "the folder is named with the home folder as ~ (#6053)")
+	assert.Contains(t, buf.String(), "your agents run the tools in it", "says why it matters")
+	assert.Contains(t, buf.String(), "use the installer (Program Files), or move this folder somewhere only you can write", "and the next step")
+	assert.NotContains(t, buf.String(), "could replace", "no attack scenario")
+	assert.Equal(t, 1, strings.Count(buf.String(), "WARNING"), "said once")
 	gotDir, who := agent.ToolsFolderWriters()
 	assert.Equal(t, dir, gotDir)
 	assert.NotEmpty(t, who)
