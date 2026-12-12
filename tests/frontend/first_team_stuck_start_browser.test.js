@@ -50,7 +50,9 @@ const {BASE}=require('./test_base');
   await ev(`(()=>{window.__restartCalls=[];const f=window.fetch;window.__stuckFetch=f;window.fetch=(...a)=>{if(String(a[0]).includes('/restart')){window.__restartCalls.push(String(a[0]));return Promise.resolve(new Response('{"ok":true}',{status:200,headers:{'Content-Type':'application/json'}}));}return f(...a);};document.querySelector('.first-team-restart').click();return true;})()`);
   await waitFor(`window.__restartCalls.length>0`,'Restart asks the server to restart this agent',8000).catch(()=>{});
   const calls=await ev(`window.__restartCalls`);
-  check(calls.length>0&&calls.every(u=>u.includes('/api/sessions/live/'+encodeURIComponent(clicked)+'/restart')),'Restart asks the server to restart this agent',{calls,clicked});
+  // The call's path names the session (its session_name, e.g. claude-<uuid>); liveName() is the row's name, which can be the team's display name ("demo-team") by then: they are two names for the one agent (task #26097).
+  const named=await ev(`import((window.__coralStatic||'/static/')+'state.js').then(({state})=>({cur:state.currentSession&&state.currentSession.name,sid:state.currentSession&&state.currentSession.session_id}))`);
+  check(named.sid===session.session_id&&calls.length>0&&calls.every(u=>u.includes('/api/sessions/live/'+encodeURIComponent(named.cur)+'/restart')),'Restart asks the server to restart this agent',{calls,clicked,named});
  }finally{
   await ev(`if(window.__stuckFetch)window.fetch=window.__stuckFetch;true`).catch(()=>{});
   // Everything this suite started is stopped and its board removed (#25258). Clicking Restart starts a NEW agent for the same team, so killing the two sessions the page knew is not enough: the agents on the team's board are
