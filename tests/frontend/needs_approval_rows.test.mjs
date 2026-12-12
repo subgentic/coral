@@ -51,3 +51,22 @@ test('the row\'s button opens the steps and a computer\'s label is cleaned', asy
     assert.equal(opened, 1);
     N.readOutcome('questions', 'o-1', true);
 });
+test('the rows are put back when the list is redrawn in its holder, and only its holder is watched', async () => {
+    state.servers = [{ id: 'w-1', label: 'Watched', status: 'online' }];
+    const holder = document.createElement('div'), other = document.createElement('div');
+    document.body.append(holder, other);
+    const list = () => { const d = document.createElement('div'); d.className = 'inbox-needs-results'; return d; };
+    holder.append(list());
+    N.readOutcome('questions', 'w-1', false, refused('operator_only'));
+    await settle();
+    document.dispatchEvent(new CustomEvent('coral:reviews-changed'));
+    assert.equal(holder.querySelectorAll('.needs-approval-row').length, 1, 'drawn into the list');
+    holder.replaceChildren(list()); // the Inbox's redraw
+    await new Promise(r => setTimeout(r, 30));
+    assert.equal(holder.querySelectorAll('.needs-approval-row').length, 1, 'put back after the redraw, by the holder watch');
+    other.append(list()); // churn in another part of the page is not what is watched
+    await new Promise(r => setTimeout(r, 30));
+    assert.equal(other.querySelectorAll('.needs-approval-row').length, 0, 'a list elsewhere is not drawn into by the holder watch');
+    holder.remove(); other.remove();
+    N.readOutcome('questions', 'w-1', true);
+});

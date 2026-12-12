@@ -60,9 +60,13 @@ export function approvalRows() {
     });
 }
 
-/** Keeps the rows in the Needs you list that is drawn now. This module loads only once a computer refused a read, so the Inbox's own start code carries none of this: the list is redrawn by the Inbox, and the rows go back in after. */
+/** Keeps the rows in the Needs you list that is drawn now. This module loads only once a computer refused a read, so the Inbox's own start code carries none of this. The Inbox redraws its list by replacing it in its holder, so only
+ *  that holder's own children are watched (never the whole page): a redraw puts the rows back, and the Inbox's reviews-changed event finds a list that moved to another holder. */
+let holder = null;
+const watch = typeof MutationObserver === 'function' ? new MutationObserver(() => sync()) : null;
 function sync() {
-    const host = document.querySelector('.inbox-needs-results');
+    const host = document.querySelector('.inbox-needs-results'), parent = host ? host.parentElement : null;
+    if (parent !== holder && watch) { watch.disconnect(); holder = parent; if (parent) watch.observe(parent, { childList: true }); }
     if (!host) return;
     const rows = approvalRows(), have = [...host.querySelectorAll(':scope > .needs-approval-row')];
     if (rows.length === have.length && rows.every((r, i) => r.dataset.server === have[i].dataset.server && r.textContent === have[i].textContent)) return;
@@ -70,7 +74,6 @@ function sync() {
     host.prepend(...rows);
 }
 if (typeof document !== 'undefined' && document.body) {
-    new MutationObserver(sync).observe(document.body, { childList: true, subtree: true });
     document.addEventListener('coral:reviews-changed', sync);
     sync();
 }
