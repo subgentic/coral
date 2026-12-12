@@ -63,7 +63,7 @@ const ownerRowExists = () => { try { return sqliteText(path.join(DATA, 'sessions
                 assert.ok(listed.body.comments.some(c => c.body === comment), `${width}: server stored comment`);
                 assert.ok(!await ev(`document.querySelector('.goal-comments').textContent.includes('this file') || document.querySelector('.goal-comments .ac-lock')?.title.includes('this file')`), `${width}: goal lock explanation names the goal`);
                 await shot(`goal-compose-${width}-sent`);
-            } catch (e) { failures.push(e.message); console.error(e.stack); }
+            } catch (e) { console.error('GOAL_DIAGNOSTIC', await ev(`JSON.stringify({path:location.pathname,buttons:[...document.querySelectorAll('.goal-comment-new')].map(b=>({disabled:b.disabled,rect:b.getBoundingClientRect().toJSON()})),pane:document.querySelector('.goal-detail-pane')?.innerText,body:document.body.innerText.slice(-1500)})`)); failures.push(e.message); console.error(e.stack); }
         }
         assert.deepEqual(failures, []);
     } finally {
