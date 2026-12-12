@@ -251,7 +251,7 @@ func TestAKeptGrantFromTheStoreAuthorizesAndARevokeEndsItAtOnce(t *testing.T) {
 	assert.ErrorIs(t, send(), devicekey.ErrNotGranted)
 	all, err := r.ss.ListRelayGrants(ctx)
 	require.NoError(t, err)
-	assert.Len(t, all, 4)
+	assert.Len(t, all, 1, "ended rows (the replaced and revoked ones) were pruned when the next grant was added")
 }
 
 func TestTheRevokeListRefusesASameOwnerComputerKeyAtOnce(t *testing.T) {
@@ -275,11 +275,54 @@ func TestTheRevokeListRefusesASameOwnerComputerKeyAtOnce(t *testing.T) {
 func TestTheGrantTableIsBounded(t *testing.T) {
 	r := newRelayRig(t)
 	ctx := context.Background()
-	g := devicekey.RelayGrant{GrantingOwnerKID: r.anchor.kid, GranteeSigFP: fp("x"), GranteeHubID: ccHub, GranteeServerID: "s", Kinds: 1, Boards: []string{"a"}, NotBefore: 1, NotAfter: 2, Epoch: 1}
+	g := devicekey.RelayGrant{GrantingOwnerKID: r.anchor.kid, GranteeSigFP: fp("x"), GranteeHubID: ccHub, GranteeServerID: "s", Kinds: 1, Boards: []string{"a"}, NotBefore: t0.Unix() - 60, NotAfter: t0.Unix() + 86400, Epoch: 1}
 	for i := 0; i < store.RelayGrantCap; i++ {
 		_, err := r.ss.AddRelayGrant(ctx, devicekey.RelayGrantRowOf(g), t0)
 		require.NoError(t, err)
 	}
 	_, err := r.ss.AddRelayGrant(ctx, devicekey.RelayGrantRowOf(g), t0)
 	assert.ErrorIs(t, err, store.ErrRelayGrantLimit)
+}
+
+func TestAGrantBelowTheOwnersCurrentEpochStandsNoMore(t *testing.T) {
+	r := newRelayRig(t)
+	ctx := context.Background()
+	g := devicekey.RelayGrant{GrantingOwnerKID: r.anchor.kid, GranteeSigFP: fp("e"), GranteeHubID: ccHub, GranteeServerID: ccServer, Kinds: 1, Boards: []string{"a"}, NotBefore: t0.Unix() - 60, NotAfter: t0.Unix() + 86400, Epoch: 1}
+	id, err := r.ss.AddRelayGrant(ctx, devicekey.RelayGrantRowOf(g), t0)
+	require.NoError(t, err)
+	require.NoError(t, r.ss.KeepRelayGrant(ctx, id, t0))
+	rows, err := r.ss.RelayGrantRows(ctx, g.GranteeSigFP, t0)
+	require.NoError(t, err)
+	assert.Len(t, rows, 1)
+	require.NoError(t, r.ss.RaiseOwnerEpoch(ctx, r.anchor.kid, 2, t0))
+	rows, err = r.ss.RelayGrantRows(ctx, g.GranteeSigFP, t0)
+	require.NoError(t, err)
+	assert.Empty(t, rows, "the anchor raised its epoch: the older grant is void, like an older certificate")
+}
+
+func TestEndedGrantRowsDoNotCountAgainstTheCapAndCanBePruned(t *testing.T) {
+	r := newRelayRig(t)
+	ctx := context.Background()
+	g := devicekey.RelayGrant{GrantingOwnerKID: r.anchor.kid, GranteeSigFP: fp("p"), GranteeHubID: ccHub, GranteeServerID: ccServer, Kinds: 1, Boards: []string{"a"}, NotBefore: t0.Unix() - 60, NotAfter: t0.Unix() + 86400, Epoch: 1}
+	var first int64
+	for i := 0; i < store.RelayGrantCap; i++ {
+		id, err := r.ss.AddRelayGrant(ctx, devicekey.RelayGrantRowOf(g), t0)
+		require.NoError(t, err)
+		if i == 0 {
+			first = id
+		}
+		require.NoError(t, r.ss.RevokeRelayGrant(ctx, id, t0))
+	}
+	_, err := r.ss.AddRelayGrant(ctx, devicekey.RelayGrantRowOf(g), t0)
+	require.NoError(t, err, "a full table of ended rows must not block a new grant")
+	all, err := r.ss.ListRelayGrants(ctx)
+	require.NoError(t, err)
+	assert.Len(t, all, 1, "the ended rows were pruned")
+	assert.ErrorIs(t, r.ss.RemoveRelayGrant(ctx, all[0].ID, t0), store.ErrUnknownRelayGrant, "a pending grant is not removed, only revoked then removed")
+	require.NoError(t, r.ss.RevokeRelayGrant(ctx, all[0].ID, t0))
+	require.NoError(t, r.ss.RemoveRelayGrant(ctx, all[0].ID, t0))
+	n, err := r.ss.PruneRelayGrants(ctx, t0)
+	require.NoError(t, err)
+	assert.Zero(t, n)
+	_ = first
 }
