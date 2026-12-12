@@ -108,7 +108,13 @@ export function hideRestartModal() {
 }
 
 // Checks until the replacement session is live, then ends its restart and runs onLive (restart_poll.js, loaded when a restart is under way).
-async function watchRestarted(...args) { (await importOnce('./restart_poll.js')).watchRestarted(...args); }
+async function watchRestarted(...args) {
+    try { (await importOnce('./restart_poll.js')).watchRestarted(...args); } catch (_) {
+        // The poll module did not load: end the overlay and say so, as the poll's own timeout does
+        args[0].setRestarting(false, args[2]);
+        showToast("Restart timed out — session may not have started", true);
+    }
+}
 
 /** The words typed to the agent being replaced are not for its replacement (#10297): the box and the saved draft are emptied before the new session takes the old one's place. */
 function forgetDraft(session, oldId, newId) {
