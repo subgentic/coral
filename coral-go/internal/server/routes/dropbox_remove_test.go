@@ -276,6 +276,9 @@ func TestTheArtifactStateSaysInDropboxThenRemoved(t *testing.T) {
 	assert.NotEqual(t, http.StatusOK, code, "not from outside the dashboard")
 	code, out := get(true)
 	require.Equal(t, http.StatusOK, code)
+	url, _ := out["dropbox_url"].(string)
+	assert.Regexp(t, `^https://www\.dropbox\.com/home/Apps/coralhub/v1/[0-9a-f]{3}/[0-9a-f]{32}/v1-[0-9a-f]{8}\.md$`, url, "task #26181: the link of its synced copy")
+	delete(out, "dropbox_url")
 	assert.Equal(t, map[string]any{"connected": true, "in_dropbox": float64(2), "removed": false, "undo": false, "kept_in_dropbox": false}, out)
 	_, err := be.db.ExecContext(context.Background(), "UPDATE dropbox_outbox SET account_id = 'dbid:OLD' WHERE digest = ? AND kind = 'item_data'", ds[0])
 	require.NoError(t, err)
@@ -286,4 +289,5 @@ func TestTheArtifactStateSaysInDropboxThenRemoved(t *testing.T) {
 	_, out = get(true)
 	assert.Equal(t, true, out["removed"])
 	assert.EqualValues(t, 0, out["in_dropbox"])
+	assert.Nil(t, out["dropbox_url"], "task #26181: removed from Dropbox, no link")
 }

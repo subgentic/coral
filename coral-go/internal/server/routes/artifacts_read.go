@@ -138,6 +138,9 @@ func (h *SessionsHandler) getAgentArtifactMeta(w http.ResponseWriter, r *http.Re
 			out["held_by_teams"] = n
 		}
 	}
+	if u := dropboxURLOf(r, h.cfg.CoralDir(), id); u != nil { // task #26181: its synced copy in the Operator's Dropbox; absent when there is none (the answer's keys stay the Hub's #5465 set otherwise)
+		out["dropbox_url"] = *u
+	}
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Del("X-Coral-Build")
 	writeJSON(w, http.StatusOK, out)

@@ -79,6 +79,8 @@ type teamArtifact struct {
 	// kind is switched off or its team is not included): a muted file is in its folder and under the Muted line, and is not counted, badged or pushed. Only in the Operator's own read.
 	Kind  string `json:"kind,omitempty"`
 	Muted bool   `json:"muted,omitempty"`
+	// DropboxURL: the link of this version's synced copy in the Operator's Dropbox (task #26181), null when it is not there or Dropbox is off; for an agent to send beside the coral:// link.
+	DropboxURL *string `json:"dropbox_url"`
 	// NewComments: how many replies agents have left in the Operator's comment threads on this file since the Operator last opened them (#12026): the file's row says "New comments" and counts as unread again. Absent for none; only the
 	// owner's own list has it.
 	NewComments int `json:"new_comments,omitempty"`
@@ -251,6 +253,7 @@ func (h *BoardHandler) ListTeamArtifacts(w http.ResponseWriter, r *http.Request)
 	}
 	h.addWaitsOnThis(r, project, page)
 	h.attachSeriesVersions(page, project)
+	h.attachDropboxURLs(r, page)
 	if page == nil {
 		page = []teamArtifact{}
 	}

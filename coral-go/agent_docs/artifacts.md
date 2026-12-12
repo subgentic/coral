@@ -203,6 +203,10 @@ coral-agent artifact download coral://artifacts/<hex> [--output FILE]   # flags 
 # prints a verified local path; open it with your file or image tool
 ```
 
+## Send the Operator a file's Dropbox link (#26181)
+
+When the Operator backs up files to Dropbox, Coral keeps where each synced file is. `coral-agent artifact info <coral://artifacts/<hex> | file id>` prints `Dropbox: <url>` for a file the backup holds (or `Dropbox: not in the Operator's Dropbox`), and `coral-agent artifact list [--team TEAM]` prints that line under each synced file; the artifact lists and `GET /api/artifacts/<hex>/meta` carry it as `dropbox_url`. Post the url beside the `coral://artifacts/` link, not instead of it: it opens the file in the Operator's own Dropbox, only for them, and it is not a share link (sharing with other people stays the Operator's own Share via Dropbox). A file not synced yet, removed from Dropbox, or with Dropbox disconnected has no url.
+
 ## Answer a comment the Operator sent you (#6523)
 
 The Operator can send you one comment on an artifact. The board message names the exact command, with the version's link and the comment's id filled in:

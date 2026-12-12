@@ -205,3 +205,39 @@ func TestTheListingsLedgerLookups(t *testing.T) {
 	assert.Equal(t, DropboxOutboxQueued, r.State)
 	assert.Empty(t, r.Rev, "sent again as a new file")
 }
+
+// Task #26181: the path of each artifact's newest version file the account has in Dropbox now; nothing for a file that is not there.
+func TestStoredPathsAreTheAccountsFilesInDropboxNow(t *testing.T) {
+	db := openTestDB(t)
+	ob := NewDropboxOutbox(db)
+	ctx := context.Background()
+	add := func(r DropboxOutboxRow) int64 {
+		_, err := ob.Enqueue(ctx, r)
+		require.NoError(t, err)
+		p, err := ob.ByPath(ctx, r.Path)
+		require.NoError(t, err)
+		return p.ID
+	}
+	done := func(id int64, acct string) { require.NoError(t, ob.MarkDoneBy(ctx, id, acct, 10, "id:x", "rev1", "h")) }
+	v1 := add(outboxRow("/v1/012/doc/v1-aaaaaaaa.md", "d1", "2026-11-08T10:00:00Z"))
+	done(v1, "acct")
+	side := DropboxOutboxRow{Kind: DropboxKindItemData, Digest: "d1", DocID: "0123456789abcdef0123456789abcdef", Version: 1, Path: "/v1/012/doc/v1-aaaaaaaa.item_data.json", ArtifactAt: "2026-11-08T10:00:00Z"}
+	done(add(side), "acct")                                                                   // a sidecar never stands for the file
+	add(outboxRow("/v1/012/doc/v2-bbbbbbbb.md", "d2", "2026-11-08T11:00:00Z"))                // queued: not there yet
+	done(add(outboxRow("/v1/012/doc/v3-cccccccc.md", "d3", "2026-11-08T12:00:00Z")), "other") // another account's
+	removed := add(outboxRow("/v1/012/doc/v4-dddddddd.md", "d4", "2026-11-08T13:00:00Z"))
+	done(removed, "acct")
+	require.NoError(t, ob.MarkRemoved(ctx, removed))
+	retained := add(outboxRow("/v1/012/doc/v5-eeeeeeee.md", "d5", "2026-11-08T14:00:00Z"))
+	done(retained, "acct")
+	require.NoError(t, ob.MarkRetention(ctx, retained, DropboxOutboxRetainedOut))
+	edited := add(outboxRow("/v1/012/doc/v6-ffffffff.md", "d6", "2026-11-08T15:00:00Z"))
+	done(edited, "acct")
+	require.NoError(t, ob.MarkRetention(ctx, edited, DropboxOutboxEdited))
+	got, err := ob.StoredPaths(ctx, "acct", []string{"d1", "d2", "d3", "d4", "d5", "d6", "d7"})
+	require.NoError(t, err)
+	assert.Equal(t, map[string]string{"d1": "/v1/012/doc/v1-aaaaaaaa.md", "d6": "/v1/012/doc/v6-ffffffff.md"}, got)
+	none, err := ob.StoredPaths(ctx, "", []string{"d1"})
+	require.NoError(t, err)
+	assert.Empty(t, none, "no account connected: nothing")
+}

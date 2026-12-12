@@ -51,6 +51,8 @@ type allArtifact struct {
 	Available bool `json:"available"`
 	// KeptInDropbox: the bytes are kept only in Dropbox (stage 6b): not available here, but not gone; opening it fetches them back.
 	KeptInDropbox bool `json:"kept_in_dropbox,omitempty"`
+	// DropboxURL: the link of its synced copy in the Operator's Dropbox (task #26181), null when it is not there or Dropbox is off.
+	DropboxURL *string `json:"dropbox_url"`
 	// SeriesID, Version, Versions and IsLatest are present only on a version of an artifact series (#6357), from the upload records: the series' id, this version's number, how many versions
 	// the series has and whether this is the newest. Absent on an unversioned artifact; nothing else in the row depends on them.
 	SeriesID string `json:"series_id,omitempty"`
@@ -326,6 +328,18 @@ func (h *SessionsHandler) listAllArtifacts(w http.ResponseWriter, r *http.Reques
 	}
 	page := rows[start:end]
 	h.labelAllArtifactBoards(r.Context(), page)
+	if len(page) > 0 {
+		ids := make([]string, len(page))
+		for i := range page {
+			ids[i] = page[i].ID
+		}
+		urls := dropboxURLs(r.Context(), h.cfg.CoralDir(), ids)
+		for i := range page {
+			if u, ok := urls[page[i].ID]; ok {
+				page[i].DropboxURL = &u
+			}
+		}
+	}
 	if page == nil {
 		page = []allArtifact{}
 	}
