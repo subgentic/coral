@@ -550,6 +550,16 @@ func loadComputerKey(dir string) *devicekey.ComputerKey {
 	return k
 }
 
+// loadComputerSignKey is this computer's one Ed25519 signing key (#21890, slice 1), made on first use. Nothing signs with it yet. A key file Coral will not use leaves it nil and says so; it never stops startup.
+func loadComputerSignKey(dir string) *devicekey.ComputerSignKey {
+	k, err := devicekey.LoadOrCreateComputerSignKey(dir)
+	if err != nil {
+		log.Printf("[CLOUD] the computer signing key is not available, so signed relays between computers stay off: %v", err)
+		return nil
+	}
+	return k
+}
+
 func startCloudConnector(ctx context.Context, db *store.DB, cfg *config.Config, srv cloudAttacher, ss *store.SessionStore) {
 	hubURL := configuredHubURL(cfg)
 	keywordSwitch := routes.RedactKeywordsFromSettings(ss)
@@ -567,6 +577,7 @@ func startCloudConnector(ctx context.Context, db *store.DB, cfg *config.Config, 
 		// Device keys: the list the pairing writes, this computer's key, and the mode a browser-paired device starts at: this computer's own setting, read at each pairing (Launch in the beta).
 		Devices:          ss,
 		ComputerKey:      loadComputerKey(cfg.CoralDir()),
+		ComputerSignKey:  loadComputerSignKey(cfg.CoralDir()),
 		PairedDeviceMode: func() string { return ss.DeviceWebMode(context.Background()) },
 		// Sign in with Coral Hub (#3966): the return origins, the owner-pin events, and the
 		// sessions a lost link ends.

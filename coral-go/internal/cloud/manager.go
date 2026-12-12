@@ -67,6 +67,7 @@ type Options struct {
 	// Devices, ComputerKey and PairedDeviceMode are the device-key pairing (slice 4): the list the pairing writes, this computer's own key (nil until it has one), and the mode a browser-paired device starts at (the web setting; default launch in the beta).
 	Devices          DeviceKeys
 	ComputerKey      *devicekey.ComputerKey
+	ComputerSignKey  *devicekey.ComputerSignKey // #21890: this computer's Ed25519 signing key; only its fingerprint is ever shown
 	PairedDeviceMode func() string
 	// PollInterval overrides the hub's suggested enrollment poll interval (tests).
 	PollInterval time.Duration
