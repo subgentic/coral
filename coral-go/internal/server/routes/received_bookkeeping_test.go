@@ -88,3 +88,25 @@ func TestReceivedRefreshDoesNotBlockCountersOrLoseWrites(t *testing.T) {
 	require.EqualValues(t, 9, s.receivedBytes)
 	require.Equal(t, 1, s.receivedObjects)
 }
+
+func TestReceivedRefreshYieldsToContinuousWrites(t *testing.T) {
+	s := &artifactStore{dir: filepath.Join(t.TempDir(), "artifacts", "objects"), now: time.Now, receivedReady: true}
+	id, writer := strings.Repeat("e", 64), strings.Repeat("f", 64)
+	s.noteReceived(id, 9)
+	runs := 0
+	s.refreshReceivedUsing(map[string]bool{id: true}, func([]string) map[string]receivedCount {
+		runs++
+		if runs > 3 {
+			t.Fatal("refresh kept retrying while receipts changed on every pass")
+		}
+		s.noteReceived(writer, 1)
+		return nil
+	})
+	require.Equal(t, 3, runs)
+	require.EqualValues(t, 10, s.receivedBytes, "exhaustion must keep valid counters including concurrent writes")
+	// No record for id exists on disk. The next write must retry its deferred
+	// reconciliation without needing another delete/prune call.
+	s.noteReceived(writer, 1)
+	require.EqualValues(t, 1, s.receivedBytes)
+	require.Equal(t, 1, s.receivedObjects)
+}

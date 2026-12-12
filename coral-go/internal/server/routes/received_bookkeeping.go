@@ -18,7 +18,18 @@ func (s *artifactStore) noteReceived(id string, n int64) {
 		return
 	}
 	s.mu.Lock()
-	defer s.mu.Unlock()
+	defer func() {
+		var pending map[string]bool
+		if !s.receivedRefreshing {
+			pending, s.receivedRefreshPending = s.receivedRefreshPending, nil
+		}
+		s.mu.Unlock()
+		// Reconcile only previously deferred IDs, outside the counter lock. A note
+		// made by a concurrent measurement cannot recursively start a scan.
+		if len(pending) > 0 {
+			s.refreshReceivedIDs(pending)
+		}
+	}()
 	s.receivedVersion++
 	if !s.receivedReady {
 		if s.receivedUpdated == nil {
@@ -55,6 +66,8 @@ func (s *artifactStore) refreshReceivedIDs(ids map[string]bool) {
 	})
 }
 
+const receivedRefreshAttempts = 3
+
 func (s *artifactStore) refreshReceivedUsing(ids map[string]bool, measure func([]string) map[string]receivedCount) {
 	var keys []string
 	for id := range ids {
@@ -66,14 +79,38 @@ func (s *artifactStore) refreshReceivedUsing(ids map[string]bool, measure func([
 		return
 	}
 	s.receivedRefreshMu.Lock()
-	defer s.receivedRefreshMu.Unlock()
-	for {
+	s.mu.Lock()
+	s.receivedRefreshing = true
+	for id := range s.receivedRefreshPending {
+		if _, exists := ids[id]; !exists {
+			keys = append(keys, id)
+		}
+	}
+	s.receivedRefreshPending = nil
+	s.mu.Unlock()
+	defer func() {
+		s.mu.Lock()
+		s.receivedRefreshing = false
+		s.mu.Unlock()
+		s.receivedRefreshMu.Unlock()
+	}()
+	for attempt := 0; attempt < receivedRefreshAttempts; attempt++ {
 		s.mu.Lock()
 		version := s.receivedVersion
 		s.mu.Unlock()
 		measured := measure(keys)
 		s.mu.Lock()
 		if s.receivedVersion != version {
+			if attempt+1 == receivedRefreshAttempts {
+				// Keep the last valid counters, including writes made during the scan.
+				// The next receipt write retries these IDs instead of spinning forever.
+				if s.receivedRefreshPending == nil {
+					s.receivedRefreshPending = map[string]bool{}
+				}
+				for _, id := range keys {
+					s.receivedRefreshPending[id] = true
+				}
+			}
 			s.mu.Unlock()
 			continue
 		}
