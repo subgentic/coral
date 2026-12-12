@@ -53,8 +53,8 @@ export function permissionDescription(type, value) {
     return PERMISSION_MODE_DESCRIPTIONS[v] || '';
 }
 
-// Codex's Auto is a workspace sandbox with the network on (Security's #7483): a board member needs it to reach Coral
-// Codex launches these as workspace-write that never asks, which has the network on (Security's #7503); so does Codex with nothing chosen (the saved default or Auto). Default is not one of them since #10362: it sends no flags
+// Codex's Auto is full access (task #26030, the Operator's call): no sandbox and no approvals, so a board member can reach Coral
+// and run git. Auto and Don't ask launch --dangerously-bypass-approvals-and-sandbox, and so does Codex with nothing chosen (the saved default or Auto). Default is not one of them since #10362: it sends no flags
 export const CODEX_NETWORK_MODES = ['auto', 'dontAsk']; // not Default: an explicit Default sends no flags (#10362), so Codex runs its own default, which asks
 export const CODEX_AUTO_DESCRIPTION = 'Full access: no sandbox and no approvals, so it can reach Coral and run git.'; // the Operator's decision, task #26030
 const CODEX_ACCEPT_EDITS_DESCRIPTION = 'Workspace sandbox that asks before it acts (the network is Coral\'s, as in Auto).'; // #21335: the one Codex mode that still asks
