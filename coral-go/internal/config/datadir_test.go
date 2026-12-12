@@ -76,3 +76,23 @@ func TestFreshStartNamesAreCoralDataNames(t *testing.T) {
 	}
 	assert.Less(t, len(freshStartNames), len(coralDataNames))
 }
+
+// A name that is allowed as a file does not count when it is a folder (with files inside) or a link.
+func TestHeldNoDataNeedsRegularFiles(t *testing.T) {
+	sub := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(sub, "coral.log"), 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(sub, "coral.log", "sessions.db"), []byte("x"), 0o600))
+	assert.False(t, heldNoData(sub), "a folder named coral.log")
+
+	empty := t.TempDir()
+	require.NoError(t, os.Mkdir(filepath.Join(empty, "tray.log"), 0o700))
+	assert.False(t, heldNoData(empty), "even an empty folder named tray.log")
+
+	target := filepath.Join(t.TempDir(), "elsewhere")
+	require.NoError(t, os.WriteFile(target, []byte("x"), 0o600))
+	link := t.TempDir()
+	if err := os.Symlink(target, filepath.Join(link, "app.log")); err != nil {
+		t.Skipf("no symlinks here: %v", err)
+	}
+	assert.False(t, heldNoData(link), "a link named app.log")
+}

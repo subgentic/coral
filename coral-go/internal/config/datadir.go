@@ -246,7 +246,7 @@ var freshStartNames = map[string]bool{
 	".eula-accepted": true, "coral-server.lock": true, "tray.pid": true, "coral.log": true, "tray.log": true, "app.log": true, "input-debug.log": true,
 }
 
-// heldNoData says whether the existing folder dir has never held Coral's data: it is empty, or holds only freshStartNames. There is then
+// heldNoData says whether the existing folder dir has never held Coral's data: it is empty, or holds only freshStartNames, each a regular file. There is then
 // no API key, token, database or conversation in it for another account to have read, so making it private needs no notice and nothing
 // to renew. Anything else, or a folder that cannot be read, is data (the answer that keeps the warning).
 func heldNoData(dir string) bool {
@@ -255,7 +255,8 @@ func heldNoData(dir string) bool {
 		return false
 	}
 	for _, e := range entries {
-		if !freshStartNames[strings.ToLower(e.Name())] {
+		// Each allowed name must be a plain file: a folder (a coral.log with files inside), a link or a junction there is something else.
+		if !freshStartNames[strings.ToLower(e.Name())] || !e.Type().IsRegular() {
 			return false
 		}
 	}
