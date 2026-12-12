@@ -68,3 +68,11 @@ func TestHeldNoData(t *testing.T) {
 	}
 	assert.False(t, heldNoData(filepath.Join(t.TempDir(), "missing")), "a folder that cannot be read is data")
 }
+
+// The names that count as "nothing stored yet" are a strict subset of what marks a folder as Coral's.
+func TestFreshStartNamesAreCoralDataNames(t *testing.T) {
+	for n := range freshStartNames {
+		assert.True(t, coralDataNames[n], n)
+	}
+	assert.Less(t, len(freshStartNames), len(coralDataNames))
+}
