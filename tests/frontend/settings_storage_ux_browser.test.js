@@ -98,6 +98,7 @@ const GIB = 1024 ** 3;
         assert.doesNotMatch(changed.text, /raised to/, 'once the Operator saved another limit the note is gone');
 
         console.log('3. One line per kind in the age breakdown');
+        await ev(`document.getElementById('settings-storage-recount').click(); true`);
         await waitFor(`/Artifacts by age: /.test((document.getElementById('settings-storage-detail')?.textContent ?? ''))`, 'the breakdown', 8000);
         const ages = await ev(`[...document.getElementById('settings-storage-detail').childNodes].filter(n => n.nodeType === 3).map(n => n.textContent)`);
         assert.match(ages[0], /^Files: \d+ artifacts, \d+ saved diffs$/, 'the file counts moved here from the limit lines'); assert.match(ages[1], /^Artifacts by age: <1d /); assert.match(ages[2], /^Task diffs by age: <1d /);

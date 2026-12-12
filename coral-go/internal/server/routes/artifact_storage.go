@@ -3,6 +3,8 @@ package routes
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"github.com/subgentic/coral/internal/safego"
 	setreg "github.com/subgentic/coral/internal/settings"
 	"os"
 	"path/filepath"
@@ -13,24 +15,18 @@ import (
 	"time"
 )
 
-// The Settings "Storage" detail (#3554): the stored artifacts and diffs by age and by board,
-// what the Operator keeps, and retention's state. Computed on request at most every few
-// minutes (a stat walk plus one reference scan: about 0.3 s on a 23 GB store), and recomputed
-// after a prune. Served only to this computer's dashboard (GET /api/system/artifact-store,
-// never through the tunnel).
-
-const storageDetailTTL = 5 * time.Minute
-
+// Settings reads bookkeeping totals on open. The explicit deep recount shares
+// one background job per directory and stops when its last requesting view closes.
 var storageDetailCache struct {
 	sync.Mutex
-	dir string
-	at  time.Time
-	val map[string]any
+	builds map[string]*storageDetailBuild
 }
 
 func invalidateStorageDetail() {
 	storageDetailCache.Lock()
-	storageDetailCache.val = nil
+	for _, b := range storageDetailCache.builds {
+		b.cancel()
+	}
 	storageDetailCache.Unlock()
 }
 
@@ -53,15 +49,80 @@ func ageBucket(age time.Duration) string {
 	return ">30d"
 }
 
+type storageDetailBuild struct {
+	done    chan struct{}
+	cancel  context.CancelFunc
+	waiters int
+	val     map[string]any
+	err     error
+}
+
+// Explicit recounts share one cancellable background job per data directory.
+// When the last requesting view closes, the filesystem and SQL work stop.
 func (h *SessionsHandler) storageDetail(ctx context.Context) (map[string]any, error) {
-	coralDir := h.cfg.CoralDir()
-	storageDetailCache.Lock()
-	if storageDetailCache.val != nil && storageDetailCache.dir == coralDir && time.Since(storageDetailCache.at) < storageDetailTTL {
-		v := storageDetailCache.val
-		storageDetailCache.Unlock()
-		return h.withRetention(ctx, v), nil
+	return h.storageDetailUsing(ctx, h.computeStorageDetail)
+}
+
+func (h *SessionsHandler) storageDetailUsing(ctx context.Context, compute func(context.Context) (map[string]any, error)) (map[string]any, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
+	dir := h.cfg.CoralDir()
+	storageDetailCache.Lock()
+	if storageDetailCache.builds == nil {
+		storageDetailCache.builds = map[string]*storageDetailBuild{}
+	}
+	b := storageDetailCache.builds[dir]
+	if b == nil {
+		work, cancel := context.WithCancel(context.WithoutCancel(ctx))
+		b = &storageDetailBuild{done: make(chan struct{}), cancel: cancel}
+		storageDetailCache.builds[dir] = b
+		go func() {
+			defer safego.Recover("storage recount")
+			var v map[string]any
+			err := errors.New("storage recount interrupted")
+			defer func() {
+				storageDetailCache.Lock()
+				if err == nil {
+					err = work.Err()
+				}
+				b.val, b.err = v, err
+				if storageDetailCache.builds[dir] == b {
+					delete(storageDetailCache.builds, dir)
+				}
+				close(b.done)
+				storageDetailCache.Unlock()
+				cancel()
+			}()
+			v, err = compute(work)
+		}()
+	}
+	b.waiters++
 	storageDetailCache.Unlock()
+	defer func() {
+		storageDetailCache.Lock()
+		b.waiters--
+		if b.waiters == 0 {
+			b.cancel()
+			if storageDetailCache.builds[dir] == b {
+				delete(storageDetailCache.builds, dir)
+			}
+		}
+		storageDetailCache.Unlock()
+	}()
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-b.done:
+		if b.err != nil {
+			return nil, b.err
+		}
+		return h.withRetention(ctx, b.val), nil
+	}
+}
+
+func (h *SessionsHandler) computeStorageDetail(ctx context.Context) (map[string]any, error) {
+	coralDir := h.cfg.CoralDir()
 
 	now := time.Now()
 	byAge := map[string]map[string]*sizeCount{"objects": {}, "task_diffs": {}, "session_diffs": {}}
@@ -77,11 +138,20 @@ func (h *SessionsHandler) storageDetail(ctx context.Context) (map[string]any, er
 
 	// Diffs: every stored one (open or closed), by its task's board; a shared diff counts once.
 	counted := map[fileKey]bool{}
+	var tb, tn, sb, sn int64
 	diffs, err := h.allDiffs(ctx)
 	if err != nil {
 		return nil, err
 	}
 	for _, d := range diffs {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		if d.kind == "session" {
+			sn++
+		} else {
+			tn++
+		}
 		if counted[d.inode] {
 			continue
 		}
@@ -91,6 +161,11 @@ func (h *SessionsHandler) storageDetail(ctx context.Context) (map[string]any, er
 			kind = "session_diffs"
 		}
 		add(kind, now.Sub(d.at), d.bytes)
+		if d.kind == "session" {
+			sb += d.bytes
+		} else {
+			tb += d.bytes
+		}
 		if d.board != "" {
 			boards[d.board] += d.bytes
 		}
@@ -106,9 +181,12 @@ func (h *SessionsHandler) storageDetail(ctx context.Context) (map[string]any, er
 		return nil, err
 	}
 	var keptStat sizeCount
-	records := uploadRecordTimes(coralDir)
+	records := uploadRecordTimesContext(ctx, coralDir)
 	if entries, err := os.ReadDir(filepath.Join(coralDir, "artifacts", "objects")); err == nil {
 		for _, e := range entries {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
 			if !objectNameRe.MatchString(e.Name()) || !e.Type().IsRegular() {
 				continue
 			}
@@ -149,10 +227,20 @@ func (h *SessionsHandler) storageDetail(ctx context.Context) (map[string]any, er
 	}
 
 	val := map[string]any{"by_age": byAge, "by_board": top, "kept": keptStat, "computed_at": now.UTC().Format(time.RFC3339)}
-	storageDetailCache.Lock()
-	storageDetailCache.dir, storageDetailCache.at, storageDetailCache.val = coralDir, now, val
-	storageDetailCache.Unlock()
-	return h.withRetention(ctx, val), nil
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	diffSizes.Lock()
+	diffSizes.dir, diffSizes.at = coralDir, time.Now()
+	diffSizes.tb, diffSizes.tn, diffSizes.sb, diffSizes.sn = tb, tn, sb, sn
+	diffSizes.Unlock()
+	val["task_diffs"] = map[string]int64{"bytes": tb, "files": tn}
+	val["session_diffs"] = map[string]int64{"bytes": sb, "files": sn}
+	val["received"] = h.receivedStatusContext(ctx, true)
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return val, nil
 }
 
 // withRetention copies the cached detail and adds retention's state, read fresh each time (a
@@ -195,12 +283,18 @@ func (h *SessionsHandler) allDiffs(ctx context.Context) ([]diffCandidate, error)
 	}
 	var out []diffCandidate
 	for _, kind := range []string{"tasks", "sessions"} {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		dir := filepath.Join(coralDir, "artifacts", kind)
 		entries, err := os.ReadDir(dir)
 		if err != nil {
 			continue
 		}
 		for _, e := range entries {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
 			if !e.IsDir() {
 				continue
 			}
@@ -236,6 +330,10 @@ func (h *SessionsHandler) objectBoards(ctx context.Context) (map[string]string, 
 			return nil, err
 		}
 		for rows.Next() {
+			if err := ctx.Err(); err != nil {
+				rows.Close()
+				return nil, err
+			}
 			var board string
 			var text []byte
 			if err := rows.Scan(&board, &text); err != nil {

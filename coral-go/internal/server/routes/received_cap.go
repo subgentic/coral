@@ -43,6 +43,9 @@ const receivedUnlistedItems = 50
 // receipts; they are what the Operator may delete in Settings. A record that does not parse, whose name is not its id, or whose object is
 // gone counts for nothing (as every reader treats it).
 func receivedUsage(coralDir string, now time.Time) (bytes int64, objects int, ids map[string]bool, unlisted []receivedObject) {
+	return receivedUsageContext(context.Background(), coralDir, now)
+}
+func receivedUsageContext(ctx context.Context, coralDir string, now time.Time) (bytes int64, objects int, ids map[string]bool, unlisted []receivedObject) {
 	ids = map[string]bool{}
 	if coralDir == "" {
 		return 0, 0, ids, nil
@@ -51,6 +54,9 @@ func receivedUsage(coralDir string, now time.Time) (bytes int64, objects int, id
 	root := filepath.Join(coralDir, "artifacts", "received")
 	boards, _ := os.ReadDir(root)
 	for _, b := range boards {
+		if ctx.Err() != nil {
+			return
+		}
 		if !b.IsDir() {
 			continue
 		}
@@ -59,6 +65,9 @@ func receivedUsage(coralDir string, now time.Time) (bytes int64, objects int, id
 			continue
 		}
 		for _, f := range files {
+			if ctx.Err() != nil {
+				return
+			}
 			name := f.Name()
 			if f.IsDir() || len(name) != 64+len(".json") || name[64:] != ".json" || managedArtifactID("coral://artifacts/"+name[:64]) != name[:64] {
 				continue
@@ -87,7 +96,10 @@ func receivedUsage(coralDir string, now time.Time) (bytes int64, objects int, id
 		expired bool
 	}
 	pend := map[string]*waiting{}
-	for _, path := range pendingRecordPaths(coralDir, "") {
+	for _, path := range pendingRecordPathsContext(ctx, coralDir, "") {
+		if ctx.Err() != nil {
+			return
+		}
 		p, ok := readPending(path)
 		if !ok || managedArtifactID("coral://artifacts/"+p.Rec.ID) != p.Rec.ID || p.Rec.Size < 0 {
 			continue
@@ -109,7 +121,10 @@ func receivedUsage(coralDir string, now time.Time) (bytes int64, objects int, id
 		}
 	}
 	for id, w := range pend {
-		if w.expired && !listed[id] && !hasUploadRecord(coralDir, id) {
+		if ctx.Err() != nil {
+			return
+		}
+		if w.expired && !listed[id] && !hasUploadRecordContext(ctx, coralDir, id) {
 			unlisted = append(unlisted, w.obj)
 		}
 	}
@@ -124,6 +139,9 @@ func receivedUsage(coralDir string, now time.Time) (bytes int64, objects int, id
 
 // pendingRecordPaths lists the pending receipts' files: every board's, or only those of one object (id "").
 func pendingRecordPaths(coralDir, id string) []string {
+	return pendingRecordPathsContext(context.Background(), coralDir, id)
+}
+func pendingRecordPathsContext(ctx context.Context, coralDir, id string) []string {
 	root := filepath.Join(coralDir, "artifacts", "pending")
 	boards, err := os.ReadDir(root)
 	if err != nil {
@@ -131,6 +149,9 @@ func pendingRecordPaths(coralDir, id string) []string {
 	}
 	var out []string
 	for _, b := range boards {
+		if ctx.Err() != nil {
+			return nil
+		}
 		if !b.IsDir() || !boardDirName.MatchString(b.Name()) {
 			continue
 		}
@@ -139,6 +160,9 @@ func pendingRecordPaths(coralDir, id string) []string {
 			continue
 		}
 		for _, f := range files {
+			if ctx.Err() != nil {
+				return nil
+			}
 			name := f.Name()
 			if f.IsDir() || !strings.HasSuffix(name, ".json") || strings.HasPrefix(name, ".") {
 				continue
@@ -154,6 +178,9 @@ func pendingRecordPaths(coralDir, id string) []string {
 
 // hasUploadRecord reports whether an agent on this Coral uploaded these bytes (the same object may be both received and uploaded here).
 func hasUploadRecord(coralDir, id string) bool {
+	return hasUploadRecordContext(context.Background(), coralDir, id)
+}
+func hasUploadRecordContext(ctx context.Context, coralDir, id string) bool {
 	if !objectNameRe.MatchString(id) { // an id read from a file or a message is a 64-digit hex name before it is joined onto a folder (#5305)
 		return false
 	}
@@ -162,6 +189,9 @@ func hasUploadRecord(coralDir, id string) bool {
 		return false
 	}
 	for _, s := range sessions {
+		if ctx.Err() != nil {
+			return false
+		}
 		if up := uploadsDir(coralDir, s.Name()); up != "" && s.IsDir() {
 			if _, err := os.Lstat(filepath.Join(up, id+".json")); err == nil {
 				return true
@@ -220,12 +250,15 @@ func (h *SessionsHandler) receivedArtifactsMaxBytes() int64 {
 // file through GET /api/artifacts/{id}, and an unlisted file is one whose message never came to any board here (#4489, Security's #4488); everyone else
 // gets the count and size.
 func (h *SessionsHandler) receivedStatus(withItems bool) map[string]any {
+	return h.receivedStatusContext(context.Background(), withItems)
+}
+func (h *SessionsHandler) receivedStatusContext(ctx context.Context, withItems bool) map[string]any {
 	dir := h.cfg.CoralDir()
-	used, objects, _, unlisted := receivedUsage(dir, time.Now())
+	used, objects, _, unlisted := receivedUsageContext(ctx, dir, time.Now())
 	max := h.receivedArtifactsMaxBytes()
 	notice := false
 	if max > 0 && used*receivedNoticeDenominator >= max*receivedNoticeNumerator && h.ss != nil {
-		if s, err := h.ss.GetSettings(context.Background()); err == nil && setreg.Raw(s, ReceivedCapNoticeAckSetting) != strconv.FormatInt(max, 10) {
+		if s, err := h.ss.GetSettings(ctx); err == nil && setreg.Raw(s, ReceivedCapNoticeAckSetting) != strconv.FormatInt(max, 10) {
 			notice = true
 		}
 	}

@@ -273,12 +273,19 @@ func (h *SessionsHandler) isKept(ctx context.Context, id string) (bool, error) {
 
 // uploadRecordTimes: each artifact's newest upload record (uploads/<session>/<hex>.json).
 func uploadRecordTimes(coralDir string) map[string]time.Time {
+	return uploadRecordTimesContext(context.Background(), coralDir)
+}
+
+func uploadRecordTimesContext(ctx context.Context, coralDir string) map[string]time.Time {
 	out := map[string]time.Time{}
 	sessions, err := os.ReadDir(filepath.Join(coralDir, "artifacts", "uploads"))
 	if err != nil {
 		return out
 	}
 	for _, s := range sessions {
+		if ctx.Err() != nil {
+			return out
+		}
 		up := uploadsDir(coralDir, s.Name())
 		if up == "" || !s.IsDir() {
 			continue
@@ -288,6 +295,9 @@ func uploadRecordTimes(coralDir string) map[string]time.Time {
 			continue
 		}
 		for _, f := range recs {
+			if ctx.Err() != nil {
+				return out
+			}
 			id := strings.TrimSuffix(f.Name(), ".json")
 			if !objectNameRe.MatchString(id) || !f.Type().IsRegular() {
 				continue
