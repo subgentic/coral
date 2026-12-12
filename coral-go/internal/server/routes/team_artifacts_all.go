@@ -128,6 +128,13 @@ func (h *BoardHandler) ListAllTeamArtifacts(w http.ResponseWriter, r *http.Reque
 		truncated, cut := false, false
 		var failedBoards []string
 		walked := 0
+		type teamPart struct {
+			rows         []teamArtifact
+			board, label string
+			pooled       bool
+		}
+		var parts []teamPart
+		itemsN, poolN := 0, 0
 		for _, p := range projects {
 			label := p.BoardLabel
 			if label == "" {
@@ -142,23 +149,43 @@ func (h *BoardHandler) ListAllTeamArtifacts(w http.ResponseWriter, r *http.Reque
 				break
 			}
 			walked++
-			rows, scanCut, err := h.projectArtifactItems(r, p.Project, "")
+			// The kept rows are read, not cloned (task #26142: a clone of every team's rows for every request): the rows are copied by value into this list, and only the copy's board and team are written.
+			rows, scanCut, _, err := h.projectArtifactItemsView(r, p.Project, "")
 			if err != nil {
 				failedBoards = append(failedBoards, p.Project)
 				continue
 			}
 			truncated = truncated || scanCut
-			for i := range rows {
-				rows[i].BoardID, rows[i].Team = p.Project, label
-			}
-			if unwanted { // read only so the team facet can offer it (facets=team): it is no part of the list, its count or its refs
-				pool = append(pool, rows...)
-				continue
-			}
 			if len(rows) > 0 {
-				refs = append(refs, teamArtifactTeamRef{BoardID: p.Project, Team: label, All: filesOrVersions(tq, rows)})
+				parts = append(parts, teamPart{rows: rows, board: p.Project, label: label, pooled: unwanted})
+				if unwanted {
+					poolN += len(rows)
+				} else {
+					itemsN += len(rows)
+				}
 			}
-			items = append(items, rows...)
+		}
+		items, pool = make([]teamArtifact, 0, itemsN), make([]teamArtifact, 0, poolN) // one list of the size of the teams' rows, not grown by appending (task #26142)
+		for _, part := range parts {
+			dst := &items
+			if part.pooled { // read only so the team facet can offer it (facets=team): it is no part of the list, its count or its refs
+				dst = &pool
+			}
+			from := len(*dst)
+			*dst = append(*dst, part.rows...)
+			own := (*dst)[from:]
+			for i := range own {
+				own[i].BoardID, own[i].Team = part.board, part.label
+			}
+			if !part.pooled {
+				refs = append(refs, teamArtifactTeamRef{BoardID: part.board, Team: part.label, All: filesOrVersions(tq, own)})
+			}
+		}
+		if len(items) == 0 {
+			items = nil
+		}
+		if len(pool) == 0 {
+			pool = nil
 		}
 		// The files of agents that belong to no team (their own Artifacts tab lists them, GET /api/session-artifacts) are one more "team" of this list, so the Inbox does not say 0 artifacts for a pasted
 		// screenshot that the agent's tab shows (#10312). Each file is listed once: one a team's list already holds is not repeated.
@@ -360,8 +387,12 @@ func (h *BoardHandler) standaloneUploads(ctx context.Context, have []teamArtifac
 	for _, it := range have {
 		listed[it.ID] = true
 	}
+	merged := h.uploads.merge(nil, h.coralDir, sessions)
 	var out []teamArtifact
-	for _, it := range h.uploads.merge(nil, h.coralDir, sessions) {
+	if len(merged) > 0 {
+		out = make([]teamArtifact, 0, len(merged)) // at most all of them, made once (task #26142)
+	}
+	for _, it := range merged {
 		if !listed[it.ID] {
 			if it.ProducedBy == nil && it.Uploader != "" { // the agent's own name as its Artifacts tab says it (#18131): Needs you read "sender unknown" for a single agent's file
 				name := it.Uploader

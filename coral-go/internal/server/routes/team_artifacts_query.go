@@ -899,6 +899,15 @@ func (h *BoardHandler) selectTeamArtifacts(r *http.Request, items []teamArtifact
 				continue
 			}
 			if !needs {
+				if set == nil { // the rows that match are counted once, so the set is made at its size and not grown by appending (task #26142)
+					n := 0
+					for j := range items {
+						if qq.cheapMatch(items[j], kept, starred) {
+							n++
+						}
+					}
+					set = make([]teamArtifact, 0, n)
+				}
 				set = append(set, it)
 				continue
 			}
@@ -937,6 +946,7 @@ func (h *BoardHandler) selectTeamArtifacts(r *http.Request, items []teamArtifact
 		set, enriched = filtered(q)
 	}
 	var facets map[string][]artifactFacetValue
+	var collapsedSet []teamArtifact // the collapse of the list's own rows, when a facet needed it
 	if len(q.facets) > 0 {
 		facets = map[string][]artifactFacetValue{}
 		for _, f := range q.facets {
@@ -960,16 +970,27 @@ func (h *BoardHandler) selectTeamArtifacts(r *http.Request, items []teamArtifact
 				}
 			}
 			if q.collapse {
-				own = collapseVersions(append([]teamArtifact(nil), own...)) // files, not versions, as the totals say
+				if len(own) > 0 && len(set) > 0 && &own[0] == &set[0] && len(own) == len(set) { // the facet reads the list itself: the files of it are made once, for the facet and for the list (task #26142: a copy and a collapse of every row, twice)
+					if collapsedSet == nil {
+						collapsedSet = collapseVersions(append([]teamArtifact(nil), set...))
+					}
+					own = collapsedSet
+				} else {
+					own = collapseVersions(append([]teamArtifact(nil), own...)) // files, not versions, as the totals say
+				}
 			}
 			facets[f] = artifactFacetOf(f, own)
 		}
 	}
 	if q.collapse {
-		set = collapseVersions(set) // after the filters: a version that matches stands for its file, as Needs you does (#11700)
+		if collapsedSet != nil {
+			set = collapsedSet // the same collapse of the same rows, already made for a facet (the facets only read it)
+		} else {
+			set = collapseVersions(set) // after the filters: a version that matches stands for its file, as Needs you does (#11700)
+		}
 	}
 	if pinMode { // one row per starred series: its newest version; the older versions of a starred series are the same document
-		kept := set[:0:0]
+		kept := set[:0] // in place: the set is this request's own (a collapse or a filter made it), and nothing reads the rows it drops
 		for _, it := range set {
 			if info, ok := starOf(follow, it.BoardID, it.managed); ok && !info.Latest {
 				continue
@@ -1038,21 +1059,32 @@ func (h *BoardHandler) selectTeamArtifacts(r *http.Request, items []teamArtifact
 	}
 	pinned := 0
 	if pinMode && q.starredFirst { // the starred series first, the newest star first, then everything else in the order asked for; paged by position, which the cursor carries
-		var pins, rest []teamArtifact
-		for _, it := range set {
-			if info, ok := starOf(follow, it.BoardID, it.managed); ok && info.Latest {
-				pins = append(pins, it)
-			} else {
-				rest = append(rest, it)
+		// One list made once, the pins first and then the rest in their order (task #26142: the rest grew by appending, 20,000 rows of 784 bytes copied at each doubling).
+		isPin := make([]bool, len(set))
+		for i := range set {
+			if info, ok := starOf(follow, set[i].BoardID, set[i].managed); ok && info.Latest {
+				isPin[i] = true
+				pinned++
 			}
 		}
+		ordered := make([]teamArtifact, 0, len(set))
+		for i := range set {
+			if isPin[i] {
+				ordered = append(ordered, set[i])
+			}
+		}
+		pins := ordered[:pinned]
 		sort.SliceStable(pins, func(i, j int) bool {
 			a, _ := starOf(follow, pins[i].BoardID, pins[i].managed)
 			b, _ := starOf(follow, pins[j].BoardID, pins[j].managed)
 			return a.At > b.At
 		})
-		pinned = len(pins)
-		set = append(pins, rest...)
+		for i := range set {
+			if !isPin[i] {
+				ordered = append(ordered, set[i])
+			}
+		}
+		set = ordered
 	}
 	sel := &teamArtifactSelection{total: n, tags: counts, facets: facets, starredTotal: pinned}
 	start := offset
@@ -1217,10 +1249,10 @@ func collapseVersions(items []teamArtifact) []teamArtifact {
 			newest[k] = i
 		}
 	}
-	earlier := map[string][]teamArtifact{}
+	earlier := map[string][]int{} // the positions of the older versions, not copies of their rows (a row is 784 bytes)
 	for i, k := range keys {
 		if k != "" && newest[k] != i {
-			earlier[k] = append(earlier[k], items[i])
+			earlier[k] = append(earlier[k], i)
 		}
 	}
 	out := make([]teamArtifact, 0, len(items))
@@ -1231,13 +1263,13 @@ func collapseVersions(items []teamArtifact) []teamArtifact {
 			}
 			it.EarlierVersions = count[k] - 1
 			if older := earlier[k]; len(older) > 0 {
-				sort.SliceStable(older, func(a, b int) bool { return newerVersion(older[b], older[a]) }) // oldest first
+				sort.SliceStable(older, func(a, b int) bool { return newerVersion(items[older[b]], items[older[a]]) }) // oldest first
 				if len(older) > maxEarlierDigests {
 					older = older[:maxEarlierDigests]
 				}
 				it.EarlierDigests = make([]string, len(older))
 				for j, o := range older {
-					it.EarlierDigests[j] = o.managed
+					it.EarlierDigests[j] = items[o].managed
 				}
 			}
 		}

@@ -910,9 +910,18 @@ func (c *uploadDirCache) merge(items []teamArtifact, coralDir string, sessions m
 		sessionIDs = append(sessionIDs, sid)
 	}
 	sort.Strings(sessionIDs)
-	for _, sessionID := range sessionIDs {
+	listed := make([][]sessionUpload, len(sessionIDs)) // every session's records first, so the rows are made in one list of their size and not grown by appending (task #26142: 784 bytes a row, copied at each doubling)
+	total := 0
+	for i, sessionID := range sessionIDs {
+		listed[i] = c.list(coralDir, sessionID)
+		total += len(listed[i])
+	}
+	if total > 0 {
+		items = slices.Grow(items, total)
+	}
+	for si, sessionID := range sessionIDs {
 		producer := sessions[sessionID]
-		for _, u := range c.list(coralDir, sessionID) {
+		for _, u := range listed[si] {
 			if i, ok := have[u.id]; ok {
 				if items[i].SessionID == nil || *items[i].SessionID == sessionID {
 					items[i].Uploader, items[i].Role, items[i].UploadedBy = u.rec.Uploader, u.rec.Role, u.rec.UploadedBy
