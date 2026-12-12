@@ -28,6 +28,7 @@ DELETE /api/board/{project}/tasks/{taskID}/reminder interact
 DELETE /api/board/{project}/waits never
 DELETE /api/board/{project}/workers/{name} never
 DELETE /api/chief/checks/{checkID} never
+DELETE /api/cloud/computer-certificate never
 DELETE /api/cloud/devices/{kid} never
 DELETE /api/cloud/link-keys/{id} never
 DELETE /api/cloud/links/{id} never
@@ -182,6 +183,7 @@ GET /api/chief view
 GET /api/chief/checks never
 GET /api/chief/checks/{checkID} never
 GET /api/chief/triggers never
+GET /api/cloud/computer-certificate never
 GET /api/cloud/devices never
 GET /api/cloud/devices/{kid}/signed-grants never
 GET /api/cloud/enroll-qr never
@@ -526,6 +528,7 @@ POST /api/chief/checks never
 POST /api/chief/checks/{checkID}/run never
 POST /api/chief/triggers/{triggerID}/state never
 POST /api/cloud/cli-hello never
+POST /api/cloud/computer-certificate never
 POST /api/cloud/computer-revokes never
 POST /api/cloud/connect never
 POST /api/cloud/connect/cancel never
@@ -757,6 +760,7 @@ PUT /api/cloud/links/{id}/cap never
 PUT /api/cloud/max-mode never
 PUT /api/cloud/owner-cert/accept never
 PUT /api/cloud/redact-tokens never
+PUT /api/cloud/relay-require-signed never
 PUT /api/custom-models launch
 PUT /api/custom-modes launch
 PUT /api/dropbox/app-key never

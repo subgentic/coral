@@ -48,7 +48,10 @@ type relayCountsOut struct {
 
 type relayGrantsState struct {
 	Grants []relayGrantRow `json:"grants"`
-	Counts *relayCountsOut `json:"counts,omitempty"` // shadow mode: what relays arrived, signed or not (nothing is refused for it)
+	Counts *relayCountsOut `json:"counts,omitempty"` // what relays arrived, signed or not
+	// RequireSigned is the person's switch: off (the default) counts and accepts unsigned relays; on, a relay needs a computer signature.
+	RequireSigned bool       `json:"require_signed"`
+	OwnCert       ownCertOut `json:"own_certificate"`
 }
 
 func (h *CloudHandler) relayHuman(w http.ResponseWriter, r *http.Request) bool {
@@ -106,6 +109,12 @@ func (h *CloudHandler) relayGrantsState(r *http.Request) (relayGrantsState, erro
 		}
 		out.Grants = append(out.Grants, relayGrantRow{ID: g.ID, State: relayGrantState(g, e, now), ComputerFP: g.GranteeSigFP, HubID: g.GranteeHubID, ServerID: g.GranteeServerID,
 			Kinds: relayKindNames(g.Kinds), Boards: g.Boards, NotBefore: g.NotBefore, NotAfter: g.NotAfter, ReceivedAt: g.ReceivedAt, KeptAt: g.KeptAt, RevokedAt: g.RevokedAt})
+	}
+	if st, err := h.ss.GetSettings(ctx); err == nil {
+		out.RequireSigned = RelayRequireSigned(st)
+	}
+	if oc, err := h.ownCertState(r); err == nil {
+		out.OwnCert = oc
 	}
 	if m := h.manager(); m != nil {
 		if rv := m.RelayVerifier(h.ss); rv != nil {
@@ -271,5 +280,115 @@ func (h *CloudHandler) ComputerRevokeAdd(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	slogCert("a computer signing key was revoked by its owner", "computer", rec.ComputerSigFP)
+	h.writeRelayGrants(w, r)
+}
+
+// Slice 6a: this computer's own certificate and the "require signed relays" switch.
+//
+//	GET    /api/cloud/computer-certificate        -> whether this computer holds its own certificate, whose it is and until when
+//	POST   /api/cloud/computer-certificate {"cert"} -> the certificate the owner anchor signed for THIS computer's signing key, this Hub and this server
+//	DELETE /api/cloud/computer-certificate        -> forget it
+//	PUT    /api/cloud/relay-require-signed {"require"} -> off (the default): unsigned relays are counted and accepted; on: a relay needs a computer signature (enforced by slice 6b)
+
+type ownCertOut struct {
+	Held       bool   `json:"held"`
+	OwnerFP    string `json:"owner_fp,omitempty"`
+	ComputerFP string `json:"computer_fp,omitempty"`
+	Epoch      int64  `json:"epoch,omitempty"`
+	NotAfter   int64  `json:"not_after,omitempty"`
+	Expired    bool   `json:"expired,omitempty"`
+}
+
+func (h *CloudHandler) ownCertState(r *http.Request) (ownCertOut, error) {
+	c, ok, err := h.ss.OwnComputerCertRow(r.Context())
+	if err != nil || !ok {
+		return ownCertOut{}, err
+	}
+	return ownCertOut{Held: true, OwnerFP: devicekey.FingerprintOfKID(c.OwnerKID), ComputerFP: c.SigFP, Epoch: c.Epoch, NotAfter: c.NotAfter, Expired: c.NotAfter <= time.Now().Unix()}, nil
+}
+
+func (h *CloudHandler) writeOwnCert(w http.ResponseWriter, r *http.Request) {
+	out, err := h.ownCertState(r)
+	if err != nil {
+		errInternalServer(w, "Could not read this computer's certificate")
+		return
+	}
+	pairNoStore(w)
+	writeJSON(w, http.StatusOK, out)
+}
+
+// OwnComputerCertState: GET /api/cloud/computer-certificate
+func (h *CloudHandler) OwnComputerCertState(w http.ResponseWriter, r *http.Request) {
+	if !h.relayHuman(w, r) {
+		return
+	}
+	h.writeOwnCert(w, r)
+}
+
+// OwnComputerCertSet: POST /api/cloud/computer-certificate {"cert": "<the signed certificate>"}
+func (h *CloudHandler) OwnComputerCertSet(w http.ResponseWriter, r *http.Request) {
+	if !h.relayHuman(w, r) || !requireJSON(w, r) {
+		return
+	}
+	v, m := h.deviceVerifier(), h.manager()
+	if v == nil || m == nil {
+		deviceReply(w, errors.New("no verifier"))
+		return
+	}
+	var body struct {
+		Cert string `json:"cert"`
+	}
+	if err := readDeviceBody(w, r, &body); err != nil {
+		deviceReply(w, err)
+		return
+	}
+	now := time.Now()
+	c, err := v.VerifyComputerCert(r.Context(), body.Cert, m.RelayHubID(), m.Status().ServerID, devicekey.StoreRevoked(h.ss), now)
+	if err != nil {
+		deviceReply(w, err)
+		return
+	}
+	// It must be THIS computer's: its own signing key and its own X25519 id, never another computer's certificate.
+	if own := m.ComputerSigFP(); own == "" || c.ComputerSigFP() != own || c.ComputerFP != v.Computer {
+		deviceReply(w, devicekey.ErrCertNotAllowed)
+		return
+	}
+	if err := h.ss.SetOwnComputerCert(r.Context(), store.OwnComputerCert{Cert: body.Cert, OwnerKID: c.OwnerKID, SigFP: c.ComputerSigFP(), Epoch: c.Epoch, NotAfter: c.NotAfter}, now); err != nil {
+		errInternalServer(w, "Could not store this computer's certificate")
+		return
+	}
+	slogCert("this computer's own certificate was stored here", "computer", c.ComputerSigFP())
+	h.writeOwnCert(w, r)
+}
+
+// OwnComputerCertClear: DELETE /api/cloud/computer-certificate
+func (h *CloudHandler) OwnComputerCertClear(w http.ResponseWriter, r *http.Request) {
+	if !h.relayHuman(w, r) {
+		return
+	}
+	if err := h.ss.ClearOwnComputerCert(r.Context()); err != nil {
+		errInternalServer(w, "Could not forget this computer's certificate")
+		return
+	}
+	h.writeOwnCert(w, r)
+}
+
+// SetRelayRequireSigned: PUT /api/cloud/relay-require-signed {"require": bool}. The person at this computer only, never through the tunnel. Off is the default.
+func (h *CloudHandler) SetRelayRequireSigned(w http.ResponseWriter, r *http.Request) {
+	if !h.relayHuman(w, r) || !requireJSON(w, r) {
+		return
+	}
+	var body struct {
+		Require *bool `json:"require"`
+	}
+	if err := decodeJSON(r, &body); err != nil || body.Require == nil {
+		errBadRequest(w, "require is required")
+		return
+	}
+	if err := h.ss.SetSetting(r.Context(), RelayRequireSignedSetting, strconv.FormatBool(*body.Require)); err != nil {
+		errInternalServer(w, "Could not save the setting")
+		return
+	}
+	slogCert("require signed relays changed", "on", *body.Require)
 	h.writeRelayGrants(w, r)
 }

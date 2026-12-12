@@ -1290,5 +1290,7 @@ CREATE TABLE IF NOT EXISTS owner_epochs (owner_kid TEXT PRIMARY KEY, epoch INTEG
 CREATE TABLE IF NOT EXISTS relay_grants (id INTEGER PRIMARY KEY AUTOINCREMENT, granting_owner_kid TEXT NOT NULL, grantee_sig_fp TEXT NOT NULL, grantee_hub_id TEXT NOT NULL, grantee_server_id TEXT NOT NULL, kinds INTEGER NOT NULL, boards TEXT NOT NULL, not_before INTEGER NOT NULL, not_after INTEGER NOT NULL, epoch INTEGER NOT NULL, received_at INTEGER NOT NULL, kept_at INTEGER NOT NULL DEFAULT 0, revoked_at INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX IF NOT EXISTS idx_relay_grants_fp ON relay_grants(grantee_sig_fp);
 CREATE TABLE IF NOT EXISTS computer_revokes (owner_kid TEXT NOT NULL, sig_fp TEXT NOT NULL, epoch INTEGER NOT NULL, issued_at INTEGER NOT NULL, PRIMARY KEY (owner_kid, sig_fp));
+-- This computer's own certificate (#21890 slice 6a): the anchor-signed statement that this computer's signing key is the owner's, kept for the day it sends signed relays. One row.
+CREATE TABLE IF NOT EXISTS own_computer_cert (id INTEGER PRIMARY KEY CHECK (id = 1), cert TEXT NOT NULL, owner_kid TEXT NOT NULL, sig_fp TEXT NOT NULL, epoch INTEGER NOT NULL, not_after INTEGER NOT NULL, stored_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS certified_devices (kid TEXT PRIMARY KEY, owner_kid TEXT NOT NULL, label TEXT NOT NULL, first_seen INTEGER NOT NULL, last_seen INTEGER NOT NULL, kept_mode TEXT NOT NULL DEFAULT '', kept_at INTEGER NOT NULL DEFAULT 0, denied_at INTEGER NOT NULL DEFAULT 0);
 `

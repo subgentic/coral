@@ -754,6 +754,10 @@ func (s *Server) registerCloud(r *chi.Mux) {
 	r.Post("/api/cloud/relay-grants/{id}/revoke", s.cloudHandler.RelayGrantRevoke)
 	r.Delete("/api/cloud/relay-grants/{id}", s.cloudHandler.RelayGrantRemove)
 	r.Post("/api/cloud/computer-revokes", s.cloudHandler.ComputerRevokeAdd)
+	r.Get("/api/cloud/computer-certificate", s.cloudHandler.OwnComputerCertState)
+	r.Post("/api/cloud/computer-certificate", s.cloudHandler.OwnComputerCertSet)
+	r.Delete("/api/cloud/computer-certificate", s.cloudHandler.OwnComputerCertClear)
+	r.Put("/api/cloud/relay-require-signed", s.cloudHandler.SetRelayRequireSigned)
 	r.Get("/api/device-keys/list", s.cloudHandler.TunnelDevices)                              // the owner's read-only display list through the Hub (#19971); owner only, Launch tier, in the tunnel table
 	r.Get("/api/device-keys/link", s.cloudHandler.TunnelLink)                                 // the link this request arrived on, for the Hub owner to name in a signed text (#20903); owner only, Launch tier, in the tunnel table
 	r.Put("/api/cloud/hub-relaunch", s.cloudHandler.SetHubRelaunch)                           // #5280
