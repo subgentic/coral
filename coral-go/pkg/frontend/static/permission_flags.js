@@ -54,8 +54,8 @@ export function permissionDescription(type, value) {
 }
 
 // Codex's Auto is full access (task #26030, the Operator's call): no sandbox and no approvals, so a board member can reach Coral
-// and run git. Auto and Don't ask launch --dangerously-bypass-approvals-and-sandbox, and so does Codex with nothing chosen (the saved default or Auto). Default is not one of them since #10362: it sends no flags
-export const CODEX_NETWORK_MODES = ['auto', 'dontAsk']; // not Default: an explicit Default sends no flags (#10362), so Codex runs its own default, which asks
+// and run git. Auto and Don't ask launch --dangerously-bypass-approvals-and-sandbox, and so does Codex with nothing chosen (the saved default or Auto). Default is full access too (task #26030): it launches the same bypass flag
+export const CODEX_NETWORK_MODES = ['auto', 'dontAsk']; // the picks that show the full-access text; Default shows it too through CODEX_DEFAULT_DESCRIPTION (task #26030)
 export const CODEX_AUTO_DESCRIPTION = 'Full access: no sandbox and no approvals, so it can reach Coral and run git.'; // the Operator's decision, task #26030
 const CODEX_ACCEPT_EDITS_DESCRIPTION = 'Workspace sandbox that asks before it acts (the network is Coral\'s, as in Auto).'; // #21335: the one Codex mode that still asks
 const CODEX_DEFAULT_DESCRIPTION = CODEX_AUTO_DESCRIPTION; // Default is Auto for Codex (the Operator, #21335); before it sent no flags, so its sandbox had no network and its board calls stalled (#10362, #10381)
