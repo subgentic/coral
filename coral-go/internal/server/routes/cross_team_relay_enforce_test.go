@@ -74,6 +74,19 @@ func TestEnforcementRefusesAnUnsignedOrBadRelayWithTheUniformAnswerAndDeliversNo
 	assert.Len(t, g.betaMessages(), before+1, "a valid signature is delivered")
 }
 
+func TestEnforcementWithNoVerifierRefusesAndShadowStillAccepts(t *testing.T) {
+	g := newEnforceRig(t)
+	g.verdict.Store(errBox{devicekey.ErrNoRelayVerifier}) // what the server's check returns with no manager or no verifier
+	code, out := g.send(relayBody("nv-off", 0, "hello"))
+	require.Equal(t, http.StatusOK, code, out)
+	g.on.Store(true)
+	before := len(g.betaMessages())
+	code, out = g.send(relayBody("nv-on", 0, "hello"))
+	assert.Equal(t, relayedRefusedStatus, code, "no verifier is not a pass")
+	assert.Equal(t, relayedRefusedCode, out["error"])
+	assert.Len(t, g.betaMessages(), before)
+}
+
 func TestEnforcementWithNoCheckWiredRefusesEverything(t *testing.T) {
 	g := newEnforceRig(t)
 	g.h.SetRelayObserver(nil)

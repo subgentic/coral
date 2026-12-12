@@ -52,8 +52,9 @@ type relayGrantsState struct {
 	Counts *relayCountsOut `json:"counts,omitempty"` // what relays arrived, signed or not
 	// RequireSigned is the person's switch: off (the default) counts and accepts unsigned relays; on, a relay needs a computer signature.
 	RequireSigned bool `json:"require_signed"`
-	// Enforcing is whether it is being applied now: the switch is on AND this computer's own certificate is still in date. On with a lapsed certificate it is false (relays are not all refused) until a new one is stored.
+	// Enforcing is whether it is being applied now: the switch is on, whatever the state of this computer's own certificate. Notice says when that certificate has lapsed or is gone (its own relays go unsigned).
 	Enforcing bool       `json:"enforcing"`
+	Notice    string     `json:"notice,omitempty"`
 	OwnCert   ownCertOut `json:"own_certificate"`
 }
 
@@ -115,7 +116,8 @@ func (h *CloudHandler) relayGrantsState(r *http.Request) (relayGrantsState, erro
 	}
 	if st, err := h.ss.GetSettings(ctx); err == nil {
 		out.RequireSigned = RelayRequireSigned(st)
-		out.Enforcing = RelayEnforcing(ctx, h.ss, now)
+		out.Enforcing = RelayEnforcing(ctx, h.ss)
+		out.Notice = OwnCertNotice(ctx, h.ss, now)
 	}
 	if oc, err := h.ownCertState(r); err == nil {
 		out.OwnCert = oc
@@ -413,13 +415,20 @@ func OwnCertInDate(c store.OwnComputerCert, now time.Time) bool {
 	return c.Cert != "" && now.Unix() < c.NotAfter
 }
 
-// RelayEnforcing is whether relayed messages must be signed at this moment: the person's switch is on and this computer's own certificate is stored and still in date. It is read on every relay, so a certificate that has
-// lapsed (or been forgotten) ends enforcement at once instead of refusing every relay with no way for the person to send a signed one either.
-func RelayEnforcing(ctx context.Context, ss *store.SessionStore, now time.Time) bool {
+// RelayEnforcing is whether relayed messages must be signed at this moment: the person's switch, and nothing else. B checks the SENDER's certificate and signature, never its own, so this computer's own certificate lapsing does
+// not end the protection the person turned on; the state says so instead (OwnCertNotice) and the person renews it. Turning the switch off is always allowed and local, so it can never lock anyone out.
+func RelayEnforcing(ctx context.Context, ss *store.SessionStore) bool {
 	st, err := ss.GetSettings(ctx)
-	if err != nil || !RelayRequireSigned(st) {
-		return false
+	return err == nil && RelayRequireSigned(st)
+}
+
+// OwnCertNotice is the visible state while the switch is on and this computer's own certificate is missing or lapsed: its own relays go out unsigned, which a computer that requires signatures will refuse.
+func OwnCertNotice(ctx context.Context, ss *store.SessionStore, now time.Time) string {
+	if !RelayEnforcing(ctx, ss) {
+		return ""
 	}
-	oc, has, err := ss.OwnComputerCertRow(ctx)
-	return err == nil && has && OwnCertInDate(oc, now)
+	if oc, has, err := ss.OwnComputerCertRow(ctx); err == nil && has && OwnCertInDate(oc, now) {
+		return ""
+	}
+	return "Your certificate lapsed: your own relays go unsigned. Store a new one."
 }
