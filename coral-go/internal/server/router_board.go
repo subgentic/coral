@@ -66,7 +66,7 @@ func (s *Server) configureBoardHandlers(h *routeHandlers) (*routes.BoardHandler,
 		return m.ObserveRelay(ctx, store.NewSessionStore(s.db), in)
 	})
 	boardHandler.SetRelayEnforce(func(ctx context.Context) bool { // required signed relays (#21890 slice 6b): off unless the person turned it on; it depends on nothing else
-		return routes.RelayEnforcing(ctx, store.NewSessionStore(s.db))
+		return routes.RelayMustBeSigned(ctx, store.NewSessionStore(s.db))
 	})
 	boardHandler.SetArchivedSessionLookup(routes.ArchivedSessionLookup(store.NewSessionStore(s.db)))
 	boardHandler.SetLiveSessionLookup(routes.LiveSessionLookup(store.NewSessionStore(s.db)))
