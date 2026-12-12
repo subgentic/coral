@@ -26,6 +26,14 @@ type CodexAgent struct {
 	// failures counts, per rollout file, the passes in a row that could not parse it (#6098): after codexParseGiveUp the file is left alone until its mtime changes.
 	mu       sync.Mutex
 	failures map[string]parseFailure
+	// empty remembers the rollouts a pass read and found no session in (no messages: nothing is stored for them, so the indexer's known mtimes never list them): one whose size and mtime
+	// are the same is not opened again (task #26152).
+	empty map[string]codexFileStamp
+}
+
+type codexFileStamp struct {
+	size    int64
+	modTime time.Time
 }
 
 type parseFailure struct {
@@ -61,6 +69,22 @@ func (a *CodexAgent) givenUp(path string, mtime float64) bool {
 	return ok && f.mtime == mtime && f.n >= codexParseGiveUp
 }
 
+func (a *CodexAgent) knownEmpty(path string, st codexFileStamp) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	e, ok := a.empty[path]
+	return ok && e.size == st.size && e.modTime.Equal(st.modTime)
+}
+
+func (a *CodexAgent) noteEmpty(path string, st codexFileStamp) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.empty == nil {
+		a.empty = map[string]codexFileStamp{}
+	}
+	a.empty[path] = st
+}
+
 // forgetFailures drops the marks of files a pass did not see (deleted since): the map never outgrows the rollouts that exist.
 func (a *CodexAgent) forgetFailures(seen map[string]bool) {
 	a.mu.Lock()
@@ -68,6 +92,11 @@ func (a *CodexAgent) forgetFailures(seen map[string]bool) {
 	for path := range a.failures {
 		if !seen[path] {
 			delete(a.failures, path)
+		}
+	}
+	for path := range a.empty {
+		if !seen[path] {
+			delete(a.empty, path)
 		}
 	}
 }
@@ -115,6 +144,10 @@ func (a *CodexAgent) ExtractSessions(basePath string, knownMtimes map[string]flo
 		if prev, ok := knownMtimes[path]; ok && prev == mtime {
 			return nil // file unchanged since last index
 		}
+		stamp := codexFileStamp{size: info.Size(), modTime: info.ModTime()}
+		if a.knownEmpty(path, stamp) {
+			return nil // a pass already found no session in it, and it has not changed since
+		}
 		if a.givenUp(path, mtime) {
 			return nil // it failed to parse enough passes in a row, and has not changed since (#6098)
 		}
@@ -132,6 +165,8 @@ func (a *CodexAgent) ExtractSessions(basePath string, knownMtimes map[string]flo
 		}
 		if sess != nil {
 			sessions = append(sessions, *sess)
+		} else {
+			a.noteEmpty(path, stamp)
 		}
 		return nil
 	})
