@@ -1,5 +1,47 @@
 # Release Notes
 
+## v2.1.42 — Codex full access, New team opens the Orchestrator, Settings storage recount
+
+Task numbers in brackets. Built on v2.1.41. A prerelease until the Operator approves it.
+
+### Changes
+
+#### What you will notice first
+
+- **Codex's Auto, Don't ask and Default are full access**: a Codex agent in one of these modes starts with no sandbox and no approvals (`--dangerously-bypass-approvals-and-sandbox`), so it can reach Coral and run git. The launch, restart, wake and resume all start it this way, and the mode pickers say so (#26030, #26049). A stored `--sandbox workspace-write -a never` pair on a Codex agent, even one typed by hand with Default, becomes full access on restart. Plan and Accept edits keep their sandbox, and a Codex agent whose capability chips narrow it keeps the narrowed sandbox.
+- **New team > Launch opens the team's Orchestrator**: its own agent page, with the message box focused on a desktop (#26026). The Members list has a Remove button beside Edit (#26025). New team starts on a provider you are signed in to, not one that is installed but signed out (#26035). Run settings lists a provider's models as Edit member does, does not keep a model list that is still refreshing, and Next says why it waits (#26036, #26075).
+- **Settings > Storage opens fast**: it reads Coral's own totals; **Recount storage** measures saved diffs and the by-age breakdown, and stops when Settings closes (#26033). Received-file totals stay right through pruning and deletion (#26046, #26059, #26079, #26088).
+- **An agent on a team opens on the Board tab** in the right sidebar until you pick another tab (#26027).
+
+#### Hub, Needs you and lists
+
+- The Activity and Inbox Done calendars count with the folder's search, agent, goal, decision, kind and Important filters, and the plain month count is read with SQL (#26023, #26037, #26089).
+- The Hub's native task page shows the task title (#26086). A Hub's Saved list says Read-only only while the Hub opens no Saved write (#26099).
+- A refused request shows the server's own sentence, capped at 300 characters (#26042, #26065).
+- `goal close --result` does not review a result the Operator already approved a second time (#26029).
+- Merges: a release that holds a `-x` cherry-pick of a change counts as holding it (#26084).
+
+#### Windows and computers
+
+- A portable install shows one calm tools-folder warning with the next step, and the Settings detail keeps what the warning means (Windows PRs #345, #346).
+- Needs you: a start-up card follows the prompt on screen, and the second-question toast is only for start-up waits (Windows PR #347).
+- A new, empty data folder is made private quietly: no Security toast and no new key or tokens.
+- Add computer: a refused private address says to tick the box, and the help says plain http is not encrypted (#26015).
+
+### Under the hood
+
+- Relayed join (#24095): the origin rule always applies, there is a local kill switch and a notice on the computer; the feature stays off.
+- The tunnel's query allowlist takes the Activity calendar filters (#26089), and the safefs join census covers the storage recount (#26088).
+
+### Test and gate fixes in this release
+
+- `phone_launch_review` waits on what opens Comments (#26058). The suites that assert Codex's words, the settings and startup goldens, `warning_toasts`, `artifact_storage`, `artifact_delete`, `touch_targets`, `restart_resume_flags_note` and `new_team_codex_runs` follow the approved changes. `new_team_opens_orchestrator` removes the teams and boards it launches (#26083, #26106).
+
+### Known issues
+
+- Downgrading to v2.1.38 is not clean (the stored times are in one format since v2.1.39, #25671); stay on v2.1.42 or restore the data folder from before the upgrade.
+- Share by email does nothing until `DROPBOX_SHARE_APP_KEY` is set. Share to Google is experimental and off by default.
+
 ## v2.1.41 — Needs you at phone width, Add computer, Back and Forward, and plain error words
 
 Task numbers in brackets. Built on v2.1.40. A prerelease until the Operator approves it.
