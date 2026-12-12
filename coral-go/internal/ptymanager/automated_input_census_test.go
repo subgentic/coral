@@ -80,6 +80,7 @@ var allowedSenders = map[string]sender{
 	"internal/server/routes/prompt_answer.go\tSessionsHandler.AnswerPrompt\tSendInput":                   {guardScreen, "human: picks an option", "TestAnswerPrompt_ClaudeStillOpen"},
 	"internal/server/routes/orchestrator_agents.go\tSessionsHandler.OrchestratorInterrupt\tSendRawInput": {guardGate, "orchestrator stop (#17348): Escape (C-c for Hermes) to an agent in a turn; asks automatedInputBlocked first", ""},
 	"internal/server/routes/prompt_answer.go\tSessionsHandler.AnswerPrompt\tSendRawInput":                {guardScreen, "human: picks an option", "TestAnswerPromptSendsNoKeyOverADraft"},
+	"internal/server/routes/prompt_usage_limit.go\tSessionsHandler.cancelUsageLimitMenu\tSendRawInput":   {guardScreen, "human: clicks Not now on the usage-limit menu (Esc, only while the screen is still that menu)", "TestUsageLimitMenuIsOfferedAndAnswered"},
 	"internal/server/routes/prompt_answer.go\tSessionsHandler.selectUnnumbered\tSendArrow":               {guardScreen, "human: picks an option (a menu without numbers, #4543)", "TestAnswerPrompt_AgyNavigatesWithArrows"},
 	"internal/server/routes/prompt_answer.go\tSessionsHandler.selectUnnumbered\tSendEnter":               {guardScreen, "human: picks an option (once the arrows have selected it)", "TestAnswerPrompt_AgyNavigatesWithArrows"},
 	"internal/server/routes/prompt_answer.go\tSessionsHandler.toggleMulti\tSendRawInput":                 {guardScreen, "human: ticks a box of a multi-select question (#5232)", "TestAnswerPrompt_MultiSelectToggleAndSubmit"},
