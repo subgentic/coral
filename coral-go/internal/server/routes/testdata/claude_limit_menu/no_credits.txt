@@ -1,0 +1,8 @@
+  You've hit your 5-hour limit · resets 11pm (America/Los_Angeles)
+
+  What do you want to do?
+
+  ❯ 1. Stop and wait for limit to reset
+    2. Wait here, then continue automatically at 11:00pm
+
+  enter to confirm · esc to cancel

@@ -1,0 +1,11 @@
+❯ add the retry to the uploader
+
+  You've hit your 5-hour limit · resets 8:10pm (Europe/Berlin)
+
+  What do you want to do?
+
+    1. Stop and wait for limit to reset
+  ❯ 2. Wait here, then continue automatically at 8:10pm
+    3. Switch to usage credits
+
+  enter to confirm · esc to cancel

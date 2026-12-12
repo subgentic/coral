@@ -187,7 +187,11 @@ func (h *SessionsHandler) addNeedsInput(r *http.Request, reply map[string]any, n
 		pending = t
 	}
 	reply["pending"] = pending
-	if !hasPending && !readsPromptsFromScreen(agentType) && !h.hints.mayBeOpen(sessionID) {
+	limited := false
+	if notice, _ := reply["limit_notice"].(string); agentType == at.Claude && notice != "" {
+		limited = true // a Claude agent at its usage limit may have its menu open ("What do you want to do?"), which sends no hook: its screen is read (task #26131)
+	}
+	if !hasPending && !readsPromptsFromScreen(agentType) && !h.hints.mayBeOpen(sessionID) && !limited {
 		return
 	}
 	// One read per target per promptReadTTL, keyed on the exact target it checked, so a poll naming another
