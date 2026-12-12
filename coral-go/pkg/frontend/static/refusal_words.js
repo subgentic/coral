@@ -19,7 +19,7 @@ export function plainReason(data, status, fallback) {
     const d = data && typeof data === 'object' ? data : {};
     const said = ['message', 'error'].map(k => typeof d[k] === 'string' ? d[k].trim() : '');
     const sentence = said.find(t => t && !raw(t));
-    if (sentence) return sentence;
+    if (sentence) { const c = [...sentence]; return c.length > 300 ? `${c.slice(0, 299).join('').trimEnd()}\u2026` : sentence; } // a remote Coral's or the Hub's sentence, at most 300 characters (task #26065)
     const known = [d.code, ...said].find(c => typeof c === 'string' && WORDS[c]);
     return known ? WORDS[known] : fallback || `Not done (HTTP ${status}).`;
 }
