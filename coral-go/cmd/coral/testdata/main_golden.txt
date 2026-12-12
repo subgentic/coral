@@ -27,6 +27,7 @@ Main server flags:
   --port N         port to listen on (default DEFAULTPORT)
   --host ADDR      address to listen on (default: this computer only)
   --home DIR       data folder (default: CORAL_DATA_DIR, else .coral in your home folder)
+  --hub            start a Hub: manage and view other Coral computers from one dashboard, in its Computers tab (also CORAL_HUB=1)
   --hub-only       listen on this computer only and refuse every proxied request that shows itself (a credential is always required): reach Coral through Coral Hub
   --accept-terms   the person installing Coral accepts the Terms (read them: coral terms); an agent must not set this for you
   --cloud-url URL  the Coral Hub this server may connect to ("off" disables it)
@@ -157,6 +158,7 @@ Main server flags:
   --port N         port to listen on (default DEFAULTPORT)
   --host ADDR      address to listen on (default: this computer only)
   --home DIR       data folder (default: CORAL_DATA_DIR, else .coral in your home folder)
+  --hub            start a Hub: manage and view other Coral computers from one dashboard, in its Computers tab (also CORAL_HUB=1)
   --hub-only       listen on this computer only and refuse every proxied request that shows itself (a credential is always required): reach Coral through Coral Hub
   --accept-terms   the person installing Coral accepts the Terms (read them: coral terms); an agent must not set this for you
   --cloud-url URL  the Coral Hub this server may connect to ("off" disables it)

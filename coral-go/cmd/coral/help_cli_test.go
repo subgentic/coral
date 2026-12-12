@@ -25,6 +25,8 @@ func TestHelpListsTheCommandsFirst(t *testing.T) {
 			assert.Contains(t, s, "\n  "+c+" ", "%v lists %s", args, c)
 		}
 		assert.Contains(t, s, "--port N")
+		assert.Regexp(t, `(?m)^  --hub +start a Hub.*computers`, s, "%v: says how to start a Hub (task #25985)", args)
+		assert.Contains(t, s, "CORAL_HUB=1", "%v: names the setting too", args)
 		assert.Contains(t, s, "coral --help-all")
 		assert.NotContains(t, s, "agent-priority", "%v: not every server flag", args)
 		assert.Less(t, len(bytes.Split(out.Bytes(), []byte("\n"))), 34, "%v: short", args)
