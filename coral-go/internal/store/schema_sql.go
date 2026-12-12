@@ -1286,5 +1286,9 @@ CREATE TABLE IF NOT EXISTS device_meta (k TEXT PRIMARY KEY, v INTEGER NOT NULL);
 -- Sign once (#21889): the one owner anchor passkey (learned only at a pairing), the highest epoch seen per anchor, and the browsers an anchor certified (first seen, Keep, local deny).
 CREATE TABLE IF NOT EXISTS owner_anchor (kid TEXT PRIMARY KEY, pk BLOB NOT NULL CHECK (length(pk) = 65), cred TEXT NOT NULL, set_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS owner_epochs (owner_kid TEXT PRIMARY KEY, epoch INTEGER NOT NULL, updated_at INTEGER NOT NULL);
+-- Cross-computer relays (#21890): the grants the owner of this computer signed for a computer of another owner (kept only when the person here pressed Keep; one live grant per computer key, Hub and server), and the computer keys the anchor revoked.
+CREATE TABLE IF NOT EXISTS relay_grants (id INTEGER PRIMARY KEY AUTOINCREMENT, granting_owner_kid TEXT NOT NULL, grantee_sig_fp TEXT NOT NULL, grantee_hub_id TEXT NOT NULL, grantee_server_id TEXT NOT NULL, kinds INTEGER NOT NULL, boards TEXT NOT NULL, not_before INTEGER NOT NULL, not_after INTEGER NOT NULL, epoch INTEGER NOT NULL, received_at INTEGER NOT NULL, kept_at INTEGER NOT NULL DEFAULT 0, revoked_at INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS idx_relay_grants_fp ON relay_grants(grantee_sig_fp);
+CREATE TABLE IF NOT EXISTS computer_revokes (owner_kid TEXT NOT NULL, sig_fp TEXT NOT NULL, epoch INTEGER NOT NULL, issued_at INTEGER NOT NULL, PRIMARY KEY (owner_kid, sig_fp));
 CREATE TABLE IF NOT EXISTS certified_devices (kid TEXT PRIMARY KEY, owner_kid TEXT NOT NULL, label TEXT NOT NULL, first_seen INTEGER NOT NULL, last_seen INTEGER NOT NULL, kept_mode TEXT NOT NULL DEFAULT '', kept_at INTEGER NOT NULL DEFAULT 0, denied_at INTEGER NOT NULL DEFAULT 0);
 `
