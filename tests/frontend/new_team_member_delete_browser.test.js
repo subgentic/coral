@@ -8,7 +8,7 @@ const BASE = require('./test_base').BASE;
 const { coralReady } = require('./helpers/wait');
 
 (async () => {
-    const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
+    const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect(); const settle = ms => new Promise(r => setTimeout(r, ms));
     const guard = await require('./helpers/settings_guard').guardSettings();
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
@@ -35,7 +35,8 @@ const { coralReady } = require('./helpers/wait');
                 assert.ok(g.beside && g.inside, `${w}: ${g.role}: beside Edit and inside the row ${JSON.stringify(g)}`);
                 if (mobile) assert.ok(g.dh >= 44 && g.dw >= 44, `${w}: 44 px: ${g.dw}x${g.dh}`);
             }
-            if (process.env.CORAL_SCREENSHOT_DIR) { fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR, { recursive: true }); fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/members-delete-${w}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); }
+            if (process.env.CORAL_SCREENSHOT_DIR) { await ev(`document.querySelector('#team-agents-list').scrollIntoView({ block: 'center' }); true`); await settle(200); // every member row in the shot
+                fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR, { recursive: true }); fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/members-delete-${w}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); }
             // Remove Lead: gone at once with no confirm, Undo says so, the focus is on the next row's Edit (Reviewer)
             await ev(`document.querySelector('#team-agents-list [aria-label="Remove Lead"]').click(); true`);
             assert.ok(!(await roles()).includes('Lead'), `${w}: Lead is gone at once`);
