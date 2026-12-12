@@ -12,5 +12,6 @@ assert.ok(checks > 10 && checks < 30, `it gives up after about 30 s of checking 
 import { readFileSync } from 'node:fs';
 const read = f => readFileSync(new URL('../../coral-go/pkg/frontend/static/' + f, import.meta.url), 'utf8');
 assert.ok(read('restart_poll.js').includes('restartWatchDelay('), 'the restart poll waits for the new session by that schedule');
+assert.ok(/watchRestarted\(\.\.\.args\) \{\s*try \{[^}]*\} catch/.test(read('restart_flow.js')) && read('restart_flow.js').includes('args[0].setRestarting(false, args[2])'), 'a failed load of restart_poll.js ends the overlay and shows the timeout toast');
 assert.ok(!/pollEvery\(async/.test(read('restart_flow.js')) && read('restart_flow.js').includes("importOnce('./restart_poll.js')"), 'restart_flow no longer polls at a fixed interval: it hands over to restart_poll.js');
 console.log('restart_watch: ok');
