@@ -1,10 +1,10 @@
 /* The question's reply box, pictures and offered actions; loaded when opened, not for the Inbox badge. */
-import { LOCAL_SERVER, boardTeamKey, normServer, serverFetch, decisionNeedsPerson, isCloud } from './server_base.js';
+import { LOCAL_SERVER, boardTeamKey, normServer, serverFetch, serverUrl, artifactPath, decisionNeedsPerson, isCloud } from './server_base.js';
 import { openWithQuestionReturn } from './suspend_native_dialog.js';
 import { isPhoneLayout } from './phone_layout.js';
 import { startKeyboardWatch } from './keyboard_open.js'; // html.kb-open: with the keyboard up, Send reply is the sticky row (#16754)
 import { markHidden } from './visible_marks.js';
-import { renderMarkdownStrict } from './utils.js';
+import { renderMarkdownStrict, artifactRefHex } from './utils.js';
 import { whenText } from './when_text.js';
 import { loadStyles } from './lazy_styles.js';
 import { showToast } from './notifications.js';
@@ -89,6 +89,12 @@ export async function openAskDialog(a, onDone, runners = {}) {
     });
     const whole = document.createElement('div'); whole.className = 'inbox-ask-text prose'; whole.setAttribute('role', 'region'); whole.setAttribute('aria-label', 'The question');
     whole.innerHTML = renderMarkdownStrict(parts.body + (a.cut ? '\n\n\u2026 (cut: the board has the rest)' : '')); // raw HTML in the words is written out as text; links keep the page's link policy
+    for (const img of whole.querySelectorAll('img[data-artifact]')) { // a picture in the question is read from the computer that asked, not this page's origin (on the Hub that was a broken image, task #26032); one that cannot be read is its alt text
+        const hex = artifactRefHex(`coral://artifacts/${img.dataset.artifact}`), alt = () => img.replaceWith(img.getAttribute('alt') || 'image');
+        if (!hex) { alt(); continue; }
+        img.addEventListener('error', alt, { once: true });
+        img.src = serverUrl(artifactPath(hex), normServer(a.server));
+    }
     importOnce('./artifact_refs.js').then(m => { m.linkArtifactRefsIn(whole, { asWritten: true, server: normServer(a.server) }); }).catch(() => {}); // a file named in the question opens in the viewer, the words as written (#12361); plain text until the helper is there
     if (!fromAnotherComputer(a)) importOnce('./message_refs.js').then(m => { m.linkMessageRefsIn(whole, (id, b) => openWithQuestionReturn(b, async () => { const nav = await importOnce('./nav.js'); await nav.go({ view: 'team', id: boardTeamKey(a.server, a.board), sub: 'messages', item: id }); }).catch(e => { err.textContent = e.message || 'The message could not be opened.'; }), { who }); }).catch(() => {}); // "#8" in the question opens message 8 of the asker's team, and Back returns to the question (#14153)
     whole.hidden = !parts.body && !a.cut; // an empty question has no body
