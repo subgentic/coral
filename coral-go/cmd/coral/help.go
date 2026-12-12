@@ -24,7 +24,7 @@ func commands() []command {
 	u := defaultCoralURL()
 	all := []command{
 		{"open", "sign in to the dashboard: opens it in your browser (--print: just print the one-time link)", func() []string {
-			return []string{"coral open [--print] [--path /page] [--url " + u + "] [--home DIR]"}
+			return []string{"coral open [--print] [--path /page] [--url " + u + "] [--port N] [--home DIR]"}
 		}},
 		{"cli-check", "check the agent CLIs seen by the running Coral", func() []string {
 			return []string{"coral cli-check [type] [--url " + u + "] [--home DIR]"}

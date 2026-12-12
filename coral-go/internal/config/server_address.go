@@ -211,3 +211,6 @@ func ApplyPortFlag(cfg *Config, port int, given bool) error {
 	cfg.Port = port
 	return nil
 }
+
+// ProcessAlive says whether a process with this id is running (a record's pid, for `coral open`).
+func ProcessAlive(pid int) bool { return processAlive(pid) }
