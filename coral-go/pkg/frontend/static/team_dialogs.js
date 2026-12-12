@@ -55,6 +55,8 @@ function _followTeamType() {
 
 /** "Everyone runs as" (LT1, #15892): what the workers that were not set by hand take. Provider and Mode are the team's own fields; Model and Thinking are kept here ('' is each provider's default). */
 const _everyone = { model: '', thinking: '' };
+let _rsSaid = false; // the line beside Next says the run settings hold it (task #26036)
+const RUNS_PENDING = 'Apply or discard the run-setting changes first';
 /** Whether a member's Mode was set by hand: else it follows the team's Mode (#16147: that includes the built-in Orchestrator). */
 const _ownMode = row => row.dataset.permissionExplicit === '1' || (document.getElementById(row.dataset.acfId || '')?.querySelector('.acf-permission-mode')?.value || 'default') !== 'default';
 /** The things a member holds that differ from Everyone runs as AND were set by hand: a value that merely equals it is not a difference. */
@@ -161,6 +163,7 @@ function _teamGateReason() {
         if (boardNameProblem(name)) return 'Fix the team name to continue'; // the field above says what is wrong, once
         if (!dir) return 'Choose a folder for the team';
     } else if (step === 'members') {
+        if (_runsDirty()) return RUNS_PENDING; // Next waits for them: said beside it, as Apply and Discard may be scrolled out of view (task #26036)
         if (_membersPressed && !hasOrchestrator()) return 'Add an Orchestrator to continue';
     }
     return '';
@@ -189,7 +192,9 @@ function _syncTeamGate() {
         const blocked = step === 'start' ? (_firstLaunchBlocker()?.textContent || '').trim().match(/^(claude|codex|agy|antigravity|gemini|pi)\b/i) : null; // a member's CLI blocks Launch team: the fix is one tap away, on this line (#10013)
         const setPath = blocked && cliPathButton(blocked[1].toLowerCase(), () => document.querySelectorAll('#launch-step-team [data-blocks-launch]:not(#team-tmux-slot) button:not(.cli-set-path)').forEach(b => b.click()), () => !!document.querySelector('#launch-step-team [data-blocks-launch]:not(#team-tmux-slot)')); // when Settings closes: every blocked member's own Check again (a team has one warning per member), again while it is still blocked
         if (setPath) line.append(' ', setPath);
-        put(!!setPath);
+        const show = reason === RUNS_PENDING && Object.assign(document.createElement('button'), { type: 'button', className: 'btn btn-quiet btn-small team-runs-show', textContent: 'Show changes' });
+        if (show) { show.addEventListener('click', () => { const p = _eo('team-runs-panel'), a = _eo('team-runs-apply'); if (p) p.open = true; a?.scrollIntoView({ block: 'nearest' }); _eo('team-runs-apply-btn')?.focus({ preventScroll: true }); }); line.append(' ', show); } // the panel may have been shut after the change: Show changes opens it
+        put(!!setPath || !!show);
         return;
     }
     if (step === 'team') { put(false); return; }
@@ -876,7 +881,7 @@ const _lists = new Map(); // a provider's models and thinking levels, as the ser
 async function _listFor(provider) {
     if (_lists.has(provider)) return _lists.get(provider);
     try {
-        const r = await serverFetch(_effectiveServer(launch.server), `/api/agents/models?type=${encodeURIComponent(provider)}`), d = r.ok ? await r.json() : null;
+        const d = await (await importOnce('./model_picker.js')).modelListFor(_effectiveServer(launch.server), provider); // the member form's own list, refreshed as it is (task #26036)
         if (!d || !Array.isArray(d.models)) return { models: [], levels: [] };
         const v = { models: d.models.filter(m => m && m.value && !/^default( \(recommended\))?$/i.test(m.display_name || m.value)), levels: Array.isArray(d.thinking) ? d.thinking : [] };
         _lists.set(provider, v); return v;
@@ -938,7 +943,9 @@ function _syncRunsPending() {
     if (next) { next.disabled = (dirty || _rsApplying > 0) && currentTeamStep() === 'members'; if (dirty || _rsApplying > 0) next.title = 'Apply or discard the run-setting changes first'; else next.removeAttribute('title'); }
     if (note) note.hidden = !_KINDS.some(k => _eo(_RUNS[k].mode)?.value === 'bypassPermissions');
     if (dirty) { const st = _eo('team-runs-applied'); if (st) st.hidden = true; }
+    if (dirty !== _rsSaid) { _rsSaid = dirty; _syncTeamGate(); } // the line beside Next says why it waits, and stops saying it
 }
+
 const _runsChange = el => {
     _rsTouched = true;
     if (el.dataset.what === 'provider') { const kind = el.dataset.kind; _fillRunLists(kind, el.value, { model: '', thinking: '' }, true).then(_syncRunsPending); } // the new provider's own lists, on their defaults
