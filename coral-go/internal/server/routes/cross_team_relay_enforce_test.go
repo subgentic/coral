@@ -3,6 +3,7 @@ package routes
 import (
 	"context"
 	"net/http"
+	"path/filepath"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -11,6 +12,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/subgentic/coral/internal/devicekey"
+	"github.com/subgentic/coral/internal/store"
+	"github.com/subgentic/coral/internal/store/storetest"
 )
 
 // #21890 slice 6b: with the person's switch on (and an own certificate in date), a relayed message needs a valid computer signature, and only what the signature covers is acted on.
@@ -113,4 +116,16 @@ func TestEnforcementActsOnlyOnSignedValuesNotTheClaimedTeamLabel(t *testing.T) {
 	in := g.seen.Load().(devicekey.RelayIn)
 	require.NotNil(t, in.Body.SessionName, "session_name reaches the check, where the signature covers it")
 	assert.Equal(t, "ignored", *in.Body.SessionName)
+}
+
+func TestAnUnreadableSettingsTableRefusesUnderTheRelayPathInsteadOfAccepting(t *testing.T) {
+	db, err := storetest.Open(t, filepath.Join(t.TempDir(), "c.db"))
+	require.NoError(t, err)
+	ss := store.NewSessionStore(db)
+	assert.False(t, RelayMustBeSigned(t.Context(), ss), "switch off: nothing is required")
+	require.NoError(t, ss.SetSetting(t.Context(), RelayRequireSignedSetting, "true"))
+	assert.True(t, RelayMustBeSigned(t.Context(), ss))
+	require.NoError(t, db.Close())
+	assert.True(t, RelayMustBeSigned(t.Context(), ss), "the setting cannot be read: refuse, never let a relay through unchecked")
+	assert.False(t, RelayEnforcing(t.Context(), ss), "the state shown to the person does not claim what it could not read")
 }

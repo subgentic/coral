@@ -422,6 +422,12 @@ func RelayEnforcing(ctx context.Context, ss *store.SessionStore) bool {
 	return err == nil && RelayRequireSigned(st)
 }
 
+// RelayMustBeSigned is the question the relay path asks on each relay: RelayEnforcing, except that an unreadable settings table means refuse, never accept (the answer cannot be known, so nothing is let through unchecked).
+func RelayMustBeSigned(ctx context.Context, ss *store.SessionStore) bool {
+	st, err := ss.GetSettings(ctx)
+	return err != nil || RelayRequireSigned(st)
+}
+
 // OwnCertNotice is the visible state while the switch is on and this computer's own certificate is missing or lapsed: its own relays go out unsigned, which a computer that requires signatures will refuse.
 func OwnCertNotice(ctx context.Context, ss *store.SessionStore, now time.Time) string {
 	if !RelayEnforcing(ctx, ss) {
