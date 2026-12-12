@@ -36,7 +36,9 @@ export const ACCEPTED_START_CSS = 106343;
 // Task #25794: Orchestrator approved 2026-12-11 06:58Z, +169 gz for the per-row record that lets the Inbox Tasks and Chats tables keep unchanged rows (data_table.js); the reuse code itself is lazy. Measured on the v2.1.39 trial b28484dd43: 393813 -> 393982; start CSS unchanged. Remove once main carries it.
 // Task #25904: Orchestrator approved 2026-12-11 20:02Z, +44 gz so Shift+Enter in a Claude, Codex or Gemini terminal is a new line (xterm_renderer.js key handler), against b3be8f2b9a (393997 -> 394040); start CSS unchanged.
 // Task #26131: Orchestrator approved 2026-12-12 18:45Z, +103 gz over the limit (+143 over 9d98504334, 394000 -> 394143) for the hook that loads the usage-limit menu card (needs_input_card.js; the card itself is lazy); start CSS unchanged.
-export const ACCEPTED_START_APP = 394143;
+// v2.1.44 batch (task #26126): +27 gz on top of #26131's 394143 for task #26137 (codex_mode.js, Codex launches as Approve for me when Full access is off; +23) and the batch's other start-path JS (+4),
+// measured by test:cloud on release/v2144 63f5376069 against 4a8de54dee (394000 -> 394170, go1.26.11); start CSS unchanged.
+export const ACCEPTED_START_APP = 394170;
 
 export function compare(base, head, acceptedCss = 0, acceptedApp = 0) {
     const grew = head.app > Math.max(base.app, acceptedApp) || head.css > Math.max(base.css, acceptedCss);
