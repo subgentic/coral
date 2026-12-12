@@ -14,7 +14,8 @@ const { removeBoards } = require('./helpers/board_cleanup');
     const toasts = () => ev(`[...document.querySelectorAll('.toast')].map(t=>({text:t.textContent.trim(),error:t.classList.contains('error')}))`);
     const approve = async name => {
         await ev(`(${row(name)}).querySelector('.nl-file-open').click();true`);
-        await waitFor(`document.querySelector('.artifact-review-approve')?.disabled===false`, 'the viewer is ready before Approve');
+        // ready = Approve is shown and enabled: it is hidden until the file's review state has loaded, and the handler ignores a click while there is no review (a script can click a hidden button, a person cannot)
+        await waitFor(`(() => { const b = document.querySelector('.artifact-review-approve'); return !!b && !b.hidden && b.getClientRects().length > 0 && b.disabled === false; })()`, 'the viewer is ready before Approve');
         await ev(`document.querySelector('.artifact-review-approve').click();true`);
     };
     try {
