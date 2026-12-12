@@ -1,0 +1,37 @@
+// #26136: hover actions never change any folder/computer/agent row geometry.
+const assert = require('node:assert/strict');
+const { connect } = require('./agent_view_harness');
+const { framesJs } = require('./helpers/wait');
+(async () => {
+ const {client,Page,Emulation,ev,waitFor,PRELOAD,install}=await connect();
+ const shot=require('./helpers/browser_shot')(Page), failures=[];
+ try {
+  await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
+  for(const width of [1280,390]) {
+   await Emulation.setDeviceMetricsOverride({width,height:844,deviceScaleFactor:1,mobile:width===390});
+   await Emulation.setTouchEmulationEnabled({enabled:false});
+   await Page.navigate({url:process.env.CORAL_TEST_URL+'/'});await Page.loadEventFired();await install();
+   await ev(`(()=>{localStorage.setItem('coral-group-team','true');localStorage.setItem('coral-group-task','false');localStorage.setItem('coral-group-computer','true');T.state.hub=true;T.state.servers=[{id:'local',label:'This computer',status:'online'},{id:'box-b',label:'Other computer',status:'online'}];const rows=['ended','sleep','live'].map((id,i)=>({session_id:id,name:'no_more_jira',display_name:'Agent '+(i+1),agent_type:i===0?'codex':'claude',working_directory:'/work/no_more_jira',repo_name:'no_more_jira',sleeping:i<2,sleep_reason:i===0?'agent_exited':null,working:i===2}));T.state.liveSessions=rows;T.render.renderLiveSessions(rows);return true})()`);
+   if(width===390)await ev(`import((window.__coralStatic||'/static/')+'mobile.js').then(m=>m.syncMobileAgentList()).then(()=>true)`);
+   const list=width===1280?'#live-sessions-list':'#mobile-session-list';
+   await waitFor(`document.querySelectorAll('${list} .session-group-item').length===3`,'three fixture rows',8000);
+   for(const theme of ['dark','light']) {
+    await ev(`import((window.__coralStatic||'/static/')+'settings_core.js').then(m=>m.applyTheme('${theme}')).then(()=>true)`);
+    await client.Input.dispatchMouseEvent({type:'mouseMoved',x:width-5,y:5});await ev(framesJs(3));
+    const geometry=()=>ev(`Array.from(document.querySelectorAll('${list} .server-group-header,${list} .session-group-header,${list} .session-group-item')).filter(e=>e.getClientRects().length).map(e=>{const r=e.getBoundingClientRect();return [e.dataset.sessionId||e.textContent.trim().slice(0,40),r.top,r.height]})`);
+    const before=await geometry();assert.ok(before.length>=3,'visible row geometry');
+    if(width===1280)assert.ok(await ev(`!!document.querySelector('${list} .folder-copy-btn') && !!document.querySelector('${list} .server-group-header')`),'folder and computer fixture headings');
+    const targets=await ev(`Array.from(document.querySelectorAll('${list} .server-group-header,${list} .session-group-header,${list} .session-group-item,${list} .folder-copy-btn,${list} .group-kebab')).map((e,i)=>{e.dataset.hoverProbe=i;return i})`);
+    for(const i of targets) {
+     const r=await ev(`(()=>{const e=document.querySelector('[data-hover-probe="${i}"]');const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,w:r.width,h:r.height}})()`);
+     if(!r.w||!r.h)continue;
+     await client.Input.dispatchMouseEvent({type:'mouseMoved',x:r.x,y:r.y});await ev(framesJs(3));
+     if(await ev(`document.querySelector('[data-hover-probe="${i}"]')?.dataset.sessionId==='ended'`))await shot(`sidebar-hover-ended-${width}-${theme}`);
+     const after=await geometry();if(JSON.stringify(after)!==JSON.stringify(before))failures.push({width,theme,target:i,before,after});
+    }
+    await shot(`sidebar-hover-${width}-${theme}`);
+   }
+  }
+ }finally{await client.close();}
+ assert.deepEqual(failures,[],'hover must not move or resize any row');console.log('sidebar_hover_geometry_browser: ok');
+})().catch(e=>{console.error(e);process.exit(1)});
