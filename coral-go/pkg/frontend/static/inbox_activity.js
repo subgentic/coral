@@ -103,11 +103,23 @@ export async function readDays(month, tz, f = {}) {
     const sources = sourcesNow()?.filter(s => onServer(s, f)), out = {};
     const params = team => { const q = matchParams(new URLSearchParams({ calendar: month, tz }), f); if (team) q.set('team', team); if (f.action) q.set('action', f.action); return q; };
     const add = d => { for (const [k, n] of Object.entries((d && d.days) || {})) out[k] = (out[k] || 0) + (Number(n) || 0); };
-    if (!sources) { add(await requestJson('GET', `/api/activity?${params(f.team)}`)); return { days: out }; }
+    if (!sources) { add(await requestJson('GET', `/api/activity?${params(f.team)}`)); return monthRead(month, f, { days: out }); }
     const team = f.team ? splitKey(f.team) : null;
     await Promise.allSettled(sources.filter(s => !team || (team.server || LOCAL_SERVER) === s).map(async s => { const r = await serverFetch(s === LOCAL_SERVER ? undefined : s, `/api/activity?${params(team && team.name)}`); if (r.ok) add(await r.json()); }));
-    return { days: out };
+    return monthRead(month, f, { days: out });
 }
+
+/** A search, an agent, a goal or a kind is matched row by row, so the server counts it only in a window of at most a month (task #26037: never the whole record). Its "of M" is then the month the
+ *  Calendar shows, summed from the dots it has just read: "3 of 40 in December". */
+const byRows = f => !!(f.q || f.agent || f.goal || AF.kindsOf(f.kind).length);
+let monthWhole = null; // { key, month, n }: the last month's dots, under the filters they were read with
+function monthRead(month, f, d) {
+    const key = notDays(f), n = Object.values(d.days).reduce((a, b) => a + b, 0), moved = !monthWhole || monthWhole.key !== key || monthWhole.month !== month || monthWhole.n !== n;
+    monthWhole = { key, month, n };
+    if (moved && days && byRows(f)) onChange(); // the count waits for these dots
+    return d;
+}
+const monthName = m => new Date(`${m}-15T12:00:00`).toLocaleDateString(undefined, { month: 'long' });
 
 /** With a date on, the count reads "5 of 148" (the mock v2, task #25813): 148 is the record's count without the date, under every filter the folder shows (count=1 with matchParams, task #26023; each computer
  *  summed; an older Coral that has no count adds none, and when none answers the count stays the plain one). Read once per set of filters, and again when the list is read again. */
@@ -129,6 +141,7 @@ async function readWhole(f, key) {
 }
 const countWords = (n, f) => {
     if (!days) return plural(n, 'action');
+    if (byRows(f)) return monthWhole && monthWhole.key === notDays(f) && (!days.from || days.from.startsWith(monthWhole.month)) && (!days.to || days.to.startsWith(monthWhole.month)) ? `${n} of ${monthWhole.n} in ${monthName(monthWhole.month)}` : plural(n, 'action');
     const key = JSON.stringify([notDays(f), loaded && !loading ? rows.length : -1]);
     if (wholeAsked !== key) { wholeAsked = key; readWhole(f, key); }
     return wholeKey === key && whole != null ? `${n} of ${whole}` : plural(n, 'action');

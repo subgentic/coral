@@ -239,7 +239,14 @@ func (h *BoardHandler) ListActivity(w http.ResponseWriter, r *http.Request) {
 		f.After, f.Before = window.AfterStamp(), window.BeforeStamp()
 	}
 	match := activityMatchOf(q) // the browser's own filters (search, agent, goal, decision, kinds, Important) on a count or a month: the rows the folder draws, not every row of the team and action (task #26023)
-	if q.Get("count") == "1" && month == nil && match.shown {
+	if match.shown && (q.Get("count") == "1" || month != nil) {
+		match.inSQL(&f) // what is about the action alone is SQL: with no search, agent, goal or kind the count and the month are the plain SQL counts below (task #26037)
+	}
+	if match.shown && match.needsRows() && q.Get("count") == "1" && month == nil {
+		if window == nil || !window.HasAfter() || !window.HasBefore() || window.Before.Sub(window.After) > activityRowWindow { // row by row only in a window of at most a month: never the whole record (task #26037)
+			errBadRequest(w, "a count with a search, an agent, a goal or a kind needs from and to at most a month apart")
+			return
+		}
 		n := 0
 		if err := h.activityMatchedRows(r.Context(), f, match, func(board.OperatorAction) { n++ }); err != nil {
 			errInternalServer(w, "could not read the record")
@@ -248,7 +255,7 @@ func (h *BoardHandler) ListActivity(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"count": n})
 		return
 	}
-	if month != nil && match.shown {
+	if month != nil && match.shown && match.needsRows() { // the month's own window, a month
 		f.After, f.Before = month.AfterStamp(), month.BeforeStamp()
 		days := map[string]int{}
 		if err := h.activityMatchedRows(r.Context(), f, match, func(a board.OperatorAction) { month.CountDay(days, a.At) }); err != nil {
