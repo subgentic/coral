@@ -33,7 +33,7 @@ const team = 'count-consistency';
   await shot('counts-1280-off-inbox');
   await Emulation.setDeviceMetricsOverride({width:390,height:900,deviceScaleFactor:1,mobile:true});await shot('counts-390-off-inbox');
   await Emulation.setDeviceMetricsOverride({width:1280,height:900,deviceScaleFactor:1,mobile:false});
-  await ev(`window.switchNavTab('hub-inbox');true`);
+  await ev(`window.switchNavTab('hub-inbox'); import((window.__coralStatic||'/static/')+'state.js').then(m=>m.state.inboxShowing).then(()=>true)`);
   await ev(`import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m=>m.selectInboxTab('needs')).then(()=>true)`);
   await waitFor(`document.getElementById('nav-tab-hub-inbox-badge').textContent==='3'`,'three skill approvals',15000);
   await shot('counts-1280-inbox');
@@ -41,20 +41,20 @@ const team = 'count-consistency';
   const result={off:before,on:await ev(`document.getElementById('nav-tab-hub-inbox-badge').textContent`)};
   for(const width of [1280,390]) {
    await Emulation.setDeviceMetricsOverride({width,height:900,deviceScaleFactor:1,mobile:width===390});
-   await ev(`window.openTeamPage('${team}',{tab:'goals'});true`);
+   await ev(`window.openTeamPage('${team}',{tab:'goals'})`);
    await waitFor(`document.querySelector('#team-tab-needs .team-tab-count')?.textContent==='3'`,'team counts skills',12000);
    await shot('counts-'+width+'-team');
-   await ev(`window.openTeamPage('${team}',{tab:'tasks',item:1});true`);
+   await ev(`window.openTeamPage('${team}',{tab:'tasks',item:1})`);
    await waitFor(`location.pathname.includes('/tasks/1')`,'task page',12000);
    result['task'+width]=await ev(`document.querySelector('#team-tab-needs .team-tab-count').textContent`);
    await shot('counts-'+width+'-task');
   }
   for(const width of [1280,390]) {
    await Emulation.setDeviceMetricsOverride({width,height:900,deviceScaleFactor:1,mobile:width===390});
-   await ev(`window.switchNavTab('hub-inbox');true`);
+   await ev(`window.switchNavTab('hub-inbox'); import((window.__coralStatic||'/static/')+'state.js').then(m=>m.state.inboxShowing).then(()=>true)`);
    for(const [folder,n] of [['chats',8],['chats-active',7],['chats',8]]) {
     await ev(`import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m=>m.selectInboxTab('${folder}')).then(()=>true)`);
-    await waitFor(`document.querySelector('#group-table-view .session-group-count')?.textContent==='${n}'`,'chat folder total '+folder,10000);
+    try { await waitFor(`document.querySelector('#group-table-view .session-group-count')?.textContent==='${n}'`,'chat folder total '+folder,10000); } catch (e) { console.error('COUNT_DIAGNOSTIC', await ev(`JSON.stringify({path:location.pathname,nav:document.body.dataset.navTab,group:document.getElementById('group-table-view')?.dataset.group,head:document.querySelector('#group-table-view')?.innerText.slice(0,1500),reads:window.__countReads})`)); throw e; }
     assert.equal(await ev(`import((window.__coralStatic||'/static/')+'mailbox_chats.js').then(m=>m.shownCount('${folder}'))`),n,'header and folder use the same total');
     await shot('counts-'+width+'-'+folder);
    }

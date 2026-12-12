@@ -32,7 +32,10 @@ export function mountGoalCommentRows(host, { team, goalId, onCount = () => {}, o
         const count = { open: threads.filter(t => !t.resolved).length, resolved: threads.filter(t => t.resolved).length, all: threads.length };
         const write = el('button', 'btn btn-primary goal-comment-new'); write.type = 'button'; write.setAttribute('aria-label', 'Comment on this goal');
         const plus = el('span', null, '+'); plus.setAttribute('aria-hidden', 'true'); write.append(plus, ' Comment');
-        if (view.data && !view.data.canComment) { write.disabled = true; write.title = view.data.reason || 'You cannot comment here.'; }
+        // The first permission read redraws this toolbar. Do not offer a press on the
+        // loading button that would be replaced between pointer down and up.
+        write.disabled = !view.data || !view.data.canComment;
+        if (view.data && !view.data.canComment) write.title = view.data.reason || 'You cannot comment here.';
         write.addEventListener('click', () => onCompose(write));
         const bar = Toolbar.build({ id: `goal-comments-search-${goalId}`, label: 'Search the comments of this goal', placeholder: 'Search comments', value: view.q, onSearch: text => { view.q = text; draw(); },
             pills: { label: 'Show comments that are', current: view.filter, items: [['open', 'Open'], ['resolved', 'Resolved'], ['all', 'All']].map(([key, label]) => ({ key, label, count: view.data ? count[key] : null })), onPick: key => { view.filter = key; draw(); } }, action: write });
