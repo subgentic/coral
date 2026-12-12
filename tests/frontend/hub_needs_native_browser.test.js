@@ -45,7 +45,8 @@ const { coralReady } = require('./helpers/wait');
                 await ev(`window.__closeStatus = 403; true`); // the page read the list again itself after the first close
                 await waitFor(`[...document.querySelectorAll('#group-table-view .nl-row')].some(r => /test server/.test(r.textContent))`, at + 'the second question', 10000);
                 await ev(`document.querySelector('#group-table-view button[aria-label^="Dismiss the question of"]').click(); true`);
-                await waitFor(`/Could not save \\(HTTP 403\\)|owner_only/.test(document.querySelector('#group-table-view .inbox-review-error')?.textContent || '')`, at + 'a refused close is said on the row', 10000);
+                await waitFor(`/Only the account that computer is linked to can do this/.test(document.querySelector('#group-table-view .inbox-review-error')?.textContent || '')`, at + 'a refused close is said on the row, in plain words (task #26010)', 10000);
+                assert.equal(await ev(`/owner_only/.test(document.querySelector('#group-table-view .inbox-review-error')?.textContent || '')`), false, at + 'the code itself is not shown (task #26010)');
             }
             console.log(`   ok ${at}`);
         }
