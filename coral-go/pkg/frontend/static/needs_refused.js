@@ -75,6 +75,12 @@ function look() {
         if (host && (host !== drawn || (shown && !host.querySelector(':scope > .needs-approval-row')))) sync();
     });
 }
+/** The rows go into a list as it is drawn, so no look at the page comes between a new list and its rows (task #26018). */
+function paintRows(host) {
+    const rows = approvalRows();
+    drawn = host; shown = rows.length;
+    if (rows.length) host.prepend(...rows);
+}
 function sync() {
     const host = document.querySelector('.inbox-needs-results');
     if (!host) return;
@@ -85,6 +91,7 @@ function sync() {
     host.prepend(...rows);
 }
 if (typeof document !== 'undefined' && document.body) {
+    window.needsRows = { paint: paintRows, hidden: () => unapprovedComputers(readGaps()).length > 0 };
     document.addEventListener('coral:reviews-changed', sync);
     if (watch) watch.observe(document.body, { childList: true, subtree: true });
     sync();
