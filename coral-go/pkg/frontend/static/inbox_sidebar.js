@@ -1073,10 +1073,12 @@ function chatDayEmpty(key, spec) {
 }
 /** A chat folder's toolbar (#8603): the search and the Filters icon beside it (CLI, Agent, Tag, Dates: the fields the folder does not already decide), the chips below; one bar per folder, kept. */
 function inboxChatsToolbar(key) {
-    if (!calDone) { ensureCalendar().then(() => group === key && renderInboxNav(true)); return { node: DT.el('div'), signature: 'calendar-loading' }; }
+    const has = new Set(CF.fieldsFor(key)), calList = has.has('dates') && key !== BOARDS_FOLDER;
+    // A list with a Calendar waits for it, so its toolbar is drawn once, whole; Teams and the lists without one draw at once (a placeholder then a redraw moved Teams' toolbar, task #25977)
+    if (calList && !calDone) { ensureCalendar().then(() => group === key && renderInboxNav(true)); return { node: DT.el('div'), signature: 'calendar-loading' }; }
     if (!chatBars.has(key)) {
-        const has = new Set(CF.fieldsFor(key)), fields = [];
-        const withCal = !!CB && has.has('dates') && key !== BOARDS_FOLDER; // the Calendar is on the four lists the mock draws (Chats, Activity, the two Artifacts), not on Teams: Teams keeps its Dates in Filters (task #25870)
+        const fields = [];
+        const withCal = !!CB && calList; // the Calendar is on the four lists the mock draws (Chats, Activity, the two Artifacts), not on Teams: Teams keeps its Dates in Filters (task #25870)
         if (has.has('cli')) fields.push({ type: 'select', key: 'cli', id: 'inbox-chats-cli', label: 'CLI', values: CF.CLIS.map(c => c[0]), labels: Object.fromEntries(CF.CLIS), any: 'Any CLI' });
         if (has.has('agent')) fields.push({ type: 'text', key: 'agent', id: 'inbox-chats-agent', className: 'list-bar-by', label: 'Agent', max: 80, placeholder: 'Agent name' });
         if (has.has('tagId')) fields.push({ type: 'select', key: 'tagId', id: 'inbox-chats-tag', label: 'Tag', values: [], labels: {}, any: 'Any tag' });
