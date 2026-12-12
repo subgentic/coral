@@ -17,10 +17,11 @@ const { coralReady } = require('./helpers/wait');
             const at = `${w} px: `;
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
-            await ev(`window.switchNavTab('hub-inbox'); true`);
+            await ev(`window.switchNavTab('hub-inbox'); import((window.__coralStatic||'/static/')+'state.js').then(m=>m.state.inboxShowing).then(()=>true)`); // the Inbox is shown once its modules have loaded: a team page opened before that is drawn over by the Inbox's late show (task #25994, as inbox_request_counts #23877)
             await waitFor(`!!document.querySelector('#nav-tab-hub-inbox[aria-current="page"]')`, `${at}the Inbox is marked on the Inbox page`, 5000);
             await ev(`Promise.resolve(window.openTeamPage('nav-team-qa', { tab: 'goals' })).then(() => true)`);
             await waitFor(`!!document.querySelector('#team-page-view') && getComputedStyle(document.getElementById('team-page-view')).display !== 'none'`, `${at}the team page shows`, 8000);
+            await waitFor(`JSON.stringify([...document.querySelectorAll('.top-nav-tab[aria-current], .top-nav-tab.active')].map(b => b.id)) === '["nav-tab-agents"]'`, `${at}the bar marks Agents`, 3000).catch(() => {}); // the check below names what was lit
             check(JSON.stringify(await lit()) === JSON.stringify(['nav-tab-agents']), `${at}on a team page from the Agents list the bar marks Agents, and only it: ` + JSON.stringify(await lit()));
             if (mobile) check(!(await slots()).includes('nav-inbox'), `${at}the phone bar's Inbox slot is not lit on a team page: ` + JSON.stringify(await slots()));
             await ev(`window.switchNavTab('hub-inbox'); true`);
