@@ -40,8 +40,11 @@ const OTHER = 'cd'.repeat(32);
         } finally { await client.Target.detachFromTarget({ sessionId }).catch(() => {}); }
     };
     const sleep = ms => new Promise(r => setTimeout(r, ms));
+    let framesMade = 0; // iframe targets Chrome made (each frame document in a process of its own is one)
+    client.Target.targetCreated(({ targetInfo }) => { if (targetInfo.type === 'iframe') framesMade++; });
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await client.Target.setDiscoverTargets({ discover: true });
         for (const [w, h, mobile] of [[1280, 800, false], [390, 844, true]]) {
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
@@ -68,13 +71,16 @@ const OTHER = 'cd'.repeat(32);
             const text = sel => ev(`(document.querySelector('#artifact-viewer ${sel}') || {}).textContent || ''`);
             const click = sel => ev(`document.querySelector('#artifact-viewer ${sel}').click(); true`);
 
-            // 1. an untrusted file: the plain preview, the offer, nothing ran
+            // 1. an untrusted file: the plain preview, the offer, nothing ran. Its frame is made once (task #26132): the viewer's zoom box used to take the frame after it was connected, which
+            // dropped its document and made a new one, and frameText below could look in between (null, under CPU load)
+            framesMade = 0;
             await open();
             await waitFor(`!!document.querySelector('#artifact-viewer .artifact-scripts-ask')`, `${w}: the Run scripts… offer`, 5000);
             assert.equal((await text('.artifact-scripts-ask')).trim(), 'Allow scripts', `${w}: the choice explains what runs`);
             assert.ok(await q('.artifact-scripts-ask'), `${w}: Run scripts… is shown`);
             assert.equal(await ev(`document.querySelector('#artifact-viewer .artifact-linked-preview iframe').getAttribute('sandbox')`), '', `${w}: the plain frame has the empty sandbox`);
             await sleep(400); // sleep-ok: a negative: a script that was going to run in the plain frame would have by now
+            assert.equal(framesMade, 1, `${w}: the plain preview's frame is made once, not made again when the zoom box takes it`);
             assert.equal(await frameText(false), 'idle', `${w}: no script ran in the plain preview`);
             await shot('scripts-offer-' + w);
 

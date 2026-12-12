@@ -9,6 +9,7 @@
 import { serverFetch } from './server_base.js';
 import { isPhoneLayout } from './phone_layout.js';
 import { browserLocal } from './safe_storage.js';
+import { placeFrame } from './zoom_frame.js';
 
 const HOST_URL = '/static/artifact_host.html';
 const MAX_HEIGHT = 20000;
@@ -211,7 +212,7 @@ export function drawScripted(wrapper, { html, name, hex, turnOff, line }) {
     strip.setAttribute('role', 'status');
     const off = button('Turn off', 'artifact-scripts-off', () => { off.disabled = true; turnOff(); });
     strip.append(off);
-    let said = false; const sayOnce = text => { if (said) return; said = true; wrapper.insertBefore(bar('artifact-scripts-line', text), frame); };
+    let said = false; const sayOnce = text => { if (said) return; said = true; (frame.closest('.artifact-zoom-viewport') || frame).before(bar('artifact-scripts-line', text)); };
     const frame = scriptFrame(html, name, {
         hex,
         onBlockedForm: () => sayOnce('The file tried to send a form out of Coral. That is stopped: a form here can only add to the page itself.'),
@@ -226,7 +227,7 @@ export function drawScripted(wrapper, { html, name, hex, turnOff, line }) {
     });
     wrapper.replaceChildren(strip);
     if (line) wrapper.append(bar('artifact-scripts-line', line));
-    wrapper.append(frame);
+    placeFrame(wrapper, frame); // in its zoom box before it loads: moved there later, the host frame loaded twice (task #26132)
     if (h && h.top != null) { // one press allows (task #24409): what stood there (the notice line or the offer row) is the height the bar keeps, so the page does not move under the pointer
         const shorten = () => { if (strip.classList.contains('artifact-scripts-bar-short')) return; strip.firstChild.nodeValue = SHORT_WORDS; strip.title = ON_WORDS; strip.setAttribute('aria-description', ON_WORDS); strip.classList.add('artifact-scripts-bar-short'); };
         const lowered = () => h.top - frame.getBoundingClientRect().top; // the frame's place on screen before the press, less where it is now (the header's Scripts on chip counts too)
