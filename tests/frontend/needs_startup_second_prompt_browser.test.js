@@ -45,11 +45,11 @@ const CHROME = { ask_id: 'chrome', question: CHROME_Q, options: [{ n: 1, label: 
             await refresh();
             const buttons = `[...document.querySelectorAll('#group-table-view .inbox-answers button')].map(b => b.textContent)`;
             await waitFor(`!document.querySelector('#group-table-view .inbox-trust-group') && [...document.querySelectorAll('#group-table-view .nl-row, #group-table-view tr')].filter(r => r.textContent.includes('Claude in Chrome')).length >= 2`, `${at}each agent's row asks the Chrome question`, 8000, `({ rows: [...document.querySelectorAll('#group-table-view .nl-row, #group-table-view tr')].map(r => r.textContent.slice(0, 160)), buttons: ${buttons} })`);
-            await new Promise(r => setTimeout(r, 1500)); // sleep-ok: a late reading of the old question would draw its choices again now
-            const drawn = await ev(buttons);
-            assert.ok(!drawn.some(t => /trust this folder|No, exit/.test(t)), `${at}no trust choice is left under the Chrome question: ${JSON.stringify(drawn)}`);
-            assert.ok(!drawn.includes('Yes, use my browser'), `${at}the browser's lasting Yes is never a row's button: ${JSON.stringify(drawn)}`);
+            const noStaleChoices = async when => { const drawn = await ev(buttons); assert.ok(!drawn.some(t => /trust this folder|No, exit/.test(t)), `${at}no trust choice is left under the Chrome question ${when}: ${JSON.stringify(drawn)}`); assert.ok(!drawn.includes('Yes, use my browser'), `${at}the browser's lasting Yes is never a row's button: ${JSON.stringify(drawn)}`); };
+            await noStaleChoices('when it is drawn');
+            // The follow-up toast comes 2 s or more after the click, time for a late reading of the trust question to draw its choices again.
             await waitFor(`[...document.querySelectorAll('.toast, [role="status"], [role="alert"]')].some(t => /now ask another start-up question/.test(t.textContent))`, `${at}a toast says both agents now ask another question`, 12000, `[...document.querySelectorAll('.toast, [role="status"], [role="alert"]')].map(t => t.textContent)`);
+            await noStaleChoices('after the toast');
             if (process.env.CORAL_SCREENSHOT_DIR) { fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR, { recursive: true }); fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/startup-second-prompt-${width}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); }
         }
         console.log('PASS a second start-up question replaces the trust choices on each row, and the toast says so, at 1280 and 390');
