@@ -22,7 +22,9 @@ import (
 // the browser byte for byte, and the browser's resize never reaches the machine. This is the hub
 // proxy as coral-hub pins it today: no hub change is needed for the size frames.
 func TestTerminalSizeFramesPassAViewOnlyHub(t *testing.T) {
-	const sizeFrame = `{"type":"terminal_size","cols":187,"rows":52}`
+	// #26183: a large first replay must follow size unchanged, even through a View-only Hub.
+	replay := []byte("\x1b[2J" + strings.Repeat("screen cells ", 4000))
+	const sizeFrame = `{"type":"terminal_size","cols":220,"rows":78}`
 	for _, tc := range []struct {
 		name      string
 		hubView   bool
@@ -39,8 +41,9 @@ func TestTerminalSizeFramesPassAViewOnlyHub(t *testing.T) {
 				if err != nil {
 					return
 				}
-				c.Write(r.Context(), websocket.MessageText, []byte(`{"type":"terminal_hello","input_acks":true}`))
 				c.Write(r.Context(), websocket.MessageText, []byte(sizeFrame))
+				c.Write(r.Context(), websocket.MessageBinary, replay)
+				c.Write(r.Context(), websocket.MessageText, []byte(`{"type":"terminal_hello","input_acks":true}`))
 				for {
 					_, b, err := c.Read(r.Context())
 					if err != nil {
@@ -92,15 +95,20 @@ func TestTerminalSizeFramesPassAViewOnlyHub(t *testing.T) {
 			})
 			require.NoError(t, err)
 			defer c.CloseNow()
+			c.SetReadLimit(1 << 20) // browser WebSocket accepts the full terminal replay
 
 			// The machine's frames arrive unchanged, in order.
-			_, hello, err := c.Read(ctx)
-			require.NoError(t, err)
-			assert.JSONEq(t, `{"type":"terminal_hello","input_acks":true}`, string(hello))
 			typ, size, err := c.Read(ctx)
 			require.NoError(t, err)
 			assert.Equal(t, websocket.MessageText, typ)
-			assert.Equal(t, sizeFrame, string(size), "terminal_size passes the hub byte for byte")
+			assert.Equal(t, sizeFrame, string(size), "terminal_size precedes replay")
+			typ, screen, err := c.Read(ctx)
+			require.NoError(t, err)
+			assert.Equal(t, websocket.MessageBinary, typ)
+			assert.Equal(t, replay, screen, "large replay passes the tunnel byte for byte")
+			_, hello, err := c.Read(ctx)
+			require.NoError(t, err)
+			assert.JSONEq(t, `{"type":"terminal_hello","input_acks":true}`, string(hello))
 
 			// A phone's resize in View mode never reaches the machine (the pane keeps its size).
 			require.NoError(t, c.Write(ctx, websocket.MessageText, []byte(`{"type":"terminal_resize","cols":44,"rows":30}`)))

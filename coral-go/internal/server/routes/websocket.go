@@ -626,14 +626,15 @@ func (h *SessionsHandler) WSTerminal(w http.ResponseWriter, r *http.Request) {
 		sizeCheck: make(chan int64, 1)}
 	t.sizer, _ = h.backend.(ptymanager.PaneSizer)
 	defer h.inputViews.add(inputSession(name, sessionID), t)() // this view hears who sends input to the agent
+	// Size the renderer before its asynchronous parser consumes cursor-addressed replay.
+	t.sendSize(0, true)
 	t.sendReplay()
 
 	// This server answers every terminal_input that carries an id (#3276): the client then
 	// settles a send on the answer instead of on a quiet window. Sent after the replay seed,
-	// which clients expect first.
+	// after the initial pane dimensions.
 	wsWriteJSON(ctx, conn, map[string]any{"type": "terminal_hello", "input_acks": true})
 
-	t.sendSize(0, true)
 	var sizeTick <-chan time.Time
 	if t.sizer != nil {
 		tk := time.NewTicker(terminalSizeEvery)

@@ -161,10 +161,14 @@ func dialTerminalWS(t *testing.T, server *httptest.Server, tmuxName string) (*we
 // readOneBinaryFrame reads a single binary WebSocket frame.
 func readOneBinaryFrame(t *testing.T, ctx context.Context, conn *websocket.Conn) []byte {
 	t.Helper()
-	msgType, data, err := conn.Read(ctx)
-	require.NoError(t, err)
-	assert.Equal(t, websocket.MessageBinary, msgType, "expected binary frame")
-	return data
+	for {
+		msgType, data, err := conn.Read(ctx)
+		require.NoError(t, err)
+		if msgType == websocket.MessageBinary {
+			return data
+		}
+	}
+
 }
 
 // readBinaryUntilContains reads binary frames until accumulated content
@@ -389,7 +393,8 @@ func TestWSTerminal_BinaryFrameType(t *testing.T) {
 	conn, ctx, cancel := dialTerminalWS(t, server, tmuxName)
 	defer cancel()
 
-	// Replay frame must be binary
+	// Initial dimensions precede the binary replay (#26183).
+	require.NotNil(t, readWSFrame(t, ctx, conn, 5*time.Second, frameType("terminal_size")))
 	msgType, data, err := conn.Read(ctx)
 	require.NoError(t, err)
 	assert.Equal(t, websocket.MessageBinary, msgType, "replay should be binary")
