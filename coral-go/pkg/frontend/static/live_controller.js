@@ -61,7 +61,7 @@ export function mountLiveControls(host, { team, teamLabel, links }) {
         // Invalidates any in-flight preview or enabling reply before sending Stop.
         invalidate(); const mine = revision; const id = link.id;
         busy = true; stopping = true; renderControls();
-        try { const stopped = await request(`/${encodeURIComponent(id)}/stop`, 'POST', {}); if (alive() && mine === revision) { link = stopped; dirty = false; tell('Sharing stopped.'); } }
+        try { const stopped = await request(`/${encodeURIComponent(id)}/stop`, 'POST', {}); if (alive() && mine === revision) { link = stopped; dirty = false; tell(stopped.stop_hub === 'from_hub' ? 'Sharing stopped here. Stop it from the Hub too (its Live page, or Stop on your phone).' : 'Sharing stopped.'); } }
         catch (e) { if (alive() && e.name !== 'AbortError') tell(e.message); }
         finally { stopping = false; busy = false; if (alive()) renderControls(); }
     };

@@ -22,7 +22,7 @@ const BASE = require('./test_base').BASE;
     if(p.endsWith('/views')){window.__link={...window.__link,draft:body,agents:window.__link.agents.map(a=>({...a,draft_chat:a.key===body.chat_key}))};return reply(window.__link)}
     if(p.endsWith('/preview')){const frame={...window.__frame,agents:window.__link.agents.map(a=>({role:a.role,status:a.status,task:a.key==='agent-one'?'Build the public preview':'Review the phone layout',...(a.key===window.__link.draft.chat_key?{chat:window.__frame.agents[0].chat}:{})}))};const value={hash:'current-hash',frame};return window.__holdPreview?new Promise(resolve=>window.__releasePreview=()=>resolve(new Response(JSON.stringify(value)))):reply(value)}
     if(p.endsWith('/go-live')||p.endsWith('/resume')||p.endsWith('/reconfirm')){if(window.__badHash)return reply({error:'bad_hash'},409);window.__link={...window.__link,...window.__link.draft,agents:window.__link.agents.map(a=>({...a,in_view:true,chat:a.key===window.__link.draft.chat_key})),state:'live',live_since:new Date().toISOString(),notice_at:new Date(Date.now()-3600000).toISOString(),reconfirm_due:new Date(Date.now()+24*3600000).toISOString(),pause_at:new Date(Date.now()+48*3600000).toISOString()};return reply(window.__link)}
-    if(p.endsWith('/pause')||p.endsWith('/stop')){window.__link={...window.__link,state:p.endsWith('/stop')?'stopped':'paused'};return reply(window.__link)}
+    if(p.endsWith('/pause')||p.endsWith('/stop')){window.__link={...window.__link,state:p.endsWith('/stop')?'stopped':'paused'};return reply(p.endsWith('/stop')&&window.__stopHub?{...window.__link,stop_hub:window.__stopHub}:window.__link)}
     throw Error('unexpected live route '+p);
    };return true;
   })()`;
@@ -109,7 +109,9 @@ const BASE = require('./test_base').BASE;
   assert.equal(await ev(`${q('needs-copy')}.textContent`),renewal,'reload keeps the approved live display');
   assert.equal(await ev(`${q('actions')}.querySelector('button').textContent`),'Go live','saved draft requires a fresh go-live');
   await ev(`window.__holdPreview=true;true`);await click(q('load-preview'));await waitFor('!!window.__releasePreview','held preview');
+  await ev(`window.__stopHub='from_hub';true`);
   await click(`document.querySelector('[data-stop]')`);await waitFor(`${q('state')}.textContent==='stopped'`,'Stop ends link');
+  assert.equal(await ev(`${q('status-line')}.textContent`),'Sharing stopped here. Stop it from the Hub too (its Live page, or Stop on your phone).','a link the Hub is not told about says to stop it from the Hub, not an error');
   await ev(`window.__releasePreview();true`);
   await waitFor(`${q('actions')}.textContent==='Create preview link'`,'stopped actions');
   assert.equal(await ev(`${q('confirm-wrap')}.hidden`),true,'late preview cannot restore an enabling action');

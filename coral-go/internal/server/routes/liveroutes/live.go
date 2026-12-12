@@ -309,6 +309,8 @@ type liveLinkView struct {
 	Via          liveVia         `json:"via"`
 	// Viewers is "N people can watch" for a one-agent link that is live or paused, read from the Hub when the answer was made; Read false means the Hub did not say.
 	Viewers *viewerCount `json:"viewers,omitempty"`
+	// StopHub is on the reply to a Stop from this computer for a one-agent link: told (the Hub revoked it), from_hub (stop it from the Hub too: a pasted Hub link, or a Hub that does not take it) or not_sent (the Hub could not be told now).
+	StopHub string `json:"stop_hub,omitempty"`
 }
 
 func tp(t time.Time) *time.Time {
@@ -585,13 +587,24 @@ func (lh *LiveHandler) Pause(w http.ResponseWriter, r *http.Request) {
 // refuses everyone else); every other Live action stays on this computer.
 func (lh *LiveHandler) Stop(w http.ResponseWriter, r *http.Request) {
 	if !cloud.Tunneled(r) {
-		lh.simpleWith(w, r, lh.guardStop, func(m *live.Manager, id string) (live.Link, error) {
-			l, err := m.Stop(id)
-			if err == nil {
-				lh.tellHubStopped(r.Context(), l)
-			}
-			return l, err
-		})
+		m, ok := lh.guardStop(w, r)
+		if !ok {
+			return
+		}
+		var empty struct{}
+		if err := routekit.DecodeJSONStrict(r, &empty); err != nil && !errors.Is(err, io.EOF) {
+			liveErr(w, http.StatusBadRequest, "bad_views")
+			return
+		}
+		l, err := m.Stop(chi.URLParam(r, "id"))
+		if err != nil {
+			liveFail(w, err)
+			return
+		}
+		outcome := lh.tellHubStopped(r.Context(), l)
+		v := lh.view(r.Context(), m, l)
+		v.StopHub = outcome
+		routekit.WriteJSON(w, http.StatusOK, v)
 		return
 	}
 	// through the Hub the answer is exactly {"outcome":"stopped"} (a repeat Stop the same): the Hub takes nothing more, and the link's views, agents and Hub link stay on this computer

@@ -532,12 +532,22 @@ func createFail(w http.ResponseWriter, err error) {
 // SetLinkStopper wires the call that tells the Hub a link is stopped (task #25947).
 func (lh *LiveHandler) SetLinkStopper(c live.LinkStopper) { lh.linkStopper = c }
 
+// What a Stop says about the Hub, for the person (the dashboard's Stop reply; the phone's reply is only {"outcome":"stopped"}).
+const (
+	stopHubTold    = "told"     // the Hub revoked the link
+	stopFromHub    = "from_hub" // the Hub is not told from here (a pasted Hub link, or a Hub that does not take it): stop it from the Hub (its Live page, or Stop on the phone). Not an error.
+	stopHubNotSent = "not_sent" // the Hub could not be told now (a cap, no answer): the link is stopped here
+)
+
 // tellHubStopped tells the Hub a one-agent link was stopped here (from this computer or from a phone): one call per Stop, after the link is stopped locally. The Hub revokes the link for good, so the next Go live
-// makes a new one. Best effort: whatever the Hub answers (an older Hub, the opt-in off, a cap, an audit failure, no answer) the link IS stopped here and the reply to the person does not change; only the reason word is
-// logged. A team link (no agent) and a link with no Hub link or Hub connection of its own are not told.
-func (lh *LiveHandler) tellHubStopped(ctx context.Context, l live.Link) {
+// makes a new one. The computer can stop only a link it made itself on the Hub: for a pasted Hub link nothing is sent (the Hub would say not_live) and the answer is stopFromHub. Best effort: whatever the Hub answers
+// the link IS stopped here and nothing fails; only a reason word is logged. "" means there was nothing to tell (a team link, no Hub link or connection, nothing wired).
+func (lh *LiveHandler) tellHubStopped(ctx context.Context, l live.Link) string {
 	if lh.linkStopper == nil || l.Views.AgentKey == "" || l.HubLink == "" || l.Via == "" {
-		return
+		return ""
+	}
+	if !l.HubMade {
+		return stopFromHub
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), hubTimeout)
 	defer cancel()
@@ -545,8 +555,10 @@ func (lh *LiveHandler) tellHubStopped(ctx context.Context, l live.Link) {
 	var rl *live.RateLimited
 	switch {
 	case err == nil:
+		return stopHubTold
 	case errors.Is(err, live.ErrStopUnavailable):
 		slog.Info("[live] the Hub does not take a stop; the link is stopped here", "reason", "stop_unavailable")
+		return stopFromHub
 	case errors.As(err, &rl):
 		slog.Warn("[live] the Hub's limit held back a stop; the link is stopped here", "reason", "rate_limited")
 	case errors.Is(err, live.ErrTryLater):
@@ -554,4 +566,5 @@ func (lh *LiveHandler) tellHubStopped(ctx context.Context, l live.Link) {
 	default:
 		slog.Warn("[live] the Hub did not answer a stop; the link is stopped here", "reason", "hub_down")
 	}
+	return stopHubNotSent
 }

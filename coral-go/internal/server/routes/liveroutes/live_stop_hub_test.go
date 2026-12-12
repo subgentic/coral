@@ -102,6 +102,7 @@ func TestStopFromTheComputerTellsTheHubOncePerStop(t *testing.T) {
 	code, out = stop.do(lh, "", livePerson)
 	require.Equal(t, http.StatusOK, code, "%v", out)
 	assert.Equal(t, "stopped", out["state"])
+	assert.Equal(t, "told", out["stop_hub"], "the Hub revoked it")
 	require.Len(t, fs.told(), 1)
 	assert.Equal(t, fc.made[0], fs.told()[0], "the Hub link Coral made")
 	m, err := lh.manager()
@@ -169,11 +170,11 @@ func TestAStopThatHasNothingToTellTheHubTellsItNothing(t *testing.T) {
 
 	// a team link (no agent), and a link with no Hub link or no Hub connection of its own, are not told; a one-agent link is
 	ctx := context.Background()
-	lh.tellHubStopped(ctx, live.Link{HubLink: liveHub, Via: "lnk"})
-	lh.tellHubStopped(ctx, live.Link{HubLink: "", Via: "lnk", Views: live.Views{AgentKey: "Backend Dev"}})
-	lh.tellHubStopped(ctx, live.Link{HubLink: liveHub, Via: "", Views: live.Views{AgentKey: "Backend Dev"}})
+	assert.Equal(t, "", lh.tellHubStopped(ctx, live.Link{HubLink: liveHub, Via: "lnk", HubMade: true}))
+	assert.Equal(t, "", lh.tellHubStopped(ctx, live.Link{HubLink: "", Via: "lnk", HubMade: true, Views: live.Views{AgentKey: "Backend Dev"}}))
+	assert.Equal(t, "", lh.tellHubStopped(ctx, live.Link{HubLink: liveHub, Via: "", HubMade: true, Views: live.Views{AgentKey: "Backend Dev"}}))
 	assert.Empty(t, fs.told(), "a team link, no Hub link and no connection are not told")
-	lh.tellHubStopped(ctx, live.Link{HubLink: liveHub, Via: "lnk", Views: live.Views{AgentKey: "Backend Dev"}})
+	assert.Equal(t, "told", lh.tellHubStopped(ctx, live.Link{HubLink: liveHub, Via: "lnk", HubMade: true, Views: live.Views{AgentKey: "Backend Dev"}}))
 	assert.Equal(t, []string{liveHub}, fs.told())
 }
 
@@ -198,4 +199,47 @@ func TestEachGoLiveAfterAStopIsANewHubLinkId(t *testing.T) {
 		seen[id] = true
 	}
 	assert.Equal(t, fc.made, fs.told(), "each stop told the Hub the id its create made")
+}
+
+// task #25947 (coral-hub Security): the computer can stop only a link it made itself. A pasted Hub link is not told (the Hub would answer not_live): Stop stops it here and says, not as an error, that it is to be
+// stopped from the Hub too. A Hub that does not take the stop says the same; a Hub that cannot be reached now says not_sent. The phone's reply stays {"outcome":"stopped"}.
+func TestAPastedHubLinkIsStoppedHereAndTheReplySaysToStopItFromTheHub(t *testing.T) {
+	routekittest.WithOwnerLabel(t, phoneOwner)
+	lh, create := newCreateRig(t)
+	fc := &fakeCreator{}
+	lh.SetLinkCreator(fc)
+	fs := &fakeStopper{}
+	lh.SetLinkStopper(fs)
+	stop := oneAgentRoute(t, "POST", "/stop")
+
+	code, out := create.do(lh, `{"hub_link":"`+liveHub+`","team":"team","agent_key":"Backend Dev"}`, livePerson)
+	require.Equal(t, http.StatusOK, code, "%v", out)
+	assert.Empty(t, fc.made, "a pasted id makes nothing on the Hub")
+	stop.id = out["id"].(string)
+	code, out = stop.do(lh, "", livePerson)
+	require.Equal(t, http.StatusOK, code, "stopped here, not an error: %v", out)
+	assert.Equal(t, "stopped", out["state"])
+	assert.Equal(t, "from_hub", out["stop_hub"], "stop it from the Hub too")
+	assert.Empty(t, fs.told(), "nothing is sent for a link the computer did not make")
+	code, out = stop.do(lh, "", asHub("owner", phoneOwner))
+	require.Equal(t, http.StatusOK, code)
+	assert.Equal(t, map[string]any{"outcome": "stopped"}, out, "the phone's reply is unchanged")
+	assert.Empty(t, fs.told())
+
+	// a link the computer made, on a Hub that does not take the stop (404): the same words; a Hub that cannot be reached: not_sent
+	code, out = create.do(lh, createBody, livePerson)
+	require.Equal(t, http.StatusOK, code, "%v", out)
+	stop.id = out["id"].(string)
+	fs.err = live.ErrStopUnavailable
+	code, out = stop.do(lh, "", livePerson)
+	require.Equal(t, http.StatusOK, code)
+	assert.Equal(t, "from_hub", out["stop_hub"])
+	code, out = create.do(lh, createBody, livePerson)
+	require.Equal(t, http.StatusOK, code, "%v", out)
+	stop.id = out["id"].(string)
+	fs.err = live.ErrHubDown
+	code, out = stop.do(lh, "", livePerson)
+	require.Equal(t, http.StatusOK, code)
+	assert.Equal(t, "not_sent", out["stop_hub"])
+	assert.Equal(t, "stopped", out["state"])
 }

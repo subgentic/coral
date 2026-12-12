@@ -116,6 +116,8 @@ type Link struct {
 	HubStops     int       `json:"hub_stops"`
 	Via          string    `json:"via"`      // which of this computer's own Hub links the link pushes through (condition 6)
 	Computer     string    `json:"computer"` // this computer's identity when the link was made or went live (design 14.6, answer 3)
+	// HubMade is true for a link this computer made on the Hub itself (a create with a new id): only such a link can be stopped on the Hub from here. A pasted Hub link is stopped from the Hub (task #25947).
+	HubMade bool `json:"hub_made,omitempty"`
 }
 
 // Clock is this computer's wall clock; tests set it.
@@ -279,7 +281,7 @@ func (m *Manager) Create(hubLink, team, by, via string) (Link, error) {
 	if m.cfg.OneAgentOnly {
 		return Link{}, ErrNotAllowed // a team link is shut: only CreateScoped
 	}
-	return m.create(hubLink, team, by, via, "")
+	return m.create(hubLink, team, by, via, "", false)
 }
 
 // CreateScoped makes a draft scoped to ONE agent (task #23720). The agent must be one of the team's that can be shown now; the draft's chat is off and stays off.
@@ -290,7 +292,7 @@ func (m *Manager) CreateScoped(ctx context.Context, hubLink, team, by, via, agen
 	if err := m.checkAgent(ctx, team, agentKey); err != nil {
 		return Link{}, err
 	}
-	return m.create(hubLink, team, by, via, agentKey)
+	return m.create(hubLink, team, by, via, agentKey, false)
 }
 
 // CreateScopedNew makes a draft scoped to ONE agent with a new Hub link id that Coral makes: everything is checked first (so the Hub makes nothing for a draft that would be refused), then mint
@@ -312,7 +314,7 @@ func (m *Manager) CreateScopedNew(ctx context.Context, team, by, via, agentKey s
 	if err := mint(ctx, id); err != nil {
 		return Link{}, err
 	}
-	return m.create(id, team, by, via, agentKey)
+	return m.create(id, team, by, via, agentKey, true)
 }
 
 // checkAgent says whether key names a team agent that can be shown: it has a key, and is not archived or gone.
@@ -329,7 +331,7 @@ func (m *Manager) checkAgent(ctx context.Context, team, key string) error {
 	return ErrBadAgent
 }
 
-func (m *Manager) create(hubLink, team, by, via, agentKey string) (Link, error) {
+func (m *Manager) create(hubLink, team, by, via, agentKey string, made bool) (Link, error) {
 	hubLink = strings.ToLower(strings.TrimSpace(hubLink))
 	if !hubLinkRE.MatchString(hubLink) {
 		return Link{}, ErrBadHubLink
@@ -349,7 +351,7 @@ func (m *Manager) create(hubLink, team, by, via, agentKey string) (Link, error) 
 		}
 	}
 	now := m.cfg.Clock.Now()
-	l := &Link{ID: m.cfg.NewID(), HubLink: hubLink, Team: team, CreatedBy: by, State: StateDraft, CreatedAt: now, Computer: m.cfg.Computer, Via: via,
+	l := &Link{ID: m.cfg.NewID(), HubLink: hubLink, Team: team, CreatedBy: by, State: StateDraft, CreatedAt: now, Computer: m.cfg.Computer, Via: via, HubMade: made,
 		Views: Views{AgentKey: agentKey, PeriodDays: defaultPeriod(agentKey), ExpiresIn: "none", DelayS: 30}}
 	m.links[l.ID] = l
 	m.order = append(m.order, l.ID)
