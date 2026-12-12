@@ -20,6 +20,8 @@ import (
 
 // CloudHandler serves the "Connect to Coral Hub" settings section.
 type CloudHandler struct {
+	// notices is the dashboard notice store, set by SetNotificationStore; nil in a test without it (#24095).
+	notices *NotificationStore
 	// dbx is the Dropbox sign-in (#14609), set by SetDropbox; nil in a build or test without it.
 	dbx *dropboxRoutes
 	// ggl is the Google sign-in (#20022), set by SetGoogle; nil in a build or test without it.

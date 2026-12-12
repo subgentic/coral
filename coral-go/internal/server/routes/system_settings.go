@@ -63,6 +63,7 @@ var hubTrustSettingRoutes = map[string]string{
 	CodexTrustHooksSetting:         "PUT /api/system/codex-trust-hooks",         // #153
 	HubDropboxShareSetting:         "PUT /api/cloud/hub-dropbox-share",          // #16109
 	HubRequireTrustedDeviceSetting: "PUT /api/cloud/hub-require-trusted-device", // #21883
+	HubRelayedJoinSetting:          "PUT /api/cloud/hub-relayed-join",           // #24095
 	store.DeviceWebModeSetting:     "PUT /api/cloud/device-web-mode",            // #19669
 	store.OwnerCertAcceptSetting:   "PUT /api/cloud/owner-cert/accept",          // #21889
 }

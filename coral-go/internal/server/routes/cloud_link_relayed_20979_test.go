@@ -43,11 +43,12 @@ type rlCall struct {
 	mode    string // the signing device's mode
 	owner   bool   // the signing device is the owner's
 	found   bool   // the signing device is on the list
+	origin  string // how the signing device's key was added
 	body2   string // the body that is actually read, when it is not the signed one
 }
 
 func rlBase(kind devicekey.Kind) rlCall {
-	c := rlCall{kind: kind, signed: true, tunnel: true, link: rlLink, hubUser: rlOwner, role: tunnel.HubRoleOwner, mode: "interact", owner: true, found: true, body: "{}"}
+	c := rlCall{kind: kind, signed: true, tunnel: true, link: rlLink, hubUser: rlOwner, role: tunnel.HubRoleOwner, mode: "interact", owner: true, found: true, origin: store.DeviceOriginPairing, body: "{}"}
 	switch kind {
 	case devicekey.AllowLink:
 		c.method, c.target = "POST", "/api/cloud/link-requests/lr-1/allow?box_pk="+rlBox
@@ -65,7 +66,7 @@ func rlBase(kind devicekey.Kind) rlCall {
 func (c rlCall) run(t *testing.T) (*httptest.ResponseRecorder, bool) {
 	t.Helper()
 	oldSigner, oldLabel := relayedSignerMode, routekit.HubOwnerLabel
-	relayedSignerMode = func(context.Context, string) (string, bool, bool) { return c.mode, c.owner, c.found }
+	relayedSignerMode = func(context.Context, string) (string, bool, bool, string) { return c.mode, c.owner, c.found, c.origin }
 	routekit.HubOwnerLabel = func(context.Context) (string, error) { return rlOwner, nil }
 	t.Cleanup(func() { relayedSignerMode, routekit.HubOwnerLabel = oldSigner, oldLabel })
 	read := c.body
@@ -126,6 +127,9 @@ func TestRelayedLinkRefusesEachCheckOnItsOwn(t *testing.T) {
 		{"a Hub person who is not the owner", func(c *rlCall) { c.role = "member"; c.hubUser = rlPerson; c.m.HubUser = rlPerson }},
 		{"a signing device that is not the owner's", func(c *rlCall) { c.owner = false }},
 		{"a signing device not on the list", func(c *rlCall) { c.found = false }},
+		{"a signing device whose key could have been planted (no proof)", func(c *rlCall) { c.origin = store.DeviceOriginNoProof }},
+		{"a signing device added by the bootstrap credential", func(c *rlCall) { c.origin = store.DeviceOriginBootstrap }},
+		{"a signing device with no origin", func(c *rlCall) { c.origin = "" }},
 		{"a signing device below interact", func(c *rlCall) { c.mode = "view" }},
 		{"a signing device with a mode this code does not know", func(c *rlCall) { c.mode = "root" }},
 	}
@@ -170,7 +174,9 @@ func TestOnlyTheOwnerCheckInsideRelayedLinkRefusesANonOwnerHubPerson(t *testing.
 
 func TestRelayedLinkIsShutWhileTheGateIsShut(t *testing.T) {
 	old, oldLabel := relayedSignerMode, routekit.HubOwnerLabel
-	relayedSignerMode = func(context.Context, string) (string, bool, bool) { return "interact", true, true }
+	relayedSignerMode = func(context.Context, string) (string, bool, bool, string) {
+		return "interact", true, true, store.DeviceOriginPairing
+	}
 	routekit.HubOwnerLabel = func(context.Context) (string, error) { return rlOwner, nil }
 	t.Cleanup(func() { relayedSignerMode, routekit.HubOwnerLabel = old, oldLabel })
 	for _, k := range rlKinds {

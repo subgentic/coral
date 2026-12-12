@@ -201,6 +201,9 @@ func (s *Server) configureBoardHandlers(h *routeHandlers) (*routes.BoardHandler,
 	ptymanager.SetTeamResolver(newTeamResolver(s.boardStore))
 	notifStore := routes.NewNotificationStore()
 	sessHandler.SetNotificationStore(notifStore)
+	if s.cloudHandler != nil {
+		s.cloudHandler.SetNotificationStore(notifStore) // the relayed join tells the person here (#24095)
+	}
 	autoAccept := routes.NewAutoAcceptor(sessHandler)
 	autoAccept.Start(s.bgCtx)
 	s.goBackground(autoAccept.Run)

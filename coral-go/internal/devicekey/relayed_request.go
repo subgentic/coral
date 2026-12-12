@@ -63,7 +63,7 @@ func (v *Verifier) HandleRelayedRequest(ctx context.Context, in RelayedRequest, 
 	if err != nil {
 		return Relayed{}, err
 	}
-	return v.handleRelayed(ctx, in.Link, in.Method, in.Target, k, canon, in.Body, in.StreamHash != "", in.Sig, in.Cert, in.Revoke, now, trustedSigner(in.RequireTrusted, GrantMemberAuthorizer(in.HubUser, pin, in.Body)))
+	return v.handleRelayed(ctx, in.Link, in.Method, in.Target, k, canon, in.Body, in.StreamHash != "", in.Sig, in.Cert, in.Revoke, now, trustedSigner(in.RequireTrusted || linkKind(k), GrantMemberAuthorizer(in.HubUser, pin, in.Body)))
 }
 
 type relayedKey struct{}
@@ -77,6 +77,11 @@ func WithRelayed(ctx context.Context, m Relayed) context.Context {
 func RelayedFrom(ctx context.Context) (Relayed, bool) {
 	m, ok := ctx.Value(relayedKey{}).(Relayed)
 	return m, ok
+}
+
+// linkKind is one of the four kinds of the relayed join (#24095): their signer must come from a trusted origin whatever the local switch says, since a Hub broken into could plant an owner-marked key with a weak origin.
+func linkKind(k Kind) bool {
+	return k == AllowLink || k == MakeLinkKey || k == RevokeLinkKey || k == DenyLink
 }
 
 // trustedSigner is authorize with, while the switch is on, the origin rule: a signer whose key was added without proof or by the bootstrap credential signs nothing (#21883).

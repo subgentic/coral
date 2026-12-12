@@ -169,6 +169,27 @@ func (h *CloudHandler) SetHubDropboxShare(w http.ResponseWriter, r *http.Request
 	writeJSON(w, http.StatusOK, h.status())
 }
 
+// SetHubRelayedJoin: PUT /api/cloud/hub-relayed-join {"allow": bool}. Local dashboard and the signed command line only (never through the tunnel, any role): the kill switch of the relayed join (#24095). Off, the owner's
+// Allow, Deny, make-key and revoke-key through a Hub and the two reads refuse as done at this computer.
+func (h *CloudHandler) SetHubRelayedJoin(w http.ResponseWriter, r *http.Request) {
+	if h.refuseCloud(w, r, allowDashboard|allowCLI) || !requireJSON(w, r) {
+		return
+	}
+	var body struct {
+		Allow *bool `json:"allow"`
+	}
+	if err := decodeJSON(r, &body); err != nil || body.Allow == nil {
+		errBadRequest(w, "allow is required")
+		return
+	}
+	if err := h.ss.SetSetting(r.Context(), HubRelayedJoinSetting, strconv.FormatBool(*body.Allow)); err != nil {
+		errInternalServer(w, "Could not save the setting")
+		return
+	}
+	slog.Info("[hub] relayed join changed", "on", *body.Allow, "by", "this computer", "from", r.RemoteAddr)
+	writeJSON(w, http.StatusOK, h.status())
+}
+
 // SetHubCrossTeam: PUT /api/cloud/hub-cross-team {"allow": bool}. Local dashboard and the signed command line only (never through the tunnel, any role): whether Coral Hub's owner may turn
 // cross-team messaging and file sharing on or off for this computer's teams (#5572). Off refuses the Hub in both directions.
 func (h *CloudHandler) SetHubCrossTeam(w http.ResponseWriter, r *http.Request) {

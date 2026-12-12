@@ -85,18 +85,26 @@ func (s *Server) useMiddleware(r *chi.Mux) {
 	relayedOwner, _ := routes.LinkOwnerSources(linkStamps)
 	requireDevice := routes.RequireTrustedDeviceReader(store.NewSessionStore(s.db).GetSettings) // read on each request; an unreadable store keeps the last value, or is on (#21931)
 	r.Use(routes.RelayedGuard(relayedVerifier, relayedOwner, requireDevice))
-	routes.SetRelayedSpoolDir(s.cfg.CoralDir())                                              // where a signed upload over 1 MiB is held while it is hashed (#21917)
-	routes.SetRelayedSignerMode(func(ctx context.Context, kid string) (string, bool, bool) { // #20966: the mode of the device that signed a relayed join request, and whether it is the owner's, from this computer's own list
+	routes.SetRelayedSpoolDir(s.cfg.CoralDir())                                                      // where a signed upload over 1 MiB is held while it is hashed (#21917)
+	routes.SetRelayedSignerMode(func(ctx context.Context, kid string) (string, bool, bool, string) { // #20966: the mode of the device that signed a relayed join request, and whether it is the owner's, from this computer's own list
 		v := relayedVerifier()
 		if v == nil {
-			return "", false, false
+			return "", false, false, ""
 		}
 		k, err := v.Store.ActiveDeviceKey(ctx, kid, time.Now())
 		if err != nil {
-			return "", false, false
+			return "", false, false, ""
 		}
 		owner, _ := k.PairState()
-		return k.Mode, owner, true
+		return k.Mode, owner, true, k.Origin
+	})
+	routes.SetRelayedSignerLabel(func(ctx context.Context, kid string) string { // #24095: the notice names the device by its label
+		if v := relayedVerifier(); v != nil {
+			if k, err := v.Store.ActiveDeviceKey(ctx, kid, time.Now()); err == nil {
+				return k.Label
+			}
+		}
+		return ""
 	})
 	routes.SetRelayedMemberVerify(func(ctx context.Context, digest []byte, kid, sig string) (string, error) { // #20883: the owner's device signing a grant that a Hub carried
 		v := relayedVerifier()
@@ -742,6 +750,7 @@ func (s *Server) registerCloud(r *chi.Mux) {
 	r.Get("/api/device-keys/list", s.cloudHandler.TunnelDevices)                              // the owner's read-only display list through the Hub (#19971); owner only, Launch tier, in the tunnel table
 	r.Get("/api/device-keys/link", s.cloudHandler.TunnelLink)                                 // the link this request arrived on, for the Hub owner to name in a signed text (#20903); owner only, Launch tier, in the tunnel table
 	r.Put("/api/cloud/hub-relaunch", s.cloudHandler.SetHubRelaunch)                           // #5280
+	r.Put("/api/cloud/hub-relayed-join", s.cloudHandler.SetHubRelayedJoin)                    // #24095: the person here only
 	r.Put("/api/cloud/hub-cross-team", s.cloudHandler.SetHubCrossTeam)                        // #5572
 	r.Get("/api/system/codex-trust-hooks", s.cloudHandler.CodexTrustHooks)                    // #153
 	r.Put("/api/cloud/hub-require-trusted-device", s.cloudHandler.SetHubRequireTrustedDevice) // #21883: the person here only

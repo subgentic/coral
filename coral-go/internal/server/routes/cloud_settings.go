@@ -44,6 +44,15 @@ func HubDropboxShareOn(settings map[string]string) bool {
 	return setreg.Bool(settings, HubDropboxShareSetting)
 }
 
+// HubRelayedJoinSetting is the local kill switch for the relayed join (#24095, Security's MUST 4): on unless "false". Off, the owner's Allow, Deny, make-key and revoke-key through a Hub and the two reads refuse as "done at
+// this computer". Written only by PUT /api/cloud/hub-relayed-join, never through the tunnel.
+const HubRelayedJoinSetting = "hub_relayed_join"
+
+// HubRelayedJoinOn reads the kill switch: on unless set to false.
+func HubRelayedJoinOn(settings map[string]string) bool {
+	return setreg.Bool(settings, HubRelayedJoinSetting)
+}
+
 // UpdateAutoSetting is "check for updates automatically" (#5280 step 3 B): the background check and staging. Installing one needs a person (the relaunch with its acknowledgement) unless update_auto_install is on: then Coral installs it once idle (#11170).
 const UpdateAutoSetting = "update_auto"
 
