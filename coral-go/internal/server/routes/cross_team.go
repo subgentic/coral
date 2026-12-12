@@ -691,8 +691,13 @@ func (h *BoardHandler) postRelayedExternalMessage(w http.ResponseWriter, r *http
 			Hops      int    `json:"hops"`
 		} `json:"relay"`
 	}
-	raw, err := io.ReadAll(r.Body) // the body as sent: the computer signature covers these values before any trim below (#21890)
+	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 4*maxRelayedContent)) // capped (the hub's own cap is 64 KiB); the body as sent: the computer signature covers these values before any trim below (#21890)
 	if err != nil {
+		var tooBig *http.MaxBytesError
+		if errors.As(err, &tooBig) {
+			relayRefuse(w, http.StatusRequestEntityTooLarge, "too_large", "the relayed body is too large")
+			return
+		}
 		relayRefuse(w, http.StatusBadRequest, "bad_request", "invalid JSON")
 		return
 	}

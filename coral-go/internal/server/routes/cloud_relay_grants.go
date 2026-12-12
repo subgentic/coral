@@ -1,0 +1,275 @@
+package routes
+
+import (
+	"errors"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/subgentic/coral/internal/devicekey"
+	"github.com/subgentic/coral/internal/store"
+)
+
+// Cross-computer relays (#21890, slice 5b-3): what the person at this computer decides about the computers of other owners that may relay to it. Every route here is local only and human input (never tunneled, an agent token refused), like
+// the owner-certificate routes: a Hub, an agent and another computer cannot press Keep, revoke or remove. A grant or a revoke record is checked by the verifier (the listed owner anchor's signature) before it is stored; a stored grant
+// authorizes nothing until Keep.
+//
+//	GET    /api/cloud/relay-grants               -> every grant (waiting, kept, ended, needs a new grant) and the shadow counters
+//	POST   /api/cloud/relay-grants {"grant"}     -> a grant B's owner signed, stored as waiting
+//	POST   /api/cloud/relay-grants/{id}/keep     -> Keep: the grant stands from now (a kept grant for the same computer, Hub and server ends)
+//	POST   /api/cloud/relay-grants/{id}/revoke   -> ends the grant at once
+//	DELETE /api/cloud/relay-grants/{id}          -> removes an ended grant from the list
+//	POST   /api/cloud/computer-revokes {"revoke"} -> a revoke record the owner anchor signed for one of its computers' signing keys
+
+type relayGrantRow struct {
+	ID         int64    `json:"id"`
+	State      string   `json:"state"` // waiting | kept | ended | needs_new_grant
+	ComputerFP string   `json:"computer_fp"`
+	HubID      string   `json:"hub_id"`
+	ServerID   string   `json:"server_id"`
+	Kinds      []string `json:"kinds"`
+	Boards     []string `json:"boards"`
+	NotBefore  int64    `json:"not_before"`
+	NotAfter   int64    `json:"not_after"`
+	ReceivedAt int64    `json:"received_at"`
+	KeptAt     int64    `json:"kept_at,omitempty"`
+	RevokedAt  int64    `json:"revoked_at,omitempty"`
+}
+
+type relayCountsOut struct {
+	Signed    int64            `json:"signed"`
+	Unsigned  int64            `json:"unsigned"`
+	Bad       int64            `json:"bad"`
+	Downgrade int64            `json:"downgrade"`
+	ByCode    map[string]int64 `json:"by_code"`
+}
+
+type relayGrantsState struct {
+	Grants []relayGrantRow `json:"grants"`
+	Counts *relayCountsOut `json:"counts,omitempty"` // shadow mode: what relays arrived, signed or not (nothing is refused for it)
+}
+
+func (h *CloudHandler) relayHuman(w http.ResponseWriter, r *http.Request) bool {
+	if h.refuseCloud(w, r, allowDashboard|allowCLI) {
+		return false
+	}
+	if !humanInputCaller(r) {
+		errForbidden(w, "Only the person at this computer can decide about relays from other computers")
+		return false
+	}
+	return true
+}
+
+func relayKindNames(k int) []string {
+	out := []string{}
+	if k&devicekey.KindMessage != 0 {
+		out = append(out, "message")
+	}
+	if k&devicekey.KindArtifact != 0 {
+		out = append(out, "artifact")
+	}
+	return out
+}
+
+// relayGrantState is the word the settings page shows for a row. A kept grant signed before the owner's epoch rose no longer authorizes (the store filters it on every relay): it reads "needs_new_grant", so the person sees that
+// the owner must sign it again, and it is never dropped from the list silently.
+func relayGrantState(g store.RelayGrantRow, ownerEpoch int64, now time.Time) string {
+	switch {
+	case g.RevokedAt != 0 || g.NotAfter <= now.Unix():
+		return "ended"
+	case g.KeptAt == 0:
+		return "waiting"
+	case g.Epoch < ownerEpoch:
+		return "needs_new_grant"
+	}
+	return "kept"
+}
+
+func (h *CloudHandler) relayGrantsState(r *http.Request) (relayGrantsState, error) {
+	ctx := r.Context()
+	now := time.Now()
+	out := relayGrantsState{Grants: []relayGrantRow{}}
+	rows, err := h.ss.ListRelayGrants(ctx)
+	if err != nil {
+		return out, err
+	}
+	epochs := map[string]int64{}
+	for _, g := range rows {
+		e, ok := epochs[g.GrantingOwnerKID]
+		if !ok {
+			if e, err = h.ss.OwnerEpoch(ctx, g.GrantingOwnerKID); err != nil {
+				return out, err
+			}
+			epochs[g.GrantingOwnerKID] = e
+		}
+		out.Grants = append(out.Grants, relayGrantRow{ID: g.ID, State: relayGrantState(g, e, now), ComputerFP: g.GranteeSigFP, HubID: g.GranteeHubID, ServerID: g.GranteeServerID,
+			Kinds: relayKindNames(g.Kinds), Boards: g.Boards, NotBefore: g.NotBefore, NotAfter: g.NotAfter, ReceivedAt: g.ReceivedAt, KeptAt: g.KeptAt, RevokedAt: g.RevokedAt})
+	}
+	if m := h.manager(); m != nil {
+		if rv := m.RelayVerifier(h.ss); rv != nil {
+			c := rv.Counts.Snapshot()
+			out.Counts = &relayCountsOut{Signed: c.Signed, Unsigned: c.Unsigned, Bad: c.Bad, Downgrade: c.Downgrade, ByCode: c.ByCode}
+		}
+	}
+	return out, nil
+}
+
+func (h *CloudHandler) writeRelayGrants(w http.ResponseWriter, r *http.Request) {
+	out, err := h.relayGrantsState(r)
+	if err != nil {
+		errInternalServer(w, "Could not read the relay grants")
+		return
+	}
+	pairNoStore(w)
+	writeJSON(w, http.StatusOK, out)
+}
+
+// RelayGrantsState: GET /api/cloud/relay-grants
+func (h *CloudHandler) RelayGrantsState(w http.ResponseWriter, r *http.Request) {
+	if !h.relayHuman(w, r) {
+		return
+	}
+	h.writeRelayGrants(w, r)
+}
+
+// RelayGrantAdd: POST /api/cloud/relay-grants {"grant": "<the signed grant>"}
+func (h *CloudHandler) RelayGrantAdd(w http.ResponseWriter, r *http.Request) {
+	if !h.relayHuman(w, r) || !requireJSON(w, r) {
+		return
+	}
+	v := h.deviceVerifier()
+	if v == nil {
+		deviceReply(w, errors.New("no verifier"))
+		return
+	}
+	if v.Refuse != nil && v.Refuse() {
+		deviceReply(w, devicekey.ErrListUnavailable)
+		return
+	}
+	var body struct {
+		Grant string `json:"grant"`
+	}
+	if err := readDeviceBody(w, r, &body); err != nil {
+		deviceReply(w, err)
+		return
+	}
+	now := time.Now()
+	g, err := v.VerifyRelayGrant(r.Context(), body.Grant, now)
+	if err != nil {
+		deviceReply(w, err)
+		return
+	}
+	if _, err := h.ss.AddRelayGrant(r.Context(), devicekey.RelayGrantRowOf(g), now); err != nil {
+		if errors.Is(err, store.ErrRelayGrantLimit) {
+			errBadRequest(w, "Too many relay grants: remove some that ended")
+			return
+		}
+		errInternalServer(w, "Could not store the relay grant")
+		return
+	}
+	slogCert("a relay grant was received here and waits for Keep", "computer", g.GranteeSigFP)
+	h.writeRelayGrants(w, r)
+}
+
+func relayGrantID(w http.ResponseWriter, r *http.Request) (int64, bool) {
+	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || id < 1 {
+		errBadRequest(w, "not a relay grant id")
+		return 0, false
+	}
+	return id, true
+}
+
+// RelayGrantKeep: POST /api/cloud/relay-grants/{id}/keep
+func (h *CloudHandler) RelayGrantKeep(w http.ResponseWriter, r *http.Request) {
+	if !h.relayHuman(w, r) {
+		return
+	}
+	id, ok := relayGrantID(w, r)
+	if !ok {
+		return
+	}
+	if err := h.ss.KeepRelayGrant(r.Context(), id, time.Now()); err != nil {
+		if errors.Is(err, store.ErrUnknownRelayGrant) {
+			errNotFound(w, "No such relay grant, or it has ended")
+			return
+		}
+		errInternalServer(w, "Could not keep the relay grant")
+		return
+	}
+	slogCert("a relay grant was kept here", "id", id)
+	h.writeRelayGrants(w, r)
+}
+
+// RelayGrantRevoke: POST /api/cloud/relay-grants/{id}/revoke
+func (h *CloudHandler) RelayGrantRevoke(w http.ResponseWriter, r *http.Request) {
+	if !h.relayHuman(w, r) {
+		return
+	}
+	id, ok := relayGrantID(w, r)
+	if !ok {
+		return
+	}
+	if err := h.ss.RevokeRelayGrant(r.Context(), id, time.Now()); err != nil {
+		if errors.Is(err, store.ErrUnknownRelayGrant) {
+			errNotFound(w, "No such relay grant, or it has ended")
+			return
+		}
+		errInternalServer(w, "Could not revoke the relay grant")
+		return
+	}
+	slogCert("a relay grant was revoked here", "id", id)
+	h.writeRelayGrants(w, r)
+}
+
+// RelayGrantRemove: DELETE /api/cloud/relay-grants/{id}: only an ended grant is removed; a standing or waiting one is revoked first.
+func (h *CloudHandler) RelayGrantRemove(w http.ResponseWriter, r *http.Request) {
+	if !h.relayHuman(w, r) {
+		return
+	}
+	id, ok := relayGrantID(w, r)
+	if !ok {
+		return
+	}
+	if err := h.ss.RemoveRelayGrant(r.Context(), id, time.Now()); err != nil {
+		if errors.Is(err, store.ErrUnknownRelayGrant) {
+			errNotFound(w, "No such ended relay grant")
+			return
+		}
+		errInternalServer(w, "Could not remove the relay grant")
+		return
+	}
+	h.writeRelayGrants(w, r)
+}
+
+// ComputerRevokeAdd: POST /api/cloud/computer-revokes {"revoke": "<the signed record>"}: the owner anchor's statement that one of its computers' signing keys is void. It works whatever the relay setting (revoking is never refused for a setting).
+func (h *CloudHandler) ComputerRevokeAdd(w http.ResponseWriter, r *http.Request) {
+	if !h.relayHuman(w, r) || !requireJSON(w, r) {
+		return
+	}
+	v := h.deviceVerifier()
+	if v == nil {
+		deviceReply(w, errors.New("no verifier"))
+		return
+	}
+	var body struct {
+		Revoke string `json:"revoke"`
+	}
+	if err := readDeviceBody(w, r, &body); err != nil {
+		deviceReply(w, err)
+		return
+	}
+	rec, err := v.VerifyComputerRevoke(r.Context(), body.Revoke, time.Now())
+	if err != nil {
+		deviceReply(w, err)
+		return
+	}
+	if err := h.ss.AddComputerRevoke(r.Context(), rec.OwnerKID, rec.ComputerSigFP, rec.Epoch, rec.IssuedAt); err != nil {
+		errInternalServer(w, "Could not store the revoke record")
+		return
+	}
+	slogCert("a computer signing key was revoked by its owner", "computer", rec.ComputerSigFP)
+	h.writeRelayGrants(w, r)
+}

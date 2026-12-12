@@ -651,6 +651,12 @@ b PUT /api/cloud/owner-cert/accept
 b POST /api/cloud/owner-cert/devices/{kid}/keep
 b DELETE /api/cloud/owner-cert/devices/{kid}
 b DELETE /api/cloud/owner-cert/anchor
+b GET /api/cloud/relay-grants
+b POST /api/cloud/relay-grants
+b POST /api/cloud/relay-grants/{id}/keep
+b POST /api/cloud/relay-grants/{id}/revoke
+b DELETE /api/cloud/relay-grants/{id}
+b POST /api/cloud/computer-revokes
 b GET /api/cloud/pair-browser
 b POST /api/cloud/pair-browser
 b DELETE /api/cloud/pair-browser
