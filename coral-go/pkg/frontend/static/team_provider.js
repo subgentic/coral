@@ -1,16 +1,22 @@
-/* Template provider selection uses the same server CLI check as first-team launch. */
+/* Template provider selection uses the same server CLI check as first-team launch, sign-in included for the CLIs that can be asked. */
 export const TEAM_PROVIDER_TYPES = ['claude', 'codex', 'gemini', 'agy', 'opencode', 'hermes', 'pi'];
 export const canonicalProvider = type => ['gemini', 'antigravity'].includes(type) ? 'agy' : type;
 
+/** The CLIs the check can ask whether they are signed in (provider_signin.js SIGNIN_TYPES). */
+const SIGNIN_TYPES = ['claude', 'codex'];
+
+/** The first usable provider in the person's order, a signed-in one before one the CLI says is signed out (task #26035, the Codex walk #25966: an installed, signed-out Claude
+ *  beat a signed-in Codex, so New team's members started on Claude and Name & folder asked to sign in to it). A sign-in that was not answered is not "signed out". */
 export function selectTeamProvider(checks, preferred = '') {
     const order = [...new Set([preferred, ...TEAM_PROVIDER_TYPES].filter(Boolean).map(canonicalProvider))];
-    return order.find(type => Object.entries(checks).some(([key, check]) => canonicalProvider(key) === type && check?.found === true && check.supported !== false && !check.refused)) || '';
+    const usable = (type, ready) => Object.entries(checks).some(([key, check]) => canonicalProvider(key) === type && check?.found === true && check.supported !== false && !check.refused && (!ready || check.signed_in !== false));
+    return order.find(type => usable(type, true)) || order.find(type => usable(type, false)) || '';
 }
 
 export async function checkTeamProviders(server, fetcher, preferred = '', recheck = false) {
     const checks = Object.fromEntries(await Promise.all(TEAM_PROVIDER_TYPES.map(async type => {
         try {
-            const response = await fetcher(server, `/api/system/cli-check?type=${type}${recheck ? '&source=cli_recheck' : ''}`, { cache: 'no-store' });
+            const response = await fetcher(server, `/api/system/cli-check?type=${type}${SIGNIN_TYPES.includes(type) ? '&signin=1' : ''}${recheck ? '&source=cli_recheck' : ''}`, { cache: 'no-store' });
             return [type, response.ok ? await response.json() : null];
         } catch { return [type, null]; }
     })));
