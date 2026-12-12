@@ -140,3 +140,16 @@ func newFolderCallerRefusal(r *http.Request) string {
 	}
 	return ""
 }
+
+// expandLaunchHome reads a leading "~", "~/" or "~\" as the home folder of the computer that runs the launch (task #25983). New team on another computer sends ~/Coral/<name>: the Hub's own home
+// folder means nothing there, so the page does not expand it. "~name" and every other value are left as they are.
+func expandLaunchHome(p string) string {
+	if p != "~" && !strings.HasPrefix(p, "~/") && !strings.HasPrefix(p, `~\`) {
+		return p
+	}
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return p
+	}
+	return home + p[1:]
+}

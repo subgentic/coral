@@ -42,10 +42,15 @@ function paint() {
 /** <root>/Coral/<name> for the name now in the team name box. */
 function suggestedPath() { const d = dirInput(); return currentName() && d?.dataset.coralRoot ? suggestedFolder(d.dataset.coralRoot, currentName()) : teamBasePath(); }
 
-/** The default: the field holds <root>/Coral/<name>, which Coral makes at the launch (create_dir). */
+/** The default: the field holds <root>/Coral/<name>, which Coral makes at the launch (create_dir). On another computer the Hub's home folder means nothing: the field holds ~/Coral/<name>, unexpanded, and that computer reads ~ as its own home (task #25983). */
 export function useNewFolder() {
     const d = dirInput(); if (!d) return;
-    d.dataset.whereMode = 'new'; delete d.dataset.dirServer;
+    d.dataset.whereMode = 'new';
+    if (d.dataset.dirServer) { // another computer's team
+        const dir = suggestedFolder('~', currentName() || '');
+        d.value = currentName() ? dir : '~/Coral'; d.dataset.suggested = d.value;
+        paint(); return;
+    }
     if (d.dataset.coralRoot && currentName()) setNewFolder(d, currentName(), null);
     else { d.value = teamBasePath(); delete d.dataset.suggested; }
     paint();

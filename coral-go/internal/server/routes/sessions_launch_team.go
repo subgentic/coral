@@ -123,6 +123,10 @@ func (h *SessionsHandler) LaunchTeam(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &body) {
 		return
 	}
+	body.WorkingDir = expandLaunchHome(body.WorkingDir) // ~ is this computer's home, whichever computer's dashboard sent it (task #25983)
+	for i := range body.Workers {
+		body.Workers[i].WorkingDir = expandLaunchHome(body.Workers[i].WorkingDir)
+	}
 	// A team is a handful of agents; a launch-team that names hundreds would start that many CLI processes (an agent token may call
 	// this, #4602). The larger ceiling on live sessions an agent token started is a separate setting.
 	if len(body.Agents) > maxLaunchTeamAgents {
