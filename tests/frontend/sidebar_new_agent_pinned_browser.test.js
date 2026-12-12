@@ -36,7 +36,7 @@ const { coralReady } = require('./helpers/wait');
                 if (!mobile) {
                     // a row the keyboard focuses just below the fold is scrolled clear of the pinned button, not left under it
                     const f = await ev(`(() => { const s = document.querySelector('.sidebar'); document.activeElement && document.activeElement.blur(); s.scrollTop = 0; const footer = document.querySelector('.sidebar-footer').getBoundingClientRect();
-                        const rows = [...document.querySelectorAll('[data-section="live-sessions"] .session-list > li')]; const seen = e => e.getClientRects().length > 0; const pick = r => [...r.querySelectorAll('button, [tabindex], a[href]')].find(seen); // a control that is on screen: a folder header's copy button is display: none on a desktop
+                        const rows = [...document.querySelectorAll('[data-section="live-sessions"] .session-list > li')]; const seen = e => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden'; const pick = r => [...r.querySelectorAll('button, [tabindex], a[href]')].find(seen); // a focusable visible control: hover-only controls reserve space with visibility:hidden
                         const below = rows.find(r => r.getBoundingClientRect().bottom > footer.top && pick(r));
                         const target = below && pick(below); if (!target) return { noTarget: true, rows: rows.length };
                         target.focus(); const r = target.getBoundingClientRect(); const ft = document.querySelector('.sidebar-footer').getBoundingClientRect();
