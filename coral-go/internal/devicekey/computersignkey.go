@@ -15,6 +15,7 @@ import (
 const ComputerSignKeyFile = "device-computer-sign.key"
 
 // ErrComputerSignKeyFile is a signing key file Coral will not use: a link, others' access, a wrong size or content. Like the X25519 key it is never repaired by making a new key, because a new key is a new signing identity. The error text never holds file content.
+// If the file is lost or damaged, the person moves it away (or deletes it) and restarts Coral: the computer then gets a new signing key, which is a new identity, so it needs a new certificate (the anchor passkey signs it again in the Hub) and, for a computer of another owner, the owner of the receiving computer must grant the new key again. Until then its relays are unsigned.
 var ErrComputerSignKeyFile = errors.New("the computer signing key file is not usable")
 
 // ComputerSignKey is this computer's Ed25519 signing key. It holds the 32-byte seed's expanded private key; nothing here writes it out after the first save.

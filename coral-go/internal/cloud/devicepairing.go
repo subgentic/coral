@@ -72,6 +72,15 @@ func (m *Manager) ComputerSigFP() string {
 	return m.o.ComputerSignKey.Fingerprint()
 }
 
+// SignRelayText signs a relay text with this computer's signing key, for a later slice to attach to a relay. It returns "" (and no error) when the SignRelays flag is off or there is no signing key: an unsigned relay is what is sent today.
+// The text's sender must be this computer's own key; nothing here chooses the target or reads the Hub's list (devicekey.RelayTarget does, from a verified certificate).
+func (m *Manager) SignRelayText(t devicekey.RelayText) (string, error) {
+	if !m.o.SignRelays || m.o.ComputerSignKey == nil {
+		return "", nil
+	}
+	return m.o.ComputerSignKey.SignRelay(t)
+}
+
 // PairingSecretHeld reports whether a live secret is held (tests and the start of a pairing; it says nothing of the value).
 func (m *Manager) PairingSecretHeld() bool {
 	m.pair.mu.Lock()
