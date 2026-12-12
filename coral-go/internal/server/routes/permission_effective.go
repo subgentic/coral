@@ -74,6 +74,9 @@ func addPermissionFields(rows []map[string]any, extras map[string]liveExtra) {
 			pe = v
 		}
 		row[permissionEffectiveField] = pe
+		if agentType == "codex" {
+			row[codexFullAccessOffField] = codexFullAccessOffNote(sid, ex) // always there for Codex, null when there is nothing to say (the dashboard merges rows)
+		}
 	}
 }
 

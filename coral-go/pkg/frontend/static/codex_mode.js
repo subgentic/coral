@@ -24,12 +24,13 @@ export function restartHint(narrowing) {
     return `Running with ${narrowing.live} now; restarting starts Codex with ${narrowing.launch}, unless you change the permission mode or flags below. ${NOT_KEPT}`;
 }
 
-/** The chip beside a Codex agent: only a real warning (a launch that gives LESS than was chosen, #23707); the plain mode is not drawn in the chat bar, it is the Info tab's Mode row (modeLine). */
-export function modeChip(row) { const m = modeLine(row); return m && m.warn ? m : null; }
+/** The chip beside a Codex agent: a real warning (#23707) or the Full access off note (task #26137); the plain mode is the Info tab's row (modeLine). */
+export function modeChip(row) { const m = modeLine(row); return m && (m.warn || m.policy) ? m : null; }
 
 /** A Codex or agy agent's mode in words: {key, text, title, warn}, or null when the row has none to show (not Codex or agy, or no turn_context read yet). */
 export function modeLine(row) {
-    if (row && ['codex', 'agy'].includes(row.agent_type) && row.keep_full_access === true) { // Full access is kept (#15735, Security's INFO on #15734): every start gives it, whatever the stored mode and capabilities say, so that is what the chip says, before any turn too
+    if (row?.codex_full_access_off) return row.codex_full_access_off; // the server's {key, text, title, policy} (task #26137)
+    if (row && ['codex', 'agy'].includes(row.agent_type) && row.keep_full_access === true) { // kept Full access (#15735): every start gives it, so the chip says it before any turn
         const stored = words(row.permission_mode);
         return { key: row.agent_type === 'agy' ? 'Started with: ' : 'Mode: ', text: 'Full access', warn: false, title: `Full access is kept for this agent: it starts with Full access on launch, Restart, Wake and Resume, whatever its stored mode${stored ? ` (${stored})` : ''} and capabilities say. Turn it off with the Off button.` };
     }

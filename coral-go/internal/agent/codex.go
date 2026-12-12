@@ -356,6 +356,7 @@ func (a *CodexAgent) LaunchCommand(params LaunchParams) (string, error) {
 			parts = useCodexAutoReview(parts) // capabilities narrowed the pick to a sandbox: Codex's own review judges what would have asked (#15780)
 		}
 	}
+	parts, _ = useCodexApproveForMe(parts, params, version) // Full access turned off on this computer: Approve for me, not a Codex that falls back to asking at every command (task #26137)
 	if arg := codexActionPrompt(files, params); arg != "" {
 		raw = append(raw, arg)
 		// "--": a prompt that is only a flag ("--dangerously-skip-permissions") is the

@@ -183,6 +183,7 @@ func (h *SessionsHandler) dialogPass(ctx context.Context, now time.Time) {
 		}
 	}
 	h.autoRecommend.keepOnly(live)
+	keepCodexScreens(live)
 	sort.Slice(awake, func(i, j int) bool { return awake[i].sid < awake[j].sid })
 	if len(awake) == 0 {
 		return
@@ -204,6 +205,7 @@ func (h *SessionsHandler) dialogPass(ctx context.Context, now time.Time) {
 		hs, onTeam := h.teamHealth(ctx, a.board)
 		after, notify, timeout := dialogMinutesOf(hs, onTeam)
 		h.dialogs.observe(a.sid, screen, shown, now, after, notify)
+		noteCodexScreen(a.sid, a.agentType, text) // Codex's own word that Full access was refused (task #26137)
 		if onTeam && shown {
 			h.dialogWaitingTeamLine(ctx, a, hs, now) // the team is told which task and goal wait (dialog_team_line.go)
 		}
