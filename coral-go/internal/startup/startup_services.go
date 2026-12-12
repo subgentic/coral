@@ -150,6 +150,8 @@ func startBackgroundServices(ctx context.Context, db *store.DB, cfg *config.Conf
 	agent.CodexVersionProbe = func(cliPath string) string {
 		return agent.CLIVersion(map[string]string{agent.CLIPathSettingKey("codex"): cliPath}, "codex")
 	}
+	// Full access turned off for Codex on this computer by its requirements (an administrator's or a business plan's): a launch that would be full access starts as Approve for me (task #26137).
+	agent.CodexFullAccessProbe = agent.CodexFullAccessOffHere
 
 	startCloudConnector(ctx, db, cfg, srv, sessStore)
 

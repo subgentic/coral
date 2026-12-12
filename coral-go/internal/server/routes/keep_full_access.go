@@ -27,6 +27,7 @@ func dropOwnerOnlyCodexFields(r *http.Request, rows []map[string]any) {
 		delete(row, "codex_relaunch_narrows")
 		delete(row, keepFullAccessField)
 		delete(row, permissionEffectiveField)
+		delete(row, codexFullAccessOffField)
 	}
 }
 
