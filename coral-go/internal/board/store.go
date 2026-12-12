@@ -43,12 +43,13 @@ type Store struct {
 	completionCheckRunner   CompletionCheckRunner
 	completionChecksEnabled bool
 	unreadCounts            unreadCountCache
-	goalLists               goalListCache   // the last ListGoals read of each filter (goals.go)
-	deleted                 deletedBoards   // boards deleted since the server started (#12995)
-	numbered                numberedCache   // each board's numbered agent names (#4598)
-	taskStates              taskStatesCache // each board's task states until a task changes (task_change_seq.go, #25662)
-	readSets                readSetCache    // each member's read set between the dock's polls (#8525)
-	noMentionIndex          bool            // tests: read as before the mention index (#4465)
+	goalLists               goalListCache      // the last ListGoals read of each filter (goals.go)
+	deleted                 deletedBoards      // boards deleted since the server started (#12995)
+	numbered                numberedCache      // each board's numbered agent names (#4598)
+	taskStates              taskStatesCache    // each board's task states until a task changes (task_change_seq.go, #25662)
+	readSets                readSetCache       // each member's read set between the dock's polls (#8525)
+	autoAsleepTags          autoAsleepTagCache // each board's auto-asleep members with an unread tag, until its messages or their reads move (auto_asleep_mentions.go, task #26151)
+	noMentionIndex          bool               // tests: read as before the mention index (#4465)
 	mentionMu               sync.Mutex
 	mentionIndexAnswers     atomic.Int64 // queries the mention index answered (tests check it is used)
 	mentionIndexedTo        atomic.Int64 // the mention index's watermark, -1 until read (see mention_index.go)
