@@ -2,10 +2,13 @@
 export function keepGap(scroller, box) {
     if (!scroller || !box || scroller._keepGap || typeof ResizeObserver !== 'function') return;
     let h = scroller.clientHeight, hb = box.offsetHeight, top = scroller.scrollTop;
-    scroller.addEventListener('scroll', () => { top = scroller.scrollTop; }, { passive: true });
+    // kept in the pane's last handled height: a scroll that comes after the pane changed height but before the observer below runs (under load: the browser's pull-back, or Send going to the bottom)
+    // keeps its position; counted raw, the change was taken off twice and a sent message ended 80 px short of the bottom, read as a scroll up, unpinned (task #26067)
+    scroller.addEventListener('scroll', () => { top = scroller.scrollTop + scroller.clientHeight - h; }, { passive: true });
     scroller._keepGap = new ResizeObserver(() => {
         const n = scroller.clientHeight, nb = box.offsetHeight;
         if (nb && hb && nb !== hb && n !== h) scroller.scrollTop = top + h - n; // the box changed (not shown or hidden) and the messages got shorter or taller with it
+        else top = scroller.scrollTop; // not moved: where it is now, in the new height
         h = n; hb = nb;
     });
     scroller._keepGap.observe(scroller); scroller._keepGap.observe(box);
