@@ -77,7 +77,7 @@ func TestStorageOrdinaryGetDoesNotRecount(t *testing.T) {
 	require.Equal(t, 200, response.Code)
 	var body map[string]any
 	require.NoError(t, json.Unmarshal(response.Body.Bytes(), &body))
-	require.Equal(t, true, body["received"].(map[string]any)["unknown"])
+	require.EqualValues(t, 0, body["received"].(map[string]any)["bytes"])
 	require.NotContains(t, body["detail"], "by_age")
 	diffSizes.Lock()
 	at := diffSizes.at

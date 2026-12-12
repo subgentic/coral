@@ -7,6 +7,7 @@ package routes
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
 	"os"
 	"path/filepath"
@@ -71,6 +72,13 @@ type artifactStore struct {
 	maxBytes func() int64 // the setting; 0 is no cap
 	// receivedMaxBytes caps what other Corals and boards have sent (received_cap.go); nil is the default 2 GiB.
 	receivedMaxBytes func() int64
+	receivedEntries  map[string]receivedCount
+	receivedBytes    int64
+	receivedObjects  int
+	receivedReady    bool
+	receivedStarted  bool
+	receivedUpdated  map[string]bool
+	receivedCancel   context.CancelFunc
 	windows          map[string]*uploadUsage
 	now              func() time.Time
 	owner            *SessionsHandler // the handler whose settings the two readers above are (RegisterAgentArtifacts); the table keeps the entry as long as the process lives, so its server's close lets it go (#20892)
@@ -100,6 +108,9 @@ func (h *SessionsHandler) ReleaseArtifactStore() {
 	if s := artifactStores[dir]; s != nil {
 		s.mu.Lock()
 		mine := s.owner == h
+		if mine && s.receivedCancel != nil {
+			s.receivedCancel()
+		}
 		s.mu.Unlock()
 		if mine {
 			delete(artifactStores, dir)
@@ -122,6 +133,7 @@ func storeFor(coralDir string) *artifactStore {
 		s.measureLocked()
 	}
 	s.mu.Unlock()
+	s.startReceivedMeasurement()
 	return s
 }
 

@@ -140,7 +140,7 @@ func (h *SessionsHandler) getArtifactStore(w http.ResponseWriter, r *http.Reques
 			}
 		}
 	}
-	out["received"] = map[string]any{"unknown": true, "max_bytes": h.receivedArtifactsMaxBytes()} // #4441: the total received from other Corals and boards, its cap and the one-time notice; the digests of the unlisted files only for the Operator (#4489)
+	out["received"] = h.receivedBookkeeping(r.Context()) // #4441: the total received from other Corals and boards, its cap and the one-time notice; the digests of the unlisted files only for the Operator (#4489)
 	out["detail"] = h.withRetention(r.Context(), map[string]any{})
 	// ?detail=1 (#3554): by age, by board, kept and retention, for Settings > Storage and backup.
 	if r.URL.Query().Get("detail") == "1" {
@@ -153,29 +153,7 @@ func (h *SessionsHandler) getArtifactStore(w http.ResponseWriter, r *http.Reques
 				}
 			}
 			if !isOperatorRequest(r) {
-				if rec, ok := out["received"].(map[string]any); ok {
-					copyRec := make(map[string]any, len(rec))
-					for k, v := range rec {
-						copyRec[k] = v
-					}
-					if u, ok := rec["unlisted"].(map[string]any); ok {
-						copyU := make(map[string]any, len(u))
-						for k, v := range u {
-							if k != "items" {
-								copyU[k] = v
-							}
-						}
-						copyRec["unlisted"] = copyU
-					}
-					out["received"] = copyRec
-					copyDetail := make(map[string]any, len(detail))
-					for k, v := range detail {
-						if k != "received" {
-							copyDetail[k] = v
-						}
-					}
-					out["detail"] = copyDetail
-				}
+				redactStorageReceived(out)
 			}
 		} else {
 			out["detail_error"] = "could not read the store's details"
@@ -412,4 +390,44 @@ func readSidecar(path string) (agentArtifactMeta, bool) {
 		return m, false
 	}
 	return m, true
+}
+
+// Never forward an unfamiliar receipt representation to a non-Operator.
+func redactStorageReceived(out map[string]any) {
+	if detail, ok := out["detail"].(map[string]any); ok {
+		copyDetail := make(map[string]any, len(detail))
+		for k, v := range detail {
+			if k != "received" {
+				copyDetail[k] = v
+			}
+		}
+		out["detail"] = copyDetail
+	} else {
+		delete(out, "detail")
+	}
+	rec, ok := out["received"].(map[string]any)
+	delete(out, "received")
+	if !ok {
+		return
+	}
+	copyRec := make(map[string]any, len(rec))
+	for k, v := range rec {
+		if k != "unlisted" {
+			copyRec[k] = v
+		}
+	}
+	if raw, present := rec["unlisted"]; present {
+		u, ok := raw.(map[string]any)
+		if !ok {
+			return
+		}
+		copyU := make(map[string]any, len(u))
+		for k, v := range u {
+			if k != "items" {
+				copyU[k] = v
+			}
+		}
+		copyRec["unlisted"] = copyU
+	}
+	out["received"] = copyRec
 }

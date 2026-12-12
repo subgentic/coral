@@ -67,6 +67,7 @@ async function readArtifactStoreSize({ fresh = false } = {}) {
         const rest = d.diffs_measured === false ? ['Use Recount storage to measure saved diffs.'] : [`Diffs: ${_gib((d.task_diffs?.bytes || 0) + (d.session_diffs?.bytes || 0))} in ${plural((d.task_diffs?.files || 0) + (d.session_diffs?.files || 0), 'file', 'files', { localized: true })}`];
         out.replaceChildren(artNode, ...rest.flatMap(l => [document.createElement('br'), l]));
         showReceivedCap(d.received);
+        importOnce('./received_cap_notice.js').then(m => m.checkReceivedCap({ inSettings: true, received: d.received, onReceived: showReceivedCap })).catch(() => {});
         fillStorageDetail(d.detail || {}, fileCount);
     } catch {
         if (fresh) {
@@ -394,8 +395,8 @@ export function wireStorageActions() {
 /** Settings: what other teams and Corals have sent this computer, against the limit on it (#4441). One status line says the total, how full it is (from
  *  80% on, with what to do), that new files are refused at the limit (in the warning colour), and how many received files no board lists. */
 function receivedLine(r) {
-    if (r.unknown) return { line: 'Use Recount storage to measure received files.', atLimit: false };
-    let line = _gib(r.bytes);
+    if (r.unknown && !r.notice) return { line: 'Counting received files in the background…', atLimit: false };
+    let line = `${r.unknown ? 'At least ' : ''}${_gib(r.bytes)}`;
     let full = false, atLimit = false;
     if (r.max_bytes > 0) {
         const pct = Math.floor((r.bytes / r.max_bytes) * 100);

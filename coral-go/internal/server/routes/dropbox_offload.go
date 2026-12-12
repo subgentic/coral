@@ -233,7 +233,7 @@ func (b *DropboxBackup) offloadOne(ctx context.Context, cl *dropbox.Client, acce
 		_ = b.outbox.ForgetOffloaded(context.WithoutCancel(ctx), c.Digest) // the bytes are still here: no row says otherwise
 		return 0, false
 	}
-	storeFor(b.coralDir).removed(st.Size())
+	storeFor(b.coralDir).removedObject(c.Digest, st.Size())
 	return st.Size(), true
 }
 
@@ -285,7 +285,7 @@ func (b *DropboxBackup) fetchBackLocked(ctx context.Context, digest string) (boo
 	if err := fsreplace.Rename(tmpPath, obj); err != nil {
 		return false, err
 	}
-	storeFor(b.coralDir).added(row.Size)
+	storeFor(b.coralDir).restoredObject(digest, row.Size)
 	if serverID, err := b.d.store.ServerID(ctx); err == nil && serverID != "" {
 		marker := offloadMarker(digest, serverID)
 		if m, merr := cl.Metadata(ctx, access, marker); merr == nil {

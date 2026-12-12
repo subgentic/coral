@@ -64,7 +64,7 @@ func deleteArtifactFilesLocked(coralDir, id string) (freed int64, records int, f
 			return 0, 0, true, err
 		}
 		freed = info.Size()
-		storeFor(coralDir).removed(freed)
+		storeFor(coralDir).removedObject(id, freed)
 	}
 	_ = os.Remove(objectPath + ".json")
 	if sessions, rerr := os.ReadDir(filepath.Join(coralDir, "artifacts", "uploads")); rerr == nil {

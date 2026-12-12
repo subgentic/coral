@@ -83,3 +83,15 @@ func TestUnlistedReceivedDigestsAreTheOperatorsOnly(t *testing.T) {
 		assert.NotContains(t, body, "kept", name)
 	}
 }
+
+func TestStorageReceivedRedactionFailsClosed(t *testing.T) {
+	for _, payload := range []any{struct{ Unlisted []string }{[]string{"secret"}}, []string{"secret"}, nil, map[string]any{"unlisted": []string{"secret"}}} {
+		out := map[string]any{"received": payload, "detail": map[string]any{"received": payload, "retention": true}}
+		redactStorageReceived(out)
+		raw, err := json.Marshal(out)
+		require.NoError(t, err)
+		assert.NotContains(t, string(raw), "secret")
+		assert.NotContains(t, out, "received")
+		assert.NotContains(t, out["detail"], "received")
+	}
+}
