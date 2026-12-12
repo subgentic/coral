@@ -254,3 +254,46 @@ func TestDataFolderBehindAJunctionIsRefusedByNameWhereWindowsWillNotOpenIt(t *te
 		assert.True(t, os.IsNotExist(statErr), "nothing was created behind the junction")
 	}
 }
+
+// A folder that never held Coral's data (empty, or the installer's EULA marker and a first start's logs) is made private quietly: nothing to
+// show the person, and no marker, so no key or token is renewed. One that held data keeps the notice and the marker.
+func TestFolderThatHeldNoDataIsTightenedQuietly(t *testing.T) {
+	for name, files := range map[string][]string{"empty": nil, "installer and first-start files": {".eula-accepted", "tray.log", "coral-server.lock"}} {
+		t.Run(name, func(t *testing.T) {
+			dir := filepath.Join(privateRoot(t), "coral")
+			require.NoError(t, os.Mkdir(dir, 0o700))
+			usersCanRead(t, dir)
+			for _, f := range files {
+				require.NoError(t, os.WriteFile(filepath.Join(dir, f), []byte("x"), 0o600))
+			}
+			require.NotEmpty(t, readersOf(t, dir))
+			setDataDirNotice("")
+			SetDataDirMadePrivate(dir, false)
+			t.Cleanup(func() { SetDataDirMadePrivate(dir, false); setDataDirNotice("") })
+
+			require.NoError(t, EnsureDataDir(dir))
+			assert.Empty(t, readersOf(t, dir), "the folder is private")
+			assert.Empty(t, DataDirNotice(), "no notice")
+			assert.Empty(t, DataDirWarning(dir), "no dashboard warning")
+			assert.False(t, DataDirMadePrivate(dir), "nothing to renew")
+			_, err := os.Lstat(filepath.Join(dir, RenewPendingFile))
+			assert.True(t, os.IsNotExist(err), "no renewal marker")
+		})
+	}
+}
+
+func TestFolderThatHeldDataKeepsTheNotice(t *testing.T) {
+	dir := filepath.Join(privateRoot(t), "coral")
+	require.NoError(t, os.Mkdir(dir, 0o700))
+	usersCanRead(t, dir)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "sessions.db"), []byte("db"), 0o600))
+	setDataDirNotice("")
+	t.Cleanup(func() { SetDataDirMadePrivate(dir, false); setDataDirNotice("") })
+
+	require.NoError(t, EnsureDataDir(dir))
+	assert.Empty(t, readersOf(t, dir))
+	assert.Contains(t, DataDirNotice(), "made its data folder")
+	assert.True(t, DataDirMadePrivate(dir), "the renewal still runs")
+	_, err := os.Lstat(filepath.Join(dir, RenewPendingFile))
+	assert.NoError(t, err, "marker written")
+}

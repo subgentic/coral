@@ -239,3 +239,25 @@ func looksLikeCoralDataDir(dir string) (ok bool, other string) {
 	}
 	return false, other
 }
+
+// freshStartNames are what a data folder holds before Coral has stored anything in it: the installer's EULA marker, and what the first
+// start writes before it creates the databases (the lock, the pid, the logs). None of them is a secret or a conversation.
+var freshStartNames = map[string]bool{
+	".eula-accepted": true, "coral-server.lock": true, "tray.pid": true, "coral.log": true, "tray.log": true, "app.log": true, "input-debug.log": true,
+}
+
+// heldNoData says whether the existing folder dir has never held Coral's data: it is empty, or holds only freshStartNames. There is then
+// no API key, token, database or conversation in it for another account to have read, so making it private needs no notice and nothing
+// to renew. Anything else, or a folder that cannot be read, is data (the answer that keeps the warning).
+func heldNoData(dir string) bool {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return false
+	}
+	for _, e := range entries {
+		if !freshStartNames[strings.ToLower(e.Name())] {
+			return false
+		}
+	}
+	return true
+}
