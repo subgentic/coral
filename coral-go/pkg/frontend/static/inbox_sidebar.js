@@ -1939,7 +1939,7 @@ registerGroupSource('hub-inbox', {
                 } };
         }
         if (CH.CHAT_KEY.test(key)) {
-            return chatDayEmpty(key, CH.chatsSpec(key, { clearSearch: () => { chatFilters.set(key, { ...chatFiltersOf(key), q: '' }); queries[key] = ''; const input = $('inbox-search'); if (input && group === key) input.value = ''; if (nativeInbox()) CH.resetChatLists(key); renderInboxNav(true); }, selection: bar => Toolbar.mountSelection($('group-table-view')?.querySelector('.gt-toolbar'), bar), query: chatFiltersOf(key).q, params: CF.toParams(key, chatFiltersOf(key)), server: chatFiltersOf(key).server, redraw: () => refreshGroupTable('hub-inbox'), nav: () => renderInboxNav(true), open: openChat,
+            return chatDayEmpty(key, CH.chatsSpec(key, { clearSearch: () => { const had = !!chatFiltersOf(key).q; chatFilters.set(key, { ...chatFiltersOf(key), q: '' }); if (had) chatCals.get(key)?.refresh(); queries[key] = ''; const input = $('inbox-search'); if (input && group === key) input.value = ''; if (nativeInbox()) CH.resetChatLists(key); renderInboxNav(true); }, selection: bar => Toolbar.mountSelection($('group-table-view')?.querySelector('.gt-toolbar'), bar), query: chatFiltersOf(key).q, params: CF.toParams(key, chatFiltersOf(key)), server: chatFiltersOf(key).server, redraw: () => refreshGroupTable('hub-inbox'), nav: () => renderInboxNav(true), open: openChat,
                 after: () => { CH.loadChatCounts(() => renderInboxNav(true)); refreshGroupTable('hub-inbox'); } }));
         }
         if (key === 'goals') {
@@ -2042,7 +2042,7 @@ export function filterInbox(value) {
     if (group === 'artifacts') { IA.setArtifactSearch(text); return; } // the folder's own search box shows the same text
     queries[group] = CH.CHAT_KEY.test(group) || group === 'tasks' ? text : text.toLowerCase();
     if (group === 'tasks') { inboxTasksState.selected.clear(); taskFilters = { ...taskFilters, q: text }; refreshTasks(); } // a chat search goes to the server as typed
-    if (CH.CHAT_KEY.test(group)) { chatFilters.set(group, { ...chatFiltersOf(group), q: text }); if (nativeInbox()) CH.resetChatLists(group); } // the sidebar's box and the page's share the one search (#8603); on a Hub it is sent on Enter, one read of each online computer every time
+    if (CH.CHAT_KEY.test(group)) { const was = chatFiltersOf(group).q; chatFilters.set(group, { ...chatFiltersOf(group), q: text }); if (was !== text) chatCals.get(group)?.refresh(); if (nativeInbox()) CH.resetChatLists(group); } // the Calendar's dots follow the search typed here too (task #26023) // the sidebar's box and the page's share the one search (#8603); on a Hub it is sent on Enter, one read of each online computer every time
     if (group === 'needs') { needsFilters = { ...needsFilters, q: text }; persistNeedsFilters(); } // the sidebar's box and the page's share the one search (#8604)
     if (group === 'activity') { activityFilters = { ...activityFilters, q: text }; AF.saveFilters(activityFilters); } // the sidebar's box and the page's share the one search (#12070)
     if (group === 'goals') { goalFilters = { ...goalFilters, q: text }; GF.saveFilters(goalFilters); } // the sidebar's box and the page's share the one search (#8596)
