@@ -646,6 +646,32 @@ func (h *BoardHandler) needsYouItemsOf(r *http.Request, onlySkills bool) (items 
 		}
 	}
 
+	if !onlySkills { // the files agents on no team sent for review are kept under the no-team key, which is no team of the list above: the Inbox lists them, so Needs you does too (task #25951)
+		rows := h.standaloneUploadItems(r, nil, projects)
+		listed := map[string]bool{}
+		for _, it := range items {
+			if it.Kind == "review" {
+				listed[it.ID[strings.LastIndex(it.ID, ":")+1:]] = true
+			}
+		}
+		newVersion := h.newVersionUnopened(r, noTeamBoardID, rows)
+		dir := h.artifactObjectDir()
+		for _, f := range rows {
+			if listed[f.ID] || !needsYouFileV(f.Tags, f.NewComments, newVersion[attentionKey(noTeamBoardID, artifactStoreID(f))]) {
+				continue
+			}
+			if f.Muted {
+				muted[kindOrFile(f.Kind)]++
+				continue
+			}
+			enrichTeamArtifact(&f, dir)
+			if !f.Available {
+				continue
+			}
+			listed[f.ID] = true
+			items = append(items, NeedsYouItem{Kind: "review", Line: needsYouLine(f.Name), Team: noTeamLabel, ID: "review:" + noTeamBoardID + ":" + f.ID, At: needsYouTime(f.CreatedAt), NewComments: f.NewComments})
+		}
+	}
 	if h.needsYouMemberFull != nil && !onlySkills { // a live Full grant of a Hub person (#20581 d)
 		if rows, err := h.needsYouMemberFull(ctx); err != nil {
 			unread = appendOnce(unread, "member_grants")
