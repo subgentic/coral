@@ -16,6 +16,13 @@ export async function codeOf(response) {
     return /^[a-z0-9_]{1,40}$/.test(code) ? code : '';
 }
 
+/** Why a computer gave no Activity record, from the code its 403 gave (task #25987), or '' when the code says nothing (the page then keeps its general words). operator_only: this hub has no owner stamp there yet; owner_only: the account is not the one the computer is linked to. */
+export function activityWhy(code) {
+    if (code === 'operator_only') return 'its record is hidden until this hub is approved there: in Settings > Computers, open it and press Approve through this hub';
+    if (code === 'owner_only') return 'its record is for the account it is linked to only';
+    return '';
+}
+
 /** A computer's name as Settings > Computers shows it on a hub (#21260): its label, or its id when the hub does not list it. */
 export const labelOf = id => (state.servers || []).find(s => s.id === id)?.label || id;
 

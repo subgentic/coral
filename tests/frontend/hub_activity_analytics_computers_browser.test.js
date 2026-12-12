@@ -70,7 +70,7 @@ const SERVERS = [{ id: 'srv1', label: 'Alpha', status: 'online' }, { id: 'srv2',
             await ev(`document.documentElement.setAttribute('data-theme', '${theme}'); true`);
             await waitFor(`!!document.querySelector('.activity-check-partial')`, `the partial-view notice at ${w} ${theme}`, 8000);
             const note = await ev(`(() => { const n = document.querySelector('.activity-check-partial'), r = n.getBoundingClientRect(); return { title: n.querySelector('.activity-check-title').textContent, detail: n.querySelector('.activity-check-detail').textContent, inside: r.left >= 0 && r.right <= innerWidth + 1 }; })()`);
-            check(`${w} ${theme}: the notice says the mock's words and fits`, note.title === 'Partial multi-computer view' && /^Not in this list: Gamma \(offline\), Delta \(refused to give its record: an older Coral may need an update\)\. Showing actions from .+\.$/.test(note.detail) && note.inside, JSON.stringify(note));
+            check(`${w} ${theme}: the notice says the mock's words and fits`, note.title === 'Partial multi-computer view' && /^Not in this list: Gamma \(offline\), Delta \(refused to give its record: its record is for the account it is linked to only\)\. Showing actions from .+\.$/.test(note.detail) && note.inside, JSON.stringify(note));
             await shot(`activity-partial-view-${w}-${theme}`);
         }
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });

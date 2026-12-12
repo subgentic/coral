@@ -207,7 +207,10 @@ export function refresh(done, { next = false } = {}) {
             const q = addDayParams(new URLSearchParams({ limit: String(PAGE) }));
             if (next) addCursor(q, cursors[server]);
             const r = await serverFetch(server === LOCAL_SERVER ? undefined : server, `/api/activity?${q}`);
-            if (r.status === 403) return { server, denied: true };
+            if (r.status === 403) { // through a hub the record is the owner's alone; the code says whether this hub still has to be approved there (task #25987)
+                const { codeOf, activityWhy } = await importOnce('./needs_refused.js');
+                return { server, denied: true, why: activityWhy(await codeOf(r)) };
+            }
             if (!r.ok) throw await responseUpdateError(r, server) || Object.assign(new Error(`HTTP ${r.status}`), { server });
             const d = await r.json();
             const got = (Array.isArray(d.actions) ? d.actions : []).filter(a => a && Number.isSafeInteger(a.id)).map(a => ({ ...a, server, team: identityKey(server, a.team) }));
@@ -228,7 +231,7 @@ export function refresh(done, { next = false } = {}) {
         check = combineChecks(checks);
         more = Object.values(moreBy).some(Boolean);
         const kept = next ? unread.filter(u => !targets.includes(u.id)) : []; // a page of older actions asks only some computers: the others' gaps stay named
-        unread = [...kept, ...settled.map((x, i) => x.status === 'rejected' ? { id: targets[i], why: x.reason?.code === 'coral_too_old' ? x.reason.message : 'could not be read', update: x.reason?.code === 'coral_too_old' } : x.value.denied ? { id: targets[i], why: 'refused to give its record: an older Coral may need an update' } : null).filter(Boolean)];
+        unread = [...kept, ...settled.map((x, i) => x.status === 'rejected' ? { id: targets[i], why: x.reason?.code === 'coral_too_old' ? x.reason.message : 'could not be read', update: x.reason?.code === 'coral_too_old' } : x.value.denied ? { id: targets[i], why: x.value.why ? `refused to give its record: ${x.value.why}` : 'refused to give its record: an older Coral may need an update' } : null).filter(Boolean)];
         failed = answered.length === 0 && !deniedAll && settled.some(x => x.status === 'rejected');
         denied = deniedAll;
         await Promise.all([...new Set(rows.map(r => r.server))].map(sv => P.loadPeople(false, sv && sv !== LOCAL_SERVER ? sv : undefined))); // the names are known when the rows draw (task #25389)

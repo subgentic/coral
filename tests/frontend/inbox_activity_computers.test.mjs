@@ -22,7 +22,7 @@ globalThis.fetch = async (url) => {
     assert.ok(server, `an unexpected request: ${u.pathname}`);
     const p = plan[server] || {};
     asked.push({ server, before: u.searchParams.get('before'), before_at: u.searchParams.get('before_at') });
-    if (p.status === 403) return json({ error: 'owner_only' }, 403);
+    if (p.status === 403) return json(p.code ? { error: 'refused', code: p.code } : { error: 'owner_only' }, 403);
     if (p.status && p.status !== 200) return json({ error: 'boom' }, p.status);
     const before = u.searchParams.get('before');
     const all = p.ids || [];
@@ -63,6 +63,15 @@ assert.equal(AC.total(), 2);
 assert.deepEqual(AC.missingComputers().map(m => m.id).sort(), ['srv1', 'srv2']);
 assert.match(AC.missingWords(AC.missingComputers()), /SRV1 \(could not be read\)/);
 assert.match(AC.missingWords(AC.missingComputers()), /SRV2 \(refused to give its record: an older Coral may need an update\)/);
+// task #25987: a refusal with a code says the TRUE reason: a hub with no owner stamp there yet (operator_only) is told to be approved; it is not blamed on an older Coral
+reset(online(['srv1', 'srv2']), { local: { ids: [{ id: 1, at: at(5) }] }, srv1: { status: 403, code: 'operator_only' }, srv2: { status: 403, code: 'owner_only' } });
+await AC.refresh();
+{
+    const words = AC.missingWords(AC.missingComputers());
+    assert.match(words, /SRV1 \(refused to give its record: its record is hidden until this hub is approved there: in Settings > Computers, open it and press Approve through this hub\)/);
+    assert.match(words, /SRV2 \(refused to give its record: its record is for the account it is linked to only\)/);
+    assert.doesNotMatch(words, /older Coral/, 'an owner-stamp refusal is never blamed on an older Coral');
+}
 reset([...online(['srv1', 'srv2']), { id: 'srv3', label: 'SRV3', status: 'offline' }], { local: { ids: [{ id: 1, at: at(5) }] }, srv1: { ids: [{ id: 3, at: at(4) }] }, srv2: { ids: [{ id: 4, at: at(3) }] } });
 await AC.refresh();
 assert.deepEqual(asked.map(a => a.server).sort(), ['local', 'srv1', 'srv2'], 'an offline computer is not asked');
