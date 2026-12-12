@@ -194,6 +194,23 @@ export async function readChatDays(key, q, extra, month, tz) {
     for (const r of replies) for (const [d, n] of Object.entries((r.status === 'fulfilled' && r.value && r.value.days) || {})) days[d] = (days[d] || 0) + (Number(n) || 0);
     return { days };
 }
+/** "7 of 212" with a date on (task #26023): 212 is the folder's chats under the same search and filters without the date. With no search or filter but the date it is the folder's own count;
+ *  with one, the total of one one-row read of each computer without the date, kept per folder, search and filters (read again when the lists are). null until it is known. */
+const wholes = new Map();
+function wholeWithout(key, folder, q, extra, redraw) {
+    const { from, to, tz, ...rest } = extra;
+    if (!q && !Object.keys(rest).filter(k => k !== 'server').length) return folderCount(key);
+    const k = `${inboxSources().join(',')}|${key}|${q}|${JSON.stringify(rest)}`, kept = listOf(key, q, JSON.stringify(rest)); // the list without the date, if it was read, already knows
+    if (!kept.error && Number.isFinite(kept.total)) return kept.total;
+    if (wholes.has(k)) return wholes.get(k);
+    wholes.set(k, null);
+    const { server: selected, ...query } = rest, p = new URLSearchParams({ ...query, ...folder.params, page: '1', page_size: '1' });
+    if (q) p.set('q', q);
+    const sources = inboxSources().filter(server => (!selected || server === selected) && (!p.has('tag_ids') || server === 'local'));
+    Promise.all(sources.map(async server => { const r = await serverFetch(server, `/api/sessions/history?${p}`); if (!r.ok) throw new Error('no count'); const d = await r.json(); return Number(d.total); }))
+        .then(ns => { if (ns.every(Number.isFinite)) { wholes.set(k, ns.reduce((a, b) => a + b, 0)); redraw?.(); } }, () => {});
+    return null;
+}
 const byNewest = rows => rows.sort((a, b) => stampOf(b).localeCompare(stampOf(a)));
 const STALE_MS = 20000; // a kept list older than this is read again at the next draw
 const REFRESH_PAGES = 4; // a list read again keeps up to this many of its pages (200 chats), the rest load as the person scrolls
@@ -221,7 +238,7 @@ async function readMore(key, folder, q, extra, redraw) {
 }
 /** Forget what was read (a chat was starred or archived): the folders are read again from their first page. */
 /** Forget the kept lists: all of them, or only a folder's (a search sent on Enter reads that folder again, though the same words were read before: the Hub-served Inbox, #9574). The key is `sources|folder|words|filters`. */
-export function resetChatLists(folder) { if (!folder) { lists.clear(); return; } for (const k of [...lists.keys()]) if (k.split('|')[1] === folder) lists.delete(k); }
+export function resetChatLists(folder) { wholes.clear(); if (!folder) { lists.clear(); return; } for (const k of [...lists.keys()]) if (k.split('|')[1] === folder) lists.delete(k); }
 
 const isGroup = (s) => s.type === 'group' || String(s.session_id || '').startsWith('board:');
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -324,11 +341,12 @@ function chatFolderSpec(key, ctx) {
     if (key === 'chats-group') { redrawTeams = ctx.redraw || null; if (!teamsAsked) { teamsAsked = true; importOnce('./board_fetch.js').then(m => m.fetchProjects()).then(() => ctx.redraw?.(), () => { teamsAsked = false; }); } }
     const rows0 = chatless.length ? [...L.rows, ...chatless] : L.rows, folderKey = key;
     const rows = key === 'chats-group' ? [...rows0.filter(s => !teamArchived(s)), ...rows0.filter(teamArchived)] : rows0; // the archived teams come last, under their own divider
-    const dated = !!(extra.from || extra.to), whole = folderCount(key); // a date on: the count reads "7 of 212", the chats of those days of the folder's own total (the mock v2, task #25813)
+    const dated = !!(extra.from || extra.to), whole = dated ? wholeWithout(key, folder, q, extra, ctx.redraw) : null; // a date on: the count reads "7 of 212", the chats of those days of the folder's chats under the same search and filters (the mock v2, task #25813; task #26023)
+    const shown = L.error ? null : L.done ? rows.length : Number.isFinite(L.total) ? L.total : null; // a search or filter: what the server matched, before every page is in (task #26023: a list of three pages had no count)
     // Calendar mode (the Calendar open, or a date on): the mock's day list, a heading per day and rows of title, agent, team and time of day (task #25870); its module loads on the first use, the table until then
     const calMode = (calOpen.has(key) || dated) && key !== 'chats-group' && key !== 'chats-starred', CR = calMode ? loadedModule('./cal_rows.js') : null;
     if (calMode && !CR) importOnce('./cal_rows.js').then(() => ctx.redraw?.(), () => {});
-    return { title: folder.title, noun: ['chat', 'chats'], rows, count: filtered ? (L.done && !L.error ? (dated && whole != null ? `${rows.length} of ${whole}` : rows.length) : null) : (L.done && !L.error ? Math.max(rows.length, folderCount(key) ?? 0) : folderCount(key) ?? null), /* unfiltered: the folder's total, but never fewer than the chats listed once the list is whole (after a clear the counts route can still say 0 for a moment, #10512) */ /* a search or filter counts the chats it shows once the read is whole, not the folder's total (#10357: "All chats 0" over one result) */ empty: { line: L.error ? (L.tooOld ? L.error : q ? 'Search failed' : 'Chats could not be read') : L.busy || !L.page ? 'Loading chats\u2026' : L.indexing && !rows.length ? 'Reading your past sessions\u2026' : (filtered ? (q && key !== 'chats-archived' && key !== 'chats-group' ? 'No chat matches the search and filters. Archived chats are not listed here: open Archived to search them.' : 'No chat matches the search and filters.') : key === 'chats-archived' ? 'No archived chats yet. Archive a chat or an agent and it is kept here.' : key === 'chats-starred' ? 'Nothing starred yet.' : key === 'chats-notes' ? 'No chats with notes yet. A chat you add a note to is listed here.' : key === 'chats-active' ? 'No chat is active now. Chats of agents that are running are listed here.' : key === 'chats' ? 'No chats yet. Start an agent and its conversation is listed here.' : 'No chats here.'), ...(key === 'chats' && !filtered && !L.error && !L.busy && L.page ? CI.importEmpty(() => { for (const ms of [0, 4000, 10000]) setTimeout(() => { resetChatLists(); loadChatCounts(ctx.redraw); }, ms); }) : {}), ...(key === 'chats-starred' && !filtered && !L.error && !L.busy && L.page ? { hint: 'Star a chat or an artifact (the star on its row) and it is kept here.' } : {}) },
+    return { title: folder.title, noun: ['chat', 'chats'], rows, count: filtered ? (shown == null ? null : dated && whole != null ? `${shown} of ${whole}` : shown) : (L.done && !L.error ? Math.max(rows.length, folderCount(key) ?? 0) : folderCount(key) ?? null), /* unfiltered: the folder's total, but never fewer than the chats listed once the list is whole (after a clear the counts route can still say 0 for a moment, #10512) */ /* a search or filter counts the chats it matched (the server's total while pages load, task #26023), not the folder's total (#10357: "All chats 0" over one result) */ empty: { line: L.error ? (L.tooOld ? L.error : q ? 'Search failed' : 'Chats could not be read') : L.busy || !L.page ? 'Loading chats\u2026' : L.indexing && !rows.length ? 'Reading your past sessions\u2026' : (filtered ? (q && key !== 'chats-archived' && key !== 'chats-group' ? 'No chat matches the search and filters. Archived chats are not listed here: open Archived to search them.' : 'No chat matches the search and filters.') : key === 'chats-archived' ? 'No archived chats yet. Archive a chat or an agent and it is kept here.' : key === 'chats-starred' ? 'Nothing starred yet.' : key === 'chats-notes' ? 'No chats with notes yet. A chat you add a note to is listed here.' : key === 'chats-active' ? 'No chat is active now. Chats of agents that are running are listed here.' : key === 'chats' ? 'No chats yet. Start an agent and its conversation is listed here.' : 'No chats here.'), ...(key === 'chats' && !filtered && !L.error && !L.busy && L.page ? CI.importEmpty(() => { for (const ms of [0, 4000, 10000]) setTimeout(() => { resetChatLists(); loadChatCounts(ctx.redraw); }, ms); }) : {}), ...(key === 'chats-starred' && !filtered && !L.error && !L.busy && L.page ? { hint: 'Star a chat or an artifact (the star on its row) and it is kept here.' } : {}) },
         more: L.done || L.error ? null : { busy: L.busy, run: () => readMore(key, folder, q, extra, ctx.redraw) }, // the Teams rows' Load more (the table has its own footer)
         // A background read of a complete list changes no visible loading control.
         // Keep its rows while the same answer is read again (#25228).
