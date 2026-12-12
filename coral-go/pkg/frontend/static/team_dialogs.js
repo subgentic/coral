@@ -114,7 +114,9 @@ function _updateTeamAgentSummary(row) {
     const roleEl = row.querySelector('.team-agent-role-name');
     if (roleEl) roleEl.textContent = name;
     const summaryText = parts.map(p => p[0]).join(', ');
-    row.querySelector('.team-agent-edit-btn')?.setAttribute('aria-label', `Edit ${name}`); // the row's one button; the summary is its description (aria-describedby)
+    row.querySelector('.team-agent-edit-btn')?.setAttribute('aria-label', `Edit ${name}`); // the summary is its description (aria-describedby)
+    const del = row.querySelector('.team-agent-delete-btn'); // Remove beside Edit (task #26025): the Orchestrator has none, as Remove in the Edit dialog has none
+    if (del) { del.setAttribute('aria-label', `Remove ${name}`); del.hidden = isOrchestrator(rowRole(row)); }
 }
 
 /** The things that follow the list of members: each row's summary, the badge on the one that gets the first task, the Orchestrator's own limits, the buttons of the ends, the line above the list, and the gate. */
@@ -225,6 +227,8 @@ function _removeTeamAgent(row) {
     if (isOrchestrator(rowRole(row))) return; // the Orchestrator is not removed (#7407)
     const name = row.querySelector('.team-agent-role-name')?.textContent || 'Member';
     _removedTeamAgent = { row, next: row.nextElementSibling, list: row.parentElement };
+    const after = row.nextElementSibling?.querySelector('.team-agent-edit-btn'); // the focus goes to the next row's Edit, else the one before it, else Add member
+    const before = row.previousElementSibling?.querySelector('.team-agent-edit-btn');
     row.remove();
     _syncTeamMembers();
     const line = document.getElementById('team-undo');
@@ -234,7 +238,7 @@ function _removeTeamAgent(row) {
     const undo = document.createElement('button');
     undo.type = 'button'; undo.className = 'btn-link'; undo.setAttribute('data-on-click', 'team-agent-undo'); undo.textContent = 'Undo';
     line.append(undo);
-    document.querySelector('#launch-step-team .team-add-agent-btn')?.focus(); // the row the focus was in is gone
+    (after || before || document.querySelector('#launch-step-team .team-add-agent-btn'))?.focus(); // the row the focus was in is gone
 }
 function _undoTeamAgentRemoval() {
     const r = _removedTeamAgent;
@@ -703,6 +707,7 @@ function _addTeamAgent(defaultName, defaultPrompt, defaultCapabilities, defaultA
             <span class="team-agent-summary" id="${escapeAttr(sumId)}"></span>
         </div>
         <button type="button" class="btn team-agent-edit-btn" data-on-click="team-agent-edit" aria-describedby="${escapeAttr(sumId)}">Edit</button>
+        <button type="button" class="btn btn-icon team-agent-delete-btn" data-on-click="team-agent-delete" aria-label="Remove" title="Remove"><span class="material-icons" aria-hidden="true">delete</span></button>
         <div class="team-agent-form" hidden><div id="${escapeAttr(acfId)}"></div></div>
     `;
     if (top) list.prepend(row); else list.appendChild(row);

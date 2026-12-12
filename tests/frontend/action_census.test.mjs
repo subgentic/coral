@@ -117,6 +117,7 @@ const NOT_POPOUT_RELEVANT = new Map(Object.entries({
     'mb-select-cancel': 'leaves the board\'s selection mode (UI state)',
     'notes-cancel': 'history view: discards unsaved note edits',
     'session-tag-remove': 'history view: removes a label from a session',
+    'team-agent-delete': 'the trash beside Edit: removes a row from the team builder\'s unsaved draft, with Undo',
     'team-agent-remove': 'removes a row from the team builder\'s unsaved draft',
     'theme-delete': 'theme editor (top bar only), after showConfirmModal',
     'theme-reset': 'theme editor: reverts unsaved colour edits',

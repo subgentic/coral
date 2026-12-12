@@ -3708,7 +3708,8 @@ select.seg-source { display: none; } /* (.modal-content select is display: block
 .team-agent-open { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 16rem) minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 44px; padding: 8px 6px; background: none; border: 0; border-radius: var(--radius-md); color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .team-agent-open:hover { background: var(--bg-hover); }
 .team-agent-row > .btn { flex: none; margin: 0 6px 0 0; } /* the one Edit button at a member row's end (#10836) */
-.team-agent-edit-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.team-agent-delete-btn[hidden] { display: none; }
+.team-agent-edit-btn:focus-visible, .team-agent-delete-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .team-agent-role-name { font-size: var(--fs-md); font-weight: var(--fw-medium); color: var(--text-primary); overflow-wrap: anywhere; }
 .team-agent-badge { margin-left: 8px; border: 1px solid var(--accent); color: var(--link-text); white-space: nowrap; }
 .team-agent-badge[hidden] { display: none; }
