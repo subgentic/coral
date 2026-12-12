@@ -238,6 +238,30 @@ func (h *BoardHandler) ListActivity(w http.ResponseWriter, r *http.Request) {
 	if window != nil {
 		f.After, f.Before = window.AfterStamp(), window.BeforeStamp()
 	}
+	match := activityMatchOf(q) // the browser's own filters (search, agent, goal, decision, kinds, Important) on a count or a month: the rows the folder draws, not every row of the team and action (task #26023)
+	if q.Get("count") == "1" && month == nil && match.shown {
+		n := 0
+		if err := h.activityMatchedRows(r.Context(), f, match, func(board.OperatorAction) { n++ }); err != nil {
+			errInternalServer(w, "could not read the record")
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"count": n})
+		return
+	}
+	if month != nil && match.shown {
+		f.After, f.Before = month.AfterStamp(), month.BeforeStamp()
+		days := map[string]int{}
+		if err := h.activityMatchedRows(r.Context(), f, match, func(a board.OperatorAction) { month.CountDay(days, a.At) }); err != nil {
+			errInternalServer(w, "could not read the record")
+			return
+		}
+		tz := q.Get("tz")
+		if tz == "" {
+			tz = "UTC"
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"calendar": month.Name, "tz": tz, "days": days})
+		return
+	}
 	if q.Get("count") == "1" && month == nil { // how many actions the list holds under its filters (and its days, when from and to are given), not the rows: the Calendar's "5 of 148" (task #25813)
 		all, err := h.bs.ActivityDayCounts(r.Context(), f, "'all'", nil)
 		if err != nil {

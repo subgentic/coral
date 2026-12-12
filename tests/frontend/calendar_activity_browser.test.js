@@ -1,5 +1,5 @@
 // Task #25813 (the Operator's calendar mock v2 on goal #415, its "Inbox > Done" and "Activity" frames): the Inbox's Activity record (the one list both frames draw, GET /api/activity) has the Calendar button
-// beside Filters. The month's dots are one calendar=YYYY-MM&tz read with the team and action filters (the server counts by those alone; task #25812), a number from ten. A day cuts the record to it: from, to and
+// beside Filters. The month's dots are one calendar=YYYY-MM&tz read with the folder's filters (task #25812; every filter since task #26023, calendar_filters_browser), a number from ten. A day cuts the record to it: from, to and
 // tz on the read (the pages are of that day, not the newest 200 hidden in the browser), and the chip reads "Date: Tue 8 Dec". The Filters panel's From and To are the same filter. Enter moves to the first row; a day
 // with nothing says so with Clear the date. Today is Thursday 10 December 2026 in Europe/Paris; the record is stood in (its requests are recorded). 1280 and 390, light and dark. Task #25870: while the
 // Calendar is open or a date is on, the record is the mock's day list (cal_rows.js): a heading per day with its count, rows of what, who asked, the decision as a word and the time of day.
