@@ -136,11 +136,3 @@
     #mobile-session-list .session-group-item.list-row .sidebar-kebab-wrapper { position: absolute; right: 21px; bottom: 15px; } /* where 38479549ea had it (mobile.css): the 44 px ⋯ at the card's right, its middle 37 px over the bottom, beside the preview's second line (the wrapper sits 9 px further out than right says) */
     #mobile-session-list .session-group-item.list-row .sidebar-kebab-btn { margin: 0; }
 }
-
-/* #26136: reserve restart/remove space so revealing it cannot wrap the row. */
-#live-sessions-list .session-group-item .session-name-row > .btn:is([data-mode="restart"], [data-mode="remove"]) { display: inline-flex; visibility: hidden; }
-#live-sessions-list .session-group-item:is(:hover, :focus-within) .session-name-row > .btn:is([data-mode="restart"], [data-mode="remove"]) { visibility: visible; }
-#live-sessions-list .session-group-item .session-name-row[data-kids~="k-btn-data-mode-restart"] > .btn:is([data-mode="wake"], [data-mode="sleep"]) { display: none; } /* Ended offers Restart here; Resume and filing it as asleep remain in More. */
-#live-sessions-list .session-group-item:hover .session-name-row[data-kids~="k-btn-data-mode-restart"] > .terminal-gone-chip { display: inline-flex; visibility: hidden; }
-.session-group-header .folder-copy-btn { display: inline-flex; align-items: center; visibility: hidden; }
-.session-group-header:is(:hover, :focus-within) .folder-copy-btn { visibility: visible; }
