@@ -66,8 +66,8 @@ export const ADD_WAYS = [
     { way: 'address', title: 'Connect by address and key', when: 'It is reachable at a web address (https, or your own network).', short: 'It has a web address.', go: 'Enter address' },
 ];
 
-/** Draw Add computer's choice into host. onPick(way) is called with the way chosen. Returns { unmount }. */
-export function mountAddChooser(host, { onPick = () => {} } = {}) {
+/** Draw Add computer's choice into host. onPick(way) is called with the way chosen; focus: the way whose card takes the focus (back from it), else the first. Returns { unmount }. */
+export function mountAddChooser(host, { onPick = () => {}, focus = '' } = {}) {
     const root = el('div', 'servers-form ssh-setup ssh-choose');
     root.append(el('h4', '', 'Add a computer'), el('p', 'ssh-intro', 'How do you reach it?'));
     const list = el('div', 'ssh-choices');
@@ -83,7 +83,7 @@ export function mountAddChooser(host, { onPick = () => {} } = {}) {
     }
     root.append(list);
     host.replaceChildren(root);
-    root.querySelector('.ssh-choice')?.focus();
+    (root.querySelector(`.ssh-choice[data-way="${focus}"]`) || root.querySelector('.ssh-choice'))?.focus();
     return { unmount() { host.replaceChildren(); } };
 }
 

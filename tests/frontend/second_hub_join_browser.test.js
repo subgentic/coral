@@ -47,6 +47,20 @@ const SERVERS = [{ id: 'local', label: 'studio-mac', local: true, status: 'onlin
                 await sideways('the SSH form'); await shot(`join_1_ssh_${w}_${theme}`);
                 ok(`${at}${theme}: Over SSH first, three levels, the old form behind Advanced`);
 
+                // 1b. one form at a time (task #25982): no URL and key form on the page behind the dialog; Cancel and Escape go back to Add computer's choice, on Enter address
+                assert.equal(await ev(`!!document.getElementById('servers-form') || !!document.getElementById('servers-id')`), false, at + 'no page form behind the join dialog');
+                const back = async (how) => {
+                    if (how === 'Cancel') await ev(`[...document.querySelectorAll('.shj-dialog button')].find(b => b.textContent.trim() === 'Cancel').click(); true`);
+                    else await ev(`document.querySelector('.shj-dialog').dispatchEvent(new Event('cancel', { cancelable: true })); true`);
+                    await waitFor(`!document.querySelector('.shj-dialog') && !!document.querySelector('.ssh-choice[data-way="address"]')`, `${at}${how} goes back to Add computer's choice`);
+                    assert.equal(await ev(`!!document.getElementById('servers-form')`), false, `${at}${how}: no form left behind`);
+                    await waitFor(`document.activeElement && document.activeElement.matches('.ssh-choice[data-way="address"]')`, `${at}${how}: the focus is on Enter address`, 3000);
+                    await ev(`document.querySelector('.ssh-choice[data-way="address"]').click(); true`);
+                    await waitFor(`!!document.querySelector('.shj-form')`, `${at}Enter address again opens the join`);
+                };
+                await back('Cancel'); await back('Escape');
+                ok(`${at}${theme}: one form at a time; Cancel and Escape go back to the choice`);
+
                 // 2. nothing typed: said, not sent
                 await ev(`document.querySelector('.shj-form button[type=submit]').click(); true`);
                 assert.match(await text('.shj-error'), /Enter the SSH address/);
@@ -120,7 +134,8 @@ const SERVERS = [{ id: 'local', label: 'studio-mac', local: true, status: 'onlin
 
                 // 8. Advanced closes the dialog and leaves the URL and key form on the page; Escape closes the dialog and the form
                 await ev(`document.querySelector('.shj-advanced').click(); true`);
-                await waitFor(`!document.querySelector('.shj-dialog') && !!document.getElementById('servers-id')`, `${at}Advanced leaves the old form`);
+                await waitFor(`!document.querySelector('.shj-dialog') && !!document.getElementById('servers-id')`, `${at}Advanced opens the URL and key form`);
+                await waitFor(`document.activeElement && document.activeElement.id === 'servers-id'`, `${at}the form's first field has the focus`, 3000);
                 await ev(`[...document.querySelectorAll('#servers-form button')].find(b => b.textContent.trim() === 'Cancel').click(); true`);
             }
         }
