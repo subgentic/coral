@@ -75,6 +75,10 @@ func TestHubOwnerSecretIsInTheHelp(t *testing.T) { // task #25984: a new user tu
 	require.True(t, handled)
 	assert.Equal(t, 0, code)
 	assert.Contains(t, out.String(), "coral hub-owner-secret")
+	// task #25995: the hidden prompt is the main way; the piped form is for scripts and is not shown as a typed command (an echo leaves the secret in the shell history)
+	assert.Contains(t, out.String(), "asks for the setup line")
+	assert.Contains(t, out.String(), "for scripts")
+	assert.NotContains(t, out.String(), "echo", "no typed echo of the secret")
 }
 
 // Task #25984: the hub's setup line piped in (echo "<line>" | coral hub-owner-secret) installs the same as pasting it at a terminal; the JSON form still works.

@@ -59,8 +59,8 @@ func commands() []command {
 		{"hub-only", "reach this Coral only through Coral Hub (on a server): on, off or status", func() []string {
 			return []string{"coral hub-only [on|off|status] [--home DIR]"}
 		}},
-		{"hub-owner-secret", "let a self-hosted hub's Approve work for this computer: run it here, paste the hub's setup line (or pipe it in)", func() []string {
-			return []string{"coral hub-owner-secret [--home DIR]    (paste the setup line the hub showed, or: echo \"<setup line>\" | coral hub-owner-secret)", "coral hub-owner-secret --list | --remove ID [--home DIR]"}
+		{"hub-owner-secret", "let a self-hosted hub's Approve work for this computer: run it here and paste the hub's setup line when it asks (not shown as you type)", func() []string {
+			return []string{"coral hub-owner-secret [--home DIR]    (it asks for the setup line the hub showed: nothing you type is kept in your shell history)", "  for scripts: the setup line, or {\"remote\", \"secret\"} JSON, on stdin (the hub's SSH setup does this)", "coral hub-owner-secret --list | --remove ID [--home DIR]"}
 		}},
 		{"auto-accept", "turn auto-accept off for every agent at once", func() []string {
 			return []string{"coral auto-accept off --all [--url " + u + "]"}

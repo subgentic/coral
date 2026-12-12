@@ -16,7 +16,7 @@ Commands:
   setup-code       print the one-time code that setting the password from another computer asks for
   cloud            Coral Hub: connect this Coral, show its status, or disconnect
   hub-only         reach this Coral only through Coral Hub (on a server): on, off or status
-  hub-owner-secret let a self-hosted hub's Approve work for this computer: run it here, paste the hub's setup line (or pipe it in)
+  hub-owner-secret let a self-hosted hub's Approve work for this computer: run it here and paste the hub's setup line when it asks (not shown as you type)
   auto-accept      turn auto-accept off for every agent at once
   artifacts        prune stored artifacts (diffs and objects) to free disk
   db               compact the database, or rebuild its search index (stop Coral first)
@@ -146,7 +146,7 @@ Commands:
   setup-code       print the one-time code that setting the password from another computer asks for
   cloud            Coral Hub: connect this Coral, show its status, or disconnect
   hub-only         reach this Coral only through Coral Hub (on a server): on, off or status
-  hub-owner-secret let a self-hosted hub's Approve work for this computer: run it here, paste the hub's setup line (or pipe it in)
+  hub-owner-secret let a self-hosted hub's Approve work for this computer: run it here and paste the hub's setup line when it asks (not shown as you type)
   auto-accept      turn auto-accept off for every agent at once
   artifacts        prune stored artifacts (diffs and objects) to free disk
   db               compact the database, or rebuild its search index (stop Coral first)
