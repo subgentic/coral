@@ -337,7 +337,7 @@ const MD = ['# Migration plan', '', '## Steps', '', '1. Add the new columns behi
             await open(`window.__refused = true; true`);
             await waitFor(`!!document.querySelector('.ac-readonly')`, 'the server refusal remains visible', 5000);
             await ev(`(() => { const t=document.querySelector('.ac-toggle'); if (t?.getAttribute('aria-expanded')==='false') t.click(); })()`);
-            check(`${width}: a refused Hub sees why, in plain words for its code (task #26010), and cannot write`, await ev(`(() => { const p=document.querySelector('.ac-panel'); return !p.hidden && p.textContent.includes('Only the account that computer is linked to can do this.') && !p.textContent.includes('owner_only') && !p.querySelector('textarea,.ac-whole'); })()`));
+            check(`${width}: a refused Hub sees why, in the server's own sentence (task #26042), never the code, and cannot write`, await ev(`(() => { const p=document.querySelector('.ac-panel'); return !p.hidden && p.textContent.includes('This Hub is not approved to read comments on this computer.') && !p.textContent.includes('owner_only') && !p.querySelector('textarea,.ac-whole'); })()`));
         }
 
         // no comments routes: the viewer is as it was
