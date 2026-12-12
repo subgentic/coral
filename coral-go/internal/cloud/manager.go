@@ -65,8 +65,10 @@ type Options struct {
 	Logger       *slog.Logger
 	Now          func() time.Time
 	// Devices, ComputerKey and PairedDeviceMode are the device-key pairing (slice 4): the list the pairing writes, this computer's own key (nil until it has one), and the mode a browser-paired device starts at (the web setting; default launch in the beta).
-	Devices          DeviceKeys
-	ComputerKey      *devicekey.ComputerKey
+	Devices     DeviceKeys
+	ComputerKey *devicekey.ComputerKey
+	// SignRelays is the flag of #21890 slice 3: when true, SignRelayText signs. Off by default; nothing sends a signature yet (the Hub ships its optional keys first), so on or off no relay changes.
+	SignRelays       bool
 	ComputerSignKey  *devicekey.ComputerSignKey // #21890: this computer's Ed25519 signing key; only its fingerprint is ever shown
 	PairedDeviceMode func() string
 	// PollInterval overrides the hub's suggested enrollment poll interval (tests).

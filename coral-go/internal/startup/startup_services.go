@@ -556,7 +556,7 @@ func loadComputerKey(dir string) *devicekey.ComputerKey {
 func loadComputerSignKey(dir string) *devicekey.ComputerSignKey {
 	k, err := devicekey.LoadOrCreateComputerSignKey(dir)
 	if err != nil {
-		log.Printf("[CLOUD] the computer signing key is not available, so signed relays between computers stay off: %v", err)
+		log.Printf("[CLOUD] the computer signing key is not available, so signed relays between computers stay off (move the device-computer-sign key file in the data folder away and restart for a new key; it then needs a new certificate): %v", err)
 		return nil
 	}
 	return k

@@ -69,8 +69,8 @@ func be8(h interface{ Write([]byte) (int, error) }, ns ...int64) {
 	}
 }
 
-// NormalizeHubID is the one spelling of a Hub origin the signed texts carry and B compares (design 9.4): https only, lower-case host, the default port 443 dropped, any other port kept, no user, path (other than "/"), query or
-// fragment, and no trailing slash. "" is returned for anything else.
+// NormalizeHubID is the one spelling of a Hub origin the signed texts carry and B compares (design 9.4): https, lower-case host, the default port 443 dropped, any other port kept, no user, path (other than "/"), query or
+// fragment, and no trailing slash. http is accepted only for a loopback host (localhost, 127.0.0.1, ::1: a Hub on this computer in development), so a plain-http Hub origin never names a real Hub. "" is returned for anything else.
 func NormalizeHubID(s string) string {
 	if len(s) == 0 || len(s) > maxRelayField || strings.ContainsAny(s, "\x00 \t\r\n") {
 		return ""
@@ -80,6 +80,9 @@ func NormalizeHubID(s string) string {
 		return ""
 	}
 	host := strings.ToLower(u.Hostname())
+	if u.Scheme == "http" && host != "localhost" && host != "127.0.0.1" && host != "::1" {
+		return ""
+	}
 	if strings.Contains(host, ":") {
 		host = "[" + host + "]"
 	}
