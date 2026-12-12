@@ -5,6 +5,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"github.com/subgentic/coral/internal/logsafe"
 	"github.com/subgentic/coral/internal/winuser"
 	"io/fs"
 	"log"
@@ -82,7 +83,7 @@ func secureExistingDataDir(dir string) (string, error) {
 	}
 	changed, skipped, failed := reprotectContents(dir)
 	if quiet && len(failed) == 0 {
-		log.Printf("[data] made the new data folder %s private to this user (%s could use it); it held no data yet, so no key or token was renewed", dir, strings.Join(groups, ", "))
+		log.Printf("[data] made the new data folder %s private to this user (%s could use it); it held no data yet, so no key or token was renewed", logsafe.Path(dir), strings.Join(groups, ", "))
 		return "", nil
 	}
 	msg := fmt.Sprintf("Coral made its data folder %s private to this user: %s could use it. %d existing files and folders were re-protected", dir, strings.Join(groups, ", "), changed)
