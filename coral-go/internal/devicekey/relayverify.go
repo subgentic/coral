@@ -19,6 +19,8 @@ var (
 	ErrRelayUnsigned = errors.New("relay_unsigned")
 	// ErrRelayReplay is code relay_replay: this relay's nonce was already accepted inside the window.
 	ErrRelayReplay = errors.New("relay_replay")
+	// ErrNoRelayVerifier: there is nothing to check a relay with (no Hub link, no manager). Under required signed relays that is a refusal, never an acceptance.
+	ErrNoRelayVerifier = errors.New("relay_no_verifier")
 )
 
 // RelayCodes is the closed list of codes the relay path may report (separate from ReplyCodes: they are for the relay verdicts and counters, and the Hub's reply cut is not changed by this slice).

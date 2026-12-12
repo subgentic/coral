@@ -39,7 +39,7 @@ func (m *Manager) RelayHubID() string { return devicekey.NormalizeHubID(m.o.HubU
 func (m *Manager) ObserveRelay(ctx context.Context, st *store.SessionStore, in devicekey.RelayIn) error {
 	rv := m.RelayVerifier(st)
 	if rv == nil {
-		return nil
+		return devicekey.ErrNoRelayVerifier // not a pass: under required signed relays the caller refuses on any error
 	}
 	in.HubID = m.RelayHubID()
 	now := time.Now()

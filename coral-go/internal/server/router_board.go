@@ -61,12 +61,12 @@ func (s *Server) configureBoardHandlers(h *routeHandlers) (*routes.BoardHandler,
 	boardHandler.SetRelayObserver(func(ctx context.Context, in devicekey.RelayIn) error { // shadow check of a relayed message's computer signature (#21890): counts, refuses nothing
 		m := s.cloudMgr.Load()
 		if m == nil {
-			return nil
+			return devicekey.ErrNoRelayVerifier // not a pass: under required signed relays the caller refuses on any error
 		}
 		return m.ObserveRelay(ctx, store.NewSessionStore(s.db), in)
 	})
-	boardHandler.SetRelayEnforce(func(ctx context.Context) bool { // required signed relays (#21890 slice 6b): off unless the person turned it on, and only while this computer's certificate is in date
-		return routes.RelayEnforcing(ctx, store.NewSessionStore(s.db), time.Now())
+	boardHandler.SetRelayEnforce(func(ctx context.Context) bool { // required signed relays (#21890 slice 6b): off unless the person turned it on; it depends on nothing else
+		return routes.RelayEnforcing(ctx, store.NewSessionStore(s.db))
 	})
 	boardHandler.SetArchivedSessionLookup(routes.ArchivedSessionLookup(store.NewSessionStore(s.db)))
 	boardHandler.SetLiveSessionLookup(routes.LiveSessionLookup(store.NewSessionStore(s.db)))
