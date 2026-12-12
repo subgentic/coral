@@ -86,10 +86,22 @@ const addDayParams = q => { if (!days) return q; if (days.from) q.set('from', da
 export const readOk = () => loaded && !loading && !failed && !denied;
 /** The list's days ({ from, to } or null); true when they changed, and the record is to be read again. */
 export function setDays(r) { const next = r && (r.from || r.to) ? { from: r.from || '', to: r.to || '' } : null, k = JSON.stringify(next); if (k === daysKey) return false; days = next; daysKey = k; daysSeq++; return true; }
-/** The Calendar's dots for a month: each computer's count of actions per day of the browser's zone (calendar=YYYY-MM&tz), summed, as { days }. The server cuts by team and action only: the other filters are the browser's. */
+/** The Calendar's dots for a month: each computer's count of actions per day of the browser's zone (calendar=YYYY-MM&tz), summed, as { days }, under every filter of the folder (matchParams, task #26023). An older Coral reads only the team and action. */
+/** The folder's own filters on a month or a count (task #26023): the search, agent, goal, decision, kinds and the Important view, so the server counts the rows the folder draws (shown=1: never the
+ *  chat_send rows it leaves out), not every row of the team and action. An older Coral reads none of them and counts as before. */
+/** What the dots and the "of M" follow: every filter but the date and the order. */
+export const notDays = f => JSON.stringify(AF.clean({ ...f, from: '', to: '', sort: '' }));
+export function matchParams(q, f = {}) {
+    q.set('shown', '1');
+    if (f.q) q.set('q', f.q); if (f.agent) q.set('agent', f.agent); if (f.goal) q.set('goal_name', f.goal); if (f.decision) q.set('decision', f.decision);
+    const kinds = AF.kindsOf(f.kind); if (kinds.length) q.set('kind', kinds.join(','));
+    if (f.important === true) q.set('important', '1');
+    return q;
+}
+const onServer = (s, f) => !f.server || (f.server || LOCAL_SERVER) === s; // the Computer filter: a Hub-served dashboard's rows of one computer
 export async function readDays(month, tz, f = {}) {
-    const sources = sourcesNow(), out = {};
-    const params = team => { const q = new URLSearchParams({ calendar: month, tz }); if (team) q.set('team', team); if (f.action) q.set('action', f.action); return q; };
+    const sources = sourcesNow()?.filter(s => onServer(s, f)), out = {};
+    const params = team => { const q = matchParams(new URLSearchParams({ calendar: month, tz }), f); if (team) q.set('team', team); if (f.action) q.set('action', f.action); return q; };
     const add = d => { for (const [k, n] of Object.entries((d && d.days) || {})) out[k] = (out[k] || 0) + (Number(n) || 0); };
     if (!sources) { add(await requestJson('GET', `/api/activity?${params(f.team)}`)); return { days: out }; }
     const team = f.team ? splitKey(f.team) : null;
@@ -97,12 +109,12 @@ export async function readDays(month, tz, f = {}) {
     return { days: out };
 }
 
-/** With a date on, the count reads "5 of 148" (the mock v2, task #25813): 148 is the record's count without the date, under the team and action filters (count=1, each computer summed; an older Coral that has no
- *  count adds none, and when none answers the count stays the plain one). Read once per team and action, and again when the list is read again. */
+/** With a date on, the count reads "5 of 148" (the mock v2, task #25813): 148 is the record's count without the date, under every filter the folder shows (count=1 with matchParams, task #26023; each computer
+ *  summed; an older Coral that has no count adds none, and when none answers the count stays the plain one). Read once per set of filters, and again when the list is read again. */
 let whole = null, wholeKey = '', wholeAsked = '';
 async function readWhole(f, key) {
-    const sources = sourcesNow();
-    const params = team => { const q = new URLSearchParams({ count: '1' }); if (team) q.set('team', team); if (f.action) q.set('action', f.action); return q; };
+    const sources = sourcesNow()?.filter(s => onServer(s, f));
+    const params = team => { const q = matchParams(new URLSearchParams({ count: '1' }), f); if (team) q.set('team', team); if (f.action) q.set('action', f.action); return q; };
     let sum = 0, any = false;
     const add = d => { if (d && typeof d.count === 'number') { sum += d.count; any = true; } };
     try {
@@ -117,7 +129,7 @@ async function readWhole(f, key) {
 }
 const countWords = (n, f) => {
     if (!days) return plural(n, 'action');
-    const key = JSON.stringify([f.team || '', f.action || '', loaded && !loading ? rows.length : -1]);
+    const key = JSON.stringify([notDays(f), loaded && !loading ? rows.length : -1]);
     if (wholeAsked !== key) { wholeAsked = key; readWhole(f, key); }
     return wholeKey === key && whole != null ? `${n} of ${whole}` : plural(n, 'action');
 };

@@ -962,7 +962,7 @@ function inboxGoalsToolbar() {
 }
 /** The Activity folder's toolbar (#12070): the search, Filters (Team, Action, Since) and the order, on the shared list bar. The Computer field is offered only where a Hub-served dashboard reads several computers' records (#15730). */
 let activityCal = null; // the Activity folder's Calendar (task #25813)
-const notDays = f => JSON.stringify([f.team || '', f.action || '']); // what the Activity dots follow: the server counts by team and action only
+const notDays = f => JSON.stringify({ ...f, from: '', to: '', sort: '' }); // what the Activity dots follow: every filter but the date and the order (the server takes them all, task #26023)
 function activityChanged(next) {
     const dotsMoved = notDays(next) !== notDays(activityFilters);
     activityFilters = next; AF.saveFilters(next);
@@ -1003,7 +1003,7 @@ function inboxActivityToolbar() {
     const teams = AC.teams();
     AF.setTeamNames(new Map(teams.map(t => [t, teamLabel(t)])));
     AF.setServerNames(new Map(serverChoices().map(id => [id, pagingServerLabel(id)])));
-    const pills = AC.showPills(activityFilters, (important, kind) => { activityFilters = { ...activityFilters, important, kind }; AF.saveFilters(activityFilters); renderInboxNav(true); });
+    const pills = AC.showPills(activityFilters, (important, kind) => { const next = { ...activityFilters, important, kind }, moved = notDays(next) !== notDays(activityFilters); activityFilters = next; AF.saveFilters(activityFilters); if (moved) activityCal?.refresh(); renderInboxNav(true); }); // Important and the kinds move the dots too (task #26023)
     const node = activityBar.draw({ filters: activityFilters, pills, options: { team: { values: teams, labels: Object.fromEntries(teams.map(t => [t, teamLabel(t)])) }, agent: { values: AC.agents(), labels: {} }, goal: { values: AC.goals(), labels: {} } } });
     activityBar.bar.showField('server', multipleServers());
     node.querySelector('.al-visible-group')?.remove(); // Group by is on the toolbar, as the mock draws it (Gemini's MUST-4 on task #22405): Day, Goal, or Goal & task; right after the search (mock v4, task #22621)
@@ -2039,7 +2039,7 @@ export function filterInbox(value) {
     if (group === 'tasks') { inboxTasksState.selected.clear(); taskFilters = { ...taskFilters, q: text }; refreshTasks(); } // a chat search goes to the server as typed
     if (CH.CHAT_KEY.test(group)) { const was = chatFiltersOf(group).q; chatFilters.set(group, { ...chatFiltersOf(group), q: text }); if (was !== text) chatCals.get(group)?.refresh(); if (nativeInbox()) CH.resetChatLists(group); } // the Calendar's dots follow the search typed here too (task #26023) // the sidebar's box and the page's share the one search (#8603); on a Hub it is sent on Enter, one read of each online computer every time
     if (group === 'needs') { needsFilters = { ...needsFilters, q: text }; persistNeedsFilters(); } // the sidebar's box and the page's share the one search (#8604)
-    if (group === 'activity') { activityFilters = { ...activityFilters, q: text }; AF.saveFilters(activityFilters); } // the sidebar's box and the page's share the one search (#12070)
+    if (group === 'activity') { const was = activityFilters.q; activityFilters = { ...activityFilters, q: text }; AF.saveFilters(activityFilters); if (was !== text) activityCal?.refresh(); } // the sidebar's box and the page's share the one search (#12070); the dots follow it (task #26023)
     if (group === 'goals') { goalFilters = { ...goalFilters, q: text }; GF.saveFilters(goalFilters); } // the sidebar's box and the page's share the one search (#8596)
     if (group === 'goals') noteWorkSearch(group, text);
     renderInboxNav(true);
