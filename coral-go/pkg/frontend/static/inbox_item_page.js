@@ -24,13 +24,15 @@ export function mountInboxItem(host, { kind, team, id, back, onChanged, backLabe
                 const source = splitKey(team).server;
                 const requireOwner = () => { if (!personalInboxAllowed(source)) throw new Error('Only the computer owner can read these tasks; ownership and connection must be known.'); };
                 requireOwner(); pathId(id);
-                const [I, C] = await Promise.all([importOnce('./inbox_panel.js'), importOnce('./inbox_coral.js')]);
+                const [I, C, L] = await Promise.all([importOnce('./inbox_panel.js'), importOnce('./inbox_coral.js'), importOnce('./task_label.js')]);
                 const full = await C.coralInboxAdapter.getTask(team, id);
                 requireOwner();
                 if (disposed) return;
                 const row = { ...full, id: pathId(id), server: source, project: team, board: keyLabel(team),
                     goal: Number.isSafeInteger(Number(full.goal_id)) && Number(full.goal_id) > 0 && full.goal_title ? { id: Number(full.goal_id), title: String(full.goal_title) } : null };
-                host.replaceChildren(links());
+                const head = links(), h = el('h2', 'goals-detail-title', L.taskPhrase(row.id, full.title, '')); h.tabIndex = -1; h.id = 'team-task-title'; // the title, as the local task page draws it: the panel hides its own heading on a one-task page (task #26086)
+                if (full.version > 1) h.append(el('span', 'text-muted-sm', ` edited, v${full.version}`));
+                head.append(h); host.replaceChildren(head);
                 if (row.parked_reason || row.parked_until) host.append(el('p', 'goals-note', ['Parked', row.parked_reason, row.parked_until].filter(Boolean).join(' · ')));
                 const panel = el('div', 'inbox-task-mount'); host.append(panel);
                 const adapter = { ...C.coralInboxAdapter,
