@@ -34,6 +34,7 @@ DELETE /api/cloud/links/{id} never
 DELETE /api/cloud/owner-cert/anchor never
 DELETE /api/cloud/owner-cert/devices/{kid} never
 DELETE /api/cloud/pair-browser never
+DELETE /api/cloud/relay-grants/{id} never
 DELETE /api/folder-tags/{folderName}/{tagID} never
 DELETE /api/launch-disclosure/ack never
 DELETE /api/member-grants/{id} never
@@ -192,6 +193,7 @@ GET /api/cloud/links/{id}/asks never
 GET /api/cloud/owner-cert never
 GET /api/cloud/owner-label never
 GET /api/cloud/pair-browser never
+GET /api/cloud/relay-grants never
 GET /api/cloud/status never
 GET /api/custom-models view
 GET /api/custom-modes view
@@ -524,6 +526,7 @@ POST /api/chief/checks never
 POST /api/chief/checks/{checkID}/run never
 POST /api/chief/triggers/{triggerID}/state never
 POST /api/cloud/cli-hello never
+POST /api/cloud/computer-revokes never
 POST /api/cloud/connect never
 POST /api/cloud/connect/cancel never
 POST /api/cloud/cross-team-links interact
@@ -545,6 +548,9 @@ POST /api/cloud/pair-browser/allow never
 POST /api/cloud/pair-browser/deny never
 POST /api/cloud/redeem never
 POST /api/cloud/rekey never
+POST /api/cloud/relay-grants never
+POST /api/cloud/relay-grants/{id}/keep never
+POST /api/cloud/relay-grants/{id}/revoke never
 POST /api/device-keys/certificate view
 POST /api/device-keys/message view
 POST /api/device-keys/pair view

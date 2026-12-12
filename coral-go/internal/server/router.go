@@ -747,6 +747,13 @@ func (s *Server) registerCloud(r *chi.Mux) {
 	r.Post("/api/cloud/owner-cert/devices/{kid}/keep", s.cloudHandler.OwnerCertKeep)
 	r.Delete("/api/cloud/owner-cert/devices/{kid}", s.cloudHandler.OwnerCertRemove)
 	r.Delete("/api/cloud/owner-cert/anchor", s.cloudHandler.OwnerCertRemoveAnchor)
+	// Cross-computer relays (#21890): the person here decides which other computers may relay to this one (local only, human input, never through a Hub)
+	r.Get("/api/cloud/relay-grants", s.cloudHandler.RelayGrantsState)
+	r.Post("/api/cloud/relay-grants", s.cloudHandler.RelayGrantAdd)
+	r.Post("/api/cloud/relay-grants/{id}/keep", s.cloudHandler.RelayGrantKeep)
+	r.Post("/api/cloud/relay-grants/{id}/revoke", s.cloudHandler.RelayGrantRevoke)
+	r.Delete("/api/cloud/relay-grants/{id}", s.cloudHandler.RelayGrantRemove)
+	r.Post("/api/cloud/computer-revokes", s.cloudHandler.ComputerRevokeAdd)
 	r.Get("/api/device-keys/list", s.cloudHandler.TunnelDevices)                              // the owner's read-only display list through the Hub (#19971); owner only, Launch tier, in the tunnel table
 	r.Get("/api/device-keys/link", s.cloudHandler.TunnelLink)                                 // the link this request arrived on, for the Hub owner to name in a signed text (#20903); owner only, Launch tier, in the tunnel table
 	r.Put("/api/cloud/hub-relaunch", s.cloudHandler.SetHubRelaunch)                           // #5280
