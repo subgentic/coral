@@ -742,9 +742,9 @@ PUT /api/cloud/allow-auto-accept never
 PUT /api/cloud/device-web-mode never
 PUT /api/cloud/devices/{kid}/mode never
 PUT /api/cloud/hub-cross-team never
-PUT /api/cloud/hub-relayed-join never
 PUT /api/cloud/hub-dropbox-share never
 PUT /api/cloud/hub-relaunch never
+PUT /api/cloud/hub-relayed-join never
 PUT /api/cloud/hub-require-trusted-device never
 PUT /api/cloud/links/{id}/asks never
 PUT /api/cloud/links/{id}/cap never
