@@ -50,7 +50,9 @@ const { coralReady } = require('./helpers/wait');
             const launchers = mobile ? [['New', `document.getElementById('phone-fab')`]] : [['New team', `document.querySelector('.sidebar-footer [data-arg="team"]')`], ['More', `document.querySelector('.sidebar-footer [data-on-click="launch-chooser-show"]')`]];
             for (const [name, sel] of launchers) {
                 await ev(`document.activeElement?.blur(); (${sel})?.click(); true`);
-                await waitFor(`!!${panel} && !!document.activeElement?.closest('.agents-install') && document.activeElement.tagName === 'H2'`, `${tag}: ${name} focuses the sign-in panel`, 5000).catch(e => problems.push(e.message.slice(0, 200)));
+                await waitFor(`!!${panel} && !!document.activeElement?.closest('.agents-install') && document.activeElement.tagName === 'BUTTON'`, `${tag}: ${name} puts the keyboard on the sign-in choice (task #25988)`, 5000).catch(e => problems.push(e.message.slice(0, 200)));
+                const needLine = await ev(`${panel}?.querySelector('.agents-install-need')?.textContent || ''`);
+                check(needLine === `To start ${name === 'New team' ? 'a team' : 'an agent or a team'}, sign in to Claude Code first.`, `${tag}: ${name} says what it needs (task #25988): ${JSON.stringify(needLine)}`);
                 check(!(await ev(OPEN)) && (await ev(`!!document.getElementById('phone-fab-menu')?.hidden || !document.getElementById('phone-fab-menu')`)), `${tag}: ${name} opens no wizard or menu`);
             }
             if (!mobile) {

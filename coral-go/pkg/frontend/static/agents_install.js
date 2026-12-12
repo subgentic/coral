@@ -57,7 +57,23 @@ function toPanel(e) {
     if (!document.body.classList.contains('no-provider') || !e.target.closest?.(LAUNCHERS)) return;
     e.preventDefault(); e.stopImmediatePropagation();
     window.switchNavTab?.('agents');
-    importOnce('./app_navigation.js').then(m => { m.showHome(); place(); const t = host?.querySelector('h2'); if (!t) return; t.tabIndex = -1; t.scrollIntoView({ block: 'nearest' }); t.focus(); }).catch(() => {});
+    const launcher = e.target.closest(LAUNCHERS);
+    importOnce('./app_navigation.js').then(m => { m.showHome(); place(); need(launcher); }).catch(() => {});
+}
+
+/** What the launcher wanted and what it needs, as a plain line at the top of the panel, and the keyboard on the first install or sign-in choice (task #25988, Windows walk #25956:
+ *  on the Agents page the panel was already showing, so New team seemed to do nothing). */
+function need(launcher) {
+    if (!host) return;
+    const what = /team/i.test(launcher?.textContent || '') ? 'a team' : 'an agent or a team';
+    let line = host.querySelector('.agents-install-need');
+    if (!line) { line = el('p', 'agents-install-need'); line.setAttribute('role', 'status'); host.querySelector('h2')?.after(line); }
+    line.textContent = got?.kind === 'signin' ? `To start ${what}, sign in to ${got.types.map(t => NAMES[t] || t).join(' or ')} first.`
+        : `To start ${what}, install a provider first: Claude, Codex or Antigravity. Open its install steps, then Check again.`;
+    const t = host.querySelector('.agents-install-toggle, .agents-signin-row button') || host.querySelector('h2');
+    if (!t) return;
+    if (t.tagName === 'H2') t.tabIndex = -1;
+    t.scrollIntoView({ block: 'nearest' }); t.focus();
 }
 
 /** The panel where the cards are: the welcome page (wide windows) and the phone's Agents page, which a redraw of its list builds again. */

@@ -67,6 +67,17 @@ const { coralReady } = require('./helpers/wait');
                 check(await shownCards() === 0, `${tag}: and the cards stay hidden after the redraw`);
             }
 
+            // 3b. (task #25988, Windows walk #25956) New team with the panel already on the page: a plain line names what to install and the keyboard is on the first install choice; no wizard
+            const launcher = mobile ? ['New', `document.getElementById('phone-fab')`, 'To start an agent or a team, install a provider first: Claude, Codex or Antigravity. Open its install steps, then Check again.']
+                : ['New team', `document.querySelector('.sidebar-footer [data-arg="team"]')`, 'To start a team, install a provider first: Claude, Codex or Antigravity. Open its install steps, then Check again.'];
+            await ev(`document.activeElement?.blur(); (${launcher[1]})?.click(); true`);
+            await waitFor(`!!${panel}?.querySelector('.agents-install-need')?.textContent`, `${tag}: ${launcher[0]} says what to install`, 5000).catch(e => problems.push(e.message.slice(0, 200)));
+            const said = await ev(`(() => { const n = ${panel}?.querySelector('.agents-install-need'), a = document.activeElement; return { text: n?.textContent, role: n?.getAttribute('role'), shown: !!n?.getClientRects().length, focus: a?.className || a?.tagName, focusName: a?.querySelector?.('.agents-install-name')?.textContent || '', wizard: (() => { const m = document.getElementById('launch-modal'); return !!m && getComputedStyle(m).display !== 'none'; })() }; })()`);
+            check(said.text === launcher[2] && said.role === 'status' && said.shown, `${tag}: ${launcher[0]} shows the plain line: ${JSON.stringify(said)}`);
+            check(said.focus === 'agents-install-toggle' && said.focusName === 'Claude', `${tag}: ${launcher[0]} puts the keyboard on the first install choice: ${JSON.stringify(said)}`);
+            check(!said.wizard, `${tag}: ${launcher[0]} opens no wizard`);
+            if (mobile) await ev(`document.getElementById('phone-fab-menu')?.setAttribute('hidden', ''); true`);
+
             // 4. installed in a terminal, then back to the window: the cards come back
             await ev(`window.__cli = { codex: true }; window.dispatchEvent(new Event('focus')); true`);
             await waitFor(`!${panel} && !document.body.classList.contains('no-provider')`, `${tag}: the panel goes on coming back to the window`, 5000);
