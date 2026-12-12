@@ -11,13 +11,13 @@ const t = (type, mode, caps) => launchedMode(type, mode, caps);
 
 // Codex: an explicit mode stands, capabilities only narrow it
 assert.deepEqual(t('codex', 'plan', four), { narrowed: false }, 'Plan + four chips: Plan stands (read-only)');
-assert.deepEqual(t('codex', 'auto', four), { narrowed: false }, 'Auto + four chips: shell restricts nothing');
+assert.deepEqual(t('codex', 'auto', four), { narrowed: false, warn: true }, 'Auto + four chips: shell restricts nothing, and Codex Auto is full access (task #26030): said as a warning');
 assert.deepEqual(t('codex', 'bypassPermissions', four), { narrowed: false, warn: true }, 'Bypass + four chips: no sandbox, said as a warning');
 assert.deepEqual(t('codex', 'bypassPermissions', null), { narrowed: false, warn: true }, 'Bypass with none');
 assert.deepEqual(t('codex', 'bypassPermissions', readOnly), { narrowed: true, text: 'Read-only sandbox' }, 'Bypass + read-only chips: read-only');
 assert.deepEqual(t('codex', 'auto', readOnly), { narrowed: true, text: 'Read-only sandbox' }, 'Auto + read-only chips: read-only');
 assert.deepEqual(t('codex', 'plan', readOnly), { narrowed: false }, 'Plan is already read-only');
-assert.deepEqual(t('codex', 'auto', { allow: ['file_read', 'file_write'] }), { narrowed: false }, 'Auto + Read and Write: chips narrow, they never make Auto ask (#21335)');
+assert.deepEqual(t('codex', 'auto', { allow: ['file_read', 'file_write'] }), { narrowed: true, text: 'Sandboxed: can change files in its folder and use the network' }, 'Auto + Read and Write: Auto is full access (task #26030), so chips narrow it to the sandbox, and never make it ask (#21335)');
 assert.deepEqual(t('codex', 'acceptEdits', null), { narrowed: false }, 'a mode with no chips');
 // Codex: no explicit mode, the chips decide
 assert.deepEqual(t('codex', 'default', four), { narrowed: false }, 'Default is Auto for Codex (#21335): four chips are Auto');

@@ -124,4 +124,4 @@ const onRequest = pe.presetEnforcement('codex', AGENT_PRESETS.find(p => p.name =
 assert.equal(onRequest.more, undefined, 'on-request has no network to turn off');
 assert.doesNotMatch(onRequest.text, /use the network|Leaving out Web Access/);
 for (const mode of ['acceptEdits', 'default', 'plan']) assert.equal(pe.presetEnforcement('codex', null, mode).more, undefined, `no chips under ${mode}: nothing to turn off`);
-for (const mode of ['auto', 'dontAsk']) assert.equal(pe.presetEnforcement('codex', null, mode).more, pe.NETWORK_OFF_FLAG, `no chips under ${mode}: the network is on`);
+for (const mode of ['auto', 'dontAsk']) assert.equal(pe.presetEnforcement('codex', null, mode).more, undefined, `no chips under ${mode}: full access (task #26030), no sandbox network switch to offer`);
