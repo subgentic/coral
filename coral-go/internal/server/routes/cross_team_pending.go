@@ -102,6 +102,8 @@ func readPending(path string) (pendingReceipt, bool) {
 // sweepPending removes this folder's pending records that are unreadable or whose stored object is gone. They
 // are this feature's own bookkeeping; the stored files are never touched, and an expired record stays (#4441).
 func (h *BoardHandler) sweepPending(dir string) {
+	changed := map[string]bool{}
+	defer func() { storeFor(h.coralDir).refreshReceivedIDs(changed) }()
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return
@@ -115,7 +117,7 @@ func (h *BoardHandler) sweepPending(dir string) {
 		// An expired receipt stays: it is the memory of a stored file no board lists, which counts toward the received-files cap and which the
 		// Operator can delete in Settings (#4441). Only a record that is unreadable, or whose object is gone, is removed.
 		if !ok || !objectHereOrOffloaded(h.coralDir, p.Rec.ID) { // an object kept only in Dropbox is not gone (stage 6b, Security's 3e)
-			h.removePendingReceipt(path)
+			h.removePendingReceipt(path, changed)
 		}
 	}
 }
@@ -124,6 +126,8 @@ func (h *BoardHandler) sweepPending(dir string) {
 // each naming the board's message inboundID, and removes their pending records. A record past its time,
 // or whose stored object is gone, is not listed.
 func (h *BoardHandler) promotePending(target, src, relayID string, inboundID int64) {
+	changed := map[string]bool{}
+	defer func() { storeFor(h.coralDir).refreshReceivedIDs(changed) }()
 	dir := h.boardRecordDir("pending", target)
 	if dir == "" {
 		return
@@ -158,7 +162,7 @@ func (h *BoardHandler) promotePending(target, src, relayID string, inboundID int
 		p.Rec.MessageID = inboundID
 		if first, have := h.crossTeamRecord("received", target, p.Rec.ID); have {
 			h.noteAlsoReceived(first, p.Rec)
-			h.removePendingReceipt(path)
+			h.removePendingReceipt(path, changed)
 			files = append(files, listed{p.Arrived, p.Rec}) // stored here already, and it came with this message too
 			continue
 		}
@@ -166,7 +170,7 @@ func (h *BoardHandler) promotePending(target, src, relayID string, inboundID int
 			slog.Warn("cross-team artifact: could not record the received row", "board", target, "id", p.Rec.ID, "error", err)
 			continue
 		}
-		h.removePendingReceipt(path)
+		h.removePendingReceipt(path, changed)
 		files = append(files, listed{p.Arrived, p.Rec})
 	}
 	// The message's own envelope lists them, in the order they arrived (the sender pushes them in the order it attached them), so the dashboard can show each (#5506).
@@ -251,7 +255,7 @@ func (h *BoardHandler) noteAlsoReceived(first, later crossTeamArtifactRecord) {
 }
 
 // The filename retains the digest even when a corrupt record cannot be decoded.
-func (h *BoardHandler) removePendingReceipt(path string) {
+func (h *BoardHandler) removePendingReceipt(path string, changed map[string]bool) {
 	if os.Remove(path) != nil {
 		return
 	}
@@ -260,5 +264,5 @@ func (h *BoardHandler) removePendingReceipt(path string) {
 		return
 	}
 	id := name[len(name)-69 : len(name)-5]
-	storeFor(h.coralDir).refreshReceived(id)
+	changed[id] = true
 }

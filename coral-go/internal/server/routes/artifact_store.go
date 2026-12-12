@@ -71,17 +71,19 @@ type artifactStore struct {
 	objects  int
 	maxBytes func() int64 // the setting; 0 is no cap
 	// receivedMaxBytes caps what other Corals and boards have sent (received_cap.go); nil is the default 2 GiB.
-	receivedMaxBytes func() int64
-	receivedEntries  map[string]receivedCount
-	receivedBytes    int64
-	receivedObjects  int
-	receivedReady    bool
-	receivedStarted  bool
-	receivedUpdated  map[string]bool
-	receivedCancel   context.CancelFunc
-	windows          map[string]*uploadUsage
-	now              func() time.Time
-	owner            *SessionsHandler // the handler whose settings the two readers above are (RegisterAgentArtifacts); the table keeps the entry as long as the process lives, so its server's close lets it go (#20892)
+	receivedMaxBytes  func() int64
+	receivedRefreshMu sync.Mutex // serializes metadata scans without blocking counter reads
+	receivedVersion   uint64     // receipt writes invalidate a refresh snapshot
+	receivedEntries   map[string]receivedCount
+	receivedBytes     int64
+	receivedObjects   int
+	receivedReady     bool
+	receivedStarted   bool
+	receivedUpdated   map[string]bool
+	receivedCancel    context.CancelFunc
+	windows           map[string]*uploadUsage
+	now               func() time.Time
+	owner             *SessionsHandler // the handler whose settings the two readers above are (RegisterAgentArtifacts); the table keeps the entry as long as the process lives, so its server's close lets it go (#20892)
 }
 
 type uploadUsage struct {

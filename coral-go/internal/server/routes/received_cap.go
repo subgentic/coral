@@ -49,8 +49,12 @@ func receivedUsageContext(ctx context.Context, coralDir string, now time.Time) (
 	return receivedUsageScan(ctx, coralDir, now, nil)
 }
 func receivedUsageScan(ctx context.Context, coralDir string, now time.Time, note func(string, int64), onlyID ...string) (bytes int64, objects int, ids map[string]bool, unlisted []receivedObject) {
+	wanted := map[string]bool{}
+	for _, id := range onlyID {
+		wanted[id] = true
+	}
 	filter := ""
-	if len(onlyID) > 0 {
+	if len(onlyID) == 1 {
 		filter = onlyID[0]
 	}
 	ids = map[string]bool{}
@@ -67,19 +71,29 @@ func receivedUsageScan(ctx context.Context, coralDir string, now time.Time, note
 		if !b.IsDir() {
 			continue
 		}
-		files, err := os.ReadDir(filepath.Join(root, b.Name()))
-		if err != nil {
-			continue
+		var names []string
+		if filter != "" {
+			// One digest: stat its exact row rather than listing every file.
+			names = []string{filter + ".json"}
+		} else {
+			files, err := os.ReadDir(filepath.Join(root, b.Name()))
+			if err != nil {
+				continue
+			}
+			for _, f := range files {
+				if !f.IsDir() {
+					names = append(names, f.Name())
+				}
+			}
 		}
-		for _, f := range files {
+		for _, name := range names {
 			if ctx.Err() != nil {
 				return
 			}
-			name := f.Name()
-			if filter != "" && name != filter+".json" {
+			if len(name) != 69 || name[64:] != ".json" || !objectNameRe.MatchString(name[:64]) {
 				continue
 			}
-			if f.IsDir() || len(name) != 64+len(".json") || name[64:] != ".json" || managedArtifactID("coral://artifacts/"+name[:64]) != name[:64] {
+			if len(wanted) > 0 && !wanted[name[:64]] {
 				continue
 			}
 			path := filepath.Join(root, b.Name(), name)
@@ -112,6 +126,12 @@ func receivedUsageScan(ctx context.Context, coralDir string, now time.Time, note
 	for _, path := range pendingRecordPathsContext(ctx, coralDir, filter) {
 		if ctx.Err() != nil {
 			return
+		}
+		if len(wanted) > 0 {
+			name := filepath.Base(path)
+			if len(name) < 69 || !wanted[name[len(name)-69:len(name)-5]] {
+				continue
+			}
 		}
 		p, ok := readPending(path)
 		if !ok || managedArtifactID("coral://artifacts/"+p.Rec.ID) != p.Rec.ID || p.Rec.Size < 0 {
