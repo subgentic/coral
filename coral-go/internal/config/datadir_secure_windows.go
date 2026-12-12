@@ -5,8 +5,10 @@ package config
 import (
 	"errors"
 	"fmt"
+	"github.com/subgentic/coral/internal/logsafe"
 	"github.com/subgentic/coral/internal/winuser"
 	"io/fs"
+	"log"
 	"path/filepath"
 	"strings"
 	"syscall"
@@ -73,10 +75,17 @@ func secureExistingDataDir(dir string) (string, error) {
 	if ok, other := looksLikeCoralDataDir(dir); !ok {
 		return "", sharedDataDirError(dir, groups, fmt.Sprintf("it holds files that are not Coral's (for example %q), and making every file in it private could lock other accounts and programs out of them", other))
 	}
+	// A folder that held nothing of Coral's yet (empty, or only what the installer and a first start write before any database) had no secrets
+	// for another account to read: it is tightened quietly, with a log line and no notice, and nothing is renewed (no marker).
+	quiet := heldNoData(dir)
 	if err := setOwnerOnly(h, true); err != nil {
 		return "", sharedDataDirError(dir, groups, fmt.Sprintf("its permissions could not be changed: %v", err))
 	}
 	changed, skipped, failed := reprotectContents(dir)
+	if quiet && len(failed) == 0 {
+		log.Printf("[data] made the new data folder %s private to this user (%s could use it); it held no data yet, so no key or token was renewed", logsafe.Path(dir), strings.Join(groups, ", "))
+		return "", nil
+	}
 	msg := fmt.Sprintf("Coral made its data folder %s private to this user: %s could use it. %d existing files and folders were re-protected", dir, strings.Join(groups, ", "), changed)
 	if skipped > 0 {
 		msg += fmt.Sprintf(" (%d links were left alone)", skipped)
