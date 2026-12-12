@@ -27,6 +27,9 @@ assert.equal(CF.clean({ tagId: '12' }).tagId, '12'); assert.equal(CF.clean({ tag
 assert.deepEqual(CF.clean({ from: '2026-10-20', to: '2026-10-01' }), { ...CF.EMPTY, from: '2026-10-01', to: '2026-10-20' }, 'a reversed range is put the right way round');
 
 CF.setTagNames(new Map([['7', 'Release']]));
+// task #25881: the Calendar's day words (cal_days.js) are not loaded at start; until they are, the chip shows the days as they are, and once the first list's Calendar loads them, its words
+assert.deepEqual(CF.chips({ ...CF.EMPTY, from: '2026-10-01', to: '2026-10-20' }).map(c => c.label), ['Date: 2026-10-01 to 2026-10-20'], 'chat_filters.js does not load cal_days.js itself');
+await (await import('../../coral-go/pkg/frontend/static/import_once.js')).importOnce('./cal_days.js');
 assert.deepEqual(CF.chips({ ...CF.EMPTY, q: 'x', cli: 'agy', agent: 'QA', tagId: '7', from: '2026-10-01', to: '2026-10-20' }).map(c => c.label), ['CLI: Antigravity', 'Agent: QA', 'Tag: Release', 'Date: Thu 1 Oct to Tue 20 Oct'], 'the date chip has the Calendar\'s words (task #25813)');
 assert.deepEqual(CF.chips({ ...CF.EMPTY, q: 'x' }), [], 'the search box shows the words: no chip of them (#10484)');
 assert.deepEqual(CF.chips({ ...CF.EMPTY, from: '2026-10-01' }).map(c => c.label), ['Date: from Thu 1 Oct']);
