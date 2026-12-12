@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"os"
+	"strconv"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -30,4 +32,11 @@ func TestSavingPastTheBookmarkCapIsRefusedAndNothingIsAdded(t *testing.T) {
 
 	code, out = g.do("POST", "/api/saved", savedAsOperator, agentSave(fmt.Sprintf("%020x", 7), "again"))
 	assert.Equal(t, http.StatusOK, code, "a message already saved is still answered at the cap: %v", out)
+}
+
+// The dashboard's line for a full list names the cap (task #25967): saved_full.js's SAVED_MAX is this store's cap, so the two cannot drift.
+func TestSavedMaxInTheDashboardIsTheStoresCap(t *testing.T) {
+	src, err := os.ReadFile("../../../pkg/frontend/static/saved_full.js")
+	require.NoError(t, err)
+	assert.Contains(t, string(src), "export const SAVED_MAX = "+strconv.Itoa(store.MaxSavedMessages)+";", "saved_full.js's SAVED_MAX must equal store.MaxSavedMessages")
 }
