@@ -16,7 +16,7 @@ var (
 	ErrUnknownRelayGrant = errors.New("unknown relay grant")
 )
 
-// RelayGrantCap bounds the table (live, pending and ended rows together): past it a new grant is refused until the person removes one.
+// RelayGrantCap bounds the table (live and pending rows; ended rows are pruned when a new grant is added): past it a new grant is refused until the person removes one.
 const RelayGrantCap = 200
 
 // RelayGrantRow is one stored grant. KeptAt is 0 until the person at this computer pressed Keep; RevokedAt is 0 while it stands.
@@ -41,6 +41,9 @@ func (s *SessionStore) AddRelayGrant(ctx context.Context, g RelayGrantRow, now t
 		return 0, err
 	}
 	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `DELETE FROM relay_grants WHERE revoked_at <> 0 OR not_after <= ?`, now.Unix()); err != nil {
+		return 0, err
+	}
 	var n int
 	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM relay_grants`).Scan(&n); err != nil {
 		return 0, err
@@ -98,9 +101,31 @@ func (s *SessionStore) RevokeRelayGrant(ctx context.Context, id int64, now time.
 	return nil
 }
 
-// RelayGrantRows are the live grants for a computer key: kept, not revoked, inside their window. It reads the table every time.
+// RelayGrantRows are the live grants for a computer key: kept, not revoked, inside their window, and signed at or above the granting owner's current epoch (an anchor that raised its epoch voids older grants, as it does older certificates). It reads the table every time.
 func (s *SessionStore) RelayGrantRows(ctx context.Context, senderSigFP string, now time.Time) ([]RelayGrantRow, error) {
-	return s.relayGrants(ctx, `WHERE grantee_sig_fp = ? AND kept_at <> 0 AND revoked_at = 0 AND not_after > ? AND not_before <= ?`, senderSigFP, now.Unix(), now.Add(5*time.Minute).Unix())
+	return s.relayGrants(ctx, `WHERE grantee_sig_fp = ? AND kept_at <> 0 AND revoked_at = 0 AND not_after > ? AND not_before <= ? AND epoch >= COALESCE((SELECT epoch FROM owner_epochs WHERE owner_kid = relay_grants.granting_owner_kid), 0)`, senderSigFP, now.Unix(), now.Add(5*time.Minute).Unix())
+}
+
+// PruneRelayGrants deletes ended rows (revoked, or past not_after) so they stop counting against RelayGrantCap; live and pending rows stay. It returns how many were removed.
+func (s *SessionStore) PruneRelayGrants(ctx context.Context, now time.Time) (int, error) {
+	res, err := s.db.ExecContext(ctx, `DELETE FROM relay_grants WHERE revoked_at <> 0 OR not_after <= ?`, now.Unix())
+	if err != nil {
+		return 0, err
+	}
+	n, err := res.RowsAffected()
+	return int(n), err
+}
+
+// RemoveRelayGrant deletes one ended row by id (the settings page's Remove); a live or pending grant must be revoked first.
+func (s *SessionStore) RemoveRelayGrant(ctx context.Context, id int64, now time.Time) error {
+	res, err := s.db.ExecContext(ctx, `DELETE FROM relay_grants WHERE id = ? AND (revoked_at <> 0 OR not_after <= ?)`, id, now.Unix())
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrUnknownRelayGrant
+	}
+	return nil
 }
 
 // ListRelayGrants is every row, newest first, for the settings page: pending, kept and ended.
