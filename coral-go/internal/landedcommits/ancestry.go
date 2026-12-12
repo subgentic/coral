@@ -485,6 +485,49 @@ func (a *Ancestry) TrailerCommit(ctx context.Context, root, ref, value string) (
 	return found, nil
 }
 
+var pickedRe = regexp.MustCompile(`^\(cherry picked from commit ([0-9a-fA-F]{7,40})\)$`)
+
+// PickedFrom is the newest commit of ref whose "git cherry-pick -x" trailer, the whole line "(cherry picked from commit <sha>)", names one of shas (full or abbreviated to at least seven), "" when none does (#26084). A release
+// holds a change as a pick whose patch can differ from the approved commit's (a resolved conflict), which neither ancestry nor the patch match sees; the trailer is git's own record of where the pick came from. Only the exact line
+// counts, so a commit that mentions a sha in prose does not.
+func (a *Ancestry) PickedFrom(ctx context.Context, root, ref string, shas []string) (string, error) {
+	want := map[string]bool{}
+	for _, s := range shas {
+		if s = strings.ToLower(strings.TrimSpace(s)); shaRe.MatchString(s) {
+			want[s] = true
+		}
+	}
+	if len(want) == 0 || ref == "" || strings.HasPrefix(ref, "-") {
+		return "", nil
+	}
+	if ctx.Err() != nil {
+		return "", errTimedOut
+	}
+	out, err := gitutil.Command(ctx, root, "log", "--fixed-strings", "--grep=(cherry picked from commit ", "-n", "2000", "--format=%H%x00%B%x01", ref).Output()
+	if err != nil {
+		return "", errors.New("git could not search the branch for cherry-pick trailers")
+	}
+	for _, rec := range strings.Split(string(out), "\x01") {
+		sha, body, ok := strings.Cut(strings.TrimLeft(rec, "\n"), "\x00")
+		if !ok {
+			continue
+		}
+		for _, l := range strings.Split(body, "\n") {
+			m := pickedRe.FindStringSubmatch(strings.TrimRight(l, "\r "))
+			if m == nil {
+				continue
+			}
+			from := strings.ToLower(m[1])
+			for w := range want {
+				if strings.HasPrefix(w, from) || strings.HasPrefix(from, w) {
+					return strings.TrimSpace(sha), nil
+				}
+			}
+		}
+	}
+	return "", nil
+}
+
 // e0 is whether the cached release answer for key is a found tag (which never changes).
 func e0(a *Ancestry, key string) bool {
 	a.mu.Lock()

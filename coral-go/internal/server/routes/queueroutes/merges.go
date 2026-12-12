@@ -704,6 +704,9 @@ func (h *MergesHandler) matchOnRef(ctx context.Context, row *mergesRow, q *board
 			return landedcommits.Yes, &mergesMatch{Branch: branch, How: "task_commit", SHA: c}, ""
 		}
 	}
+	if sha, err := h.git.PickedFrom(ctx, root, ref, append([]string{row.ApprovedHead}, row.taskCommits...)); err == nil && sha != "" { // a "git cherry-pick -x" of the change whose patch differs (a resolved conflict): git's own record of where it came from, shown as the task's commit being named (#26084)
+		return landedcommits.Yes, &mergesMatch{Branch: branch, How: "task_commit", SHA: sha}, ""
+	}
 	if q.Definition.MatchTrailer {
 		if sha, err := h.git.TrailerCommit(ctx, root, ref, row.Board+"#"+strconv.FormatInt(row.TaskID, 10)); err == nil && sha != "" {
 			return landedcommits.Yes, &mergesMatch{Branch: branch, How: "trailer", SHA: sha}, ""
