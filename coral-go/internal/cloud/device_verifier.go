@@ -96,6 +96,7 @@ func (m *Manager) devProbeRetryWait() time.Duration {
 }
 
 type deviceVerifierState struct {
+	relayState
 	devVerMu       sync.Mutex
 	devVer         *devicekey.Verifier
 	devRefusing    bool          // RefuseBefore is set because the nonce store could not be read

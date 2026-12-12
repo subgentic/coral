@@ -691,7 +691,12 @@ func (h *BoardHandler) postRelayedExternalMessage(w http.ResponseWriter, r *http
 			Hops      int    `json:"hops"`
 		} `json:"relay"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
+	raw, err := io.ReadAll(r.Body) // the body as sent: the computer signature covers these values before any trim below (#21890)
+	if err != nil {
+		relayRefuse(w, http.StatusBadRequest, "bad_request", "invalid JSON")
+		return
+	}
+	if err := json.Unmarshal(raw, &body); err != nil {
 		relayRefuse(w, http.StatusBadRequest, "bad_request", "invalid JSON")
 		return
 	}
@@ -729,7 +734,6 @@ func (h *BoardHandler) postRelayedExternalMessage(w http.ResponseWriter, r *http
 	var settings board.BoardSettings
 	var recipients []string
 	var admitted bool
-	var err error
 	mode := doorOld // which door took it, for the shadow count below (the board's server list is read only by the old one)
 	if h.allowlistOn(ctx) {
 		recipients, settings, admitted, err = h.crossTeamDoor(ctx, target, sender, strings.TrimSpace(body.To))
@@ -762,6 +766,7 @@ func (h *BoardHandler) postRelayedExternalMessage(w http.ResponseWriter, r *http
 		// Shadow (#5508): what the list would have refused, counted, not acted on.
 		h.noteDoor(ctx, target, board.LogWouldRefuse, sender)
 	}
+	h.observeRelay(ctx, r, raw, src, target, body.Relay.MessageID) // shadow: counted, never refused
 	role := crossTeamSenderRole
 	if body.SubscriberID == crossTeamOperatorID {
 		role = crossTeamOperatorID
