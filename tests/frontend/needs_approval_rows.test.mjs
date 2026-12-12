@@ -67,6 +67,12 @@ test('the rows are put back when the list is redrawn in its holder, and only its
     other.append(list()); // churn in another part of the page is not what is watched
     await new Promise(r => setTimeout(r, 30));
     assert.equal(other.querySelectorAll('.needs-approval-row').length, 0, 'a list elsewhere is not drawn into by the holder watch');
+    other.replaceChildren(); await new Promise(r => setTimeout(r, 30));
+    const next = document.createElement('div'); next.append(list()); // phone width: the holder goes with the list (task #26006), so a watch on the old holder sees nothing
+    holder.replaceWith(next);
+    await new Promise(r => setTimeout(r, 30));
+    assert.equal(next.querySelectorAll('.needs-approval-row').length, 1, 'put back when the holder itself was replaced');
+    next.remove();
     holder.remove(); other.remove();
     N.readOutcome('questions', 'w-1', true);
 });

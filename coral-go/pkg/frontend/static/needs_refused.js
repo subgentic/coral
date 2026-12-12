@@ -60,20 +60,32 @@ export function approvalRows() {
     });
 }
 
-/** Keeps the rows in the Needs you list that is drawn now. This module loads only once a computer refused a read, so the Inbox's own start code carries none of this. The Inbox redraws its list by replacing it in its holder, so only
- *  that holder's own children are watched (never the whole page): a redraw puts the rows back, and the Inbox's reviews-changed event finds a list that moved to another holder. */
-let holder = null;
-const watch = typeof MutationObserver === 'function' ? new MutationObserver(() => sync()) : null;
+/** Keeps the rows in the Needs you list that is drawn now. This module loads only once a computer refused a read, so the Inbox's own start code carries none of this. The Inbox redraws its list by replacing it, and at phone width
+ *  the holder around it goes too, so a watch on one holder is lost with it (task #26006): the page is watched for added or removed nodes, but each batch costs one microtask and a look at the list now drawn, and the rows are
+ *  rebuilt only when that list is a new one or has lost its rows. */
+let drawn = null, shown = 0;
+const watch = typeof MutationObserver === 'function' ? new MutationObserver(() => look()) : null;
+let looking = false;
+function look() {
+    if (looking) return;
+    looking = true;
+    queueMicrotask(() => {
+        looking = false;
+        const host = document.querySelector('.inbox-needs-results');
+        if (host && (host !== drawn || (shown && !host.querySelector(':scope > .needs-approval-row')))) sync();
+    });
+}
 function sync() {
-    const host = document.querySelector('.inbox-needs-results'), parent = host ? host.parentElement : null;
-    if (parent !== holder && watch) { watch.disconnect(); holder = parent; if (parent) watch.observe(parent, { childList: true }); }
+    const host = document.querySelector('.inbox-needs-results');
     if (!host) return;
     const rows = approvalRows(), have = [...host.querySelectorAll(':scope > .needs-approval-row')];
+    drawn = host; shown = rows.length;
     if (rows.length === have.length && rows.every((r, i) => r.dataset.server === have[i].dataset.server && r.textContent === have[i].textContent)) return;
     for (const n of have) n.remove();
     host.prepend(...rows);
 }
 if (typeof document !== 'undefined' && document.body) {
     document.addEventListener('coral:reviews-changed', sync);
+    if (watch) watch.observe(document.body, { childList: true, subtree: true });
     sync();
 }
