@@ -357,6 +357,7 @@ var reviewedOrigins = map[string]bool{
 	"internal/server/routes/prompt_answer.go	SessionsHandler.AnswerPrompt	SendInput	Person":                          true, // the text typed into a prompt's field (#5715)
 	"internal/server/routes/model_switch_ask.go	switchAsker.answer	SendRawInput	Unclassified":                        true, // the option digit of the dialog a model switch implies the answer to (#15410): a choice, not text; logged as it is
 	"internal/server/routes/prompt_answer.go	SessionsHandler.AnswerPrompt	SendRawInput	Unclassified":                 true, // the option digits of the answer cards: choices, not text a person typed; logged as they are
+	"internal/server/routes/prompt_usage_limit.go	SessionsHandler.cancelUsageLimitMenu	SendRawInput	Unclassified":    true, // the Escape key that closes Claude's usage-limit menu (Not now, #26131): a key, not text a person typed; logged as it is
 	"internal/server/routes/prompt_answer.go	SessionsHandler.toggleMulti	SendRawInput	Unclassified":                  true, // the option digits of the answer cards: choices, not text a person typed; logged as they are
 	"internal/server/routes/sessions_input.go	SessionsHandler.Keys	SendRawInput	o":                                   true,
 	"internal/server/routes/sessions_input.go	SessionsHandler.Keys	send	Coral":                                       true, // /keys from anything but a person: through the gate
