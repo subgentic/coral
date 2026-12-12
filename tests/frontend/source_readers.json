@@ -48,6 +48,10 @@
     "coral-go/internal/server/page_secrets_test.go": [
       "coral-go/pkg/frontend/templates/**"
     ],
+    "coral-go/internal/server/routes/activity_calendar_filters_test.go": [
+      "coral-go/pkg/frontend/static/inbox_activity.js",
+      "coral-go/pkg/frontend/static/operator_activity_filters.js"
+    ],
     "coral-go/internal/server/routes/agent_docs_test.go": [
       "coral-go/pkg/frontend/**"
     ],
