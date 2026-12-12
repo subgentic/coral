@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"container/list"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -704,11 +705,17 @@ type sessionUpload struct {
 // modified in the last uploadDirSettle is always re-read, so a coarse mtime
 // cannot hide an upload made within the same tick. The zero value is ready.
 type uploadDirCache struct {
-	mu   sync.Mutex
-	dirs map[string]uploadDirEntry
+	mu            sync.Mutex
+	dirs          map[string]uploadDirEntry
+	order         *list.List
+	positions     map[string]*list.Element
+	retainedBytes int64 // conservative retained-size estimate, not process RSS
+	maxDirs       int   // zero uses the production limit; smaller limits for unit tests
+	maxBytes      int64
 }
 
 type uploadDirEntry struct {
+	weight  int64
 	mod     time.Time
 	uploads []sessionUpload
 	files   map[string]uploadFileSig // each record file as it was read: a dir that changed re-reads only the files that did (#13292)
@@ -748,7 +755,7 @@ func (c *uploadDirCache) list(coralDir, sessionID string) []sessionUpload {
 	st, err := os.Stat(dir)
 	if err != nil || !st.IsDir() {
 		c.mu.Lock()
-		delete(c.dirs, dir)
+		c.removeLocked(dir)
 		c.mu.Unlock()
 		return nil
 	}
@@ -756,6 +763,9 @@ func (c *uploadDirCache) list(coralDir, sessionID string) []sessionUpload {
 	settled := time.Since(mod) >= uploadDirSettle
 	c.mu.Lock()
 	prev, had := c.dirs[dir]
+	if had {
+		c.order.MoveToFront(c.positions[dir])
+	}
 	if had && settled && prev.mod.Equal(mod) {
 		c.mu.Unlock()
 		return prev.uploads
@@ -822,11 +832,10 @@ func (c *uploadDirCache) list(coralDir, sessionID string) []sessionUpload {
 		return strings.Compare(a.id, b.id)
 	})
 	if settled {
+		entry := uploadDirEntry{mod: mod, uploads: uploads, files: files}
+		entry.weight = uploadDirWeight(dir, entry)
 		c.mu.Lock()
-		if c.dirs == nil {
-			c.dirs = make(map[string]uploadDirEntry)
-		}
-		c.dirs[dir] = uploadDirEntry{mod: mod, uploads: uploads, files: files}
+		c.storeLocked(dir, entry)
 		c.mu.Unlock()
 	}
 	return uploads
@@ -853,7 +862,8 @@ func readUploadRecordFile(dir, name string) uploadFileSig {
 	return sig
 }
 
-// warm reads every session's upload records into the cache, a few at a time, so the first artifacts read after a start is not the one that pays for the scan (#13292).
+// warm reads session upload records a few folders at a time (#13292), retaining
+// the most recently read folders that fit the count and byte budgets.
 func (c *uploadDirCache) warm(coralDir string) {
 	root := filepath.Join(coralDir, "artifacts", "uploads")
 	entries, err := os.ReadDir(root)
