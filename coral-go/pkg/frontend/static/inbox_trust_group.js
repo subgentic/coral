@@ -70,6 +70,15 @@ export function trustGroupCell(row) {
         for (const c of document.querySelectorAll('.inbox-trust-group')) if (c.dataset.group === gk) c.replaceChildren(el('span', 'inbox-trust-note inbox-trust-results', said)); // this card, or the one a redraw made in its place
         cell.replaceChildren(el('span', 'inbox-trust-note inbox-trust-results', said));
         showToast(said, !!skipped.length || !!pending.length, 12000);
+        // Claude may ask a second start-up question right after the trust answer (its Claude in Chrome menu, #669): "Answered" is true of the trust question, so say plainly that
+        // the agents now wait on another one, from the live rows (a new question is new words), not from a guess.
+        const answeredIds = new Set(members.filter(m => sent.includes(resolveSessionIdentity(m.session))).map(m => m.session.session_id));
+        const watchNext = (tries = 0) => setTimeout(() => {
+            const asking = members.filter(m => answeredIds.has(m.session.session_id) && (state.liveSessions || []).some(x => x.session_id === m.session.session_id && sessionServer(x) === 'local' && x.waiting_for_input && String(x.waiting_summary || '') !== String(m.session.waiting_summary || ''))).map(m => resolveSessionIdentity(m.session));
+            if (asking.length) showToast(`${asking.join(', ')} ${asking.length === 1 ? 'now asks' : 'now ask'} another start-up question. See Needs you.`, true, 12000);
+            else if (tries < 3) watchNext(tries + 1);
+        }, 2000);
+        if (answeredIds.size) watchNext();
     });
     go.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') event.stopPropagation(); });
     return cell;

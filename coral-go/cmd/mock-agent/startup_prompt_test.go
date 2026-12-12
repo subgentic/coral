@@ -20,3 +20,24 @@ func TestStartupTrustWaitsForAnAnswer(t *testing.T) {
 		}
 	}
 }
+
+// #669: Claude's folder-trust menu, then (after its Yes only) the Chrome menu; any choice there lets the agent go on, nothing else does.
+func TestClaudeTrustThenChromeDrawsBothScreens(t *testing.T) {
+	for _, tc := range []struct {
+		keys   string
+		goesOn bool
+		chrome bool
+	}{{"", false, false}, {"\r", false, false}, {"\x1b[B", false, false}, {"\x1b[B\r", false, true}, {"\x1b[B\r1", true, true}, {"\x1b[B\r2", true, true}, {"\x1b[B\r\r", true, true}, {"\x1b[B\x1b[A\r", false, false}, {"\x1b[B\r\x03", false, true}, {"\x03", false, false}} {
+		var out bytes.Buffer
+		if got := readClaudeTrustThenChrome(strings.NewReader(tc.keys), &out, "/work/project"); got != tc.goesOn {
+			t.Fatalf("%q goes on=%v", tc.keys, got)
+		}
+		s := out.String()
+		if !strings.Contains(s, " Accessing workspace:\r\n\r\n /work/project\r\n") || !strings.Contains(s, "Yes, I trust this folder") {
+			t.Fatalf("%q: no trust screen", tc.keys)
+		}
+		if got := strings.Contains(s, "Claude in Chrome extension detected"); got != tc.chrome {
+			t.Fatalf("%q: Chrome screen drawn=%v", tc.keys, got)
+		}
+	}
+}
