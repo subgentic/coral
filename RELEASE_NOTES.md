@@ -1,5 +1,33 @@
 # Release Notes
 
+## v2.1.43 — Lighter on CPU and memory, and full logs for resource runs
+
+Task numbers in brackets. Built on v2.1.42. A prerelease until the Operator approves it.
+
+### Changes
+
+#### What you will notice first
+
+- **Coral uses less CPU with many agents running**: the services that follow Claude transcripts share one reader and decode each line once instead of about six times. On a test with 10 agents writing, five minutes of CPU went from 77 to 62 CPU-seconds (#26112).
+- **Auto-sleep no longer reads the whole task list for each agent**: it reads only the open tasks each agent holds. On a 3000-task board with 40 agents, one pass went from 1.8 s and 1.06 GB of memory allocated to 0.13 s and 0.6 MB (#26113).
+- **A resource run keeps its whole output in a log**: `coral-board resource claim ... --run` and heavy runs copy the full output into `run_logs/` in the data folder (up to 20 MB, newest 20 logs kept), whatever filter follows the command, and the run-ended notice names the log (#26109).
+- **Chat stays at the latest message after Send under load**: a scroll that came before the box's resize no longer turned auto-follow off (#26067).
+
+### Under the hood
+
+- The upload-folder cache is bounded by folder count and bytes, evicting the least recently used (#26107).
+- The received-files refresh retries at most a few times under a stream of writes, and the next write starts a new one (#26091).
+- The safefs join census covers the run-log folder (#26109).
+
+### Test and gate fixes in this release
+
+- `first_team_stuck_start` compares the restart call with the session's own name (#26097). `settings_dialog_stable` and `settings_text_budget` read sizes and words after the sheets and the Chief setup are there (#26045). The new `keep_gap_pinned` suite covers the chat scroll fix (#26067). The run-log notice test uses sample paths outside the data folder for the home census.
+
+### Known issues
+
+- Downgrading to v2.1.38 is not clean (the stored times are in one format since v2.1.39, #25671); stay on v2.1.43 or restore the data folder from before the upgrade.
+- Share by email does nothing until `DROPBOX_SHARE_APP_KEY` is set. Share to Google is experimental and off by default.
+
 ## v2.1.42 — Codex full access, New team opens the Orchestrator, Settings storage recount
 
 Task numbers in brackets. Built on v2.1.41. A prerelease until the Operator approves it.
