@@ -10,7 +10,8 @@ import (
 )
 
 func holdStartupPrompt() {
-	if os.Getenv("MOCK_AGENT_STARTUP_PROMPT") != "trust" {
+	mode := os.Getenv("MOCK_AGENT_STARTUP_PROMPT")
+	if mode != "trust" && mode != "claude-trust-chrome" {
 		return
 	}
 	if term.IsTerminal(int(os.Stdin.Fd())) {
@@ -18,6 +19,10 @@ func holdStartupPrompt() {
 		if err == nil {
 			defer term.Restore(int(os.Stdin.Fd()), before)
 		}
+	}
+	if mode == "claude-trust-chrome" {
+		holdClaudeTrustThenChrome()
+		return
 	}
 	if !readStartupTrust(os.Stdin, os.Stdout) {
 		os.Exit(0)

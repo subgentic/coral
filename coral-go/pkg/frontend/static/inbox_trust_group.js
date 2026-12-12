@@ -7,6 +7,11 @@ const { readTrustAsk } = await importOnce('./inbox_answer.js');
 import { resolveSessionIdentity } from './session_state.js';
 import { showToast } from './utils.js';
 const reads = new Map(), values = new Map();
+// After a trust answer, the agents watched for a second start-up question (#669, #671): each watch maps a click's agents to the question they were answered on,
+// with its timer. A card drawn for one of them on another question means a new trust question, so that agent leaves the watch; a watch with no one left stops its timer.
+const watches = new Set();
+const unwatch = sessions => { for (const w of [...watches]) { for (const s of sessions) if (w.ids.has(s.session_id) && w.ids.get(s.session_id) !== key(s)) w.ids.delete(s.session_id); if (!w.ids.size) { clearTimeout(w.timer); watches.delete(w); } } };
+const startupWait = x => x.waiting_for_input && x.waiting_kind === 'startup' && !x.waiting_since; // a start-up screen has no start time
 const flight = new Map(); // a group's answer in flight or done, by its members: the list is drawn again while the answers are checked, and the card made anew must show the same (#20865)
 const key = s => JSON.stringify([sessionServer(s), s.session_id, s.waiting_since, s.waiting_summary, s.working_directory]);
 const recorded = s => typeof s.working_directory === 'string' ? s.working_directory : '';
@@ -45,6 +50,7 @@ export function trustGroupCell(row) {
     const gk = JSON.stringify([folder, members.map(m => key(m.session))]);
     cell.dataset.group = gk;
     const before = flight.get(gk);
+    if (!before) unwatch(members.map(m => m.session)); // a new trust question for these agents: an older "another start-up question" toast no longer fits
     if (before?.said) cell.replaceChildren(el('span', 'inbox-trust-note inbox-trust-results', before.said));
     else if (before) go.disabled = true;
     go.addEventListener('click', async event => {
@@ -70,6 +76,18 @@ export function trustGroupCell(row) {
         for (const c of document.querySelectorAll('.inbox-trust-group')) if (c.dataset.group === gk) c.replaceChildren(el('span', 'inbox-trust-note inbox-trust-results', said)); // this card, or the one a redraw made in its place
         cell.replaceChildren(el('span', 'inbox-trust-note inbox-trust-results', said));
         showToast(said, !!skipped.length || !!pending.length, 12000);
+        // Claude may ask a second start-up question right after the trust answer (its Claude in Chrome menu, #669): "Answered" is true of the trust question, so say plainly that
+        // the agents now wait on another one, from the live rows (a new question is new words), not from a guess.
+        // Only a start-up wait counts: any other wait is drawn as its own row, and is not "another start-up question".
+        const watch = { ids: new Map(members.filter(m => sent.includes(resolveSessionIdentity(m.session))).map(m => [m.session.session_id, key(m.session)])), timer: 0 };
+        const watchNext = (tries = 0) => { watch.timer = setTimeout(() => {
+            if (!watches.has(watch)) return;
+            const asking = members.filter(m => watch.ids.has(m.session.session_id) && (state.liveSessions || []).some(x => x.session_id === m.session.session_id && sessionServer(x) === 'local' && startupWait(x) && String(x.waiting_summary || '') !== String(m.session.waiting_summary || ''))).map(m => resolveSessionIdentity(m.session));
+            if (asking.length) { watches.delete(watch); showToast(`${asking.join(', ')} ${asking.length === 1 ? 'now asks' : 'now ask'} another start-up question. See Needs you.`, true, 12000); }
+            else if (tries < 3) watchNext(tries + 1);
+            else watches.delete(watch);
+        }, 2000); };
+        if (watch.ids.size) { watches.add(watch); watchNext(); }
     });
     go.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') event.stopPropagation(); });
     return cell;
