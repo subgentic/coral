@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/subgentic/coral/internal/custommodes"
+	"io"
 	"io/fs"
 	"log"
 	"log/slog"
@@ -652,16 +653,30 @@ func launchDirError(dir string) string {
 	return launchDirPermissionError(abs)
 }
 
+// readOneName opens the folder and reads one name from it: enough for the system to refuse a read, without listing a huge folder at every launch (task #26145).
+// An empty folder (io.EOF) is readable.
+func readOneName(dir string) error {
+	f, err := os.Open(dir)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	if _, err := f.Readdirnames(1); err != nil && !errors.Is(err, io.EOF) {
+		return err
+	}
+	return nil
+}
+
 // launchDirPermissionError reads the folder as Coral does and, when the system refuses (on a Mac: the folder is Desktop, Documents, Downloads, iCloud Drive or a removable drive and the person has not
 // let Coral see it, so the agent started there dies at once with "Operation not permitted" or "Unexpected"), answers a sentence that names the folder and the switch to flip. Only a permission refusal
 // counts: any other read error is left to the agent. Coral changes no system setting itself.
 func launchDirPermissionError(dir string) string {
-	return launchDirPermissionErrorOn(dir, os.ReadDir, runtime.GOOS)
+	return launchDirPermissionErrorOn(dir, readOneName, runtime.GOOS)
 }
 
 // launchDirPermissionErrorOn is launchDirPermissionError with the folder read and the system passed in, so a test gives its own without changing anything the package's other tests share.
-func launchDirPermissionErrorOn(dir string, readDir func(string) ([]os.DirEntry, error), goos string) string {
-	if _, err := readDir(dir); err == nil || !errors.Is(err, fs.ErrPermission) {
+func launchDirPermissionErrorOn(dir string, readDir func(string) error, goos string) string {
+	if err := readDir(dir); err == nil || !errors.Is(err, fs.ErrPermission) {
 		return ""
 	}
 	if goos == "darwin" {
