@@ -47,7 +47,7 @@ export function renderToolsFolderStatus(status) {
     const detail = document.createElement('div');
     detail.id = 'settings-tools-folder-detail';
     detail.hidden = true;
-    detail.textContent = `${tools.path} can be changed by ${who.join(', ')}, not only by an administrator, and your agents run the tools in it. To fix it, use the installer (it goes in Program Files), or move this folder somewhere only you can write.`;
+    detail.textContent = `${tools.path} can be changed by ${who.join(', ')}, not only by an administrator, and your agents run the tools in it, so a program running as one of those accounts could change what they run. To fix it, use the installer (it goes in Program Files), or move this folder somewhere only you can write.`;
     more.addEventListener('click', () => {
         detail.hidden = !detail.hidden;
         more.setAttribute('aria-expanded', String(!detail.hidden));
