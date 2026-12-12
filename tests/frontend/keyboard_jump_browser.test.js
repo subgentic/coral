@@ -78,7 +78,7 @@ const { coralReady } = require('./helpers/wait');
         assert.equal(await ev(`document.getElementById('agent-search-input').value`), '', 'and types nothing into it');
 
         // the list: Stop a reply, Search agents and the new keys, in the person's own words
-        const lists = await ev(`import((window.__coralStatic || '/static/') + 'shortcuts.js').then(m => ({ mac: m.shortcutList(true).map(r => r[0] + ' ' + r[1]), pc: m.shortcutList(false).map(r => r[0] + ' ' + r[1]) }))`);
+        const lists = await ev(`import((window.__coralStatic || '/static/') + 'shortcut_dialog.js').then(m => ({ mac: m.shortcutList(true).map(r => r[0] + ' ' + r[1]), pc: m.shortcutList(false).map(r => r[0] + ' ' + r[1]) }))`);
         const has = (l, re) => l.some(x => re.test(x));
         assert.ok(has(lists.mac, /^Cmd\+Option\+N New agent/) && !has(lists.mac, /Alt\+N|Ctrl\+K|Ctrl\+F/), `a Mac sees Cmd and Option: ${JSON.stringify(lists.mac)}`);
         assert.ok(has(lists.pc, /^Alt\+N New agent/) && has(lists.pc, /^Ctrl\+P or Ctrl\+K Jump to/) && has(lists.pc, /^Ctrl\+, Settings/), `another computer sees Ctrl and Alt: ${JSON.stringify(lists.pc)}`);

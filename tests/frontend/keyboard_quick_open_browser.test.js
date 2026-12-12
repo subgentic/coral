@@ -106,7 +106,7 @@ const { coralReady } = require('./helpers/wait');
         await waitFor(`document.body.getAttribute('data-nav-tab') === 'hub-inbox'`, 'the Inbox opens', 8000);
 
         // the list, in the person's own words
-        const lists = await ev(`import((window.__coralStatic || '/static/') + 'shortcuts.js').then(m => ({ mac: m.shortcutList(true).map(r => r[0] + ' ' + r[1]), pc: m.shortcutList(false).map(r => r[0] + ' ' + r[1]) }))`);
+        const lists = await ev(`import((window.__coralStatic || '/static/') + 'shortcut_dialog.js').then(m => ({ mac: m.shortcutList(true).map(r => r[0] + ' ' + r[1]), pc: m.shortcutList(false).map(r => r[0] + ' ' + r[1]) }))`);
         const has = (l, re) => l.some(x => re.test(x));
         for (const re of [/^Cmd\+P or Cmd\+K Jump to an agent, chat, team or goal/, /^Cmd\+Shift\+P or F1 The command list/, /^Cmd\+B /, /^Cmd\+Shift\+F Search all chats/, /^Option\+Down or Up Next or previous agent/, /^Option\+Shift\+Down or Up Next or previous team/, /^Ctrl\+` /]) assert.ok(has(lists.mac, re), `a Mac's list has ${re}: ${JSON.stringify(lists.mac)}`);
         for (const re of [/^Ctrl\+P or Ctrl\+K /, /^Ctrl\+Shift\+P or F1 /, /^Ctrl\+B /, /^Ctrl\+Shift\+F /, /^Alt\+Down or Up /, /^Alt\+Shift\+Down or Up /, /^Ctrl\+` /]) assert.ok(has(lists.pc, re), `another computer's list has ${re}: ${JSON.stringify(lists.pc)}`);

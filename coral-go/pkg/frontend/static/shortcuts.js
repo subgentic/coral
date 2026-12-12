@@ -4,13 +4,6 @@ import { importOnce } from './import_once.js';
 import './dom_el.js'; // shared by lazy dialogs; keep its startup stub available for retryable imports
 import { isMacTabKey, isTerminalToggleKey, tabKeysOn } from './terminal_leave_key.js';
 
-// The list is the one place that names the keys, in the person's own: a Mac shows Cmd and Option, any other computer Ctrl and Alt (#10579). Each row is [keys, what, group]; the group is the heading it sits under in the dialog (#11246).
-export const shortcutList = (mac = onMac()) => {
-    const c = mac ? 'Cmd+' : 'Ctrl+', o = mac ? 'Option' : 'Alt';
-    return [[mac ? 'Cmd+Option+N' : 'Alt+N', 'New agent', 'Navigation'], [`${c}P or ${c}K`, 'Jump to an agent, chat, team or goal', 'Navigation'], [`${c}Shift+P or F1`, 'The command list', 'Navigation'], [`${c},`, 'Settings', 'Navigation'], [`${c}B`, 'Show or hide the sidebar', 'Navigation'],
-        [`${c}Shift+F`, 'Search all chats', 'Search'], ['/', 'Search agents (Agents page)', 'Search'], [`${o}+Down or Up`, 'Next or previous agent', 'Navigation'], [`${o}+Shift+Down or Up`, 'Next or previous team', 'Navigation'], ['Ctrl+`', "The agent's terminal, and back to its chat (from the terminal too)", 'Navigation'],
-        ['?', 'Show these shortcuts', 'Dialogs'], ['Enter', 'Send a message', 'Chat'], ['Shift+Enter', 'A new line in a message', 'Chat'], ['Escape', 'Stop a reply (empty message box); close a dialog or menu', 'Dialogs'], [`${c}F`, 'Find in a chat', 'Search']];
-};
 
 const typing = t => !!t && t instanceof Element && !!t.closest('input, textarea, select, [contenteditable="true"], .xterm, [role="dialog"], .modal');
 const onMac = () => /Mac|iPhone|iPad/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '');
@@ -58,7 +51,7 @@ export function wireShortcuts() {
             if (!dialogOpen()) { e.preventDefault(); toggleTerminal(); }
             return;
         }
-        if (/^Arrow[UD]/.test(e.key) && (e.altKey && !e.ctrlKey && !e.metaKey ? !typing(e.target) : cmd && e.shiftKey && (!typing(e.target) || inMessageBox(e.target) && !e.target.value))) return to(() => navKeys().then(m => m.moveBy(e)));
+        if (/^Arrow[UD]/.test(e.key) && (e.altKey ? !e.ctrlKey && !e.metaKey : cmd && e.shiftKey) && (!typing(e.target) || inMessageBox(e.target) && !e.target.value)) return to(() => navKeys().then(m => m.moveBy(e))); // from an empty message box too: opening an agent by keyboard puts the keyboard there (task #25989)
         if (cmd && !e.altKey && !e.shiftKey && /^[1-9]$/.test(e.key) && tabKeysOn() && !(isMacTabKey(e) ? e.target.closest?.('[role="dialog"], .modal') : typing(e.target)) && !dialogOpen()) { e.preventDefault(); return navKeys().then(m => m.openTab(+e.key)); } // on a Mac from a field and the terminal too (task #23277); Ctrl+digit elsewhere not while typing, where a terminal program may want it
         if (e.altKey && (e.ctrlKey !== e.metaKey) && !e.shiftKey && e.code === 'KeyN' && onMac()) { // Cmd+Option+N (the key a Mac's list shows) and Ctrl+Option+N // Ctrl+Option+N: on a Mac the one way from the message box, since Option+N there is the tilde dead key (#10253); from a terminal or a dialog it does nothing, as Alt+N
             if (dialogOpen() || (typing(e.target) && !inMessageBox(e.target))) return;
@@ -72,5 +65,6 @@ export function wireShortcuts() {
             const box = document.getElementById('agent-search-input');
             if (e.key === '?') { e.preventDefault(); showShortcuts(); } else if (box && box.getClientRects().length) { e.preventDefault(); box.focus(); }
         }
+        else if (e.target === document.body && /^\S$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) { const box = document.getElementById('command-input'); if (box && !box.disabled && box.getClientRects().length && !dialogOpen()) box.focus(); } // a letter typed with nothing focused on an agent's page goes into its message box, the first one too (task #25989)
     });
 }

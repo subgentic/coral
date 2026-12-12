@@ -61,7 +61,7 @@ const { coralReady } = require('./helpers/wait');
         check(JSON.stringify(await ev(`window.__clicks`)) === '[]', 'Ctrl+Shift+` is not the shortcut');
 
         // the list says it works from the terminal
-        const row = await ev(`import((window.__coralStatic || '/static/') + 'shortcuts.js').then(m => m.shortcutList().find(r => r[0] === 'Ctrl+\`'))`);
+        const row = await ev(`import((window.__coralStatic || '/static/') + 'shortcut_dialog.js').then(m => m.shortcutList().find(r => r[0] === 'Ctrl+\`'))`);
         check(row && /from the terminal too/.test(row[1]), 'the shortcut list says Ctrl+` works from the terminal: ' + JSON.stringify(row));
     } finally { await client.close(); }
     assert.deepEqual(problems, [], 'Ctrl+` from the terminal:\n  ' + problems.join('\n  '));
