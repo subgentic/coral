@@ -2,6 +2,7 @@
 import { importOnce } from './import_once.js';
 import { el } from './dom_el.js';
 import { showToast } from './utils.js';
+import { decisionNeedsPerson } from './server_base.js';
 import { loadStyles } from './lazy_styles.js';
 await loadStyles('artifact_comment_composer.css');
 let hintSeq = 0;
@@ -62,7 +63,7 @@ export function createComposer({ st, render, run, ownHex }) {
             // Older computers report can_send=false without a reason until a draft exists.
             // Save first, then use the refreshed server capability for the actual send.
             const allowed = data?.can_send || (data?.can_write && !data.count && !data.reason);
-            const why = pending ? 'Check the pending send before sending another comment.' : !allowed ? ({ no_uploader: 'No agent is recorded as the uploader of this file.', ambiguous_uploader: 'More than one agent uploaded this file, so Coral cannot choose who should receive the review.', no_board: 'This file has no team available to receive the review.', no_agent: 'No agent is available to receive this review.', board_paused: 'The team is paused.', comments_locked: 'Comments are locked.' }[data?.reason] || 'Sending is not available here. You can save a draft.') : '';
+            const why = pending ? 'Check the pending send before sending another comment.' : !allowed ? ({ no_uploader: 'No agent is recorded as the uploader of this file.', ambiguous_uploader: 'More than one agent uploaded this file, so Coral cannot choose who should receive the review.', no_board: 'This file has no team available to receive the review.', no_agent: 'No agent is available to receive this review.', board_paused: 'The team is paused.', comments_locked: 'Comments are locked.' }[data?.reason] || (decisionNeedsPerson(st.server) ? 'This hub is not approved on this computer yet, so Send is off: in Settings > Computers, open it and press Approve through this hub. You can save a draft.' : 'Sending is not available here. You can save a draft.')) : '';
             sendWhy.textContent = why; sendWhy.hidden = !why;
             saveSend.disabled = blocked || !!why || (!ta.value.trim() && !(tray?.hexes().length));
         };

@@ -26,15 +26,21 @@ export function activityWhy(code) {
 /** A computer's name as Settings > Computers shows it on a hub (#21260): its label, or its id when the hub does not list it. */
 export const labelOf = id => (state.servers || []).find(s => s.id === id)?.label || id;
 
+/** The plain words for a refusal's code, in the brackets after the computer's name (task #25986: a code is never shown). '' for no code or one that says nothing to a person. */
+const plainCode = code => code === 'operator_only' ? 'this hub is not approved there yet' : code === 'owner_only' ? 'only the account it is linked to can see these' : code === 'hub_owner_stamp_refused' ? "this hub's approval there is out of date" : '';
+
+/** The button that sets up Approve through this hub, by how the computer was added: a computer set up over SSH has "Set up approvals", one added by address and key has "Approve through this hub". */
+const setupButton = id => (state.servers || []).find(s => s.id === id)?.transport === 'ssh' ? 'Set up approvals' : 'Approve through this hub';
+
 /** The sentence for the refused gaps ({source, res}); clean makes a source safe to show; redraw is called when a code that was still being read arrives. */
 export function refusedNote(gaps, clean, redraw) {
     const named = gaps.map(g => {
         const res = g.res && typeof g.res.clone === 'function' ? g.res : null;
-        return { source: clean(labelOf(g.source)), code: note(g.source, res) };
+        return { id: g.source, source: clean(labelOf(g.source)), code: note(g.source, res) };
     });
-    const names = [...new Set(named.map(g => g.source + (g.code ? ` (${g.code})` : '')))];
-    const unsigned = [...new Set(named.filter(g => g.code === 'operator_only').map(g => g.source))];
-    const setup = unsigned.length ? ` Set up Approve through the hub for ${unsigned.join(', ')}: in Settings > Computers, open it and press Approve through this hub (Set up approvals for a computer added over SSH).` : '';
+    const names = [...new Set(named.map(g => g.source + (plainCode(g.code) ? ` (${plainCode(g.code)})` : '')))];
+    const unsigned = new Map(named.filter(g => g.code === 'operator_only' || g.code === 'hub_owner_stamp_refused').map(g => [g.source, g.id]));
+    const setup = [...unsigned].map(([name, id]) => ` Set up Approve through the hub for ${name}: in Settings > Computers, open it and press ${setupButton(id)}.`).join('');
     return ` Refused by ${names.join(', ')}.${setup}`;
 }
 

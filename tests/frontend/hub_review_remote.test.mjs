@@ -39,7 +39,10 @@ await review.open(hex, { server: 'srv1', board: 'team' });
 assert.equal(bar.hidden, false, 'the state is still said');
 assert.equal(bar.querySelector('.artifact-review-approve').hidden, true, 'no Approve for a remote');
 assert.equal(bar.querySelector('.artifact-review-changes').hidden, true, 'no Request changes for a remote');
-assert.match(bar.querySelector('.artifact-review-state').textContent, /own dashboard/, 'and it says where to decide');
+const stateEl = bar.querySelector('.artifact-review-state');
+assert.equal(stateEl.textContent, 'Waiting for your review', 'the status is short: it fits the header, nothing cut off (task #25986)');
+assert.match(stateEl.title, /Approve through this hub is not set up for this computer yet: open it in Settings > Computers/, 'and its hover says where to set it up');
+assert.doesNotMatch(stateEl.textContent + stateEl.title, /own dashboard/, 'the decision is not made on the computer: the hub does it once approved');
 
 await review.open(hex, { server: 'local', board: 'team' });
 assert.equal(bar.querySelector('.artifact-review-approve').hidden, false, "the hub's own machine keeps Approve");
