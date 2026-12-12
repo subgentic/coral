@@ -84,6 +84,7 @@ type boardHandlerBoard struct {
 
 // boardHandlerArtifacts holds the BoardHandler fields that only the artifacts area (artifact_*, artifacts*, edit_send, diff_comments, review_drafts) uses.
 type boardHandlerArtifacts struct {
+	listGate   listGate       // how many builds of the cross-team list run at once (#26161)
 	countCache allCountCache  // the cross-team list's answers to a count-only read (#18623)
 	itemsCache teamItemsCache // the built list of a team's artifacts, kept for a walk of its pages (#13522)
 

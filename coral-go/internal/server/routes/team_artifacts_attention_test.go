@@ -63,6 +63,7 @@ func TestWaitingAndReadFiltersFollowTheVersionsThePersonOpened(t *testing.T) {
 			_, err = k.h.db.ExecContext(ctx, `INSERT INTO artifact_series_opened (person, board_id, series_id, version, opened_at) VALUES ('owner', 'alpha', ?, ?, '2026-11-06T10:00:00Z')`, sid, version)
 			require.NoError(t, err)
 		}
+		k.h.bs.NoteAllArtifactsChanged() // the open route notes the revision; this test writes the row itself, and a kept page is keyed by the revision (task #26161)
 	}
 	has := func(path string) bool {
 		code, out := p.get(t, path, nil)

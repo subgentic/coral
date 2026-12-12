@@ -370,7 +370,7 @@ func TestTheFileOfAnAgentWithoutATeamNamesItsAgent(t *testing.T) {
 }
 
 // #18623: the count-only read of the cross-team list (limit=1, what the dashboard asks on its first load and each tick) is kept per artifacts revision: the second ask walks no team, a write that moves the revision is
-// answered fresh, and a page of rows is never kept.
+// answered fresh. A page of rows is kept the same way, but only fresh (task #26161).
 func TestAllTeamArtifactsCountOnlyReadIsKeptPerRevision(t *testing.T) {
 	srv, h := allTeamArtifactsServer(t)
 	twoTeamsFourResults(t, h)
@@ -391,13 +391,23 @@ func TestAllTeamArtifactsCountOnlyReadIsKeptPerRevision(t *testing.T) {
 	assert.Equal(t, first.Rev, second.Rev)
 
 	drop()
-	getAllTeamArtifacts(t, srv, "?limit=2", http.StatusOK)
-	assert.Greater(t, builds, walked, "a page of two rows is not a count-only read: it is built")
+	page := getAllTeamArtifacts(t, srv, "?limit=2", http.StatusOK)
+	assert.Greater(t, builds, walked, "a page of two rows is built the first time")
+	walked = builds
+	drop()
+	again := getAllTeamArtifacts(t, srv, "?limit=2", http.StatusOK)
+	assert.Equal(t, walked, builds, "the same page asked again is kept (task #26161): no team is walked")
+	assert.Equal(t, page, again)
+	drop()
+	getAllTeamArtifacts(t, srv, "?limit=2&offset=2", http.StatusOK)
+	assert.Greater(t, builds, walked, "another page is another ask: it is built")
 
 	completeWithArtifacts(t, h, "alpha", "A three", []board.TaskArtifact{{Name: "alpha-3.md", Content: "text of alpha-3.md"}}) // moves the revision
 	drop()
 	third := getAllTeamArtifacts(t, srv, "?limit=1", http.StatusOK)
 	assert.Equal(t, 5, third.Total, "a write that moves the revision is counted at once")
+	fresh := getAllTeamArtifacts(t, srv, "?limit=2", http.StatusOK)
+	assert.Equal(t, 5, fresh.Total, "a kept page is not handed out after a write moved the revision (task #26161)")
 	assert.NotEqual(t, first.Rev, third.Rev)
 }
 

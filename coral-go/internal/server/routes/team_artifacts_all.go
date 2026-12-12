@@ -112,9 +112,17 @@ func (h *BoardHandler) ListAllTeamArtifacts(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	artifactsRev := h.bs.ArtifactsRevision("") // read BEFORE the data: a write during the build leaves the kept answer older than the next token
-	countKey, countable := countKeyFor(r, artifactsRev, vals.Encode(), limit, offset, vals.Get("cursor") != "")
+	countKey, rowsAsk := countKeyFor(r, artifactsRev, vals.Encode(), limit, offset, vals.Get("cursor") != "")
+	if info, err := os.Stat(filepath.Join(h.coralDir, "artifacts", "uploads")); err == nil {
+		countKey.uploads = info.ModTime().UnixNano()
+	}
 	builtAt := h.itemsCache.clock()
 	build := func(r *http.Request) (map[string]any, string) {
+		release, ok := h.listGate.acquire(r.Context()) // at most maxAllListBuilds walk at once: each holds a copy of every row (task #26161)
+		if !ok {
+			return nil, "could not list artifacts"
+		}
+		defer release()
 		projects, err := h.bs.ListProjects(r.Context())
 		if err != nil {
 			return nil, "could not list artifacts"
@@ -295,14 +303,13 @@ func (h *BoardHandler) ListAllTeamArtifacts(w http.ResponseWriter, r *http.Reque
 		_ = json.NewEncoder(w).Encode(res.resp)
 		return res.resp, res.msg
 	}
-	if !countable {
-		built(build)
-		return
-	}
 	// A count-only ask is answered from what was kept whenever there is something (#25824): a fresh answer as it is, a stale one while a single background build makes the next. Only the very first ask of a
 	// key walks, and the asks that arrive together share that walk.
 	for {
 		resp, state := h.countCache.get(countKey, builtAt)
+		if rowsAsk && state == countStale { // a page of rows is never handed out stale: it is built again (one build for the asks that arrive together)
+			resp, state = nil, countNone
+		}
 		if state == countFresh {
 			writeJSON(w, http.StatusOK, resp)
 			return
