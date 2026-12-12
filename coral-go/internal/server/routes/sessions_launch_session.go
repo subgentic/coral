@@ -652,20 +652,19 @@ func launchDirError(dir string) string {
 	return launchDirPermissionError(abs)
 }
 
-// readLaunchDir and launchOS are what launchDirPermissionError reads and compares (tests replace them).
-var (
-	readLaunchDir = os.ReadDir
-	launchOS      = runtime.GOOS
-)
-
 // launchDirPermissionError reads the folder as Coral does and, when the system refuses (on a Mac: the folder is Desktop, Documents, Downloads, iCloud Drive or a removable drive and the person has not
 // let Coral see it, so the agent started there dies at once with "Operation not permitted" or "Unexpected"), answers a sentence that names the folder and the switch to flip. Only a permission refusal
 // counts: any other read error is left to the agent. Coral changes no system setting itself.
 func launchDirPermissionError(dir string) string {
-	if _, err := readLaunchDir(dir); err == nil || !errors.Is(err, fs.ErrPermission) {
+	return launchDirPermissionErrorOn(dir, os.ReadDir, runtime.GOOS)
+}
+
+// launchDirPermissionErrorOn is launchDirPermissionError with the folder read and the system passed in, so a test gives its own without changing anything the package's other tests share.
+func launchDirPermissionErrorOn(dir string, readDir func(string) ([]os.DirEntry, error), goos string) string {
+	if _, err := readDir(dir); err == nil || !errors.Is(err, fs.ErrPermission) {
 		return ""
 	}
-	if launchOS == "darwin" {
+	if goos == "darwin" {
 		return fmt.Sprintf("macOS is not letting Coral open %s, so an agent started there would stop at once (\"Operation not permitted\"). Open System Settings > Privacy & Security > Files & Folders (or Full Disk Access) and turn Coral on, then try again.", dir)
 	}
 	return fmt.Sprintf("Coral has no permission to open %s: give this user read access to it, then try again.", dir)

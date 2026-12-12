@@ -36,17 +36,22 @@ func keepCodexScreens(live map[string]bool) {
 
 // codexFullAccessOffNote is the key's value for a Codex row: the chip the dashboard draws as it is ({key, text, title, policy}: a quiet note, not a warning), or nil.
 func codexFullAccessOffNote(sid string, ex liveExtra) any {
-	if !codexFullAccessOff(sid, ex) {
+	return codexFullAccessOffNoteWith(sid, ex, agent.CodexFullAccessProbe)
+}
+
+// codexFullAccessOffNoteWith is codexFullAccessOffNote with the computer's Full access probe passed in (nil: no policy known), so a test gives its own without changing the package's shared one.
+func codexFullAccessOffNoteWith(sid string, ex liveExtra, probe func() bool) any {
+	if !codexFullAccessOff(sid, ex, probe) {
 		return nil
 	}
 	return map[string]any{"key": "Mode: ", "text": "Approve for me", "title": agent.CodexFullAccessOffNote, "policy": true}
 }
 
-func codexFullAccessOff(sid string, ex liveExtra) bool {
+func codexFullAccessOff(sid string, ex liveExtra, probe func() bool) bool {
 	if _, seen := codexRefusedOnScreen.Load(sid); seen {
 		return true
 	}
-	if agent.CodexFullAccessProbe == nil || !agent.CodexFullAccessProbe() {
+	if probe == nil || !probe() {
 		return false
 	}
 	sandbox, approval := codexLaunchPair(ex.Flags, ex.Capabilities, ex.PermissionMode, ex.KeepFull)
