@@ -83,6 +83,7 @@ export async function showSettingsModal(group, { current = () => true } = {}) {
     wireSettingsAutosave(modalEl);
     setPayloadAtOpen(payloadNow());
     document.getElementById("settings-modal").style.display = "flex";
+    importOnce('./settings_history.js').then(m => m.opened()).catch(() => {}); // Back and Forward through Settings and its sections (task #25903)
 }
 
 

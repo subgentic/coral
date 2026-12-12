@@ -12,8 +12,8 @@ import (
 // force-quit Coral's tmux, #12836).
 func TestMacMenusCarryQuitHideCloseAndMinimize(t *testing.T) {
 	menus := macAppMenus()
-	if len(menus) != 2 || menus[0].Role != "app" || menus[0].Title != "Coral" || menus[1].Role != "window" || menus[1].Title != "Window" {
-		t.Fatalf("want the App menu (Coral) and the Window menu: %+v", menus)
+	if len(menus) != 3 || menus[0].Role != "app" || menus[0].Title != "Coral" || menus[1].Title != "History" || menus[2].Role != "window" || menus[2].Title != "Window" {
+		t.Fatalf("want the App menu (Coral), History and the Window menu, in that order: %+v", menus)
 	}
 	type want struct {
 		title, action string
@@ -25,6 +25,8 @@ func TestMacMenusCarryQuitHideCloseAndMinimize(t *testing.T) {
 		"opt+h": {"Hide Others", "hideOtherApplications:", targetApp}, // Opt+Cmd+H
 		"w":     {"Close", "performClose:", targetResponder},          // Cmd+W: what the red close button does
 		"m":     {"Minimize", "performMiniaturize:", targetResponder},
+		"[":     {"Back", "goBack:", targetResponder},       // Cmd+[: the WKWebView's own Back (task #25903)
+		"]":     {"Forward", "goForward:", targetResponder}, // Cmd+]
 	}
 	seen := map[string]bool{}
 	for _, m := range menus {

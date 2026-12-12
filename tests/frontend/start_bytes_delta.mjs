@@ -35,7 +35,8 @@ export const ACCEPTED_START_CSS = 106343;
 // under a tall box), against 87a3581845 (395339 -> 395414); start CSS unchanged. Re-measured on the v2.1.39 trial on top of #25710: 393735 -> 393779 (+44, DevOps Release Prep 04:45Z, go1.26.11). Remove once main carries it.
 // Task #25794: Orchestrator approved 2026-12-11 06:58Z, +169 gz for the per-row record that lets the Inbox Tasks and Chats tables keep unchanged rows (data_table.js); the reuse code itself is lazy. Measured on the v2.1.39 trial b28484dd43: 393813 -> 393982; start CSS unchanged. Remove once main carries it.
 // Task #25904: Orchestrator approved 2026-12-11 20:02Z, +44 gz so Shift+Enter in a Claude, Codex or Gemini terminal is a new line (xterm_renderer.js key handler), against b3be8f2b9a (393997 -> 394040); start CSS unchanged.
-export const ACCEPTED_START_APP = 394040;
+// Task #25903: Orchestrator approved 2026-12-12 03:58Z, +11 gz for Cmd+[ / Cmd+] back and forward through overlays and Settings (overlay_history.js), measured on the v2.1.41 trial on top of #25974 against 285770e322: 394049; start CSS unchanged. Remove once main carries it.
+export const ACCEPTED_START_APP = 394051;
 
 export function compare(base, head, acceptedCss = 0, acceptedApp = 0) {
     const grew = head.app > Math.max(base.app, acceptedApp) || head.css > Math.max(base.css, acceptedCss);

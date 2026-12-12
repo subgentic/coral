@@ -44,6 +44,12 @@ func macAppMenus() []appMenu {
 			// server and its agents belong to the tray, which keeps them running, as when the window's close button is pressed. The tray's own Quit is what stops them.
 			{Title: "Quit Coral", Key: "q", Action: "coralQuit:", Target: targetQuit},
 		}},
+		// Back and Forward through the dashboard's pages (task #25903, the Operator: "Cmd+[ and Cmd+] should go back and forth through the history of actions"): the WKWebView's own
+		// goBack: and goForward:, on the responder chain (the web view is in it), as Safari's. Each page the person opens is a history entry (nav.js), so they step through those.
+		{Title: "History", Items: []menuItem{
+			{Title: "Back", Key: "[", Action: "goBack:", Target: targetResponder},
+			{Title: "Forward", Key: "]", Action: "goForward:", Target: targetResponder},
+		}},
 		{Title: "Window", Role: "window", Items: []menuItem{
 			{Title: "Minimize", Key: "m", Action: "performMiniaturize:", Target: targetResponder},
 			{Title: "Close", Key: "w", Action: "performClose:", Target: targetResponder}, // the red close button's own action
