@@ -29,9 +29,9 @@ const { install: installNA, stubModels, stubCliChecks } = require('./helpers/new
             } catch (e) { problems.push(name + ': ' + e.message.slice(0, 300) + ' / got ' + JSON.stringify(await ev(`document.getElementById('launch-recap')?.textContent`))); }
         };
         await why('Bypass narrowed by a Shell rule', 'codex', 'bypassPermissions', false, { allow: ['shell'], deny: ['git_write'] }, 'narrow this mode to workspace writes, asks first');
-        // Default is Auto for Codex since #21335 (the server's CodexModeNote/CodexAutoNote say so): Shell with no limits and nothing at all run Auto's own flags, so the reason is Auto's; a file_read-only role narrows it, said in words.
+        // Default is Auto for Codex since #21335 (the server's CodexModeNote/CodexAutoNote say so): Shell with no limits runs Auto's own review flags, and nothing at all runs full access (#26030), so each reason is Auto's; a file_read-only role narrows it, said in words.
         await why('Default plus Shell, no limits: Auto (#21335)', 'codex', 'default', false, { allow: ['shell'] }, "Auto (and Default, which is Auto for Codex) uses Codex's own auto-review");
-        await why('Default with nothing: Auto (#21335)', 'codex', 'default', false, null, "Auto (and Default, which is Auto for Codex) uses Codex's own auto-review");
+        await why('Default with nothing: Auto, full access (#21335, #26030)', 'codex', 'default', false, null, 'Auto (and Default, which is Auto for Codex) runs Codex with full access: no sandbox and no approvals');
         await why('Default narrowed by file_read', 'codex', 'default', false, { allow: ['file_read'] }, "Default is Auto for Codex, and the agent's capabilities narrow it to read-only");
         await why('Full access kept', 'codex', 'plan', true, { allow: ['shell'], deny: ['git_write'] }, 'Full access is kept for this agent');
         await why('Bypass as chosen: no reason line', 'codex', 'bypassPermissions', false, null, '');

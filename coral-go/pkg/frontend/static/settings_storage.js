@@ -64,7 +64,7 @@ async function readArtifactStoreSize({ fresh = false } = {}) {
         const artNode = document.createElement('span');
         artNode.textContent = art;
         if (atLimit) artNode.dataset.state = 'warn';
-        const rest = d.diffs_measured === false ? ['Use Recount storage to measure saved diffs.'] : [`Diffs: ${_gib((d.task_diffs?.bytes || 0) + (d.session_diffs?.bytes || 0))} in ${plural((d.task_diffs?.files || 0) + (d.session_diffs?.files || 0), 'file', 'files', { localized: true })}`];
+        const rest = d.diffs_measured === false ? ['Recount storage measures saved diffs.'] : [`Diffs: ${_gib((d.task_diffs?.bytes || 0) + (d.session_diffs?.bytes || 0))} in ${plural((d.task_diffs?.files || 0) + (d.session_diffs?.files || 0), 'file', 'files', { localized: true })}`];
         out.replaceChildren(artNode, ...rest.flatMap(l => [document.createElement('br'), l]));
         showReceivedCap(d.received);
         importOnce('./received_cap_notice.js').then(m => m.checkReceivedCap({ inSettings: true, received: d.received, onReceived: showReceivedCap })).catch(() => {});

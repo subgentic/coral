@@ -72,7 +72,8 @@ const DATABASE = 'The sessions database is damaged (page 12 is corrupt). Stop Co
         assert.ok(row.folded.shownWords <= 16, 'folded, the row is one short line: ' + JSON.stringify(row.folded));
         assert.deepEqual([row.folded.detailHidden, row.folded.expanded, row.folded.label, row.folded.controls], [true, 'false', 'How to fix it', 'settings-tools-folder-detail']);
         assert.deepEqual(row.opened, { detailHidden: false, expanded: 'true', label: 'Show less', detailShown: true });
-        assert.ok(/install Coral with the installer/.test(row.text) && /Program Files/.test(row.text), 'the detail still says the one thing that fixes it: ' + row.text);
+        assert.ok(/use the installer/.test(row.text) && /Program Files/.test(row.text) && /move this folder somewhere only you can write/.test(row.text), // Windows PR #346: the installer, or a folder only you can write
+            'the detail still says the one thing that fixes it: ' + row.text);
         assert.ok(/can be changed by Users, Everyone, not only by an administrator/.test(row.text) && row.text.includes('C:\\Users\\someone\\Coral\\tools'), 'and names the folder and who can change it: ' + row.text);
         assert.ok(!/hooks/.test(row.text), 'plain words, not the word hooks');
         assert.ok(row.right <= row.vw + 1, 'the row fits a phone width');
