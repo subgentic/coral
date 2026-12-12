@@ -13,13 +13,14 @@ import { isPhoneLayout } from './phone_layout.js';
 const [{ groupBody, setFold, swapRows, taskState }, { taskFacts }] = await Promise.all([importOnce('./inbox_row.js'), importOnce('./inbox_row_tasks.js')]);
 import { loadStyles } from './lazy_styles.js';
 await loadStyles('needs_ledger.css');
+const { seenAt } = await importOnce('./wait_first_seen.js');
 const folds = new Map(), openStories = new Set(); // openStories: `${team}#${task}` whose story is shown under its task row (#14444, kept across redraws)
 let groupBodyId = 0;
 const keepFold = (key, open) => { if (!folds.has(key) && folds.size >= 500) folds.delete(folds.keys().next().value); folds.set(key, open); };
 const safe = s => markHidden(String(s || ''), { strict: true });
 const button = (label, cls, run) => { const b = el('button', cls, label); b.type = 'button'; b.addEventListener('click', e => { e.stopPropagation(); run(e); }); return b; };
 const icon = (name, label) => { const i = el('span', 'material-icons nl-icon', name); if (label) { i.setAttribute('role', 'img'); i.setAttribute('aria-label', label); } else i.setAttribute('aria-hidden', 'true'); return i; };
-const timeOf = r => Date.parse(r.waiting_since || r.operatorAsk?.at || r.review?.created_at || '') || 0;
+const timeOf = r => Date.parse(r.waiting_since || r.operatorAsk?.at || r.review?.created_at || seenAt(r) || '') || 0; // seenAt: an agent's request that came with no start time, from when this browser first saw it (task #26175)
 const question = r => !!r.operatorAsk || r.waiting_kind === 'ask' || r.waiting_kind === 'question' || /^Wants to know:/i.test(r.waiting_summary || '');
 const permission = r => r.waiting_kind === 'permission' && !question(r);
 // Keep the gesture outside individual ledger nodes: a refresh can replace them between press and lift.
@@ -142,7 +143,7 @@ export function needsLedger(cfg) {
         const c = checks.find(x => r.contains(x.input) && x.input?.closest('.ir-row') === r); if (!c || c.input.disabled) return; pick(c.items, !c.input.checked);
     }, { capture: true });
     // ── rows: the shared row (goal #347, task #22404; spec v5 section 12, mock v4). Every row is rowOf's; the list's own listeners run them (inbox_row.js). The old hooks stay as classes. ──
-    const at = r => r.waiting_since || r.operatorAsk?.at || r.review?.created_at || '';
+    const at = r => r.waiting_since || r.operatorAsk?.at || r.review?.created_at || seenAt(r) || '';
     let shift = false; root.addEventListener('click', e => { if (e.target.matches?.('input[data-ir-ctl=select]')) shift = e.shiftKey; }, true); // the change event has no shiftKey: the click before it does
     function pick(items, on) {
         const key = items.length === 1 ? keyOf(items[0]) : '', visible = [...root.querySelectorAll('.nl-row[data-needs-key]')].filter(n => n.getClientRects().length).map(n => n.dataset.needsKey), from = visible.indexOf(state.anchor), to = visible.indexOf(key);
