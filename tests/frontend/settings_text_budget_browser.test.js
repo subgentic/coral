@@ -23,6 +23,8 @@ const HELP_WORDS = { 'Coral Hub and remote access':80, 'Storage and backup':21+1
 // #22081: Coral Hub and remote access +26 for the pairing box (#21908: its heading, one intro line and the Pair a browser or phone button; 31 words) less the 5 the join-keys note lost: 266 to 292.
 const BUDGET = { ...Object.fromEntries(Object.entries(BEFORE).map(([k,v])=>[k,v+(HELP_WORDS[k]||0)])), Defaults:112 };
 BUDGET['Coral Hub and remote access'] += 26;
+// Task #26045: Teams and Chief +159, the Chief setup (its intro, preview, Manage checks and sources and its eight fields' labels and help), in this pane since 428436bb58 (Nov 13). It mounts after the pane is shown, and the count was taken before it on most runs (251 on a fast one).
+BUDGET['Teams and Chief'] += 159;
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
@@ -63,6 +65,7 @@ BUDGET['Coral Hub and remote access'] += 26;
             await waitFor(`(() => { const p = document.querySelector('#settings-modal .settings-pane:not([hidden])'); return !!p && p.dataset.group === ${JSON.stringify(g.id.replace('settings-tab-', ''))}; })()`, `${g.name} shown`, 4000);
             await waitFor(`!/Loading…|Couldn't read/.test(document.querySelector('#settings-modal .settings-pane:not([hidden])').textContent)`, `${g.name} loaded`, 6000).catch(() => {}); // the count is of the settled pane (a pane that never settles is counted as it is)
             if (g.id === 'settings-tab-notifications') await waitFor(`document.getElementById('settings-inbox-teams')?.children.length > 0`, 'included teams have loaded before counting Notifications', 8000);
+            if (g.id === 'settings-tab-chief') await waitFor(`(() => { const h = document.getElementById('settings-chief-host'); return !!h && !!h.querySelector('.chief-preview .chief-preview-name') && /Serve the Chief page/.test(h.textContent); })()`, 'the Chief setup has mounted before counting Teams and Chief', 8000); // it mounts on its own when the pane is shown (an import and three reads): counted before it, the pane was the team rows alone, and a fast machine counted it with them (task #26045)
             if (g.id === 'settings-tab-network') await waitFor(`!!document.querySelector('#hub-join-keys .hub-key-toolbar')`, 'join keys have loaded before counting Network', 8000);
             await ev(`(() => { const r = document.getElementById('settings-tools-folder-row'); if (r) r.hidden = true; return true; })()`); // the normal state has no warning row: a Windows runner shows it for real (its tools folder is a temp folder), and the 64-word state with it is checked on its own
             const measureWords = () => ev(`(() => { const pane = document.querySelector('#settings-modal .settings-pane:not([hidden])'); let n = 0;

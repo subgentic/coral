@@ -3,7 +3,6 @@
    compact grid of box-then-name pairs, and each field on one line with its label, unit and button (wrapping on a phone). */
 #settings-dropbox .settings-dropbox-filters { border: 0; padding: 0; margin: 14px 0 0; min-width: 0; }
 #settings-dropbox .settings-dropbox-filters legend { padding: 0; margin-bottom: 6px; font-size: var(--fs-md); font-weight: var(--fw-strong); } /* a section of the block: no larger than its title */
-#settings-modal #settings-dropbox-title { margin: 0 0 4px; font-size: var(--fs-lg); font-weight: var(--fw-strong); } /* the block's title, the size of the page's other row titles */
 #settings-modal #settings-dropbox .settings-dropbox-actions .btn { margin: 4px 8px 4px 0; } /* the buttons start at the block's left edge, not indented by the dialog's button margin */
 #settings-dropbox .settings-dropbox-types { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 4px 12px; }
 #settings-modal #settings-dropbox .settings-dropbox-types label { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; margin: 0; cursor: pointer; }
@@ -49,7 +48,7 @@ dialog.dropbox-share-dialog .dropbox-share-choice > span, dialog.dropbox-share-d
 .dropbox-share-dialog .modal-header > .modal-close { flex: none; margin-left: auto; }
 
 /* The app key form (#15638): in the page's own text sizes (13 px, not the browser's 16 px list text), and wrapping so a long step or the field cannot widen the pane at 200% text. */
-#settings-dropbox-key { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 10px 0 0; font-size: var(--fs-base); min-width: 0; }
+#settings-dropbox-key { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 10px 0 0; min-width: 0; } /* its 13 px is settings.css's (task #26045) */
 #settings-dropbox-key > label { margin: 0; }
 #settings-dropbox-key > input { flex: 1 1 12em; min-width: 0; max-width: 100%; box-sizing: border-box; }
 #settings-dropbox-key > .btn { margin: 0; }
@@ -57,8 +56,7 @@ dialog.dropbox-share-dialog .dropbox-share-choice > span, dialog.dropbox-share-d
 #settings-dropbox-key ol { margin: 6px 0 0; padding-left: 20px; }
 #settings-dropbox-key li { margin: 2px 0; overflow-wrap: anywhere; }
 #settings-dropbox-key summary { cursor: pointer; }
-#settings-modal #settings-google-title { margin: 0 0 4px; font-size: var(--fs-lg); font-weight: var(--fw-strong); } /* the block's title on the type scale, the same as Dropbox backup (#20265) */
-#settings-dropbox-key-row { margin: 8px 0 0; font-size: var(--fs-base); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; } /* the quiet "Use your own Dropbox app" line (#24003) */
+#settings-dropbox-key-row { margin: 8px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; } /* the quiet "Use your own Dropbox app" line (#24003) */
 #settings-dropbox-key-row .settings-dropbox-quiet { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: var(--text-secondary); text-decoration: underline; cursor: pointer; }
 #settings-dropbox-key-row .settings-dropbox-quiet:hover { color: var(--text-primary); }
 @media (pointer: coarse) { #settings-dropbox-key-row .settings-dropbox-quiet { min-height: var(--control-touch-height, 44px); } }
