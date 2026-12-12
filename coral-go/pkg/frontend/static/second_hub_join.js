@@ -63,7 +63,7 @@ export function mountSecondHubJoin({ taken = [], onClose = () => {}, opener = nu
         if (way === 'ssh') { url = el('input'); url.type = 'url'; url.autocomplete = 'off'; url.value = draft.url || ''; url.placeholder = 'https://studio.example.com:8420'; f.append(field(`${uid}-url`, 'Coral address', url, 'Where this Hub reaches that Coral: scheme, host and port only.')); }
         else { key = el('input'); key.type = 'password'; key.autocomplete = 'new-password'; key.spellcheck = false; f.append(field(`${uid}-key`, 'Key', key, 'Paste the key shown once on that Coral. Write-only: never shown again here.')); }
         const priv = el('input'); priv.type = 'checkbox'; priv.checked = !!draft.allowPrivate; priv.id = `${uid}-private`; // a computer on your own network (10.x, 192.168.x, a tailnet 100.x) is refused unless this is ticked (task #25981); off for the public internet
-        const pl = el('label', 'shj-choice'), pt = el('span', 'shj-choice-text'); pl.htmlFor = priv.id; pt.append(el('strong', '', 'Allow a private network address'), el('span', 'shj-help', 'Tick it for a computer on your LAN, your tailnet or this computer that you trust. Leave it off for a computer on the public internet.')); pl.append(priv, pt); f.append(pl);
+        const pl = el('label', 'shj-choice'), pt = el('span', 'shj-choice-text'); pl.htmlFor = priv.id; pt.append(el('strong', '', 'Allow a private network address'), el('span', 'shj-help', 'Tick it for a computer on your LAN, your tailnet or this computer that you trust. Leave it off for a computer on the public internet. A plain http address is not encrypted.')); pl.append(priv, pt); f.append(pl);
         const label = el('input'); label.type = 'text'; label.value = draft.label || ''; label.placeholder = 'Studio';
         const lw = field(`${uid}-label`, 'Display name', label, way === 'ssh' ? 'Shown in this Hub\'s computer list.' : ''); lw.firstChild.append(el('span', 'shj-optional', 'optional')); f.append(lw);
         const lv = el('fieldset', 'shj-levels'); lv.append(el('legend', '', 'Access to ask for'));
@@ -91,9 +91,9 @@ export function mountSecondHubJoin({ taken = [], onClose = () => {}, opener = nu
             const r = await call('POST', '/api/servers/join', body);
             if (gone) return;
             if (!r.ok || !r.data.join) { // the mock's own panel: Not connected, what was tried, the reason the Hub got, and one next step (Edit address)
-                draft.id = body.id; const why = said(r, '');
+                draft.id = body.id; const why = said(r, ''), tick = !draft.allowPrivate && /private or reserved/i.test(why) ? ' If it is on your LAN or tailnet, edit it and tick Allow a private network address.' : ''; // the walk's dead end (task #25981): name the choice that fixes it
                 return ended(way === 'ssh' ? 'Could not reach it over SSH' : 'The computer refused the key or could not be reached',
-                    way === 'ssh' ? `Check the address and that you can sign in to it with your SSH agent. This Hub shows the reason it got: ${why || 'none given'}.` : `Check the address and the key. This Hub shows the reason it got: ${why || 'none given'}.`, way === 'ssh' ? 'Edit address' : 'Edit address and key');
+                    (way === 'ssh' ? `Check the address and that you can sign in to it with your SSH agent. This Hub shows the reason it got: ${why || 'none given'}.` : `Check the address and the key. This Hub shows the reason it got: ${why || 'none given'}.`) + tick, way === 'ssh' ? 'Edit address' : 'Edit address and key');
             }
             draft.id = body.id; join = r.data.join; asked = level; allowed = ''; wrong = 0; waiting();
         });
