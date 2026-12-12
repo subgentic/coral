@@ -103,6 +103,7 @@ const TASKS = ['Fix the lock taken twice in the update path of the store', 'Writ
         await ev(`window.switchNavTab('servers'); true`); await waitFor(`!!document.querySelector('#server-row-m2')`, 'the servers list', 8000); await settle(500);
         await scan('servers tab', '#servers-view');
         await ev(`document.querySelector('[data-action=add]').click(); true`); await waitFor(`!!document.querySelector('.ssh-choice[data-way="address"]')`, 'Add computer\'s ways', 8000); await ev(`document.querySelector('.ssh-choice[data-way="address"]').click(); true`); await settle(600);
+        await waitFor(`!!document.querySelector('.shj-advanced')`, 'the join dialog', 8000); await ev(`document.querySelector('.shj-advanced').click(); true`); // the URL and key form is behind the join's Advanced link: one form at a time (task #25982)
         await scan('servers tab, Add form', '#servers-view');
         await ev(`window.switchNavTab('agents'); true`); await settle(400);
         // the artifact viewer with 500 comments, the sheet shut and open

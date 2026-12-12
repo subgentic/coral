@@ -238,8 +238,11 @@ const HUB = `(() => {
             await click(`${body}.querySelector('.back-link')`, 'back');
             await click(`${body}.querySelector('[data-action="add"]')`, 'Add computer');
             await click(`${body}.querySelector('.ssh-choice[data-way="address"]')`, 'Enter address');
-            await waitFor(`!!document.getElementById('servers-url')`, 'the address form', 8000);
-            check(`${label}: Connect by address and key opens the address form`, true);
+            await waitFor(`!!document.querySelector('.shj-dialog') && document.querySelector('.shj-dialog').open`, 'the join dialog', 8000);
+            check(`${label}: Enter address opens the join dialog alone, no page form behind it (task #25982)`, !(await ev(`!!document.getElementById('servers-url')`)));
+            await ev(`document.querySelector('.shj-advanced').click(); true`);
+            await waitFor(`!!document.getElementById('servers-url') && !document.querySelector('.shj-dialog')`, 'the address form', 8000);
+            check(`${label}: Connect by address and key opens the address form (the join's Advanced)`, true);
             check(`${label}: every plan the page left was cancelled on the hub`, (await ev(`window.__hub.deletes`)) >= 1);
         }
     } catch (e) {

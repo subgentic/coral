@@ -278,6 +278,7 @@ function formHtml() {
 }
 
 let _join = null;         // the second-Hub join (second_hub_join.js), mounted with Add computer and loaded then
+let _byForm = false;      // Add computer by address shows one form (task #25982): the join dialog, or the page's URL and key form once its "Advanced" link is chosen
 let _formView = null;     // the add and edit form (settings_view in form mode), drawn into the page after each render of it
 
 /** The form of the page being drawn (settings_view in form mode): the id, the name, the URL, the write-only key and the private-address switch. */
@@ -303,7 +304,8 @@ function mountServerForm(host) {
     _formView.focus(_urlError ? 'url' : adding ? 'id' : 'label');
 }
 
-/** The second-Hub join, a dialog opened with Add computer (#21221, the approved mock). Its module keeps its own state. "Advanced: add by URL and key" closes it and leaves the page's form, as it was. */
+/** The second-Hub join, a dialog opened by Add computer's "Enter address" (#21221, the approved mock), alone: the page's URL and key form is drawn only once its "Advanced: add by URL and key" is chosen,
+ *  and Cancel goes back to Add computer's choice, where the person was (task #25982). Its module keeps its own state. */
 async function mountJoin() {
     const opener = document.activeElement;
     _join = {}; // taken at once: a redraw while the module loads must not open it twice
@@ -311,8 +313,10 @@ async function mountJoin() {
     if (_editing !== '' || !_join) { _join = null; return; }
     _join = mountSecondHubJoin({ taken: _servers.map(x => x.id), opener, onClose: how => {
         _join = null;
-        if (how === 'advanced') { _formView && _formView.focus('id'); return; } // the URL and key form stays on the page
-        _editing = null; _draft = null; _formError = ''; _urlError = ''; render(); if (how === true) load && load();
+        if (how === 'advanced') { _byForm = true; render(); return; } // the URL and key form, in its place on the page (it takes the focus)
+        _editing = null; _draft = null; _formError = ''; _urlError = '';
+        if (how === false) _ssh = { mode: 'choose', way: 'address' }; // Cancel or Escape: back to the choice, on Enter address
+        render(); if (how === true) load && load();
     } });
 }
 
@@ -337,9 +341,9 @@ async function mountSsh() {
         const mod = await importOnce('./server_ssh_connect.js', 'Add computer');
         if (!_ssh || !slot.isConnected) return;
         const done = () => { closeSsh(); _focusNext = 'row'; render(); load && load(); };
-        const pick = (way) => { closeSsh(); if (way === 'address') { _editing = ''; _formError = ''; _urlError = ''; _draft = null; } else _ssh = { mode: way }; render(); };
+        const pick = (way) => { closeSsh(); if (way === 'address') { _editing = ''; _byForm = false; _formError = ''; _urlError = ''; _draft = null; } else _ssh = { mode: way }; render(); };
         _sshView = _ssh.mode === 'choose'
-            ? mod.mountAddChooser(slot, { onPick: pick })
+            ? mod.mountAddChooser(slot, { onPick: pick, focus: _ssh.way })
             : mod.mountSshConnect(slot, { onClose: done, onChanged: () => { load && load(); }, onPick: pick, onOpen: label => { const hit = _servers.find(x => (x.label || x.id) === label); closeSsh(); if (hit) { _open = hit.id; _focusNext = 'back'; } else _focusNext = 'row'; render(); load && load(); } });
         return;
     }
@@ -382,7 +386,7 @@ function render() {
         : `${many && _editing === null ? topBar : ''}
             ${table}
             ${!remotes.length && !_loadError ? `<p class="empty-state empty-state-tight">${serversFiltered() ? 'No computers match this search.' : 'No other computers connected yet. Add one to see its agents here.'}</p>` : ''}
-            ${_editing !== null ? formHtml() : many ? '' : '<div class="servers-form-actions"><button type="button" class="btn btn-primary" data-action="add">Add computer</button></div>'}`;
+            ${_editing !== null ? (_editing === '' && !_byForm ? '' : formHtml()) : many ? '' : '<div class="servers-form-actions"><button type="button" class="btn btn-primary" data-action="add">Add computer</button></div>'}`;
     m.innerHTML = `${_open && page ? '' : '<div class="servers-intro"><p class="servers-intro-line">Computers whose agents and teams appear in this hub.</p><details class="servers-intro-more"><summary>About API keys</summary><p>The hub stores each computer\'s API key (encrypted); a key grants full control of that computer.</p></details></div>'}
             ${_loadError ? `<div class="servers-form-error" role="alert">${escapeHtml(_loadError)}</div>` : ''}
             ${body}`;
@@ -406,7 +410,7 @@ function render() {
         if (el) el.focus();
     }
     if (_editing !== null) { const host = m.querySelector('#servers-form-host'); if (host) mountServerForm(host); }
-    if (_editing === '' && !_join) mountJoin();
+    if (_editing === '' && !_byForm && !_join) mountJoin();
 }
 
 function setBusy(id, on) { if (on) _busy.add(id); else _busy.delete(id); }
@@ -447,7 +451,7 @@ async function onClick(e) {
     if (action === 'open') { _open = id; forgetSignedDevices(id); _confirmDelete = null; _focusNext = 'back'; return render(); }
     if (action === 'back') { const was = _open; _open = null; _editing = null; _confirmDelete = null; _formError = ''; _urlError = ''; _draft = null; _focusNext = was || 'row'; return render(); }
     if (action === 'add') { closeSsh(); _ssh = { mode: 'choose' }; return render(); } // Add computer asks how the computer is reached first (task #25318); "Connect by address and key" opens the form below
-    if (action === 'add-address') { closeSsh(); _editing = ''; _formError = ''; _urlError = ''; _draft = null; return render(); }
+    if (action === 'add-address') { closeSsh(); _editing = ''; _byForm = false; _formError = ''; _urlError = ''; _draft = null; return render(); }
     if (action === 'edit') { _editing = id; _formError = ''; _urlError = ''; _draft = null; _confirmDelete = null; return render(); }
     if (action === 'cancel-form') { _editing = null; _formError = ''; _urlError = ''; _draft = null; return render(); }
     if (action === 'delete') { _confirmDelete = id; return render(); }
