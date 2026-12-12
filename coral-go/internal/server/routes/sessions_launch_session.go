@@ -680,7 +680,7 @@ func launchDirPermissionErrorOn(dir string, readDir func(string) error, goos str
 		return ""
 	}
 	if goos == "darwin" {
-		return fmt.Sprintf("macOS is not letting Coral open %s, so an agent started there would stop at once (\"Operation not permitted\"). Open System Settings > Privacy & Security > Files & Folders (or Full Disk Access) and turn Coral on, then try again.", dir)
+		return fmt.Sprintf("macOS is not letting Coral open %s, so an agent started there would stop at once (\"Operation not permitted\"). In macOS System Settings, open Privacy & Security, then Files & Folders (or Full Disk Access), and turn Coral on; then try again.", dir)
 	}
 	return fmt.Sprintf("Coral has no permission to open %s: give this user read access to it, then try again.", dir)
 }
