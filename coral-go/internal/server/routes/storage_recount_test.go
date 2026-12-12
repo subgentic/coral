@@ -68,19 +68,16 @@ func TestStorageRecountsShareOneJobAndCancelWhenAllViewsClose(t *testing.T) {
 
 func TestStorageOrdinaryGetDoesNotRecount(t *testing.T) {
 	r := newPruneRig(t)
-	diffSizes.Lock()
-	diffSizes.dir = r.h.cfg.CoralDir()
-	diffSizes.at = time.Time{}
-	diffSizes.Unlock()
+	diffs := &diffSizeCache{dir: r.h.cfg.CoralDir()}
 	response := httptest.NewRecorder()
-	r.h.getArtifactStore(response, httptest.NewRequest("GET", "/api/system/artifact-store", nil))
+	r.h.getArtifactStoreUsing(response, httptest.NewRequest("GET", "/api/system/artifact-store", nil), diffs)
 	require.Equal(t, 200, response.Code)
 	var body map[string]any
 	require.NoError(t, json.Unmarshal(response.Body.Bytes(), &body))
 	require.EqualValues(t, 0, body["received"].(map[string]any)["bytes"])
 	require.NotContains(t, body["detail"], "by_age")
-	diffSizes.Lock()
-	at := diffSizes.at
-	diffSizes.Unlock()
+	diffs.Lock()
+	at := diffs.at
+	diffs.Unlock()
 	require.True(t, at.IsZero(), "ordinary GET walked the diff folders")
 }
