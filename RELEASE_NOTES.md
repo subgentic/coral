@@ -1,5 +1,63 @@
 # Release Notes
 
+## v2.1.41 — Needs you at phone width, Add computer, Back and Forward, and plain error words
+
+Task numbers in brackets. Built on v2.1.40. A prerelease until the Operator approves it.
+
+### Changes
+
+#### What you will notice first
+
+- **Needs you at 390 px no longer flickers**: the "computer not approved" row stays while its next refusal is read, the list stays off the empty card while a computer is hidden, and a whole-holder redraw keeps the rows (#25974, #26006, #26018). A Hub's Needs you shows one plain row for each computer whose items stay hidden until this Hub is approved there (#25971).
+- **Add computer** accepts a private network address from its main form ("Allow a private network address"), and Enter address shows one form with Cancel back to the choice (#25981, #25982). The help says "this computer" (#25981). Connect over SSH reads the API key itself; the paste field is only the fallback, and a PATH or fixed-list `coral` is vetted like the listener's program (#25919, #25928).
+- **A refused request shows plain words, never the raw code**, across the dashboard and the Hub views (#26010).
+- **Back and Forward through Coral's pages**: Cmd+[ and Cmd+] in the Mac History menu, with Settings sections and the artifact viewer taking history entries (#25903, #26000).
+- **Calendar**: on Chats the sidebar's search moves the dots and the count shows the total at once (#26023); on a desktop the month floats over the left sidebar, not the list (#25882). Its files load on first use, not at start, and Teams and the lists without a Calendar draw their toolbar at once (#25881, #25977).
+- **A picture in a Hub board question loads**: it is read from the computer that asked (#26032).
+- **New team**: the Members step's Default model entry no longer names a model the launch does not pass (#26020); a tmux pane gets the fresh-pane settle window, and the failure dialog offers CLI paths only for a CLI failure, which ends the "-zsh" refusal on a new Orchestrator (#25906); with no provider installed it says what to install and puts the keyboard on the install choices (#25988); on a remote computer `~` means that computer's home (#25983).
+
+#### Mac app
+
+- The App and Window menus exist, so Cmd+Q, Cmd+W and Cmd+H work (#25902).
+- A window that dies while starting after an update is started again, a quiet relaunch is said, and the relaunch follows only the tray's own startup window (#25923, #25932).
+- Opening an agent by keyboard puts the keyboard in its message box (#25989). Shift+Enter in a Claude, Codex or Gemini terminal is a new line, not a submit (#25904).
+
+#### Hub, Needs you and lists
+
+- Needs you lists files that agents on no team sent for review (#25951).
+- A Hub's Needs you uses plain words for a computer the Hub is not approved on (#25986), and Hub Activity says the true reason when a computer gave no record (#25987).
+- A full Saved list is one plain line, from Coral and through the Hub (#25967).
+- Review decisions say nothing of earlier versions that could not be read or cleared (#25886).
+
+#### Live (server side)
+
+- A phone can Stop a Live link, the one Live action through the Hub; the Hub answers with the outcome only (#25887, #25896).
+- Viewers match the deployed Hub's answers and the link is made on the Hub (#25883, #25891); a viewer's kept name can be forgotten, viewers are counted in parallel and the kept file is written atomically (#25890).
+- A pasted Hub link is stopped here with a note to stop it from the Hub, and the Hub is told when a link stops (#25947).
+- The one-agent Live button and screens are not in this release.
+
+#### Agents and the command line
+
+- A task whose owner's question to the Operator is open counts as waiting on the Operator: no no-activity alert (#25914). A reply ends its author's wait, and an ended or replaced session ends its wait instead of timing out (#25913).
+- `coral open` signs in to the Coral of its own data folder and takes `--port` (#25965).
+- `coral-board upload --goal` never links an unrelated task, `task amend --body-file` exists, and the revision error is clearer (#25915). `task` takes `--after-review continue`, which lets an approved task go back to its owner (#25916).
+- `coral --help` says how to start a Hub, `hub-owner-secret` help leads with the hidden prompt, and the approvals page lists the steps (#25984, #25985, #25995).
+
+### Under the hood
+
+- Restart is guarded: both routes start the agent with a new session id and settings file (#25963).
+- The static budget accepts +44 gz for Shift+Enter in the terminal (#25904).
+- `source_readers.json` maps `saved_cap_test.go` to `saved_full.js` (#25967).
+
+### Test and gate fixes in this release
+
+- Fixed: `needs_remove_wait` (#25898), `artifact_source` (#25946), `inbox_approve_series_quiet` (#25962), `nav_team_page_browser` (#25994), `artifact_html_new_tab` (#26009), the four guard tests and the `countAll` flake (#25939), `team_launch_failures_cli_button` now runs in cloud checks (#25937), `ci_telemetry_census` starts no Coral in `server_owner_secret` (#25984), the refused-Hub suites read plain words (#26010), and the last Wait-for-navigation fix (#26060).
+
+### Known issues
+
+- Downgrading to v2.1.38 is not clean (the stored times are in one format since v2.1.39, #25671); stay on v2.1.41 or restore the data folder from before the upgrade.
+- Share by email does nothing until `DROPBOX_SHARE_APP_KEY` is set. Share to Google is experimental and off by default.
+
 ## v2.1.40 — Calendar filter, Windows Firewall notice, and smoother lists
 
 Task numbers in brackets. Built on v2.1.39. A prerelease until the Operator approves it.
