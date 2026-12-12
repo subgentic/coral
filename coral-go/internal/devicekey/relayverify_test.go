@@ -200,3 +200,86 @@ func TestARelaySigValueIsParsedStrictly(t *testing.T) {
 		assert.ErrorIs(t, err, devicekey.ErrBadForm, name)
 	}
 }
+
+// #21890 slice 5a: the stores. A grant authorizes nothing until the person here keeps it; a renewal replaces the old grant at Keep; a revoke takes effect on the very next relay; the revoke list refuses a same-owner key at once.
+func TestAKeptGrantFromTheStoreAuthorizesAndARevokeEndsItAtOnce(t *testing.T) {
+	r := newRelayRig(t)
+	ctx := context.Background()
+	foreign := newSigner(t)
+	fo := &ocRig{rig: r.rig, anchor: foreign}
+	foreignCert := fo.computerCert(r.key, ccOptsT{signKey: foreign.priv, mut: func(c *devicekey.ComputerCert) { c.OwnerKID = foreign.kid }})
+	clock := t0
+	r.rv.Grants = devicekey.StoreRelayGrants{S: r.ss, Now: func() time.Time { return clock }}
+	send := func() error {
+		in, _ := r.relay(t, r.computer, clock, nil)
+		in.Cert = foreignCert
+		return r.rv.VerifyRelay(ctx, in, clock)
+	}
+	g := devicekey.RelayGrant{GrantingOwnerKID: r.anchor.kid, GranteeSigFP: r.key.Fingerprint(), GranteeHubID: ccHub, GranteeServerID: ccServer, Kinds: devicekey.KindMessage, Boards: []string{"beta"}, NotBefore: t0.Unix() - 60, NotAfter: t0.Unix() + 86400, Epoch: 1}
+
+	id, err := r.ss.AddRelayGrant(ctx, devicekey.RelayGrantRowOf(g), t0)
+	require.NoError(t, err)
+	assert.ErrorIs(t, send(), devicekey.ErrNotGranted, "a grant nobody kept authorizes nothing")
+	require.NoError(t, r.ss.KeepRelayGrant(ctx, id, t0))
+	require.NoError(t, send())
+
+	// a renewal is a new row: it takes over only when kept, and the old one ends then
+	g2 := g
+	g2.Boards = []string{"gamma"}
+	id2, err := r.ss.AddRelayGrant(ctx, devicekey.RelayGrantRowOf(g2), t0)
+	require.NoError(t, err)
+	require.NoError(t, send(), "the old grant still stands until the new one is kept")
+	require.NoError(t, r.ss.KeepRelayGrant(ctx, id2, t0))
+	assert.ErrorIs(t, send(), devicekey.ErrNotGranted, "the renewal replaced the old grant's boards")
+
+	require.NoError(t, r.ss.RevokeRelayGrant(ctx, id2, t0))
+	g3 := g
+	id3, err := r.ss.AddRelayGrant(ctx, devicekey.RelayGrantRowOf(g3), t0)
+	require.NoError(t, err)
+	require.NoError(t, r.ss.KeepRelayGrant(ctx, id3, t0))
+	require.NoError(t, send())
+	require.NoError(t, r.ss.RevokeRelayGrant(ctx, id3, t0))
+	assert.ErrorIs(t, send(), devicekey.ErrNotGranted, "a revoke takes effect on the next relay")
+	assert.ErrorIs(t, r.ss.RevokeRelayGrant(ctx, id3, t0), store.ErrUnknownRelayGrant, "already ended")
+	assert.ErrorIs(t, r.ss.KeepRelayGrant(ctx, id3, t0), store.ErrUnknownRelayGrant, "an ended grant is never revived")
+
+	// after its window it stands no more
+	id4, err := r.ss.AddRelayGrant(ctx, devicekey.RelayGrantRowOf(g), t0)
+	require.NoError(t, err)
+	require.NoError(t, r.ss.KeepRelayGrant(ctx, id4, t0))
+	clock = t0.Add(25 * time.Hour)
+	assert.ErrorIs(t, send(), devicekey.ErrNotGranted)
+	all, err := r.ss.ListRelayGrants(ctx)
+	require.NoError(t, err)
+	assert.Len(t, all, 4)
+}
+
+func TestTheRevokeListRefusesASameOwnerComputerKeyAtOnce(t *testing.T) {
+	r := newRelayRig(t)
+	ctx := context.Background()
+	r.rv.Revoked = devicekey.StoreRevoked(r.ss)
+	in, _ := r.relay(t, r.computer, t0, nil)
+	require.NoError(t, r.rv.VerifyRelay(ctx, in, t0))
+	require.NoError(t, r.ss.AddComputerRevoke(ctx, r.anchor.kid, r.key.Fingerprint(), 7, t0.Unix()))
+	again, _ := r.relay(t, r.computer, t0, nil)
+	assert.ErrorIs(t, r.rv.VerifyRelay(ctx, again, t0), devicekey.ErrCertNotAllowed)
+	require.NoError(t, r.ss.AddComputerRevoke(ctx, r.anchor.kid, r.key.Fingerprint(), 3, t0.Unix())) // a lower epoch changes nothing
+	revoked, err := r.ss.ComputerRevoked(ctx, r.anchor.kid, r.key.Fingerprint())
+	require.NoError(t, err)
+	assert.True(t, revoked)
+	none, err := r.ss.ComputerRevoked(ctx, r.anchor.kid, fp("other"))
+	require.NoError(t, err)
+	assert.False(t, none)
+}
+
+func TestTheGrantTableIsBounded(t *testing.T) {
+	r := newRelayRig(t)
+	ctx := context.Background()
+	g := devicekey.RelayGrant{GrantingOwnerKID: r.anchor.kid, GranteeSigFP: fp("x"), GranteeHubID: ccHub, GranteeServerID: "s", Kinds: 1, Boards: []string{"a"}, NotBefore: 1, NotAfter: 2, Epoch: 1}
+	for i := 0; i < store.RelayGrantCap; i++ {
+		_, err := r.ss.AddRelayGrant(ctx, devicekey.RelayGrantRowOf(g), t0)
+		require.NoError(t, err)
+	}
+	_, err := r.ss.AddRelayGrant(ctx, devicekey.RelayGrantRowOf(g), t0)
+	assert.ErrorIs(t, err, store.ErrRelayGrantLimit)
+}
