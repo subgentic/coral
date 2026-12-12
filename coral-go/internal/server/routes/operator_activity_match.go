@@ -4,8 +4,11 @@ import (
 	"context"
 	"net/url"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
+	"sync/atomic"
+	"time"
 
 	"github.com/subgentic/coral/internal/board"
 )
@@ -125,10 +128,45 @@ func activityMatchOf(q url.Values) activityMatch {
 	return m
 }
 
-// needsRows is whether the browser's filters ask more than the SQL filter can: the rows are then read and matched one by one.
+// needsRows is whether the browser's filters ask more than SQL can say: a search, an agent, a goal by its title or a kind. The rows are then read and matched one by one, and
+// only in a window of at most activityRowWindow (task #26037). The Decision filter, the Important view and the rows the folder never draws are SQL (inSQL).
 func (m activityMatch) needsRows() bool {
-	return m.q != "" || m.agent != "" || m.goal != "" || m.decision != "" || len(m.kinds) > 0 || m.important
+	return m.q != "" || m.agent != "" || m.goal != "" || len(m.kinds) > 0
 }
+
+// inSQL puts on f what the browser's filters say about the action alone: chat_send never (shown), the Important view's noise (unless an action is picked, as the browser does) and
+// the actions that record the decision asked for. keep still checks them on a row read one by one; the SQL only reads fewer rows.
+func (m activityMatch) inSQL(f *board.ActivityFilter) {
+	if m.shown {
+		f.NotActions = append(f.NotActions, activityHidden)
+	}
+	if m.important && !m.action {
+		for a := range activityNoise {
+			f.NotActions = append(f.NotActions, a)
+		}
+		sort.Strings(f.NotActions)
+	}
+	if m.decision != "" {
+		f.Actions = []string{}
+		for a := range activityActionLabel {
+			if activityDecisionOf(a) == m.decision {
+				f.Actions = append(f.Actions, a)
+			}
+		}
+		for a := range activityDecisionAlias {
+			if _, listed := activityActionLabel[a]; !listed && activityDecisionOf(a) == m.decision {
+				f.Actions = append(f.Actions, a)
+			}
+		}
+		sort.Strings(f.Actions)
+	}
+}
+
+// activityRowWindow is the widest window a row-by-row read covers: a month of the calendar, a day either side for the zones (task #26037: no read of the whole record row by row).
+const activityRowWindow = 33 * 24 * time.Hour
+
+// activityRowScans counts the row-by-row reads, for the test that holds a count with no search to SQL.
+var activityRowScans atomic.Int64
 
 // keep is matches() of operator_activity_filters.js for one row, with the goal and task titles the list shows.
 func (m activityMatch) keep(r board.OperatorAction, goalTitle, taskTitle string) bool {
@@ -175,6 +213,7 @@ func (m activityMatch) keep(r board.OperatorAction, goalTitle, taskTitle string)
 // activityMatchedRows reads every row of f (its window, team and action), a page at a time, and calls each one the browser's filters keep. The goal and task titles are looked up as the list does,
 // once per team and id.
 func (h *BoardHandler) activityMatchedRows(ctx context.Context, f board.ActivityFilter, m activityMatch, each func(board.OperatorAction)) error {
+	activityRowScans.Add(1)
 	links := map[string]*askSubjectLinks{}
 	f.Limit, f.BeforeID, f.BeforeAt = board.ActivityMaxLimit, 0, ""
 	for {

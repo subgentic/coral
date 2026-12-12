@@ -1,7 +1,7 @@
 // Task #26023 (Operator on v2.1.40: "the calendar doesn't seem to be filtering correctly or showing the total number"): the Calendar's dots and the list's count follow every search and filter the list has.
 // Inbox > Chats > All chats, 1280: (1) a search typed in the sidebar's box reads the month again with it, so a day's dots are that day's matching chats; (2) a search that matches more than one page (50) shows
 // the server's total at once, not a blank count until every page is in; (3) a date on reads "N of M", M the chats under the same search without the date (the mock v2's "7 of 212"), not the folder's whole count.
-// Inbox > Activity (the Done folder's record), 1280: the month and the "of M" count are read with the folder's own filters (shown=1, the Important view, the search typed in the sidebar), so a day's number is
+// Inbox > Activity (the Done folder's record), 1280: the month and the "of M" count are read with the folder's own filters (shown=1, the Important view, the search typed in the sidebar; a search's "of M" is the month shown, task #26037), so a day's number is
 // the rows the folder draws for it; before, the server was asked by team and action alone. Today is Thursday 10 December 2026 in Europe/Paris; GET /api/sessions/history (it filters by q, from and to, and
 // pages by 50) and GET /api/activity (it filters by q, from and to) are stood in.
 const { connect } = require('./agent_view_harness');
@@ -84,7 +84,7 @@ const CLOCK = `(() => { const R = Date, off = new R(2026, 11, 10, 12, 0, 0).getT
             window.fetch = (u, o) => { const url = new URL(String(u), location.href), json = b => Promise.resolve(new Response(JSON.stringify(b), { status: 200, headers: { 'Content-Type': 'application/json' } }));
                 if (url.pathname === '/api/activity') { const p = Object.fromEntries(url.searchParams); window.__act.push(p);
                     if (p.calendar) { const days = {}; for (const r of pick({ q: p.q })) days[dayOf(r)] = (days[dayOf(r)] || 0) + 1; return json({ calendar: p.calendar, tz: p.tz, days }); }
-                    if (p.count) return json({ count: pick(p).length });
+                    if (p.count) return (p.q || p.agent || p.goal_name || p.kind) && !(p.from && p.to) ? Promise.resolve(new Response(JSON.stringify({ error: 'a count with a search needs from and to' }), { status: 400, headers: { 'Content-Type': 'application/json' } })) : json({ count: pick(p).length }); // the server's rule (task #26037)
                     const list = pick({ from: p.from, to: p.to }); return json({ actions: list, check: { intact: true, rows: list.length } }); }
                 return R(u, o); };
             window.switchNavTab('hub-inbox');
@@ -102,8 +102,11 @@ const CLOCK = `(() => { const R = Date, off = new R(2026, 11, 10, 12, 0, 0).getT
         check(`Activity's Tue 1 counts its ${want} matching actions`, await dayLabel('2026-12-01') === `Tuesday 1 December, ${want} item${want === 1 ? '' : 's'}`, await dayLabel('2026-12-01'));
         await ev(`(() => { const b = document.querySelector('.cal-panel [data-day="2026-12-01"]'), r = b.getBoundingClientRect(), o = { bubbles: true, button: 0, clientX: r.left + 5, clientY: r.top + 5, pointerId: 1 }; b.dispatchEvent(new PointerEvent('pointerdown', o)); document.dispatchEvent(new PointerEvent('pointerup', o)); return true; })()`);
         await settle(1500);
-        const cnt = (await ev(`(window.__act || []).filter(p => p.count)`)).slice(-1)[0] || {};
-        check('Activity\'s "of M" is read with the same filters (the search, shown=1)', cnt.q === 'refund' && cnt.shown === '1', JSON.stringify(cnt));
+        const bare = (await ev(`(window.__act || []).filter(p => p.count && p.q && !(p.from && p.to))`));
+        check('Activity never asks for a count of a search over the whole record (task #26037)', bare.length === 0, JSON.stringify(bare));
+        const want4 = `${actHits('refund').filter(r => r.at.startsWith('2026-12-01')).length} of ${actHits('refund').length} in December`;
+        await waitFor(`(${JSON.stringify(want4)}) === [...document.querySelectorAll('#group-table-view .session-group-count')].filter(e => e.getClientRects().length).map(e => e.textContent.trim()).join('|')`, 'the Activity count', 5000).catch(() => {});
+        check(`Activity's "of M" with a search is the month the Calendar shows: ${want4}`, await count() === want4, await count());
     } catch (e) { failures.push(String(e && e.stack || e)); console.error(e); }
     finally { await client.close(); }
     if (failures.length) { console.error(`FAIL calendar_filters: ${failures.length}\n  ` + failures.join('\n  ')); process.exit(1); }

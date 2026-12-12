@@ -542,6 +542,9 @@ type ActivityFilter struct {
 	Limit         int
 	GoalID        int64 // only the rows about this goal (0: any); a row from before the columns has none and is never matched (#14421)
 	TaskID        int64 // only the rows about this task (0: any)
+	// Actions and NotActions (task #26037): only rows whose action is one of Actions (nil: any; empty but not nil: none), and never one of NotActions. The Activity folder's
+	// Decision filter, its Important view and the chat_send rows it never draws are said here, so its Calendar counts them in SQL and not row by row.
+	Actions, NotActions []string
 }
 
 // ActivityRecordID is this computer's record's own id (see operator_actions_record).
@@ -612,6 +615,22 @@ func activityWhere(f ActivityFilter) (string, []any) {
 	if f.TaskID > 0 {
 		q += ` AND task_id = ?`
 		args = append(args, f.TaskID)
+	}
+	if f.Actions != nil {
+		if len(f.Actions) == 0 {
+			q += ` AND 0`
+		} else {
+			q += ` AND action IN (?` + strings.Repeat(`, ?`, len(f.Actions)-1) + `)`
+			for _, a := range f.Actions {
+				args = append(args, a)
+			}
+		}
+	}
+	if len(f.NotActions) > 0 {
+		q += ` AND action NOT IN (?` + strings.Repeat(`, ?`, len(f.NotActions)-1) + `)`
+		for _, a := range f.NotActions {
+			args = append(args, a)
+		}
 	}
 	if f.After != "" {
 		q += ` AND at >= ?`
