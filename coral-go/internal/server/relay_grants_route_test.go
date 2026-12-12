@@ -18,6 +18,7 @@ import (
 
 	"github.com/subgentic/coral/internal/cloud"
 	"github.com/subgentic/coral/internal/devicekey"
+	"github.com/subgentic/coral/internal/server/routes"
 	"github.com/subgentic/coral/internal/store"
 	"github.com/subgentic/coral/pkg/tunnel"
 )
@@ -212,8 +213,20 @@ func TestTheRequireSignedSwitchIsOffUntilThePersonTurnsItOnAndNeverSetByTheSetti
 	rec = call(router, "PUT", "/api/cloud/relay-require-signed", `{}`, local)
 	assert.Equal(t, 400, rec.Code, "require is required")
 	rec = call(router, "PUT", "/api/cloud/relay-require-signed", `{"require":true}`, local)
+	require.Equal(t, 409, rec.Code, "no lock-out: not while no certificate of this computer's own is stored")
+	assert.Contains(t, rec.Body.String(), "needs_certificate")
+	require.NoError(t, d.ss.SetOwnComputerCert(context.Background(), store.OwnComputerCert{Cert: "c", NotAfter: time.Now().Add(-time.Hour).Unix()}, time.Now()))
+	rec = call(router, "PUT", "/api/cloud/relay-require-signed", `{"require":true}`, local)
+	require.Equal(t, 409, rec.Code, "a lapsed certificate is no certificate")
+	require.NoError(t, d.ss.SetOwnComputerCert(context.Background(), store.OwnComputerCert{Cert: "c", NotAfter: time.Now().Add(time.Hour).Unix()}, time.Now()))
+	rec = call(router, "PUT", "/api/cloud/relay-require-signed", `{"require":true}`, local)
 	require.Equal(t, 200, rec.Code, rec.Body.String())
 	assert.Contains(t, rec.Body.String(), `"require_signed":true`)
+	assert.Contains(t, rec.Body.String(), `"enforcing":true`)
+	assert.True(t, routes.RelayEnforcing(context.Background(), d.ss, time.Now()))
+	assert.False(t, routes.RelayEnforcing(context.Background(), d.ss, time.Now().Add(2*time.Hour)), "re-checked on each relay: once the certificate lapses enforcement ends, the relays are not all refused")
+	require.NoError(t, d.ss.ClearOwnComputerCert(context.Background()))
+	assert.False(t, routes.RelayEnforcing(context.Background(), d.ss, time.Now()), "a forgotten certificate ends it too")
 	rec = call(router, "PUT", "/api/settings", `{"relay_require_signed":"false"}`, local)
 	assert.Equal(t, 400, rec.Code, "the generic settings route refuses the key")
 	rec = call(router, "PUT", "/api/cloud/relay-require-signed", `{"require":false}`, local)
