@@ -29,40 +29,41 @@ var resultLinkRe = regexp.MustCompile(`^(?:coral://artifacts/)?([0-9a-f]{64})$`)
 
 // sendGoalResult puts the goal's result in the Operator's Needs you as a finished result (kind done) and returns its digest. A file is uploaded as a file for the goal; a link is the newest version of a file the
 // team already has (or was sent), sent for review. The question is one line.
-func sendGoalResult(goal int64, result string) (digest string, err error) {
+func sendGoalResult(goal int64, result string) (digest string, approved bool, err error) {
 	question := fmt.Sprintf("Goal #%d is closed: is its result right?", goal)
 	sid := hooks.ResolveSessionID("")
 	if sid == "" {
-		return "", fmt.Errorf("the result goes to the Operator's Needs you from an agent session: no Coral agent session here (no tmux session name or CORAL_SESSION_NAME)")
+		return "", false, fmt.Errorf("the result goes to the Operator's Needs you from an agent session: no Coral agent session here (no tmux session name or CORAL_SESSION_NAME)")
 	}
 	if m := resultLinkRe.FindStringSubmatch(strings.TrimSpace(result)); m != nil {
-		payload, _ := json.Marshal(map[string]string{"question": question})
+		payload, _ := json.Marshal(map[string]any{"question": question, "skip_if_approved": true}) // a result the Operator already approved is not reviewed again (task #26029)
 		data, status, cerr := apiCallRawAt("/api/agent", "POST", "/artifacts/"+m[1]+"/review?session_id="+url.QueryEscape(sid), json.RawMessage(payload), time.Minute)
 		if cerr != nil {
-			return "", cerr
+			return "", false, cerr
 		}
 		if status < 200 || status >= 300 {
-			return "", fmt.Errorf("could not send the result for review: %s", clierr.Describe(nil, status, data))
+			return "", false, fmt.Errorf("could not send the result for review: %s", clierr.Describe(nil, status, data))
 		}
 		var reply struct {
-			Digest string `json:"digest"`
+			Digest          string `json:"digest"`
+			AlreadyApproved bool   `json:"already_approved"`
 		}
 		_ = json.Unmarshal(data, &reply)
 		if !resultLinkRe.MatchString(reply.Digest) {
 			reply.Digest = m[1]
 		}
-		return reply.Digest, nil
+		return reply.Digest, reply.AlreadyApproved, nil
 	}
 	info, serr := os.Stat(result)
 	if serr != nil || !info.Mode().IsRegular() {
-		return "", fmt.Errorf("--result %q is neither a file nor a coral://artifacts/<digest> link", clitext.Clean(result))
+		return "", false, fmt.Errorf("--result %q is neither a file nor a coral://artifacts/<digest> link", clitext.Clean(result))
 	}
 	q := "?session_id=" + url.QueryEscape(sid) + "&tag=" + url.QueryEscape("for review") + "&question=" + url.QueryEscape(question) + "&kind=done&goal=" + fmt.Sprint(goal)
 	uri, _, err := uploadArtifactFile(result, q, "none", "the result") // the result belongs to the goal, not to whatever task this agent has open
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
-	return strings.TrimPrefix(uri, "coral://artifacts/"), nil
+	return strings.TrimPrefix(uri, "coral://artifacts/"), false, nil
 }
 
 // uploadArtifactFile uploads the file at path as a Coral artifact (POST /api/agent/artifacts with query q, linked to task, a number or "none") and returns its coral://artifacts link and

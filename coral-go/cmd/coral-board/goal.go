@@ -374,13 +374,17 @@ func cmdGoalClose(st *boardState, args []string) {
 	if strings.TrimSpace(*noResult) != "" {
 		body["no_result"] = strings.TrimSpace(*noResult)
 	} else {
-		digest, err := sendGoalResult(id, *result)
+		digest, approved, err := sendGoalResult(id, *result)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "Error: %v. The goal was not closed.\n", err)
 			clierr.Exit1()
 		}
 		body["result"] = "coral://artifacts/" + digest
-		fmt.Printf("Sent the result to the Operator's Needs you: coral://artifacts/%s\n", digest)
+		if approved {
+			fmt.Printf("The result is a file the Operator already approved: coral://artifacts/%s (no second review was sent)\n", digest)
+		} else {
+			fmt.Printf("Sent the result to the Operator's Needs you: coral://artifacts/%s\n", digest)
+		}
 	}
 	if *state != "" {
 		body["state"] = *state

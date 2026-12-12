@@ -35,7 +35,8 @@ func (h *SessionsHandler) reviewAgentArtifact(w http.ResponseWriter, r *http.Req
 		return
 	}
 	var body struct {
-		Question string `json:"question"`
+		Question       string `json:"question"`
+		SkipIfApproved bool   `json:"skip_if_approved"` // `goal close --result`: a result the Operator already approved is not reviewed again (task #26029)
 	}
 	_ = decodeJSON(r, &body) // an empty body is fine: no question of its own
 	if hasSignInLink(body.Question) {
@@ -85,6 +86,18 @@ func (h *SessionsHandler) reviewAgentArtifact(w http.ResponseWriter, r *http.Req
 	// a file the Operator denied does not come back by an agent's call: only a real new version returns it (the Operator's own Send for review is theirs to make)
 	if byTag, terr := h.bs.ArtifactTags(ctx, teamBoard); terr == nil && hasTag(byTag[newest], board.ReviewDenied) {
 		writeError(w, http.StatusConflict, "denied", "the Operator denied this file: upload a changed version with --new-version-of to ask again")
+		return
+	}
+	if byTag, terr := h.bs.ArtifactTags(ctx, teamBoard); body.SkipIfApproved && terr == nil && hasTag(byTag[newest], board.ReviewApproved) {
+		// the goal's result is a file the Operator just approved: a second review of the same file would only ask them again (task #26029); it stays approved and nothing new waits in Needs you
+		writeJSON(w, http.StatusOK, map[string]any{
+			"uri":              "coral://artifacts/" + newest,
+			"digest":           newest,
+			"tags":             byTag[newest],
+			"for_review":       false,
+			"already_approved": true,
+			"inbox":            "The Operator already approved this file: no second review.",
+		})
 		return
 	}
 	if !reviewResendAllowed(teamBoard+"/"+newest, time.Now()) {
