@@ -36,7 +36,7 @@ const BASE = require('./test_base').BASE;
    await click('.artifact-viewer-edit-item');await editing();await cancel();
    // Native keyboard opens the menu, moves between items and activates Edit.
    await ev(`document.querySelector('.artifact-viewer-more').focus({preventScroll:true});true`);await key('Enter','Enter',13);await opened();
-   await key('ArrowDown','ArrowDown',40);if(!await ev(`document.activeElement.classList.contains('artifact-viewer-edit-item')`))await key('ArrowUp','ArrowUp',38);
+   for(let i=0;i<6&&!await ev(`document.activeElement.classList.contains('artifact-viewer-edit-item')`);i++)await key('ArrowDown','ArrowDown',40); // Info and Share come first on a phone (task #26218)
    assert.equal(await ev(`document.activeElement.classList.contains('artifact-viewer-edit-item')`),true);await key('Enter','Enter',13);await editing();await cancel();
    // A finger nudge inside the document cannot pan an otherwise fitting dialog sideways.
    await tap('.artifact-viewer-more');await opened();const p=await ev(`(()=>{const r=document.querySelector('.artifact-viewer-body').getBoundingClientRect(),m=document.querySelector('.artifact-viewer-menu').getBoundingClientRect();return{x:r.x+r.width/2,y:Math.min(r.bottom-60,Math.max(r.y+60,m.bottom+60))};})()`);

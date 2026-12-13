@@ -21,9 +21,13 @@
    "height: .ac-ask .ac-ask-label input[type=\"checkbox\"] { height: 16px }": 1,
    "radius: 999px": 1
   },
+  "coral-go/pkg/frontend/static/css/artifact_version_changes.css": {
+   "height: .vc-toolbar .vc-switch .btn { height: 28px }": 1,
+   "height: .vc-toolbar .vc-switch .btn { min-height: 28px }": 1
+  },
   "coral-go/pkg/frontend/static/css/artifact_viewer_header.css": {
    "height: .artifact-review-form textarea { min-height: 3.25em }": 1,
-   "radius: 999px": 1
+   "radius: 999px": 2
   },
   "coral-go/pkg/frontend/static/css/base.css": {
    "radius: 2px": 1
@@ -40,9 +44,9 @@
    "radius: 999px": 2
   },
   "coral-go/pkg/frontend/static/css/chat_ref_preview.css": {
-   "radius: 999px": 1,
    "radius: 16px 16px 0 0": 1,
-   "radius: 2px": 1
+   "radius: 2px": 1,
+   "radius: 999px": 1
   },
   "coral-go/pkg/frontend/static/css/cm_shadow.css": {
    "radius: 2px": 2

@@ -58,3 +58,19 @@
     .vc-switch { width: auto; flex: 1 1 0; }
     .vc-stats { gap: 6px; font-size: var(--fs-base); white-space: nowrap; }
 }
+
+/* The phone's second row (task #26218): the status and a small version chip on the left, File | Changes on the right, 38 px. One version: no chip and no File | Changes. */
+.vc-status, .vc-chipface { display: none; }
+@media (max-width: 768px) {
+    .vc-toolbar .vc-main { flex-wrap: nowrap; gap: 8px; padding: 4px 12px; min-height: 38px; box-sizing: border-box; }
+    .vc-toolbar .vc-status:not([hidden]) { display: inline-flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-secondary); font-size: var(--fs-md); }
+    .vc-toolbar .vc-status::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--warning); }
+    .vc-toolbar .vc-main .vc-field { position: relative; width: auto; flex: none; }
+    .vc-toolbar .vc-main .vc-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .vc-toolbar .vc-main .vc-field select { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; padding: 0; opacity: 0; }
+    .vc-toolbar .vc-chipface { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px; box-sizing: border-box; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-tertiary); font-size: var(--fs-md); }
+    .vc-toolbar .vc-chipface::after { content: "\25be"; font-size: .75em; }
+    .vc-toolbar .vc-main .vc-switch { margin-left: auto; width: auto; }
+    .vc-toolbar .vc-switch .btn { flex: none; min-height: 28px; height: 28px; padding: 0 12px; font-size: var(--fs-md); }
+    .vc-toolbar.vc-single .vc-field, .vc-toolbar.vc-single .vc-switch { display: none; }
+}

@@ -176,6 +176,8 @@ function _build() {
             <span class="artifact-viewer-morewrap">
                 <button type="button" class="btn btn-icon artifact-viewer-more" aria-haspopup="menu" aria-expanded="false" aria-controls="artifact-viewer-menu" aria-label="More actions" title="More actions">\u22ef</button>
                 <div class="menu artifact-viewer-menu" id="artifact-viewer-menu" role="menu" aria-label="More actions" hidden>
+                    <button type="button" class="menu-item artifact-viewer-info-item" role="menuitem">Info</button>
+                    <button type="button" class="menu-item artifact-viewer-share-item" role="menuitem" hidden>Share</button>
                     <button type="button" class="menu-item artifact-viewer-edit-item" role="menuitem" hidden>Edit</button>
                     <button type="button" class="menu-item artifact-viewer-markup-item" role="menuitem" hidden>Mark up</button>
                     <button type="button" class="menu-item artifact-viewer-copyid-item" role="menuitem" title="The id that stays the same across versions" hidden>Copy file ID</button>
@@ -208,6 +210,12 @@ function _build() {
     d.querySelector('.artifact-viewer-actions').before(_fileNavigation.row);
     d.querySelector('.artifact-viewer-fullscreen').after(d.querySelector('.artifact-viewer-sharewrap')); // the header reads: review buttons, zoom, fit, Share, ⋯ | × (task #24683, the Operator: the menu goes right of Share); ⋯ stays where the markup has it, before the close
     d.querySelector('.artifact-viewer-sharewrap').before(d.querySelector('.artifact-viewer-edit')); // Edit sits right before Share (task #25475, the Operator): zoom, fit, Edit, Share, ⋯ | ×
+    { // a phone: Info and Share are items of the ⋯ menu, not buttons in the header (task #26218, the approved phone header); Share's own menu opens from the same button, kept out of sight under the header
+        const share = d.querySelector('.artifact-viewer-share-item'), wrap = d.querySelector('.artifact-viewer-sharewrap');
+        d.querySelector('.artifact-viewer-info-item').addEventListener('click', () => _details.button.click());
+        share.hidden = wrap.hidden; new MutationObserver(() => { share.hidden = wrap.hidden; }).observe(wrap, { attributes: true, attributeFilter: ['hidden'] });
+        share.addEventListener('click', () => importOnce('./menu_button.js').then(m => setTimeout(() => m.toggleMenu(wrap.querySelector('.artifact-share-button')), 0))); // after this click has reached the document, whose outside-click would close it
+    }
     _meta = document.createElement('div'); _meta.className = 'artifact-viewer-meta'; _from = document.createElement('span'); _from.className = 'artifact-viewer-from'; _from.hidden = true; _lineEl = document.createElement('p'); _lineEl.className = 'artifact-viewer-versionline'; _lineEl.hidden = true; _meta.append(_from, _lineEl, _fileNavigation.helpWrap);
      // Details is a button in the header row, beside ⋯: where a person looks to close it (#12725) header row (#12223)
     // the HTML preview's banner is said once; after that a "Sandboxed" chip in the header says it, and a tap shows or hides the banner (#12224)

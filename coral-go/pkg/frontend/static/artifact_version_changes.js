@@ -66,7 +66,8 @@ export function buildDiff(lines) {
 export function attachVersionChanges(dialog, hooks) {
     const toolbar = el('section', 'vc-toolbar'); toolbar.hidden = true; toolbar.setAttribute('aria-label', 'Version and changes');
     const versionSelect = el('select', 'vc-version'); versionSelect.setAttribute('aria-label', 'Version to view');
-    const versionLabel = el('label', 'vc-field'); versionLabel.append(el('span', 'vc-label', 'Version'), versionSelect);
+    const versionLabel = el('label', 'vc-field'); const chipFace = el('span', 'vc-chipface'); chipFace.setAttribute('aria-hidden', 'true'); // a phone draws the picker as a small 'v3' chip with the select laid over it (task #26218)
+    versionLabel.append(el('span', 'vc-label', 'Version'), versionSelect, chipFace);
     const fileBtn = btn('vc-file', 'File'), changesBtn = btn('vc-changes', 'Changes');
     const seg = el('div', 'vc-switch'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'File view'); seg.append(fileBtn, changesBtn);
     const older = el('div', 'vc-older'); older.hidden = true; older.setAttribute('role', 'status');
@@ -77,7 +78,8 @@ export function attachVersionChanges(dialog, hooks) {
     const stats = el('div', 'vc-stats'), plus = el('span', 'vc-plus'), minus = el('span', 'vc-minus'), count = el('span', 'vc-count');
     stats.append(plus, minus, count); baseline.append(compareLabel, stats);
     const live = el('div', 'sr-only vc-live'); live.setAttribute('role', 'status'); live.setAttribute('aria-live', 'polite'); live.setAttribute('aria-atomic', 'true');
-    const main = el('div', 'vc-main'); main.append(versionLabel, seg);
+    const status = el('span', 'vc-status'); // a phone: the review's status is on this row, before the version chip (task #26218)
+    const main = el('div', 'vc-main'); main.append(status, versionLabel, seg);
     toolbar.append(main, older, baseline);
     dialog.append(live); // at the dialog's end, as the version bar's own: the comments' live region stays the first one in the dialog
     (dialog.querySelector('.artifact-review') || dialog.querySelector('.artifact-viewer-header')).after(toolbar);
@@ -102,7 +104,7 @@ export function attachVersionChanges(dialog, hooks) {
     function paintStatic(rows, shown, latest) {
         const isOlder = shown !== latest;
         fill(versionSelect, rows.slice().reverse(), r => { const o = el('option', '', word(r, r === latest)); o.value = String(r.version); return o; });
-        versionSelect.value = String(shown.version);
+        versionSelect.value = String(shown.version); chipFace.textContent = `v${shown.version}`;
         fileBtn.setAttribute('aria-pressed', String(st.mode === 'file')); changesBtn.setAttribute('aria-pressed', String(st.mode === 'changes'));
         older.hidden = !isOlder;
         if (isOlder) { olderText.textContent = `Viewing v${shown.version}. Review decisions apply to the latest version.`; latestBtn.textContent = `Back to latest v${latest.version}`; }
@@ -139,6 +141,8 @@ export function attachVersionChanges(dialog, hooks) {
             const chip = dialog.querySelector('.artifact-review-state'); if (chip) { chip.textContent = 'Older version'; chip.hidden = false; }
         }
         paintStatic(rows, shown, latest);
+        toolbar.classList.toggle('vc-single', !read); // one version: a phone draws no version chip and no File | Changes
+        { const chip = dialog.querySelector('.artifact-review-state'), said = chip && !chip.hidden ? chip.textContent.trim() : ''; status.textContent = said === 'Waiting for your review' ? 'For review' : said; status.hidden = !said; }
         if (st.refocus) { toolbar.querySelector('.' + st.refocus)?.focus(); st.refocus = ''; }
         draw(rows, shown);
     }
