@@ -1,3 +1,4 @@
+const { TOUCH_AREA } = require('./helpers/touch_area');
 // The phone's navigation model, slice A (#11236 approved, #11239): the screen types (phone_screens.js) and ONE tab strip. At 390 and 320 px, 100% and 200% text, light and dark:
 //  - Home, Inbox and Automations are top-level screens: the floating nav is on each, with its own slot lit (Inbox, Agents; none for Automations, which the ☰ menu opens: #11472);
 //  - the Inbox uses its menu at phone-bar widths. Automations' Jobs / Workflows are a strip of 44 px text tabs under the bar (the current one with an accent underline), not a select and not a drawer's button, and a tab switches the view;
@@ -73,7 +74,7 @@ const { coralReady } = require('./helpers/wait');
             assert.ok(clipped.every(x => !x), `${tag}: a tab's count is whole inside the tab: ` + JSON.stringify(clipped));
             // the + makes a job or a workflow; the toolbar's create buttons are not drawn on a phone
             await waitFor(`!!document.querySelector('#top-phone-bar .phone-library-primary')`, 'top-bar New');
-            const primary = await ev(`(()=>{const b=document.querySelector('#top-phone-bar .phone-library-primary'),r=b.getBoundingClientRect();return {w:r.width,h:r.height,name:b.getAttribute('aria-label'),fab:getComputedStyle(document.getElementById('phone-fab')).display};})()`);
+            const primary = await ev(`(()=>{const b=document.querySelector('#top-phone-bar .phone-library-primary'),r=(${TOUCH_AREA})(b);return {w:r.w,h:r.h,name:b.getAttribute('aria-label'),fab:getComputedStyle(document.getElementById('phone-fab')).display};})()`);
             assert.ok(primary.w>=44 && primary.h>=44 && primary.name==='New job' && primary.fab==='none',tag+': top-bar New replaces the FAB '+JSON.stringify(primary));
             await ev(`document.querySelector('#top-phone-bar .phone-library-primary').click()`);
             await waitFor(`!!document.getElementById('job-modal')?.getClientRects().length`,'top-bar New opens the job form');
