@@ -290,8 +290,10 @@
     ],
     "chat_filters.test.mjs": [
       "coral-go/pkg/frontend/static/agent_marks.js",
+      "coral-go/pkg/frontend/static/cal_days.js",
       "coral-go/pkg/frontend/static/chat_filters.js",
-      "coral-go/pkg/frontend/static/css/components.css"
+      "coral-go/pkg/frontend/static/css/components.css",
+      "coral-go/pkg/frontend/static/import_once.js"
     ],
     "chat_restyle_guard.test.mjs": [
       "coral-go/pkg/frontend/static/chat_jump_latest.js",
@@ -793,6 +795,11 @@
     "restart_conversation_note.test.mjs": [
       "coral-go/pkg/frontend/static/agent_actions.js",
       "coral-go/pkg/frontend/static/restart_flow.js"
+    ],
+    "restart_watch.test.mjs": [
+      "coral-go/pkg/frontend/static/restart_flow.js",
+      "coral-go/pkg/frontend/static/restart_poll.js",
+      "coral-go/pkg/frontend/static/restart_watch.js"
     ],
     "review_earlier_versions_source.test.mjs": [
       "coral-go/pkg/frontend/static/artifact_review.js"
