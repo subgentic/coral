@@ -127,7 +127,7 @@ function detail(d) {
         if (members.length > 3) { const more = t('details', 'pb-members-more'), summary = t('summary', null, `${members.length - 3} other members`); more.append(summary); for (const m of members.slice(3)) more.append(memberRow(m)); team.append(more); }
         page.append(section('Team it starts', team));
         const rules = t('div', 'pane pane-frame pb-panel'), ruleHead = t('div', 'pb-rule pb-muted'); for (const word of ['Rule', 'Checked', 'Needs', '']) ruleHead.append(t('span', null, word)); rules.append(ruleHead);
-        for (const s of steps(p)) { const row = t('div', 'pb-rule'); row.append(t('b', null, s.Name), t('span', null, eventWords(s.On)), t('span', null, needsWords(s)), DT.chip(level(s, p) === 'require' ? 'Required' : level(s, p) === 'off' ? 'Off' : 'Warns')); rules.append(row); }
+        for (const s of steps(p)) { const row = t('div', 'pb-rule'); row.append(t('b', null, s.Name), t('span', null, eventWords(s.On)), t('span', null, needsWords(s)), t('span', 'chip', level(s, p) === 'require' ? 'Required' : level(s, p) === 'off' ? 'Off' : 'Warns')); rules.append(row); }
         if (!steps(p).length) rules.append(t('p', 'pb-muted', 'No task rules.')); else rules.append(t('p', 'pb-muted', `Any other check ${p.workflow?.Level === 'require' ? 'is required' : p.workflow?.Level === 'off' ? 'is off' : 'only warns'}.`));
         const ruleSection = section('Task rules', rules); ruleSection.querySelector('h3').append(t('span', 'session-group-count', String(steps(p).length)));
         page.append(ruleSection, section('Brief for the Orchestrator', t('p', 'pane pane-frame pb-panel', d.brief || 'No brief.')));
