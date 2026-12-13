@@ -69,7 +69,11 @@ export async function decorateInput(terminal, marker, input, server, session) {
                 if (cell?.getChars().trim()) occupied = Math.max(occupied, col + Math.max(1, cell.getWidth()));
             }
         }
-        const free = Math.max(0, element.clientWidth - occupied * cellWidth - 4);
+        // A full-width phone terminal can reach the viewport edge. Keep the
+        // attribution clear of that clipping edge without moving it over cells.
+        const edgeInset = Math.max(0, element.getBoundingClientRect().right - (innerWidth - 2));
+        label.style.right = `${edgeInset}px`;
+        const free = Math.max(0, element.clientWidth - edgeInset - occupied * cellWidth - 4);
         label.hidden = false;
         label.style.width = 'max-content';
         label.style.maxWidth = 'none';
