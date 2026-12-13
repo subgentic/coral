@@ -15,6 +15,7 @@ const AGENTS = [
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
+    const openMenu = async (clickJs, openCond, what) => { for (let n = 0; n < 4; n++) { await ev(clickJs + ';true'); try { await waitFor(openCond, what, 2500); return; } catch (e) { if (n === 3) throw e; } } }; // click until it is open: a redraw under CPU x4 can swallow the first click (#26238)
     const { Input } = client;
     const T = '#group-table-view';
     try {
@@ -33,8 +34,7 @@ const AGENTS = [
             for (const key of ['needs', 'activity', 'saved', 'goals', 'artifacts', 'tasks']) {
                 await ev(`import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m => m.selectInboxTab(${JSON.stringify(key)})).then(() => true)`); await ev(framesJs(14));
                 if (key === 'goals') { // #23923 G1: search lives inside Filters, not under the title.
-                    await ev(`document.getElementById('inbox-goals-toggle').click();true`);
-                    await waitFor(`!document.getElementById('inbox-goals-menu').hidden`, 'Goals Filters opens');
+                    await openMenu(`document.getElementById('inbox-goals-toggle').click()`, `!document.getElementById('inbox-goals-menu').hidden`, 'Goals Filters opens');
                     const g = await ev(`(() => { const bar = document.querySelector('${T} .inbox-folder-toolbar'), row = bar.querySelector('.list-bar-search-row'), panel = bar.querySelector('.list-bar-menu'), q = panel.querySelector('input[type=search]'), b = q.getBoundingClientRect(); return { title:bar.querySelector('h2')?.textContent, panelOpen:!panel.hidden, search:{l:b.left,r:b.right,w:b.width,h:b.height}, rowH:row.getBoundingClientRect().height, over:document.documentElement.scrollWidth-innerWidth, iw:innerWidth }; })()`);
                     if (!(g.title === 'Goals' && g.panelOpen && g.search.w >= 158 && g.search.h > 0 && g.search.l >= 0 && g.search.r <= g.iw && g.rowH <= 64 && g.over <= 0)) failures.push(`${w} goals: compact row and reachable search must fit ` + JSON.stringify(g));
                     await ev(`document.getElementById('inbox-goals-toggle').click();true`);
