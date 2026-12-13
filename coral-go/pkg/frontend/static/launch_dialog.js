@@ -1,6 +1,7 @@
 /* Moved out of modals.js as it was (#4684): The Launch dialog itself: choosing what to launch, opening it, the hub's server picker, the directory resets on a server change, Launch for an agent or a terminal, and the board select. No behaviour change. */
 import { importOnce } from './import_once.js';
 import { isSignedOut } from './overload.js';
+import { isPhoneBar } from './phone_layout.js';
 import { state } from './state.js';
 import { showToast, escapeHtml, escapeAttr, boardNameProblem } from './utils.js';
 import { blockedReason } from './hub_access.js';
@@ -98,6 +99,12 @@ function _preselectBackend() {
 function _selectLaunchType(type) {
     if (type === "back" && launch.member) { window.cancelTeamMember?.(); return; } // the arrow on a member goes back to the team form (#7861)
     if (type === "back" && document.getElementById('launch-step-agent')?.dataset.stage === 'details' && document.getElementById('launch-step-agent').style.display !== 'none') { _launchStage('folder'); return; } // the arrow goes back one step first
+    if (type === "back" && isPhoneBar()) { // under 640 px the arrow is the one way back: one step, and on the first step it closes, as ✕ does (task #26287: the footer has no Back or Cancel there)
+        const team = document.getElementById('launch-step-team'), agent = document.getElementById('launch-step-agent');
+        const shown = el => !!el && el.style.display !== 'none';
+        if (shown(team)) { document.getElementById(team.dataset.stage && team.dataset.stage !== 'team' ? 'launch-team-back' : 'launch-team-cancel')?.click(); return; }
+        if (shown(agent)) { if (agent.dataset.stage && agent.dataset.stage !== launchStages()[0]) _launchStage('back'); else document.getElementById('launch-agent-cancel')?.click(); return; }
+    }
     if (type === "back") {
         launch.mode = null; launch.pendingType = null; // a Which computer? step still loading is no longer wanted (#16445)
         _showLaunchStep("chooser");
