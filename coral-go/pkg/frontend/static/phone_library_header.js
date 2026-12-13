@@ -4,7 +4,7 @@ import { importOnce } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
 const { moreMenu } = await importOnce('./more_menu.js');
 await loadStyles('phone_library_header.css');
-let queued = false;
+let queued = false, pendingFilterFocus = null;
 const makeButton = (label, cls, run) => {
     const b = document.createElement('button'); b.type = 'button'; b.className = cls;
     b.textContent = label; b.addEventListener('click', run); return b;
@@ -18,7 +18,12 @@ function sync() {
     const host = hostOf(), row = rowOf(), bar = document.getElementById('top-phone-bar');
     const on = innerWidth < 640 && !!row && !!host?.getClientRects().length;
     let actions = bar?.querySelector('.phone-library-actions');
-    if (!on || !bar) { actions?.remove(); document.body.classList.remove('phone-library-active'); return; }
+    if (!on || !bar) {
+        document.body.classList.remove('phone-library-active');
+        const info = document.querySelector('.ainfo-modal');
+        if (info && actions && info._focusOpener === actions.querySelector('#phone-library-more') && row?.querySelector('.ainfo-btn')) info._focusOpener = row.querySelector('.ainfo-btn');
+        actions?.remove(); pendingFilterFocus = null; return;
+    }
     document.body.classList.add('phone-library-active');
     const tab = document.body.dataset.navTab, key = `${tab}:${host.dataset.group || ''}`;
     if (actions?.dataset.page !== key) {
@@ -44,14 +49,31 @@ function sync() {
         }
         bar.append(actions);
     }
+    // An About dialog opened on desktop can remain open across the breakpoint.
+    // Its original icon is now hidden; More is its visible return target.
+    const info = document.querySelector('.ainfo-modal');
+    if (info?._focusOpener?.getAttribute('aria-label') === 'About Skills') info._focusOpener = actions.querySelector('#phone-library-more');
     let chips = host.querySelector('.phone-library-controls');
     if (!chips) { chips = document.createElement('div'); chips.className = 'phone-library-controls'; row.after(chips); }
     const filterControl = row.querySelector('.team-tb-filter, .skills-show'), sortSelect = host.querySelector('.dt-sortbar-select');
     if (chips._filter === filterControl && chips._sort === sortSelect) return;
     chips._filter = filterControl; chips._sort = sortSelect; chips.replaceChildren();
     if (filterControl) {
-        const choices = [...filterControl.querySelectorAll('[role=menuitemcheckbox]')].map(b => ({label:b.getAttribute('aria-label') || b.textContent, pressed:b.getAttribute('aria-checked') === 'true',run:()=>b.click()}));
-        const m = menu('phone-library-filter',choices,'task-more filter-menu phone-library-filter'); m.querySelector('button').textContent = `${filterControl.querySelector('b')?.textContent || 'All'} ▾`; m.querySelector('button').classList.add('filter-menu-btn'); m.querySelector('button').setAttribute('aria-label',filterControl.querySelector('button').getAttribute('aria-label') || 'Show: All'); chips.append(m);
+        const nativeChoices = [...filterControl.querySelectorAll('[role=menuitemcheckbox]')];
+        const choices = nativeChoices.map(b => ({label:b.querySelector('.more-item-label')?.textContent || b.textContent,
+            count:b.querySelector('.menu-item-count') ? Number(b.querySelector('.menu-item-count').textContent) : undefined,
+            pressed:b.getAttribute('aria-checked') === 'true',run:()=>{pendingFilterFocus={control:filterControl,button:document.getElementById('phone-library-filter')};b.click();}}));
+        const m = menu('phone-library-filter',choices,'task-more filter-menu phone-library-filter');
+        m.dataset.value = filterControl.dataset.value;
+        m.querySelectorAll('[role=menuitemcheckbox]').forEach((b,i)=>{b.dataset.filter=nativeChoices[i].dataset.filter;});
+        m.querySelector('button').textContent = `${filterControl.querySelector('b')?.textContent || 'All'} ▾`;
+        m.querySelector('button').classList.add('filter-menu-btn');
+        m.querySelector('button').setAttribute('aria-label',filterControl.querySelector('button').getAttribute('aria-label') || 'Show: All'); chips.append(m);
+    }
+    if (pendingFilterFocus && pendingFilterFocus.control !== filterControl) {
+        const active = document.activeElement;
+        if (!active || active === document.body || active === pendingFilterFocus.button) chips.querySelector('#phone-library-filter')?.focus();
+        pendingFilterFocus = null;
     }
     if (sortSelect) {
         const options = [...sortSelect.options].map(o => ({label:o.textContent,run:()=>{const current=host.querySelector('.dt-sortbar-select');current.value=o.value;current.dispatchEvent(new Event('change',{bubbles:true}));}}));

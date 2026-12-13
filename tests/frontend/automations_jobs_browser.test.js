@@ -66,9 +66,8 @@ const BASE = require('./test_base').BASE;
             assert.equal(await ev(`document.querySelector('#group-table-view .list-bar-search').getAttribute('aria-label')`), 'Search jobs', `${at}the search is named for the folder`);
             if (mobile) { // a phone makes a job with the one + (#11239 slice A): the toolbar draws no create button and the + menu says New job
                 assert.equal(await ev(`[...document.querySelectorAll('#group-table-view .team-tb-action')].some(b => b.getClientRects().length > 0)`), false, `${at}no create button in the toolbar on a phone`);
-                await ev(`document.getElementById('phone-fab').click(); true`); await new Promise(r => setTimeout(r, 150)); // sleep-ok: the menu draws
-                assert.ok((await ev(`[...document.querySelectorAll('#phone-fab-menu [role=menuitem]')].map(b => b.textContent.trim())`)).includes('New job'), `${at}the + menu says New job`);
-                await ev(`document.body.click(); true`);
+                await waitFor(`document.querySelector('#top-phone-bar .phone-library-primary')?.getAttribute('aria-label')==='New job'`, at+'New job in the top bar');
+                assert.ok(await ev(`(()=>{const r=document.querySelector('#top-phone-bar .phone-library-primary').getBoundingClientRect();return r.width>=44&&r.height>=44;})()`),at+'New job keeps its touch target');
             } else assert.equal(await ev(`/New job/.test((document.querySelector('#group-table-view .team-tb-action') || {}).textContent || '')`), true, `${at}New job is at the row's right`);
             if (!mobile) {
             const act = await ev(`(() => { const b = document.querySelector('#group-table-view .team-tb-action'), r = b.getBoundingClientRect(); return { name: b.getAttribute('aria-label'), w: Math.round(r.width), h: Math.round(r.height), text: [...b.querySelectorAll('.automations-act-text')].some(e => e.getClientRects().length > 0) }; })()`);

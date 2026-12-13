@@ -2,6 +2,7 @@
 // strip and the filter icon. "Copy for an agent" is an item of More (the robot has no row of its own). At 1440 px the header does not wrap; at 390 px the single mirrored search precedes the Jobs/More/Filters row (#24552), and nothing is cut at 200% text; dark and light.
 // A stubbed server. Measured only after the header is laid out, all boxes read in one call.
 const assert = require('node:assert/strict');
+const { TOUCH_AREA } = require('./helpers/touch_area');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
@@ -41,6 +42,15 @@ const { coralReady } = require('./helpers/wait');
         for (const [label, w, h, mobile, theme, zoom] of modes) {
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile });
             await ev(`document.documentElement.setAttribute('data-theme', ${JSON.stringify(theme)}); document.documentElement.style.fontSize = ${JSON.stringify(zoom)}; true`);
+            if (mobile) {
+                await waitFor(`!!document.querySelector('#top-phone-bar .phone-library-primary') && document.body.classList.contains('phone-library-active')`, `${label}: compact header`, 6000);
+                const compact = await ev(`(()=>{const bar=document.getElementById('top-phone-bar'),head=document.querySelector('#group-table-view .inbox-folder-head'),controls=document.querySelector('.phone-library-controls');return {title:bar.querySelector('.phone-bar-title').textContent,primary:bar.querySelector('.phone-library-primary').getAttribute('aria-label'),head:head.getBoundingClientRect().height,row:controls.getBoundingClientRect().height,targets:[...controls.querySelectorAll(':scope > span > button')].map(e=>(${TOUCH_AREA})(e)),buttons:[...bar.querySelectorAll('button')].filter(b=>b.getClientRects().length).map(b=>({w:b.getBoundingClientRect().width,h:b.getBoundingClientRect().height})),overflow:document.documentElement.scrollWidth>innerWidth+1};})()`);
+                check(compact.title==='Automations' && compact.primary==='New job' && compact.head===0, label+': one named top bar without a repeated Jobs heading '+JSON.stringify(compact));
+                check(zoom ? compact.row>=42 : compact.row===42,label+': approved filter row '+compact.row);
+                check(compact.targets.length===2 && compact.targets.every(t=>t.w>=44&&t.h>=44) && compact.buttons.every(t=>t.w>=44&&t.h>=44),label+': all controls keep 44 px targets '+JSON.stringify(compact));
+                check(!compact.overflow,label+': no sideways scrolling');
+                await shot('page-header-'+label.replace(/ /g,'-')); continue;
+            }
             await waitFor(`(() => { const r = document.querySelector('#group-table-view .page-header'); return !!r && r.getClientRects().length > 0 && !!r.querySelector('.page-header-more > button')?.getClientRects().length && (innerWidth < 768 ? !!document.querySelector('.phone-bar input[type=search]')?.getClientRects().length : !!r.querySelector('.list-bar-search-wrap')?.getClientRects().length); })()`, `${label}: the header is laid out`, 6000);
             const m = await measure();
             const at = label + ': ';

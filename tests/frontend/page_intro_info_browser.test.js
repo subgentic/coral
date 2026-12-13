@@ -1,5 +1,5 @@
 // Task #24527 (the Operator 12-05: "put this text behind an info icon"): a top-level page's intro paragraphs are not printed under its header. They sit behind an (i) after the page's title, the
-// Analytics page's own icon and its one modal (analytics_info.js, task #24410): a button named "About <title>", the text unchanged in the modal, Escape closes it and focus goes back to the icon.
+// Analytics page's own icon and its one modal (analytics_info.js, task #24410): a button named "About <title>", the text unchanged in the modal, Escape closes it and focus goes back to the visible More button after the resize.
 // Skills, Automations, Queue, Docs and Agents are each opened at 1280 and 390, light and dark; Queue's Spread view (its caption under the title) with a stand-in spread report. Isolated runner server, no agent launched.
 const fs = require('node:fs'), path = require('node:path');
 const { connect } = require('./agent_view_harness');
@@ -16,10 +16,10 @@ const PAGES = [['skills', 'Skills'], ['automations', 'Automations'], ['queue', '
     const look = () => ev(`(() => { const shown = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
         const head = [...document.querySelectorAll('.page-header')].find(shown); if (!head) return { head: null };
         const hb = head.getBoundingClientRect(), view = head.parentElement;
-        const intro = [...view.querySelectorAll('p')].filter(p => shown(p) && !p.closest('table,li,dialog,.modal,.dt-row,.page-header,[role=alert],.chat-bubble') && p.getBoundingClientRect().top >= hb.bottom - 2 && p.getBoundingClientRect().top < hb.bottom + 200 && p.textContent.trim().length > 30).map(p => ({ cls: p.className, text: p.textContent.trim().slice(0, 160) }));
+        const intro = [...view.querySelectorAll('p')].filter(p => shown(p) && !p.closest('.sr-only,table,li,dialog,.modal,.dt-row,.page-header,[role=alert],.chat-bubble') && p.getBoundingClientRect().top >= hb.bottom - 2 && p.getBoundingClientRect().top < hb.bottom + 200 && p.textContent.trim().length > 30).map(p => ({ cls: p.className, text: p.textContent.trim().slice(0, 160) }));
         const seen = b => { const r = b.getBoundingClientRect(); return r.width >= 16 && r.height >= 16 && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('.ainfo-btn') === b; }; // on screen and on top, not clipped to a screen reader's 1 px
         const info = [...head.querySelectorAll('.ainfo-btn')].filter(seen).map(b => b.getAttribute('aria-label'));
-        return { head: head.querySelector('h1,h2')?.textContent.trim() || head.textContent.trim().slice(0, 60), intro, info }; })()`);
+        return { head: head.querySelector('h1,h2')?.textContent.trim() || head.textContent.trim().slice(0, 60), intro, info, moreAbout: !!document.getElementById('phone-library-more')?.getClientRects().length && [...document.querySelectorAll('#phone-library-more-menu button')].some(b=>b.textContent==='About Skills') }; })()`);
     try {
         await Page.enable(); await Emulation.setDeviceMetricsOverride({ width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await coralReady(ev);
@@ -32,7 +32,7 @@ const PAGES = [['skills', 'Skills'], ['automations', 'Automations'], ['queue', '
                 const m = await look(), tag = `${name} ${width}`;
                 console.log(`[INFO] ${tag} ${JSON.stringify(m)}`);
                 if (m.head) check(m.intro.length === 0, `${tag}: no intro paragraph under the header`, m);
-                if (tab === 'skills') check(m.info.includes('About Skills'), `${tag}: an (i) named About Skills beside the title`, m);
+                if (tab === 'skills') check(width < 640 ? m.moreAbout : m.info.includes('About Skills'), `${tag}: About Skills is in More on a phone and beside the title on desktop`, m);
                 for (const theme of ['light', 'dark']) { await require('./helpers/theme').swapTheme(ev, theme); await shot(`page-intro-${tab}-${width}-${theme}`); }
             }
         }
@@ -48,7 +48,7 @@ const PAGES = [['skills', 'Skills'], ['automations', 'Automations'], ['queue', '
         for (const theme of ['light', 'dark']) { await require('./helpers/theme').swapTheme(ev, theme); await shot(`page-intro-skills-info-390-${theme}`); }
         await ev(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); true`); await ev(framesJs(3));
         const after = await ev(`({ open: !!document.querySelector('.ainfo-modal'), focus: document.activeElement?.getAttribute('aria-label') || '' })`);
-        check(!after.open && after.focus === 'About Skills', 'Escape closes it and focus goes back to the icon', after);
+        check(!after.open && after.focus === 'More actions', 'Escape closes it and focus goes back to the visible More button after the resize', after);
         // Queues, Spread across computers (a tab of a resource's view since task #24835: the old address opens the first pool's): its caption is behind the (i) on its title, with the words Analytics has for the same panel.
         const SPREAD = { boxes: [{ box: 'epoch-go', slots: 2, held: 1, runs: 14, test_runs: 12, by_kind: { 'go test': 9 } }], boxes_used: 1, long_waits: [], fallbacks: [], setup_faults: 0, accepted_boxes: false, accepted_waits: true, accepted_falls: true, dropped: 0 };
         await Page.addScriptToEvaluateOnNewDocument({ source: `(() => { const real = window.fetch.bind(window); const answers = { '/api/resource-spread': ${JSON.stringify(JSON.stringify(SPREAD))}, '/api/resources': ${JSON.stringify(JSON.stringify({ resources: [{ name: 'heavy', slots: 2, members: ['epoch-go'], holders: [], queue: [] }] }))} }; window.fetch = (u, o) => { const p = new URL(String(u && u.url || u), location.origin).pathname; return answers[p] && (!o || !o.method || o.method === 'GET') ? Promise.resolve(new Response(answers[p], { status: 200, headers: { 'Content-Type': 'application/json' } })) : real(u, o); }; })();` });
