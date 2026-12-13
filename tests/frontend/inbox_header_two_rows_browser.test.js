@@ -40,6 +40,7 @@ const AGENTS = [
                     await ev(`document.getElementById('inbox-goals-toggle').click();true`);
                     continue;
                 }
+                await waitFor(`!!document.querySelector('${T} .inbox-folder-toolbar .list-bar-search-wrap')`, `${w} ${key}: the tab's toolbar is drawn (task #26247: 14 frames were not enough at CPU x4)`, 10000);
                 const g = await ev(`(() => { const R = e => { const b = e.getBoundingClientRect(); return { l: Math.round(b.left), t: Math.round(b.top), r: Math.round(b.right), b: Math.round(b.bottom) }; }; const bar = document.querySelector('${T} .inbox-folder-toolbar'); if (!bar) return null; const shown = e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && R(e).r - R(e).l > 4;
                     const title = [...bar.querySelectorAll('.inbox-needs-tabs, .inbox-folder-head:not(.sr-only)')].find(shown), search = bar.querySelector('.list-bar-search-wrap'), tb = R(bar);
                     const ctl = [...bar.querySelectorAll('button, .goals-chip, input[type=checkbox], select')].filter(e => shown(e) && !e.closest('.list-bar-menu, .list-bar-search-wrap, .inbox-needs-tabs, .goals-new, .fold-all') && !e.matches('.goals-new, .fold-all, .inbox-needs-tab') && !e.parentElement.closest('button')).map(e => ({ ...R(e), n: String(e.className).slice(0, 24) })).sort((a, b) => a.l - b.l);
