@@ -1,5 +1,5 @@
 // Each Analytics page is subtitled by the question it answers (#10482, Beta Analytics pass): Overview "What am I spending?", Tokens per commit "What did each commit cost?", Task time "How long do tasks take?",
-// Tool and API calls "Which calls does the work make?"; a grouping of Overview keeps Overview's question. 1280 and 390 px; the usage reads are stubbed. Isolated dev server.
+// Tool and API calls "Which calls does the work make?"; a grouping of Overview keeps Overview's question. 1280 and 390 px (a phone keeps the words but draws one 48 px header without the line, task #26251); the usage reads are stubbed. Isolated dev server.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
@@ -24,7 +24,7 @@ const QUESTIONS = { overview: 'What am I spending?', 'per-commit': 'What did eac
                 const got = await ev(`(() => { const q = document.getElementById('cost-view-question'); return q ? { text: q.textContent.trim(), shown: q.getClientRects().length > 0 } : null; })()`);
                 assert.ok(got, `${w}: ${key}: the page has a line for its question`);
                 assert.equal(got.text, question, `${w}: ${key}: the question`);
-                assert.equal(got.shown, true, `${w}: ${key}: it is on the screen`);
+                assert.equal(got.shown, !mobile, mobile ? `${w}: ${key}: a phone's one-row header has no question line (task #26251, proposal #6 of the approved phone report)` : `${w}: ${key}: it is on the screen`);
             }
         }
         console.log('PASS Analytics pages say their question');
