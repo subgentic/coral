@@ -80,6 +80,9 @@
    "radius: 2px": 1,
    "radius: 999px": 3
   },
+  "coral-go/pkg/frontend/static/css/cost_dashboard.css": {
+   "radius: 22px": 1
+  },
   "coral-go/pkg/frontend/static/css/data_table.css": {
    "height: .dt-box.dt-folded.dt-selecting .dt-check input { height: 24px }": 1,
    "radius: 1px": 1,
