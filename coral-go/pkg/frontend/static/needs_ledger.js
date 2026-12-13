@@ -116,7 +116,7 @@ export function needsLedger(cfg) {
         for (const { input, items } of checks) { const available = items.filter(eligible), n = available.filter(r => state.selected.has(keyOf(r))).length; input.checked = n > 0 && n === available.length; input.indeterminate = n > 0 && n < available.length; input.disabled = !available.length; }
         root.querySelectorAll('[data-needs-key]').forEach(n => n.classList.toggle('nl-is-selected', state.selected.has(n.dataset.needsKey)));
         listEl?.classList.toggle('ir-selecting', phoneSelecting()); // a phone's Select mode: the boxes show and a tap on a row picks it (inbox_row.css)
-        const phoneFocus = phoneSummary.contains(document.activeElement) ? (document.activeElement.classList.contains('nl-phone-count') ? '.nl-phone-count' : '.nl-phone-select') : '';
+        const phoneFocus = phoneSummary.contains(document.activeElement) ? (document.activeElement.classList.contains('nl-phone-count') ? '.nl-phone-count' : document.activeElement.classList.contains('nl-phone-select') && !(selecting || selected.length) ? '.nl-phone-more-btn' : '.nl-phone-select') : '';
         phoneSummary._toggleTools = () => { state.toolsOpen = root.classList.toggle('nl-tools-open'); phoneSummary.querySelector('.nl-phone-count')?.setAttribute('aria-expanded', String(state.toolsOpen)); };
         phoneSummary._select = () => { if (selecting || state.selected.size) api.clear(); else { selecting = true; sync(); } };
         const phoneTitle = phoneSummary.querySelector('.nl-phone-title') || el('strong', 'nl-phone-title', 'Needs you');
@@ -124,9 +124,20 @@ export function needsLedger(cfg) {
         const phoneSelect = phoneSummary.querySelector('.nl-phone-select') || button('', 'btn btn-quiet nl-phone-select', () => phoneSummary._select());
         phoneCount.textContent = cfg.phoneCount?.() ?? (cfg.counts ? `${(cfg.filterChips || []).length && rows.length < cfg.counts.all ? `${rows.length} of ` : ''}${cfg.counts.all}${cfg.more ? '+' : ''} · ${cfg.counts.unread} new` : `${rows.length}${cfg.more ? '+' : ''} · ${rows.filter(unread).length} new`); // cfg.phoneCount: a tab whose rows wait on others says what waits on the Operator (task #23162); filtered: the counts of every item, as the badge says (task #23413), and how many of them the filters list, '1 of 2' (task #23496) // '+' while files for review are still to read: a lower bound (#16619)
         phoneSelect.textContent = selecting || selected.length ? 'Cancel' : 'Select';
+        phoneSelect.hidden = !(selecting || selected.length); // the bar says Cancel while a selection is open; at rest Select is in the ⋯ menu (task #26221, the approved phone report's proposal #3)
         if (!phoneTitle.isConnected || !phoneCount.isConnected || !phoneSelect.isConnected) phoneSummary.replaceChildren(phoneTitle, phoneCount, phoneSelect);
+        if (phoneHeader) { // ⋯ after search at the bar's right edge: the occasional Select leaves the bar (task #26221)
+            let more = phoneHeader.querySelector(':scope > .nl-phone-more');
+            if (!more) {
+                more = sharedMenu('nl-phone-more-btn', [{ label: 'Select', className: 'nl-phone-select-item', run: () => phoneSummary._select() }], { label: 'Needs you', wrapClass: 'nl-phone-more', menuClass: 'nl-phone-more-menu', restoreFocus: true });
+                const t = more.querySelector('.task-more-btn'); t.className = 'btn btn-quiet btn-icon nl-phone-more-btn'; t.setAttribute('aria-label', 'More: Select'); t.title = 'More';
+                const i = el('span', 'material-icons', 'more_horiz'); i.setAttribute('aria-hidden', 'true'); t.replaceChildren(i);
+                phoneHeader.append(more);
+            }
+            more.hidden = !phoneSelect.hidden;
+        }
         phoneSummary.querySelector('.nl-phone-count')?.setAttribute('aria-label', 'Show Needs you search and filters');
-        if (phoneFocus) phoneSummary.querySelector(phoneFocus)?.focus({ preventScroll: true });
+        if (phoneFocus) (phoneHeader || phoneSummary).querySelector(phoneFocus)?.focus({ preventScroll: true }); // Cancel ended the selection: the keyboard goes to the ⋯ that holds Select again
         summary.replaceChildren(checkboxTop, el('strong', '', selected.length ? `${selected.length} selected` : `${rows.length}${cfg.more ? '+' : ''} ${rows.length === 1 && !cfg.more ? 'item' : 'items'}`));
         if (!selected.length) { summary.append(el('span', 'nl-summary-new', `· ${rows.filter(unread).length} new`)); const select = button(selecting ? 'Cancel' : 'Select', 'btn btn-small btn-quiet nl-selection-mode', () => { if (selecting) api.clear(); else { selecting = true; sync(); } }); summary.append(select); }
         else {
@@ -219,7 +230,12 @@ export function needsLedger(cfg) {
             if (phone && wait.wake) { actionNode = { actions: [wait.wake] }; answerOnly = null; }
             else actionNode = null;
         }
-        const m = { kind: file ? 'item' : isPermission ? 'permission' : isQuestion ? 'question' : 'item', key, depth, title, cls: `nl-row${isQuestion ? ' nl-question' : ''}${isPermission ? ' nl-permission' : ''}${file ? ' nl-file' : ''}${wait ? ' nl-waiting-agent' : ''}`, data: { 'needs-key': key, ...(file && cfg.fileCommented?.(row) ? { commented: '' } : {}) },
+        if (file && !wait && !actionNode && isPhoneLayout() && !cfg.decidedFile(row)) { // a phone's file row says Review at the right of its strip, a 28 px pill (task #26221, proposal #3); a mouse opens the row as before
+            const review = el('button', 'btn btn-small btn-primary nl-review-inline', 'Review'); review.type = 'button'; review.setAttribute('aria-label', `Review ${title}`); review.addEventListener('click', e => { e.stopPropagation(); openRow(row); });
+            actionNode = el('div', 'nl-actions nl-review-only'); actionNode.append(review);
+        }
+        const inline = !!(answerOnly || actionNode?.classList?.contains('nl-review-only')); // one compact action beside the strip, not a block of its own (task #26221)
+        const m = { kind: file ? 'item' : isPermission ? 'permission' : isQuestion ? 'question' : 'item', key, depth, title, cls: `nl-row${inline ? ' nl-inline-act' : ''}${isQuestion ? ' nl-question' : ''}${isPermission ? ' nl-permission' : ''}${file ? ' nl-file' : ''}${wait ? ' nl-waiting-agent' : ''}`, data: { 'needs-key': key, ...(file && cfg.fileCommented?.(row) ? { commented: '' } : {}) },
             select: selectOf([row], `Select ${safe(file ? title : name(row))}`), open: { run: () => openRow(row) }, context,
             body: extra.childNodes.length ? extra : undefined, choices: actionNode || undefined, status: (wait ? wait.chip : statusOf(row, isQuestion, isPermission, fresh)) || undefined, unread: fresh, time: at(row) ? { at: at(row) } : undefined, actions: hover, more };
         m.kindTone = ['proposal', 'goal_done'].includes(row.waiting_kind) || row.goalDone || /^plan-goal-\d+\.md$/i.test(row.review?.name || '') ? 'purple' : row.waiting_kind === 'run' ? 'red' : file ? 'blue' : isQuestion || isPermission ? 'amber' : 'neutral';
