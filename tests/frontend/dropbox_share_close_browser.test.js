@@ -1,6 +1,7 @@
 // The Share via Dropbox dialog closes three ways, with real mouse and key events, and its × sits at the right of the title's line (#15544, the Operator:
 // "can't close the share link modal"; the × was alone on a second row under the title). It is opened the way the Operator did: over the file's open
 // review dialog (the artifact viewer), after a link was made; the viewer under it must stay usable. The Dropbox answers are stubs: no real call.
+const { openShareMenu, shareOpener } = require('./helpers/artifact_share_menu');
 const { connect } = require('./agent_view_harness');
 const { H3, STUB } = require('./helpers/artifact_versions_stub');
 const { coralReady } = require('./helpers/wait');
@@ -36,10 +37,11 @@ const LINK = 'https://www.dropbox.com/scl/fi/abc/design-14170.md?rlkey=k&dl=0';
                     if (p === '/api/dropbox/share/${H3}' && m === 'POST') return json({ id: 5, name: 'design-14170.md', folder: '/Shared from Coral/team-a', audience: 'public', link: '${LINK}', expires_at: '2026-12-09T10:00:00Z', version: 3 });
                     return inner(u, o); }; return true; })()`);
             for (const way of ['x', 'Done', 'Escape']) {
-                const at = `${tag}, ${way}`;
+                const at = `${tag}, ${way}`; console.log(at);
                 await ev(`(async () => { const v = await import(${S} + 'artifact_viewer.js'); v.openArtifactViewer('${H3}', { filename: 'design-14170.md', server: 'local', sourceNamed: true }); return true; })()`);
                 await waitFor(`!!document.querySelector('#artifact-viewer .artifact-viewer-dropbox-share') && !document.querySelector('#artifact-viewer .artifact-viewer-dropbox-share').hidden`, 'the Share via Dropbox item', 8000);
-                await ev(`document.querySelector('#artifact-viewer .artifact-viewer-share').click(); document.querySelector('#artifact-viewer .artifact-viewer-dropbox-share').click(); true`);
+                await openShareMenu({ev,waitFor,click});
+                await ev(`document.querySelector('#artifact-viewer .artifact-viewer-dropbox-share').click(); true`);
                 await waitFor(`!!document.querySelector('#dropbox-share-dialog[open] .dropbox-share-choices')`, 'the dialog', 8000);
                 await ev(`document.querySelector('#dropbox-share-dialog input[value="public"]').click(); document.getElementById('dropbox-share-link-ok').click(); [...document.querySelectorAll('#dropbox-share-dialog .modal-footer button')].pop().click(); true`);
                 await waitFor(`!!document.querySelector('#dropbox-share-dialog .dropbox-share-link')`, 'the link', 6000);
@@ -53,9 +55,10 @@ const LINK = 'https://www.dropbox.com/scl/fi/abc/design-14170.md?rlkey=k&dl=0';
                 if (way === 'Done') check(await ev(`(() => { const b = [...document.querySelectorAll('#dropbox-share-dialog .modal-footer button')].find(b => b.textContent === 'Done'); if (b) b.id = 'dropbox-done-probe'; return !!b; })()`) && await click('#dropbox-done-probe'), `${at}: Done is the topmost thing at its centre`);
                 if (way === 'Escape') await escape();
                 check(await shut('#dropbox-share-dialog'), `${at}: the dialog closed`);
-                const under = await ev(`(() => { const v = document.getElementById('artifact-viewer'); const m = document.querySelector('#artifact-viewer .artifact-viewer-share'); return { open: !!v && !v.hidden && getComputedStyle(v).display !== 'none', inert: !!v?.closest('[inert]'), more: !!m && m.getClientRects().length > 0 }; })()`);
+                const returnTo = await shareOpener(ev);
+                const under = await ev(`(() => { const v = document.getElementById('artifact-viewer'); const m = document.querySelector('${returnTo}'); return { open: !!v && !v.hidden && getComputedStyle(v).display !== 'none', inert: !!v?.closest('[inert]'), more: !!m && m.getClientRects().length > 0 }; })()`);
                 check(under.open && !under.inert && under.more, `${at}: the review dialog under it is still open and usable: ${JSON.stringify(under)}`);
-                const reach = await click('#artifact-viewer .artifact-viewer-share');
+                const reach = await openShareMenu({ev,waitFor,click}).then(()=>true);
                 check(reach, `${at}: Share can be pressed again`);
                 await ev(`window.closeArtifactViewer ? window.closeArtifactViewer() : (document.getElementById('artifact-viewer').hidden = true); true`);
             }

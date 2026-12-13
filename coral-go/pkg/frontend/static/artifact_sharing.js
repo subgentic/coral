@@ -29,8 +29,9 @@ export function artifactSharing(d, { preview = false, footer = false } = {}) {
         menu.querySelector('[data-share=copy]').addEventListener('click', async () => { const file = current; if (file) { const ok = await copyText(file.hex ? `coral://artifacts/${file.hex}` : new URL(file.url, location.href).href); showToast(ok ? 'Link copied' : 'The link could not be copied', !ok); } });
         menu.querySelector('[data-share=download]').addEventListener('click', async () => { const file = current; if (!file) return; try { const m = await importOnce('./artifact_download.js'); await m.downloadArtifact(file.url, m.sanitizeDownloadName(file.filename || 'artifact')); } catch (e) { showToast(e.message || 'The artifact could not be downloaded', true); } });
     }
-    dropbox.addEventListener('click', () => { const file = current; if (file) importOnce('./dropbox_share.js').then(m => m.openShareDialog({ ...file, opener: button })).catch(() => showToast('Sharing could not be opened.', true)); });
-    google.addEventListener('click', () => { const file = current; if (file) importOnce('./gdoc_share.js').then(m => m.openGdocDialog({ ...file, opener: button })).catch(() => showToast('Sharing could not be opened.', true)); });
+    const shareOpener = () => !preview && !footer && (!button.getBoundingClientRect().width || getComputedStyle(button).visibility === 'hidden') ? d.querySelector('.artifact-viewer-more') || button : button;
+    dropbox.addEventListener('click', () => { const file = current; if (file) importOnce('./dropbox_share.js').then(m => m.openShareDialog({ ...file, opener: shareOpener() })).catch(() => showToast('Sharing could not be opened.', true)); });
+    google.addEventListener('click', () => { const file = current; if (file) importOnce('./gdoc_share.js').then(m => m.openGdocDialog({ ...file, opener: shareOpener() })).catch(() => showToast('Sharing could not be opened.', true)); });
     inDropbox.addEventListener('click', () => { const u = inDropbox.dataset.url; if (u) window.open(u, '_blank', 'noopener'); }); // task #26181: the synced copy in the Operator's own Dropbox (not a share)
     finder.addEventListener('click', async () => {
         const file = current; if (!file || finder.disabled) return;

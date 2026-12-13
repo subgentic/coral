@@ -5,6 +5,7 @@
 // Drives Chrome over CDP through agent_view_harness.js against the isolated dev server.
 const fs = require('node:fs');
 const path = require('node:path');
+const { openShareMenu, shareOpener } = require('./helpers/artifact_share_menu');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { H3, STUB } = require('./helpers/artifact_versions_stub');
@@ -41,7 +42,7 @@ const LINK = 'https://www.dropbox.com/scl/fi/abc/release-plan.md?rlkey=k&dl=0';
             console.log(`${tag}: the menu item`);
             await ev(`(async () => { const v = await import(${S} + 'artifact_viewer.js'); v.openArtifactViewer('${H3}', { filename: 'release-plan.md', server: 'local', sourceNamed: true }); return true; })()`);
             await waitFor(`!!document.querySelector('#artifact-viewer .artifact-viewer-dropbox-share') && !document.querySelector('#artifact-viewer .artifact-viewer-dropbox-share').hidden`, 'the Share via Dropbox item', 8000);
-            await ev(`document.querySelector('#artifact-viewer .artifact-viewer-share').click(); true`);
+            await openShareMenu({ev,waitFor});
             check(`${tag}: Share offers Share via Dropbox…`, (await ev(`document.querySelector('#artifact-viewer .artifact-viewer-dropbox-share').textContent`)) === 'Share via Dropbox…');
             await ev(`document.querySelector('#artifact-viewer .artifact-viewer-dropbox-share').click(); true`);
             await waitFor(`!!document.querySelector('#dropbox-share-dialog[open] .dropbox-share-choices')`, 'the dialog', 8000);
@@ -96,8 +97,9 @@ const LINK = 'https://www.dropbox.com/scl/fi/abc/release-plan.md?rlkey=k&dl=0';
             await waitFor(`/Sharing stopped/.test(document.querySelector('#dropbox-share-dialog').textContent)`, 'stopped', 6000);
             check(`${tag}: Stop sharing called the server`, (await ev(`window.__shareCalls.includes('stop')`)));
             await ev(`document.getElementById('dropbox-share-dialog').dispatchEvent(new Event('cancel', { cancelable: true })); document.getElementById('dropbox-share-dialog').close(); true`);
-            const back = await waitFor(`document.activeElement && document.activeElement.classList.contains('artifact-viewer-share')`, 'the focus back on Share', 3000).then(() => true, () => false);
-            check(`${tag}: the focus goes back to Share`, back, await ev(`document.activeElement ? document.activeElement.className : ''`));
+            const returnTo = await shareOpener(ev);
+            const back = await waitFor(`document.activeElement === document.querySelector('${returnTo}')`, 'the focus back on Share', 3000).then(() => true, () => false);
+            check(`${tag}: the focus goes back to the visible Share entry`, back, await ev(`document.activeElement ? document.activeElement.className : ''`));
             await ev(`window.closeArtifactViewer ? window.closeArtifactViewer() : (document.getElementById('artifact-viewer').hidden = true); true`);
 
             // The Operator's walk (#198059): the dialog must always close: on a route change, on Escape while a request is still running, and by
