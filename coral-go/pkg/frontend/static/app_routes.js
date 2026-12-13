@@ -134,7 +134,7 @@ function registerRouteHandlers() {
         if (r.folder === 'queue') return go({ view: 'queue' }, { replace: true }); // the old Queue folder's address: the queue is its own tab (#16030, task #24210)
         switchNavTab('automations', { fromHistory: true });
         const m = await loadAutomations();
-        if (await m.openAutomationsRoute(r) === false) notFound(r.folder === 'workflows' ? (r.run ? 'That workflow run was not found' : 'That workflow was not found') : 'That job was not found', { view: 'automations', folder: r.folder });
+        if (await m.openAutomationsRoute(r) === false) notFound(m.notFoundWords(r), { view: 'automations', folder: r.folder });
     });
     route('analytics', r => {
         state.analyticsAsk = { view: r.sub || 'overview', open: !!r.sub }; // the Analytics page the path names (#8606); showViews reads it once the tab has loaded

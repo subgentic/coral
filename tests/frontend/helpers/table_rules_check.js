@@ -59,6 +59,8 @@ const SPECS = `(() => {
       rows: mix === 'empty' ? [] : [1, 2, 3].map(i => ({ id: i, path: mix === 'long' && i === 1 ? long : ['SKILL.md', 'scripts/check.sh', 'references/pg.md'][i % 3], size: i * 4, kind: ['Instructions', 'Script', 'Text'][i % 3], sha: 'abcdef12' })) }),
     automations: (m, mix) => ({ label: 'Cloud automations, 3', fold: 'labeled', columns: [ { key: 'name', label: 'Run', primary: true, width: 'grow', field: 'name' }, { key: 'status', label: 'Status', width: '8rem', field: 'status' }, { key: 'started', label: 'Started', width: '14rem', field: 'started', dropAt: 28 } ],
       rows: mix === 'empty' ? [] : [1, 2, 3].map(i => ({ id: i, name: mix === 'long' && i === 1 ? long : 'Run ' + i + ' · build', status: 'completed', started: when(i * 4) })) }),
+    playbooks: (m, mix) => ({ label: 'Playbooks, 3', columns: [ { key: 'order', label: 'Order', width: '2.5rem', field: 'order' }, { key: 'playbook', label: 'Playbook', primary: true, width: 'grow', cell: r => m.primaryButton(r.name) }, { key: 'asks', label: 'Asks', width: '12rem', field: 'asks' }, { key: 'load', label: 'State', width: '8rem', field: 'load' } ],
+      rows: mix === 'empty' ? [] : [1,2,3].map(i => ({ id:i, order:i===3?'–':i, name:mix==='long'&&i===1?long:'feature-'+i, asks:i===3?'':'12 asks · last 9:17 AM', load:i===3?'Does not load':'Ready' })) }),
     settings: (m, mix) => ({ label: 'Settings keys, 3', columns: [ { key: 'name', label: 'Setting', primary: true, width: 'grow', sort: true, field: 'name' }, { key: 'value', label: 'Value', field: 'value' } ],
       rows: mix === 'empty' ? [] : [1, 2, 3].map(i => ({ id: i, name: mix === 'long' && i === 1 ? long : 'setting_' + i, value: 'value ' + i })) }),
   };

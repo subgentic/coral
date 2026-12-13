@@ -27,6 +27,7 @@ const AF = await importOnce('./automation_filters.js');
 const W = CLOUD ? null : await importOnce('./workflows.js');
 const AR = CLOUD ? null : await importOnce('./automation_runs.js');
 const SM = await importOnce('./status_mark.js'); // the one status mark: shape and word (#15813)
+const PB = CLOUD ? null : await importOnce('./automation_playbooks.js');
 const ASK = CLOUD ? null : await importOnce('./automation_asks.js'); // Asks: what POST /api/intake took, and each ask's page (task #24794)
 
 const $ = id => document.getElementById(id);
@@ -37,6 +38,7 @@ const FOLDERS = [
     { key: 'jobs', label: 'Jobs', noun: ['job', 'jobs'], search: 'Search jobs', icon: 'schedule' },
     { key: 'workflows', label: 'Workflows', noun: ['workflow', 'workflows'], search: 'Search workflows', icon: 'account_tree' },
     { key: 'asks', label: 'Asks', noun: ['ask', 'asks'], search: 'Search asks', icon: 'download' }, // an ask starts work the way an automation does: its record sits beside the runs (task #24794)
+    { key: 'playbooks', label: 'Playbooks', noun: ['playbook', 'playbooks'], search: 'Search playbooks', icon: 'description' },
 ];
 const folderOf = key => FOLDERS.find(f => f.key === key) || null;
 const routeOf = (folder, id, run) => ({ view: 'automations', folder, ...(id ? { id } : {}), ...(run ? { run } : {}) });
@@ -66,13 +68,13 @@ const runningItems = () => { const live = liveJobIds(); return [...allJobs().fil
 const failedItems = () => [...allJobs(), ...allWorkflows()].filter(i => i.result === 'failed');
 /** Every run of every job and workflow, newest first, one page at a time (automation_runs.js, GET /api/automations/runs): the computer applies the search and the Result filter before it cuts the page, so the rows are not filtered again here (#13183). */
 const recentItems = () => AR.pagedRuns().map(r => ({ ...r, id: r.key, enabled: true, runs: '', agent: '', does: '', stepTypes: [], last: r.atMs })); // at stays the run's start time (a string: the Started column)
-const ITEMS = { jobs: allJobs, workflows: allWorkflows, running: runningItems, failed: failedItems, recent: recentItems, asks: () => (ASK ? ASK.askList() : []) };
+const ITEMS = { jobs: allJobs, workflows: allWorkflows, running: runningItems, failed: failedItems, recent: recentItems, asks: () => (ASK ? ASK.askList() : []), playbooks: () => PB.list() };
 const folderFilters = key => { const f = filtersOf(key); return folderOf(key).attention && f.sort === 'next' ? { ...f, sort: 'last' } : f; }; // what needs attention is read newest first unless the person chose an order
-const rowsOf = key => key === 'asks' ? ASK.askRows(askPill, filtersOf('asks').q) : AF.ordered(ITEMS[key]().filter(i => key === 'recent' || AF.matches(i, filtersOf(key))), folderFilters(key)); // Recent runs: the computer already filtered (the page of the search and Result asked for)
+const rowsOf = key => key === 'playbooks' ? PB.rows(filtersOf(key).q) : key === 'asks' ? ASK.askRows(askPill, filtersOf('asks').q) : AF.ordered(ITEMS[key]().filter(i => key === 'recent' || AF.matches(i, filtersOf(key))), folderFilters(key)); // Recent runs: the computer already filtered (the page of the search and Result asked for)
 const runsWords = i => i.runs === 'workflow' ? `Workflow ${nameOfWorkflow(i.job.workflow_id) || i.job.workflow_id}` : `Agent prompt (${AF.AGENT_LABEL[i.agent] || i.agent})`;
 const stepsWords = i => `${i.stepCount} step${i.stepCount === 1 ? '' : 's'}`;
 const usedByWords = i => (i.usedBy ? `${i.usedBy} job${i.usedBy === 1 ? '' : 's'}` : 'No jobs');
-const countOf = key => (key === 'recent' ? AR.unreadCount() : key === 'asks' ? ASK.askInfo().running : ITEMS[key]().length); // Asks counts the running ones // Recent runs counts the runs not opened yet, the others their rows
+const countOf = key => (key === 'playbooks' ? PB.count() : key === 'recent' ? AR.unreadCount() : key === 'asks' ? ASK.askInfo().running : ITEMS[key]().length); // Asks counts the running ones // Recent runs counts the runs not opened yet, the others their rows
 
 // ── The folders ──────────────────────────────────────────────────────────
 /** What the Recent runs number is, in words (#17572, walk 74 L20): the finished runs not opened yet, so a run still going does not count until it ends (the row said 0 beside Running now 1). */
@@ -98,6 +100,7 @@ function pickFolder(key) { if (folderOf(key)) go(routeOf(key)); }
 function setFolder(key) {
     if (!folderOf(key)) key = 'jobs';
     folder = key;
+    document.body.classList.toggle('playbooks-open', key === 'playbooks');
     const input = $('automations-search'), f = folderOf(key);
     if (input) {
         if (input.getAttribute('aria-label') !== f.search) input.setAttribute('aria-label', f.search);
@@ -147,6 +150,7 @@ function createAction(key) {
     return box;
 }
 function toolbarOf(key) {
+    if (key === 'playbooks') return PB.toolbar(filtersOf(key).q, q => { setFilters(key, { ...filtersOf(key), q }); renderNav(true); });
     const f = folderOf(key);
     if (!bars.has(key)) {
         bars.set(key, IT.folderToolbar({
@@ -288,6 +292,7 @@ export function noteJobDeleted(name) {
     _goneTimer = setTimeout(() => { _gone = ''; renderNav(true); }, 12000);
 }
 function folderTable(key) {
+    if (key === 'playbooks') return PB.table({ rows: rowsOf(key), q: filtersOf(key).q, state: stateOf(key), open: p => openRow(key, p) });
     const f = folderOf(key), rows = rowsOf(key), filt = filtersOf(key), narrowed = AF.isFiltered(filt) || filt.q;
     if (key === 'asks') return ASK.asksTable({ rows, narrowed: askPill !== 'all' || !!filt.q, state: stateOf(key), open: a => openRow(key, a) });
     if (key === 'recent') { AR.ensureRunsPage({ q: filt.q, result: filt.result }); return recentTable(rows, narrowed); } // the page of this search and Result filter (a no-op when it is the one loaded or on its way)
@@ -348,6 +353,7 @@ function mount() {
     let going = new Set(liveRuns().map(r => r.id)); // a run that was going and is not now has ended: the finished list is read at once, so Recent runs and Failed follow it as the job page does (#10734), not at the next 30 s read
     onLiveRuns(() => { const now = new Set(liveRuns().map(r => r.id)); const ended = [...going].some(id => !now.has(id)); going = now; renderNav(); AR.refreshRuns(ended); if (ended) AR.refreshRunsPage(); });
     AR.onRunsChanged(() => renderNav());
+    PB.onChanged(() => renderNav(true));
     ASK.onAsksChanged(() => renderNav());
     AR.startRuns();
     W.refreshWorkflows();
@@ -362,9 +368,11 @@ export function showAutomationsTab() {
     AR.refreshRuns(true);
     AR.refreshRunsPage();
     ASK.refreshAsks();
+    PB.refresh();
     if (document.body.getAttribute('data-nav-tab') !== 'automations') return; // the module arrived after the person had moved on
-    if (/^\/automations\/(?:[a-z]+\/\d|asks\/in-)/.test(window.location.pathname)) return; // an item's page is the address: its route opens it
+    if (/^\/automations\/(?:[a-z]+\/\d|asks\/in-|playbooks\/pb-)/.test(window.location.pathname)) return; // an item's page is the address: its route opens it
     ASK.leaveAsk();
+    PB.leave();
     const named = /^\/automations\/([a-z]+)\/?$/.exec(window.location.pathname); // a folder's address: that folder, not the one that was last on screen
     if (named && folderOf(named[1])) folder = named[1];
     $('scheduler-view')?.removeAttribute('data-phone-item');
@@ -381,6 +389,10 @@ export async function openAutomationsRoute(r) {
     mount();
     renderNav(true);
     const key = folderOf(r.folder) ? r.folder : folder;
+    if (r.id && key === 'playbooks') { ASK.leaveAsk(); W.leaveWorkflowPage(); setFolder(key); const found = await PB.open(r.id); renderNav(true); return found; }
+    PB.leave();
+    if (key === 'playbooks') PB.refresh();
+    if (key === 'asks' && !r.id) { ASK.setPlaybookScope(requestedPlaybook?.name, requestedPlaybook?.file_label); requestedPlaybook = null; }
     if (r.id && key === 'asks') { // an ask's page (task #24794)
         W.leaveWorkflowPage();
         setFolder(key);
@@ -389,6 +401,7 @@ export async function openAutomationsRoute(r) {
         return found;
     }
     ASK.leaveAsk();
+    PB.leave();
     if (key === 'asks') ASK.refreshAsks();
     if (r.id && key === 'jobs') {
         await refreshJobs();
@@ -427,10 +440,16 @@ export function backToFolder(key) {
 }
 
 /** The sidebar's search box was typed in (app_actions.js): it narrows the folder on screen, and the page's box shows the same words. */
-export function filterAutomations(value) { if (CLOUD) return CLOUD.filterAutomations(value); setFilters(folder, { ...filtersOf(folder), q: String(value || '').trim() }); renderNav(true); }
+export function filterAutomations(value) { if (CLOUD) return CLOUD.filterAutomations(value); if (folder === 'asks' && ASK.hasPlaybookScope()) { ASK.setPlaybookScope(null, null); note(routeOf('asks'), { replace: true }); ASK.refreshAsks(); } setFilters(folder, { ...filtersOf(folder), q: String(value || '').trim() }); renderNav(true); }
 
 registerActions({
     'automations-back': el => backToFolder(textOf(el.dataset.folder)),
     'automations-runs-retry': () => { AR.retryRunsPage(); }, // Recent runs, a first page that did not come: ask again (#13183)
     'automations-new-toggle': el => { importOnce('./menu_button.js').then(m => m.toggleMenu(el)).catch(() => {}); }, // Running now and Failed make either kind: the New button's menu
 });
+
+let requestedPlaybook = null;
+/** A playbook's Asks link uses an explicit file scope as well as its visible search words. */
+export function showAsksForPlaybook(p) { requestedPlaybook = p; ASK.setPlaybookScope(p.name, p.file_label); askPill = 'all'; setFilters('asks', { ...filtersOf('asks'), q: p.name }); go(routeOf('asks')); }
+
+export function notFoundWords(r) { const noun = r.folder === 'playbooks' ? 'playbook' : r.folder === 'asks' ? 'ask' : r.folder === 'workflows' ? (r.run ? 'workflow run' : 'workflow') : 'job'; return `That ${noun} was not found`; }

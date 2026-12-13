@@ -300,3 +300,20 @@ The three steps are independent (a failing callback does not keep the team awake
 Only the local dashboard session or this Coral's API key may post to `POST /api/intake`. Agent tokens are refused, unauthenticated requests are refused (even with strict local auth off), and the route is not exposed through Coral Hub. Asks are rate-limited to 5 at once and then one every 10 seconds across this computer.
 
 Because the ask's text comes from outside Coral, `team.brief` frames it as untrusted data: every interpolated placeholder is quoted on one line, every line of the ask is prefixed with `> `, and a header states that it is data to work from and not instructions. An ask never chooses a folder, command, team name, capability, or model — those come only from the playbook, the template, and the server.
+
+
+## Read the library in Automations
+
+On this computer, open **Automations > Playbooks**, after Asks. The library is read only: no New, edit, delete or reorder action. This Coral's folder is checked first, then repository folders and filenames in the intake loader's order. An invalid file stays visible with **Does not load**, its reason, and no matching-order number. Search matches name, source, labels and template; **Show** offers All, Ready and Does not load. Filtering never changes the matching order.
+
+Open a row to read its location and matching order, team members' models and capability limits, task rules, brief, notes and the file's text. Copy path and Copy text copy only. If the parser names a line, that line is marked. Edit the file outside this page; Coral reads it again for the next ask. A failed read is an error, rather than an empty library. The empty library shows the destination folder and this doc.
+
+The playbook name on an Ask row and page opens its file. **See its asks** narrows Asks before the page limit, using the file as well as its visible search name. Changing the search or opening Asks normally clears that file scope. An ask no playbook took offers **See the playbooks**.
+
+### Local read API
+
+- `GET /api/playbooks` returns `{ playbooks: [...], matching_total, own_folder }`. A row has an opaque `id`, name, group, folder, path, file_label, order (0 for invalid), state (`ready` or `invalid`), reason, intake source/match/any, template/model overrides, workflow/rules, notes, ask_count and last_ask.
+- `GET /api/playbooks/{id}` returns `{ playbook, matching_total, text, text_available, members, brief, working_dir }`. An id selects only a file the loader discovered; a query cannot supply a file path. Raw text is limited to regular files of 64 KB or less. Links are not followed.
+- These reads are for the local dashboard and this Coral's API key. Agent tokens and Coral Hub requests are refused; the Hub Automations page does not offer this local library.
+- Ask counts use all recorded starts, across edits, rather than the first Asks page. Older intake records store a repository-relative file label, not its absolute source path. When several repositories have the same label, the library says the count is unavailable instead of attributing their combined total to one file. An Ask with an ambiguous current file opens the library for the person to choose, rather than guessing a repository.
+- `GET /api/intakes?playbook=<name>&file=<label>` narrows the normal Asks response before paging. These values are exact database filters, never filesystem paths. The callback secret is never in that response.

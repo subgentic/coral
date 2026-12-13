@@ -30,6 +30,8 @@ func isAgentTool(r *http.Request) bool {
 // every mode since #3929 (only with strict local auth before); the Operator can (the dashboard,
 // an API key, the signed command line). Each agent call is recorded in the identity report.
 var operatorOnlyRoutes = map[string]string{
+	"GET /api/playbooks":                             "read local playbook files",
+	"GET /api/playbooks/{id}":                        "read one local playbook file",
 	"GET /api/artifacts/{id}/reveal":                 "check this computer’s file reveal capability",
 	"POST /api/artifacts/{id}/reveal":                "reveal a stored file on this computer",
 	"POST /api/resources/{name}/cleanup/approve":     "approve the shell line a resource runs when a slot goes back",

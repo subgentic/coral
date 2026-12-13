@@ -120,6 +120,10 @@
     "settings_storage.js": {
       "count": 1,
       "reason": "Settings storage recount is this computer only; artifact-store is not exposed through the tunnel. Direct fetch carries the AbortSignal so closing Settings cancels its explicit recount."
+    },
+    "automation_playbooks.js": {
+      "count": 2,
+      "reason": "Local-only Playbooks library (#26302), explicitly approved by Orchestrator: automations.js excludes the module when CLOUD; server refuses both routes through Hub and to agents. Reads files on this Coral only."
     }
   }
 }
