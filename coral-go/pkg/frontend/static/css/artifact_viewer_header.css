@@ -293,3 +293,9 @@
 @media (pointer: coarse) { .artifact-preview-zoom .btn { min-width: 44px; min-height: 44px; } }
 /* The HTML-only tools consume title space before wrapping Close onto another row: the name's wrap (.artifact-viewer-titlewrap, flex 1 1 0) already gives way to them. The old rule here set the title's own basis to 0
    inside that wrap, so on a tablet an HTML file's name was 0 px wide (walk21_part2 L2, v2.1.29 red, task #24277). */
+
+/* #26303: metadata may outlast the opening deadline. Keep each toolbar slot in
+   layout, but paint its controls together once versions/comments/review/share
+   and the content kind are known. The file name and Close remain usable. */
+.artifact-viewer.av-toolbar-pending .artifact-viewer-header > :not(.artifact-viewer-titlewrap):not(.artifact-viewer-closewrap),
+.artifact-viewer.av-toolbar-pending .artifact-viewer-titlewrap .artifact-viewer-details { visibility: hidden; }
