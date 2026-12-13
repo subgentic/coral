@@ -143,6 +143,8 @@ GET /api/sessions/live | token-session
 GET /api/sessions/live/team/{boardName}/sleep-status | unbound
 GET /api/sessions/live/{name} | unbound
 GET /api/sessions/live/{name}/attachment/{ref} | unbound
+GET /api/sessions/live/{name}/background-jobs | unbound
+GET /api/sessions/live/{name}/background-jobs/{id}/output | unbound
 GET /api/sessions/live/{name}/branches | token-session
 GET /api/sessions/live/{name}/branches/detail | token-session
 GET /api/sessions/live/{name}/capture | unbound
