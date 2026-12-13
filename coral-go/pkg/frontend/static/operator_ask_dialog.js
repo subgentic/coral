@@ -88,12 +88,13 @@ export async function openAskDialog(a, onDone, runners = {}) {
         links.append(b);
     });
     const whole = document.createElement('div'); whole.className = 'inbox-ask-text prose'; whole.setAttribute('role', 'region'); whole.setAttribute('aria-label', 'The question');
-    whole.innerHTML = renderMarkdownStrict(parts.body + (a.cut ? '\n\n\u2026 (cut: the board has the rest)' : '')); // raw HTML in the words is written out as text; links keep the page's link policy
+    const picture = hex => serverUrl(artifactPath(hex), normServer(a.server)); // read from the asking computer from the first parse on: one written as this page's /api/artifacts was asked for here first, a 404 on the Hub (task #26204)
+    whole.innerHTML = renderMarkdownStrict(parts.body + (a.cut ? '\n\n\u2026 (cut: the board has the rest)' : ''), 'file', picture); // raw HTML in the words is written out as text; links keep the page's link policy
     for (const img of whole.querySelectorAll('img[data-artifact]')) { // a picture in the question is read from the computer that asked, not this page's origin (on the Hub that was a broken image, task #26032); one that cannot be read is its alt text
         const hex = artifactRefHex(`coral://artifacts/${img.dataset.artifact}`), alt = () => img.replaceWith(img.getAttribute('alt') || 'image');
         if (!hex) { alt(); continue; }
         img.addEventListener('error', alt, { once: true });
-        img.src = serverUrl(artifactPath(hex), normServer(a.server));
+        if (img.getAttribute('src') !== picture(hex)) img.src = picture(hex);
     }
     importOnce('./artifact_refs.js').then(m => { m.linkArtifactRefsIn(whole, { asWritten: true, server: normServer(a.server) }); }).catch(() => {}); // a file named in the question opens in the viewer, the words as written (#12361); plain text until the helper is there
     if (!fromAnotherComputer(a)) importOnce('./message_refs.js').then(m => { m.linkMessageRefsIn(whole, (id, b) => openWithQuestionReturn(b, async () => { const nav = await importOnce('./nav.js'); await nav.go({ view: 'team', id: boardTeamKey(a.server, a.board), sub: 'messages', item: id }); }).catch(e => { err.textContent = e.message || 'The message could not be opened.'; }), { who }); }).catch(() => {}); // "#8" in the question opens message 8 of the asker's team, and Back returns to the question (#14153)

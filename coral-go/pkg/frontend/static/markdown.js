@@ -100,6 +100,7 @@ const DOC_IMAGE_SRC = /^\/static\/(?:(?:b|bb)\/[A-Za-z0-9_-]+\/)?docs-img\/[a-z0
 // or blob: image; any other (remote or relative) becomes a plain link to it. Every link gets
 // rel="noopener noreferrer", and web links open in a new tab.
 let _sanitizerHooks = false;
+let _artifactSrc = null; // renderMarkdownStrict's artifactSrc while it sanitizes: the sanitized fragment is already this page's, so the src it is given is the one the browser asks for (task #26204)
 
 function installSanitizerHooks() {
     if (_sanitizerHooks || typeof DOMPurify === 'undefined' || typeof DOMPurify.addHook !== 'function') return;
@@ -109,7 +110,7 @@ function installSanitizerHooks() {
             const src = node.getAttribute('src') || '';
             const hex = artifactRefHex(src);
             if (hex) {
-                node.setAttribute('src', `/api/artifacts/${hex}?v=2`);
+                node.setAttribute('src', _artifactSrc ? _artifactSrc(hex) : `/api/artifacts/${hex}?v=2`);
                 node.setAttribute('data-artifact', hex);
             } else if (!/^(?:data:image\/|blob:)/i.test(src) && !DOC_IMAGE_SRC.test(src)) {
                 node.removeAttribute('src');
@@ -384,17 +385,21 @@ export function _renderMarkdownUncached(content, options, links, headings) {
 // instance, so the dashboard's chat and board rendering keep their own options.
 let _strictMarked = null;
 
-/** Markdown to sanitized HTML with raw HTML escaped; text when marked or DOMPurify is missing. */
-export function renderMarkdownStrict(md, links = 'file') {
+/** Markdown to sanitized HTML with raw HTML escaped; text when marked or DOMPurify is missing. artifactSrc(hex): where a Coral artifact image is read from (another computer's question), default this page's /api/artifacts. */
+export function renderMarkdownStrict(md, links = 'file', artifactSrc = null) {
     if (!md) return '';
     try {
         if (!_strictMarked && typeof marked !== 'undefined' && typeof marked.Marked === 'function') {
             _strictMarked = new marked.Marked(noTilde);
             _strictMarked.use({ renderer: { html({ text }) { return escapeHtml(text); } } });
         }
-        return _strictMarked ? sanitizeHtml(_strictMarked.parse(String(md)), DOMPURIFY_CONFIG, { links, headings: 2 }) : escapeHtml(md); // the file's h1 sits below its dialog's h2
+        if (!_strictMarked) return escapeHtml(md);
+        _artifactSrc = artifactSrc;
+        return sanitizeHtml(_strictMarked.parse(String(md)), DOMPURIFY_CONFIG, { links, headings: 2 }); // the file's h1 sits below its dialog's h2
     } catch {
         return escapeHtml(md);
+    } finally {
+        _artifactSrc = null;
     }
 }
 
