@@ -6,3 +6,7 @@
 .empty-state-card::after { content: ""; position: absolute; top: 54px; left: calc(50% - 8px); inline-size: 16px; block-size: 16px; background: var(--text-muted); -webkit-mask: var(--empty-ico) center / contain no-repeat; mask: var(--empty-ico) center / contain no-repeat; }
 .empty-state-card > .empty-state-line { font-size: var(--fs-title); font-weight: var(--fw-strong); color: var(--text-primary); }
 .empty-state-card > .empty-state-hint { max-width: 52ch; }
+
+/* A local file library explains where to put its first file (#26302, approved mock B). */
+.empty-state.empty-state-file { align-items: flex-start; border-style: dashed; padding: 20px; gap: 8px; }
+.empty-state-file > p { margin: 0; }

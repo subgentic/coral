@@ -63,7 +63,7 @@ export function toolbar(q, onSearch) {
 }
 
 function empty(q) {
-    const box = t('div', 'empty-state empty-state-tight pane pane-frame pb-empty');
+    const box = t('div', 'empty-state empty-state-tight empty-state-file pane pane-frame');
     if (!loaded || failed) { box.append(t('p', 'empty-state-line', failed ? 'The playbooks could not be read.' : 'Reading the playbooks.')); if (failed) box.append(button('Try again', refresh)); return box; }
     if (q || mode !== 'all') { box.append(t('p', 'empty-state-line', 'No playbook matches the search and filter.')); return box; }
     const title = t('p', 'empty-state-line'); title.append(t('b', null, 'No playbook yet.')); box.append(title, t('p', null, "A playbook is one short file that says which asks a team takes, which team starts, and which task rules Coral checks. Put name.yaml in a repository's .coral/playbooks folder, or in this Coral's own folder:"), pathLine(ownFolder), link('How to write a playbook', doc)); return box;
