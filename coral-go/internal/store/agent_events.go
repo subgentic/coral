@@ -524,7 +524,10 @@ func (s *TaskStore) ClearAgentEvents(ctx context.Context, agentName string, sess
 	_, err := s.db.ExecContext(ctx,
 		"DELETE FROM agent_events WHERE agent_name = ?"+filter,
 		args...)
-	return err
+	if err != nil {
+		return err
+	}
+	return s.ClearBackgroundJobs(ctx, agentName, sessionID) // the agent's background jobs go with the rest of its history (#26260)
 }
 
 // TranscriptAlias is the transcript a session was moved to by a /clear and when that was told.

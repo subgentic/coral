@@ -35,6 +35,24 @@ func (c *TranscriptCursor) Scan(path string, reset func(), consume func(line []b
 	}
 }
 
+// ScanTail is Scan with one difference for a file not read before (or one that was replaced): with tail > 0 and a longer file it starts at the first record that begins within the last tail bytes
+// (scanTranscriptAppendTail), so a reader that wants only recent records does not decode tens of megabytes at its first look. Later calls read what was appended, as Scan does.
+func (c *TranscriptCursor) ScanTail(path string, tail int64, reset func(), consume func(line []byte)) {
+	before := c.state.info
+	scanTranscriptAppendTail(path, &c.state, reset, consume, tail)
+	if len(c.state.partial) == 0 || before == nil || c.state.info != before {
+		return
+	}
+	if info, err := os.Stat(path); err != nil || !sameTranscriptSnapshot(before, info) {
+		return
+	}
+	if json.Valid(c.state.partial) {
+		line := c.state.partial
+		c.state.partial = nil
+		consume(line)
+	}
+}
+
 // Pending reports whether a partial last line is held back, so a caller that
 // skips unchanged files should still call Scan to deliver it.
 func (c *TranscriptCursor) Pending() bool { return len(c.state.partial) > 0 }
