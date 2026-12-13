@@ -14,3 +14,14 @@
 .session-task-line { display: block; padding-left: 18px; color: var(--text-secondary); font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .session-task-line b { color: var(--accent); font-weight: var(--fw-strong); font-variant-numeric: tabular-nums; margin-inline-end: var(--space-xs); }
 .status-queued { color: var(--text-muted); font-size: var(--fs-sm); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0 var(--space-xs); margin-inline-start: var(--space-sm); flex: none; }
+/* The sheet's toggles are pills in a wrapping row (task #26286): Group by's three and the three Show options; the tick inside says which are on. 44px touch areas. */
+@media (max-width: 767px) {
+    .mobile-list-header .list-bar-groupby { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--space-sm); }
+    .mobile-list-header .list-bar-groupby > legend { flex: 0 0 100%; }
+    .mobile-list-header .list-display-options { flex-direction: row; flex-wrap: wrap; gap: var(--space-sm); padding: 0; }
+    .mobile-list-header .agent-list-bar .list-bar-groupby .list-bar-check, .mobile-list-header .list-display-option { position: relative; gap: var(--space-xs); min-height: 32px; padding: 0 var(--space-sm); border: 1px solid var(--border); border-radius: var(--radius-xl); font-size: var(--fs-base); }
+    .mobile-list-header .agent-list-bar .list-bar-groupby .list-bar-check::after, .mobile-list-header .list-display-option::after { content: ''; position: absolute; inset: -7px -2px; }
+}
+/* Group and filter is a bottom sheet over the list, not 520 px of accordion that pushes the agents off the screen (task #26286, phone report #10): up to 60% of the screen, scrolled inside, the page dimmed behind it. */
+.mobile-list-header .list-display-panel:not([hidden]) { position: fixed; inset: auto 0 0; z-index: 60; flex: none; gap: var(--space-sm); max-height: min(60vh, calc(var(--visual-viewport-height, 100dvh) * .6)); overflow-y: auto; overscroll-behavior: contain; padding: var(--space-md) var(--space-md) calc(var(--space-lg) + env(safe-area-inset-bottom, 0px)); background: var(--bg-secondary); border-top: 1px solid var(--border); border-radius: var(--radius-xl) var(--radius-xl) 0 0; box-shadow: 0 0 0 100vmax var(--modal-backdrop); }
+.mobile-list-header .list-display-panel:not([hidden])::before { content: 'Group and filter'; color: var(--text); font-weight: var(--fw-strong); font-size: var(--fs-lg); }
