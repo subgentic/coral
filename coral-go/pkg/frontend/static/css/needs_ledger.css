@@ -440,27 +440,33 @@
     body[data-nav-tab=hub-inbox][data-deep~="d-needs-ledger"] #top-phone-bar > .nl-phone-more:not([hidden]) { display: inline-flex; order: 6; position: relative; flex: none; }
     #top-phone-bar .nl-phone-more-btn { width: 44px; height: 44px; min-width: 44px; padding: 0; border-radius: 50%; color: var(--text-secondary); }
     .nl-phone-summary .nl-phone-select[hidden] { display: none; }
-    #group-table-view#group-table-view[data-group="hub-inbox:needs"] { padding-top: 0; } /* the tabs sit under the app bar (mock c504dec0) */
-    #group-table-view#group-table-view[data-group="hub-inbox:needs"] .inbox-folder-toolbar.needs-ledger-toolbar { padding: 0; row-gap: 0; min-height: 0; }
+    /* the tabs sit under the app bar (mock c504dec0), and every Inbox view's bar moves up with them: one slot for each view's control row (inbox_bar_same_slots, the Orchestrator's ruling on task #26221) */
+    #group-table-view#group-table-view[data-group^="hub-inbox"]:not([data-group="hub-inbox:chats-group"]) { padding-top: 0; }
+    #group-table-view#group-table-view[data-group^="hub-inbox"]:not([data-group="hub-inbox:chats-group"]) > .inbox-folder-toolbar { padding-top: 0; }
+    #group-table-view#group-table-view[data-group^="hub-inbox"]:not([data-group="hub-inbox:chats-group"]) .nl-has-selection .nl-summary { top: 0; } /* the sticky lines' offsets were the view's padding (--space-2xl), now 0 */
+    #group-table-view#group-table-view[data-group^="hub-inbox"]:not([data-group="hub-inbox:chats-group"]) .list-bar-bar[data-kids~="k-tb-low"] { top: calc(-1 * var(--sel-up, 0px)); }
+    body[data-nav-tab=hub-inbox][data-deep~="d-needs-ledger"] #top-phone-bar { min-height: 48px; align-items: center; } /* the app bar's 48 px, as on the other views (its Select was its tallest control) */
+    #group-table-view#group-table-view[data-group="hub-inbox:needs"] .inbox-folder-toolbar.needs-ledger-toolbar { padding: 0; margin-top: 2px; row-gap: 0; min-height: 0; } /* its 40 px tabs centre where the others' 44 px row does */
     #group-table-view#group-table-view[data-group="hub-inbox:needs"] .inbox-folder-toolbar .inbox-needs-tabs { padding: 0; min-height: 40px; }
     #group-table-view#group-table-view[data-group="hub-inbox:needs"] .inbox-folder-toolbar.needs-ledger-toolbar > .list-bar-search-row.gt-toolbar { min-height: 40px; margin: 0; }
     #group-table-view#group-table-view[data-group="hub-inbox:needs"] .inbox-folder-toolbar .inbox-needs-tab { min-height: 40px; padding-block: 6px 7px; position: relative; }
-    #group-table-view#group-table-view[data-group="hub-inbox:needs"] .inbox-folder-toolbar .inbox-needs-tab::after { content: ''; position: absolute; inset: -2px 0; } /* its 44 px touch target */
+    #group-table-view#group-table-view[data-group="hub-inbox:needs"] .inbox-folder-toolbar .inbox-needs-tab::after { content: ''; position: absolute; left: -2px; right: -2px; top: 50%; height: 44px; transform: translateY(-50%); } /* its 44 px touch target */
     #group-table-view#group-table-view[data-group="hub-inbox:needs"] .needs-ledger .nl-phone-chips { min-height: 44px; margin: 0 0 8px; flex-wrap: nowrap; align-items: center; gap: 8px; }
     #group-table-view#group-table-view[data-group="hub-inbox:needs"] .needs-ledger .nl-phone-chips > .nl-phone-chip { position: relative; min-height: 30px; height: 30px; padding: 0 12px; border-radius: 15px; font-size: var(--fs-sm); line-height: 1; }
-    #group-table-view#group-table-view[data-group="hub-inbox:needs"] .needs-ledger .nl-phone-chips > .nl-phone-chip::after { content: ''; position: absolute; inset: -7px 0; }
+    #group-table-view#group-table-view[data-group="hub-inbox:needs"] .needs-ledger .nl-phone-chips > .nl-phone-chip::after { content: ''; position: absolute; left: -2px; right: -2px; top: 50%; height: 44px; transform: translateY(-50%); }
     #group-table-view#group-table-view[data-group="hub-inbox:needs"] .needs-ledger .nl-phone-chips > .inbox-fold-all { margin-left: auto; }
     .needs-ledger .nl-inline-act { position: relative; }
-    .needs-ledger .nl-inline-act > :is(.ir-main, .ir-side) { position: static; } /* the pill and the ⋯ sit at the row's right edge, not their box's */
+    body:not(.large-text) .needs-ledger .nl-inline-act > :is(.ir-main, .ir-side) { position: static; } /* the pill and the ⋯ sit at the row's right edge, not their box's */
     .needs-ledger .nl-inline-act .nl-review-inline.btn { background: var(--accent); border-color: var(--accent); color: var(--fab-text); font-weight: var(--fw-strong); }
-    .needs-ledger .nl-inline-act > .ir-main > .ir-choices { position: absolute; right: 0; bottom: -2px; z-index: 4; margin: 0; display: flex; align-items: center; gap: 4px; }
+    /* at 150% text and more (body.large-text) the pill and its ⋯ keep their own line under the strip: beside a wrapped strip they would cover its words */
+    body:not(.large-text) .needs-ledger .nl-inline-act > .ir-main > .ir-choices { position: absolute; right: 0; bottom: 0; z-index: 4; margin: 0; display: flex; align-items: center; gap: 4px; }
     .needs-ledger .nl-inline-act > .ir-main > .ir-choices .nl-actions { display: flex; margin: 0; padding: 0; }
     .needs-ledger .nl-inline-act .nl-review-only { display: flex; }
     .needs-ledger .nl-inline-act > .ir-main > .ir-choices .nl-actions .btn:not([hidden]) { position: relative; min-height: 28px; height: 28px; padding: 0 14px; border-radius: 14px; font-size: var(--fs-sm); line-height: 1; }
-    .needs-ledger .nl-inline-act > .ir-main > .ir-choices .nl-actions .btn::after { content: ''; position: absolute; inset: -8px 0; }
-    .needs-ledger .nl-row.nl-inline-act .ir-more.ir-more { top: auto; bottom: -10px; right: 0; }
-    .needs-ledger .nl-inline-act > .ir-main > .ir-choices .ir-more.ir-more { position: static; } /* a question's ⋯ follows its Answer in the pill's line */
-    .needs-ledger .ir-row.nl-row.nl-inline-act > .ir-side.ir-side { padding-right: 120px; }
+    .needs-ledger .nl-inline-act > .ir-main > .ir-choices .nl-actions .btn::after { content: ''; position: absolute; left: -2px; right: -2px; top: 50%; height: 44px; transform: translateY(-50%); }
+    body:not(.large-text) .needs-ledger .nl-row.nl-inline-act .ir-more.ir-more { top: auto; bottom: -10px; right: 0; }
+    body:not(.large-text) .needs-ledger .nl-inline-act > .ir-main > .ir-choices .ir-more.ir-more { position: static; } /* a question's ⋯ follows its Answer in the pill's line */
+    body:not(.large-text) .needs-ledger .ir-row.nl-row.nl-inline-act > .ir-side.ir-side { padding-right: 120px; }
     .needs-ledger .nl-inline-act > .ir-side > .ir-status { flex: none; }
     .needs-ledger .nl-inline-act > .ir-side > .ir-team.ir-team { min-width: 0; margin-right: 0; } /* at 360 px it may end in its ellipsis; its link still opens the team */ /* New and To review stay whole: the team's name gives way first */
     body:not(.large-text) .needs-ledger .ir-row.nl-row.nl-inline-act > .ir-side.ir-side { flex-wrap: nowrap; } /* one line beside the pill at 360 px: the team's name gives way (its ellipsis); at 200% text the strip may wrap */ /* the strip's words end before the pill and its ⋯ (a long team name gives way) */

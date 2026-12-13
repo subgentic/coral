@@ -231,7 +231,7 @@ export function needsLedger(cfg) {
             else actionNode = null;
         }
         if (file && !wait && !actionNode && isPhoneLayout() && !cfg.decidedFile(row)) { // a phone's file row says Review at the right of its strip, a 28 px pill (task #26221, proposal #3); a mouse opens the row as before
-            const review = el('button', 'btn btn-small btn-primary nl-review-inline', 'Review'); review.type = 'button'; review.setAttribute('aria-label', `Review ${title}`); review.addEventListener('click', e => { e.stopPropagation(); openRow(row); });
+            const review = el('button', 'btn btn-small nl-review-inline', 'Review'); review.type = 'button'; review.setAttribute('aria-label', `Review ${title}`); review.addEventListener('click', e => { e.stopPropagation(); openRow(row); });
             actionNode = el('div', 'nl-actions nl-review-only'); actionNode.append(review);
         }
         const inline = !!(answerOnly || actionNode?.classList?.contains('nl-review-only')); // one compact action beside the strip, not a block of its own (task #26221)
