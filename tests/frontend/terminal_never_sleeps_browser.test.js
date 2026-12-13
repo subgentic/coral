@@ -28,7 +28,7 @@ const GONE = 'term-gone-id', OLD = 'term-old-id';
         })()`);
         const row = id => `document.querySelector('#live-sessions-list .session-group-item[data-session-id="${id}"], #mobile-session-list .session-group-item[data-session-id="${id}"]')`;
         const words = id => ev(`(() => { const li = ${row(id)}; if (!li) return null; const els = [...li.querySelectorAll('.session-name-row .terminal-gone-chip, .session-name-row .chip, .session-name-row > .btn')];
-            return { all: els.map(e => e.textContent.trim()).filter(Boolean), shown: els.filter(e => e.getClientRects().length > 0).map(e => e.textContent.trim()).filter(Boolean) }; })()`);
+            return { all: els.map(e => e.textContent.trim()).filter(Boolean), shown: els.filter(e => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden').map(e => e.textContent.trim()).filter(Boolean) }; })()`);
         const redraw = () => ev(`(() => { T.state.liveSessions = Object.values(window.__m.agents).map(a => window.__m.entry(a)); T.render.renderLiveSessions(T.state.liveSessions); return true; })()`); // a poll: fresh rows from the feed
 
         for (const [width, height, mobile] of [[1280, 800, false], [390, 844, true]]) {
@@ -56,7 +56,7 @@ const GONE = 'term-gone-id', OLD = 'term-old-id';
         const rest = await rects();
         const box = await ev(`(() => { const r = ${row(GONE)}.getBoundingClientRect(); return { x: r.left + r.width / 3, y: r.top + r.height / 2 }; })()`);
         await Input.dispatchMouseEvent({ type: 'mouseMoved', x: box.x, y: box.y });
-        await waitFor(`(() => { const b = ${row(GONE)}.querySelector('.btn[data-mode="restart"]'); return !!b && b.getClientRects().length > 0; })()`, 'Restart shows at the hover', 4000);
+        await waitFor(`(() => { const li = ${row(GONE)}; const shown = [...li.querySelectorAll('.terminal-gone-chip, .session-name-row > .btn')].filter(e => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden').map(e => e.textContent.trim()).filter(Boolean).sort(); return shown.join('|') === 'Remove|Restart'; })()`, 'hover actions visible and chip hidden', 4000);
         const hovered = await words(GONE);
         assert.deepEqual(hovered.shown.sort(), ['Remove', 'Restart'], `at a hover Restart and Remove take the chip's place: ${JSON.stringify(hovered)}`);
         const atHover = await rects();
@@ -85,7 +85,7 @@ const GONE = 'term-gone-id', OLD = 'term-old-id';
         const phoneRest = await ev(`Math.round(${phoneRow}.getBoundingClientRect().height)`);
         await ev(`(() => { ${phoneRow}.querySelector('.sidebar-kebab-btn').click(); return true; })()`);
         await waitFor(`${phoneRow}.matches(':focus-within')`, 'focus inside the row with its menu open at 390', 4000);
-        const phoneShown = await ev(`[...${phoneRow}.querySelectorAll('.session-name-row .terminal-gone-chip, .session-name-row > .btn')].filter(e => e.getClientRects().length > 0).map(e => e.textContent.trim()).filter(Boolean)`);
+        const phoneShown = await ev(`[...${phoneRow}.querySelectorAll('.session-name-row .terminal-gone-chip, .session-name-row > .btn')].filter(e => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden').map(e => e.textContent.trim()).filter(Boolean)`);
         assert.deepEqual(phoneShown, ['Terminal gone'], `390 with its menu open: the row keeps the one word: ${JSON.stringify(phoneShown)}`);
         assert.equal(await ev(`Math.round(${phoneRow}.getBoundingClientRect().height)`), phoneRest, '390: opening the menu keeps the row height');
         console.log('   ✓ at 390 opening its menu keeps the row to Terminal gone, same height');

@@ -140,7 +140,12 @@
 /* #26136: reserve restart/remove space so revealing it cannot wrap the row. */
 #live-sessions-list .session-group-item .session-name-row > .btn:is([data-mode="restart"], [data-mode="remove"]) { display: inline-flex; visibility: hidden; }
 #live-sessions-list .session-group-item:is(:hover, :focus-within) .session-name-row > .btn:is([data-mode="restart"], [data-mode="remove"]) { visibility: visible; }
-#live-sessions-list .session-group-item .session-name-row[data-kids~="k-btn-data-mode-restart"] > .btn:is([data-mode="wake"], [data-mode="sleep"]) { display: none; } /* Ended offers Restart here; Resume and filing it as asleep remain in More. */
+/* #26201: Ended keeps all three actions. Reserve them with a mouse, just as
+   Restart is reserved, so hover/focus reveals controls without changing geometry. */
+@media (hover: hover) and (pointer: fine) {
+    #live-sessions-list .session-group-item .session-name-row[data-kids~="k-btn-data-mode-restart"] > .btn:is([data-mode="wake"], [data-mode="sleep"]) { display: inline-flex; visibility: hidden; }
+    #live-sessions-list .session-group-item:is(:hover, :focus-within) .session-name-row[data-kids~="k-btn-data-mode-restart"] > .btn:is([data-mode="wake"], [data-mode="sleep"]) { visibility: visible; }
+}
 #live-sessions-list .session-group-item:hover .session-name-row[data-kids~="k-btn-data-mode-restart"] > .terminal-gone-chip { display: inline-flex; visibility: hidden; }
 .session-group-header .folder-copy-btn { display: inline-flex; align-items: center; visibility: hidden; }
 .session-group-header:is(:hover, :focus-within) .folder-copy-btn { visibility: visible; }

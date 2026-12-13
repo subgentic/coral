@@ -22,7 +22,7 @@ const BASE = require('./test_base').BASE;
         })()`);
         await waitFor(`!!document.querySelector('.session-group-item[data-session-id="ended-one-id"]')`, 'the ended agent\'s row', 5000);
         const read = () => ev(`(() => { const li = document.querySelector('.session-group-item[data-session-id="ended-one-id"]'), row = li.querySelector('.session-name-row');
-            const words = [...row.querySelectorAll('.terminal-gone-chip, .session-state-pill, .btn')].filter(e => e.textContent.trim()).map(e => ({ text: e.textContent.trim(), shown: e.getClientRects().length > 0, title: e.title || '' }));
+            const words = [...row.querySelectorAll('.terminal-gone-chip, .session-state-pill, .btn')].filter(e => e.textContent.trim()).map(e => ({ text: e.textContent.trim(), shown: e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden', title: e.title || '' }));
             return { words, shownWords: words.filter(w => w.shown).map(w => w.text), dotShown: getComputedStyle(li.querySelector('.session-dot')).visibility !== 'hidden', mark: li.querySelector('.session-dot').getAttribute('aria-label'), moon: getComputedStyle(li.querySelector('.session-dot'), '::before').content }; })()`);
         for (const [width, height, mobile] of [[1280, 800, false], [390, 844, true]]) {
             await Emulation.setDeviceMetricsOverride({ width, height, deviceScaleFactor: 1, mobile });
@@ -44,7 +44,7 @@ const BASE = require('./test_base').BASE;
         await Emulation.setTouchEmulationEnabled({ enabled: false });
         await ev(`T.render.renderLiveSessions(T.state.liveSessions); true`);
         await ev(`document.querySelector('.session-group-item[data-session-id="ended-one-id"] .terminal-gone-chip').focus(); true`); // the keyboard reaches the row through its chip
-        await waitFor(`(() => { const li = document.querySelector('.session-group-item[data-session-id="ended-one-id"]'); const shown = [...li.querySelectorAll('.session-name-row > .btn, .terminal-gone-chip')].filter(e => e.getClientRects().length > 0).map(e => e.textContent.trim()).sort().join('|'); return shown === 'Ended|Restart|Sleep|Wake'; })()`, 'Restart, Wake and Sleep beside the focused chip, which stays', 4000, `[...document.querySelectorAll('.session-group-item[data-session-id="ended-one-id"] .session-name-row > *')].map(e => e.textContent.trim() + ':' + (e.getClientRects().length > 0)).join('|')`);
+        await waitFor(`(() => { const li = document.querySelector('.session-group-item[data-session-id="ended-one-id"]'); const shown = [...li.querySelectorAll('.session-name-row > .btn, .terminal-gone-chip')].filter(e => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden').map(e => e.textContent.trim()).sort().join('|'); return shown === 'Ended|Restart|Sleep|Wake'; })()`, 'Restart, Wake and Sleep beside the focused chip, which stays', 4000, `[...document.querySelectorAll('.session-group-item[data-session-id="ended-one-id"] .session-name-row > *')].map(e => e.textContent.trim() + ':' + (e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden')).join('|')`);
         console.log('   ✓ on focus Restart, Wake and Sleep show beside the chip, which keeps the focus');
         console.log('\nAll ended-one-word checks passed');
     } finally {
