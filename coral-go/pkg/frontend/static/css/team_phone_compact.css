@@ -96,3 +96,8 @@
     #team-panel-messages .mb-board .mb-post-card .mb-post-send-btn { width: auto; min-width: 60px; min-height: 44px; height: auto; margin: 0 0 0 8px; padding: 0 10px; }
     #team-panel-messages .board-phone-picks > .filter-menu:first-child .filter-menu-btn { color: var(--link-text); border-color: var(--accent); background: rgba(var(--accent-rgb), 0.15); }
 }
+
+.team-more-board-search { display: none; }
+@media (max-width: 639px) {
+    #team-page-more-menu .team-more-board-search:not([hidden]) { display: block; }
+}
