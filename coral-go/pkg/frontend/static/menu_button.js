@@ -10,7 +10,7 @@ const { aboveTabBar } = await importOnce('./menu_above_bar.js');
 
 let current = null; // { toggle, menu }
 
-const items = menu => [...menu.querySelectorAll('[role="menuitem"]:not([disabled]):not([hidden]),[role="menuitemcheckbox"]:not([disabled]):not([hidden])')];
+const items = menu => [...menu.querySelectorAll('[role="menuitem"]:not([disabled]):not([hidden]),[role="menuitemcheckbox"]:not([disabled]):not([hidden])')].filter(e => { const style = getComputedStyle(e); return style.display !== 'none' && style.visibility !== 'hidden'; });
 
 export function closeMenus({ restoreFocus = false } = {}) {
     if (!current) return;
