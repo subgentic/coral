@@ -7,7 +7,7 @@
 .usage-offer-banner.notice-bar .btn { flex: none; margin: 0; }
 @media (min-height: 521px), (pointer: coarse) { .usage-offer-banner.notice-bar .btn { min-height: var(--control-touch-height, 44px); } }
 @media (max-width: 600px) {
-    body.phone-nav-on:not(.keyboard-open):not(.popout-mode) .usage-offer-banner { bottom: calc(var(--phone-bar-h, 73px) + env(safe-area-inset-bottom, 0px)); } /* the bar shows only up to 600 px (mobile.css) */
+    body.phone-nav-on:not(.keyboard-open):not(.popout-mode) .usage-offer-banner { bottom: calc(var(--phone-bar-h, 56px) + env(safe-area-inset-bottom, 0px)); } /* the bar shows only up to 600 px (mobile.css) */
     .usage-offer-banner.notice-bar { padding-block: 8px; }
     .usage-offer-text { flex-basis: 100%; }
     .usage-offer-btns { width: 100%; }
