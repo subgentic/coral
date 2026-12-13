@@ -196,9 +196,17 @@ function buildMore() {
     copy.addEventListener('click', () => { copyForAgent('board', () => `Team \u201c${keyLabel(S.team)}\u201d, its board: run coral-board read`); });
     const context = el('p', 'menu-note team-more-context');
     menu.append(add, settings, tpl, copy, context);
+    // The compact phone shell hides the Board toolbar's More; keep its actions
+    // here, forwarding to the original handlers so Board paging stays the owner.
+    for (const label of ['Expand all', 'Collapse all', 'Jump to first message', 'Jump to latest message']) {
+        const item = el('button', 'menu-item team-more-board-search', label); item.type = 'button';
+        item.dataset.tableOnly = String(label === 'Expand all' || label === 'Collapse all');
+        item.addEventListener('click', () => [...document.querySelectorAll('#mb-tools .list-bar-more-menu button')].find(source => source.textContent === label)?.click());
+        menu.append(item);
+    }
     host.append(b, menu);
     const set = (open, { focus = false } = {}) => { moreOpen = open; menu.hidden = !open; if (open) context.textContent = [$('team-page-status')?.textContent, S.tab === 'goals' ? $('team-page-view').querySelector('.goals-require')?.title : ''].filter(Boolean).join(' · '); b.setAttribute('aria-expanded', String(open)); if (open) menu.style.setProperty('--more-max', `${Math.max(160, Math.floor(innerHeight - menu.getBoundingClientRect().top - 12))}px`); /* the room under the button: at 200% text the header is tall and the menu must scroll inside the window, not run off it (#15856) */ if (open) [...menu.querySelectorAll('button:not([hidden]):not([disabled])')].find(item => item.getClientRects().length > 0)?.focus(); else if (focus) b.focus(); };
-    b.addEventListener('click', () => { if (!moreOpen) syncStop(); set(!moreOpen); }); // the Stop items in it follow the team (asleep or not) each time it opens, not when it closes: nothing under the pointer moves on the click that shuts it (#16394)
+    b.addEventListener('click', () => { if (!moreOpen) { syncStop(); for (const item of menu.querySelectorAll('.team-more-board-search')) item.hidden = S.tab !== 'messages' || (item.dataset.tableOnly === 'true' && !$('mb-messages')?.classList.contains('mb-table')); } set(!moreOpen); }); // the Stop items in it follow the team (asleep or not) each time it opens, not when it closes: nothing under the pointer moves on the click that shuts it (#16394)
     menu.addEventListener('click', (e) => { if (e.target.closest('button')) set(false); });
     document.addEventListener('keydown', (e) => { if (moreOpen && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); set(false, { focus: true }); } }, true);
     document.addEventListener('click', (e) => { if (moreOpen && !menu.contains(e.target) && !b.contains(e.target)) set(false); });

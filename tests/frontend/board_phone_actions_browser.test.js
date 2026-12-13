@@ -7,6 +7,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
 const { clearSaved } = require('./helpers/saved_cleanup');
 const BASE = require('./test_base').BASE;
 const { coralReady } = require('./helpers/wait');
+const { TOUCH_AREA } = require('./helpers/touch_area');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
@@ -29,9 +30,26 @@ const { coralReady } = require('./helpers/wait');
         assert.equal(await shown('#mb-tools .mb-search-toggle'), false, 'no Search row: the disclosure is gone (#7713)');
         assert.equal(await ev(`!!document.querySelector('.mb-search-toggle')`), false, 'and none is built');
         assert.equal(await shown('#mb-tools .list-bar-bar'), true, 'the search box and its icons are shown directly');
-        assert.equal(await ev(`(() => { const r = document.querySelector('#mb-tools .list-bar-search').getBoundingClientRect(), t = document.querySelector('#mb-tools .list-bar-toggle').getBoundingClientRect(), m = document.querySelector('#mb-tools .list-bar-more-btn').getBoundingClientRect(); return Math.abs((r.top + r.bottom) / 2 - (t.top + t.bottom) / 2) < 8 && r.right <= t.left + 1 && t.right <= m.left + 1 && t.height >= 31.5 && m.height >= 31.5; })()`), true, 'the field grows and the Filters and More icons (32 px or more) are at its right, on one line');
-        assert.equal(await ev(`document.documentElement.scrollWidth - document.documentElement.clientWidth`) <= 0, true, 'nothing scrolls sideways');
-        assert.deepEqual(await ev(`[...document.querySelectorAll('#mb-tools .list-bar-more-menu [role=menuitem]')].filter(b => !b.hidden).map(b => b.textContent)`), ['Jump to first message', 'Jump to latest message'], 'the jumps are menu items of the More icon and say what they do (#7686)');
+        // Approved #26219: search and More move to the header; compact Filter keeps its 44px hit area.
+        await waitFor(`!!document.getElementById('team-page-search')?.getClientRects().length`, 'compact team header');
+        const controls = await ev(`['#team-page-search','#team-page-more','#bm-toggle'].map(sel=>{const e=document.querySelector(sel);return {sel,...(${TOUCH_AREA})(e)};})`);
+        assert.ok(controls.every(b=>b.w>=44 && b.h>=44), 'header Search/More and compact Filter are 44px touch targets: '+JSON.stringify(controls));
+        assert.equal(await shown('#mb-tools .list-bar-more-btn'), false, 'no duplicate toolbar More in the approved mock');
+        assert.equal(await shown('#mb-tools .list-bar-search'), false, 'search is folded into the header');
+        await ev(`document.getElementById('team-page-search').click(); true`);
+        await waitFor(`!!document.querySelector('#mb-tools .list-bar-search')?.getClientRects().length && document.activeElement.id === 'bm-search'`, 'header Search reveals and focuses the Board field');
+        assert.equal(await ev(`document.documentElement.scrollWidth <= innerWidth + 1`), true, 'opened search has no sideways scroll');
+        await ev(`document.getElementById('team-page-search').click(); document.getElementById('team-page-more').click(); true`);
+        await waitFor(`!document.getElementById('team-page-more-menu').hidden`, 'header More opens');
+        const jumps=await ev(`[...document.querySelectorAll('#team-page-more-menu .team-more-board-search')].filter(b=>b.getClientRects().length).map(b=>({text:b.textContent,w:b.getBoundingClientRect().width,h:b.getBoundingClientRect().height}))`);
+        assert.deepEqual(jumps.map(b=>b.text), ['Jump to first message','Jump to latest message'], 'Chat exposes its jump actions in header More, without Table-only actions');
+        assert.ok(jumps.every(b=>b.w>=44 && b.h>=44),'jump actions keep 44px targets');
+        await client.Input.dispatchKeyEvent({type:'keyDown',key:'Escape',code:'Escape'});
+        await waitFor(`document.getElementById('team-page-more-menu').hidden && document.activeElement.id==='team-page-more'`, 'Escape closes header More and restores focus');
+        for (const label of ['Jump to first message','Jump to latest message']) {
+            await ev(`document.getElementById('team-page-more').click(); [...document.querySelectorAll('#team-page-more-menu .team-more-board-search')].find(b=>b.textContent===${JSON.stringify(label)}).click(); true`);
+            await waitFor(`document.getElementById('team-page-more-menu').hidden && document.querySelectorAll('#mb-messages .mb-message').length >= 2`, label+' runs and closes More');
+        }
         assert.equal(await ev(`[...document.querySelectorAll('.mb-message-header .mb-delete-msg-btn')].filter(b => b.getClientRects().length).length`), 0, 'no Delete cross beside the time');
         assert.equal(await ev(`[...document.querySelectorAll('.mb-message-header .mb-save-btn')].filter(b => b.getClientRects().length).length`), 2, 'each unsaved message has a visible Save bookmark (#16823)');
         const more = await ev(`[...document.querySelectorAll('.mb-message-header .mb-msg-more')].map(b => ({ shown: b.getClientRects().length > 0, h: Math.round(b.getBoundingClientRect().height), w: Math.round(b.getBoundingClientRect().width), name: b.getAttribute('aria-label') }))`);
@@ -58,12 +76,23 @@ const { coralReady } = require('./helpers/wait');
         assert.equal(await ev(`document.activeElement.classList.contains('mb-msg-more')`), true, 'Close with nothing chosen: focus goes back to the "..." that opened the sheet');
         await ev(`document.querySelector('.mb-message-header .mb-save-btn[aria-pressed="true"]').click(); true`); // the saved mark is removed again: the test leaves nothing saved
 
+        // Table-only actions remain reachable through the same header menu.
+        await ev(`document.querySelector('.board-phone-picks button[aria-label^="Board view:"]').click(); true`);
+        await ev(`document.querySelector('.board-phone-picks [data-filter="table"]').click(); true`);
+        await waitFor(`document.getElementById('mb-messages').classList.contains('mb-table')`, 'Table view');
+        for (const [label, expanded] of [['Expand all',true],['Collapse all',false]]) {
+            await ev(`document.getElementById('team-page-more').click(); [...document.querySelectorAll('#team-page-more-menu .team-more-board-search')].find(b=>b.textContent===${JSON.stringify(label)}).click(); true`);
+            await waitFor(`[...document.querySelectorAll('#mb-messages > .mb-message[data-message-id]')].every(row=>row.classList.contains('mb-open')===${expanded})`, label+' forwards to the Board row handler');
+        }
+
         console.log('1280 px: the bar as before, no "..."');
         await open(1280, false);
         assert.equal(await ev(`!!document.querySelector('.mb-search-toggle')`), false, 'no Search row on a wide screen');
         assert.equal(await shown('#mb-tools .list-bar-bar'), true, 'the bar is shown as before');
         assert.equal(await ev(`[...document.querySelectorAll('.mb-msg-more')].filter(b => b.getClientRects().length).length`), 0, 'no "..." on a wide screen');
         assert.deepEqual(await ev(`[...document.querySelectorAll('#mb-tools .list-bar-more-menu [role=menuitem]')].filter(b => !b.hidden).map(b => b.textContent)`), ['Jump to first message', 'Jump to latest message']);
+        await ev(`document.getElementById('team-page-more').click(); true`);
+        assert.equal(await ev(`[...document.querySelectorAll('#team-page-more-menu .team-more-board-search')].filter(b=>b.getClientRects().length).length`),0,'phone proxy entries do not duplicate desktop toolbar actions');
         console.log('PASS the board on a phone');
     } finally { await clearSaved(api).catch(() => {}); await removeBoards(ev, [board]).catch(() => {}); await client.close(); }
 })().catch(err => { console.error(err); process.exit(1); });
