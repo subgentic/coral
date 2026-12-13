@@ -29,6 +29,9 @@ type ClaudeBgJobs struct {
 
 const claudeBgTail = 4 << 20
 
+// claudeBgStartingMax is how long a call seen at PreToolUse may wait for its result record to name the task: a call that was refused or failed starts no job.
+const claudeBgStartingMax = 2 * time.Minute
+
 type claudeBgCursor struct {
 	path   string
 	claude string // the Claude session id: the transcript's file name
@@ -68,6 +71,9 @@ func (j *ClaudeBgJobs) RunOnce(ctx context.Context) {
 		}
 	}
 	j.mu.Unlock()
+	if _, err := j.ts.ExpireStartingBackgroundJobs(ctx, j.now().Add(-claudeBgStartingMax), j.now()); err != nil {
+		j.logger.Warn("background jobs: could not expire starting jobs", "error", err)
+	}
 	ids, err := j.ts.SessionsWithRunningBackgroundJobs(ctx)
 	if err != nil {
 		return
