@@ -1,3 +1,4 @@
+const { TOUCH_AREA } = require('./helpers/touch_area');
 // Automations, the Jobs folder (Goal #74, UI/UX #8862): Workflows and Jobs as one screen built like the Inbox. The sidebar holds a folder (Jobs, with its count), not rows; the folder's page is one table on the shared
 // list toolbar (the search named "Search jobs", the All / Active / Paused pills with counts, the Filters icon with Result, Runs, Agent and Sort, "New job" at the right); a row says what the job runs under its name; a row
 // opens the job in place at /automations/jobs/<id> with a way back to the folder that returns the keyboard to that row; /jobs and a job's link open the same places. 1280 and 390 px, a stubbed server.
@@ -67,7 +68,7 @@ const BASE = require('./test_base').BASE;
             if (mobile) { // a phone makes a job with the one + (#11239 slice A): the toolbar draws no create button and the + menu says New job
                 assert.equal(await ev(`[...document.querySelectorAll('#group-table-view .team-tb-action')].some(b => b.getClientRects().length > 0)`), false, `${at}no create button in the toolbar on a phone`);
                 await waitFor(`document.querySelector('#top-phone-bar .phone-library-primary')?.getAttribute('aria-label')==='New job'`, at+'New job in the top bar');
-                assert.ok(await ev(`(()=>{const r=document.querySelector('#top-phone-bar .phone-library-primary').getBoundingClientRect();return r.width>=44&&r.height>=44;})()`),at+'New job keeps its touch target');
+                assert.ok(await ev(`(()=>{const r=(${TOUCH_AREA})(document.querySelector('#top-phone-bar .phone-library-primary'));return r.w>=44&&r.h>=44;})()`),at+'New job keeps its touch target');
             } else assert.equal(await ev(`/New job/.test((document.querySelector('#group-table-view .team-tb-action') || {}).textContent || '')`), true, `${at}New job is at the row's right`);
             if (!mobile) {
             const act = await ev(`(() => { const b = document.querySelector('#group-table-view .team-tb-action'), r = b.getBoundingClientRect(); return { name: b.getAttribute('aria-label'), w: Math.round(r.width), h: Math.round(r.height), text: [...b.querySelectorAll('.automations-act-text')].some(e => e.getClientRects().length > 0) }; })()`);

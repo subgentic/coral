@@ -31,6 +31,8 @@ const STUB = `(() => {
    await Page.navigate({url:BASE+(tab==='skills'?'/skills':'/automations/jobs')}); await Page.loadEventFired(); await install();
    const host=tab==='skills'?'#skills-view':'#group-table-view';
    await waitFor(`!!document.querySelector('${host} .dt-row')`, tab+' row',15000);
+   await require('./helpers/theme').swapTheme(ev,'dark');
+   await ev(`document.documentElement.style.fontSize='16px'`);
    if(width<640) {
     await waitFor(`document.querySelector('#top-phone-bar .phone-library-primary') && getComputedStyle(document.querySelector('${host} .page-header-actions')).display === 'none' && getComputedStyle(document.querySelector('${host} .dt-sortbar')).display === 'none'`, 'compact library controls',5000);
     const layout=await ev(`(()=>{const b=document.querySelector('#top-phone-bar'),r=document.querySelector('${host} .dt-row');return {header:b.getBoundingClientRect().height,row:r.getBoundingClientRect().top,find:!!b.querySelector('.phone-bar-find'),primary:!!b.querySelector('.phone-library-primary'),overflow:document.documentElement.scrollWidth>innerWidth};})()`);
@@ -39,7 +41,9 @@ const STUB = `(() => {
     assert.ok(layout.row<=188,'first row starts within 188 px: '+JSON.stringify(layout)); assert.equal(layout.overflow,false);
     assert.equal(await ev(`document.querySelector('.phone-library-controls').getBoundingClientRect().height`),42,'mock filter row is 42 px');
     const touches=await ev(`[...document.querySelectorAll('.phone-library-controls > span > button')].map(e=>(${TOUCH_AREA})(e))`);
-    assert.equal(touches.length,2); assert.ok(touches.every(t=>t.after&&t.w>=44&&t.h>=44),'compact chips retain 44 px touch areas: '+JSON.stringify(touches));
+    assert.equal(touches.length,2);
+    assert.equal(await ev(`document.querySelector('#top-phone-bar .phone-library-primary').getBoundingClientRect().height`),30,'compact primary matches the mock');
+    assert.ok(await ev(`(()=>{const t=(${TOUCH_AREA})(document.querySelector('#top-phone-bar .phone-library-primary'));return t.w>=44&&t.h>=44;})()`),'compact primary retains its 44 px touch area'); assert.ok(touches.every(t=>t.after&&t.w>=44&&t.h>=44),'compact chips retain 44 px touch areas: '+JSON.stringify(touches));
     assert.ok(await ev(`[...document.querySelectorAll('.phone-library-controls > span > button')].every(e=>{const a=(${TOUCH_AREA})(e),mx=(a.l+a.r)/2,my=(a.t+a.b)/2;return [[a.l+1,my],[a.r-1,my],[mx,a.t+1],[mx,a.b-1]].every(([x,y])=>document.elementFromPoint(x,y)?.closest('button')===e);})`),'chip touch areas receive taps at every edge');
     await shot(`phone-library-${tab}-${width}`);
     await ev(`document.querySelector('#top-phone-bar .phone-bar-find').click()`);
