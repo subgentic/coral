@@ -52,6 +52,7 @@ const OVER = root => `(() => { const root = document.querySelector(${JSON.string
 
         // The setting: Settings > Appearance, six steps and a line to read.
         await ev(`window.showSettingsModal('general'); true`);
+        await waitFor(`document.getElementById('settings-modal')?.style.display === 'flex'`, 'Settings is shown'); // the steps are drawn with the rows, before the dialog shows: a hidden dialog takes no focus (task #26252)
         await waitFor(`document.querySelectorAll('#settings-modal .text-size-btn').length === 6`, 'the six steps are in Appearance');
         assert.deepEqual(await ev(`[...document.querySelectorAll('#settings-modal .text-size-btn')].map(b=>b.textContent)`), ['90%', '100%', '115%', '130%', '150%', '175%']);
         assert.match(await ev(`document.querySelector('#settings-modal .text-size-preview').textContent`), /^Preview\./);
