@@ -588,17 +588,16 @@
 /* A phone (task #26251, proposal #6 of the approved phone report): one 48 px header (the arrow; the title with the Updated time as its subtitle; a refresh icon; a ⋯ with Export CSV and About this page),
    then one strip of chips (Period, Team, Group) that scrolls sideways: about 96 px where the header was 293, so the first tiles are above the fold. The question is the ⋯'s About; the half-width buttons are gone. */
 @media (max-width: 600px) {
-    #cost-dashboard-view .cost-header-left { grid-template-columns: var(--control-touch-height, 44px) minmax(0, 1fr) auto; grid-template-rows: 48px; column-gap: 4px; padding: 0 4px; align-items: center; }
-    #cost-dashboard-view .cost-phone-back { grid-column: 1; grid-row: 1; justify-self: center; width: var(--control-touch-height, 44px); height: var(--control-touch-height, 44px); margin: 0; }
+    #cost-dashboard-view .cost-header-left { grid-template-columns: var(--control-touch-height, 44px) minmax(0, 1fr) auto; grid-template-rows: minmax(48px, auto); column-gap: 4px; padding: 0 4px; align-items: center; }
+    #cost-dashboard-view .cost-phone-back { grid-column: 1; grid-row: 1; justify-self: center; align-self: start; width: var(--control-touch-height, 44px); height: var(--control-touch-height, 44px); margin: 2px 0 0; } /* at the top of the row: at large text the title grows the row, the arrow and the tools stay on the bar's first line */
     #cost-dashboard-view .cost-phone-back > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* "← Analytics" stays the button's name, not drawn */
     #cost-dashboard-view .cost-phone-back::before { content: "\2190"; position: absolute; inset: 0; display: grid; place-items: center; }
     #cost-dashboard-view .cost-phone-back::after { content: none; } /* the box is the 44 px target */
     #cost-dashboard-view .cost-title-block { display: flex; flex-direction: column; justify-content: center; grid-column: 2; grid-row: 1; min-width: 0; }
-    #cost-dashboard-view .cost-title-row { padding-inline: 0; min-width: 0; }
-    #cost-dashboard-view #cost-view-title { font-size: var(--fs-xl); line-height: var(--lh-label); }
+    #cost-dashboard-view .cost-title-row { padding-inline: 0; min-width: 0; min-height: 0; } /* the title and its subtitle share the 48 px row (the wide screen keeps 37 px for the title line) */
     #cost-dashboard-view #cost-view-info, #cost-dashboard-view .cost-view-question { display: none; }
-    #cost-dashboard-view .cost-range-line { margin: 0; min-height: 0; flex-wrap: nowrap; gap: 6px; white-space: nowrap; overflow: hidden; font-size: var(--fs-xs); line-height: var(--lh-label); }
-    #cost-dashboard-view .cost-phone-tools { display: flex; align-items: center; grid-column: 3; grid-row: 1; }
+    #cost-dashboard-view .cost-range-line { margin: 0; min-height: 0; gap: 0 6px; font-size: var(--fs-sm); line-height: var(--lh-label); } /* one line at normal text; at large text it wraps and the header grows, never cut */
+    #cost-dashboard-view .cost-phone-tools { display: flex; align-items: center; grid-column: 3; grid-row: 1; align-self: start; margin-top: 2px; }
     #cost-dashboard-view .cost-phone-tools .btn-icon { width: var(--control-touch-height, 44px); height: var(--control-touch-height, 44px); min-height: var(--control-touch-height, 44px); }
     #cost-dashboard-view .cost-phone-morewrap { position: relative; }
     #cost-dashboard-view .cost-phone-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 7; }

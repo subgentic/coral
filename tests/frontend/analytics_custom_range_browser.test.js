@@ -54,11 +54,13 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
                 assert.deepEqual([tq.from, tq.to, tq.range], [sum.from, sum.to, undefined], `${tag}: the tab's read is the Overview's range`);
                 assert.equal(await ev(`document.getElementById('cost-range-text').textContent`), said, `${tag}: the range line on the tab`);
                 assert.equal(await ev(`[...document.querySelectorAll('#cost-tasks select')].some(s => /^(period|team)$/i.test(s.getAttribute('aria-label') || ''))`), false, `${tag}: the tab has no Period or Team of its own`);
-                assert.equal(await ev(`getComputedStyle(document.getElementById('cost-export')).display !== 'none' && document.getElementById('cost-export').getClientRects().length > 0`), true, `${tag}: Export CSV is in the bar on the tab too`);
+                const exportShown = mobile ? `(m => !!m && m.getClientRects().length > 0 && !!document.querySelector('#cost-phone-menu [data-cost-menu="export"]'))(document.querySelector('#cost-dashboard-view .cost-phone-more'))` : `getComputedStyle(document.getElementById('cost-export')).display !== 'none' && document.getElementById('cost-export').getClientRects().length > 0`;
+                assert.equal(await ev(exportShown), true, mobile ? `${tag}: Export CSV is in the header's ⋯ on the tab too (task #26251)` : `${tag}: Export CSV is in the bar on the tab too`);
 
                 await open('usage'); // a tab that once had its own Period: the page bar's is shown there now, with the range line
                 await waitFor(`window.__urls.some(u => /\\/api\\/token-usage\\/timeseries\\?.*&until=/.test(u))`, `${tag}: Usage reads the range`, 10000);
-                assert.deepEqual(await ev(`['cost-time-range', 'cost-range-line', 'cost-team', 'cost-export'].map(id => document.getElementById(id).getClientRects().length > 0 && getComputedStyle(document.getElementById(id)).visibility !== 'hidden')`), [true, true, true, true], `${tag}: Usage shows the page bar's Period, Team, Export CSV and the range line`);
+                assert.deepEqual(await ev(`['cost-time-range', 'cost-range-line', 'cost-team', 'cost-export'].map(id => document.getElementById(id).getClientRects().length > 0 && getComputedStyle(document.getElementById(id)).visibility !== 'hidden')`), [true, true, true, !mobile], mobile ? `${tag}: Usage shows the page bar's Period, Team and the range line (Export CSV is in the ⋯, task #26251)` : `${tag}: Usage shows the page bar's Period, Team, Export CSV and the range line`);
+                if (mobile) assert.equal(await ev(exportShown), true, `${tag}: Usage keeps Export CSV in the header's ⋯`);
                 assert.equal(await ev(`document.querySelectorAll('#cost-usage select[aria-label="Period"], #cost-usage select[aria-label="Team"]').length`), 0, `${tag}: and no Period or Team of its own`);
 
                 // a reload: the page bar still holds the range, and every read carries it

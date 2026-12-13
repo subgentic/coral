@@ -45,7 +45,8 @@ const TASKS = [task(1, 0.28, 7, '=HYPERLINK("http://x","go")'), task(2, 0.27, 7,
         await waitFor(`document.querySelectorAll('#cost-team option').length === 3`, 'the teams in the Team select', 15000);
 
         await run('the control is in the page bar, after the range and the Team select, and opens the chooser with the range said', async () => {
-            assert.deepEqual(await ev(`[...document.querySelector('.cost-header-actions').children].map(c => c.id || c.textContent.replace(/\\s+/g, ' ').trim().replace(/^refresh /, ''))`), ['cost-time-range', 'cost-custom-range', 'cost-team', 'Refresh', 'cost-export'], 'the Custom range days (hidden until picked, task #24395) sit after the Period');
+            assert.deepEqual(await ev(`[...document.querySelector('.cost-header-actions').children].map(c => c.id || c.textContent.replace(/\\s+/g, ' ').trim().replace(/^refresh /, ''))`), ['cost-time-range', 'cost-custom-range', 'cost-team', 'cost-group-pick', 'Refresh', 'cost-export'], 'the Custom range days (hidden until picked, task #24395) sit after the Period; the Group chip (a phone\'s, not drawn here, task #26251) after the Team');
+            assert.equal(await ev(`getComputedStyle(document.getElementById('cost-group-pick')).display`), 'none', 'a wide screen does not draw the phone\'s Group chip');
             assert.equal(await ev(`document.getElementById('cost-export').textContent.trim()`), 'Export CSV');
             await ev(`document.getElementById('cost-export').click(); true`);
             await waitFor(`!!document.getElementById('cost-export-modal')`, 'the chooser', 5000);
@@ -121,9 +122,11 @@ const TASKS = [task(1, 0.28, 7, '=HYPERLINK("http://x","go")'), task(2, 0.27, 7,
             await ev(`window.switchNavTab('tokens'); true`);
             await waitFor(`document.querySelectorAll('#cost-nav-list .row-btn').length >= 5`, 'the list of views', 10000);
             await ev(`[...document.querySelectorAll('#cost-nav-list .row-btn')].find(b => /^Overview/.test(b.textContent.trim())).click(); true`);
-            await waitFor(`!!document.getElementById('cost-export') && document.getElementById('cost-export').getClientRects().length > 0`, 'the control on a phone', 10000);
+            await waitFor(`(m => !!m && m.getClientRects().length > 0)(document.querySelector('#cost-dashboard-view .cost-phone-more'))`, 'the header\'s ⋯ on a phone (Export CSV is its item, task #26251)', 10000);
             assert.ok(await ev(`document.documentElement.scrollWidth <= innerWidth`), 'no sideways scroll at 390');
-            await ev(`document.getElementById('cost-export').click(); true`);
+            await ev(`document.querySelector('#cost-dashboard-view .cost-phone-more').click(); true`);
+            await waitFor(`!document.getElementById('cost-phone-menu').hidden`, 'the ⋯ menu', 5000);
+            await ev(`document.querySelector('#cost-phone-menu [data-cost-menu="export"]').click(); true`);
             await waitFor(`!!document.getElementById('cost-export-modal')`, 'the chooser', 5000);
             assert.ok(await ev(`(() => { const r = document.querySelector('#cost-export-modal .modal-content').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; })()`), 'the chooser is inside the screen');
         });

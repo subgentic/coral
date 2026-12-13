@@ -1,5 +1,5 @@
 // Analytics at 390 px, every page (#10649, Desktop pass): Overview, Tokens per commit, Task time and Tool and API calls each read without sideways scroll (the page and every element that is not a scroll box of its own end inside the
-// screen), the cards and charts fit, the tables fold to one line a row, and the question each page answers shows under its title. Touch emulation, stubbed answers, isolated dev server over CDP; CORAL_SCREENSHOT_DIR keeps a shot of each page.
+// screen), the cards and charts fit, the tables fold to one line a row, and the one 48 px header draws no question line (task #26251; the page keeps the words). Touch emulation, stubbed answers, isolated dev server over CDP; CORAL_SCREENSHOT_DIR keeps a shot of each page.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
@@ -46,7 +46,9 @@ const VIEWS = [['overview', 'What am I spending?'], ['per-commit', 'What did eac
             const s = await spill();
             if (s.page > 0 || s.view > 0 || s.out.length) problems.push(`${key}: sideways overflow ${JSON.stringify(s)}`);
             const q = await ev(`(() => { const e = document.getElementById('cost-view-question'); return e && e.getClientRects().length ? e.textContent.trim() : null; })()`);
-            if (q !== question) problems.push(`${key}: the question line is ${JSON.stringify(q)}, not ${JSON.stringify(question)}`);
+            if (q !== null) problems.push(`${key}: a phone's one-row header draws no question line (task #26251), but it shows ${JSON.stringify(q)}`);
+            const qText = await ev(`document.getElementById('cost-view-question')?.textContent.trim()`);
+            if (qText !== question) problems.push(`${key}: the page's question is ${JSON.stringify(qText)}, not ${JSON.stringify(question)}`);
             const wide = await ev(`[...document.querySelectorAll('#cost-dashboard-view table')].filter(t => t.getClientRects().length && t.getBoundingClientRect().width > window.innerWidth + 1).length`);
             if (wide) problems.push(`${key}: ${wide} table(s) wider than the screen (they fold to rows)`);
             // the wrapped range line does not start with the separator dot, and the Group by select is one control everywhere

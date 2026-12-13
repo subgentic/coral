@@ -24,13 +24,10 @@ const TEAM = `header-${Date.now() % 100000}`;
     const check = async (tag, name, host, nav, title, action) => {
         const g = await measure(host, nav, title, action);
         await shot(`${tag}-${name}`);
-        // Analytics: the approved layout mock (task #24410, 3bfce2d7e7) puts the way back on a 24 px link line over the title (its touch area is 44 px, touch_area.js);
-        // every other header keeps the way back beside the title. Was, for all six: 'g.title.left < g.nav.right - 1 || ... || g.nav.height < 44'.
-        const over = name === 'Analytics';
+        // Every header, Analytics too, keeps the way back beside the title (Analytics' link line over the title, task #24410, became the one 48 px row of task #26251, proposal #6 of the approved phone report).
         const error = !g || !g.text || g.nested || g.align === 'center' ||
-            (over ? (g.title.top < g.nav.bottom - 1 || Math.abs(g.title.left - g.nav.left) > 2) : (g.title.left < g.nav.right - 1 || g.nav.height < 44)) || g.glyph.top < g.title.top - 1 || g.glyph.bottom > g.title.bottom + 1 ||
-            // Analytics' link line sits 4 px under the header top (the header's own padding); was 'g.nav.bottom > g.b.top + 49' for all six.
-            g.nav.top < g.b.top || g.nav.bottom > g.b.top + (over ? 53 : 49) ||
+            g.title.left < g.nav.right - 1 || g.nav.height < 44 || g.glyph.top < g.title.top - 1 || g.glyph.bottom > g.title.bottom + 1 ||
+            g.nav.top < g.b.top || g.nav.bottom > g.b.top + 49 ||
             (g.action && (g.action.height < 44 || Math.abs(g.action.top - g.nav.top) > 2 || g.title.right > g.action.left + 1)) ||
             (g.search && g.search.top < g.b.top + 48);
         if (error) failures.push({ tag, name, geometry: g });
@@ -61,7 +58,7 @@ const TEAM = `header-${Date.now() % 100000}`;
             if (!forwarded) failures.push({ tag, name: 'Goals', searchForwarded: false });
 
             await ev(`window.switchNavTab('tokens'); import((window.__coralStatic || '/static/') + 'analytics_views.js').then(m => m.selectView('overview')).then(() => true)`); await settle(300);
-            await check(tag, 'Analytics', '#cost-dashboard-view .cost-header-left', '.cost-phone-back', '#cost-view-title', null);
+            await check(tag, 'Analytics', '#cost-dashboard-view .cost-header-left', '.cost-phone-back', '#cost-view-title', '.cost-phone-refresh');
             await seed(ev, TEAM);
             await ev(`window.switchNavTab('agents'); window.openTeamPage(${JSON.stringify(TEAM)}, { tab: 'agents' }); true`);
             await waitFor(`document.getElementById('team-page-title').textContent === ${JSON.stringify(TEAM)}`, 'team header'); await settle(200);
