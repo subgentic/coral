@@ -205,6 +205,7 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
         if (phone) menuItems.push({ key: 'copy', cls: 'goal-copy-agent', label: 'Copy for an agent', title: 'Copies a line to paste to an agent: it runs coral-board goal brief for this goal', run: () => { copyText(agentCopyText('goal', W.agentBriefLine(g))).then(ok => showToast(ok ? 'Copied: paste it to an agent' : 'Could not copy', !ok)); } });
         if (menuItems.length) {
             const more = moreMenu(`goal-more-${g.id}`, menuItems.map(a => ({ href: a.href, label: a.label, title: a.title, ariaLabel: a.aria, className: a.cls.replace(/^btn( btn-primary)? ?/, ''), run: a.run })), { label: 'More goal actions' });
+            for (const item of more.querySelectorAll('.goal-phone-action')) item.hidden = innerWidth >= 640;
             const toggle = more.querySelector('.task-more-btn'); toggle.setAttribute('aria-label', 'More goal actions');
             const icon = el('span', 'goal-more-phone', '⋯'); icon.setAttribute('aria-hidden', 'true');
             toggle.replaceChildren(el('span', 'goal-more-words', 'More'), icon); acts.append(more);
@@ -212,7 +213,7 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
         row.append(acts); main.append(row);
         if (W.isOpenGoal(g) && operatorChangesNeedNewer(sp.server)) { const note = el('p', 'goals-note goals-ops-note', operatorChangesNote()); note.setAttribute('role', 'note'); main.append(note); } // an older computer behind a Hub: the two buttons are hidden, and the page says why (#13517)
         const h = el('h2', 'goals-detail-title', shortTitle(g.title)); h.dataset.goalId = String(g.id); h.tabIndex = -1; if (phone) { row.classList.add('goal-head-phone'); } h.id = 'goals-detail-title';
-        h.replaceChildren(el('span', 'goal-title-words', shortTitle(g.title)), el('span', 'goal-phone-label', `Goal #${g.id}`));
+        h.replaceChildren(el('span', 'goal-title-words', shortTitle(g.title))); h.dataset.phoneTitle = `Goal #${g.id}`;
         row.append(h); main.append(el('p', 'goal-phone-name', g.title)); if (g.title && shortTitle(g.title) !== g.title.trim()) { const full = el('p', 'goals-note goal-title-words', g.title); row.after(full); } // the heading is the short name; the whole title is the line under it (#15245)
         // the title is in the header row: a phone puts the back beside it and the link and actions under (team_page.css), as on the task page
         foldWayBack(main, '.goals-back', '.goals-detail-title');

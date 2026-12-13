@@ -18,10 +18,10 @@ const { coralReady } = require('./helpers/wait');
     const load = async (url, fs16, theme) => { await Page.navigate({ url: BASE + url }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings'); await ev(`document.documentElement.style.fontSize = '${fs16}px'; document.documentElement.setAttribute('data-theme', '${theme}'); true`); };
     const M = '#inbox-page';
     const head = () => ev(`(() => { const root = document.querySelector('${M}'), acts = root.querySelector('.goal-head-actions'), vis = e => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
-        const btns = [...acts.querySelectorAll(':scope > button, :scope > .task-more > button')].filter(vis).map(b => ({ t: b.textContent.trim(), h: Math.round(b.getBoundingClientRect().height), r: Math.round(b.getBoundingClientRect().right) }));
+        const btns = [...acts.querySelectorAll(':scope > button, :scope > .task-more > button')].filter(vis).map(b => ({ t: b.innerText.trim(), h: Math.round(b.getBoundingClientRect().height), r: Math.round(b.getBoundingClientRect().right) }));
         const h2 = root.querySelector('#goals-detail-title'), lh = parseFloat(getComputedStyle(h2).lineHeight) || parseFloat(getComputedStyle(h2).fontSize) * 1.3;
         return { btns, lineBtns: root.querySelectorAll('.goals-detail-line button').length, titleLines: Math.round(h2.getBoundingClientRect().height / lh), more: !!acts.querySelector('.task-more-btn'), vw: innerWidth, sideways: document.documentElement.scrollWidth > innerWidth + 1 }; })()`);
-    const items = () => ev(`[...document.querySelectorAll('${M} .goal-head-actions .task-more-menu [role=menuitem]')].map(b => ({ t: b.textContent.trim(), h: Math.round(b.getBoundingClientRect().height), vis: b.getClientRects().length > 0 }))`);
+    const items = () => ev(`[...document.querySelectorAll('${M} .goal-head-actions .task-more-menu [role=menuitem]:not([hidden])')].map(b => ({ t: b.textContent.trim(), h: Math.round(b.getBoundingClientRect().height), vis: b.getClientRects().length > 0 }))`);
     // the page is drawn again when its data lands (more often on a slow machine or a phone on its side at 200% text): a More pressed just before that is pressed on a button that is then replaced (the menu opened on the old page and was gone, #15832 batch). Wait until the page has held still for 600 ms.
     const still = async () => { for (let i = 0; ; i++) { await ev(`document.querySelector('${M} .goal-head-actions .task-more-btn').__still = true; true`); await new Promise(r => setTimeout(r, 600)); /* sleep-ok: the page's own late redraw is what is waited out */ if (await ev(`document.querySelector('${M} .goal-head-actions .task-more-btn').__still === true`)) return; if (i > 20) throw new Error('the goal page never held still'); } };
     const key = async (k, code, vk) => { await Input.dispatchKeyEvent({ type: 'keyDown', key: k, code, windowsVirtualKeyCode: vk, ...(k === 'Enter' ? { text: '\r' } : {}) }); await Input.dispatchKeyEvent({ type: 'keyUp', key: k, code, windowsVirtualKeyCode: vk }); };
@@ -50,7 +50,7 @@ const { coralReady } = require('./helpers/wait');
                 assert.equal(await ev(`!!document.querySelector('${M} .goals-detail-line .goal-copy-agent')`), true, `${tag}: Copy for an agent stays in the line on a desktop`);
                 continue;
             }
-            assert.deepEqual(p.btns.map(b => b.t.replace(/^(Mark done).*/, '$1')), ['Add task', 'Mark done', 'More'], `${tag}: two buttons and More: ${JSON.stringify(p)}`);
+            assert.deepEqual(p.btns.map(b => b.t.replace(/^(Mark done).*/, '$1')), (w < 640 ? ['+ Task', '⋯'] : ['Add task', 'Mark done', 'More']), `${tag}: compact phone actions or desktop buttons and More: ${JSON.stringify(p)}`);
             assert.equal(p.lineBtns, 0, `${tag}: no button in the driver line`);
             assert.ok(p.titleLines <= 2, `${tag}: the title is two lines at most: ${p.titleLines}`);
             assert.ok(p.btns.every(b => b.h >= 43.5 && b.r <= p.vw), `${tag}: 44 px targets inside the screen: ${JSON.stringify(p.btns)}`);
@@ -61,14 +61,14 @@ const { coralReady } = require('./helpers/wait');
             await key('Enter', 'Enter', 13);
             await waitFor(`!document.querySelector('${M} .goal-head-actions .task-more-menu').hidden`, `${tag}: More opens on Enter`, 4000);
             const open = await items();
-            assert.deepEqual(open.map(i => i.t), ['Open on team page', 'Edit goal', 'Change driver', 'Move to another team', 'Move to backlog', 'Copy for an agent'], `${tag}: the menu holds the rest: ${JSON.stringify(open)}`);
+            assert.deepEqual(open.map(i => i.t), [...(w < 640 ? ['Mark done'] : []), 'Open on team page', 'Edit goal', 'Change driver', 'Move to another team', 'Move to backlog', 'Copy for an agent'], `${tag}: the menu holds the rest: ${JSON.stringify(open)}`);
             assert.ok(open.every(i => i.vis && i.h >= 43.5), `${tag}: menu items are 44 px: ${JSON.stringify(open)}`);
-            assert.equal(await ev(`document.activeElement.textContent.trim()`), 'Open on team page', `${tag}: the first item has focus`);
+            assert.equal(await ev(`document.activeElement.textContent.trim()`), (w < 640 ? 'Mark done' : 'Open on team page'), `${tag}: the first item has focus`);
             await key('ArrowDown', 'ArrowDown', 40);
-            assert.equal(await ev(`document.activeElement.textContent.trim()`), 'Edit goal', `${tag}: ArrowDown moves`);
+            assert.equal(await ev(`document.activeElement.textContent.trim()`), (w < 640 ? 'Open on team page' : 'Edit goal'), `${tag}: ArrowDown moves`);
             if (w === 390 && fs16 === 16 && theme === 'light') await shot('goal-phone-menu-390');
             await ev(require('./helpers/wait').framesJs(4)); // a scroll that the keyboard's own move caused is reported a frame later: it must not close the menu (a short window, landscape at 200% text)
-            assert.equal(await ev(`!document.querySelector('${M} .goal-head-actions .task-more-menu').hidden && document.activeElement.textContent.trim() === 'Edit goal'`), true, `${tag}: the menu is still open, with the keyboard on the item, a few frames after ArrowDown`);
+            assert.equal(await ev(`!document.querySelector('${M} .goal-head-actions .task-more-menu').hidden && document.activeElement.textContent.trim() === '${w < 640 ? 'Open on team page' : 'Edit goal'}'`), true, `${tag}: the menu is still open, with the keyboard on the item, a few frames after ArrowDown`);
             await key('Escape', 'Escape', 27);
             assert.equal(await ev(`document.activeElement.classList.contains('task-more-btn')`), true, `${tag}: Escape gives the focus back to More`);
             if (w === 390 && fs16 === 16 && theme === 'light') {
@@ -77,11 +77,11 @@ const { coralReady } = require('./helpers/wait');
                     await ev(`document.querySelector('${M} .goal-head-actions .task-more-btn').focus(); true`);
                     await key('Enter', 'Enter', 13);
                     await waitFor(`!document.querySelector('${M} .goal-head-actions .task-more-menu').hidden`, `${tag}: More opens for ${first}`, 4000);
-                    for (let i = 0; i < downs; i++) await key('ArrowDown', 'ArrowDown', 40);
+                    for (let i = 0; i < downs + (w < 640 ? 1 : 0); i++) await key('ArrowDown', 'ArrowDown', 40);
                     assert.equal(await ev(`document.activeElement.textContent.trim()`), first, `${tag}: ${first} has focus`);
                     await key('Enter', 'Enter', 13);
                     await waitFor(`!!document.querySelector('.goals-operator-dialog[open]')`, `${tag}: the ${first} dialog opens from the keyboard`, 8000);
-                    if (how === 'Escape') await key('Escape', 'Escape', 27); else await ev(`[...document.querySelectorAll('.goals-operator-dialog[open] button')].find(b => b.textContent.trim() === 'Cancel').click(); true`);
+                    if (how === 'Escape') await key('Escape', 'Escape', 27); else await ev(`[...document.querySelectorAll('.goals-operator-dialog[open] button')].find(b => b.innerText.trim() === 'Cancel').click(); true`);
                     await waitFor(`!document.querySelector('.goals-operator-dialog')`, `${tag}: the ${first} dialog closes by ${how} (and is removed: its close handler has run)`, 8000);
                     assert.equal(await ev(`document.activeElement.classList.contains('task-more-btn')`), true, `${tag}: after ${how} on ${first} the focus is on the visible More toggle: ` + await ev(`document.activeElement.className + ' / ' + document.activeElement.textContent.trim().slice(0, 30)`));
                 }
@@ -94,7 +94,7 @@ const { coralReady } = require('./helpers/wait');
         await load(`/inbox/goals/${board}/${doneId}`, 16, 'light');
         await waitFor(`!!document.querySelector('${M} .goal-head-actions button')`, 'the done goal page', 15000);
         const pd = await head();
-        assert.deepEqual(pd.btns.map(b => b.t.replace(/^(Mark done).*/, '$1')), ['Add task', 'Mark done', 'More'], 'a goal that looks done: the same two buttons and More (#15832): ' + JSON.stringify(pd));
+        assert.deepEqual(pd.btns.map(b => b.t.replace(/^(Mark done).*/, '$1')), ['+ Task', '⋯'], 'a goal that looks done: the same two buttons and More (#15832): ' + JSON.stringify(pd));
         // the page is drawn again when its data lands (a slow machine: after the first look): a More pressed just before that is pressed on a button that is then replaced. Press it once the page has held still for 600 ms.
         for (let i = 0; ; i++) {
             await ev(`document.querySelector('${M} .goal-head-actions .task-more-btn').__still = true; true`);
@@ -104,7 +104,7 @@ const { coralReady } = require('./helpers/wait');
         }
         await ev(`document.querySelector('${M} .goal-head-actions .task-more-btn').click(); true`);
         await waitFor(`!document.querySelector('${M} .goal-head-actions .task-more-menu').hidden`, 'More opens', 4000);
-        assert.deepEqual((await items()).map(i => i.t), ['Open on team page', 'Not yet', 'Edit goal', 'Change driver', 'Move to another team', 'Move to backlog', 'Copy for an agent'], 'and the rest are in More');
+        assert.deepEqual((await items()).map(i => i.t), ['Mark done', 'Open on team page', 'Not yet', 'Edit goal', 'Change driver', 'Move to another team', 'Move to backlog', 'Copy for an agent'], 'and the rest are in More');
         console.log('PASS goal page on a phone: two buttons and More, no button in the driver line, title two lines, 44 px, keyboard, 390 (100%, 200%, both themes), landscape; 1280 unchanged');
     } finally { await removeBoards(ev, [board]).catch(() => { }); await client.close(); }
 })().catch(e => { console.error('FAIL', e.message); process.exit(1); });

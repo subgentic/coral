@@ -521,7 +521,7 @@ function jumpCell(name, jump) {
     const words = { running: '', asleep: ', asleep: wake it there', ended: ', not running: open it to wake it' }[jump.state];
     b.setAttribute('aria-label', `Jump to agent: ${jump.name}${reviewer ? ', the reviewer' : ''}${words}`);
     b.title = `Open ${jump.name}${reviewer ? ', who is reviewing it' : ''}${words}`;
-    b.replaceChildren(el('span', 'task-jump-desktop', 'Jump to agent'), el('span', 'task-jump-phone', `${reviewer ? jump.name : name} ↗`));
+    b._phoneJumpLabel = `${reviewer ? jump.name : name} ↗`;
     cell.append(b);
     if (reviewer) cell.append(el('span', 'task-jump-role', `Reviewer: ${jump.name}`));
     if (jump.state !== 'running') cell.append(el('span', 'task-jump-role', jump.state === 'asleep' ? 'Asleep' : 'Not running'));
