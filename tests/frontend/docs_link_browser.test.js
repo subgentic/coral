@@ -53,7 +53,7 @@ const VIEWS = [
                     await ev(`document.getElementById('phone-library-more').click()`);
                     await waitFor(`!document.getElementById('phone-library-more-menu').hidden`,at+'More opens');
                     const label = `Docs: ${page}`;
-                    const docs = await ev(`[...document.querySelectorAll('#phone-library-more-menu button')].filter(b=>b.textContent===${JSON.stringify(label)}).map(b=>{const r=b.getBoundingClientRect();return {w:r.width,h:r.height,l:r.left,r:r.right};})()`);
+                    const docs = await ev(`[...document.querySelectorAll('#phone-library-more-menu button')].filter(b=>b.textContent===${JSON.stringify(label)}).map(b=>{const r=b.getBoundingClientRect();return {w:r.width,h:r.height,l:r.left,r:r.right};})`);
                     assert.equal(docs.length,1,at+'one Docs action in More');
                     assert.ok(docs[0].h>=44 && docs[0].l>=0 && docs[0].r<=w,at+'Docs is a visible touch target');
                     await ev(`[...document.querySelectorAll('#phone-library-more-menu button')].find(b=>b.textContent===${JSON.stringify(label)}).click()`);
@@ -79,7 +79,7 @@ const VIEWS = [
         }
         // the old Asks button is gone: no "Playbooks" button anywhere on the Asks header
         await Page.navigate({ url: BASE + '/automations/asks' }); await Page.loadEventFired(); await install(); await coralReady(ev);
-        await waitFor(`${visible}.length === 1`, 'Asks again', 15000);
+        await waitFor(`!!document.getElementById('phone-library-more')`, 'Asks phone header again', 15000);
         assert.equal(await ev(`[...document.querySelectorAll('.page-header-actions button')].some(b => b.textContent.trim() === 'Playbooks')`), false, 'no Playbooks button');
         assert.deepEqual(problems, []);
         console.log('PASS Docs button: ' + VIEWS.length + ' views at 1280 and 390 each open their page');
