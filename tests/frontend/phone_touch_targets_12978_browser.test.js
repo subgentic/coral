@@ -1,3 +1,4 @@
+const { TOUCH_AREA } = require('./helpers/touch_area');
 // Touch targets the keyboard audit's part 2 (#12963) listed at 24 px or less on a phone (#12978): the Skills "Show" filter was a bare select 21 px tall (it is the shared .field now: 44 px on a coarse pointer); a file row's
 // Star, Copy path and More buttons (the Files panel) and the Browse row's Copy path are 24 px boxes whose hit area is 44 px through the shared .btn-icon.btn-xs rule (an ::after of -10 px), so the audit's measure
 // of the box was too small: pinned here by what a finger would hit (points 20 px around the button's centre reach that same button where no neighbour occupies the point), not by the box. 390 px, coarse pointer, the real isolated dev server and a real
@@ -41,8 +42,8 @@ if (process.platform === 'win32') { console.log('phone_touch_targets_12978_brows
     try {
         await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); await Emulation.setTouchEmulationEnabled({ enabled: true });
         await Page.navigate({ url: BASE + '/skills' }); await Page.loadEventFired(); await coralReady();
-        await waitFor(`!!document.querySelector('#skills-view .skills-show .filter-menu-btn')`, 'the Skills filter (its Show menu, task #24554)', { timeout: 15000 });
-        const sel = await ev(`(() => { const s = document.querySelector('#skills-view .skills-show .filter-menu-btn'); return Math.round(s.getBoundingClientRect().height); })()`);
+        await waitFor(`!!document.querySelector('#phone-library-filter')`, 'the Skills filter (its Show menu, task #24554)', { timeout: 15000 });
+        const sel = await ev(`(() => { const s = document.querySelector('#phone-library-filter'); return Math.round((${TOUCH_AREA})(s).h); })()`);
         check('Skills Show menu is a 44 px control on a phone', sel >= 44, String(sel));
         const settings = await api('GET', '/api/settings'); originalCli = settings.data && (settings.data.settings || settings.data).cli_path_claude;
         wrapperDir = fs.mkdtempSync(path.join(os.tmpdir(), 'coral-tt-')); const wrapper = path.join(wrapperDir, 'claude'); fs.writeFileSync(wrapper, `#!/bin/sh\nMOCK_AGENT_READY=1 exec "${originalCli}" "$@"\n`, { mode: 0o755 });

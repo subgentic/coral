@@ -55,7 +55,7 @@ export function paintPhoneSearch(words) {
         const label = own || `Search ${words}`; // what the field says; its name adds where it is, so it never shares one with the sidebar's own search (two controls, one name: the census, QA #11476)
         if (input.placeholder !== label) { input.placeholder = label; input.setAttribute('aria-label', `${label} from the top bar`); }
         if (find && find.getAttribute('aria-label') !== label) { find.setAttribute('aria-label', label); find.title = label; }
-        if (input._for !== target.id) { input._for = target.id; input.value = target.value; if (document.activeElement !== input) openFind(bar, false); } // another view's search: its own words, even while the field has the focus
+        if (input._for !== target.id) { const previous = input._for; input._for = target.id; input.value = target.value; if (document.activeElement !== input || [SEARCH_OF.automations, SEARCH_OF.skills].includes(previous) || [SEARCH_OF.automations, SEARCH_OF.skills].includes(target.id)) openFind(bar, false); } // another view's search: its own words, even while the field has the focus
         else if (document.activeElement !== input && input.value !== target.value) input.value = target.value; // the view's own search words, kept when the tab is left and come back to
         find?.toggleAttribute('data-searching', !!input.value); // a search is on while the field is shut: the magnifier says so
     }
