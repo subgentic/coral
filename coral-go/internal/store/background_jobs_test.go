@@ -80,7 +80,7 @@ func TestBackgroundJobCommandIsStoredRedactedAndBounded(t *testing.T) {
 	assert.LessOrEqual(t, len(l.Description), BackgroundDescriptionMax)
 
 	// Format characters that reorder text are not stored.
-	odd, err := ts.StartBackgroundJob(ctx, bgStart("s1", "bk3", "toolu_3", "ls‮ -la​\x00"))
+	odd, err := ts.StartBackgroundJob(ctx, bgStart("s1", "bk3", "toolu_3", "ls\u202e -la\u200b\x00"))
 	require.NoError(t, err)
 	assert.Equal(t, "ls -la", odd.Command)
 }
