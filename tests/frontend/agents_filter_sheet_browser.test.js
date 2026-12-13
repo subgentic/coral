@@ -45,17 +45,21 @@ const { TOUCH_AREA } = require('./helpers/touch_area');
             check(at + 'nothing scrolls sideways', g.over <= 0, JSON.stringify(g));
             const t = await ev(`[...document.querySelectorAll('#mobile-display-panel .list-bar-check, #mobile-display-panel .list-display-option, #mobile-display-panel select')].filter(e => e.getClientRects().length).map(e => { const r = (${TOUCH_AREA})(e); return { h: Math.round(r.height || r.h || 0), w: Math.round(r.width || r.w || 0) }; })`);
             check(at + 'every control has a 44 px touch area', t.length >= 6 && t.every(r => r.h >= 44), JSON.stringify(t));
+            await waitFor(`(history.state && history.state.coralOverlay) === 1`, at + 'the sheet is ready to be dismissed (its code is loaded and it has taken its history entry)', 4000);
             // closes: a tap outside (the dimmed page), Escape, Back
+            await ev(`window.__seen = 0; window.__thru = 0; document.addEventListener('click', () => { window.__seen++; }, true); document.addEventListener('click', () => { window.__thru++; }); true`);
             await tap(w / 2, 120); await waitFor(`document.getElementById('mobile-display-panel').hidden`, at + 'a tap outside closes the sheet', 4000).catch(() => check(at + 'a tap outside closes the sheet', false));
-            await tap(b.x, b.y); await waitFor(`!document.getElementById('mobile-display-panel').hidden`, at + 'it reopens', 4000);
+            await waitFor(`window.__seen >= 1`, at + 'the dismissing tap\'s click', 4000);
+            check(at + 'the dismissing tap is not also a tap on what is under it', (await ev(`window.__thru`)) === 0);
+            { const c = await centre(btn); await tap(c.x, c.y); } await waitFor(`!document.getElementById('mobile-display-panel').hidden`, at + 'it reopens', 4000);
             await ev(`document.querySelector('#mobile-display-panel select').focus(); true`);
             await Input.dispatchKeyEvent({ type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }); await Input.dispatchKeyEvent({ type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
             await waitFor(`document.getElementById('mobile-display-panel').hidden`, at + 'Escape closes the sheet', 4000).catch(() => check(at + 'Escape closes the sheet', false));
-            await tap(b.x, b.y); await waitFor(`!document.getElementById('mobile-display-panel').hidden`, at + 'it reopens again', 4000);
+            { const c = await centre(btn); await tap(c.x, c.y); } await waitFor(`!document.getElementById('mobile-display-panel').hidden`, at + 'it reopens again', 4000);
             check(at + 'opening took a history entry', (await ev(`(history.state && history.state.coralOverlay) || 0`)) === 1);
             await ev(`history.back(); true`); await waitFor(`document.getElementById('mobile-display-panel').hidden`, at + 'Back closes the sheet', 4000).catch(() => check(at + 'Back closes the sheet', false));
             // a sheet left open is not there on the next visit
-            await tap(b.x, b.y); await waitFor(`!document.getElementById('mobile-display-panel').hidden`, at + 'open once more', 4000);
+            { const c = await centre(btn); await tap(c.x, c.y); } await waitFor(`!document.getElementById('mobile-display-panel').hidden`, at + 'open once more', 4000);
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev); await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
             await waitFor(`!!document.getElementById('mobile-display-panel')`, at + 'the page again', 10000);
             check(at + 'a reload starts with the sheet shut', await ev(`document.getElementById('mobile-display-panel').hidden`));

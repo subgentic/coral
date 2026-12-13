@@ -210,6 +210,7 @@ const LABELS = ['Feels like a slideshow', "Doesn't show the game", 'Tone/story i
             await ev(`(() => { const b = document.querySelector(${JSON.stringify(hintView + ' [data-display-button]')}); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); return true; })()`); await settle(300);
             const aud = await auditRegion(ev, [hintView + ' [data-display-panel]', '#live-history-messages']);
             check(`${tag}: the Display panel and the chat have 4.5:1 text contrast (${JSON.stringify((aud.fails || []).slice(0, 3))})`, (aud.fails || []).length === 0);
+            await ev(`(() => { const b = document.querySelector(${JSON.stringify(hintView + ' [data-display-button]')}); if (b && b.getAttribute('aria-expanded') === 'true') b.click(); return true; })()`); await settle(300); // a phone's Group and filter is a sheet (#26286): shut it before the next screen, as a person would
 
             // ── the preview's full screen (a phone's)
             if (view.phone) {
