@@ -362,7 +362,7 @@ const team = 'indent-' + Date.now().toString(36);
                     const g1 = document.querySelector('${T} .nl-row[data-depth="1"]');
                     const u0 = document.querySelector('${T} .nl-row[data-depth="0"]');
                     const hits = [...document.querySelectorAll('${T} .nl-row .nl-row-hit')].filter(e => e.getClientRects().length).map(e => ({ depth: e.closest('.ir-row').dataset.depth, ...B(e) }));
-                    const btns = [...document.querySelectorAll('${T} .ir-more, ${T} .ir-fold:not(:empty)')].filter(e => e.getClientRects().length).map(B);
+                    const btns = [...document.querySelectorAll('${T} .ir-more, ${T} .ir-fold:not(:empty)')].filter(e => e.getClientRects().length).map(${TOUCH_AREA}); /* its touch area: a pill row's ⋯ is the pill's 28 px with a 44 px ::after (task #26221) */
                     const choices = [...document.querySelectorAll('${T} .nl-row[data-depth="0"] .nl-actions .btn')].filter(e => e.getClientRects().length).map(${TOUCH_AREA}) /* a 28 px pill with its 44 px ::after (task #26221): the touch area is measured */;
                     return {
                         list,
