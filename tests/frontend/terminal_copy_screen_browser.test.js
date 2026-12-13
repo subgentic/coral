@@ -18,27 +18,27 @@ const { coralReady } = require('./helpers/wait');
         await ev(`window.setLiveViewMode('chat'); true`);
         // (no "not in the Chat view" check at 390: the phone agent row of the approved mock (task #21257, phone_agent_top_bar) shows Copy, Search, Files and Chat beside each other in both views; whether the row's sheet had loaded decided this check)
         await ev(`window.setLiveViewMode('terminal'); true`);
-        await ev(`(() => { const m = document.getElementById('agent-bar-more'); if (m && getComputedStyle(m).display !== 'none' && m.getAttribute('aria-expanded') !== 'true') m.click(); return true; })()`); // under 640 px Copy screen is on the line under the row, behind ⋯ (the one-row header, #11056); a computer's header has it in the row
-        await waitFor(`window.__vis('#terminal-copy-screen-btn')`, 'the Copy screen button', 8000);
-        const box = await ev(`(() => { const r = document.getElementById('terminal-copy-screen-btn').getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), name: document.getElementById('terminal-copy-screen-btn').getAttribute('aria-label') }; })()`);
-        assert.ok(box.w >= 44 && box.h >= 44, 'a 44 px target: ' + JSON.stringify(box));
+        const phone = require('./helpers/agent_phone_menu')(ev, waitFor);
+        await phone.open();
+        const box = await ev(`(() => { const b = document.querySelector('[data-agent-action="terminal-copy-screen-btn"]'), r = b.getBoundingClientRect(); return { w: r.width, h: r.height, name: b.textContent }; })()`);
+        assert.ok(box.w >= 44 && box.h >= 44, 'Copy is a 44 px menu target: '+JSON.stringify(box));
         assert.equal(box.name, 'Copy screen');
         // The terminal gets text; the clipboard is stubbed so the test reads what was copied.
         await ev(`window.__copied = null; Object.defineProperty(navigator, 'clipboard', { value: { writeText: t => { window.__copied = t; return Promise.resolve(); } }, configurable: true }); true`);
         const XT = `(await import((window.__coralStatic||'/static/')+'xterm_renderer.js'))`;
         await waitFor(`(async () => { const t = ${XT}.getTerminal(); return !!t && !!t.textarea; })()`, 'the terminal', 8000);
         await ev(`(async () => { const t = ${XT}.getTerminal(); await new Promise(r => t.write('\\x1b[2J\\x1b[Hfirst line   \\r\\n\\r\\nthird line\\r\\n', r)); return true; })()`);
-        await ev(`document.getElementById('terminal-copy-screen-btn').click(); true`);
+        await phone.action('terminal-copy-screen-btn');
         await waitFor(`window.__copied !== null`, 'the copy', 5000);
         assert.equal(await ev(`window.__copied`), 'first line\n\nthird line', 'the screen text: trailing spaces and blank rows dropped, inner blank row kept');
         // a line the terminal wrapped at its width is one line again in the copy; a line that ended is not joined to the next
         const cols = await ev(`(async () => ${XT}.getTerminal().cols)()`);
         const long = 'word '.repeat(Math.ceil(cols * 1.6 / 5)).trim();
         await ev(`(async () => { const t = ${XT}.getTerminal(); await new Promise(r => t.write('\\x1b[2J\\x1b[H' + ${JSON.stringify(long)} + '\\r\\nnext line\\r\\n', r)); window.__copied = null; return true; })()`);
-        await ev(`document.getElementById('terminal-copy-screen-btn').click(); true`);
+        await phone.action('terminal-copy-screen-btn');
         await waitFor(`window.__copied !== null`, 'the second copy', 5000);
         assert.equal(await ev(`window.__copied`), long + '\nnext line', 'a wrapped line is copied whole');
-        assert.ok(/Terminal text copied/.test(await ev(`document.body.innerText`)), 'a toast says it was copied');
+        await waitFor(`/Terminal text copied/.test(document.body.innerText)`, 'a toast says it was copied');
         console.log('PASS terminal copy screen');
     } finally { await client.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

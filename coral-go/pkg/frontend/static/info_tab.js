@@ -235,7 +235,7 @@ export function openReminders() {
     const s = state.currentSession;
     if (!s?.session_id || s.agent_type === 'terminal' || isCloud() || !isLocalServer(sessionServer(s))) return;
     revealTab('info'); // a direct shortcut works even when Info was hidden in Customize tabs
-    remindersOpener = document.getElementById('agent-reminders-open');
+    remindersOpener = document.getElementById(innerWidth < 640 && document.getElementById('phone-agent-more-btn') ? 'phone-agent-more-btn' : 'agent-reminders-open');
     focusRemindersFor = s;
     openInfoTab();
 }

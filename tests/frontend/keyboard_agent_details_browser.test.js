@@ -18,6 +18,25 @@ const { axName } = require('./helpers/ax_tree');
             await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install();
             await ev(`(async () => { T.state.liveSessions = ${JSON.stringify([base({ session_id: 'o1', display_name: 'Worker', working: true })])}; T.render.renderLiveSessions(T.state.liveSessions); return true; })()`);
             await ev(`window.selectLiveSession('coral-go', 'claude', 'o1'); true`);
+            if (mobile) {
+                await waitFor(`!!document.getElementById('phone-agent-more-btn')`, 'phone More');
+                await key('Tab'); await ev(`document.getElementById('phone-agent-more-btn').focus(); true`);
+                const ax = await axName(client, '#phone-agent-more-btn');
+                check(ax?.name === 'More agent actions', 'phone: More has its accessible name');
+                const ring = await ev(`(()=>{const b=document.getElementById('phone-agent-more-btn'),s=getComputedStyle(b);return document.activeElement===b && (s.outlineStyle!=='none'||s.boxShadow!=='none')})()`);
+                check(ring,'phone: keyboard focus is visible');
+                await key('Enter'); await waitFor(`!document.getElementById('phone-agent-more-btn-menu').hidden`, 'Enter opens More');
+                await ev(`document.querySelector('[data-agent-action="details"]').focus(); true`); await key('Enter');
+                await waitFor(`document.getElementById('agent-phone-details').open`, 'Enter on Agent details opens facts');
+                const facts=await ev(`[...document.querySelectorAll('#agent-phone-details .facts-row')].filter(r=>!r.hidden).map(r=>r.querySelector('dt').textContent)`);
+                check(facts.slice(0,3).join()==='Folder,Branch,Model','phone: facts remain in order');
+                await client.Input.dispatchKeyEvent({type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+                await waitFor(`!document.getElementById('agent-phone-details').open`, 'Escape closes facts');
+                check(await ev(`document.activeElement===document.getElementById('phone-agent-more-btn')`),'phone: focus returns to More');
+                await key(' '); await waitFor(`!document.getElementById('phone-agent-more-btn-menu').hidden`, 'Space opens More');
+                await key(' '); await waitFor(`document.getElementById('phone-agent-more-btn-menu').hidden`, 'Space closes More');
+                continue;
+            }
             await waitFor(`(() => { const d = document.getElementById('agent-phone-details'), m = document.getElementById('agent-bar-more'); return !!d && !d.hidden && !!m && m.getClientRects().length > 0; })()`, `${tag}: the ⋯ button for the Details shows`, 8000);
             await ev(`document.getElementById('agent-phone-details').open = false; document.getElementById('agent-bar-more').setAttribute('aria-expanded', 'false'); true`);
             await ev(`document.querySelector('#agent-bar-more').focus(); true`);

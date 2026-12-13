@@ -20,8 +20,8 @@ const { coralReady } = require('./helpers/wait');
             assert.equal(await ev(`matchMedia('(pointer: coarse)').matches`), false, at + 'the pointer is fine');
             await ev(`window.__m.add('th-a', 'A', 4, { sleeping: false }); true`); await select('th-a');
             await ev(`window.setLiveViewMode('terminal'); true`);
-            await waitFor(`window.__vis('#terminal-statusbar')`, 'the terminal view', 8000);
-            const SEL = ['#terminal-fit-width-btn', '#popout-panel-toggle-btn', '#live-view-switch-menu', '.attach-image-btn', '.mobile-send-btn', '.mobile-send-options-btn'];
+            await waitFor(`!!document.querySelector('.terminal-header[data-phone-mode="terminal"]')`, 'the terminal chrome', 8000);
+            const SEL = ['#terminal-fit-width-btn', '#popout-panel-toggle-btn', '#phone-agent-more-btn', '.phone-terminal-interrupt', '.mobile-send-btn'];
             await waitFor(`!!document.querySelector('#live-session-view .terminal-header[data-more]')`, 'the phone agent row (robot.js sets it once its sheet is loaded)', 8000);
             await ev(`(() => { const m = document.getElementById('agent-bar-more'); if (m && getComputedStyle(m).display !== 'none' && m.getAttribute('aria-expanded') !== 'true') m.click(); return true; })()`); // under 640 px the panel and Fit width are on the line under the row, behind ⋯ (#11056)
             // Fit width shows when the pane is wider than the window: it is made to show, and measured in the same turn (the page hides it again when it measures the pane)
@@ -32,11 +32,11 @@ const { coralReady } = require('./helpers/wait');
             assert.deepEqual(small, [], at + 'every control is a 44 px target: ' + JSON.stringify(boxes));
             assert.equal(await ev(`getComputedStyle(document.getElementById('terminal-open-window-link')).display`), 'none', at + 'Open agent tab is not in a phone\'s header (#6756)');
             // the header does not crowd: its buttons do not overlap each other and nothing scrolls sideways
-            const hdr = boxes.slice(0, 2);
+            const hdr = boxes.slice(0, 3);
             for (let i = 0; i < hdr.length; i++) for (let j = i + 1; j < hdr.length; j++) assert.ok(hdr[i].r <= hdr[j].l || hdr[j].r <= hdr[i].l || hdr[i].b <= hdr[j].t || hdr[j].b <= hdr[i].t, at + `${hdr[i].s} and ${hdr[j].s} overlap: ` + JSON.stringify([hdr[i], hdr[j]]));
             assert.equal(await ev(`document.documentElement.scrollWidth <= innerWidth`), true, at + 'no sideways scroll');
             assert.ok(hdr.every(x => x.r <= w), at + 'the header buttons are all on the screen: ' + JSON.stringify(hdr.map(x => x.r)));
-            const names = await ev(`['#terminal-fit-width-btn', '#popout-panel-toggle-btn', '.attach-image-btn', '.mobile-send-btn'].map(s => { const e = document.querySelector(s); return (e.getAttribute('aria-label') || e.textContent || '').trim(); })`);
+            const names = await ev(`['#terminal-fit-width-btn', '#popout-panel-toggle-btn', '.phone-terminal-interrupt', '.mobile-send-btn'].map(s => { const e = document.querySelector(s); return (e.getAttribute('aria-label') || e.textContent || '').trim(); })`);
             assert.ok(names.every(n => n.length > 0), at + 'each has a name: ' + JSON.stringify(names));
             await shot(`terminal-header-${w}`);
         }

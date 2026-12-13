@@ -2,9 +2,9 @@
 import { state } from './state.js';
 import { importOnce } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
-// one wait for the three, not three in a row: the phone agent page's second row (#21257) comes with the robot, when an agent opens, not at start
-const [{ firstTeamChat }, { agentCopyIn }] = await Promise.all([importOnce('./first_team_chat_state.js'), importOnce('./agent_copy_button.js'), loadStyles('phone_agent_bar.css')]);
-document.querySelector('#live-session-view .terminal-header')?.setAttribute('data-more', ''); // the row is always shown (the approved mock); the ⋯ opens the details card only
+// Load the agent-only features together before the compact phone chrome is shown.
+const [{ firstTeamChat }, { agentCopyIn }] = await Promise.all([importOnce('./first_team_chat_state.js'), importOnce('./agent_copy_button.js'), loadStyles('phone_agent_bar.css'), importOnce('./phone_agent_chrome.js')]);
+document.querySelector('#live-session-view .terminal-header')?.setAttribute('data-more', ''); // retain the legacy Details state; compact phone chrome owns its single row
 
 /** Each time an agent opens: the robot is on its page, and an open Branches tab follows the agent (it moved here from sessions.js so the start path carries one lazy call, #15152). */
 export function onAgent() {

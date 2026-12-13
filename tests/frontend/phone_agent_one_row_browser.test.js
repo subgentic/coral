@@ -24,7 +24,7 @@ const { coralReady } = require('./helpers/wait');
     };
     const rects = () => ev(`(() => { const h = document.querySelector('#live-session-view .terminal-header'), r = h.getBoundingClientRect(); const vis = e => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden' && e.getBoundingClientRect().width > 1;
         const box = e => { const b = e.getBoundingClientRect(); return { l: Math.round(b.left), t: Math.round(b.top), r: Math.round(b.right), b: Math.round(b.bottom) }; };
-        const names = ['agent-bar-menu', 'terminal-status-dot', 'terminal-header-identity', 'live-view-switch', 'agent-bar-more'], parts = names.map(n => [n, n === 'terminal-header-identity' ? (document.getElementById('phone-team-chat-identity') || document.getElementById(n)) : document.getElementById(n)]).concat([['back', h.querySelector('.terminal-back-btn')]]);
+        const names = ['agent-bar-menu', 'terminal-status-dot', 'terminal-header-identity', 'live-view-switch', 'phone-agent-more-btn'], parts = names.map(n => [n, n === 'terminal-header-identity' ? (document.getElementById('phone-team-chat-identity') || document.getElementById(n)) : document.getElementById(n)]).concat([['back', h.querySelector('.terminal-back-btn')]]);
         const shown = parts.filter(([, e]) => e && vis(e)).map(([n, e]) => [n, box(e)]);
         const more = ['chat-find-btn', 'popout-panel-toggle-btn'].map(n => [n, n === 'terminal-header-identity' ? (document.getElementById('phone-team-chat-identity') || document.getElementById(n)) : document.getElementById(n)]).filter(([, e]) => e && vis(e)).map(([n, e]) => [n, box(e)]);
         const top = document.querySelector('header.top-bar');
@@ -35,55 +35,27 @@ const { coralReady } = require('./helpers/wait');
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const fs of [16, 32]) {
             await open(390, fs, true);
+            await waitFor(`!!document.getElementById('phone-agent-more-btn')`, 'compact chrome');
             let m = await rects();
-            assert.equal(m.topBar, 'none', `${fs}: the page's top bar is hidden while an agent is open`);
+            assert.equal(m.topBar, 'none', 'one header replaces the global top bar');
             const names = m.shown.map(s => s[0]);
-            assert.ok(!names.includes('agent-bar-menu'), `${fs}: the chat's bar has no ☰ (#11236: a drill-down is the arrow, the title, the switch and the dots): ` + JSON.stringify(m.shown));
-            for (const n of ['back', 'terminal-header-identity', 'agent-bar-more']) assert.ok(names.includes(n), `${fs}: ${n} is in the row: ` + JSON.stringify(m.shown));
-            for (const [n, b] of m.shown) if (/menu|back|live-view|more/.test(n)) assert.ok(b.r - b.l >= 43 && b.b - b.t >= 43, `${fs}: ${n} is a 44 px target: ` + JSON.stringify(b));
-            assert.ok(!names.includes('live-view-switch'), 'the view switch is in More, leaving one header action');
-            { // Chat and Terminal are ONE button in More here (the operator, #11187): the segmented toggle is gone, the button shows the view it goes to, its label and icon follow, the dots' second line has it with its words
-                const sw = () => ev(`(() => { const b = document.getElementById('live-view-switch'), t = document.querySelector('.live-view-toggle'), m = document.getElementById('live-view-switch-menu'); return { label: b.getAttribute('aria-label'), icon: b.querySelector('.material-icons').textContent, pressed: b.hasAttribute('aria-pressed'), toggle: getComputedStyle(t).display, menu: m.querySelector('.live-view-switch-text').textContent, term: document.getElementById('live-view-btn-terminal').classList.contains('active') }; })()`);
-                await ev(`document.getElementById('agent-bar-more').click(); true`);
-                await waitFor(`document.getElementById('live-view-switch-menu').getClientRects().length > 0`, 'More reveals the view switch');
-                const a = await sw();
-                assert.ok(a.toggle === 'none' && a.label === 'Show terminal' && a.icon === 'terminal' && a.menu === 'terminal' && !a.term, `${fs}: in Chat the one button says Show terminal with a terminal icon, and the two-button toggle is gone: ` + JSON.stringify(a));
-                await ev(`document.getElementById('live-view-switch-menu').click(); true`);
-                const b = await sw();
-                assert.ok(b.term && b.label === 'Show chat' && b.icon === 'chat' && b.menu === 'chat', `${fs}: pressed, it shows the terminal and now says Show chat with a chat icon (the row's word is the view it shows: chat): ` + JSON.stringify(b));
-                await ev(`document.getElementById('live-view-switch-menu').click(); true`);
-                assert.equal((await sw()).label, 'Show terminal', `${fs}: pressed again, it is back to the chat and says Show terminal`);
-                await ev(`document.getElementById('agent-bar-more').click(); true`);
-            }
-            { // ONE row at both text sizes, a long name and a long team too: no control wraps under another (the Mobile Beta Tester: 91 px, then three rows)
-                const tops = m.shown.filter(s => /back|live-view-switch|more/.test(s[0])).map(s => (s[1].t + s[1].b) / 2);
-                assert.ok(Math.max(...tops) - Math.min(...tops) <= 2, `${fs}: one centre line, the back, switch and ⋯ on one row: ` + JSON.stringify(m.shown));
-            }
-            if (fs === 16) {
-                assert.ok(m.header.b - m.header.t <= 100, `100%: the name row and the four-button row under it are about 90 px (#21257, the Operator's shot): ` + JSON.stringify(m.header));
-                assert.ok(m.under && m.under.inView && !m.under.inHeader && !m.under.inDetails, `100%: the chat starts right under the row: ` + JSON.stringify(m.under));
-                assert.ok(m.detailsH <= 1, `100%: Details is closed under the row: ${m.detailsH}`);
-            }
-            for (let i = 0; i < m.shown.length; i++) for (let j = i + 1; j < m.shown.length; j++) assert.ok(!overlap(m.shown[i][1], m.shown[j][1]), `${fs}: ${m.shown[i][0]} and ${m.shown[j][0]} do not overlap: ` + JSON.stringify(m.shown));
-            assert.ok(m.shown.every(([, b]) => b.l >= 0 && b.r <= 390), `${fs}: everything is inside the screen: ` + JSON.stringify(m.shown));
-            assert.ok(m.sideways <= 0, `${fs}: nothing scrolls sideways`);
-            const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (d) require('node:fs').writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
-            await shot(`phone-one-row-${fs}`);
-            // (no ☰ here since #11239 slice B: the arrow returns to the list, which has the nav; the ☰ is not drawn)
-            // ⋯ opens Search, the panel and the Details under the row
-            await ev(`document.getElementById('agent-bar-more').click(); true`);
-            await waitFor(`document.getElementById('agent-phone-details').open && document.getElementById('chat-find-btn').getBoundingClientRect().width > 0`, `${fs}: ⋯ opens the line under the row`, 4000);
-            m = await rects();
-            assert.equal(await ev(`document.getElementById('agent-bar-more').getAttribute('aria-expanded')`), 'true', `${fs}: ⋯ says it is open`);
-            assert.deepEqual(m.more.map(s => s[0]).sort(), ['chat-find-btn', 'popout-panel-toggle-btn'], `${fs}: Search and the panel are under the row: ` + JSON.stringify(m.more));
-            for (const [n, b] of m.more) assert.ok(b.r - b.l >= 43 && b.b - b.t >= 43 && b.t >= m.header.t + 40 && b.r <= 390, `${fs}: ${n} is a 44 px target on the line under the row: ` + JSON.stringify(b));
-            assert.ok(m.detailsOpen && m.detailsH > 10, `${fs}: the Details are open (folder, model): ${m.detailsH}`);
-            await shot(`phone-one-row-more-${fs}`);
-            await ev(`document.getElementById('agent-bar-more').click(); true`);
-            await waitFor(`!document.getElementById('agent-phone-details').open`, `${fs}: ⋯ again puts the Details away`, 4000);
-            m = await rects();
-            assert.ok(m.more.length === 2 && !m.detailsOpen, `${fs}: ⋯ again puts the Details away; the row of buttons stays (#21257)`);
-            console.log(`   390@${fs}: ok`);
+            for (const n of ['back', 'terminal-header-identity', 'live-view-switch', 'phone-agent-more-btn']) assert.ok(names.includes(n), `${fs}: ${n} is in the row`);
+            assert.equal(m.header.b-m.header.t,48,'single 48px header at both text sizes');
+            for (const [n,b] of m.shown) if (/back|live-view|more/.test(n)) assert.ok(b.r-b.l>=43 && b.b-b.t>=43, `${n}: 44px target`);
+            for (let i=0;i<m.shown.length;i++) for(let j=i+1;j<m.shown.length;j++) assert.ok(!overlap(m.shown[i][1],m.shown[j][1]), `${fs}: ${m.shown[i][0]} and ${m.shown[j][0]} overlap`);
+            assert.ok(m.shown.every(([,b])=>b.l>=0&&b.r<=390) && m.sideways<=0,'all controls stay inside the phone');
+            await ev(`document.getElementById('live-view-switch').click(); true`);
+            await waitFor(`document.getElementById('live-view-btn-terminal').classList.contains('active')`, 'quick Terminal opens');
+            const phone=require('./helpers/agent_phone_menu')(ev,waitFor);
+            await phone.action('live-view-switch-menu');
+            await waitFor(`document.getElementById('live-view-btn-chat').classList.contains('active')`, 'More returns to Chat');
+            await phone.open();
+            assert.ok(await ev(`!!document.querySelector('[data-agent-action="chat-find-btn"]')?.getClientRects().length`),'Find lives in More');
+            await phone.action('details');
+            await waitFor(`document.getElementById('agent-phone-details').open`, 'Details opens from More');
+            m=await rects(); assert.ok(m.detailsOpen && m.detailsH>10,'facts remain available');
+            await ev(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})); true`);
+            await waitFor(`!document.getElementById('agent-phone-details').open`, 'Escape closes Details');
         }
         // a computer: the top bar stays, the header is its one row and Details has no row of its own (the operator, #11056): ⋯ opens the facts as a card over the chat, nothing under it moves, and the paused chip overlaps no header text
         await open(1000, 16, false); // the Details are offered up to 1100 px: wider, the header holds the branch and the folder is the name's tip
