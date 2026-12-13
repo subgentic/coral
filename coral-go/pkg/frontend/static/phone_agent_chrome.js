@@ -5,7 +5,7 @@ const [{ moreMenu }] = await Promise.all([importOnce('./more_menu.js'), loadStyl
 const byId = id => document.getElementById(id);
 const sendAction = action => [...document.querySelectorAll('.mobile-send-menu [data-on-click]')].find(button => button.dataset.onClick === action);
 const header = document.querySelector('#live-session-view .terminal-header');
-if (header && !byId('phone-agent-more-btn')) {
+if (header && !document.body.classList.contains('popout-mode') && !byId('phone-agent-more-btn')) {
     const sources = [
         ['chat-find-btn', 'Find'], ['terminal-copy-screen-btn', 'Copy screen'],
         ['notice-pause-btn', 'Pause'], ['agent-reminders-open', 'Reminder'],
