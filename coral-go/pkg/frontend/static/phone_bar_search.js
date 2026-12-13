@@ -1,6 +1,7 @@
 /* The phone's mirrored search row, loaded only on a phone (#15859).
  * Input and Enter still go to the view's original search handler. */
 import { isPhoneBar } from './phone_layout.js';
+import { importOnce } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
 const SEARCH_OF = { 'hub-inbox': 'inbox-search', history: 'history-search', automations: 'automations-search', tokens: 'analytics-search', docs: 'docs-search', skills: 'skills-search', queue: 'queue-search' };
 /** The open Inbox page's own search box (Needs you, Tasks, Goals, Saved, Chats, Files: the page's toolbar draws it in #group-table-view): on a phone the pill is that field and the box is not drawn (#13591). */
@@ -17,13 +18,14 @@ function paintCountPill(bar) {
 }
 /** An Inbox page (Needs you, Activity, Saved, Goals, Artifacts, Tasks, Chats) has no search row under its title (mock v4): a magnifier beside the profile icon opens the field in the title's place, and
  * Escape or leaving it closes it (its words stay, so the list stays filtered). The Teams list keeps its own Search button (teams_list.js). Task #22717. */
-const folds = () => document.querySelector('.top-nav-tab.active')?.dataset.arg === 'hub-inbox' && !document.querySelector('#group-table-view .tl-find');
+const folds = () => { const tab = document.querySelector('.top-nav-tab.active')?.dataset.arg; return ['automations', 'skills'].includes(tab) || tab === 'hub-inbox' && !document.querySelector('#group-table-view .tl-find'); };
 function openFind(bar, on, refocus) {
     const find = bar.querySelector(':scope > .phone-bar-find'), input = bar.querySelector(':scope > .phone-bar-search');
     bar.toggleAttribute('data-search-open', on); find?.setAttribute('aria-expanded', String(on));
     if (on) input?.focus(); else if (refocus) find?.focus();
 }
 export function paintPhoneSearch(words) {
+    if (['automations', 'skills'].includes(document.body.dataset.navTab)) importOnce('./phone_library_header.js').catch(e => console.warn('[coral] library header could not load', e));
     for (const bar of document.querySelectorAll('.phone-bar')) {
         if (bar.closest('#mobile-agent-list')) continue;
         paintCountPill(bar);

@@ -1,0 +1,68 @@
+/* Phone library headers (#26250). Keep the native actions as their owners;
+ * phone controls resolve the current action after a poll redraws the list. */
+import { importOnce } from './import_once.js';
+import { loadStyles } from './lazy_styles.js';
+const { moreMenu } = await importOnce('./more_menu.js');
+await loadStyles('phone_library_header.css');
+let queued = false;
+const makeButton = (label, cls, run) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = cls;
+    b.textContent = label; b.addEventListener('click', run); return b;
+};
+const addPlus = b => { const icon = document.createElement('span'); icon.textContent = '+ '; icon.setAttribute('aria-hidden','true'); b.prepend(icon); };
+const hostOf = () => document.body.dataset.navTab === 'skills' ? document.querySelector('#skills-view .skills-page') : document.body.dataset.navTab === 'automations' ? document.querySelector('#group-table-view[data-group^="automations"]') : null;
+const rowOf = () => hostOf()?.querySelector('.page-header');
+const primaryOf = () => { const p = rowOf()?.querySelector('.team-tb-action'); return p?.matches('button') ? p : p?.querySelector('.btn-primary') || p?.querySelector('button'); };
+const menu = (id, items, cls) => moreMenu(id, items, {wrapClass:cls, menuClass:'phone-library-menu', restoreFocus:true});
+function sync() {
+    const host = hostOf(), row = rowOf(), bar = document.getElementById('top-phone-bar');
+    const on = innerWidth < 640 && !!row && !!host?.getClientRects().length;
+    let actions = bar?.querySelector('.phone-library-actions');
+    if (!on || !bar) { actions?.remove(); document.body.classList.remove('phone-library-active'); return; }
+    document.body.classList.add('phone-library-active');
+    const tab = document.body.dataset.navTab, key = `${tab}:${host.dataset.group || ''}`;
+    if (actions?.dataset.page !== key) {
+        actions?.remove(); actions = document.createElement('span'); actions.className = 'phone-library-actions'; actions.dataset.page = key;
+        const selector = '.page-header-more-menu .menu-item, .docs-link-btn, .ainfo-btn';
+        const items = [...row.querySelectorAll(selector)].map((b, i) => ({label:b.getAttribute('aria-label') || b.textContent || b.title, run:()=>rowOf()?.querySelectorAll(selector)[i]?.click()}));
+        const filterToggle = row.querySelector('.list-bar-toggle');
+        if (filterToggle) items.push({label:'Filters and sort',run:()=>rowOf()?.querySelector('.list-bar-toggle')?.click()});
+        for (const b of row.querySelectorAll('.team-tb-action button:not(.btn-primary):not([role=menuitem])')) { if (b !== primaryOf()) items.push({label:b.getAttribute('aria-label') || b.textContent,run:()=>[...rowOf().querySelectorAll('.team-tb-action button')].find(e=>e.getAttribute('data-on-click')===b.getAttribute('data-on-click'))?.click()}); }
+        const more = menu('phone-library-more',items,'phone-library-more');
+        more.querySelector('button').textContent = '⋯'; more.querySelector('button').setAttribute('aria-label','More actions'); actions.append(more);
+        const primary = primaryOf();
+        if (primary) {
+            const choices = row.querySelectorAll('.team-tb-action [role=menuitem]');
+            if (choices.length) {
+                const create = menu('phone-library-create',[...choices].map((b,i)=>({label:b.textContent,run:()=>rowOf()?.querySelectorAll('.team-tb-action [role=menuitem]')[i]?.click()})),'phone-library-create');
+                create.querySelector('button').classList.add('btn-primary','phone-library-primary'); create.querySelector('button').textContent = 'New'; addPlus(create.querySelector('button')); actions.append(create);
+            } else {
+                const b = makeButton(tab === 'skills' ? 'Import' : 'New','btn btn-primary phone-library-primary',()=>primaryOf()?.click());
+                if (tab === 'automations') addPlus(b);
+                b.setAttribute('aria-label',primary.getAttribute('aria-label') || primary.textContent); actions.append(b);
+            }
+        }
+        bar.append(actions);
+    }
+    let chips = host.querySelector('.phone-library-controls');
+    if (!chips) { chips = document.createElement('div'); chips.className = 'phone-library-controls'; row.after(chips); }
+    const filterControl = row.querySelector('.team-tb-filter, .skills-show'), sortSelect = host.querySelector('.dt-sortbar-select');
+    if (chips._filter === filterControl && chips._sort === sortSelect) return;
+    chips._filter = filterControl; chips._sort = sortSelect; chips.replaceChildren();
+    if (filterControl) {
+        const choices = [...filterControl.querySelectorAll('[role=menuitemcheckbox]')].map(b => ({label:b.getAttribute('aria-label') || b.textContent, pressed:b.getAttribute('aria-checked') === 'true',run:()=>b.click()}));
+        const m = menu('phone-library-filter',choices,'task-more filter-menu phone-library-filter'); m.querySelector('button').textContent = `${filterControl.querySelector('b')?.textContent || 'All'} ▾`; m.querySelector('button').classList.add('filter-menu-btn'); m.querySelector('button').setAttribute('aria-label',filterControl.querySelector('button').getAttribute('aria-label') || 'Show: All'); chips.append(m);
+    }
+    if (sortSelect) {
+        const options = [...sortSelect.options].map(o => ({label:o.textContent,run:()=>{const current=host.querySelector('.dt-sortbar-select');current.value=o.value;current.dispatchEvent(new Event('change',{bubbles:true}));}}));
+        const dir = host.querySelector('.dt-sortbar-dir');
+        if (dir) for (const direction of ['Ascending','Descending']) options.push({label:direction,run:()=>{host.querySelector('.dt-sortbar-select').dispatchEvent(new Event('change',{bubbles:true}));const next=host.querySelector('.dt-sortbar-dir');if(next && next.textContent!==direction)next.click();}});
+        const m = menu('phone-library-sort',options,'phone-library-sort');
+        m.querySelector('button').textContent = `Sort: ${sortSelect.selectedOptions[0]?.textContent || 'Name'} ${dir?.textContent === 'Descending' ? '↓' : '↑'} ▾`; chips.append(m);
+    }
+}
+function schedule() { if (!queued) { queued = true; requestAnimationFrame(() => {queued = false; sync();}); } }
+new MutationObserver(schedule).observe(document.querySelector('main') || document.body,{childList:true,subtree:true});
+new MutationObserver(schedule).observe(document.body,{attributes:true,attributeFilter:['data-nav-tab']});
+window.addEventListener('resize',schedule);
+schedule();
