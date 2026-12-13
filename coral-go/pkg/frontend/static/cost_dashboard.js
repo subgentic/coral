@@ -243,7 +243,7 @@ export async function showCostDashboard() {
     showView('cost-dashboard-view');
     showViews();
     const exp = document.getElementById('cost-export');
-    if (exp && !exp.dataset.bound) { exp.dataset.bound = '1'; exp.addEventListener('click', _openCostExport); document.getElementById('cost-team')?.addEventListener('change', _teamChanged); _bindPeriodBar(); _bindStaticInfo(); } // the Team select re-reads the whole page (#21037) // the Export CSV control (#21021): bound here, so the start path carries nothing for it
+    if (exp && !exp.dataset.bound) { exp.dataset.bound = '1'; exp.addEventListener('click', _openCostExport); document.getElementById('cost-team')?.addEventListener('change', _teamChanged); _bindPeriodBar(); _bindStaticInfo(); _bindPhoneMore(); } // the Team select re-reads the whole page (#21037) // the Export CSV control (#21021): bound here, so the start path carries nothing for it
     _syncPeriodBar();
     await _refreshCostDashboard();
     stopCostDashboard(); // clear any existing timer
@@ -615,6 +615,18 @@ function _bindStaticInfo() {
     if (!page || page.dataset.infoBound) return;
     page.dataset.infoBound = '1';
     page.addEventListener('click', e => { const b = e.target.closest?.('[data-info-static]'); if (!b) return; importOnce('./analytics_info.js').then(m => m.openInfo(b.dataset.infoStatic)).catch(() => {}); });
+}
+/** A phone's ⋯ beside the title (task #26251): Export CSV and About this page do what the page bar's Export CSV and the title's (i) do on a wider screen. */
+function _bindPhoneMore() {
+    const more = document.querySelector('#cost-dashboard-view .cost-phone-more'), menu = document.getElementById('cost-phone-menu');
+    if (!more || !menu) return;
+    const info = () => document.querySelector('#cost-view-info button');
+    more.addEventListener('click', async e => { e.stopPropagation(); const about = menu.querySelector('[data-cost-menu="about"]'); if (about) about.hidden = !info(); (await importOnce('./menu_button.js')).toggleMenu(more); }); // a page with no (i) has no About
+    menu.addEventListener('click', async e => {
+        const item = e.target.closest?.('[data-cost-menu]'); if (!item) return;
+        (await importOnce('./menu_button.js')).closeMenus();
+        if (item.dataset.costMenu === 'export') document.getElementById('cost-export')?.click(); else info()?.click();
+    });
 }
 function _bindPeriodBar() {
     for (const id of ['cost-from', 'cost-to']) document.getElementById(id)?.addEventListener('change', _customChanged);
