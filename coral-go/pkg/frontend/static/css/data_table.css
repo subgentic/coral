@@ -762,4 +762,4 @@ button.dt-mail-lead:focus-visible { outline: 2px solid var(--accent); outline-of
 .an-card .dt-box.dt-bare.dt-fold-labeled.dt-folded td:not(.dt-tone-primary)::before { color: var(--text-secondary); }
 
 /* The phone library header owns one compact sort chip (#26250). */
-@media (max-width: 639px) { body.phone-library-active :is(#group-table-view, #skills-view) .dt-box .dt-sortbar { display: none; } body.phone-library-active #group-table-view .dt-box { margin: 7px 12px 12px; } }
+@media (max-width: 639px) { body.phone-library-active :is(#group-table-view, #skills-view) .dt-box .dt-sortbar { display: none; } body.phone-library-active #group-table-view .dt-box { margin: 7px 12px 12px; } body.phone-library-active #skills-view .dt-box.dt-mail-on { margin-inline: 0; } }
