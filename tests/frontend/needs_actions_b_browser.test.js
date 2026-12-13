@@ -8,6 +8,7 @@ const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady, framesJs } = require('./helpers/wait');
 const { removeBoards } = require('./helpers/board_cleanup');
+const { TOUCH_AREA } = require('./helpers/touch_area');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
@@ -39,10 +40,10 @@ const { removeBoards } = require('./helpers/board_cleanup');
             const one = `[...document.querySelectorAll('${T} .nl-file')].find(r=>r.textContent.includes('plan-1.md'))`;
             await ev(`${one}.querySelector('.nl-file-open').click();true`);
             await waitFor(`document.querySelector('#artifact-viewer .artifact-review-approve')&&!document.querySelector('#artifact-viewer .artifact-review-approve').hidden&&!document.querySelector('#artifact-viewer').hasAttribute('aria-busy')`,at+'viewer exposes the review action');
-            const actions=await ev(`['.artifact-review-approve','.artifact-review-changes'].map(sel=>{const b=document.querySelector('#artifact-viewer '+sel),r=b.getBoundingClientRect();return{text:b.textContent,disabled:b.disabled,w:r.width,h:r.height};})`);
+            const actions=await ev(`['.artifact-review-approve','.artifact-review-changes'].map(sel=>{const b=document.querySelector('#artifact-viewer '+sel),r=b.getBoundingClientRect();const a=(${TOUCH_AREA})(b);return{text:b.textContent,disabled:b.disabled,w:r.width,h:r.height,touchW:a.w,touchH:a.h};})`);
             assert.deepEqual(actions.map(b=>b.text),['Approve','Request changes'],at+'same decision owner remains reachable from the file');
             assert.ok(actions.every(b=>!b.disabled),at+'pending version can be reviewed');
-            if(mobile)assert.ok(actions.every(b=>b.w>=44&&b.h>=44),at+'review decision targets stay 44px');
+            if(mobile)assert.ok(actions.every(b=>b.w>=44&&b.h>=36&&b.touchW>=44&&b.touchH>=44),at+'review decision buttons are drawn 36px tall (the approved phone header mock) with a 44px touch area (task #26218): '+JSON.stringify(actions));
             await ev(`document.querySelector('#artifact-viewer .artifact-viewer-more').click();true`);
             await waitFor(`!document.querySelector('#artifact-viewer .artifact-viewer-menu').hidden`,at+'viewer More opens');
             const menu=await ev(`[...document.querySelectorAll('#artifact-viewer .menu-item')].filter(b=>b.getClientRects().length).map(b=>b.textContent.trim())`);
