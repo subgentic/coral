@@ -69,11 +69,13 @@ const { settle } = require('./helpers/wait');
         await shot('hub-first-run-desktop');
 
         console.log('2. Add a computer goes to the hub\'s /machines/add, in this tab, from the panel and from the empty list');
+        await waitFor(`!!document.querySelector('.welcome-connect-btn')`, 'the connect button', { timeout: 8000 });
         await ev(`document.querySelector('.welcome-connect-btn').click(); true`);
         await waitFor(`location.pathname === '/machines/add'`, 'the add page', { timeout: 8000 });
         assert.equal(enrollHit, 1);
         await open(1280, 756);
         await open(390, 756); // the phone's Agents page is the list: the panel is there
+        await waitFor(`!!document.querySelector('#mobile-agent-list .hub-connect-empty a.btn, #live-sessions-list .hub-connect-empty a.btn')`, 'the empty list connect link', { timeout: 8000 });
         await ev(`document.querySelector('#mobile-agent-list .hub-connect-empty a.btn, #live-sessions-list .hub-connect-empty a.btn').click(); true`);
         await waitFor(`location.pathname === '/machines/add'`, 'the add page from the empty list', { timeout: 8000 });
         assert.equal(enrollHit, 2);
