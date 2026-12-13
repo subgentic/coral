@@ -854,6 +854,9 @@ func (s *Server) registerCloud(r *chi.Mux) {
 		return ids, nil
 	})
 	s.goBackground(func(ctx context.Context) { _ = hermesSweep.Run(ctx) })
+	// the background jobs a Claude agent starts and ends, read from its transcript (task #26260)
+	bgJobs := background.NewClaudeBgJobs(store.NewTaskStore(s.db), hermesSessions)
+	s.goBackground(func(ctx context.Context) { _ = bgJobs.Run(ctx) })
 	if s.boardStore != nil {
 		touchPrune := background.NewOperatorTouchPrune(s.boardStore)
 		s.goBackground(func(ctx context.Context) { _ = touchPrune.Run(ctx) }) // touches older than 90 days (#11225)

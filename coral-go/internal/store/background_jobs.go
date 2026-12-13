@@ -37,6 +37,9 @@ const (
 	BgLost             = "lost" // the CLI no longer lists it and no end was seen: ended, exit unknown
 )
 
+// BackgroundClock is the time the retention is measured from (a test sets it to read a fixture's old dates).
+var BackgroundClock = time.Now
+
 // ErrBackgroundJobsFull is returned when a session already has BackgroundJobsPerSession jobs that are still running.
 var ErrBackgroundJobsFull = errors.New("background jobs: the session already has the most jobs it may hold")
 
@@ -216,7 +219,7 @@ func (s *TaskStore) StartBackgroundJob(ctx context.Context, in BackgroundJobStar
 		return nil, err
 	}
 	row.ID, _ = res.LastInsertId()
-	if err := pruneBackgroundJobs(ctx, tx, in.SessionID, time.Now()); err != nil {
+	if err := pruneBackgroundJobs(ctx, tx, in.SessionID, BackgroundClock()); err != nil {
 		return nil, err
 	}
 	return &row, tx.Commit()
