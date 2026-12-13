@@ -161,6 +161,8 @@ const fixtures = async () => {
                     assert.ok(await ev(`(()=>{const r=document.getElementById('${modal}').querySelector('.modal-content').getBoundingClientRect();return r.width>0&&r.height>0&&r.left>=-1&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1})()`),`${view} fits ${device}`);
                 }
                 const required={workspace:'.chat-bubble.assistant .message-text',tasks:'#task-detail-content',settings:'#settings-working-dir','team-settings':'#team-settings-workspace .sv',board:'.mb-message-body','agent-ui':'.agent-ui-request',workflows:'.wf-steps-table',scheduler:'.sched-header',docs:'#docs-content h1',analytics:'.cost-card-value'};
+                // a view draws asynchronously (team-settings imports its page and fetches before it draws: uiView does not wait for it): wait for it, up to 10 s, instead of a fixed 80 ms that CPU x4 outlasts (task #26279)
+                await ev(`new Promise(r=>{const end=Date.now()+10000,t=()=>Array.from(document.querySelectorAll('${required[view]}')).some(node=>node.getBoundingClientRect().width>0)||Date.now()>end?r(true):setTimeout(t,25);t()})`);
                 assert.ok(await ev(`Array.from(document.querySelectorAll('${required[view]}')).some(node=>node.getBoundingClientRect().width>0)`),`${view} renderer produced visible content`);
                 if(!baseline && view==='team-settings') {
                     await ev(`new Promise(r=>{const t=()=>document.querySelector('#team-settings-workspace .sv[data-ready]')?r(true):setTimeout(t,50);t()})`); // the page has loaded
