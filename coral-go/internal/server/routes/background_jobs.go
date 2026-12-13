@@ -8,7 +8,9 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -99,12 +101,16 @@ func (h *SessionsHandler) BackgroundJobs(w http.ResponseWriter, r *http.Request)
 			running++
 		}
 		out = append(out, jobOut{ID: j.ID, Kind: j.Kind, Command: j.Command, Description: j.Description, Status: j.Status, ExitCode: j.ExitCode,
-			StartedAt: j.StartedAt, EndedAt: j.EndedAt, Source: j.Source, HasOutput: j.OutputPath != "" && j.AgentType == at.Claude})
+			StartedAt: j.StartedAt, EndedAt: j.EndedAt, Source: j.Source, HasOutput: j.OutputPath != "" && j.AgentType == at.Claude || j.OutputTail != ""})
 	}
-	// quality says what the list can name: a Claude agent's jobs are read from its transcript (structured); another agent's are not read yet, so the list is empty and says so.
-	quality := "structured"
-	if ls.AgentType != at.Claude {
-		quality = "none"
+	// quality says what the list can name: Claude's and agy's jobs are read from their transcripts (structured); Codex writes a record when a command ends only (end_only: a running one is the footer's count);
+	// another agent's are not read, so the list is empty and says so.
+	quality := "none"
+	switch ls.AgentType {
+	case at.Claude, at.Agy, at.Antigravity:
+		quality = "structured"
+	case at.Codex:
+		quality = "end_only"
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"session_id": ls.SessionID, "jobs": out, "running": running, "quality": quality})
 }
@@ -131,12 +137,20 @@ func (h *SessionsHandler) BackgroundJobOutput(w http.ResponseWriter, r *http.Req
 		tail = min(n, bgOutputTailMax)
 	}
 	job, err := h.ts.GetBackgroundJob(r.Context(), ls.SessionID, id)
-	if errors.Is(err, sql.ErrNoRows) || err == nil && (job.OutputPath == "" || job.AgentType != at.Claude) {
+	if errors.Is(err, sql.ErrNoRows) || err == nil && job.OutputPath == "" && job.OutputTail == "" {
 		errNotFound(w, "no output for this job")
 		return
 	}
 	if err != nil {
 		errInternalServer(w, "could not read the job")
+		return
+	}
+	if job.OutputTail != "" && job.AgentType != at.Claude { // Codex, agy: the end of the output the record carried, cut and redacted when it was stored
+		writeJSON(w, http.StatusOK, map[string]any{"output": job.OutputTail, "tail_only": true, "file_size": len(job.OutputTail), "shown_bytes": len(job.OutputTail), "truncated": job.OutputCut != 0})
+		return
+	}
+	if job.AgentType != at.Claude {
+		errNotFound(w, "no output for this job")
 		return
 	}
 	claudeSession := ls.SessionID
@@ -177,6 +191,9 @@ func readBackgroundOutputTail(stored, taskID, claudeSession string, tail int64) 
 	}
 	tasksDir, base := filepath.Dir(p), filepath.Base(p)
 	rootDir := filepath.Dir(filepath.Dir(filepath.Dir(tasksDir))) // <claude-root>/<project>/<session>/tasks
+	if !bgPinnedRoot(rootDir) {                                   // task #26268: only Coral's own claude-<uid> folder, not any folder of that shape
+		return nil, 0, errBgOutputRefused
+	}
 	rel, err := safefs.Within(rootDir, tasksDir)
 	if err != nil {
 		return nil, 0, errBgOutputRefused
@@ -326,4 +343,42 @@ func (h *SessionsHandler) reconcileBackgroundJobs(ctx context.Context, ls *store
 	if n, err := h.ts.ReconcileBackgroundJobs(ctx, ls.SessionID, present, now); err == nil && n > 0 {
 		slog.Info("background jobs: jobs the CLI no longer lists were closed", "jobs", n)
 	}
+}
+
+// bgClaudeRoots names the folders Claude Code writes its task output under for this user: <temp>/claude-<uid> on macOS and Linux (the temp folder as /tmp, /private/tmp or the process's own). A package variable so a test
+// can point it at a scratch folder.
+var bgClaudeRoots = defaultBgClaudeRoots
+
+func defaultBgClaudeRoots() []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, tmp := range []string{os.TempDir(), "/tmp", "/private/tmp"} {
+		if runtime.GOOS == "windows" && tmp != os.TempDir() {
+			continue
+		}
+		name := "claude-" + strconv.Itoa(os.Getuid())
+		if runtime.GOOS == "windows" {
+			name = "claude" // os.Getuid is -1 there; the folder is not per user id
+		}
+		d := filepath.Join(tmp, name)
+		if !seen[d] {
+			seen[d] = true
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// bgPinnedRoot is true when dir is one of bgClaudeRoots, by its name or by where its links lead (/tmp is a link to /private/tmp on macOS).
+func bgPinnedRoot(dir string) bool {
+	dir = filepath.Clean(dir)
+	for _, root := range bgClaudeRoots() {
+		if dir == filepath.Clean(root) {
+			return true
+		}
+		if real, err := filepath.EvalSymlinks(root); err == nil && dir == real {
+			return true
+		}
+	}
+	return false
 }

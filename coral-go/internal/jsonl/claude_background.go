@@ -29,7 +29,12 @@ type ClaudeBgEvent struct {
 	Exit       *int
 	Status     string // for an end: exited, failed, stopped, lost (the store's words)
 	At         time.Time
+	StartedAt  time.Time // an end record that knows when the job started (Codex: its end minus its duration; agy: the notice's age)
+	Output     string    // Codex and agy: the output the end record carried (bounded here; the store redacts and cuts it)
 }
+
+// BgEvent is ClaudeBgEvent under the name the Codex and agy readers use for the same thing.
+type BgEvent = ClaudeBgEvent
 
 // ClaudeBgParser follows one transcript. It remembers the calls it saw start (bounded), to give a result its command; the zero value is ready to use.
 type ClaudeBgParser struct {

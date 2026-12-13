@@ -90,9 +90,46 @@ func bgLayout(t *testing.T, root, session, task, content string) string {
 	t.Helper()
 	dir := filepath.Join(root, "claude-501", "-Users-dev-project", session, "tasks")
 	require.NoError(t, os.MkdirAll(dir, 0o700))
+	pinBgRoot(t, filepath.Join(root, "claude-501"))
 	p := filepath.Join(dir, task+".output")
 	require.NoError(t, os.WriteFile(p, []byte(content), 0o600))
 	return p
+}
+
+// pinBgRoot makes dir the one folder the output route serves from, as Coral's own claude-<uid> folder is in a real install.
+func pinBgRoot(t *testing.T, dir string) {
+	t.Helper()
+	old := bgClaudeRoots
+	bgClaudeRoots = func() []string { return []string{dir} }
+	t.Cleanup(func() { bgClaudeRoots = old })
+}
+
+// A file in the claude-<n>/<project>/<session>/tasks shape under any other folder is never served (task #26268, Security's SHOULD on #26260).
+func TestBackgroundOutputIsServedOnlyFromCoralsOwnClaudeFolder(t *testing.T) {
+	root, _ := filepath.EvalSymlinks(t.TempDir())
+	good := bgLayout(t, root, bgSID, "bk1", "hello\n")
+	_, _, err := readBackgroundOutputTail(filepath.ToSlash(good), "bk1", bgSID, 1024)
+	require.NoError(t, err)
+
+	// The same shape made by an agent elsewhere, and under another user id's folder.
+	elsewhere := filepath.Join(root, "other", "claude-501", "-Users-dev-project", bgSID, "tasks")
+	require.NoError(t, os.MkdirAll(elsewhere, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(elsewhere, "bk1.output"), []byte("planted\n"), 0o600))
+	_, _, err = readBackgroundOutputTail(filepath.ToSlash(filepath.Join(elsewhere, "bk1.output")), "bk1", bgSID, 1024)
+	assert.ErrorIs(t, err, errBgOutputRefused)
+	sibling := filepath.Join(root, "claude-502", "-Users-dev-project", bgSID, "tasks")
+	require.NoError(t, os.MkdirAll(sibling, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(sibling, "bk1.output"), []byte("other user\n"), 0o600))
+	_, _, err = readBackgroundOutputTail(filepath.ToSlash(filepath.Join(sibling, "bk1.output")), "bk1", bgSID, 1024)
+	assert.ErrorIs(t, err, errBgOutputRefused)
+}
+
+func TestBackgroundDefaultClaudeRootsAreNamedByUserID(t *testing.T) {
+	for _, r := range defaultBgClaudeRoots() {
+		assert.True(t, strings.HasPrefix(filepath.Base(r), "claude"), r)
+		assert.True(t, bgPinnedRoot(r), r)
+	}
+	assert.False(t, bgPinnedRoot("/nowhere/claude-1"))
 }
 
 func TestBackgroundJobOutputTailIsRedactedAndDropsItsPartialFirstLine(t *testing.T) {
@@ -244,4 +281,46 @@ func TestBackgroundStartingRowAndStopReconcile(t *testing.T) {
 			assert.Equal(t, store.BgLost, j.Status)
 		}
 	}
+}
+
+// Codex and agy jobs have no file: the output route serves the end of the output stored with the job (cut and redacted when it was written), and the list says what each agent's reader can name (task #26268).
+func TestBackgroundJobOutputOfCodexAndAgyIsTheStoredTail(t *testing.T) {
+	srv, h := bgTestServer(t)
+	ctx := context.Background()
+	for _, ls := range []store.LiveSession{
+		{SessionID: "codex-sess", AgentType: "codex", AgentName: "cx", WorkingDir: t.TempDir(), CreatedAt: time.Now().UTC().Format(time.RFC3339)},
+		{SessionID: "agy-sess", AgentType: "agy", AgentName: "ag", WorkingDir: t.TempDir(), CreatedAt: time.Now().UTC().Format(time.RFC3339)},
+		{SessionID: "pi-sess", AgentType: "pi", AgentName: "pp", WorkingDir: t.TempDir(), CreatedAt: time.Now().UTC().Format(time.RFC3339)},
+	} {
+		ls := ls
+		require.NoError(t, h.ss.RegisterLiveSession(ctx, &ls))
+	}
+	gh := faketoken.GitHub("R8kd2LqP0vXz7TnWb4YcHs9JmQe1Ua6GfKo3")
+	var ids []int64
+	for _, c := range []struct{ sess, typ, ext string }{{"codex-sess", "codex", "exec-1"}, {"agy-sess", "agy", "conv/task-3"}} {
+		j, err := h.ts.StartBackgroundJob(ctx, store.BackgroundJobStart{SessionID: c.sess, AgentName: c.sess, AgentType: c.typ, ExternalID: c.ext, Command: "make", Source: "transcript"})
+		require.NoError(t, err)
+		require.NoError(t, h.ts.SetBackgroundOutput(ctx, c.sess, c.ext, "built\nkey "+gh+"\n<b>done</b>\n"))
+		ids = append(ids, j.ID)
+	}
+	for i, c := range []struct{ name, sess, quality string }{{"cx", "codex-sess", "end_only"}, {"ag", "agy-sess", "structured"}, {"pp", "pi-sess", "none"}} {
+		code, out, _ := bgGet(t, srv.URL+"/api/sessions/live/"+c.name+"/background-jobs?session_id="+c.sess)
+		require.Equal(t, http.StatusOK, code)
+		assert.Equal(t, c.quality, out["quality"], c.name)
+		if i < 2 {
+			job := out["jobs"].([]any)[0].(map[string]any)
+			assert.Equal(t, true, job["has_output"])
+			assert.NotContains(t, job, "output_tail")
+			code, o, _ := bgGet(t, fmt.Sprintf("%s/api/sessions/live/%s/background-jobs/%d/output?session_id=%s", srv.URL, c.name, ids[i], c.sess))
+			require.Equal(t, http.StatusOK, code)
+			text := o["output"].(string)
+			assert.NotContains(t, text, gh)
+			assert.Contains(t, text, "<b>done</b>", "a JSON string, never markup")
+			assert.Equal(t, true, o["tail_only"])
+			assert.Equal(t, false, o["truncated"])
+		}
+	}
+	// Another agent's id for the same job is not reachable.
+	code, _, _ := bgGet(t, fmt.Sprintf("%s/api/sessions/live/ag/background-jobs/%d/output?session_id=agy-sess", srv.URL, ids[0]))
+	assert.Equal(t, http.StatusNotFound, code)
 }

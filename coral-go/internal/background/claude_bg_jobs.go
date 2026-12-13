@@ -34,9 +34,11 @@ const claudeBgStartingMax = 2 * time.Minute
 
 type claudeBgCursor struct {
 	path   string
-	claude string // the Claude session id: the transcript's file name
+	claude string // the Claude session id: the transcript's file name; for agy the conversation id
 	cursor jsonl.TranscriptCursor
 	parser jsonl.ClaudeBgParser
+	codex  jsonl.CodexBgParser
+	agy    jsonl.AgyBgParser
 }
 
 // NewClaudeBgJobs returns the reader for the stores.
@@ -58,7 +60,7 @@ func (j *ClaudeBgJobs) RunOnce(ctx context.Context) {
 	}
 	awake := map[string]bool{}
 	for _, ls := range live {
-		if ls.AgentType != at.Claude || ls.IsSleeping != 0 || ls.IsArchived != 0 {
+		if !bgReads(ls.AgentType) || ls.IsSleeping != 0 || ls.IsArchived != 0 {
 			continue
 		}
 		awake[ls.SessionID] = true
@@ -88,15 +90,32 @@ func (j *ClaudeBgJobs) RunOnce(ctx context.Context) {
 	}
 }
 
+// bgReads is whether the agent type has a transcript reader: Claude (its transcript), Codex (its rollout: ends only) and agy (its transcript_full.jsonl).
+func bgReads(agentType string) bool {
+	switch agentType {
+	case at.Claude, at.Codex, at.Agy, at.Antigravity:
+		return true
+	}
+	return false
+}
+
 func (j *ClaudeBgJobs) scan(ctx context.Context, ls store.LiveSession) {
-	path := jsonl.TranscriptPath(ls.SessionID, ls.WorkingDir, at.Claude)
+	path := jsonl.TranscriptPath(ls.SessionID, ls.WorkingDir, ls.AgentType)
 	if path == "" {
 		return
+	}
+	id := strings.TrimSuffix(filepath.Base(path), ".jsonl")
+	if ls.AgentType == at.Agy || ls.AgentType == at.Antigravity {
+		// agy keeps transcript.jsonl and, beside it, transcript_full.jsonl with the system messages and the background starts.
+		path = filepath.Join(filepath.Dir(path), "transcript_full.jsonl")
+		if id = jsonl.AgyBgConversation(path); id == "" {
+			return
+		}
 	}
 	j.mu.Lock()
 	c := j.cursors[ls.SessionID]
 	if c == nil || c.path != path {
-		c = &claudeBgCursor{path: path, claude: strings.TrimSuffix(filepath.Base(path), ".jsonl")}
+		c = &claudeBgCursor{path: path, claude: id}
 		j.cursors[ls.SessionID] = c
 	}
 	j.mu.Unlock()
@@ -105,7 +124,16 @@ func (j *ClaudeBgJobs) scan(ctx context.Context, ls store.LiveSession) {
 		board = *ls.BoardName
 	}
 	c.cursor.ScanTail(path, claudeBgTail, c.parser.Reset, func(line []byte) {
-		for _, ev := range c.parser.Line(line, c.claude) {
+		var evs []jsonl.BgEvent
+		switch ls.AgentType {
+		case at.Claude:
+			evs = c.parser.Line(line, c.claude)
+		case at.Codex:
+			evs = c.codex.Line(line)
+		default:
+			evs = c.agy.Line(line, c.claude)
+		}
+		for _, ev := range evs {
 			j.apply(ctx, ls, board, ev)
 		}
 	})
@@ -117,6 +145,9 @@ func (j *ClaudeBgJobs) apply(ctx context.Context, ls store.LiveSession, board st
 		SessionID: ls.SessionID, AgentName: ls.AgentName, AgentType: ls.AgentType, BoardID: board,
 		ExternalID: ev.TaskID, ToolUseID: ev.ToolUseID, Kind: ev.Kind, Command: ev.Command, Description: ev.Desc,
 		OutputPath: ev.OutputPath, Source: "transcript", Status: store.BgRunning, StartedAt: ev.At,
+	}
+	if !ev.StartedAt.IsZero() {
+		start.StartedAt = ev.StartedAt // Codex and agy know when the job began from its end or its notice
 	}
 	var err error
 	switch ev.Op {
@@ -131,6 +162,9 @@ func (j *ClaudeBgJobs) apply(ctx context.Context, ls store.LiveSession, board st
 					_, err = j.ts.EndBackgroundJob(ctx, ls.SessionID, ev.TaskID, "", ev.Status, ev.Exit, ev.At, "transcript")
 				}
 			}
+		}
+		if err == nil && ev.Output != "" {
+			err = j.ts.SetBackgroundOutput(ctx, ls.SessionID, ev.TaskID, ev.Output)
 		}
 	}
 	if err != nil && err != store.ErrBackgroundJobsFull {

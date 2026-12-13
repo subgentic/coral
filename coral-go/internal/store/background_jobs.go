@@ -1,5 +1,6 @@
 // Background jobs an agent started (task #26260, spec #26256): the table, its writer and its reads. A job is a shell command, monitor or terminal the agent's CLI moved off its turn; the Info tab lists one agent's.
-// The command and description are redacted before they are written and cut to a fixed size (never the raw command); no output is stored (the output route reads the CLI's file at request time).
+// The command and description are redacted before they are written and cut to a fixed size (never the raw command). Claude's output is not stored (the output route reads the CLI's file at request time); Codex and agy have
+// no file, so the end of the output their record carries is kept in output_tail: at most BackgroundOutputTailMax bytes, whole lines, redacted before the write, on the row's retention and cleared with it (task #26268).
 
 package store
 
@@ -21,8 +22,9 @@ const (
 	BackgroundIDMax          = 64
 	BackgroundPathMax        = 512
 	BackgroundNameMax        = 128
-	BackgroundJobsPerSession = 200 // rows per session, running included
-	BackgroundEndedKeep      = 100 // ended rows kept per session
+	BackgroundOutputTailMax  = 4096 // bytes of a Codex or agy job's output kept
+	BackgroundJobsPerSession = 200  // rows per session, running included
+	BackgroundEndedKeep      = 100  // ended rows kept per session
 	BackgroundEndedMaxAge    = 3 * 24 * time.Hour
 )
 
@@ -61,6 +63,8 @@ type BackgroundJob struct {
 	ExitCode    *int    `db:"exit_code" json:"exit_code"`
 	Source      string  `db:"source" json:"source"`
 	OutputPath  string  `db:"output_path" json:"-"` // never sent: the output route derives the file again from the id
+	OutputTail  string  `db:"output_tail" json:"-"` // Codex and agy: the end of the output the record carried, redacted; served by the output route
+	OutputCut   int     `db:"output_cut" json:"-"`  // 1 when the output was longer than what is kept
 }
 
 // Running says the job has not ended.
@@ -384,4 +388,54 @@ func (s *TaskStore) ExpireStartingBackgroundJobs(ctx context.Context, olderThan 
 	}
 	n, _ := res.RowsAffected()
 	return int(n), nil
+}
+
+// bgTail is the end of s as it may be stored: the last whole lines that fit max bytes, redacted. A start in the middle of a line is dropped (a cut never splits a secret), and text that could not be checked for secrets is
+// not stored. cut says the output was longer.
+func bgTail(s string, max int) (string, bool) {
+	cut := false
+	if lim := 4*max + 64; len(s) > lim {
+		s, cut = s[len(s)-lim:], true
+		s = dropPartialLine(s)
+	}
+	out, err := eventRedactor().Text([]byte(s))
+	if err != nil {
+		return uncheckedEvent, cut
+	}
+	t := strings.Map(func(r rune) rune {
+		if r == '\r' || r < 0x20 && r != '\n' && r != '\t' || r == 0x7f || r >= 0x80 && r < 0xa0 {
+			return -1
+		}
+		switch r {
+		case 0x200b, 0x200c, 0x200d, 0x200e, 0x200f, 0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2060, 0x2066, 0x2067, 0x2068, 0x2069, 0xfeff:
+			return -1
+		}
+		return r
+	}, string(out))
+	if len(t) > max {
+		t, cut = dropPartialLine(t[len(t)-max:]), true
+	}
+	return strings.ToValidUTF8(t, ""), cut
+}
+
+// dropPartialLine removes everything up to and including the first newline (a tail starts in the middle of a line); no newline leaves nothing.
+func dropPartialLine(s string) string {
+	if i := strings.IndexByte(s, '\n'); i >= 0 {
+		return s[i+1:]
+	}
+	return ""
+}
+
+// SetBackgroundOutput keeps the end of a finished job's output (Codex, agy). A job that has output already keeps it; empty text changes nothing.
+func (s *TaskStore) SetBackgroundOutput(ctx context.Context, sessionID, externalID, output string) error {
+	if sessionID == "" || !ValidBackgroundID(externalID) || output == "" {
+		return nil
+	}
+	t, cut := bgTail(output, BackgroundOutputTailMax)
+	c := 0
+	if cut {
+		c = 1
+	}
+	_, err := s.db.ExecContext(ctx, `UPDATE background_jobs SET output_tail = ?, output_cut = ? WHERE session_id = ? AND external_id = ? AND output_tail = ''`, t, c, sessionID, externalID)
+	return err
 }
