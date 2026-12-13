@@ -2,7 +2,7 @@
  * phone controls resolve the current action after a poll redraws the list. */
 import { importOnce } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
-const { moreMenu } = await importOnce('./more_menu.js');
+const [{ moreMenu }, { setCounts }] = await Promise.all([importOnce('./more_menu.js'), importOnce('./filter_menu.js')]);
 await loadStyles('phone_library_header.css');
 let queued = false, pendingFilterFocus = null;
 const makeButton = (label, cls, run) => {
@@ -56,31 +56,43 @@ function sync() {
     let chips = host.querySelector('.phone-library-controls');
     if (!chips) { chips = document.createElement('div'); chips.className = 'phone-library-controls'; row.after(chips); }
     const filterControl = row.querySelector('.team-tb-filter, .skills-show'), sortSelect = host.querySelector('.dt-sortbar-select');
-    if (chips._filter === filterControl && chips._sort === sortSelect) return;
-    chips._filter = filterControl; chips._sort = sortSelect; chips.replaceChildren();
-    if (filterControl) {
-        const nativeChoices = [...filterControl.querySelectorAll('[role=menuitemcheckbox]')];
-        const choices = nativeChoices.map(b => ({label:b.querySelector('.more-item-label')?.textContent || b.textContent,
-            count:b.querySelector('.menu-item-count') ? Number(b.querySelector('.menu-item-count').textContent) : undefined,
-            pressed:b.getAttribute('aria-checked') === 'true',run:()=>{pendingFilterFocus={control:filterControl,button:document.getElementById('phone-library-filter')};b.click();}}));
-        const m = menu('phone-library-filter',choices,'task-more filter-menu phone-library-filter');
-        m.dataset.value = filterControl.dataset.value;
-        m.querySelectorAll('[role=menuitemcheckbox]').forEach((b,i)=>{b.dataset.filter=nativeChoices[i].dataset.filter;});
-        m.querySelector('button').textContent = `${filterControl.querySelector('b')?.textContent || 'All'} ▾`;
-        m.querySelector('button').classList.add('filter-menu-btn');
-        m.querySelector('button').setAttribute('aria-label',filterControl.querySelector('button').getAttribute('aria-label') || 'Show: All'); chips.append(m);
+    const nativeChoices = [...(filterControl?.querySelectorAll('[role=menuitemcheckbox]') || [])];
+    const filterShape = JSON.stringify([filterControl?.dataset.value, nativeChoices.map(b => [b.dataset.filter, b.querySelector('.more-item-label')?.textContent || b.textContent, b.getAttribute('aria-checked')])]);
+    // Polls and search redraw native controls. Keep an open phone menu when its choices
+    // are unchanged; sort disappearing after an empty search must not replace Filter.
+    if (chips._filterShape !== filterShape) {
+        chips._filterShape = filterShape; chips._counts = null;
+        chips.querySelector('.phone-library-filter')?.remove();
+        if (filterControl) {
+            const choices = nativeChoices.map(b => ({label:b.querySelector('.more-item-label')?.textContent || b.textContent,
+                count:b.querySelector('.menu-item-count') ? Number(b.querySelector('.menu-item-count').textContent) : undefined,
+                pressed:b.getAttribute('aria-checked') === 'true',run:()=>{const current=rowOf()?.querySelector('.team-tb-filter, .skills-show');pendingFilterFocus={control:current,button:document.getElementById('phone-library-filter')};[...current.querySelectorAll('[role=menuitemcheckbox]')].find(e=>e.dataset.filter===b.dataset.filter)?.click();}}));
+            const m = menu('phone-library-filter',choices,'task-more filter-menu phone-library-filter');
+            m.dataset.value = filterControl.dataset.value;
+            m.querySelectorAll('[role=menuitemcheckbox]').forEach((b,i)=>{b.dataset.filter=nativeChoices[i].dataset.filter;});
+            m.querySelector('button').textContent = `${filterControl.querySelector('b')?.textContent || 'All'} ▾`;
+            m.querySelector('button').classList.add('filter-menu-btn');
+            m.querySelector('button').setAttribute('aria-label',filterControl.querySelector('button').getAttribute('aria-label') || 'Show: All'); chips.prepend(m);
+        }
     }
+    const counts = Object.fromEntries(nativeChoices.filter(b=>b.querySelector('.menu-item-count')).map(b=>[b.dataset.filter,Number(b.querySelector('.menu-item-count').textContent)]));
+    const countShape = JSON.stringify(counts);
+    if (chips._counts !== countShape) { chips._counts = countShape; const filter = chips.querySelector('.phone-library-filter'); if (filter) setCounts(filter, counts); }
     if (pendingFilterFocus && pendingFilterFocus.control !== filterControl) {
         const active = document.activeElement;
         if (!active || active === document.body || active === pendingFilterFocus.button) chips.querySelector('#phone-library-filter')?.focus();
         pendingFilterFocus = null;
     }
-    if (sortSelect) {
-        const options = [...sortSelect.options].map(o => ({label:o.textContent,run:()=>{const current=host.querySelector('.dt-sortbar-select');current.value=o.value;current.dispatchEvent(new Event('change',{bubbles:true}));}}));
-        const dir = host.querySelector('.dt-sortbar-dir');
-        if (dir) for (const direction of ['Ascending','Descending']) options.push({label:direction,run:()=>{host.querySelector('.dt-sortbar-select').dispatchEvent(new Event('change',{bubbles:true}));const next=host.querySelector('.dt-sortbar-dir');if(next && next.textContent!==direction)next.click();}});
-        const m = menu('phone-library-sort',options,'phone-library-sort');
-        m.querySelector('button').textContent = `Sort: ${sortSelect.selectedOptions[0]?.textContent || 'Name'} ${dir?.textContent === 'Descending' ? '↓' : '↑'} ▾`; chips.append(m);
+    const sortShape = JSON.stringify(sortSelect ? [[...sortSelect.options].map(o=>[o.value,o.textContent]),sortSelect.value,host.querySelector('.dt-sortbar-dir')?.textContent] : null);
+    if (chips._sortShape !== sortShape) {
+        chips._sortShape = sortShape; chips.querySelector('.phone-library-sort')?.remove();
+        if (sortSelect) {
+            const options = [...sortSelect.options].map(o => ({label:o.textContent,run:()=>{const current=host.querySelector('.dt-sortbar-select');current.value=o.value;current.dispatchEvent(new Event('change',{bubbles:true}));}}));
+            const dir = host.querySelector('.dt-sortbar-dir');
+            if (dir) for (const direction of ['Ascending','Descending']) options.push({label:direction,run:()=>{host.querySelector('.dt-sortbar-select').dispatchEvent(new Event('change',{bubbles:true}));const next=host.querySelector('.dt-sortbar-dir');if(next && next.textContent!==direction)next.click();}});
+            const m = menu('phone-library-sort',options,'phone-library-sort');
+            m.querySelector('button').textContent = `Sort: ${sortSelect.selectedOptions[0]?.textContent || 'Name'} ${dir?.textContent === 'Descending' ? '↓' : '↑'} ▾`; chips.append(m);
+        }
     }
 }
 function schedule() { if (!queued) { queued = true; requestAnimationFrame(() => {queued = false; sync();}); } }
