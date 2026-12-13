@@ -558,7 +558,7 @@ export function openArtifactViewer(hex, opts = {}) {
     if (!wasOpen || !opts.switched) d.dataset.holdInboxRead = '1';
     // An existing version toolbar keeps its focus during File/Changes or version
     // switches. Only a new opening needs the hidden preparation stage.
-    d.classList.toggle('av-opening', prepareOpening); d.classList.remove('av-opening-wait'); d.setAttribute('aria-busy', 'true');
+    d.classList.toggle('av-opening', prepareOpening); d.classList.toggle('av-toolbar-pending', prepareOpening); d.classList.remove('av-opening-wait'); d.setAttribute('aria-busy', 'true');
     let toolbarPrepared;
     const toolbarReady = new Promise(resolve => { toolbarPrepared = resolve; });
     const waiting = setTimeout(() => { toolbarPrepared(); if (prepareOpening && gen === _gen && !d.hidden) { d.classList.add('av-opening-wait'); focusViewerClose(d, gen); } }, 150);
@@ -646,6 +646,12 @@ export function openArtifactViewer(hex, opts = {}) {
             dl.onclick = isCloud() ? (e) => { e.preventDefault(); if (dl.getAttribute('aria-disabled') === 'true') return; downloadArtifact(target.url, sanitizeDownloadName(target.name)).catch(err => { title.textContent = err.message; }); } : null;
         },
     })).then(async () => { if (gen !== _gen) return; syncSandbox(d, body); syncScripts(d, body); d.classList.toggle('is-image', !!body.querySelector('.image-panes')); d._markUp.picture(!!body.querySelector('.image-panes')); if (!textShown) await _comments.docWhole(); if (gen !== _gen) return; if (scrollBack != null) bodyScroller(d).scrollTop = scrollBack; }).catch(() => {}); // the content is on screen (or could not be drawn): Approve and the opened count go on (#15636) // a picture opens taller (css), not as a strip of its own height
+    // The 150 ms opening deadline releases the document, not a partial toolbar.
+    // Keep its controls unpainted until their inputs and the HTML zoom controls
+    // have settled; a stalled metadata read must still leave the file and Close usable.
+    Promise.allSettled([contentReady, commentsReady, versionsReady, reviewReady, sharingReady]).then(() => {
+        if (gen === _gen && !d.hidden) d.classList.remove('av-toolbar-pending');
+    });
     // Metadata may arrive after the document. Its requests must not hold the file blank.
     const metadataStatus = d.querySelector('.artifact-viewer-metadata-status');
     metadataStatus.replaceChildren();
@@ -703,7 +709,7 @@ export function openArtifactViewer(hex, opts = {}) {
     _abort = null;
     _gen++;
     _dialog.hidden = true;
-    _dialog.classList.remove('av-opening', 'av-opening-wait'); _dialog.removeAttribute('aria-busy'); delete _dialog.dataset.holdInboxRead;
+    _dialog.classList.remove('av-opening', 'av-opening-wait', 'av-toolbar-pending'); _dialog.removeAttribute('aria-busy'); delete _dialog.dataset.holdInboxRead;
     _comments?.close();
     if (_dialog._sandboxObserver) { _dialog._sandboxObserver.disconnect(); _dialog._sandboxObserver = null; }
     _dialog.querySelector('.artifact-viewer-body').replaceChildren(); // stop media, drop frames

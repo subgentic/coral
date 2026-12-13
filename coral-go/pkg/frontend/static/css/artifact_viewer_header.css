@@ -316,3 +316,8 @@
     .artifact-viewer:not(.av-draft-document) .artifact-viewer-foot { padding-block: 4px; }
     .artifact-viewer:not(.av-draft-document) .artifact-viewer-header .artifact-viewer-more { background: none; border-color: transparent; } /* the mock's ⋯ and × are plain */
 }
+/* #26303: metadata may outlast the opening deadline. Keep each toolbar slot in
+   layout, but paint its controls together once versions/comments/review/share
+   and the content kind are known. The file name and Close remain usable. */
+.artifact-viewer.av-toolbar-pending .artifact-viewer-header > :not(.artifact-viewer-titlewrap):not(.artifact-viewer-closewrap),
+.artifact-viewer.av-toolbar-pending .artifact-viewer-titlewrap .artifact-viewer-details { visibility: hidden; }
