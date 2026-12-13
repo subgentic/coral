@@ -5,7 +5,13 @@ import { pushOverlay, popOverlay } from './overlay_history.js';
 let overlay = 0, opener = null;
 function stop() { document.removeEventListener('pointerdown', outside, true); document.removeEventListener('keydown', escape, true); const id = overlay; overlay = 0; return id; }
 function close(popped) { const id = stop(); setSheet(false); if (id && !popped) popOverlay(id); }
-function outside(e) { if (!e.target.closest?.('[data-display-panel], [data-display-button]')) close(); }
+function outside(e) {
+    if (e.target.closest?.('[data-display-panel], [data-display-button]')) return;
+    close();
+    const eat = ev => { ev.preventDefault(); ev.stopPropagation(); }; // the tap that dismisses the sheet is not also a tap on what is under it
+    const off = () => { document.removeEventListener('click', eat, true); document.removeEventListener('pointerdown', off, true); }; // the next tap's own click is its own
+    document.addEventListener('click', eat, { capture: true, once: true }); document.addEventListener('pointerdown', off, true); setTimeout(off, 600);
+}
 function escape(e) { if (e.key === 'Escape' && e.target.closest?.('.mobile-list-header')) { e.preventDefault(); close(); opener?.focus(); } } // closing leaves the keyboard on the button that opened it
 
 export function sheetChanged(open, button) {
