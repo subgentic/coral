@@ -475,7 +475,7 @@
     .needs-ledger .nl-question.nl-inline-act > .ir-side > .ir-agent > .ir-agent-dot { display: none; }
     .needs-ledger .nl-question.nl-inline-act > .ir-side > .ir-agent > .nl-agent-word { display: inline; color: var(--text-secondary); white-space: nowrap; }
     .needs-ledger .nl-question.nl-inline-act > .ir-side > .ir-agent { margin-right: 0; }
-    .needs-ledger .ir-row.nl-goal > .ir-main .ir-context, .needs-ledger .ir-row.nl-goal .nl-group-chevron { display: none; } /* the mock's goal head is its title and status: tapping the title folds it (aria-expanded on the title) */
+    .needs-ledger .ir-row.nl-goal:not(.nl-goal-people) > .ir-main .ir-context, .needs-ledger .ir-row.nl-goal .nl-group-chevron { display: none; } /* the mock's goal head is its title and status: tapping the title folds it (aria-expanded on the title) */
 }
 .nl-agent-word { display: none; } /* shown only in a phone question row (task #26221) */
 @media (max-width: 359px) { /* under the mock's narrowest phone (360) a row's strip cannot hold the asker, the status, the team and the pill: it wraps, and the team keeps about 6em, cut with its ellipsis, instead of shrinking to nothing (needs_computer_chip at 320, task #26221) */
