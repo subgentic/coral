@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
+const { TOUCH_AREA } = require('./helpers/touch_area');
 const { coralReady } = require('./helpers/wait');
 const ROW = { id: '3'.repeat(32), name: 'pdf-forms', version: 2, digest: 'c'.repeat(64), description: 'Fill PDF forms.', status: 'approved', has_scripts: false, not_reviewable: false, publisher_kind: 'operator', file_count: 1, created_at: '2026-11-02T08:00:00Z', decided_at: '' };
 const ROWS = ['release-notes','database-review','pdf-forms','phone-accessibility','security-review','write-docs'].map((name,i)=>({...ROW,id:String(i+1).repeat(32),name,description:'Instructions for '+name}));
@@ -19,7 +20,7 @@ const STUB = `(() => { const R = window.fetch; window.fetch = (u, o = {}) => { c
             await ev(`document.documentElement.setAttribute('data-theme', '${theme}'); document.documentElement.style.fontSize='${zoom}%';true`);
             const filterSelector = mobile ? '#phone-library-filter' : '#skills-view .skills-show .filter-menu-btn';
             await waitFor(`!!document.querySelector('${filterSelector}')`, `${tag}: the filter`, 10000);
-            const f = await ev(`(() => { const s = document.querySelector('${filterSelector}'), c = getComputedStyle(s), b = document.body; const ref = document.createElement('input'); ref.className = 'field field-dense'; document.body.append(ref); const r = getComputedStyle(ref); const out = { label: s.getAttribute('aria-label'), font: c.fontSize, fam: c.fontFamily === r.fontFamily, padL: parseFloat(c.paddingLeft), radius: parseFloat(c.borderTopLeftRadius), refRadius: parseFloat(r.borderTopLeftRadius), h: Math.round(s.getBoundingClientRect().height), border: c.borderTopWidth, refFont: r.fontSize }; ref.remove(); return out; })()`);
+            const f = await ev(`(() => { const s = document.querySelector('${filterSelector}'), c = getComputedStyle(s), b = document.body; const ref = document.createElement('input'); ref.className = 'field field-dense'; document.body.append(ref); const r = getComputedStyle(ref); const out = { label: s.getAttribute('aria-label'), font: c.fontSize, fam: c.fontFamily === r.fontFamily, padL: parseFloat(c.paddingLeft), radius: parseFloat(c.borderTopLeftRadius), refRadius: parseFloat(r.borderTopLeftRadius), h: Math.round((${TOUCH_AREA})(s).h), border: c.borderTopWidth, refFont: r.fontSize }; ref.remove(); return out; })()`);
             check(`${tag}: the one filter menu (task #24554), saying Show and its value`, /^Show: /.test(f.label || ''), JSON.stringify(f));
             check(`${tag}: the field font, not the browser's 13.33 px`, f.font === f.refFont && f.fam, JSON.stringify(f));
             check(`${tag}: padded and rounded like the shared field`, f.padL >= 8 && f.radius >= 4, JSON.stringify(f));

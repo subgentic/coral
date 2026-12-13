@@ -1,3 +1,4 @@
+const { TOUCH_AREA } = require('./helpers/touch_area');
 // The same thing looks the same on every screen (task #24555, the Operator on the style walk #24537): 1. a state the person acts on is Needs you's pill, one word for one state ('To approve' for a
 // waiting skill, 'To review' for a file, both blue; a skill never says 'Pending approval'); 2. a list with nothing in it at all is Needs you's empty card (Saved, Automations > Running now); 3. the
 // Jobs list's Sort by and Ascending are the size of the list's other controls on a desktop (a 44 px touch box on a phone); 4. the Queue's resources are headed like Needs you's groups, not in the
@@ -78,7 +79,7 @@ const WORLD = `(() => {
                 check(compact.bar === 0 && compact.heads > 0, at + `Jobs: Compact on a desktop (task #24558) sorts by its column heads, no Sort by bar: ${JSON.stringify(compact)}`);
             }
             const sortButton = mobile ? '#phone-library-sort' : '.dt-sortbar .btn', sortSelect = mobile ? '#phone-library-filter' : '.dt-sortbar select';
-            const sizes = await ev(`(() => { const h = e => e ? Math.round(e.getBoundingClientRect().height) : null; return { dir: h(${visible(sortButton)}[0]), select: h(${visible(sortSelect)}[0]), search: h(${visible('#group-table-view .list-bar-search')}[0]) }; })()`);
+            const sizes = await ev(`(() => { const h = e => e ? Math.round((${TOUCH_AREA})(e).h) : null; return { dir: h(${visible(sortButton)}[0]), select: h(${visible(sortSelect)}[0]), search: h(${visible('#group-table-view .list-bar-search')}[0]) }; })()`);
             if (mobile) check(sizes.dir >= 44 && sizes.select >= 44, at + `Jobs: on a phone Sort by and Ascending stay 44 px touch targets: ${JSON.stringify(sizes)}`);
 
             await themed('jobs', w);
