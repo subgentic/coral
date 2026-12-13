@@ -1,9 +1,12 @@
 package liveroutes
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -763,23 +766,43 @@ func TestNoEmailReachesALogOrAnErrorText(t *testing.T) {
 	assert.NotContains(t, string(raw), secret)
 }
 
-// fakeCreator is the Hub's link create with the ways it answers.
+// fakeCreator is the Hub's link create with the ways it answers: it makes the link's id, the same one for the same request key.
 type fakeCreator struct {
-	mu    sync.Mutex
-	err   error
-	made  []string
-	teams []string
+	mu       sync.Mutex
+	err      error
+	loseNext bool              // the next create makes its link and the reply is lost
+	fixedID  string            // when set, every new link gets this id
+	made     []string          // the ids the Hub made, in order
+	teams    []string          // the team of each link made
+	requests []string          // the request key of every call
+	byKey    map[string]string // request key -> id
 }
 
-func (f *fakeCreator) CreateLink(_ context.Context, _, id, team string) error {
+func (f *fakeCreator) CreateLink(_ context.Context, _, team, request string) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.requests = append(f.requests, request)
 	if f.err != nil {
-		return f.err
+		return "", f.err
 	}
-	f.made = append(f.made, id)
-	f.teams = append(f.teams, team)
-	return nil
+	if f.byKey == nil {
+		f.byKey = map[string]string{}
+	}
+	id, seen := f.byKey[request]
+	if !seen {
+		id = f.fixedID
+		if id == "" {
+			id = live.NewHubLinkID()
+		}
+		f.byKey[request] = id
+		f.made = append(f.made, id)
+		f.teams = append(f.teams, team)
+	}
+	if f.loseNext {
+		f.loseNext = false
+		return "", errors.Join(live.ErrHubDown, live.ErrCreateUncertain)
+	}
+	return id, nil
 }
 
 func newCreateRig(t *testing.T) (*LiveHandler, liveCall) {
@@ -794,7 +817,7 @@ func newCreateRig(t *testing.T) (*LiveHandler, liveCall) {
 
 const createBody = `{"team":"team","agent_key":"Backend Dev"}`
 
-func TestTheComputerMakesItsOwnLinkOnTheHubAndEachCreateHasANewId(t *testing.T) {
+func TestTheHubMakesTheLinkAndTheDraftKeepsItsIdAndEachCreateHasANewKey(t *testing.T) {
 	lh, create := newCreateRig(t)
 	fc := &fakeCreator{}
 	lh.SetLinkCreator(fc)
@@ -804,19 +827,96 @@ func TestTheComputerMakesItsOwnLinkOnTheHubAndEachCreateHasANewId(t *testing.T) 
 	require.Len(t, fc.made, 1)
 	assert.Regexp(t, `^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`, fc.made[0], "a canonical lower-case UUID")
 	assert.Equal(t, []string{"team"}, fc.teams)
-	// the draft's Hub link is the id Coral made
+	// the draft's Hub link is the id the Hub made
 	m, err := lh.manager()
 	require.NoError(t, err)
 	l, err := m.Get(out["id"].(string))
 	require.NoError(t, err)
 	assert.Equal(t, fc.made[0], l.HubLink)
-	// Stop, then a new create: a new id, never the stopped one
+	// Stop, then a new create: a new key and a new id, never the stopped one
 	_, err = m.Stop(l.ID)
 	require.NoError(t, err)
 	code, out = create.do(lh, createBody, livePerson)
 	require.Equal(t, http.StatusOK, code, "%v", out)
 	require.Len(t, fc.made, 2)
 	assert.NotEqual(t, fc.made[0], fc.made[1])
+	assert.NotEqual(t, fc.requests[0], fc.requests[1], "an answer ends the key")
+}
+
+// A lost reply: the Hub made the link and the answer never came. The person clicks again: the same key goes out, the Hub answers the same id, and there is one link. The key is in memory only: it is in no log line, no
+// reply and no stored link.
+func TestALostReplyThenARepeatKeepsOneLinkAndTheKeyIsNeverLoggedOrStored(t *testing.T) {
+	var logs bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	defer slog.SetDefault(old)
+	lh, create := newCreateRig(t)
+	fc := &fakeCreator{loseNext: true}
+	lh.SetLinkCreator(fc)
+	code, out := create.do(lh, createBody, livePerson)
+	assert.Equal(t, http.StatusBadGateway, code, "%v", out)
+	assert.Equal(t, "hub_unavailable", out["error"])
+	m, err := lh.manager()
+	require.NoError(t, err)
+	assert.Empty(t, m.List(), "no draft on an unknown outcome")
+	code, out = create.do(lh, createBody, livePerson)
+	require.Equal(t, http.StatusOK, code, "%v", out)
+	require.Len(t, fc.requests, 2)
+	assert.Equal(t, fc.requests[0], fc.requests[1], "the repeat sends the same key")
+	require.Len(t, fc.made, 1, "the Hub made one link")
+	require.Len(t, m.List(), 1)
+	assert.Equal(t, fc.made[0], m.List()[0].HubLink)
+	key := fc.requests[0]
+	b, _ := json.Marshal(out)
+	assert.NotContains(t, string(b), key, "not in the reply")
+	b, _ = json.Marshal(m.List())
+	assert.NotContains(t, string(b), key, "not in the stored link")
+	assert.NotContains(t, logs.String(), key, "not in the log")
+	// The answer ended the key: the next click has a new one.
+	_, err = m.Stop(m.List()[0].ID)
+	require.NoError(t, err)
+	code, _ = create.do(lh, createBody, livePerson)
+	require.Equal(t, http.StatusOK, code)
+	assert.NotEqual(t, key, fc.requests[2])
+}
+
+// A 409 (the key was used for another team, expired or revoked) and any refusal drop the key and store nothing.
+func TestAConflictOrARefusalStoresNothingAndTheNextClickHasANewKey(t *testing.T) {
+	lh, create := newCreateRig(t)
+	fc := &fakeCreator{loseNext: true}
+	lh.SetLinkCreator(fc)
+	code, _ := create.do(lh, createBody, livePerson) // lost reply: the key is kept
+	assert.Equal(t, http.StatusBadGateway, code)
+	fc.mu.Lock()
+	fc.err = live.ErrCreateConflict
+	fc.mu.Unlock()
+	code, out := create.do(lh, createBody, livePerson) // the repeat is refused with 409
+	assert.Equal(t, http.StatusBadGateway, code, "%v", out)
+	m, err := lh.manager()
+	require.NoError(t, err)
+	assert.Empty(t, m.List())
+	fc.mu.Lock()
+	fc.err = nil
+	fc.mu.Unlock()
+	code, out = create.do(lh, createBody, livePerson)
+	require.Equal(t, http.StatusOK, code, "%v", out)
+	require.Len(t, fc.requests, 3)
+	assert.Equal(t, fc.requests[0], fc.requests[1])
+	assert.NotEqual(t, fc.requests[1], fc.requests[2], "a refusal ended the key")
+}
+
+// An id this computer already holds for a link that is not stopped is never confirmed again.
+func TestAnIdHeldByALocalLinkIsRefusedAndNothingIsStored(t *testing.T) {
+	lh, create := newCreateRig(t)
+	fc := &fakeCreator{fixedID: live.NewHubLinkID()}
+	lh.SetLinkCreator(fc)
+	code, out := create.do(lh, createBody, livePerson)
+	require.Equal(t, http.StatusOK, code, "%v", out)
+	code, _ = create.do(lh, createBody, livePerson)
+	assert.GreaterOrEqual(t, code, 400)
+	m, err := lh.manager()
+	require.NoError(t, err)
+	assert.Len(t, m.List(), 1)
 }
 
 func TestAHubThatDoesNotMakeLinksFallsBackToThePastedLinkId(t *testing.T) {
@@ -883,54 +983,56 @@ func TestTheTunnelCreateCallAnswersByStatus(t *testing.T) {
 	ctx := context.Background()
 	id := live.NewHubLinkID()
 	require.Regexp(t, `^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`, id)
+	const hubMade = "5b3e8c1a-9d2f-4a6b-8c7d-1e2f3a4b5c6d"
 	var sent []byte
 	var path string
 	cap := live.TunnelViewerHub{Send: func(_ context.Context, _, p string, b []byte) (live.StatusReply, error) {
 		path, sent = p, b
-		return live.StatusReply{Status: 200, Body: []byte(`{"ok":true}`)}, nil
+		return live.StatusReply{Status: 200, Body: []byte(`{"link":"` + hubMade + `"}`)}, nil
 	}}
-	require.NoError(t, cap.CreateLink(ctx, "lnk", id, "My team"))
+	got, err := cap.CreateLink(ctx, "lnk", "My team", id)
+	require.NoError(t, err)
+	assert.Equal(t, hubMade, got, "the id the Hub made")
 	assert.Equal(t, tunnel.LiveLinksCreatePath, path)
-	assert.JSONEq(t, `{"id":"`+id+`","team":"My team"}`, string(sent), "the id and the team, nothing else")
+	assert.JSONEq(t, `{"team":"My team","request":"`+id+`"}`, string(sent), "the team and the request key, nothing else")
 	assert.LessOrEqual(t, len(sent), 1<<10)
 
 	sc.answer(404, `{"outcome":"not_live"}`, 0)
-	assert.ErrorIs(t, h.CreateLink(ctx, "lnk", id, "t"), live.ErrCreateUnavailable)
+	assert.ErrorIs(t, createErr(h, ctx, id, "t"), live.ErrCreateUnavailable)
 	sc.answer(429, ``, 600)
 	var rl *live.RateLimited
-	require.ErrorAs(t, h.CreateLink(ctx, "lnk", id, "t"), &rl)
+	require.ErrorAs(t, createErr(h, ctx, id, "t"), &rl)
 	assert.Equal(t, 10, rl.Minutes())
 	sc.answer(503, `{"error":"audit"}`, 0)
-	assert.ErrorIs(t, h.CreateLink(ctx, "lnk", id, "t"), live.ErrTryLater)
+	assert.ErrorIs(t, createErr(h, ctx, id, "t"), live.ErrTryLater)
 	sc.answer(503, `{"error":"rate_limited"}`, 5)
-	assert.ErrorIs(t, h.CreateLink(ctx, "lnk", id, "t"), live.ErrHubDown)
+	assert.ErrorIs(t, createErr(h, ctx, id, "t"), live.ErrHubDown)
 	sc.answer(500, `{}`, 0)
-	assert.ErrorIs(t, h.CreateLink(ctx, "lnk", id, "t"), live.ErrHubDown)
+	assert.ErrorIs(t, createErr(h, ctx, id, "t"), live.ErrHubDown)
 	sc.mu.Lock()
 	sc.err = tunnel.ErrLiveUnsupported
 	n := sc.calls
 	sc.mu.Unlock()
-	assert.ErrorIs(t, h.CreateLink(ctx, "lnk", id, "t"), live.ErrCreateUnavailable)
+	assert.ErrorIs(t, createErr(h, ctx, id, "t"), live.ErrCreateUnavailable)
 	// a team that the Hub would refuse (empty, over 100 characters, a control character) is never sent
 	sc.mu.Lock()
 	sc.err = nil
 	n = sc.calls
 	sc.mu.Unlock()
 	for _, bad := range []string{"", "   ", strings.Repeat("x", 101), "a\nb"} {
-		assert.ErrorIs(t, h.CreateLink(ctx, "lnk", id, bad), live.ErrCreateUnavailable, bad)
+		assert.ErrorIs(t, createErr(h, ctx, id, bad), live.ErrCreateUnavailable, bad)
 	}
-	assert.ErrorIs(t, h.CreateLink(ctx, "lnk", "not-a-uuid", "t"), live.ErrCreateUnavailable)
+	assert.ErrorIs(t, createErr(h, ctx, "not-a-uuid", "t"), live.ErrCreateUnavailable)
 	assert.Equal(t, n, sc.calls, "a call the Hub would refuse is not made")
 	assert.NoError(t, func() error {
-		sc.answer(200, `{"ok":true}`, 0)
-		return h.CreateLink(ctx, "lnk", id, strings.Repeat("é", 100))
+		sc.answer(200, `{"link":"`+hubMade+`"}`, 0)
+		return createErr(h, ctx, id, strings.Repeat("é", 100))
 	}(), "100 characters is the limit, counted as characters")
 }
 
-// A change that took answers exactly 200 {"ok":true}: a 201, or a 200 with another body, is a Hub we cannot read.
-func TestAChangeOrCreateThatIsNotExactlyA200OkIsAFailure(t *testing.T) {
+// A change that took answers exactly 200 {"ok":true}: a 201, or a 200 with another body, is a Hub we cannot read (the create has its own answer, below).
+func TestAChangeThatIsNotExactlyA200OkIsAFailure(t *testing.T) {
 	ctx := context.Background()
-	id := live.NewHubLinkID()
 	for _, c := range []struct {
 		status int
 		body   string
@@ -949,13 +1051,12 @@ func TestAChangeOrCreateThatIsNotExactlyA200OkIsAFailure(t *testing.T) {
 		_, err := h.Add(ctx, "lnk", liveHub, "a@example.com")
 		assert.ErrorIs(t, err, live.ErrHubDown, "add %d %s", c.status, c.body)
 		assert.ErrorIs(t, h.Remove(ctx, "lnk", liveHub, "v1"), live.ErrHubDown, "remove %d %s", c.status, c.body)
-		assert.ErrorIs(t, h.CreateLink(ctx, "lnk", id, "Team"), live.ErrHubDown, "create %d %s", c.status, c.body)
+
 	}
 	sc := &scripted{}
 	sc.answer(200, `{"ok":true}`, 0)
 	h := sc.hub()
 	assert.NoError(t, h.Remove(ctx, "lnk", liveHub, "v1"))
-	assert.NoError(t, h.CreateLink(ctx, "lnk", id, "Team"))
 }
 
 // The Hub's list shape: id, email and added_by (owner or computer), oldest first, and the cap.
@@ -1133,4 +1234,66 @@ func TestAPanicInOneViewerCountIsRecoveredAndTheOthersAreKept(t *testing.T) {
 	assert.Nil(t, counts[1], "the link whose count panicked has no number")
 	assert.NotNil(t, counts[2])
 	assert.Equal(t, before+1, safego.Panics())
+}
+
+// createErr is the error of a create (the id is not the point of the status table).
+func createErr(h live.TunnelViewerHub, ctx context.Context, request, team string) error {
+	_, err := h.CreateLink(ctx, "lnk", team, request)
+	return err
+}
+
+// The Hub's create answer is exactly 200 {"link":"<lower-case v4>"}; anything else is a Hub this client cannot read: no id is taken, and the key is kept for a repeat (a link may exist). A 409 is a refusal.
+func TestTheCreateAnswerMustBeExactlyTheLinkId(t *testing.T) {
+	ctx := context.Background()
+	const hubMade = "5b3e8c1a-9d2f-4a6b-8c7d-1e2f3a4b5c6d"
+	request := live.NewHubLinkID()
+	for _, c := range []struct {
+		status int
+		body   string
+	}{
+		{201, `{"link":"` + hubMade + `"}`},
+		{202, `{"link":"` + hubMade + `"}`},
+		{200, `{"ok":true}`},
+		{200, `{}`},
+		{200, ``},
+		{200, `[]`},
+		{200, `null`},
+		{200, `{"link":""}`},
+		{200, `{"link":"not-a-uuid"}`},
+		{200, `{"link":"5B3E8C1A-9D2F-4A6B-8C7D-1E2F3A4B5C6D"}`},
+		{200, `{"link":"11111111-2222-1333-8444-555555555555"}`},
+		{200, `{"link":"` + hubMade + `","x":1}`},
+		{200, `{"link":"` + hubMade + `","link":"` + hubMade + `"}`},
+		{200, `{"link":"` + hubMade + `"}{"link":"` + hubMade + `"}`},
+		{200, `{"link":"` + hubMade + `"} x`},
+		{200, `{"link":1}`},
+	} {
+		sc := &scripted{}
+		sc.answer(c.status, c.body, 0)
+		id, err := sc.hub().CreateLink(ctx, "lnk", "Team", request)
+		assert.ErrorIs(t, err, live.ErrHubDown, "%d %s", c.status, c.body)
+		assert.ErrorIs(t, err, live.ErrCreateUncertain, "%d %s", c.status, c.body)
+		assert.Empty(t, id, "%d %s", c.status, c.body)
+	}
+	sc := &scripted{}
+	sc.answer(200, " {\"link\":\""+hubMade+"\"}\n", 0)
+	id, err := sc.hub().CreateLink(ctx, "lnk", "Team", request)
+	require.NoError(t, err)
+	assert.Equal(t, hubMade, id)
+
+	sc.answer(409, `{"error":"conflict"}`, 0)
+	id, err = sc.hub().CreateLink(ctx, "lnk", "Team", request)
+	assert.ErrorIs(t, err, live.ErrCreateConflict)
+	assert.NotErrorIs(t, err, live.ErrCreateUncertain, "a refusal does not keep the key")
+	assert.Empty(t, id)
+	sc.answer(503, `{"error":"rate_limited"}`, 5)
+	_, err = sc.hub().CreateLink(ctx, "lnk", "Team", request)
+	assert.NotErrorIs(t, err, live.ErrCreateUncertain, "Live off on the Hub is a refusal")
+	sc.mu.Lock()
+	sc.err = errors.New("transport")
+	sc.mu.Unlock()
+	_, err = sc.hub().CreateLink(ctx, "lnk", "Team", request)
+	assert.ErrorIs(t, err, live.ErrCreateUncertain, "no reply: the outcome is not known")
+	_, err = sc.hub().CreateLink(ctx, "lnk", "Team", "not-a-key")
+	assert.ErrorIs(t, err, live.ErrCreateUnavailable, "a key that is not a v4 UUID is never sent")
 }
