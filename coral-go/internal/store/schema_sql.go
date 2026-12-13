@@ -450,6 +450,27 @@ CREATE TABLE IF NOT EXISTS agent_events (
 	ref_id      TEXT
 );
 
+-- Background jobs an agent started (task #26260): one row per job, kept apart from agent_events because that table is pruned to 500 per agent and a long job's start row would go first. Additive: an older Coral opens a database that has it.
+CREATE TABLE IF NOT EXISTS background_jobs (
+	id          INTEGER PRIMARY KEY AUTOINCREMENT,
+	session_id  TEXT NOT NULL,
+	agent_name  TEXT NOT NULL,
+	agent_type  TEXT NOT NULL DEFAULT '',
+	board_id    TEXT NOT NULL DEFAULT '',
+	external_id TEXT NOT NULL DEFAULT '',
+	tool_use_id TEXT NOT NULL DEFAULT '',
+	kind        TEXT NOT NULL DEFAULT 'shell',
+	command     TEXT NOT NULL DEFAULT '',
+	description TEXT NOT NULL DEFAULT '',
+	started_at  TEXT NOT NULL,
+	ended_at    TEXT,
+	status      TEXT NOT NULL,
+	exit_code   INTEGER,
+	source      TEXT NOT NULL DEFAULT '',
+	output_path TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_background_jobs_session ON background_jobs(session_id, status, started_at);
+
 CREATE TABLE IF NOT EXISTS live_sessions (
 	session_id    TEXT PRIMARY KEY,
 	agent_type    TEXT NOT NULL,
