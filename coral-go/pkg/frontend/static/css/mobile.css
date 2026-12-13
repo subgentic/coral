@@ -361,6 +361,7 @@
     /* Large text can make the terminal keys taller than the space above the composer and tab bar. Keep them reachable by scrolling, with some terminal rows above them. */
     .capture-wrapper:not(.chat-mode) { overflow-y: auto; }
     .capture-wrapper:not(.chat-mode) .xterm-container { min-height: 4em; }
+    .capture-wrapper.chat-mode { overflow-y: auto; } /* at large text (150% and more) the agent header's second row (Find, Copy, Sidebar, Terminal) can be taller than the room above a queued composer: it scrolls into reach, never cut (task #26221: the 56 px tab bar gave it a part-row) */
 
     .capture-wrapper.chat-mode .live-history-center {
         padding: 10px 12px 16px;

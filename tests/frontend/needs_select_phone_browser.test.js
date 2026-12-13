@@ -43,9 +43,12 @@ const { coralReady, framesJs } = require('./helpers/wait');
             const rect = sel => ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, visible: e.getClientRects().length > 0 }; })()`);
             const tap = async sel => { await ev(`document.querySelector(${JSON.stringify(sel)}).scrollIntoView({ block: 'center' }); true`); const r = await rect(sel); await client.Input.dispatchMouseEvent({ type: 'mousePressed', x: r.x + r.w / 2, y: r.y + r.h / 2, button: 'left', clickCount: 1 }); await client.Input.dispatchMouseEvent({ type: 'mouseReleased', x: r.x + r.w / 2, y: r.y + r.h / 2, button: 'left', clickCount: 1 }); };
             await shot('needs-before-select');
-            const sb = await rect('#top-phone-bar .nl-phone-select');
-            check(sb && sb.visible && sb.w >= 44 && sb.h >= 44 && sb.x >= 0 && sb.x + sb.w <= 390, `${at}the toolbar has a visible Select button, a 44 px target on screen: ` + JSON.stringify(sb));
-            await tap('#top-phone-bar .nl-phone-select');
+            // Select is in the title bar's ⋯ (the approved phone report's proposal #3, task #26221; was a Select button of its own)
+            const sb = await rect('#top-phone-bar .nl-phone-more-btn');
+            check(sb && sb.visible && sb.w >= 44 && sb.h >= 44 && sb.x >= 0 && sb.x + sb.w <= 390, `${at}the title bar has a visible ⋯ with Select, a 44 px target on screen: ` + JSON.stringify(sb));
+            await tap('#top-phone-bar .nl-phone-more-btn');
+            await waitFor(`[...document.querySelectorAll('.nl-phone-more-menu .menu-item')].some(b => b.textContent.trim() === 'Select' && b.getClientRects().length)`, `${at}the ⋯ menu offers Select`, 5000);
+            await ev(`[...document.querySelectorAll('.nl-phone-more-menu .menu-item')].find(b => b.textContent.trim() === 'Select').click(); true`);
             await waitFor(`document.querySelectorAll('${T} .nl-row .nl-check').length >= 3 && [...document.querySelectorAll('${T} .nl-row .nl-check')].every(i => i.getClientRects().length > 0)`, `${at}Select shows a checkbox on each row`, 6000);
             const boxes = await ev(`[...document.querySelectorAll('${T} .nl-row .nl-check-hit')].map(c => { const r = c.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; })`);
             check(boxes.length >= 3 && boxes.every(([w, h]) => w >= 44 && h >= 44), `${at}each checkbox is a 44 px target: ` + JSON.stringify(boxes));

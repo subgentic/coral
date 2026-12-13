@@ -5,6 +5,7 @@ const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady, framesJs } = require('./helpers/wait');
 const { removeBoards } = require('./helpers/board_cleanup');
+const { TOUCH_AREA } = require('./helpers/touch_area');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
@@ -52,7 +53,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
                 await ev(`document.documentElement.setAttribute('data-theme','${theme}');true`); await ev(framesJs(3));
                 const info = await ev(`(() => { const vis = n => n.getClientRects().length && (getComputedStyle(n).visibility !== 'hidden' || !!n.closest('.nl-question .nl-actions')), box = n => { const r = n.getBoundingClientRect(); return { x: r.x, y: r.y, right: r.right, bottom: r.bottom, w: r.width, h: r.height, text: n.textContent.trim() }; };
                     return [...document.querySelectorAll('${ROW}')].map(r => { const kind = r.matches('.nl-file') ? 'review' : r.matches('.nl-permission') ? 'permission' : r.querySelector('.inbox-offer, .inbox-custom-answer') ? 'ask' : r.matches('.nl-question') ? 'question' : r.querySelector('.inbox-goaldone-dismiss, .inbox-approve-action') ? 'goal_done' : 'other';
-                        const decisions = [...r.querySelectorAll('button.btn')].filter(b => vis(b) && !b.closest('.nl-hover-actions, .nl-more, .menu, .nl-side') && !b.matches('.nl-save-later')).map(box);
+                        const decisions = [...r.querySelectorAll('button.btn')].filter(b => vis(b) && !b.closest('.nl-hover-actions, .nl-more, .menu, .nl-side') && !b.matches('.nl-save-later, .nl-review-inline')).map(b => ({ ...box(b), touch: (${TOUCH_AREA})(b) })); /* a phone file row's Review pill opens the viewer, it decides nothing (task #26221); a 28 px pill's target is its 44 px ::after */
                         return { kind, label: r.getAttribute('aria-label'), row: box(r), title: box(r.querySelector('.nl-title')), meta: [...r.querySelectorAll('.nl-body > .nl-meta')].filter(vis).map(n => { const b = box(n), c = getComputedStyle(n); return { ...b, y: b.y + parseFloat(c.paddingTop), bottom: b.bottom - parseFloat(c.paddingBottom) }; }) /* the context line's own lines: on a phone its box carries 14 px of tap padding (margin taken back) around its links (task #22535) */, command: r.querySelector('.nl-command') ? box(r.querySelector('.nl-command')) : null, qbox: r.querySelector('.nl-question-box') ? { ...box(r.querySelector('.nl-question-box')), full: r.querySelector('.nl-question-box').textContent } : null, decisions, open: !!r.querySelector('.nl-file-open'), inlineApprove: [...r.querySelectorAll('button')].some(b => vis(b) && /^Approve$/.test(b.textContent.trim())), save: [...r.querySelectorAll('button')].some(b => b.matches('.nl-save-later') || /Save for later/.test(b.textContent)), dismiss: [...r.querySelectorAll('button')].some(b => b.textContent.trim() === 'Dismiss') };
                     }); })()`);
                 if (mobile) for (const r of info) if (r.kind === 'review' && !r.save) { // a phone has no hover bar: the shared row keeps Save for later in its ⋯ menu
@@ -66,7 +67,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
                     const label = at + theme + ' ' + r.kind + ' (' + r.label + ')';
                     check(r.decisions.every(b => b.x >= r.row.x && b.right <= r.row.right + 1), label + ' controls fit inside the row: ' + JSON.stringify(r.decisions));
                     check(r.decisions.every(b => b.y >= r.title.bottom - 1), label + ' decisions sit under the text: ' + JSON.stringify(r));
-                    if (mobile) check(r.decisions.every(b => b.w >= 43.5 && b.h >= 43.5), label + ' every decision has a 44 px target: ' + JSON.stringify(r.decisions));
+                    if (mobile) check(r.decisions.every(b => b.touch.w >= 43.5 && b.touch.h >= 43.5), label + ' every decision has a 44 px target: ' + JSON.stringify(r.decisions));
                     if (r.qbox) check(r.meta.every(m => m.bottom <= r.qbox.y + 1), label + ' metadata stays above the message box: ' + JSON.stringify(r));
                     if (r.kind === 'review') check(r.open && !r.inlineApprove && r.decisions.length === 0 && r.save, label + ' a file opens from its name and is decided in its viewer (no Approve on the row), with Save for later: ' + JSON.stringify(r));
                     else check(r.decisions.length > 0 && r.dismiss, label + ' has its decisions and a Dismiss: ' + JSON.stringify(r));

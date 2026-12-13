@@ -51,7 +51,7 @@ const NAMES = { needs: 'Needs you', tasks: 'Tasks', saved: 'Saved' };
             console.log('whole Inbox inset ' + inset + ' ' + JSON.stringify(p));
             await shot('whole-inbox-' + inset);
             assert.equal(p.fabShown, false, 'the Hub Inbox has no floating New button');
-            assert.equal(p.navPadB, 8 + inset, 'the whole Inbox safe-area override applies');
+            assert.equal(p.navPadB, 4 + inset, 'the whole Inbox safe-area override applies');
             if (Math.abs(p.frameBottom - p.navTop) > 1) failures.push('whole Inbox inset ' + inset + ': frame bottom must meet the docked bar top ' + JSON.stringify(p));
         }
         nativeInbox = true;
@@ -64,7 +64,7 @@ const NAMES = { needs: 'Needs you', tasks: 'Tasks', saved: 'Saved' };
             const p = await probe();
             const local = await ev(`(() => { const v = document.getElementById('inbox-view'); return { framed: !!v.querySelector(':scope > #inbox-frame'), pad: parseFloat(getComputedStyle(v).paddingBottom) }; })()`);
             assert.equal(local.framed, false, 'native Inbox is not mistaken for the Hub frame');
-            assert.ok(local.pad >= 72 + 96 + inset, 'local Inbox retains its floating-button clearance');
+            assert.ok(local.pad >= 56 + 96 + inset, 'local Inbox retains its floating-button clearance');
             assert.equal(p.src, src, `${group}: the frame is the Hub page at its constant address`);
             assert.equal(p.heading, NAMES[group], `${group}, 390: the page's heading is still in the page, for a screen reader ${JSON.stringify(p)}`);
             assert.ok(p.headBox && p.headBox[0] <= 1 && p.headBox[1] <= 1, `${group}, 390: but it is not drawn under the folder button (the button names the page) ${JSON.stringify(p)}`);
@@ -77,7 +77,7 @@ const NAMES = { needs: 'Needs you', tasks: 'Tasks', saved: 'Saved' };
             console.log(where + ' ' + JSON.stringify(p));
             if (p.frameBottom > p.navTop + 0.25) failures.push(where + ': frame must end above nav ' + JSON.stringify(p));
             if (Math.abs(p.frameBottom - (p.viewBottom - parseFloat(p.padB))) > 1) failures.push(where + ': frame must fit the remaining content height below the folder strip ' + JSON.stringify(p));
-            assert.equal(parseFloat(p.navPadB), 8 + inset, where + ': safe-area override actually applies');
+            assert.equal(parseFloat(p.navPadB), 4 + inset, where + ': safe-area override actually applies');
             }
             console.log(`PASS 390 ${group}: no heading, edge to edge`);
         }

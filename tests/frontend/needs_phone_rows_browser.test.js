@@ -1,6 +1,6 @@
 // #11671 (the operator, Gmail-style rows on a phone), on the Needs you list (article.nl-row, #22094; the row library since task #22474): a phone's row carries only navigation (its name, the agent's avatar) and its own controls
 // (a question's answers, the ⋯, whose menu the library builds on its first open), every one a 44 px
-// target; a tap opens it; Select in the phone title bar (#top-phone-bar .nl-phone-select) shows each row's check, a check adds the row, and the selection bar (.nl-summary: "N selected", Dismiss, Mark as read, Clear) acts on it,
+// target; a tap opens it; Select in the phone title bar's ⋯ (#top-phone-bar .nl-phone-more-btn, task #26221) shows each row's check, a check adds the row, and the selection bar (.nl-summary: "N selected", Dismiss, Mark as read, Clear) acts on it,
 // one request per item through the same routes as a row's own buttons, one toast with Undo; a selection that does not fit an action turns it off. Review and question rows at 390 and 360 px and a phone-sized window whose
 // pointer is not coarse, real touch through CDP. Retired with the old table (#22094, by design): the long press and the swipe (selection is Select and the check; a file's Dismiss is the bar's; welcome_swipe_browser keeps
 // the welcome swipe), Goal and Task chips in a row (the goal is the row's group heading), and the main list bar's Approve, Save for later, Changes and Mark unread. Team-page Approve confirms remain covered below; main list decisions stay in the file viewer.
@@ -8,6 +8,7 @@ const assert = require('node:assert/strict');
 const { showTasksTab } = require('./helpers/tasks_tab.js');
 const { connect } = require('./agent_view_harness');
 const { removeBoards } = require('./helpers/board_cleanup');
+const { TOUCH_AREA } = require('./helpers/touch_area');
 const BASE = require('./test_base').BASE;
 const { coralReady } = require('./helpers/wait');
 
@@ -63,10 +64,10 @@ const { coralReady } = require('./helpers/wait');
             const bar = () => ev(`(() => { const b = document.querySelector('${T} .nl-summary'); if (!b || !b.getClientRects().length || !/selected/.test(b.textContent)) return null; const r = b.getBoundingClientRect(), btns = [...b.querySelectorAll('button')].filter(x => x.getClientRects().length), tops = btns.map(x => Math.round(x.getBoundingClientRect().top)); return { count: (b.querySelector('strong') || {}).textContent, h: Math.round(r.height), oneLine: Math.max(...tops) - Math.min(...tops) <= 4, small: btns.filter(x => x.getBoundingClientRect().width < 43.5 || x.getBoundingClientRect().height < 43.5).map(x => x.textContent), actions: btns.map(x => ({ label: x.getAttribute('aria-label') || x.textContent, off: x.disabled })) }; })()`);
             const pressBar = label => ev(`[...document.querySelectorAll('${T} .nl-summary button')].find(x => (x.getAttribute('aria-label') || x.textContent) === ${JSON.stringify(label)}).click(); true`);
             const selected = () => ev(`[...document.querySelectorAll('${T} .nl-row.nl-is-selected')].map(r => r.textContent.slice(0, 60))`);
-            const startSelect = async () => { await tapAt(`document.querySelector('#top-phone-bar .nl-phone-select')`); assert.ok(await ev(`[...document.querySelectorAll('${T} .nl-row .nl-check')].every(c => c.getClientRects().length > 0)`), at + 'Select shows every row\'s check'); };
+            const startSelect = async () => { await tapAt(`document.querySelector('#top-phone-bar .nl-phone-more-btn')`); await waitFor(`[...document.querySelectorAll('.nl-phone-more-menu .menu-item')].some(b => b.textContent.trim() === 'Select' && b.getClientRects().length)`, at + 'the ⋯ menu offers Select', 5000); await tapAt(`[...document.querySelectorAll('.nl-phone-more-menu .menu-item')].find(b => b.textContent.trim() === 'Select')`); assert.ok(await ev(`[...document.querySelectorAll('${T} .nl-row .nl-check')].every(c => c.getClientRects().length > 0)`), at + 'Select shows every row\'s check'); };
 
             // a phone row carries only navigation and its own controls, each a 44 px target (the name opens it, the avatar opens its agent, the question's answers, the ⋯)
-            const visible = await ev(`[...document.querySelectorAll('${T} .nl-row button, ${T} .nl-row summary')].filter(b => { const c = b.getBoundingClientRect(); return b.getClientRects().length > 0 && c.width > 2 && c.height > 2 && getComputedStyle(b).visibility !== 'hidden'; }).map(b => ({ label: b.getAttribute('aria-label') || b.textContent, own: b.matches('.ir-name, .ir-agent, .ir-choices button, .ir-more'), small: b.getBoundingClientRect().height < 43.5 }))`);
+            const visible = await ev(`[...document.querySelectorAll('${T} .nl-row button, ${T} .nl-row summary')].filter(b => { const c = b.getBoundingClientRect(); return b.getClientRects().length > 0 && c.width > 2 && c.height > 2 && getComputedStyle(b).visibility !== 'hidden'; }).map(b => ({ label: b.getAttribute('aria-label') || b.textContent, own: b.matches('.ir-name, .ir-agent, .ir-choices button, .ir-more'), small: (${TOUCH_AREA})(b).h < 43.5 /* a 28 px pill's target is its 44 px ::after (task #26221) */ }))`);
             assert.deepEqual(visible.filter(b => !b.own), [], at + 'a phone row carries navigation and its own buttons only: ' + JSON.stringify(visible));
             if (visible.some(b => b.small)) late.push(at + 'every control of a phone row is 44 px tall (library bug L3 while a row\'s name, .ir-name, is not): ' + JSON.stringify(visible.filter(b => b.small))); // said at the end, so the rest of the pass still runs
             assert.equal(await ev(`document.querySelectorAll('${T} .nl-row [data-goal-pill], ${T} .nl-row [data-task-pill]').length`), 0, at + 'no Goal or Task chip in a row: the goal is its group heading');

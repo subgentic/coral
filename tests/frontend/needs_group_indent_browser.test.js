@@ -8,6 +8,7 @@ const BASE = require('./test_base').BASE;
 const { coralReady, framesJs } = require('./helpers/wait');
 const { removeBoards } = require('./helpers/board_cleanup');
 const { swapTheme } = require('./helpers/theme');
+const { TOUCH_AREA } = require('./helpers/touch_area');
 const team = 'indent-' + Date.now().toString(36);
 
 (async () => {
@@ -362,7 +363,7 @@ const team = 'indent-' + Date.now().toString(36);
                     const u0 = document.querySelector('${T} .nl-row[data-depth="0"]');
                     const hits = [...document.querySelectorAll('${T} .nl-row .nl-row-hit')].filter(e => e.getClientRects().length).map(e => ({ depth: e.closest('.ir-row').dataset.depth, ...B(e) }));
                     const btns = [...document.querySelectorAll('${T} .ir-more, ${T} .ir-fold:not(:empty)')].filter(e => e.getClientRects().length).map(B);
-                    const choices = [...document.querySelectorAll('${T} .nl-row[data-depth="0"] .nl-actions .btn')].filter(e => e.getClientRects().length).map(B);
+                    const choices = [...document.querySelectorAll('${T} .nl-row[data-depth="0"] .nl-actions .btn')].filter(e => e.getClientRects().length).map(${TOUCH_AREA}) /* a 28 px pill with its 44 px ::after (task #26221): the touch area is measured */;
                     return {
                         list,
                         goalHasBox: !!goal.querySelector('input[type=checkbox]'),
@@ -383,7 +384,7 @@ const team = 'indent-' + Date.now().toString(36);
                     if (hit.depth === '1') assert.ok(hit.l >= sel.list.l, `${at}indented checkbox hit target stays inside card: ${JSON.stringify({ hit, list: sel.list })}`);
                 }
                 for (const b of sel.btns) assert.ok(b.w >= 44 && b.h >= 44, `${at}more/fold target is >= 44x44: ${JSON.stringify(b)}`);
-                for (const c of sel.choices) assert.ok(c.h >= 44, `${at}ask choice button is >= 44 px tall: ${JSON.stringify(c)}`);
+                for (const c of sel.choices) assert.ok(c.h >= 44, `${at}ask choice button's touch area is >= 44 px tall: ${JSON.stringify(c)}`);
                 await ev(`document.querySelector('.nl-phone-select').click(); true`);
                 await waitFor(`!document.querySelector('${T} .ir-list.ir-selecting')`, `${at}phone Select mode off`, 5000);
 

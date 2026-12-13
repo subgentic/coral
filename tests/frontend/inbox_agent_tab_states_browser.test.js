@@ -7,6 +7,7 @@
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const { removeBoards } = require('./helpers/board_cleanup');
+const { TOUCH_AREA } = require('./helpers/touch_area');
 const BASE = require('./test_base').BASE;
 const { coralReady, framesJs } = require('./helpers/wait');
 
@@ -65,7 +66,7 @@ const QUESTION = 'Tag the release once the gate is green?';
                 }
                 for (const t of [sentBack && 'Sent back file.txt', answered && QUESTION].filter(Boolean)) await waitFor(leafWith(t), `${tag} ${name}: ${t} on screen`, 15000).catch(e => failures.push(e.message)); // a missing row is a finding: the shot and the rest still run
                 // a phone at rest, before its tools open: both tabs show, 44 px high, and the header's Needs you count is Waiting on you's, not the agents' rows (#19904; Codex Designer on task #23162)
-                const rest = !mobile || agentGroup ? null : await ev(`(() => { const tabs = [...document.querySelectorAll('${V} .inbox-needs-tab')].filter(b => b.getClientRects().length), r = b => b.getBoundingClientRect(); return { tabs: tabs.map(b => b.textContent.replace(/\\s+/g, ' ').trim()), low: tabs.filter(b => r(b).height < 44 || r(b).bottom > innerHeight || r(b).top < 0).length, count: (document.querySelector('#top-phone-bar .nl-phone-count')?.textContent || '').trim() }; })()`);
+                const rest = !mobile || agentGroup ? null : await ev(`(() => { const tabs = [...document.querySelectorAll('${V} .inbox-needs-tab')].filter(b => b.getClientRects().length), r = b => b.getBoundingClientRect(); return { tabs: tabs.map(b => b.textContent.replace(/\\s+/g, ' ').trim()), low: tabs.filter(b => (${TOUCH_AREA})(b).h < 43.5 /* a 40 px tab's target is its 44 px ::after (task #26221) */ || r(b).bottom > innerHeight || r(b).top < 0).length, count: (document.querySelector('#top-phone-bar .nl-phone-count')?.textContent || '').trim() }; })()`);
                 if (rest) { const shots = process.env.CORAL_SCREENSHOT_DIR; if (shots) { fs.mkdirSync(shots, { recursive: true }); fs.writeFileSync(`${shots}/agent-tab-${name}-rest-${tag}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); } }
                 if (mobile) await ev(`(() => { const c = document.querySelector('${V} .nl-phone-chip'); if (c && c.getAttribute('aria-expanded') !== 'true') c.click(); return true; })()`); // a phone's tools open from its chip
                 await ev(framesJs(6));
