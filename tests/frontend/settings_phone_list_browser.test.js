@@ -42,7 +42,7 @@ const { coralReady } = require('./helpers/wait');
                 check(s.screen === 'sections' && s.tabs >= 6 && !s.pane && !s.back, `back returns to the list: ${JSON.stringify(s)}`);
                 check(await ev(`document.activeElement && document.activeElement.id === 'settings-tab-agents'`), 'and the keyboard is on the section it came from');
                 await ev(`window.hideSettingsModal(); window.showSettingsModal('agents'); true`);
-                await new Promise(r => setTimeout(r, 500)); // sleep-ok: the dialog fills
+                await waitFor(`(m => m.dataset.screen === 'pane' && !!m.querySelector('.settings-pane:not([hidden])')?.getClientRects().length)(document.getElementById('settings-modal'))`, `${w}: the section asked for is shown`, 5000).catch(() => {}); // the dialog fills: a slow run takes longer than a fixed wait (task #26252); the check below says what is wrong
                 s = await state();
                 check(s.screen === 'pane' && s.pane && s.back && s.title === 'Defaults', `a section asked for opens straight on it, with the way back: ${JSON.stringify(s)}`);
             } else {
