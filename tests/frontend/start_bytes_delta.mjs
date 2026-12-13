@@ -46,7 +46,9 @@ export const ACCEPTED_START_CSS = 106343;
 // Task #26255: Orchestrator approved the +105 gz start-JS raise (2026-12-13 18:33Z, message #334524):
 // mobile.js pinVisible keeps the phone bar and + New on the visible screen. On release/v2146 7a4f2d2df6
 // it measured +101 on top of #26220 (394310 -> 394411, go1.26.11); start CSS -2. Remove once main carries it.
-export const ACCEPTED_START_APP = 394411;
+// Task #26286: Orchestrator approved the +111 gz start-JS raise (2026-12-13 20:57Z): display_panel.js flips the phone's Group and filter sheet state and loads display_sheet.js on first open (394107 -> 394218, go1.26.11); start CSS 0. Remove once main carries it.
+// On release/v2147 on top of v2.1.46 (394411): +111 for #26286, re-measured at the batch head. Remove once main carries it.
+export const ACCEPTED_START_APP = 394522;
 
 export function compare(base, head, acceptedCss = 0, acceptedApp = 0) {
     const grew = head.app > Math.max(base.app, acceptedApp) || head.css > Math.max(base.css, acceptedCss);
