@@ -194,6 +194,9 @@ type Manager struct {
 	links map[string]*Link
 	order []string
 	out   []Message
+
+	pmu     sync.Mutex // guards pending: the request keys of creates whose outcome is not known, in memory only (task #26273)
+	pending map[string]pendingCreate
 }
 
 var hubLinkRE = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
@@ -295,9 +298,11 @@ func (m *Manager) CreateScoped(ctx context.Context, hubLink, team, by, via, agen
 	return m.create(hubLink, team, by, via, agentKey, false)
 }
 
-// CreateScopedNew makes a draft scoped to ONE agent with a new Hub link id that Coral makes: everything is checked first (so the Hub makes nothing for a draft that would be refused), then mint
-// makes the link on the Hub under the new id, and only when it says yes the draft is made. A mint error leaves nothing here.
-func (m *Manager) CreateScopedNew(ctx context.Context, team, by, via, agentKey string, mint func(ctx context.Context, id string) error) (Link, error) {
+// CreateScopedNew makes a draft scoped to ONE agent with a Hub link the Hub makes (task #26273): everything is checked first (so the Hub makes nothing for a draft that would be refused), then mint asks the Hub to make
+// the link under a request key and returns its id, and only when it does the draft is made. A mint error leaves nothing here. The request key is a random v4 UUID made per attempt and kept in memory only, per
+// (via, team, agent): it is sent on the create call and nowhere else, reused only for the repeat of a create whose outcome is not known (a lost reply: ErrCreateUncertain), and dropped on any answer, a refusal or 15
+// minutes. A new click after an answer gets a new key.
+func (m *Manager) CreateScopedNew(ctx context.Context, team, by, via, agentKey string, mint func(ctx context.Context, request string) (string, error)) (Link, error) {
 	if strings.TrimSpace(agentKey) == "" || strings.TrimSpace(team) == "" {
 		return Link{}, ErrBadAgent
 	}
@@ -307,14 +312,67 @@ func (m *Manager) CreateScopedNew(ctx context.Context, team, by, via, agentKey s
 	if m.cfg.LinkActive == nil || !m.cfg.LinkActive(via) {
 		return Link{}, ErrBadVia
 	}
-	id := NewHubLinkID()
-	if id == "" {
+	scope := via + "\x00" + team + "\x00" + agentKey
+	key := m.requestKey(scope)
+	if key == "" {
 		return Link{}, ErrBadHubLink
 	}
-	if err := mint(ctx, id); err != nil {
+	id, err := mint(ctx, key)
+	if err != nil {
+		if !errors.Is(err, ErrCreateUncertain) {
+			m.dropRequestKey(scope)
+		}
 		return Link{}, err
 	}
+	m.dropRequestKey(scope)
+	if !hubIDRE.MatchString(id) { // the Hub's id must be a canonical v4 UUID; nothing is confirmed for any other
+		return Link{}, ErrHubDown
+	}
 	return m.create(id, team, by, via, agentKey, true)
+}
+
+// createKeyTTL is how long a request key is kept: the Hub's replay window.
+const createKeyTTL = 15 * time.Minute
+
+const createKeysMax = 32
+
+type pendingCreate struct {
+	key string
+	at  time.Time
+}
+
+// requestKey is the key for a create of scope: the one kept from a create whose outcome was not known, else a new one.
+func (m *Manager) requestKey(scope string) string {
+	now := m.cfg.Clock.Now()
+	m.pmu.Lock()
+	defer m.pmu.Unlock()
+	if p, ok := m.pending[scope]; ok && now.Sub(p.at) < createKeyTTL {
+		return p.key
+	}
+	key := NewHubLinkID()
+	if key == "" {
+		return ""
+	}
+	if m.pending == nil {
+		m.pending = map[string]pendingCreate{}
+	}
+	for len(m.pending) >= createKeysMax {
+		oldest := ""
+		for k, p := range m.pending {
+			if oldest == "" || p.at.Before(m.pending[oldest].at) {
+				oldest = k
+			}
+		}
+		delete(m.pending, oldest)
+	}
+	m.pending[scope] = pendingCreate{key: key, at: now}
+	return key
+}
+
+func (m *Manager) dropRequestKey(scope string) {
+	m.pmu.Lock()
+	delete(m.pending, scope)
+	m.pmu.Unlock()
 }
 
 // checkAgent says whether key names a team agent that can be shown: it has a key, and is not archived or gone.

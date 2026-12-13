@@ -375,14 +375,34 @@ const PathLinksStop = "/live/v1/links/stop"
 // MaxTeamName is the longest team name the Hub takes on a create.
 const MaxTeamName = 100
 
-// LinkCreator makes a link on the Hub for this computer: the id is a canonical UUID Coral made, team is plain text.
+// LinkCreator makes a link on the Hub for this computer and returns the link's id, which the Hub makes (task #26273). team is plain text; request is a random v4 UUID made for this attempt: the Hub answers the same id
+// to the same computer, team and request for 15 minutes, so a repeat after a lost reply makes no second link.
 type LinkCreator interface {
-	CreateLink(ctx context.Context, via, id, team string) error
+	CreateLink(ctx context.Context, via, team, request string) (string, error)
 }
 
 type createBody struct {
-	ID   string `json:"id"`
-	Team string `json:"team"`
+	Team    string `json:"team"`
+	Request string `json:"request"`
+}
+
+// hubIDRE is what a link id the Hub made must look like: a lower-case canonical version 4 UUID.
+var hubIDRE = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
+
+// parseCreatedLink reads the Hub's create answer: exactly {"link":"<id>"} and nothing else.
+func parseCreatedLink(raw []byte) (string, bool) {
+	var r struct {
+		Link string `json:"link"`
+	}
+	d := json.NewDecoder(bytes.NewReader(raw))
+	d.DisallowUnknownFields()
+	if d.Decode(&r) != nil || d.More() || !hubIDRE.MatchString(r.Link) || bytes.Count(raw, []byte(`"link"`)) != 1 {
+		return "", false
+	}
+	if rest, err := io.ReadAll(d.Buffered()); err != nil || len(bytes.TrimSpace(rest)) != 0 {
+		return "", false
+	}
+	return r.Link, true
 }
 
 // ValidTeamName reports whether team may be sent to the Hub as a link's team: 1 to 100 characters of plain text (no control character).
@@ -399,7 +419,7 @@ func ValidTeamName(team string) bool {
 	return true
 }
 
-// NewHubLinkID makes a canonical (version 4, lower case) UUID for a new Hub link. Every create has a new one: a stopped link's id is never used again.
+// NewHubLinkID makes a canonical (version 4, lower case) random UUID from the system's secure source. It is the request key of a create (task #26273); the Hub makes the link's own id.
 func NewHubLinkID() string {
 	var b [16]byte
 	if _, err := rand.Read(b[:]); err != nil {
@@ -411,37 +431,45 @@ func NewHubLinkID() string {
 	return h[0:8] + "-" + h[8:12] + "-" + h[12:16] + "-" + h[16:20] + "-" + h[20:]
 }
 
+// ErrCreateConflict: the Hub refused the create for this request key (409): the key was used for another team, expired or was revoked. Nothing was made; the next click uses a new key.
+var ErrCreateConflict = errors.New("create_conflict")
+
+// ErrCreateUncertain marks a create whose outcome is not known (no reply, or one that cannot be read): a link may have been made, so the repeat of that click sends the same request key (task #26273). It comes with ErrHubDown.
+var ErrCreateUncertain = errors.New("create_uncertain")
+
 // ErrCreateUnavailable: this Hub does not make links for the computer (an older Hub, the opt-in off, below the version floor, an id collision, or no live capability): the person pastes the link id as before.
 var ErrCreateUnavailable = errors.New("create_unavailable")
 
-// CreateLink asks the Hub to make link id for team. 404 not_live and a Hub with no live capability are ErrCreateUnavailable (fall back to a pasted link id); 429 is *RateLimited; 503 is ErrTryLater; anything
+// CreateLink asks the Hub to make a link for team under the request key and returns the id the Hub made. 404 not_live and a Hub with no live capability are ErrCreateUnavailable (fall back to a pasted link id); 429 is *RateLimited; 503 is ErrTryLater; anything
 // else that is not a 2xx is ErrHubDown. One create at a time per computer.
-func (h TunnelViewerHub) CreateLink(ctx context.Context, via, id, team string) error {
+func (h TunnelViewerHub) CreateLink(ctx context.Context, via, team, request string) (string, error) {
 	if h.Send == nil {
-		return ErrHubDown
+		return "", ErrHubDown
 	}
-	if !hubLinkRE.MatchString(id) || !ValidTeamName(team) {
-		return ErrCreateUnavailable
+	if !hubIDRE.MatchString(request) || !ValidTeamName(team) {
+		return "", ErrCreateUnavailable
 	}
-	b, err := json.Marshal(createBody{ID: id, Team: team})
+	b, err := json.Marshal(createBody{Team: team, Request: request})
 	if err != nil || len(b) > MaxRequestBytes {
-		return ErrCreateUnavailable
+		return "", ErrCreateUnavailable
 	}
 	release, err := lockLink(ctx, "\x00create")
 	if err != nil {
-		return err
+		return "", err
 	}
 	defer release()
 	rep, err := h.Send(ctx, via, PathLinksCreate, b)
 	if errors.Is(err, tunnel.ErrLiveUnsupported) {
-		return ErrCreateUnavailable
+		return "", ErrCreateUnavailable
 	}
 	if err != nil {
-		return ErrHubDown
+		return "", errors.Join(ErrHubDown, ErrCreateUncertain) // the reply may be lost: the caller keeps the request key for a repeat
 	}
 	switch {
 	case rep.Status == http.StatusNotFound && isNotLive(rep.Body):
-		return ErrCreateUnavailable
+		return "", ErrCreateUnavailable
+	case rep.Status == http.StatusConflict:
+		return "", ErrCreateConflict
 	case rep.Status == http.StatusTooManyRequests:
 		d := time.Duration(rep.WaitS) * time.Second
 		if d < time.Second {
@@ -450,16 +478,18 @@ func (h TunnelViewerHub) CreateLink(ctx context.Context, via, id, team string) e
 		if d > 24*time.Hour {
 			d = 24 * time.Hour
 		}
-		return &RateLimited{After: d}
+		return "", &RateLimited{After: d}
 	case rep.Status == http.StatusServiceUnavailable:
 		if isRateLimitedWord(rep.Body) {
-			return ErrHubDown // Live is off on the Hub
+			return "", ErrHubDown // Live is off on the Hub: a refusal
 		}
-		return ErrTryLater // nothing was made
-	case rep.Status == http.StatusOK && isOKBody(rep.Body):
-		return nil
+		return "", ErrTryLater // nothing was made
+	case rep.Status == http.StatusOK:
+		if id, ok := parseCreatedLink(rep.Body); ok {
+			return id, nil
+		}
 	}
-	return ErrHubDown
+	return "", errors.Join(ErrHubDown, ErrCreateUncertain) // an answer this client cannot read: a link may exist, so a repeat keeps the key
 }
 
 // LinkStopper tells the Hub a link was stopped here.

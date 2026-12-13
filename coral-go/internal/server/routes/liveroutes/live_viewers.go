@@ -507,22 +507,22 @@ const createUnavailableText = "Paste the link id from the Hub"
 // SetLinkCreator wires the call that makes a link on the Hub.
 func (lh *LiveHandler) SetLinkCreator(c live.LinkCreator) { lh.linkCreator = c }
 
-// createOnHub makes a one-agent draft whose Hub link Coral made, new each time.
+// createOnHub makes a one-agent draft whose Hub link the Hub made under a request key (task #26273).
 func (lh *LiveHandler) createOnHub(ctx context.Context, m *live.Manager, team, via, agentKey string) (live.Link, error) {
 	if lh.linkCreator == nil {
 		return live.Link{}, live.ErrCreateUnavailable
 	}
-	return m.CreateScopedNew(ctx, team, "Operator", via, agentKey, func(ctx context.Context, id string) error {
+	return m.CreateScopedNew(ctx, team, "Operator", via, agentKey, func(ctx context.Context, request string) (string, error) {
 		ctx, cancel := context.WithTimeout(ctx, hubTimeout)
 		defer cancel()
-		return lh.linkCreator.CreateLink(ctx, via, id, team)
+		return lh.linkCreator.CreateLink(ctx, via, team, request)
 	})
 }
 
 // createFail answers the errors of a create: the Hub's own states by the viewer words, the rest as any Live error.
 func createFail(w http.ResponseWriter, err error) {
 	var rl *live.RateLimited
-	if errors.Is(err, live.ErrCreateUnavailable) || errors.Is(err, live.ErrTryLater) || errors.Is(err, live.ErrHubDown) || errors.As(err, &rl) {
+	if errors.Is(err, live.ErrCreateUnavailable) || errors.Is(err, live.ErrCreateConflict) || errors.Is(err, live.ErrTryLater) || errors.Is(err, live.ErrHubDown) || errors.As(err, &rl) {
 		viewerFail(w, err)
 		return
 	}
