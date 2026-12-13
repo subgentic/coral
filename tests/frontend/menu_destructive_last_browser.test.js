@@ -11,7 +11,7 @@ const { coralReady } = require('./helpers/wait');
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const shot = require('./helpers/browser_shot')(Page);
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE }); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Page.addScriptToEvaluateOnNewDocument({ source: `window.__qaSeed = [{ name: 'dm-a', prefix: 'A', n: 2, sleeping: false, board_project: 'dm-team', session_id: 'dm-a-id' }, { name: 'dm-b', prefix: 'B', n: 2, sleeping: false, board_project: 'dm-team', session_id: 'dm-b-id' }];` });
         for (const [w, h, mobile] of [[1280, 900, false], [390, 844, true]]) {
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });

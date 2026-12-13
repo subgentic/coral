@@ -20,7 +20,7 @@ const { connect } = require('./agent_view_harness');
     ];
     const shots = process.env.CORAL_SCREENSHOT_DIR;
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE }); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Emulation.setTimezoneOverride({ timezoneId: 'UTC' });
         for (const [width, mobile, root] of [[1280, false, '#live-sessions-list'], [390, true, '#mobile-session-list']]) {
             await Emulation.setDeviceMetricsOverride({ width, height: 900, deviceScaleFactor: 1, mobile });

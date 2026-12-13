@@ -15,7 +15,7 @@ const { themeJs } = require('./helpers/theme');
         fs.writeFileSync(path.join(process.env.CORAL_SCREENSHOT_DIR, name + '.png'), Buffer.from(data, 'base64'));
     };
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE }); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const width of [1280, 390]) for (const theme of ['light', 'dark']) {
             await Emulation.setDeviceMetricsOverride({ width, height: 900, deviceScaleFactor: 1, mobile: width === 390 });
             await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install();
@@ -26,8 +26,8 @@ const { themeJs } = require('./helpers/theme');
             await shot(tag + '-footer');
             if (width === 390) {
                 assert.equal(await ev(`document.querySelector('.sidebar-footer').checkVisibility()`), false, 'phone retains its own FAB');
-                await waitFor(`document.getElementById('phone-fab').checkVisibility()`, 'phone FAB visible');
-                await ev(`document.getElementById('phone-fab').click(); true`);
+                await waitFor(`!!window.__phoneCreate()?.checkVisibility()`, 'phone FAB visible');
+                await ev(`window.__phoneCreate().click(); true`);
                 await waitFor(`!document.getElementById('phone-fab-menu').hidden`, 'phone New menu');
                 const types = await ev(`[...document.querySelectorAll('#phone-fab-menu [data-on-click="phone-fab-new"]')].map(b => b.dataset.arg)`);
                 assert.deepEqual(types, ['agent', 'team'], 'phone creation options unchanged');
