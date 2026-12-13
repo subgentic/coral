@@ -38,3 +38,8 @@
 .feedback-images-msg { color: var(--error-text); }
 .feedback-images-msg:empty { display: none; }
 .feedback-dialog.feedback-dropping { outline: 2px dashed var(--accent, var(--border)); outline-offset: -6px; }
+/* A phone: every tap target is at least 44 px tall (#675) */
+@media (max-width: 639px) {
+    .feedback-dialog label.feedback-kind, .feedback-dialog label.feedback-check, .feedback-dialog .feedback-thumb .btn { min-height: 44px; }
+    .feedback-included summary { box-sizing: border-box; min-height: 44px; padding-block: 12px; }
+}

@@ -243,6 +243,11 @@ const EMAIL = 'feedback@example.com';
         await submit();
         await waitFor(`/not taking feedback yet/.test(document.querySelector('#feedback-dialog .feedback-status')?.textContent || '')`, 'feedback off on the Hub', 10000);
         check('feedback off on the Hub: said, with the email offered', /Coral Hub is not taking feedback yet\. You can also email us instead\./.test((await dialog()).status));
+        stub = { post: { code: 503, body: { error: 'Coral Hub could not take the feedback just now', code: 'hub_busy' } } };
+        await submit();
+        await waitFor(`/could not take the feedback just now/.test(document.querySelector('#feedback-dialog .feedback-status')?.textContent || '')`, 'the Hub busy', 10000);
+        s = await dialog();
+        check('the Hub could not take it now (hub_busy): said, with a later retry and the email offered; the form is kept', s.status === 'Coral Hub could not take the feedback just now. Try again later. You can also email us instead.' && s.send, s.status);
         let before = posts.length;
         await ev(`(() => { const r = document.getElementById('feedback-reply'); r.value = 'josé@example.com'; r.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
         await submit();
@@ -292,6 +297,13 @@ const EMAIL = 'feedback@example.com';
         await waitFor(`!!document.getElementById('feedback-dialog')?.open && !!document.querySelector('#feedback-dialog .feedback-included-list li')`, 'the dialog from the phone menu', 10000);
         await shot('phone');
         check('a phone: the menu entry opens the dialog', !!(await dialog())?.open);
+        await pick([['phone.png', 'image/png']]);
+        await waitFor(`!!document.querySelector('#feedback-dialog .feedback-thumb .btn')`, 'the phone thumbnail', 5000);
+        const taps = await ev(`(() => { const d = document.getElementById('feedback-dialog'), h = n => Math.round(n.getBoundingClientRect().height);
+            return { width: window.innerWidth, kinds: [...d.querySelectorAll('label.feedback-kind')].map(h), check: [...d.querySelectorAll('label.feedback-check')].map(h),
+                remove: [...d.querySelectorAll('.feedback-thumb .btn')].map(h), summary: [...d.querySelectorAll('.feedback-included summary')].map(h) }; })()`);
+        const tall = a => a.length > 0 && a.every(x => x >= 44);
+        check('a phone (390 px): the Bug report and Feedback rows, Include diagnostics, Remove and What\'s included are each at least 44 px tall', taps.width === 390 && taps.kinds.length === 2 && tall(taps.kinds) && tall(taps.check) && tall(taps.remove) && tall(taps.summary), JSON.stringify(taps));
     } finally { await client.close(); }
     const failed = results.filter(r => !r).length;
     console.log(failed ? `FAIL ${failed} of ${results.length}` : `PASS all ${results.length}`);
