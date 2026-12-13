@@ -43,8 +43,10 @@ const TEAM = `header-${Date.now() % 100000}`;
             for (const [tab, name] of [['agents', 'Agents'], ['skills', 'Skills']]) {
                 await ev(`window.switchNavTab('${tab}'); true`); await settle(200);
                 const host = tab === 'agents' ? '#mobile-agent-list .phone-bar' : '#top-phone-bar';
-                await check(tag, name, host, '.phone-menu-btn', '.phone-bar-title', '.phone-account-btn');
-                const heading = await measure(host, '.phone-menu-btn', '.phone-bar-title', '.phone-account-btn');
+                if (tab === 'skills') await waitFor(`!!document.getElementById('phone-library-more')`, 'Skills compact header');
+                const headerAction = tab === 'skills' ? '#phone-library-more' : '.phone-account-btn';
+                await check(tag, name, host, '.phone-menu-btn', '.phone-bar-title', headerAction);
+                const heading = await measure(host, '.phone-menu-btn', '.phone-bar-title', headerAction);
                 if (heading?.text !== name) failures.push({ tag, name, label: heading?.text });
                 if (tab === 'agents') {
                     const toolsFit = await ev(`(() => { const bar = document.querySelector('#mobile-agent-list .phone-bar'), q = bar.querySelector('input').getBoundingClientRect(), b = bar.querySelector('[data-display-button]')?.getBoundingClientRect(); return !!b && Math.abs((b.top + b.bottom - q.top - q.bottom) / 2) <= 2 && b.left >= q.right - 1 && b.right <= bar.getBoundingClientRect().right + 1; })()`);

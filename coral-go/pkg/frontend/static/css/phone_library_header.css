@@ -1,0 +1,30 @@
+/* Only the two top-level libraries on portrait phones; desktop stays native. */
+@media (max-width: 639px) {
+    .phone-library-active #top-phone-bar[data-find] { grid-template-columns: 44px minmax(0, 1fr) 44px auto; gap: 0; }
+    .phone-library-active #top-phone-bar .phone-account-btn { display: none; }
+    .phone-library-actions { grid-column: 4; grid-row: 1; display: flex; align-items: center; gap: 4px; }
+    .phone-library-actions .task-more-btn { width: 44px; min-width: 44px; height: 44px; padding: 0; }
+    .phone-library-actions .phone-library-primary { min-height: 44px; padding: 0 12px; border-radius: var(--radius-xl); white-space: nowrap; }
+    .phone-library-active #phone-fab { display: none; }
+    .phone-library-active .page-header.list-bar-search-row.gt-toolbar > .inbox-folder-head,
+    .phone-library-active .page-header.list-bar-search-row.gt-toolbar > .page-header-actions,
+    .phone-library-active .page-header.list-bar-search-row.gt-toolbar > .page-info,
+    .phone-library-active .page-header.list-bar-search-row.gt-toolbar > .team-tb-pills,
+    .phone-library-active .page-header.list-bar-search-row.gt-toolbar > .team-tb-filter,
+    .phone-library-active .page-header.list-bar-search-row.gt-toolbar > .skills-show,
+    .phone-library-active .page-header.list-bar-search-row.gt-toolbar > .list-bar-toggle { display: none; }
+    .phone-library-active .page-header.list-bar-search-row.gt-toolbar { padding: 0; margin: 0; min-height: 0; gap: 0; }
+    .phone-library-active .page-header::before { display: none; }
+    .phone-library-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 42px; padding: 0 14px; border-bottom: 1px solid var(--border-color); }
+    .phone-library-controls .btn { min-height: 44px; border-radius: var(--radius-xl); white-space: nowrap; background: var(--bg-tertiary); }
+    .phone-library-active .skills-view { padding: 0; }
+    body.phone-library-active #group-table-view { padding: 0; }
+    body.phone-library-active .inbox-folder-toolbar.list-bar-bar { padding: 0; gap: 0; }
+    body.phone-library-active header.top-bar { padding-block: env(safe-area-inset-top, 0px) 0; }
+    .phone-library-active .view-list .view-list-nav { margin-bottom: 0; }
+    .phone-library-more, .phone-library-create, .phone-library-sort, .phone-library-filter { position: relative; }
+    .phone-library-more > .btn { border: 0; background: transparent; border-radius: 50%; }
+    .phone-library-filter > .btn { color: var(--accent); border-color: var(--accent); }
+}
+
+@media (min-width: 640px) { .phone-library-controls, .phone-library-actions { display: none; } }
