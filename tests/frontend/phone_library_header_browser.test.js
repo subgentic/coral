@@ -45,6 +45,12 @@ const STUB = `(() => {
     assert.equal(await ev(`document.querySelector('#top-phone-bar .phone-library-primary').getBoundingClientRect().height`),30,'compact primary matches the mock');
     assert.ok(await ev(`(()=>{const t=(${TOUCH_AREA})(document.querySelector('#top-phone-bar .phone-library-primary'));return t.w>=44&&t.h>=44;})()`),'compact primary retains its 44 px touch area'); assert.ok(touches.every(t=>t.after&&t.w>=44&&t.h>=44),'compact chips retain 44 px touch areas: '+JSON.stringify(touches));
     assert.ok(await ev(`[...document.querySelectorAll('.phone-library-controls > span > button')].every(e=>{const a=(${TOUCH_AREA})(e),mx=(a.l+a.r)/2,my=(a.t+a.b)/2;return [[a.l+1,my],[a.r-1,my],[mx,a.t+1],[mx,a.b-1]].every(([x,y])=>document.elementFromPoint(x,y)?.closest('button')===e);})`),'chip touch areas receive taps at every edge');
+    if(tab==='skills') {
+     const inset=await ev(`(()=>{const h=document.querySelector('#skills-view'),r=h.querySelector('.dt-row'),time=r.querySelector('.dt-mail-time, .ir-native-time time, .dt-time, time');const a=r.getBoundingClientRect(),t=time?.getBoundingClientRect();return {left:parseFloat(getComputedStyle(h).paddingLeft),right:parseFloat(getComputedStyle(h).paddingRight),rowLeft:a.left,rowRight:a.right,timeLeft:t?.left,timeRight:t?.right};})()`);
+     assert.equal(inset.left,16,'Skills keeps its list side padding'); assert.equal(inset.right,16,'Skills keeps its right list padding');
+     assert.ok(inset.rowLeft>=16 && inset.rowRight<=width-16,'Skills row stays inside its padded list: '+JSON.stringify(inset));
+     assert.ok(inset.timeLeft>=16 && inset.timeRight<=width-16,'the full Skills date fits: '+JSON.stringify(inset));
+    }
     await shot(`phone-library-${tab}-${width}`);
     await ev(`document.querySelector('#top-phone-bar .phone-bar-find').click()`);
     await waitFor(`document.activeElement.matches('.phone-bar-search')`,'search focuses');
