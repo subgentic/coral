@@ -18,7 +18,10 @@ func bgFIFOEscape(t *testing.T, root, good string) {
 	fifo := filepath.Join(filepath.Dir(good), "bk7.output")
 	require.NoError(t, syscall.Mkfifo(fifo, 0o600))
 	done := make(chan error, 1)
-	go func() { _, _, err := readBackgroundOutputTail(filepath.ToSlash(fifo), "bk7", bgSID, 1024); done <- err }()
+	go func() {
+		_, _, err := readBackgroundOutputTail(filepath.ToSlash(fifo), "bk7", bgSID, 1024, bgRootsFor(root))
+		done <- err
+	}()
 	select {
 	case err := <-done:
 		assert.ErrorIs(t, err, errBgOutputRefused)
