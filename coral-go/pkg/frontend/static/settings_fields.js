@@ -2,6 +2,7 @@ import { importOnce } from './import_once.js';
 import { isCloud } from './server_base.js';
 import { state } from './state.js';
 import { browserLocal } from './safe_storage.js';
+import { drawPicker as drawTextSizePicker } from './text_size_picker.js'; // drawn with the rows (task #26252)
 const { TERMINAL_BACKEND_IDS, backendHint } = await importOnce('./terminal_backend.js');
 export { TERMINAL_BACKEND_IDS, backendHint };
 /* The main Settings' rows as fields (#7744, #7838): each group of the Settings dialog is a list of fields drawn by settings_view (the same rows as the team Settings), into the pane's own host. The ids are the contract
@@ -14,7 +15,7 @@ const AGENT_TYPE_OPTIONS = [{ value: 'claude', label: 'Claude' }, { value: 'agy'
 const GENERAL_FIELDS = [
     { key: 'theme', type: 'select', id: 'settings-theme', labelId: 'settings-theme-label', label: 'Theme', options: THEME_OPTIONS,
         action: { label: 'Customize theme', icon: 'palette', small: true, className: 'settings-theme-btn', setup: el => el.setAttribute('data-on-click', 'm-hide-settings-modal-then-show-theme-configurator') } },
-    { key: 'text_size', type: 'custom', label: 'Text size', wide: true, render: slot => { const load = () => importOnce('./text_size.js', 'the text size control').then(m => m.drawPicker(slot)).catch(() => {}); if (typeof IntersectionObserver !== 'function') { load(); return; } const io = new IntersectionObserver(seen => { if (seen.some(e => e.isIntersecting)) { io.disconnect(); load(); } }, { rootMargin: '200px' }); io.observe(slot); } }, // this browser's own: applied at once, nothing of it is saved on the server (#23921); its module is fetched when the field is near the view, so opening Settings does not load it (task #24043)
+    { key: 'text_size', type: 'custom', label: 'Text size', wide: true, render: slot => { drawTextSizePicker(slot); const load = () => importOnce('./text_size.js', 'the text size control').catch(() => {}); if (typeof IntersectionObserver !== 'function') { load(); return; } const io = new IntersectionObserver(seen => { if (seen.some(e => e.isIntersecting)) { io.disconnect(); load(); } }, { rootMargin: '200px' }); io.observe(slot); } }, // this browser's own: applied at once, nothing of it is saved on the server (#23921). The picker is drawn with the rows, so its late arrival no longer moves the rows under it (task #26252). The module that redraws an open terminal at a new size, text_size.js, is still fetched only when the field is near the view (task #24043)
     { key: 'row_size', type: 'custom', label: 'Row size', help: 'How every list draws its rows, on this computer. A phone always uses Normal.', render: slot => importOnce('./row_size.js', 'the row size control').then(m => m.drawPicker(slot)).catch(() => {}) },
     { key: 'default_agent_type', type: 'select', id: 'settings-agent-type', labelId: 'settings-agent-type-label', label: 'Default agent type', options: AGENT_TYPE_OPTIONS },
     { key: 'group_by_team', type: 'toggle', id: 'settings-group-by-team', label: 'Group agents by team', help: 'Teammates sit together under their team name.', setup: el => el.setAttribute('data-on-change', 'm-toggle-group-by-team') },
