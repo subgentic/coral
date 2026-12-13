@@ -78,7 +78,7 @@ const { coralReady } = require('./helpers/wait');
             assert.ok(primary.w>=44 && primary.h>=44 && primary.name==='New job' && primary.fab==='none',tag+': top-bar New replaces the FAB '+JSON.stringify(primary));
             await ev(`document.querySelector('#top-phone-bar .phone-library-primary').click()`);
             await waitFor(`!!document.getElementById('job-modal')?.getClientRects().length`,'top-bar New opens the job form');
-            await ev(`import((window.__coralStatic||'/static/')+'job_form.js').then(m=>m.hideJobModal()).then(()=>true)`);
+            await ev(`window.hideJobModal(); true`);
             await ev(`[...document.querySelectorAll('${host} .view-list-item')].find(b => /Workflows/.test(b.textContent)).click(); true`);
             await waitFor(`[...document.querySelectorAll('${host} .view-list-item')].find(b => /Workflows/.test(b.textContent))?.getAttribute('aria-current') === 'true'`, `${tag}: the Workflows tab is current`, 6000);
             await shot(`model-a-automations-${w}-${fs}-${theme}`);
