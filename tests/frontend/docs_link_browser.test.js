@@ -48,6 +48,19 @@ const VIEWS = [
                     for (const theme of ['dark', 'light']) { await setTheme(ev, theme); await shot(`${name}-${w}-${theme}`); }
                     continue;
                 }
+                if (mobile && name.startsWith('automations-')) {
+                    await waitFor(`!!document.getElementById('phone-library-more')`,at+'top-bar More');
+                    await ev(`document.getElementById('phone-library-more').click()`);
+                    await waitFor(`!document.getElementById('phone-library-more-menu').hidden`,at+'More opens');
+                    const label = `Docs: ${page}`;
+                    const docs = await ev(`[...document.querySelectorAll('#phone-library-more-menu button')].filter(b=>b.textContent===${JSON.stringify(label)}).map(b=>{const r=b.getBoundingClientRect();return {w:r.width,h:r.height,l:r.left,r:r.right};})()`);
+                    assert.equal(docs.length,1,at+'one Docs action in More');
+                    assert.ok(docs[0].h>=44 && docs[0].l>=0 && docs[0].r<=w,at+'Docs is a visible touch target');
+                    await ev(`[...document.querySelectorAll('#phone-library-more-menu button')].find(b=>b.textContent===${JSON.stringify(label)}).click()`);
+                    await waitFor(`location.pathname === '/docs/${topic}'`,at+'Docs opens '+topic,10000);
+                    await waitFor(`document.body.getAttribute('data-nav-tab') === 'docs' && document.querySelector('#docs-view')?.textContent.length > 200`,at+'the page is read',10000);
+                    continue;
+                }
                 await waitFor(`${visible}.length === 1`, at + 'one Docs button', 15000);
                 const b = await ev(`(() => { const e = ${visible}[0], r = e.getBoundingClientRect(); const head = e.closest('.page-header, .queue-tab-head'), t = head?.querySelector(':scope > h2')?.getBoundingClientRect(); return { text: e.textContent.trim(), label: e.getAttribute('aria-label'), topic: e.dataset.docsTopic, right: r.right, top: r.top, w: r.width, h: r.height, vw: innerWidth, head: head?.className || '', titleRow: t ? r.top < t.bottom && r.bottom > t.top : null }; })()`);
                 assert.equal(b.text, 'menu_book', at + 'the button is the Docs icon (the Docs tab\'s book), named by its label');

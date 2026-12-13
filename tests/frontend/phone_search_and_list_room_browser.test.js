@@ -22,14 +22,16 @@ const BASE = require('./test_base').BASE;
    await waitFor(`document.querySelectorAll('#group-table-view button.dt-primary').length===14`,'jobs',15000);
    await ev(framesJs(5));
    const searches=await ev(`[...document.querySelectorAll('input[type=search]')].filter(e=>e.getClientRects().length).map(e=>e.placeholder)`);
-   if(width===390){checks.push(['Automations has one search',searches.length===1,searches]);
-    const header=await ev(`(()=>{const row=document.querySelector('#group-table-view .page-header'),head=row.querySelector('.inbox-folder-head'),more=row.querySelector('.page-header-more'),filter=row.querySelector('.list-bar-toggle');return [head,more,filter].map(e=>{const r=e.getBoundingClientRect();return {w:r.width,h:r.height,cy:r.top+r.height/2};});})()`);
-    checks.push(['More and Filters inline with visible folder header',header.every(r=>r.w>10&&r.h>10)&&Math.max(...header.map(r=>r.cy))-Math.min(...header.map(r=>r.cy))<3,header]);
+   if(width===390){checks.push(['Automations search is folded',searches.length===0,searches]);
+    const header=await ev(`(()=>{const bar=document.getElementById('top-phone-bar'),fields=document.querySelector('.phone-library-controls');return {title:bar.querySelector('.phone-bar-title').textContent,more:!!bar.querySelector('#phone-library-more'),primary:!!bar.querySelector('.phone-library-primary'),row:fields.getBoundingClientRect().height,find:!!bar.querySelector('.phone-bar-find')};})()`);
+    checks.push(['compact top bar and 42 px filters',header.title==='Automations'&&header.more&&header.primary&&header.find&&header.row===42,header]);
    }
    await shot('automations-'+width);
    if(width===390){
-    const end=await ev(`(async()=>{const last=[...document.querySelectorAll('#group-table-view button.dt-primary')].at(-1);let sc=last.parentElement;while(sc&&!(sc.scrollHeight>sc.clientHeight+4&&/(auto|scroll)/.test(getComputedStyle(sc).overflowY)))sc=sc.parentElement;sc=sc||document.scrollingElement;sc.scrollTop=sc.scrollHeight;await ${framesJs(2)};const row=last.closest('.dt-row,.ir-row,tr')||last;return {rowBottom:row.getBoundingClientRect().bottom,fabTop:document.getElementById('phone-fab').getBoundingClientRect().top};})()`);
-    checks.push(['last job clears New',end.rowBottom<=end.fabTop,end]);await shot('automations-end-'+width);
+    const end=await ev(`(async()=>{const last=[...document.querySelectorAll('#group-table-view button.dt-primary')].at(-1);let sc=last.parentElement;while(sc&&!(sc.scrollHeight>sc.clientHeight+4&&/(auto|scroll)/.test(getComputedStyle(sc).overflowY)))sc=sc.parentElement;sc=sc||document.scrollingElement;sc.scrollTop=sc.scrollHeight;await ${framesJs(2)};const row=last.closest('.dt-row,.ir-row,tr')||last;return {rowBottom:row.getBoundingClientRect().bottom,navTop:document.getElementById('phone-nav').getBoundingClientRect().top};})()`);
+    checks.push(['last job clears bottom navigation',end.rowBottom<=end.navTop,end]);await shot('automations-end-'+width);
+    await ev(`document.querySelector('#top-phone-bar .phone-bar-find').click()`);
+    await waitFor(`!!document.querySelector('#top-phone-bar .phone-bar-search')?.getClientRects().length`,'library search opens');
     await ev(`(()=>{const q=[...document.querySelectorAll('.phone-bar-search')].find(e=>e.getClientRects().length);q.value='Daily check 14';q.dispatchEvent(new Event('input',{bubbles:true}));return true;})()`);
     await waitFor(`document.querySelectorAll('#group-table-view button.dt-primary').length===1`,'phone search filters jobs',10000);
     await ev(`(()=>{const q=[...document.querySelectorAll('.phone-bar-search')].find(e=>e.getClientRects().length);q.value='';q.dispatchEvent(new Event('input',{bubbles:true}));return true;})()`);await waitFor(`document.querySelectorAll('#group-table-view button.dt-primary').length===14`,'clear phone search',10000);

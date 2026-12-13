@@ -22,8 +22,10 @@ const { coralReady } = require('./helpers/wait');
         await ev(`document.querySelector('.phone-bar-find').click(); true`);
         await waitFor(`[...document.querySelectorAll('.phone-bar-search')].some(e => e.getClientRects().length && e.placeholder === 'Search Needs you')`, 'the magnifier opens the Needs you search', 8000);
         check(await ev(`document.querySelector('#inbox-needs-search').getClientRects().length === 0`), 'the Inbox page\'s own box is not drawn: the pill is the only search');
-        // Automations: the pill is a search field with a name and a 44 px height
+        // Automations: the magnifier opens a search field with a name and a 44 px height
         await ev(`window.switchNavTab('automations'); true`);
+        await waitFor(`document.querySelector('#top-phone-bar .phone-bar-find')?.getAttribute('aria-label') === 'Search Automations'`, 'Automations magnifier');
+        await ev(`document.querySelector('#top-phone-bar .phone-bar-find').click()`);
         await waitFor(`[...document.querySelectorAll('.phone-bar-search')].some(e => e.getClientRects().length && /Automations/.test(e.placeholder))`, 'Automations has a search in its bar', 8000);
         let f = await field();
         check(f && /^Search /.test(f.placeholder) && f.h >= 44 && f.label === f.placeholder + ' from the top bar', 'the pill is a search field with a name and a 44 px height: ' + JSON.stringify(f));
@@ -39,6 +41,8 @@ const { coralReady } = require('./helpers/wait');
         f = await field();
         check(f && f.value === '', 'Docs does not carry the Automations words: ' + JSON.stringify(f));
         await ev(`window.switchNavTab('automations'); true`);
+        await waitFor(`document.querySelector('#top-phone-bar .phone-bar-find')?.getAttribute('aria-label') === 'Search Automations'`, 'Automations search restored');
+        await ev(`document.querySelector('#top-phone-bar .phone-bar-find').click()`);
         await waitFor(`[...document.querySelectorAll('.phone-bar-search')].some(e => e.getClientRects().length && e.value === 'abc')`, 'Automations keeps its words', 8000);
         assert.equal(found.length, 0, '\n' + found.join('\n'));
         console.log('PASS the phone bar is a search field on a screen that has a search');

@@ -19,13 +19,13 @@
     .phone-library-active .phone-library-controls .btn { position: relative; min-height: 30px; padding-block: 0; border-radius: var(--radius-xl); white-space: nowrap; background: var(--bg-tertiary); }
     .phone-library-controls .btn::after { content: ''; position: absolute; top: 50%; left: 50%; width: calc(100% + 4px); min-width: 44px; height: 44px; transform: translate(-50%, -50%); }
     .phone-library-active .skills-view { padding: 0; }
-    body.phone-library-active #group-table-view { padding: 0; }
+    body.phone-library-active #group-table-view { padding-top: 0; padding-inline: 0; }
     body.phone-library-active .inbox-folder-toolbar.list-bar-bar { padding: 0; gap: 0; }
     body.phone-library-active header.top-bar { padding-block: env(safe-area-inset-top, 0px) 0; }
     .phone-library-active .view-list .view-list-nav { margin-bottom: 0; }
     .phone-library-more, .phone-library-create, .phone-library-sort, .phone-library-filter { position: relative; }
     .phone-library-more > .btn { border: 0; background: transparent; border-radius: 50%; }
-    .phone-library-filter > .btn { color: var(--accent); border-color: var(--accent); }
+    .phone-library-filter > .btn { color: var(--accent-secondary); border-color: var(--accent); }
 }
 
 @media (min-width: 640px) { .phone-library-controls, .phone-library-actions { display: none; } }

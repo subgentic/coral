@@ -73,14 +73,13 @@ const { coralReady } = require('./helpers/wait');
             // a counts badge is whole inside its tab (not clipped at 200% text)
             const clipped = await ev(`[...document.querySelectorAll('${host} .view-list-item')].filter(b => b.getClientRects().length).map(b => { const c = b.querySelector('.view-list-count'); if (!c) return false; const tr = b.getBoundingClientRect(), cr = c.getBoundingClientRect(); return cr.top < tr.top - 0.5 || cr.bottom > tr.bottom + 0.5; })`);
             assert.ok(clipped.every(x => !x), `${tag}: a tab's count is whole inside the tab: ` + JSON.stringify(clipped));
-            // the + makes a job or a workflow; the toolbar's create buttons are not drawn on a phone
-            const fab = await ev(`(() => { const f = window.__phoneCreate(), r = f.getBoundingClientRect(); return { shown: getComputedStyle(f).display !== 'none', w: Math.round(r.width), h: Math.round(r.height), kind: document.body.getAttribute('data-phone-fab'), toolbar: [...document.querySelectorAll('.automations-create')].some(e => e.getClientRects().length > 0) }; })()`);
-            assert.ok(fab.shown && fab.w >= 44 && fab.h >= 44 && fab.kind === 'automations' && !fab.toolbar, `${tag}: Automations has the + and no inline create button: ` + JSON.stringify(fab));
-            await ev(`window.__phoneCreate().click(); true`);
-            await waitFor(`!document.getElementById('phone-fab-menu').hidden`, `${tag}: the + opens its menu`, 4000);
-            const menu = await ev(`[...document.querySelectorAll('#phone-fab-menu [role=menuitem]')].map(b => b.textContent.trim())`);
-            assert.ok(menu.includes('New job') && menu.includes('New workflow'), `${tag}: the + offers New job and New workflow: ` + JSON.stringify(menu));
-            await ev(`document.body.click(); true`);
+            // Approved Automations header: top-bar New replaces this screen's floating +.
+            await waitFor(`!!document.querySelector('#top-phone-bar .phone-library-primary')`, 'top-bar New');
+            const primary = await ev(`(()=>{const b=document.querySelector('#top-phone-bar .phone-library-primary'),r=b.getBoundingClientRect();return {w:r.width,h:r.height,name:b.getAttribute('aria-label'),fab:getComputedStyle(document.getElementById('phone-fab')).display};})()`);
+            assert.ok(primary.w>=44 && primary.h>=44 && primary.name==='New job' && primary.fab==='none',tag+': top-bar New replaces the FAB '+JSON.stringify(primary));
+            await ev(`document.querySelector('#top-phone-bar .phone-library-primary').click()`);
+            await waitFor(`!!document.getElementById('job-modal')?.getClientRects().length`,'top-bar New opens the job form');
+            await ev(`import((window.__coralStatic||'/static/')+'job_form.js').then(m=>m.hideJobModal()).then(()=>true)`);
             await ev(`[...document.querySelectorAll('${host} .view-list-item')].find(b => /Workflows/.test(b.textContent)).click(); true`);
             await waitFor(`[...document.querySelectorAll('${host} .view-list-item')].find(b => /Workflows/.test(b.textContent))?.getAttribute('aria-current') === 'true'`, `${tag}: the Workflows tab is current`, 6000);
             await shot(`model-a-automations-${w}-${fs}-${theme}`);
