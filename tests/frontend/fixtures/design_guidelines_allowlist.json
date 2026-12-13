@@ -128,6 +128,10 @@
   "coral-go/pkg/frontend/static/css/output.css": {
    "radius: 2px": 3
   },
+  "coral-go/pkg/frontend/static/css/phone_library_header.css": {
+   "height: .phone-library-active .phone-library-controls .btn { min-height: 30px }": 1,
+   "height: .phone-library-controls { min-height: 42px }": 1
+  },
   "coral-go/pkg/frontend/static/css/pictures.css": {
    "height: .artifact-review-form textarea { min-height: 4.5em }": 1,
    "height: .inbox-ask-subjects .btn { min-height: 28px }": 1
@@ -189,6 +193,7 @@
   }
  },
  "approved_mock_exceptions": {
-  "coral-go/pkg/frontend/static/css/chat_ref_preview.css": "Operator-approved mock #22764, coral://artifacts/36cef83160cf246d38585dc6a8fc88bd4049d7634e0182eb72fff48034a5f235: round state/priority pills,16px sheet top corners,2px grab handle. Exact computed shapes pinned by chat_ref_preview_browser."
+  "coral-go/pkg/frontend/static/css/chat_ref_preview.css": "Operator-approved mock #22764, coral://artifacts/36cef83160cf246d38585dc6a8fc88bd4049d7634e0182eb72fff48034a5f235: round state/priority pills,16px sheet top corners,2px grab handle. Exact computed shapes pinned by chat_ref_preview_browser.",
+  "coral-go/pkg/frontend/static/css/phone_library_header.css": "Task #26250 approved proposal 5, coral://artifacts/198e368918200ec716558fe82434383063c8f6a453bf93c94274c566c36c4ace; Orchestrator 2026-12-13 17:08 explicitly requires a 42px visible row with compact controls and 44px pseudo-element touch targets. phone_library_header_browser pins visible row and touch geometry at 390 and 360."
  }
 }
