@@ -79,8 +79,9 @@ const STUB = `(() => {
     await waitFor(`document.getElementById('phone-library-sort').textContent.includes('↓')`,'reverse order reflected');
     await ev(`document.getElementById('phone-library-filter').click()`);
     await waitFor(`!document.getElementById('phone-library-filter-menu').hidden`,'filter reopens');
-    await ev(`[...document.querySelectorAll('#phone-library-filter-menu button')].find(b=>b.dataset.filter==='all').click()`);
-    await waitFor(`document.querySelector('.phone-library-filter')?.dataset.value==='all'`,'All restores the full list');
+    const allKey=tab==='skills'?'':'all';
+    await ev(`[...document.querySelectorAll('#phone-library-filter-menu button')].find(b=>b.dataset.filter===${JSON.stringify(allKey)}).click()`);
+    await waitFor(`document.querySelector('.phone-library-filter')?.dataset.value===${JSON.stringify(allKey)}`,'All restores the full list');
    } else {
     await waitFor(`!document.body.classList.contains('phone-library-active')`,'desktop restored');
     assert.ok(await ev(`document.querySelector('${host} .page-header-actions').getClientRects().length>0`),'desktop action group remains');
