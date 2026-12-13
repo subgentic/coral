@@ -18,7 +18,7 @@ const { settle, coralReady } = require('./helpers/wait');
         await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
         await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install();
         await coralReady(ev);
-        await ev(`window.__m.add(${JSON.stringify(NAME)}, 'A', 60, { sleeping: false, session_id: 'h200-sid', board_project: 'coral-go-team' }); true`);
+        await ev(`window.__m.add(${JSON.stringify(NAME)}, 'A', 60, { sleeping: false, session_id: 'h200-sid' }); true`);
         await settle(ev, 600); // sleep-ok: the first live list renders from several answers; no single completion event
         await ev(`window.selectLiveSession(${JSON.stringify(NAME)}, 'claude', 'h200-sid', 'local'); true`);
         await waitFor(`!!document.getElementById('terminal-header-label') && document.getElementById('terminal-header-label').textContent.length > 0`, 'the header', 8000);
@@ -66,6 +66,14 @@ const { settle, coralReady } = require('./helpers/wait');
             assert.equal(r.branchShown, false, `${w} px at 100% text: the branch is left out of the header (it is in the Details card behind the more button, the one-row header, #11056)`);
             assert.ok(r.over <= 0, `${w} px: no sideways scroll`);
         }
+        // Approved #26217 team identity replaces the agent label: its two lines also fit at enlarged text.
+        await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+        await ev(`window.__m.add('Orchestrator', 'O', 3, { sleeping: false, session_id: 'h200-team', board_project: 'coral-go-team' }); true`);
+        await ev(`window.selectLiveSession('Orchestrator', 'claude', 'h200-team', 'local').then(() => true)`);
+        await waitFor(`!!document.getElementById('phone-team-chat-identity')?.getClientRects().length`, 'the team identity');
+        await ev(`document.documentElement.style.fontSize = '32px'; true`); await settle(ev, 500); // sleep-ok: layout settles after the font-size change
+        const team = await ev(`(() => { const h=document.querySelector('.terminal-header').getBoundingClientRect(), n=document.querySelector('#phone-team-chat-identity strong').getBoundingClientRect(); return { width:n.width, bottom:Math.max(...[...document.querySelector('.terminal-header').children].filter(e=>e.getClientRects().length).map(e=>e.getBoundingClientRect().bottom)), headerBottom:h.bottom, overflow:document.documentElement.scrollWidth-innerWidth }; })()`);
+        assert.ok(team.width >= 44 && team.bottom <= team.headerBottom + 1 && team.overflow <= 0, 'the enlarged team identity and actions fit: ' + JSON.stringify(team));
         ok('from 320 to 414 px with normal text the header is one row, the name has room, and the branch shows from 370 px up (the container is the content box of the header, 12 px under the viewport)');
     } catch (e) {
         console.error(e);
