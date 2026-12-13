@@ -119,7 +119,7 @@ import { badArgs } from './helpers/cdp_args.mjs';
 // on epoch, IPv6 temporary-address renewals every few minutes), so a page loading its modules then
 // failed with "Failed to fetch dynamically imported module". In its own namespace no change reaches
 // Chrome. The runner runs itself again under unshare (same user, no root: --map-current-user), brings
-// loopback up, and drops the namespace's capabilities before node starts. Where namespaces aren't
+// loopback up (and adds a dummy interface with an address where the kernel allows it: with loopback alone Chrome reports navigator.onLine false, which announcements_census_hub waits on, #26233), and drops the namespace's capabilities before node starts. Where namespaces aren't
 // allowed (CI's Ubuntu 24.04 restricts them) it says so and runs as before. CDP_NETNS=0 turns it off.
 if (process.platform === 'linux' && !process.env.CDP_NETNS_INNER && process.env.CDP_NETNS !== '0') {
   const ns = ['--net', '--map-current-user', '--keep-caps'];
@@ -128,7 +128,7 @@ if (process.platform === 'linux' && !process.env.CDP_NETNS_INNER && process.env.
     // The namespace has no network, and the run builds Coral inside it: fetch the Go modules first
     // (nothing to do when they're already in the module cache).
     spawnSync('go', ['mod', 'download'], { cwd: path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../coral-go'), stdio: 'inherit' });
-    const inner = spawn('unshare', [...ns, 'sh', '-c', 'ip link set lo up && exec setpriv --inh-caps=-all --ambient-caps=-all -- "$@"',
+    const inner = spawn('unshare', [...ns, 'sh', '-c', 'ip link set lo up || exit 1; { ip link add dummy0 type dummy && ip addr add 10.255.255.1/24 dev dummy0 && ip link set dummy0 up; } 2>/dev/null; exec setpriv --inh-caps=-all --ambient-caps=-all -- "$@"',
       'sh', process.execPath, ...process.argv.slice(1)], { stdio: 'inherit', env: { ...process.env, CDP_NETNS_INNER: '1' } });
     for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => inner.kill(sig));
     const code = await new Promise(resolve => inner.on('exit', (c, sig) => resolve(c ?? 128 + (os.constants.signals[sig] || 0))));
