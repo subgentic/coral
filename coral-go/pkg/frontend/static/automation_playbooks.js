@@ -42,7 +42,7 @@ const level = (s, p) => s.Level || p.workflow?.Level || p.rules?.level || 'warn'
 const ruleSummary = p => { const ss = steps(p); if (!ss.length) return 'No task rules'; const levels = new Set(ss.map(s => level(s, p))); return `Rules: ${ss.map(s => s.Name).join(', ')} (${levels.size > 1 ? 'levels vary' : levels.has('require') ? 'required' : levels.has('off') ? 'off' : 'warns'})`; };
 const ordinal = n => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' })[n % 10] || 'th'}`;
 const capWords = xs => (xs || []).map(x => ({ file_read: 'Read files', file_write: 'write files', git_write: 'git write', web_access: 'web access', agent_spawn: 'start agents', notebook: 'notebooks', shell: 'shell commands' })[x] || x).join(', ');
-const starts = p => `Starts ${p.template} · ${Object.entries(p.models || {}).map(([name, model]) => `${name} ${model}`).join(' · ') || "the template's models"}`;
+const starts = p => `Starts ${p.template} · ${Object.entries(p.models || {}).sort(([a], [b]) => a === 'Orchestrator' ? -1 : b === 'Orchestrator' ? 1 : a.localeCompare(b)).map(([name, model]) => `${name} ${model}`).join(' · ') || "the template's models"}`;
 
 export function toolbar(q, onSearch) {
     if (!bar) {
@@ -125,7 +125,8 @@ function detail(d) {
     if (p.state !== 'invalid') {
         const team = t('div', 'pane pane-frame pb-panel'); const template = t('p'); template.append('Template ', t('b', null, p.template), ' · works in ', t('code', null, d.working_dir), ' · Task queue mode'); team.append(template);
         const labels = t('div', 'pb-member pb-muted'); labels.append(t('span', null, 'Member'), t('span', null, 'Model'), t('span', null, 'Can use')); team.append(labels);
-        const members = d.members || []; for (const m of members.slice(0, 3)) team.append(memberRow(m));
+        const changed = m => Object.hasOwn(p.models || {}, m.name) || !m.inherited;
+        const members = [...(d.members || [])].sort((a, b) => Number(changed(b)) - Number(changed(a))); for (const m of members.slice(0, 3)) team.append(memberRow(m));
         if (members.length > 3) { const more = t('details', 'pb-members-more'), summary = t('summary', null, `${members.length - 3} other members`); more.append(summary); for (const m of members.slice(3)) more.append(memberRow(m)); team.append(more); }
         page.append(section('Team it starts', team));
         const rules = t('div', 'pane pane-frame pb-panel'), ruleHead = t('div', 'pb-rule pb-muted'); for (const word of ['Rule', 'Checked', 'Needs', '']) ruleHead.append(t('span', null, word)); rules.append(ruleHead);
