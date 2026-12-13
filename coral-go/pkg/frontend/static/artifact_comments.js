@@ -664,7 +664,7 @@ export function attachComments(dialog, body, host, opts = {}) {
         toggle.setAttribute('aria-expanded', String(open));
         const n = openCount();
         toggle.textContent = n ? `Comments (${n})` : 'Comments';
-        toggle.setAttribute('aria-label', toggle.textContent);
+        toggle.setAttribute('aria-label', toggle.textContent); toggle.dataset.count = n ? String(n) : ''; // a phone draws the pill as an icon and this count (task #26218)
     }
     // Remember explicit actions; the count-based initial default never writes a preference.
     function userSet(open) { setSheet(open); remember(open); }

@@ -24,10 +24,10 @@ const BASE = require('./test_base').BASE;
    const shot=async name=>{if(!process.env.CORAL_SCREENSHOT_DIR)return;fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true});fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/${name}-${width}-${theme}.png`,Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));};
    await shot(before?'before':'after');
    if(!before && width===390) {
-    await waitFor(`(()=>{const b=document.querySelector('.artifact-viewer-details');return b&&!b.hidden&&b.getClientRects().length})()`, 'Details is available');
+    await waitFor(`(()=>{const b=document.querySelector('.artifact-viewer-details');return b&&!b.hidden})()`, 'Details is available');
     await ev(`document.querySelector('.artifact-viewer-details').click();true`);
     await waitFor(`document.querySelector('.artifact-viewer-details').getAttribute('aria-expanded')==='true'`, 'Details is actually expanded');
-    await require('./helpers/wait').waitFor(ev,`(()=>{const mid=s=>{const r=document.querySelector(s).getBoundingClientRect();return r.top+r.height/2};return Math.abs(mid('.artifact-viewer-title')-mid('.artifact-viewer-share'))<=8&&Math.abs(mid('.artifact-viewer-title')-mid('.artifact-viewer-more'))<=8})()`, 'name, Share and More keep the same phone row with Details expanded', {diag: `JSON.stringify([...document.querySelector('.artifact-viewer-header').children].map(e=>({cls:e.className,box:e.getBoundingClientRect().toJSON(),order:getComputedStyle(e).order,display:getComputedStyle(e).display})))`});
+    await require('./helpers/wait').waitFor(ev,`(()=>{const mid=s=>{const r=document.querySelector(s).getBoundingClientRect();return r.top+r.height/2};return Math.abs(mid('.artifact-viewer-title')-mid('.artifact-viewer-more'))<=8})()`, 'name and More keep the same phone row with Details expanded', {diag: `JSON.stringify([...document.querySelector('.artifact-viewer-header').children].map(e=>({cls:e.className,box:e.getBoundingClientRect().toJSON(),order:getComputedStyle(e).order,display:getComputedStyle(e).display})))`});
     await shot('phone-details');
     await ev(`document.querySelector('.artifact-viewer-details').click();true`);
     await waitFor(`document.querySelector('.artifact-viewer-details').getAttribute('aria-expanded')==='false'`, 'Details closes');
@@ -40,8 +40,9 @@ const BASE = require('./test_base').BASE;
    assert.equal(await ev(`document.querySelector('.artifact-viewer-share').getAttribute('aria-label')==='Share' && !!document.querySelector('.artifact-viewer-share svg') && document.querySelector('.artifact-viewer-share').textContent.trim()===''`),true,'accessible Share icon, without a text label');
    { // task #24683 (the Operator: the menu goes right of Share): Share, then ⋯, then Close, on one row and in that keyboard order
     const r=await ev(`(()=>{const q=s=>document.querySelector(s),box=s=>{const b=q(s).getBoundingClientRect();return {l:b.left,r:b.right,y:b.top+b.height/2}};const head=q('.artifact-viewer-header');const tabs=[...head.querySelectorAll('button,a[href]')].filter(e=>e.getClientRects().length&&!e.disabled&&e.tabIndex>=0&&!e.closest('[hidden],.menu'));return {share:box('.artifact-viewer-share'),more:box('.artifact-viewer-more'),close:box('.artifact-viewer-close'),tab:tabs.map(e=>e.classList.contains('artifact-viewer-share')?'share':e.classList.contains('artifact-viewer-more')?'more':e.classList.contains('artifact-viewer-close')?'close':'').filter(Boolean)}})()`);
-    assert.ok(r.more.l>=r.share.r-1&&Math.abs(r.more.y-r.share.y)<=8&&(width===390||(r.close.l>=r.more.r-1&&Math.abs(r.close.y-r.more.y)<=8)),`${width} ${theme}: ⋯ sits right of Share on one row, and on desktop Close follows on that row: `+JSON.stringify(r)); // at 390 a text Comments button pushes Close to the next row, as on main before this task
-    assert.deepEqual(r.tab,['share','more','close'],`${width} ${theme}: Tab reaches Share, ⋯, Close in that order`);
+    if(width===390){ assert.ok(r.close.l>=r.more.r-1&&Math.abs(r.close.y-r.more.y)<=8,`390 ${theme}: on a phone ⋯ then Close sit on the name row (Share is an item of ⋯, task #26218): `+JSON.stringify(r)); assert.deepEqual(r.tab.filter(t=>t!=='share'),['more','close'],'390: Tab reaches ⋯ then Close'); }
+    else { assert.ok(r.more.l>=r.share.r-1&&Math.abs(r.more.y-r.share.y)<=8&&(r.close.l>=r.more.r-1&&Math.abs(r.close.y-r.more.y)<=8),`${width} ${theme}: ⋯ sits right of Share on one row, and on desktop Close follows on that row: `+JSON.stringify(r)); 
+    assert.deepEqual(r.tab,['share','more','close'],`${width} ${theme}: Tab reaches Share, ⋯, Close in that order`); }
    }
    assert.equal(await ev(`!!document.querySelector('.artifact-viewer-share')?.getClientRects().length`),true,'Share is visible in header');
    assert.equal(await ev(`(()=>{const r=document.querySelector('.artifact-viewer-share').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight})()`),true,'Share stays inside the viewport');
@@ -50,20 +51,21 @@ const BASE = require('./test_base').BASE;
    await waitFor(`document.querySelector('.artifact-viewer-share').getAttribute('aria-expanded')==='true'`,'Share opens');
    assert.equal(await ev(`document.activeElement===document.querySelector('.artifact-viewer-dropbox-share')`),true,'first option focused');
    assert.equal(await ev(`(()=>{const r=document.querySelector('#artifact-viewer-share-menu').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.bottom<=innerHeight})()`),true,'menu fits viewport');
-   if(width===390) assert.equal(await ev(`[document.querySelector('.artifact-viewer-share'),...document.querySelectorAll('#artifact-viewer-share-menu .menu-item:not([hidden])')].every(e=>{const r=e.getBoundingClientRect();return r.width>=44&&r.height>=44})`),true,'phone Share and options have 44px targets');
+   if(width===390) assert.equal(await ev(`[...document.querySelectorAll('#artifact-viewer-share-menu .menu-item:not([hidden])')].every(e=>{const r=e.getBoundingClientRect();return r.width>=44&&r.height>=44})`),true,'phone Share options have 44px targets (Share itself is an item of ⋯, task #26218)');
    await shot('menu');
    await ev(`document.querySelector('.artifact-viewer-reveal').click();true`);
    await waitFor(`window.__revealCount===1`,'reveal posts once');
    await ev(`document.querySelector('.artifact-viewer-share').click();true`);
    await ev(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));true`);
-   assert.equal(await ev(`document.activeElement===document.querySelector('.artifact-viewer-share')`),true,'Escape returns focus to Share');
+   if(width===390) assert.equal(await ev(`document.querySelector('.artifact-viewer-share').getAttribute('aria-expanded')`),'false','Escape closes Share (on a phone its button is an unseen anchor under ⋯, task #26218)');
+   else assert.equal(await ev(`document.activeElement===document.querySelector('.artifact-viewer-share')`),true,'Escape returns focus to Share');
    await ev(`document.querySelector('.artifact-viewer-share').click();true`);
    await waitFor(`document.querySelector('.artifact-viewer-share').getAttribute('aria-expanded')==='true'`,'Share reopens');
    await ev(`document.querySelector('.artifact-viewer-dropbox-share').click();true`);
    await waitFor(`!!document.querySelector('#dropbox-share-dialog[open] .dropbox-share-choices')`,'existing Dropbox dialog is ready');
    await ev(`document.querySelector('#dropbox-share-dialog .modal-close').click();true`);
    await waitFor(`!document.querySelector('#dropbox-share-dialog')?.open`,'Dropbox dialog closes');
-   await waitFor(`document.activeElement===document.querySelector('.artifact-viewer-share')`,'Dropbox returns focus to Share');
+   if(width!==390) await waitFor(`document.activeElement===document.querySelector('.artifact-viewer-share')`,'Dropbox returns focus to Share');
    await ev(`document.querySelector('.artifact-viewer-close').click();window.__gdoc=true;true`);await open('local');
    await waitFor(`!document.querySelector('.artifact-viewer-gdoc-share').hidden`,'Google Docs offered when flag on');
    assert.equal(await ev(`document.querySelectorAll('.artifact-viewer-sharewrap .artifact-viewer-gdoc-share').length`),1,'one Google Docs option');

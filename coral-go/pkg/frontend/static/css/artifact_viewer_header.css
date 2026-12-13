@@ -293,3 +293,24 @@
 @media (pointer: coarse) { .artifact-preview-zoom .btn { min-width: 44px; min-height: 44px; } }
 /* The HTML-only tools consume title space before wrapping Close onto another row: the name's wrap (.artifact-viewer-titlewrap, flex 1 1 0) already gives way to them. The old rule here set the title's own basis to 0
    inside that wrap, so on a tablet an HTML file's name was 0 px wide (walk21_part2 L2, v2.1.29 red, task #24277). */
+
+/* The phone's file header (task #26218, the approved phone report's proposal 1): row one is the name, a small Comments pill (an icon and the count), ⋯ and ×; Info and Share are items of ⋯ (Share's own menu opens from the same button, kept out of sight under the header).
+   Row two is the review's status and the version chip on the left and File | Changes on the right (artifact_version_changes.css); the bottom bar is Request changes and Approve at 36 px. A computer is unchanged. */
+.artifact-viewer-menu .artifact-viewer-info-item, .artifact-viewer-menu .artifact-viewer-share-item { display: none; }
+@media (max-width: 768px) {
+    .artifact-viewer:not(.av-draft-document) .artifact-viewer-menu .artifact-viewer-info-item, .artifact-viewer:not(.av-draft-document) .artifact-viewer-menu .artifact-viewer-share-item { display: flex; }
+    .artifact-viewer-menu .artifact-viewer-fullscreen-item { display: none; } /* the phone's viewer is already the whole screen */
+    .artifact-viewer:not(.av-draft-document) .artifact-viewer-header .artifact-viewer-titlewrap .artifact-viewer-details:not([aria-expanded="true"]) { display: none; } /* Details comes back only while it is open, to close it */
+    .artifact-viewer:not(.av-draft-document) .artifact-viewer-sharewrap { position: absolute; left: 0; right: 0; top: 100%; height: 0; overflow: visible; }
+    .artifact-viewer:not(.av-draft-document) .artifact-viewer-sharewrap .artifact-share-button { position: absolute; right: 0; top: 0; width: 0; min-width: 0; height: 0; min-height: 0; padding: 0; border: 0; visibility: hidden; }
+    .artifact-viewer:not(.av-draft-document) .artifact-viewer-header > .ac-toggle { font-size: 0; display: inline-flex; align-items: center; gap: 4px; height: 44px; min-height: 44px; min-width: 44px; padding: 0 3px; margin-inline: -4px; border: 7px solid transparent; background-clip: padding-box; outline: 1px solid var(--border); outline-offset: -7px; border-radius: 999px; box-shadow: none; } /* a 30 px pill the mock draws inside a 44 px target: the transparent border is the hit area, the outline is the pill's edge */
+    .artifact-viewer:not(.av-draft-document) .artifact-viewer-header > .ac-toggle::before { content: ""; flex: none; width: 16px; height: 16px; background: currentColor; -webkit-mask: var(--ac-bubble) center / contain no-repeat; mask: var(--ac-bubble) center / contain no-repeat; }
+    .artifact-viewer:not(.av-draft-document) .artifact-viewer-header > .ac-toggle::after { content: attr(data-count); font: var(--fw-medium) var(--fs-md)/1 var(--font-sans); }
+    .artifact-viewer { --ac-bubble: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 4h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H9l-5 4V5a1 1 0 0 1 1-1z'/%3E%3C/svg%3E"); }
+    .artifact-viewer:not(.av-draft-document) .artifact-viewer-header { padding-block: 2px; min-height: 0; } /* row one is 48 px: the 44 px ⋯ and × and 2 px above and below */
+    .artifact-viewer:not(.av-draft-document).vc-on .artifact-viewer-header { row-gap: 0; }
+    .artifact-viewer:not(.av-draft-document).vc-on .artifact-viewer-chips > .artifact-review-state { display: none; } /* the status is on the toolbar's row */
+    .artifact-viewer:not(.av-draft-document) .artifact-viewer-foot .artifact-review-approve, .artifact-viewer:not(.av-draft-document) .artifact-viewer-foot .artifact-review-changes { min-height: 36px; } /* the document review keeps its own 44 px bar (#21851) */
+    .artifact-viewer:not(.av-draft-document) .artifact-viewer-foot { padding-block: 4px; }
+    .artifact-viewer:not(.av-draft-document) .artifact-viewer-header .artifact-viewer-more { background: none; border-color: transparent; } /* the mock's ⋯ and × are plain */
+}
