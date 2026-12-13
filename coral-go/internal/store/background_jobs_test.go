@@ -231,3 +231,61 @@ func TestBackgroundJobTranscriptEndReplacesAStopsGuess(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, ok)
 }
+
+// Codex and agy have no output file: the end of the output their record carries is kept, redacted before the write, in whole lines, at most BackgroundOutputTailMax bytes (task #26268).
+func TestBackgroundJobOutputTailIsRedactedBoundedAndCleared(t *testing.T) {
+	ts := NewTaskStore(openTestDB(t))
+	ctx := context.Background()
+	gh := faketoken.GitHub("R8kd2LqP0vXz7TnWb4YcHs9JmQe1Ua6GfKo3")
+	_, err := ts.StartBackgroundJob(ctx, BackgroundJobStart{SessionID: "s1", AgentName: "dev", AgentType: "codex", ExternalID: "exec-1", Kind: "terminal", Command: "make", Source: "transcript"})
+	require.NoError(t, err)
+
+	long := strings.Repeat("a line of build output\n", 600) + "key " + gh + " here\r\nlast line\n"
+	require.NoError(t, ts.SetBackgroundOutput(ctx, "s1", "exec-1", long))
+	j, err := ts.GetBackgroundJob(ctx, "s1", mustJobID(t, ts, "s1", "exec-1"))
+	require.NoError(t, err)
+	assert.LessOrEqual(t, len(j.OutputTail), BackgroundOutputTailMax)
+	assert.NotContains(t, j.OutputTail, gh, "redacted before it is written")
+	assert.NotContains(t, j.OutputTail, "\r")
+	assert.True(t, strings.HasSuffix(j.OutputTail, "last line\n"))
+	assert.True(t, strings.HasPrefix(j.OutputTail, "a line of build output\n"), "the tail starts at a line start, not inside one")
+	assert.Equal(t, 1, j.OutputCut)
+
+	// A job that has output keeps it; short output is not marked cut; empty text and bad ids change nothing.
+	require.NoError(t, ts.SetBackgroundOutput(ctx, "s1", "exec-1", "replaced\n"))
+	j, _ = ts.GetBackgroundJob(ctx, "s1", j.ID)
+	assert.Contains(t, j.OutputTail, "last line")
+	_, err = ts.StartBackgroundJob(ctx, BackgroundJobStart{SessionID: "s1", AgentName: "dev", AgentType: "agy", ExternalID: "conv/task-4", Command: "x", Source: "transcript"})
+	require.NoError(t, err)
+	require.NoError(t, ts.SetBackgroundOutput(ctx, "s1", "conv/task-4", "short\n"))
+	require.NoError(t, ts.SetBackgroundOutput(ctx, "s1", "../x", "ignored\n"))
+	require.NoError(t, ts.SetBackgroundOutput(ctx, "s1", "conv/task-4", ""))
+	k, _ := ts.GetBackgroundJob(ctx, "s1", mustJobID(t, ts, "s1", "conv/task-4"))
+	assert.Equal(t, "short\n", k.OutputTail)
+	assert.Equal(t, 0, k.OutputCut)
+
+	// One long line has no whole line to keep.
+	_, err = ts.StartBackgroundJob(ctx, BackgroundJobStart{SessionID: "s1", AgentName: "dev", AgentType: "codex", ExternalID: "exec-2", Command: "x", Source: "transcript"})
+	require.NoError(t, err)
+	require.NoError(t, ts.SetBackgroundOutput(ctx, "s1", "exec-2", strings.Repeat("x", 10000)))
+	l, _ := ts.GetBackgroundJob(ctx, "s1", mustJobID(t, ts, "s1", "exec-2"))
+	assert.Empty(t, l.OutputTail)
+
+	// The output goes with the agent's history.
+	require.NoError(t, ts.ClearAgentEvents(ctx, "dev", nil))
+	jobs, _ := ts.ListBackgroundJobs(ctx, "s1", 0)
+	assert.Empty(t, jobs)
+}
+
+func mustJobID(t *testing.T, ts *TaskStore, sid, ext string) int64 {
+	t.Helper()
+	jobs, err := ts.ListBackgroundJobs(context.Background(), sid, 0)
+	require.NoError(t, err)
+	for _, j := range jobs {
+		if j.ExternalID == ext {
+			return j.ID
+		}
+	}
+	t.Fatalf("no job %s", ext)
+	return 0
+}

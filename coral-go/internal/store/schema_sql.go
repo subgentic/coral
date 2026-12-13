@@ -467,7 +467,9 @@ CREATE TABLE IF NOT EXISTS background_jobs (
 	status      TEXT NOT NULL,
 	exit_code   INTEGER,
 	source      TEXT NOT NULL DEFAULT '',
-	output_path TEXT NOT NULL DEFAULT ''
+	output_path TEXT NOT NULL DEFAULT '',
+	output_tail TEXT NOT NULL DEFAULT '',
+	output_cut  INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_background_jobs_session ON background_jobs(session_id, status, started_at);
 
