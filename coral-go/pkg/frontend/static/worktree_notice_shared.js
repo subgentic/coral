@@ -27,7 +27,7 @@ export function giveFocusBack() {
     setTimeout(() => {
         const a = document.activeElement;
         if (a && a !== document.body && a.isConnected) return; // the person is already somewhere
-        const row = [...document.querySelectorAll('#live-sessions-list [tabindex="0"], #live-sessions-list button, #live-sessions-list a[href], #mobile-agent-list [tabindex="0"]')].find(e => e.getClientRects().length);
+        const row = [...document.querySelectorAll('#live-sessions-list [tabindex="0"], #live-sessions-list button, #live-sessions-list a[href], #mobile-agent-list [tabindex="0"], #mobile-agent-list button')].find(e => e.getClientRects().length);
         const box = document.getElementById('command-input');
         const search = [...document.querySelectorAll('input.sidebar-search-input')].find(e => e.getClientRects().length);
         const target = row || (box && box.getClientRects().length ? box : null) || search;
