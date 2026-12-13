@@ -123,11 +123,20 @@
    "height: .command-pane textarea { min-height: 3rem }": 1,
    "height: .nav-more-menu.nav-drawer > button, .nav-more-menu.nav-drawer > a, .na { min-height: 48px }": 1,
    "radius: 0 16px 16px 0": 1,
-   "radius: 16px": 2,
+   "radius: 14px": 1,
+   "radius: 16px": 1,
    "radius: 18px": 1,
    "radius: 20px": 1,
    "radius: 24px": 1,
    "radius: 26px": 1
+  },
+  "coral-go/pkg/frontend/static/css/needs_ledger.css": {
+   "height: #group-table-view#group-table-view[data-group=\"hub-inbox:needs\"] .need { height: 30px }": 1,
+   "height: #group-table-view#group-table-view[data-group=\"hub-inbox:needs\"] .need { min-height: 30px }": 1,
+   "height: .needs-ledger .nl-inline-act > .ir-main > .ir-choices .nl-actions .btn { height: 28px }": 1,
+   "height: .needs-ledger .nl-inline-act > .ir-main > .ir-choices .nl-actions .btn { min-height: 28px }": 1,
+   "radius: 14px": 1,
+   "radius: 15px": 1
   },
   "coral-go/pkg/frontend/static/css/output.css": {
    "radius: 2px": 3
