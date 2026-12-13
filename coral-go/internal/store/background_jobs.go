@@ -118,7 +118,7 @@ func bgNow(t time.Time) string {
 	if t.IsZero() {
 		return nowUTC()
 	}
-	return t.UTC().Format(time.RFC3339Nano)
+	return t.UTC().Format(ISOFormat)
 }
 
 // StartBackgroundJob records a job: a new row, or the one this call or task id already has (a "starting" row learns its task id and turns running; a row that has ended stays ended). The row is bounded and the command redacted here.
@@ -235,7 +235,7 @@ func (s *TaskStore) StartBackgroundJob(ctx context.Context, in BackgroundJobStar
 
 // pruneBackgroundJobs keeps a session's running rows, its newest BackgroundEndedKeep ended rows, and none ended more than BackgroundEndedMaxAge ago; and at most BackgroundJobsPerSession rows in all.
 func pruneBackgroundJobs(ctx context.Context, tx execer, sessionID string, now time.Time) error {
-	cut := now.Add(-BackgroundEndedMaxAge).UTC().Format(time.RFC3339Nano)
+	cut := now.Add(-BackgroundEndedMaxAge).UTC().Format(ISOFormat)
 	if _, err := tx.ExecContext(ctx, `DELETE FROM background_jobs WHERE session_id = ? AND status NOT IN ('starting','running') AND ended_at IS NOT NULL AND ended_at < ?`, sessionID, cut); err != nil {
 		return err
 	}
@@ -378,7 +378,7 @@ func (s *TaskStore) ClearBackgroundJobs(ctx context.Context, agentName string, s
 
 // ExpireStartingBackgroundJobs closes the "starting" rows older than olderThan that never learned a task id (the call was refused or failed, so no job exists): lost.
 func (s *TaskStore) ExpireStartingBackgroundJobs(ctx context.Context, olderThan time.Time, at time.Time) (int, error) {
-	res, err := s.db.ExecContext(ctx, `UPDATE background_jobs SET status = 'lost', ended_at = ?, source = 'reconcile' WHERE status = 'starting' AND started_at < ?`, bgNow(at), olderThan.UTC().Format(time.RFC3339Nano))
+	res, err := s.db.ExecContext(ctx, `UPDATE background_jobs SET status = 'lost', ended_at = ?, source = 'reconcile' WHERE status = 'starting' AND started_at < ?`, bgNow(at), olderThan.UTC().Format(ISOFormat))
 	if err != nil {
 		return 0, err
 	}

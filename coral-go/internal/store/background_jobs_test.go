@@ -135,7 +135,7 @@ func TestBackgroundJobCapsAndRetention(t *testing.T) {
 	assert.Equal(t, 51, running)
 
 	// Ended rows older than three days go at the next write; the list never exceeds 100.
-	_, err = ts.db.ExecContext(ctx, `UPDATE background_jobs SET ended_at = ? WHERE session_id='s1' AND status='exited'`, time.Now().Add(-4*24*time.Hour).UTC().Format(time.RFC3339Nano))
+	_, err = ts.db.ExecContext(ctx, `UPDATE background_jobs SET ended_at = ? WHERE session_id='s1' AND status='exited'`, time.Now().Add(-4*24*time.Hour).UTC().Format(ISOFormat))
 	require.NoError(t, err)
 	_, err = ts.StartBackgroundJob(ctx, bgStart("s1", "fresh2", "tfresh2", "x"))
 	require.NoError(t, err)
