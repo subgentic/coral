@@ -63,7 +63,7 @@ func TestRaisesTimeoutComparesPerFileAndCall(t *testing.T) {
 }
 
 func TestStressRunNeedsTenOrMore(t *testing.T) {
-	for note, want := range map[string]bool{"--stress 10 ok": true, "run_cdp --stress=25": true, "--stress 3": false, "stress run": false} {
+	for note, want := range map[string]bool{"--stress 10 ok": true, "run_cdp --stress=25": true, "--stress 3": false, "stress run": false, "--only x --stress --runs 10": true, "--stress --runs=30 ok": true, "--stress --runs 3": false, "--runs 10 only": false} {
 		if hasStressRun(note) != want {
 			t.Errorf("%q: want %v", note, want)
 		}
@@ -124,7 +124,7 @@ func TestSubmitProblemsReadTheCommit(t *testing.T) {
 	gitRule(t, dir, "commit", "-qm", "work")
 	head := gitRule(t, dir, "rev-parse", "HEAD")
 	p := submitTestProblems(dir, head, "", "go test ok", func() string { return "Fix a thing" }, nil)
-	if len(p) != 1 || !strings.Contains(p[0], "--stress 10") {
+	if len(p) != 1 || !strings.Contains(p[0], "--stress --runs 10") {
 		t.Fatalf("a changed browser suite with no stress run: %v", p)
 	}
 	if p = submitTestProblems(dir, head, "", "--stress 10 passed", func() string { return "Fix a thing" }, nil); len(p) != 0 {

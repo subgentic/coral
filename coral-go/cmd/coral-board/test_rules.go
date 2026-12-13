@@ -44,12 +44,21 @@ func suiteRecorded(note, suite string) bool {
 }
 
 var stressRun = regexp.MustCompile(`(?i)--stress[ =]+(\d+)`)
+var stressFlag = regexp.MustCompile(`(?i)--stress\b`)
+var stressRuns = regexp.MustCompile(`(?i)--runs[ =]+(\d+)`)
 
-// hasStressRun is whether the note records a --stress run of 10 or more.
+// hasStressRun is whether the note records a stress run of 10 or more. Both spellings count: the runner's own `--stress --runs 10` (run_cdp_suites.mjs takes the count from --runs) and the short `--stress 10`.
 func hasStressRun(note string) bool {
 	for _, m := range stressRun.FindAllStringSubmatch(note, -1) {
 		if n, _ := strconv.Atoi(m[1]); n >= 10 {
 			return true
+		}
+	}
+	if stressFlag.MatchString(note) {
+		for _, m := range stressRuns.FindAllStringSubmatch(note, -1) {
+			if n, _ := strconv.Atoi(m[1]); n >= 10 {
+				return true
+			}
 		}
 	}
 	return false
@@ -178,7 +187,7 @@ func closeFlakeProblems(title, body, message string, artifactNames []string) []s
 	return p
 }
 
-// submitTestProblems is what a submit still owes: the listed affected suites recorded, a --stress 10 run for a new or changed browser suite, and a flake task for a raised timeout or added retry.
+// submitTestProblems is what a submit still owes: the listed affected suites recorded, a stress run of 10 or more (--stress --runs 10) for a new or changed browser suite, and a flake task for a raised timeout or added retry.
 // dir is the folder the git and node commands run in; taskText reads the task's title and body, and is only called when a raised timeout needs it.
 func submitTestProblems(dir, head, baseFlag, note string, taskText func() string, artifactNames []string) []string {
 	if head == "" {
@@ -229,7 +238,7 @@ func submitTestProblems(dir, head, baseFlag, note string, taskText func() string
 	}
 	if names, ok := git("diff", "--name-only", base, head); ok {
 		if bs := changedBrowserSuites(names); len(bs) > 0 && !hasStressRun(note) {
-			problems = append(problems, "a new or changed browser suite ("+strings.Join(bs, ", ")+") needs a stress run: run it with --stress 10 and put that line in the note")
+			problems = append(problems, "a new or changed browser suite ("+strings.Join(bs, ", ")+") needs a stress run: run it with --stress --runs 10 (node run_cdp_suites.mjs --only <suite> --stress --runs 10) and put that line in the note")
 		}
 	}
 	if diff, ok := git("diff", "-U0", "--no-color", base, head, "--", "tests", ":(glob)**/*_test.go"); ok && raisesTimeoutOrRetry(diff) {
