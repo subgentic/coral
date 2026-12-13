@@ -229,7 +229,7 @@ GET /api/live/links/stop-targets view
 GET /api/live/links/{id}/preview never
 GET /api/live/links/{id}/viewers never
 GET /api/member-grants never
-GET /api/merges never
+GET /api/merges view
 GET /api/merges/queues view
 GET /api/merges/queues/{id} view
 GET /api/needs-you view
@@ -246,7 +246,7 @@ GET /api/relayed-grant-notices never
 GET /api/reminders never
 GET /api/reminders/agents never
 GET /api/reminders/{reminderID} never
-GET /api/resource-spread never
+GET /api/resource-spread view
 GET /api/resources view
 GET /api/resources/{name} view
 GET /api/review-drafts/counts view

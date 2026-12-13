@@ -71,7 +71,7 @@ func TestTheMergeQueueDefinitionsThroughTheHubKeepTheFolderOnThisComputer(t *tes
 	get := func(hdr map[string]string, path string) (int, string) {
 		actor := Actor{Kind: ActorOperator, Name: "Operator"}
 		if len(hdr) > 0 {
-			actor = Actor{Kind: ActorHub, Name: "Operator"} // what the tunnel's guard admits for the Hub's operator
+			actor = Actor{Kind: ActorHub, Name: ownerLabel} // what the tunnel's guard gives the Hub's owner: kind hub and the user's label, which is not the name Operator (task #26297)
 		}
 		req := withActor(httptest.NewRequest(http.MethodGet, path, nil), actor)
 		for k, v := range hdr {

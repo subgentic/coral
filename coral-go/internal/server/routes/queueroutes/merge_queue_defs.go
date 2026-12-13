@@ -34,6 +34,17 @@ func (h *MergesHandler) manager(w http.ResponseWriter, r *http.Request) (who, te
 	return "", "", false
 }
 
+// reader is who may READ a queue (the list and one queue): the Operator or a registered Orchestrator (manager), or the account this computer is linked to, reading through Coral Hub (task #26297, coral-hub's #335232).
+// The Hub's owner is judged on the stamp the connector sets (routekit.HubOwnerRequest, the same check RefuseNonOwner makes), never on the request being kind hub: a grantee, a viewer and a service are kind hub too and get manager_only here.
+// Only these two reads use it; creating and editing a queue stay with manager, which a request through the Hub never passes.
+func (h *MergesHandler) reader(w http.ResponseWriter, r *http.Request) bool {
+	if cloud.Tunneled(r) && routekit.HubOwnerRequest(r).Owner {
+		return true
+	}
+	_, _, ok := h.manager(w, r)
+	return ok
+}
+
 // knownRepo resolves a folder to the root of a repository a team's agents work in, which is the only kind a queue may watch: the server stores the resolved root, never the path that was typed.
 func (h *MergesHandler) knownRepo(ctx context.Context, dir string) (string, bool) {
 	root := gitutil.ResolveGitRoot(ctx, dir)
@@ -100,7 +111,7 @@ func (h *MergesHandler) ListQueues(w http.ResponseWriter, r *http.Request) {
 	if routekit.RefuseNonOwner(w, r) {
 		return
 	}
-	if _, _, ok := h.manager(w, r); !ok {
+	if !h.reader(w, r) {
 		return
 	}
 	qs, err := h.bs.ListMergeQueues(r.Context())
@@ -127,7 +138,7 @@ func (h *MergesHandler) ShowQueue(w http.ResponseWriter, r *http.Request) {
 	if routekit.RefuseNonOwner(w, r) {
 		return
 	}
-	if _, _, ok := h.manager(w, r); !ok {
+	if !h.reader(w, r) {
 		return
 	}
 	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)

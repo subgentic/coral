@@ -62,6 +62,7 @@ GET /api/device-keys/list launch owner-only
 GET /api/goals view owner-sees
 GET /api/launch-disclosure view owner-only
 GET /api/live/links/stop-targets view owner-only
+GET /api/merges view owner-only
 GET /api/merges/queues view owner-only
 GET /api/merges/queues/{id} view owner-only
 GET /api/needs-you view owner-only
@@ -70,6 +71,7 @@ GET /api/proposals view owner-only
 GET /api/queues view owner-only
 GET /api/queues/templates view owner-only
 GET /api/queues/{name} view owner-only
+GET /api/resource-spread view owner-only
 GET /api/resources view owner-only
 GET /api/resources/{name} view owner-only
 GET /api/review-drafts/counts view owner-only

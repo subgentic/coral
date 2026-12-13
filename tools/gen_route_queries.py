@@ -120,6 +120,8 @@ ENUM = {
     # Needs you filtered to one kind (#13834): only a kind the answer counts passes.
     # One queue through the Hub (task #25576): only the three types the handler knows pass.
     'GET /api/queues/{}': {'type': ['resources', 'deploys', 'spend']},
+    # The Queue tab's spread panel through the Hub (task #26297): only a window the page asks for passes (the handler takes up to the record's 90 days; the Hub reads a day or less).
+    'GET /api/resource-spread': {'since': ['1h', '4h', '12h', '24h', '72h', '168h']},
     'GET /api/needs-you': {'kind': ['agent', 'question', 'wait', 'proposal', 'review', 'goal_done', 'skill']},
     # The preview of Record for all agents (#13834): only dry_run=1 passes, so the dry run and the confirm are two signed targets.
     'POST /api/sessions/record-agents': {'dry_run': ['1']},

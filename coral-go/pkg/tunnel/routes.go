@@ -357,6 +357,10 @@ var routeTable = cat(
 	// and the deploys queue definitions: each answered only for the stamped owner (the machine refuses a grantee, viewer or service before it reads anything), each with a closed list of query keys. Held back at the
 	// machine, not here: a deploys queue's repository folder, a resource's setup line, and an agent's free-text note unless it passes the secret rules. Writes (PUT, POST, PATCH, DELETE) stay "never".
 	owner(OwnerRefuse, rules(http.MethodGet, TierView, "/api/queues/templates", "/api/queues/{name}", "/api/spend-queues", "/api/spend-queues/{name}", "/api/merges/queues", "/api/merges/queues/{id}")),
+	// The Queue tab's two other reads (task #26297, coral-hub's #334994): where the test runs went (names and counts only: a box, a kind of command, a number) and the Merges view (the approved changes joined to git).
+	// The owner's alone, each with a closed query list (resource-spread: since, one of a few windows; merges: queue, a number). The machine answers the Merges read without the repository folder, with git's own error text
+	// replaced and every agent-written line put through the secret rules (MergesHandler.forHub). Reads only.
+	owner(OwnerRefuse, rules(http.MethodGet, TierView, "/api/resource-spread", "/api/merges")),
 	owner(OwnerRefuse, rules(http.MethodPut, TierInteract, "/api/artifacts/{hex64}/comments/lock")),
 	owner(OwnerRefuse, rules(http.MethodDelete, TierInteract, "/api/artifacts/{hex64}/comments/lock")),
 	// Trust one version of an HTML file to run its scripts in the viewer's sealed frame (#14730, design v3, Security): the owner's alone through the Hub (a grantee, guide or viewer is refused by the machine), the read
