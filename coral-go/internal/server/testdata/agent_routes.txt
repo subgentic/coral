@@ -243,6 +243,8 @@ b GET /api/sessions/live/{name}/mcp-servers
 b GET /api/sessions/live/{name}/waiting
 c GET /api/sessions/live/{name}/history/context
 c GET /api/sessions/live/{name}/history/search
+a GET /api/sessions/live/{name}/background-jobs
+a GET /api/sessions/live/{name}/background-jobs/{id}/output
 c GET /api/sessions/live/{name}/info
 b GET /api/sessions/live/{name}/memory
 b GET /api/sessions/live/{name}/memory/{id}
