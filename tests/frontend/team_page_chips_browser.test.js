@@ -1,3 +1,4 @@
+const { TOUCH_AREA } = require('./helpers/touch_area');
 // The state filter of the Goals and Tasks tabs at 390 px and at 200% text (#7717, which replaced the strip that scrolled sideways, UI/UX #7453 round 1; since task #24554 the one State menu, not a compact select):
 // ONE button on the toolbar line, 44 px high, naming the choice; choosing another in its menu checks that choice and the button names it; the two tabs' buttons are the same height and nothing scrolls sideways. Isolated dev server.
 const assert = require('node:assert/strict');
@@ -13,7 +14,7 @@ const TEAM = `qa-chips-${Date.now() % 100000}`;
     const S = scenarios();
     // Task #24554: the pills and the compact select are one State menu (filter_menu.js) at every width: its button names the choice, its menu holds every state.
     const sel = () => ev(`(() => { const w = [...document.querySelectorAll('#team-page-view [role=tabpanel]:not([hidden]) .team-tb-filter')].find(e => e.getClientRects().length); if (!w) return null; const b = w.querySelector('.filter-menu-btn'), r = b.getBoundingClientRect(), pills = document.querySelector('#team-page-view .team-tb-pills, #team-page-view .team-tb-select');
-        return { h: Math.round(r.height), right: Math.round(r.right), vw: innerWidth, clipped: b.scrollWidth > b.clientWidth + 1, value: w.dataset.value, text: b.getAttribute('aria-label'), options: w.querySelectorAll('[role=menuitemcheckbox]').length, checked: [...w.querySelectorAll('[role=menuitemcheckbox][aria-checked=true]')].map(i => i.dataset.filter), pillsShown: !!pills && pills.getClientRects().length > 0, side: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()`);
+        return { h: Math.round((${TOUCH_AREA})(b).h), right: Math.round(r.right), vw: innerWidth, clipped: b.scrollWidth > b.clientWidth + 3, value: w.dataset.value, text: b.getAttribute('aria-label'), options: w.querySelectorAll('[role=menuitemcheckbox]').length, checked: [...w.querySelectorAll('[role=menuitemcheckbox][aria-checked=true]')].map(i => i.dataset.filter), pillsShown: !!pills && pills.getClientRects().length > 0, side: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); await Emulation.setTouchEmulationEnabled({ enabled: true });

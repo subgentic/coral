@@ -155,7 +155,7 @@ const ROW = n => `[...window.__tp.page().querySelectorAll('.ir-row')].find(r => 
                 await goTab(ev, settle, 'Goals');
                 if (mobile) {
                     // The team-page status summary is a different control; it opens Needs you (#14143).
-                    assert.ok(await ev(`(() => { const b = window.__tp.find('button', /^Team health:/); if (!b) return false; b.click(); return true; })()`), 'team status summary remains available');
+                    assert.ok(await ev(`(() => { const b = document.getElementById('team-tab-needs'); if (!b) return false; b.click(); return true; })()`), 'team status summary remains available');
                     await settle(400);
                     assert.equal(await ev(`window.__tp.tabLabel(window.__tp.tabs().find(x => x.getAttribute('aria-selected') === 'true'))`), 'Needs you');
                     await ev(`window.mobileBack(); true`);

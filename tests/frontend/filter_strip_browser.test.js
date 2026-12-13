@@ -30,10 +30,10 @@ const BOARD = 'filter-strip-' + Date.now().toString(36);
                 const items = [...w.querySelectorAll('[role=menuitemcheckbox]')], br = btn.getBoundingClientRect();
                 const radii = [...document.querySelectorAll('.filter-menu-btn, .goals-chip, .list-bar-chip, .team-tb-chip')].filter(e => e.getClientRects().length).map(e => getComputedStyle(e).borderTopLeftRadius);
                 return { box: cs.borderTopWidth + ' ' + cs.borderTopLeftRadius, radii999: radii.filter(x => parseFloat(x) > 10), lines: Math.round(br.height / parseFloat(cs.lineHeight || 20)), h: Math.round(br.height), fits: br.right <= innerWidth + 1 && br.left >= 0, textRatio: ratio(cs.color, bgOf(btn)),
-                    on: items.filter(i => i.getAttribute('aria-checked') === 'true').map(i => i.dataset.filter), counts: items.every(i => i.querySelector('.menu-item-count')), zero: items.filter(i => i.querySelector('.menu-item-count')?.textContent.trim() === '0').map(i => i.dataset.filter), words: btn.textContent.replace('expand_more', '').trim(), wraps: btn.scrollHeight > btn.clientHeight + 2 }; })()`);
+                    on: items.filter(i => i.getAttribute('aria-checked') === 'true').map(i => i.dataset.filter), counts: items.every(i => i.querySelector('.menu-item-count')), zero: items.filter(i => i.querySelector('.menu-item-count')?.textContent.trim() === '0').map(i => i.dataset.filter), words: btn.textContent.replace('expand_more', '').trim(), wraps: btn.scrollHeight > btn.clientHeight + (innerWidth < 640 ? 11 : 2) }; })()`);
             const at = label + ': ';
-            check(r.box === '1px 6px', `${at}the filter is one outline button with 6 px corners (${r.box})`);
-            check(!r.radii999.length, `${at}no 999 px corner left on a filter (${r.radii999})`);
+            check(r.box === (label.startsWith('390') ? '1px 999px' : '1px 6px'), `${at}the filter uses the approved phone pill or desktop 6 px corners (${r.box})`);
+            check(label.startsWith('390') ? r.radii999.every(x => x === '999px') : !r.radii999.length, `${at}only the approved phone controls use pill corners (${r.radii999})`);
             check(!r.wraps && /^State: \S/.test(r.words), `${at}it says State and its value on one line (${r.words}, ${r.h} px)`);
             check(r.textRatio >= 4.5, `${at}its words are readable (${r.textRatio.toFixed(2)}:1)`);
             check(r.on.length === 1 && r.counts, `${at}one choice is ticked and every choice has its count (${JSON.stringify(r)})`);

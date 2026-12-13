@@ -1,3 +1,4 @@
+const { TOUCH_AREA } = require('./helpers/touch_area');
 // The one toolbar of every list tab of the team page (#7717): Goals, Messages, Tasks, Agents, Artifacts and Knowledge each have ONE row with the search field, the tab's state pills (one compact select when the line is narrow
 // or on a phone), the Filters and More icons where the tab has them and the tab's action at the right (New goal, New task, Distill knowledge). Walked at 1280 and 390 px against a real board on the isolated dev server: at 1280 the
 // field, the pills, the icons and the action share one line, 32 px high; at 390 the row is two lines at most with 44 px targets; every tab's field starts on the same left edge; nothing scrolls sideways; no count line.
@@ -24,7 +25,7 @@ const TABS = [['Goals', { pills: true, filters: false, action: 'New goal' }], ['
         const wk = row.querySelector('.goals-chip[data-filter="working"]'); const shown = [search, vis(pills) ? pills : vis(wk) ? wk : null, vis(select) ? select : null, vis(menu) ? menu : null, vis(tog) ? tog : null, vis(more) ? more : null, ...acts.filter(vis)].filter(Boolean);
         const lines = [...new Set(shown.map(e => Math.round(mid(e) / 10)))].length;
         return { left: Math.round(r(row.querySelector('.list-bar-search-wrap')).left - pr.left), lines, search: vis(search), pills: vis(pills), select: vis(select), menu: vis(menu), working: vis(wk), filters: vis(tog), more: vis(more), action: act ? act.textContent.trim() : '', actionShown: vis(act),
-            hs: shown.map(e => Math.round(r(e).height)), minTarget: Math.min(...[search, tog, more, act, select, menu && menu.querySelector('button')].filter(vis).map(e => Math.round(r(e).height))), last: !(act && vis(act)) || r(act).right >= Math.max(...shown.map(e => r(e).right)) - 1,
+            hs: shown.map(e => Math.round(r(e).height)), minTarget: Math.min(...[search, tog, more, act, select, menu && menu.querySelector('button')].filter(vis).map(e => Math.round((${TOUCH_AREA})(e).h))), last: !(act && vis(act)) || r(act).right >= Math.max(...shown.map(e => r(e).right)) - 1,
             counts: !!p.querySelector('.team-count-line'), side: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
@@ -42,12 +43,12 @@ const TABS = [['Goals', { pills: true, filters: false, action: 'New goal' }], ['
                     await shot(`toolbar-${tab.toLowerCase()}-${label}`);
                     const t = await probe(); assert.ok(t, `${tab} has a toolbar row`);
                     const subbar = mobile && tab === 'Agents'; // a phone's Agents toolbar is mock v4's sub-bar, [All N ▾] [Working N], with no search field (task #22446, Gemini MUST-13): team_toolbar_v4 checks it
-                    const noSearch = subbar || (mobile && ['Tasks', 'Board', 'Knowledge'].includes(tab)); // nor has a phone's Tasks toolbar (mock v4: the state select, Sort and + Task), nor its Board's (All N ▾, View: Table; the search is in Filters) or Knowledge's (Add note, Distill; task #22445)
+                    const noSearch = mobile; // nor has a phone's Tasks toolbar (mock v4: the state select, Sort and + Task), nor its Board's (All N ▾, View: Table; the search is in Filters) or Knowledge's (Add note, Distill; task #22445)
                     if (!noSearch) edges.push(t.left); // a toolbar with no field has none to line up
                     assert.equal(t.search, !noSearch, `${tab}: the search field ${noSearch ? 'is not' : 'is'} there`);
                     const filters = want.filters && !(mobile && tab === 'Artifacts'); // a phone's Artifacts row is mock v4's Sort, Group, Upload: its search and filters open from More, 'Search and filters' (029e082f3e, #22447)
                     assert.equal(t.filters, filters, `${tab}: the Filters icon ${filters ? 'is' : 'is not'} there`);
-                    assert.equal(t.more, !!want.more, `${tab}: More ${want.more ? 'is' : 'is not'} there`);
+                    assert.equal(t.more, mobile && tab === 'Board' ? false : !!want.more, `${tab}: More ${want.more ? 'is' : 'is not'} there`);
                     assert.equal(t.action, mobile && tab === 'Tasks' ? '+ Task' : mobile && tab === 'Goals' ? 'add' : mobile && tab === 'Knowledge' ? 'Distill' : (want.action || ''), `${tab}: the action`); /* a phone's Knowledge says Distill, as mock v4's sub-bar (its name stays Distill knowledge) */ // Goals and Tasks have a compact + on a phone (#12230): its text is the icon's ligature, its name the words
                     if (want.pills) assert.ok(t.menu && !t.pills && !t.select, `${tab}: the state choice is the one State menu at every width, no pills or select (task #24554) (${JSON.stringify({ menu: t.menu, pills: t.pills, select: t.select, working: t.working })})`);
                     else assert.ok(!t.pills && !t.select && !t.menu, `${tab}: no pills`);

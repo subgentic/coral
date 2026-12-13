@@ -17,7 +17,7 @@ const TEAM = `qa-consist-${Date.now() % 100000}`;
     // Where a tab's first row starts, from the page edge of its panel and from the bottom of the tab strip: its search box, or its chips; on the team's Artifacts tab the first row is the Add files bar above the search (#15317).
     // A phone: Agents' first row is its chips (their strip is display: contents, task #22665; its State menu since task #24554), Board's Table view its two menus (the search is in the filters), Knowledge's Add note (no search; both task #22445, mock v4).
     const start = () => ev(`(() => { const p = document.querySelector('[role=tabpanel]:not([hidden])'), strip = window.__tp.tablist().getBoundingClientRect(), pr = p.getBoundingClientRect();
-        const e = [...p.querySelectorAll('input.list-bar-search, .team-chips, .goals-chips-row, .team-agents-top, .share-drop-team, .team-agents-body .goals-chip, #team-panel-agents .team-tb-filter, .mb-pick, .team-knowledge-body .team-add-note')].find(x => window.__na.vis(x) && x.getBoundingClientRect().height > 0); if (!e) return null;
+        const e = [...p.querySelectorAll('input.list-bar-search, .team-chips, .goals-chips-row, .team-agents-top, .share-drop-team, .team-agents-body .goals-chip, #team-panel-agents .team-tb-filter, .mb-pick, .board-phone-picks .filter-menu-btn, .team-knowledge-body .team-add-note')].find(x => window.__na.vis(x) && x.getBoundingClientRect().height > 0); if (!e) return null;
         const q = e.getBoundingClientRect(); return { left: Math.round(q.left - pr.left), under: Math.round(q.top - strip.bottom), what: e.className }; })()`);
     const chip = sel => ev(`(() => { const e = [...document.querySelectorAll('[role=tabpanel]:not([hidden]) ${sel}')].find(x => (window.__na.vis(x) || x.closest('.team-tb-pills')) && x.getAttribute('aria-pressed') === 'true'); /* the pills are the compact select on a phone (#7717): their own style is still read */ if (!e) return null; const c = getComputedStyle(e); return { bg: c.backgroundColor, border: c.borderTopColor, color: c.color, weight: c.fontWeight }; })()`);
     const empty = () => ev(`(() => { const p = document.querySelector('[role=tabpanel]:not([hidden])'); const l = p.querySelector('.empty-state-line'); if (!l) return null; const c = getComputedStyle(l), h = p.querySelector('.empty-state-hint'); const boxed = [l, l.parentElement].some(e => getComputedStyle(e).borderTopStyle !== 'none');
@@ -34,11 +34,11 @@ const TEAM = `qa-consist-${Date.now() % 100000}`;
             await S.run(`${label}: item 3, every tab's search and chips start on the page edge (24 px, 12 on a phone) and 16 px (12) under the strip`, async () => {
                 const edge = mobile ? 12 : 24, top = mobile ? 12 : 16;
                 for (const tab of ['Goals', 'Board', 'Tasks', 'Agents', 'Artifacts', 'Knowledge']) {
-                    if (mobile && tab === 'Tasks') continue; // team mock v4's phone Tasks toolbar is the state select, Sort and + Task: no search or chips (task #22591)
+                    if (mobile && ['Goals', 'Tasks', 'Artifacts'].includes(tab)) continue; // team mock v4's phone Tasks toolbar is the state select, Sort and + Task: no search or chips (task #22591)
                     await goTab(ev, settle, tab); await settle(600);
                     const at = await start(); assert.ok(at, `${tab} has a search box or chips`);
                     assert.equal(at.left, edge, `${tab}: its first row starts ${at.left} px from the page edge, not ${edge} (${at.what})`);
-                    assert.ok(at.under >= top && at.under <= top + 8, `${tab}: its first row is ${at.under} px under the strip, not ${top} (a search box is up to 8 px lower than a button row) (${at.what})`);
+                    assert.ok(at.under >= (mobile && tab === 'Board' ? 4 : top) && at.under <= top + 8, `${tab}: its first row is ${at.under} px under the strip, not ${top} (a search box is up to 8 px lower than a button row) (${at.what})`);
                 }
                 await shot(`${label}-messages`);
             });

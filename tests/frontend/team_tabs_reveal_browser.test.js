@@ -24,7 +24,7 @@ const TEAM = `qa-strip-${Date.now() % 100000}`;
             await waitFor(`(document.getElementById('team-page-title') || {}).textContent === ${JSON.stringify(TEAM)} && document.getElementById('team-tab-messages').getAttribute('aria-selected') === 'true'`, 'the team page on its Board tab', 15000); await settle(1500);
             const b = await strip();
             await shot(`team-tabs-board-${w}`);
-            assert.ok(b.n >= 5, at + 'the strip has its tabs: ' + JSON.stringify(b));
+            assert.ok(b.n === 4, at + 'the strip has its tabs: ' + JSON.stringify(b));
             assert.deepEqual(b.cut, [], at + 'no tab is cut at the left edge with Board open: ' + JSON.stringify(b));
             assert.match(await ev(`document.querySelector('#team-tab-more .team-tab-label').textContent`), /^Board$/, at + 'the open tab is whole: ' + JSON.stringify(b));
             await ev(`document.getElementById('team-tab-goals').click(); true`); await settle(700);

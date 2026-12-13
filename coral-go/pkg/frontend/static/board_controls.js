@@ -109,7 +109,7 @@ function updateSleepUI() {
     const sendBtn = document.querySelector('#mb-board .btn-primary');
     if (input) {
         input.disabled = isSleeping;
-        input.placeholder = isSleeping ? (archived ? 'Team is archived. Restore team to send messages' : 'Team is sleeping. Wake team to send messages') : 'Message the team (the Orchestrator reads every post)';
+        input.placeholder = isSleeping ? (archived ? 'Team is archived. Restore team to send messages' : 'Team is sleeping. Wake team to send messages') : innerWidth < 640 && input.closest('#team-panel-messages') ? 'Message team…' : 'Message the team (the Orchestrator reads every post)';
     }
     if (sendBtn) {
         sendBtn.disabled = isSleeping;

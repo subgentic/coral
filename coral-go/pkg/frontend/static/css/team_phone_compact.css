@@ -1,0 +1,98 @@
+/* Approved phone shell (#26219): one 48px heading, one tab strip, compact tools.
+   Scoped below 640px: the desktop shell keeps its existing layout. */
+.team-page-search { display: none; }
+@media (max-width: 639px) {
+    #team-page-view { --team-phone-control-h: 28px; --team-phone-pill-radius: 999px; }
+    body.team-page-active header.top-bar { display: none; }
+    #team-page-view:not(.team-page-no-team) #team-page-head { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; grid-template-rows: minmax(47px, auto); min-height: 48px; padding: 0 4px; gap: 0 8px; border-bottom: 1px solid var(--border); }
+    #team-page-head .team-bar-back { display: grid; grid-column: 1; grid-row: 1; width: 44px; height: 44px; }
+    #team-page-head .team-page-title { grid-column: 2; grid-row: 1; font-size: var(--fs-xl); line-height: var(--lh-body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #team-page-view:not(.team-page-no-team) #team-page-head > .team-page-actions { grid-column: 3; grid-row: 1; display: flex; gap: 0; margin: 0; }
+    #team-page-head .team-page-search { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; }
+    #team-page-head #team-page-more { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; }
+    #team-page-head .team-more-dots { display: block; }
+    #team-page-head .team-more-word, #team-page-head #team-page-status { position: absolute; width: 1px; height: 1px; min-height: 0; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    #team-page-view:not(.team-page-no-team) #team-page-head :is(#team-page-status-chip, #team-page-health, #team-page-add-agent, #team-page-bar-needs) { display: none; }
+    #team-page-more-menu .team-more-add { display: block !important; }
+    #team-tabs-row { min-height: 38px; }
+    #team-page-view #team-tabs-row > #team-tabs { padding: 0 4px; }
+    #team-tabs-row #team-tabs .team-tab, #team-tabs-row > .team-tab-more { min-height: 38px; padding-inline: 8px; font-size: var(--fs-md); }
+    #team-tabs [data-tab="needs"] .team-tab-count[data-positive] { display: inline-flex; align-items: center; justify-content: center; min-width: 16px; width: auto; padding: 0 4px; margin-left: 4px; border-radius: var(--radius-xl); color: var(--warning); background: var(--bg-tertiary); }
+    #team-page-view:not(.team-search-open) .list-bar-search-wrap { display: none; }
+    #team-page-view .team-panel .list-bar-search-row { gap: var(--toolbar-gap); flex-wrap: nowrap; align-items: center; min-height: var(--control-height); }
+    #team-page-view.team-search-open .list-bar-search-row { flex-wrap: wrap; }
+    #team-page-view.team-search-open .list-bar-search-wrap { flex: 1 0 100%; }
+    #team-page-view .team-panel .filter-menu-btn, #team-page-view .team-panel .team-tb-chip, #team-page-view .team-panel .list-bar-toggle, #team-page-view .team-panel .list-bar-more-btn { min-height: var(--team-phone-control-h); height: auto; border-radius: var(--team-phone-pill-radius); padding-block: 0; }
+    #team-page-view .team-panel .filter-menu-btn, #team-page-view .team-panel .list-bar-select { padding-inline: 10px; }
+    #team-page-view #team-panel-messages { padding: 0 12px; }
+    #team-panel-messages .list-bar-more { display: none; } /* Board actions are already adopted by the header's More menu. */
+    #team-panel-messages .mb-post-form { padding-block: 8px; }
+    /* The shared mention-open rule must be able to restore visible overflow. */
+    :where(#team-panel-messages) .mb-post-form { overflow-x: hidden; }
+    #team-panel-messages .mb-post-input { min-height: var(--control-height); border-radius: var(--team-phone-pill-radius); }
+    #team-panel-messages .mb-post-send-btn { border-radius: var(--team-phone-pill-radius); }
+}
+@media (max-width: 639px) {
+    #team-panel-messages .mb-table-tools { min-height: var(--control-height); padding: 4px 0; gap: 8px; }
+    #team-panel-messages .mb-tools .list-bar-search-row { min-height: var(--control-height); }
+    #team-panel-messages #mb-messages.mb-table { background: none; border: 0; border-radius: 0; }
+    #team-panel-messages .mb-table > .mb-message { margin-block: 8px; background: var(--card-fill); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+    #team-panel-messages .mb-table > .mb-day { padding: 10px 4px 0; border: 0; }
+    #team-panel-messages .mb-table .mb-row-toggle { padding: 12px; grid-template-columns: 16px auto minmax(0, 1fr) auto; grid-template-areas: "k m m m" ". s w t"; }
+    #team-panel-messages .mb-row-chev, #team-panel-messages .mb-row-avatar { display: none; }
+    #team-panel-messages .mb-table .mb-queue-run { margin-block: 8px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-secondary); }
+    #team-panel-messages .mb-post-form .mb-post-card { border-radius: var(--team-phone-pill-radius); }
+}
+@media (max-width: 639px) {
+    #team-page-view.team-search-open .team-panel .list-bar-search-wrap { display: flex; }
+    #team-page-view.team-search-open #mb-tools { flex-wrap: wrap; }
+    #team-page-view.team-search-open #mb-tools > .list-bar-bar { order: 0; flex: 1 0 100%; width: 100%; }
+}
+@media (max-width: 639px) {
+    #team-page-view.team-page-no-team #team-page-head > .team-page-title { grid-column: 1; }
+    #team-tabs-row > #team-tab-more { min-height: 38px; margin: 0; align-self: stretch; }
+    #team-tabs-row :is(.team-tab, #team-tab-more), #team-page-view .team-panel .filter-menu-btn, #team-page-view .team-panel .list-bar-toggle, #team-page-view .team-panel .list-bar-more-btn, #team-page-view .team-panel .team-tb-chip { position: relative; }
+    #team-tabs-row :is(.team-tab, #team-tab-more)::after { content: ''; position: absolute; inset: -4px -2px; background: transparent; }
+    #team-page-view .team-panel .filter-menu-btn::after, #team-page-view .team-panel .list-bar-toggle::after, #team-page-view .team-panel .list-bar-more-btn::after, #team-page-view .team-panel .team-tb-chip::after { content: ''; position: absolute; inset: -9px -2px; background: transparent; }
+}
+.board-phone-picks { display: none; }
+@media (max-width: 639px) {
+    #team-panel-messages .mb-table-tools > .mb-pick { display: none; }
+    #team-panel-messages .board-phone-picks { display: inline-flex; gap: 8px; }
+    #team-panel-messages .board-phone-picks .filter-menu-name { display: none; }
+    #team-panel-messages .board-phone-picks .filter-menu-caret { font-size: var(--fs-md); }
+}
+
+#team-page-more-menu .team-more-context { display: none; margin: 0; padding: 8px 12px; }
+@media (max-width: 639px) {
+    #team-page-more-menu .team-more-context:not(:empty) { display: block; }
+    #team-panel-goals .goals-require { display: none; }
+}
+@media (max-width: 639px) {
+    body.phone-nav-on.team-page-active:not(.keyboard-open):not(.popout-mode) .phone-nav { display: none; }
+    body.phone-nav-on.team-page-active:not(.keyboard-open):not(.popout-mode) .layout { padding-bottom: 0; }
+    body.phone-nav-on.team-page-active #team-page-view .detail-pane { padding-bottom: 0; }
+}
+
+@media (max-width: 639px) {
+    #team-tabs .team-tab-count { display: none; }
+}
+
+@media (max-width: 639px) {
+    #team-tabs [data-tab="artifacts"] { display: none; }
+    #team-tabs-row > #team-tab-more::after { width: auto; height: auto; margin: 0; border: 0; transform: none; }
+    #team-tabs-row > #team-tab-more .team-tab-label::after { content: ' ▾'; font-size: var(--fs-sm); }
+}
+
+#team-tabs-more-menu > button[hidden] { display: none !important; }
+
+@media (max-width: 639px) {
+    /* The mock's input and picture picker form one pill; Send sits beside it. */
+    #team-panel-messages .mb-board .mb-post-form .mb-post-card { padding: 0; gap: 0; border: 0; background: none; }
+    #team-panel-messages .mb-board .mb-post-card > .field-pictures { box-sizing: border-box; min-height: 44px; padding: 8px 12px; border: 1px solid var(--border); border-right: 0; border-radius: var(--team-phone-pill-radius) 0 0 var(--team-phone-pill-radius); }
+    #team-panel-messages .mb-board .mb-post-card .mb-post-input { min-height: 22px; border: 0; border-radius: 0; }
+    #team-panel-messages .mb-board .mb-post-card > .ac-picker { box-sizing: border-box; height: 44px; align-self: flex-end; border: 1px solid var(--border); border-left: 0; border-radius: 0 var(--team-phone-pill-radius) var(--team-phone-pill-radius) 0; }
+    #team-panel-messages .mb-board .mb-post-card .ac-add-image { margin-block: 0; border: 0; background: none; }
+    #team-panel-messages .mb-board .mb-post-card .mb-post-send-btn { width: 60px; height: 44px; margin: 0 0 0 8px; padding: 0; }
+    #team-panel-messages .board-phone-picks > .filter-menu:first-child .filter-menu-btn { color: var(--link-text); border-color: var(--accent); background: rgba(var(--accent-rgb), 0.15); }
+}

@@ -38,10 +38,10 @@ const { coralReady } = require('./helpers/wait');
                 return { acc, teamOn: g(on(team)), teamOff: g(off(team)), goalOn: g(on(goal)), goalOff: g(off(goal)), counts, teamStrip: getComputedStyle(document.getElementById('team-tabs')).borderBottomWidth }; })()`);
             if (mobile) { // Mock v4 keeps five primary tabs plus More; primary overflow at larger text stays inside the strip.
                 await ev(`document.documentElement.style.fontSize = '32px'; true`); await new Promise(r => setTimeout(r, 500)); // sleep-ok: the observer draws the cue after the reflow
-                const phone = await ev(`(() => { const s = document.getElementById('team-tabs'), r = s.getBoundingClientRect(), tabs = [...s.querySelectorAll('[role=tab]')]; return { count: tabs.length, primary: tabs.filter(t=>t.getClientRects().length).length, menu: document.querySelectorAll('#team-tabs-more-menu [role=menuitem]').length, page: document.documentElement.scrollWidth <= innerWidth + 1, scrolls: s.scrollWidth > s.clientWidth + 1, whole: tabs.filter(t=>t.getClientRects().length).every(t => { const b = t.getBoundingClientRect(); return b.left >= r.left - 1 && b.right <= r.right + 1 && b.height >= 44; }) }; })()`);
+                const phone = await ev(`(() => { const s = document.getElementById('team-tabs'), r = s.getBoundingClientRect(), tabs = [...s.querySelectorAll('[role=tab]')]; return { count: tabs.length, primary: tabs.filter(t=>t.getClientRects().length).length, menu: document.querySelectorAll('#team-tabs-more-menu [role=menuitem]').length, page: document.documentElement.scrollWidth <= innerWidth + 1, scrolls: s.scrollWidth > s.clientWidth + 1, whole: tabs.filter(t=>t.getClientRects().length).every(t => { const b = t.getBoundingClientRect(); return b.left >= r.left - 1 && b.right <= r.right + 1 && b.height >= 38; }) }; })()`);
                 assert.equal(phone.count, 9, 'all nine phone tabs remain present at 200% text');
-                assert.equal(phone.primary, 5, 'five visible primary tabs at 200% text');
-                assert.equal(phone.menu, 4, 'four secondary tabs remain available in More');
+                assert.equal(phone.primary, 4, 'four visible primary tabs at 200% text');
+                assert.equal(phone.menu, 5, 'five secondary tabs remain available in More');
                 assert.ok(phone.page && (phone.scrolls || phone.whole), 'phone overflow is contained in the strip at 200% text: ' + JSON.stringify(phone));
                 await Emulation.setDeviceMetricsOverride({ width: 820, height: h, deviceScaleFactor: 1, mobile });
                 await waitFor(`(() => { const s = document.getElementById('team-tabs'); return s.scrollWidth > s.clientWidth + 1 && !!s.getAttribute('data-more'); })()`, 'the tablet overflow cue after resizing', 5000);
@@ -62,7 +62,7 @@ const { coralReady } = require('./helpers/wait');
             for (const [n, t] of [['team', m.teamOn], ['goal', m.goalOn]]) {
                 assert.ok(t.cls.split(' ').includes('tab'), at + `the ${n} tab is a .tab: ` + t.cls);
                 assert.equal(t.size, '13px', at + `${n}: 13 px`); assert.equal(t.weight, '600', at + `${n}: the chosen tab is 600`);
-                assert.ok(t.h >= want && t.h <= want + 2, at + `${n}: ${want} px high: ` + t.h);
+                assert.ok((mobile && n === 'team' ? t.h >= 38 && t.h <= 40 : t.h >= want && t.h <= want + 2), at + `${n}: ${want} px high: ` + t.h);
                 assert.equal(t.line.split(' ').slice(1).join(' '), m.acc, at + `${n}: the chosen tab's underline is the accent: ` + t.line);
             }
             for (const [n, t] of [['team', m.teamOff], ['goal', m.goalOff]]) { assert.equal(t.weight, '500', at + `${n}: an unchosen tab is 500`); assert.match(t.line, /rgba\(0, 0, 0, 0\)|transparent/, at + `${n}: an unchosen tab's underline is transparent: ` + t.line); }

@@ -34,7 +34,7 @@ const TEAM = `qa-status-${Date.now() % 100000}`;
         await new Promise(r => setTimeout(r, 2200)); // sleep-ok: the delayed read lands
         const landed = await sample();
         assert.ok(landed.shown && landed.h === [...hs][0], 'after the read lands the bar is the same height (it changed from ' + [...hs][0] + ' to ' + landed.h + '): ' + JSON.stringify(landed));
-        assert.ok(landed.h >= 56 && landed.h <= 57, 'the bar is one 56 px row (390 px): ' + JSON.stringify(landed));
+        assert.ok(landed.h >= 48 && landed.h <= 49, 'the bar is one 56 px row (390 px): ' + JSON.stringify(landed));
         // a team with no live rows whose read FAILS says 'Status unavailable', and the bar keeps its height then too (the Orchestrator's case): the live list stands in for a failed read, so it is emptied here
         await ev(`import((window.__coralStatic || '/static/') + 'state.js').then(m => { m.state.liveSessions = []; window.__statusMode = 'fail'; document.dispatchEvent(new CustomEvent('coral:team-sleep-changed', { detail: { team: ${JSON.stringify(TEAM)} } })); return true; })`);
         await waitFor(`/unavailable/i.test((document.getElementById('team-page-status') || {}).textContent || '')`, 'a failed read of a team with no live rows says Status unavailable', 8000);

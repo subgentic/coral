@@ -38,6 +38,7 @@
     "wt-item": "a list inside a pane or the rail (slice 4's second pass)",
     "al-row": "the Activity ledger row (tile, subject + verdict, Operator-answer callout) drawn to the approved Inbox Activity mocks (#19813 v1); not a sidebar list row (#19816)",
     "ir-row": "The shared Inbox row (goal #347, inbox_row.css): mock v4's card rows, a line between rows, hover, selected and open-goal fills on .ir-list:not(.ir-table); spec v5 section 5 corrected on task #22450 (Orchestrator's option 2).",
-    "cost-title-row": "Analytics' title line, not a list row: 37 px tall, the Inbox title line's, so the page title sits where every page's does (task #24554)"
+    "cost-title-row": "Analytics' title line, not a list row: 37 px tall, the Inbox title line's, so the page title sits where every page's does (task #24554)",
+    "list-bar-search-row": "Toolbar container, not a sidebar list item: the approved phone team shell (#26219) keeps its compact control row at 36px."
   }
 }

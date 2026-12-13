@@ -46,7 +46,7 @@ const TEAM = `walk-three-${Date.now() % 100000}`;
    await Emulation.setDeviceMetricsOverride({width,height:900,deviceScaleFactor:1,mobile:false});
    await ev(`document.documentElement.setAttribute('data-theme','${theme}');true`); await settle(200);
    const a=await ev(`(()=>{const h=document.getElementById('team-page-health'),w=h.querySelector('.team-health-words'),r=w.getBoundingClientRect();return {words:!!r.width&&!!r.height,overflow:document.documentElement.scrollWidth>innerWidth+1};})()`);
-   check(a.words,`${width}/${theme}: header keeps the count's words`); check(!a.overflow,`${width}/${theme}: no page overflow`);
+    check(width < 640 ? !a.words : a.words,`${width}/${theme}: header keeps the count's words`); check(!a.overflow,`${width}/${theme}: no page overflow`);
    await shot(`header-${width}-${theme}`);
   }
   await Emulation.setDeviceMetricsOverride({width:1280,height:900,deviceScaleFactor:1,mobile:false});

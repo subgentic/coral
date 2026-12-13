@@ -23,6 +23,7 @@ import { watchScrollCue } from './scroll_cue.js';
 import { isPhoneLayout, PHONE_QUERY } from './phone_layout.js';
 const { isArchived } = await importOnce('./archived_teams.js');
 await loadStyles('team_archived.css');
+await loadStyles('team_phone_compact.css');
 await loadStyles('team_tabs.css'); // the tab strip's steady widths (count room, no width animation): not at start (page_weight), loaded with the page before the strip is built (#15494)
 const { revealInStrip } = await importOnce('./strip_reveal.js'); // a part of the team page's group: loaded with it
 const { closeDetailPane } = await importOnce('./detail_pane.js'); // a lazy module loads the others it needs through importOnce, so a failed load is retried
@@ -31,7 +32,7 @@ const { copyForAgent } = await importOnce('./agent_copy_button.js'); // the More
 const { drawStartupWaits } = await importOnce('./team_startup_waits.js');
 const { quietFocus } = await importOnce('./quiet_focus.js');
 
-const PHONE_MORE = ['knowledge', 'messages', 'branches', 'linked']; // (the last four of TEAM_TABS: the row is the others, in the operator's order, #8791) // the tabs a phone puts behind its More menu (CSS hides their tabs under 761 px)
+const PHONE_MORE = ['artifacts', 'knowledge', 'messages', 'branches', 'linked']; // Below 640px Artifacts joins the existing overflow tabs (#26219); wider layouts retain their original primary tabs.
 const LABEL = { goals: 'Goals', needs: 'Needs you', messages: 'Board', tasks: 'Tasks', agents: 'Agents', artifacts: 'Artifacts', knowledge: 'Knowledge', branches: 'Branches', linked: 'Linked teams' };
 const S = { team: '', inbox: false, tab: 'goals', item: null, counts: {}, built: false, countSeq: 0, navSeq: 0, noGoal: false }; // noGoal: the next Tasks tab opens filtered to the tasks that serve no goal (the Goals table's last row, #7717)
 const $ = (id) => document.getElementById(id);
@@ -90,6 +91,10 @@ function buildOnce() {
     $('team-page-back-agent')?.addEventListener('click', backToAgent);
     $('team-page-bar-back')?.addEventListener('click', () => { if (backTo) backToAgent(); else go(cameFrom ? (u => parse(u.pathname, u.search))(new URL(cameFrom, location.origin)) : { view: 'agents' }); }); // a phone's bar arrow: back to the agent it came from, else to the agent list (#11239)
     $('team-page-add-agent').addEventListener('click', () => { window.showAddAgentToBoard?.(S.team, teamDir()); });
+    const search = el('button', 'btn btn-icon team-page-search'); search.id = 'team-page-search'; search.type = 'button'; search.setAttribute('aria-label', 'Search this team tab'); search.setAttribute('aria-expanded', 'false');
+    search.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg>';
+    search.addEventListener('click', () => { const on = $('team-page-view').classList.toggle('team-search-open'); search.setAttribute('aria-expanded', String(on)); if (on) $('team-page-view').querySelector('.team-panel:not([hidden]) input[type="search"], .team-panel:not([hidden]) .list-bar-search')?.focus(); });
+    $('team-page-actions').append(search);
     buildMore();
     syncStop();
     // A click or a tap that opens a page or the pane puts the focus on its heading by script: no ring for a pointer, the ring for a key (the dialogs' rule, quiet_focus.js).
@@ -128,11 +133,12 @@ function buildTabsMore(tabs) {
 /** More follows the page: it is the current tab (underlined, named for it, in its words and for a screen reader) while one of its tabs is open, and its items carry the counts of their tabs. */
 function syncTabsMore() {
     const b = $('team-tab-more'); if (!b) return;
-    const here = PHONE_MORE.includes(S.tab) && !S.item ? S.tab : '';
+    const here = PHONE_MORE.includes(S.tab) && (S.tab !== 'artifacts' || innerWidth < 640) && !S.item ? S.tab : '';
     b.classList.toggle('is-current', !!here);
     const word = b.querySelector('.team-tab-label'); if (word) word.textContent = here ? (here === 'linked' ? 'Linked' : LABEL[here]) : 'More'; // the open tab's own name (Board, Knowledge) while one behind More is open, so the row names where the person is (#10759)
     b.setAttribute('aria-label', here ? `${LABEL[here]}, more tabs` : 'More tabs');
     for (const m of document.querySelectorAll('#team-tabs-more-menu [data-tab]')) {
+        m.hidden = m.dataset.tab === 'artifacts' && innerWidth >= 640;
         const c = document.querySelector(`#team-tab-${m.dataset.tab} .team-tab-count`), mine = m.querySelector('.team-tab-count');
         mine.textContent = c ? c.textContent : ''; mine.hidden = !c || c.hidden || !c.textContent;
         m.setAttribute('aria-current', m.dataset.tab === here ? 'true' : 'false');
@@ -188,9 +194,10 @@ function buildMore() {
     const tpl = Object.assign(el('button', 'menu-item', 'Save as template'), { type: 'button', id: 'team-page-more-template', onclick: () => window.saveTeamFromSidebar?.(S.team) });
     const copy = el('button', 'menu-item team-more-copy', 'Copy for an agent'); copy.type = 'button'; copy.id = 'team-page-more-copy';
     copy.addEventListener('click', () => { copyForAgent('board', () => `Team \u201c${keyLabel(S.team)}\u201d, its board: run coral-board read`); });
-    menu.append(add, settings, tpl, copy);
+    const context = el('p', 'menu-note team-more-context');
+    menu.append(add, settings, tpl, copy, context);
     host.append(b, menu);
-    const set = (open, { focus = false } = {}) => { moreOpen = open; menu.hidden = !open; b.setAttribute('aria-expanded', String(open)); if (open) menu.style.setProperty('--more-max', `${Math.max(160, Math.floor(innerHeight - menu.getBoundingClientRect().top - 12))}px`); /* the room under the button: at 200% text the header is tall and the menu must scroll inside the window, not run off it (#15856) */ if (open) [...menu.querySelectorAll('button:not([hidden]):not([disabled])')].find(item => item.getClientRects().length > 0)?.focus(); else if (focus) b.focus(); };
+    const set = (open, { focus = false } = {}) => { moreOpen = open; menu.hidden = !open; if (open) context.textContent = [$('team-page-status')?.textContent, S.tab === 'goals' ? $('team-page-view').querySelector('.goals-require')?.title : ''].filter(Boolean).join(' · '); b.setAttribute('aria-expanded', String(open)); if (open) menu.style.setProperty('--more-max', `${Math.max(160, Math.floor(innerHeight - menu.getBoundingClientRect().top - 12))}px`); /* the room under the button: at 200% text the header is tall and the menu must scroll inside the window, not run off it (#15856) */ if (open) [...menu.querySelectorAll('button:not([hidden]):not([disabled])')].find(item => item.getClientRects().length > 0)?.focus(); else if (focus) b.focus(); };
     b.addEventListener('click', () => { if (!moreOpen) syncStop(); set(!moreOpen); }); // the Stop items in it follow the team (asleep or not) each time it opens, not when it closes: nothing under the pointer moves on the click that shuts it (#16394)
     menu.addEventListener('click', (e) => { if (e.target.closest('button')) set(false); });
     document.addEventListener('keydown', (e) => { if (moreOpen && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); set(false, { focus: true }); } }, true);
@@ -357,6 +364,7 @@ function drawCounts() {
         c.toggleAttribute('data-pending', n === undefined && ['goals', 'needs', 'agents', 'tasks', 'knowledge'].includes(t));
         const text = n ? String(n) : ''; // no badge at zero or unknown: one rule for every tab
         if (c.textContent !== text) c.textContent = text;
+        c.toggleAttribute('data-positive', t === 'needs' && /^[1-9]/.test(text));
         // Empty counts take no room on desktop; phone counts live in accessible names and More, so the primary labels never move.
         const label = $(`team-tab-${t}`).querySelector('.team-tab-label');
         // a space between the word and its count, so the tab is read "Goals 2"

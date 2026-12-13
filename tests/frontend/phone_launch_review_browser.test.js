@@ -48,7 +48,7 @@ const HEX='c'.repeat(64), TEAM='phone-launch-review';
    await ev(`import((window.__coralStatic||'/static/')+'team_dialogs.js').then(m=>m._openLaunchedTeam('local','${TEAM}','',[{name:'Orchestrator'}],Promise.resolve())).then(()=>true)`);
    await waitFor(`document.body.classList.contains('team-page-active') && document.getElementById('team-page-title')?.textContent.includes('${TEAM}')`,'New team handoff opens its page');await ev(framesJs(3));
    nav=await navState();console.log('team '+width,JSON.stringify(nav));
-   check(width===390?nav.shown&&nav.active==='nav-agents':!nav.shown,width+': team bottom navigation follows the viewport');
+   check(!nav.shown,width+': team bottom navigation follows the viewport');
    if(width===390&&nav.shown)check(await ev(`document.getElementById('team-page-view').getBoundingClientRect().bottom<=document.getElementById('phone-nav').getBoundingClientRect().top+1`),'team content ends above bottom navigation');
    await shot('team-'+width);
    await ev(`import((window.__coralStatic||'/static/')+'artifact_viewer.js').then(m=>m.openArtifactViewer('${HEX}',{filename:'index.html',board:'${TEAM}'})).then(()=>true)`);
