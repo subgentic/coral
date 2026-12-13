@@ -1,5 +1,5 @@
 // #16737: openLatest does not show the caller's stale version line, the preview pane
-// exports closeArtifactTab for the full viewer, and the ⋯ menu has a Full screen item on a phone.
+// exports closeArtifactTab for the full viewer, and a phone has no Full screen, neither button nor ⋯ item: the phone viewer is already the whole screen (task #26218).
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
@@ -29,7 +29,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
         assert.ok(barLine.includes('version 3'), 'the bar sets the correct version line for v3: got ' + JSON.stringify(barLine));
         await ev(`document.querySelector('.artifact-viewer-close').click(); true`);
 
-        // 3. A phone has the Full screen menu item (the button is hidden).
+        // 3. A phone has no Full screen: the button is hidden and the ⋯ menu has no Full screen item (task #26218, the approved phone header).
         await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
         await Emulation.setTouchEmulationEnabled({ enabled: true });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
@@ -42,9 +42,9 @@ const { coralReady, framesJs } = require('./helpers/wait');
         await ev(`document.querySelector('#artifact-viewer .artifact-viewer-more').click(); true`);
         await waitFor(`!document.querySelector('#artifact-viewer .artifact-viewer-menu').hidden`, 'the phone menu opens', 4000);
         const fsItem = await ev(`(() => { const e = document.querySelector('#artifact-viewer .artifact-viewer-fullscreen-item'); return e && e.getClientRects().length > 0 ? e.textContent.trim() : null; })()`);
-        assert.equal(fsItem, 'Full screen', 'the Full screen menu item is visible on a phone');
+        assert.equal(fsItem, null, 'no Full screen menu item is shown on a phone (task #26218)');
         await ev(`document.querySelector('.artifact-viewer-close').click(); true`);
 
-        console.log('PASS viewer fixes: openLatest skips stale line, closeArtifactTab exported, phone Full screen menu item');
+        console.log('PASS viewer fixes: openLatest skips stale line, closeArtifactTab exported, no Full screen on a phone');
     } finally { await client.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });
