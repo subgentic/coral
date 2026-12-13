@@ -58,9 +58,6 @@
 }
 @media (max-width: 639px) {
     .phone-team-end { flex: none; display: flex; gap: 5px; font-size: var(--fs-base); color: var(--text-muted); }
-    body.agent-home-active { --phone-bar-h: 56px; }
-    body.agent-home-active .phone-nav { min-height: 56px; height: calc(56px + env(safe-area-inset-bottom, 0px)); }
-    body.agent-home-active #mobile-agent-list[data-phone-teams] { padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px)); }
     #phone-team-needs { min-height: 34px; width: 100%; padding: 6px 12px; border: 0; border-bottom: 1px solid var(--warning); background: var(--bg-secondary); color: var(--warning-text); font: inherit; font-size: var(--fs-base); text-align: left; }
 }
 @media (max-width: 639px) {
