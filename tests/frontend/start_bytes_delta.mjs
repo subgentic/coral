@@ -38,7 +38,8 @@ export const ACCEPTED_START_CSS = 106343;
 // Task #26131: Orchestrator approved 2026-12-12 18:45Z, +103 gz over the limit (+143 over 9d98504334, 394000 -> 394143) for the hook that loads the usage-limit menu card (needs_input_card.js; the card itself is lazy); start CSS unchanged.
 // v2.1.44 batch (task #26126): +27 gz on top of #26131's 394143 for task #26137 (codex_mode.js, Codex launches as Approve for me when Full access is off; +23) and the batch's other start-path JS (+4),
 // measured by test:cloud on release/v2144 63f5376069 against 4a8de54dee (394000 -> 394170, go1.26.11); start CSS unchanged.
-export const ACCEPTED_START_APP = 394170;
+// Task #26286: Orchestrator approved the +111 gz start-JS raise (2026-12-13 20:57Z): display_panel.js flips the phone's Group and filter sheet state and loads display_sheet.js on first open (394107 -> 394218, go1.26.11); start CSS 0. Remove once main carries it.
+export const ACCEPTED_START_APP = 394218;
 
 export function compare(base, head, acceptedCss = 0, acceptedApp = 0) {
     const grew = head.app > Math.max(base.app, acceptedApp) || head.css > Math.max(base.css, acceptedCss);
