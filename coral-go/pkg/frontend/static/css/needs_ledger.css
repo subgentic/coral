@@ -478,3 +478,7 @@
     .needs-ledger .ir-row.nl-goal > .ir-main .ir-context, .needs-ledger .ir-row.nl-goal .nl-group-chevron { display: none; } /* the mock's goal head is its title and status: tapping the title folds it (aria-expanded on the title) */
 }
 .nl-agent-word { display: none; } /* shown only in a phone question row (task #26221) */
+@media (max-width: 359px) { /* under the mock's narrowest phone (360) a row's strip cannot hold the asker, the status, the team and the pill: it wraps, and the team keeps about 6em, cut with its ellipsis, instead of shrinking to nothing (needs_computer_chip at 320, task #26221) */
+    body:not(.large-text) .needs-ledger .ir-row.nl-row.nl-inline-act > .ir-side.ir-side { flex-wrap: wrap; row-gap: 4px; }
+    .needs-ledger .nl-inline-act > .ir-side > .ir-team.ir-team { min-width: min(6em, 100%); }
+}

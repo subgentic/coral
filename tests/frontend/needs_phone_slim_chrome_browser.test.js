@@ -83,6 +83,17 @@ const team = 'mobile-audit-' + Date.now().toString(36);
             assert.ok(m.g && m.gStatus && m.gCount === null && m.gChevron === null, at + 'the goal head is its title and status: no count line, no chevron: ' + JSON.stringify([m.g, m.gStatus, m.gCount, m.gChevron]));
             assert.ok(m.nav && m.nav.h <= 56, at + 'the bottom nav is 56 px: ' + JSON.stringify(m.nav));
         }
+        { // under the mock's narrowest phone (320x640): the strip wraps rather than squeeze the team to nothing; the team keeps about 6em, Review stays in the row, no sideways scroll (Orchestrator 12-13, task #26221)
+            await Emulation.setDeviceMetricsOverride({ width: 320, height: 640, deviceScaleFactor: 2, mobile: true });
+            await ev(`window.dispatchEvent(new Event('resize')); true`); await ev(framesJs(6));
+            const n = await ev(`(() => { const f = [...document.querySelectorAll('${T} .nl-row.nl-file')].find(r => /phone-layout-spec/.test(r.textContent)), team = f?.querySelector(':scope > .ir-side > .ir-team'), rv = [...(f?.querySelectorAll('.nl-actions .btn') || [])].find(b => /^Review$/.test(b.textContent.trim()) && b.getClientRects().length), R = e => { if (!e || !e.getClientRects().length) return null; const r = e.getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), b: Math.round(r.bottom), w: Math.round(r.width) }; };
+                return { row: R(f), team: R(team), em: team ? parseFloat(getComputedStyle(team).fontSize) : 0, review: R(rv), scroll: document.documentElement.scrollWidth - innerWidth }; })()`);
+            const at = '320x640: ';
+            assert.ok(n.row && n.team && n.team.l >= n.row.l - 1 && n.team.r <= n.row.r + 1, at + 'the team slot is inside the file row: ' + JSON.stringify(n));
+            assert.ok(n.team.w >= Math.min(5.5 * n.em, n.row.r - n.row.l - 140), at + 'the team keeps about 6em rather than shrinking to nothing: ' + JSON.stringify(n));
+            assert.ok(n.review && n.review.r <= n.row.r + 1 && n.review.l >= n.row.l, at + 'Review stays inside the row: ' + JSON.stringify(n));
+            assert.ok(n.scroll <= 1, at + 'no sideways scroll: ' + n.scroll);
+        }
         // the goal still folds without its chevron: a tap on its title closes and opens it
         const QROW = `[...document.querySelectorAll('${T} .nl-row.nl-question')].some(r => /collapse the Version/.test(r.textContent) && r.getClientRects().length)`, GOPEN = `document.querySelector('${T} .ir-row.nl-goal').querySelector('[data-ir-ctl=open]').click(); true`;
         const GEXP = `document.querySelector('${T} .ir-row.nl-goal [data-ir-ctl=open]').getAttribute('aria-expanded')`;

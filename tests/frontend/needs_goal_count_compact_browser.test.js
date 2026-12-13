@@ -1,5 +1,5 @@
 // task #24519 (the Operator, 12-05): Needs you grouped by goal says how many items are to review inside each goal in Compact too, muted on the goal's one line after its title, in the words
-// Normal puts under the title ("2 to review"); Normal and the phone keep the count on the context line. No count when zero.
+// Normal puts under the title ("2 to review"); Normal keeps the count on the context line, and the phone (mock c504dec0, task #26221) only in the name's label. No count when zero.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
@@ -99,8 +99,12 @@ const team = 'gcount-' + Date.now().toString(36);
                         assert.ok(g.clear !== false, `${at}${theme}: clear of the Status column: ` + JSON.stringify(g));
                         assert.equal(g.ctx, '', `${at}${theme}: the context line is not drawn in Compact`);
                         assert.ok(!/to review/.test(g.titleText), `${at}${theme}: the title's own text stays the title`); assert.ok(g.h <= 48, `${at}${theme}: one line: ` + g.h);
+                    } else if (mobile) { // the approved phone mock (task #26221, c504dec0): a goal head is its title and status only; the count is still heard in the name's label
+                        assert.equal(g.note, '', `${at}${theme}: the phone draws no count after the title`);
+                        assert.equal(g.ctx, '', `${at}${theme}: the phone draws no count line under the title (mock c504dec0): ` + JSON.stringify(g));
+                        assert.match(g.label, /to review/, `${at}${theme}: a screen reader hears the count in the name's label: ` + JSON.stringify(g));
                     } else {
-                        assert.equal(g.note, '', `${at}${theme}: Normal and the phone say the count once, on the context line`);
+                        assert.equal(g.note, '', `${at}${theme}: Normal says the count once, on the context line`);
                         assert.match(g.ctx, /to review/, `${at}${theme}: the count under the title: ` + JSON.stringify(g));
                     }
                     assert.ok(g.scroll <= 1, `${at}${theme}: no sideways scroll`);
