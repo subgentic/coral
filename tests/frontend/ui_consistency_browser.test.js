@@ -191,7 +191,7 @@ const fixtures = async () => {
                     assert.equal(await ev(`document.activeElement.value`),'/workspace/keyboard-fixture');
                     assert.notEqual(await ev(`getComputedStyle(document.activeElement).boxShadow`),'none','focused field has a visible ring');
                     assert.ok(await ev(`document.querySelector('#settings-modal input[type=checkbox]').getBoundingClientRect().height<36`),'native checkbox has not inherited text field sizing');
-                    if(device==='mobile')assert.ok(await ev(`Array.from(document.querySelectorAll('#settings-modal .modal-footer .btn')).every(b=>b.getBoundingClientRect().height>=44)`),'mobile dialog action targets');
+                    if(device==='mobile')assert.ok(await ev(`Array.from(document.querySelectorAll('#settings-modal .modal-footer .btn, #settings-modal .settings-pane-tools .btn')).filter(b=>b.getClientRects().length).every(b=>b.getBoundingClientRect().height>=44)`),'mobile dialog action targets');
                     // This is a focus/appearance probe: restore its value before blur invokes row autosave.
                     await ev(`document.activeElement.value=${JSON.stringify(originalWorkingDir)};document.activeElement.blur()`);
                 }

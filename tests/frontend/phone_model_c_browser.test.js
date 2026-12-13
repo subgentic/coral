@@ -51,19 +51,19 @@ const BASE = require('./test_base').BASE;
             assert.ok(d.nav === 'none' && d.top === 'none' && d.row && d.row.h >= 56 && /* Analytics' way back is a 24 px link line with a 44 px touch area (::after, touch_area.js), per the approved mock (task #24410, 3bfce2d7e7); was 'd.back.h >= 44' */ d.back && d.back.w >= 44 && (d.back.h >= 44 || d.backTouch >= 44) && d.title > fs /* the mock's view title is var(--fs-2xl), above body size; was 'd.title === fs' */ && d.page, `${tag}: an open view is a drill-down: the bar with its arrow, no page pill, no nav: ` + JSON.stringify(d));
             await shot(`model-c-analytics-view-${w}-${fs}-${theme}`);
         }
-        // Settings is a form screen: the list of sections has its ← in a 56 px bar with the title (it closes Settings), a section has a 56 px bar with its ← to the list, and the footer (Close, Save) stays pinned
+        // Settings is a form screen: the list of sections has its ← in a 56 px bar with the title (it closes Settings), a section has a 56 px bar with its ← to the list, ⋯ and ✕; no Close footer on a phone (task #26252, proposal #9 of the approved phone report: was a pinned Close footer)
         await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'settings');
         await ev(`window.showSettingsModal(); true`);
         await waitFor(`(m => !!m && getComputedStyle(m).display !== 'none' && m.querySelectorAll('.settings-tab').length >= 6)(document.getElementById('settings-modal'))`, 'Settings open', 10000); await settle(400);
         const bx = sel => ev(`(() => { const e = [...document.querySelectorAll(${JSON.stringify(sel)})].find(x => x.getClientRects().length); if (!e) return null; const b = e.getBoundingClientRect(); return { w: Math.round(b.width), h: Math.round(b.height), t: Math.round(b.top), b: Math.round(b.bottom) }; })()`);
         let hd = await bx('#settings-modal .modal-header'), ar = await bx('#settings-modal .settings-bar-back'), ft = await bx('#settings-modal .modal-footer');
-        assert.ok(hd && hd.h === 56 && ar && ar.w >= 44 && ar.h >= 44 && ft && ft.b >= 844 - 24, 'the sections\' list has a 56 px bar with a 44 px arrow and a pinned footer: ' + JSON.stringify({ hd, ar, ft }));
+        assert.ok(hd && hd.h === 56 && ar && ar.w >= 44 && ar.h >= 44 && !ft, 'the sections\' list has a 56 px bar with a 44 px arrow and no Close footer (task #26252; was a pinned footer, ft.b >= 820): ' + JSON.stringify({ hd, ar, ft }));
         // The arrow's line is the glyph's own size, not the font's tall line: on Windows the "←" of a 200%-text bar was 53 px in a 44 px button (text200_dialogs, text200_light, text200_wide in the v2.0.10 windows-tests, #11402)
         assert.notEqual(await ev(`getComputedStyle(document.querySelector('#settings-modal .settings-bar-back')).lineHeight`), 'normal', 'the settings arrow sets its line height, so a font with a tall line cannot spill out of the 44 px button');
         await ev(`document.querySelector('#settings-modal #settings-tab-agents').click(); true`); await settle(300);
-        const bk = await bx('#settings-modal .settings-back');
-        assert.ok(bk && bk.h >= 56 && !(await bx('#settings-modal .settings-bar-back')), 'a section has ONE bar: its way back is 56 px and the list\'s arrow is not drawn: ' + JSON.stringify(bk));
+        const bk = await bx('#settings-modal .settings-pane-bar'), bb = await bx('#settings-modal .settings-back');
+        assert.ok(bk && bk.h >= 56 && bb && bb.h >= 44 && !(await bx('#settings-modal .settings-bar-back')), 'a section has ONE bar: 56 px with its 44 px way back, and the list\'s arrow is not drawn (task #26252: the bar also holds ⋯ and ✕; was the way back itself 56 px): ' + JSON.stringify({ bk, bb }));
         assert.match(await ev(`document.querySelector('#settings-modal .settings-back').textContent.replace(/\\s+/g, ' ').trim()`), /Defaults$/, 'the section\'s bar names the section beside the arrow (the Agents tab\'s pane is titled Defaults since 428436bb5)');
         assert.ok(bk.t <= 8, 'the section\'s bar is the first row of the screen, not under an empty strip: ' + JSON.stringify(bk));
         await ev(`document.querySelector('#settings-modal .settings-back').click(); true`); await settle(300);
