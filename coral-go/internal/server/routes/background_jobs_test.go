@@ -90,51 +90,46 @@ func bgLayout(t *testing.T, root, session, task, content string) string {
 	t.Helper()
 	dir := filepath.Join(root, "claude-501", "-Users-dev-project", session, "tasks")
 	require.NoError(t, os.MkdirAll(dir, 0o700))
-	pinBgRoot(t, filepath.Join(root, "claude-501"))
 	p := filepath.Join(dir, task+".output")
 	require.NoError(t, os.WriteFile(p, []byte(content), 0o600))
 	return p
 }
 
-// pinBgRoot makes dir the one folder the output route serves from, as Coral's own claude-<uid> folder is in a real install.
-func pinBgRoot(t *testing.T, dir string) {
-	t.Helper()
-	old := bgClaudeRoots
-	bgClaudeRoots = func() []string { return []string{dir} }
-	t.Cleanup(func() { bgClaudeRoots = old })
-}
+// bgRootsFor is the one folder the output route serves from in a test: the claude-501 folder bgLayout makes, as Coral's own claude-<uid> folder is in a real install.
+func bgRootsFor(root string) []string { return []string{filepath.Join(root, "claude-501")} }
 
 // A file in the claude-<n>/<project>/<session>/tasks shape under any other folder is never served (task #26268, Security's SHOULD on #26260).
 func TestBackgroundOutputIsServedOnlyFromCoralsOwnClaudeFolder(t *testing.T) {
 	root, _ := filepath.EvalSymlinks(t.TempDir())
 	good := bgLayout(t, root, bgSID, "bk1", "hello\n")
-	_, _, err := readBackgroundOutputTail(filepath.ToSlash(good), "bk1", bgSID, 1024)
+	_, _, err := readBackgroundOutputTail(filepath.ToSlash(good), "bk1", bgSID, 1024, bgRootsFor(root))
 	require.NoError(t, err)
 
 	// The same shape made by an agent elsewhere, and under another user id's folder.
 	elsewhere := filepath.Join(root, "other", "claude-501", "-Users-dev-project", bgSID, "tasks")
 	require.NoError(t, os.MkdirAll(elsewhere, 0o700))
 	require.NoError(t, os.WriteFile(filepath.Join(elsewhere, "bk1.output"), []byte("planted\n"), 0o600))
-	_, _, err = readBackgroundOutputTail(filepath.ToSlash(filepath.Join(elsewhere, "bk1.output")), "bk1", bgSID, 1024)
+	_, _, err = readBackgroundOutputTail(filepath.ToSlash(filepath.Join(elsewhere, "bk1.output")), "bk1", bgSID, 1024, bgRootsFor(root))
 	assert.ErrorIs(t, err, errBgOutputRefused)
 	sibling := filepath.Join(root, "claude-502", "-Users-dev-project", bgSID, "tasks")
 	require.NoError(t, os.MkdirAll(sibling, 0o700))
 	require.NoError(t, os.WriteFile(filepath.Join(sibling, "bk1.output"), []byte("other user\n"), 0o600))
-	_, _, err = readBackgroundOutputTail(filepath.ToSlash(filepath.Join(sibling, "bk1.output")), "bk1", bgSID, 1024)
+	_, _, err = readBackgroundOutputTail(filepath.ToSlash(filepath.Join(sibling, "bk1.output")), "bk1", bgSID, 1024, bgRootsFor(root))
 	assert.ErrorIs(t, err, errBgOutputRefused)
 }
 
 func TestBackgroundDefaultClaudeRootsAreNamedByUserID(t *testing.T) {
 	for _, r := range defaultBgClaudeRoots() {
 		assert.True(t, strings.HasPrefix(filepath.Base(r), "claude"), r)
-		assert.True(t, bgPinnedRoot(r), r)
+		assert.True(t, bgPinnedRoot(r, defaultBgClaudeRoots()), r)
 	}
-	assert.False(t, bgPinnedRoot("/nowhere/claude-1"))
+	assert.False(t, bgPinnedRoot("/nowhere/claude-1", defaultBgClaudeRoots()))
 }
 
 func TestBackgroundJobOutputTailIsRedactedAndDropsItsPartialFirstLine(t *testing.T) {
 	srv, h := bgTestServer(t)
 	root, _ := filepath.EvalSymlinks(t.TempDir())
+	h.bgRoots = func() []string { return bgRootsFor(root) }
 	gh := faketoken.GitHub("R8kd2LqP0vXz7TnWb4YcHs9JmQe1Ua6GfKo3")
 	content := strings.Repeat("old line of text\n", 100) + "token " + gh + " in the middle\nlast line\n"
 	p := bgLayout(t, root, bgSID, "bk1", content)
@@ -173,14 +168,14 @@ func TestBackgroundJobOutputTailIsRedactedAndDropsItsPartialFirstLine(t *testing
 func TestBackgroundOutputPathEscapes(t *testing.T) {
 	root, _ := filepath.EvalSymlinks(t.TempDir())
 	good := bgLayout(t, root, bgSID, "bk1", "hello\n")
-	data, size, err := readBackgroundOutputTail(filepath.ToSlash(good), "bk1", bgSID, 1024)
+	data, size, err := readBackgroundOutputTail(filepath.ToSlash(good), "bk1", bgSID, 1024, bgRootsFor(root))
 	require.NoError(t, err)
 	assert.Equal(t, "hello\n", string(data))
 	assert.EqualValues(t, 6, size)
 
 	refused := func(name, stored, task, session string) {
 		t.Helper()
-		_, _, err := readBackgroundOutputTail(stored, task, session, 1024)
+		_, _, err := readBackgroundOutputTail(stored, task, session, 1024, bgRootsFor(root))
 		assert.ErrorIs(t, err, errBgOutputRefused, name)
 	}
 	g := filepath.ToSlash(good)

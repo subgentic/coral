@@ -41,6 +41,7 @@ type SessionsHandler struct {
 	dialogs    dialogWatch                                          // the prompts seen on awake agents' screens (#11437)
 	inputViews inputViews                                           // the open terminal sockets of each session, told who sends input (human_input_views.go, task #25364)
 	focus      terminalFocus                                        // when a dashboard terminal view of each agent last said it was focused (dialog_timeout.go)
+	bgRoots    func() []string                                      // the folders the background-output route serves Claude files from; nil: Coral's own claude-<uid> folders (a test sets it)
 	opencode   OpencodeRuntime                                      // the opencode servers, one per agent; nil until the server wires it
 
 	codexPermissionMu sync.Mutex // orders Codex hook completion with deferred request promotion

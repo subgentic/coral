@@ -157,7 +157,7 @@ func (h *SessionsHandler) BackgroundJobOutput(w http.ResponseWriter, r *http.Req
 	if p := jsonl.TranscriptPath(ls.SessionID, ls.WorkingDir, at.Claude); p != "" {
 		claudeSession = strings.TrimSuffix(filepath.Base(p), ".jsonl") // after a /clear the CLI's session id is not Coral's
 	}
-	data, size, err := readBackgroundOutputTail(job.OutputPath, job.ExternalID, claudeSession, tail)
+	data, size, err := readBackgroundOutputTail(job.OutputPath, job.ExternalID, claudeSession, tail, h.bgClaudeRoots())
 	switch {
 	case errors.Is(err, errBgOutputRefused):
 		errNotFound(w, "the output is not available")
@@ -180,7 +180,7 @@ var (
 // readBackgroundOutputTail reads the end of the output file of job taskID of the Claude session claudeSession, from the path the transcript gave (stored text). It derives the folder again and refuses anything but
 // <claude-root>/<project>/<session>/tasks/<task>.output as it is on disk now: the task id and session must be words, the folder is resolved (links followed) and must still lie under the Claude root with the session
 // and tasks as its last two names, and the file is a regular file opened without following a link (safefs). The tail drops its first, possibly partial, line, is redacted, and a redaction that fails shows nothing.
-func readBackgroundOutputTail(stored, taskID, claudeSession string, tail int64) ([]byte, int64, error) {
+func readBackgroundOutputTail(stored, taskID, claudeSession string, tail int64, roots []string) ([]byte, int64, error) {
 	text := jsonl.ClaudeBgOutputPath(stored, taskID, claudeSession)
 	if text == "" || !store.ValidBackgroundID(taskID) {
 		return nil, 0, errBgOutputRefused
@@ -191,7 +191,7 @@ func readBackgroundOutputTail(stored, taskID, claudeSession string, tail int64) 
 	}
 	tasksDir, base := filepath.Dir(p), filepath.Base(p)
 	rootDir := filepath.Dir(filepath.Dir(filepath.Dir(tasksDir))) // <claude-root>/<project>/<session>/tasks
-	if !bgPinnedRoot(rootDir) {                                   // task #26268: only Coral's own claude-<uid> folder, not any folder of that shape
+	if !bgPinnedRoot(rootDir, roots) {                            // task #26268: only Coral's own claude-<uid> folder, not any folder of that shape
 		return nil, 0, errBgOutputRefused
 	}
 	rel, err := safefs.Within(rootDir, tasksDir)
@@ -345,10 +345,15 @@ func (h *SessionsHandler) reconcileBackgroundJobs(ctx context.Context, ls *store
 	}
 }
 
-// bgClaudeRoots names the folders Claude Code writes its task output under for this user: <temp>/claude-<uid> on macOS and Linux (the temp folder as /tmp, /private/tmp or the process's own). A package variable so a test
-// can point it at a scratch folder.
-var bgClaudeRoots = defaultBgClaudeRoots
+// bgClaudeRoots is the folders the output route serves from: Claude Code's task folders for this user (defaultBgClaudeRoots), or what a test set.
+func (h *SessionsHandler) bgClaudeRoots() []string {
+	if h.bgRoots != nil {
+		return h.bgRoots()
+	}
+	return defaultBgClaudeRoots()
+}
 
+// defaultBgClaudeRoots names the folders Claude Code writes its task output under for this user: <temp>/claude-<uid> on macOS and Linux (the temp folder as /tmp, /private/tmp or the process's own).
 func defaultBgClaudeRoots() []string {
 	var out []string
 	seen := map[string]bool{}
@@ -369,14 +374,14 @@ func defaultBgClaudeRoots() []string {
 	return out
 }
 
-// bgPinnedRoot is true when dir is one of bgClaudeRoots, by its name or by where its links lead (/tmp is a link to /private/tmp on macOS).
-func bgPinnedRoot(dir string) bool {
+// bgPinnedRoot is true when dir is one of roots, by its name or by where its links lead (/tmp is a link to /private/tmp on macOS).
+func bgPinnedRoot(dir string, roots []string) bool {
 	dir = filepath.Clean(dir)
-	for _, root := range bgClaudeRoots() {
+	for _, root := range roots {
 		if dir == filepath.Clean(root) {
 			return true
 		}
-		if real, err := filepath.EvalSymlinks(root); err == nil && dir == real {
+		if real, err := safefs.Resolve(root); err == nil && dir == real {
 			return true
 		}
 	}
