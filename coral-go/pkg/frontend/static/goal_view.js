@@ -13,6 +13,7 @@ const { agentLink } = await importOnce('./agent_link.js'); // an agent's name is
 const { agentCopyButton } = await importOnce('./agent_copy_button.js'); // the robot button (#15063)
 const { agentCopyText } = await importOnce('./agent_doc_map.js');
 import { foldWayBack } from './way_back.js';
+await importOnce('./phone_detail_chrome.js');
 import * as W from './goal_words.js';
 const C = await importOnce('./goal_closed_words.js'); // who closed a goal, and what Close and Reopen do (#15244): loads with the goal page
 const { shortTitle } = await importOnce('./goal_short.js');
@@ -156,7 +157,7 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
 
     function drawGoalMain(main, g) {
         main.append(backButton(backLabel, () => closeGoal())); // says where it goes: the Inbox passes the screen it was opened from (#8861)
-        const row = el('div', 'goal-back-row'); // the header: the way back, the team link, the actions at the right (#11823), and under them the title
+        const row = el('div', 'goal-back-row goal-detail-head'); // the header: the way back, the team link, the actions at the right (#11823), and under them the title
         row.append(main.querySelector('.goals-back'));
         // Add task and Close goal (Reopen for a closed one), at the top right of the page's header
         const acts = el('div', 'goal-head-actions');
@@ -193,19 +194,26 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
         if (W.isOpenGoal(g) && !(g.rollup && g.rollup.done > 0) && !act.some(a => a.key === 'notyet')) { // nothing done and the goal does not look done: the commonest next step is Add task, not Mark done (#16636, walk 27 F8)
             for (const a of act) { if (a.key === 'close') a.cls = 'btn goals-close'; if (a.key === 'add') a.cls = 'btn btn-primary goals-add-task'; }
         }
-        const makeBtn = a => { const b = btn(a.cls, a.label, a.run); if (a.aria) b.setAttribute('aria-label', a.aria); if (a.title) b.title = a.title; return b; };
+        const makeBtn = a => { const b = btn(a.cls, a.label, a.run); if (a.aria) b.setAttribute('aria-label', a.aria); if (a.title) b.title = a.title; if (a.key === 'add') { b.replaceChildren(el('span', 'goal-add-words', a.label), el('span', 'goal-phone-add', '+ Task')); } return b; };
         // One header at every width (#15832, design G1): Add task and Mark done (Reopen for a closed goal) are the buttons, Mark done the one blue; the rest is in More (the way to the team page, Not yet, Edit goal, Change driver, Move to another team; on a phone Copy for an agent too).
         if (backlog) for (const a of act) { if (a.key === 'add') a.cls = 'btn goals-add-task'; } // Start goal is the one blue button of a backlog goal (#23898)
         for (const k of backlog ? ['start', 'add'] : ['add', 'close', 'reopen']) { const a = act.find(x => x.key === k); if (a) acts.append(makeBtn(a)); }
         const menuItems = [];
+        for (const k of backlog ? ['start'] : ['close', 'reopen']) { const a = act.find(x => x.key === k); if (a) menuItems.push({ ...a, cls: a.cls + ' goal-phone-action' }); }
         if (teamLink) menuItems.push({ key: 'team', cls: 'goal-team-link', href: teamLink, label: 'Open on team page', aria: `Open ${keyLabel(team)} on team page`, run: () => importOnce('./task_goals.js').then(m => m.openGoalOnTeamPage(team, id)) });
         for (const k of ['notyet', 'edit', 'driver', 'move', 'backlog', ...(backlog ? ['close'] : [])]) { const a = act.find(x => x.key === k); if (a) menuItems.push(a); }
         if (phone) menuItems.push({ key: 'copy', cls: 'goal-copy-agent', label: 'Copy for an agent', title: 'Copies a line to paste to an agent: it runs coral-board goal brief for this goal', run: () => { copyText(agentCopyText('goal', W.agentBriefLine(g))).then(ok => showToast(ok ? 'Copied: paste it to an agent' : 'Could not copy', !ok)); } });
-        if (menuItems.length) acts.append(moreMenu(`goal-more-${g.id}`, menuItems.map(a => ({ href: a.href, label: a.label, title: a.title, ariaLabel: a.aria, className: a.cls.replace(/^btn( btn-primary)? ?/, ''), run: a.run })), { label: 'More goal actions' }));
+        if (menuItems.length) {
+            const more = moreMenu(`goal-more-${g.id}`, menuItems.map(a => ({ href: a.href, label: a.label, title: a.title, ariaLabel: a.aria, className: a.cls.replace(/^btn( btn-primary)? ?/, ''), run: a.run })), { label: 'More goal actions' });
+            const toggle = more.querySelector('.task-more-btn'); toggle.setAttribute('aria-label', 'More goal actions');
+            const icon = el('span', 'goal-more-phone', '⋯'); icon.setAttribute('aria-hidden', 'true');
+            toggle.replaceChildren(el('span', 'goal-more-words', 'More'), icon); acts.append(more);
+        }
         row.append(acts); main.append(row);
         if (W.isOpenGoal(g) && operatorChangesNeedNewer(sp.server)) { const note = el('p', 'goals-note goals-ops-note', operatorChangesNote()); note.setAttribute('role', 'note'); main.append(note); } // an older computer behind a Hub: the two buttons are hidden, and the page says why (#13517)
         const h = el('h2', 'goals-detail-title', shortTitle(g.title)); h.dataset.goalId = String(g.id); h.tabIndex = -1; if (phone) { row.classList.add('goal-head-phone'); } h.id = 'goals-detail-title';
-        row.append(h); if (g.title && shortTitle(g.title) !== g.title.trim()) { const full = el('p', 'goals-note', g.title); row.after(full); } // the heading is the short name; the whole title is the line under it (#15245)
+        h.replaceChildren(el('span', 'goal-title-words', shortTitle(g.title)), el('span', 'goal-phone-label', `Goal #${g.id}`));
+        row.append(h); main.append(el('p', 'goal-phone-name', g.title)); if (g.title && shortTitle(g.title) !== g.title.trim()) { const full = el('p', 'goals-note goal-title-words', g.title); row.after(full); } // the heading is the short name; the whole title is the line under it (#15245)
         // the title is in the header row: a phone puts the back beside it and the link and actions under (team_page.css), as on the task page
         foldWayBack(main, '.goals-back', '.goals-detail-title');
         const line = el('div', 'goals-detail-line'); line.append(stateChip(g), el('span', 'chip chip-tag goals-detail-team', keyLabel(model.project))); // the owning team beside the state (walk 2; the review desk's head already says it)
@@ -615,7 +623,7 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
                 err.textContent = `The goal was not closed: ${W.errorWords(ex && ex.code, ex && ex.message)}`; go.disabled = false;
             }
         });
-        dlg.addEventListener('close', () => { model.creating = false; dlg.remove(); (root.querySelector('.goals-close') || root.querySelector('.goals-detail-col'))?.focus(); });
+        dlg.addEventListener('close', () => { model.creating = false; dlg.remove(); (innerWidth < 640 ? root.querySelector('.goal-head-actions .task-more-btn') : root.querySelector('.goals-close') || root.querySelector('.goals-detail-col'))?.focus(); });
         dlg.showModal(); (form.querySelector('input[name="goal-close-state"]:checked') || form.querySelector('input[name="goal-close-state"]')).focus();
         waitingReviews(g).then(list => { if (!list.length || !dlg.isConnected) return; const w = el('div', 'goals-warning goals-reviews-warning'); w.append(el('strong', null, W.waitingReviewsHead(list.length)), document.createTextNode(` ${W.waitingReviewsStay(list.length)}`)); form.insertBefore(w, fs); }).catch(() => {}); // not drawn when the Inbox's list cannot be read
     }

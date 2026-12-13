@@ -1,0 +1,25 @@
+/* The compact detail header and inline assignment are phone-only (#26285). */
+.goal-phone-label, .goal-phone-name, .goal-phone-add, .goal-more-phone, .task-jump-phone { display: none; }
+@media (min-width: 640px) { .goal-phone-action { display: none; } }
+@media (max-width: 639px) {
+    body.phone-detail-active:not(#_):not(._) .phone-nav,
+    body.phone-detail-active:not(#_):not(._) .phone-fab { display: none; }
+    body.phone-detail-active:not(#_):not(._) .layout,
+    body.phone-detail-active:not(#_):not(._) .detail-pane { padding-bottom: 0; }
+    .goal-main .goal-detail-head { flex-wrap: nowrap; gap: 8px; min-height: 56px; }
+    .goal-main .goal-detail-head > .phone-title-row { flex: 1 1 0; min-width: 0; padding-block: 0; }
+    .goal-main .goal-detail-head .phone-title-row > .goals-detail-title { display: block; white-space: nowrap; font-size: var(--fs-lg); }
+    .goal-main .goals-detail-title[data-goal-id]::before { content: none; }
+    .goal-title-words, .goal-add-words, .goal-more-words { display: none; }
+    .goal-phone-label, .goal-phone-add, .goal-more-phone { display: inline; }
+    .goal-main > .goal-phone-name { display: block; margin: 8px 0 12px; font-size: var(--fs-xl); font-weight: var(--fw-title); overflow-wrap: anywhere; }
+    .goal-main .goal-detail-head > .goal-head-actions { flex: none; flex-wrap: nowrap; margin-left: auto; }
+    .goal-detail-head .goal-head-actions > :is(.goals-close, .goals-reopen, .goals-start) { display: none; }
+    .goal-detail-head .goal-head-actions .task-more-btn { width: 44px; min-width: 44px; padding-inline: 0; }
+    .goal-detail-head .goals-add-task { position: relative; min-width: 44px; min-height: 32px; padding: 0 10px; border-radius: var(--radius-xl); }
+    .goal-detail-head .goals-add-task::after { content: ''; position: absolute; top: 50%; left: 50%; width: calc(100% + 2px); min-width: 44px; height: 44px; transform: translate(-50%, -50%); }
+    .goal-phone-action { display: flex; }
+    .team-task-page .task-jump-name, .task-jump-btn > .task-jump-desktop { display: none; }
+    .team-task-page .task-jump-phone { display: inline; }
+    .team-task-page .task-jump-btn { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--link-text); text-align: start; }
+}
