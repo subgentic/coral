@@ -35,7 +35,7 @@ const BASE = require('./test_base').BASE;
             await waitFor(`document.querySelector('#team-set-orch-model').getClientRects().length && document.querySelector('#team-set-orch-model option[value="claude-small"]')`,'Blank Orchestrator has the Orchestrators Model');
             await pick('team-set-orch-model','claude-small');
             assert.deepEqual(await models(),[{name:'Orchestrator',model:'claude-small'}],'Blank Orchestrator takes Model');
-            await t.click('button',N.cancel);
+            await t.click('button',/^(Cancel|Close)$/i); // on a phone New team's way out is the header's Close (task #26287)
         }
         console.log('PASS explicit ask artifact link, template/Blank Orchestrator Model, same-provider preservation and manual override at 1280/390');
     } finally { await client.close(); }

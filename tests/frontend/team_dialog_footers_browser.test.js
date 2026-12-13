@@ -32,8 +32,9 @@ const { coralReady, framesJs } = require('./helpers/wait');
             await waitFor(`!!document.querySelector('#launch-step-agent .modal-actions')?.getClientRects().length && getComputedStyle(document.getElementById('launch-step-agent')).display !== 'none'`, `${tag}: New agent`, 8000);
             await new Promise(r => setTimeout(r, 400)); // sleep-ok: the step draws
             const a = await footer('#launch-step-agent > .modal-actions');
-            check(a && a.bs.length >= 2, `New agent has its footer buttons: ${JSON.stringify(a)}`);
-            if (a && a.bs.length >= 2) {
+            if (mobile) check(a && a.bs.length === 1 && a.bs[0].primary && a.bs[0].r - a.bs[0].l >= a.box[1] - a.box[0] - 40, `New agent on a phone: the footer is the step's one primary across the bar (✕ in the header closes, task #26287): ${JSON.stringify(a)}`);
+            else check(a && a.bs.length >= 2, `New agent has its footer buttons: ${JSON.stringify(a)}`);
+            if (!mobile && a && a.bs.length >= 2) {
                 const half = a.box[0] + (a.box[1] - a.box[0]) / 3;
                 check(a.bs[0].l > half, `New agent: Cancel is not at the left (the first button starts at ${a.bs[0].l}, the dialog's left third ends at ${Math.round(half)}): ${JSON.stringify(a.bs.map(b => [b.text, b.l]))}`);
                 check(a.bs[a.bs.length - 1].primary && a.bs[a.bs.length - 2].text === 'Cancel' || a.bs.some(b => b.text === 'Back'), `New agent: the Primary is last: ${JSON.stringify(a.bs.map(b => b.text))}`);

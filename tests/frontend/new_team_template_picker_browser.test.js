@@ -55,7 +55,7 @@ const MORE = ['Coding team', 'Consumer research', 'Dungeon master', 'Overnight r
             // the footer: the team and its starting team, no folder path; Next whole on screen
             if (!/atlas · 3 members/.test(a.recap?.text || '') || !/Default team/.test(a.recap?.text || '') || /\/work\/payments-app/.test(a.recap?.text || '')) problems.push(at + 'the footer says "atlas · 3 members" and "Default team", not the folder path: ' + JSON.stringify(a.recap?.text));
             if (a.next.r > a.vw + 0.5 || a.next.l < 0 || a.next.r > a.dlg.r + 0.5 || a.next.b > a.dlg.b + 0.5) problems.push(at + 'Next is whole on screen: ' + JSON.stringify({ next: a.next, dlg: a.dlg, vw: a.vw }));
-            if (mobile && (a.next.h < 43.5 || a.back.h < 43.5 || !(a.recap.b <= a.next.t + 1))) problems.push(at + 'on a phone the footer controls are 44 px high and the summary has its own line above them: ' + JSON.stringify({ next: a.next, back: a.back, recap: a.recap }));
+            if (mobile && (a.next.h < 43.5 || a.back.shown || a.recap.shown || a.next.w < 300)) problems.push(at + 'on a phone the footer is one 44 px Next across the bar, with no Back and no summary line (the header arrow goes back, task #26287): ' + JSON.stringify({ next: a.next, back: a.back, recap: a.recap }));
             // More opens the other seven (three across at 1280, one under the other at 390); choosing one moves the choice, the roster and the footer together
             await ev(`document.getElementById('team-more-toggle').click(); true`); await settle(300);
             const b = await read();

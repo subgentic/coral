@@ -66,11 +66,11 @@ const BASE = require('./test_base').BASE;
             check(l?.head?.[0]?.name === 'Back to Name & folder', `${w} New team step 2: the arrow goes back to Name & folder: ${JSON.stringify(l?.head?.[0])}`);
             const rows = await ev(`(() => [...document.querySelectorAll('#launch-step-team .team-agent-row')].filter(r => r.getClientRects().length).map(r => { r.scrollIntoView({ block: 'center' }); const rr = r.getBoundingClientRect(), e = r.querySelector('.team-agent-edit-btn'), d = r.querySelector('.team-agent-delete-btn');
                 const at = (x, y) => document.elementFromPoint(x, y); const er = e.getBoundingClientRect(), dr = d.getBoundingClientRect(), dv = getComputedStyle(d).visibility !== 'hidden';
-                return { edit: { w: Math.round(er.width), name: e.getAttribute('aria-label') || e.textContent.trim() }, mid: at(rr.left + rr.width * 0.35, rr.top + rr.height / 2) === e, left: at(rr.left + 8, rr.top + rr.height / 2) === e,
+                return { edit: { w: Math.round(er.width), rowW: Math.round(rr.width), op: getComputedStyle(e).opacity, name: e.getAttribute('aria-label') || e.textContent.trim() }, mid: at(rr.left + rr.width * 0.35, rr.top + rr.height / 2) === e, left: at(rr.left + 8, rr.top + rr.height / 2) === e,
                     del: dv ? { w: Math.round(dr.width), h: Math.round(dr.height), hit: at(dr.left - 4, dr.top + dr.height / 2) === d || !!at(dr.left - 4, dr.top + dr.height / 2)?.closest?.('.team-agent-delete-btn'), border: getComputedStyle(d).borderTopColor, bg: getComputedStyle(d).backgroundColor } : null }; }))()`);
             await settle(200); await shot(`wizard-team-s2-members-${w}`);
             check(rows.length >= 3, `${w} New team step 2: the template's members are listed: ${rows.length}`);
-            check(rows.every(r => r.edit.w <= 1), `${w} New team step 2: no boxed Edit button on a row: ${JSON.stringify(rows.map(r => r.edit))}`);
+            check(rows.every(r => r.edit.op === '0' && r.edit.w >= r.edit.rowW - 1), `${w} New team step 2: no boxed Edit button on a row (the unseen Edit is the whole row): ${JSON.stringify(rows.map(r => r.edit))}`);
             check(rows.every(r => r.mid && r.left), `${w} New team step 2: a tap anywhere on a row's text is its Edit: ${JSON.stringify(rows.map(r => [r.mid, r.left]))}`);
             const dels = rows.map(r => r.del).filter(Boolean);
             check(dels.length >= 2 && dels.every(d => d.w <= 32 && d.h <= 32 && d.hit && (d.bg === 'rgba(0, 0, 0, 0)' || d.bg === 'transparent')), `${w} New team step 2: Remove is one quiet icon (32 px drawn, 44 px to tap, no box): ${JSON.stringify(dels)}`);

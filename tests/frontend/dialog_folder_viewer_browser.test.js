@@ -49,7 +49,8 @@ const MD = '# Report title\n\nSome **bold** text.\n\n## A second heading\n\n- on
             await waitFor(`!!document.getElementById('launch-dir') && document.getElementById('launch-dir').getClientRects().length > 0`, at + 'New agent again', 8000);
             const a3 = await row('launch-dir', 'btn-browse');
             assert.ok(a3 && a3.sameRow && a3.right, at + 'New agent: after closing and reopening the dialog, the same: ' + JSON.stringify(a3));
-            await ev(`document.querySelector('#launch-modal .launch-back-btn, #launch-agent-back, [data-on-click="m-select-launch-type"][data-arg="back"]').click(); true`);
+            if (mobile) await ev(`(async () => { window.hideLaunchModal(); await window.showLaunchModal(); return true; })()`); // on a phone step 1's arrow closes New agent (task #26287): the chooser is opened again
+            else await ev(`document.querySelector('#launch-modal .launch-back-btn, #launch-agent-back, [data-on-click="m-select-launch-type"][data-arg="back"]').click(); true`);
             await ev(`(() => { const c = [...document.querySelectorAll('#launch-modal button')].find(b => /new team/i.test(b.textContent)); if (c) c.click(); return true; })()`);
             await waitFor(`!!document.getElementById('launch-team-dir') && document.getElementById('launch-team-dir').getClientRects().length > 0`, at + 'New team step 1', 8000);
             // task #24358: New team has no folder field to sit beside; Browse is on the one row with the path, always
