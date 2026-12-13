@@ -707,7 +707,17 @@ func keyOfP(it *teamArtifact) artifactSortKey {
 		tie = it.BoardID + "\x00" + it.ID // the cross-team list: one digest in two teams is two rows, in a total order
 	}
 	sum := sha256.Sum256([]byte(tie))
-	return artifactSortKey{Goal: clipKey(strings.ToLower(strings.TrimSpace(it.GoalTitle)), cursorTextRunes), Team: clipKey(strings.ToLower(strings.TrimSpace(it.Team)), cursorTextRunes), Status: artifactStatusWord(it), Uploader: clipKey(strings.ToLower(artifactUploaderLabel(*it)), cursorTextRunes), At: it.CreatedAt, Name: clipKey(strings.ToLower(it.Name), cursorTextRunes), Size: size, Type: strings.ToLower(artifactTypeWord(it.MediaType, it.Name)), Tags: clipKey(strings.Join(it.Tags, " "), 64), TaskID: it.TaskID, Source: it.Source, Index: it.index, ID: hex.EncodeToString(sum[:])}
+	return artifactSortKey{Goal: clipKey(strings.ToLower(strings.TrimSpace(it.GoalTitle)), cursorTextRunes), Team: clipKey(strings.ToLower(strings.TrimSpace(it.Team)), cursorTextRunes), Status: artifactStatusWord(it), Uploader: clipKey(strings.ToLower(artifactUploaderLabel(*it)), cursorTextRunes), At: listedAt(it), Name: clipKey(strings.ToLower(it.Name), cursorTextRunes), Size: size, Type: strings.ToLower(artifactTypeWord(it.MediaType, it.Name)), Tags: clipKey(strings.Join(it.Tags, " "), 64), TaskID: it.TaskID, Source: it.Source, Index: it.index, ID: hex.EncodeToString(sum[:])}
+}
+
+// listedAt is the time a row sorts by in the date orders: when it was sent for review while it waits for one, else when it was made. A file uploaded
+// a while ago and sent for review now is new to the Operator: the 50-row first page Needs you reads holds it, not page 2 behind More (task #26214, the
+// Operator's phone through the Hub). The calendar and since/until already count a waiting file from its review (#13231); ReviewSentAt is set only while the tag is on.
+func listedAt(it *teamArtifact) string {
+	if it.ReviewSentAt != "" {
+		return it.ReviewSentAt
+	}
+	return it.CreatedAt
 }
 
 // sortedByKey is set in the order of sortName with each row's key made once: the comparison made two keys (a hash, a lower-casing, a copy of two large rows) for every pair, 20,000 rows' worth of them for every
@@ -1026,7 +1036,7 @@ func (h *BoardHandler) selectTeamArtifacts(r *http.Request, items []teamArtifact
 	// 20,000 row list for every page); equal there, the whole key decides, as before.
 	plain := q.sortName == "" || q.sortName == "newest" || q.sortName == "oldest"
 	tuple := func(it *teamArtifact) artifactSortKey {
-		return artifactSortKey{At: it.CreatedAt, TaskID: it.TaskID, Source: it.Source, Index: it.index}
+		return artifactSortKey{At: listedAt(it), TaskID: it.TaskID, Source: it.Source, Index: it.index}
 	}
 	outOfOrder := func(prev, next *teamArtifact) bool {
 		if plain {
