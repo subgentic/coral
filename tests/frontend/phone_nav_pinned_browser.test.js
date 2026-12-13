@@ -25,7 +25,7 @@ const FAKE_VV = `(() => { try { delete Navigator.prototype.virtualKeyboard; } ca
             await waitFor(`(window.__qaState.liveSessions || []).length >= 3`, 'the agents', 10000);
             await ev(`(async () => { const s = await import((window.__coralStatic || '/static/') + 'state.js'), r = await import((window.__coralStatic || '/static/') + 'render.js'); r.renderLiveSessions(s.state.liveSessions); return true; })()`);
             await waitFor(`getComputedStyle(document.getElementById('phone-nav')).display !== 'none' && getComputedStyle(window.__phoneCreate()).display !== 'none'`, 'the bar and the + New button', 10000);
-            const geo = () => ev(`(() => { const v = window.visualViewport, r = e => { const b = e.getBoundingClientRect(); return { t: Math.round(b.top), b: Math.round(b.bottom), l: Math.round(b.left), r: Math.round(b.right) }; }; return { vis: { t: Math.round(v.offsetTop), b: Math.round(v.offsetTop + v.height), l: Math.round(v.offsetLeft), r: Math.round(v.offsetLeft + v.width) }, cls: document.body.className, disp: getComputedStyle(document.getElementById('phone-nav')).display, nav: r(document.getElementById('phone-nav')), fab: r(window.__phoneCreate()) }; })()`);
+            const geo = () => ev(`(() => { const v = window.visualViewport, r = e => { const b = e.getBoundingClientRect(); return { t: Math.round(b.top), b: Math.round(b.bottom), l: Math.round(b.left), r: Math.round(b.right) }; }; return { vis: { t: Math.round(v.offsetTop), b: Math.round(v.offsetTop + v.height), l: Math.round(v.offsetLeft), r: Math.round(v.offsetLeft + v.width) }, cls: document.body.className, disp: getComputedStyle(document.getElementById('phone-nav')).display, nav: r(document.getElementById('phone-nav')), fab: (f => f && getComputedStyle(f).display !== 'none' ? r(f) : null)(document.getElementById('phone-fab')) }; })()`);
             const cases = [
                 ['at rest', {}],
                 ['the page bounced down 40 px at its top', { offsetTop: -40 }],
@@ -39,7 +39,8 @@ const FAKE_VV = `(() => { try { delete Navigator.prototype.virtualKeyboard; } ca
                     await waitFor(`(() => { const v = window.visualViewport, n = document.getElementById('phone-nav').getBoundingClientRect(); return Math.abs(n.bottom - (v.offsetTop + v.height)) <= 1.5; })()`, `${w}x${h} ${page}, ${name}: the bar settles at the visible bottom`, 3000).catch(() => {});
                     const g = await geo(), at = `${w}x${h} ${page}, ${name}: `;
                     check(at + 'the bar\'s bottom is the visible screen\'s bottom', Math.abs(g.nav.b - g.vis.b) <= 1.5, JSON.stringify(g));
-                    if (page === 'Agents') check(at + 'the + New button is inside the visible screen', g.fab.l >= g.vis.l - 1 && g.fab.r <= g.vis.r + 1 && g.fab.b <= g.vis.b + 1 && g.fab.t >= g.vis.t, JSON.stringify(g));
+                    // the floating + exists only where phone_teams.css leaves it (the Agents home has its + in the header now, #26295); it is checked when drawn
+                    if (page === 'Agents' && g.fab) check(at + 'the + New button is inside the visible screen', g.fab.l >= g.vis.l - 1 && g.fab.r <= g.vis.r + 1 && g.fab.b <= g.vis.b + 1 && g.fab.t >= g.vis.t, JSON.stringify(g));
                 }
             }
             await ev(`window.__vv({ height: ${h}, width: ${w}, offsetTop: 0, offsetLeft: 0 }); true`);
