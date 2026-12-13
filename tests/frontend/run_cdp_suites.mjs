@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Runs the CDP/Chrome frontend suites against an ISOLATED Coral dev server and a headless Chrome.
 //
-//   node run_cdp_suites.mjs [--only substring[,substring...]] [--timeout seconds] [--chrome /path/to/chrome]
+//   node run_cdp_suites.mjs [--only substring[,substring...]] [--only-file list.txt] [--timeout seconds] [--chrome /path/to/chrome]
 //                           [--shards N] [--retries N] [--allow-flaky] [--keep] [--stress [--runs N] [--cpu-throttle X]]
 //                           [--sequences] [--strict | --no-strict] [--tmux | --no-tmux] [--part K/N] [--results-out FILE]
 //
@@ -98,6 +98,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { onlyFromFile } from './helpers/cdp_args.mjs';
 import { classifySuites, problems } from './suites.mjs';
 import { durationsFile, loadDurations, orderLongestFirst, partsByDuration } from './suite_order.mjs';
 import { failingOutput } from './failing_output.mjs';
@@ -151,7 +152,10 @@ const intArg = (name, def, min) => {
 };
 const stress = flag('--stress');
 if (!stress && process.argv.includes('--cpu-throttle')) { console.error('--cpu-throttle only takes effect with --stress (it throttles the stress runs; without --stress it did nothing, #21927). Add --stress, e.g. node run_cdp_suites.mjs --stress --only <suite> --runs 30 --cpu-throttle 20'); process.exit(2); }
-const only = arg('--only', '');
+const onlyFile = arg('--only-file', '');
+let onlyFromList = [];
+if (onlyFile) { try { onlyFromList = onlyFromFile(fs.readFileSync(onlyFile, 'utf8')); } catch (e) { console.error(`--only-file ${onlyFile}: ${e.message}`); process.exit(2); } if (!onlyFromList.length) { console.error(`--only-file ${onlyFile} names no suite`); process.exit(2); } }
+const only = [arg('--only', ''), ...onlyFromList].filter(Boolean).join(',');
 const timeoutS = intArg('--timeout', 180, 1);
 const localShards = localShardDefault({ cpus: os.availableParallelism(), ci: !!process.env.CI, narrowed: !!(only || flag('--sequences') || arg('--part', '')) });
 const shards = intArg('--shards', stress ? 3 : localShards, 1);
