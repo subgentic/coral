@@ -1,7 +1,7 @@
 // #26303: a new HTML viewer never paints a partly prepared toolbar.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
-const { coralReady } = require('./helpers/wait');
+const { coralReady, framesJs } = require('./helpers/wait');
 const { BASE } = require('./test_base');
 const shot = require('./helpers/browser_shot');
 const { STUB, HEX } = require('./helpers/comments_scale');
@@ -33,17 +33,18 @@ const { STUB, HEX } = require('./helpers/comments_scale');
                         const tools = visible.filter(b => !b.closest('.artifact-viewer-titlewrap,.artifact-viewer-closewrap'));
                         if (tools.length) window.__headers.push({ versions: !!h.querySelector('.av-bar:not([hidden])'), height: Math.round(h.getBoundingClientRect().height), tools: tools.map(b => [b.getAttribute('aria-label') || b.textContent.trim(), Math.round(b.getBoundingClientRect().x), Math.round(b.getBoundingClientRect().y)].join(':')).join('|') });
                     }
-                    if (window.__watchHeader) requestAnimationFrame(frame);
+                    if (window.__watchHeader) requestAnimationFrame(frame); // raf-ok: observe each painted toolbar frame, not a condition wait
                 }
-                requestAnimationFrame(frame); return true;
+                requestAnimationFrame(frame); return true; // raf-ok: start the first-paint recorder before the viewer opens
             })()`);
             await ev(`import((window.__coralStatic || '/static/') + 'artifact_viewer.js').then(m => m.openArtifactViewer('${HEX}', { filename: 'two-versions.html', mediaType: 'text/html' })); true`);
             await waitFor(`!!window.__releaseVersions && !!document.querySelector('.artifact-viewer-body iframe') && !document.querySelector('#artifact-viewer').hasAttribute('aria-busy')`, 'body appears while versions wait');
-            await ev(`new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))`);
+            await ev(framesJs(2));
             const early = await ev(`window.__headers`);
             await ev(`window.__releaseVersions(); true`);
             await waitFor(`!!document.querySelector('.av-current') && !document.querySelector('#artifact-viewer').classList.contains('av-toolbar-pending')`, 'final toolbar');
-            await ev(`new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => { window.__watchHeader = false; resolve(true); })))`);
+            await ev(framesJs(2));
+            await ev(`window.__watchHeader = false; true`);
             const frames = await ev(`window.__headers`);
             assert.ok(frames.length, `${width}: final toolbar is painted`);
             assert.deepEqual(early, [], `${width}: no partial toolbar before versions settle`);
