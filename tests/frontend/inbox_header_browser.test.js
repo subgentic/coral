@@ -13,6 +13,7 @@ const FOLDERS = [['needs', '/inbox/needs', 'Needs you'], ['tasks', '/inbox/tasks
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
+    const openMenu = async (clickJs, openCond, what) => { for (let n = 0; n < 4; n++) { await ev(clickJs + ';true'); try { await waitFor(openCond, what, 2500); return; } catch (e) { if (n === 3) throw e; } } }; // click until it is open: a redraw under CPU x4 can swallow the first click (#26238)
     const { settle, coralReady } = require('./helpers/wait').bind(ev);
     const results = [];
     const check = (label, cond, detail) => { results.push(!!cond); console.log(`[${cond ? 'PASS' : 'FAIL'}] ${label}${detail !== undefined ? ' - ' + detail : ''}`); };
@@ -71,12 +72,11 @@ const FOLDERS = [['needs', '/inbox/needs', 'Needs you'], ['tasks', '/inbox/tasks
                     check(`${name}: compact row retains accessible title, count and six state choices (a State: value menu since task #24554)`, g.title === 'Goals' && g.id === 'group-table-title' && /\d+ goals?/.test(g.count) && g.states.join(',') === 'All,Active,Blocked,Backlog,Done,Dropped' && /^Goal state: /.test(g.stateBtn || ''), JSON.stringify(g));
                     check(`${name}: closed Filters hides search and keeps one bounded toolbar row`, !g.panelOpen && g.search.w === 0 && g.rowH <= 64 && g.over <= 0 && g.toggle.w > 0, JSON.stringify(g));
                     for (const zoom of mobile ? ['', '32px'] : ['']) {
-                        await ev(`document.documentElement.style.fontSize = ${JSON.stringify(zoom)}; document.getElementById('inbox-goals-toggle').click();true`);
-                        await waitFor(`!document.getElementById('inbox-goals-menu').hidden`, 'Goals Filters opens search');
+                        await ev(`document.documentElement.style.fontSize = ${JSON.stringify(zoom)};true`);
+                        await openMenu(`document.getElementById('inbox-goals-toggle').click()`, `!document.getElementById('inbox-goals-menu').hidden`, 'Goals Filters opens search');
                         const opened = await read();
                         check(`${name} ${zoom ? '200%' : '100%'}: Filters exposes a visible search within the screen`, opened.panelOpen && opened.search.w >= Math.min(158, opened.iw - 48) && opened.search.h > 0 && opened.search.l >= 0 && opened.search.r <= opened.iw && opened.over <= 0 && (!mobile || (opened.toggle.w >= 44 && opened.toggle.h >= 44 && opened.toggle.r <= opened.iw)), JSON.stringify(opened));
-                        await ev(`document.querySelector('.gc-states.filter-menu>button').click();true`);
-                        await waitFor(`document.querySelector('.gc-states.filter-menu [role=menu]:not([hidden])')`, 'Goals State menu (the row\'s, task #24554) opens with Filters open');
+                        await openMenu(`document.querySelector('.gc-states.filter-menu>button').click()`, `!!document.querySelector('.gc-states.filter-menu [role=menu]:not([hidden])')`, 'Goals State menu (the row\'s, task #24554) opens with Filters open');
                         const states = await ev(`[...document.querySelectorAll('.gc-states.filter-menu [role=menuitemcheckbox]')].map(n=>(n.querySelector('.more-item-label')?.textContent ?? n.textContent).trim()+' ')`); // the label, then a space, as the check reads it (task #24554: the row's menu)
                         check(`${name}: State menu preserves all six choices`, states.length === 6 && ['All','Active','Blocked','Backlog','Done','Dropped'].every(label=>states.some(t=>t.startsWith(label+' '))), JSON.stringify(states));
                         await ev(`document.querySelector('.gc-states.filter-menu>button').click();true`);
