@@ -59,7 +59,11 @@ const { coralReady } = require('./helpers/wait');
             await load('/');
             await ev(`(async () => { await window.showSettingsModal('network'); return true; })()`);
             await has('#settings-modal .settings-pane[data-group="network"] > .agent-copy-hrow > .agent-copy', at, 'the robot on Coral Hub and remote access');
-            await robot('#settings-modal .settings-pane[data-group="network"] > .agent-copy-hrow > .agent-copy', 'Coral Hub and remote access');
+            if (!mobile) await robot('#settings-modal .settings-pane[data-group="network"] > .agent-copy-hrow > .agent-copy', 'Coral Hub and remote access');
+            else { // a phone: the section's copy is in its bar's ⋯, not a robot beside a title (task #26252, proposal #9 of the approved phone report)
+                const m = await ev(`(() => { const b = document.querySelector('#settings-modal .settings-pane-more'), r = b && b.getBoundingClientRect(), i = document.querySelector('#settings-modal .settings-pane-menu [role="menuitem"]'); return { shown: !!b && b.getClientRects().length > 0, inView: !!r && r.top >= 0 && r.bottom <= innerHeight, item: i ? i.textContent.trim() : '' }; })()`);
+                assert.ok(m.shown && m.inView && m.item === 'Copy for an agent', `${at}Coral Hub and remote access has Copy for an agent in its ⋯, in view: ${JSON.stringify(m)}`);
+            }
             assert.match(await press('#settings-modal .settings-pane[data-group="network"] > .agent-copy-hrow > .agent-copy', at, 'the Coral Hub and remote access line'), /Coral Hub and remote access[\s\S]*\nDocs: coral-agent docs hub, section “Registry \(hub only\)”$/);
             const panes = await ev(`[...document.querySelectorAll('#settings-modal .settings-pane[data-group]')].filter(p => p.dataset.group !== 'general' && !p.querySelector(':scope > .agent-copy-hrow > .agent-copy')).map(p => p.dataset.group)`);
             assert.deepEqual(panes, [], at + 'every section but General has one (General has a labelled button, #15993): ' + panes);
