@@ -87,10 +87,11 @@ const { coralReady } = require('./helpers/wait');
             // the nav never covers the content: the page keeps room under it
             const room = await ev(`parseFloat(getComputedStyle(document.getElementById('scheduler-view')).paddingBottom) + parseFloat(getComputedStyle(document.getElementById('group-table-view')).paddingBottom)`);
             assert.ok(room >= 100, `${tag}: the Automations page keeps room under the nav (${room})`);
-            // an agent's chat keeps the Agents navigation slot after launch
+            // Approved proposal #4: wait for the lazy phone workspace chrome before measuring it.
             await ev(`window.selectLiveSession('Ada', 'claude', 'Ada-id', 'local'); true`);
             await waitFor(`document.body.classList.contains('live-session-active')`, `${tag}: the chat`, 8000);
-            assert.equal(await ev(`getComputedStyle(document.getElementById('phone-nav')).display`), 'flex', `${tag}: chat keeps the bottom nav`);
+            await waitFor(`!!document.getElementById('phone-agent-more-btn') && getComputedStyle(document.getElementById('phone-nav')).display === 'none'`, `${tag}: full-height phone workspace chrome`, 8000);
+            assert.equal(await ev(`getComputedStyle(document.getElementById('phone-nav')).display`), 'none', `${tag}: approved proposal #4 gives chat the full-height workspace without global nav`);
         }
         console.log('PASS the phone model, slice A');
     } finally { await client.close(); }

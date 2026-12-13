@@ -58,12 +58,15 @@ const STUB = `(() => { const real = window.fetch; window.__keys = [];
             await ev(`document.querySelector('[aria-label="Terminal view"]').click(); true`);
             await waitFor(`!document.getElementById('command-pane').classList.contains('chat-mode')`, 'the terminal view', 8000);
             // closed by default, the chip
-            // under 640 px the chip is not drawn (#9021): Keys is an item of the chevron's menu, a 44 px row, and the chip keeps the state (aria-pressed) behind it
-            await ev(`document.querySelector('.mobile-send-options-btn').click(); true`);
-            await waitFor(`(() => { const e = document.querySelector('.mobile-send-menu .send-menu-keys'); return !!e && e.getClientRects().length > 0; })()`, 'the Keys item in the chevron menu', 4000);
-            const chip = await ev(`(() => { const e = document.querySelector('.mobile-send-menu .send-menu-keys'), r = e.getBoundingClientRect(); return { h: Math.round(r.height), text: e.textContent.trim() }; })()`);
-            assert.ok(chip && chip.h >= 44 && chip.text === 'Keys', at + 'Keys is a 44 px item of the chevron menu: ' + JSON.stringify(chip));
-            await ev(`window.closeSendMenu(); true`);
+            // Approved proposal #4 (#26220) moves terminal actions into header More.
+            const phone = require('./helpers/agent_phone_menu')(ev, waitFor);
+            await phone.open();
+            const chip = await ev(`(() => { const e = document.querySelector('#phone-agent-more-btn-menu [data-agent-action="send-menu-keys"]'), r = e.getBoundingClientRect(); return { h: Math.round(r.height), text: e.textContent.trim() }; })()`);
+            assert.ok(chip && chip.h >= 44 && chip.text === 'Keys', at + 'Keys is a 44 px item of header More: ' + JSON.stringify(chip));
+            await phone.action('send-menu-keys');
+            await waitFor(`document.getElementById('keys-chip').getAttribute('aria-pressed') === 'true' && !!document.getElementById('terminal-key-bar').getClientRects().length`, 'header More opens the actual terminal keys');
+            await phone.action('send-menu-keys');
+            await waitFor(`document.getElementById('keys-chip').getAttribute('aria-pressed') === 'false'`, 'header More closes the terminal keys');
             assert.equal(await ev(`document.getElementById('keys-chip').getAttribute('aria-pressed')`), 'false');
             assert.equal(await ev(`document.getElementById('keys-chip').getAttribute('aria-label')`), 'Keys');
             assert.equal(await ev(q('#terminal-key-bar')), null, at + 'the strip is closed on arrival');
@@ -75,10 +78,10 @@ const STUB = `(() => { const real = window.fetch; window.__keys = [];
             assert.equal(await ev(`document.getElementById('mobile-send-btn').getAttribute('aria-label')`), 'Stop the agent', at + 'the swap happens whatever has focus');
             assert.equal(await status(), '', at + 'but "Stop is shown" is said only when the person has focus in the composer (not on every turn the agent takes)');
             await ev(`document.getElementById('command-input').focus(); true`);
-            const st = await ev(`(() => { const b = document.getElementById('mobile-send-btn'), t = document.querySelector('.mobile-send-options-btn'), r = b.getBoundingClientRect(), tr = t.getBoundingClientRect(); return { stop: b.classList.contains('is-stop'), label: b.getAttribute('aria-label'), action: b.getAttribute('data-on-click'), w: Math.round(r.width), h: Math.round(r.height), gap: Math.round(r.left - tr.right), radius: parseFloat(getComputedStyle(b).borderTopLeftRadius), bg: getComputedStyle(b).backgroundColor }; })()`);
+            const st = await ev(`(() => { const b = document.getElementById('mobile-send-btn'), t = document.querySelector('.command-editor'), r = b.getBoundingClientRect(), tr = t.getBoundingClientRect(); return { stop: b.classList.contains('is-stop'), label: b.getAttribute('aria-label'), action: b.getAttribute('data-on-click'), w: Math.round(r.width), h: Math.round(r.height), gap: Math.round(r.left - tr.right), radius: parseFloat(getComputedStyle(b).borderTopLeftRadius), bg: getComputedStyle(b).backgroundColor }; })()`);
             assert.ok(st.stop && st.label === 'Stop the agent' && st.action === 'cmd-stop', at + 'a working agent and an empty box: Stop: ' + JSON.stringify(st));
             assert.ok(st.w >= 44 && st.h >= 44, at + 'Stop is a 44 px target');
-            assert.ok(st.gap >= 8, at + `Stop is at least 8 px from the team button (${st.gap}px)`);
+            assert.ok(st.gap >= 8, at + `Stop is at least 8 px from the command field (${st.gap}px)`);
             assert.ok(st.radius >= st.w / 2 - 1, at + `Stop is a round button like Send (the approved Google-Chat phone composer: a one-line pill with a round Send and Stop; Stop is told apart by its label, its is-stop class and its stop icon, not by a different outline): radius ${st.radius}px of ${st.w}px`);
             await shot(`agent-keys-stop-${w}`);
             // typing brings Send back, clearing brings Stop back

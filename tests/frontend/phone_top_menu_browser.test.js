@@ -60,27 +60,27 @@ const { coralReady } = require('./helpers/wait');
             await waitFor(`document.getElementById('top-menu-label').textContent === 'Docs' && document.getElementById('nav-more-menu').hidden`, 'Docs opens from the menu and the menu closes', 6000);
             console.log('PASS 390: the top row is one hamburger with the views, Home, Settings; Escape closes it');
         } catch (e) { failures.push('390 top: ' + e.message); console.error(failures.at(-1)); }
-        // 5. the composer's chevron
+        // 5. Approved proposal #4 (#26220): actions live in the agent header More.
         try {
             await open(390);
+            const phone = require('./helpers/agent_phone_menu')(ev, waitFor);
             assert.equal(await ev(`${vis('.model-chip-bar .model-chip')}.length`), 0, 'no chip is drawn under the composer');
-            await ev(`document.querySelector('[data-on-click="cmd-send-menu"]').click(); true`);
-            await waitFor(`${vis('.mobile-send-menu')}.length === 1`, 'the chevron\'s menu', 4000);
-            const items = await ev(`${vis('.mobile-send-menu .send-menu-item')}.map(i => ({ t: i.textContent.trim(), h: Math.round(i.getBoundingClientRect().height) }))`);
-            assert.ok(items.some(i => i.t === 'Model and thinking'), 'Model and thinking is in the chevron\'s menu: ' + JSON.stringify(items));
+            await phone.open();
+            const items = await ev(`${vis('#phone-agent-more-btn-menu [role=menuitem]')}.map(i => ({ t: i.textContent.trim(), h: Math.round(i.getBoundingClientRect().height) }))`);
+            assert.ok(items.some(i => i.t === 'Model and thinking'), 'Model and thinking is in header More: ' + JSON.stringify(items));
             assert.ok(!items.some(i => i.t === 'Keys'), 'Keys is the terminal\'s: not in chat');
             assert.ok(items.every(i => i.h >= 44), 'a 44 px target each: ' + JSON.stringify(items));
-            await ev(`document.getElementById('command-pane').classList.remove('chat-mode'); true`);
-            assert.ok(await ev(`${vis('.mobile-send-menu .send-menu-keys')}.length === 1`), 'Keys is in the menu in the terminal view');
-            await ev(`document.getElementById('command-pane').classList.add('chat-mode'); true`);
-            await shot('send-menu-open-390');
             await client.Input.dispatchKeyEvent({ type: 'keyDown', key: 'Escape', code: 'Escape' }); await client.Input.dispatchKeyEvent({ type: 'keyUp', key: 'Escape', code: 'Escape' });
-            await waitFor(`${vis('.mobile-send-menu')}.length === 0`, 'Escape closes the chevron\'s menu', 4000);
-            assert.equal(await ev(`document.activeElement && document.activeElement.getAttribute('data-on-click')`), 'cmd-send-menu', 'the focus is back on the chevron');
-            await ev(`document.querySelector('[data-on-click="cmd-send-menu"]').click(); true`); await waitFor(`${vis('.mobile-send-menu')}.length === 1`, 'again', 4000);
-            await ev(`${vis('.mobile-send-menu .send-menu-item')}.find(i => i.textContent.trim() === 'Model and thinking').click(); true`);
-            await waitFor(`!document.getElementById('options-chip-menu').hidden`, 'its item opens the Model and thinking sheet', 5000);
-            console.log('PASS 390: the chips are items of the chevron beside Send');
+            await waitFor(`document.getElementById('phone-agent-more-btn-menu').hidden`, 'Escape closes header More', 4000);
+            assert.equal(await ev(`document.activeElement?.id`), 'phone-agent-more-btn', 'focus returns to header More');
+            await ev(`window.setLiveViewMode('terminal'); true`);
+            await waitFor(`document.querySelector('#live-session-view .terminal-header').dataset.phoneMode === 'terminal'`, 'the terminal header');
+            await phone.open();
+            assert.ok(await ev(`${vis('#phone-agent-more-btn-menu [data-agent-action="send-menu-keys"]')}.length === 1`), 'Keys is in header More in terminal view');
+            await shot('send-menu-open-390');
+            await phone.action('send-menu-options');
+            await waitFor(`!document.getElementById('options-chip-menu').hidden`, 'header More opens the Model and thinking sheet', 5000);
+            console.log('PASS 390: header More exposes terminal Keys and opens Model and thinking; Escape restores focus');
         } catch (e) { failures.push('390 composer: ' + e.message); console.error(failures.at(-1)); }
         // 6. 640 to 767 px keep the old top row
         try {
