@@ -164,7 +164,7 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
                 const prim = b.filter(x => /^(Next|Choose model|Launch)$/i.test(x.name)), pl = await ev(`window.__na.box(window.__na.panel())`);
                 assert.ok(prim.length === 1 && !b.some(x => /^(Cancel|Back)$/i.test(x.name)), `phone step ${n}: one primary in the footer, no Cancel or Back: ${JSON.stringify(b.map(x => x.name))}`);
                 assert.ok(prim[0].h >= 44 && prim[0].w >= pl.w - 40, `phone step ${n}: ${prim[0].name} is 44 px tall and spans the bar: ${JSON.stringify({ prim: prim[0], panel: pl })}`);
-                const head = await ev(`window.__na.buttons().filter(x => /^(Close|Back to .+)$/i.test(x.name))`);
+                const head = await ev(`window.__na.buttons().filter(x => /^(Close|Close New agent|Back to .+)$/i.test(x.name))`);
                 assert.ok(head.length === 2 && head.every(x => x.h >= 44 && x.w >= 44), `phone step ${n}: the header has the arrow and Close, 44 px each: ${JSON.stringify(head)}`);
                 assert.ok(await ev(`document.documentElement.scrollWidth <= innerWidth + 1`), `phone step ${n}: no sideways scroll`);
                 if (n === 3) {

@@ -56,7 +56,7 @@ const BASE = require('./test_base').BASE;
             let l = await look(); await shot(`wizard-team-s1-${w}`);
             phoneWizard(w, h, l, `${w} New team step 1`);
             check(l?.count === 'Step 1 of 3 · Name & folder' && !l.nav, `${w} New team step 1: the line under the title is "Step 1 of 3 · Name & folder", no step line: ${JSON.stringify([l?.count, l?.nav])}`);
-            check(l?.head?.[0]?.name === 'Close', `${w} New team step 1: the arrow closes: ${JSON.stringify(l?.head?.[0])}`);
+            check(l?.head?.[0]?.name === 'Close New team', `${w} New team step 1: the arrow closes (named apart from the ✕): ${JSON.stringify(l?.head?.[0])}`);
             // step 2
             await t.to(2, { template: /Coding|\(\d+ members\)/ }); await settle(400);
             l = await look(); await shot(`wizard-team-s2-${w}`);
