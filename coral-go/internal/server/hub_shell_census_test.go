@@ -51,6 +51,8 @@ type shellNever struct {
 
 // shellNeverRoutes: a never route one script calls, with what it does today. The key is "script METHOD route" with {} for a variable segment.
 var shellNeverRoutes = map[string]shellNever{
+	"automation_playbooks.js GET /api/playbooks":                           {bLocal, `if \(isCloud\(\)\) return`, "The local-only Playbooks library (#26302): Automations excludes this module through Hub, and refresh itself refuses Hub before reading local files. Both server routes refuse tunneled callers.", 0},
+	"automation_playbooks.js GET /api/playbooks/{}":                        {bLocal, `if \(isCloud\(\)\) return`, "The local-only Playbook file page (#26302): open refuses Hub before fetching a discovered file, and the server refuses tunneled callers. No remote path is accepted.", 0},
 	"automation_asks.js GET /api/intakes":                                  {bExplains, `info\.failed \? 'The asks could not be read\.'`, "Automations > Asks reads this computer's asks, a route never tunneled; through a Hub the list says the asks could not be read, and the folder counts none (task #24794)", 0},
 	"automation_asks.js GET /api/intakes/{}":                               {bExplains, `'This ask could not be read\.'`, "an ask's page, never tunneled; a refusal draws the page's 'This ask could not be read.' line with Try again in a moment (task #24794)", 0},
 	"automation_asks.js POST /api/intakes/{}/callback/retry":               {bExplains, `'Could not send: try again'`, "the Operator's Send again for a failed callback, never tunneled; a refusal turns the button into Could not send: try again (task #24794)", 0},

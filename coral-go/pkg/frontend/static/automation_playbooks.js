@@ -2,6 +2,7 @@
  * order is kept; filters only hide rows. Every file/ask word is text, never HTML. */
 import { importOnce } from './import_once.js';
 import { go } from './nav.js';
+import { isCloud } from './server_base.js';
 import { showView, copyText, showToast } from './utils.js';
 import { loadStyles } from './lazy_styles.js';
 import { shortWhen } from './when_text.js';
@@ -17,6 +18,7 @@ const notify = () => { for (const fn of changes) fn(); };
 export const list = () => data;
 export const count = () => loaded && !failed ? data.length : null;
 export function refresh() {
+    if (isCloud()) return Promise.resolve();
     if (pending) return pending;
     pending = fetch('/api/playbooks').then(r => r.ok ? r.json() : Promise.reject(new Error(String(r.status)))).then(d => {
         data = Array.isArray(d.playbooks) ? d.playbooks : []; ownFolder = d.own_folder || ''; loaded = true; failed = false;
@@ -141,6 +143,7 @@ function detail(d) {
 }
 export function leave() { seq++; const host = document.getElementById('playbook-detail'); if (host) { host.hidden = true; host.replaceChildren(); } for (const id of ['scheduler-detail', 'sched-view-header']) { const el = document.getElementById(id); if (el) el.hidden = false; } }
 export async function open(id) {
+    if (isCloud()) return false;
     const at = ++seq; let response, d;
     try { response = await fetch(`/api/playbooks/${encodeURIComponent(id)}`); if (response.ok) d = await response.json(); } catch { /* The page below names the failed read. */ }
     if (at !== seq) return true; if (response?.status === 404) return false;
