@@ -14,6 +14,7 @@ const { TOUCH_AREA } = require('./helpers/touch_area');
     const check = (label, cond, detail) => { if (!cond) problems.push(`${label}${detail !== undefined ? ': ' + detail : ''}`); };
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE }); // the explicit individual-agent view (v2.1.46, #26217); its sticky header is what the sheet must rise above
         for (const [w, h] of [[390, 844], [360, 780]]) {
             const at = `${w}x${h}: `;
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile: true }); await Emulation.setTouchEmulationEnabled({ enabled: true });

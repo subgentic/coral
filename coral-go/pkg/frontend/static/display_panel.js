@@ -36,6 +36,7 @@ export function syncDisplayPanels() {
     for (const h of allHeaders()) {
         const open = h.classList.contains('mobile-list-header') ? sheet : browserLocal.get(KEY) === '1';
         for (const b of h.querySelectorAll('[data-display-button]')) setAttr(b, 'aria-expanded', open);
+        h.classList.toggle('sheet-open', open); // css/group_by.css lifts the phone's header above the nav while its sheet is open (task #26337)
         const gone = h.querySelector('[data-display-button]')?.hidden === true; // a tab with no Display button has no panel: the Inbox's Saved filters do not stay open under Needs you (#10817)
         for (const p of h.querySelectorAll('[data-display-panel]')) setHidden(p, !open || gone);
     }
