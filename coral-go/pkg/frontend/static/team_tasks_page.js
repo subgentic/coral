@@ -30,6 +30,7 @@ const { linkArtifactRefsIn, linkedText } = await importOnce('./artifact_refs.js'
 import { showToast } from './utils.js';
 import { showConfirmModal } from './confirm_dialog.js';
 import { foldWayBack } from './way_back.js';
+await importOnce('./phone_detail_chrome.js');
 const { taskPhrase } = await importOnce('./task_label.js');
 const TF = await importOnce('./task_filters.js');
 const { renderSafe } = await importOnce('./safe_markdown.js'); // the Inbox's renderer (DOM-built, no markup from text): a task reads the same on both pages
@@ -520,6 +521,7 @@ function jumpCell(name, jump) {
     const words = { running: '', asleep: ', asleep: wake it there', ended: ', not running: open it to wake it' }[jump.state];
     b.setAttribute('aria-label', `Jump to agent: ${jump.name}${reviewer ? ', the reviewer' : ''}${words}`);
     b.title = `Open ${jump.name}${reviewer ? ', who is reviewing it' : ''}${words}`;
+    b.replaceChildren(el('span', 'task-jump-desktop', 'Jump to agent'), el('span', 'task-jump-phone', `${reviewer ? jump.name : name} ↗`));
     cell.append(b);
     if (reviewer) cell.append(el('span', 'task-jump-role', `Reviewer: ${jump.name}`));
     if (jump.state !== 'running') cell.append(el('span', 'task-jump-role', jump.state === 'asleep' ? 'Asleep' : 'Not running'));
