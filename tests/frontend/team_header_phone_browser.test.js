@@ -49,6 +49,7 @@ const TEAM = `qa-hdr-${Date.now() % 100000}`;
             for (const tab of ['agents', 'tasks', 'artifacts', 'agents']) {
                 await ev(`document.getElementById('team-tab-${tab}') && document.getElementById('team-tab-${tab}').click(); true`); await settle(700);
                 const t = await clipped();
+                if (await ev(`!document.getElementById('team-tab-${tab}').getClientRects().length`)) assert.equal(t.scrollLeft, 0, at + `${tab} lives in More: visible tabs start at the strip edge`);
                 assert.deepEqual(t.clipped, [], at + `with ${tab} open no tab starts half-hidden at the strip's left edge: ` + JSON.stringify(t));
             }
         }
