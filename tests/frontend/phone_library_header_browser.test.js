@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
+const { TOUCH_AREA } = require('./helpers/touch_area');
 const STUB = `(() => {
     const real = window.fetch; const json = (o, status) => Promise.resolve(new Response(JSON.stringify(o), { status: status || 200, headers: { 'Content-Type': 'application/json' } }));
         window.__jobs = [{ id: 1, name: 'nightly-build-job', description: '', timezone: 'UTC', agent_type: 'claude', repo_path: '/work/p', base_branch: 'main', prompt: 'Do it.', enabled: 1, max_duration_s: 3600, cleanup_worktree: 0, flags: '', consecutive_failures: 0, cron_expr: '0 2 * * *', next_fire_at: new Date(Date.now() + 36e5).toISOString() }];
@@ -36,7 +37,10 @@ const STUB = `(() => {
     assert.ok(layout.find,tab+' search is a top-bar icon'); assert.ok(layout.primary,tab+' primary lives in the top bar');
     assert.equal(layout.header,48,'one top bar row: '+JSON.stringify(layout));
     assert.ok(layout.row<=188,'first row starts within 188 px: '+JSON.stringify(layout)); assert.equal(layout.overflow,false);
-    await shot(`${tab}-${width}`);
+    assert.equal(await ev(`document.querySelector('.phone-library-controls').getBoundingClientRect().height`),42,'mock filter row is 42 px');
+    const touches=await ev(`[...document.querySelectorAll('.phone-library-controls > span > button')].map(e=>(${TOUCH_AREA})(e))`);
+    assert.equal(touches.length,2); assert.ok(touches.every(t=>t.after&&t.w>=44&&t.h>=44),'compact chips retain 44 px touch areas: '+JSON.stringify(touches));
+    await shot(`phone-library-${tab}-${width}`);
     await ev(`document.querySelector('#top-phone-bar .phone-bar-find').click()`);
     await waitFor(`document.activeElement.matches('.phone-bar-search')`,'search focuses');
     await ev(`(()=>{const q=document.activeElement;q.value='no-match-library';q.dispatchEvent(new Event('input',{bubbles:true}));q.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));})()`);
@@ -68,6 +72,14 @@ const STUB = `(() => {
     assert.ok(await ev(`document.querySelector('${host} .page-header-actions').getClientRects().length>0`),'desktop action group remains');
    }
   }
+ }
+ await Emulation.setTouchEmulationEnabled({enabled:true});
+ await Emulation.setDeviceMetricsOverride({width:800,height:480,deviceScaleFactor:1,mobile:true});
+ for(const tab of ['automations','skills']) {
+  await Page.navigate({url:BASE+(tab==='skills'?'/skills':'/automations/jobs')}); await Page.loadEventFired(); await install();
+  await waitFor(`!!document.querySelector('${tab==='skills'?'#skills-view':'#group-table-view'} .dt-row')`,'landscape list');
+  assert.equal(await ev(`document.body.classList.contains('phone-library-active')`),false,'800 px landscape retains its existing header');
+  assert.equal(await ev(`!!document.querySelector('#top-phone-bar .phone-bar-find')`),false,'800 px retains the existing search row');
  }
  console.log('PASS compact phone library headers, search, More, sort and desktop restoration');
  } finally {await Page.close?.();}

@@ -18,7 +18,7 @@ function paintCountPill(bar) {
 }
 /** An Inbox page (Needs you, Activity, Saved, Goals, Artifacts, Tasks, Chats) has no search row under its title (mock v4): a magnifier beside the profile icon opens the field in the title's place, and
  * Escape or leaving it closes it (its words stay, so the list stays filtered). The Teams list keeps its own Search button (teams_list.js). Task #22717. */
-const folds = () => { const tab = document.querySelector('.top-nav-tab.active')?.dataset.arg; return ['automations', 'skills'].includes(tab) || tab === 'hub-inbox' && !document.querySelector('#group-table-view .tl-find'); };
+const folds = () => { const tab = document.querySelector('.top-nav-tab.active')?.dataset.arg; return innerWidth < 640 && ['automations', 'skills'].includes(tab) || tab === 'hub-inbox' && !document.querySelector('#group-table-view .tl-find'); };
 function openFind(bar, on, refocus) {
     const find = bar.querySelector(':scope > .phone-bar-find'), input = bar.querySelector(':scope > .phone-bar-search');
     bar.toggleAttribute('data-search-open', on); find?.setAttribute('aria-expanded', String(on));
