@@ -40,7 +40,8 @@ for (const [what, re] of [
     ['the segment hover (.btn-seg > .btn:hover)', /\.btn-seg > \.btn:hover[^{]*\{[^}]*Highlight/],
     ['the dense icon button focus ring (.btn-icon.btn-xs:focus-visible)', /\.btn-icon\.btn-xs:focus-visible[^{]*\{[^}]*Highlight/],
 ]) if (!re.test(fc)) problems.push(`forced-colors.css: ${what} has no Highlight rule (the fill is dropped, so the state would not show)`);
-const OUTLINE_OK = { 'li > .row-btn:focus-visible': 'a list row button: the row draws its own focus ring (the list row family)' };
+const OUTLINE_OK = { 'li > .row-btn:focus-visible': 'a list row button: the row draws its own focus ring (the list row family)',
+    '#launch-step-team .team-agent-row > .team-agent-edit-btn:focus-visible': 'a New team member row on a phone: its Edit button is the whole row (task #26287), and the ring is drawn round the row by the next rule (::after)' };
 for (const f of walk('static/css', ['.css'])) {
     const text = rd(f).replace(/\/\*[\s\S]*?\*\//g, '');
     for (const m of text.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {

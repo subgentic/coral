@@ -3753,7 +3753,7 @@ select.seg-source { display: none; } /* (.modal-content select is display: block
     #launch-modal:not([data-member]) #launch-step-agent > .modal-actions > :is(#launch-agent-back, #launch-agent-cancel) { display: none !important; }
     .sd-modal-content .launch-wizard > .modal-actions, .sd-modal-content.launch-wizard > .modal-actions { box-sizing: border-box; min-height: 56px; padding: 5px 16px 6px; border-top: 1px solid var(--border); }
     #launch-step-team > .modal-actions > .btn-primary, #launch-modal:not([data-member]) #launch-step-agent > .modal-actions > .btn-primary { flex: 1; min-height: 44px; }
-    html #launch-modal .modal-content.launch-wizard-content.launch-team-content:has(#launch-step-team[data-stage="team"]) { height: 100dvh; border-radius: 0; }
+    html #launch-modal#launch-modal[data-team-stage="team"] .modal-content.launch-wizard-content.launch-team-content { height: 100dvh; border-radius: 0; } /* step 1 is no longer a 520 px sheet (team_template_tiles.css): the id twice outranks that rule's :has() */
     html #launch-modal .modal-content.launch-wizard-content { width: 100vw !important; max-width: none !important; } /* every step edge to edge (.dlg-flow is 95% wide on a phone, mobile.css) */
     #launch-step-team .team-agent-row { position: relative; }
     #launch-step-team .team-agent-row > .team-agent-edit-btn { position: static; width: 1px; min-width: 0; height: 1px; min-height: 0; margin: 0 -1px 0 0; padding: 0; border: 0; overflow: hidden; white-space: nowrap; color: transparent; background: none; }
