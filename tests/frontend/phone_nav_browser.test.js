@@ -36,8 +36,8 @@ const { coralReady } = require('./helpers/wait');
             const items = await ev(`[...document.querySelectorAll('#phone-nav .phone-nav-slot')].map(b => [b.getAttribute('aria-label'), b.getBoundingClientRect().width, b.getBoundingClientRect().height])`);
             assert.deepEqual(items.map(i => i[0]), ['Agents page', 'Inbox page', 'Automations page', 'Analytics page'], `${tag}: Agents, Inbox, Automations, Analytics (#11535: the operator's four tabs, no More slot)`);
             assert.ok(items.every(i => i[1] >= 44 && i[2] >= 44), `${tag}: 44 px targets: ` + JSON.stringify(items));
-            const nav = await ev(box(`document.getElementById('phone-nav')`)), fab = await ev(box(`window.__phoneCreate()`));
-            assert.ok(nav.b === 844 && nav.l === 0 && nav.r === 390 && nav.h >= 56 && fab.b <= nav.t && fab.r <= 390 && fab.w >= 56, `${tag}: the bar is docked at the bottom, full width, and the + sits above it (#11472, was a floating pill): ` + JSON.stringify({ nav, fab }));
+            const nav = await ev(box(`document.getElementById('phone-nav')`)), fab = await ev(box(`window.__phoneCreate()`)), fabIsFab = await ev(`window.__phoneCreate().id === 'phone-fab'`);
+            assert.ok(nav.b === 844 && nav.l === 0 && nav.r === 390 && nav.h >= 56 && fab.b <= nav.t && fab.r <= 390 && fab.w >= (fabIsFab ? 56 : 44), `${tag}: the bar is docked at the bottom, full width, and the + sits above it; the floating + is the mock's 56 px, the Teams header + 44 px (#11472, task #26221, task #26217): ` + JSON.stringify({ nav, fab, fabIsFab }));
             assert.equal(await ev(`document.querySelector('.phone-nav-slot.active').dataset.phoneNav`), 'nav-agents', `${tag}: Home is the one that is on`);
             // the list keeps room: the last card can scroll above the pill
             const room = await ev(`(() => { const l = document.getElementById('mobile-session-list'), c = getComputedStyle(l); return parseFloat(c.paddingBottom); })()`);
@@ -64,6 +64,11 @@ const { coralReady } = require('./helpers/wait');
                 await ev(`window.hideLaunchModal(); true`);
                 // no More slot (the ☰ in the top bar is the menu, phone_top_menu_browser); Analytics opens and is the one that is on (Tasks and Chats are the drawer's rows, #11535)
                 assert.equal(await ev(`document.querySelectorAll('.phone-nav-slot[data-phone-nav=nav-more]').length`), 0, 'no More slot on the bar');
+                // Automations keeps the floating +: the mock's 56 px, above the 56 px bar (task #26221; the Teams home's + is in its header, task #26217)
+                await ev(`document.querySelector('.phone-nav-slot[data-phone-nav=nav-automations]').click(); true`);
+                await waitFor(`document.querySelector('.phone-nav-slot.active')?.dataset.phoneNav === 'nav-automations' && getComputedStyle(document.getElementById('phone-fab')).display !== 'none'`, 'Automations and its +', 8000);
+                const afab = await ev(box(`document.getElementById('phone-fab')`)), anav = await ev(box(`document.getElementById('phone-nav')`));
+                assert.ok(afab.w >= 56 && afab.h >= 56 && afab.b <= anav.t && afab.r <= 390 && anav.h >= 56, 'Automations: the floating + is 56 px or more and sits above the bar: ' + JSON.stringify({ afab, anav }));
                 await ev(`document.querySelector('.phone-nav-slot[data-phone-nav=nav-analytics]').click(); true`);
                 await waitFor(`document.querySelector('.phone-nav-slot.active')?.dataset.phoneNav === 'nav-analytics'`, 'Analytics is lit', 8000);
                 // Inbox: the page opens, the nav stays, Inbox is the one on, no + there
