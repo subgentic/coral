@@ -40,7 +40,10 @@ export const ACCEPTED_START_CSS = 106343;
 // measured by test:cloud on release/v2144 63f5376069 against 4a8de54dee (394000 -> 394170, go1.26.11); start CSS unchanged.
 // Task #26217: Orchestrator approved +151 gzip bytes (2026-12-13 07:39Z),
 // base 394107 -> head 394258 (go1.26.11): phone-only Teams loader and header hook. CSS unchanged.
-export const ACCEPTED_START_APP = 394258;
+// Task #26220: the approved task explicitly permits a budget raise; +52 gzip bytes on top of #26217
+// for phone Fit state and the Teams focus fallback. Integrated head 2636988efb measured 394310
+// against 394107 on go1.26.11; startup CSS unchanged. Remove once main carries it.
+export const ACCEPTED_START_APP = 394310;
 
 export function compare(base, head, acceptedCss = 0, acceptedApp = 0) {
     const grew = head.app > Math.max(base.app, acceptedApp) || head.css > Math.max(base.css, acceptedCss);
