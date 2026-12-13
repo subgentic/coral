@@ -10,6 +10,7 @@ const { connect } = require('./agent_view_harness');
 const { setupHubWorld } = require('./helpers/hub_world');
 const BASE = require('./test_base').BASE;
 const { coralReady } = require('./helpers/wait');
+const { TOUCH_AREA } = require('./helpers/touch_area');
 
 
 (async () => {
@@ -46,8 +47,8 @@ const { coralReady } = require('./helpers/wait');
                     if (name && name.nodeType === 3) { const rg = document.createRange(); rg.selectNodeContents(name); const nb = rg.getBoundingClientRect(); boxes.name = { l: nb.left, t: nb.top, r: nb.right, b: nb.bottom }; }
                     const names = Object.keys(boxes), clashes = []; for (let i = 0; i < names.length; i++) for (let j = i + 1; j < names.length; j++) if (!((names[i] === 'name' && names[j] === 'version') || (names[i] === 'version' && names[j] === 'name')) && hit(boxes[names[i]], boxes[names[j]])) clashes.push(names[i] + '/' + names[j]);
                     const metaInside = !!meta && inside(rc(meta), card); // the slot's own box: its words past the slot are cut with an ellipsis
-                    const dots = boxes.dots ? parts.dots.getBoundingClientRect() : null;
-                    return { file, source: !!meta && LONG.test(meta.textContent) && LONG.test(meta.title), metaInside, pill: !!boxes.version, pillInside: boxes.version ? inside(boxes.version, card) : true, dots: dots ? [Math.round(dots.width), Math.round(dots.height)] : null, clashes, cardR: Math.round(card.r), boxes: Object.fromEntries(Object.entries(boxes).map(([k, b]) => [k, [Math.round(b.l), Math.round(b.t), Math.round(b.r), Math.round(b.b)]])) }; });
+                    const dots = boxes.dots ? (${TOUCH_AREA})(parts.dots) : null; /* its touch area: a pill row's ⋯ is the pill's 28 px with a 44 px ::after (task #26221) */
+                    return { file, source: !!meta && LONG.test(meta.textContent) && LONG.test(meta.title), metaInside, pill: !!boxes.version, pillInside: boxes.version ? inside(boxes.version, card) : true, dots: dots ? [Math.round(dots.w), Math.round(dots.h)] : null, clashes, cardR: Math.round(card.r), boxes: Object.fromEntries(Object.entries(boxes).map(([k, b]) => [k, [Math.round(b.l), Math.round(b.t), Math.round(b.r), Math.round(b.b)]])) }; });
                 return { cards, wide: document.documentElement.scrollWidth - innerWidth }; })()`);
             console.log(at + JSON.stringify(r));
             check(`${at}every question and skill has its full computer name in its team slot (words and title), the slot inside the row`, r.cards.filter(c => !c.file).length >= 4 && r.cards.filter(c => !c.file).every(c => c.source && c.metaInside), JSON.stringify(r.cards.map(c => [c.source, c.metaInside])));

@@ -4,12 +4,12 @@ const {connect}=require('./agent_view_harness'),{coralReady,framesJs}=require('.
 const BASE=require('./test_base').BASE;
 (async()=>{const {client,Page,Emulation,ev,waitFor,PRELOAD,install}=await connect();try{await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});await Emulation.setTimezoneOverride({timezoneId:'UTC'});
 // #22184: hit the actual right-hand chevron, then use native button keyboard activation.
-const checkChevron=async(selector,body,label)=>{
+const checkChevron=async(selector,body,label,named=true)=>{ // named: the control's name says Collapse/Expand (a phone's goal title says the goal's name and aria-expanded, task #26221)
  const rowControl=selector.includes('goal-decision-head');
  const read=()=>ev(`(()=>{const b=document.querySelector(${JSON.stringify(selector)}),p=document.querySelector(${JSON.stringify(body)});return {expanded:b?.getAttribute('aria-expanded'),hidden:p?.hidden,name:b?.getAttribute('aria-label'),tag:b?.tagName}})()`);
  const click=async()=>{await ev(`document.querySelector(${JSON.stringify(selector)}).scrollIntoView({block:'center'});true`);const r=await ev(`(()=>{const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return{x:${rowControl?'r.left+2':'r.right-4'},y:r.top+r.height/2}})()`);for(const type of ['mousePressed','mouseReleased'])await client.Input.dispatchMouseEvent({type,...r,button:'left',clickCount:1});};
- assert.equal((await read()).tag,rowControl?'ARTICLE':'BUTTON',label+' is focusable');if(!rowControl)assert.match((await read()).name,/Collapse/);
- await click();assert.equal((await read()).hidden,true,label+' mouse folds');assert.equal((await read()).expanded,'false');if(!rowControl)assert.match((await read()).name,/Expand/);
+ assert.equal((await read()).tag,rowControl?'ARTICLE':'BUTTON',label+' is focusable');if(!rowControl&&named)assert.match((await read()).name,/Collapse/);
+ await click();assert.equal((await read()).hidden,true,label+' mouse folds');assert.equal((await read()).expanded,'false');if(!rowControl&&named)assert.match((await read()).name,/Expand/);
  await ev(`document.querySelector(${JSON.stringify(selector)}).focus();true`);
  for(const [key,code,n,want]of[['Enter','Enter',13,false],[' ','Space',32,true]]){for(const type of ['keyDown','keyUp'])await client.Input.dispatchKeyEvent({type,key,code,windowsVirtualKeyCode:n,...(type==='keyDown'?{text:key==='Enter'?'\r':' '}:{})});assert.equal((await read()).hidden,want,label+' '+code+' toggles');assert.equal((await read()).expanded,String(!want));assert.equal(await ev(`document.activeElement===document.querySelector(${JSON.stringify(selector)})`),true,label+' retains keyboard focus');}
  await click();assert.equal((await read()).hidden,false,label+' mouse reopens');
@@ -32,8 +32,10 @@ await waitFor(`document.querySelector('.nl-group-head .nl-group-toggle')`,'real 
 assert.match(await ev(`document.querySelector('.nl-group-head').textContent`),/to review/);
 for(const theme of ['dark','light']){await ev(`document.documentElement.dataset.theme='${theme}';document.fonts.ready.then(()=>${framesJs(2)})`);if(process.env.CORAL_SCREENSHOT_DIR)fs.writeFileSync(process.env.CORAL_SCREENSHOT_DIR+'/needs-'+width+'-'+theme+'.png',Buffer.from((await Page.captureScreenshot()).data,'base64'));}
 await ev(`(()=>{const b=document.querySelector('.nl-group-toggle');if(b.getAttribute('aria-expanded')==='false')b.click();})()`);
-await checkChevron('.nl-group-head .nl-group-chevron','.nl-group-body','Needs you chevron');
+if(width===390)await checkChevron('.nl-group-head.nl-goal [data-ir-ctl=open]','.nl-group-body','Needs you goal title',false); // a phone folds a goal by its title, no chevron (mock c504dec0, task #26221)
+else await checkChevron('.nl-group-head .nl-group-chevron','.nl-group-body','Needs you chevron');
 assert.equal(await ev(`document.querySelector('.nl-group-chevron').getAttribute('aria-controls')===document.querySelector('.nl-group-body').id`),true,'chevron controls its group body');
+if(width===390)assert.equal(await ev(`document.querySelector('.nl-group-head.nl-goal [data-ir-ctl=open]').getAttribute('aria-controls')===document.querySelector('.nl-group-body').id`),true,'the goal title controls its group body');
 await ev(`document.querySelector('.inbox-fold-all').click();true`);assert.equal(await ev(`[...document.querySelectorAll('.nl-group-chevron')].every(b=>b.getAttribute('aria-expanded')==='false')`),true,'bulk collapse updates chevrons');
 await ev(`document.querySelector('.inbox-fold-all').click();true`);assert.equal(await ev(`[...document.querySelectorAll('.nl-group-chevron')].every(b=>b.getAttribute('aria-expanded')==='true')`),true,'bulk expand updates chevrons');
 const beforeRows=await ev(`document.querySelectorAll('.nl-group-body:not([hidden]) .nl-row.nl-file').length`);assert.ok(beforeRows>0,'expanded group has review rows');await ev(`document.querySelector('.nl-group-head .nl-group-toggle').click()`);assert.equal(await ev(`document.querySelectorAll('.nl-group-body:not([hidden]) .nl-row.nl-file').length`),0);await ev(`document.querySelector('.nl-group-head .nl-group-toggle').click()`);assert.equal(await ev(`document.querySelectorAll('.nl-group-body:not([hidden]) .nl-row.nl-file').length`),beforeRows);

@@ -76,7 +76,8 @@ const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
                 check(`${label}: the title is the same weight`, goal.weight === needs.weight, `${goal.weight} vs Needs you ${needs.weight}`);
                 check(`${label}: the title is the same size`, goal.size === needs.size, `${goal.size} vs Needs you ${needs.size}`);
                 check(`${label}: no goal number is drawn, as on Needs you`, !goal.id && !needs.id, JSON.stringify({ goals: goal.id, needs: needs.id }));
-                check(`${label}: the row is as tall as a Needs you goal head`, Math.abs(goal.height - needs.height) <= 4, `${goal.height} vs Needs you ${needs.height}`);
+                if (!mobile) /* at phone widths a Needs you goal head is the approved phone mock's title and status (73 px, mock c504dec0, task #26221) and the Goals row keeps its progress line: the Orchestrator 12-13 skips this height check there, the Goals phone row is looked at again in a later wave */
+                    check(`${label}: the row is as tall as a Needs you goal head`, Math.abs(goal.height - needs.height) <= 4, `${goal.height} vs Needs you ${needs.height}`);
             }
             // the question under a goal is indented, as in Needs you (the Operator's review of task #24522: "not seeing a proper indentation for the question"): its icon and its words start under
             // the goal's title, not under the goal's flag, and the Done when line starts there too.
