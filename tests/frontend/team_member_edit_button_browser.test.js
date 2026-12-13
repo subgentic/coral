@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady } = require('./helpers/wait');
+const { TOUCH_AREA } = require('./helpers/touch_area');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
@@ -27,14 +28,14 @@ const { coralReady } = require('./helpers/wait');
             const start = await roles();
             assert.deepEqual(start.slice(0, 3), ['Orchestrator', 'Lead', 'Reviewer'], `${w}: the default team`);
             // one button per row, named Edit <name>, no chevron, no menu, 44 px
-            const rows = await ev(`[...document.querySelectorAll('#team-agents-list .team-agent-row')].map(r => { const bs = [...r.querySelectorAll('button')].filter(b => b.getClientRects().length && getComputedStyle(b).visibility !== 'hidden'); const role = r.querySelector('.team-agent-role-name').textContent; const last = bs[bs.length - 1], rb = last && last.getBoundingClientRect(), rr = r.getBoundingClientRect(); return { role, n: bs.length,  name: bs[0] && (bs[0].getAttribute('aria-label') || bs[0].textContent), text: bs[0] && bs[0].textContent.trim(), h: rb && Math.round(rb.height), w: rb && Math.round(rb.width), atEnd: rb && rr.right - rb.right < 24, chev: !!r.querySelector('.team-agent-chev'), menu: !!r.querySelector('.team-agent-menu-btn, [role=menu], [data-dir]') }; })`);
+            const rows = await ev(`[...document.querySelectorAll('#team-agents-list .team-agent-row')].map(r => { const bs = [...r.querySelectorAll('button')].filter(b => b.getClientRects().length && getComputedStyle(b).visibility !== 'hidden'); const role = r.querySelector('.team-agent-role-name').textContent; const last = bs[bs.length - 1], rb = last && last.getBoundingClientRect(), rr = r.getBoundingClientRect(); return { role, n: bs.length,  name: bs[0] && (bs[0].getAttribute('aria-label') || bs[0].textContent), text: bs[0] && bs[0].textContent.trim(), h: rb && Math.round(rb.height), w: rb && Math.round(rb.width), ta: last && (() => { const t = (${TOUCH_AREA})(last); return [Math.round(t.w), Math.round(t.h)]; })(), edit: bs[0] && [Math.round(bs[0].getBoundingClientRect().width), Math.round(bs[0].getBoundingClientRect().height), Math.round(rr.width)], atEnd: rb && rr.right - rb.right < 24, chev: !!r.querySelector('.team-agent-chev'), menu: !!r.querySelector('.team-agent-menu-btn, [role=menu], [data-dir]') }; })`);
             for (const r of rows) {
                 assert.equal(r.n, r.role === 'Orchestrator' ? 1 : 2, `${w}: ${r.role} has Edit, and Remove beside it (not on the Orchestrator, task #26025)`);
                 assert.equal(r.name, `Edit ${r.role}`, `${w}: its name`);
                 assert.equal(r.text, 'Edit', `${w}: it says Edit`);
                 assert.ok(!r.chev && !r.menu, `${w}: ${r.role} has no chevron and no menu`);
                 if (r.role !== 'Orchestrator') assert.ok(r.atEnd, `${w}: ${r.role}: the last button is at the row end`);
-                if (mobile) assert.ok(r.h >= 44 && r.w >= 44, `${w}: Edit is 44 px: ${r.w}x${r.h}`);
+                if (mobile) assert.ok(r.edit[0] >= r.edit[2] - 1 && r.edit[1] >= 44 && r.ta[0] >= 44 && r.ta[1] >= 44, `${w}: Edit is the whole row and the last button a 44 px touch area (task #26287): edit ${r.edit}, last ${r.w}x${r.h}, touch ${r.ta}`);
             }
             // Alt+ArrowDown moves the focused row down and says so; Alt+ArrowUp moves it back; the order is the form's (the list)
             await ev(`document.querySelectorAll('#team-agents-list .team-agent-row')[1].querySelector('button').focus(); true`);

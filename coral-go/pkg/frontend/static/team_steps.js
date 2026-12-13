@@ -49,7 +49,7 @@ export function showTeamStep(step, { focus = false } = {}) {
     }
     const count = document.getElementById('team-step-count'); // a phone's one line under the title, in place of the step line (task #26287); a screen reader hears the live line below
     if (count) count.textContent = `Step ${i + 1} of ${TEAM_STEPS.length} · ${NAV_NAMES[step]}`;
-    phoneArrowLabel(root, i > 0 ? `Back to ${NAV_NAMES[TEAM_STEPS[i - 1]]}` : 'Close');
+    phoneArrowLabel(root, i > 0 ? `Back to ${NAV_NAMES[TEAM_STEPS[i - 1]]}` : 'Close New team'); // not just Close: the header's ✕ is Close
     const tn = document.getElementById('team-title-name');
     if (tn) tn.textContent = step !== 'team' && name ? ` / ${name}` : '';
     const live = document.getElementById('team-step-live');
