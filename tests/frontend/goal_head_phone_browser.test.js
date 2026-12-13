@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const { removeBoards } = require('./helpers/board_cleanup');
+const { TOUCH_AREA } = require('./helpers/touch_area');
 const BASE = require('./test_base').BASE;
 const { coralReady } = require('./helpers/wait');
 (async () => {
@@ -18,7 +19,7 @@ const { coralReady } = require('./helpers/wait');
     const load = async (url, fs16, theme) => { await Page.navigate({ url: BASE + url }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings'); await ev(`document.documentElement.style.fontSize = '${fs16}px'; document.documentElement.setAttribute('data-theme', '${theme}'); true`); };
     const M = '#inbox-page';
     const head = () => ev(`(() => { const root = document.querySelector('${M}'), acts = root.querySelector('.goal-head-actions'), vis = e => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
-        const btns = [...acts.querySelectorAll(':scope > button, :scope > .task-more > button')].filter(vis).map(b => ({ t: b.innerText.trim(), h: Math.round(b.getBoundingClientRect().height), r: Math.round(b.getBoundingClientRect().right) }));
+        const btns = [...acts.querySelectorAll(':scope > button, :scope > .task-more > button')].filter(vis).map(b => ({ t: b.innerText.trim(), h: Math.round((${TOUCH_AREA})(b).h), r: Math.round(b.getBoundingClientRect().right) }));
         const h2 = root.querySelector('#goals-detail-title'), lh = parseFloat(getComputedStyle(h2).lineHeight) || parseFloat(getComputedStyle(h2).fontSize) * 1.3;
         return { btns, lineBtns: root.querySelectorAll('.goals-detail-line button').length, titleLines: Math.round(h2.getBoundingClientRect().height / lh), more: !!acts.querySelector('.task-more-btn'), vw: innerWidth, sideways: document.documentElement.scrollWidth > innerWidth + 1 }; })()`);
     const items = () => ev(`[...document.querySelectorAll('${M} .goal-head-actions .task-more-menu [role=menuitem]:not([hidden])')].map(b => ({ t: b.textContent.trim(), h: Math.round(b.getBoundingClientRect().height), vis: b.getClientRects().length > 0 }))`);

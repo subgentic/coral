@@ -17,7 +17,7 @@
     .goal-detail-head .goal-head-actions > :is(.goals-close, .goals-reopen, .goals-start) { display: none; }
     .goal-detail-head .goal-head-actions .task-more-btn { width: 44px; min-width: 44px; padding-inline: 0; }
     .goal-main .goal-detail-head .goals-add-task { position: relative; min-width: 44px; height: var(--toolbar-control-h); min-height: 32px; padding: 0 10px; border-radius: var(--radius-xl); }
-    .goal-detail-head .goals-add-task::after { content: ''; position: absolute; top: 50%; left: 50%; width: calc(100% + 2px); min-width: 44px; height: 44px; transform: translate(-50%, -50%); }
+    .goal-detail-head .goals-add-task::after { content: ''; position: absolute; top: 50%; left: 50%; width: calc(100% + 4px); min-width: 44px; height: 44px; transform: translate(-50%, -50%); }
     .goal-phone-action { display: flex; }
     .team-task-page .task-jump-name { display: none; }
     .team-task-page .task-jump-btn { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--link-text); text-align: start; }
