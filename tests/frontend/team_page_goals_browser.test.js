@@ -84,6 +84,8 @@ const GOAL = 'Explore goals with two teams';
             await S.run(`${label}: a task opens its own page: back link Tasks, h2 "#<id> <title>", its goal as a link, and Back puts the focus on its row`, async () => {
                 await goTab(ev, settle, 'Tasks');
                 await click('button, a, [role=row], tr', /Add the goal filter/, 'task row');
+                // the task's page is drawn after the click returns: on a slow or CPU-throttled machine the h2 was read before it was there (0 of 3 under --stress on epoch, #26243)
+                await waitFor(`(() => { const e = [...window.__tp.page().querySelectorAll('h2')].find(window.__na.vis); return !!e && /^#\\d+\\s+Add the goal filter$/.test(window.__na.text(e)); })()`, 'the task page heading', 10000);
                 assert.ok(/^#\d+\s+Add the goal filter$/.test(await h2()), `the h2 is the id and title (got ${JSON.stringify(await h2())})`);
                 assert.ok(await ev(`!!window.__tp.find('button, a', /^(\\u2190\\s*)?Tasks$/)`), 'a back link named Tasks');
                 assert.ok(await ev(`!!window.__tp.find('button, a', new RegExp(${JSON.stringify(GOAL)}))`), 'the goal as a link');
