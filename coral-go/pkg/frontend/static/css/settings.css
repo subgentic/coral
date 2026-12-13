@@ -102,3 +102,13 @@
 @media (max-width: 767px), (pointer: coarse) { .net-phone-wifi-link { min-height: var(--control-touch-height, 44px); } } /* a 44 px phone target (task #25245) */
 #net-phone-pair:empty { display: none; }
 #net-phone-pair .cloud-pair-browser { margin: 0; }
+/* Text size (#23921), drawn with the rows (task #26252): its rules load with this sheet, so the row is its full height when it is first drawn and the rows under it never move. */
+.text-size-seg { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-xs); width: 100%; }
+.text-size-seg > .text-size-btn { min-height: var(--control-height); padding: 0 var(--space-xs); justify-content: center; }
+.text-size-seg > .text-size-btn[aria-checked="true"] { background: var(--accent-dim); border-color: var(--accent-dim); color: var(--text-on-accent); }
+.text-size-preview { margin: var(--space-sm) 0 0; padding: var(--space-md); border: 1px solid var(--border); border-radius: var(--radius-md); font-size: var(--fs-lg); line-height: var(--lh-body); overflow-wrap: anywhere; }
+.text-size-preview strong { font-weight: var(--fw-strong); } /* the picker's "Preview." is a 14 px / 600 label, in the settings type scale (not the browser's bold 700) */
+@media (max-width: 767px), (pointer: coarse) {
+    .text-size-seg { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .text-size-seg > .text-size-btn { min-height: var(--control-touch-height); }
+}

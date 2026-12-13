@@ -1,14 +1,4 @@
-/* Text size (#23921). Loaded only where it is used: theme_init.js adds it when the size is not 100%, and text_size.js when it draws a control. Nothing of it is in the start's stylesheet. */
-
-/* ── Settings > Appearance ── */
-.text-size-seg { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-xs); width: 100%; }
-.text-size-seg > .text-size-btn { min-height: var(--control-height); padding: 0 var(--space-xs); justify-content: center; }
-.text-size-seg > .text-size-btn[aria-checked="true"] { background: var(--accent-dim); border-color: var(--accent-dim); color: var(--text-on-accent); }
-.text-size-preview { margin: var(--space-sm) 0 0; padding: var(--space-md); border: 1px solid var(--border); border-radius: var(--radius-md); font-size: var(--fs-lg); line-height: var(--lh-body); overflow-wrap: anywhere; }
-@media (max-width: 767px), (pointer: coarse) {
-    .text-size-seg { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .text-size-seg > .text-size-btn { min-height: var(--control-touch-height); }
-}
+/* Text size (#23921). Loaded only where it is used: theme_init.js adds it when the size is not 100%, and text_size.js when it loads. The Settings picker's own rules are in settings.css (task #26252). Nothing of it is in the start's stylesheet. */
 
 /* ── A larger (or smaller) text in a browser or on a phone: controls grow with their words ── */
 html[data-text-size] { --control-height: max(36px, 2.25rem); --control-compact-height: max(32px, 2rem); --control-touch-height: max(44px, 2.75rem); --toolbar-control-h: max(32px, 2rem); --tb-bar-h: max(40px, 2.5rem); }
@@ -60,7 +50,6 @@ html:is([data-text-size="130"], [data-text-size="150"], [data-text-size="175"]) 
 html:is([data-text-size="130"], [data-text-size="150"], [data-text-size="175"]) .phone-bar .phone-count-pill { flex: 0 1 auto; white-space: normal; text-align: center; border-radius: var(--radius-lg); } /* the count beside the title gives way and wraps to a second line before it is cut (task #24002) */
 @property --ts-fade { syntax: '<length>'; inherits: false; initial-value: 0px; }
 @keyframes ts-fade-end { from { --ts-fade: 3rem; } 90% { --ts-fade: 3rem; } to { --ts-fade: 0px; } }
-.text-size-preview strong { font-weight: var(--fw-strong); } /* the picker's "Preview." is a 14 px / 600 label, in the settings type scale (not the browser's bold 700) */
 
 @media (min-width: 768px) and (min-height: 501px), (min-width: 768px) and (pointer: fine), (min-width: 951px) {
  html:is([data-text-size="130"], [data-text-size="150"], [data-text-size="175"])[data-row-size="compact"] .goal-decision-tracker { overflow-x: auto; -webkit-mask-image: linear-gradient(to right, currentcolor calc(100% - var(--ts-fade)), transparent); mask-image: linear-gradient(to right, currentcolor calc(100% - var(--ts-fade)), transparent); animation: ts-fade-end linear both; animation-timeline: scroll(x self); }
