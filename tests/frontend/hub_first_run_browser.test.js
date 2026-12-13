@@ -52,6 +52,7 @@ const { settle } = require('./helpers/wait');
 
         console.log('1. No machine connected, desktop 1280x756: a connect card in place of the launch cards, and the agent list says so too');
         await open(1280, 756);
+        await waitFor(`document.body.classList.contains('hub-no-machine')`, 'the no-machine state (its first list of servers has arrived)', { timeout: 15000 }); // the fixed settle in open() is a floor; at CPU x4 the list can come later (#26238)
         assert.equal(await ev(`document.body.classList.contains('hub-no-machine')`), true);
         assert.equal(await ev(shown('.welcome-first-run')), true, 'the connect card');
         assert.equal(await ev(shown('.welcome-launch-list')), false, 'the launch cards that go nowhere are gone');
@@ -91,6 +92,7 @@ const { settle } = require('./helpers/wait');
 
         console.log('4. A phone (390 px): the Agents page has the same empty state, the action is a 44 px target and nothing scrolls sideways');
         await open(390, 756);
+        await waitFor(`!!document.querySelector('#mobile-agent-list .hub-connect-empty a.btn, #live-sessions-list .hub-connect-empty a.btn') && document.querySelector('#mobile-agent-list .hub-connect-empty a.btn, #live-sessions-list .hub-connect-empty a.btn').getClientRects().length > 0`, 'the phone empty state', { timeout: 15000 });
         const phone = await ev(`(() => { const b = document.querySelector('#mobile-agent-list .hub-connect-empty a.btn, #live-sessions-list .hub-connect-empty a.btn'); const r = b && b.getBoundingClientRect();
             return { has: !!b, h: r ? Math.round(r.height) : 0, inside: r ? r.right <= innerWidth && r.left >= 0 : false, page: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()`);
         assert.ok(phone.has && phone.h >= 44 && phone.inside && phone.page <= 0, JSON.stringify(phone));

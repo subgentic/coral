@@ -31,7 +31,7 @@ const FETCH_COUNTER = `(() => {
 
 const QUIET_AFTER_FETCH = 150; // ms after the last fetch ended
 const QUIET_AFTER_CHANGE = 200; // ms after the page's content last changed
-const READY_CAP = 3000; // ms a scene is given to be ready
+const READY_CAP = 12000; // ms a scene is given to be ready: a scene still not ready is a failure, so a longer cap only costs time on a failure; at CPU x4 the Inbox's /api/live/links and /api/goals were still pending at 3000 (#26238)
 const SAMPLE_EVERY = 60; // ms between two samples
 
 /** The page expression that says what is still going on ('' when nothing is). ignore (from a scene's knownSlow) leaves out what the scene
