@@ -115,6 +115,7 @@ async function run() {
     const client = await CDP({ port: CDP_PORT });
     const { Page, Runtime, Emulation, Network } = client;
     await Promise.all([Page.enable(), Runtime.enable(), Network.enable()]);
+    await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE });
     // Belt and braces against fixture overwrite: stub the HTTP list endpoint
     // (startup + refresh loads) AND stub the live-update socket constructor.
     await Page.addScriptToEvaluateOnNewDocument({ source: PRE_NAV_STUB });
