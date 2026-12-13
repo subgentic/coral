@@ -10,6 +10,7 @@ import { storeKey } from './local_store.js';
 import { onBuilt } from './lazy_dom.js';
 import { updatesUiOn } from './update_flag.js';
 import { settingsDocsLink } from './docs_answer.js';
+import { importOnce } from './import_once.js';
 
 const GROUP_KEY = 'coral-settings-group';
 const FIRST = 'general';
@@ -40,6 +41,7 @@ function showSettingsGroup(id, { focus = false, remember = true } = {}) {
     const pick = document.getElementById('settings-group-select');
     if (pick) pick.value = pane.dataset.group;
     const backName = document.querySelector('#settings-modal .settings-back span:last-child'); if (backName) { backName.textContent = pane.dataset.title || 'Settings'; backName.parentElement.setAttribute('aria-label', 'Back to Settings'); } // a phone's section bar: the arrow and the section's name (its own title is not drawn twice)
+    document.querySelector('#settings-modal .settings-pane-more')?.closest('.settings-pane-morewrap')?.toggleAttribute('hidden', !pane.querySelector('.agent-copy, .agent-copy-labelled')); // nothing to copy: no ⋯
     pane.parentElement.scrollTop = 0;
     if (remember) browserLocal.set(storeKey(GROUP_KEY), pane.dataset.group);
     if (focus) tabFor(pane.dataset.group)?.focus();
@@ -133,7 +135,18 @@ function buildTabs(modal) {
         back.type = 'button'; back.className = 'settings-back btn btn-quiet';
         back.innerHTML = '<span class="material-icons" aria-hidden="true">arrow_back</span><span>Settings</span>';
         back.addEventListener('click', () => { setScreen('sections'); const cur = panes().find(p => !p.hidden); tabFor(cur?.dataset.group)?.focus(); });
-        panesEl.prepend(back);
+        // a phone's section bar (task #26252): ← and the name, then ⋯ (Copy for an agent, the robot's job) and ✕ (closes Settings in one tap, the Close footer's job). A wider dialog draws the ← only (components.css).
+        const bar = document.createElement('div'); bar.className = 'settings-pane-bar';
+        const tools = document.createElement('span'); tools.className = 'settings-pane-tools';
+        tools.innerHTML = '<span class="settings-pane-morewrap"><button type="button" class="btn btn-icon btn-quiet settings-pane-more" aria-haspopup="menu" aria-expanded="false" aria-controls="settings-pane-menu" aria-label="More actions" title="More actions">&#x22ef;</button>'
+            + '<div class="menu settings-pane-menu" id="settings-pane-menu" role="menu" aria-label="More actions" hidden><button type="button" class="menu-item" role="menuitem" data-settings-menu="copy">Copy for an agent</button></div></span>'
+            + '<button type="button" class="btn btn-icon btn-quiet settings-pane-close" data-on-click="m-hide-settings-modal" aria-label="Close Settings" title="Close"><span class="material-icons" aria-hidden="true">close</span></button>';
+        const copyBtn = () => panes().find(p => !p.hidden)?.querySelector('.agent-copy, .agent-copy-labelled'); // the section's own copy button (settings_modal.js), not drawn on a phone
+        const more = tools.querySelector('.settings-pane-more'), menu = tools.querySelector('.settings-pane-menu');
+        more.addEventListener('click', async e => { e.stopPropagation(); (await importOnce('./menu_button.js')).toggleMenu(more); });
+        menu.addEventListener('click', async e => { if (!e.target.closest?.('[data-settings-menu]')) return; (await importOnce('./menu_button.js')).closeMenus(); copyBtn()?.click(); });
+        bar.append(back, tools);
+        panesEl.prepend(bar);
     }
     tabs.addEventListener('keydown', e => {
         const list = [...tabs.querySelectorAll('[role="tab"]:not([hidden])')];
