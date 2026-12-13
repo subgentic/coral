@@ -36,4 +36,12 @@
     body:not(.popout-mode) #command-pane:not(.chat-mode) .attach-image-btn, body:not(.popout-mode) #command-pane:not(.chat-mode) .mobile-send-more { display: none !important; }
     body:not(.popout-mode) #command-pane:not(.chat-mode) #command-input { padding-right: 12px !important; min-height: 44px !important; height: 44px; }
     body:not(.popout-mode) #command-pane .command-pane-body { padding: 3px 8px 4px !important; gap: 6px; }
+    /* At enlarged text, keep Back and More beside the identity; quick actions wrap below. */
+    @container agent-header (max-width: 17rem) {
+        body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode]:not(#_) .terminal-header-left { flex-basis: calc(100% - 44px); align-self: flex-start; }
+        body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode]:not(#_) .terminal-back-btn { align-self: flex-start; }
+        body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode]:not(#_) .terminal-header-actions > .phone-agent-more { order: 2; align-self: flex-start; }
+        body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode]:not(#_) #live-view-switch:not([hidden]), body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode]:not(#_) #terminal-fit-width-btn:not([hidden]) { order: 3; margin-left: auto; align-self: flex-start; }
+        body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode]:not(#_) #popout-panel-toggle-btn { order: 4; align-self: flex-start; }
+    }
 }
