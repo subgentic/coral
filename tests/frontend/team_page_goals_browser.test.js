@@ -83,6 +83,7 @@ const GOAL = 'Explore goals with two teams';
             });
             await S.run(`${label}: a task opens its own page: back link Tasks, h2 "#<id> <title>", its goal as a link, and Back puts the focus on its row`, async () => {
                 await goTab(ev, settle, 'Tasks');
+                await waitFor(`!!window.__tp.find('button, a, [role=row], tr', /Add the goal filter/)`, 'the Add the goal filter task row after Tasks', 10000); // the Tasks list is filled a beat after the tab opens: under load the row was not there yet (1 of 3 on release/v2146 under --stress, #26243)
                 await click('button, a, [role=row], tr', /Add the goal filter/, 'task row');
                 // the task's page is drawn after the click returns: on a slow or CPU-throttled machine the h2 was read before it was there (0 of 3 under --stress on epoch, #26243)
                 await waitFor(`(() => { const e = [...window.__tp.page().querySelectorAll('h2')].find(window.__na.vis); return !!e && /^#\\d+\\s+Add the goal filter$/.test(window.__na.text(e)); })()`, 'the task page heading', 10000);
