@@ -44,7 +44,7 @@ const team = 'mobile-audit-' + Date.now().toString(36);
         await waitFor(`[...document.querySelectorAll('${T} .nl-row')].some(r => /collapse the Version/.test(r.textContent))`, 'the question row', 20000);
         await ev(framesJs(6));
         const measure = () => ev(`(() => { const vis = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).display !== 'none'; const R = e => { if (!vis(e)) return null; const b = e.getBoundingClientRect(); return { l: Math.round(b.left), t: Math.round(b.top), r: Math.round(b.right), b: Math.round(b.bottom), h: Math.round(b.height), w: Math.round(b.width) }; };
-            const bar = document.getElementById('top-phone-bar'), q = [...document.querySelectorAll('${T} .nl-row.nl-question')].find(r => /collapse the Version/.test(r.textContent)), f = [...document.querySelectorAll('${T} .nl-row.nl-file')].find(r => /phone-layout-spec/.test(r.textContent));
+            const bar = document.getElementById('top-phone-bar'), q = [...document.querySelectorAll('${T} .nl-row.nl-question')].find(r => /collapse the Version/.test(r.textContent)), f = [...document.querySelectorAll('${T} .nl-row.nl-file')].find(r => /phone-layout-spec/.test(r.textContent)), g = document.querySelector('${T} .ir-row.nl-goal');
             const pill = (row, word) => [...(row?.querySelectorAll('.ir-choices button') || [])].find(b => b.textContent.trim() === word && vis(b));
             const strip = row => R(row?.querySelector(':scope > .ir-side > .ir-status'));
             const words = row => [...(row?.querySelectorAll(':scope > .ir-side > :is(.ir-status, .ir-team)') || [])].map(R).filter(Boolean);
@@ -52,7 +52,7 @@ const team = 'mobile-audit-' + Date.now().toString(36);
             return { select: R(bar?.querySelector('.nl-phone-select')), more: R(bar?.querySelector('.nl-phone-more-btn')), find: R(bar?.querySelector('.phone-bar-find')),
                 toolbar: R(document.querySelector('${T} .needs-ledger-toolbar')), tabs: [...document.querySelectorAll('${T} .inbox-needs-tab')].map(R), chips: [...document.querySelectorAll('${T} .needs-ledger .nl-phone-chips > .nl-phone-chip')].map(e => ({ ...R(e), radius: parseFloat(getComputedStyle(e).borderTopLeftRadius) })),
                 strip: R(document.querySelector('${T} .needs-ledger .nl-phone-chips')), fold: R(document.querySelector('${T} .needs-ledger .nl-phone-chips > .inbox-fold-all')), list: R(document.querySelector('${T} .nl-lists')),
-                q: R(q), answer: R(pill(q, 'Answer')), qStrip: strip(q), qWords: words(q), f: R(f), review: R(pill(f, 'Review')), fStrip: strip(f), fWords: words(f), clipped: [...clipped(q), ...clipped(f)], nav: R(document.querySelector('.phone-nav')), scroll: document.documentElement.scrollWidth > innerWidth + 1 }; })()`);
+                q: R(q), answer: R(pill(q, 'Answer')), qStrip: strip(q), qWords: words(q), f: R(f), review: R(pill(f, 'Review')), fStrip: strip(f), fWords: words(f), clipped: [...clipped(q), ...clipped(f)], qWord: R(q?.querySelector(':scope > .ir-side > .ir-agent > .nl-agent-word')), qWordText: q?.querySelector('.nl-agent-word')?.textContent || '', qDot: R(q?.querySelector('.ir-agent-dot')), qMeta: R(q?.querySelector('.ir-context')), qTeam: R(q?.querySelector(':scope > .ir-side > .ir-team')), news: [q, f].map(r => R(r?.querySelector(':scope > .ir-side .nl-new'))).filter(Boolean), fMore: R(f?.querySelector('.ir-more')), fAgent: R(f?.querySelector(':scope > .ir-side > .ir-agent')), g: R(g), gCount: R(g?.querySelector('.ir-context')), gChevron: R(g?.querySelector('.nl-group-chevron')), gStatus: R(g?.querySelector(':scope > .ir-side > .ir-status')), nav: R(document.querySelector('.phone-nav')), scroll: document.documentElement.scrollWidth > innerWidth + 1 }; })()`);
         for (const [w, h] of [[390, 844], [360, 780]]) {
             const at = `${w}x${h}: `;
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 2, mobile: true });
@@ -75,8 +75,18 @@ const team = 'mobile-audit-' + Date.now().toString(36);
                 assert.ok(ws.every(x => x.r <= btn.l + 1), at + `the strip's words end before ${name}: ` + JSON.stringify([ws, btn]));
             }
             assert.deepEqual(m.clipped, [], at + 'the status chips beside a pill are whole');
+            // QA4's round-1 MUSTs against the mock: the question's one meta line starts with its agent's name (no avatar, no line of its own, no team: the goal head says it), no New chip beside a pill, the file row ends in Review (no ⋯), the goal head is title and status (no count line, no chevron)
+            assert.ok(m.qWord && m.qWordText === 'Lead Designer' && Math.abs((m.qWord.t + m.qWord.b) / 2 - (m.answer.t + m.answer.b) / 2) <= 4 && m.qWord.r <= m.answer.l, at + 'the question\'s meta line is "Lead Designer [Waiting] ... Answer": ' + JSON.stringify([m.qWord, m.qWordText, m.answer]));
+            assert.deepEqual([m.qDot, m.qMeta, m.qTeam], [null, null, null], at + 'no avatar, no agent line of its own and no team on the question row');
+            assert.deepEqual(m.news, [], at + 'no New chip in a pill row\'s strip (unread is the bold title)');
+            assert.deepEqual([m.fMore, m.fAgent], [null, null], at + 'the file row ends in its Review pill: no ⋯ and no avatar');
+            assert.ok(m.g && m.gStatus && m.gCount === null && m.gChevron === null, at + 'the goal head is its title and status: no count line, no chevron: ' + JSON.stringify([m.g, m.gStatus, m.gCount, m.gChevron]));
             assert.ok(m.nav && m.nav.h <= 56, at + 'the bottom nav is 56 px: ' + JSON.stringify(m.nav));
         }
+        // the goal still folds without its chevron: a tap on its title closes and opens it
+        const QROW = `[...document.querySelectorAll('${T} .nl-row.nl-question')].some(r => /collapse the Version/.test(r.textContent) && r.getClientRects().length)`, GOPEN = `document.querySelector('${T} .ir-row.nl-goal').querySelector('[data-ir-ctl=open]').click(); true`;
+        await ev(GOPEN); await waitFor(`!(${QROW})`, 'a tap on the goal\'s title folds it', 5000);
+        await ev(GOPEN); await waitFor(QROW, 'a second tap opens it again', 5000);
         // Select is in the ⋯: it opens the selection, and the bar says Cancel while it is open
         await ev(`document.querySelector('#top-phone-bar .nl-phone-more-btn').click(); true`);
         await waitFor(`[...document.querySelectorAll('.nl-phone-more-menu .menu-item')].some(b => b.textContent.trim() === 'Select' && b.getClientRects().length)`, 'the ⋯ menu offers Select', 5000);

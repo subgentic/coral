@@ -459,7 +459,7 @@
     body:not(.large-text) .needs-ledger .nl-inline-act > :is(.ir-main, .ir-side) { position: static; } /* the pill and the ⋯ sit at the row's right edge, not their box's */
     .needs-ledger .nl-inline-act .nl-review-inline.btn { background: var(--accent); border-color: var(--accent); color: var(--fab-text); font-weight: var(--fw-strong); }
     /* at 150% text and more (body.large-text) the pill and its ⋯ keep their own line under the strip: beside a wrapped strip they would cover its words */
-    body:not(.large-text) .needs-ledger .nl-inline-act > .ir-main > .ir-choices { position: absolute; right: 0; bottom: 0; z-index: 4; margin: 0; display: flex; align-items: center; gap: 4px; }
+    body:not(.large-text) .needs-ledger .nl-inline-act > .ir-main > .ir-choices { position: absolute; right: 0; bottom: 10px; z-index: 4; margin: 0; display: flex; align-items: center; gap: 4px; }
     .needs-ledger .nl-inline-act > .ir-main > .ir-choices .nl-actions { display: flex; margin: 0; padding: 0; }
     .needs-ledger .nl-inline-act .nl-review-only { display: flex; }
     .needs-ledger .nl-inline-act > .ir-main > .ir-choices .nl-actions .btn:not([hidden]) { position: relative; min-height: 28px; height: 28px; padding: 0 14px; border-radius: 14px; font-size: var(--fs-sm); line-height: 1; }
@@ -468,5 +468,13 @@
     body:not(.large-text) .needs-ledger .nl-inline-act > .ir-main > .ir-choices .ir-more.ir-more { position: static; } /* a question's ⋯ follows its Answer in the pill's line */
     .needs-ledger .nl-inline-act > .ir-side > .ir-status { flex: none; }
     .needs-ledger .nl-inline-act > .ir-side > .ir-team.ir-team { min-width: 0; margin-right: 0; } /* at 360 px it may end in its ellipsis; its link still opens the team */ /* New and To review stay whole: the team's name gives way first */
-    body:not(.large-text) .needs-ledger .ir-row.nl-row.nl-inline-act > .ir-side.ir-side { padding-right: 120px; flex-wrap: nowrap; } /* one line beside the pill at 360 px: the team's name gives way (its ellipsis); at 200% text the strip may wrap */ /* the strip's words end before the pill and its ⋯ (a long team name gives way) */
+    body:not(.large-text) .needs-ledger .ir-row.nl-row.nl-inline-act > .ir-side.ir-side { padding-right: 120px; flex-wrap: nowrap; min-height: 28px; align-items: center; } /* the strip is the pill's line: 28 px, its middle the pill's (the pill sits on the row's 10 px bottom padding) */ /* one line beside the pill at 360 px: the team's name gives way (its ellipsis); at 200% text the strip may wrap */ /* the strip's words end before the pill and its ⋯ (a long team name gives way) */
+    /* mock c504dec0, QA4's round-1 MUSTs (task #26221): a question row is title, then one line "Lead Designer [Waiting] ... Answer ⋯"; a file row ends in its Review pill; a goal head is title and status */
+    .needs-ledger .nl-question.nl-inline-act > .ir-main .ir-context, .needs-ledger .nl-inline-act > .ir-side > .ir-team-inherited, .needs-ledger .nl-inline-act > .ir-side > .ir-status > .nl-new { display: none; } /* the agent's name moves into the strip; the team is the goal head's; unread is the bold title */
+    .needs-ledger .nl-question.nl-inline-act > .ir-side > .ir-agent > .ir-agent-dot { display: none; }
+    .needs-ledger .nl-question.nl-inline-act > .ir-side > .ir-agent > .nl-agent-word { display: inline; color: var(--text-secondary); white-space: nowrap; }
+    .needs-ledger .nl-question.nl-inline-act > .ir-side > .ir-agent { margin-right: 0; }
+    .needs-ledger .nl-file.nl-inline-act > .ir-side > .ir-agent, .needs-ledger .nl-file.nl-inline-act .ir-more.ir-more { display: none; } /* the mock has no ⋯ there: the row opens on a tap, Review opens it too */
+    .needs-ledger .ir-row.nl-goal > .ir-main .ir-context, .needs-ledger .ir-row.nl-goal .nl-group-chevron { display: none; } /* tapping the goal's title folds it (its open control) */
 }
+.nl-agent-word { display: none; } /* shown only in a phone question row (task #26221) */
