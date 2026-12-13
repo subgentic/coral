@@ -16,17 +16,25 @@ let RowSize = null;
 const rowSizeReady = () => importOnce('./row_size.js').then(m => { RowSize = m; }, () => {});
 
 // ── The list, read from the computer ────────────────────────────────────
-let asks = [], running = 0, loaded = false, failed = false, pending = null;
+let playbookScope = null;
+export const setPlaybookScope = (name, file) => { const next = name && file ? { name, file } : null; if (JSON.stringify(next) !== JSON.stringify(playbookScope)) { playbookScope = next; loaded = false; asks = []; } };
+export const hasPlaybookScope = () => !!playbookScope;
+const openPlaybook = a => importOnce('./automation_playbooks.js').then(m => m.fromAsk(a));
+let asks = [], running = 0, loaded = false, failed = false, pending = null, pendingKey = null, readSeq = 0;
 const listeners = new Set();
 export const onAsksChanged = fn => listeners.add(fn);
 export const askList = () => asks;
 export const askInfo = () => ({ loaded, failed, running });
 /** Read the list again (one read at a time); the folder redraws when it comes. */
 export function refreshAsks() {
-    if (pending) return pending;
-    pending = fetch('/api/intakes').then(r => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then(d => {
-        asks = Array.isArray(d.asks) ? d.asks : []; running = Number(d.running) || 0; loaded = true; failed = false;
-    }).catch(() => { loaded = true; failed = true; }).finally(() => { pending = null; for (const f of listeners) f(); });
+    const key = playbookScope ? new URLSearchParams({ playbook: playbookScope.name, file: playbookScope.file }).toString() : '';
+    if (pending && pendingKey === key) return pending;
+    const seq = ++readSeq; pendingKey = key;
+    pending = fetch('/api/intakes' + (key ? '?' + key : '')).then(r => r.ok ? r.json() : Promise.reject(new Error(String(r.status)))).then(d => {
+        if (!key) running = Number(d.running) || 0;
+        if (seq !== readSeq) return;
+        asks = Array.isArray(d.asks) ? d.asks : []; loaded = true; failed = false;
+    }).catch(() => { if (seq === readSeq) { loaded = true; failed = true; } }).finally(() => { if (seq === readSeq) { pending = null; for (const f of listeners) f(); } });
     return pending;
 }
 
@@ -68,7 +76,7 @@ const goalLine = a => {
 /** The rows on screen: the pill and the search words. */
 export function askRows(pill, q) {
     const words = String(q || '').toLowerCase().split(/\s+/).filter(Boolean);
-    return asks.filter(a => inPill(a, pill) && words.every(w => [a.title, a.source, a.ext_id, a.playbook, a.team, STATUS_WORD[a.status]].some(v => String(v || '').toLowerCase().includes(w))));
+    return asks.filter(a => (!playbookScope || q !== playbookScope.name || (a.playbook === playbookScope.name && (!playbookScope.file || a.playbook_file === playbookScope.file))) && inPill(a, pill) && words.every(w => [a.title, a.source, a.ext_id, a.playbook, a.team, STATUS_WORD[a.status]].some(v => String(v || '').toLowerCase().includes(w))));
 }
 export const pillCounts = q => Object.fromEntries(PILLS.map(p => [p.key, askRows(p.key, q).length]));
 
@@ -85,13 +93,14 @@ export function asksTable({ rows, narrowed, state, open }) {
                 { key: 'ask', label: 'Ask', primary: true, width: 'grow', cell: a => DT.primaryButton(a.title, `Open ${a.title}`),
                     subtitle: a => `${sourceWords(a)}${a.playbook ? ' \u00b7 playbook ' + a.playbook : ''}` },
                 { key: 'source', label: 'Source', width: '8rem', dropAt: 62, tone: 'secondary', cell: sourceWords },
-                { key: 'playbook', label: 'Playbook', width: '6rem', dropAt: 62, tone: 'secondary', cell: a => a.playbook || '\u2014' },
+                { key: 'playbook', label: 'Playbook', width: '6rem', dropAt: 62, tone: 'secondary', cell: a => a.playbook ? askLink(a.playbook, () => openPlaybook(a)) : '\u2014' },
                 { key: 'status', label: 'Status', width: 'content', cell: statusChip },
                 { key: 'tasks', label: 'Tasks', width: '7rem', dropAt: 36, cell: a => (a.goal_id ? progress(a) : '\u2014') },
                 { key: 'rules', label: 'Rules', width: '11rem', dropAt: 36, cell: a => { const box = DT.el('span', 'ask-rules-cell'); if (a.warnings || a.refused || a.overrides) box.append(ruleChips(a)); else box.append(DT.el('span', 'ask-none-word', '\u2014')); box.append(goalLine(a)); return box; } },
                 { key: 'team', label: 'Team', width: '9rem', dropAt: 28, cell: a => { if (!a.team) return DT.el('span', 'ask-none-word', '\u2014'); const box = DT.el('span', 'ask-team-cell'); box.append(teamLink(a), DT.avatars([{ name: 'Orchestrator' }], `${a.team}'s Orchestrator`)); return box; } }, // a Normal row shows the team's Orchestrator beside it
                 { key: 'created', label: 'Received', width: '5rem', tone: 'tertiary', cell: a => DT.el('span', 'dt-time', shortWhen(a.created_at)) },
             ],
+            decorate: (a, tr) => { const sub = tr.querySelector('.dt-subtitle'); if (sub && a.playbook) sub.replaceChildren(sourceWords(a) + ' · playbook ', askLink(a.playbook, () => openPlaybook(a))); },
             mail: a => ({ lead: { text: a.title, name: a.source }, kindIcon: parts.kindIcon({ kind: 'item', file: 'intake', state: 'pending', title: a.title }), title: a.title, snippet: `${sourceWords(a)}${a.team ? ' · ' + a.team : ''}`, state: STATUS_WORD[a.status] || a.status,
                 time: shortWhen(a.created_at), extra: phoneExtra(a) }),
         }).el;
@@ -100,7 +109,7 @@ export function asksTable({ rows, narrowed, state, open }) {
         } };
 }
 /** A phone row under its line, as the mock: the progress, then the status and the rule counts (the status word is said in the row's name; its chip is drawn here, beside the counts). */
-const phoneExtra = a => { const box = DT.el('span', 'ask-phone-line'); if (a.goal_id) box.append(progress(a)); const chips = DT.el('span', 'ask-phone-chips'); chips.append(headChip(a), ruleChips(a)); box.append(chips); return box; };
+const phoneExtra = a => { const box = DT.el('span', 'ask-phone-line'); if (a.playbook) box.append(askLink('Playbook ' + a.playbook, () => openPlaybook(a))); if (a.goal_id) box.append(progress(a)); const chips = DT.el('span', 'ask-phone-chips'); chips.append(headChip(a), ruleChips(a)); box.append(chips); return box; };
 const askLink = (text, run) => { const b = DT.link(text, run); b.classList.add('ask-link'); return b; }; // the page's own links (a crumb, goal #N, task #N): their colour is the page's, not the table's
 const teamLink = a => { const b = DT.link(a.team, () => go({ view: 'team', id: a.board_id, sub: null })); b.classList.add('ask-team-link'); return b; };
 
@@ -160,7 +169,7 @@ function askPage(d) {
     head.append(t('div', 'ask-head-main'), acts); head.firstChild.append(ttl, sub);
     page.append(crumb, head, facts(d), steps(d));
     if (a.status !== 'no_playbook') page.append(tasksSection(d), rulesSection(d), closeoutSection(d));
-    else page.append(line('ask-none', 'No playbook took this ask, so no team started. Add a playbook that matches it and post the ask again: the same ask then starts its team.'));
+    else page.append(line('ask-none', 'No playbook took this ask, so no team started. Add a playbook that matches it and post the ask again: the same ask then starts its team. ', askLink('See the playbooks', () => go({ view: 'automations', folder: 'playbooks' }))));
     return page;
 }
 /** The head's ⋯: copy the ask's link, and how a playbook takes an ask (the shared menu button: ArrowDown, Escape, a choice closes it). */
@@ -184,7 +193,7 @@ function facts(d) {
     if (a.playbook) {
         const hash = t('code', 'ask-hash', String(a.playbook_hash || '').slice(0, 7));
         const note = d.playbook_now === 'changed' ? 'The file has changed since. This ask keeps its version.' : d.playbook_now === 'gone' ? 'The file is gone. This ask keeps its version.' : '';
-        box.append(fact('Playbook', line('ask-tile-main', `${a.playbook} · `, hash), note ? line('ask-tile-sub', note) : null));
+        box.append(fact('Playbook', line('ask-tile-main', askLink(a.playbook, () => openPlaybook(a)), ' · ', hash), note ? line('ask-tile-sub', note) : null));
     } else box.append(fact('Playbook', line('ask-tile-main', 'None'), line('ask-tile-sub', 'No playbook took it.')));
     if (a.board_id) box.append(fact('Team', line('ask-tile-main', teamLink({ team: d.team || a.board_id, board_id: a.board_id })), line('ask-tile-sub', `${plural(d.team_members || 0, 'agent', 'agents')}, started ${atWords(a.created_at)}${d.team_template ? ' from ' + templateName(d.team_template) : ''}${a.slept_at ? ' · asleep' : ''}`)));
     else box.append(fact('Team', line('ask-tile-main', 'None')));

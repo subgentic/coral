@@ -1,0 +1,80 @@
+/* Approved Playbooks option B (#26302); shared rows and controls, loaded lazily. */
+.pb-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-bottom: 12px; }
+.pb-toolbar .list-bar-search-row { grid-column: 1 / -1; justify-content: space-between; }
+.pb-toolbar .inbox-folder-head { display: inline-flex; align-items: center; gap: 8px; }
+.pb-info { border: 1px solid var(--text-secondary); border-radius: 50%; width: 16px; height: 16px; text-align: center; line-height: 1; font-size: var(--fs-sm); color: var(--text-secondary); }
+.pb-show { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.pb-show select { width: auto; }
+.pb-muted, .pb-intro { color: var(--text-secondary); }
+.pb-intro { margin: 0 0 16px; font-size: var(--fs-md); }
+.pb-group { margin-bottom: 16px; }
+.pb-group > .group-head { display: flex; align-items: baseline; gap: 10px; padding: 6px 0; text-transform: none; letter-spacing: normal; font-size: var(--fs-lg); }
+.pb-group > .group-head > .pb-first { margin-left: auto; }
+.pb-group > .group-head .pb-folder { margin-left: 0; font-weight: var(--fw-regular); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.pb-summary { min-width: 0; }
+.pb-summary > .pb-muted, .pb-summary > .pb-problem { font-size: var(--fs-md); margin-top: 4px; white-space: normal; }
+.pb-problem { color: var(--error-text); overflow-wrap: anywhere; }
+.pb-last { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pb-phone-extra .pb-last > .pb-link { margin-left: auto; }
+.pb-link { appearance: none; background: transparent; border: 0; padding: 0; color: var(--link-text); font: inherit; cursor: pointer; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
+.pb-order { color: var(--text-secondary); }
+.pb-phone-extra > p { margin: 4px 0; font-size: var(--fs-md); }
+.pb-phone-extra .pb-last { margin-top: 6px; }
+.pb-detail-host { padding: 16px 24px 32px; }
+.pb-detail-head { display: flex; align-items: center; gap: 8px; margin: 10px 0 16px; }
+.pb-detail-head h2 { margin: 0; }
+.pb-detail-head > .pb-link { margin-left: auto; }
+.pb-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.pb-facts > div { align-items: stretch; gap: 4px; }
+.pb-section { margin-top: 20px; }
+.pb-section > h3 { margin: 0 0 8px; font-size: var(--fs-lg); }
+.pb-panel { align-items: stretch; padding: 12px 16px; }
+.pb-panel > p { margin: 0 0 8px; }
+.pb-member { display: grid; grid-template-columns: minmax(8rem, 1fr) 6rem minmax(0, 2fr); gap: 12px; padding-block: 6px; }
+.pb-members-more summary { cursor: pointer; padding-block: 6px; }
+.pb-rule { display: grid; grid-template-columns: 6rem minmax(8rem, 1fr) minmax(0, 2fr) auto; gap: 12px; padding-block: 8px; border-bottom: 1px solid var(--border); }
+.pb-path { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pb-path code { overflow-wrap: anywhere; min-width: 0; font-size: var(--fs-md); }
+.pb-yaml { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 12px 16px; font-size: var(--fs-md); }
+.pb-file-text > button { float: right; }
+@media (max-width: 639px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
+    .pb-toolbar { grid-template-columns: minmax(0, 1fr) auto auto; }
+    .pb-toolbar .list-bar-search-row { display: contents; }
+    .pb-toolbar .inbox-folder-head { grid-column: 1; grid-row: 1; gap: 6px; min-width: max-content; }
+    .pb-doc { grid-column: 3; grid-row: 1; }
+    .pb-show { grid-column: 2; grid-row: 1; }
+    .pb-search { display: none; }
+    .pb-show select, .pb-doc { min-height: 44px; }
+    .pb-show select { width: 5rem; }
+    .pb-toolbar .inbox-folder-head h2 { flex: none; width: auto; max-width: none; white-space: nowrap; }
+    .pb-group > .group-head { flex-wrap: wrap; gap: 4px 8px; }
+    .pb-group > .group-head .pb-folder { flex-basis: 100%; order: 2; }
+    .pb-group > .group-head > .pb-first { flex-basis: 100%; order: 3; margin-left: 0; }
+    #group-table-view[data-group="automations:playbooks"] { --space-2xl: 12px; }
+    .pb-detail-host { padding: 12px 0 28px; }
+    .pb-detail-head > .pb-link { display: none; }
+    .pb-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+
+    .pb-member { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-md); border-top: 1px solid var(--border); }
+    .pb-member.pb-muted { display: none; }
+    .pb-rule { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-md); }
+    .pb-rule.pb-muted { display: none; }
+    .pb-rule > :last-child { grid-column: 2 / -1; justify-self: start; }
+    .pb-link, .pb-members-more summary, .pb-path button, .pb-file-text > button { min-height: 44px; }
+    .pb-last > .pb-link { min-height: 44px; }
+}
+
+.playbooks-list, .pb-page { font-size: var(--fs-lg); }
+.pb-table .ir-native-mail-state { display: none; }
+
+/* This library is read only; the Automations creation FAB belongs to Jobs and Workflows. */
+body[data-nav-tab=automations].playbooks-open #phone-fab,
+body[data-nav-tab=automations].playbooks-open #phone-fab-menu { display: none; }
+.pb-phone-extra, .pb-phone-extra > p { white-space: normal; overflow-wrap: anywhere; }
+.pb-table .pb-order { background: transparent; border: 0; border-radius: 0; font-size: var(--fs-lg); }
+.pb-detail-head h2:focus { outline: none; }
+.pb-detail-head h2:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pb-yaml mark { color: inherit; background: color-mix(in srgb, var(--warning-text) 16%, transparent); }
+
+.playbooks-list .pb-empty { align-items: flex-start; border-style: dashed; padding: 20px; gap: 8px; }
+.pb-empty > p { margin: 0; }

@@ -507,6 +507,8 @@ func (s *Server) registerSessions(r *chi.Mux, h *routeHandlers) {
 	r.With(routes.RefuseSignInLink).Post("/api/sessions/launch", sessHandler.Launch)
 	r.With(routes.RefuseSignInLink).Post("/api/sessions/launch-team", sessHandler.LaunchTeam)
 	intakeH := routes.NewIntakeHandler(sessHandler, s.boardStore)
+	r.Get("/api/playbooks", intakeH.Playbooks)
+	r.Get("/api/playbooks/{id}", intakeH.Playbook)
 	r.Get("/api/intakes", intakeH.List)                                                             // Automations > Asks: every ask, newest first (task #24794)
 	r.Get("/api/intakes/{id}", intakeH.Get)                                                         // one ask's page: its team, tasks with evidence, rule warnings and close-out
 	r.With(routes.RefuseSignInLink).Post("/api/intakes/{id}/callback/retry", intakeH.RetryCallback) // the Operator's "Send again" for a failed callback

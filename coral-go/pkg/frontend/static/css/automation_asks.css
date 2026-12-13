@@ -103,3 +103,5 @@
 .ask-owner { display: inline-flex; align-items: center; min-width: 0; }
 .ask-owner-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ask-count { color: var(--text-secondary); background: var(--bg-tertiary); } /* a section's count: the chip family's .chip-count, in the mock's grey */
+
+@media (max-width: 639px) { .ask-phone-line > .ask-link { min-height: 44px; display: inline-flex; align-items: center; } }

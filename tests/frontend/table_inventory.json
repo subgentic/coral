@@ -180,6 +180,12 @@
    "calls": 1,
    "surface": "Queues: a Spend queue's Held and slowed (queue_spend_browser checks its columns at 1280 and its labeled fold at 390)",
    "covered_by": "spend"
+  },
+  {
+   "file": "automation_playbooks.js",
+   "calls": 1,
+   "surface": "Local Automations: Playbooks in matching order, grouped by folder",
+   "covered_by": "playbooks"
   }
  ]
 }

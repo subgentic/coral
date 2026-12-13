@@ -61,7 +61,18 @@ func (h *IntakeHandler) List(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "asks": out})
 		return
 	}
-	rows, err := h.bs.AskSummaries(r.Context(), askListMax)
+	name, file := r.URL.Query().Get("playbook"), r.URL.Query().Get("file")
+	if len(name) > 40 || len(file) > 512 || (name == "") != (file == "") {
+		intakeRefuse(w, 400, "invalid_query", "playbook and file go together")
+		return
+	}
+	var rows []board.AskSummary
+	var err error
+	if name != "" {
+		rows, err = h.bs.AskSummariesForPlaybook(r.Context(), name, file, askListMax)
+	} else {
+		rows, err = h.bs.AskSummaries(r.Context(), askListMax)
+	}
 	if err != nil {
 		intakeRefuse(w, http.StatusInternalServerError, "store_failed", "the asks could not be read")
 		return

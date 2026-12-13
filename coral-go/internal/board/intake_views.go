@@ -24,6 +24,7 @@ const (
 
 // AskSummary is one row of the list.
 type AskSummary struct {
+	PlaybookFile  string   `json:"playbook_file,omitempty"`
 	ID            string   `json:"id"`
 	Source        string   `json:"source"`
 	ExtID         string   `json:"ext_id,omitempty"`
@@ -124,7 +125,7 @@ func askStatus(in Intake, goalState string, done, total int) string {
 }
 
 func (s *Store) askSummary(ctx context.Context, in Intake) (AskSummary, *Goal) {
-	a := AskSummary{ID: in.ID, Source: in.Source, ExtID: in.ExtID, Title: in.Title, Link: in.Link, Labels: askLabels(in.Labels), Playbook: in.Playbook, PlaybookHash: in.PlaybookHash, BoardID: in.BoardID,
+	a := AskSummary{PlaybookFile: in.PlaybookFile, ID: in.ID, Source: in.Source, ExtID: in.ExtID, Title: in.Title, Link: in.Link, Labels: askLabels(in.Labels), Playbook: in.Playbook, PlaybookHash: in.PlaybookHash, BoardID: in.BoardID,
 		GoalID: in.GoalID, CallbackState: in.CallbackState, HasCallback: in.CallbackURL != "", ClosedAt: in.ClosedAt, NeedsYouAt: in.NeedsYouAt, SleptAt: in.SleptAt, CreatedBy: in.CreatedBy,
 		CreatedAt: in.CreatedAt, UpdatedAt: in.UpdatedAt}
 	var g *Goal
@@ -244,4 +245,23 @@ func (s *Store) AskDetailOf(ctx context.Context, id string) (*AskDetail, error) 
 		}
 	}
 	return d, nil
+}
+
+// AskSummariesForPlaybook narrows before paging, so an older playbook's asks do
+// not disappear behind the first 300 asks of unrelated files.
+func (s *Store) AskSummariesForPlaybook(ctx context.Context, name, file string, limit int) ([]AskSummary, error) {
+	if limit <= 0 || limit > 500 {
+		limit = 500
+	}
+	rows := []Intake{}
+	err := s.reader().SelectContext(ctx, &rows, `SELECT `+intakeCols+` FROM board_intakes WHERE state != ? AND playbook = ? AND playbook_file = ? ORDER BY created_at DESC,id DESC LIMIT ?`, IntakeStarting, name, file, limit)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]AskSummary, 0, len(rows))
+	for _, in := range rows {
+		a, _ := s.askSummary(ctx, in)
+		out = append(out, a)
+	}
+	return out, nil
 }

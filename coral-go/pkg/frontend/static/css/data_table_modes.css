@@ -141,3 +141,45 @@
 .ask-tasks-list:not(.dt-mode-normal) .ask-evidence { flex-wrap: nowrap; overflow: hidden; }
 .ask-tasks-list:not(.dt-mode-normal) td[data-key="task"] .dt-primary { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (pointer: coarse) { #cost-waste .dt-box:not(.dt-folded) .dt-primary { display: inline-flex; align-items: center; min-height: var(--table-touch); } } /* a half card at 1280 keeps its columns (foldAt 22), so on a phone in landscape at large text the agent's name is still a touch target, 44 px, not the 36 px of a text line (task #25699) */
+
+/* Playbooks option B: the reviewed Normal/phone arrangement (#26302). */
+
+.pb-table .dt-primary { font-weight: var(--fw-strong); }
+
+.pb-table thead { display: none; }
+
+.pb-summary .dt-primary { font-size: var(--fs-lg); }
+
+.pb-table.dt-mode-normal:not(.dt-mail-on) .dt-row { display: grid; grid-template-columns: 2rem minmax(0, 1fr) 12rem 7rem; gap: 12px; padding: 9px 12px; align-items: start; }
+
+.pb-table.dt-mode-normal:not(.dt-mail-on) .dt-row::after,
+.pb-table.dt-mode-normal .ir-native-title > .ir-kind,
+.pb-table.dt-mode-normal .ir-native-meta::before { display: none; }
+
+.pb-table.dt-mode-normal:not(.dt-mail-on) .dt-row > .dt-td { order: 0; padding: 0; min-width: 0; align-self: start; font-size: var(--fs-md); }
+
+.pb-table.dt-mode-normal:not(.dt-mail-on) [data-key=order] { grid-column: 1; }
+
+.pb-table.dt-mode-normal:not(.dt-mail-on) [data-key=playbook] { grid-column: 2; }
+
+.pb-table.dt-mode-normal:not(.dt-mail-on) [data-key=asks] { grid-column: 3; justify-content: flex-end; }
+
+.pb-table.dt-mode-normal:not(.dt-mail-on) [data-key=load] { grid-column: 4; justify-content: flex-end; }
+
+.pb-table.dt-mail-on .dt-mail-title { font-size: var(--fs-lg); font-weight: var(--fw-strong); }
+
+.pb-table.dt-mail-on .dt-mail-open { min-height: 44px; align-items: start; }
+
+.pb-table.dt-mail-on .dt-mail-kind > .dt-mail-lead { align-self: start; padding-top: 8px; }
+
+
+.pb-table.dt-row-modes.dt-mode-normal.dt-mail-on tr.dt-mailed .dt-mail-open.dt-primary { min-height: 44px; padding-bottom: 2px; }
+
+
+.pb-table tr.pb-invalid, .pb-table.dt-mail-on tr.pb-invalid { background: color-mix(in srgb, var(--error-text) 5%, transparent); }
+@media (max-width: 639px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
+    .pb-table.dt-box.dt-mail-on tr.dt-mailed > td.dt-mail-kind { grid-template-columns: 1.5rem minmax(0, 1fr) auto; }
+    .pb-table.dt-mail-on .dt-mail-kind > .dt-mail-lead { width: 1.5rem; }
+    .pb-table.dt-mail-on .dt-mail-kind > .dt-mail-extra { grid-column: 1 / -1; padding: 0 12px 8px; }
+    .pb-table.dt-mail-on .dt-row { background: var(--bg-secondary); }
+}
