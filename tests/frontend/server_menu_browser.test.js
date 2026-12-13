@@ -20,6 +20,8 @@ const SERVERS = [
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
+    await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE }); // This suite exercises individual agent rows.
+
 
     // cloud=true: the list is about the machines only. cloud=false: the hub itself is a server too (the Open folder case).
     const scene = (cloud) => ev(`(async () => {

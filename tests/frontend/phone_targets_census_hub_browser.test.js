@@ -13,6 +13,8 @@ const CSP = ["default-src 'self'", "script-src 'self'", "style-src 'self'", "sty
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor } = await connect();
+    await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE }); // This suite exercises individual agent rows.
+
     const { Fetch, Network } = client;
     const results = [];
     const sc = (name, setup, opts) => scene(ev, results, name, setup, opts);

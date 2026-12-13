@@ -33,6 +33,8 @@ const DEVICES = [
     };
     try {
         await Promise.all([Page.enable(), Runtime.enable()]);
+    await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE }); // This suite exercises individual agent rows.
+
         for (const d of DEVICES) {
             await Emulation.setDeviceMetricsOverride({ width: d.width, height: d.height, deviceScaleFactor: 2, mobile: true });
             await Emulation.setTouchEmulationEnabled({ enabled: true, maxTouchPoints: 5 });

@@ -33,7 +33,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
 
     try {
         await Page.enable();
-        await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE });
         // a fake terminal socket (the xterm and its fit are real) and, once a scene asks for it, a hub: /api/health says so and /api/servers lists some
         await Page.addScriptToEvaluateOnNewDocument({ source: `(() => { const R = window.WebSocket; class Fake { constructor(url) { this.readyState = 0; this.binaryType = 'arraybuffer'; window.__tws = this; setTimeout(() => { this.readyState = 1; this.onopen && this.onopen({}); }, 50); }
             send() {} close() { this.readyState = 3; } addEventListener() {} removeEventListener() {} }

@@ -10,6 +10,8 @@ const { coralReady } = require('./helpers/wait');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
+    await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE }); // This suite exercises individual agent rows.
+
     const box = e => `(() => { const b = ${e}.getBoundingClientRect(); return { l: Math.round(b.left), t: Math.round(b.top), r: Math.round(b.right), b: Math.round(b.bottom), w: Math.round(b.width), h: Math.round(b.height) }; })()`;
     const open = async (w, fs, theme) => {
         await Emulation.setDeviceMetricsOverride({ width: w, height: 844, deviceScaleFactor: 1, mobile: true }); await Emulation.setTouchEmulationEnabled({ enabled: true });
@@ -18,7 +20,7 @@ const { coralReady } = require('./helpers/wait');
         await ev(`for (const n of ['Ada', 'Bo', 'Cy', 'Di']) window.__m.add(n, 'A', 2, { sleeping: false, session_id: n + '-id', board_project: 'team-a' }); true`);
         await waitFor(`(window.__qaState.liveSessions || []).length >= 4`, 'the agents', 10000);
         await ev(`(async () => { const s = await import((window.__coralStatic || '/static/') + 'state.js'), r = await import((window.__coralStatic || '/static/') + 'render.js'); r.renderLiveSessions(s.state.liveSessions); return true; })()`);
-        await waitFor(` getComputedStyle(document.getElementById('phone-nav')).display !== 'none' && document.querySelectorAll('#mobile-session-list .session-group-item').length >= 1 && getComputedStyle(document.getElementById('phone-fab')).display !== 'none'`, 'the home, its card, the nav and the +', 10000).catch(async e => { throw new Error(e.message + ' ' + JSON.stringify(await ev(`({ cards: document.querySelectorAll('#mobile-session-list .session-group-item').length, fab: getComputedStyle(document.getElementById('phone-fab')).display, body: document.body.className, nav: getComputedStyle(document.getElementById('phone-nav')).display, empty: !!document.querySelector('#mobile-agent-list .empty-launch') })`))); });
+        await waitFor(` getComputedStyle(document.getElementById('phone-nav')).display !== 'none' && document.querySelectorAll('#mobile-session-list .session-group-item').length >= 1 && getComputedStyle(window.__phoneCreate()).display !== 'none'`, 'the home, its card, the nav and the +', 10000).catch(async e => { throw new Error(e.message + ' ' + JSON.stringify(await ev(`({ cards: document.querySelectorAll('#mobile-session-list .session-group-item').length, fab: getComputedStyle(window.__phoneCreate()).display, body: document.body.className, nav: getComputedStyle(document.getElementById('phone-nav')).display, empty: !!document.querySelector('#mobile-agent-list .empty-launch') })`))); });
         await ev(`document.documentElement.style.fontSize = '${fs}px'; document.documentElement.setAttribute('data-theme', '${theme}'); true`);
     };
     const shot = require('./helpers/browser_shot')(Page);
@@ -36,7 +38,7 @@ const { coralReady } = require('./helpers/wait');
             assert.equal(await ev(`document.body.dataset.phoneType`), 'top-level', `${tag}: Home is a top-level screen`);
             assert.equal(await lit(), 'nav-agents', `${tag}: the nav is on and Home is lit`);
             // the + never covers the nav (the Mobile Beta Tester at 320 px: a tap on More hit New): no two of the nav's slots and the + overlap, each at least 44 px
-            const t = await ev(`[...document.querySelectorAll('#phone-nav .phone-nav-slot'), document.getElementById('phone-fab')].filter(e => e && e.getClientRects().length).map(e => { const b = e.getBoundingClientRect(); return { n: e.getAttribute('aria-label') || e.id, l: Math.round(b.left), r: Math.round(b.right), t: Math.round(b.top), b: Math.round(b.bottom) }; })`);
+            const t = await ev(`[...document.querySelectorAll('#phone-nav .phone-nav-slot'), window.__phoneCreate()].filter(e => e && e.getClientRects().length).map(e => { const b = e.getBoundingClientRect(); return { n: e.getAttribute('aria-label') || e.id, l: Math.round(b.left), r: Math.round(b.right), t: Math.round(b.top), b: Math.round(b.bottom) }; })`);
             for (let i = 0; i < t.length; i++) for (let j = i + 1; j < t.length; j++) assert.ok(t[i].r <= t[j].l + 1 || t[j].r <= t[i].l + 1 || t[i].b <= t[j].t + 1 || t[j].b <= t[i].t + 1, `${tag}: ${t[i].n} and ${t[j].n} overlap: ` + JSON.stringify([t[i], t[j]]));
             assert.ok(t.length >= 5 && t.every(x => x.r - x.l >= 44 && x.b - x.t >= 44) && t.every(x => x.r <= w && x.l >= 0), `${tag}: the nav's four and the + are 44 px or more and on the screen: ` + JSON.stringify(t));
             if (fs >= 24) { const bd = await ev(`(() => { const b = document.querySelector('.phone-nav-slot[data-phone-nav=nav-inbox] .phone-nav-badge'); if (!b || b.hidden || !b.getClientRects().length) return null; const r = b.getBoundingClientRect(), i = document.querySelector('.phone-nav-slot[data-phone-nav=nav-inbox] svg').getBoundingClientRect(); const ov = Math.max(0, Math.min(r.right, i.right) - Math.max(r.left, i.left)) * Math.max(0, Math.min(r.bottom, i.bottom) - Math.max(r.top, i.top)); return { w: Math.round(r.width), over: Math.round(ov / (i.width * i.height) * 100) }; })()`); if (bd) assert.ok(bd.over <= 35, `${tag}: the Inbox count badge does not cover the icon at large text: ` + JSON.stringify(bd)); }
@@ -72,9 +74,9 @@ const { coralReady } = require('./helpers/wait');
             const clipped = await ev(`[...document.querySelectorAll('${host} .view-list-item')].filter(b => b.getClientRects().length).map(b => { const c = b.querySelector('.view-list-count'); if (!c) return false; const tr = b.getBoundingClientRect(), cr = c.getBoundingClientRect(); return cr.top < tr.top - 0.5 || cr.bottom > tr.bottom + 0.5; })`);
             assert.ok(clipped.every(x => !x), `${tag}: a tab's count is whole inside the tab: ` + JSON.stringify(clipped));
             // the + makes a job or a workflow; the toolbar's create buttons are not drawn on a phone
-            const fab = await ev(`(() => { const f = document.getElementById('phone-fab'), r = f.getBoundingClientRect(); return { shown: getComputedStyle(f).display !== 'none', w: Math.round(r.width), h: Math.round(r.height), kind: document.body.getAttribute('data-phone-fab'), toolbar: [...document.querySelectorAll('.automations-create')].some(e => e.getClientRects().length > 0) }; })()`);
+            const fab = await ev(`(() => { const f = window.__phoneCreate(), r = f.getBoundingClientRect(); return { shown: getComputedStyle(f).display !== 'none', w: Math.round(r.width), h: Math.round(r.height), kind: document.body.getAttribute('data-phone-fab'), toolbar: [...document.querySelectorAll('.automations-create')].some(e => e.getClientRects().length > 0) }; })()`);
             assert.ok(fab.shown && fab.w >= 44 && fab.h >= 44 && fab.kind === 'automations' && !fab.toolbar, `${tag}: Automations has the + and no inline create button: ` + JSON.stringify(fab));
-            await ev(`document.getElementById('phone-fab').click(); true`);
+            await ev(`window.__phoneCreate().click(); true`);
             await waitFor(`!document.getElementById('phone-fab-menu').hidden`, `${tag}: the + opens its menu`, 4000);
             const menu = await ev(`[...document.querySelectorAll('#phone-fab-menu [role=menuitem]')].map(b => b.textContent.trim())`);
             assert.ok(menu.includes('New job') && menu.includes('New workflow'), `${tag}: the + offers New job and New workflow: ` + JSON.stringify(menu));

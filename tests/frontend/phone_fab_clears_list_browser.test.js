@@ -7,6 +7,8 @@ const { coralReady, framesJs } = require('./helpers/wait');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
+    await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE }); // This suite exercises individual agent rows.
+
     const problems = [];
     const check = (label, cond, detail) => { if (!cond) problems.push(`${label}${detail !== undefined ? ': ' + detail : ''}`); };
     try {
@@ -20,12 +22,12 @@ const { coralReady, framesJs } = require('./helpers/wait');
             await ev(`for (const n of ${JSON.stringify(names)}) window.__m.add(n, 'A', 2, { sleeping: false, session_id: n + '-id', board_project: 'team-a' }); true`);
             await waitFor(`(window.__qaState.liveSessions || []).length >= ${names.length}`, at + 'the agents', 10000);
             await ev(`(async () => { const s = await import((window.__coralStatic || '/static/') + 'state.js'), r = await import((window.__coralStatic || '/static/') + 'render.js'); r.renderLiveSessions(s.state.liveSessions); return true; })()`);
-            await waitFor(`getComputedStyle(document.getElementById('phone-nav')).display !== 'none' && document.querySelectorAll('#mobile-session-list .session-group-item').length >= 1 && getComputedStyle(document.getElementById('phone-fab')).display !== 'none'`, at + 'the home, its cards and the + New button', 10000);
+            await waitFor(`getComputedStyle(document.getElementById('phone-nav')).display !== 'none' && document.querySelectorAll('#mobile-session-list .session-group-item').length >= 1 && getComputedStyle(window.__phoneCreate()).display !== 'none'`, at + 'the home, its cards and the + New button', 10000);
             await ev(framesJs(10));
             const r = await ev(`(async () => { const list = document.getElementById('mobile-agent-list'); let sc = list; while (sc && !(sc.scrollHeight > sc.clientHeight + 4 && /(auto|scroll)/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement; sc = sc || document.scrollingElement; sc.scrollTop = sc.scrollHeight; await new Promise(r => setTimeout(r, 200)); // sleep-ok: the list settles after the jump
-                const kids = [...document.querySelectorAll('#mobile-session-list .session-group-item')].filter(c => c.getClientRects().length), last = kids[kids.length - 1], f = document.getElementById('phone-fab').getBoundingClientRect(), l = last.getBoundingClientRect(); return { n: kids.length, lastBottom: Math.round(l.bottom), fabTop: Math.round(f.top), fabLeft: Math.round(f.left), lastRight: Math.round(l.right), scrolls: sc.scrollHeight > sc.clientHeight + 4 }; })()`);
+                const kids = [...document.querySelectorAll('#mobile-session-list .session-group-item')].filter(c => c.getClientRects().length), last = kids[kids.length - 1], f = document.getElementById('phone-nav').getBoundingClientRect(), l = last.getBoundingClientRect(); return { n: kids.length, lastBottom: Math.round(l.bottom), fabTop: Math.round(f.top), fabLeft: Math.round(f.left), lastRight: Math.round(l.right), scrolls: sc.scrollHeight > sc.clientHeight + 4 }; })()`);
             check(at + 'the list scrolls (eight agents on a short phone)', r.scrolls, JSON.stringify(r));
-            const need = await ev(`(() => { const f = document.getElementById('phone-fab').getBoundingClientRect(), pad = parseFloat(getComputedStyle(document.getElementById('mobile-agent-list')).paddingBottom); return { pad: Math.round(pad), fromFabTopToBottom: Math.round(innerHeight - f.top) }; })()`);
+            const need = await ev(`(() => { const f = document.getElementById('phone-nav').getBoundingClientRect(), pad = parseFloat(getComputedStyle(document.getElementById('mobile-agent-list')).paddingBottom); return { pad: Math.round(pad), fromFabTopToBottom: Math.round(innerHeight - f.top) }; })()`);
             check(at + 'the list ends clear of the + New button even where the list reaches the screen\'s bottom (the Hub\'s page does): its bottom padding is at least the button\'s top edge to the screen\'s bottom', need.pad >= need.fromFabTopToBottom, JSON.stringify(need));
             check(at + 'scrolled to the end, the last card is above the + New button', r.lastBottom <= r.fabTop, JSON.stringify(r));
         }

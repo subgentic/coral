@@ -1597,7 +1597,7 @@ export function teamNeedsCount(team) {
     const review = teamReviewTotals.get(team);
     const source = splitKey(team).server;
     const incomplete = readGaps().some(gap => gap.source === source);
-    return { value: nonReview + (review?.value || 0), complete: !!review?.complete && !incomplete, ownerOnly: !!review?.ownerOnly };
+    return { value: nonReview + (review?.value || 0), complete: !!review?.complete && !incomplete, ownerOnly: !!review?.ownerOnly, firstReviewName: review?.complete ? review.firstReviewName || '' : '' };
 }
 export function refreshTeamNeedsCount(team, force = false) {
     const previous = teamReviewTotals.get(team);
@@ -1611,7 +1611,7 @@ export function refreshTeamNeedsCount(team, force = false) {
         try {
             const response = await serverFetch(source.server, `/api/team-artifacts?${query}`, { signal: AbortSignal.timeout(5000) }), body = await response.json();
             if (response.status === 403 && (body.code === 'owner_only' || body.error === 'owner_only')) { entry.value = 0; entry.complete = true; entry.ownerOnly = true; }
-            else if (response.ok && Number.isSafeInteger(body.total) && body.total >= 0 && !body.partial && !body.truncated && !body.failed_boards?.length) { entry.value = body.total; entry.complete = true; }
+            else if (response.ok && Number.isSafeInteger(body.total) && body.total >= 0 && !body.partial && !body.truncated && !body.failed_boards?.length) { entry.value = body.total; entry.complete = true; entry.firstReviewName = String(body.artifacts?.[0]?.name || ''); }
         } catch { /* no unread source is certified as zero */ }
         finally { entry.pending = null; }
         if (entry.dirty) return refreshTeamNeedsCount(team, true);

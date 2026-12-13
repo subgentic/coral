@@ -8,6 +8,8 @@ const { coralReady } = require('./helpers/wait');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
+    await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE }); // This suite exercises individual agent rows.
+
     const sleep = ms => new Promise(r => setTimeout(r, ms)); // sleep-ok: a layout settles over frames; there is no completion event (used once, below)
     const open = async (w, fs, mobile) => {
         await Emulation.setDeviceMetricsOverride({ width: w, height: 844, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
@@ -22,9 +24,9 @@ const { coralReady } = require('./helpers/wait');
     };
     const rects = () => ev(`(() => { const h = document.querySelector('#live-session-view .terminal-header'), r = h.getBoundingClientRect(); const vis = e => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden' && e.getBoundingClientRect().width > 1;
         const box = e => { const b = e.getBoundingClientRect(); return { l: Math.round(b.left), t: Math.round(b.top), r: Math.round(b.right), b: Math.round(b.bottom) }; };
-        const names = ['agent-bar-menu', 'terminal-status-dot', 'terminal-header-identity', 'live-view-switch', 'agent-bar-more'], parts = names.map(n => [n, document.getElementById(n)]).concat([['back', h.querySelector('.terminal-back-btn')]]);
+        const names = ['agent-bar-menu', 'terminal-status-dot', 'terminal-header-identity', 'live-view-switch', 'agent-bar-more'], parts = names.map(n => [n, n === 'terminal-header-identity' ? (document.getElementById('phone-team-chat-identity') || document.getElementById(n)) : document.getElementById(n)]).concat([['back', h.querySelector('.terminal-back-btn')]]);
         const shown = parts.filter(([, e]) => e && vis(e)).map(([n, e]) => [n, box(e)]);
-        const more = ['chat-find-btn', 'popout-panel-toggle-btn'].map(n => [n, document.getElementById(n)]).filter(([, e]) => e && vis(e)).map(([n, e]) => [n, box(e)]);
+        const more = ['chat-find-btn', 'popout-panel-toggle-btn'].map(n => [n, n === 'terminal-header-identity' ? (document.getElementById('phone-team-chat-identity') || document.getElementById(n)) : document.getElementById(n)]).filter(([, e]) => e && vis(e)).map(([n, e]) => [n, box(e)]);
         const top = document.querySelector('header.top-bar');
         return { header: box(h), shown, more, topBar: top ? getComputedStyle(top).display : 'none', sideways: document.documentElement.scrollWidth - innerWidth, detailsOpen: document.getElementById('agent-phone-details').open, detailsH: Math.round(document.getElementById('agent-phone-details').getBoundingClientRect().height),
             under: (() => { const e = document.elementFromPoint(195, Math.min(innerHeight - 5, r.bottom + 10)); return e ? { tag: e.tagName, inHeader: !!e.closest('.terminal-header'), inDetails: !!e.closest('#agent-phone-details'), inView: !!e.closest('#live-session-view') } : null; })() }; })()`);

@@ -26,6 +26,7 @@ const problems = [];
 // pane instances that keep their own size and padding and, in a sheet, their own edges: their markup must wear the family
 const INSTANCES = new Map([['ac-panel', 'pane'], ['artifact-manifest-toolbar', 'pane-head'], ['av-bar', 'pane-head'], ['history-changes-toolbar', 'pane-head']]);
 export const NOT_A_PANE = {
+    'phone-team-sheet': 'The native dialog roster in the Operator-approved phone Teams mock (#26217), not a page pane.',
     'team-runs-panel': 'the bordered group of Run settings fields inside New team step 2 (the approved mock v5): an inset of fields in a form, with no header band, body or pinned footer',
     'eff-panel': 'the Analytics efficiency section\'s frame; its figures are the eff-cards inside it',
     'ibx-panel': 'an inset inside an Inbox folder page, drawn from the --ibx-inset-* tokens',

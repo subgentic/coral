@@ -1,0 +1,157 @@
+/* Phone Teams view (#26217). Computer-qualified team keys prevent cross-machine collisions. */
+import { loadStyles } from './lazy_styles.js';
+await loadStyles('phone_teams.css');
+import { state } from './state.js';
+import { browserLocal } from './safe_storage.js';
+import { escapeAttr, escapeHtml } from './html_escape.js';
+import { sessionServer, sessionTeamKey, keyLabel, normServer } from './server_base.js';
+import { sessionGoalText, sessionUnreadCount, resolveSessionIdentity } from './session_state.js';
+import { registerActions } from './actions.js';
+import { importOnce, loadedModule } from './import_once.js';
+
+const phone = () => window.matchMedia('(max-width: 639px)').matches;
+const esc = escapeHtml;
+let currentTeam = null;
+const teams = new Map();
+const attention = new Map(), attentionPending = new Set();
+function refreshAttention() {
+    for (const t of teams.values()) {
+        if (attentionPending.has(t.key) || Date.now() - (attention.get(t.key)?.at || 0) < 30000) continue;
+        attentionPending.add(t.key);
+        importOnce('./inbox_sidebar.js').then(m => m.refreshTeamNeedsCount(t.key)).then(count => {
+            attention.set(t.key, {at: Date.now(), value: count.value || 0, complete: count.complete, firstReviewName: count.firstReviewName});
+            syncPhoneTeams();
+        }).catch(() => { attention.set(t.key, {at: Date.now(), value: 0, complete: false}); })
+          .finally(() => attentionPending.delete(t.key));
+    }
+}
+function elapsed(s) {
+    const at = s?.last_activity || s?.last_activity_at || s?.summary_at;
+    if (!at) return '';
+    const ms = typeof at === 'number' ? (at < 1e12 ? at * 1000 : at) : Date.parse(at);
+    if (!Number.isFinite(ms)) return '';
+    const minutes = Math.max(0, Math.floor((Date.now()-ms)/60000));
+    return minutes < 1 ? 'now' : minutes < 60 ? minutes+'m' : minutes < 1440 ? Math.floor(minutes/60)+'h' : Math.floor(minutes/1440)+'d';
+}
+export function teamInitials(name) {
+    const words = String(name).split(/[-_\s]+/).filter(Boolean);
+    if (words.at(-1)?.toLowerCase() === 'team') words.pop();
+    return words.slice(0, 2).map(w => w[0]).join('').toUpperCase() || 'T';
+}
+const label = s => resolveSessionIdentity(s) || s.display_name || s.name || 'Agent';
+const orchestrator = s => s.board_is_orchestrator === true || (s.board_is_orchestrator !== false && /orchestrator/i.test(s.board_job_title || s.display_name || s.name || '')); 
+function collect() {
+    teams.clear(); const solo = [];
+    for (const s of state.liveSessions || []) {
+        if (s.archived) continue;
+        if (!s.board_project) { solo.push(s); continue; }
+        const key = sessionTeamKey(s);
+        if (!teams.has(key)) teams.set(key, {key, name: keyLabel(key), board: s.board_project, server: sessionServer(s), agents: []});
+        teams.get(key).agents.push(s);
+    }
+    for (const t of teams.values()) {
+        t.lead = t.agents.find(orchestrator);
+        t.working = t.agents.filter(s => s.working && !s.sleeping).length;
+        t.needs = (loadedModule('./operator_asks.js')?.operatorAsks() || []).filter(a => a.board === t.board && normServer(a.server) === normServer(t.server)).length;
+        t.needs = Math.max(t.needs, attention.get(t.key)?.value || 0);
+        t.firstReviewName = attention.get(t.key)?.firstReviewName || '';
+        t.unread = t.agents.reduce((n,s) => n + sessionUnreadCount(s), 0);
+    }
+    return solo;
+}
+const pulse = t => `${t.working}/${t.agents.length} working`;
+const attrs = t => `data-team-key="${escapeAttr(t.key)}"`;
+function avatar(name, cls='phone-team-avatar') { return `<span class="${escapeAttr(cls)}">${esc(teamInitials(name))}</span>`; }
+function row(t) {
+    const s = t.lead || t.agents[0];
+    const count = t.needs || t.unread;
+    return `<button type="button" class="phone-team-row${escapeAttr(t.needs ? ' needs-you' : '')}" data-on-click="phone-team-open" ${attrs(t)}>${avatar(t.name, t.working ? 'phone-team-avatar is-working' : 'phone-team-avatar')}<span class="phone-team-copy"><strong>${esc(t.name)}</strong><span class="phone-team-summary">${esc(sessionGoalText(s) || (t.lead ? 'No messages yet' : 'Board'))}</span><span class="phone-team-pulse${escapeAttr(t.working ? ' working' : '')}">${t.working ? '●' : '○'} ${pulse(t)} · ${t.needs ? `${t.needs} needs you` : `${t.agents.length-t.working} ready`}</span></span><span class="phone-team-end"><span>${esc(elapsed(s))}</span>${count ? `<span class="phone-team-count${escapeAttr(t.needs ? ' needs' : '')}">${count}</span>` : ''}</span></button>`;
+}
+function soloRow(s) {
+    return `<button type="button" class="phone-solo-row" data-on-click="phone-solo-open" data-session-id="${escapeAttr(s.session_id)}" data-server="${escapeAttr(sessionServer(s))}"><span class="phone-solo-avatar">${s.agent_type === 'terminal' ? '&gt;_' : esc(label(s)[0] || 'A')}</span><span class="phone-team-copy"><strong>${esc(label(s))}</strong><span class="phone-team-summary">${esc(sessionGoalText(s) || 'No messages yet')}</span><span class="phone-team-pulse${escapeAttr(s.working ? ' working' : '')}">${esc(s.agent_type === 'terminal' ? 'Terminal · Connected' : (s.working ? '● Working' : '○ Ready') + (s.agent_type ? ' · '+s.agent_type : ''))}</span></span><span class="phone-team-end">${esc(elapsed(s))}</span></button>`;
+}
+export function syncPhoneTeams() {
+    const host = document.getElementById('mobile-agent-list'); if (!host) return;
+    host.querySelector('.mobile-list-header')?.classList.toggle('phone-teams-filters-open', browserLocal.get('coral_display_panel_open') === '1');
+    if (!phone()) {
+        delete host.dataset.phoneTeams;
+        const title=host.querySelector('.phone-teams-toggle');if(title){title.classList.remove('phone-teams-toggle');title.textContent='Agents';}
+        host.querySelector('.phone-teams-tools')?.remove();
+        syncPhoneTeamHeader(null);return;
+    }
+    const solo = collect();
+    host.classList.toggle('phone-teams-no-cards', !teams.size && !solo.length);
+    host.setAttribute('data-phone-teams', browserLocal.get('coral-phone-agents-view') === 'agents' ? 'agents' : 'teams');
+    if (teams.size && host.dataset.phoneTeams === 'teams' && host.getClientRects().length) refreshAttention();
+    const bar = host.querySelector('.phone-bar');
+    if (bar && !bar.querySelector('.phone-teams-toggle')) {
+        const title = bar.querySelector('.phone-bar-title');
+        title.textContent = ''; title.classList.add('phone-teams-toggle');
+        title.innerHTML = `<button type="button" data-on-click="phone-teams-mode" data-mode="teams" aria-label="Show teams">Teams</button><button type="button" data-on-click="phone-teams-mode" data-mode="agents" aria-label="Show individual agents">Agents</button>`;
+        const account = bar.querySelector('.phone-account-btn');
+        account.before(Object.assign(document.createElement('span'), {className:'phone-teams-tools', innerHTML:`<button type="button" data-on-click="phone-teams-search" aria-label="Search agents and messages"><span class="material-icons" aria-hidden="true">search</span></button><button type="button" class="sidebar-groupby-btn" data-on-click="display-panel-toggle" data-display-button title="Group and filter" aria-expanded="false" aria-controls="mobile-display-panel" aria-label="Group and filter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg><span class="display-dot" data-display-badge hidden></span></button><button type="button" data-on-click="phone-fab" data-phone-teams-new aria-label="New" aria-haspopup="menu" aria-expanded="false"><span aria-hidden="true">+</span></button>`}));
+    }
+    host.querySelectorAll('.phone-teams-toggle button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === host.dataset.phoneTeams)));
+    let list = host.querySelector('.phone-teams-list');
+    if (!list) { list = document.createElement('section');list.className='phone-teams-list';host.append(list); }
+    const query=(host.querySelector('.mobile-search-input')?.value||'').trim().toLowerCase();
+    const matches=s => [label(s),sessionGoalText(s)].join(' ').toLowerCase().includes(query);
+    const shownTeams=[...teams.values()].filter(t=>t.name.toLowerCase().includes(query)||t.agents.some(matches));
+    const shownSolo=solo.filter(matches);
+    const html = `<div class="phone-teams-section"><strong>TEAMS · ${shownTeams.length}</strong><span>Tap to open Orchestrator</span></div>${shownTeams.map(row).join('')}<div class="phone-teams-section"><strong>SOLO · ${shownSolo.length}</strong><span>No team</span></div>${shownSolo.map(soloRow).join('')}`;
+    if (list.innerHTML !== html) list.innerHTML = html;
+    syncPhoneTeamHeader(state.currentSession);
+}
+async function openAgent(s) {
+    if (!s) return;
+    const m = await importOnce('./sessions.js');
+    await m.selectLiveSession(s.name, s.agent_type, s.session_id, sessionServer(s));
+    syncPhoneTeamHeader(s);
+}
+async function openPage(t, tab='messages') {
+    closeSheet();
+    const m = await importOnce('./team_page.js');
+    await m.openTeamPage(t.key, {tab});
+}
+export function syncPhoneTeamHeader(s) {
+    const identity = document.getElementById('terminal-header-identity'); if (!identity) return;
+    const t = s?.board_project && teams.get(sessionTeamKey(s));
+    const on = phone() && t && orchestrator(s);
+    document.getElementById('live-session-view')?.classList.toggle('phone-team-chat', !!on);
+    let teamIdentity = document.getElementById('phone-team-chat-identity');
+    let roster = document.querySelector('[data-phone-team-roster]');
+    if (!on) { teamIdentity?.remove();roster?.remove(); currentTeam = null;document.getElementById('phone-team-needs')?.remove();return; }
+    currentTeam = t;
+    if (!teamIdentity) { teamIdentity=document.createElement('button');teamIdentity.id='phone-team-chat-identity';teamIdentity.type='button';teamIdentity.setAttribute('data-on-click','phone-team-sheet');identity.after(teamIdentity); }
+    const html = `${avatar(t.name)}<span><strong>${esc(t.name)} ▾</strong><small>${pulse(t)} · Orchestrator</small></span>`;
+    if (teamIdentity.innerHTML !== html) teamIdentity.innerHTML = html;
+    if (!roster) { roster=document.createElement('button');roster.type='button';roster.setAttribute('data-phone-team-roster','');roster.setAttribute('data-on-click','phone-team-sheet');teamIdentity.after(roster); }
+    roster.innerHTML=`<span class="material-icons" aria-hidden="true">group</span> ${Number(t.agents.length)}`;roster.setAttribute('aria-label',`Team roster, ${t.agents.length} agents`);
+    let needs=document.getElementById('phone-team-needs');
+    if(t.needs){if(!needs){needs=document.createElement('button');needs.id='phone-team-needs';needs.type='button';needs.setAttribute('data-on-click','phone-team-needs');document.querySelector('#live-session-view .terminal-header')?.after(needs);}needs.textContent=`● ${t.needs} ${t.needs===1?'item':'items'} waiting on you${t.firstReviewName ? ' · '+t.firstReviewName : ''} · Review ›`;}else needs?.remove();
+    const input=document.getElementById('command-input');if(input)input.placeholder=`Message ${t.name}...`;
+}
+function closeSheet() { document.querySelector('.phone-team-sheet')?.close(); document.querySelector('.phone-team-sheet')?.remove(); }
+function showSheet() {
+    const t=currentTeam;if(!t)return;closeSheet();
+    const d=document.createElement('dialog');d.className='phone-team-sheet' + (t.needs ? ' has-needs' : '');d.setAttribute('aria-label',`${t.name} team`);
+    d.innerHTML=`<div class="phone-team-sheet-head">${avatar(t.name)}<span><strong>${esc(t.name)}</strong><small>${t.agents.length} agents · ${t.working} working · ${t.needs} needs you</small></span><button type="button" data-on-click="phone-team-sheet-close" aria-label="Close team sheet">×</button></div><div class="phone-team-sheet-tiles">${[['messages','Board','chat_bubble_outline'],['goals','Goals','flag'],['tasks','Tasks','check_box'],['needs','Needs','error_outline']].map(([tab,name,icon])=>`<button type="button" data-on-click="phone-team-page" data-tab="${escapeAttr(tab)}"><span class="material-icons" aria-hidden="true">${esc(icon)}</span>${esc(name)}${tab==='needs'&&t.needs?' '+t.needs:''}</button>`).join('')}</div><div class="phone-teams-section"><strong>TEAM AGENTS · ${t.agents.length}</strong><button type="button" data-on-click="phone-team-add"><span aria-hidden="true">+</span> Add agent</button></div>${t.agents.map(s=>`<button class="phone-team-sheet-agent${escapeAttr(s.session_id === state.currentSession?.session_id && sessionServer(s) === sessionServer(state.currentSession) ? ' is-current' : '')}" type="button" data-on-click="phone-solo-open" data-session-id="${escapeAttr(s.session_id)}" data-server="${escapeAttr(sessionServer(s))}"><span class="phone-solo-avatar">${esc(label(s)[0]||'A')}</span><span><strong>${esc(label(s))}</strong><small>${esc((s.session_id === state.currentSession?.session_id ? 'Viewing now · ' : '') + (sessionGoalText(s)||'No messages yet'))}</small></span><span class="phone-team-agent-state">${orchestrator(s)?'Open':s.working?'Working ›':'Ready ›'}</span></button>`).join('')}<button class="phone-team-full-page" type="button" data-on-click="phone-team-page" data-tab="artifacts">Open full Team page (Artifacts, Knowledge, Settings) ›</button>`;
+    document.body.append(d);d.showModal();
+}
+registerActions({
+    'phone-teams-mode': el => {browserLocal.set('coral-phone-agents-view',el.dataset.mode);syncPhoneTeams();},
+    'phone-teams-search': () => {const h=document.getElementById('mobile-agent-list');h.classList.toggle('phone-teams-searching');h.querySelector('.mobile-search-input')?.focus();},
+    'phone-team-open': el => {const t=teams.get(el.dataset.teamKey);if(t?.lead)return openAgent(t.lead);if(t)return openPage(t);},
+    'phone-solo-open': el => {const s=state.liveSessions.find(s=>s.session_id===el.dataset.sessionId&&sessionServer(s)===el.dataset.server);closeSheet();return openAgent(s);},
+    'phone-team-sheet': showSheet,
+    'phone-team-needs': () => currentTeam && openPage(currentTeam,'needs'),
+    'phone-team-sheet-close': closeSheet,
+    'phone-team-page': el => currentTeam && openPage(currentTeam,el.dataset.tab),
+    'phone-team-add': () => {const t=currentTeam;closeSheet();if(t)window.showAddAgentToBoard?.(t.key,t.agents.find(s=>s.working_directory)?.working_directory||'');},
+});
+
+// The home launcher follows its header button even when notices or larger text move it.
+document.addEventListener('click', event => {
+    const button = event.target.closest('[data-phone-teams-new]');
+    if (button) document.getElementById('phone-fab-menu')?.style.setProperty('--phone-team-menu-top', `${button.getBoundingClientRect().bottom + 4}px`);
+}, true);

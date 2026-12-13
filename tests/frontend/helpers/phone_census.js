@@ -25,7 +25,7 @@ const { DATA_WORLD, CENSUS_LIVE, terminalAtWindowSize, httpJson, UPDATE_STAGED, 
 
 const VERSIONS = require('./artifact_versions_stub');
 const { coralReady } = require('./wait');
-module.exports = part => (async () => {
+module.exports = (part, preload = '') => (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     if (process.env.SCALE_SHOT_DIR) useScaleShot(async name => require('node:fs').writeFileSync(`${process.env.SCALE_SHOT_DIR}/${name.replace(/[^a-z0-9]+/gi, '-')}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64'))); // SCALE_SHOT_DIR=<dir>: a picture of each scene with 200% findings
     const guard = await guardSettings(); let standIn = null;
@@ -45,7 +45,7 @@ module.exports = part => (async () => {
         await httpJson('POST', `/api/board/${TEAM}/messages`, { subscriber_id: 'Boss', content: 'Then post the summary.' });
         await httpJson('POST', `/api/board/${TEAM}/messages`, { subscriber_id: 'Boss', content: 'And tell me when it is done.' });
         for (const [title, priority] of [['Ship the release notes', 'high'], ['Check the migration', 'medium'], ['Tidy the changelog', 'low']]) await httpJson('POST', `/api/board/${TEAM}/tasks`, { subscriber_id: 'Boss', title, body: 'A task for the census.', priority, assignee: 'Boss' });
-        await Page.enable(); await showTasksTab(Page); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); // the Inbox's Tasks tab is shown again for its scenes (#22109)
+        await Page.enable(); if (preload) await Page.addScriptToEvaluateOnNewDocument({ source: preload }); await showTasksTab(Page); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); // the Inbox's Tasks tab is shown again for its scenes (#22109)
         await Page.addScriptToEvaluateOnNewDocument({ source: DATA_WORLD }); await Page.addScriptToEvaluateOnNewDocument({ source: CENSUS_LIVE }); await Page.addScriptToEvaluateOnNewDocument({ source: require('./scene_ready').FETCH_COUNTER }); // a scene is measured once its fetches are done (#416)
         await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); await Emulation.setTouchEmulationEnabled({ enabled: true });
         await load();

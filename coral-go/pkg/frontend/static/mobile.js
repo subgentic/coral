@@ -1,3 +1,9 @@
+import { importOnce, loadedModule } from './import_once.js';
+function syncTeamsHome() {
+    const m = loadedModule('./phone_teams.js');
+    if (m) m.syncPhoneTeams();
+    else if (window.matchMedia('(max-width: 639px)').matches) importOnce('./phone_teams.js').then(m => m.syncPhoneTeams()).catch(() => {});
+}
 /* Mobile navigation and view management */
 
 import { isPhoneLayout } from './phone_layout.js';
@@ -144,7 +150,7 @@ ${switchRow({ label: 'Show computer', labelClass: 'list-display-option', labelAt
 
 export function syncMobileAgentList() {
     if (document.body.classList.contains('popout-mode')) return;
-    if (!isMobile()) { restoreSidebarList(); return; }
+    if (!isMobile()) { restoreSidebarList(); syncTeamsHome(); return; }
 
     const agentList = document.getElementById('mobile-agent-list');
     if (!agentList || agentList.dataset.mode === 'history') return;
@@ -165,6 +171,7 @@ export function syncMobileAgentList() {
         list.id = 'mobile-session-list';
         agentList.appendChild(list); // the cloned items kept their data-on-* actions; the moved ones keep their listeners too
     }
+    syncTeamsHome();
 }
 
 /** Wide screen: the list goes back into the sidebar as #live-sessions-list, where it was. */

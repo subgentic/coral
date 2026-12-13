@@ -9,6 +9,8 @@ const {removeBoards,removeTeams}=require('./helpers/board_cleanup');
 const {BASE}=require('./test_base');
 (async()=>{
  const {client,Page,Emulation,ev,waitFor}=await connect();
+    await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE }); // This suite exercises individual agent rows.
+
  const {Input}=client;
  const guard=await require('./helpers/settings_guard').guardSettings();
  const failures=[], check=(ok,label,data)=>{console.log(`[${ok?'PASS':'FAIL'}] ${label}${data?' '+JSON.stringify(data):''}`);if(!ok)failures.push(label);};
@@ -67,7 +69,7 @@ const {BASE}=require('./test_base');
    const m=await ev(`(()=>{const h=document.querySelector('#live-session-view .terminal-header'),chat=document.getElementById('live-history-messages'),row=document.getElementById('first-team-ideas'),b=[...(row?.querySelectorAll('button')||[])],visible=e=>!!e.getClientRects().length;return {header:h.innerText,folds:[...chat.querySelectorAll('.chat-starting,.chat-team-instructions')].filter(visible).length,dashes:[...chat.querySelectorAll('.chat-note')].filter(e=>visible(e)&&getComputedStyle(e,'::before').content.includes('—')).map(e=>e.className),ideas:b.map(x=>x.textContent),tops:b.map(x=>Math.round(x.getBoundingClientRect().top)),dock:document.getElementById('agentic-state').className,children:[...chat.children].slice(0,5).map(e=>[e.className,e.textContent.slice(0,90)])};})()`);
    const tag=`${width} ${theme}`;
    check(!m.folds&&!m.dashes.length,tag+' greeting is first, without internal notes',m);
-   check(/Orchestrator/.test(m.header)&&/demo-team/.test(m.header)&&/Claude Code/.test(m.header),tag+' provider in chat header');
+   check(/Orchestrator/.test(m.header)&&/demo-team/.test(m.header)&&(width < 640 || /Claude Code/.test(m.header)),tag+' provider in chat header');
    check(m.ideas.length===3,tag+' three suggestions survive navigation/reload');
    if(width===1280&&theme==='dark')check(!m.dock.includes('collapsed'),tag+' desktop after phone viewport restores the saved default-open Files preference');
    if(width===1280&&theme==='light')check(!m.dock.includes('collapsed'),'reopened first chat follows the saved default-open Files preference');

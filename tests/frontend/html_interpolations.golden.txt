@@ -182,7 +182,6 @@
 1	cost_charts.js	PAD.left + plotW / 2
 4	cost_charts.js	W
 1	cost_charts.js	areaPoints.join(' ')
-1	cost_dashboard.js	checked
 1	cost_charts.js	color
 1	cost_charts.js	formatBucketLabel(buckets[0].bucket)
 1	cost_charts.js	formatBucketLabel(buckets[Math.floor(n / 2)].bucket)
@@ -192,8 +191,13 @@
 2	cost_charts.js	points.join(' ')
 1	cost_charts.js	points[points.length - 1].split(',')[0]
 1	cost_charts.js	points[points.length - 1].split(',')[1]
+1	cost_dashboard.js	checked
 1	editions.js	ASK_MODES.map(([value, name, text]) => `<label class="editions-ask-opt"><input type="radio" name="editions-mod
 1	editions.js	switchRow({ label: 'Allow Hub auto-accept', labelClass: 'editions-auto-accept', attrs: ' data-cloud="allow-aut
+1	emoji_picker.js	EMOJI_CATEGORIES.map(cat => ` <div class="emoji-picker-category">${escapeHtml(cat.name)}</div> <div class="emo
+2	emoji_picker.js	cat.emojis.map(e => `<button class="btn btn-quiet btn-icon emoji-picker-btn" data-emoji="${escapeAttr(e)}">${e
+3	emoji_picker.js	e
+1	emoji_picker.js	filtered.map(e => `<button class="btn btn-quiet btn-icon emoji-picker-btn" data-emoji="${escapeAttr(e)}">${e}<
 1	event_row.js	durationChip(ev)
 1	event_row.js	formatClockTime(ev.created_at)
 1	event_row.js	icon.char
@@ -306,6 +310,20 @@
 1	people_settings.js	PENCIL
 1	people_settings.js	markHtml(p)
 1	people_settings.js	rows
+1	phone_teams.js	[['messages','Board','chat_bubble_outline'],['goals','Goals','flag'],['tasks','Tasks','check_box'],['needs','N
+1	phone_teams.js	attrs(t)
+2	phone_teams.js	avatar(t.name)
+1	phone_teams.js	avatar(t.name, t.working ? 'phone-team-avatar is-working' : 'phone-team-avatar')
+1	phone_teams.js	count
+1	phone_teams.js	count ? `<span class="phone-team-count${escapeAttr(t.needs ? ' needs' : '')}">${count}</span>` : ''
+2	phone_teams.js	pulse(t)
+1	phone_teams.js	shownSolo.map(soloRow).join('')
+1	phone_teams.js	shownTeams.map(row).join('')
+1	phone_teams.js	t.agents.map(s=>`<button class="phone-team-sheet-agent${escapeAttr(s.session_id === state.currentSession?.sess
+1	phone_teams.js	t.needs
+1	phone_teams.js	t.needs ? `${t.needs} needs you` : `${t.agents.length-t.working} ready`
+1	phone_teams.js	t.working
+1	phone_teams.js	tab==='needs'&&t.needs?' '+t.needs:''
 1	pins.js	SVGO.o0
 1	preview_content.js	content
 1	preview_content.js	lang
@@ -412,10 +430,6 @@
 1	session_state.js	group(usage, 'tt-usage')
 1	session_state.js	group(work, 'tt-work')
 1	session_state.js	ttUnread
-1	emoji_picker.js	EMOJI_CATEGORIES.map(cat => ` <div class="emoji-picker-category">${escapeHtml(cat.name)}</div> <div class="emo
-2	emoji_picker.js	cat.emojis.map(e => `<button class="btn btn-quiet btn-icon emoji-picker-btn" data-emoji="${escapeAttr(e)}">${e
-3	emoji_picker.js	e
-1	emoji_picker.js	filtered.map(e => `<button class="btn btn-quiet btn-icon emoji-picker-btn" data-emoji="${escapeAttr(e)}">${e}<
 1	settings_fill.js	label
 1	settings_nav.js	p.dataset.icon
 1	sidebar_groups.js	CHEVRON

@@ -24,6 +24,8 @@ const { settle } = require('./helpers/wait');
     let cloud = true, machines = [], listFails = false, enrollHit = 0, pending = [], pendingStatus = 200;
     try {
         await Promise.all([Page.enable(), Runtime.enable(), Network.enable()]);
+    await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE }); // This suite exercises individual agent rows.
+
         await Network.setCacheDisabled({ cacheDisabled: true });
         await Fetch.enable({ patterns: [{ urlPattern: `${BASE}/`, resourceType: 'Document', requestStage: 'Response' }, { urlPattern: `${BASE}/auth/session`, requestStage: 'Request' },
             { urlPattern: `${BASE}/api/servers*`, requestStage: 'Request' }, { urlPattern: `${BASE}/api/servers/pending*`, requestStage: 'Request' }, { urlPattern: `${BASE}/api/sessions/live*`, requestStage: 'Request' }, { urlPattern: `${BASE}/machines/add*`, requestStage: 'Request' }] });
@@ -87,6 +89,7 @@ const { settle } = require('./helpers/wait');
             console.log(`${tag} the Computers page lists it too, with the three checks`);
             pending = [{ label: HOSTILE, state: 'waiting', expires_at: iso(7), requested_at: iso(-3) }];
             await open(w, h);
+            await waitFor(`/Waiting for/.test(${list}) && /to connect/.test(${list})`, 'the refreshed pending computer on home before navigating', { timeout: 10000 });
             await ev(`window.switchNavTab('servers'); true`);
             await waitFor(`!!document.getElementById('cs-pending')`, 'the pending block on the Computers page', { timeout: 10000 });
             const cs = await ev(`({ text: document.getElementById('cs-pending').innerText.replace(/\\s+/g, ' '), imgs: document.querySelectorAll('#cs-pending img').length, pwned: !!window.__pwned, wide: document.documentElement.scrollWidth - document.documentElement.clientWidth })`);

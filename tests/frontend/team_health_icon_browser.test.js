@@ -27,7 +27,7 @@ const { coralReady } = require('./helpers/wait');
     const icon = () => ev(`(() => { const b = document.querySelector('.team-health-item'); if (!b) return null; return { name: b.textContent.trim(), action: b.dataset.onClick, board: b.dataset.board, inMenu: !!b.closest('.board-card-header .sidebar-kebab-menu') }; })()`);
     try {
         await Page.enable();
-        await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE });
         for (const [w, h, mobile, dev] of [[1280, 800, false, 'desktop'], [390, 844, true, 'phone']]) {
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile });
             await Emulation.setTouchEmulationEnabled({ enabled: mobile, maxTouchPoints: 5 }); // a phone is a coarse pointer: the 44 px rule

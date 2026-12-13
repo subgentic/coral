@@ -28,6 +28,8 @@ const STUB = `
 async function run() {
   const client = await CDP({ port: CDP_PORT }); const { Page, Runtime, Emulation } = client;
   await Promise.all([Page.enable(), Runtime.enable()]);
+    await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE }); // This suite exercises individual agent rows.
+
   await Page.addScriptToEvaluateOnNewDocument({ source: STUB });
   await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/team_grouping').SOURCE }); // the Team view
   const ev = async (x) => { const r = await Runtime.evaluate({ expression: x, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error('page eval: ' + JSON.stringify(r.exceptionDetails).slice(0, 300)); return r.result.value; };

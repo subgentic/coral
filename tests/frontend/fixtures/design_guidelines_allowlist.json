@@ -132,6 +132,16 @@
   "coral-go/pkg/frontend/static/css/output.css": {
    "radius: 2px": 3
   },
+  "coral-go/pkg/frontend/static/css/phone_teams.css": {
+   "height: .phone-team-sheet-tiles button { min-height: 53px }": 1,
+   "radius: 13px": 2,
+   "radius: 15px": 1,
+   "radius: 20px": 1,
+   "radius: 24px": 1,
+   "radius: 24px 24px 0 0": 1,
+   "radius: 7px": 1,
+   "radius: 9px": 1
+  },
   "coral-go/pkg/frontend/static/css/pictures.css": {
    "height: .artifact-review-form textarea { min-height: 4.5em }": 1,
    "height: .inbox-ask-subjects .btn { min-height: 28px }": 1
@@ -193,6 +203,7 @@
   }
  },
  "approved_mock_exceptions": {
-  "coral-go/pkg/frontend/static/css/chat_ref_preview.css": "Operator-approved mock #22764, coral://artifacts/36cef83160cf246d38585dc6a8fc88bd4049d7634e0182eb72fff48034a5f235: round state/priority pills,16px sheet top corners,2px grab handle. Exact computed shapes pinned by chat_ref_preview_browser."
+  "coral-go/pkg/frontend/static/css/chat_ref_preview.css": "Operator-approved mock #22764, coral://artifacts/36cef83160cf246d38585dc6a8fc88bd4049d7634e0182eb72fff48034a5f235: round state/priority pills,16px sheet top corners,2px grab handle. Exact computed shapes pinned by chat_ref_preview_browser.",
+  "coral-go/pkg/frontend/static/css/phone_teams.css": "Operator-approved phone mock #26217, coral://artifacts/b4dd43d43f7a922fe2501bd570dd58c04882d1aa9fff5d701e875df588d1cf13 and coral://artifacts/6cfeb25e2e2a9363d3f336df9120eb96f829109315c2fb487856e6be3efc763e: Teams cards, segmented header and roster sheet shapes."
  }
 }

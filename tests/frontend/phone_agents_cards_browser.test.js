@@ -22,6 +22,8 @@ const SERVERS = [{ id: 'm1', label: 'studio-mac', status: 'online' }, { id: 'm2'
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
+    await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE }); // This suite exercises individual agent rows.
+
     try {
         await Page.enable();
         await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
@@ -89,17 +91,9 @@ const SERVERS = [{ id: 'm1', label: 'studio-mac', status: 'online' }, { id: 'm2'
         assert.ok(fe.label.weight >= 600 && orch.label.weight < 600, `its name is bold, the others are not (${fe.label.weight}, ${orch.label.weight})`);
         assert.equal(await ev(`document.documentElement.scrollWidth - document.documentElement.clientWidth`), 0, 'no horizontal overflow at 390');
 
-        // the chips
-        const chips = () => ev(`[...document.querySelectorAll('#mobile-agent-list [data-phone-chip]')].filter(b => b.getClientRects().length).map(b => [b.textContent.trim(), b.getAttribute('aria-pressed'), Math.round(b.getBoundingClientRect().height)])`);
-        assert.deepEqual((await chips()).map(x => x.slice(0, 2)), [['1 need you', 'false'], ['2 working', 'false']], 'the two chips over the list');
-        assert.ok((await chips()).every(x => x[2] >= 44), 'each chip is a 44 px target');
-        await ev(`document.querySelector('#mobile-agent-list [data-phone-chip="needs_input"]').click(); true`);
-        await waitFor(`[...document.querySelectorAll('#mobile-session-list .session-group-item.list-row')].filter(e => e.getClientRects().length).length === 1`, 'the need-you filter', 4000);
-        c = await cards();
-        assert.deepEqual(c.map(x => x.name), ['Frontend Dev'], '"1 need you" shows the agent that needs you');
-        assert.equal((await chips())[0][1], 'true', 'and reads pressed');
-        await ev(`document.querySelector('#mobile-agent-list [data-phone-chip="needs_input"]').click(); true`);
-        await waitFor(`[...document.querySelectorAll('#mobile-session-list .session-group-item.list-row')].filter(e => e.getClientRects().length).length === 5`, 'all the agents again', 4000);
+        // #26217: state filters live in the header filter panel; standalone chips are gone.
+        assert.deepEqual(await ev(`[...document.querySelectorAll('#mobile-agent-list [data-phone-chip]')].filter(b=>b.getClientRects().length).map(b=>b.textContent)`), []);
+        assert.ok(await ev(`document.querySelector('.phone-teams-tools [data-display-button]').getBoundingClientRect().height>=44`));
 
         // ── 1280: the sidebar keeps the approved rows ──
         await open(1280, 800, false);

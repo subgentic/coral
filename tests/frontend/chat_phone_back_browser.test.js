@@ -5,6 +5,8 @@ const { coralReady } = require('./helpers/wait');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install, select } = await connect();
+    await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE }); // This suite exercises individual agent rows.
+
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Emulation.setFocusEmulationEnabled({ enabled: true });
         await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await Emulation.setTouchEmulationEnabled({ enabled: true });
@@ -29,6 +31,7 @@ const { coralReady } = require('./helpers/wait');
         // one tap on it: the agent list, with the bottom bar and its Inbox tab
         await ev(`document.querySelector('[data-on-click="mobile-back"]:not(.mobile-back-btn)').click(); true`);
         await waitFor(`(() => { const l = document.getElementById('mobile-agent-list'); return !!l && l.checkVisibility(); })()`, 'the agent list after the arrow', 8000);
+        await waitFor(`(${INBOX}).on === true`, 'the home navigation after the lazy phone layout settles', 8000);
         const inbox = await ev(INBOX);
         assert.ok(inbox && inbox.on && inbox.w >= 44 && inbox.h >= 44, 'after the arrow the bottom bar\'s Inbox tab shows, on screen, a 44 px target: ' + JSON.stringify(inbox));
         console.log('PASS the phone chat: the back arrow is named "Back to agents", is a 44 px target and returns to the agent list; the bottom bar\'s Inbox tab is on show in the chat (below the composer) and on the list');

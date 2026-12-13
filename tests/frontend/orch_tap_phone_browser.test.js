@@ -8,6 +8,8 @@ const { framesJs } = require('./helpers/wait');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
+    await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE }); // This suite exercises individual agent rows.
+
     const { Input } = client;
     const { coralReady } = require('./helpers/wait').bind(ev);
     const found = [];

@@ -9,6 +9,8 @@ const { coralReady } = require('./helpers/wait');
 
 (async () => {
     const { Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
+    await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE }); // This suite exercises individual agent rows.
+
     const results = [];
     const check = (label, cond, detail) => { results.push(!!cond); console.log(`[${cond ? 'PASS' : 'FAIL'}] ${label}${detail !== undefined ? ' - ' + detail : ''}`); };
     try {
@@ -29,7 +31,7 @@ const { coralReady } = require('./helpers/wait');
             for (const theme of ['light', 'dark']) {
                 await ev(`${themeJs(theme)}; true`);
                 await ev(`(() => { const s = document.querySelector('.sidebar'); if (s) s.scrollTop = 0; window.scrollTo(0, 0); return true; })()`);
-                const m = await ev(`(() => { const b = [...document.querySelectorAll(${JSON.stringify(mobile ? '#phone-fab' : '.sidebar-footer [data-on-click="launch-chooser-show"]')})].filter(e => e.getClientRects().length); const r = b[0] && b[0].getBoundingClientRect();
+                const m = await ev(`(() => { const b = [...document.querySelectorAll(${JSON.stringify(mobile ? '[data-phone-teams-new]' : '.sidebar-footer [data-on-click="launch-chooser-show"]')})].filter(e => e.getClientRects().length); const r = b[0] && b[0].getBoundingClientRect();
                     return { n: b.length, text: b[0] && b[0].textContent.trim(), top: r && Math.round(r.top), bottom: r && Math.round(r.bottom), left: r && Math.round(r.left), right: r && Math.round(r.right), vh: innerHeight, vw: innerWidth,
                         hit: !!r && (t => !!t && (t === b[0] || b[0].contains(t)))(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) }; })()`);
                 check(`${tag} ${theme}: ${mobile ? 'the + button' : '"More"'} is in the viewport at the top of the list, not scrolled to, and nothing covers it`, m.n >= 1 && m.top >= 0 && m.bottom <= m.vh && m.left >= 0 && m.right <= m.vw && m.hit, JSON.stringify(m));

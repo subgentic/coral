@@ -31,6 +31,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
                 let r;
                 try {
                     const roots = await p.show(ctx, { w, theme, phone: w < 700 });
+                    if (w < 640 && p.key.startsWith('agents')) await ev(`(() => { const host = document.getElementById('mobile-agent-list'); if (!host.classList.contains('phone-teams-searching')) host.querySelector('[data-on-click="phone-teams-search"]')?.click(); return true; })()`);
                     await setTheme(ev, theme);
                     await nextFrame(ev);
                     r = await auditRegion(ev, roots.roots, { focus: roots.focus || [] });

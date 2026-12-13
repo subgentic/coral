@@ -36,7 +36,7 @@ const SERVERS = [
                     contrast: Math.round(contrast(blend(cs.color, bgOf(p), Number(cs.opacity)), bgOf(p)) * 10) / 10 }); }
             return out; }); })()`);
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE });
         for (const [w, h, mobile] of [[1280, 900, false], [390, 844, true]]) for (const theme of ['dark', 'light']) {
             const tag = `${w} px ${theme}`;
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });

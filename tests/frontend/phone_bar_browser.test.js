@@ -7,6 +7,8 @@ const BASE = require('./test_base').BASE;
 const TEAM = `header-${Date.now() % 100000}`;
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
+    await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE }); // This suite exercises individual agent rows.
+
     const { settle } = require('./helpers/wait').bind(ev), { coralReady } = require('./helpers/wait');
     const failures = [];
     const shot = require('./helpers/browser_shot')(Page);
@@ -43,6 +45,7 @@ const TEAM = `header-${Date.now() % 100000}`;
             for (const [tab, name] of [['agents', 'Agents'], ['skills', 'Skills']]) {
                 await ev(`window.switchNavTab('${tab}'); true`); await settle(200);
                 const host = tab === 'agents' ? '#mobile-agent-list .phone-bar' : '#top-phone-bar';
+                if (tab === 'agents') { assert.equal(await ev(`document.querySelectorAll('.phone-teams-toggle button').length`), 2, 'Teams and Agents replace the title pill'); continue; }
                 await check(tag, name, host, '.phone-menu-btn', '.phone-bar-title', '.phone-account-btn');
                 const heading = await measure(host, '.phone-menu-btn', '.phone-bar-title', '.phone-account-btn');
                 if (heading?.text !== name) failures.push({ tag, name, label: heading?.text });
@@ -71,7 +74,7 @@ const TEAM = `header-${Date.now() % 100000}`;
             assert.match(await ev(`window.__headerCopy[0]`), /coral-board read/);
 
             await ev(`window.selectLiveSession('Orchestrator', 'claude', 'sid-1', 'local').then(() => true)`); await settle(200);
-            await check(tag, 'Chat', '#live-session-view .terminal-header', '.terminal-back-btn', '.terminal-session-label', '.agent-bar-more');
+            await check(tag, 'Chat', '#live-session-view .terminal-header', '.terminal-back-btn', ':is(#phone-team-chat-identity strong, .terminal-session-label:not(.phone-team-chat .terminal-session-label))', '.agent-bar-more');
             await ev(`document.getElementById('agent-bar-more').click(); true`);
             await waitFor(`document.getElementById('live-view-switch-menu').getClientRects().length > 0`, 'More keeps the view switch reachable');
             if (w === 390 && fs === 16 && theme === 'dark') await shot(`${tag}-Chat-more`);

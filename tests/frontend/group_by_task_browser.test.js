@@ -7,6 +7,8 @@ const { framesJs } = require('./helpers/wait');
 const { connect } = require('./agent_view_harness');
 (async () => {
  const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
+    await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE }); // This suite exercises individual agent rows.
+
  const shots = process.env.CORAL_SCREENSHOT_DIR;
  const TWO = [{ id: 'm1', label: 'studio-mac', status: 'online' }, { id: 'm2', label: 'workstation', status: 'online' }];
  const task = (id, title, status = 'in_progress') => ({ id, title, status });

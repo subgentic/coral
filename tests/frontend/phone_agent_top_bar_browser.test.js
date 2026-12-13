@@ -7,6 +7,8 @@ const LONG = { name: 'senior-frontend-developer-two-with-a-very-long-name', team
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
+    await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE }); // This suite exercises individual agent rows.
+
     const failures = [], report = [];
     const check = require('./helpers/browser_check')(failures);
     try {
@@ -24,10 +26,10 @@ const LONG = { name: 'senior-frontend-developer-two-with-a-very-long-name', team
             await new Promise(r => setTimeout(r, 300)); // sleep-ok: layout settles after the row opens
             const m = await ev(`(() => { const r = e => { const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; };
                 const vis = e => e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
-                const id = document.getElementById('terminal-header-identity'), back = document.querySelector('.terminal-back-btn'), more = document.getElementById('agent-bar-more');
+                const id = (document.getElementById('phone-team-chat-identity') || document.getElementById('terminal-header-identity')), back = document.querySelector('.terminal-back-btn'), more = document.getElementById('agent-bar-more');
                 const ids = ['chat-find-btn', 'terminal-copy-screen-btn', 'terminal-open-window-link', 'popout-panel-toggle-btn', 'live-view-switch-menu'];
                 const btns = ids.map(i => document.getElementById(i)).filter(vis).map(e => ({ id: e.id, text: e.textContent.trim() + '|' + (getComputedStyle(e, '::before').content || ''), ...r(e), bg: getComputedStyle(e).backgroundColor, shadow: getComputedStyle(e).boxShadow !== 'none', border: getComputedStyle(e).borderTopWidth }));
-                return { id: r(id), back: r(back), more: r(more), btns, docW: document.documentElement.scrollWidth, label: r(document.getElementById('terminal-header-label')), ctx: r(document.getElementById('terminal-header-context')), ctxShown: vis(document.getElementById('terminal-header-context')) }; })()`);
+                return { id: r(id), back: r(back), more: r(more), btns, docW: document.documentElement.scrollWidth, label: r(document.querySelector('#phone-team-chat-identity strong') || document.getElementById('terminal-header-label')), ctx: r(document.getElementById('terminal-header-context')), ctxShown: vis(document.getElementById('terminal-header-context')) }; })()`);
             report.push(at + JSON.stringify({ btns: m.btns.map(b => [b.id, Math.round(b.t), Math.round(b.h), Math.round(b.w)]), id: [Math.round(m.id.t), Math.round(m.id.b)], back: Math.round(m.back.t) }));
             check(m.btns.length >= 4 && m.btns.some(b => b.id === 'popout-panel-toggle-btn') && m.btns.some(b => b.id === 'live-view-switch-menu'), `${at}the action buttons are shown (${m.btns.map(b => b.id)})`);
             const nameBottom = Math.max(m.id.b, m.back.b, m.more.b);

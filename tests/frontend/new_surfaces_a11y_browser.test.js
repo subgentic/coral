@@ -15,6 +15,8 @@ const { coralReady } = require('./helpers/wait');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install, select } = await connect();
+    await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE }); // This suite exercises individual agent rows.
+
     const { Input, DOM, Accessibility } = client;
     const MOD = `(window.__coralStatic || '/static/')`;
     const LEVELS = ['low', 'medium', 'high', 'xhigh', 'max'];

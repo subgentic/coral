@@ -16,7 +16,7 @@ const { coralReady, waitStable } = require('./helpers/wait');
     const settle = ms => new Promise(r => setTimeout(r, ms)); // sleep-ok: a touch's click and the panel's slide settle over frames; there is no completion event
     try {
         await Page.enable();
-        await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE });
         await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
         await Emulation.setTouchEmulationEnabled({ enabled: true });
         const load = async (theme, path) => {

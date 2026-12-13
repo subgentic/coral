@@ -22,6 +22,8 @@ const { settle } = require('./helpers/wait');
     let cloud = true, machines = [], listFails = false, enrollHit = 0;
     try {
         await Promise.all([Page.enable(), Runtime.enable(), Network.enable()]);
+    await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE }); // This suite exercises individual agent rows.
+
         await Network.setCacheDisabled({ cacheDisabled: true });
         await Fetch.enable({ patterns: [{ urlPattern: `${BASE}/`, resourceType: 'Document', requestStage: 'Response' }, { urlPattern: `${BASE}/auth/session`, requestStage: 'Request' },
             { urlPattern: `${BASE}/api/servers*`, requestStage: 'Request' }, { urlPattern: `${BASE}/api/sessions/live*`, requestStage: 'Request' }, { urlPattern: `${BASE}/machines/add*`, requestStage: 'Request' }] });

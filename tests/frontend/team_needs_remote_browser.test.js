@@ -7,7 +7,7 @@ const {coralReady}=require('./helpers/wait');
  const {client,Page,Emulation,ev,waitFor,PRELOAD,install}=await connect();
  try{
   await setupHubWorld({client,Page,Emulation,width:1280,height:900,mobile:false,inbox:'native',needs:true,hubPages:true});
-  await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
+  await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD}); await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE });
   for(const width of [1280,390]){
    await Emulation.setDeviceMetricsOverride({width,height:900,deviceScaleFactor:1,mobile:width===390});
    await Emulation.setTouchEmulationEnabled({enabled:width===390});
@@ -26,7 +26,7 @@ const {coralReady}=require('./helpers/wait');
    await waitFor(`[...document.querySelectorAll('#team-panel-needs .nl-row[data-needs-key]')].filter(row=>/file-\\d+\\.txt/.test(row.textContent)).length===52`,'second protected review page');
    assert.equal(await files(),52);
    const scoped=await ev(`window.__teamRemoteReads.filter(read=>read.path==='/api/team-artifacts'&&new URLSearchParams(read.query).get('team')==='same-team')`);
-   assert.ok(scoped.length>1&&scoped.every(read=>read.server==='m2'),'scoped paging/count reads only the selected computer');
+   assert.ok(scoped.length>1&&scoped.every(read=>read.server==='m2'),'scoped paging/count reads only the selected computer: '+JSON.stringify(scoped));
    await ev(`(document.querySelector('#team-panel-needs .nl-question .ir-name')||document.querySelector('#team-panel-needs .nl-question button')).click();true`);
    await waitFor(`!!document.querySelector('dialog.inbox-ask-dialog[open] .inbox-ask-box')`,'shared question dialog');
    await ev(`(()=>{const box=document.querySelector('dialog.inbox-ask-dialog .inbox-ask-box');box.value='Confirmed';box.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('dialog.inbox-ask-dialog .inbox-ask-send').click();return true})()`);

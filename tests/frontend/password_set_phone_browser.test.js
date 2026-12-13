@@ -7,6 +7,8 @@ const { coralReady } = require('./helpers/wait');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, sleep, PRELOAD, install } = await connect();
+    await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE }); // This suite exercises individual agent rows.
+
     const problems = [];
     const shot = require('./helpers/browser_shot')(Page);
     try {
@@ -15,6 +17,7 @@ const { coralReady } = require('./helpers/wait');
         await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install();
         await coralReady(ev, 'startup', 'liveList', 'settings');
         await ev(`(() => { const R = window.fetch; window.fetch = (u, o) => /\\/api\\/auth\\/password\\/set/.test(String(u && u.url || u)) ? Promise.resolve(new Response(JSON.stringify({ ok: true }), { headers: { 'content-type': 'application/json' } })) : R(u, o); return true; })()`);
+    await ev(`document.querySelector('[data-on-click="phone-teams-search"]')?.click();true`);
         // the person had the search box when the dialog came up
         const search = await ev(`(() => { const e = [...document.querySelectorAll('#agent-search-input, #mobile-agent-list .mobile-search-input, input[type=search]')].find(x => x.getClientRects().length > 0); if (!e) return null; e.focus(); return e.id || e.className; })()`);
         if (!search) problems.push('no visible search box to hold the focus (the phone home changed?)');

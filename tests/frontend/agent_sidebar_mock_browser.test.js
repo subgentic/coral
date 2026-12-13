@@ -8,6 +8,8 @@ const { connect } = require('./agent_view_harness');
 const { setTheme } = require('./helpers/contrast');
 (async () => {
  const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
+    await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE }); // This suite exercises individual agent rows.
+
  const shots = process.env.CORAL_SCREENSHOT_DIR;
  const T = (id, title, status = 'in_progress') => ({ id, title, status });
  // name, task, state (work | idle | need | sleep), staleness seconds
@@ -57,6 +59,7 @@ const { setTheme } = require('./helpers/contrast');
     await waitFor(`(() => { const i = document.getElementById('agent-search-input'), c = document.createElement('canvas').getContext('2d'), cs = getComputedStyle(i); c.font = cs.font; return i.placeholder === 'Search agents' && c.measureText(i.placeholder).width <= i.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); })()`, `${width}: the whole search hint, and it fits`);
     assert.equal(await ev(`document.getElementById('agent-search-input').getAttribute('aria-label')`), 'Search agents', `${width}: the search box keeps its name`);
    } else { // the phone's box: "Search agents and messages" was cut at 390 (task #22179, it showed "Search"); with Group and filter an icon (task #22208) the whole hint fits
+    await ev(`document.querySelector('[data-on-click="phone-teams-search"]')?.click();true`);
     await waitFor(`(() => { const i = [...document.querySelectorAll('.mobile-search-input')].find(i => i.getClientRects().length), c = document.createElement('canvas').getContext('2d'), cs = getComputedStyle(i); c.font = cs.font; return i.placeholder === 'Search agents and messages' && c.measureText(i.placeholder).width <= i.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); })()`, '390: the whole search hint, and it fits');
     assert.equal(await ev(`[...document.querySelectorAll('.mobile-search-input')].find(i => i.getClientRects().length).getAttribute('aria-label')`), 'Search agents and messages', '390: the search box keeps its name');
     // the #N is a 44 px tall target on touch, drawn as before (task #22179)

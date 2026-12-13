@@ -64,6 +64,26 @@ async function seed(ev, board) {
 }
 // Open the team the way a person does: its name in the sidebar. Resolves when a main region with the team's h1 is there (or after the wait, so a failing build says what is missing).
 async function openTeam(ev, waitFor, team) {
+    if (await ev(`!!window.__tp.h1() && window.__tp.h1().textContent.includes(${JSON.stringify(team)})`)) {
+        await goTab(ev, ms => new Promise(resolve => setTimeout(resolve, ms)), 'Goals');
+        return;
+    }
+    // Teams mode opens the Orchestrator first; its roster exposes the full Team page.
+    const teamsMode = await ev(`innerWidth < 640 && document.getElementById('mobile-agent-list')?.dataset.phoneTeams === 'teams'`);
+    if (teamsMode) {
+        await waitFor(`[...document.querySelectorAll('.phone-team-row')].some(b => b.querySelector('strong')?.textContent === ${JSON.stringify(team)})`, 'the phone team card', 8000);
+        await ev(`([...document.querySelectorAll('.phone-team-row')].find(b => b.querySelector('strong')?.textContent === ${JSON.stringify(team)})).click(); true`);
+        // Teams without an Orchestrator already open their full page.
+        if (!await ev(`!!window.__tp.h1() && window.__tp.h1().textContent.includes(${JSON.stringify(team)})`)) {
+            await waitFor(`!!document.querySelector('[data-phone-team-roster]')`, 'the Orchestrator roster');
+            await ev(`document.querySelector('[data-phone-team-roster]').click(); true`);
+            await waitFor(`!!document.querySelector('.phone-team-sheet[open] .phone-team-full-page')`, 'the full Team page control');
+            await ev(`document.querySelector('.phone-team-full-page').click(); true`);
+        }
+        await waitFor(`!!window.__tp.h1() && window.__tp.h1().textContent.includes(${JSON.stringify(team)})`, 'the full Team page', 6000);
+        await goTab(ev, ms => new Promise(resolve => setTimeout(resolve, ms)), 'Goals');
+        return;
+    }
     await ev(`(() => { const side = window.__tp.sidebar() || document; const b = [...side.querySelectorAll('button, a, [role=button]')].filter(window.__na.vis).find(x => window.__na.name(x).replace(/^Open team\\s+/i, '').startsWith(${JSON.stringify(team)}) && !/^(Collapse|Expand)/i.test(window.__na.name(x))); if (!b) return false; b.click(); return true; })()`);
     await waitFor(`!!window.__tp.h1() && window.__tp.h1().textContent.includes(${JSON.stringify(team)})`, `the team page of ${team} (a main region with the team's h1)`, 6000);
     await panelDrawn(ev); // (its first tab, Goals, is a lazy page too: #19761)

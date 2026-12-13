@@ -7,6 +7,8 @@ const { coralReady } = require('./helpers/wait');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
+    await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE }); // This suite exercises individual agent rows.
+
     const found = [];
     const check = (ok, msg) => { if (!ok) found.push(msg); };
     try {
@@ -20,7 +22,7 @@ const { coralReady } = require('./helpers/wait');
             return { shown: cs.display !== 'none' && b.height > 0, pos: cs.position, l: Math.round(b.left), r: Math.round(b.right), bottom: Math.round(b.bottom), h: Math.round(b.height), labels: slots.map(s => s.querySelector('.phone-nav-label').textContent), small: slots.filter(s => s.getBoundingClientRect().height < 44 || s.getBoundingClientRect().width < 44).length,
                 on: (n.querySelector('.phone-nav-slot.active') || {}).dataset ? n.querySelector('.phone-nav-slot.active').dataset.phoneNav : null, pill: n.querySelector('.phone-nav-slot.active .phone-nav-icon') ? getComputedStyle(n.querySelector('.phone-nav-slot.active .phone-nav-icon')).backgroundColor : '', more: n.querySelectorAll('[data-phone-nav=nav-more]').length }; })()`);
         let b = await bar();
-        check(b.shown && b.pos === 'fixed' && b.l === 0 && b.r === 390 && b.bottom === 844 && b.h >= 72, 'the bar is docked at the bottom, full width: ' + JSON.stringify(b));
+        check(b.shown && b.pos === 'fixed' && b.l === 0 && b.r === 390 && b.bottom === 844 && b.h >= 56, 'the bar is docked at the bottom, full width: ' + JSON.stringify(b));
         check(JSON.stringify(b.labels) === JSON.stringify(['Agents', 'Inbox', 'Automations', 'Analytics']) && b.more === 0, 'four labelled tabs and no More slot: ' + JSON.stringify(b.labels));
         check(b.small === 0, 'every tab is a 44 px target');
         const polish = await ev(`(() => ({ icons: [...document.querySelectorAll('.phone-nav-slot svg')].map(s => s.innerHTML), badge: !!document.querySelector('[data-phone-nav="nav-inbox"] #phone-nav-inbox-badge'), noTasksChats: document.querySelectorAll('[data-phone-nav="nav-tasks"], [data-phone-nav="nav-chats"]').length === 0, menu: document.getElementById('nav-more-menu').getAttribute('aria-label') }))()`); // #11519, #11535

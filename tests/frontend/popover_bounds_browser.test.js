@@ -17,6 +17,8 @@ const SERVERS = [
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
+    await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE }); // This suite exercises individual agent rows.
+
     const scene = () => ev(`(async () => { T.state.hub = true; T.state.cloud = true; T.state.servers = ${JSON.stringify(SERVERS)};
         T.state.liveSessions = []; window.__m.agents = {};
         ${JSON.stringify(SERVERS.map(s => s.id))}.forEach(id => { window.__m.add('team-' + id, 'T', 3, { sleeping: false, server: id, board_project: 'team-' + id }); });

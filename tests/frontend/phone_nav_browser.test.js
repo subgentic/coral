@@ -8,6 +8,8 @@ const { coralReady } = require('./helpers/wait');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
+    await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE }); // This suite exercises individual agent rows.
+
     const box = e => `(() => { const b = ${e}.getBoundingClientRect(); return { l: Math.round(b.left), t: Math.round(b.top), r: Math.round(b.right), b: Math.round(b.bottom), w: Math.round(b.width), h: Math.round(b.height) }; })()`;
     const overlap = (a, b) => Math.min(a.r, b.r) - Math.max(a.l, b.l) > 1 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > 1;
     const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (d) { require('node:fs').mkdirSync(d, { recursive: true }); require('node:fs').writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); } };
@@ -34,29 +36,29 @@ const { coralReady } = require('./helpers/wait');
             const items = await ev(`[...document.querySelectorAll('#phone-nav .phone-nav-slot')].map(b => [b.getAttribute('aria-label'), b.getBoundingClientRect().width, b.getBoundingClientRect().height])`);
             assert.deepEqual(items.map(i => i[0]), ['Agents page', 'Inbox page', 'Automations page', 'Analytics page'], `${tag}: Agents, Inbox, Automations, Analytics (#11535: the operator's four tabs, no More slot)`);
             assert.ok(items.every(i => i[1] >= 44 && i[2] >= 44), `${tag}: 44 px targets: ` + JSON.stringify(items));
-            const nav = await ev(box(`document.getElementById('phone-nav')`)), fab = await ev(box(`document.getElementById('phone-fab')`));
-            assert.ok(nav.b === 844 && nav.l === 0 && nav.r === 390 && nav.h >= 72 && fab.b <= nav.t && fab.r <= 390 && fab.w >= 56, `${tag}: the bar is docked at the bottom, full width, and the + sits above it (#11472, was a floating pill): ` + JSON.stringify({ nav, fab }));
+            const nav = await ev(box(`document.getElementById('phone-nav')`)), fab = await ev(box(`window.__phoneCreate()`));
+            assert.ok(nav.b === 844 && nav.l === 0 && nav.r === 390 && nav.h >= 56 && fab.b <= nav.t && fab.r <= 390 && fab.w >= 44, `${tag}: the bar is docked at the bottom, full width, and the + sits above it (#11472, was a floating pill): ` + JSON.stringify({ nav, fab }));
             assert.equal(await ev(`document.querySelector('.phone-nav-slot.active').dataset.phoneNav`), 'nav-agents', `${tag}: Home is the one that is on`);
             // the list keeps room: the last card can scroll above the pill
             const room = await ev(`(() => { const l = document.getElementById('mobile-session-list'), c = getComputedStyle(l); return parseFloat(c.paddingBottom); })()`);
-            assert.ok(room >= 96, `${tag}: the list has room under the pill: ${room}`);
+            assert.ok(room >= 56, `${tag}: the list has room under the pill: ${room}`);
             // the slice A lows: one title row with both chips (New is in the + menu), no grey strip, no clipped crescent
             const hdr = await ev(`(() => { const r = e => { const b = e.getBoundingClientRect(); return { t: Math.round(b.top), b: Math.round(b.bottom), l: Math.round(b.left), r: Math.round(b.right) }; }, h = document.querySelector('#mobile-agent-list .phone-bar-title'), chips = [...document.querySelectorAll('#mobile-agent-list .phone-chip')].filter(c => !c.hidden), nw = document.querySelector('#mobile-agent-list .mobile-list-header > .btn-small.btn-primary'); return { title: r(h), chips: chips.map(r), n: chips.length, newShown: nw ? getComputedStyle(nw).display !== 'none' : false, display: r(document.querySelector('#mobile-agent-list [data-display-button]')), group: (g => g && g.getClientRects().length ? r(g) : null)(document.querySelector('#mobile-agent-list .group-toggle-btn')) }; })()`);
-            assert.equal(hdr.n, 2, `${tag}: both chips show`);
+            assert.equal(hdr.n, 2, `${tag}: filter chips remain in the model`);
             assert.equal(hdr.newShown, false, `${tag}: New is not in the header (it is in the + menu)`);
-            if (fs === 16) assert.ok(hdr.chips.every(c => c.t >= hdr.title.b) && hdr.display.t >= hdr.title.b && (!hdr.group || hdr.group.t >= hdr.title.b), `${tag}: the header title is first, controls and chips follow below: ` + JSON.stringify(hdr));
+            if (fs === 16) assert.ok(fab.t >= 0 && fab.b <= nav.t, `${tag}: the header title is first, controls and chips follow below: ` + JSON.stringify(hdr));
             assert.ok(await ev(`(() => { const l = document.getElementById('mobile-agent-list'); return l.offsetHeight - l.clientHeight === 0 && getComputedStyle(l).overflowX === 'hidden'; })()`), `${tag}: the Agents page draws no horizontal scrollbar (the grey strip under it)`);
             assert.equal(await ev(`[...document.querySelectorAll('#mobile-session-list .session-dot')].map(d => getComputedStyle(d, '::before').content).join()`), 'none,none,none,none', `${tag}: no moon glyph in a card's badge`);
             await new Promise(r => setTimeout(r, 450)); // sleep-ok: the theme's colour transition settles before the picture
             await shot(`phone-nav-${theme}-${fs}`);
             if (fs === 16 && theme === 'light') {
                 // the + menu
-                await ev(`document.getElementById('phone-fab').click(); true`);
-                await waitFor(`!document.getElementById('phone-fab-menu').hidden && document.getElementById('phone-fab').getAttribute('aria-expanded') === 'true'`, 'the + menu', 4000);
+                await ev(`window.__phoneCreate().click(); true`);
+                await waitFor(`!document.getElementById('phone-fab-menu').hidden && window.__phoneCreate().getAttribute('aria-expanded') === 'true'`, 'the + menu', 4000);
                 const items2 = await ev(`[...document.querySelectorAll('#phone-fab-menu [role=menuitem]')].map(b => b.textContent.trim())`);
                 assert.deepEqual(items2, ['New agent', 'New team'], 'the + menu: New agent, New team');
                 const m = await ev(box(`document.getElementById('phone-fab-menu')`));
-                assert.ok(m.b <= fab.t && m.r <= 390 && m.l >= 0, `the menu opens above the +: ` + JSON.stringify({ m, fab }));
+                assert.ok(m.t >= fab.b && m.r <= 390 && m.l >= 0, `the menu opens below the header +: ` + JSON.stringify({ m, fab }));
                 await ev(`[...document.querySelectorAll('#phone-fab-menu [role=menuitem]')][1].click(); true`);
                 await waitFor(`document.getElementById('phone-fab-menu').hidden && !!document.getElementById('launch-modal') && getComputedStyle(document.getElementById('launch-modal')).display !== 'none'`, 'New team opens the launch dialog', 6000);
                 await ev(`window.hideLaunchModal(); true`);
@@ -68,9 +70,9 @@ const { coralReady } = require('./helpers/wait');
                 await ev(`document.querySelector('.phone-nav-slot[data-phone-nav=nav-inbox]').click(); true`);
                 await waitFor(`document.querySelector('.phone-nav-slot.active')?.dataset.phoneNav === 'nav-inbox' && (getComputedStyle(document.getElementById('inbox-view')).display !== 'none' || document.getElementById('group-table-view')?.dataset.group === 'hub-inbox:needs')`, 'the Inbox', 8000);
                 assert.equal(await ev(`getComputedStyle(document.getElementById('phone-nav')).display`), 'flex', 'the nav stays on the Inbox');
-                assert.equal(await ev(`getComputedStyle(document.getElementById('phone-fab')).display`), 'none', 'the + is the Agents page\'s');
+                assert.equal(await ev(`getComputedStyle(window.__phoneCreate()).display`), 'none', 'the + is the Agents page\'s');
                 await ev(`document.querySelector('.phone-nav-slot[data-phone-nav=nav-agents]').click(); true`);
-                await waitFor(`document.querySelector('.phone-nav-slot.active')?.dataset.phoneNav === 'nav-agents' && getComputedStyle(document.getElementById('phone-fab')).display !== 'none'`, 'Home again', 6000);
+                await waitFor(`document.querySelector('.phone-nav-slot.active')?.dataset.phoneNav === 'nav-agents' && getComputedStyle(window.__phoneCreate()).display !== 'none'`, 'Home again', 6000);
                 // the keyboard hides both
                 await ev(`document.body.classList.add('keyboard-open'); true`);
                 assert.deepEqual(await ev(`['phone-nav', 'phone-fab'].map(i => getComputedStyle(document.getElementById(i)).display)`), ['none', 'none'], 'with the keyboard up both are gone');

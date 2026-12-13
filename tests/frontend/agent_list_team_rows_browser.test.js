@@ -7,6 +7,8 @@ const { connect } = require('./agent_view_harness');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
+    await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE }); // This suite exercises individual agent rows.
+
     // CORAL_SCREENSHOT_DIR: a picture of each view (for review).
     const shot = require('./helpers/browser_shot')(Page);
     try {

@@ -6,6 +6,8 @@ const { connect } = require('./agent_view_harness');
 const { SCALE, scaleOf } = require('./helpers/phone_targets');
 (async () => {
     const { client, Page, Emulation, ev, PRELOAD, install } = await connect();
+    await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE }); // This suite exercises individual agent rows.
+
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
