@@ -535,6 +535,12 @@ func (h *SessionsHandler) CreateEvent(w http.ResponseWriter, r *http.Request) {
 	if body.ToolUseID != "" {
 		event.RefID = &body.ToolUseID
 	}
+	// A Claude Stop's background_tasks (task #26260): read here to reconcile the session's background jobs, and not stored with the event.
+	var bgTasks []map[string]any
+	bgListed := false
+	if hasToken && body.EventType == "stop" {
+		bgTasks, bgListed, body.DetailJSON = takeBackgroundTasks(body.DetailJSON)
+	}
 	// A goal posted here without a source is the operator's edit; the goal
 	// generator never replaces it.
 	if body.EventType == "goal" && body.DetailJSON == nil {
@@ -615,6 +621,11 @@ func (h *SessionsHandler) CreateEvent(w http.ResponseWriter, r *http.Request) {
 	}
 	if hasToken && body.EventType == "session_reset" {
 		h.noteTranscriptAlias(r.Context(), body.SessionID, body.DetailJSON)
+	}
+	if hasToken && bgListed {
+		if ls, err := h.ss.GetLiveSession(r.Context(), body.SessionID); err == nil {
+			h.reconcileBackgroundJobs(r.Context(), ls, bgTasks)
+		}
 	}
 	if hasToken && body.EventType == "session_end" {
 		// The agent's process ended (Claude's SessionEnd): nothing held for it may be

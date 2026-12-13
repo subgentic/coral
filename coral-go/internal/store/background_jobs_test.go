@@ -179,3 +179,55 @@ func TestBackgroundJobReconcileSessionEndAndClear(t *testing.T) {
 	jobs, _ = ts.ListBackgroundJobs(ctx, "s1", 0)
 	assert.Empty(t, jobs, "the agent's history clear removes its jobs")
 }
+
+func TestBackgroundJobStartingRowExpiresAndReopens(t *testing.T) {
+	ts := NewTaskStore(openTestDB(t))
+	ctx := context.Background()
+	early := bgStart("s1", "", "toolu_1", "make build")
+	early.Status, early.Source = BgStarting, "hook"
+	early.StartedAt = time.Now().Add(-10 * time.Minute)
+	_, err := ts.StartBackgroundJob(ctx, early)
+	require.NoError(t, err)
+	fresh := bgStart("s1", "", "toolu_2", "fresh")
+	fresh.Status, fresh.Source = BgStarting, "hook"
+	_, err = ts.StartBackgroundJob(ctx, fresh)
+	require.NoError(t, err)
+
+	n, err := ts.ExpireStartingBackgroundJobs(ctx, time.Now().Add(-2*time.Minute), time.Now())
+	require.NoError(t, err)
+	assert.Equal(t, 1, n, "only the old starting row")
+
+	// The permission prompt was answered late: the result record names the task and the row runs again.
+	j, err := ts.StartBackgroundJob(ctx, bgStart("s1", "bk1", "toolu_1", ""))
+	require.NoError(t, err)
+	assert.Equal(t, BgRunning, j.Status)
+	jobs, _ := ts.ListBackgroundJobs(ctx, "s1", 0)
+	require.Len(t, jobs, 2)
+	for _, jb := range jobs {
+		if jb.ToolUseID == "toolu_1" {
+			assert.Nil(t, jb.EndedAt)
+			assert.Equal(t, "make build", jb.Command)
+		}
+	}
+}
+
+func TestBackgroundJobTranscriptEndReplacesAStopsGuess(t *testing.T) {
+	ts := NewTaskStore(openTestDB(t))
+	ctx := context.Background()
+	_, err := ts.StartBackgroundJob(ctx, bgStart("s1", "bk1", "t1", "x"))
+	require.NoError(t, err)
+	_, err = ts.ReconcileBackgroundJobs(ctx, "s1", map[string]bool{}, time.Now())
+	require.NoError(t, err)
+	code := 3
+	ok, err := ts.EndBackgroundJob(ctx, "s1", "bk1", "", "", &code, time.Now(), "transcript")
+	require.NoError(t, err)
+	assert.True(t, ok)
+	jobs, _ := ts.ListBackgroundJobs(ctx, "s1", 0)
+	assert.Equal(t, BgFailed, jobs[0].Status)
+	require.NotNil(t, jobs[0].ExitCode)
+	assert.Equal(t, 3, *jobs[0].ExitCode)
+	// The reverse never happens: a reconcile does not overwrite a recorded end.
+	ok, err = ts.EndBackgroundJob(ctx, "s1", "bk1", "", BgLost, nil, time.Now(), "reconcile")
+	require.NoError(t, err)
+	assert.False(t, ok)
+}

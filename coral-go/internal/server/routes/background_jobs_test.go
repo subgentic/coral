@@ -188,3 +188,60 @@ func TestBackgroundOutputPathEscapes(t *testing.T) {
 
 	bgFIFOEscape(t, root, good)
 }
+
+func TestBackgroundStartingRowAndStopReconcile(t *testing.T) {
+	_, h := bgTestServer(t)
+	ctx := context.Background()
+	ls, err := h.ss.GetLiveSession(ctx, bgSID)
+	require.NoError(t, err)
+
+	// PreToolUse: only a background Claude shell call makes a row; a foreground call, another tool and a bad id make none.
+	h.noteBackgroundStart(ctx, bgSID, "Bash", "toolu_fg", map[string]any{"command": "ls"})
+	h.noteBackgroundStart(ctx, bgSID, "Read", "toolu_rd", map[string]any{"run_in_background": true})
+	h.noteBackgroundStart(ctx, bgSID, "Bash", "bad id", map[string]any{"command": "ls", "run_in_background": true})
+	h.noteBackgroundStart(ctx, bgSID, "Bash", "toolu_bg", map[string]any{"command": "sleep 60", "description": "wait", "run_in_background": true})
+	jobs, err := h.ts.ListBackgroundJobs(ctx, bgSID, 0)
+	require.NoError(t, err)
+	require.Len(t, jobs, 1)
+	assert.Equal(t, store.BgStarting, jobs[0].Status)
+	assert.Equal(t, "sleep 60", jobs[0].Command)
+	assert.Equal(t, "hook", jobs[0].Source)
+
+	// The Stop's list: bk1 is still there (and new to the table), the starting row has no task yet and is left, a job the table had running and the CLI dropped is closed.
+	_, err = h.ts.StartBackgroundJob(ctx, store.BackgroundJobStart{SessionID: bgSID, AgentName: "dev", AgentType: "claude", ExternalID: "bgone", ToolUseID: "t2", Command: "x", Source: "transcript"})
+	require.NoError(t, err)
+	tasks, ok, cleaned := takeBackgroundTasks(map[string]any{"background_tasks": []any{
+		map[string]any{"id": "bk1", "type": "shell", "status": "running", "command": "make", "description": "build"},
+		map[string]any{"id": "../bad", "type": "shell", "status": "running"},
+		map[string]any{"id": "bsub", "type": "subagent", "status": "running"},
+		"not a map",
+	}})
+	require.True(t, ok)
+	assert.Nil(t, cleaned, "the list is not stored with the event")
+	h.reconcileBackgroundJobs(ctx, ls, tasks)
+	jobs, _ = h.ts.ListBackgroundJobs(ctx, bgSID, 0)
+	by := map[string]store.BackgroundJob{}
+	for _, j := range jobs {
+		by[j.ExternalID+"/"+j.ToolUseID] = j
+	}
+	assert.Equal(t, store.BgRunning, by["bk1/"].Status, "a listed task the table lacked is added")
+	assert.Equal(t, "reconcile", by["bk1/"].Source)
+	assert.Equal(t, store.BgLost, by["bgone/t2"].Status)
+	assert.Equal(t, store.BgStarting, by["/toolu_bg"].Status)
+	assert.Len(t, jobs, 3, "no row for the bad id or the subagent")
+
+	// An older hook set sends no list: nothing is reconciled.
+	_, ok, cleaned = takeBackgroundTasks(map[string]any{"claude_artifact_ids": []any{"a"}})
+	assert.False(t, ok)
+	assert.NotNil(t, cleaned)
+	// An empty list means nothing runs.
+	tasks, ok, _ = takeBackgroundTasks(map[string]any{"background_tasks": []any{}})
+	require.True(t, ok)
+	h.reconcileBackgroundJobs(ctx, ls, tasks)
+	jobs, _ = h.ts.ListBackgroundJobs(ctx, bgSID, 0)
+	for _, j := range jobs {
+		if j.ExternalID == "bk1" {
+			assert.Equal(t, store.BgLost, j.Status)
+		}
+	}
+}

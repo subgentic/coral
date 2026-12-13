@@ -605,6 +605,16 @@ func stopEvent(d map[string]any, hookType, sessionID string) map[string]any {
 		if ids := claudeartifact.LastAssistantIDs(hooks.StrVal(d, "transcript_path")); len(ids) > 0 {
 			event["detail_json"] = map[string]any{"claude_artifact_ids": ids}
 		}
+		// The background tasks Claude Code lists for the session (Stop's background_tasks, task #26260): Coral closes the jobs it has that the CLI no longer lists. Sent only when the field is there, so an
+		// empty list (nothing runs) is told apart from an older CLI that has no field. Each entry is cut to a few fields and sizes here; the server reads them as data, never runs them.
+		if tasks, ok := backgroundTasksOf(d); ok {
+			detail, _ := event["detail_json"].(map[string]any)
+			if detail == nil {
+				detail = map[string]any{}
+			}
+			detail["background_tasks"] = tasks
+			event["detail_json"] = detail
+		}
 	}
 	return event
 }
@@ -1152,4 +1162,32 @@ func contains(list []string, want string) bool {
 		}
 	}
 	return false
+}
+
+// backgroundTasksOf is the Stop payload's background_tasks as a short list of {id, type, status, description, command}: at most 50 entries, each string cut. ok is false when the payload has no such list.
+func backgroundTasksOf(d map[string]any) ([]map[string]any, bool) {
+	raw, ok := d["background_tasks"].([]any)
+	if !ok {
+		return nil, false
+	}
+	out := []map[string]any{}
+	for _, e := range raw {
+		m, _ := e.(map[string]any)
+		if m == nil || len(out) >= 50 {
+			continue
+		}
+		id := hooks.StrVal(m, "id")
+		if id == "" {
+			continue
+		}
+		t := map[string]any{"id": hooks.Truncate(id, 64), "type": hooks.Truncate(hooks.StrVal(m, "type"), 24), "status": hooks.Truncate(hooks.StrVal(m, "status"), 24)}
+		if v := hooks.StrVal(m, "description"); v != "" {
+			t["description"] = hooks.Truncate(v, 200)
+		}
+		if v := hooks.StrVal(m, "command"); v != "" {
+			t["command"] = hooks.Truncate(v, 500)
+		}
+		out = append(out, t)
+	}
+	return out, true
 }

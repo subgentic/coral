@@ -172,7 +172,15 @@ func (s *TaskStore) StartBackgroundJob(ctx context.Context, in BackgroundJobStar
 	}
 	if found {
 		// What the call or task id already has: fill what it lacked, never reopen an ended job.
-		if existing.Running() {
+		// A "starting" row that expired (no result record named a task in time: a permission prompt can take minutes) is reopened when its task id arrives.
+		reopen := !existing.Running() && existing.Status == BgLost && existing.ExternalID == "" && existing.Source == "reconcile" && in.ExternalID != ""
+		if existing.Running() || reopen {
+			if reopen {
+				if _, err := tx.ExecContext(ctx, `UPDATE background_jobs SET ended_at = NULL, exit_code = NULL WHERE id = ?`, existing.ID); err != nil {
+					return nil, err
+				}
+				existing.Status = BgStarting
+			}
 			if row.ExternalID == "" {
 				row.ExternalID = existing.ExternalID
 			}
@@ -277,6 +285,15 @@ func (s *TaskStore) EndBackgroundJob(ctx context.Context, sessionID, externalID,
 		return false, err
 	}
 	n, _ := res.RowsAffected()
+	if n == 0 && source == "transcript" && externalID != "" && status != BgLost {
+		// The Stop's list closed it as lost before the transcript's own end was read: the end says more (the exit code), so it replaces that guess.
+		res, err = s.db.ExecContext(ctx, `UPDATE background_jobs SET status = ?, exit_code = ?, ended_at = ?, source = ? WHERE session_id = ? AND status = 'lost' AND source = 'reconcile' AND external_id = ?`,
+			status, exit, bgNow(at), source, sessionID, externalID)
+		if err != nil {
+			return false, err
+		}
+		n, _ = res.RowsAffected()
+	}
 	return n > 0, nil
 }
 
@@ -357,4 +374,14 @@ func (s *TaskStore) ClearBackgroundJobs(ctx context.Context, agentName string, s
 	filter, filterArgs := sessionFilter(sessionID)
 	_, err := s.db.ExecContext(ctx, "DELETE FROM background_jobs WHERE agent_name = ?"+filter, append([]interface{}{agentName}, filterArgs...)...)
 	return err
+}
+
+// ExpireStartingBackgroundJobs closes the "starting" rows older than olderThan that never learned a task id (the call was refused or failed, so no job exists): lost.
+func (s *TaskStore) ExpireStartingBackgroundJobs(ctx context.Context, olderThan time.Time, at time.Time) (int, error) {
+	res, err := s.db.ExecContext(ctx, `UPDATE background_jobs SET status = 'lost', ended_at = ?, source = 'reconcile' WHERE status = 'starting' AND started_at < ?`, bgNow(at), olderThan.UTC().Format(time.RFC3339Nano))
+	if err != nil {
+		return 0, err
+	}
+	n, _ := res.RowsAffected()
+	return int(n), nil
 }

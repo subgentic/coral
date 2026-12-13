@@ -2,13 +2,16 @@ package routes
 
 import (
 	"bytes"
+	"context"
 	"database/sql"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
@@ -222,4 +225,105 @@ func readBackgroundOutputTail(stored, taskID, claudeSession string, tail int64) 
 		return nil, 0, errBgOutputUnchecked
 	}
 	return red, size, nil
+}
+
+// noteBackgroundStart records the early "starting" row of a shell call the agent launched in the background (PreToolUse: tool_input.run_in_background), before its task id exists; the transcript's result record
+// names the task later and turns the same row running. Only Claude Code's Bash and PowerShell, only from the agent's own verified hook; the command is redacted and cut by the store. A failure is not the call's.
+func (h *SessionsHandler) noteBackgroundStart(ctx context.Context, sessionID, tool, toolUseID string, input map[string]any) {
+	if (tool != "Bash" && tool != "PowerShell") || toolUseID == "" || !store.ValidBackgroundID(toolUseID) {
+		return
+	}
+	if bg, _ := input["run_in_background"].(bool); !bg {
+		return
+	}
+	ls, err := h.ss.GetLiveSession(ctx, sessionID)
+	if err != nil || ls == nil || ls.AgentType != at.Claude {
+		return
+	}
+	command, _ := input["command"].(string)
+	desc, _ := input["description"].(string)
+	board := ""
+	if ls.BoardName != nil {
+		board = *ls.BoardName
+	}
+	if _, err := h.ts.StartBackgroundJob(ctx, store.BackgroundJobStart{SessionID: ls.SessionID, AgentName: ls.AgentName, AgentType: ls.AgentType, BoardID: board, ToolUseID: toolUseID,
+		Kind: "shell", Command: command, Description: desc, Source: "hook", Status: store.BgStarting}); err != nil && !errors.Is(err, store.ErrBackgroundJobsFull) {
+		slog.Debug("background jobs: could not record a starting job", "error", err)
+	}
+}
+
+// bgTaskIsOver says a status word of Claude Code's background_tasks means the task has ended. The words are not published, so only the ones that say so are read as ended: any other (or none) is a task still there.
+func bgTaskIsOver(status string) bool {
+	switch strings.ToLower(status) {
+	case "completed", "complete", "done", "exited", "failed", "error", "stopped", "killed", "cancelled", "canceled", "finished", "terminated":
+		return true
+	}
+	return false
+}
+
+// takeBackgroundTasks removes background_tasks from a Stop event's detail and returns what it listed; ok is false when the event had none (an older hook set). The list is the agent's own and is read as data: ids are
+// validated, only shell and monitor tasks count, and a field of the wrong type is skipped.
+func takeBackgroundTasks(detail any) (tasks []map[string]any, ok bool, cleaned any) {
+	d, isMap := detail.(map[string]any)
+	if !isMap {
+		return nil, false, detail
+	}
+	raw, has := d["background_tasks"]
+	if !has {
+		return nil, false, detail
+	}
+	delete(d, "background_tasks")
+	list, isList := raw.([]any)
+	if !isList {
+		return nil, false, d
+	}
+	for _, e := range list {
+		if m, _ := e.(map[string]any); m != nil && len(tasks) < 200 {
+			tasks = append(tasks, m)
+		}
+	}
+	if len(d) == 0 {
+		return tasks, true, nil
+	}
+	return tasks, true, d
+}
+
+// reconcileBackgroundJobs is what a Claude Stop's background_tasks says about the session's jobs: a job this table has running that the CLI no longer lists is closed (lost: ended, exit unknown, unless the transcript says
+// more later); a listed shell or monitor task the table does not have is added (source reconcile). A task listed as over closes the job the same way. Nothing in the list is run.
+func (h *SessionsHandler) reconcileBackgroundJobs(ctx context.Context, ls *store.LiveSession, tasks []map[string]any) {
+	if ls == nil || ls.AgentType != at.Claude {
+		return
+	}
+	now := time.Now()
+	present := map[string]bool{}
+	board := ""
+	if ls.BoardName != nil {
+		board = *ls.BoardName
+	}
+	for _, t := range tasks {
+		id, _ := t["id"].(string)
+		typ, _ := t["type"].(string)
+		status, _ := t["status"].(string)
+		if !store.ValidBackgroundID(id) || (typ != "shell" && typ != "monitor" && typ != "bash") {
+			continue
+		}
+		if bgTaskIsOver(status) {
+			_, _ = h.ts.EndBackgroundJob(ctx, ls.SessionID, id, "", store.BgLost, nil, now, "reconcile")
+			continue
+		}
+		present[id] = true
+		if seen, err := h.ts.BackgroundJobExists(ctx, ls.SessionID, id); err == nil && !seen {
+			kind := "shell"
+			if typ == "monitor" {
+				kind = "monitor"
+			}
+			command, _ := t["command"].(string)
+			desc, _ := t["description"].(string)
+			_, _ = h.ts.StartBackgroundJob(ctx, store.BackgroundJobStart{SessionID: ls.SessionID, AgentName: ls.AgentName, AgentType: ls.AgentType, BoardID: board, ExternalID: id,
+				Kind: kind, Command: command, Description: desc, Source: "reconcile", Status: store.BgRunning, StartedAt: now})
+		}
+	}
+	if n, err := h.ts.ReconcileBackgroundJobs(ctx, ls.SessionID, present, now); err == nil && n > 0 {
+		slog.Info("background jobs: jobs the CLI no longer lists were closed", "jobs", n)
+	}
 }
