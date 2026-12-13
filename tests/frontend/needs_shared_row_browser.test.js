@@ -86,7 +86,7 @@ const team = 'row-' + Date.now().toString(36);
             assert.ok(await ev(`[...document.querySelectorAll('${T} .nl-group-head .ir-context')].every(m => !/tasks done/.test(m.textContent)) && !document.querySelector('${T} .nl-group-head .ir-prog')`), `${at}a goal's head carries no task progress in Needs you`);
             const prompt = items.find(r => /nl-permission/.test(r.cls)), goalB = heads.find(g => /Usage alerts/.test(g.title)), taskOf = tasks.find(t => /389/.test(t.key));
             assert.ok(prompt && prompt.depth === 2 && prompt.top > goalB.top && prompt.top > taskOf.top, `${at}the prompt sits under its goal, under its task ` + JSON.stringify([goalB, taskOf, prompt]));
-            if (mobile) M.assertGoalHeadHeight(rest, at, 90); // a goal head on a phone: its title, its counts and its strip (task #23867)
+            if (mobile) M.assertGoalHeadHeight(rest, at, 72); // a goal head on a phone: its title and its strip (task #23867; mock c504dec0 drops the count line and the chevron, task #26221)
             if (!mobile) {
                 M.assertLinedUp(rest.filter(r => !/nl-task/.test(r.cls)), at); M.assertBodyCap(rest, at);
                 assert.ok(await ev(`[...document.querySelectorAll('${T} .nl-task')].every(r => { const name = r.querySelector('.ir-mode-namecell') || r.querySelector('.ir-name'), kind = r.querySelector('.ir-kind'); const gap = name.getBoundingClientRect().left - kind.getBoundingClientRect().right; return gap >= 0 && gap <= 12; })`), `${at}task icon sits beside its actual name cell without empty columns (#24906 comment1521)`);

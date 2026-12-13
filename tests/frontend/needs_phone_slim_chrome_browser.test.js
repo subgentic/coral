@@ -79,14 +79,18 @@ const team = 'mobile-audit-' + Date.now().toString(36);
             assert.ok(m.qWord && m.qWordText === 'Lead Designer' && Math.abs((m.qWord.t + m.qWord.b) / 2 - (m.answer.t + m.answer.b) / 2) <= 4 && m.qWord.r <= m.answer.l, at + 'the question\'s meta line is "Lead Designer [Waiting] ... Answer": ' + JSON.stringify([m.qWord, m.qWordText, m.answer]));
             assert.deepEqual([m.qDot, m.qMeta, m.qTeam], [null, null, null], at + 'no avatar, no agent line of its own and no team on the question row');
             assert.deepEqual(m.news, [], at + 'no New chip in a pill row\'s strip (unread is the bold title)');
-            assert.deepEqual([m.fMore, m.fAgent], [null, null], at + 'the file row ends in its Review pill: no ⋯ and no avatar');
+            assert.ok(m.fMore && m.fAgent, at + 'the file row keeps its sender avatar and its ⋯ after Review (the ⋯ holds Save for later; the Operator\'s waiver is pending, task #26221): ' + JSON.stringify([m.fMore, m.fAgent]));
             assert.ok(m.g && m.gStatus && m.gCount === null && m.gChevron === null, at + 'the goal head is its title and status: no count line, no chevron: ' + JSON.stringify([m.g, m.gStatus, m.gCount, m.gChevron]));
             assert.ok(m.nav && m.nav.h <= 56, at + 'the bottom nav is 56 px: ' + JSON.stringify(m.nav));
         }
         // the goal still folds without its chevron: a tap on its title closes and opens it
         const QROW = `[...document.querySelectorAll('${T} .nl-row.nl-question')].some(r => /collapse the Version/.test(r.textContent) && r.getClientRects().length)`, GOPEN = `document.querySelector('${T} .ir-row.nl-goal').querySelector('[data-ir-ctl=open]').click(); true`;
+        const GEXP = `document.querySelector('${T} .ir-row.nl-goal [data-ir-ctl=open]').getAttribute('aria-expanded')`;
+        assert.equal(await ev(GEXP), 'true', 'the goal\'s title says the goal is open (aria-expanded), now it is the fold button');
         await ev(GOPEN); await waitFor(`!(${QROW})`, 'a tap on the goal\'s title folds it', 5000);
+        await waitFor(`${GEXP} === 'false'`, 'the folded goal\'s title says so (aria-expanded false)', 5000);
         await ev(GOPEN); await waitFor(QROW, 'a second tap opens it again', 5000);
+        await waitFor(`${GEXP} === 'true'`, 'the opened goal\'s title says so again', 5000);
         // Select is in the ⋯: it opens the selection, and the bar says Cancel while it is open
         await ev(`document.querySelector('#top-phone-bar .nl-phone-more-btn').click(); true`);
         await waitFor(`[...document.querySelectorAll('.nl-phone-more-menu .menu-item')].some(b => b.textContent.trim() === 'Select' && b.getClientRects().length)`, 'the ⋯ menu offers Select', 5000);
