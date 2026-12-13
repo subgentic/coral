@@ -182,7 +182,6 @@
 1	cost_charts.js	PAD.left + plotW / 2
 4	cost_charts.js	W
 1	cost_charts.js	areaPoints.join(' ')
-1	cost_dashboard.js	checked
 1	cost_charts.js	color
 1	cost_charts.js	formatBucketLabel(buckets[0].bucket)
 1	cost_charts.js	formatBucketLabel(buckets[Math.floor(n / 2)].bucket)
@@ -192,8 +191,23 @@
 2	cost_charts.js	points.join(' ')
 1	cost_charts.js	points[points.length - 1].split(',')[0]
 1	cost_charts.js	points[points.length - 1].split(',')[1]
+1	cost_dashboard.js	checked
+1	desktop_teams.js	closed?'':(allGroups.has(key)?own:own.slice(0,2)).map(s=>worker(s)).join('')
+1	desktop_teams.js	dot(s)
+1	desktop_teams.js	dot({...lead,working:t.agents.some(s=>s.working),waiting_for_input:!!attention.get(t.key)?.value})
+1	desktop_teams.js	groups(current,true)
+1	desktop_teams.js	groups(t)
+1	desktop_teams.js	mine.map(row).join('')
+1	desktop_teams.js	name
+1	desktop_teams.js	open?`<div class="desktop-team-workers">${groups(t)}</div>`:''
+1	desktop_teams.js	solo.map(s=>`<li class="desktop-solo-row">${worker(s)}<time>${esc(elapsed(s))}</time></li>`).join('')
+1	desktop_teams.js	worker(s)
 1	editions.js	ASK_MODES.map(([value, name, text]) => `<label class="editions-ask-opt"><input type="radio" name="editions-mod
 1	editions.js	switchRow({ label: 'Allow Hub auto-accept', labelClass: 'editions-auto-accept', attrs: ' data-cloud="allow-aut
+1	emoji_picker.js	EMOJI_CATEGORIES.map(cat => ` <div class="emoji-picker-category">${escapeHtml(cat.name)}</div> <div class="emo
+2	emoji_picker.js	cat.emojis.map(e => `<button class="btn btn-quiet btn-icon emoji-picker-btn" data-emoji="${escapeAttr(e)}">${e
+3	emoji_picker.js	e
+1	emoji_picker.js	filtered.map(e => `<button class="btn btn-quiet btn-icon emoji-picker-btn" data-emoji="${escapeAttr(e)}">${e}<
 1	event_row.js	durationChip(ev)
 1	event_row.js	formatClockTime(ev.created_at)
 1	event_row.js	icon.char
@@ -412,10 +426,6 @@
 1	session_state.js	group(usage, 'tt-usage')
 1	session_state.js	group(work, 'tt-work')
 1	session_state.js	ttUnread
-1	emoji_picker.js	EMOJI_CATEGORIES.map(cat => ` <div class="emoji-picker-category">${escapeHtml(cat.name)}</div> <div class="emo
-2	emoji_picker.js	cat.emojis.map(e => `<button class="btn btn-quiet btn-icon emoji-picker-btn" data-emoji="${escapeAttr(e)}">${e
-3	emoji_picker.js	e
-1	emoji_picker.js	filtered.map(e => `<button class="btn btn-quiet btn-icon emoji-picker-btn" data-emoji="${escapeAttr(e)}">${e}<
 1	settings_fill.js	label
 1	settings_nav.js	p.dataset.icon
 1	sidebar_groups.js	CHEVRON

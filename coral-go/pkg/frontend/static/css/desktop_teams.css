@@ -1,0 +1,46 @@
+/* #26271: desktop opt-in team rows, scoped away from the phone. */
+.desktop-team-choice, #desktop-team-identity, .desktop-team-header-actions, .desktop-team-roster, #desktop-team-needs { display: none; }
+@media (min-width: 640px) {
+ #desktop-team-needs { display: block; width: 100%; text-align: left; padding: 8px 16px; border: 0; background: var(--bg-tertiary); color: var(--warning); cursor: pointer; }
+ .desktop-team-choice { display: flex; align-items: center; gap: 8px; padding: 8px 0; color: var(--text-muted); }
+ .desktop-team-choice button { border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 4px 10px; background: var(--bg-tertiary); color: var(--text-primary); }
+ .desktop-team-choice [aria-pressed="true"] { background: var(--chat-human-bg); color: var(--link-text); }
+ .desktop-teams-list { padding: 4px 8px; }
+ .desktop-teams-section { display: flex; justify-content: space-between; gap: 6px; padding: 16px 8px 4px; color: var(--text-muted); font-size: var(--fs-sm); }
+ .desktop-teams-section strong { text-transform: uppercase; font-size: var(--fs-sm); }
+ .desktop-team-row { display: block; margin: 0 0 4px; }
+ .desktop-team-row.is-selected { background: var(--chat-human-bg); }
+ .desktop-team-line { display: flex; align-items: center; width: 100%; }
+ .desktop-team-line > button:first-child { display: flex; align-items: flex-start; flex: 1; gap: 8px; padding: 8px; min-width: 0; text-align: left; }
+ .desktop-team-line button, .desktop-worker, .desktop-worker-group > button, .desktop-team-page { border: 0; background: none; color: var(--text-primary); font: inherit; cursor: pointer; }
+ .desktop-team-line button:hover, .desktop-worker:hover, .desktop-team-page:hover { background: var(--bg-tertiary); border-radius: var(--radius-md); }
+ .desktop-team-line > button > span:not(.desktop-team-dot) { flex: 1; min-width: 0; }
+ .desktop-team-line strong, .desktop-worker strong { font-size: var(--fs-md); }
+ .desktop-team-line small, .desktop-worker small { display: block; color: var(--text-muted); font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+ .desktop-team-count { margin-left: 4px; }
+ .desktop-team-count, .desktop-team-computer, .desktop-team-line time { color: var(--text-muted); font-size: var(--fs-sm); font-weight: var(--fw-regular); }
+ .desktop-team-computer { border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0 3px; }
+ .desktop-team-line time { flex: none; padding-top: 2px; }
+ .desktop-team-fold { width: 28px; min-height: 32px; padding: 0; color: var(--text-muted); }
+ .desktop-team-dot { width: 8px; height: 8px; border: 1px solid var(--success); border-radius: 50%; flex: none; margin-top: 7px; }
+ .desktop-team-dot.working { background: var(--success); }
+ .desktop-team-dot.needs { background: var(--warning); border-color: var(--warning); }
+ .desktop-solo-row { display: flex; align-items: flex-start; }
+ .desktop-solo-row .desktop-worker { flex: 1; min-width: 0; }
+ .desktop-solo-row time { color: var(--text-muted); font-size: var(--fs-sm); padding: 10px 8px; }
+ .desktop-worker { display: flex; align-items: flex-start; gap: 8px; width: 100%; text-align: left; padding: 8px 12px; }
+ .desktop-worker > span:last-child { min-width: 0; }
+ .desktop-worker-group > button { padding: 6px 10px; color: var(--text-muted); font-size: var(--fs-sm); font-weight: var(--fw-strong); }
+ .desktop-team-workers { padding: 0 8px 4px 16px; }
+ .desktop-team-page { padding: 8px 12px; color: var(--link-text); }
+ .desktop-team-chat #terminal-header-identity { display: none; }
+ #desktop-team-identity { display: flex; flex-direction: column; min-width: 0; }
+ #desktop-team-identity strong { font-size: var(--fs-lg); }
+ #desktop-team-identity small { color: var(--text-muted); font-size: var(--fs-sm); }
+ .desktop-team-header-actions { display: flex; gap: 8px; margin-left: auto; }
+ .desktop-team-header-actions button { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+ .desktop-team-header-actions .material-icons { font-size: var(--fs-xl); }
+ .desktop-team-roster { display: block; position: absolute; top: 66px; right: 16px; z-index: 30; width: min(360px, calc(100vw - 32px)); max-height: 75vh; overflow: auto; padding: 12px; border: 1px solid var(--border-color); border-radius: var(--radius-lg); background: var(--bg-secondary); box-shadow: var(--shadow-lg); }
+ .desktop-team-roster header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 0 0 8px; border-bottom: 1px solid var(--border-color); }
+ .desktop-team-roster header small { width: 100%; color: var(--text-muted); }
+}
