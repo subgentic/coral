@@ -29,7 +29,7 @@ import (
 //
 // The Hub's answers (feedbackHubAnswer turns each into what the dialog says; nothing is retried):
 //
-//	202 {"id": "<16 hex>"}  sent: the Hub's mail provider took it
+//	202 {"id": "<16 hex>"}  stored: the Hub keeps it for its admin console (no mail is sent); the id is the reference to quote to have it deleted
 //	400 {"error"}           a refused report; with image parts, usually an image the Hub cannot take: too large for it, or one it cannot
 //	                        read (it refuses some progressive JPEGs from about 5.6 MP, and WebP and 16-bit PNG from about 11 MP, well
 //	                        under the 20 MP Coral checks), or images switched off on that Hub (CORAL_HUB_FEEDBACK_IMAGES)
@@ -37,7 +37,7 @@ import (
 //	413, 415                too large; not multipart
 //	429 + Retry-After       the Hub's limits, totals for all its users: 5 reports an hour, 15 a day and 10 images a day; a person may
 //	                        have to wait until the next day, so the dialog never promises a quick retry
-//	503 {"error"}           the Hub's mail provider failed
+//	503 {"error"}           the Hub could not take it now
 //
 // The message, the reply-to and the diagnostics are cleaned here to the Hub's own rules, so a person sees a refusal in the dialog rather than
 // from the Hub: the message without control, format and line/paragraph separator characters (cleanFeedbackText), the reply-to a bare
@@ -125,7 +125,7 @@ func feedbackHubAnswer(status int, hubWords string, images int, retryAfter strin
 	case status == http.StatusUnsupportedMediaType:
 		return feedbackHubOutcome{status: http.StatusBadGateway, code: "hub_unsupported", words: "This Coral and Coral Hub do not agree on how feedback is sent"}
 	case status == http.StatusServiceUnavailable:
-		return feedbackHubOutcome{status: http.StatusBadGateway, code: "hub_mail_failed", words: "Coral Hub could not pass the feedback on just now"}
+		return feedbackHubOutcome{status: http.StatusBadGateway, code: "hub_busy", words: "Coral Hub could not take the feedback just now"}
 	case status >= 400 && status < 500:
 		return feedbackHubOutcome{status: http.StatusBadGateway, code: "hub_refused", words: with("Coral Hub did not take the feedback")}
 	}

@@ -26,13 +26,17 @@ import (
 )
 
 // In-app feedback and bug reports (#620, the Operator's request): the dashboard's feedback icon opens a dialog whose Send posts here, and this Coral
-// forwards it to its Coral Hub, which mails it to Coral's makers. The browser never calls the Hub itself. It is a person's explicit action, apart from
+// forwards it to its Coral Hub, which stores it for Coral's makers to read in the Hub's admin console (no mail is sent). The browser never calls the Hub itself. It is a person's explicit action, apart from
 // telemetry: it is sent with CORAL_TELEMETRY_DISABLED=1 too, and only when Send is pressed. Nothing else about this computer goes with it: the
 // diagnostics are five named values, and only when the person leaves "Include diagnostics" ticked; images only when the person attaches them
 // (feedback_images.go). What the Hub receives is in feedback_hub_contract.go.
 
 // FeedbackEmail is the address the dialog's "Email us instead" link writes to (a mailto: the person's own mail app sends). Empty hides the link.
 const FeedbackEmail = "support@subgentic.ai"
+
+// feedbackMaxHubID caps the reference the Hub answers with (16 hex today): untrusted text, kept printable and short, shown after sending so the
+// person can quote it to have the report deleted. With none, no reference is shown.
+const feedbackMaxHubID = 64
 
 const (
 	feedbackMaxMessage        = 10000                                                              // characters, as the dialog counts them
@@ -118,7 +122,7 @@ type feedbackRequest struct {
 // multipart/form-data: that JSON in a "form" part and up to three "image" parts (the Hub gets it as its "report" part). 200 {"ok": true, "id"} when the Hub took
 // it; 400 for a bad form; 503 feedback_unavailable with no Hub; 429 rate_limited (this Coral's limit) or hub_rate_limited, with Retry-After when
 // known; 502 with the Hub's answer as a code (feedbackHubAnswer: hub_feedback_off, hub_image_refused, hub_too_large, hub_unsupported,
-// hub_mail_failed, hub_refused) or hub_unreachable. It is sent once: a failure is never retried here, so a slow Hub cannot get it twice.
+// hub_busy, hub_refused) or hub_unreachable. It is sent once: a failure is never retried here, so a slow Hub cannot get it twice.
 func (h *FeedbackHandler) Send(w http.ResponseWriter, r *http.Request) {
 	var req feedbackRequest
 	var raw [][]byte
@@ -229,7 +233,7 @@ func validateFeedback(req feedbackRequest) (feedbackHubRequest, string, string) 
 // cleanFeedbackText drops what a person cannot see but a mail reader may act on: control characters other than newline and tab (NUL, ESC,
 // BEL, CR, DEL, C1) and format characters (Cf: bidi overrides and isolates, zero-width spaces, BOM, soft hyphen), except the zero-width
 // joiner and non-joiner, which emoji sequences and some scripts need, and the line and paragraph separators U+2028 and U+2029, which the Hub
-// removes too (so what the person is told matches what the Hub takes). The message is passed on to Coral Hub, which mails it.
+// removes too (so what the person is told matches what the Hub takes). The message is passed on to Coral Hub, which stores it.
 func cleanFeedbackText(s string) string {
 	return strings.Map(func(c rune) rune {
 		switch {
@@ -309,7 +313,7 @@ func (h *FeedbackHandler) forward(ctx context.Context, report feedbackHubRequest
 		Error string `json:"error"`
 	}
 	_ = json.Unmarshal(raw, &reply)
-	return resp.StatusCode, feedbackHubText(reply.ID, 100), feedbackHubText(reply.Error, feedbackMaxHubWords), resp.Header.Get("Retry-After"), nil
+	return resp.StatusCode, feedbackHubText(reply.ID, feedbackMaxHubID), feedbackHubText(reply.Error, feedbackMaxHubWords), resp.Header.Get("Retry-After"), nil
 }
 
 // feedbackHubText is a string from the Hub fit to show: printable characters only, at most n of them.

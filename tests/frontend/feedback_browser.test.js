@@ -67,6 +67,7 @@ const EMAIL = 'feedback@example.com';
             included: [...d.querySelectorAll('.feedback-included-list li')].map(li => li.textContent), includedText: q('.feedback-included')?.textContent || '',
             send: shown(q('#feedback-send')), sendLabel: q('#feedback-send')?.textContent || '', mail: shown(q('#feedback-email')), href: q('#feedback-email')?.getAttribute('href') || '',
             note: shown(q('.feedback-unavailable')) ? q('.feedback-unavailable').textContent : '', status: q('.feedback-status')?.textContent || '', statusRole: q('.feedback-status')?.getAttribute('role') || '',
+            privacy: shown(q('#feedback-privacy')) ? q('#feedback-privacy').textContent : '', refEls: d.querySelectorAll('.feedback-reference *').length, hasRef: !!q('.feedback-reference'),
             done: q('.feedback-done')?.textContent || '', invalid: [...d.querySelectorAll('[aria-invalid="true"]')].map(n => n.id),
             images: shown(q('.feedback-images-box')), thumbs: [...d.querySelectorAll('.feedback-thumb img')].map(i => i.alt), addOff: !!q('#feedback-add-image')?.disabled,
             mailText: q('#feedback-email')?.textContent || '', imagesMsg: shown(q('#feedback-images-msg')) ? q('#feedback-images-msg').textContent : '' }; })()`;
@@ -99,15 +100,16 @@ const EMAIL = 'feedback@example.com';
         // 2. the real server: a dev build has no Coral Hub
         await open();
         let s = await dialog();
-        check('no Coral Hub (the real dev server): the dialog says sending needs Coral Hub, and has no Send', s.open && /needs Coral Hub/.test(s.note) && !s.send, JSON.stringify(s));
+        check('no Coral Hub (the real dev server): the dialog says sending needs Coral Hub, and has no Send nor the Hub\'s privacy line', s.open && /needs Coral Hub/.test(s.note) && !s.send && !s.privacy, JSON.stringify(s));
         check('no Coral Hub: Email us instead goes to the support address, and there is nothing to attach images to', s.mail && /^mailto:support@subgentic\.ai\?/.test(s.href) && !s.images, JSON.stringify(s));
         await close();
         check('closing gives focus back to the icon', await ev(`document.activeElement?.id`) === 'feedback-btn');
 
         // 3. with a Hub
-        stub = { post: { code: 200, body: { ok: true, id: 'FB-1234' } } };
+        stub = { post: { code: 200, body: { ok: true, id: 'FB-1234<b>x</b>' } } };
         await open();
         s = await dialog();
+        check('with a Hub, the send screen says what is sent, who reads it, for how long, that the Hub sends no email, and how to have it deleted (#674)', /What you send/.test(s.privacy) && /admin console/.test(s.privacy) && /up to 37 days/.test(s.privacy) && /Coral Hub sends no email/.test(s.privacy) && /quote the reference/.test(s.privacy), JSON.stringify(s));
         check('the form: Bug report or Feedback (Bug report first), the message focused, the counter, diagnostics ticked', JSON.stringify(s.kinds) === '["Bug report","Feedback"]' && s.kind === 'bug' && s.focus === 'feedback-message' && s.count === '0 / 10,000' && s.diag && s.send, JSON.stringify(s));
         check("What's included names exactly the five values, with this Coral's", JSON.stringify(s.included) === JSON.stringify(['Coral version: 9.9.9-test', 'Build tier: dev', 'Operating system and architecture: windows / amd64', 'Terminal backend: pty']), JSON.stringify(s.included));
         check("What's included says nothing else is sent, and that feedback is apart from telemetry", /no install ID, no file paths, no agent, session or board content, and no logs/.test(s.includedText) && /even when telemetry is turned off/.test(s.includedText), s.includedText);
@@ -149,12 +151,12 @@ const EMAIL = 'feedback@example.com';
         await waitFor(`!!document.querySelector('#feedback-dialog .feedback-done')`, 'the sent state', 10000);
         s = await dialog();
         check('Send posts the form as it stands, once', posts.length === 1 && JSON.stringify(posts[0]) === JSON.stringify({ kind: 'feedback', message: 'The new layout & search are great?', reply_to: 'person@example.com', include_diagnostics: false }), JSON.stringify(posts));
-        check('sent: thanks, and the Hub\'s reference', /Thank you\. Your feedback was sent\./.test(s.done) && /Reference: FB-1234/.test(s.done) && !s.send && !s.mail && s.focus !== 'feedback-send', JSON.stringify(s));
+        check('sent: thanks, and the Hub\'s reference as plain text, to quote for deletion', /Thank you\. Your feedback was sent\./.test(s.done) && s.done.includes('Reference: FB-1234<b>x</b>. Quote it to have this report deleted.') && s.refEls === 0 && !s.send && !s.mail && s.focus !== 'feedback-send', JSON.stringify(s));
         await shot('sent');
         await close();
 
         // 3b. images
-        stub = { post: { code: 200, body: { ok: true, id: 'FB-5678' } } };
+        stub = { post: { code: 200, body: { ok: true } } }; // no reference from the Hub: none is shown
         posts.length = 0;
         await open(); await type('feedback-message', 'Screenshot of the frozen terminal');
         // Files made in the page: a real small PNG, or any bytes of a given size and type.
@@ -196,6 +198,8 @@ const EMAIL = 'feedback@example.com';
         const sent = posts[0] || {};
         check('Send with images posts multipart: the form, then the two images as attached', posts.length === 1 && sent.multipart && sent.form?.message === 'Screenshot of the frozen terminal' && sent.form?.kind === 'bug'
             && JSON.stringify(sent.images.map(i => [i.name, i.file, i.type])) === '[["image","first shot.png","image/png"],["image","dropped.png","image/png"]]' && sent.images.every(i => i.size > 50), JSON.stringify(sent));
+        s = await dialog();
+        check('sent with no reference from the Hub: thanks, and no reference is made up', /was sent\./.test(s.done) && !s.hasRef && !/Reference/.test(s.done), JSON.stringify(s));
         await close();
         stub = { post: { code: 400, body: { error: 'An image has other data after the picture; save it again as PNG or JPEG and attach that', code: 'invalid', field: 'images' } } };
         await open(); await type('feedback-message', 'Another one'); await pick([['odd.png', 'image/png']]);

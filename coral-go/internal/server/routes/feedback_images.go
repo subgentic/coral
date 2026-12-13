@@ -5,7 +5,7 @@ import (
 )
 
 // Images attached to feedback (#620 revision 2): screenshots a person adds to a report. They are untrusted bytes from the browser and go on to
-// Coral Hub, which mails them, so each one is checked here from its own bytes (never its file name or the browser's type) and its metadata is
+// Coral Hub, which stores them, so each one is checked here from its own bytes (never its file name or the browser's type) and its metadata is
 // removed before it leaves this computer:
 //   - PNG, JPEG, GIF or WebP by the magic bytes; anything else (SVG, HTML, a PDF named .png) is refused.
 //   - A PNG, GIF or WebP must end where its picture ends (IEND, the trailer, the RIFF size): one with something appended (a ZIP or a page after

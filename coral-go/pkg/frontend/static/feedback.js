@@ -1,5 +1,6 @@
 /* Send feedback or a bug report (#620, the Operator's request): the top bar's feedback icon (and the phone menu's entry) opens this dialog. Send posts it to
- * this Coral (POST /api/feedback), which passes it on to its Coral Hub, and the Hub mails it to Coral's makers; the page never calls the Hub itself.
+ * this Coral (POST /api/feedback), which passes it on to its Coral Hub; the Hub stores it, sends no mail, and Coral's makers read it in the Hub's admin console.
+ * The page never calls the Hub itself.
  *   GET  /api/feedback  -> { available, email, diagnostics }   available: this Coral has a Coral Hub to send through; email: the "Email us instead" address ('' hides the link)
  *   POST /api/feedback  { kind, message, reply_to?, include_diagnostics } -> { ok, id } | { error, code[, field] }, a limit with Retry-After when known
  *                       with images: multipart, that JSON as the "form" part and up to three "image" parts
@@ -13,6 +14,9 @@ const MAIL_BODY_MAX = 1800; // a mailto: link longer than about 2,000 characters
 const KIND_WORDS = { bug: 'Bug report', feedback: 'Feedback' }; // the form's two types (the server takes the keys), Bug report first
 const KINDS = Object.entries(KIND_WORDS);
 const IMAGE_LIMITS = { max: 3, max_bytes: 5 * 1048576, types: ['image/png', 'image/jpeg', 'image/gif', 'image/webp'] }; // GET /api/feedback's, when it answers
+/** The send screen's privacy line (#674), what coral-hub asked the person to be told. Interim words: coral-hub's final wording drops in here. It is about
+ *  the Hub path only: "Email us instead" is the person's own mail. */
+export const PRIVACY_WORDS = 'What you send (your message, a reply-to email if you give one, any images, and the diagnostics if ticked) is stored by Coral Hub, where its operators read it in the admin console. It is kept for up to 37 days, and Coral Hub sends no email about it. To have it deleted, quote the reference shown after you send.';
 const kindWord = kind => (KIND_WORDS[kind] || KIND_WORDS.feedback).toLowerCase();
 
 /** When a limit ends, as the person reads a time: "3:45 PM", or with the day when it is not within the next 20 hours. */
@@ -46,7 +50,7 @@ export function errorWords(code, serverWords, hasEmail, retryAfter) {
         case 'hub_image_refused': return sentence(serverWords || 'Coral Hub could not take an attached image: it may be too large or unreadable') + ' You can send the feedback without the images.' + email;
         case 'hub_too_large': return 'Coral Hub found the feedback too large. Try fewer or smaller images.' + email;
         case 'hub_unsupported': return 'This Coral and Coral Hub do not agree on how feedback is sent. Updating Coral may fix it.' + email;
-        case 'hub_mail_failed': return 'Coral Hub could not pass the feedback on just now. Try again later.' + email;
+        case 'hub_busy': return 'Coral Hub could not take the feedback just now. Try again later.' + email;
         case 'hub_refused': return sentence(serverWords || 'Coral Hub did not take the feedback') + email;
         case 'offline': return 'Coral could not be reached. Check that it is running, then try again.' + email;
         default: return 'Coral Hub could not be reached. Try again in a moment.' + email;
@@ -156,7 +160,8 @@ export async function showFeedback(opener = document.activeElement) {
         ? 'Coral could not be reached, so feedback cannot be sent from here right now.' + (email ? ' You can email us instead.' : '')
         : 'Sending from Coral needs Coral Hub, which is off on this Coral.' + (email ? ' You can email us instead.' : ''));
     note.hidden = !unavailable;
-    body.append(kinds, msgLabel, msg, count, replyLabel, reply, replyHint, picsBox, diagRow, what, note, status, without);
+    const privacy = el('p', 'feedback-hint feedback-privacy', PRIVACY_WORDS); privacy.id = 'feedback-privacy'; privacy.hidden = unavailable; // shown only where Send goes through the Hub
+    body.append(kinds, msgLabel, msg, count, replyLabel, reply, replyHint, picsBox, diagRow, what, privacy, note, status, without);
 
     const foot = el('div', 'modal-footer feedback-footer');
     const mail = el('a', 'btn btn-quiet feedback-email', 'Email us instead'); mail.id = 'feedback-email'; mail.hidden = !email; mail.rel = 'noopener';
@@ -246,7 +251,7 @@ export async function showFeedback(opener = document.activeElement) {
         if (res?.ok && data.ok) {
             const done = el('div', 'modal-body feedback-done');
             done.append(el('p', 'feedback-done-title', `Thank you. Your ${kindWord(f.kind)} was sent.`));
-            if (data.id) done.append(el('p', 'feedback-hint', `Reference: ${data.id}`));
+            if (typeof data.id === 'string' && data.id) done.append(el('p', 'feedback-hint feedback-reference', `Reference: ${data.id.slice(0, 64)}. Quote it to have this report deleted.`)); // the Hub's, as text; none is made up
             done.setAttribute('role', 'status');
             body.replaceWith(done);
             send.remove(); mail.remove(); cancel.textContent = 'Close'; cancel.focus();

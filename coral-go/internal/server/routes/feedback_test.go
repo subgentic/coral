@@ -227,7 +227,7 @@ func TestFeedbackIsForwardedOnceWithOnlyWhatTheFormSays(t *testing.T) {
 	assert.Equal(t, map[string]any{"kind": "feedback", "message": "Nice", "client": "coral"}, hub.body, "unticked: no diagnostics; no reply-to when none is given")
 	assert.Equal(t, "Coral", hub.agent)
 
-	// Characters a person cannot see but a mail reader may act on are dropped before the Hub mails the message; newlines, tabs, emoji
+	// Characters a person cannot see but a mail reader may act on are dropped before the message goes to the Hub; newlines, tabs, emoji
 	// sequences (zero-width joiner) and ordinary text in any script are kept.
 	rec = postFeedback(h, map[string]any{"kind": "bug", "message": "one\u2028two\u2029three"})
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
@@ -248,7 +248,7 @@ func TestFeedbackHubAnswersBecomeClearErrorsAndAreNotRetried(t *testing.T) {
 	}{
 		{http.StatusTooManyRequests, `{"error":"slow down"}`, http.StatusTooManyRequests, "hub_rate_limited", "taking no more feedback for now"},
 		{http.StatusInternalServerError, `oops`, http.StatusBadGateway, "hub_unreachable", ""},
-		{http.StatusServiceUnavailable, `{"error":"the mail could not be sent"}`, http.StatusBadGateway, "hub_mail_failed", "could not pass the feedback on"},
+		{http.StatusServiceUnavailable, `{"error":"busy"}`, http.StatusBadGateway, "hub_busy", "could not take the feedback just now"},
 		{http.StatusBadRequest, `{"error":"message\u0007 too\nlong"}`, http.StatusBadGateway, "hub_refused", "message toolong"},
 		{http.StatusNotFound, `404 page not found`, http.StatusBadGateway, "hub_feedback_off", "not taking feedback yet"},
 		{http.StatusRequestEntityTooLarge, `{"error":"too large"}`, http.StatusBadGateway, "hub_too_large", "too large"},
@@ -345,7 +345,7 @@ func TestFeedbackHubTextIsPrintableAndShort(t *testing.T) {
 }
 
 // Feedback is the Operator's: an agent's token is refused on both routes before the handler (operatorOnlyRoutes), so an agent cannot read
-// the diagnostics or send mail through Coral Hub in the Operator's name; the dashboard, with no agent token, reaches both.
+// the diagnostics or send feedback through Coral Hub in the Operator's name; the dashboard, with no agent token, reaches both.
 func TestFeedbackRoutesRefuseAnAgentToken(t *testing.T) {
 	hub, ts := newFakeFeedbackHub(t, http.StatusAccepted, `{"id":"fb-1"}`)
 	h := feedbackHandlerFor(ts)
@@ -439,4 +439,20 @@ func TestFeedbackSentAsJSONReachesTheHubAsMultipart(t *testing.T) {
 	assert.True(t, strings.HasPrefix(hub.header.Get("Content-Type"), "multipart/form-data; boundary="))
 	assert.Equal(t, []string{"report application/json"}, hub.parts, "one report part and no image parts")
 	assert.Equal(t, "sent again without the screenshot", hub.body["message"])
+}
+
+// #674: the Hub's reference is untrusted text. It reaches the dialog printable and at most feedbackMaxHubID characters, and with no id from the
+// Hub none is made up.
+func TestFeedbackHubReferenceIsCleanedCappedAndNeverInvented(t *testing.T) {
+	for _, c := range []struct{ hub, want string }{
+		{`{"id":"0123456789abcdef"}`, "0123456789abcdef"},
+		{`{"id":"ab\u001b[31mcd\u0007\u200eef"}`, "ab[31mcdef"},
+		{`{"id":"` + strings.Repeat("x", 500) + `"}`, strings.Repeat("x", feedbackMaxHubID)},
+		{`{}`, ""},
+	} {
+		_, ts := newFakeFeedbackHub(t, http.StatusAccepted, c.hub)
+		rec := postFeedback(feedbackHandlerFor(ts), map[string]any{"kind": "feedback", "message": "hello", "include_diagnostics": false})
+		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+		assert.Equal(t, c.want, feedbackReply(t, rec)["id"], c.hub)
+	}
 }
