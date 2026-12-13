@@ -1,5 +1,6 @@
 // Light and dark, desktop and phone, of every shared list bar and the Inbox (#4851): each panel is put on screen with its bar's menu open where it has one, in each theme (the way the
 // dashboard sets it: settings_core's applyTheme) at 1440 and 390 px, and audited (helpers/contrast.js): text 4.5:1 (3:1 large), the borders of the controls 3:1, the focus ring 3:1. A picture of
+// cdp-timeout: 600 (about 60 s at CPU x1 on a Mac for 11 panels x 2 widths x 2 themes; the gate's --stress runs at CPU x4, about 4 minutes, and the 180 s default killed every run: task #26238)
 // each state goes to CORAL_SCREENSHOT_DIR when it is set. Panels: Inbox (Needs you, Saved for later), the Saved sidebar, Servers, the agent list, Tasks, Board search, Team Artifacts, Activity,
 // History events. Real isolated server, stubbed where a panel needs a hub or a feed (as its own suite does). Drives Chrome over CDP through agent_view_harness.js.
 const assert = require('node:assert/strict');
