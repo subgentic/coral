@@ -28,7 +28,7 @@ const { coralReady } = require('./helpers/wait');
     };
     const ROWS = `[...document.querySelectorAll('.session-group-item[data-session-id]')].filter(r => r.getClientRects().length)`;
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE });
 
         console.log('1. Desktop: the end of a long name stays visible');
         await open(1280, 800, false);
@@ -58,6 +58,7 @@ const { coralReady } = require('./helpers/wait');
         await open(390, 844, true);
         const ph = await ev(`${ROWS}.map(r => { const l = r.querySelector('.session-label'), t = r.querySelector('.sln-tail'); const lr = l.getBoundingClientRect(), tr = t ? t.getBoundingClientRect() : null; return { display: getComputedStyle(l).display, tailIn: tr ? tr.width > 0 && tr.right <= lr.right + 1 : null, sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })`);
         assert.ok(ph.length === NAMES.length && ph.every(p => p.sideways <= 0 && (p.tailIn === null || p.tailIn)), JSON.stringify(ph));
+        await ev(`document.querySelector('[data-on-click="phone-teams-search"]').click(); true`);
         const box = await ev(`(() => { const i = document.querySelector('#mobile-search-row input'); const r = i && i.getBoundingClientRect(); return i ? { h: Math.round(r.height), w: Math.round(r.width), label: i.getAttribute('aria-label'), type: i.type, inside: r.left >= 0 && r.right <= innerWidth, shown: r.width > 0 } : null; })()`);
         assert.ok(box && box.shown && box.h >= 44 && /^Search agents/.test(box.label) && box.type === 'search' && box.inside, 'the Agents page has a visible Search agents box that is a 44 px target: ' + JSON.stringify(box));
 

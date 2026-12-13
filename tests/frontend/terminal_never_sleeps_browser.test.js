@@ -11,7 +11,7 @@ const GONE = 'term-gone-id', OLD = 'term-old-id';
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const { Input } = client;
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE });
         await Page.navigate({ url: BASE }); await Page.loadEventFired(); await install();
         await ev(`localStorage.clear(); true`);
         await ev(`(() => {

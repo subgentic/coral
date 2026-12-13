@@ -30,7 +30,7 @@ const { framesJs } = require('./helpers/wait');
         for (const [k, sel] of Object.entries(${JSON.stringify(PARTS)})) { const e = li.querySelector(sel); if (!e || !e.getClientRects().length) continue; const b = e.getBoundingClientRect(); out[k] = [b.left - r.left, b.top - r.top, b.width, b.height].map(v => Math.round(v * 2) / 2); }
         return out; })()`);
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE });
         await Page.addScriptToEvaluateOnNewDocument({ source: `try { localStorage.setItem('coral-show-task', 'true'); localStorage.setItem('coral-group-team', 'true'); localStorage.setItem('coral-group-task', 'false'); localStorage.setItem('coral-teams-show-all', 'true'); localStorage.setItem('coral-sleeping-expanded:sleepy-team', 'true'); } catch (e) {}` });
         for (const [w, mobile] of [[1280, false], [390, true]]) {
             for (const model of ['true', 'false']) {
