@@ -246,6 +246,7 @@ export function needsLedger(cfg) {
         const agent = agentOf(row); if (agent) m.agent = agent;
         const node = modeRows.rowOf(m).row; importOnce('./glossary.js').then(g => g.decorateGlossary(node, { server: cfg.server(row), board: about(row).team }, { selector: '.ir-name,.ir-quote-line,.ir-body' })).catch(() => {}); checks.push({ input: alias(node, m, fresh), items: [row] });
         if (file) cfg.dragFile?.(node, row); // a file row dragged onto Saved is saved (#11641)
+        if (inline && isQuestion && agent?.name) node.querySelector(':scope > .ir-side > .ir-agent')?.append(el('span', 'nl-agent-word', agent.name)); // a phone's question row names its agent at the start of its one meta line (task #26221, mock c504dec0); hidden elsewhere
         return node;
     }
     function taskNode(server, a, kids, facts, team) { // Show tasks On: a task grouping header over its items; status from taskFacts (#24906)
