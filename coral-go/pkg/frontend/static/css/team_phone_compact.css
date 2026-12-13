@@ -16,7 +16,7 @@
     #team-page-more-menu .team-more-add { display: block !important; }
     #team-tabs-row { min-height: 38px; }
     #team-page-view #team-tabs-row > #team-tabs { padding: 0 4px; }
-    #team-tabs-row #team-tabs .team-tab, #team-tabs-row > .team-tab-more { min-height: 38px; padding-inline: 8px; font-size: var(--fs-md); }
+    #team-tabs-row #team-tabs .team-tab, #team-tabs-row > .team-tab-more { min-height: 38px; padding-inline: 8px; font-size: var(--fs-md); flex-shrink: 0; } /* end space must not shrink the tabs just measured */
     #team-tabs [data-tab="needs"] .team-tab-count[data-positive] { display: inline-flex; align-items: center; justify-content: center; min-width: 16px; width: auto; padding: 0 4px; margin-left: 4px; border-radius: var(--radius-xl); color: var(--warning); background: var(--bg-tertiary); }
     #team-page-view:not(.team-search-open) .list-bar-search-wrap { display: none; }
     #team-page-view .team-panel .list-bar-search-row { gap: var(--toolbar-gap); flex-wrap: nowrap; align-items: center; min-height: var(--control-height); }

@@ -52,6 +52,11 @@ const TEAM = `qa-hdr-${Date.now() % 100000}`;
                 if (await ev(`!document.getElementById('team-tab-${tab}').getClientRects().length`)) assert.equal(t.scrollLeft, 0, at + `${tab} lives in More: visible tabs start at the strip edge`);
                 assert.deepEqual(t.clipped, [], at + `with ${tab} open no tab starts half-hidden at the strip's left edge: ` + JSON.stringify(t));
             }
+            await ev(`document.documentElement.style.fontSize = '32px'; window.openTeamPage(${JSON.stringify(TEAM)}, { tab: 'tasks' }).then(() => true)`);
+            const large = await clipped();
+            assert.deepEqual(large.clipped, [], at + 'large-text overflow still starts on a whole tab: ' + JSON.stringify(large));
+            assert.equal(await ev(`(() => { const s=document.getElementById('team-tabs').getBoundingClientRect(), t=document.getElementById('team-tab-tasks').getBoundingClientRect(); return t.left >= s.left-1 && t.right <= s.right+1; })()`), true, at + 'the selected tab stays whole when end space is needed');
+            await ev(`document.documentElement.style.fontSize = ''; true`);
         }
     } finally { await removeBoards?.(ev, [TEAM]).catch?.(() => {}); await client.close(); }
     console.log('PASS the team header line is whole and the tab strip starts clean on a phone');

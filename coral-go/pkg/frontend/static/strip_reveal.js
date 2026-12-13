@@ -15,9 +15,10 @@ export function revealInStrip(strip, tab) {
     const at = t => { const r = t.getBoundingClientRect(); return { l: r.left - sr.left + strip.scrollLeft, r: r.right - sr.left + strip.scrollLeft }; };
     const view = strip.clientWidth, a = at(tab);
     let target = 0;
-    if (a.r > view - padR) {
+    // A compact tab can overlap the inset by a subpixel without overflowing.
+    if (a.r > view - padR + (innerWidth < 640 ? 1 : 0)) {
         const first = tabs.find(t => a.r - at(t).l <= view - padL - 32); // 32 px: the fade at the strip's left edge
-        target = Math.max(0, (first ? at(first).l : a.l) - padL);
+        target = Math.max(0, (first ? at(first).l : a.l) - (innerWidth < 640 ? 0 : padL));
     }
     const max = strip.scrollWidth - view;
     if (target > max) strip.style.paddingInlineEnd = `${padR + target - max}px`;
