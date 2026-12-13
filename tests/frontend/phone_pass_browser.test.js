@@ -131,8 +131,14 @@ const LONG = 'worktree-agent-a1b2c3d4e5f60718/feature/calm-the-dashboard-remove-
             for (const [id, title] of [['Boss', 'Orchestrator'], ['Dev One', 'Developer']]) await ev(`fetch('/api/board/${TEAM}/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: ${JSON.stringify(JSON.stringify({ subscriber_id: id, job_title: title, session_name: id.toLowerCase().replace(' ', '-') + '-session' }))} }).then(r => r.status)`);
             await scene(); await settle(700);
             const MODE = '#mobile-session-list .board-card-header [data-on-click="team-working-mode"]';
-            await tapUntil('#mobile-session-list .board-card-header .group-kebab-btn', `(() => { const e = document.querySelector(${JSON.stringify(MODE)}); return !!e && e.getClientRects().length > 0; })()`, 'the team menu');
-            await tapUntil(MODE, `!!document.querySelector('#team-settings-workspace #team-settings-health [name=on]')`, 'the settings page'); await settle(500);
+            const KEBAB = '#mobile-session-list .board-card-header .group-kebab-btn', MODE_SHOWN = `(() => { const e = document.querySelector(${JSON.stringify(MODE)}); return !!e && e.getClientRects().length > 0; })()`;
+            // The menu can close again under a redraw (the sign-in notice drawing above the list): open it, tap its item, and open it again when it is gone.
+            for (let n = 0; ; n++) {
+                if (!await ev(MODE_SHOWN)) await tapUntil(KEBAB, MODE_SHOWN, 'the team menu');
+                await tapSel(MODE);
+                try { await waitFor(`!!document.querySelector('#team-settings-workspace #team-settings-health [name=on]')`, 'the settings page', 4000); break; } catch (e) { if (n === 4) throw e; }
+            }
+            await settle(500);
             await audit(`${tag} Team settings, Workflow`, '#team-settings-workspace');
             for (const [sec, name] of [['health', 'Health check'], ['messaging', 'Messaging'], ['prompts', 'Prompts']]) { const found = await ev(`(() => { const page = document.querySelector('#team-settings-workspace'); const tab = [...page.querySelectorAll('[role=tab]')].find(t => t.offsetParent && t.textContent.trim() === ${JSON.stringify(name)}); if (tab) { tab.click(); return true; } const sel = [...page.querySelectorAll('select')].find(x => x.offsetParent && x.getAttribute('aria-label') === 'Team settings group'); const o = sel && [...sel.options].find(x => x.textContent === ${JSON.stringify(name)}); if (o) { sel.value = o.value; sel.dispatchEvent(new Event('change', { bubbles: true })); } return !!o; })()`); if (!found) throw new Error(`${tag} Team settings: neither the ${name} tab nor the group selector's option is there`); await waitFor(`!!document.querySelector('#team-settings-workspace .settings-pane[data-section="${sec}"]:not([hidden])')`, `${tag} the ${name} pane to be the one shown`, 8000); await settle(500); await audit(`${tag} Team settings, ${sec}`, '#team-settings-workspace'); }
             // 4. the preview, in the sheet and full screen
