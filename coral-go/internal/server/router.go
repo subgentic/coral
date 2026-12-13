@@ -456,8 +456,10 @@ func (s *Server) registerSessions(r *chi.Mux, h *routeHandlers) {
 	r.Get("/api/sessions/live/{name}/chat", sessHandler.Chat)
 	r.Get("/api/sessions/live/{name}/attachment/{ref}", sessHandler.ChatAttachment) // a pasted image of the chat, for its chip (#5032)
 	r.Get("/api/sessions/live/{name}/info", sessHandler.Info)
-	r.Get("/api/sessions/live/{name}/loaded-skills", sessHandler.AgentLoadedSkills) // #13208: the skills the agent LOADED through skills get (a record, not a folder scan), read-only
-	r.Get("/api/sessions/live/{name}/mcp-servers", sessHandler.AgentMCPServers)     // #9769: which MCP servers the agent has configured, read-only
+	r.Get("/api/sessions/live/{name}/background-jobs", sessHandler.BackgroundJobs)                  // one agent's background jobs (task #26260)
+	r.Get("/api/sessions/live/{name}/background-jobs/{id}/output", sessHandler.BackgroundJobOutput) // the end of a job's output file, redacted; the job by id alone
+	r.Get("/api/sessions/live/{name}/loaded-skills", sessHandler.AgentLoadedSkills)                 // #13208: the skills the agent LOADED through skills get (a record, not a folder scan), read-only
+	r.Get("/api/sessions/live/{name}/mcp-servers", sessHandler.AgentMCPServers)                     // #9769: which MCP servers the agent has configured, read-only
 	r.Get("/api/sessions/live/{name}/files", sessHandler.Files)
 	r.Get("/api/sessions/live/{name}/memory", sessHandler.ListMemory)      // an agent's instruction and memory files (#7454): the Operator's, never through the Hub
 	r.Get("/api/sessions/live/{name}/memory/{id}", sessHandler.ReadMemory) // one of them as text, by an id the list issued
