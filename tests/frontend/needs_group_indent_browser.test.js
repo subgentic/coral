@@ -275,7 +275,13 @@ const team = 'indent-' + Date.now().toString(36);
                 assert.ok(hover.hovered && hover.btnVis === 'visible', `${at}Compact goal row shows Open goal on hover: ${JSON.stringify(hover)}`);
                 assert.ok(!hover.overlap || hover.timeVis === 'hidden', `${at}Compact Open goal never covers a visible time: ${JSON.stringify(hover)}`);
                 const ask = await ev(`(() => { const r = document.querySelector('${T} .nl-question'), b = r.querySelector('.nl-answer-only button'), t = r.querySelector('.ir-time'); const br = b.getBoundingClientRect(), tr = t.getBoundingClientRect(); return { btnVis: getComputedStyle(b).visibility, timeVis: getComputedStyle(t).visibility, overlap: br.left < tr.right && br.right > tr.left }; })()`);
-                assert.ok(ask.btnVis === 'visible' && (!ask.overlap || ask.timeVis === 'hidden'), `${at}Compact Answer never shows over a visible time: ${JSON.stringify(ask)}`);
+                // task #26216 (the Operator's v2.1.45 report): with a mouse, a question's Answer shows only while its row is hovered or focused; at rest the row shows its Updated time.
+                assert.ok(ask.btnVis === 'hidden' && ask.timeVis === 'visible', `${at}Compact Answer stays hidden at rest and the time shows: ${JSON.stringify(ask)}`);
+                const qp = await ev(`(() => { const r = document.querySelector('${T} .nl-question .ir-name').getBoundingClientRect(); return { x: Math.round(r.left + 10), y: Math.round(r.top + r.height / 2) }; })()`);
+                await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: qp.x, y: qp.y });
+                await ev(framesJs(3));
+                const askHover = await ev(`(() => { const r = document.querySelector('${T} .nl-question'), b = r.querySelector('.nl-answer-only button'), t = r.querySelector('.ir-time'); const br = b.getBoundingClientRect(), tr = t.getBoundingClientRect(); return { hovered: r.matches(':hover'), btnVis: getComputedStyle(b).visibility, timeVis: getComputedStyle(t).visibility, overlap: br.left < tr.right && br.right > tr.left }; })()`);
+                assert.ok(askHover.hovered && askHover.btnVis === 'visible' && (!askHover.overlap || askHover.timeVis === 'hidden'), `${at}Compact Answer shows on hover and never over a visible time: ${JSON.stringify(askHover)}`);
                 await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: 2, y: 2 });
                 await ev(framesJs(2));
                 assert.equal(await ev(`getComputedStyle(document.querySelector('${T} .nl-group-head.nl-goal .ir-time')).visibility`), 'visible', `${at}Compact goal time is back at rest`);
