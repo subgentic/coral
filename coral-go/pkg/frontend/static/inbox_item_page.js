@@ -17,6 +17,12 @@ export function mountInboxItem(host, { kind, team, id, back, onChanged, backLabe
         link.href = teamURL; link.setAttribute('data-route', ''); link.setAttribute('aria-label', `Open ${keyLabel(team)} on team page`);
         row.append(backButton(), link); return row;
     };
+    // A task this viewer cannot read (#26242): no Try again (another read gets the same answer), and a way back to Needs you.
+    const notAvailable = () => {
+        const row = el('div', 'goal-back-row'), needs = el('a', 'btn btn-small inbox-needs-link', 'Open Needs you');
+        needs.href = build({ view: 'inbox-folder', folder: 'needs' }); needs.setAttribute('data-route', '');
+        row.append(backButton()); host.replaceChildren(row, el('p', 'goals-note', "This task isn't available to you."), needs);
+    };
     async function load() {
         host.replaceChildren(links(), el('p', 'goals-note', 'Loading…'));
         try {
@@ -43,8 +49,10 @@ export function mountInboxItem(host, { kind, team, id, back, onChanged, backLabe
                 personalPanel = I.mountInbox(panel, adapter, { region: false, only: { project: team, id } });
             } else if (task) {
                 const m = await importOnce('./team_tasks_page.js');
-                const full = await m.readTask(team, id);
+                let failed = false;
+                const full = await m.readTask(team, id, null, () => { failed = true; });
                 if (disposed) return;
+                if (!full && !failed && isCloud()) { notAvailable(); return; } // a 404 or a refused read on the Hub (#26242): the same words for both, so the page never says the task exists
                 if (!full) throw new Error('This task could not be read.');
                 m.renderTaskPage(host, full, { project: team, backLabel: backLabel || 'Tasks', onBack: back, onChanged, teamLink: teamURL,
                     openGoal: goal => go({ view: 'inbox-goals', sub: 'goals', id: team, item: Number(goal) }, { from: `#${full.id} ${full.title}` }), // the goal opens in the Inbox, Back returns to the task (#8861)
