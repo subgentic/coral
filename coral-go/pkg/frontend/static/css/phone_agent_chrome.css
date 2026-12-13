@@ -2,35 +2,35 @@
 @media (max-width: 639px) {
     body.live-session-active:not(.popout-mode) .phone-nav { display: none !important; }
     body.phone-nav-on.live-session-active:not(.popout-mode):not(#_) .layout { padding-bottom: 0; }
-    #live-session-view .terminal-header[data-phone-mode]:not(#_) { height: calc(48px + env(safe-area-inset-top, 0px)); min-height: calc(48px + env(safe-area-inset-top, 0px)); flex-wrap: nowrap; align-items: center; padding-left: 8px; padding-right: 8px; gap: 0; }
-    #live-session-view .terminal-header[data-phone-mode]:not(#_)::before { display: none; }
-    #live-session-view .terminal-header[data-phone-mode]:not(#_) .terminal-header-left { align-self: center; align-items: center; }
-    #live-session-view .terminal-header[data-phone-mode]:not(#_) .terminal-header-actions > * { display: none !important; }
-    #live-session-view .terminal-header[data-phone-mode]:not(#_) .terminal-header-actions > .phone-agent-more,
-    #live-session-view .terminal-header[data-phone-mode]:not(#_) #popout-panel-toggle-btn,
-    #live-session-view .terminal-header[data-phone-mode="terminal"]:not(#_) #terminal-fit-width-btn:not([hidden]),
-    #live-session-view .terminal-header[data-phone-mode="chat"]:not(#_) #live-view-switch:not([hidden]) { display: inline-flex !important; flex: 0 0 44px; width: 44px; min-width: 44px; height: 44px; min-height: 44px; order: 2; align-items: center; justify-content: center; margin: 0; padding: 0; }
-    #live-session-view .terminal-header[data-phone-mode]:not(#_) [data-word]::before { display: none; }
-    #live-session-view .terminal-header[data-phone-mode]:not(#_) .phone-agent-more { position: relative; order: 3; }
-    #live-session-view .terminal-header[data-phone-mode]:not(#_) #popout-panel-toggle-btn { order: 3; }
-    #live-session-view .terminal-header[data-phone-mode]:not(#_) .terminal-header-actions > .phone-agent-more { order: 4; }
-    #command-pane { --phone-command-pill-radius: 999px; padding: 0; } /* approved terminal mock: a pill for Ctrl+C */
-    #command-pane > .command-pane-toolbar:not(#_) { padding: 0; }
-    #command-pane .mobile-send-btn, #command-pane .mobile-send-options-btn { width: 44px; min-width: 44px; height: 44px; min-height: 44px; }
-    #command-pane textarea { height: 44px; min-height: 44px !important; padding: 9px 12px; }
-    #phone-agent-more-btn { width: 44px; height: 44px; border: 0; background: none; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
-    #phone-agent-more-btn svg { width: 20px; height: 20px; }
-    #live-session-view .phone-agent-menu { right: 0; left: auto; max-width: calc(100vw - 16px); max-height: calc(100dvh - 64px); overflow-y: auto; }
-    .phone-terminal-context { white-space: normal; overflow-wrap: anywhere; padding: 8px 12px; color: var(--text-muted); font-size: var(--fs-sm); }
-    #live-session-view .terminal-header[data-phone-mode="terminal"]:not(#_) #terminal-status-dot { display: none; }
-    #live-session-view .terminal-header[data-phone-mode="terminal"]:not(#_) .phone-terminal-connection { display: inline-block; width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; background: var(--warning); }
-    #live-session-view .terminal-header[data-phone-mode="terminal"]:not(#_) .phone-terminal-connection[data-state="connected"] { background: var(--success); }
-    #live-session-view .terminal-header[data-phone-mode]:not(#_) #terminal-header-context { display: none !important; }
-    #live-session-view .terminal-header[data-phone-mode]:not(#_) .terminal-session-label { line-height: var(--lh-label); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    #live-session-view .terminal-header[data-phone-mode="terminal"]:not(#_) .terminal-session-label { font-weight: var(--fw-strong); }
-    #live-session-view #terminal-statusbar { display: none !important; }
-    #command-pane:not(.chat-mode) .phone-terminal-interrupt { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 8px; border-radius: var(--phone-command-pill-radius); flex: 0 0 auto; }
-    #command-pane:not(.chat-mode) .attach-image-btn, #command-pane:not(.chat-mode) .mobile-send-more { display: none !important; }
-    #command-pane:not(.chat-mode) #command-input { padding-right: 12px !important; min-height: 44px !important; height: 44px; }
-    #command-pane .command-pane-body { padding: 3px 8px 4px !important; gap: 6px; }
+    body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode]:not(#_) { height: calc(48px + env(safe-area-inset-top, 0px)); min-height: calc(48px + env(safe-area-inset-top, 0px)); flex-wrap: nowrap; align-items: center; padding-left: 8px; padding-right: 8px; gap: 0; }
+    body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode]:not(#_)::before { display: none; }
+    body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode]:not(#_) .terminal-header-left { align-self: center; align-items: center; }
+    body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode]:not(#_) .terminal-header-actions > * { display: none !important; }
+    body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode]:not(#_) .terminal-header-actions > .phone-agent-more,
+    body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode]:not(#_) #popout-panel-toggle-btn,
+    body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode="terminal"]:not(#_) #terminal-fit-width-btn:not([hidden]),
+    body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode="chat"]:not(#_) #live-view-switch:not([hidden]) { display: inline-flex !important; flex: 0 0 44px; width: 44px; min-width: 44px; height: 44px; min-height: 44px; order: 2; align-items: center; justify-content: center; margin: 0; padding: 0; }
+    body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode]:not(#_) [data-word]::before { display: none; }
+    body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode]:not(#_) .phone-agent-more { position: relative; order: 3; }
+    body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode]:not(#_) #popout-panel-toggle-btn { order: 3; }
+    body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode]:not(#_) .terminal-header-actions > .phone-agent-more { order: 4; }
+    body:not(.popout-mode) #command-pane { --phone-command-pill-radius: 999px; padding: 0; } /* approved terminal mock: a pill for Ctrl+C */
+    body:not(.popout-mode) #command-pane > .command-pane-toolbar:not(#_) { padding: 0; }
+    body:not(.popout-mode) #command-pane .mobile-send-btn, body:not(.popout-mode) #command-pane .mobile-send-options-btn { width: 44px; min-width: 44px; height: 44px; min-height: 44px; }
+    body:not(.popout-mode) #command-pane textarea { height: 44px; min-height: 44px !important; padding: 9px 12px; }
+    body:not(.popout-mode) #phone-agent-more-btn { width: 44px; height: 44px; border: 0; background: none; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+    body:not(.popout-mode) #phone-agent-more-btn svg { width: 20px; height: 20px; }
+    body:not(.popout-mode) #live-session-view .phone-agent-menu { right: 0; left: auto; max-width: calc(100vw - 16px); max-height: calc(100dvh - 64px); overflow-y: auto; }
+    body:not(.popout-mode) .phone-terminal-context { white-space: normal; overflow-wrap: anywhere; padding: 8px 12px; color: var(--text-muted); font-size: var(--fs-sm); }
+    body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode="terminal"]:not(#_) #terminal-status-dot { display: none; }
+    body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode="terminal"]:not(#_) .phone-terminal-connection { display: inline-block; width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; background: var(--warning); }
+    body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode="terminal"]:not(#_) .phone-terminal-connection[data-state="connected"] { background: var(--success); }
+    body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode]:not(#_) #terminal-header-context { display: none !important; }
+    body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode]:not(#_) .terminal-session-label { line-height: var(--lh-label); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    body:not(.popout-mode) #live-session-view .terminal-header[data-phone-mode="terminal"]:not(#_) .terminal-session-label { font-weight: var(--fw-strong); }
+    body:not(.popout-mode) #live-session-view #terminal-statusbar { display: none !important; }
+    body:not(.popout-mode) #command-pane:not(.chat-mode) .phone-terminal-interrupt { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 8px; border-radius: var(--phone-command-pill-radius); flex: 0 0 auto; }
+    body:not(.popout-mode) #command-pane:not(.chat-mode) .attach-image-btn, body:not(.popout-mode) #command-pane:not(.chat-mode) .mobile-send-more { display: none !important; }
+    body:not(.popout-mode) #command-pane:not(.chat-mode) #command-input { padding-right: 12px !important; min-height: 44px !important; height: 44px; }
+    body:not(.popout-mode) #command-pane .command-pane-body { padding: 3px 8px 4px !important; gap: 6px; }
 }
