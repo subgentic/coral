@@ -2,6 +2,7 @@
 // On a task / No task from the live row's board_task (a row shows #id title, "queued" when the task has not started) and follows a task being assigned or finished. The Operator's approved mock v4.
 // Run against an isolated dev server, on the harness's stand-in agents and two computers.
 const assert = require('node:assert/strict');
+const { TOUCH_AREA } = require('./helpers/touch_area');
 const fs = require('node:fs');
 const { framesJs } = require('./helpers/wait');
 const { connect } = require('./agent_view_harness');
@@ -55,7 +56,7 @@ const { connect } = require('./agent_view_harness');
    assert.equal(await ev(`!!document.querySelector('#${barId} select[data-group-by]')`), false, 'the Status | Team select is gone');
    assert.equal(await ev(`!!document.querySelector('[data-display-input="group"]')`), false, 'so is the Display panel\'s Group by computer switch');
    assert.ok(await ev(`!!document.querySelector('${root} .status-head, ${root} .status-more')`) && !(await ev(`!!document.querySelector('${root} .status-sub, ${root} .session-team-group')`)), 'the Status groups, no teams and no task split');
-   if (mobile) assert.ok(await ev(`[...document.querySelectorAll('#${barId} fieldset[data-group-by] label')].every(l => l.getBoundingClientRect().height >= 44)`), 'a 44px target on touch');
+   if (mobile) assert.ok(await ev(`[...document.querySelectorAll('#${barId} fieldset[data-group-by] label')].every(l => (${TOUCH_AREA})(l).h >= 44)`), 'a 44px target on touch (the pill\'s ::after counts, #26286)');
    await shot('group-by-status');
 
    // 2. Team: the teams, no task split yet.
