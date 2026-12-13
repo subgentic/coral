@@ -153,7 +153,9 @@ const folders=['goals','tasks','chats-group','needs','saved','chats','artifacts'
     if(!folder.startsWith('chats'))await waitFor(`(()=>{const values=${cells}.map(e=>e.textContent);return values.length>1&&values.every((v,i)=>!i||values[i-1].localeCompare(v)<=0);})()`,'Server ascending order in '+folder);
     const shotDir=process.env.CORAL_SCREENSHOT_DIR||(process.env.RUNNER_TEMP&&path.join(process.env.RUNNER_TEMP,'out'));
     if(shotDir){fs.mkdirSync(shotDir,{recursive:true});for(const theme of ['light','dark']){await setTheme(ev,theme);fs.writeFileSync(path.join(shotDir,`inbox-server-${folder}-${width}-${theme}.png`),Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));}}
-    await ev(`document.querySelector('#group-table-view .list-bar-toggle').click();true`);
+    const FILTERS=`[...document.querySelectorAll('#group-table-view .list-bar-toggle, .inbox-folder-toolbar .list-bar-toggle')].find(b=>b.getClientRects().length)`;
+    await waitFor(`!!(${FILTERS})`,'the Filters button in '+folder,8000); // the toolbar is drawn after the columns (task #26232: a click straight after the Server column found none, chats 1280)
+    await ev(`(${FILTERS}).click();true`);
     const select=`[...document.querySelectorAll('.list-bar-field')].find(e=>e.querySelector('.list-bar-field-label')?.textContent.trim()==='Computer')?.querySelector('select')`;
     await waitFor(`!!(${select})&&(${select}).getClientRects().length>0`,'Server filter in '+folder);
     if(shotDir&&['tasks','goals'].includes(folder)){for(const theme of ['light','dark']){await setTheme(ev,theme);fs.writeFileSync(path.join(shotDir,`inbox-server-filter-${folder}-${width}-${theme}.png`),Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));}}
