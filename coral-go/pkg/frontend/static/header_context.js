@@ -26,6 +26,7 @@ let _shown = null;
 export function updateHeaderContext(s) {
     _shown = s || null;
     loadedModule('./phone_teams.js')?.syncPhoneTeamHeader(s);
+    loadedModule('./desktop_teams.js')?.syncHeader(s);
     importOnce('./agent_reminders_entry.js').then(m => m.syncRemindersEntry(_shown)).catch(() => {});
     const box = document.getElementById('terminal-header-context');
     if (!box) return;

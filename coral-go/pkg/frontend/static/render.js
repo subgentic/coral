@@ -317,6 +317,7 @@ function _renderLiveSessions(sessions) {
     _renderSidebarRail(sessions);
     const SG = loadedModule('./status_groups.js') || (importOnce('./status_groups.js').then(redrawLiveList, () => markReady('liveList')), 0); // the list by status (#21466), the default, and its Team | Status switch: asked for with the first draw, empty or not (small, and not at start)
 
+    if (SG && SG.renderTeams(_filteredMatches)) return;
     const list = liveListEl();
     // Re-render replaces every row: remember which row had keyboard focus.
     const focusedRow = document.activeElement?.closest?.('.session-group-item[data-session-id]');
