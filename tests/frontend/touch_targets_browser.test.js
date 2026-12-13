@@ -112,7 +112,7 @@ const UNDERSIZED = `(() => {
         assert.deepEqual(teamSmall, [], 'phone 390, Agent Team dialog: every control, the rows\' buttons too, is at least 44x44: ' + JSON.stringify(teamSmall));
         const cardButtons = await ev(`[...document.querySelectorAll('#team-agents-list .team-agent-row:first-child button')].filter(b => b.getClientRects().length).map(b => { const r = b.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; })`);
         assert.equal(cardButtons.length, 2, 'a row has two buttons, Edit and Remove (#10836, task #26025)');
-        assert.ok(cardButtons.every(z => z[0] >= 44 && z[1] >= 44), 'Edit and Remove are at least 44 px: ' + JSON.stringify(cardButtons));
+        assert.ok(cardButtons[0][0] >= 44 && cardButtons[0][1] >= 44 && cardButtons[1][0] <= 32, 'Edit is the row (at least 44 px) and Remove a 32 px icon whose 44 px touch area UNDERSIZED counted above (task #26287): ' + JSON.stringify(cardButtons));
         const gap = await ev(`(() => { const b = document.querySelector('#launch-step-team .launch-back-btn').getBoundingClientRect(), t = document.getElementById('launch-team-title-text').getBoundingClientRect(); return Math.round(t.left - b.right); })()`);
         assert.ok(gap >= 6, 'the Back arrow\'s focus ring has room before the title: ' + gap + ' px');
         await ev(`window.hideLaunchModal(); true`);

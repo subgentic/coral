@@ -1,6 +1,6 @@
 // #18795 (the Operator, rc4h: "the up arrow to show more detail is too hidden. Lets put the text inline with the buttons on the left for desktop. Then have a more link with the up arrow to expand at the end of the text"):
 // on a desktop the New agent recap is on the footer's own row, at the left of Back / Cancel / Launch, and ends in a "More ▴" link that opens the detail ("Less ▾" closes it); New team's line is on its footer row too.
-// A phone keeps its layout: the recap above the buttons and a lone arrow at its right. Isolated dev server at 1440 and 390 px.
+// A phone keeps its layout: the recap above the buttons and a lone arrow at its right; New team's summary line is not drawn on a phone (task #26287: one Next in its footer). Isolated dev server at 1440 and 390 px.
 const assert = require('node:assert/strict');
 const { coralReady } = require('./helpers/wait');
 const { connect } = require('./agent_view_harness');
@@ -52,7 +52,7 @@ const { install: installNT, openNewTeam, T } = require('./helpers/new_team');
             // #21236: New team keeps Cancel at the row's far left and Back / Next at the right; the line runs BETWEEN them (it used to be 24 px wide under Cancel)
             const groups = await ev(`(() => { const a = document.querySelector('#launch-step-team > .modal-actions'), ar = a.getBoundingClientRect(), mid = ar.left + ar.width / 2, bs = [...a.querySelectorAll(':scope > .btn')].filter(b => !b.hidden && b.getClientRects().length).map(b => b.getBoundingClientRect()); const left = bs.filter(r => r.left + r.width / 2 <= mid), right = bs.filter(r => r.left + r.width / 2 > mid); return { leftEdge: left.length ? Math.max(...left.map(r => r.right)) : 0, rightEdge: right.length ? Math.min(...right.map(r => r.left)) : Infinity }; })()`);
             if (!mobile) assert.ok(tr.t >= tf.top - 1 && tr.b <= tf.bottom + 1 && tr.l >= groups.leftEdge && tr.r <= groups.rightEdge, `${label}: New team's line is on the footer row, between the buttons at its left and right: ${JSON.stringify({ tr, tf, groups })}`);
-            else assert.ok(tr.b <= tf.btnTop + 1, `${label}: on a phone New team's line stays above the buttons: ${JSON.stringify({ tr, tf })}`);
+            else assert.equal(tr, null, `${label}: on a phone New team's summary line is not drawn (the footer is the one Next, task #26287): ${JSON.stringify({ tr, tf })}`);
             await ev(`window.hideLaunchModal(); true`);
         }
         console.log('PASS launch_footer_inline_browser');

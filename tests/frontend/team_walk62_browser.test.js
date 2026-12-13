@@ -48,7 +48,7 @@ const BASE = require('./test_base').BASE;
             await ev(`document.getElementById(window.__folderBrowser).querySelector('[data-on-click="m-browser-use"]').click();true`);
             await t.to(2);
             check(await ev(`/Pick a template/.test(document.getElementById('team-members-host').textContent) && !!document.querySelector('#team-template-tiles .team-card[aria-pressed="true"]')`),width+': the starting team is a visible choice (Default team)');
-            await t.click('button',NT.N.cancel);
+            await t.click('button',/^(Cancel|Close)$/i); // on a phone New team's way out is the header's Close (task #26287)
         }
     } finally {await client.close();}
     assert.deepEqual(failures,[]);console.log('PASS walk62 focus, full Saved snippets, retained-query chips, reply shortcut, folder filtering and explicit template choice');

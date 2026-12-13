@@ -55,7 +55,7 @@ const BASE = require('./test_base').BASE;
             await click('button', N.next); await waitFor(`/Step 3 of 3/.test(window.__na.dialog().textContent)`, 'step 3', 4000); await settle(200);
             w = await where(); assert.ok(w.inside && !w.body && w.visible, 'Next to the settings step: the focus is on a visible control of it, not on the page body: ' + JSON.stringify(w));
             assert.equal(w.tag, 'SELECT', 'where the sections are a select, that select takes the focus: ' + JSON.stringify(w));
-            await click('button', /^Back$/); await waitFor(`/Step 2 of 3/.test(window.__na.dialog().textContent)`, 'back to step 2', 4000); await settle(200);
+            await click('button', /^Back to /); await waitFor(`/Step 2 of 3/.test(window.__na.dialog().textContent)`, 'back to step 2', 4000); await settle(200); // on a phone the header arrow is Back ("Back to Persona", task #26287)
             w = await where(); assert.ok(w.inside && !w.body && w.visible, 'Back to the persona step: ' + JSON.stringify(w));
             await Emulation.setDeviceMetricsOverride({ width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
             await ev(`window.hideLaunchModal && window.hideLaunchModal(); true`); await settle(200);

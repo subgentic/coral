@@ -151,18 +151,21 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
             await waitFor(`!window.__na.dialog()`, 'Cancel closes the dialog', 4000);
         });
 
-        // phone: every footer button is 44 px tall, Cancel beside the primary at the right (#16361)
+        // phone: one 44 px primary across the footer, the arrow and Close in the header (task #26287; was Cancel beside the primary, #16361)
         await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); await Emulation.setTouchEmulationEnabled({ enabled: true });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev); await installNA(ev);
-        await S.run('on a phone: every footer button of every step is at least 44 px tall, Cancel beside the primary, and no sideways scroll', async () => {
+        await S.run('on a phone: every step has one 44 px primary across its footer, the arrow and Close in its header, and no sideways scroll', async () => {
             await openNewAgent(ev, waitFor);
             for (const n of [1, 2, 3]) {
                 if (n === 1) await setFolder('/work/payments-app'); else await click('button', N.next);
                 await waitFor(`/Step ${n} of 3/.test(window.__na.dialog().textContent)`, `phone step ${n}`, 4000);
                 const b = await ev(`window.__na.buttons().filter(x => /^(Cancel|Back|Next|Choose model|Launch)$/i.test(x.name))`);
-                assert.ok(b.length >= 2, `phone step ${n}: footer buttons`);
-                for (const x of b) assert.ok(x.h >= 44, `phone step ${n}: ${x.name} is ${x.h}px tall`);
-                const cancel = b.find(x => /^Cancel$/i.test(x.name)), prim = b.find(x => /^(Next|Choose model|Launch)$/i.test(x.name)); const pl = await ev(`window.__na.box(window.__na.panel())`); assert.ok(cancel && prim && cancel.x < prim.x && Math.abs(cancel.y - prim.y) < 4 && cancel.x >= pl.x, `phone step ${n}: Cancel sits left of ${prim && prim.name} with it, on one row, inside the dialog (#16361): ${JSON.stringify({ cancel: [cancel.x, cancel.y], prim: prim && [prim.x, prim.y], dialogLeft: pl.x })}`);
+                // task #26287 (report #7): the footer is the step's one primary across the bar; the header's arrow goes back (it closes on step 1) and its Close leaves
+                const prim = b.filter(x => /^(Next|Choose model|Launch)$/i.test(x.name)), pl = await ev(`window.__na.box(window.__na.panel())`);
+                assert.ok(prim.length === 1 && !b.some(x => /^(Cancel|Back)$/i.test(x.name)), `phone step ${n}: one primary in the footer, no Cancel or Back: ${JSON.stringify(b.map(x => x.name))}`);
+                assert.ok(prim[0].h >= 44 && prim[0].w >= pl.w - 40, `phone step ${n}: ${prim[0].name} is 44 px tall and spans the bar: ${JSON.stringify({ prim: prim[0], panel: pl })}`);
+                const head = await ev(`window.__na.buttons().filter(x => /^(Close|Back to .+)$/i.test(x.name))`);
+                assert.ok(head.length === 2 && head.every(x => x.h >= 44 && x.w >= 44), `phone step ${n}: the header has the arrow and Close, 44 px each: ${JSON.stringify(head)}`);
                 assert.ok(await ev(`document.documentElement.scrollWidth <= innerWidth + 1`), `phone step ${n}: no sideways scroll`);
                 if (n === 3) {
                     assert.ok(await ev(`(() => { const r = document.getElementById('launch-recap'), t = document.getElementById('launch-recap-toggle'), n = r.querySelector('.launch-recap-note'); return !r.hasAttribute('data-open') && t.getClientRects().length > 0 && t.getAttribute('aria-expanded') === 'false' && (!n || n.getClientRects().length === 0) && r.getBoundingClientRect().height < 60; })()`), 'phone step 3: the recap is one line with its toggle closed, so the options keep the room');

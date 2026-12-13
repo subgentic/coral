@@ -1,11 +1,12 @@
 // New team, Members step (task #26025, the Operator): each member row has a Remove (trash) button right beside Edit, the same height, named "Remove <name>", reachable by keyboard.
 // It removes the member at once (no confirm) with the Undo line the Edit dialog's Remove already gave; the focus goes to the next row's Edit, else the one before, else Add member.
-// The Orchestrator has none. 1280 and 390 px, both icons inside the row. Isolated dev server over CDP.
+// The Orchestrator has none. 1280 and 390 px, both icons inside the row. Isolated dev server over CDP. On a phone (task #26287) the row is its Edit, and Remove is a 32 px icon with a 44 px touch area.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady } = require('./helpers/wait');
+const { TOUCH_AREA } = require('./helpers/touch_area');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect(); const settle = ms => new Promise(r => setTimeout(r, ms));
@@ -24,16 +25,20 @@ const { coralReady } = require('./helpers/wait');
             const start = await roles();
             assert.deepEqual(start.slice(0, 3), ['Orchestrator', 'Lead', 'Reviewer'], `${w}: the default team`);
             // the icon is there, beside Edit, as tall as Edit, inside the row; the Orchestrator has none
-            const geo = await ev(`[...document.querySelectorAll('#team-agents-list .team-agent-row')].map(r => { const e = r.querySelector('.team-agent-edit-btn').getBoundingClientRect(), d = r.querySelector('.team-agent-delete-btn'), db = d.getBoundingClientRect(), rr = r.getBoundingClientRect(); return { role: r.querySelector('.team-agent-role-name').textContent, shown: d.getClientRects().length > 0 && getComputedStyle(d).visibility !== 'hidden', label: d.getAttribute('aria-label'), glyph: d.textContent.trim(), eh: Math.round(e.height), dh: Math.round(db.height), dw: Math.round(db.width), beside: db.left >= e.right - 1 && Math.abs((db.top + db.height / 2) - (e.top + e.height / 2)) < 2, inside: db.right <= rr.right + 0.5 && e.left >= rr.left, over: document.documentElement.scrollWidth > innerWidth }; })`);
+            const geo = await ev(`[...document.querySelectorAll('#team-agents-list .team-agent-row')].map(r => { const e = r.querySelector('.team-agent-edit-btn').getBoundingClientRect(), d = r.querySelector('.team-agent-delete-btn'), db = d.getBoundingClientRect(), rr = r.getBoundingClientRect(); return { role: r.querySelector('.team-agent-role-name').textContent, shown: d.getClientRects().length > 0 && getComputedStyle(d).visibility !== 'hidden', label: d.getAttribute('aria-label'), glyph: d.textContent.trim(), eh: Math.round(e.height), dh: Math.round(db.height), dw: Math.round(db.width), beside: db.left >= e.right - 1 && Math.abs((db.top + db.height / 2) - (e.top + e.height / 2)) < 2, ta: (() => { const t = (${TOUCH_AREA})(d); return [Math.round(t.w), Math.round(t.h)]; })(), rowWide: e.width >= rr.width - 1, centred: Math.abs((db.top + db.height / 2) - (rr.top + rr.height / 2)) < 2, inside: db.right <= rr.right + 0.5 && e.left >= rr.left, over: document.documentElement.scrollWidth > innerWidth }; })`);
             for (const g of geo) {
                 assert.equal(g.over, false, `${w}: no sideways scroll`);
                 if (g.role === 'Orchestrator') { assert.equal(g.shown, false, `${w}: the Orchestrator has no Remove`); continue; }
                 assert.ok(g.shown, `${w}: ${g.role} has a Remove button`);
                 assert.equal(g.label, `Remove ${g.role}`, `${w}: its name`);
                 assert.equal(g.glyph, 'delete', `${w}: the trash icon`);
-                assert.equal(g.dh, g.eh, `${w}: ${g.role}: as tall as Edit (${g.dh} vs ${g.eh})`);
-                assert.ok(g.beside && g.inside, `${w}: ${g.role}: beside Edit and inside the row ${JSON.stringify(g)}`);
-                if (mobile) assert.ok(g.dh >= 44 && g.dw >= 44, `${w}: 44 px: ${g.dw}x${g.dh}`);
+                if (mobile) { // task #26287: the whole row is its Edit, and Remove is one quiet 32 px icon with a 44 px touch area, centred in the row
+                    assert.ok(g.rowWide && g.inside && g.centred, `${w}: ${g.role}: Edit is the row, Remove inside it and centred ${JSON.stringify(g)}`);
+                    assert.ok(g.dh <= 32 && g.dw <= 32 && g.ta[0] >= 44 && g.ta[1] >= 44, `${w}: a 32 px icon, 44 px to tap: ${g.dw}x${g.dh}, ${g.ta}`);
+                } else {
+                    assert.equal(g.dh, g.eh, `${w}: ${g.role}: as tall as Edit (${g.dh} vs ${g.eh})`);
+                    assert.ok(g.beside && g.inside, `${w}: ${g.role}: beside Edit and inside the row ${JSON.stringify(g)}`);
+                }
             }
             if (process.env.CORAL_SCREENSHOT_DIR) { await ev(`document.querySelector('#team-agents-list').scrollIntoView({ block: 'center' }); true`); await settle(200); // every member row in the shot
                 fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR, { recursive: true }); fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/members-delete-${w}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); }

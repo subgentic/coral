@@ -55,7 +55,7 @@ const { existing: recentsExist } = require('./helpers/recent_dirs');
             await settle(300);
             const box = () => ev(`(() => { const c = document.querySelector('#launch-modal .modal-content').getBoundingClientRect(); return [Math.round(c.width), Math.round(c.height)]; })()`);
             await settle(500);
-            assert.deepEqual(await box(), width === 1280 ? [680, 540] : [390, 520], at + "step 1 is the Operator's size (680 x 540 at 1280, a 520 high sheet at 390)");
+            assert.deepEqual(await box(), width === 1280 ? [680, 540] : [390, await ev('innerHeight')], at + "step 1 is the Operator's size (680 x 540 at 1280, full screen at 390 like the other steps, task #26287)");
             await shot(`step1-${width}`);
             // macOS and Linux say ~ for the home folder; Windows shows the path as the field holds it (tildeFolder, #11865)
             const root = await ev(`document.getElementById('launch-team-dir').dataset.coralRoot`), where = root.includes('\\') ? root.replace(/[\\/]+$/, '') + '\\Coral\\harbor-web' : '~/Coral/harbor-web';

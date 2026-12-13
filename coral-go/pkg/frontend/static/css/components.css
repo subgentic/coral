@@ -3748,20 +3748,19 @@ select.seg-source { display: none; } /* (.modal-content select is display: block
 @media (max-width: 639px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
     #launch-modal:not([data-member]) .launch-close-btn { display: inline-flex; flex: none; width: 44px; height: 44px; min-height: 44px; margin-left: auto; }
     #launch-step-team .team-step-nav { display: none; }
+    #launch-modal[data-add-to]:not([data-member]) #launch-step-agent .launch-back-btn[data-step-back] { display: inline-block; } /* Add agent: no arrow on its first step (there is no chooser behind it), one step back after */
     #launch-step-team .team-step-count { display: block; margin: 2px 0 0; }
-    #launch-step-team > #team-recap, #launch-step-team > .modal-actions > :is(#launch-team-cancel, #launch-team-back),
+    #launch-step-team > #team-recap:not(.launch-recap-warn, .launch-recap-error), #launch-step-team > .modal-actions > :is(#launch-team-cancel, #launch-team-back),
     #launch-modal:not([data-member]) #launch-step-agent > .modal-actions > :is(#launch-agent-back, #launch-agent-cancel) { display: none !important; }
     .sd-modal-content .launch-wizard > .modal-actions, .sd-modal-content.launch-wizard > .modal-actions { box-sizing: border-box; min-height: 56px; padding: 5px 16px 6px; border-top: 1px solid var(--border); }
     #launch-step-team > .modal-actions > .btn-primary, #launch-modal:not([data-member]) #launch-step-agent > .modal-actions > .btn-primary { flex: 1; min-height: 44px; }
     html #launch-modal#launch-modal[data-team-stage="team"] .modal-content.launch-wizard-content.launch-team-content { height: 100dvh; border-radius: 0; } /* step 1 is no longer a 520 px sheet (team_template_tiles.css): the id twice outranks that rule's :has() */
-    html #launch-modal .modal-content.launch-wizard-content { width: 100vw !important; max-width: none !important; } /* every step edge to edge (.dlg-flow is 95% wide on a phone, mobile.css) */
+    html #launch-modal .modal-content.launch-wizard-content, html #restart-modal .modal-content.restart-wizard-content { width: 100vw !important; max-width: none !important; } /* every step edge to edge (.dlg-flow is 95% wide on a phone, mobile.css); Restart keeps New agent's rectangle */
     #launch-step-team .team-agent-row { position: relative; }
-    #launch-step-team .team-agent-row > .team-agent-edit-btn { position: static; width: 1px; min-width: 0; height: 1px; min-height: 0; margin: 0 -1px 0 0; padding: 0; border: 0; overflow: hidden; white-space: nowrap; color: transparent; background: none; }
-    #launch-step-team .team-agent-row > .team-agent-edit-btn::after { content: ''; position: absolute; inset: 0; border-radius: var(--radius-md); }
-    #launch-step-team .team-agent-row > .team-agent-edit-btn:focus-visible { outline: 0; }
-    #launch-step-team .team-agent-row > .team-agent-edit-btn:focus-visible::after { outline: 2px solid var(--accent); outline-offset: -2px; }
+    #launch-step-team .team-agent-row > .team-agent-edit-btn { position: absolute; inset: 0; z-index: 0; width: auto; min-width: 0; height: auto; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: var(--radius-md); background: none; opacity: 0; } /* the whole row is the Edit target (report #7): unseen until it has the keyboard focus */
+    #launch-step-team .team-agent-row > .team-agent-edit-btn:focus-visible { opacity: 1; color: transparent; }
     #launch-step-team .team-agent-row > .team-agent-delete-btn { position: relative; z-index: 1; width: 32px; min-width: 32px; height: 32px; min-height: 32px; margin-right: 4px; border-color: transparent; background: none; color: var(--text-secondary); }
-    #launch-step-team .team-agent-row > .team-agent-delete-btn::after { content: ''; position: absolute; inset: -6px; }
+    #launch-step-team .team-agent-row > .team-agent-delete-btn::after { content: ''; position: absolute; top: -7px; left: -7px; width: 44px; height: 44px; background: transparent; } /* a 44 px touch area round the 32 px icon */
 }
 
 #launch-step-team .settings-pane fieldset.team-settings-section { border: 0; padding: 0; margin: 0; min-width: 0; } /* the health panel's layout in the launch dialog (the Team settings form's class is not used here) */
