@@ -6,6 +6,7 @@
  * The open or shut state is the person's, kept in this browser. */
 import { browserLocal } from './safe_storage.js';
 import { setHidden, setAttr } from './dom_write.js';
+import { importOnce } from './import_once.js';
 
 /** Said when the panel opens: the list's filter bar, which is not drawn while the panel stays shut (agent_list_bar.js, #4995), draws itself then. */
 export const DISPLAY_PANEL_OPEN = 'coral:display-panel-open';
@@ -23,13 +24,17 @@ export function inListHeaders(selector) {
     return out;
 }
 
-export function isDisplayPanelOpen() { return browserLocal.get(KEY) === '1'; }
+// The phone's panel is a bottom sheet over the list (task #26286): it opens for one visit, never from a stored state; display_sheet.js (lazy) keeps Back, a tap outside and Escape.
+let sheet = false;
+export function setSheet(open) { sheet = open; syncDisplayPanels(); }
+
+export function isDisplayPanelOpen() { return sheet || browserLocal.get(KEY) === '1'; }
 
 /** Applies the stored state to every copy of the expander (called after the phone's header is built and after every list render). Each copy is
  *  looked for inside its own header (the sidebar's and the phone's), never over the whole page: this runs on every list render (#4985's budget). */
 export function syncDisplayPanels() {
-    const open = isDisplayPanelOpen();
     for (const h of allHeaders()) {
+        const open = h.classList.contains('mobile-list-header') ? sheet : browserLocal.get(KEY) === '1';
         for (const b of h.querySelectorAll('[data-display-button]')) setAttr(b, 'aria-expanded', open);
         const gone = h.querySelector('[data-display-button]')?.hidden === true; // a tab with no Display button has no panel: the Inbox's Saved filters do not stay open under Needs you (#10817)
         for (const p of h.querySelectorAll('[data-display-panel]')) setHidden(p, !open || gone);
@@ -37,8 +42,8 @@ export function syncDisplayPanels() {
 }
 
 export function toggleDisplayPanel(button) {
-    const open = !isDisplayPanelOpen();
-    browserLocal.set(KEY, open ? '1' : '0');
+    const phone = button?.closest('.mobile-list-header'), open = phone ? !sheet : browserLocal.get(KEY) !== '1';
+    if (phone) { sheet = open; importOnce('./display_sheet.js').then(m => m.sheetChanged(open, button)); } else browserLocal.set(KEY, open ? '1' : '0');
     syncDisplayPanels();
     if (open) document.dispatchEvent(new Event(DISPLAY_PANEL_OPEN));
     // Opening puts the keyboard in the panel's first control; closing leaves it on the button that was used.
@@ -51,7 +56,7 @@ export function displayPanelKey(event) {
     const header = event.target.closest?.('.sidebar-header, .mobile-list-header'), panel = header?.querySelector('[data-display-panel]'); // from anywhere in the header, the Display button too (#15174: Escape on the button left it open)
     if (!panel || panel.hidden) return;
     event.preventDefault();
-    browserLocal.set(KEY, '0');
+    browserLocal.set(KEY, '0'); sheet = false;
     syncDisplayPanels();
     header.querySelector('[data-display-button]')?.focus();
 }
