@@ -1722,7 +1722,7 @@ body[data-deep~="d-modal-open"]:not(._) #warning-toasts { display: none; } /* a 
 .wt-badge { color: var(--text-primary); border: 1px solid var(--warning); }
 .wt-remove { justify-self: start; margin: 4px 0 0; padding: 4px 10px; font-size: var(--fs-sm); } /* the phone's .btn margin (8px 20px) and padding made it 87 px tall at 200% text (#6943) */
 @media (pointer: coarse) { .wt-remove { min-height: 44px; min-width: 44px; } }
-#settings-debug-input-log-status:empty { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* in the page with nothing to say: out of the layout (no room, no flex gap), still a live region (#6679) */ /* in the page with nothing to say: no room, still a live region */
+#settings-debug-input-log-status:empty { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; border: 0; overflow: hidden; white-space: nowrap; color: transparent; background: none; } /* in the page with nothing to say: out of the layout (no room, no flex gap), still a live region (#6679) */ /* in the page with nothing to say: no room, still a live region */
 /* A field that is off (the storage limits while they load, or when the load failed) reads as off, not as an empty box to fill in (#4469, UX). */
 #settings-modal input:disabled, #settings-modal select:disabled { opacity: .6; cursor: not-allowed; }
 .settings-hint[data-state="warn"], .settings-hint [data-state="warn"] { color: var(--warning); }
@@ -2920,7 +2920,7 @@ button.auto-accept-header-off:focus-visible { outline: 2px solid var(--accent); 
 .tb-note { font-size: var(--fs-sm); color: var(--text-muted); line-height: var(--lh-ui); margin: var(--space-xs) 0 0; }
 .leftover-tmux-banner { align-items: center; margin: var(--space-md) var(--space-xl) 0; } /* where it sits: what it looks like is the one notice's (.notice, layout.css) */
 .leftover-tmux-banner[hidden] { display: none; }
-#update-banner:has(#update-banner-text:empty) { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* in the page with nothing to say: out of the layout (no room, no flex gap), still a live region (#6679) */
+#update-banner:has(#update-banner-text:empty) { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; border: 0; overflow: hidden; white-space: nowrap; color: transparent; background: none; } /* in the page with nothing to say: out of the layout (no room, no flex gap), still a live region (#6679) */
 /* The built-in terminal default (#6064) is news, not a warning: notice-info (the accent), not the warning tone. */
 .default-notice-link { background: none; border: 0; padding: 0; font: inherit; color: var(--link-text); text-decoration: underline; cursor: pointer; }
 .leftover-tmux-text { flex: 1; min-width: 0; }
@@ -3285,7 +3285,7 @@ a.ibx-open, a.ibx-open:visited { color: var(--link-text); }
 .modal-content.sd-modal-content:has(.launch-modal-step) { padding: 0; overflow: hidden; }
 .sd-modal-content > .launch-access-note, .sd-modal-content > .launch-server-row { margin: 0; padding: 12px 24px 0; }
 .sd-modal-content > .launch-server-row { margin-bottom: 12px; } /* the row's own 12 px below, as it had inline */
-.sd-modal-content > .launch-access-note:empty { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* in the page with nothing to say: out of the layout (no room, no flex gap), still a live region (#6679) */
+.sd-modal-content > .launch-access-note:empty { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; border: 0; overflow: hidden; white-space: nowrap; color: transparent; background: none; } /* in the page with nothing to say: out of the layout (no room, no flex gap), still a live region (#6679) */
 .sd-modal-content .launch-modal-step { overflow: hidden; }
 .sd-step-header { flex: none; padding: 24px 24px 12px; border-bottom: 1px solid var(--border); }
 .sd-step-header h3 { margin: 0; }
@@ -3340,7 +3340,7 @@ a.ibx-open, a.ibx-open:visited { color: var(--link-text); }
     #settings-modal[data-screen="pane"] .modal-header { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; min-height: 0; overflow: hidden; border: 0; clip-path: inset(50%); }
     #settings-modal[data-screen="pane"] .modal-content { padding-top: 0; }
     #settings-modal[data-screen="pane"] .settings-panes { padding-top: 0; } /* a section: its own bar (the way back) is the first row, not under an empty strip */
-    #settings-modal[data-screen="pane"] #settings-title { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* a section is open: its way back says Settings, so the title is not said twice; the dialog keeps its name (#10783) */
+    #settings-modal[data-screen="pane"] #settings-title { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; white-space: nowrap; color: transparent; background: none; } /* a section is open: its way back says Settings, so the title is not said twice; the dialog keeps its name (#10783) */
     #settings-modal[data-screen="pane"] .settings-back { display: inline-flex; align-items: center; gap: .4rem; min-height: 56px; margin: -.8rem 0 .4rem -.6rem; }
     .settings-panes { padding: .8rem 1rem 1.2rem; }
     /* the (i) stays a 1.5rem circle at every size (#6042, #6750); its 44 px touch target is the invisible ::after below */
@@ -3504,7 +3504,7 @@ dialog.reminder-dialog::backdrop { background: rgba(var(--black-rgb), 0.5); }
 
 /* Launch Agent Team: three steps, Team, Members, Start (#6397). */
 .team-undo { margin: 8px 0 0; color: var(--text-secondary); }
-.team-undo:empty { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* in the page with nothing to say: out of the layout (no room, no flex gap), still a live region (#6679) */ /* in the page with nothing to say: no room, still a live region */
+.team-undo:empty { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; border: 0; overflow: hidden; white-space: nowrap; color: transparent; background: none; } /* in the page with nothing to say: out of the layout (no room, no flex gap), still a live region (#6679) */ /* in the page with nothing to say: no room, still a live region */
 .team-undo .btn-link { background: none; border: 0; padding: 0 2px; font: inherit; color: var(--accent); text-decoration: underline; cursor: pointer; }
 .team-mode-warn { color: var(--warning); font-weight: var(--fw-strong); }
 /* New Agent's second step as compact rows, like the members table (#6457): the value that will be used, a Change that opens its section. */
@@ -3740,6 +3740,28 @@ select.seg-source { display: none; } /* (.modal-content select is display: block
 #launch-modal .modal-content.launch-wizard-content.launch-team-content { height: min(720px, calc(100dvh - 32px)); }
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
     #launch-modal .modal-content.launch-wizard-content.launch-team-content { height: 100dvh; }
+}
+/* New team and New agent on a phone (the phone report's #7, task #26287): one way back and one way out, in the header. The arrow goes back a step (closes on the first),
+ * ✕ closes, "Step 2 of 3 · Members" is the one line under the title, and the footer is one 56 px bar with the step's one button. Step 1 is full screen like the rest.
+ * A member row opens Edit member on a tap: its Edit button is the row (the whole row is its target), and Remove is one quiet icon. Edit member keeps its own footer. */
+.launch-close-btn, .team-step-count { display: none; }
+@media (max-width: 639px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
+    #launch-modal:not([data-member]) .launch-close-btn { display: inline-flex; flex: none; width: 44px; height: 44px; min-height: 44px; margin-left: auto; }
+    #launch-step-team .team-step-nav { display: none; }
+    #launch-step-team .team-step-count { display: block; margin: 2px 0 0; }
+    #launch-step-team > #team-recap, #launch-step-team > .modal-actions > :is(#launch-team-cancel, #launch-team-back),
+    #launch-modal:not([data-member]) #launch-step-agent > .modal-actions > :is(#launch-agent-back, #launch-agent-cancel) { display: none !important; }
+    .sd-modal-content .launch-wizard > .modal-actions, .sd-modal-content.launch-wizard > .modal-actions { box-sizing: border-box; min-height: 56px; padding: 5px 16px 6px; border-top: 1px solid var(--border); }
+    #launch-step-team > .modal-actions > .btn-primary, #launch-modal:not([data-member]) #launch-step-agent > .modal-actions > .btn-primary { flex: 1; min-height: 44px; }
+    html #launch-modal .modal-content.launch-wizard-content.launch-team-content:has(#launch-step-team[data-stage="team"]) { height: 100dvh; border-radius: 0; }
+    html #launch-modal .modal-content.launch-wizard-content { width: 100vw !important; max-width: none !important; } /* every step edge to edge (.dlg-flow is 95% wide on a phone, mobile.css) */
+    #launch-step-team .team-agent-row { position: relative; }
+    #launch-step-team .team-agent-row > .team-agent-edit-btn { position: static; width: 1px; min-width: 0; height: 1px; min-height: 0; margin: 0 -1px 0 0; padding: 0; border: 0; overflow: hidden; white-space: nowrap; color: transparent; background: none; }
+    #launch-step-team .team-agent-row > .team-agent-edit-btn::after { content: ''; position: absolute; inset: 0; border-radius: var(--radius-md); }
+    #launch-step-team .team-agent-row > .team-agent-edit-btn:focus-visible { outline: 0; }
+    #launch-step-team .team-agent-row > .team-agent-edit-btn:focus-visible::after { outline: 2px solid var(--accent); outline-offset: -2px; }
+    #launch-step-team .team-agent-row > .team-agent-delete-btn { position: relative; z-index: 1; width: 32px; min-width: 32px; height: 32px; min-height: 32px; margin-right: 4px; border-color: transparent; background: none; color: var(--text-secondary); }
+    #launch-step-team .team-agent-row > .team-agent-delete-btn::after { content: ''; position: absolute; inset: -6px; }
 }
 
 #launch-step-team .settings-pane fieldset.team-settings-section { border: 0; padding: 0; margin: 0; min-width: 0; } /* the health panel's layout in the launch dialog (the Team settings form's class is not used here) */

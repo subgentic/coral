@@ -1,6 +1,13 @@
 /* The Launch Agent Team dialog's three steps (#6397, #7407): 1 Name and where it launches, 2 Members, 3 Start and team settings. Pure DOM: `data-stage` on the step says which page shows (css), and the buttons and the line under the title follow it. */
+import { isPhoneBar } from './phone_layout.js';
 export const TEAM_STEPS = ['team', 'members', 'start'];
 const STEP_NAMES = { team: 'Name & folder', members: 'Members', start: 'Launch options' };
+
+/** Under 640 px (the phone bar's width, and a phone turned sideways) a wizard's header arrow goes back one step and closes on the first (task #26287): its name says which. A wider window keeps "Back to the choices". */
+export function phoneArrowLabel(root, label) {
+    const arrow = root?.querySelector('.launch-back-btn');
+    if (arrow) arrow.setAttribute('aria-label', isPhoneBar() ? label : 'Back to the choices');
+}
 
 export function currentTeamStep() {
     return document.getElementById('launch-step-team')?.dataset.stage || 'team';
@@ -40,6 +47,9 @@ export function showTeamStep(step, { focus = false } = {}) {
             nav.append(item);
         });
     }
+    const count = document.getElementById('team-step-count'); // a phone's one line under the title, in place of the step line (task #26287); a screen reader hears the live line below
+    if (count) count.textContent = `Step ${i + 1} of ${TEAM_STEPS.length} · ${NAV_NAMES[step]}`;
+    phoneArrowLabel(root, i > 0 ? `Back to ${NAV_NAMES[TEAM_STEPS[i - 1]]}` : 'Close');
     const tn = document.getElementById('team-title-name');
     if (tn) tn.textContent = step !== 'team' && name ? ` / ${name}` : '';
     const live = document.getElementById('team-step-live');

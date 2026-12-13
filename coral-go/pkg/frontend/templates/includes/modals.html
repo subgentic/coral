@@ -80,6 +80,7 @@
                     <div class="sd-step-title-row">
                         <button class="launch-back-btn" data-on-click="m-select-launch-type" data-arg="back" title="Back" aria-label="Back to the choices">&larr;</button>
                         <h3 id="launch-agent-title"><span id="launch-agent-title-text">New agent</span></h3>
+                        <button type="button" class="btn btn-icon btn-quiet launch-close-btn" data-on-click="m-hide-launch-modal" aria-label="Close" title="Close"><span class="material-icons" aria-hidden="true">close</span></button>
                     </div>
                     <p id="launch-stage-sub" class="sd-sub launch-stage-sub">Step 1 of 3: Where it launches</p>
                     <div id="launch-member-move" class="launch-member-move" hidden><button class="btn btn-quiet btn-small" id="launch-member-role" data-on-click="team-member-role">Change role</button><span role="group" aria-label="Position in the team" class="launch-member-pos"><button class="btn btn-quiet btn-small" id="launch-agent-move-up" data-on-click="team-agent-move" data-dir="up">Move up</button><button class="btn btn-quiet btn-small" id="launch-agent-move-down" data-on-click="team-agent-move" data-dir="down">Move down</button></span></div>
@@ -237,8 +238,10 @@
                         <button class="launch-back-btn" data-on-click="m-select-launch-type" data-arg="back" title="Back" aria-label="Back to the choices">&larr;</button>
                         <h3 id="launch-team-title"><span id="launch-team-title-text">New team</span></h3>
                         <span class="team-title-name" id="team-title-name" aria-hidden="true"></span>
+                        <button type="button" class="btn btn-icon btn-quiet launch-close-btn" data-on-click="m-hide-launch-modal" aria-label="Close" title="Close"><span class="material-icons" aria-hidden="true">close</span></button>
                     </div>
                     <nav class="team-step-nav" id="team-step-nav" aria-label="Wizard progress"></nav>
+                    <p class="sd-sub team-step-count" id="team-step-count" aria-hidden="true">Step 1 of 3 · Name &amp; folder</p>
                     <p id="team-stage-sub" class="sr-only">Name &amp; folder</p>
                 </div>
                 <p class="sr-only" id="team-step-live" role="status">Step 1 of 3</p>
