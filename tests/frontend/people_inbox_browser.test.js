@@ -116,6 +116,7 @@ const MAYA = ['lnk-25389a01', 'hub-user-0000b001'], JONAS = ['lnk-25389a02', 'hu
             assert.equal(task.mark, 'JW', `${w}px: Jonas approved the task last`); assert.match(task.line, /created by Alex Kim/); assert.match(task.line, /approved by Jonas Weber/);
             assert.ok(goal.shown && task.shown, `${w}px: the second line is drawn on both rows`);
             if (w === 1280) assert.ok(goal.right && task.right, 'the mark is in the right column');
+            if (w === 390) assert.doesNotMatch(goal.line, /\d+ (to review|questions?|permissions?|new)\b/, '390px: on a phone the goal head keeps only who made it, no count (mock c504dec0, task #26221): ' + goal.line);
             await shot(`people-inbox-needs-${w}`);
         };
         await needs(1280, 900, false); await needs(390, 844, true);
