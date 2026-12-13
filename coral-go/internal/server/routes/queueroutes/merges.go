@@ -14,6 +14,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/subgentic/coral/internal/board"
+	"github.com/subgentic/coral/internal/cloud"
 	"github.com/subgentic/coral/internal/gitutil"
 	"github.com/subgentic/coral/internal/landedcommits"
 	"github.com/subgentic/coral/internal/server/routes/routekit"
@@ -387,8 +388,16 @@ func (h *MergesHandler) Merges(w http.ResponseWriter, r *http.Request) {
 	if len(batches) > MergesMaxBatches {
 		batches = batches[len(batches)-MergesMaxBatches:]
 	}
-	routekit.WriteJSON(w, http.StatusOK, map[string]any{"queue": mergesQueue{MergeQueue: *q, Repository: repo, CoveredTeams: teams, Batches: batches, Stages: stages, URLChecks: checks}, "queues": list, "stage_counts": stageCounts(stages, rows),
-		"next_version": next, "releases": mergesGroups(queued, stages), "stage_oks": h.withButtons(ctx0, okAsks(stages, recs, rows, bases)), "rows": rows, "capped": capped, "hidden_before": since, "hidden": hidden})
+	view := mergesQueue{MergeQueue: *q, Repository: repo, CoveredTeams: teams, Batches: batches, Stages: stages, URLChecks: checks}
+	oks := h.withButtons(ctx0, okAsks(stages, recs, rows, bases))
+	counts, groups := stageCounts(stages, rows), mergesGroups(queued, stages)
+	if cloud.Tunneled(r) { // through Coral Hub: the owner's view without the folder, git's own error text or an agent's unchecked line (merges_hub.go)
+		view.Batches = slices.Clone(view.Batches)
+		view.URLChecks = cloneChecks(view.URLChecks)
+		h.forHub(&view, rows, oks)
+	}
+	routekit.WriteJSON(w, http.StatusOK, map[string]any{"queue": view, "queues": list, "stage_counts": counts,
+		"next_version": next, "releases": groups, "stage_oks": oks, "rows": rows, "capped": capped, "hidden_before": since, "hidden": hidden})
 }
 
 // MergesMaxSentBack and MergesMaxBatches bound what the record adds to one read.
