@@ -43,7 +43,10 @@ export const ACCEPTED_START_CSS = 106343;
 // Task #26220: the approved task explicitly permits a budget raise; +52 gzip bytes on top of #26217
 // for phone Fit state and the Teams focus fallback. Integrated head 2636988efb measured 394310
 // against 394107 on go1.26.11; startup CSS unchanged. Remove once main carries it.
-export const ACCEPTED_START_APP = 394310;
+// Task #26255: Orchestrator approved the +105 gz start-JS raise (2026-12-13 18:33Z, message #334524):
+// mobile.js pinVisible keeps the phone bar and + New on the visible screen. On release/v2146 7a4f2d2df6
+// it measured +101 on top of #26220 (394310 -> 394411, go1.26.11); start CSS -2. Remove once main carries it.
+export const ACCEPTED_START_APP = 394411;
 
 export function compare(base, head, acceptedCss = 0, acceptedApp = 0) {
     const grew = head.app > Math.max(base.app, acceptedApp) || head.css > Math.max(base.css, acceptedCss);
