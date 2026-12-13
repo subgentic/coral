@@ -24,20 +24,7 @@
 
 /* ── Mobile Bottom Tab Bar ────────────────────────────────── */
 
-.mobile-tab-bar {
-    display: none;
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    height: 56px;
-    background: var(--bg-secondary);
-    border-top: 1px solid var(--border);
-    z-index: 100;
-    padding: 0;
-    justify-content: space-around;
-    align-items: center;
-}
+.mobile-tab-bar { display: none; } /* never shown: the Agents page and the phone bar replaced it (task #26255 removed its repeated hide rules) */
 
 .mobile-tab {
     display: flex;
@@ -227,10 +214,6 @@
         width: 3px;
     }
 
-    /* Bottom tab bar hidden — navigation via agent cards */
-    .mobile-tab-bar {
-        display: none;
-    }
 
     /* Hide desktop/tablet elements */
     .sidebar,
@@ -486,10 +469,6 @@
     /* The bar under the terminal on a phone: state and size only (there is no Ctrl+Shift+Esc to hint at). */
     .terminal-statusbar .xterm-focus-hint { display: none; }
 
-    /* Hide tab bar when virtual keyboard is open */
-    body.keyboard-open .mobile-tab-bar {
-        display: none !important;
-    }
 
     body.keyboard-open .layout {
         height: auto;
@@ -1072,10 +1051,6 @@
         max-height: 85vh;
     }
 
-    /* Hide mobile tab bar in landscape to maximize screen space */
-    .mobile-tab-bar {
-        display: none !important;
-    }
 }
 
 /* ── Pull-to-Refresh Indicator ────────────────────────────── */
@@ -1421,7 +1396,8 @@
     .nav-more-menu.nav-drawer .nav-drawer-count { margin-left: auto; color: var(--text-primary); font-size: var(--fs-md); font-variant-numeric: tabular-nums; } /* the count is text on the drawer's pill: the muted grey was 4.1:1 (QA, #11472) */
     .nav-more-menu.nav-drawer .nav-drawer-group { padding: 14px 16px 4px; color: var(--text-muted); font-size: var(--fs-base); }
 }
-.phone-nav, .phone-fab, .phone-fab-menu { display: none; }
+.phone-nav, .phone-fab, .phone-fab-menu { display: none; translate: var(--vv-dx, 0) var(--vv-dy, 0); } /* kept on the visible screen when iOS bounces or resizes the layout viewport (mobile.js pinVisible, task #26255) */
+html { overscroll-behavior: none; }
 :root { --phone-bar-h: 56px; } /* the docked bottom bar's height without the safe area: 47px slot + 8px padding + 1px border (#13560; 73 to 56 px in task #26221, the approved phone report's proposal #3) */
 @media (max-width: 600px) {
     /* The bottom tab bar (#11472, Gmail's): docked, not floating, full width; four labelled slots, the current one in a pill; the badge on the Inbox icon. On screens declaring a bottom-nav slot (body.phone-nav-on), including chat and team after launch. */

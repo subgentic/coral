@@ -451,6 +451,15 @@ function _initKeyboardDetection() {
         }
     });
 
+    // #26255: keep the bar and + on the visible screen (iOS bounce, toolbar)
+    const pinVisible = () => {
+        const v = window.visualViewport, on = follows() && (v.scale || 1) < 1.01, st = document.documentElement.style;
+        st.setProperty('--vv-dy', on ? Math.min(0, v.offsetTop + v.height - innerHeight) + 'px' : '0px');
+        st.setProperty('--vv-dx', on ? Math.min(0, v.offsetLeft + v.width - innerWidth) + 'px' : '0px');
+    };
+    window.visualViewport.addEventListener('scroll', pinVisible);
+    window.visualViewport.addEventListener('resize', pinVisible);
+
     // Update initial height on orientation change
     window.addEventListener('orientationchange', () => {
         setTimeout(() => {
