@@ -583,3 +583,31 @@
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) { .viz-card-an > .an-ch { flex-wrap: wrap; } .viz-card-an .an-ch-r { width: 100%; justify-content: flex-end; } .viz-card-an .an-ch-r .viz-tools .btn-seg > .btn { min-height: 44px; } .viz-card-an .viz-ctl:has(.viz-multi) { display: none; } .viz-card-an .viz-measure { display: block; } }
  /* the two teams on one line at 390, as the mock */
 #cost-outside-section .lw-sec { display: none; } /* the External API calls tab's own title and Info button say it already (task #25552) */
+/* The page bar on a wider screen has no phone header controls (task #26251) */
+.cost-phone-tools, #cost-group-pick { display: none; }
+/* A phone (task #26251, proposal #6 of the approved phone report): one 48 px header (the arrow; the title with the Updated time as its subtitle; a refresh icon; a ⋯ with Export CSV and About this page),
+   then one strip of chips (Period, Team, Group) that scrolls sideways: about 96 px where the header was 293, so the first tiles are above the fold. The question is the ⋯'s About; the half-width buttons are gone. */
+@media (max-width: 600px) {
+    #cost-dashboard-view .cost-header-left { grid-template-columns: var(--control-touch-height, 44px) minmax(0, 1fr) auto; grid-template-rows: 48px; column-gap: 4px; padding: 0 4px; align-items: center; }
+    #cost-dashboard-view .cost-phone-back { grid-column: 1; grid-row: 1; justify-self: center; width: var(--control-touch-height, 44px); height: var(--control-touch-height, 44px); margin: 0; }
+    #cost-dashboard-view .cost-phone-back > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* "← Analytics" stays the button's name, not drawn */
+    #cost-dashboard-view .cost-phone-back::before { content: "\2190"; position: absolute; inset: 0; display: grid; place-items: center; }
+    #cost-dashboard-view .cost-phone-back::after { content: none; } /* the box is the 44 px target */
+    #cost-dashboard-view .cost-title-block { display: flex; flex-direction: column; justify-content: center; grid-column: 2; grid-row: 1; min-width: 0; }
+    #cost-dashboard-view .cost-title-row { padding-inline: 0; min-width: 0; }
+    #cost-dashboard-view #cost-view-title { font-size: var(--fs-xl); line-height: var(--lh-label); }
+    #cost-dashboard-view #cost-view-info, #cost-dashboard-view .cost-view-question { display: none; }
+    #cost-dashboard-view .cost-range-line { margin: 0; min-height: 0; flex-wrap: nowrap; gap: 6px; white-space: nowrap; overflow: hidden; font-size: var(--fs-xs); line-height: var(--lh-label); }
+    #cost-dashboard-view .cost-phone-tools { display: flex; align-items: center; grid-column: 3; grid-row: 1; }
+    #cost-dashboard-view .cost-phone-tools .btn-icon { width: var(--control-touch-height, 44px); height: var(--control-touch-height, 44px); min-height: var(--control-touch-height, 44px); }
+    #cost-dashboard-view .cost-phone-morewrap { position: relative; }
+    #cost-dashboard-view .cost-phone-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 7; }
+    #cost-dashboard-view .cost-phone-menu .menu-item { justify-content: flex-start; text-align: left; }
+    #cost-dashboard-view .cost-header-actions { display: flex; flex-wrap: nowrap; align-items: center; justify-content: flex-start; gap: 0; width: auto; height: 44px; margin: 0 0 8px; padding: 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
+    #cost-dashboard-view[data-phone-item] .cost-header-actions { margin-block: 0 8px; }
+    #cost-dashboard-view[data-phone-item] .cost-header-left { padding-top: 0; margin-top: 0; } /* the stuck header is the 48 px row itself */
+    #cost-dashboard-view .cost-header-actions:has(> .cost-custom-range:not([hidden])) { flex-wrap: wrap; height: auto; overflow-x: visible; row-gap: 4px; } /* a Custom range's From and To take a line under the chips */
+    #cost-dashboard-view .cost-header-actions > .cost-custom-range { flex: 1 0 100%; }
+    #cost-dashboard-view .cost-header-actions > [data-on-click="cost-refresh"], #cost-dashboard-view #cost-export, #cost-dashboard-view #cost-group-bar { display: none; }
+    #cost-dashboard-view .cost-header-actions > select:not([hidden]) { display: block; flex: none; field-sizing: content; width: auto; min-width: 0; max-width: 70vw; height: 44px; min-height: 44px; padding: 0 8px 0 12px; border: 6px solid transparent; border-radius: 22px; background-clip: padding-box; box-shadow: inset 0 0 0 1px var(--control-border); font-size: var(--fs-sm); } /* a 32 px pill drawn inside a 44 px target; its transparent edge is the 12 px between two chips, and it is as wide as its choice (field-sizing) */
+}

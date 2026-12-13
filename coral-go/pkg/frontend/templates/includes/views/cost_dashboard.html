@@ -13,6 +13,16 @@
                 <p class="cost-view-question" id="cost-view-question">What am I spending?</p>
                 <p class="cost-range-line" id="cost-range-line"><span id="cost-range-text">Last 24 hours</span><span class="cost-compare" id="cost-compare-text"></span> <span class="cost-live-indicator" id="cost-live-indicator"><span class="cost-live-dot" aria-hidden="true"></span> <span id="cost-live-text">Updating…</span></span></p>
             </div>
+            <span class="cost-phone-tools"><!-- a phone's header (task #26251, proposal #6 of the approved phone report): refresh and a ⋯ beside the title; the page bar's Refresh and Export CSV are for a wider screen -->
+                <button type="button" class="btn btn-icon btn-quiet cost-phone-refresh" data-on-click="cost-refresh" aria-label="Refresh" title="Refresh"><span class="material-icons" aria-hidden="true">refresh</span></button>
+                <span class="cost-phone-morewrap">
+                    <button type="button" class="btn btn-icon btn-quiet cost-phone-more" aria-haspopup="menu" aria-expanded="false" aria-controls="cost-phone-menu" aria-label="More actions" title="More actions">&#x22ef;</button>
+                    <div class="menu cost-phone-menu" id="cost-phone-menu" role="menu" aria-label="More actions" hidden>
+                        <button type="button" class="menu-item" role="menuitem" data-cost-menu="export">Export CSV</button>
+                        <button type="button" class="menu-item" role="menuitem" data-cost-menu="about">About this page</button>
+                    </div>
+                </span>
+            </span>
         </div>
         <div class="cost-header-actions">
             <select id="cost-time-range" class="field cost-time-select" aria-label="Period" data-on-change="cost-time-range"><!-- the one Period, in the page bar on every view (#7666, task #24395): kept in this browser (analytics_period.js) -->
@@ -27,6 +37,7 @@
             <select id="cost-team" class="field cost-time-select" aria-label="Team"><!-- beside the Period on every view (#21020, #21111, task #24395): kept in this browser -->
                 <option value="">All teams</option>
             </select>
+            <select id="cost-group-pick" class="field cost-time-select cost-group-pick" aria-label="Group by" hidden></select><!-- a phone's Group chip (task #26251): the Overview's Group by row as one select in the strip; analytics_views.js fills and shows it -->
             <button class="btn" data-on-click="cost-refresh">
                 <span class="material-icons" style="font-size:var(--fs-xl);line-height:1" aria-hidden="true">refresh</span> Refresh
             </button>

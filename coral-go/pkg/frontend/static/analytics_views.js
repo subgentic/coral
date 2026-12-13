@@ -71,7 +71,7 @@ function drawGroupBar(key) {
     const el = page(); if (!el) return;
     let bar = document.getElementById('cost-group-bar');
     const on = key === 'overview' ? 'all' : GROUPS.some(g => g[0] === key) ? key : null; // Overview and its groupings show the bar; calls, the metrics and one agent's page do not
-    if (!on) { if (bar) bar.hidden = true; return; }
+    if (!on) { if (bar) bar.hidden = true; syncGroupChip(null); return; }
     if (!bar) {
         bar = document.createElement('div'); bar.id = 'cost-group-bar'; bar.className = 'eff-switch';
         const label = document.createElement('div'); label.className = 'eff-switch-label'; label.textContent = 'Group by';
@@ -87,12 +87,35 @@ function drawGroupBar(key) {
         (el.querySelector('[data-cview]') || el.firstChild)?.before(bar);
     }
     bar.hidden = false;
+    syncGroupChip(on);
     for (const b of bar.querySelectorAll('.eff-seg-btn')) b.setAttribute('aria-pressed', String(b.dataset.group === on));
     const pick = bar.querySelector('.eff-pick'); if (pick) pick.value = on;
 }
 
+/** A phone's Group chip (task #26251): the Group by row as one select in the page bar's strip, "Group: All"; the wide screen keeps the row (the select is not drawn there). */
+function syncGroupChip(on) {
+    const pick = document.getElementById('cost-group-pick'); if (!pick) return;
+    if (!pick.options.length) {
+        for (const [value, text] of GROUPS) pick.append(new Option(`Group: ${text}`, value));
+        pick.addEventListener('change', () => selectView(pick.value === 'all' ? 'overview' : pick.value, { focus: true }));
+    }
+    pick.hidden = !on;
+    if (on) pick.value = on;
+}
+
+/** A phone's Period chip says the range short ("Last 24h"); a wider screen keeps the words ("Last 24 hours"). The option's label is what the select draws. */
+const SHORT_PERIOD = { day: 'Last 24h', week: 'Last 7d', fortnight: 'Last 14d', month: 'Last 30d', quarter: 'Last 90d', custom: 'Custom' };
+let phoneQuery = null;
+function syncPeriodChip() {
+    const sel = document.getElementById('cost-time-range'); if (!sel) return;
+    if (!phoneQuery && window.matchMedia) { phoneQuery = window.matchMedia('(max-width: 600px)'); phoneQuery.addEventListener?.('change', syncPeriodChip); }
+    const phone = !!phoneQuery?.matches;
+    for (const o of sel.options) { if (phone && SHORT_PERIOD[o.value]) o.label = SHORT_PERIOD[o.value]; else o.removeAttribute('label'); }
+}
+
 /** The time range as the page says it under the title ("Last 24 hours"), from the header's select. */
 export function syncRangeLine() {
+    syncPeriodChip();
     const sel = document.getElementById('cost-time-range');
     const opt = sel && sel.options[sel.selectedIndex];
     const line = document.getElementById('cost-range-line'); if (line) line.toggleAttribute('data-custom', !!sel && sel.value === 'custom'); // a preset is said by the Period itself (task #24410)
