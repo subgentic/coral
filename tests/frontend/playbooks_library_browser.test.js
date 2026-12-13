@@ -16,7 +16,7 @@ const BAD_TEXT="name: hotfix\nintake:\n  source: linear\n  match:\n    label: ho
  const {client,Page,Emulation,ev,waitFor,PRELOAD,install}=await connect();
  try{
   await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD+`;localStorage.setItem('coral-sidebar-width','216');`});
-  const fullShot=async (state,width)=>{if(!process.env.CORAL_SCREENSHOT_DIR)return;const selector=['detail','invalid'].includes(state)?'#playbook-detail':'.playbooks-list';const height=await ev(`Math.min(5000,Math.max(844,(document.querySelector(${JSON.stringify(selector)})?.scrollHeight||0)+300))`);await Emulation.setDeviceMetricsOverride({width,height,deviceScaleFactor:1,mobile:width===390});await shot(Page)('full-playbooks-'+state+'-'+width);await Emulation.setDeviceMetricsOverride({width,height:844,deviceScaleFactor:1,mobile:width===390});};
+  const fullShot=async (state,width)=>{if(!process.env.CORAL_SCREENSHOT_DIR)return;if(!['list','detail'].includes(state)){await shot(Page)('full-playbooks-'+state+'-'+width);return;}const selector=state==='detail'?'#playbook-detail':'.playbooks-list';const height=await ev(`Math.min(5000,Math.max(innerHeight,844,(document.querySelector(${JSON.stringify(selector)})?.scrollHeight||0)+300))`);await Emulation.setDeviceMetricsOverride({width,height,deviceScaleFactor:1,mobile:width===390});await waitFor(`innerWidth===${width}&&innerHeight===${height}&&(${width}>639||(()=>{const n=document.querySelector('#phone-nav');return n&&n.getBoundingClientRect().height>0&&Math.abs(n.getBoundingClientRect().bottom-innerHeight)<2;})())`,'comparison viewport and bottom bar agree');await shot(Page)('full-playbooks-'+state+'-'+width);};
   for(const width of [1280,390]){
    await Emulation.setDeviceMetricsOverride({width,height:844,deviceScaleFactor:1,mobile:width===390});
    await Page.navigate({url:BASE});await Page.loadEventFired();await install();await coralReady(ev);
@@ -26,7 +26,7 @@ const BAD_TEXT="name: hotfix\nintake:\n  source: linear\n  match:\n    label: ho
    assert.match(await ev(`document.querySelector('.playbooks-list').textContent`),/incident[\s\S]*triage[\s\S]*feature[\s\S]*hotfix/);
    assert.match(await ev(`document.querySelector('.playbooks-list').textContent`),/Does not load/);
    assert.match(await ev(`document.querySelector('.playbooks-list').textContent`),/Orchestrator opus · Lead Developer sonnet · QA Engineer haiku/,'model overrides keep the Orchestrator first even though JSON map keys are alphabetical');
-   await shot(Page)('playbooks-list-'+width);await fullShot('list',width);
+   await shot(Page)('playbooks-list-'+width);
    if(width===390){assert.equal(await ev(`getComputedStyle(document.querySelector('#phone-fab')).display`),'none','read-only library has no New FAB');assert.ok(await ev(`document.querySelector('.pb-toolbar h2').getBoundingClientRect().height>0`),'phone heading is visible');}
    await ev(`document.querySelector('.pb-show select').value='invalid';document.querySelector('.pb-show select').dispatchEvent(new Event('change',{bubbles:true}));true`);
    await waitFor(`document.querySelectorAll('.playbooks-list .dt-row').length===1`,'invalid filter');
@@ -39,7 +39,7 @@ const BAD_TEXT="name: hotfix\nintake:\n  source: linear\n  match:\n    label: ho
    const detail=await ev(`document.querySelector('#playbook-detail').textContent`);for(const word of ['Team it starts','Task rules','Brief for the Orchestrator',"The file's text",'Copy path','Copy text','Required'])assert.ok(detail.includes(word),word);
    assert.deepEqual(await ev(`[...document.querySelectorAll('#playbook-detail .pb-panel > .pb-member:not(.pb-muted) b')].map(b=>b.textContent)`),['Orchestrator','Lead Developer','QA Engineer'],'explicit model and capability choices precede the other template members');
    assert.ok(await ev(`[...document.querySelectorAll('#playbook-detail .pb-rule .chip')].every(c=>c.getBoundingClientRect().width>20&&c.textContent==='Required')`),'rule level words stay visible on phones');
-   await shot(Page)('playbooks-detail-'+width);await fullShot('detail',width);
+   await shot(Page)('playbooks-detail-'+width);
    if(width===390)assert.ok(await ev(`[...document.querySelectorAll('#playbook-detail .pb-link,#playbook-detail .pb-path button')].filter(b=>b.getClientRects().length).every(b=>b.getBoundingClientRect().height>=44)`),'phone detail actions keep 44px');
    await ev(`(()=>{const b=[...document.querySelectorAll('#playbook-detail .pb-link')].find(b=>b.textContent.startsWith('See its'));b.click();return true;})()`);
    await waitFor(`location.pathname==='/automations/asks'&&document.querySelector('.asks-list')?.textContent.includes('Build the feature')`,'see this playbook asks');
@@ -64,6 +64,18 @@ const BAD_TEXT="name: hotfix\nintake:\n  source: linear\n  match:\n    label: ho
    await waitFor(`document.querySelector('.playbooks-list')?.textContent.includes('The playbooks could not be read.')`,'failed read is not an empty library');
    assert.ok(!await ev(`document.querySelector('.playbooks-list').textContent.includes('No playbook yet.')`));
    assert.deepEqual(await ev(`window.__playbookWrites`),[],'read-only page sends no writes');
+   // Full-height evidence is last: growing then shrinking a phone viewport mimics a keyboard.
+   if(process.env.CORAL_SCREENSHOT_DIR){
+    await ev(`window.__pbRows=${JSON.stringify(rows)};window.__pbFail=false;document.documentElement.setAttribute('data-theme','dark');history.pushState(null,'','/automations/jobs');window.dispatchEvent(new PopStateEvent('popstate'));true`);
+    await waitFor(`document.querySelector('#group-table-view')?.dataset.group==='automations:jobs'`,'leave before full captures');
+    await ev(`history.pushState(null,'','/automations/playbooks');window.dispatchEvent(new PopStateEvent('popstate'));true`);
+    await waitFor(`document.querySelectorAll('.playbooks-list .dt-row').length===5`,'all files for full capture');
+    await fullShot('list',width);
+    await ev(`history.pushState(null,'','/automations/playbooks/pb-000000000000000000000003');window.dispatchEvent(new PopStateEvent('popstate'));true`);
+    await waitFor(`document.querySelector('#playbook-detail h2')?.textContent==='feature'&&!document.querySelector('#playbook-detail').hidden`,'full detail capture');
+    await fullShot('detail',width);
+   }
+
   }
   if(process.env.CORAL_MOCK_DIR){for(const width of [1280,390]){await Emulation.setDeviceMetricsOverride({width,height:844,deviceScaleFactor:1,mobile:width===390});for(const state of ['list','detail','invalid','empty']){const {frameTree}=await Page.getFrameTree();await Page.setDocumentContent({frameId:frameTree.frame.id,html:fs.readFileSync(path.resolve(__dirname,'../..',process.env.CORAL_MOCK_DIR,state+'-'+width+'.html'),'utf8')});await waitFor(`document.fonts.status==='loaded'`,'approved reference font');await shot(Page)('mock-'+state+'-'+width);const height=await ev(`Math.min(5000,Math.max(844,document.querySelector('.page').scrollHeight))`);await Emulation.setDeviceMetricsOverride({width,height,deviceScaleFactor:1,mobile:width===390});await shot(Page)('full-mock-'+state+'-'+width);await Emulation.setDeviceMetricsOverride({width,height:844,deviceScaleFactor:1,mobile:width===390});}}}
  }finally{await client.close();}
