@@ -33,7 +33,7 @@ const BASE=require('./test_base').BASE;
     await ev(`[...document.querySelectorAll('.goals-close-dialog button')].find(b=>b.textContent==='Cancel').click()`);await waitFor(`!document.querySelector('.goals-close-dialog') && document.activeElement===document.querySelector('#inbox-page .task-more-btn')`,'close dialog returns to visible More');
     await ev(`document.activeElement?.blur()`);await shot('detail-goal-'+width);
    }else assert.ok(await ev(`document.querySelector('#inbox-page .goals-close').getClientRects().length>0`),'desktop keeps Mark done');
-   await load(`/team/${board}/tasks/${task}`,width);await waitFor(`!!document.querySelector('#team-task-title')`,'task detail');
+   await load(`/team/${board}/tasks/${task}`,width);await waitFor(`!!document.querySelector('#team-task-title')`,'task detail');await waitFor(`!!document.querySelector('.team-task-page .goals-pinbar > .btn-primary')?.getClientRects().length`,'task action bar ready');
    if(width<640){
     await waitFor(`getComputedStyle(document.querySelector('.phone-nav')).display==='none'`,'task hides global nav');
     const jump=await ev(`(()=>{const b=document.querySelector('.task-jump-btn');return {text:b.innerText,hit:(${TOUCH_AREA})(b),name:getComputedStyle(document.querySelector('.task-jump-name')).display,overflow:document.documentElement.scrollWidth>innerWidth};})()`);
