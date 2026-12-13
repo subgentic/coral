@@ -25,7 +25,7 @@
     .phone-library-active .view-list .view-list-nav { margin-bottom: 0; }
     .phone-library-more, .phone-library-create, .phone-library-sort, .phone-library-filter { position: relative; }
     .phone-library-more > .btn { border: 0; background: transparent; border-radius: 50%; }
-    .phone-library-filter > .btn { color: var(--accent-secondary); border-color: var(--accent); }
+    .phone-library-controls .phone-library-filter > .btn { color: var(--accent-secondary); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 15%, var(--bg-primary)); }
 }
 
 @media (min-width: 640px) { .phone-library-controls, .phone-library-actions { display: none; } }
