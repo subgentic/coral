@@ -17,8 +17,8 @@ const { coralReady } = require('./helpers/wait');
     const M = '#inbox-page';
     const read = () => ev(`(() => { const acts = document.querySelector('${M} .goal-head-actions'), vis = e => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden', r = e => e.getBoundingClientRect();
         const btns = [...acts.querySelectorAll(':scope > button, :scope > .task-more > button')].filter(vis);
-        const menu = [...acts.querySelectorAll('.task-more-menu [role=menuitem]')].map(b => b.textContent.trim());
-        return { texts: btns.map(b => b.textContent.trim().replace(/^(Mark done).*/, '$1')), blue: btns.filter(b => b.classList.contains('btn-primary')).map(b => b.textContent.trim().replace(/^(Mark done).*/, '$1')),
+        const menu = [...acts.querySelectorAll('.task-more-menu [role=menuitem]:not([hidden])')].map(b => b.textContent.trim());
+        return { texts: btns.map(b => b.innerText.trim().replace(/^(Mark done).*/, '$1')), blue: btns.filter(b => b.classList.contains('btn-primary')).map(b => b.innerText.trim().replace(/^(Mark done).*/, '$1')),
             tops: [...new Set(btns.map(b => Math.round(r(b).top)))].length, menu, teamLinkOutside: !!document.querySelector('${M} .goal-back-row > .goal-team-link'), vw: innerWidth,
             inside: btns.every(b => r(b).left >= 0 && r(b).right <= innerWidth + 0.5), sideways: document.documentElement.scrollWidth > innerWidth + 1 }; })()`);
     // the page is drawn again when its data lands (more often on a slow machine or a phone on its side at 200% text): a More pressed just before that is pressed on a button that is then replaced (the menu opened on the old page and was gone, #15832 batch). Wait until the page has held still for 600 ms.
@@ -43,15 +43,15 @@ const { coralReady } = require('./helpers/wait');
                 await waitFor(`!!document.querySelector('${M} .goal-head-actions .goals-close')`, `${tag}: the goal page`, 15000);
                 await still();
                 const d = await read();
-                ok(JSON.stringify(d.texts) === JSON.stringify(['Add task', 'Mark done', 'More']), `${tag}: the buttons are Add task, Mark done and More`, d.texts);
-                ok(JSON.stringify(d.blue) === JSON.stringify(['Add task']), `${tag}: Add task is the one blue button while no task is done (#16636)`, d.blue);
+                ok(JSON.stringify(d.texts) === JSON.stringify(w < 640 ? ['+ Task', '⋯'] : ['Add task', 'Mark done', 'More']), `${tag}: the buttons are Add task, Mark done and More`, d.texts);
+                ok(JSON.stringify(d.blue) === JSON.stringify(w < 640 ? ['+ Task'] : ['Add task']), `${tag}: Add task is the one blue button while no task is done (#16636)`, d.blue);
                 ok(!d.teamLinkOutside, `${tag}: the team link is not a loose link in the header`);
                 ok(d.inside && !d.sideways, `${tag}: nothing is off screen or scrolls sideways`, d);
                 if (rowCheck) ok(d.tops === 1, `${tag}: the buttons are one row`, d.tops);
                 await ev(`document.querySelector('${M} .goal-head-actions .task-more-btn').click(); true`);
                 await waitFor(`!document.querySelector('${M} .goal-head-actions .task-more-menu').hidden`, `${tag}: More opens`, 4000);
                 const m = (await read()).menu;
-                const want = ['Open on team page', 'Edit goal', 'Change driver', 'Move to another team', 'Move to backlog'].concat(mobile ? ['Copy for an agent'] : []);
+                const want = [...(w < 640 ? ['Mark done'] : []), 'Open on team page', 'Edit goal', 'Change driver', 'Move to another team', 'Move to backlog'].concat(mobile ? ['Copy for an agent'] : []);
                 ok(JSON.stringify(m) === JSON.stringify(want), `${tag}: More holds the rest`, m);
                 if (['1440 dark', '1440 light', '390 dark'].includes(tag)) await shot('goal-header-' + tag.replace(/ /g, '-'));
                 await ev(`document.querySelector('${M} .goal-head-actions .task-more-btn').click(); true`);

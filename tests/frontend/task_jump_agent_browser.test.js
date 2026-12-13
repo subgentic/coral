@@ -15,7 +15,7 @@ const { coralReady } = require('./helpers/wait');
     const key = async (k) => { const code = k === 'Enter' ? 13 : 32, text = k === 'Enter' ? '\r' : ' '; await client.Input.dispatchKeyEvent({ type: 'keyDown', key: k === ' ' ? ' ' : k, code: k === 'Enter' ? 'Enter' : 'Space', windowsVirtualKeyCode: code, text }); await client.Input.dispatchKeyEvent({ type: 'keyUp', key: k === ' ' ? ' ' : k, code: k === 'Enter' ? 'Enter' : 'Space', windowsVirtualKeyCode: code }); };
     const open = async (id) => { await ev(`window.openTeamPage(${JSON.stringify(B)}, { tab: 'tasks', item: ${id} }); true`); await waitFor(`!!document.querySelector('#team-panel-item #team-task-title') && document.querySelector('#team-panel-item #team-task-title').textContent.startsWith('#${id} ')`, `task ${id}'s page`, 12000); };
     const jump = () => ev(`(() => { const b = document.querySelector('#team-panel-item .task-jump-btn'); if (!b) return null; const cell = b.closest('.task-jump'), dd = b.closest('dd'), dt = dd.previousElementSibling; const r = b.getBoundingClientRect();
-        return { label: b.getAttribute('aria-label'), text: b.textContent, title: b.title, cell: cell.textContent.replace(b.textContent, '|'), fact: dt.textContent, h: Math.round(r.height), w: Math.round(r.width), over: document.documentElement.scrollWidth - innerWidth }; })()`);
+        return { label: b.getAttribute('aria-label'), text: b.innerText, title: b.title, cell: cell.textContent.replace(b.textContent, '|'), fact: dt.textContent, h: Math.round(r.height), w: Math.round(r.width), over: document.documentElement.scrollWidth - innerWidth }; })()`);
     const landed = () => ev(`(() => { const s = window.__qaState.currentSession; return { name: s && s.name, server: s && s.server, agentsTab: !!document.querySelector('#nav-tab-agents.active') }; })()`);
     const leave = async () => { await ev(`window.switchNavTab && window.switchNavTab('teams'); true`).catch(() => {}); };
     try {
@@ -38,7 +38,7 @@ const { coralReady } = require('./helpers/wait');
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled(mobile ? { enabled: true, maxTouchPoints: 5 } : { enabled: false });
             console.log(`1. ${tag}: a running agent`);
             await open(run); const j = await jump(); await shot(`jump-running-${w}`);
-            check(`${tag}: the button is in the Assigned to row and says Jump to agent`, !!j && j.fact === 'Assigned to' && j.text === 'Jump to agent', JSON.stringify(j));
+            check(`${tag}: the button is in the Assigned to row and says Jump to agent`, !!j && j.fact === 'Assigned to' && j.text === (mobile ? 'jta-dev ↗' : 'Jump to agent'), JSON.stringify(j));
             check(`${tag}: its accessible name says whose chat it opens`, !!j && j.label === 'Jump to agent: jta-dev', j && j.label);
             check(`${tag}: nothing is wider than the screen`, !!j && j.over <= 0, j && String(j.over));
             if (mobile) check('390 px: the button is a 44 px target', !!j && j.h >= 43.5, j && String(j.h));
@@ -57,7 +57,7 @@ const { coralReady } = require('./helpers/wait');
 
             console.log(`3. ${tag}: a sleeping agent, an agent that ended, a task nobody has`);
             await open(sleepy); const s = await jump(); await shot(`jump-asleep-${w}`);
-            check(`${tag}: a sleeping agent still has the button, with the word Asleep and a tip`, !!s && s.text === 'Jump to agent' && /Asleep/.test(s.cell) && /wake it there/.test(s.title), JSON.stringify(s));
+            check(`${tag}: a sleeping agent still has the button, with the word Asleep and a tip`, !!s && s.text === (mobile ? 'jta-sleepy ↗' : 'Jump to agent') && /Asleep/.test(s.cell) && /wake it there/.test(s.title), JSON.stringify(s));
             await ev(`document.querySelector('#team-panel-item .task-jump-btn').click(); true`); await waitFor(`window.__qaState.currentSession && window.__qaState.currentSession.name === 'jta-sleepy'`, `${tag}: the sleeping agent's page`, 8000);
             check(`${tag}: a tap lands on the sleeping agent`, (await landed()).name === 'jta-sleepy');
             await open(gone); const g = await jump(); await shot(`jump-ended-${w}`);
