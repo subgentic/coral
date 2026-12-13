@@ -29,9 +29,11 @@ const { removeBoards, removeTeams } = require('./helpers/board_cleanup');
     const measure = `(() => {
         const box = document.getElementById('terminal-header-context');
         const team = document.getElementById('terminal-header-team'), server = document.getElementById('terminal-header-server');
-        const header = document.querySelector('#live-session-view .terminal-header').getBoundingClientRect();
-        const part = el => { const r = el.getBoundingClientRect(); return { text: el.textContent, shown: !box.hidden && r.width > 0 && getComputedStyle(el).display !== 'none',
-            whole: el.scrollWidth <= el.clientWidth + 1, inside: r.left >= header.left - 1 && r.right <= header.right + 1 && r.bottom <= header.bottom + 1 }; };
+        const phone = innerWidth < 640;
+        const shownBox = phone ? document.querySelector('.phone-terminal-context') : box;
+        const header = phone ? {left:0,right:innerWidth,bottom:innerHeight} : document.querySelector('#live-session-view .terminal-header').getBoundingClientRect();
+        const part = el => { const r = (phone ? shownBox : el).getBoundingClientRect(); return { text: el.textContent, shown: !!el.textContent && !box.hidden && r.width > 0 && !el.hidden && (phone || getComputedStyle(el).display !== 'none'),
+            whole: phone ? shownBox.scrollWidth <= shownBox.clientWidth + 1 : el.scrollWidth <= el.clientWidth + 1, inside: r.left >= header.left - 1 && r.right <= header.right + 1 && r.bottom <= header.bottom + 1 }; };
         return { hidden: box.hidden, title: box.title, team: part(team), server: part(server), imgs: document.querySelectorAll('#terminal-header-context img').length };
     })()`;
     try {
@@ -52,9 +54,10 @@ const { removeBoards, removeTeams } = require('./helpers/board_cleanup');
         await ev(`window.selectLiveSession(${JSON.stringify(agent.session_name)}, 'terminal', ${JSON.stringify(agent.session_id)}); true`);
         await until(`!document.getElementById('terminal-header-context').hidden`, 'the context line');
 
+        await until(`!!document.getElementById('phone-agent-more-btn')`, 'compact header loaded');
         check('phone context is behind More at rest', !(await ev(measure)).team.shown);
-        await ev(`document.getElementById('agent-bar-more').click(); true`);
-        await until(`document.getElementById('terminal-header-context').getBoundingClientRect().width > 0`, 'More reveals the context');
+        await require('./helpers/agent_phone_menu')(ev, until).open();
+        await until(`document.querySelector('.phone-terminal-context')?.getBoundingClientRect().width > 0`, 'More reveals the context');
         let m = await ev(measure);
         check('at 390x844 More shows the team under the name', m.team.shown && m.team.text === agent.label, JSON.stringify(m.team));
         check('the team label is whole and inside the header', m.team.whole && m.team.inside, JSON.stringify(m.team));
@@ -87,7 +90,7 @@ const { removeBoards, removeTeams } = require('./helpers/board_cleanup');
         check('a remote agent shows its server', m.server.text === 'build-box' && m.team.text === 'infra' && m.server.whole, JSON.stringify(m));
 
         m = await scene(`{ board_project: 'a-very-long-team-name-that-will-never-fit-in-a-phone-header-at-all', server: 'build-box' }`);
-        check('a long team name is cut short (ellipsis) and stays inside the header', m.team.shown && !m.team.whole && m.team.inside, JSON.stringify(m.team));
+        check('a long team name wraps whole inside More', m.team.shown && m.team.whole && m.team.inside, JSON.stringify(m.team));
         check('...while the server stays whole', m.server.shown && m.server.whole && m.server.inside, JSON.stringify(m.server));
         check('the full text is in the title', /a-very-long-team-name/.test(m.title) && /build-box/.test(m.title), m.title);
 

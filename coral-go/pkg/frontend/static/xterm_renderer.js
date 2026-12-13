@@ -128,7 +128,9 @@ function _overflowsAtBase() {
 function _updateFitButton(show) {
     const btn = _fitButton();
     if (!btn) return;
-    btn.hidden = !show;
+    const phoneTerminal = innerWidth < 640 && _containerEl && _containerEl.style.display !== 'none';
+    btn.hidden = !show && !phoneTerminal;
+    btn.disabled = !!phoneTerminal && !show;
     btn.setAttribute('aria-pressed', String(_fitOn()));
     const label = _fitOn() ? 'Show the terminal at full size (scroll sideways)' : 'Fit the terminal to the screen width';
     btn.setAttribute('aria-label', label);

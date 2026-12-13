@@ -33,12 +33,13 @@ const STUB = `(() => { const real = window.fetch; window.__keys = [];
             assert.equal(await ev(`window.__vis('#terminal-key-bar')`), false, at + 'no key bar in the Chat view');
             assert.equal(await ev(`document.getElementById('command-input').getAttribute('aria-label')`), 'Message');
             await ev(`window.setLiveViewMode('terminal'); true`);
-            await waitFor(`window.__vis('#terminal-statusbar')`, 'the terminal bar', 8000);
+            await waitFor(`!document.getElementById('capture-wrapper').classList.contains('chat-mode')`, 'the terminal view', 8000);
             if (!mobile) { assert.equal(await ev(`window.__vis('#terminal-key-bar')`), false, at + 'a desktop has a keyboard: no key bar'); continue; }
 
             // Terminal view on a phone: the bar is closed until the Keys chip opens it (#8745: one key area), then its keys, their names and sizes
             assert.equal(await ev(`window.__vis('#terminal-key-bar')`), false, at + 'the key bar is closed until the Keys chip opens it');
-            await ev(`document.getElementById('keys-chip').click(); true`);
+            if (w < 640) await require('./helpers/agent_phone_menu')(ev, waitFor).action('send-menu-keys');
+            else await ev(`document.getElementById('keys-chip').click(); true`);
             await waitFor(`window.__vis('#terminal-key-bar')`, 'the key bar', 8000);
             assert.equal(await ev(`document.getElementById('terminal-key-bar').getAttribute('role') + '|' + document.getElementById('terminal-key-bar').getAttribute('aria-label')`), 'group|Terminal keys');
             const keys = await ev(`[...document.querySelectorAll('#terminal-key-bar .tkb-key')].map(b => { const r = b.getBoundingClientRect(); return { text: b.textContent.trim(), keys: b.dataset.keys, name: b.getAttribute('aria-label'), w: Math.round(r.width), h: Math.round(r.height), left: Math.round(r.left), right: Math.round(r.right) }; })`);

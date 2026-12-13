@@ -85,7 +85,8 @@ const { coralReady } = require('./helpers/wait');
                 // an open chat keeps the nav, with no create button (#25095)
                 await ev(`window.selectLiveSession('Ada', 'claude', 'Ada-id', 'local'); true`);
                 await waitFor(`document.body.classList.contains('live-session-active')`, 'the chat', 8000);
-                assert.deepEqual(await ev(`['phone-nav', 'phone-fab'].map(i => getComputedStyle(document.getElementById(i)).display)`), ['flex', 'none'], 'an open chat keeps navigation without the create button');
+                await waitFor(`!!document.getElementById('phone-agent-more-btn')`, 'compact agent chrome');
+                assert.deepEqual(await ev(`['phone-nav', 'phone-fab'].map(i => getComputedStyle(document.getElementById(i)).display)`), ['none', 'none'], 'an agent drilldown has Back and no global navigation or create button');
             }
         }
         // desktop is as it was (the Orchestrator's check on slice A): the card parts are in the row at every width and drawn by the phone's styles only

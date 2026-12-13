@@ -37,9 +37,9 @@ const { coralReady } = require('./helpers/wait');
         await ev(`window.__m.add('oat-b', 'B', 4, { sleeping: false, session_id: 'oat-sid2' }); true`); await select('oat-b');
         await waitFor(`!!document.getElementById('terminal-header-label') && document.getElementById('terminal-header-label').textContent.length > 0`, 'the header', 8000);
         await new Promise(r => setTimeout(r, 500)); // sleep-ok: the header lays out after the selection
-        await ev(`document.getElementById('agent-bar-more').click(); true`);
-        await waitFor(`document.getElementById('live-view-switch-menu').getClientRects().length > 0`, 'the view switch in More');
-        const edge = await ev(`(() => { const b = document.getElementById('live-view-switch-menu').getBoundingClientRect(); return { left: b.left, right: b.right, width: innerWidth }; })()`);
+        await require('./helpers/agent_phone_menu')(ev, waitFor).open();
+        await waitFor(`document.querySelector('[data-agent-action="live-view-switch-menu"]').getClientRects().length > 0`, 'the view switch in More');
+        const edge = await ev(`(() => { const b = document.querySelector('[data-agent-action="live-view-switch-menu"]').getBoundingClientRect(); return { left: b.left, right: b.right, width: innerWidth }; })()`);
         assert.ok(edge.left >= 6 && edge.right <= edge.width - 6, '320px: More keeps the view switch clear of both swipe edges: ' + JSON.stringify(edge));
         console.log('PASS open agent tab on the phone layout, header edge');
     } finally { await client.close(); }

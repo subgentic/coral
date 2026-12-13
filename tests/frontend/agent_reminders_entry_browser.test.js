@@ -56,6 +56,7 @@ const BASE = require('./test_base').BASE;
             await waitFor(`document.getElementById('agent-reminders-open').getAttribute('aria-label')==='Reminders for De<U+202E>v<U+200B>, 4 set'`,'hidden characters written out in entry name');
             assert.equal(await ev(`document.getElementById('agent-reminders-open').title`),'Reminders for De<U+202E>v<U+200B>, 4 set');
             await ev(`window.__rh.updateHeaderContext(window.__rs.currentSession);true`);
+            if (width >= 640) {
             assert.equal(await ev(`document.querySelector('#agent-reminders-open svg')?.getBoundingClientRect().width > 0`), true, 'clock icon renders without a font glyph');
             const box = await ev(`(() => {const r=document.getElementById('agent-reminders-open').getBoundingClientRect();return {w:r.width,h:r.height,right:r.right,topmost:!!document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('#agent-reminders-open')}})()`);
             assert.ok(box.w > 0 && box.right <= width, JSON.stringify(box));
@@ -72,13 +73,18 @@ const BASE = require('./test_base').BASE;
             assert.equal(spacing.before, spacing.restored, 'restoring the removed 4px declaration changes no button width');
             if (width === 390) assert.equal(spacing.countLeft-spacing.iconRight,4,'phone clock and count retain a 4px gap');
             console.log('REMINDERS SPACING',width,theme,JSON.stringify(spacing));
+            } else {
+                await require('./helpers/agent_phone_menu')(ev, waitFor).open();
+                const target = await ev(`(()=>{const b=document.querySelector('[data-agent-action="agent-reminders-open"]'),r=b.getBoundingClientRect();return {w:r.width,h:r.height,text:b.textContent}})()`);
+                assert.ok(target.w>=44 && target.h>=44 && target.text.includes('4'), 'Reminders and its current count are reachable in More: '+JSON.stringify(target));
+            }
             if (process.env.CORAL_SCREENSHOT_DIR) {
                 fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true});
                 fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/reminders-header-${width}-${theme}.png`,Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));
             }
             await ev(`(() => {const customize=document.getElementById('agentic-tab-customize');customize.click();const files=document.querySelector('#tab-customize .tc-check[data-tab="files"]');if(files.checked) files.click();const info=document.querySelector('#tab-customize .tc-check[data-tab="info"]');if(info.checked) info.click();customize.click();})()`);
             assert.equal(await ev(`document.getElementById('agentic-tab-info').classList.contains('tab-hidden')`), true, 'precondition: Info hidden by a customized preference');
-            await ev(`document.getElementById('agent-reminders-open').click(); true`);
+            if (width < 640) await require('./helpers/agent_phone_menu')(ev, waitFor).action('agent-reminders-open'); else await ev(`document.getElementById('agent-reminders-open').click(); true`);
             await waitFor(`document.querySelectorAll('#info-reminders .chief-check-card').length === 5 && document.activeElement === document.querySelector('#info-sec-reminders-toggle')`, 'shortcut opens shared reminders and focuses heading').catch(async e => { console.log('ENTRY DIAGNOSTIC',await ev(`JSON.stringify({active:document.activeElement?.tagName,cards:document.querySelectorAll('#info-reminders .chief-check-card').length,note:document.getElementById('info-tab-note')?.textContent,tab:document.getElementById('agentic-panel-info')?.className,html:document.getElementById('info-reminders')?.innerHTML})`));throw e; });
             assert.equal(await ev(`document.querySelector('.info-sum').compareDocumentPosition(document.getElementById('info-reminders')) & Node.DOCUMENT_POSITION_FOLLOWING`), 4);
             const words = await ev(`[...document.querySelectorAll('#info-reminders .agent-rem-status')].map(x=>x.textContent)`);
@@ -95,7 +101,7 @@ const BASE = require('./test_base').BASE;
                 fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/reminders-${width}-${theme}.png`,Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));
             }
             await ev(`document.querySelector('#info-sec-reminders-toggle').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));true`);
-            await waitFor(`document.activeElement === document.getElementById('agent-reminders-open') && document.body.dataset.dockOpen === '0'`, 'Escape closes and returns focus to the shortcut');
+            await waitFor(`document.activeElement === document.getElementById(innerWidth < 640 ? 'phone-agent-more-btn' : 'agent-reminders-open') && document.body.dataset.dockOpen === '0'`, 'Escape closes and returns focus to the shortcut');
             await ev(`(() => {const input=document.getElementById('command-input');input.value='/reminders';input.selectionStart=input.selectionEnd=input.value.length;input.dispatchEvent(new Event('input',{bubbles:true}));})()`);
             await waitFor(`!![...document.querySelectorAll('.command-mention-item')].find(x=>x.textContent.includes('Reminders for this agent'))`, 'slash list offers Reminders');
             await ev(`[...document.querySelectorAll('.command-mention-item')].find(x=>x.textContent.includes('Reminders for this agent')).dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true})); true`);

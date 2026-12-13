@@ -5,7 +5,7 @@
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { safePaused } = require('./helpers/paused');
-const { scene, tap: tapSel, problems, required, useThemeSetter } = require('./helpers/phone_targets');
+const { scene, tap: tapSel, problems, required, useThemeSetter, useScaleShot } = require('./helpers/phone_targets');
 const { BASE } = require('./test_base');
 const { coralReady } = require('./helpers/wait');
 const HOST = new URL(BASE).host;
@@ -17,6 +17,7 @@ const CSP = ["default-src 'self'", "script-src 'self'", "style-src 'self'", "sty
 
     const { Fetch, Network } = client;
     const results = [];
+    if (process.env.SCALE_SHOT_DIR) useScaleShot(async name => { const fs=require('node:fs'); fs.mkdirSync(process.env.SCALE_SHOT_DIR,{recursive:true}); fs.writeFileSync(`${process.env.SCALE_SHOT_DIR}/${name.replace(/[^a-z0-9]+/gi,'-')}.png`, Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64')); });
     const sc = (name, setup, opts) => scene(ev, results, name, setup, opts);
     const tap = sel => tapSel(ev, sel);
     try {

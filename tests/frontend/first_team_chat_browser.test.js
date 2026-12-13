@@ -66,10 +66,12 @@ const {BASE}=require('./test_base');
    }
    await waitFor(`document.querySelectorAll('#first-team-ideas button').length===3`,'suggestions restored',8000).catch(()=>{});
    await ev(`document.querySelectorAll('dialog[open]').forEach(d=>d.close());document.documentElement.setAttribute('data-theme','${theme}');true`);await ev(framesJs(4));
+   if(width<640) await require('./helpers/agent_phone_menu')(ev,waitFor).open();
    const m=await ev(`(()=>{const h=document.querySelector('#live-session-view .terminal-header'),chat=document.getElementById('live-history-messages'),row=document.getElementById('first-team-ideas'),b=[...(row?.querySelectorAll('button')||[])],visible=e=>!!e.getClientRects().length;return {header:h.innerText,folds:[...chat.querySelectorAll('.chat-starting,.chat-team-instructions')].filter(visible).length,dashes:[...chat.querySelectorAll('.chat-note')].filter(e=>visible(e)&&getComputedStyle(e,'::before').content.includes('—')).map(e=>e.className),ideas:b.map(x=>x.textContent),tops:b.map(x=>Math.round(x.getBoundingClientRect().top)),dock:document.getElementById('agentic-state').className,children:[...chat.children].slice(0,5).map(e=>[e.className,e.textContent.slice(0,90)])};})()`);
    const tag=`${width} ${theme}`;
    check(!m.folds&&!m.dashes.length,tag+' greeting is first, without internal notes',m);
    check(/Orchestrator/.test(m.header)&&/demo-team/.test(m.header)&&(width < 640 || /Claude Code/.test(m.header)),tag+' provider in chat header');
+   if(width<640) await ev(`document.getElementById('phone-agent-more-btn').click(); true`);
    check(m.ideas.length===3,tag+' three suggestions survive navigation/reload');
    if(width===1280&&theme==='dark')check(!m.dock.includes('collapsed'),tag+' desktop after phone viewport restores the saved default-open Files preference');
    if(width===1280&&theme==='light')check(!m.dock.includes('collapsed'),'reopened first chat follows the saved default-open Files preference');

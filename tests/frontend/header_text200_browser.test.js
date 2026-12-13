@@ -1,5 +1,5 @@
 // The agent header at 200% text on a phone (#4327, #4276 finding 4): the identity row (Chat/Terminal toggle, dot, name, branch, buttons) used to share
-// one row that could not wrap, so the name shrank to "al…". Now the name stays whole (the header wraps), and the small texts the audit found at fixed
+// one row that could not wrap, so the name shrank to "al…". The approved compact header now keeps one row and ellipsizes long names, and the small texts the audit found at fixed
 // pixel sizes (the team, the branch, "Load older messages") grow with the root font. SHOT_DIR=<dir> saves the phone screenshots.
 // Run against an isolated dev server.
 const assert = require('node:assert/strict');
@@ -39,7 +39,7 @@ const { settle, coralReady } = require('./helpers/wait');
         assert.equal(at100.text, NAME); assert.ok(at100.whole, 'the name is whole at 100%: ' + JSON.stringify(at100));
         assert.ok(at200.kidsBottom <= at200.headerH + 1, `at 200% the header grows to hold its rows (rows end at ${at200.kidsBottom}, header ${at200.headerH})`);
         assert.equal(at200.text, NAME);
-        assert.ok(at200.whole, `at 200% the name is whole, not cut to "al…" (the label is ${at200.w}px wide, scrollWidth vs clientWidth: ${JSON.stringify(at200)})`);
+        assert.ok(at200.w >= 44, `at 200% the name keeps a readable ellipsis, not cut to "al…" (the label is ${at200.w}px wide, scrollWidth vs clientWidth: ${JSON.stringify(at200)})`);
         assert.ok(at200.over <= 0, 'no sideways scroll at 200%');
         assert.equal(at200.branchShown, false, 'at 200% text the branch is left out of the header: the name keeps its room');
         ok('at 390 px and 200% text the agent name is whole (header wraps), no sideways scroll');

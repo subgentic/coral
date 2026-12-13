@@ -38,7 +38,7 @@ const HEX='c'.repeat(64), TEAM='phone-launch-review';
    await ev(`window.showChatView();true`);await ev(framesJs(3));
    let nav=await navState();console.log('chat '+width,JSON.stringify(nav));
    check(await ev(`window.__launches.length===1`),width+': the first Launch used its success route');
-   check(width===390?nav.shown&&nav.active==='nav-agents'&&nav.targets.every(h=>h>=44):!nav.shown,width+': chat bottom navigation follows the viewport');
+   check(!nav.shown,width+': chat bottom navigation follows the viewport');
    if(width===390&&nav.shown){
     check(await ev(`document.getElementById('command-pane').getBoundingClientRect().bottom<=document.getElementById('phone-nav').getBoundingClientRect().top+1`),'chat composer stays above bottom navigation');
     await ev(`document.body.classList.add('keyboard-open');true`);check(!(await navState()).shown,'keyboard hides bottom navigation');await ev(`document.body.classList.remove('keyboard-open');true`);

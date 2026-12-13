@@ -43,8 +43,9 @@ const { settle, coralReady } = require('./helpers/wait');
             await settle(ev, 700); // sleep-ok: layout settles over a few frames; there is no completion event
             await ev(`window.dispatchEvent(new Event('resize')); true`); await settle(ev, 500); // sleep-ok: layout settles over a few frames; there is no completion event
             const g = await ev(GEOM);
-            assert.equal(g.barVisible, true, label + ': the bar is shown in the Terminal view');
-            assert.ok(g.contBottom <= g.barTop + 0.5, `${label}: the terminal ends above the bar (${g.contBottom} vs ${g.barTop})`);
+            assert.equal(g.barVisible, w >= 640, label + ': desktop shows the strip; phone uses the header connection dot');
+            if (w < 640) assert.equal(await ev(`document.querySelector('.phone-terminal-connection').dataset.state`), 'connected', label+': header names the real socket state');
+            assert.ok(w < 640 || g.contBottom <= g.barTop + 0.5, `${label}: the terminal ends above the bar (${g.contBottom} vs ${g.barTop})`);
             assert.ok(g.lastBottom <= g.innerBottom + 0.5, `${label}: the last row is wholly inside the terminal's padding box (row ends ${g.lastBottom}, area ends ${g.innerBottom})`);
             assert.ok(g.contentH - g.screenH < g.rowH + 0.5, `${label}: the fit used every row that fits (${g.rows} rows of ${g.rowH}px in ${g.contentH}px)`);
             assert.ok(g.screenH <= g.contentH + 0.5, `${label}: no half line (screen ${g.screenH}px in ${g.contentH}px)`);

@@ -74,15 +74,15 @@ const TEAM = `header-${Date.now() % 100000}`;
             assert.match(await ev(`window.__headerCopy[0]`), /coral-board read/);
 
             await ev(`window.selectLiveSession('Orchestrator', 'claude', 'sid-1', 'local').then(() => true)`); await settle(200);
-            await check(tag, 'Chat', '#live-session-view .terminal-header', '.terminal-back-btn', ':is(#phone-team-chat-identity strong, .terminal-session-label:not(.phone-team-chat .terminal-session-label))', '.agent-bar-more');
-            await ev(`document.getElementById('agent-bar-more').click(); true`);
-            await waitFor(`document.getElementById('live-view-switch-menu').getClientRects().length > 0`, 'More keeps the view switch reachable');
+            await check(tag, 'Chat', '#live-session-view .terminal-header', '.terminal-back-btn', ':is(#phone-team-chat-identity strong, .terminal-session-label:not(.phone-team-chat .terminal-session-label))', '#phone-agent-more-btn');
+            const phone = require('./helpers/agent_phone_menu')(ev, waitFor);
+            await phone.open();
+            await waitFor(`!!document.querySelector('[data-agent-action="live-view-switch-menu"]')?.getClientRects().length`, 'More keeps the view switch reachable');
             if (w === 390 && fs === 16 && theme === 'dark') await shot(`${tag}-Chat-more`);
-            await ev(`document.getElementById('live-view-switch-menu').click(); true`);
+            await phone.action('live-view-switch-menu');
             await waitFor(`document.getElementById('live-view-btn-terminal').classList.contains('active')`, 'More switches to Terminal');
-            await ev(`document.getElementById('live-view-switch-menu').click(); true`);
+            await phone.action('live-view-switch-menu');
             await waitFor(`document.getElementById('live-view-btn-chat').classList.contains('active')`, 'More switches back to Chat');
-            await ev(`document.getElementById('agent-bar-more').click(); true`);
 
         }
         assert.deepEqual(failures, [], 'all six phone headers share the approved row and keep search below it');
