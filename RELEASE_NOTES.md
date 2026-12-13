@@ -1,5 +1,36 @@
 # Release Notes
 
+## v2.1.45 — Phone terminal opens clean, steady sidebar rows, quicker Restart
+
+Task numbers in brackets. Built on v2.1.44. A prerelease until the Operator approves it.
+
+### Changes
+
+#### What you will notice first
+
+- **The terminal opens clean on a phone**: the pane size is sent before the replay, so a full-screen program (Claude, Codex) is drawn at its real size on first attach instead of garbled, on a phone, a desktop and through a View-only Hub (#26183).
+- **Sidebar rows no longer jump when hover controls appear**: space for Restart, Wake and Sleep is kept on folder, computer and agent rows, for the mouse and for keyboard focus; an Ended or Terminal gone row still says one word at rest (#26136, #26201).
+- **Restart attaches the terminal sooner**: Coral checks for the new session at once and then at 250, 500 and 1000 ms, instead of every 2 s, so the terminal is up as soon as the agent is. A failed load ends the overlay with the timeout message (#26180, #26206).
+- **Analytics with All teams**: Operator interaction and Team communication show the team you stepped into most in the period, instead of the first team by name with every number 0 (#26177, #26203).
+- **Dropbox link for synced files**: an artifact backed up to Dropbox shows its Dropbox link, read-only for agents and the Operator, and none when the copy is not there (#26181).
+
+### Under the hood
+
+- **Signed relays can be required with a switch, off by default.** While it is on, a relayed cross-computer message is accepted only with its computer's signature and only the signed values are used, a retried relayed message needs a new nonce, and a relay is refused when the setting cannot be read. A lapsed certificate for this computer is shown (#21890).
+- A picture in another computer's question is read from that computer at once; the Ask dialog no longer asks this page's own address for it first, which wasted a request on the Hub (#26204).
+- Codex policy reads log the path through logsafe and only the kind of error, never the raw path (#26198).
+
+### Test and gate fixes in this release
+
+- `ended_one_word` and `terminal_never_sleeps` read what is visible, not the boxes of hidden controls (#26201). `analytics_all_teams_busiest` covers the Hub's second draw (#26203). `restart_watch.test.mjs` is listed in the source readers (#26206). New suite `terminal_first_screen` (#26183). `ask_question_image` records the browser's real requests (#26204).
+
+### Known issues
+
+- Downgrading to v2.1.38 is not clean (the stored times are in one format since v2.1.39, #25671); stay on v2.1.45 or restore the data folder from before the upgrade.
+- Share by email does nothing until `DROPBOX_SHARE_APP_KEY` is set. Share to Google is experimental and off by default.
+- On a phone through Coral Hub, a request's time is when the browser first saw it until the Hub sends `waiting_since`.
+
+
 ## v2.1.44 — Usage-limit card in chat, clear launch-folder refusals, lighter Inbox lists
 
 Task numbers in brackets. Built on v2.1.43. A prerelease until the Operator approves it.
