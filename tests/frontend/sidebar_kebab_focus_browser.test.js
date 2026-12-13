@@ -14,7 +14,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
     // One real key press, then wait for the keyboard to move: the menu's keys are loaded before the first press (they load the first time a menu opens, so a press in the first milliseconds finds no handler: a deliberate trade for the start bytes), and no press is repeated
     const pressMoves = async (k, code, vk) => { const was = await label(); await key(k, code, vk); await waitFor(`(() => { const a = document.activeElement; return ((a && (a.textContent || a.getAttribute('aria-label') || '')).trim().replace(/\\s+/g, ' ').slice(0, 30)) !== ${JSON.stringify(was)}; })()`, `${k} moves the keyboard off "${was}"`, 3000); };
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Emulation.setFocusEmulationEnabled({ enabled: true });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE }); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Emulation.setFocusEmulationEnabled({ enabled: true });
         for (const [w, h, mobile] of [[1280, 800, false], [390, 844, true]]) {
             const at = `${w} px: `;
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });

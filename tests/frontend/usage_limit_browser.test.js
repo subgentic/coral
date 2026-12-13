@@ -9,7 +9,7 @@ const { connect } = require('./agent_view_harness');
  const row = (id,name,type,blocked,extra={}) => ({session_id:id,name,display_name:name,agent_type:type,working_directory:'/work/project',working:false,sleeping:false,done:false,awaiting_user:false,board_project:'',...extra,...(blocked?{blocked}: {})});
  const rows=[row('working','Lead Developer','claude',null,{working:true}),row('ready','QA Reviewer','claude',null,{awaiting_user:true,done:true}),row('codex','Backend Dev','codex',{kind:'usage_limit',vendor:'codex',reset_at:reset}),row('codex2','Backend Dev 2','codex',{kind:'usage_limit',vendor:'codex',reset_at:reset}),row('security','Security Reviewer','codex',{kind:'usage_limit',vendor:'codex',reset_at:reset}),row('claude','Docs','claude',{kind:'usage_limit',vendor:'claude',reset_at:tomorrow.toISOString()}),row('agy','Researcher','agy',{kind:'usage_limit',vendor:'agy',reset_at:null}),row('ended','Ended at limit','claude',null,{sleeping:true,sleep_reason:'agent_exited'})];
  try {
-  await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
+  await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE });await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
   for (const [width,mobile,root] of [[1280,false,'#live-sessions-list'],[390,true,'#mobile-session-list']]) {
    await Emulation.setDeviceMetricsOverride({width,height:900,deviceScaleFactor:1,mobile});
    await Page.navigate({url:process.env.CORAL_TEST_URL+'/'});await Page.loadEventFired();await install();

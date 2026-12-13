@@ -16,7 +16,7 @@ const { safePaused } = require('./helpers/paused');
         else await Fetch.continueRequest({requestId:e.requestId});
     });
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Emulation.setFocusEmulationEnabled({ enabled: true });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE }); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Emulation.setFocusEmulationEnabled({ enabled: true });
         await Fetch.enable({patterns:[{urlPattern:'*menu_help.js*'}]});
         await client.Network.setCacheDisabled({cacheDisabled:true});
         for (const [w, h, mobile] of [[390, 844, true], [1280, 800, false]]) for (const variant of ['help fails', 'while help arrives', 'cancel while help arrives', 'at once', 'after 100 ms', 'after a redraw', 'after a redraw with new data', 'after another agent appears', 'after a status change']) {

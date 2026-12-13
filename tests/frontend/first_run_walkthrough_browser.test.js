@@ -193,8 +193,11 @@ setInterval(() => {}, 1 << 30);
             await ev(`document.querySelector('#launch-step-chooser .launch-type-card[data-arg="team"]').click(); true`);
         } else { // on a phone the opened agent fills the page: back to the Agents list, where the + menu has New team
             await ev(`window.switchNavTab('agents'); true`);
-            await waitFor(visible('#phone-fab'), `${tag}: the Agents list with its + button`, { timeout: 8000, diag: `document.body.innerText.slice(0, 300)` });
-            await clickVisible('#phone-fab'); await clickVisible('[data-on-click="phone-fab-new"][data-arg="team"]');
+            await waitFor(visible('[data-phone-teams-new]'), `${tag}: Teams home with its header + button`, { timeout: 8000, diag: `document.body.innerText.slice(0, 300)` });
+            const create = await ev(`(() => { const b=document.querySelector('[data-phone-teams-new]'), r=b.getBoundingClientRect(); return {top:r.top,bottom:r.bottom,width:r.width,height:r.height,viewport:innerHeight}; })()`);
+            assert.ok(create.top>=0&&create.bottom<=create.viewport, `${tag}: fresh Teams home shows New without scrolling`);
+            assert.ok(create.width>=44&&create.height>=44, `${tag}: header New keeps a 44 px touch target`);
+            await clickVisible('[data-phone-teams-new]'); await clickVisible('[data-on-click="phone-fab-new"][data-arg="team"]');
         }
         await waitFor(`(() => { const e = document.getElementById('launch-step-team'); return !!e && getComputedStyle(e).display !== 'none' && !!document.getElementById('team-board-name'); })()`, `${tag}: the team form`, { timeout: 8000, diag: `document.body.innerText.slice(0, 300)` });
         // the templates are listed by their own request after the form shows: wait for them (a condition), then read; an empty list after the wait is the failure the assertion is for (it read [] on a slow run, 11 of 20 at CPU x6)

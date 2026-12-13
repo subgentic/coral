@@ -17,7 +17,7 @@ const { connect } = require('./agent_view_harness');
   limited('agy', 'Researcher', at), ...(more ? [limited('agy2', 'Researcher 2', at)] : []),
  ];
  try {
-  await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+  await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE }); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
   for (const [width, mobile, root] of [[1280, false, '#live-sessions-list'], [390, true, '#mobile-session-list']]) {
    await Emulation.setDeviceMetricsOverride({ width, height: 900, deviceScaleFactor: 1, mobile });
    await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install();

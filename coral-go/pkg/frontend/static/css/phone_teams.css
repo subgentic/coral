@@ -11,6 +11,7 @@
     #mobile-agent-list[data-phone-teams] .phone-menu-btn, #mobile-agent-list[data-phone-teams] .phone-account-btn { flex: none; width: 44px; min-width: 44px; height: 44px; }
     .phone-teams-tools { display: flex; margin-left: auto; }
     .phone-teams-tools button { width: 44px; height: 44px; padding: 0; border: 0 solid transparent; background: none; color: var(--text-secondary); font-size: var(--fs-2xl); }
+    .phone-teams-tools .material-icons { font-size: var(--fs-lg); line-height: 1; }
     .phone-teams-tools button:last-child { color: var(--link-text); background: var(--chat-human-bg); border-radius: var(--radius-ml); height: 44px; margin: 0; }
     #mobile-agent-list[data-phone-teams] .phone-bar-search-row { display: none; }
     #mobile-agent-list[data-phone-teams] .phone-bar-search-row [data-display-button] { display: none; }
