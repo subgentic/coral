@@ -52,6 +52,18 @@ const hexOf = n => String(n).padStart(2, '0').repeat(32).slice(0, 64);
         const B = hexOf(60);
         const item = await ev(`import(${MOD} + 'artifact_item.js').then(m => { const h = document.createElement('div'); document.body.append(h); m.renderText(h, '![x](coral://artifacts/${B})', 'doc.md', 'other-computer'); const s = h.querySelector('img')?.getAttribute('src'); h.remove(); return s; })`);
         check(item && item.includes(`/api/remote/other-computer/api/artifacts/${B}`), `an artifact item on another computer reads the picture there: ${item}`);
+
+        console.log('5. (Security, #26420) A picture an author marks data-artifact but whose source is not an artifact is left alone; a picture on another computer reads its /meta through that computer');
+        const F = hexOf(70), R = hexOf(71);
+        fetched.length = 0;
+        await ev(`(() => { window.__host.innerHTML = '<img id="forged" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-artifact="${F}" alt="forged">'; return true; })()`);
+        await ev(`import(${MOD} + 'artifact_image_fallback.js').then(f => f.fallback(window.__forged = document.getElementById('forged'))).then(() => true)`); // the lazy code runs to its end: nothing must happen
+        const forged = await ev(`({ img: !!document.getElementById('forged'), link: !!window.__host.querySelector('a') })`);
+        check(forged.img && !forged.link, `a forged data-artifact on a non-artifact picture is not replaced: ${JSON.stringify(forged)}`);
+        check(!fetched.some(p => p.includes(F)), `no /meta read for a forged data-artifact: ${fetched.filter(p => p.includes(F))}`);
+        await ev(`(() => { window.__host.innerHTML = window.__md.renderMarkdownStrict('![r](coral://artifacts/${R})', 'artifact', hex => '/api/remote/other-computer/api/artifacts/' + hex + '?v=2'); return true; })()`);
+        await waitFor(`!window.__host.querySelector('img')`, 'the remote picture settled', 8000);
+        check(fetched.some(p => p === `/api/remote/other-computer/api/artifacts/${R}/meta`), `the /meta read goes through the other computer's proxy: ${fetched.filter(p => p.includes(R))}`);
     } finally { await client.close(); }
     assert.deepEqual(problems, [], 'markdown artifact references:\n  ' + problems.join('\n  '));
     console.log('PASS Markdown artifact pictures: placeholder, card, cap of 24, lazy, and the other computer');

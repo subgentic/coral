@@ -5,9 +5,11 @@
  * reference: the only request is the same read the picture made, with the viewer's own session (a /meta read on the same address). */
 import { cleanArtifactName } from './artifact_names.js';
 import { importOnce } from './import_once.js';
+import { serverFetch, normServer } from './server_base.js';
 import { loadStyles } from './lazy_styles.js';
 
 const HEX = /^[a-f0-9]{64}$/;
+const OWN_SRC = /^(?:\/api\/remote\/([^/?#]+))?\/api\/artifacts\/([a-f0-9]{64})(?:\?|$)/; // the address the sanitizer hook gives an artifact picture: this computer's, or another computer's through its proxy
 
 function linkTo(img, hex) {
     const a = document.createElement('a');
@@ -38,6 +40,8 @@ function card(img, hex, meta, kindWord) {
 export async function fallback(img) {
     const hex = img.dataset.artifact || '';
     if (!HEX.test(hex) || !img.isConnected || img.dataset.fallback) return;
+    const src = img.getAttribute('src') || '', own = OWN_SRC.exec(src);
+    if (src !== 'data:,' && (!own || own[2] !== hex)) return; // an author's own data-artifact on a picture that is not a Coral artifact reference: not ours, left as it is (Security, #26420)
     img.dataset.fallback = '1'; loadStyles('artifact_image_fallback.css');
     if (img.src === 'data:,') { // past the 24th picture of a document: a link that opens the artifact, no request
         const l = linkTo({ src: '' }, hex); l.className = 'artifact-card-ref'; l.textContent = img.getAttribute('alt') || `artifact ${hex.slice(0, 8)}`;
@@ -46,8 +50,7 @@ export async function fallback(img) {
     let node = placeholder(img, hex);
     img.replaceWith(node); // at once: the broken-picture icon never shows
     try {
-        const url = (img.src || `/api/artifacts/${hex}`).replace(/\?.*$/, '') + '/meta';
-        const r = await fetch(url, { credentials: 'same-origin' });
+        const r = await serverFetch(own ? normServer(decodeURIComponent(own[1] || '')) : 'local', `/api/artifacts/${hex}/meta`, { credentials: 'same-origin' }); // through the proxy of the computer the artifact is on, with its credentials
         const meta = r.status === 200 ? await r.json() : null;
         if (meta && !/^image\//.test(String(meta.media_type || '')) && node.isConnected) node.replaceWith(card(img, hex, meta, (await importOnce('./artifact_kinds.js')).kindWord));
     } catch { /* the placeholder stays */ }
