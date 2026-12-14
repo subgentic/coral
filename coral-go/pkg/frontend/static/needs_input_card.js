@@ -318,10 +318,11 @@ function needsInputHtml(info, session) {
 // to paste back, or /login), so the card's one action opens it. reason is the CLI's own message.
 function loginCardHtml(info, name, kicker) {
     const reason = info.reason ? `<div class="cni-context-text cni-login-reason">${escapeHtml(info.reason)}</div>` : "";
+    const otherAccount = /another Claude account/.test(info.reason || ""); // the CLI refused a message: its session was started on another account (#26440)
     return `<div class="cni-head"><span class="cni-dot" aria-hidden="true"></span><span class="cni-kicker">${kicker}</span></div>`
-        + `<div class="cni-question">${escapeHtml(name)} needs you to sign in</div>`
+        + `<div class="cni-question">${escapeHtml(name)} ${otherAccount ? "is on another Claude account" : "needs you to sign in"}</div>`
         + reason
-        + `<div class="cni-context-text">Sign in from the terminal. Nothing runs until you do.</div>`
+        + `<div class="cni-context-text">${otherAccount ? "Choose the account in the terminal, then send your message again. Nothing was sent." : "Sign in from the terminal. Nothing runs until you do."}</div>`
         + `<div class="cni-foot"><button type="button" class="btn btn-primary cni-login-open" data-on-click="terminal-view-open">Open terminal</button></div>`;
 }
 
