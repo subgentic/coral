@@ -242,6 +242,10 @@ func (s *Server) registerBoardAPI(r *chi.Mux, boardHandler *routes.BoardHandler,
 				next.ServeHTTP(w, req)
 			})
 		})
+		agentTemplates := routes.NewIntakeHandler(sessHandler, s.boardStore)                                                     // team templates an agent made (task #26535): not the Operator's saved ones, launched only once approved
+		r.With(routes.RefuseSignInLink).Post("/api/board/{project}/team-templates", agentTemplates.CreateAgentTemplate)          // the board's Orchestrator makes one
+		r.Get("/api/board/{project}/team-templates", agentTemplates.ListBoardAgentTemplates)                                     // the board's own
+		r.With(routes.RefuseSignInLink).Delete("/api/board/{project}/team-templates/{slug}", agentTemplates.DeleteAgentTemplate) // its Orchestrator removes its own; the Operator any
 		s.registerBoardMessageRoutes(r, boardHandler)
 		s.registerBoardTaskRoutes(r, boardHandler)
 		// The Operator's grant to a board's orchestrator (#11432): the switch, the seat and the caps (the Operator's alone), the log, and the seat's wake and sleep of its own board's agents (an agent's, local only).
