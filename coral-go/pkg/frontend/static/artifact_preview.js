@@ -307,7 +307,7 @@ async function _renderArtifactInto(body, uri, options, ctx, source, kind) {
             body.replaceChildren(media);
         } else if (type.startsWith('image/')) {
             renderImagePanes(body, [{ url: bytesURL, missing: 'Artifact unavailable' }]);
-        } else if (!isHTML && !isMarkdown && !isJSON && !type.startsWith('text/') && !type.includes('json') && type !== 'application/xml' && !type.endsWith('+xml') && !filenameHints.some(name => /\.(?:md|markdown|txt|log|json|xml|csv|ya?ml|toml|ini|conf|sh|js|ts|go|py|rs|css|html?)$/i.test(name))) {
+        } else if (!isHTML && !isMarkdown && !isJSON && !type.startsWith('text/') && !type.includes('json') && type !== 'application/xml' && !type.endsWith('+xml') && !filenameHints.some(name => /\.(?:md|markdown|txt|log|json|xml|csv|ya?ml|toml|ini|conf|sh|js|ts|go|py|rs|css|html?|diff|patch)$/i.test(name))) {
             _renderFallback(body, { filename, type, size, url: bytesURL, reason: BINARY_TEXT });
             _docxText(body, opened, [type, declaredType], filenameHints, source, ctx);
         } else if (size > artifactPreviewBytes()) {

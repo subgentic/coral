@@ -145,6 +145,28 @@ function escapeViewer() {
     else closeArtifactViewer();
 }
 
+/** A .diff or .patch file that holds a file diff opens in the diff viewer (#26349); its module loads only then. The test is by name or type and a first look at the text: anything else stays text. */
+const looksLikePatch = (path, type, content) => (/\.(?:diff|patch)$/i.test(path || '') || /^text\/x-(?:diff|patch)$/i.test(type || '')) && /^(?:diff --(?:git|cc|combined) |@@ )/m.test(content);
+/** Draw a patch as diffs, with View text to the plain text and ← Diff view back. Resolves true when diffs are on screen, false when the text view was drawn (the module or the parse failed). */
+function drawPatch(d, el, content, path, server, gen) {
+    const live = () => gen === _gen && !d.hidden;
+    const asText = (back) => {
+        importOnce('./artifact_patch.js').then(m => m.dropPatch()).catch(() => {});
+        renderArtifactText(el, content, path, server);
+        if (back) {
+            const btn = document.createElement('button');
+            btn.type = 'button'; btn.className = 'back-link artifact-patch-back'; btn.textContent = '\u2190 Diff view';
+            btn.addEventListener('click', () => { drawPatch(d, el, content, path, server, gen).then(ok => { if (ok && live()) _comments.docWhole(); }); });
+            el.insertBefore(btn, el.firstChild);
+        }
+        Promise.resolve(_comments.docRendered(content, true)).catch(() => {});
+        return false;
+    };
+    return importOnce('./artifact_patch.js')
+        .then(m => m.renderPatch(el, content, { path, isStale: () => !live(), showText: () => asText(true) }))
+        .then(ok => ok || !live() ? ok : asText(false), () => live() ? asText(false) : false);
+}
+
 /** Render an artifact's text: Markdown through the strict renderer, anything else as plain text. */
  function renderArtifactText(el, content, path, server) {
     if (/\.(?:md|markdown|mdown)$/i.test(path || '')) {
@@ -615,6 +637,7 @@ export function openArtifactViewer(hex, opts = {}) {
     // Focus moves once the prepared document and toolbar are visible.
 
     const scrollBack = _restore; _restore = null; // the scroll of the document we came Back to
+    let patchDrawn = null; // a patch's diffs are drawn after their module and the editor load: whole-document comments wait for them, and a patch that fell back to text keeps comments on its text
     let textShown = false; // the strict text view drew it: comments can point into it. Anything else (a frame, a picture, a PDF, a table, a video, a download) takes whole-document comments (#11444).
     const contentReady = Promise.resolve(renderArtifact(body, `coral://artifacts/${hex}`, { server: opts.server, board: opts.board, sourceNamed: opts.sourceNamed, filename: opts.filename, mediaType: opts.mediaType, scripts: true, quietLoading: true }, {
         signal: _abort.signal,
@@ -626,7 +649,7 @@ export function openArtifactViewer(hex, opts = {}) {
             setFullScreen(d, browserLocal.get('coral-artifact-fullscreen:' + _layoutType) === 'true');
             d.querySelector('.artifact-viewer-fullscreen').disabled = false;
         },
-        renderContent: (el, content, path, server) => { textShown = true; renderArtifactText(el, content, path, server); Promise.resolve(_comments.docRendered(content, true)).catch(() => {}); if (/\.(?:md|markdown|mdown)$/i.test(path || '')) { Promise.allSettled([offerMarkdownEdit(d, hex, opts, gen), offerEditSend(d, hex, opts, gen)]); } },
+        renderContent: (el, content, path, server) => { if (looksLikePatch(path, _layoutType, content)) { patchDrawn = drawPatch(d, el, content, path, server, gen).then(ok => { if (!ok) textShown = true; }); return; } textShown = true; renderArtifactText(el, content, path, server); Promise.resolve(_comments.docRendered(content, true)).catch(() => {}); if (/\.(?:md|markdown|mdown)$/i.test(path || '')) { Promise.allSettled([offerMarkdownEdit(d, hex, opts, gen), offerEditSend(d, hex, opts, gen)]); } },
         resetContent: () => { textShown = false; _comments.docWhole(); },
         openEntry: (entry) => {
             const m = /^coral:\/\/artifacts\/([a-f0-9]{64})$/i.exec(entry.uri || '');
@@ -647,7 +670,7 @@ export function openArtifactViewer(hex, opts = {}) {
             dl.href = target.url; dl.setAttribute('download', target.name);
             dl.onclick = isCloud() ? (e) => { e.preventDefault(); if (dl.getAttribute('aria-disabled') === 'true') return; downloadArtifact(target.url, sanitizeDownloadName(target.name)).catch(err => { title.textContent = err.message; }); } : null;
         },
-    })).then(async () => { if (gen !== _gen) return; syncSandbox(d, body); syncScripts(d, body); d.classList.toggle('is-image', !!body.querySelector('.image-panes')); d._markUp.picture(!!body.querySelector('.image-panes')); if (!textShown) await _comments.docWhole(); if (gen !== _gen) return; if (scrollBack != null) bodyScroller(d).scrollTop = scrollBack; }).catch(() => {}); // the content is on screen (or could not be drawn): Approve and the opened count go on (#15636) // a picture opens taller (css), not as a strip of its own height
+    })).then(async () => { if (gen !== _gen) return; syncSandbox(d, body); syncScripts(d, body); d.classList.toggle('is-image', !!body.querySelector('.image-panes')); d._markUp.picture(!!body.querySelector('.image-panes')); if (patchDrawn) await patchDrawn; if (gen !== _gen) return; if (!textShown) await _comments.docWhole(); if (gen !== _gen) return; if (scrollBack != null) bodyScroller(d).scrollTop = scrollBack; }).catch(() => {}); // the content is on screen (or could not be drawn): Approve and the opened count go on (#15636) // a picture opens taller (css), not as a strip of its own height
     // Fast opens still paint the complete toolbar together. A stalled input gets
     // three seconds, then a disabled slot; its late result replaces that slot.
     const slots = [
@@ -745,6 +768,7 @@ export function openArtifactViewer(hex, opts = {}) {
     _dialog.classList.remove('av-opening', 'av-opening-wait', 'av-toolbar-pending'); _dialog.removeAttribute('aria-busy'); delete _dialog.dataset.holdInboxRead;
     _comments?.close();
     if (_dialog._sandboxObserver) { _dialog._sandboxObserver.disconnect(); _dialog._sandboxObserver = null; }
+    if (_dialog.querySelector('.artifact-patch')) importOnce('./artifact_patch.js').then(m => m.dropPatch()).catch(() => {}); // a patch's editors
     _dialog.querySelector('.artifact-viewer-body').replaceChildren(); // stop media, drop frames
     const back = _returnFocus;
     _returnFocus = null;
