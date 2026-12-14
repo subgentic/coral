@@ -9,6 +9,9 @@
  *  - The single-letter keys (J, K) can be turned off in the "?" list (WCAG 2.1.4): arrows, Enter, Esc and the area keys always work. */
 import { loadStyles } from './lazy_styles.js';
 import { browserLocal } from './safe_storage.js';
+import { importOnce } from './import_once.js';
+import { isTerminalToggleKey } from './terminal_leave_key.js';
+const { rowKey, pendingKey } = await importOnce('./kbd_actions.js');
 
 const $ = id => document.getElementById(id);
 const shown = e => !!e && e.getClientRects().length > 0;
@@ -16,7 +19,7 @@ const vis = (sel, root = document) => [...root.querySelectorAll(sel)].filter(e =
 const onMac = () => /Mac|iPhone|iPad/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '');
 const LETTERS_KEY = 'coral-letter-keys', HINT_KEY = 'coral-kbd-hint';
 export const lettersOn = () => browserLocal.get(LETTERS_KEY) !== 'off';
-export const setLetters = on => browserLocal.set(LETTERS_KEY, on ? 'on' : 'off');
+export const setLetters = on => { browserLocal.set(LETTERS_KEY, on ? 'on' : 'off'); for (const b of document.querySelectorAll('[data-kbd-key]')) { if (on) b.setAttribute('aria-keyshortcuts', b.dataset.kbdKey); else b.removeAttribute('aria-keyshortcuts'); } };
 
 const typing = t => !!t && t instanceof Element && !!t.closest('input:not([type="checkbox"]):not([type="radio"]):not([type="button"]), textarea, select, [contenteditable="true"], [contenteditable=""]');
 const inTerminal = t => !!t && t instanceof Element && !!t.closest('.xterm, #terminal-container'); // the terminal's frame is the .xterm's parent, so it is not matched: Ctrl+] leaves the focus there and the keys work
@@ -39,14 +42,14 @@ const AREAS = [
     { id: 'side', name: () => (sideRoot()?.id === 'live-sessions-list' ? 'Agent list' : 'Folders'), root: sideRoot,
       stops: r => r.id === 'live-sessions-list' ? vis('li.session-group-header, li.session-group-item[data-session-id]', r) : vis('.view-list-item, li.session-item, #docs-nav-list button', r).filter(b => !b.classList.contains('sidebar-kebab-btn')) },
     { id: 'centre', name: () => (($('group-table-view')?.dataset.group || '').endsWith(':needs') ? 'Needs you list' : 'List'), root: () => (shown($('group-table-view')) ? $('group-table-view') : null),
-      stops: r => [...r.querySelectorAll('tbody tr[data-key]')].filter(shown).map(control).filter(Boolean), unit: s => s.closest('tr') },
+      stops: r => [...r.querySelectorAll('.ir-row, tbody tr[data-key]')].filter(shown).map(r => r.matches('.ir-row') ? r : control(r)).filter(Boolean), unit: s => s.closest('.ir-row, tr') },
     { id: 'item', name: () => 'Chat', root: () => (shown($('command-input')) ? $('command-pane') || $('command-input') : null), stops: () => (shown($('command-input')) && !$('command-input').disabled ? [$('command-input')] : []) },
-    { id: 'right', name: () => 'Right sidebar', row: true, root: () => (shown($('agentic-state')) ? $('agentic-state') : null), stops: r => vis('.agentic-state-tabs .agentic-tab', r) },
+    { id: 'right', name: () => 'Right sidebar', row: true, root: () => (shown($('agentic-state')) ? $('agentic-state') : null), stops: r => r.querySelector('.agentic-panel.active')?.contains(document.activeElement) ? vis('.ir-row, tbody tr[data-key] .dt-primary, button, a[href], [tabindex="0"]', r.querySelector('.agentic-panel.active')).filter(e => !e.closest('.ir-row') || e.matches('.ir-row')) : vis('.agentic-state-tabs .agentic-tab', r) },
 ];
 const byId = id => AREAS.find(a => a.id === id);
 const live = () => AREAS.filter(a => { const r = a.root(); return r && a.stops(r).length; });
 const areaOf = t => t instanceof Element ? AREAS.find(a => { const r = a.root(); return r && r.contains(t); }) : null;
-const keyOf = s => s ? (s.dataset.sessionId || s.dataset.key || s.closest?.('tr[data-key]')?.dataset.key || s.id || s.textContent.trim().slice(0, 40)) : '';
+const keyOf = s => s ? (s.dataset.sessionId || s.dataset.rowKey || s.dataset.key || s.closest?.('tr[data-key]')?.dataset.key || s.id || s.textContent.trim().slice(0, 40)) : '';
 
 const memory = {}; // area id -> the stop's key the keyboard was last on
 let current = null, cameFrom = [], mark = null, hintEl = null;
@@ -113,10 +116,11 @@ function showHint() {
     if (browserLocal.get(HINT_KEY) === 'done' || hintEl) return;
     hintEl = document.createElement('div');
     hintEl.id = 'kbd-hint'; hintEl.setAttribute('role', 'status');
+    document.body.appendChild(hintEl);
     const mac = onMac();
     const text = document.createElement('span'), words = document.createElement('span'), ok = document.createElement('button'), pair = 'Control and full stop, or F6,';
     text.className = 'kbd-hint-text'; text.setAttribute('aria-hidden', 'true'); text.textContent = `Keyboard: ↑ ↓ move · → or Enter go in · ← or Esc go back · Ctrl+. (or F6) next area · ? all keys`;
-    words.className = 'sr-only'; words.textContent = `Keyboard: Up and Down arrows move. Right arrow or Enter goes in. Left arrow or Escape goes back. ${pair} goes to the next area. Question mark lists all keys.`; // a reader hears the arrows as words
+    words.className = 'sr-only'; requestAnimationFrame(() => { if (words.isConnected) words.textContent = `Keyboard: Up and Down arrows move. Right arrow or Enter goes in. Left arrow or Escape goes back. ${pair} goes to the next area. Question mark lists all keys.`; }); // a reader hears the arrows as words
     ok.type = 'button'; ok.className = 'btn btn-small kbd-hint-ok'; ok.textContent = 'Got it';
     hintEl.append(text, words, ok);
     hintEl.querySelector('button').addEventListener('click', hideHint);
@@ -136,6 +140,7 @@ export function onKey(e) {
     if (e.__kbdSeen || (e.defaultPrevented && e.key !== 'F6') || e.isComposing || e.keyCode === 229) return false;
     e.__kbdSeen = true;
     const t = e.target;
+    if (pendingKey(e)) return true;
     if (inTerminal(t)) { // Ctrl+] let go of the terminal (xterm blurred it): its frame gets the focus and the ring
         if (e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && e.code === 'BracketRight') markTerminalFrame(t.closest('.xterm').parentElement);
         return false;
@@ -156,6 +161,7 @@ export function onKey(e) {
         }
         return false;
     }
+    if (areaOf(t) && rowKey(e, { letters: lettersOn(), area: areaOf(t).id })) return true;
     const letter = lettersOn() && !e.shiftKey && (e.key === 'j' || e.key === 'k') ? (e.key === 'j' ? 'ArrowDown' : 'ArrowUp') : '';
     const key = letter || e.key;
     if (!(letter || ROW_KEYS.has(e.key)) || (e.shiftKey && !letter)) return false;
@@ -163,10 +169,11 @@ export function onKey(e) {
     if (!a || a.id === 'item') return false;
     const stops = stopsOf(a);
     let at = stops.findIndex(s => s === t || s.contains(t));
-    if (at < 0 && a.id === 'centre') at = stops.findIndex(s => s.closest('tr') === t.closest('tr'));
+    if (at < 0 && a.id === 'centre') { const row = t.closest('.ir-row, tr'); at = row ? stops.findIndex(s => (s.closest('.ir-row, tr') || s) === row) : -1; }
     if (at < 0) return false;
     memory[a.id] = keyOf(stops[at]);
-    const row = a.row, move = to => { e.preventDefault(); focusStop(a, stops[Math.max(0, Math.min(stops.length - 1, to))]); showHint(); return true; };
+    if (a.id === 'right' && !t.closest('.agentic-state-tabs') && (key === 'ArrowLeft' || key === 'Escape')) { e.preventDefault(); const tab = vis('.agentic-state-tabs .agentic-tab', a.root()).find(isOpen); tab?.focus(); return true; }
+    const row = a.row && (a.id !== 'right' || !!t.closest('.agentic-state-tabs')), move = to => { e.preventDefault(); focusStop(a, stops[Math.max(0, Math.min(stops.length - 1, to))]); showHint(); return true; };
     const head = !row && stops[at].getAttribute?.('aria-expanded') != null && stops[at].classList.contains('session-group-header');
     switch (key) {
         case 'ArrowDown': if (row) { e.preventDefault(); const into = a.id === 'top' ? goIn(a) : intoPanel(); showHint(); return into || true; } return move(at + 1);
@@ -200,10 +207,52 @@ function intoPanel() {
     return true;
 }
 
+/** Opt into the keyboard composite when its focus enters, without changing pointer-only lists. */
+function prepareComposite(a, target) {
+    const root = a.root(); if (!root || a.id === 'top' || a.id === 'item') return;
+    if (root.id === 'live-sessions-list') {
+        root.setAttribute('role', 'tree'); root.setAttribute('aria-label', 'Agent list');
+        for (const list of root.querySelectorAll('ul')) list.setAttribute('role', 'group');
+        for (const row of root.querySelectorAll('li.session-group-header, li.session-group-item[data-session-id]')) {
+            row.setAttribute('role', 'treeitem'); row.setAttribute('aria-level', row.classList.contains('session-group-header') ? '1' : '2');
+        }
+    } else if (a.id === 'side') {
+        root.setAttribute('role', 'tree'); root.setAttribute('aria-label', 'Folders');
+        for (const stop of stopsOf(a)) stop.setAttribute('role', 'treeitem');
+    } else {
+        for (const list of root.querySelectorAll('.ir-list, table.dt-table')) {
+            list.setAttribute('role', 'grid');
+            for (const row of list.querySelectorAll('.ir-row, tr[data-key]')) {
+                row.setAttribute('role', 'row');
+                const cells = row.querySelectorAll('[role="cell"]');
+                if (cells.length) for (const cell of cells) cell.setAttribute('role', 'gridcell');
+                else if (row.matches('.ir-row')) for (const cell of row.children) cell.setAttribute('role', 'gridcell');
+            }
+        }
+    }
+    if (lettersOn() && root.closest('#group-table-view[data-group$=":needs"]')) {
+        const keys = [[/^(Approve|Allow|Accept)(:|$)/, 'A'], [/^(Deny|Request changes)(:|$)/, 'D'], [/^(Reply|Answer)(:|$)/, 'R'], [/^(Done|Dismiss)(:|$)/, 'E'], [/^(Star|Unstar|Save)(:|$)/, 'S']];
+        for (const button of root.querySelectorAll('button')) { const label = button.getAttribute('aria-label') || button.textContent; const key = keys.find(([pattern]) => pattern.test(label)); if (key) { button.dataset.kbdKey = key[1]; button.setAttribute('aria-keyshortcuts', key[1]); } }
+    }
+    const stops = stopsOf(a), focused = stops.find(s => s === target || s.contains(target));
+    for (const stop of stops) stop.tabIndex = stop === focused ? 0 : -1;
+}
+
 let wired = false;
 function wire() {
     if (wired) return; wired = true;
     loadStyles('kbd_areas.css');
+    const leave = document.createElement('span'); leave.id = 'kbd-terminal-leave'; leave.className = 'sr-only'; leave.textContent = 'Ctrl+] to leave the terminal. Control Shift Enter also leaves it.';
+    document.body.append(leave);
+    const describeTerminal = () => { const box = document.querySelector('#terminal-container .xterm textarea'); if (box && !box.getAttribute('aria-describedby')?.split(' ').includes(leave.id)) box.setAttribute('aria-describedby', [box.getAttribute('aria-describedby'), leave.id].filter(Boolean).join(' ')); };
+    document.addEventListener('focusin', e => { if (inTerminal(e.target)) describeTerminal(); });
+    document.addEventListener('keydown', e => {
+        const row = e.target instanceof Element && e.target.closest('li.session-group-item[data-session-id]');
+        if (!row || !isTerminalToggleKey(e) || e.defaultPrevented || e.isComposing || row.getAttribute('aria-disabled') === 'true' || dialogOpen()) return;
+        e.preventDefault();
+        const { name, agentType, sessionId, server } = row.dataset;
+        importOnce('./sessions.js').then(async m => { await m.selectLiveSession(name, agentType, sessionId, server); $('live-view-btn-terminal')?.click(); }).catch(() => {});
+    }, true);
     document.addEventListener('keydown', onKey);
     document.addEventListener('keydown', e => { // a key that moves in an area, whoever handles it: the marks show and the first use says how the keys go
         if (/^(Arrow(Up|Down|Left|Right)|Home|End|F6)$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && !typing(e.target) && !inTerminal(e.target) && (e.key === 'F6' || areaOf(e.target))) { document.documentElement.dataset.kbd = '1'; showHint(); }
@@ -212,6 +261,7 @@ function wire() {
         const a = areaOf(e.target);
         for (const u of document.querySelectorAll('[data-kbd-row]')) u.removeAttribute('data-kbd-row');
         if (a) {
+            prepareComposite(a, e.target);
             setArea(a);
             const stops = stopsOf(a), s = stops.find(x => x === e.target || x.contains(e.target));
             if (s) { (a.unit ? a.unit(s) : s)?.setAttribute('data-kbd-row', ''); memory[a.id] = keyOf(s); }

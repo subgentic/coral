@@ -280,6 +280,7 @@ export function rowOf(m, x = {}) {
     if (refs.childElementCount) row.classList.add('ir-has-refs');
     if (m.fold && x.modes) { row.setAttribute('aria-expanded', String(!!m.fold.open)); row.setAttribute('aria-controls', m.fold.controls); }
     if (m.open || m.fold) row.classList.add('ir-opens'); // a click on it opens (or folds) it: the hand cursor says so (task #24162)
+    row[Symbol.for('irKeyboard')] = key => keyboardRowAction(row, key);
     row.tabIndex = 0; row.dataset.rowKey = m.key; row.dataset.irTeam = (m.inheritTeam ? '' : team?.textContent) || ''; if (m.inheritTeam && m.compactTeam) side.querySelector(':scope > .ir-team')?.classList.add('ir-team-inherited'); row.setAttribute('aria-label', rowLabel(m, row.dataset.irTeam)); if (m.done) row.classList.add('ir-done');
     for (const [k, v] of Object.entries(m.data || {})) row.setAttribute(`data-${k}`, v);
     if (table) {
@@ -423,4 +424,21 @@ export function rowHeader(o) {
     }
     if (o.modes) { head.setAttribute('role', 'group'); head.setAttribute('aria-label', 'Sort columns'); const columns = modeColumns(o.modes); head.querySelectorAll('[data-col]').forEach(n => { modeField(n, n.dataset.col, columns); const direction = n.getAttribute('aria-sort'); n.setAttribute('role', 'presentation'); n.removeAttribute('aria-sort'); const control = n.querySelector('button'); if (control) control.setAttribute('aria-label', `${control.title}${direction && direction !== 'none' ? `, ${direction}` : ''}`); if (n.dataset.col === 'name') n.style.setProperty('--ir-mode-column', '2 / 4'); if (n.dataset.col === 'sel') { n.classList.remove('ir-mode-omitted'); n.style.setProperty('--ir-mode-column', '1'); } }); }
     return head;
+}
+
+/** The keyboard map uses the same row model and callbacks as its buttons; no second action implementation. */
+function keyboardRowAction(row, key) {
+    const rec = models.get(row); if (!rec) return null;
+    const { m, x } = rec;
+    if (key === '.') return () => {
+        const anchor = row.querySelector('[data-ir-ctl="menu"]') || row;
+        const flat = a => a.menu || [a];
+        openMenu(anchor, [...(m.open ? [{ label: 'Open', run: () => m.open.run(row) }] : []), ...(m.actions || []).flatMap(flat), ...(m.more || []).flatMap(flat), ...(m.star ? [{ label: m.star.on ? 'Unstar' : 'Star', run: () => m.star.run(anchor) }] : [])], x);
+    };
+    if (key === 's' && m.star) return () => m.star.run(row.querySelector('[data-ir-ctl="star"]') || row);
+    const labels = { a: /^(Approve|Allow|Accept)$/, d: /^(Deny|Request changes)$/, r: /^(Reply|Answer)$/, e: /^(Done|Dismiss)$/ };
+    const match = labels[key]; if (!match) return null;
+    const actions = [...(m.actions || []), ...(m.more || [])].flatMap(a => a.menu || [a]);
+    const action = actions.find(a => match.test(a.label));
+    return action && (() => action.run(row));
 }

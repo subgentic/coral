@@ -2,7 +2,7 @@
 import { el } from './dom_el.js';
 import { tabKeysOn } from './terminal_leave_key.js';
 import { importOnce } from './import_once.js';
-const SHORTCUT_GROUPS = ['Move between areas', 'Move in a list', 'Navigation', 'Chat', 'Search', 'Dialogs'];
+const SHORTCUT_GROUPS = ['Move between areas', 'Move in a list', 'Inbox rows', 'Agents', 'Chat', 'Terminal', 'Review', 'Navigation', 'Search', 'Dialogs'];
 const onMac = () => /Mac|iPhone|iPad/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '');
 
 // The list is the one place that names the keys, in the person's own: a Mac shows Cmd and Option, any other computer Ctrl and Alt (#10579). Each row is [keys, what, group]; the group is the heading it sits under in the dialog (#11246).
@@ -30,6 +30,11 @@ const keyChips = (keys, mac = onMac()) => {
 /** The dialog's body: a heading and a list for each group, a row being the keys (<dt>, one <kbd> chip a key) beside what they do (<dd>). */
 function buildShortcuts(mac = onMac()) {
     const frag = document.createDocumentFragment(), rows = [['Ctrl+. or Ctrl+Shift+.', 'Next or previous area, from anywhere (not in a terminal)', 'Move between areas'], ['F6 or Shift+F6', 'The same (a Mac laptop needs Fn for F6)', 'Move between areas'], ['Right or Enter', 'Into the next area (on a row, a folder or a tab)', 'Move between areas'], ['Left or Esc', 'Back to the area you came from', 'Move between areas'],
+        ['G then I', 'Go to Inbox (A Agents, U Automations, S Skills, Q Queues, N Analytics, D Docs)', 'Move between areas'],
+        ['Enter', 'Open the focused row', 'Move in a list'], ['.', 'The focused row’s menu', 'Move in a list'], ['X', 'Select the focused row', 'Move in a list'], ['/', 'Search this list', 'Move in a list'],
+        ['A', 'Approve (Enter confirms, Esc cancels)', 'Inbox rows'], ['D', 'Deny or request changes', 'Inbox rows'], ['R', 'Reply', 'Inbox rows'], ['E', 'Done or dismiss', 'Inbox rows'], ['S', 'Save or star', 'Inbox rows'], ['Z', 'Undo while the Undo action is shown', 'Inbox rows'],
+        ['Z', 'Sleep or wake the focused agent', 'Agents'], ['N', 'New agent', 'Agents'], ['Ctrl+]', 'Let go of the terminal', 'Terminal'], ['Ctrl+Shift+Enter', 'The same', 'Terminal'], ['Ctrl+`', 'Back to the chat', 'Terminal'],
+        ['J or K', 'Next or previous item', 'Review'], ['Left or Right', 'Files of the item', 'Review'], ['[ or ]', 'Step through comments', 'Review'], ['C', 'Comment', 'Review'],
         ['Up or Down', 'Previous or next row', 'Move in a list'], ['K or J', 'The same (single-letter keys: the switch below turns them off)', 'Move in a list'], ['Home or End', 'First or last row', 'Move in a list'], ...shortcutList(mac), ['J or K', 'Next or previous Inbox item (while a review is open)', 'Navigation'], [`${mac ? 'Cmd' : 'Ctrl'}+Shift+Up or Down`, 'Your previous or next message in a chat (task #24560; from an empty message box too)', 'Chat'], ...(tabKeysOn() ? [[`${mac ? 'Cmd' : 'Ctrl'}+1-9`, 'Open the top tabs, in the order they show', 'Navigation']] : [])]; // #21852: named here, in the lazy dialog, so the start bundle does not grow; Cmd+1-9 only where they work (the app, task #23249)
     for (const group of SHORTCUT_GROUPS) {
         const sec = el('section', 'kbd-group'), h = el('h4', 'group-head', group), dl = el('dl', 'kbd-list');
@@ -61,7 +66,7 @@ async function prepareTools(m, body) {
         tools = el('div', 'shortcuts-tools'); tools.id = 'shortcuts-tools';
         const box = el('input', 'field field-search'); box.type = 'search'; box.id = 'shortcuts-search'; box.placeholder = 'Search keys'; box.setAttribute('aria-label', 'Search keys'); box.autocomplete = 'off';
         const label = el('label', 'shortcuts-letters'), sw = el('input'); sw.type = 'checkbox'; sw.id = 'shortcuts-letters';
-        label.append(sw, document.createTextNode(' Single-letter keys (J and K) on; arrows, Enter, Esc and the area keys always work'));
+        label.append(sw, document.createTextNode(' Single-letter keys (G, J, K and row actions) on; arrows, Enter, Esc and the area keys always work'));
         tools.append(box, label); m.querySelector('.modal-content').insertBefore(tools, body);
         box.addEventListener('input', () => {
             const q = box.value.trim().toLowerCase();

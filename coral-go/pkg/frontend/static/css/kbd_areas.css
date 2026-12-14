@@ -15,3 +15,5 @@ html[data-kbd] [data-kbd-row]:focus-visible { outline-color: var(--kbd-ring); }
 .shortcuts-tools { display: flex; flex-direction: column; gap: 8px; padding: 0 var(--space-xl) 8px; }
 .shortcuts-letters { font-size: var(--fs-base); color: var(--text-secondary); display: flex; flex-wrap: nowrap; gap: 8px; align-items: center; }
 .shortcuts-letters input { width: auto; flex: none; margin: 0; }
+
+.kbd-row-confirm { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--space-sm); color: var(--text-primary); padding: var(--space-sm); }
