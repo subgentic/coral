@@ -103,7 +103,10 @@ const { coralReady } = require('./helpers/wait');
                 await ev(`import(${S} + 'artifact_viewer.js').then(v => v.openArtifactViewer('${H3}', { filename: 'release-plan.md', board: 'team-a' })).then(() => true)`);
                 await waitFor(`!!document.querySelector('.artifact-review-approve:not([hidden])')`, `${w}: reopened, waiting for the review (${how})`, 8000);
                 if (how === 'note') {
-                    await ev(`document.querySelector('.artifact-viewer-more').click(); document.querySelector('.artifact-review-note').click(); true`);
+                    await ev(`document.querySelector('.artifact-viewer-more').click(); true`);
+                    // the More menu draws its items after the click: wait for the visible item instead of clicking it in the same tick (a flake on H too, task #26399)
+                    await waitFor(`(() => { const b = document.querySelector('.artifact-review-note'); if (!b) return false; const r = b.getBoundingClientRect(); return r.width > 0 && r.height > 0; })()`, `${w}: the More menu shows Approve with a note`, 4000);
+                    await ev(`document.querySelector('.artifact-review-note').click(); true`);
                     // #15545: the menu item opens the review form (one comment box); Approve with comment sends it
                     await waitFor(`!!document.querySelector('.artifact-review-form:not([hidden]) .artifact-review-approve-note')`, `${w}: the review form opens`, 4000);
                     await ev(`(() => { const t = document.getElementById('artifact-review-text'); t.value = 'Fine, mind the date.'; t.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('.artifact-review-approve-note').click(); return true; })()`);
