@@ -26,9 +26,9 @@ assert.equal(asked.length, 3, 'an exhausted source is not asked again');
 
 // One source failing cannot clear the other source, its own window, or its cursor.
 let fail = true;
-const reads again = [];
+const retries = [];
 const failures = createReviewPages({ key, read: async (server, options) => {
-    reads again.push([server, options.cursor]);
+    retries.push([server, options.cursor]);
     if (!options.cursor) return page([row('team', 'first')], { total: 2, has_more: true, next_cursor: server + '-c' });
     if (server === 'bad' && fail) throw new Error('offline');
     return page([row('team', 'second')], { total: 2 });
@@ -40,10 +40,10 @@ assert.equal(failures.snapshot()[0].artifacts.length, 1);
 assert.equal(failures.snapshot()[0].next_cursor, 'bad-c');
 assert.equal(failures.snapshot()[1].artifacts.length, 2);
 fail = false; await failures.more('bad');
-assert.deepEqual(reads again.filter(r => r[0] === 'bad').map(r => r[1]), ['', 'bad-c', 'bad-c']);
+assert.deepEqual(retries.filter(r => r[0] === 'bad').map(r => r[1]), ['', 'bad-c', 'bad-c']);
 assert.equal(failures.snapshot()[0].error, '');
 
-// A failed refresh of an exhausted window still has a working read again action.
+// A failed refresh of an exhausted window still has a working Retry action.
 let unavailable = false;
 const exhausted = createReviewPages({ key, read: async () => {
     if (unavailable) throw new Error('offline');
@@ -104,7 +104,7 @@ retained.remove(r => r.id === 'new-one');
 assert.equal(retained.snapshot()[0].total, null, 'a local decision invalidates server counts rather than guessing them');
 assert.deepEqual(retained.snapshot()[0].artifacts.map(r => r.id), ['new-two']);
 
-console.log('review_pages: bounded first reads, isolated cursors, stable append/read again, authoritative metadata and stale-query rejection pass');
+console.log('review_pages: bounded first reads, isolated cursors, stable append/retry, authoritative metadata and stale-query rejection pass');
 
 // A background refresh may skip only a source whose complete loaded window has
 // one explicit revision. Forced refresh and invalidation always read again.
@@ -148,7 +148,7 @@ stamp.artifacts_board = 'anchor'; await fallback.refresh();
 broken = true; await fallback.refresh(); broken = false;
 const beforeRecovery = reads;
 await fallback.refresh({ unchanged: saysUnchanged });
-assert.equal(reads, beforeRecovery + 1, 'a failed window reads again even when its old revision still matches');
+assert.equal(reads, beforeRecovery + 1, 'a failed window retries even when its old revision still matches');
 assert.equal(skips, 0);
 
 // Accepted row updates preserve complete raw windows without a list read.
