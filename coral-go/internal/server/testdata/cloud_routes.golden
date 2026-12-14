@@ -25,6 +25,7 @@ DELETE /api/board/{project}/seats/{subscriberID} never
 DELETE /api/board/{project}/subscribe never
 DELETE /api/board/{project}/tasks/{taskID}/park never
 DELETE /api/board/{project}/tasks/{taskID}/reminder interact
+DELETE /api/board/{project}/team-templates/{slug} never
 DELETE /api/board/{project}/waits never
 DELETE /api/board/{project}/workers/{name} never
 DELETE /api/chief/checks/{checkID} never
@@ -172,6 +173,7 @@ GET /api/board/{project}/tasks/{taskID}/cost view
 GET /api/board/{project}/tasks/{taskID}/history view
 GET /api/board/{project}/tasks/{taskID}/review-size never
 GET /api/board/{project}/tasks/{taskID}/steps view
+GET /api/board/{project}/team-templates never
 GET /api/board/{project}/waits view
 GET /api/board/{project}/waits/poll view
 GET /api/board/{project}/workers never
@@ -350,6 +352,7 @@ GET /api/tasks/active view
 GET /api/tasks/runs view
 GET /api/tasks/runs/{runID} view
 GET /api/team-artifacts view
+GET /api/team-templates never
 GET /api/teams/all view
 GET /api/teams/detail/{name} view
 GET /api/teams/detail/{name}/availability view
@@ -522,6 +525,7 @@ POST /api/board/{project}/tasks/{taskID}/send-back never
 POST /api/board/{project}/tasks/{taskID}/submit-review never
 POST /api/board/{project}/tasks/{taskID}/wait-on never
 POST /api/board/{project}/tasks/{taskID}/waive never
+POST /api/board/{project}/team-templates never
 POST /api/board/{project}/waits never
 POST /api/board/{project}/workers never
 POST /api/board/{project}/workers/{name}/launch never
@@ -708,6 +712,7 @@ POST /api/system/update/relaunch-local never
 POST /api/tags never
 POST /api/tasks/run launch
 POST /api/tasks/runs/{runID}/kill never
+POST /api/team-templates/{slug}/approve never
 POST /api/teams/detail/{name}/commit never
 POST /api/teams/detail/{name}/daily-knowledge/accept interact
 POST /api/teams/detail/{name}/daily-knowledge/revert interact
