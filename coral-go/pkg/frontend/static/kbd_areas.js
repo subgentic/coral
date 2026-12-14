@@ -140,8 +140,12 @@ function hideHint() {
 const ROW_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Enter', 'Escape']);
 const stopsOf = a => { const r = a.root(); return r ? a.stops(r) : []; };
 
+/** The terminal's input once it is built (a first visit builds it after the view opens): tried on each frame, up to `n` of them. */
+const focusTerminalBox = n => { const box = document.querySelector('textarea[aria-label^="Terminal:"]'); if (box) box.focus(); else if (n) requestAnimationFrame(() => focusTerminalBox(n - 1)); };
+
 /** One key. `e` is a keydown; returns whether this module took it. */
 export function onKey(e) {
+    if (isTerminalToggleKey(e) && !inTerminal(e.target)) setTimeout(() => { if ($('live-view-btn-terminal')?.classList.contains('active') && !dialogOpen()) focusTerminalBox(90); }); // Ctrl+` took the page into the terminal (shortcuts.js): the keys go to it, not to the hidden message box (Ctrl+] gives them back)
     if (e.__kbdSeen || (e.defaultPrevented && e.key !== 'F6') || e.isComposing || e.keyCode === 229) return false;
     e.__kbdSeen = true;
     const t = e.target;
@@ -254,7 +258,7 @@ function wire() {
     loadStyles('kbd_areas.css');
     const leave = document.createElement('span'); leave.id = 'kbd-terminal-leave'; leave.className = 'sr-only'; leave.textContent = 'Ctrl+] to leave the terminal. Control Shift Enter also leaves it.';
     document.body.append(leave);
-    const describeTerminal = () => { const box = document.querySelector('#terminal-container .xterm textarea'); if (box && !box.getAttribute('aria-describedby')?.split(' ').includes(leave.id)) box.setAttribute('aria-describedby', [box.getAttribute('aria-describedby'), leave.id].filter(Boolean).join(' ')); };
+    const describeTerminal = () => { const box = document.querySelector('textarea[aria-label^="Terminal:"]'); if (box && !box.getAttribute('aria-describedby')?.split(' ').includes(leave.id)) box.setAttribute('aria-describedby', [box.getAttribute('aria-describedby'), leave.id].filter(Boolean).join(' ')); };
     document.addEventListener('focusin', e => { if (inTerminal(e.target)) describeTerminal(); });
     document.addEventListener('keydown', e => {
         const row = e.target instanceof Element && e.target.closest('li.session-group-item[data-session-id]');
