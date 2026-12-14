@@ -165,8 +165,8 @@ export function onKey(e) {
         e.preventDefault(); cycle(pair); showHint(); return true;
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return false;
+    if (dialogOpen() || inMenu(t)) return false; // the dialog/menu owns Escape, even while the first-use hint is showing
     if (e.key === 'Escape' && hintEl) { e.preventDefault(); hideHint(); return true; } // one press does one thing: it does not also go back
-    if (dialogOpen() || inMenu(t)) return false;
     if (/^(Arrow|Home$|End$)/.test(e.key) && privateComposite(t)) return false;
     if (typing(t)) {
         // Esc in an empty message box (the agent not working) goes back to the agent's row; a working agent is stopped first, as today
@@ -226,6 +226,8 @@ function intoPanel() {
 /** Opt into the keyboard composite when its focus enters, without changing pointer-only lists. */
 function prepareComposite(a, target) {
     const root = a.root(); if (!root || a.id === 'top' || a.id === 'item' || privateComposite(target)) return;
+    // A nested control/menu is not a row selection: preserve the row's Tab entry.
+    if (inMenu(target) || root.id === 'live-sessions-list' && target.closest('button, a[href]')) return;
     if (root.id === 'live-sessions-list') {
         root.setAttribute('role', 'tree'); root.setAttribute('aria-label', 'Agent list');
         for (const list of root.querySelectorAll('ul')) list.setAttribute('role', 'group');

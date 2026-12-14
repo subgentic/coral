@@ -20,7 +20,11 @@ const { coralReady } = require('./helpers/wait');
         await new Promise(r => setTimeout(r, 1200)); // sleep-ok: the list draws from the mocked agents
         for (const [what, sel] of [['a team', '.group-kebab-btn'], ['an agent', '.session-group-item .sidebar-kebab-btn']]) {
             const btn = `document.querySelector(${JSON.stringify(sel)})`;
-            await ev(`${btn}.focus(); true`);
+            if (what === 'an agent') {
+                assert.equal(await ev(`document.activeElement === ${btn}.closest('.session-group-item')`), true, 'Tab from the team menu reaches the agent row');
+                await key('Tab', 'Tab', 9);
+            } else await ev(`${btn}.focus(); true`);
+            assert.equal(await ev(`document.activeElement === ${btn}`), true, `${what}: Enter starts on the menu button`);
             assert.equal(await ev(`${btn}.getAttribute('aria-expanded')`), 'false', `${what}: the button says its menu is closed`);
             await key('Enter', 'Enter', 13, '\r');
             assert.equal(await ev(`${btn}.getAttribute('aria-expanded')`), 'true', `${what}: and open once Enter opens it`);
