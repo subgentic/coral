@@ -511,6 +511,15 @@ CREATE TABLE IF NOT EXISTS live_session_settings (
  set_at TEXT NOT NULL
 );
 
+-- Where an automated session came from (task #26579): job (a scheduled job), oneshot (an API run), workflow (a workflow's agent step). Set when Coral launches it, never guessed
+-- from a name; run_ref names the run (a scheduled run id, a workflow run id). A session with no row here is the person's own work. Outlives live_sessions.
+CREATE TABLE IF NOT EXISTS session_origins (
+	session_id TEXT PRIMARY KEY,
+	origin     TEXT NOT NULL,
+	run_ref    TEXT NOT NULL DEFAULT '',
+	created_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS store_meta (
 	key   TEXT PRIMARY KEY,
 	value TEXT NOT NULL

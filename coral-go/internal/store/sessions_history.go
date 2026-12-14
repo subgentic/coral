@@ -32,6 +32,8 @@ type SessionListParams struct {
 	Archived       bool
 	Active         bool
 	WithNotes      bool
+	// ExcludeAutomated leaves out the sessions an automated run started (a job, an API run, a workflow step; task #26579). The zero value keeps every session, as every caller before it did.
+	ExcludeAutomated bool
 }
 
 // SessionListResult holds paginated session results.
@@ -169,6 +171,9 @@ func sessionListQuery(params SessionListParams) sessionListSQL {
 	}
 	if params.AgentName != "" {
 		where("si.agent_name = ?", params.AgentName)
+	}
+	if params.ExcludeAutomated {
+		where(automatedSessionSQL("si.session_id")+" = ?", false)
 	}
 	join := func(clauses []string) string {
 		if len(clauses) == 0 {
