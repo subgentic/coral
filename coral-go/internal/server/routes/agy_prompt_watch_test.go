@@ -375,6 +375,7 @@ func TestAgyDeclineTypedInTheTerminalClosesTheWaitOnlyOnTheExactLine(t *testing.
 	tool := r.pendTool("run_command", "agy-step-2")
 	r.term.setOutput(r.name, agyPermissionScreen)
 	require.True(t, r.h.confirmPromptWait(r.sid, r.name, at.Agy, "agy-tester", tool, 1))
+	r.h.terminal = agyScreenTerm{r.term} // a real terminal reads its screen through AgentScreen; the mock only captures
 	waiting := func() bool { // the fake terminal has no output stamp, so drop the cached screen read: each call reads the screen as set
 		r.h.startupScreens.forget(promptReadKey(r.sid, r.name, at.Agy)+"|hermes")
 		return r.h.deriveSingleSessionState(context.Background(), r.sid, 0).NeedsInput
@@ -387,4 +388,11 @@ func TestAgyDeclineTypedInTheTerminalClosesTheWaitOnlyOnTheExactLine(t *testing.
 	assert.True(t, waiting(), "an older decline above a menu that is open now closes nothing")
 	r.term.setOutput(r.name, "User declined the tool call\nInterrupted\n\n> ")
 	assert.False(t, waiting(), "the menu is gone and agy's decline line follows it")
+}
+
+// agyScreenTerm gives the mock terminal the screen read a real one has.
+type agyScreenTerm struct{ *mockSessionTerminal }
+
+func (a agyScreenTerm) AgentScreen(ctx context.Context, name, agentType, id string) (string, error) {
+	return a.CaptureOutput(ctx, name, 80, agentType, id)
 }
