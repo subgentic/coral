@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady, framesJs } = require('./helpers/wait');
+const { TOUCH_AREA } = require('./helpers/touch_area');
 
 const LONG = 'const message = "' + 'a long line that an agent wrote without a break '.repeat(8) + '";';
 const PLAIN = ['diff --git a/app/main.go b/app/main.go', 'index 1111111..2222222 100644', '--- a/app/main.go', '+++ b/app/main.go', '@@ -1,4 +1,5 @@', ' package main', ' ', '-func main() {}', '+func main() {', '+\tprintln("hi")', '+}', ' // end',
@@ -65,8 +66,11 @@ const STUB = `(() => {
             assert.ok(fit.doc <= fit.vw && fit.body[0] <= fit.body[1] + 1, `${w}: no sideways scroll of the page or the viewer: ` + JSON.stringify(fit));
             await shot(`patch-plain-${w}`);
             // View text shows the whole file as text; ← Diff view returns
+            const tall = sel => ev(`(() => { const e = document.querySelector('${sel}'); return e ? Math.round((${TOUCH_AREA})(e).h) : -1; })()`);
+            if (mobile) assert.ok(await tall('#artifact-viewer .artifact-patch-text-btn') >= 44, `${w}: View text is a touch target (44 px): ` + await tall('#artifact-viewer .artifact-patch-text-btn'));
             await ev(`document.querySelector('.artifact-patch-text-btn').click(); true`);
             await waitFor(`!!document.querySelector('#artifact-viewer pre.artifact-viewer-text') && !document.querySelector('#artifact-viewer .artifact-patch')`, `${w}: View text shows the text`, 4000);
+            if (mobile) assert.ok(await tall('#artifact-viewer .artifact-patch-back') >= 44, `${w}: \u2190 Diff view is a touch target (44 px): ` + await tall('#artifact-viewer .artifact-patch-back'));
             assert.ok((await ev(`document.querySelector('#artifact-viewer pre.artifact-viewer-text').textContent.includes('diff --git a/web/app.js b/web/app.js')`)), 'the text is the whole file');
             // comments keep working: the text view takes a comment on a selection, as any text file does
             await ev(`(() => { const code = document.querySelector('#artifact-viewer pre.artifact-viewer-text code'), r = document.createRange(), n = code.firstChild; r.setStart(n, 0); r.setEnd(n, 20); const s = getSelection(); s.removeAllRanges(); s.addRange(r); document.dispatchEvent(new Event('selectionchange')); return true; })()`);

@@ -13,3 +13,8 @@
 .artifact-patch-body { min-width: 0; }
 .artifact-patch-body .inline-preview-cm { overflow: visible; }
 .artifact-patch-raw { margin: 0; padding: 8px 10px; overflow-x: auto; white-space: pre; font-size: var(--fs-sm); }
+/* A phone or a touch screen: View text and ← Diff view are touch targets (QA on #26349: View text was the compact 32 px) */
+@media (max-width: 767px), (pointer: coarse) {
+    .artifact-patch-text-btn, .artifact-patch-back { min-height: var(--control-touch-height); }
+    .artifact-patch-back { display: inline-flex; align-items: center; }
+}
