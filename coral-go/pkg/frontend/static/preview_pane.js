@@ -64,11 +64,12 @@ let _sessionKey = null;   // agent whose tabs are showing
 const _stash = new Map(); // session key -> { tabs, activeId } for agents in the background
 let _lastOpenedPath = '';
 
-const layout = createPreviewLayout({ getTabs: () => _tabs, isTaskPreview: () => _activeTab()?.kind === 'task', getLastOpenedPath: () => _lastOpenedPath, onReturn: () => { const tab = _activeTab(), close = tab?.onPreviewClose; if (tab) tab.onPreviewClose = null; close?.(); }, _onToolbarClick });
+const layout = createPreviewLayout({ getTabs: () => _tabs, isArtifactPreview: () => _activeTab()?.kind === 'artifact', closeArtifact: () => closeTab(_activeId), isTaskPreview: () => _activeTab()?.kind === 'task', getLastOpenedPath: () => _lastOpenedPath, onReturn: () => { const tab = _activeTab(), close = tab?.onPreviewClose; if (tab) tab.onPreviewClose = null; close?.(); }, _onToolbarClick });
 const { _setMaximised, _setPhoneFull, _placePane, _showPane, _isMobile } = layout;
 const { _destroyEditor, _captureEditor, _mountEditor, _mountDiff } = createPreviewEditor({ _activeTab, _isDirty, _renderTabs, _fileUrl, _setBody });
 
 export function initPreviewPane() { layout.initPreviewPane(); }
+export const escapeArtifactPreview = e => layout.escapeArtifactPreview(e);
 
 function _hidePane() {
     _comments?.close(); // no tab, no comments (#5311)
@@ -292,6 +293,8 @@ export function openArtifactTab(uri, options = {}) {
         tab = _newTab({ kind: 'artifact', filepath: uri, options, artifactKey: key });
         _addTab(tab);
     }
+    tab.opener = options.opener || document.activeElement;
+    tab.onPreviewClose = options.onClose || (() => { if (tab.opener?.isConnected) tab.opener.focus({ preventScroll: true }); });
     _activate(tab);
     if (options.phoneFull && _isMobile()) _setPhoneFull(true); // a person's own open (a link, the Artifacts tab) gives an artifact a phone's whole screen, not a strip under the side panel; Back returns to the chat (#6116)
 }

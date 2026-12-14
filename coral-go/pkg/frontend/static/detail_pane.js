@@ -8,6 +8,7 @@
  *   resizable: the pane is a right sidebar like a goal page's task column (#7702): a handle on its left edge, dragged or moved with the keys, the width remembered (dock_resize.js). backLabel: the phone's way back ("Knowledge" -> "<- Knowledge"), shown only where the pane is a sheet. focus: false leaves the focus where it is (the pane opened by itself).
  *   closeDetailPane({ restoreFocus: true })      isDetailOpen()      detailKey()
  * `body` fills the document into an element; it is passed an AbortSignal and a staleness check, and everything it draws is its own (text from an artifact is data: textContent or the sanitising renderers only). */
+import { closeEscapeLayer } from './escape_layer.js';
 import { importOnce } from './import_once.js';
 const { el } = await importOnce('./team_table.js'); // lazy: its failure is retried
 const { attachDockResize, DOCK_MIN_WIDTH, dockMaxWidth } = await importOnce('./dock_resize.js'); // the goal page column's resize
@@ -167,8 +168,7 @@ export function closeDetailPane({ restoreFocus = false } = {}) {
 document.addEventListener('keydown', (e) => {
     if (!current || e.key !== 'Escape' || e.defaultPrevented || modalOpen()) return;
     if (current.hosted ? !current.aside.getClientRects().length : (!page() || !page().getClientRects().length)) return;
-    e.preventDefault();
-    closeDetailPane({ restoreFocus: true });
+    closeEscapeLayer(e, current.aside, () => closeDetailPane({ restoreFocus: true }));
 });
 
 // Tab stays in the pane on a phone, where it is a sheet over the page. A goal screen's preview is a sheet only where it covers the list (900 px and under): beside the list it is a region, and Tab leaves it (#8952).
