@@ -1,6 +1,7 @@
 /* Advanced search filter state and URL serialization */
 
 import { note, currentRoute } from './nav.js';
+import { showAutomated } from './show_automated.js';
 
 export const filterState = {
     q: '',
@@ -19,6 +20,8 @@ export function buildApiParams(page, pageSize) {
     const p = new URLSearchParams({ page, page_size: pageSize });
     if (filterState.chatType && filterState.chatType !== 'all')
         p.set('type', filterState.chatType);
+    if (showAutomated())
+        p.set('show_automated', '1'); // the same setting as the Chats lists (task #26579)
     if (filterState.q)
         p.set('q', filterState.q);
     if (filterState.q && filterState.ftsMode !== 'or')
