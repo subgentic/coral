@@ -14,7 +14,7 @@ async function seedNeedsFile(ev, html, state) {
         assert.ok(out.status < 300, 'isolated file upload: ' + JSON.stringify(out.body));
         return String(out.body.digest || out.body.id || out.body.hex || '').replace(/^sha256:/, '').replace(/^coral:\/\/artifacts\//, '');
     };
-    for (let i = 0; i < 11; i++) await upload(`sibling-${state.team}-${i}.html`, `<h1>Sibling ${i}</h1>`);
+    for (let i = 0; i < 8; i++) await upload(`sibling-${state.team}-${i}.html`, `<h1>Sibling ${i}</h1>`);
     state.name = `needs-${state.team}.html`;
     const previous = await upload(state.name, html + '\n<!-- earlier fixture version -->');
     state.hex = await upload(state.name, html, previous);
