@@ -1,5 +1,40 @@
 # Release Notes
 
+## v2.1.46 — Phone Teams home and Inbox, two-row phone viewer header, Share by email switched on
+
+Task numbers in brackets. Built on v2.1.45. A prerelease until the Operator approves it.
+
+### Changes
+
+#### What you will notice first
+
+- **A phone has a Teams home and a compact team page**: the Agents tab lists your teams, and a team opens with its tabs kept whole at narrow widths and at enlarged text (#26217, #26219).
+- **Needs you on a phone is slimmer**: one top for every Inbox view, 44 px touch areas, Select inside a ⋯ menu, a question's meta on one line, a file row with no ⋯, a goal with its title and status, and a 56 px bottom bar everywhere (#26221).
+- **The artifact viewer's phone header is two rows**: the pencil Edit stays in the top row while a review waits, and Full screen is not offered on a phone (#26218, #26226).
+- **Needs you, Compact**: a question's buttons show on hover or focus, and the Updated time stays at rest (#26216).
+- **A file sent for review sorts by when it was sent**, so Needs you's first 50 rows hold it (#26214).
+- **A phone's terminal and chat get the whole screen**: a compact workspace for an agent's terminal and chat, and the chat follows it when you return to Agents (#26220).
+- **The bottom bar and + New stay on screen on a phone** when iOS bounces the page or resizes the viewport (#26255).
+- **A task on a Hub you cannot read says so**: "isn't available", with a link to Needs you, instead of a 404 (#26242).
+- **Share by email is on**: the Share dialog shows Share by email now that the release build carries its Dropbox key (#25474).
+
+### Under the hood
+
+- A data folder counts as holding no data only when its first-start names are plain files (Windows team, #348).
+- The test runner takes `--only-file <list>` for a long suite list, gives its private network a dummy interface so Chrome is online, and the submit gate says `--stress --runs 10` (#26233).
+
+### Test and gate fixes in this release
+
+- Suites wait for their state under the CPU x4 stress run instead of reading once: `phone_pass`, `phone_model_b`, `hub_first_run`, `list_bars_themes`, `inbox_header`, `two_rows`, `inbox_answer_keyboard`, `team_page_goals`, the census scenes (#26238, #26243, #26247, #26264). `inbox_server_columns` waits for the Filters button (#26232). `analytics_tables_vs_routes` draws at 1600 px so Linux Chrome fits all twelve columns (#26233).
+- The phone suites that failed the first gate are fixed: a Teams-home phone starts on the Agents view, the Approve button keeps within its 44 px control on a phone, the artifact menu keeps focus on the visible compact header controls, and a terminal's attribution stays clear of the viewport edge (#26291, #26292, #26294, #26295, #26318).
+
+### Known issues
+
+- Downgrading to v2.1.38 is not clean (the stored times are in one format since v2.1.39, #25671); stay on v2.1.46 or restore the data folder from before the upgrade.
+- Share to Google is experimental and off by default.
+- On a phone through Coral Hub, a request's time is when the browser first saw it until the Hub sends `waiting_since`.
+
+
 ## v2.1.45 — Phone terminal opens clean, steady sidebar rows, quicker Restart
 
 Task numbers in brackets. Built on v2.1.44. A prerelease until the Operator approves it.
