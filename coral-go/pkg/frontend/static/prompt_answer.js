@@ -1,5 +1,6 @@
 /* Sending a prompt card's answer (task #24082: moved out of chat_prompt_empty.js, which is on the start path, and loaded when an answer is first sent; no behaviour change). */
 import { state } from './state.js';
+import { importOnce } from './import_once.js';
 import { showToast } from './utils.js';
 import { serverFetch, sessionServer } from './server_base.js';
 import { responseError } from './server_status.js';
@@ -16,6 +17,8 @@ export async function sendPromptAnswer(card, n, label, action, text) {
     if (!session || session.type !== "live") return false;
     if (action === "select" && promptOptionsBySession.get(session.session_id)?.options.find(o => o.n === n)?.role === "credits" // Claude's usage-limit menu: switching to usage credits spends money, so it asks first (task #26131)
         && !await new Promise(done => showConfirmModal("Use paid credits?", "This uses paid credits. Claude switches to usage credits and carries on.", () => done(true), () => done(false), { label: "Use credits", danger: true }))) return false;
+    const answeredCardKey = card?.dataset.key;
+    const answeredPrompt = promptOptionsBySession.get(session.session_id);
     const controls = card ? Array.from(card.querySelectorAll(".cni-answer, .cni-text-form button, .cni-text-form input:not(.cni-attach-input)")) : [];
     // A disabled control loses focus: remember which one had it, and put it back (a toggle keeps it) or, when the card goes with the answer, move it to the message box (#5252).
     const hadFocus = card && card.contains(document.activeElement) ? document.activeElement : null;
@@ -57,7 +60,12 @@ export async function sendPromptAnswer(card, n, label, action, text) {
         // The card refreshes from the terminal: the next question, the review
         // step, or gone once the tool runs.
         noteOwnAnswer(session.session_id, (await resp.clone().json().catch(() => null) || {}).at); // so the note about another device's answer is not said to this one
-        promptOptionsBySession.delete(session.session_id);
+        // The route has freshly confirmed this answer. Do not leave its disabled card
+        // waiting for another hook/history tick (#26405). A different question may
+        // already have redrawn the same element while the request was in flight.
+        if (promptOptionsBySession.get(session.session_id) === answeredPrompt) promptOptionsBySession.delete(session.session_id);
+        if (card && card.dataset.key === answeredCardKey) card.remove();
+        if (state.currentSession === session) importOnce('./live_history.js').then(m => m.refreshLiveHistory()).catch(() => {});
         noteHooksAnswered();
         if (action === "submit") announcePrompt("Answer sent");
         if (action !== "chat") giveFocusBack(document.getElementById("command-input")); // the card goes with its answer: focus goes to the message box
