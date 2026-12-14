@@ -386,8 +386,10 @@ func TestAgyDeclineTypedInTheTerminalClosesTheWaitOnlyOnTheExactLine(t *testing.
 	assert.True(t, waiting(), "a line that only contains the words is not agy's decline")
 	r.term.setOutput(r.name, "User declined the tool call\nInterrupted\n\n"+agyPermissionScreen)
 	assert.True(t, waiting(), "an older decline above a menu that is open now closes nothing")
-	r.term.setOutput(r.name, "User declined the tool call\nInterrupted\n\n> ")
-	assert.False(t, waiting(), "the menu is gone and agy's decline line follows it")
+	r.term.setOutput(r.name, "User declined the tool call\nmore output follows the line\n> ")
+	assert.True(t, waiting(), "text after the decline line other than the empty prompt closes nothing")
+	r.term.setOutput(r.name, "User declined the tool call\n\n> ")
+	assert.False(t, waiting(), "the menu is gone and agy's decline line is followed only by the empty prompt")
 }
 
 // agyScreenTerm gives the mock terminal the screen read a real one has.

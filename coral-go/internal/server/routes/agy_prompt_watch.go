@@ -237,8 +237,14 @@ func agyDeclineShown(screen string) bool {
 	if len(lines) > agyDeclineLooks {
 		lines = lines[len(lines)-agyDeclineLooks:]
 	}
-	for _, l := range lines {
-		if l == agyDeclineLine {
+	// The decline line counts only when nothing follows it but agy's empty input prompt (Security's point 3, #26422): output that merely
+	// contains the line, with more text after it, closes nothing.
+	for i, l := range lines {
+		if l != agyDeclineLine {
+			continue
+		}
+		rest := lines[i+1:]
+		if len(rest) == 0 || (len(rest) == 1 && (rest[0] == ">" || rest[0] == "❯")) {
 			return true
 		}
 	}
