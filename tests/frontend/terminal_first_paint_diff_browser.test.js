@@ -21,9 +21,11 @@ const api = async (method, route, body) => { const r = await fetch(BASE + route,
         tmux('resize-window', '-t', `=${agent.name}:`, '-x', '120', '-y', '40');
         const program = path.join(path.dirname((await api('GET', '/api/settings')).data.settings.cli_path_claude), 'diffscreen.js');
         fs.writeFileSync(program, `const w = s => process.stdout.write(s);
-w('\\x1b[2J');
-w('\\x1b[5;1HDo you want to proceed?\\x1b[7;1H> 1. Yes\\x1b[8;1H  2. Yes, and don\\'t ask again\\x1b[9;1H  3. No, and tell Claude what to do differently\\x1b[10;1H  4. Cancel\\x1b[12;1HEsc to cancel');
-for (let i = 0; i < 6000; i++) w('\\x1b[20;1H\\x1b[2Kstatus tick ' + String(i).padStart(5, '0') + ' ' + 'x'.repeat(40));
+let n = 0, status = () => w('\\x1b[20;1H\\x1b[2Kstatus tick ' + String(n).padStart(5, '0') + ' ' + 'x'.repeat(40));
+const draw = () => w('\\x1b[2J\\x1b[5;1HDo you want to proceed?\\x1b[7;1H> 1. Yes\\x1b[8;1H  2. Yes, and don\\'t ask again\\x1b[9;1H  3. No, and tell Claude what to do differently\\x1b[10;1H  4. Cancel\\x1b[12;1HEsc to cancel');
+process.on('SIGWINCH', () => { draw(); status(); w('\\x1b[22;1HSTREAM_DONE'); }); // an app that repaints its whole screen on a resize (Node, Ink)
+draw();
+for (n = 0; n < 6000; n++) status();
 w('\\x1b[22;1HSTREAM_DONE');
 setInterval(() => {}, 1000);`);
         tmux('respawn-pane', '-k', '-t', `=${agent.name}:0.0`, process.execPath + ' ' + program);
@@ -39,10 +41,16 @@ setInterval(() => {}, 1000);`);
         await ev(`window.disconnectTerminalWs();window.connectTerminalWs(${JSON.stringify(agent.name)},'claude',${JSON.stringify(agent.sid)},'local');true`);
         const mod = `(window.__coralStatic||'/static/')+'xterm_renderer.js'`;
         await waitFor(`import(${mod}).then(m=>m.isTerminalWsOpen()&&m.getTerminal()?.cols===120&&m.getTerminal()?.rows===40)`, 'pane dimensions', 15000);
-        const rows = await ev(`(async()=>{const t=(await import(${mod})).getTerminal();await new Promise(r=>t.write('',r));return Array.from({length:40},(_,i)=>t.buffer.active.getLine(t.buffer.active.baseY+i)?.translateToString(true)||'')})()`);
+        const grab = `(async()=>{const t=(await import(${mod})).getTerminal();await new Promise(r=>t.write('',r));return Array.from({length:40},(_,i)=>t.buffer.active.getLine(t.buffer.active.baseY+i)?.translateToString(true)||'')})()`;
+        const trim = rows => rows.map(l => l.replace(/\s+$/, ''));
         const capture = tmux('capture-pane', '-p', '-t', `=${agent.name}:0.0`).split('\n').slice(0, 40).map(l => l.replace(/\s+$/, ''));
         assert.ok(capture[8].includes('3. No'), 'fixture: the options are on the real screen');
-        assert.deepEqual(rows.map(l => l.replace(/\s+$/, '')), capture, 'the first painted screen must equal the pane (the options are there), without waiting for the app to redraw');
+        // The replay is a tail with only the status line in it; the server asks the app to paint again (SIGWINCH, no resize), so the whole screen arrives within moments, with no key typed.
+        let rows = [];
+        await waitFor(`${grab}.then(r => { window.__rows = r; return r[8].includes('3. No') })`, 'the whole screen painted without a key', 8000)
+            .catch(() => {}); rows = await ev('window.__rows');
+        assert.deepEqual(trim(rows), capture, 'the painted screen must equal the pane (the options are there)');
+        assert.equal(tmux('display-message', '-p', '-t', `=${agent.name}:0.0`, '#{pane_width}x#{pane_height}').trim(), '120x40', 'no lasting size change for the other viewers');
         console.log('terminal_first_paint_diff_browser: ok');
     } finally { await client.close(); if (agent) await agent.stop(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

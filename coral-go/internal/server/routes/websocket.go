@@ -628,12 +628,19 @@ func (h *SessionsHandler) WSTerminal(w http.ResponseWriter, r *http.Request) {
 	defer h.inputViews.add(inputSession(name, sessionID), t)() // this view hears who sends input to the agent
 	// Size the renderer before its asynchronous parser consumes cursor-addressed replay.
 	t.sendSize(0, true)
+	rr, _ := h.backend.(ptymanager.ReplayRedrawer)
+	cut := rr != nil && rr.ReplayCut(name) // the replay is a tail of a longer stream (task #26417)
 	t.sendReplay()
 
 	// This server answers every terminal_input that carries an id (#3276): the client then
 	// settles a send on the answer instead of on a quiet window. Sent after the replay seed,
 	// after the initial pane dimensions.
 	wsWriteJSON(ctx, conn, map[string]any{"type": "terminal_hello", "input_acks": true})
+	if cut { // a cut tail may hold only the lines an app changed last: ask it to paint its whole screen again, once per attach; the repaint comes on the live stream below, at the size the pane has (no resize)
+		if err := rr.Redraw(name); err != nil && debugEnabled() {
+			slog.Info("[debug] ws/terminal redraw after a cut replay failed", "name", name, "error", err)
+		}
+	}
 
 	var sizeTick <-chan time.Time
 	if t.sizer != nil {

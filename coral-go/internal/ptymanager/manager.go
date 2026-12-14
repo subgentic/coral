@@ -460,6 +460,33 @@ func (m *PTYBackend) Replay(name string) ([]byte, error) {
 	return s.replayBytes(), nil
 }
 
+// ReplayCut implements ReplayRedrawer: whether the replay ring has dropped its oldest bytes.
+func (m *PTYBackend) ReplayCut(name string) bool {
+	m.mu.RLock()
+	s, ok := m.sessions[name]
+	m.mu.RUnlock()
+	if !ok {
+		return false
+	}
+	s.ringMu.Lock()
+	defer s.ringMu.Unlock()
+	return s.ringCut && len(s.ring) >= s.ringMax
+}
+
+// Redraw implements ReplayRedrawer: SIGWINCH to the terminal's foreground process group (no size change).
+func (m *PTYBackend) Redraw(name string) error {
+	m.mu.RLock()
+	s, ok := m.sessions[name]
+	m.mu.RUnlock()
+	if !ok {
+		return fmt.Errorf("session %q not found: %w", name, ErrTerminalGone)
+	}
+	if r, ok := s.proc.(interface{ redraw() error }); ok {
+		return r.redraw()
+	}
+	return nil
+}
+
 func (m *PTYBackend) ListSessions() []SessionInfo {
 	m.mu.RLock()
 	defer m.mu.RUnlock()

@@ -108,3 +108,12 @@ type TerminalBackend interface {
 type SessionPIDProvider interface {
 	SessionPID(ctx context.Context, name string) (int, error)
 }
+
+// ReplayRedrawer is implemented by backends whose replay is a byte tail of the output (task #26417). When the output is longer than the tail, an app that
+// repaints only what changed (Claude Code's prompt) leaves nothing of the rest of the screen in it, so the first paint would show it half drawn.
+// ReplayCut says the replay was cut; Redraw then asks the app to paint its whole screen again (SIGWINCH to the terminal's foreground process group, at the
+// size it already has), and the repaint arrives on the live stream. A backend or a platform without it simply is not one.
+type ReplayRedrawer interface {
+	ReplayCut(name string) bool
+	Redraw(name string) error
+}
