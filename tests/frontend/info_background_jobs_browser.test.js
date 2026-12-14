@@ -54,6 +54,12 @@ const BASE = require('./test_base').BASE;
                 const sectionClip=await ev(`(() => {const r=document.getElementById('info-background-jobs').getBoundingClientRect();return {x:r.left+scrollX,y:r.top+scrollY,width:r.width,height:r.height,scale:1};})()`);
                 const sectionShot=await Page.captureScreenshot({format:'png',clip:sectionClip,captureBeyondViewport:true});
                 fs.writeFileSync(process.env.BG_JOBS_SHOTS+'/'+width+'-section-list.png',Buffer.from(sectionShot.data,'base64'));
+                await ev(`document.documentElement.dataset.theme='light';Promise.all(document.getAnimations().filter(a=>a instanceof CSSTransition).map(a=>a.finished.catch(()=>{}))).then(()=>true)`);
+                const lightFull=await Page.captureScreenshot({format:'png'});
+                fs.writeFileSync(process.env.BG_JOBS_SHOTS+'/'+width+'-light-list.png',Buffer.from(lightFull.data,'base64'));
+                const lightSection=await Page.captureScreenshot({format:'png',clip:sectionClip,captureBeyondViewport:true});
+                fs.writeFileSync(process.env.BG_JOBS_SHOTS+'/'+width+'-light-section-list.png',Buffer.from(lightSection.data,'base64'));
+                await ev(`document.documentElement.dataset.theme='dark';Promise.all(document.getAnimations().filter(a=>a instanceof CSSTransition).map(a=>a.finished.catch(()=>{}))).then(()=>true)`);
             }
             await ev(`document.querySelector('.info-bg-row').click(); true`);
             await waitFor(`document.querySelector('.info-bg-tail')?.textContent.includes('TestBackground')`, 'output tail loaded');
@@ -73,6 +79,12 @@ const BASE = require('./test_base').BASE;
                 const sectionClip=await ev(`(() => {const r=document.getElementById('info-background-jobs').getBoundingClientRect();return {x:r.left+scrollX,y:r.top+scrollY,width:r.width,height:r.height,scale:1};})()`);
                 const sectionShot=await Page.captureScreenshot({format:'png',clip:sectionClip,captureBeyondViewport:true});
                 fs.writeFileSync(process.env.BG_JOBS_SHOTS+'/'+width+'-section-opened.png',Buffer.from(sectionShot.data,'base64'));
+                await ev(`document.documentElement.dataset.theme='light';Promise.all(document.getAnimations().filter(a=>a instanceof CSSTransition).map(a=>a.finished.catch(()=>{}))).then(()=>true)`);
+                const lightFull=await Page.captureScreenshot({format:'png'});
+                fs.writeFileSync(process.env.BG_JOBS_SHOTS+'/'+width+'-light-opened.png',Buffer.from(lightFull.data,'base64'));
+                const lightSection=await Page.captureScreenshot({format:'png',clip:sectionClip,captureBeyondViewport:true});
+                fs.writeFileSync(process.env.BG_JOBS_SHOTS+'/'+width+'-light-section-opened.png',Buffer.from(lightSection.data,'base64'));
+                await ev(`document.documentElement.dataset.theme='dark';Promise.all(document.getAnimations().filter(a=>a instanceof CSSTransition).map(a=>a.finished.catch(()=>{}))).then(()=>true)`);
             }
             await ev(`document.querySelectorAll('.info-bg-row')[4].click(); true`);
             assert.match(await ev(`document.querySelector('.info-bg-detail:not([hidden])').textContent`),/No output to show/);
@@ -110,6 +122,8 @@ const BASE = require('./test_base').BASE;
                     const sectionClip=await ev(`(() => {const p=document.querySelectorAll('main>section')[${mode==='list'?0:1}].querySelector(${JSON.stringify(width===1280?'.page:not(.ph)':'.page.ph')});const section=[...p.querySelectorAll('.isec')].find(x=>x.querySelector('.ihead b')?.textContent==='Background jobs');const r=section.getBoundingClientRect();return {x:r.left+scrollX,y:r.top+scrollY,width:r.width,height:r.height,scale:1};})()`);
                     const sectionShot=await Page.captureScreenshot({format:'png',clip:sectionClip,captureBeyondViewport:true});
                     fs.writeFileSync(process.env.BG_JOBS_SHOTS+'/'+width+'-mock-section-'+mode+'.png',Buffer.from(sectionShot.data,'base64'));
+                    const lightRects=await ev(`(() => {const p=document.querySelectorAll('main>section')[${mode==='list'?0:1}].querySelector(${JSON.stringify(width===1280?'.page.t-light:not(.ph)':'.page.ph.t-light')});const section=[...p.querySelectorAll('.isec')].find(x=>x.querySelector('.ihead b')?.textContent==='Background jobs');const rect=x=>{const r=x.getBoundingClientRect();return {x:r.left+scrollX,y:r.top+scrollY,width:r.width,height:r.height,scale:1}};return {full:rect(p),section:rect(section)};})()`);
+                    for(const part of ['full','section']) {const light=await Page.captureScreenshot({format:'png',clip:lightRects[part],captureBeyondViewport:true});fs.writeFileSync(process.env.BG_JOBS_SHOTS+'/'+width+'-light-mock-'+(part==='section'?'section-':'')+mode+'.png',Buffer.from(light.data,'base64'));}
                 }
             }
         }
