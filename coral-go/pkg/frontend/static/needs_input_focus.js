@@ -8,7 +8,12 @@ export function takeKeyboard(card) {
     if (!free) return true;
     const trust = card.querySelector('[data-label="Yes, I trust this folder"]');
     if (trust) card.tabIndex = -1;
-    const to = trust ? card : card.querySelector(".cni-answer:not(:disabled)");
+    // Phone cards put standing permissions before the one-time bar in DOM order.
+    // Follow the terminal's marked default, rather than accidentally broadening
+    // permission by focusing that first standing choice (#26416).
+    const to = trust ? card : card.querySelector(".cni-answer.is-default:not(:disabled)")
+        || card.querySelector(".cni-options .cni-answer:not(:disabled)")
+        || card.querySelector(".cni-answer:not(:disabled)");
     if (!to) return false;
     to.focus({ preventScroll: true });
     return true;

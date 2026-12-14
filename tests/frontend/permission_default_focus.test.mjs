@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {JSDOM} from 'jsdom';
+import {takeKeyboard} from '../../coral-go/pkg/frontend/static/needs_input_focus.js';
+const dom=new JSDOM('<body><input id="command-input"><div id="card"><button class="cni-answer" data-n="2">Yes, always allow</button><button class="cni-answer is-default" data-n="1">Yes</button><button class="cni-answer" data-n="4">No</button></div></body>');
+globalThis.document=dom.window.document;
+const card=document.querySelector('#card');
+assert.equal(takeKeyboard(card),true);
+assert.equal(document.activeElement.dataset.n,'1','phone standing options precede the default in markup: autofocus must choose Yes');
+document.querySelector('#command-input').focus();document.querySelector('#command-input').value='draft';
+assert.equal(takeKeyboard(card),true);assert.equal(document.activeElement.id,'command-input','keep a draft focused');
+console.log('permission default focus: default Yes wins over earlier standing choices; drafts retained');

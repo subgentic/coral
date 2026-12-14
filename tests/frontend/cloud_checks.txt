@@ -527,3 +527,6 @@ node composer_unapproved_send.test.mjs
 node second_hub_join_private.test.mjs
 node refusal_words.test.mjs
 node restart_watch.test.mjs
+
+node permission_default_focus.test.mjs
+node inbox_approval_menu.test.mjs
