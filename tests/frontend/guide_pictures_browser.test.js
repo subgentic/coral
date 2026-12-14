@@ -207,7 +207,10 @@ const REPLIES = [
             const a = await open(who);
             await waitFor(`!document.querySelector('#live-session-view .chat-starting') || !document.querySelector('#live-session-view .chat-starting').getClientRects().length`, `${who} is ready`, { timeout: 60000 }).catch(() => {});
             await settle(1500);
-            const r = await send(a, ask); if (r.status !== 200) throw new Error(`send to ${who}: ${r.status} ${JSON.stringify(r.body).slice(0, 200)}`);
+            // A starting agent holds the message with 202 (#25116); the answer below proves delivery.
+            const r = await send(a, ask);
+            const held = r.status === 202 && r.body?.ok === true && r.body?.held === true && typeof r.body.held_id === 'string' && r.body.held_id.length > 0;
+            if (r.status !== 200 && !held) throw new Error(`send to ${who}: ${r.status} ${JSON.stringify(r.body).slice(0, 200)}`);
             await waitFor(chatHas(reply), `${who}'s answer in the chat`, { timeout: 60000 });
         }
         for (const theme of ['dark', 'light']) {
