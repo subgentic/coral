@@ -153,7 +153,92 @@ func (s *TeamStore) PruneSearchAccess(ctx context.Context) error {
 	if _, err := s.db.ExecContext(ctx, `DELETE FROM search_access_log WHERE at < ?`, cutoff); err != nil {
 		return err
 	}
-	_, err := s.db.ExecContext(ctx,
-		`DELETE FROM search_access_log WHERE id NOT IN (SELECT id FROM search_access_log ORDER BY id DESC LIMIT ?)`, SearchAccessMaxRows)
+	if _, err := s.db.ExecContext(ctx,
+		`DELETE FROM search_access_log WHERE id NOT IN (SELECT id FROM search_access_log ORDER BY id DESC LIMIT ?)`, SearchAccessMaxRows); err != nil {
+		return err
+	}
+	return s.PruneBoardSearchReach(ctx)
+}
+
+// BoardSearchReach is the level of one agent that is on no launched team (task #26557).
+type BoardSearchReach struct {
+	SessionID   string `db:"session_id" json:"session_id"`
+	Board       string `db:"board" json:"board"`
+	Agent       string `db:"agent" json:"agent"`
+	SearchReach string `db:"search_reach" json:"level"`
+}
+
+// BoardSearchReachOf is the level of the session on this board; own when there is no row, when the row is of another board, or when the level is not one. A row follows its session alone (never the agent's name), so a new
+// agent that takes a name an old one had starts at own.
+func (s *TeamStore) BoardSearchReachOf(ctx context.Context, sessionID, board string) (string, error) {
+	if sessionID == "" || board == "" {
+		return SearchReachOwn, nil
+	}
+	var level string
+	err := s.db.GetContext(ctx, &level, `SELECT search_reach FROM board_search_reach WHERE session_id = ? AND board = ?`, sessionID, board)
+	if errors.Is(err, sql.ErrNoRows) {
+		return SearchReachOwn, nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if SearchReachRank(level) < 0 {
+		return SearchReachOwn, nil
+	}
+	return level, nil
+}
+
+// ListBoardSearchReach is the levels above own of the agents on one board, for the Operator's control.
+func (s *TeamStore) ListBoardSearchReach(ctx context.Context, board string) ([]BoardSearchReach, error) {
+	var rows []BoardSearchReach
+	err := s.db.SelectContext(ctx, &rows, `SELECT session_id, board, agent, search_reach FROM board_search_reach WHERE board = ? ORDER BY agent, session_id`, board)
+	return rows, err
+}
+
+// SetBoardSearchReach sets the level of one session on one board and logs the change in the same transaction (the log's team is the board). It returns the level it replaced. A level of own removes the row.
+func (s *TeamStore) SetBoardSearchReach(ctx context.Context, sessionID, board, agent, level, setBy, via string) (string, error) {
+	if SearchReachRank(level) < 0 {
+		return "", ErrInvalidSearchReach
+	}
+	if sessionID == "" || board == "" {
+		return "", sql.ErrNoRows
+	}
+	tx, err := s.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback()
+	from := SearchReachOwn
+	err = tx.QueryRowxContext(ctx, `SELECT search_reach FROM board_search_reach WHERE session_id = ? AND board = ?`, sessionID, board).Scan(&from)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return "", err
+	}
+	if SearchReachRank(from) < 0 {
+		from = SearchReachOwn
+	}
+	if level == SearchReachOwn {
+		_, err = tx.ExecContext(ctx, `DELETE FROM board_search_reach WHERE session_id = ?`, sessionID)
+	} else {
+		_, err = tx.ExecContext(ctx, `INSERT INTO board_search_reach (session_id, board, agent, search_reach, updated_at) VALUES (?, ?, ?, ?, ?)
+			ON CONFLICT(session_id) DO UPDATE SET board = excluded.board, agent = excluded.agent, search_reach = excluded.search_reach, updated_at = excluded.updated_at`,
+			sessionID, board, agent, level, NowUTC())
+	}
+	if err != nil {
+		return "", err
+	}
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO search_access_log (kind, team, agent, from_level, to_level, set_by, via, at) VALUES ('raise', ?, ?, ?, ?, ?, ?, ?)`,
+		board, agent, from, level, setBy, via, NowUTC()); err != nil {
+		return "", err
+	}
+	if err := tx.Commit(); err != nil {
+		return "", err
+	}
+	return from, nil
+}
+
+// PruneBoardSearchReach drops the rows of sessions that are no longer running (removed or archived): the level goes with the agent, and nothing is left for a new agent of the same name to be matched with.
+func (s *TeamStore) PruneBoardSearchReach(ctx context.Context) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM board_search_reach WHERE session_id NOT IN (SELECT session_id FROM live_sessions WHERE status != 'inactive')`)
 	return err
 }

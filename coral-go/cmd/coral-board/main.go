@@ -288,7 +288,7 @@ Commands:
   health ack <id>              Mark a health-check item handled: the item that starts
                                with [ack <id>] (orchestrator or Operator)
   health list                  Print every open health-check item with its [ack <id>]
-  search "<text>" [--source messages,tasks,goals,history] [--state S] [--goal N] [--assignee NAME] [--from NAME] [--mentions NAME]
+  search "<text>" [--source messages,tasks,goals,history,artifacts] [--state S] [--goal N] [--assignee NAME] [--from NAME] [--mentions NAME]
                 [--agent NAME] [--author user|assistant] [--since T] [--until T] [--sort newest|oldest] [--limit N] [--cursor C] [--system] [--json]
                                Search the messages, tasks (title, body, completion message), goals (title, outcome,
                                done-when) and past chats of your own board (the one you were launched on), oldest posts

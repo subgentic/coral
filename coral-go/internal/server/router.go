@@ -946,6 +946,8 @@ func (s *Server) registerSystem(r *chi.Mux, h *routeHandlers) {
 	r.Get("/api/teams/detail/{name}/uncommitted", sessHandler.TeamUncommitted)
 	r.With(routes.RefuseSignInLink).Post("/api/teams/detail/{name}/commit", sessHandler.TeamCommit)
 	r.Put("/api/team-members/{memberID}/search-access", sessHandler.SetMemberSearchAccess)
+	r.Put("/api/board-search-access", sessHandler.SetBoardSearchAccess)
+	r.Get("/api/board-search-access", sessHandler.BoardSearchAccess)
 	r.Get("/api/search-access/log", sessHandler.SearchAccessLog)
 
 	// Worktrees Coral made and kept (#6736)

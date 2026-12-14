@@ -110,6 +110,7 @@ GET /api/auth/setup-code never
 GET /api/auth/setup-code/show never
 GET /api/automations/runs view
 GET /api/away view
+GET /api/board-search-access never
 GET /api/board-seats/foreign view
 GET /api/board/projects view
 GET /api/board/remotes never
@@ -740,6 +741,7 @@ PUT /api/artifacts/{id}/star interact
 PUT /api/artifacts/{id}/trust-preview interact
 PUT /api/auth/hub-origins never
 PUT /api/auth/hub-signin never
+PUT /api/board-search-access never
 PUT /api/board/{project}/artifacts/{id}/review interact
 PUT /api/board/{project}/artifacts/{id}/tags interact
 PUT /api/board/{project}/automations/{name} never
