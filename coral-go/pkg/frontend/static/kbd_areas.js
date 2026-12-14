@@ -166,7 +166,7 @@ export function onKey(e) {
         }
         return false;
     }
-    if (rowKey(e, { letters: lettersOn(), area: areaOf(t)?.id })) return true;
+    if (rowKey(e, { letters: lettersOn(), area: areaOf(t)?.id, onJump: () => goInWhenReady(byId('top')) })) return true;
     const letter = lettersOn() && !e.shiftKey && (e.key === 'j' || e.key === 'k') ? (e.key === 'j' ? 'ArrowDown' : 'ArrowUp') : '';
     const key = letter || e.key;
     if (!(letter || ROW_KEYS.has(e.key)) || (e.shiftKey && !letter)) return false;

@@ -177,8 +177,7 @@ const BASE = require('./test_base').BASE;
         }
         await key('g'); await key('a');
         await waitFor(`document.getElementById('live-sessions-list')?.getClientRects().length > 0`, 'Agents sidebar is ready');
-        await key('ArrowDown');
-        await waitFor(`document.activeElement.matches('li.session-group-item[data-session-id], li.session-group-header')`, 'agent list by keyboard');
+        await waitFor(`document.activeElement.matches('li.session-group-item[data-session-id], li.session-group-header')`, 'G A lands in the agent list');
         if(await ev(`document.activeElement.matches('li.session-group-header')`)) await key('ArrowDown');
         check(await ev(`document.getElementById('live-sessions-list').getAttribute('role')==='tree'`),'agent list has tree semantics');
         await key('z'); await waitFor(`document.getElementById('confirm-modal').getClientRects().length>0`, 'Sleep/Wake uses its existing confirmation'); await key('Escape');

@@ -43,6 +43,12 @@ const STUB = `(() => {
         await ev(`window.openAutomationsFolder('jobs'); true`);
         await waitFor(`[...document.querySelectorAll('#group-table-view tbody tr[data-key] .dt-primary')].some(c => c.textContent.includes('Every night'))`, 'the job row', 10000);
         await ev(`[...document.querySelectorAll('#group-table-view tbody tr[data-key] .dt-primary')].find(c => c.textContent.includes('Every night')).focus(); true`);
+        await ev(`import((window.__coralStatic||'/static/')+'kbd_areas.js').then(()=>true)`);
+        for (const [k, code, vk] of [['.', 'Period', 190], ['Escape', 'Escape', 27]]) {
+            await client.Input.dispatchKeyEvent({type:'keyDown',key:k,code,windowsVirtualKeyCode:vk,...(k==='.'?{text:k}:{})});
+            await client.Input.dispatchKeyEvent({type:'keyUp',key:k,code,windowsVirtualKeyCode:vk});
+            if (k==='.') await waitFor(`[...document.querySelectorAll('[role=menu]')].some(m=>m.getClientRects().length>0)`, 'the focused job row actions');
+        }
         await enter(); await check('Enter on a job row', /^h2 "Every night/);
         // the run page's way back to its job
         await ev(`window.selectWorkflowRun(31); true`); await waitFor(`!!document.querySelector('#wf-run-detail .wf-run-title')`, 'the run page', 10000);
