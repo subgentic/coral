@@ -1,7 +1,10 @@
 /* One loaded review window. The caller owns protected reads, row identity and
  * attention policy. Importing this module reads nothing. More is always explicit;
  * refresh rereads only pages the person has already loaded, publishing atomically. */
-export function createReviewPages({ read, key, changed = () => {} }) {
+// A read that failed in a way a second try usually fixes (a cut-off or late-failed body, #26425) carries transient: true. It is tried again quietly,
+// the row staying on its Loading text, and only the last failure is shown.
+const TRANSIENT_TRIES = 3;
+export function createReviewPages({ read, key, changed = () => {}, retryDelay = ms => new Promise(done => setTimeout(done, ms)) }) {
     if (typeof read !== 'function' || typeof key !== 'function') throw new TypeError('Review pages need a reader and a row key.');
     let generation = 0, query = '', sources = new Map();
     const make = server => ({ server, rows: new Map(), loaded: false, pending: null, abort: null,
@@ -43,7 +46,15 @@ export function createReviewPages({ read, key, changed = () => {} }) {
             let freshness = append ? s.freshness : undefined;
             let cursor = append ? s.cursor : '', metadata = {}, count = 0, hasMore = false;
             for (; count < depth; count++) {
-                const page = await read(s.server, { query: requestedQuery, cursor, limit: 50, signal: abort.signal });
+                let page;
+                for (let attempt = 1; ; attempt++) {
+                    try { page = await read(s.server, { query: requestedQuery, cursor, limit: 50, signal: abort.signal }); break; }
+                    catch (error) {
+                        if (!error?.transient || error?.name === 'AbortError' || attempt >= TRANSIENT_TRIES || !current(s, at)) throw error;
+                        await retryDelay(attempt * 1500);
+                        if (!current(s, at) || abort.signal.aborted) return;
+                    }
+                }
                 if (!current(s, at)) return;
                 if (!page || !Array.isArray(page.artifacts)) throw new Error('The review page was not a list.');
                 const stamp = Number.isSafeInteger(page.artifacts_rev) && page.artifacts_rev > 0 && typeof page.artifacts_board === 'string' && page.artifacts_board ? { rev: page.artifacts_rev, team: page.artifacts_board } : null;

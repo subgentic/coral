@@ -160,3 +160,24 @@ assert.equal(edits.snapshot()[0].artifacts[0].tags[0], 'saved');
 assert.equal(edits.status()[0].attentionTotal, null, 'policy totals must be recomputed after a tag write');
 edits.put(row('team', 'two'), 'box');
 assert.equal(edits.status()[0].total, 2, 'adding to a complete window keeps its total exact');
+
+// #26425: a cut-off or late-failed body is tried again quietly. The row stays on its Loading text (no error) meanwhile, and only the last failure shows.
+{
+    let tries = 0; const waits = [];
+    const slow = createReviewPages({ key, retryDelay: async ms => { waits.push(ms); assert.equal(slow.status()[0].error, '', 'no error shows while the read is tried again'); assert.equal(slow.status()[0].loading, true); },
+        read: async () => { tries++; if (tries < 3) throw Object.assign(new Error('cut off'), { transient: true }); return page([row('t', 'a')]); } });
+    slow.reset(['one']); await slow.load();
+    assert.equal(tries, 3); assert.deepEqual(waits, [1500, 3000]);
+    assert.equal(slow.status()[0].error, ''); assert.equal(slow.snapshot()[0].artifacts.length, 1);
+
+    let always = 0;
+    const down = createReviewPages({ key, retryDelay: async () => {}, read: async () => { always++; throw Object.assign(new Error('The one review list was cut off (HTTP 200).'), { transient: true }); } });
+    down.reset(['one']); await down.load();
+    assert.equal(always, 3, 'three tries, then it stops'); assert.equal(down.status()[0].error, 'The one review list was cut off (HTTP 200).');
+
+    let hard = 0;
+    const real = createReviewPages({ key, retryDelay: async () => {}, read: async () => { hard++; throw new Error('Review artifacts could not be read (HTTP 500).'); } });
+    real.reset(['one']); await real.load();
+    assert.equal(hard, 1, 'a real failure (an HTTP status) is not retried'); assert.match(real.status()[0].error, /HTTP 500/);
+}
+console.log('review_pages: quiet retry ok');

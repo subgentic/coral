@@ -242,6 +242,9 @@ func (h *BoardHandler) ListAllTeamArtifacts(w http.ResponseWriter, r *http.Reque
 		if len(projects) > 0 {
 			anchor = projects[0].Project
 		}
+		if sel.page == nil {
+			sel.page = []teamArtifact{} // a list, never null: the dashboard reads artifacts as an array (#26425)
+		}
 		resp := map[string]any{"artifacts_board": anchor,
 			"artifacts_rev": artifactsRev,
 			"artifacts":     sel.page, "limit": limit, "offset": sel.start, "has_more": sel.hasMore, "truncated": truncated || cut,
