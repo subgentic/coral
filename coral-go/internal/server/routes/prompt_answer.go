@@ -1158,6 +1158,9 @@ func (h *SessionsHandler) AnswerPrompt(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.refreshAfterConfirmedAnswer(r.Context(), body.AgentType, body.SessionID)
+	if optionIsReject(opt) {
+		h.resolveDeclinedPrompt(r.Context(), body.AgentType, body.SessionID) // agy fires no event for a declined call (#26422)
+	}
 	h.retrySkippedBoardNudge(r.Context(), body.SessionID, naming.SessionName(body.AgentType, body.SessionID), "request_resolved")
 	at := h.answers.note(body.SessionID, opt.Label)
 	row := board.ActPromptAnswer // the Activity row says what the Operator chose, by the option's own kind, with its label as the note (#13609): never a guess from the session name

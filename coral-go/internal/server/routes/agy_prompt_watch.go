@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -158,4 +159,88 @@ func (h *SessionsHandler) confirmPromptWait(sessionID, name, agentType, agentNam
 	h.notePendingToolEvent(sessionID, "permission_request", t.ToolUseID)
 	h.autoAccept.Kick() // an auto-accept session's prompt is answered now, not on the next sweep
 	return true
+}
+
+// resolveDeclinedPrompt closes the wait Coral recorded from agy's screen once a decline made from Coral is confirmed (#26422). agy fires no hook
+// for a declined call ("User declined the tool call", then an empty prompt): no PostToolUse, no stop, so the permission_request stayed open, the
+// chat card came back without its options, Needs you kept the row and typed messages stayed held. The evidence is the terminal's own: Coral sent
+// the reject and confirmAnswer saw the prompt leave the screen. It is written as the Operator's-clear kind of request_resolved, which closes
+// whatever request is open and types nothing. An approval needs none: the tool's PostToolUse follows it.
+func (h *SessionsHandler) resolveDeclinedPrompt(ctx context.Context, agentType, sessionID string) {
+	if !watchesPrompts(agentType) || sessionID == "" || h.ts == nil || h.ss == nil {
+		return
+	}
+	events, err := h.ts.GetSessionStateEvents(ctx, []string{sessionID})
+	if err != nil {
+		return
+	}
+	in := SessionStateInput{}
+	for _, e := range events[sessionID] {
+		in.Events = append(in.Events, e.StateEvent())
+	}
+	if !sessionstate.Derive(in).NeedsInput {
+		return // nothing open: a question the agent's own hook closes, or already resolved
+	}
+	ls, err := h.ss.GetLiveSession(ctx, sessionID)
+	if err != nil || ls == nil {
+		return
+	}
+	detail := `{"dismissed":true}`
+	sid := sessionID
+	if _, err := h.ts.InsertAgentEvent(ctx, &store.AgentEvent{
+		AgentName: ls.AgentName, SessionID: &sid, EventType: "request_resolved",
+		Summary: "The prompt was declined from Coral and has left the screen", DetailJSON: &detail,
+	}); err != nil {
+		slog.Warn("could not record that a declined prompt is gone", "session_id", sessionID, "error", err)
+		return
+	}
+	h.pending.markRequest(sessionID, false)
+	h.kickFeedForRequestChange(sessionID, "request_resolved")
+}
+
+// agyDeclineLine is the line agy prints when a tool call is declined, and agyDeclineLooks how far up the screen it may sit: right after the prompt
+// that was open, above the empty prompt, not in older output.
+const (
+	agyDeclineLine  = "User declined the tool call"
+	agyDeclineLooks = 8
+)
+
+// agyDeclinedFromScreen closes, for this read of the state only, an agy agent's open permission request that was declined in its own terminal (#26422):
+// the menu is no longer on the screen and agy's exact decline line is among its last few lines. Nothing is written: the screen is read again on every
+// derivation, so a request raised again (its menu drawn) opens it again. Only the exact line counts, so other output cannot close a wait.
+func (h *SessionsHandler) agyDeclinedFromScreen(input *SessionStateInput, name, agentType, sessionID string) {
+	n := len(input.Events)
+	if n == 0 || input.Events[n-1].Type != "permission_request" || h.backend == nil {
+		return
+	}
+	screen := h.hermesScreen(name, agentType, sessionID) // the cached, stamp-keyed read the Hermes fallback uses: an unchanged terminal costs nothing
+	if !agyDeclineShown(screen) {
+		return
+	}
+	input.Events = append(input.Events, sessionstate.Event{Type: "request_resolved", Dismissed: true, At: time.Now()})
+}
+
+// agyDeclineShown: no permission menu on the screen and the exact decline line in its last few non-empty lines.
+func agyDeclineShown(screen string) bool {
+	if screen == "" {
+		return false
+	}
+	if s, ok := parsePromptScreen(screen); ok && len(s.Options) > 0 {
+		return false // a menu is up: a request is open, whatever was declined before it
+	}
+	var lines []string
+	for _, l := range strings.Split(screen, "\n") {
+		if t := strings.TrimSpace(l); t != "" {
+			lines = append(lines, t)
+		}
+	}
+	if len(lines) > agyDeclineLooks {
+		lines = lines[len(lines)-agyDeclineLooks:]
+	}
+	for _, l := range lines {
+		if l == agyDeclineLine {
+			return true
+		}
+	}
+	return false
 }
