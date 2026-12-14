@@ -15,7 +15,7 @@ for (const [label, firstBody] of [['an error body after a 200', JSON.stringify({
     };
     await M.refreshReviews(true);
     assert.equal(reviewReads, 2, label + ': the review list is read again once');
-    assert.deepEqual(M.reviewErrors(), [], label + ': no error shows after the quiet retry');
+    assert.deepEqual(M.reviewErrors(), [], label + ': no error shows after the quiet read again');
     assert.equal(M.reviewItems().length, 1, label + ': the list is there');
     M.settleReview?.(M.reviewItems()[0]);
 }
