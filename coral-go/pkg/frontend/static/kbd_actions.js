@@ -41,6 +41,7 @@ async function controlMenu(row) {
         controlMenuState.menu.remove();
         for (const attr of ['aria-controls', 'aria-haspopup', 'aria-expanded']) controlMenuState.row.removeAttribute(attr);
     }
+    if (!row.hasAttribute('tabindex')) row.tabIndex = -1; // Escape and a completed action return to this row.
     const controls = buttons(row).filter(b => !b.closest('[role="menu"]'));
     const id = `kbd-controls-${++rowMenuId}`;
     const wrap = moreMenu(id + '-toggle', controls.map(b => ({ label: b.matches('.dt-primary, .ir-name') ? 'Open' : (b.getAttribute('aria-label') || b.title || b.textContent).trim(), run: () => b.click() })), { label: 'Row actions', restoreFocus: true });
