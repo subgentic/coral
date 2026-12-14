@@ -1,12 +1,12 @@
 /* Approved Playbooks option B (#26302); shared rows and controls, loaded lazily. */
-.pb-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-bottom: 12px; }
+.pb-toolbar { display: grid; grid-template-columns: minmax(0, 420px) auto; gap: 8px; margin-bottom: 12px; }
 .pb-toolbar .list-bar-search-row { grid-column: 1 / -1; justify-content: space-between; }
 .pb-toolbar .inbox-folder-head { display: inline-flex; align-items: center; gap: 8px; }
 .pb-info { border: 1px solid var(--text-secondary); border-radius: 50%; width: 16px; height: 16px; text-align: center; line-height: 1; font-size: var(--fs-sm); color: var(--text-secondary); }
-.pb-show { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.pb-show { justify-self: start; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .pb-show select { width: auto; }
 .pb-muted, .pb-intro { color: var(--text-secondary); }
-.pb-intro { margin: 0 0 16px; font-size: var(--fs-md); }
+.pb-intro { max-width: 850px; margin: 0 0 16px; font-size: var(--fs-md); }
 .pb-groups { padding: 0; align-items: stretch; justify-content: flex-start; overflow: hidden; }
 .pb-group > .group-head { display: flex; align-items: baseline; gap: 10px; padding: 7px 12px; border-bottom: 1px solid var(--border); text-transform: none; letter-spacing: normal; font-size: var(--fs-md); }
 .pb-group > .group-head > .pb-first { margin-left: auto; }
@@ -83,3 +83,5 @@ body[data-nav-tab=automations].playbooks-open #phone-fab-menu { display: none; }
 .pb-detail-head h2:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .pb-yaml mark { color: inherit; background: color-mix(in srgb, var(--warning-text) 16%, transparent); }
 
+
+.pb-table.dt-mode-normal:not(.dt-mail-on) .dt-row { grid-template-columns: 18px minmax(0, 1fr) auto minmax(104px, max-content); min-height: 64px; background: var(--bg-secondary); }
