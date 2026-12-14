@@ -9,12 +9,17 @@ const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady } = require('./helpers/wait');
+const { safePaused } = require('./helpers/paused');
 const PV = "document.getElementById('preview-body')";
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        // #26351: a failed optional jobs import must leave MCP, skills and files usable.
+        let failedJobsImports = 0;
+        await client.Fetch.enable({ patterns: [{ urlPattern: '*/info_background_jobs.js*' }] });
+        safePaused(client, p => { failedJobsImports++; return client.Fetch.failRequest({ requestId: p.requestId, errorReason: 'Failed' }); });
         await Page.navigate({ url: BASE }); await Page.loadEventFired(); await install();
         await coralReady(ev, 'startup', 'liveList', 'settings');
         await ev(`(async () => {
@@ -260,6 +265,7 @@ const PV = "document.getElementById('preview-body')";
         }
         await ev(`document.documentElement.removeAttribute('data-theme'); document.documentElement.style.fontSize = ''; true`);
         await Emulation.clearDeviceMetricsOverride();
-        console.log('PASS info tab');
+        assert.ok(failedJobsImports > 0, 'the optional Background jobs import actually failed');
+        console.log('PASS info tab, including failed Background jobs import');
     } finally { await client.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
