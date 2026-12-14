@@ -283,11 +283,12 @@ func TestTheScheduledTaskIsLimitedMarkedAndActedOnOnlyWhenItIsOurs(t *testing.T)
 		}
 	}
 	stop, _ := remoteTextFor(OSWindows, CmdStopDaemon)
-	if !strings.Contains(stop, "if($ours){Stop-ScheduledTask") || !strings.Contains(stop, "Disable-ScheduledTask") {
-		t.Error("the stop does not end and disable an owned task")
+	// the task is turned off BEFORE it is ended: a task that is stopped while it is still on would be restarted by its restart-on-failure setting (task #26600)
+	if !strings.Contains(stop, "if($ours){Disable-ScheduledTask -TaskName $n|Out-Null;Stop-ScheduledTask") {
+		t.Error("the stop does not disable and then end an owned task")
 	}
 	rm, _ := remoteTextFor(OSWindows, CmdRemoveAll)
-	if !strings.Contains(rm, "if($ours){Stop-ScheduledTask -TaskName $n -ErrorAction SilentlyContinue;Unregister-ScheduledTask") {
+	if !strings.Contains(rm, "if($ours){Disable-ScheduledTask -TaskName $n|Out-Null;Stop-ScheduledTask -TaskName $n -ErrorAction SilentlyContinue;Unregister-ScheduledTask") {
 		t.Error("the remove deletes a task that is not checked as ours")
 	}
 	// processes are ended by the image path of this install, never by a number from a file
@@ -653,5 +654,24 @@ func TestWinBase64Lines(t *testing.T) {
 		if !bytes.Equal(got, src) {
 			t.Fatalf("n=%d: round trip differs", n)
 		}
+	}
+}
+
+// Task #26600: the Windows task restarts Coral after a failure (3 tries, a minute apart) and starts it at logon. An at-startup trigger would need the account's password (a task that runs without a logon
+// session cannot be Interactive), which this hub never holds: so there is none, and the principal stays the logged-on user with no password and no elevation.
+func TestTheWindowsTaskRestartsAfterAFailureAndHasNoAtStartupTrigger(t *testing.T) {
+	start, _ := remoteTextFor(OSWindows, CmdStartDaemon, "2.1.28", "pty", "@keep", "8420")
+	for _, want := range []string{"-RestartCount 3", "-RestartInterval (New-TimeSpan -Minutes 1)", "New-ScheduledTaskTrigger -AtLogOn", "-LogonType Interactive"} {
+		if !strings.Contains(start, want) {
+			t.Errorf("the start script lacks %q", want)
+		}
+	}
+	for _, bad := range []string{"-AtStartup", "-LogonType Password", "-LogonType S4U", "-Password", "-RunLevel Highest"} {
+		if strings.Contains(start, bad) {
+			t.Errorf("the start script holds %q: it needs the account's password or more rights", bad)
+		}
+	}
+	if SupervisorNote(SupervisorTask) == "" {
+		t.Error("no line for a Windows PC")
 	}
 }

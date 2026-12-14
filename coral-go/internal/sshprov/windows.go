@@ -214,12 +214,12 @@ var winSpecs = map[Command]spec{
 		`New-Item -ItemType Directory -Force -Path $h|Out-Null;[IO.File]::WriteAllText((Join-Path $I 'backend'),'pty');$me=[Security.Principal.WindowsIdentity]::GetCurrent().Name;` +
 		`$act=New-ScheduledTaskAction -Execute $c -WorkingDirectory (Split-Path $c) -Argument ('--host 127.0.0.1 --port '+$port+' --no-browser --no-prompt --cloud-url off --backend pty --home "'+$h+'"');` +
 		`$trg=New-ScheduledTaskTrigger -AtLogOn -User $me;$pri=New-ScheduledTaskPrincipal -UserId $me -LogonType Interactive -RunLevel Limited;` +
-		`$set=New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew;` +
+		`$set=New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1);` +
 		`Register-ScheduledTask -TaskName $n -Action $act -Trigger $trg -Principal $pri -Settings $set -Description ('coral-instance:'+$id) -Force|Out-Null;Start-ScheduledTask -TaskName $n;` +
 		`for($k=0;$k -lt 25;$k++){Start-Sleep 1;if(@(Get-CimInstance Win32_Process -Filter "Name='coral.exe'"|Where-Object{$_.ExecutablePath -ieq $c}).Count -gt 0){exit 0}};exit 12`,
 		args: []*regexp.Regexp{versionRe, backendArgRe, winDataDirRe, portArgRe}, timeout: 90 * time.Second},
 	// The stop ends the task (when it is this install's) and turns it off, then ends this install's Coral processes: by the image path, never by a number.
-	CmdStopDaemon: {template: winHead + winTask + winProcs + `if($ours){Stop-ScheduledTask -TaskName $n -ErrorAction SilentlyContinue;Disable-ScheduledTask -TaskName $n|Out-Null};` +
+	CmdStopDaemon: {template: winHead + winTask + winProcs + `if($ours){Disable-ScheduledTask -TaskName $n|Out-Null;Stop-ScheduledTask -TaskName $n -ErrorAction SilentlyContinue};` +
 		`foreach($x in $procs){Stop-Process -Id $x.ProcessId -ErrorAction SilentlyContinue};exit 0`},
 	CmdKillStuck: {template: winHead + winProcs + `foreach($x in $procs){Stop-Process -Id $x.ProcessId -Force -ErrorAction SilentlyContinue};exit 0`},
 	// 0 stopped, 2 a Coral of this install still runs, 3 it could not be asked.
@@ -236,7 +236,7 @@ var winSpecs = map[Command]spec{
 	CmdRemoveAll: {template: winHead + winTask + winProcs + `if(-not(Test-Path -LiteralPath $I)){exit 0};$e=Get-Item -LiteralPath $I -Force;` +
 		`if(($e.Attributes -band ` + winNoReparse + `) -or -not $e.PSIsContainer -or -not(Test-Path -LiteralPath (Join-Path $I 'instance-id') -PathType Leaf)){exit 7};` +
 		`if(@(Get-ChildItem -LiteralPath $I -Recurse -Force|Where-Object{$_.Attributes -band ` + winNoReparse + `}).Count -gt 0){exit 7};` +
-		`if($ours){Stop-ScheduledTask -TaskName $n -ErrorAction SilentlyContinue;Unregister-ScheduledTask -TaskName $n -Confirm:$false};` +
+		`if($ours){Disable-ScheduledTask -TaskName $n|Out-Null;Stop-ScheduledTask -TaskName $n -ErrorAction SilentlyContinue;Unregister-ScheduledTask -TaskName $n -Confirm:$false};` +
 		`foreach($x in $procs){Stop-Process -Id $x.ProcessId -Force -ErrorAction SilentlyContinue};Start-Sleep -Seconds 1;Remove-Item -LiteralPath $I -Recurse -Force`},
 	// What the far Coral is asked. Its API key, the terms and the owner secret never reach a command line: the two JSON texts are read from STDIN, and nothing is run with -Verbose.
 	CmdReadAPIKey:         {template: winHead + `$ErrorActionPreference='Continue';$v='%[1]s';` + winCoralPath + `& $c api-key --home $h 2>$null`, args: []*regexp.Regexp{versionRe}},
