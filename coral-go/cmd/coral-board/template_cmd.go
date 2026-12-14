@@ -179,6 +179,7 @@ func templateAdd(base string, args []string) {
 	}
 	if len(agents) == 0 {
 		fmt.Fprintln(os.Stderr, "A template needs at least one --member (or an --agents-file).")
+		fmt.Fprintln(os.Stderr, templateUsage)
 		os.Exit(2)
 	}
 	data, status, err := apiCallRaw("POST", base, map[string]any{"name": name, "agents": agents})
