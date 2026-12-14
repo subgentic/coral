@@ -317,6 +317,7 @@ function _renderLiveSessions(sessions) {
     _renderSidebarRail(sessions);
     const SG = loadedModule('./status_groups.js') || (importOnce('./status_groups.js').then(redrawLiveList, () => markReady('liveList')), 0); // the list by status (#21466), the default, and its Team | Status switch: asked for with the first draw, empty or not (small, and not at start)
 
+    updateSectionVisibility('live-sessions', unfilteredCount + pinnedFolders().length); // before the Teams draw too: the first draw has no agents and shuts the section, which only this reopens (task #26468)
     if (SG && SG.renderTeams(_filteredMatches)) return;
     const list = liveListEl();
     // Re-render replaces every row: remember which row had keyboard focus.
@@ -329,7 +330,6 @@ function _renderLiveSessions(sessions) {
 
     // Pinned folders count too: the list shows them with no agents (#3630).
     const pinsShown = pinnedFolders().filter(_pinMatchesFilter).length;
-    updateSectionVisibility('live-sessions', unfilteredCount + pinnedFolders().length);
 
     if (!sessions.length && !archived.length && !pinsShown) {
         // Coral Hub with no machine connected: say what to do (the same list is the phone's Agents page), not just that there is nothing
