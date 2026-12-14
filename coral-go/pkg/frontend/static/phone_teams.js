@@ -61,7 +61,7 @@ function collect() {
     }
     for (const t of teams.values()) {
         t.lead = t.agents.find(orchestrator);
-        Object.assign(t, teamActivity(t.agents));
+        if (teamActivity) Object.assign(t, teamActivity(t.agents));
         t.needs = (loadedModule('./operator_asks.js')?.operatorAsks() || []).filter(a => a.board === t.board && normServer(a.server) === normServer(t.server)).length;
         t.needs = Math.max(t.needs, attention.get(t.key)?.value || 0);
         t.firstReviewName = attention.get(t.key)?.firstReviewName || '';
@@ -69,7 +69,7 @@ function collect() {
     }
     return solo;
 }
-const pulse = t => teamActivityText(t, t.needs, true);
+const pulse = t => teamActivityText ? teamActivityText(t, t.needs, true) : 'Loading counts…';
 const attrs = t => `data-team-key="${escapeAttr(t.key)}"`;
 function avatar(name, cls='phone-team-avatar') { return `<span class="${escapeAttr(cls)}">${esc(teamInitials(name))}</span>`; }
 function row(t) {
@@ -90,14 +90,12 @@ export function syncPhoneTeams() {
         syncPhoneTeamHeader(null);return;
     }
     host.setAttribute('data-phone-teams', browserLocal.get('coral-phone-agents-view') === 'agents' ? 'agents' : 'teams');
-    if (!activityReady()) {
-        if (activityFailed) {
-            host.classList.remove('phone-teams-no-cards');
-            let list = host.querySelector('.phone-teams-list');
-            if (!list) { list = document.createElement('section'); list.className = 'phone-teams-list'; host.append(list); }
-            const error = '<div class="notice notice-error" role="alert">Could not load team counts. <button type="button" class="btn btn-small" data-on-click="phone-teams-retry">Retry</button></div>';
-            if (list.innerHTML !== error) list.innerHTML = error;
-        }
+    if (!activityReady() && activityFailed) {
+        host.classList.remove('phone-teams-no-cards');
+        let list = host.querySelector('.phone-teams-list');
+        if (!list) { list = document.createElement('section'); list.className = 'phone-teams-list'; host.append(list); }
+        const error = '<div class="notice notice-error" role="alert">Could not load team counts. <button type="button" class="btn btn-small" data-on-click="phone-teams-retry">Retry</button></div>';
+        if (list.innerHTML !== error) list.innerHTML = error;
         return;
     }
     const solo = collect();
