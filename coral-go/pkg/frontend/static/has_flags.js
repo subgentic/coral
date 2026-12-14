@@ -106,9 +106,10 @@ export const FAMILIES = [
  },
  {
   "name": "F3",
-  "at": ".ir-row, .ir-trow, .ir-mode-head, .ir-list, .ir-choices, .session-name-row, .session-group-item, .artifact-goal-head, .needs-tools",
+  "at": ".ir-row, .ir-trow, .ir-mode-head, .ir-list, .ir-choices, .session-name-row, .session-group-item, .artifact-goal-head, .needs-tools, .board-card-collapsed",
   "roots": "#group-table-view, .team-needs-list, .team-panel, #inbox-view, #agent-list, .sidebar",
   "kids": {
+   "k-list-row-current": ".list-row-current",
    "k-status-queued": ".status-queued",
    "k-ir-side-ir-actions-btn-not-ir-more": ".ir-side > .ir-actions > .btn:not(.ir-more)",
    "k-ir-sel-empty": ".ir-sel:empty",

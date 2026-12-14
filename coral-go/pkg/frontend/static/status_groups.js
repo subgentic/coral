@@ -149,19 +149,28 @@ const PIN_MARK = '<svg class="row-pin-mark" role="img" aria-label="Pinned" width
 const pinMark = html => html.replace('<span class="session-name-spacer"></span>', () => `${PIN_MARK}<span class="session-name-spacer"></span>`).replace(/<li /, '<li data-pinned="1" ');
 /** A subgroup's heading (On a task, No task): a caret, the name and the count, folded by hand like the Status groups. */
 const subHead = (key, label, n, folded) => `<li class="status-sub" data-status="${escapeAttr(key)}"><button type="button" class="btn btn-quiet status-head-toggle" data-on-click="status-fold" data-group="${escapeAttr(key)}" aria-expanded="${escapeAttr(String(!folded))}"><span class="status-caret" aria-hidden="true"></span><span class="status-name">${escapeHtml(label)}</span><span class="session-group-count">${Number(n)}</span></button></li>`;
-/** The Task box inside one scope (a team, a computer, the whole list): On a task, then No task, each with its rows; asleep agents stay in their group, last (#22105). rows(list) draws agents as that scope always does. */
-function taskSplit(list, scope, rows) {
+/** The agent open in the main pane (task #26402): its row is drawn whatever folds it (a group, the workers, the sleeping line, its team), so an agent reached by a jump (search, a link, the URL) is always in the list. */
+export const openId = () => (state.currentSession && state.currentSession.type === 'live' && !state.selectedTeam && !state.atWelcome ? state.currentSession.session_id : null);
+const isOpen = s => !!s && s.session_id === openId();
+/** The Task box inside one scope (a team, a computer, the whole list): On a task, then No task, each with its rows. rows(list) draws agents as that scope always does.
+ *  asleep(list), a team's: its asleep members leave the groups and are drawn after them as the team draws them without the Task box (rows up to three, then "N sleeping agents"), so a team
+ *  with both groups folded still shows them (task #26402); without it (the whole list, a computer) they stay in their group, last (#22105). A folded group still draws the open agent's row. */
+function taskSplit(list, scope, rows, asleep = null) {
     groupByStyles();
     const last = l => [...l.filter(s => !s.sleeping), ...l.filter(s => s.sleeping)];
-    const by = { on: last(list.filter(hasTask)), no: last(list.filter(s => !hasTask(s))) };
+    const own = asleep ? list.filter(inView) : list, napping = asleep ? list.filter(s => !inView(s)) : [];
+    const by = { on: last(own.filter(hasTask)), no: last(own.filter(s => !hasTask(s))) };
     let html = '';
     for (const [k, label] of SPLIT) {
         if (!by[k].length) continue;
-        const key = `t:${scope}:${k}`, folded = isFolded(key);
-        html += subHead(key, label, by[k].filter(inView).length, folded) + (folded ? '' : rows(by[k]).replace(/<li /g, '<li data-in="1" '));
+        const key = `t:${scope}:${k}`, folded = isFolded(key), drawn = folded ? by[k].filter(isOpen) : by[k];
+        html += subHead(key, label, by[k].filter(inView).length, folded) + (drawn.length ? rows(drawn).replace(/<li /g, '<li data-in="1" ') : '');
     }
-    return html;
+    return html + (napping.length ? asleep(napping) : '');
 }
+/** After a draw, the open agent's row is brought into the list's view once each time another agent opens (a jump lands below the fold; a click on a row is already in view: nothing moves). */
+let revealed = null;
+const revealOpen = () => requestAnimationFrame(() => { const id = openId(); if (!id || id === revealed) return; const row = [...document.querySelectorAll('.session-group-item.list-row-current')].find(e => e.getClientRects().length); if (!row) return; revealed = id; row.scrollIntoView({ block: 'nearest' }); });
 
 /** What the list draws when Team is not ticked: { h, a } (a: the archived ones left for the Archived section), or null when it is (render.js draws the teams, and teamList below splits each by task).
  *  wrap(agents, draw) puts a header per computer around draw's view when Computer is ticked (render.js). The view is the Status groups, or On a task / No task with the Task box. */
@@ -194,6 +203,7 @@ export function lay(regular, archived, renderRow, wrap) {
     nameButton();
     const g = groupBy();
     if (g.server || g.team || g.task) groupByStyles(); // a grouped view is drawing: its sheet (none ticked: only the bundle's)
+    revealOpen();
     if (g.team) return null;
     const all = [...regular, ...archived.filter(doneToday)];
     const rows = list => list.map(s => withTaskLine(rowHtml(s, renderRow), s)).join('');
@@ -209,7 +219,9 @@ const eachRow = (html, list, f) => { const by = new Map(list.map(s => [escapeAtt
  * open, the workers follow and end with "6 done today", which opens the team's archived workers. saved: the team's agents in their saved order; draw: draws some of them as the card always did; row: draws one agent's row (an archived agent has no place in draw's lists).
  * A small team (under WORKERS_MIN workers) is drawn whole. */
 const isOrch = s => /orchestrator/i.test(s.display_name || s.board_job_title || '');
-export function teamList(saved, board, drawRows, row) {
+export function teamList(saved, board, drawList, row) {
+    // a folded "N sleeping agents" line (more than three asleep, session_rows.js) keeps the open agent's row under it (task #26402): one reached by a jump is in the list
+    const drawRows = l => { const nap = l.filter(s => !inView(s)), o = nap.find(isOpen); return drawList(l) + (o && nap.length > 3 && read(`coral-sleeping-expanded:${board}`, '') !== 'true' ? drawList([o]) : ''); };
     const task = groupBy().task, draw = l => eachRow(drawRows(l), l, (h, s) => withTaskLine(startupLine(h, s), s)); // a team's rows get the startup question too, and with Show task their task line
     const ordered = [...saved.filter(isOrch), ...saved.filter(s => !isOrch(s))]; // the saved order, the orchestrator first
     const [orch, ...others] = ordered;
@@ -218,7 +230,9 @@ export function teamList(saved, board, drawRows, row) {
     const rest = pinned.length ? others.filter(s => !pinned.includes(s)) : others, all = [orch, ...pinned, ...rest];
     const drawPinned = () => { const h = pinned.map(s => pinMark(withTaskLine(startupLine(row(s), s), s))).join(''); return task ? h.replace(/<li /g, '<li data-in="1" ') : h; }; // each pinned agent is its own row, an asleep one too (it is not folded into a sleeping line)
     const workers = rest.filter(s => !s.sleeping), asleep = rest.filter(s => s.sleeping); // sleeping ones keep the list's own "N sleeping" row
-    const split = list => taskSplit(list, board, draw); // the Task box: the team's workers split On a task / No task
+    revealOpen();
+    const split = list => taskSplit(list, board, draw, draw); // the Task box: the team's awake workers split On a task / No task, its asleep ones after them (task #26402)
+    const openRow = () => { const o = rest.find(isOpen); return o ? draw([o]) : ''; }; // folded workers keep the open agent's row (task #26402)
     if (task && !isOrch(orch)) return split(saved);
     if (!task && (!isOrch(orch) || workers.length < WORKERS_MIN)) return pinned.length ? draw([orch]) + drawPinned() + draw(rest) : draw(all);
     const fold = workers.length >= WORKERS_MIN; // a small team has no fold button (with the Task box its workers are split under the orchestrator all the same)
@@ -235,7 +249,7 @@ export function teamList(saved, board, drawRows, row) {
     const sumLine = open => `<li class="status-workers-sum"><button type="button" class="row-btn" data-on-click="status-fold" data-group="${escapeAttr(key)}" aria-expanded="${escapeAttr(String(open))}"${sumAria}>${sumCaret(open)}${sum}</button></li>`;
     if (fold && phone && !folded) html += sumLine(true); // a phone: the line folds the open workers (its row opens the agent, task #24570)
     if (task && !(fold && folded)) return html + split(rest);
-    if (folded) return html + sumLine(false); // the line opens the workers as the selected row does, by click or key; folded, the team's sleeping line waits with them (the Operator, task #22409)
+    if (folded) return html + sumLine(false) + openRow(); // the line opens the workers as the selected row does, by click or key; folded, the team's sleeping line waits with them (the Operator, task #22409)
     const done = arch.filter(x => x.board_project === board && doneToday(x)), dkey = 'd:' + board, dOpen = !isFolded(dkey);
     html += draw(workers);
     if (done.length) html += `<li class="status-workers-done"><button type="button" class="btn btn-quiet status-head-toggle" data-on-click="status-fold" data-group="${escapeAttr(dkey)}" aria-expanded="${escapeAttr(String(dOpen))}"><span class="status-shape st-done" aria-hidden="true"></span><span class="status-name">${Number(done.length)} done today</span></button></li>` + (dOpen ? done.map(row).join('') : '');
