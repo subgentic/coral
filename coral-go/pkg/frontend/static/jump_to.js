@@ -44,8 +44,10 @@ function choose(i) {
 
 const has = (words, text) => words.every(w => text.toLowerCase().includes(w));
 
+let searched = '';
 async function search() {
     const text = $('jump-input').value.trim().toLowerCase(), mine = ++seq, words = text.split(/\s+/).filter(Boolean);
+    searched = $('jump-input').value;
     const reef = !isCloud() && words.includes('reef') ? [{ label: 'Reef', open: () => importOnce('./nav.js').then(m => m.go({ view: 'reef' })) }] : [];
     if (mode === 'commands') { matches = [...reef, ...COMMANDS()].filter(c => has(words, c.label)); current = matches.length ? 0 : -1; draw(true); return; }
     const agents = (state.liveSessions || []).filter(s => !s.archived && !s.team_archived && has(words, `${label(s)} ${s.name || ''} ${s.board_project || ''}`)).slice(0, 8)
@@ -77,7 +79,7 @@ export function openJumpTo(as = 'jump') {
         $('jump-list').addEventListener('click', e => choose([...$('jump-list').children].indexOf(e.target.closest('li'))));
         input.addEventListener('keydown', e => {
             if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const to = menuMove(e.key, matches.length, current); if (to >= 0) { current = to; draw(); } } // Home and End stay the box's caret keys
-            else if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); choose(current); }
+            else if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); if ($('jump-input').value !== searched) search(); choose(current); } // typed and Enter inside the 150 ms wait: the list is the one for these words, not the last one drawn (the box set the matches before its first await)
         });
     }
     const name = as === 'commands' ? 'Command' : 'Agent, chat, team or goal name';

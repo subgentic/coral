@@ -103,6 +103,8 @@
 #team-form-host #launch-team-dir { min-width: 44px; min-height: 44px; } /* clipped away, but never a control smaller than a finger */
 #team-form-host .team-dir-row { position: relative; padding-block: 0; border: 0; } /* the folder field's row: its input is kept for the form and is clipped away (sr-only); only a problem with it is shown (.sv-error, .field-error) */
 
+#team-form-host .team-dir-row .sr-only:focus-within, #team-form-host .team-dir-row input.sr-only:focus { position: static; width: 100%; height: auto; margin: 0; overflow: visible; clip: auto; } /* the clipped field shows itself when the keyboard lands on it (Tab, or the Next check): a caret and the ring, not a focus nobody can see */
+
 /* The folder list as its own window over the dimmed step (task #24369/#24402, the Operator-approved mock v4): title bar, toolbar (Up, the path, Filter folders), Recent and Places at the side, the folders beside them, the chosen folder at the bottom. */
 #dir-browser-team.dir-browser-window { position: fixed; z-index: 20; left: var(--bw-x, 5vw); top: var(--bw-y, 5vh); width: var(--bw-w, 90vw); height: var(--bw-h, 90vh); box-sizing: border-box; margin: 0; display: grid; grid-template-columns: 210px minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; overflow: hidden; border-color: var(--accent); border-radius: var(--radius-lg); box-shadow: 0 0 0 100vmax var(--modal-backdrop), var(--shadow-lg); background: var(--bg-primary); }
 #dir-browser-team[style*="display: none"], #dir-browser-team[style*="display:none"] { display: none; }
