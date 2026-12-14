@@ -1,0 +1,15 @@
+/* A .diff or .patch artifact drawn as diffs (#26349, artifact_patch.js): a file per section, its merge view as tall as its hunks; a long line scrolls inside its file, never the page (phone 390). */
+.artifact-patch { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 8px 0; }
+.artifact-patch-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.artifact-patch-count { color: var(--text-secondary); font-size: var(--fs-sm); }
+.artifact-patch-note { margin: 0; padding: 8px 10px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--fs-sm); color: var(--text-secondary); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.artifact-patch-file { min-width: 0; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
+.artifact-patch-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--border); font-family: var(--font-mono); font-size: var(--fs-sm); }
+.artifact-patch-name { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.artifact-patch-stat { flex: none; color: var(--text-secondary); }
+.artifact-patch-add { color: var(--success-text); }
+.artifact-patch-del { color: var(--error-text); }
+.artifact-patch-meta { margin: 0; padding: 4px 10px; font-size: var(--fs-sm); color: var(--text-secondary); border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.artifact-patch-body { min-width: 0; }
+.artifact-patch-body .inline-preview-cm { overflow: visible; }
+.artifact-patch-raw { margin: 0; padding: 8px 10px; overflow-x: auto; white-space: pre; font-size: var(--fs-sm); }
