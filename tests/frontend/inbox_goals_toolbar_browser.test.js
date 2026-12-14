@@ -44,7 +44,11 @@ const GOALS = [
             if (mobile) await ev(`(() => { const s = document.querySelector('.view-list select'); if (s) { s.value = 'goals'; s.dispatchEvent(new Event('change', { bubbles: true })); } return true; })()`);
             else await ev(`document.querySelector('.view-list-item[data-key="goals"]').click(); true`);
             await waitFor(`document.querySelectorAll('.goal-decision-title').length >= 1 && !!document.querySelector('.inbox-folder-toolbar .gc-states.filter-menu')`, 'the goals and their pills', 10000);
-            check(`${label}: opening Goals keeps focus out of its closed search panel`, await ev(`${mobile ? "!document.activeElement?.matches('input[type=search]')" : "document.activeElement?.id==='group-table-title'"}`));
+            check(`${label}: opening Goals focuses its first visible goal row outside the closed search panel`, await ev(`(() => {
+                const first = document.querySelector('#group-table-view .goal-decision-head.ir-row'), active = document.activeElement;
+                const rect = first?.getBoundingClientRect();
+                return !!first && active === first && rect.width > 0 && rect.height > 0 && !active.closest('[hidden]') && !active.matches('input[type=search]');
+            })()`));
             if (!mobile) check(`${label}: the folder opens on Active, as the team page does (#16371)`, await ev(`document.querySelector('.gc-states.filter-menu>button')?.textContent.includes('Active')`));
             { // task #22573 (Gemini MUST-6): every Goals toolbar control is one height, 32 px on a desktop and 44 px on a phone
                 const hs = await ev(`[...document.querySelectorAll('.inbox-folder-toolbar .list-bar-search-row input[type=search], .inbox-folder-toolbar .list-bar-search-row button, .inbox-folder-toolbar .list-bar-search-row select')].filter(c => c.getClientRects().length).map(c => [c.getAttribute('aria-label') || c.textContent.trim().slice(0, 20) || c.className, Math.round(c.getBoundingClientRect().height * 10) / 10])`);
