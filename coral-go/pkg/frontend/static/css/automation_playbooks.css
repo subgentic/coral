@@ -7,11 +7,14 @@
 .pb-show select { width: auto; }
 .pb-muted, .pb-intro { color: var(--text-secondary); }
 .pb-intro { margin: 0 0 16px; font-size: var(--fs-md); }
-.pb-group { margin-bottom: 16px; }
-.pb-group > .group-head { display: flex; align-items: baseline; gap: 10px; padding: 6px 0; text-transform: none; letter-spacing: normal; font-size: var(--fs-lg); }
+.pb-groups { padding: 0; align-items: stretch; justify-content: flex-start; overflow: hidden; }
+.pb-group > .group-head { display: flex; align-items: baseline; gap: 10px; padding: 7px 12px; border-bottom: 1px solid var(--border); text-transform: none; letter-spacing: normal; font-size: var(--fs-md); }
 .pb-group > .group-head > .pb-first { margin-left: auto; }
 .pb-group > .group-head .pb-folder { margin-left: 0; font-weight: var(--fw-regular); font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .pb-summary { min-width: 0; }
+.pb-summary-top { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.pb-summary-top > .dt-primary { flex: none; }
+.pb-summary-top > .pb-muted { min-width: 0; white-space: normal; }
 .pb-summary > .pb-muted, .pb-summary > .pb-problem { font-size: var(--fs-md); margin-top: 4px; white-space: normal; }
 .pb-problem { color: var(--error-text); overflow-wrap: anywhere; }
 .pb-last { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -38,8 +41,8 @@
 .pb-yaml { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 12px 16px; font-size: var(--fs-md); }
 .pb-file-text > button { float: right; }
 @media (max-width: 639px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
-    .pb-toolbar { grid-template-columns: minmax(0, 1fr) auto auto; }
-    .pb-toolbar { padding-inline: 12px; }
+    .pb-toolbar { grid-template-columns: minmax(0, 1fr) auto auto; padding-inline: 12px; }
+    .pb-groups { border-inline: 0; border-radius: 0; }
     .pb-intro { margin-inline: 12px; }
     .pb-group > .group-head { padding-inline: 12px; }
     .pb-group > .pb-table { margin-inline: 0; }
