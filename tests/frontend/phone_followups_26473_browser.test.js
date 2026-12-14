@@ -53,6 +53,9 @@ const CUT = `(() => [...document.querySelectorAll('.phone-nav-label')].filter(e 
         await phone(360, true); await shot('needs-360-200');
         check((await ev(CLASH(T + ' .nl-row'))).length === 0, '360 px 200% Needs you: overlaps: ' + JSON.stringify(await ev(CLASH(T + ' .nl-row'))));
         check((await ev(CUT)).length === 0, '360 px 200% bottom bar: cut labels: ' + JSON.stringify(await ev(CUT)));
+        await waitFor(`!document.querySelector('.phone-nav').getAnimations({ subtree: true }).length`, 'the bar slots\' size transition (base.css: a button eases all) has ended', 5000);
+        const small = await ev(`[...document.querySelectorAll('.phone-nav-label')].filter(e => e.getClientRects().length && parseFloat(getComputedStyle(e).fontSize) < 1.6 * 11).map(e => e.textContent.trim() + ' ' + getComputedStyle(e).fontSize)`);
+        check(small.length === 0, '360 px 200% bottom bar: words that did not grow 1.6x from 11 px, the text200 suites\' rule (task #26531: .66em grew 1.32x): ' + JSON.stringify(small));
         await phone(390, false);
         // 3. The team page: its tabs are 44 px targets, and at 200% text they do not run through each other
         await installTP(ev); await seed(ev, team + 't'); await ev(`window.syncMobileAgentList && window.syncMobileAgentList(); true`);
