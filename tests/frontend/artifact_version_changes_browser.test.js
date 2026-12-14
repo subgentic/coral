@@ -1,5 +1,5 @@
 // Task #23425 (the Operator-approved mock of task #23417): the shared review dialog shows a Version picker, File / Changes, the source-line changes of a text or Markdown file against an earlier version
-// (old and new line numbers, + and − signs, counts computed from the diff), an older-version guard (decisions off, Back to latest), and the no-text, first-version and unavailable states.
+// (old and new line numbers, + and − signs, counts computed from the diff), an older-version guard (decisions off, Go to latest), and the no-text, first-version and unavailable states.
 // Real files uploaded by a stood-in terminal session of a real board on the isolated dev server (the second upload names the first with X-Artifact-New-Version-Of); the real versions route; the real review
 // route. 1280 and 390, light and dark.
 const os = require('node:os');
@@ -106,7 +106,7 @@ const { guardSettings } = require('./helpers/settings_guard');
                 await ev(`${q('.vc-changes')}.click(); true`);
                 await waitFor(`!!${q('.vc-diff .vc-line')}`, at + 'Changes again', 12000);
 
-                // the older version: decisions off, Back to latest
+                // the older version: decisions off, Go to latest
                 await ev(`(() => { const s = ${q('.vc-version')}; s.value = '1'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
                 await waitFor(`!!${q('.vc-older')} && !${q('.vc-older')}.hidden`, at + 'an older version says so', 12000);
                 await waitFor(`!!${q('.artifact-review-state, .vc-older')} && document.querySelector('#artifact-viewer').dataset.contentPending === ''`, at + 'v1 has drawn', 12000);
@@ -118,7 +118,7 @@ const { guardSettings } = require('./helpers/settings_guard');
                 await waitFor(`/Thread on v1 stays with v1/.test(${q('.artifact-viewer-main')}.innerText)`, at + 'the thread left on v1 is in the dialog on v1', 12000).catch(async e => { throw new Error(e.message + ' :: ' + await ev(`JSON.stringify({ main: ${q('.artifact-viewer-main')}.innerText.slice(0, 200), panel: [...document.querySelectorAll('#artifact-viewer .ac-panel')].map(p => p.className + '|hidden=' + p.hidden + '|disp=' + getComputedStyle(p).display + '|par=' + p.parentElement.className + '|w=' + p.getBoundingClientRect().width), cls: document.querySelector('#artifact-viewer').className, rp: document.querySelector('#artifact-viewer').hasAttribute('data-review-pending'), dd: document.querySelector('#artifact-viewer').hasAttribute('data-document-review') })`)); });
                 const old = await ev(`(() => { const v = document.querySelector('#artifact-viewer'); const a = v.querySelector('.artifact-review-approve'), r = v.querySelector('.artifact-review-changes'); return { note: v.querySelector('.vc-older').textContent, approve: a ? (a.disabled || a.hidden) : true, request: r ? (r.disabled || r.hidden) : true, focus: document.activeElement === v.querySelector('.vc-version'), back: !!v.querySelector('.vc-latest') }; })()`);
                 check(/Viewing v1/.test(old.note) && /Review decisions apply to the latest version/.test(old.note), at + 'the older notice: ' + old.note);
-                check(old.approve && old.request && old.back, at + 'an older version has decisions off and a Back to latest: ' + JSON.stringify(old));
+                check(old.approve && old.request && old.back, at + 'an older version has decisions off and a Go to latest: ' + JSON.stringify(old));
                 check(old.focus, at + 'focus stays on the version picker: ' + await ev(`document.activeElement?.tagName + '.' + document.activeElement?.className`));
                 check(/This is the first version/.test(await ev(`${q('.artifact-viewer-body')}.textContent`)), at + 'v1 on Changes explains it is the first version');
                 // #23702: an older version still accepts private comments and replies on its exact digest.
@@ -152,7 +152,7 @@ const { guardSettings } = require('./helpers/settings_guard');
                 check(!(await api('GET',`/api/artifacts/${hex2}/review-drafts?board=${B}`)).body.drafts.length,at+'no v1 draft leaks onto v2');
                 await shoot(`vchg-older-${w}-${theme}`);
                 await ev(`${q('.vc-latest')}.click(); true`);
-                await waitFor(`!${q('.vc-older')} || ${q('.vc-older')}.hidden`, at + 'Back to latest', 12000);
+                await waitFor(`!${q('.vc-older')} || ${q('.vc-older')}.hidden`, at + 'Go to latest', 12000);
                 check(await waitFor(`!!${q('.artifact-review-approve')} && !${q('.artifact-review-approve')}.disabled`, at + 'Approve is back on the latest version', 8000).then(() => true, () => false), at + 'Approve is live again on the latest version');
                 await ev(`document.querySelector('#artifact-viewer .artifact-viewer-close')?.click(); true`);
 
