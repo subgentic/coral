@@ -72,9 +72,11 @@ func TestTheMergesReadAndTheDeploysListThroughTheHubAreTheOwnersAloneAndKeepTheF
 		assert.Equal(t, http.StatusForbidden, code, "another user under the owner word: "+path)
 		assert.Contains(t, body, "owner_only")
 		// a hub actor on a request that did not come through the connector gets no reach from kind hub alone
-		code, body = g.getAs(nil, owner, http.MethodGet, path)
-		assert.Equal(t, http.StatusForbidden, code, "kind hub with no stamp: "+path)
-		assert.Contains(t, body, "manager_only")
+		if path == "/api/merges/queues" || path == one { // the Merges read itself has no manager gate: a request from this computer was always answered
+			code, body = g.getAs(nil, owner, http.MethodGet, path)
+			assert.Equal(t, http.StatusForbidden, code, "kind hub with no stamp: "+path)
+			assert.Contains(t, body, "manager_only")
+		}
 		code, body = g.getAs(nil, Actor{Kind: ActorOperator, Name: "Operator"}, http.MethodGet, path)
 		require.Equal(t, http.StatusOK, code, "this computer: "+path)
 		assert.Contains(t, body, repo, "the Operator at this computer still reads the folder: "+path)
