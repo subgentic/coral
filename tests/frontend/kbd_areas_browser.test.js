@@ -198,7 +198,7 @@ const BASE = require('./test_base').BASE;
                     actions:[{label:'Approve',run:()=>window.__keyCalls.push('approve:'+id)},{label:'Request changes',run:()=>window.__keyCalls.push('changes:'+id)},{label:'Reply',run:()=>window.__keyCalls.push('reply:'+id)}],
                     more:[{label:'Dismiss',run:()=>{window.__keyCalls.push('dismiss:'+id);IR.swapRows(list,[...list.querySelectorAll('.ir-row')].filter(r=>r.dataset.rowKey!==kind+'-'+id));}}]
                 }));
-                list.append(...models.map(m=>IR.rowOf(m)));root.replaceChildren(list);list.querySelector('.ir-row').focus();return true;
+                list.append(...models.map(m=>IR.rowOf(m).row));root.replaceChildren(list);list.querySelector('.ir-row').focus();return true;
             };return true;
         })()`);
         for (const kind of ['Inbox','Tasks','Goals','Artifacts','Automations']) {
@@ -221,13 +221,14 @@ const BASE = require('./test_base').BASE;
             await ev(`window.__keyCalls=[];true`);
         }
         console.log('9. Letter switch, fields and the grouped help');
+        await ev(`window.__mountKeys('Automations');true`);
         await ev(`window.__kbdModule.setLetters(false);true`);const offPage=await page();await key('g');await key('a');check(await page()===offPage,'G-jumps switch off with row letters');await key('j');check(await ev(`document.activeElement.dataset.rowKey==='Automations-1'`),'J is off');await key('ArrowDown');check(await ev(`document.activeElement.dataset.rowKey==='Automations-2'`),'arrows remain on');
         await ev(`window.__kbdModule.setLetters(true);true`);
         await key('?');await waitFor(`document.getElementById('shortcuts-modal').getClientRects().length>0`, 'help opens');
         const help=await ev(`document.getElementById('shortcuts-body').textContent`);
         for(const words of ['G then','Inbox rows','Approve','Agents','Sleep','Terminal','Review','row’s menu']) check(help.includes(words),'help includes '+words);
         await key('Escape');
-    } catch (e) { problems.push(e.message.slice(0, 300)); }
+    } catch (e) { problems.push(e.message); console.log('focus diagnostics', await where(), await ev(`JSON.stringify({page:document.querySelector('[aria-current=page]')?.id,hint:!!document.getElementById('kbd-hint'),pending:!!document.querySelector('.kbd-row-confirm'),focus:document.activeElement?.outerHTML?.slice(0,600)})`)); }
     if (problems.length) { console.log('FAIL\n  ' + problems.join('\n  ')); process.exit(1); }
     console.log('PASS');
     process.exit(0);

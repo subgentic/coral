@@ -9,7 +9,7 @@ const first = (root, pattern) => buttons(root).find(b => pattern.test((b.getAttr
 const jumps = { i: 'hub-inbox', a: 'agents', u: 'automations', s: 'skills', q: 'queue', n: 'tokens', d: 'docs' };
 let prefix = 0, pending = null;
 const line = document.createElement('span'); line.className = 'sr-only'; line.setAttribute('role', 'status'); document.body.append(line);
-function announce(text) { line.textContent = ''; requestAnimationFrame(() => { line.textContent = text; }); }
+export function announce(text) { line.textContent = ''; requestAnimationFrame(() => { line.textContent = text; }); }
 function cancel(restore = true) {
     if (!pending) return;
     const { host, origin } = pending; pending = null; host.remove(); if (restore && origin.isConnected) origin.focus();
@@ -34,7 +34,7 @@ export function pendingKey(e) {
 export function rowKey(e, { letters, area }) {
     const key = e.key.toLowerCase(), t = e.target;
     if (e.repeat || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return false;
-    if (key === 'escape' && area) { const list = t.closest('.ir-list, .data-table'); const checked = list && [...list.querySelectorAll('input[type="checkbox"]:checked')]; if (checked?.length) { e.preventDefault(); checked.forEach(b => b.click()); return true; } }
+    if (key === 'escape' && area) { const list = t.closest('.ir-list, .dt-box'); const checked = list && [...list.querySelectorAll('input[type="checkbox"]:checked')]; if (checked?.length) { e.preventDefault(); checked.forEach(b => b.click()); return true; } }
     if (letters && key === 'g') { prefix = Date.now(); e.preventDefault(); announce('Go to: I Inbox, A Agents, U Automations, S Skills, Q Queues, N Analytics, D Docs.'); return true; }
     if (prefix) {
         const waiting = Date.now() - prefix < 2000; prefix = 0;
@@ -50,7 +50,7 @@ export function rowKey(e, { letters, area }) {
     const row = t.closest('.ir-row, tr[data-key], li.session-group-item[data-session-id]');
     if (!row || !area || !letters && key !== '.') return false;
     const action = f => { if (!f) return false; e.preventDefault(); f(); return true; };
-    if (key === 'x') return action(() => row.querySelector('input[type="checkbox"], [role="checkbox"]')?.click());
+    if (key === 'x') { const box = row.querySelector('input[type="checkbox"], [role="checkbox"]'); return box ? action(() => box.click()) : false; }
     if (row.matches('li.session-group-item')) {
         if (key === '.') return action(() => row.querySelector('.sidebar-kebab-btn')?.click());
         if (key === 'n') return action(() => { window.showLaunchModal?.(); window._selectLaunchType?.('agent'); });

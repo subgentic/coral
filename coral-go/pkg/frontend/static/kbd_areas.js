@@ -11,7 +11,7 @@ import { loadStyles } from './lazy_styles.js';
 import { browserLocal } from './safe_storage.js';
 import { importOnce } from './import_once.js';
 import { isTerminalToggleKey } from './terminal_leave_key.js';
-const { rowKey, pendingKey } = await importOnce('./kbd_actions.js');
+const { rowKey, pendingKey, announce } = await importOnce('./kbd_actions.js');
 
 const $ = id => document.getElementById(id);
 const shown = e => !!e && e.getClientRects().length > 0;
@@ -27,6 +27,7 @@ const inTerminal = t => !!t && t instanceof Element && !!t.closest('.xterm, #ter
 export function markTerminalFrame(frame) {
     if (!frame) return;
     document.documentElement.dataset.kbd = '1'; frame.dataset.kbdRow = '1';
+    announce('Left the terminal. Ctrl+Shift+. or F6 for the next area.');
     document.addEventListener('keydown', () => { delete frame.dataset.kbdRow; }, { once: true, capture: true });
 }
 const dialogOpen = () => [...document.querySelectorAll('.modal-overlay, [role="dialog"], .modal')].some(d => shown(d) && getComputedStyle(d).display !== 'none');
@@ -161,7 +162,7 @@ export function onKey(e) {
         }
         return false;
     }
-    if (areaOf(t) && rowKey(e, { letters: lettersOn(), area: areaOf(t).id })) return true;
+    if (rowKey(e, { letters: lettersOn(), area: areaOf(t)?.id })) return true;
     const letter = lettersOn() && !e.shiftKey && (e.key === 'j' || e.key === 'k') ? (e.key === 'j' ? 'ArrowDown' : 'ArrowUp') : '';
     const key = letter || e.key;
     if (!(letter || ROW_KEYS.has(e.key)) || (e.shiftKey && !letter)) return false;
@@ -253,6 +254,7 @@ function wire() {
         const { name, agentType, sessionId, server } = row.dataset;
         importOnce('./sessions.js').then(async m => { await m.selectLiveSession(name, agentType, sessionId, server); $('live-view-btn-terminal')?.click(); }).catch(() => {});
     }, true);
+    document.addEventListener('keydown', e => { if (pendingKey(e)) e.stopImmediatePropagation(); }, true);
     document.addEventListener('keydown', onKey);
     document.addEventListener('keydown', e => { // a key that moves in an area, whoever handles it: the marks show and the first use says how the keys go
         if (/^(Arrow(Up|Down|Left|Right)|Home|End|F6)$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && !typing(e.target) && !inTerminal(e.target) && (e.key === 'F6' || areaOf(e.target))) { document.documentElement.dataset.kbd = '1'; showHint(); }
