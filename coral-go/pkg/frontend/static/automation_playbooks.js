@@ -32,7 +32,7 @@ export function rows(q) {
 const button = (words, run, cls = 'btn btn-small') => { const b = t('button', cls, words); b.type = 'button'; b.addEventListener('click', e => { e.stopPropagation(); run(); }); return b; };
 const link = (words, run) => button(words, run, 'pb-link');
 const doc = () => go({ view: 'docs', id: 'playbooks' });
-const status = p => t('span', p.state === 'invalid' ? 'chip ir-tone-red' : 'chip ir-tone-green', p.state === 'invalid' ? 'Does not load' : 'Ready');
+const status = p => p.state !== 'invalid' && p.waiting_approval ? t('span', 'chip ask-chip ask-chip-warn', 'Waiting for approval') : t('span', p.state === 'invalid' ? 'chip ir-tone-red' : 'chip ir-tone-green', p.state === 'invalid' ? 'Does not load' : 'Ready');
 const notes = p => (p.notes || []).length ? t('span', 'chip ask-chip ask-chip-warn', `${p.notes.length} note${p.notes.length === 1 ? '' : 's'}`) : null;
 const asksWord = p => p.ask_count == null ? 'Ask count unavailable' : !p.ask_count ? 'No ask yet' : `${p.ask_count} ask${p.ask_count === 1 ? '' : 's'}${p.last_ask ? ' · last ' + shortWhen(p.last_ask) : ''}`;
 const showAsks = p => importOnce('./automations.js').then(m => m.showAsksForPlaybook(p));
@@ -113,6 +113,20 @@ function needsWords(s) {
     return join(words);
 }
 function memberRow(m) { const row = t('div', 'pb-member'); row.append(t('b', null, m.name), t('span', null, m.model || "The template's"), t('span', 'pb-muted', m.inherited ? "The template's" : `${m.allow?.length ? 'Can use ' + capWords(m.allow) : 'No tools'}${m.deny?.length ? ' · never ' + capWords(m.deny) : ''}`)); return row; }
+/* A team template an agent made starts no team until the Operator approves these exact agents (task #26535). Every word is text; the approval carries the hash of what is shown. */
+function approvalNotice(p) {
+    const w = p.waiting_approval, box = t('div', 'notice notice-info'), body = t('div', 'notice-body');
+    body.append(t('b', null, `${w.created_by || 'An agent'} made the team template ${w.name}. It starts no team until you approve it.`), t('p', 'pb-muted', 'Each member starts with the limits of whoever launches it: the template cannot give more. Read the members and their prompts, then approve.'));
+    for (const m of w.agents || []) { const row = t('div', 'pb-member'); row.append(t('b', null, m.name), t('span', null, `${m.agent_type}${m.model ? ' · ' + m.model : ''}`)); body.append(row); if (m.prompt) body.append(t('pre', 'pb-yaml', m.prompt)); }
+    const approve = button('Approve this template', () => {
+        approve.disabled = true;
+        fetch(`/api/team-templates/${encodeURIComponent(w.slug)}/approve`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hash: w.hash }) })
+            .then(r => { showToast(r.ok ? 'Template approved' : r.status === 409 ? 'The template changed. Read it again before approving.' : 'Could not approve the template', !r.ok); })
+            .catch(() => showToast('Could not approve the template', true))
+            .finally(() => { refresh(); open(p.id); });
+    }, 'btn btn-small btn-primary');
+    box.append(body, approve); return box;
+}
 function detail(d) {
     const p = d.playbook, page = t('article', 'pb-page');
     page.append(link('‹ Playbooks', () => go(route())));
@@ -129,6 +143,7 @@ function detail(d) {
         const changed = m => Object.hasOwn(p.models || {}, m.name) || !m.inherited;
         const members = [...(d.members || [])].sort((a, b) => Number(changed(b)) - Number(changed(a))); for (const m of members.slice(0, 3)) team.append(memberRow(m));
         if (members.length > 3) { const more = t('details', 'pb-members-more'), summary = t('summary', null, `${members.length - 3} other members`); more.append(summary); for (const m of members.slice(3)) more.append(memberRow(m)); team.append(more); }
+        if (p.waiting_approval) page.append(approvalNotice(p));
         page.append(section('Team it starts', team));
         const rules = t('div', 'pane pane-frame pb-panel'), ruleHead = t('div', 'pb-rule pb-muted'); for (const word of ['Rule', 'Checked', 'Needs', '']) ruleHead.append(t('span', null, word)); rules.append(ruleHead);
         for (const s of steps(p)) { const row = t('div', 'pb-rule'); row.append(t('b', null, s.Name), t('span', null, eventWords(s.On)), t('span', null, needsWords(s)), t('span', 'chip', level(s, p) === 'require' ? 'Required' : level(s, p) === 'off' ? 'Off' : 'Warns')); rules.append(row); }
