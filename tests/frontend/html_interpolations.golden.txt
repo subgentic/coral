@@ -192,13 +192,11 @@
 1	cost_charts.js	points[points.length - 1].split(',')[0]
 1	cost_charts.js	points[points.length - 1].split(',')[1]
 1	cost_dashboard.js	checked
-1	desktop_teams.js	closed?'':(allGroups.has(key)?own:own.slice(0,2)).map(s=>worker(s)).join('')
 1	desktop_teams.js	dot(s)
-1	desktop_teams.js	dot({...lead,working:t.agents.some(s=>s.working),waiting_for_input:!!attention.get(t.key)?.value})
-1	desktop_teams.js	groups(t)
+1	desktop_teams.js	dot({...lead,sleeping:t.agents.every(s=>s.sleeping),working:t.agents.some(s=>s.working),waiting_for_input:!!at
+1	desktop_teams.js	members(t)
 1	desktop_teams.js	mine.map(row).join('')
-1	desktop_teams.js	name
-1	desktop_teams.js	open?`<div class="desktop-team-workers">${groups(t)}</div>`:''
+1	desktop_teams.js	open?`<ul class="board-card-agents desktop-team-agents">${members(t)}</ul><button type="button" class="desktop
 1	desktop_teams.js	solo.map(s=>`<li class="desktop-solo-row">${worker(s)}<time>${esc(elapsed(s))}</time></li>`).join('')
 1	desktop_teams.js	worker(s)
 1	editions.js	ASK_MODES.map(([value, name, text]) => `<label class="editions-ask-opt"><input type="radio" name="editions-mod

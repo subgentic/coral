@@ -26,14 +26,14 @@ const BASE=require('./test_base').BASE;
    assert.deepEqual(await ev(regularBar),{identity:false,actions:false,chat:false,find:true,terminal:true},'the Orchestrator opened from Desktop Teams has the regular header (#26437)');
    assert.equal(await ev(`document.querySelector('#command-input').placeholder.startsWith('Message desktop-team')`),true);
    await shot('desktop-team-regular-header-'+width);
-   await ev(`(async()=>{const original=window.fetch;window.fetch=(url,opts)=>String(url).includes('/api/team-artifacts?')?Promise.resolve(new Response(JSON.stringify({total:1,artifacts:[]}),{status:200,headers:{'Content-Type':'application/json'}})):original(url,opts);const m=await import((window.__coralStatic||'/static/')+'inbox_sidebar.js');await m.refreshTeamNeedsCount('desktop-team',true);return true})()`);
+   await ev(`(async()=>{const original=window.fetch;window.fetch=(url,opts)=>String(url).includes('/api/team-artifacts?')?Promise.resolve(new Response(JSON.stringify({total:1,artifacts:[]}),{status:200,headers:{'Content-Type':'application/json'}})):original(url,opts);const m=await import((window.__coralStatic||'/static/')+'inbox_sidebar.js');await m.refreshTeamNeedsCount('desktop-team',true);await m.refreshTeamNeedsCount('desktop-team',true);return true})()`); // the first call can hand back the sidebar's refresh already in flight to the real server (0); the second, forced, reads the stub (red under load, task #26436)
    await waitFor(`document.querySelector('#desktop-team-needs')?.textContent.includes('1 item waiting on you')`,'review count refresh updates the needs bar');
    assert.ok(await ev(`document.querySelector('.desktop-team-row').textContent.includes('1 needs you')`),'team row shares the review count');
    await ev(`document.querySelector('.desktop-team-fold').click();true`);
-   await waitFor(`!!document.querySelector('.desktop-team-workers .desktop-worker-group')`,'folded team has task groups');
+   await waitFor(`!!document.querySelector('.desktop-team-agents .session-group-item')`,'an open team lists the Agents view rows (task #26436)');
    await ev(`document.querySelector('.desktop-team-fold').focus();T.render.renderLiveSessions(T.state.liveSessions);true`);
    assert.equal(await ev(`document.activeElement?.className`),'desktop-team-fold','redraw retains focused fold');
-   for(const entry of ['.desktop-team-workers [data-on-click=desktop-team-page]']){
+   for(const entry of ['.desktop-team-row > .desktop-team-page','.desktop-team-line .desktop-team-page-icon']){
     await ev(`document.querySelector(${JSON.stringify(entry)}).click();true`);
     await waitFor(`!!document.querySelector('#team-page-view')?.getClientRects().length&&T.state.selectedTeam==='desktop-team'`,'Team page entry '+entry);
     await ev(`document.querySelector('[data-on-click=desktop-team-open]').click();true`);
@@ -45,7 +45,8 @@ const BASE=require('./test_base').BASE;
    await waitFor(`document.querySelectorAll('.desktop-team-row').length===1`,'clearing search restores Teams');
    await Emulation.setDeviceMetricsOverride({width:390,height:844,deviceScaleFactor:1,mobile:false});
    await waitFor(`!document.body.classList.contains('desktop-team-chat')`,'phone clears desktop header');
-   assert.deepEqual(await ev(`(()=>({identity:!!document.querySelector('#desktop-team-identity'),actions:!!document.querySelector('.desktop-team-header-actions'),chat:document.body.classList.contains('desktop-team-chat'),name:!!document.querySelector('#terminal-header-identity')?.getClientRects().length}))()`),{identity:false,actions:false,chat:false,name:true},'the phone has the regular header too (390)');
+   await waitFor(`!!document.querySelector('#phone-team-chat-identity')?.getClientRects().length`,'the phone shows its own team header for the Orchestrator (phone Teams, #26217)',5000); // phone_teams.js loads lazily on a phone and swaps the identity for its team button: checking the regular identity at once raced it (red under load, task #26436)
+   assert.deepEqual(await ev(`(()=>({identity:!!document.querySelector('#desktop-team-identity'),actions:!!document.querySelector('.desktop-team-header-actions'),chat:document.body.classList.contains('desktop-team-chat'),header:!!document.querySelector('#live-session-view .terminal-header')?.getClientRects().length}))()`),{identity:false,actions:false,chat:false,header:true},'the phone has no desktop team bar: the regular header with the phone Teams identity (390)');
    assert.equal(await ev(`getComputedStyle(document.querySelector('.desktop-team-choice')).display`),'none');
    await Emulation.setDeviceMetricsOverride({width,height:900,deviceScaleFactor:1,mobile:false});
    await waitFor(`document.querySelectorAll('.desktop-team-row').length===1`,'desktop Teams preference survives phone resize');
