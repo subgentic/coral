@@ -104,7 +104,7 @@ export async function renderPatch(el, text, { path, showText, isStale = () => fa
     wrap.className = 'artifact-patch';
     const bar = document.createElement('div');
     bar.className = 'artifact-patch-bar';
-    bar.innerHTML = `<span class="artifact-patch-count">${files.length} ${files.length === 1 ? 'file' : 'files'}</span><button type="button" class="inline-preview-mode-btn artifact-patch-text-btn">View text</button>`;
+    bar.innerHTML = `<span class="artifact-patch-count">${files.length} ${files.length === 1 ? 'file' : 'files'}</span><button type="button" class="btn btn-small artifact-patch-text-btn">View text</button>`;
     bar.querySelector('button').addEventListener('click', () => showText?.());
     wrap.append(bar);
     const mounts = [];
