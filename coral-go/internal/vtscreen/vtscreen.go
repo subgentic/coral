@@ -94,9 +94,11 @@ type term struct {
 	x, y        int      // the cursor
 	wrapPending bool     // the last column was written: the next character goes to the next row first
 	budget      int
-	keep        int      // how many scrolled-off rows to keep (RenderScrollback), 0 for none
-	history     [][]rune // the rows scrolled off the top, oldest first (String shows the last keep)
-	ps          parser   // where the escape-sequence parser is between writes (a Screen is fed chunk by chunk)
+	keep        int       // how many scrolled-off rows to keep (RenderScrollback), 0 for none
+	history     [][]rune  // the rows scrolled off the top, oldest first (String shows the last keep)
+	live        liveState // what only a live Screen keeps, to paint a first frame (snapshot.go); zero for Render
+	top, bot    int       // the scroll region (DECSTBM), 0 and rows-1 when there is none
+	ps          parser    // where the escape-sequence parser is between writes (a Screen is fed chunk by chunk)
 }
 
 // parser is the escape-sequence parser's state, kept on the term so a sequence cut by the end of one chunk is finished by the next.
@@ -106,10 +108,11 @@ type parser struct {
 	cur                         int
 	have, private, intermediate bool
 	privChar                    byte
+	colon, overflow             bool // a ':' was read, or a parameter was dropped past the cap: an SGR so written is skipped whole by the style layer (Security, #26438)
 }
 
 func newTerm(cols, rows int) *term {
-	t := &term{cols: cols, rows: rows, budget: Budget}
+	t := &term{cols: cols, rows: rows, budget: Budget, bot: rows - 1}
 	t.grid = make([][]rune, rows)
 	t.faintGrid = make([][]bool, rows)
 	for i := range t.grid {
@@ -150,8 +153,9 @@ func (t *term) write(data []byte) {
 	}
 	state, params := t.ps.state, t.ps.params
 	cur, have, private, intermediate, privChar := t.ps.cur, t.ps.have, t.ps.private, t.ps.intermediate, t.ps.privChar
+	colon, overflow := t.ps.colon, t.ps.overflow
 	defer func() {
-		t.ps = parser{state: state, params: params, cur: cur, have: have, private: private, intermediate: intermediate, privChar: privChar}
+		t.ps = parser{state: state, params: params, cur: cur, have: have, private: private, intermediate: intermediate, privChar: privChar, colon: colon, overflow: overflow}
 	}()
 	for i := 0; i < len(data) && t.budget > 0; {
 		b := data[i]
@@ -173,11 +177,14 @@ func (t *term) write(data []byte) {
 			i++
 			switch b {
 			case '[':
-				state, params, cur, have, private, intermediate = stCSI, params[:0], 0, false, false, false
+				state, params, cur, have, private, intermediate, colon, overflow = stCSI, params[:0], 0, false, false, false, false, false
 			case ']', 'P', '_', '^', 'X':
 				state = stString
 			case '(', ')', '*', '+', '-', '.', '/', '#', '%', ' ':
 				state = stEscArg
+			case 'M', 'D', 'E', '7', '8':
+				t.escape(b) // RI, IND, NEL, DECSC, DECRC
+				state = stText
 			case 0x1b:
 				state = stEsc
 			default:
@@ -208,6 +215,11 @@ func (t *term) write(data []byte) {
 			case b == ';' || b == ':':
 				if len(params) < maxParams {
 					params = append(params, cur)
+				} else {
+					overflow = true
+				}
+				if b == ':' {
+					colon = true
 				}
 				cur, have = 0, false
 			case b >= '<' && b <= '?':
@@ -217,8 +229,11 @@ func (t *term) write(data []byte) {
 			case b >= 0x40 && b <= 0x7e:
 				if (have || len(params) > 0) && len(params) < maxParams {
 					params = append(params, cur)
+				} else if have && len(params) >= maxParams {
+					overflow = true
 				}
 				if !private && !intermediate {
+					t.live.skipPen = colon || overflow
 					t.csi(b, params)
 				} else if private && privChar == '?' && !intermediate && (b == 'h' || b == 'l') {
 					t.privateMode(params, b == 'h')
@@ -275,9 +290,15 @@ func (t *term) put(r rune) {
 	}
 	t.grid[t.y][t.x] = r
 	t.faintGrid[t.y][t.x] = t.faint
+	if t.live.styles != nil {
+		t.live.styles[t.y][t.x] = t.live.pen
+	}
 	if w == 2 {
 		t.grid[t.y][t.x+1] = 0 // the right half of the character: draws nothing
 		t.faintGrid[t.y][t.x+1] = t.faint
+		if t.live.styles != nil {
+			t.live.styles[t.y][t.x+1] = t.live.pen
+		}
 	}
 	if t.x+w >= t.cols {
 		t.x = t.cols - 1
@@ -335,12 +356,21 @@ func rowText(row []rune) string {
 
 // lineFeed moves the cursor down a row, scrolling the whole screen up a row at its bottom.
 func (t *term) lineFeed() {
-	if t.y < t.rows-1 {
-		t.y++
+	if t.y != t.bot {
+		if t.y < t.rows-1 {
+			t.y++
+		}
+		return
+	}
+	if t.top != 0 || t.bot != t.rows-1 { // inside a scroll region (DECSTBM): only its rows move
+		t.scrollRegion(t.top, t.bot, 1, true)
 		return
 	}
 	if !t.spend(t.cols) {
 		return
+	}
+	if t.live.tailMax > 0 && t.alt == nil {
+		t.live.pushTail(rowText(t.grid[0])) // the first-frame scrollback: one text line a row
 	}
 	if t.keep > 0 && t.alt == nil { // the alternate screen has no scrollback, as in tmux
 		// The row leaving the top is kept (its own slice: a scrolled-in row is always a new blankRow).
@@ -354,6 +384,12 @@ func (t *term) lineFeed() {
 	top, topFaint := t.grid[0], t.faintGrid[0]
 	copy(t.grid, t.grid[1:])
 	copy(t.faintGrid, t.faintGrid[1:])
+	if t.live.styles != nil {
+		topStyle := t.live.styles[0]
+		copy(t.live.styles, t.live.styles[1:])
+		clear(topStyle)
+		t.live.styles[t.rows-1] = topStyle
+	}
 	if t.keep > 0 && t.alt == nil {
 		top, topFaint = blankRow(t.cols), make([]bool, t.cols)
 	} else {
@@ -375,6 +411,9 @@ func (t *term) clear(y, from, to int) {
 		row[i] = ' '
 		t.faintGrid[y][i] = false
 	}
+	if t.live.styles != nil {
+		clear(t.live.styles[y][from:to])
+	}
 }
 
 // param is the i'th parameter, or def when it is missing or 0.
@@ -393,6 +432,9 @@ func (t *term) csi(final byte, params []int) {
 	}
 	if final == 'm' {
 		t.sgr(params)
+		if t.live.styles != nil && !t.live.skipPen {
+			t.live.pen = applySGR(t.live.pen, params)
+		}
 		return
 	}
 	t.wrapPending = false
@@ -443,8 +485,10 @@ func (t *term) csi(final byte, params []int) {
 		case 2:
 			t.clear(t.y, 0, t.cols)
 		}
+	case 'L', 'M', 'S', 'T', '@', 'P', 'r', 's', 'u':
+		t.editCSI(final, n, params)
 	}
-	// Anything else (styling, scroll regions, insert, delete, repeat, tab stops, reports) is skipped.
+	// Anything else (repeat, tab stops, reports) is skipped.
 }
 
 // sgr tracks only faint: 2 sets it, 0 and 22 clear it; the arguments of an extended colour (38/48/58 ;5;n or
@@ -522,13 +566,23 @@ func (t *term) String() string {
 type altSave struct {
 	grid      [][]rune
 	faintGrid [][]bool
+	styles    [][]uint64
 	x, y      int
+	top, bot  int
 }
 
 // privateMode handles DECSET and DECRST: only the alternate screen is interpreted (47, 1047, 1049). Codex and agy switch to
 // it; the main screen they leave comes back when they exit, as in a real terminal. Every other mode is skipped.
 func (t *term) privateMode(params []int, set bool) {
 	for _, p := range params {
+		switch p {
+		case 25:
+			t.live.cursorHidden = !set
+			continue
+		case 2004:
+			t.live.bracketed = set
+			continue
+		}
 		if p != 47 && p != 1047 && p != 1049 {
 			continue
 		}
@@ -536,16 +590,27 @@ func (t *term) privateMode(params []int, set bool) {
 			if !t.spend(t.rows * t.cols) {
 				return
 			}
-			t.alt = &altSave{grid: t.grid, faintGrid: t.faintGrid, x: t.x, y: t.y}
+			t.alt = &altSave{grid: t.grid, faintGrid: t.faintGrid, styles: t.live.styles, x: t.x, y: t.y, top: t.top, bot: t.bot}
 			t.grid = make([][]rune, t.rows)
 			t.faintGrid = make([][]bool, t.rows)
 			for i := range t.grid {
 				t.grid[i] = blankRow(t.cols)
 				t.faintGrid[i] = make([]bool, t.cols)
 			}
+			if t.live.styles != nil {
+				t.live.styles = newStyleGrid(t.rows, t.cols)
+			}
+			t.top, t.bot = 0, t.rows-1
 			t.wrapPending = false
 		} else if !set && t.alt != nil {
+			if !t.spend(t.rows * t.cols) { // leaving costs as entering does: a flood of ?1049h ?1049l ends at the budget
+				return
+			}
 			t.grid, t.faintGrid, t.x, t.y = t.alt.grid, t.alt.faintGrid, t.alt.x, t.alt.y
+			if t.live.styles != nil {
+				t.live.styles = t.alt.styles
+			}
+			t.top, t.bot = t.alt.top, t.alt.bot
 			t.alt, t.wrapPending = nil, false
 		}
 	}
@@ -579,7 +644,9 @@ func NewScreen(cols, rows int) *Screen {
 	if cols <= 0 || rows <= 0 {
 		cols, rows = DefaultCols, DefaultRows
 	}
-	return &Screen{t: newTerm(min(cols, MaxCols), min(rows, MaxRows)), credit: WorkBurst}
+	t := newTerm(min(cols, MaxCols), min(rows, MaxRows))
+	t.live.enable(t.rows, t.cols)
+	return &Screen{t: t, credit: WorkBurst}
 }
 
 // Fed reports whether any output has been written to the screen.
@@ -657,9 +724,13 @@ func (s *Screen) Resize(cols, rows int) {
 	n := newTerm(cols, rows)
 	n.ps = s.t.ps
 	n.faint = s.t.faint
+	n.live.resizedFrom(&s.t.live, rows, cols)
 	for y := 0; y < min(rows, s.t.rows); y++ {
 		copy(n.grid[y], s.t.grid[y][:min(cols, s.t.cols)])
 		copy(n.faintGrid[y], s.t.faintGrid[y][:min(cols, s.t.cols)])
+		if n.live.styles != nil {
+			copy(n.live.styles[y], s.t.live.styles[y][:min(cols, s.t.cols)])
+		}
 	}
 	n.x, n.y = min(s.t.x, cols-1), min(s.t.y, rows-1)
 	s.t = n
