@@ -51,7 +51,7 @@ function draw() {
         const button = el('button', 'list-row info-bg-row'); button.type = 'button'; button.title = j.command || j.description;
         button.setAttribute('aria-expanded', String(active)); button.setAttribute('aria-controls', `info-bg-detail-${j.id}`);
         const top = el('span', 'info-bg-top'), chev = document.querySelector('#info-sec-reminders-toggle .info-chev').cloneNode(true);
-        const dot = el('span', `info-bg-dot ${running(j) ? 'info-bg-running' : 'info-bg-ended'}`); dot.setAttribute('aria-hidden', 'true');
+        const dot = el('span', `info-bg-dot ${running(j) ? 'info-bg-running' : j.exit_code != null && j.exit_code !== 0 ? 'info-bg-ended info-bg-failed-dot' : 'info-bg-ended'}`); dot.setAttribute('aria-hidden', 'true');
         top.append(chev, dot, el('span', 'info-bg-command', j.command || j.description || 'Background job'), el('span', 'info-bg-duration', `${running(j) ? '' : 'ran '}${duration(seconds(j.started_at, running(j) ? now : Date.parse(j.ended_at) || now))}`));
         const meta = el('span', 'info-bg-meta'), status = el('span', j.exit_code != null && j.exit_code !== 0 ? 'info-bg-failed' : '', rowState(j));
         const kind = view.type === 'codex' ? 'Background terminal' : ['agy', 'antigravity'].includes(view.type) ? 'Job' : /^monitor$/i.test(j.kind) ? 'Monitor' : 'Shell';

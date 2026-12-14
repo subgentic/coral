@@ -71,7 +71,8 @@
 .info-bg-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; display: inline-block; }
 .info-bg-running { background: var(--success); }
 .info-bg-ended { border: 1.5px solid var(--text-muted); }
-.info-bg-failed { color: var(--danger); font-weight: var(--fw-strong); }
+.info-bg-failed-dot { border-color: var(--error-text); }
+.info-bg-failed { color: var(--error-text); font-weight: var(--fw-strong); }
 .info-bg-row[aria-expanded="true"] .info-chev { transform: rotate(90deg); }
 .info-bg-detail { padding: 8px 0 4px 37px; }
 .info-bg-full { margin-bottom: 10px; overflow-wrap: anywhere; font-family: var(--font-mono); font-size: var(--fs-ledger-meta); }
