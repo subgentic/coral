@@ -4,9 +4,24 @@ import { serverUrl } from './server_base.js';
 import { visibleName } from './artifact_names.js';
 import { escapeHtml, escapeAttr } from './utils.js';
 import { importOnce } from './import_once.js';
+const { closeEscapeLayer } = await importOnce('./escape_layer.js');
 const { artifactSharing } = await importOnce('./artifact_sharing.js');
 
-export function renderArtifactToolbar(bar, tab, wireDownloads) {
+const wiredEscape = new WeakSet();
+export function renderArtifactToolbar(bar, tab, wireDownloads, close) {
+    const pane = document.getElementById('preview-pane');
+    if (pane && close) {
+        tab.onPreviewClose = tab.options.onClose || (() => { if (tab.opener?.isConnected) tab.opener.focus({ preventScroll: true }); });
+        pane.onArtifactEscape = e => {
+            if (document.querySelector('.preview-tab.active')?.dataset.tabId !== String(tab.id) || !pane.getClientRects().length || e.target.closest?.('.xterm')) return false;
+            return closeEscapeLayer(e, pane, close);
+        };
+        if (!wiredEscape.has(pane)) {
+            pane.addEventListener('keydown', e => pane.onArtifactEscape?.(e));
+            wiredEscape.add(pane);
+        }
+    }
+
     const src = resolveArtifactSource(tab.filepath, tab.options);
     // The managed-artifact url is server-relative; point it at the viewed server (the hub path) for the link/download.
     const dlUrl = src ? (src.externalURL ? src.url : serverUrl(src.url, src.server)) : '';
