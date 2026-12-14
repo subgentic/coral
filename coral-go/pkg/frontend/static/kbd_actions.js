@@ -43,7 +43,7 @@ async function controlMenu(row) {
     }
     const controls = buttons(row).filter(b => !b.closest('[role="menu"]'));
     const id = `kbd-controls-${++rowMenuId}`;
-    const wrap = moreMenu(id + '-toggle', controls.map(b => ({ label: b.matches('.dt-primary, .ir-name') ? 'Open' : (b.getAttribute('aria-label') || b.title || b.textContent).trim(), run: () => b.click() })), { label: 'Row actions' });
+    const wrap = moreMenu(id + '-toggle', controls.map(b => ({ label: b.matches('.dt-primary, .ir-name') ? 'Open' : (b.getAttribute('aria-label') || b.title || b.textContent).trim(), run: () => b.click() })), { label: 'Row actions', restoreFocus: true });
     const menu = wrap.querySelector('[role="menu"]'); menu.id = id; document.body.append(menu);
     row.setAttribute('aria-controls', id); row.setAttribute('aria-haspopup', 'menu'); row.setAttribute('aria-expanded', 'false'); controlMenuState = { row, menu };
     menus.toggleMenu(row);

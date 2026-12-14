@@ -432,8 +432,9 @@ function keyboardRowAction(row, key) {
     const { m, x } = rec;
     if (key === '.') return () => {
         const anchor = row.querySelector('[data-ir-ctl="menu"]') || row;
+        if (!anchor.hasAttribute('data-kbd-all-actions')) { document.getElementById(anchor.getAttribute('aria-controls'))?.remove(); anchor.removeAttribute('aria-controls'); anchor.setAttribute('data-kbd-all-actions', ''); }
         const flat = a => a.menu || [a];
-        openMenu(anchor, [...(m.open ? [{ label: 'Open', run: () => m.open.run(row) }] : []), ...(m.actions || []).flatMap(flat), ...(m.more || []).flatMap(flat), ...(m.star ? [{ label: m.star.on ? 'Unstar' : 'Star', run: () => m.star.run(anchor) }] : [])], x);
+        openMenu(anchor, [...(m.open ? [{ label: 'Open', run: () => m.open.run ? m.open.run(row) : row.querySelector('.ir-name')?.click() }] : []), ...(m.actions || []).flatMap(flat), ...(m.more || []).flatMap(flat), ...(m.star ? [{ label: m.star.on ? 'Unstar' : 'Star', run: () => m.star.run(anchor) }] : [])], x);
     };
     if (key === 's' && m.star) return () => m.star.run(row.querySelector('[data-ir-ctl="star"]') || row);
     const labels = { a: /^(Approve|Allow|Accept)$/, d: /^(Deny|Request changes)$/, r: /^(Reply|Answer)$/, e: /^(Done|Dismiss)$/ };
