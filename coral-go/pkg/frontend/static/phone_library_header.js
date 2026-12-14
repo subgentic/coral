@@ -59,8 +59,10 @@ function sync() {
     const info = document.querySelector('.ainfo-modal');
     if (info?._focusOpener?.getAttribute('aria-label') === 'About Skills') info._focusOpener = actions.querySelector('#phone-library-more');
     let chips = host.querySelector('.phone-library-controls');
-    if (!chips) { chips = document.createElement('div'); chips.className = 'phone-library-controls'; row.after(chips); }
     const filterControl = row.querySelector('.team-tb-filter, .skills-show'), sortSelect = host.querySelector('.dt-sortbar-select');
+    // A read-only page can own its filter row without native library controls.
+    if (!filterControl && !sortSelect) { chips?.remove(); return; }
+    if (!chips) { chips = document.createElement('div'); chips.className = 'phone-library-controls'; row.after(chips); }
     const nativeChoices = [...(filterControl?.querySelectorAll('[role=menuitemcheckbox]') || [])];
     const filterShape = JSON.stringify([filterControl?.dataset.value, nativeChoices.map(b => [b.dataset.filter, b.querySelector('.more-item-label')?.textContent || b.textContent, b.getAttribute('aria-checked')])]);
     // Polls and search redraw native controls. Keep an open phone menu when its choices
