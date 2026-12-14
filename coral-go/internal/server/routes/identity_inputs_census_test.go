@@ -473,6 +473,7 @@ var knownPathParams = map[string]string{
 	"task":         "a task number in a Deploys queue hold (the queue id comes first in the path): a target, on a route only the Operator, an Orchestrator or the named mover can call",
 	"n":            "a batch number inside a merge queue (the queue id comes first in the path): a target, on routes only the Operator or an Orchestrator can call",
 	"doc":          "an edit made in Dropbox, by its document id (32 hex, checked): a target; only the Operator on this computer decides it (refuseCloud), and only for the account connected now (#14714)",
+	"slug":         "an agent-made team template, by its slug: a target; the board routes need the board's Orchestrator seat, and Approve is the Operator alone, shown the hash of the exact agents (#26535)",
 	"project":      "the board (an id or a label); the identity layer resolves it and compares it with the token's board",
 	"name":         "the thing addressed by name: a live session, a theme, a team, an agent template, a workflow by name: a target",
 	"sessionID":    "a session addressed (live, history, or a group member to remove): a target",
