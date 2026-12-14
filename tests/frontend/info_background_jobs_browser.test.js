@@ -9,6 +9,7 @@ const BASE = require('./test_base').BASE;
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install, select } = await connect();
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.addScriptToEvaluateOnNewDocument({source:`(() => {localStorage.setItem('coral.info-sections',JSON.stringify({reminders:false,instr:false,tools:false,tech:false}));const old=window.fetch;window.fetch=(u,o)=>String(u).includes('/api/system/auth-status')?Promise.resolve(new Response(JSON.stringify({authenticated:true,method:'session',password_set:true,local:true,strict_local_auth:true}),{status:200})):old(u,o);})()`});
         await Page.navigate({ url: BASE }); await Page.loadEventFired(); await install();
         await coralReady(ev, 'startup', 'liveList', 'settings');
         await ev(`window.__m.add('QA Engineer','Q',8,{sleeping:false,session_id:'jobs-fixture'});T.render.renderLiveSessions(T.state.liveSessions);true`);
@@ -34,7 +35,7 @@ const BASE = require('./test_base').BASE;
                 return prev(u,o);
             };
             window.__jobsState.currentSession={type:'live',name:'QA Engineer',session_id:'jobs-fixture',agent_type:'claude',server:'local'};
-            window.__jobsState.liveSessions=[{...window.__jobsState.currentSession,live_permission_mode:'bypassPermissions',state:'working'}];
+            window.__jobsState.liveSessions=[{...window.__jobsState.currentSession,live_permission_mode:'bypassPermissions',working:true,model_display:'Sonnet 5.5',board_task:{id:25898,title:'Flaky: needs_remove_wait_browser times out on frontier'}}];
             window.__infoJobs.openInfoTab();
             await window.__infoJobs.showInfoTab(); return true;
         })()`);
