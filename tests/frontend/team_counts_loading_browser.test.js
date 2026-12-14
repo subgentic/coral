@@ -10,7 +10,7 @@ const BASE = require('./test_base').BASE;
     let release, held = false;
     try {
         await Page.enable(); await client.Network.enable(); await client.Network.setCacheDisabled({ cacheDisabled: true });
-        await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD + `\nlocalStorage.setItem('coral-desktop-agent-view','teams'); localStorage.setItem('coral-phone-agents-view','teams');` });
+        await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD + `\nlocalStorage.setItem('coral-desktop-agent-view','teams'); localStorage.setItem('coral-teams-show-all','true'); localStorage.setItem('coral-phone-agents-view','teams');` });
         await Fetch.enable({ patterns: [{ urlPattern: '*team_activity.js*', requestStage: 'Request' }] });
         safePaused(client, async e => {
             held = true;

@@ -45,7 +45,7 @@ const { coralReady } = require('./helpers/wait');
         // the sidebar's team menu has Delete team too (#10318)
         {
             const B2 = 'tdd2-' + Date.now().toString(36);
-            await Page.addScriptToEvaluateOnNewDocument({ source: `window.__qaSeed = [{ name: 'sb-agent', prefix: 'A', n: 2, sleeping: true, board_project: ${JSON.stringify(B2)}, session_id: 'sb-agent-id' }];` });
+            await Page.addScriptToEvaluateOnNewDocument({ source: `localStorage.setItem('coral-teams-show-all', 'true'); window.__qaSeed = [{ name: 'sb-agent', prefix: 'A', n: 2, sleeping: true, board_project: ${JSON.stringify(B2)}, session_id: 'sb-agent-id' }];` });
             await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false }); await Emulation.setTouchEmulationEnabled({ enabled: false });
             let l = Page.loadEventFired(); await Page.navigate({ url: BASE + '/' }); await l;
             await ev(`fetch('/api/board/${B2}/messages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscriber_id: 'qa', as: 'QA Engineer', content: 'a team to delete from the sidebar' }) }).then(r => r.status)`);

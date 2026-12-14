@@ -17,6 +17,7 @@ const BOARD = 'stop-menu-' + Date.now().toString(36);
     const dialogText = () => ev(`(() => { const d = [...document.querySelectorAll('dialog[open], .dlg-confirm')].find(e => e.getClientRects().length); return d ? d.textContent.replace(/\\s+/g, ' ').trim() : ''; })()`);
     const closeDialog = () => ev(`(() => { for (const d of document.querySelectorAll('dialog[open], .dlg-confirm, #confirm-modal')) { if(!d.getClientRects().length)continue; const c = [...d.querySelectorAll('button')].find(b => /^cancel$/i.test(b.textContent.trim())); if (c) c.click(); } return true; })()`);
     try {
+        await Page.addScriptToEvaluateOnNewDocument({ source: `localStorage.setItem('coral-teams-show-all', 'true');` }); // these fixtures are all-asleep teams: show them unfolded (task #26576)
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/phone_agents_mode').SOURCE });
         for (const [w, h, mobile] of [[1280, 800, false], [390, 844, true]]) {
             const check = (ok, msg) => { if (!ok) problems.push(`${w}: ${msg}`); };
