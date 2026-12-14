@@ -375,7 +375,10 @@ func TestAgyDeclineTypedInTheTerminalClosesTheWaitOnlyOnTheExactLine(t *testing.
 	tool := r.pendTool("run_command", "agy-step-2")
 	r.term.setOutput(r.name, agyPermissionScreen)
 	require.True(t, r.h.confirmPromptWait(r.sid, r.name, at.Agy, "agy-tester", tool, 1))
-	waiting := func() bool { return r.h.deriveSingleSessionState(context.Background(), r.sid, 0).NeedsInput }
+	waiting := func() bool { // the fake terminal has no output stamp, so drop the cached screen read: each call reads the screen as set
+		r.h.startupScreens.forget(promptReadKey(r.sid, r.name, at.Agy)+"|hermes")
+		return r.h.deriveSingleSessionState(context.Background(), r.sid, 0).NeedsInput
+	}
 	require.True(t, waiting())
 
 	r.term.setOutput(r.name, "the log says: User declined the tool call (a quoted line)\nstill working...\n")
