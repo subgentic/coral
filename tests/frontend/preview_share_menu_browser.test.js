@@ -1,5 +1,6 @@
 // The file preview's Share menu (task #24297, the mock the Operator approved on task #24295): the toolbar is star, Preview, Edit and Share (Download and the link icon
 // moved into the menu). Share opens Share via Dropbox…, Open in Finder, Copy path, Copy artifact URL and Download, in that order, Download under a line; each does its job.
+// Finder is desktop-only (#26423); a phone never offers or sends a file-manager reveal.
 // Escape closes the menu and the focus goes back to Share. An agent on another computer has no Dropbox or Finder item. 1280 px and 390 px (rows 36 px, 44 px on a phone). Stubbed routes.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
@@ -52,9 +53,9 @@ const HEX = 'd'.repeat(64);
             assert.deepEqual(bar, ['Star', 'Preview', 'Edit', 'Share'], `${w}: the toolbar is star, Preview, Edit and Share`);
             assert.equal(await ev(`!!document.querySelector('#preview-toolbar [data-action="download-file"], #preview-toolbar [data-action="share-file"]')`), false, `${w}: Download and the link icon are in the menu now`);
 
-            // the menu: five items in the mock's order, Download under a line, rows 36 px (44 px on a phone), the first item focused
+            // The approved order, with Finder only on desktop (#26423); Download under a line, rows 36 px (44 px on a phone), the first item focused
             await open();
-            assert.deepEqual(await items(), ['Share via Dropbox…', 'Open in Finder', 'Copy path', 'Copy artifact URL', '---', 'Download'], `${w}: the menu's items in order`);
+            assert.deepEqual(await items(), ['Share via Dropbox…', ...(mobile ? [] : ['Open in Finder']), 'Copy path', 'Copy artifact URL', '---', 'Download'], `${w}: the menu's items in order`);
             assert.equal(await ev(`document.querySelector('#preview-toolbar [aria-haspopup="menu"]').getAttribute('aria-expanded')`), 'true', `${w}: Share says it is open`);
             assert.equal(await ev(`document.activeElement.textContent.trim()`), 'Share via Dropbox…', `${w}: the first item has the focus`);
             const rows = await ev(`[...document.querySelectorAll('#preview-file-share-menu [role="menuitem"]')].map(e => Math.round(e.getBoundingClientRect().height))`);
@@ -73,13 +74,20 @@ const HEX = 'd'.repeat(64);
             assert.ok(await ev(`[...document.querySelectorAll('.toast .toast-action, .toast button')].some(b => /Copy link/.test(b.textContent))`), `${w}: the toast keeps its Copy link`);
             await choose('Download');
             await waitFor(`window.__saved.includes('report.html')`, 'report.html saved', 5000);
-            await choose('Open in Finder');
-            await waitFor(`window.__posts.some(p => p.startsWith('reveal ') && p.includes('out/report.html'))`, 'the file shown in the file manager', 5000);
+            if (!mobile) {
+                await choose('Open in Finder');
+                await waitFor(`window.__posts.some(p => p.startsWith('reveal ') && p.includes('out/report.html'))`, 'the file shown in the file manager', 5000);
+            }
             await choose('Share via Dropbox…');
             await waitFor(`window.__posts.includes('dropbox') && !!document.querySelector('dialog[open]')`, 'the Dropbox dialog', 5000);
             assert.ok(/Connect Dropbox/.test(await ev(`document.querySelector('dialog[open]').textContent`)), `${w}: not connected, the dialog says how to connect`);
             await key('Escape');
             await waitFor(`!document.querySelector('dialog[open]')`, 'the dialog closed', 3000);
+
+            if (mobile) {
+                assert.equal(await ev(`!!document.querySelector('#preview-file-share-menu [data-share="reveal"]')`), false, '390: no Finder item on a phone');
+                assert.equal(await ev(`window.__posts.some(p => p.startsWith('reveal '))`), false, '390: phone actions never send a file-manager reveal');
+            }
 
             // an agent on another computer: no Dropbox or Finder item
             await ev(`(async () => { const st = (await import(${MOD} + 'state.js')).state; st.currentSession.server = 'http://10.9.9.9:8420'; return true; })()`);
@@ -87,6 +95,6 @@ const HEX = 'd'.repeat(64);
             assert.deepEqual(await items(), ['Copy path', 'Copy artifact URL', '---', 'Download'], `${w}: another computer's file has no Dropbox or Finder item`);
             await key('Escape');
         }
-        console.log('PASS preview Share menu: star, Preview, Edit, Share; Dropbox, Finder, Copy path, Copy artifact URL, Download in order, each works, Escape gives focus back, at 1280 and 390');
+        console.log('PASS preview Share menu: star, Preview, Edit, Share; Dropbox, desktop-only Finder, Copy path, Copy artifact URL, Download in order, each works, Escape gives focus back, at 1280 and 390');
     } finally { await client.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
