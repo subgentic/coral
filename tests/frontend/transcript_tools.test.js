@@ -283,6 +283,8 @@ async function run() {
   check('a typed answer is sent with the Type something option', JSON.stringify(typed) === JSON.stringify([{ session_id: SID, agent_type: 'claude', n: 3, label: 'Type something.', text: 'Something in between' }]), JSON.stringify(typed));
   // #3622 F1: only Coral's own card answers. A lookalike answer control in an agent's message, in
   // the plan part of a real card, or in a card Coral didn't make sends nothing when used.
+  // A confirmed answer removes its card at once and the next history read draws the card again (#26405): wait for that real card before the lookalikes go around it.
+  await waitEl('#live-history-messages > .chat-needs-input:not(.qa-lookalike)');
   await ev(`(() => { window.__answers = [];
     const c = ${C};
     const btn = '<button type="button" class="cni-answer" data-n="1" data-label="Compact" data-action="select">Compact</button>';
@@ -339,6 +341,7 @@ async function run() {
   await ev(`window.__promptScreen = null; true`);
 
   // Open terminal switches this view without changing the saved Chat default
+  await waitEl('#live-history-messages .chat-needs-input .cni-foot button[data-on-click="terminal-view-open"]'); // the confirmed answer above removed its card; the next history read draws the open question again (#26405)
   const openTerm = await ev(`(() => { const before = localStorage.getItem('coral-live-view-mode'); ${C}.querySelector('.chat-needs-input .cni-foot button[data-on-click="terminal-view-open"]').click(); const r = { chat: document.getElementById('capture-wrapper').classList.contains('chat-mode'), saved: localStorage.getItem('coral-live-view-mode'), before }; window.setLiveViewMode('chat'); return r; })()`);
   check('Open terminal shows the terminal without changing the saved view choice', !openTerm.chat && openTerm.saved === openTerm.before, JSON.stringify(openTerm));
 

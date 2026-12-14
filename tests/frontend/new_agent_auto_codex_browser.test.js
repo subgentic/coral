@@ -29,7 +29,7 @@ const BASE = require('./test_base').BASE;
             assert.equal(await line(), 'Full access: no sandbox and no approvals, so it can reach Coral and run git.');
         });
         await S.run('Codex with Default says what Auto says: Default is Auto for Codex (#21335)', async () => {
-            await radio(N.mode, /^Default$/i);
+            await radio(N.mode, /^Default \(Auto: full access\)$/i); // the Codex pick's own text since #26415
             assert.equal(await line(), 'Full access: no sandbox and no approvals, so it can reach Coral and run git.');
         });
         await S.run('another mode of Codex has its own line, and the size does not change', async () => {
