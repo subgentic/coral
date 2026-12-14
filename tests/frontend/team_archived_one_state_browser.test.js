@@ -1,3 +1,5 @@
+// #26328: deleting a board reserves its name until server restart.
+const __boardRun = '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 // An archived team has one state and one way back (task #23298, beta walk 3 M3, S4, S5). The server pauses a team when it archives it and clears the pause on Restore, and the page drew that pause as a second
 // banner ("Paused since ...: Resume team") beside "<team> is archived ... Restore team", More had Resume team and Restore team, and Resume said "Team resumed" while the team stayed archived with "Asleep" in its
 // header. The Board said "Wake team (in More)" where More has no Wake team. Now an archived team shows one notice with Restore team, no Pause or Resume in More, no Asleep beside Archived, and the Board names
@@ -19,16 +21,16 @@ const { removeBoards } = require('./helpers/board_cleanup');
         const json = b => Promise.resolve(new Response(JSON.stringify(b), { status: 200, headers: { 'content-type': 'application/json' } }));
         const since = new Date(Date.now() - 600000).toISOString();
         window.fetch = (u, o = {}) => { const url = new URL(String(u && u.url || u), location.origin), m = String((o && o.method) || 'GET').toUpperCase(), p = url.pathname;
-            if (p === '/api/board/projects') return json([{ project: 'tide-tables', board_id: 'tide-tables', board_label: 'tide-tables', subscriber_count: 2, message_count: 3, goals_brief: { open: 1, seq: 1 }, archived: !window.__restored, archived_at: window.__restored ? '' : since, goals_kept: 1 }]);
-            if (p === '/api/board/tide-tables/paused') return json({ paused: !window.__restored, since: window.__restored ? '' : since, by_sleep: false }); // the archive's own pause: cleared by Restore (team_archive.go)
-            if (p === '/api/board/tide-tables/artifacts') return json([]); // the team exists (team_page.js teamIsMissing): the test server has no such board, and its 404 drew "No team named" with the header's actions hidden
-            if (p === '/api/sessions/live/team/tide-tables/sleep-status') return json({ sleeping: true });
-            if (p === '/api/board/tide-tables/archive') { window.__calls.push(m); if (m === 'DELETE') window.__restored = true; return json({ ok: true, archived: m === 'POST' }); }
-            if (/^\\/api\\/board\\/tide-tables\\/(resume|pause)$/.test(p)) { window.__calls.push(m + ' ' + p); return json({ ok: true }); }
+            if (p === '/api/board/projects') return json([{ project: 'tide-tables${__boardRun}', board_id: 'tide-tables${__boardRun}', board_label: 'tide-tables${__boardRun}', subscriber_count: 2, message_count: 3, goals_brief: { open: 1, seq: 1 }, archived: !window.__restored, archived_at: window.__restored ? '' : since, goals_kept: 1 }]);
+            if (p === '/api/board/tide-tables${__boardRun}/paused') return json({ paused: !window.__restored, since: window.__restored ? '' : since, by_sleep: false }); // the archive's own pause: cleared by Restore (team_archive.go)
+            if (p === '/api/board/tide-tables${__boardRun}/artifacts') return json([]); // the team exists (team_page.js teamIsMissing): the test server has no such board, and its 404 drew "No team named" with the header's actions hidden
+            if (p === '/api/sessions/live/team/tide-tables${__boardRun}/sleep-status') return json({ sleeping: true });
+            if (p === '/api/board/tide-tables${__boardRun}/archive') { window.__calls.push(m); if (m === 'DELETE') window.__restored = true; return json({ ok: true, archived: m === 'POST' }); }
+            if (/^\\/api\\/board\\/tide-tables${__boardRun}\\/(resume|pause)$/.test(p)) { window.__calls.push(m + ' ' + p); return json({ ok: true }); }
             return R(u, o); }; return true; })()`);
     // The team's two agents, as the live feed carries an archived team's (team_archived, asleep); set again before each look, so a feed tick from the test server (which has no such team) does not take them away.
-    const members = () => ev(`import(${S} + 'state.js').then(({ state }) => { const keep = (state.liveSessions || []).filter(s => s.board_project !== 'tide-tables'); const r = !!window.__restored;
-        state.liveSessions = keep.concat(['Orchestrator', 'Mapper'].map((n, i) => ({ name: n, display_name: n, session_id: 'tt-' + i, agent_type: 'claude', type: 'live', board_project: 'tide-tables', sleeping: true, archived: !r, team_archived: !r }))); return true; })`);
+    const members = () => ev(`import(${S} + 'state.js').then(({ state }) => { const keep = (state.liveSessions || []).filter(s => s.board_project !== 'tide-tables${__boardRun}'); const r = !!window.__restored;
+        state.liveSessions = keep.concat(['Orchestrator', 'Mapper'].map((n, i) => ({ name: n, display_name: n, session_id: 'tt-' + i, agent_type: 'claude', type: 'live', board_project: 'tide-tables${__boardRun}', sleeping: true, archived: !r, team_archived: !r }))); return true; })`);
     const visible = sel => `[...document.querySelectorAll(${JSON.stringify(sel)})].filter(e => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden')`;
     const look = () => ev(`(() => { const vis = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
         const banners = ${visible('#team-page-archived, #team-pause-bar')}.map(b => ({ id: b.id, left: Math.round(b.getBoundingClientRect().left), text: b.textContent.replace(/\\s+/g, ' ').trim() }));
@@ -54,7 +56,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
             await ev(`document.documentElement.setAttribute('data-theme', '${theme}'); true`);
             await stub(); await members();
             await ev(`import(${S} + 'board_fetch.js').then(m => m.fetchProjects()).then(() => true)`); // the projects list says the team is archived, as the Teams page has read it
-            await ev(`window.openTeamPage('tide-tables', { tab: 'messages' }).then(() => true)`);
+            await ev(`window.openTeamPage('tide-tables${__boardRun}', { tab: 'messages' }).then(() => true)`);
             await waitFor(`!!document.querySelector('#team-page-archived button')`, `${at}the archived notice`, 10000);
             await waitFor(`window.__calls !== undefined && !!document.getElementById('mb-sleep-banner') && getComputedStyle(document.getElementById('mb-sleep-banner')).display !== 'none'`, `${at}the Board's notice`, 10000);
             await members(); await sleep(1500); // sleep-ok: the page's pause read and its status poll have run (a second banner is drawn by them)
@@ -90,5 +92,5 @@ const { removeBoards } = require('./helpers/board_cleanup');
         }
         assert.deepEqual(problems, [], 'an archived team, one state and one action:\n  ' + problems.join('\n  '));
         console.log('PASS an archived team shows one notice and Restore team (no Paused line, no Resume in More, no Asleep beside Archived), the Board says Restore team, and Restore updates the header at once, 1280 and 390, light and dark');
-    } finally { try { await Emulation.setEmulatedMedia({ features: [] }); } catch (e) {} await removeBoards(ev, ['tide-tables']).catch(() => {}); await client.close(); } // the Board tab's reads made the board's row on the test server
+    } finally { try { await Emulation.setEmulatedMedia({ features: [] }); } catch (e) {} await removeBoards(ev, ["tide-tables" + __boardRun]).catch(() => {}); await client.close(); } // the Board tab's reads made the board's row on the test server
 })().catch(e => { console.error(e); process.exit(1); });

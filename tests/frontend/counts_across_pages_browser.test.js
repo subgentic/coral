@@ -7,7 +7,7 @@ const { coralReady } = require('./helpers/wait');
 const { install: installTP, seed } = require('./helpers/team_page');
 const { removeBoards } = require('./helpers/board_cleanup');
 const BASE = require('./test_base').BASE;
-const team = 'count-consistency';
+const team = 'count-consistency' + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 (async () => {
  const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
  const shot = async name => { if (!process.env.CORAL_SCREENSHOT_DIR) return; fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true}); const s=await Page.captureScreenshot({format:'png'}); fs.writeFileSync(path.join(process.env.CORAL_SCREENSHOT_DIR, name+'.png'),Buffer.from(s.data,'base64')); };

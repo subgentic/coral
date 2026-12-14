@@ -1,3 +1,5 @@
+// #26328: deleting a board reserves its name until server restart.
+const __boardRun = '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 // New team step 2, Run settings for a team of Codex members (task #23401, beta walk 5 SHOULD 7). The walker made Orchestrator, Lead and QA Codex in Edit member, and Run settings still offered Claude's
 // run settings: Claude's six modes (Don't ask, which Codex has not) with Claude's words, and no Thinking. Now each row (Orchestrators run as, Workers run as) offers what its members' CLI takes, as New agent
 // does for one Codex agent: Codex's modes with Codex's own words, and a Thinking choice with Codex's levels. A level picked on a row and applied (Apply changes, task #23238) reaches its members in the launch request. 1280 and 390, isolated dev server.
@@ -33,7 +35,7 @@ const BASE = require('./test_base').BASE;
         await ev(`(() => { const R = window.fetch, LV = { claude: ['low', 'medium', 'high', 'xhigh', 'max'], codex: ['minimal', 'low', 'medium', 'high', 'xhigh'] }; window.__qa = { launch: [] };
             window.fetch = (u, o = {}) => { const url = new URL(String(u), location.origin);
                 if (url.pathname.startsWith('/api/agents/models')) { const ty = url.searchParams.get('type') || 'claude', lv = LV[ty] || ['low', 'medium', 'high']; return Promise.resolve(new Response(JSON.stringify({ agent_type: ty, fetched_at: '2026-10-25T00:00:00Z', refreshing: false, source: 'account', models: [{ value: ty + '-big', display_name: ty + ' Big', efforts: lv }, { value: ty + '-small', display_name: ty + ' Small', efforts: lv }], thinking: lv }), { status: 200, headers: { 'content-type': 'application/json' } })); }
-                if (url.pathname === '/api/sessions/launch-team' && (o.method || 'GET').toUpperCase() === 'POST') { const b = JSON.parse(o.body); window.__qa.launch.push(b); const agents = (b.agents || []).map(a => ({ name: a.name, session_id: 'qa-' + a.name })); return Promise.resolve(new Response(JSON.stringify({ ok: true, board_id: 'qa-board-23401', agents, launched: agents }), { status: 200, headers: { 'content-type': 'application/json' } })); }
+                if (url.pathname === '/api/sessions/launch-team' && (o.method || 'GET').toUpperCase() === 'POST') { const b = JSON.parse(o.body); window.__qa.launch.push(b); const agents = (b.agents || []).map(a => ({ name: a.name, session_id: 'qa-' + a.name })); return Promise.resolve(new Response(JSON.stringify({ ok: true, board_id: 'qa-board-23401${__boardRun}', agents, launched: agents }), { status: 200, headers: { 'content-type': 'application/json' } })); }
                 return R(u, o); }; return true; })()`);
         await openNewTeam(ev, waitFor); await settle(300);
         await t.to(2, { template: /Coding/ }); await settle(500);
@@ -79,7 +81,7 @@ const BASE = require('./test_base').BASE;
         const q = await ev(`window.__qa.launch[0]`), by = Object.fromEntries(q.agents.map(a => [a.name, a]));
         check(by.Orchestrator && by.Orchestrator.agent_type === 'codex' && by.Orchestrator.thinking === 'xhigh', `the Orchestrator is Codex with Extra high thinking: ${JSON.stringify(by.Orchestrator)}`);
         for (const w of workers) check(by[w] && by[w].agent_type === 'codex' && by[w].thinking === 'high', `${w} is Codex with High thinking: ${JSON.stringify(by[w])}`);
-    } finally { await removeBoards(ev, ['qa-board-23401']).catch(() => {}); await client.close(); }
+    } finally { await removeBoards(ev, ["qa-board-23401" + __boardRun]).catch(() => {}); await client.close(); }
     assert.deepEqual(problems, [], 'Run settings for Codex members:\n  ' + problems.join('\n  '));
     console.log("PASS Run settings for a Codex team: each row offers Codex's modes in Codex's words (no Don't ask) and Codex's thinking levels, and the levels picked reach the members in the launch request");
 })().catch(e => { console.error(e); process.exit(1); });

@@ -4,7 +4,7 @@ const { connect } = require('./agent_view_harness');
 const { coralReady } = require('./helpers/wait');
 const { removeBoards } = require('./helpers/board_cleanup');
 const BASE = require('./test_base').BASE;
-const BOARD = 'qa-review-chip-more';
+const BOARD = 'qa-review-chip-more' + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     // v19 (the approved Needs you mock): the counts are the list's "N items" line (a phone's "N · M new" count) and the Waiting on you tab; while files for review are still to read they are a lower bound, "N+" (#16619, #22206)

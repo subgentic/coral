@@ -1,3 +1,5 @@
+// #26328: deleting a board reserves its name until server restart.
+const __boardRun = '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 // #22094: ledger row selection and summary; all bulk-write/Undo/keyboard/sticky behavior assertions retained.
 // #17128 (walk 49): a phone's Needs you list has a visible Select button (44 px) in its toolbar. It shows a checkbox per row (a 44 px target), a tap on a row's box selects it, the bar's Dismiss clears the selected rows together, and Done leaves select mode. 390 px, touch; the fixture is the bulk Dismiss suite's.
 const fs = require('node:fs');
@@ -23,18 +25,18 @@ const { coralReady, framesJs } = require('./helpers/wait');
                 const hex = n => n.toString(16).padStart(64, '0');
                 const item = i => ({ id: hex(i), name: 'bulk-0' + i + '.md', media_type: 'text/markdown', size: 30, created_at: new Date(Date.now() - (9 - i) * 60000).toISOString(), source: 'upload', available: true, tags: ['for review', 'internal'], uri: 'coral://artifacts/' + hex(i), produced_by: 'Writer', session_id: 's' + i });
                 window.__items = [1, 2, 3].map(item); window.__ntDelay = 0; window.__fileReads = 0;
-                window.fetch = (url, opts = {}) => { const pageURL = new URL(String(url), location.href), page = pageURL.pathname === '/api/team-artifacts' ? window.__reviewFixturePage(pageURL, location.href, {'bulk': window.__items}) : null; if (page) return new Promise(done => setTimeout(() => done(json(page)), window.__ntDelay || 0)); /* sleep-ok: fixture response delay preserves the stale-read ordering */ const u = window.__reviewFixtureURL(String(url), location.origin), method = (opts.method || 'GET').toUpperCase();
+                window.fetch = (url, opts = {}) => { const pageURL = new URL(String(url), location.href), page = pageURL.pathname === '/api/team-artifacts' ? window.__reviewFixturePage(pageURL, location.href, {'bulk${__boardRun}': window.__items}) : null; if (page) return new Promise(done => setTimeout(() => done(json(page)), window.__ntDelay || 0)); /* sleep-ok: fixture response delay preserves the stale-read ordering */ const u = window.__reviewFixtureURL(String(url), location.origin), method = (opts.method || 'GET').toUpperCase();
                     if (u.pathname.startsWith('/api/artifacts/')) { window.__fileReads++; return Promise.resolve(new Response('Review preview text', { headers: { 'Content-Type': 'text/plain' } })); }
                     if (u.pathname === '/api/team-artifacts') return new Promise(done => setTimeout(() => done(json({ artifacts: [], has_more: false })), window.__ntDelay || 0));
-                    const m = u.pathname.match(/^\\/api\\/board\\/bulk\\/artifacts(?:\\/([0-9a-f]{64})\\/review)?$/);
+                    const m = u.pathname.match(/^\\/api\\/board\\/bulk${__boardRun}\\/artifacts(?:\\/([0-9a-f]{64})\\/review)?$/);
                     if (!m) return original(url, opts);
-                    if (!m[1]) return json({ project: 'bulk', artifacts: window.__items.filter(a => !u.searchParams.has('tag') || a.tags.includes(u.searchParams.get('tag'))), has_more: false });
+                    if (!m[1]) return json({ project: 'bulk${__boardRun}', artifacts: window.__items.filter(a => !u.searchParams.has('tag') || a.tags.includes(u.searchParams.get('tag'))), has_more: false });
                     const it = window.__items.find(a => a.id === m[1]), body = opts.body ? JSON.parse(opts.body) : {};
                     if (body.decision === 'ignore') it.tags = it.tags.filter(x => x !== 'for review').concat('ignored');
                     if (body.decision === 'unignore') it.tags = it.tags.filter(x => x !== 'ignored').concat('for review');
                     return json({ id: it.id, tags: it.tags }); }; return true; })()`);
 
-            await ev(`fetch('/api/board/bulk/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscriber_id: 'Writer', job_title: 'W' }) }).then(r => r.status)`);
+            await ev(`fetch('/api/board/bulk${__boardRun}/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscriber_id: 'Writer', job_title: 'W' }) }).then(r => r.status)`);
             await ev(`localStorage.removeItem('coral-inbox-needs-filters'); window.switchNavTab('hub-inbox'); true`);
             await ev(`import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
             await waitFor(`document.querySelectorAll('${T} .nl-row').length >= 3`, `${at}three review rows`, 15000);
@@ -66,9 +68,9 @@ const { coralReady, framesJs } = require('./helpers/wait');
             await waitFor(`document.querySelectorAll('${T} .nl-row').length === 1`, `${at}the two dismissed files leave Needs you together`, 10000);
             await shot('needs-after-dismiss');
             await ev(`[...document.querySelectorAll('.toast')].filter(t => /Dismissed 2/.test(t.textContent)).forEach(t => t.querySelectorAll('button').forEach(b => { if (b.textContent.trim() === 'Undo') b.click(); })); true`);
-            await removeBoards(ev, ['bulk']).catch(() => {});
+            await removeBoards(ev, ["bulk" + __boardRun]).catch(() => {});
         }
-    } finally { await removeBoards(ev, ['bulk']).catch(() => {}); await client.close(); }
+    } finally { await removeBoards(ev, ["bulk" + __boardRun]).catch(() => {}); await client.close(); }
     if (failures.length) { console.error(failures.join('\n')); process.exit(1); }
     console.log('needs_select_phone_browser: ok');
 })().catch(e => { console.error(e); process.exit(1); });

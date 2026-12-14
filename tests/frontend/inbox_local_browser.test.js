@@ -1,3 +1,5 @@
+// #26328: deleting a board reserves its name until server restart.
+const __boardRun = '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 // The Inbox on a regular (local) Coral (#4811), against the real isolated server: the dashboard's own Inbox: two tabs, Needs you and Saved for later (one panel at a time, as the hub's), no frame.
 //   - the Inbox tab is on a plain local Coral, right after Agents, with the number of agents waiting for input as its badge; its page lists those agents under "Needs you" (each opens that agent) and
 //     everything saved under "Saved for later" (the one Saved list, moved in: #saved-view inside #inbox-local), with no right-hand panel;
@@ -40,7 +42,7 @@ const hex = i => i.toString(16).padStart(20, '0');
             over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()`);
     let BOARD = ''; // the board this suite makes, taken away again in the finally (#4959)
     const LINK = `[...document.querySelectorAll('#group-table-view .saved-ledger .sl-row .ir-name')].find(l => l.closest('.sl-row').textContent.includes('the real board message'))`; // the saved message's row
-    const ALL_ROWS = ['fe-a chat', 'qa-a chat', 'qa-b chat', 'team-a board, by the Orchestrator', 'team-a board, by the QA Engineer', 'team-b board, by the QA Engineer'];
+    const ALL_ROWS = ['fe-a chat', 'qa-a chat', 'qa-b chat', ("team-a" + __boardRun + " board, by the Orchestrator"), ("team-a" + __boardRun + " board, by the QA Engineer"), ("team-b" + __boardRun + " board, by the QA Engineer")];
 
     try {
         await Page.enable(); await showTasksTab(Page); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
@@ -50,13 +52,13 @@ const hex = i => i.toString(16).padStart(20, '0');
         // A board bookmark's author is what the board says wrote the message (#4816): real board messages, written by those names.
         const boardMsg = async (team, from, content) => { const r = await api('POST', `/api/board/${team}/messages`, { subscriber_id: from, content }); assert.ok(r.status < 300, JSON.stringify(r)); return String(r.body.id); };
         const add = async body => { const r = await api('POST', '/api/saved', { agent_type: 'claude', said_at: '2026-10-17T08:00:00Z', ...body }); assert.equal(r.status, 200, JSON.stringify(r)); return r.body; };
-        const done = await add({ kind: 'agent', ref: 'qa-a-id', key: hex(2), title: 'QA Alpha', snippet: 'qa-a chat, done', team: 'team-a' });
-        await add({ kind: 'agent', ref: 'qa-a-id', key: hex(1), title: 'QA Alpha', snippet: 'qa-a chat', team: 'team-a' });
-        await add({ kind: 'agent', ref: 'fe-a-id', key: hex(3), title: 'FE Alpha', snippet: 'fe-a chat', team: 'team-a' });
-        await add({ kind: 'agent', ref: 'qa-b-id', key: hex(4), title: 'QA Beta', snippet: 'qa-b chat', team: 'team-b' });
-        await add({ kind: 'board', ref: 'team-a', key: await boardMsg('team-a', 'QA Engineer', 'by the QA Engineer'), title: 'team-a', snippet: 'team-a board, by the QA Engineer', author: 'QA Engineer' });
-        await add({ kind: 'board', ref: 'team-a', key: await boardMsg('team-a', 'Orchestrator', 'by the Orchestrator'), title: 'team-a', snippet: 'team-a board, by the Orchestrator', author: 'Orchestrator' });
-        await add({ kind: 'board', ref: 'team-b', key: await boardMsg('team-b', 'QA Engineer', 'by the QA Engineer, team-b'), title: 'team-b', snippet: 'team-b board, by the QA Engineer', author: 'QA Engineer' });
+        const done = await add({ kind: 'agent', ref: 'qa-a-id', key: hex(2), title: 'QA Alpha', snippet: 'qa-a chat, done', team: "team-a" + __boardRun });
+        await add({ kind: 'agent', ref: 'qa-a-id', key: hex(1), title: 'QA Alpha', snippet: 'qa-a chat', team: "team-a" + __boardRun });
+        await add({ kind: 'agent', ref: 'fe-a-id', key: hex(3), title: 'FE Alpha', snippet: 'fe-a chat', team: "team-a" + __boardRun });
+        await add({ kind: 'agent', ref: 'qa-b-id', key: hex(4), title: 'QA Beta', snippet: 'qa-b chat', team: "team-b" + __boardRun });
+        await add({ kind: 'board', ref: "team-a" + __boardRun, key: await boardMsg("team-a" + __boardRun, 'QA Engineer', 'by the QA Engineer'), title: "team-a" + __boardRun, snippet: ("team-a" + __boardRun + " board, by the QA Engineer"), author: 'QA Engineer' });
+        await add({ kind: 'board', ref: "team-a" + __boardRun, key: await boardMsg("team-a" + __boardRun, 'Orchestrator', 'by the Orchestrator'), title: "team-a" + __boardRun, snippet: ("team-a" + __boardRun + " board, by the Orchestrator"), author: 'Orchestrator' });
+        await add({ kind: 'board', ref: "team-b" + __boardRun, key: await boardMsg("team-b" + __boardRun, 'QA Engineer', "by the QA Engineer, team-b" + __boardRun), title: "team-b" + __boardRun, snippet: ("team-b" + __boardRun + " board, by the QA Engineer"), author: 'QA Engineer' });
         assert.equal((await api('PATCH', `/api/saved/${done.id}`, { done: true })).status, 200);
 
         const open = async (w, mobile, waiting = ['qa-b-id']) => {
@@ -67,9 +69,9 @@ const hex = i => i.toString(16).padStart(20, '0');
             await ev(`localStorage.removeItem('coral.inbox.tab'); true`); // a fresh browser: the Inbox opens on Needs you
             await ev(`(() => { const jobs = { 'qa-a-id': 'QA Engineer', 'fe-a-id': 'Frontend Dev', 'qa-b-id': 'QA Engineer' }; const waiting = ${JSON.stringify(waiting)};
                 const entry = window.__m.entry.bind(window.__m); window.__m.entry = a => ({ ...entry(a), board_job_title: jobs[a.session_id] || '', waiting_for_input: waiting.includes(a.session_id), waiting_kind: waiting.includes(a.session_id) ? 'needs_input' : null }); // not a permission: a permission row opens its card in a dialog over the Inbox (#11864, 3a), this suite is about a row that opens the agent
-                window.__m.add('QA Alpha', 'A', 4, { sleeping: false, board_project: 'team-a', session_id: 'qa-a-id' });
-                window.__m.add('FE Alpha', 'B', 4, { sleeping: false, board_project: 'team-a', session_id: 'fe-a-id' });
-                window.__m.add('QA Beta', 'C', 4, { sleeping: false, board_project: 'team-b', session_id: 'qa-b-id' });
+                window.__m.add('QA Alpha', 'A', 4, { sleeping: false, board_project: 'team-a${__boardRun}', session_id: 'qa-a-id' });
+                window.__m.add('FE Alpha', 'B', 4, { sleeping: false, board_project: 'team-a${__boardRun}', session_id: 'fe-a-id' });
+                window.__m.add('QA Beta', 'C', 4, { sleeping: false, board_project: 'team-b${__boardRun}', session_id: 'qa-b-id' });
                 return true; })()`);
             await settle(`(window.__qaState && window.__qaState.liveSessions || []).length === 3`, 'three agents in the live list');
             await ev(`window.__qaState.liveSessions = window.__qaState.liveSessions.map(s => ({ ...s, ...window.__m.entry(window.__m.agents[s.session_id]) })); import((window.__coralStatic || '/static/') + 'inbox_tab.js').then(m => m.updateInboxTab()); true`);
@@ -220,11 +222,11 @@ const hex = i => i.toString(16).padStart(20, '0');
         await openDockSaved();
         await settle(`document.getElementById('saved-ui').getAttribute('aria-label') === 'Saved: QA Alpha' && document.querySelectorAll('#saved-table tbody tr').length > 0`, 'the agent panel');
         s = await state();
-        check('the dock\'s Saved tab on the same page is still the agent\'s: scoped, in the right sidebar', !s.inbox && s.uiIn === 'agentic-panel-saved' && s.dockShown && s.dockHeading === 'Saved: QA Alpha' && JSON.stringify(s.dockRows) === JSON.stringify(['qa-a chat', 'team-a board, by the QA Engineer']), JSON.stringify([s.inbox, s.uiIn, s.dockShown, s.dockHeading, s.dockRows]));
+        check('the dock\'s Saved tab on the same page is still the agent\'s: scoped, in the right sidebar', !s.inbox && s.uiIn === 'agentic-panel-saved' && s.dockShown && s.dockHeading === 'Saved: QA Alpha' && JSON.stringify(s.dockRows) === JSON.stringify(['qa-a chat', ("team-a" + __boardRun + " board, by the QA Engineer")]), JSON.stringify([s.inbox, s.uiIn, s.dockShown, s.dockHeading, s.dockRows]));
         await settle(`document.getElementById('nav-tab-hub-inbox-badge')?.textContent === '1' && document.getElementById('saved-tab-count')?.textContent === '2'`, 'the Inbox tab badge and the Saved tab count'); s = await state(); // the counts arrive after the panel is drawn: wait for them (#15947)
         check('its tab says 2, and the Inbox tab counts the agents waiting (1)', s.navBadge === '1' && (await ev(`document.getElementById('saved-tab-count').textContent`)) === '2', JSON.stringify([s.navBadge]));
         await shot('inbox-scoped-agent-desktop');
-        await ev(`Promise.resolve(window.openTeamPage('team-a')).then(() => true)`); // (the team page is a lazy module: the first call loads it, so wait for it)
+        await ev(`Promise.resolve(window.openTeamPage('team-a${__boardRun}')).then(() => true)`); // (the team page is a lazy module: the first call loads it, so wait for it)
         await openSavedFolder(ev);
         await settle(`document.getElementById('group-table-view').getClientRects().length > 0 && document.querySelectorAll('#group-table-view .saved-ledger .sl-row').length === 6`, 'the Inbox at everything, from a team');
         s = await state();
@@ -246,7 +248,7 @@ const hex = i => i.toString(16).padStart(20, '0');
         results.push(false);
     } finally {
         await require('./helpers/saved_cleanup').clearSaved(api).catch(() => {}); // the bookmarks this suite saved are taken off again (#4916)
-        await removeBoards(ev, [BOARD, 'team-a', 'team-b']);
+        await removeBoards(ev, [BOARD, "team-a" + __boardRun, "team-b" + __boardRun]);
         try { await restoreLaunchNotice(ev); } catch (_) {}
         try { await client.close(); } catch (_) {}
     }

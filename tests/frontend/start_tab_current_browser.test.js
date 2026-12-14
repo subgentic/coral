@@ -7,7 +7,7 @@ const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady } = require('./helpers/wait');
 const { removeBoards } = require('./helpers/board_cleanup');
-const GHOST = 'no-such-team-11616'; // a team that is not there: its link must create nothing (it did: the Messages tab subscribed the viewer, #11624); the cleanup below is only for a regression
+const GHOST = 'no-such-team-11616' + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); // a team that is not there: its link must create nothing (it did: the Messages tab subscribed the viewer, #11624); the cleanup below is only for a regression
 
 const RECORDER = `(() => {
     const seen = [], note = () => { for (const b of document.querySelectorAll('.top-nav-tab[aria-current="page"]')) if (!seen.includes(b.id)) { if (!seen.length) window.__bodyTabAtFirstMark = document.body && document.body.getAttribute('data-nav-tab'); seen.push(b.id); } };

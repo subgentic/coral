@@ -15,7 +15,7 @@ const BASE = require('./test_base').BASE;
 
 const results = [];
 const check = (label, ok, detail) => { results.push(!!ok); console.log(`[${ok ? 'PASS' : 'FAIL'}] ${label}${detail !== undefined ? ' — ' + detail : ''}`); };
-const BOARD = 'tasks-3645';
+const BOARD = 'tasks-3645' + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
 (async () => {
     const { client, PRELOAD, install } = await connect();

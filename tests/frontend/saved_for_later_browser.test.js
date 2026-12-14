@@ -1,3 +1,6 @@
+
+// #26328: deleting a board reserves its name until server restart.
+const __boardRun = '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 // Save for Later (#4510): a bookmark button on each message of an agent's Chat view (next to Copy), filled when saved, with an accessible name and aria-pressed;
 // the Saved tab of the right sidebar, opened by its tab, the toast's link and the jump bar (Open and Done, newest saved first, Done, Remove); clicking an item opens that agent and pages up to the message, which is
 // marked and focused; a message that is gone is said so, with its snippet kept. The bookmarks are the real server's (/api/saved, the isolated test server's
@@ -243,7 +246,7 @@ const hex = i => i.toString(16).padStart(20, '0');
         console.log('   ✓');
 
         console.log('7b. A board message: saved from its row, listed as a Board item, the jump opens the team page at the message, a deleted one is gone');
-        BOARD = 'saved-4510-board';
+        BOARD = ("saved-4510-board" + __boardRun + "");
         await api('POST', `/api/board/${BOARD}/subscribe`, { subscriber_id: 'Saver', job_title: 'Saver' });
         for (const c of ['first board message', 'the one to save', 'the one to delete']) { const r = await api('POST', `/api/board/${BOARD}/messages`, { subscriber_id: 'Saver', content: c }); assert.equal(r.status, 200, 'post: ' + JSON.stringify(r)); }
         const got = await api('GET', `/api/board/${BOARD}/messages/all?limit=10`);
@@ -269,7 +272,7 @@ const hex = i => i.toString(16).padStart(20, '0');
         await ev(`(async () => { await window.selectLiveSession('sv-a', 'claude', 'sv-a-id', 'local'); await window.selectLiveSession('', '', '', 'local'); return true; })()`); // home: this list reads every conversation
         await ev(`(async () => { const m = await import((window.__coralStatic || '/static/') + 'saved.js'); await m.openSaved(); return true; })()`); // the page's own Saved tab; the top bar's bookmark is the Inbox's (#4905)
         const INBOX_ROWS = '#group-table-view .saved-ledger .sl-row'; // the Saved list on the shared row (task #22405): a row's name opens it, a Gone row says it in its status
-        await waitFor(`${INBOX_SAVED} && [...document.querySelectorAll('${INBOX_ROWS}')].filter(e => e.textContent.toLowerCase().includes('saved-4510-board')).length === 2`, 'the board items (home\'s list is the Inbox\'s, everything\'s)', 6000);
+        await waitFor(`${INBOX_SAVED} && [...document.querySelectorAll('${INBOX_ROWS}')].filter(e => e.textContent.toLowerCase().includes('saved-4510-board${__boardRun}')).length === 2`, 'the board items (home\'s list is the Inbox\'s, everything\'s)', 6000);
         await waitFor(`[...document.querySelectorAll('${INBOX_ROWS}')].some(tr => tr.textContent.includes('the one to delete') && tr.querySelector('.ir-status')?.textContent.trim() === 'Gone')`, 'the exact deleted board message to be found gone', 8000);
         const goneClick = await ev(`(async () => { const tr = [...document.querySelectorAll('${INBOX_ROWS}')].find(tr => tr.textContent.includes('the one to delete')); const b = tr.querySelector('.ir-name'), id = tr.dataset.key.replace(/^msg:/, ''); const m = await import((window.__coralStatic || '/static/') + 'saved.js'); const it = m.findSavedItem(id); const facts = it && m.savedItemFacts(it); b.click(); return { id, facts, page: document.getElementById('inbox-page').textContent, dock: document.getElementById('agentic-saved-detail-pane').textContent }; })()`);
         await waitFor(`!!document.querySelector('#inbox-page .inbox-saved-why')`, 'the gone message\'s page', 8000, `({ click: ${JSON.stringify(goneClick)}, nav: document.body.dataset.navTab, path: location.pathname, page: document.getElementById('inbox-page').textContent, hidden: document.getElementById('inbox-page').hidden, dock: document.getElementById('agentic-saved-detail-pane').textContent })`);

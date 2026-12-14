@@ -1,3 +1,5 @@
+// #26328: deleting a board reserves its name until server restart.
+const __boardRun = '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 // Light and dark, desktop and phone, of every shared list bar and the Inbox (#4851): each panel is put on screen with its bar's menu open where it has one, in each theme (the way the
 // dashboard sets it: settings_core's applyTheme) at 1440 and 390 px, and audited (helpers/contrast.js): text 4.5:1 (3:1 large), the borders of the controls 3:1, the focus ring 3:1. A picture of
 // cdp-timeout: 600 (about 60 s at CPU x1 on a Mac for 11 panels x 2 widths x 2 themes; the gate's --stress runs at CPU x4, about 4 minutes, and the 180 s default killed every run: task #26238)
@@ -22,7 +24,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
     const only = (process.env.PANELS || '').split(',').filter(Boolean);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
-        const ctx = ctx0 = { ev, waitFor, Page, Emulation, client, install, BASE, assert, settle: (c, l) => waitFor(c, l, 10000) };
+        const ctx = ctx0 = { boardSuffix: __boardRun, ev, waitFor, Page, Emulation, client, install, BASE, assert, settle: (c, l) => waitFor(c, l, 10000) };
         for (const p of PANELS) {
             if (only.length && !only.includes(p.key)) continue;
             await p.prepare?.(ctx);
@@ -49,7 +51,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
     } finally {
         for (const f of (ctx0.cleanup || [])) { try { await f(); } catch (_) {} }
         try { for (const it of ((await ev(`fetch('/api/saved').then(r => r.json())`)).items || [])) await ev(`fetch('/api/saved/${it.id}', { method: 'DELETE' }).then(() => true)`); } catch (_) {} // the bookmarks the Inbox panel seeded, whichever way the suite ended
-        await removeBoards(ev, ['th-a', 'th-b', ctx0.TBOARD, ctx0.BBOARD]); // the panels' boards (saved: th-a, th-b; tasks and board: themes-t-, themes-b-)
+        await removeBoards(ev, ["th-a" + __boardRun, "th-b" + __boardRun, ctx0.TBOARD, ctx0.BBOARD]); // the panels' boards (saved: th-a, th-b; tasks and board: themes-t-, themes-b-)
         try { await client.close(); } catch (_) {}
     }
     const failed = results.filter(r => !r).length;

@@ -1,3 +1,5 @@
+// #26328: deleting a board reserves its name until server restart.
+const __boardRun = '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 // The requests the Restart, New Agent and Agent Team dialogs send (#4950): the dialogs are rebuilt as a section list with the fields in sections, and Restart, Launch and Launch Team must send
 // exactly the bodies they sent before. This drives each dialog the way a person does (the fields by their classes and ids, the real Restart / Launch / Launch Team buttons), answers every
 // request itself, and compares the bodies with fixtures/dialog_requests_golden.json (recorded on the old, one-form dialogs). CORAL_UPDATE_GOLDEN=1 rewrites it.
@@ -142,7 +144,7 @@ const GOLDEN = path.join(__dirname, 'fixtures', 'dialog_requests_golden.json');
         await openTeam();
         await waitFor(`document.querySelectorAll('#team-agents-list .team-agent-row').length > 0`, 'the default members (the dialog has finished opening: its tool check is in)', 8000); // they come after the installed-tools check (task #23897): cleared before then, they and its team type came back over the fields below
         await ev(`document.getElementById('team-agents-list').innerHTML = ''; true`);
-        await fill('team-board-name', 'alpha-team');
+        await fill('team-board-name', "alpha-team" + __boardRun);
         await fill('launch-team-dir', '/work/repo');
         await waitFor(`!document.getElementById('launch-team-worktree').closest('.sv-row').hidden`, 'the worktree option');
         await ev(`{ const c = document.getElementById('launch-team-worktree'); c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); } true`);
@@ -162,12 +164,12 @@ const GOLDEN = path.join(__dirname, 'fixtures', 'dialog_requests_golden.json');
         await click('#launch-step-team [data-on-click="m-launch-team"]');
         out.team_full = (await take(n, 'the team request')).body;
 
-        for (const k of Object.keys(out)) out[k] = JSON.parse(JSON.stringify(out[k]));
+        for (const k of Object.keys(out)) out[k] = JSON.parse(JSON.stringify(out[k]).split(__boardRun).join(''));
         if (process.env.CORAL_UPDATE_GOLDEN) { fs.writeFileSync(GOLDEN, JSON.stringify(out, null, 2) + '\n'); console.log('golden written'); }
         else assert.deepEqual(out, JSON.parse(fs.readFileSync(GOLDEN, 'utf8')), 'the dialogs send what they sent before');
         console.log('PASS dialog request bodies');
     } finally { // the stubbed launch still opens the team, and the open page keeps joining its board: a fresh page that does not know the team goes first, then the board (the runner's end-check names one left)
         try { await Page.navigate({ url: BASE }); await Page.loadEventFired(); } catch {}
-        await removeBoards(ev, ['alpha-team']); await client.close();
+        await removeBoards(ev, ["alpha-team" + __boardRun]); await client.close();
     }
 })().catch(e => { console.error(e); process.exit(1); });

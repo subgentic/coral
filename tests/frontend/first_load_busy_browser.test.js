@@ -14,7 +14,7 @@ const { connect } = require('./agent_view_harness');
 
 const BASE = require('./test_base').BASE;
 const { removeBoards } = require('./helpers/board_cleanup');
-const BOARD = 'qa-busy-board';
+const BOARD = 'qa-busy-board' + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
 // Wraps the harness's fetch mock (registered after it): a rule refuses its next `left` matching
 // requests the way the hub does when it is congested.

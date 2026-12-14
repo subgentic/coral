@@ -1,3 +1,5 @@
+// #26328: deleting a board reserves its name until server restart.
+const __boardRun = '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 // #23418: plain questions offer Answer at rest at both widths, with no duplicate hover action.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
@@ -14,9 +16,9 @@ const { removeBoards } = require('./helpers/board_cleanup');
         for (const [w, h, mobile] of [[1280, 900, false], [390, 844, true]]) {
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
-            await ev(`fetch('/api/board/qa22359/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscriber_id: 'Asker', job_title: 'A' }) }).then(r => r.status)`);
+            await ev(`fetch('/api/board/qa22359${__boardRun}/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscriber_id: 'Asker', job_title: 'A' }) }).then(r => r.status)`);
             await ev(`(() => { const original = window.fetch, json = b => Promise.resolve(new Response(JSON.stringify(b), { status: 200, headers: { 'Content-Type': 'application/json' } })), at = m => new Date(Date.now() - m * 60000).toISOString();
-                window.__asks = [1, 2, 3].map(i => ({ board: 'qa22359', kind: 'ask', id: 40 + i, asker: 'Asker', text: 'Which berth size should the page show first, and why? (' + i + ')', at: at(i) }));
+                window.__asks = [1, 2, 3].map(i => ({ board: 'qa22359${__boardRun}', kind: 'ask', id: 40 + i, asker: 'Asker', text: 'Which berth size should the page show first, and why? (' + i + ')', at: at(i) }));
                 window.fetch = (url, opts = {}) => { const u = new URL(String(url), location.href); if (u.pathname === '/api/operator-asks') return json(window.__asks); return original(url, opts); }; return true; })()`);
             await ev(`window.switchNavTab('hub-inbox'); true`);
             await ev(`import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
@@ -39,5 +41,5 @@ const { removeBoards } = require('./helpers/board_cleanup');
         }
         assert.deepEqual(failures, [], 'a question with no choices keeps no empty line');
         console.log('PASS plain questions offer one Answer control at rest at both widths');
-    } finally { await removeBoards(ev, ['qa22359']).catch(() => {}); await client.close(); }
+    } finally { await removeBoards(ev, ["qa22359" + __boardRun]).catch(() => {}); await client.close(); }
 })().catch(e => { console.error('FAIL', e); process.exit(1); });

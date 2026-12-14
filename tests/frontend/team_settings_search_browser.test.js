@@ -9,7 +9,7 @@ const { coralReady } = require('./helpers/wait');
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const { Input } = client;
-    const TEAM = 'search-team';
+    const TEAM = 'search-team' + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     const S = `(window.__coralStatic || '/static/')`;
     const root = `document.getElementById('team-settings-workspace')`;
     try {

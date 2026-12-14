@@ -1,3 +1,5 @@
+// #26328: deleting a board reserves its name until server restart.
+const __boardRun = '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 // Unchanged terminal polls are 304s (#3439). A real terminal agent on the isolated test server:
 //   1. an idle terminal's polls come back 304 with no body (seen on the wire), and the screen stays
 //      right;
@@ -109,7 +111,7 @@ async function httpJson(method, path, body) {
         console.log('   ✓ 304s, output still shown');
 
         console.log('4. The live list and the board\'s tasks: 304s too, and a fresh copy each time');
-        await httpJson('POST', '/api/board/poll-304-board/tasks', { title: 'a task', subscriber_id: 'Operator', created_by: 'Operator' });
+        await httpJson('POST', ("/api/board/poll-304-board" + __boardRun + "/tasks"), { title: 'a task', subscriber_id: 'Operator', created_by: 'Operator' });
         other.length = 0;
         const lists = await ev(`(async () => {
             const api = await import((window.__coralStatic || '/static/') + 'api.js');
@@ -120,8 +122,8 @@ async function httpJson(method, path, body) {
             state.liveSessions.forEach(s => { s.__mutated = true; }); // a caller changing what it got
             await api.loadLiveSessions();
             const fresh = state.liveSessions.every(s => !s.__mutated);
-            await tasks.loadBoardTasks('poll-304-board');
-            await tasks.loadBoardTasks('poll-304-board');
+            await tasks.loadBoardTasks('poll-304-board${__boardRun}');
+            await tasks.loadBoardTasks('poll-304-board${__boardRun}');
             return { n1, n2: state.liveSessions.length, fresh, tasks: (state.currentBoardTasks || []).length };
         })()`);
         for (let i = 0; i < 40 && !other.some(o => /\/tasks\?/.test(o.url) && o.status === 304); i++) await new Promise(r => setTimeout(r, 50)); // sleep-ok: CDP network events trail the page
@@ -148,7 +150,7 @@ async function httpJson(method, path, body) {
         console.log('\nAll capture poll 304 checks passed');
     } finally {
         if (sname) await httpJson('POST', `/api/sessions/live/${encodeURIComponent(sname)}/kill`, { agent_type: 'terminal', session_id: sid }).catch(() => {});
-        await removeBoards(ev, ['poll-304-board']);
+        await removeBoards(ev, ["poll-304-board" + __boardRun]);
         await client.close();
     }
 })().catch(err => {
