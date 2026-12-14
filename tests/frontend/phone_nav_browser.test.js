@@ -89,11 +89,23 @@ const { coralReady } = require('./helpers/wait');
                 assert.deepEqual(await ev(`['phone-nav', 'phone-fab'].map(i => getComputedStyle(document.getElementById(i)).display)`), ['none', 'none'], 'an agent drilldown has Back and no global navigation or create button');
             }
         }
-        // desktop is as it was (the Orchestrator's check on slice A): the card parts are in the row at every width and drawn by the phone's styles only
+        // Desktop rows may omit lazy phone-card markup entirely after the resize redraw.
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 800, deviceScaleFactor: 1, mobile: false }); await Emulation.setTouchEmulationEnabled({ enabled: false });
-        await waitFor(`getComputedStyle(document.getElementById('phone-nav')).display === 'none' && [...document.querySelectorAll('#live-sessions-list .session-group-item')].slice(0, 4).filter(li => li.querySelector('.session-avatar') && li.querySelector('.session-time') && li.querySelector('.session-preview')).length >= 3`, '1280: the sidebar rows are drawn with their parts', 15000);
-        const d = await ev(`[...document.querySelectorAll('#live-sessions-list .session-group-item')].slice(0, 4).map(li => ({ avatar: getComputedStyle(li.querySelector('.session-avatar')).display, time: getComputedStyle(li.querySelector('.session-time')).display, preview: getComputedStyle(li.querySelector('.session-preview')).display, h: Math.round(li.getBoundingClientRect().height), hidden: li.querySelector('.session-avatar').getAttribute('aria-hidden') + li.querySelector('.session-preview').getAttribute('aria-hidden') }))`);
-        assert.ok(d.length >= 3 && d.every(r => r.avatar === 'none' && r.time !== 'none' && r.preview === 'none' && r.hidden === 'truetrue'), '1280: the sidebar rows draw no avatar or preview and show their time (the approved sidebar mock, #22105; the cards are the phone\'s, task #24652): ' + JSON.stringify(d));
+        await waitFor(`(() => {
+            const nav = document.getElementById('phone-nav');
+            if (!nav || getComputedStyle(nav).display !== 'none') return false;
+            const rows = ['Ada', 'Bo', 'Cy', 'Di'].map(name => document.querySelector('#live-sessions-list .session-group-item[data-session-id="' + name + '-id"]'));
+            if (!rows.every(li => li && li.querySelector('.session-time'))) return false;
+            // Read this complete snapshot in the same evaluation as the presence checks.
+            window.__qaDesktopRows = rows.map(li => {
+                const avatar = li.querySelector('.session-avatar'), time = li.querySelector('.session-time'), preview = li.querySelector('.session-preview');
+                return { id: li.dataset.sessionId, avatar: avatar ? getComputedStyle(avatar).display : 'absent', time: getComputedStyle(time).display, preview: preview ? getComputedStyle(preview).display : 'absent', h: Math.round(li.getBoundingClientRect().height), avatarHidden: !avatar || avatar.getAttribute('aria-hidden') === 'true', previewHidden: !preview || preview.getAttribute('aria-hidden') === 'true' };
+            });
+            return true;
+        })()`, '1280: the sidebar rows are drawn with their parts', 15000);
+        const d = await ev(`window.__qaDesktopRows`);
+        assert.deepEqual(d.map(r => r.id), ['Ada-id', 'Bo-id', 'Cy-id', 'Di-id'], '1280: all four fixture rows are checked');
+        assert.ok(d.every(r => ['none', 'absent'].includes(r.avatar) && r.time !== 'none' && ['none', 'absent'].includes(r.preview) && r.avatarHidden && r.previewHidden), '1280: the sidebar rows draw no avatar or preview and show their time (the approved sidebar mock, #22105; the cards are the phone\'s, task #24652): ' + JSON.stringify(d));
         assert.deepEqual(await ev(`['phone-nav', 'phone-fab'].map(i => getComputedStyle(document.getElementById(i)).display)`), ['none', 'none'], '1280: no floating nav and no +');
         await Emulation.setDeviceMetricsOverride({ width: 700, height: 844, deviceScaleFactor: 1, mobile: true });
         await waitFor(`getComputedStyle(document.getElementById('phone-nav')).display === 'none'`, '700 px: no floating nav', 6000);
