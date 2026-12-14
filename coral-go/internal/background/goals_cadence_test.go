@@ -75,6 +75,7 @@ func runGoalCadence(t *testing.T, agents int, work goalWorkload, fail bool) int 
 		require.NoError(t, ss.RegisterLiveSession(ctx, &store.LiveSession{SessionID: sid, AgentType: "claude", AgentName: fmt.Sprintf("agent-%d", a), WorkingDir: "/repo"}))
 		paths[sid] = filepath.Join(dir, sid+".jsonl")
 	}
+	require.NoError(t, ss.SetSetting(ctx, GoalSettingKey, "true")) // off by default (#26370)
 	gen := NewGoalGenerator(ss, ts, time.Hour)
 	gen.now = func() time.Time { return clock }
 	gen.resolvePath = func(ls *store.LiveSession) string { return paths[ls.SessionID] }

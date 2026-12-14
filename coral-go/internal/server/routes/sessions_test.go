@@ -3108,6 +3108,8 @@ func TestRequestGoal_AsksTheGeneratorAndNeverTypesIntoTheAgent(t *testing.T) {
 
 	gen := &fakeGoalRequester{}
 	handler.SetGoalRequester(gen)
+	assert.Equal(t, http.StatusConflict, post().StatusCode, "off by default (#26370): nothing stored")
+	require.NoError(t, ss.SetSetting(ctx, "auto_goals", "true"))
 	resp := post()
 	assert.Equal(t, http.StatusAccepted, resp.StatusCode)
 	var got map[string]any

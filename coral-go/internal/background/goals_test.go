@@ -138,6 +138,7 @@ func newGoalFixture(t *testing.T, ls store.LiveSession) *goalFixture {
 		metrics: store.NewGoalMetricsStore(db),
 		reply:   "\"Quiet the sidebar goal line.\"\n",
 	}
+	require.NoError(t, f.ss.SetSetting(f.ctx, GoalSettingKey, "true")) // off by default (#26370)
 	projects := t.TempDir()
 	t.Setenv("CLAUDE_PROJECTS_DIR", projects)
 	if ls.WorkingDir == "" {
@@ -383,14 +384,14 @@ func TestGoalGenerator_SendsTheLatestRequestAndReplyEvenBehindLargeToolOutput(t 
 	assert.NotContains(t, f.prompt, "xxxx", "tool output is never sent")
 }
 
-// PUT /api/settings stores a JSON false as "False": auto_goals off in any case turns the
-// generator off, and so do 0, no and off (the words every boolean setting reads, #5147: "0" used to leave it on);
-// anything else (missing, "true", "True", text that is no boolean) leaves it on (#3825 G).
-func TestGoalsDisabledAnyCase(t *testing.T) {
-	for v, want := range map[string]bool{"false": true, "False": true, " FALSE ": true, "": false, "true": false, "True": false, "0": true, "no": true, " Off ": true, "maybe": false} {
+// auto_goals is off by default (#26370): each goal is a claude --print call on the person's account.
+// PUT /api/settings stores a JSON true as "True"; true in any case, and 1, yes and on, turn the generator on;
+// missing, empty, false and text that is no boolean leave it off.
+func TestGoalsDisabledUntilTurnedOn(t *testing.T) {
+	for v, want := range map[string]bool{"true": false, "True": false, " TRUE ": false, "1": false, "yes": false, " On ": false, "false": true, "False": true, "": true, "0": true, "no": true, "maybe": true} {
 		assert.Equal(t, want, GoalsDisabled(map[string]string{GoalSettingKey: v}), "%q", v)
 	}
-	assert.False(t, GoalsDisabled(map[string]string{}), "missing: on")
+	assert.True(t, GoalsDisabled(map[string]string{}), "missing: off")
 }
 
 // fakeClock makes the generator's clock and the transcript's modification time step together.

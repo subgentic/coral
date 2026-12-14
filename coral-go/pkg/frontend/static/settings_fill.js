@@ -115,8 +115,8 @@ export async function _fillMachineSettings(s) {
         const autoSleepMinutes = document.getElementById('settings-auto-sleep-minutes');
         if (autoSleepMinutes) autoSleepMinutes.value = /^\d+$/.test(String(s.auto_sleep_idle_minutes || '')) && +s.auto_sleep_idle_minutes >= 15 && +s.auto_sleep_idle_minutes <= 1440 ? String(+s.auto_sleep_idle_minutes) : '60';
         const autoGoals = document.getElementById('settings-auto-goals');
-        // On unless the Operator turned it off (#4204).
-        if (autoGoals) autoGoals.checked = settingBool(s.auto_goals || undefined, true);
+        // Off unless the Operator turned it on (#26370; was on, #4204).
+        if (autoGoals) autoGoals.checked = settingBool(s.auto_goals || undefined, false);
         const debugInput = document.getElementById('settings-debug-input-log');
         if (debugInput) debugInput.checked = settingBool(s.debug_input_log, false);
         const remote = document.getElementById('settings-remote-access-enabled');

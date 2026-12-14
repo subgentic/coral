@@ -9,7 +9,7 @@ const DEFAULTS = {
     'settings-terminal-scrollback': '20000', 'settings-notify-needs-input': false,
     'settings-working-dir': '', 'settings-permission-mode': 'auto',
     'settings-auto-resume-limit': false, 'settings-auto-resume': false, 'settings-auto-sleep': true,
-    'settings-auto-sleep-minutes': '60', 'settings-auto-goals': true,
+    'settings-auto-sleep-minutes': '60', 'settings-auto-goals': false,
     'settings-agent-low-priority': true, 'settings-board-auto-attach': false,
     'settings-nudge-claude-artifacts': true, 'settings-board-health-monitor': true,
     'settings-launch-in-worktree': false, 'settings-renderer-select': 'xterm',
