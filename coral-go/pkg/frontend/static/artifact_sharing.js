@@ -5,6 +5,9 @@ import { showToast } from './notifications.js';
 import { loadStyles } from './lazy_styles.js';
 import { escapeAttr, copyText } from './utils.js';
 
+/** Dropbox's web view of the Apps folder: the link the hub gives when it does not know the name of Coral's folder in it (routes.dropboxAppsURL, task #26567). */
+const DROPBOX_APPS = 'https://www.dropbox.com/home/Apps';
+
 export function artifactSharing(d, { preview = false, footer = false } = {}) {
     loadStyles('artifact_sharing.css');
     const prefix = footer ? 'artifact-detail' : preview ? 'preview-artifact' : 'artifact-viewer';
@@ -32,6 +35,8 @@ export function artifactSharing(d, { preview = false, footer = false } = {}) {
     const shareOpener = () => !preview && !footer && (!button.getBoundingClientRect().width || getComputedStyle(button).visibility === 'hidden') ? d.querySelector('.artifact-viewer-more') || button : button;
     dropbox.addEventListener('click', () => { const file = current; if (file) importOnce('./dropbox_share.js').then(m => m.openShareDialog({ ...file, opener: shareOpener() })).catch(() => showToast('Sharing could not be opened.', true)); });
     google.addEventListener('click', () => { const file = current; if (file) importOnce('./gdoc_share.js').then(m => m.openGdocDialog({ ...file, opener: shareOpener() })).catch(() => showToast('Sharing could not be opened.', true)); });
+    // Task #26567: when the hub could not learn the name Dropbox gave Coral's folder, the link is the Apps folder, and the item says which folder to open.
+    const inDropboxLabel = apps => { const t = document.createElement('span'); t.className = 'menu-item-text'; t.textContent = 'Open in Dropbox'; if (apps) { const h = document.createElement('span'); h.className = 'menu-item-hint'; h.textContent = 'Open the Coral folder inside Apps'; t.append(h); } inDropbox.replaceChildren(t); };
     inDropbox.addEventListener('click', () => { const u = inDropbox.dataset.url; if (u) window.open(u, '_blank', 'noopener'); }); // task #26181: the synced copy in the Operator's own Dropbox (not a share)
     finder.addEventListener('click', async () => {
         const file = current; if (!file || finder.disabled) return;
@@ -40,7 +45,7 @@ export function artifactSharing(d, { preview = false, footer = false } = {}) {
         catch { showToast('The file could not be shown in Finder.', true); }
         finally { finder.disabled = false; }
     });
-    const reset = () => { generation++; current = null; wrap.hidden = true; for (const el of [dropbox, finder, google, inDropbox]) el.hidden = true; delete inDropbox.dataset.url; };
+    const reset = () => { generation++; current = null; wrap.hidden = true; for (const el of [dropbox, finder, google, inDropbox]) el.hidden = true; delete inDropbox.dataset.url; inDropboxLabel(false); };
     return {
         reset,
         async open(hex, opts) {
@@ -59,7 +64,7 @@ export function artifactSharing(d, { preview = false, footer = false } = {}) {
                 draw();
                 const offers = footer ? [] : [importOnce('./dropbox_connected.js').then(m => m.dropboxConnected()).then(on => { if (valid()) { dropbox.hidden = !on; draw(); } }).catch(() => {})];
                 if (/^text\/markdown/.test(String(opts.mediaType || '')) || /\.md$/i.test(String(opts.filename || ''))) offers.push(importOnce('./gdoc_share.js').then(m => m.gdocOffered()).then(on => { if (valid()) { google.hidden = !on; draw(); } }).catch(() => {}));
-                offers.push(fetch(serverUrl(`/api/dropbox/artifact/${hex}`, 'local'), { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(st => { const u = String(st?.dropbox_url || ''); if (valid() && u.startsWith('https://www.dropbox.com/')) { inDropbox.dataset.url = u; inDropbox.hidden = false; draw(); } }).catch(() => {})); // task #26181: Open in Dropbox, only for a file the backup holds
+                offers.push(fetch(serverUrl(`/api/dropbox/artifact/${hex}`, 'local'), { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(st => { const u = String(st?.dropbox_url || ''); if (valid() && u.startsWith('https://www.dropbox.com/')) { inDropbox.dataset.url = u; inDropboxLabel(u === DROPBOX_APPS); inDropbox.hidden = false; draw(); } }).catch(() => {})); // task #26181: Open in Dropbox, only for a file the backup holds
                 await Promise.all(offers);
             } catch { /* refusal or offline: no action is offered */ }
         }

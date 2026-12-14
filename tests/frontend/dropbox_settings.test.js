@@ -420,6 +420,12 @@ const KEY_A = fake('abcd', '1234', 'efgh', '567'), KEY_B = fake('zyxw', '9876', 
     assert.strictEqual(look.getAttribute('target'), '_blank');
     assert.strictEqual(look.getAttribute('rel'), 'noopener noreferrer');
     assert.ok(look.getAttribute('href').startsWith('https://www.dropbox.com/'));
+    assert.doesNotMatch(list.textContent, /inside Apps/, 'a file\'s own link needs no word on where to look');
+    // Task #26567: the hub could not learn the name of Coral's folder in Apps: the link is the Apps folder and the line says which folder to open.
+    await status({ ...connected, edits: { open: 1, waiting: 0, items: [{ doc_id: doc, name: 'report.md', size: 2048, media_type: 'text/markdown', next_version: 3, dropbox_url: 'https://www.dropbox.com/home/Apps' }] } });
+    assert.strictEqual($('settings-dropbox-edits').querySelector('a').getAttribute('href'), 'https://www.dropbox.com/home/Apps');
+    assert.match($('settings-dropbox-edits').textContent, /Open it in Dropbox to look first: open the Coral folder inside Apps\./);
+    await status({ ...connected, edits: { open: 1, waiting: 0, items: [{ doc_id: doc, name: '<img src=x onerror=alert(1)>report.md', size: 2048, media_type: 'text/markdown', next_version: 3, dropbox_url: 'https://www.dropbox.com/home/Apps/coralhub/v1/aaa/' + doc + '/v1-12345678.md' }] } });
     const [useBtn, keepBtn] = list.querySelectorAll('button');
     assert.strictEqual(useBtn.textContent, 'Use it as version 3', 'names the version it will make');
     assert.strictEqual(keepBtn.textContent, 'Keep it separate');

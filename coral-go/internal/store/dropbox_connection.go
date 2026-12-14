@@ -151,7 +151,7 @@ func (s *DropboxStore) Save(ctx context.Context, accountID, refreshToken, finger
 	}
 	// Every new sign-in starts with retention off (Security's answer 2 on #14703): the Operator turns it on again through the dry run.
 	_, err = s.db.ExecContext(ctx, `UPDATE dropbox_connection SET account_id = ?, last_account_id = ?, refresh_token = ?, fingerprint = ?, state = ?, connected_at = ?,
-		retention_days = 0, retention_since = NULL, list_cursor = NULL, offload_days = 0, offload_since = NULL,
+		retention_days = 0, retention_since = NULL, list_cursor = NULL, offload_days = 0, offload_since = NULL, app_folder = NULL,
 		autosync_paused = CASE WHEN last_account_id IS NOT NULL AND last_account_id <> ? THEN 'signin' ELSE autosync_paused END WHERE id = 1`,
 		accountID, accountID, env, fingerprint, DropboxStateConnected, nowUTC(), accountID) // another account than before pauses auto-sync (Security's 6 on auto-sync)
 	return err
@@ -217,7 +217,7 @@ func (s *DropboxStore) SetState(ctx context.Context, state string) error {
 
 // Disconnect forgets the token, the account and the fingerprint; the server id and the last account stay.
 func (s *DropboxStore) Disconnect(ctx context.Context) error {
-	_, err := s.db.ExecContext(ctx, "UPDATE dropbox_connection SET refresh_token = NULL, account_id = NULL, fingerprint = NULL, state = ?, connected_at = NULL, retention_days = 0, retention_since = NULL, list_cursor = NULL, offload_days = 0, offload_since = NULL, autosync_paused = 'signin' WHERE id = 1", DropboxStateDisconnected)
+	_, err := s.db.ExecContext(ctx, "UPDATE dropbox_connection SET refresh_token = NULL, account_id = NULL, fingerprint = NULL, state = ?, connected_at = NULL, retention_days = 0, retention_since = NULL, list_cursor = NULL, offload_days = 0, offload_since = NULL, app_folder = NULL, autosync_paused = 'signin' WHERE id = 1", DropboxStateDisconnected)
 	return err
 }
 
@@ -375,5 +375,28 @@ func (s *DropboxStore) SetAppKey(ctx context.Context, key string) error {
 		return err
 	}
 	_, err := s.db.ExecContext(ctx, "UPDATE dropbox_connection SET app_key = ? WHERE id = 1", key)
+	return err
+}
+
+// AppFolder is the sync app's folder under /Apps in the account connected now (task #26567), "" until it was learned. Dropbox names it per account and
+// per app (coralhub, coralhub2.0, "coralhub (1)", a rename) and never tells the app itself, so it is learned from a stored file and never guessed.
+func (s *DropboxStore) AppFolder(ctx context.Context) (string, error) {
+	var f sql.NullString
+	if err := s.db.GetContext(ctx, &f, "SELECT app_folder FROM dropbox_connection WHERE id = 1"); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", nil
+		}
+		return "", err
+	}
+	return f.String, nil
+}
+
+// SetAppFolder stores the folder learned for account, only while account is still the one connected: a sign-in that changed the account meanwhile keeps
+// its own, not yet learned.
+func (s *DropboxStore) SetAppFolder(ctx context.Context, account, folder string) error {
+	if account == "" || folder == "" {
+		return errors.New("an app folder needs the account and its name")
+	}
+	_, err := s.db.ExecContext(ctx, "UPDATE dropbox_connection SET app_folder = ? WHERE id = 1 AND account_id = ?", folder, account)
 	return err
 }

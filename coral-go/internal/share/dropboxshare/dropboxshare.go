@@ -237,6 +237,91 @@ func (p *Provider) Unshare(ctx context.Context, h share.Handle) error {
 	return nil
 }
 
+// AppFolder is the name of the sync app's folder under /Apps in this Dropbox (task #26567), learned from a file the sync app stored: fileID is its id and
+// inAppPath its path as the sync app sees it ("/v1/..."). Dropbox names that folder per account and per app (coralhub, coralhub2.0, "coralhub (1)", a
+// rename), and an App Folder app is never told it, so only this app, which sees the whole Dropbox, can read it. The file is read by its id first: its full
+// path is /Apps/<folder><inAppPath>. If the id is not found, each folder under /Apps is tried for a file at inAppPath with that id. The name is never
+// guessed: ErrFileNotFound when no folder holds that very file; ErrNotConnected, ErrUnavailable or ErrOtherAccount when this app cannot look.
+func (p *Provider) AppFolder(ctx context.Context, account, fileID, inAppPath string) (string, error) {
+	if p.Key() == "" {
+		return "", share.ErrUnavailable
+	}
+	if !strings.HasPrefix(fileID, "id:") || !strings.HasPrefix(inAppPath, "/") {
+		return "", share.ErrFileNotFound
+	}
+	refresh, shareAccount, err := p.Tokens.RefreshToken(ctx, ProviderID)
+	if err != nil {
+		if errors.Is(err, store.ErrNoShareConnection) {
+			return "", share.ErrNotConnected
+		}
+		return "", err
+	}
+	if account == "" || account != shareAccount {
+		return "", share.ErrOtherAccount // another Dropbox: its folders say nothing about this one
+	}
+	cl := p.Client(p.Key())
+	access, err := cl.Refresh(ctx, refresh)
+	if err != nil {
+		if errors.Is(err, dropbox.ErrInvalidGrant) {
+			_ = p.Tokens.SetState(ctx, ProviderID, store.ShareStateReconnect)
+			return "", share.ErrSignInAgain
+		}
+		return "", err
+	}
+	m, err := cl.Metadata(ctx, access, fileID)
+	if err == nil && m.FileID == fileID {
+		if name, ok := appFolderOf(m.PathDisplay, inAppPath); ok {
+			return name, nil
+		}
+	} else if err != nil && !errors.Is(err, dropbox.ErrNotFound) {
+		return "", err
+	}
+	folders, err := cl.FolderNames(ctx, access, "/Apps")
+	if err != nil {
+		if errors.Is(err, dropbox.ErrNotFound) {
+			return "", share.ErrFileNotFound
+		}
+		return "", err
+	}
+	for i, name := range folders {
+		if i >= maxAppFolders {
+			break
+		}
+		m, err := cl.Metadata(ctx, access, "/Apps/"+name+inAppPath)
+		if err == nil && m.FileID == fileID && validFolderName(name) {
+			return name, nil
+		}
+		if err != nil && !errors.Is(err, dropbox.ErrNotFound) {
+			return "", err
+		}
+	}
+	return "", share.ErrFileNotFound
+}
+
+// appFolderOf is the folder in full, a path /Apps/<folder><inAppPath>, or false when full is not that shape (Dropbox keeps the case it was given, so the
+// two ends are compared without case).
+func appFolderOf(full, inAppPath string) (string, bool) {
+	const apps = "/apps/"
+	if len(full) <= len(apps)+len(inAppPath) || !strings.EqualFold(full[:len(apps)], apps) || !strings.EqualFold(full[len(full)-len(inAppPath):], inAppPath) {
+		return "", false
+	}
+	name := full[len(apps) : len(full)-len(inAppPath)]
+	return name, validFolderName(name)
+}
+
+// validFolderName is one folder name: not empty, no slash, no control character, not . or .., at most 255 bytes.
+func validFolderName(name string) bool {
+	if name == "" || name == "." || name == ".." || len(name) > 255 || strings.Contains(name, "/") {
+		return false
+	}
+	for _, r := range name {
+		if r < 0x20 || r == 0x7f {
+			return false
+		}
+	}
+	return true
+}
+
 // locate finds the uploaded copy as the share app sees it and returns its file id, after checking it is the uploaded file.
 func (p *Provider) locate(ctx context.Context, cl *dropbox.Client, access string, h share.Handle) (string, error) {
 	if !strings.HasPrefix(h.ID, "id:") {

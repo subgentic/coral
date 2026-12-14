@@ -73,3 +73,13 @@ func TestListPrintsEachFilesDropboxLink(t *testing.T) {
 		t.Fatalf("a file not in Dropbox prints no Dropbox line:\n%s", s)
 	}
 }
+
+// Task #26567: when the hub could not learn the name of Coral's folder in Apps, the link is the Apps folder and the line says which folder to open.
+func TestTheDropboxLineSaysToOpenTheCoralFolderInsideApps(t *testing.T) {
+	if got, want := dropboxLine("https://www.dropbox.com/home/Apps"), "https://www.dropbox.com/home/Apps (Open the Coral folder inside Apps)"; got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+	if got := dropboxLine("https://www.dropbox.com/home/Apps/coralhub2.0/v1/012/0123/v1-aaaaaaaa.md"); got != "https://www.dropbox.com/home/Apps/coralhub2.0/v1/012/0123/v1-aaaaaaaa.md" {
+		t.Fatalf("a file's own link is given as it is: %q", got)
+	}
+}

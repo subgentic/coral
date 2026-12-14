@@ -205,10 +205,6 @@ func (b *DropboxBackup) decide(ctx context.Context, doc string, promote bool, wh
 	return out, http.StatusOK, "", ""
 }
 
-// dropboxAppFolder is the app folder's name in the person's Dropbox (Apps/<it>): Dropbox's own web view of a file is built from it and the
-// ledger's own path, never from a name.
-const dropboxAppFolder = "coralhub"
-
 // editRows are the held edits for the Settings list: Coral's own name for the file, the edit's size and inspected type, the version Promote would
 // make now (Security's SHOULD E: read again when the button is pressed), and the file's place in Dropbox's web view.
 func (b *DropboxBackup) editRows(ctx context.Context) []map[string]any {
@@ -217,6 +213,10 @@ func (b *DropboxBackup) editRows(ctx context.Context) []map[string]any {
 		return nil
 	}
 	rows := []map[string]any{}
+	folder := ""
+	if c, err := b.d.store.Get(ctx); err == nil && c.Connected {
+		folder = b.appFolder(ctx, c.AccountID)
+	}
 	for _, e := range open {
 		if e.State != store.DropboxEditPending {
 			continue
@@ -231,7 +231,7 @@ func (b *DropboxBackup) editRows(ctx context.Context) []map[string]any {
 			}
 		}
 		rows = append(rows, map[string]any{"doc_id": e.DocID, "name": name, "size": e.Size, "media_type": e.MediaType, "seen_at": e.SeenAt, "next_version": next,
-			"dropbox_url": "https://www.dropbox.com/home/Apps/" + dropboxAppFolder + e.Path})
+			"dropbox_url": dropboxFileURL(folder, e.Path)})
 	}
 	return rows
 }

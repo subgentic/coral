@@ -73,8 +73,14 @@ func infoLine(b *strings.Builder, label, value string) {
 	}
 }
 
+// dropboxAppsURL is the Apps folder's link the hub gives when it does not know the name of Coral's folder in it (routes.dropboxAppsURL).
+const dropboxAppsURL = "https://www.dropbox.com/home/Apps"
+
 // dropboxLine is the line an agent sends from: the url, or why there is none.
 func dropboxLine(u string) string {
+	if u == dropboxAppsURL { // the hub could not learn the app's folder name (task #26567): the link is the Apps folder, and the person opens Coral's folder in it
+		return u + " (Open the Coral folder inside Apps)"
+	}
 	if strings.HasPrefix(u, "https://www.dropbox.com/") {
 		return u
 	}

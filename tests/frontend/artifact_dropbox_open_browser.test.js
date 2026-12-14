@@ -1,4 +1,6 @@
 // Task #26181: a file the Operator's Dropbox backup holds has "Open in Dropbox" in its Share menu, opening the synced copy's own url (GET /api/dropbox/artifact/<id>'s dropbox_url) in a new tab.
+// Task #26567: the folder is the one Dropbox named for Coral's app (coralhub2.0 here); when the hub could not learn it, the link is the Apps folder and the item says
+// "Open the Coral folder inside Apps" under its name.
 // It is the Operator's own view of the file, not a share: only on this computer's file for the local Operator; no item when the file is not in Dropbox or the answer is not a Dropbox url.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -6,7 +8,8 @@ const { connect } = require('./agent_view_harness');
 const { coralReady, framesJs } = require('./helpers/wait');
 const { H3, STUB } = require('./helpers/artifact_versions_stub');
 const BASE = require('./test_base').BASE;
-const URL_OK = 'https://www.dropbox.com/home/Apps/coralhub/v1/a1b/a1b2c3d4e5f60718293a4b5c6d7e8f90/v3-33333333.md';
+const APPS = 'https://www.dropbox.com/home/Apps';
+const URL_OK = 'https://www.dropbox.com/home/Apps/coralhub2.0/v1/a1b/a1b2c3d4e5f60718293a4b5c6d7e8f90/v3-33333333.md';
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
@@ -43,6 +46,24 @@ const URL_OK = 'https://www.dropbox.com/home/Apps/coralhub/v1/a1b/a1b2c3d4e5f607
         await ev(`${item}.click(); true`);
         await waitFor(`window.__opened.length === 1`, 'it opens once');
         assert.deepEqual(await ev(`window.__opened[0]`), [URL_OK, '_blank', 'noopener'], 'the synced copy, in a new tab, with no opener');
+
+        assert.equal(await ev(`!!${item}.querySelector('.menu-item-hint')`), false, 'a file\'s own link needs no word on where to look');
+
+        // the folder's name is not known: the Apps folder, and which folder to open in it
+        await ev(`window.__state = { connected: true, dropbox_url: ${JSON.stringify(APPS)} }; window.__opened = []; true`); await open();
+        await waitFor(`!${item}.hidden`, 'Open in Dropbox is still offered');
+        await ev(`document.querySelector('.artifact-viewer-share').click(); true`);
+        await waitFor(`document.querySelector('.artifact-viewer-share').getAttribute('aria-expanded') === 'true'`, 'Share opens again');
+        const hint = await ev(`(() => { const h = ${item}.querySelector('.menu-item-hint'); if (!h) return null; const r = h.getBoundingClientRect(), m = ${item}.getBoundingClientRect(); return { text: h.textContent, shown: r.height > 0, inside: r.right <= m.right + 1 && r.bottom <= m.bottom + 1 }; })()`);
+        assert.deepEqual(hint, { text: 'Open the Coral folder inside Apps', shown: true, inside: true }, 'the one line on where to look');
+        assert.equal(await ev(`${item}.querySelector('.menu-item-text').firstChild.textContent`), 'Open in Dropbox');
+        await shot('open-in-dropbox-apps-1280');
+        await ev(`${item}.click(); true`);
+        await waitFor(`window.__opened.length === 1`, 'it opens once');
+        assert.deepEqual(await ev(`window.__opened[0]`), [APPS, '_blank', 'noopener'], 'the Apps folder, in a new tab');
+        await ev(`window.__state = { connected: true, dropbox_url: ${JSON.stringify(URL_OK)} }; true`); await open();
+        await waitFor(`!${item}.hidden`, 'offered for the file again');
+        assert.equal(await ev(`!!${item}.querySelector('.menu-item-hint')`), false, 'the word goes with the Apps link');
 
         await ev(`window.__state = { connected: true, dropbox_url: null }; true`); await open();
         assert.equal(await ev(`${item}.hidden`), true, 'not in Dropbox: no item');

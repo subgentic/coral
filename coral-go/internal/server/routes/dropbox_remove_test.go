@@ -272,6 +272,7 @@ func TestTheArtifactStateSaysInDropboxThenRemoved(t *testing.T) {
 		_ = json.Unmarshal(rec.Body.Bytes(), &m)
 		return rec.Code, m
 	}
+	be.b.findAppFolder = folderIs("coralhub") // the name Dropbox gave the app's folder in this account (task #26567)
 	code, _ := get(false)
 	assert.NotEqual(t, http.StatusOK, code, "not from outside the dashboard")
 	code, out := get(true)

@@ -270,7 +270,7 @@ function renderEdits(items) {
             const a = document.createElement('a');
             a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer';
             a.textContent = 'Open it in Dropbox to look first';
-            why.append(a, document.createTextNode('.'));
+            why.append(a, document.createTextNode(url === 'https://www.dropbox.com/home/Apps' ? ': open the Coral folder inside Apps.' : '.')); // task #26567: the hub could not learn the folder's name, so the link is the Apps folder
         }
         const acts = document.createElement('div');
         acts.className = 'dropbox-inline';
