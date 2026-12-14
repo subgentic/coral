@@ -43,6 +43,7 @@ POST /api/board/{project}/archive recorded
 POST /api/board/{project}/artifacts/{digest}/edit recorded
 POST /api/board/{project}/artifacts/{digest}/edit/send recorded
 POST /api/board/{project}/artifacts/{id}/review recorded
+POST /api/board/{project}/asks/{messageID}/answer recorded
 POST /api/board/{project}/asks/{messageID}/buttons/{buttonID}/claim recorded
 POST /api/board/{project}/asks/{messageID}/buttons/{buttonID}/settle recorded
 POST /api/board/{project}/asks/{messageID}/close recorded

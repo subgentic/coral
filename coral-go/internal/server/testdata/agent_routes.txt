@@ -599,6 +599,7 @@ b PUT /api/auth/hub-signin
 b POST /api/board/{project}/artifacts/{digest}/edit
 b POST /api/board/{project}/artifacts/{digest}/edit/send
 b POST /api/board/{project}/artifacts/{id}/review
+b POST /api/board/{project}/asks/{messageID}/answer
 b POST /api/board/{project}/asks/{messageID}/buttons/{buttonID}/claim
 b POST /api/board/{project}/asks/{messageID}/buttons/{buttonID}/settle
 b POST /api/board/{project}/operator-artifacts

@@ -452,6 +452,7 @@ POST /api/board/{project}/archive launch
 POST /api/board/{project}/artifacts/{digest}/edit interact
 POST /api/board/{project}/artifacts/{digest}/edit/send interact
 POST /api/board/{project}/artifacts/{id}/review interact
+POST /api/board/{project}/asks/{messageID}/answer interact
 POST /api/board/{project}/asks/{messageID}/buttons/{buttonID}/claim interact
 POST /api/board/{project}/asks/{messageID}/buttons/{buttonID}/settle interact
 POST /api/board/{project}/asks/{messageID}/close interact

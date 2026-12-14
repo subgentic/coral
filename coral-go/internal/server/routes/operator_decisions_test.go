@@ -7,13 +7,16 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/stretchr/testify/require"
 	"github.com/subgentic/coral/internal/store"
+	"github.com/subgentic/coral/pkg/hubowner"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestOperatorDecisionProvenanceRequiresRealOperatorSession(t *testing.T) {
-	for _, tc := range []struct{ kind, want string }{{callerDashCookie, "dashboard_session"}, {callerHubOwner, "hub_owner"}, {callerDashNoCookie, "local_unauthenticated"}, {callerCLISigned, "operator_cli_unverified"}, {callerAPIKey, ""}, {callerAgentToken, ""}, {callerHub, ""}, {callerKeyLink, ""}, {callerLocalOther, ""}} {
+	for _, tc := range []struct{ kind, want string }{{callerDashCookie, "dashboard_session"}, {callerHubOwner, ""}, {callerDashNoCookie, "local_unauthenticated"}, {callerCLISigned, "operator_cli_unverified"}, {callerAPIKey, ""}, {callerAgentToken, ""}, {callerHub, ""}, {callerKeyLink, ""}, {callerLocalOther, ""}} {
 		t.Run(tc.kind, func(t *testing.T) {
 			r := httptest.NewRequest("POST", "/", nil)
 			r = r.WithContext(context.WithValue(r.Context(), callerKindKey{}, tc.kind))
@@ -131,7 +134,8 @@ func TestOperatorAnswerRouteRejectsAgentCredentialsAndGenericPosts(t *testing.T)
 			rc.URLParams.Add("messageID", fmt.Sprint(ask))
 			r = r.WithContext(context.WithValue(r.Context(), chi.RouteCtxKey, rc))
 			w := httptest.NewRecorder()
-			c.h.AnswerOperatorAsk(w, r)
+			handler := TunnelIdentityGuard(c.bs, func(*http.Request) bool { return true })(http.HandlerFunc(c.h.AnswerOperatorAsk))
+			handler.ServeHTTP(w, r)
 			require.Equal(t, 403, w.Code, w.Body.String())
 			q, err := c.bs.GetMessageByID(context.Background(), "clk", ask)
 			require.NoError(t, err)
@@ -169,4 +173,113 @@ func TestOperatorDashboardAnswerWithoutSignInIsTrustedByPolicy(t *testing.T) {
 	require.NotNil(t, q.Ask.OperatorDecision)
 	require.True(t, q.Ask.OperatorDecision.Verified)
 	require.Equal(t, "local_unauthenticated", q.Ask.OperatorDecision.Provenance)
+}
+
+// Real identity middleware validates the signed owner stamp before the answer handler.
+func TestOperatorTypedAnswerThroughHubOwnerStamp(t *testing.T) {
+	for _, team := range []bool{false, true} {
+		t.Run(fmt.Sprint("team=", team), func(t *testing.T) {
+			if team {
+				withRecord(t, "team", teamOrgA, nil)
+			}
+			c := newClickRig(t)
+			ask, _ := c.ask()
+			rig := newStampRig(t, true)
+			path := fmt.Sprintf("/api/board/clk/asks/%d/answer", ask)
+			body := `{"content":"Yes"}`
+			rig.h = rig.o.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				rc := chi.NewRouteContext()
+				rc.URLParams.Add("project", "clk")
+				rc.URLParams.Add("messageID", fmt.Sprint(ask))
+				c.h.AnswerOperatorAsk(w, r.WithContext(context.WithValue(r.Context(), chi.RouteCtxKey, rc)))
+			}))
+			// A bare API key is automation, even if it names Operator.
+			require.Equal(t, 403, rig.do("POST", path, body, nil).Code)
+			w := rig.do("POST", path, body, func(r *http.Request) { r.Header.Set(hubowner.Header, stampFor(t, "POST", path, body, time.Now())) })
+			require.Equal(t, 200, w.Code, w.Body.String())
+			q, err := c.bs.GetMessageByID(context.Background(), "clk", ask)
+			require.NoError(t, err)
+			if team {
+				require.Nil(t, q.Ask.OperatorDecision)
+			} else {
+				require.NotNil(t, q.Ask.OperatorDecision)
+				require.True(t, q.Ask.OperatorDecision.Verified)
+				require.Equal(t, "hub_owner", q.Ask.OperatorDecision.Provenance)
+			}
+		})
+	}
+}
+func TestOperatorAnswerRefusesGenericHubCaller(t *testing.T) {
+	c := newClickRig(t)
+	ask, _ := c.ask()
+	r := httptest.NewRequest("POST", "/", strings.NewReader(`{"content":"Yes"}`))
+	for k, v := range granteeHeaders() {
+		r.Header.Set(k, v)
+	}
+	r = r.WithContext(context.WithValue(r.Context(), callerKindKey{}, callerHub))
+	r = withActor(r, Actor{Kind: ActorHub, Name: "Operator"})
+	r = withHubOperator(r, "hub-user-grantee")
+	require.Empty(t, operatorDecisionProvenance(r), "admission to post as Operator is not ownership")
+	rc := chi.NewRouteContext()
+	rc.URLParams.Add("project", "clk")
+	rc.URLParams.Add("messageID", fmt.Sprint(ask))
+	w := httptest.NewRecorder()
+	c.h.AnswerOperatorAsk(w, r.WithContext(context.WithValue(r.Context(), chi.RouteCtxKey, rc)))
+	require.Equal(t, 403, w.Code, w.Body.String())
+	q, err := c.bs.GetMessageByID(context.Background(), "clk", ask)
+	require.NoError(t, err)
+	require.Nil(t, q.Ask.OperatorDecision)
+}
+
+func TestOperatorCloudHubAnswerUsesExistingPersonalOwnerCheck(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		team, owner bool
+	}{{"personal-owner", false, true}, {"grantee", false, false}, {"team-owner", true, true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := newClickRig(t)
+			c.h.hubOperatorAllowed = func(*http.Request) bool { return true }
+			ask, _ := c.ask()
+			withLabel(t, ownerLabel, nil)
+			if tc.team {
+				withRecord(t, "team", teamOrgA, nil)
+			}
+			path := fmt.Sprintf("/api/board/clk/asks/%d/answer", ask)
+			r := httptest.NewRequest("POST", path, strings.NewReader(`{"content":"Yes"}`))
+			hdr := granteeHeaders()
+			if tc.owner {
+				hdr = ownerHeaders(ownerLabel)
+			}
+			if tc.team {
+				hdr = cmtAsTeam(teamOrgA, "admin", teamUIDA, ownerLabel)
+			}
+			for k, v := range hdr {
+				r.Header.Set(k, v)
+			}
+			r = r.WithContext(context.WithValue(r.Context(), callerKindKey{}, callerHub))
+			actor, ok := actorFor(r, callerHub)
+			require.True(t, ok)
+			r = withActor(r, actor)
+			rc := chi.NewRouteContext()
+			rc.URLParams.Add("project", "clk")
+			rc.URLParams.Add("messageID", fmt.Sprint(ask))
+			r = r.WithContext(context.WithValue(r.Context(), chi.RouteCtxKey, rc))
+			w := httptest.NewRecorder()
+			handler := TunnelIdentityGuard(c.bs, func(*http.Request) bool { return true })(http.HandlerFunc(c.h.AnswerOperatorAsk))
+			handler.ServeHTTP(w, r)
+			if !tc.owner {
+				require.Equal(t, 403, w.Code, w.Body.String())
+			} else {
+				require.Equal(t, 200, w.Code, w.Body.String())
+			}
+			q, err := c.bs.GetMessageByID(context.Background(), "clk", ask)
+			require.NoError(t, err)
+			if tc.owner && !tc.team {
+				require.NotNil(t, q.Ask.OperatorDecision)
+				require.Equal(t, "hub_owner", q.Ask.OperatorDecision.Provenance)
+			} else {
+				require.Nil(t, q.Ask.OperatorDecision)
+			}
+		})
+	}
 }

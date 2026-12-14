@@ -178,6 +178,10 @@ func TestTheOwnerTableAgreesWithTheHandWrittenListItReplaced(t *testing.T) {
 			if m == http.MethodPut && strings.HasPrefix(p, "/api/board/") && strings.HasSuffix(p, "/tags") && strings.Contains(p, "/artifacts/") {
 				continue
 			}
+			// The owner's typed Needs you answer is new (#26554); the old list never had it.
+			if m == http.MethodPost && strings.HasPrefix(p, "/api/board/") && strings.Contains(p, "/asks/") && strings.HasSuffix(p, "/answer") {
+				continue
+			}
 			// Using a button an agent put on a question (#11643) is the owner's alone through the hub: the old list never had it.
 			if m == http.MethodPost && strings.HasPrefix(p, "/api/board/") && strings.Contains(p, "/asks/") && strings.Contains(p, "/buttons/") {
 				continue
