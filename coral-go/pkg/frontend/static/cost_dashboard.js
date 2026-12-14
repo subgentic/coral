@@ -639,6 +639,7 @@ function _syncPeriodBar() {
     if (p.key === 'custom') { const f = document.getElementById('cost-from'), t = document.getElementById('cost-to'); if (f) f.value = p.from; if (t) t.value = p.to; }
     _showCustom(p.key === 'custom');
     const team = document.getElementById('cost-team'), saved = P.storedTeam();
+    if (team) importOnce('./team_picker.js').then(m => m.enhanceTeamSelect(team), () => {}); // the one team picker (task #26578)
     if (team && saved && team.value !== saved) { if (![...team.options].some(o => o.value === saved)) team.append(new Option(keyLabel(saved), saved)); team.value = saved; }
     _syncExport();
     syncRangeLine();

@@ -3,6 +3,7 @@ import { reef } from './scene.js';
 import { browserLocal } from '../safe_storage.js';
 import { serverFetch } from '../server_base.js';
 import { markHidden } from '../visible_marks.js';
+import { enhanceTeamSelect } from '../team_picker.js'; // the one team picker (task #26578)
 document.documentElement.dataset.theme =
   new URLSearchParams(location.search).get('theme') === 'light' ? 'light' : 'dark';
 var DEF = {},
@@ -631,11 +632,12 @@ try {
     if (!name) continue;
     const o = document.createElement('option');
     o.value = name;
-    o.textContent = text(name);
+    o.textContent = text(typeof row === 'string' ? name : row.board_label || name); // the team's name, not its board id (task #26578)
     $('reef-team').append(o);
   }
   const initial = new URLSearchParams(location.search).get('board');
   if ([...$('reef-team').options].some((o) => o.value === initial)) $('reef-team').value = initial;
+  enhanceTeamSelect($('reef-team'));
   if ($('reef-team').value) setMode('live');
   else $('reef-status').textContent = 'No teams on this computer.';
 } catch (e) {

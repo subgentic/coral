@@ -63,6 +63,7 @@ export function openChangeDriver({ project, goal, onDone, onClose }) {
 export function openMoveGoal({ project, goal, openTasks, onMoved, onClose }) {
     const { dlg, form, body } = dialog('Give this goal to another team', 'goal-move-title');
     const teamSel = el('select'); teamSel.append(new Option('Loading…', '')); teamSel.disabled = true;
+    importOnce('./team_picker.js').then(m => m.enhanceTeamSelect(teamSel), () => {}); // the one team picker (task #26578)
     const driverSel = el('select'); driverSel.append(new Option('No driver yet: that team\'s Orchestrator is told', '')); driverSel.disabled = true;
     const err = el('p', 'goals-field-error'); err.setAttribute('role', 'alert');
     const stays = openTasks > 0 ? `Its ${openTasks} open task${openTasks === 1 ? '' : 's'} stay${openTasks === 1 ? 's' : ''} on this team, unchanged.` : 'It has no open task to leave behind.';

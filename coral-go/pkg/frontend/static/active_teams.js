@@ -18,7 +18,8 @@ let needs = null; // team_row_needs.js, once it is in: it draws the Needs you ch
 importOnce('./team_row_needs.js').then(m => { needs = m; }).catch(() => {});
 /** The team menu's Needs you item ("" until team_row_needs.js is in; it draws the list again itself). */
 export const needsItem = team => needs ? needs.menuItem(team) : '';
-const newest = list => Math.max(0, ...list.map(s => Date.parse(s.last_message?.at) || 0));
+export { asleepOnly }; // task #26578's team picker reads the Active/Asleep rule from here; on v2148 it lives in group_cards.js (#26657), so this passes that one copy on
+export const newest = list => Math.max(0, ...list.map(s => Date.parse(s.last_message?.at) || 0));
 const showingAll = () => browserLocal.get(KEY) === 'true';
 // While the search box has words, or a list bar filter (State, Board, Computer; not the sort) is on, every team that matches is listed: a filter for Asleep must show the asleep agents, not fold them (task #26660).
 const searching = () => !!(document.getElementById('agent-search-input')?.value || '').trim() || isFiltered(getListFilters());
