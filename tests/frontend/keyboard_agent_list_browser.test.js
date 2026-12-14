@@ -24,13 +24,15 @@ const { coralReady } = require('./helpers/wait');
         const rows = await ev(`[...document.querySelectorAll('#live-sessions-list .session-group-item')].map(r => r.dataset.sessionId)`);
         await ev(`document.querySelector('#live-sessions-list .session-group-item[tabindex="0"]').focus(); true`);
         const first = await sid();
-        await key('ArrowDown', 'ArrowDown'); const second = await sid();
+        // every agent is in its own folder: Down walks the folder row, then the agent (task #26588: the folder rows are stops now)
+        const agentDown = async () => { await key('ArrowDown', 'ArrowDown'); assert.ok(await ev(`document.activeElement.matches('.session-group-header')`), 'Down reaches the folder row first'); await key('ArrowDown', 'ArrowDown'); await waitFor(`document.activeElement.matches('.session-group-item')`, 'Down from the folder row reaches its agent', 4000); return sid(); };
+        const second = await agentDown();
         assert.notEqual(second, first, 'Down moves to the next row');
-        await key('ArrowDown', 'ArrowDown'); const third = await sid();
+        const third = await agentDown();
         assert.ok(new Set([first, second, third]).size === 3 && [first, second, third].every(x => rows.includes(x)), 'Down walks the rows');
-        await key('ArrowUp', 'ArrowUp'); assert.equal(await sid(), second, 'Up moves back');
-        await key('Home', 'Home'); assert.equal(await sid(), rows.includes(first) ? await ev(`document.querySelector('#live-sessions-list .session-group-item').dataset.sessionId`) : first, 'Home is the first row');
-        await key('End', 'End'); assert.equal(await sid(), await ev(`[...document.querySelectorAll('#live-sessions-list .session-group-item')].pop().dataset.sessionId`), 'End is the last row');
+        await key('ArrowUp', 'ArrowUp'); await waitFor(`document.activeElement.matches('.session-group-header')`, 'Up reaches the folder row', 4000); await key('ArrowUp', 'ArrowUp'); await waitFor(`document.activeElement.matches('.session-group-item')`, 'Up reaches the agent', 4000); assert.equal(await sid(), second, 'Up moves back (the folder row, then the agent)');
+        await key('Home', 'Home'); await waitFor(`document.activeElement === document.querySelector('#live-sessions-list .session-group-header')`, 'Home is the first row of the list (its first folder)', 4000);
+        await key('End', 'End'); await waitFor(`document.activeElement === [...document.querySelectorAll('#live-sessions-list .session-group-item')].pop()`, 'End is the last row', 4000);
         assert.equal((await stops()).filter(t => t === 0).length, 1, 'still one Tab stop after moving');
         // a redraw keeps one stop, and it is the row the keyboard was on
         const onNow = await sid();

@@ -44,6 +44,8 @@ import { _renderSidebarRail } from './sidebar_rail.js';
 import { _passesFilters, _pinMatchesFilter } from './list_filter_match.js';
 import { _renderGroups } from './group_cards.js';
 import { UPDOWN, W, dirOf, menu, withAgent, withBoard } from './action_helpers.js';
+// Every row the keys walk: the same list as kbd_areas.js LIST_STOPS, so Up and Down never skip a team row, a folder or an asleep fold (task #26588).
+const LIST_STOPS = 'li.desktop-team-row > .desktop-team-line > button:first-child, li.session-group-header, li.session-group-item[data-session-id], li.sleeping-summary-row:not(.sleep-gone-row) > button';
 export { KILL_LOG_NOTE, KILL_LOG_NOTE_MANY, RESET_LOG_NOTE, attachDirect, killSessionDirect, restartDirect, restartSameDirect, showInfoDirect, toggleAgentArchive, toggleAgentSleep, sleepTerminalGone, setAgentAutoSleep, setKeepFullAccess } from './agent_actions.js';
 export { copyFolderPath, hideAlertModal, hidePromptModal, showAlertModal, showPromptModal } from './prompt_modals.js';
 export { killBoard, killGroup, saveTeamFromSidebar, shareAgentTeam, toggleTeamSleep } from './team_actions.js';
@@ -403,11 +405,13 @@ function _wireListKeyboard(container) {
         const row = e.target.closest ? e.target.closest('.session-group-item') : null;
         if (!row || e.target !== row) return; // only the row itself, never its inner controls
         if (!e.altKey && !e.ctrlKey && !e.metaKey && MENU_KEYS.has(e.key)) { // Up and Down move between the rows, Home and End to the ends: the list is one Tab stop (#10579)
-            const rows = [...container.querySelectorAll('.session-group-item[data-session-id]')].filter(r => r.getClientRects().length), to = rows[menuMove(e.key, rows.length, rows.indexOf(row))];
+            const rows = [...container.querySelectorAll(LIST_STOPS)].filter(r => r.getClientRects().length && !r.disabled), to = rows[menuMove(e.key, rows.length, rows.indexOf(row))];
             e.preventDefault();
             if (!to) return;
-            rowStop = to.dataset.sessionId || '';
-            for (const r of container.querySelectorAll('.session-group-item')) r.tabIndex = r === to ? 0 : -1;
+            if (to.matches('.session-group-item')) { // an agent row is the list's Tab stop; a team row, a folder and an asleep fold take the keyboard without becoming it
+                rowStop = to.dataset.sessionId || '';
+                for (const r of container.querySelectorAll('.session-group-item')) r.tabIndex = r === to ? 0 : -1;
+            }
             to.focus();
             return;
         }
