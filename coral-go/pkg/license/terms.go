@@ -12,36 +12,34 @@ import (
 // EULAVersion identifies EULAText: the date the text last changed (YYYY-MM-DD).
 // Whenever the text changes, set this to that day; TestEULAVersionMatchesText
 // pins the text's digest to the version, so one cannot change without the other.
-const EULAVersion = "2026-03-26"
+const EULAVersion = "2026-12-14"
 
-// EULAText is the plain-text Terms of Service, sourced from coral-go/landing/tos.html.
+// EULAText is the plain-text Terms of Service.
 const EULAText = `CORAL AI — TERMS OF SERVICE
 
 1. Acceptance of Terms and Age Requirement
-By purchasing, downloading, or using Coral AI, provided by subgentic LLC, you agree to be bound by these Terms of Service. You must be 18 years of age or older to purchase or use this application.
+By downloading, installing or using Coral AI, provided by subgentic LLC, you agree to be bound by these Terms of Service. You must be 18 years of age or older to use this application.
 
-2. License Grant and Manual Renewal
-subgentic LLC grants you a limited, non-exclusive, non-transferable, and revocable perpetual license to use the specific version of the Coral AI software acquired at the time of purchase. Your initial one-time payment includes one year of software updates and support. After this one-year period, you have the option to manually renew your maintenance subscription to continue receiving updates. If you choose not to renew, you may continue using your legacy version of the software indefinitely. However, subgentic LLC is not responsible for any degradation of software functionality caused by third-party API changes, model deprecations, or upstream network alterations after your update period expires.
+2. Free and Open Source
+Coral AI is free. There is no fee to download or use it, and no purchase, subscription, renewal or refund. The Coral AI source code is open source under the Apache License, Version 2.0; the license text is the LICENSE file in the Coral AI repository and ships with the software. Your rights to use, copy, modify and distribute the code are the rights that license gives you. These Terms cover your use of the Coral AI application and do not take away any right the Apache License 2.0 gives you.
 
-3. AI Wrapper Acknowledgment and Agentic Liability
-Coral AI operates strictly as a passive graphical interface for external agents and possesses no autonomous decision-making capabilities of its own. You acknowledge that you retain complete agency and total responsibility for reviewing, validating, and initiating any action performed by these upstream agents, including file modifications and local code execution. subgentic LLC disclaims all liability for damages resulting from your deployment of the underlying AI agents.
+3. Your Agents and Your Logins
+Coral AI runs command-line agents that you install and sign in to yourself (for example Claude Code, Codex or Gemini CLI), as the unmodified programs their providers publish. Each agent uses the sign-in or key you gave that agent's own program. Coral AI does not collect, store or proxy those credentials, and does not send them to subgentic LLC or anyone else. Coral AI is a graphical interface and message board for those agents. It has no autonomous decision-making of its own.
 
-4. Agent-Specific Rules and Authentication Risks
-Coral AI instructs users to authenticate the embedded command-line interfaces utilizing their consumer OAuth tokens. You explicitly agree to the following provider-specific terms and assume all risks of account penalties or suspension:
+4. Work You Schedule
+Coral AI starts an agent when you start it. Coral AI also runs claude -p, or another agent CLI's non-interactive print mode, by itself only for background work you schedule or turn on: for example a workflow, a scheduled job or an automation you enable. Coral AI does not start that kind of run for work you did not schedule or turn on. You can see and turn off what you scheduled in Coral AI at any time.
 
-Anthropic (Claude Code CLI): You explicitly acknowledge that using OAuth tokens obtained through Claude Free, Pro, or Max accounts in third-party products is strictly not permitted by Anthropic and constitutes a direct violation of their Consumer Terms of Service. By choosing to authenticate using a consumer OAuth token within Coral AI, you assume all risks associated with this action, including the potential for permanent account suspension or termination by Anthropic. You also agree not to use the service for malicious cyber activity or if you are located in an unsupported region.
+5. Provider Terms Are Yours to Follow
+You are responsible for following the terms, usage policies and plan limits of every provider whose agent, model or service you use through Coral AI, including whether and how your account may be used with the tools you choose. subgentic LLC does not state or guarantee what any provider permits, and it is not responsible for any loss of access, data or prepaid funds that results from an action a provider takes on your account.
 
-Google (Gemini CLI): You acknowledge that Google's terms explicitly prohibit using Gemini CLI OAuth with third-party software, and you assume all risks of account penalties or suspension. You further agree not to use Gemini within Coral AI for clinical practice, to provide medical advice, or in any manner overseen by a medical device regulatory agency. You may not train models on Google Maps data or cache it for longer than 90 days.
+6. Your Responsibility for Agent Actions
+You keep full agency over, and total responsibility for, reviewing, validating and starting any action an agent takes, including file changes and running code on your computer. subgentic LLC disclaims all liability for damage that results from how you use the underlying agents.
 
-OpenAI (Codex CLI): You agree to manually evaluate all code and outputs generated by Codex for accuracy and appropriateness before deployment. You agree not to use the Codex agent for the development of weapons, malicious cyber activity, or the generation of Child Sexual Abuse Material (CSAM).
+7. Intellectual Property Allocation
+You retain all ownership rights, title and interest in your input data, prompts and code. subgentic LLC claims no ownership over the code or text the AI models generate and assigns any rights it may have in those outputs to you. You take on the legal risk of using AI-generated code in your projects, and subgentic LLC gives no warranty of non-infringement. Rights in the Coral AI application itself belong to subgentic LLC and its contributors and are licensed to you under the Apache License 2.0.
 
-subgentic LLC entirely disclaims any liability for loss of access, data, or prepaid subscription funds that result from upstream account bans or enforcement actions taken by Anthropic, Google, or OpenAI.
-
-5. Intellectual Property Allocation
-You retain all ownership rights, title, and interest in your proprietary input data, prompts, and code snippets. subgentic LLC claims no ownership over the code or text generated by the AI models and assigns any available rights to those outputs directly to you. However, you assume all legal risks associated with integrating AI-generated code into your projects, and subgentic LLC provides no warranty of non-infringement. All rights, title, and interest in the Coral AI application itself, including its codebase, algorithms, and branding, remain the exclusive property of subgentic LLC.
-
-6. Disclaimer of Warranties
-The Coral AI software is provided to you on an "as is" and "with all faults" basis, and subgentic LLC makes an effective disclaimer of any implied warranty of merchantability or implied warranty of fitness for a particular purpose. We do not guarantee that the software will be error-free or that access to upstream AI providers will remain uninterrupted. All sales are final and non-refundable, subject to applicable state and federal laws.
+8. Disclaimer of Warranties and Limit of Liability
+Coral AI is provided "as is" and "with all faults." subgentic LLC makes an effective disclaimer of every implied warranty, including merchantability and fitness for a particular purpose. We do not guarantee that the software will be error-free, or that access to upstream AI providers will stay uninterrupted. To the fullest extent the law allows, subgentic LLC is not liable for any indirect, incidental, special, consequential or punitive damages, or for lost data or profits, arising from your use of Coral AI. This section and the warranty and liability terms of the Apache License 2.0 apply together, and where they differ the one more protective of subgentic LLC applies, as far as the law allows.
 
 (c) 2026 Subgentic.ai - coralai.ai
 `
@@ -50,4 +48,22 @@ The Coral AI software is provided to you on an "as is" and "with all faults" bas
 func EULADigest() string {
 	sum := sha256.Sum256([]byte(EULAText))
 	return hex.EncodeToString(sum[:])
+}
+
+// earlierAccepted is the terms versions whose acceptance still counts under the current ones, version -> the SHA-256 of that text. A person who accepted one is never stopped
+// or asked again by an upgrade (the new terms are free and open source: nothing in them takes something away); the Coral Hub may still confirm one of them (#26369).
+var earlierAccepted = map[string]string{
+	"2026-03-26": "c1997b07a78b0d69b607e66129caeb0738bd73fce178a739d9e3d515b47e13af",
+}
+
+// AcceptedEarlier reports whether version with this text digest is an earlier terms version whose acceptance carries over to the current terms.
+func AcceptedEarlier(version, digest string) bool {
+	d, ok := earlierAccepted[version]
+	return ok && d == digest
+}
+
+// AcceptedEarlierVersion reports whether version is an earlier terms version whose acceptance carries over, and gives the digest of its text.
+func AcceptedEarlierVersion(version string) (digest string, ok bool) {
+	digest, ok = earlierAccepted[version]
+	return digest, ok
 }
