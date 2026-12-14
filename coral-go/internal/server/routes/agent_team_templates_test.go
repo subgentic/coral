@@ -63,7 +63,6 @@ func templateHandler(t *testing.T) *IntakeHandler {
 
 // Task #26535: only the board's launched Orchestrator (by the verified token) makes a template; created_by comes from the token; the Hub, a worker, a self-titled agent and another board get nothing.
 func TestOnlyTheBoardsOrchestratorMakesATemplate(t *testing.T) {
-	h := templateHandler(t)
 	for name, tc := range map[string]struct {
 		actor   routekit.Actor
 		headers map[string]string
@@ -78,14 +77,12 @@ func TestOnlyTheBoardsOrchestratorMakesATemplate(t *testing.T) {
 		"unknown member":  {routekit.Actor{Kind: routekit.ActorToken, Name: "Nobody"}, nil, http.StatusForbidden},
 	} {
 		t.Run(name, func(t *testing.T) {
-			if name != "orchestrator" {
-				h = templateHandler(t)
-			}
+			h := templateHandler(t)
 			w := templateCall(t, h.CreateAgentTemplate, "POST", "/x", strings.Replace(soloBody, `"agents"`, `"created_by":"Operator","agents"`, 1), tc.actor, "", tc.headers, nil)
 			require.Equal(t, tc.want, w.Code, w.Body.String())
 		})
 	}
-	h = templateHandler(t)
+	h := templateHandler(t)
 	w := templateCall(t, h.CreateAgentTemplate, "POST", "/x", soloBody, orchActor, "", nil, nil)
 	require.Equal(t, http.StatusCreated, w.Code)
 	var got struct{ Template board.AgentTemplate }
