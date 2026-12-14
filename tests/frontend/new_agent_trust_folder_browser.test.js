@@ -1,5 +1,4 @@
-// New agent: a "Trust this folder" tick that sends trust_folder, as the team launch does (#19216, QA's SHOULD on #19176). #19176 lets a launch trust an existing folder the person ticked, but the
-// New agent form had no tick, so only a folder Coral made was trusted. The tick is off by default, names the folder it is for (another folder goes back to off), and Launch sends trust_folder only while it is on.
+// #26413: trust starts checked, follows folder edits, and respects an explicit untick.
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const { connect } = require('./agent_view_harness');
@@ -34,32 +33,34 @@ const { coralReady } = require('./helpers/wait');
             return ev(`window.__posts[0]`);
         };
 
-        await S.run('an existing folder shows the tick, off, and Launch without it does not ask for trust', async () => {
+        await S.run('an existing folder is trusted by default', async () => {
             await open(one);
             await waitFor(`!!document.getElementById('launch-agent-trust-row') && !document.getElementById('launch-agent-trust-row').hidden`, 'the tick', 6000);
             const t = await tick();
-            assert.equal(t.on, false, 'off by default: ' + JSON.stringify(t));
-            assert.ok(/Coral will not trust .*one unless this is on/.test(t.help), 'off says what that means: ' + t.help);
+            assert.equal(t.on, true, 'on by default: ' + JSON.stringify(t));
+            assert.match(t.help, /will be trusted/);
             const b = await launch();
-            assert.ok(!('trust_folder' in b), 'no trust_folder: ' + JSON.stringify(b));
-        });
-        await S.run('ticked, Launch sends trust_folder', async () => {
-            await open(one);
-            await waitFor(`!!document.getElementById('launch-agent-trust-row') && !document.getElementById('launch-agent-trust-row').hidden`, 'the tick', 6000);
-            assert.equal(await click(), true);
-            assert.ok(/will be trusted/.test((await tick()).help), 'on says it is trusted');
-            const b = await launch();
-            assert.equal(b.trust_folder, true, 'the launch asks for trust: ' + JSON.stringify(b));
+            assert.equal(b.trust_folder, true);
             assert.equal(b.working_dir, one);
         });
-        await S.run('a tick is for one folder: another folder goes back to off and sends nothing', async () => {
-            await open(one);
-            await waitFor(`!!document.getElementById('launch-agent-trust-row') && !document.getElementById('launch-agent-trust-row').hidden`, 'the tick', 6000);
-            await click(); await fill(two);
-            await waitFor(`!document.getElementById('launch-agent-trust').checked`, 'the tick goes off with the folder', 4000);
+        await S.run('another folder keeps trust checked and names the new path', async () => {
+            await open(one); await fill(two);
+            const t = await tick();
+            assert.equal(t.on, true, 'folder changes keep trust on');
+            assert.ok(t.help.includes(two));
             const b = await launch();
             assert.equal(b.working_dir, two);
-            assert.ok(!('trust_folder' in b), 'the other folder is not trusted: ' + JSON.stringify(b));
+            assert.equal(b.trust_folder, true);
+        });
+        await S.run('unticking leaves trust to the agent, including after a folder change', async () => {
+            await open(one);
+            if ((await tick()).on) assert.equal(await click(), false);
+            assert.match((await tick()).help, /Unticked/);
+            await fill(two);
+            assert.equal((await tick()).on, false);
+            const b = await launch();
+            assert.ok(!('trust_folder' in b), JSON.stringify(b));
+            assert.equal(b.working_dir, two);
         });
         S.finish();
     } finally { try { fs.rmSync(root, { recursive: true, force: true }); } catch {} await client.close(); }
