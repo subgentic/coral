@@ -3,60 +3,252 @@ const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { coralReady } = require('./helpers/wait');
 const { BASE } = require('./test_base');
-(async()=>{
- const {client,Page,Emulation,ev,waitFor,PRELOAD,install}=await connect();
- const stub=`(()=>{const real=fetch,now=Date.now(),members=[{name:'Orchestrator',role:'Orchestrator',state:'working',context_pct:12},{name:'Builder',role:'Frontend Dev',state:'idle',context_pct:20,state_at_from:{state:'unknown'}},{name:'Watcher',role:'QA Engineer',state:'waiting',state_at_from:{state:'waiting'}}];window.__reefPoll=0;window.__reefFrom=[];window.fetch=(u,o)=>{const p=new URL(String(u),location.href);const json=x=>Promise.resolve(new Response(JSON.stringify(x),{headers:{'Content-Type':'application/json'}}));if(p.pathname==='/api/board/projects'&&location.pathname.includes('/reef/'))return json(['reef-test']);if(p.pathname==='/api/board/reef-test/reef/now')return json({board:'reef-test',now:new Date(now).toISOString(),members});if(p.pathname==='/api/board/reef-test/reef'){window.__reefPoll++;window.__reefFrom.push(p.searchParams.get('from'));const from=Date.parse(p.searchParams.get('from')),live=Date.now()-from<10000;return json({board:'reef-test',from:new Date(from).toISOString(),to:p.searchParams.get('to'),now:new Date().toISOString(),members,truncated:false,events:live?[{id:'wait',t:new Date().toISOString(),kind:'agent.waiting',agent:'Builder'},{id:'new',t:new Date().toISOString(),kind:'agent.launched',agent:'New worker'}]:[{id:'start',t:new Date(from+60000).toISOString(),kind:'agent.working',agent:'Builder'},{id:'sleep',t:new Date(from+120000).toISOString(),kind:'agent.slept',agent:'Builder'},{id:'post',t:new Date(from+180000).toISOString(),kind:'post',agent:'Builder',body:'SECRET MESSAGE MUST NEVER APPEAR'},...Array.from({length:10},(_,i)=>({id:'task'+i,t:new Date(from+100000).toISOString(),kind:'task.added',task:{id:100+i}})),...Array.from({length:6},(_,i)=>({id:'done'+i,t:new Date(from+110000).toISOString(),kind:'task.completed',agent:'Builder',task:{id:100+i}}))]});}return real(u,o);};})();`;
- const D="(document.querySelector('#reef-view iframe')?.contentDocument)";
- const W="(document.querySelector('#reef-view iframe')?.contentWindow)";
- try{
-  await Page.enable();await Emulation.setTimezoneOverride({timezoneId:'America/Los_Angeles'});await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});await Page.addScriptToEvaluateOnNewDocument({source:stub});
-  for(const [width,theme] of [[1280,'dark'],[1280,'light'],[390,'dark'],[390,'light']]){
-   await Emulation.setDeviceMetricsOverride({width,height:844,deviceScaleFactor:1,mobile:width===390});
-   await Page.navigate({url:BASE+'/#/reef'});await Page.loadEventFired();await install();await coralReady(ev,'startup','liveList','settings');
-   await ev(`document.documentElement.dataset.theme=${JSON.stringify(theme)};true`);
-   await waitFor(`!!${D}?.querySelector('[data-agent-name="Builder"]')`,`${width}: Reef snapshot loaded`,8000);
-   assert.equal(await ev(`${D}.getElementById('play').hidden&&${D}.getElementById('window-control').hidden&&${D}.getElementById('speed-control').hidden`),true,'Live hides playback controls');
-   assert.equal(await ev(`${D}.querySelector('[data-agent-name="Builder"]').dataset.rolePattern`),'Builder','Frontend Dev uses builder pattern');
-   const before=await ev(`${D}.querySelector('[data-agent-name="Builder"]').getAttribute('transform')`);
-   await waitFor(`${D}.querySelector('#log').textContent.includes('Builder is waiting for you')`,`${width}: live event arrives`,7000);
-   await waitFor(`${D}.querySelector('[data-agent-name="Builder"]').getAttribute('transform')!==${JSON.stringify(before)}`,`${width}: live event moves creature`,3000);
-   assert.equal(await ev(`!!${D}.querySelector('[data-agent-name="New worker"]')`),true,'new live agent joins the scene');
-   assert.equal(await ev(`${D}.querySelector('#log .bad')?.textContent.includes('Builder is waiting for you')`),true,'waiting sentence uses trouble color');
-   assert.equal(await ev(`${D}.getElementById('log').textContent.includes('agent.waiting')`),false,'feed names stay out of event copy');
-   await waitFor(`${W}.__reefFrom.length>=2`,'second live poll',7000);
-   assert.ok(await ev(`Date.parse(${W}.__reefFrom[1])>Date.parse(${W}.__reefFrom[0])`),'quiet polling advances its window rather than rereading history');
-   await ev(`${D}.getElementById('mReplay').click();true`);
-   await waitFor(`${D}.getElementById('reef-status').textContent.startsWith('Names')`,`${width}: Replay ready`,5000);
-   await ev(`${D}.querySelector('#chips button[data-id="a1"]').click();true`);
-   assert.ok((await ev(`${D}.getElementById('info').textContent`)).includes('unknown'),'historical gap stays unknown');
-   await ev(`(()=>{const d=${D},s=d.getElementById('seek');s.value=3;s.dispatchEvent(new Event('input',{bubbles:true}));d.querySelector('#chips button[data-id="a1"]').click();return true;})()`);
-   assert.ok((await ev(`${D}.getElementById('info').textContent`)).includes('asleep'),`${width}: seek applies recorded state`);
-   assert.equal(await ev(`${D}.getElementById('sail').getAttribute('opacity')`),'0','six of ten tasks does not fill coral');
-   assert.ok(await ev(`${D}.getElementById('goalText').textContent.includes('6 of 10 tasks landed in this window')`),'coral names observed window total');
-   assert.ok(await ev(`${D}.getElementById('health').textContent.includes('At the glass for you:')`),'health restores glass line');
-   assert.equal(await ev(`(${D}.getElementById('health').textContent.match(/Watcher/g)||[]).length`),1,'waiting agent named once');
-   assert.equal(await ev(`${D}.getElementById('clock').textContent`),await ev(`new Date(Date.parse(${W}.__reefFrom.at(-1))+180000).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZoneName:'short'})`),'clock uses same local zone as Today');
-   assert.equal(await ev(`${D}.body.textContent.includes('SECRET MESSAGE')`),false,'no message text');
-   await ev(`${D}.getElementById('kopts').open=true;${D}.querySelectorAll('#kSkin button')[3].click();true`);
-   assert.equal(await ev(`${D}.querySelectorAll('#kSkin button')[3].getAttribute('aria-pressed')`),'true');
-   assert.equal(await ev(`${D}.documentElement.dataset.theme`),theme,'embedded page follows app theme');
-   if(width===1280)assert.equal(await ev(`(()=>{const b=${D}.querySelectorAll('.sp');return Math.abs(b[0].getBoundingClientRect().top-b[2].getBoundingClientRect().top)<2})()`),true,'speed buttons stay together');
-   const dir=process.env.CORAL_SCREENSHOT_DIR;if(dir){require('node:fs').mkdirSync(dir,{recursive:true});require('node:fs').writeFileSync(require('node:path').join(dir,'reef-'+width+'-'+theme+'.png'),Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));await ev(`${D}.getElementById('health').scrollIntoView();true`);require('node:fs').writeFileSync(require('node:path').join(dir,'reef-health-'+width+'-'+theme+'.png'),Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));}
-   await ev(`${D}.getElementById('reef-window').value='today';${D}.getElementById('reef-window').dispatchEvent(new Event('change'));true`);
-   await waitFor(`Date.parse(${W}.__reefFrom.at(-1))===new Date().setHours(0,0,0,0)`,'Today uses local midnight',5000);
-   await ev(`window.__reefPrevious=${D};${W}.location.reload();true`);
-   await waitFor(`${D}!==window.__reefPrevious && ${D}?.querySelectorAll('#kSkin button')[3]?.getAttribute('aria-pressed')==='true'`,`${width}: keeper persists after reload`,5000);
+(async () => {
+  const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
+  const stub = `(()=>{const real=fetch,now=Date.now(),members=[{name:'Orchestrator',role:'Orchestrator',state:'working',context_pct:12},{name:'Builder',role:'Frontend Dev',state:'idle',context_pct:20,state_at_from:{state:'unknown'}},{name:'Watcher',role:'QA Engineer',state:'waiting',state_at_from:{state:'waiting'}}];window.__reefPoll=0;window.__reefFrom=[];window.fetch=(u,o)=>{const p=new URL(String(u),location.href);const json=x=>Promise.resolve(new Response(JSON.stringify(x),{headers:{'Content-Type':'application/json'}}));if(p.pathname==='/api/board/projects'&&location.pathname.includes('/reef/'))return json(['reef-test']);if(p.pathname==='/api/board/reef-test/reef/now')return json({board:'reef-test',now:new Date(now).toISOString(),members});if(p.pathname==='/api/board/reef-test/reef'){window.__reefPoll++;window.__reefFrom.push(p.searchParams.get('from'));const from=Date.parse(p.searchParams.get('from')),live=Date.now()-from<10000;return json({board:'reef-test',from:new Date(from).toISOString(),to:p.searchParams.get('to'),now:new Date().toISOString(),members,truncated:false,events:live?[{id:'wait',t:new Date().toISOString(),kind:'agent.waiting',agent:'Builder'},{id:'new',t:new Date().toISOString(),kind:'agent.launched',agent:'New worker'}]:[{id:'start',t:new Date(from+60000).toISOString(),kind:'agent.working',agent:'Builder'},{id:'sleep',t:new Date(from+120000).toISOString(),kind:'agent.slept',agent:'Builder'},{id:'post',t:new Date(from+180000).toISOString(),kind:'post',agent:'Builder',body:'SECRET MESSAGE MUST NEVER APPEAR'},...Array.from({length:10},(_,i)=>({id:'task'+i,t:new Date(from+100000).toISOString(),kind:'task.added',task:{id:100+i}})),...Array.from({length:6},(_,i)=>({id:'done'+i,t:new Date(from+110000).toISOString(),kind:'task.completed',agent:'Builder',task:{id:100+i}}))]});}return real(u,o);};})();`;
+  // Observe the scheduler in the isolated frame, including visibility changes.
+  const trace = `(()=>{
+ if(!location.pathname.includes('/reef/'))return;
+ const raf=window.requestAnimationFrame.bind(window);
+ window.__reefFrames=0;
+ window.requestAnimationFrame=cb=>raf(t=>{window.__reefFrames++;cb(t)});
+ window.__setHidden=hidden=>{
+ Object.defineProperty(document,'hidden',{value:hidden,configurable:true});
+ document.dispatchEvent(new Event('visibilitychange'));
+ };
+ })();`;
+  const D = "(document.querySelector('#reef-view iframe')?.contentDocument)";
+  const W = "(document.querySelector('#reef-view iframe')?.contentWindow)";
+  try {
+    await Page.enable();
+    await Emulation.setTimezoneOverride({ timezoneId: 'America/Los_Angeles' });
+    await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+    await Page.addScriptToEvaluateOnNewDocument({ source: stub });
+    await Page.addScriptToEvaluateOnNewDocument({ source: trace });
+    for (const [width, theme] of [
+      [1280, 'dark'],
+      [1280, 'light'],
+      [390, 'dark'],
+      [390, 'light'],
+    ]) {
+      await Emulation.setDeviceMetricsOverride({
+        width,
+        height: 844,
+        deviceScaleFactor: 1,
+        mobile: width === 390,
+      });
+      await Page.navigate({ url: BASE + '/#/reef' });
+      await Page.loadEventFired();
+      await install();
+      await coralReady(ev, 'startup', 'liveList', 'settings');
+      await ev(`document.documentElement.dataset.theme=${JSON.stringify(theme)};true`);
+      await waitFor(
+        `!!${D}?.querySelector('[data-agent-name="Builder"]')`,
+        `${width}: Reef snapshot loaded`,
+        8000,
+      );
+      assert.equal(
+        await ev(
+          `${D}.getElementById('play').hidden&&${D}.getElementById('window-control').hidden&&${D}.getElementById('speed-control').hidden`,
+        ),
+        true,
+        'Live hides playback controls',
+      );
+      assert.equal(
+        await ev(`${D}.querySelector('[data-agent-name="Builder"]').dataset.rolePattern`),
+        'Builder',
+        'Frontend Dev uses builder pattern',
+      );
+      assert.equal(await ev(`${D}.querySelector('#tank').width`), width, 'responsive canvas');
+      assert.equal(
+        await ev(`${D}.documentElement.scrollWidth<=${D}.documentElement.clientWidth`),
+        true,
+        'no horizontal scrolling',
+      );
+      assert.equal(
+        await ev(
+          `[...${D}.querySelectorAll('button,select,input,summary')].every(el=>{const b=el.getBoundingClientRect();return !b.width||b.width>=44&&b.height>=44})`,
+        ),
+        true,
+        '44px controls',
+      );
+      assert.equal(await ev(`${D}.querySelector('[data-agent-name="Builder"]').dataset.state`), 'idle');
+      await waitFor(`${W}.__reefFrames>1`, 'visible tank animates', 5000);
+      if (width === 390 && theme === 'dark') {
+        const frozen = await ev(`(()=>{const w=${W};w.__setHidden(true);return w.__reefFrames})()`);
+        await ev(`new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))`);
+        assert.equal(await ev(`${W}.__reefFrames`), frozen, 'hidden frame cancels animation');
+        await ev(`${W}.__setHidden(false);true`);
+        await waitFor(`${W}.__reefFrames>${frozen}`, 'visible frame restarts', 5000);
+      }
+      await waitFor(
+        `${D}.querySelector('#log').textContent.includes('Builder is waiting for you')`,
+        `${width}: live event arrives`,
+        7000,
+      );
+      await waitFor(
+        `${D}.querySelector('[data-agent-name="Builder"]').dataset.state==='waiting'`,
+        `${width}: live event changes creature state`,
+        3000,
+      );
+      assert.equal(
+        await ev(`!!${D}.querySelector('[data-agent-name="New worker"]')`),
+        true,
+        'new live agent joins the scene',
+      );
+      assert.equal(
+        await ev(`${D}.querySelector('#log .bad')?.textContent.includes('Builder is waiting for you')`),
+        true,
+        'waiting sentence uses trouble color',
+      );
+      assert.equal(
+        await ev(`${D}.getElementById('log').textContent.includes('agent.waiting')`),
+        false,
+        'feed names stay out of event copy',
+      );
+      await waitFor(`${W}.__reefFrom.length>=2`, 'second live poll', 7000);
+      assert.ok(
+        await ev(`Date.parse(${W}.__reefFrom[1])>Date.parse(${W}.__reefFrom[0])`),
+        'quiet polling advances its window rather than rereading history',
+      );
+      await ev(`${D}.getElementById('mReplay').click();true`);
+      await waitFor(
+        `${D}.getElementById('reef-status').textContent.startsWith('Names')`,
+        `${width}: Replay ready`,
+        5000,
+      );
+      await ev(`${D}.querySelector('#chips button[data-id="a1"]').click();true`);
+      assert.ok(
+        (await ev(`${D}.getElementById('info').textContent`)).includes('unknown'),
+        'historical gap stays unknown',
+      );
+      await ev(
+        `(()=>{const d=${D},s=d.getElementById('seek');s.value=3;s.dispatchEvent(new Event('input',{bubbles:true}));d.querySelector('#chips button[data-id="a1"]').click();return true;})()`,
+      );
+      assert.ok(
+        (await ev(`${D}.getElementById('info').textContent`)).includes('asleep'),
+        `${width}: seek applies recorded state`,
+      );
+      assert.equal(
+        await ev(`${D}.getElementById('sail').position`),
+        0.6,
+        'six of ten tasks fills 60% of progress',
+      );
+      assert.ok(
+        await ev(
+          `${D}.getElementById('goalText').textContent.includes('6 of 10 tasks landed in this window')`,
+        ),
+        'coral names observed window total',
+      );
+      assert.ok(
+        await ev(`${D}.getElementById('health').textContent.includes('At the glass for you:')`),
+        'health restores glass line',
+      );
+      assert.equal(
+        await ev(`(${D}.getElementById('health').textContent.match(/Watcher/g)||[]).length`),
+        1,
+        'waiting agent named once',
+      );
+      assert.equal(
+        await ev(`${D}.getElementById('clock').textContent`),
+        await ev(
+          `new Date(Date.parse(${W}.__reefFrom.at(-1))+180000).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZoneName:'short'})`,
+        ),
+        'clock uses same local zone as Today',
+      );
+      assert.equal(await ev(`${D}.body.textContent.includes('SECRET MESSAGE')`), false, 'no message text');
+      await ev(
+        `${D}.getElementById('kopts').open=true;${D}.querySelectorAll('#kSkin button')[3].click();true`,
+      );
+      assert.equal(
+        await ev(`${D}.querySelectorAll('#kSkin button')[3].getAttribute('aria-pressed')`),
+        'true',
+      );
+      assert.equal(await ev(`${D}.documentElement.dataset.theme`), theme, 'embedded page follows app theme');
+      if (width === 1280)
+        assert.equal(
+          await ev(
+            `(()=>{const b=${D}.querySelectorAll('.sp');return Math.abs(b[0].getBoundingClientRect().top-b[2].getBoundingClientRect().top)<2})()`,
+          ),
+          true,
+          'speed buttons stay together',
+        );
+      const dir = process.env.CORAL_SCREENSHOT_DIR;
+      if (dir) {
+        require('node:fs').mkdirSync(dir, { recursive: true });
+        require('node:fs').writeFileSync(
+          require('node:path').join(dir, 'reef-' + width + '-' + theme + '.png'),
+          Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64'),
+        );
+        await ev(`${D}.getElementById('health').scrollIntoView();true`);
+        require('node:fs').writeFileSync(
+          require('node:path').join(dir, 'reef-health-' + width + '-' + theme + '.png'),
+          Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64'),
+        );
+      }
+      await ev(
+        `${D}.getElementById('reef-window').value='today';${D}.getElementById('reef-window').dispatchEvent(new Event('change'));true`,
+      );
+      await waitFor(
+        `Date.parse(${W}.__reefFrom.at(-1))===new Date().setHours(0,0,0,0)`,
+        'Today uses local midnight',
+        5000,
+      );
+      await ev(`window.__reefPrevious=${D};${W}.location.reload();true`);
+      await waitFor(
+        `${D}!==window.__reefPrevious && ${D}?.querySelectorAll('#kSkin button')[3]?.getAttribute('aria-pressed')==='true'`,
+        `${width}: keeper persists after reload`,
+        5000,
+      );
+    }
+    await Emulation.setEmulatedMedia({ features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+    await ev(`window.__reefPrevious=${D};${W}.location.reload();true`);
+    await waitFor(
+      `${D}!==window.__reefPrevious && !!${D}?.querySelector('[data-agent-name="Builder"]') && !!${D}?.getElementById('play')`,
+      'reduced motion snapshot',
+      5000,
+    );
+    assert.equal(await ev(`${W}.__reefFrames`), 0, 'reduced motion never starts a frame loop');
+    assert.equal(await ev(`${D}.getElementById('motion').hidden`), true);
+    assert.ok(
+      await ev(
+        `(()=>{const d=${D},c=d.getElementById('tank'),before=c.toDataURL();d.getElementById('night').click();return before!==c.toDataURL()})()`,
+      ),
+      'still scene repaints on explicit lighting changes',
+    );
+    assert.equal(
+      await ev(`${D}.getElementById('play').disabled`),
+      true,
+      'reduced motion does not animate playback',
+    );
+    assert.equal(
+      await ev(
+        `[...document.querySelectorAll('nav a,nav button,.nav-tab')].some(e=>e.textContent.trim()==='Reef')`,
+      ),
+      false,
+      'no permanent Reef nav entry',
+    );
+    await ev(
+      `import((window.__coralStatic||'/static/')+'jump_to.js').then(m=>m.openJumpTo('commands'));true`,
+    );
+    await waitFor(`!!document.getElementById('jump-input')`, 'palette ready', 5000);
+    await ev(
+      `(()=>{const i=document.getElementById('jump-input');i.value='reef';i.dispatchEvent(new Event('input',{bubbles:true}));return true;})()`,
+    );
+    await waitFor(
+      `[...document.querySelectorAll('#jump-list li')].some(e=>e.textContent==='Reef')`,
+      'Reef palette result',
+      5000,
+    );
+    await ev(`[...document.querySelectorAll('#jump-list li')].find(e=>e.textContent==='Reef').click();true`);
+    await waitFor(`!!${D}?.getElementById('reef-team')`, 'Reef palette result opens its page', 5000);
+    console.log(
+      'PASS Reef polish and Reef: Live movement, Replay seek, no message text, keeper persistence, reduced motion, palette at 1280 and 390',
+    );
+  } finally {
+    await client.close();
   }
-  await Emulation.setEmulatedMedia({features:[{name:'prefers-reduced-motion',value:'reduce'}]});
-  await ev(`window.__reefPrevious=${D};${W}.location.reload();true`);await waitFor(`${D}!==window.__reefPrevious && !!${D}?.querySelector('[data-agent-name="Builder"]') && !!${D}?.getElementById('play')`,'reduced motion snapshot',5000);
-  assert.equal(await ev(`${D}.getElementById('play').disabled`),true,'reduced motion does not animate playback');
-  assert.equal(await ev(`[...document.querySelectorAll('nav a,nav button,.nav-tab')].some(e=>e.textContent.trim()==='Reef')`),false,'no permanent Reef nav entry');
-  await ev(`import((window.__coralStatic||'/static/')+'jump_to.js').then(m=>m.openJumpTo('commands'));true`);
-  await waitFor(`!!document.getElementById('jump-input')`,'palette ready',5000);
-  await ev(`(()=>{const i=document.getElementById('jump-input');i.value='reef';i.dispatchEvent(new Event('input',{bubbles:true}));return true;})()`);
-  await waitFor(`[...document.querySelectorAll('#jump-list li')].some(e=>e.textContent==='Reef')`,'Reef palette result',5000);
-  await ev(`[...document.querySelectorAll('#jump-list li')].find(e=>e.textContent==='Reef').click();true`);
-  await waitFor(`!!${D}?.getElementById('reef-team')`,'Reef palette result opens its page',5000);
-  console.log('PASS Reef polish and Reef: Live movement, Replay seek, no message text, keeper persistence, reduced motion, palette at 1280 and 390');
- }finally{await client.close();}
-})().catch(e=>{console.error(e);process.exit(1);});
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});
