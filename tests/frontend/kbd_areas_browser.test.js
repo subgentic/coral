@@ -148,6 +148,7 @@ const BASE = require('./test_base').BASE;
         console.log('6. The Inbox walk: folders, then the list');
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
         await ev(INBOX_WORLD);
+        await ev(`for (const n of ['ko-a', 'ko-b', 'ko-c']) window.__m.add(n, n.slice(-1).toUpperCase(), 3, { sleeping: false }); window.T.render.renderLiveSessions(window.T.state.liveSessions); true`);
         await ev(`localStorage.setItem('coral-kbd-hint', 'done'); localStorage.removeItem('coral.inbox.tab'); window.switchNavTab('hub-inbox'); true`);
         await ev(`import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m => m.selectInboxTab('tasks')).then(() => true)`);
         await waitFor(`document.querySelectorAll('#group-table-view .dt-table tbody tr[data-key]').length === 3`, 'the three tasks', 10000);
@@ -171,7 +172,9 @@ const BASE = require('./test_base').BASE;
             await key('g'); await key(letter);
             await waitFor(`document.getElementById('nav-tab-${tab}').getAttribute('aria-current') === 'page'`, `G ${letter} opens ${tab}`);
         }
-        await key('g'); await key('a'); await key('ArrowDown');
+        await key('g'); await key('a');
+        await waitFor(`document.getElementById('live-sessions-list')?.getClientRects().length > 0`, 'Agents sidebar is ready');
+        await key('ArrowDown');
         await waitFor(`document.activeElement.matches('li.session-group-item[data-session-id], li.session-group-header')`, 'agent list by keyboard');
         if(await ev(`document.activeElement.matches('li.session-group-header')`)) await key('ArrowDown');
         check(await ev(`document.getElementById('live-sessions-list').getAttribute('role')==='tree'`),'agent list has tree semantics');
