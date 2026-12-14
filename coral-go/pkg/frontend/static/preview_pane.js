@@ -64,12 +64,11 @@ let _sessionKey = null;   // agent whose tabs are showing
 const _stash = new Map(); // session key -> { tabs, activeId } for agents in the background
 let _lastOpenedPath = '';
 
-const layout = createPreviewLayout({ getTabs: () => _tabs, isArtifactPreview: () => _activeTab()?.kind === 'artifact', closeArtifact: () => closeTab(_activeId), isTaskPreview: () => _activeTab()?.kind === 'task', getLastOpenedPath: () => _lastOpenedPath, onReturn: () => { const tab = _activeTab(), close = tab?.onPreviewClose; if (tab) tab.onPreviewClose = null; close?.(); }, _onToolbarClick });
+const layout = createPreviewLayout({ getTabs: () => _tabs, isTaskPreview: () => _activeTab()?.kind === 'task', getLastOpenedPath: () => _lastOpenedPath, onReturn: () => { const tab = _activeTab(), close = tab?.onPreviewClose; if (tab) tab.onPreviewClose = null; close?.(); }, _onToolbarClick });
 const { _setMaximised, _setPhoneFull, _placePane, _showPane, _isMobile } = layout;
 const { _destroyEditor, _captureEditor, _mountEditor, _mountDiff } = createPreviewEditor({ _activeTab, _isDirty, _renderTabs, _fileUrl, _setBody });
 
 export function initPreviewPane() { layout.initPreviewPane(); }
-export const escapeArtifactPreview = e => layout.escapeArtifactPreview(e);
 
 function _hidePane() {
     _comments?.close(); // no tab, no comments (#5311)
@@ -157,7 +156,7 @@ function _renderToolbar(tab) {
     if (tab.kind === 'artifact') {
         bar._artifactSharing?.reset();
         for (const node of [...bar.children]) if (node.dataset.tabId !== String(tab.id)) node.remove();
-        importOnce('./artifact_toolbar.js', 'the file actions').then(m => { if (_activeTab() === tab) m.renderArtifactToolbar(bar, tab, wireDownloads); }).catch(e => console.error('[coral] artifact toolbar', e));
+        importOnce('./artifact_toolbar.js', 'the file actions').then(m => { if (_activeTab() === tab) m.renderArtifactToolbar(bar, tab, wireDownloads, () => closeTab(tab.id)); }).catch(e => console.error('[coral] artifact toolbar', e));
         return;
     }
     bar._artifactSharing?.reset();
@@ -220,7 +219,9 @@ function _newTab(props) {
     };
 }
 
+let pendingArtifact; // a late toolbar load must not reopen a tab after another navigation
 function _activate(tab) {
+    pendingArtifact = null;
     _lastOpenedPath = tab.kind === 'file' ? tab.filepath : '';
     _captureEditor();
     _activeId = tab.id;
@@ -294,9 +295,11 @@ export function openArtifactTab(uri, options = {}) {
         _addTab(tab);
     }
     tab.opener = options.opener || document.activeElement;
-    tab.onPreviewClose = options.onClose || (() => { if (tab.opener?.isConnected) tab.opener.focus({ preventScroll: true }); });
-    _activate(tab);
-    if (options.phoneFull && _isMobile()) _setPhoneFull(true); // a person's own open (a link, the Artifacts tab) gives an artifact a phone's whole screen, not a strip under the side panel; Back returns to the chat (#6116)
+    pendingArtifact = tab;
+    importOnce('./artifact_toolbar.js', 'the file actions').then(() => {
+        if (pendingArtifact !== tab || !_tabs.includes(tab)) return;
+        _activate(tab);
+    });
 }
 
 /** Board tasks share the artifact pane's tabs, placement, split and phone Back. */
@@ -310,6 +313,7 @@ export function openTaskPreview(project, taskId, title, onClose) {
 }
 
 function switchTab(tabId) {
+    pendingArtifact = null;
     const tab = _tabs.find(t => t.id === tabId);
     if (!tab || tab.id === _activeId) return;
     _activate(tab);

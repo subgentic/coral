@@ -9,7 +9,7 @@
  *  - The single-letter keys (J, K) can be turned off in the "?" list (WCAG 2.1.4): arrows, Enter, Esc and the area keys always work. */
 import { loadStyles } from './lazy_styles.js';
 import { browserLocal } from './safe_storage.js';
-import { importOnce, loadedModule } from './import_once.js';
+import { importOnce } from './import_once.js';
 import { isTerminalToggleKey } from './terminal_leave_key.js';
 const { rowKey, pendingKey, announce } = await importOnce('./kbd_actions.js');
 
@@ -156,7 +156,7 @@ export function onKey(e) {
     if (e.__kbdSeen || (e.defaultPrevented && e.key !== 'F6') || e.isComposing || e.keyCode === 229) return false;
     e.__kbdSeen = true;
     const t = e.target;
-    if (e.key === 'Escape' && loadedModule('./preview_pane.js')?.escapeArtifactPreview?.(e)) return true; // the preview closes before the area/tab beneath it
+    if (e.key === 'Escape' && document.getElementById('preview-pane')?.onArtifactEscape?.(e)) return true; // the preview closes before the area/tab beneath it
     if (pendingKey(e)) return true;
     if (inTerminal(t)) { // Ctrl+] let go of the terminal (xterm blurred it): its frame gets the focus and the ring
         if (e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && e.code === 'BracketRight') markTerminalFrame(t.closest('.xterm').parentElement);
