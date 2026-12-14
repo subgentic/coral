@@ -1,6 +1,6 @@
 /* Keyboard areas (task #26358, the map of task #26355): the page is five areas, the top tabs, the left sidebar, the centre list, the centre item and the right sidebar, and the keyboard moves
  * inside one and between them. Lazy: shortcuts.js (the start path) loads this the first time a key of the map is pressed and hands it that key.
- *  - F6 / Shift+F6, and Ctrl+. / Ctrl+, (no Fn key on a Mac laptop: task #26357's MUST), go to the next / previous area from anywhere, a text box included; never in a terminal.
+ *  - F6 / Shift+F6, and Ctrl+. / Ctrl+Shift+. (no Fn key on a Mac laptop: task #26357's MUST), go to the next / previous area from anywhere, a text box included; never in a terminal.
  *  - Inside an area: Up / Down (J / K), Home / End. Right or Enter goes in (to the next area), Left or Esc goes back to the area the keyboard came from.
  *    The top tabs and the right sidebar's tabs are a row: Left / Right move the ring and Enter opens (manual activation, so passing over a tab loads nothing); Down goes into the page.
  *    The lists that already move their own rows (the agent list, the folders, Needs you) keep doing it: this module only acts on a key nothing handled.
@@ -131,7 +131,7 @@ export function onKey(e) {
     e.__kbdSeen = true;
     const t = e.target;
     if (inTerminal(t)) return false;
-    const pair = e.key === 'F6' && !e.ctrlKey && !e.metaKey && !e.altKey ? (e.shiftKey ? -1 : 1) : e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && (e.key === '.' || e.key === ',') ? (e.key === '.' ? 1 : -1) : 0;
+    const pair = e.key === 'F6' && !e.ctrlKey && !e.metaKey && !e.altKey ? (e.shiftKey ? -1 : 1) : e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'Period' ? (e.shiftKey ? -1 : 1) : 0; // Ctrl+, is Settings off a Mac, so the previous area is Ctrl+Shift+. everywhere
     if (pair) {
         if (dialogOpen() || (inMenu(t) && !typing(t))) return false;
         e.preventDefault(); cycle(pair); showHint(); return true;
