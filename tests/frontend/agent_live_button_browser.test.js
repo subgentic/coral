@@ -84,7 +84,7 @@ const FAKE = `(() => {
         for (const [w, fs] of [[390, 16], [360, 16], [360, 32]]) {
             await Emulation.setDeviceMetricsOverride({ width: w, height: 900, deviceScaleFactor: 1, mobile: false });
             await ev(`document.documentElement.style.fontSize = '${fs}px'; true`);
-            await new Promise(r => setTimeout(r, 300)); // sleep-ok: the header reflows over frames after a resize; no event marks it settled
+            await waitFor(`innerWidth === ${w} && getComputedStyle(document.documentElement).fontSize === '${fs}px'`, `${label}: the page at ${w}@${fs}`); // reading the boxes below lays the header out at this size
             await headerFits(`${label} ${w}@${fs}`);
         }
         await Emulation.setDeviceMetricsOverride({ width: 390, height: 900, deviceScaleFactor: 1, mobile: false });
