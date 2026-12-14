@@ -112,7 +112,7 @@ const CASES = [
                 else if (p.startsWith('/api/sessions/live/oracle-agent/')) pr = json({ files: [] });
                 else if (p === '/api/system/terminal-backend' || p === '/api/system/auto-wake') pr = json({});
                 else pr = real(u, o);
-                window.__inflight++; Promise.resolve(pr).then(() => { window.__inflight--; }, () => { window.__inflight--; }); return pr; };
+                window.__inflight++; window.__lastReq = performance.now(); Promise.resolve(pr).then(() => { window.__inflight--; }, () => { window.__inflight--; }); return pr; };
             return true; })()`);
         let saved = {}; // what the dialog shows by default, as settings: Save sends only what differs from it
         for (const [name, edits, answer, from, withAgent] of CASES) {
@@ -123,7 +123,8 @@ const CASES = [
                 { const s = document.documentElement.style; for (const p of [...s]) if (p.startsWith('--')) s.removeProperty(p); } document.documentElement.setAttribute('data-theme', 'dark');
                 st.currentSession = ${withAgent ? JSON.stringify({ type: 'live', name: 'oracle-agent', session_id: 'oracle-sid' }) : 'null'}; st.selectedTeam = null;
                 await window.MD.showSettingsModal();
-                { const t0 = performance.now(); while (performance.now() - t0 < 1500 && window.__inflight > 0) await ${framesJs(1)}; await ${framesJs(4, 1000)}; }
+                // the open's own reads (the version's system/status, the hooks banner's hooks-status) are done once nothing has been in flight for 300 ms, up to 6 s: on epoch --stress they landed after a 1.5 s cap and were counted as Save's (task #26341)
+                { const t0 = performance.now(); while (performance.now() - t0 < 6000 && (window.__inflight > 0 || performance.now() - (window.__lastReq || 0) < 300)) await ${framesJs(1)}; await ${framesJs(4, 1000)}; }
                 const missing = [];
                 for (const [id, kind, v] of ${JSON.stringify(edits)}) {
                     const e = document.getElementById(id); if (!e) { missing.push(id); continue; }

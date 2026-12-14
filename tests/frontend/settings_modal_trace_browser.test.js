@@ -82,13 +82,13 @@ const SCEN = [
                     else if (p === '/api/system/terminal-backend' && (o.method || 'GET').toUpperCase() === 'GET') pr = json({ saved: '', running: 'pty', forced: false, choice: ${process.platform !== 'win32'}, next: 'pty', restart_required: false, can_restart: false, running_agents: 0, leftover_tmux_agents: 0, default_notice: false }); // pinned: the real answer's choice is true only where the server finds tmux, so the Terminal backend control read "" on a machine without it (#14528)
                     else if (p === '/api/system/status') pr = A.status === 500 ? json({}, 500) : json({ version: '9.9.9' });
                     else pr = real(u, o);
-                    window.__inflight++;
+                    window.__inflight++; window.__lastReq = performance.now();
                     Promise.resolve(pr).then(() => { window.__inflight--; }, () => { window.__inflight--; }); // count it done whether it answers or errors
                     return pr;
                 };
                 state.settings = ${JSON.stringify(settings)};
                 try { await modals.showSettingsModal(${JSON.stringify(group)}); await (async () => { const start = performance.now();
-                    while (performance.now() - start < 6000 && window.__inflight > 0) { await ${framesJs(1)}; } // the data is in once no request is in flight
+                    while (performance.now() - start < 6000 && (window.__inflight > 0 || performance.now() - (window.__lastReq || 0) < 300)) { await ${framesJs(1)}; } // the data is in once no request has been in flight for 300 ms (a read that starts after another's answer, such as the Hub operator's after the Hub status, starts within that)
                     let prev = -1, since = performance.now(); // then let the dialog's geometry settle before reading, within the same 1200 ms cap
                     while (performance.now() - start < 6000) { await ${framesJs(1)}; let s = 0; for (const e of document.querySelectorAll('#settings-modal *')) { const b = e.getBoundingClientRect(); s += b.left + b.top + b.width + b.height; } s = Math.round(s); if (s === prev) { if (performance.now() - since >= 120) break; } else { prev = s; since = performance.now(); } }
                 })(); /* wait until in-flight requests are 0, then settle; capped at 6000 ms (was 1200: on epoch --stress the Hub status answered after the snapshot, so the Hub switches differed between two opens, task #26341); a quiet dialog leaves at once -- no fixed sleep */ } finally { window.fetch = real; }
