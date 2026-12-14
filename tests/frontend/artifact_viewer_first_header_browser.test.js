@@ -20,7 +20,7 @@ const { removeBoards, killSessions } = require('./helpers/board_cleanup');
     client.Network.loadingFinished(e => { const r = requests.get(e.requestId); if (r) { timings.push({ ...r, ms: Math.round((e.timestamp - r.start) * 1000) }); requests.delete(e.requestId); } });
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
-        for (const [width, delayed] of [1280, 918, 390].flatMap(w => [[w, 'versions'], [w, 'drafts'], [w, 'needs-review']])) {
+        for (const [width, delayed] of [1280, 918, 390].flatMap(w => [[w, 'versions'], [w, 'drafts'], [w, 'needs-review'], [w, 'versions-cap']])) {
             const needs = delayed === 'needs-review';
             await Emulation.setDeviceMetricsOverride({ width, height: 844, deviceScaleFactor: 1, mobile: width === 390 });
             await Page.navigate({ url: BASE }); await Page.loadEventFired(); await install(); await coralReady(ev);
@@ -52,7 +52,7 @@ const { removeBoards, killSessions } = require('./helpers/board_cleanup');
                         return response;
                     }
                     if (!${needs} && parsed.pathname === '/api/artifacts/${HEX}/versions') {
-                        if ('${delayed}' === 'versions') await new Promise(resolve => window.__releaseMetadata = resolve);
+                        if ('${delayed}'.startsWith('versions')) await new Promise(resolve => window.__releaseMetadata = resolve);
                         return new Response(JSON.stringify(rows), { headers: { 'Content-Type': 'application/json' } });
                     }
                     if ('${delayed}' === 'drafts' && parsed.pathname === '/api/artifacts/${HEX}/review-drafts') await new Promise(resolve => window.__releaseMetadata = resolve);
@@ -76,6 +76,13 @@ const { removeBoards, killSessions } = require('./helpers/board_cleanup');
             await waitFor(`!!window.__releaseMetadata && !!document.querySelector('.artifact-viewer-body iframe') && (${JSON.stringify(delayed)} === 'drafts' ? !!document.querySelector('.av-opening-wait') : !document.querySelector('#artifact-viewer').hasAttribute('aria-busy'))`, 'opening frame while metadata waits');
             await ev(framesJs(2));
             const early = await ev(`window.__headers`);
+            if (delayed === 'versions-cap') {
+                assert.equal(await ev(`!!document.querySelector('.artifact-viewer-close').getClientRects().length && !!document.querySelector('#artifact-viewer-title').textContent`), true, 'Close and filename remain usable');
+                await waitFor(`!document.querySelector('#artifact-viewer').classList.contains('av-toolbar-pending')`, 'toolbar settle cap', 4500);
+                const capped = await ev(`({at: performance.now()-window.__openAt, disabled: document.querySelector('.av-bar .av-toolbar-placeholder')?.disabled, more: !!document.querySelector('.artifact-viewer-more').getClientRects().length})`);
+                assert.ok(capped.at >= 2800 && capped.at < 4400, 'toolbar appears around three seconds: '+JSON.stringify(capped));
+                assert.ok(capped.disabled && capped.more, 'pending Versions is disabled while More is usable');
+            }
             await ev(`window.__releaseMetadata(); true`);
             await waitFor(`!!document.querySelector('.av-current') && !document.querySelector('#artifact-viewer').classList.contains('av-toolbar-pending')`, 'final toolbar');
             await ev(framesJs(2));
@@ -83,7 +90,8 @@ const { removeBoards, killSessions } = require('./helpers/board_cleanup');
             const frames = await ev(`window.__headers`);
             assert.ok(frames.length, `${width}: final toolbar is painted`);
             assert.deepEqual(early, [], `${width}: no partial toolbar while ${delayed} waits`);
-            assert.ok(frames.every(f => f.versions && f.height === frames[0].height && f.tools === frames[0].tools), `${width}: first visible header is final: ${JSON.stringify(frames)}`);
+            if (delayed !== 'versions-cap') assert.ok(frames.every(f => f.versions && f.height === frames[0].height && f.tools === frames[0].tools), `${width}: first visible header is final: ${JSON.stringify(frames)}`);
+            if (delayed === 'versions-cap') assert.equal(await ev(`!!document.querySelector('.av-current') && !document.querySelector('.av-bar [disabled]')`), true, 'late versions replace disabled slot');
             if (needs) {
                 assert.ok(frames.every(f => f.review), `${width}: Needs you's first settled toolbar has enabled Approve and Request changes`);
                 console.log('PROFILE ' + JSON.stringify({ case: activeCase, firstToolbarMs: frames[0].at, deliberatelyHeldReview: true, requests: timings.filter(t => t.case === activeCase).map(({ url, type, ms }) => ({ url, type, ms })) }));
