@@ -29,12 +29,15 @@ const REPEAT_OK = new Set([]);
         await coralReady(ev, 'startup', 'liveList', 'settings');
         const statusReads = () => ev(`performance.getEntriesByType('resource').filter(e => e.name.includes('/api/cloud/status')).length`);
         const readsBefore = await statusReads();
+        const dropboxReads = () => ev(`performance.getEntriesByType('resource').filter(e => e.name.includes('/api/dropbox/status')).length`), dropboxBefore = await dropboxReads();
         await ev(`(async () => { await window.showSettingsModal('cleanup'); return true; })()`); // Storage and cleanup in view: its Dropbox module loads when the pane is shown
         await waitFor(`getComputedStyle(document.getElementById('settings-modal')).display !== 'none'`, 'Settings opens', 10000);
         // The Hub block re-hides its rows while it reads the status after Settings opens: wait for that first render, then show every pane and every row that is hidden until a state holds, so each switch is in the accessibility tree.
         await waitFor(`!!document.querySelector('#settings-cloud[data-cloud-bound]')`, 'the Hub block is bound', 10000);
         // data-cloud-bound is set when the block is built, before its status is read: the render that re-hides the rows follows the status answer, which Resource Timing reports once it has arrived.
         await waitFor(`performance.getEntriesByType('resource').filter(e => e.name.includes('/api/cloud/status')).length > ${readsBefore}`, 'the Hub block read its status', 10000);
+        // the Dropbox block (Storage and cleanup) also draws its rows after its own status read: on a slow machine (epoch --stress, task #26341) that render came after the reveal below and hid the auto-sync switch again
+        await waitFor(`performance.getEntriesByType('resource').filter(e => e.name.includes('/api/dropbox/status')).length > ${dropboxBefore}`, 'the Dropbox block read its status', 10000);
         await nextFrame(ev); // the render that follows the answer has run (two bounded frames)
         const reveal = () => ev(`(() => { const m = document.getElementById('settings-modal'); for (const e of m.querySelectorAll('[hidden]')) { if (e.querySelector('input[type=checkbox]') || e.matches('input[type=checkbox]') || e.closest('[data-cloud], .settings-cloud-switch-row, #tb-autowake-on')) e.hidden = false; }
             for (const e of m.querySelectorAll('.settings-pane')) { e.hidden = false; e.style.display = 'block'; } for (const id of ['tb-autowake-on', 'tb-choice']) { const e = document.getElementById(id)?.closest('.sv-row'); if (e) { e.hidden = false; e.style.display = 'block'; } }

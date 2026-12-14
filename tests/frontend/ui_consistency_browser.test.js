@@ -156,12 +156,14 @@ const fixtures = async () => {
             await ev(`document.documentElement.style.cssText='';document.documentElement.dataset.theme='${theme}';Object.entries(${JSON.stringify(palette)}).forEach(([k,v])=>document.documentElement.style.setProperty(k,v))`);
             for(const view of ['workspace','tasks','settings','team-settings','board','agent-ui','workflows','scheduler','docs','analytics']){
                 await ev(`uiView('${view}')`);await wait();
+                const required={workspace:'.chat-bubble.assistant .message-text',tasks:'#task-detail-content',settings:'#settings-working-dir','team-settings':'#team-settings-workspace .sv',board:'.mb-message-body','agent-ui':'.agent-ui-request',workflows:'.wf-steps-table',scheduler:'.sched-header',docs:'#docs-content h1',analytics:'.cost-card-value'};
+                // a renderer that loads its modules (team-settings) can take longer than the 80 ms above on a slow or throttled machine (epoch --stress, task #26341): wait up to 10 s for its content
+                const drawn=await ev(`new Promise(r=>{const end=Date.now()+10000;const t=()=>{const ok=Array.from(document.querySelectorAll('${required[view]}')).some(node=>node.getBoundingClientRect().width>0);if(ok||Date.now()>end)r(ok);else setTimeout(t,50)};t()})`);
+                assert.ok(drawn,`${view} renderer produced visible content`);
                 if(view==='tasks'||view==='settings'){
                     const modal=view==='tasks'?'task-detail-modal':'settings-modal';
                     assert.ok(await ev(`(()=>{const r=document.getElementById('${modal}').querySelector('.modal-content').getBoundingClientRect();return r.width>0&&r.height>0&&r.left>=-1&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1})()`),`${view} fits ${device}`);
                 }
-                const required={workspace:'.chat-bubble.assistant .message-text',tasks:'#task-detail-content',settings:'#settings-working-dir','team-settings':'#team-settings-workspace .sv',board:'.mb-message-body','agent-ui':'.agent-ui-request',workflows:'.wf-steps-table',scheduler:'.sched-header',docs:'#docs-content h1',analytics:'.cost-card-value'};
-                assert.ok(await ev(`Array.from(document.querySelectorAll('${required[view]}')).some(node=>node.getBoundingClientRect().width>0)`),`${view} renderer produced visible content`);
                 if(!baseline && view==='team-settings') {
                     await ev(`new Promise(r=>{const t=()=>document.querySelector('#team-settings-workspace .sv[data-ready]')?r(true):setTimeout(t,50);t()})`); // the page has loaded
                     assert.equal(await ev(`document.querySelector('#team-settings-workspace .sv-save').disabled`),true,'nothing changed: Save is off');

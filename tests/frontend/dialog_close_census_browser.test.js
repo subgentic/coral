@@ -95,8 +95,10 @@ const REAL = {
                     await new Promise(r => setTimeout(r, 600)); // sleep-ok: the screen the opener is on settles
                     for (let i = 0; i < rl.steps.length; i++) {
                         const sel = rl.steps[i];
+                        // the control is drawn by the step before it (the launch dialog loads lazily): wait for it, up to 8 s, rather than a fixed pause (epoch --stress, task #26341)
+                        await waitFor(`[...document.querySelectorAll(${JSON.stringify(sel)})].some(e => e.getClientRects().length && !e.closest('[hidden]'))`, 'the control ' + sel, 8000).catch(() => {});
                         const at = await ev(`(() => { const e = [...document.querySelectorAll(${JSON.stringify(sel)})].find(e => e.getClientRects().length && !e.closest('[hidden]')); if (!e) return null; e.scrollIntoView({ block: 'center' }); document.querySelectorAll('[data-census-real]').forEach(x => x.removeAttribute('data-census-real')); e.setAttribute('data-census-real', ''); const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; })()`);
-                        if (!at) throw new Error('no visible ' + sel);
+                        if (!at) throw new Error('no visible ' + sel + ' (' + await ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); return e ? 'present, rects ' + e.getClientRects().length + ', hidden ancestor ' + !!e.closest('[hidden]') : 'absent'; })()`) + ')');
                         await Input.dispatchMouseEvent({ type: 'mousePressed', x: at[0], y: at[1], button: 'left', clickCount: 1 }); await Input.dispatchMouseEvent({ type: 'mouseReleased', x: at[0], y: at[1], button: 'left', clickCount: 1 });
                         if (i === (rl.returnsTo ?? rl.steps.length - 1) && rl.returnsTo !== undefined) await ev(`document.querySelector('[data-census-real]').setAttribute('data-census-return', ''); true`);
                         await new Promise(r => setTimeout(r, 300)); // sleep-ok: a menu opens before its item is pressed

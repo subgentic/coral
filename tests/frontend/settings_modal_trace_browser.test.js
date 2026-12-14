@@ -88,10 +88,10 @@ const SCEN = [
                 };
                 state.settings = ${JSON.stringify(settings)};
                 try { await modals.showSettingsModal(${JSON.stringify(group)}); await (async () => { const start = performance.now();
-                    while (performance.now() - start < 1200 && window.__inflight > 0) { await ${framesJs(1)}; } // the data is in once no request is in flight
+                    while (performance.now() - start < 6000 && window.__inflight > 0) { await ${framesJs(1)}; } // the data is in once no request is in flight
                     let prev = -1, since = performance.now(); // then let the dialog's geometry settle before reading, within the same 1200 ms cap
-                    while (performance.now() - start < 1200) { await ${framesJs(1)}; let s = 0; for (const e of document.querySelectorAll('#settings-modal *')) { const b = e.getBoundingClientRect(); s += b.left + b.top + b.width + b.height; } s = Math.round(s); if (s === prev) { if (performance.now() - since >= 120) break; } else { prev = s; since = performance.now(); } }
-                })(); /* wait until in-flight requests are 0, then settle; capped at 1200 ms -- no fixed sleep */ } finally { window.fetch = real; }
+                    while (performance.now() - start < 6000) { await ${framesJs(1)}; let s = 0; for (const e of document.querySelectorAll('#settings-modal *')) { const b = e.getBoundingClientRect(); s += b.left + b.top + b.width + b.height; } s = Math.round(s); if (s === prev) { if (performance.now() - since >= 120) break; } else { prev = s; since = performance.now(); } }
+                })(); /* wait until in-flight requests are 0, then settle; capped at 6000 ms (was 1200: on epoch --stress the Hub status answered after the snapshot, so the Hub switches differed between two opens, task #26341); a quiet dialog leaves at once -- no fixed sleep */ } finally { window.fetch = real; }
                 return true;
             })()`);
             void out;
